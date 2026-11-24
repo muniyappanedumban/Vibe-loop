@@ -1,0 +1,48 @@
+# VibeLoop STAGING stack (one EC2 host). Caddy gets HTTPS certificates automatically.
+#   cd ~/vibeloop && docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env up -d --build
+name: vibeloop-staging
+
+services:
+  caddy:                      # front door: HTTPS + routes api-staging -> api, admin-staging -> admin site
+    build: { context: ../.., dockerfile: deploy/staging/Dockerfile.admin, args: { VITE_API_URL: "https://${API_HOST}" } }
+    ports: ["80:80", "443:443"]
+    environment: { API_HOST: "${API_HOST}", ADMIN_HOST: "${ADMIN_HOST}" }
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy-data:/data"]
+    depends_on: { api: { condition: service_healthy } }
+    restart: unless-stopped
+
+  api:
+    build: { context: ../.., dockerfile: deploy/Dockerfile }
+    environment:
+      ENV: dev                # staging keeps demo OTP codes; secrets are still set explicitly below
+      DEMO_OTP: "1"
+      DATABASE_URL: postgresql+psycopg://vibeloop:${POSTGRES_PASSWORD}@db:5432/vibeloop
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      APPROVAL_SECRET: ${APPROVAL_SECRET:?set APPROVAL_SECRET}
+      OTP_SECRET: ${OTP_SECRET:?set OTP_SECRET}
+      MASTER_KEY: ${MASTER_KEY:?set MASTER_KEY}
+      CORS_ORIGINS: https://${ADMIN_HOST}
+      TRUST_PROXY: "1"
+      WEB_CONCURRENCY: "2"
+      MEDIA_DIR: /var/lib/vibeloop/media
+    command: ["sh", "-c", "alembic upgrade head && exec gunicorn app.main:app -c gunicorn.conf.py"]
+    volumes: ["media:/var/lib/vibeloop/media"]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: vibeloop, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}", POSTGRES_DB: vibeloop }
+    volumes: ["pg:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U vibeloop"], interval: 5s, retries: 30 }
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4-alpine
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 30 }
+    restart: unless-stopped
+
+volumes: { caddy-data: {}, media: {}, pg: {} }

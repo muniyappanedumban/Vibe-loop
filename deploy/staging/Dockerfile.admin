@@ -1,0 +1,12 @@
+# Builds the admin panel, then serves it (and proxies the API) with Caddy.
+FROM node:24-alpine AS build
+WORKDIR /admin
+COPY admin/package.json admin/package-lock.json ./
+RUN npm ci
+COPY admin/ ./
+ARG VITE_API_URL
+ENV VITE_API_URL=$VITE_API_URL
+RUN npx vite build
+
+FROM caddy:2-alpine
+COPY --from=build /admin/dist /srv/admin

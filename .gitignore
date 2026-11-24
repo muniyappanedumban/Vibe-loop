@@ -16,3 +16,4 @@ media/
 backend/.env
 deploy/.env.prod
 .dev_secrets.json
+deploy/staging/.env
