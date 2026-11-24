@@ -20,7 +20,8 @@ from .security import current_user, require, audit
 from .v2common import user_json, are_friends, blocked_between
 
 router = APIRouter()
-STAFF = require("owner", "admin", "moderator", "support")
+from .perms import perm
+STAFF = perm("moderation")
 HOUR, DAY = 3_600_000, 86_400_000
 def _fk(): return ForeignKey("users.id", ondelete="CASCADE")
 
@@ -366,7 +367,7 @@ def memory_lane(day: str | None = Query(None, pattern=r"^\d{2}-\d{2}$"), tz: int
     local = datetime.fromtimestamp((now_ms() + tz * 60_000) / 1000, timezone.utc)
     d = day or local.strftime("%m-%d")
     ts = func.to_timestamp((M.Post.at + tz * 60_000) / 1000.0)
-    rows = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.hidden == False,  # noqa: E712
+    rows = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.hidden == False, M.Post.publish_at.is_(None),  # noqa: E712
                                            func.to_char(func.timezone("UTC", ts), "MM-DD") == d,
                                            func.extract("year", func.timezone("UTC", ts)) < local.year).order_by(M.Post.at.desc()).limit(50)).all()
     pins = db.scalars(select(MemoryPin).where(MemoryPin.user_id == u.id).order_by(MemoryPin.at.desc()).limit(100)).all()

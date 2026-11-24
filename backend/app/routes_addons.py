@@ -22,7 +22,8 @@ from .v2common import user_json, are_friends
 
 log = logging.getLogger("vibeloop.addons")
 router = APIRouter()
-STAFF = require("owner", "admin", "moderator", "support")
+from .perms import perm
+STAFF = perm("moderation")
 DAY = 86_400_000
 
 def on(db: Session, u: M.User | None, path: str):

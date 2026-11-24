@@ -1,0 +1,51 @@
+# Local dev stack: Postgres + Redis + API (dev mode, demo OTP on). NOT for production.
+#   docker compose -f deploy/docker-compose.dev.yml up -d --build
+#   curl localhost:8787/health/ready
+name: vibeloop-dev
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: vibeloop, POSTGRES_PASSWORD: vibeloop, POSTGRES_DB: vibeloop }
+    ports: ["5432:5432"]
+    volumes: ["pg-dev:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U vibeloop"], interval: 3s, retries: 30 }
+
+  redis:
+    image: redis:7.4-alpine
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 30 }
+
+  api:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    image: vibeloop-api:dev
+    environment:
+      ENV: dev
+      DATABASE_URL: postgresql+psycopg://vibeloop:vibeloop@db:5432/vibeloop
+      REDIS_URL: redis://redis:6379/0
+      DEMO_OTP: "1"
+      CORS_ORIGINS: "*"
+      MEDIA_DIR: /var/lib/vibeloop/media
+    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8787"]
+    ports: ["8787:8787"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8787/health/live',timeout=2)"]
+      interval: 15s
+      retries: 3
+    volumes: ["media-dev:/var/lib/vibeloop/media"]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  admin:
+    image: node:24-alpine
+    working_dir: /admin
+    command: ["sh", "-c", "npm ci && npx vite --host 0.0.0.0 --port 5173"]
+    environment: { VITE_API_URL: "http://localhost:8787" }
+    ports: ["5173:5173"]
+    volumes: ["../admin:/admin", "admin-node-modules:/admin/node_modules"]
+    depends_on: { api: { condition: service_healthy } }
+
+volumes:
+  admin-node-modules:
+  pg-dev:
+  media-dev:

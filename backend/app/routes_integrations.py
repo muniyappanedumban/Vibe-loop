@@ -10,7 +10,8 @@ from .providers import razorpay, cashfree, msg91
 from .providers.common import TIMEOUT, err_text
 
 router = APIRouter()
-STAFF = require("owner")
+from .perms import perm
+STAFF = perm("config")
 # name → (plain fields, secret fields, required for "configured")
 SPEC = {"razorpay": (["mode", "keyId"], ["keySecret", "webhookSecret"], ["keyId", "keySecret"]),
         "cashfree": (["mode", "appId"], ["secretKey", "webhookSecret"], ["appId", "secretKey"]),

@@ -53,17 +53,19 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   return data as T;
 }
 
+/** Staff roles the server accepts on admin routes (permissions per role come from /admin/me/permissions). */
+export const STAFF = ['owner', 'super_admin', 'ops_admin', 'moderator', 'security_admin', 'finance_admin', 'analyst', 'support', 'admin'];
 /** Password sign-in. Returns { mfaTicket } when the account has two-factor on; finish with loginMfa. */
 export async function login(email: string, password: string): Promise<{ mfaTicket?: string }> {
   const r = await api<{ token?: string; user?: ApiUser; mfaRequired?: boolean; mfaTicket?: string }>('/auth/login', { method: 'POST', body: { email, password } });
   if (r.mfaRequired && r.mfaTicket) return { mfaTicket: r.mfaTicket };
-  if (r.user!.role !== 'owner') throw new ApiError('This account is not staff (owner role required).', 403);
+  if (!STAFF.includes(r.user!.role)) throw new ApiError('This account is not staff.', 403);
   setSession(r.token!, r.user!);
   return {};
 }
 export async function loginMfa(ticket: string, code: string) {
   const r = await api<{ token: string; user: ApiUser & { role: string } }>('/auth/mfa/verify', { method: 'POST', body: { ticket, code: code.trim() } });
-  if (r.user.role !== 'owner') throw new ApiError('This account is not staff (owner role required).', 403);
+  if (!STAFF.includes(r.user.role)) throw new ApiError('This account is not staff.', 403);
   setSession(r.token, r.user);
 }
 

@@ -87,6 +87,7 @@ export function Profile({ navigation }: any) {
           {scr('CreatorHub') ? <Row icon="wand" title="Creator Studio" sub="Loop Lab, Cut Room, Brain Map, Bag Check & more" onPress={() => navigation.navigate('CreatorHub')} tint={C.violet} /> : null}
           <Row icon="chart" title="Insights" sub="Views, reactions & shares on your Drops" onPress={() => navigation.navigate('Growth')} tint="#2B7BF0" />
           <Row icon="chat" title="Open Hush" sub="Your messages live in Hush" onPress={() => switchModule(navigation, 'chat')} tint="#12A27C" />
+          <Row icon="clock" title="Scheduled" sub="Drops set to go live later" onPress={() => navigation.navigate('Scheduled')} tint={C.violet} />
           <Row icon="bookmark" title="Saved" sub="Saved Drops & collections" onPress={() => navigation.navigate('SaveStack')} />
           {scr('Vault') ? <Row icon="bookmark" title="Keepers" sub="Quick-saved Drops" onPress={() => navigation.navigate('Vault')} /> : null}
           {feats.followRequests !== false ? <Row icon="users" title="Follow Knocks" sub="Approve followers for your private profile" onPress={() => navigation.navigate('FollowRequests')} /> : null}

@@ -12,7 +12,8 @@ from .security import require, audit
 from . import config_resolver as R
 
 router = APIRouter()
-STAFF = require("owner")
+from .perms import perm
+STAFF = perm("finance")
 PLACEMENTS = ("home_banner", "feed", "chat_list", "splash", "explore")
 KINDS = ("banner", "card", "video", "image", "link", "post")
 LABEL = "From VibeLoop"

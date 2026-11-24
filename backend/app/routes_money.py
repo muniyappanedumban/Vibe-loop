@@ -17,7 +17,8 @@ from .providers.common import ProviderError
 
 log = logging.getLogger("vibeloop.money")
 router = APIRouter()
-STAFF = require("owner")
+from .perms import perm
+STAFF = perm("finance")
 FLAGS = ["money", "subscriptions", "store", "tips", "ads", "platformFees"]
 DEFAULT_SETTINGS = {**{k: False for k in FLAGS}, "feePercent": 8.0, "minPayout": 50000, "currency": "INR"}
 DEFAULT_COUNTRIES = {"IN": {"currency": "INR", "symbol": "₹"}, "US": {"currency": "USD", "symbol": "$"}, "GB": {"currency": "GBP", "symbol": "£"}, "AE": {"currency": "AED", "symbol": "AED "}}

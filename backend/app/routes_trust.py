@@ -23,7 +23,8 @@ from .ratelimit import client_ip
 
 log = logging.getLogger("vibeloop.trust")
 router = APIRouter()
-STAFF = require("owner", "admin", "moderator", "support")
+from .perms import perm, STAFF_ROLES
+STAFF = perm("moderation")
 HOUR, DAY = 3_600_000, 86_400_000
 
 def ua(db: Session, path: str, user=None):
@@ -59,7 +60,7 @@ def deletion_json(u: M.User) -> dict:
 def request_delete(b: DeleteIn, req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
     if not ua(db, "privacy.selfDelete"): raise HTTPException(403, "Account deletion from the app is turned off — contact support")
     if b.confirm.strip().lstrip("@").lower() != u.handle.lstrip("@").lower(): raise HTTPException(400, f"Type your @ID ({u.handle}) to confirm")
-    if u.role in ("owner", "admin"): raise HTTPException(409, "Staff accounts are removed by another owner in the admin panel")
+    if u.role in STAFF_ROLES: raise HTTPException(409, "Staff accounts are removed by another owner in the admin panel")
     grace = ua(db, "privacy.deletionGraceDays"); now = M.now_ms()
     s = st(u); s.update(deleteRequestedAt=now, deleteAt=now + grace * DAY); u.settings = s
     db.add(M.PrivacyRequest(user_id=u.id, kind="deletion", status="scheduled"))
@@ -296,7 +297,7 @@ def flag(db: Session, u: M.User, kind: str, detail: str, restrict_hours: int = 2
 
 def check_message(db: Session, u: M.User, c: M.Conv, text: str):
     """Called before a chat message is stored. Raises 403/429; may add a spam flag + restriction (committed even on refusal)."""
-    if u.role in ("owner", "admin", "moderator", "support"): return
+    if u.role in STAFF_ROLES: return
     assert_not_restricted(u)
     now = M.now_ms()
     new_h = ua(db, "spam.newAccountHours")
@@ -427,7 +428,7 @@ def can_view_held(db: Session, m: M.MediaFile, authorization: str) -> bool:
         from .security import decode_access
         data = decode_access(authorization[7:]); viewer = db.get(M.User, str(data["sub"]))
     except Exception: return False
-    return bool(viewer) and (viewer.role in ("owner", "admin", "moderator", "support") or (viewer.id == m.owner_id and m.scan_status == "pending"))
+    return bool(viewer) and (viewer.role in STAFF_ROLES or (viewer.id == m.owner_id and m.scan_status == "pending"))
 
 @router.get("/admin/scan-queue")
 def scan_queue(status: str = "pending", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):

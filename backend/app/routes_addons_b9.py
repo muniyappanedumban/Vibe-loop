@@ -18,7 +18,8 @@ from .security import current_user, require, audit
 from .routes_addons import on, need, push, who, conv_for
 
 router = APIRouter()
-STAFF = require("owner", "admin", "moderator", "support")
+from .perms import perm
+STAFF = perm("moderation")
 DAY = 86_400_000
 UFK = lambda: ForeignKey("users.id", ondelete="CASCADE")  # noqa: E731
 

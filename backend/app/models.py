@@ -137,6 +137,8 @@ class Post(Base):
     media_kind: Mapped[str | None] = mapped_column(String(10), nullable=True); edit: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # v4: Mini Vote poll {q, options:[{text,votes}], voters:{uid: idx}} + Pin 3
     poll: Mapped[dict | None] = mapped_column(JSON, nullable=True); pinned_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # multi-photo posts: ordered [{url, kind}] of the author's uploads; scheduled posts: publish_at set until published (hidden from others)
+    media: Mapped[list | None] = mapped_column(JSON, nullable=True); publish_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True, index=True)
 
 class PostReaction(Base):
     __tablename__ = "post_reactions"
@@ -662,3 +664,10 @@ class SafeArrival(Base):
     note: Mapped[str] = mapped_column(String(120), default=""); watchers: Mapped[list] = mapped_column(JSON, default=list)
     due_at: Mapped[int] = mapped_column(BigInteger, index=True); status: Mapped[str] = mapped_column(String(10), default="active", index=True)  # active|arrived|alerted|cancelled
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms); closed_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+class StaffRole(Base):
+    """Granular admin roles: the permission list each staff role holds (owner is implicit and not stored)."""
+    __tablename__ = "staff_roles"
+    role: Mapped[str] = mapped_column(String(20), primary_key=True)
+    perms: Mapped[list] = mapped_column(JSON)
+    updated_by: Mapped[str] = mapped_column(String(120)); updated_at: Mapped[int] = mapped_column(BigInteger, default=now_ms)

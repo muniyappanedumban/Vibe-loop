@@ -1,0 +1,141 @@
+"""Glow multi-photo posts + scheduled posts.
+
+Multi-photo: POST /posts takes `media: [{url}]` — the author's own uploads (image/video), order preserved, capped by
+limits.maxPhotosPerPost. Scheduling: POST /posts takes `publishAt` (ms) — future, ≤ limits.scheduleMaxDays, switch
+defaults.glow.schedulePosts. A scheduled post (publish_at set) is visible only to its author until it goes live; the
+background loop (every 30 s) and feed/profile reads publish due posts and notify the author.
+"""
+import logging, threading
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+from .db import get_db, SessionLocal
+from . import models as M
+from .security import current_user, require, audit
+from .serial import post_json, posts_json
+
+log = logging.getLogger("vibeloop.schedule")
+router = APIRouter()
+from .perms import perm
+STAFF = perm("moderation")
+DAY = 86_400_000
+MIN_LEAD_MS = 60_000  # a scheduled time must be at least a minute ahead
+
+
+def check_media_list(db: Session, u: M.User, urls: list[str] | None, max_items: int, video_max_sec: int) -> list[dict] | None:
+    """Validate an ordered media list: own uploads only, image/video, no duplicates, no snap media, ≤ admin limit."""
+    if not urls: return None
+    if len(urls) > max_items: raise HTTPException(400, f"Posts can have at most {max_items} photos")
+    if len(set(urls)) != len(urls): raise HTTPException(400, "The same photo is in the post twice")
+    from .routes_media import mark_public
+    from .routes_uploads import check_video_length
+    out = []
+    for url in urls:
+        mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
+        if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the media first")
+        if mf.kind not in ("image", "video"): raise HTTPException(400, "Posts can only hold photos and videos")
+        if mf.scan_status == "blocked": raise HTTPException(400, "This file can't be posted")
+        check_video_length(mf, video_max_sec)
+        mark_public(db, url, u)
+        out.append({"url": url, "kind": mf.kind})
+    return out
+
+
+def check_publish_at(db: Session, u: M.User, at: int, *, require_switch: bool = True) -> int:
+    from .user_app import setting
+    if require_switch and not setting(db, "defaults.glow.schedulePosts", u): raise HTTPException(403, "Scheduled posts are turned off")
+    now = M.now_ms(); days = setting(db, "limits.scheduleMaxDays", u)
+    if at < now + MIN_LEAD_MS: raise HTTPException(400, "Pick a time at least a minute from now")
+    if at > now + days * DAY: raise HTTPException(400, f"Posts can be scheduled at most {days} days ahead")
+    return int(at)
+
+
+def _notify(db: Session, p: M.Post):
+    n = M.Notice(user_id=p.author_id, kind="post", title="Your scheduled post is live", body=(p.text or "")[:120], route="PostDetail", params={"id": p.id})
+    db.add(n); db.flush()
+    try:
+        from .push import queue
+        queue(p.author_id, "post", n.title, n.body, {"route": "PostDetail", "params": {"id": p.id}})
+    except Exception: pass
+
+
+def _go_live(db: Session, p: M.Post):
+    p.at = M.now_ms(); p.publish_at = None; _notify(db, p)
+
+
+def publish_due(db: Session) -> int:
+    """Publish every scheduled post whose time has come. UPDATE … RETURNING makes it safe when the loop and a request race."""
+    now = M.now_ms()
+    ids = db.scalars(update(M.Post).where(M.Post.publish_at.is_not(None), M.Post.publish_at <= now, M.Post.hidden == False)  # noqa: E712
+                     .values(publish_at=None).returning(M.Post.id)).all()
+    if not ids: return 0
+    for p in db.scalars(select(M.Post).where(M.Post.id.in_(ids))):
+        _notify(db, p)
+    db.commit(); return len(ids)
+
+
+def schedule_loop(stop: threading.Event, every_sec: int = 30):
+    while not stop.wait(every_sec):
+        db = SessionLocal()
+        try: publish_due(db)
+        except Exception: log.exception("scheduled-post publish failed"); db.rollback()
+        finally: db.close()
+
+
+def _mine(db: Session, pid: str, u: M.User) -> M.Post:
+    p = db.get(M.Post, pid[:40])
+    if not p or p.author_id != u.id or p.hidden or p.publish_at is None: raise HTTPException(404, "Scheduled post not found")
+    return p
+
+
+@router.get("/posts/scheduled")
+def list_scheduled(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .user_app import setting
+    publish_due(db)
+    rows = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.hidden == False, M.Post.publish_at.is_not(None))  # noqa: E712
+                      .order_by(M.Post.publish_at, M.Post.id).limit(100)).all()
+    return {"items": posts_json(db, rows, u), "enabled": bool(setting(db, "defaults.glow.schedulePosts", u)),
+            "maxDays": setting(db, "limits.scheduleMaxDays", u)}
+
+
+class ReschedIn(BaseModel): publishAt: int = Field(ge=0)
+
+
+@router.patch("/posts/{pid}/schedule")
+def reschedule(pid: str, b: ReschedIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    p = _mine(db, pid, u)
+    p.publish_at = p.at = check_publish_at(db, u, b.publishAt)
+    audit(db, u.handle, "post.reschedule", p.id); db.commit(); return post_json(db, p, u)
+
+
+@router.post("/posts/{pid}/publish-now")
+def publish_now(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    p = _mine(db, pid, u)
+    _go_live(db, p); audit(db, u.handle, "post.publish_now", p.id); db.commit(); return post_json(db, p, u)
+
+
+@router.delete("/posts/{pid}/schedule")
+def cancel_scheduled(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Cancel = discard the scheduled post (it was never seen by anyone)."""
+    p = _mine(db, pid, u)
+    p.hidden = True; p.publish_at = None; audit(db, u.handle, "post.schedule_cancel", p.id); db.commit(); return {"ok": True}
+
+
+@router.get("/admin/scheduled-posts")
+def admin_scheduled(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    from .user_app import setting
+    rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_not(None)).order_by(M.Post.publish_at).limit(100)).all()  # noqa: E712
+    users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in rows}))).all()} if rows else {}
+    return {"enabled": bool(setting(db, "defaults.glow.schedulePosts")), "maxDays": setting(db, "limits.scheduleMaxDays"),
+            "maxPhotos": setting(db, "limits.maxPhotosPerPost"),
+            "items": [{"id": p.id, "author": users[p.author_id].handle if p.author_id in users else p.author_id, "text": (p.text or "")[:120],
+                       "publishAt": p.publish_at, "photos": len(p.media or []) or (1 if p.media_url else 0)} for p in rows]}
+
+
+@router.get("/posts/{pid}")
+def get_post(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Post detail (carousel view / notification target). Same IDOR + privacy + scheduling guard as every post action."""
+    from .routes_feed import viewable_post
+    publish_due(db)
+    return post_json(db, viewable_post(db, pid[:40], u), u)

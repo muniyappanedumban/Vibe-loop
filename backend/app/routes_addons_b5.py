@@ -19,7 +19,8 @@ from .v2common import blocked_between, find_by_handle
 from .routes_addons import on, need, push, who, DAY
 
 router = APIRouter()
-STAFF = require("owner", "admin", "moderator", "support")
+from .perms import perm
+STAFF = perm("moderation")
 UFK = lambda: ForeignKey("users.id", ondelete="CASCADE")  # noqa: E731
 
 # ============================== models ==============================

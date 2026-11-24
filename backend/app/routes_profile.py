@@ -1,5 +1,6 @@
 """v4 profiles ("Two Faces"): per-module avatars, cover, state, pronouns, links, last-seen privacy, Mood Drop + staff member detail."""
 import re
+from .perms import perm
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
@@ -47,7 +48,7 @@ def clear_mood(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 
 # ---------- staff: member detail (staff see last seen regardless of privacy) ----------
 @router.get("/admin/users/{uid}")
-def admin_user_detail(uid: str, a: M.User = Depends(require("owner")), db: Session = Depends(get_db)):
+def admin_user_detail(uid: str, a: M.User = Depends(perm("users")), db: Session = Depends(get_db)):
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "Not found")
     c = lambda m, *w: db.scalar(select(func.count()).select_from(m).where(*w))

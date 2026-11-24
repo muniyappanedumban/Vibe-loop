@@ -21,7 +21,8 @@ from .security import make_access, current_user, current_sid, require, audit
 from .v2common import mask_ip
 
 router = APIRouter()
-STAFF = require("owner", "admin", "support")
+from .perms import perm
+STAFF = perm("security")
 MFA_TICKET_SEC = 300
 RECOVERY_COUNT = 10
 

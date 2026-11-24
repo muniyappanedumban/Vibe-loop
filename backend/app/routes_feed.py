@@ -16,6 +16,7 @@ def can_see(db: Session, p: M.Post, me: M.User, circles: set | None = None, hidd
     """Audience "circle" = the author's Inner Circle (friends.close). circles = preloaded authors whose circle I'm in.
     v6: private profiles (followRequests on) → accepted followers only. hidden = preloaded routes_v6.hidden_private()."""
     if p.author_id == me.id: return True
+    if p.publish_at is not None: return False  # scheduled: only the author until it goes live
     if hidden is not None:
         if p.author_id in hidden: return False
     else:
@@ -53,7 +54,9 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
     circles = my_circles(db, u)
     from .routes_v6 import hidden_private
     hid = hidden_private(db, u)
-    q = select(M.Post).where(M.Post.hidden == False)  # noqa: E712
+    from .routes_schedule import publish_due
+    publish_due(db)
+    q = select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None))  # noqa: E712
     if blocked: q = q.where(M.Post.author_id.not_in(blocked))
     if mode == "circle":
         mine = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow"))) | set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id)))
@@ -129,11 +132,13 @@ def user_posts(uid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(curre
     if not t or t.suspended or (t.id != u.id and t.id in blocked_ids(db, u)): raise HTTPException(404, "User not found")
     followers = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == t.id)) or 0
     following = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.user_id == t.id)) or 0
-    q = select(M.Post).where(M.Post.author_id == t.id, M.Post.hidden == False).order_by(M.Post.at.desc(), M.Post.id)  # noqa: E712
+    from .routes_schedule import publish_due
+    publish_due(db)
+    q = select(M.Post).where(M.Post.author_id == t.id, M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.at.desc(), M.Post.id)  # noqa: E712
     rows = db.scalars(q.offset(cursor).limit(PAGE + 1)).all()
     more = len(rows) > PAGE; rows = rows[:PAGE]
     vis = [p for p in rows if can_see(db, p, u)]
-    total = db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == t.id, M.Post.hidden == False)) or 0  # noqa: E712
+    total = db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == t.id, M.Post.hidden == False, M.Post.publish_at.is_(None))) or 0  # noqa: E712
     locked = t.id != u.id and bool(rows) and not vis
     return {"user": {**creator_json(t, followers), "following": following, "posts": total, "followState": "self" if t.id == u.id else _follow_state(db, u, t)},
             "items": posts_json(db, vis, u), "locked": locked, "nextCursor": cursor + PAGE if more else None}
@@ -147,7 +152,7 @@ def search(q: str = Query(..., min_length=1, max_length=60), u: M.User = Depends
         func.lower(M.User.name).like(like) | func.lower(M.User.handle).like(like) | func.lower(func.coalesce(M.User.city, "")).like(like) | func.lower(func.coalesce(M.User.bio, "")).like(like)).limit(20)).all()
     users = [x for x in users if x.id not in hide]
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([x.id for x in users])).group_by(M.Edge.target)).all()) if users else {}
-    posts = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.author_id.not_in(hide or {""}),  # noqa: E712
+    posts = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.author_id.not_in(hide or {""}),  # noqa: E712
         func.lower(M.Post.text).like(like) | func.lower(M.Post.mood).like(like) | func.lower(M.Post.interest).like(like) | func.lower(func.coalesce(M.Post.place, "")).like(like)).order_by(M.Post.at.desc()).limit(40)).all()
     posts = [p for p in posts if can_see(db, p, u)][:20]
     return {"q": q, "people": [{**creator_json(x, fol.get(x.id, 0)), "followState": _follow_state(db, u, x)} for x in users], "posts": posts_json(db, posts, u)}

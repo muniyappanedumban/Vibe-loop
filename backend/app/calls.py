@@ -1,5 +1,6 @@
 """v6 1:1 voice/video calls: WebRTC signaling relayed over /ws, call log, ICE servers (STUN + TURN REST credentials)."""
 import base64, hashlib, hmac, re, time
+from .perms import perm
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, or_
 from sqlalchemy.orm import Session
@@ -110,7 +111,7 @@ def rtc_ice(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.get("/admin/calls")
 def admin_calls(status: str | None = Query(None, max_length=10), media: str | None = Query(None, max_length=8), q: str | None = Query(None, max_length=60),
-                limit: int = Query(100, ge=1, le=200), a: M.User = Depends(require("owner")), db: Session = Depends(get_db)):
+                limit: int = Query(100, ge=1, le=200), a: M.User = Depends(perm("ops")), db: Session = Depends(get_db)):
     s = select(M.Call)
     if status: s = s.where(M.Call.status == status)
     if media: s = s.where(M.Call.media == media)

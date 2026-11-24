@@ -1,14 +1,14 @@
 import { Fragment, createContext, useContext, useEffect, useMemo, useReducer, useState } from 'react';
 import type { Dispatch, ReactNode } from 'react';
-import { initialState, reducer, ROLES, PERMS, DEFAULT_FLAGS, DEFAULT_MATRIX, defaultSettings } from './store';
-import type { Action, Role, State } from './store';
+import { initialState, reducer, ROLES, DEFAULT_FLAGS, defaultSettings } from './store';
+import type { Action, State } from './store';
 import { STAFF_ROLES } from './store';
 import type { Settings, SettingsSection, Staff } from './store';
 import { Icon, Logo } from './icons';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS, vibemojiSvg } from './vibemoji';
 import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
-import { api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile } from './api';
+import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile } from './api';
 import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 
@@ -27,6 +27,19 @@ export const PAGES = [
   ['pages', 'Page Studio'], ['blog', 'The Loopdown / Fresh Wire'], ['reviews', 'Reviews Desk'], ['speakup', 'Speak Up Desk'],
   ['settings', 'Control Room'], ['emoji', 'VibeMoji Vault'], ['features', "What's In"], ['search', 'Seek'], ['learn', 'Level Up'],
 ] as const;
+/** Permission each admin page needs (read). Pages not listed are open to every staff role. Mirrors the server's perm() checks. */
+const PAGE_PERM: Partial<Record<string, string>> = {
+  users: 'users.read', moderation: 'moderation.read', payouts: 'finance.read', flags: 'config.read', audit: 'audit.read', privacy: 'privacy.read',
+  abuse: 'security.read', appeals: 'moderation.read', scan: 'moderation.read', incidents: 'moderation.read', extras: 'moderation.read', revenue: 'finance.read',
+  announcements: 'content.read', roles: 'roles.read', navigation: 'config.read', themes: 'config.read', userapp: 'config.read', switches: 'config.read',
+  screens: 'config.read', limits: 'config.read', zones: 'config.read', slabs: 'config.read', languages: 'config.read', preview: 'config.read',
+  otp: 'security.read', identity: 'security.read', chat: 'security.read', realtime: 'ops.read', calls: 'ops.read', push: 'ops.read', e2ee: 'security.read',
+  cashflow: 'finance.read', money: 'finance.read', plans: 'finance.read', countries: 'finance.read', boosts: 'finance.read', stash: 'finance.read', plugs: 'config.read',
+  promos: 'finance.read', uploads: 'ops.read', pages: 'content.read', blog: 'content.read', reviews: 'support.read', speakup: 'support.read',
+  settings: 'config.read', emoji: 'config.read', search: 'users.read', health: 'ops.read', costs: 'finance.read',
+};
+type MyPerms = { role: string; perms: string[]; granular: boolean };
+const PermCtx = createContext<MyPerms | null>(null);
 const NAV_HEADINGS: Partial<Record<string, string>> = { navigation: 'App control', otp: 'Identity & chat', realtime: 'Live & reach', cashflow: 'Money & growth', promos: 'Brand & community', pages: 'Content & trust', settings: 'Platform' };
 type Slug = typeof PAGES[number][0];
 
@@ -133,7 +146,7 @@ function Login() {
       try { if (ticket) await loginMfa(ticket, code); else { const r = await login(email.trim(), pw); if (r.mfaTicket) { setTicket(r.mfaTicket); setCode(''); } } }
       catch (x) { setErr((x as Error).message); if ((x as ApiError).status === 401 && ticket) setTicket(''); } finally { setBusy(false); }
     }}>
-      <h1>Sign in</h1><p className="muted">Staff accounts only (owner role).</p>
+      <h1>Sign in</h1><p className="muted">Staff accounts only — owner, admins, moderators, support and analysts.</p>
       <label className="lbl" htmlFor="em">Email</label><input id="em" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@vibeloop.app" />
       <label className="lbl" htmlFor="pw">Password</label><input id="pw" type="password" autoComplete="current-password" value={pw} onChange={e => setPw(e.target.value)} placeholder="••••••••" />
       {ticket && <><label className="lbl" htmlFor="mfa">Two-factor code</label><input id="mfa" autoFocus autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value)} placeholder="123456 or recovery code" /></>}
@@ -193,7 +206,7 @@ function Users() {
     <table><thead><tr><th>User</th><th>Role</th><th>2FA</th><th>Status</th><th>Last seen</th><th>Joined</th><th /></tr></thead><tbody>
       {r.data.map(u => <tr key={u.id} className={u.suspended ? 'dim' : ''}>
         <td><button className="who linkrow" data-member={u.id} onClick={() => setHp('open', u.id)}><MemberAvatar src={u.avatar ?? null} name={u.name} size={32} /><div><b>{u.name}</b><small>{u.handle} · {u.email}</small></div></button></td>
-        <td><select value={u.role} disabled={busy || u.id === me?.id} onChange={e => patch(u, { role: e.target.value }, `${u.handle} → ${cap(e.target.value)}`)}>{ROLES.map(x => <option key={x} value={x.toLowerCase()}>{x}</option>)}</select></td>
+        <td><select value={u.role} disabled={busy || u.id === me?.id} onChange={e => patch(u, { role: e.target.value }, `${u.handle} → ${cap(e.target.value)}`)}>{ROLES.filter(x => x !== 'Analyst').map(x => <option key={x} value={x.toLowerCase()}>{x}</option>)}<optgroup label="Staff (owner only)">{STAFF.filter(x => x !== 'owner' && x !== 'admin').map(x => <option key={x} value={x}>{cap(x.replace('_', ' '))}</option>)}</optgroup></select></td>
         <td>{u.twoFactor ? <Pill tone="mint">on</Pill> : <Pill tone="gray">off</Pill>}</td>
         <td>{u.suspended ? <Pill tone="red">suspended</Pill> : <Pill tone="mint">active</Pill>}</td>
         <td className="muted small">{ago(u.lastSeenAt ?? null)}</td>
@@ -462,6 +475,20 @@ function ScanQueue() {
 }
 
 type AddonStat = { on: boolean; week: number; alertedNow?: number };
+function ScheduledPostsCard() {
+  const r = useApi<{ enabled: boolean; maxDays: number; maxPhotos: number; items: { id: string; author: string; text: string; publishAt: number; photos: number }[] }>('/admin/scheduled-posts');
+  return <Card title="Scheduled posts & multi-photo" extra={<LivePill />}>
+    <p className="note">Switches in <a className="link" href="#/userapp">User App Settings</a> → Glow: <code>defaults.glow.schedulePosts</code>, <code>limits.scheduleMaxDays</code>, <code>limits.maxPhotosPerPost</code>. Scheduled posts are visible only to their author until they go live.</p>
+    {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <>
+      <div className="row" style={{ gap: 8, marginBottom: 8 }}>{r.data.enabled ? <Pill tone="mint">scheduling on</Pill> : <Pill tone="gray">scheduling off</Pill>}<small>up to {r.data.maxDays} days ahead · max {r.data.maxPhotos} photos per post</small></div>
+      {r.data.items.length === 0 ? <p className="muted">Nothing scheduled right now.</p> :
+      <table><thead><tr><th>Goes live</th><th>Author</th><th>Caption</th><th>Photos</th></tr></thead><tbody>
+        {r.data.items.map(x => <tr key={x.id}><td className="mono">{new Date(x.publishAt).toLocaleString()}</td><td>{x.author}</td><td>{x.text}</td><td className="num">{x.photos}</td></tr>)}
+      </tbody></table>}
+    </>}
+  </Card>;
+}
+
 function Extras() {
   const r = useApi<{ glow: Record<string, AddonStat>; hush: Record<string, AddonStat> }>('/admin/addons');
   const q = useApi<{ day: string; question: string; custom: boolean; answers: number }[]>('/admin/addons/spark'); const { run, busy } = useAct();
@@ -484,6 +511,7 @@ function Extras() {
     </div>
     <div className="grid g2">{more.map(b => 'error' in b ? <Card key={b.n} title={`Batch ${b.n}`}><ApiErr msg={b.error} retry={() => location.reload()} /></Card>
       : <Card key={b.n} title={`${b.module === 'glow' ? 'Glow' : 'Hush'} · ${b.title}`} extra={<LivePill />}><div className="mlist">{b.items.map(i => <div key={i.flag} className="mitem"><div className="grow"><b>{i.name}</b><small className="mono muted">{i.flag}</small></div><small>{i.week} this week</small>{i.on ? <Pill tone="mint">on</Pill> : <Pill tone="gray">off</Pill>}</div>)}</div></Card>)}</div>
+    <ScheduledPostsCard />
     <Card title="Daily Spark questions" extra={<LivePill />}>
       <p className="note">Days without a custom question use the built-in rotation. Changing today's question keeps existing answers.</p>
       {q.error ? <ApiErr msg={q.error} retry={q.reload} /> : !q.data ? <p className="loading">Loading…</p> :
@@ -577,18 +605,23 @@ function Announcements() {
   </div>;
 }
 
+type Matrix = { areas: { key: string; label: string }[]; permissions: string[]; roles: string[]; matrix: Record<string, string[]>; custom: Record<string, { by: string; at: number }>; editable: boolean; granular: boolean };
 function Roles() {
-  const r = useKv<{ perms: string[] }>('roles');
+  const r = useApi<Matrix>('/admin/roles');
   const { run, busy } = useAct();
   return <Gate rs={[r]}>{() => {
-    const perms = (role: Role) => r.data![role]?.perms ?? DEFAULT_MATRIX[role];
-    return <Card title="Role × permission matrix" extra={<div className="row"><LivePill /><span className="muted small">Click a cell to grant or revoke</span></div>}>
-      <div className="mx"><table><thead><tr><th>Permission</th>{ROLES.map(x => <th key={x} className="c">{x}</th>)}</tr></thead><tbody>
-        {PERMS.map(p => <tr key={p}><td><b>{p}</b></td>{ROLES.map(role => { const cur = perms(role); const on = cur.includes(p); return <td key={role} className="c">
-          <button aria-label={`${role} ${p}`} aria-pressed={on} className={'cell' + (on ? ' on' : '')} disabled={role === 'Owner' || busy}
-            onClick={() => run(() => kvPut('roles', role, { perms: on ? cur.filter(x => x !== p) : [...cur, p] }), `${role}: ${on ? 'revoked' : 'granted'} ${p}`, r.reload)}>{on && <Icon name="check" size={14} />}</button></td>; })}</tr>)}
+    const m = r.data!;
+    const put = (role: string, perms: string[], msg: string) => run(() => api(`/admin/roles/${role}`, { method: 'PUT', body: { perms } }), msg, r.reload);
+    return <Card title="Role × permission matrix" extra={<div className="row"><LivePill />{!m.granular && <Pill tone="amber">Staff roles off — owner only</Pill>}<span className="muted small">{m.editable ? 'Click a cell to grant or revoke' : 'Read-only — only the owner edits'}</span></div>}>
+      <div className="mx"><table><thead><tr><th>Permission</th><th className="c">Owner</th>{m.roles.map(x => <th key={x} className="c">{cap(x.replace('_', ' '))}{m.custom[x] && <small className="muted"> · custom</small>}</th>)}</tr></thead><tbody>
+        {m.permissions.map(p => <tr key={p}><td><b>{p}</b><small className="muted">{m.areas.find(a => a.key === p.split('.')[0])?.label}</small></td>
+          <td className="c"><button className="cell on" disabled aria-label={`owner ${p}`}><Icon name="check" size={14} /></button></td>
+          {m.roles.map(role => { const cur = m.matrix[role] ?? []; const on = cur.includes(p); return <td key={role} className="c">
+          <button aria-label={`${role} ${p}`} aria-pressed={on} className={'cell' + (on ? ' on' : '')} disabled={!m.editable || busy}
+            onClick={() => put(role, on ? cur.filter(x => x !== p) : [...cur, p], `${role}: ${on ? 'revoked' : 'granted'} ${p}`)}>{on && <Icon name="check" size={14} />}</button></td>; })}</tr>)}
+        {m.editable && <tr><td><b>Reset to defaults</b></td><td />{m.roles.map(role => <td key={role} className="c"><button className="btn sm ghost" disabled={busy || !m.custom[role]} onClick={() => run(() => api(`/admin/roles/${role}/reset`, { method: 'POST' }), `${role} reset`, r.reload)}>Reset</button></td>)}</tr>}
       </tbody></table></div>
-      <p className="note">Saved per role to <code>roles/&lt;Role&gt;</code>. Owner always holds every permission (locked).</p>
+      <p className="note">Enforced by the API on every admin route. Owner always holds every permission and is the only role that edits this matrix or grants staff roles. Turn staff roles off with <code>security.granularRoles</code> in User App Settings.</p>
     </Card>;
   }}</Gate>;
 }
@@ -2181,6 +2214,9 @@ function Console() {
   const ov = useApi<Overview>('/admin/overview');
   useEffect(() => { const f = () => { health.reload(); ov.reload(); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, [health.reload, ov.reload]);
   const me = getUser();
+  const mp = useApi<MyPerms>('/admin/me/permissions');
+  const can = (k: string) => !PAGE_PERM[k] || !!mp.data?.perms.includes(PAGE_PERM[k]!);
+  const pages = PAGES.filter(([k]) => can(k));
   useEffect(() => { document.querySelector('.side nav a.on')?.scrollIntoView({ block: 'nearest' }); }, [slug]);
   const View = VIEWS[slug];
   const title = PAGES.find(p => p[0] === slug)![1];
@@ -2189,8 +2225,8 @@ function Console() {
     <div className="app">
       <aside className="side">
         <div className="brand"><Logo /><div><b>VibeLoop</b><small>Admin</small></div></div>
-        <nav>{PAGES.map(([k, l]) => <Fragment key={k}>{NAV_HEADINGS[k] && <h6 className="navh">{NAV_HEADINGS[k]}</h6>}<a href={'#/' + k} className={k === slug ? 'on' : ''}><Icon name={k} /><span>{l}</span>{!!badge[k] && <em>{badge[k]}</em>}</a></Fragment>)}</nav>
-        <div className="me"><span className="av sm">{(me?.name ?? 'A')[0]}</span><div><b>{me?.email ?? 'staff'}</b><small>{me?.handle ?? ''} · {cap(me?.role ?? 'owner')}</small></div></div>
+        <nav>{pages.map(([k, l]) => <Fragment key={k}>{NAV_HEADINGS[k] && <h6 className="navh">{NAV_HEADINGS[k]}</h6>}<a href={'#/' + k} className={k === slug ? 'on' : ''}><Icon name={k} /><span>{l}</span>{!!badge[k] && <em>{badge[k]}</em>}</a></Fragment>)}</nav>
+        <div className="me"><span className="av sm">{(me?.name ?? 'A')[0]}</span><div><b>{me?.email ?? 'staff'}</b><small>{me?.handle ?? ''} · {cap((me?.role ?? 'owner').replace('_', ' '))}</small></div></div>
       </aside>
       <main>
         <header className="top">
@@ -2199,7 +2235,8 @@ function Console() {
             <span className={'env ' + (health.data?.ok ? 'live' : health.error ? 'down' : '')} title={API_URL}>{health.data?.ok ? `Live API · v${health.data.version}` : health.error ? 'API unreachable' : 'Connecting…'}</span>
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
         </header>
-        <div className="content"><View /></div>
+        <div className="content"><PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
+          : can(slug) ? <View /> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace('_', ' ')}) doesn't include <code>{PAGE_PERM[slug]}</code>. Ask the owner to grant it in the Role Matrix.</p></Card>}</PermCtx.Provider></div>
       </main>
       {toastMsg && <div className={'toast' + (toastMsg.startsWith('Error') ? ' bad' : '')} role="status"><Icon name={toastMsg.startsWith('Error') ? 'x' : 'check'} size={16} />{toastMsg}</div>}
     </div>

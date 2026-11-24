@@ -18,7 +18,8 @@ from .security import current_user, require, audit
 from .v2common import user_json, blocked_between
 
 router = APIRouter()
-STAFF = require("owner", "admin", "moderator", "support")
+from .perms import perm
+STAFF = perm("moderation")
 DAY = 86_400_000
 UFK = lambda: ForeignKey("users.id", ondelete="CASCADE")  # noqa: E731
 

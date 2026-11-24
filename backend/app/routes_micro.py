@@ -58,7 +58,7 @@ def pinned(uid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     uid = u.id if uid == "me" else uid
     from .routes_feed import can_see, blocked_ids
     if uid != u.id and uid in blocked_ids(db, u): return []
-    rows = db.scalars(select(M.Post).where(M.Post.author_id == uid, M.Post.pinned_at != None, M.Post.hidden == False).order_by(M.Post.pinned_at.desc()).limit(10)).all()  # noqa: E711,E712
+    rows = db.scalars(select(M.Post).where(M.Post.author_id == uid, M.Post.pinned_at != None, M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.pinned_at.desc()).limit(10)).all()  # noqa: E711,E712
     return posts_json(db, [p for p in rows if can_see(db, p, u)], u)
 
 # ---------- Save Stack ----------

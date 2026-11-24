@@ -1,5 +1,316 @@
-// Add-on batch 10 — screens. Builder fills this file.
-import type React from 'react';
+// Add-on batch 10 (Glow): Sunrise Notes · Remix Relay · Neighbour Nod · Creator Polls Board · Compliment Cards · Event Countdowns.
+// Every screen talks to /addons/b10/* — the server enforces each switch (addons.glow.*), privacy, blocks and every limit.
+import React, { useCallback, useState } from 'react';
+import { View, Text, ActivityIndicator, Pressable } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { C, S, T } from '../../theme/tokens';
+import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
+import { call } from '../../lib/api';
+import { ago } from '../../lib/util';
 import type { AddonEntry } from './B2';
-export const SCREENS: Record<string, React.ComponentType<any>> = {};
-export const ENTRIES: AddonEntry[] = [];
+
+type U = { id: string; name: string; handle: string } | null;
+
+function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
+  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
+  const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  useFocusEffect(load);
+  return [d, err, load];
+}
+const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
+  ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={retry} style={{ marginTop: 10 }} /></Card>
+  : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
+const Empty = ({ text }: { text: string }) => <Text style={T.small}>{text}</Text>;
+function useAct(show: (m: string, k?: 'ok' | 'err') => void, after: () => void) {
+  const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<any>, ok?: string) => { setBusy(true); try { await fn(); after(); if (ok) show(ok); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  return { busy, run };
+}
+const when = (t: number) => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const nm = (x: U) => x?.name ?? 'Someone';
+const SmallTag = ({ label, onPress, on }: { label: string; onPress: () => void; on?: boolean }) =>
+  <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}><Tag label={label} color={on ? C.violet : C.inkSoft} bg={on ? C.violetSoft : '#F1F1F4'} /></Pressable>;
+
+// ---------------- Sunrise Notes ----------------
+type Sun = { id: string; text: string; showAt: number; hideAt: number; at: number; state: 'scheduled' | 'live' | 'faded'; user?: U };
+const SUN_TIMES = ['05:30', '06:00', '06:15', '06:30', '07:00', '07:30'];
+export function SunriseNotes() {
+  const { toast, show } = useToast();
+  const [d, err, reload] = useLoad<{ scheduled: Sun[]; live: Sun[]; faded: Sun[]; maxPending: number }>('/addons/b10/sunrise');
+  const [f, , reloadF] = useLoad<Sun[]>('/addons/b10/sunrise/following');
+  const { busy, run } = useAct(show, () => { reload(); reloadF(); });
+  const [txt, setTxt] = useState(''); const [time, setTime] = useState('06:00');
+  const valid = /^0[4-8]:[0-5]\d$/.test(time);
+  const del = (n: Sun) => <SmallTag label="Remove" onPress={() => !busy && run(() => call('DELETE', `/addons/b10/sunrise/${n.id}`), 'Removed')} />;
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Sunrise Notes" sub="Write tonight — it appears on your profile at tomorrow's sunrise for 24 hours" />
+    <Card>
+      <Field label="Your note for the morning" value={txt} onChangeText={setTxt} multiline maxLength={200} placeholder="Something to wake up to" />
+      <Text style={T.tiny}>SUNRISE TIME (YOUR LOCAL TIME)</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{SUN_TIMES.map(t => <Chip key={t} label={t} active={time === t} onPress={() => setTime(t)} />)}</View>
+      <Field label="Or type a time 04:00–08:59" value={time} onChangeText={setTime} maxLength={5} autoCapitalize="none" placeholder="06:00" />
+      <Btn title={busy ? 'Scheduling…' : 'Schedule for tomorrow'} disabled={busy || !txt.trim() || !valid}
+        onPress={() => run(() => call('POST', '/addons/b10/sunrise', { text: txt.trim(), time, tzOffset: -new Date().getTimezoneOffset() }).then(() => setTxt('')), 'Scheduled for sunrise')} />
+    </Card>
+    {!d ? <Wait err={err} retry={reload} /> : <>
+      <Section title={`Waiting for sunrise (${d.scheduled.length + d.live.length}/${d.maxPending})`}><Card>
+        {d.scheduled.map(n => <Row key={n.id} icon="clock" title={n.text} sub={`Shows ${when(n.showAt)}`} right={del(n)} />)}
+        {d.live.map(n => <Row key={n.id} icon="spark" title={n.text} sub={`On your profile until ${when(n.hideAt)}`} right={del(n)} />)}
+        {!d.scheduled.length && !d.live.length ? <Empty text="Nothing scheduled — write one for tomorrow morning." /> : null}
+      </Card></Section>
+      {d.faded.length ? <Section title="Faded"><Card>{d.faded.map(n => <Row key={n.id} icon="archive" title={n.text} sub={when(n.showAt)} />)}</Card></Section> : null}
+    </>}
+    <Section title="This morning from people you follow"><Card>
+      {!f ? <ActivityIndicator color={C.violet} /> : f.length ? f.map(n => <Row key={n.id} icon="spark" title={n.text} sub={`${nm(n.user ?? null)} · ${ago(n.showAt)}`} />) : <Empty text="No sunrise notes from people you follow right now." />}
+    </Card></Section>
+  </Screen>{toast}</View>;
+}
+
+// ---------------- Remix Relay ----------------
+type Link = { id: string; position: number; at: number; mine: boolean; user: U; line: string };
+type Relay = { id: string; title: string; owner: U; mineRelay: boolean; maxLinks: number; count: number; status: 'open' | 'closed'; at: number; joined: boolean; canAdd: boolean; lastLine: string | null; links?: Link[] };
+export function RemixRelays({ navigation }: any) {
+  const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ open: Relay[]; closed: Relay[] }>('/addons/b10/relays'); const { busy, run } = useAct(show, reload);
+  const [f, setF] = useState({ title: '', first: '', max: '8' });
+  const max = parseInt(f.max, 10);
+  const item = (r: Relay) => <Row key={r.id} icon="link" title={r.title} sub={`${r.count}/${r.maxLinks} lines · ${nm(r.owner)}${r.lastLine ? ` · “${r.lastLine}”` : ''}`}
+    right={r.canAdd ? <Tag label="YOUR TURN" /> : undefined} onPress={() => navigation.navigate('RemixRelayChain', { id: r.id })} />;
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Remix Relay" sub="Start a story — everyone adds one line continuing the last" />
+    <Card>
+      <Field label="Relay title" value={f.title} onChangeText={v => setF({ ...f, title: v })} maxLength={80} placeholder="The last train home" />
+      <Field label="First line" value={f.first} onChangeText={v => setF({ ...f, first: v })} maxLength={200} multiline placeholder="The platform was empty, except for a cat." />
+      <Field label="Most lines (2+)" value={f.max} onChangeText={v => setF({ ...f, max: v.replace(/\D/g, '') })} keyboardType="number-pad" maxLength={3} />
+      <Btn title={busy ? 'Starting…' : 'Start relay'} disabled={busy || f.title.trim().length < 3 || f.first.trim().length < 2 || !(max >= 2)}
+        onPress={() => run(() => call<Relay>('POST', '/addons/b10/relays', { title: f.title.trim(), firstLine: f.first.trim(), maxLinks: max })
+          .then(r => { setF({ title: '', first: '', max: '8' }); navigation.navigate('RemixRelayChain', { id: r.id }); }), 'Relay started')} />
+    </Card>
+    {!d ? <Wait err={err} retry={reload} /> : <>
+      <Section title="Open relays"><Card>{d.open.map(item)}{!d.open.length ? <Empty text="No open relays — start the first." /> : null}</Card></Section>
+      {d.closed.length ? <Section title="Finished"><Card>{d.closed.map(item)}</Card></Section> : null}
+    </>}
+  </Screen>{toast}</View>;
+}
+export function RemixRelayChain({ route, navigation }: any) {
+  const id = route?.params?.id as string | undefined;
+  const { toast, show } = useToast(); const [d, err, reload] = useLoad<Relay>(id ? `/addons/b10/relays/${id}` : null); const { busy, run } = useAct(show, reload);
+  const [line, setLine] = useState('');
+  if (!id) return <Screen><Header title="Relay" /><Card><Empty text="Open a relay from the list." /></Card></Screen>;
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title={d?.title ?? 'Relay'} sub={d ? `${d.count}/${d.maxLinks} lines · started by ${nm(d.owner)}` : ''} />
+    {!d ? <Wait err={err} retry={reload} /> : <>
+      <Card style={{ backgroundColor: C.violetSoft }}>
+        <Bar pct={Math.round(100 * d.count / d.maxLinks)} />
+        <View style={{ marginTop: 8 }}><Tag label={d.status === 'open' ? 'OPEN' : 'CLOSED'} color={d.status === 'open' ? '#12A27C' : C.inkSoft} /></View>
+      </Card>
+      <Section title="The chain"><Card>
+        {(d.links ?? []).map(l => <Row key={l.id} icon="text" title={l.line} sub={`#${l.position} · ${l.user ? nm(l.user) : 'Hidden'}${l.mine ? ' (you)' : ''} · ${ago(l.at)}`} />)}
+      </Card></Section>
+      {d.canAdd ? <Card style={{ marginTop: S.md }}>
+        <Field label="Continue from the last line" value={line} onChangeText={setLine} maxLength={200} multiline placeholder="And then…" />
+        <Btn title={busy ? 'Adding…' : 'Add my line'} disabled={busy || line.trim().length < 2} onPress={() => run(() => call('POST', `/addons/b10/relays/${id}/links`, { line: line.trim() }).then(() => setLine('')), 'Line added')} />
+      </Card> : <Card style={{ marginTop: S.md }}><Empty text={d.status === 'closed' ? 'This relay is finished.' : d.joined ? 'You\'ve added your line — watch it grow.' : 'This relay is full.'} /></Card>}
+      {d.mineRelay ? <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md }}>
+        {d.status === 'open' ? <Btn kind="ghost" title="Close relay" disabled={busy} onPress={() => run(() => call('POST', `/addons/b10/relays/${id}/close`), 'Closed')} /> : null}
+        <Btn kind="danger" title="Delete" disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b10/relays/${id}`).then(() => navigation.goBack()), 'Deleted')} />
+      </View> : null}
+    </>}
+  </Screen>{toast}</View>;
+}
+
+// ---------------- Neighbour Nod ----------------
+type Nod = { area: string | null; neighbours: { user: U; nodded: boolean }[]; matches: { user: U; at: number }[]; waiting: number; nodsLeft: number };
+export function NeighbourNod() {
+  const { toast, show } = useToast(); const [d, err, reload] = useLoad<Nod>('/addons/b10/nod'); const { busy, run } = useAct(show, reload);
+  const [area, setArea] = useState('');
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Neighbour Nod" sub="Nod at someone in your area — names show only if you both nod" />
+    {!d ? <Wait err={err} retry={reload} /> : <>
+      <Card>
+        <Row icon="pin" title={d.area ? `Your area: ${d.area}` : 'No area set'} sub="Use the same area name as in Local Pulse" />
+        <Field label={d.area ? 'Change area' : 'Your area'} value={area} onChangeText={setArea} maxLength={60} placeholder="Indiranagar" />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Btn title="Save area" disabled={busy || area.trim().length < 2} onPress={() => run(() => call('PUT', '/addons/b10/nod/area', { area: area.trim() }).then(() => setArea('')), 'Area saved')} />
+          {d.area ? <Btn kind="ghost" title="Leave area" disabled={busy} onPress={() => run(() => call('DELETE', '/addons/b10/nod/area'), 'Left area')} /> : null}
+        </View>
+      </Card>
+      {d.waiting ? <Card style={{ marginTop: S.md, backgroundColor: C.violetSoft }}><Text style={T.body}>{d.waiting} neighbour{d.waiting === 1 ? ' has' : 's have'} nodded at you. Nod back — if it's them, you'll both see it.</Text></Card> : null}
+      <Section title="Mutual nods"><Card>
+        {d.matches.map(m => <Row key={m.user?.id ?? m.at} icon="smile" title={nm(m.user)} sub={`@${m.user?.handle ?? ''} · nodded ${ago(m.at)}`} />)}
+        {!d.matches.length ? <Empty text="No mutual nods yet." /> : null}
+      </Card></Section>
+      <Section title={`Neighbours · ${d.nodsLeft} nod${d.nodsLeft === 1 ? '' : 's'} left today`}><Card>
+        {d.neighbours.map(n => <Row key={n.user?.id} icon="users" title={nm(n.user)} sub={n.nodded ? 'You nodded — they don\'t know it\'s you' : `@${n.user?.handle ?? ''}`}
+          right={n.nodded ? <SmallTag label="Take back" onPress={() => !busy && n.user && run(() => call('DELETE', `/addons/b10/nod/${n.user!.id}`), 'Nod taken back')} />
+            : <SmallTag on label="Nod" onPress={() => !busy && n.user && run(() => call('POST', `/addons/b10/nod/${n.user!.id}`), 'Nod sent')} />} />)}
+        {!d.neighbours.length ? <Empty text={d.area ? 'No one else has set this area yet.' : 'Set your area to see neighbours.'} /> : null}
+      </Card></Section>
+    </>}
+  </Screen>{toast}</View>;
+}
+
+// ---------------- Creator Polls Board ----------------
+type Poll = { id: string; creator: U; mine: boolean; question: string; options: string[]; tally: number[]; total: number; myVote: number | null; status: 'open' | 'closed'; outcome: string | null; at: number };
+type Board = { creator: U; pinned: Poll[]; answered: Poll[] };
+function PollCard({ p, busy, run, nav }: { p: Poll; busy: boolean; run: (fn: () => Promise<any>, ok?: string) => void; nav?: (id: string) => void }) {
+  const [note, setNote] = useState('');
+  return <Card style={{ marginBottom: S.md }}>
+    <Pressable disabled={!nav || !p.creator} onPress={() => nav && p.creator && nav(p.creator.id)}><Text style={T.tiny}>{nm(p.creator).toUpperCase()}{p.mine ? ' · YOU' : ''}</Text></Pressable>
+    <Text style={[T.h3, { marginTop: 4 }]}>{p.question}</Text>
+    {p.options.map((o, i) => <View key={i} style={{ marginTop: 8 }}>
+      <Text style={T.small}>{o} · {p.tally[i]}{p.myVote === i ? ' · your vote' : ''}</Text><Bar pct={p.total ? Math.round(100 * p.tally[i] / p.total) : 0} />
+    </View>)}
+    {p.status === 'open' && !p.mine ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+      {p.options.map((o, i) => <Chip key={i} label={o} active={p.myVote === i} onPress={() => !busy && run(() => call('POST', `/addons/b10/polls/${p.id}/vote`, { option: i }), 'Vote saved')} />)}
+      {p.myVote !== null ? <Chip label="Clear" onPress={() => !busy && run(() => call('DELETE', `/addons/b10/polls/${p.id}/vote`))} /> : null}
+    </View> : null}
+    {p.outcome ? <Card style={{ marginTop: 10, backgroundColor: C.violetSoft }}><Text style={T.tiny}>OUTCOME</Text><Text style={T.body}>{p.outcome}</Text></Card> : null}
+    {p.mine && p.status === 'open' ? <View style={{ marginTop: 10 }}>
+      <Field label="Outcome note (closes voting)" value={note} onChangeText={setNote} maxLength={300} placeholder="You voted — here's what happens next" />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Btn small title="Post outcome" disabled={busy || note.trim().length < 3} onPress={() => run(() => call('POST', `/addons/b10/polls/${p.id}/outcome`, { note: note.trim() }).then(() => setNote('')), 'Outcome posted')} />
+        <Btn small kind="danger" title="Remove" disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b10/polls/${p.id}`), 'Removed')} />
+      </View>
+    </View> : null}
+  </Card>;
+}
+export function CreatorPollsBoard({ navigation }: any) {
+  const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ mine: Board; following: Poll[]; maxPinned: number }>('/addons/b10/polls'); const { busy, run } = useAct(show, reload);
+  const [q, setQ] = useState(''); const [opts, setOpts] = useState(['', '']);
+  const clean = opts.map(o => o.trim()).filter(Boolean);
+  const nav = (id: string) => navigation.navigate('CreatorPollsOf', { id });
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Creator Polls Board" sub="Pin open questions for your community — then post what you decided" />
+    <Card>
+      <Field label="Question" value={q} onChangeText={setQ} maxLength={200} placeholder="What should my next series be about?" />
+      {opts.map((o, i) => <Field key={i} label={`Option ${i + 1}`} value={o} maxLength={40} onChangeText={v => setOpts(opts.map((x, j) => j === i ? v : x))} />)}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {opts.length < 4 ? <Btn small kind="ghost" title="Add option" onPress={() => setOpts([...opts, ''])} /> : null}
+        {opts.length > 2 ? <Btn small kind="ghost" title="Remove option" onPress={() => setOpts(opts.slice(0, -1))} /> : null}
+      </View>
+      <Btn title={busy ? 'Pinning…' : 'Pin question'} style={{ marginTop: 8 }} disabled={busy || q.trim().length < 5 || clean.length < 2}
+        onPress={() => run(() => call('POST', '/addons/b10/polls', { question: q.trim(), options: clean }).then(() => { setQ(''); setOpts(['', '']); }), 'Question pinned')} />
+    </Card>
+    {!d ? <Wait err={err} retry={reload} /> : <>
+      <Section title={`Your pinned questions (${d.mine.pinned.length}/${d.maxPinned})`}>
+        {d.mine.pinned.map(p => <PollCard key={p.id} p={p} busy={busy} run={run} />)}
+        {!d.mine.pinned.length ? <Card><Empty text="Nothing pinned — ask your community something." /></Card> : null}
+      </Section>
+      {d.mine.answered.length ? <Section title="You answered">{d.mine.answered.map(p => <PollCard key={p.id} p={p} busy={busy} run={run} />)}</Section> : null}
+      <Section title="From creators you follow">
+        {d.following.map(p => <PollCard key={p.id} p={p} busy={busy} run={run} nav={nav} />)}
+        {!d.following.length ? <Card><Empty text="No open questions from people you follow." /></Card> : null}
+      </Section>
+    </>}
+  </Screen>{toast}</View>;
+}
+export function CreatorPollsOf({ route }: any) {
+  const id = (route?.params?.id as string | undefined) ?? 'me';
+  const { toast, show } = useToast(); const [d, err, reload] = useLoad<Board>(`/addons/b10/polls/u/${id}`); const { busy, run } = useAct(show, reload);
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Polls Board" sub={d ? `${nm(d.creator)}'s questions` : ''} />
+    {!d ? <Wait err={err} retry={reload} /> : <>
+      <Section title="Pinned">{d.pinned.map(p => <PollCard key={p.id} p={p} busy={busy} run={run} />)}{!d.pinned.length ? <Card><Empty text="No open questions." /></Card> : null}</Section>
+      {d.answered.length ? <Section title="Answered">{d.answered.map(p => <PollCard key={p.id} p={p} busy={busy} run={run} />)}</Section> : null}
+    </>}
+  </Screen>{toast}</View>;
+}
+
+// ---------------- Compliment Cards ----------------
+type CardT = { id: string; template: string; templateLabel: string; message: string; status: 'pending' | 'shown' | 'hidden'; at: number; from: U; to: U; incoming: boolean; outgoing: boolean };
+const CARD_HUE: Record<string, string> = { sunbeam: '#FFF4D6', northstar: '#E6ECFF', wildflower: '#FDE8F1', anchor: '#E3F4EE', firefly: '#F3F9D2', compass: '#EFEAFE' };
+const CardFace = ({ c }: { c: CardT }) => <View style={{ backgroundColor: CARD_HUE[c.template] ?? C.violetSoft, borderRadius: 14, padding: 12, marginTop: 8 }}>
+  <Text style={T.tiny}>{c.templateLabel.toUpperCase()}</Text><Text style={[T.body, { marginTop: 4 }]}>{c.message}</Text>
+  <Text style={[T.small, { marginTop: 4 }]}>{c.incoming ? `from ${nm(c.from)}` : `to ${nm(c.to)}`} · {ago(c.at)}</Text></View>;
+export function ComplimentCards({ navigation }: any) {
+  const { toast, show } = useToast();
+  const [d, err, reload] = useLoad<{ templates: { key: string; label: string }[]; inbox: CardT[]; sent: CardT[]; sendsLeft: number }>('/addons/b10/cards');
+  const [fr, frErr, reloadFr] = useLoad<NonNullable<U>[]>('/addons/b10/cards/friends');
+  const { busy, run } = useAct(show, reload);
+  const [to, setTo] = useState<string | null>(null); const [tpl, setTpl] = useState('sunbeam'); const [msg, setMsg] = useState('');
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Compliment Cards" sub="Send a friend a card — they choose whether to show it on their shelf" />
+    {!d ? <Wait err={err} retry={reload} /> : <>
+      <Card>
+        <Text style={T.tiny}>TO A FRIEND</Text>
+        {!fr ? (frErr ? <Btn small kind="ghost" title="Reload friends" onPress={reloadFr} /> : <ActivityIndicator color={C.violet} />)
+          : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{fr.map(f => <Chip key={f.id} label={f.name} active={to === f.id} onPress={() => setTo(f.id)} />)}
+            {!fr.length ? <Empty text="Add friends first — cards go to friends only." /> : null}</View>}
+        <Text style={T.tiny}>CARD DESIGN</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{d.templates.map(t => <Chip key={t.key} label={t.label.split(' — ')[0]} active={tpl === t.key} onPress={() => setTpl(t.key)} />)}</View>
+        <Text style={T.small}>{d.templates.find(t => t.key === tpl)?.label}</Text>
+        <Field label="Your message" value={msg} onChangeText={setMsg} multiline maxLength={200} placeholder="What you love about them" />
+        <Btn title={busy ? 'Sending…' : `Send card · ${d.sendsLeft} left today`} disabled={busy || !to || msg.trim().length < 2 || d.sendsLeft <= 0}
+          onPress={() => run(() => call('POST', '/addons/b10/cards', { to, template: tpl, message: msg.trim() }).then(() => setMsg('')), 'Card sent')} />
+      </Card>
+      <Btn kind="ghost" title="View my shelf" style={{ marginTop: S.md }} onPress={() => navigation.navigate('ComplimentShelf', { id: 'me' })} />
+      <Section title="Cards for you"><Card>
+        {d.inbox.map(c => <View key={c.id} style={{ marginBottom: S.md }}><CardFace c={c} />
+          <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+            <SmallTag on={c.status === 'shown'} label={c.status === 'shown' ? 'On shelf · take down' : 'Show on shelf'} onPress={() => !busy && run(() => call('POST', `/addons/b10/cards/${c.id}/shelf`, { show: c.status !== 'shown' }), c.status === 'shown' ? 'Taken down' : 'On your shelf')} />
+            {c.status === 'pending' ? <SmallTag label="Keep private" onPress={() => !busy && run(() => call('POST', `/addons/b10/cards/${c.id}/shelf`, { show: false }), 'Kept private')} /> : null}
+            <SmallTag label="Delete" onPress={() => !busy && run(() => call('DELETE', `/addons/b10/cards/${c.id}`), 'Deleted')} />
+          </View></View>)}
+        {!d.inbox.length ? <Empty text="No cards yet." /> : null}
+      </Card></Section>
+      <Section title="You sent"><Card>
+        {d.sent.map(c => <View key={c.id}><CardFace c={c} /><Text style={[T.tiny, { marginTop: 4 }]}>{c.status === 'shown' ? 'ON THEIR SHELF' : c.status === 'hidden' ? 'KEPT PRIVATE' : 'NOT DECIDED YET'}</Text></View>)}
+        {!d.sent.length ? <Empty text="You haven't sent any cards." /> : null}
+      </Card></Section>
+    </>}
+  </Screen>{toast}</View>;
+}
+export function ComplimentShelf({ route }: any) {
+  const id = (route?.params?.id as string | undefined) ?? 'me';
+  const [d, err, reload] = useLoad<{ user: U; cards: CardT[] }>(`/addons/b10/cards/shelf/${id}`);
+  return <Screen><Header title="Compliment Shelf" sub={d ? `Cards ${nm(d.user)} chose to show` : ''} />
+    {!d ? <Wait err={err} retry={reload} /> : <Card>{d.cards.map(c => <CardFace key={c.id} c={c} />)}{!d.cards.length ? <Empty text="The shelf is empty." /> : null}</Card>}
+  </Screen>;
+}
+
+// ---------------- Event Countdowns ----------------
+type Cd = { id: string; title: string; eventAt: number; owner: U; mine: boolean; subscribers: number; subscribed: boolean; past: boolean; reminded: boolean };
+const left = (t: number) => { const ms = t - Date.now(); if (ms <= 0) return 'Happening now'; const d = Math.floor(ms / 86_400_000), h = Math.floor(ms % 86_400_000 / 3_600_000), m = Math.floor(ms % 3_600_000 / 60_000); return d ? `${d}d ${h}h to go` : h ? `${h}h ${m}m to go` : `${m}m to go`; };
+const parseWhen = (s: string) => { const m = s.trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/); return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 18), +(m[5] ?? 0)).getTime() : NaN; };
+export function EventCountdowns() {
+  const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ mine: Cd[]; subscribed: Cd[]; discover: Cd[]; max: number }>('/addons/b10/countdowns'); const { busy, run } = useAct(show, reload);
+  const [title, setTitle] = useState(''); const [date, setDate] = useState('');
+  const at = parseWhen(date);
+  const sub = (c: Cd) => <SmallTag on={c.subscribed} label={c.subscribed ? 'Subscribed' : 'Remind me'} onPress={() => !busy && run(() => call('POST', `/addons/b10/countdowns/${c.id}/subscribe`), c.subscribed ? 'Unsubscribed' : 'We\'ll remind you the day before')} />;
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Event Countdowns" sub="Count down to your events — subscribers get a push the day before" />
+    <Card>
+      <Field label="Event" value={title} onChangeText={setTitle} maxLength={80} placeholder="Album drop" />
+      <Field label="Date & time (YYYY-MM-DD HH:MM)" value={date} onChangeText={setDate} maxLength={16} autoCapitalize="none" placeholder="2026-12-24 19:00" />
+      <Btn title={busy ? 'Creating…' : 'Start countdown'} disabled={busy || title.trim().length < 2 || isNaN(at)}
+        onPress={() => run(() => call('POST', '/addons/b10/countdowns', { title: title.trim(), eventAt: at }).then(() => { setTitle(''); setDate(''); }), 'Countdown started')} />
+    </Card>
+    {!d ? <Wait err={err} retry={reload} /> : <>
+      <Section title={`Your countdowns (${d.mine.filter(c => !c.past).length}/${d.max})`}><Card>
+        {d.mine.map(c => <Row key={c.id} icon="calendar" title={c.title} sub={`${left(c.eventAt)} · ${when(c.eventAt)} · ${c.subscribers} subscribed`}
+          right={<SmallTag label="Delete" onPress={() => !busy && run(() => call('DELETE', `/addons/b10/countdowns/${c.id}`), 'Deleted')} />} />)}
+        {!d.mine.length ? <Empty text="No countdowns yet." /> : null}
+      </Card></Section>
+      <Section title="You're subscribed"><Card>
+        {d.subscribed.map(c => <Row key={c.id} icon="bell" title={c.title} sub={`${nm(c.owner)} · ${left(c.eventAt)}`} right={sub(c)} />)}
+        {!d.subscribed.length ? <Empty text="Subscribe to a countdown to get a reminder." /> : null}
+      </Card></Section>
+      <Section title="From people you follow"><Card>
+        {d.discover.map(c => <Row key={c.id} icon="clock" title={c.title} sub={`${nm(c.owner)} · ${left(c.eventAt)} · ${when(c.eventAt)}`} right={sub(c)} />)}
+        {!d.discover.length ? <Empty text="No upcoming events from people you follow." /> : null}
+      </Card></Section>
+    </>}
+  </Screen>{toast}</View>;
+}
+
+export const SCREENS: Record<string, React.ComponentType<any>> = {
+  SunriseNotes, RemixRelays, RemixRelayChain, NeighbourNod, CreatorPollsBoard, CreatorPollsOf, ComplimentCards, ComplimentShelf, EventCountdowns,
+};
+export const ENTRIES: AddonEntry[] = [
+  { route: 'SunriseNotes', title: 'Sunrise Notes', sub: 'A note that appears on your profile at sunrise', icon: 'spark', module: 'glow', flag: 'glow.sunriseNotes' },
+  { route: 'RemixRelays', title: 'Remix Relay', sub: 'Chain stories, one line each', icon: 'link', module: 'glow', flag: 'glow.remixRelay' },
+  { route: 'NeighbourNod', title: 'Neighbour Nod', sub: 'Anonymous nods in your area, revealed if mutual', icon: 'pin', module: 'glow', flag: 'glow.neighbourNod' },
+  { route: 'CreatorPollsBoard', title: 'Creator Polls Board', sub: 'Pin questions, fans vote, post the outcome', icon: 'chart', module: 'glow', flag: 'glow.creatorPollsBoard' },
+  { route: 'ComplimentCards', title: 'Compliment Cards', sub: 'Cards for friends, shown on their shelf', icon: 'gift', module: 'glow', flag: 'glow.complimentCards' },
+  { route: 'EventCountdowns', title: 'Event Countdowns', sub: 'Count down to events, remind followers', icon: 'calendar', module: 'glow', flag: 'glow.eventCountdowns' },
+];

@@ -66,7 +66,8 @@ def store_order(b: StoreOrderIn, u: M.User = Depends(current_user), db: Session 
     return create_order(db, u, kind="product", ref_id=p.id, creator_id=p.creator_id, amount=p.price, currency=p.currency, provider=b.provider, description=p.title)
 
 # ---------- admin moderation ----------
-STAFF = require("owner")
+from .perms import perm
+STAFF = perm("finance")
 @router.get("/admin/store")
 def admin_store(limit: int = Query(100, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     prods = db.scalars(select(M.Product).order_by(M.Product.at.desc(), M.Product.id).offset(offset).limit(min(limit, 100))).all()

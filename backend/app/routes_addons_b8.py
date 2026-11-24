@@ -22,8 +22,8 @@ from .routes_addons import on, need, push, who, DAY
 
 log = logging.getLogger("vibeloop.addons.b8")
 router = APIRouter()
-STAFF = require("owner", "admin", "moderator", "support")
-
+from .perms import perm
+STAFF = perm("moderation")
 def _u(col="user_id", **kw): return mapped_column(col, String(40), ForeignKey("users.id", ondelete="CASCADE"), index=True, **kw)
 
 # =====================================================================

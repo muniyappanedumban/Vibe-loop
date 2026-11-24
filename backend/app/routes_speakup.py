@@ -13,7 +13,8 @@ from .ratelimit import write_limit
 from . import config_resolver as R
 
 router = APIRouter()
-STAFF = require("owner")
+from .perms import perm, STAFF_ROLES
+STAFF = perm("support")
 CATEGORIES = ("harassment", "violation", "complaint", "collab_dispute", "scam", "impersonation", "self_harm", "other")
 TARGETS = ("user", "post", "message", "product", "hood", "none")
 STATUSES = ("open", "reviewing", "actioned", "closed")
@@ -132,7 +133,7 @@ def do_action(db: Session, a: M.User, t: M.Ticket, action: str) -> str:
         return f"removed {ty}:{tid}"
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "User not found")
-    if u.role == "owner": raise HTTPException(400, "Staff accounts can't be suspended from Speak Up")
+    if u.role in STAFF_ROLES: raise HTTPException(400, "Staff accounts can't be suspended from Speak Up")
     u.suspended = True; u.token_version = (u.token_version or 0) + 1
     return f"suspended {u.handle}"
 
