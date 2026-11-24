@@ -12,8 +12,8 @@ from . import config_resolver as R
 from .v2common import are_friends, blocked_between, user_json
 
 router = APIRouter()
-STAFF = require("owner")
-
+from .perms import perm
+STAFF = perm("support")
 def review_on(db: Session, u: M.User | None, kind: str) -> bool:
     f = R.resolve(db, u)["features"]
     if not f.get("reviews", True): return False

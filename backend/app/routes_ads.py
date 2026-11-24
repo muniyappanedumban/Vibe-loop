@@ -12,7 +12,8 @@ from . import config_resolver as R
 from .routes_money import feature_on
 
 router = APIRouter()
-STAFF = require("owner")
+from .perms import perm
+STAFF = perm("finance")
 PLACES = ("feed", "explore", "chat_list")
 DEFAULT_SLABS = {"starter": {"enabled": False, "places": [], "frequency": 8}, "rising": {"enabled": True, "places": ["feed"], "frequency": 8},
                  "pro": {"enabled": False, "places": [], "frequency": 8}}

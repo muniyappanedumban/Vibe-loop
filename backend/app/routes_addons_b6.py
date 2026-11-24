@@ -20,7 +20,8 @@ from .security import current_user, require, audit
 from .routes_addons import on, need, push, who, conv_for, DAY
 
 router = APIRouter()
-STAFF = require("owner", "admin", "moderator", "support")
+from .perms import perm
+STAFF = perm("moderation")
 UID = lambda: ForeignKey("users.id", ondelete="CASCADE")
 
 # =====================================================================

@@ -49,6 +49,8 @@ async def lifespan(_app):
     _stop = _thr.Event(); _thr.Thread(target=purge_loop, args=(_stop,), daemon=True, name="purge").start()
     from .routes_addons import addons_loop
     _thr.Thread(target=addons_loop, args=(_stop,), daemon=True, name="addons").start()  # Safe Arrival overdue alerts (every minute)  # erase accounts past their deletion date (hourly)
+    from .routes_schedule import schedule_loop
+    _thr.Thread(target=schedule_loop, args=(_stop,), daemon=True, name="schedule").start()  # scheduled posts go live (every 30 s)
     yield
     _stop.set()
     # Graceful shutdown (SIGTERM from gunicorn/k8s): the server has stopped accepting and drained in-flight requests by now.
@@ -90,7 +92,8 @@ for _r in (routes_pages, routes_reviews, routes_speakup): app.include_router(_r.
 from . import realtime, push, calls, routes_v6  # v6 realtime parity
 for _r in (realtime, push, calls, routes_v6): app.include_router(_r.router)
 from . import routes_hush_settings; app.include_router(routes_hush_settings.router)  # Hush Control Room
-STAFF = ("owner",)
+from .perms import perm, STAFF_ROLES, EDITABLE_ROLES
+STAFF = ("owner",)  # kept for old imports; admin routes use perm()
 
 @app.get("/health")
 @app.get("/health/live")
@@ -160,7 +163,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     circles = my_circles(db, u)
     from .routes_v6 import hidden_private, view_counts
     hid = hidden_private(db, u)
-    posts = [p for p in db.scalars(select(M.Post).where(M.Post.hidden == False).order_by(M.Post.at.desc()).limit(N)).all() if p.author_id not in hide and can_see(db, p, u, circles, hid)]  # noqa: E712
+    posts = [p for p in db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.at.desc()).limit(N)).all() if p.author_id not in hide and can_see(db, p, u, circles, hid)]  # noqa: E712
     sparks = [s for s in db.scalars(select(M.Spark).where(or_(and_(M.Spark.expires_at == None, M.Spark.at > M.now_ms() - 86_400_000), M.Spark.expires_at > M.now_ms()), M.Spark.author_id.not_in(hide or {""})).order_by(M.Spark.at.desc()).limit(N)) if (s.expires_at or s.at + 86_400_000) > M.now_ms()]  # noqa: E711
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
     others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False).order_by(M.User.created_at).limit(N)).all()  # noqa: E712
@@ -347,7 +350,8 @@ class VideoEdit(BaseModel):
         return self
 class PostPoll(BaseModel):
     q: str = Field(min_length=1, max_length=140); options: list[str] = Field(min_length=2, max_length=4)
-class PostIn(BaseModel): id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); kind: str = Field(max_length=20); text: str = Field(min_length=1, max_length=2200); hue: int = Field(default=200, ge=0, le=360); mood: str = Field(default="Happy", max_length=30); interest: str = Field(default="Life", max_length=30); place: str | None = Field(default=None, max_length=120); bg: str | None = Field(default=None, max_length=20); slides: int | None = Field(default=None, ge=0, le=20); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$'); lens: str | None = Field(default=None, max_length=20); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180); tags: list[str] = Field(default_factory=list, max_length=20); collab: str | None = Field(default=None, max_length=40); sound: str | None = Field(default=None, max_length=80); audience: str = Field(default="public", max_length=12); edit: VideoEdit | None = None; poll: PostPoll | None = None
+class PostMediaIn(BaseModel): url: str = Field(max_length=120, pattern=r'^/media/[\w.-]+$')
+class PostIn(BaseModel): id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); kind: str = Field(max_length=20); text: str = Field(min_length=1, max_length=2200); hue: int = Field(default=200, ge=0, le=360); mood: str = Field(default="Happy", max_length=30); interest: str = Field(default="Life", max_length=30); place: str | None = Field(default=None, max_length=120); bg: str | None = Field(default=None, max_length=20); slides: int | None = Field(default=None, ge=0, le=20); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$'); lens: str | None = Field(default=None, max_length=20); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180); tags: list[str] = Field(default_factory=list, max_length=20); collab: str | None = Field(default=None, max_length=40); sound: str | None = Field(default=None, max_length=80); audience: str = Field(default="public", max_length=12); edit: VideoEdit | None = None; poll: PostPoll | None = None; media: list[PostMediaIn] | None = Field(default=None, max_length=20); publishAt: int | None = Field(default=None, ge=0)
 @app.post("/posts")
 def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     from .routes_trust import assert_not_restricted
@@ -362,6 +366,11 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     ucfg = _resolve(db, u)
     if b.lens and b.lens != "none" and b.lens not in ua_get(ucfg, "defaults.glow.lenses"): raise HTTPException(400, 'This lens is turned off')
     if b.slides and b.slides > (mp := ua_get(ucfg, "limits.maxPhotosPerPost")): raise HTTPException(400, f'Posts can have at most {mp} photos')
+    from .routes_schedule import check_media_list, check_publish_at
+    media = check_media_list(db, u, [m.url for m in b.media] if b.media else None, ua_get(ucfg, "limits.maxPhotosPerPost"), ua_get(ucfg, "limits.postVideoMaxSec"))
+    if media: b.mediaUrl = media[0]["url"]; b.slides = len(media) if len(media) > 1 else b.slides
+    if media and len(media) > 1 and b.kind == "photo": b.kind = "carousel"
+    publish_at = check_publish_at(db, u, b.publishAt) if b.publishAt is not None else None
     if not ua_get(ucfg, "defaults.glow.hashtags"): b.tags = []
     if b.audience not in ('public', 'circle', 'quiet'): raise HTTPException(400, 'Audience must be public, circle or quiet')
     mf = db.get(M.MediaFile, b.mediaUrl.split('/')[-1].split('.')[0]) if b.mediaUrl else None
@@ -372,13 +381,15 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     if b.collab and not db.scalar(select(M.User).where(M.User.handle == ('@' + b.collab.lstrip('@')).lower())): raise HTTPException(404, 'Collab partner @ID not found')
     data = b.model_dump(); data['media_url'] = data.pop('mediaUrl'); data['tags'] = [t.strip()[:40] for t in data['tags'] if t.strip()]; data['id'] = data['id'] or M.nid('p')
     data['media_kind'] = mf.kind if mf else None
+    data['media'] = media; data['publish_at'] = publish_at; data.pop('publishAt', None)
+    if publish_at: data['at'] = publish_at
     from .routes_uploads import check_video_length
     check_video_length(mf, ua_get(ucfg, "limits.postVideoMaxSec"))
     if b.poll:
         if any(not o.strip() or len(o) > 60 for o in b.poll.options): raise HTTPException(400, 'Poll options are 1–60 characters')
         data['poll'] = {"q": b.poll.q.strip(), "options": [{"text": o.strip(), "votes": 0} for o in b.poll.options], "voters": {}}
     if db.get(M.Post, data['id']): raise HTTPException(409, 'Post id exists')
-    p = M.Post(author_id=u.id, **data); db.add(p); db.flush(); audit(db, u.handle, "post.create", p.id); db.commit(); return post_json(db, p, u)
+    p = M.Post(author_id=u.id, **data); db.add(p); db.flush(); audit(db, u.handle, "post.schedule" if publish_at else "post.create", p.id); db.commit(); return post_json(db, p, u)
 @app.delete("/posts/{pid}")
 def delete_post(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = db.get(M.Post, pid)
@@ -471,24 +482,27 @@ def vote(sid: str, b: dict, u: M.User = Depends(current_user), db: Session = Dep
 
 # ---------- admin (owner only) ----------
 @app.get("/admin/overview")
-def admin_overview(a: M.User = Depends(require(*STAFF)), db: Session = Depends(get_db)):
+def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     c = lambda m, *w: db.scalar(select(func.count()).select_from(m).where(*w))
     return {"users": c(M.User), "creators": c(M.User, M.User.role == "creator"), "loops": c(M.Loop), "reactions": c(M.Reaction), "posts": c(M.Post),
             "openReports": c(M.Report, M.Report.status == "open"), "pendingPayouts": c(M.Payout, M.Payout.status == "pending_review"),
             "pendingPrivacy": c(M.PrivacyRequest, M.PrivacyRequest.status == "pending"), "gross": float(db.scalar(select(func.coalesce(func.sum(M.Txn.gross), 0)))),
             "fees": float(db.scalar(select(func.coalesce(func.sum(M.Txn.fee), 0))))}
 @app.get("/admin/users")
-def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(require(*STAFF)), db: Session = Depends(get_db)):
+def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("users")), db: Session = Depends(get_db)):
     s = select(M.User).order_by(M.User.created_at, M.User.id).offset(offset).limit(page(limit))
     if q: s = s.where(or_(M.User.email.ilike(f"%{q}%"), M.User.handle.ilike(f"%{q}%"), M.User.name.ilike(f"%{q}%")))
     return [user_admin_json(u) for u in db.scalars(s)]
 @app.patch("/admin/users/{uid}")
-def admin_user(uid: str, b: dict, a: M.User = Depends(require(*STAFF)), db: Session = Depends(get_db)):
+def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Session = Depends(get_db)):
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "Not found")
     small_dict(b, "body", 10, 1000)
+    if u.role in STAFF_ROLES and a.role != "owner" and u.id != a.id: raise HTTPException(403, "Only the owner can change staff accounts")
     if "role" in b:
-        if b["role"] not in ("owner", "creator", "editor", "analyst", "viewer", "fan"): raise HTTPException(400, "Unknown role")
+        if b["role"] not in ("owner", "creator", "editor", "viewer", "fan") + EDITABLE_ROLES: raise HTTPException(400, "Unknown role")
+        if (b["role"] in STAFF_ROLES or u.role in STAFF_ROLES) and a.role != "owner": raise HTTPException(403, "Only the owner can grant or remove staff roles")
+        if u.id == a.id and b["role"] != u.role: raise HTTPException(409, "You can't change your own role")
         u.role = b["role"]
     if "suspended" in b:
         u.suspended = bool(b["suspended"]); s = dict(u.settings or {})
@@ -498,10 +512,10 @@ def admin_user(uid: str, b: dict, a: M.User = Depends(require(*STAFF)), db: Sess
     if "mfaRequired" in b: u.mfa_required = bool(b["mfaRequired"])
     audit(db, a.handle, "admin.user_update", f"{u.handle} {b}"); db.commit(); return user_admin_json(u)
 @app.get("/admin/reports")
-def admin_reports(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(require(*STAFF)), db: Session = Depends(get_db)):
+def admin_reports(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
     return [{"id": r.id, "reporter": r.reporter_id, "target": r.target, "reason": r.reason, "reasonCode": r.reason_code, "status": r.status, "at": r.at} for r in db.scalars(select(M.Report).order_by(M.Report.at.desc(), M.Report.id).offset(offset).limit(page(limit)))]
 @app.patch("/admin/reports/{rid}")
-def admin_report(rid: str, b: dict, a: M.User = Depends(require(*STAFF)), db: Session = Depends(get_db)):
+def admin_report(rid: str, b: dict, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
     r = db.get(M.Report, rid)
     if not r: raise HTTPException(404, "Not found")
     if b.get("status") not in ("approved", "removed", "escalated"): raise HTTPException(400, "Status must be approved/removed/escalated")
@@ -510,12 +524,12 @@ def admin_report(rid: str, b: dict, a: M.User = Depends(require(*STAFF)), db: Se
     if r.status == "removed" and (p := db.get(M.Post, r.target)): p.hidden = True
     audit(db, a.handle, f"moderation.{r.status}", f"{r.id} {r.reason_code}"); db.commit(); return {"ok": True}
 @app.get("/admin/payouts")
-def admin_payouts(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(require(*STAFF)), db: Session = Depends(get_db)):
+def admin_payouts(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
     rows = db.execute(select(M.Payout, M.User.handle).join(M.User, M.User.id == M.Payout.creator_id).order_by(M.Payout.at.desc(), M.Payout.id).offset(offset).limit(page(limit))).all()
     return [{"id": p.id, "creator": h, "amount": p.amount, "status": p.status, "at": p.at, "reviewedBy": p.reviewed_by} for p, h in rows]
 class Decide(BaseModel): decision: str = Field(max_length=20); approvalToken: str = Field(max_length=2048)
 @app.post("/admin/payouts/{pid}/decide")
-def admin_decide(pid: str, b: Decide, a: M.User = Depends(require(*STAFF)), db: Session = Depends(get_db)):
+def admin_decide(pid: str, b: Decide, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
     p = db.get(M.Payout, pid)
     if not p or p.status != "pending_review": raise HTTPException(409, "Payout is not pending")
     if b.decision not in ("approved", "rejected"): raise HTTPException(400, "Invalid decision")
@@ -524,33 +538,34 @@ def admin_decide(pid: str, b: Decide, a: M.User = Depends(require(*STAFF)), db: 
     db.add(M.Notice(user_id=p.creator_id, kind="earning", title=f"Payout {b.decision}", body=f"₹{p.amount:g}", route="Earnings"))
     audit(db, a.handle, f"payout.{b.decision}", p.id); db.commit(); return {"ok": True, "status": p.status}
 @app.post("/admin/approvals")
-def admin_approval(b: ApprovalIn, a: M.User = Depends(require(*STAFF)), db: Session = Depends(get_db)):
+def admin_approval(b: ApprovalIn, a: M.User = Depends(perm("finance.write")), db: Session = Depends(get_db)):
     signed, tok = issue_approval(db, a, b.action, b.payload); audit(db, a.handle, "token.issue", f"{b.action} · {tok.jti}"); db.commit()
     return {"token": signed, "id": tok.jti, "expiresAt": tok.expires_at}
 @app.get("/admin/audit")
-def admin_audit(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), before: int | None = None, a: M.User = Depends(require(*STAFF)), db: Session = Depends(get_db)):
+def admin_audit(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), before: int | None = None, a: M.User = Depends(perm("audit.read")), db: Session = Depends(get_db)):
     """Newest first, ≤100 per page (larger limits are clamped); page back with before=<smallest id seen>."""
     s = select(M.Audit).order_by(M.Audit.id.desc()).limit(page(limit))
     if before is not None: s = s.where(M.Audit.id < before)
     if q: s = s.where(or_(M.Audit.actor.ilike(f"%{q}%"), M.Audit.action.ilike(f"%{q}%"), M.Audit.detail.ilike(f"%{q}%")))
     return [{"id": x.id, "at": x.at, "actor": x.actor, "action": x.action, "detail": x.detail} for x in db.scalars(s)]
 @app.get("/admin/kv/{ns}")
-def kv_get(ns: str, a: M.User = Depends(require(*STAFF)), db: Session = Depends(get_db)):
+def kv_get(ns: str, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     if ns == "integrations": raise HTTPException(400, "Use /admin/integrations")  # never hand out (even encrypted) provider secrets
     return {k.key: k.value for k in db.scalars(select(M.KV).where(M.KV.ns == ns).limit(1000))}
 @app.put("/admin/kv/{ns}/{key}")
-def kv_put(ns: str, key: str, value: dict, a: M.User = Depends(require(*STAFF)), db: Session = Depends(get_db)):
-    if ns not in ("flag", "kill", "settings", "roles", "emoji", "feature", "reserved"): raise HTTPException(400, "Unknown namespace")
+def kv_put(ns: str, key: str, value: dict, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
+    if ns == "roles": raise HTTPException(400, "Use /admin/roles (owner only)")
+    if ns not in ("flag", "kill", "settings", "emoji", "feature", "reserved"): raise HTTPException(400, "Unknown namespace")
     if ns == "reserved": key = bare_handle(key)[:20]
     if len(key) > 80: raise HTTPException(400, "key too long")
     small_dict(value, "value", 200, 65_536)
     db.merge(M.KV(ns=ns, key=key, value=value)); audit(db, a.handle, f"{ns}.set", f"{key}={value}"); db.commit(); return {"ok": True}
 @app.get("/admin/privacy")
-def admin_privacy(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(require(*STAFF)), db: Session = Depends(get_db)):
+def admin_privacy(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)):
     rows = db.execute(select(M.PrivacyRequest, M.User.handle).join(M.User, M.User.id == M.PrivacyRequest.user_id).order_by(M.PrivacyRequest.at.desc(), M.PrivacyRequest.id).offset(offset).limit(page(limit))).all()
     return [{"id": r.id, "user": h, "kind": r.kind, "status": r.status, "at": r.at} for r, h in rows]
 @app.post("/admin/privacy/{rid}/{action}")
-def admin_privacy_act(rid: str, action: str, a: M.User = Depends(require(*STAFF)), db: Session = Depends(get_db)):
+def admin_privacy_act(rid: str, action: str, a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)):
     r = db.get(M.PrivacyRequest, rid)
     if not r or action not in ("fulfil", "reject"): raise HTTPException(400, "Invalid")
     r.status = "fulfilled" if action == "fulfil" else "rejected"
@@ -559,7 +574,7 @@ def admin_privacy_act(rid: str, action: str, a: M.User = Depends(require(*STAFF)
         purge_user(db, u, a.handle)
     audit(db, a.handle, f"privacy.{action}", rid); db.commit(); return {"ok": True}
 @app.post("/admin/retention/dry-run")
-def retention_dry_run(b: dict, a: M.User = Depends(require(*STAFF)), db: Session = Depends(get_db)):
+def retention_dry_run(b: dict, a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)):
     try: days = max(1, min(int(b.get("days", 365)), 36500))
     except (TypeError, ValueError): raise HTTPException(400, "days must be a number")
     cutoff = M.now_ms() - days * 86_400_000
@@ -567,20 +582,20 @@ def retention_dry_run(b: dict, a: M.User = Depends(require(*STAFF)), db: Session
          "notices": db.scalar(select(func.count()).select_from(M.Notice).where(M.Notice.read == True, M.Notice.at < cutoff))}  # noqa: E712
     audit(db, a.handle, "retention.dry_run", f"{days}d → {n}"); db.commit(); return {"days": days, "wouldDelete": n, "deleted": 0}
 @app.get("/admin/announcements")
-def ann_list(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(require(*STAFF)), db: Session = Depends(get_db)):
+def ann_list(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("content")), db: Session = Depends(get_db)):
     return [{"id": x.id, "title": x.title, "body": x.body, "audience": x.audience, "by": x.by, "at": x.at} for x in db.scalars(select(M.Announcement).order_by(M.Announcement.at.desc(), M.Announcement.id).offset(offset).limit(page(limit)))]
 @app.post("/admin/announcements")
-def ann_create(b: dict, a: M.User = Depends(require(*STAFF)), db: Session = Depends(get_db)):
+def ann_create(b: dict, a: M.User = Depends(perm("content")), db: Session = Depends(get_db)):
     x = M.Announcement(title=text_field(b.get("title"), "title", 200, True), body=text_field(b.get("body"), "body", 5000, True), audience=text_field(b.get("audience", "all"), "audience", 30) or "all", by=a.handle); db.add(x)
     # Fan-out insert in one statement (INSERT … SELECT) instead of one ORM object per user. At very large scale this belongs in a job queue.
     from sqlalchemy import insert, literal
     db.flush()
     ins = select(func.concat("n_", func.substr(func.md5(func.concat(M.User.id, literal(x.id))), 1, 12)), M.User.id, literal("system"), literal(x.title), literal(x.body),
-                 literal(False), literal(M.now_ms()), literal("social")).where(M.User.role != "owner")
+                 literal(False), literal(M.now_ms()), literal("social")).where(M.User.role.notin_(STAFF_ROLES))
     db.execute(insert(M.Notice).from_select(["id", "user_id", "kind", "title", "body", "read", "at", "module"], ins))
     audit(db, a.handle, "announcement.broadcast", x.title); db.commit(); return {"id": x.id}
 @app.get("/admin/search")
-def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depends(require(*STAFF)), db: Session = Depends(get_db)):
+def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depends(perm("users.read")), db: Session = Depends(get_db)):
     like = f"%{q}%"
     return {"users": [user_admin_json(u) for u in db.scalars(select(M.User).where(or_(M.User.handle.ilike(like), M.User.name.ilike(like), M.User.email.ilike(like))).limit(20))],
             "posts": [{"id": p.id, "text": p.text} for p in db.scalars(select(M.Post).where(M.Post.text.ilike(like)).limit(20))],
@@ -588,4 +603,6 @@ def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depen
             "audit": [{"id": x.id, "action": x.action, "detail": x.detail} for x in db.scalars(select(M.Audit).where(or_(M.Audit.action.ilike(like), M.Audit.detail.ilike(like))).limit(20))],
             "promos": [{"id": x.id, "title": x.title, "active": x.active, "placement": x.placement} for x in db.scalars(select(M.Promo).where(or_(M.Promo.title.ilike(like), M.Promo.body.ilike(like), M.Promo.id.ilike(like))).limit(20))],
             "uploads": [{"id": m.id, "name": m.name, "kind": m.kind, "mime": m.mime, "size": m.size} for m in db.scalars(select(M.MediaFile).where(or_(M.MediaFile.name.ilike(like), M.MediaFile.id.ilike(like))).limit(20))]}
+from . import routes_schedule; app.include_router(routes_schedule.router)  # multi-photo + scheduled posts
 from . import routes_user_app; app.include_router(routes_user_app.router)  # User App Settings schema
+from . import routes_roles; app.include_router(routes_roles.router)  # granular admin roles (Role Matrix)

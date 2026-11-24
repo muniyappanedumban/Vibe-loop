@@ -11,7 +11,8 @@ from .security import require, audit
 from . import config_resolver as R
 
 router = APIRouter()
-STAFF = require("owner")
+from .perms import perm
+STAFF = perm("content")
 MODULES = ("glow", "hush", "both")
 KINDS = ("page", "faq", "blog", "news", "guide", "links")
 KIND_FEATURE = {"blog": "blog", "news": "news", "links": "appLinks"}

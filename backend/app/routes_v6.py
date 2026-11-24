@@ -1,5 +1,6 @@
 """v6: E2EE key directory, Blink (spark) viewers + replies, follow requests for private profiles, admin E2EE stats."""
 import base64
+from .perms import perm
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, delete
@@ -44,7 +45,7 @@ def get_keys(uid: str, u: M.User = Depends(current_user), db: Session = Depends(
     return [{"deviceId": k.device_id, "publicKey": k.public_key, "at": k.at} for k in db.scalars(select(M.DeviceKey).where(M.DeviceKey.user_id == t.id).order_by(M.DeviceKey.at.desc()))]
 
 @router.get("/admin/e2ee")
-def admin_e2ee(a: M.User = Depends(require("owner")), db: Session = Depends(get_db)):
+def admin_e2ee(a: M.User = Depends(perm("security")), db: Session = Depends(get_db)):
     users = db.scalar(select(func.count(func.distinct(M.DeviceKey.user_id)))) or 0
     keyed = set(db.scalars(select(M.DeviceKey.user_id).distinct()))
     convs = sum(1 for c in db.scalars(select(M.Conv).where(M.Conv.group == False)) if len(c.members) == 2 and set(c.members) <= keyed)  # noqa: E712

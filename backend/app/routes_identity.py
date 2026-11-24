@@ -278,7 +278,8 @@ def pulse(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     return {"social": social, "chat": msgs + reqs + chat_n, "detail": {"messages": msgs, "requests": reqs, "notices": chat_n}}
 
 # ---------- admin additions (owner) ----------
-STAFF = require("owner")
+from .perms import perm
+STAFF = perm("security")
 @router.get("/admin/otp")
 def admin_otp(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     out = []

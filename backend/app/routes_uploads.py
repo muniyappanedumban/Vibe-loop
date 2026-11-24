@@ -2,6 +2,7 @@
 Type = extension allowlist AND magic bytes of the first chunk must agree; executables/scripts are rejected (415).
 Chunks must arrive in order (offset == received) — anything else is 409 with the current `received` so clients resume."""
 import hashlib, json, os, secrets, shutil, subprocess
+from .perms import perm
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -169,7 +170,7 @@ def cleanup_abandoned(max_age_ms: int = 24 * 3600_000) -> int:
 # ---------- admin ----------
 from .security import require
 @router.get("/admin/uploads")
-def admin_uploads(q: str = "", limit: int = 100, a: M.User = Depends(require("owner")), db: Session = Depends(get_db)):
+def admin_uploads(q: str = "", limit: int = 100, a: M.User = Depends(perm("ops")), db: Session = Depends(get_db)):
     s = select(M.MediaFile).order_by(M.MediaFile.at.desc()).limit(max(1, min(limit, 100)))
     if q: s = s.where((M.MediaFile.name.ilike(f"%{q[:100]}%")) | (M.MediaFile.id.ilike(f"%{q[:100]}%")))
     out = []; rows = db.scalars(s).all()

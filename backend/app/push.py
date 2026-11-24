@@ -111,7 +111,8 @@ class TokenDel(BaseModel): token: str = Field(min_length=1, max_length=300)
 def del_token(b: TokenDel, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     db.execute(delete(M.PushToken).where(M.PushToken.token == b.token, M.PushToken.user_id == u.id)); db.commit(); return {"ok": True}
 
-STAFF = require("owner")
+from .perms import perm
+STAFF = perm("ops")
 @router.get("/admin/push/stats")
 def push_stats(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     g = lambda col: dict(db.execute(select(col, func.count()).group_by(col)).all())

@@ -15,6 +15,7 @@ import { enqueue, isNetworkError } from '../lib/outbox';
 import { uploadMedia } from '../lib/uploads';
 import { ApiError } from '../lib/api';
 import { useLimit, useDefaults } from '../lib/config';
+import { schedulePresets, fmt } from './PostMedia';
 
 const SOUNDS = ['Chai Lofi', 'Monsoon Drums', 'Kovai Nights', 'Sunrise Sitar Loop', 'Desi Beat 92', 'No sound'];
 const MOODS = ['Happy', 'Funny', 'Inspiring', 'Relaxing', 'Emotional'];
@@ -37,8 +38,10 @@ export function NewPost({ navigation, route }: any) {
   const [place, setPlace] = useState(''); const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null); const [locBusy, setLocBusy] = useState(false);
   const [collab, setCollab] = useState(''); const [sound, setSound] = useState<string | null>(null); const [audience, setAudience] = useState<'public' | 'circle' | 'quiet'>('public');
   const [hours, setHours] = useState(24); const [pollQ, setPollQ] = useState(''); const [pollO, setPollO] = useState(''); const [toChat, setToChat] = useState(false); const [busy, setBusy] = useState(false); const [prog, setProg] = useState<number | null>(null);
+  const [extra, setExtra] = useState<{ uri: string; mime?: string; kind: 'image' | 'video' }[]>([]); const [schedAt, setSchedAt] = useState<number | null>(null);
+  const maxPhotos = useLimit('maxPhotosPerPost', 10); const schedMax = useLimit('scheduleMaxDays', 30);
   const { toast, show } = useToast();
-  const postVidMax = useLimit('postVideoMaxSec', 60); const blinkVidMax = useLimit('blinkVideoMaxSec', 60); const blinkMax = useLimit('blinkHours', 24); const glow = useDefaults()?.glow;
+  const postVidMax = useLimit('postVideoMaxSec', 60); const blinkVidMax = useLimit('blinkVideoMaxSec', 60); const blinkMax = useLimit('blinkHours', 24); const glow = useDefaults()?.glow; const schedOn = glow?.schedulePosts !== false;
   const vidMax = mode === 'story' ? blinkVidMax : postVidMax; const hashOn = glow?.hashtags !== false; const mentOn = glow?.mentions !== false;
   const lenses = useMemo(() => (Array.isArray(glow?.lenses) ? LENSES.filter(l => l.key === 'none' || glow!.lenses.includes(l.key)) : LENSES), [glow?.lenses]);
   const hourOpts = [1, 6, 12, 24].filter(h => h <= blinkMax); const hoursOk = hourOpts.includes(hours) ? hours : (hourOpts[hourOpts.length - 1] ?? 1);
@@ -48,9 +51,10 @@ export function NewPost({ navigation, route }: any) {
     try {
       const perm = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) return show(camera ? 'Camera permission is off — enable it in Settings' : 'Photo access is off — enable it in Settings', 'err');
-      const r = camera ? await ImagePicker.launchCameraAsync(video ? { mediaTypes: ['videos'], videoMaxDuration: vidMax, quality: 0.8 } : { quality: 0.8, allowsEditing: true }) : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], quality: 0.8, videoMaxDuration: vidMax });
+      const r = camera ? await ImagePicker.launchCameraAsync(video ? { mediaTypes: ['videos'], videoMaxDuration: vidMax, quality: 0.8 } : { quality: 0.8, allowsEditing: true }) : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], quality: 0.8, videoMaxDuration: vidMax, allowsMultipleSelection: mode === 'post' && isOnline, selectionLimit: maxPhotos, orderedSelection: true });
       const a = !r.canceled ? r.assets[0] : null;
-      if (a) { const isVid = a.type === 'video'; const dur = a.duration ? a.duration / 1000 : 0; setLocal({ uri: a.uri, mime: a.mimeType ?? (isVid ? 'video/mp4' : 'image/jpeg'), kind: isVid ? 'video' : 'image', duration: dur }); setVEdit({ trimStart: 0, trimEnd: dur, speed: 1, captions: [] }); }
+      if (a) { const isVid = a.type === 'video'; const dur = a.duration ? a.duration / 1000 : 0; setLocal({ uri: a.uri, mime: a.mimeType ?? (isVid ? 'video/mp4' : 'image/jpeg'), kind: isVid ? 'video' : 'image', duration: dur }); setVEdit({ trimStart: 0, trimEnd: dur, speed: 1, captions: [] });
+        setExtra(!camera && mode === 'post' ? r.assets!.slice(1, maxPhotos).map(x => ({ uri: x.uri, mime: x.mimeType ?? (x.type === 'video' ? 'video/mp4' : 'image/jpeg'), kind: x.type === 'video' ? 'video' as const : 'image' as const })) : []); }
     } catch (e: any) { show(e.message ?? 'Could not open the picker', 'err'); }
   };
   const locate = async () => {
@@ -65,6 +69,9 @@ export function NewPost({ navigation, route }: any) {
   const publish = async () => {
     if (!text.trim()) return show(mode === 'story' ? 'Add a line of text to your Blink' : 'Write a caption first', 'err');
     if (local?.kind === 'video' && (local.duration ?? 0) > vidMax + 0.5 && (vEdit.trimEnd - vEdit.trimStart) > vidMax + 0.5) return show(`Videos can be up to ${vidMax}s — use Auto Cut or trim`, 'err');
+    const multi = mode === 'post' && extra.length > 0; const sched = mode !== 'story' && schedAt != null;
+    if (!isOnline && (multi || sched)) return show('Go online to post several photos or schedule a Drop', 'err');
+    if (sched && schedAt! < Date.now() + 60_000) return show('Pick a publish time at least a minute from now', 'err');
     setBusy(true);
     const fileOf = () => (local ? { uri: local.uri, name: local.kind === 'video' ? (local.mime?.includes('quicktime') ? 'clip.mov' : local.mime?.includes('webm') ? 'clip.webm' : 'clip.mp4') : (local.mime?.includes('png') ? 'photo.png' : 'photo.jpg'), mime: local.mime ?? (local.kind === 'video' ? 'video/mp4' : 'image/jpeg'), size: 0 } : undefined);
     try {
@@ -79,6 +86,9 @@ export function NewPost({ navigation, route }: any) {
       }
       const body: any = { id: uid('p'), kind: mode === 'thought' ? 'thought' : 'photo', text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, bg: mode === 'thought' ? bg : undefined,
         mediaUrl: mediaUrl ?? undefined, lens: lens === 'none' ? undefined : lens, lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: sound && sound !== 'No sound' ? sound : undefined, audience, mediaKind: local?.kind, edit: local?.kind === 'video' ? vEdit : undefined, poll: pollQ.trim() && pollO.split(',').filter(x => x.trim()).length >= 2 ? { q: pollQ.trim(), options: pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4) } : undefined };
+      if (multi && mediaUrl) { const urls = [mediaUrl]; for (let i = 0; i < extra.length; i++) { const x = extra[i]; urls.push(await upload(x.uri, x.mime ?? (x.kind === 'video' ? 'video/mp4' : 'image/jpeg'), pr => setProg((i + 1 + pr) / (extra.length + 1)))); } body.media = urls.map(url => ({ url })); }
+      if (sched) body.publishAt = schedAt;
+      if (sched && isOnline) { await call<any>('POST', '/posts', body); show(`Scheduled for ${fmt(schedAt!)}`); setTimeout(() => navigation.replace('Scheduled'), 700); return; }
       if (isOnline) { try { const p = await call<any>('POST', '/posts', body); useSocial.setState(s => ({ posts: [p, ...s.posts] })); } catch (e: any) { if (!isNetworkError(e)) throw e; enqueue({ id: body.id, kind: 'post', path: '/posts', body, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Drop · ${body.text.slice(0, 30)}` }); show('Saved offline — your Drop posts when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
       else useSocial.setState(s => ({ posts: [{ ...body, mediaUrl: local?.uri ?? null, by: 'me', at: Date.now(), reactions: { heart: 0, fire: 0, laugh: 0, touch: 0, clap: 0, boom: 0 }, comments: [], shares: 0, views: 0, mine: true }, ...s.posts] }));
       show(audience === 'quiet' ? 'Saved as a Quiet Share' : 'Posted');
@@ -121,7 +131,15 @@ export function NewPost({ navigation, route }: any) {
             <Btn small kind="ink" icon="image" title="Gallery" onPress={() => pick(false)} style={{ flex: 1 }} />
             <Btn small kind="ink" icon="camera" title="Photo" onPress={() => pick(true)} style={{ flex: 1 }} />
             <Btn small kind="ink" icon="film" title="Record" onPress={() => pick(true, true)} style={{ flex: 1 }} />
-            {local ? <Btn small kind="ghost" icon="close" title="Remove" onPress={() => setLocal(null)} /> : null}
+            {local ? <Btn small kind="ghost" icon="close" title="Remove" onPress={() => { setLocal(null); setExtra([]); }} /> : null}
+          </View>
+          {extra.length ? <View style={{ marginTop: 10 }}>
+            <Text style={T.small}>{extra.length + 1} of max {maxPhotos} · swipe order = pick order</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginTop: 6 }}>
+              {extra.map((x, i) => <Pressable key={x.uri + i} onPress={() => setExtra(e => e.filter((_, j) => j !== i))} accessibilityLabel={`Remove photo ${i + 2}`}><View style={{ width: 64, height: 64, borderRadius: 12, overflow: 'hidden' }}><Media uri={x.uri} hue={hue} lens="none" h={64} radius={12} /></View><Text style={[T.small, { textAlign: 'center' }]}>{i + 2} ✕</Text></Pressable>)}
+            </ScrollView>
+          </View> : null}
+          <View>
           </View>
           {!isOnline && local ? <Text style={[T.small, { marginTop: 6 }]}>Offline demo: the photo stays on this device and isn't uploaded.</Text> : null}
           {local?.kind === 'video' ? (
@@ -191,7 +209,11 @@ export function NewPost({ navigation, route }: any) {
           {mode !== 'story' ? <Chip icon="lock" label="Quiet share" active={audience === 'quiet'} onPress={() => setAudience('quiet')} /> : null}
         </View>
         {mode !== 'story' && isOnline ? <Card style={{ marginTop: 12 }}><Row icon="chat" title="Also send to a chat" sub="Post2Chat after publishing" right={<Toggle value={toChat} onChange={setToChat} label="Also send to chat" />} /></Card> : null}
-        <Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : mode === 'story' ? `Share Blink · ${hoursOk}h` : 'Publish'} icon="send" disabled={busy} onPress={publish} style={{ marginTop: S.xl }} />
+        {mode !== 'story' && schedOn && isOnline ? <Card style={{ marginTop: 12 }}>
+          <Row icon="clock" title={schedAt ? `Goes live ${fmt(schedAt)}` : 'Schedule for later'} sub={schedAt ? 'Only you can see it until then' : `Pick a time up to ${schedMax} days ahead`} right={schedAt ? <Btn small kind="ghost" title="Now" onPress={() => setSchedAt(null)} /> : undefined} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{schedulePresets(schedMax).map(x => <Chip key={x.label} label={x.label} active={schedAt === x.at} onPress={() => setSchedAt(x.at)} />)}</View>
+        </Card> : null}
+        <Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : mode === 'story' ? `Share Blink · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={publish} style={{ marginTop: S.xl }} />
       </Screen>
       {toast}
     </View>

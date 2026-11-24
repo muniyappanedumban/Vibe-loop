@@ -51,7 +51,8 @@ def access_gate(headers: dict):
     try:
         u = optional_user(db, headers.get(b"authorization", b"").decode("latin-1"))
         acc = resolve(db, None, country=u and (u.profile or {}).get("country") or (hc if len(hc) == 2 and hc.isalpha() else None)).get("access") or {}
-        if acc.get("maintenance") and not (u and u.role in ("owner", "admin", "moderator", "support")):
+        from .perms import STAFF_ROLES
+        if acc.get("maintenance") and not (u and u.role in STAFF_ROLES):
             return 503, acc.get("maintenanceMessage") or "Down for maintenance", [(b"retry-after", b"300")]
         cv = _ver(headers.get(b"x-app-version", b"").decode("latin-1"))
         mv = _ver(acc.get("minAppVersion") or "0.0.0")

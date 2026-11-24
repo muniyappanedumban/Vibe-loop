@@ -1,5 +1,284 @@
-// Add-on batch 14 — screens. Builder fills this file.
-import type React from 'react';
+// Add-on batch 14 (Hush) — Night Owl Mode · Group Roles · Shared Shopping List · Polls with Deadlines · Voice Note Notes · Chat Streak.
+// Chat-bound screens take route.params.convId. Everything talks to /addons/b14/*; the server enforces every rule and the addons.hush.* switches (403 when off).
+import React, { useCallback, useState } from 'react';
+import { View, Text, ActivityIndicator, Pressable } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { Screen, Header, Card, Btn, Field, Chip, Tag, Bar, Toggle, useToast } from '../../components/UI';
+import { Icon } from '../../components/Icon';
+import { call } from '../../lib/api';
+import { C, S, T } from '../../theme/tokens';
+import { ago } from '../../lib/util';
 import type { AddonEntry } from './B2';
-export const SCREENS: Record<string, React.ComponentType<any>> = {};
-export const ENTRIES: AddonEntry[] = [];
+
+type U = { id: string; name: string; handle: string } | null;
+
+function useLoad<X>(path: string | null, needConv = true): [X | null, string | null, () => void] {
+  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
+  const load = useCallback(() => { if (!path) { setErr(needConv ? 'Open this from a chat' : 'Nothing to show'); return; } setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path, needConv]);
+  useFocusEffect(load);
+  return [d, err, load];
+}
+const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
+  ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={retry} style={{ marginTop: 10 }} /></Card>
+  : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
+const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop: S.md }]}>{text}</Text>;
+const useAct = (reload: () => void, show: (m: string, k?: 'ok' | 'err') => void) =>
+  (method: string, path: string, body?: any, ok?: string) => call(method, path, body).then(r => { reload(); if (ok) show(ok); return r; }).catch(e => { show(e.message, 'err'); throw e; });
+const quiet = (p: Promise<any>) => p.catch(() => undefined);
+const pad = (n: number) => String(n).padStart(2, '0');
+const hhmm = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+const parseHM = (s: string) => { const m = s.trim().match(/^(\d{1,2}):(\d{2})$/); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : NaN; };
+const clock = (t: number) => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const left = (t: number) => { const d = t - Date.now(); if (d <= 0) return 'closing…'; const h = Math.floor(d / 3600_000); return h >= 48 ? `${Math.floor(h / 24)} days left` : h >= 1 ? `${h} h left` : `${Math.max(1, Math.round(d / 60_000))} min left`; };
+const tzNow = () => -new Date().getTimezoneOffset();
+
+// ---------------- Night Owl Mode ----------------
+type Digest = { held: number; since: number; until: number; messages: number; convs: { convId: string; title: string; group: boolean; count: number; last: number }[] };
+type Owl = { set: boolean; enabled: boolean; startMin?: number; endMin?: number; active: boolean; windowStart?: number; windowEnd?: number; held: number; heldSince: number | null; lastDigest: Digest | null };
+export function HushNightOwl({ navigation }: any) {
+  const { toast, show } = useToast(); const [d, err, reload] = useLoad<Owl>('/addons/b14/night-owl', false); const act = useAct(reload, show);
+  const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [enabled, setEnabled] = useState(true);
+  const [seeded, setSeeded] = useState(false);
+  if (d && !seeded) { setSeeded(true); setFrom(d.set ? hhmm(d.startMin!) : '23:00'); setTo(d.set ? hhmm(d.endMin!) : '07:00'); setEnabled(d.set ? d.enabled : true); }
+  const save = () => { const s = parseHM(from), e = parseHM(to); if (isNaN(s) || isNaN(e)) return show('Use 24-hour times like 23:30', 'err');
+    quiet(act('PUT', '/addons/b14/night-owl', { enabled, startMin: s, endMin: e, tzOffsetMin: tzNow() }, 'Quiet window saved')); };
+  const dg = d?.lastDigest;
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Night Owl Mode" sub="Messages still arrive — chat alerts wait quietly and come back as one digest" />
+    {!d ? <Wait err={err} retry={reload} /> : <>
+      <Card style={{ backgroundColor: d.active ? C.ink : C.violetSoft }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Icon name="clock" size={22} color={d.active ? C.lime : C.violet} />
+          <Text style={[T.h3, { flex: 1, color: d.active ? '#fff' : C.ink }]}>{!d.set ? 'No quiet window yet' : d.active ? 'Quiet window is on' : d.enabled ? 'Awake' : 'Paused'}</Text>
+          {d.active ? <Tag label={`${d.held} HELD`} color={C.ink} bg={C.lime} /> : null}
+        </View>
+        {d.set ? <Text style={[T.small, { marginTop: 6, color: d.active ? '#ddd' : C.inkSoft }]}>
+          {hhmm(d.startMin!)} – {hhmm(d.endMin!)}{d.active && d.windowEnd ? ` · digest at ${new Date(d.windowEnd).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : ''}</Text> : null}
+      </Card>
+      <Card style={{ marginTop: S.md }}>
+        <View style={{ flexDirection: 'row', gap: S.md }}>
+          <View style={{ flex: 1 }}><Field label="Quiet from" value={from} onChangeText={setFrom} placeholder="23:00" autoCapitalize="none" keyboardType="numbers-and-punctuation" maxLength={5} /></View>
+          <View style={{ flex: 1 }}><Field label="Until" value={to} onChangeText={setTo} placeholder="07:00" autoCapitalize="none" keyboardType="numbers-and-punctuation" maxLength={5} /></View>
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>
+          {[['22:00', '06:00'], ['23:00', '07:00'], ['00:30', '08:00'], ['13:00', '14:00']].map(([a, b]) => <Chip key={a} label={`${a}–${b}`} active={from === a && to === b} onPress={() => { setFrom(a); setTo(b); }} />)}
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: S.md }}><Text style={[T.body, { flex: 1 }]}>Use this window</Text><Toggle value={enabled} onChange={setEnabled} label="Use this window" /></View>
+        <Btn title="Save quiet window" icon="clock" disabled={!from.trim() || !to.trim()} onPress={save} />
+        {d.set ? <Btn small kind="ghost" title="Remove Night Owl" onPress={() => quiet(act('DELETE', '/addons/b14/night-owl', undefined, 'Removed').then(() => setSeeded(false)))} style={{ marginTop: 8 }} /> : null}
+      </Card>
+      <Text style={[T.h3, { marginTop: S.lg }]}>Last digest</Text>
+      {!dg ? <Empty text="No digest yet — held alerts are summed up here after your window ends." /> : <Card style={{ marginTop: S.sm }}>
+        <Text style={T.body}>{dg.held} alert{dg.held === 1 ? '' : 's'} held · {dg.messages} message{dg.messages === 1 ? '' : 's'}</Text>
+        <Text style={T.small}>{clock(dg.since)} → {clock(dg.until)}</Text>
+        {dg.convs.map(c => <Pressable key={c.convId} onPress={() => navigation?.navigate?.('ChatRoom', { id: c.convId })} accessibilityRole="button"
+          style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.line, marginTop: 8 }}>
+          <Icon name={c.group ? 'users' : 'chat'} size={16} color={C.violet} />
+          <Text style={[T.body, { flex: 1, marginLeft: 8 }]} numberOfLines={1}>{c.title}</Text><Tag label={String(c.count)} />
+        </Pressable>)}
+      </Card>}
+    </>}
+  </Screen>{toast}</View>;
+}
+
+// ---------------- Group Roles ----------------
+type Roles = { convId: string; title: string; iAmAdmin: boolean; admin: U; labels: string[]; members: { user: U; role: string | null; isAdmin: boolean; me: boolean }[] };
+const ROLE_IDEAS = ['Treasurer', 'Planner', 'Driver', 'DJ', 'Photographer', 'Chef'];
+export function HushGroupRoles({ route }: any) {
+  const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Roles>(cid ? `/addons/b14/convs/${cid}/roles` : null);
+  const act = useAct(reload, show); const [edit, setEdit] = useState<string | null>(null); const [label, setLabel] = useState('');
+  const assign = (uid: string) => quiet(act('PUT', `/addons/b14/convs/${cid}/roles/${uid}`, { label: label.trim() }, 'Role given').then(() => { setEdit(null); setLabel(''); }));
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Group Roles" sub="Who does what in this group" />
+    {!d ? <Wait err={err} retry={reload} /> : <>
+      <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.small}>{d.iAmAdmin ? 'You started this group, so you hand out roles.' : `Roles are given by the group admin, ${d.admin?.name ?? 'the creator'}.`}</Text></Card>
+      {d.members.map(m => <Card key={m.user?.id} style={{ marginTop: S.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={[T.body, { flex: 1 }]}>{m.user?.name ?? 'Member'}{m.me ? ' (you)' : ''}</Text>
+          {m.isAdmin ? <Tag label="ADMIN" color={C.ink} bg={C.lime} /> : null}
+          {m.role ? <Tag label={m.role.toUpperCase()} /> : null}
+        </View>
+        {d.iAmAdmin && edit !== m.user?.id ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+          <Btn small kind="ghost" title={m.role ? 'Change role' : 'Give a role'} onPress={() => { setEdit(m.user!.id); setLabel(m.role ?? ''); }} />
+          {m.role ? <Btn small kind="ghost" title="Remove" onPress={() => quiet(act('DELETE', `/addons/b14/convs/${cid}/roles/${m.user!.id}`, undefined, 'Role removed'))} /> : null}
+        </View> : null}
+        {!d.iAmAdmin && m.me && m.role ? <Btn small kind="ghost" title="Drop my role" onPress={() => quiet(act('DELETE', `/addons/b14/convs/${cid}/roles/${m.user!.id}`, undefined, 'Role dropped'))} style={{ marginTop: 8 }} /> : null}
+        {edit === m.user?.id ? <View style={{ marginTop: 8 }}>
+          <Field value={label} onChangeText={setLabel} maxLength={24} placeholder="Treasurer" />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{[...new Set([...d.labels, ...ROLE_IDEAS])].slice(0, 10).map(x => <Chip key={x} label={x} active={label === x} onPress={() => setLabel(x)} />)}</View>
+          <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title="Save" disabled={!label.trim()} onPress={() => assign(m.user!.id)} /><Btn small kind="ghost" title="Cancel" onPress={() => setEdit(null)} /></View>
+        </View> : null}
+      </Card>)}
+    </>}
+  </Screen>{toast}</View>;
+}
+
+// ---------------- Shared Shopping List ----------------
+type Item = { id: string; name: string; qty: number; unit: string; addedBy: U; mine: boolean; bought: boolean; boughtBy: U; boughtAt: number | null; at: number };
+type Shop = { items: Item[]; toBuy: number; bought: number };
+export function HushShopList({ route }: any) {
+  const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Shop>(cid ? `/addons/b14/convs/${cid}/shop` : null);
+  const act = useAct(reload, show); const [name, setName] = useState(''); const [qty, setQty] = useState('1'); const [unit, setUnit] = useState('');
+  const add = () => { const q = parseInt(qty, 10); if (!(q >= 1 && q <= 999)) return show('Quantity is 1–999', 'err');
+    quiet(act('POST', `/addons/b14/convs/${cid}/shop`, { name: name.trim(), qty: q, unit: unit.trim() }).then(() => { setName(''); setQty('1'); setUnit(''); })); };
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Shared Shopping List" sub="One list for the whole chat — tick it when you buy it" />
+    <Card>
+      <Field label="Item" value={name} onChangeText={setName} maxLength={60} placeholder="Milk" />
+      <View style={{ flexDirection: 'row', gap: S.md }}>
+        <View style={{ flex: 1 }}><Field label="Qty" value={qty} onChangeText={t => setQty(t.replace(/\D/g, '').slice(0, 3))} keyboardType="number-pad" placeholder="1" /></View>
+        <View style={{ flex: 1 }}><Field label="Unit (optional)" value={unit} onChangeText={setUnit} maxLength={12} placeholder="L / kg / packs" /></View>
+      </View>
+      <Btn title="Add to list" icon="plus" disabled={!name.trim()} onPress={add} />
+    </Card>
+    {!d ? <Wait err={err} retry={reload} /> : <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: S.lg }}>
+        <Text style={[T.h3, { flex: 1 }]}>{d.toBuy} to buy · {d.bought} bought</Text>
+        {d.bought ? <Btn small kind="ghost" title="Clear bought" onPress={() => quiet(act('POST', `/addons/b14/convs/${cid}/shop/clear`, undefined, 'Cleared'))} /> : null}
+      </View>
+      {d.items.map(i => <Card key={i.id} style={{ marginTop: S.sm, opacity: i.bought ? 0.6 : 1 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: i.bought }} accessibilityLabel={`${i.name} bought`}
+            onPress={() => quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { bought: !i.bought }))}
+            style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: C.violet, backgroundColor: i.bought ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+            {i.bought ? <Icon name="check" size={16} color="#fff" /> : null}
+          </Pressable>
+          <View style={{ flex: 1 }}>
+            <Text style={[T.body, i.bought && { textDecorationLine: 'line-through' }]}>{i.name} · {i.qty}{i.unit ? ` ${i.unit}` : ''}</Text>
+            <Text style={T.tiny}>{i.bought ? `Bought by ${i.boughtBy?.name ?? 'someone'}${i.boughtAt ? ` · ${ago(i.boughtAt)}` : ''}` : `Added by ${i.addedBy?.name ?? 'someone'}`}</Text>
+          </View>
+          {!i.bought ? <>
+            <Pressable accessibilityLabel="Less" onPress={() => i.qty > 1 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty - 1 }))} style={{ padding: 6 }}><Text style={T.h3}>−</Text></Pressable>
+            <Pressable accessibilityLabel="More" onPress={() => i.qty < 999 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty + 1 }))} style={{ padding: 6 }}><Icon name="plus" size={16} color={C.ink} /></Pressable>
+          </> : null}
+          {i.mine ? <Pressable accessibilityLabel="Remove item" onPress={() => quiet(act('DELETE', `/addons/b14/shop/${i.id}`, undefined, 'Removed'))} style={{ padding: 6 }}><Icon name="trash" size={16} color={C.inkSoft} /></Pressable> : null}
+        </View>
+      </Card>)}
+      {!d.items.length ? <Empty text="The list is empty. Add the first thing you need." /> : null}
+    </>}
+  </Screen>{toast}</View>;
+}
+
+// ---------------- Polls with Deadlines ----------------
+type DPoll = { id: string; question: string; createdBy: U; mine: boolean; closesAt: number; closed: boolean; myVote: number | null; voters: number;
+  result: { counts: number[]; total: number; winners: number[]; line: string; closedAt: number } | null; options: { i: number; text: string; votes: number }[] };
+const SPANS: [string, number][] = [['1 hour', 3600_000], ['6 hours', 6 * 3600_000], ['1 day', 86_400_000], ['3 days', 3 * 86_400_000], ['1 week', 7 * 86_400_000]];
+export function HushDeadlinePolls({ route }: any) {
+  const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<DPoll[]>(cid ? `/addons/b14/convs/${cid}/polls` : null);
+  const act = useAct(reload, show); const [q, setQ] = useState(''); const [opts, setOpts] = useState(['', '']); const [span, setSpan] = useState(86_400_000);
+  const make = () => quiet(act('POST', `/addons/b14/convs/${cid}/polls`, { question: q.trim(), options: opts.map(o => o.trim()).filter(Boolean), closesAt: Date.now() + span }, 'Poll posted')
+    .then(() => { setQ(''); setOpts(['', '']); }));
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Polls with Deadlines" sub="Closes on its own and drops the result into the chat" />
+    <Card>
+      <Field label="Question" value={q} onChangeText={setQ} maxLength={140} placeholder="Where should we eat on Saturday?" />
+      {opts.map((o, i) => <Field key={i} label={`Option ${i + 1}`} value={o} maxLength={60} onChangeText={t => setOpts(opts.map((x, j) => j === i ? t : x))} placeholder={i ? 'Another choice' : 'First choice'} />)}
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>
+        {opts.length < 10 ? <Btn small kind="ghost" title="Add option" onPress={() => setOpts([...opts, ''])} /> : null}
+        {opts.length > 2 ? <Btn small kind="ghost" title="Remove last" onPress={() => setOpts(opts.slice(0, -1))} /> : null}
+      </View>
+      <Text style={[T.tiny, { marginBottom: 6 }]}>CLOSES IN</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{SPANS.map(([l, v]) => <Chip key={l} label={l} active={span === v} onPress={() => setSpan(v)} />)}</View>
+      <Btn title="Post poll" icon="chart" disabled={!q.trim() || opts.filter(o => o.trim()).length < 2} onPress={make} />
+    </Card>
+    {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Card key={p.id} style={{ marginTop: S.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Text style={[T.h3, { flex: 1 }]}>{p.question}</Text>
+        <Tag label={p.closed ? 'CLOSED' : left(p.closesAt).toUpperCase()} color={p.closed ? C.inkSoft : C.violet} />
+      </View>
+      <Text style={[T.small, { marginTop: 2 }]}>by {p.createdBy?.name ?? 'someone'} · {p.voters} voted · {p.closed ? 'closed' : 'closes'} {clock(p.closed && p.result ? p.result.closedAt : p.closesAt)}</Text>
+      {p.options.map(o => { const pct = p.voters ? Math.round(100 * o.votes / p.voters) : 0; const won = p.closed && p.result?.winners.includes(o.i);
+        return <Pressable key={o.i} disabled={p.closed} onPress={() => quiet(act('POST', `/addons/b14/polls/${p.id}/vote`, { option: o.i }))} accessibilityRole="button" style={{ marginTop: 10 }}>
+          <View style={{ flexDirection: 'row', marginBottom: 4 }}>
+            <Text style={[T.body, { flex: 1, fontWeight: p.myVote === o.i || won ? '800' : '500' }]}>{won ? '★ ' : ''}{o.text}{p.myVote === o.i ? '  (your vote)' : ''}</Text>
+            <Text style={T.small}>{o.votes}</Text>
+          </View>
+          <Bar pct={pct} color={won ? '#12A27C' : C.violet} />
+        </Pressable>; })}
+      {p.closed && p.result ? <Text style={[T.small, { marginTop: 10 }]}>Result: {p.result.line}</Text> : null}
+      {p.mine && !p.closed ? <Btn small kind="ghost" title="Close now" onPress={() => quiet(act('POST', `/addons/b14/polls/${p.id}/close`, undefined, 'Closed — result posted'))} style={{ marginTop: 10 }} /> : null}
+    </Card>)}
+    {d && !d.length ? <Empty text="No polls in this chat yet." /> : null}
+  </Screen>{toast}</View>;
+}
+
+// ---------------- Voice Note Notes ----------------
+type VNote = { msgId: string; from: U; mine: boolean; at: number; durationSec: number | null; note: { text: string; at: number } | null };
+export function HushVoiceNoteNotes({ route }: any) {
+  const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<VNote[]>(cid ? `/addons/b14/convs/${cid}/voice-notes` : null);
+  const act = useAct(reload, show); const [edit, setEdit] = useState<string | null>(null); const [text, setText] = useState('');
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Voice Note Notes" sub="Add a written summary to your own voice notes — everyone here can read it" />
+    {!d ? <Wait err={err} retry={reload} /> : d.map(v => <Card key={v.msgId} style={{ marginTop: S.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Icon name="mic" size={18} color={C.violet} />
+        <Text style={[T.body, { flex: 1 }]}>{v.mine ? 'You' : v.from?.name ?? 'Someone'}{v.durationSec ? ` · ${Math.round(v.durationSec)}s` : ''}</Text>
+        <Text style={T.tiny}>{ago(v.at)}</Text>
+      </View>
+      {edit === v.msgId ? <View style={{ marginTop: 8 }}>
+        <Field value={text} onChangeText={setText} maxLength={1000} multiline placeholder="What this voice note says, in a line or two" />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Btn small title="Save note" disabled={!text.trim()} onPress={() => quiet(act('PUT', `/addons/b14/messages/${v.msgId}/voice-note`, { text: text.trim() }, 'Note saved').then(() => setEdit(null)))} />
+          <Btn small kind="ghost" title="Cancel" onPress={() => setEdit(null)} />
+        </View>
+      </View> : <>
+        {v.note ? <Text style={[T.body, { marginTop: 8, color: C.inkSoft }]}>“{v.note.text}”</Text> : <Text style={[T.small, { marginTop: 8 }]}>{v.mine ? 'No note yet.' : 'No note from the sender.'}</Text>}
+        {v.mine ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+          <Btn small kind="ghost" title={v.note ? 'Edit note' : 'Add note'} onPress={() => { setEdit(v.msgId); setText(v.note?.text ?? ''); }} />
+          {v.note ? <Btn small kind="ghost" title="Remove" onPress={() => quiet(act('DELETE', `/addons/b14/messages/${v.msgId}/voice-note`, undefined, 'Note removed'))} /> : null}
+        </View> : null}
+      </>}
+    </Card>)}
+    {d && !d.length ? <Empty text="No voice notes in this chat yet." /> : null}
+  </Screen>{toast}</View>;
+}
+
+// ---------------- Chat Streak ----------------
+type Streak = { convId: string; with: U; current: number; best: number; bestEnd: string | null; todayDone: boolean; iSentToday: boolean; theySentToday: boolean; atRisk: boolean; days: { day: string; state: 'both' | 'me' | 'them' | 'none' }[] };
+type StreakRow = { convId: string; with: U; current: number; best: number; todayDone: boolean; atRisk: boolean };
+const DOT: Record<string, string> = { both: C.violet, me: '#A99BFF', them: '#A99BFF', none: C.line };
+export function HushChatStreak({ route, navigation }: any) {
+  const cid = route?.params?.convId; const tz = tzNow();
+  const [d, err, reload] = useLoad<Streak>(cid ? `/addons/b14/convs/${cid}/streak?tz=${tz}` : null);
+  const [all, allErr, reloadAll] = useLoad<StreakRow[]>(`/addons/b14/streaks?tz=${tz}`, false);
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Chat Streak" sub="Days in a row you both sent at least one message" />
+    {cid ? (!d ? <Wait err={err} retry={reload} /> : <>
+      <Card style={{ alignItems: 'center', backgroundColor: d.atRisk ? C.pinkSoft : C.violetSoft }}>
+        <Icon name="flame" size={40} color={d.current ? C.violet : C.inkSoft} />
+        <Text style={T.h1}>{d.current}</Text>
+        <Text style={T.small}>day streak with {d.with?.name ?? 'them'} · best {d.best}</Text>
+        <View style={{ marginTop: 8 }}><Tag label={d.todayDone ? 'TODAY COUNTED' : d.atRisk ? (d.iSentToday ? `WAITING ON ${(d.with?.name ?? 'THEM').toUpperCase()}` : 'SEND A MESSAGE TODAY') : 'START ONE TODAY'} color={d.todayDone ? '#12A27C' : C.violet} /></View>
+      </Card>
+      <Text style={[T.h3, { marginTop: S.lg }]}>Last 14 days</Text>
+      <Card style={{ marginTop: S.sm }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {d.days.map(x => <View key={x.day} style={{ alignItems: 'center', width: 36 }}>
+            <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: DOT[x.state], borderWidth: x.state === 'me' || x.state === 'them' ? 2 : 0, borderColor: C.violet }} />
+            <Text style={T.tiny}>{x.day.slice(8)}</Text></View>)}
+        </View>
+        <Text style={[T.tiny, { marginTop: 8 }]}>Filled: you both wrote · ring: only one of you</Text>
+      </Card>
+    </>) : null}
+    <Text style={[T.h3, { marginTop: S.lg }]}>All your streaks</Text>
+    {!all ? <Wait err={allErr} retry={reloadAll} /> : all.map(s => <Card key={s.convId} style={{ marginTop: S.sm }} onPress={() => navigation?.setParams?.({ convId: s.convId })}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Icon name="flame" size={18} color={s.current ? C.violet : C.inkSoft} />
+        <Text style={[T.body, { flex: 1 }]}>{s.with?.name ?? 'Chat'}</Text>
+        <Text style={T.small}>{s.current} now · best {s.best}</Text>
+        {s.atRisk ? <Tag label="AT RISK" color={C.pink} bg={C.pinkSoft} /> : null}
+      </View>
+    </Card>)}
+    {all && !all.length ? <Empty text="No streaks yet — chat two days in a row to start one." /> : null}
+  </Screen></View>;
+}
+
+export const SCREENS: Record<string, React.ComponentType<any>> = { HushNightOwl, HushGroupRoles, HushShopList, HushDeadlinePolls, HushVoiceNoteNotes, HushChatStreak };
+export const ENTRIES: AddonEntry[] = [
+  { route: 'HushNightOwl', title: 'Night Owl Mode', sub: 'Hold chat alerts at night, get one digest after', icon: 'clock', module: 'hush', flag: 'hush.nightOwl' },
+  { route: 'HushGroupRoles', title: 'Group Roles', sub: 'Treasurer, Planner, DJ — roles in group chats', icon: 'users', module: 'hush', flag: 'hush.groupRoles', needsConv: true },
+  { route: 'HushShopList', title: 'Shared Shopping List', sub: 'One list, quantities and who bought it', icon: 'shop', module: 'hush', flag: 'hush.shopList', needsConv: true },
+  { route: 'HushDeadlinePolls', title: 'Polls with Deadlines', sub: 'Polls that close themselves and post the result', icon: 'chart', module: 'hush', flag: 'hush.deadlinePolls', needsConv: true },
+  { route: 'HushVoiceNoteNotes', title: 'Voice Note Notes', sub: 'Add a written summary to your voice notes', icon: 'mic', module: 'hush', flag: 'hush.voiceNoteNotes', needsConv: true },
+  { route: 'HushChatStreak', title: 'Chat Streak', sub: 'Days in a row you both kept talking', icon: 'flame', module: 'hush', flag: 'hush.chatStreak', needsConv: true },
+];

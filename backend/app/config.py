@@ -29,9 +29,24 @@ if IS_PROD and (_p := production_problems(os.environ)):
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql+psycopg://localhost/vibeloop")
 # Secrets come only from the environment. In dev a random secret is generated if unset, so tokens reset on restart.
-JWT_SECRET = os.environ.get("JWT_SECRET") or secrets.token_urlsafe(48)
-APPROVAL_SECRET = os.environ.get("APPROVAL_SECRET") or secrets.token_urlsafe(48)
-OTP_SECRET = (os.environ.get("OTP_SECRET") or secrets.token_urlsafe(48)).encode()
+def _dev_secret(name: str) -> str:
+    """Dev only (prod refuses to start without these env vars): keep one random secret per name in backend/.dev_secrets.json
+    (gitignored) so restarting the API doesn't sign every device out."""
+    import json
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".dev_secrets.json")
+    try:
+        with open(path) as f: data = json.load(f)
+    except (OSError, ValueError): data = {}
+    if not data.get(name):
+        data[name] = secrets.token_urlsafe(48)
+        try:
+            with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f: json.dump(data, f)
+        except OSError: pass
+    return data[name]
+
+JWT_SECRET = os.environ.get("JWT_SECRET") or _dev_secret("JWT_SECRET")
+APPROVAL_SECRET = os.environ.get("APPROVAL_SECRET") or _dev_secret("APPROVAL_SECRET")
+OTP_SECRET = (os.environ.get("OTP_SECRET") or _dev_secret("OTP_SECRET")).encode()
 DEMO_OTP = os.environ.get("DEMO_OTP", "0" if IS_PROD else "1") == "1"
 # Access tokens: 12 h by default, never more than 24 h. Clock-skew leeway for exp/iat checks.
 ACCESS_TTL_MIN = max(5, min(int(os.environ.get("ACCESS_TTL_MIN", "720")), 1440))

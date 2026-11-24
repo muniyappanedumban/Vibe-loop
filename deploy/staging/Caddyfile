@@ -1,0 +1,9 @@
+{$API_HOST} {
+	reverse_proxy api:8000
+}
+
+{$ADMIN_HOST} {
+	root * /srv/admin
+	try_files {path} /index.html
+	file_server
+}

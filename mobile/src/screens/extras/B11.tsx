@@ -1,5 +1,325 @@
-// Add-on batch 11 — screens. Builder fills this file.
-import type React from 'react';
+// Add-on batch 11 (Glow): Playlist Pins · Two-Truths Game · Bucket Board · Throwback Thursday · Vibe Swap · Shoutout Swap.
+// Every screen talks to /addons/b11/* — the server enforces each switch (addons.glow.*), privacy, blocks and every rule.
+import React, { useCallback, useState } from 'react';
+import { View, Text, ActivityIndicator, Pressable, Image, Linking } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import * as ImagePicker from 'expo-image-picker';
+import { C, S, T } from '../../theme/tokens';
+import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
+import { call, useSession } from '../../lib/api';
+import { uploadMedia } from '../../lib/uploads';
+import { ago } from '../../lib/util';
 import type { AddonEntry } from './B2';
-export const SCREENS: Record<string, React.ComponentType<any>> = {};
-export const ENTRIES: AddonEntry[] = [];
+
+type U = { id: string; name: string; handle: string } | null;
+type Show = (m: string, k?: 'ok' | 'err') => void;
+
+function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
+  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
+  const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  useFocusEffect(load);
+  return [d, err, load];
+}
+const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
+  ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={retry} style={{ marginTop: 10 }} /></Card>
+  : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
+const Empty = ({ text }: { text: string }) => <Text style={T.small}>{text}</Text>;
+function useAct(show: Show, after: () => void) {
+  const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<any>, ok?: string) => { setBusy(true); try { await fn(); after(); if (ok) show(ok); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  return { busy, run };
+}
+const src = (u: string) => ({ uri: u.startsWith('/') ? useSession.getState().apiUrl + u : u });
+const Act = ({ label, onPress, color = C.violet, bg = C.violetSoft, a11y }: { label: string; onPress: () => void; color?: string; bg?: string; a11y?: string }) =>
+  <Pressable accessibilityRole="button" accessibilityLabel={a11y ?? label} onPress={onPress} hitSlop={6}><Tag label={label} color={color} bg={bg} /></Pressable>;
+const nameOf = (u: U) => u?.name ?? 'Someone';
+const open = (url: string, show: Show) => Linking.openURL(url).catch(() => show('Could not open that link', 'err'));
+
+// ---------------- Playlist Pins ----------------
+type Pin = { id: string; url: string; title: string; artist: string; mood: string; note: string; at: number; user: U; mine: boolean; saves: number; saved: boolean; weekSaves?: number };
+const MOODS = ['chill', 'hype', 'happy', 'sad', 'focus', 'romantic', 'nostalgic', 'party'];
+export function PlaylistPins() {
+  const { toast, show } = useToast();
+  const [tab, setTab] = useState<'fresh' | 'top' | 'saved'>('fresh'); const [mood, setMood] = useState<string | null>(null);
+  const path = tab === 'top' ? '/addons/b11/pins/top' : tab === 'saved' ? '/addons/b11/pins/saved' : `/addons/b11/pins${mood ? `?mood=${mood}` : ''}`;
+  const [d, err, reload] = useLoad<{ pins: Pin[] } | Pin[]>(path); const { busy, run } = useAct(show, reload);
+  const [f, setF] = useState({ url: '', title: '', artist: '', note: '', mood: 'chill' });
+  const pins: Pin[] | null = !d ? null : Array.isArray(d) ? d : d.pins;
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Playlist Pins" sub="Pin a song with a mood · save the ones you love" />
+    <Card>
+      <Field label="Song link" value={f.url} onChangeText={url => setF({ ...f, url })} maxLength={300} autoCapitalize="none" keyboardType="url" placeholder="https://open.spotify.com/track/…" />
+      <Field label="Song title" value={f.title} onChangeText={title => setF({ ...f, title })} maxLength={100} />
+      <Field label="Artist (optional)" value={f.artist} onChangeText={artist => setF({ ...f, artist })} maxLength={80} />
+      <Field label="Why this song? (optional)" value={f.note} onChangeText={note => setF({ ...f, note })} maxLength={140} />
+      <Text style={T.tiny}>MOOD</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{MOODS.map(m => <Chip key={m} label={m} active={f.mood === m} onPress={() => setF({ ...f, mood: m })} />)}</View>
+      <Btn icon="music" title={busy ? 'Pinning…' : 'Pin it'} disabled={busy || !f.url.trim() || !f.title.trim()}
+        onPress={() => run(() => call('POST', '/addons/b11/pins', { url: f.url.trim(), title: f.title.trim(), artist: f.artist.trim(), note: f.note.trim(), mood: f.mood }).then(() => setF({ ...f, url: '', title: '', artist: '', note: '' })), 'Pinned')} />
+    </Card>
+    <View style={{ flexDirection: 'row', gap: 6, marginTop: S.md }}>
+      <Chip label="Fresh" active={tab === 'fresh'} onPress={() => setTab('fresh')} />
+      <Chip label="Top this week" icon="trophy" active={tab === 'top'} onPress={() => setTab('top')} />
+      <Chip label="My saved" icon="bookmark" active={tab === 'saved'} onPress={() => setTab('saved')} />
+    </View>
+    {tab === 'fresh' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+      <Chip label="All moods" active={!mood} onPress={() => setMood(null)} />{MOODS.map(m => <Chip key={m} label={m} active={mood === m} onPress={() => setMood(m)} />)}
+    </View> : null}
+    <Section title={tab === 'top' ? 'Most saved in the last 7 days' : tab === 'saved' ? 'Your pin list' : 'Fresh pins'}>
+      {!pins ? <Wait err={err} retry={reload} /> : <Card>
+        {pins.map(p => <Row key={p.id} icon="music" title={`${p.title}${p.artist ? ' · ' + p.artist : ''}`}
+          sub={`${p.mood} · ${nameOf(p.user)}${p.mine ? ' (you)' : ''} · ${p.weekSaves ?? p.saves} save${(p.weekSaves ?? p.saves) === 1 ? '' : 's'}${p.note ? ' · ' + p.note : ''}`}
+          onPress={() => open(p.url, show)}
+          right={p.mine ? <Act label="Remove" color={C.inkSoft} bg="#F1F1F4" onPress={() => !busy && run(() => call('DELETE', `/addons/b11/pins/${p.id}`), 'Removed')} />
+            : <Act label={p.saved ? 'Saved' : 'Save'} a11y={p.saved ? 'Remove from saved' : 'Save pin'} onPress={() => !busy && run(() => call('POST', `/addons/b11/pins/${p.id}/save`), p.saved ? 'Removed from your list' : 'Saved to your list')} />} />)}
+        {!pins.length ? <Empty text={tab === 'saved' ? 'You haven\'t saved any pins yet.' : tab === 'top' ? 'No saves this week yet.' : 'No pins yet — share the first song.'} /> : null}
+      </Card>}
+    </Section>
+  </Screen>{toast}</View>;
+}
+
+// ---------------- Two-Truths Game ----------------
+type Game = { id: string; statements: string[]; author: U; mineGame: boolean; at: number; guesses: number; myGuess: number | null; revealed: boolean; revealAt: number;
+  lie: number | null; counts: number[] | null; fooled: number | null; gotIt: boolean | null };
+export function TwoTruthsGame({ navigation }: any) {
+  const { toast, show } = useToast(); const [d, err, reload] = useLoad<Game[]>('/addons/b11/truths'); const { busy, run } = useAct(show, reload);
+  const [st, setSt] = useState(['', '', '']); const [lie, setLie] = useState<number | null>(null);
+  const ok = st.every(s => s.trim().length >= 3) && lie !== null;
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Two-Truths Game" sub="Two truths, one lie — your followers guess" />
+    <Card>
+      {st.map((s, i) => <Field key={i} label={`Statement ${i + 1}`} value={s} onChangeText={v => setSt(st.map((x, j) => j === i ? v : x))} maxLength={140} />)}
+      <Text style={T.tiny}>WHICH ONE IS THE LIE? (ONLY YOU SEE THIS)</Text>
+      <View style={{ flexDirection: 'row', gap: 6, marginVertical: 8 }}>{[0, 1, 2].map(i => <Chip key={i} label={`#${i + 1}`} active={lie === i} onPress={() => setLie(i)} />)}</View>
+      <Btn title={busy ? 'Posting…' : 'Post game'} disabled={busy || !ok} onPress={() => run(() => call('POST', '/addons/b11/truths', { statements: st.map(s => s.trim()), lie }).then(() => { setSt(['', '', '']); setLie(null); }), 'Game posted')} />
+    </Card>
+    <Section title="From you and people you follow">{!d ? <Wait err={err} retry={reload} /> : <Card>
+      {d.map(g => <Row key={g.id} icon="bulb" title={`${nameOf(g.author)}${g.mineGame ? ' (you)' : ''}`} sub={`${g.statements[0]} · ${g.guesses} guess${g.guesses === 1 ? '' : 'es'} · ${g.revealed ? 'revealed' : g.myGuess !== null ? 'you guessed' : 'open'}`}
+        onPress={() => navigation.navigate('TwoTruthsRound', { id: g.id })} right={<Tag label={g.revealed ? 'REVEALED' : 'OPEN'} color={g.revealed ? C.inkSoft : C.violet} bg={g.revealed ? '#F1F1F4' : C.violetSoft} />} />)}
+      {!d.length ? <Empty text="No games yet — post one, or follow people to see theirs." /> : null}
+    </Card>}</Section>
+  </Screen>{toast}</View>;
+}
+export function TwoTruthsRound({ route, navigation }: any) {
+  const id = route?.params?.id as string | undefined;
+  const { toast, show } = useToast(); const [g, err, reload] = useLoad<Game>(id ? `/addons/b11/truths/${id}` : null); const { busy, run } = useAct(show, reload);
+  if (!id) return <Screen><Header title="Two-Truths" /><Card><Empty text="Open a game from the list." /></Card></Screen>;
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Spot the lie" sub={g ? `${nameOf(g.author)} · ${g.guesses} guess${g.guesses === 1 ? '' : 'es'}${g.revealed ? '' : ` · reveals at ${g.revealAt}`}` : ''} />
+    {!g ? <Wait err={err} retry={reload} /> : <>
+      {g.revealed && g.gotIt !== null ? <Card style={{ backgroundColor: g.gotIt ? '#E3F7EF' : C.pinkSoft }}><Text style={T.h2}>{g.gotIt ? 'You spotted it!' : 'You got fooled'}</Text>
+        <Text style={T.small}>{g.fooled} of {g.guesses} people were fooled.</Text></Card> : null}
+      {g.statements.map((s, i) => {
+        const isLie = g.lie === i; const n = g.counts?.[i] ?? 0;
+        return <Card key={i} style={{ marginTop: S.md, borderWidth: 2, borderColor: g.myGuess === i ? C.violet : 'transparent' }}
+          onPress={!g.mineGame && !g.revealed && !busy ? () => run(() => call('POST', `/addons/b11/truths/${g.id}/guess`, { pick: i }), 'Guess saved') : undefined}>
+          <Text style={T.tiny}>#{i + 1}{g.myGuess === i ? ' · YOUR GUESS' : ''}{g.lie !== null ? (isLie ? ' · THE LIE' : ' · TRUE') : ''}</Text>
+          <Text style={[T.body, { marginTop: 4 }]}>{s}</Text>
+          {g.counts ? <View style={{ marginTop: 8 }}><Bar pct={g.guesses ? Math.round(100 * n / g.guesses) : 0} color={isLie ? C.pink : C.violet} /><Text style={T.tiny}>{n} picked this</Text></View> : null}
+        </Card>;
+      })}
+      {!g.mineGame && !g.revealed ? <Text style={[T.small, { marginTop: S.md }]}>Tap the statement you think is the lie. You can change your guess until the reveal.</Text> : null}
+      {g.mineGame ? <View style={{ marginTop: S.md, gap: 8 }}>
+        {!g.revealed ? <Btn title={busy ? 'Revealing…' : 'Reveal the lie now'} disabled={busy} onPress={() => run(() => call('POST', `/addons/b11/truths/${g.id}/reveal`), 'Revealed')} /> : null}
+        <Btn kind="danger" title="Delete game" disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b11/truths/${g.id}`).then(() => navigation.goBack()), 'Deleted')} />
+      </View> : null}
+    </>}
+  </Screen>{toast}</View>;
+}
+
+// ---------------- Bucket Board ----------------
+type Item = { id: string; text: string; done: boolean; doneAt: number | null; photoUrl: string | null; at: number; user: U; mine: boolean; meToo: number; meTooed: boolean; meTooBy: U[] | null };
+type Board = { user: U; items: Item[]; done: number; max?: number; friend?: boolean };
+function ItemCard({ i, busy, run, onPerson, onDone }: { i: Item; busy: boolean; run: (fn: () => Promise<any>, ok?: string) => void; onPerson?: () => void; onDone?: () => void }) {
+  return <Card style={{ marginBottom: S.md }}>
+    <Pressable disabled={!onPerson} onPress={onPerson} accessibilityRole={onPerson ? 'link' : undefined}><Text style={T.tiny}>{i.mine ? 'YOUR BOARD' : nameOf(i.user).toUpperCase()}{i.done ? ' · DONE' : ''}</Text></Pressable>
+    <Text style={[T.body, { marginTop: 4, textDecorationLine: i.done ? 'line-through' : 'none' }]}>{i.text}</Text>
+    {i.photoUrl ? <Image source={src(i.photoUrl)} style={{ width: '100%', height: 160, borderRadius: 10, marginTop: 8 }} accessibilityLabel={`Proof: ${i.text}`} /> : null}
+    <Text style={[T.small, { marginTop: 6 }]}>{i.meToo} me too{i.meTooBy?.length ? ` · ${i.meTooBy.map(nameOf).join(', ')}` : ''}{i.doneAt ? ` · done ${ago(i.doneAt)}` : ''}</Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+      {i.mine ? <>
+        {!i.done && onDone ? <Act label="Mark done with a photo" onPress={onDone} /> : null}
+        {i.done ? <Act label="Reopen" color={C.inkSoft} bg="#F1F1F4" onPress={() => !busy && run(() => call('POST', `/addons/b11/bucket/${i.id}/reopen`), 'Back on the list')} /> : null}
+        <Act label="Delete" color={C.pink} bg={C.pinkSoft} onPress={() => !busy && run(() => call('DELETE', `/addons/b11/bucket/${i.id}`), 'Deleted')} />
+      </> : <Act label={i.meTooed ? 'Me too ✓' : 'Me too'} onPress={() => !busy && run(() => call('POST', `/addons/b11/bucket/${i.id}/metoo`), i.meTooed ? 'Removed' : 'Added — they\'ll know')} />}
+    </View>
+  </Card>;
+}
+export function BucketBoard({ navigation }: any) {
+  const { toast, show } = useToast();
+  const [tab, setTab] = useState<'mine' | 'friends'>('mine');
+  const [d, err, reload] = useLoad<Board>('/addons/b11/bucket'); const [fr, ferr, freload] = useLoad<Item[]>('/addons/b11/bucket/friends');
+  const { busy, run } = useAct(show, () => { reload(); freload(); });
+  const [txt, setTxt] = useState('');
+  const done = async (i: Item) => {
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 }); if (r.canceled) return;
+    const a = r.assets[0];
+    await run(async () => { const up = await uploadMedia(a.uri, a.mimeType ?? 'image/jpeg', a.fileName ?? 'bucket.jpg'); await call('POST', `/addons/b11/bucket/${i.id}/done`, { photoUrl: up.url }); }, 'Ticked off!');
+  };
+  const person = (u: U) => u && navigation.navigate('BucketBoardPerson', { uid: u.id });
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Bucket Board" sub="Your public bucket list · friends can say me too" />
+    <View style={{ flexDirection: 'row', gap: 6 }}>
+      <Chip label="My board" active={tab === 'mine'} onPress={() => setTab('mine')} /><Chip label="Friends" icon="users" active={tab === 'friends'} onPress={() => setTab('friends')} />
+    </View>
+    {tab === 'mine' ? <>
+      <Card style={{ marginTop: S.md }}>
+        <Field label="Add to your board" value={txt} onChangeText={setTxt} maxLength={120} placeholder="Watch a sunrise from a mountain" />
+        <Btn title={busy ? 'Adding…' : 'Add item'} disabled={busy || txt.trim().length < 3} onPress={() => run(() => call('POST', '/addons/b11/bucket', { text: txt.trim() }).then(() => setTxt('')), 'Added')} />
+      </Card>
+      <Section title={d ? `${d.done} of ${d.items.length} done${d.max ? ` · up to ${d.max}` : ''}` : 'Your items'}>
+        {!d ? <Wait err={err} retry={reload} /> : <>
+          {d.items.length ? <View style={{ marginBottom: S.md }}><Bar pct={Math.round(100 * d.done / d.items.length)} /></View> : null}
+          {d.items.map(i => <ItemCard key={i.id} i={i} busy={busy} run={run} onDone={() => !busy && done(i)} />)}
+          {!d.items.length ? <Card><Empty text="Your board is empty — add the first dream." /></Card> : null}
+        </>}
+      </Section>
+    </> : <Section title="From your friends">
+      {!fr ? <Wait err={ferr} retry={freload} /> : <>
+        {fr.map(i => <ItemCard key={i.id} i={i} busy={busy} run={run} onPerson={() => person(i.user)} />)}
+        {!fr.length ? <Card><Empty text="None of your friends have added items yet." /></Card> : null}
+      </>}
+    </Section>}
+  </Screen>{toast}</View>;
+}
+export function BucketBoardPerson({ route }: any) {
+  const uid = route?.params?.uid as string | undefined;
+  const { toast, show } = useToast(); const [d, err, reload] = useLoad<Board>(uid ? `/addons/b11/bucket/user/${uid}` : null); const { busy, run } = useAct(show, reload);
+  if (!uid) return <Screen><Header title="Bucket Board" /><Card><Empty text="Open a board from Bucket Board." /></Card></Screen>;
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title={d ? `${nameOf(d.user)}'s board` : 'Bucket Board'} sub={d ? `${d.done} of ${d.items.length} done${d.friend ? '' : ' · only friends can say me too'}` : ''} />
+    {!d ? <Wait err={err} retry={reload} /> : <>
+      {d.items.map(i => <ItemCard key={i.id} i={i} busy={busy} run={run} />)}
+      {!d.items.length ? <Card><Empty text="Nothing on this board yet." /></Card> : null}
+    </>}
+  </Screen>{toast}</View>;
+}
+
+// ---------------- Throwback Thursday ----------------
+type PostB = { id: string; text: string; mediaUrl: string | null; mediaKind: string | null; hue: number; at: number };
+type TbEntry = { id: string; caption: string; at: number; user: U; mine: boolean; post: PostB };
+type Prompt = { id: string; week: string; text: string; opensAt: number; closesAt: number; open: boolean; entries: number };
+type Tb = { prompt: Prompt | null; entries: TbEntry[]; mine: TbEntry | null; minAgeDays: number; past: Prompt[] };
+const PostThumb = ({ p }: { p: PostB }) => <View style={{ marginTop: 8, padding: 10, borderRadius: 10, backgroundColor: '#F4F2FA' }}>
+  {p.mediaUrl && p.mediaKind !== 'video' ? <Image source={src(p.mediaUrl)} style={{ width: '100%', height: 150, borderRadius: 8, marginBottom: 6 }} accessibilityLabel="Original post" /> : null}
+  <Text style={T.small} numberOfLines={3}>{p.text || (p.mediaKind === 'video' ? '(video post)' : '(media post)')}</Text>
+  <Text style={T.tiny}>Originally posted {new Date(p.at).toLocaleDateString()}</Text>
+</View>;
+export function ThrowbackThursday() {
+  const { toast, show } = useToast(); const [d, err, reload] = useLoad<Tb>('/addons/b11/throwback');
+  const [posts, perr, preload] = useLoad<PostB[]>('/addons/b11/throwback-posts'); const { busy, run } = useAct(show, () => { reload(); preload(); });
+  const [pick, setPick] = useState<string | null>(null); const [cap, setCap] = useState('');
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Throwback Thursday" sub="A weekly prompt — bring back one of your old posts" />
+    {!d ? <Wait err={err} retry={reload} /> : !d.prompt ? <Card><Empty text="This week's throwback hasn't been unlocked yet — check back on Thursday." /></Card> : <>
+      <Card style={{ backgroundColor: C.violetSoft }}>
+        <Text style={T.tiny}>THIS WEEK · {d.prompt.week} · CLOSES {new Date(d.prompt.closesAt).toLocaleDateString()}</Text>
+        <Text style={[T.h2, { marginTop: 4 }]}>{d.prompt.text}</Text>
+      </Card>
+      <Section title={d.mine ? 'Change your throwback' : 'Your throwback'}><Card>
+        <Text style={T.small}>Pick one of your posts at least {d.minAgeDays} days old.</Text>
+        {!posts ? <Wait err={perr} retry={preload} /> : !posts.length ? <Empty text="You don't have a post that's old enough yet." /> : posts.slice(0, 20).map(p =>
+          <Row key={p.id} icon={p.mediaUrl ? 'image' : 'text'} title={(p.text || '(media post)').slice(0, 60)} sub={new Date(p.at).toLocaleDateString()} onPress={() => setPick(p.id)}
+            right={pick === p.id ? <Tag label="PICKED" /> : undefined} />)}
+        <Field label="Caption" value={cap} onChangeText={setCap} maxLength={200} placeholder="Where it all began…" />
+        <Btn icon="undo" title={busy ? 'Posting…' : d.mine ? 'Replace my throwback' : 'Post throwback'} disabled={busy || !pick || cap.trim().length < 2}
+          onPress={() => run(() => call('POST', `/addons/b11/throwback/${d.prompt!.id}/entry`, { postId: pick, caption: cap.trim() }).then(() => { setPick(null); setCap(''); }), 'Throwback posted')} />
+      </Card></Section>
+      <Section title={`Throwbacks (${d.entries.length})`}>
+        {d.entries.map(e => <Card key={e.id} style={{ marginBottom: S.md }}>
+          <Text style={T.tiny}>{nameOf(e.user).toUpperCase()}{e.mine ? ' (YOU)' : ''} · {ago(e.at)}</Text>
+          <Text style={[T.body, { marginTop: 4 }]}>{e.caption}</Text>
+          <PostThumb p={e.post} />
+          {e.mine ? <View style={{ marginTop: 8, flexDirection: 'row' }}><Act label="Remove" color={C.pink} bg={C.pinkSoft} onPress={() => !busy && run(() => call('DELETE', `/addons/b11/throwback/entries/${e.id}`), 'Removed')} /></View> : null}
+        </Card>)}
+        {!d.entries.length ? <Card><Empty text="No throwbacks yet — be the first." /></Card> : null}
+      </Section>
+    </>}
+    {d?.past.length ? <Section title="Past prompts"><Card>{d.past.map(p => <Row key={p.id} icon="archive" title={p.text} sub={`${p.week} · ${p.entries} throwback${p.entries === 1 ? '' : 's'}`} />)}</Card></Section> : null}
+  </Screen>{toast}</View>;
+}
+
+// ---------------- Vibe Swap ----------------
+type Rec = { kind: string; title: string; note: string; url: string | null; at: number };
+type Pair = { id: string; month: string; partner: U; mine: Rec | null; theirs: Rec | null; theySent: boolean; complete: boolean };
+type Swap = { month: string; nextMonth: string; pairedThisMonth: boolean; joinedThisMonth: boolean; joinedNextMonth: boolean; optedIn: number; pair: Pair | null; history: Pair[]; kinds: string[] };
+const RecView = ({ r, show }: { r: Rec; show: Show }) => <View style={{ marginTop: 6 }}>
+  <Text style={T.body}>{r.kind.toUpperCase()} · {r.title}</Text>{r.note ? <Text style={T.small}>{r.note}</Text> : null}
+  {r.url ? <View style={{ marginTop: 6, flexDirection: 'row' }}><Act label="Open link" onPress={() => open(r.url!, show)} /></View> : null}
+</View>;
+export function VibeSwap() {
+  const { toast, show } = useToast(); const [d, err, reload] = useLoad<Swap>('/addons/b11/swap'); const { busy, run } = useAct(show, reload);
+  const [f, setF] = useState({ kind: 'song', title: '', note: '', url: '' });
+  const waiting = d ? (d.pairedThisMonth ? d.joinedNextMonth : d.joinedThisMonth) : false;
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Vibe Swap" sub="A random partner each month · swap one recommendation" />
+    {!d ? <Wait err={err} retry={reload} /> : <>
+      <Card>
+        <Row icon="users" title={waiting ? `You're in for ${d.pairedThisMonth ? d.nextMonth : d.month}` : 'Not joined yet'}
+          sub={d.pairedThisMonth ? `This month is paired · ${d.optedIn} waiting for ${d.nextMonth}` : `${d.optedIn} opted in · pairing happens during ${d.month}`} />
+        {waiting ? <Btn kind="ghost" title="Leave the queue" disabled={busy} onPress={() => run(() => call('POST', '/addons/b11/swap/leave'), 'Left')} />
+          : <Btn title={busy ? 'Joining…' : `Join ${d.pairedThisMonth ? 'next month' : 'this month'}`} disabled={busy} onPress={() => run(() => call('POST', '/addons/b11/swap/join'), 'You\'re in')} />}
+      </Card>
+      <Section title={`Your partner · ${d.month}`}>{!d.pair ? <Card><Empty text={d.pairedThisMonth ? 'You weren\'t paired this month.' : 'No partner yet — pairs are made once a month.'} /></Card> : <Card>
+        <Row icon="user" title={d.pair.partner ? `${d.pair.partner.name} @${d.pair.partner.handle}` : 'Partner unavailable'} sub={d.pair.complete ? 'Swap complete' : d.pair.theySent ? 'They sent theirs — send yours to unlock it' : 'Waiting on their recommendation'} />
+        {d.pair.theirs ? <View style={{ marginTop: 6 }}><Text style={T.tiny}>THEY RECOMMEND</Text><RecView r={d.pair.theirs} show={show} /></View> : null}
+        {d.pair.mine ? <View style={{ marginTop: 10 }}><Text style={T.tiny}>YOU SENT</Text><RecView r={d.pair.mine} show={show} /></View> : null}
+        {d.pair.partner ? <View style={{ marginTop: 10 }}>
+          <Text style={T.tiny}>{d.pair.mine ? 'EDIT YOURS' : 'SEND YOURS'}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{d.kinds.map(k => <Chip key={k} label={k} active={f.kind === k} onPress={() => setF({ ...f, kind: k })} />)}</View>
+          <Field label="Title" value={f.title} onChangeText={title => setF({ ...f, title })} maxLength={100} />
+          <Field label="Why they'll like it (optional)" value={f.note} onChangeText={note => setF({ ...f, note })} maxLength={280} multiline />
+          <Field label="Link (optional, https)" value={f.url} onChangeText={url => setF({ ...f, url })} maxLength={300} autoCapitalize="none" keyboardType="url" />
+          <Btn icon="send" title={busy ? 'Sending…' : 'Send recommendation'} disabled={busy || !f.title.trim()}
+            onPress={() => run(() => call('POST', '/addons/b11/swap/rec', { kind: f.kind, title: f.title.trim(), note: f.note.trim(), url: f.url.trim() || null }).then(() => setF({ ...f, title: '', note: '', url: '' })), 'Sent')} />
+        </View> : null}
+      </Card>}</Section>
+      {d.history.length ? <Section title="Past swaps"><Card>{d.history.map(h => <Row key={h.id} icon="calendar" title={`${h.month} · ${h.partner?.name ?? 'Partner'}`}
+        sub={h.theirs ? `They: ${h.theirs.title}${h.mine ? ` · You: ${h.mine.title}` : ''}` : 'Swap not completed'} />)}</Card></Section> : null}
+    </>}
+  </Screen>{toast}</View>;
+}
+
+// ---------------- Shoutout Swap ----------------
+type So = { id: string; status: string; note: string; at: number; updatedAt: number; outgoing: boolean; other: U; otherFollowers: number; iMarkedDone: boolean; theyMarkedDone: boolean };
+type SoList = { followers: number; range: [number, number]; incoming: So[]; outgoing: So[]; active: So[]; history: So[] };
+type Match = { user: U; followers: number };
+export function ShoutoutSwap() {
+  const { toast, show } = useToast(); const [d, err, reload] = useLoad<SoList>('/addons/b11/shoutouts');
+  const [m, merr, mreload] = useLoad<Match[]>('/addons/b11/shoutouts/matches'); const { busy, run } = useAct(show, () => { reload(); mreload(); });
+  const [note, setNote] = useState('');
+  const act = (s: So, action: string, ok: string) => !busy && run(() => call('POST', `/addons/b11/shoutouts/${s.id}`, { action }), ok);
+  const open_ = new Set(d ? [...d.incoming, ...d.outgoing, ...d.active].map(s => s.other?.id) : []);
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Shoutout Swap" sub="Trade shoutouts with creators your size" />
+    {!d ? <Wait err={err} retry={reload} /> : <>
+      <Card><Row icon="chart" title={`${d.followers} follower${d.followers === 1 ? '' : 's'}`} sub={`You can swap with creators who have ${d.range[0]}–${d.range[1]} followers`} /></Card>
+      {d.incoming.length ? <Section title="Asking you"><Card>{d.incoming.map(s => <Row key={s.id} icon="bell" title={`${nameOf(s.other)} · ${s.otherFollowers} followers`} sub={s.note || ago(s.at)}
+        right={<View style={{ flexDirection: 'row', gap: 6 }}><Act label="Accept" onPress={() => act(s, 'accept', 'Accepted')} /><Act label="Decline" color={C.inkSoft} bg="#F1F1F4" onPress={() => act(s, 'decline', 'Declined')} /></View>} />)}</Card></Section> : null}
+      {d.active.length ? <Section title="In progress"><Card>{d.active.map(s => <Row key={s.id} icon="star" title={nameOf(s.other)}
+        sub={`You: ${s.iMarkedDone ? 'posted' : 'not yet'} · Them: ${s.theyMarkedDone ? 'posted' : 'not yet'}`}
+        right={s.iMarkedDone ? <Tag label="DONE" /> : <Act label="I posted it" onPress={() => act(s, 'done', 'Marked done')} />} />)}</Card></Section> : null}
+      {d.outgoing.length ? <Section title="Waiting on them"><Card>{d.outgoing.map(s => <Row key={s.id} icon="clock" title={nameOf(s.other)} sub={`Sent ${ago(s.at)}`}
+        right={<Act label="Cancel" color={C.inkSoft} bg="#F1F1F4" onPress={() => act(s, 'cancel', 'Cancelled')} />} />)}</Card></Section> : null}
+    </>}
+    <Section title="Creators in your range">{!m ? <Wait err={merr} retry={mreload} /> : <Card>
+      <Field label="Note with your request (optional)" value={note} onChangeText={setNote} maxLength={200} placeholder="Collab week? I'll share your latest reel." />
+      {m.map(x => <Row key={x.user?.id} icon="user" title={`${nameOf(x.user)} @${x.user?.handle ?? ''}`} sub={`${x.followers} followers`}
+        right={open_.has(x.user?.id) ? <Tag label="OPEN" color={C.inkSoft} bg="#F1F1F4" /> : <Act label="Ask" a11y={`Ask ${nameOf(x.user)} for a shoutout swap`} onPress={() => !busy && x.user && run(() => call('POST', '/addons/b11/shoutouts', { to: x.user!.id, note: note.trim() }), 'Request sent')} />} />)}
+      {!m.length ? <Empty text="No creators in your range right now." /> : null}
+    </Card>}</Section>
+    {d?.history.length ? <Section title="History"><Card>{d.history.map(s => <Row key={s.id} icon="archive" title={nameOf(s.other)} sub={`${s.status} · ${ago(s.updatedAt)}`} />)}</Card></Section> : null}
+  </Screen>{toast}</View>;
+}
+
+export const SCREENS: Record<string, React.ComponentType<any>> = {
+  PlaylistPins, TwoTruthsGame, TwoTruthsRound, BucketBoard, BucketBoardPerson, ThrowbackThursday, VibeSwap, ShoutoutSwap,
+};
+export const ENTRIES: AddonEntry[] = [
+  { route: 'PlaylistPins', title: 'Playlist Pins', sub: 'Pin songs with a mood · top pins this week', icon: 'music', module: 'glow', flag: 'glow.playlistPins' },
+  { route: 'TwoTruthsGame', title: 'Two-Truths Game', sub: 'Two truths, one lie — followers guess', icon: 'bulb', module: 'glow', flag: 'glow.twoTruths' },
+  { route: 'BucketBoard', title: 'Bucket Board', sub: 'Public bucket list · done with a photo', icon: 'check', module: 'glow', flag: 'glow.bucketBoard' },
+  { route: 'ThrowbackThursday', title: 'Throwback Thursday', sub: 'Weekly prompt · bring back an old post', icon: 'undo', module: 'glow', flag: 'glow.throwbackThursday' },
+  { route: 'VibeSwap', title: 'Vibe Swap', sub: 'Monthly random partner · swap a recommendation', icon: 'gift', module: 'glow', flag: 'glow.vibeSwap' },
+  { route: 'ShoutoutSwap', title: 'Shoutout Swap', sub: 'Trade shoutouts with creators your size', icon: 'star', module: 'glow', flag: 'glow.shoutoutSwap' },
+];

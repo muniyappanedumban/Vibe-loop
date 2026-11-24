@@ -9,8 +9,8 @@ from .security import require, audit
 from . import config_resolver as R
 
 router = APIRouter()
-STAFF = require("owner")
-
+from .perms import perm
+STAFF = perm("config")
 def optional_user(db: Session, authorization: str) -> M.User | None:
     if not authorization.startswith("Bearer "): return None
     from .security import decode_access

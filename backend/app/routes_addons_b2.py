@@ -20,7 +20,8 @@ from .security import current_user, require, audit
 from .routes_addons import on, need, push, who
 
 router = APIRouter()
-STAFF = require("owner", "admin", "moderator", "support")
+from .perms import perm
+STAFF = perm("moderation")
 DAY = 86_400_000
 UID = lambda: mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)  # noqa: E731
 
@@ -120,7 +121,7 @@ def vibe_posts(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     """Recent posts you can rate (not yours) + your own posts with their meters."""
     need(db, u, "addons.glow.vibeMeter", "Vibe Meter")
     blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block")))
-    rows = db.scalars(select(M.Post).where(M.Post.hidden == False).order_by(M.Post.at.desc()).limit(40)).all()  # noqa: E712
+    rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.at.desc()).limit(40)).all()  # noqa: E712
     out = []
     for p in rows:
         if p.author_id in blocked: continue

@@ -1,0 +1,47 @@
+<title>VibeLoop Guides</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+:root{--bg:#F6F5FB;--paper:#FFFFFF;--ink:#16141F;--soft:#5C5872;--line:#E3E0EE;--glow:#6C4CF5;--hush:#0E9F86;--lime:#C8F45A}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121019;--paper:#1B1824;--ink:#F1EFF8;--soft:#A7A2BE;--line:#2D2938;--glow:#9C86FF;--hush:#3FD3B4;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121019;--paper:#1B1824;--ink:#F1EFF8;--soft:#A7A2BE;--line:#2D2938;--glow:#9C86FF;--hush:#3FD3B4;color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;line-height:1.6}
+.wrap{max-width:880px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 60px}
+.mark{width:52px;height:52px;border-radius:16px;background:var(--lime);color:#16141F;display:grid;place-items:center;font-size:28px;font-weight:900}
+.eyebrow{text-transform:uppercase;letter-spacing:.14em;font-size:12px;color:var(--soft);font-weight:700;margin-top:16px}
+h1{font-family:"Space Grotesk",system-ui,sans-serif;font-size:clamp(32px,6vw,48px);line-height:1.05;margin:.2em 0;text-wrap:balance}
+.lede{color:var(--soft);font-size:17px;max-width:60ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:28px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card h2{font-family:"Space Grotesk",system-ui,sans-serif;margin:0;font-size:24px}
+.tag{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.u .tag{color:var(--glow)}.a .tag{color:var(--hush)}
+.card ul{margin:0;padding-left:18px;color:var(--soft)}
+.btn{display:inline-block;margin-top:auto;text-align:center;font-weight:700;text-decoration:none;border-radius:999px;padding:12px 18px;background:var(--ink);color:var(--bg)}
+.btn:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
+.meta{color:var(--soft);font-size:13px}
+.note{margin-top:28px;color:var(--soft);font-size:14px}
+</style>
+<div class="wrap">
+  <div class="mark">∞</div>
+  <p class="eyebrow">vibeloop · a product of Dendo</p>
+  <h1>VibeLoop Guides</h1>
+  <p class="lede">Two complete booklets: one for people using the app, one for staff running the Admin Panel. Every screen is shown with a screenshot and explained.</p>
+  <div class="grid">
+    <div class="card u">
+      <span class="tag">For app users</span>
+      <h2>User Guide</h2>
+      <p class="meta">PDF · 113 pages · 7.1 MB</p>
+      <ul><li>Install, sign in with @ID, 5 accounts</li><li>Glow: Hub, Drift, Make, Flicks, Blinks, profile</li><li>Hush: chats, photos & videos, voice notes, calls, Moods, Hoods, Squad</li><li>Creator tools, safety & SOS, offline, FAQ, glossary</li></ul>
+      <a class="btn" href="VibeLoop-User-Guide.pdf" target="_blank" rel="noopener">Open User Guide PDF</a>
+    </div>
+    <div class="card a">
+      <span class="tag">For staff</span>
+      <h2>Admin Guide</h2>
+      <p class="meta">PDF · 112 pages · 11.2 MB</p>
+      <ul><li>Login, roles, every admin page in sidebar order</li><li>Settings by region, feature & screen switches</li><li>Promos, moderation, money, provider keys</li><li>Realtime, calls, push, encryption, scaling, troubleshooting</li></ul>
+      <a class="btn" href="VibeLoop-Admin-Guide.pdf" target="_blank" rel="noopener">Open Admin Guide PDF</a>
+    </div>
+  </div>
+  <p class="note">The PDF opens in a new tab; use your browser's download button there to save it.</p>
+</div>

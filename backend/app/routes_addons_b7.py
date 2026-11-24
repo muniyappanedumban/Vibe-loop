@@ -21,7 +21,8 @@ from .v2common import are_friends
 from .routes_addons import on, need, push, who, conv_for, DAY
 
 router = APIRouter()
-STAFF = require("owner", "admin", "moderator", "support")
+from .perms import perm
+STAFF = perm("moderation")
 UID = lambda: mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)  # noqa: E731
 
 # =====================================================================

@@ -4,6 +4,7 @@ publish(user_ids, event) is safe from sync request handlers (threadpool) and fro
 the event loop it lives on and sends are scheduled there without waiting. With REDIS_URL set, events go through the
 Redis channel "vl:rt" and every process delivers to its own sockets (one subscriber thread per process)."""
 import asyncio, json, logging, threading, time, uuid
+from .perms import perm
 from collections import deque, Counter
 import jwt
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Depends
@@ -253,4 +254,4 @@ def handle(uid: str, msg: dict) -> dict | None:
     finally: db.close()
 
 @router.get("/admin/realtime")
-def admin_realtime(a: M.User = Depends(require("owner"))): return hub.stats()
+def admin_realtime(a: M.User = Depends(perm("ops"))): return hub.stats()
