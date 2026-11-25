@@ -1,7 +1,7 @@
 """Signature features, each behind an admin switch:
   Blink Chains (features.blinkChains) — friends add frames to an open Blink; the chain plays as one group story.
   Canvas posts (features.canvasPosts) — a Drop gets layered audio + a styled caption on top of its photos/video.
-    Darkroom (features.darkroom) adds non-destructive photo edits (crop / rotate / flip per photo), stickers and
+    Darkroom (features.darkroom) adds non-destructive edits per photo/video (size, crop, rotate, flip, filter, light), stickers and
     drawing strokes to the same canvas. Coordinates are 0..1 of the photo, so they look the same at any size.
   Watch-party (features.watchParty)   — watch a Flick together inside a Hush chat with synced play/pause/seek + live reactions.
   Personas (features.personas)        — one account, three faces: public, close (Inner Circle) and work."""
@@ -71,7 +71,13 @@ HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 class CanvasAudio(BaseModel): url: str = Field(pattern=r"^/media/[\w.-]+$"); title: str = Field(default="", max_length=60)
 class CanvasCaption(BaseModel): text: str = Field(min_length=1, max_length=120); color: str = "#FFFFFF"; y: float = Field(default=0.5, ge=0, le=1)
 class Crop(BaseModel): x: float = Field(ge=0, le=1); y: float = Field(ge=0, le=1); w: float = Field(gt=0.05, le=1); h: float = Field(gt=0.05, le=1)
-class PhotoEdit(BaseModel): rotate: int = 0; flip: bool = False; crop: Crop | None = None
+ASPECTS = ("orig", "1:1", "4:5", "16:9", "9:16")
+class PhotoEdit(BaseModel):
+    """One photo/video of the post. srcAr = source width/height after rotation, so viewers can size the frame without
+    downloading first. filter = a Vibe Lens key for this item only; light = brightness overlay (-0.5 darker … 0.5 brighter)."""
+    rotate: int = 0; flip: bool = False; crop: Crop | None = None
+    aspect: str = "orig"; filter: str | None = Field(default=None, max_length=20); light: float = Field(default=0, ge=-0.5, le=0.5)
+    srcAr: float | None = Field(default=None, gt=0.1, lt=10)
 class Sticker(BaseModel):
     kind: str = Field(pattern=r"^(emoji|moji|text)$"); value: str = Field(min_length=1, max_length=40)
     x: float = Field(ge=0, le=1); y: float = Field(ge=0, le=1); scale: float = Field(default=1, ge=0.3, le=4); rot: float = Field(default=0, ge=-180, le=180)
@@ -106,10 +112,16 @@ def _darkroom(db: Session, u: M.User, b: CanvasIn, old: dict) -> dict:
     if b.photos:
         eds = []
         for e in b.photos:
-            if e is None or (e.rotate % 360 == 0 and not e.flip and not e.crop): eds.append(None); continue
+            if e is None or (e.rotate % 360 == 0 and not e.flip and not e.crop and e.aspect == "orig" and not (e.filter and e.filter != "none") and not e.light):
+                eds.append(None); continue
             if e.rotate % 90: raise HTTPException(400, "Rotate in steps of 90°")
+            if e.aspect not in ASPECTS: raise HTTPException(400, f"Size must be one of {', '.join(ASPECTS)}")
+            from .v2common import LENS_KEYS
+            if e.filter and e.filter not in LENS_KEYS: raise HTTPException(400, "Unknown filter")
             if e.crop and (e.crop.x + e.crop.w > 1.001 or e.crop.y + e.crop.h > 1.001): raise HTTPException(400, "Crop must stay inside the photo")
-            eds.append({"rotate": e.rotate % 360, "flip": e.flip, **({"crop": {k: round(v, 4) for k, v in e.crop.model_dump().items()}} if e.crop else {})})
+            eds.append({"rotate": e.rotate % 360, "flip": e.flip, "aspect": e.aspect, **({"crop": {k: round(v, 4) for k, v in e.crop.model_dump().items()}} if e.crop else {}),
+                        **({"filter": e.filter} if e.filter and e.filter != "none" else {}), **({"light": round(e.light, 2)} if e.light else {}),
+                        **({"srcAr": round(e.srcAr, 4)} if e.srcAr else {})})
         if any(eds): out["photos"] = eds
     if b.stickers:
         for st in b.stickers:
