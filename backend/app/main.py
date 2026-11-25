@@ -622,3 +622,4 @@ from . import routes_insights; app.include_router(routes_insights.router)  # cre
 from . import routes_wellbeing; app.include_router(routes_wellbeing.router)  # wellbeing: limits, bedtime, quiet, usage
 from . import routes_copyright; app.include_router(routes_copyright.router)  # copyright notice-and-takedown
 from . import routes_blink_stickers; app.include_router(routes_blink_stickers.router)  # interactive Blink stickers
+from . import routes_ledger; app.include_router(routes_ledger.router)  # commission rules + creator ledger (VibeLoop Earn)
