@@ -6,6 +6,8 @@ approval request that a *different* finance staff member must approve (then it e
   refund          refund requests at or above refundAbove
   payout_paid     marking a payout paid at or above payoutAbove
   commission      any commission-rule change (create / end / launch defaults) when commissionRules is on
+  credit_line     granting or raising an advertiser's post-paid credit line (ADS-4)
+  tax             changing GST settings (GSTIN, rate, state) when taxSettings is on (LS-3)
 Requests expire after expiryHours. Nobody — owner included — approves their own request. Everything is audited.
 Default is OFF so a fresh install with one owner keeps working; turn it on once a second finance staff account exists."""
 import contextvars
@@ -17,8 +19,8 @@ from .db import Base
 from . import models as M
 from .security import audit
 
-DEFAULTS = {"enabled": False, "adjustmentAbove": 0, "refundAbove": 1_000_000, "payoutAbove": 0, "commissionRules": True, "expiryHours": 72}
-ACTIONS = ("adjustment", "refund", "payout_paid", "commission")
+DEFAULTS = {"enabled": False, "adjustmentAbove": 0, "refundAbove": 1_000_000, "payoutAbove": 0, "commissionRules": True, "taxSettings": True, "expiryHours": 72}
+ACTIONS = ("adjustment", "refund", "payout_paid", "commission", "credit_line", "tax")
 _executing: contextvars.ContextVar[bool] = contextvars.ContextVar("mc_executing", default=False)
 
 
@@ -47,6 +49,8 @@ def needed(db: Session, action: str, amount: int = 0) -> bool:
     if action == "refund": return amount >= s["refundAbove"]
     if action == "payout_paid": return amount >= s["payoutAbove"]
     if action == "commission": return bool(s["commissionRules"])
+    if action == "credit_line": return amount > 0
+    if action == "tax": return bool(s["taxSettings"])
     return False
 
 def gate(db: Session, who: M.User, action: str, target: str, payload: dict, amount: int = 0, summary: str = "") -> JSONResponse | None:
@@ -145,7 +149,7 @@ def put_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db
     approval from a different finance staff member."""
     s = settings(db); new = dict(s)
     for k, v in b.items():
-        if k in ("enabled", "commissionRules"):
+        if k in ("enabled", "commissionRules", "taxSettings"):
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
         elif k in ("adjustmentAbove", "refundAbove", "payoutAbove"):
             if not isinstance(v, int) or not 0 <= v <= 1_000_000_000: raise HTTPException(400, f"{k} is in paise (0–₹1,00,00,000)")
@@ -154,6 +158,7 @@ def put_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db
         else: raise HTTPException(400, f"Unknown setting: {k}")
         new[k] = v
     loosening = s["enabled"] and (not new["enabled"] or (s["commissionRules"] and not new["commissionRules"])
+                                   or (s["taxSettings"] and not new["taxSettings"])
                                    or any(new[k] > s[k] for k in ("adjustmentAbove", "refundAbove", "payoutAbove")))
     if loosening and not _executing.get():
         g = gate(db, a, "commission", "makerchecker.settings", b, 0, f"loosen maker-checker: {b}")

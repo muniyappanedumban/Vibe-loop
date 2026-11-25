@@ -13,6 +13,7 @@ Chart of accounts (normal balance in brackets):
   revenue_commission       [revenue]   platform share of creator sales (tips, gifts, memberships, digital)
   revenue_subscription     [revenue]   VibeLoop plans
   revenue_ads              [revenue]   recognised ad spend
+  tax_payable              [liability] GST collected on platform supplies, owed to the government (LS-3; only when GST is on)
   adjustments_expense      [expense]   goodwill credits and corrections paid to creators
 Signed amounts below: debit = positive, credit = negative."""
 from collections import defaultdict
@@ -23,7 +24,8 @@ from .db import Base
 from . import models as M
 
 ACCOUNTS = {"gateway_clearing": "asset", "bank": "asset", "creator_payable": "liability", "advertiser_wallet": "liability",
-            "revenue_commission": "revenue", "revenue_subscription": "revenue", "revenue_ads": "revenue", "adjustments_expense": "expense"}
+            "revenue_commission": "revenue", "revenue_subscription": "revenue", "revenue_ads": "revenue", "adjustments_expense": "expense",
+            "tax_payable": "liability"}
 PARTY_ACCOUNTS = {"creator_payable", "advertiser_wallet"}
 
 
@@ -90,18 +92,31 @@ def _tag(o: M.Order, memo: str) -> str:
     """Sandbox (staging simulator) money is labelled in the memo as well as flagged test_mode."""
     return f"[sandbox] {memo}" if (o.provider_ref or "").startswith("sbx_") else memo
 
+def _gst(db: Session, source: str, ref: str, gross: int, party_id: str | None, test_mode: bool) -> int:
+    """LS-3: snapshot GST on a platform supply (GST-inclusive gross) and return the tax to move out of revenue. 0 when off."""
+    from . import gst
+    if not gross or not gst.on(db): return 0
+    s = gst.settings(db); u = db.get(M.User, party_id) if party_id else None
+    return gst.total_tax(gst.snapshot(db, source, ref, gross, party_id, buyer_state=gst.state_of_user(u, s["stateCode"]), test_mode=test_mode))
+
 def on_creator_sale(db: Session, o: M.Order, product: str, creator_share: int, commission: int):
-    post(db, "sale", [("gateway_clearing", None, o.amount), ("creator_payable", o.creator_id, -creator_share), ("revenue_commission", None, -commission)],
+    tax = _gst(db, "commission", f"sale:{o.id}", commission, o.creator_id, o.test_mode)  # our fee is a supply to the creator
+    post(db, "sale", [("gateway_clearing", None, o.amount), ("creator_payable", o.creator_id, -creator_share), ("revenue_commission", None, -(commission - tax)),
+                      ("tax_payable", None, -tax)],
          idem=f"sale:{o.id}", ref=o.id, memo=_tag(o, f"{product} by {o.user_id}"), currency=o.currency, test_mode=o.test_mode)
 
 def on_platform_sale(db: Session, o: M.Order, product: str):
-    post(db, "platform_sale", [("gateway_clearing", None, o.amount), (REVENUE_FOR.get(product, "revenue_commission"), None, -o.amount)],
+    tax = _gst(db, "subscription" if product == "subscription" else "platform", f"sale:{o.id}", o.amount, o.user_id, o.test_mode)
+    post(db, "platform_sale", [("gateway_clearing", None, o.amount), (REVENUE_FOR.get(product, "revenue_commission"), None, -(o.amount - tax)), ("tax_payable", None, -tax)],
          idem=f"sale:{o.id}", ref=o.id, memo=_tag(o, product), currency=o.currency, test_mode=o.test_mode)
 
 def on_refund(db: Session, o: M.Order, refund_id: str, amount: int, creator_part: int, platform_part: int, product: str):
-    """creator_part/platform_part are the positive shares taken back; together they equal amount."""
+    """creator_part/platform_part are the positive shares taken back; together they equal amount.
+    If the sale was taxed, a GST credit note takes back the tax on the platform part at the original rate."""
+    from . import gst
+    tax_back = gst.total_tax(gst.credit_note(db, f"sale:{o.id}", f"refund:{refund_id}", platform_part)) * -1 if platform_part else 0
     rev_acct = REVENUE_FOR.get(product, "revenue_commission")
-    lines = [("gateway_clearing", None, -amount), (rev_acct, None, platform_part)]
+    lines = [("gateway_clearing", None, -amount), (rev_acct, None, platform_part - tax_back), ("tax_payable", None, tax_back)]
     if creator_part: lines.append(("creator_payable", o.creator_id, creator_part))
     post(db, "refund", lines, idem=f"refund:{refund_id}", ref=refund_id, memo=_tag(o, f"order {o.id}"), currency=o.currency, test_mode=o.test_mode)
 
@@ -120,6 +135,11 @@ def on_ad_topup(db: Session, o: M.Order):
 
 def on_ad_spend(db: Session, advertiser_id: str, amount: int, key: str, campaign_id: str):
     post(db, "ad_spend", [("advertiser_wallet", advertiser_id, amount), ("revenue_ads", None, -amount)], idem=f"adspend:{key}", ref=campaign_id)
+
+def on_ad_tax(db: Session, invoice_id: str, tax: int, test_mode: bool = False):
+    """Monthly ad tax invoice: ad spend was recognised GST-inclusive as it happened; the invoice moves the GST part out
+    of revenue (negative tax = credit note, moves it back)."""
+    post(db, "ad_tax", [("revenue_ads", None, tax), ("tax_payable", None, -tax)], idem=f"adtax:{invoice_id}", ref=invoice_id, memo="GST on ad spend", test_mode=test_mode)
 
 def on_ad_refund(db: Session, advertiser_id: str, amount: int, key: str, campaign_id: str, reason: str):
     post(db, "ad_refund", [("revenue_ads", None, amount), ("advertiser_wallet", advertiser_id, -amount)], idem=f"adrefund:{key}", ref=campaign_id, memo=reason)
