@@ -1,5 +1,6 @@
 import { useLiveSync } from '../lib/sync';
 import { SparkExtras } from '../chat/screens/Parity';
+import { BlinkStickers } from '../components/BlinkStickers';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
 import { FeedDial, MoodAvatar, CanvasAudio } from '../components/Signature';
@@ -274,6 +275,7 @@ export function Sparks({ navigation, route }: any) {
               </Pressable>); })}
           </View>
         ) : null}
+        <BlinkStickers sparkId={sp.id} mine={sp.by === 'me'} />
       </View>
       <View style={[s.sparkReact, { bottom: ins.bottom + 20 }]}>
         {useSocial.getState().reactionPack.slice(0, 6).map(id => (

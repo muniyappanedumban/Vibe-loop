@@ -1,0 +1,156 @@
+// Interactive Blink stickers: shown on a Blink in the viewer (answer once), and an editor for your own live Blinks.
+import React, { useEffect, useState } from 'react';
+import { View, Text, Pressable, TextInput, StyleSheet, Linking } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { Screen, Header, Card, Btn, Field, Chip, Row, useToast } from './UI';
+import { call, online } from '../lib/api';
+import { ago } from '../lib/util';
+
+type Sticker = { id: string; kind: 'quiz' | 'slider' | 'question' | 'countdown' | 'link'; config: any; answered: boolean; mine: any; responses: number; counts?: number[] | null; average?: number | null; reminders?: number };
+
+const left = (ms: number) => { const s = Math.max(0, Math.floor((ms - Date.now()) / 1000)); const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${s % 60}s`; };
+
+export function BlinkStickers({ sparkId, mine }: { sparkId: string; mine: boolean }) {
+  const [items, setItems] = useState<Sticker[]>([]); const [err, setErr] = useState('');
+  useEffect(() => { setItems([]); if (!online()) return; call<Sticker[]>('GET', `/sparks/${sparkId}/stickers`).then(setItems).catch(() => setItems([])); }, [sparkId]);
+  const answer = async (s: Sticker, body: any) => {
+    try { const r = await call<Sticker>('POST', `/stickers/${s.id}/answer`, body); setItems(x => x.map(y => (y.id === s.id ? r : y))); setErr(''); } catch (e: any) { setErr(e.message); }
+  };
+  if (!items.length) return null;
+  return (
+    <View style={{ gap: 10, marginTop: 14 }}>
+      {items.map(s => <StickerCard key={s.id} s={s} mine={mine} onAnswer={b => answer(s, b)} />)}
+      {err ? <Text style={st.err}>{err}</Text> : null}
+    </View>
+  );
+}
+
+function StickerCard({ s, mine, onAnswer }: { s: Sticker; mine: boolean; onAnswer: (b: any) => void }) {
+  const [text, setText] = useState(''); const [val, setVal] = useState(50); const [, tick] = useState(0);
+  useEffect(() => { if (s.kind !== 'countdown') return; const t = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(t); }, [s.kind]);
+  const can = !mine && !s.answered;
+  if (s.kind === 'quiz') {
+    const total = (s.counts ?? []).reduce((a, b) => a + b, 0);
+    return (
+      <View style={st.card}>
+        <Text style={st.q}>{s.config.prompt}</Text>
+        {s.config.options.map((o: string, i: number) => {
+          const chosen = s.mine?.option === i; const right = s.config.correct === i; const pct = s.counts && total ? Math.round((100 * s.counts[i]) / total) : null;
+          return (
+            <Pressable key={i} disabled={!can} onPress={() => onAnswer({ option: i })} style={[st.opt, chosen && { borderColor: right ? C.lime : C.danger }]} accessibilityRole="button" accessibilityLabel={`Answer ${o}`}>
+              {pct != null ? <View style={[st.fill, { width: `${pct}%`, backgroundColor: right ? 'rgba(200,244,90,.5)' : C.violetSoft }]} /> : null}
+              <Text style={{ fontWeight: '800', flex: 1 }}>{o}{right && s.config.correct != null ? '  ✓' : ''}</Text>
+              {pct != null ? <Text style={{ fontWeight: '800' }}>{pct}%</Text> : null}
+            </Pressable>
+          );
+        })}
+      </View>
+    );
+  }
+  if (s.kind === 'slider') {
+    const steps = [0, 25, 50, 75, 100];
+    return (
+      <View style={st.card}>
+        <Text style={st.q}>{s.config.prompt}</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+          {steps.map(v => (
+            <Pressable key={v} disabled={!can} onPress={() => setVal(v)} accessibilityLabel={`${v} percent`} style={[st.emojiStep, val === v && can && { backgroundColor: C.violetSoft }]}>
+              <Text style={{ fontSize: 14 + v / 6 }}>{s.config.emoji}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {can ? <Btn small title="Send" onPress={() => onAnswer({ value: val })} style={{ marginTop: 8 }} />
+          : <Text style={st.meta}>{s.average != null ? `Average ${s.average}%` : ''}{s.mine ? ` · you ${s.mine.value}%` : ''} · {s.responses} answer{s.responses === 1 ? '' : 's'}</Text>}
+      </View>
+    );
+  }
+  if (s.kind === 'question') {
+    return (
+      <View style={st.card}>
+        <Text style={st.q}>{s.config.prompt}</Text>
+        {can ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+          <TextInput value={text} onChangeText={setText} placeholder="Type your answer" maxLength={280} style={st.input} placeholderTextColor="#A6A2BC" />
+          <Btn small title="Send" disabled={!text.trim()} onPress={() => onAnswer({ text })} />
+        </View> : <Text style={st.meta}>{mine ? `${s.responses} answer${s.responses === 1 ? '' : 's'}` : 'Answer sent'}</Text>}
+      </View>
+    );
+  }
+  if (s.kind === 'countdown') {
+    return (
+      <View style={st.card}>
+        <Text style={st.q}>{s.config.prompt}</Text>
+        <Text style={[T.h2, { textAlign: 'center' }]}>{left(s.config.endsAt)}</Text>
+        {can ? <Btn small kind="ghost" title="Remind me" onPress={() => onAnswer({})} /> : <Text style={st.meta}>{s.reminders ?? 0} reminder{s.reminders === 1 ? '' : 's'}{s.answered ? ' · you\'re in' : ''}</Text>}
+      </View>
+    );
+  }
+  return (
+    <Pressable style={[st.card, { alignItems: 'center' }]} onPress={() => { if (can) onAnswer({}); Linking.openURL(s.config.url).catch(() => {}); }} accessibilityRole="link">
+      <Text style={{ fontWeight: '900', color: C.violet }}>🔗 {s.config.label}</Text>
+    </Pressable>
+  );
+}
+
+// Editor: add stickers to one of your live Blinks, see responses.
+const KINDS = ['quiz', 'slider', 'question', 'countdown', 'link'] as const;
+export function BlinkStickersEdit({ route }: any) {
+  const id: string = route?.params?.id; const { toast, show } = useToast();
+  const [items, setItems] = useState<Sticker[]>([]); const [kind, setKind] = useState<(typeof KINDS)[number]>('quiz');
+  const [prompt, setPrompt] = useState(''); const [opts, setOpts] = useState(['', '']); const [correct, setCorrect] = useState(0);
+  const [emoji, setEmoji] = useState('😍'); const [hours, setHours] = useState(24); const [url, setUrl] = useState('https://'); const [label, setLabel] = useState('');
+  const [resp, setResp] = useState<Record<string, any[]>>({}); const [err, setErr] = useState('');
+  const load = () => call<Sticker[]>('GET', `/sparks/${id}/stickers`).then(setItems).catch(e => setErr(e.message));
+  useEffect(() => { if (online()) load(); else setErr('Sign in to add stickers.'); }, [id]);
+  const add = async () => {
+    const body: any = { kind, prompt };
+    if (kind === 'quiz') Object.assign(body, { options: opts.filter(o => o.trim()), correct });
+    if (kind === 'slider') body.emoji = emoji;
+    if (kind === 'countdown') body.endsAt = Date.now() + hours * 3_600_000;
+    if (kind === 'link') Object.assign(body, { url, label });
+    try { await call('POST', `/sparks/${id}/stickers`, body); setPrompt(''); setOpts(['', '']); load(); show('Sticker added'); } catch (e: any) { show(e.message, 'err'); }
+  };
+  const showResp = (sid: string) => call<any[]>('GET', `/stickers/${sid}/responses`).then(r => setResp(x => ({ ...x, [sid]: r }))).catch(e => show(e.message, 'err'));
+  return (
+    <Screen>
+      <Header title="Blink stickers" sub="Up to 3 per Blink. Answers are visible only to you." />
+      {err ? <Text style={[T.small, { textAlign: 'center', marginTop: 20 }]}>{err}</Text> : null}
+      {items.map(s => (
+        <Card key={s.id} style={{ marginBottom: S.sm }}>
+          <Row title={`${s.kind[0].toUpperCase()}${s.kind.slice(1)}: ${s.config.prompt ?? s.config.label ?? ''}`} sub={`${s.responses} response${s.responses === 1 ? '' : 's'}`} onPress={() => showResp(s.id)} />
+          {(resp[s.id] ?? []).map((r, i) => <Text key={i} style={[T.small, { marginTop: 4 }]}>{r.handle}: {r.value.text ?? (r.value.option != null ? s.config.options?.[r.value.option] : r.value.value != null ? `${r.value.value}%` : '✓')} · {ago(r.at)}</Text>)}
+        </Card>
+      ))}
+      {!err && items.length < 3 ? (
+        <Card>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{KINDS.map(k => <Chip key={k} label={k} active={kind === k} onPress={() => setKind(k)} />)}</View>
+          {kind !== 'link' ? <Field label="Question / title" value={prompt} onChangeText={setPrompt} maxLength={120} /> : null}
+          {kind === 'quiz' ? (<>
+            {opts.map((o, i) => (
+              <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={{ flex: 1 }}><Field label={`Option ${i + 1}`} value={o} onChangeText={v => setOpts(x => x.map((y, j) => (j === i ? v : y)))} maxLength={60} /></View>
+                <Chip label={correct === i ? 'Correct' : 'Mark correct'} active={correct === i} onPress={() => setCorrect(i)} />
+              </View>
+            ))}
+            {opts.length < 4 ? <Btn small kind="ghost" title="Add option" onPress={() => setOpts(x => [...x, ''])} /> : null}
+          </>) : null}
+          {kind === 'slider' ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{['😍', '🔥', '😂', '😮', '💜'].map(e => <Chip key={e} label={e} active={emoji === e} onPress={() => setEmoji(e)} />)}</View> : null}
+          {kind === 'countdown' ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{[1, 6, 24, 72].map(h => <Chip key={h} label={`${h}h`} active={hours === h} onPress={() => setHours(h)} />)}</View> : null}
+          {kind === 'link' ? (<><Field label="Link (https only)" value={url} onChangeText={setUrl} autoCapitalize="none" maxLength={300} /><Field label="Button text" value={label} onChangeText={setLabel} maxLength={40} /></>) : null}
+          <Btn title="Add sticker" icon="plus" onPress={add} />
+        </Card>
+      ) : null}
+      {toast}
+    </Screen>
+  );
+}
+
+const st = StyleSheet.create({
+  card: { backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 20, padding: 12 },
+  q: { fontWeight: '900', fontSize: 15, textAlign: 'center', marginBottom: 8, color: C.ink },
+  opt: { flexDirection: 'row', alignItems: 'center', borderRadius: 14, borderWidth: 2, borderColor: C.line, paddingHorizontal: 12, paddingVertical: 10, marginTop: 6, overflow: 'hidden' },
+  fill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
+  emojiStep: { padding: 6, borderRadius: 12 },
+  meta: { fontSize: 12, fontWeight: '700', color: C.inkSoft, textAlign: 'center', marginTop: 6 },
+  input: { flex: 1, height: 40, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, paddingHorizontal: 10, fontSize: 14, color: C.ink },
+  err: { color: '#fff', fontWeight: '700', textAlign: 'center' },
+});
