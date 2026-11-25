@@ -37,6 +37,10 @@ def test_publish_requires_score_checklist_and_one_time_token(client, riya):
     assert client.post("/loops/l1/publish", headers=riya, json={"visibility": "public", "approvalToken": t, "rights": rights}).status_code == 403  # reused
 
 def test_payout_flow_and_admin_approval(client, riya, admin):
+    from app.payouts import CreatorKyc
+    from app.db import SessionLocal
+    from app import crypto_store as C
+    db = SessionLocal(); db.add(CreatorKyc(creator_id="usr_riya", legal_name="Riya K", pan_enc=C.encrypt("ABCDE1234F"), vpa_enc=C.encrypt("riya@upi"), status="verified")); db.commit(); db.close()
     t = client.post("/approvals", headers=riya, json={"action": "payout", "payload": "100"}).json()["token"]
     assert client.post("/payouts", headers=riya, json={"amount": 100, "approvalToken": t}).status_code == 400  # below minimum
     t = client.post("/approvals", headers=riya, json={"action": "payout", "payload": "600"}).json()["token"]

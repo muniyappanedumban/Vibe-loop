@@ -10,6 +10,7 @@ def finance_staff(client):
     return login(client, email)
 
 def on(client, admin, **x):
+    verified_kyc()
     client.put("/admin/money/settings", json={"money": True, "tips": True, "platformFees": True}, headers=admin)
     r = client.put("/admin/approvals/settings", json={"enabled": True, **x}, headers=admin); assert r.status_code == 200, r.text
 
@@ -86,3 +87,10 @@ def test_loosening_needs_approval_and_payout_paid(client, admin, riya):
     res = client.post(f"/admin/approvals/requests/{req['request']['id']}/approve", headers=fin).json()
     assert res["status"] == "executed" and res["result"]["status"] == "paid"
     assert client.get("/admin/approvals/requests?status=pending", headers=fin).json()[0]["target"] == "makerchecker.settings"
+
+
+def verified_kyc(uid="usr_riya"):
+    """Payout requests need verified KYC (money/kyc.required)."""
+    from app.payouts import CreatorKyc
+    from app import crypto_store as C
+    db = SessionLocal(); db.merge(CreatorKyc(creator_id=uid, legal_name="Test Creator", pan_enc=C.encrypt("ABCDE1234F"), vpa_enc=C.encrypt("test@upi"), status="verified")); db.commit(); db.close()
