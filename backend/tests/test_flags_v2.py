@@ -18,6 +18,8 @@ def test_rule_table():
     assert flag_for("DELETE", "/comments/c1") is None          # deleting your own comment is never gated
     assert flag_for("GET", "/admin/stickers") is None            # staff routes are never gated
     assert flag_for("GET", "/feed") is None
+    assert flag_for("GET", "/me/earnings/ledger") == "money"
+    assert flag_for("GET", "/admin/ledger/x") is None
 
 
 def test_switch_off_blocks_route_and_back_on(client, riya, admin):
