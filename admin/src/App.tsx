@@ -18,13 +18,13 @@ const Ctx = createContext<{ s: State; dispatch: Dispatch<Action> }>(null!);
 export const PAGES = [
   ['dashboard', 'Mission Control'], ['users', 'Members'], ['moderation', 'Mod Queue'], ['payouts', 'Cashouts'],
   ['health', 'Vitals'], ['costs', 'Burn Rate'], ['flags', 'Switchboard'], ['audit', 'Paper Trail'],
-  ['privacy', 'Privacy Desk'], ['abuse', 'Spam Shield'], ['appeals', 'Appeals'], ['scan', 'Scan Queue'], ['incidents', 'Incidents'], ['extras', 'Extras'], ['revenue', 'Revenue Pulse'], ['announcements', 'Megaphone'], ['roles', 'Role Matrix'],
+  ['privacy', 'Privacy Desk'], ['abuse', 'Spam Shield'], ['appeals', 'Appeals'], ['scan', 'Scan Queue'], ['incidents', 'Incidents'], ['extras', 'Extras'], ['revenue', 'Revenue Pulse'], ['analytics', 'Pulse Analytics'], ['announcements', 'Megaphone'], ['roles', 'Role Matrix'],
   ['navigation', 'Nav Builder'], ['themes', 'Theme Studio'], ['userapp', 'User App Settings'], ['switches', 'All Switches'], ['screens', 'Screen Switches'], ['limits', 'Feature Dials'], ['zones', 'Zones'], ['slabs', 'Tiers'], ['languages', 'Lingo'], ['preview', 'Preview Room'],
   ['otp', 'Login Watch'], ['identity', 'ID Desk'], ['chat', 'Hush & Hoods'],
   ['realtime', 'Realtime Monitor'], ['render', 'Render Queue'], ['calls', 'Call Log'], ['push', 'Push Center'], ['e2ee', 'E2EE & Keys'],
-  ['cashflow', 'Cash Flow'], ['money', 'Money switches'], ['plans', 'Backstage Pass'], ['countries', 'Country pricing'], ['boosts', 'Boosts'], ['stash', 'Stash'], ['plugs', 'Plugs'],
+  ['cashflow', 'Cash Flow'], ['refunds', 'Refund Desk'], ['recon', 'Reconcile'], ['money', 'Money switches'], ['plans', 'Backstage Pass'], ['countries', 'Country pricing'], ['boosts', 'Boosts'], ['stash', 'Stash'], ['plugs', 'Plugs'],
   ['promos', 'Promos'], ['uploads', 'Uploads'],
-  ['pages', 'Page Studio'], ['blog', 'The Loopdown / Fresh Wire'], ['reviews', 'Reviews Desk'], ['speakup', 'Speak Up Desk'],
+  ['pages', 'Page Studio'], ['blog', 'The Loopdown / Fresh Wire'], ['reviews', 'Reviews Desk'], ['speakup', 'Speak Up Desk'], ['copyright', 'Copyright Desk'],
   ['settings', 'Control Room'], ['emoji', 'VibeMoji Vault'], ['features', "What's In"], ['search', 'Seek'], ['learn', 'Level Up'],
 ] as const;
 /** Permission each admin page needs (read). Pages not listed are open to every staff role. Mirrors the server's perm() checks. */
@@ -34,7 +34,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {
   announcements: 'content.read', roles: 'roles.read', navigation: 'config.read', themes: 'config.read', userapp: 'config.read', switches: 'config.read',
   screens: 'config.read', limits: 'config.read', zones: 'config.read', slabs: 'config.read', languages: 'config.read', preview: 'config.read',
   otp: 'security.read', identity: 'security.read', chat: 'security.read', realtime: 'ops.read', render: 'ops.read', calls: 'ops.read', push: 'ops.read', e2ee: 'security.read',
-  cashflow: 'finance.read', money: 'finance.read', plans: 'finance.read', countries: 'finance.read', boosts: 'finance.read', stash: 'finance.read', plugs: 'config.read',
+  cashflow: 'finance.read', refunds: 'finance.read', recon: 'finance.read', analytics: 'analytics.read', copyright: 'moderation.read', money: 'finance.read', plans: 'finance.read', countries: 'finance.read', boosts: 'finance.read', stash: 'finance.read', plugs: 'config.read',
   promos: 'finance.read', uploads: 'ops.read', pages: 'content.read', blog: 'content.read', reviews: 'support.read', speakup: 'support.read',
   settings: 'config.read', emoji: 'config.read', search: 'users.read', health: 'ops.read', costs: 'finance.read',
 };
@@ -2002,6 +2002,113 @@ function RealtimePage() {
     </>; }}</Gate>;
 }
 
+/* ===================== Money ops: refunds + reconciliation ===================== */
+type Refund = { id: string; orderId: string; amount: number; reason: string; status: string; providerRef: string | null; requestedBy: string; processedBy: string | null; at: number; processedAt: number | null };
+function RefundsPage() {
+  const [status, setStatus] = useState(''); const r = useApi<Refund[]>('/admin/money/refunds' + (status ? `?status=${status}` : ''));
+  const { run, busy } = useAct();
+  const [orderId, setOrderId] = useState(''); const [amount, setAmount] = useState(''); const [reason, setReason] = useState('');
+  const [refs, setRefs] = useState<Record<string, string>>({});
+  const create = () => run(() => api<Refund & { message: string }>('/admin/money/refunds', { method: 'POST', body: { orderId: orderId.trim(), amount: amount ? Math.round(Number(amount) * 100) : undefined, reason } }),
+    'Refund recorded — now return the money in the provider dashboard', () => { setOrderId(''); setAmount(''); setReason(''); r.reload(); });
+  const mark = (id: string, st: 'processed' | 'failed') => run(() => api(`/admin/money/refunds/${id}`, { method: 'PUT', body: { status: st, providerRef: refs[id] ?? '' } }), st === 'processed' ? 'Marked processed' : 'Marked failed', r.reload);
+  return <>
+    <div className="banner">Recording a refund doesn't move money. Refund in the Razorpay/Cashfree dashboard first, then mark it processed with the provider's refund id.</div>
+    <Card title="New refund">
+      <div className="row" style={{ flexWrap: 'wrap' }}><input placeholder="Order id" value={orderId} onChange={e => setOrderId(e.target.value)} />
+        <input placeholder="Amount ₹ (blank = full remaining)" value={amount} onChange={e => setAmount(e.target.value.replace(/[^\d.]/g, ''))} />
+        <input className="grow" placeholder="Reason (shown in audit)" value={reason} maxLength={200} onChange={e => setReason(e.target.value)} />
+        <button className="btn prism" disabled={busy || !orderId.trim()} onClick={create}>Record refund</button></div>
+    </Card>
+    <Gate rs={[r]}>{() => <Card title={`${r.data!.length} refunds`} extra={<div className="row"><select value={status} onChange={e => setStatus(e.target.value)}>{['', 'requested', 'processed', 'failed'].map(x => <option key={x} value={x}>{x || 'All'}</option>)}</select><LivePill /></div>}>
+      {r.data!.length ? <table><thead><tr><th>Refund</th><th>Order</th><th className="num">Amount</th><th>Status</th><th>Reason</th><th>By</th><th>When</th><th /></tr></thead><tbody>
+        {r.data!.map(x => <tr key={x.id}><td className="mono">{x.id}</td><td className="mono">{x.orderId}</td><td className="num">{paise(x.amount)}</td><td><St v={x.status} />{x.providerRef && <small className="muted"> {x.providerRef}</small>}</td>
+          <td className="muted">{x.reason || '—'}</td><td>{x.processedBy ?? x.requestedBy}</td><td className="muted">{when(x.processedAt ?? x.at)}</td>
+          <td className="r">{x.status === 'requested' && <div className="row end"><input placeholder="Provider refund id" value={refs[x.id] ?? ''} onChange={e => setRefs({ ...refs, [x.id]: e.target.value })} />
+            <button className="btn sm prism" disabled={busy || !(refs[x.id] ?? '').trim()} onClick={() => mark(x.id, 'processed')}>Processed</button><button className="btn sm ghost" disabled={busy} onClick={() => mark(x.id, 'failed')}>Failed</button></div>}</td></tr>)}
+      </tbody></table> : <p className="empty">No refunds yet.</p>}
+    </Card>}</Gate>
+  </>;
+}
+
+type ReconIssue = { kind: string; severity: string; orderId: string | null; detail: string };
+type ReconRun = { id: string; kind: string; by: string; at: number; summary: Record<string, any>; issueCount?: number; issues?: ReconIssue[] };
+function ReconPage() {
+  const runs = useApi<ReconRun[]>('/admin/money/reconcile/runs'); const { run, busy } = useAct();
+  const [open, setOpen] = useState<ReconRun | null>(null);
+  const [provider, setProvider] = useState<'razorpay' | 'cashfree'>('razorpay'); const [csv, setCsv] = useState('');
+  const ledger = () => run(() => api<ReconRun>('/admin/money/reconcile', { method: 'POST' }), 'Ledger check finished', x => { setOpen(x); runs.reload(); });
+  const settle = () => {
+    const rows = csv.split(/\r?\n/).map(l => l.split(/[,\t;]/).map(c => c.trim())).filter(c => c.length >= 2 && c[0] && /^\d+(\.\d+)?$/.test(c[1])).map(c => ({ orderId: c[0], amount: Math.round(Number(c[1]) * 100) }));
+    if (!rows.length) return;
+    run(() => api<ReconRun>('/admin/money/reconcile/settlement', { method: 'POST', body: { provider, rows } }), `Compared ${rows.length} settlement rows`, x => { setOpen(x); runs.reload(); });
+  };
+  const sevTone: Record<string, string> = { error: 'bad', warn: 'amber', info: 'gray' };
+  return <>
+    <div className="grid g2">
+      <Card title="Ledger self-check"><p className="note">Checks every order: stale unpaid, fees, missing subscriptions, over-refunds, status mismatches. Money totals count live-mode orders only.</p>
+        <button className="btn prism" disabled={busy} onClick={ledger}>Run ledger check</button></Card>
+      <Card title="Compare a settlement export"><div className="row"><select value={provider} onChange={e => setProvider(e.target.value as any)}><option value="razorpay">Razorpay</option><option value="cashfree">Cashfree</option></select></div>
+        <textarea className="wide" rows={5} placeholder={'One row per order: orderId, amount in ₹\nord_abc123, 499\nord_def456, 99.50'} value={csv} onChange={e => setCsv(e.target.value)} />
+        <button className="btn prism" disabled={busy || !csv.trim()} onClick={settle}>Compare with ledger</button></Card>
+    </div>
+    {open && <Card title={`${open.kind === 'ledger' ? 'Ledger check' : 'Settlement compare'} · ${when(open.at)}`} extra={<button className="btn sm ghost" onClick={() => setOpen(null)}>Close</button>}>
+      <div className="kpis">{Object.entries(open.summary).filter(([, v]) => typeof v === 'number').map(([k, v]) => <Kpi key={k} label={k} value={['gross', 'fees', 'refunded', 'net'].includes(k) ? paise(v as number) : n0(v as number)} />)}</div>
+      {(open.issues ?? []).length ? <table><thead><tr><th>Severity</th><th>Issue</th><th>Order</th><th>Detail</th></tr></thead><tbody>{open.issues!.map((i, n) => <tr key={n}><td><Pill tone={sevTone[i.severity] ?? 'gray'}>{i.severity}</Pill></td><td><code>{i.kind}</code></td><td className="mono">{i.orderId ?? '—'}</td><td>{i.detail}</td></tr>)}</tbody></table>
+        : <p className="empty">No issues — the books balance.</p>}
+    </Card>}
+    <Gate rs={[runs]}>{() => <Card title="Past runs">{runs.data!.length ? <table><thead><tr><th>When</th><th>Kind</th><th>By</th><th className="num">Issues</th><th /></tr></thead><tbody>
+      {runs.data!.map(x => <tr key={x.id}><td className="muted">{when(x.at)}</td><td>{x.kind}</td><td>{x.by}</td><td className="num">{n0(x.issueCount)}</td>
+        <td className="r"><button className="btn sm ghost" onClick={() => api<ReconRun>(`/admin/money/reconcile/runs/${x.id}`).then(setOpen)}>Open</button></td></tr>)}</tbody></table> : <p className="empty">No runs yet.</p>}</Card>}</Gate>
+  </>;
+}
+
+/* ===================== Pulse Analytics ===================== */
+function AnalyticsPage() {
+  const [days, setDays] = useState(30); const [unit, setUnit] = useState<'week' | 'day'>('week');
+  const act = useApi<{ today: string; dau: number; wau: number; mau: number; stickiness: number; series: { day: string; dau: number }[]; note: string }>(`/admin/analytics/active?days=${days}`);
+  const ret = useApi<{ unit: string; cohorts: { cohort: string; size: number; periods: (number | null)[] }[] }>(`/admin/analytics/retention?unit=${unit}&cohorts=8`);
+  const fun = useApi<{ days: number; steps: { step: string; users: number; pct: number }[] }>(`/admin/analytics/funnel?days=${days}`);
+  const heat = (v: number | null) => v == null ? 'transparent' : `rgba(91,76,245,${Math.min(0.9, 0.08 + v / 110)})`;
+  return <>
+    <div className="row" style={{ marginBottom: 12 }}><span className="muted">Window</span>{[7, 30, 90].map(d => <button key={d} className={'btn sm ' + (days === d ? 'ink' : 'ghost')} onClick={() => setDays(d)}>{d} days</button>)}</div>
+    <Gate rs={[act]}>{() => { const a = act.data!; const max = Math.max(1, ...a.series.map(x => x.dau)); const every = Math.max(1, Math.ceil(a.series.length / 10)); return <>
+      <div className="kpis"><Kpi label="DAU" value={n0(a.dau)} sub={a.today} /><Kpi label="WAU" value={n0(a.wau)} /><Kpi label="MAU" value={n0(a.mau)} /><Kpi label="Stickiness" value={`${Math.round(a.stickiness * 100)}%`} sub="DAU ÷ MAU" tone={a.stickiness >= 0.2 ? 'good' : ''} /></div>
+      <Card title="Daily active accounts"><div className="vbars" style={{ overflowX: 'auto' }}>{a.series.map((x, i) => <div key={x.day} title={`${x.day}: ${x.dau} active`} style={{ minWidth: 0 }}><span className="num">{x.dau || ''}</span><i style={{ height: Math.max(2, (x.dau / max) * 140) }} /><small>{i % every === 0 || i === a.series.length - 1 ? x.day.slice(5) : ''}</small></div>)}</div><p className="note">{a.note}</p></Card>
+    </>; }}</Gate>
+    <div className="grid g2">
+      <Gate rs={[ret]}>{() => <Card title="Retention cohorts" extra={<select value={unit} onChange={e => setUnit(e.target.value as any)}><option value="week">Weekly</option><option value="day">Daily</option></select>}>
+        <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Cohort</th><th className="num">Size</th>{ret.data!.cohorts[0]?.periods.map((_, i) => <th key={i} className="num">{unit === 'week' ? 'W' : 'D'}{i}</th>)}</tr></thead><tbody>
+          {ret.data!.cohorts.map(c => <tr key={c.cohort}><td className="mono">{c.cohort}</td><td className="num">{c.size}</td>{Array.from({ length: ret.data!.cohorts[0]?.periods.length ?? 0 }, (_, i) => c.periods[i]).map((v, i) => <td key={i} className="num" style={{ background: heat(v ?? null), color: v != null && v > 55 ? '#fff' : undefined }}>{v == null ? '' : `${v}%`}</td>)}</tr>)}
+        </tbody></table></div></Card>}</Gate>
+      <Gate rs={[fun]}>{() => { const st = fun.data!.steps; const top = Math.max(1, st[0]?.users ?? 1); const label: Record<string, string> = { new: 'New accounts', returned: 'Came back another day', posted: 'Posted a Drop', messaged: 'Sent a Hush message' };
+        return <Card title={`Activation funnel · ${fun.data!.days} days`}>{st.map(x => <div key={x.step} className="frow"><span className="grow">{label[x.step] ?? x.step}</span><div style={{ width: 160 }}><Bar v={x.users} max={top} /></div><b>{n0(x.users)}</b><small className="muted"> {x.pct}%</small></div>)}</Card>; }}</Gate>
+    </div>
+  </>;
+}
+
+/* ===================== Copyright Desk ===================== */
+type CopyNotice = { id: string; postId: string; status: string; work: string; at: number; decidedAt: number | null; decisionNote: string; counterStatement: string | null; counteredAt: number | null;
+  claimantName: string; claimantEmail: string; signature: string; filedBy: string; authorId: string; decidedBy: string | null; counterSignature: string | null; authorStrikes: number };
+function CopyrightPage() {
+  const [status, setStatus] = useState('open'); const r = useApi<CopyNotice[]>('/admin/copyright' + (status ? `?status=${status}` : ''));
+  const { run, busy } = useAct(); const [notes, setNotes] = useState<Record<string, string>>({});
+  const decide = (id: string, action: 'takedown' | 'reject' | 'restore') => run(() => api(`/admin/copyright/${id}/decide`, { method: 'POST', body: { action, note: notes[id] ?? '' } }),
+    { takedown: 'Post taken down — author notified', reject: 'Notice rejected', restore: 'Post restored — author notified' }[action], r.reload);
+  return <Gate rs={[r]}>{() => <Card title={`${r.data!.length} notices`} extra={<div className="row"><select value={status} onChange={e => setStatus(e.target.value)}>{['open', 'taken_down', 'countered', 'rejected', 'restored', ''].map(x => <option key={x} value={x}>{x ? x.replace('_', ' ') : 'All'}</option>)}</select><LivePill /></div>}>
+    {r.data!.length ? r.data!.map(n => <div key={n.id} className="frow" style={{ alignItems: 'flex-start', flexDirection: 'column', gap: 6, borderBottom: '1px solid var(--line)', paddingBottom: 12, marginBottom: 12 }}>
+      <div className="row" style={{ flexWrap: 'wrap' }}><St v={n.status} /><code>{n.id}</code><span>post <code>{n.postId}</code></span><span className="muted">{when(n.at)}</span>{n.authorStrikes ? <Pill tone={n.authorStrikes >= 3 ? 'bad' : 'amber'}>{n.authorStrikes} strike{n.authorStrikes > 1 ? 's' : ''}</Pill> : null}</div>
+      <div><b>{n.claimantName}</b> <span className="muted">{n.claimantEmail} · signed “{n.signature}”</span></div>
+      <div><small className="muted">Original work</small><br />{n.work}</div>
+      {n.counterStatement && <div><small className="muted">Counter-notice ({n.counteredAt ? when(n.counteredAt) : ''}) · signed “{n.counterSignature}”</small><br />{n.counterStatement}</div>}
+      {n.decidedBy && <div className="muted">Decided by {n.decidedBy}{n.decisionNote ? ` — ${n.decisionNote}` : ''}</div>}
+      {['open', 'countered', 'taken_down'].includes(n.status) && <div className="row" style={{ flexWrap: 'wrap' }}><input className="grow" placeholder="Decision note (sent to the author on restore)" value={notes[n.id] ?? ''} onChange={e => setNotes({ ...notes, [n.id]: e.target.value })} />
+        {n.status === 'open' && <><button className="btn sm danger" disabled={busy} onClick={() => decide(n.id, 'takedown')}>Take down</button><button className="btn sm ghost" disabled={busy} onClick={() => decide(n.id, 'reject')}>Reject</button></>}
+        {n.status !== 'open' && <button className="btn sm prism" disabled={busy} onClick={() => decide(n.id, 'restore')}>Restore post</button>}</div>}
+    </div>) : <p className="empty">No notices in this state.</p>}
+  </Card>}</Gate>;
+}
+
 type RenderJob = { postId: string; src: string; status: string; attempts: number; at: number; error: string | null; out?: string; poster?: string; durationSec?: number | null };
 function RenderPage() {
   const [status, setStatus] = useState('');
@@ -2218,7 +2325,7 @@ function Tabs<T extends string>({ v, set, opts }: { v: T; set: (t: T) => void; o
 }
 
 const VIEWS: Record<Slug, () => ReactNode> = { dashboard: Dashboard, users: Users, moderation: Moderation, payouts: Payouts, health: Health, costs: Costs, flags: Flags, audit: Audit, privacy: Privacy, abuse: Abuse, appeals: Appeals, scan: ScanQueue, incidents: Incidents, extras: Extras, revenue: Revenue, announcements: Announcements, roles: Roles, settings: SettingsPage, emoji: Emoji, features: Features, search: GlobalSearch,
-  navigation: NavigationPage, userapp: UserAppSettingsPage, switches: AllSwitchesPage, themes: ThemesPage, screens: ScreensPage, limits: LimitsPage, zones: ZonesPage, slabs: SlabsPage, languages: LanguagesPage, preview: PreviewPage, otp: OtpPage, identity: IdentityPage, chat: ChatPage, learn: LearnPage, realtime: RealtimePage, render: RenderPage, calls: CallsPage, push: PushPage, e2ee: E2eePage,
+  navigation: NavigationPage, userapp: UserAppSettingsPage, switches: AllSwitchesPage, themes: ThemesPage, screens: ScreensPage, limits: LimitsPage, zones: ZonesPage, slabs: SlabsPage, languages: LanguagesPage, preview: PreviewPage, otp: OtpPage, identity: IdentityPage, chat: ChatPage, learn: LearnPage, realtime: RealtimePage, render: RenderPage, refunds: RefundsPage, recon: ReconPage, analytics: AnalyticsPage, copyright: CopyrightPage, calls: CallsPage, push: PushPage, e2ee: E2eePage,
   cashflow: CashFlowPage, money: MoneyPage, plans: PlansPage, countries: CountriesPage, boosts: BoostsPage, stash: StashPage, plugs: PlugsPage, promos: PromosPage, uploads: UploadsPage,
   pages: PagesPage, blog: BlogPage, reviews: ReviewsPage, speakup: SpeakUpPage };
 
