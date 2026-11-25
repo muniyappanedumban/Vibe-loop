@@ -51,7 +51,7 @@ export function ChatMediaBubble({ att, caption, me, pending, progress, failed, o
   if (hold && !pending) return (  // Hush auto-download off for this network: nothing is fetched until the user taps
     <View style={{ width: 230 }}>
       <Pressable onPress={onLoad} accessibilityRole="button" accessibilityLabel={`Load ${kind === 'video' ? 'video' : 'photo'}`} style={[st.frame, { height: 120, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,.08)' }]}>
-        <Text style={{ fontWeight: '800', color: me ? '#fff' : CC.ink }}>⬇ Tap to load {kind === 'video' ? 'video' : 'photo'}</Text>
+        <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>⬇ Tap to load {kind === 'video' ? 'video' : 'photo'}</Text>
         {att.size ? <Text style={{ fontSize: 11, color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft, marginTop: 4 }}>{(att.size / 1048576).toFixed(1)} MB</Text> : null}
       </Pressable>
       {caption ? <Text style={{ marginTop: 6, color: me ? '#fff' : CC.ink, fontWeight: '600' }}>{caption}</Text> : null}
@@ -109,8 +109,8 @@ const st = StyleSheet.create({
   frame: { width: '100%', height: 220, borderRadius: 16, overflow: 'hidden', backgroundColor: '#0B1F24' },
   center: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 6 },
   play: { width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(0,0,0,.55)', alignItems: 'center', justifyContent: 'center' },
-  badge: { position: 'absolute', right: 8, bottom: 8, backgroundColor: 'rgba(0,0,0,.6)', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 }, badgeT: { color: '#fff', fontSize: 11, fontWeight: '800' },
-  pendT: { color: '#fff', fontWeight: '800', fontSize: 12, textAlign: 'center', paddingHorizontal: 10 },
+  badge: { position: 'absolute', right: 8, bottom: 8, backgroundColor: 'rgba(0,0,0,.6)', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 }, badgeT: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  pendT: { color: '#fff', fontWeight: '700', fontSize: 12, textAlign: 'center', paddingHorizontal: 10 },
   close: { position: 'absolute', top: 44, right: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.18)', alignItems: 'center', justifyContent: 'center' },
   cap: { position: 'absolute', left: 16, right: 16, bottom: 40, backgroundColor: 'rgba(0,0,0,.5)', borderRadius: 12, padding: 12 },
 });

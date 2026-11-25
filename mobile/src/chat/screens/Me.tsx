@@ -27,7 +27,7 @@ export function ChatMe({ navigation }: any) {
       <CTop title={tr('nav.ChatMe', 'Me')} right={feats.hushSettings !== false ? <CIconBtn name="gear" label="Hush settings" onPress={() => navigation.navigate('HushSettings')} /> : undefined} />
       <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.idCard}>
         <Pressable onPress={() => navigation.navigate('EditProfile', { module: 'chat' })} accessibilityLabel="Edit profile"><CAvatar name={me?.name ?? ''} h={me?.hue ?? 180} size={60} uri={p?.avatar_chat ?? p?.avatar_social} /></Pressable>
-        <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '900', fontSize: 20 }}>{p?.name ?? me?.name}</Text><Text style={{ color: 'rgba(255,255,255,.9)', fontWeight: '800' }}>{p?.handle ?? me?.handle}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, marginTop: 2 }}>No phone number linked · ever</Text></View>
+        <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 20 }}>{p?.name ?? me?.name}</Text><Text style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700' }}>{p?.handle ?? me?.handle}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, marginTop: 2 }}>No phone number linked · ever</Text></View>
         <Pressable onPress={() => navigation.navigate('MyCode')} style={s.qrBtn} accessibilityLabel="My code"><ChatIcon name="qr" size={22} color={CC.ink} /></Pressable>
       </LinearGradient>
 
@@ -51,7 +51,7 @@ export function ChatMe({ navigation }: any) {
 
       <Text style={[ct.tiny, { marginTop: 16, marginBottom: 8 }]}>PRIVACY SPLIT</Text>
       <CCard>
-        <Text style={[ct.small, { fontWeight: '800', color: CC.ink }]}>Hush · who can message me</Text>
+        <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>Hush · who can message me</Text>
         <View style={{ flexDirection: 'row', gap: 6, marginVertical: 8 }}>{(['everyone', 'friends', 'nobody'] as const).map(k => <CChip key={k} label={k[0].toUpperCase() + k.slice(1)} active={p?.who_can_message === k} onPress={() => save({ who_can_message: k })} />)}</View>
         <CRow icon="ghost" title="Hidden Identity" sub="Only exact-@ID search by friends finds you" right={<CToggle value={!!p?.hidden} onChange={v => save({ hidden: v })} label="Hidden identity" />} />
         <CRow icon="moon" title="Ghost Hours" sub="Hide online & typing indicators" right={<CToggle value={!!p?.ghost_hours} onChange={v => save({ ghost_hours: v })} label="Ghost hours" />} />

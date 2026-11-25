@@ -39,10 +39,10 @@ export function Features({ navigation, route }: any) {
         <Card style={{ flex: 1 }}><Text style={T.h1}>{tab === 'prd' ? 200 - prdLive - prdAdmin : socialUnique.length - socLive}</Text><Text style={T.small}>Planned</Text></Card>
       </View>
       <View style={s.search}><Icon name="search" size={18} color={C.inkSoft} /><TextInput value={q} onChangeText={setQ} placeholder="Find a feature" placeholderTextColor="#A6A2BC" style={{ flex: 1, fontWeight: '600', fontSize: 15, color: C.ink }} /></View>
-      {tab === 'prd' ? PRD_GROUPS.map((g, gi) => { const fs = PRD.filter(f => f.group === g && f.name.toLowerCase().includes(q.toLowerCase())); if (!fs.length) return null; const isOpen = open === g || !!q; const col = ['#6C3BFF', '#FF3D9A', '#FF8A3D', '#14B88D', '#2B7BF0', '#C86BFF', '#120F24'][gi]; return (
+      {tab === 'prd' ? PRD_GROUPS.map((g, gi) => { const fs = PRD.filter(f => f.group === g && f.name.toLowerCase().includes(q.toLowerCase())); if (!fs.length) return null; const isOpen = open === g || !!q; const col = ['#6C3BFF', '#FF3D9A', '#FF8A3D', '#14B88D', '#2B7BF0', '#C86BFF', '#0E1838'][gi]; return (
         <Card key={g} style={{ marginBottom: 10, padding: 12 }}>
           <Pressable onPress={() => setOpen(isOpen && !q ? null : g)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={[s.secIcon, { backgroundColor: col }]}><Text style={{ color: '#fff', fontWeight: '900' }}>{gi + 1}</Text></View>
+            <View style={[s.secIcon, { backgroundColor: col }]}><Text style={{ color: '#fff', fontWeight: '700' }}>{gi + 1}</Text></View>
             <View style={{ flex: 1 }}><Text style={T.h3}>{g}</Text><Text style={T.small}>#{fs[0].n}–{fs[fs.length - 1].n} · {fs.filter(f => f.route).length}/{fs.length} available</Text></View>
             <Icon name={isOpen ? 'close' : 'chevron'} size={18} color={C.inkSoft} />
           </Pressable>
@@ -56,7 +56,7 @@ export function Features({ navigation, route }: any) {
         <Card key={m} style={{ marginBottom: 10, padding: 12 }}>
           <Text style={T.h3}>{m === 'Both' ? 'Glow × Hush' : m} · {fs.filter(f => f.route).length}/{fs.length} live</Text>
           {fs.map(f => <Pressable key={f.n} onPress={() => go(navigation, f.route)} style={s.feat}>
-            <View style={{ flex: 1 }}><Text style={{ fontWeight: '800' }}>{f.name}</Text><Text style={T.small}>{f.desc}</Text></View>
+            <View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>{f.name}</Text><Text style={T.small}>{f.desc}</Text></View>
             {f.route ? <Tag label="LIVE" color="#12A27C" bg={C.mintSoft} /> : <Tag label="PLANNED" color={C.inkSoft} bg="#ECE9F5" />}
           </Pressable>)}
         </Card>); }) : null}
@@ -69,8 +69,8 @@ export function Features({ navigation, route }: any) {
           </Pressable>
           {isOpen ? fs.map(f => (
             <Pressable key={f.n} onPress={() => go(navigation, f.route)} style={s.feat}>
-              <View style={[s.fIcon, { backgroundColor: sec.color + '1A' }]}><Icon name={f.icon} size={18} color={sec.color === '#120F24' ? C.ink : sec.color} /></View>
-              <View style={{ flex: 1 }}><Text style={{ fontWeight: '800' }}>{f.n}. {f.name}</Text><Text style={T.small}>{f.desc}</Text></View>
+              <View style={[s.fIcon, { backgroundColor: sec.color + '1A' }]}><Icon name={f.icon} size={18} color={sec.color === '#0E1838' ? C.ink : sec.color} /></View>
+              <View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>{f.n}. {f.name}</Text><Text style={T.small}>{f.desc}</Text></View>
               {f.same ? <Tag label={`SAME AS #${f.same}`} color={C.pink} bg={C.pinkSoft} /> : f.route ? <Tag label="PREVIEW" color="#12A27C" bg={C.mintSoft} /> : <Tag label="PLANNED" color={C.inkSoft} bg="#ECE9F5" />}
             </Pressable>)) : null}
         </Card>); }) : null}

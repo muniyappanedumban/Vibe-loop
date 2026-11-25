@@ -42,7 +42,7 @@ export function SparkRow({ navigation }: any) {
       </Pressable>
       {sp.map((x, i) => { const c = creator(x.by); const on = !seen.includes(x.id); return (
         <Pressable key={x.id} onPress={() => navigation.navigate('Sparks', { start: i })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={`${c.name} Spark`}>
-          <LinearGradient colors={on ? (x.close ? ['#2BD9A8', '#C8F45A'] : (PRISM as any)) : [C.line, C.line]} style={s.sparkRing}><View style={s.sparkInner}><Avatar name={c.name} hue={c.hue} size={54} /></View></LinearGradient>
+          <LinearGradient colors={on ? (x.close ? ['#2BD9A8', '#2FB67C'] : (PRISM as any)) : [C.line, C.line]} style={s.sparkRing}><View style={s.sparkInner}><Avatar name={c.name} hue={c.hue} size={54} /></View></LinearGradient>
           <Text style={s.sparkName} numberOfLines={1}>{c.name.split(' ')[0]}</Text>
         </Pressable>); })}
     </ScrollView>
@@ -61,7 +61,7 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 }}>
         <MoodAvatar userId={p.by === 'me' ? useSession.getState().activeId ?? undefined : p.by} name={c.name} hue={c.hue} size={40} />
         <View style={{ flex: 1 }}>
-          <Text style={{ fontWeight: '800' }} onPress={() => p.by !== 'me' && navigation.navigate('CreatorProfile', { id: p.by })}>{c.name} {'badge' in c && c.badge ? <Icon name="shield" size={13} color={C.violet} /> : null}</Text>
+          <Text style={{ fontWeight: '700' }} onPress={() => p.by !== 'me' && navigation.navigate('CreatorProfile', { id: p.by })}>{c.name} {'badge' in c && c.badge ? <Icon name="shield" size={13} color={C.violet} /> : null}</Text>
           <Text style={T.small}>{p.place ? `${p.place} · ` : ''}{ago(p.at)} · {p.mood}</Text>
         </View>
         {p.by !== 'me' ? <Chip label={followLabel(st, p.by)} active={followLabel(st, p.by) === 'Follow'} onPress={() => st.follow(p.by)} /> : <Pressable onPress={() => apiCall('POST', `/posts/${p.id}/pin`).then(() => {}).catch(() => {})} accessibilityLabel="Pin to profile (Pin 3)"><Tag label={(p as any).pinned ? 'PINNED' : 'PIN'} /></Pressable>}
@@ -74,7 +74,7 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
           (p as any).mediaKind === 'video' && p.mediaUrl ? <VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={p.lens} city={p.place} h={440} /> :
           <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} city={p.place?.split(',').pop()?.trim()} h={p.kind === 'motion' ? 420 : 340}>
             {burst ? <View style={s.burstSmall}><VibeMoji id={7} size={96} /></View> : null}
-            {p.kind === 'motion' ? <View style={s.playBadge}><Icon name="play" size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>{compact(p.views)}</Text></View> : null}
+            {p.kind === 'motion' ? <View style={s.playBadge}><Icon name="play" size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{compact(p.views)}</Text></View> : null}
             {p.kind === 'carousel' ? <View style={s.dots}>{Array.from({ length: p.slides ?? 3 }).map((_, i) => <View key={i} style={[s.dot, i === 0 && { backgroundColor: '#fff', width: 16 }]} />)}</View> : null}
           </Media>}
           {p.canvas?.caption ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { justifyContent: 'center', paddingHorizontal: 18 }]}><Text style={[s.canvasCap, { color: p.canvas.caption.color, marginTop: `${(p.canvas.caption.y - 0.5) * 60}%` as any }]}>{p.canvas.caption.text}</Text></View> : null}
@@ -84,23 +84,23 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 9 : 14, paddingHorizontal: tight ? 12 : 14, paddingTop: 12 }}>
         <Pressable onPress={() => setPick(!pick)} onLongPress={() => setPick(true)} accessibilityLabel="React" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           {mine ? <VibeMoji id={mine.startsWith('m') ? Number(mine.slice(1)) : REACTIONS.find(r => r.key === mine)!.id} size={26} /> : <Icon name="heart" size={24} />}
-          <Text style={{ fontWeight: '800' }}>{st.privacy.hideLikes && p.by === 'me' ? '' : compact(total)}</Text>
+          <Text style={{ fontWeight: '700' }}>{st.privacy.hideLikes && p.by === 'me' ? '' : compact(total)}</Text>
         </Pressable>
-        <Pressable onPress={() => online() ? navigation.navigate('Comments', { id: p.id }) : undefined} accessibilityLabel="Comments" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="comment" size={23} /><Text style={{ fontWeight: '800' }}>{p.comments.length}</Text></Pressable>
-        <Pressable onPress={() => { st.share(p.id); shareOutside(p); }} accessibilityLabel="Share" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="send" size={22} /><Text style={{ fontWeight: '800' }}>{p.shares}</Text></Pressable>
+        <Pressable onPress={() => online() ? navigation.navigate('Comments', { id: p.id }) : undefined} accessibilityLabel="Comments" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="comment" size={23} /><Text style={{ fontWeight: '700' }}>{p.comments.length}</Text></Pressable>
+        <Pressable onPress={() => { st.share(p.id); shareOutside(p); }} accessibilityLabel="Share" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="send" size={22} /><Text style={{ fontWeight: '700' }}>{p.shares}</Text></Pressable>
         <View style={{ flex: 1 }} />
         {p2c ? <Pressable onPress={() => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text })} onLongPress={() => { const last = [...chat.convsSorted()][0]; if (last) chat.share(last.id, 'post', p.id).then(() => setHop(`Sent to ${last.title}`)).catch(() => {}); }} accessibilityLabel="Send to chat (long-press: Hop Share to your latest chat)" style={{ marginRight: tight ? 4 : 12 }}><Icon name="chat" size={23} color={C.violet} /></Pressable> : null}
         <Pressable onPress={() => st.save(p.id)} onLongPress={() => online() && navigation.navigate('SaveStack', { add: p.id })} accessibilityLabel="Save (long-press for Save Stack)"><Icon name="bookmark" size={23} color={st.saved.includes(p.id) ? C.violet : C.ink} /></Pressable>
       </View>
       <ReactionSheet kind="vibe" open={lib} onClose={() => setLib(false)} onPick={id => { st.react(p.id, `m${id}`); setPick(false); }} />
-      {Object.keys(p.reactions).some(k => k.startsWith('m') && p.reactions[k] > 0) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, paddingHorizontal: 14, paddingTop: 8 }}>{Object.entries(p.reactions).filter(([k, n]) => k.startsWith('m') && n > 0).slice(0, 8).map(([k, n]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.bg, borderRadius: 999, paddingRight: 6 }}><VibeMoji id={Number(k.slice(1))} size={22} /><Text style={{ fontSize: 11, fontWeight: '800' }}>{n}</Text></View>)}</View> : null}
+      {Object.keys(p.reactions).some(k => k.startsWith('m') && p.reactions[k] > 0) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, paddingHorizontal: 14, paddingTop: 8 }}>{Object.entries(p.reactions).filter(([k, n]) => k.startsWith('m') && n > 0).slice(0, 8).map(([k, n]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.bg, borderRadius: 999, paddingRight: 6 }}><VibeMoji id={Number(k.slice(1))} size={22} /><Text style={{ fontSize: 11, fontWeight: '700' }}>{n}</Text></View>)}</View> : null}
       {(p as any).poll ? (
         <View style={{ marginHorizontal: 14, marginTop: 10, padding: 10, borderRadius: 14, backgroundColor: C.bg }}>
-          <Text style={{ fontWeight: '900', marginBottom: 6 }}>{(p as any).poll.q}</Text>
+          <Text style={{ fontWeight: '700', marginBottom: 6 }}>{(p as any).poll.q}</Text>
           {(p as any).poll.options.map((o: any, i: number) => { const tot = (p as any).poll.options.reduce((a: number, x: any) => a + (x.votes || 0), 0) || 1; return (
             <Pressable key={i} onPress={() => apiCall<any>('POST', `/posts/${p.id}/vote`, { option: i }).then(r => useSocial.setState(s => ({ posts: s.posts.map(x => (x.id === p.id ? { ...x, poll: r.poll ?? r } as any : x)) }))).catch(() => {})} style={{ height: 38, borderRadius: 10, marginTop: 5, overflow: 'hidden', backgroundColor: C.surface, justifyContent: 'center', paddingHorizontal: 10 }} accessibilityLabel={`Vote ${o.text}`}>
               <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${((o.votes || 0) / tot) * 100}%`, backgroundColor: C.violetSoft }} />
-              <Text style={{ fontWeight: '800' }}>{(p as any).poll.myVote === i ? '✓ ' : ''}{o.text} · {o.votes || 0}</Text>
+              <Text style={{ fontWeight: '700' }}>{(p as any).poll.myVote === i ? '✓ ' : ''}{o.text} · {o.votes || 0}</Text>
             </Pressable>); })}
         </View>) : null}
       {pick ? (
@@ -110,19 +110,19 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
           </Pressable>))}
           <Pressable onPress={() => setLib(true)} style={s.pickItem} accessibilityLabel="More reactions"><View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={18} color={C.violet} /></View><Text style={{ fontSize: 9, fontWeight: '700', color: C.inkSoft }}>1000</Text></Pressable></View>
       ) : null}
-      {hop ? <Text style={{ paddingHorizontal: 14, paddingTop: 6, color: '#12A27C', fontWeight: '800' }}>Hop Share · {hop}</Text> : null}
-      {p.kind !== 'thought' ? <Text style={{ paddingHorizontal: 14, paddingTop: 8, lineHeight: 20 }}><Text style={{ fontWeight: '800' }}>{c.handle}{p.collab ? ` × ${p.collab}` : ''} </Text>{p.text}</Text> : null}
+      {hop ? <Text style={{ paddingHorizontal: 14, paddingTop: 6, color: '#12A27C', fontWeight: '700' }}>Hop Share · {hop}</Text> : null}
+      {p.kind !== 'thought' ? <Text style={{ paddingHorizontal: 14, paddingTop: 8, lineHeight: 20 }}><Text style={{ fontWeight: '700' }}>{c.handle}{p.collab ? ` × ${p.collab}` : ''} </Text>{p.text}</Text> : null}
       {p.sound || (p.lat != null && p.lng != null) || p.audience === 'circle' ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 14, paddingTop: 8 }}>
           {p.sound ? <Tag label={`SOUND · ${p.sound}`} color={C.pink} bg={C.pinkSoft} /> : null}
           {p.audience === 'circle' ? <Tag label="CIRCLE ONLY" color="#12A27C" bg={C.mintSoft} /> : null}
           {p.lat != null && p.lng != null ? <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`)} accessibilityRole="link"><Tag label="OPEN MAP" /></Pressable> : null}
         </View>) : null}
-      {p.comments.slice(-2).map((x, i) => parseSticker(x.text) ? <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingTop: 4 }}><Text style={{ fontWeight: '800', color: C.ink }}>{creator(x.by).handle}</Text><VibeMoji id={parseSticker(x.text)!.id} size={28} /></View> : <Text key={i} style={{ paddingHorizontal: 14, paddingTop: 4, color: C.inkSoft }}><Text style={{ fontWeight: '800', color: C.ink }}>{creator(x.by).handle} </Text>{x.text}</Text>)}
+      {p.comments.slice(-2).map((x, i) => parseSticker(x.text) ? <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingTop: 4 }}><Text style={{ fontWeight: '700', color: C.ink }}>{creator(x.by).handle}</Text><VibeMoji id={parseSticker(x.text)!.id} size={28} /></View> : <Text key={i} style={{ paddingHorizontal: 14, paddingTop: 4, color: C.inkSoft }}><Text style={{ fontWeight: '700', color: C.ink }}>{creator(x.by).handle} </Text>{x.text}</Text>)}
       <View style={{ paddingHorizontal: 10 }}><SuggestBar text={cm} kind="vibe" onPick={m => { st.comment(p.id, stickerToken('vibe', m)); setCm(''); }} /></View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 }}>
         <TextInput value={cm} onChangeText={setCm} placeholder="Add a comment…" placeholderTextColor="#A6A2BC" style={s.cIn} />
-        <Pressable onPress={() => { if (cm.trim()) { st.comment(p.id, cm.trim()); setCm(''); } }} accessibilityLabel="Post comment"><Text style={{ color: C.violet, fontWeight: '800' }}>Post</Text></Pressable>
+        <Pressable onPress={() => { if (cm.trim()) { st.comment(p.id, cm.trim()); setCm(''); } }} accessibilityLabel="Post comment"><Text style={{ color: C.violet, fontWeight: '700' }}>Post</Text></Pressable>
       </View>
     </Card>
   );
@@ -188,7 +188,7 @@ export function Home({ navigation }: any) {
           <View style={{ flex: 1 }}><Text style={T.tiny}>DAILY SPARK · {spark?.answered ? `${spark.total} ANSWERS` : 'ANSWER TO SEE OTHERS'}</Text><Text style={[T.h3, { marginTop: 2 }]}>{spark?.question ?? "What's a small habit that changed your year?"}</Text></View>
         </LinearGradient>
       </Pressable> : null}
-      <Pressable onPress={() => navigation.navigate('GlowExtras')} accessibilityRole="button" style={{ marginTop: 8, alignSelf: 'flex-start' }}><Text style={{ color: C.violet, fontWeight: '800' }}>Glow Extras · Time Capsules, Kudos →</Text></Pressable>
+      <Pressable onPress={() => navigation.navigate('GlowExtras')} accessibilityRole="button" style={{ marginTop: 8, alignSelf: 'flex-start' }}><Text style={{ color: C.violet, fontWeight: '700' }}>Glow Extras · Time Capsules, Kudos →</Text></Pressable>
       <View style={{ height: S.lg }} />
       {list.map((p, i) => <React.Fragment key={p.id}><PostCard p={p} navigation={navigation} />{i === 0 ? <PromoSlot placement="feed" /> : null}{i === 2 ? <AdSlot place="feed" /> : null}</React.Fragment>)}
       {live && srv.loading && !list.length ? <Text style={[T.small, { textAlign: 'center', marginTop: 30 }]}>Loading {feed}…</Text>
@@ -223,14 +223,14 @@ export function Motion({ navigation }: any) {
                 ...(online() && partyOn && (p as any).mediaKind === 'video' ? [{ i: 'users', n: 'Party', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, party: true }), l: 'Watch together' }] : [])].map((b: any) => (
                 <Pressable key={b.l} onPress={b.on} accessibilityLabel={b.l} style={{ alignItems: 'center', gap: 4 }}>
                   <View style={[s.railBtn, short && s.railBtnS]}>{b.moji ? <VibeMoji id={b.moji} size={short ? 26 : 30} /> : <Icon name={b.i} size={short ? 22 : 26} color="#fff" />}</View>
-                  {!short || /^\d/.test(b.n) ? <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>{b.n}</Text> : null}
+                  {!short || /^\d/.test(b.n) ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{b.n}</Text> : null}
                 </Pressable>))}
             </View>
             <View style={s.reelInfo}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Avatar name={c.name} hue={c.hue} size={38} ring />
-                <Text style={{ color: '#fff', fontWeight: '900', flexShrink: 1 }} numberOfLines={1}>{c.handle}</Text>
-                <Pressable onPress={() => st.follow(p.by)} style={s.followBtn}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>{followLabel(st, p.by)}</Text></Pressable>
+                <Text style={{ color: '#fff', fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>{c.handle}</Text>
+                <Pressable onPress={() => st.follow(p.by)} style={s.followBtn}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{followLabel(st, p.by)}</Text></Pressable>
               </View>
               <Text style={{ color: '#fff', fontWeight: '600', marginTop: 10, fontSize: 15, lineHeight: 21 }}>{p.text}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}><Icon name="music" size={14} color="#fff" /><Text style={{ color: 'rgba(255,255,255,0.8)', fontWeight: '600', fontSize: 12 }}>Original audio · {c.name}</Text></View>
@@ -257,21 +257,21 @@ export function Sparks({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', gap: 4 }}>{st.sparks.map((_, j) => <View key={j} style={s.progBg}><View style={[s.progFg, { width: `${j < i ? 100 : j === i ? Math.min(100, prog * 100) : 0}%` }]} /></View>)}</View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
           <Avatar name={c.name} hue={c.hue} size={36} />
-          <Text style={{ color: '#fff', fontWeight: '800' }}>{c.name}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{ago(sp.at)}</Text>
-          {sp.close ? <Tag label="CLOSE CIRCLE" color={C.ink} bg="#C8F45A" /> : null}
-          <View style={{ flex: 1 }} />{chainsOn && ((sp as any).chainId || (sp as any).chainOpen) && online() ? <Pressable onPress={() => navigation.navigate('BlinkChain', { id: (sp as any).chainId ?? sp.id })} style={s.chainPill} accessibilityRole="button" accessibilityLabel="Open Blink Chain"><Icon name="link" size={14} color={C.ink} /><Text style={{ fontWeight: '900', fontSize: 12, color: C.ink }}>Chain</Text></Pressable> : null}<IconBtn dark name="close" label="Close" size={38} onPress={() => navigation.goBack()} />
+          <Text style={{ color: '#fff', fontWeight: '700' }}>{c.name}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{ago(sp.at)}</Text>
+          {sp.close ? <Tag label="CLOSE CIRCLE" color={C.ink} bg="#2FB67C" /> : null}
+          <View style={{ flex: 1 }} />{chainsOn && ((sp as any).chainId || (sp as any).chainOpen) && online() ? <Pressable onPress={() => navigation.navigate('BlinkChain', { id: (sp as any).chainId ?? sp.id })} style={s.chainPill} accessibilityRole="button" accessibilityLabel="Open Blink Chain"><Icon name="link" size={14} color={C.ink} /><Text style={{ fontWeight: '700', fontSize: 12, color: C.ink }}>Chain</Text></Pressable> : null}<IconBtn dark name="close" label="Close" size={38} onPress={() => navigation.goBack()} />
         </View>
       </View>
       <View style={s.sparkCenter} pointerEvents="box-none">
         <Text style={s.sparkText}>{sp.text}</Text>
         {sp.poll ? (
           <View style={s.poll}>
-            <Text style={{ fontWeight: '900', fontSize: 16, textAlign: 'center', marginBottom: 10 }}>{sp.poll.q}</Text>
+            <Text style={{ fontWeight: '700', fontSize: 16, textAlign: 'center', marginBottom: 10 }}>{sp.poll.q}</Text>
             {(['a', 'b'] as const).map(k => { const n = k === 'a' ? sp.poll!.va : sp.poll!.vb; const tot = sp.poll!.va + sp.poll!.vb; return (
               <Pressable key={k} onPress={() => st.vote(sp.id, k)} style={s.pollOpt} accessibilityLabel={`Vote ${k === 'a' ? sp.poll!.a : sp.poll!.b}`}>
                 {vote ? <View style={[s.pollFill, { width: `${(n / tot) * 100}%`, backgroundColor: vote === k ? C.lime : C.violetSoft }]} /> : null}
-                <Text style={{ fontWeight: '800', flex: 1 }}>{k === 'a' ? sp.poll!.a : sp.poll!.b}</Text>
-                {vote ? <Text style={{ fontWeight: '900' }}>{Math.round((n / tot) * 100)}%</Text> : null}
+                <Text style={{ fontWeight: '700', flex: 1 }}>{k === 'a' ? sp.poll!.a : sp.poll!.b}</Text>
+                {vote ? <Text style={{ fontWeight: '700' }}>{Math.round((n / tot) * 100)}%</Text> : null}
               </Pressable>); })}
           </View>
         ) : null}
@@ -285,7 +285,7 @@ export function Sparks({ navigation, route }: any) {
       <SparkExtras id={sp.id} mine={sp.by === 'me'} bottom={ins.bottom + 140} onSent={m => setSentMsg(m)} />
       {sentMsg ? <Text style={[s.sentT, { bottom: ins.bottom + 196 }]}>{sentMsg}</Text> : null}
       {sent ? <Text style={[s.sentT, { bottom: ins.bottom + 84 }]}>Reaction sent to {c.name.split(' ')[0]}</Text> : null}
-      {online() && sp.by !== 'me' && !sent ? <Pressable onPress={() => chat.newConv([sp.by]).then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(() => {})} style={[s.replyChat, { bottom: ins.bottom + 84 }]} accessibilityRole="button"><Icon name="chat" size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '800' }}>Reply in Chat</Text></Pressable> : null}
+      {online() && sp.by !== 'me' && !sent ? <Pressable onPress={() => chat.newConv([sp.by]).then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(() => {})} style={[s.replyChat, { bottom: ins.bottom + 84 }]} accessibilityRole="button"><Icon name="chat" size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>Reply in Chat</Text></Pressable> : null}
     </View>
   );
 }
@@ -293,20 +293,20 @@ export function Sparks({ navigation, route }: any) {
 export { NewPost } from './Studio';
 
 const s = StyleSheet.create({
-  canvasCap: { fontSize: 30, fontWeight: '900', textAlign: 'center', letterSpacing: -0.8, textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 12, textShadowOffset: { width: 0, height: 2 } },
-  logo: { fontSize: 26, fontWeight: '900', letterSpacing: -1, color: C.ink },
+  canvasCap: { fontSize: 30, fontWeight: '700', textAlign: 'center', letterSpacing: -0.8, textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 12, textShadowOffset: { width: 0, height: 2 } },
+  logo: { fontSize: 26, fontWeight: '700', letterSpacing: -1, color: C.ink },
   addSpark: { position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, borderRadius: 12, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.bg },
   sparkRing: { width: 66, height: 66, borderRadius: 33, padding: 3 }, sparkInner: { flex: 1, borderRadius: 33, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
   sparkName: { fontSize: 11, fontWeight: '700', marginTop: 6, color: C.ink },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, marginBottom: S.lg },
   oneQ: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: R.md, marginTop: S.lg },
-  thought: { minHeight: 220, padding: 24, justifyContent: 'center' }, thoughtT: { color: '#fff', fontSize: 22, fontWeight: '900', letterSpacing: -0.5, lineHeight: 29 },
+  thought: { minHeight: 220, padding: 24, justifyContent: 'center' }, thoughtT: { color: '#fff', fontSize: 22, fontWeight: '700', letterSpacing: -0.5, lineHeight: 29 },
   playBadge: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(18,15,36,0.55)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
   dots: { position: 'absolute', bottom: 12, alignSelf: 'center', flexDirection: 'row', gap: 4 }, dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.5)' },
   picker: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: 12, marginTop: 10, padding: 6, borderRadius: 999, backgroundColor: C.bg, borderWidth: 1, borderColor: C.line },
   pickItem: { alignItems: 'center', padding: 4, borderRadius: 16 },
   cIn: { flex: 1, height: 40, borderRadius: 20, backgroundColor: C.bg, paddingHorizontal: 14, fontWeight: '600', color: C.ink },
-  reelTop: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', alignItems: 'center' }, reelTitle: { color: '#fff', fontWeight: '900', fontSize: 24, letterSpacing: -0.6 },
+  reelTop: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', alignItems: 'center' }, reelTitle: { color: '#fff', fontWeight: '700', fontSize: 24, letterSpacing: -0.6 },
   rail: { position: 'absolute', right: 14, gap: 18, alignItems: 'center' }, railBtn: { width: 50, height: 50, borderRadius: 25, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }, railBtnS: { width: 44, height: 44, borderRadius: 22 },
   reelInfo: { position: 'absolute', left: 18, right: 84, bottom: 120 }, followBtn: { borderWidth: 1.5, borderColor: '#fff', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   burst: { position: 'absolute', top: '38%', alignSelf: 'center' },
@@ -314,12 +314,12 @@ const s = StyleSheet.create({
   progBg: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)', overflow: 'hidden' }, progFg: { height: 3, backgroundColor: '#fff' },
   burstSmall: { position: 'absolute', top: '35%', alignSelf: 'center' },
   replyChat: { position: 'absolute', right: 16, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(18,15,36,0.7)', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999 },
-  sparkCenter: { position: 'absolute', top: '30%', left: 24, right: 24, alignItems: 'center' }, sparkText: { color: '#fff', fontSize: 30, fontWeight: '900', textAlign: 'center', letterSpacing: -0.8 },
+  sparkCenter: { position: 'absolute', top: '30%', left: 24, right: 24, alignItems: 'center' }, sparkText: { color: '#fff', fontSize: 30, fontWeight: '700', textAlign: 'center', letterSpacing: -0.8 },
   poll: { marginTop: 24, width: '100%', backgroundColor: '#fff', borderRadius: 24, padding: 16 },
   pollOpt: { height: 48, borderRadius: 16, borderWidth: 1, borderColor: C.line, marginTop: 8, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, overflow: 'hidden' },
   pollFill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
   sparkReact: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between', backgroundColor: 'rgba(18,15,36,0.55)', borderRadius: 999, padding: 6 },
-  sparkMoji: { padding: 4, borderRadius: 20 }, sentT: { position: 'absolute', alignSelf: 'center', color: '#fff', fontWeight: '800', backgroundColor: 'rgba(18,15,36,0.7)', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, overflow: 'hidden' },
+  sparkMoji: { padding: 4, borderRadius: 20 }, sentT: { position: 'absolute', alignSelf: 'center', color: '#fff', fontWeight: '700', backgroundColor: 'rgba(18,15,36,0.7)', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, overflow: 'hidden' },
   swatch: { width: 40, height: 40, borderRadius: 14, borderWidth: 2, borderColor: 'transparent' },
   notice: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: 16, backgroundColor: '#FFF4EA', marginVertical: 12 },
 });

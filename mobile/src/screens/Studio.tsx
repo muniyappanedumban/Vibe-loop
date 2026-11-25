@@ -20,7 +20,7 @@ import { schedulePresets, fmt } from './PostMedia';
 
 const SOUNDS = ['Chai Lofi', 'Monsoon Drums', 'Kovai Nights', 'Sunrise Sitar Loop', 'Desi Beat 92', 'No sound'];
 const MOODS = ['Happy', 'Funny', 'Inspiring', 'Relaxing', 'Emotional'];
-const BGS = ['#6C3BFF', '#FF3D9A', '#FF8A3D', '#14B88D', '#120F24', '#FFC23D'];
+const BGS = ['#6C3BFF', '#FF3D9A', '#FF8A3D', '#14B88D', '#0E1838', '#FFC23D'];
 export const mediaUri = (u?: string | null) => (u ? (u.startsWith('/media/') ? useSession.getState().apiUrl + u : u) : null);
 
 // Photos AND videos go through the resumable /uploads flow (chunked, up to 1 GB, resumes after drops).
@@ -133,7 +133,7 @@ export function NewPost({ navigation, route }: any) {
             local?.kind === 'video' ? <View style={{ borderRadius: 26, overflow: 'hidden' }}><VideoClip uri={local.uri} edit={vEdit} lens={lens} city={place.split(',').pop()?.trim()} h={mode === 'story' ? 420 : 380} /></View> :
             <Media uri={local?.uri} hue={hue} lens={lens} city={place.split(',').pop()?.trim()} h={mode === 'story' ? 420 : 330} radius={26}>
               {mode === 'story' && text ? <Text style={s.storyText}>{text}</Text> : null}
-              {!local ? <Pressable onPress={() => setHue((hue + 47) % 360)} style={s.coverBtn} accessibilityLabel="Change cover colour"><Text style={{ color: '#fff', fontWeight: '800' }}>Generated cover · tap to change</Text></Pressable> : null}
+              {!local ? <Pressable onPress={() => setHue((hue + 47) % 360)} style={s.coverBtn} accessibilityLabel="Change cover colour"><Text style={{ color: '#fff', fontWeight: '700' }}>Generated cover · tap to change</Text></Pressable> : null}
             </Media>
           )}
         </View>
@@ -223,7 +223,7 @@ export function NewPost({ navigation, route }: any) {
             : <Btn small kind="ghost" title="Pick" onPress={async () => { const r = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true }); const a = !r.canceled ? r.assets[0] : null; if (a) setCanvasAudio({ uri: a.uri, name: a.name, mime: a.mimeType ?? 'audio/mpeg' }); }} />} />
           <Row icon="text" title="Caption layer" sub="Big styled text over your photo or video" right={<Toggle value={capOn} onChange={setCapOn} label="Caption layer" />} />
           {capOn ? <><Field placeholder="Up to 120 characters" value={canvasCap} onChangeText={setCanvasCap} maxLength={120} />
-            <View style={{ flexDirection: 'row', gap: 8 }}>{['#FFFFFF', '#D4FF3F', '#FFC23D', '#FF6B4A', '#5B4CF5'].map(c => <Pressable key={c} onPress={() => setCapColor(c)} accessibilityLabel={`Caption colour ${c}`} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: c, borderWidth: capColor === c ? 3 : 1, borderColor: capColor === c ? C.ink : C.line }} />)}</View></> : null}
+            <View style={{ flexDirection: 'row', gap: 8 }}>{['#FFFFFF', '#2FB67C', '#FFC23D', '#FF6B4A', '#5B4CF5'].map(c => <Pressable key={c} onPress={() => setCapColor(c)} accessibilityLabel={`Caption colour ${c}`} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: c, borderWidth: capColor === c ? 3 : 1, borderColor: capColor === c ? C.ink : C.line }} />)}</View></> : null}
         </Card> : null}
 
         <Text style={[T.tiny, { marginTop: S.lg, marginBottom: 8 }]}>WHO SEES IT</Text>
@@ -244,8 +244,8 @@ export function NewPost({ navigation, route }: any) {
   );
 }
 const s = StyleSheet.create({
-  thought: { minHeight: 260, padding: 24, justifyContent: 'center', borderRadius: 26 }, thoughtT: { color: '#fff', fontSize: 22, fontWeight: '900', letterSpacing: -0.5, lineHeight: 29 },
-  storyText: { position: 'absolute', top: '40%', left: 20, right: 20, color: '#fff', fontWeight: '900', fontSize: 26, textAlign: 'center', textShadowColor: 'rgba(0,0,0,.4)', textShadowRadius: 8 },
+  thought: { minHeight: 260, padding: 24, justifyContent: 'center', borderRadius: 26 }, thoughtT: { color: '#fff', fontSize: 22, fontWeight: '700', letterSpacing: -0.5, lineHeight: 29 },
+  storyText: { position: 'absolute', top: '40%', left: 20, right: 20, color: '#fff', fontWeight: '700', fontSize: 26, textAlign: 'center', textShadowColor: 'rgba(0,0,0,.4)', textShadowRadius: 8 },
   coverBtn: { position: 'absolute', bottom: 12, alignSelf: 'center', backgroundColor: 'rgba(18,15,36,.5)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
   lensThumb: { width: 66, height: 80, borderRadius: 16, borderWidth: 2.5, borderColor: 'transparent', overflow: 'hidden' },
   swatch: { width: 40, height: 40, borderRadius: 14, borderWidth: 2, borderColor: 'transparent' },

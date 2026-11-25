@@ -35,7 +35,7 @@ export function BlinkChain({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', gap: 3 }}>{chain.frames.map((_, j) => <View key={j} style={st.progBg}><View style={[st.progFg, { width: `${j < i ? 100 : j === i ? Math.min(100, prog * 100) : 0}%` }]} /></View>)}</View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
           <MoodAvatar userId={f.user?.id} name={f.user?.name ?? 'You'} hue={f.user?.hue} size={36} uri={f.user?.avatar} />
-          <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '800' }} numberOfLines={1}>{f.by === 'me' ? 'You' : f.user?.name}</Text>
+          <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>{f.by === 'me' ? 'You' : f.user?.name}</Text>
             <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12, fontWeight: '700' }}>Blink Chain · frame {i + 1} of {chain.frames.length} · {ago(f.at)}</Text></View>
           <IconBtn dark name="close" label="Close" size={38} onPress={() => navigation.goBack()} />
         </View>
@@ -72,7 +72,7 @@ export function WatchParty({ navigation, route }: any) {
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <View style={{ paddingTop: ins.top + 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <IconBtn dark name="back" label="Back" size={40} onPress={() => navigation.goBack()} />
-        <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '900', fontSize: 17 }}>Watch-party</Text><Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12 }} numberOfLines={1}>{state?.title ?? 'Starting…'}</Text></View>
+        <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 17 }}>Watch-party</Text><Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12 }} numberOfLines={1}>{state?.title ?? 'Starting…'}</Text></View>
         {state ? <Btn small kind="danger" title="End" onPress={() => rtSend({ type: 'party.end', convId })} /> : null}
       </View>
       <View style={{ flex: 1, justifyContent: 'center' }}>
@@ -144,6 +144,6 @@ export function Personas({ navigation }: any) {
 
 const st = StyleSheet.create({
   progBg: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)', overflow: 'hidden' }, progFg: { height: 3, backgroundColor: '#fff' },
-  center: { position: 'absolute', top: '32%', left: 24, right: 24, alignItems: 'center' }, text: { color: '#fff', fontSize: 28, fontWeight: '900', textAlign: 'center', letterSpacing: -0.8 },
+  center: { position: 'absolute', top: '32%', left: 24, right: 24, alignItems: 'center' }, text: { color: '#fff', fontSize: 28, fontWeight: '700', textAlign: 'center', letterSpacing: -0.8 },
   bottom: { position: 'absolute', left: 20, right: 20 },
 });

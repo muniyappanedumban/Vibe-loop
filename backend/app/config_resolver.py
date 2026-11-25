@@ -41,11 +41,13 @@ def _p(primary, secondary, accent, bg, ink, nav, tertiary=None, surface="#FFFFFF
     if tertiary: d["tertiary"] = tertiary
     return d
 THEME_PRESETS = {
-    "social": {"studio": _p("#5B4CF5", "#7C6CFF", "#D4FF3F", "#F5F5F7", "#0A0A0F", "pill", tertiary="#A99BFF", radius="soft"),
+    # "studio" (default) = Harbor look: navy-blue brand, cool grey canvas, green accent, floating dock with a raised active tab.
+    "social": {"studio": _p("#2541B2", "#1B2F86", "#2FB67C", "#F3F5FA", "#0E1838", "dock", tertiary="#0F1D57", radius="soft"),
                "prism": _p("#6C3BFF", "#FF3D9A", "#C8F45A", "#F4F2FA", "#120F24", "pill", tertiary="#FF8A3D"),
                "sunset": _p("#FF5A5F", "#FF9A3D", "#2EC4B6", "#FFF6F0", "#2B1B17", "dock", tertiary="#FFD23F"),
                "ocean": _p("#2563EB", "#06B6D4", "#A3E635", "#F1F6FD", "#0B1B33", "pill", tertiary="#22D3EE")},
-    "chat": {"mono": _p("#0D9488", "#0EA5A0", "#FF6B4A", "#F3F6F6", "#0B1416", "dock", mod="chat"),
+    # "mono" (default) = Lagoon look for Hush: deep teal-navy, same card + dock language as Glow, coral accent.
+    "chat": {"mono": _p("#126A7A", "#0B4F63", "#FF7A59", "#F1F5F7", "#0C1E28", "dock", mod="chat"),
              "aqua": _p("#00C2A8", "#14A8E6", "#FFC93C", "#EEF7F5", "#0B1F24", "dock", mod="chat"),
              "midnight": _p("#7C3AED", "#22D3EE", "#F472B6", "#F3F1FF", "#160F2E", "pill", mod="chat"),
              "coral": _p("#FF6B5A", "#FF9F1C", "#2EC4B6", "#FFF4F1", "#2A1410", "dock", mod="chat")},

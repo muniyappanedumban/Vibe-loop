@@ -13,10 +13,10 @@ const SHAPES = [
 const PALS: [string, string][] = [
   ['#8B5CFF', '#5A2BF0'], ['#FF6FB5', '#FF2E8A'], ['#FFB067', '#FF7A2E'], ['#37E0B4', '#14B88D'], ['#5CC8FF', '#2B7BF0'],
   ['#D8FF7A', '#9ED62B'], ['#FFD45C', '#FFA62E'], ['#B9B5CC', '#8A85A3'], ['#FF8A8A', '#E8384F'], ['#9E8CFF', '#FF5FAE'],
-  ['#7BF2E0', '#6C3BFF'], ['#FFC1E3', '#C86BFF'], ['#3D3566', '#120F24'], ['#FFE08A', '#FF6F91'], ['#8EF5A0', '#2BB3D9'],
+  ['#7BF2E0', '#6C3BFF'], ['#FFC1E3', '#C86BFF'], ['#3D3566', '#0E1838'], ['#FFE08A', '#FF6F91'], ['#8EF5A0', '#2BB3D9'],
   ['#FF9E5C', '#C2185B'], ['#A0E7FF', '#7A5CFF'], ['#F5F0FF', '#C9BEF5'], ['#6EE7B7', '#3B82F6'], ['#FDA4AF', '#F97316'],
 ];
-const W = '#fff', K = '#120F24';
+const W = '#fff', K = '#0E1838';
 const EYES = [
   `<circle cx="17" cy="21" r="2.8" fill="${W}"/><circle cx="31" cy="21" r="2.8" fill="${W}"/>`,
   `<path d="M14 21.5c1.2-2.4 4.8-2.4 6 0M28 21.5c1.2-2.4 4.8-2.4 6 0" stroke="${W}" stroke-width="2.8" stroke-linecap="round" fill="none"/>`,
@@ -47,7 +47,7 @@ const MOUTHS = [
 ];
 const ACCS = [
   '',
-  `<path d="M38 5l1.4 3.2L43 9l-3.6.8L38 13l-1.4-3.2L33 9l3.6-.8z" fill="#C8F45A"/>`,
+  `<path d="M38 5l1.4 3.2L43 9l-3.6.8L38 13l-1.4-3.2L33 9l3.6-.8z" fill="#2FB67C"/>`,
   `<path d="M39 8.5c-1.2-1.6-3.6-.8-3.6 1.1 0 1.8 3.6 4 3.6 4s3.6-2.2 3.6-4c0-1.9-2.4-2.7-3.6-1.1z" fill="#FF3D9A"/>`,
   `<path d="M38 3l-3 6h4l-3 6" stroke="${K}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
   `<path d="M15 8l3 4 6-6 6 6 3-4v6H15z" fill="#FFD45C" stroke="${K}" stroke-width="1"/>`,

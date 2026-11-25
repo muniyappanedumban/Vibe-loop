@@ -37,7 +37,7 @@ export function Stash({ navigation }: any) {
   if (!on) return <Off what={tr('name.store', 'Stash')} />;
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={tr('name.store', 'Stash')} sub="Creator drops: presets, zines, guides" right={<Pressable onPress={() => setAdding(!adding)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '900' }}>{adding ? 'Close' : '+ Sell'}</Text></Pressable>} />
+      <Header title={tr('name.store', 'Stash')} sub="Creator drops: presets, zines, guides" right={<Pressable onPress={() => setAdding(!adding)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{adding ? 'Close' : '+ Sell'}</Text></Pressable>} />
       {adding ? (
         <Card style={{ marginBottom: 12 }}>
           <Field label="Product name" value={title} onChangeText={setTitle} placeholder="Chai-core preset pack" />
@@ -54,7 +54,7 @@ export function Stash({ navigation }: any) {
             <Media uri={mediaUri(p.mediaUrl)} hue={(p.title.length * 37) % 360} h={120} />
             <View style={{ padding: 10 }}>
               <Text style={T.h3} numberOfLines={2} onPress={() => navigation.navigate('ProductView', { id: p.id, product: p })}>{p.title}</Text><Text style={T.small} numberOfLines={1}>by {c.name}</Text>
-              <Text style={{ fontWeight: '900', fontSize: 18, marginVertical: 6 }}>{p.price.amount === 0 ? 'Free' : p.price.display}</Text>
+              <Text style={{ fontWeight: '700', fontSize: 18, marginVertical: 6 }}>{p.price.amount === 0 ? 'Free' : p.price.display}</Text>
               <Btn small title={p.price.amount === 0 ? 'Get' : 'Buy'} onPress={() => checkout('/store/orders', { productId: p.id, provider: prov }, show)} />
             </View>
           </Card>); })}
@@ -76,8 +76,8 @@ export function BackstagePass() {
       {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
       {plans.map(p => (
         <LinearGradient key={p.id} colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.plan}>
-          <Text style={{ color: '#fff', fontWeight: '900', fontSize: 22 }}>{p.name}</Text>
-          <Text style={{ color: '#fff', fontWeight: '900', fontSize: 32, marginTop: 4 }}>{p.price.display}<Text style={{ fontSize: 14 }}> / {p.period}</Text></Text>
+          <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22 }}>{p.name}</Text>
+          <Text style={{ color: '#fff', fontWeight: '700', fontSize: 32, marginTop: 4 }}>{p.price.display}<Text style={{ fontSize: 14 }}> / {p.period}</Text></Text>
           {p.perks.map(x => <Text key={x} style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700', marginTop: 4 }}>• {x}</Text>)}
           <Btn kind="lime" title="Get the pass" style={{ marginTop: 12 }} onPress={() => checkout('/money/subscribe', { planId: p.id, provider: prov }, show)} />
         </LinearGradient>))}

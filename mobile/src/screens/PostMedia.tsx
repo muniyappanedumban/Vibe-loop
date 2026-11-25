@@ -27,7 +27,7 @@ export function Carousel({ items, h = 340, lens, place, hue = 200, edit }: { ite
           </View>))}
       </ScrollView>
       {items.length > 1 ? (<>
-        <View style={st.count}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>{idx + 1}/{items.length}</Text></View>
+        <View style={st.count}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{idx + 1}/{items.length}</Text></View>
         <View style={st.dots} pointerEvents="none">{items.map((_, i) => <View key={i} style={[st.dot, i === idx && { backgroundColor: '#fff', width: 16 }]} />)}</View>
       </>) : null}
     </View>
@@ -45,7 +45,7 @@ export function PostDetail({ navigation, route }: any) {
       {busy ? <ActivityIndicator style={{ marginTop: 40 }} color={C.violet} /> :
         err ? <Card><Text style={T.body}>{err}</Text><Btn small title="Try again" onPress={load} style={{ marginTop: 12 }} /></Card> :
         p ? (<>
-          {p.scheduled ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '800' }}>Scheduled for {fmt(p.publishAt!)}</Text><Text style={T.small}>Only you can see this until then.</Text></Card> : null}
+          {p.scheduled ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '700' }}>Scheduled for {fmt(p.publishAt!)}</Text><Text style={T.small}>Only you can see this until then.</Text></Card> : null}
           <PostCard p={p} navigation={navigation} />
         </>) : null}
     </Screen>
@@ -76,12 +76,12 @@ export function Scheduled({ navigation }: any) {
       <Header title="Scheduled" sub="Drops waiting for their publish time — only you can see them" />
       {err ? <Card><Text style={T.body}>{err}</Text><Btn small title="Try again" onPress={load} style={{ marginTop: 12 }} /></Card> :
        items == null ? <ActivityIndicator style={{ marginTop: 40 }} color={C.violet} /> :
-       items.length === 0 ? <Card><Text style={{ fontWeight: '800' }}>Nothing scheduled</Text><Text style={[T.small, { marginTop: 4 }]}>When you publish a Drop, pick "Schedule" to choose a later time.</Text>
+       items.length === 0 ? <Card><Text style={{ fontWeight: '700' }}>Nothing scheduled</Text><Text style={[T.small, { marginTop: 4 }]}>When you publish a Drop, pick "Schedule" to choose a later time.</Text>
          <Btn small title="New Drop" icon="plus" onPress={() => navigation.navigate('NewPost')} style={{ marginTop: 12 }} /></Card> :
        items.map(p => (
         <Card key={p.id} style={{ marginBottom: S.md }}>
           {p.media && p.media.length ? <View style={{ borderRadius: 16, overflow: 'hidden', marginBottom: 10 }}><Carousel items={p.media} h={180} lens={p.lens} hue={p.hue} /></View> : null}
-          <Text style={{ fontWeight: '800' }} numberOfLines={2}>{p.text}</Text>
+          <Text style={{ fontWeight: '700' }} numberOfLines={2}>{p.text}</Text>
           <Text style={[T.small, { marginTop: 4 }]}>Goes live {fmt(p.publishAt!)}{p.media && p.media.length > 1 ? ` · ${p.media.length} photos` : ''}</Text>
           {editing === p.id ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>

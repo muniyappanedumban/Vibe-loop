@@ -18,10 +18,10 @@ export function Splash() {
   useEffect(() => { Animated.timing(fade, { toValue: 1, duration: 500, useNativeDriver: true }).start(); }, []);
   return (
     <View style={{ flex: 1, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' }}>
-      <LinearGradient colors={['#24242E', '#120F24']} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={['#24242E', '#0E1838']} style={StyleSheet.absoluteFill} />
       <Animated.View style={{ alignItems: 'center', opacity: fade, transform: [{ scale: fade.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }] }}>
         <Logo size={84} />
-        <Text style={{ color: '#fff', fontWeight: '900', fontSize: 38, letterSpacing: -1.4, marginTop: 18 }}>vibeloop</Text>
+        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 38, letterSpacing: -1.4, marginTop: 18 }}>vibeloop</Text>
         <Text style={{ color: 'rgba(255,255,255,0.6)', fontWeight: '700', marginTop: 6 }}>Glow · Hush</Text>
         <ActivityIndicator color={C.lime} size="large" style={{ marginTop: 34 }} accessibilityLabel="Loading" />
       </Animated.View>
@@ -51,16 +51,16 @@ function Art({ k }: { k: string }) {
   if (k === 'hush') return (
     <View style={[s.collage, { justifyContent: 'center', gap: 10, paddingHorizontal: 6 }]}>
       <View style={[s.bub, { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.12)' }]}><Text style={s.bubT}>Saturday 8am? ☕</Text></View>
-      <View style={[s.bub, { alignSelf: 'flex-end', backgroundColor: '#12A27C' }]}><Text style={s.bubT}>In. Bringing the camera</Text><Text style={{ color: '#9BE7FF', fontSize: 11, fontWeight: '900', alignSelf: 'flex-end' }}>✓✓</Text></View>
+      <View style={[s.bub, { alignSelf: 'flex-end', backgroundColor: '#12A27C' }]}><Text style={s.bubT}>In. Bringing the camera</Text><Text style={{ color: '#9BE7FF', fontSize: 11, fontWeight: '700', alignSelf: 'flex-end' }}>✓✓</Text></View>
       <View style={[s.bub, { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.12)', flexDirection: 'row', alignItems: 'center', gap: 8 }]}><Icon name="mic" size={16} color="#fff" /><View style={{ width: 120, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.4)' }} /><Text style={s.bubT}>0:12</Text></View>
       <Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '700', marginLeft: 4 }}>typing…</Text>
     </View>);
   return (
     <View style={[s.collage, { alignItems: 'center', justifyContent: 'center' }]}>
       <Logo size={96} />
-      <Text style={{ color: '#fff', fontWeight: '900', fontSize: 30, letterSpacing: -1, marginTop: 16 }}>vibeloop</Text>
+      <Text style={{ color: '#fff', fontWeight: '700', fontSize: 30, letterSpacing: -1, marginTop: 16 }}>vibeloop</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' }}>
-        <Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '700' }}>A product of</Text><Text style={{ color: C.lime, fontWeight: '900', letterSpacing: 1 }}>DENDO</Text>
+        <Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '700' }}>A product of</Text><Text style={{ color: C.lime, fontWeight: '700', letterSpacing: 1 }}>DENDO</Text>
       </View>
     </View>);
 }
@@ -74,13 +74,13 @@ export default function Onboarding({ navigation }: any) {
   const last = i === SLIDES.length - 1;
   return (
     <View style={{ flex: 1, backgroundColor: C.ink }}>
-      <LinearGradient colors={['#24242E', '#120F24']} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={['#24242E', '#0E1838']} style={StyleSheet.absoluteFill} />
       <View style={[s.blob, { backgroundColor: i === 1 ? '#12A27C' : C.pink, top: 60, right: -60 }]} />
       <View style={[s.blob, { backgroundColor: C.violet, top: 240, left: -80 }]} />
       <View style={{ paddingTop: ins.top + 16, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Logo /><Text style={{ color: '#fff', fontWeight: '900', fontSize: 18, letterSpacing: -0.5 }}>vibeloop</Text>
+        <Logo /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18, letterSpacing: -0.5 }}>vibeloop</Text>
         <View style={{ flex: 1 }} />
-        {!last ? <Pressable onPress={() => navigation.navigate('SignIn')} accessibilityRole="button"><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '800' }}>Skip</Text></Pressable> : null}
+        {!last ? <Pressable onPress={() => navigation.navigate('SignIn')} accessibilityRole="button"><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '700' }}>Skip</Text></Pressable> : null}
       </View>
       <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={e => setI(Math.round(e.nativeEvent.contentOffset.x / width))} style={{ flex: 1 }}>
         {SLIDES.map(sl => (
@@ -110,8 +110,8 @@ const s = StyleSheet.create({
   vibe: { position: 'absolute' },
   bub: { maxWidth: 260, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18 },
   bubT: { color: '#fff', fontWeight: '700' },
-  tag: { color: 'rgba(255,255,255,0.55)', fontWeight: '900', letterSpacing: 2, fontSize: 12, marginBottom: 6 },
-  h: { color: '#fff', fontSize: 38, fontWeight: '900', letterSpacing: -1.5, lineHeight: 42 },
+  tag: { color: 'rgba(255,255,255,0.55)', fontWeight: '700', letterSpacing: 2, fontSize: 12, marginBottom: 6 },
+  h: { color: '#fff', fontSize: 38, fontWeight: '700', letterSpacing: -1.5, lineHeight: 42 },
   p: { color: 'rgba(255,255,255,0.7)', fontSize: 15, lineHeight: 22, marginTop: 10, fontWeight: '500' },
   point: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
   pointIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: 'rgba(200,244,90,0.12)', alignItems: 'center', justifyContent: 'center' },

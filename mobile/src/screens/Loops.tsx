@@ -40,7 +40,7 @@ export function LoopsScreen({ navigation }: any) {
                 <Text style={[T.small, { marginTop: 4 }]}>{l.template} · {l.members.length}/{l.sizeLimit} members · {l.drafts.length > 1 ? 'A/B' : 'single'}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
                   <View style={{ flex: 1 }}><Bar pct={(b.total / Math.max(1, l.members.length * l.drafts.length)) * 100} /></View>
-                  <Text style={{ fontWeight: '800', fontSize: 12 }}>{b.total} reactions</Text>
+                  <Text style={{ fontWeight: '700', fontSize: 12 }}>{b.total} reactions</Text>
                 </View>
               </View>
               <ScoreRing score={sc} size={narrow ? 50 : 62} stroke={narrow ? 6 : 7} label="" />
@@ -71,7 +71,7 @@ export function NewLoop({ navigation, route }: any) {
   const Stepper = ({ v, set, lo, hi, step }: any) => (
     <View style={s.stepper}>
       <Pressable onPress={() => set(Math.max(lo, v - step))} style={s.stepBtn} accessibilityLabel="Decrease"><Text style={s.stepTxt}>–</Text></Pressable>
-      <Text style={{ fontWeight: '900', fontSize: 22, minWidth: 44, textAlign: 'center' }}>{v}</Text>
+      <Text style={{ fontWeight: '700', fontSize: 22, minWidth: 44, textAlign: 'center' }}>{v}</Text>
       <Pressable onPress={() => set(Math.min(hi, v + step))} style={s.stepBtn} accessibilityLabel="Increase"><Text style={s.stepTxt}>+</Text></Pressable>
     </View>
   );
@@ -81,7 +81,7 @@ export function NewLoop({ navigation, route }: any) {
         <Header title={route?.params?.first ? 'Your first Loop' : 'New Loop'} sub="Small, private, honest feedback" />
         <LinearGradient colors={['#EEE8FF', '#FFE6F2']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.tip}>
           <Vibe kind="share" size={36} />
-          <Text style={{ flex: 1, fontWeight: '600', color: C.ink, lineHeight: 19 }}>Members react with <Text style={{ fontWeight: '900' }}>Vibes</Text>. Only the first 24 hours count toward the Loop Score.</Text>
+          <Text style={{ flex: 1, fontWeight: '600', color: C.ink, lineHeight: 19 }}>Members react with <Text style={{ fontWeight: '700' }}>Vibes</Text>. Only the first 24 hours count toward the Loop Score.</Text>
         </LinearGradient>
         <Field label="Loop title" placeholder="e.g. Chai-break comedy · Ep 5" value={title} onChangeText={setTitle} />
         <Field label="Opening hook (Version A)" placeholder="The first line viewers hear" value={hook} onChangeText={setHook} />
@@ -117,7 +117,7 @@ export function LoopDetail({ navigation, route }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={l.title} sub={`${l.template} · ${l.members.length}/${l.sizeLimit} members`} right={<IconBtn name="link" label="Invite link" onPress={() => { const c = st.makeInvite(l.id); show(`One-time invite ${c} · expires in 24h`); }} />} />
-        <LinearGradient colors={['#1E1E27', '#120F24']} style={s.dark}>
+        <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.dark}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
             <ScoreRing score={sc} dark size={124} target={l.minScore} />
             <View style={{ flex: 1, gap: 8 }}>
@@ -125,7 +125,7 @@ export function LoopDetail({ navigation, route }: any) {
                 <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Vibe kind={k} size={22} />
                   <View style={{ flex: 1 }}><Bar pct={b.total ? (b[k] / b.total) * 100 : 0} color={VIBE_META[k].color === '#6B6785' ? '#B9B5CC' : VIBE_META[k].color} bg="rgba(255,255,255,0.1)" h={6} /></View>
-                  <Text style={{ color: '#fff', fontWeight: '800', width: 18, textAlign: 'right' }}>{b[k]}</Text>
+                  <Text style={{ color: '#fff', fontWeight: '700', width: 18, textAlign: 'right' }}>{b[k]}</Text>
                 </View>
               ))}
             </View>
@@ -143,7 +143,7 @@ export function LoopDetail({ navigation, route }: any) {
               return (
                 <Pressable key={d.version} onPress={() => setVer(on ? undefined : d.version)} style={{ flex: 1 }}>
                   <Thumb hue={d.hue} w="100%" h={150} label={`${d.version} · ${d.title}`}>
-                    <View style={[s.vScore, on && { backgroundColor: C.lime }]}><Text style={{ fontWeight: '900', color: C.ink }}>{v ?? '—'}</Text></View>
+                    <View style={[s.vScore, on && { backgroundColor: C.lime }]}><Text style={{ fontWeight: '700', color: C.ink }}>{v ?? '—'}</Text></View>
                     {on ? <View style={s.sel} /> : null}
                   </Thumb>
                 </Pressable>
@@ -158,8 +158,8 @@ export function LoopDetail({ navigation, route }: any) {
           <Card>
             <Text style={T.small}>On-device keyword summary of {counted(l).length} counted reactions</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-              <View style={[s.sent, { backgroundColor: C.mintSoft }]}><Text style={{ fontWeight: '900', fontSize: 20, color: '#12A27C' }}>{sen.pos}</Text><Text style={T.small}>positive cues</Text><Text style={{ fontWeight: '700', marginTop: 4 }}>{sen.posTop.join(', ') || '—'}</Text></View>
-              <View style={[s.sent, { backgroundColor: C.dangerSoft }]}><Text style={{ fontWeight: '900', fontSize: 20, color: C.danger }}>{sen.neg}</Text><Text style={T.small}>concerns</Text><Text style={{ fontWeight: '700', marginTop: 4 }}>{sen.negTop.join(', ') || '—'}</Text></View>
+              <View style={[s.sent, { backgroundColor: C.mintSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: '#12A27C' }}>{sen.pos}</Text><Text style={T.small}>positive cues</Text><Text style={{ fontWeight: '700', marginTop: 4 }}>{sen.posTop.join(', ') || '—'}</Text></View>
+              <View style={[s.sent, { backgroundColor: C.dangerSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: C.danger }}>{sen.neg}</Text><Text style={T.small}>concerns</Text><Text style={{ fontWeight: '700', marginTop: 4 }}>{sen.negTop.join(', ') || '—'}</Text></View>
             </View>
           </Card>
         </Section>
@@ -171,7 +171,7 @@ export function LoopDetail({ navigation, route }: any) {
               <View key={r.id} style={s.react}>
                 <Avatar name={r.anonymous ? '?' : memberName(r.memberId)} hue={m?.hue ?? 0} size={38} />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontWeight: '800' }}>{r.anonymous ? 'Anonymous' : memberName(r.memberId)} <Text style={T.small}>· v{r.version} · {ago(r.at)}</Text></Text>
+                  <Text style={{ fontWeight: '700' }}>{r.anonymous ? 'Anonymous' : memberName(r.memberId)} <Text style={T.small}>· v{r.version} · {ago(r.at)}</Text></Text>
                   <Text style={{ color: C.ink, marginTop: 2 }}>{r.text || '—'}</Text>
                 </View>
                 <Vibe kind={r.kind} size={30} />
@@ -231,19 +231,19 @@ export function FanReact({ navigation, route }: any) {
       <Screen style={{ backgroundColor: C.ink }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
           <IconBtn name="back" dark label="Back" onPress={() => navigation.goBack()} />
-          <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '900', fontSize: 18 }} numberOfLines={1}>{l.title}</Text><Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '600', fontSize: 12 }}>Private draft · fan view</Text></View>
+          <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }} numberOfLines={1}>{l.title}</Text><Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '600', fontSize: 12 }}>Private draft · fan view</Text></View>
         </View>
         <Thumb hue={d.hue} w="100%" h={380} radius={30}>
           <View style={{ position: 'absolute', left: 16, right: 16, bottom: 18 }}>
-            <Text style={{ color: '#fff', fontWeight: '900', fontSize: 22, letterSpacing: -0.5 }}>{d.hook}</Text>
+            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22, letterSpacing: -0.5 }}>{d.hook}</Text>
             <Text style={{ color: 'rgba(255,255,255,0.75)', marginTop: 6, fontWeight: '600' }}>{d.caption || d.title} · {d.durationSec}s</Text>
           </View>
           <View style={s.playBtn}><Icon name="play" color="#fff" size={26} /></View>
           {l.drafts.length > 1 ? (
-            <View style={s.abSwitch}>{l.drafts.map(x => <Pressable key={x.version} onPress={() => setVer(x.version)} style={[s.abBtn, ver === x.version && { backgroundColor: C.lime }]}><Text style={{ fontWeight: '900', color: ver === x.version ? C.ink : '#fff' }}>{x.version}</Text></Pressable>)}</View>
+            <View style={s.abSwitch}>{l.drafts.map(x => <Pressable key={x.version} onPress={() => setVer(x.version)} style={[s.abBtn, ver === x.version && { backgroundColor: C.lime }]}><Text style={{ fontWeight: '700', color: ver === x.version ? C.ink : '#fff' }}>{x.version}</Text></Pressable>)}</View>
           ) : null}
         </Thumb>
-        <Text style={{ color: '#fff', fontWeight: '800', marginTop: 18, marginBottom: 10 }}>How does this land?</Text>
+        <Text style={{ color: '#fff', fontWeight: '700', marginTop: 18, marginBottom: 10 }}>How does this land?</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {(['share', 'forme', 'work', 'skip'] as VibeKind[]).map(k => (
             <Pressable key={k} onPress={() => setKind(k)} accessibilityLabel={VIBE_META[k].label} style={[s.vibeBtn, kind === k && { borderColor: C.lime, backgroundColor: 'rgba(200,244,90,0.12)' }]}>
@@ -299,7 +299,7 @@ const s = StyleSheet.create({
   tip: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: R.md, marginBottom: S.lg },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
   stepBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' },
-  stepTxt: { fontSize: 20, fontWeight: '900', color: C.violet },
+  stepTxt: { fontSize: 20, fontWeight: '700', color: C.violet },
   dark: { borderRadius: 30, padding: 18 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
   pillT: { color: '#fff', fontWeight: '700', fontSize: 12 },

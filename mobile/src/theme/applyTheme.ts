@@ -12,7 +12,7 @@ const KEY = 'vibeloop-theme-applied';
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const mix = (hex: string, w: number) => { const n = parseInt(hex.slice(1), 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(v + (255 - v) * w)); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
 const soften = (hex: string, w = 0.86) => (HEX.test(hex) ? mix(hex, w) : hex);
-export const NAV = { social: 'pill', chat: 'dock' } as Record<'social' | 'chat', string>;
+export const NAV = { social: 'dock', chat: 'dock' } as Record<'social' | 'chat', string>;
 
 export function applyTheme(t: Theme | null) {
   if (!t) return;

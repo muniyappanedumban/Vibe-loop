@@ -121,9 +121,9 @@ export function HushPrivacy({ navigation }: any) {
       {vaultOn ? <CCard onPress={() => navigation.navigate('HushVault')} style={{ marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <ChatIcon name="ghost" size={22} color={CC.teal} /><View style={{ flex: 1 }}><Text style={ct.h3}>Hidden Vault</Text><Text style={ct.small}>PIN-locked chats, decoy PIN. Tip: long-press the Hush title to open it.</Text></View></CCard> : null}
       <CCard>
-        <Text style={[ct.small, { fontWeight: '800', color: CC.ink }]}>Who can slide into my DMs</Text>
+        <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>Who can slide into my DMs</Text>
         <Chips opts={WHO} value={(p?.who_can_message ?? 'everyone') as Who} onPick={v => save({ who_can_message: v })} />
-        <Text style={[ct.small, { fontWeight: '800', color: CC.ink }]}>Who sees my Hush photo</Text>
+        <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>Who sees my Hush photo</Text>
         <Chips opts={WHO} value={s.photoVisibility} onPick={v => patch({ photoVisibility: v })} />
       </CCard>
       <CCard style={{ marginTop: 12 }}>
@@ -211,14 +211,14 @@ export function HushChats({ navigation }: any) {
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Chats" sub="How Hush looks & behaves" />
       {fFade ? <CCard>
-        <Text style={[ct.small, { fontWeight: '800', color: CC.ink }]}>Default fade timer for new chats</Text>
+        <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>Default fade timer for new chats</Text>
         <Chips opts={[[null, 'Off'], [3600, '1 hour'], [86400, '24 hours'], [604800, '7 days']]} value={s.defaultFadeSec} onPick={v => patch({ defaultFadeSec: v })} />
       </CCard> : null}
       <CCard style={{ marginTop: 12 }}>
-        <Text style={[ct.small, { fontWeight: '800', color: CC.ink }]}>Bubble drip (default theme)</Text>
+        <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>Bubble drip (default theme)</Text>
         <Chips opts={Object.keys(BUBBLE_THEMES).map(k => [k, k[0].toUpperCase() + k.slice(1)] as [string, string])} value={s.bubbleTheme} onPick={v => patch({ bubbleTheme: v })} />
         <View style={{ flexDirection: 'row', gap: 6 }}>{Object.entries(BUBBLE_THEMES).map(([k, [a]]) => <View key={k} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: a, opacity: k === s.bubbleTheme ? 1 : 0.3 }} />)}</View>
-        <Text style={[ct.small, { fontWeight: '800', color: CC.ink, marginTop: 12 }]}>Text size</Text>
+        <Text style={[ct.small, { fontWeight: '700', color: CC.ink, marginTop: 12 }]}>Text size</Text>
         <Chips opts={[['s', 'Small'], ['m', 'Normal'], ['l', 'Large'], ['xl', 'Huge']]} value={s.fontSize} onPick={v => patch({ fontSize: v })} />
         <CRow icon="send" title="Enter to send" sub="Return key sends instead of new line" right={<CToggle value={s.enterToSend} onChange={v => patch({ enterToSend: v })} label="Enter to send" />} />
       </CCard>
@@ -261,7 +261,7 @@ export function HushCalls({ navigation }: any) {
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Calls" sub="Who gets to ring you" />
       <CCard>
-        <Text style={[ct.small, { fontWeight: '800', color: CC.ink }]}>Who can call me</Text>
+        <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>Who can call me</Text>
         <Chips opts={WHO} value={st.settings.whoCanCall} onPick={v => patch({ whoCanCall: v })} />
         <CRow icon="spark" title="Data saver" sub="Lower call quality to use less data" right={<CToggle value={st.settings.callDataSaver} onChange={v => patch({ callDataSaver: v })} label="Call data saver" />} />
         <CRow icon="clock" title="Ring Log" sub="Call history" onPress={() => navigation.navigate('CallLog')} />
@@ -283,7 +283,7 @@ export function HushSecurity({ navigation }: any) {
         <View style={{ flexDirection: 'row', gap: 10 }}><ChatIcon name="lock" size={22} color={fE2ee ? CC.teal : '#C98A00'} /><View style={{ flex: 1 }}>
           <Text style={ct.h3}>End-to-end encryption: {fE2ee ? 'on for 1:1 text' : 'off'}</Text>
           <Text style={[ct.small, { marginTop: 4 }]}>{fE2ee ? '1:1 text is sealed on your device (NaCl box) when both people have the app. Groups, media and calls are not end-to-end yet. No forward secrecy yet.' : 'VibeLoop has encryption switched off right now.'}</Text>
-          {fE2ee ? <Text style={[ct.small, { marginTop: 8, fontWeight: '800', color: CC.ink, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' }]}>My key: {fingerprint(pk)}</Text> : null}
+          {fE2ee ? <Text style={[ct.small, { marginTop: 8, fontWeight: '700', color: CC.ink, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' }]}>My key: {fingerprint(pk)}</Text> : null}
         </View></View>
       </CCard>
       <CCard style={{ marginTop: 12 }}>

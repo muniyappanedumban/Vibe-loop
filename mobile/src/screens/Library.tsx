@@ -21,7 +21,7 @@ export function Library({ navigation }: any) {
       <Pressable onPress={() => navigation.navigate('Memory')}>
         <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.mem}>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: '#fff', fontWeight: '900', fontSize: 18 }}>Your Brain Map</Text>
+            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>Your Brain Map</Text>
             <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '600', marginTop: 4 }}>{st.insights.length} insights · {st.loops.length} Loops learned from</Text>
           </View>
           <View style={s.memIcon}><Icon name="graph" color={C.ink} /></View>
@@ -33,7 +33,7 @@ export function Library({ navigation }: any) {
         {list.map(a => (
           <Pressable key={a.id} style={{ width: '48%' }} onPress={() => setOpen(open === a.id ? null : a.id)}>
             <Thumb hue={a.hue} w="100%" h={150} label={a.title}>
-              <View style={s.kind}><Icon name={a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'mic' : a.kind === 'image' ? 'eye' : 'text'} size={14} color="#fff" /><Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>v{a.versions.length}</Text></View>
+              <View style={s.kind}><Icon name={a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'mic' : a.kind === 'image' ? 'eye' : 'text'} size={14} color="#fff" /><Text style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>v{a.versions.length}</Text></View>
               {a.coreIdentity ? <View style={s.core}><Icon name="star" size={13} color={C.ink} /></View> : null}
             </Thumb>
             {a.synthetic ? <View style={{ marginTop: 6 }}><SyntheticTag /></View> : null}
@@ -68,7 +68,7 @@ export function Memory() {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title="Brain Map" sub="What works — uniquely for you" />
-        <LinearGradient colors={['#17171F', '#120F24']} style={{ borderRadius: 28, padding: 8 }}>
+        <LinearGradient colors={['#22389F', '#0E1838']} style={{ borderRadius: 28, padding: 8 }}>
           <Svg width="100%" height={250} viewBox="0 0 300 250">
             {nodes.slice(1).map((n, i) => <Line key={i} x1={150} y1={110} x2={n.x} y2={n.y} stroke="rgba(255,255,255,0.18)" strokeWidth={2} />)}
             <Line x1={60} y1={50} x2={55} y2={180} stroke="rgba(200,244,90,0.4)" strokeWidth={2} strokeDasharray="4 4" />
@@ -100,7 +100,7 @@ export function Memory() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
                   <Text style={[T.small, { flex: 1 }]}>Source: {i.source}</Text>
                   {i.corrected ? <Tag label="CORRECTED BY YOU" color="#12A27C" bg={C.mintSoft} /> : null}
-                  <Pressable onPress={() => { setEdit(i.id); setTxt(i.text); }}><Text style={{ color: C.violet, fontWeight: '800' }}>Edit</Text></Pressable>
+                  <Pressable onPress={() => { setEdit(i.id); setTxt(i.text); }}><Text style={{ color: C.violet, fontWeight: '700' }}>Edit</Text></Pressable>
                 </View>
               </>)}
             </Card>

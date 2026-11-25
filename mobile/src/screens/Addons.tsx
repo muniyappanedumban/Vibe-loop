@@ -142,7 +142,7 @@ export function Pacts({ route }: any) {
     {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Card key={p.id} style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text><Tag label={`${p.done}/${p.total}`} color={p.done === p.total && p.total ? '#12A27C' : C.violet} /></View>
       {p.items.map(i => <Pressable key={i.id} onPress={() => act(p, { toggle: i.id })} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
-        <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: i.done ? '#12A27C' : C.line, backgroundColor: i.done ? '#12A27C' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{i.done ? <Text style={{ color: '#fff', fontWeight: '900' }}>✓</Text> : null}</View>
+        <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: i.done ? '#12A27C' : C.line, backgroundColor: i.done ? '#12A27C' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{i.done ? <Text style={{ color: '#fff', fontWeight: '700' }}>✓</Text> : null}</View>
         <Text style={[T.body, { flex: 1, textDecorationLine: i.done ? 'line-through' : 'none', color: i.done ? C.inkSoft : C.ink }]}>{i.text}</Text>
         <Pressable onPress={() => act(p, { remove: i.id })} accessibilityLabel="Remove item"><Text style={{ color: C.inkSoft, fontSize: 18 }}>×</Text></Pressable>
       </Pressable>)}

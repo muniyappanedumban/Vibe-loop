@@ -66,8 +66,8 @@ export function MyCode() {
       <CHeader title="ID Card" sub="Share this instead of a phone number" />
       <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.card}>
         <CAvatar name={me?.name ?? 'You'} h={me?.hue ?? 180} size={64} />
-        <Text style={{ color: '#fff', fontWeight: '900', fontSize: 22, marginTop: 10 }}>{me?.name}</Text>
-        <Text style={{ color: 'rgba(255,255,255,.85)', fontWeight: '800' }}>{handle}</Text>
+        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22, marginTop: 10 }}>{me?.name}</Text>
+        <Text style={{ color: 'rgba(255,255,255,.85)', fontWeight: '700' }}>{handle}</Text>
         <View style={s.qr}><QRCode value={link} size={180} color={CC.ink} backgroundColor="#fff" /></View>
         <Text style={{ color: '#fff', fontWeight: '700', marginTop: 10 }}>{link.replace('https://', '')}</Text>
       </LinearGradient>
@@ -105,9 +105,9 @@ function StatusTile({ v, onPress }: { v: Status; onPress: () => void }) {
     <Pressable onPress={onPress} style={{ width: '48%' }}>
       <View style={[s.tile, { backgroundColor: v.bg ?? CC.teal }]}>
         {v.media ? <MoodThumb uri={v.media.url} kind={v.media.kind} /> : null}
-        {v.pending ? <View style={{ position: 'absolute', top: 10, left: 10, right: 10, backgroundColor: 'rgba(0,0,0,.55)', borderRadius: 10, padding: 6 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 11 }}>{v.failed ? `Failed · ${v.failed}` : v.progress ? `Uploading ${Math.round(v.progress * 100)}%` : 'Waiting to post…'}</Text></View> : null}
-        {v.media ? (v.text ? <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13, position: 'absolute', left: 10, right: 10, bottom: 40, textShadowColor: '#000', textShadowRadius: 6 }} numberOfLines={2}>{v.text}</Text> : null) : v.kind === 'mood' && v.moji ? <BubbleMoji id={v.moji} size={70} /> : <Text style={{ color: '#fff', fontWeight: '900', fontSize: 17 }} numberOfLines={5}>{v.text}</Text>}
-        <View style={{ position: 'absolute', left: 10, bottom: 10, right: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }}><CAvatar name={by.name} h={by.hue} size={24} /><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12, flex: 1 }} numberOfLines={1}>{by.name}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 10, fontWeight: '800' }}>{left}h · {v.audience}</Text></View>
+        {v.pending ? <View style={{ position: 'absolute', top: 10, left: 10, right: 10, backgroundColor: 'rgba(0,0,0,.55)', borderRadius: 10, padding: 6 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }}>{v.failed ? `Failed · ${v.failed}` : v.progress ? `Uploading ${Math.round(v.progress * 100)}%` : 'Waiting to post…'}</Text></View> : null}
+        {v.media ? (v.text ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13, position: 'absolute', left: 10, right: 10, bottom: 40, textShadowColor: '#000', textShadowRadius: 6 }} numberOfLines={2}>{v.text}</Text> : null) : v.kind === 'mood' && v.moji ? <BubbleMoji id={v.moji} size={70} /> : <Text style={{ color: '#fff', fontWeight: '700', fontSize: 17 }} numberOfLines={5}>{v.text}</Text>}
+        <View style={{ position: 'absolute', left: 10, bottom: 10, right: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }}><CAvatar name={by.name} h={by.hue} size={24} /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12, flex: 1 }} numberOfLines={1}>{by.name}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 10, fontWeight: '700' }}>{left}h · {v.audience}</Text></View>
       </View>
     </Pressable>
   );
@@ -122,7 +122,7 @@ export function StatusCompose({ navigation }: any) {
       <CHeader title="New Mood" sub={`${statusH} hours · you choose who sees it`} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}><CChip label="Text Mood" icon="edit" active={kind === 'text'} onPress={() => setKind('text')} /><CChip label="Emoji Mood" icon="spark" active={kind === 'mood'} onPress={() => setKind('mood')} />{mediaOn ? <CChip label="Photo / Video" icon="camera" active={kind === 'photo' || kind === 'video'} onPress={() => (file ? setKind(file.kind === 'video' ? 'video' : 'photo') : pick('gallery'))} /> : null}</View>
       {(kind === 'photo' || kind === 'video') ? (<>
-        <View style={[s.preview, { backgroundColor: '#000', padding: 0, overflow: 'hidden' }]}>{file ? (file.kind === 'image' ? <Image source={{ uri: file.uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <MoodVideo uri={file.uri} h={240} />) : <Text style={{ color: '#fff', fontWeight: '800' }}>Pick a photo or video</Text>}</View>
+        <View style={[s.preview, { backgroundColor: '#000', padding: 0, overflow: 'hidden' }]}>{file ? (file.kind === 'image' ? <Image source={{ uri: file.uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <MoodVideo uri={file.uri} h={240} />) : <Text style={{ color: '#fff', fontWeight: '700' }}>Pick a photo or video</Text>}</View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 12 }}>
           <CChip label="Gallery" icon="folder" onPress={() => pick('gallery')} />
           {Platform.OS !== 'web' ? <CChip label="Take photo" icon="camera" onPress={() => pick('camera', 'images')} /> : null}
@@ -130,7 +130,7 @@ export function StatusCompose({ navigation }: any) {
         </View>
         <CInput value={text} onChangeText={setText} placeholder="Add a caption (optional)" maxLength={300} />
       </>) : (<>
-      <View style={[s.preview, { backgroundColor: bg }]}>{kind === 'mood' ? <BubbleMoji id={moji} size={120} /> : <Text style={{ color: '#fff', fontWeight: '900', fontSize: 24, textAlign: 'center' }}>{text || 'Type your Vibe…'}</Text>}</View>
+      <View style={[s.preview, { backgroundColor: bg }]}>{kind === 'mood' ? <BubbleMoji id={moji} size={120} /> : <Text style={{ color: '#fff', fontWeight: '700', fontSize: 24, textAlign: 'center' }}>{text || 'Type your Vibe…'}</Text>}</View>
       <View style={{ flexDirection: 'row', gap: 8, marginVertical: 12 }}>{BGS.map(b => <Pressable key={b} onPress={() => setBg(b)} accessibilityLabel={`Background ${b}`} style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: b, borderWidth: bg === b ? 3 : 0, borderColor: CC.sun }} />)}</View>
       {kind === 'text' ? <CInput value={text} onChangeText={setText} placeholder="What's the vibe?" multiline maxLength={200} /> : (<>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{BUBBLE_CATEGORIES.map(c => <CChip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>
@@ -165,10 +165,10 @@ export function StatusView({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><CIconBtn name="back" label="Back" onPress={() => navigation.goBack()} /><CAvatar name={by.name} h={by.hue} size={38} /><View style={{ flex: 1 }}><Text style={[ct.h3, { color: '#fff' }]}>{by.name}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, fontWeight: '700' }}>{when(v.at)} · {v.audience}</Text></View></View>
         <Pressable onPressIn={() => setPaused(true)} onPressOut={() => setPaused(false)} delayLongPress={200} accessibilityHint="Hold to pause" style={{ alignItems: 'center', justifyContent: 'center', minHeight: 420 }}>{v.media ? (<View style={{ width: '100%' }}>
           {v.media.kind === 'image' ? <Pressable onPress={() => setFull(!full)} accessibilityLabel="Photo Mood"><Image source={{ uri: absUrl(v.media.url) }} style={{ width: '100%', height: full ? 560 : 440, borderRadius: 22 }} resizeMode="contain" /></Pressable> : <MoodVideo uri={v.media.url} h={440} />}
-          {v.text ? <Text style={{ color: '#fff', fontWeight: '800', fontSize: 18, textAlign: 'center', marginTop: 10 }}>{v.text}</Text> : null}
-        </View>) : v.kind === 'mood' && v.moji ? <BubbleMoji id={v.moji} size={180} /> : <Text style={{ color: '#fff', fontWeight: '900', fontSize: 30, textAlign: 'center' }}>{v.text}</Text>}</Pressable>
+          {v.text ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 18, textAlign: 'center', marginTop: 10 }}>{v.text}</Text> : null}
+        </View>) : v.kind === 'mood' && v.moji ? <BubbleMoji id={v.moji} size={180} /> : <Text style={{ color: '#fff', fontWeight: '700', fontSize: 30, textAlign: 'center' }}>{v.text}</Text>}</Pressable>
         {mine && viewers ? <Pressable onPress={() => setShowViewers(!showViewers)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }} accessibilityRole="button" accessibilityLabel="Viewers">
-          <ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '800' }}>{viewers.count} viewed · {viewers.reactions} reacted</Text></Pressable> : null}
+          <ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>{viewers.count} viewed · {viewers.reactions} reacted</Text></Pressable> : null}
         {mine && showViewers && viewers ? <CCard style={{ marginBottom: 10 }}>{viewers.items.length ? viewers.items.map((x, i) => <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
           <CAvatar name={x.user.name} h={x.user.hue ?? 190} size={30} /><Text style={[ct.h3, { flex: 1, fontSize: 14 }]} numberOfLines={1}>{x.user.name}</Text>{x.moji ? <BubbleMoji id={x.moji} size={26} /> : null}<Text style={ct.small}>{when(x.at)}</Text></View>) : <Text style={ct.small}>No views yet.</Text>}</CCard> : null}
         {!mine ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }}>{CHAT_REACTIONS.map(m => <Pressable key={m} onPress={() => react(m)} accessibilityLabel={`React ${m}`} style={{ padding: 4, borderRadius: 14, backgroundColor: reacted === m ? 'rgba(255,255,255,.3)' : 'transparent' }}><BubbleMoji id={m} size={34} /></Pressable>)}</View> : null}
@@ -236,7 +236,7 @@ export function TownRoom({ route }: any) {
         </CCard>) : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: 12 }}>{t.channels.map(c => <CChip key={c.id} label={c.name} icon="hash" active={ch === c.id} onPress={() => setCh(c.id)} />)}</ScrollView>
       {msgs.map(m => { const by = typeof m.from === 'string' ? { name: 'You', hue: 180 } : m.from; return (
-        <View key={m.id} style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}><CAvatar name={by.name} h={by.hue} size={34} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '800' }}>{by.name} <Text style={ct.small}>{when(m.at)}</Text></Text><Text style={{ fontWeight: '500', marginTop: 2 }}>{m.text}</Text></View></View>); })}
+        <View key={m.id} style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}><CAvatar name={by.name} h={by.hue} size={34} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>{by.name} <Text style={ct.small}>{when(m.at)}</Text></Text><Text style={{ fontWeight: '500', marginTop: 2 }}>{m.text}</Text></View></View>); })}
       {!msgs.length ? <Text style={ct.small}>No messages in this channel yet.</Text> : null}
       {t.role ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}><View style={{ flex: 1 }}><CInput placeholder={`Message #${t.channels.find(c => c.id === ch)?.name ?? ''}`} value={txt} onChangeText={setTxt} /></View><CBtn title="Send" icon="send" style={{ height: 50 }} onPress={() => ch && txt.trim() && chat.townSend(id, ch, txt.trim()).then(() => setTxt('')).catch(e => show(e.message, true))} /></View> : null}
       {admin ? (

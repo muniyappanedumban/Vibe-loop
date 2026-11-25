@@ -40,7 +40,7 @@ export function FeedDial({ onChanged }: { onChanged: () => void }) {
   return (
     <View style={{ marginTop: S.sm }}>
       <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' }}>
-        <Icon name="wand" size={16} color={C.violet} /><Text style={{ color: C.violet, fontWeight: '800' }}>Feed Dial</Text><Text style={T.small}>· you own your algorithm</Text>
+        <Icon name="wand" size={16} color={C.violet} /><Text style={{ color: C.violet, fontWeight: '700' }}>Feed Dial</Text><Text style={T.small}>· you own your algorithm</Text>
       </Pressable>
       {open && d ? <View style={{ backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg, marginTop: S.sm, borderWidth: 1, borderColor: C.line }}>
         <Dial left="Discover" right="Friends" value={d.friends} onChange={v => save({ ...d, friends: v })} />
@@ -87,12 +87,12 @@ export function EchoPanel({ postId, isAuthor, show }: { postId: string; isAuthor
         <View style={{ flex: 1 }}><Text style={T.h3}>Echoes · {items.length}</Text><Text style={T.small}>10-second voice reactions</Text></View>
         {Platform.OS !== 'web' ? <Pressable onPressIn={rec.start} onPressOut={() => rec.stop(true)} disabled={busy} accessibilityRole="button" accessibilityLabel="Hold to record an Echo"
           style={{ paddingHorizontal: 14, height: 40, borderRadius: 20, backgroundColor: rec.on ? C.danger : C.violet, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: '#fff', fontWeight: '800' }}>{busy ? 'Posting…' : rec.on ? 'Release to post' : 'Hold to Echo'}</Text></Pressable> : <Text style={T.small}>Record in the app</Text>}
+          <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? 'Posting…' : rec.on ? 'Release to post' : 'Hold to Echo'}</Text></Pressable> : <Text style={T.small}>Record in the app</Text>}
       </View>
       {items.map(e => (
         <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: S.md }}>
           <MoodAvatar userId={e.user?.id} name={e.user?.name ?? '?'} hue={e.user?.hue} size={30} uri={e.user?.avatar} />
-          <View style={{ flex: 1 }}><Text style={{ fontWeight: '800', fontSize: 12 }} numberOfLines={1}>{e.user?.handle} <Text style={T.small}>{ago(e.at)}</Text></Text><VoicePlayer uri={absUrl(e.url)} me={false} durationSec={e.durationSec} /></View>
+          <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 12 }} numberOfLines={1}>{e.user?.handle} <Text style={T.small}>{ago(e.at)}</Text></Text><VoicePlayer uri={absUrl(e.url)} me={false} durationSec={e.durationSec} /></View>
           {e.mine || isAuthor ? <Pressable onPress={() => call('DELETE', `/echoes/${e.id}`).then(load).catch(err => show(err.message, 'err'))} hitSlop={8} accessibilityLabel="Delete Echo"><Icon name="close" size={16} color={C.inkSoft} /></Pressable> : null}
         </View>))}
     </View>
@@ -108,7 +108,7 @@ export function CanvasAudio({ url, title }: { url: string; title?: string }) {
       style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginTop: 10, padding: 10, borderRadius: R.md, backgroundColor: C.ink }}>
       <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' }}><Icon name={st.playing ? 'pause' : 'play'} size={16} color={C.ink} /></View>
       <View style={{ flex: 1 }}>
-        <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }} numberOfLines={1}>{title || 'Canvas audio'}</Text>
+        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }} numberOfLines={1}>{title || 'Canvas audio'}</Text>
         <View style={{ height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.2)', marginTop: 6 }}><View style={{ width: `${pct}%`, height: 3, borderRadius: 2, backgroundColor: C.lime }} /></View>
       </View>
       <Icon name="music" size={16} color="rgba(255,255,255,.7)" />

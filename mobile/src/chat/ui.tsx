@@ -8,8 +8,8 @@ import { ChatIcon, ChatIconName } from './ChatIcon';
 import { DSwitch } from '../components/ModuleSwitch';
 
 export const ct = {
-  h1: { fontSize: 28, fontWeight: '900' as const, letterSpacing: -0.8, color: CC.ink }, h3: { fontSize: 16, fontWeight: '800' as const, color: CC.ink },
-  small: { fontSize: 12, fontWeight: '600' as const, color: CC.inkSoft }, tiny: { fontSize: 10, fontWeight: '800' as const, color: CC.inkSoft, letterSpacing: 0.7 },
+  h1: { fontSize: 26, fontWeight: '700' as const, letterSpacing: -0.4, color: CC.ink }, h3: { fontSize: 16, fontWeight: '600' as const, color: CC.ink },
+  small: { fontSize: 13, fontWeight: '400' as const, color: CC.inkSoft }, tiny: { fontSize: 11, fontWeight: '600' as const, color: CC.inkSoft, letterSpacing: 0.4 },
 };
 export const hue = (h: number, s = 70, l = 55) => `hsl(${h}, ${s}%, ${l}%)`;
 
@@ -53,7 +53,7 @@ export function CAvatar({ name, h = 180, size = 44, ring, online: on, uri }: { n
   return (
     <View style={{ width: size, height: size }}>
       <LinearGradient colors={[hue(h, 40, 58), hue(h + 30, 36, 42)]} style={{ flex: 1, borderRadius: size * 0.36, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 2.5 : 0, borderColor: CC.teal }}>
-        <Text style={{ color: '#fff', fontWeight: '900', fontSize: size * 0.4 }}>{(name || '?').replace('@', '').slice(0, 1).toUpperCase()}</Text>
+        <Text style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.4 }}>{(name || '?').replace('@', '').slice(0, 1).toUpperCase()}</Text>
       </LinearGradient>
       {on ? <View style={s.dot} /> : null}
     </View>
@@ -63,8 +63,8 @@ export function CCard({ children, style, onPress }: { children: React.ReactNode;
   return onPress ? <Pressable onPress={onPress} style={({ pressed }) => [s.card, style, pressed && { opacity: 0.85 }]}>{children}</Pressable> : <View style={[s.card, style]}>{children}</View>;
 }
 export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, style }: { title: string; onPress?: () => void; icon?: ChatIconName; kind?: 'aqua' | 'ink' | 'ghost' | 'coral'; disabled?: boolean; small?: boolean; style?: ViewStyle }) {
-  const fg = kind === 'ghost' ? CC.ink : '#fff'; const h = small ? 38 : 50;
-  const inner = <View style={{ height: h, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: small ? 14 : 18 }}>{icon ? <ChatIcon name={icon} size={small ? 16 : 18} color={fg} fill="rgba(255,255,255,.25)" /> : null}<Text style={{ color: fg, fontWeight: '900', fontSize: small ? 13 : 15 }}>{title}</Text></View>;
+  const fg = kind === 'ghost' ? CC.ink : '#fff'; const h = small ? 40 : 52;
+  const inner = <View style={{ height: h, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: small ? 14 : 18 }}>{icon ? <ChatIcon name={icon} size={small ? 16 : 18} color={fg} fill="rgba(255,255,255,.25)" /> : null}<Text style={{ color: fg, fontWeight: '700', fontSize: small ? 13 : 15 }}>{title}</Text></View>;
   return (
     <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} style={({ pressed }) => [{ borderRadius: 16, overflow: 'hidden', opacity: disabled ? 0.4 : pressed ? 0.85 : 1, backgroundColor: kind === 'ink' ? CC.ink : kind === 'coral' ? CC.coral : kind === 'ghost' ? CC.surface : undefined, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: CC.line }, style]}>
       {kind === 'aqua' ? <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>{inner}</LinearGradient> : inner}
@@ -73,17 +73,17 @@ export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, sty
 }
 export function CChip({ label, active, onPress, icon, count }: { label: string; active?: boolean; onPress?: () => void; icon?: ChatIconName; count?: number }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[s.chip, active && { backgroundColor: CC.ink, borderColor: CC.ink }]}>
-      {icon ? <ChatIcon name={icon} size={14} color={active ? CC.sun : CC.teal} /> : null}
-      <Text style={{ fontWeight: '800', fontSize: 13, color: active ? '#fff' : CC.ink }}>{label}</Text>
-      {count ? <View style={[s.cnt, active && { backgroundColor: CC.teal }]}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{count}</Text></View> : null}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[s.chip, active && { backgroundColor: CC.teal, borderColor: CC.teal }]}>
+      {icon ? <ChatIcon name={icon} size={14} color={active ? '#fff' : CC.teal} fill={active ? 'rgba(255,255,255,.25)' : undefined} /> : null}
+      <Text style={{ fontWeight: active ? '700' : '500', fontSize: 14, color: active ? '#fff' : CC.ink }}>{label}</Text>
+      {count ? <View style={[s.cnt, active && { backgroundColor: CC.teal }]}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{count}</Text></View> : null}
     </Pressable>
   );
 }
 export function CRow({ icon, title, sub, right, onPress, tint = CC.teal }: { icon?: ChatIconName; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; tint?: string }) {
   const inner = (<>
     {icon ? <View style={[s.rowIcon, { backgroundColor: tint + '14', borderColor: tint + '2E' }]}><ChatIcon name={icon} size={19} color={tint} /></View> : null}
-    <View style={{ flex: 1 }}><Text style={{ fontWeight: '800', fontSize: 15, color: CC.ink }}>{title}</Text>{sub ? <Text style={[ct.small, { marginTop: 2 }]} numberOfLines={2}>{sub}</Text> : null}</View>
+    <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 15, color: CC.ink }}>{title}</Text>{sub ? <Text style={[ct.small, { marginTop: 2 }]} numberOfLines={2}>{sub}</Text> : null}</View>
     {right ?? (onPress ? <ChatIcon name="back" size={16} color={CC.inkSoft} /> : null)}
   </>);
   return onPress ? <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>{inner}</View></Pressable> : <View style={s.row}>{inner}</View>;
@@ -104,22 +104,22 @@ export function CInput(p: TextInputProps & { label?: string }) {
   );
 }
 export function CNotReady({ what, why }: { what: string; why: string }) {
-  return <View style={s.nr}><ChatIcon name="clock" size={18} color="#C98A00" /><View style={{ flex: 1 }}><Text style={{ fontWeight: '800', color: CC.ink }}>{what} — not ready yet</Text><Text style={ct.small}>{why}</Text></View></View>;
+  return <View style={s.nr}><ChatIcon name="clock" size={18} color="#C98A00" /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: CC.ink }}>{what} — not ready yet</Text><Text style={ct.small}>{why}</Text></View></View>;
 }
 export function useCToast() {
   const [t, setT] = React.useState<{ m: string; err?: boolean } | null>(null);
   const show = (m: string, err?: boolean) => { setT({ m, err }); setTimeout(() => setT(null), 2600); };
-  const toast = t ? <View style={[s.toast, { backgroundColor: t.err ? CC.coral : CC.ink }]}><ChatIcon name={t.err ? 'close' : 'check'} size={16} color={t.err ? '#fff' : CC.sun} /><Text style={{ color: '#fff', fontWeight: '800', flex: 1 }}>{t.m}</Text></View> : null;
+  const toast = t ? <View style={[s.toast, { backgroundColor: t.err ? CC.coral : CC.ink }]}><ChatIcon name={t.err ? 'close' : 'check'} size={16} color={t.err ? '#fff' : CC.sun} /><Text style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{t.m}</Text></View> : null;
   return { toast, show };
 }
 export const when = (t: number) => { const d = new Date(t); const now = new Date(); return d.toDateString() === now.toDateString() ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short' }); };
 const s = StyleSheet.create({
-  card: { backgroundColor: CC.surface, borderRadius: 22, padding: 14, borderWidth: 1, borderColor: CC.line },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 13, height: 36, borderRadius: 12, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line },
+  card: { backgroundColor: CC.surface, borderRadius: 22, padding: 16, borderWidth: 1, borderColor: CC.line, shadowColor: '#0C1E28', shadowOpacity: 0.05, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, height: 40, borderRadius: 20, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line },
   cnt: { minWidth: 18, height: 18, borderRadius: 6, backgroundColor: CC.coral, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 }, rowIcon: { width: 42, height: 42, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   input: { height: 50, borderRadius: 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, paddingHorizontal: 14, fontSize: 15, color: CC.ink, fontWeight: '600' },
-  badge: { position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: CC.coral, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }, badgeT: { color: '#fff', fontSize: 10, fontWeight: '900' },
+  badge: { position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: CC.coral, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }, badgeT: { color: '#fff', fontSize: 10, fontWeight: '700' },
   dot: { position: 'absolute', right: -1, bottom: -1, width: 12, height: 12, borderRadius: 6, backgroundColor: '#2BD9A8', borderWidth: 2, borderColor: CC.bg },
   nr: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 16, backgroundColor: CC.sunSoft, marginVertical: 8 },
   toast: { position: 'absolute', left: 18, right: 18, bottom: 100, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, zIndex: 99 },

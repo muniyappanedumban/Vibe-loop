@@ -75,9 +75,9 @@ export function CallScreen({ navigation, route }: any) {
       {media === 'video' && local && RTCView ? <RTCView streamURL={local.toURL()} style={{ position: 'absolute', right: 16, top: 70, width: 110, height: 160, borderRadius: 16, overflow: 'hidden' }} objectFit="cover" mirror /> : null}
       <View style={{ alignItems: 'center', marginTop: 120, gap: 12 }}>
         <CAvatar name={who?.name ?? 'Friend'} h={who?.hue ?? 190} size={110} />
-        <Text style={{ color: '#fff', fontSize: 26, fontWeight: '900' }}>{who?.name ?? 'Friend'}</Text>
+        <Text style={{ color: '#fff', fontSize: 26, fontWeight: '700' }}>{who?.name ?? 'Friend'}</Text>
         <Text style={{ color: 'rgba(255,255,255,.75)', fontWeight: '700' }}>{media === 'video' ? 'Face Call' : 'Voice Call'} · {label}</Text>
-        {err ? <Text style={{ color: '#FFB4B4', fontWeight: '800', textAlign: 'center', paddingHorizontal: 30 }}>{err}</Text> : null}
+        {err ? <Text style={{ color: '#FFB4B4', fontWeight: '700', textAlign: 'center', paddingHorizontal: 30 }}>{err}</Text> : null}
         {Platform.OS === 'web' && media === 'video' ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12 }}>Video preview shows in the mobile app</Text> : null}
       </View>
       <View style={{ position: 'absolute', bottom: 60, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 18 }}>
@@ -128,12 +128,12 @@ export function LiveCamera({ navigation, route }: any) {
       <View style={StyleSheet.absoluteFill} pointerEvents="none"><LensOverlay lens={lens} /></View>
       <View style={{ position: 'absolute', top: 50, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
         <Pressable onPress={() => navigation.goBack()} accessibilityLabel="Close" style={lc.round}><ChatIcon name="close" size={22} color="#fff" /></Pressable>
-        <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>{convId ? `Snap to ${route?.params?.title ?? 'chat'}` : 'Live Lens'}</Text>
+        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{convId ? `Snap to ${route?.params?.title ?? 'chat'}` : 'Live Lens'}</Text>
         <Pressable onPress={() => setFacing(f => (f === 'front' ? 'back' : 'front'))} accessibilityLabel="Flip camera" style={lc.round}><ChatIcon name="switch" size={22} color="#fff" /></Pressable>
       </View>
       <View style={{ position: 'absolute', bottom: 36, left: 0, right: 0 }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, marginBottom: 18 }}>
-          {LENSES.map(l => <Pressable key={l.key} onPress={() => setLens(l.key)} style={[lc.lens, lens === l.key && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>{(l as any).name ?? l.key}</Text></Pressable>)}
+          {LENSES.map(l => <Pressable key={l.key} onPress={() => setLens(l.key)} style={[lc.lens, lens === l.key && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{(l as any).name ?? l.key}</Text></Pressable>)}
         </ScrollView>
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 30 }}>
           {shot ? <><CBtn title="Retake" kind="ghost" onPress={() => setShot(null)} /><CBtn title={busy ? 'Sending…' : convId ? 'Send Snap' : 'Use for a Drop'} onPress={send} /></>
@@ -155,7 +155,7 @@ export function SnapView({ navigation, route }: any) {
   return (
     <Pressable style={{ flex: 1, backgroundColor: '#000' }} onPress={() => navigation.goBack()} onLongPress={() => msgId && call('POST', `/messages/${msgId}/screenshot`).catch(() => {})}>
       {full && kind !== 'video' ? <Image source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : <Text style={{ color: '#fff', margin: 60 }}>{full ? 'Video snap' : 'This snap is no longer available'}</Text>}
-      <Text style={{ position: 'absolute', top: 56, right: 20, color: '#fff', fontWeight: '900', fontSize: 18 }}>{left}</Text>
+      <Text style={{ position: 'absolute', top: 56, right: 20, color: '#fff', fontWeight: '700', fontSize: 18 }}>{left}</Text>
     </Pressable>
   );
 }
@@ -186,7 +186,7 @@ export function SparkExtras({ id, mine, bottom, onSent }: { id: string; mine: bo
   if (!on || !online()) return null;
   if (mine) return (
     <View style={{ position: 'absolute', left: 16, right: 16, bottom }}>
-      <Pressable onPress={() => setOpen(!open)} accessibilityLabel="Seen by" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '800' }}>Seen by {viewers?.length ?? 0}</Text></Pressable>
+      <Pressable onPress={() => setOpen(!open)} accessibilityLabel="Seen by" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>Seen by {viewers?.length ?? 0}</Text></Pressable>
       {open ? <View style={{ backgroundColor: 'rgba(0,0,0,.7)', borderRadius: 16, padding: 12, marginTop: 8, maxHeight: 260 }}>{(viewers ?? []).map(v => <Text key={v.user?.id} style={{ color: '#fff', fontWeight: '700', paddingVertical: 4 }}>{v.user?.name} · {when(v.viewedAt)}</Text>)}{!viewers?.length ? <Text style={{ color: '#fff' }}>No views yet</Text> : null}</View> : null}
     </View>);
   return (

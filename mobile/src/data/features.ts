@@ -58,7 +58,7 @@ const RAW: [string, string, IconName, string, string[]][] = [
     'Brand Space|Business profile pages|shop|', 'Brand Drops|Product and service announcements|send|', 'Showcase Motion|Short product videos|film|',
     'Shop Shelf|Product catalogs with supported links|shop|', 'Local Business Buzz|Discover nearby businesses|pin|', 'Business Talk|Customer enquiries|chat|',
     'Loop Boost|Sponsored post campaigns (labelled)|bolt|', 'Business Pulse|Business performance insights|chart|', 'Creator Connect|Brand × creator collaborations|users|', 'Campaign Planner|Marketing campaign scheduling|calendar|']],
-  ['trust', 'Loop Trust', 'shield', '#120F24', [
+  ['trust', 'Loop Trust', 'shield', '#0E1838', [
     'Privacy Lock|Account visibility settings|lock|Trust', 'Block Shield|Block unwanted accounts|close|Trust', 'Quiet Restrict|Restrict unwanted interactions|eye|Trust',
     'Report Hub|Report harmful content|flag|Trust', 'Comment Guard|Comment filtering and moderation|shield|Trust', 'Teen Space|Age-appropriate protections|user|Trust',
     'Identity Check|Optional identity verification|fingerprint|', 'Secure Login|Passkeys or multi-factor authentication|lock|Settings', 'Data Vault|Download account data|download|Settings', 'Account Control|Deactivate or delete an account|trash|Settings']],

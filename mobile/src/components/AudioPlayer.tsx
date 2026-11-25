@@ -25,12 +25,12 @@ export function AudioPlayer({ url, title, sub, durationSec, dark }: { url: strin
         <Icon name={st.playing ? 'pause' : 'play'} size={20} color="#fff" />
       </Pressable>
       <View style={{ flex: 1 }}>
-        {title ? <Text numberOfLines={1} style={{ color: fg, fontWeight: '800' }}>{title}</Text> : null}
+        {title ? <Text numberOfLines={1} style={{ color: fg, fontWeight: '700' }}>{title}</Text> : null}
         {sub ? <Text numberOfLines={1} style={{ color: dark ? '#cfcfe0' : C.inkSoft, fontSize: 12 }}>{sub}</Text> : null}
         <View style={{ height: 4, borderRadius: 2, backgroundColor: soft, marginTop: 6 }}><View style={{ width: `${pct}%`, height: 4, borderRadius: 2, backgroundColor: C.violet }} /></View>
         <Text style={{ color: dark ? '#cfcfe0' : C.inkSoft, fontSize: 11, marginTop: 4 }}>{Math.round(st.currentTime || 0)}s / {Math.round(dur)}s</Text>
       </View>
-      <Pressable onPress={() => setRate(r => (r === 1 ? 1.5 : r === 1.5 ? 2 : 1))} accessibilityLabel="Playback speed"><Text style={{ color: fg, fontWeight: '900' }}>{rate}×</Text></Pressable>
+      <Pressable onPress={() => setRate(r => (r === 1 ? 1.5 : r === 1.5 ? 2 : 1))} accessibilityLabel="Playback speed"><Text style={{ color: fg, fontWeight: '700' }}>{rate}×</Text></Pressable>
     </View>
   );
 }
