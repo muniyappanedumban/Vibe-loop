@@ -26,7 +26,7 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
             "reactions": {**{k: counts.get(k, 0) for k in ["heart", "fire", "laugh", "touch", "clap", "boom"]}, **{k: n for k, n in counts.items() if k.startswith("m") and n >= 1}},
             "comments": [{"by": me_id(c.by, me), "text": c.text} for c in cms],
             "mediaUrl": p.media_url, "lens": p.lens, "lat": p.lat, "lng": p.lng, "tags": p.tags or [], "collab": p.collab, "sound": p.sound, "audience": p.audience,
-            "mediaKind": p.media_kind, "edit": p.edit, "media": p.media or ([{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else []),
+            "mediaKind": p.media_kind, "edit": p.edit, "canvas": p.canvas, "media": p.media or ([{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else []),
             "publishAt": p.publish_at, "scheduled": p.publish_at is not None, "pinned": bool(p.pinned_at), "commentCount": pre["ccount"].get(p.id, 0),
             "poll": ({"q": p.poll["q"], "options": [{"text": o["text"], "votes": o["votes"]} for o in p.poll["options"]], "myVote": (p.poll.get("voters") or {}).get(me.id)} if p.poll else None)}
 

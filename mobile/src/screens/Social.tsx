@@ -2,6 +2,7 @@ import { useLiveSync } from '../lib/sync';
 import { SparkExtras } from '../chat/screens/Parity';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
+import { FeedDial, MoodAvatar, CanvasAudio } from '../components/Signature';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, PRISM, R, S, T } from '../theme/tokens';
@@ -25,7 +26,7 @@ import { call as apiCall } from '../lib/api';
 import { mediaUri } from './Studio';
 import { Linking } from 'react-native';
 import { chat } from '../chat/useChat';
-import { online } from '../lib/api';
+import { online, useSession } from '../lib/api';
 import { switchModule, DSwitch } from '../components/ModuleSwitch';
 import { OutboxBanner } from './OutboxScreen';
 import { Carousel } from './PostMedia';
@@ -48,6 +49,7 @@ export function SparkRow({ navigation }: any) {
 }
 
 export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
+  const tight = useWindowDimensions().width < 360; // 320–359dp phones: tighter action row so Save never spills off the card
   const st = useSocial(); const c = creator(p.by); const mine = st.myReacts[p.id]; const [pick, setPick] = useState(false); const [cm, setCm] = useState('');
   const lastTap = React.useRef(0); const [burst, setBurst] = useState(false); const [lib, setLib] = useState(false); const [hop, setHop] = useState<string | null>(null);
   React.useEffect(() => { if (hop) { const t = setTimeout(() => setHop(null), 2000); return () => clearTimeout(t); } }, [hop]);
@@ -56,7 +58,7 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
   return (
     <Card style={{ padding: 0, overflow: 'hidden', marginBottom: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 }}>
-        <Avatar name={c.name} hue={c.hue} size={40} />
+        <MoodAvatar userId={p.by === 'me' ? useSession.getState().activeId ?? undefined : p.by} name={c.name} hue={c.hue} size={40} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontWeight: '800' }} onPress={() => p.by !== 'me' && navigation.navigate('CreatorProfile', { id: p.by })}>{c.name} {'badge' in c && c.badge ? <Icon name="shield" size={13} color={C.violet} /> : null}</Text>
           <Text style={T.small}>{p.place ? `${p.place} · ` : ''}{ago(p.at)} · {p.mood}</Text>
@@ -74,9 +76,11 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
             {p.kind === 'motion' ? <View style={s.playBadge}><Icon name="play" size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>{compact(p.views)}</Text></View> : null}
             {p.kind === 'carousel' ? <View style={s.dots}>{Array.from({ length: p.slides ?? 3 }).map((_, i) => <View key={i} style={[s.dot, i === 0 && { backgroundColor: '#fff', width: 16 }]} />)}</View> : null}
           </Media>}
+          {p.canvas?.caption ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { justifyContent: 'center', paddingHorizontal: 18 }]}><Text style={[s.canvasCap, { color: p.canvas.caption.color, marginTop: `${(p.canvas.caption.y - 0.5) * 60}%` as any }]}>{p.canvas.caption.text}</Text></View> : null}
         </Pressable>
       )}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 14, paddingTop: 12 }}>
+      {p.canvas?.audio ? <CanvasAudio url={p.canvas.audio.url} title={p.canvas.audio.title} /> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 9 : 14, paddingHorizontal: tight ? 12 : 14, paddingTop: 12 }}>
         <Pressable onPress={() => setPick(!pick)} onLongPress={() => setPick(true)} accessibilityLabel="React" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           {mine ? <VibeMoji id={mine.startsWith('m') ? Number(mine.slice(1)) : REACTIONS.find(r => r.key === mine)!.id} size={26} /> : <Icon name="heart" size={24} />}
           <Text style={{ fontWeight: '800' }}>{st.privacy.hideLikes && p.by === 'me' ? '' : compact(total)}</Text>
@@ -84,7 +88,7 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
         <Pressable onPress={() => online() ? navigation.navigate('Comments', { id: p.id }) : undefined} accessibilityLabel="Comments" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="comment" size={23} /><Text style={{ fontWeight: '800' }}>{p.comments.length}</Text></Pressable>
         <Pressable onPress={() => { st.share(p.id); shareOutside(p); }} accessibilityLabel="Share" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="send" size={22} /><Text style={{ fontWeight: '800' }}>{p.shares}</Text></Pressable>
         <View style={{ flex: 1 }} />
-        {p2c ? <Pressable onPress={() => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text })} onLongPress={() => { const last = [...chat.convsSorted()][0]; if (last) chat.share(last.id, 'post', p.id).then(() => setHop(`Sent to ${last.title}`)).catch(() => {}); }} accessibilityLabel="Send to chat (long-press: Hop Share to your latest chat)" style={{ marginRight: 12 }}><Icon name="chat" size={23} color={C.violet} /></Pressable> : null}
+        {p2c ? <Pressable onPress={() => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text })} onLongPress={() => { const last = [...chat.convsSorted()][0]; if (last) chat.share(last.id, 'post', p.id).then(() => setHop(`Sent to ${last.title}`)).catch(() => {}); }} accessibilityLabel="Send to chat (long-press: Hop Share to your latest chat)" style={{ marginRight: tight ? 4 : 12 }}><Icon name="chat" size={23} color={C.violet} /></Pressable> : null}
         <Pressable onPress={() => st.save(p.id)} onLongPress={() => online() && navigation.navigate('SaveStack', { add: p.id })} accessibilityLabel="Save (long-press for Save Stack)"><Icon name="bookmark" size={23} color={st.saved.includes(p.id) ? C.violet : C.ink} /></Pressable>
       </View>
       <ReactionSheet kind="vibe" open={lib} onClose={() => setLib(false)} onPick={id => { st.react(p.id, `m${id}`); setPick(false); }} />
@@ -174,6 +178,7 @@ export function Home({ navigation }: any) {
       <PromoSlot placement="home_banner" />
       <SparkRow navigation={navigation} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginTop: S.lg }}>{tabs.map(f => <Chip key={f} label={f} active={feed === f} onPress={() => setFeed(f)} />)}</ScrollView>
+      {feed === 'For You' ? <FeedDial onChanged={() => fetchTab(0)} /> : null}
       {feed === 'Mood' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginTop: 8 }}>{MOODS.map(m => <Chip key={m} label={m} icon="smile" active={mood === m} onPress={() => setMood(m)} />)}</ScrollView> : null}
       {feed === 'Interests' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginTop: 8 }}>{['Food', 'Travel', 'Finance', 'Art', 'Sports'].map(m => <Chip key={m} label={m} icon="hash" active={interest === m} onPress={() => setInterest(m)} />)}</ScrollView> : null}
       {sparkOn ? <Pressable onPress={() => navigation.navigate('DailySpark')} accessibilityRole="button" accessibilityLabel="Open Daily Spark">
@@ -197,7 +202,7 @@ export function Home({ navigation }: any) {
 export function Motion({ navigation }: any) {
   useLiveSync();
   const tr = useT();
-  const { height, width } = useWindowDimensions(); const ins = useSafeAreaInsets();
+  const { height, width } = useWindowDimensions(); const ins = useSafeAreaInsets(); const short = height < 760; const partyOn = useFeature('watchParty');
   const st = useSocial(); const reels = st.posts.filter(p => (p.kind === 'motion' || (p as any).mediaKind === 'video') && !st.blocked.includes(p.by));
   const [burst, setBurst] = useState<string | null>(null);
   return (
@@ -209,20 +214,21 @@ export function Motion({ navigation }: any) {
             <LinearGradient colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFill} />
             {burst === p.id ? <View style={s.burst}><VibeMoji id={7} size={120} /></View> : null}
             <View style={[s.reelTop, { top: ins.top + 10 }]}><Text style={s.reelTitle}>{tr('nav.Motion', 'Flicks')}</Text><View style={{ flex: 1 }} /></View>
-            <View style={[s.rail, { bottom: 130 }]}>
+            <View style={[s.rail, { bottom: 188 }, short && { gap: 8 }]}>
               {[{ i: mine ? null : 'heart', moji: mine ? REACTIONS.find(r => r.key === mine)!.id : null, n: compact(Object.values(p.reactions).reduce((a, b) => a + b, 0)), on: () => st.react(p.id, 'heart'), l: 'React' },
                 { i: 'comment', n: String(p.comments.length), l: 'Comments' }, { i: 'send', n: String(p.shares), on: () => st.share(p.id), l: 'Share' },
                 { i: 'bookmark', n: st.saved.includes(p.id) ? 'Saved' : 'Save', on: () => st.save(p.id), l: 'Save' },
-                ...(online() ? [{ i: 'chat', n: 'Talk', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }), l: 'Reel2Talk' }] : [])].map((b: any) => (
+                ...(online() ? [{ i: 'chat', n: 'Talk', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }), l: 'Reel2Talk' }] : []),
+                ...(online() && partyOn && (p as any).mediaKind === 'video' ? [{ i: 'users', n: 'Party', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, party: true }), l: 'Watch together' }] : [])].map((b: any) => (
                 <Pressable key={b.l} onPress={b.on} accessibilityLabel={b.l} style={{ alignItems: 'center', gap: 4 }}>
-                  <View style={s.railBtn}>{b.moji ? <VibeMoji id={b.moji} size={30} /> : <Icon name={b.i} size={26} color="#fff" />}</View>
-                  <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>{b.n}</Text>
+                  <View style={[s.railBtn, short && s.railBtnS]}>{b.moji ? <VibeMoji id={b.moji} size={short ? 26 : 30} /> : <Icon name={b.i} size={short ? 22 : 26} color="#fff" />}</View>
+                  {!short || /^\d/.test(b.n) ? <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>{b.n}</Text> : null}
                 </Pressable>))}
             </View>
             <View style={s.reelInfo}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Avatar name={c.name} hue={c.hue} size={38} ring />
-                <Text style={{ color: '#fff', fontWeight: '900' }}>{c.handle}</Text>
+                <Text style={{ color: '#fff', fontWeight: '900', flexShrink: 1 }} numberOfLines={1}>{c.handle}</Text>
                 <Pressable onPress={() => st.follow(p.by)} style={s.followBtn}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>{followLabel(st, p.by)}</Text></Pressable>
               </View>
               <Text style={{ color: '#fff', fontWeight: '600', marginTop: 10, fontSize: 15, lineHeight: 21 }}>{p.text}</Text>
@@ -235,23 +241,24 @@ export function Motion({ navigation }: any) {
 
 export function Sparks({ navigation, route }: any) {
   const st = useSocial(); const ins = useSafeAreaInsets();
-  const [i, setI] = useState(Number(route?.params?.start ?? 0)); const [prog, setProg] = useState(0); const [sent, setSent] = useState<number | null>(null); const [sentMsg, setSentMsg] = useState<string | null>(null);
+  const [i, setI] = useState(Number(route?.params?.start ?? 0)); const [prog, setProg] = useState(0); const [sent, setSent] = useState<number | null>(null); const [sentMsg, setSentMsg] = useState<string | null>(null); const [held, setHeld] = useState(false); const chainsOn = useFeature('blinkChains');
   const sp = st.sparks[i]; const c = sp ? creator(sp.by) : null;
-  useEffect(() => { if (!sp) return; st.seeSpark(sp.id); setProg(0); setSent(null); const t = setInterval(() => setProg(p => p + 0.02), 100); return () => clearInterval(t); }, [i]);
+  useEffect(() => { if (!sp) return; st.seeSpark(sp.id); setProg(0); setSent(null); }, [i]);
+  useEffect(() => { if (!sp || held) return; const t = setInterval(() => setProg(p => p + 0.02), 100); return () => clearInterval(t); }, [i, held]);  // hold anywhere to pause
   useEffect(() => { if (prog >= 1) i < st.sparks.length - 1 ? setI(i + 1) : navigation.goBack(); }, [prog]);
   if (!sp || !c) return null;
   const vote = st.votes[sp.id];
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <View style={StyleSheet.absoluteFill}>{isVideoUrl(sp.mediaUrl) ? <VideoClip key={sp.id} uri={mediaUri(sp.mediaUrl)!} lens={sp.lens} city={sp.place} h={2000} /> : <Media uri={mediaUri(sp.mediaUrl)} hue={sp.hue} lens={sp.lens} city={sp.place} h={2000} />}</View>
-      <Pressable style={StyleSheet.absoluteFill} onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; x < 120 ? setI(Math.max(0, i - 1)) : i < st.sparks.length - 1 ? setI(i + 1) : navigation.goBack(); }} />
+      <Pressable style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250} onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; x < 120 ? setI(Math.max(0, i - 1)) : i < st.sparks.length - 1 ? setI(i + 1) : navigation.goBack(); }} />
       <View style={{ position: 'absolute', top: ins.top + 8, left: 12, right: 12 }} pointerEvents="box-none">
         <View style={{ flexDirection: 'row', gap: 4 }}>{st.sparks.map((_, j) => <View key={j} style={s.progBg}><View style={[s.progFg, { width: `${j < i ? 100 : j === i ? Math.min(100, prog * 100) : 0}%` }]} /></View>)}</View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
           <Avatar name={c.name} hue={c.hue} size={36} />
           <Text style={{ color: '#fff', fontWeight: '800' }}>{c.name}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{ago(sp.at)}</Text>
           {sp.close ? <Tag label="CLOSE CIRCLE" color={C.ink} bg="#C8F45A" /> : null}
-          <View style={{ flex: 1 }} /><IconBtn dark name="close" label="Close" size={38} onPress={() => navigation.goBack()} />
+          <View style={{ flex: 1 }} />{chainsOn && ((sp as any).chainId || (sp as any).chainOpen) && online() ? <Pressable onPress={() => navigation.navigate('BlinkChain', { id: (sp as any).chainId ?? sp.id })} style={s.chainPill} accessibilityRole="button" accessibilityLabel="Open Blink Chain"><Icon name="link" size={14} color={C.ink} /><Text style={{ fontWeight: '900', fontSize: 12, color: C.ink }}>Chain</Text></Pressable> : null}<IconBtn dark name="close" label="Close" size={38} onPress={() => navigation.goBack()} />
         </View>
       </View>
       <View style={s.sparkCenter} pointerEvents="box-none">
@@ -284,6 +291,7 @@ export function Sparks({ navigation, route }: any) {
 export { NewPost } from './Studio';
 
 const s = StyleSheet.create({
+  canvasCap: { fontSize: 30, fontWeight: '900', textAlign: 'center', letterSpacing: -0.8, textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 12, textShadowOffset: { width: 0, height: 2 } },
   logo: { fontSize: 26, fontWeight: '900', letterSpacing: -1, color: C.ink },
   addSpark: { position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, borderRadius: 12, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.bg },
   sparkRing: { width: 66, height: 66, borderRadius: 33, padding: 3 }, sparkInner: { flex: 1, borderRadius: 33, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
@@ -297,9 +305,10 @@ const s = StyleSheet.create({
   pickItem: { alignItems: 'center', padding: 4, borderRadius: 16 },
   cIn: { flex: 1, height: 40, borderRadius: 20, backgroundColor: C.bg, paddingHorizontal: 14, fontWeight: '600', color: C.ink },
   reelTop: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', alignItems: 'center' }, reelTitle: { color: '#fff', fontWeight: '900', fontSize: 24, letterSpacing: -0.6 },
-  rail: { position: 'absolute', right: 14, gap: 18, alignItems: 'center' }, railBtn: { width: 50, height: 50, borderRadius: 25, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
-  reelInfo: { position: 'absolute', left: 18, right: 90, bottom: 120 }, followBtn: { borderWidth: 1.5, borderColor: '#fff', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
+  rail: { position: 'absolute', right: 14, gap: 18, alignItems: 'center' }, railBtn: { width: 50, height: 50, borderRadius: 25, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }, railBtnS: { width: 44, height: 44, borderRadius: 22 },
+  reelInfo: { position: 'absolute', left: 18, right: 84, bottom: 120 }, followBtn: { borderWidth: 1.5, borderColor: '#fff', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   burst: { position: 'absolute', top: '38%', alignSelf: 'center' },
+  chainPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.lime, paddingHorizontal: 10, height: 30, borderRadius: 15, marginRight: 8 },
   progBg: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)', overflow: 'hidden' }, progFg: { height: 3, backgroundColor: '#fff' },
   burstSmall: { position: 'absolute', top: '35%', alignSelf: 'center' },
   replyChat: { position: 'absolute', right: 16, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(18,15,36,0.7)', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999 },

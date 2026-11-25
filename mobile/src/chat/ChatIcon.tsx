@@ -1,6 +1,7 @@
-// Chat module icon set — duotone (soft fill + stroke), distinct from the Social module's line icons.
+// Hush (chat module) icon set — duotone: stroke over an aqua-gradient fill, distinct from Glow's prism duotone.
 import React from 'react';
-import Svg, { Path, Circle, Rect } from 'react-native-svg';
+import Svg, { Path, Circle, Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
+import { AQUA } from './theme';
 export type ChatIconName = 'chats' | 'friends' | 'vibes' | 'towns' | 'me' | 'send' | 'mic' | 'clip' | 'camera' | 'reply' | 'star' | 'pin' | 'edit' | 'undo' | 'fade' | 'lock'
   | 'unlock' | 'poll' | 'forward' | 'search' | 'mute' | 'bell' | 'plus' | 'back' | 'qr' | 'wave' | 'heart' | 'shield' | 'switch' | 'eye' | 'check' | 'close' | 'clock'
   | 'folder' | 'phone' | 'video' | 'link' | 'user' | 'gear' | 'globe' | 'hash' | 'board' | 'crown' | 'key' | 'ghost' | 'moon' | 'share' | 'more' | 'spark';
@@ -56,5 +57,12 @@ const D: Record<ChatIconName, (c: string, f: string) => React.ReactNode> = {
   spark: (c, f) => <Path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z" fill={f} stroke={c} />,
 };
 export function ChatIcon({ name, size = 22, color = '#0B1F24', fill }: { name: ChatIconName; size?: number; color?: string; fill?: string }) {
-  return <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">{(D[name] ?? D.spark)(color, fill ?? color + '2E')}</Svg>;
+  const gid = 'hi' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
+  const light = /^#f|^#e|^white|^rgba\(255/i.test(color);
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+      {fill ? null : <Defs><LinearGradient id={gid} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={light ? '#FFFFFF' : AQUA[0]} stopOpacity={0.38} /><Stop offset="1" stopColor={light ? '#FFFFFF' : AQUA[1]} stopOpacity={0.12} /></LinearGradient></Defs>}
+      {(D[name] ?? D.spark)(color, fill ?? `url(#${gid})`)}
+    </Svg>
+  );
 }

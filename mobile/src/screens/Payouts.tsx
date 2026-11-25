@@ -59,7 +59,7 @@ export function ReleaseGate({ navigation, route }: any) {
           </View>
         </Card>
         <Section title="Visibility">
-          <View style={{ flexDirection: 'row', gap: 8 }}>{(['public', 'unlisted', 'supporters'] as const).map(v => <Chip key={v} icon={v === 'public' ? 'globe' : v === 'unlisted' ? 'link' : 'star'} label={v[0].toUpperCase() + v.slice(1)} active={vis === v} onPress={() => setVis(v)} />)}</View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(['public', 'unlisted', 'supporters'] as const).map(v => <Chip key={v} icon={v === 'public' ? 'globe' : v === 'unlisted' ? 'link' : 'star'} label={v[0].toUpperCase() + v.slice(1)} active={vis === v} onPress={() => setVis(v)} />)}</View>
         </Section>
         <Section title="Rights checklist">
           <Card>{items.filter(([k]) => k !== 'synthetic' || synth || true).map(([k, t]) => (

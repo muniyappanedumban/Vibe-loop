@@ -1,18 +1,20 @@
 import React from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Platform, Image } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Platform, Image, KeyboardAvoidingView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, LinearGradient as SG, Stop, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Icon, IconName } from './Icon';
+import { useConfig } from '../lib/config';
 
 export const hsl = (h: number, s = 80, l = 62) => `hsl(${h}, ${s}%, ${l}%)`;
 
 export function Screen({ children, scroll = true, pad = true, bottom = 120, style }: { children: React.ReactNode; scroll?: boolean; pad?: boolean; bottom?: number; style?: ViewStyle }) {
   const ins = useSafeAreaInsets();
   const inner = <View style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: bottom }, style]}>{children}</View>;
-  return <View style={{ flex: 1, backgroundColor: C.bg }}>{scroll ? <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{inner}</ScrollView> : inner}</View>;
+  // KeyboardAvoidingView: Android is edge-to-edge, so the keyboard would otherwise cover fields low on the page.
+  return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>{scroll ? <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{inner}</ScrollView> : inner}</KeyboardAvoidingView>;
 }
 
 export function Header({ title, sub, right, back = true }: { title: string; sub?: string; right?: React.ReactNode; back?: boolean }) {
@@ -75,7 +77,11 @@ export function Tag({ label, color = C.violet, bg = C.violetSoft }: { label: str
 export const DemoTag = () => <Tag label="DEMO DATA" color={C.inkSoft} bg="#ECE9F5" />;
 export const SyntheticTag = () => <Tag label="AI-GENERATED" color={C.pink} bg={C.pinkSoft} />;
 
-export function NotReady({ feature, why, fallback }: { feature: string; why: string; fallback?: string }) {
+/** "Not ready" notice for features that need servers not connected yet. Hidden from users unless the admin switch
+ *  features.showNotReady is on (for testers). `always` keeps real warnings/errors visible. */
+export function NotReady({ feature, why, fallback, always }: { feature: string; why: string; fallback?: string; always?: boolean }) {
+  const show = useConfig(c => (c.cfg.features as any)?.showNotReady === true);
+  if (!always && !show) return null;
   return (
     <View style={st.notReady}>
       <Icon name="flag" size={18} color={C.tangerine} />
@@ -167,7 +173,7 @@ export function Field(p: TextInputProps & { label?: string }) {
 
 export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { icon?: IconName; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; tint?: string }) {
   const inner = (<>
-      {icon ? <View style={[st.rowIcon, { backgroundColor: tint + '1A' }]}><Icon name={icon} size={19} color={tint} /></View> : null}
+      {icon ? <View style={[st.rowIcon, { backgroundColor: tint + '14', borderColor: tint + '2E' }]}><Icon name={icon} size={20} color={tint} /></View> : null}
       <View style={{ flex: 1 }}>
         <Text style={{ fontWeight: '700', fontSize: 15, color: C.ink }}>{title}</Text>
         {sub ? <Text style={[T.small, { marginTop: 2 }]} numberOfLines={2}>{sub}</Text> : null}
@@ -203,6 +209,6 @@ const st = StyleSheet.create({
   notReady: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: R.md, backgroundColor: '#FFF4EA', borderWidth: 1, borderColor: '#FFDDBE', marginVertical: S.sm },
   input: { height: 52, borderRadius: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, fontSize: 15, color: C.ink, fontWeight: '600' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  rowIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  rowIcon: { width: 42, height: 42, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   toast: { position: 'absolute', left: 20, right: 20, bottom: 110, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 18, zIndex: 99 },
 });

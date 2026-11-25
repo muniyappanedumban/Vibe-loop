@@ -136,6 +136,9 @@ def purge_loop(stop: threading.Event, every_sec: int = 3600):
         try:
             n = purge_due(db)
             if n: log.warning("erased %d accounts past their deletion date", n)
+            from .routes_chat import purge_moods
+            m = purge_moods(db)
+            if m: log.info("purged %d expired Moods", m)
         except Exception: log.exception("purge loop failed"); db.rollback()
         finally: db.close()
 

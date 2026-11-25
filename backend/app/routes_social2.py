@@ -1,0 +1,218 @@
+"""Social v2: comment edit/pin, Mood viewers + reactions, notification delete + paging, Hood (town) kick/ban."""
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import select, delete, func
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .security import current_user, audit
+from .v2common import user_json
+
+router = APIRouter()
+
+# ---------- Comments v2 ----------
+class CommentEdit(BaseModel): text: str = Field(min_length=1, max_length=1000)
+
+@router.patch("/comments/{cid}")
+def edit_comment(cid: str, b: CommentEdit, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_feed import comment_json
+    c = db.get(M.Comment, cid)
+    if not c: raise HTTPException(404, "Comment not found")
+    if c.by != u.id: raise HTTPException(403, "Only the author can edit a comment")
+    text = b.text.strip()
+    if not text: raise HTTPException(400, "Comment can't be empty")
+    c.text, c.edited_at = text, M.now_ms(); db.commit(); return comment_json(db, c, u)
+
+@router.post("/comments/{cid}/pin")
+def pin_comment(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Post author pins one comment to the top (pinning another replaces it; pinning the same one again unpins)."""
+    from .routes_feed import comment_json
+    c = db.get(M.Comment, cid); p = db.get(M.Post, c.post_id) if c else None
+    if not c or not p or c.held: raise HTTPException(404, "Comment not found")
+    if p.author_id != u.id: raise HTTPException(403, "Only the post's author can pin comments")
+    was = bool(c.pinned)
+    for other in db.scalars(select(M.Comment).where(M.Comment.post_id == p.id, M.Comment.pinned == True)): other.pinned = False  # noqa: E712
+    c.pinned = not was; db.commit(); return comment_json(db, c, u)
+
+# ---------- Mood viewers + reactions ----------
+def _visible_status(db: Session, sid: str, u: M.User) -> M.Status:
+    from .routes_chat import status_visible, mood_ttl
+    s = db.get(M.Status, sid)
+    if not s or s.at <= M.now_ms() - mood_ttl(db, u) or not status_visible(db, s, u): raise HTTPException(404, "Vibe not found")
+    return s
+
+class ViewIn(BaseModel): moji: int | None = Field(default=None, ge=1, le=1000)
+
+@router.post("/status/{sid}/view")
+def view_status(sid: str, b: ViewIn | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Record that I saw this Mood; with `moji`, also react (sending it again with another moji replaces the reaction)."""
+    s = _visible_status(db, sid, u)
+    if s.user_id == u.id: return {"ok": True}
+    v = db.get(M.StatusView, (s.id, u.id))
+    if not v: v = M.StatusView(status_id=s.id, viewer_id=u.id, at=M.now_ms()); db.add(v)
+    if b and b.moji is not None:
+        v.moji = b.moji
+        from .v2common import chat_notice
+        chat_notice(db, s.user_id, "status", f"{u.name} reacted to your Mood", "", "Vibes", {"id": s.id})
+    db.commit(); return {"ok": True, "moji": v.moji}
+
+@router.get("/status/{sid}/viewers")
+def status_viewers(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    s = db.get(M.Status, sid)
+    if not s or s.user_id != u.id: raise HTTPException(404, "Vibe not found")
+    rows = db.scalars(select(M.StatusView).where(M.StatusView.status_id == s.id).order_by(M.StatusView.at.desc()).limit(500)).all()
+    users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({r.viewer_id for r in rows})))} if rows else {}
+    return {"count": len(rows), "reactions": sum(1 for r in rows if r.moji),
+            "items": [{"user": user_json(users[r.viewer_id]), "at": r.at, "moji": r.moji} for r in rows if r.viewer_id in users]}
+
+# ---------- Notifications v2 ----------
+def _notice_json(n: M.Notice) -> dict:
+    return {"id": n.id, "module": n.module or "social", "kind": n.kind, "title": n.title, "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": n.params}
+
+@router.get("/notices")
+def list_notices(before: int | None = Query(None, ge=0), kind: str | None = Query(None, max_length=20), limit: int = Query(30, ge=1, le=100),
+                 u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Keyset paging: pass the last item's `at` as `before` to get the next page."""
+    q = select(M.Notice).where(M.Notice.user_id == u.id)
+    if kind == "unread": q = q.where(M.Notice.read == False)  # noqa: E712
+    elif kind: q = q.where(M.Notice.kind == kind)
+    if before is not None: q = q.where(M.Notice.at < before)
+    rows = db.scalars(q.order_by(M.Notice.at.desc()).limit(limit + 1)).all()
+    return {"items": [_notice_json(n) for n in rows[:limit]], "nextBefore": rows[limit - 1].at if len(rows) > limit else None}
+
+@router.delete("/notices/{nid}")
+def delete_notice(nid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    n = db.get(M.Notice, nid)
+    if not n or n.user_id != u.id: raise HTTPException(404, "Not found")
+    db.delete(n); db.commit(); return {"ok": True}
+
+@router.delete("/notices")
+def clear_read_notices(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    n = db.execute(delete(M.Notice).where(M.Notice.user_id == u.id, M.Notice.read == True)).rowcount  # noqa: E712
+    db.commit(); return {"deleted": n}
+
+# ---------- Hoods: kick / ban ----------
+RANK = {"member": 0, "moderator": 1, "admin": 2, "owner": 3}
+class BanIn(BaseModel): reason: str = Field(default="", max_length=200)
+
+def _moderate(db: Session, tid: str, uid: str, u: M.User):
+    from .routes_chat import get_town
+    t, mem = get_town(db, tid, u)
+    if not mem or RANK.get(mem.role, 0) < 1: raise HTTPException(403, "Only Hood moderators, admins and the owner can do this")
+    if uid == u.id: raise HTTPException(409, "You can't remove yourself — use Leave")
+    target = db.get(M.TownMember, (t.id, uid))
+    if target and RANK.get(target.role, 0) >= RANK[mem.role]: raise HTTPException(403, "You can only remove members ranked below you")
+    return t, target
+
+@router.post("/towns/{tid}/members/{uid}/kick")
+def kick(tid: str, uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    t, target = _moderate(db, tid, uid, u)
+    if not target: raise HTTPException(404, "Not a member")
+    db.delete(target); audit(db, u.handle, "town.kick", f"{t.id} {uid}"); db.commit(); return {"ok": True}
+
+@router.post("/towns/{tid}/members/{uid}/ban")
+def ban(tid: str, uid: str, b: BanIn | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    t, target = _moderate(db, tid, uid, u)
+    if not db.get(M.User, uid): raise HTTPException(404, "Unknown user")
+    if target: db.delete(target)
+    if not db.get(M.TownBan, (t.id, uid)): db.add(M.TownBan(town_id=t.id, user_id=uid, by=u.id, reason=(b.reason if b else "")))
+    audit(db, u.handle, "town.ban", f"{t.id} {uid}"); db.commit(); return {"ok": True}
+
+@router.delete("/towns/{tid}/bans/{uid}")
+def unban(tid: str, uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    t, _ = _moderate(db, tid, uid, u)
+    row = db.get(M.TownBan, (t.id, uid))
+    if not row: raise HTTPException(404, "Not banned")
+    db.delete(row); audit(db, u.handle, "town.unban", f"{t.id} {uid}"); db.commit(); return {"ok": True}
+
+@router.get("/towns/{tid}/bans")
+def list_bans(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_chat import get_town
+    t, mem = get_town(db, tid, u)
+    if not mem or RANK.get(mem.role, 0) < 1: raise HTTPException(403, "Moderators only")
+    rows = db.scalars(select(M.TownBan).where(M.TownBan.town_id == t.id).order_by(M.TownBan.at.desc())).all()
+    users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({r.user_id for r in rows})))} if rows else {}
+    return [{"user": user_json(users[r.user_id]), "reason": r.reason, "at": r.at} for r in rows if r.user_id in users]
+
+@router.get("/towns/{tid}/members")
+def list_members(tid: str, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Members of a Hood, highest role first (members only)."""
+    from sqlalchemy import case, func
+    from .routes_chat import get_town
+    t, mem = get_town(db, tid, u)
+    if not mem: raise HTTPException(403, "Join this Hood to see its members")
+    rank = case({"owner": 0, "admin": 1, "moderator": 2}, value=M.TownMember.role, else_=3)
+    rows = db.scalars(select(M.TownMember).where(M.TownMember.town_id == t.id).order_by(rank, M.TownMember.at).offset(offset).limit(limit + 1)).all()
+    users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({r.user_id for r in rows})))} if rows else {}
+    total = db.scalar(select(func.count()).select_from(M.TownMember).where(M.TownMember.town_id == t.id))
+    return {"total": total, "items": [{"user": user_json(users[r.user_id]), "role": r.role, "at": r.at, "me": r.user_id == u.id} for r in rows[:limit] if r.user_id in users],
+            "nextOffset": offset + limit if len(rows) > limit else None}
+
+# ---------- Signature features (each behind an admin switch) ----------
+def _on(db: Session, u: M.User, key: str):
+    from .realtime import feature
+    if not feature(db, u, key): raise HTTPException(403, "This feature is switched off")
+
+# Echo — 10-second voice reactions on posts
+ECHO_MAX_SEC = 10
+class EchoIn(BaseModel):
+    url: str = Field(min_length=3, max_length=200); durationSec: int = Field(ge=1, le=60)
+
+def _echo_json(db: Session, e: M.Echo, me: M.User) -> dict:
+    by = db.get(M.User, e.by)
+    return {"id": e.id, "postId": e.post_id, "user": user_json(by) if by else None, "url": e.url, "durationSec": e.duration_sec, "at": e.at, "mine": e.by == me.id}
+
+@router.post("/posts/{pid}/echoes")
+def add_echo(pid: str, b: EchoIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_feed import viewable_post
+    _on(db, u, "echoes"); p = viewable_post(db, pid, u)
+    mf = db.get(M.MediaFile, b.url.split("/")[-1].split(".")[0])
+    if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the voice clip first")
+    if mf.kind != "audio": raise HTTPException(400, "An Echo must be an audio clip")
+    dur = mf.duration_sec or b.durationSec
+    if dur > ECHO_MAX_SEC + 0.5: raise HTTPException(400, f"Echoes are up to {ECHO_MAX_SEC} seconds")
+    if db.scalar(select(func.count()).select_from(M.Echo).where(M.Echo.post_id == p.id, M.Echo.by == u.id)) >= 3: raise HTTPException(429, "Up to 3 Echoes per post")
+    e = M.Echo(post_id=p.id, by=u.id, url=b.url, duration_sec=int(round(dur))); db.add(e)
+    if p.author_id != u.id: db.add(M.Notice(user_id=p.author_id, kind="reaction", title=f"{u.name} left an Echo on your Drop", body="10-second voice reaction", route="Comments", params={"id": p.id}))
+    db.commit(); return _echo_json(db, e, u)
+
+@router.get("/posts/{pid}/echoes")
+def list_echoes(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_feed import viewable_post, blocked_ids
+    _on(db, u, "echoes"); p = viewable_post(db, pid, u); blocked = blocked_ids(db, u)
+    rows = [e for e in db.scalars(select(M.Echo).where(M.Echo.post_id == p.id).order_by(M.Echo.at.desc()).limit(100)) if e.by not in blocked]
+    return [_echo_json(db, e, u) for e in rows]
+
+@router.delete("/echoes/{eid}")
+def delete_echo(eid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    e = db.get(M.Echo, eid); p = db.get(M.Post, e.post_id) if e else None
+    if not e or not p: raise HTTPException(404, "Echo not found")
+    if u.id not in (e.by, p.author_id): raise HTTPException(403, "Only the speaker or the post's author can delete this")
+    db.delete(e); db.commit(); return {"ok": True}
+
+# Mood Ring — each person's live Mood as a ring colour on their avatar
+@router.get("/moods/rings")
+def mood_rings(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """{userId: {bg, moji, at}} for the newest active Mood of each person whose Moods I can see."""
+    _on(db, u, "moodRing")
+    from .routes_chat import list_status
+    out: dict = {}
+    for s in list_status(limit=100, u=u, db=db):
+        uid = u.id if s["by"] == "me" else s["by"]
+        if uid and uid not in out: out[uid] = {"bg": s.get("bg"), "moji": s.get("moji"), "kind": s.get("kind"), "at": s.get("at")}
+    return out
+
+# Feed Dial — the user tunes their own For You: friends <-> discover, calm <-> hype
+class DialIn(BaseModel):
+    friends: float = Field(ge=0, le=1); hype: float = Field(ge=0, le=1)
+
+@router.get("/me/feed-dial")
+def get_dial(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u, "feedDial"); d = (u.social or {}).get("feedDial") or {}
+    return {"friends": d.get("friends", 0.5), "hype": d.get("hype", 0.5)}
+
+@router.put("/me/feed-dial")
+def put_dial(b: DialIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u, "feedDial")
+    u.social = {**(u.social or {}), "feedDial": {"friends": round(b.friends, 2), "hype": round(b.hype, 2)}}; db.commit()
+    return {"friends": round(b.friends, 2), "hype": round(b.hype, 2)}

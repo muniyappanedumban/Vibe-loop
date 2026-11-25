@@ -16,7 +16,7 @@ import { ago, money, DAY } from '../lib/util';
 import { online } from '../lib/api';
 import { switchModule } from '../components/ModuleSwitch';
 import { useMoney } from './Money2';
-import { useConfig } from '../lib/config';
+import { useConfig, useFeature } from '../lib/config';
 import { Media } from '../components/Lens';
 import { mediaUri } from './Studio';
 import { useChat } from '../chat/useChat';
@@ -39,7 +39,7 @@ function SignButton({ title, onSigned, disabled }: { title: string; onSigned: ()
 
 export function Profile({ navigation }: any) {
   const st = useStore(); const so = useSocial(); const moneyOn = useMoney(); const prof = useChat(s => s.profile); const base = useSess(s => s.apiUrl); const screensCfg = useConfig(s => s.cfg.screens); const scr = (k: string) => screensCfg[k] !== false; const feats = useConfig(s => s.cfg.features);
-  const released = st.loops.filter(l => l.status === 'released').length;
+  const released = st.loops.filter(l => l.status === 'released').length; const personasOn = useFeature('personas');
   // Signed in: the Drops grid + counts come from the server (/users/me/posts), not the local feed cache.
   const [srv, setSrv] = useState<{ items: any[]; user: any } | null>(null);
   useFocusEffect(React.useCallback(() => { if (online()) call<any>('GET', '/users/me/posts').then(setSrv).catch(() => {}); }, [so.posts.length]));
@@ -71,11 +71,12 @@ export function Profile({ navigation }: any) {
           {moneyOn && feats.store ? <Chip icon="shop" label="My Stash" onPress={() => navigation.navigate('Stash')} /> : null}</View> : null}
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
           <Btn small title="Edit profile" kind="ink" style={{ flex: 1 }} onPress={() => navigation.navigate('EditProfile')} />
+          {personasOn && online() ? <IconBtn name="users" label="Personas" onPress={() => navigation.navigate('Personas')} /> : null}
           <Btn small title="New Moment" icon="plus" style={{ flex: 1 }} onPress={() => navigation.navigate('NewPost')} />
         </View>
         <Section title="Forever Sparks">
-          <View style={{ flexDirection: 'row', gap: 14 }}>{['Chai eps', 'BTS', 'Fans', 'Travel'].map((h, i) => (
-            <Pressable key={h} style={{ alignItems: 'center' }} onPress={() => navigation.navigate('Sparks', { start: i })}><View style={s.hl}><VibeMoji id={[42, 118, 203, 311][i]} size={40} /></View><Text style={{ fontSize: 11, fontWeight: '700', marginTop: 4 }}>{h}</Text></Pressable>))}</View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{['Chai eps', 'BTS', 'Fans', 'Travel'].map((h, i) => (
+            <Pressable key={h} style={{ alignItems: 'center', flex: 1, maxWidth: 84 }} onPress={() => navigation.navigate('Sparks', { start: i })}><View style={s.hl}><VibeMoji id={[42, 118, 203, 311][i]} size={40} /></View><Text style={{ fontSize: 11, fontWeight: '700', marginTop: 4 }}>{h}</Text></Pressable>))}</View>
         </Section>
         <Section title={`Drops · ${dropCount}`}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{grid.map(p => (

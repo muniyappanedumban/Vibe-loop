@@ -1,7 +1,8 @@
-// Original VibeLoop icon set — hand-drawn SVG paths, rounded 2px strokes on a 24 grid.
+// Original VibeLoop "Glow" icon set — hand-drawn SVG paths on a 24 grid, rendered duotone:
+// a crisp rounded stroke over a soft prism-gradient fill, so every icon carries the Glow module's signature light.
 import React from 'react';
-import Svg, { Path, Circle, Rect } from 'react-native-svg';
-import { C } from '../theme/tokens';
+import Svg, { Path, Circle, Rect, G, Defs, LinearGradient, Stop } from 'react-native-svg';
+import { C, PRISM } from '../theme/tokens';
 
 export type IconName =
   | 'home' | 'loops' | 'plus' | 'library' | 'user' | 'bell' | 'search' | 'back' | 'chevron'
@@ -80,10 +81,19 @@ const P: Record<IconName, (c: string) => React.ReactNode> = {
   more: c => <><Circle cx="6" cy="12" r="1.3" stroke={c} /><Circle cx="12" cy="12" r="1.3" stroke={c} /><Circle cx="18" cy="12" r="1.3" stroke={c} /></>,
 };
 
-export function Icon({ name, size = 22, color = C.ink, stroke = 2 }: { name: IconName; size?: number; color?: string; stroke?: number }) {
+// Open line shapes (arrows, ticks, arcs) stay pure stroke: a fill would draw stray wedges inside them.
+const LINE_ONLY = new Set<IconName>(['check', 'back', 'chevron', 'undo', 'redo', 'link', 'fingerprint', 'trash', 'download', 'live', 'plus', 'close', 'pause', 'hash', 'chart', 'wave', 'wand', 'text', 'scissors', 'more', 'graph']);
+const isLight = (c: string) => /^#f|^#e|^white|^rgba\(255/i.test(c);
+
+export function Icon({ name, size = 22, color = C.ink, stroke = 2, duo = true }: { name: IconName; size?: number; color?: string; stroke?: number; duo?: boolean }) {
+  const gid = 'gi' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
+  const fill = duo && !LINE_ONLY.has(name);
+  // On dark surfaces (white strokes) the glow is a white haze; on light surfaces it is the brand prism.
+  const [a, b] = isLight(color) ? ['#FFFFFF', '#FFFFFF'] : [PRISM[0], PRISM[2]];
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">
-      {(P[name] ?? P.spark)(color)}
+      {fill ? <Defs><LinearGradient id={gid} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={a} stopOpacity={0.34} /><Stop offset="1" stopColor={b} stopOpacity={0.12} /></LinearGradient></Defs> : null}
+      <G fill={fill ? `url(#${gid})` : 'none'}>{(P[name] ?? P.spark)(color)}</G>
     </Svg>
   );
 }

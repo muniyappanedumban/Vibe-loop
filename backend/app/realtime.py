@@ -252,6 +252,9 @@ def handle(uid: str, msg: dict) -> dict | None:
         if t.startswith("call."):
             from . import calls
             return calls.handle(db, u, t, msg)
+        if t.startswith("party."):
+            from .routes_signature import handle_party
+            return handle_party(db, u, t, msg)
         return err("unknown", f"Unknown frame type {t}", t)
     finally: db.close()
 

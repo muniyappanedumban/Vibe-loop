@@ -5,10 +5,10 @@ import QRCode from 'react-native-qrcode-svg';
 import { CC, AQUA } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { BubbleMoji } from '../BubbleMojiView';
-import { BUBBLEMOJI, BUBBLE_CATEGORIES } from '../bubblemoji';
+import { BUBBLEMOJI, BUBBLE_CATEGORIES, CHAT_REACTIONS } from '../bubblemoji';
 import { CScreen, CTop, CHeader, CIconBtn, CAvatar, CCard, CBtn, CChip, CRow, CInput, CToggle, CNotReady, useCToast, ct, when, hue } from '../ui';
 import { useChat, chat, Status } from '../useChat';
-import { useSession, online } from '../../lib/api';
+import { useSession, online, call } from '../../lib/api';
 import { useT, useFeature, useLimit } from '../../lib/config';
 import { useOutbox } from '../../lib/outbox';
 import { pickMedia, PickedMedia, MoodThumb, MoodVideo, absUrl } from '../media';
@@ -120,7 +120,7 @@ export function StatusCompose({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="New Mood" sub={`${statusH} hours · you choose who sees it`} />
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}><CChip label="Text Mood" icon="edit" active={kind === 'text'} onPress={() => setKind('text')} /><CChip label="Emoji Mood" icon="spark" active={kind === 'mood'} onPress={() => setKind('mood')} />{mediaOn ? <CChip label="Photo / Video" icon="camera" active={kind === 'photo' || kind === 'video'} onPress={() => (file ? setKind(file.kind === 'video' ? 'video' : 'photo') : pick('gallery'))} /> : null}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}><CChip label="Text Mood" icon="edit" active={kind === 'text'} onPress={() => setKind('text')} /><CChip label="Emoji Mood" icon="spark" active={kind === 'mood'} onPress={() => setKind('mood')} />{mediaOn ? <CChip label="Photo / Video" icon="camera" active={kind === 'photo' || kind === 'video'} onPress={() => (file ? setKind(file.kind === 'video' ? 'video' : 'photo') : pick('gallery'))} /> : null}</View>
       {(kind === 'photo' || kind === 'video') ? (<>
         <View style={[s.preview, { backgroundColor: '#000', padding: 0, overflow: 'hidden' }]}>{file ? (file.kind === 'image' ? <Image source={{ uri: file.uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <MoodVideo uri={file.uri} h={240} />) : <Text style={{ color: '#fff', fontWeight: '800' }}>Pick a photo or video</Text>}</View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 12 }}>
@@ -138,7 +138,7 @@ export function StatusCompose({ navigation }: any) {
       </>)}
       </>)}
       <Text style={[ct.tiny, { marginBottom: 8 }]}>WHO CAN SEE IT</Text>
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>{[['close', 'Inner Circle', 'shield'], ['friends', 'Friends', 'friends'], ['public', 'Everyone', 'globe']].map(([k, l, i]) => <CChip key={k} label={l} icon={i as any} active={aud === k} onPress={() => setAud(k)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>{[['close', 'Inner Circle', 'shield'], ['friends', 'Friends', 'friends'], ['public', 'Everyone', 'globe']].map(([k, l, i]) => <CChip key={k} label={l} icon={i as any} active={aud === k} onPress={() => setAud(k)} />)}</View>
       <CBtn title="Share Mood" icon="send" onPress={() => { if (kind === 'text' && !text.trim()) return show('Write something first', true); const media = kind === 'photo' || kind === 'video'; if (media && !file) return show('Pick a photo or video first', true); chat.postStatus({ kind, text: text.trim(), moji: kind === 'mood' ? moji : undefined, bg, audience: aud }, media && file ? { uri: file.uri, name: file.name, mime: file.mime, size: file.size } : undefined).then(() => { show(`Mood shared for ${statusH}h`); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, true)); }} />
     </CScreen>{toast}</View>
   );
@@ -146,16 +146,32 @@ export function StatusCompose({ navigation }: any) {
 export function StatusView({ navigation, route }: any) {
   useEffect(() => { chat.ensure(); }, []);
   const st = useChat(); const v = st.statuses.find(x => x.id === route?.params?.id); const [r, setR] = useState(''); const [full, setFull] = useState(false); const { toast, show } = useCToast();
+  // Story-style playback: progress bar, hold anywhere to pause, auto-advance to this person's next Mood.
+  const [pct, setPct] = useState(0); const [paused, setPaused] = useState(false); const [reacted, setReacted] = useState<number | null>(null);
+  const [viewers, setViewers] = useState<{ count: number; reactions: number; items: any[] } | null>(null); const [showViewers, setShowViewers] = useState(false);
+  const isVideo = v?.media?.kind === 'video'; const mineV = !!v && typeof v.by === 'string';
+  useEffect(() => { setPct(0); setReacted(null); if (!v) return;
+    if (mineV) call<any>('GET', `/status/${v.id}/viewers`).then(setViewers).catch(() => {}); else call('POST', `/status/${v.id}/view`).catch(() => {}); }, [v?.id]);
+  useEffect(() => { if (!v || paused || isVideo || showViewers || r) return; const t = setInterval(() => setPct(x => Math.min(1, x + 0.1 / 6)), 100); return () => clearInterval(t); }, [v?.id, paused, isVideo, showViewers, r]);
+  useEffect(() => { if (pct < 1 || !v) return; const same = st.statuses.filter(x => JSON.stringify(x.by) === JSON.stringify(v.by)); const i = same.findIndex(x => x.id === v.id);
+    if (same[i + 1]) navigation.setParams({ id: same[i + 1].id }); else navigation.goBack(); }, [pct]);
   if (!v) return <CScreen><CHeader title="Vibe" /><Text style={ct.small}>This Mood has expired.</Text></CScreen>;
-  const mine = typeof v.by === 'string'; const by = mine ? { name: 'You', hue: 180 } : (v.by as any);
+  const mine = mineV; const by = mine ? { name: 'You', hue: 180 } : (v.by as any);
+  const react = (m: number) => call('POST', `/status/${v.id}/view`, { moji: m }).then(() => { setReacted(m); show('Reaction sent'); }).catch(e => show(e.message, true));
   return (
     <View style={{ flex: 1, backgroundColor: v.media ? '#000' : v.bg ?? CC.teal }}>
       <CScreen>
+        {!isVideo ? <View style={{ height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.3)', marginBottom: 10, overflow: 'hidden' }} accessibilityLabel={paused ? 'Paused' : 'Playing'}><View style={{ width: `${pct * 100}%`, height: 3, backgroundColor: '#fff' }} /></View> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><CIconBtn name="back" label="Back" onPress={() => navigation.goBack()} /><CAvatar name={by.name} h={by.hue} size={38} /><View style={{ flex: 1 }}><Text style={[ct.h3, { color: '#fff' }]}>{by.name}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, fontWeight: '700' }}>{when(v.at)} · {v.audience}</Text></View></View>
-        <View style={{ alignItems: 'center', justifyContent: 'center', minHeight: 420 }}>{v.media ? (<View style={{ width: '100%' }}>
+        <Pressable onPressIn={() => setPaused(true)} onPressOut={() => setPaused(false)} delayLongPress={200} accessibilityHint="Hold to pause" style={{ alignItems: 'center', justifyContent: 'center', minHeight: 420 }}>{v.media ? (<View style={{ width: '100%' }}>
           {v.media.kind === 'image' ? <Pressable onPress={() => setFull(!full)} accessibilityLabel="Photo Mood"><Image source={{ uri: absUrl(v.media.url) }} style={{ width: '100%', height: full ? 560 : 440, borderRadius: 22 }} resizeMode="contain" /></Pressable> : <MoodVideo uri={v.media.url} h={440} />}
           {v.text ? <Text style={{ color: '#fff', fontWeight: '800', fontSize: 18, textAlign: 'center', marginTop: 10 }}>{v.text}</Text> : null}
-        </View>) : v.kind === 'mood' && v.moji ? <BubbleMoji id={v.moji} size={180} /> : <Text style={{ color: '#fff', fontWeight: '900', fontSize: 30, textAlign: 'center' }}>{v.text}</Text>}</View>
+        </View>) : v.kind === 'mood' && v.moji ? <BubbleMoji id={v.moji} size={180} /> : <Text style={{ color: '#fff', fontWeight: '900', fontSize: 30, textAlign: 'center' }}>{v.text}</Text>}</Pressable>
+        {mine && viewers ? <Pressable onPress={() => setShowViewers(!showViewers)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }} accessibilityRole="button" accessibilityLabel="Viewers">
+          <ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '800' }}>{viewers.count} viewed · {viewers.reactions} reacted</Text></Pressable> : null}
+        {mine && showViewers && viewers ? <CCard style={{ marginBottom: 10 }}>{viewers.items.length ? viewers.items.map((x, i) => <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
+          <CAvatar name={x.user.name} h={x.user.hue ?? 190} size={30} /><Text style={[ct.h3, { flex: 1, fontSize: 14 }]} numberOfLines={1}>{x.user.name}</Text>{x.moji ? <BubbleMoji id={x.moji} size={26} /> : null}<Text style={ct.small}>{when(x.at)}</Text></View>) : <Text style={ct.small}>No views yet.</Text>}</CCard> : null}
+        {!mine ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }}>{CHAT_REACTIONS.map(m => <Pressable key={m} onPress={() => react(m)} accessibilityLabel={`React ${m}`} style={{ padding: 4, borderRadius: 14, backgroundColor: reacted === m ? 'rgba(255,255,255,.3)' : 'transparent' }}><BubbleMoji id={m} size={34} /></Pressable>)}</View> : null}
         {mine ? <CBtn kind="ghost" title="Delete Mood" icon="close" onPress={() => chat.deleteStatus(v.id).then(() => navigation.goBack()).catch(e => show(e.message, true))} />
           : <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><CInput placeholder={`Reply privately to ${by.name.split(' ')[0]}`} value={r} onChangeText={setR} /></View><CBtn title="Send" icon="send" onPress={() => r.trim() && chat.replyStatus(v.id, r.trim()).then(() => { setR(''); show('Reply sent to chat'); }).catch(e => show(e.message, true))} /></View>}
       </CScreen>{toast}
@@ -230,8 +246,38 @@ export function TownRoom({ route }: any) {
           <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><CInput placeholder="New topic room name" value={newCh} onChangeText={setNewCh} /></View><CBtn small title="Add room" kind="ink" style={{ height: 50 }} onPress={() => newCh.trim() && chat.townChannel(id, newCh.trim()).then(() => setNewCh('')).catch(e => show(e.message, true))} /></View>
         </CCard>) : null}
       {t.role && t.role !== 'owner' ? <CBtn kind="ghost" title="Leave Hood" icon="close" style={{ marginTop: 12 }} onPress={() => chat.leaveTown(id).then(() => show('Left town')).catch(e => show(e.message, true))} /> : null}
-      <CNotReady what="Voice Lounge & Live Lounge" why="Real-time audio/video rooms need a media server." />
+      {t.role ? <HoodMembers tid={id} myRole={t.role} show={show} /> : null}
     </CScreen>{toast}</View>
+  );
+}
+const RANK: Record<string, number> = { member: 0, moderator: 1, admin: 2, owner: 3 };
+/** Hood member list with moderation: mods+ can remove or ban anyone ranked below them; the owner sets roles. */
+function HoodMembers({ tid, myRole, show }: { tid: string; myRole: string; show: (m: string, err?: boolean) => void }) {
+  const [open, setOpen] = useState(false); const [data, setData] = useState<{ total: number; items: any[]; nextOffset: number | null } | null>(null);
+  const load = (offset = 0) => call<any>('GET', `/towns/${tid}/members?offset=${offset}`).then(r => setData(d => (offset && d ? { ...r, items: [...d.items, ...r.items] } : r))).catch(e => show(e.message, true));
+  useEffect(() => { if (open && !data) load(); }, [open]);
+  const mine = RANK[myRole] ?? 0;
+  const act = (path: string, body: any, ok: string) => call('POST', path, body).then(() => { show(ok); load(); chat.town(tid).catch(() => {}); }).catch(e => show(e.message, true));
+  return (
+    <CCard style={{ marginTop: 14 }}>
+      <Pressable onPress={() => setOpen(!open)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityRole="button">
+        <ChatIcon name="friends" size={20} color={CC.teal} /><Text style={[ct.h3, { flex: 1 }]}>Members{data ? ` · ${data.total}` : ''}</Text><ChatIcon name={open ? 'close' : 'plus'} size={16} color={CC.inkSoft} />
+      </Pressable>
+      {open && data ? data.items.map(m => { const can = !m.me && mine >= 1 && (RANK[m.role] ?? 0) < mine; return (
+        <View key={m.user.id} style={{ paddingVertical: 8, borderTopWidth: 1, borderTopColor: CC.line, marginTop: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <CAvatar name={m.user.name} h={m.user.hue ?? 190} size={34} />
+            <View style={{ flex: 1 }}><Text style={[ct.h3, { fontSize: 14 }]} numberOfLines={1}>{m.user.name}{m.me ? ' (you)' : ''}</Text><Text style={ct.small}>{m.user.handle} · {m.role}</Text></View>
+            {m.role === 'owner' ? <ChatIcon name="crown" size={16} color="#C98A00" /> : null}
+          </View>
+          {can ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+            {myRole === 'owner' ? (['member', 'moderator', 'admin'] as const).filter(r => r !== m.role).map(r => <CChip key={r} label={`Make ${r}`} onPress={() => call('PATCH', `/towns/${tid}/members/${m.user.id}`, { role: r }).then(() => { show(`Now ${r}`); load(); }).catch(e => show(e.message, true))} />) : null}
+            <CChip icon="close" label="Remove" onPress={() => act(`/towns/${tid}/members/${m.user.id}/kick`, {}, 'Removed from the Hood')} />
+            <CChip icon="shield" label="Ban" onPress={() => act(`/towns/${tid}/members/${m.user.id}/ban`, { reason: 'Banned by moderators' }, 'Banned — they can’t rejoin')} />
+          </View> : null}
+        </View>); }) : null}
+      {open && data?.nextOffset ? <CBtn small kind="ghost" title="More members" style={{ marginTop: 8 }} onPress={() => load(data.nextOffset!)} /> : null}
+    </CCard>
   );
 }
 const s = StyleSheet.create({

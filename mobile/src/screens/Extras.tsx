@@ -11,19 +11,21 @@ import { useSocial, creator, CREATORS, compact } from '../store/useSocial';
 import { useStore } from '../store/useStore';
 import { useSession } from '../lib/api';
 import { signOut, refresh } from '../lib/sync';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function Emoji({ route }: any) {
+  const ins = useSafeAreaInsets();
   const st = useSocial(); const [cat, setCat] = useState('All'); const [q, setQ] = useState(route?.params?.q ?? ''); const [sel, setSel] = useState<number | null>(null);
   const list = useMemo(() => VIBEMOJI.filter(m => (cat === 'All' || m.category === cat || (cat === 'My Pack' && st.reactionPack.includes(m.id))) && m.name.toLowerCase().includes(q.toLowerCase())), [cat, q, st.reactionPack]);
   const m = sel ? VIBEMOJI[sel - 1] : null;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <FlatList data={list} numColumns={5} keyExtractor={x => String(x.id)} initialNumToRender={60} columnWrapperStyle={{ gap: 8, paddingHorizontal: 20 }} contentContainerStyle={{ gap: 8, paddingBottom: 160 }}
-        ListHeaderComponent={<View style={{ paddingHorizontal: 20, paddingTop: 50 }}>
+        ListHeaderComponent={<View style={{ paddingHorizontal: 20, paddingTop: ins.top + 8 }}>
           <Header title="VibeMoji" sub={`1000 original emoji · ${list.length} shown`} />
           <LinearGradient colors={['#1E1E27', '#120F24']} style={s.packHero}>
             <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>Reaction set</Text>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>{REACTIONS.map(r => <View key={r.key} style={{ alignItems: 'center', width: 52 }}><VibeMoji id={r.id} size={44} /><Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 9, fontWeight: '700', textAlign: 'center', marginTop: 4 }}>{r.label}</Text></View>)}</View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 12 }}>{REACTIONS.map(r => <View key={r.key} style={{ alignItems: 'center', width: '33.33%' }}><VibeMoji id={r.id} size={40} /><Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 9, fontWeight: '700', textAlign: 'center', marginTop: 4 }}>{r.label}</Text></View>)}</View>
           </LinearGradient>
           <View style={s.search}><Icon name="search" size={18} color={C.inkSoft} /><TextInput value={q} onChangeText={setQ} placeholder="Search 1000 VibeMoji" placeholderTextColor="#A6A2BC" style={{ flex: 1, fontWeight: '600', fontSize: 15, color: C.ink }} /></View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 14 }}>{['All', 'My Pack', ...VIBEMOJI_CATEGORIES].map(c => <Chip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>

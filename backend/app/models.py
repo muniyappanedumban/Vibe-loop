@@ -130,6 +130,7 @@ class Post(Base):
     seed_reactions: Mapped[dict] = mapped_column(JSON, default=dict)  # demo baseline counts, labelled demo in UI
     # creation studio: uploaded media, lens overlay, location tag, #tags/@mentions, collab partner, sound tag, audience
     media_url: Mapped[str | None] = mapped_column(String(200), nullable=True); lens: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    canvas: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # Canvas post layers: {audio:{url,durationSec,title}, caption:{text,color,y}}
     lat: Mapped[float | None] = mapped_column(Float, nullable=True); lng: Mapped[float | None] = mapped_column(Float, nullable=True)
     tags: Mapped[list] = mapped_column(JSON, default=list); collab: Mapped[str | None] = mapped_column(String(60), nullable=True)
     sound: Mapped[str | None] = mapped_column(String(80), nullable=True); audience: Mapped[str] = mapped_column(String(12), default="public")
@@ -152,6 +153,7 @@ class Comment(Base):
     post_id: Mapped[str] = mapped_column(ForeignKey("posts.id"), index=True); by: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     text: Mapped[str] = mapped_column(Text); held: Mapped[bool] = mapped_column(Boolean, default=False); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
     reply_to: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True); liked_by: Mapped[list] = mapped_column(JSON, default=list)
+    edited_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True); pinned: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     __table_args__ = (Index("ix_comments_post_at", "post_id", "at"),)
 
 class Edge(Base):
@@ -183,6 +185,8 @@ class Spark(Base):
     poll: Mapped[dict | None] = mapped_column(JSON, nullable=True); close: Mapped[bool] = mapped_column(Boolean, default=False); at: Mapped[int] = mapped_column(BigInteger, default=now_ms, index=True)
     lens: Mapped[str | None] = mapped_column(String(20), nullable=True); media_url: Mapped[str | None] = mapped_column(String(200), nullable=True)
     place: Mapped[str | None] = mapped_column(String(120), nullable=True); expires_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    chain_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)  # Blink Chains: root Blink id this frame belongs to
+    chain_open: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # root only: friends may add frames
 
 class MediaFile(Base):
     __tablename__ = "media_files"
@@ -303,6 +307,25 @@ class Status(Base):
     moji: Mapped[int | None] = mapped_column(Integer, nullable=True); bg: Mapped[str | None] = mapped_column(String(20), nullable=True)
     audience: Mapped[str] = mapped_column(String(10), default="friends"); at: Mapped[int] = mapped_column(BigInteger, default=now_ms, index=True)
     media: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # photo/video Moods: {url, kind, mime, durationSec}
+
+class StatusView(Base):
+    """Who saw a Mood, and the VibeMoji they reacted with (one row per viewer)."""
+    __tablename__ = "status_views"
+    status_id: Mapped[str] = mapped_column(ForeignKey("statuses.id", ondelete="CASCADE"), primary_key=True)
+    viewer_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    at: Mapped[int] = mapped_column(BigInteger, default=now_ms); moji: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+class Echo(Base):
+    """A 10-second voice reaction on a post."""
+    __tablename__ = "echoes"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("ec"))
+    post_id: Mapped[str] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), index=True); by: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    url: Mapped[str] = mapped_column(String(200)); duration_sec: Mapped[int] = mapped_column(Integer, default=0); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+
+class TownBan(Base):
+    __tablename__ = "town_bans"
+    town_id: Mapped[str] = mapped_column(ForeignKey("towns.id"), primary_key=True); user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    by: Mapped[str] = mapped_column(String(40)); reason: Mapped[str] = mapped_column(String(200), default=""); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
 
 class Town(Base):
     __tablename__ = "towns"

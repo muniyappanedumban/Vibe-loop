@@ -6,7 +6,7 @@ import { Screen, Header, Card, Chip, Row, Toggle, Section, Btn, useToast, Tag } 
 import { Icon } from '../components/Icon';
 import { useStore } from '../store/useStore';
 import { ago } from '../lib/util';
-import { online, useSession } from '../lib/api';
+import { online, useSession, call } from '../lib/api';
 import { bg, signOut, refresh } from '../lib/sync';
 import { switchModule } from '../components/ModuleSwitch';
 
@@ -15,18 +15,24 @@ const KIND: Record<string, { icon: any; tint: string }> = { friend: { icon: 'use
 export function Notifications({ navigation }: any) {
   useLiveSync();
   const st = useStore();
-  const [f, setF] = useState('all');
-  const list = st.notices.filter(n => f === 'all' || (f === 'unread' ? !n.read : n.kind === f));
+  const [f, setF] = useState('all'); const [older, setOlder] = useState<any[]>([]); const [more, setMore] = useState<boolean>(st.notices.length >= 100); const { toast, show } = useToast();
+  const all = [...st.notices, ...older.filter(o => !st.notices.some(n => n.id === o.id))];
+  const list = all.filter(n => f === 'all' || (f === 'unread' ? !n.read : n.kind === f));
+  const remove = (id: string) => { if (online()) call('DELETE', `/notices/${id}`).catch(() => {}); useStore.setState(s => ({ notices: s.notices.filter(n => n.id !== id) }) as any); setOlder(o => o.filter(n => n.id !== id)); };
+  const clearRead = () => { if (online()) call('DELETE', '/notices').then(() => show('Cleared read pings')).catch(e => show(e.message, 'err')); useStore.setState(s => ({ notices: s.notices.filter(n => !n.read) }) as any); setOlder(o => o.filter(n => !n.read)); };
+  const loadOlder = () => { const last = all[all.length - 1]; if (!last) return; call<any>('GET', `/notices?before=${last.at}&limit=30`).then(r => { setOlder(o => [...o, ...r.items]); setMore(!!r.nextBefore); }).catch(e => show(e.message, 'err')); };
   return (
     <Screen>
-      <Header title="Pings" sub={`${st.notices.filter(n => !n.read).length} unread`} right={<Pressable onPress={st.readAll}><Text style={{ color: C.violet, fontWeight: '800' }}>Mark all read</Text></Pressable>} />
+      <Header title="Pings" sub={`${st.notices.filter(n => !n.read).length} unread`} right={<View style={{ alignItems: 'flex-end', gap: 4 }}><Pressable onPress={st.readAll}><Text style={{ color: C.violet, fontWeight: '800' }}>Mark all read</Text></Pressable><Pressable onPress={clearRead}><Text style={{ color: C.inkSoft, fontWeight: '700', fontSize: 12 }}>Clear read</Text></Pressable></View>} />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.lg }}>{['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => <Chip key={k} label={k[0].toUpperCase() + k.slice(1)} active={f === k} onPress={() => setF(k)} />)}</View>
       {list.map(n => (
         <Card key={n.id} style={{ marginBottom: 10, padding: 6, paddingHorizontal: 12, borderColor: n.read ? C.line : C.violet }} onPress={() => { st.readNotice(n.id); const m = (n as any).module; if (m === 'chat') switchModule(navigation, 'chat', n.route ? { screen: n.route, params: n.params } : undefined); else if (n.route && !REMOVED.has(n.route)) navigation.navigate(n.route, n.params); }}>
-          <Row icon={(KIND[n.kind] ?? KIND.system).icon} tint={(KIND[n.kind] ?? KIND.system).tint} title={n.title} sub={`${(n as any).module === 'chat' ? 'Chat · ' : ''}${n.body} · ${ago(n.at)}`} right={!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : <Icon name="chevron" size={16} color={C.inkSoft} />} />
+          <Row icon={(KIND[n.kind] ?? KIND.system).icon} tint={(KIND[n.kind] ?? KIND.system).tint} title={n.title} sub={`${(n as any).module === 'chat' ? 'Chat · ' : ''}${n.body} · ${ago(n.at)}`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : null}<Pressable onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel="Delete ping"><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View>} />
         </Card>
       ))}
-    </Screen>
+      {more && online() ? <Btn small kind="ghost" title="Load older pings" onPress={loadOlder} /> : null}
+      {!list.length ? <Text style={T.small}>No pings here.</Text> : null}
+    {toast}</Screen>
   );
 }
 

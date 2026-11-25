@@ -436,6 +436,20 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
     m = add_message(db, c, u, kind, (b.note or "").strip(), ref=ref); db.commit(); publish_msg(db, c, m); return msg_json(db, m, u)
 
 # ---------- vibes (status, 24h) ----------
+MOOD_MAX_HOURS = 72
+def mood_ttl(db: Session, u) -> int:
+    """How long a Mood lives, in ms: admin setting limits.statusHours (1–72, default 24), resolved for this user."""
+    from .user_app import setting as ua_setting
+    try: h = int(ua_setting(db, "limits.statusHours", u) or 24)
+    except (TypeError, ValueError): h = 24
+    return max(1, min(MOOD_MAX_HOURS, h)) * 3600_000
+
+def purge_moods(db: Session) -> int:
+    """Delete Moods older than the longest allowed lifetime (72 h). Run hourly by the purge loop."""
+    from sqlalchemy import delete
+    n = db.execute(delete(M.Status).where(M.Status.at < M.now_ms() - MOOD_MAX_HOURS * 3600_000)).rowcount or 0
+    db.commit(); return n
+
 def status_visible(db: Session, s: M.Status, me: M.User) -> bool:
     if s.user_id == me.id: return True
     if blocked_between(db, s.user_id, me.id): return False
@@ -445,7 +459,7 @@ def status_visible(db: Session, s: M.Status, me: M.User) -> bool:
 
 def status_json(db: Session, s: M.Status, me: M.User) -> dict:
     return {"id": s.id, "by": me_id(s.user_id, me), "user": user_json(db.get(M.User, s.user_id)), "kind": s.kind, "text": s.text, "moji": s.moji,
-            "bg": s.bg, "audience": s.audience, "at": s.at, "expiresAt": s.at + DAY, "media": status_media(db, s, me)}
+            "bg": s.bg, "audience": s.audience, "at": s.at, "expiresAt": s.at + mood_ttl(db, me), "media": status_media(db, s, me)}
 
 def status_media(db: Session, s: M.Status, me: M.User) -> dict | None:
     """Mood media is private: only viewers the audience allows get an expiring signed URL (same scheme as chat attachments)."""
@@ -499,7 +513,7 @@ def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user)
         if s.user_id == u.id: return True
         if s.user_id in blocked: return False
         return s.audience == "public" or (s.user_id in fr and (s.audience == "friends" or (s.audience == "close" and fr[s.user_id])))
-    q = select(M.Status).where(M.Status.at > M.now_ms() - DAY, or_(M.Status.audience == "public", M.Status.user_id.in_(set(fr) | {u.id})))
+    q = select(M.Status).where(M.Status.at > M.now_ms() - mood_ttl(db, u), or_(M.Status.audience == "public", M.Status.user_id.in_(set(fr) | {u.id})))
     rows = [s for s in db.scalars(q.order_by(M.Status.at.desc()).limit(limit * 3)) if ok(s)][:limit]
     if rows: db.scalars(select(M.User).where(M.User.id.in_({s.user_id for s in rows}))).all()
     rows.sort(key=lambda s: s.user_id != u.id)
@@ -509,7 +523,7 @@ class ReplyIn(BaseModel): text: str = Field(min_length=1, max_length=1000)
 @router.post("/status/{sid}/reply")
 def reply_status(sid: str, b: ReplyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = db.get(M.Status, sid)
-    if not s or s.at <= M.now_ms() - DAY or not status_visible(db, s, u): raise HTTPException(404, "Vibe not found")
+    if not s or s.at <= M.now_ms() - mood_ttl(db, u) or not status_visible(db, s, u): raise HTTPException(404, "Vibe not found")
     if s.user_id == u.id: raise HTTPException(400, "That's your own Vibe")
     c = open_dm(db, u, db.get(M.User, s.user_id)); check_can_send(db, c, u)
     snippet = s.text[:60] if s.text else {"photo": "photo", "video": "video"}.get(s.kind, "mood")
@@ -572,6 +586,7 @@ def join(tid: str, b: JoinIn | None = None, u: M.User = Depends(current_user), d
     t = db.get(M.Town, tid)
     if not t or t.suspended: raise HTTPException(404, "Town not found")
     if membership(db, t, u): raise HTTPException(409, "Already a member")
+    if db.get(M.TownBan, (t.id, u.id)): raise HTTPException(403, "You've been removed from this Hood by its moderators")
     if not t.open:
         code = ((b and b.code) or "").strip().upper()
         if not t.invite_code or not code or not hmac.compare_digest(code, t.invite_code): raise HTTPException(403, "This town needs a valid invite code")
