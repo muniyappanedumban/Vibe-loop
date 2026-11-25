@@ -120,9 +120,16 @@ def tip(b: TipIn, u: M.User = Depends(current_user), db: Session = Depends(get_d
 def money_me(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "money")
     sub = db.scalar(select(M.Subscription).where(M.Subscription.user_id == u.id, M.Subscription.status == "active").order_by(M.Subscription.at.desc()))
-    paid = db.scalars(select(M.Order).where(M.Order.creator_id == u.id, M.Order.status == "paid")).all()
-    inc = {"tips": sum(o.amount for o in paid if o.kind == "tip"), "store": sum(o.amount for o in paid if o.kind == "product"), "subs": 0, "fees": sum(o.fee for o in paid)}
-    inc["net"] = inc["tips"] + inc["store"] + inc["subs"] - inc["fees"]
+    # Income comes from the authoritative ledger (refunds already netted); gross per kind, platform fees = commission.
+    from . import ledger as L
+    rows = db.execute(select(L.LedgerEntry.kind, func.coalesce(func.sum(L.LedgerEntry.gross), 0), func.coalesce(func.sum(L.LedgerEntry.commission), 0),
+                             func.coalesce(func.sum(L.LedgerEntry.net), 0)).where(L.LedgerEntry.account == "creator", L.LedgerEntry.creator_id == u.id,
+                                                                                  L.LedgerEntry.kind.not_in(("payout", "adjustment"))).group_by(L.LedgerEntry.kind)).all()
+    g = {k: int(gr) for k, gr, _, _ in rows}
+    inc = {"tips": g.get("tip", 0), "store": g.get("digital", 0), "subs": g.get("membership", 0), "gifts": g.get("gift", 0),
+           "fees": sum(int(c) for _, _, c, _ in rows), "net": sum(int(n) for _, _, _, n in rows)}
+    refunds = db.execute(select(func.coalesce(func.sum(L.LedgerEntry.gross), 0)).where(L.LedgerEntry.account == "creator", L.LedgerEntry.creator_id == u.id, L.LedgerEntry.kind == "refund")).scalar() or 0
+    inc["refunded"] = -int(refunds); inc["balance"] = L.balances(db, u.id)
     orders = db.scalars(select(M.Order).where(M.Order.user_id == u.id).order_by(M.Order.at.desc()).limit(50)).all()
     return {"subscription": {"planId": sub.plan_id, "status": sub.status, "renewsAt": sub.renews_at} if sub else None, "income": inc, "currency": "INR",
             "orders": [order_json(o) for o in orders]}

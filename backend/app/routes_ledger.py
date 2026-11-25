@@ -116,11 +116,13 @@ def ledger_summary(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     L.release_due(db); db.commit()
     live = L.LedgerEntry.note != "test mode"
     plat = db.execute(select(L.LedgerEntry.kind, func.coalesce(func.sum(L.LedgerEntry.net), 0)).where(L.LedgerEntry.account == "platform", live).group_by(L.LedgerEntry.kind)).all()
-    cre = db.execute(select(L.LedgerEntry.status, func.coalesce(func.sum(L.LedgerEntry.net), 0)).where(L.LedgerEntry.account == "creator", live).group_by(L.LedgerEntry.status)).all()
-    c = {k: int(v) for k, v in cre}
+    cre = db.execute(select(L.LedgerEntry.status, func.coalesce(func.sum(L.LedgerEntry.net), 0)).where(L.LedgerEntry.account == "creator", live, L.LedgerEntry.kind != "payout").group_by(L.LedgerEntry.status)).all()
+    po = dict(db.execute(select(L.LedgerEntry.status, func.coalesce(func.sum(L.LedgerEntry.net), 0)).where(L.LedgerEntry.account == "creator", L.LedgerEntry.kind == "payout").group_by(L.LedgerEntry.status)).all())
+    c = {k: int(v) for k, v in cre}; requested, paid = -int(po.get("requested", 0)), -int(po.get("paid", 0))
+    avail = c.get("available", 0) - requested - paid
     return {"currency": "INR", "platformRevenue": {k: int(v) for k, v in plat}, "platformRevenueTotal": sum(int(v) for _, v in plat),
-            "creatorLiabilities": {"pending": c.get("pending", 0), "available": c.get("available", 0), "held": c.get("held", 0)},
-            "creatorLiabilitiesTotal": c.get("pending", 0) + c.get("available", 0) + c.get("held", 0), "creatorPaid": c.get("paid", 0),
+            "creatorLiabilities": {"pending": c.get("pending", 0), "available": avail, "held": c.get("held", 0), "payoutRequested": requested},
+            "creatorLiabilitiesTotal": c.get("pending", 0) + avail + c.get("held", 0) + requested, "creatorPaid": paid,
             "holds": db.scalar(select(func.count()).select_from(L.PayoutHold)) or 0}
 
 class HoldIn(BaseModel):

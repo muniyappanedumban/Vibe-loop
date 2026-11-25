@@ -40,6 +40,10 @@ def test_payout_flow_and_admin_approval(client, riya, admin):
     t = client.post("/approvals", headers=riya, json={"action": "payout", "payload": "100"}).json()["token"]
     assert client.post("/payouts", headers=riya, json={"amount": 100, "approvalToken": t}).status_code == 400  # below minimum
     t = client.post("/approvals", headers=riya, json={"action": "payout", "payload": "600"}).json()["token"]
+    # seeded demo earnings (Txn) are never withdrawable: payouts come from the ledger only
+    assert client.post("/payouts", headers=riya, json={"amount": 600, "approvalToken": t}).status_code == 400
+    client.post("/admin/ledger/adjustments", headers=admin, json={"creatorId": "usr_riya", "amount": 100000, "reason": "test credit", "idempotencyKey": "test-api-credit"})
+    t = client.post("/approvals", headers=riya, json={"action": "payout", "payload": "600"}).json()["token"]
     p = client.post("/payouts", headers=riya, json={"amount": 600, "approvalToken": t}); assert p.status_code == 200
     assert client.get("/admin/payouts", headers=riya).status_code == 403   # RBAC
     pid = p.json()["id"]
