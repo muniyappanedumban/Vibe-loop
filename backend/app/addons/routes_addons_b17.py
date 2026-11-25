@@ -11,14 +11,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, Text, JSON, ForeignKey, UniqueConstraint, select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, Mapped, mapped_column
-from .db import get_db
-from . import models as M
-from .models import Base, nid, now_ms
-from .security import current_user, require, audit
-from .routes_addons import on, need, push, who, conv_for, DAY
+from ..db import get_db
+from .. import models as M
+from ..models import Base, nid, now_ms
+from ..security import current_user, require, audit
+from ..routes_addons import on, need, push, who, conv_for, DAY
 
 router = APIRouter()
-from .perms import perm
+from ..perms import perm
 STAFF = perm("moderation")
 UID = lambda: ForeignKey("users.id", ondelete="CASCADE")  # noqa: E731
 
@@ -82,14 +82,14 @@ def gone(x, name: str):
     if not x: raise HTTPException(404, f"{name} not found")
     return x
 def restricted_check(u: M.User):
-    from .routes_trust import assert_not_restricted
+    from ..routes_trust import assert_not_restricted
     assert_not_restricted(u)
 
 # =====================================================================
 # Silent Check
 # =====================================================================
 def friend_ids(db: Session, uid: str) -> list[str]:
-    from .v2common import blocked_between
+    from ..v2common import blocked_between
     return [f for f in db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == uid)) if not blocked_between(db, uid, f)]
 
 def helpers_of(db: Session, uid: str) -> list[str]:
@@ -121,7 +121,7 @@ class AskIn(BaseModel): to: str = Field(min_length=1, max_length=40)
 @router.post("/addons/b17/silent")
 def silent_ask(b: AskIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_SC, "Silent Check"); restricted_check(u)
-    from .v2common import are_friends, blocked_between
+    from ..v2common import are_friends, blocked_between
     if b.to == u.id: raise HTTPException(400, "You can't check on yourself")
     t = db.get(M.User, b.to)
     if not t or t.suspended or blocked_between(db, u.id, t.id) or not are_friends(db, u.id, t.id): raise HTTPException(403, "You can only check on friends")
@@ -144,7 +144,7 @@ def silent_reply(chk: str, b: ReplyIn, u: M.User = Depends(current_user), db: Se
     if c.answer == b.answer: raise HTTPException(409, "You already sent that answer")
     c.answer = b.answer; c.note = b.note.strip(); c.answered_at = now_ms()
     label = {"ok": "is ok", "not_now": "can't talk right now", "need_help": "needs help"}[b.answer]
-    from .v2common import blocked_between
+    from ..v2common import blocked_between
     if not blocked_between(db, u.id, c.asker_id):
         push(c.asker_id, f"{u.name} {label}", c.note or "Tap to see their answer", "SilentCheck")
     if b.answer == "need_help":

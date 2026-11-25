@@ -13,14 +13,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, UniqueConstraint, select, func, or_
 from sqlalchemy.orm import Session, Mapped, mapped_column
-from .db import get_db
-from . import models as M
-from .models import Base, nid, now_ms
-from .security import current_user, require, audit
-from .routes_addons import on, need, push, who
+from ..db import get_db
+from .. import models as M
+from ..models import Base, nid, now_ms
+from ..security import current_user, require, audit
+from ..routes_addons import on, need, push, who
 
 router = APIRouter()
-from .perms import perm
+from ..perms import perm
 STAFF = perm("moderation")
 DAY = 86_400_000
 UID = lambda: mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)  # noqa: E731
@@ -90,7 +90,7 @@ def blocked_ids(db: Session, uid: str) -> set[str]:
     return a | set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == uid, M.Edge.kind == "block")))
 
 def not_restricted(u: M.User):
-    from .routes_trust import assert_not_restricted
+    from ..routes_trust import assert_not_restricted
     assert_not_restricted(u)
 
 def visible_user(db: Session, uid: str) -> bool:
@@ -456,7 +456,7 @@ class LangReqIn(BaseModel): to: str = Field(min_length=1, max_length=40); messag
 @router.post("/addons/b13/lang/requests")
 def lang_request(b: LangReqIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, LK, LN); not_restricted(u)
-    from .v2common import blocked_between
+    from ..v2common import blocked_between
     if b.to == u.id: raise HTTPException(400, "You can't buddy up with yourself")
     me = my_profile(db, u)
     if not me: raise HTTPException(409, "Set up your languages first")

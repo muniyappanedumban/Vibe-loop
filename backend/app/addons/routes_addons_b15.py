@@ -17,15 +17,15 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, UniqueConstraint, select, func
 from sqlalchemy.orm import Session, Mapped, mapped_column
-from .db import get_db, SessionLocal
-from . import models as M
-from .models import Base, nid, now_ms
-from .security import current_user, require, audit
-from .routes_addons import on, need, push, who, conv_for, DAY
+from ..db import get_db, SessionLocal
+from .. import models as M
+from ..models import Base, nid, now_ms
+from ..security import current_user, require, audit
+from ..routes_addons import on, need, push, who, conv_for, DAY
 
 log = logging.getLogger("vibeloop.addons.b15")
 router = APIRouter()
-from .perms import perm
+from ..perms import perm
 STAFF = perm("moderation")
 UID = lambda: ForeignKey("users.id", ondelete="CASCADE")  # noqa: E731
 MIN = 60_000
@@ -104,7 +104,7 @@ def others(c: M.Conv, me: str) -> list[str]: return [m for m in c.members if m !
 def group_only(c: M.Conv, name: str):
     if not c.group: raise HTTPException(400, f"{name} is for group chats")
 def restricted(u: M.User):
-    from .routes_trust import assert_not_restricted
+    from ..routes_trust import assert_not_restricted
     assert_not_restricted(u)
 
 # =====================================================================
@@ -158,7 +158,7 @@ def card_delete(card_id: str, u: M.User = Depends(current_user), db: Session = D
 @router.get("/addons/b15/convs/{cid}/cards")
 def cards_in_chat(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_CARD, "Expense Cards"); c = conv_for(db, cid, u)
-    from .v2common import blocked_between
+    from ..v2common import blocked_between
     rows = db.execute(select(B15CardShare, B15PayCard).join(B15PayCard, B15PayCard.id == B15CardShare.card_id)
                       .where(B15CardShare.conv_id == c.id).order_by(B15CardShare.at.desc())).all()
     return [card_json(db, card, u, s) for s, card in rows if card.owner_id in c.members and (card.owner_id == u.id or not blocked_between(db, u.id, card.owner_id))]
@@ -368,7 +368,7 @@ def wake_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     since = now_ms() - 14 * DAY
     got = db.scalars(select(B15WakeCall).where(B15WakeCall.to_id == u.id, B15WakeCall.due_at > since).order_by(B15WakeCall.due_at.desc()).limit(50)).all()
     sent = db.scalars(select(B15WakeCall).where(B15WakeCall.from_id == u.id, B15WakeCall.due_at > since).order_by(B15WakeCall.due_at.desc()).limit(50)).all()
-    from .v2common import blocked_between
+    from ..v2common import blocked_between
     return {"me": streak_of(db, u.id), "graceMinutes": on(db, u, "addons.hush.wakeGraceMinutes"),
             "received": [wake_json(db, w, u) for w in got if not blocked_between(db, u.id, w.from_id)],
             "sent": [{**wake_json(db, w, u), "buddyStreak": streak_of(db, w.to_id)["streak"]} for w in sent]}
@@ -376,7 +376,7 @@ def wake_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.post("/addons/b15/wake")
 def wake_create(b: WakeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_WAKE, "Wake-up Buddy"); restricted(u)
-    from .v2common import are_friends, blocked_between, find_by_handle
+    from ..v2common import are_friends, blocked_between, find_by_handle
     t = db.get(M.User, b.to) or find_by_handle(db, b.to)
     if not t or t.suspended or t.id == u.id: raise HTTPException(404, "Pick one of your friends")
     if blocked_between(db, u.id, t.id) or not are_friends(db, u.id, t.id): raise HTTPException(403, "You can only set wake-ups for friends")

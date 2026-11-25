@@ -13,16 +13,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, or_, and_, String, Integer, Boolean, JSON, BigInteger, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.orm import Session, Mapped, mapped_column
-from .db import get_db, SessionLocal, Base
-from . import models as M
-from .models import nid, now_ms
-from .security import current_user, require, audit
-from .v2common import are_friends
-from .routes_addons import on, need, push, who, DAY
+from ..db import get_db, SessionLocal, Base
+from .. import models as M
+from ..models import nid, now_ms
+from ..security import current_user, require, audit
+from ..v2common import are_friends
+from ..routes_addons import on, need, push, who, DAY
 
 log = logging.getLogger("vibeloop.addons.b8")
 router = APIRouter()
-from .perms import perm
+from ..perms import perm
 STAFF = perm("moderation")
 def _u(col="user_id", **kw): return mapped_column(col, String(40), ForeignKey("users.id", ondelete="CASCADE"), index=True, **kw)
 
@@ -81,7 +81,7 @@ class AwayNote(Base):
 
 def today() -> str: return datetime.now(timezone.utc).strftime("%Y-%m-%d")
 def conv_of(db: Session, cid: str, u: M.User) -> M.Conv:
-    from .routes_chat import get_conv
+    from ..routes_chat import get_conv
     return get_conv(db, cid, u)
 def friend_or_400(db: Session, u: M.User, other: str, what: str):
     if other == u.id or not db.get(M.User, other) or not are_friends(db, u.id, other): raise HTTPException(400, f"{what} must be in your Squad (friends)")
@@ -273,7 +273,7 @@ def jar_list(cid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(current
 def jar_candidates(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Recent text messages you can drop into the jar."""
     need(db, u, "addons.hush.memoryJar", "Memory Jar"); conv_of(db, cid, u)
-    from .routes_chat import visible
+    from ..routes_chat import visible
     now = now_ms(); saved = set(db.scalars(select(JarItem.msg_id).where(JarItem.conv_id == cid)))
     msgs = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == cid, M.ChatMsg.deleted == False, M.ChatMsg.kind == "text").order_by(M.ChatMsg.at.desc()).limit(40)).all()  # noqa: E712
     return [{"id": m.id, "text": m.text, "at": m.at, "sender": who(db, m.sender), "saved": m.id in saved} for m in msgs if m.text and visible(m, u, now)]
@@ -282,7 +282,7 @@ class JarIn(BaseModel): msgId: str = Field(min_length=1, max_length=40)
 @router.post("/addons/b8/convs/{cid}/jar")
 def jar_add(cid: str, b: JarIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.hush.memoryJar", "Memory Jar"); conv_of(db, cid, u)
-    from .routes_chat import visible
+    from ..routes_chat import visible
     m = db.get(M.ChatMsg, b.msgId)
     if not m or m.conv_id != cid or m.deleted or not visible(m, u, now_ms()): raise HTTPException(404, "Message not found")
     if not (m.text or "").strip(): raise HTTPException(400, "Only text messages can go in the jar")

@@ -13,14 +13,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Text, BigInteger, Integer, Boolean, JSON, ForeignKey, Index, UniqueConstraint, select, func, or_
 from sqlalchemy.orm import Session, Mapped, mapped_column
-from .db import get_db
-from . import models as M
-from .models import Base, nid, now_ms
-from .security import current_user, require, audit
-from .v2common import user_json, are_friends, blocked_between
+from ..db import get_db
+from .. import models as M
+from ..models import Base, nid, now_ms
+from ..security import current_user, require, audit
+from ..v2common import user_json, are_friends, blocked_between
 
 router = APIRouter()
-from .perms import perm
+from ..perms import perm
 STAFF = perm("moderation")
 HOUR, DAY = 3_600_000, 86_400_000
 def _fk(): return ForeignKey("users.id", ondelete="CASCADE")
@@ -96,7 +96,7 @@ class WishClaim(Base):
 
 # ----------------------------------------------------------------- helpers
 def on(db: Session, u, path: str):
-    from .user_app import setting
+    from ..user_app import setting
     return setting(db, path, u)
 
 def need(db: Session, u, key: str, name: str):
@@ -104,7 +104,7 @@ def need(db: Session, u, key: str, name: str):
 
 def push(uid: str, title: str, body: str, route: str, params: dict | None = None):
     try:
-        from .push import queue
+        from ..push import queue
         queue(uid, "addon", title, body, {"route": route, "params": params or {}})
     except Exception: pass
 
@@ -112,7 +112,7 @@ def who(db: Session, uid: str) -> dict | None:
     u = db.get(M.User, uid); return user_json(u) if u else None
 
 def not_restricted(u: M.User):
-    from .routes_trust import assert_not_restricted
+    from ..routes_trust import assert_not_restricted
     assert_not_restricted(u)
 
 def find_user(db: Session, ref: str) -> M.User:

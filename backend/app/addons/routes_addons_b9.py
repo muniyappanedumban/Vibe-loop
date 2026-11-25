@@ -11,14 +11,14 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, UniqueConstraint, select, func
 from sqlalchemy.orm import Session, Mapped, mapped_column
-from .db import get_db
-from . import models as M
-from .models import Base, nid, now_ms
-from .security import current_user, require, audit
-from .routes_addons import on, need, push, who, conv_for
+from ..db import get_db
+from .. import models as M
+from ..models import Base, nid, now_ms
+from ..security import current_user, require, audit
+from ..routes_addons import on, need, push, who, conv_for
 
 router = APIRouter()
-from .perms import perm
+from ..perms import perm
 STAFF = perm("moderation")
 DAY = 86_400_000
 UFK = lambda: ForeignKey("users.id", ondelete="CASCADE")  # noqa: E731
@@ -139,7 +139,7 @@ class ConfIn(BaseModel): text: str = Field(min_length=1, max_length=500)
 def conf_add(bid: str, b: ConfIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, *CB); x = my_box(db, bid, u)
     if not x.open: raise HTTPException(409, "This box is closed")
-    from .routes_trust import assert_not_restricted
+    from ..routes_trust import assert_not_restricted
     assert_not_restricted(u)
     used = db.scalar(select(func.count()).select_from(Confession).where(Confession.user_id == u.id, Confession.at > now_ms() - DAY)) or 0
     if used >= (cap := on(db, u, "addons.hush.confessionsPerDay")): raise HTTPException(429, f"You've dropped {cap} notes today — more tomorrow")

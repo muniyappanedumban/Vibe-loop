@@ -12,15 +12,15 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, Text, JSON, ForeignKey, UniqueConstraint, select, func
 from sqlalchemy.orm import Session, Mapped, mapped_column
-from .db import get_db
-from . import models as M
-from .models import Base, nid, now_ms
-from .security import current_user, require, audit
-from .routes_addons import on, need, push, who, DAY
-from .v2common import blocked_between
+from ..db import get_db
+from .. import models as M
+from ..models import Base, nid, now_ms
+from ..security import current_user, require, audit
+from ..routes_addons import on, need, push, who, DAY
+from ..v2common import blocked_between
 
 router = APIRouter()
-from .perms import perm
+from ..perms import perm
 STAFF = perm("moderation")
 UID = lambda: ForeignKey("users.id", ondelete="CASCADE")  # noqa: E731
 MEDIA = r"^/media/[\w.-]+$"
@@ -132,7 +132,7 @@ def blocked_ids(db: Session, uid: str) -> set[str]:
     a = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == uid, M.Edge.kind == "block")))
     return a | set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == uid, M.Edge.kind == "block")))
 def not_restricted(u: M.User):
-    from .routes_trust import assert_not_restricted
+    from ..routes_trust import assert_not_restricted
     assert_not_restricted(u)
 def follows(db: Session, me: str, target: str) -> bool:
     return db.get(M.Edge, (me, "follow", target)) is not None
@@ -145,7 +145,7 @@ def own_image(db: Session, url: str, u: M.User) -> str:
     if mf.kind != "image": raise HTTPException(400, "Pick a photo, not a video or file")
     if mf.view_once: raise HTTPException(400, "Snap media can't be reused")
     if mf.scan_status == "blocked": raise HTTPException(400, "This photo can't be shared")
-    from .routes_media import mark_public
+    from ..routes_media import mark_public
     mark_public(db, url, u); return url
 def toggle(lst: list | None, uid: str) -> tuple[list, bool]:
     v = list(lst or [])

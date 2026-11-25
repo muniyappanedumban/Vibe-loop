@@ -12,19 +12,19 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, String, Integer, Text, JSON, ForeignKey, BigInteger, UniqueConstraint
 from sqlalchemy.orm import Session, Mapped, mapped_column
-from .db import get_db, Base
-from . import models as M
-from .security import current_user, require, audit
-from .v2common import user_json, blocked_between
+from ..db import get_db, Base
+from .. import models as M
+from ..security import current_user, require, audit
+from ..v2common import user_json, blocked_between
 
 router = APIRouter()
-from .perms import perm
+from ..perms import perm
 STAFF = perm("moderation")
 DAY = 86_400_000
 UFK = lambda: ForeignKey("users.id", ondelete="CASCADE")  # noqa: E731
 
 def on(db: Session, u: M.User | None, path: str):
-    from .user_app import setting
+    from ..user_app import setting
     return setting(db, path, u)
 
 def need(db: Session, u: M.User | None, path: str, name: str):
@@ -32,7 +32,7 @@ def need(db: Session, u: M.User | None, path: str, name: str):
 
 def push(uid: str, title: str, body: str, route: str, params: dict | None = None):
     try:
-        from .push import queue
+        from ..push import queue
         queue(uid, "addon", title, body, {"route": route, "params": params or {}})
     except Exception: pass
 
@@ -40,7 +40,7 @@ def who(db: Session, uid: str) -> dict | None:
     u = db.get(M.User, uid); return user_json(u) if u else None
 
 def not_restricted(u: M.User):
-    from .routes_trust import assert_not_restricted
+    from ..routes_trust import assert_not_restricted
     assert_not_restricted(u)
 
 def friend_ids(db: Session, uid: str) -> list[str]:
@@ -183,7 +183,7 @@ def photo_enter(b: PhotoIn, u: M.User = Depends(current_user), db: Session = Dep
     mf = db.get(M.MediaFile, b.mediaUrl.split("/")[-1].split(".")[0].split("?")[0])
     if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the photo first")
     if mf.kind != "image": raise HTTPException(400, "Entries must be photos")
-    from .routes_media import mark_public
+    from ..routes_media import mark_public
     mark_public(db, b.mediaUrl, u)
     e = db.scalar(select(B4PhotoEntry).where(B4PhotoEntry.week == wk, B4PhotoEntry.user_id == u.id))
     if e:  # one entry a week — entering again replaces it (and its votes)

@@ -2,7 +2,7 @@
 import time
 from tests.conftest import login
 from app.db import SessionLocal
-from app.routes_addons_b15 import B15Countdown, B15WakeCall, B15Appreciation, fire_due, ring_due, tick, week_of
+from app.addons.routes_addons_b15 import B15Countdown, B15WakeCall, B15Appreciation, fire_due, ring_due, tick, week_of
 
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 def cfg(client, admin, body): r = client.put("/admin/config/base", json=body, headers=admin); assert r.status_code == 200, r.text
@@ -63,7 +63,7 @@ def test_place_note_drop(client, riya, admin):
     assert client.get(f"/addons/b15/convs/{DM}/place-notes", headers=u(client, "u2")).status_code == 404
     db = SessionLocal()
     try:
-        from app.routes_addons_b15 import B15PlaceNote
+        from app.addons.routes_addons_b15 import B15PlaceNote
         db.get(B15PlaceNote, b["id"]).until_at = now() - 2 * 86_400_000; db.commit()
     finally: db.close()
     assert client.get(f"/addons/b15/convs/{DM}/place-notes", headers=o).json()["notes"] == []  # expired

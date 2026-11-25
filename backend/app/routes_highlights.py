@@ -10,7 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
 from .security import current_user, audit
-from .routes_addons_b10 import profile_owner
+from .addons.routes_addons_b10 import profile_owner
 
 router = APIRouter()
 MAX_HIGHLIGHTS = 30

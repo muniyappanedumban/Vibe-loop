@@ -14,14 +14,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, UniqueConstraint, select, func, or_, and_
 from sqlalchemy.orm import Session, Mapped, mapped_column
-from .db import get_db
-from . import models as M
-from .models import Base, nid, now_ms
-from .security import current_user, require, audit
-from .routes_addons import on, need, push, who
+from ..db import get_db
+from .. import models as M
+from ..models import Base, nid, now_ms
+from ..security import current_user, require, audit
+from ..routes_addons import on, need, push, who
 
 router = APIRouter()
-from .perms import perm
+from ..perms import perm
 STAFF = perm("moderation")
 DAY = 86_400_000
 WEEK = 7 * DAY
@@ -108,7 +108,7 @@ def iso_week(ms: int) -> str:
     y, w, _ = datetime.fromtimestamp(ms / 1000, timezone.utc).isocalendar(); return f"{y}-W{w:02d}"
 
 def blocked_set(db: Session, me: M.User) -> set:
-    from .routes_feed import blocked_ids
+    from ..routes_feed import blocked_ids
     return blocked_ids(db, me)
 
 def follows(db: Session, a: str, b: str) -> bool: return db.get(M.Edge, (a, "follow", b)) is not None
@@ -122,7 +122,7 @@ def hidden_from(db: Session, me: M.User, uid: str, blocked: set | None = None) -
     return bool((t.profile or {}).get("social_private")) and not follows(db, me.id, uid)
 
 def not_restricted(u: M.User):
-    from .routes_trust import assert_not_restricted
+    from ..routes_trust import assert_not_restricted
     assert_not_restricted(u)
 
 def count_since(db: Session, model, col, uid: str, since: int) -> int:
@@ -333,7 +333,7 @@ def bucket_mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)
 def bucket_of(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.bucketBoard", "Bucket Board")
     if hidden_from(db, u, uid): raise HTTPException(404, "Board not found")
-    from .v2common import are_friends
+    from ..v2common import are_friends
     items = board(db, uid)
     return {"user": who(db, uid), "items": [bucket_json(db, i, u) for i in items], "done": sum(1 for i in items if i.done_at),
             "friend": uid != u.id and are_friends(db, u.id, uid)}
@@ -366,7 +366,7 @@ def bucket_done(iid: str, b: DoneIn, u: M.User = Depends(current_user), db: Sess
     mf = db.get(M.MediaFile, b.photoUrl.split("/")[-1].split(".")[0])
     if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the photo first")
     if mf.view_once or mf.kind != "image": raise HTTPException(400, "Use a photo you uploaded")
-    from .routes_media import mark_public
+    from ..routes_media import mark_public
     mark_public(db, b.photoUrl, u)
     first = i.done_at is None
     i.done_at = now_ms(); i.photo_url = b.photoUrl
@@ -383,7 +383,7 @@ def bucket_reopen(iid: str, u: M.User = Depends(current_user), db: Session = Dep
 def bucket_metoo(iid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Toggle "me too" — friends only."""
     need(db, u, "addons.glow.bucketBoard", "Bucket Board")
-    from .v2common import are_friends
+    from ..v2common import are_friends
     i = db.get(B11BucketItem, iid)
     if not i or hidden_from(db, u, i.user_id): raise HTTPException(404, "Item not found")
     if i.user_id == u.id: raise HTTPException(400, "It's your own item")
@@ -419,7 +419,7 @@ def tb_entry_json(db: Session, e: B11ThrowbackEntry, p: M.Post, me: M.User) -> d
     return {"id": e.id, "caption": e.caption, "at": e.at, "user": who(db, e.user_id), "mine": e.user_id == me.id, "post": post_brief(p)}
 
 def tb_entries(db: Session, pr: B11ThrowbackPrompt, me: M.User) -> list[dict]:
-    from .routes_feed import viewable_post
+    from ..routes_feed import viewable_post
     out = []
     for e in db.scalars(select(B11ThrowbackEntry).where(B11ThrowbackEntry.prompt_id == pr.id).order_by(B11ThrowbackEntry.at.desc()).limit(200)):
         try: p = viewable_post(db, e.post_id, me)  # the old post's audience still applies
@@ -653,7 +653,7 @@ class SoIn(BaseModel): to: str = Field(min_length=1, max_length=60); note: str =
 @router.post("/addons/b11/shoutouts")
 def so_request(b: SoIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.shoutoutSwap", "Shoutout Swap"); not_restricted(u)
-    from .v2common import find_by_handle
+    from ..v2common import find_by_handle
     t = db.get(M.User, b.to) or find_by_handle(db, b.to)
     if not t or t.suspended or hidden_from(db, u, t.id): raise HTTPException(404, "No one with that @ID")
     if t.id == u.id: raise HTTPException(400, "You can't shout yourself out")
