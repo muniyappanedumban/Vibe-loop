@@ -46,6 +46,8 @@ def mark_paid(pid: str, b: PaidIn, a: M.User = Depends(FIN), db: Session = Depen
     p = db.get(M.Payout, pid)
     if not p: raise HTTPException(404, "Payout not found")
     if p.status != "approved": raise HTTPException(409, f"Only approved payouts can be marked paid (status: {p.status})")
+    from . import makerchecker as MC
+    if (g := MC.gate(db, a, "payout_paid", "payout.paid", {"pid": pid, **b.model_dump()}, round(p.amount * 100), f"mark payout {pid} (₹{p.amount:g}) paid, ref {b.reference}")): return g
     e = L.settle_payout(db, p.id, "paid", b.reference.strip())
     if not e: raise HTTPException(409, "This payout has no ledger reservation (created before the ledger) — settle it manually")
     p.status = "paid"
@@ -143,3 +145,7 @@ def settlement(fromMs: int = Query(ge=0), toMs: int = Query(ge=0), provider: Lit
     tot = {k: sum(r[k] for r in rows) for k in ("gross", "refunded", "creatorShare", "platformNet")}
     return {"currency": "INR", "orders": len(rows), "totals": tot, "rows": rows,
             "note": "Gateway fees aren't known until the provider settlement file is reconciled (/admin/money/reconcile/settlement)."}
+
+
+from . import makerchecker as _MC
+_MC.register("payout.paid")(lambda db, p, ap: mark_paid(p["pid"], PaidIn(reference=p["reference"]), ap, db))

@@ -12,6 +12,7 @@ from . import models as M
 from . import ledger as L
 from .security import current_user, audit
 from .perms import perm
+from . import makerchecker as MC
 
 router = APIRouter()
 FIN = perm("finance")
@@ -47,6 +48,7 @@ def _same_slot(db: Session, b: RuleIn):
 
 @router.post("/admin/commission/rules")
 def create_rule(b: RuleIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    if (g := MC.gate(db, a, "commission", "commission.create", b.model_dump(), 0, f"{b.scope}/{b.product}/{b.subjectId or '-'} → creator {b.creatorSharePct}%")): return g
     if b.scope in ("creator", "campaign") and not b.subjectId: raise HTTPException(400, f"A {b.scope} rule needs subjectId")
     if b.scope in ("global", "product") and b.subjectId: raise HTTPException(400, f"A {b.scope} rule has no subjectId")
     if b.scope == "product" and b.product == "any": raise HTTPException(400, "Pick a product for a product rule")
@@ -65,6 +67,7 @@ def create_rule(b: RuleIn, a: M.User = Depends(FIN), db: Session = Depends(get_d
 
 @router.post("/admin/commission/rules/{rid}/end")
 def end_rule(rid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    if (g := MC.gate(db, a, "commission", "commission.end", {"rid": rid}, 0, f"end rule {rid}")): return g
     r = db.get(L.CommissionRule, rid)
     if not r: raise HTTPException(404, "Rule not found")
     now = M.now_ms()
@@ -89,6 +92,7 @@ def preview(amount: int = Query(ge=1, le=100_000_000), product: str = "tip", cre
 def apply_defaults(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """Create the proposed launch rates (tips 90/10, memberships 85/15, gifts 80/20, digital goods 90/10) for products
     that have no active product rule. Existing rules are left alone."""
+    if (g := MC.gate(db, a, "commission", "commission.defaults", {}, 0, "apply launch commission defaults")): return g
     made = []
     for product, bps in L.BRIEF_DEFAULTS.items():
         exists = db.scalar(L.active_rules(db).where(L.CommissionRule.scope == "product", L.CommissionRule.product == product))
@@ -145,6 +149,7 @@ class AdjustIn(BaseModel):
 
 @router.post("/admin/ledger/adjustments")
 def adjustment(b: AdjustIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    if (g := MC.gate(db, a, "adjustment", "ledger.adjustment", b.model_dump(), abs(b.amount), f"{b.creatorId} {b.amount} — {b.reason}")): return g
     if b.amount == 0: raise HTTPException(400, "Amount can't be 0")
     if not db.get(M.User, b.creatorId): raise HTTPException(404, "Creator not found")
     e = L.adjust(db, b.creatorId, b.amount, b.reason, b.idempotencyKey, a.handle)
@@ -176,3 +181,9 @@ def my_ledger(before: int | None = None, kind: str | None = None, limit: int = Q
     rows = db.scalars(q).all()
     return {"items": [{k: v for k, v in entry_json(e).items() if k not in ("account", "ruleId", "settlementId")} for e in rows[:limit]],
             "next": rows[limit - 1].at if len(rows) > limit else None}
+
+
+MC.register("commission.create")(lambda db, p, ap: create_rule(RuleIn(**p), ap, db))
+MC.register("commission.end")(lambda db, p, ap: end_rule(p["rid"], ap, db))
+MC.register("commission.defaults")(lambda db, p, ap: {"created": apply_defaults(ap, db)})
+MC.register("ledger.adjustment")(lambda db, p, ap: adjustment(AdjustIn(**p), ap, db))
