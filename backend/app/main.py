@@ -53,6 +53,8 @@ async def lifespan(_app):
     _thr.Thread(target=render_loop, args=(_stop,), daemon=True, name="render").start()  # FFmpeg video renders (jobs in kv ns=render)
     from .routes_schedule import schedule_loop
     _thr.Thread(target=schedule_loop, args=(_stop,), daemon=True, name="schedule").start()  # scheduled posts go live (every 30 s)
+    from .routes_risk import risk_loop
+    _thr.Thread(target=risk_loop, args=(_stop,), daemon=True, name="risk").start()  # fraud & risk scan (KV risk/settings scanEveryMin)
     from .routes_subs import subs_loop
     _thr.Thread(target=subs_loop, args=(_stop,), daemon=True, name="subs").start()  # renewals, grace, expiry (KV money/subs advanceEverySec)
     from .routes_recon import recon_loop
@@ -649,6 +651,7 @@ def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depen
 from . import routes_schedule; app.include_router(routes_schedule.router)  # multi-photo + scheduled posts
 from . import routes_user_app; app.include_router(routes_user_app.router)  # User App Settings schema
 from . import routes_roles; app.include_router(routes_roles.router)  # granular admin roles (Role Matrix)
+from . import routes_risk; app.include_router(routes_risk.router)  # MC7 fraud & financial risk flags, scan, review, auto payout holds
 from . import routes_ranking; app.include_router(routes_ranking.router)  # feed v2 ranking, Not interested, why, admin ranking config
 from . import routes_earn; app.include_router(routes_earn.router)  # VibeLoop Earn: monetization approval, gifts, memberships, history
 from . import routes_advertisers; app.include_router(routes_advertisers.router)  # Adworks: business accounts, ad wallet, campaigns, delivery, review
