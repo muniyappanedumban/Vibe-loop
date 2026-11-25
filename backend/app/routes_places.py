@@ -1,0 +1,129 @@
+"""Places (Google Maps): location search for posts/Blinks, approximate reverse lookup, server-side map previews,
+and opt-in nearby discovery. The Maps key lives only on the server (Admin → Plugs → Maps, encrypted); the app never
+sees it. Without a key, search falls back to places already used on public posts, and previews return 404 so the
+app shows a plain location card instead of a map.
+
+Privacy (v6 §12): coordinates are rounded to ~1.1 km (2 decimals) before they are stored or shown unless the user
+explicitly picks an exact public place; nearby discovery is opt-in per request, never shows people (only public posts
+with a place), and never returns exact coordinates of other users' posts. Admin switch: features.places.
+
+  GET /places/search?q=&lat=&lng=      → {items:[{name, address, lat, lng, placeId, source}], provider}
+  GET /places/reverse?lat=&lng=        → {name, lat, lng, approximate:true}
+  GET /places/preview?lat=&lng=&zoom=  → PNG map image (Google Static Maps proxied, cached 1 day) or 404 when no key
+  GET /places/nearby?lat=&lng=&radiusKm=&cursor= → public posts tagged near you (approximate distance only)
+"""
+import math
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from sqlalchemy import select, func, and_
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .security import current_user
+
+router = APIRouter()
+GOOGLE = "https://maps.googleapis.com/maps/api"
+TIMEOUT = 6
+_preview_cache: dict[tuple, bytes] = {}
+
+
+def coarse(v: float | None) -> float | None:
+    return None if v is None else round(v, 2)  # ~1.1 km — never store/show precise user location by default
+
+
+def _on(db: Session, u: M.User):
+    from .realtime import feature
+    if not feature(db, u, "places"): raise HTTPException(403, "This feature is switched off")
+
+
+def _key(db: Session) -> str | None:
+    from .routes_integrations import get_config
+    cfg = get_config(db, "maps")
+    return cfg["key"] if cfg and cfg.get("provider", "google") == "google" else None
+
+
+def _known_places(db: Session, q: str, limit: int) -> list[dict]:
+    rows = db.execute(select(M.Post.place, func.avg(M.Post.lat), func.avg(M.Post.lng), func.count())
+                      .where(M.Post.place.isnot(None), M.Post.audience == "public", M.Post.hidden == False,  # noqa: E712
+                             func.lower(M.Post.place).like(f"%{q.lower()}%"))
+                      .group_by(M.Post.place).order_by(func.count().desc()).limit(limit)).all()
+    return [{"name": p, "address": "", "lat": coarse(la), "lng": coarse(ln), "placeId": None, "source": "vibeloop"} for p, la, ln, _ in rows]
+
+
+@router.get("/places/search")
+def search(q: str = Query(..., min_length=2, max_length=80), lat: float | None = Query(None, ge=-90, le=90),
+           lng: float | None = Query(None, ge=-180, le=180), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)
+    key = _key(db)
+    if not key: return {"items": _known_places(db, q, 10), "provider": "vibeloop"}
+    params = {"query": q, "key": key, "language": "en", "region": "in"}
+    if lat is not None and lng is not None: params |= {"location": f"{coarse(lat)},{coarse(lng)}", "radius": 20000}
+    try:
+        r = httpx.get(f"{GOOGLE}/place/textsearch/json", params=params, timeout=TIMEOUT); d = r.json()
+    except (httpx.HTTPError, ValueError):
+        return {"items": _known_places(db, q, 10), "provider": "vibeloop", "degraded": True}
+    if d.get("status") not in ("OK", "ZERO_RESULTS"):
+        return {"items": _known_places(db, q, 10), "provider": "vibeloop", "degraded": True}
+    items = [{"name": x.get("name", "")[:120], "address": x.get("formatted_address", "")[:200],
+              "lat": x["geometry"]["location"]["lat"], "lng": x["geometry"]["location"]["lng"],  # public place, exact is fine
+              "placeId": x.get("place_id"), "source": "google"} for x in (d.get("results") or [])[:10]]
+    return {"items": items, "provider": "google"}
+
+
+@router.get("/places/reverse")
+def reverse(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-180, le=180),
+            u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Name of the area around the user's position — locality level only, coordinates rounded."""
+    _on(db, u)
+    la, ln = coarse(lat), coarse(lng); key = _key(db)
+    if key:
+        try:
+            d = httpx.get(f"{GOOGLE}/geocode/json", params={"latlng": f"{la},{ln}", "key": key, "result_type": "sublocality|locality"}, timeout=TIMEOUT).json()
+            res = (d.get("results") or [])
+            if res: return {"name": res[0].get("formatted_address", "")[:120], "lat": la, "lng": ln, "approximate": True}
+        except (httpx.HTTPError, ValueError): pass
+    return {"name": f"Near {la:.2f}, {ln:.2f}", "lat": la, "lng": ln, "approximate": True}
+
+
+@router.get("/places/preview")
+def preview(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-180, le=180), zoom: int = Query(14, ge=3, le=16),
+            u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)
+    key = _key(db)
+    if not key: raise HTTPException(404, "Map previews need the Maps key (Admin → Plugs → Maps)")
+    la, ln = coarse(lat), coarse(lng); ck = (la, ln, zoom)
+    if ck not in _preview_cache:
+        try:
+            r = httpx.get(f"{GOOGLE}/staticmap", params={"center": f"{la},{ln}", "zoom": zoom, "size": "600x300", "scale": 2,
+                                                         "markers": f"color:0x1B2A7A|{la},{ln}", "key": key}, timeout=TIMEOUT)
+        except httpx.HTTPError: raise HTTPException(502, "Map service unreachable")
+        if r.status_code != 200 or not r.headers.get("content-type", "").startswith("image/"): raise HTTPException(502, "Map service error")
+        if len(_preview_cache) > 2000: _preview_cache.clear()
+        _preview_cache[ck] = r.content
+    return Response(_preview_cache[ck], media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+
+
+def _km(a_lat, a_lng, b_lat, b_lng) -> float:
+    p = math.pi / 180
+    h = 0.5 - math.cos((b_lat - a_lat) * p) / 2 + math.cos(a_lat * p) * math.cos(b_lat * p) * (1 - math.cos((b_lng - a_lng) * p)) / 2
+    return 12742 * math.asin(math.sqrt(h))
+
+
+@router.get("/places/nearby")
+def nearby(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-180, le=180), radiusKm: float = Query(5, ge=1, le=25),
+           cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Opt-in: public posts tagged with a place within radiusKm (Resonance Radius). Distances rounded to whole km."""
+    _on(db, u)
+    from .routes_feed import can_see, blocked_ids
+    from .serial import posts_json
+    la, ln = coarse(lat), coarse(lng); d = radiusKm / 111.0
+    box = and_(M.Post.lat.between(la - d, la + d), M.Post.lng.between(ln - d * 1.5, ln + d * 1.5))
+    hide = blocked_ids(db, u)
+    rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", box,  # noqa: E712
+                                           M.Post.author_id.not_in(hide or {""})).order_by(M.Post.at.desc()).offset(cursor).limit(60)).all()
+    out = [(p, _km(la, ln, p.lat, p.lng)) for p in rows if p.lat is not None and can_see(db, p, u)]
+    out = [(p, k) for p, k in out if k <= radiusKm][:30]
+    items = posts_json(db, [p for p, _ in out], u)
+    for it, (_, k) in zip(items, out):
+        it["distanceKm"] = max(1, round(k)); it.pop("lat", None); it.pop("lng", None)
+    return {"items": items, "radiusKm": radiusKm, "nextCursor": cursor + 60 if len(rows) == 60 else None}
