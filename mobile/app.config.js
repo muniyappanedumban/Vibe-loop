@@ -19,4 +19,6 @@ module.exports = ({ config }) => ({
     bundleIdentifier: IS_STAGING ? 'app.vibeloop.mobile.staging' : config.ios.bundleIdentifier,
   },
   plugins: [...config.plugins, './plugins/withReleaseSigning'],
+  // Web build served under a sub-path (staging: https://admin-staging…/app/) — set EXPO_BASE_URL=/app for that export only.
+  ...(process.env.EXPO_BASE_URL ? { experiments: { ...(config.experiments || {}), baseUrl: process.env.EXPO_BASE_URL } } : {}),
 });
