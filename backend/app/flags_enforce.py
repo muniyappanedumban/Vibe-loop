@@ -28,6 +28,7 @@ RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) fo
     (None, r"^/echoes/[^/]+$", "echoes"),
     (None, r"^/moods/rings$", "moodRing"),
     (None, r"^/me/feed-dial$", "feedDial"),
+    (None, r"^/places/(search|reverse|preview|nearby)$", "places"),
     (None, r"^/me/earnings(/ledger)?$", "money"),
     (None, r"^/me/mood-mutes(/[^/]+)?$", "moodCircle"),             # Mood Circle
     (None, r"^/me/drafts(/[^/]+)?$", "drafts"),                    # Draftbox
