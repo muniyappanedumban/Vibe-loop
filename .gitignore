@@ -24,3 +24,5 @@ crawl-report.json
 
 # local staging APK builds (deploy/staging/build-apk-local.sh)
 dist-apk/
+# user-app web build published to staging (deploy/staging/publish-web-app.sh)
+deploy/staging/web-app/

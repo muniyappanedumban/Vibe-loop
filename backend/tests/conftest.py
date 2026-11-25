@@ -20,8 +20,17 @@ from app.main import app
 def client():
     from app.ratelimit import limiter
     from app.cache import cache
+    _join_background_scans()
     seed.run(reset=True); limiter.reset(); cache.clear()
     return TestClient(app)
+
+def _join_background_scans(timeout: float = 30.0):
+    """FLAKE-1: an upload in the previous test may have started routes_trust._scan_async (daemon thread, sleeps 0.5 s
+    then writes media_files/spam flags). If it is still running, its open transaction holds row locks and the next
+    seed.run(reset=True) DROP TABLE waits until statement_timeout. Wait for those threads to finish first."""
+    import threading
+    for t in threading.enumerate():
+        if t is not threading.current_thread() and "_scan_async" in t.name: t.join(timeout)
 
 def login(c, email):
     r = c.post("/auth/login", json={"email": email, "password": seed.DEMO_PASSWORD}); assert r.status_code == 200, r.text
