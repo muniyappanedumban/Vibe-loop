@@ -57,6 +57,14 @@ jobs:
       - run: npm ci
       - name: Generate the Android project (staging variant)
         run: npx expo prebuild --platform android --clean --no-install
+      - name: Cache Gradle (dependencies + build cache)
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('mobile/package-lock.json', 'mobile/app.json') }}
+          restore-keys: gradle-${{ runner.os }}-
       - name: Decode signing key
         run: |
           echo "${{ secrets.STAGING_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/staging.jks"
@@ -67,7 +75,9 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.STAGING_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.STAGING_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.STAGING_KEYSTORE_PASSWORD }}
-        run: ./gradlew assembleRelease --no-daemon
+        # arm64 only: every phone from ~2017 on; skips 3 other CPU builds (~halves time and APK size).
+        # Emulators on Intel/AMD PCs need x86_64 — build those locally if ever needed.
+        run: ./gradlew assembleRelease --no-daemon --build-cache -PreactNativeArchitectures=arm64-v8a
       - uses: actions/upload-artifact@v7
         with:
           name: VibeLoop-Staging-${{ github.run_number }}
