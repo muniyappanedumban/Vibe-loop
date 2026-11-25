@@ -1,0 +1,59 @@
+// V7 profile header shared by your own profile and other people's: cover (profile video › cover photo › Glow gradient),
+// avatar, name + handle, a StatStrip (Drops · Followers · Following) and, on other people, mutuals.
+import React from 'react';
+import { View, Text, Image, Pressable, StyleSheet } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { C, S, T, VIVID } from '../theme/tokens';
+import { Avatar, StatStrip, Tag } from './UI';
+import { useSession } from '../lib/api';
+
+const abs = (u?: string | null) => (!u ? null : u.startsWith('/') ? useSession.getState().apiUrl + u : u);
+const fmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n));
+
+function CoverVideo({ uri }: { uri: string }) {
+  const player = useVideoPlayer(uri, p => { p.loop = true; p.muted = true; p.play(); });
+  return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />;
+}
+
+export type HeroUser = { name: string; handle: string; hue?: number; avatar?: string | null; cover?: string | null; profileVideo?: string | null; pronouns?: string; badge?: boolean;
+  posts?: number; followers?: number; following?: number; mutuals?: { count: number; sample: { id: string; name: string; hue?: number; avatar?: string | null }[] }; mutualFriends?: number };
+
+export function ProfileHero({ user, top, tag, onStat, onMutuals }: { user: HeroUser; top?: React.ReactNode; tag?: string; onStat?: (k: 'posts' | 'followers' | 'following') => void; onMutuals?: () => void }) {
+  const video = abs(user.profileVideo); const cover = abs(user.cover);
+  const m = user.mutuals; const names = m?.sample.map(x => x.name.split(' ')[0]) ?? [];
+  const mutualLine = m && m.count ? `Followed by ${names.slice(0, 2).join(', ')}${m.count > 2 ? ` and ${m.count - Math.min(2, names.length)} other${m.count - Math.min(2, names.length) === 1 ? '' : 's'}` : ''} you follow` : null;
+  return (
+    <View>
+      <View style={st.cover} accessibilityLabel={video ? 'Profile video' : cover ? 'Cover photo' : undefined}>
+        {video ? <CoverVideo uri={video} /> : cover ? <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <LinearGradient colors={VIVID as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
+        <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)']} style={[StyleSheet.absoluteFill, { height: 80 }]} pointerEvents="none" />
+        {video ? <View style={st.vBadge}><Text style={st.vBadgeT}>▶ Profile video</Text></View> : null}
+        <View style={st.topRow}>{top}</View>
+      </View>
+      <View style={{ paddingHorizontal: 20, marginTop: -48 }}>
+        <View style={st.avatarWrap}><Avatar name={user.name} hue={user.hue ?? 260} size={96} ring uri={abs(user.avatar) ?? undefined} /></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
+          <Text style={T.h1} accessibilityRole="header">{user.name}</Text>{tag ? <Tag label={tag} /> : null}
+        </View>
+        <Text style={T.small}>{user.handle}{user.pronouns ? ` · ${user.pronouns}` : ''}</Text>
+        {mutualLine || user.mutualFriends ? (
+          <Pressable onPress={onMutuals} disabled={!onMutuals} accessibilityRole={onMutuals ? 'button' : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
+            {m?.sample.length ? <View style={{ flexDirection: 'row' }}>{m.sample.map((x, i) => <View key={x.id} style={{ marginLeft: i ? -10 : 0, borderRadius: 14, borderWidth: 2, borderColor: C.bg }}><Avatar name={x.name} hue={x.hue ?? 260} size={24} uri={abs(x.avatar) ?? undefined} /></View>)}</View> : null}
+            <Text style={[T.small, { flex: 1 }]} numberOfLines={2}>{[mutualLine, user.mutualFriends ? `${user.mutualFriends} mutual friend${user.mutualFriends === 1 ? '' : 's'} in Hush` : null].filter(Boolean).join(' · ')}</Text>
+          </Pressable>) : null}
+        <Pressable onPress={() => onStat?.('followers')} disabled={!onStat} accessibilityRole={onStat ? 'button' : undefined}>
+          <StatStrip style={{ marginTop: S.md }} items={[{ label: 'Drops', value: fmt(user.posts ?? 0) }, { label: 'Followers', value: fmt(user.followers ?? 0) }, { label: 'Following', value: fmt(user.following ?? 0) }]} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const st = StyleSheet.create({
+  cover: { height: 190, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden', backgroundColor: C.ink },
+  topRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, paddingTop: 48, paddingHorizontal: 16 },
+  vBadge: { position: 'absolute', left: 16, bottom: 14, backgroundColor: 'rgba(0,0,0,.45)', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },
+  vBadgeT: { color: '#fff', fontWeight: '700', fontSize: 12 },
+  avatarWrap: { alignSelf: 'flex-start', borderRadius: 60, borderWidth: 4, borderColor: C.bg, backgroundColor: C.bg },
+});
