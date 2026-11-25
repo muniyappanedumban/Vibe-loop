@@ -7,6 +7,7 @@ from tests.conftest import login
 
 
 def money(c, admin):
+    verified_kyc()
     c.put("/admin/money/settings", json={"money": True, "tips": True, "subscriptions": True, "ads": True, "platformFees": True, "holdDays": 0}, headers=admin)
 
 def paid(kind="tip", creator="usr_riya", amount=10000, ref="x", test_mode=False):
@@ -101,3 +102,10 @@ def test_backfill_is_idempotent(client, admin):
     assert r1["sales"] == 1
     assert client.post("/admin/journal/backfill", headers=admin).json()["sales"] == 0
     assert bal(client, admin)["creator_payable"] == -1840 and client.get("/admin/journal/integrity", headers=admin).json()["ok"]
+
+
+def verified_kyc(uid="usr_riya"):
+    """Payout requests need verified KYC (money/kyc.required)."""
+    from app.payouts import CreatorKyc
+    from app import crypto_store as C
+    db = SessionLocal(); db.merge(CreatorKyc(creator_id=uid, legal_name="Test Creator", pan_enc=C.encrypt("ABCDE1234F"), vpa_enc=C.encrypt("test@upi"), status="verified")); db.commit(); db.close()

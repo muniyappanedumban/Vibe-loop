@@ -312,6 +312,8 @@ def request_payout(b: PayoutIn, u: M.User = Depends(require("creator", "owner"))
     paise = round(b.amount * 100); minimum = int(money_settings(db)["minPayout"])
     if paise < minimum: raise HTTPException(400, f"Minimum payout is ₹{minimum / 100:g}")
     if ledger.held(db, u.id): raise HTTPException(403, "Payouts are on hold for your account — contact support")
+    from .payouts import kyc_ok
+    if not kyc_ok(db, u.id): raise HTTPException(403, "Add your payout details and get them verified (KYC) before cashing out")
     if paise > balance(db, u): raise HTTPException(400, "Amount exceeds available balance")
     tok = consume_approval(db, u, b.approvalToken, "payout", f"{b.amount:g}")
     p = M.Payout(creator_id=u.id, amount=b.amount, token_id=tok.jti); db.add(p); db.flush()
@@ -651,6 +653,7 @@ def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depen
 from . import routes_schedule; app.include_router(routes_schedule.router)  # multi-photo + scheduled posts
 from . import routes_user_app; app.include_router(routes_user_app.router)  # User App Settings schema
 from . import routes_roles; app.include_router(routes_roles.router)  # granular admin roles (Role Matrix)
+from . import payouts; app.include_router(payouts.router)  # creator KYC + provider payouts (RazorpayX / Cashfree Payouts)
 from . import makerchecker; app.include_router(makerchecker.router)  # maker-checker approvals for sensitive money actions
 from . import routes_journal; app.include_router(routes_journal.router)  # double-entry journal: entries, trial balance, integrity, reversal, backfill
 from . import routes_risk; app.include_router(routes_risk.router)  # MC7 fraud & financial risk flags, scan, review, auto payout holds

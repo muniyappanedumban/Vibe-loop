@@ -6,6 +6,7 @@ from tests.conftest import login
 
 
 def money_on(c, admin, **x):
+    verified_kyc()
     assert c.put("/admin/money/settings", json={"money": True, "tips": True, "store": True, "platformFees": True, "holdDays": 0, **x}, headers=admin).status_code == 200
 
 def paid_order(amount, creator="usr_riya", kind="tip", provider="razorpay"):
@@ -82,3 +83,10 @@ def test_money_me_income_from_ledger(client, riya, admin):
     paid_order(100000)
     inc = client.get("/money/me", headers=riya).json()["income"]
     assert inc["tips"] == 100000 and inc["fees"] == 8000 and inc["net"] == 92000 and inc["balance"]["available"] == 92000
+
+
+def verified_kyc(uid="usr_riya"):
+    """Payout requests need verified KYC (money/kyc.required)."""
+    from app.payouts import CreatorKyc
+    from app import crypto_store as C
+    db = SessionLocal(); db.merge(CreatorKyc(creator_id=uid, legal_name="Test Creator", pan_enc=C.encrypt("ABCDE1234F"), vpa_enc=C.encrypt("test@upi"), status="verified")); db.commit(); db.close()
