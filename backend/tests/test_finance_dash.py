@@ -1,0 +1,62 @@
+import pytest
+from app.db import SessionLocal
+from app import models as M
+from app import journal as J
+from app.routes_money import mark_paid
+from app.routes_finance_dash import month_start, next_month
+from tests.conftest import login
+
+
+@pytest.fixture(autouse=True)
+def fake_provider(monkeypatch):
+    from app.providers import razorpay
+    monkeypatch.setattr(razorpay, "create_link", lambda cfg, **k: {"ref": "pl_" + k["order_id"], "url": "https://rzp.example/x"})
+
+def this_month():
+    import datetime as dt
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m")
+
+def paid(db, **kw):
+    o = M.Order(currency="INR", provider="razorpay", note="", status="created", test_mode=False, **kw); db.add(o); db.commit()
+    mark_paid(db, o.id, "razorpay"); db.commit(); return o
+
+
+def test_overview_billings_recognised_deferred_and_settlement(client, admin):
+    client.put("/admin/money/settings", json={"money": True, "tips": True, "ads": True, "platformFees": True, "feePercent": 20}, headers=admin)
+    db = SessionLocal()
+    paid(db, user_id="u1", creator_id="u2", kind="tip", ref_id="u2", amount=100000)                  # ₹1000 tip: ₹200 commission
+    from app import models_ads as A
+    adv = A.Advertiser(owner_id="u3", business_name="B", email="a@b.co", category="food", status="verified"); db.add(adv); db.commit()
+    paid(db, user_id="u3", creator_id=None, kind="ad_topup", ref_id=adv.id, amount=50000)              # prepaid: deferred, not revenue
+    db.close()
+    m = this_month()
+    r = client.get(f"/admin/finance/position?from={m}&to={m}", headers=admin).json()
+    p, e = r["period"], r["atEnd"]
+    assert p["billings"] == 150000 and p["refunds"] == 0 and p["settled"] == 0
+    assert p["recognised"]["commission"] == 20000 and p["recognised"]["ads"] == 0 and p["recognised"]["total"] == 20000
+    assert e["inClearing"] == 150000 and e["creatorPayable"] == 80000 and e["deferred"]["adWallets"] == 50000 and e["receivable"] == 0
+    assert r["trialBalanced"] and len(r["months"]) == 1
+    s = client.post("/admin/finance/settlements", json={"amount": 120000, "provider": "razorpay", "reference": "setl_001"}, headers=admin).json()
+    assert s["inClearing"] == 30000
+    assert client.post("/admin/finance/settlements", json={"amount": 120000, "provider": "razorpay", "reference": "setl_001"}, headers=admin).json()["duplicate"]
+    assert client.post("/admin/finance/settlements", json={"amount": 999999, "provider": "razorpay", "reference": "setl_002"}, headers=admin).status_code == 400
+    r = client.get(f"/admin/finance/position?from={m}&to={m}", headers=admin).json()
+    assert r["period"]["settled"] == 120000 and r["atEnd"]["inClearing"] == 30000 and r["atEnd"]["bank"] == 120000 and r["trialBalanced"]
+    assert client.get(f"/admin/finance/position?from={m}&to={m}", headers=login(client, "u5@demo.vibeloop.app")).status_code == 403
+
+
+def test_test_mode_excluded_and_deferred_subscription_estimate(client, admin):
+    db = SessionLocal()
+    o = M.Order(user_id="u4", creator_id=None, kind="subscription", ref_id="plus", amount=30000, currency="INR", provider="razorpay", note="",
+                status="paid", test_mode=False, paid_at=M.now_ms() - 10 * 86_400_000)
+    db.add(o); db.flush()
+    db.add(M.Subscription(user_id="u4", plan_id="plus", status="active", renews_at=o.paid_at + 30 * 86_400_000, order_id=o.id))
+    t = M.Order(user_id="u4", creator_id=None, kind="subscription", ref_id="plus", amount=99900, currency="INR", provider="razorpay", note="", status="paid", test_mode=True)
+    db.add(t); db.flush(); J.on_platform_sale(db, t, "subscription"); db.commit(); db.close()
+    m = this_month()
+    r = client.get(f"/admin/finance/position?from={m}&to={m}", headers=admin).json()
+    assert r["period"]["billings"] == 0  # test-mode sale hidden
+    assert 19000 <= r["atEnd"]["deferred"]["subscriptions"] <= 20100  # ~20 of 30 days left of ₹300
+    assert client.get(f"/admin/finance/position?from={m}&to={m}&includeTest=true", headers=admin).json()["period"]["billings"] == 99900
+    assert client.get("/admin/finance/position?from=2026-05&to=2026-01", headers=admin).status_code == 400
+    assert next_month("2026-12") == "2027-01" and month_start("2026-01") < month_start("2026-02")
