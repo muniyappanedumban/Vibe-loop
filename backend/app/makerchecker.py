@@ -1,0 +1,164 @@
+"""Maker-checker (four-eyes) for sensitive money actions.
+
+When enabled (KV money/makerchecker), these actions don't execute when a staff member asks for them; they create an
+approval request that a *different* finance staff member must approve (then it executes with the approver recorded):
+  adjustment      manual ledger credit/debit above adjustmentAbove (paise, absolute)
+  refund          refund requests at or above refundAbove
+  payout_paid     marking a payout paid at or above payoutAbove
+  commission      any commission-rule change (create / end / launch defaults) when commissionRules is on
+Requests expire after expiryHours. Nobody — owner included — approves their own request. Everything is audited.
+Default is OFF so a fresh install with one owner keeps working; turn it on once a second finance staff account exists."""
+import contextvars
+from fastapi import HTTPException
+from fastapi.responses import JSONResponse
+from sqlalchemy import String, Integer, BigInteger, JSON, select
+from sqlalchemy.orm import Mapped, mapped_column, Session
+from .db import Base
+from . import models as M
+from .security import audit
+
+DEFAULTS = {"enabled": False, "adjustmentAbove": 0, "refundAbove": 1_000_000, "payoutAbove": 0, "commissionRules": True, "expiryHours": 72}
+ACTIONS = ("adjustment", "refund", "payout_paid", "commission")
+_executing: contextvars.ContextVar[bool] = contextvars.ContextVar("mc_executing", default=False)
+
+
+class ApprovalRequest(Base):
+    __tablename__ = "approval_requests"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("apq"))
+    action: Mapped[str] = mapped_column(String(16), index=True)
+    target: Mapped[str] = mapped_column(String(80))          # endpoint key, e.g. "commission.create"
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    amount: Mapped[int] = mapped_column(Integer, default=0)
+    summary: Mapped[str] = mapped_column(String(300), default="")
+    status: Mapped[str] = mapped_column(String(10), default="pending", index=True)  # pending|executed|rejected|failed|expired
+    requested_by: Mapped[str] = mapped_column(String(40)); requested_handle: Mapped[str] = mapped_column(String(120))
+    decided_by: Mapped[str | None] = mapped_column(String(120), nullable=True); note: Mapped[str] = mapped_column(String(300), default="")
+    result: Mapped[dict] = mapped_column(JSON, default=dict)
+    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms, index=True); decided_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+
+def settings(db: Session) -> dict:
+    r = db.get(M.KV, ("money", "makerchecker")); return {**DEFAULTS, **((r.value if r else None) or {})}
+
+def needed(db: Session, action: str, amount: int = 0) -> bool:
+    s = settings(db)
+    if not s["enabled"] or _executing.get(): return False
+    if action == "adjustment": return abs(amount) > s["adjustmentAbove"]
+    if action == "refund": return amount >= s["refundAbove"]
+    if action == "payout_paid": return amount >= s["payoutAbove"]
+    if action == "commission": return bool(s["commissionRules"])
+    return False
+
+def gate(db: Session, who: M.User, action: str, target: str, payload: dict, amount: int = 0, summary: str = "") -> JSONResponse | None:
+    """Call at the top of a sensitive endpoint. Returns a 202 response (request created) or None (go ahead)."""
+    if target == "makerchecker.settings":
+        if _executing.get(): return None
+    elif not needed(db, action, amount): return None
+    r = ApprovalRequest(action=action, target=target, payload=payload, amount=amount, summary=summary[:300], requested_by=who.id, requested_handle=who.handle)
+    db.add(r); audit(db, who.handle, f"approval.request", f"{r.id} {target} {summary}"); db.commit()
+    return JSONResponse(status_code=202, content={"approvalRequired": True, "request": req_json(r),
+                                                  "message": "Sent for approval — a different finance staff member must approve it."})
+
+def req_json(r: ApprovalRequest) -> dict:
+    return {"id": r.id, "action": r.action, "target": r.target, "payload": r.payload, "amount": r.amount, "summary": r.summary, "status": r.status,
+            "requestedBy": r.requested_handle, "decidedBy": r.decided_by, "note": r.note, "result": r.result, "at": r.at, "decidedAt": r.decided_at}
+
+
+# target → executor(db, payload, approver) ; registered by the modules that own the endpoints
+EXECUTORS: dict = {}
+
+def register(target: str):
+    def deco(fn): EXECUTORS[target] = fn; return fn
+    return deco
+
+def expire_old(db: Session):
+    cut = M.now_ms() - settings(db)["expiryHours"] * 3_600_000
+    for r in db.scalars(select(ApprovalRequest).where(ApprovalRequest.status == "pending", ApprovalRequest.at < cut)): r.status = "expired"
+    db.flush()
+
+def decide(db: Session, rid: str, approver: M.User, approve: bool, note: str) -> ApprovalRequest:
+    expire_old(db)
+    r = db.get(ApprovalRequest, rid)
+    if not r: raise HTTPException(404, "Request not found")
+    if r.status != "pending": raise HTTPException(409, f"Request is {r.status}")
+    if r.requested_by == approver.id: raise HTTPException(403, "You can't approve or reject your own request — another finance staff member must")
+    r.decided_by, r.decided_at, r.note = approver.handle, M.now_ms(), note[:300]
+    if not approve:
+        r.status = "rejected"; audit(db, approver.handle, "approval.reject", f"{r.id} {r.target} {note}"); db.commit(); return r
+    fn = EXECUTORS.get(r.target)
+    if not fn: raise HTTPException(500, f"No executor for {r.target}")
+    tok = _executing.set(True)
+    try:
+        res = fn(db, r.payload, approver)
+        r.status, r.result = "executed", res if isinstance(res, dict) else {"ok": True}
+    except HTTPException as e:
+        db.rollback(); r = db.get(ApprovalRequest, rid); r.status, r.decided_by, r.decided_at, r.note = "failed", approver.handle, M.now_ms(), note[:300]
+        r.result = {"error": e.detail, "status": e.status_code}
+    finally:
+        _executing.reset(tok)
+    audit(db, approver.handle, f"approval.{r.status}", f"{r.id} {r.target} requested by {r.requested_handle} {note}"); db.commit()
+    return r
+
+
+# ---------------- API ----------------
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
+from .db import get_db
+from .perms import perm
+
+router = APIRouter()
+FIN = perm("finance")
+
+@router.get("/admin/approvals/requests")
+def list_requests(status: str | None = "pending", action: str | None = None, limit: int = Query(100, ge=1, le=500), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    expire_old(db); db.commit()
+    q = select(ApprovalRequest).order_by(ApprovalRequest.at.desc()).limit(limit)
+    if status: q = q.where(ApprovalRequest.status == status)
+    if action: q = q.where(ApprovalRequest.action == action)
+    return [{**req_json(r), "mine": r.requested_by == a.id} for r in db.scalars(q)]
+
+class DecideIn(BaseModel): note: str = Field(default="", max_length=300)
+
+@router.post("/admin/approvals/requests/{rid}/approve")
+def approve(rid: str, b: DecideIn | None = None, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    return req_json(decide(db, rid, a, True, (b.note if b else "")))
+
+@router.post("/admin/approvals/requests/{rid}/reject")
+def reject(rid: str, b: DecideIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    if len(b.note.strip()) < 3: raise HTTPException(400, "Say why it's rejected")
+    return req_json(decide(db, rid, a, False, b.note))
+
+@router.post("/admin/approvals/requests/{rid}/cancel")
+def cancel(rid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    r = db.get(ApprovalRequest, rid)
+    if not r or r.requested_by != a.id: raise HTTPException(404, "Request not found")
+    if r.status != "pending": raise HTTPException(409, f"Request is {r.status}")
+    r.status = "rejected"; r.note = "cancelled by requester"; r.decided_by, r.decided_at = a.handle, M.now_ms()
+    audit(db, a.handle, "approval.cancel", r.id); db.commit(); return req_json(r)
+
+@router.get("/admin/approvals/settings")
+def get_settings(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return settings(db)
+
+@router.put("/admin/approvals/settings")
+def put_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """Changing these settings is itself protected: when maker-checker is on, turning it OFF or loosening it needs
+    approval from a different finance staff member."""
+    s = settings(db); new = dict(s)
+    for k, v in b.items():
+        if k in ("enabled", "commissionRules"):
+            if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
+        elif k in ("adjustmentAbove", "refundAbove", "payoutAbove"):
+            if not isinstance(v, int) or not 0 <= v <= 1_000_000_000: raise HTTPException(400, f"{k} is in paise (0–₹1,00,00,000)")
+        elif k == "expiryHours":
+            if not isinstance(v, int) or not 1 <= v <= 720: raise HTTPException(400, "expiryHours must be 1–720")
+        else: raise HTTPException(400, f"Unknown setting: {k}")
+        new[k] = v
+    loosening = s["enabled"] and (not new["enabled"] or (s["commissionRules"] and not new["commissionRules"])
+                                   or any(new[k] > s[k] for k in ("adjustmentAbove", "refundAbove", "payoutAbove")))
+    if loosening and not _executing.get():
+        g = gate(db, a, "commission", "makerchecker.settings", b, 0, f"loosen maker-checker: {b}")
+        if g: return g
+    db.merge(M.KV(ns="money", key="makerchecker", value=new)); audit(db, a.handle, "approval.settings", str(b)); db.commit(); return new
+
+@register("makerchecker.settings")
+def _exec_settings(db, payload, approver): return put_settings(payload, approver, db)
