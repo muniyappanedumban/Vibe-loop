@@ -421,6 +421,8 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     from .routes_sounds import link_post_sound; link_post_sound(db, p, u, b.sound)  # sound="snd_…" → catalogue sound
     from . import render
     render.enqueue(db, p, u)  # video Drops: real trim/speed render + faststart + poster in the background
+    if not publish_at:
+        from .social_notify import mentions as _notify_mentions; _notify_mentions(db, p.text, u, p, "in a Drop")
     audit(db, u.handle, "post.schedule" if publish_at else "post.create", p.id); db.commit(); return post_json(db, p, u)
 @app.delete("/posts/{pid}")
 def delete_post(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -437,7 +439,9 @@ def react_post(pid: str, b: dict, u: M.User = Depends(current_user), db: Session
     ex = db.get(M.PostReaction, (u.id, pid))
     if ex and ex.key == key: db.delete(ex)
     elif ex: ex.key, ex.at = key, M.now_ms()
-    else: db.add(M.PostReaction(user_id=u.id, post_id=pid, key=key))
+    else:
+        db.add(M.PostReaction(user_id=u.id, post_id=pid, key=key))
+        from .social_notify import post_reaction; post_reaction(db, u, p)   # Glow activity + push (first reaction only)
     db.commit(); return post_json(db, p, u)
 @app.post("/posts/{pid}/comments")
 def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: Session = Depends(get_db)):
@@ -469,7 +473,9 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     if media_url:
         from .routes_media import mark_public
         mark_public(db, media_url, u)
-    cm = M.Comment(id=cid or M.nid("cm"), post_id=pid, by=u.id, text=text[:1000], held=held or restricted, reply_to=reply or None, media_url=media_url, moji=moji); db.add(cm); db.commit()
+    cm = M.Comment(id=cid or M.nid("cm"), post_id=pid, by=u.id, text=text[:1000], held=held or restricted, reply_to=reply or None, media_url=media_url, moji=moji); db.add(cm)
+    from .social_notify import comment as _notify_comment; _notify_comment(db, u, p, cm)   # author, reply target, @mentions
+    db.commit()
     return {"post": post_json(db, p, u), "held": held or restricted, "comment": {"id": cm.id}}
 @app.post("/posts/{pid}/share")
 def share(pid: str, b: dict | None = Body(default=None), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -486,7 +492,10 @@ def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: S
         if (r := follow_toggle(db, u, target)) is not None: return r
     e = db.get(M.Edge, (u.id, kind, target))
     if e: db.delete(e); on = False
-    else: db.add(M.Edge(user_id=u.id, kind=kind, target=target)); on = True
+    else:
+        db.add(M.Edge(user_id=u.id, kind=kind, target=target)); on = True
+        if kind == "follow":
+            from .social_notify import follow as _notify_follow; _notify_follow(db, u, target)
     if kind == "join" and (t := db.get(M.Tribe, target)): t.members += 1 if on else -1
     if kind in ("block", "restrict"): audit(db, u.handle, f"{kind}.{'on' if on else 'off'}", target)
     db.commit(); return {"on": on, **({"state": "following" if on else "none"} if kind == "follow" else {})}

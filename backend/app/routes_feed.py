@@ -125,7 +125,11 @@ def like_comment(cid: str, u: M.User = Depends(current_user), db: Session = Depe
     if not c or (c.held and c.by != u.id): raise HTTPException(404, "Comment not found")
     viewable_post(db, c.post_id, u)
     lb = list(c.liked_by or [])
-    c.liked_by = [x for x in lb if x != u.id] if u.id in lb else lb + [u.id]; db.commit(); return comment_json(db, c, u)
+    liked = u.id not in lb
+    c.liked_by = [x for x in lb if x != u.id] if u.id in lb else lb + [u.id]
+    if liked:
+        from .social_notify import comment_like; comment_like(db, u, c)
+    db.commit(); return comment_json(db, c, u)
 
 # ---------- Glow: profile grids + server search ----------
 def _follow_state(db: Session, me: M.User, t: M.User) -> str:
