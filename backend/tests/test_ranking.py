@@ -88,3 +88,17 @@ def test_admin_config_versions_and_rollback(client, admin, riya):
     hist = client.get("/admin/ranking/history", headers=admin).json()
     assert [h["version"] for h in hist] == [3, 2]
     assert client.post("/admin/ranking/rollback/99", headers=admin).status_code == 404
+
+
+def test_kind_filter(client, riya):
+    db = SessionLocal()
+    for i in range(3): db.add(M.Post(id=f"pv{i}", author_id="u2", kind="motion", text=f"flick {i}", at=M.now_ms() - i * 1000, audience="public"))
+    db.add(M.Post(id="pvid", author_id="u3", kind="photo", text="video upload", media_kind="video", at=M.now_ms(), audience="public"))
+    db.commit(); db.close()
+    _post("u2", "just text")
+    for mode in ("fresh", "foryou"):
+        items = client.get(f"/feed/v2?mode={mode}&kind=video", headers=riya).json()["items"]
+        assert items and all(p["kind"] == "motion" or p["mediaKind"] == "video" for p in items)
+        assert {"pv0", "pv1", "pv2", "pvid"} <= {p["id"] for p in items}
+    assert all(p["kind"] == "thought" for p in client.get("/feed/v2?mode=fresh&kind=text", headers=riya).json()["items"])
+    assert client.get("/feed/v2?mode=fresh&kind=gif", headers=riya).status_code == 422

@@ -50,11 +50,17 @@ def tab_allowed(db: Session, u: M.User, mode: str):
 
 @router.get("/feed/v2")
 def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interests"] = "foryou", tag: str | None = Query(None, max_length=30),
-            cursor: str | None = Query(None, max_length=400), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+            cursor: str | None = Query(None, max_length=400), kind: Literal["video", "photo", "text"] | None = None,
+            u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """kind narrows the feed before ranking/paging (e.g. Flicks = kind=video): video = motion posts or video uploads,
+    photo = photo/carousel posts, text = thoughts."""
     tab_allowed(db, u, mode)
     cfg = RK.get_config(db); size = int(cfg["pageSize"]); ctx = RK.user_context(db, u)
     c = dec(cursor) if cursor else {}
     q = _base(db, u)
+    if kind == "video": q = q.where(or_(M.Post.kind == "motion", M.Post.media_kind == "video"))
+    elif kind == "photo": q = q.where(M.Post.kind.in_(("photo", "carousel")), or_(M.Post.media_kind.is_(None), M.Post.media_kind != "video"))
+    elif kind == "text": q = q.where(M.Post.kind == "thought")
     if mode in ("fresh", "mood", "interests"):
         if mode != "fresh":
             if not tag: raise HTTPException(400, "Pick a mood or interest")
