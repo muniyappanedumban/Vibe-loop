@@ -2,19 +2,27 @@
 
 The Blink author adds up to 3 stickers to a live Blink. Viewers who can see the Blink (same rule as viewers/replies:
 live, not blocked, close-friends only when the Blink is close) answer once. Results are aggregated; individual question
-answers and slider values are visible to the author only. Quiz answers reveal the correct option after you answer."""
+answers and slider values are visible to the author only. Quiz answers reveal the correct option after you answer.
+
+Moderation (staff, `moderation` permission): list / hide / remove / restore. State lives in config["_mod"] (no extra
+column): hidden = invisible to viewers, still shown to the author marked hidden; removed = invisible to everyone.
+Users report a sticker through the existing POST /reports with target "sticker:<id>"."""
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, JSON, ForeignKey, select, func
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
-from .security import current_user
+from .security import current_user, audit
+from .perms import perm
 from .routes_v6 import live_spark
 
 router = APIRouter()
 MAX_PER_BLINK = 3
+MOD = perm("moderation")
+
+def mod_status(s) -> str: return ((s.config or {}).get("_mod") or {}).get("status", "active")
 
 
 class BlinkSticker(Base):
@@ -62,7 +70,7 @@ def validate(b: StickerIn) -> dict:
 
 
 def sticker_json(db: Session, s: BlinkSticker, u: M.User, owner: bool) -> dict:
-    cfg = dict(s.config); mine = db.get(StickerAnswer, (s.id, u.id))
+    cfg = {k: v for k, v in (s.config or {}).items() if k != "_mod"}; mine = db.get(StickerAnswer, (s.id, u.id))
     answers = db.scalars(select(StickerAnswer.value).where(StickerAnswer.sticker_id == s.id)).all()
     out = {"id": s.id, "kind": s.kind, "answered": bool(mine), "mine": mine.value if mine else None, "responses": len(answers)}
     if s.kind == "quiz":
@@ -77,6 +85,7 @@ def sticker_json(db: Session, s: BlinkSticker, u: M.User, owner: bool) -> dict:
     elif s.kind == "countdown":
         out["reminders"] = len(answers)
     out["config"] = cfg
+    if owner and mod_status(s) != "active": out["moderation"] = mod_status(s)
     return out
 
 
@@ -92,7 +101,9 @@ def add_sticker(sid: str, b: StickerIn, u: M.User = Depends(current_user), db: S
 @router.get("/sparks/{sid}/stickers")
 def list_stickers(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = live_spark(db, sid, u)
-    return [sticker_json(db, x, u, s.author_id == u.id) for x in db.scalars(select(BlinkSticker).where(BlinkSticker.spark_id == s.id).order_by(BlinkSticker.at))]
+    own = s.author_id == u.id
+    rows = db.scalars(select(BlinkSticker).where(BlinkSticker.spark_id == s.id).order_by(BlinkSticker.at)).all()
+    return [sticker_json(db, x, u, own) for x in rows if mod_status(x) == "active" or (own and mod_status(x) == "hidden")]
 
 class AnswerIn(BaseModel):
     option: int | None = Field(default=None, ge=0, le=3)
@@ -101,13 +112,14 @@ class AnswerIn(BaseModel):
 
 def _sticker(db: Session, stid: str, u: M.User) -> tuple[BlinkSticker, M.Spark]:
     st = db.get(BlinkSticker, stid[:40])
-    if not st: raise HTTPException(404, "Sticker not found")
+    if not st or mod_status(st) == "removed": raise HTTPException(404, "Sticker not found")
     return st, live_spark(db, st.spark_id, u)
 
 @router.post("/stickers/{stid}/answer")
 def answer(stid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     st, s = _sticker(db, stid, u)
     if s.author_id == u.id: raise HTTPException(400, "You can't answer your own sticker")
+    if mod_status(st) != "active": raise HTTPException(404, "Sticker not found")
     if db.get(StickerAnswer, (st.id, u.id)): raise HTTPException(409, "Already answered")
     if st.kind == "quiz":
         if b.option is None or b.option >= len(st.config["options"]): raise HTTPException(400, "Pick an option")
@@ -132,3 +144,60 @@ def responses(stid: str, u: M.User = Depends(current_user), db: Session = Depend
     if s.author_id != u.id: raise HTTPException(403, "Only the Blink's author sees individual responses")
     rows = db.execute(select(StickerAnswer, M.User.handle).join(M.User, M.User.id == StickerAnswer.user_id).where(StickerAnswer.sticker_id == st.id).order_by(StickerAnswer.at.desc())).all()
     return [{"userId": a.user_id, "handle": h, "value": a.value, "at": a.at} for a, h in rows]
+
+
+# ---------- staff moderation ----------
+def report_counts(db: Session, ids: list[str]) -> dict[str, int]:
+    if not ids: return {}
+    rows = db.execute(select(M.Report.target, func.count()).where(M.Report.target.in_([f"sticker:{i}" for i in ids])).group_by(M.Report.target)).all()
+    return {t.split(":", 1)[1]: n for t, n in rows}
+
+def admin_json(db: Session, st: BlinkSticker, sp: M.Spark | None, author: M.User | None, reports: int) -> dict:
+    m = (st.config or {}).get("_mod") or {}
+    return {"id": st.id, "kind": st.kind, "config": {k: v for k, v in (st.config or {}).items() if k != "_mod"}, "status": m.get("status", "active"),
+            "moderatedBy": m.get("by"), "moderatedAt": m.get("at"), "note": m.get("note", ""), "at": st.at,
+            "responses": db.scalar(select(func.count()).select_from(StickerAnswer).where(StickerAnswer.sticker_id == st.id)) or 0, "reports": reports,
+            "blink": {"id": sp.id, "text": sp.text, "at": sp.at, "expiresAt": sp.expires_at or sp.at + 86_400_000, "close": sp.close} if sp else None,
+            "author": {"id": author.id, "handle": author.handle, "name": author.name} if author else None}
+
+@router.get("/admin/stickers")
+def admin_list(kind: Literal["quiz", "slider", "question", "countdown", "link"] | None = None,
+               status: Literal["active", "hidden", "removed"] | None = None, reported: bool = False,
+               limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0), a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    """Newest first. status/reported are applied in Python on top of the kind filter (sticker volume is small: 3 per Blink)."""
+    q = select(BlinkSticker).order_by(BlinkSticker.at.desc())
+    if kind: q = q.where(BlinkSticker.kind == kind)
+    rows = db.scalars(q).all()
+    reps = report_counts(db, [r.id for r in rows])
+    rows = [r for r in rows if (not status or mod_status(r) == status) and (not reported or reps.get(r.id, 0) > 0)]
+    if reported: rows.sort(key=lambda r: -reps.get(r.id, 0))
+    page = rows[offset:offset + limit]
+    sparks = {x.id: x for x in db.scalars(select(M.Spark).where(M.Spark.id.in_([r.spark_id for r in page] or [""])))}
+    users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([sp.author_id for sp in sparks.values()] or [""])))}
+    items = [admin_json(db, r, sparks.get(r.spark_id), users.get(sparks[r.spark_id].author_id) if r.spark_id in sparks else None, reps.get(r.id, 0)) for r in page]
+    return {"items": items, "total": len(rows), "limit": limit, "offset": offset}
+
+@router.get("/admin/stickers/{stid}/responses")
+def admin_responses(stid: str, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    """Individual answers (e.g. abusive question-box replies) for review."""
+    if not db.get(BlinkSticker, stid[:40]): raise HTTPException(404, "Sticker not found")
+    rows = db.execute(select(StickerAnswer, M.User.handle).join(M.User, M.User.id == StickerAnswer.user_id).where(StickerAnswer.sticker_id == stid).order_by(StickerAnswer.at.desc()).limit(500)).all()
+    return [{"userId": x.user_id, "handle": h, "value": x.value, "at": x.at} for x, h in rows]
+
+class ModIn(BaseModel):
+    note: str = Field(default="", max_length=300)
+
+@router.post("/admin/stickers/{stid}/{action}")
+def admin_moderate(stid: str, action: Literal["hide", "remove", "restore"], b: ModIn | None = None, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    st = db.get(BlinkSticker, stid[:40])
+    if not st: raise HTTPException(404, "Sticker not found")
+    cur = mod_status(st); new = {"hide": "hidden", "remove": "removed", "restore": "active"}[action]
+    if cur == new: raise HTTPException(409, f"Sticker is already {cur}")
+    cfg = dict(st.config or {}); cfg["_mod"] = {"status": new, "by": a.handle, "at": M.now_ms(), "note": (b.note if b else "")}
+    st.config = cfg
+    if action != "restore":
+        db.query(M.Report).filter(M.Report.target == f"sticker:{st.id}", M.Report.status == "open").update({"status": "removed"}, synchronize_session=False)
+    audit(db, a.handle, f"sticker.{action}", f"{st.id} ({st.kind}) {cur}->{new}")
+    db.commit()
+    sp = db.get(M.Spark, st.spark_id); author = db.get(M.User, sp.author_id) if sp else None
+    return admin_json(db, st, sp, author, report_counts(db, [st.id]).get(st.id, 0))
