@@ -344,6 +344,14 @@ class Town(Base):
     hue: Mapped[int] = mapped_column(Integer, default=200); about: Mapped[str] = mapped_column(String(500), default="")
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True); invite_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
     suspended: Mapped[bool] = mapped_column(Boolean, default=False); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    # Hood Watch: house rules members accept on joining; approval = joining an open Hood needs a moderator's OK.
+    rules: Mapped[str | None] = mapped_column(Text, nullable=True); approval: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+
+class TownJoinRequest(Base):
+    __tablename__ = "town_join_requests"
+    town_id: Mapped[str] = mapped_column(ForeignKey("towns.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    note: Mapped[str] = mapped_column(String(200), default=""); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
 
 class TownMember(Base):
     __tablename__ = "town_members"

@@ -7,7 +7,7 @@ import { ChatIcon } from '../ChatIcon';
 import { BubbleMoji } from '../BubbleMojiView';
 import { BUBBLEMOJI, BUBBLE_CATEGORIES, CHAT_REACTIONS } from '../bubblemoji';
 import { CScreen, CTop, CHeader, CIconBtn, CAvatar, CCard, CBtn, CChip, CRow, CInput, CToggle, CNotReady, useCToast, ct, when, hue } from '../ui';
-import { useChat, chat, Status } from '../useChat';
+import { useChat, chat, Status, Town } from '../useChat';
 import { useSession, online, call } from '../../lib/api';
 import { useT, useFeature, useLimit } from '../../lib/config';
 import { useOutbox } from '../../lib/outbox';
@@ -197,7 +197,7 @@ export function StatusView({ navigation, route }: any) {
 export function Towns({ navigation }: any) {
   const st = useChat(); const tr = useT(); const [code, setCode] = useState<Record<string, string>>({}); const { toast, show } = useCToast();
   if (!online()) return <SignInNeeded navigation={navigation} />;
-  const mine = st.towns.filter(t => t.role); const discover = st.towns.filter(t => !t.role);
+  const mine = st.towns.filter(t => t.role); const discover = st.towns.filter(t => !t.role); const [rulesFor, setRulesFor] = useState<string | null>(null);
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CTop title={tr('nav.Towns', 'Hoods')} right={<CIconBtn name="plus" label="Start a Hood" onPress={() => navigation.navigate('CreateTown')} />} />
@@ -215,7 +215,12 @@ export function Towns({ navigation }: any) {
             <LinearGradient colors={[hue(t.hue, 70, 55), hue(t.hue + 50, 70, 40)]} style={s.townIcon}><ChatIcon name={t.open ? 'towns' : 'lock'} color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient>
             <View style={{ flex: 1 }}><Text style={ct.h3}>{t.name}</Text><Text style={ct.small}>{t.about || (t.open ? 'Open Hood' : 'Invite only')} · {t.members} members</Text></View>
           </View>
-          {t.open ? <CBtn small title="Join" icon="plus" style={{ marginTop: 10 }} onPress={() => chat.joinTown(t.id).then(() => show(`Joined ${t.name}`)).catch(e => show(e.message, true))} />
+          {t.rules && rulesFor === t.id ? <View style={{ marginTop: 10, padding: 12, borderRadius: 14, backgroundColor: CC.bg }}>
+            <Text style={[ct.tiny, { marginBottom: 6 }]}>HOOD RULES</Text><Text style={{ color: CC.ink, lineHeight: 20 }}>{t.rules}</Text>
+            <CBtn small title={t.approval ? 'I accept · request to join' : 'I accept · join'} style={{ marginTop: 10 }} onPress={() => { setRulesFor(null); chat.joinTown(t.id, code[t.id], true).then((r: any) => show(r?.requested ? `Request sent to ${t.name}'s moderators` : `Joined ${t.name}`)).catch(e => show(e.message, true)); }} />
+          </View> : null}
+          {t.requested ? <Text style={[ct.small, { marginTop: 10 }]}>Request sent · waiting for a moderator</Text>
+          : t.open ? <CBtn small title={t.approval ? 'Request to join' : 'Join'} icon="plus" style={{ marginTop: 10 }} onPress={() => t.rules ? setRulesFor(t.id) : chat.joinTown(t.id).then((r: any) => show(r?.requested ? `Request sent to ${t.name}'s moderators` : `Joined ${t.name}`)).catch(e => show(e.message, true))} />
             : <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}><View style={{ flex: 1 }}><CInput placeholder="Invite code" value={code[t.id] ?? ''} onChangeText={v => setCode({ ...code, [t.id]: v })} autoCapitalize="characters" /></View><CBtn small title="Join" onPress={() => chat.joinTown(t.id, code[t.id]).then(() => show('Joined')).catch(e => show(e.message, true))} style={{ height: 50 }} /></View>}
         </CCard>))}
     </CScreen>{toast}</View>
@@ -235,44 +240,75 @@ export function CreateTown({ navigation }: any) {
 }
 export function TownRoom({ route }: any) {
   const id = route?.params?.id; const st = useChat(); const t = st.towns.find(x => x.id === id); const [ch, setCh] = useState<string | null>(null); const [txt, setTxt] = useState(''); const [board, setBoard] = useState(''); const [newCh, setNewCh] = useState('');
-  const { toast, show } = useCToast();
+  const { toast, show } = useCToast(); const watchOn = useFeature('hoodWatch');
   useEffect(() => { chat.ensure(); chat.town(id).then(tt => setCh(c => c ?? tt.channels[0]?.id ?? null)).catch(() => {}); }, [id]);
   useEffect(() => { if (!ch) return; chat.townMsgs(id, ch).catch(() => {}); const i = setInterval(() => chat.townMsgs(id, ch).catch(() => {}), 5000); return () => clearInterval(i); }, [ch]);
   if (!t) return <CScreen><CHeader title="Town" /><Text style={ct.small}>Loading…</Text></CScreen>;
-  const admin = t.role === 'owner' || t.role === 'admin'; const msgs = ch ? st.townMsgs[`${id}/${ch}`] ?? [] : [];
+  const admin = t.role === 'owner' || t.role === 'admin'; const isMod = admin || t.role === 'moderator'; const msgs = ch ? st.townMsgs[`${id}/${ch}`] ?? [] : [];
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={t.name} sub={`${t.open ? 'Open' : 'Secret'} Town · ${t.members} members · you are ${t.role ?? 'visitor'}`} />
       {t.board.length || admin ? (
         <CCard style={{ marginBottom: 12, backgroundColor: CC.sunSoft, borderColor: CC.sun }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}><ChatIcon name="board" size={18} color="#C98A00" /><Text style={ct.h3}>Hood Board</Text></View>
-          {t.board.map(b => <Text key={b.id} style={{ fontWeight: '600', marginBottom: 4 }}>• {b.text}</Text>)}
+          {t.board.map(b => <View key={b.id} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 4 }}><Text style={{ fontWeight: '600', flex: 1 }}>• {b.text}</Text>
+            {isMod ? <Pressable onPress={() => call('DELETE', `/towns/${id}/board/${b.id}`).then(() => { show('Board post removed'); chat.town(id).catch(() => {}); }).catch(e => show(e.message, true))} hitSlop={8} accessibilityLabel="Remove board post"><ChatIcon name="close" size={14} color={CC.inkSoft} /></Pressable> : null}</View>)}
           {admin ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><View style={{ flex: 1 }}><CInput placeholder="Post an announcement" value={board} onChangeText={setBoard} /></View><CBtn small title="Post" kind="ink" style={{ height: 50 }} onPress={() => board.trim() && chat.townBoard(id, board.trim()).then(() => setBoard('')).catch(e => show(e.message, true))} /></View> : null}
         </CCard>) : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: 12 }}>{t.channels.map(c => <CChip key={c.id} label={c.name} icon="hash" active={ch === c.id} onPress={() => setCh(c.id)} />)}</ScrollView>
       {msgs.map(m => { const by = typeof m.from === 'string' ? { name: 'You', hue: 180 } : m.from; return (
-        <View key={m.id} style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}><CAvatar name={by.name} h={by.hue} size={34} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>{by.name} <Text style={ct.small}>{when(m.at)}</Text></Text><Text style={{ fontWeight: '500', marginTop: 2 }}>{m.text}</Text></View></View>); })}
+        <Pressable key={m.id} onLongPress={isMod ? () => call('DELETE', `/towns/${id}/messages/${m.id}`).then(() => { show('Message removed'); chat.townMsgs(id, ch!).catch(() => {}); }).catch(e => show(e.message, true)) : undefined} delayLongPress={450} accessibilityHint={isMod ? 'Long-press to remove' : undefined}>
+        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}><CAvatar name={by.name} h={by.hue} size={34} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>{by.name} <Text style={ct.small}>{when(m.at)}</Text></Text><Text style={{ fontWeight: '500', marginTop: 2 }}>{m.text}</Text></View></View></Pressable>); })}
       {!msgs.length ? <Text style={ct.small}>No messages in this channel yet.</Text> : null}
       {t.role ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}><View style={{ flex: 1 }}><CInput placeholder={`Message #${t.channels.find(c => c.id === ch)?.name ?? ''}`} value={txt} onChangeText={setTxt} /></View><CBtn title="Send" icon="send" style={{ height: 50 }} onPress={() => ch && txt.trim() && chat.townSend(id, ch, txt.trim()).then(() => setTxt('')).catch(e => show(e.message, true))} /></View> : null}
       {admin ? (
         <CCard style={{ marginTop: 14 }}>
           <Text style={ct.h3}>Hood Guard · admin tools</Text>
+          {watchOn ? <HoodRules tid={id} t={t} show={show} /> : null}
           <CRow icon="link" title={t.invite ? `Invite code: ${t.invite}` : 'No invite code yet'} sub="Rotating revokes the old code" right={<CBtn small kind="ghost" title={t.invite ? 'Rotate' : 'Create'} onPress={() => chat.townInvite(id).then(() => show('Invite code updated')).catch(e => show(e.message, true))} />} />
           <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><CInput placeholder="New topic room name" value={newCh} onChangeText={setNewCh} /></View><CBtn small title="Add room" kind="ink" style={{ height: 50 }} onPress={() => newCh.trim() && chat.townChannel(id, newCh.trim()).then(() => setNewCh('')).catch(e => show(e.message, true))} /></View>
         </CCard>) : null}
       {t.role && t.role !== 'owner' ? <CBtn kind="ghost" title="Leave Hood" icon="close" style={{ marginTop: 12 }} onPress={() => chat.leaveTown(id).then(() => show('Left town')).catch(e => show(e.message, true))} /> : null}
+      {watchOn && isMod && (t.pending ?? 0) > 0 ? <HoodRequests tid={id} show={show} /> : null}
       {t.role ? <HoodMembers tid={id} myRole={t.role} show={show} /> : null}
     </CScreen>{toast}</View>
   );
 }
 const RANK: Record<string, number> = { member: 0, moderator: 1, admin: 2, owner: 3 };
+/** Hood Watch: house rules + "approve new members" switch (admins/owner). */
+function HoodRules({ tid, t, show }: { tid: string; t: Town; show: (m: string, err?: boolean) => void }) {
+  const [rules, setRules] = useState(t.rules ?? ''); const [approval, setApproval] = useState(!!t.approval);
+  const save = (patch: any) => call('PATCH', `/towns/${tid}/settings`, patch).then(() => { show('Hood settings saved'); chat.town(tid).catch(() => {}); }).catch(e => show(e.message, true));
+  return (<View style={{ marginVertical: 8 }}>
+    <CRow icon="shield" title="Approve new members" sub="Join requests wait for a moderator" right={<CToggle value={approval} onChange={v => { setApproval(v); save({ approval: v }); }} label="Approve new members" />} />
+    <CInput label="House rules (members accept these to join)" value={rules} onChangeText={setRules} multiline maxLength={2000} placeholder="Be kind. No spam. Stay on topic." />
+    <CBtn small kind="ink" title="Save rules" onPress={() => save({ rules })} />
+  </View>);
+}
+/** Hood Watch: pending join requests, approve / reject (moderators and up). */
+function HoodRequests({ tid, show }: { tid: string; show: (m: string, err?: boolean) => void }) {
+  const [rows, setRows] = useState<any[] | null>(null);
+  const load = () => call<any[]>('GET', `/towns/${tid}/requests`).then(setRows).catch(e => show(e.message, true));
+  useEffect(() => { load(); }, [tid]);
+  const decide = (uid: string, d: 'approve' | 'reject') => call('POST', `/towns/${tid}/requests/${uid}/${d}`).then(() => { show(d === 'approve' ? 'Approved — welcome message sent' : 'Request declined'); load(); chat.town(tid).catch(() => {}); }).catch(e => show(e.message, true));
+  if (!rows?.length) return null;
+  return (<CCard style={{ marginTop: 14 }}>
+    <Text style={[ct.h3, { marginBottom: 6 }]}>Join requests · {rows.length}</Text>
+    {rows.map(r => <View key={r.user.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: CC.line }}>
+      <CAvatar name={r.user.name} h={r.user.hue ?? 190} size={34} />
+      <View style={{ flex: 1 }}><Text style={[ct.h3, { fontSize: 15 }]} numberOfLines={1}>{r.user.name}</Text><Text style={ct.small} numberOfLines={2}>{r.note || r.user.handle}</Text></View>
+      <CBtn small title="Approve" onPress={() => decide(r.user.id, 'approve')} /><CBtn small kind="ghost" title="Decline" onPress={() => decide(r.user.id, 'reject')} />
+    </View>)}
+  </CCard>);
+}
 /** Hood member list with moderation: mods+ can remove or ban anyone ranked below them; the owner sets roles. */
 function HoodMembers({ tid, myRole, show }: { tid: string; myRole: string; show: (m: string, err?: boolean) => void }) {
   const [open, setOpen] = useState(false); const [data, setData] = useState<{ total: number; items: any[]; nextOffset: number | null } | null>(null);
   const load = (offset = 0) => call<any>('GET', `/towns/${tid}/members?offset=${offset}`).then(r => setData(d => (offset && d ? { ...r, items: [...d.items, ...r.items] } : r))).catch(e => show(e.message, true));
-  useEffect(() => { if (open && !data) load(); }, [open]);
+  const [bans, setBans] = useState<any[]>([]); const loadBans = () => call<any[]>('GET', `/towns/${tid}/bans`).then(setBans).catch(() => setBans([]));
+  useEffect(() => { if (open && !data) load(); if (open && (RANK[myRole] ?? 0) >= 1) loadBans(); }, [open]);
   const mine = RANK[myRole] ?? 0;
-  const act = (path: string, body: any, ok: string) => call('POST', path, body).then(() => { show(ok); load(); chat.town(tid).catch(() => {}); }).catch(e => show(e.message, true));
+  const act = (path: string, body: any, ok: string) => call('POST', path, body).then(() => { show(ok); load(); loadBans(); chat.town(tid).catch(() => {}); }).catch(e => show(e.message, true));
   return (
     <CCard style={{ marginTop: 14 }}>
       <Pressable onPress={() => setOpen(!open)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityRole="button">
@@ -292,6 +328,10 @@ function HoodMembers({ tid, myRole, show }: { tid: string; myRole: string; show:
           </View> : null}
         </View>); }) : null}
       {open && data?.nextOffset ? <CBtn small kind="ghost" title="More members" style={{ marginTop: 8 }} onPress={() => load(data.nextOffset!)} /> : null}
+      {open && mine >= 1 && bans.length ? <View style={{ marginTop: 12 }}><Text style={[ct.tiny, { marginBottom: 4 }]}>BANNED · {bans.length}</Text>
+        {bans.map(b => <View key={b.user.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
+          <Text style={[ct.h3, { flex: 1, fontSize: 14 }]} numberOfLines={1}>{b.user.name} <Text style={ct.small}>{b.reason}</Text></Text>
+          <CBtn small kind="ghost" title="Unban" onPress={() => call('DELETE', `/towns/${tid}/bans/${b.user.id}`).then(() => { show('Unbanned — they can join again'); loadBans(); }).catch(e => show(e.message, true))} /></View>)}</View> : null}
     </CCard>
   );
 }

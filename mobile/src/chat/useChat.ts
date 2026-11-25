@@ -23,7 +23,8 @@ export type Msg = { id: string; convId: string; from: string; kind: 'text' | 'po
   poll: { q: string; options: { text: string; votes: number }[]; myVote: number | null } | null; ref: { type: 'post' | 'loop'; id: string; title: string; hue: number } | null; opened: boolean };
 export type StatusMedia = { url: string; kind: 'image' | 'video'; mime?: string; size?: number; durationSec?: number | null };
 export type Status = { pending?: boolean; progress?: number; failed?: string; media?: StatusMedia | null; id: string; by: CUser | string; kind: 'text' | 'mood' | 'photo' | 'video'; text: string; moji: number | null; bg: string | null; audience: string; at: number; expiresAt: number };
-export type Town = { id: string; name: string; open: boolean; hue: number; about: string; members: number; role: string | null; channels: { id: string; name: string }[]; board: { id: string; text: string; at: number }[]; invite: string | null };
+export type Town = { id: string; name: string; open: boolean; hue: number; about: string; members: number; role: string | null; channels: { id: string; name: string }[]; board: { id: string; text: string; at: number }[]; invite: string | null;
+  rules?: string | null; approval?: boolean; requested?: boolean; pending?: number | null };
 export type TMsg = { id: string; from: CUser | string; text: string; at: number };
 export type Profile = { name: string; handle: string; social_bio: string; chat_bio: string; hidden: boolean; who_can_message: 'everyone' | 'friends' | 'nobody'; ghost_hours: boolean; focus_social_muted: boolean; social_private: boolean; chat_read_receipts: boolean; handle_changed_at?: number | null; mood?: number | null; avatar_social?: string | null; avatar_chat?: string | null; cover?: string | null; state?: string; pronouns?: string; links?: string[]; last_seen_visible?: boolean; country?: string; lang?: string };
 
@@ -110,7 +111,7 @@ export const chat = {
   async loadTowns() { set({ towns: await call('GET', '/towns') }); },
   async createTown(name: string, open: boolean, about: string) { const t = await wrap(call<Town>('POST', '/towns', { name, open, about })); await chat.loadTowns(); return t; },
   async town(id: string) { const t = await wrap(call<Town>('GET', `/towns/${id}`)); set(s => ({ towns: s.towns.some(x => x.id === id) ? s.towns.map(x => (x.id === id ? t : x)) : [...s.towns, t] })); return t; },
-  async joinTown(id: string, code?: string) { await wrap(call('POST', `/towns/${id}/join`, { code })); await chat.loadTowns(); },
+  async joinTown(id: string, code?: string, acceptRules?: boolean) { const r = await wrap(call<any>('POST', `/towns/${id}/join`, { code, acceptRules })); await chat.loadTowns(); return r; },
   async leaveTown(id: string) { await wrap(call('POST', `/towns/${id}/leave`)); await chat.loadTowns(); },
   async townMsgs(id: string, cid: string) { const m = normT(await call<any[]>('GET', `/towns/${id}/channels/${cid}/messages`)); set(s => ({ townMsgs: { ...s.townMsgs, [`${id}/${cid}`]: m } })); },
   async townSend(id: string, cid: string, text: string) { await wrap(call('POST', `/towns/${id}/channels/${cid}/messages`, { text })); await chat.townMsgs(id, cid); },

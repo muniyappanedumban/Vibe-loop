@@ -572,7 +572,9 @@ def town_json(db: Session, t: M.Town, u: M.User) -> dict:
     board = db.scalars(select(M.TownBoard).where(M.TownBoard.town_id == t.id).order_by(M.TownBoard.at.desc()).limit(20)).all()
     return {"id": t.id, "name": t.name, "open": t.open, "hue": t.hue, "about": t.about, "members": n, "role": role,
             "channels": [{"id": c.id, "name": c.name} for c in chans] if (mem or t.open) else [],
-            "board": [{"id": x.id, "text": x.text, "at": x.at} for x in board], "invite": t.invite_code if role in ("owner", "admin") else None}
+            "board": [{"id": x.id, "text": x.text, "at": x.at} for x in board], "invite": t.invite_code if role in ("owner", "admin") else None,
+            "rules": t.rules, "approval": bool(t.approval), "requested": (not mem) and db.get(M.TownJoinRequest, (t.id, u.id)) is not None,
+            "pending": db.scalar(select(func.count()).select_from(M.TownJoinRequest).where(M.TownJoinRequest.town_id == t.id)) if role in ("owner", "admin", "moderator") else None}
 
 def new_code() -> str: return secrets.token_urlsafe(6).replace("-", "x").replace("_", "y").upper()
 
@@ -596,16 +598,22 @@ def create_town(b: TownIn, u: M.User = Depends(current_user), db: Session = Depe
 def get_town_ep(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t, _ = get_town(db, tid, u); return town_json(db, t, u)
 
-class JoinIn(BaseModel): code: str | None = Field(default=None, max_length=20)
+class JoinIn(BaseModel): code: str | None = Field(default=None, max_length=20); acceptRules: bool = False; note: str | None = Field(default=None, max_length=200)
 @router.post("/towns/{tid}/join")
 def join(tid: str, b: JoinIn | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t = db.get(M.Town, tid)
     if not t or t.suspended: raise HTTPException(404, "Town not found")
     if membership(db, t, u): raise HTTPException(409, "Already a member")
     if db.get(M.TownBan, (t.id, u.id)): raise HTTPException(403, "You've been removed from this Hood by its moderators")
-    if not t.open:
-        code = ((b and b.code) or "").strip().upper()
-        if not t.invite_code or not code or not hmac.compare_digest(code, t.invite_code): raise HTTPException(403, "This town needs a valid invite code")
+    code = ((b and b.code) or "").strip().upper()
+    invited = bool(t.invite_code and code and hmac.compare_digest(code, t.invite_code))
+    if not t.open and not invited: raise HTTPException(403, "This town needs a valid invite code")
+    from .realtime import feature
+    watch = feature(db, u, "hoodWatch")
+    if watch and t.rules and not (b and b.acceptRules): raise HTTPException(428, "Accept the Hood rules to join")
+    if watch and t.approval and not invited:   # open Hood that wants a moderator's OK first
+        if not db.get(M.TownJoinRequest, (t.id, u.id)): db.add(M.TownJoinRequest(town_id=t.id, user_id=u.id, note=((b and b.note) or "")[:200]))
+        db.commit(); return {**town_json(db, t, u), "requested": True}
     db.add(M.TownMember(town_id=t.id, user_id=u.id, role="member")); db.commit(); return town_json(db, t, u)
 
 @router.post("/towns/{tid}/leave")

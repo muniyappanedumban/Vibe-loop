@@ -36,3 +36,25 @@ def test_mood_circle(client, riya, admin):
     set_features(client, admin, moodCircle=False)
     assert client.post("/status", headers=riya, json={"kind": "text", "text": "y", "audience": "selected", "audienceIds": ["u1"]}).status_code == 403
     assert client.get("/me/mood-mutes", headers=u4).status_code == 403
+
+def test_hood_watch(client, admin):
+    owner, joiner, other = u(client, "u1"), u(client, "u2"), u(client, "u3")
+    t = client.post("/towns", headers=owner, json={"name": "Watch Lab", "open": True}).json()
+    s = client.patch(f"/towns/{t['id']}/settings", headers=owner, json={"rules": "Be kind. No spam.", "approval": True}).json()
+    assert s["rules"] and s["approval"]
+    assert client.post(f"/towns/{t['id']}/join", headers=joiner, json={}).status_code == 428                   # must accept rules
+    r = client.post(f"/towns/{t['id']}/join", headers=joiner, json={"acceptRules": True, "note": "hi"}).json(); assert r["requested"] and not r["role"]
+    assert client.get(f"/towns/{t['id']}/requests", headers=joiner).status_code == 403
+    assert client.get(f"/towns/{t['id']}/requests", headers=owner).json()[0]["note"] == "hi"
+    assert client.post(f"/towns/{t['id']}/requests/u2/approve", headers=owner).json()["ok"]
+    assert client.get(f"/towns/{t['id']}", headers=joiner).json()["role"] == "member"
+    ch = client.get(f"/towns/{t['id']}", headers=owner).json()["channels"][0]["id"]
+    m = client.post(f"/towns/{t['id']}/channels/{ch}/messages", headers=joiner, json={"text": "spam spam"}).json()
+    assert client.delete(f"/towns/{t['id']}/messages/{m['id']}", headers=joiner).status_code == 403
+    assert client.delete(f"/towns/{t['id']}/messages/{m['id']}", headers=owner).json()["ok"]
+    bp = client.post(f"/towns/{t['id']}/board", headers=owner, json={"text": "Meetup Sunday"}).json()
+    bid = bp["board"][0]["id"] if "board" in bp else client.get(f"/towns/{t['id']}", headers=owner).json()["board"][0]["id"]
+    assert client.delete(f"/towns/{t['id']}/board/{bid}", headers=owner).json()["ok"]
+    client.post(f"/towns/{t['id']}/join", headers=other, json={"acceptRules": True})
+    assert client.post(f"/towns/{t['id']}/requests/u3/reject", headers=owner).json()["ok"]
+    assert client.get(f"/towns/{t['id']}", headers=other).json()["role"] is None
