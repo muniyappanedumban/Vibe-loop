@@ -20,8 +20,8 @@ Not in CI yet: GitHub Actions is blocked by billing. vibeloop1 owns `.github/wor
 | npm audit admin | 0 | clean |
 | npm audit mobile | 0 high/critical; 4 moderate (minimatch ReDoS via `expo` → `@expo/fingerprint`, a build-time path) | not exploitable at runtime; take the fix with the next Expo SDK upgrade |
 | gitleaks | 3 raw hits → 0 after review | `mobile/google-services.json` Firebase key is public by design. **Owner action:** restrict it in Google Cloud Console to package `app.vibeloop.mobile(.staging)` + signing SHA-1. The `test_v3.py` value is a fake fixture. Both are allowlisted in `.gitleaks.toml` |
-| bandit HIGH | 1: B324 `config_resolver.py:82` SHA-1 | false positive. It is a theme cache key, not a security use. Fix: `hashlib.sha1(..., usedforsecurity=False)` (file owner: vibeloop1/2) |
-| bandit MEDIUM | 1: B608 `routes_trust.py:102` f-string SQL | false positive. The table and column names come from the constant `PURGE_DELETE`, and the user id is a bound parameter |
+| bandit HIGH | 1: B324 `config_resolver.py:82` SHA-1 | false positive. It is a theme cache key, not a security use. Fixed in GitHub PR #68 (`usedforsecurity=False`) |
+| bandit MEDIUM | 1: B608 `routes_trust.py:102` f-string SQL | accepted false positive (do not suppress inline). The table and column names come from the constant `PURGE_DELETE`, and the user id is a bound parameter |
 | bandit LOW | 24 (try/except/pass, subprocess for ffmpeg, test passwords) | reviewed, informational |
 
-After the one-line B324 fix, the scan exits 0.
+Once PR #67 and PR #68 are both merged, the scan exits 0.
