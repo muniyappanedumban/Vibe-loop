@@ -290,19 +290,25 @@ def publish(loop_id: str, b: PublishIn, u: M.User = Depends(require("creator", "
 @app.post("/loops/{loop_id}/withdraw")
 def withdraw(loop_id: str, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
     l = own_loop(db, u, loop_id); l.status = "locked"; audit(db, u.handle, "publish.withdraw", l.id); db.commit(); return loop_json(db, l)
-def balance(db, u):
-    t = db.scalar(select(func.coalesce(func.sum(M.Txn.gross - M.Txn.fee), 0)).where(M.Txn.creator_id == u.id))
-    p = db.scalar(select(func.coalesce(func.sum(M.Payout.amount), 0)).where(M.Payout.creator_id == u.id, M.Payout.status != "rejected"))
-    return float(t) - float(p)
-class PayoutIn(BaseModel): amount: float = Field(gt=0, le=100_000_000); approvalToken: str = Field(max_length=2048)
+def balance(db, u) -> int:
+    """Withdrawable balance in paise, from the authoritative ledger (cleared earnings minus payouts requested/paid).
+    Seeded demo Txn rows are display-only and never withdrawable."""
+    from .ledger import balances
+    return balances(db, u.id)["available"]
+class PayoutIn(BaseModel): amount: float = Field(gt=0, le=100_000_000); approvalToken: str = Field(max_length=2048)  # rupees
 @app.post("/payouts")
 def request_payout(b: PayoutIn, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
     if (flag := db.get(M.KV, ("kill", "payouts"))) and flag.value.get("on"): raise HTTPException(503, "Payouts are paused by the platform (kill switch)")
-    minimum = (u.settings or {}).get("minPayout", 500)
-    if b.amount < minimum: raise HTTPException(400, f"Minimum payout is {minimum}")
-    if b.amount > balance(db, u): raise HTTPException(400, "Amount exceeds available balance")
+    from . import ledger
+    from .routes_money import settings as money_settings
+    paise = round(b.amount * 100); minimum = int(money_settings(db)["minPayout"])
+    if paise < minimum: raise HTTPException(400, f"Minimum payout is ₹{minimum / 100:g}")
+    if ledger.held(db, u.id): raise HTTPException(403, "Payouts are on hold for your account — contact support")
+    if paise > balance(db, u): raise HTTPException(400, "Amount exceeds available balance")
     tok = consume_approval(db, u, b.approvalToken, "payout", f"{b.amount:g}")
-    p = M.Payout(creator_id=u.id, amount=b.amount, token_id=tok.jti); db.add(p); audit(db, u.handle, "payout.request", f"{b.amount:g}"); db.commit()
+    p = M.Payout(creator_id=u.id, amount=b.amount, token_id=tok.jti); db.add(p); db.flush()
+    ledger.reserve_payout(db, u.id, p.id, paise)
+    audit(db, u.handle, "payout.request", f"{b.amount:g}"); db.commit()
     return {"id": p.id, "amount": p.amount, "status": p.status, "at": p.at, "tokenId": p.token_id}
 
 # ---------- misc creator ----------
@@ -550,6 +556,8 @@ def admin_decide(pid: str, b: Decide, a: M.User = Depends(perm("finance")), db: 
     if b.decision not in ("approved", "rejected"): raise HTTPException(400, "Invalid decision")
     consume_approval(db, a, b.approvalToken, "payout", f"decide:{pid}:{b.decision}")
     p.status, p.reviewed_by = b.decision, a.handle
+    if b.decision == "rejected":
+        from .ledger import settle_payout; settle_payout(db, p.id, "reversed")  # reserved amount returns to available
     db.add(M.Notice(user_id=p.creator_id, kind="earning", title=f"Payout {b.decision}", body=f"₹{p.amount:g}", route="Earnings"))
     audit(db, a.handle, f"payout.{b.decision}", p.id); db.commit(); return {"ok": True, "status": p.status}
 @app.post("/admin/approvals")
@@ -621,6 +629,7 @@ def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depen
 from . import routes_schedule; app.include_router(routes_schedule.router)  # multi-photo + scheduled posts
 from . import routes_user_app; app.include_router(routes_user_app.router)  # User App Settings schema
 from . import routes_roles; app.include_router(routes_roles.router)  # granular admin roles (Role Matrix)
+from . import routes_books; app.include_router(routes_books.router)  # payout settlement, liability, statements, settlement reports
 from . import routes_recon; app.include_router(routes_recon.router)  # payments reconciliation + refunds
 from . import routes_analytics; app.include_router(routes_analytics.router)  # DAU/WAU/MAU, retention, funnel
 from . import routes_highlights; app.include_router(routes_highlights.router)  # Blink archive + profile highlights

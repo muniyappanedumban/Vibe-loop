@@ -184,13 +184,35 @@ def set_hold(db: Session, creator_id: str, on: bool, reason: str, by: str):
 
 
 def balances(db: Session, creator_id: str) -> dict:
+    """available = cleared earnings (status available) minus payouts requested or paid. Payout rows carry negative net
+    with status requested -> paid, or reversed when rejected/failed (then they no longer count)."""
     release_due(db, creator_id)
-    rows = db.execute(select(LedgerEntry.status, func.coalesce(func.sum(LedgerEntry.net), 0)).where(LedgerEntry.account == "creator", LedgerEntry.creator_id == creator_id)
+    mine = (LedgerEntry.account == "creator", LedgerEntry.creator_id == creator_id)
+    rows = db.execute(select(LedgerEntry.status, func.coalesce(func.sum(LedgerEntry.net), 0)).where(*mine, LedgerEntry.kind != "payout")
                       .group_by(LedgerEntry.status)).all()
     b = {s: int(v) for s, v in rows}
-    by_kind = dict(db.execute(select(LedgerEntry.kind, func.coalesce(func.sum(LedgerEntry.net), 0)).where(LedgerEntry.account == "creator", LedgerEntry.creator_id == creator_id)
+    po = dict(db.execute(select(LedgerEntry.status, func.coalesce(func.sum(LedgerEntry.net), 0)).where(*mine, LedgerEntry.kind == "payout")
+                         .group_by(LedgerEntry.status)).all())
+    requested, paid = -int(po.get("requested", 0)), -int(po.get("paid", 0))
+    by_kind = dict(db.execute(select(LedgerEntry.kind, func.coalesce(func.sum(LedgerEntry.net), 0)).where(*mine, LedgerEntry.kind != "payout")
                               .group_by(LedgerEntry.kind)).all())
     tot = db.execute(select(func.coalesce(func.sum(LedgerEntry.gross), 0), func.coalesce(func.sum(LedgerEntry.commission), 0))
-                     .where(LedgerEntry.account == "creator", LedgerEntry.creator_id == creator_id, LedgerEntry.kind.not_in(("payout", "adjustment")))).one()
-    return {"currency": "INR", "available": b.get("available", 0), "pending": b.get("pending", 0), "held": b.get("held", 0), "paid": b.get("paid", 0),
-            "gross": int(tot[0]), "commission": int(tot[1]), "byKind": {k: int(v) for k, v in by_kind.items()}, "onHold": held(db, creator_id)}
+                     .where(*mine, LedgerEntry.kind.not_in(("payout", "adjustment")))).one()
+    return {"currency": "INR", "available": b.get("available", 0) - requested - paid, "pending": b.get("pending", 0), "held": b.get("held", 0),
+            "payoutRequested": requested, "paid": paid, "gross": int(tot[0]), "commission": int(tot[1]),
+            "byKind": {k: int(v) for k, v in by_kind.items()}, "onHold": held(db, creator_id)}
+
+
+# ---------------- payouts ----------------
+def reserve_payout(db: Session, creator_id: str, payout_id: str, amount: int) -> LedgerEntry | None:
+    return _add(db, account="creator", creator_id=creator_id, kind="payout", net=-amount, status="requested", payout_id=payout_id,
+                idem=f"payout:{payout_id}", note="payout requested")
+
+def settle_payout(db: Session, payout_id: str, status: str, reference: str | None = None):
+    """status: paid (money sent; reference = bank/UTR/provider id) or reversed (rejected/failed: amount returns to available)."""
+    e = db.scalar(select(LedgerEntry).where(LedgerEntry.idem == f"payout:{payout_id}"))
+    if e:
+        e.status = status
+        if reference: e.settlement_id = reference[:80]
+        db.flush()
+    return e

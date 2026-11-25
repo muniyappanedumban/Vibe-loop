@@ -1,0 +1,145 @@
+"""Books: payout settlement, payout liability, creator statements, settlement reports (JSON or CSV).
+
+Everything reads the authoritative ledger (ledger_entries), not orders or dashboards. Amounts are paise (minor units)."""
+import csv, datetime as dt, io
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
+from sqlalchemy import select, func
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from . import ledger as L
+from .security import current_user, audit
+from .perms import perm
+
+router = APIRouter()
+FIN = perm("finance")
+
+
+def month_range(month: str | None) -> tuple[int, int, str]:
+    if month:
+        try: d = dt.datetime.strptime(month, "%Y-%m").replace(tzinfo=dt.timezone.utc)
+        except ValueError: raise HTTPException(400, "month must be YYYY-MM")  # noqa: B904
+    else:
+        n = dt.datetime.now(dt.timezone.utc); d = dt.datetime(n.year, n.month, 1, tzinfo=dt.timezone.utc)
+    nxt = dt.datetime(d.year + (d.month == 12), d.month % 12 + 1, 1, tzinfo=dt.timezone.utc)
+    return int(d.timestamp() * 1000), int(nxt.timestamp() * 1000), d.strftime("%Y-%m")
+
+def as_csv(rows: list[dict], name: str) -> Response:
+    buf = io.StringIO()
+    if rows:
+        w = csv.DictWriter(buf, fieldnames=list(rows[0].keys())); w.writeheader(); w.writerows(rows)
+    return Response(buf.getvalue(), media_type="text/csv", headers={"content-disposition": f'attachment; filename="{name}.csv"'})
+
+def iso(ms: int | None) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).isoformat(timespec="seconds") if ms else ""
+
+
+# ---------- payouts settlement ----------
+class PaidIn(BaseModel):
+    reference: str = Field(min_length=3, max_length=80)  # bank UTR / provider transfer id
+
+@router.post("/admin/payouts/{pid}/paid")
+def mark_paid(pid: str, b: PaidIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """After an approved payout has actually been sent, record the transfer reference; the ledger row becomes paid."""
+    p = db.get(M.Payout, pid)
+    if not p: raise HTTPException(404, "Payout not found")
+    if p.status != "approved": raise HTTPException(409, f"Only approved payouts can be marked paid (status: {p.status})")
+    e = L.settle_payout(db, p.id, "paid", b.reference.strip())
+    if not e: raise HTTPException(409, "This payout has no ledger reservation (created before the ledger) — settle it manually")
+    p.status = "paid"
+    db.add(M.Notice(user_id=p.creator_id, kind="earning", title="Payout sent", body=f"₹{p.amount:g} · ref {b.reference.strip()}", route="Earnings"))
+    audit(db, a.handle, "payout.paid", f"{p.id} ref {b.reference.strip()}"); db.commit()
+    return {"id": p.id, "status": p.status, "reference": e.settlement_id}
+
+class FailedIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=150)
+
+@router.post("/admin/payouts/{pid}/failed")
+def mark_failed(pid: str, b: FailedIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """The transfer bounced: amount returns to the creator's available balance."""
+    p = db.get(M.Payout, pid)
+    if not p: raise HTTPException(404, "Payout not found")
+    if p.status not in ("approved", "paid"): raise HTTPException(409, f"Can't fail a payout that is {p.status}")
+    L.settle_payout(db, p.id, "reversed"); p.status = "failed"
+    db.add(M.Notice(user_id=p.creator_id, kind="earning", title="Payout failed", body=f"₹{p.amount:g} is back in your balance. {b.reason}", route="Earnings"))
+    audit(db, a.handle, "payout.failed", f"{p.id} {b.reason}"); db.commit()
+    return {"id": p.id, "status": p.status}
+
+
+# ---------- liability ----------
+@router.get("/admin/books/liability")
+def liability(limit: int = Query(100, ge=1, le=1000), format: Literal["json", "csv"] = "json", a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """What we owe each creator right now, largest first."""
+    L.release_due(db); db.commit()
+    ids = db.scalars(select(L.LedgerEntry.creator_id).where(L.LedgerEntry.account == "creator", L.LedgerEntry.creator_id.is_not(None)).distinct()).all()
+    users = {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_(ids or [""])))}
+    rows = []
+    for cid in ids:
+        b = L.balances(db, cid)
+        owed = b["available"] + b["pending"] + b["held"] + b["payoutRequested"]
+        if owed:
+            rows.append({"creatorId": cid, "handle": users[cid].handle if cid in users else "", "available": b["available"], "pending": b["pending"],
+                         "held": b["held"], "payoutRequested": b["payoutRequested"], "owed": owed, "paidToDate": b["paid"], "onHold": b["onHold"]})
+    rows.sort(key=lambda r: -r["owed"]); rows = rows[:limit]
+    if format == "csv": return as_csv(rows, "creator-liability")
+    return {"currency": "INR", "total": sum(r["owed"] for r in rows), "creators": rows}
+
+
+# ---------- statements ----------
+def statement(db: Session, cid: str, month: str | None) -> dict:
+    start, end, label = month_range(month)
+    mine = (L.LedgerEntry.account == "creator", L.LedgerEntry.creator_id == cid)
+    def bal_before(t: int) -> int:
+        earn = db.scalar(select(func.coalesce(func.sum(L.LedgerEntry.net), 0)).where(*mine, L.LedgerEntry.at < t, L.LedgerEntry.kind != "payout")) or 0
+        out = db.scalar(select(func.coalesce(func.sum(L.LedgerEntry.net), 0)).where(*mine, L.LedgerEntry.at < t, L.LedgerEntry.kind == "payout",
+                                                                                    L.LedgerEntry.status.in_(("requested", "paid")))) or 0
+        return int(earn) + int(out)
+    entries = db.scalars(select(L.LedgerEntry).where(*mine, L.LedgerEntry.at >= start, L.LedgerEntry.at < end).order_by(L.LedgerEntry.at, L.LedgerEntry.id)).all()
+    lines = [{"date": iso(e.at), "kind": e.kind, "orderId": e.order_id or "", "payoutId": e.payout_id or "", "gross": e.gross, "commission": e.commission,
+              "tax": e.tax, "net": e.net if not (e.kind == "payout" and e.status == "reversed") else 0, "status": e.status, "reference": e.settlement_id or "",
+              "note": e.note} for e in entries]
+    totals: dict[str, int] = {}
+    for x in lines: totals[x["kind"]] = totals.get(x["kind"], 0) + x["net"]
+    opening = bal_before(start)
+    return {"creatorId": cid, "month": label, "currency": "INR", "opening": opening, "closing": opening + sum(totals.values()),
+            "totalsByKind": totals, "gross": sum(x["gross"] for x in lines if x["kind"] not in ("payout", "adjustment")),
+            "commission": sum(x["commission"] for x in lines), "lines": lines,
+            "note": "Opening/closing are earned-minus-withdrawn balances including amounts still in the hold window."}
+
+@router.get("/me/earnings/statement")
+def my_statement(month: str | None = Query(None, max_length=7), format: Literal["json", "csv"] = "json", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    s = statement(db, u.id, month)
+    return as_csv(s["lines"], f"vibeloop-statement-{s['month']}") if format == "csv" else s
+
+@router.get("/admin/books/statements/{cid}")
+def creator_statement(cid: str, month: str | None = Query(None, max_length=7), format: Literal["json", "csv"] = "json", a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    if not db.get(M.User, cid): raise HTTPException(404, "Creator not found")
+    s = statement(db, cid, month)
+    return as_csv(s["lines"], f"statement-{cid}-{s['month']}") if format == "csv" else s
+
+
+# ---------- settlement report ----------
+@router.get("/admin/books/settlement")
+def settlement(fromMs: int = Query(ge=0), toMs: int = Query(ge=0), provider: Literal["razorpay", "cashfree"] | None = None,
+               format: Literal["json", "csv"] = "json", a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """Per paid order in the window: provider, gross, commission, creator share, refunded, net to platform. Live orders only."""
+    if toMs <= fromMs: raise HTTPException(400, "toMs must be after fromMs")
+    if toMs - fromMs > 370 * 86_400_000: raise HTTPException(400, "At most about a year per report")
+    q = select(M.Order).where(M.Order.status.in_(("paid", "refunded")), M.Order.paid_at >= fromMs, M.Order.paid_at < toMs, M.Order.test_mode == False,  # noqa: E712
+                              ~M.Order.note.startswith("demo")).order_by(M.Order.paid_at)
+    if provider: q = q.where(M.Order.provider == provider)
+    orders = db.scalars(q).all(); ids = [o.id for o in orders] or [""]
+    led: dict[str, dict] = {}
+    for e in db.scalars(select(L.LedgerEntry).where(L.LedgerEntry.order_id.in_(ids))):
+        x = led.setdefault(e.order_id, {"creator": 0, "platform": 0, "refunded": 0})
+        if e.kind == "refund": x["refunded"] += -e.gross if e.account == "platform" else 0
+        x[e.account] += e.net
+    rows = [{"orderId": o.id, "paidAt": iso(o.paid_at), "provider": o.provider, "providerRef": o.provider_ref or "", "kind": o.kind, "creatorId": o.creator_id or "",
+             "gross": o.amount, "refunded": led.get(o.id, {}).get("refunded", 0), "creatorShare": led.get(o.id, {}).get("creator", 0),
+             "platformNet": led.get(o.id, {}).get("platform", 0), "status": o.status} for o in orders]
+    if format == "csv": return as_csv(rows, f"settlement-{provider or 'all'}-{fromMs}-{toMs}")
+    tot = {k: sum(r[k] for r in rows) for k in ("gross", "refunded", "creatorShare", "platformNet")}
+    return {"currency": "INR", "orders": len(rows), "totals": tot, "rows": rows,
+            "note": "Gateway fees aren't known until the provider settlement file is reconciled (/admin/money/reconcile/settlement)."}
