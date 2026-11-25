@@ -1,5 +1,15 @@
 import os
 os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://localhost/vibeloop_test")
+# Parallel runs (pytest -n N): every xdist worker gets its own database (<name>_gw0, _gw1, …) so the per-test
+# drop/create/seed in the `client` fixture never races another worker. Created on first use; tables come from create_all.
+if os.environ.get("PYTEST_XDIST_WORKER"):
+    from sqlalchemy.engine import make_url
+    _u = make_url(os.environ["DATABASE_URL"]); _name = f"{_u.database}_{os.environ['PYTEST_XDIST_WORKER']}"
+    import psycopg
+    with psycopg.connect(_u.set(drivername="postgresql", database="postgres").render_as_string(hide_password=False), autocommit=True) as _c:
+        if not _c.execute("select 1 from pg_database where datname = %s", (_name,)).fetchone():
+            _c.execute(f'create database "{_name}"')
+    os.environ["DATABASE_URL"] = _u.set(database=_name).render_as_string(hide_password=False)
 import pytest
 from fastapi.testclient import TestClient
 from app import seed
