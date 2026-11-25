@@ -225,5 +225,12 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'SharedNotesPad', folder: '241-shared-notes-pad', query: 'convId=cv_weekend' },
   { name: 'GroupAnniversary', folder: '242-group-anniversary', query: 'convId=cv_weekend' },
   { name: 'PollOfPlans', folder: '243-poll-of-plans', query: 'convId=cv_weekend' },
+  { name: 'PrivacyDashboard', folder: '244-privacy-dashboard' },
+  { name: 'Wellbeing', folder: '245-wellbeing' },
+  { name: 'CreatorInsights', folder: '246-creator-insights' },
+  { name: 'BlinkArchive', folder: '247-blink-archive' },
+  { name: 'Highlights', folder: '248-highlights' },
+  { name: 'Copyright', folder: '249-copyright' },
+  { name: 'CopyrightReport', folder: '250-copyright-report' },
 ];
 export const TAB_SCREENS = ['Home', 'Explore', 'Create', 'Motion', 'Profile'];
