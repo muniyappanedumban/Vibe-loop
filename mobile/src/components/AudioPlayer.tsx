@@ -1,0 +1,36 @@
+// Inline audio player for audio posts, sound pages and previews (expo-audio). Relative /media URLs are resolved
+// against the signed-in API. Speed 1× / 1.5× / 2×.
+import React, { useEffect, useState } from 'react';
+import { View, Text, Pressable } from 'react-native';
+import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
+import { C } from '../theme/tokens';
+import { Icon } from './Icon';
+import { useSession } from '../lib/api';
+
+export const mediaUri = (u: string) => (u.startsWith('/') ? useSession.getState().apiUrl + u : u);
+
+export function AudioPlayer({ url, title, sub, durationSec, dark }: { url: string; title?: string; sub?: string; durationSec?: number; dark?: boolean }) {
+  const player = useAudioPlayer(mediaUri(url)); const st = useAudioPlayerStatus(player); const [rate, setRate] = useState(1);
+  useEffect(() => { try { player.setPlaybackRate(rate); } catch {} }, [rate]);
+  const dur = st.duration || durationSec || 0; const pct = dur ? Math.min(100, ((st.currentTime || 0) / dur) * 100) : 0;
+  const fg = dark ? '#fff' : C.ink; const soft = dark ? 'rgba(255,255,255,.25)' : C.line;
+  const toggle = async () => {
+    try { await setAudioModeAsync({ playsInSilentMode: true }); } catch {}
+    if (st.playing) player.pause(); else { if (dur && (st.currentTime || 0) >= dur - 0.1) player.seekTo(0); player.play(); }
+  };
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={st.playing ? 'Pause' : 'Play'}
+        style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.violet, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={st.playing ? 'pause' : 'play'} size={20} color="#fff" />
+      </Pressable>
+      <View style={{ flex: 1 }}>
+        {title ? <Text numberOfLines={1} style={{ color: fg, fontWeight: '800' }}>{title}</Text> : null}
+        {sub ? <Text numberOfLines={1} style={{ color: dark ? '#cfcfe0' : C.inkSoft, fontSize: 12 }}>{sub}</Text> : null}
+        <View style={{ height: 4, borderRadius: 2, backgroundColor: soft, marginTop: 6 }}><View style={{ width: `${pct}%`, height: 4, borderRadius: 2, backgroundColor: C.violet }} /></View>
+        <Text style={{ color: dark ? '#cfcfe0' : C.inkSoft, fontSize: 11, marginTop: 4 }}>{Math.round(st.currentTime || 0)}s / {Math.round(dur)}s</Text>
+      </View>
+      <Pressable onPress={() => setRate(r => (r === 1 ? 1.5 : r === 1.5 ? 2 : 1))} accessibilityLabel="Playback speed"><Text style={{ color: fg, fontWeight: '900' }}>{rate}×</Text></Pressable>
+    </View>
+  );
+}

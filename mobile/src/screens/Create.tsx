@@ -171,50 +171,8 @@ export function Editor() {
   );
 }
 
-const WAVE = Array.from({ length: 90 }, (_, i) => Math.abs(Math.sin(i * 0.37) * Math.cos(i * 0.11)) * (i % 23 < 3 ? 0.08 : 1));
-export function Audio() {
-  const [gate, setGate] = useState(0.15);
-  const [clean, setClean] = useState(false);
-  const [lines, setLines] = useState([{ o: 'Boss aa gaye, chai chhupao!', tr: 'The boss is here, hide the chai!' }, { o: 'Yeh meri teesri cup hai', tr: 'This is my third cup' }]);
-  const silences = WAVE.reduce<number[]>((a, v, i) => (v < gate ? [...a, i] : a), []);
-  const { toast, show } = useToast();
-  return (
-    <View style={{ flex: 1 }}>
-      <Screen>
-        <Header title="Sound Booth" sub="Voiceover · cleanup · subtitles" />
-        <LinearGradient colors={['#17171F', '#120F24']} style={{ borderRadius: 28, padding: 18 }}>
-          <Text style={{ color: '#fff', fontWeight: '800' }}>Voiceover — travel · v2</Text>
-          <Svg width="100%" height={110} viewBox="0 0 270 110" preserveAspectRatio="none" style={{ marginTop: 12 }}>
-            {WAVE.map((v, i) => { const h = Math.max(3, v * (clean ? 80 : 96)); return <Rect key={i} x={i * 3} y={55 - h / 2} width={2} height={h} rx={1} fill={v < gate ? '#FF4D5E' : i < 40 ? '#C8F45A' : 'rgba(255,255,255,0.55)'} />; })}
-            <Line x1={120} y1={0} x2={120} y2={110} stroke="#FF3D9A" strokeWidth={2} />
-          </Svg>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-            <View style={s.dpill}><View style={[s.dot, { backgroundColor: C.danger }]} /><Text style={s.dpillT}>{silences.length} silent frames</Text></View>
-            <View style={s.dpill}><View style={[s.dot, { backgroundColor: C.lime }]} /><Text style={s.dpillT}>{clean ? 'Cleaned' : 'Original'}</Text></View>
-          </View>
-        </LinearGradient>
-        <Card style={{ marginTop: 14 }}>
-          <Text style={T.tiny}>SILENCE THRESHOLD</Text>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>{[0.05, 0.1, 0.15, 0.25].map(g => <Chip key={g} label={`${Math.round(g * 100)}%`} active={gate === g} onPress={() => setGate(g)} />)}</View>
-          <Row icon="wave" title="Noise cleanup" sub="Creates a new version; original stays untouched" right={<Toggle value={clean} onChange={v => { setClean(v); if (v) { useStore.getState().addAssetVersion('a3', 'Noise cleanup (preview)'); show('Saved as new version v' + useStore.getState().assets.find(a => a.id === 'a3')!.versions.length); } }} label="Noise cleanup" />} />
-          <Row icon="scissors" title={`Remove ${silences.length ? Math.ceil(silences.length / 3) : 0} silent gaps`} sub="Applies to a copy" onPress={() => show('Silence cut saved to a new version')} />
-        </Card>
-        <NotReady feature="Microphone recording" why="Device recording isn't connected in this build." fallback="import an audio file from Library." />
-        <Section title="Subtitles · original + translation kept separate">
-          {lines.map((l, i) => (
-            <Card key={i} style={{ marginBottom: 10 }}>
-              <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}><Tag label="HINGLISH · ORIGINAL" /><Tag label="EN" color={C.pink} bg={C.pinkSoft} /></View>
-              <Field value={l.o} onChangeText={v => setLines(ls => ls.map((x, j) => (j === i ? { ...x, o: v } : x)))} />
-              <Field value={l.tr} onChangeText={v => setLines(ls => ls.map((x, j) => (j === i ? { ...x, tr: v } : x)))} />
-            </Card>
-          ))}
-          <Btn kind="ghost" icon="plus" title="Add line" onPress={() => setLines([...lines, { o: '', tr: '' }])} />
-        </Section>
-      </Screen>
-      {toast}
-    </View>
-  );
-}
+// Audio Studio lives in its own screen file (real mic recording + sound library); same route name 'Audio'.
+export { AudioStudio as Audio } from './AudioStudio';
 
 const s = StyleSheet.create({
   tool: { height: 160, borderRadius: 26, padding: 16 },
