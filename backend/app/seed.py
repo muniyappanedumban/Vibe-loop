@@ -172,7 +172,7 @@ def seed_v3(db, t):
                 M.Product(id="prd_zine", creator_id="u4", title="Color Day sticker zine (demo)", desc="Demo listing · printable sticker zine", price=49900, demo=True, at=t - 2 * D),
                 M.Product(id="prd_guide", creator_id="u4", title="Free sketching guide (demo)", desc="Demo listing · free PDF guide", price=0, demo=True, at=t - D)])
     db.add_all([M.Ad(id="ad_demo_chai", title="Chai Co. — demo ad", body="Demo Boost · shown labelled Sponsored", cta="Learn more", url="https://example.com/demo-chai", sponsor="Demo Sponsor", places=["feed", "explore"], demo=True),
-                M.Ad(id="ad_demo_bus", title="City Bus Pass — demo ad", body="Demo Boost · shown labelled Sponsored", cta="See more", url="https://example.com/demo-bus", sponsor="Demo Sponsor", places=["feed", "chat_list"], demo=True)])
+                M.Ad(id="ad_demo_bus", title="City Bus Pass — demo ad", body="Demo Boost · shown labelled Sponsored", cta="See more", url="https://example.com/demo-bus", sponsor="Demo Sponsor", places=["feed"], demo=True)])
 
 def seed_v4(db, t):
     """v4: profiles (avatars stay null → app shows initials), promos, post poll, Pin 3, Friend Flame, Mood Drop."""
@@ -193,7 +193,7 @@ def seed_v4(db, t):
         M.Promo(id="promo_in_week", title="Made in India creators week", body="Seven days of homegrown creators on your feed.", kind="card", url="https://vibeloop.app/made-in-india", cta="See creators",
                 placement=["feed"], target={"global": False, "countries": ["IN"], "zones": [], "states": []}, priority=5, by="@vibeloop.staff", at=t - D),
         M.Promo(id="promo_kovai", title="Kovai creators meetup", body="Coimbatore creators — meet up this Sunday at Race Course.", kind="card", url="https://vibeloop.app/kovai", cta="I'm in",
-                placement=["chat_list"], target={"global": False, "countries": ["IN"], "zones": [], "states": ["TN"]}, priority=5, by="@vibeloop.staff", at=t - 12 * H)])
+                placement=["feed"], target={"global": False, "countries": ["IN"], "zones": [], "states": ["TN"]}, priority=5, by="@vibeloop.staff", at=t - 12 * H)])
 
 
 def seed_v6(db, t):

@@ -1,0 +1,414 @@
+"""Adworks — VibeLoop Business advertising.
+
+Flow: business signs up → staff verify → prepaid wallet top-up (provider payment link; webhook credits the wallet) →
+campaign draft → submit → staff review (approve / reject / request changes) → delivery in Glow feed/explore only
+(never Hush, calls or Vault) → spend from wallet per valid impression (CPM) or fixed price at start → reporting.
+
+Delivery rules (admin policy, KV ads/policy): max sponsored per user per day, per session, min spacing (client places one
+sponsored item every N organic posts), pacing via the campaign's daily cap, budget exhaustion, campaign window.
+Targeting is privacy-safe only: country, user-chosen interests, adults-only. Never messages, moods, health or other
+sensitive data. Teens never see adults-only campaigns. Every sponsored item is labelled "Sponsored"."""
+import datetime as dt
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import select, func, and_
+from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
+from .db import get_db
+from . import models as M
+from . import models_ads as A
+from .security import current_user, audit
+from .perms import perm
+
+router = APIRouter()
+FIN = perm("finance")
+MOD = perm("moderation")
+DAY = 86_400_000
+HOUR = 3_600_000
+CATEGORIES = ("retail", "food", "education", "entertainment", "tech", "services", "travel", "beauty", "fitness", "local", "other")
+RESTRICTED = ("alcohol", "gambling", "dating", "finance_risky")  # always adults-only; staff decide case by case
+POLICY_DEFAULTS = {"maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
+                   "placements": ["feed", "explore"], "requireVerified": True}
+
+
+def policy(db: Session) -> dict:
+    r = db.get(M.KV, ("ads", "policy")); return {**POLICY_DEFAULTS, **((r.value if r else None) or {})}
+
+def month_range(month: str | None) -> tuple[int, int, str]:
+    if month:
+        try: d = dt.datetime.strptime(month, "%Y-%m").replace(tzinfo=dt.timezone.utc)
+        except ValueError: raise HTTPException(400, "month must be YYYY-MM")  # noqa: B904
+    else:
+        n = dt.datetime.now(dt.timezone.utc); d = dt.datetime(n.year, n.month, 1, tzinfo=dt.timezone.utc)
+    nxt = dt.datetime(d.year + (d.month == 12), d.month % 12 + 1, 1, tzinfo=dt.timezone.utc)
+    return int(d.timestamp() * 1000), int(nxt.timestamp() * 1000), d.strftime("%Y-%m")
+
+def day(ms: int | None = None) -> str: return dt.datetime.fromtimestamp((ms or M.now_ms()) / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
+
+def wallet(db: Session, adv_id: str) -> int:
+    return int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.advertiser_id == adv_id)) or 0)
+
+def wallet_add(db: Session, adv_id: str, kind: str, amount: int, idem: str, **kw) -> A.AdWalletEntry | None:
+    if db.scalar(select(A.AdWalletEntry.id).where(A.AdWalletEntry.idem == idem)): return None
+    e = A.AdWalletEntry(advertiser_id=adv_id, kind=kind, amount=amount, idem=idem, **kw); db.add(e)
+    try:
+        with db.begin_nested(): db.flush()
+    except IntegrityError: return None
+    return e
+
+def book_revenue(db: Session, c: A.Campaign, amount: int, key: str):
+    """Ad revenue is recognised when spent (not at top-up): platform ledger row kind=campaign."""
+    from . import ledger as L
+    L._add(db, account="platform", creator_id=None, kind="campaign", gross=amount, commission=amount, net=amount, status="booked", idem=f"adspend:{key}", note=f"campaign {c.id}")
+
+def adv_json(a: A.Advertiser, db: Session) -> dict:
+    return {"id": a.id, "ownerId": a.owner_id, "businessName": a.business_name, "legalName": a.legal_name, "email": a.email, "phone": a.phone,
+            "category": a.category, "website": a.website, "address": a.address, "taxId": a.tax_id, "representative": a.representative,
+            "status": a.status, "reviewNote": a.review_note, "wallet": wallet(db, a.id), "at": a.at}
+
+def cmp_json(c: A.Campaign) -> dict:
+    return {"id": c.id, "advertiserId": c.advertiser_id, "name": c.name, "type": c.type, "objective": c.objective, "postId": c.post_id, "creative": c.creative,
+            "pricing": c.pricing, "budget": c.budget, "dailyCap": c.daily_cap, "startAt": c.start_at, "endAt": c.end_at, "targeting": c.targeting,
+            "placements": c.placements, "status": c.status, "reviewNote": c.review_note, "spent": c.spent, "remaining": max(0, c.budget - c.spent),
+            "impressions": c.impressions, "clicks": c.clicks, "ctr": round(c.clicks / c.impressions, 4) if c.impressions else None, "cpmRate": c.cpm_rate, "at": c.at}
+
+
+# ================= business =================
+class AdvIn(BaseModel):
+    businessName: str = Field(min_length=2, max_length=120); legalName: str = Field(default="", max_length=160)
+    email: str = Field(max_length=200, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$"); phone: str = Field(default="", max_length=30)
+    category: Literal[CATEGORIES]  # type: ignore[valid-type]
+    website: str = Field(default="", max_length=300); address: str = Field(default="", max_length=300)
+    taxId: str = Field(default="", max_length=40); representative: str = Field(default="", max_length=120)
+
+def my_adv(db: Session, u: M.User) -> A.Advertiser:
+    a = db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == u.id))
+    if not a: raise HTTPException(404, "No business account — create one first")
+    return a
+
+@router.post("/business/account")
+def create_account(b: AdvIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_money import gate
+    gate(db, u, "ads")
+    if (u.profile or {}).get("teen"): raise HTTPException(403, "Business accounts are for adults")
+    if db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == u.id)): raise HTTPException(409, "You already have a business account")
+    a = A.Advertiser(owner_id=u.id, business_name=b.businessName.strip(), legal_name=b.legalName.strip(), email=b.email.strip(), phone=b.phone.strip(),
+                     category=b.category, website=b.website.strip(), address=b.address.strip(), tax_id=b.taxId.strip(), representative=b.representative.strip())
+    db.add(a); audit(db, u.handle, "business.create", a.business_name); db.commit(); return adv_json(a, db)
+
+@router.get("/business/account")
+def get_account(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    a = my_adv(db, u)
+    hist = db.scalars(select(A.AdWalletEntry).where(A.AdWalletEntry.advertiser_id == a.id).order_by(A.AdWalletEntry.at.desc()).limit(50))
+    return {**adv_json(a, db), "walletHistory": [{"kind": e.kind, "amount": e.amount, "campaignId": e.campaign_id, "orderId": e.order_id, "note": e.note, "at": e.at} for e in hist],
+            "policy": {k: policy(db)[k] for k in ("minBudget", "minTopup", "cpmRate", "placements")}}
+
+class TopupIn(BaseModel): amount: int = Field(ge=100, le=100_000_000); provider: Literal["razorpay", "cashfree"] = "razorpay"
+
+@router.post("/business/wallet/topup")
+def topup(b: TopupIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Creates a provider payment link (test mode on staging). The wallet is credited only by the verified webhook."""
+    from .routes_money import create_order
+    a = my_adv(db, u); pol = policy(db)
+    if a.status != "verified" and pol["requireVerified"]: raise HTTPException(403, "Your business needs verification before adding funds")
+    if b.amount < pol["minTopup"]: raise HTTPException(400, f"Minimum top-up is ₹{pol['minTopup'] / 100:g}")
+    return create_order(db, u, kind="ad_topup", ref_id=a.id, creator_id=None, amount=b.amount, currency="INR", provider=b.provider, description=f"Ad wallet top-up · {a.business_name}")
+
+def on_topup_paid(db: Session, o: M.Order) -> bool:
+    """Called from mark_paid. Credits the advertiser's wallet once per order."""
+    if o.kind != "ad_topup": return False
+    wallet_add(db, o.ref_id, "topup", o.amount, idem=f"topup:{o.id}", order_id=o.id, note="test mode" if o.test_mode else "")
+    a = db.get(A.Advertiser, o.ref_id)
+    if a: db.add(M.Notice(user_id=a.owner_id, kind="business", title="Ad wallet topped up", body=f"₹{o.amount / 100:g} added", route="Business"))
+    return True
+
+class CampaignIn(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    type: Literal["sponsored_post", "profile_promotion"] = "sponsored_post"
+    objective: Literal["reach", "engagement", "profile_visits", "clicks"] = "reach"
+    postId: str | None = Field(default=None, max_length=40)
+    creative: dict = Field(default_factory=dict)
+    pricing: Literal["cpm", "fixed"] = "cpm"
+    budget: int = Field(ge=100, le=1_000_000_000)
+    dailyCap: int | None = Field(default=None, ge=100)
+    startAt: int; endAt: int
+    targeting: dict = Field(default_factory=dict)
+    placements: list[Literal["feed", "explore"]] = Field(default_factory=lambda: ["feed"], min_length=1)
+
+def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
+    pol = policy(db)
+    if b.budget < pol["minBudget"]: raise HTTPException(400, f"Minimum budget is ₹{pol['minBudget'] / 100:g}")
+    if b.endAt <= b.startAt: raise HTTPException(400, "End must be after start")
+    if b.endAt - b.startAt > 90 * DAY: raise HTTPException(400, "Campaigns run at most 90 days")
+    if b.dailyCap is not None and b.dailyCap > b.budget: raise HTTPException(400, "Daily cap can't exceed the budget")
+    if any(p not in pol["placements"] for p in b.placements): raise HTTPException(400, f"Allowed placements: {', '.join(pol['placements'])}")
+    if b.type == "sponsored_post":
+        p = db.get(M.Post, b.postId) if b.postId else None
+        if not p or p.author_id != a.owner_id or p.hidden: raise HTTPException(400, "Pick one of your own visible posts to sponsor")
+    cr = b.creative or {}
+    if cr.get("url") and not str(cr["url"]).startswith("https://"): raise HTTPException(400, "Landing page must be https://")
+    t = b.targeting or {}
+    bad = set(t) - {"countries", "interests", "adultsOnly", "category"}
+    if bad: raise HTTPException(400, f"Unsupported targeting: {', '.join(sorted(bad))} (only country, interests, adultsOnly)")
+    if not isinstance(t.get("countries", []), list) or not isinstance(t.get("interests", []), list): raise HTTPException(400, "countries/interests must be lists")
+    if len(t.get("interests", [])) > 10: raise HTTPException(400, "At most 10 interests")
+
+def owned_campaign(db: Session, u: M.User, cid: str) -> tuple[A.Advertiser, A.Campaign]:
+    a = my_adv(db, u); c = db.get(A.Campaign, cid)
+    if not c or c.advertiser_id != a.id: raise HTTPException(404, "Campaign not found")
+    return a, c
+
+@router.post("/business/campaigns")
+def create_campaign(b: CampaignIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    a = my_adv(db, u); validate_campaign(db, a, b)
+    t = dict(b.targeting or {})
+    if t.get("category") in RESTRICTED: t["adultsOnly"] = True
+    c = A.Campaign(advertiser_id=a.id, name=b.name.strip(), type=b.type, objective=b.objective, post_id=b.postId, creative=b.creative or {}, pricing=b.pricing,
+                   budget=b.budget, daily_cap=b.dailyCap, start_at=b.startAt, end_at=b.endAt, targeting=t, placements=list(dict.fromkeys(b.placements)))
+    db.add(c); audit(db, u.handle, "campaign.create", f"{c.name} {b.budget}"); db.commit(); return cmp_json(c)
+
+@router.put("/business/campaigns/{cid}")
+def edit_campaign(cid: str, b: CampaignIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    a, c = owned_campaign(db, u, cid)
+    if c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, "Only drafts or campaigns sent back for changes can be edited")
+    validate_campaign(db, a, b)
+    t = dict(b.targeting or {})
+    if t.get("category") in RESTRICTED: t["adultsOnly"] = True
+    c.name, c.type, c.objective, c.post_id, c.creative, c.pricing = b.name.strip(), b.type, b.objective, b.postId, b.creative or {}, b.pricing
+    c.budget, c.daily_cap, c.start_at, c.end_at, c.targeting, c.placements = b.budget, b.dailyCap, b.startAt, b.endAt, t, list(dict.fromkeys(b.placements))
+    c.status = "draft"; db.commit(); return cmp_json(c)
+
+@router.post("/business/campaigns/{cid}/{action}")
+def business_action(cid: str, action: Literal["submit", "pause", "resume", "cancel"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    a, c = owned_campaign(db, u, cid)
+    if action == "submit":
+        if c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, f"Can't submit a {c.status} campaign")
+        if a.status != "verified" and policy(db)["requireVerified"]: raise HTTPException(403, "Your business needs verification first")
+        need = c.budget if c.pricing == "fixed" else min(c.budget, c.daily_cap or c.budget)
+        if wallet(db, a.id) < need: raise HTTPException(402, f"Add at least ₹{need / 100:g} to your ad wallet first")
+        c.status = "pending"
+    elif action == "pause":
+        if c.status not in ("approved", "active"): raise HTTPException(409, f"Can't pause a {c.status} campaign")
+        c.status = "paused"
+    elif action == "resume":
+        if c.status != "paused": raise HTTPException(409, "Only paused campaigns resume")
+        c.status = "approved"
+    else:
+        if c.status in ("completed", "cancelled"): raise HTTPException(409, f"Already {c.status}")
+        c.status = "cancelled"
+    audit(db, u.handle, f"campaign.{action}", c.id); db.commit(); return cmp_json(c)
+
+@router.get("/business/campaigns")
+def my_campaigns(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    a = my_adv(db, u)
+    return [cmp_json(c) for c in db.scalars(select(A.Campaign).where(A.Campaign.advertiser_id == a.id).order_by(A.Campaign.at.desc()))]
+
+def report(db: Session, c: A.Campaign) -> dict:
+    reach = db.scalar(select(func.count(func.distinct(A.AdEvent.user_id))).where(A.AdEvent.campaign_id == c.id, A.AdEvent.kind == "impression")) or 0
+    by_day = db.execute(select(A.AdEvent.day, A.AdEvent.kind, func.count(), func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == c.id)
+                        .group_by(A.AdEvent.day, A.AdEvent.kind).order_by(A.AdEvent.day)).all()
+    days: dict[str, dict] = {}
+    for d, k, n, cost in by_day:
+        x = days.setdefault(d, {"day": d, "impressions": 0, "clicks": 0, "spend": 0}); x["impressions" if k == "impression" else "clicks"] += n; x["spend"] += int(cost)
+    refunded = int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.campaign_id == c.id, A.AdWalletEntry.kind == "refund")) or 0)
+    return {**cmp_json(c), "reach": reach, "reachNote": "Unique signed-in viewers (deduplicated).", "refunded": refunded, "byDay": list(days.values()),
+            "metricsNote": "Impressions count once per viewer per hour; clicks once per viewer per day. No other conversions are measured."}
+
+@router.get("/business/campaigns/{cid}/report")
+def my_report(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _, c = owned_campaign(db, u, cid); return report(db, c)
+
+
+# ================= delivery =================
+def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int) -> bool:
+    from .routes_money import country_of
+    if place not in (c.placements or []): return False
+    if not c.start_at <= now < c.end_at: return False
+    t = c.targeting or {}; prof = u.profile or {}
+    if (t.get("adultsOnly") or t.get("category") in RESTRICTED) and (prof.get("teen") or not prof.get("birthDate")): return False
+    if prof.get("teen") and t.get("category") in RESTRICTED: return False
+    if t.get("countries") and country_of(u) not in [x.upper() for x in t["countries"]]: return False
+    if t.get("interests"):
+        mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])}
+        if not mine & {str(x).lower() for x in t["interests"]}: return False
+    if c.spent >= c.budget: return False
+    if c.daily_cap and (db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == c.id, A.AdEvent.day == day(now))) or 0) >= c.daily_cap: return False
+    if c.pricing == "cpm" and wallet(db, c.advertiser_id) < max(1, c.cpm_rate // 1000): return False
+    return True
+
+def start_if_due(db: Session, c: A.Campaign, now: int):
+    """approved → active at start time (fixed price is charged in full then); active → completed at end / budget spent."""
+    if c.status == "approved" and now >= c.start_at:
+        if c.pricing == "fixed":
+            if wallet(db, c.advertiser_id) < c.budget: c.status = "paused"; c.review_note = "Paused: not enough wallet balance for the fixed price"; return
+            if wallet_add(db, c.advertiser_id, "spend", -c.budget, idem=f"fixed:{c.id}", campaign_id=c.id, note="fixed price"):
+                c.spent = c.budget; book_revenue(db, c, c.budget, f"fixed:{c.id}")
+        c.status = "active"
+    if c.status == "active" and (now >= c.end_at or (c.pricing == "cpm" and c.spent >= c.budget)): c.status = "completed"
+
+def campaign_for_slot(db: Session, u: M.User, place: str) -> dict | None:
+    if place not in ("feed", "explore"): return None  # never Hush, calls, Vault
+    now = M.now_ms(); pol = policy(db)
+    seen_today = db.scalar(select(func.count()).select_from(A.AdEvent).where(A.AdEvent.user_id == u.id, A.AdEvent.day == day(now), A.AdEvent.kind == "impression")) or 0
+    if seen_today >= pol["maxPerUserDay"]: return None
+    for c in db.scalars(select(A.Campaign).where(A.Campaign.status.in_(("approved", "active"))).order_by(A.Campaign.spent / (A.Campaign.budget + 1), A.Campaign.at)):
+        start_if_due(db, c, now)
+        if c.status != "active" or not eligible(db, u, c, place, now): continue
+        db.commit()
+        post = None
+        if c.post_id and (p := db.get(M.Post, c.post_id)) and not p.hidden:
+            from .serial import post_json
+            post = post_json(db, p, u)
+        adv = db.get(A.Advertiser, c.advertiser_id)
+        return {"ad": {"campaignId": c.id, "label": "Sponsored", "sponsor": adv.business_name if adv else "", "type": c.type, "post": post,
+                       "title": (c.creative or {}).get("title"), "body": (c.creative or {}).get("body"), "cta": (c.creative or {}).get("cta") or "Learn more",
+                       "url": (c.creative or {}).get("url"), "mediaUrl": (c.creative or {}).get("mediaUrl")},
+                "slab": None, "frequency": pol["minSpacing"], "maxPerSession": pol["maxPerSession"]}
+    db.commit()
+    return None
+
+class EventIn(BaseModel):
+    type: Literal["impression", "click"]
+    session: str = Field(default="", max_length=40)
+
+@router.post("/ads/campaigns/{cid}/event")
+def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Report a sponsored item actually shown (impression) or tapped (click). Server dedupes and charges; client counts are never trusted."""
+    c = db.get(A.Campaign, cid)
+    if not c or c.status != "active": raise HTTPException(404, "Campaign not active")
+    now = M.now_ms(); pol = policy(db)
+    if b.type == "impression":
+        if b.session and (db.scalar(select(func.count()).select_from(A.AdEvent).where(A.AdEvent.user_id == u.id, A.AdEvent.session == b.session, A.AdEvent.kind == "impression")) or 0) >= pol["maxPerSession"]:
+            return {"counted": False, "reason": "session cap"}
+        key = f"i:{cid}:{u.id}:{now // HOUR}"
+    else:
+        if not db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == cid, A.AdEvent.user_id == u.id, A.AdEvent.kind == "impression")): return {"counted": False, "reason": "no impression"}
+        key = f"c:{cid}:{u.id}:{day(now)}"
+    if db.scalar(select(A.AdEvent.id).where(A.AdEvent.dedupe == key)): return {"counted": False, "reason": "duplicate"}
+    cost = 0
+    if b.type == "impression" and c.pricing == "cpm":
+        cost = max(1, c.cpm_rate // 1000)
+        cost = min(cost, c.budget - c.spent, max(0, wallet(db, c.advertiser_id)))
+        if cost <= 0: c.status = "completed"; db.commit(); return {"counted": False, "reason": "budget spent"}
+    ev = A.AdEvent(campaign_id=cid, user_id=u.id, kind=b.type, session=b.session, dedupe=key, cost=cost, day=day(now))
+    db.add(ev)
+    try:
+        with db.begin_nested(): db.flush()
+    except IntegrityError:
+        return {"counted": False, "reason": "duplicate"}
+    if b.type == "impression": c.impressions += 1
+    else: c.clicks += 1
+    if cost:
+        c.spent += cost
+        wallet_add(db, c.advertiser_id, "spend", -cost, idem=f"spend:{ev.id}", campaign_id=cid)
+        book_revenue(db, c, cost, f"ev:{ev.id}")
+        if c.spent >= c.budget: c.status = "completed"
+    db.commit()
+    return {"counted": True, "cost": cost}
+
+
+# ================= staff =================
+@router.get("/admin/ads/policy")
+def get_policy(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return policy(db)
+
+@router.put("/admin/ads/policy")
+def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    p = policy(db)
+    ranges = {"maxPerUserDay": (0, 50), "maxPerSession": (0, 20), "minSpacing": (3, 50), "cpmRate": (100, 10_000_000), "minBudget": (100, 100_000_000), "minTopup": (100, 100_000_000)}
+    for k, v in b.items():
+        if k in ranges:
+            lo, hi = ranges[k]
+            if not isinstance(v, int) or not lo <= v <= hi: raise HTTPException(400, f"{k} must be {lo}–{hi}")
+        elif k == "placements":
+            if not isinstance(v, list) or not v or any(x not in ("feed", "explore") for x in v): raise HTTPException(400, "placements: feed and/or explore only (never Hush)")
+        elif k == "requireVerified":
+            if not isinstance(v, bool): raise HTTPException(400, "requireVerified must be true/false")
+        else: raise HTTPException(400, f"Unknown setting: {k}")
+        p[k] = v
+    db.merge(M.KV(ns="ads", key="policy", value=p)); audit(db, a.handle, "ads.policy", str(p)); db.commit(); return p
+
+@router.get("/admin/advertisers")
+def list_advertisers(status: str | None = None, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    q = select(A.Advertiser).order_by(A.Advertiser.at.desc()).limit(500)
+    if status: q = q.where(A.Advertiser.status == status)
+    return [adv_json(x, db) for x in db.scalars(q)]
+
+class VerifyIn(BaseModel):
+    status: Literal["verified", "rejected", "suspended", "pending"]
+    note: str = Field(default="", max_length=300)
+
+@router.post("/admin/advertisers/{aid}/verify")
+def verify(aid: str, b: VerifyIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    x = db.get(A.Advertiser, aid)
+    if not x: raise HTTPException(404, "Advertiser not found")
+    x.status, x.review_note, x.reviewed_by = b.status, b.note, a.handle
+    if b.status == "suspended":
+        for c in db.scalars(select(A.Campaign).where(A.Campaign.advertiser_id == aid, A.Campaign.status.in_(("pending", "approved", "active")))): c.status = "paused"
+    db.add(M.Notice(user_id=x.owner_id, kind="business", title=f"Business account {b.status}", body=b.note, route="Business"))
+    audit(db, a.handle, f"advertiser.{b.status}", f"{aid} {b.note}"); db.commit(); return adv_json(x, db)
+
+@router.get("/admin/campaigns")
+def list_campaigns(status: str | None = None, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    q = select(A.Campaign).order_by(A.Campaign.at.desc()).limit(500)
+    if status: q = q.where(A.Campaign.status == status)
+    rows = db.scalars(q).all(); advs = {x.id: x for x in db.scalars(select(A.Advertiser).where(A.Advertiser.id.in_([c.advertiser_id for c in rows] or [""])))}
+    return [{**cmp_json(c), "advertiser": advs[c.advertiser_id].business_name if c.advertiser_id in advs else ""} for c in rows]
+
+@router.get("/admin/campaigns/{cid}/report")
+def admin_report(cid: str, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    c = db.get(A.Campaign, cid)
+    if not c: raise HTTPException(404, "Campaign not found")
+    return report(db, c)
+
+class ReviewIn(BaseModel):
+    action: Literal["approve", "reject", "request_changes", "pause", "resume", "cancel"]
+    note: str = Field(default="", max_length=300)
+
+@router.post("/admin/campaigns/{cid}/review")
+def review(cid: str, b: ReviewIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    c = db.get(A.Campaign, cid)
+    if not c: raise HTTPException(404, "Campaign not found")
+    allowed = {"approve": ("pending",), "reject": ("pending",), "request_changes": ("pending",), "pause": ("approved", "active"),
+               "resume": ("paused",), "cancel": ("draft", "pending", "changes", "approved", "active", "paused")}[b.action]
+    if c.status not in allowed: raise HTTPException(409, f"Can't {b.action} a {c.status} campaign")
+    if b.action in ("reject", "request_changes") and not b.note.strip(): raise HTTPException(400, "Tell the business why")
+    c.status = {"approve": "approved", "reject": "rejected", "request_changes": "changes", "pause": "paused", "resume": "approved", "cancel": "cancelled"}[b.action]
+    if b.action == "approve": c.cpm_rate = policy(db)["cpmRate"]  # price locked at approval
+    c.review_note, c.reviewed_by = b.note, a.handle
+    adv = db.get(A.Advertiser, c.advertiser_id)
+    if adv: db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"Campaign {c.status}: {c.name}", body=b.note, route="Business"))
+    audit(db, a.handle, f"campaign.{b.action}", f"{cid} {b.note}"); db.commit(); return cmp_json(c)
+
+class RefundIn(BaseModel):
+    amount: int = Field(ge=1); reason: str = Field(min_length=3, max_length=200); idempotencyKey: str = Field(min_length=8, max_length=80)
+
+@router.post("/admin/campaigns/{cid}/refund")
+def refund_campaign(cid: str, b: RefundIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """Return spend to the advertiser's wallet (e.g. invalid traffic). Reverses the recognised ad revenue."""
+    c = db.get(A.Campaign, cid)
+    if not c: raise HTTPException(404, "Campaign not found")
+    already = int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.campaign_id == cid, A.AdWalletEntry.kind == "refund")) or 0)
+    if b.amount > c.spent - already: raise HTTPException(400, f"Refund exceeds what was spent (refundable ₹{(c.spent - already) / 100:g})")
+    e = wallet_add(db, c.advertiser_id, "refund", b.amount, idem=f"adrefund:{b.idempotencyKey}", campaign_id=cid, note=b.reason)
+    if not e: return {"duplicate": True}
+    from . import ledger as L
+    L._add(db, account="platform", creator_id=None, kind="refund", gross=-b.amount, commission=-b.amount, net=-b.amount, status="booked", idem=f"adrefund:{b.idempotencyKey}", note=f"campaign {cid}: {b.reason}")
+    audit(db, a.handle, "campaign.refund", f"{cid} {b.amount} {b.reason}"); db.commit()
+    return {"refunded": b.amount, "wallet": wallet(db, c.advertiser_id)}
+
+@router.get("/admin/advertisers/{aid}/invoice")
+def invoice(aid: str, month: str | None = Query(None, max_length=7), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """Monthly billing statement: top-ups, spend per campaign, refunds, closing wallet balance."""
+    x = db.get(A.Advertiser, aid)
+    if not x: raise HTTPException(404, "Advertiser not found")
+    start, end, label = month_range(month)
+    rows = db.scalars(select(A.AdWalletEntry).where(A.AdWalletEntry.advertiser_id == aid, A.AdWalletEntry.at >= start, A.AdWalletEntry.at < end)).all()
+    spend: dict[str, int] = {}
+    for e in rows:
+        if e.kind == "spend": spend[e.campaign_id or "-"] = spend.get(e.campaign_id or "-", 0) - e.amount
+    opening = int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.advertiser_id == aid, A.AdWalletEntry.at < start)) or 0)
+    return {"advertiser": adv_json(x, db), "month": label, "currency": "INR", "opening": opening,
+            "topups": sum(e.amount for e in rows if e.kind == "topup"), "spendByCampaign": spend, "spend": sum(spend.values()),
+            "refunds": sum(e.amount for e in rows if e.kind == "refund"), "closing": opening + sum(e.amount for e in rows),
+            "note": "Prepaid wallet statement. Tax invoices (GST) are issued by finance from these figures."}

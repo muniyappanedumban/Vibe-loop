@@ -14,7 +14,7 @@ from .routes_money import feature_on
 router = APIRouter()
 from .perms import perm
 STAFF = perm("marketing")  # promos/Boosts are marketing; finance keeps read via marketing.read
-PLACES = ("feed", "explore", "chat_list")
+PLACES = ("feed", "explore")  # never in Hush, calls or Vault
 DEFAULT_SLABS = {"starter": {"enabled": False, "places": [], "frequency": 8}, "rising": {"enabled": True, "places": ["feed"], "frequency": 8},
                  "pro": {"enabled": False, "places": [], "frequency": 8}}
 
@@ -23,7 +23,10 @@ def ad_slabs(db: Session) -> dict:
 
 @router.get("/ads/slot")
 def slot(place: Literal["feed", "explore", "chat_list"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if place == "chat_list": return {"ad": None, "slab": None}  # older app builds still ask; Hush never shows ads
     if not feature_on(db, u, "ads"): raise HTTPException(403, "Not enabled")
+    from .routes_advertisers import campaign_for_slot
+    if (c := campaign_for_slot(db, u, place)): return c  # paid business campaigns first (own frequency/pacing rules)
     slab = R.slab_for(R.followers(db, u.id), R.slabs(db)); rule = ad_slabs(db).get(slab) or {}
     if not rule.get("enabled") or place not in rule.get("places", []): return {"ad": None, "slab": slab}
     ads = [a for a in db.scalars(select(M.Ad).where(M.Ad.active == True)) if place in (a.places or [])]  # noqa: E712
@@ -35,7 +38,7 @@ def slot(place: Literal["feed", "explore", "chat_list"], u: M.User = Depends(cur
 class AdIn(BaseModel):
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); title: str = Field(min_length=1, max_length=80); body: str = Field(default="", max_length=200)
     cta: str = Field(default="Learn more", min_length=1, max_length=30); url: str = Field(pattern=r"^https://[^\s]{3,290}$"); sponsor: str = Field(min_length=1, max_length=80)
-    places: list[Literal["feed", "explore", "chat_list"]] = Field(default_factory=lambda: ["feed"]); active: bool = True
+    places: list[Literal["feed", "explore"]] = Field(default_factory=lambda: ["feed"]); active: bool = True
 def ad_json(a: M.Ad) -> dict:
     return {"id": a.id, "title": a.title, "body": a.body, "cta": a.cta, "url": a.url, "sponsor": a.sponsor, "places": a.places, "active": a.active, "demo": a.demo, "impressions": a.impressions}
 
@@ -66,7 +69,7 @@ def put_ad_slabs(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = 
         if k not in known: raise HTTPException(400, f"Unknown slab: {k}")
         if not isinstance(v, dict) or not isinstance(v.get("enabled"), bool): raise HTTPException(400, f"{k}: enabled must be true/false")
         pl = v.get("places", [])
-        if not isinstance(pl, list) or any(p not in PLACES for p in pl): raise HTTPException(400, f"{k}: places are feed, explore, chat_list")
+        if not isinstance(pl, list) or any(p not in PLACES for p in pl): raise HTTPException(400, f"{k}: places are feed, explore (no ads in Hush)")
         fq = v.get("frequency", 8)
         if not isinstance(fq, int) or not 3 <= fq <= 50: raise HTTPException(400, f"{k}: frequency must be 3–50 posts")
         out[k] = {"enabled": v["enabled"], "places": list(dict.fromkeys(pl)), "frequency": fq}
