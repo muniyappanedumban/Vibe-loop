@@ -1,0 +1,106 @@
+import pytest
+from app.db import SessionLocal
+from app import models as M
+from app import models_earn as E
+from app import ledger as L
+from app.routes_money import mark_paid
+from tests.conftest import login
+
+
+@pytest.fixture(autouse=True)
+def fake_provider(monkeypatch):
+    from app.providers import razorpay
+    monkeypatch.setattr(razorpay, "create_link", lambda cfg, **k: {"ref": "pl_" + k["order_id"], "url": "https://rzp.example/" + k["order_id"]})
+
+def on(c, admin):
+    c.put("/admin/money/settings", json={"money": True, "tips": True, "platformFees": True, "holdDays": 0}, headers=admin)
+    c.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "w"}}, headers=admin)
+    c.post("/admin/commission/defaults", headers=admin)
+
+def adult(uid):
+    db = SessionLocal(); u = db.get(M.User, uid); u.profile = {**(u.profile or {}), "birthDate": "1990-01-01", "teen": False}; db.commit(); db.close()
+
+def pay(oid):
+    db = SessionLocal(); mark_paid(db, oid, "razorpay"); db.commit(); db.close()
+
+def approve(c, admin, h, uid, *features):
+    c.post("/me/earn/apply", json={"features": list(features)}, headers=h)
+    return c.post(f"/admin/earn/creators/{uid}", json={"status": "approved"}, headers=admin).json()
+
+
+def test_monetization_needs_approval(client, admin, riya):
+    on(client, admin); adult("usr_riya")
+    fan = login(client, "u4@demo.vibeloop.app")
+    gifts = client.post("/admin/earn/gifts/defaults", headers=admin).json()
+    assert len(gifts) == 5 and client.post("/admin/earn/gifts/defaults", headers=admin).status_code == 409
+    assert client.post("/earn/gifts/send", json={"to": "usr_riya", "giftId": gifts[0]["id"]}, headers=fan).status_code == 403  # not approved
+    st = client.get("/me/earn/status", headers=riya).json()
+    assert st["status"] == "none" and "never switched on automatically" in st["explain"]
+    assert client.get("/admin/earn/creators", headers=riya).status_code == 403
+    r = approve(client, admin, riya, "usr_riya", "gifts", "memberships")
+    assert r["status"] == "approved" and r["features"] == {"gifts": True, "memberships": True}
+    row = next(x for x in client.get("/admin/earn/creators", headers=admin).json() if x["creatorId"] == "usr_riya")
+    assert row["adult"] is True and "followers" in row
+
+
+def test_gift_paid_creates_gift_and_ledger_split(client, admin, riya):
+    on(client, admin); adult("usr_riya"); adult("u4"); approve(client, admin, riya, "usr_riya", "gifts")
+    fan = login(client, "u4@demo.vibeloop.app")
+    gifts = client.post("/admin/earn/gifts/defaults", headers=admin).json()
+    rocket = next(g for g in gifts if g["name"] == "Rocket")
+    assert client.post("/earn/gifts/send", json={"to": "u4", "giftId": rocket["id"]}, headers=fan).status_code == 400  # self
+    o = client.post("/earn/gifts/send", json={"to": "usr_riya", "giftId": rocket["id"], "message": "love it"}, headers=fan).json()
+    db = SessionLocal(); assert db.query(E.Gift).count() == 0; db.close()  # nothing until the webhook says paid
+    pay(o["orderId"]); pay(o["orderId"])
+    got = client.get("/me/gifts", headers=riya).json()
+    assert len(got) == 1 and got[0]["message"] == "love it" and got[0]["gift"]["name"] == "Rocket"
+    assert client.get("/me/gifts?direction=sent", headers=fan).json()[0]["to"] == "usr_riya"
+    db = SessionLocal(); e = db.query(L.LedgerEntry).filter_by(order_id=o["orderId"], account="creator").one(); db.close()
+    assert e.kind == "gift" and e.net == 8000 and e.commission == 2000  # gifts 80/20
+    client.put("/admin/earn/settings", json={"maxGiftSpendPerDay": 12000}, headers=admin)
+    assert client.post("/earn/gifts/send", json={"to": "usr_riya", "giftId": rocket["id"]}, headers=fan).status_code == 429
+
+
+def test_teen_cannot_gift_or_monetize(client, admin, riya):
+    on(client, admin); adult("usr_riya"); approve(client, admin, riya, "usr_riya", "gifts")
+    db = SessionLocal(); u = db.get(M.User, "u5"); u.profile = {**(u.profile or {}), "teen": True}; db.commit(); db.close()
+    teen = login(client, "u5@demo.vibeloop.app")
+    g = client.post("/admin/earn/gifts/defaults", headers=admin).json()[0]
+    assert client.post("/earn/gifts/send", json={"to": "usr_riya", "giftId": g["id"]}, headers=teen).status_code == 403
+    assert client.post("/me/earn/apply", json={"features": ["gifts"]}, headers=teen).status_code == 403
+
+
+def test_memberships_join_renew_cancel_expire(client, admin, riya):
+    on(client, admin); adult("usr_riya"); approve(client, admin, riya, "usr_riya", "memberships")
+    fan = login(client, "u4@demo.vibeloop.app")
+    t = client.post("/me/earn/tiers", json={"name": "Inner Circle", "price": 9900, "perks": ["Early Loops"]}, headers=riya).json()
+    assert client.post("/me/earn/tiers", json={"name": "X", "price": 10}, headers=riya).status_code == 422
+    tiers = client.get("/creators/usr_riya/tiers", headers=fan).json()
+    assert tiers[0]["id"] == t["id"] and tiers[0]["joined"] is False
+    o = client.post("/earn/memberships/join", json={"tierId": t["id"]}, headers=fan).json(); pay(o["orderId"])
+    mine = client.get("/me/memberships", headers=fan).json()
+    assert mine[0]["status"] == "active" and client.get("/creators/usr_riya/tiers", headers=fan).json()[0]["joined"]
+    first = mine[0]["renewsAt"]
+    o2 = client.post("/earn/memberships/join", json={"tierId": t["id"]}, headers=fan).json(); pay(o2["orderId"])
+    assert client.get("/me/memberships", headers=fan).json()[0]["renewsAt"] == first + 30 * 86_400_000  # renewal extends, no duplicate
+    assert client.get("/me/earn/members", headers=riya).json()[0]["memberId"] == "u4"
+    assert client.get("/me/earn/tiers", headers=riya).json()[0]["members"] == 1
+    db = SessionLocal(); e = db.query(L.LedgerEntry).filter_by(order_id=o["orderId"], account="creator").one(); db.close()
+    assert e.kind == "membership" and e.net == 9900 * 85 // 100
+    m = client.post(f"/me/memberships/{mine[0]['id']}/cancel", headers=fan).json()
+    assert m["status"] == "cancelled"
+    db = SessionLocal(); mm = db.get(E.Membership, mine[0]["id"]); mm.renews_at = M.now_ms() - 1; db.commit(); db.close()
+    assert client.get("/me/memberships", headers=fan).json()[0]["status"] == "expired"
+    assert client.post("/earn/memberships/join", json={"tierId": t["id"]}, headers=riya).status_code == 400  # own tier
+
+
+def test_switches_and_tip_history(client, admin, riya):
+    on(client, admin); adult("usr_riya"); approve(client, admin, riya, "usr_riya", "gifts", "memberships")
+    client.put("/admin/earn/settings", json={"gifts": False, "memberships": False}, headers=admin)
+    fan = login(client, "u4@demo.vibeloop.app")
+    assert client.get("/earn/gifts", headers=fan).json() == []
+    assert client.post("/me/earn/tiers", json={"name": "Club", "price": 5000}, headers=riya).status_code == 403
+    assert client.put("/admin/earn/settings", json={"bogus": 1}, headers=admin).status_code == 400
+    tip = client.post("/money/tips", json={"to": "usr_riya", "amount": 5000}, headers=fan).json(); pay(tip["orderId"])
+    assert client.get("/me/tips", headers=riya).json()[0]["amount"] == 5000
+    assert client.get("/me/tips?direction=sent", headers=fan).json()[0]["to"] == "usr_riya"
