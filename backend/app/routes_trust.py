@@ -101,6 +101,8 @@ def purge_user(db: Session, u: M.User, by: str):
         sp = db.begin_nested()
         try: db.execute(text(f'DELETE FROM "{table}" WHERE "{col}" = :u'), {"u": uid}); sp.commit()
         except Exception as e: sp.rollback(); log.warning("purge %s.%s kept (%s)", table, col, type(e).__name__)
+    gk = db.get(M.KV, ("guardian", uid))  # guardian consent record holds the guardian's name + email
+    if gk: db.delete(gk)
     for p in db.scalars(select(M.Post).where(M.Post.author_id == uid)): p.hidden = True; p.text = ""; p.media_url = None
     for mf in db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == uid)):
         pth = os.path.join(_media_dir(), media_name(mf))
@@ -163,6 +165,8 @@ def export_me(req: Request, u: M.User = Depends(current_user_any), db: Session =
         chats = export_all(u, db)["conversations"]
     except Exception: chats = []
     settings = {k: v for k, v in st(u).items() if not k.startswith("totp")}
+    if (gc := _gc(u, db)):  # export the consent record, not the one-time code material
+        settings["guardianConsent"] = {k: v for k, v in gc.items() if k not in ("codeHash", "codeExp", "tries", "sends")}
     sec_event(db, u, "data_exported", "", req); audit(db, u.handle, "privacy.export"); db.commit()
     return {"exportedAt": M.now_ms(), "format": "vibeloop-export/1",
             "account": {"id": u.id, "handle": u.handle, "name": u.name, "email": u.email, "role": u.role, "createdAt": u.created_at, "twoFactor": bool(u.totp_secret)},
@@ -513,3 +517,141 @@ def update_incident(iid: str, b: IncidentPatch, a: M.User = Depends(STAFF), db: 
     if not parts: raise HTTPException(400, "Nothing to update")
     i.timeline = [*(i.timeline or []), {"at": M.now_ms(), "by": a.handle, "note": " · ".join(parts)}]
     audit(db, a.handle, "incident.update", f"{iid} {' · '.join(parts)[:150]}"); db.commit(); return incident_json(i)
+
+# =====================================================================
+# DPDP Act 2023: verifiable parent/guardian consent (s9) + nominee (s14)
+# =====================================================================
+# Under-18 accounts are flagged at sign-up (profile.teen). With `safety.parentalConsent` on, a teen can read but every
+# write is refused (ratelimit.write_limit → consent_block) until a parent/guardian confirms with a code sent to their email,
+# or staff record offline verification. State lives in the server-only KV table (ns "guardian", key = user id), never in
+# user.settings, because PUT /settings lets users write their own settings keys.
+GC_CODE_TTL = 30 * 60_000
+GC_MAX_TRIES = 5
+GC_DAILY_SENDS = 5
+
+GC_NS = "guardian"
+def _gc_row(db: Session, uid: str): return db.get(M.KV, (GC_NS, uid))
+def _gc(u: M.User, db: Session | None = None) -> dict:
+    own = db is None
+    db = db or SessionLocal()
+    try: r = _gc_row(db, u.id); return dict(r.value) if r else {}
+    finally:
+        if own: db.close()
+def _gc_save(db: Session, u: M.User, g: dict):
+    r = _gc_row(db, u.id)
+    if r: r.value = g
+    else: db.add(M.KV(ns=GC_NS, key=u.id, value=g))
+def _gc_hash(uid: str, code: str) -> str:
+    import hmac
+    from .config import OTP_SECRET
+    return hmac.new(OTP_SECRET, f"gc:{uid}:{code}".encode(), hashlib.sha256).hexdigest()
+def is_teen(u: M.User) -> bool: return bool((u.profile or {}).get("teen"))
+
+def consent_block(db: Session, u: M.User):
+    """Raise 403 when this account needs guardian consent before it may write. Cheap for adults (no DB work)."""
+    if not is_teen(u) or u.role in STAFF_ROLES: return
+    if _gc(u, db).get("status") == "granted": return
+    if not ua(db, "safety.parentalConsent", u): return
+    raise HTTPException(403, "A parent or guardian needs to approve this account first (Settings → Guardian consent).")
+
+def gc_json(db: Session, u: M.User, g: dict | None = None) -> dict:
+    from .v2common import mask_email
+    g = _gc(u, db) if g is None else g
+    return {"teen": is_teen(u), "required": bool(is_teen(u) and ua(db, "safety.parentalConsent", u)), "status": g.get("status", "none"),
+            "guardianName": g.get("name"), "guardianEmail": mask_email(g["email"]) if g.get("email") else None, "relationship": g.get("relationship"),
+            "requestedAt": g.get("requestedAt"), "grantedAt": g.get("grantedAt"), "method": g.get("method")}
+
+@router.get("/me/guardian-consent")
+def my_guardian_consent(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    return gc_json(db, u)
+
+class GuardianIn(BaseModel):
+    name: str = Field(min_length=2, max_length=80); email: str = Field(min_length=5, max_length=120, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    relationship: str = Field(default="parent", pattern=r"^(parent|guardian)$")
+
+@router.post("/me/guardian-consent")
+def request_guardian_consent(b: GuardianIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Send a 6-digit code to the guardian's email. The teen types the code the guardian reads out / forwards."""
+    import secrets
+    from .config import DEMO_OTP
+    if not is_teen(u): raise HTTPException(400, "Guardian consent is only for accounts under 18")
+    g = _gc(u, db); now = M.now_ms()
+    if g.get("status") == "granted": raise HTTPException(400, "Already approved")
+    if b.email.lower() == (u.email or "").lower(): raise HTTPException(400, "Use your parent's or guardian's own email")
+    sends = [t for t in g.get("sends", []) if t > now - DAY]
+    if len(sends) >= GC_DAILY_SENDS: raise HTTPException(429, "Too many codes today — try again tomorrow")
+    code = f"{secrets.randbelow(10**6):06d}"
+    g.update({"status": "requested", "name": b.name.strip(), "email": b.email.lower(), "relationship": b.relationship, "requestedAt": now,
+              "codeHash": _gc_hash(u.id, code), "codeExp": now + GC_CODE_TTL, "tries": 0, "sends": [*sends, now]})
+    _gc_save(db, u, g); audit(db, u.handle, "guardian.request", b.relationship); db.commit()
+    from .routes_integrations import get_config
+    from .providers import msg91
+    cfg = get_config(db, "msg91")
+    if cfg and cfg.get("enabled"):
+        res = msg91.send_email_otp(cfg, to=b.email.lower(), name=b.name, code=code)
+        if not res["ok"]: log.warning("guardian code delivery failed: %s", res["message"])
+    out = {**gc_json(db, u), "expiresIn": GC_CODE_TTL // 1000}
+    if DEMO_OTP: out["demoCode"] = code
+    return out
+
+class CodeIn(BaseModel): code: str = Field(pattern=r"^\d{6}$")
+@router.post("/me/guardian-consent/verify")
+def verify_guardian_consent(b: CodeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    import hmac
+    g = _gc(u, db); now = M.now_ms()
+    if g.get("status") != "requested" or not g.get("codeHash"): raise HTTPException(400, "Ask for a code first")
+    if now > g.get("codeExp", 0) or g.get("tries", 0) >= GC_MAX_TRIES: raise HTTPException(400, "This code expired — send a new one")
+    if not hmac.compare_digest(g["codeHash"], _gc_hash(u.id, b.code)):
+        g["tries"] = g.get("tries", 0) + 1; _gc_save(db, u, g); db.commit(); raise HTTPException(400, "Wrong code")
+    g.update({"status": "granted", "grantedAt": now, "method": "email_code", "codeHash": None, "codeExp": None})
+    _gc_save(db, u, g); audit(db, u.handle, "guardian.granted", "email_code"); db.commit()
+    return gc_json(db, u)
+
+PRIV = perm("privacy")
+@router.get("/admin/guardian-consent")
+def admin_guardian_list(status: str | None = None, a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
+    rows = [u for u in db.scalars(select(M.User).where(M.User.profile["teen"].as_boolean() == True).order_by(M.User.created_at.desc()).limit(500))]  # noqa: E712
+    kv = {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == GC_NS, M.KV.key.in_([u.id for u in rows])))} if rows else {}
+    out = [{"id": u.id, "handle": u.handle, "name": u.name, **gc_json(db, u, dict(kv.get(u.id) or {}))} for u in rows]
+    counts = {k: sum(1 for x in out if x["status"] == k) for k in ("none", "requested", "granted", "revoked")}
+    return {"items": [x for x in out if not status or x["status"] == status][:200], "counts": counts}
+
+class GuardianAdminIn(BaseModel):
+    action: str = Field(pattern=r"^(grant|revoke)$"); note: str = Field(min_length=3, max_length=300)  # e.g. how the guardian was verified
+@router.post("/admin/users/{uid}/guardian-consent")
+def admin_guardian_set(uid: str, b: GuardianAdminIn, a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
+    u = db.get(M.User, uid)
+    if not u: raise HTTPException(404, "User not found")
+    if not is_teen(u): raise HTTPException(400, "Not an under-18 account")
+    g = _gc(u, db); now = M.now_ms()
+    if b.action == "grant": g.update({"status": "granted", "grantedAt": now, "method": "staff", "codeHash": None})
+    else: g.update({"status": "revoked", "revokedAt": now, "grantedAt": None})
+    g["staffNote"] = b.note.strip()
+    _gc_save(db, u, g); audit(db, a.handle, f"guardian.{b.action}", f"{u.handle} {b.note.strip()[:120]}")
+    db.add(M.Notice(user_id=u.id, kind="system", title="Guardian consent " + ("approved" if b.action == "grant" else "withdrawn"),
+                    body="Your account is fully unlocked." if b.action == "grant" else "Posting and messaging are paused until a parent or guardian approves again."))
+    db.commit(); return gc_json(db, u)
+
+class NomineeIn(BaseModel):
+    name: str = Field(min_length=2, max_length=80); relationship: str = Field(min_length=2, max_length=40)
+    contact: str = Field(min_length=5, max_length=120)  # email or phone
+@router.get("/me/nominee")
+def get_nominee(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """DPDP s14: someone who can exercise your data rights if you die or can't act. Shown only to you and privacy staff."""
+    return {"enabled": bool(ua(db, "privacy.nominee", u)), "nominee": st(u).get("nominee")}
+@router.put("/me/nominee")
+def set_nominee(b: NomineeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if not ua(db, "privacy.nominee", u): raise HTTPException(403, "Not enabled")
+    s = st(u); s["nominee"] = {**b.model_dump(), "at": M.now_ms()}; u.settings = s
+    audit(db, u.handle, "privacy.nominee_set", b.relationship); db.commit(); return {"enabled": True, "nominee": s["nominee"]}
+@router.delete("/me/nominee")
+def clear_nominee(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    s = st(u); had = s.pop("nominee", None); u.settings = s
+    if had: audit(db, u.handle, "privacy.nominee_clear")
+    db.commit(); return {"enabled": bool(ua(db, "privacy.nominee", u)), "nominee": None}
+@router.get("/admin/users/{uid}/nominee")
+def admin_nominee(uid: str, a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
+    u = db.get(M.User, uid)
+    if not u: raise HTTPException(404, "User not found")
+    audit(db, a.handle, "privacy.nominee_view", u.handle); db.commit()
+    return {"handle": u.handle, "nominee": st(u).get("nominee")}
