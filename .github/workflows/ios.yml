@@ -1,0 +1,29 @@
+# iOS (Orchard): builds the app on Expo's macOS cloud (EAS Build), signs it with the Apple credentials stored in
+# Expo, and uploads it to App Store Connect → TestFlight. Manual for now ("Run workflow"), because each run uses
+# EAS build minutes and needs the Apple account set up first (see docs/IOS_RELEASE.md).
+name: iOS build
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile: { description: "staging or production", required: true, default: staging, type: choice, options: [staging, production] }
+      submit: { description: "Upload to TestFlight after building", required: true, default: true, type: boolean }
+
+jobs:
+  ios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - name: Check setup
+        env: { EXPO_TOKEN: "${{ secrets.EXPO_TOKEN }}" }
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then echo "::error::EXPO_TOKEN secret missing — see docs/IOS_RELEASE.md"; exit 1; fi
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - uses: expo/expo-github-action@v9
+        with: { eas-version: latest, token: "${{ secrets.EXPO_TOKEN }}" }
+      - run: npm ci
+      - name: Build on EAS (and submit to TestFlight)
+        run: eas build --platform ios --profile ${{ inputs.profile }} --non-interactive --wait ${{ inputs.submit && '--auto-submit' || '' }}
