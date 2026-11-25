@@ -115,9 +115,9 @@ def split(db: Session, amount: int, product: str, creator_id: str | None, campai
 def _add(db: Session, **kw) -> LedgerEntry | None:
     """Insert unless an entry with the same idempotency key exists (returns None then)."""
     if db.scalar(select(LedgerEntry.id).where(LedgerEntry.idem == kw["idem"])): return None
-    e = LedgerEntry(**kw); db.add(e)
+    e = LedgerEntry(**kw)
     try:
-        with db.begin_nested(): db.flush()
+        with db.begin_nested(): db.add(e); db.flush()  # add inside the savepoint: a lost race rolls back only this row
     except IntegrityError:
         return None
     return e
