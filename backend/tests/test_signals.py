@@ -51,3 +51,12 @@ def test_switch_off(client, riya, admin):
 
 def test_summary_needs_analytics_perm(client, riya):
     assert client.get("/admin/signals/summary", headers=riya).status_code == 403
+
+
+def test_completion_rates_helper(client, riya):
+    from app.models_signals import completion_rates
+    p = _post_by_other(client, riya)
+    client.post(f"/posts/{p['id']}/view", headers=riya, json={"watchMs": 100, "completed": True})
+    db = SessionLocal()
+    try: assert completion_rates(db, [p["id"], "nope"]) == {p["id"]: 1.0}
+    finally: db.close()

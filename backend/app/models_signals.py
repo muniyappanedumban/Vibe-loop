@@ -21,3 +21,13 @@ class PostView(Base):
     source: Mapped[str] = mapped_column(String(16), default="feed")  # feed | flicks | profile | search | share | other
     first_at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
     last_at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+
+
+def completion_rates(db, post_ids) -> dict:
+    """{post_id: share of viewer-days that finished the post (0..1)} for ranking (Ledger L3). Missing posts → absent."""
+    from sqlalchemy import select, func
+    ids = list(post_ids)
+    if not ids: return {}
+    rows = db.execute(select(PostView.post_id, func.avg(PostView.completed.cast(Integer))).where(PostView.post_id.in_(ids))
+                      .group_by(PostView.post_id)).all()
+    return {pid: float(r or 0) for pid, r in rows}
