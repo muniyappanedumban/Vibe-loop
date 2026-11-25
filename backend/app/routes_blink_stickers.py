@@ -113,7 +113,7 @@ def answer(stid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Sessio
         if b.option is None or b.option >= len(st.config["options"]): raise HTTPException(400, "Pick an option")
         v = {"option": b.option}
     elif st.kind == "slider":
-        if b.value is None: raise HTTPException(400, "Send a value 0–100");
+        if b.value is None: raise HTTPException(400, "Send a value 0–100")
         v = {"value": b.value}
     elif st.kind == "question":
         if not b.text or not b.text.strip(): raise HTTPException(400, "Write an answer")
