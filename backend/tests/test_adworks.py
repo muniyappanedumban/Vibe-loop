@@ -70,7 +70,7 @@ def test_campaign_review_delivery_cpm_and_reporting(client, admin, riya):
     assert client.get("/ads/slot?place=chat_list", headers=viewer).json()["ad"] is None  # never in Hush
     e1 = client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "impression", "session": "s1"}, headers=viewer).json()
     e2 = client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "impression", "session": "s1"}, headers=viewer).json()
-    assert e1 == {"counted": True, "cost": 20} and e2["counted"] is False  # deduped within the hour
+    assert e1 == {"counted": True, "cost": 20, "billing": "cpm"} and e2["counted"] is False  # deduped within the hour
     assert client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "click"}, headers=viewer).json()["counted"] is True
     rep = client.get(f"/business/campaigns/{c['id']}/report", headers=riya).json()
     assert rep["impressions"] == 1 and rep["clicks"] == 1 and rep["ctr"] == 1.0 and rep["spent"] == 20 and rep["reach"] == 1 and rep["status"] == "active"
