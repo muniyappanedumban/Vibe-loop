@@ -22,6 +22,7 @@ SETTINGS = [
     _s("limits.postVideoMaxSec", "glow", "Post video max length (s)", "int", 60, True, min=5, max=600),
     _s("limits.blinkVideoMaxSec", "glow", "Blink video max length (s)", "int", 60, True, min=5, max=600),
     _s("limits.maxPhotosPerPost", "glow", "Max photos per post", "int", 10, True, min=1, max=20),
+    _s("limits.maxDrafts", "glow", "Drafts kept per account (Draftbox)", "int", 50, True, min=1, max=500),
     _s("defaults.glow.schedulePosts", "glow", "Scheduled posts (pick a future publish time)", "bool", True, True, "Off: new posts can't be scheduled; already-scheduled posts still go out."),
     _s("limits.scheduleMaxDays", "glow", "Furthest a post can be scheduled (days)", "int", 30, True, min=1, max=30),
     _s("limits.uploadMaxMB", "glow", "Upload size cap (MB)", "int", 1024, True, "Resumable uploads; direct photo/video uploads keep their 5/50 MB hard caps.", min=1, max=1024),

@@ -41,7 +41,7 @@ export async function forgetAccount(id: string) {
 /** @deprecated single-account helper kept for the password path */
 export async function saveToken(t: string | null) { useSession.setState({ token: t }); }
 
-export class ApiError extends Error { constructor(public status: number, msg: string, public retryAfter?: number) { super(msg); } }
+export class ApiError extends Error { constructor(public status: number, msg: string, public retryAfter?: number, public body?: any) { super(msg); } }
 export const APP_VERSION = '1.0.0';
 /** Stable random id for this install (sent as x-device-id so the server can list devices and spot new ones). */
 let DEVICE_ID = '';
@@ -66,7 +66,7 @@ export async function call<T = any>(method: string, path: string, body?: any, ti
     else if (r.status === 503 && (r.headers.get('retry-after') || /maint/i.test(String(data.detail ?? '')))) useGate.setState({ kind: 'maintenance', message: String(data.detail ?? 'Down for maintenance') });
     else if (r.status === 403 && data.detail === 'Account suspended') useGate.setState({ kind: 'suspended', message: '' });
     else if (r.ok && useGate.getState().kind && useGate.getState().kind !== 'suspended') useGate.setState({ kind: null, message: '' });
-    if (!r.ok) { const ra = parseInt(r.headers.get('retry-after') ?? '', 10); throw new ApiError(r.status, typeof data.detail === 'string' ? data.detail : `Request failed (${r.status})`, isFinite(ra) ? ra : undefined); }
+    if (!r.ok) { const ra = parseInt(r.headers.get('retry-after') ?? '', 10); throw new ApiError(r.status, typeof data.detail === 'string' ? data.detail : `Request failed (${r.status})`, isFinite(ra) ? ra : undefined, data); }
     return data as T;
   } catch (e: any) {
     if (e instanceof ApiError) throw e;
