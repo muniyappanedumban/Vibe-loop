@@ -34,3 +34,41 @@ def paid_reference(event: dict) -> str | None:
     if event.get("type") == "PAYMENT_SUCCESS_WEBHOOK":
         return ((d.get("order") or {}).get("order_tags") or {}).get("link_id") or (d.get("order") or {}).get("order_id")
     return None
+
+
+# ---------- refunds ----------
+def _order_of_link(cfg: dict, link_id: str) -> str:
+    try: r = httpx.get(f"{base(cfg)}/links/{link_id}/orders", headers=headers(cfg), timeout=TIMEOUT)
+    except httpx.HTTPError as e: raise ProviderError(f"Cashfree unreachable ({type(e).__name__})")
+    if r.status_code >= 300: raise ProviderError(f"Cashfree couldn't find the link's orders — {err_text(r)}")
+    orders = r.json() if isinstance(r.json(), list) else (r.json().get("orders") or [])
+    paid = [o for o in orders if o.get("order_status") == "PAID"]
+    if not paid: raise ProviderError("No paid order on this payment link")
+    return paid[0]["order_id"]
+
+def refund(cfg: dict, *, link_id: str, amount: int, refund_id: str) -> dict:
+    """refund_id is ours — Cashfree treats it as the idempotency key, so a retry can't refund twice."""
+    oid = _order_of_link(cfg, link_id)
+    body = {"refund_amount": round(amount / 100, 2), "refund_id": refund_id, "refund_note": "VibeLoop refund", "refund_speed": "STANDARD"}
+    try: r = httpx.post(f"{base(cfg)}/orders/{oid}/refunds", json=body, headers=headers(cfg), timeout=TIMEOUT)
+    except httpx.HTTPError as e: raise ProviderError(f"Cashfree unreachable ({type(e).__name__})")
+    if r.status_code >= 300: raise ProviderError(f"Cashfree refused the refund — {err_text(r)}")
+    j = r.json()
+    return {"ref": j.get("cf_refund_id") or refund_id, "status": _st(j.get("refund_status")), "orderId": oid}
+
+def _st(s: str | None) -> str: return {"SUCCESS": "processed", "CANCELLED": "failed", "FAILED": "failed"}.get((s or "").upper(), "processing")
+
+def refund_status(cfg: dict, *, link_id: str, refund_id: str) -> str:
+    oid = _order_of_link(cfg, link_id)
+    try: r = httpx.get(f"{base(cfg)}/orders/{oid}/refunds/{refund_id}", headers=headers(cfg), timeout=TIMEOUT)
+    except httpx.HTTPError as e: raise ProviderError(f"Cashfree unreachable ({type(e).__name__})")
+    if r.status_code >= 300: raise ProviderError(f"Cashfree refund lookup failed — {err_text(r)}")
+    return _st(r.json().get("refund_status"))
+
+def refund_event(event: dict) -> dict | None:
+    """REFUND_STATUS_WEBHOOK → {refundId (ours), ref, status}."""
+    if event.get("type") != "REFUND_STATUS_WEBHOOK": return None
+    rf = ((event.get("data") or {}).get("refund") or {})
+    if not rf.get("refund_id"): return None
+    st = _st(rf.get("refund_status"))
+    return None if st == "processing" else {"refundId": rf["refund_id"], "ref": rf.get("cf_refund_id"), "status": st}

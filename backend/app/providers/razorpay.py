@@ -31,3 +31,38 @@ def paid_reference(event: dict) -> str | None:
     if link.get("reference_id"): return link["reference_id"]
     order = ((p.get("order") or {}).get("entity") or {})
     return (order.get("notes") or {}).get("orderId") or order.get("receipt")
+
+
+# ---------- refunds ----------
+def _payment_of_link(cfg: dict, link_id: str) -> str:
+    """The captured payment id behind a payment link (refunds go against the payment, not the link)."""
+    try: r = httpx.get(f"{BASE}/payment_links/{link_id}", auth=(cfg["keyId"], cfg["keySecret"]), timeout=TIMEOUT)
+    except httpx.HTTPError as e: raise ProviderError(f"Razorpay unreachable ({type(e).__name__})")
+    if r.status_code >= 300: raise ProviderError(f"Razorpay couldn't find the payment link — {err_text(r)}")
+    pays = [p for p in (r.json().get("payments") or []) if p.get("status") in ("captured", "authorized")]
+    if not pays: raise ProviderError("No captured payment on this payment link")
+    return pays[0]["payment_id"]
+
+def refund(cfg: dict, *, link_id: str, amount: int, refund_id: str) -> dict:
+    """Create a refund (minor units). notes.refundId carries our id so the refund webhook can be matched."""
+    pid = _payment_of_link(cfg, link_id)
+    try: r = httpx.post(f"{BASE}/payments/{pid}/refund", json={"amount": amount, "speed": "normal", "receipt": refund_id[:40], "notes": {"refundId": refund_id}},
+                        auth=(cfg["keyId"], cfg["keySecret"]), timeout=TIMEOUT)
+    except httpx.HTTPError as e: raise ProviderError(f"Razorpay unreachable ({type(e).__name__})")
+    if r.status_code >= 300: raise ProviderError(f"Razorpay refused the refund — {err_text(r)}")
+    j = r.json()
+    return {"ref": j.get("id"), "status": {"processed": "processed", "failed": "failed"}.get(j.get("status"), "processing")}
+
+def refund_status(cfg: dict, refund_ref: str) -> str:
+    try: r = httpx.get(f"{BASE}/refunds/{refund_ref}", auth=(cfg["keyId"], cfg["keySecret"]), timeout=TIMEOUT)
+    except httpx.HTTPError as e: raise ProviderError(f"Razorpay unreachable ({type(e).__name__})")
+    if r.status_code >= 300: raise ProviderError(f"Razorpay refund lookup failed — {err_text(r)}")
+    return {"processed": "processed", "failed": "failed"}.get(r.json().get("status"), "processing")
+
+def refund_event(event: dict) -> dict | None:
+    """refund.processed / refund.failed → {refundId (ours), ref, status}."""
+    if event.get("event") not in ("refund.processed", "refund.failed"): return None
+    ent = (((event.get("payload") or {}).get("refund") or {}).get("entity") or {})
+    rid = (ent.get("notes") or {}).get("refundId") or ent.get("receipt")
+    if not rid: return None
+    return {"refundId": rid, "ref": ent.get("id"), "status": "processed" if event["event"] == "refund.processed" else "failed"}
