@@ -495,3 +495,44 @@ code { overflow-wrap: anywhere; }
 /* maker credit (login footer + sidebar footer) */
 .madeby { margin: 18px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted, #8A8FA3); text-align: center; }
 .side-madeby { margin: 10px 12px 4px; text-align: left; font-size: 11px; }
+
+/* ===== v6 remodel (MASTER_v6 §3): same family as the app — deep navy primary, cool-grey canvas, white 20–24px
+   cards with soft shadow, pill buttons and segmented tabs, green for money. Colours/shape only; layout rules above stay. */
+:root {
+  --bg: #F3F4F8; --surface: #FFFFFF; --ink: #0E1838; --inkSoft: #69718C; --line: #E2E6F0; --muted: #69718C;
+  --accent: #1B2A7A; --accentSoft: #E6E9F5; --accentInk: #1B2A7A; --vivid: #E5488A; --money: #0E7A4F; --moneySoft: #E3F4EC;
+  --violet: var(--accent); --pink: var(--vivid); --lime: var(--vivid); --prism: linear-gradient(135deg, #1B2A7A, #3A3FB8);
+  --r1: 10px; --r2: 20px; --r3: 24px;
+}
+.side { background: #FFFFFF; border-right: 1px solid var(--line); }
+nav a { border-radius: 12px; }
+nav a.on { background: var(--accent); color: #fff; } nav a.on svg { color: #fff; }
+nav em { background: var(--vivid); }
+.top { background: rgba(243,244,248,.92); }
+.card { border-radius: var(--r2); border-color: var(--line); box-shadow: 0 1px 2px rgba(14,24,56,.03), 0 8px 24px -14px rgba(14,24,56,.12); }
+.btn { border-radius: 999px; font-weight: 600; }
+.btn.prism { background: var(--prism); border-color: transparent; box-shadow: 0 6px 16px -8px rgba(27,42,122,.55); }
+.btn.ghost { background: #fff; color: var(--ink); border-color: var(--line); }
+.pill { border-radius: 999px; }
+.pill.green, .pill.mint { background: var(--moneySoft); color: var(--money); }
+.pill.violet { background: var(--accentSoft); color: var(--accentInk); }
+.tabs { background: #E8EAF1; border-radius: 999px; padding: 4px; } .tabs button { border-radius: 999px; }
+.tabs button.on { background: #fff; color: var(--ink); box-shadow: 0 2px 6px rgba(14,24,56,.08); }
+.subnav a.on { background: var(--accent); color: #fff; } .subnav a.on svg { color: #fff; }
+select:focus, input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(27,42,122,.14); }
+select, input:not([type=range]), textarea { border-radius: 12px; }
+tbody tr:hover { background: #F7F8FB; }
+.money { color: var(--money); }
+
+/* ===== #96 accessibility pass: visible keyboard focus everywhere, reduced motion, readable muted text ===== */
+a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]:focus-visible, summary:focus-visible {
+  outline: 3px solid #E5488A; outline-offset: 2px; border-radius: 10px;
+}
+.btn:focus-visible { outline-offset: 3px; }
+.muted, .small.muted, .me small, .navh { color: #5C6480; }   /* ≥ 4.5:1 on white and on --bg */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+.skip-link { position: absolute; left: -9999px; top: 8px; z-index: 100; background: var(--accent); color: #fff; padding: 8px 14px; border-radius: 999px; }
+.skip-link:focus { left: 12px; }
+.login-form { flex-direction: column; }
+.login-art { background: linear-gradient(160deg, #1B2A7A 0%, #111A55 55%, #0E1838 100%); }
+.login-art .eyebrow { color: #F7A8C9; }
