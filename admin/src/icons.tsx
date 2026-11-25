@@ -58,6 +58,7 @@ const P: Record<string, string> = {
   recon: 'M4 7h11M4 12h7M4 17h5M14 15l3 3 5-6',
   analytics: 'M3 20h18M6 16v-4M10.5 16V8M15 16v-6M19.5 16V5',
   copyright: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15 9.5a4 4 0 1 0 0 5',
+  stickers: 'M5 4h14v9l-7 7H5zM12 20v-7h7M9 9h.01M14 9h.01',
   render: 'M4 5h16v14H4zM10 9l5 3-5 3zM4 9h2M4 15h2M18 9h2M18 15h2',
   money: 'M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 9v.01M18 15v.01',
   plans: 'M4 8l8-5 8 5v8l-8 5-8-5zM4 8l8 5 8-5M12 13v8',

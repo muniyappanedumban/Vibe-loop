@@ -24,7 +24,7 @@ export const PAGES = [
   ['realtime', 'Realtime Monitor'], ['render', 'Render Queue'], ['calls', 'Call Log'], ['push', 'Push Center'], ['e2ee', 'E2EE & Keys'],
   ['cashflow', 'Cash Flow'], ['refunds', 'Refund Desk'], ['recon', 'Reconcile'], ['money', 'Money switches'], ['plans', 'Backstage Pass'], ['countries', 'Country pricing'], ['boosts', 'Boosts'], ['stash', 'Stash'], ['plugs', 'Plugs'],
   ['promos', 'Promos'], ['uploads', 'Uploads'],
-  ['pages', 'Page Studio'], ['blog', 'The Loopdown / Fresh Wire'], ['reviews', 'Reviews Desk'], ['speakup', 'Speak Up Desk'], ['copyright', 'Copyright Desk'],
+  ['pages', 'Page Studio'], ['blog', 'The Loopdown / Fresh Wire'], ['reviews', 'Reviews Desk'], ['speakup', 'Speak Up Desk'], ['copyright', 'Copyright Desk'], ['stickers', 'Sticker Watch'],
   ['settings', 'Control Room'], ['emoji', 'VibeMoji Vault'], ['features', "What's In"], ['search', 'Seek'], ['learn', 'Level Up'],
 ] as const;
 /** Permission each admin page needs (read). Pages not listed are open to every staff role. Mirrors the server's perm() checks. */
@@ -34,7 +34,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {
   announcements: 'content.read', roles: 'roles.read', navigation: 'config.read', themes: 'config.read', userapp: 'config.read', switches: 'config.read',
   screens: 'config.read', limits: 'config.read', zones: 'config.read', slabs: 'config.read', languages: 'config.read', preview: 'config.read',
   otp: 'security.read', identity: 'security.read', chat: 'security.read', realtime: 'ops.read', render: 'ops.read', calls: 'ops.read', push: 'ops.read', e2ee: 'security.read',
-  cashflow: 'finance.read', refunds: 'finance.read', recon: 'finance.read', analytics: 'analytics.read', copyright: 'moderation.read', money: 'finance.read', plans: 'finance.read', countries: 'finance.read', boosts: 'finance.read', stash: 'finance.read', plugs: 'config.read',
+  cashflow: 'finance.read', refunds: 'finance.read', recon: 'finance.read', analytics: 'analytics.read', copyright: 'moderation.read', stickers: 'moderation.read', money: 'finance.read', plans: 'finance.read', countries: 'finance.read', boosts: 'finance.read', stash: 'finance.read', plugs: 'config.read',
   promos: 'finance.read', uploads: 'ops.read', pages: 'content.read', blog: 'content.read', reviews: 'support.read', speakup: 'support.read',
   settings: 'config.read', emoji: 'config.read', search: 'users.read', health: 'ops.read', costs: 'finance.read',
 };
@@ -2087,6 +2087,48 @@ function AnalyticsPage() {
   </>;
 }
 
+/* ===================== Sticker Watch (Blink sticker moderation) ===================== */
+type AdminSticker = { id: string; kind: string; config: Record<string, any>; status: 'active' | 'hidden' | 'removed'; moderatedBy: string | null; moderatedAt: number | null; note: string | null; at: number;
+  responses: number; reports: number; blink: { id: string; text: string; at: number; expiresAt: number | null; close: boolean } | null; author: { id: string; handle: string; name: string } | null };
+type StickerResp = { userId: string; handle: string; value: Record<string, any>; at: number };
+const STICKER_KINDS = ['', 'quiz', 'slider', 'question', 'countdown', 'link'];
+const stickerSummary = (s: AdminSticker) => { const c = s.config ?? {};
+  if (s.kind === 'quiz') return `${c.prompt || 'Quiz'} — ${(c.options ?? []).map((o: string, i: number) => (i === c.correct ? `✓ ${o}` : o)).join(' / ')}`;
+  if (s.kind === 'slider') return `${c.emoji ?? ''} ${c.prompt || 'Slider'}`;
+  if (s.kind === 'link') return `${c.label || 'Link'} → ${c.url ?? ''}`;
+  if (s.kind === 'countdown') return `${c.prompt || 'Countdown'}${c.endsAt ? ' · ends ' + when(c.endsAt) : ''}`;
+  return String(c.prompt ?? c.question ?? c.label ?? c.emoji ?? JSON.stringify(c)).slice(0, 140); };
+const respText = (v: Record<string, any>) => v.text ?? (v.option != null ? `option ${v.option}` : v.value != null ? `value ${v.value}` : v.remind ? 'set a reminder' : v.tap ? 'tapped' : JSON.stringify(v));
+function StickersPage() {
+  const [kind, setKind] = useState(''); const [status, setStatus] = useState('active'); const [reported, setReported] = useState(true); const [page, setPage] = useState(0);
+  const qs = new URLSearchParams({ limit: '50', offset: String(page * 50) }); if (kind) qs.set('kind', kind); if (status) qs.set('status', status); if (reported) qs.set('reported', 'true');
+  const r = useApi<{ items: AdminSticker[]; total: number; limit: number; offset: number }>('/admin/stickers?' + qs);
+  const { run, busy } = useAct(); const [notes, setNotes] = useState<Record<string, string>>({});
+  const [open, setOpen] = useState<string | null>(null); const [resp, setResp] = useState<StickerResp[] | null>(null);
+  const act = (id: string, a: 'hide' | 'remove' | 'restore') => run(() => api(`/admin/stickers/${id}/${a}`, { method: 'POST', body: { note: notes[id] || undefined } }),
+    { hide: 'Sticker hidden', remove: 'Sticker removed', restore: 'Sticker restored' }[a], r.reload);
+  const showResp = (id: string) => { if (open === id) { setOpen(null); return; } setOpen(id); setResp(null); api<StickerResp[]>(`/admin/stickers/${id}/responses`).then(setResp).catch(() => setResp([])); };
+  return <Gate rs={[r]}>{() => { const d = r.data!; return <Card title={`${n0(d.total)} stickers`} extra={<div className="row">
+      <select value={kind} onChange={e => { setKind(e.target.value); setPage(0); }}>{STICKER_KINDS.map(k => <option key={k} value={k}>{k || 'All kinds'}</option>)}</select>
+      <select value={status} onChange={e => { setStatus(e.target.value); setPage(0); }}>{['active', 'hidden', 'removed', ''].map(k => <option key={k} value={k}>{k || 'Any status'}</option>)}</select>
+      <label className="row"><input type="checkbox" checked={reported} onChange={e => { setReported(e.target.checked); setPage(0); }} /> Reported only</label><LivePill /></div>}>
+    {d.items.length ? <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Sticker</th><th>Blink</th><th>Author</th><th className="num">Answers</th><th className="num">Reports</th><th>Status</th><th /></tr></thead><tbody>
+      {d.items.map(s => <Fragment key={s.id}><tr>
+        <td><Pill tone="gray">{s.kind}</Pill> <span>{stickerSummary(s)}</span><br /><small className="muted mono">{s.id} · {when(s.at)}</small></td>
+        <td>{s.blink ? <><span>{s.blink.text}</span>{s.blink.close && <Pill tone="amber">close</Pill>}<br /><small className="muted">{s.blink.expiresAt && s.blink.expiresAt < Date.now() ? 'expired' : 'live'}</small></> : <span className="muted">deleted</span>}</td>
+        <td>{s.author ? <><b>{s.author.name}</b><br /><small className="muted">{s.author.handle}</small></> : '—'}</td>
+        <td className="num"><button className="btn sm ghost" onClick={() => showResp(s.id)}>{n0(s.responses)}</button></td>
+        <td className="num">{s.reports ? <Pill tone={s.reports >= 3 ? 'bad' : 'amber'}>{s.reports}</Pill> : '0'}</td>
+        <td><St v={s.status} />{s.moderatedBy && <><br /><small className="muted">{s.moderatedBy}{s.note ? ` — ${s.note}` : ''}</small></>}</td>
+        <td className="r"><div className="row end"><input placeholder="Note (optional)" value={notes[s.id] ?? ''} onChange={e => setNotes({ ...notes, [s.id]: e.target.value })} />
+          {s.status === 'active' && <><button className="btn sm ghost" disabled={busy} onClick={() => act(s.id, 'hide')}>Hide</button><button className="btn sm danger" disabled={busy} onClick={() => act(s.id, 'remove')}>Remove</button></>}
+          {s.status !== 'active' && <button className="btn sm prism" disabled={busy} onClick={() => act(s.id, 'restore')}>Restore</button>}</div></td></tr>
+        {open === s.id && <tr><td colSpan={7}>{resp == null ? <span className="muted">Loading answers…</span> : resp.length ? <div>{resp.map((x, i) => <div key={i} className="frow"><b>{x.handle}</b><span className="grow">{respText(x.value)}</span><small className="muted">{when(x.at)}</small></div>)}</div> : <span className="muted">No answers.</span>}</td></tr>}
+      </Fragment>)}</tbody></table></div> : <p className="empty">No stickers match these filters.</p>}
+    {d.total > 50 && <div className="row end mt"><button className="btn sm ghost" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button><span className="muted">{page * 50 + 1}–{Math.min(d.total, (page + 1) * 50)} of {n0(d.total)}</span><button className="btn sm ghost" disabled={(page + 1) * 50 >= d.total} onClick={() => setPage(page + 1)}>Next</button></div>}
+  </Card>; }}</Gate>;
+}
+
 /* ===================== Copyright Desk ===================== */
 type CopyNotice = { id: string; postId: string; status: string; work: string; at: number; decidedAt: number | null; decisionNote: string; counterStatement: string | null; counteredAt: number | null;
   claimantName: string; claimantEmail: string; signature: string; filedBy: string; authorId: string; decidedBy: string | null; counterSignature: string | null; authorStrikes: number };
@@ -2325,7 +2367,7 @@ function Tabs<T extends string>({ v, set, opts }: { v: T; set: (t: T) => void; o
 }
 
 const VIEWS: Record<Slug, () => ReactNode> = { dashboard: Dashboard, users: Users, moderation: Moderation, payouts: Payouts, health: Health, costs: Costs, flags: Flags, audit: Audit, privacy: Privacy, abuse: Abuse, appeals: Appeals, scan: ScanQueue, incidents: Incidents, extras: Extras, revenue: Revenue, announcements: Announcements, roles: Roles, settings: SettingsPage, emoji: Emoji, features: Features, search: GlobalSearch,
-  navigation: NavigationPage, userapp: UserAppSettingsPage, switches: AllSwitchesPage, themes: ThemesPage, screens: ScreensPage, limits: LimitsPage, zones: ZonesPage, slabs: SlabsPage, languages: LanguagesPage, preview: PreviewPage, otp: OtpPage, identity: IdentityPage, chat: ChatPage, learn: LearnPage, realtime: RealtimePage, render: RenderPage, refunds: RefundsPage, recon: ReconPage, analytics: AnalyticsPage, copyright: CopyrightPage, calls: CallsPage, push: PushPage, e2ee: E2eePage,
+  navigation: NavigationPage, userapp: UserAppSettingsPage, switches: AllSwitchesPage, themes: ThemesPage, screens: ScreensPage, limits: LimitsPage, zones: ZonesPage, slabs: SlabsPage, languages: LanguagesPage, preview: PreviewPage, otp: OtpPage, identity: IdentityPage, chat: ChatPage, learn: LearnPage, realtime: RealtimePage, render: RenderPage, refunds: RefundsPage, recon: ReconPage, analytics: AnalyticsPage, copyright: CopyrightPage, stickers: StickersPage, calls: CallsPage, push: PushPage, e2ee: E2eePage,
   cashflow: CashFlowPage, money: MoneyPage, plans: PlansPage, countries: CountriesPage, boosts: BoostsPage, stash: StashPage, plugs: PlugsPage, promos: PromosPage, uploads: UploadsPage,
   pages: PagesPage, blog: BlogPage, reviews: ReviewsPage, speakup: SpeakUpPage };
 
