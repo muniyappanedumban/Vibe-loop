@@ -22,6 +22,8 @@ from . import models as M
 from .security import current_user
 
 router = APIRouter()
+from .routes_orbit import router as _orbit_router  # Orbit Map (friend location sharing) ships with Places
+router.include_router(_orbit_router)
 GOOGLE = "https://maps.googleapis.com/maps/api"
 TIMEOUT = 6
 _preview_cache: dict[tuple, bytes] = {}
@@ -116,6 +118,10 @@ def nearby(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-1
     _on(db, u)
     from .routes_feed import can_see, blocked_ids
     from .serial import posts_json
+    from .config_resolver import resolve
+    try: cap = float((resolve(db, u).get("limits") or {}).get("nearbyMaxKm", 25) or 25)
+    except (TypeError, ValueError): cap = 25.0
+    radiusKm = max(1.0, min(radiusKm, cap, 25.0))          # admin can lower the maximum (limits.nearbyMaxKm)
     la, ln = coarse(lat), coarse(lng); d = radiusKm / 111.0
     box = and_(M.Post.lat.between(la - d, la + d), M.Post.lng.between(ln - d * 1.5, ln + d * 1.5))
     hide = blocked_ids(db, u)

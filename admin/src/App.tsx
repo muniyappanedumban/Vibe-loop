@@ -12,6 +12,7 @@ import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSe
 import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import { BiPage } from './pages/BiPage';
 import { SoundsPage } from './pages/Sounds';
+import { LocationPage } from './pages/Location';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 
 /* Demo-only state (abuse rules / flagged accounts) — everything else comes from the API. */
@@ -20,7 +21,7 @@ const Ctx = createContext<{ s: State; dispatch: Dispatch<Action> }>(null!);
 export const PAGES = [
   ['dashboard', 'Mission Control'], ['users', 'Members'], ['moderation', 'Mod Queue'], ['payouts', 'Cashouts'],
   ['health', 'Vitals'], ['costs', 'Burn Rate'], ['flags', 'Switchboard'], ['audit', 'Paper Trail'],
-  ['privacy', 'Privacy Desk'], ['abuse', 'Spam Shield'], ['appeals', 'Appeals'], ['scan', 'Scan Queue'], ['incidents', 'Incidents'], ['extras', 'Extras'], ['revenue', 'Revenue Pulse'], ['analytics', 'Pulse Analytics'], ['bi', 'Business Intel'], ['sounds', 'Sound Library'], ['announcements', 'Megaphone'], ['roles', 'Role Matrix'],
+  ['privacy', 'Privacy Desk'], ['abuse', 'Spam Shield'], ['appeals', 'Appeals'], ['scan', 'Scan Queue'], ['incidents', 'Incidents'], ['extras', 'Extras'], ['revenue', 'Revenue Pulse'], ['analytics', 'Pulse Analytics'], ['bi', 'Business Intel'], ['sounds', 'Sound Library'], ['location', 'Maps & Location'], ['announcements', 'Megaphone'], ['roles', 'Role Matrix'],
   ['navigation', 'Nav Builder'], ['themes', 'Theme Studio'], ['userapp', 'User App Settings'], ['switches', 'All Switches'], ['screens', 'Screen Switches'], ['limits', 'Feature Dials'], ['zones', 'Zones'], ['slabs', 'Tiers'], ['languages', 'Lingo'], ['preview', 'Preview Room'],
   ['otp', 'Login Watch'], ['identity', 'ID Desk'], ['chat', 'Hush & Hoods'],
   ['realtime', 'Realtime Monitor'], ['render', 'Render Queue'], ['calls', 'Call Log'], ['push', 'Push Center'], ['e2ee', 'E2EE & Keys'],
@@ -36,7 +37,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {
   announcements: 'content.read', roles: 'roles.read', navigation: 'config.read', themes: 'config.read', userapp: 'config.read', switches: 'config.read',
   screens: 'config.read', limits: 'config.read', zones: 'config.read', slabs: 'config.read', languages: 'config.read', preview: 'config.read',
   otp: 'security.read', identity: 'security.read', chat: 'security.read', realtime: 'ops.read', render: 'ops.read', calls: 'ops.read', push: 'ops.read', e2ee: 'security.read',
-  finance: 'finance.read', cashflow: 'finance.read', refunds: 'finance.read', recon: 'finance.read', analytics: 'analytics.read', bi: 'analytics.read', sounds: 'content.read', copyright: 'moderation.read', stickers: 'moderation.read', money: 'finance.read', plans: 'finance.read', countries: 'finance.read', boosts: 'marketing.read', stash: 'finance.read', plugs: 'config.read',
+  finance: 'finance.read', cashflow: 'finance.read', refunds: 'finance.read', recon: 'finance.read', analytics: 'analytics.read', bi: 'analytics.read', sounds: 'content.read', location: 'privacy.read', copyright: 'moderation.read', stickers: 'moderation.read', money: 'finance.read', plans: 'finance.read', countries: 'finance.read', boosts: 'marketing.read', stash: 'finance.read', plugs: 'config.read',
   promos: 'marketing.read', uploads: 'ops.read', pages: 'content.read', blog: 'content.read', reviews: 'support.read', speakup: 'support.read',
   settings: 'config.read', emoji: 'config.read', search: 'users.read', health: 'ops.read', costs: 'finance.read',
 };
@@ -932,10 +933,10 @@ const FEATURE_KEYS = ['dswitch', 'swipeWorlds', 'chatBubble', 'post2chat', 'draf
   'chatCopy', 'quickPolish', 'phrasebook', 'smartChips', 'slashCommands', 'mysteryDrop', 'togetherTimer', 'placeDrop', 'partyChat', 'readAloud', 'chatExport', 'hopBack', 'hopShare', 'outbox', 'fileDrop', 'lenses', 'autoEdit', 'miniVote', 'pin3', 'saveStack', 'loveTrail', 'moodDrop', 'emojiSuggest',
   'realtime', 'readReceipts', 'typing', 'voiceNotes', 'calls', 'push', 'e2ee', 'snaps', 'storyViewers', 'followRequests', 'liveCamera', 'demoMode', 'chatMedia', 'moodMedia', 'hushSettings',
   'feedDial', 'moodRing', 'echoes', 'hiddenVault', 'showNotReady', 'blinkChains', 'canvasPosts', 'watchParty', 'personas', 'videoRender', 'callsV2', 'darkroom',
-  'searchV2', 'highlights', 'blinkStickers', 'wellbeing', 'copyrightFlow', 'commentsV2', 'notInterested', 'watchEvents', 'drafts', 'audioPosts', 'sounds', 'moodCircle', 'richReplies', 'hoodWatch'];
+  'searchV2', 'highlights', 'blinkStickers', 'wellbeing', 'copyrightFlow', 'commentsV2', 'notInterested', 'watchEvents', 'drafts', 'audioPosts', 'sounds', 'moodCircle', 'richReplies', 'hoodWatch', 'places', 'orbit'];
 const FEATURE_DESC: Record<string, string> = {
   moodCircle: 'Hush · Mood Circle (choose who sees a Mood, hide from, mute, report)', richReplies: 'Glow · Photo + VibeMoji comments', hoodWatch: 'Hush · Hood Watch (rules, join approvals, mod deletes, ban list)',
-  searchV2: 'Search v2 (typo-tolerant people, suggestions, history)', highlights: 'Blink archive + Highlights', blinkStickers: 'Blink stickers (quiz/slider/question/countdown/link)', wellbeing: 'Wellbeing (daily limit, breaks, bedtime, quiet mode)', copyrightFlow: 'Copyright reports + counter-notices', commentsV2: 'Comment edit + pin', notInterested: 'Not interested (feed)', watchEvents: 'View + watch-time tracking', drafts: 'Draft sync', audioPosts: 'Audio posts', sounds: 'Sound library',
+  searchV2: 'Search v2 (typo-tolerant people, suggestions, history)', highlights: 'Blink archive + Highlights', blinkStickers: 'Blink stickers (quiz/slider/question/countdown/link)', wellbeing: 'Wellbeing (daily limit, breaks, bedtime, quiet mode)', copyrightFlow: 'Copyright reports + counter-notices', commentsV2: 'Comment edit + pin', notInterested: 'Not interested (feed)', watchEvents: 'View + watch-time tracking', drafts: 'Draft sync', audioPosts: 'Audio posts', sounds: 'Sound library', places: 'Places: location search, map previews, Nearby', orbit: 'Orbit Map: friend location sharing (off until privacy sign-off)',
   feedDial: 'Glow · Feed Dial (users tune For You: Friends↔Discover, Calm↔Hype)', moodRing: 'Mood Ring (live Mood colours avatar rings)', echoes: 'Glow · Echo (10-second voice reactions on Drops)',
   hiddenVault: 'Hush · Hidden Vault (PIN-locked chats, decoy PIN)', blinkChains: 'Glow · Blink Chains (friends add frames to one group story)', canvasPosts: 'Glow · Canvas posts (audio + caption layers on a Drop)',
   watchParty: 'Hush · Watch-party (watch a Flick together in sync)', personas: 'Personas (public / Inner Circle / work faces)', videoRender: 'Glow · Video render worker (bake trim/speed, faststart, poster frames)', callsV2: 'Hush · Calls v2 (auto-reconnect on network drop, speaker/earpiece, in-call status)', darkroom: 'Glow · Darkroom (crop/rotate/flip, stickers, drawing on posts)', showNotReady: 'Show "not ready yet" notices (testers only)',
@@ -973,7 +974,7 @@ CFG_DEFAULTS.theme = {
 const lum = (h: string) => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
 const contrastRatio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 const HEX = /^#[0-9A-Fa-f]{6}$/;
-const LIMIT_DESC: Record<string, string> = { maxAccounts: 'Accounts per email', maxGroupSize: 'Members per group chat', statusHours: 'Vibe lifetime (hours)', editWindowMin: 'Message edit window (min)', undoWindowMin: 'Unsend window (min)', platformFee: 'Platform fee (fraction, 0.08 = 8%)' };
+const LIMIT_DESC: Record<string, string> = { maxAccounts: 'Accounts per email', maxGroupSize: 'Members per group chat', statusHours: 'Vibe lifetime (hours)', editWindowMin: 'Message edit window (min)', undoWindowMin: 'Unsend window (min)', nearbyMaxKm: 'Nearby max radius (km, ≤25)', orbitTtl1Min: 'Orbit timer option 1 (min, 0 = off)', orbitTtl2Min: 'Orbit timer option 2 (min, 0 = off)', orbitTtl3Min: 'Orbit timer option 3 (min, ≤1440)', orbitMaxViewers: 'Orbit friends per share', platformFee: 'Platform fee (fraction, 0.08 = 8%)' };
 const LANG_NAMES: Record<string, string> = { en: 'English', hi: 'Hindi', ta: 'Tamil', te: 'Telugu', kn: 'Kannada', ml: 'Malayalam', mr: 'Marathi', bn: 'Bengali', gu: 'Gujarati', pa: 'Punjabi', ur: 'Urdu', es: 'Spanish', fr: 'French' };
 const SAMPLE_COUNTRIES = ['IN', 'US', 'GB', 'AE', 'SG', 'CA', 'AU', 'DE', 'BR', 'NG', 'JP', 'LK'];
 
@@ -2425,7 +2426,7 @@ function Tabs<T extends string>({ v, set, opts }: { v: T; set: (t: T) => void; o
 }
 
 const VIEWS: Record<Slug, () => ReactNode> = { dashboard: Dashboard, users: Users, moderation: Moderation, payouts: Payouts, health: Health, costs: Costs, flags: Flags, audit: Audit, privacy: Privacy, abuse: Abuse, appeals: Appeals, scan: ScanQueue, incidents: Incidents, extras: Extras, revenue: Revenue, announcements: Announcements, roles: Roles, settings: SettingsPage, emoji: Emoji, features: Features, search: GlobalSearch,
-  navigation: NavigationPage, userapp: UserAppSettingsPage, switches: AllSwitchesPage, bi: BiPage, sounds: SoundsPage, themes: ThemesPage, screens: ScreensPage, limits: LimitsPage, zones: ZonesPage, slabs: SlabsPage, languages: LanguagesPage, preview: PreviewPage, otp: OtpPage, identity: IdentityPage, chat: ChatPage, learn: LearnPage, realtime: RealtimePage, finance: FinancePage, render: RenderPage, refunds: RefundsPage, recon: ReconPage, analytics: AnalyticsPage, copyright: CopyrightPage, stickers: StickersPage, calls: CallsPage, push: PushPage, e2ee: E2eePage,
+  navigation: NavigationPage, userapp: UserAppSettingsPage, switches: AllSwitchesPage, bi: BiPage, sounds: SoundsPage, location: LocationPage, themes: ThemesPage, screens: ScreensPage, limits: LimitsPage, zones: ZonesPage, slabs: SlabsPage, languages: LanguagesPage, preview: PreviewPage, otp: OtpPage, identity: IdentityPage, chat: ChatPage, learn: LearnPage, realtime: RealtimePage, finance: FinancePage, render: RenderPage, refunds: RefundsPage, recon: ReconPage, analytics: AnalyticsPage, copyright: CopyrightPage, stickers: StickersPage, calls: CallsPage, push: PushPage, e2ee: E2eePage,
   cashflow: CashFlowPage, money: MoneyPage, plans: PlansPage, countries: CountriesPage, boosts: BoostsPage, stash: StashPage, plugs: PlugsPage, promos: PromosPage, uploads: UploadsPage,
   pages: PagesPage, blog: BlogPage, reviews: ReviewsPage, speakup: SpeakUpPage };
 
