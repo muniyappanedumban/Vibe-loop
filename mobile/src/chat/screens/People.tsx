@@ -115,6 +115,7 @@ function StatusTile({ v, onPress }: { v: Status; onPress: () => void }) {
 export function StatusCompose({ navigation }: any) {
   const mediaOn = useFeature('moodMedia'); const statusH = useLimit('statusHours', 24); const [file, setFile] = useState<PickedMedia | null>(null);
   const pick = (src: 'gallery' | 'camera', allow: 'all' | 'images' | 'videos' = 'all') => pickMedia(src, allow).then(f => { if (f) { setFile(f); setKind(f.kind === 'video' ? 'video' : 'photo'); } }).catch(e => show(e.message, true));
+  const circleOn = useFeature('moodCircle'); const squad = useChat(s => s.friends); const [picker, setPicker] = useState<'only' | 'hide' | null>(null); useEffect(() => { if (picker && !squad.length && online()) chat.loadFriends().catch(() => {}); }, [picker]); const [pickedIds, setPickedIds] = useState<string[]>([]); const [hideIds, setHideIds] = useState<string[]>([]);
   const [kind, setKind] = useState<'text' | 'mood' | 'photo' | 'video'>('text'); const [text, setText] = useState(''); const [bg, setBg] = useState(BGS[0]); const [moji, setMoji] = useState(17); const [aud, setAud] = useState('friends'); const [cat, setCat] = useState('Chatty');
   const { toast, show } = useCToast();
   return (
@@ -138,8 +139,18 @@ export function StatusCompose({ navigation }: any) {
       </>)}
       </>)}
       <Text style={[ct.tiny, { marginBottom: 8 }]}>WHO CAN SEE IT</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>{[['close', 'Inner Circle', 'shield'], ['friends', 'Friends', 'friends'], ['public', 'Everyone', 'globe']].map(([k, l, i]) => <CChip key={k} label={l} icon={i as any} active={aud === k} onPress={() => setAud(k)} />)}</View>
-      <CBtn title="Share Mood" icon="send" onPress={() => { if (kind === 'text' && !text.trim()) return show('Write something first', true); const media = kind === 'photo' || kind === 'video'; if (media && !file) return show('Pick a photo or video first', true); chat.postStatus({ kind, text: text.trim(), moji: kind === 'mood' ? moji : undefined, bg, audience: aud }, media && file ? { uri: file.uri, name: file.name, mime: file.mime, size: file.size } : undefined).then(() => { show(`Mood shared for ${statusH}h`); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, true)); }} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{[['close', 'Inner Circle', 'shield'], ['friends', 'Friends', 'friends'], ['public', 'Everyone', 'globe'], ...(circleOn ? [['selected', `Only…${pickedIds.length ? ` (${pickedIds.length})` : ''}`, 'user']] : [])].map(([k, l, i]) => <CChip key={k} label={l} icon={i as any} active={aud === k} onPress={() => { setAud(k); if (k === 'selected') setPicker('only'); }} />)}
+        {circleOn ? <CChip label={`Hide from${hideIds.length ? ` (${hideIds.length})` : '…'}`} icon="eye" active={!!hideIds.length} onPress={() => setPicker('hide')} /> : null}</View>
+      {picker ? <CCard style={{ marginBottom: 12 }}>
+        <Text style={[ct.h3, { marginBottom: 6 }]}>{picker === 'only' ? 'Only these people see it' : 'Hide this Mood from'}</Text>
+        {squad.length ? squad.map(f => { const list = picker === 'only' ? pickedIds : hideIds; const on = list.includes(f.id); const set = picker === 'only' ? setPickedIds : setHideIds;
+          return <Pressable key={f.id} onPress={() => set(on ? list.filter(x => x !== f.id) : [...list, f.id])} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
+            <CAvatar name={f.name} h={f.hue ?? 190} size={32} /><Text style={[ct.h3, { flex: 1, fontSize: 15 }]} numberOfLines={1}>{f.name}</Text>
+            <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: on ? CC.teal : CC.line, backgroundColor: on ? CC.teal : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <ChatIcon name="check" size={14} color="#fff" /> : null}</View>
+          </Pressable>; }) : <Text style={ct.small}>Add friends to your Squad first.</Text>}
+        <CBtn small kind="ghost" title="Done" style={{ marginTop: 8 }} onPress={() => setPicker(null)} />
+      </CCard> : null}
+      <CBtn title="Share Mood" icon="send" onPress={() => { if (kind === 'text' && !text.trim()) return show('Write something first', true); const media = kind === 'photo' || kind === 'video'; if (media && !file) return show('Pick a photo or video first', true); (aud === 'selected' && !pickedIds.length ? Promise.reject(new Error('Pick at least one person')) : Promise.resolve()).then(() => chat.postStatus({ kind, text: text.trim(), moji: kind === 'mood' ? moji : undefined, bg, audience: aud, ...(aud === 'selected' ? { audienceIds: pickedIds } : {}), ...(hideIds.length ? { hideFrom: hideIds } : {}) }, media && file ? { uri: file.uri, name: file.name, mime: file.mime, size: file.size } : undefined)).then(() => { show(`Mood shared for ${statusH}h`); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, true)); }} />
     </CScreen>{toast}</View>
   );
 }
@@ -149,7 +160,7 @@ export function StatusView({ navigation, route }: any) {
   // Story-style playback: progress bar, hold anywhere to pause, auto-advance to this person's next Mood.
   const [pct, setPct] = useState(0); const [paused, setPaused] = useState(false); const [reacted, setReacted] = useState<number | null>(null);
   const [viewers, setViewers] = useState<{ count: number; reactions: number; items: any[] } | null>(null); const [showViewers, setShowViewers] = useState(false);
-  const isVideo = v?.media?.kind === 'video'; const mineV = !!v && typeof v.by === 'string';
+  const isVideo = v?.media?.kind === 'video'; const mineV = !!v && typeof v.by === 'string'; const circleOnV = useFeature('moodCircle');
   useEffect(() => { setPct(0); setReacted(null); if (!v) return;
     if (mineV) call<any>('GET', `/status/${v.id}/viewers`).then(setViewers).catch(() => {}); else call('POST', `/status/${v.id}/view`).catch(() => {}); }, [v?.id]);
   useEffect(() => { if (!v || paused || isVideo || showViewers || r) return; const t = setInterval(() => setPct(x => Math.min(1, x + 0.1 / 6)), 100); return () => clearInterval(t); }, [v?.id, paused, isVideo, showViewers, r]);
@@ -171,6 +182,10 @@ export function StatusView({ navigation, route }: any) {
           <ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>{viewers.count} viewed · {viewers.reactions} reacted</Text></Pressable> : null}
         {mine && showViewers && viewers ? <CCard style={{ marginBottom: 10 }}>{viewers.items.length ? viewers.items.map((x, i) => <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
           <CAvatar name={x.user.name} h={x.user.hue ?? 190} size={30} /><Text style={[ct.h3, { flex: 1, fontSize: 14 }]} numberOfLines={1}>{x.user.name}</Text>{x.moji ? <BubbleMoji id={x.moji} size={26} /> : null}<Text style={ct.small}>{when(x.at)}</Text></View>) : <Text style={ct.small}>No views yet.</Text>}</CCard> : null}
+        {!mine && circleOnV ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+          <CChip icon="mute" label={`Mute ${by.name.split(' ')[0]}'s Moods`} onPress={() => call('POST', `/me/mood-mutes/${(v.by as any).id}`).then(() => { show('Muted — unmute in Hush settings → Privacy'); setTimeout(() => navigation.goBack(), 700); }).catch(e => show(e.message, true))} />
+          <CChip icon="shield" label="Report" onPress={() => call('POST', '/reports', { target: `status:${v.id}`, reason: 'Reported Mood' }).then(() => show('Thanks — our team will review this Mood')).catch(e => show(e.message, true))} />
+        </View> : null}
         {!mine ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }}>{CHAT_REACTIONS.map(m => <Pressable key={m} onPress={() => react(m)} accessibilityLabel={`React ${m}`} style={{ padding: 4, borderRadius: 14, backgroundColor: reacted === m ? 'rgba(255,255,255,.3)' : 'transparent' }}><BubbleMoji id={m} size={34} /></Pressable>)}</View> : null}
         {mine ? <CBtn kind="ghost" title="Delete Mood" icon="close" onPress={() => chat.deleteStatus(v.id).then(() => navigation.goBack()).catch(e => show(e.message, true))} />
           : <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><CInput placeholder={`Reply privately to ${by.name.split(' ')[0]}`} value={r} onChangeText={setR} /></View><CBtn title="Send" icon="send" onPress={() => r.trim() && chat.replyStatus(v.id, r.trim()).then(() => { setR(''); show('Reply sent to chat'); }).catch(e => show(e.message, true))} /></View>}

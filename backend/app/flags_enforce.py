@@ -28,10 +28,11 @@ RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) fo
     (None, r"^/echoes/[^/]+$", "echoes"),
     (None, r"^/moods/rings$", "moodRing"),
     (None, r"^/me/feed-dial$", "feedDial"),
-    (None, r"^/me/earnings(/ledger)?$", "money"),               # Ledger L1 creator earnings (staff /admin/ledger never gated)
+    (None, r"^/me/earnings(/ledger)?$", "money"),
+    (None, r"^/me/mood-mutes(/[^/]+)?$", "moodCircle"),             # Mood Circle               # Ledger L1 creator earnings (staff /admin/ledger never gated)
 ]]
 NEW_FLAGS = ["searchV2", "highlights", "blinkStickers", "wellbeing", "copyrightFlow", "commentsV2",
-             "notInterested", "watchEvents", "drafts", "audioPosts", "sounds"]  # all default ON (see config_resolver.BASE)
+             "notInterested", "watchEvents", "drafts", "audioPosts", "sounds", "moodCircle", "richReplies"]  # all default ON (see config_resolver.BASE)
 
 
 def flag_for(method: str, path: str) -> str | None:

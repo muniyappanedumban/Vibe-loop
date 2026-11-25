@@ -453,13 +453,15 @@ def purge_moods(db: Session) -> int:
 def status_visible(db: Session, s: M.Status, me: M.User) -> bool:
     if s.user_id == me.id: return True
     if blocked_between(db, s.user_id, me.id): return False
+    if me.id in (s.hide_ids or []): return False                       # Mood Circle: hidden from me
+    if s.audience == "selected": return me.id in (s.audience_ids or [])
     if s.audience == "public": return True
     f = db.get(M.Friend, (s.user_id, me.id))
     return bool(f) and (s.audience == "friends" or (s.audience == "close" and f.close))
 
 def status_json(db: Session, s: M.Status, me: M.User) -> dict:
     return {"id": s.id, "by": me_id(s.user_id, me), "user": user_json(db.get(M.User, s.user_id)), "kind": s.kind, "text": s.text, "moji": s.moji,
-            "bg": s.bg, "audience": s.audience, "at": s.at, "expiresAt": s.at + mood_ttl(db, me), "media": status_media(db, s, me)}
+            "bg": s.bg, "audience": s.audience, "at": s.at, **({"audienceIds": s.audience_ids or [], "hideFrom": s.hide_ids or []} if s.user_id == me.id else {}), "expiresAt": s.at + mood_ttl(db, me), "media": status_media(db, s, me)}
 
 def status_media(db: Session, s: M.Status, me: M.User) -> dict | None:
     """Mood media is private: only viewers the audience allows get an expiring signed URL (same scheme as chat attachments)."""
@@ -478,7 +480,8 @@ class StatusMediaIn(BaseModel): url: str = Field(pattern=r"^/media/[A-Za-z0-9]+\
 class StatusIn(BaseModel):
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$")
     kind: Literal["text", "mood", "photo", "video"]; attachment: StatusMediaIn | None = None; text: str | None = Field(default=None, max_length=300); moji: int | None = Field(default=None, ge=0, le=10000)
-    bg: str | None = Field(default=None, max_length=20); audience: Literal["friends", "close", "public"] = "friends"
+    bg: str | None = Field(default=None, max_length=20); audience: Literal["friends", "close", "public", "selected"] = "friends"
+    audienceIds: list[str] = Field(default_factory=list, max_length=256); hideFrom: list[str] = Field(default_factory=list, max_length=256)  # Mood Circle
 @router.post("/status")
 def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Session = Depends(get_db)):
     if b.id and (ex := db.get(M.Status, b.id)):
@@ -499,7 +502,18 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
         vault_media(db, mf, u)  # private: served only via signed links handed to allowed viewers
         media = {"url": b.attachment.url, "kind": mf.kind, "mime": mf.mime, "size": mf.size, "durationSec": mf.duration_sec}
     elif b.attachment: raise HTTPException(400, "Only photo/video Moods carry an attachment")
-    s = M.Status(id=b.id or M.nid("st"), user_id=u.id, kind=b.kind, text=(b.text or "").strip(), moji=b.moji, bg=b.bg, audience=b.audience, media=media); db.add(s); db.commit()
+    aud_ids, hide_ids = None, None
+    if b.audience == "selected" or b.hideFrom:
+        from .realtime import feature
+        if not feature(db, u, "moodCircle"): raise HTTPException(403, "Choosing who sees a Mood is switched off")
+        friends = set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id)))
+        if b.audience == "selected":
+            aud_ids = list(dict.fromkeys(i for i in b.audienceIds if i != u.id))
+            if not aud_ids: raise HTTPException(400, "Pick at least one person")
+            if not set(aud_ids) <= friends: raise HTTPException(400, "You can only pick people in your Squad")
+        hide_ids = list(dict.fromkeys(i for i in b.hideFrom if i != u.id)) or None
+    s = M.Status(id=b.id or M.nid("st"), user_id=u.id, kind=b.kind, text=(b.text or "").strip(), moji=b.moji, bg=b.bg, audience=b.audience, media=media,
+                 audience_ids=aud_ids, hide_ids=hide_ids); db.add(s); db.commit()
     return status_json(db, s, u)
 
 @router.get("/status")
@@ -509,9 +523,11 @@ def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user)
     fr = {f.user_id: f.close for f in db.scalars(select(M.Friend).where(M.Friend.friend_id == u.id))}  # author → am I close
     blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block"))) | \
               set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == u.id, M.Edge.kind == "block")))
+    muted = set(db.scalars(select(M.MoodMute.muted_id).where(M.MoodMute.user_id == u.id)))
     def ok(s: M.Status) -> bool:
         if s.user_id == u.id: return True
-        if s.user_id in blocked: return False
+        if s.user_id in blocked or s.user_id in muted or u.id in (s.hide_ids or []): return False
+        if s.audience == "selected": return u.id in (s.audience_ids or [])
         return s.audience == "public" or (s.user_id in fr and (s.audience == "friends" or (s.audience == "close" and fr[s.user_id])))
     q = select(M.Status).where(M.Status.at > M.now_ms() - mood_ttl(db, u), or_(M.Status.audience == "public", M.Status.user_id.in_(set(fr) | {u.id})))
     rows = [s for s in db.scalars(q.order_by(M.Status.at.desc()).limit(limit * 3)) if ok(s)][:limit]

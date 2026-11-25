@@ -216,3 +216,22 @@ def put_dial(b: DialIn, u: M.User = Depends(current_user), db: Session = Depends
     _on(db, u, "feedDial")
     u.social = {**(u.social or {}), "feedDial": {"friends": round(b.friends, 2), "hype": round(b.hype, 2)}}; db.commit()
     return {"friends": round(b.friends, 2), "hype": round(b.hype, 2)}
+
+# ---------- Mood Circle: mute someone's Moods ----------
+@router.get("/me/mood-mutes")
+def mood_mutes(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    rows = db.scalars(select(M.MoodMute).where(M.MoodMute.user_id == u.id).order_by(M.MoodMute.at.desc())).all()
+    users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({r.muted_id for r in rows})))} if rows else {}
+    return [{"user": user_json(users[r.muted_id]), "at": r.at} for r in rows if r.muted_id in users]
+
+@router.post("/me/mood-mutes/{uid}")
+def mute_moods(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if uid == u.id or not db.get(M.User, uid[:40]): raise HTTPException(404, "Unknown user")
+    if not db.get(M.MoodMute, (u.id, uid)): db.add(M.MoodMute(user_id=u.id, muted_id=uid)); db.commit()
+    return {"ok": True}
+
+@router.delete("/me/mood-mutes/{uid}")
+def unmute_moods(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    row = db.get(M.MoodMute, (u.id, uid[:40]))
+    if row: db.delete(row); db.commit()
+    return {"ok": True}

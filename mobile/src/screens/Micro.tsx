@@ -1,6 +1,10 @@
 // Small Gen-Z features: Comments (paged, like, delete), Love Trail, Save Stack collections, Mood Drop, Share sheet.
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, Share, FlatList } from 'react-native';
+import { View, Text, Pressable, Share, FlatList, Image } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { uploadMedia } from '../lib/uploads';
+import { ReactionSheet } from '../components/ReactionSheet';
+import { useFeature } from '../lib/config';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Avatar, useToast, Tag } from '../components/UI';
 import { Icon } from '../components/Icon';
@@ -14,7 +18,7 @@ import { ago } from '../lib/util';
 import { VIBEMOJI } from '../lib/vibemoji';
 import { EchoPanel } from '../components/Signature';
 
-type Cm = { id: string; by: any; user?: any; text: string; at: number; likes: number; liked?: boolean; mine?: boolean; replyTo?: string | null; editedAt?: number | null; pinned?: boolean };
+type Cm = { id: string; by: any; user?: any; text: string; at: number; likes: number; liked?: boolean; mine?: boolean; replyTo?: string | null; editedAt?: number | null; pinned?: boolean; mediaUrl?: string | null; moji?: number | null };
 type Sort = 'old' | 'new' | 'top';
 // Comments v2 — threads (one level), reply, edit, author pin, sort Top / Newest / Oldest.
 export function Comments({ route }: any) {
@@ -24,24 +28,43 @@ export function Comments({ route }: any) {
   const load = async (more = false, so: Sort = sort) => { const r = await call<any>('GET', `/posts/${pid}/comments?sort=${so}${more && cursor ? `&cursor=${cursor}` : ''}`); setItems(x => (more ? [...x, ...r.items] : r.items)); setCursor(r.nextCursor ?? null); };
   useEffect(() => { if (online()) load().catch(e => show(e.message, 'err')); }, [pid]);
   const reset = () => { setTxt(''); setReplyTo(null); setEditing(null); };
+  // Rich Replies (features.richReplies): a photo or a VibeMoji as the reply, with or without text.
+  const richOn = useFeature('richReplies'); const [mojiOpen, setMojiOpen] = useState(false); const [busyPhoto, setBusyPhoto] = useState(false);
+  const sendRich = async (extra: { mediaUrl?: string; moji?: number }) => {
+    try { await call('POST', `/posts/${pid}/comments`, { id: 'cm_' + Date.now().toString(36), text: txt.trim() || undefined, replyTo: replyTo?.id, ...extra }); reset(); load(); }
+    catch (e: any) { show(e.message, 'err'); }
+  };
+  const pickPhoto = async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync(); if (!perm.granted) return show('Photo access is off — enable it in Settings', 'err');
+      const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 }); const a = !r.canceled ? r.assets[0] : null; if (!a) return;
+      setBusyPhoto(true); const up = await uploadMedia(a.uri, a.mimeType ?? 'image/jpeg', 'reply.jpg'); await sendRich({ mediaUrl: up.url });
+    } catch (e: any) { show(e.message, 'err'); } finally { setBusyPhoto(false); }
+  };
   const send = async (text: string) => {
     if (!text.trim()) return;
     try {
       if (editing) await call('PATCH', `/comments/${editing.id}`, { text });
-      else await call('POST', `/posts/${pid}/comments`, { id: 'cm_' + Date.now().toString(36), text, replyTo: replyTo ? (replyTo.replyTo ?? replyTo.id) : undefined });
+      else await call('POST', `/posts/${pid}/comments`, { id: 'cm_' + Date.now().toString(36), text, replyTo: replyTo?.id });
       reset(); load();
     } catch (e: any) { show(e.message, 'err'); }
   };
   const act = (fn: () => Promise<any>) => fn().then(() => load()).catch(e => show(e.message, 'err'));
   const roots = items.filter(c => !c.replyTo || !items.some(x => x.id === c.replyTo));
   const repliesOf = (id: string) => items.filter(c => c.replyTo === id);
+  const byId = (id?: string | null) => items.find(x => x.id === id);
+  // Threads nest three levels deep; deeper replies line up under the third level with a "replying to" label.
+  const tree = (c: Cm, depth: number): React.ReactNode => <View key={c.id} style={{ marginLeft: depth === 0 ? 0 : 22 }}>{one(c, depth > 0)}{repliesOf(c.id).map(r => tree(r, Math.min(depth + 1, 2)))}</View>;
   const one = (c: Cm, child = false) => { const u = c.user ?? (typeof c.by === 'string' ? creator(c.by) : c.by); const stk = parseSticker(c.text); return (
     <View key={c.id} style={{ flexDirection: 'row', gap: 10, marginBottom: 14, marginLeft: child ? 44 : 0 }}>
       <Avatar name={u?.name ?? '?'} hue={u?.hue ?? 200} size={child ? 28 : 34} uri={u?.avatar} />
       <View style={{ flex: 1 }}>
         {c.pinned ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 2 }}><Icon name="pin" size={12} color={C.violet} /><Text style={[T.tiny, { color: C.violet }]}>PINNED BY AUTHOR</Text></View> : null}
         <Text style={{ fontWeight: '700' }} numberOfLines={1}>{u?.handle ?? 'someone'} <Text style={T.small}>{ago(c.at)}{c.editedAt ? ' · edited' : ''}</Text></Text>
-        {stk ? <VibeMoji id={stk.id} size={44} /> : <Text style={{ marginTop: 2, lineHeight: 20 }}>{c.text}</Text>}
+        {child && byId(c.replyTo) ? <Text style={[T.small, { color: C.violet }]} numberOfLines={1}>↳ {(byId(c.replyTo)!.user ?? creator(byId(c.replyTo)!.by))?.handle ?? ''}</Text> : null}
+        {stk ? <VibeMoji id={stk.id} size={44} /> : c.text ? <Text style={{ marginTop: 2, lineHeight: 20 }}>{c.text}</Text> : null}
+        {c.moji ? <View style={{ marginTop: 4 }}><VibeMoji id={c.moji} size={56} /></View> : null}
+        {c.mediaUrl ? <Image source={{ uri: mediaUri(c.mediaUrl)! }} style={{ width: 180, height: 180, borderRadius: 14, marginTop: 6, backgroundColor: C.line }} accessibilityLabel="Photo reply" /> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 4 }}>
           <Pressable onPress={() => act(() => call('POST', `/comments/${c.id}/like`))} accessibilityLabel="Like comment"><Text style={[T.small, c.liked && { color: C.violet }]}>♥ {c.likes || ''}</Text></Pressable>
           <Pressable onPress={() => { setEditing(null); setReplyTo(c); }} accessibilityLabel="Reply"><Text style={T.small}>Reply</Text></Pressable>
@@ -56,7 +79,7 @@ export function Comments({ route }: any) {
       <Header title="Comments" sub="Be kind — Comment Guard is on" />
       <EchoPanel postId={pid} isAuthor={isAuthor} show={show} />
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{([['top', 'Top'], ['new', 'Newest'], ['old', 'Oldest']] as const).map(([k, l]) => <Chip key={k} label={l} active={sort === k} onPress={() => { setSort(k); load(false, k).catch(e => show(e.message, 'err')); }} />)}</View>
-      {roots.map(c => <View key={c.id}>{one(c)}{repliesOf(c.id).map(r => one(r, true))}</View>)}
+      {roots.map(c => tree(c, 0))}
       {cursor ? <Btn small kind="ghost" title="Load more" onPress={() => load(true)} /> : null}
       {!items.length ? <Text style={T.small}>No comments yet — start it.</Text> : null}
       {replyTo || editing ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.violetSoft, borderRadius: 12, padding: 10, marginTop: S.sm }}>
@@ -64,6 +87,11 @@ export function Comments({ route }: any) {
         <Text style={[T.small, { flex: 1, color: C.ink }]} numberOfLines={1}>{editing ? 'Editing your comment' : `Replying to ${(replyTo!.user ?? creator(replyTo!.by))?.handle ?? 'comment'}`}</Text>
         <Pressable onPress={reset} accessibilityLabel="Cancel"><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View> : null}
       <SuggestBar text={txt} kind="vibe" onPick={m => send(stickerToken('vibe', m))} />
+      {richOn && !editing ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
+        <Chip icon="image" label={busyPhoto ? 'Uploading…' : 'Photo'} onPress={busyPhoto ? undefined : pickPhoto} />
+        <Chip icon="smile" label="VibeMoji" onPress={() => setMojiOpen(true)} />
+      </View> : null}
+      <ReactionSheet kind="vibe" open={mojiOpen} onClose={() => setMojiOpen(false)} onPick={m => { setMojiOpen(false); sendRich({ moji: m }); }} />
       <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field placeholder={replyTo ? 'Write a reply…' : 'Add a comment…'} value={txt} onChangeText={setTxt} maxLength={1000} /></View><Btn small title={editing ? 'Save' : 'Post'} onPress={() => send(txt)} style={{ marginTop: 6 }} /></View>
     </Screen>{toast}</View>
   );
