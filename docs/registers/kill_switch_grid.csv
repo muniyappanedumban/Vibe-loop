@@ -1,0 +1,75 @@
+flag,default,server_enforced_paths,fallback_when_off
+ads,off,,403 for gated paths; UI hides entry points
+appLinks,on,,403 for gated paths; UI hides entry points
+audioPosts,on,,403 for gated paths; UI hides entry points
+blinkChains,on,,403 for gated paths; UI hides entry points
+blinkStickers,on,ANY ^/sparks/[^/]+/stickers$ ; ANY ^/stickers/[^/]+/(answer|responses)$,403 for gated paths; UI hides entry points
+blog,on,,403 for gated paths; UI hides entry points
+calls,on,,403 for gated paths; UI hides entry points
+callsV2,on,,403 for gated paths; UI hides entry points
+canvasPosts,on,,403 for gated paths; UI hides entry points
+chatBubble,on,,403 for gated paths; UI hides entry points
+chatLock,on,,403 for gated paths; UI hides entry points
+chatMedia,on,,403 for gated paths; UI hides entry points
+commentsV2,on,"PATCH ^/comments/[^/]+$ ; DELETE,POST ^/comments/[^/]+/pin$",403 for gated paths; UI hides entry points
+copyrightFlow,on,ANY ^/copyright/notices(/[^/]+/counter)?$ ; ANY ^/me/copyright$,403 for gated paths; UI hides entry points
+darkroom,on,,403 for gated paths; UI hides entry points
+demoMode,on,,403 for gated paths; UI hides entry points
+draftBridge,on,,403 for gated paths; UI hides entry points
+drafts,on,ANY ^/me/drafts(/[^/]+)?$,403 for gated paths; UI hides entry points
+dswitch,on,,403 for gated paths; UI hides entry points
+e2ee,on,,403 for gated paths; UI hides entry points
+echoes,on,ANY ^/posts/[^/]+/echoes$ ; ANY ^/echoes/[^/]+$,403 for gated paths; UI hides entry points
+fadeChat,on,,403 for gated paths; UI hides entry points
+feedDial,on,ANY ^/me/feed-dial$,403 for gated paths; UI hides entry points
+focusSwitch,on,,403 for gated paths; UI hides entry points
+followRequests,on,,403 for gated paths; UI hides entry points
+groupCalls,on,,403 for gated paths; UI hides entry points
+hiddenVault,on,,403 for gated paths; UI hides entry points
+highlights,on,ANY ^/me/blinks/archive$ ; ANY ^/me/highlights(/[^/]+)?$ ; ANY ^/users/[^/]+/highlights$,403 for gated paths; UI hides entry points
+hoodWatch,on,,403 for gated paths; UI hides entry points
+hushSettings,on,,403 for gated paths; UI hides entry points
+live,on,,403 for gated paths; UI hides entry points
+liveCamera,on,,403 for gated paths; UI hides entry points
+money,off,ANY ^/me/earnings(/ledger)?$,403 for gated paths; UI hides entry points
+moodCircle,on,ANY ^/me/mood-mutes(/[^/]+)?$,403 for gated paths; UI hides entry points
+moodMedia,on,,403 for gated paths; UI hides entry points
+moodRing,on,ANY ^/moods/rings$,403 for gated paths; UI hides entry points
+news,on,,403 for gated paths; UI hides entry points
+notInterested,on,,403 for gated paths; UI hides entry points
+orbit,off,POST ^/orbit/shares$ ; PUT ^/orbit/me/location$,403 for gated paths; UI hides entry points
+paidLoops,on,,403 for gated paths; UI hides entry points
+payouts,on,,403 for gated paths; UI hides entry points
+personas,on,,403 for gated paths; UI hides entry points
+places,on,ANY ^/places/(search|reverse|preview|nearby)$,403 for gated paths; UI hides entry points
+platformFees,off,,403 for gated paths; UI hides entry points
+polls,on,,403 for gated paths; UI hides entry points
+post2chat,on,,403 for gated paths; UI hides entry points
+productReviews,on,,403 for gated paths; UI hides entry points
+promos,on,,403 for gated paths; UI hides entry points
+push,on,,403 for gated paths; UI hides entry points
+readReceipts,on,,403 for gated paths; UI hides entry points
+realtime,on,,403 for gated paths; UI hides entry points
+reviews,on,,403 for gated paths; UI hides entry points
+richReplies,on,,403 for gated paths; UI hides entry points
+searchV2,on,ANY ^/search/(v2|suggest)$ ; ANY ^/me/search-history$,403 for gated paths; UI hides entry points
+sendLater,on,,403 for gated paths; UI hides entry points
+showNotReady,off,,403 for gated paths; UI hides entry points
+snaps,on,,403 for gated paths; UI hides entry points
+sounds,on,,403 for gated paths; UI hides entry points
+speakUp,on,,403 for gated paths; UI hides entry points
+statuses,on,,403 for gated paths; UI hides entry points
+store,off,,403 for gated paths; UI hides entry points
+storyViewers,on,,403 for gated paths; UI hides entry points
+subscriptions,off,,403 for gated paths; UI hides entry points
+swipeWorlds,on,,403 for gated paths; UI hides entry points
+tips,off,,403 for gated paths; UI hides entry points
+towns,on,,403 for gated paths; UI hides entry points
+typing,on,,403 for gated paths; UI hides entry points
+videoRender,on,,403 for gated paths; UI hides entry points
+viewOnce,on,,403 for gated paths; UI hides entry points
+voiceNotes,on,,403 for gated paths; UI hides entry points
+vouches,on,,403 for gated paths; UI hides entry points
+watchEvents,on,,403 for gated paths; UI hides entry points
+watchParty,on,,403 for gated paths; UI hides entry points
+wellbeing,on,ANY ^/me/wellbeing(/usage|/status)?$,403 for gated paths; UI hides entry points
