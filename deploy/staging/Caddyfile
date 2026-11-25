@@ -21,3 +21,9 @@
 		file_server
 	}
 }
+
+# Public website (landing/). Staging stays out of search engines (robots + noindex from VITE_DEPLOY_ENV=staging).
+{$WEB_HOST:www-staging.vibeloop.dendoadd.in} {
+	encode zstd gzip
+	reverse_proxy web:8080
+}
