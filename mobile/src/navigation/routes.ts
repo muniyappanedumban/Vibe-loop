@@ -232,6 +232,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'BlinkArchive', folder: '247-blink-archive' },
   { name: 'Highlights', folder: '248-highlights' },
   { name: 'Nearby', folder: '251-nearby' },
+  { name: 'Orbit', folder: '252-orbit-map' },
   { name: 'Copyright', folder: '249-copyright' },
   { name: 'CopyrightReport', folder: '250-copyright-report' },
 ];

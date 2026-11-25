@@ -103,6 +103,7 @@ WRITE_LIMITS = {
     "upload_init":    (60, 600, 3600),   # /uploads (resumable start) + /media
     "status":         (30, 300, 3600),
     "ping":           (60, 600, 3600),
+    "orbit_share":    (20, 200, 3600),   # Orbit Map share starts (each notifies friends)
 }
 
 def client_ip(req: Request) -> str:
