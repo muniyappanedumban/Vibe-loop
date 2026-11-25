@@ -613,3 +613,5 @@ from . import routes_analytics; app.include_router(routes_analytics.router)  # D
 from . import routes_highlights; app.include_router(routes_highlights.router)  # Blink archive + profile highlights
 from . import routes_search2; app.include_router(routes_search2.router)  # search v2: fuzzy people, hashtags, Loops/Hoods, suggest, history
 from . import routes_insights; app.include_router(routes_insights.router)  # creator analytics + privacy dashboard
+from . import routes_wellbeing; app.include_router(routes_wellbeing.router)  # wellbeing: limits, bedtime, quiet, usage
+from . import routes_copyright; app.include_router(routes_copyright.router)  # copyright notice-and-takedown
