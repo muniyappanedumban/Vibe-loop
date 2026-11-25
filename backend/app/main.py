@@ -199,7 +199,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         "assets": [{"id": a.id, "title": a.title, "kind": a.kind, "hue": a.hue, "synthetic": a.synthetic, "coreIdentity": a.core_identity, "versions": a.versions} for a in db.scalars(select(M.Asset).where(M.Asset.owner_id == u.id).limit(N))],
         "insights": [{"id": i.id, "text": i.text, "source": i.source, "corrected": i.corrected, "note": i.note} for i in db.scalars(select(M.Insight).where(M.Insight.owner_id == u.id).limit(N))],
         "published": [{"loopId": p.loop_id, "at": p.at, "visibility": p.visibility, "approver": p.approver, "tokenId": p.token_id} for p in pub],
-        "settings": u.settings or {},
+        "settings": public_settings(u.settings),
         "social": {
             "creators": [creator_json(o, fol.get(o.id, 0)) for o in others],
             "posts": posts_json(db, posts, u),
@@ -329,11 +329,18 @@ def read_notices(ids: list[str] | None = None, u: M.User = Depends(current_user)
     q = update(M.Notice).where(M.Notice.user_id == u.id, M.Notice.read == False)  # noqa: E712  — one UPDATE, scoped to the caller
     if ids is not None: q = q.where(M.Notice.id.in_([str(i)[:40] for i in ids]))
     db.execute(q.values(read=True)); db.commit(); return {"ok": True}
+# SEC-1: keys the SERVER keeps in users.settings (restrictions, suspension/appeal window, deletion state, 2FA
+# enrolment/replay guard, guardian consent). Clients may never write them through PUT /settings, and they are not
+# echoed back to clients.
+SERVER_SETTINGS = {"restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deletedAt", "deletedBy", "guardianConsent"}
+def server_owned(k: str) -> bool: return k in SERVER_SETTINGS or k.startswith("totp") or k.startswith("_")
+def public_settings(st: dict | None) -> dict: return {k: v for k, v in (st or {}).items() if not server_owned(k)}
 @app.put("/settings")
 def put_settings(s: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     small_dict(s, "settings")
+    s = {k: v for k, v in s.items() if not server_owned(k)}   # dropped, not rejected: older app builds echo the whole settings object back
     if "minPayout" in s and (not isinstance(s["minPayout"], (int, float)) or s["minPayout"] < 500): raise HTTPException(400, "minPayout must be a number ≥ 500")
-    u.settings = small_dict({**(u.settings or {}), **s}, "settings", 200, 65_536); audit(db, u.handle, "settings.change", ",".join(s)); db.commit(); return u.settings
+    u.settings = small_dict({**(u.settings or {}), **s}, "settings", 200, 65_536); audit(db, u.handle, "settings.change", ",".join(s)); db.commit(); return public_settings(u.settings)
 @app.put("/social-prefs")
 def put_social(s: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     small_dict(s, "social prefs")
