@@ -1,0 +1,109 @@
+/* VibeLoop web design tokens — "Loop" palette.
+   Every colour comes from the app's own theme (mobile/src/theme/tokens.ts, chat/theme): violet primary,
+   lavender, lime highlight, mint, amber and the Hush teal. No pink/orange gradients. */
+:root {
+  /* brand */
+  --vl-violet: #5b4cf5;
+  --vl-violet-2: #7c6cff;
+  --vl-violet-deep: #3d30e0;
+  --vl-lavender: #a99bff;
+  --vl-lime: #d4ff3f;
+  --vl-mint: #2bd9a8;
+  --vl-amber: #ffc23d;
+  --vl-glow: #2bd9a8;   /* Glow mint */
+  --vl-hush: #0f5f6e;   /* Hush teal */
+  --vl-prism: linear-gradient(125deg, #3d30e0 0%, #5b4cf5 50%, #7c6cff 100%);
+
+  /* semantic */
+  --c-success: #0a6448;
+  --c-warning: #7a4a0c;
+  --c-error: #e0344a;
+  --c-info: #3b6ef5;
+
+  /* light surfaces (default) */
+  --bg: #f6f5fb;
+  --bg-elev: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #efedf8;
+  --ink: #0d0b1a;
+  --ink-2: #2b2840;
+  --ink-soft: #5d5a72;
+  --line: #e3e0ef;
+  --line-strong: #cfcbe2;
+  --accent: var(--vl-violet);
+  --accent-ink: #ffffff;
+  --accent-soft: #ecebfe;
+  --focus: #5b4cf5;
+  --night: #0b0a14;     /* hero / dark bands are dark in both themes */
+  --night-2: #16142a;
+  --night-ink: #f4f2ff;
+  --night-soft: #b7b3d1;
+
+  /* type */
+  --font: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --fs-caption: 0.8125rem;
+  --fs-label: 0.875rem;
+  --fs-body: 1rem;
+  --fs-lead: clamp(1.0625rem, 0.98rem + 0.4vw, 1.25rem);
+  --fs-h3: clamp(1.125rem, 1.05rem + 0.35vw, 1.3rem);
+  --fs-h2: clamp(1.75rem, 1.35rem + 1.8vw, 2.75rem);
+  --fs-h1: clamp(2.25rem, 1.5rem + 3.6vw, 4.5rem);
+  --lh-tight: 1.06;
+  --lh-snug: 1.25;
+  --lh-body: 1.6;
+  --track-tight: -0.035em;
+
+  /* space (4px base) */
+  --s-1: 0.25rem; --s-2: 0.5rem; --s-3: 0.75rem; --s-4: 1rem; --s-5: 1.5rem;
+  --s-6: 2rem; --s-7: 3rem; --s-8: 4rem; --s-9: 6rem;
+  --section-y: clamp(3.5rem, 2.5rem + 4vw, 6.5rem);
+
+  /* layout */
+  --container: 72rem;
+  --container-narrow: 46rem;
+  --gutter: clamp(1rem, 0.6rem + 2vw, 2rem);
+  --header-h: 4rem;
+
+  /* shape & depth */
+  --r-sm: 10px; --r-md: 16px; --r-lg: 22px; --r-xl: 32px; --r-pill: 999px;
+  --shadow-sm: 0 1px 2px rgb(13 11 26 / 0.06), 0 1px 1px rgb(13 11 26 / 0.04);
+  --shadow-md: 0 10px 30px -12px rgb(39 26 110 / 0.22), 0 2px 6px rgb(13 11 26 / 0.05);
+  --shadow-lg: 0 40px 80px -30px rgb(39 26 110 / 0.45);
+  --ring: 0 0 0 3px var(--bg), 0 0 0 5px var(--focus);
+
+  /* motion */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-1: 120ms; --dur-2: 220ms; --dur-3: 420ms;
+
+  /* icons */
+  --icon-sm: 16px; --icon-md: 20px; --icon-lg: 28px;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #0b0a14;
+  --bg-elev: #13111f;
+  --surface: #161427;
+  --surface-2: #1d1a33;
+  --ink: #f4f2ff;
+  --ink-2: #dcd8f3;
+  --ink-soft: #a9a5c4;
+  --line: #29263f;
+  --line-strong: #3a3657;
+  --accent: #8a7dff;
+  --accent-ink: #0b0a14;
+  --accent-soft: #221f45;
+  --focus: #a99bff;
+  --c-success: #3fd6a4;
+  --c-warning: #f0b35a;
+  --c-error: #ff6b7d;
+  --c-info: #7aa0ff;
+  --shadow-md: 0 10px 30px -12px rgb(0 0 0 / 0.6);
+  --shadow-lg: 0 40px 80px -30px rgb(0 0 0 / 0.8);
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-1: 0ms; --dur-2: 0ms; --dur-3: 0ms; }
+}
