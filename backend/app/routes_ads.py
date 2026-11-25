@@ -13,7 +13,7 @@ from .routes_money import feature_on
 
 router = APIRouter()
 from .perms import perm
-STAFF = perm("finance")
+STAFF = perm("marketing")  # promos/Boosts are marketing; finance keeps read via marketing.read
 PLACES = ("feed", "explore", "chat_list")
 DEFAULT_SLABS = {"starter": {"enabled": False, "places": [], "frequency": 8}, "rising": {"enabled": True, "places": ["feed"], "frequency": 8},
                  "pro": {"enabled": False, "places": [], "frequency": 8}}

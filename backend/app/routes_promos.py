@@ -13,7 +13,7 @@ from . import config_resolver as R
 
 router = APIRouter()
 from .perms import perm
-STAFF = perm("finance")
+STAFF = perm("marketing")  # promos/Boosts are marketing; finance keeps read via marketing.read
 PLACEMENTS = ("home_banner", "feed", "chat_list", "splash", "explore")
 KINDS = ("banner", "card", "video", "image", "link", "post")
 LABEL = "From VibeLoop"
