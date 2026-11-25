@@ -55,9 +55,14 @@ def tags(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
     hide = blocked_ids(db, u)
     elem = func.lower(func.ltrim(func.jsonb_array_elements_text(cast(M.Post.tags, JSONB)), "#")).label("tag")
     sub = select(elem, M.Post.author_id).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public").subquery()  # noqa: E712
-    q2 = select(sub.c.tag, func.count()).where(sub.c.tag.like(f"%{t}%"), ~sub.c.tag.startswith("@"), sub.c.author_id.not_in(hide or {""})).group_by(sub.c.tag)
+    match = sub.c.tag.like(f"%{t}%")
+    fuzzy = has_trgm(db)
+    if fuzzy: match = or_(match, func.similarity(sub.c.tag, t) > SIM)  # "travle" → #travel
+    cols = [sub.c.tag, func.count()] + ([func.max(func.similarity(sub.c.tag, t))] if fuzzy else [])
+    q2 = select(*cols).where(match, ~sub.c.tag.startswith("@"), sub.c.author_id.not_in(hide or {""})).group_by(sub.c.tag)
     rows = db.execute(q2).all()
-    rows.sort(key=lambda r: (not r[0].startswith(t), -r[1], r[0]))
+    # exact prefix first, then substring, then closest typo match; ties by popularity
+    rows.sort(key=lambda r: (not r[0].startswith(t), t not in r[0], -(r[2] if fuzzy else 0), -r[1], r[0]))
     return [{"tag": f"#{r[0]}", "posts": r[1]} for r in rows[:limit]]
 
 
@@ -68,6 +73,18 @@ def tag_posts(db: Session, u: M.User, tag: str, limit: int) -> list[M.Post]:
                                             or_(func.lower(cast(M.Post.tags, Text)).like(f'%"{t}"%'), func.lower(cast(M.Post.tags, Text)).like(f'%"#{t}"%')))
                         .order_by(M.Post.at.desc()).limit(limit * 3)).all()
     return [p for p in cands if t in {tag_norm(x) for x in (p.tags or [])} and can_see(db, p, u)][:limit]
+
+
+def text_posts(db: Session, u: M.User, q: str, limit: int) -> list[M.Post]:
+    """Posts whose caption matches q (substring, or trigram-close when pg_trgm is on). Visibility via can_see()."""
+    hide = blocked_ids(db, u); body = func.lower(M.Post.text)
+    match = body.like(f"%{q}%"); order = [M.Post.at.desc()]
+    if has_trgm(db) and len(q) >= 4:
+        sim = func.word_similarity(q, body)  # best-matching word inside the caption, so typos in one word still hit
+        match = or_(match, sim > 0.5); order = [sim.desc(), M.Post.at.desc()]
+    cands = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.author_id.not_in(hide or {""}), match)  # noqa: E712
+                       .order_by(*order).limit(limit * 3)).all()
+    return [p for p in cands if can_see(db, p, u)][:limit]
 
 
 def loops(db: Session, q: str, limit: int) -> list[M.Loop]:
@@ -107,7 +124,11 @@ def search_v2(q: str = Query(..., min_length=1, max_length=60), type: Literal["a
     if type in ("all", "tags"): out["tags"] = tags(db, u, nq, limit)
     if type in ("all", "posts"):
         from .serial import posts_json
-        out["posts"] = posts_json(db, tag_posts(db, u, nq, limit), u)
+        found = tag_posts(db, u, nq, limit)
+        if not nq.startswith("#"):  # plain words also search captions (typo-tolerant), tagged posts first
+            seen = {p.id for p in found}
+            found += [p for p in text_posts(db, u, nq, limit) if p.id not in seen][:max(0, limit - len(found))]
+        out["posts"] = posts_json(db, found, u)
     if type in ("all", "loops"): out["loops"] = [{"id": l.id, "title": l.title, "template": l.template, "ownerId": l.owner_id} for l in loops(db, nq, limit)]
     if type in ("all", "hoods"): out["hoods"] = [{"id": t.id, "name": t.name, "about": t.about, "hue": t.hue, "open": t.open} for t in hoods(db, nq, limit)]
     if save: save_history(db, u, nq)
