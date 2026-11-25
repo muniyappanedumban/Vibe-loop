@@ -137,6 +137,7 @@ def test_production_config_guard():
     assert any("DEMO_OTP" in p for p in production_problems({**good, "DEMO_OTP": "1"}))
     assert any("DEMO_OTP" in p for p in production_problems({k: v for k, v in good.items() if k != "DEMO_OTP"}))
     assert any("CORS" in p for p in production_problems({**good, "CORS_ORIGINS": "*"}))
+    assert any("SANDBOX_MONEY" in p for p in production_problems({**good, "SANDBOX_MONEY": "1"}))
     assert any("different" in p for p in production_problems({**good, "APPROVAL_SECRET": "j" * 40}))
     assert any("32" in p for p in production_problems({**good, "JWT_SECRET": "short"}))
 

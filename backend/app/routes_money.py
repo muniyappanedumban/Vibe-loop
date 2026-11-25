@@ -61,10 +61,16 @@ def order_json(o: M.Order) -> dict:
 def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, provider: str, description: str, note: str = "") -> dict:
     """Creates the order + a real hosted payment link. 409 when the admin hasn't configured the provider."""
     cfg = get_config(db, provider)
-    if not cfg: raise HTTPException(409, NOT_CONFIGURED)
+    from . import sandbox
+    if not cfg and not sandbox.enabled(): raise HTTPException(409, NOT_CONFIGURED)
     o = M.Order(user_id=u.id, kind=kind, ref_id=ref_id, creator_id=creator_id, amount=amount, currency=currency, provider=provider,
-                test_mode=cfg.get("mode") != "live", note=note[:200])
+                test_mode=(cfg or {}).get("mode") != "live", note=note[:200])
     db.add(o); db.flush()
+    if not cfg:  # staging/dev sandbox: built-in checkout page, always test mode
+        link = sandbox.link(o.id); o.provider_ref, o.pay_url, o.test_mode = link["ref"], link["url"], True
+        audit(db, u.handle, "order.create", f"{o.id} {kind} {amount} {currency} via sandbox"); db.commit()
+        return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "provider": "sandbox", "testMode": True,
+                "message": "Opens the sandbox checkout (staging — no real money)."}
     try:
         if provider == "razorpay": link = razorpay.create_link(cfg, order_id=o.id, amount=amount, currency=currency, description=description, email=u.email, name=u.name)
         else: link = cashfree.create_link(cfg, order_id=o.id, amount=amount, currency=currency, description=description, email=u.email, name=u.name, phone=(u.profile or {}).get("phone"))

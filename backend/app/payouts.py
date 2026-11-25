@@ -143,7 +143,7 @@ def settle(db: Session, payout_id: str, status: str, ref: str | None, by: str, r
     audit(db, by, f"payout.{p.status}", f"{p.id} ref {ref or '-'} {reason}"[:300])
     return p
 
-class SendIn(BaseModel): provider: Literal["razorpayx", "cashfreePayouts"]
+class SendIn(BaseModel): provider: Literal["razorpayx", "cashfreePayouts", "sandbox"]
 
 @router.post("/admin/payouts/{pid}/send")
 def send_payout(pid: str, b: SendIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
@@ -156,9 +156,17 @@ def send_payout(pid: str, b: SendIn, a: M.User = Depends(FIN), db: Session = Dep
     if p.status != "approved": raise HTTPException(409, f"Only approved payouts can be sent (status: {p.status})")
     k = db.get(CreatorKyc, p.creator_id)
     if not k or k.status != "verified": raise HTTPException(409, "The creator's payout details (KYC) aren't verified")
-    cfg = get_config(db, b.provider)
-    if not cfg: raise HTTPException(409, f"{b.provider} isn't configured (Admin → Integrations)")
+    from . import sandbox
+    cfg = None if b.provider == "sandbox" else get_config(db, b.provider)
+    if b.provider == "sandbox" and not sandbox.enabled(): raise HTTPException(409, "The sandbox is only available on staging/dev")
+    if b.provider != "sandbox" and not cfg: raise HTTPException(409, f"{b.provider} isn't configured (Admin → Integrations) — use provider 'sandbox' on staging")
     if (g := MC.gate(db, a, "payout_paid", "payout.send", {"pid": pid, "provider": b.provider}, round(p.amount * 100), f"send payout {pid} (₹{p.amount:g}) via {b.provider}")): return g
+    if b.provider == "sandbox":
+        ref = sandbox.ref("UTR", p.id)
+        db.merge(PayoutTransfer(payout_id=p.id, provider="sandbox", ref=ref, status="processing", sent_by=a.handle)); p.status = "processing"
+        audit(db, a.handle, "payout.send", f"{p.id} via sandbox ref {ref}"); db.flush()
+        settle(db, p.id, "paid", ref, "sandbox"); db.commit()
+        return {"id": p.id, "status": p.status, "provider": "sandbox", "ref": ref, "sandbox": True}
     u = db.get(M.User, p.creator_id)
     bank = json.loads(C.decrypt(k.bank_enc)) if k.bank_enc else None
     try:
