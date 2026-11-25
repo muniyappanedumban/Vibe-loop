@@ -29,8 +29,8 @@ RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) fo
     (None, r"^/moods/rings$", "moodRing"),
     (None, r"^/me/feed-dial$", "feedDial"),
     (None, r"^/me/earnings(/ledger)?$", "money"),
-    (None, r"^/me/mood-mutes(/[^/]+)?$", "moodCircle"),             # Mood Circle               # Ledger L1 creator earnings (staff /admin/ledger never gated)
-    (None, r"^/me/drafts(/[^/]+)?$", "drafts"),                    # Draftbox               # Ledger L1 creator earnings (staff /admin/ledger never gated)
+    (None, r"^/me/mood-mutes(/[^/]+)?$", "moodCircle"),             # Mood Circle
+    (None, r"^/me/drafts(/[^/]+)?$", "drafts"),                    # Draftbox
 ]]
 NEW_FLAGS = ["searchV2", "highlights", "blinkStickers", "wellbeing", "copyrightFlow", "commentsV2",
              "notInterested", "watchEvents", "drafts", "audioPosts", "sounds", "moodCircle", "richReplies", "hoodWatch"]  # all default ON (see config_resolver.BASE)
