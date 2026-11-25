@@ -45,3 +45,9 @@ export async function uploadMedia(uri: string, mime: string, name: string, onPro
   return uploadResumable({ uri, name, mime, size }, {}, () => {}, onProgress);
 }
 export const isVideoUrl = (u?: string | null) => !!u && /\.(mp4|mov|webm|m4v)(\?|$)/i.test(u);
+
+/** Poster frame made by the server's render worker (null until the video Drop is rendered). */
+export const posterOf = (p: { media?: { poster?: string }[] | null; edit?: any }): string | null => {
+  const u = p.media?.[0]?.poster ?? p.edit?.poster; if (!u) return null;
+  const { useSession } = require('./api'); return u.startsWith('/') ? useSession.getState().apiUrl + u : u;
+};
