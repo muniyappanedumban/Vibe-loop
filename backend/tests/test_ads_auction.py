@@ -93,3 +93,25 @@ def test_preview_explains_the_auction(client, admin, riya):
     assert row["campaignId"] == cp["id"] and row["bidType"] == "cpv" and row["ecpm"] == round(50 * 0.3 * 1000)
     assert pv["winner"]["campaignId"] == cp["id"] and pv["winner"]["billing"] == "cpv"
     assert client.get("/admin/ads/auction/preview?userId=u5", headers=riya).status_code == 403
+
+
+def test_personalization_off_for_teens_and_opt_out(client, admin, riya):
+    setup(client, admin)
+    advertiser(client, admin, riya, "Interest brand")
+    cp = campaign(client, admin, riya, bid={"bidType": "cpm", "maxBid": 30000}, targeting={"interests": ["food"]})
+    db = SessionLocal()
+    adult = db.get(M.User, "u5"); adult.social = {**(adult.social or {}), "interests": ["food"]}
+    teen = db.get(M.User, "u6"); teen.social = {**(teen.social or {}), "interests": ["food"]}; teen.profile = {**(teen.profile or {}), "teen": True}
+    db.commit(); db.close()
+    a, t = login(client, "u5@demo.vibeloop.app"), login(client, "u6@demo.vibeloop.app")
+    assert client.get("/me/ad-preferences", headers=a).json()["personalized"] is True
+    assert client.get("/ads/slot?place=feed", headers=a).json()["ad"]["campaignId"] == cp["id"]
+    tp = client.get("/me/ad-preferences", headers=t).json()
+    assert tp["personalized"] is False and tp["canPersonalize"] is False
+    assert client.put("/me/ad-preferences", json={"personalized": True}, headers=t).status_code == 403
+    assert client.get("/ads/slot?place=feed", headers=t).json()["ad"] is None  # interest-targeted → never to teens
+    assert client.put("/me/ad-preferences", json={"personalized": False}, headers=a).json()["personalized"] is False
+    assert client.get("/ads/slot?place=feed", headers=a).json()["ad"] is None  # opted out → no interest targeting
+    db = SessionLocal(); u = db.get(M.User, "u5")
+    c = db.get(A.Campaign, cp["id"]); assert AU.quality(db, c, u, 0.01, AU.settings({})) == AU.quality(db, c, db.get(M.User, "u6"), 0.01, AU.settings({}))  # opted-out adult == teen: interests ignored
+    db.close()

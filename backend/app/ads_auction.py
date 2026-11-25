@@ -46,10 +46,16 @@ def rates(db: Session, cid: str, cfg: dict) -> tuple[float, float]:
     p_view = (counts.get("view", 0) + w * cfg["viewPrior"]) / (imp + w)
     return p_ctr, p_view
 
+def personalized(u: M.User) -> bool:
+    """Personalized ads: off for teens (always) and for anyone who switched it off in Ad preferences. Then ranking is
+    contextual only — placement, bid, floor, engagement and reports — never the viewer's interests."""
+    if (u.profile or {}).get("teen"): return False
+    return bool(((u.social or {}).get("adPrefs") or {}).get("personalized", True))
+
 def quality(db: Session, c, u: M.User, p_ctr: float, cfg: dict) -> float:
-    mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])}
+    mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])} if personalized(u) else set()
     wanted = {str(x).lower() for x in ((c.targeting or {}).get("interests") or [])}
-    relevance = 0.3 if mine & wanted else (0.15 if not wanted else 0.0)
+    relevance = (0.3 if mine & wanted else (0.15 if not wanted else 0.0)) if personalized(u) else 0.15  # contextual: same for everyone
     engagement = min(p_ctr / cfg["ctrPrior"], 3.0) / 3.0          # 0..1, prior-relative
     reports = db.scalar(select(func.count()).select_from(M.Report).where(M.Report.target == f"campaign:{c.id}")) or 0
     return max(0.2, min(2.0, 0.6 + relevance + 0.8 * engagement - 0.1 * reports))
