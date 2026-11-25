@@ -24,10 +24,10 @@ BASE = {
     "features": {k: True for k in ["dswitch", "swipeWorlds", "chatBubble", "post2chat", "draftBridge", "focusSwitch", "statuses", "towns", "viewOnce", "sendLater",
                                    "polls", "fadeChat", "chatLock", "payouts", "paidLoops", "live", "promos",
                                    "blog", "news", "appLinks", "reviews", "productReviews", "vouches", "speakUp",
-                                   "realtime", "readReceipts", "typing", "voiceNotes", "calls", "push", "e2ee", "snaps", "storyViewers", "followRequests", "liveCamera", "demoMode", "chatMedia", "moodMedia", "hushSettings"]} | {k: False for k in MONEY_FLAGS} | {"showNotReady": False, "feedDial": True, "moodRing": True, "echoes": True, "hiddenVault": True, "blinkChains": True, "canvasPosts": True, "watchParty": True, "personas": True, "videoRender": True, "callsV2": True, "moodCircle": True, "richReplies": True, "hoodWatch": True, "darkroom": True} | {k: True for k in ["searchV2", "highlights", "blinkStickers", "wellbeing", "copyrightFlow", "commentsV2", "notInterested", "watchEvents", "drafts", "audioPosts", "sounds", "places"]} | {"orbit": False},  # orbit: off until privacy/safety sign-off  # showNotReady: testers see "not ready yet" notices
+                                   "realtime", "readReceipts", "typing", "voiceNotes", "calls", "push", "e2ee", "snaps", "storyViewers", "followRequests", "liveCamera", "demoMode", "chatMedia", "moodMedia", "hushSettings"]} | {k: False for k in MONEY_FLAGS} | {"showNotReady": False, "feedDial": True, "moodRing": True, "echoes": True, "hiddenVault": True, "blinkChains": True, "canvasPosts": True, "watchParty": True, "personas": True, "videoRender": True, "callsV2": True, "moodCircle": True, "richReplies": True, "hoodWatch": True, "darkroom": True} | {k: True for k in ["searchV2", "highlights", "blinkStickers", "wellbeing", "copyrightFlow", "commentsV2", "notInterested", "watchEvents", "drafts", "audioPosts", "sounds", "places"]} | {"orbit": False, "groupCalls": True},  # orbit: off until privacy/safety sign-off  # showNotReady: testers see "not ready yet" notices
     # v3 money: everything off until the admin turns it on (Money settings mirrors into the base layer)
 
-    "limits": {"maxAccounts": 5, "maxGroupSize": 50, "statusHours": 24, "editWindowMin": 15, "undoWindowMin": 60, "soundMaxSec": 300, "noticeGroupWindowMin": 360, "nearbyMaxKm": 25, "orbitTtl1Min": 15, "orbitTtl2Min": 60, "orbitTtl3Min": 480, "orbitMaxViewers": 20},  # + user_app.SETTINGS (merged below)
+    "limits": {"maxAccounts": 5, "maxGroupSize": 50, "statusHours": 24, "editWindowMin": 15, "undoWindowMin": 60, "soundMaxSec": 300, "noticeGroupWindowMin": 360, "nearbyMaxKm": 25, "orbitTtl1Min": 15, "orbitTtl2Min": 60, "orbitTtl3Min": 480, "orbitMaxViewers": 20, "groupCallMax": 4},  # + user_app.SETTINGS (merged below)
     "fees": {"platformFee": 0.08},
     "languages": {"default": "en", "available": ["en", "hi", "ta", "te", "kn", "ml", "mr", "bn"], "strings": EN_STRINGS},
     "banner": None,
@@ -79,7 +79,7 @@ def expand_theme_layer(t):
     return out
 def _expand(layer):
     return {**layer, "theme": expand_theme_layer(layer["theme"])} if isinstance(layer, dict) and "theme" in layer else layer
-def theme_hash(theme): return hashlib.sha1(json.dumps({k: theme[k] for k in ("social", "chat")}, sort_keys=True).encode()).hexdigest()[:10]
+def theme_hash(theme): return hashlib.sha1(json.dumps({k: theme[k] for k in ("social", "chat")}, sort_keys=True).encode(), usedforsecurity=False).hexdigest()[:10]  # cache key, not security
 
 def validate_theme(theme) -> str | None:
     """Validates a (possibly partial) theme override; contrast is checked on the merged result elsewhere."""

@@ -1,0 +1,153 @@
+// Hush group calls (mesh WebRTC, up to limits.groupCallMax people). Signalling: call.group.* over /ws.
+// Rules: the person who JOINS sends an offer to everyone already in the call (no offer glare); ICE that arrives before
+// the remote description is queued. Route params: { convId, media, title } to start, or { callId, convId, media, title,
+// ring: true } from an incoming ring (shows Join / Not now first).
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, Pressable, Platform, StyleSheet, ScrollView } from 'react-native';
+import { CAvatar } from '../ui';
+import { ChatIcon } from '../ChatIcon';
+import { call, useSession } from '../../lib/api';
+import { onEvent, rtSend, useRealtime, connectRealtime } from '../../lib/realtime';
+import { feature } from '../../lib/config';
+
+const RTC: any = Platform.OS === 'web'
+  ? { RTCPeerConnection: (globalThis as any).RTCPeerConnection, RTCSessionDescription: (globalThis as any).RTCSessionDescription, RTCIceCandidate: (globalThis as any).RTCIceCandidate, mediaDevices: (globalThis as any).navigator?.mediaDevices }
+  : (() => { try { return require('react-native-webrtc'); } catch { return null; } })();
+const RTCView: any = Platform.OS === 'web' ? null : RTC?.RTCView;
+type P = { id: string; name: string; hue?: number; avatar?: string | null };
+type Peer = { pc: any; stream: any | null; ice: any[]; muted?: boolean; camOff?: boolean; conn: string };
+
+/** App-wide: a ring in one of my groups opens the join sheet. */
+export function startGroupCalls(nav: { navigate: (r: string, p?: any) => void; isReady: () => boolean }) {
+  onEvent('call.group.ring', ev => { if (feature('calls') && feature('groupCalls') && nav.isReady()) nav.navigate('GroupCall', { ...ev, ring: true }); });
+}
+
+export function GroupCall({ navigation, route }: any) {
+  const prm = route?.params ?? {}; const media: 'audio' | 'video' = prm.media === 'video' ? 'video' : 'audio';
+  const me = useSession.getState().activeId; const rt = useRealtime(s => s.status);
+  const [phase, setPhase] = useState<'ring' | 'joining' | 'in' | 'ended'>(prm.ring ? 'ring' : 'joining');
+  const [people, setPeople] = useState<P[]>([]); const [tick, setTick] = useState(0); const [err, setErr] = useState<string | null>(null);
+  const [muted, setMuted] = useState(false); const [camOff, setCamOff] = useState(false); const [secs, setSecs] = useState(0);
+  const callId = useRef<string | null>(prm.callId ?? null); const local = useRef<any>(null); const ice = useRef<any[]>([]);
+  const peers = useRef<Map<string, Peer>>(new Map()); const phaseRef = useRef(phase); phaseRef.current = phase;
+  const redraw = () => setTick(x => x + 1);
+
+  const getMedia = async () => {
+    if (local.current) return local.current;
+    if (!RTC?.RTCPeerConnection) throw new Error('Group calls need the VibeLoop app build with WebRTC');
+    const s = await RTC.mediaDevices.getUserMedia({ audio: true, video: media === 'video' ? { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15 } } : false });
+    local.current = s; redraw(); return s;
+  };
+  const peerFor = (id: string): Peer => {
+    let p = peers.current.get(id); if (p) return p;
+    const pc = new RTC.RTCPeerConnection({ iceServers: ice.current });
+    local.current?.getTracks().forEach((t: any) => pc.addTrack(t, local.current));
+    p = { pc, stream: null, ice: [], conn: 'new' }; peers.current.set(id, p);
+    pc.onicecandidate = (e: any) => e.candidate && rtSend({ type: 'call.group.signal', callId: callId.current, to: id, kind: 'ice', candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate });
+    pc.ontrack = (e: any) => { p!.stream = e.streams?.[0] ?? null; redraw(); };
+    pc.onconnectionstatechange = () => { p!.conn = pc.connectionState; redraw(); };
+    return p;
+  };
+  const drop = (id: string) => { const p = peers.current.get(id); try { p?.pc.close(); } catch {} peers.current.delete(id); redraw(); };
+  const flush = async (p: Peer) => { for (const c of p.ice.splice(0)) { try { await p.pc.addIceCandidate(new RTC.RTCIceCandidate(c)); } catch {} } };
+  const cleanup = () => { peers.current.forEach((_, id) => drop(id)); try { local.current?.getTracks().forEach((t: any) => t.stop()); } catch {} local.current = null; };
+  const leave = (send = true) => {
+    if (phaseRef.current === 'ended') return;
+    if (send && callId.current) rtSend({ type: 'call.group.leave', callId: callId.current });
+    cleanup(); setPhase('ended'); setTimeout(() => navigation.canGoBack() && navigation.goBack(), 700);
+  };
+  const go = async () => {
+    try {
+      if (rt !== 'live') { connectRealtime(); throw new Error('Calls need the live connection. Reconnecting, try again in a moment.'); }
+      ice.current = (await call<any>('GET', '/rtc/ice')).iceServers; await getMedia(); setPhase('joining');
+      rtSend(callId.current ? { type: 'call.group.join', callId: callId.current } : { type: 'call.group.start', convId: prm.convId, media });
+    } catch (e: any) { setErr(e?.message ?? 'Could not join the call'); }
+  };
+
+  useEffect(() => {
+    const mine = (ev: any) => !callId.current || ev.callId === callId.current;
+    const offs = [
+      onEvent('call.group.exists', ev => { callId.current = ev.callId; rtSend({ type: 'call.group.join', callId: ev.callId }); }),
+      onEvent('call.group.state', async ev => {
+        if (callId.current && ev.callId !== callId.current) return;
+        const first = !callId.current || phaseRef.current !== 'in'; callId.current = ev.callId; setPeople(ev.participants); setPhase('in');
+        if (!first) return;
+        for (const x of ev.participants as P[]) {                     // I joined → I offer to everyone already here
+          if (x.id === me || peers.current.has(x.id)) continue;
+          const p = peerFor(x.id); const o = await p.pc.createOffer({}); await p.pc.setLocalDescription(o);
+          rtSend({ type: 'call.group.signal', callId: callId.current, to: x.id, kind: 'offer', sdp: { type: o.type, sdp: o.sdp } });
+        }
+      }),
+      onEvent('call.group.joined', ev => { if (mine(ev)) setPeople(ps => ps.some(p => p.id === ev.user.id) ? ps : [...ps, ev.user]); }),
+      onEvent('call.group.left', ev => { if (!mine(ev) || ev.userId === me) return; drop(ev.userId); setPeople(ps => ps.filter(p => p.id !== ev.userId)); }),
+      onEvent('call.group.ended', ev => { if (mine(ev)) leave(false); }),
+      onEvent('call.group.status', ev => { if (!mine(ev)) return; const p = peers.current.get(ev.by); if (p) { Object.assign(p, ev.state); redraw(); } }),
+      onEvent('call.group.signal', async ev => {
+        if (!mine(ev)) return;
+        const p = peerFor(ev.from);
+        try {
+          if (ev.kind === 'offer') { await p.pc.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); await flush(p); const a = await p.pc.createAnswer(); await p.pc.setLocalDescription(a);
+            rtSend({ type: 'call.group.signal', callId: callId.current, to: ev.from, kind: 'answer', sdp: { type: a.type, sdp: a.sdp } }); }
+          else if (ev.kind === 'answer') { await p.pc.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); await flush(p); }
+          else if (ev.kind === 'ice') { if (p.pc.remoteDescription) await p.pc.addIceCandidate(new RTC.RTCIceCandidate(ev.candidate)); else p.ice.push(ev.candidate); }
+        } catch { /* a bad frame from one peer must not end the whole call */ }
+      }),
+      onEvent('error', ev => { if (String(ev.ref ?? '').startsWith('call.group.')) { setErr(ev.code === 'call_full' ? 'This call is full' : ev.message); if (['call.group.start', 'call.group.join'].includes(ev.ref)) cleanup(); } }),
+    ];
+    if (!prm.ring) go();
+    return () => { offs.forEach(f => f()); if (phaseRef.current !== 'ended' && callId.current) rtSend({ type: 'call.group.leave', callId: callId.current }); cleanup(); };
+  }, []);
+  useEffect(() => { if (phase !== 'in') return; const t = setInterval(() => setSecs(x => x + 1), 1000); return () => clearInterval(t); }, [phase]);
+
+  const tell = (st: any) => callId.current && rtSend({ type: 'call.group.status', callId: callId.current, state: st });
+  const toggleMute = () => { local.current?.getAudioTracks().forEach((t: any) => (t.enabled = muted)); tell({ muted: !muted }); setMuted(!muted); };
+  const toggleCam = () => { local.current?.getVideoTracks().forEach((t: any) => (t.enabled = camOff)); tell({ camOff: !camOff }); setCamOff(!camOff); };
+  const others = people.filter(p => p.id !== me);
+  const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  const Btn = ({ on, icon, label, onPress, bg }: { on?: boolean; icon: any; label: string; onPress: () => void; bg?: string }) => (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!on }}
+      style={[gs.btn, { backgroundColor: bg ?? (on ? '#fff' : 'rgba(255,255,255,.18)') }]}><ChatIcon name={icon} size={26} color={on && !bg ? '#0B1F24' : '#fff'} /></Pressable>);
+  void tick;
+  return (
+    <View style={{ flex: 1, backgroundColor: '#0B1F24', paddingTop: 56 }}>
+      <Text style={gs.title} numberOfLines={1}>{prm.title || 'Group call'}</Text>
+      <Text style={gs.sub} accessibilityLiveRegion="polite">
+        {media === 'video' ? 'Group Face Call' : 'Group Voice Call'} · {phase === 'ring' ? `${prm.from?.name ?? 'Someone'} is calling` : phase === 'joining' ? 'Joining…' : phase === 'ended' ? 'Call ended' : `${people.length} in call · ${clock}`}
+      </Text>
+      {err ? <Text style={gs.err}>{err}</Text> : null}
+      <ScrollView contentContainerStyle={gs.grid}>
+        {others.map(x => { const p = peers.current.get(x.id); const video = media === 'video' && p?.stream && RTCView && !p.camOff;
+          return <View key={x.id} style={gs.tile} accessible accessibilityLabel={`${x.name}${p?.muted ? ', muted' : ''}${p && p.conn !== 'connected' ? ', connecting' : ''}`}>
+            {video ? <RTCView streamURL={p!.stream.toURL()} style={StyleSheet.absoluteFill} objectFit="cover" /> : <CAvatar name={x.name} h={x.hue ?? 190} size={72} uri={x.avatar} />}
+            <Text style={gs.name} numberOfLines={1}>{x.name}{p?.muted ? ' · muted' : ''}</Text>
+            {p && p.conn !== 'connected' ? <Text style={gs.conn}>{p.conn === 'failed' ? "can't connect (network)" : 'connecting…'}</Text> : null}
+          </View>; })}
+        {phase === 'in' && !others.length ? <Text style={[gs.sub, { marginTop: 40 }]}>Waiting for others to join…</Text> : null}
+      </ScrollView>
+      {media === 'video' && local.current && RTCView && !camOff ? <RTCView streamURL={local.current.toURL()} style={gs.self} objectFit="cover" mirror /> : null}
+      {Platform.OS === 'web' && media === 'video' ? <Text style={[gs.sub, { fontSize: 12 }]}>Video tiles show in the mobile app</Text> : null}
+      <View style={gs.bar}>
+        {phase === 'ring' ? <>
+          <Btn icon="phone" label="Join call" onPress={go} bg="#1DB954" />
+          <Btn icon="close" label="Not now" onPress={() => navigation.goBack()} bg="#E5484D" />
+        </> : <>
+          <Btn on={muted} icon="mute" label={muted ? 'Unmute' : 'Mute'} onPress={toggleMute} />
+          {media === 'video' ? <Btn on={camOff} icon={camOff ? 'eye' : 'video'} label={camOff ? 'Turn camera on' : 'Turn camera off'} onPress={toggleCam} /> : null}
+          <Btn icon="close" label="Leave call" onPress={() => leave()} bg="#E5484D" />
+        </>}
+      </View>
+    </View>
+  );
+}
+const gs = StyleSheet.create({
+  title: { color: '#fff', fontSize: 22, fontWeight: '700', textAlign: 'center', paddingHorizontal: 20 },
+  sub: { color: 'rgba(255,255,255,.75)', fontWeight: '600', textAlign: 'center', marginTop: 4 },
+  err: { color: '#FFB4B4', fontWeight: '700', textAlign: 'center', marginTop: 8, paddingHorizontal: 24 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, padding: 16 },
+  tile: { width: '46%', aspectRatio: 0.8, borderRadius: 20, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' },
+  name: { position: 'absolute', bottom: 10, left: 10, right: 10, color: '#fff', fontWeight: '700', textAlign: 'center' },
+  conn: { position: 'absolute', top: 10, color: '#FFD580', fontSize: 12, fontWeight: '700' },
+  self: { position: 'absolute', right: 16, bottom: 140, width: 96, height: 136, borderRadius: 14, overflow: 'hidden' },
+  bar: { position: 'absolute', bottom: 48, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 22 },
+  btn: { width: 66, height: 66, borderRadius: 33, alignItems: 'center', justifyContent: 'center' },
+});
