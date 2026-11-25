@@ -18,6 +18,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'Profile', folder: '15-profile' },
   { name: 'Earnings', folder: '16-earnings' },
   { name: 'Payout', folder: '17-payout-request' },
+  { name: 'PayoutDetails', folder: '17b-payout-details' },
   { name: 'Notifications', folder: '18-notifications' },
   { name: 'Settings', folder: '19-settings' },
   { name: 'Explore', folder: '20-explore-feed' },
