@@ -1,0 +1,282 @@
+"""Subscription lifecycle: cancel at period end, resume, renewal, grace period, failed renewals, expiry, plan change,
+entitlements, and an event history per subscription.
+
+Payments are one-off provider payment links (no card mandates), so a renewal is a new order the subscriber pays:
+  active ──(renewal window opens)──> user pays POST /me/subscription/renew ──> renews_at extended by one period
+  active ──(renews_at passes unpaid)──> past_due (keeps access until grace_until) ──> expired
+  active + cancelAtPeriodEnd ──(renews_at passes)──> expired
+State moves happen in `advance()` — called lazily whenever the subscriber or staff look at a subscription, and in bulk
+by POST /admin/subscriptions/run (schedule it from cron/worker). Lifecycle settings live in KV money/subs."""
+import datetime as dt, logging, threading
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import String, Integer, BigInteger, Boolean, ForeignKey, select, text
+from sqlalchemy.orm import Mapped, mapped_column, Session
+from .db import Base, get_db, SessionLocal
+from . import models as M
+from .security import current_user, audit
+from .perms import perm
+
+router = APIRouter()
+log = logging.getLogger("vibeloop.subs")
+FIN = perm("finance")
+DAY = 86_400_000
+PERIOD_MS = {"month": 30 * DAY, "year": 365 * DAY, "week": 7 * DAY}
+SUB_DEFAULTS = {"graceDays": 3, "renewalNoticeDays": 3, "allowPlanChange": True, "advanceEverySec": 300}
+ADVANCE_LOCK = 0x5B5C0050  # pg advisory lock id: one worker advances subscriptions at a time
+
+
+class SubLifecycle(Base):
+    __tablename__ = "subscription_lifecycle"
+    sub_id: Mapped[str] = mapped_column(ForeignKey("subscriptions.id", ondelete="CASCADE"), primary_key=True)
+    cancel_at_period_end: Mapped[bool] = mapped_column(Boolean, default=False)
+    cancelled_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    grace_until: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    pending_plan_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    renewal_order_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    notified_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    failed_renewals: Mapped[int] = mapped_column(Integer, default=0)
+
+class SubEvent(Base):
+    __tablename__ = "subscription_events"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("sev"))
+    sub_id: Mapped[str] = mapped_column(String(40), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    detail: Mapped[str] = mapped_column(String(300), default="")
+    by: Mapped[str] = mapped_column(String(120), default="system")
+    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms, index=True)
+
+
+def sub_settings(db: Session) -> dict:
+    row = db.get(M.KV, ("money", "subs"))
+    return {**SUB_DEFAULTS, **((row.value if row else None) or {})}
+
+def life(db: Session, s: M.Subscription) -> SubLifecycle:
+    lc = db.get(SubLifecycle, s.id)
+    if not lc: lc = SubLifecycle(sub_id=s.id); db.add(lc); db.flush()
+    return lc
+
+def event(db: Session, s: M.Subscription, kind: str, detail: str = "", by: str = "system"):
+    db.add(SubEvent(sub_id=s.id, kind=kind, detail=detail[:300], by=by))
+
+def notify(db: Session, s: M.Subscription, title: str, body: str = ""):
+    db.add(M.Notice(user_id=s.user_id, kind="subscription", title=title, body=body[:500], route="Subscription"))
+
+def period_ms(db: Session, plan_id: str) -> int:
+    p = db.get(M.Plan, plan_id)
+    return PERIOD_MS.get((p.period if p else "month") or "month", 30 * DAY)
+
+def fmt(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).strftime("%d %b %Y")
+
+
+def advance(db: Session, s: M.Subscription, now: int | None = None) -> M.Subscription:
+    """Apply time-based transitions. Idempotent; safe to call on every read."""
+    now = now or M.now_ms(); cfg = sub_settings(db); lc = life(db, s)
+    if s.status == "active":
+        if now >= s.renews_at:
+            if lc.cancel_at_period_end:
+                s.status = "expired"; event(db, s, "expired", "cancelled at period end"); notify(db, s, "Your subscription has ended")
+            else:
+                s.status = "past_due"; lc.grace_until = s.renews_at + cfg["graceDays"] * DAY; lc.failed_renewals += 1
+                event(db, s, "past_due", f"renewal not paid; grace until {fmt(lc.grace_until)}")
+                notify(db, s, "Renewal payment needed", f"Pay by {fmt(lc.grace_until)} to keep your plan.")
+        elif not lc.cancel_at_period_end and now >= s.renews_at - cfg["renewalNoticeDays"] * DAY and not lc.notified_at:
+            lc.notified_at = now; event(db, s, "renewal_due", f"renews {fmt(s.renews_at)}")
+            notify(db, s, "Your plan renews soon", f"Renew before {fmt(s.renews_at)} to keep your perks.")
+    elif s.status == "past_due" and lc.grace_until and now >= lc.grace_until:
+        s.status = "expired"; event(db, s, "expired", "grace period ended without payment"); notify(db, s, "Your subscription has ended", "Renewal wasn't paid in time.")
+    db.flush()
+    return s
+
+def advance_all(db: Session) -> dict | None:
+    """Advance every open subscription. Safe with several API workers: a transaction-scoped advisory lock lets one
+    worker run at a time (others skip), and rows are taken FOR UPDATE SKIP LOCKED. Returns None when another worker runs."""
+    if not db.scalar(text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": ADVANCE_LOCK}): return None
+    subs = db.scalars(select(M.Subscription).where(M.Subscription.status.in_(("active", "past_due"))).with_for_update(skip_locked=True)).all()
+    before = {s.id: s.status for s in subs}
+    for s in subs: advance(db, s)
+    changed = {s.id: s.status for s in subs if s.status != before[s.id]}
+    db.commit()
+    return {"checked": len(subs), "changed": changed}
+
+def subs_loop(stop: threading.Event, every_sec: int | None = None):
+    """Background loop started from main.py lifespan. Interval: KV money/subs advanceEverySec (default 300 s)."""
+    while True:
+        wait = every_sec
+        if wait is None:
+            db = SessionLocal()
+            try: wait = int(sub_settings(db).get("advanceEverySec", 300))
+            except Exception: wait = 300  # noqa: BLE001
+            finally: db.close()
+        if stop.wait(max(30, wait)): return
+        db = SessionLocal()
+        try: advance_all(db)
+        except Exception: log.exception("subscription advance failed"); db.rollback()
+        finally: db.close()
+
+def on_renewal_paid(db: Session, o: M.Order) -> bool:
+    """Called from mark_paid for subscription orders. True when the order renewed an existing subscription."""
+    if not (o.note or "").startswith("renewal:"): return False
+    s = db.get(M.Subscription, o.note.split(":", 1)[1])
+    if not s: return False
+    lc = life(db, s)
+    paid = o.paid_at or M.now_ms()
+    # expired: a fresh period from payment; otherwise the period continues from the old renewal date (no free days in grace)
+    s.renews_at = (paid if s.status in ("expired", "cancelled") else s.renews_at) + period_ms(db, o.ref_id)
+    s.plan_id = o.ref_id; s.status = "active"; s.order_id = o.id
+    lc.grace_until = None; lc.renewal_order_id = None; lc.notified_at = None; lc.pending_plan_id = None
+    event(db, s, "renewed", f"order {o.id}, next renewal {fmt(s.renews_at)}")
+    notify(db, s, "Subscription renewed", f"Next renewal {fmt(s.renews_at)}.")
+    return True
+
+def current_sub(db: Session, uid: str) -> M.Subscription | None:
+    return db.scalar(select(M.Subscription).where(M.Subscription.user_id == uid, M.Subscription.status.in_(("active", "past_due")))
+                     .order_by(M.Subscription.at.desc()))
+
+def entitled(s: M.Subscription | None) -> bool:
+    return bool(s) and s.status in ("active", "past_due")  # past_due keeps access during grace
+
+def sub_json(db: Session, s: M.Subscription | None) -> dict | None:
+    if not s: return None
+    lc = life(db, s); p = db.get(M.Plan, s.plan_id); pend = db.get(M.Plan, lc.pending_plan_id) if lc.pending_plan_id else None
+    return {"id": s.id, "planId": s.plan_id, "planName": p.name if p else s.plan_id, "period": p.period if p else "month", "status": s.status,
+            "renewsAt": s.renews_at, "cancelAtPeriodEnd": lc.cancel_at_period_end, "graceUntil": lc.grace_until,
+            "pendingPlan": {"id": pend.id, "name": pend.name} if pend else None, "failedRenewals": lc.failed_renewals,
+            "renewalOrderId": lc.renewal_order_id, "entitlements": {"active": entitled(s), "perks": (p.perks if p else []) if entitled(s) else []}}
+
+
+# ---------------- subscriber ----------------
+@router.get("/me/subscription")
+def my_subscription(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    for s in db.scalars(select(M.Subscription).where(M.Subscription.user_id == u.id, M.Subscription.status.in_(("active", "past_due")))): advance(db, s)
+    s = current_sub(db, u.id); out = sub_json(db, s); db.commit()
+    return {"subscription": out, "history": [{"kind": e.kind, "detail": e.detail, "at": e.at} for e in db.scalars(
+        select(SubEvent).where(SubEvent.sub_id == s.id).order_by(SubEvent.at.desc()).limit(30))] if s else []}
+
+@router.get("/me/entitlements")
+def my_entitlements(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    s = current_sub(db, u.id)
+    if s: advance(db, s); db.commit()
+    s = current_sub(db, u.id); p = db.get(M.Plan, s.plan_id) if s else None
+    return {"plan": p.id if p and entitled(s) else None, "perks": (p.perks if p else []) if entitled(s) else [], "status": s.status if s else "none"}
+
+def _mine(db: Session, u: M.User) -> M.Subscription:
+    s = current_sub(db, u.id)
+    if not s: raise HTTPException(404, "No active subscription")
+    return advance(db, s)
+
+@router.post("/me/subscription/cancel")
+def cancel(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Cancel at the end of the paid period — access continues until renewsAt. No partial refunds here (see refunds policy)."""
+    s = _mine(db, u); lc = life(db, s)
+    if s.status == "past_due": s.status = "expired"; event(db, s, "cancelled", "cancelled while past due", u.handle)
+    else: lc.cancel_at_period_end = True; lc.cancelled_at = M.now_ms(); event(db, s, "cancel_scheduled", f"ends {fmt(s.renews_at)}", u.handle)
+    audit(db, u.handle, "subscription.cancel", s.id); db.commit(); return sub_json(db, s)
+
+@router.post("/me/subscription/resume")
+def resume(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    s = _mine(db, u); lc = life(db, s)
+    if not lc.cancel_at_period_end: raise HTTPException(409, "Subscription isn't scheduled to cancel")
+    lc.cancel_at_period_end = False; lc.cancelled_at = None; event(db, s, "resumed", "", u.handle); db.commit()
+    return sub_json(db, s)
+
+class ChangeIn(BaseModel): planId: str = Field(max_length=40)
+
+@router.post("/me/subscription/change")
+def change_plan(b: ChangeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Switch plans from the next renewal (upgrade or downgrade); the current period keeps its plan."""
+    if not sub_settings(db)["allowPlanChange"]: raise HTTPException(403, "Plan changes are turned off")
+    s = _mine(db, u); p = db.get(M.Plan, b.planId)
+    if not p or not p.active: raise HTTPException(404, "Plan not found")
+    if p.id == s.plan_id: raise HTTPException(409, "That's already your plan")
+    life(db, s).pending_plan_id = p.id; event(db, s, "plan_change", f"{s.plan_id} -> {p.id} at renewal", u.handle); db.commit()
+    return sub_json(db, s)
+
+class RenewIn(BaseModel): provider: Literal["razorpay", "cashfree"] = "razorpay"
+
+@router.post("/me/subscription/renew")
+def renew(b: RenewIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Create the renewal payment link (next period, or the pending plan). Allowed inside the renewal window or while past due."""
+    from .routes_money import gate, price_for, country_of, create_order
+    gate(db, u, "subscriptions")
+    s = _mine(db, u); lc = life(db, s); cfg = sub_settings(db)
+    if s.status == "active" and M.now_ms() < s.renews_at - cfg["renewalNoticeDays"] * DAY: raise HTTPException(409, f"Renewal opens {fmt(s.renews_at - cfg['renewalNoticeDays'] * DAY)}")
+    if lc.cancel_at_period_end: raise HTTPException(409, "Resume the subscription first")
+    if lc.renewal_order_id and (o := db.get(M.Order, lc.renewal_order_id)) and o.status == "created" and o.pay_url:
+        return {"orderId": o.id, "payUrl": o.pay_url, "status": o.status, "reused": True}
+    p = db.get(M.Plan, lc.pending_plan_id or s.plan_id)
+    if not p or not p.active: raise HTTPException(409, "This plan is no longer available — pick another plan")
+    pr = price_for(db, p.prices or {}, country_of(u))
+    if not pr: raise HTTPException(400, "This plan has no price for your country")
+    out = create_order(db, u, kind="subscription", ref_id=p.id, creator_id=None, amount=pr["amount"], currency=pr["currency"], provider=b.provider,
+                       description=f"{p.name} renewal", note=f"renewal:{s.id}")
+    lc = life(db, s); lc.renewal_order_id = out["orderId"]; event(db, s, "renewal_link", out["orderId"], u.handle); db.commit()
+    return out
+
+
+# ---------------- staff ----------------
+@router.get("/admin/subscriptions/settings")
+def get_sub_settings(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return sub_settings(db)
+
+@router.put("/admin/subscriptions/settings")
+def put_sub_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    s = sub_settings(db)
+    for k, v in b.items():
+        if k in ("graceDays", "renewalNoticeDays"):
+            if not isinstance(v, int) or not 0 <= v <= 30: raise HTTPException(400, f"{k} must be 0–30")
+        elif k == "advanceEverySec":
+            if not isinstance(v, int) or not 30 <= v <= 3600: raise HTTPException(400, "advanceEverySec must be 30–3600")
+        elif k == "allowPlanChange":
+            if not isinstance(v, bool): raise HTTPException(400, "allowPlanChange must be true/false")
+        else: raise HTTPException(400, f"Unknown setting: {k}")
+        s[k] = v
+    db.merge(M.KV(ns="money", key="subs", value=s)); audit(db, a.handle, "subscriptions.settings", str(s)); db.commit(); return s
+
+@router.post("/admin/subscriptions/run")
+def run_all(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """Manual run of the same advance the background loop does every advanceEverySec."""
+    r = advance_all(db)
+    if r is None: raise HTTPException(409, "Another worker is advancing subscriptions right now — try again in a moment")
+    audit(db, a.handle, "subscriptions.run", f"{r['checked']} checked, {len(r['changed'])} changed"); db.commit()
+    return r
+
+@router.get("/admin/subscriptions")
+def admin_list(status: Literal["active", "past_due", "expired", "cancelled"] | None = None, planId: str | None = None,
+               limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    q = select(M.Subscription).order_by(M.Subscription.at.desc()).offset(offset).limit(limit)
+    if status: q = q.where(M.Subscription.status == status)
+    if planId: q = q.where(M.Subscription.plan_id == planId)
+    rows = db.scalars(q).all(); users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([s.user_id for s in rows] or [""])))}
+    out = [{**sub_json(db, s), "userId": s.user_id, "handle": users[s.user_id].handle if s.user_id in users else ""} for s in rows]
+    db.commit(); return out
+
+@router.get("/admin/subscriptions/{sid}/events")
+def admin_events(sid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    return [{"kind": e.kind, "detail": e.detail, "by": e.by, "at": e.at} for e in db.scalars(select(SubEvent).where(SubEvent.sub_id == sid).order_by(SubEvent.at.desc()).limit(200))]
+
+class AdminActIn(BaseModel):
+    action: Literal["cancel_now", "extend", "reactivate"]
+    days: int = Field(default=0, ge=0, le=365)
+    reason: str = Field(min_length=3, max_length=200)
+
+@router.post("/admin/subscriptions/{sid}/action")
+def admin_action(sid: str, b: AdminActIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    s = db.get(M.Subscription, sid)
+    if not s: raise HTTPException(404, "Subscription not found")
+    lc = life(db, s)
+    if b.action == "cancel_now":
+        if s.status in ("expired", "cancelled"): raise HTTPException(409, f"Already {s.status}")
+        s.status = "cancelled"; notify(db, s, "Your subscription was cancelled", b.reason)
+    elif b.action == "extend":
+        if b.days < 1: raise HTTPException(400, "days must be at least 1")
+        base = max(s.renews_at, M.now_ms()) if s.status in ("expired", "past_due") else s.renews_at
+        s.renews_at = base + b.days * DAY; s.status = "active"; lc.grace_until = None
+        notify(db, s, f"Your plan was extended by {b.days} days", b.reason)
+    else:
+        if s.status not in ("expired", "cancelled"): raise HTTPException(409, "Only ended subscriptions can be reactivated")
+        if s.renews_at <= M.now_ms(): raise HTTPException(409, "Period already over — extend instead")
+        s.status = "active"
+    event(db, s, f"admin_{b.action}", f"{b.days}d {b.reason}" if b.action == "extend" else b.reason, a.handle)
+    audit(db, a.handle, f"subscription.{b.action}", f"{sid} {b.reason}"); db.commit()
+    return sub_json(db, s)

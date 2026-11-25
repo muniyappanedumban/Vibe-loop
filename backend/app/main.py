@@ -53,6 +53,8 @@ async def lifespan(_app):
     _thr.Thread(target=render_loop, args=(_stop,), daemon=True, name="render").start()  # FFmpeg video renders (jobs in kv ns=render)
     from .routes_schedule import schedule_loop
     _thr.Thread(target=schedule_loop, args=(_stop,), daemon=True, name="schedule").start()  # scheduled posts go live (every 30 s)
+    from .routes_subs import subs_loop
+    _thr.Thread(target=subs_loop, args=(_stop,), daemon=True, name="subs").start()  # renewals, grace, expiry (KV money/subs advanceEverySec)
     yield
     _stop.set()
     # Graceful shutdown (SIGTERM from gunicorn/k8s): the server has stopped accepting and drained in-flight requests by now.
@@ -630,6 +632,7 @@ def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depen
 from . import routes_schedule; app.include_router(routes_schedule.router)  # multi-photo + scheduled posts
 from . import routes_user_app; app.include_router(routes_user_app.router)  # User App Settings schema
 from . import routes_roles; app.include_router(routes_roles.router)  # granular admin roles (Role Matrix)
+from . import routes_subs; app.include_router(routes_subs.router)  # subscription lifecycle: cancel/resume/renew/grace/expiry/plan change
 from . import routes_books; app.include_router(routes_books.router)  # payout settlement, liability, statements, settlement reports
 from . import routes_recon; app.include_router(routes_recon.router)  # payments reconciliation + refunds
 from . import routes_analytics; app.include_router(routes_analytics.router)  # DAU/WAU/MAU, retention, funnel
