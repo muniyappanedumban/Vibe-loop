@@ -57,7 +57,7 @@ export function PlaylistPins() {
       <Btn icon="music" title={busy ? 'Pinning…' : 'Pin it'} disabled={busy || !f.url.trim() || !f.title.trim()}
         onPress={() => run(() => call('POST', '/addons/b11/pins', { url: f.url.trim(), title: f.title.trim(), artist: f.artist.trim(), note: f.note.trim(), mood: f.mood }).then(() => setF({ ...f, url: '', title: '', artist: '', note: '' })), 'Pinned')} />
     </Card>
-    <View style={{ flexDirection: 'row', gap: 6, marginTop: S.md }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.md }}>
       <Chip label="Fresh" active={tab === 'fresh'} onPress={() => setTab('fresh')} />
       <Chip label="Top this week" icon="trophy" active={tab === 'top'} onPress={() => setTab('top')} />
       <Chip label="My saved" icon="bookmark" active={tab === 'saved'} onPress={() => setTab('saved')} />

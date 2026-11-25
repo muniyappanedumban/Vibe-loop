@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, ScrollView, TextInput, StyleSheet, Platform } from 'react-native';
+import { View, Text, Pressable, ScrollView, TextInput, StyleSheet, Platform, KeyboardAvoidingView, Keyboard } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as DocumentPicker from 'expo-document-picker';
@@ -32,6 +33,7 @@ import { online } from '../../lib/api';
 import { useRealtime, typingIn } from '../../lib/realtime';
 import { watchConv } from '../useChat';
 import { useVoiceRecorder, VoicePlayer } from '../VoiceNote';
+import { useVault, useVaultIds } from '../vault';
 import { pickMedia, ChatMediaBubble, isMediaAtt, mediaKind, useMediaViewer } from '../media';
 import { useNetInfo } from '@react-native-community/netinfo';
 import { useHushPrefs, FONT_SCALE } from '../hushPrefs';
@@ -51,17 +53,18 @@ export function SignInNeeded({ navigation }: any) {
 const FOLDERS = [['all', 'All'], ['friends', 'Friends'], ['family', 'Family'], ['work', 'Work'], ['groups', 'Groups'], ['requests', 'Requests']] as const;
 export function ChatList({ navigation }: any) {
   const st = useChat(); const tr = useT(); const [f, setF] = useState<string>('all'); const prefs = useChatPrefs(); const [showArch, setShowArch] = useState(false);
+  const vaultIds = useVaultIds(); const vaultOn = useFeature('hiddenVault'); const [menu, setMenu] = useState<Conv | null>(null); const { toast: vToast, show: vShow } = useCToast();
   // one-time migration: chats archived locally (old useChatPrefs) move to the server-side archive
   useEffect(() => { if (!online() || !prefs.archived.length || !st.convs.length) return; const ids = prefs.archived.filter(id => st.convs.some(c => c.id === id && !c.archived)); useChatPrefs.setState({ archived: [] }); ids.forEach(id => chat.archive(id, true).catch(() => {})); }, [st.convs.length]);
   if (!online()) return <SignInNeeded navigation={navigation} />;
-  const archived = st.convs.filter(c => c.archived);
-  const list = st.convs.filter(c => (showArch ? !!c.archived : !c.archived) && (f === 'requests' ? c.request : !c.request) && (showArch || f === 'all' || f === 'requests' || c.folder === f || (f === 'groups' && c.group)))
+  const archived = st.convs.filter(c => c.archived && !vaultIds.includes(c.id));
+  const list = st.convs.filter(c => !vaultIds.includes(c.id)).filter(c => (showArch ? !!c.archived : !c.archived) && (f === 'requests' ? c.request : !c.request) && (showArch || f === 'all' || f === 'requests' || c.folder === f || (f === 'groups' && c.group)))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (b.last?.at ?? 0) - (a.last?.at ?? 0));
   const reqs = st.convs.filter(c => c.request).length;
   return (
     <View style={{ flex: 1 }}>
       <CScreen>
-        <CTop title={tr('nav.Chats', 'Hush')} right={<View style={{ flexDirection: 'row', gap: 8 }}><CIconBtn name="search" label="Find messages" onPress={() => navigation.navigate('ChatSearch')} /><CIconBtn name="star" label="Starred" onPress={() => navigation.navigate('Starred')} /></View>} />
+        <CTop title={tr('nav.Chats', 'Hush')} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} right={<View style={{ flexDirection: 'row', gap: 8 }}><CIconBtn name="search" label="Find messages" onPress={() => navigation.navigate('ChatSearch')} /><CIconBtn name="star" label="Starred" onPress={() => navigation.navigate('Starred')} /></View>} />
         {st.statuses.length ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }} style={{ marginBottom: 14 }}>
             {st.statuses.slice(0, 8).map(s => { const by = typeof s.by === 'string' ? { name: 'You', hue: 180 } : s.by; return (
@@ -76,10 +79,18 @@ export function ChatList({ navigation }: any) {
         <PromoSlot placement="chat_list" />
         {st.error ? <Text style={[ct.small, { color: CC.coral, marginBottom: 8 }]}>{st.error}</Text> : null}
         {archived.length || showArch ? <CCard onPress={() => setShowArch(!showArch)} style={{ marginBottom: 8, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}><ChatIcon name="folder" size={18} color={CC.teal} /><Text style={[ct.h3, { flex: 1 }]}>{showArch ? '← Back to chats' : `Archived (${archived.length})`}</Text></CCard> : null}
-        {list.map(c => <ConvRow key={c.id} c={c} marked={prefs.unread.includes(c.id)} onLong={() => chat.archive(c.id, !c.archived).catch(() => {})} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} />)}
+        {list.map(c => <ConvRow key={c.id} c={c} marked={prefs.unread.includes(c.id)} onLong={() => (vaultOn ? setMenu(c) : chat.archive(c.id, !c.archived).catch(() => {}))} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} />)}
         {!list.length ? <CCard style={{ alignItems: 'center', gap: 6 }}><BubbleMoji id={120} size={56} /><Text style={ct.h3}>{f === 'requests' ? 'No message requests' : 'No chats here yet'}</Text><Text style={ct.small}>Find friends by their exact @ID.</Text></CCard> : null}
         <LiveFooter />
       </CScreen>
+      {menu ? <View style={[s.sheet, { bottom: 110 }]}>
+        <Text style={[ct.h3, { marginBottom: 8 }]} numberOfLines={1}>{menu.title}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <CChip icon="folder" label={menu.archived ? 'Unarchive' : 'Archive'} onPress={() => { chat.archive(menu.id, !menu.archived).catch(() => {}); setMenu(null); }} />
+          <CChip icon="ghost" label="Move to Vault" onPress={() => { const id = menu.id; setMenu(null); useVault.getState().hide(id).then(() => vShow('Moved to your Hidden Vault')).catch(() => navigation.navigate('HushVault')); }} />
+          <CChip icon="close" label="Cancel" onPress={() => setMenu(null)} />
+        </View></View> : null}
+      {vToast}
       <Pressable onPress={() => navigation.navigate('NewChat')} style={s.fab} accessibilityRole="button" accessibilityLabel="New chat"><LinearGradient colors={AQUA as any} style={s.fabIn}><ChatIcon name="plus" size={26} color="#fff" /></LinearGradient></Pressable>
     </View>
   );
@@ -112,7 +123,7 @@ export function ChatRoom({ navigation, route }: any) {
   const [unlocked, setUnlocked] = useState(false); const [lib, setLib] = useState<Msg | null>(null); const [showQuick, setShowQuick] = useState(false); const prefs = useChatPrefs(); const [tr, setTr] = useState<{ text: string; out: string | null } | null>(null);
   const copyOn = useFlag('chatCopy'); const chipsOn = useFlag('smartChips'); const slashOn = useFlag('slashCommands'); const polishOn = useFlag('quickPolish'); const phraseOn = useFlag('phrasebook');
   useEffect(() => { if (id) prefs.toggleUnread(id, false); }, [id]); const [settings, setSettings] = useState(false); const [fwd, setFwd] = useState<Msg | null>(null);
-  const { toast, show } = useCToast(); const scroll = useRef<any>(null); const insTop = 50; const lockOn = useFeature('chatLock');
+  const { toast, show } = useCToast(); const scroll = useRef<any>(null); const ins = useSafeAreaInsets(); const insTop = ins.top + 8; const kbOpen = useKeyboardOpen(); const lockOn = useFeature('chatLock');
   const rt = useRealtime(s => s.status); const typers = useRealtime(s => s.typing[id]); const callsOn = useFlag('calls'); const voiceOn = useFlag('voiceNotes'); const snapsOn = useFlag('snaps'); const e2eeOn = useFlag('e2ee'); const mediaOn = useFlag('chatMedia'); const viewer = useMediaViewer();
   const callTypes = useDefaults()?.hush?.callTypes; const audioOk = !Array.isArray(callTypes) || callTypes.includes('audio'); const videoOk = !Array.isArray(callTypes) || callTypes.includes('video');
   const editMin = useLimit('editWindowMin', 15); const undoMin = useLimit('undoWindowMin', 60); const fileMB = Math.min(MAX_UPLOAD / 1048576, useLimit('fileMaxMB', MAX_UPLOAD / 1048576));
@@ -145,13 +156,14 @@ export function ChatRoom({ navigation, route }: any) {
   }); };
   const nameOf = (from: string) => (from === 'me' ? 'You' : c.members.find(m => m.id === from)?.name ?? 'Member');
   return (
-    <View style={{ flex: 1, backgroundColor: CC.bg }}>
+    // Android draws edge-to-edge, so the window no longer shrinks for the keyboard: the composer is pushed up by padding instead.
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: CC.bg }}>
       <View style={{ paddingTop: insTop, paddingHorizontal: 18, backgroundColor: CC.bg }}>
           <CHeader title={c.title} sub={typingNow ? 'typing…' : c.group ? `${c.members.length + 1} members` : c.request ? 'Message request' : c.members[0]?.lastSeen ? (Date.now() - c.members[0].lastSeen < 120_000 ? 'online' : `last seen ${when(c.members[0].lastSeen)}`) : c.fadeSec ? `Fade Chat · ${c.fadeSec / 3600}h` : 'last seen hidden'} right={<View style={{ flexDirection: 'row', gap: 6 }}>
             {callsOn && !c.group && !c.request ? <>{audioOk ? <CIconBtn name="phone" label="Voice call" onPress={() => navigation.navigate('Call', { peer: c.members[0], media: 'audio' })} /> : null}{videoOk ? <CIconBtn name="video" label="Video call" onPress={() => navigation.navigate('Call', { peer: c.members[0], media: 'video' })} /> : null}</> : null}
             <CIconBtn name="more" label="Chat settings" onPress={() => setSettings(!settings)} /></View>} />
       </View>
-      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 18, paddingBottom: 170 }}>
+      <ScrollView ref={scroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })} contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 18, paddingBottom: 24 }}>
         {settings ? <ConvSettings c={c} onDone={() => setSettings(false)} show={show} /> : null}
         {c.request ? (
           <CCard style={{ marginBottom: 12, borderColor: CC.sun }}>
@@ -193,7 +205,7 @@ export function ChatRoom({ navigation, route }: any) {
         <View style={s.sheet}><Text style={[ct.h3, { marginBottom: 8 }]}>Forward to…</Text>
           {st.convs.filter(x => x.id !== id && !x.request).slice(0, 6).map(x => <CRow key={x.id} icon="chats" title={x.title} onPress={() => { run(() => chat.forward(id, fwd.id, x.id), `Forwarded to ${x.title}`); setFwd(null); }} />)}
           <CBtn small kind="ghost" title="Cancel" onPress={() => setFwd(null)} /></View>) : null}
-      <View style={s.composerWrap}>
+      <View style={[s.composerWrap, { paddingBottom: kbOpen ? 8 : Math.max(ins.bottom, 10) + 4 }]}>
         {reply || editing ? <View style={s.replyBar}><ChatIcon name={editing ? 'edit' : 'reply'} size={16} color={CC.teal} /><Text style={[ct.small, { flex: 1 }]} numberOfLines={1}>{editing ? 'Editing message' : `Replying to ${nameOf(reply!.from)}: ${reply!.text}`}</Text><Pressable onPress={() => { setReply(null); setEditing(null); setTxt(''); }}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable></View> : null}
         {mode !== 'text' ? <View style={s.replyBar}><ChatIcon name={mode === 'poll' ? 'poll' : mode === 'later' ? 'clock' : 'eye'} size={16} color={CC.aqua} /><Text style={[ct.small, { flex: 1 }]}>{mode === 'poll' ? 'Quick Poll' : mode === 'later' ? 'Send Later · delivers in 1 hour' : 'View once · disappears after opening'}</Text><Pressable onPress={() => setMode('text')}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable></View> : null}
         {slashOn && txt.startsWith('/') ? <View style={s.attach}>{SLASH.filter(x => x.cmd.startsWith(txt.split(' ')[0])).map(x => <CChip key={x.cmd} label={x.hint} onPress={() => setTxt(x.cmd + ' ')} />)}</View> : null}
@@ -224,8 +236,17 @@ export function ChatRoom({ navigation, route }: any) {
         </View>
       </View>
       {toast}{viewer.viewer}
-    </View>
+    </KeyboardAvoidingView>
   );
+}
+function useKeyboardOpen() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const a = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setOpen(true));
+    const b = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setOpen(false));
+    return () => { a.remove(); b.remove(); };
+  }, []);
+  return open;
 }
 function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSnap, onMedia, fs = 1, hold, onLoadMedia }: any) {
   const msg: Msg = m;
@@ -351,15 +372,15 @@ export function NewChat({ navigation }: any) {
 }
 
 export function ShareToChat({ navigation, route }: any) {
-  const { type, id, title } = route?.params ?? {}; const st = useChat(); const [note, setNote] = useState(''); const { toast, show } = useCToast();
+  const { type, id, title, party } = route?.params ?? {}; const st = useChat(); const [note, setNote] = useState(''); const { toast, show } = useCToast();
   useEffect(() => { if (!st.ready) chat.loadAll().catch(() => {}); }, []);
   if (!online()) return <SignInNeeded navigation={navigation} />;
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CHeader title={type === 'loop' ? 'Draft Bridge' : 'Post2Chat'} sub={type === 'loop' ? 'Send an unpublished draft to a friend for feedback' : 'Share privately into a chat'} />
+      <CHeader title={party ? 'Watch-party' : type === 'loop' ? 'Draft Bridge' : 'Post2Chat'} sub={party ? 'Pick a chat — everyone there watches in sync' : type === 'loop' ? 'Send an unpublished draft to a friend for feedback' : 'Share privately into a chat'} />
       <CCard style={{ marginBottom: 12 }}><Text style={ct.tiny}>{type === 'loop' ? 'PRIVATE DRAFT' : 'POST'}</Text><Text style={[ct.h3, { marginTop: 4 }]}>{title ?? id}</Text></CCard>
       <CInput label="Add a note (optional)" value={note} onChangeText={setNote} placeholder={type === 'loop' ? 'Be honest — does the hook land?' : 'Thought of you'} />
-      {st.convs.filter(c => !c.request).map(c => <CRow key={c.id} icon={c.group ? 'friends' : 'chats'} title={c.title} sub={c.group ? 'Group' : c.members[0]?.handle} onPress={() => chat.share(c.id, type, id, note).then(() => { show(`Sent to ${c.title}`); setTimeout(() => navigation.goBack(), 700); }).catch(e => show(e.message, true))} />)}
+      {st.convs.filter(c => !c.request).map(c => <CRow key={c.id} icon={c.group ? 'friends' : 'chats'} title={c.title} sub={c.group ? 'Group' : c.members[0]?.handle} onPress={() => party ? chat.share(c.id, type, id, note || 'Join my watch-party 🎬').then(() => navigation.replace('WatchParty', { convId: c.id, postId: id })).catch(e => show(e.message, true)) : chat.share(c.id, type, id, note).then(() => { show(`Sent to ${c.title}`); setTimeout(() => navigation.goBack(), 700); }).catch(e => show(e.message, true))} />)}
     </CScreen>{toast}</View>
   );
 }
@@ -395,7 +416,7 @@ const s = StyleSheet.create({
   pollOpt: { height: 40, borderRadius: 12, backgroundColor: CC.surface, marginTop: 6, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, overflow: 'hidden', borderWidth: 1, borderColor: CC.line },
   pollFill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: CC.tealSoft },
   sheet: { position: 'absolute', left: 10, right: 10, bottom: 100, backgroundColor: CC.surface, borderRadius: 24, padding: 14, borderWidth: 1, borderColor: CC.line, zIndex: 60, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 18, elevation: 10 },
-  composerWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 10, paddingBottom: 22, paddingTop: 6, backgroundColor: CC.bg },
+  composerWrap: { paddingHorizontal: 10, paddingTop: 6, backgroundColor: CC.bg },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, backgroundColor: CC.surface, borderRadius: 22, padding: 6, borderWidth: 1, borderColor: CC.line },
   round: { width: 40, height: 40, borderRadius: 14, backgroundColor: CC.bg, alignItems: 'center', justifyContent: 'center' },
   input: { flex: 1, minHeight: 40, maxHeight: 110, fontSize: 15, fontWeight: '500', color: CC.ink, paddingTop: 10 }, send: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },

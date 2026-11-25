@@ -12,32 +12,59 @@ import { call, online } from '../lib/api';
 import { creator, useSocial } from '../store/useSocial';
 import { ago } from '../lib/util';
 import { VIBEMOJI } from '../lib/vibemoji';
+import { EchoPanel } from '../components/Signature';
 
-type Cm = { id: string; by: any; text: string; at: number; likes: number; liked?: boolean; mine?: boolean };
+type Cm = { id: string; by: any; user?: any; text: string; at: number; likes: number; liked?: boolean; mine?: boolean; replyTo?: string | null; editedAt?: number | null; pinned?: boolean };
+type Sort = 'old' | 'new' | 'top';
+// Comments v2 — threads (one level), reply, edit, author pin, sort Top / Newest / Oldest.
 export function Comments({ route }: any) {
-  const pid = route?.params?.id; const [items, setItems] = useState<Cm[]>([]); const [cursor, setCursor] = useState<string | null>(null); const [txt, setTxt] = useState(''); const { toast, show } = useToast();
-  const load = async (more = false) => { const r = await call<any>('GET', `/posts/${pid}/comments${more && cursor ? `?cursor=${cursor}` : ''}`); setItems(x => (more ? [...x, ...r.items] : r.items)); setCursor(r.nextCursor ?? r.next ?? null); };
+  const pid = route?.params?.id; const [items, setItems] = useState<Cm[]>([]); const [cursor, setCursor] = useState<number | null>(null); const [txt, setTxt] = useState(''); const { toast, show } = useToast();
+  const [sort, setSort] = useState<Sort>('top'); const [replyTo, setReplyTo] = useState<Cm | null>(null); const [editing, setEditing] = useState<Cm | null>(null);
+  const isAuthor = useSocial(s => s.posts.find(p => p.id === pid)?.by === 'me');
+  const load = async (more = false, so: Sort = sort) => { const r = await call<any>('GET', `/posts/${pid}/comments?sort=${so}${more && cursor ? `&cursor=${cursor}` : ''}`); setItems(x => (more ? [...x, ...r.items] : r.items)); setCursor(r.nextCursor ?? null); };
   useEffect(() => { if (online()) load().catch(e => show(e.message, 'err')); }, [pid]);
-  const send = async (text: string) => { if (!text.trim()) return; try { await call('POST', `/posts/${pid}/comments`, { id: 'cm_' + Date.now().toString(36), text }); setTxt(''); load(); } catch (e: any) { show(e.message, 'err'); } };
+  const reset = () => { setTxt(''); setReplyTo(null); setEditing(null); };
+  const send = async (text: string) => {
+    if (!text.trim()) return;
+    try {
+      if (editing) await call('PATCH', `/comments/${editing.id}`, { text });
+      else await call('POST', `/posts/${pid}/comments`, { id: 'cm_' + Date.now().toString(36), text, replyTo: replyTo ? (replyTo.replyTo ?? replyTo.id) : undefined });
+      reset(); load();
+    } catch (e: any) { show(e.message, 'err'); }
+  };
+  const act = (fn: () => Promise<any>) => fn().then(() => load()).catch(e => show(e.message, 'err'));
+  const roots = items.filter(c => !c.replyTo || !items.some(x => x.id === c.replyTo));
+  const repliesOf = (id: string) => items.filter(c => c.replyTo === id);
+  const one = (c: Cm, child = false) => { const u = c.user ?? (typeof c.by === 'string' ? creator(c.by) : c.by); const stk = parseSticker(c.text); return (
+    <View key={c.id} style={{ flexDirection: 'row', gap: 10, marginBottom: 14, marginLeft: child ? 44 : 0 }}>
+      <Avatar name={u?.name ?? '?'} hue={u?.hue ?? 200} size={child ? 28 : 34} uri={u?.avatar} />
+      <View style={{ flex: 1 }}>
+        {c.pinned ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 2 }}><Icon name="pin" size={12} color={C.violet} /><Text style={[T.tiny, { color: C.violet }]}>PINNED BY AUTHOR</Text></View> : null}
+        <Text style={{ fontWeight: '800' }} numberOfLines={1}>{u?.handle ?? 'someone'} <Text style={T.small}>{ago(c.at)}{c.editedAt ? ' · edited' : ''}</Text></Text>
+        {stk ? <VibeMoji id={stk.id} size={44} /> : <Text style={{ marginTop: 2, lineHeight: 20 }}>{c.text}</Text>}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 4 }}>
+          <Pressable onPress={() => act(() => call('POST', `/comments/${c.id}/like`))} accessibilityLabel="Like comment"><Text style={[T.small, c.liked && { color: C.violet }]}>♥ {c.likes || ''}</Text></Pressable>
+          <Pressable onPress={() => { setEditing(null); setReplyTo(c); }} accessibilityLabel="Reply"><Text style={T.small}>Reply</Text></Pressable>
+          {c.mine && !stk ? <Pressable onPress={() => { setReplyTo(null); setEditing(c); setTxt(c.text); }}><Text style={T.small}>Edit</Text></Pressable> : null}
+          {isAuthor && !child ? <Pressable onPress={() => act(() => call('POST', `/comments/${c.id}/pin`))}><Text style={T.small}>{c.pinned ? 'Unpin' : 'Pin'}</Text></Pressable> : null}
+          {c.mine || isAuthor ? <Pressable onPress={() => act(() => call('DELETE', `/comments/${c.id}`))}><Text style={T.small}>Delete</Text></Pressable> : null}
+        </View>
+      </View>
+    </View>); };
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Comments" sub="Be kind — Comment Guard is on" />
-      {items.map(c => { const u = (c as any).user ?? (typeof c.by === 'string' ? creator(c.by) : c.by); const st = parseSticker(c.text); return (
-        <View key={c.id} style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
-          <Avatar name={u?.name ?? '?'} hue={u?.hue ?? 200} size={34} uri={u?.avatar} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontWeight: '800' }}>{u?.handle ?? 'someone'} <Text style={T.small}>{ago(c.at)}</Text></Text>
-            {st ? <VibeMoji id={st.id} size={44} /> : <Text style={{ marginTop: 2, lineHeight: 20 }}>{c.text}</Text>}
-            <View style={{ flexDirection: 'row', gap: 14, marginTop: 4 }}>
-              <Pressable onPress={() => call('POST', `/comments/${c.id}/like`).then(load)} accessibilityLabel="Like comment"><Text style={[T.small, c.liked && { color: C.violet }]}>♥ {c.likes || ''}</Text></Pressable>
-              {c.mine ? <Pressable onPress={() => call('DELETE', `/comments/${c.id}`).then(load).catch(e => show(e.message, 'err'))}><Text style={T.small}>Delete</Text></Pressable> : null}
-            </View>
-          </View>
-        </View>); })}
+      <EchoPanel postId={pid} isAuthor={isAuthor} show={show} />
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{([['top', 'Top'], ['new', 'Newest'], ['old', 'Oldest']] as const).map(([k, l]) => <Chip key={k} label={l} active={sort === k} onPress={() => { setSort(k); load(false, k).catch(e => show(e.message, 'err')); }} />)}</View>
+      {roots.map(c => <View key={c.id}>{one(c)}{repliesOf(c.id).map(r => one(r, true))}</View>)}
       {cursor ? <Btn small kind="ghost" title="Load more" onPress={() => load(true)} /> : null}
       {!items.length ? <Text style={T.small}>No comments yet — start it.</Text> : null}
+      {replyTo || editing ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.violetSoft, borderRadius: 12, padding: 10, marginTop: S.sm }}>
+        <Icon name={editing ? 'text' : 'comment'} size={16} color={C.violet} />
+        <Text style={[T.small, { flex: 1, color: C.ink }]} numberOfLines={1}>{editing ? 'Editing your comment' : `Replying to ${(replyTo!.user ?? creator(replyTo!.by))?.handle ?? 'comment'}`}</Text>
+        <Pressable onPress={reset} accessibilityLabel="Cancel"><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View> : null}
       <SuggestBar text={txt} kind="vibe" onPick={m => send(stickerToken('vibe', m))} />
-      <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field placeholder="Add a comment…" value={txt} onChangeText={setTxt} maxLength={1000} /></View><Btn small title="Post" onPress={() => send(txt)} style={{ marginTop: 6 }} /></View>
+      <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field placeholder={replyTo ? 'Write a reply…' : 'Add a comment…'} value={txt} onChangeText={setTxt} maxLength={1000} /></View><Btn small title={editing ? 'Save' : 'Post'} onPress={() => send(txt)} style={{ marginTop: 6 }} /></View>
     </Screen>{toast}</View>
   );
 }
@@ -79,7 +106,7 @@ export function MoodDrop({ navigation }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title="Mood Drop" sub="Today's vibe in one emoji · lasts 24h" />
       <View style={{ alignItems: 'center', marginVertical: 12 }}><VibeMoji id={moji} size={110} /></View>
-      <FlatList data={VIBEMOJI.slice(0, 60)} numColumns={10} scrollEnabled={false} keyExtractor={m => String(m.id)} renderItem={({ item }) => <Pressable onPress={() => setMoji(item.id)} style={{ padding: 2, borderRadius: 8, backgroundColor: moji === item.id ? C.violetSoft : 'transparent' }} accessibilityLabel={item.name}><VibeMoji id={item.id} size={30} /></Pressable>} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4 }}>{VIBEMOJI.slice(0, 60).map(item => <Pressable key={item.id} onPress={() => setMoji(item.id)} style={{ padding: 3, borderRadius: 10, backgroundColor: moji === item.id ? C.violetSoft : 'transparent' }} accessibilityLabel={item.name}><VibeMoji id={item.id} size={30} /></Pressable>)}</View>
       <View style={{ marginTop: S.lg }}><Field label="Say it in a few words (optional)" value={text} onChangeText={setText} maxLength={40} placeholder="locked in" /></View>
       <Btn title="Drop my mood" icon="smile" onPress={() => call('PUT', '/me/mood', { moji, text }).then(() => { show('Mood dropped for 24h'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err'))} />
     </Screen>{toast}</View>

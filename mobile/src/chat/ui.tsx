@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Image } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Image, KeyboardAvoidingView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -16,13 +16,17 @@ export const hue = (h: number, s = 70, l = 55) => `hsl(${h}, ${s}%, ${l}%)`;
 export function CScreen({ children, scroll = true, bottom = 120 }: { children: React.ReactNode; scroll?: boolean; bottom?: number }) {
   const ins = useSafeAreaInsets();
   const inner = <View style={{ paddingTop: ins.top + 8, paddingHorizontal: 18, paddingBottom: bottom }}>{children}</View>;
-  return <View style={{ flex: 1, backgroundColor: CC.bg }}>{scroll ? <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{inner}</ScrollView> : inner}</View>;
+  return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: CC.bg }}>{scroll ? <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{inner}</ScrollView> : inner}</KeyboardAvoidingView>;
 }
-export function CTop({ title, right }: { title: string; right?: React.ReactNode }) {
+// Module switch on its own row; the screen title shares the next row with the action icons, so nothing spills off 320dp phones.
+export function CTop({ title, right, onTitleLongPress }: { title: string; right?: React.ReactNode; onTitleLongPress?: () => void }) {
   return (
     <View style={{ marginBottom: 14 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}><DSwitch active="chat" />{right}</View>
-      <Text style={ct.h1}>{title}</Text>
+      <View style={{ marginBottom: 12 }}><DSwitch active="chat" /></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text style={[ct.h1, { flex: 1 }]} numberOfLines={1} onLongPress={onTitleLongPress} suppressHighlighting>{title}</Text>
+        {right}
+      </View>
     </View>
   );
 }
@@ -78,7 +82,7 @@ export function CChip({ label, active, onPress, icon, count }: { label: string; 
 }
 export function CRow({ icon, title, sub, right, onPress, tint = CC.teal }: { icon?: ChatIconName; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; tint?: string }) {
   const inner = (<>
-    {icon ? <View style={[s.rowIcon, { backgroundColor: tint + '1F' }]}><ChatIcon name={icon} size={19} color={tint} /></View> : null}
+    {icon ? <View style={[s.rowIcon, { backgroundColor: tint + '14', borderColor: tint + '2E' }]}><ChatIcon name={icon} size={19} color={tint} /></View> : null}
     <View style={{ flex: 1 }}><Text style={{ fontWeight: '800', fontSize: 15, color: CC.ink }}>{title}</Text>{sub ? <Text style={[ct.small, { marginTop: 2 }]} numberOfLines={2}>{sub}</Text> : null}</View>
     {right ?? (onPress ? <ChatIcon name="back" size={16} color={CC.inkSoft} /> : null)}
   </>);
@@ -113,7 +117,7 @@ const s = StyleSheet.create({
   card: { backgroundColor: CC.surface, borderRadius: 22, padding: 14, borderWidth: 1, borderColor: CC.line },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 13, height: 36, borderRadius: 12, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line },
   cnt: { minWidth: 18, height: 18, borderRadius: 6, backgroundColor: CC.coral, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 }, rowIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 }, rowIcon: { width: 42, height: 42, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   input: { height: 50, borderRadius: 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, paddingHorizontal: 14, fontSize: 15, color: CC.ink, fontWeight: '600' },
   badge: { position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: CC.coral, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }, badgeT: { color: '#fff', fontSize: 10, fontWeight: '900' },
   dot: { position: 'absolute', right: -1, bottom: -1, width: 12, height: 12, borderRadius: 6, backgroundColor: '#2BD9A8', borderWidth: 2, borderColor: CC.bg },

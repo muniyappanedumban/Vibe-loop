@@ -112,12 +112,14 @@ export function HushProfile({ navigation }: any) {
 // ---------------- privacy ----------------
 export function HushPrivacy({ navigation }: any) {
   const { p, save, toast: t1 } = useProfileSave(); const { st, err, patch, toast } = useHush();
-  const fRR = useFeature('readReceipts'); const fTyping = useFeature('typing');
+  const fRR = useFeature('readReceipts'); const fTyping = useFeature('typing'); const vaultOn = useFeature('hiddenVault');
   if (!st) return <Loading err={err} title="Privacy" />;
   const s = st.settings;
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Privacy" sub="Vibe check who gets in" />
+      {vaultOn ? <CCard onPress={() => navigation.navigate('HushVault')} style={{ marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <ChatIcon name="ghost" size={22} color={CC.teal} /><View style={{ flex: 1 }}><Text style={ct.h3}>Hidden Vault</Text><Text style={ct.small}>PIN-locked chats, decoy PIN. Tip: long-press the Hush title to open it.</Text></View></CCard> : null}
       <CCard>
         <Text style={[ct.small, { fontWeight: '800', color: CC.ink }]}>Who can slide into my DMs</Text>
         <Chips opts={WHO} value={(p?.who_can_message ?? 'everyone') as Who} onPick={v => save({ who_can_message: v })} />

@@ -20,7 +20,7 @@ export function ChatTabBar({ state, navigation }: BottomTabBarProps) {
           <Pressable key={r.key} onPress={() => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!on && !e.defaultPrevented) navigation.navigate(r.name); }} style={s.item} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label}>
             <View style={[s.iconWrap, on && { backgroundColor: NAV.chat === 'pill' ? CC.teal : CC.ink }]}><ChatIcon name={(({ Chats: 'chats', Friends: 'friends', Vibes: 'vibes', Towns: 'towns', ChatMe: 'me' } as Record<string, ChatIconName>)[r.name] ?? 'chats')} size={22} color={on ? '#fff' : NAV.chat === 'pill' ? 'rgba(255,255,255,.7)' : CC.inkSoft} fill={on ? (NAV.chat === 'pill' ? 'rgba(255,255,255,.3)' : CC.teal) : undefined} />
               {badge ? <View style={s.badge}><Text style={s.badgeT}>{badge}</Text></View> : null}</View>
-            <Text style={[s.lbl, NAV.chat === 'pill' && { color: 'rgba(255,255,255,.7)' }, on && { color: NAV.chat === 'pill' ? '#fff' : CC.ink }]}>{label}</Text>
+            <Text numberOfLines={1} style={[s.lbl, NAV.chat === 'pill' && { color: 'rgba(255,255,255,.7)' }, on && { color: NAV.chat === 'pill' ? '#fff' : CC.ink }]}>{label}</Text>
           </Pressable>
         );
       })}

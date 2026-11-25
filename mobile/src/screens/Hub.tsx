@@ -40,7 +40,7 @@ export function ContentHub({ navigation, route }: any) {
   return (
     <Screen>
       <Header title="Help & Support" sub="Help Hub, rules, privacy, guides, support & updates" />
-      {err ? <NotReady feature="Content Hub" why={err} /> : null}
+      {err ? <NotReady always feature="Content Hub" why={err} /> : null}
       <Card style={{ marginBottom: 12, borderColor: C.danger }} onPress={() => navigation.navigate('PageView', { slug: 'sos-lane' })}>
         <Row icon="shield" tint={C.danger} title="SOS Lane" sub="In danger? Call 112 · Cyber crime 1930 · Women helpline 181" />
       </Card>
@@ -59,7 +59,7 @@ export function ContentHub({ navigation, route }: any) {
 export function PageView({ navigation, route }: any) {
   const slug = route?.params?.slug; const [p, setP] = useState<Page | null>(null); const [open, setOpen] = useState<number | null>(0); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { call<Page>('GET', `/pages/${slug}`).then(setP).catch(e => setErr(e.message)); }, [slug]);
-  if (err) return <Screen><Header title="Page" /><NotReady feature="This page" why={err} /></Screen>;
+  if (err) return <Screen><Header title="Page" /><NotReady always feature="This page" why={err} /></Screen>;
   if (!p) return <Screen><Header title="Loading…" /></Screen>;
   return (
     <Screen>
@@ -128,13 +128,21 @@ export function CreatorProfile({ navigation, route }: any) {
   useEffect(() => { if (online() && id) call<any>('GET', `/users/${id}/posts`).then(setSrv).catch(() => {}); }, [id, so.following.length, (so.requested ?? []).length]);
   const posts: any[] = srv ? srv.items : so.posts.filter(p => p.by === id);
   const c = (srv?.user ?? c0) as typeof c0;
+  // Personas: the name + bio this viewer is meant to see (Inner Circle / work / public face).
+  const personasOn = f.personas !== false; const [face, setFace] = useState<{ face: string; name: string; bio: string } | null>(null);
+  const [work, setWork] = useState<{ ids: string[]; all: any } | null>(null);
+  useEffect(() => { if (online() && id && personasOn) { call<any>('GET', `/users/${id}/face`).then(setFace).catch(() => {}); call<any>('GET', '/me/personas').then(r => setWork({ ids: r.workIds, all: r })).catch(() => {}); } }, [id]);
+  const shown = { name: face?.name ?? c.name, bio: face ? face.bio : c.bio };
+  const inWork = !!work?.ids.includes(id);
+  const toggleWork = () => { if (!work) return; const ids = inWork ? work.ids.filter(x => x !== id) : [...work.ids, id];
+    call<any>('PUT', '/me/personas', { close: work.all.close, work: work.all.work, workIds: ids }).then(r => { setWork({ ids: r.workIds, all: r }); show(inWork ? 'They now see your public face' : work.all.work ? 'They now see your work face' : 'Added — set up your work face in Personas'); }).catch(e => show(e.message, 'err')); };
   const fl0 = followLabel(so, id); const fl = fl0 === 'Follow' && srv?.user?.followState === 'requested' ? 'Requested' : fl0; const following = fl !== 'Follow';
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={c.name} sub={`${c.handle} · ${c.city ?? ''}`} />
+      <Header title={shown.name} sub={`${c.handle} · ${c.city ?? ''}${face && face.face !== 'public' ? ` · ${face.face === 'close' ? 'Inner Circle face' : 'Work face'}` : ''}`} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <Avatar name={c.name} hue={c.hue} size={76} ring uri={(c as any).avatar} />
-        <View style={{ flex: 1 }}><Text style={{ lineHeight: 20 }}>{c.bio}</Text>{v.count ? <Text style={[T.small, { marginTop: 4 }]}>Vouched {Number(v.avg).toFixed(1)}★ by {v.count}</Text> : null}</View>
+        <View style={{ flex: 1 }}><Text style={{ lineHeight: 20 }}>{shown.bio}</Text>{v.count ? <Text style={[T.small, { marginTop: 4 }]}>Vouched {Number(v.avg).toFixed(1)}★ by {v.count}</Text> : null}</View>
       </View>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
         <Btn small title={fl} kind={following ? 'ghost' : 'prism'} style={{ flex: 1 }} onPress={() => so.follow(id)} />
@@ -145,6 +153,8 @@ export function CreatorProfile({ navigation, route }: any) {
         {f.money && f.store ? <Btn small kind="ghost" title="Their Stash" icon="shop" style={{ flex: 1 }} onPress={() => navigation.navigate('Stash', { creator: id })} /> : null}
         <Btn small kind="ghost" title="Report" icon="flag" style={{ flex: 1 }} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'user', id } })} />
       </View>
+      {personasOn && work && online() ? <Pressable onPress={toggleWork} accessibilityRole="switch" accessibilityState={{ checked: inWork }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
+        <Icon name="shop" size={16} color={inWork ? C.violet : C.inkSoft} /><Text style={{ fontWeight: '700', color: inWork ? C.violet : C.inkSoft }}>{inWork ? 'They see your work face · tap to undo' : 'Show them my work face'}</Text></Pressable> : null}
       <Section title={`Drops · ${srv?.user?.posts ?? posts.length}`}>
         {srv?.locked ? <Text style={T.small}>This profile is private — follow to see their Drops.</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{posts.map(p => <Pressable key={p.id} style={{ width: '32%' }} onPress={() => navigation.navigate('Comments', { id: p.id })}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? null : mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable>)}</View>

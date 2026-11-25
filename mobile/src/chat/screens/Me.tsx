@@ -13,6 +13,7 @@ const alert = (m: string) => (globalThis as any).alert ? (globalThis as any).ale
 import { useConfig, loadConfig, LANG_NAMES, useT } from '../../lib/config';
 import { call } from '../../lib/api';
 import { SignInNeeded } from './Chats';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function ChatMe({ navigation }: any) {
   const st = useChat(); const sess = useSession(); const tr = useT(); const p = st.profile; const { toast, show } = useCToast(); const feats = useConfig(s => s.cfg.features);
@@ -147,11 +148,12 @@ export function LanguageRegion() {
 }
 
 export function BubbleMojiGallery() {
+  const ins = useSafeAreaInsets();
   const [cat, setCat] = useState('All'); const list = useMemo(() => BUBBLEMOJI.filter(b => cat === 'All' || b.category === cat), [cat]); const [sel, setSel] = useState<number | null>(null);
   return (
     <View style={{ flex: 1, backgroundColor: CC.bg }}>
       <FlatList data={list} numColumns={5} keyExtractor={b => String(b.id)} columnWrapperStyle={{ gap: 8, paddingHorizontal: 18 }} contentContainerStyle={{ gap: 8, paddingBottom: 140 }} initialNumToRender={50}
-        ListHeaderComponent={<View style={{ paddingHorizontal: 18, paddingTop: 50 }}>
+        ListHeaderComponent={<View style={{ paddingHorizontal: 18, paddingTop: ins.top + 8 }}>
           <CHeader title="BubbleMoji" sub={`1000 original chat emoji · ${list.length} shown`} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: 12 }}>{['All', ...BUBBLE_CATEGORIES].map(c => <CChip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>
         </View>}

@@ -70,8 +70,13 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
         # For You: engagement with time decay (Hacker-News style) + a boost for people you follow / are friends with.
         follows = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow"))) | set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id)))
         age_h = (M.now_ms() - M.Post.at) / 3_600_000.0
-        score = (M.Post.shares * 20 + M.Post.views + 1) / func.power(age_h + 2, 1.5)
-        if follows: score = score + case((M.Post.author_id.in_(follows), 3.0), else_=0.0)
+        # Feed Dial (user-owned): friends 0..1 scales the boost for people you know (0 = pure discovery);
+        # hype 0..1 raises how much raw engagement counts vs. freshness (0 = calm, recent-first).
+        from .realtime import feature
+        dial = ((u.social or {}).get("feedDial") or {}) if feature(db, u, "feedDial") else {}
+        fr, hype = float(dial.get("friends", 0.5)), float(dial.get("hype", 0.5))
+        score = func.power(M.Post.shares * 20 + M.Post.views + 1, 0.5 + hype) / func.power(age_h + 2, 1.5)
+        if follows: score = score + case((M.Post.author_id.in_(follows), 6.0 * fr), else_=0.0)
         q = q.where(M.Post.at > M.now_ms() - 30 * 86_400_000).order_by(score.desc(), M.Post.at.desc(), M.Post.id)
     else: q = q.order_by(M.Post.at.desc(), M.Post.id)
     out, off, more = [], cursor, False
@@ -89,13 +94,17 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
 def comment_json(db: Session, c: M.Comment, me: M.User) -> dict:
     by = db.get(M.User, c.by)
     return {"id": c.id, "postId": c.post_id, "by": me_id(c.by, me), "user": user_json(by) if by else None, "text": c.text, "at": c.at,
-            "replyTo": c.reply_to, "likes": len(c.liked_by or []), "liked": me.id in (c.liked_by or []), "mine": c.by == me.id, "held": c.held}
+            "replyTo": c.reply_to, "likes": len(c.liked_by or []), "liked": me.id in (c.liked_by or []), "mine": c.by == me.id, "held": c.held,
+            "editedAt": c.edited_at, "pinned": bool(c.pinned)}
 
 @router.get("/posts/{pid}/comments")
-def list_comments(pid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def list_comments(pid: str, cursor: int = Query(0, ge=0), sort: Literal["old", "new", "top"] = "old", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = db.get(M.Post, pid)
     if not p or p.hidden or not can_see(db, p, u): raise HTTPException(404, "Post not found")
-    q = select(M.Comment).where(M.Comment.post_id == pid, (M.Comment.held == False) | (M.Comment.by == u.id)).order_by(M.Comment.at, M.Comment.id)  # noqa: E712
+    q = select(M.Comment).where(M.Comment.post_id == pid, (M.Comment.held == False) | (M.Comment.by == u.id))  # noqa: E712
+    likes = func.coalesce(func.json_array_length(M.Comment.liked_by), 0)
+    order = {"old": (M.Comment.at, M.Comment.id), "new": (M.Comment.at.desc(), M.Comment.id.desc()), "top": (likes.desc(), M.Comment.at)}[sort]
+    q = q.order_by(M.Comment.pinned.desc(), *order)  # the author's pinned comment always leads
     rows = db.scalars(q.offset(cursor).limit(PAGE + 1)).all()
     if rows: db.scalars(select(M.User).where(M.User.id.in_({c.by for c in rows}))).all()  # batch authors
     total = db.scalar(select(func.count()).select_from(M.Comment).where(M.Comment.post_id == pid, M.Comment.held == False))  # noqa: E712

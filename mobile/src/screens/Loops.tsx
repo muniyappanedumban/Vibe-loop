@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, ScoreRing, Thumb, Avatar, Section, Bar, Field, Toggle, Row, NotReady, useToast, IconBtn } from '../components/UI';
@@ -17,6 +18,7 @@ const STATUS: Record<string, { label: string; color: string; bg: string }> = {
 };
 
 export function LoopsScreen({ navigation }: any) {
+  const narrow = useWindowDimensions().width < 360; // small phones: slimmer cover + ring so the title keeps room
   const loops = useStore(s => s.loops);
   const [f, setF] = useState<'all' | 'testing' | 'released' | 'archived'>('all');
   const list = loops.filter(l => f === 'all' || l.status === f);
@@ -31,9 +33,9 @@ export function LoopsScreen({ navigation }: any) {
           const sc = loopScore(l); const b = breakdown(l); const m = STATUS[l.status];
           return (
             <Card key={l.id} onPress={() => navigation.navigate(l.status === 'archived' ? 'Archive' : 'LoopDetail', { id: l.id })} style={{ flexDirection: 'row', gap: 14, padding: 12 }}>
-              <Thumb hue={l.drafts[0].hue} w={86} h={118} radius={18} />
+              <Thumb hue={l.drafts[0].hue} w={narrow ? 64 : 86} h={narrow ? 96 : 118} radius={16} />
               <View style={{ flex: 1, paddingVertical: 4 }}>
-                <View style={{ flexDirection: 'row', gap: 6 }}><Tag label={m.label} color={m.color} bg={m.bg} />{l.demo ? <DemoTag /> : null}</View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><Tag label={m.label} color={m.color} bg={m.bg} />{l.demo ? <DemoTag /> : null}</View>
                 <Text style={[T.h3, { marginTop: 8 }]} numberOfLines={2}>{l.title}</Text>
                 <Text style={[T.small, { marginTop: 4 }]}>{l.template} · {l.members.length}/{l.sizeLimit} members · {l.drafts.length > 1 ? 'A/B' : 'single'}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
@@ -41,7 +43,7 @@ export function LoopsScreen({ navigation }: any) {
                   <Text style={{ fontWeight: '800', fontSize: 12 }}>{b.total} reactions</Text>
                 </View>
               </View>
-              <ScoreRing score={sc} size={62} stroke={7} label="" />
+              <ScoreRing score={sc} size={narrow ? 50 : 62} stroke={narrow ? 6 : 7} label="" />
             </Card>
           );
         })}
@@ -273,7 +275,7 @@ export function Archive({ navigation }: any) {
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <Thumb hue={l.drafts[0].hue} w={70} h={96} radius={14} />
             <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: 'row', gap: 6 }}><Tag label={`SCORE ${loopScore(l) ?? '—'}`} color={C.danger} bg={C.dangerSoft} />{l.demo ? <DemoTag /> : null}</View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><Tag label={`SCORE ${loopScore(l) ?? '—'}`} color={C.danger} bg={C.dangerSoft} />{l.demo ? <DemoTag /> : null}</View>
               <Text style={[T.h3, { marginTop: 6 }]}>{l.title}</Text>
               <Text style={[T.small, { marginTop: 4, lineHeight: 17 }]}>{l.failReason ?? 'No reason recorded'}</Text>
             </View>

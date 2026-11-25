@@ -28,7 +28,7 @@ export function Features({ navigation, route }: any) {
   return (
     <Screen>
       <Header title="What's In" sub={`${200 + socialUnique.length} unique capabilities · ${ALL_FEATURES.length - socialUnique.length} social items link to the same PRD feature`} />
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>
         <Chip label="Creator platform · 200" active={tab === 'prd'} onPress={() => { setTab('prd'); setOpen(PRD_GROUPS[0]); }} />
         <Chip label="Glow × Hush · 150" active={tab === 'social'} onPress={() => { setTab('social'); setOpen('home'); }} />
         <Chip label={`Gen-Z Drops · ${GENZ.length}`} active={tab === 'genz'} onPress={() => setTab('genz')} />

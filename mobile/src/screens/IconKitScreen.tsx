@@ -4,15 +4,17 @@ import { ICONKIT, ICON_STYLES, Kit } from '../lib/iconkit';
 import { KitIconView } from '../components/KitIcon';
 import { Header, Chip } from '../components/UI';
 import { C, T } from '../theme/tokens';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function IconKitScreen({ route }: any) {
+  const ins = useSafeAreaInsets();
   const [kit, setKit] = useState<Kit>(route?.params?.kit === 'hush' ? 'hush' : 'glow'); const [q, setQ] = useState(''); const [style, setStyle] = useState<string>('all'); const [sel, setSel] = useState<number | null>(null);
   const list = useMemo(() => ICONKIT[kit].filter(i => (style === 'all' || ICON_STYLES[i.style] === style) && i.name.toLowerCase().includes(q.toLowerCase())), [kit, q, style]);
   const item = sel ? ICONKIT[kit][sel - 1] : null;
   return (
     <View style={{ flex: 1, backgroundColor: kit === 'glow' ? C.bg : '#EEF7F5' }}>
       <FlatList data={list} numColumns={6} keyExtractor={i => kit + i.id} initialNumToRender={72} windowSize={5} columnWrapperStyle={{ gap: 8, paddingHorizontal: 18 }} contentContainerStyle={{ gap: 8, paddingBottom: 140 }}
-        ListHeaderComponent={<View style={{ paddingHorizontal: 18, paddingTop: 50 }}>
+        ListHeaderComponent={<View style={{ paddingHorizontal: 18, paddingTop: ins.top + 8 }}>
           <Header title="IconKit" sub={`1000 original icons per module · ${list.length} shown`} />
           <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}><Chip label="Glow kit" active={kit === 'glow'} onPress={() => { setKit('glow'); setSel(null); }} /><Chip label="Hush kit" active={kit === 'hush'} onPress={() => { setKit('hush'); setSel(null); }} /></View>
           <TextInput value={q} onChangeText={setQ} placeholder="Search icons (e.g. spark, hood, glow)" placeholderTextColor="#999" style={s.search} />

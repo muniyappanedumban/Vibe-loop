@@ -25,7 +25,7 @@ export function CallScreen({ navigation, route }: any) {
   const { peer, media: m0, incoming } = route?.params ?? {}; const media: 'audio' | 'video' = incoming?.media ?? m0 ?? 'audio';
   const who = incoming?.from ?? peer; const rt = useRealtime(s => s.status);
   const [state, setState] = useState<'idle' | 'calling' | 'ringing' | 'incoming' | 'connected' | 'ended'>(incoming ? 'incoming' : 'idle');
-  const [err, setErr] = useState<string | null>(null); const [muted, setMuted] = useState(false); const [secs, setSecs] = useState(0);
+  const [err, setErr] = useState<string | null>(null); const [muted, setMuted] = useState(false); const [camOff, setCamOff] = useState(false); const [secs, setSecs] = useState(0);
   const [local, setLocal] = useState<any>(null); const [remote, setRemote] = useState<any>(null);
   const pc = useRef<any>(null); const callId = useRef<string>(incoming?.callId ?? newId()); const pendingIce = useRef<any[]>([]); const stream = useRef<any>(null);
   const cleanup = () => { try { stream.current?.getTracks().forEach((t: any) => t.stop()); } catch {} try { pc.current?.close(); } catch {} pc.current = null; };
@@ -80,9 +80,11 @@ export function CallScreen({ navigation, route }: any) {
         {err ? <Text style={{ color: '#FFB4B4', fontWeight: '800', textAlign: 'center', paddingHorizontal: 30 }}>{err}</Text> : null}
         {Platform.OS === 'web' && media === 'video' ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12 }}>Video preview shows in the mobile app</Text> : null}
       </View>
-      <View style={{ position: 'absolute', bottom: 60, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 26 }}>
+      <View style={{ position: 'absolute', bottom: 60, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 18 }}>
         {state === 'incoming' ? <Pressable onPress={answer} style={[cs.btn, { backgroundColor: '#1DB954' }]} accessibilityLabel="Answer"><ChatIcon name="phone" size={30} color="#fff" /></Pressable> : null}
         {state === 'connected' ? <Pressable onPress={() => { stream.current?.getAudioTracks().forEach((t: any) => (t.enabled = muted)); setMuted(!muted); }} style={[cs.btn, { backgroundColor: muted ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={muted ? 'Unmute' : 'Mute'}><ChatIcon name="mute" size={28} color={muted ? '#0B1F24' : '#fff'} /></Pressable> : null}
+        {state === 'connected' && media === 'video' ? <Pressable onPress={() => { stream.current?.getVideoTracks().forEach((t: any) => (t.enabled = camOff)); setCamOff(!camOff); }} style={[cs.btn, { backgroundColor: camOff ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={camOff ? 'Turn camera on' : 'Turn camera off'}><ChatIcon name={camOff ? 'eye' : 'video'} size={28} color={camOff ? '#0B1F24' : '#fff'} /></Pressable> : null}
+        {state === 'connected' && media === 'video' && Platform.OS !== 'web' ? <Pressable onPress={() => stream.current?.getVideoTracks().forEach((t: any) => t._switchCamera?.())} style={[cs.btn, { backgroundColor: 'rgba(255,255,255,.18)' }]} accessibilityLabel="Switch camera"><ChatIcon name="switch" size={28} color="#fff" /></Pressable> : null}
         {state !== 'ended' ? <Pressable onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? 'Decline' : 'End call'}><ChatIcon name="close" size={30} color="#fff" /></Pressable> : null}
       </View>
     </View>

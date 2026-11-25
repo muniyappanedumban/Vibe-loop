@@ -103,6 +103,8 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'HushSecurity', folder: '64j-hush-security' },
   { name: 'HushStorage', folder: '64k-hush-storage' },
   { name: 'HushAbout', folder: '64l-hush-about' },
+  { name: 'HushVault', folder: '64m-hush-vault' },
+  { name: 'Personas', folder: '15f-personas' },
   { name: 'ChangeHandle', folder: '65-change-id' },
   { name: 'ChatSecurity', folder: '66-chat-security' },
   { name: 'BubbleMojiGallery', folder: '67-bubblemoji-1000' },
