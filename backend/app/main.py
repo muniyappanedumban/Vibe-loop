@@ -609,3 +609,5 @@ from . import routes_schedule; app.include_router(routes_schedule.router)  # mul
 from . import routes_user_app; app.include_router(routes_user_app.router)  # User App Settings schema
 from . import routes_roles; app.include_router(routes_roles.router)  # granular admin roles (Role Matrix)
 from . import routes_recon; app.include_router(routes_recon.router)  # payments reconciliation + refunds
+from . import routes_analytics; app.include_router(routes_analytics.router)  # DAU/WAU/MAU, retention, funnel
+from . import routes_highlights; app.include_router(routes_highlights.router)  # Blink archive + profile highlights

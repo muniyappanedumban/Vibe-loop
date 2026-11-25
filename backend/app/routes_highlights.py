@@ -1,0 +1,108 @@
+"""Blink archive + profile highlights.
+
+Archive: your own Blinks (sparks), including expired ones, newest first — only you can see it.
+Highlights: named, ordered collections of your Blinks pinned to your profile. Viewers see them under the same rules as the
+profile (blocked/suspended → 404, private and not followed → 403). Close-friends Blinks are only shown to the owner."""
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import String, Integer, BigInteger, JSON, ForeignKey, select, func
+from sqlalchemy.orm import Mapped, mapped_column, Session
+from .db import Base, get_db
+from . import models as M
+from .security import current_user, audit
+from .routes_addons_b10 import profile_owner
+
+router = APIRouter()
+MAX_HIGHLIGHTS = 30
+MAX_ITEMS = 100
+
+
+class Highlight(Base):
+    __tablename__ = "highlights"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("hl"))
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(40))
+    hue: Mapped[int] = mapped_column(Integer, default=280)
+    spark_ids: Mapped[list] = mapped_column(JSON, default=list)  # ordered
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+
+
+def blink_json(s: M.Spark) -> dict:
+    exp = s.expires_at or s.at + 86_400_000
+    return {"id": s.id, "hue": s.hue, "text": s.text, "lens": s.lens, "mediaUrl": s.media_url, "place": s.place, "close": s.close,
+            "at": s.at, "expiresAt": exp, "expired": exp <= M.now_ms()}
+
+
+@router.get("/me/blinks/archive")
+def archive(before: int | None = None, limit: int = Query(30, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    q = select(M.Spark).where(M.Spark.author_id == u.id).order_by(M.Spark.at.desc(), M.Spark.id.desc()).limit(limit + 1)
+    if before: q = q.where(M.Spark.at < before)
+    rows = db.scalars(q).all()
+    items = [blink_json(s) for s in rows[:limit]]
+    return {"items": items, "next": items[-1]["at"] if len(rows) > limit else None}
+
+
+def _own_ids(db: Session, u: M.User, ids: list[str]) -> list[str]:
+    ids = list(dict.fromkeys(ids))  # de-dup, keep order
+    if len(ids) > MAX_ITEMS: raise HTTPException(400, f"A highlight holds at most {MAX_ITEMS} Blinks")
+    owned = set(db.scalars(select(M.Spark.id).where(M.Spark.id.in_(ids), M.Spark.author_id == u.id))) if ids else set()
+    if missing := [i for i in ids if i not in owned]: raise HTTPException(400, f"Not your Blinks: {', '.join(missing[:5])}")
+    return ids
+
+def hl_json(db: Session, h: Highlight, viewer_is_owner: bool) -> dict:
+    sparks = {s.id: s for s in db.scalars(select(M.Spark).where(M.Spark.id.in_(h.spark_ids or [""])))}
+    items = [blink_json(sparks[i]) for i in (h.spark_ids or []) if i in sparks and (viewer_is_owner or not sparks[i].close)]
+    return {"id": h.id, "title": h.title, "hue": h.hue, "position": h.position, "at": h.at, "count": len(items),
+            "cover": items[0] if items else None, "items": items}
+
+
+class HighlightIn(BaseModel):
+    title: str = Field(min_length=1, max_length=40)
+    hue: int = Field(default=280, ge=0, le=360)
+    sparkIds: list[str] = Field(default_factory=list)
+
+class HighlightPatch(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=40)
+    hue: int | None = Field(default=None, ge=0, le=360)
+    sparkIds: list[str] | None = None
+    position: int | None = Field(default=None, ge=0, le=1000)
+
+
+@router.get("/me/highlights")
+def my_highlights(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    return [hl_json(db, h, True) for h in db.scalars(select(Highlight).where(Highlight.owner_id == u.id).order_by(Highlight.position, Highlight.at))]
+
+@router.post("/me/highlights")
+def create_highlight(b: HighlightIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if (db.scalar(select(func.count()).select_from(Highlight).where(Highlight.owner_id == u.id)) or 0) >= MAX_HIGHLIGHTS:
+        raise HTTPException(409, f"At most {MAX_HIGHLIGHTS} highlights")
+    pos = db.scalar(select(func.coalesce(func.max(Highlight.position), -1)).where(Highlight.owner_id == u.id)) + 1
+    h = Highlight(owner_id=u.id, title=b.title.strip(), hue=b.hue, spark_ids=_own_ids(db, u, b.sparkIds), position=pos)
+    db.add(h); audit(db, u.handle, "highlight.create", h.title); db.commit()
+    return hl_json(db, h, True)
+
+def _mine(db: Session, u: M.User, hid: str) -> Highlight:
+    h = db.get(Highlight, hid)
+    if not h or h.owner_id != u.id: raise HTTPException(404, "Highlight not found")
+    return h
+
+@router.patch("/me/highlights/{hid}")
+def update_highlight(hid: str, b: HighlightPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    h = _mine(db, u, hid)
+    if b.title is not None: h.title = b.title.strip()
+    if b.hue is not None: h.hue = b.hue
+    if b.sparkIds is not None: h.spark_ids = _own_ids(db, u, b.sparkIds)
+    if b.position is not None: h.position = b.position
+    db.commit(); return hl_json(db, h, True)
+
+@router.delete("/me/highlights/{hid}")
+def delete_highlight(hid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    h = _mine(db, u, hid); db.delete(h); audit(db, u.handle, "highlight.delete", hid); db.commit()
+    return {"ok": True}
+
+@router.get("/users/{uid}/highlights")
+def user_highlights(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    t = profile_owner(db, uid, u)
+    out = [hl_json(db, h, t.id == u.id) for h in db.scalars(select(Highlight).where(Highlight.owner_id == t.id).order_by(Highlight.position, Highlight.at))]
+    return [h for h in out if h["count"] > 0 or t.id == u.id]
