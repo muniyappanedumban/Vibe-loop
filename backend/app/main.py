@@ -49,6 +49,8 @@ async def lifespan(_app):
     _stop = _thr.Event(); _thr.Thread(target=purge_loop, args=(_stop,), daemon=True, name="purge").start()
     from .routes_addons import addons_loop
     _thr.Thread(target=addons_loop, args=(_stop,), daemon=True, name="addons").start()  # Safe Arrival overdue alerts (every minute)  # erase accounts past their deletion date (hourly)
+    from .render import render_loop
+    _thr.Thread(target=render_loop, args=(_stop,), daemon=True, name="render").start()  # FFmpeg video renders (jobs in kv ns=render)
     from .routes_schedule import schedule_loop
     _thr.Thread(target=schedule_loop, args=(_stop,), daemon=True, name="schedule").start()  # scheduled posts go live (every 30 s)
     yield
@@ -93,7 +95,8 @@ from . import realtime, push, calls, routes_v6  # v6 realtime parity
 for _r in (realtime, push, calls, routes_v6): app.include_router(_r.router)
 from . import routes_hush_settings; app.include_router(routes_hush_settings.router)  # Hush Control Room
 from . import routes_social2; app.include_router(routes_social2.router)
-from . import routes_signature; app.include_router(routes_signature.router)  # Blink Chains, Canvas, Watch-party, Personas  # comments v2, Mood viewers, notices v2, Hood kick/ban
+from . import routes_signature; app.include_router(routes_signature.router)
+from . import routes_render; app.include_router(routes_render.router)  # video render queue  # Blink Chains, Canvas, Watch-party, Personas  # comments v2, Mood viewers, notices v2, Hood kick/ban
 from .perms import perm, STAFF_ROLES, EDITABLE_ROLES
 STAFF = ("owner",)  # kept for old imports; admin routes use perm()
 
@@ -391,7 +394,10 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
         if any(not o.strip() or len(o) > 60 for o in b.poll.options): raise HTTPException(400, 'Poll options are 1–60 characters')
         data['poll'] = {"q": b.poll.q.strip(), "options": [{"text": o.strip(), "votes": 0} for o in b.poll.options], "voters": {}}
     if db.get(M.Post, data['id']): raise HTTPException(409, 'Post id exists')
-    p = M.Post(author_id=u.id, **data); db.add(p); db.flush(); audit(db, u.handle, "post.schedule" if publish_at else "post.create", p.id); db.commit(); return post_json(db, p, u)
+    p = M.Post(author_id=u.id, **data); db.add(p); db.flush()
+    from . import render
+    render.enqueue(db, p, u)  # video Drops: real trim/speed render + faststart + poster in the background
+    audit(db, u.handle, "post.schedule" if publish_at else "post.create", p.id); db.commit(); return post_json(db, p, u)
 @app.delete("/posts/{pid}")
 def delete_post(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = db.get(M.Post, pid)
