@@ -1,0 +1,217 @@
+"""Creator KYC + provider payouts (RazorpayX / Cashfree Payouts, test mode on staging).
+
+KYC: the creator submits legal name, PAN and a bank account (account + IFSC) or a UPI id. Sensitive values are stored
+encrypted (crypto_store) and only ever shown masked. Finance staff verify or reject. When KV money/kyc.required is on
+(default), a creator can't request a payout until KYC is verified, and a payout can't be sent to an unverified account.
+
+Sending: an approved payout is sent through the chosen provider (idempotent on our payout id). It becomes `processing`;
+the provider's signed webhook (or a status sync) settles it: paid → ledger + journal + notice; failed/reversed → the money
+returns to the creator's available balance. Sending counts as "payout_paid" for maker-checker."""
+import json, re
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Request, Header
+from pydantic import BaseModel, Field
+from sqlalchemy import String, BigInteger, select
+from sqlalchemy.orm import Mapped, mapped_column, Session
+from .db import Base, get_db
+from . import models as M
+from . import crypto_store as C
+from .security import current_user, audit
+from .perms import perm
+
+router = APIRouter()
+FIN = perm("finance")
+KYC_DEFAULTS = {"required": True}
+PAN_RE = re.compile(r"^[A-Z]{5}[0-9]{4}[A-Z]$")
+IFSC_RE = re.compile(r"^[A-Z]{4}0[A-Z0-9]{6}$")
+VPA_RE = re.compile(r"^[\w.\-]{2,256}@[a-zA-Z]{2,64}$")
+
+
+class CreatorKyc(Base):
+    __tablename__ = "creator_kyc"
+    creator_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    legal_name: Mapped[str] = mapped_column(String(120))
+    pan_enc: Mapped[str] = mapped_column(String(300))
+    bank_enc: Mapped[str | None] = mapped_column(String(500), nullable=True)   # encrypted JSON {account, ifsc}
+    vpa_enc: Mapped[str | None] = mapped_column(String(400), nullable=True)
+    status: Mapped[str] = mapped_column(String(10), default="pending")  # pending|verified|rejected
+    note: Mapped[str] = mapped_column(String(300), default=""); reviewed_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms); reviewed_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+
+class PayoutTransfer(Base):
+    __tablename__ = "payout_transfers"
+    payout_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    provider: Mapped[str] = mapped_column(String(16)); ref: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    status: Mapped[str] = mapped_column(String(12), default="processing")  # processing|paid|failed
+    error: Mapped[str] = mapped_column(String(300), default=""); sent_by: Mapped[str] = mapped_column(String(120))
+    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms); settled_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+
+def kyc_settings(db: Session) -> dict:
+    r = db.get(M.KV, ("money", "kyc")); return {**KYC_DEFAULTS, **((r.value if r else None) or {})}
+
+def kyc_ok(db: Session, creator_id: str) -> bool:
+    if not kyc_settings(db)["required"]: return True
+    k = db.get(CreatorKyc, creator_id); return bool(k and k.status == "verified")
+
+def kyc_json(k: CreatorKyc | None) -> dict:
+    if not k: return {"status": "none"}
+    bank = json.loads(C.decrypt(k.bank_enc) or "{}") if k.bank_enc else None
+    return {"status": k.status, "legalName": k.legal_name, "pan": C.mask(C.decrypt(k.pan_enc)),
+            "bank": {"account": C.mask(bank.get("account")), "ifsc": bank.get("ifsc")} if bank else None,
+            "vpa": C.mask(C.decrypt(k.vpa_enc)) if k.vpa_enc else None, "note": k.note, "at": k.at, "reviewedAt": k.reviewed_at}
+
+
+# ---------------- creator ----------------
+class KycIn(BaseModel):
+    legalName: str = Field(min_length=3, max_length=120)
+    pan: str = Field(min_length=10, max_length=10)
+    bankAccount: str | None = Field(default=None, min_length=6, max_length=20, pattern=r"^\d+$")
+    ifsc: str | None = Field(default=None, max_length=11)
+    vpa: str | None = Field(default=None, max_length=320)
+
+@router.get("/me/kyc")
+def my_kyc(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    return {**kyc_json(db.get(CreatorKyc, u.id)), "required": kyc_settings(db)["required"]}
+
+@router.put("/me/kyc")
+def submit_kyc(b: KycIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if (u.profile or {}).get("teen"): raise HTTPException(403, "Payouts are for adults")
+    pan = b.pan.upper().strip()
+    if not PAN_RE.match(pan): raise HTTPException(400, "Enter a valid PAN (e.g. ABCDE1234F)")
+    if not (b.bankAccount or b.vpa): raise HTTPException(400, "Add a bank account or a UPI id")
+    if b.bankAccount and not (b.ifsc and IFSC_RE.match(b.ifsc.upper())): raise HTTPException(400, "Enter a valid IFSC (e.g. HDFC0001234)")
+    if b.vpa and not VPA_RE.match(b.vpa.strip()): raise HTTPException(400, "Enter a valid UPI id (e.g. name@bank)")
+    k = db.get(CreatorKyc, u.id) or CreatorKyc(creator_id=u.id, legal_name="", pan_enc="")
+    k.legal_name, k.pan_enc = b.legalName.strip(), C.encrypt(pan)
+    k.bank_enc = C.encrypt(json.dumps({"account": b.bankAccount, "ifsc": b.ifsc.upper()})) if b.bankAccount else None
+    k.vpa_enc = C.encrypt(b.vpa.strip()) if b.vpa else None
+    k.status, k.note, k.reviewed_by, k.reviewed_at, k.at = "pending", "", None, None, M.now_ms()  # any change needs re-verification
+    db.merge(k); audit(db, u.handle, "kyc.submit", "details updated (values not logged)"); db.commit()
+    return kyc_json(db.get(CreatorKyc, u.id))
+
+
+# ---------------- staff ----------------
+@router.get("/admin/kyc")
+def list_kyc(status: str | None = "pending", a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    q = select(CreatorKyc).order_by(CreatorKyc.at.desc()).limit(500)
+    if status: q = q.where(CreatorKyc.status == status)
+    rows = db.scalars(q).all(); users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([r.creator_id for r in rows] or [""])))}
+    return [{**kyc_json(r), "creatorId": r.creator_id, "handle": users[r.creator_id].handle if r.creator_id in users else ""} for r in rows]
+
+class KycDecideIn(BaseModel):
+    status: Literal["verified", "rejected"]
+    note: str = Field(default="", max_length=300)
+
+@router.post("/admin/kyc/{cid}")
+def decide_kyc(cid: str, b: KycDecideIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    k = db.get(CreatorKyc, cid)
+    if not k: raise HTTPException(404, "No KYC submitted")
+    if b.status == "rejected" and len(b.note.strip()) < 3: raise HTTPException(400, "Tell the creator what to fix")
+    k.status, k.note, k.reviewed_by, k.reviewed_at = b.status, b.note.strip(), a.handle, M.now_ms()
+    db.add(M.Notice(user_id=cid, kind="earning", title=f"Payout details {b.status}", body=b.note, route="Earnings"))
+    audit(db, a.handle, f"kyc.{b.status}", f"{cid} {b.note}"); db.commit()
+    return {**kyc_json(k), "creatorId": cid}
+
+@router.get("/admin/kyc/settings")
+def get_kyc_settings(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return kyc_settings(db)
+
+@router.put("/admin/kyc/settings")
+def put_kyc_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    s = kyc_settings(db)
+    for k, v in b.items():
+        if k != "required" or not isinstance(v, bool): raise HTTPException(400, "Only 'required' (true/false) can be set")
+        s[k] = v
+    db.merge(M.KV(ns="money", key="kyc", value=s)); audit(db, a.handle, "kyc.settings", str(s)); db.commit(); return s
+
+
+# ---------------- send + settle ----------------
+def settle(db: Session, payout_id: str, status: str, ref: str | None, by: str, reason: str = "") -> M.Payout | None:
+    """paid → ledger row paid + journal + payout.status paid; failed → ledger row reversed (money back) + payout.status failed."""
+    from . import ledger as L
+    p = db.get(M.Payout, payout_id); t = db.get(PayoutTransfer, payout_id)
+    if not p or p.status not in ("processing", "approved"): return p
+    if status == "paid":
+        L.settle_payout(db, p.id, "paid", ref); p.status = "paid"
+        db.add(M.Notice(user_id=p.creator_id, kind="earning", title="Payout sent", body=f"₹{p.amount:g}" + (f" · ref {ref}" if ref else ""), route="Earnings"))
+    else:
+        L.settle_payout(db, p.id, "reversed"); p.status = "failed"
+        db.add(M.Notice(user_id=p.creator_id, kind="earning", title="Payout failed", body=f"₹{p.amount:g} is back in your balance. {reason}"[:500], route="Earnings"))
+    if t: t.status, t.settled_at, t.error = status, M.now_ms(), (reason if status != "paid" else "")[:300]
+    if t and ref: t.ref = ref[:80]
+    audit(db, by, f"payout.{p.status}", f"{p.id} ref {ref or '-'} {reason}"[:300])
+    return p
+
+class SendIn(BaseModel): provider: Literal["razorpayx", "cashfreePayouts"]
+
+@router.post("/admin/payouts/{pid}/send")
+def send_payout(pid: str, b: SendIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    from .routes_integrations import get_config
+    from .providers import razorpayx, cashfree_payouts
+    from .providers.common import ProviderError
+    from . import makerchecker as MC
+    p = db.get(M.Payout, pid)
+    if not p: raise HTTPException(404, "Payout not found")
+    if p.status != "approved": raise HTTPException(409, f"Only approved payouts can be sent (status: {p.status})")
+    k = db.get(CreatorKyc, p.creator_id)
+    if not k or k.status != "verified": raise HTTPException(409, "The creator's payout details (KYC) aren't verified")
+    cfg = get_config(db, b.provider)
+    if not cfg: raise HTTPException(409, f"{b.provider} isn't configured (Admin → Integrations)")
+    if (g := MC.gate(db, a, "payout_paid", "payout.send", {"pid": pid, "provider": b.provider}, round(p.amount * 100), f"send payout {pid} (₹{p.amount:g}) via {b.provider}")): return g
+    u = db.get(M.User, p.creator_id)
+    bank = json.loads(C.decrypt(k.bank_enc)) if k.bank_enc else None
+    try:
+        res = (razorpayx if b.provider == "razorpayx" else cashfree_payouts).send(cfg, payout_id=p.id, amount=round(p.amount * 100), name=k.legal_name,
+                                                                                  email=u.email if u else None, bank=bank, vpa=C.decrypt(k.vpa_enc) if k.vpa_enc else None, creator_id=p.creator_id)
+    except ProviderError as e:
+        raise HTTPException(502, str(e))  # noqa: B904
+    db.merge(PayoutTransfer(payout_id=p.id, provider=b.provider, ref=res.get("ref"), status="processing", sent_by=a.handle)); p.status = "processing"
+    audit(db, a.handle, "payout.send", f"{p.id} via {b.provider} ref {res.get('ref')}"); db.flush()
+    if res["status"] != "processing": settle(db, p.id, res["status"], res.get("ref"), f"provider:{b.provider}")
+    db.commit()
+    return {"id": p.id, "status": p.status, "provider": b.provider, "ref": res.get("ref")}
+
+@router.get("/admin/payouts/{pid}/transfer")
+def transfer(pid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    t = db.get(PayoutTransfer, pid)
+    if not t: raise HTTPException(404, "Not sent through a provider")
+    return {"payoutId": t.payout_id, "provider": t.provider, "ref": t.ref, "status": t.status, "error": t.error, "sentBy": t.sent_by, "at": t.at, "settledAt": t.settled_at}
+
+def _first(db: Session, provider: str, eid: str) -> bool:
+    from .routes_money import first_time
+    return first_time(db, provider, eid)
+
+@router.post("/webhooks/razorpayx")
+async def wh_razorpayx(req: Request, x_razorpay_signature: str | None = Header(default=None), x_razorpay_event_id: str | None = Header(default=None), db: Session = Depends(get_db)):
+    import hashlib
+    from .providers import razorpayx
+    from .routes_integrations import get_config
+    body = await req.body()
+    if not razorpayx.verify_webhook((get_config(db, "razorpayx") or {}).get("webhookSecret") or "", body, x_razorpay_signature): raise HTTPException(401, "Invalid signature")
+    try: ev = json.loads(body)
+    except ValueError: raise HTTPException(400, "Bad JSON")  # noqa: B904
+    if not _first(db, "razorpayx", (x_razorpay_event_id or "")[:100] or "sha256:" + hashlib.sha256(body).hexdigest()): return {"ok": True, "duplicate": True}
+    e = razorpayx.payout_event(ev)
+    p = settle(db, e["payoutId"], e["status"], e["ref"], "webhook:razorpayx", e["reason"]) if e else None
+    db.commit(); return {"ok": True, "payout": p.id if p else None, "status": p.status if p else None}
+
+@router.post("/webhooks/cashfree-payouts")
+async def wh_cashfree_payouts(req: Request, x_webhook_signature: str | None = Header(default=None), x_webhook_timestamp: str | None = Header(default=None), db: Session = Depends(get_db)):
+    import hashlib
+    from .providers import cashfree_payouts
+    from .routes_integrations import get_config
+    from .routes_money import fresh_timestamp
+    body = await req.body()
+    if not cashfree_payouts.verify_webhook((get_config(db, "cashfreePayouts") or {}).get("webhookSecret") or "", x_webhook_timestamp, body, x_webhook_signature): raise HTTPException(401, "Invalid signature")
+    if not fresh_timestamp(x_webhook_timestamp): raise HTTPException(401, "Stale webhook timestamp")
+    try: ev = json.loads(body)
+    except ValueError: raise HTTPException(400, "Bad JSON")  # noqa: B904
+    if not _first(db, "cfpayouts", "sha256:" + hashlib.sha256((x_webhook_timestamp or "").encode() + body).hexdigest()): return {"ok": True, "duplicate": True}
+    e = cashfree_payouts.payout_event(ev)
+    p = settle(db, e["payoutId"], e["status"], e["ref"], "webhook:cashfreePayouts", e["reason"]) if e else None
+    db.commit(); return {"ok": True, "payout": p.id if p else None, "status": p.status if p else None}
+
+
+from . import makerchecker as _MC  # noqa: E402
+_MC.register("payout.send")(lambda db, p, ap: send_payout(p["pid"], SendIn(provider=p["provider"]), ap, db))

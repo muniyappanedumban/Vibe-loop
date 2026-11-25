@@ -19,10 +19,13 @@ SPEC = {"razorpay": (["mode", "keyId"], ["keySecret", "webhookSecret"], ["keyId"
         "maps": (["mode", "provider"], ["key"], ["key"]),
         "turn": (["urls", "username"], ["credential", "sharedSecret"], ["urls"]),  # + credential or sharedSecret (checked in get_config)
         "expo": ([], ["accessToken"], []),
-        "scanner": (["url", "enabled"], ["apiKey"], ["url"])}  # content-safety scanner webhook (see routes_trust.scan_media)  # Expo push works without a token; the access token is optional
+        "scanner": (["url", "enabled"], ["apiKey"], ["url"]),
+        "razorpayx": (["mode", "keyId", "accountNumber"], ["keySecret", "webhookSecret"], ["keyId", "keySecret", "accountNumber"]),  # creator payouts
+        "cashfreePayouts": (["mode", "clientId"], ["clientSecret", "webhookSecret"], ["clientId", "clientSecret"])}  # content-safety scanner webhook (see routes_trust.scan_media)  # Expo push works without a token; the access token is optional
 DEFAULTS = {"razorpay": {"mode": "test", "keyId": ""}, "cashfree": {"mode": "test", "appId": ""},
             "msg91": {"mode": "test", "templateId": "", "sender": "", "enabled": False}, "maps": {"mode": "test", "provider": "google"},
-            "turn": {"urls": "", "username": ""}, "expo": {}, "scanner": {"url": "", "enabled": False}}
+            "turn": {"urls": "", "username": ""}, "expo": {}, "scanner": {"url": "", "enabled": False},
+            "razorpayx": {"mode": "test", "keyId": "", "accountNumber": ""}, "cashfreePayouts": {"mode": "test", "clientId": ""}}
 
 def _raw(db: Session, name: str) -> dict:
     r = db.get(M.KV, ("integrations", name)); return dict(r.value) if r else dict(DEFAULTS[name])
@@ -118,6 +121,7 @@ def test_integration(name: str, a: M.User = Depends(STAFF), db: Session = Depend
     if name not in SPEC: raise HTTPException(404, "Unknown integration")
     cfg = get_config(db, name)
     if not cfg: return {"ok": False, "configured": False, "message": "Not configured — add the keys and save first"}
-    res = {"razorpay": razorpay.test, "cashfree": cashfree.test, "msg91": msg91.test, "maps": test_maps, "turn": test_turn, "expo": test_expo, "scanner": test_scanner}[name](cfg)
+    from .providers import razorpayx, cashfree_payouts
+    res = {"razorpayx": razorpayx.test, "cashfreePayouts": cashfree_payouts.test, "razorpay": razorpay.test, "cashfree": cashfree.test, "msg91": msg91.test, "maps": test_maps, "turn": test_turn, "expo": test_expo, "scanner": test_scanner}[name](cfg)
     audit(db, a.handle, "integrations.test", f"{name} ok={res['ok']}"); db.commit()
     return {**res, "configured": True, "mode": cfg.get("mode")}
