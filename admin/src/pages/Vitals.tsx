@@ -1,0 +1,55 @@
+/* Vitals: live system health from GET /admin/vitals (ops.read). Every number is measured by the API when the page
+   loads (or on Refresh). A probe that fails shows its error instead of a number; nothing is sampled or invented. */
+import { KIT } from '../App';
+import { useApi } from '../api';
+
+type Probe = { ok: boolean | null; ms?: number; error?: string; status?: string };
+type V = {
+  at: number; env: string; probeMs: number;
+  api: { ok: boolean; version: string; uptimeSec: number; pid: number };
+  db: Probe & { sizeBytes?: number; connections?: number; revision?: string | null };
+  redis: Probe & { memoryBytes?: number; keys?: number };
+  realtime: { socketsThisProcess: number; usersThisProcess: number; usersOnline: number; scope: string };
+  media: Probe & { path: string; totalBytes?: number; usedBytes?: number; freeBytes?: number };
+  backups: Probe & { newest?: string; ageHours?: number; sizeBytes?: number; count?: number };
+  work: { key: string; label: string; byStatus: Record<string, number> | null }[];
+  push: { ok: boolean | null; last24h?: Record<string, number>; total?: number; failureRate?: number };
+  rtc: { turnConfigured: boolean; note: string };
+};
+const OPEN = new Set(['open', 'pending', 'investigating', 'requested', 'review', 'queued', 'held']);
+const bytes = (b?: number) => b == null ? '—' : b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB';
+const dur = (s: number) => s >= 86400 ? `${Math.floor(s / 86400)} d ${Math.floor(s % 86400 / 3600)} h` : s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : `${Math.floor(s / 60)} min`;
+
+export function VitalsPage() {
+  const { Card, Pill } = KIT;
+  const r = useApi<V>('/admin/vitals'); const v = r.data;
+  const tone = (ok: boolean | null | undefined) => ok === true ? 'mint' : ok === false ? 'red' : 'gray';
+  const word = (p: Probe) => p.ok === true ? 'ok' : p.ok === false ? (p.error ?? p.status ?? 'failing') : (p.status ?? 'n/a');
+  const svc = (name: string, p: Probe, rows: [string, string][]) => <Card key={name} className="svc">
+    <div className="svc-h"><span className={'dot ' + (p.ok === true ? 'ok' : p.ok === false ? 'off' : 'warn')} /><b>{name}</b></div>
+    <Pill tone={tone(p.ok)}>{word(p)}</Pill>
+    <div className="svc-m">{rows.map(([k, x]) => <div key={k}><small>{k}</small><b>{x}</b></div>)}</div></Card>;
+  if (r.error) return <Card title="Vitals"><div className="errbox">{r.error}</div></Card>;
+  if (!v) return <Card title="Vitals"><p className="muted">Measuring…</p></Card>;
+  const pct = v.media.totalBytes ? Math.round((v.media.usedBytes ?? 0) / v.media.totalBytes * 100) : null;
+  return <>
+    <p className="note">Measured {new Date(v.at).toLocaleTimeString()} on API process {v.api.pid} ({v.env}) in {v.probeMs} ms. <button className="btn sm ghost" onClick={r.reload}>Refresh</button></p>
+    <div className="grid g3">
+      {svc('VibeLoop API', { ok: v.api.ok }, [['Version', v.api.version], ['Process uptime', dur(v.api.uptimeSec)]])}
+      {svc('Database', v.db, [['Round trip', v.db.ms != null ? v.db.ms + ' ms' : '—'], ['Size', bytes(v.db.sizeBytes)], ['Connections', String(v.db.connections ?? '—')], ['Migration', v.db.revision ?? '—']])}
+      {svc('Redis', v.redis, [['Round trip', v.redis.ms != null ? v.redis.ms + ' ms' : '—'], ['Memory', bytes(v.redis.memoryBytes)], ['Keys', String(v.redis.keys ?? '—')]])}
+      {svc('Realtime', { ok: true }, [['Users online', String(v.realtime.usersOnline)], ['Sockets (this process)', String(v.realtime.socketsThisProcess)], ['Scope', v.realtime.scope]])}
+      {svc('Media disk', v.media, [['Used', `${bytes(v.media.usedBytes)}${pct != null ? ` (${pct}%)` : ''}`], ['Free', bytes(v.media.freeBytes)]])}
+      {svc('Backups', v.backups, [['Newest', v.backups.newest ?? '—'], ['Age', v.backups.ageHours != null ? v.backups.ageHours + ' h' : '—'], ['Kept', String(v.backups.count ?? '—')]])}
+      {svc('Push (24 h)', { ok: v.push.ok === null ? null : (v.push.failureRate ?? 0) < 0.05 }, [['Sent', String(v.push.last24h?.sent ?? 0)], ['Failed', String(v.push.last24h?.failed ?? 0)], ['Failure rate', ((v.push.failureRate ?? 0) * 100).toFixed(1) + '%']])}
+      {svc('Calls relay (TURN)', { ok: v.rtc.turnConfigured ? true : null, status: 'not configured' }, [['Note', v.rtc.note]])}
+    </div>
+    <Card title="Work waiting (live counts by status)">
+      <table><thead><tr><th>Queue</th><th>Waiting</th><th>All statuses</th></tr></thead><tbody>
+        {v.work.map(w => { const waiting = w.byStatus ? Object.entries(w.byStatus).filter(([s]) => OPEN.has(s)).reduce((a, [, n]) => a + n, 0) : null;
+          return <tr key={w.key}><td>{w.label}</td><td>{waiting == null ? <span className="muted">unavailable</span> : <Pill tone={waiting ? 'amber' : 'mint'}>{waiting}</Pill>}</td>
+            <td className="muted small">{w.byStatus ? Object.entries(w.byStatus).map(([s, n]) => `${s} ${n}`).join(' · ') || 'empty' : '—'}</td></tr>; })}
+      </tbody></table>
+    </Card>
+  </>;
+}

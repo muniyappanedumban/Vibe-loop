@@ -28,7 +28,7 @@ services:
       WEB_CONCURRENCY: "2"
       MEDIA_DIR: /var/lib/vibeloop/media
     command: ["sh", "-c", "alembic upgrade head && exec gunicorn app.main:app -c gunicorn.conf.py"]
-    volumes: ["media:/var/lib/vibeloop/media"]
+    volumes: ["media:/var/lib/vibeloop/media", "db-backups:/backups:ro"]   # backups read-only: Admin → Vitals shows the newest dump
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }

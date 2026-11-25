@@ -14,6 +14,7 @@ import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import { BiPage } from './pages/BiPage';
 import { SoundsPage } from './pages/Sounds';
 import { LocationPage } from './pages/Location';
+import { VitalsPage } from './pages/Vitals';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 
 /* Demo-only state (abuse rules / flagged accounts) — everything else comes from the API. */
@@ -291,26 +292,6 @@ function Payouts() {
       </tbody></table></Card>
     </>;
   }}</Gate>;
-}
-
-function Health() {
-  const h = useApi<{ ok: boolean; db: string; version: string }>('/health');
-  const svcs = [['Loop service', 'operational', 52, 0.04], ['Render workers', 'degraded', 410, 1.8], ['AI assist', 'operational', 620, 0.3], ['Payments', 'not connected', 0, 0], ['Notifications', 'operational', 24, 0.01]] as const;
-  const queues = [['render.jobs', 128, 500], ['ai.captions', 42, 300], ['moderation.scan', 17, 200], ['notify.push', 3, 1000]] as const;
-  return <>
-    <div className="grid g3">
-      <Card className="svc"><div className="svc-h"><span className={'dot ' + (h.data?.ok ? 'ok' : h.error ? 'off' : 'warn')} /><b>VibeLoop API</b></div>
-        <Pill tone={h.data?.ok ? 'mint' : h.error ? 'red' : 'gray'}>{h.data?.ok ? 'operational · live' : h.error ? 'unreachable' : 'checking'}</Pill>
-        <div className="svc-m"><div><small>Database</small><b>{h.data?.db ?? '—'}</b></div><div><small>Version</small><b>{h.data?.version ?? '—'}</b></div></div>
-        {h.error && <div className="errbox">{h.error}</div>}</Card>
-      {svcs.map(([n, st, lat, err]) => <Card key={n} className="svc">
-        <div className="svc-h"><span className={'dot ' + (st === 'operational' ? 'ok' : st === 'degraded' ? 'warn' : 'off')} /><b>{n}</b><Demo /></div>
-        <Pill tone={st === 'operational' ? 'mint' : st === 'degraded' ? 'amber' : 'gray'}>{st}</Pill>
-        <div className="svc-m"><div><small>p95 latency</small><b>{st === 'not connected' ? '—' : lat + ' ms'}</b></div><div><small>Error rate</small><b className={err > 1 ? 'red' : ''}>{st === 'not connected' ? '—' : err + '%'}</b></div></div>
-      </Card>)}</div>
-    <NotReady>Only the API card is a live probe (GET /health). The other services and queue depths are static demo samples.</NotReady>
-    <Card title="Queue depths" extra={<Demo />}>{queues.map(([n, v, c]) => <div key={n} className="qrow"><code>{n}</code><Bar v={v} max={c} tone={v / c > .2 ? 'warm' : 'prism'} /><span className="num">{v} / {c}</span></div>)}</Card>
-  </>;
 }
 
 function Costs() {
@@ -2426,7 +2407,7 @@ function Tabs<T extends string>({ v, set, opts }: { v: T; set: (t: T) => void; o
   return <div className="tabs">{opts.map(([k, l]) => <button key={k} className={v === k ? 'on' : ''} onClick={() => set(k)}>{l}</button>)}</div>;
 }
 
-const VIEWS: Record<Slug, () => ReactNode> = { dashboard: Dashboard, users: Users, moderation: Moderation, payouts: Payouts, health: Health, costs: Costs, flags: Flags, audit: Audit, privacy: Privacy, abuse: Abuse, appeals: Appeals, scan: ScanQueue, incidents: Incidents, extras: Extras, revenue: Revenue, announcements: Announcements, roles: Roles, settings: SettingsPage, emoji: Emoji, features: Features, search: GlobalSearch,
+const VIEWS: Record<Slug, () => ReactNode> = { dashboard: Dashboard, users: Users, moderation: Moderation, payouts: Payouts, health: VitalsPage, costs: Costs, flags: Flags, audit: Audit, privacy: Privacy, abuse: Abuse, appeals: Appeals, scan: ScanQueue, incidents: Incidents, extras: Extras, revenue: Revenue, announcements: Announcements, roles: Roles, settings: SettingsPage, emoji: Emoji, features: Features, search: GlobalSearch,
   navigation: NavigationPage, userapp: UserAppSettingsPage, switches: AllSwitchesPage, bi: BiPage, sounds: SoundsPage, location: LocationPage, themes: ThemesPage, screens: ScreensPage, limits: LimitsPage, zones: ZonesPage, slabs: SlabsPage, languages: LanguagesPage, preview: PreviewPage, otp: OtpPage, identity: IdentityPage, chat: ChatPage, learn: LearnPage, realtime: RealtimePage, finance: FinancePage, render: RenderPage, refunds: RefundsPage, recon: ReconPage, analytics: AnalyticsPage, copyright: CopyrightPage, stickers: StickersPage, calls: CallsPage, push: PushPage, e2ee: E2eePage,
   cashflow: CashFlowPage, money: MoneyPage, plans: PlansPage, countries: CountriesPage, boosts: BoostsPage, stash: StashPage, plugs: PlugsPage, promos: PromosPage, uploads: UploadsPage,
   pages: PagesPage, blog: BlogPage, reviews: ReviewsPage, speakup: SpeakUpPage };
