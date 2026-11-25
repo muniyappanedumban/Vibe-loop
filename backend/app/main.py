@@ -364,7 +364,9 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     if b.id and (ex := db.get(M.Post, b.id)):  # v4 idempotent create (offline outbox re-send)
         if ex.author_id != u.id: raise HTTPException(409, 'Post id exists')
         return post_json(db, ex, u)
-    if b.kind not in ("photo", "carousel", "thought", "motion"): raise HTTPException(400, "Unknown post type")
+    if b.kind not in ("photo", "carousel", "thought", "motion", "audio"): raise HTTPException(400, "Unknown post type")
+    if b.kind == "audio":  # Soundboard: audio posts (features.audioPosts) need an uploaded audio file
+        from .routes_sounds import check_audio_post; check_audio_post(db, u, b.mediaUrl)
     if b.lens and b.lens not in LENS_KEYS: raise HTTPException(400, 'Unknown lens')
     from .user_app import get as ua_get
     from .config_resolver import resolve as _resolve
@@ -395,6 +397,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
         data['poll'] = {"q": b.poll.q.strip(), "options": [{"text": o.strip(), "votes": 0} for o in b.poll.options], "voters": {}}
     if db.get(M.Post, data['id']): raise HTTPException(409, 'Post id exists')
     p = M.Post(author_id=u.id, **data); db.add(p); db.flush()
+    from .routes_sounds import link_post_sound; link_post_sound(db, p, u, b.sound)  # sound="snd_…" → catalogue sound
     from . import render
     render.enqueue(db, p, u)  # video Drops: real trim/speed render + faststart + poster in the background
     audit(db, u.handle, "post.schedule" if publish_at else "post.create", p.id); db.commit(); return post_json(db, p, u)
@@ -624,3 +627,4 @@ from . import routes_copyright; app.include_router(routes_copyright.router)  # c
 from . import routes_blink_stickers; app.include_router(routes_blink_stickers.router)  # interactive Blink stickers
 from . import routes_ledger; app.include_router(routes_ledger.router)  # commission rules + creator ledger (VibeLoop Earn)
 from . import routes_signals; app.include_router(routes_signals.router)  # Pulse Signals: post views + watch time (features.watchEvents)
+from . import routes_sounds; app.include_router(routes_sounds.router)  # Soundboard: sound catalogue, sound pages, Sound Library (features.sounds)
