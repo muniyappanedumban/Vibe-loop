@@ -199,6 +199,39 @@ export function useToast() {
   return { toast: <Toast msg={t?.msg ?? null} kind={t?.kind} />, show };
 }
 
+/** v6 pill segmented control (grey track, white raised selection) — status filters like Live / Completed / Cancelled. */
+export function Segmented<K extends string>({ options, value, onChange, style }: { options: { key: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void; style?: ViewStyle }) {
+  return (
+    <View style={[seg.track, style]} accessibilityRole="tablist">
+      {options.map(o => { const on = o.key === value; return (
+        <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={o.label} style={[seg.item, on && seg.on, on && shadow]}>
+          <Text style={[seg.t, on && seg.tOn]} numberOfLines={1}>{o.label}{o.count ? ` · ${o.count}` : ''}</Text>
+        </Pressable>); })}
+    </View>
+  );
+}
+/** v6 stat strip: one white card, values split by hairlines (Today's earnings · Trips · …). `money` values render green. */
+export function StatStrip({ items, style }: { items: { label: string; value: string; money?: boolean }[]; style?: ViewStyle }) {
+  return (
+    <View style={[seg.strip, shadow, style]}>
+      {items.map((it, i) => (
+        <View key={it.label} style={[seg.stat, i > 0 && seg.statDiv]} accessible accessibilityLabel={`${it.label}: ${it.value}`}>
+          <Text style={seg.statL} numberOfLines={1}>{it.label}</Text>
+          <Text style={[seg.statV, it.money && { color: C.money }]} numberOfLines={1} adjustsFontSizeToFit>{it.value}</Text>
+        </View>))}
+    </View>
+  );
+}
+const seg = StyleSheet.create({
+  track: { flexDirection: 'row', backgroundColor: C.track, borderRadius: 999, padding: 4 },
+  item: { flex: 1, minHeight: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  on: { backgroundColor: C.surface },
+  t: { fontSize: 14, fontWeight: '600', color: C.inkSoft }, tOn: { color: C.ink, fontWeight: '700' },
+  strip: { flexDirection: 'row', backgroundColor: C.surface, borderRadius: 22, borderWidth: 1, borderColor: C.line, paddingVertical: 14 },
+  stat: { flex: 1, paddingHorizontal: 14, gap: 4 }, statDiv: { borderLeftWidth: 1, borderLeftColor: C.line },
+  statL: { fontSize: 13, color: C.inkSoft, fontWeight: '500' }, statV: { fontSize: 22, fontWeight: '700', color: C.ink, letterSpacing: -0.3 },
+});
+
 export const shadow = Platform.select<ViewStyle>({ web: { boxShadow: '0 6px 20px rgba(14,24,56,0.06)' } as any, default: { shadowColor: '#0E1838', shadowOpacity: 0.06, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 } });
 
 const st = StyleSheet.create({

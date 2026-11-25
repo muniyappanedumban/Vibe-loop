@@ -1,11 +1,13 @@
 // "Aqua Pulse" — the Chat module's own palette (Social keeps "Prism Pulse"). Same ink family so switching feels like one app.
 export const CC = {
-  // "Lagoon" (server preset mono): deep teal-navy, same card + dock language as Glow's Harbor.
-  bg: '#F1F5F7', surface: '#FFFFFF', ink: '#0C1E28', ink2: '#16303D', inkSoft: '#63737C', line: '#DFE7EB',
-  teal: '#126A7A', tealSoft: '#E2EFF1', aqua: '#0B4F63', aquaSoft: '#DEEBEE', coral: '#FF7A59', coralSoft: '#FFEAE3', sun: '#FF7A59', sunSoft: '#FFEFE9',
+  // "Lagoon v6" (server preset mono): calm sea-navy brand, teal/sea accent, softer sea-tinted surfaces.
+  bg: '#F1F6F7', surface: '#FFFFFF', ink: '#0C1E28', ink2: '#16303D', inkSoft: '#63737C', line: '#DEE8EA',
+  teal: '#173B66', tealSoft: '#E3EAF2', aqua: '#0E7C86', aquaSoft: '#DDF0F1', coral: '#FF7A59', coralSoft: '#FFEAE3', sun: '#19A79B', sunSoft: '#DDF4F1',
+  // fixed semantic tokens: money / positive, segmented track
+  money: '#0E7A4F', moneySoft: '#E3F4EC', track: '#E5ECEE',
   me: '#0C2A35', them: '#FFFFFF',
 };
-export const AQUA = ['#1A7E90', '#0B4F63'] as const;
+export const AQUA = ['#1E4C80', '#0E7C86'] as const;
 export const BUBBLE_THEMES: Record<string, [string, string]> = {
-  aqua: ['#1A7E90', '#0B4F63'], ink: ['#0B1416', '#24363A'], sunset: ['#FF8A5B', '#FF5A8A'], night: ['#0B1F24', '#244E57'], lime: ['#7BD85E', '#14B88D'], grape: ['#7B5CFF', '#14A8E6'],
+  aqua: ['#1E4C80', '#0E7C86'], ink: ['#0B1416', '#24363A'], sunset: ['#FF8A5B', '#FF5A8A'], night: ['#0B1F24', '#244E57'], lime: ['#7BD85E', '#14B88D'], grape: ['#7B5CFF', '#14A8E6'],
 };
