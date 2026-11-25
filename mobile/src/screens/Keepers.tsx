@@ -15,7 +15,6 @@ import { useFeature, useT } from '../lib/config';
 import { Media } from '../components/Lens';
 import { VideoClip } from '../components/VideoClip';
 import { ReactionSheet } from '../components/ReactionSheet';
-import { AdSlot } from './Money2';
 import { mediaUri } from './Studio';
 import { Linking } from 'react-native';
 import { chat } from '../chat/useChat';

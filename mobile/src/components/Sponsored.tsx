@@ -1,0 +1,118 @@
+// #74 In-app ad surfaces — Glow only. Sponsored cards for the feed and explore, a full-screen sponsored page for Flicks
+// and Blinks. Every ad shows a clear "Sponsored" label with Why this ad · Hide · Report. Events go to the server with the
+// sealed delivery token: impression on show, view after ≥2 s on screen, click on the call to action.
+// Hush NEVER shows ads: this component renders nothing when the Hush module is active, whatever the caller asks.
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, Pressable, Image, Linking, StyleSheet } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { C, S, T } from '../theme/tokens';
+import { Card, Btn, Tag } from './UI';
+import { Icon } from './Icon';
+import { call, online, useSession } from '../lib/api';
+import { useMoney } from '../screens/Money2';
+
+export type Place = 'feed' | 'explore' | 'flicks' | 'blinks';
+type Ad = { campaignId?: string; id?: string; label: string; sponsor: string; title?: string; body?: string; cta?: string; url?: string; mediaUrl?: string; token?: string; type?: string };
+const SESSION = Math.random().toString(36).slice(2, 14);
+const HIDDEN_KEY = 'vibeloop-hidden-ads';
+let hidden: Set<string> | null = null;
+const loadHidden = async () => { if (hidden) return hidden; try { hidden = new Set(JSON.parse((await AsyncStorage.getItem(HIDDEN_KEY)) || '[]')); } catch { hidden = new Set(); } return hidden; };
+const abs = (u?: string) => (!u ? null : u.startsWith('/') ? useSession.getState().apiUrl + u : u);
+const event = (ad: Ad, type: 'impression' | 'view' | 'click') => { if (ad.campaignId) call('POST', `/ads/campaigns/${ad.campaignId}/event`, { type, session: SESSION, token: ad.token ?? '' }).catch(() => {}); };
+
+/** Fetches one ad for a placement. null while loading / when there's none / in Hush / when ads are off. */
+export function useAd(place: Place) {
+  const on = useMoney('ads'); const mod = useSession(s => s.module); const [ad, setAd] = useState<Ad | null>(null);
+  useEffect(() => {
+    if (!on || mod === 'chat' || !online()) { setAd(null); return; }
+    let alive = true;
+    Promise.all([call<any>('GET', `/ads/slot?place=${place}`), loadHidden()]).then(([r]) => { const a: Ad | null = r?.ad ?? null; if (alive) setAd(a && !hidden!.has(a.campaignId ?? a.id ?? '') ? a : null); }).catch(() => alive && setAd(null));
+    return () => { alive = false; };
+  }, [on, mod, place]);
+  return mod === 'chat' ? null : ad;
+}
+
+function useAdEvents(ad: Ad | null) {
+  const seen = useRef(false);
+  useEffect(() => { if (!ad || seen.current) return; seen.current = true; event(ad, 'impression'); const t = setTimeout(() => event(ad, 'view'), 2000); return () => clearTimeout(t); }, [ad]);
+}
+
+function AdMenu({ ad, place, onHide, dark, part = 'both', state }: { ad: Ad; place: Place; onHide: () => void; dark?: boolean; part?: 'both' | 'trigger' | 'panel'; state?: [('menu' | 'why' | null), (v: any) => void] }) {
+  const own = useState<'menu' | 'why' | null>(null); const [open, setOpen] = state ?? own; const [why, setWhy] = useState<string | null>(null); const [reported, setReported] = useState(false);
+  const fg = dark ? '#fff' : C.ink; const soft = dark ? 'rgba(255,255,255,.8)' : C.inkSoft;
+  const showWhy = () => { setOpen('why'); call<any>('GET', '/me/ad-preferences').then(p => setWhy(`${p.personalized ? 'Matched to the interests you picked.' : 'Not personalised — shown because of where it appears.'} It's a ${place === 'feed' ? 'feed' : place} placement paid for by ${ad.sponsor || 'an advertiser'}. ${p.explain}`)).catch(() => setWhy(`Paid for by ${ad.sponsor || 'an advertiser'}. Sponsored posts never use your messages or anything private.`)); };
+  const hide = async () => { const h = await loadHidden(); h.add(ad.campaignId ?? ad.id ?? ''); AsyncStorage.setItem(HIDDEN_KEY, JSON.stringify([...h].slice(-500))).catch(() => {}); onHide(); };
+  const report = () => { call('POST', '/reports', { target: `ad:${ad.campaignId ?? ad.id}`, reason: 'Reported from a sponsored post' }).catch(() => {}); setReported(true); };
+  const trigger = <Pressable onPress={() => setOpen((o: any) => (o ? null : 'menu'))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Ad options"><Icon name="more" size={20} color={soft} /></Pressable>;
+  if (part === 'trigger') return trigger;
+  if (part === 'panel') return open ? (
+    <View style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.line, backgroundColor: C.bg }}>
+      {open === 'why' ? <Text style={[T.small, { color: fg, padding: 12 }]}>{why ?? 'Loading…'}</Text> : (<>
+        <Pressable onPress={showWhy} style={st.row} accessibilityRole="button"><Icon name="bulb" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>Why this ad</Text></Pressable>
+        <Pressable onPress={hide} style={st.row} accessibilityRole="button"><Icon name="close" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>Hide this ad</Text></Pressable>
+        <Pressable onPress={report} disabled={reported} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{reported ? 'Reported — thanks' : 'Report ad'}</Text></Pressable>
+      </>)}
+    </View>) : null;
+  return (
+    <View>
+      <Pressable onPress={() => setOpen((o: any) => (o ? null : 'menu'))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Ad options"><Icon name="more" size={20} color={soft} /></Pressable>
+      {open ? (
+        <View style={[st.menu, dark && { backgroundColor: 'rgba(14,24,56,.92)', borderColor: 'transparent' }]}>
+          {open === 'why' ? <Text style={[T.small, { color: fg, padding: 12 }]}>{why ?? 'Loading…'}</Text> : (<>
+            <Pressable onPress={showWhy} style={st.row} accessibilityRole="button"><Icon name="bulb" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>Why this ad</Text></Pressable>
+            <Pressable onPress={hide} style={st.row} accessibilityRole="button"><Icon name="close" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>Hide this ad</Text></Pressable>
+            <Pressable onPress={report} disabled={reported} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{reported ? 'Reported — thanks' : 'Report ad'}</Text></Pressable>
+          </>)}
+        </View>) : null}
+    </View>
+  );
+}
+
+/** Feed / Explore card. Renders nothing without an ad (or in Hush). */
+export function SponsoredCard({ place }: { place: 'feed' | 'explore' }) {
+  const ad0 = useAd(place); const [gone, setGone] = useState(false); const ad = gone ? null : ad0; useAdEvents(ad); const menu = useState<'menu' | 'why' | null>(null);
+  if (!ad) return null;
+  const img = abs(ad.mediaUrl);
+  return (
+    <Card style={{ marginBottom: 16, padding: 0 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 }}>
+        <View style={st.logo}><Icon name="shop" size={16} color={C.violet} /></View>
+        <View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }} numberOfLines={1}>{ad.sponsor || 'Sponsored'}</Text><Tag label={(ad.label || 'Sponsored').toUpperCase()} color={C.inkSoft} bg={C.track} /></View>
+        <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="trigger" state={menu} />
+      </View>
+      <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="panel" state={menu} />
+      {img ? <Image source={{ uri: img }} style={{ width: '100%', height: 220 }} resizeMode="cover" accessibilityLabel={ad.title ?? 'Sponsored image'} /> : null}
+      <View style={{ padding: 12 }}>
+        {ad.title ? <Text style={T.h3}>{ad.title}</Text> : null}
+        {ad.body ? <Text style={[T.small, { marginTop: 4 }]}>{ad.body}</Text> : null}
+        {ad.url ? <Btn small kind="ink" title={ad.cta || 'Learn more'} icon="link" style={{ marginTop: 10 }} onPress={() => { event(ad, 'click'); Linking.openURL(ad.url!).catch(() => {}); }} /> : null}
+      </View>
+    </Card>
+  );
+}
+
+/** Full-screen sponsored page between Flicks or Blinks. `ad` comes from useAd(place) in the parent so it can decide where to insert it. */
+export function SponsoredPage({ ad, place, height, onHide }: { ad: Ad; place: 'flicks' | 'blinks'; height: number; onHide: () => void }) {
+  useAdEvents(ad); const img = abs(ad.mediaUrl);
+  return (
+    <View style={{ height, backgroundColor: '#0B1022', justifyContent: 'flex-end' }}>
+      {img ? <Image source={{ uri: img }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+      <View style={{ position: 'absolute', top: 56, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={[st.logo, { backgroundColor: 'rgba(255,255,255,.15)' }]}><Icon name="shop" size={16} color="#fff" /></View>
+        <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>{ad.sponsor || 'Sponsored'}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontWeight: '700', fontSize: 11, letterSpacing: 1 }}>{(ad.label || 'Sponsored').toUpperCase()}</Text></View>
+        <AdMenu ad={ad} place={place} onHide={onHide} dark />
+      </View>
+      <View style={{ padding: 20, paddingBottom: 120, gap: 6, backgroundColor: 'rgba(0,0,0,.35)' }}>
+        {ad.title ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22 }}>{ad.title}</Text> : null}
+        {ad.body ? <Text style={{ color: 'rgba(255,255,255,.9)' }}>{ad.body}</Text> : null}
+        {ad.url ? <Btn small title={ad.cta || 'Learn more'} icon="link" style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => { event(ad, 'click'); Linking.openURL(ad.url!).catch(() => {}); }} /> : null}
+      </View>
+    </View>
+  );
+}
+
+const st = StyleSheet.create({
+  logo: { width: 34, height: 34, borderRadius: 17, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' },
+  menu: { position: 'absolute', right: 0, top: 26, width: 230, backgroundColor: C.surface, borderRadius: 14, borderWidth: 1, borderColor: C.line, zIndex: 20, elevation: 8, shadowColor: '#0E1838', shadowOpacity: 0.15, shadowRadius: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 11 }, rowT: { fontWeight: '700' },
+});

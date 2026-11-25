@@ -44,6 +44,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'SettingsHub', folder: '36-settings-hub' },
   { name: 'Settings', folder: '37-settings-account', query: 'section=account' },
   { name: 'Settings', folder: '38-settings-privacy', query: 'section=privacy' },
+  { name: 'AdPreferences', folder: '38b-ad-preferences' },
   { name: 'Settings', folder: '39-settings-notifications', query: 'section=notifications' },
   { name: 'Settings', folder: '40-settings-creation', query: 'section=creation' },
   { name: 'Settings', folder: '41-settings-monetisation', query: 'section=monetisation' },
