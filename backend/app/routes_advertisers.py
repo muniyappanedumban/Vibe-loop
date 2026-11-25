@@ -19,11 +19,15 @@ from .db import get_db
 from . import models as M
 from . import models_ads as A
 from . import ads_auction as _AU  # noqa: F401  registers the ad_bids table
+from . import routes_ad_creatives as CRV  # ADS-2 formats + creative review (router mounted below)
 from . import routes_ad_billing as BILL  # ADS-4 billing: credit lines, spend limits, invoices, GST (router mounted below)
 from .security import current_user, audit
 from .perms import perm
 
 router = APIRouter()
+# mounted here so main.py stays untouched; first, so /business/campaigns/{cid}/creatives wins over /business/campaigns/{cid}/{action}
+router.include_router(CRV.router)
+router.include_router(BILL.router)
 FIN = perm("finance")
 MOD = perm("moderation")
 DAY = 86_400_000
@@ -228,6 +232,7 @@ def my_report(cid: str, u: M.User = Depends(current_user), db: Session = Depends
 def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int) -> bool:
     from .routes_money import country_of
     if place not in (c.placements or []): return False
+    if not CRV.servable(db, c, place, u): return False  # has creatives but none approved for this placement
     if not c.start_at <= now < c.end_at: return False
     t = c.targeting or {}; prof = u.profile or {}
     if (t.get("adultsOnly") or t.get("category") in RESTRICTED) and (prof.get("teen") or not prof.get("birthDate")): return False
@@ -273,7 +278,8 @@ def campaign_for_slot(db: Session, u: M.User, place: str) -> dict | None:
         from .serial import post_json
         post = post_json(db, p, u)
     adv = db.get(A.Advertiser, c.advertiser_id)
-    return {"ad": {"campaignId": c.id, "label": "Sponsored", "sponsor": adv.business_name if adv else "", "type": c.type, "post": post,
+    cr = CRV.for_slot(db, c, place, u)
+    return {"ad": {"format": cr.format if cr else "sponsored_post", "creative": CRV.cr_json(db, cr, full=False) if cr else None,"campaignId": c.id, "label": "Sponsored", "sponsor": adv.business_name if adv else "", "type": c.type, "post": post,
                    "title": (c.creative or {}).get("title"), "body": (c.creative or {}).get("body"), "cta": (c.creative or {}).get("cta") or "Learn more",
                    "url": (c.creative or {}).get("url"), "mediaUrl": (c.creative or {}).get("mediaUrl"),
                    "billing": w["bid"].bid_type, "token": AU.seal(c.id, u.id, w["bid"].bid_type, w["price"], now)},
@@ -507,6 +513,3 @@ def put_ad_prefs(b: AdPrefsIn, u: M.User = Depends(current_user), db: Session = 
     soc = dict(u.social or {}); soc["adPrefs"] = {**(soc.get("adPrefs") or {}), "personalized": b.personalized}; u.social = soc
     audit(db, u.handle, "ads.prefs", f"personalized={b.personalized}"); db.commit()
     return get_ad_prefs(u)
-
-
-router.include_router(BILL.router)  # mounted here so main.py stays untouched
