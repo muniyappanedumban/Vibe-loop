@@ -64,7 +64,7 @@ export function ChatList({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}>
       <CScreen>
-        <CTop title={tr('nav.Chats', 'Hush')} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} right={<View style={{ flexDirection: 'row', gap: 8 }}><CIconBtn name="search" label="Find messages" onPress={() => navigation.navigate('ChatSearch')} /><CIconBtn name="star" label="Starred" onPress={() => navigation.navigate('Starred')} /></View>} />
+        <CTop title={tr('nav.Chats', 'Hush')} sub={(() => { const u = st.convs.filter(c => !c.archived && !vaultIds.includes(c.id) && c.unread > 0).length; const on = st.convs.filter(c => !c.group && c.members[0]?.lastSeen && Date.now() - c.members[0].lastSeen! < 120_000).length; return [u ? `${u} unread chat${u === 1 ? '' : 's'}` : 'All caught up', on ? `${on} online now` : null].filter(Boolean).join(' · '); })()} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} right={<View style={{ flexDirection: 'row', gap: 8 }}><CIconBtn name="search" label="Find messages" onPress={() => navigation.navigate('ChatSearch')} /><CIconBtn name="star" label="Starred" onPress={() => navigation.navigate('Starred')} /></View>} />
         {st.statuses.length ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }} style={{ marginBottom: 14 }}>
             {st.statuses.slice(0, 8).map(s => { const by = typeof s.by === 'string' ? { name: 'You', hue: 180 } : s.by; return (

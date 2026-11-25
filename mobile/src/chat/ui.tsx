@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import { CC, AQUA } from './theme';
 import { ChatIcon, ChatIconName } from './ChatIcon';
 import { DSwitch } from '../components/ModuleSwitch';
+import { useSession } from '../lib/api';
 
 export const ct = {
   h1: { fontSize: 26, fontWeight: '700' as const, letterSpacing: -0.4, color: CC.ink }, h3: { fontSize: 16, fontWeight: '600' as const, color: CC.ink },
@@ -19,14 +20,18 @@ export function CScreen({ children, scroll = true, bottom = 120 }: { children: R
   return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: CC.bg }}>{scroll ? <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{inner}</ScrollView> : inner}</KeyboardAvoidingView>;
 }
 // Module switch on its own row; the screen title shares the next row with the action icons, so nothing spills off 320dp phones.
-export function CTop({ title, right, onTitleLongPress }: { title: string; right?: React.ReactNode; onTitleLongPress?: () => void }) {
+/** v7 Hush home header (every Hush tab): one calm floating card — Me · Glow⇄Hush · tab actions — then the big title. */
+export function CTop({ title, sub, right, onTitleLongPress }: { title: string; sub?: string; right?: React.ReactNode; onTitleLongPress?: () => void }) {
+  const nav = useNavigation<any>(); const me = useSession(x => x.accounts.find(a => a.id === x.activeId));
   return (
     <View style={{ marginBottom: 14 }}>
-      <View style={{ marginBottom: 12 }}><DSwitch active="chat" /></View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Text style={[ct.h1, { flex: 1 }]} numberOfLines={1} onLongPress={onTitleLongPress} suppressHighlighting>{title}</Text>
+      <View style={s.topCard}>
+        <Pressable onPress={() => nav.navigate('ChatMe')} accessibilityRole="button" accessibilityLabel="Your Hush profile"><CAvatar name={me?.name ?? 'Me'} h={me?.hue ?? 190} size={38} /></Pressable>
+        <View style={{ flex: 1, alignItems: 'center' }}><DSwitch active="chat" /></View>
         {right}
       </View>
+      <Text style={[ct.h1, { marginTop: 16 }]} numberOfLines={1} onLongPress={onTitleLongPress} suppressHighlighting accessibilityRole="header">{title}</Text>
+      {sub ? <Text style={[ct.small, { marginTop: 2 }]}>{sub}</Text> : null}
     </View>
   );
 }
@@ -126,6 +131,7 @@ export function CSegmented<K extends string>({ options, value, onChange, style }
 }
 export const when = (t: number) => { const d = new Date(t); const now = new Date(); return d.toDateString() === now.toDateString() ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short' }); };
 const s = StyleSheet.create({
+  topCard: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: CC.surface, borderRadius: 28, paddingHorizontal: 10, paddingVertical: 8, borderWidth: 1, borderColor: CC.line, shadowColor: '#0C1E28', shadowOpacity: 0.05, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
   card: { backgroundColor: CC.surface, borderRadius: 22, padding: 16, borderWidth: 1, borderColor: CC.line, shadowColor: '#0C1E28', shadowOpacity: 0.05, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, height: 40, borderRadius: 20, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line },
   cnt: { minWidth: 18, height: 18, borderRadius: 6, backgroundColor: CC.coral, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
