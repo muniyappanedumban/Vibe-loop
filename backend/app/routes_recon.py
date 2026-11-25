@@ -158,12 +158,15 @@ def ledger_check(db: Session) -> tuple[dict, list]:
         if ref > o.amount: issues.append(_issue("over_refunded", "error", o.id, f"Refunded {ref} > amount {o.amount}"))
         if o.status == "refunded" and ref < o.amount: issues.append(_issue("refund_status_mismatch", "error", o.id, f"Marked refunded but only {ref} of {o.amount} processed"))
         if o.status == "paid" and o.amount and ref >= o.amount: issues.append(_issue("refund_status_mismatch", "warn", o.id, "Fully refunded but still marked paid"))
+    from . import journal
+    issues += journal.integrity_issues(db)  # double-entry book: unbalanced entries, creator_payable vs sub-ledger
+    tb = journal.trial_balance(db, include_test=True)
     real = [o for o in orders if o.status in ("paid", "refunded") and not o.test_mode]
     gross = sum(o.amount for o in real); refunds = sum(processed.get(o.id, 0) for o in real)
     summary = {"orders": len(orders), "paidOrders": len(real), "gross": gross, "fees": sum(o.fee for o in real), "refunded": refunds,
                "net": gross - refunds, "pendingRefunds": db.scalar(select(func.count()).select_from(R.Refund).where(R.Refund.status == "requested")) or 0,
                "issues": len(issues), "errors": sum(1 for i in issues if i["severity"] == "error"), "currency": "INR",
-               "note": "Live-mode orders only in money totals; test-mode and labelled demo orders are excluded."}
+               "journalBalanced": tb["balanced"], "note": "Live-mode orders only in money totals; test-mode and labelled demo orders are excluded."}
     return summary, issues
 
 def _save(db: Session, a: M.User, kind: str, summary: dict, issues: list) -> dict:

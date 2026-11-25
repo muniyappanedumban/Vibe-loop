@@ -1,0 +1,152 @@
+"""Double-entry journal (the ledger spine).
+
+Every money event posts one journal entry whose lines balance per currency (sum of debits == sum of credits).
+Entries are immutable: there is no update path; a correction is a reversal entry that mirrors the original lines.
+`ledger_entries` (creator/platform rows) and `ad_wallet_entries` stay as sub-ledgers for statuses and per-party views;
+the journal is the book of record, and nightly reconciliation checks the two agree.
+
+Chart of accounts (normal balance in brackets):
+  gateway_clearing         [asset]     money collected by Razorpay/Cashfree, not yet settled to our bank
+  bank                     [asset]     our bank account (settlements in, creator payouts out)
+  creator_payable          [liability] owed to creators (party = creator id)
+  advertiser_wallet        [liability] prepaid ad balances (party = advertiser id) — not revenue until spent
+  revenue_commission       [revenue]   platform share of creator sales (tips, gifts, memberships, digital)
+  revenue_subscription     [revenue]   VibeLoop plans
+  revenue_ads              [revenue]   recognised ad spend
+  adjustments_expense      [expense]   goodwill credits and corrections paid to creators
+Signed amounts below: debit = positive, credit = negative."""
+from collections import defaultdict
+from sqlalchemy import String, Integer, BigInteger, ForeignKey, Index, select, func
+from sqlalchemy.orm import Mapped, mapped_column, Session
+from sqlalchemy.exc import IntegrityError
+from .db import Base
+from . import models as M
+
+ACCOUNTS = {"gateway_clearing": "asset", "bank": "asset", "creator_payable": "liability", "advertiser_wallet": "liability",
+            "revenue_commission": "revenue", "revenue_subscription": "revenue", "revenue_ads": "revenue", "adjustments_expense": "expense"}
+PARTY_ACCOUNTS = {"creator_payable", "advertiser_wallet"}
+
+
+class JournalEntry(Base):
+    __tablename__ = "journal_entries"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("je"))
+    kind: Mapped[str] = mapped_column(String(24), index=True)        # sale|platform_sale|refund|ad_topup|ad_spend|ad_refund|adjustment|payout|payout_return|reversal
+    ref: Mapped[str] = mapped_column(String(80), default="")          # order / refund / payout / campaign id
+    memo: Mapped[str] = mapped_column(String(200), default="")
+    currency: Mapped[str] = mapped_column(String(3), default="INR")
+    reverses_id: Mapped[str | None] = mapped_column(String(40), nullable=True, unique=True)  # one reversal per entry at most
+    test_mode: Mapped[bool] = mapped_column(default=False)
+    idem: Mapped[str] = mapped_column(String(120), unique=True)
+    by: Mapped[str] = mapped_column(String(120), default="system")
+    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms, index=True)
+
+
+class JournalLine(Base):
+    __tablename__ = "journal_lines"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    entry_id: Mapped[str] = mapped_column(ForeignKey("journal_entries.id"), index=True)
+    account: Mapped[str] = mapped_column(String(24))
+    party_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    amount: Mapped[int] = mapped_column(Integer)  # paise; + debit, − credit
+    __table_args__ = (Index("ix_journal_lines_account_party", "account", "party_id"),)
+
+
+class Unbalanced(ValueError): pass
+
+
+def post(db: Session, kind: str, lines: list[tuple[str, str | None, int]], *, idem: str, ref: str = "", memo: str = "", currency: str = "INR",
+         by: str = "system", test_mode: bool = False, reverses_id: str | None = None) -> JournalEntry | None:
+    """lines = [(account, party_id, signed_amount)]. Zero lines are dropped. Raises Unbalanced; returns None if idem was already posted."""
+    lines = [(a, p, int(v)) for a, p, v in lines if int(v) != 0]
+    if not lines: return None
+    for a, p, _ in lines:
+        if a not in ACCOUNTS: raise ValueError(f"Unknown account {a}")
+        if (a in PARTY_ACCOUNTS) != bool(p): raise ValueError(f"{a} {'needs' if a in PARTY_ACCOUNTS else 'takes no'} party id")
+    if sum(v for _, _, v in lines) != 0: raise Unbalanced(f"{kind} {idem}: debits and credits differ by {sum(v for _, _, v in lines)}")
+    if db.scalar(select(JournalEntry.id).where(JournalEntry.idem == idem)): return None
+    e = JournalEntry(kind=kind, ref=ref[:80], memo=memo[:200], currency=currency, idem=idem[:120], by=by[:120], test_mode=test_mode, reverses_id=reverses_id)
+    try:
+        with db.begin_nested():
+            db.add(e); db.flush()
+            for a, p, v in lines: db.add(JournalLine(entry_id=e.id, account=a, party_id=p, amount=v))
+            db.flush()
+    except IntegrityError:
+        return None
+    return e
+
+def reverse(db: Session, entry_id: str, by: str, memo: str) -> JournalEntry | None:
+    """Mirror an entry's lines in a new entry (the only way to correct the book)."""
+    orig = db.get(JournalEntry, entry_id)
+    if not orig: raise LookupError("Entry not found")
+    if orig.reverses_id: raise ValueError("A reversal can't be reversed — post a new entry instead")
+    lines = [(l.account, l.party_id, -l.amount) for l in db.scalars(select(JournalLine).where(JournalLine.entry_id == entry_id))]
+    return post(db, "reversal", lines, idem=f"rev:{entry_id}", ref=entry_id, memo=memo, currency=orig.currency, by=by, test_mode=orig.test_mode, reverses_id=entry_id)
+
+
+# ---------------- event postings (called from the sub-ledger writers) ----------------
+REVENUE_FOR = {"subscription": "revenue_subscription"}
+
+def on_creator_sale(db: Session, o: M.Order, product: str, creator_share: int, commission: int):
+    post(db, "sale", [("gateway_clearing", None, o.amount), ("creator_payable", o.creator_id, -creator_share), ("revenue_commission", None, -commission)],
+         idem=f"sale:{o.id}", ref=o.id, memo=f"{product} by {o.user_id}", currency=o.currency, test_mode=o.test_mode)
+
+def on_platform_sale(db: Session, o: M.Order, product: str):
+    post(db, "platform_sale", [("gateway_clearing", None, o.amount), (REVENUE_FOR.get(product, "revenue_commission"), None, -o.amount)],
+         idem=f"sale:{o.id}", ref=o.id, memo=product, currency=o.currency, test_mode=o.test_mode)
+
+def on_refund(db: Session, o: M.Order, refund_id: str, amount: int, creator_part: int, platform_part: int, product: str):
+    """creator_part/platform_part are the positive shares taken back; together they equal amount."""
+    rev_acct = REVENUE_FOR.get(product, "revenue_commission")
+    lines = [("gateway_clearing", None, -amount), (rev_acct, None, platform_part)]
+    if creator_part: lines.append(("creator_payable", o.creator_id, creator_part))
+    post(db, "refund", lines, idem=f"refund:{refund_id}", ref=refund_id, memo=f"order {o.id}", currency=o.currency, test_mode=o.test_mode)
+
+def on_adjustment(db: Session, creator_id: str, amount: int, key: str, by: str, reason: str):
+    post(db, "adjustment", [("adjustments_expense", None, amount), ("creator_payable", creator_id, -amount)], idem=f"adjust:{key}", ref=creator_id, memo=reason, by=by)
+
+def on_payout(db: Session, payout_id: str, creator_id: str, amount: int, paid: bool, reference: str | None = None):
+    """paid=True: money left our bank. paid=False after a paid payout bounced: it comes back."""
+    if paid: post(db, "payout", [("creator_payable", creator_id, amount), ("bank", None, -amount)], idem=f"payout:{payout_id}", ref=payout_id, memo=reference or "")
+    else: post(db, "payout_return", [("bank", None, amount), ("creator_payable", creator_id, -amount)], idem=f"payout_return:{payout_id}", ref=payout_id, memo=reference or "")
+
+def on_ad_topup(db: Session, o: M.Order):
+    post(db, "ad_topup", [("gateway_clearing", None, o.amount), ("advertiser_wallet", o.ref_id, -o.amount)], idem=f"adtopup:{o.id}", ref=o.id, test_mode=o.test_mode)
+
+def on_ad_spend(db: Session, advertiser_id: str, amount: int, key: str, campaign_id: str):
+    post(db, "ad_spend", [("advertiser_wallet", advertiser_id, amount), ("revenue_ads", None, -amount)], idem=f"adspend:{key}", ref=campaign_id)
+
+def on_ad_refund(db: Session, advertiser_id: str, amount: int, key: str, campaign_id: str, reason: str):
+    post(db, "ad_refund", [("revenue_ads", None, amount), ("advertiser_wallet", advertiser_id, -amount)], idem=f"adrefund:{key}", ref=campaign_id, memo=reason)
+
+
+# ---------------- reports ----------------
+def balances(db: Session, include_test: bool = False, party: bool = False) -> dict:
+    q = select(JournalLine.account, *( [JournalLine.party_id] if party else []), func.sum(JournalLine.amount)).join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
+    if not include_test: q = q.where(JournalEntry.test_mode == False)  # noqa: E712
+    q = q.group_by(JournalLine.account, *( [JournalLine.party_id] if party else []))
+    out: dict = defaultdict(int)
+    for row in db.execute(q).all():
+        key = (row[0], row[1]) if party else row[0]
+        out[key] += int(row[-1] or 0)
+    return dict(out)
+
+def trial_balance(db: Session, include_test: bool = False) -> dict:
+    b = balances(db, include_test)
+    rows = [{"account": a, "type": ACCOUNTS[a], "debit": max(v, 0), "credit": max(-v, 0), "balance": v} for a, v in sorted(b.items())]
+    return {"rows": rows, "totalDebit": sum(r["debit"] for r in rows), "totalCredit": sum(r["credit"] for r in rows),
+            "balanced": sum(b.values()) == 0, "includesTestMode": include_test}
+
+def integrity_issues(db: Session) -> list[dict]:
+    """Unbalanced entries (should be impossible) and creator_payable vs the creator sub-ledger, per creator."""
+    issues = []
+    for eid, s in db.execute(select(JournalLine.entry_id, func.sum(JournalLine.amount)).group_by(JournalLine.entry_id).having(func.sum(JournalLine.amount) != 0)).all():
+        issues.append({"kind": "journal_unbalanced", "severity": "error", "orderId": None, "detail": f"entry {eid} off by {s}"})
+    from . import ledger as L
+    jp = {p: -v for (a, p), v in balances(db, include_test=True, party=True).items() if a == "creator_payable"}
+    sub = dict(db.execute(select(L.LedgerEntry.creator_id, func.sum(L.LedgerEntry.net)).where(L.LedgerEntry.account == "creator",
+               ~((L.LedgerEntry.kind == "payout") & (L.LedgerEntry.status.in_(("requested", "reversed"))))).group_by(L.LedgerEntry.creator_id)).all())
+    for cid in set(jp) | set(sub):
+        if cid and jp.get(cid, 0) != int(sub.get(cid) or 0):
+            issues.append({"kind": "journal_subledger_mismatch", "severity": "error", "orderId": None,
+                           "detail": f"creator {cid}: journal owes {jp.get(cid, 0)}, sub-ledger {int(sub.get(cid) or 0)}"})
+    return issues
