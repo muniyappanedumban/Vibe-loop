@@ -82,7 +82,9 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
     o.status, o.paid_at = "paid", M.now_ms()
     o.fee = round(o.amount * float(s["feePercent"]) / 100) if s.get("platformFees") and o.kind != "subscription" else 0
     if o.kind == "subscription":
-        db.add(M.Subscription(user_id=o.user_id, plan_id=o.ref_id, status="active", renews_at=o.paid_at + MONTH_MS, order_id=o.id))
+        from .routes_subs import on_renewal_paid, period_ms
+        if not on_renewal_paid(db, o):  # first purchase: new subscription for the plan's period
+            db.add(M.Subscription(user_id=o.user_id, plan_id=o.ref_id, status="active", renews_at=o.paid_at + period_ms(db, o.ref_id), order_id=o.id))
     if o.kind == "product" and (p := db.get(M.Product, o.ref_id)) and p.stock is not None: p.stock = max(0, p.stock - 1)
     from . import ledger  # authoritative creator/platform ledger; commission from versioned rules (falls back to feePercent)
     sp = ledger.record_paid_order(db, o)

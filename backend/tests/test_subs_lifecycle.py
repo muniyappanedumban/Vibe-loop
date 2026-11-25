@@ -1,0 +1,116 @@
+import pytest
+from app.db import SessionLocal
+from app import models as M
+from app.routes_money import mark_paid
+from app.routes_subs import SubEvent
+
+DAY = 86_400_000
+
+
+@pytest.fixture(autouse=True)
+def fake_provider(monkeypatch):
+    from app.providers import razorpay
+    monkeypatch.setattr(razorpay, "create_link", lambda cfg, **k: {"ref": "plink_" + k["order_id"], "url": "https://rzp.example/" + k["order_id"]})
+
+def setup(c, admin):
+    c.put("/admin/money/settings", json={"money": True, "subscriptions": True}, headers=admin)
+    c.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "w"}}, headers=admin)
+
+def buy(plan="plan_backstage", user="usr_riya"):
+    db = SessionLocal(); o = M.Order(id=M.nid("ord"), user_id=user, kind="subscription", ref_id=plan, amount=9900, provider="razorpay", test_mode=True)
+    db.add(o); db.commit(); mark_paid(db, o.id, "razorpay"); db.commit()
+    s = db.query(M.Subscription).filter_by(order_id=o.id).one(); sid = s.id; db.close(); return sid
+
+def shift(sid, **kw):
+    db = SessionLocal(); s = db.get(M.Subscription, sid)
+    for k, v in kw.items(): setattr(s, k, v)
+    db.commit(); db.close()
+
+def get(sid):
+    db = SessionLocal(); s = db.get(M.Subscription, sid); r = (s.status, s.renews_at, s.plan_id); db.close(); return r
+
+def pay(order_id):
+    db = SessionLocal(); mark_paid(db, order_id, "razorpay"); db.commit(); db.close()
+
+
+def test_buy_view_entitlements(client, riya, admin):
+    setup(client, admin); sid = buy()
+    me = client.get("/me/subscription", headers=riya).json()["subscription"]
+    assert me["id"] == sid and me["status"] == "active" and me["entitlements"]["active"]
+    assert client.get("/me/entitlements", headers=riya).json()["plan"] == "plan_backstage"
+
+
+def test_cancel_resume_and_expire_at_period_end(client, riya, admin):
+    setup(client, admin); sid = buy()
+    c = client.post("/me/subscription/cancel", headers=riya).json()
+    assert c["cancelAtPeriodEnd"] and c["status"] == "active"
+    assert client.post("/me/subscription/renew", json={}, headers=riya).status_code == 409  # outside window / cancelled
+    assert client.post("/me/subscription/resume", headers=riya).json()["cancelAtPeriodEnd"] is False
+    client.post("/me/subscription/cancel", headers=riya)
+    shift(sid, renews_at=M.now_ms() - 1000)
+    assert client.get("/me/subscription", headers=riya).json()["subscription"] is None
+    assert get(sid)[0] == "expired"
+    assert client.get("/me/entitlements", headers=riya).json()["plan"] is None
+
+
+def test_renewal_window_pay_extends_period(client, riya, admin):
+    setup(client, admin); sid = buy()
+    old = get(sid)[1]
+    assert client.post("/me/subscription/renew", json={}, headers=riya).status_code == 409  # window not open yet
+    shift(sid, renews_at=M.now_ms() + 2 * DAY)  # inside the 3-day notice window
+    sub = client.get("/me/subscription", headers=riya).json()
+    assert any(h["kind"] == "renewal_due" for h in sub["history"])
+    r = client.post("/me/subscription/renew", json={}, headers=riya).json()
+    assert r["payUrl"].startswith("https://rzp.example/")
+    assert client.post("/me/subscription/renew", json={}, headers=riya).json()["reused"] is True  # same link, no duplicate order
+    renews = get(sid)[1]; pay(r["orderId"])
+    st, after, _ = get(sid)
+    assert st == "active" and after == renews + 30 * DAY
+    db = SessionLocal(); assert db.query(M.Subscription).filter_by(user_id="usr_riya").count() == 1; db.close()  # renewed, not duplicated
+
+
+def test_past_due_grace_then_expiry_and_late_payment(client, riya, admin):
+    setup(client, admin); sid = buy()
+    shift(sid, renews_at=M.now_ms() - 1000)
+    s = client.get("/me/subscription", headers=riya).json()["subscription"]
+    assert s["status"] == "past_due" and s["graceUntil"] and s["entitlements"]["active"] and s["failedRenewals"] == 1
+    r = client.post("/me/subscription/renew", json={}, headers=riya).json()
+    # grace ends before payment → expired
+    db = SessionLocal(); from app.routes_subs import SubLifecycle; db.get(SubLifecycle, sid).grace_until = M.now_ms() - 1; db.commit(); db.close()
+    client.post("/admin/subscriptions/run", headers=admin)
+    assert get(sid)[0] == "expired"
+    pay(r["orderId"])  # late payment restarts a fresh period from now
+    st, renews, _ = get(sid)
+    assert st == "active" and renews > M.now_ms() + 29 * DAY
+
+
+def test_plan_change_applies_at_renewal(client, riya, admin):
+    setup(client, admin)
+    db = SessionLocal(); db.add(M.Plan(id="plan_pro_test", name="Creator Pro", period="year", prices={"IN": 99900})); db.commit(); db.close()
+    sid = buy()
+    ch = client.post("/me/subscription/change", json={"planId": "plan_pro_test"}, headers=riya).json()
+    assert ch["pendingPlan"]["id"] == "plan_pro_test" and ch["planId"] == "plan_backstage"
+    shift(sid, renews_at=M.now_ms() + DAY)
+    r = client.post("/me/subscription/renew", json={}, headers=riya).json()
+    db = SessionLocal(); assert db.get(M.Order, r["orderId"]).amount == 99900; db.close()
+    renews = get(sid)[1]; pay(r["orderId"])
+    st, after, plan = get(sid)
+    assert plan == "plan_pro_test" and after == renews + 365 * DAY
+    client.put("/admin/subscriptions/settings", json={"allowPlanChange": False}, headers=admin)
+    assert client.post("/me/subscription/change", json={"planId": "plan_backstage"}, headers=riya).status_code == 403
+
+
+def test_admin_list_actions_events_and_rbac(client, riya, admin):
+    setup(client, admin); sid = buy()
+    assert client.get("/admin/subscriptions", headers=riya).status_code == 403
+    rows = client.get("/admin/subscriptions?status=active", headers=admin).json()
+    assert any(r["id"] == sid and r["handle"] for r in rows)
+    e = client.post(f"/admin/subscriptions/{sid}/action", json={"action": "extend", "days": 10, "reason": "goodwill"}, headers=admin).json()
+    assert e["status"] == "active"
+    c = client.post(f"/admin/subscriptions/{sid}/action", json={"action": "cancel_now", "reason": "fraud"}, headers=admin).json()
+    assert c["status"] == "cancelled" and c["entitlements"]["active"] is False
+    assert client.post(f"/admin/subscriptions/{sid}/action", json={"action": "reactivate", "reason": "mistake"}, headers=admin).json()["status"] == "active"
+    ev = [x["kind"] for x in client.get(f"/admin/subscriptions/{sid}/events", headers=admin).json()]
+    assert ev[:3] == ["admin_reactivate", "admin_cancel_now", "admin_extend"]
+    assert client.put("/admin/subscriptions/settings", json={"graceDays": 99}, headers=admin).status_code == 400
+    assert client.put("/admin/subscriptions/settings", json={"graceDays": 5}, headers=admin).json()["graceDays"] == 5
