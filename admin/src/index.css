@@ -491,3 +491,7 @@ code { overflow-wrap: anywhere; }
   .kpis, .kpis.k3, .kpis.k5, .minis, .mstats, .presets, .fswgrid, .fgrid, .swatches { grid-template-columns: 1fr; }
   .topactions .btn { padding-inline: 10px; }
 }
+
+/* maker credit (login footer + sidebar footer) */
+.madeby { margin: 18px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted, #8A8FA3); text-align: center; }
+.side-madeby { margin: 10px 12px 4px; text-align: left; font-size: 11px; }

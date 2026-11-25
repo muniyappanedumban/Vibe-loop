@@ -1,5 +1,6 @@
 // First-run: a branded loading screen, then 3 swipeable intro slides (Glow · Hush · A product of Dendo) → Sign in.
 import React, { useEffect, useRef, useState } from 'react';
+import { MadeBy, MADE_BY } from '../components/MadeBy';
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Animated, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,7 +26,7 @@ export function Splash() {
         <Text style={{ color: 'rgba(255,255,255,0.6)', fontWeight: '700', marginTop: 6 }}>Glow · Hush</Text>
         <ActivityIndicator color={C.lime} size="large" style={{ marginTop: 34 }} accessibilityLabel="Loading" />
       </Animated.View>
-      <Text style={{ position: 'absolute', bottom: 48, color: 'rgba(255,255,255,0.5)', fontWeight: '700', fontSize: 12 }}>A product of Dendo</Text>
+      <MadeBy dark style={{ position: 'absolute', bottom: 36 }} />
     </View>
   );
 }
@@ -62,6 +63,7 @@ function Art({ k }: { k: string }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' }}>
         <Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '700' }}>A product of</Text><Text style={{ color: C.lime, fontWeight: '700', letterSpacing: 1 }}>DENDO</Text>
       </View>
+      <Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '600', fontSize: 12, marginTop: 10 }}>{MADE_BY.crafted}</Text>
     </View>);
 }
 
