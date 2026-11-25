@@ -19,6 +19,8 @@ from .serial import posts_json
 from .routes_feed import can_see, my_circles, blocked_ids, viewable_post
 
 router = APIRouter()
+from . import spark_boost as SB  # noqa: E402  Spark Boost (mounted here; ranking hook below)
+router.include_router(SB.router)
 
 
 def enc(d: dict) -> str: return base64.urlsafe_b64encode(json.dumps(d, separators=(",", ":")).encode()).decode().rstrip("=")
@@ -93,11 +95,19 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
         f = RK.features(p, ctx, eng, comp, t0, cfg)
         if mode == "trending": f["relationship"] = f["interaction"] = f["category"] = 0.0
         scored.append((RK.score(f, cfg, ctx), p))
+    boosts = {}
+    if mode in ("foryou", "trending"): scored, boosts = SB.apply(db, u, scored, ctx)  # capped; never in Circle/Fresh/Mood/Interests
     scored.sort(key=lambda x: (-x[0], -x[1].at, x[1].id))
     ranked = RK.diversify([p for _, p in scored], cfg)
     page = ranked[off:off + size]
     nxt = enc({"t0": t0, "off": off + size}) if off + size < len(ranked) else None
-    return {"mode": mode, "items": posts_json(db, page, u), "next": nxt, "rankVersion": cfg["version"]}
+    items = posts_json(db, page, u)
+    if boosts:
+        used = SB.limit_page(page, boosts, SB.settings(db))
+        for it, p in zip(items, page):
+            if p.id in used: SB.charge(db, boosts[p.id], u); it.update(SB.label(boosts[p.id]))
+        db.commit()
+    return {"mode": mode, "items": items, "next": nxt, "rankVersion": cfg["version"]}
 
 
 # ---------- negative feedback ----------
