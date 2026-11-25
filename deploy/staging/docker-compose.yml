@@ -23,6 +23,7 @@ services:
       OTP_SECRET: ${OTP_SECRET:?set OTP_SECRET}
       MASTER_KEY: ${MASTER_KEY:?set MASTER_KEY}
       CORS_ORIGINS: https://${ADMIN_HOST}
+      PUBLIC_API_URL: https://${API_HOST}   # absolute links (sandbox checkout, media) never derived from request headers
       TRUST_PROXY: "1"
       WEB_CONCURRENCY: "2"
       MEDIA_DIR: /var/lib/vibeloop/media
