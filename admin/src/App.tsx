@@ -2695,15 +2695,18 @@ function ReviewsPage() {
 
 type TicketRow = { id: string; ticket: string; category: string; targetType: string; targetId: string | null; details: string; evidence: string[]; priority: 'urgent' | 'high' | 'normal'; status: string; at: number; updatedAt: number;
   reporter: { id: string; handle: string; name: string } | null; target: { label: string; userId: string; [k: string]: unknown } | null;
-  history: { at: number; by: string; status: string | null; note?: string | null; action?: string | null; result?: string | null; public?: string | null }[] };
-type TicketList = { items: TicketRow[]; counts: Record<string, number>; urgentOpen: number };
-const SU_CATS = ['harassment', 'violation', 'complaint', 'collab_dispute', 'scam', 'impersonation', 'self_harm', 'other'];
+  history: { at: number; by: string; status: string | null; note?: string | null; action?: string | null; result?: string | null; public?: string | null }[]; sla?: TicketSla };
+type TicketList = { items: TicketRow[]; counts: Record<string, number>; urgentOpen: number; overdue?: number };
+/** IT Rules 2021 grievance timers from the API (ack 24h; resolve 15d, removal 72h, intimate imagery 24h). */
+type TicketSla = { ackDueAt: number; ackAt: number | null; resolveDueAt: number; resolvedAt: number | null; ackOverdue: boolean; resolveOverdue: boolean; windowHours: number };
+const slaLate = (t: TicketRow) => !!t.sla && !['actioned', 'closed'].includes(t.status) && (t.sla.ackOverdue || t.sla.resolveOverdue);
+const SU_CATS = ['harassment', 'violation', 'complaint', 'collab_dispute', 'scam', 'impersonation', 'self_harm', 'grievance', 'intimate_imagery', 'other'];
 const PRI_TONE: Record<string, string> = { urgent: 'red', high: 'amber', normal: 'gray' };
 const SU_STATUS_TONE: Record<string, string> = { open: 'amber', reviewing: 'violet', actioned: 'mint', closed: 'gray' };
 const nice = (s: string) => s.replace('_', ' ');
 function SpeakUpPage() {
-  const [st, setSt] = useState(hp('status') ?? ''); const [cat, setCat] = useState(hp('category') ?? ''); const [pri, setPri] = useState(hp('priority') ?? '');
-  const q = useApi<TicketList>(`/admin/speakup?${st ? 'status=' + st + '&' : ''}${cat ? 'category=' + cat + '&' : ''}${pri ? 'priority=' + pri : ''}`);
+  const [st, setSt] = useState(hp('status') ?? ''); const [cat, setCat] = useState(hp('category') ?? ''); const [pri, setPri] = useState(hp('priority') ?? ''); const [late, setLate] = useState(hp('overdue') === '1');
+  const q = useApi<TicketList>(`/admin/speakup?${st ? 'status=' + st + '&' : ''}${cat ? 'category=' + cat + '&' : ''}${late ? 'overdue=true&' : ''}${pri ? 'priority=' + pri : ''}`);
   const f = useFeatureSwitches();
   const openId = hp('open');
   return <>
@@ -2713,12 +2716,14 @@ function SpeakUpPage() {
         {(['open', 'reviewing', 'actioned', 'closed'] as const).map(s => <Kpi key={s} label={cap(s)} value={String(q.data!.counts[s] ?? 0)} />)}</div>}
       <div className="row mt"><select aria-label="priority filter" value={pri} onChange={e => setPri(e.target.value)}><option value="">Any priority</option>{['urgent', 'high', 'normal'].map(x => <option key={x} value={x}>{cap(x)}</option>)}</select>
         <select aria-label="category filter" value={cat} onChange={e => setCat(e.target.value)}><option value="">Any category</option>{SU_CATS.map(x => <option key={x} value={x}>{nice(x)}</option>)}</select>
-        <select aria-label="status filter" value={st} onChange={e => setSt(e.target.value)}><option value="">Any status</option>{['open', 'reviewing', 'actioned', 'closed'].map(x => <option key={x} value={x}>{cap(x)}</option>)}</select></div>
+        <select aria-label="status filter" value={st} onChange={e => setSt(e.target.value)}><option value="">Any status</option>{['open', 'reviewing', 'actioned', 'closed'].map(x => <option key={x} value={x}>{cap(x)}</option>)}</select>
+        <label className="row"><input type="checkbox" checked={late} onChange={e => setLate(e.target.checked)} /> Overdue only{q.data?.overdue ? <Pill tone="red">{q.data.overdue}</Pill> : null}</label></div>
+      <p className="note">Grievance timers (IT Rules 2021): acknowledge within 24 h · resolve within 15 days · content-removal requests within 72 h · intimate or morphed imagery within 24 h. The first staff update counts as the acknowledgement.</p>
     </Card>
     <Gate rs={[q]}>{() => <div className="grid sugrid">
       <Card title={`Queue · ${q.data!.items.length}`} className="suq">
         <div className="mlist">{q.data!.items.map(t => <button key={t.id} className={'sures' + (openId === t.id ? ' on' : '') + ' p-' + t.priority} onClick={() => setHp('open', t.id)}>
-          <span className="row"><Pill tone={PRI_TONE[t.priority]}>{t.priority}</Pill><b className="mono">{t.ticket}</b><span className="tag">{nice(t.category)}</span><span className="grow" /><Pill tone={SU_STATUS_TONE[t.status]}>{t.status}</Pill></span>
+          <span className="row"><Pill tone={PRI_TONE[t.priority]}>{t.priority}</Pill><b className="mono">{t.ticket}</b><span className="tag">{nice(t.category)}</span>{slaLate(t) && <Pill tone="red">overdue</Pill>}<span className="grow" /><Pill tone={SU_STATUS_TONE[t.status]}>{t.status}</Pill></span>
           <small>{t.details}</small><small className="muted">{t.reporter?.handle} · {when(t.at)}</small></button>)}
           {!q.data!.items.length && <p className="empty">No tickets match.</p>}</div>
       </Card>
@@ -2739,7 +2744,9 @@ function TicketDetail({ id, reload }: { id: string; reload: () => void }) {
       {x.priority === 'urgent' && <div className="banner bad"><b>Urgent.</b> The reporter was shown SOS Lane (call 112 if in danger · 1930 cyber crime · 181 women helpline). Reply within the hour; if someone is at immediate risk, follow the escalation runbook.</div>}
       <div className="kv"><span>Category</span><b>{nice(x.category)}</b><span>Reporter</span><b className="mono">{x.reporter?.handle} <small className="muted">{x.reporter?.name}</small></b>
         <span>Target</span><b>{x.targetType === 'none' ? <span className="muted">none (support ticket)</span> : <>{x.targetType} · <span className="mono">{x.targetId}</span>{x.target && <small className="muted">{x.target.label}</small>}{flags.map(fl => <Pill key={fl} tone="red">{fl}</Pill>)}</>}</b>
-        <span>Filed</span><b>{when(x.at)}</b></div>
+        <span>Filed</span><b>{when(x.at)}</b>
+        {x.sla && <><span>Acknowledge by</span><b>{when(x.sla.ackDueAt)} {x.sla.ackAt ? <Pill tone={x.sla.ackOverdue ? 'amber' : 'mint'}>{x.sla.ackOverdue ? 'acknowledged late' : 'acknowledged'}</Pill> : x.sla.ackOverdue && <Pill tone="red">overdue</Pill>}</b>
+          <span>Resolve by</span><b>{when(x.sla.resolveDueAt)} <small className="muted">({x.sla.windowHours >= 48 ? x.sla.windowHours / 24 + ' days' : x.sla.windowHours + ' h'} window)</small> {x.sla.resolvedAt ? <Pill tone={x.sla.resolveOverdue ? 'amber' : 'mint'}>{x.sla.resolveOverdue ? 'resolved late' : 'resolved'}</Pill> : x.sla.resolveOverdue && <Pill tone="red">overdue</Pill>}</b></>}</div>
       <span className="lbl">What happened</span><blockquote className="sudetails">{x.details}</blockquote>
       {!!x.evidence.length && <><span className="lbl">Evidence</span><div className="chips">{x.evidence.map(e => <a key={e} className="tag" href={mediaSrc(e)!} target="_blank" rel="noreferrer">{e}</a>)}</div></>}
       <span className="lbl">Status</span>

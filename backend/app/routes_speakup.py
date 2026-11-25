@@ -2,7 +2,7 @@
 self_harm or urgent=true → priority "urgent" and the response carries SOS Lane info. Staff actions are audited and the reporter gets a notice."""
 import secrets
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
@@ -15,12 +15,21 @@ from . import config_resolver as R
 router = APIRouter()
 from .perms import perm, STAFF_ROLES
 STAFF = perm("support")
-CATEGORIES = ("harassment", "violation", "complaint", "collab_dispute", "scam", "impersonation", "self_harm", "other")
+CATEGORIES = ("harassment", "violation", "complaint", "collab_dispute", "scam", "impersonation", "self_harm", "grievance", "intimate_imagery", "other")
 TARGETS = ("user", "post", "message", "product", "hood", "none")
 STATUSES = ("open", "reviewing", "actioned", "closed")
 HIGH = {"harassment", "scam", "impersonation"}
 PRIORITY_RANK = {"urgent": 0, "high": 1, "normal": 2}
 DAILY_CAP = 20
+# India IT Rules 2021, Rule 3(2) (+ 2022 amendment): acknowledge every grievance within 24 hours; dispose of it within 15 days;
+# requests to remove unlawful content within 72 hours; content showing a person's private area / nudity / sexual act or
+# impersonation in morphed images ("intimate_imagery") must be removed within 24 hours of the complaint.
+HOUR = 3_600_000
+ACK_MS = 24 * HOUR
+RESOLVE_MS = {"intimate_imagery": 24 * HOUR}
+REMOVAL_MS = 72 * HOUR; DEFAULT_RESOLVE_MS = 15 * 24 * HOUR
+REMOVAL_CATS = {"harassment", "violation", "scam", "impersonation"}
+DONE = ("actioned", "closed")
 SOS = {"page": "sos-lane", "title": "SOS Lane", "message": "If you're in danger right now, call 112. You're not alone — our team reads urgent reports first.",
        "lines": [{"label": "Emergency (India)", "value": "112", "type": "phone"}, {"label": "Cyber crime helpline", "value": "1930", "type": "phone"},
                  {"label": "Women helpline", "value": "181", "type": "phone"}]}
@@ -33,10 +42,28 @@ def new_code(db: Session) -> str:
         c = "SU-" + "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(5))
         if not db.scalar(select(M.Ticket.id).where(M.Ticket.code == c)): return c
 
+def resolve_window(t: M.Ticket) -> int:
+    if t.category in RESOLVE_MS: return RESOLVE_MS[t.category]
+    if t.category in REMOVAL_CATS and t.target_type != "none": return REMOVAL_MS
+    return DEFAULT_RESOLVE_MS
+
+def sla(t: M.Ticket, now: int | None = None) -> dict:
+    """Grievance timers. ackAt = first staff update; resolvedAt = first move to actioned/closed (reopening doesn't reset it)."""
+    now = now or M.now_ms(); h = t.history or []
+    ack_at = next((x["at"] for x in h[1:] if x.get("by")), None)
+    res_at = next((x["at"] for x in h if x.get("status") in DONE), None)
+    ack_due, res_due = t.at + ACK_MS, t.at + resolve_window(t)
+    return {"ackDueAt": ack_due, "ackAt": ack_at, "resolveDueAt": res_due, "resolvedAt": res_at,
+            "ackOverdue": (ack_at or now) > ack_due, "resolveOverdue": (res_at or now) > res_due,
+            "windowHours": resolve_window(t) // HOUR}
+
+def overdue(t: M.Ticket, now: int) -> bool:
+    s = sla(t, now); return t.status not in DONE and (s["ackOverdue"] or s["resolveOverdue"])
+
 def ticket_json(db: Session, t: M.Ticket, admin: bool = False) -> dict:
     d = {"id": t.id, "ticket": t.code, "category": t.category, "targetType": t.target_type, "targetId": t.target_id, "details": t.details,
          "evidence": t.evidence or [], "priority": t.priority, "status": t.status, "at": t.at, "updatedAt": t.updated_at,
-         "updates": [{"at": h["at"], "status": h.get("status"), "message": h.get("public")} for h in (t.history or []) if h.get("public")]}
+         "updates": [{"at": h["at"], "status": h.get("status"), "message": h.get("public")} for h in (t.history or []) if h.get("public")], "sla": sla(t)}
     if admin:
         r = db.get(M.User, t.reporter_id)
         d["reporter"] = {"id": r.id, "handle": r.handle, "name": r.name} if r else None
@@ -74,7 +101,7 @@ def speak_up(b: SpeakUpIn, u: M.User = Depends(write_limit("report")), db: Sessi
     if b.targetType == "message":  # IDOR: you can only report messages from conversations you're in (else staff would see others' private chats)
         m = db.get(M.ChatMsg, b.targetId); c = db.get(M.Conv, m.conv_id) if m else None
         if not c or u.id not in (c.members or []): raise HTTPException(404, "Message not found")
-    urgent = b.urgent or b.category == "self_harm"
+    urgent = b.urgent or b.category in ("self_harm", "intimate_imagery")
     if not urgent and (db.scalar(select(func.count()).select_from(M.Ticket).where(M.Ticket.reporter_id == u.id, M.Ticket.at > M.now_ms() - 86_400_000)) or 0) >= DAILY_CAP:
         raise HTTPException(429, "That's a lot of reports today — our team is on it. Try again tomorrow.")
     pr = "urgent" if urgent else "high" if b.category in HIGH else "normal"
@@ -84,8 +111,19 @@ def speak_up(b: SpeakUpIn, u: M.User = Depends(write_limit("report")), db: Sessi
                  history=[{"at": now, "by": u.handle, "status": "open", "public": "We got it. Your ticket is in the queue."}])
     db.add(t); db.flush(); audit(db, u.handle, "speakup.create", f"{t.code} {b.category} {pr} {b.targetType}:{b.targetId or '-'}"); db.commit()
     out = {"id": t.id, "ticket": t.code, "status": t.status, "priority": pr}
-    if urgent: out["sos"] = SOS
+    if urgent and b.category != "intimate_imagery" or b.urgent: out["sos"] = SOS
+    out["sla"] = sla(t, now)
     return out
+
+@router.get("/speakup/grievance-officer")
+def grievance_officer(db: Session = Depends(get_db)):
+    """Public (no sign-in): who handles grievances and the response times we commit to (IT Rules 2021, Rule 3(2)).
+    Contact details come from the admin-managed page `grievance-officer` (Admin → Pages, contacts items)."""
+    p = db.get(M.Page, "grievance-officer")
+    base = {"ackHours": ACK_MS // HOUR, "resolveDays": DEFAULT_RESOLVE_MS // (24 * HOUR), "removalHours": REMOVAL_MS // HOUR,
+            "intimateImageryHours": RESOLVE_MS["intimate_imagery"] // HOUR, "fileVia": "Speak Up → category Grievance"}
+    if not p or not p.published: return {**base, "configured": False, "title": "Grievance Officer", "body": "", "contacts": []}
+    return {**base, "configured": True, "title": p.title, "body": p.body, "contacts": p.items or [], "updatedAt": p.updated_at}
 
 @router.get("/speakup/mine")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -95,15 +133,20 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 # ---------- admin ----------
 @router.get("/admin/speakup")
 def admin_list(status: Literal[STATUSES] | None = None, category: Literal[CATEGORIES] | None = None, priority: Literal["urgent", "high", "normal"] | None = None,  # type: ignore[valid-type]
-               a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    q = select(M.Ticket).order_by(M.Ticket.at.desc()).limit(100)
+               overdue_only: bool = Query(default=False, alias="overdue"), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    now = M.now_ms()
+    q = select(M.Ticket).order_by(M.Ticket.at.desc()).limit(500 if overdue_only else 100)
     if status: q = q.where(M.Ticket.status == status)
     if category: q = q.where(M.Ticket.category == category)
     if priority: q = q.where(M.Ticket.priority == priority)
-    rows = sorted(db.scalars(q), key=lambda t: (t.status in ("actioned", "closed"), PRIORITY_RANK.get(t.priority, 3), -t.at))
+    rows = list(db.scalars(q))
+    if overdue_only: rows = [t for t in rows if overdue(t, now)][:100]
+    rows = sorted(rows, key=lambda t: (t.status in DONE, not overdue(t, now), PRIORITY_RANK.get(t.priority, 3), -t.at))
     counts = dict(db.execute(select(M.Ticket.status, func.count()).group_by(M.Ticket.status)).all())
     urgent_open = db.scalar(select(func.count()).select_from(M.Ticket).where(M.Ticket.priority == "urgent", M.Ticket.status.in_(("open", "reviewing")))) or 0
-    return {"items": [ticket_json(db, t, True) for t in rows], "counts": {s: counts.get(s, 0) for s in STATUSES}, "urgentOpen": urgent_open}
+    open_rows = db.scalars(select(M.Ticket).where(M.Ticket.status.in_(("open", "reviewing"))).limit(2000))
+    return {"items": [ticket_json(db, t, True) for t in rows], "counts": {s: counts.get(s, 0) for s in STATUSES}, "urgentOpen": urgent_open,
+            "overdue": sum(1 for t in open_rows if overdue(t, now))}
 
 @router.get("/admin/speakup/{tid}")
 def admin_get(tid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
