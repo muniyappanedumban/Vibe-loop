@@ -46,7 +46,7 @@ DAU/WAU/MAU and stickiness, retention cohorts (day or week), and the activation 
 ## 5. Privacy notes
 
 - No content, routes, IPs or devices are stored in `active_days`.
-- `post_views`, `usage_days` and `search_history` are personal data. Account erasure (`routes_trust.purge_user`) anonymises the `users` row rather than deleting it, so foreign-key cascades never run, and none of these tables is in `PURGE_DELETE`. **`active_days`, `post_views`, `usage_days` and `search_history` all stay after an account is erased** (finding F1 in doc 26; risk R-11 in doc 04). **None of the three is in the data export** (`routes_trust.export_me` exports account, profile, settings, posts, comments, media, chats, devices and security events): a DPDP access-right gap.
+- `post_views`, `usage_days` and `search_history` are personal data. Account erasure (`routes_trust.purge_user`) anonymises the `users` row rather than deleting it, so foreign-key cascades never run, and none of these tables is in `PURGE_DELETE`. **`active_days`, `post_views`, `usage_days` and `search_history` all stay after an account is erased** (finding F1 in doc 26; risk R-11 in doc 04). PR #80 fixes both erasure and export. **None of the three is in the data export** (`routes_trust.export_me` exports account, profile, settings, posts, comments, media, chats, devices and security events): a DPDP access-right gap.
 - Analytics can't see message content. Encrypted chats are opaque even to the server.
 
 ## 6. Gaps
