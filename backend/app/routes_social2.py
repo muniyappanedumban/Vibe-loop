@@ -216,3 +216,77 @@ def put_dial(b: DialIn, u: M.User = Depends(current_user), db: Session = Depends
     _on(db, u, "feedDial")
     u.social = {**(u.social or {}), "feedDial": {"friends": round(b.friends, 2), "hype": round(b.hype, 2)}}; db.commit()
     return {"friends": round(b.friends, 2), "hype": round(b.hype, 2)}
+
+# ---------- Mood Circle: mute someone's Moods ----------
+@router.get("/me/mood-mutes")
+def mood_mutes(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    rows = db.scalars(select(M.MoodMute).where(M.MoodMute.user_id == u.id).order_by(M.MoodMute.at.desc())).all()
+    users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({r.muted_id for r in rows})))} if rows else {}
+    return [{"user": user_json(users[r.muted_id]), "at": r.at} for r in rows if r.muted_id in users]
+
+@router.post("/me/mood-mutes/{uid}")
+def mute_moods(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if uid == u.id or not db.get(M.User, uid[:40]): raise HTTPException(404, "Unknown user")
+    if not db.get(M.MoodMute, (u.id, uid)): db.add(M.MoodMute(user_id=u.id, muted_id=uid)); db.commit()
+    return {"ok": True}
+
+@router.delete("/me/mood-mutes/{uid}")
+def unmute_moods(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    row = db.get(M.MoodMute, (u.id, uid[:40]))
+    if row: db.delete(row); db.commit()
+    return {"ok": True}
+
+# ---------- Hood Watch: rules, join approvals, moderator deletes (features.hoodWatch) ----------
+def _mod(db: Session, tid: str, u: M.User, min_rank: int = 1):
+    from .routes_chat import get_town
+    from .realtime import feature
+    if not feature(db, u, "hoodWatch"): raise HTTPException(403, "Hood moderation tools are switched off")
+    t, mem = get_town(db, tid, u)
+    if not mem or RANK.get(mem.role, 0) < min_rank: raise HTTPException(403, "Only Hood moderators, admins and the owner can do this")
+    return t, mem
+
+class HoodSettingsIn(BaseModel):
+    rules: str | None = Field(default=None, max_length=2000); approval: bool | None = None
+
+@router.patch("/towns/{tid}/settings")
+def hood_settings(tid: str, b: HoodSettingsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    t, _ = _mod(db, tid, u, 2)  # admins + owner
+    if b.rules is not None: t.rules = b.rules.strip() or None
+    if b.approval is not None: t.approval = b.approval
+    audit(db, u.handle, "town.settings", f"{t.id} rules={'yes' if t.rules else 'no'} approval={t.approval}"); db.commit()
+    from .routes_chat import town_json
+    return town_json(db, t, u)
+
+@router.get("/towns/{tid}/requests")
+def hood_requests(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    t, _ = _mod(db, tid, u)
+    rows = db.scalars(select(M.TownJoinRequest).where(M.TownJoinRequest.town_id == t.id).order_by(M.TownJoinRequest.at)).all()
+    users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({r.user_id for r in rows})))} if rows else {}
+    return [{"user": user_json(users[r.user_id]), "note": r.note, "at": r.at} for r in rows if r.user_id in users]
+
+@router.post("/towns/{tid}/requests/{uid}/{decision}")
+def hood_decide(tid: str, uid: str, decision: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if decision not in ("approve", "reject"): raise HTTPException(400, "approve or reject")
+    t, _ = _mod(db, tid, u)
+    r = db.get(M.TownJoinRequest, (t.id, uid[:40]))
+    if not r: raise HTTPException(404, "No pending request")
+    db.delete(r)
+    if decision == "approve" and not db.get(M.TownMember, (t.id, r.user_id)) and not db.get(M.TownBan, (t.id, r.user_id)):
+        db.add(M.TownMember(town_id=t.id, user_id=r.user_id, role="member"))
+    from .v2common import chat_notice
+    chat_notice(db, r.user_id, "town", f"{'Welcome to' if decision == 'approve' else 'Not approved for'} {t.name}", "", "TownRoom" if decision == "approve" else "Towns", {"id": t.id})
+    audit(db, u.handle, f"town.request_{decision}", f"{t.id} {uid}"); db.commit(); return {"ok": True}
+
+@router.delete("/towns/{tid}/messages/{mid}")
+def hood_delete_message(tid: str, mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    t, _ = _mod(db, tid, u)
+    m = db.get(M.TownMessage, mid[:40]); ch = db.get(M.TownChannel, m.channel_id) if m else None
+    if not m or not ch or ch.town_id != t.id: raise HTTPException(404, "Message not found")
+    db.delete(m); audit(db, u.handle, "town.message_delete", f"{t.id} {mid} by {m.sender}"); db.commit(); return {"ok": True}
+
+@router.delete("/towns/{tid}/board/{bid}")
+def hood_delete_board(tid: str, bid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    t, _ = _mod(db, tid, u)
+    x = db.get(M.TownBoard, bid[:40])
+    if not x or x.town_id != t.id: raise HTTPException(404, "Board post not found")
+    db.delete(x); audit(db, u.handle, "town.board_delete", f"{t.id} {bid}"); db.commit(); return {"ok": True}

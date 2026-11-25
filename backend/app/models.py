@@ -154,6 +154,7 @@ class Comment(Base):
     text: Mapped[str] = mapped_column(Text); held: Mapped[bool] = mapped_column(Boolean, default=False); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
     reply_to: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True); liked_by: Mapped[list] = mapped_column(JSON, default=list)
     edited_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True); pinned: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    media_url: Mapped[str | None] = mapped_column(String(200), nullable=True); moji: Mapped[int | None] = mapped_column(Integer, nullable=True)  # Rich Replies
     __table_args__ = (Index("ix_comments_post_at", "post_id", "at"),)
 
 class Edge(Base):
@@ -307,6 +308,15 @@ class Status(Base):
     moji: Mapped[int | None] = mapped_column(Integer, nullable=True); bg: Mapped[str | None] = mapped_column(String(20), nullable=True)
     audience: Mapped[str] = mapped_column(String(10), default="friends"); at: Mapped[int] = mapped_column(BigInteger, default=now_ms, index=True)
     media: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # photo/video Moods: {url, kind, mime, durationSec}
+    # Mood Circle: audience "selected" shows only to audience_ids; hide_ids never see it, whatever the audience.
+    audience_ids: Mapped[list | None] = mapped_column(JSON, nullable=True); hide_ids: Mapped[list | None] = mapped_column(JSON, nullable=True)
+
+class MoodMute(Base):
+    """I don't want to see `muted_id`'s Moods (they aren't told)."""
+    __tablename__ = "mood_mutes"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    muted_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
 
 class StatusView(Base):
     """Who saw a Mood, and the VibeMoji they reacted with (one row per viewer)."""
@@ -334,6 +344,14 @@ class Town(Base):
     hue: Mapped[int] = mapped_column(Integer, default=200); about: Mapped[str] = mapped_column(String(500), default="")
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True); invite_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
     suspended: Mapped[bool] = mapped_column(Boolean, default=False); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    # Hood Watch: house rules members accept on joining; approval = joining an open Hood needs a moderator's OK.
+    rules: Mapped[str | None] = mapped_column(Text, nullable=True); approval: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+
+class TownJoinRequest(Base):
+    __tablename__ = "town_join_requests"
+    town_id: Mapped[str] = mapped_column(ForeignKey("towns.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    note: Mapped[str] = mapped_column(String(200), default=""); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
 
 class TownMember(Base):
     __tablename__ = "town_members"

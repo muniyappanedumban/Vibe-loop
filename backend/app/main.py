@@ -101,6 +101,7 @@ for _r in (realtime, push, calls, routes_v6): app.include_router(_r.router)
 from . import routes_hush_settings; app.include_router(routes_hush_settings.router)  # Hush Control Room
 from . import routes_bi; app.include_router(routes_bi.router)  # Mission Control: business intelligence
 from . import routes_finance; app.include_router(routes_finance.router)  # Mission Control: Financial control centre
+from . import routes_drafts; app.include_router(routes_drafts.router)  # Draftbox: server-synced drafts (features.drafts)
 from . import routes_social2; app.include_router(routes_social2.router)
 from . import routes_signature; app.include_router(routes_signature.router)
 from . import routes_render; app.include_router(routes_render.router)  # video render queue  # Blink Chains, Canvas, Watch-party, Personas  # comments v2, Mood viewers, notices v2, Hood kick/ban
@@ -433,8 +434,19 @@ def react_post(pid: str, b: dict, u: M.User = Depends(current_user), db: Session
     db.commit(); return post_json(db, p, u)
 @app.post("/posts/{pid}/comments")
 def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: Session = Depends(get_db)):
-    text = text_field(b.get("text"), "Comment", 1000)
-    if not text: raise HTTPException(400, "Invalid")
+    # Rich Replies: a comment may be text, a photo (own upload), a VibeMoji, or text plus one of those.
+    media_url, moji = b.get("mediaUrl"), b.get("moji")
+    if media_url is not None or moji is not None:
+        from .realtime import feature
+        if not feature(db, u, "richReplies"): raise HTTPException(403, "Photo and VibeMoji replies are switched off")
+    if moji is not None and (not isinstance(moji, int) or not 1 <= moji <= 1000): raise HTTPException(400, "Unknown VibeMoji")
+    if media_url is not None:
+        if not isinstance(media_url, str) or not re.match(r'^/media/[\w.-]+$', media_url): raise HTTPException(400, "Invalid mediaUrl")
+        mf = db.get(M.MediaFile, media_url.split("/")[-1].split(".")[0])
+        if not mf or mf.owner_id != u.id or mf.kind != "image": raise HTTPException(400, "Upload the photo first")
+    text = text_field(b.get("text") or "", "Comment", 1000) if (b.get("text") or media_url or moji) else None
+    if not text and not media_url and not moji: raise HTTPException(400, "Invalid")
+    text = text or ""
     p = viewable_post(db, pid, u)
     cid = b.get("id")
     if cid is not None and (not isinstance(cid, str) or not re.match(r'^[\w-]{3,40}$', cid)): raise HTTPException(400, "Invalid id")
@@ -447,7 +459,10 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     author = db.get(M.User, p.author_id); guard = ((author.social or {}).get("privacy") or {})
     held = bool(guard.get("commentGuard", True)) and any(w.lower() in text.lower() for w in guard.get("guardWords", ["spam"]))
     restricted = db.get(M.Edge, (p.author_id, "restrict", u.id)) is not None
-    cm = M.Comment(id=cid or M.nid("cm"), post_id=pid, by=u.id, text=text[:1000], held=held or restricted, reply_to=reply or None); db.add(cm); db.commit()
+    if media_url:
+        from .routes_media import mark_public
+        mark_public(db, media_url, u)
+    cm = M.Comment(id=cid or M.nid("cm"), post_id=pid, by=u.id, text=text[:1000], held=held or restricted, reply_to=reply or None, media_url=media_url, moji=moji); db.add(cm); db.commit()
     return {"post": post_json(db, p, u), "held": held or restricted, "comment": {"id": cm.id}}
 @app.post("/posts/{pid}/share")
 def share(pid: str, b: dict | None = Body(default=None), u: M.User = Depends(current_user), db: Session = Depends(get_db)):

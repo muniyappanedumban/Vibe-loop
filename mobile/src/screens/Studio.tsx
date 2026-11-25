@@ -1,5 +1,5 @@
 // Creation Studio — posts & quick stories with real photos, Vibe Lenses, location, tags, collab, sound tag and audience.
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, Linking, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
@@ -16,6 +16,7 @@ import { uploadMedia } from '../lib/uploads';
 import { ApiError } from '../lib/api';
 import { useLimit, useDefaults, useFeature } from '../lib/config';
 import * as DocumentPicker from 'expo-document-picker';
+import { useAutosave, listDrafts } from '../lib/drafts';
 import { schedulePresets, fmt } from './PostMedia';
 
 const SOUNDS = ['Chai Lofi', 'Monsoon Drums', 'Kovai Nights', 'Sunrise Sitar Loop', 'Desi Beat 92', 'No sound'];
@@ -45,6 +46,13 @@ export function NewPost({ navigation, route }: any) {
   const [canvasAudio, setCanvasAudio] = useState<{ uri: string; name: string; mime: string } | null>(null);
   const maxPhotos = useLimit('maxPhotosPerPost', 10); const schedMax = useLimit('scheduleMaxDays', 30);
   const { toast, show } = useToast();
+  // Draftbox: autosave to the server so the draft follows you to another device (features.drafts). Media stays local.
+  const restore = (b: any) => { if (b.mode) setMode(b.mode); setText(b.text ?? ''); setLens(b.lens ?? 'none'); if (b.hue != null) setHue(b.hue); if (b.bg) setBg(b.bg); setPlace(b.place ?? '');
+    setCollab(b.collab ?? ''); setSound(b.sound ?? null); if (b.audience) setAudience(b.audience); if (b.hours) setHours(b.hours); setPollQ(b.pollQ ?? ''); setPollO(b.pollO ?? ''); setSchedAt(b.schedAt ?? null); };
+  const draftBody = { mode, text, lens, hue, bg, place, collab, sound, audience, hours, pollQ, pollO, schedAt };
+  const draftsOn = useFeature('drafts'); const draft = useAutosave(mode, draftBody, !!(text.trim() || pollQ.trim()), route?.params?.draftId, d => { restore(d.body); show('This draft was edited on another device — showing the newer copy', 'err'); });
+  useEffect(() => { const id = route?.params?.draftId; if (!id || !online()) return;
+    listDrafts().then(r => { const d = r.items.find(x => x.id === id); if (d) { restore(d.body); draft.setVersion(d.version); } }).catch(() => {}); }, [route?.params?.draftId]);
   const postVidMax = useLimit('postVideoMaxSec', 60); const blinkVidMax = useLimit('blinkVideoMaxSec', 60); const blinkMax = useLimit('blinkHours', 24); const glow = useDefaults()?.glow; const schedOn = glow?.schedulePosts !== false;
   const vidMax = mode === 'story' ? blinkVidMax : postVidMax; const hashOn = glow?.hashtags !== false; const mentOn = glow?.mentions !== false;
   const lenses = useMemo(() => (Array.isArray(glow?.lenses) ? LENSES.filter(l => l.key === 'none' || glow!.lenses.includes(l.key)) : LENSES), [glow?.lenses]);
@@ -94,16 +102,16 @@ export function NewPost({ navigation, route }: any) {
         const spBody: any = { id: uid('s'), text: text.trim(), hue, lens: lens === 'none' ? null : lens, mediaUrl, place: place || null, hours: hoursOk, close: audience === 'circle', ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) };
         if (isOnline) { try { const sp = await call<any>('POST', '/sparks', spBody); useSocial.setState(s => ({ sparks: [sp, ...s.sparks] })); } catch (e: any) { if (!isNetworkError(e)) throw e; enqueue({ id: spBody.id, kind: 'spark', path: '/sparks', body: spBody, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Blink · ${spBody.text.slice(0, 30)}` }); show('Saved offline — your Blink goes live when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
         else useSocial.setState(s => ({ sparks: [{ id: uid('s'), by: 'me', hue, text: text.trim(), at: Date.now(), lens, mediaUrl: local?.uri ?? null, place, close: audience === 'circle', expiresAt: Date.now() + hoursOk * 3600_000 }, ...s.sparks] }));
-        show(chainOf ? 'Your frame joined the chain' : `Blink live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); return;
+        draft.discard(); show(chainOf ? 'Your frame joined the chain' : `Blink live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); return;
       }
       const body: any = { id: uid('p'), kind: mode === 'thought' ? 'thought' : 'photo', text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, bg: mode === 'thought' ? bg : undefined,
         mediaUrl: mediaUrl ?? undefined, lens: lens === 'none' ? undefined : lens, lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: sound && sound !== 'No sound' ? sound : undefined, audience, mediaKind: local?.kind, edit: local?.kind === 'video' ? vEdit : undefined, poll: pollQ.trim() && pollO.split(',').filter(x => x.trim()).length >= 2 ? { q: pollQ.trim(), options: pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4) } : undefined };
       if (multi && mediaUrl) { const urls = [mediaUrl]; for (let i = 0; i < extra.length; i++) { const x = extra[i]; urls.push(await upload(x.uri, x.mime ?? (x.kind === 'video' ? 'video/mp4' : 'image/jpeg'), pr => setProg((i + 1 + pr) / (extra.length + 1)))); } body.media = urls.map(url => ({ url })); }
       if (sched) body.publishAt = schedAt;
-      if (sched && isOnline) { await call<any>('POST', '/posts', body); show(`Scheduled for ${fmt(schedAt!)}`); setTimeout(() => navigation.replace('Scheduled'), 700); return; }
+      if (sched && isOnline) { await call<any>('POST', '/posts', body); draft.discard(); show(`Scheduled for ${fmt(schedAt!)}`); setTimeout(() => navigation.replace('Scheduled'), 700); return; }
       if (isOnline) { try { let p = await call<any>('POST', '/posts', body); p = await applyCanvas(p); useSocial.setState(s => ({ posts: [p, ...s.posts] })); } catch (e: any) { if (!isNetworkError(e)) throw e; enqueue({ id: body.id, kind: 'post', path: '/posts', body, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Drop · ${body.text.slice(0, 30)}` }); show('Saved offline — your Drop posts when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
       else useSocial.setState(s => ({ posts: [{ ...body, mediaUrl: local?.uri ?? null, by: 'me', at: Date.now(), reactions: { heart: 0, fire: 0, laugh: 0, touch: 0, clap: 0, boom: 0 }, comments: [], shares: 0, views: 0, mine: true }, ...s.posts] }));
-      show(audience === 'quiet' ? 'Saved as a Quiet Share' : 'Posted');
+      draft.discard(); show(audience === 'quiet' ? 'Saved as a Quiet Share' : 'Posted');
       setTimeout(() => (toChat && isOnline ? navigation.replace('ShareToChat', { type: 'post', id: body.id, title: body.text }) : navigation.navigate('Main', { screen: 'Home' })), 700);
     } catch (e: any) {
       if (e?.offline) {   // couldn't upload the photo/video: queue the whole Drop/Blink with its file
@@ -119,7 +127,7 @@ export function NewPost({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title="Make" sub="Drop, thought or Blink" />
+        <Header title="Make" sub={draft.state === 'saving' ? 'Saving draft…' : draft.state === 'saved' ? 'Draft saved · syncs to your other devices' : 'Drop, thought or Blink'} right={draftsOn && isOnline ? <Btn small kind="ghost" title="Drafts" icon="archive" onPress={() => navigation.navigate('Drafts')} /> : undefined} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Chip label="Drop" icon="image" active={mode === 'post'} onPress={() => setMode('post')} />
           <Chip label="Thought" icon="text" active={mode === 'thought'} onPress={() => setMode('thought')} />

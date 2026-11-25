@@ -112,12 +112,20 @@ export function HushProfile({ navigation }: any) {
 // ---------------- privacy ----------------
 export function HushPrivacy({ navigation }: any) {
   const { p, save, toast: t1 } = useProfileSave(); const { st, err, patch, toast } = useHush();
-  const fRR = useFeature('readReceipts'); const fTyping = useFeature('typing'); const vaultOn = useFeature('hiddenVault');
+  const fRR = useFeature('readReceipts'); const fTyping = useFeature('typing');
+  const moodCircleOn = useFeature('moodCircle'); const [muted, setMuted] = useState<any[]>([]);
+  useEffect(() => { if (moodCircleOn && online()) call<any[]>('GET', '/me/mood-mutes').then(setMuted).catch(() => {}); }, [moodCircleOn]); const vaultOn = useFeature('hiddenVault');
   if (!st) return <Loading err={err} title="Privacy" />;
   const s = st.settings;
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Privacy" sub="Vibe check who gets in" />
+      {moodCircleOn && muted.length ? <CCard style={{ marginBottom: 12 }}>
+        <Text style={[ct.h3, { marginBottom: 6 }]}>Muted Moods · {muted.length}</Text>
+        {muted.map((m: any) => <View key={m.user.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
+          <Text style={[ct.h3, { flex: 1, fontSize: 15 }]} numberOfLines={1}>{m.user.name} <Text style={ct.small}>{m.user.handle}</Text></Text>
+          <CBtn small kind="ghost" title="Unmute" onPress={() => call('DELETE', `/me/mood-mutes/${m.user.id}`).then(() => setMuted(muted.filter((x: any) => x.user.id !== m.user.id))).catch(() => {})} /></View>)}
+      </CCard> : null}
       {vaultOn ? <CCard onPress={() => navigation.navigate('HushVault')} style={{ marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <ChatIcon name="ghost" size={22} color={CC.teal} /><View style={{ flex: 1 }}><Text style={ct.h3}>Hidden Vault</Text><Text style={ct.small}>PIN-locked chats, decoy PIN. Tip: long-press the Hush title to open it.</Text></View></CCard> : null}
       <CCard>
