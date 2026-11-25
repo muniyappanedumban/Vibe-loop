@@ -36,7 +36,7 @@ class Campaign(Base):
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("cmp"))
     advertiser_id: Mapped[str] = mapped_column(String(40), index=True)
     name: Mapped[str] = mapped_column(String(120))
-    type: Mapped[str] = mapped_column(String(16), default="sponsored_post")  # sponsored_post | profile_promotion
+    type: Mapped[str] = mapped_column(String(20), default="sponsored_post")  # sponsored_post | profile_promotion
     objective: Mapped[str] = mapped_column(String(16), default="reach")      # reach | engagement | profile_visits | clicks
     post_id: Mapped[str | None] = mapped_column(String(40), nullable=True)   # creative = an existing post of the advertiser
     creative: Mapped[dict] = mapped_column(JSON, default=dict)               # {title, body, cta, url, mediaUrl}
