@@ -1,4 +1,5 @@
-# CD: every push to develop -> run CI -> if green, deploy to the staging server over SSH.
+# CD: every push to develop -> run CI -> if green, deploy to the staging server over SSH
+# and build a signed staging APK (download it from the run's Artifacts).
 name: Deploy staging
 
 on:
@@ -36,3 +37,39 @@ jobs:
             sleep 10
           done
           echo "Staging did not become healthy"; exit 1
+
+  android:
+    name: Staging APK
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults: { run: { working-directory: mobile } }
+    env:
+      APP_VARIANT: staging
+      EXPO_PUBLIC_API_URL: https://api-staging.vibeloop.dendoadd.in
+      ANDROID_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17, cache: gradle }
+      - run: npm ci
+      - name: Generate the Android project (staging variant)
+        run: npx expo prebuild --platform android --clean --no-install
+      - name: Decode signing key
+        run: |
+          echo "${{ secrets.STAGING_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/staging.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/staging.jks" >> "$GITHUB_ENV"
+      - name: Build signed release APK
+        working-directory: mobile/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.STAGING_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.STAGING_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.STAGING_KEYSTORE_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v7
+        with:
+          name: VibeLoop-Staging-${{ github.run_number }}
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30
