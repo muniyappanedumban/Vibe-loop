@@ -24,7 +24,9 @@ FANS = ("u4", "u5", "u6")
 
 
 def _owner(a: M.User):
-    if a.role != "owner": raise HTTPException(403, "Only the owner can seed demo data")
+    from .config import IS_PROD
+    if IS_PROD: raise HTTPException(403, "Demo data is never allowed in production")
+    if a.role != "owner": raise HTTPException(403, "Only the owner can seed or clear demo data")
 
 def _paid(db: Session, oid: str, payer: str, kind: str, ref: str, creator: str | None, amount: int, note: str = "staging demo"):
     from .routes_money import mark_paid
@@ -37,7 +39,8 @@ def _paid(db: Session, oid: str, payer: str, kind: str, ref: str, creator: str |
 def status(a: M.User = Depends(OWNER), db: Session = Depends(get_db)):
     from . import sandbox
     n = db.scalar(select(M.Order.id).where(M.Order.id.like("dm_%")).limit(1))
-    return {"sandbox": sandbox.enabled(), "seeded": bool(n),
+    cleared = db.scalar(select(M.Order.id).where(M.Order.id.like("dm_%"), M.Order.status == "voided").limit(1))
+    return {"sandbox": sandbox.enabled(), "seeded": bool(n) and not cleared, "cleared": bool(cleared),
             "note": "Sandbox money is test mode: visible on Ledger screens with test data included, never in live totals."}
 
 @router.post("/admin/demo/seed")
@@ -112,3 +115,50 @@ def seed(a: M.User = Depends(OWNER), db: Session = Depends(get_db)):
     return {"ok": True, **made, "next": ["Open Admin → Finance with 'include test data' to see the demo money",
                                          "Open the app as @riya.makes → Earnings / Gifts / Memberships",
                                          "Use the sandbox checkout (any Tip/Gift/Plan) to add more test payments"]}
+
+
+@router.post("/admin/demo/clear")
+def clear(a: M.User = Depends(OWNER), db: Session = Depends(get_db)):
+    """Remove the demo data in one action. Money can't be deleted from an immutable book, so demo money is *reversed*:
+    sub-ledger rows get offsetting 'void' rows, journal entries get reversal entries, demo payouts are cancelled, and the
+    demo catalog/campaign/tier/advertiser/KYC/approvals are removed or switched off. Safe to run more than once."""
+    _owner(a)
+    from . import ledger as L, journal as J
+    out = {"ordersVoided": 0, "journalReversed": 0}
+    for o in db.scalars(select(M.Order).where(M.Order.id.like("dm_%"))).all():
+        for e in db.scalars(select(L.LedgerEntry).where(L.LedgerEntry.order_id == o.id, ~L.LedgerEntry.idem.like("void:%"))).all():
+            L._add(db, account=e.account, creator_id=e.creator_id, kind="adjustment", order_id=o.id, gross=-e.gross, commission=-e.commission, net=-e.net,
+                   currency=e.currency, status="available" if e.account == "creator" else "booked", idem=f"void:{e.idem}", note="demo data cleared")
+        for je in db.scalars(select(J.JournalEntry).where(J.JournalEntry.ref == o.id, J.JournalEntry.reverses_id.is_(None))).all():
+            if not db.scalar(select(J.JournalEntry.id).where(J.JournalEntry.reverses_id == je.id)) and J.reverse(db, je.id, a.handle, "demo data cleared"): out["journalReversed"] += 1
+        if o.status != "voided": o.status = "voided"; out["ordersVoided"] += 1
+    p = db.get(M.Payout, "dm_payout_0")
+    if p and p.status not in ("paid", "cancelled"):
+        L.settle_payout(db, p.id, "reversed"); p.status = "cancelled"
+    try:
+        from . import models_earn as E
+        for g in db.scalars(select(E.GiftItem).where(E.GiftItem.id.like("dm_gift_%"))): g.active = False
+        t = db.get(E.MembershipTier, "dm_tier_riya")
+        if t: t.active = False
+        for m in db.scalars(select(E.Membership).where(E.Membership.order_id.like("dm_%"))): m.status = "expired"
+        for c in CREATORS:
+            r = db.get(E.CreatorMonetization, c)
+            if r and r.note == "staging demo": db.delete(r)
+    except ImportError: pass
+    try:
+        from . import models_ads as A
+        c = db.get(A.Campaign, "dm_cmp")
+        if c and c.status not in ("cancelled", "completed"): c.status = "cancelled"
+        adv = db.get(A.Advertiser, "dm_adv")
+        if adv: adv.status = "suspended"; adv.review_note = "demo data cleared"
+    except ImportError: pass
+    from .payouts import CreatorKyc
+    for c in CREATORS:
+        k = db.get(CreatorKyc, c)
+        if k and k.note.startswith("staging demo"): db.delete(k)
+    for r in db.scalars(select(L.CommissionRule).where(L.CommissionRule.id.like("dm_cr_%"), L.CommissionRule.effective_to.is_(None))): r.effective_to = M.now_ms()
+    for s_ in db.scalars(select(M.Subscription).where(M.Subscription.order_id.like("dm_%"))): s_.status = "cancelled"
+    post = db.get(M.Post, "dm_post_ad")
+    if post: post.hidden = True
+    audit(db, a.handle, "demo.clear", str(out)); db.commit()
+    return {"ok": True, **out}

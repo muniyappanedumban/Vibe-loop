@@ -56,7 +56,8 @@ def plan_json(db, p: M.Plan, country: str) -> dict:
 
 def order_json(o: M.Order) -> dict:
     return {"id": o.id, "kind": o.kind, "refId": o.ref_id, "creatorId": o.creator_id, "amount": o.amount, "currency": o.currency, "provider": o.provider,
-            "status": o.status, "fee": o.fee, "payUrl": o.pay_url, "testMode": o.test_mode, "at": o.at, "paidAt": o.paid_at, "note": o.note}
+            "status": o.status, "fee": o.fee, "payUrl": o.pay_url, "testMode": o.test_mode, "at": o.at, "paidAt": o.paid_at, "note": o.note,
+            "sandbox": (o.provider_ref or "").startswith("sbx_")}
 
 def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, provider: str, description: str, note: str = "") -> dict:
     """Creates the order + a real hosted payment link. 409 when the admin hasn't configured the provider."""

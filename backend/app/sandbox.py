@@ -7,7 +7,7 @@ simulator so every money flow can be tested end to end on staging with no keys:
   • refunds and creator payouts: "send" settles immediately in the sandbox with a SBX- reference.
 Sandbox money is always test mode, so it is excluded from live finance totals unless a report includes test data.
 As soon as real provider test keys are saved in Admin → Integrations, that provider is used instead."""
-import hashlib, hmac, html
+import contextvars, hashlib, hmac, html, os
 from fastapi import APIRouter, Depends, HTTPException, Request, Form
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
@@ -17,23 +17,32 @@ from .config import SANDBOX_MONEY, PUBLIC_API_URL, JWT_SECRET
 from .security import audit
 
 router = APIRouter()
-_base = {"url": PUBLIC_API_URL}
+_req_base: contextvars.ContextVar[str] = contextvars.ContextVar("sandbox_base", default="")
+API_HOST = os.environ.get("API_HOST", "").strip().lower()
 
 
-def enabled() -> bool: return SANDBOX_MONEY
+def enabled() -> bool:
+    from .config import IS_PROD
+    return SANDBOX_MONEY and not IS_PROD
 
 def remember_base(request: Request):
-    """Called per request (main.py middleware) so sandbox links are absolute (the app opens them in a browser)."""
-    if PUBLIC_API_URL or _base["url"]: return
-    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
-    host = request.headers.get("x-forwarded-host") or request.headers.get("host")
-    if host and "testserver" not in host: _base["url"] = f"{proto}://{host}"
+    """Per request only (a context variable, never shared between users). PUBLIC_API_URL always wins; otherwise the
+    host the proxy routed on (request.url — never a client-sent X-Forwarded-Host), and only if it matches API_HOST when
+    that is set."""
+    if PUBLIC_API_URL: return
+    host = (request.url.hostname or "").lower()
+    if not host or (API_HOST and host != API_HOST): return
+    scheme = "https" if request.headers.get("x-forwarded-proto") == "https" or request.url.scheme == "https" else "http"
+    port = f":{request.url.port}" if request.url.port and request.url.port not in (80, 443) else ""
+    _req_base.set(f"{scheme}://{host}{port}")
+
+def base_url() -> str: return PUBLIC_API_URL or _req_base.get()
 
 def sig(order_id: str) -> str:
     return hmac.new(JWT_SECRET.encode(), f"sandbox:{order_id}".encode(), hashlib.sha256).hexdigest()[:24]
 
 def link(order_id: str) -> dict:
-    return {"ref": f"sbx_{order_id}", "url": f"{_base['url']}/sandbox/pay/{order_id}?t={sig(order_id)}"}
+    return {"ref": f"sbx_{order_id}", "url": f"{base_url()}/sandbox/pay/{order_id}?t={sig(order_id)}"}
 
 def ref(prefix: str, key: str) -> str: return f"SBX-{prefix}-{hashlib.sha1(key.encode()).hexdigest()[:10].upper()}"
 
@@ -45,7 +54,7 @@ button{{width:100%;border:0;border-radius:14px;padding:15px;font-size:16px;font-
 <body><div class=c><span class=tag>SANDBOX · TEST MONEY</span><h1>{title}</h1><div class=amt>{amount}</div><p>{body}</p>{actions}</div></body></html>"""
 
 def _order(db: Session, oid: str, t: str) -> M.Order:
-    if not SANDBOX_MONEY: raise HTTPException(404, "Not found")
+    if not enabled(): raise HTTPException(404, "Not found")
     o = db.get(M.Order, oid)
     if not o or not hmac.compare_digest(t or "", sig(oid)) or not (o.provider_ref or "").startswith("sbx_"): raise HTTPException(404, "Checkout not found")
     return o

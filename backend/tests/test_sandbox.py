@@ -70,3 +70,42 @@ def test_demo_seed_is_idempotent_and_owner_only(client, admin, riya, sandbox):
     slot = client.get("/ads/slot?place=feed", headers=viewer).json()
     assert slot["ad"] and slot["ad"]["campaignId"] == "dm_cmp" and slot["ad"]["label"] == "Sponsored"
     assert any(p["id"] == "dm_payout_0" for p in client.get("/admin/payouts", headers=admin).json())
+
+
+def test_demo_clear_reverses_everything(client, admin, riya, sandbox):
+    client.post("/admin/demo/seed", headers=admin)
+    assert client.get("/me/earnings", headers=riya).json()["available"] > 0
+    r = client.post("/admin/demo/clear", headers=admin).json()
+    assert r["ok"] and r["ordersVoided"] >= 5 and r["journalReversed"] >= 5
+    assert client.get("/me/earnings", headers=riya).json()["available"] == 0
+    tb = client.get("/admin/journal/trial-balance?includeTest=true", headers=admin).json()
+    assert tb["balanced"] and all(row["balance"] == 0 for row in tb["rows"])
+    assert client.get("/admin/journal/integrity", headers=admin).json()["ok"]
+    assert client.get("/ads/slot?place=feed", headers=login(client, "u5@demo.vibeloop.app")).json()["ad"] is None or \
+        client.get("/ads/slot?place=feed", headers=login(client, "u5@demo.vibeloop.app")).json()["ad"].get("campaignId") != "dm_cmp"
+    st = client.get("/admin/demo/status", headers=admin).json()
+    assert st["cleared"] and not st["seeded"]
+    assert client.post("/admin/demo/clear", headers=admin).json()["ordersVoided"] == 0  # idempotent
+
+
+def test_sandbox_never_in_prod(monkeypatch):
+    import app.sandbox as S, app.config as cfg
+    monkeypatch.setattr(S, "SANDBOX_MONEY", True); monkeypatch.setattr(cfg, "IS_PROD", True)
+    assert S.enabled() is False
+    from app.config import production_problems
+    good = {"DATABASE_URL": "x", "JWT_SECRET": "j" * 40, "APPROVAL_SECRET": "a" * 40, "OTP_SECRET": "o" * 40, "MASTER_KEY": "m" * 44, "CORS_ORIGINS": "https://a.b", "DEMO_OTP": "0"}
+    assert any("SANDBOX_MONEY" in p for p in production_problems({**good, "SANDBOX_MONEY": "1"}))
+
+
+def test_sandbox_links_use_routed_host_only(sandbox):
+    from starlette.requests import Request
+    def req(host, fwd_host=None):
+        headers = [(b"host", host.encode())] + ([(b"x-forwarded-host", fwd_host.encode())] if fwd_host else [])
+        return Request({"type": "http", "scheme": "http", "server": (host, 80), "path": "/", "headers": headers, "query_string": b""})
+    import contextvars
+    ctx = contextvars.copy_context()
+    def run():
+        sandbox.remember_base(req("api-staging.example.in", fwd_host="evil.example"))
+        return sandbox.base_url()
+    assert ctx.run(run) == "http://api-staging.example.in"
+    assert contextvars.copy_context().run(sandbox.base_url) == ""  # never leaks to another request
