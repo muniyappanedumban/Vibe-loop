@@ -12,6 +12,7 @@ module.exports = ({ config }) => ({
     ...config.android,
     package: IS_STAGING ? 'app.vibeloop.mobile.staging' : config.android.package,
     versionCode: Number(process.env.ANDROID_VERSION_CODE || config.android.versionCode),
+    googleServicesFile: './google-services.json',   // Firebase (FCM) config for both app IDs — push notifications
   },
   ios: {
     ...config.ios,

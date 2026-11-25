@@ -82,6 +82,12 @@
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#120F24"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "9dbd734a-3ef7-48bf-aadc-292c2e13a9f8"
+      }
+    },
+    "owner": "dendo2462"
   }
 }
