@@ -44,7 +44,7 @@ def test_subscribe_409_when_not_configured(client, riya, admin):
     assert client.post("/money/tips", json={"to": "u1", "amount": 5000}, headers=riya).status_code == 409
     assert client.post("/store/orders", json={"productId": "prd_zine"}, headers=riya).status_code == 409
     assert client.post("/store/orders", json={"productId": "prd_guide"}, headers=riya).json()["status"] == "free"
-    db = SessionLocal(); assert db.query(M.Order).filter(M.Order.id != "ord_demo_m3_presets").count() == 0; db.close()  # v5 seed adds one labelled demo paid order
+    db = SessionLocal(); assert db.query(M.Order).count() == 0; db.close()  # v5 seed adds one labelled demo paid order
 
 def _order(kind="product", provider="razorpay", amount=49900, ref="prd_zine", creator="u4"):
     db = SessionLocal(); o = M.Order(id=M.nid("ord"), user_id="usr_riya", kind=kind, ref_id=ref, creator_id=creator, amount=amount, provider=provider); db.add(o); db.commit(); db.close(); return o.id

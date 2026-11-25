@@ -65,10 +65,8 @@ def seed_v5(db, t):
         db.add(M.PageVersion(slug=pg.slug, version=1, by="@vibeloop.staff", note="seeded", at=at, snapshot={
             "module": pg.module, "kind": pg.kind, "title": pg.title, "summary": pg.summary, "body": pg.body, "coverUrl": None,
             "itemsKind": pg.items_kind, "items": pg.items, "published": True, "order": pg.order}))
-    # Real Talk: a fan with a PAID demo order for u1's preset pack
-    db.add(M.Order(id="ord_demo_m3_presets", user_id="m3", kind="product", ref_id="prod_u1_presets", creator_id="u1", amount=14900, currency="INR",
-                   provider="razorpay", provider_ref="demo_paid", test_mode=True, status="paid", fee=1192, note="demo order (seed)", at=t - 2 * D, paid_at=t - 2 * D))
-    db.add(M.Review(id="rv_demo_presets", type="product", author_id="m3", target_id="prod_u1_presets", rating=5, verified_purchase=True,
+    # Real Talk: a demo review (no seeded payment — a verified-purchase badge needs a real paid order)
+    db.add(M.Review(id="rv_demo_presets", type="product", author_id="m3", target_id="prod_u1_presets", rating=5, verified_purchase=False,
                     text="Warm tones without the orange-face look. The night-market preset alone was worth it.", at=t - D, updated_at=t - D))
     db.add_all([M.Review(id="rv_vouch_riya_u1", type="vouch", author_id="usr_riya", target_id="u1", rating=5, context="collab",
                          text="Shot a food ep together — Aanya was on time, prepped, and funny on camera. Would collab again.", at=t - 3 * D, updated_at=t - 3 * D),

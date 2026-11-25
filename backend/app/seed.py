@@ -43,8 +43,7 @@ def run(reset=False):
                + R("l2", o2, [(2, "A", "share", "Super useful, clear breakdown", 1), (3, "A", "share", "Saving this, best budget guide", 2), (4, "A", "forme", "Exactly what I needed", 3), (5, "A", "work", "Add bus timings", 4), (6, "A", "share", "Clear and fresh", 6), (7, "A", "share", "wow great shots", 8)])
                + R("l3", o3, [(0, "A", "skip", "Slow and boring start", 1), (1, "A", "work", "Too long, cut to the gear", 2), (2, "A", "skip", "Seen this format a lot", 3), (3, "A", "work", "Lighting is nice but slow", 4), (4, "A", "share", "Nice lamp", 5)]))
     db.add(M.Publish(loop_id="l2", visibility="public", approver="@riya.makes", token_id="apr_seed", at=t - 3 * D))
-    for i, (k, f, g, h) in enumerate([("tip", "Meera", 150, 2 * H), ("paid_loop", "Kabir", 99, D), ("product", "Zoya", 499, 2 * D), ("membership", "Arjun", 199, 3 * D), ("ticket", "Tara", 299, 6 * D), ("tip", "Dev", 50, 8 * D)]):
-        db.add(M.Txn(id=f"t{i+1}", creator_id="usr_riya", kind=k, from_name=f, gross=g, fee=round(g * 0.08), at=t - h, demo=True))
+    # (no seeded earnings: balances come only from the ledger — real or provider test-mode payments)
     for id, title, kind, hue, syn, core, vs in [("a1", "Chai cold open", "video", 265, False, True, ["Original upload", "Trimmed 3s", "Audio cleanup"]), ("a2", "Hampi drone b-roll", "video", 160, False, False, ["Original upload"]),
                                                 ("a3", "Voiceover — travel", "audio", 30, False, False, ["Recorded", "Noise cleanup"]), ("a4", "Thumbnail concept", "image", 320, True, False, ["Generated · labelled synthetic"]), ("a5", "Ep 5 script", "script", 200, False, False, ["Draft"])]:
         db.add(M.Asset(id=id, owner_id="usr_riya", title=title, kind=kind, hue=hue, synthetic=syn, core_identity=core, versions=[{"v": i + 1, "at": t - (len(vs) - i) * D, "note": n} for i, n in enumerate(vs)]))
@@ -81,7 +80,6 @@ def run(reset=False):
     db.add_all([M.LiveEvent(id="v1", author_id="u3", title="Budgeting Q&A for first jobbers", at=t + 2 * H, hue=160), M.LiveEvent(id="v2", author_id="u1", title="Street food crawl — Live Together", at=t + 26 * H, hue=25), M.LiveEvent(id="v3", author_id="u4", title="Color Day live sketch", at=t + 50 * H, hue=320)])
     db.add_all([M.Edge(user_id="usr_riya", kind="follow", target=x) for x in ["u1", "u3", "u4"]] + [M.Edge(user_id="usr_riya", kind="save", target="p3"), M.Edge(user_id="usr_riya", kind="join", target="t1")])
     db.add_all([M.Report(reporter_id="u3", target="p5", reason="Spam"), M.Report(reporter_id="u1", target="x1", reason="Spam message request")])
-    db.add(M.Payout(creator_id="usr_riya", amount=500, status="pending_review", token_id="apr_seed2", at=t - 20 * H))
     for k in ["publishing", "payouts", "ai_generation", "signups", "chat", "social", "otp"]: db.add(M.KV(ns="kill", key=k, value={"on": False}))
     seed_v2(db, t)
     seed_v3(db, t)
