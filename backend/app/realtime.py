@@ -221,7 +221,9 @@ async def ws_endpoint(ws: WebSocket):
     except RuntimeError: pass
     finally:
         last = hub.remove(c)
-        if last: await run_in_threadpool(_went_offline, uid, ghost)  # one hop: the task may be cancelled after the first await
+        # Fire-and-forget on a worker thread, NOT awaited: if this task is being cancelled (client vanished, server
+        # shutting down) an await here could be cancelled before "offline" is published, leaving the user stuck online.
+        if last: asyncio.get_running_loop().run_in_executor(None, _went_offline, uid, ghost)
 
 def err(code: str, message: str, ref: str | None = None) -> dict: return {"type": "error", "code": code, "message": message, "ref": ref}
 
