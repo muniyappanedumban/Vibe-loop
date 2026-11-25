@@ -7,22 +7,24 @@ Payments are one-off provider payment links (no card mandates), so a renewal is 
   active + cancelAtPeriodEnd ──(renews_at passes)──> expired
 State moves happen in `advance()` — called lazily whenever the subscriber or staff look at a subscription, and in bulk
 by POST /admin/subscriptions/run (schedule it from cron/worker). Lifecycle settings live in KV money/subs."""
-import datetime as dt
+import datetime as dt, logging, threading
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Integer, BigInteger, Boolean, ForeignKey, select
+from sqlalchemy import String, Integer, BigInteger, Boolean, ForeignKey, select, text
 from sqlalchemy.orm import Mapped, mapped_column, Session
-from .db import Base, get_db
+from .db import Base, get_db, SessionLocal
 from . import models as M
 from .security import current_user, audit
 from .perms import perm
 
 router = APIRouter()
+log = logging.getLogger("vibeloop.subs")
 FIN = perm("finance")
 DAY = 86_400_000
 PERIOD_MS = {"month": 30 * DAY, "year": 365 * DAY, "week": 7 * DAY}
-SUB_DEFAULTS = {"graceDays": 3, "renewalNoticeDays": 3, "allowPlanChange": True}
+SUB_DEFAULTS = {"graceDays": 3, "renewalNoticeDays": 3, "allowPlanChange": True, "advanceEverySec": 300}
+ADVANCE_LOCK = 0x5B5C0050  # pg advisory lock id: one worker advances subscriptions at a time
 
 
 class SubLifecycle(Base):
@@ -86,6 +88,32 @@ def advance(db: Session, s: M.Subscription, now: int | None = None) -> M.Subscri
         s.status = "expired"; event(db, s, "expired", "grace period ended without payment"); notify(db, s, "Your subscription has ended", "Renewal wasn't paid in time.")
     db.flush()
     return s
+
+def advance_all(db: Session) -> dict | None:
+    """Advance every open subscription. Safe with several API workers: a transaction-scoped advisory lock lets one
+    worker run at a time (others skip), and rows are taken FOR UPDATE SKIP LOCKED. Returns None when another worker runs."""
+    if not db.scalar(text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": ADVANCE_LOCK}): return None
+    subs = db.scalars(select(M.Subscription).where(M.Subscription.status.in_(("active", "past_due"))).with_for_update(skip_locked=True)).all()
+    before = {s.id: s.status for s in subs}
+    for s in subs: advance(db, s)
+    changed = {s.id: s.status for s in subs if s.status != before[s.id]}
+    db.commit()
+    return {"checked": len(subs), "changed": changed}
+
+def subs_loop(stop: threading.Event, every_sec: int | None = None):
+    """Background loop started from main.py lifespan. Interval: KV money/subs advanceEverySec (default 300 s)."""
+    while True:
+        wait = every_sec
+        if wait is None:
+            db = SessionLocal()
+            try: wait = int(sub_settings(db).get("advanceEverySec", 300))
+            except Exception: wait = 300  # noqa: BLE001
+            finally: db.close()
+        if stop.wait(max(30, wait)): return
+        db = SessionLocal()
+        try: advance_all(db)
+        except Exception: log.exception("subscription advance failed"); db.rollback()
+        finally: db.close()
 
 def on_renewal_paid(db: Session, o: M.Order) -> bool:
     """Called from mark_paid for subscription orders. True when the order renewed an existing subscription."""
@@ -197,6 +225,8 @@ def put_sub_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(ge
     for k, v in b.items():
         if k in ("graceDays", "renewalNoticeDays"):
             if not isinstance(v, int) or not 0 <= v <= 30: raise HTTPException(400, f"{k} must be 0–30")
+        elif k == "advanceEverySec":
+            if not isinstance(v, int) or not 30 <= v <= 3600: raise HTTPException(400, "advanceEverySec must be 30–3600")
         elif k == "allowPlanChange":
             if not isinstance(v, bool): raise HTTPException(400, "allowPlanChange must be true/false")
         else: raise HTTPException(400, f"Unknown setting: {k}")
@@ -205,12 +235,11 @@ def put_sub_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(ge
 
 @router.post("/admin/subscriptions/run")
 def run_all(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
-    """Advance every open subscription (renewal notices, past due, expiry). Safe to schedule every few minutes."""
-    before = {s.id: s.status for s in db.scalars(select(M.Subscription).where(M.Subscription.status.in_(("active", "past_due"))))}
-    for sid in before: advance(db, db.get(M.Subscription, sid))
-    changed = {sid: db.get(M.Subscription, sid).status for sid in before if db.get(M.Subscription, sid).status != before[sid]}
-    audit(db, a.handle, "subscriptions.run", f"{len(before)} checked, {len(changed)} changed"); db.commit()
-    return {"checked": len(before), "changed": changed}
+    """Manual run of the same advance the background loop does every advanceEverySec."""
+    r = advance_all(db)
+    if r is None: raise HTTPException(409, "Another worker is advancing subscriptions right now — try again in a moment")
+    audit(db, a.handle, "subscriptions.run", f"{r['checked']} checked, {len(r['changed'])} changed"); db.commit()
+    return r
 
 @router.get("/admin/subscriptions")
 def admin_list(status: Literal["active", "past_due", "expired", "cancelled"] | None = None, planId: str | None = None,

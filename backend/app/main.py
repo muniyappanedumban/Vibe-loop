@@ -53,6 +53,8 @@ async def lifespan(_app):
     _thr.Thread(target=render_loop, args=(_stop,), daemon=True, name="render").start()  # FFmpeg video renders (jobs in kv ns=render)
     from .routes_schedule import schedule_loop
     _thr.Thread(target=schedule_loop, args=(_stop,), daemon=True, name="schedule").start()  # scheduled posts go live (every 30 s)
+    from .routes_subs import subs_loop
+    _thr.Thread(target=subs_loop, args=(_stop,), daemon=True, name="subs").start()  # renewals, grace, expiry (KV money/subs advanceEverySec)
     yield
     _stop.set()
     # Graceful shutdown (SIGTERM from gunicorn/k8s): the server has stopped accepting and drained in-flight requests by now.

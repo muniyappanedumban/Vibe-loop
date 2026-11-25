@@ -114,3 +114,17 @@ def test_admin_list_actions_events_and_rbac(client, riya, admin):
     assert ev[:3] == ["admin_reactivate", "admin_cancel_now", "admin_extend"]
     assert client.put("/admin/subscriptions/settings", json={"graceDays": 99}, headers=admin).status_code == 400
     assert client.put("/admin/subscriptions/settings", json={"graceDays": 5}, headers=admin).json()["graceDays"] == 5
+
+
+def test_advance_all_lock_and_interval_setting(client, admin):
+    setup(client, admin); sid = buy()
+    shift(sid, renews_at=M.now_ms() - 1000)
+    from app.routes_subs import advance_all, ADVANCE_LOCK
+    from sqlalchemy import text
+    holder = SessionLocal(); holder.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": ADVANCE_LOCK})
+    db = SessionLocal(); assert advance_all(db) is None; db.close()  # another worker holds the lock → skip
+    holder.rollback(); holder.close()
+    db = SessionLocal(); r = advance_all(db); db.close()
+    assert r["changed"].get(sid) == "past_due"
+    assert client.put("/admin/subscriptions/settings", json={"advanceEverySec": 5}, headers=admin).status_code == 400
+    assert client.put("/admin/subscriptions/settings", json={"advanceEverySec": 60}, headers=admin).json()["advanceEverySec"] == 60
