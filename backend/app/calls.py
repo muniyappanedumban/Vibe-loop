@@ -67,6 +67,18 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         if u.id != c.callee_id or c.status != "ringing": return err("bad_state", f"Call is {c.status}", t)
         c.status, c.ended_at = "rejected", M.now_ms(); db.commit()
         publish([peer, u.id], {"type": "call.reject", "callId": c.id, "by": u.id, "status": c.status}); return None
+    if t in ("call.reoffer", "call.reanswer", "call.state"):
+        # Calls v2 (features.callsV2): ICE-restart renegotiation after a network drop, plus in-call status
+        # (muted / camera off / reconnecting) — relayed to the peer only while the call is live.
+        if c.status != "answered": return err("bad_state", f"Call is {c.status}", t)
+        if t != "call.state" and not feature(db, u, "callsV2"): return err("disabled", "Not enabled", t)
+        if t == "call.state":
+            st = msg.get("state") if isinstance(msg.get("state"), dict) else {}
+            out = {k: bool(st[k]) for k in ("muted", "camOff", "reconnecting") if k in st}
+            publish([peer], {"type": "call.state", "callId": c.id, "by": u.id, "state": out}); return None
+        sdp = msg.get("sdp")
+        if not isinstance(sdp, (str, dict)): return err("bad_request", "sdp required", t)
+        publish([peer], {"type": t, "callId": c.id, "sdp": sdp, "by": u.id}); return None
     if t == "call.end":
         if c.status == "ringing": missed(db, c)
         elif c.status == "answered": c.status, c.ended_at = "ended", M.now_ms()

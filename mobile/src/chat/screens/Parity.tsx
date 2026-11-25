@@ -20,16 +20,45 @@ const newId = () => 'call_' + Math.random().toString(36).slice(2, 12) + Date.now
 async function capBitrate(sender: any, maxBitrate: number) {
   try { const prm = sender?.getParameters?.(); if (!prm) return; if (!prm.encodings?.length) prm.encodings = [{}]; prm.encodings.forEach((e: any) => { e.maxBitrate = maxBitrate; }); await sender.setParameters(prm); } catch { /* not supported on this platform */ }
 }
+type CallState = 'idle' | 'calling' | 'ringing' | 'incoming' | 'connected' | 'reconnecting' | 'ended';
+type PeerState = { muted?: boolean; camOff?: boolean; reconnecting?: boolean };
+const GIVE_UP_MS = 30_000;  // network gone this long → the call ends
+/** Speaker vs earpiece (Android routes through expo-audio; iOS follows the system route). */
+async function routeAudio(speaker: boolean) {
+  if (Platform.OS === 'web') return;
+  try { const { setAudioModeAsync } = require('expo-audio'); await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true, shouldRouteThroughEarpiece: !speaker }); } catch { /* older build */ }
+}
 export function CallScreen({ navigation, route }: any) {
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   const { peer, media: m0, incoming } = route?.params ?? {}; const media: 'audio' | 'video' = incoming?.media ?? m0 ?? 'audio';
-  const who = incoming?.from ?? peer; const rt = useRealtime(s => s.status);
-  const [state, setState] = useState<'idle' | 'calling' | 'ringing' | 'incoming' | 'connected' | 'ended'>(incoming ? 'incoming' : 'idle');
+  const who = incoming?.from ?? peer; const rt = useRealtime(s => s.status); const isCaller = !incoming;
+  const v2 = useFeature('callsV2'); const v2Ref = useRef(v2); v2Ref.current = v2;  // Calls v2: reconnect, speaker, in-call status (admin switch)
+  const [state, setStateRaw] = useState<CallState>(incoming ? 'incoming' : 'idle'); const stateRef = useRef<CallState>(state);
+  const setState = (x: CallState) => { stateRef.current = x; setStateRaw(x); };
   const [err, setErr] = useState<string | null>(null); const [muted, setMuted] = useState(false); const [camOff, setCamOff] = useState(false); const [secs, setSecs] = useState(0);
+  const [speaker, setSpeaker] = useState(media === 'video'); const [peerSt, setPeerSt] = useState<PeerState>({});
   const [local, setLocal] = useState<any>(null); const [remote, setRemote] = useState<any>(null);
   const pc = useRef<any>(null); const callId = useRef<string>(incoming?.callId ?? newId()); const pendingIce = useRef<any[]>([]); const stream = useRef<any>(null);
-  const cleanup = () => { try { stream.current?.getTracks().forEach((t: any) => t.stop()); } catch {} try { pc.current?.close(); } catch {} pc.current = null; };
-  const end = (send = true) => { if (send) rtSend({ type: state === 'incoming' ? 'call.reject' : 'call.end', callId: callId.current }); cleanup(); setState('ended'); setTimeout(() => navigation.canGoBack() && navigation.goBack(), 900); };
+  const restarting = useRef(false); const dropTimer = useRef<any>(null); const giveUp = useRef<any>(null);
+  const clearTimers = () => { clearTimeout(dropTimer.current); clearTimeout(giveUp.current); dropTimer.current = giveUp.current = null; };
+  const cleanup = () => { clearTimers(); try { stream.current?.getTracks().forEach((t: any) => t.stop()); } catch {} try { pc.current?.close(); } catch {} pc.current = null; };
+  const end = (send = true) => { if (stateRef.current === 'ended') return; if (send) rtSend({ type: stateRef.current === 'incoming' ? 'call.reject' : 'call.end', callId: callId.current }); cleanup(); setState('ended'); setTimeout(() => navigation.canGoBack() && navigation.goBack(), 900); };
+  const tell = (st: PeerState) => rtSend({ type: 'call.state', callId: callId.current, state: st });
+  /** ICE restart: the caller re-offers with iceRestart; the callee asks the caller to (avoids offer glare). */
+  const restart = async () => {
+    if (!pc.current || !v2Ref.current || stateRef.current === 'ended') return;
+    if (!isCaller) { tell({ reconnecting: true }); return; }
+    if (restarting.current) return; restarting.current = true;
+    try { const o = await pc.current.createOffer({ iceRestart: true }); await pc.current.setLocalDescription(o); rtSend({ type: 'call.reoffer', callId: callId.current, sdp: { type: o.type, sdp: o.sdp } }); }
+    catch { /* retried on the next state change / realtime reconnect */ } finally { setTimeout(() => { restarting.current = false; }, 4000); }
+  };
+  const dropped = (hard: boolean) => {
+    if (stateRef.current === 'ended') return;
+    if (!v2Ref.current) { if (hard) setErr('Connection failed — a TURN relay may be needed on this network (Admin → Plugs → turn)'); return; }
+    if (stateRef.current !== 'reconnecting') { setState('reconnecting'); tell({ reconnecting: true }); }
+    clearTimeout(dropTimer.current); dropTimer.current = setTimeout(restart, hard ? 0 : 2500);
+    if (!giveUp.current) giveUp.current = setTimeout(() => { setErr('Call dropped — the network was lost'); end(); }, GIVE_UP_MS);
+  };
   const setup = async () => {
     if (!RTC?.RTCPeerConnection) throw new Error('Calls need the VibeLoop app build with WebRTC');
     const ice = await call<any>('GET', '/rtc/ice');
@@ -38,9 +67,15 @@ export function CallScreen({ navigation, route }: any) {
     const video = media === 'video' ? (saver ? { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 15 } } : { facingMode: 'user' }) : false;
     const s = await RTC.mediaDevices.getUserMedia({ audio: true, video }); stream.current = s; setLocal(s);
     s.getTracks().forEach((t: any) => { const sender = p.addTrack(t, s); if (saver) capBitrate(sender, t.kind === 'video' ? 150_000 : 24_000); });
+    if (v2Ref.current) routeAudio(media === 'video');
     p.onicecandidate = (e: any) => e.candidate && rtSend({ type: 'call.ice', callId: callId.current, candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate });
     p.ontrack = (e: any) => setRemote(e.streams?.[0] ?? null);
-    p.onconnectionstatechange = () => { if (p.connectionState === 'connected') setState('connected'); if (p.connectionState === 'failed') setErr('Connection failed — a TURN relay may be needed on this network (Admin → Plugs → turn)'); };
+    p.onconnectionstatechange = () => {
+      const cs = p.connectionState;
+      if (cs === 'connected') { const was = stateRef.current === 'reconnecting'; clearTimers(); setErr(null); setState('connected'); if (was) tell({ reconnecting: false }); }
+      else if (cs === 'disconnected') dropped(false);
+      else if (cs === 'failed') dropped(true);
+    };
     return p;
   };
   const flushIce = async () => { for (const c of pendingIce.current.splice(0)) { try { await pc.current.addIceCandidate(new RTC.RTCIceCandidate(c)); } catch {} } };
@@ -56,35 +91,54 @@ export function CallScreen({ navigation, route }: any) {
     } catch (e: any) { setErr(e?.message ?? 'Could not answer'); end(); }
   };
   useEffect(() => {
+    const mine = (ev: any) => ev.callId === callId.current;
     const offs = [
-      onEvent('call.ringing', ev => ev.callId === callId.current && setState('ringing')),
-      onEvent('call.answer', async ev => { if (ev.callId !== callId.current || !pc.current) return; await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); await flushIce(); setState('connected'); }),
-      onEvent('call.ice', async ev => { if (ev.callId !== callId.current) return; if (pc.current?.remoteDescription) { try { await pc.current.addIceCandidate(new RTC.RTCIceCandidate(ev.candidate)); } catch {} } else pendingIce.current.push(ev.candidate); }),
-      onEvent('call.reject', ev => { if (ev.callId === callId.current) { setErr('Declined'); end(false); } }),
-      onEvent('call.end', ev => { if (ev.callId === callId.current) end(false); }),
-      onEvent('error', ev => { if (String(ev.ref ?? '').startsWith('call.')) setErr(ev.code === 'call_not_allowed' ? 'You can call friends (or people who allow messages from everyone)' : ev.message); }),
+      onEvent('call.ringing', ev => mine(ev) && setState('ringing')),
+      onEvent('call.answer', async ev => { if (!mine(ev) || !pc.current) return; await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); await flushIce(); setState('connected'); }),
+      onEvent('call.ice', async ev => { if (!mine(ev)) return; if (pc.current?.remoteDescription) { try { await pc.current.addIceCandidate(new RTC.RTCIceCandidate(ev.candidate)); } catch {} } else pendingIce.current.push(ev.candidate); }),
+      onEvent('call.reoffer', async ev => { if (!mine(ev) || !pc.current) return;  // callee side of an ICE restart
+        try { await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); const a = await pc.current.createAnswer(); await pc.current.setLocalDescription(a); rtSend({ type: 'call.reanswer', callId: callId.current, sdp: { type: a.type, sdp: a.sdp } }); } catch {} }),
+      onEvent('call.reanswer', async ev => { if (!mine(ev) || !pc.current) return; try { await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); } catch {} }),
+      onEvent('call.state', ev => { if (!mine(ev)) return; setPeerSt(p => ({ ...p, ...ev.state })); if (ev.state?.reconnecting && isCaller) restart(); }),
+      onEvent('call.reject', ev => { if (mine(ev)) { setErr('Declined'); end(false); } }),
+      onEvent('call.end', ev => { if (mine(ev)) end(false); }),
+      onEvent('error', ev => { if (String(ev.ref ?? '').startsWith('call.') && ev.ref !== 'call.state') setErr(ev.code === 'call_not_allowed' ? 'You can call friends (or people who allow messages from everyone)' : ev.message); }),
     ];
     if (!incoming && String(route?.params?.autostart) !== 'false') start();
-    return () => { offs.forEach(f => f()); cleanup(); };
+    return () => { offs.forEach(f => f()); cleanup(); if (v2Ref.current) routeAudio(true); };
   }, []);
-  useEffect(() => { if (state !== 'connected') return; const t = setInterval(() => setSecs(x => x + 1), 1000); return () => clearInterval(t); }, [state]);
-  const label = { idle: 'Starting…', calling: 'Calling…', ringing: 'Ringing…', incoming: `Incoming ${media} call`, connected: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, ended: 'Call ended' }[state];
+  // Signalling came back after a drop → renegotiate right away instead of waiting for the ICE timers.
+  useEffect(() => { if (rt === 'live' && stateRef.current === 'reconnecting') restart(); }, [rt]);
+  const live = state === 'connected' || state === 'reconnecting';
+  useEffect(() => { if (!live) return; const t = setInterval(() => setSecs(x => x + 1), 1000); return () => clearInterval(t); }, [live]);
+  const toggleMute = () => { stream.current?.getAudioTracks().forEach((t: any) => (t.enabled = muted)); setMuted(!muted); if (v2) tell({ muted: !muted }); };
+  const toggleCam = () => { stream.current?.getVideoTracks().forEach((t: any) => (t.enabled = camOff)); setCamOff(!camOff); if (v2) tell({ camOff: !camOff }); };
+  const toggleSpeaker = () => { routeAudio(!speaker); setSpeaker(!speaker); };
+  const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  const label = { idle: 'Starting…', calling: 'Calling…', ringing: 'Ringing…', incoming: `Incoming ${media} call`, connected: clock, reconnecting: `Reconnecting… · ${clock}`, ended: 'Call ended' }[state];
+  const first = (who?.name ?? 'Friend').split(' ')[0];
+  const notes = live && v2 ? [peerSt.reconnecting && `${first}'s connection dropped — reconnecting`, peerSt.muted && `${first} is muted`, media === 'video' && peerSt.camOff && `${first} turned their camera off`].filter(Boolean) as string[] : [];
+  const Btn = ({ on, icon, label: l, onPress }: { on?: boolean; icon: any; label: string; onPress: () => void }) => (
+    <Pressable onPress={onPress} style={[cs.btn, { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={l} accessibilityState={{ selected: !!on }}><ChatIcon name={icon} size={28} color={on ? '#0B1F24' : '#fff'} /></Pressable>
+  );
   return (
     <View style={{ flex: 1, backgroundColor: '#0B1F24' }}>
-      {media === 'video' && remote && RTCView ? <RTCView streamURL={remote.toURL()} style={StyleSheet.absoluteFill} objectFit="cover" /> : null}
-      {media === 'video' && local && RTCView ? <RTCView streamURL={local.toURL()} style={{ position: 'absolute', right: 16, top: 70, width: 110, height: 160, borderRadius: 16, overflow: 'hidden' }} objectFit="cover" mirror /> : null}
+      {media === 'video' && remote && RTCView && !peerSt.camOff ? <RTCView streamURL={remote.toURL()} style={StyleSheet.absoluteFill} objectFit="cover" /> : null}
+      {media === 'video' && local && RTCView && !camOff ? <RTCView streamURL={local.toURL()} style={{ position: 'absolute', right: 16, top: 70, width: 110, height: 160, borderRadius: 16, overflow: 'hidden' }} objectFit="cover" mirror /> : null}
       <View style={{ alignItems: 'center', marginTop: 120, gap: 12 }}>
         <CAvatar name={who?.name ?? 'Friend'} h={who?.hue ?? 190} size={110} />
         <Text style={{ color: '#fff', fontSize: 26, fontWeight: '700' }}>{who?.name ?? 'Friend'}</Text>
-        <Text style={{ color: 'rgba(255,255,255,.75)', fontWeight: '700' }}>{media === 'video' ? 'Face Call' : 'Voice Call'} · {label}</Text>
+        <Text style={{ color: state === 'reconnecting' ? '#FFD580' : 'rgba(255,255,255,.75)', fontWeight: '700' }} accessibilityLiveRegion="polite">{media === 'video' ? 'Face Call' : 'Voice Call'} · {label}</Text>
+        {notes.map(n => <Text key={n} style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '600', backgroundColor: 'rgba(255,255,255,.12)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, overflow: 'hidden' }}>{n}</Text>)}
         {err ? <Text style={{ color: '#FFB4B4', fontWeight: '700', textAlign: 'center', paddingHorizontal: 30 }}>{err}</Text> : null}
         {Platform.OS === 'web' && media === 'video' ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12 }}>Video preview shows in the mobile app</Text> : null}
       </View>
-      <View style={{ position: 'absolute', bottom: 60, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 18 }}>
+      <View style={{ position: 'absolute', bottom: 60, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 18, paddingHorizontal: 16 }}>
         {state === 'incoming' ? <Pressable onPress={answer} style={[cs.btn, { backgroundColor: '#1DB954' }]} accessibilityLabel="Answer"><ChatIcon name="phone" size={30} color="#fff" /></Pressable> : null}
-        {state === 'connected' ? <Pressable onPress={() => { stream.current?.getAudioTracks().forEach((t: any) => (t.enabled = muted)); setMuted(!muted); }} style={[cs.btn, { backgroundColor: muted ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={muted ? 'Unmute' : 'Mute'}><ChatIcon name="mute" size={28} color={muted ? '#0B1F24' : '#fff'} /></Pressable> : null}
-        {state === 'connected' && media === 'video' ? <Pressable onPress={() => { stream.current?.getVideoTracks().forEach((t: any) => (t.enabled = camOff)); setCamOff(!camOff); }} style={[cs.btn, { backgroundColor: camOff ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={camOff ? 'Turn camera on' : 'Turn camera off'}><ChatIcon name={camOff ? 'eye' : 'video'} size={28} color={camOff ? '#0B1F24' : '#fff'} /></Pressable> : null}
-        {state === 'connected' && media === 'video' && Platform.OS !== 'web' ? <Pressable onPress={() => stream.current?.getVideoTracks().forEach((t: any) => t._switchCamera?.())} style={[cs.btn, { backgroundColor: 'rgba(255,255,255,.18)' }]} accessibilityLabel="Switch camera"><ChatIcon name="switch" size={28} color="#fff" /></Pressable> : null}
+        {live ? <Btn on={muted} icon="mute" label={muted ? 'Unmute' : 'Mute'} onPress={toggleMute} /> : null}
+        {live && v2 && Platform.OS !== 'web' ? <Btn on={speaker} icon="speaker" label={speaker ? 'Use earpiece' : 'Use speaker'} onPress={toggleSpeaker} /> : null}
+        {live && media === 'video' ? <Btn on={camOff} icon={camOff ? 'eye' : 'video'} label={camOff ? 'Turn camera on' : 'Turn camera off'} onPress={toggleCam} /> : null}
+        {live && media === 'video' && Platform.OS !== 'web' ? <Btn icon="switch" label="Switch camera" onPress={() => stream.current?.getVideoTracks().forEach((t: any) => t._switchCamera?.())} /> : null}
         {state !== 'ended' ? <Pressable onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? 'Decline' : 'End call'}><ChatIcon name="close" size={30} color="#fff" /></Pressable> : null}
       </View>
     </View>
