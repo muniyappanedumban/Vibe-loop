@@ -91,7 +91,10 @@ PURGE_DELETE = [("push_tokens", "user_id"), ("device_keys", "user_id"), ("edges"
                 ("friend_requests", "from_id"), ("friend_requests", "to_id"), ("friends", "user_id"), ("friends", "friend_id"), ("statuses", "user_id"),
                 ("post_reactions", "user_id"), ("spark_views", "viewer_id"), ("town_members", "user_id"), ("notices", "user_id"), ("handle_changes", "user_id"),
                 ("upload_sessions", "owner_id"), ("message_receipts", "user_id"), ("collections", "owner_id"), ("auth_sessions", "user_id"),
-                ("recovery_codes", "user_id"), ("comments", "by"), ("sparks", "author_id"), ("reviews", "author_id")]
+                ("recovery_codes", "user_id"), ("comments", "by"), ("sparks", "author_id"), ("reviews", "author_id"),
+                # analytics + account history: purge keeps an anonymised users row, so FK cascades never fire — list them here
+                ("active_days", "user_id"), ("post_views", "viewer_id"), ("usage_days", "user_id"), ("search_history", "user_id"),
+                ("security_events", "user_id"), ("status_views", "viewer_id"), ("wellbeing_prefs", "user_id")]
 
 def purge_user(db: Session, u: M.User, by: str):
     """Erase personal data now. Idempotent. Content that others may reference is hidden + detached rather than deleted."""
@@ -167,6 +170,15 @@ def export_me(req: Request, u: M.User = Depends(current_user_any), db: Session =
     settings = {k: v for k, v in st(u).items() if not k.startswith("totp")}
     if (gc := _gc(u, db)):  # export the consent record, not the one-time code material
         settings["guardianConsent"] = {k: v for k, v in gc.items() if k not in ("codeHash", "codeExp", "tries", "sends")}
+    from sqlalchemy import text as _sql
+    def raw(sql: str, **kw):  # tables owned by other modules: read by name, tolerate a missing table on older schemas
+        sp = db.begin_nested()
+        try: out = [dict(r._mapping) for r in db.execute(_sql(sql), kw)]; sp.commit(); return out
+        except Exception: sp.rollback(); return []
+    activity = {"activeDays": [r["day"] for r in raw('SELECT day FROM active_days WHERE user_id = :u ORDER BY day DESC LIMIT 1000', u=u.id)],
+                "usageMinutes": raw('SELECT day, minutes FROM usage_days WHERE user_id = :u ORDER BY day DESC LIMIT 400', u=u.id),
+                "searchHistory": raw('SELECT q, at FROM search_history WHERE user_id = :u ORDER BY at DESC', u=u.id),
+                "postViews": raw('SELECT post_id AS "postId", day, watch_ms AS "watchMs", completed, source FROM post_views WHERE viewer_id = :u ORDER BY day DESC LIMIT 5000', u=u.id)}
     sec_event(db, u, "data_exported", "", req); audit(db, u.handle, "privacy.export"); db.commit()
     return {"exportedAt": M.now_ms(), "format": "vibeloop-export/1",
             "account": {"id": u.id, "handle": u.handle, "name": u.name, "email": u.email, "role": u.role, "createdAt": u.created_at, "twoFactor": bool(u.totp_secret)},
@@ -177,7 +189,7 @@ def export_me(req: Request, u: M.User = Depends(current_user_any), db: Session =
             "chats": chats,
             "devices": [{"device": s.device_name, "createdAt": s.created_at, "lastSeen": s.last_seen, "revokedAt": s.revoked_at} for s in sessions],
             "securityEvents": [{"at": e.at, "kind": e.kind, "detail": e.detail} for e in events],
-            "appeals": [{"kind": a.kind, "target": a.target, "status": a.status, "at": a.at} for a in appeals]}
+            "appeals": [{"kind": a.kind, "target": a.target, "status": a.status, "at": a.at} for a in appeals], "activity": activity}
 
 # =====================================================================
 # 3 · age protection (called from /auth/register)

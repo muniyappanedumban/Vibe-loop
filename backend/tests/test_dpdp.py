@@ -70,3 +70,19 @@ def test_legal_order_intake(client, admin, riya):
     r = client.patch(f"/admin/speakup/{t['id']}", headers=admin, json={"action": "remove_content", "note": "complied"}).json()
     assert r["status"] == "actioned" and r["target"]["hidden"] is True
     assert client.post("/speakup", headers=riya, json={"category": "legal_order", "details": "x"}).status_code == 422  # users can't file orders
+
+def test_erasure_and_export_cover_analytics(client, admin, riya):
+    from app.routes_trust import purge_user
+    from app import activity; activity.reset_memo()  # per-process "already touched today" memo survives the per-test DB reset
+    me = client.get("/me", headers=riya).json()["id"]
+    assert client.get("/search/v2?q=chai&save=1", headers=riya).status_code == 200
+    assert client.post("/me/wellbeing/usage", headers=riya, json={"minutes": 5}).status_code == 200
+    assert client.post("/posts/p5/view", headers=riya, json={"watchMs": 3000, "completed": True, "source": "feed"}).status_code == 200
+    ex = client.get("/me/export", headers=riya).json()["activity"]
+    assert ex["usageMinutes"][0]["minutes"] == 5 and ex["activeDays"] and any(v["postId"] == "p5" for v in ex["postViews"])
+    assert any(h["q"] == "chai" for h in ex["searchHistory"])
+    from sqlalchemy import text
+    db = SessionLocal(); purge_user(db, db.get(M.User, me), "test"); db.commit()
+    left = {t: db.execute(text(f"SELECT count(*) FROM {t} WHERE {c} = :u"), {"u": me}).scalar() for t, c in
+            [("active_days", "user_id"), ("post_views", "viewer_id"), ("usage_days", "user_id"), ("search_history", "user_id"), ("security_events", "user_id")]}
+    db.close(); assert left == {k: 0 for k in left}, left
