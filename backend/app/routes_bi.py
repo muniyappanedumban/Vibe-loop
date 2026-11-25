@@ -6,7 +6,7 @@
   monetisation — paying users, conversion (new → paid), ARPPU, revenue by product (live, non-demo orders)
   funnel       — new accounts → came back another day → posted → paid
 
-Watch-time metrics come later from the view/watch events (task #38). No message content is read. Requires analytics.read."""
+Views/watch time live in /admin/signals/summary (Pulse Signals); the BI page shows both. No message content is read. Requires analytics.read."""
 import datetime as dt
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select, func
@@ -81,4 +81,4 @@ def overview(days: int = Query(30, ge=7, le=180), top: int = Query(8, ge=1, le=2
                              "byProduct": {k: {"orders": v["orders"], "gross": v["gross"], "payers": len(v["payers"])} for k, v in by_product.items()}},
             "funnel": [{"step": s, "users": len(x), "pct": round(100 * len(x) / n0, 1)} for s, x in steps],
             "notes": ["Staff accounts are excluded. Money counts live-mode, non-demo orders paid in the window (amounts in paise).",
-                      "Watch-time and view metrics arrive with the view events (Pulse Signals)."]}
+                      "Views and watch time come from Pulse Signals (/admin/signals/summary)."]}
