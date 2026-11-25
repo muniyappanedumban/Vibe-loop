@@ -20,7 +20,7 @@ router = APIRouter()
 from .perms import perm
 STAFF = perm("finance")
 FLAGS = ["money", "subscriptions", "store", "tips", "ads", "platformFees"]
-DEFAULT_SETTINGS = {**{k: False for k in FLAGS}, "feePercent": 8.0, "minPayout": 50000, "currency": "INR"}
+DEFAULT_SETTINGS = {**{k: False for k in FLAGS}, "feePercent": 8.0, "minPayout": 50000, "currency": "INR", "holdDays": 7}
 DEFAULT_COUNTRIES = {"IN": {"currency": "INR", "symbol": "₹"}, "US": {"currency": "USD", "symbol": "$"}, "GB": {"currency": "GBP", "symbol": "£"}, "AE": {"currency": "AED", "symbol": "AED "}}
 NOT_CONFIGURED = "Payments not configured by admin"
 MONTH_MS = 30 * 86_400_000
@@ -84,6 +84,9 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
     if o.kind == "subscription":
         db.add(M.Subscription(user_id=o.user_id, plan_id=o.ref_id, status="active", renews_at=o.paid_at + MONTH_MS, order_id=o.id))
     if o.kind == "product" and (p := db.get(M.Product, o.ref_id)) and p.stock is not None: p.stock = max(0, p.stock - 1)
+    from . import ledger  # authoritative creator/platform ledger; commission from versioned rules (falls back to feePercent)
+    sp = ledger.record_paid_order(db, o)
+    if sp and o.creator_id and o.kind != "subscription": o.fee = sp["commission"]
     audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} fee {o.fee}")
     return o
 
@@ -186,6 +189,8 @@ def put_settings(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = 
             if not isinstance(v, int) or not 0 <= v <= 100_000_000: raise HTTPException(400, "minPayout is in paise (0–₹10,00,000)")
         elif k == "currency":
             if v != "INR": raise HTTPException(400, "Only INR is supported as the base currency")
+        elif k == "holdDays":
+            if not isinstance(v, int) or not 0 <= v <= 90: raise HTTPException(400, "holdDays must be 0–90 (days before creator earnings become available)")
         else: raise HTTPException(400, f"Unknown setting: {k}")
         s[k] = v
     db.merge(M.KV(ns="money", key="settings", value=s))

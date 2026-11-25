@@ -65,6 +65,8 @@ def update_refund(rid: str, b: RefundUpdate, a: M.User = Depends(FIN), db: Sessi
     r.status, r.provider_ref, r.processed_by, r.processed_at = b.status, (b.providerRef.strip() or None), a.handle, M.now_ms()
     o = db.get(M.Order, r.order_id)
     db.flush()
+    if b.status == "processed" and o:
+        from . import ledger; ledger.record_refund(db, o, r.id, r.amount)  # reverse creator + platform shares proportionally
     if b.status == "processed" and o and refunded_sum(db, o.id) >= o.amount:
         o.status = "refunded"
         if o.kind == "subscription":

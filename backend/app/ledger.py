@@ -1,0 +1,196 @@
+"""Commission engine + authoritative money ledger.
+
+Commission rules are versioned and never edited in place: changing a rate ends the current rule (effective_to) and adds
+a new one, so every past transaction keeps pointing at the exact rule that priced it. Rule precedence (most specific
+wins) at the transaction time: campaign > creator+product > creator (any product) > product > global. A rule with an
+effective_to is a temporary rate. With no rule at all, the platform falls back to the money settings fee percent
+(platformFees on) so existing behaviour is unchanged until finance sets rules.
+
+Ledger: one row per money movement, append-only (corrections are new rows), idempotent by key.
+  account "creator"  — what we owe the creator: net = gross - commission - tax
+  account "platform" — platform revenue: commission on creator sales, or the whole amount for platform sales
+Creator entry status: pending (inside the hold window) -> available -> paid; "held" while a payout hold is active.
+Balances are computed from these rows only — never from client data or dashboards."""
+from sqlalchemy import String, Integer, BigInteger, Boolean, select, func, or_, and_, Index
+from sqlalchemy.orm import Mapped, mapped_column, Session
+from sqlalchemy.exc import IntegrityError
+from .db import Base
+from . import models as M
+
+PRODUCTS = ("tip", "membership", "gift", "digital", "subscription", "campaign", "any")
+SCOPES = ("global", "product", "creator", "campaign")
+ORDER_PRODUCT = {"tip": "tip", "product": "digital", "subscription": "subscription", "membership": "membership", "gift": "gift"}
+BRIEF_DEFAULTS = {"tip": 9000, "membership": 8500, "gift": 8000, "digital": 9000}  # creator share in basis points
+DAY = 86_400_000
+
+
+class CommissionRule(Base):
+    __tablename__ = "commission_rules"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("cr"))
+    scope: Mapped[str] = mapped_column(String(10))
+    product: Mapped[str] = mapped_column(String(12), default="any")
+    subject_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)  # creator or campaign id
+    creator_share_bps: Mapped[int] = mapped_column(Integer)  # 0..10000; platform share = 10000 - this
+    effective_from: Mapped[int] = mapped_column(BigInteger, index=True)
+    effective_to: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    supersedes: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    note: Mapped[str] = mapped_column(String(200), default="")
+    created_by: Mapped[str] = mapped_column(String(120))
+    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+
+
+class LedgerEntry(Base):
+    __tablename__ = "ledger_entries"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("le"))
+    account: Mapped[str] = mapped_column(String(10))  # creator | platform
+    creator_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    kind: Mapped[str] = mapped_column(String(14))  # tip|membership|gift|digital|subscription|campaign|refund|adjustment|payout
+    order_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    gross: Mapped[int] = mapped_column(Integer, default=0)       # minor units; negative for reversals
+    commission: Mapped[int] = mapped_column(Integer, default=0)
+    tax: Mapped[int] = mapped_column(Integer, default=0)
+    net: Mapped[int] = mapped_column(Integer, default=0)
+    currency: Mapped[str] = mapped_column(String(3), default="INR")
+    status: Mapped[str] = mapped_column(String(10), default="pending")  # pending|available|held|paid (creator); booked (platform)
+    rule_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    available_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    payout_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    settlement_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    idem: Mapped[str] = mapped_column(String(120), unique=True)
+    note: Mapped[str] = mapped_column(String(200), default="")
+    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms, index=True)
+    __table_args__ = (Index("ix_ledger_creator_status", "creator_id", "status"),)
+
+
+class PayoutHold(Base):
+    __tablename__ = "payout_holds"
+    creator_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    reason: Mapped[str] = mapped_column(String(200), default="")
+    by: Mapped[str] = mapped_column(String(120))
+    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+
+
+# ---------------- settings ----------------
+def money_settings(db: Session) -> dict:
+    from .routes_money import settings
+    return settings(db)
+
+def hold_days(db: Session) -> int:
+    return int(money_settings(db).get("holdDays", 7))
+
+
+# ---------------- commission ----------------
+def active_rules(db: Session, at: int | None = None):
+    t = at or M.now_ms()
+    return select(CommissionRule).where(CommissionRule.effective_from <= t, or_(CommissionRule.effective_to.is_(None), CommissionRule.effective_to > t))
+
+def resolve_rule(db: Session, product: str, creator_id: str | None = None, campaign_id: str | None = None, at: int | None = None) -> CommissionRule | None:
+    rules = db.scalars(active_rules(db, at)).all()
+    def pick(pred):
+        c = [r for r in rules if pred(r)]
+        return max(c, key=lambda r: r.effective_from) if c else None
+    order = [
+        lambda r: campaign_id and r.scope == "campaign" and r.subject_id == campaign_id,
+        lambda r: creator_id and r.scope == "creator" and r.subject_id == creator_id and r.product == product,
+        lambda r: creator_id and r.scope == "creator" and r.subject_id == creator_id and r.product == "any",
+        lambda r: r.scope == "product" and r.product == product,
+        lambda r: r.scope == "global",
+    ]
+    for f in order:
+        if (r := pick(f)): return r
+    return None
+
+def split(db: Session, amount: int, product: str, creator_id: str | None, campaign_id: str | None = None, at: int | None = None) -> dict:
+    """Commission for a creator sale. Integer math; the platform takes the rounding remainder (never the creator)."""
+    r = resolve_rule(db, product, creator_id, campaign_id, at)
+    if r: bps = r.creator_share_bps
+    else:
+        s = money_settings(db); bps = 10000 - (round(float(s["feePercent"]) * 100) if s.get("platformFees") else 0)
+    creator = amount * bps // 10000
+    return {"gross": amount, "creatorShare": creator, "commission": amount - creator, "creatorShareBps": bps, "ruleId": r.id if r else None,
+            "source": "rule" if r else "settings.feePercent"}
+
+
+# ---------------- ledger writes ----------------
+def _add(db: Session, **kw) -> LedgerEntry | None:
+    """Insert unless an entry with the same idempotency key exists (returns None then)."""
+    if db.scalar(select(LedgerEntry.id).where(LedgerEntry.idem == kw["idem"])): return None
+    e = LedgerEntry(**kw); db.add(e)
+    try:
+        with db.begin_nested(): db.flush()
+    except IntegrityError:
+        return None
+    return e
+
+def held(db: Session, creator_id: str) -> bool: return db.get(PayoutHold, creator_id) is not None
+
+def record_paid_order(db: Session, o: M.Order) -> dict | None:
+    """Called when a provider webhook marks an order paid. Idempotent per order. Returns the split (or None for demo/test)."""
+    if o.note.startswith("demo"): return None
+    product = ORDER_PRODUCT.get(o.kind, o.kind)
+    now = o.paid_at or M.now_ms()
+    if o.creator_id and product != "subscription":
+        sp = split(db, o.amount, product, o.creator_id, at=now)
+        status = "held" if held(db, o.creator_id) else "pending"
+        _add(db, account="creator", creator_id=o.creator_id, kind=product, order_id=o.id, gross=o.amount, commission=sp["commission"],
+             net=sp["creatorShare"], currency=o.currency, status=status, rule_id=sp["ruleId"], available_at=now + hold_days(db) * DAY,
+             idem=f"order:{o.id}:creator", note="test mode" if o.test_mode else "")
+        _add(db, account="platform", creator_id=o.creator_id, kind=product, order_id=o.id, gross=o.amount, commission=sp["commission"],
+             net=sp["commission"], currency=o.currency, status="booked", rule_id=sp["ruleId"], idem=f"order:{o.id}:platform", note="test mode" if o.test_mode else "")
+        return sp
+    _add(db, account="platform", creator_id=None, kind=product, order_id=o.id, gross=o.amount, commission=o.amount, net=o.amount, currency=o.currency,
+         status="booked", idem=f"order:{o.id}:platform", note="test mode" if o.test_mode else "")
+    return {"gross": o.amount, "creatorShare": 0, "commission": o.amount, "creatorShareBps": 0, "ruleId": None, "source": "platform sale"}
+
+def record_refund(db: Session, o: M.Order, refund_id: str, amount: int):
+    """Reverse a refunded amount proportionally from the creator and platform entries of the order (idempotent per refund)."""
+    entries = db.scalars(select(LedgerEntry).where(LedgerEntry.order_id == o.id, LedgerEntry.kind != "refund")).all()
+    for e in entries:
+        if not e.gross: continue
+        share = lambda v: -(v * amount // o.amount)  # noqa: E731
+        _add(db, account=e.account, creator_id=e.creator_id, kind="refund", order_id=o.id, gross=-amount, commission=share(e.commission),
+             net=share(e.net), currency=e.currency, status="available" if e.account == "creator" else "booked", rule_id=e.rule_id,
+             idem=f"refund:{refund_id}:{e.account}", note=f"refund {refund_id}")
+
+def adjust(db: Session, creator_id: str, amount: int, reason: str, key: str, by: str) -> LedgerEntry | None:
+    """Manual creator balance correction by finance staff (positive credit or negative debit)."""
+    return _add(db, account="creator", creator_id=creator_id, kind="adjustment", gross=0, commission=0, net=amount, status="available",
+                idem=f"adjust:{key}", note=f"{by}: {reason}"[:200])
+
+def release_due(db: Session, creator_id: str | None = None) -> int:
+    """Move pending creator entries whose hold window passed to available (not while a payout hold is active)."""
+    q = db.query(LedgerEntry).filter(LedgerEntry.account == "creator", LedgerEntry.status == "pending", LedgerEntry.available_at <= M.now_ms())
+    if creator_id: q = q.filter(LedgerEntry.creator_id == creator_id)
+    holds = set(db.scalars(select(PayoutHold.creator_id)))
+    n = 0
+    for e in q.all():
+        if e.creator_id in holds: e.status = "held"
+        else: e.status = "available"; n += 1
+    db.flush()  # sessions here don't autoflush; balance queries right after must see the new statuses
+    return n
+
+def set_hold(db: Session, creator_id: str, on: bool, reason: str, by: str):
+    h = db.get(PayoutHold, creator_id)
+    if on and not h:
+        db.add(PayoutHold(creator_id=creator_id, reason=reason[:200], by=by))
+        db.flush()
+        db.query(LedgerEntry).filter(LedgerEntry.account == "creator", LedgerEntry.creator_id == creator_id, LedgerEntry.status.in_(("pending", "available"))).update({"status": "held"}, synchronize_session="fetch")
+    elif not on and h:
+        db.delete(h); db.flush()
+        now = M.now_ms()
+        for e in db.query(LedgerEntry).filter(LedgerEntry.account == "creator", LedgerEntry.creator_id == creator_id, LedgerEntry.status == "held"):
+            e.status = "available" if (e.available_at or 0) <= now else "pending"
+    db.flush()
+
+
+def balances(db: Session, creator_id: str) -> dict:
+    release_due(db, creator_id)
+    rows = db.execute(select(LedgerEntry.status, func.coalesce(func.sum(LedgerEntry.net), 0)).where(LedgerEntry.account == "creator", LedgerEntry.creator_id == creator_id)
+                      .group_by(LedgerEntry.status)).all()
+    b = {s: int(v) for s, v in rows}
+    by_kind = dict(db.execute(select(LedgerEntry.kind, func.coalesce(func.sum(LedgerEntry.net), 0)).where(LedgerEntry.account == "creator", LedgerEntry.creator_id == creator_id)
+                              .group_by(LedgerEntry.kind)).all())
+    tot = db.execute(select(func.coalesce(func.sum(LedgerEntry.gross), 0), func.coalesce(func.sum(LedgerEntry.commission), 0))
+                     .where(LedgerEntry.account == "creator", LedgerEntry.creator_id == creator_id, LedgerEntry.kind.not_in(("payout", "adjustment")))).one()
+    return {"currency": "INR", "available": b.get("available", 0), "pending": b.get("pending", 0), "held": b.get("held", 0), "paid": b.get("paid", 0),
+            "gross": int(tot[0]), "commission": int(tot[1]), "byKind": {k: int(v) for k, v in by_kind.items()}, "onHold": held(db, creator_id)}
