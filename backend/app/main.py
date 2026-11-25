@@ -615,3 +615,4 @@ from . import routes_search2; app.include_router(routes_search2.router)  # searc
 from . import routes_insights; app.include_router(routes_insights.router)  # creator analytics + privacy dashboard
 from . import routes_wellbeing; app.include_router(routes_wellbeing.router)  # wellbeing: limits, bedtime, quiet, usage
 from . import routes_copyright; app.include_router(routes_copyright.router)  # copyright notice-and-takedown
+from . import routes_blink_stickers; app.include_router(routes_blink_stickers.router)  # interactive Blink stickers
