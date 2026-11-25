@@ -130,7 +130,7 @@ class Post(Base):
     seed_reactions: Mapped[dict] = mapped_column(JSON, default=dict)  # demo baseline counts, labelled demo in UI
     # creation studio: uploaded media, lens overlay, location tag, #tags/@mentions, collab partner, sound tag, audience
     media_url: Mapped[str | None] = mapped_column(String(200), nullable=True); lens: Mapped[str | None] = mapped_column(String(20), nullable=True)
-    canvas: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # Canvas post layers: {audio:{url,durationSec,title}, caption:{text,color,y}}
+    canvas: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # Canvas post layers: {audio:{url,durationSec,title}, caption:{text,color,y}, photos:[{rotate,flip,crop}], stickers:[…], drawing:[…]}
     lat: Mapped[float | None] = mapped_column(Float, nullable=True); lng: Mapped[float | None] = mapped_column(Float, nullable=True)
     tags: Mapped[list] = mapped_column(JSON, default=list); collab: Mapped[str | None] = mapped_column(String(60), nullable=True)
     sound: Mapped[str | None] = mapped_column(String(80), nullable=True); audience: Mapped[str] = mapped_column(String(12), default="public")

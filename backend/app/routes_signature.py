@@ -1,6 +1,8 @@
 """Signature features, each behind an admin switch:
   Blink Chains (features.blinkChains) — friends add frames to an open Blink; the chain plays as one group story.
   Canvas posts (features.canvasPosts) — a Drop gets layered audio + a styled caption on top of its photos/video.
+    Darkroom (features.darkroom) adds non-destructive photo edits (crop / rotate / flip per photo), stickers and
+    drawing strokes to the same canvas. Coordinates are 0..1 of the photo, so they look the same at any size.
   Watch-party (features.watchParty)   — watch a Flick together inside a Hush chat with synced play/pause/seek + live reactions.
   Personas (features.personas)        — one account, three faces: public, close (Inner Circle) and work."""
 import re
@@ -68,15 +70,69 @@ def close_chain(sid: str, u: M.User = Depends(current_user), db: Session = Depen
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 class CanvasAudio(BaseModel): url: str = Field(pattern=r"^/media/[\w.-]+$"); title: str = Field(default="", max_length=60)
 class CanvasCaption(BaseModel): text: str = Field(min_length=1, max_length=120); color: str = "#FFFFFF"; y: float = Field(default=0.5, ge=0, le=1)
-class CanvasIn(BaseModel): audio: CanvasAudio | None = None; caption: CanvasCaption | None = None
+class Crop(BaseModel): x: float = Field(ge=0, le=1); y: float = Field(ge=0, le=1); w: float = Field(gt=0.05, le=1); h: float = Field(gt=0.05, le=1)
+class PhotoEdit(BaseModel): rotate: int = 0; flip: bool = False; crop: Crop | None = None
+class Sticker(BaseModel):
+    kind: str = Field(pattern=r"^(emoji|moji|text)$"); value: str = Field(min_length=1, max_length=40)
+    x: float = Field(ge=0, le=1); y: float = Field(ge=0, le=1); scale: float = Field(default=1, ge=0.3, le=4); rot: float = Field(default=0, ge=-180, le=180)
+    color: str = "#FFFFFF"; photo: int = Field(default=0, ge=0, lt=20)
+class Stroke(BaseModel):
+    color: str = "#FFFFFF"; width: float = Field(default=6, ge=1, le=40); photo: int = Field(default=0, ge=0, lt=20)
+    points: list[float] = Field(min_length=4, max_length=1000)  # flat x0,y0,x1,y1… in 0..1
+STICKERS_MAX, STROKES_MAX, POINTS_MAX = 20, 40, 8000
+
+def one_emoji(v: str) -> bool:
+    """Roughly one emoji grapheme: ZWJ families, skin tones, keycaps and flags count as one."""
+    mods = lambda c: c in "\ufe0f\u20e3" or 0x1F3FB <= ord(c) <= 0x1F3FF or 0xE0020 <= ord(c) <= 0xE007F
+    parts = [[c for c in p if not mods(c)] for p in v.split("\u200d")]
+    if not parts or len(parts) > 5: return False
+    for p in parts:
+        if len(p) == 1: continue
+        if len(p) == 2 and all(0x1F1E6 <= ord(c) <= 0x1F1FF for c in p) and len(parts) == 1: continue  # flag
+        return False
+    return True
+class CanvasIn(BaseModel):
+    audio: CanvasAudio | None = None; caption: CanvasCaption | None = None
+    # Darkroom — when a key is left out the saved value is kept; send null / [] to clear it.
+    photos: list[PhotoEdit | None] | None = Field(default=None, max_length=20)
+    stickers: list[Sticker] | None = Field(default=None, max_length=STICKERS_MAX)
+    drawing: list[Stroke] | None = Field(default=None, max_length=STROKES_MAX)
+
+def _darkroom(db: Session, u: M.User, b: CanvasIn, old: dict) -> dict:
+    keys = {"photos", "stickers", "drawing"} & b.model_fields_set
+    out = {k: old[k] for k in ("photos", "stickers", "drawing") if k in old and k not in keys}
+    if not keys: return out
+    need(db, u, "darkroom")
+    if b.photos:
+        eds = []
+        for e in b.photos:
+            if e is None or (e.rotate % 360 == 0 and not e.flip and not e.crop): eds.append(None); continue
+            if e.rotate % 90: raise HTTPException(400, "Rotate in steps of 90°")
+            if e.crop and (e.crop.x + e.crop.w > 1.001 or e.crop.y + e.crop.h > 1.001): raise HTTPException(400, "Crop must stay inside the photo")
+            eds.append({"rotate": e.rotate % 360, "flip": e.flip, **({"crop": {k: round(v, 4) for k, v in e.crop.model_dump().items()}} if e.crop else {})})
+        if any(eds): out["photos"] = eds
+    if b.stickers:
+        for st in b.stickers:
+            if not HEX.match(st.color): raise HTTPException(400, "Sticker colour must be #RRGGBB")
+            if st.kind == "moji" and not (st.value.isdigit() and 1 <= int(st.value) <= 1000): raise HTTPException(400, "Unknown VibeMoji")
+            if st.kind == "emoji" and not one_emoji(st.value.strip()): raise HTTPException(400, "One emoji per sticker")
+        out["stickers"] = [{**st.model_dump(), "x": round(st.x, 4), "y": round(st.y, 4), "value": st.value.strip()} for st in b.stickers]
+    if b.drawing:
+        if sum(len(s.points) for s in b.drawing) > POINTS_MAX: raise HTTPException(400, "Drawing is too detailed")
+        for s in b.drawing:
+            if not HEX.match(s.color): raise HTTPException(400, "Brush colour must be #RRGGBB")
+            if len(s.points) % 2 or any(not 0 <= v <= 1 for v in s.points): raise HTTPException(400, "Stroke points must be x,y pairs in 0..1")
+        out["drawing"] = [{"color": s.color, "width": s.width, "photo": s.photo, "points": [round(v, 4) for v in s.points]} for s in b.drawing]
+    return out
 
 @router.put("/posts/{pid}/canvas")
 def set_canvas(pid: str, b: CanvasIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .serial import post_json
-    need(db, u, "canvasPosts")
+    legacy = bool({"audio", "caption"} & b.model_fields_set) or not b.model_fields_set  # audio/caption calls replace both (as before)
+    if legacy: need(db, u, "canvasPosts")
     p = db.get(M.Post, pid[:40])
     if not p or p.author_id != u.id: raise HTTPException(404, "Post not found")
-    out: dict = {}
+    out: dict = {} if legacy else {k: v for k, v in (p.canvas or {}).items() if k in ("audio", "caption")}
     if b.audio:
         mf = db.get(M.MediaFile, b.audio.url.split("/")[-1].split(".")[0])
         if not mf or mf.owner_id != u.id or mf.kind != "audio": raise HTTPException(400, "Upload an audio clip first")
@@ -87,6 +143,7 @@ def set_canvas(pid: str, b: CanvasIn, u: M.User = Depends(current_user), db: Ses
     if b.caption:
         if not HEX.match(b.caption.color): raise HTTPException(400, "Caption colour must be #RRGGBB")
         out["caption"] = {"text": b.caption.text.strip(), "color": b.caption.color, "y": round(b.caption.y, 2)}
+    out.update(_darkroom(db, u, b, p.canvas or {}))
     p.canvas = out or None; db.commit(); return post_json(db, p, u)
 
 # ---------- Personas ----------
