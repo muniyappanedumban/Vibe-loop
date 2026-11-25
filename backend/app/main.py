@@ -608,3 +608,11 @@ def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depen
 from . import routes_schedule; app.include_router(routes_schedule.router)  # multi-photo + scheduled posts
 from . import routes_user_app; app.include_router(routes_user_app.router)  # User App Settings schema
 from . import routes_roles; app.include_router(routes_roles.router)  # granular admin roles (Role Matrix)
+from . import routes_recon; app.include_router(routes_recon.router)  # payments reconciliation + refunds
+from . import routes_analytics; app.include_router(routes_analytics.router)  # DAU/WAU/MAU, retention, funnel
+from . import routes_highlights; app.include_router(routes_highlights.router)  # Blink archive + profile highlights
+from . import routes_search2; app.include_router(routes_search2.router)  # search v2: fuzzy people, hashtags, Loops/Hoods, suggest, history
+from . import routes_insights; app.include_router(routes_insights.router)  # creator analytics + privacy dashboard
+from . import routes_wellbeing; app.include_router(routes_wellbeing.router)  # wellbeing: limits, bedtime, quiet, usage
+from . import routes_copyright; app.include_router(routes_copyright.router)  # copyright notice-and-takedown
+from . import routes_blink_stickers; app.include_router(routes_blink_stickers.router)  # interactive Blink stickers

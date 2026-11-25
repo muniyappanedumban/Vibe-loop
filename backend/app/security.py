@@ -51,6 +51,7 @@ def _auth(authorization: str, db: Session, allow_suspended: bool) -> M.User:
         if not ses or ses.user_id != u.id or ses.revoked_at: raise HTTPException(401, "Session ended — sign in again")
         now = M.now_ms()
         if now - (ses.last_seen or 0) > 60_000: ses.last_seen = now; db.commit()  # throttled: one write per minute per session
+    from .activity import touch; touch(db, u.id)  # analytics: at most one write per user per day per process
     return u
 
 def current_sid(authorization: str = Header(default="")) -> str | None:
