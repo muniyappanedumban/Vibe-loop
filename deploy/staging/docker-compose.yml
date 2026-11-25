@@ -48,9 +48,17 @@ services:
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U vibeloop"], interval: 5s, retries: 30 }
     restart: unless-stopped
 
+  backup:                     # nightly pg_dump of the staging DB, 7 days kept in the db-backups volume
+    image: postgres:16-alpine
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    environment: { POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", KEEP_DAYS: "7", EVERY_SEC: "86400" }
+    volumes: ["./backup.sh:/backup.sh:ro", "db-backups:/backups"]
+    depends_on: { db: { condition: service_healthy } }
+    restart: unless-stopped
+
   redis:
     image: redis:7.4-alpine
     healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 30 }
     restart: unless-stopped
 
-volumes: { caddy-data: {}, media: {}, pg: {} }
+volumes: { caddy-data: {}, media: {}, pg: {}, db-backups: {} }
