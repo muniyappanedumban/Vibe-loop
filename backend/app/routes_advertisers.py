@@ -61,6 +61,7 @@ def book_revenue(db: Session, c: A.Campaign, amount: int, key: str):
     """Ad revenue is recognised when spent (not at top-up): platform ledger row kind=campaign."""
     from . import ledger as L
     L._add(db, account="platform", creator_id=None, kind="campaign", gross=amount, commission=amount, net=amount, status="booked", idem=f"adspend:{key}", note=f"campaign {c.id}")
+    from . import journal; journal.on_ad_spend(db, c.advertiser_id, amount, key, c.id)  # wallet liability → recognised ad revenue
 
 def adv_json(a: A.Advertiser, db: Session) -> dict:
     return {"id": a.id, "ownerId": a.owner_id, "businessName": a.business_name, "legalName": a.legal_name, "email": a.email, "phone": a.phone,
@@ -118,7 +119,8 @@ def topup(b: TopupIn, u: M.User = Depends(current_user), db: Session = Depends(g
 def on_topup_paid(db: Session, o: M.Order) -> bool:
     """Called from mark_paid. Credits the advertiser's wallet once per order."""
     if o.kind != "ad_topup": return False
-    wallet_add(db, o.ref_id, "topup", o.amount, idem=f"topup:{o.id}", order_id=o.id, note="test mode" if o.test_mode else "")
+    if wallet_add(db, o.ref_id, "topup", o.amount, idem=f"topup:{o.id}", order_id=o.id, note="test mode" if o.test_mode else ""):
+        from . import journal; journal.on_ad_topup(db, o)  # prepaid wallet is a liability, not revenue
     a = db.get(A.Advertiser, o.ref_id)
     if a: db.add(M.Notice(user_id=a.owner_id, kind="business", title="Ad wallet topped up", body=f"₹{o.amount / 100:g} added", route="Business"))
     return True
@@ -394,6 +396,7 @@ def refund_campaign(cid: str, b: RefundIn, a: M.User = Depends(FIN), db: Session
     if not e: return {"duplicate": True}
     from . import ledger as L
     L._add(db, account="platform", creator_id=None, kind="refund", gross=-b.amount, commission=-b.amount, net=-b.amount, status="booked", idem=f"adrefund:{b.idempotencyKey}", note=f"campaign {cid}: {b.reason}")
+    from . import journal; journal.on_ad_refund(db, c.advertiser_id, b.amount, b.idempotencyKey, cid, b.reason)
     audit(db, a.handle, "campaign.refund", f"{cid} {b.amount} {b.reason}"); db.commit()
     return {"refunded": b.amount, "wallet": wallet(db, c.advertiser_id)}
 

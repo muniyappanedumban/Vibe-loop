@@ -1,0 +1,95 @@
+"""Journal (double-entry book of record) — finance staff APIs: entries, trial balance, integrity, reversal, backfill."""
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from . import journal as J
+from .security import audit
+from .perms import perm
+
+router = APIRouter()
+FIN = perm("finance")
+
+
+def entry_json(db: Session, e: J.JournalEntry) -> dict:
+    lines = db.scalars(select(J.JournalLine).where(J.JournalLine.entry_id == e.id).order_by(J.JournalLine.id)).all()
+    return {"id": e.id, "kind": e.kind, "ref": e.ref, "memo": e.memo, "currency": e.currency, "reversesId": e.reverses_id, "testMode": e.test_mode,
+            "by": e.by, "at": e.at, "lines": [{"account": l.account, "party": l.party_id, "debit": max(l.amount, 0), "credit": max(-l.amount, 0)} for l in lines]}
+
+@router.get("/admin/journal/accounts")
+def accounts(a: M.User = Depends(FIN)):
+    return [{"account": k, "type": v, "partyAccount": k in J.PARTY_ACCOUNTS} for k, v in J.ACCOUNTS.items()]
+
+@router.get("/admin/journal")
+def list_entries(kind: str | None = None, account: str | None = None, party: str | None = None, ref: str | None = None,
+                 before: int | None = None, limit: int = Query(50, ge=1, le=200), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    q = select(J.JournalEntry).order_by(J.JournalEntry.at.desc(), J.JournalEntry.id.desc()).limit(limit + 1)
+    if kind: q = q.where(J.JournalEntry.kind == kind)
+    if ref: q = q.where(J.JournalEntry.ref == ref)
+    if before: q = q.where(J.JournalEntry.at < before)
+    if account or party:
+        sub = select(J.JournalLine.entry_id)
+        if account: sub = sub.where(J.JournalLine.account == account)
+        if party: sub = sub.where(J.JournalLine.party_id == party)
+        q = q.where(J.JournalEntry.id.in_(sub))
+    rows = db.scalars(q).all()
+    return {"items": [entry_json(db, e) for e in rows[:limit]], "next": rows[limit - 1].at if len(rows) > limit else None}
+
+@router.get("/admin/journal/trial-balance")
+def trial_balance(includeTest: bool = False, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    return J.trial_balance(db, includeTest)
+
+@router.get("/admin/journal/integrity")
+def integrity(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    issues = J.integrity_issues(db)
+    return {"ok": not issues, "issues": issues}
+
+class ReverseIn(BaseModel): reason: str = Field(min_length=5, max_length=200)
+
+@router.post("/admin/journal/{eid}/reverse")
+def reverse(eid: str, b: ReverseIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """Book-level correction only: posts the mirror entry. Sub-ledger statuses are not changed — use the business action
+    (refund, payout failed, adjustment) when the money movement itself changes."""
+    try: e = J.reverse(db, eid, a.handle, b.reason)
+    except LookupError: raise HTTPException(404, "Entry not found")  # noqa: B904
+    except ValueError as x: raise HTTPException(409, str(x))  # noqa: B904
+    if e is None: raise HTTPException(409, "Entry was already reversed")
+    audit(db, a.handle, "journal.reverse", f"{eid} → {e.id} {b.reason}"); db.commit()
+    return entry_json(db, e)
+
+@router.post("/admin/journal/backfill")
+def backfill(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """Post journal entries for money events recorded before the journal existed (idempotent — safe to re-run)."""
+    from . import ledger as L
+    n = {"sales": 0, "refunds": 0, "adjustments": 0, "payouts": 0, "adTopups": 0, "adSpend": 0, "adRefunds": 0}
+    for o in db.scalars(select(M.Order).where(M.Order.status.in_(("paid", "refunded")))):
+        cre = db.scalar(select(L.LedgerEntry).where(L.LedgerEntry.idem == f"order:{o.id}:creator"))
+        plat = db.scalar(select(L.LedgerEntry).where(L.LedgerEntry.idem == f"order:{o.id}:platform"))
+        if cre: n["sales"] += bool(J.post(db, "sale", [("gateway_clearing", None, o.amount), ("creator_payable", o.creator_id, -cre.net), ("revenue_commission", None, -(o.amount - cre.net))],
+                                           idem=f"sale:{o.id}", ref=o.id, memo="backfill", currency=o.currency, test_mode=o.test_mode))
+        elif plat: n["sales"] += bool(J.post(db, "platform_sale", [("gateway_clearing", None, o.amount), (J.REVENUE_FOR.get(L.ORDER_PRODUCT.get(o.kind, o.kind), "revenue_commission"), None, -o.amount)],
+                                              idem=f"sale:{o.id}", ref=o.id, memo="backfill", currency=o.currency, test_mode=o.test_mode))
+    for r in db.scalars(select(L.LedgerEntry).where(L.LedgerEntry.kind == "refund", L.LedgerEntry.account == "platform")):
+        rid = (r.idem or "").split(":")[1] if r.idem.startswith("refund:") else None
+        o = db.get(M.Order, r.order_id) if r.order_id else None
+        if not rid or not o: continue
+        cpart = db.scalar(select(L.LedgerEntry.net).where(L.LedgerEntry.idem == f"refund:{rid}:creator")) or 0
+        amt = -r.gross
+        n["refunds"] += bool(J.post(db, "refund", [("gateway_clearing", None, -amt), (J.REVENUE_FOR.get(L.ORDER_PRODUCT.get(o.kind, o.kind), "revenue_commission"), None, amt + int(cpart))]
+                                    + ([("creator_payable", o.creator_id, -int(cpart))] if cpart else []), idem=f"refund:{rid}", ref=rid, memo="backfill", test_mode=o.test_mode))
+    for e in db.scalars(select(L.LedgerEntry).where(L.LedgerEntry.kind == "adjustment")):
+        n["adjustments"] += bool(J.post(db, "adjustment", [("adjustments_expense", None, e.net), ("creator_payable", e.creator_id, -e.net)], idem=e.idem, ref=e.creator_id or "", memo="backfill"))
+    for e in db.scalars(select(L.LedgerEntry).where(L.LedgerEntry.kind == "payout", L.LedgerEntry.status == "paid")):
+        n["payouts"] += bool(J.post(db, "payout", [("creator_payable", e.creator_id, -e.net), ("bank", None, e.net)], idem=f"payout:{e.payout_id}", ref=e.payout_id or "", memo="backfill"))
+    try:
+        from . import models_ads as A
+        for w in db.scalars(select(A.AdWalletEntry)):
+            if w.kind == "topup": n["adTopups"] += bool(J.post(db, "ad_topup", [("gateway_clearing", None, w.amount), ("advertiser_wallet", w.advertiser_id, -w.amount)], idem=f"adtopup:{w.order_id}", ref=w.order_id or "", memo="backfill"))
+            elif w.kind == "spend": n["adSpend"] += bool(J.post(db, "ad_spend", [("advertiser_wallet", w.advertiser_id, -w.amount), ("revenue_ads", None, w.amount)], idem="adspend:" + ("ev:" + w.idem.split(":", 1)[1] if w.idem.startswith("spend:") else w.idem), ref=w.campaign_id or "", memo="backfill"))
+            elif w.kind == "refund": n["adRefunds"] += bool(J.post(db, "ad_refund", [("revenue_ads", None, w.amount), ("advertiser_wallet", w.advertiser_id, -w.amount)], idem=w.idem, ref=w.campaign_id or "", memo="backfill"))
+    except ImportError:
+        pass
+    audit(db, a.handle, "journal.backfill", str(n)); db.commit()
+    return n

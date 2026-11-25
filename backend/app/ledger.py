@@ -137,25 +137,35 @@ def record_paid_order(db: Session, o: M.Order) -> dict | None:
              idem=f"order:{o.id}:creator", note="test mode" if o.test_mode else "")
         _add(db, account="platform", creator_id=o.creator_id, kind=product, order_id=o.id, gross=o.amount, commission=sp["commission"],
              net=sp["commission"], currency=o.currency, status="booked", rule_id=sp["ruleId"], idem=f"order:{o.id}:platform", note="test mode" if o.test_mode else "")
+        from . import journal; journal.on_creator_sale(db, o, product, sp["creatorShare"], sp["commission"])
         return sp
     _add(db, account="platform", creator_id=None, kind=product, order_id=o.id, gross=o.amount, commission=o.amount, net=o.amount, currency=o.currency,
          status="booked", idem=f"order:{o.id}:platform", note="test mode" if o.test_mode else "")
+    from . import journal; journal.on_platform_sale(db, o, product)
     return {"gross": o.amount, "creatorShare": 0, "commission": o.amount, "creatorShareBps": 0, "ruleId": None, "source": "platform sale"}
 
 def record_refund(db: Session, o: M.Order, refund_id: str, amount: int):
     """Reverse a refunded amount proportionally from the creator and platform entries of the order (idempotent per refund)."""
     entries = db.scalars(select(LedgerEntry).where(LedgerEntry.order_id == o.id, LedgerEntry.kind != "refund")).all()
+    creator_part = 0
     for e in entries:
         if not e.gross: continue
         share = lambda v: -(v * amount // o.amount)  # noqa: E731
         _add(db, account=e.account, creator_id=e.creator_id, kind="refund", order_id=o.id, gross=-amount, commission=share(e.commission),
              net=share(e.net), currency=e.currency, status="available" if e.account == "creator" else "booked", rule_id=e.rule_id,
              idem=f"refund:{refund_id}:{e.account}", note=f"refund {refund_id}")
+        if e.account == "creator": creator_part = -share(e.net)
+    if entries:
+        from . import journal
+        journal.on_refund(db, o, refund_id, amount, creator_part, amount - creator_part, ORDER_PRODUCT.get(o.kind, o.kind))
 
 def adjust(db: Session, creator_id: str, amount: int, reason: str, key: str, by: str) -> LedgerEntry | None:
     """Manual creator balance correction by finance staff (positive credit or negative debit)."""
-    return _add(db, account="creator", creator_id=creator_id, kind="adjustment", gross=0, commission=0, net=amount, status="available",
-                idem=f"adjust:{key}", note=f"{by}: {reason}"[:200])
+    e = _add(db, account="creator", creator_id=creator_id, kind="adjustment", gross=0, commission=0, net=amount, status="available",
+             idem=f"adjust:{key}", note=f"{by}: {reason}"[:200])
+    if e:
+        from . import journal; journal.on_adjustment(db, creator_id, amount, key, by, reason)
+    return e
 
 def release_due(db: Session, creator_id: str | None = None) -> int:
     """Move pending creator entries whose hold window passed to available (not while a payout hold is active)."""
@@ -212,7 +222,11 @@ def settle_payout(db: Session, payout_id: str, status: str, reference: str | Non
     """status: paid (money sent; reference = bank/UTR/provider id) or reversed (rejected/failed: amount returns to available)."""
     e = db.scalar(select(LedgerEntry).where(LedgerEntry.idem == f"payout:{payout_id}"))
     if e:
+        was = e.status
         e.status = status
         if reference: e.settlement_id = reference[:80]
         db.flush()
+        from . import journal
+        if status == "paid" and was != "paid": journal.on_payout(db, payout_id, e.creator_id, -e.net, True, reference)
+        elif status == "reversed" and was == "paid": journal.on_payout(db, payout_id, e.creator_id, -e.net, False, reference)
     return e
