@@ -19,7 +19,7 @@ from .perms import perm
 router = APIRouter()
 FIN = perm("finance")
 STALE_MS = 24 * 3_600_000
-LIVE = ("requested", "processed")  # refunds that hold back part of the order amount
+LIVE = ("requested", "processing", "processed")  # refunds that hold back part of the order amount
 
 
 def refund_json(r: R.Refund) -> dict:
@@ -56,23 +56,78 @@ class RefundUpdate(BaseModel):
     status: Literal["processed", "failed"]
     providerRef: str = Field(default="", max_length=80)
 
-@router.put("/admin/money/refunds/{rid}")
-def update_refund(rid: str, b: RefundUpdate, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
-    r = db.get(R.Refund, rid)
-    if not r: raise HTTPException(404, "Refund not found")
-    if r.status != "requested": raise HTTPException(409, f"Refund is already {r.status}")
-    if b.status == "processed" and not b.providerRef.strip(): raise HTTPException(400, "providerRef (the provider's refund id) is required")
-    r.status, r.provider_ref, r.processed_by, r.processed_at = b.status, (b.providerRef.strip() or None), a.handle, M.now_ms()
+def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) -> M.Order | None:
+    """requested/processing → processed (ledger reversal, order refunded when fully refunded, payer notified) or failed."""
+    r.status, r.processed_by, r.processed_at = status, by, M.now_ms()
+    if ref: r.provider_ref = ref[:80]
     o = db.get(M.Order, r.order_id)
     db.flush()
-    if b.status == "processed" and o:
+    if status == "processed" and o:
         from . import ledger; ledger.record_refund(db, o, r.id, r.amount)  # reverse creator + platform shares proportionally
-    if b.status == "processed" and o and refunded_sum(db, o.id) >= o.amount:
-        o.status = "refunded"
-        if o.kind == "subscription":
-            for s in db.scalars(select(M.Subscription).where(M.Subscription.order_id == o.id, M.Subscription.status == "active")): s.status = "cancelled"
-    audit(db, a.handle, f"refund.{b.status}", f"{r.id} order {r.order_id} ref {r.provider_ref or '-'}"); db.commit()
+        db.add(M.Notice(user_id=o.user_id, kind="payment", title="Refund processed", body=f"₹{r.amount / 100:g} is on its way back to you.", route="Payments"))
+        if refunded_sum(db, o.id) >= o.amount:
+            o.status = "refunded"
+            if o.kind == "subscription":
+                for s in db.scalars(select(M.Subscription).where(M.Subscription.order_id == o.id, M.Subscription.status == "active")): s.status = "cancelled"
+    audit(db, by, f"refund.{status}", f"{r.id} order {r.order_id} ref {r.provider_ref or '-'}")
+    return o
+
+@router.put("/admin/money/refunds/{rid}")
+def update_refund(rid: str, b: RefundUpdate, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """Manual settlement (refund done in the provider dashboard). Provider-sent refunds settle via webhook or sync."""
+    r = db.get(R.Refund, rid)
+    if not r: raise HTTPException(404, "Refund not found")
+    if r.status not in ("requested", "processing"): raise HTTPException(409, f"Refund is already {r.status}")
+    if b.status == "processed" and not (b.providerRef.strip() or r.provider_ref): raise HTTPException(400, "providerRef (the provider's refund id) is required")
+    o = finalize(db, r, b.status, b.providerRef.strip() or None, a.handle); db.commit()
     return {**refund_json(r), "orderStatus": o.status if o else None}
+
+@router.post("/admin/money/refunds/{rid}/send")
+def send_refund(rid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """Send a requested refund through the order's provider (Razorpay/Cashfree; test mode on staging). The refund
+    becomes `processing` and settles from the provider's refund webhook (or the scheduled sync)."""
+    from .routes_integrations import get_config
+    from .providers import razorpay, cashfree
+    from .providers.common import ProviderError
+    r = db.get(R.Refund, rid)
+    if not r: raise HTTPException(404, "Refund not found")
+    if r.status != "requested": raise HTTPException(409, f"Refund is {r.status}")
+    o = db.get(M.Order, r.order_id)
+    if not o or not o.provider_ref: raise HTTPException(409, "Order has no provider payment reference — refund it manually")
+    cfg = get_config(db, o.provider)
+    if not cfg: raise HTTPException(409, f"{o.provider} isn't configured")
+    try: res = (razorpay if o.provider == "razorpay" else cashfree).refund(cfg, link_id=o.provider_ref, amount=r.amount, refund_id=r.id)
+    except ProviderError as e: raise HTTPException(502, str(e))  # noqa: B904
+    r.status, r.provider_ref = "processing", (res.get("ref") or r.id)[:80]
+    audit(db, a.handle, "refund.sent", f"{r.id} via {o.provider} ref {r.provider_ref}")
+    if res["status"] != "processing": finalize(db, r, res["status"], res.get("ref"), f"provider:{o.provider}")
+    db.commit()
+    return {**refund_json(r), "orderStatus": o.status}
+
+def on_refund_event(db: Session, provider: str, ev: dict) -> R.Refund | None:
+    """Verified provider refund webhook → settle our refund (idempotent)."""
+    r = db.get(R.Refund, ev["refundId"])
+    if not r or r.status not in ("processing", "requested"): return r
+    o = db.get(M.Order, r.order_id)
+    if not o or o.provider != provider: return None
+    finalize(db, r, ev["status"], ev.get("ref"), f"webhook:{provider}")
+    return r
+
+def sync_processing(db: Session) -> dict:
+    """Poll the provider for refunds stuck in processing (missed webhooks)."""
+    from .routes_integrations import get_config
+    from .providers import razorpay, cashfree
+    from .providers.common import ProviderError
+    done = {"checked": 0, "settled": 0, "errors": 0}
+    for r in db.scalars(select(R.Refund).where(R.Refund.status == "processing")).all():
+        o = db.get(M.Order, r.order_id); cfg = get_config(db, o.provider) if o else None
+        if not o or not cfg: continue
+        done["checked"] += 1
+        try:
+            st = razorpay.refund_status(cfg, r.provider_ref) if o.provider == "razorpay" else cashfree.refund_status(cfg, link_id=o.provider_ref, refund_id=r.id)
+        except ProviderError: done["errors"] += 1; continue
+        if st != "processing": finalize(db, r, st, None, f"sync:{o.provider}"); done["settled"] += 1
+    db.flush(); return done
 
 @router.get("/admin/money/refunds")
 def list_refunds(status: str | None = None, orderId: str | None = None, limit: int = 100, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
@@ -161,3 +216,67 @@ def run_detail(run_id: str, a: M.User = Depends(FIN), db: Session = Depends(get_
     r = db.get(R.ReconRun, run_id)
     if not r: raise HTTPException(404, "Run not found")
     return {"id": r.id, "kind": r.kind, "by": r.by, "at": r.at, "summary": r.summary, "issues": r.issues}
+
+
+# ---------- scheduled reconciliation ----------
+import logging, threading
+from sqlalchemy import text
+from .db import SessionLocal
+log = logging.getLogger("vibeloop.recon")
+RECON_LOCK = 0x5B5C0051
+RECON_DEFAULTS = {"enabled": True, "hourUtc": 21, "syncRefunds": True}  # 21:00 UTC = 02:30 IST
+
+def recon_settings(db: Session) -> dict:
+    row = db.get(M.KV, ("money", "recon")); return {**RECON_DEFAULTS, **((row.value if row else None) or {})}
+
+def scheduled_run(db: Session, force: bool = False) -> dict | None:
+    """Once a day at hourUtc: sync refunds stuck in processing, then a ledger reconciliation saved as a run.
+    One worker at a time (advisory lock); skipped if today's run already happened."""
+    cfg = recon_settings(db)
+    if not db.scalar(text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": RECON_LOCK}): return None
+    import datetime as dt
+    now = dt.datetime.now(dt.timezone.utc)
+    last = db.scalar(select(func.max(R.ReconRun.at)).where(R.ReconRun.kind == "scheduled")) or 0
+    if not force:
+        if not cfg["enabled"] or now.hour != cfg["hourUtc"] or M.now_ms() - last < 20 * 3_600_000: return None
+    sync = sync_processing(db) if cfg["syncRefunds"] else None
+    summary, issues = ledger_check(db)
+    summary["refundSync"] = sync
+    run = R.ReconRun(by="scheduler", kind="scheduled", summary=summary, issues=issues[:2000]); db.add(run)
+    if summary.get("errors"):
+        for u in db.scalars(select(M.User).where(M.User.role == "owner")):
+            db.add(M.Notice(user_id=u.id, kind="system", title=f"Nightly reconciliation: {summary['errors']} errors", body="See Admin → Money → Reconciliation.", route="Admin"))
+    db.commit()
+    return {"id": run.id, "summary": summary, "issues": len(issues)}
+
+def recon_loop(stop: threading.Event, every_sec: int = 600):
+    while not stop.wait(every_sec):
+        db = SessionLocal()
+        try: scheduled_run(db)
+        except Exception: log.exception("scheduled reconciliation failed"); db.rollback()
+        finally: db.close()
+
+@router.get("/admin/money/recon/settings")
+def get_recon_settings(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return recon_settings(db)
+
+@router.put("/admin/money/recon/settings")
+def put_recon_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    s = recon_settings(db)
+    for k, v in b.items():
+        if k in ("enabled", "syncRefunds"):
+            if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
+        elif k == "hourUtc":
+            if not isinstance(v, int) or not 0 <= v <= 23: raise HTTPException(400, "hourUtc must be 0–23")
+        else: raise HTTPException(400, f"Unknown setting: {k}")
+        s[k] = v
+    db.merge(M.KV(ns="money", key="recon", value=s)); audit(db, a.handle, "recon.settings", str(s)); db.commit(); return s
+
+@router.post("/admin/money/recon/run-now")
+def run_now(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    r = scheduled_run(db, force=True)
+    if r is None: raise HTTPException(409, "A reconciliation is already running")
+    audit(db, a.handle, "recon.run_now", r["id"]); db.commit(); return r
+
+@router.post("/admin/money/refunds/sync")
+def sync_now(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    r = sync_processing(db); audit(db, a.handle, "refund.sync", str(r)); db.commit(); return r

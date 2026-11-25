@@ -55,6 +55,8 @@ async def lifespan(_app):
     _thr.Thread(target=schedule_loop, args=(_stop,), daemon=True, name="schedule").start()  # scheduled posts go live (every 30 s)
     from .routes_subs import subs_loop
     _thr.Thread(target=subs_loop, args=(_stop,), daemon=True, name="subs").start()  # renewals, grace, expiry (KV money/subs advanceEverySec)
+    from .routes_recon import recon_loop
+    _thr.Thread(target=recon_loop, args=(_stop,), daemon=True, name="recon").start()  # nightly reconciliation + refund sync (KV money/recon)
     yield
     _stop.set()
     # Graceful shutdown (SIGTERM from gunicorn/k8s): the server has stopped accepting and drained in-flight requests by now.
