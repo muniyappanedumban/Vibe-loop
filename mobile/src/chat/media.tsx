@@ -2,40 +2,16 @@
 // Files go through the resumable upload + offline outbox (chat.send / chat.postStatus with a file).
 import React, { useState } from 'react';
 import { View, Text, Pressable, Image, Modal, StyleSheet, ActivityIndicator } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useSession } from '../lib/api';
-import { MAX_UPLOAD, UploadFile } from '../lib/uploads';
 import { ChatIcon } from './ChatIcon';
-import { limit } from '../lib/config';
 import { CC } from './theme';
 
-export const MAX_VIDEO_SEC = 60;
-export type PickedMedia = UploadFile & { kind: 'image' | 'video'; durationSec?: number; width?: number; height?: number };
+// The picker lives in lib/media (one picker for the whole app); re-exported here for existing Hush callers.
+export { MAX_VIDEO_SEC, pickMedia } from '../lib/media';
+export type { PickedMedia } from '../lib/media';
 
 export const absUrl = (u?: string | null) => (!u ? '' : u.startsWith('/') ? useSession.getState().apiUrl + u : u);
-
-const IMG_EXT = ['jpg', 'jpeg', 'png', 'webp', 'gif']; const VID_EXT = ['mp4', 'mov', 'webm'];
-/** Opens the gallery or the camera. Throws a friendly Error for too-long / too-big picks; null when cancelled. */
-export async function pickMedia(source: 'gallery' | 'camera', allow: 'all' | 'images' | 'videos' = 'all'): Promise<PickedMedia | null> {
-  const mediaTypes: ImagePicker.MediaType[] = allow === 'all' ? ['images', 'videos'] : [allow];
-  if (source === 'camera') { const p = await ImagePicker.requestCameraPermissionsAsync(); if (!p.granted) throw new Error('Camera permission is off'); }
-  else { const p = await ImagePicker.requestMediaLibraryPermissionsAsync(); if (!p.granted) throw new Error('Photos permission is off'); }
-  const maxVid = limit('chatVideoMaxSec', MAX_VIDEO_SEC); const maxBytes = Math.min(MAX_UPLOAD, limit('fileMaxMB', MAX_UPLOAD / 1048576) * 1048576);
-  const opts: ImagePicker.ImagePickerOptions = { mediaTypes, quality: 0.85, videoMaxDuration: maxVid, allowsMultipleSelection: false };
-  const r = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
-  const a = r.canceled ? null : r.assets?.[0]; if (!a) return null;
-  const isVideo = a.type === 'video' || (a.mimeType ?? '').startsWith('video/');
-  const durationSec = isVideo && a.duration ? a.duration / 1000 : undefined;  // expo-image-picker reports ms
-  if (isVideo && durationSec && durationSec > maxVid + 0.5) throw new Error(`Videos can be up to ${maxVid} seconds — trim it first`);
-  if ((a.fileSize ?? 0) > maxBytes) throw new Error(`Files can be up to ${Math.round(maxBytes / 1048576)} MB`);
-  const raw = (a.fileName || a.uri.split('/').pop() || '').split('?')[0]; let ext = (raw.split('.').pop() || '').toLowerCase();
-  if (isVideo && !VID_EXT.includes(ext)) ext = 'mp4';
-  if (!isVideo && !IMG_EXT.includes(ext)) ext = 'jpg';  // quality < 1 re-encodes to JPEG
-  const base = raw.includes('.') ? raw.slice(0, raw.lastIndexOf('.')) : raw || (isVideo ? 'video' : 'photo');
-  const mime = isVideo ? (ext === 'mov' ? 'video/quicktime' : ext === 'webm' ? 'video/webm' : 'video/mp4') : ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : ext === 'gif' ? 'image/gif' : 'image/jpeg';
-  return { uri: a.uri, name: `${base.slice(0, 80) || 'media'}.${ext}`, mime, size: a.fileSize ?? 0, kind: isVideo ? 'video' : 'image', durationSec, width: a.width, height: a.height };
-}
 
 export const isMediaAtt = (att?: { kind?: string; mime?: string } | null) => !!att && (att.kind === 'image' || att.kind === 'video' || /^(image|video)\//.test(att.mime ?? ''));
 export const mediaKind = (att: { kind?: string; mime?: string }) => (att.kind === 'video' || (att.mime ?? '').startsWith('video/') ? 'video' : 'image');

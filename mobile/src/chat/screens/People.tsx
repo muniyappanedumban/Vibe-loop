@@ -11,7 +11,9 @@ import { useChat, chat, Status, Town } from '../useChat';
 import { useSession, online, call } from '../../lib/api';
 import { useT, useFeature, useLimit } from '../../lib/config';
 import { useOutbox } from '../../lib/outbox';
-import { pickMedia, PickedMedia, MoodThumb, MoodVideo, absUrl } from '../media';
+import { PickedMedia, MoodThumb, MoodVideo, absUrl } from '../media';
+import { MediaTray } from '../../components/MediaTray';
+import { useMediaTray } from '../../lib/media';
 import { Image, Platform } from 'react-native';
 import { SignInNeeded } from './Chats';
 
@@ -113,21 +115,21 @@ function StatusTile({ v, onPress }: { v: Status; onPress: () => void }) {
   );
 }
 export function StatusCompose({ navigation }: any) {
-  const mediaOn = useFeature('moodMedia'); const statusH = useLimit('statusHours', 24); const [file, setFile] = useState<PickedMedia | null>(null);
-  const pick = (src: 'gallery' | 'camera', allow: 'all' | 'images' | 'videos' = 'all') => pickMedia(src, allow).then(f => { if (f) { setFile(f); setKind(f.kind === 'video' ? 'video' : 'photo'); } }).catch(e => show(e.message, true));
+  const mediaOn = useFeature('moodMedia'); const statusH = useLimit('statusHours', 24);
+  // V7 media: pick several photos/videos at once — each becomes its own Mood, in tray order.
+  const tray = useMediaTray(10); const file: PickedMedia | null = tray.items[0]?.file ?? null;
   const circleOn = useFeature('moodCircle'); const squad = useChat(s => s.friends); const [picker, setPicker] = useState<'only' | 'hide' | null>(null); useEffect(() => { if (picker && !squad.length && online()) chat.loadFriends().catch(() => {}); }, [picker]); const [pickedIds, setPickedIds] = useState<string[]>([]); const [hideIds, setHideIds] = useState<string[]>([]);
   const [kind, setKind] = useState<'text' | 'mood' | 'photo' | 'video'>('text'); const [text, setText] = useState(''); const [bg, setBg] = useState(BGS[0]); const [moji, setMoji] = useState(17); const [aud, setAud] = useState('friends'); const [cat, setCat] = useState('Chatty');
   const { toast, show } = useCToast();
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="New Mood" sub={`${statusH} hours · you choose who sees it`} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}><CChip label="Text Mood" icon="edit" active={kind === 'text'} onPress={() => setKind('text')} /><CChip label="Emoji Mood" icon="spark" active={kind === 'mood'} onPress={() => setKind('mood')} />{mediaOn ? <CChip label="Photo / Video" icon="camera" active={kind === 'photo' || kind === 'video'} onPress={() => (file ? setKind(file.kind === 'video' ? 'video' : 'photo') : pick('gallery'))} /> : null}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}><CChip label="Text Mood" icon="edit" active={kind === 'text'} onPress={() => setKind('text')} /><CChip label="Emoji Mood" icon="spark" active={kind === 'mood'} onPress={() => setKind('mood')} />{mediaOn ? <CChip label="Photo / Video" icon="camera" active={kind === 'photo' || kind === 'video'} onPress={() => setKind(file?.kind === 'video' ? 'video' : 'photo')} /> : null}</View>
       {(kind === 'photo' || kind === 'video') ? (<>
         <View style={[s.preview, { backgroundColor: '#000', padding: 0, overflow: 'hidden' }]}>{file ? (file.kind === 'image' ? <Image source={{ uri: file.uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <MoodVideo uri={file.uri} h={240} />) : <Text style={{ color: '#fff', fontWeight: '700' }}>Pick a photo or video</Text>}</View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 12 }}>
-          <CChip label="Gallery" icon="folder" onPress={() => pick('gallery')} />
-          {Platform.OS !== 'web' ? <CChip label="Take photo" icon="camera" onPress={() => pick('camera', 'images')} /> : null}
-          {Platform.OS !== 'web' ? <CChip label="Record video (60 s)" icon="video" onPress={() => pick('camera', 'videos')} /> : null}
+        <View style={{ marginVertical: 12 }}>
+          <MediaTray tray={tray} tone="hush" editable={false} camera={Platform.OS !== 'web'} onError={m => show(m, true)} />
+          {tray.items.length > 1 ? <Text style={[ct.small, { marginTop: 4 }]}>{tray.items.length} items → {tray.items.length} Moods</Text> : null}
         </View>
         <CInput value={text} onChangeText={setText} placeholder="Add a caption (optional)" maxLength={300} />
       </>) : (<>
@@ -150,7 +152,7 @@ export function StatusCompose({ navigation }: any) {
           </Pressable>; }) : <Text style={ct.small}>Add friends to your Squad first.</Text>}
         <CBtn small kind="ghost" title="Done" style={{ marginTop: 8 }} onPress={() => setPicker(null)} />
       </CCard> : null}
-      <CBtn title="Share Mood" icon="send" onPress={() => { if (kind === 'text' && !text.trim()) return show('Write something first', true); const media = kind === 'photo' || kind === 'video'; if (media && !file) return show('Pick a photo or video first', true); (aud === 'selected' && !pickedIds.length ? Promise.reject(new Error('Pick at least one person')) : Promise.resolve()).then(() => chat.postStatus({ kind, text: text.trim(), moji: kind === 'mood' ? moji : undefined, bg, audience: aud, ...(aud === 'selected' ? { audienceIds: pickedIds } : {}), ...(hideIds.length ? { hideFrom: hideIds } : {}) }, media && file ? { uri: file.uri, name: file.name, mime: file.mime, size: file.size } : undefined)).then(() => { show(`Mood shared for ${statusH}h`); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, true)); }} />
+      <CBtn title="Share Mood" icon="send" onPress={() => { if (kind === 'text' && !text.trim()) return show('Write something first', true); const media = kind === 'photo' || kind === 'video'; if (media && !file) return show('Pick a photo or video first', true); const base = { text: text.trim(), moji: kind === 'mood' ? moji : undefined, bg, audience: aud, ...(aud === 'selected' ? { audienceIds: pickedIds } : {}), ...(hideIds.length ? { hideFrom: hideIds } : {}) }; (aud === 'selected' && !pickedIds.length ? Promise.reject(new Error('Pick at least one person')) : Promise.resolve()).then(async () => { if (!media) return chat.postStatus({ kind, ...base }); for (const it of tray.items) await chat.postStatus({ kind: it.file.kind === 'video' ? 'video' : 'photo', ...base }, { uri: it.file.uri, name: it.file.name, mime: it.file.mime, size: it.file.size }); }).then(() => { show(tray.items.length > 1 ? `${tray.items.length} Moods shared for ${statusH}h` : `Mood shared for ${statusH}h`); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, true)); }} />
     </CScreen>{toast}</View>
   );
 }
