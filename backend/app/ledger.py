@@ -228,5 +228,5 @@ def settle_payout(db: Session, payout_id: str, status: str, reference: str | Non
         db.flush()
         from . import journal
         if status == "paid" and was != "paid": journal.on_payout(db, payout_id, e.creator_id, -e.net, True, reference)
-        elif status == "reversed" and was == "paid": journal.on_payout(db, payout_id, e.creator_id, -e.net, False, reference)
+        elif status == "reversed" and was == "paid": journal.on_payout(db, payout_id, e.creator_id, -e.net, False, reference or e.settlement_id)
     return e

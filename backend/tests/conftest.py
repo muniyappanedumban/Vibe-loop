@@ -1,5 +1,6 @@
 import os
 os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://localhost/vibeloop_test")
+os.environ.setdefault("SANDBOX_MONEY", "0")  # tests exercise the real "not configured" paths; sandbox tests switch it on explicitly
 # Parallel runs (pytest -n N): every xdist worker gets its own database (<name>_gw0, _gw1, …) so the per-test
 # drop/create/seed in the `client` fixture never races another worker. Created on first use; tables come from create_all.
 if os.environ.get("PYTEST_XDIST_WORKER"):

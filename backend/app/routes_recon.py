@@ -96,6 +96,12 @@ def send_refund(rid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db
     if r.status != "requested": raise HTTPException(409, f"Refund is {r.status}")
     o = db.get(M.Order, r.order_id)
     if not o or not o.provider_ref: raise HTTPException(409, "Order has no provider payment reference — refund it manually")
+    from . import sandbox
+    if o.provider_ref.startswith("sbx_") and sandbox.enabled():  # sandbox payment → sandbox refund, settles at once
+        r.status, r.provider_ref = "processing", sandbox.ref("RF", r.id)
+        audit(db, a.handle, "refund.sent", f"{r.id} via sandbox ref {r.provider_ref}")
+        finalize(db, r, "processed", r.provider_ref, "sandbox"); db.commit()
+        return {**refund_json(r), "orderStatus": o.status}
     cfg = get_config(db, o.provider)
     if not cfg: raise HTTPException(409, f"{o.provider} isn't configured")
     try: res = (razorpay if o.provider == "razorpay" else cashfree).refund(cfg, link_id=o.provider_ref, amount=r.amount, refund_id=r.id)

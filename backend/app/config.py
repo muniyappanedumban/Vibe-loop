@@ -20,6 +20,7 @@ def production_problems(env) -> list[str]:
     if len({env.get(k) for k in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET") if env.get(k)}) < len([k for k in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET") if env.get(k)]):
         out.append("JWT_SECRET, APPROVAL_SECRET and OTP_SECRET must all be different")
     if env.get("DEMO_OTP", "") != "0": out.append("DEMO_OTP must be 0 (demo codes would be returned in API responses)")
+    if env.get("SANDBOX_MONEY", "") == "1": out.append("SANDBOX_MONEY must be 0 (the built-in payment sandbox would accept fake payments)")
     origins = [o.strip() for o in (env.get("CORS_ORIGINS") or "").split(",") if o.strip()]
     if "*" in origins: out.append('CORS_ORIGINS must list explicit origins, not "*"')
     return out
@@ -48,6 +49,10 @@ JWT_SECRET = os.environ.get("JWT_SECRET") or _dev_secret("JWT_SECRET")
 APPROVAL_SECRET = os.environ.get("APPROVAL_SECRET") or _dev_secret("APPROVAL_SECRET")
 OTP_SECRET = (os.environ.get("OTP_SECRET") or _dev_secret("OTP_SECRET")).encode()
 DEMO_OTP = os.environ.get("DEMO_OTP", "0" if IS_PROD else "1") == "1"
+# Staging/dev money sandbox: with no provider keys configured, payments, refunds and payouts run through a built-in
+# simulator (every order is test mode). Prod refuses to start with it on. PUBLIC_API_URL builds absolute sandbox links.
+SANDBOX_MONEY = os.environ.get("SANDBOX_MONEY", "0" if IS_PROD else "1") == "1"
+PUBLIC_API_URL = os.environ.get("PUBLIC_API_URL", "").rstrip("/")
 # Access tokens: 12 h by default, never more than 24 h. Clock-skew leeway for exp/iat checks.
 ACCESS_TTL_MIN = max(5, min(int(os.environ.get("ACCESS_TTL_MIN", "720")), 1440))
 JWT_LEEWAY_SEC = int(os.environ.get("JWT_LEEWAY_SEC", "30"))

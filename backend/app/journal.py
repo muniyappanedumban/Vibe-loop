@@ -86,31 +86,37 @@ def reverse(db: Session, entry_id: str, by: str, memo: str) -> JournalEntry | No
 # ---------------- event postings (called from the sub-ledger writers) ----------------
 REVENUE_FOR = {"subscription": "revenue_subscription"}
 
+def _tag(o: M.Order, memo: str) -> str:
+    """Sandbox (staging simulator) money is labelled in the memo as well as flagged test_mode."""
+    return f"[sandbox] {memo}" if (o.provider_ref or "").startswith("sbx_") else memo
+
 def on_creator_sale(db: Session, o: M.Order, product: str, creator_share: int, commission: int):
     post(db, "sale", [("gateway_clearing", None, o.amount), ("creator_payable", o.creator_id, -creator_share), ("revenue_commission", None, -commission)],
-         idem=f"sale:{o.id}", ref=o.id, memo=f"{product} by {o.user_id}", currency=o.currency, test_mode=o.test_mode)
+         idem=f"sale:{o.id}", ref=o.id, memo=_tag(o, f"{product} by {o.user_id}"), currency=o.currency, test_mode=o.test_mode)
 
 def on_platform_sale(db: Session, o: M.Order, product: str):
     post(db, "platform_sale", [("gateway_clearing", None, o.amount), (REVENUE_FOR.get(product, "revenue_commission"), None, -o.amount)],
-         idem=f"sale:{o.id}", ref=o.id, memo=product, currency=o.currency, test_mode=o.test_mode)
+         idem=f"sale:{o.id}", ref=o.id, memo=_tag(o, product), currency=o.currency, test_mode=o.test_mode)
 
 def on_refund(db: Session, o: M.Order, refund_id: str, amount: int, creator_part: int, platform_part: int, product: str):
     """creator_part/platform_part are the positive shares taken back; together they equal amount."""
     rev_acct = REVENUE_FOR.get(product, "revenue_commission")
     lines = [("gateway_clearing", None, -amount), (rev_acct, None, platform_part)]
     if creator_part: lines.append(("creator_payable", o.creator_id, creator_part))
-    post(db, "refund", lines, idem=f"refund:{refund_id}", ref=refund_id, memo=f"order {o.id}", currency=o.currency, test_mode=o.test_mode)
+    post(db, "refund", lines, idem=f"refund:{refund_id}", ref=refund_id, memo=_tag(o, f"order {o.id}"), currency=o.currency, test_mode=o.test_mode)
 
 def on_adjustment(db: Session, creator_id: str, amount: int, key: str, by: str, reason: str):
     post(db, "adjustment", [("adjustments_expense", None, amount), ("creator_payable", creator_id, -amount)], idem=f"adjust:{key}", ref=creator_id, memo=reason, by=by)
 
 def on_payout(db: Session, payout_id: str, creator_id: str, amount: int, paid: bool, reference: str | None = None):
     """paid=True: money left our bank. paid=False after a paid payout bounced: it comes back."""
-    if paid: post(db, "payout", [("creator_payable", creator_id, amount), ("bank", None, -amount)], idem=f"payout:{payout_id}", ref=payout_id, memo=reference or "")
-    else: post(db, "payout_return", [("bank", None, amount), ("creator_payable", creator_id, -amount)], idem=f"payout_return:{payout_id}", ref=payout_id, memo=reference or "")
+    sbx = (reference or "").startswith("SBX-")  # sandbox payouts never touch the real bank account
+    memo = f"[sandbox] {reference}" if sbx else (reference or "")
+    if paid: post(db, "payout", [("creator_payable", creator_id, amount), ("bank", None, -amount)], idem=f"payout:{payout_id}", ref=payout_id, memo=memo, test_mode=sbx)
+    else: post(db, "payout_return", [("bank", None, amount), ("creator_payable", creator_id, -amount)], idem=f"payout_return:{payout_id}", ref=payout_id, memo=memo, test_mode=sbx)
 
 def on_ad_topup(db: Session, o: M.Order):
-    post(db, "ad_topup", [("gateway_clearing", None, o.amount), ("advertiser_wallet", o.ref_id, -o.amount)], idem=f"adtopup:{o.id}", ref=o.id, test_mode=o.test_mode)
+    post(db, "ad_topup", [("gateway_clearing", None, o.amount), ("advertiser_wallet", o.ref_id, -o.amount)], idem=f"adtopup:{o.id}", ref=o.id, memo=_tag(o, "ad wallet top-up"), test_mode=o.test_mode)
 
 def on_ad_spend(db: Session, advertiser_id: str, amount: int, key: str, campaign_id: str):
     post(db, "ad_spend", [("advertiser_wallet", advertiser_id, amount), ("revenue_ads", None, -amount)], idem=f"adspend:{key}", ref=campaign_id)
