@@ -1,0 +1,23 @@
+"""Pulse Signals: per-viewer, per-day post view + watch-time records. Own module so models.py stays untouched."""
+from sqlalchemy import String, Integer, BigInteger, Boolean, ForeignKey, UniqueConstraint, Index
+from sqlalchemy.orm import Mapped, mapped_column
+from .db import Base
+from .models import now_ms
+
+
+class PostView(Base):
+    """One row per (post, viewer, day). First row of the day bumps Post.views (unique daily views);
+    later pings only add watch time / completion. Authors viewing their own posts are not recorded."""
+    __tablename__ = "post_views"
+    __table_args__ = (UniqueConstraint("post_id", "viewer_id", "day", name="uq_post_views_post_viewer_day"),
+                      Index("ix_post_views_post_day", "post_id", "day"))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    post_id: Mapped[str] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"))
+    viewer_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    day: Mapped[str] = mapped_column(String(10))  # UTC YYYY-MM-DD
+    watch_ms: Mapped[int] = mapped_column(BigInteger, default=0)
+    completed: Mapped[bool] = mapped_column(Boolean, default=False)
+    pings: Mapped[int] = mapped_column(Integer, default=1)
+    source: Mapped[str] = mapped_column(String(16), default="feed")  # feed | flicks | profile | search | share | other
+    first_at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    last_at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
