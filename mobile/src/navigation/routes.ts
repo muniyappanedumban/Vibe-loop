@@ -108,6 +108,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'Personas', folder: '15f-personas' },
   { name: 'Drafts', folder: '23c-drafts' },
   { name: 'EditPost', folder: '23d-edit-post', query: 'id=p1' },
+  { name: 'LifeReel', folder: '15g-lifereel' },
   { name: 'ChangeHandle', folder: '65-change-id' },
   { name: 'ChatSecurity', folder: '66-chat-security' },
   { name: 'BubbleMojiGallery', folder: '67-bubblemoji-1000' },

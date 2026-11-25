@@ -1,5 +1,6 @@
 import { useFeature } from '../../lib/config';
 import React, { useEffect, useMemo, useState } from 'react';
+import { switchModule } from '../../components/ModuleSwitch';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { CC, AQUA } from '../theme';
@@ -57,6 +58,7 @@ export function ChatMe({ navigation }: any) {
         <CRow icon="ghost" title="Hidden Identity" sub="Only exact-@ID search by friends finds you" right={<CToggle value={!!p?.hidden} onChange={v => save({ hidden: v })} label="Hidden identity" />} />
         <CRow icon="moon" title="Ghost Hours" sub="Hide online & typing indicators" right={<CToggle value={!!p?.ghost_hours} onChange={v => save({ ghost_hours: v })} label="Ghost hours" />} />
         <CRow icon="clock" title="Last seen" sub="Off = you also won't see others' last seen" right={<CToggle value={p?.last_seen_visible !== false} onChange={v => save({ last_seen_visible: v })} label="Last seen" />} />
+        {feats.lifeReel !== false ? <CRow icon="spark" title="LifeReel" sub="Your VibeLoop story — Hush counts only if you choose" onPress={() => switchModule(navigation, 'social', { screen: 'LifeReel' })} /> : null}
         {feats.calls !== false ? <CRow icon="phone" title="Ring Log" sub="Voice & Face Call history" onPress={() => navigation.navigate('CallLog')} /> : null}
         {feats.liveCamera !== false ? <CRow icon="camera" title="Live Lens" sub="Camera with lenses · send Snaps" onPress={() => navigation.navigate('LiveCamera')} /> : null}
         {feats.e2ee !== false ? <CRow icon="lock" title="End-to-end encryption" sub="1:1 text is sealed on your device when both of you are on the app (NaCl box). No forward secrecy yet." /> : null}
