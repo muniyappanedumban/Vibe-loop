@@ -89,7 +89,7 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         from . import push
         for m in others:
             if not hub.online(m):
-                push.queue(m, "call_invite", f"{u.name} started a group call", conv.title or "Group call", {"kind": "group_call", "callId": c.id, "convId": conv.id, "route": "GroupCall"})
+                push.queue(m, "group_call", f"{u.name} started a group call", conv.title or "Group call", {"kind": "group_call", "route": "GroupCall", "params": {"callId": c.id, "convId": conv.id, "media": media, "title": conv.title or "Group call", "ring": True, "from": {"name": u.name}}})
         return {"type": "call.group.state", **_state(db, c)}
     c = db.get(GroupCall, str(msg.get("callId", ""))[:40], with_for_update=True)
     conv = db.get(M.Conv, c.conv_id) if c else None
