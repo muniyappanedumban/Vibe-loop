@@ -11,6 +11,8 @@ EN_STRINGS = {"module.social": "Glow", "module.chat": "Hush", "module.Social": "
               "nav.Chats": "Hush", "nav.Friends": "Squad", "nav.Vibes": "Moods", "nav.Towns": "Hoods", "nav.ChatMe": "Me",
               "name.story": "Blinks", "name.post": "Drops", "name.store": "Stash", "name.subscription": "Backstage Pass", "name.tip": "Props",
               "name.payout": "Cashout", "name.ads": "Boosts"}
+# Screens that are still demos (no real backend yet): hidden for users until switched on in admin (Screen Switches).
+DEMO_ONLY_SCREENS = ["Editor", "Copilot", "Live"]
 MONEY_FLAGS = ["money", "subscriptions", "store", "tips", "ads", "platformFees"]
 NAV = lambda items: [{"key": k, "label": l, "icon": i, "enabled": True, "order": n + 1} for n, (k, l, i) in enumerate(items)]
 BASE = {
@@ -18,7 +20,7 @@ BASE = {
     "nav": {"social": NAV([("Home", "Hub", "home"), ("Explore", "Drift", "compass"), ("Create", "Make", "plus"), ("Motion", "Flicks", "play"), ("Profile", "Me", "user")]),
             "chat": NAV([("Chats", "Hush", "message"), ("Friends", "Squad", "users"), ("Vibes", "Moods", "sparkle"), ("Towns", "Hoods", "town"), ("ChatMe", "Me", "user")])},
     "screens": {k: True for k in ["Live", "Payout", "Copilot", "Earnings", "ReleaseGate", "LoopDetail", "Towns", "Vibes", "ChatThread", "Friends", "Security", "Settings",
-                                    "CreatorHub", "CreateHub", "Vault", "Loops", "NewLoop", "FanReact", "Archive", "Editor", "Audio", "Library", "Memory", "Features", "Learn", "IconKit"]},
+                                    "CreatorHub", "CreateHub", "Vault", "Loops", "NewLoop", "FanReact", "Archive", "Editor", "Audio", "Library", "Memory", "Features", "Learn", "IconKit"]} | {k: False for k in DEMO_ONLY_SCREENS},
     "features": {k: True for k in ["dswitch", "swipeWorlds", "chatBubble", "post2chat", "draftBridge", "focusSwitch", "statuses", "towns", "viewOnce", "sendLater",
                                    "polls", "fadeChat", "chatLock", "payouts", "paidLoops", "live", "promos",
                                    "blog", "news", "appLinks", "reviews", "productReviews", "vouches", "speakUp",

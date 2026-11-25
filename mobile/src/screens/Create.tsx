@@ -6,6 +6,7 @@ import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, Thumb, Section, Field, NotReady, Row, Toggle, useToast, IconBtn, hsl } from '../components/UI';
 import { Icon, IconName } from '../components/Icon';
 import { useStore } from '../store/useStore';
+import { useConfig } from '../lib/config';
 import { loopScore } from '../lib/score';
 import { uid } from '../lib/util';
 
@@ -17,11 +18,12 @@ export function CreateHub({ navigation }: any) {
     { icon: 'mic', t: 'Sound Booth', d: 'Cleanup, silence, dual-language', route: 'Audio', c: ['#1B2F86', '#0E1838'] },
     { icon: 'loops', t: 'Loop Lab', d: 'Get real reactions first', route: 'NewLoop', c: ['#0E1838', '#24242E'] },
   ];
+  const screensOn = useConfig(c => c.cfg.screens) as Record<string, boolean>;  // demo-only screens (Editor/Copilot/Live) are off by default
   return (
     <Screen>
       <Header title="Creator Tools" sub="Make in private. Prove it. Then go live." />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-        {tools.map((x, i) => (
+        {tools.filter(x => screensOn[x.route] !== false).map((x, i) => (
           <Pressable key={x.t} onPress={() => navigation.navigate(x.route)} style={{ width: '48%' }}>
             <LinearGradient colors={x.c} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.tool, i === 0 && { height: 190 }]}>
               <View style={s.toolIcon}><Icon name={x.icon} color="#fff" /></View>
