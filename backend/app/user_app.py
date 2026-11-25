@@ -59,6 +59,7 @@ SETTINGS = [
     _s("limits.otpResendSec", "global", "OTP resend cooldown (s, 0 = off; the rate limiter still applies)", "int", 0, True, min=0, max=600),
     _s("security.twoFactor", "global", "Two-factor sign-in (authenticator app)", "bool", True, True, "Off: users can't turn it on and sign-in skips the 2FA step (existing setups are kept)."),
     _s("security.newDeviceAlerts", "global", "New-device sign-in alerts", "bool", True, True, "Push + Account activity entry when an account signs in on a new device."),
+    _s("security.staffMfaRequired", "global", "Staff must use two-factor sign-in to open the admin console", "bool", False, True, "On: staff accounts without an authenticator get 403 on every admin API until they turn on 2FA in the app (Settings → Login & security). Turn on before production."),
     _s("security.granularRoles", "global", "Granular staff roles (moderator, support, finance… per Role Matrix)", "bool", True, True, "Off: every admin page and API is owner-only again."),
     _s("security.sessionList", "global", "Users can see and sign out their devices", "bool", True, True),
     _s("privacy.selfDelete", "global", "Users can delete their own account", "bool", True, True),
