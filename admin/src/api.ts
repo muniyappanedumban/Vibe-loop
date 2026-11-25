@@ -54,7 +54,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
 }
 
 /** Staff roles the server accepts on admin routes (permissions per role come from /admin/me/permissions). */
-export const STAFF = ['owner', 'super_admin', 'ops_admin', 'moderator', 'security_admin', 'finance_admin', 'analyst', 'support', 'admin'];
+export const STAFF = ['owner', 'super_admin', 'ops_admin', 'moderator', 'security_admin', 'finance_admin', 'marketing_admin', 'analyst', 'support', 'admin'];
 /** Password sign-in. Returns { mfaTicket } when the account has two-factor on; finish with loginMfa. */
 export async function login(email: string, password: string): Promise<{ mfaTicket?: string }> {
   const r = await api<{ token?: string; user?: ApiUser; mfaRequired?: boolean; mfaTicket?: string }>('/auth/login', { method: 'POST', body: { email, password } });

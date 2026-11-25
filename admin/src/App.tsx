@@ -24,7 +24,7 @@ export const PAGES = [
   ['navigation', 'Nav Builder'], ['themes', 'Theme Studio'], ['userapp', 'User App Settings'], ['switches', 'All Switches'], ['screens', 'Screen Switches'], ['limits', 'Feature Dials'], ['zones', 'Zones'], ['slabs', 'Tiers'], ['languages', 'Lingo'], ['preview', 'Preview Room'],
   ['otp', 'Login Watch'], ['identity', 'ID Desk'], ['chat', 'Hush & Hoods'],
   ['realtime', 'Realtime Monitor'], ['render', 'Render Queue'], ['calls', 'Call Log'], ['push', 'Push Center'], ['e2ee', 'E2EE & Keys'],
-  ['cashflow', 'Cash Flow'], ['refunds', 'Refund Desk'], ['recon', 'Reconcile'], ['money', 'Money switches'], ['plans', 'Backstage Pass'], ['countries', 'Country pricing'], ['boosts', 'Boosts'], ['stash', 'Stash'], ['plugs', 'Plugs'],
+  ['finance', 'Finance Centre'], ['cashflow', 'Cash Flow'], ['refunds', 'Refund Desk'], ['recon', 'Reconcile'], ['money', 'Money switches'], ['plans', 'Backstage Pass'], ['countries', 'Country pricing'], ['boosts', 'Boosts'], ['stash', 'Stash'], ['plugs', 'Plugs'],
   ['promos', 'Promos'], ['uploads', 'Uploads'],
   ['pages', 'Page Studio'], ['blog', 'The Loopdown / Fresh Wire'], ['reviews', 'Reviews Desk'], ['speakup', 'Speak Up Desk'], ['copyright', 'Copyright Desk'], ['stickers', 'Sticker Watch'],
   ['settings', 'Control Room'], ['emoji', 'VibeMoji Vault'], ['features', "What's In"], ['search', 'Seek'], ['learn', 'Level Up'],
@@ -36,13 +36,13 @@ const PAGE_PERM: Partial<Record<string, string>> = {
   announcements: 'content.read', roles: 'roles.read', navigation: 'config.read', themes: 'config.read', userapp: 'config.read', switches: 'config.read',
   screens: 'config.read', limits: 'config.read', zones: 'config.read', slabs: 'config.read', languages: 'config.read', preview: 'config.read',
   otp: 'security.read', identity: 'security.read', chat: 'security.read', realtime: 'ops.read', render: 'ops.read', calls: 'ops.read', push: 'ops.read', e2ee: 'security.read',
-  cashflow: 'finance.read', refunds: 'finance.read', recon: 'finance.read', analytics: 'analytics.read', bi: 'analytics.read', sounds: 'content.read', copyright: 'moderation.read', stickers: 'moderation.read', money: 'finance.read', plans: 'finance.read', countries: 'finance.read', boosts: 'finance.read', stash: 'finance.read', plugs: 'config.read',
-  promos: 'finance.read', uploads: 'ops.read', pages: 'content.read', blog: 'content.read', reviews: 'support.read', speakup: 'support.read',
+  finance: 'finance.read', cashflow: 'finance.read', refunds: 'finance.read', recon: 'finance.read', analytics: 'analytics.read', bi: 'analytics.read', sounds: 'content.read', copyright: 'moderation.read', stickers: 'moderation.read', money: 'finance.read', plans: 'finance.read', countries: 'finance.read', boosts: 'marketing.read', stash: 'finance.read', plugs: 'config.read',
+  promos: 'marketing.read', uploads: 'ops.read', pages: 'content.read', blog: 'content.read', reviews: 'support.read', speakup: 'support.read',
   settings: 'config.read', emoji: 'config.read', search: 'users.read', health: 'ops.read', costs: 'finance.read',
 };
 type MyPerms = { role: string; perms: string[]; granular: boolean };
 const PermCtx = createContext<MyPerms | null>(null);
-const NAV_HEADINGS: Partial<Record<string, string>> = { navigation: 'App control', otp: 'Identity & chat', realtime: 'Live & reach', cashflow: 'Money & growth', promos: 'Brand & community', pages: 'Content & trust', settings: 'Platform' };
+const NAV_HEADINGS: Partial<Record<string, string>> = { navigation: 'App control', otp: 'Identity & chat', realtime: 'Live & reach', finance: 'Money & growth', promos: 'Brand & community', pages: 'Content & trust', settings: 'Platform' };
 type Slug = typeof PAGES[number][0];
 
 const money = (n: number) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -931,8 +931,10 @@ const FEATURE_KEYS = ['dswitch', 'swipeWorlds', 'chatBubble', 'post2chat', 'draf
   'money', 'subscriptions', 'store', 'tips', 'ads', 'platformFees', 'blog', 'news', 'appLinks', 'reviews', 'productReviews', 'vouches', 'speakUp', 'promos',
   'chatCopy', 'quickPolish', 'phrasebook', 'smartChips', 'slashCommands', 'mysteryDrop', 'togetherTimer', 'placeDrop', 'partyChat', 'readAloud', 'chatExport', 'hopBack', 'hopShare', 'outbox', 'fileDrop', 'lenses', 'autoEdit', 'miniVote', 'pin3', 'saveStack', 'loveTrail', 'moodDrop', 'emojiSuggest',
   'realtime', 'readReceipts', 'typing', 'voiceNotes', 'calls', 'push', 'e2ee', 'snaps', 'storyViewers', 'followRequests', 'liveCamera', 'demoMode', 'chatMedia', 'moodMedia', 'hushSettings',
-  'feedDial', 'moodRing', 'echoes', 'hiddenVault', 'showNotReady', 'blinkChains', 'canvasPosts', 'watchParty', 'personas', 'videoRender'];
+  'feedDial', 'moodRing', 'echoes', 'hiddenVault', 'showNotReady', 'blinkChains', 'canvasPosts', 'watchParty', 'personas', 'videoRender',
+  'searchV2', 'highlights', 'blinkStickers', 'wellbeing', 'copyrightFlow', 'commentsV2', 'notInterested', 'watchEvents', 'drafts', 'audioPosts', 'sounds'];
 const FEATURE_DESC: Record<string, string> = {
+  searchV2: 'Search v2 (typo-tolerant people, suggestions, history)', highlights: 'Blink archive + Highlights', blinkStickers: 'Blink stickers (quiz/slider/question/countdown/link)', wellbeing: 'Wellbeing (daily limit, breaks, bedtime, quiet mode)', copyrightFlow: 'Copyright reports + counter-notices', commentsV2: 'Comment edit + pin', notInterested: 'Not interested (feed)', watchEvents: 'View + watch-time tracking', drafts: 'Draft sync', audioPosts: 'Audio posts', sounds: 'Sound library',
   feedDial: 'Glow · Feed Dial (users tune For You: Friends↔Discover, Calm↔Hype)', moodRing: 'Mood Ring (live Mood colours avatar rings)', echoes: 'Glow · Echo (10-second voice reactions on Drops)',
   hiddenVault: 'Hush · Hidden Vault (PIN-locked chats, decoy PIN)', blinkChains: 'Glow · Blink Chains (friends add frames to one group story)', canvasPosts: 'Glow · Canvas posts (audio + caption layers on a Drop)',
   watchParty: 'Hush · Watch-party (watch a Flick together in sync)', personas: 'Personas (public / Inner Circle / work faces)', videoRender: 'Glow · Video render worker (bake trim/speed, faststart, poster frames)', showNotReady: 'Show "not ready yet" notices (testers only)',
@@ -2176,6 +2178,59 @@ function RenderPage() {
     </>; }}</Gate>;
 }
 
+/* ===================== Finance Centre (Mission Control) ===================== */
+type FinRow = { gross: number; fees: number; orders: number; refunded: number };
+type FinOverview = { currency: string; generatedAt: number; notes: string[];
+  revenue: { gross: number; net: number; platform: number; paidOrders: number; byKind: Record<string, FinRow>; byProvider: Record<string, { gross: number; orders: number }>; byMonth: (FinRow & { month: string })[] };
+  commissions: { fees: number; effectiveRate: number; byKind: Record<string, { fees: number; rate: number }> };
+  refunds: { requested: { count: number; amount: number }; processed: { count: number; amount: number }; failed: { count: number; amount: number }; rate: number };
+  settlements: { providers: Record<string, { runId: string; at: number; by: string; rows: number; matched: number; issues: number; errors: number } | null>; ledgerCheck: { runId: string; at: number; issues: number; errors: number } | null; staleDays: number | null };
+  liabilities: { creators: number; earned: number; paidOut: number; pendingPayouts: number; owed: number; overpaidCreators: number; top: { creatorId: string; handle: string; name: string; earned: number; paidOut: number; pendingPayout: number; owed: number; overpaid: boolean }[] } };
+const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
+const spaise = (n: number) => (n < 0 ? '−' + paise(-n) : paise(n));
+function FinancePage() {
+  const r = useApi<FinOverview>('/admin/finance/overview?months=6');
+  return <Gate rs={[r]}>{() => { const d = r.data!; const mmax = Math.max(1, ...d.revenue.byMonth.map(m => m.gross)); const lc = d.settlements.ledgerCheck;
+    return <>
+      <div className="kpis">
+        <Kpi label="Gross paid volume" value={paise(d.revenue.gross)} sub={`${n0(d.revenue.paidOrders)} live orders`} />
+        <Kpi label="Platform revenue" value={paise(d.revenue.platform)} sub="fees + platform plans" tone="good" />
+        <Kpi label="Owed to creators" value={paise(d.liabilities.owed)} sub={`${n0(d.liabilities.creators)} creators · ${paise(d.liabilities.pendingPayouts)} in review`} tone={d.liabilities.overpaidCreators ? 'bad' : ''} />
+        <Kpi label="Refunded" value={paise(d.refunds.processed.amount)} sub={`${pct(d.refunds.rate)} of volume · ${d.refunds.requested.count} pending`} tone={d.refunds.rate > 0.05 ? 'bad' : ''} />
+      </div>
+      <div className="grid g2-1">
+        <Card title="Volume by month" extra={<button className="btn sm ghost" onClick={r.reload}>Refresh</button>}>
+          <div className="vbars">{d.revenue.byMonth.map(m => <div key={m.month} title={`${m.month}: ${paise(m.gross)} · fees ${paise(m.fees)} · refunded ${paise(m.refunded)}`}><span className="num">{m.gross ? paise(m.gross) : ''}</span><i style={{ height: Math.max(2, (m.gross / mmax) * 140) }} /><small>{m.month.slice(2)}</small></div>)}</div>
+        </Card>
+        <Card title="Commission">
+          <div className="frow"><span className="grow">Platform fees taken</span><b>{paise(d.commissions.fees)}</b></div>
+          <div className="frow"><span className="grow">Effective rate</span><b>{pct(d.commissions.effectiveRate)}</b></div>
+          {Object.entries(d.commissions.byKind).map(([k, v]) => <div key={k} className="frow"><span className="grow muted">{cap(k)}</span><span>{paise(v.fees)}</span><small className="muted"> {pct(v.rate)}</small></div>)}
+        </Card>
+      </div>
+      <div className="grid g2">
+        <Card title="Revenue by product">{Object.keys(d.revenue.byKind).length ? <table><thead><tr><th>Kind</th><th className="num">Orders</th><th className="num">Gross</th><th className="num">Fees</th><th className="num">Refunded</th></tr></thead><tbody>
+          {Object.entries(d.revenue.byKind).map(([k, v]) => <tr key={k}><td>{cap(k)}</td><td className="num">{n0(v.orders)}</td><td className="num">{paise(v.gross)}</td><td className="num">{paise(v.fees)}</td><td className="num">{paise(v.refunded)}</td></tr>)}
+        </tbody></table> : <p className="empty">No live paid orders yet.</p>}</Card>
+        <Card title="Gateway settlements" extra={<a className="btn sm ghost" href="#/recon">Reconcile →</a>}>
+          {Object.keys(d.settlements.providers).length ? Object.entries(d.settlements.providers).map(([p, s]) => <div key={p} className="frow" style={{ alignItems: 'flex-start' }}>
+            <div className="grow"><b>{cap(p)}</b><br /><small className="muted">{paise(d.revenue.byProvider[p]?.gross ?? 0)} volume{s ? ` · compared ${when(s.at)} · ${n0(s.matched)}/${n0(s.rows)} matched` : ''}</small></div>
+            {s ? (s.errors ? <Pill tone="bad">{s.errors} errors</Pill> : <Pill tone="mint">clean</Pill>) : <Pill tone="amber">never compared</Pill>}</div>) : <p className="empty">No gateway volume yet.</p>}
+          <div className="frow"><span className="grow">Ledger self-check</span>{lc ? <><span className="muted">{when(lc.at)}</span>{lc.errors ? <Pill tone="bad">{lc.errors} errors</Pill> : <Pill tone="mint">{lc.issues} notes</Pill>}</> : <Pill tone="amber">never run</Pill>}</div>
+          {d.settlements.staleDays != null && d.settlements.staleDays > 7 && <p className="note">Last ledger check was {d.settlements.staleDays} days ago — run one in Reconcile.</p>}
+        </Card>
+      </div>
+      <Card title="Creator liabilities" extra={<a className="btn sm ghost" href="#/payouts">Cashouts →</a>}>
+        {d.liabilities.overpaidCreators > 0 && <div className="banner bad">{d.liabilities.overpaidCreators} creator(s) have been paid more than they earned from live orders — review before approving more payouts.</div>}
+        {d.liabilities.top.length ? <table><thead><tr><th>Creator</th><th className="num">Earned</th><th className="num">Paid out</th><th className="num">In review</th><th className="num">Owed</th></tr></thead><tbody>
+          {d.liabilities.top.map(c => <tr key={c.creatorId}><td><b>{c.name || c.handle}</b><br /><small className="muted">{c.handle}</small></td><td className="num">{paise(c.earned)}</td><td className="num">{paise(c.paidOut)}</td><td className="num">{paise(c.pendingPayout)}</td>
+            <td className="num">{c.overpaid ? <Pill tone="bad">{spaise(c.owed)}</Pill> : <b>{spaise(c.owed)}</b>}</td></tr>)}
+        </tbody></table> : <p className="empty">No creator earnings yet.</p>}
+      </Card>
+      <ul className="note">{d.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+    </>; }}</Gate>;
+}
+
 const party = (p: CallParty) => p ? <div><b>{p.name}</b><small className="muted"> {p.handle}</small></div> : <span className="muted">—</span>;
 const dur = (a: number | null, b: number | null) => { if (!a || !b) return '—'; const s = Math.round((b - a) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 function CallsPage() {
@@ -2369,7 +2424,7 @@ function Tabs<T extends string>({ v, set, opts }: { v: T; set: (t: T) => void; o
 }
 
 const VIEWS: Record<Slug, () => ReactNode> = { dashboard: Dashboard, users: Users, moderation: Moderation, payouts: Payouts, health: Health, costs: Costs, flags: Flags, audit: Audit, privacy: Privacy, abuse: Abuse, appeals: Appeals, scan: ScanQueue, incidents: Incidents, extras: Extras, revenue: Revenue, announcements: Announcements, roles: Roles, settings: SettingsPage, emoji: Emoji, features: Features, search: GlobalSearch,
-  navigation: NavigationPage, userapp: UserAppSettingsPage, switches: AllSwitchesPage, bi: BiPage, sounds: SoundsPage, themes: ThemesPage, screens: ScreensPage, limits: LimitsPage, zones: ZonesPage, slabs: SlabsPage, languages: LanguagesPage, preview: PreviewPage, otp: OtpPage, identity: IdentityPage, chat: ChatPage, learn: LearnPage, realtime: RealtimePage, render: RenderPage, refunds: RefundsPage, recon: ReconPage, analytics: AnalyticsPage, copyright: CopyrightPage, stickers: StickersPage, calls: CallsPage, push: PushPage, e2ee: E2eePage,
+  navigation: NavigationPage, userapp: UserAppSettingsPage, switches: AllSwitchesPage, bi: BiPage, sounds: SoundsPage, themes: ThemesPage, screens: ScreensPage, limits: LimitsPage, zones: ZonesPage, slabs: SlabsPage, languages: LanguagesPage, preview: PreviewPage, otp: OtpPage, identity: IdentityPage, chat: ChatPage, learn: LearnPage, realtime: RealtimePage, finance: FinancePage, render: RenderPage, refunds: RefundsPage, recon: ReconPage, analytics: AnalyticsPage, copyright: CopyrightPage, stickers: StickersPage, calls: CallsPage, push: PushPage, e2ee: E2eePage,
   cashflow: CashFlowPage, money: MoneyPage, plans: PlansPage, countries: CountriesPage, boosts: BoostsPage, stash: StashPage, plugs: PlugsPage, promos: PromosPage, uploads: UploadsPage,
   pages: PagesPage, blog: BlogPage, reviews: ReviewsPage, speakup: SpeakUpPage };
 

@@ -10,13 +10,14 @@ from . import models as M
 from .db import get_db
 from .security import current_user
 
-STAFF_ROLES = ("owner", "super_admin", "ops_admin", "moderator", "security_admin", "finance_admin", "analyst", "support", "admin")
-EDITABLE_ROLES = ("super_admin", "ops_admin", "moderator", "security_admin", "finance_admin", "analyst", "support")
+STAFF_ROLES = ("owner", "super_admin", "ops_admin", "moderator", "security_admin", "finance_admin", "marketing_admin", "analyst", "support", "admin")
+EDITABLE_ROLES = ("super_admin", "ops_admin", "moderator", "security_admin", "finance_admin", "marketing_admin", "analyst", "support")
 LEGACY = {"admin": "super_admin"}  # pre-matrix role name keeps working with super_admin grants
 
 AREAS = {
     "users": "Members: look up / suspend accounts", "moderation": "Reports, appeals, scan queue, add-on moderation",
-    "content": "Pages, blog, announcements", "support": "Reviews, Speak Up, help desk", "finance": "Payouts, store, promos, ads, plans",
+    "content": "Pages, blog, announcements", "support": "Reviews, Speak Up, help desk", "finance": "Payouts, refunds, reconciliation, store, plans",
+    "marketing": "Promos, Boosts (sponsored cards), campaigns",
     "config": "Switches, app settings, zones, languages, integrations", "security": "Sessions, 2FA, abuse, E2EE",
     "privacy": "Privacy requests, retention", "ops": "Realtime, calls, push, uploads, health", "audit": "Paper trail",
     "analytics": "Dashboards and stats", "roles": "See the role matrix",
@@ -32,7 +33,8 @@ DEFAULT_MATRIX: dict[str, list[str]] = {
     "ops_admin": _rw("config", "ops", "content") + ["users.read", "moderation.read", "support.read", "analytics.read", "audit.read"],
     "moderator": _rw("moderation") + ["users.read", "content.read", "support.read"],
     "security_admin": _rw("security", "privacy", "users") + ["moderation.read", "ops.read", "audit.read"],
-    "finance_admin": _rw("finance") + ["users.read", "analytics.read", "audit.read"],
+    "finance_admin": _rw("finance") + ["users.read", "analytics.read", "audit.read", "marketing.read"],
+    "marketing_admin": _rw("marketing", "content") + ["analytics.read", "users.read"],
     "analyst": ["analytics.read", "users.read", "finance.read", "moderation.read", "ops.read"],
     "support": _rw("support") + ["users.read", "moderation.read", "privacy.read", "content.read"],
 }
