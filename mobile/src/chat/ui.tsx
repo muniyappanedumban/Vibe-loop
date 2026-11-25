@@ -112,6 +112,18 @@ export function useCToast() {
   const toast = t ? <View style={[s.toast, { backgroundColor: t.err ? CC.coral : CC.ink }]}><ChatIcon name={t.err ? 'close' : 'check'} size={16} color={t.err ? '#fff' : CC.sun} /><Text style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{t.m}</Text></View> : null;
   return { toast, show };
 }
+/** v6 pill segmented control for Hush (grey-sea track, white raised selection). */
+export function CSegmented<K extends string>({ options, value, onChange, style }: { options: { key: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void; style?: ViewStyle }) {
+  return (
+    <View style={[{ flexDirection: 'row', backgroundColor: CC.track, borderRadius: 999, padding: 4 }, style]} accessibilityRole="tablist">
+      {options.map(o => { const on = o.key === value; return (
+        <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={o.label}
+          style={[{ flex: 1, minHeight: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 }, on && { backgroundColor: CC.surface, shadowColor: CC.ink, shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 }]}>
+          <Text style={{ fontSize: 14, fontWeight: on ? '700' : '600', color: on ? CC.ink : CC.inkSoft }} numberOfLines={1}>{o.label}{o.count ? ` · ${o.count}` : ''}</Text>
+        </Pressable>); })}
+    </View>
+  );
+}
 export const when = (t: number) => { const d = new Date(t); const now = new Date(); return d.toDateString() === now.toDateString() ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short' }); };
 const s = StyleSheet.create({
   card: { backgroundColor: CC.surface, borderRadius: 22, padding: 16, borderWidth: 1, borderColor: CC.line, shadowColor: '#0C1E28', shadowOpacity: 0.05, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 },

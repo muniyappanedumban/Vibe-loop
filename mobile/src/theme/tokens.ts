@@ -1,28 +1,35 @@
 export const C = {
-  // "Harbor" (server preset studio): navy-blue brand on a cool grey canvas, white cards, green accent.
-  bg: '#F3F5FA',
+  // "Harbor v6" (server preset studio, MASTER_v6 §3): deep navy brand on a cool-grey canvas, white cards,
+  // one vivid pink-violet accent (lime slot) for creator energy; money/positive values always use `money`.
+  bg: '#F3F4F8',
   surface: '#FFFFFF',
   ink: '#0E1838',
   ink2: '#1A2550',
   inkSoft: '#69718C',
   line: '#E2E6F0',
-  violet: '#2541B2',
-  violetSoft: '#E7ECFA',
-  pink: '#1B2F86',
-  pinkSoft: '#E6EAF7',
-  tangerine: '#0F1D57',
-  lime: '#2FB67C',
+  violet: '#1B2A7A',
+  violetSoft: '#E6E9F5',
+  pink: '#3A3FB8',
+  pinkSoft: '#E9EAFA',
+  tangerine: '#111A55',
+  lime: '#E5488A',
   mint: '#2BD9A8',
   mintSoft: '#DDF8EF',
   danger: '#FF4D5E',
   dangerSoft: '#FFE5E8',
   amber: '#FFC23D',
   white: '#FFFFFF',
+  // fixed semantic tokens (not themed): money / positive, the grey track behind segmented pills, status chips
+  money: '#0E7A4F',
+  moneySoft: '#E3F4EC',
+  track: '#E8EAF1',
+  warn: '#9A6700',
+  warnSoft: '#FFF4D6',
 };
-export const PRISM = ['#2541B2', '#1B2F86', '#0F1D57'] as const;
+export const PRISM = ['#1B2A7A', '#3A3FB8', '#111A55'] as const;
 /** Neutral dark surface for hero cards (replaces the old purple gradient). */
-export const NIGHT_CARD = ['#2541B2', '#0F1D57'] as const;
-export const NIGHT = ['#1B2F86', '#0E1838'] as const;
+export const NIGHT_CARD = ['#24339A', '#111A55'] as const;
+export const NIGHT = ['#1B2A7A', '#0E1838'] as const;
 export const R = { sm: 10, md: 16, lg: 22, pill: 999 };
 export const S = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
 export const T = {
