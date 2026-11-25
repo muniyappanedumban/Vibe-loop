@@ -19,6 +19,7 @@ from .db import get_db
 from . import models as M
 from . import models_ads as A
 from . import ads_auction as _AU  # noqa: F401  registers the ad_bids table
+from . import routes_ad_billing as BILL  # ADS-4 billing: credit lines, spend limits, invoices, GST (router mounted below)
 from .security import current_user, audit
 from .perms import perm
 
@@ -189,7 +190,7 @@ def business_action(cid: str, action: Literal["submit", "pause", "resume", "canc
         if c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, f"Can't submit a {c.status} campaign")
         if a.status != "verified" and policy(db)["requireVerified"]: raise HTTPException(403, "Your business needs verification first")
         need = c.budget if c.pricing == "fixed" else min(c.budget, c.daily_cap or c.budget)
-        if wallet(db, a.id) < need: raise HTTPException(402, f"Add at least ₹{need / 100:g} to your ad wallet first")
+        if BILL.spendable(db, a.id) < need: raise HTTPException(402, f"Add at least ₹{need / 100:g} to your ad wallet first")  # wallet + credit line
         c.status = "pending"
     elif action == "pause":
         if c.status not in ("approved", "active"): raise HTTPException(409, f"Can't pause a {c.status} campaign")
@@ -239,14 +240,14 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int) -> boo
         if not mine & {str(x).lower() for x in t["interests"]}: return False
     if c.spent >= c.budget: return False
     if c.daily_cap and (db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == c.id, A.AdEvent.day == day(now))) or 0) >= c.daily_cap: return False
-    if c.pricing == "cpm" and wallet(db, c.advertiser_id) < max(1, c.cpm_rate // 1000): return False
+    if c.pricing == "cpm" and BILL.can_spend(db, c.advertiser_id, 1, now) < 1: return False  # no wallet + credit left, or monthly spend limit reached
     return True
 
 def start_if_due(db: Session, c: A.Campaign, now: int):
     """approved → active at start time (fixed price is charged in full then); active → completed at end / budget spent."""
     if c.status == "approved" and now >= c.start_at:
         if c.pricing == "fixed":
-            if wallet(db, c.advertiser_id) < c.budget: c.status = "paused"; c.review_note = "Paused: not enough wallet balance for the fixed price"; return
+            if BILL.can_spend(db, c.advertiser_id, c.budget, now) < c.budget: c.status = "paused"; c.review_note = "Paused: not enough wallet balance (or spend limit) for the fixed price"; return
             if wallet_add(db, c.advertiser_id, "spend", -c.budget, idem=f"fixed:{c.id}", campaign_id=c.id, note="fixed price"):
                 c.spent = c.budget; book_revenue(db, c, c.budget, f"fixed:{c.id}")
         c.status = "active"
@@ -306,8 +307,10 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
     cost = 0
     if c.pricing == "cpm" and b.type == {"cpm": "impression", "cpc": "click", "cpv": "view"}[billing]:
         cost = tok["p"] if tok else (max(1, c.cpm_rate // 1000) if billing == "cpm" else bid.max_bid)
-        cost = min(cost, c.budget - c.spent, max(0, wallet(db, c.advertiser_id)))
-        if cost <= 0: c.status = "completed"; db.commit(); return {"counted": False, "reason": "budget spent"}
+        cost = BILL.can_spend(db, c.advertiser_id, min(cost, c.budget - c.spent), now)  # wallet + credit line, monthly spend limit
+        if cost <= 0:
+            if c.spent >= c.budget: c.status = "completed"; db.commit(); return {"counted": False, "reason": "budget spent"}
+            return {"counted": False, "reason": "no funds or spend limit reached"}  # resumes after a top-up / next month
     ev = A.AdEvent(campaign_id=cid, user_id=u.id, kind=b.type, session=b.session, dedupe=key, cost=cost, day=day(now))
     try:
         with db.begin_nested(): db.add(ev); db.flush()
@@ -319,6 +322,7 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
         c.spent += cost
         wallet_add(db, c.advertiser_id, "spend", -cost, idem=f"spend:{ev.id}", campaign_id=cid)
         book_revenue(db, c, cost, f"ev:{ev.id}")
+        BILL.after_spend(db, c.advertiser_id)
         if c.spent >= c.budget: c.status = "completed"
     db.commit()
     return {"counted": True, "cost": cost, "billing": billing}
@@ -503,3 +507,6 @@ def put_ad_prefs(b: AdPrefsIn, u: M.User = Depends(current_user), db: Session = 
     soc = dict(u.social or {}); soc["adPrefs"] = {**(soc.get("adPrefs") or {}), "personalized": b.personalized}; u.social = soc
     audit(db, u.handle, "ads.prefs", f"personalized={b.personalized}"); db.commit()
     return get_ad_prefs(u)
+
+
+router.include_router(BILL.router)  # mounted here so main.py stays untouched
