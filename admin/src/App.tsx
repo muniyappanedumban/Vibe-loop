@@ -1,4 +1,5 @@
 import { Fragment, createContext, useContext, useEffect, useMemo, useReducer, useState } from 'react';
+import { MADE_BY } from './madeBy';
 import type { Dispatch, ReactNode } from 'react';
 import { initialState, reducer, ROLES, DEFAULT_FLAGS, defaultSettings } from './store';
 import type { Action, State } from './store';
@@ -156,7 +157,7 @@ function Login() {
       {err && <div className="errbox" role="alert">{err}</div>}
       <button className="btn prism" disabled={busy || !email || !pw || (!!ticket && code.trim().length < 6)}>{busy ? 'Signing in…' : ticket ? 'Verify' : 'Sign in'}</button>
       <p className="note">API: <code>{API_URL}</code> · session token is kept in this tab only.</p>
-    </form></div>
+    </form><p className="madeby">{MADE_BY.product} · {MADE_BY.crafted}</p></div>
   </div>;
 }
 
@@ -2467,6 +2468,7 @@ function Console() {
         <div className="brand"><Logo /><div><b>VibeLoop</b><small>Admin</small></div></div>
         <nav>{pages.map(([k, l]) => <Fragment key={k}>{NAV_HEADINGS[k] && <h6 className="navh">{NAV_HEADINGS[k]}</h6>}<a href={'#/' + k} className={k === slug ? 'on' : ''}><Icon name={k} /><span>{l}</span>{!!badge[k] && <em>{badge[k]}</em>}</a></Fragment>)}</nav>
         <div className="me"><span className="av sm">{(me?.name ?? 'A')[0]}</span><div><b>{me?.email ?? 'staff'}</b><small>{me?.handle ?? ''} · {cap((me?.role ?? 'owner').replace('_', ' '))}</small></div></div>
+        <p className="madeby side-madeby">{MADE_BY.product}<br />{MADE_BY.crafted}</p>
       </aside>
       <main>
         <header className="top">

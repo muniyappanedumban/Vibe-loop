@@ -1,6 +1,7 @@
 // Hush Control Room — every Hush (chat) setting in one place, all persisted on the server.
 // Profile-level privacy → PATCH /me/profile · Hush prefs + quiet hours → GET/PATCH /me/hush-settings (backend/app/routes_hush_settings.py)
 import React, { useCallback, useEffect, useState } from 'react';
+import { MadeBy, MADE_BY } from '../../components/MadeBy';
 import { View, Text, Platform, Share } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
@@ -84,6 +85,7 @@ export function HushSettings({ navigation }: any) {
         <CRow icon="board" title="Help" sub="Hush Guide, House Rules, SOS Lane" onPress={go('ContentHub', { module: 'hush' })} />
         <CRow icon="spark" title="About Hush" onPress={go('HushAbout')} />
       </CCard>
+      <MadeBy style={{ marginTop: 8 }} />
     </CScreen>
   );
 }
@@ -327,17 +329,23 @@ export function HushStorage({ navigation }: any) {
 }
 
 // ---------------- about ----------------
-export function HushAbout({ navigation }: any) {
+/** About screen for both modules: Hush opens it plain, Glow settings opens it with { module: 'glow' }. */
+export function HushAbout({ navigation, route }: any) {
   const ver = (() => { try { return require('../../../app.json').expo.version; } catch { return '—'; } })();
+  const glow = route?.params?.module === 'glow';
   return (
     <CScreen>
-      <CHeader title="About Hush" />
+      <CHeader title={glow ? 'About VibeLoop' : 'About Hush'} />
       <CCard>
-        <Text style={ct.h3}>Hush · the quiet side of VibeLoop</Text>
-        <Text style={[ct.small, { marginTop: 6 }]}>Private chats, your Squad, Moods and Hoods. No phone number, ever. Version {ver}.</Text>
+        <Text style={ct.h3}>{glow ? 'VibeLoop · Glow & Hush' : 'Hush · the quiet side of VibeLoop'}</Text>
+        <Text style={[ct.small, { marginTop: 6 }]}>{glow ? 'Glow for sharing your world, Hush for private chats — one @ID, no phone number.' : 'Private chats, your Squad, Moods and Hoods. No phone number, ever.'} Version {ver}.</Text>
       </CCard>
       <CCard style={{ marginTop: 12 }}>
-        <CRow icon="board" title="Hush Guide & House Rules" onPress={() => navigation.navigate('ContentHub', { module: 'hush' })} />
+        <Text style={ct.h3}>{MADE_BY.product}</Text>
+        <Text style={[ct.small, { marginTop: 4 }]}>{MADE_BY.crafted}</Text>
+      </CCard>
+      <CCard style={{ marginTop: 12 }}>
+        <CRow icon="board" title={glow ? 'Glow Guide & House Rules' : 'Hush Guide & House Rules'} onPress={() => navigation.navigate('ContentHub', { module: glow ? 'glow' : 'hush' })} />
         <CRow icon="shield" title="Speak Up" sub="Report a problem" onPress={() => navigation.navigate('SpeakUp')} />
       </CCard>
     </CScreen>

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { MadeBy } from '../components/MadeBy';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
@@ -145,6 +146,10 @@ export function SettingsHub({ navigation }: any) {
         <Row icon="archive" tint={C.tangerine} title="Blink archive & highlights" sub="Expired Blinks, profile highlights, stickers" onPress={() => navigation.navigate('BlinkArchive')} />
         <Row icon="flag" tint={C.danger} title="Copyright" sub="File a notice or answer one about your post" onPress={() => navigation.navigate('Copyright')} />
       </Card>
+      <Card style={{ marginTop: 12 }}>
+        <Row icon="loops" tint={C.violet} title="About VibeLoop" sub="Version, who makes it" onPress={() => navigation.navigate('HushAbout', { module: 'glow' })} />
+      </Card>
+      <MadeBy style={{ marginTop: 8 }} />
     </Screen>
   );
 }

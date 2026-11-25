@@ -1,5 +1,6 @@
 import { useLiveSync } from '../lib/sync';
 import React, { useState } from 'react';
+import { MadeBy } from '../components/MadeBy';
 import { View, Text, Pressable } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Chip, Row, Toggle, Section, Btn, useToast, Tag } from '../components/UI';
@@ -108,6 +109,7 @@ export function Settings({ route, navigation }: any) {
           <Card>{st.audit.slice(0, 5).map(a => <Row key={a.id} icon="shield" title={a.action} sub={`${a.detail} · ${ago(a.at)}`} />)}{!st.audit.length ? <Text style={T.small}>No actions yet.</Text> : null}</Card>
         </Section> : null}
         {!sec ? <Btn kind="ghost" title="Reset demo data" icon="undo" style={{ marginTop: S.xl }} onPress={() => { st.reset(); show('Demo data reset'); }} /> : null}
+        {!sec ? <MadeBy style={{ marginTop: 8 }} /> : null}
       </Screen>
       {toast}
     </View>
