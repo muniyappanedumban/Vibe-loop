@@ -1,7 +1,7 @@
 // Content hub (admin-managed CMS): Help Hub, House Rules, Privacy Promise, Data Receipt, Our Story, SOS Lane, Hit Us Up,
 // Glow/Hush Guide, Get the Apps, The Loopdown / Hush Notes (blog), Fresh Wire (news). Plus Speak Up, Vouches, Real Talk.
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, Linking, Image } from 'react-native';
+import { View, Text, Pressable, Linking, Image, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Tag, Avatar, useToast, Section, NotReady } from '../components/UI';
 import { Icon, IconName } from '../components/Icon';
@@ -128,6 +128,9 @@ export function CreatorProfile({ navigation, route }: any) {
   useEffect(() => { if (online() && id) call<any>('GET', `/users/${id}/posts`).then(setSrv).catch(() => {}); }, [id, so.following.length, (so.requested ?? []).length]);
   const posts: any[] = srv ? srv.items : so.posts.filter(p => p.by === id);
   const c = (srv?.user ?? c0) as typeof c0;
+  // Highlights row (saved Blinks), admin switch features.highlights
+  const [hl, setHl] = useState<any[]>([]);
+  useEffect(() => { if (online() && id && f.highlights !== false) call<any[]>('GET', `/users/${id}/highlights`).then(r => setHl((r ?? []).filter(h => h.count > 0))).catch(() => setHl([])); }, [id]);
   // Personas: the name + bio this viewer is meant to see (Inner Circle / work / public face).
   const personasOn = f.personas !== false; const [face, setFace] = useState<{ face: string; name: string; bio: string } | null>(null);
   const [work, setWork] = useState<{ ids: string[]; all: any } | null>(null);
@@ -155,6 +158,14 @@ export function CreatorProfile({ navigation, route }: any) {
       </View>
       {personasOn && work && online() ? <Pressable onPress={toggleWork} accessibilityRole="switch" accessibilityState={{ checked: inWork }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
         <Icon name="shop" size={16} color={inWork ? C.violet : C.inkSoft} /><Text style={{ fontWeight: '700', color: inWork ? C.violet : C.inkSoft }}>{inWork ? 'They see your work face · tap to undo' : 'Show them my work face'}</Text></Pressable> : null}
+      {hl.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingVertical: 4 }} style={{ marginTop: S.lg }}>
+        {hl.map(h => <Pressable key={h.id} onPress={() => navigation.navigate('Highlights', { userId: id })} style={{ alignItems: 'center', width: 70 }} accessibilityRole="button" accessibilityLabel={`Highlight ${h.title}`}>
+          <View style={{ width: 64, height: 64, borderRadius: 32, padding: 3, borderWidth: 2, borderColor: C.line }}>
+            {h.cover?.mediaUrl ? <Media uri={mediaUri(h.cover.mediaUrl)} hue={h.hue ?? h.cover.hue ?? 260} h={54} radius={27} /> : <View style={{ flex: 1, borderRadius: 27, backgroundColor: `hsl(${h.hue ?? 260}, 60%, 55%)`, alignItems: 'center', justifyContent: 'center' }}><Icon name="star" size={20} color="#fff" /></View>}
+          </View>
+          <Text style={{ fontSize: 11, fontWeight: '700', marginTop: 4 }} numberOfLines={1}>{h.title}</Text>
+        </Pressable>)}
+      </ScrollView> : null}
       <Section title={`Drops · ${srv?.user?.posts ?? posts.length}`}>
         {srv?.locked ? <Text style={T.small}>This profile is private — follow to see their Drops.</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{posts.map(p => <Pressable key={p.id} style={{ width: '32%' }} onPress={() => navigation.navigate('Comments', { id: p.id })}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable>)}</View>

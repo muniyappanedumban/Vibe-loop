@@ -4,6 +4,7 @@ import { BlinkStickers } from '../components/BlinkStickers';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
 import { FeedDial, MoodAvatar, CanvasAudio } from '../components/Signature';
+import { viewStart, viewEnd, viewCompleted, flushViews } from '../lib/views';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, PRISM, R, S, T } from '../theme/tokens';
@@ -56,6 +57,17 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
   React.useEffect(() => { if (hop) { const t = setTimeout(() => setHop(null), 2000); return () => clearTimeout(t); } }, [hop]);
   const total = Object.values(p.reactions).reduce((a, b) => a + b, 0); const p2c = useFeature('post2chat') && online();
   const following = st.following.includes(p.by);
+  // "Not interested" + "Why am I seeing this?" (admin switch features.notInterested). Hiding is undoable.
+  const niOn = useFeature('notInterested') && online() && p.by !== 'me';
+  const [menu, setMenu] = useState(false); const [why, setWhy] = useState<{ reasons: string[] } | null>(null); const [gone, setGone] = useState<{ reason: string; target: string } | null>(null);
+  const notInterested = (reason: 'post' | 'author') => apiCall<any>('POST', `/posts/${p.id}/not-interested`, { reason }).then(r => { setGone({ reason: r.reason ?? reason, target: r.target ?? (reason === 'post' ? p.id : p.by) }); setMenu(false); }).catch(() => setMenu(false));
+  const showWhy = () => apiCall<any>('GET', `/posts/${p.id}/why`).then(r => setWhy({ reasons: (r.reasons ?? []).map((x: any) => (typeof x === 'string' ? x : x.text ?? x.label ?? String(x))) })).catch(() => setWhy({ reasons: ['Ranking details aren\'t available right now.'] }));
+  if (gone) return (
+    <Card style={{ marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <Icon name="eye" size={18} color={C.inkSoft} />
+      <Text style={[T.small, { flex: 1 }]}>{gone.reason === 'author' ? `You'll see less from ${c.name}.` : 'Got it — you\'ll see fewer posts like this.'}</Text>
+      <Pressable onPress={() => apiCall('DELETE', `/me/not-interested/${gone.reason}/${encodeURIComponent(gone.target)}`).then(() => setGone(null)).catch(() => setGone(null))} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>Undo</Text></Pressable>
+    </Card>);
   return (
     <Card style={{ padding: 0, overflow: 'hidden', marginBottom: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 }}>
@@ -65,7 +77,15 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
           <Text style={T.small}>{p.place ? `${p.place} · ` : ''}{ago(p.at)} · {p.mood}</Text>
         </View>
         {p.by !== 'me' ? <Chip label={followLabel(st, p.by)} active={followLabel(st, p.by) === 'Follow'} onPress={() => st.follow(p.by)} /> : <Pressable onPress={() => apiCall('POST', `/posts/${p.id}/pin`).then(() => {}).catch(() => {})} accessibilityLabel="Pin to profile (Pin 3)"><Tag label={(p as any).pinned ? 'PINNED' : 'PIN'} /></Pressable>}
+        {niOn ? <Pressable onPress={() => { setMenu(!menu); setWhy(null); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="Post options"><Icon name="more" size={20} color={C.inkSoft} /></Pressable> : null}
       </View>
+      {menu ? <View style={s.niMenu}>
+        <Pressable onPress={() => notInterested('post')} style={s.niRow} accessibilityRole="button"><Icon name="close" size={16} color={C.ink} /><Text style={s.niT}>Not interested in this post</Text></Pressable>
+        <Pressable onPress={() => notInterested('author')} style={s.niRow} accessibilityRole="button"><Icon name="user" size={16} color={C.ink} /><Text style={s.niT} numberOfLines={1}>Show less from {c.name}</Text></Pressable>
+        <Pressable onPress={showWhy} style={s.niRow} accessibilityRole="button"><Icon name="bulb" size={16} color={C.ink} /><Text style={s.niT}>Why am I seeing this?</Text></Pressable>
+        {why ? <View style={{ paddingHorizontal: 12, paddingBottom: 10 }}>{why.reasons.length ? why.reasons.map((r, i) => <Text key={i} style={[T.small, { marginTop: 4 }]}>• {r}</Text>) : <Text style={T.small}>It's a fresh post from your network.</Text>}
+          <Text style={[T.small, { marginTop: 6, color: C.violet }]}>Tip: Feed Dial on Home tunes what you see.</Text></View> : null}
+      </View> : null}
       {p.kind === 'thought' ? (
         <View style={[s.thought, { backgroundColor: p.bg ?? C.violet }]}><Text style={s.thoughtT}>{p.text}</Text></View>
       ) : (
@@ -146,16 +166,29 @@ export function Home({ navigation }: any) {
   const allowed = useConfig(c => c.cfg.defaults?.glow?.feedTabs);
   const tabs = FEEDS.filter(f => !allowed?.length || allowed.map(t => (LEGACY[t] ?? t).toLowerCase()).includes(MODE[f]));
   useEffect(() => { if (tabs.length && !tabs.includes(feed)) setFeed(tabs[0]); }, [tabs.join()]);
-  const [srv, setSrv] = useState<{ key: string; items: Post[]; next: number | null; loading: boolean; err?: string }>({ key: '', items: [], next: null, loading: false });
+  const [srv, setSrv] = useState<{ key: string; items: Post[]; next: string | number | null; loading: boolean; err?: string }>({ key: '', items: [], next: null, loading: false });
+  const v2 = React.useRef(true);  // ranked keyset feed (/feed/v2); falls back to the offset /feed on older servers
   const tag = feed === 'Mood' ? mood : feed === 'Interests' ? interest : '';
   const key = `${feed}|${tag}`;
-  const fetchTab = (cursor = 0) => {
-    const q = `/feed?mode=${MODE[feed]}${tag ? `&tag=${encodeURIComponent(tag)}` : ''}&cursor=${cursor}`;
+  const fetchTab = (cursor: string | number | null = null): void => {
+    const tagQ = tag ? `&tag=${encodeURIComponent(tag)}` : '';
+    const q = v2.current ? `/feed/v2?mode=${MODE[feed]}${tagQ}${cursor ? `&cursor=${encodeURIComponent(String(cursor))}` : ''}` : `/feed?mode=${MODE[feed]}${tagQ}&cursor=${cursor ?? 0}`;
     setSrv(x => ({ ...x, key, loading: true, err: undefined, ...(cursor ? {} : { items: [] }) }));
-    apiCall<any>('GET', q).then(r => setSrv(x => x.key !== key ? x : { key, items: cursor ? [...x.items, ...r.items.filter((p: any) => !x.items.some(q2 => q2.id === p.id))] : r.items, next: r.nextCursor ?? null, loading: false }))
-      .catch(e => setSrv(x => x.key !== key ? x : { ...x, loading: false, err: e.message }));
+    apiCall<any>('GET', q).then(r => setSrv(x => x.key !== key ? x : { key, items: cursor ? [...x.items, ...r.items.filter((p: any) => !x.items.some(q2 => q2.id === p.id))] : r.items, next: (v2.current ? r.next : r.nextCursor) ?? null, loading: false }))
+      .catch(e => { if (v2.current && e?.status === 404) { v2.current = false; return fetchTab(null); } setSrv(x => x.key !== key ? x : { ...x, loading: false, err: e.message }); });
   };
-  useEffect(() => { if (online()) fetchTab(0); }, [key]);
+  // Infinite scroll + view pings: the Screen reports scroll position; cards report their position via onLayout.
+  const boxes = React.useRef<Record<string, { y: number; h: number }>>({}); const seen = React.useRef<Set<string>>(new Set());
+  const onScrollY = (y: number, vh: number) => {
+    const now = new Set<string>();
+    for (const [id, b] of Object.entries(boxes.current)) { const top = Math.max(b.y, y), bot = Math.min(b.y + b.h, y + vh); if (bot - top >= Math.min(b.h, vh) * 0.5) now.add(id); }
+    for (const id of now) if (!seen.current.has(id)) viewStart(id, 'feed');
+    for (const id of seen.current) if (!now.has(id)) viewEnd(id);
+    seen.current = now;
+  };
+  useEffect(() => () => { for (const id of seen.current) viewEnd(id); flushViews(); seen.current = new Set(); }, [key]);
+  const endReached = () => { if (online() && srv.key === key && !srv.err && srv.next != null && !srv.loading) fetchTab(srv.next); else if (!(online() && srv.key === key && !srv.err) && online() && more !== null && more !== -1) loadMore(); };
+  useEffect(() => { if (online()) fetchTab(null); }, [key]);
   const score = (p: Post) => Object.values(p.reactions).reduce((a, b) => a + b, 0) + p.shares * 3;
   const local = feed === 'Circle' ? visible.filter(p => st.following.includes(p.by) || p.by === 'me') : feed === 'Trending' ? [...visible].sort((a, b) => score(b) - score(a))
     : feed === 'Fresh' ? [...visible].sort((a, b) => b.at - a.at) : feed === 'Mood' ? visible.filter(p => p.mood === mood) : feed === 'Interests' ? visible.filter(p => p.interest === interest)
@@ -167,7 +200,7 @@ export function Home({ navigation }: any) {
   // live posts carry the same shape as /bootstrap posts; re-read from the store when present so likes/saves stay in sync
   const list = live ? srv.items.map(p => st.posts.find(q => q.id === p.id) ?? p).filter(p => !st.blocked.includes(p.by)) : local;
   return (
-    <Screen>
+    <Screen onEndReached={endReached} onScrollY={onScrollY}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: S.md }}>
         <Text style={s.logo}>vibeloop</Text>
         <View style={{ flex: 1 }} />
@@ -190,11 +223,11 @@ export function Home({ navigation }: any) {
       </Pressable> : null}
       <Pressable onPress={() => navigation.navigate('GlowExtras')} accessibilityRole="button" style={{ marginTop: 8, alignSelf: 'flex-start' }}><Text style={{ color: C.violet, fontWeight: '700' }}>Glow Extras · Time Capsules, Kudos →</Text></Pressable>
       <View style={{ height: S.lg }} />
-      {list.map((p, i) => <React.Fragment key={p.id}><PostCard p={p} navigation={navigation} />{i === 0 ? <PromoSlot placement="feed" /> : null}{i === 2 ? <AdSlot place="feed" /> : null}</React.Fragment>)}
+      {list.map((p, i) => <React.Fragment key={p.id}><View onLayout={e => { boxes.current[p.id] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}><PostCard p={p} navigation={navigation} /></View>{i === 0 ? <PromoSlot placement="feed" /> : null}{i === 2 ? <AdSlot place="feed" /> : null}</React.Fragment>)}
       {live && srv.loading && !list.length ? <Text style={[T.small, { textAlign: 'center', marginTop: 30 }]}>Loading {feed}…</Text>
         : !list.length ? <Text style={[T.small, { textAlign: 'center', marginTop: 30 }]}>{feed === 'Circle' ? 'Nothing here yet — follow creators to fill your Circle.' : `No Drops in ${feed}${tag ? ` · ${tag}` : ''} yet.`}</Text> : null}
-      {srv.err && online() ? <Btn small kind="ghost" title={`Couldn't load ${feed} — retry`} icon="clock" onPress={() => fetchTab(0)} style={{ marginTop: 8 }} /> : null}
-      {live && srv.next !== null ? <Btn small kind="ghost" title={srv.loading ? 'Loading…' : 'Load more'} icon="clock" disabled={srv.loading} onPress={() => fetchTab(srv.next!)} style={{ marginTop: 8 }} />
+      {srv.err && online() ? <Btn small kind="ghost" title={`Couldn't load ${feed} — retry`} icon="clock" onPress={() => fetchTab(null)} style={{ marginTop: 8 }} /> : null}
+      {live && srv.next !== null ? (srv.loading ? <Text style={[T.small, { textAlign: 'center', marginVertical: 16 }]}>Loading more…</Text> : <View style={{ height: 24 }} />)
         : !live && online() && more !== null ? <Btn small kind="ghost" title={more === -1 ? 'Loading…' : 'Load older Drops'} icon="clock" disabled={more === -1} onPress={loadMore} style={{ marginTop: 8 }} /> : null}
     </Screen>
   );
@@ -204,11 +237,35 @@ export function Motion({ navigation }: any) {
   useLiveSync();
   const tr = useT();
   const { height, width } = useWindowDimensions(); const ins = useSafeAreaInsets(); const short = height < 760; const partyOn = useFeature('watchParty');
-  const st = useSocial(); const reels = st.posts.filter(p => (p.kind === 'motion' || (p as any).mediaKind === 'video') && !st.blocked.includes(p.by));
+  const st = useSocial(); const isVid = (p: Post) => p.kind === 'motion' || (p as any).mediaKind === 'video';
+  // Flicks from the ranked server feed (/feed/v2?kind=video), paged as you swipe; the cached posts are the offline fallback.
+  const [srv, setSrv] = useState<{ items: Post[]; next: string | null; loading: boolean; failed: boolean }>({ items: [], next: null, loading: false, failed: false });
+  const load = (cursor: string | null = null) => {
+    if (!online()) return; setSrv(x => ({ ...x, loading: true }));
+    apiCall<any>('GET', `/feed/v2?mode=foryou&kind=video${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`)
+      .then(r => setSrv(x => ({ items: cursor ? [...x.items, ...r.items.filter((p: any) => isVid(p) && !x.items.some(q => q.id === p.id))] : r.items.filter(isVid), next: r.next ?? null, loading: false, failed: false })))
+      .catch(() => setSrv(x => ({ ...x, loading: false, failed: true })));
+  };
+  useEffect(() => { load(); }, []);
+  // a page with no videos (older server without the kind filter) → keep paging, a few pages at most
+  const empties = useRef(0);
+  useEffect(() => { if (!srv.loading && srv.next && srv.items.length < 3 && empties.current < 4) { empties.current++; load(srv.next); } }, [srv.next, srv.loading]);
+  const reels = (srv.items.length && !srv.failed ? srv.items.map(p => st.posts.find(q => q.id === p.id) ?? p) : st.posts.filter(isVid)).filter(p => !st.blocked.includes(p.by));
   const [burst, setBurst] = useState<string | null>(null);
+  const current = useRef<string | null>(null);
+  const onView = useRef(({ viewableItems }: any) => {
+    const id = viewableItems?.[0]?.item?.id ?? null;
+    if (current.current && current.current !== id) viewEnd(current.current);
+    if (id && id !== current.current) viewStart(id, 'flicks');
+    current.current = id;
+  }).current;
+  useEffect(() => () => { if (current.current) viewEnd(current.current); flushViews(); }, []);
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <FlatList data={reels} keyExtractor={p => p.id} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"
+        onViewableItemsChanged={onView} viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
+        onEndReached={() => { if (srv.next && !srv.loading) load(srv.next); }} onEndReachedThreshold={2}
+        ListEmptyComponent={<View style={{ height, alignItems: 'center', justifyContent: 'center', padding: 30 }}><Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{srv.loading ? 'Loading Flicks…' : 'No Flicks yet — be the first to post a video.'}</Text></View>}
         renderItem={({ item: p }) => { const c = creator(p.by); const mine = st.myReacts[p.id]; return (
           <Pressable onPress={() => { st.react(p.id, 'heart'); setBurst(p.id); setTimeout(() => setBurst(null), 700); }} style={{ width, height }}>
             {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={p.lens} h={height} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
@@ -293,6 +350,8 @@ export function Sparks({ navigation, route }: any) {
 export { NewPost } from './Studio';
 
 const s = StyleSheet.create({
+  niMenu: { marginHorizontal: 12, marginBottom: 10, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.bg },
+  niRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 11 }, niT: { fontWeight: '700', color: C.ink, flex: 1 },
   canvasCap: { fontSize: 30, fontWeight: '700', textAlign: 'center', letterSpacing: -0.8, textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 12, textShadowOffset: { width: 0, height: 2 } },
   logo: { fontSize: 26, fontWeight: '700', letterSpacing: -1, color: C.ink },
   addSpark: { position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, borderRadius: 12, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.bg },
