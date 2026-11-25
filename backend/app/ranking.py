@@ -8,7 +8,7 @@ Posts with open reports at or above the safety threshold are held back from rank
 
 Config lives in KV ns=ranking key=config, versioned (last 20 kept) so admins can roll back."""
 import math
-from sqlalchemy import select, func
+from sqlalchemy import select, func, Integer
 from sqlalchemy.orm import Session
 from . import models as M
 
@@ -65,13 +65,17 @@ def save_config(db: Session, new: dict, by: str, note: str = "") -> dict:
 
 # ---------------- signals ----------------
 def completion_rates(db: Session, post_ids: list[str]) -> dict[str, float]:
-    """Average completion 0..1 per post from watch events, when the signals module exists (task #38); else empty."""
+    """Share of views that watched to the end, per post, from post_views (Pulse Signals, task #38). Empty when that
+    module isn't deployed or a post has no watch data yet, so the completion weight simply contributes 0."""
     try:
-        from . import models_signals as S  # noqa: F401
-        fn = getattr(S, "completion_rates", None)
-        return fn(db, post_ids) if fn else {}
+        from . import models_signals as S
     except ImportError:
         return {}
+    if fn := getattr(S, "completion_rates", None): return fn(db, post_ids)
+    PV = getattr(S, "PostView", None)
+    if PV is None or not post_ids or not hasattr(PV, "completed"): return {}
+    rows = db.execute(select(PV.post_id, func.count(), func.sum(func.cast(PV.completed, Integer))).where(PV.post_id.in_(post_ids)).group_by(PV.post_id)).all()
+    return {pid: (done or 0) / n for pid, n, done in rows if n}
 
 def user_context(db: Session, u: M.User) -> dict:
     follows = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")))
