@@ -13,14 +13,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, UniqueConstraint, select, func, delete
 from sqlalchemy.orm import Session, Mapped, mapped_column
-from .db import get_db
-from . import models as M
-from .models import Base, nid, now_ms
-from .security import current_user, require, audit
-from .routes_addons import on, need, push, who, conv_for, DAY
+from ..db import get_db
+from .. import models as M
+from ..models import Base, nid, now_ms
+from ..security import current_user, require, audit
+from ..routes_addons import on, need, push, who, conv_for, DAY
 
 router = APIRouter()
-from .perms import perm
+from ..perms import perm
 STAFF = perm("moderation")
 UID = lambda: ForeignKey("users.id", ondelete="CASCADE")  # noqa: E731
 MIN = 60_000
@@ -173,7 +173,7 @@ def owl_digest_get(u: M.User = Depends(current_user), db: Session = Depends(get_
 
 def install_push_gate():
     """Wrap push.hush_gate (looked up at call time inside push._send) so chat pushes inside a Night Owl window are held."""
-    from . import push as P
+    from .. import push as P
     if getattr(P.hush_gate, "_b14", False): return
     base = P.hush_gate
     def gate(db, u, kind, data):
@@ -319,13 +319,13 @@ def close_poll(db: Session, p: B14Poll) -> None:
     c = db.get(M.Conv, p.conv_id); author = db.get(M.User, p.created_by)
     msg = None
     if c and author and author.id in c.members:
-        from .routes_chat import add_message
+        from ..routes_chat import add_message
         msg = add_message(db, c, author, "text", f"Poll closed · {p.question} → {line}", ref={"type": "b14.poll", "id": p.id})
         p.summary_msg_id = msg.id
     db.commit()
     if c and msg:
         try:
-            from .routes_chat import publish_msg
+            from ..routes_chat import publish_msg
             publish_msg(db, c, msg)
         except Exception: pass
         for m in others(c, p.created_by): push(m, "Poll closed", f"{p.question} → {line}", "HushDeadlinePolls", {"convId": c.id})
@@ -383,7 +383,7 @@ F_VN = "addons.hush.voiceNoteNotes"
 class VNoteIn(BaseModel): text: str = Field(min_length=1, max_length=1000)
 
 def voice_msg(db: Session, mid: str, u: M.User) -> tuple[M.ChatMsg, M.Conv]:
-    from .routes_chat import visible
+    from ..routes_chat import visible
     m = db.get(M.ChatMsg, mid)
     if not m or m.deleted or m.kind != "voice": raise HTTPException(404, "Voice note not found")
     c = conv_for(db, m.conv_id, u)
@@ -398,7 +398,7 @@ def vnote_row(db: Session, m: M.ChatMsg, n: B14VoiceNote | None, u: M.User) -> d
 @router.get("/addons/b14/convs/{cid}/voice-notes")
 def vnote_list(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_VN, "Voice Note Notes"); c = conv_for(db, cid, u)
-    from .routes_chat import visible
+    from ..routes_chat import visible
     t = now_ms()
     msgs = [m for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.kind == "voice", M.ChatMsg.deleted == False)  # noqa: E712
                                  .order_by(M.ChatMsg.at.desc()).limit(60)) if visible(m, u, t)]

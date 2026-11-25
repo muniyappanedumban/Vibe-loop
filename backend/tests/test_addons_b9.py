@@ -2,7 +2,7 @@
 from tests.conftest import login
 from app.db import SessionLocal
 from app import models as M
-from app import routes_addons_b9 as B
+from app.addons import routes_addons_b9 as B
 
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 def off(client, admin, key): r = client.put("/admin/config/base", json={"addons": {"hush": {key: False}}}, headers=admin); assert r.status_code == 200, r.text

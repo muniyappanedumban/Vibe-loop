@@ -11,15 +11,15 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Text, BigInteger, Boolean, Integer, JSON, ForeignKey, UniqueConstraint, select, func, update
 from sqlalchemy.orm import Session, Mapped, mapped_column
-from .db import get_db
-from .models import Base, nid, now_ms
-from . import models as M
-from .security import current_user, require, audit
-from .v2common import blocked_between, find_by_handle
-from .routes_addons import on, need, push, who, DAY
+from ..db import get_db
+from ..models import Base, nid, now_ms
+from .. import models as M
+from ..security import current_user, require, audit
+from ..v2common import blocked_between, find_by_handle
+from ..routes_addons import on, need, push, who, DAY
 
 router = APIRouter()
-from .perms import perm
+from ..perms import perm
 STAFF = perm("moderation")
 UFK = lambda: ForeignKey("users.id", ondelete="CASCADE")  # noqa: E731
 
@@ -102,7 +102,7 @@ def follows(db: Session, a: str, b: str) -> bool:
     return db.scalar(select(M.Edge.user_id).where(M.Edge.user_id == a, M.Edge.kind == "follow", M.Edge.target == b).limit(1)) is not None
 
 def restricted_check(u: M.User):
-    from .routes_trust import assert_not_restricted
+    from ..routes_trust import assert_not_restricted
     assert_not_restricted(u)
 
 # ============================== Collab Canvas ==============================
@@ -374,7 +374,7 @@ def mood_patch(bid: str, b: BoardPatch, u: M.User = Depends(current_user), db: S
     if b.public is not None:
         m.public = b.public
         if b.public:
-            from .routes_media import mark_public
+            from ..routes_media import mark_public
             for p in db.scalars(select(MoodPin).where(MoodPin.board_id == m.id, MoodPin.media_url.is_not(None))): mark_public(db, p.media_url, u)
     db.commit(); return mood_json(db, m, u)
 
@@ -387,7 +387,7 @@ def mood_pin(bid: str, b: PinIn, u: M.User = Depends(current_user), db: Session 
         mf = db.get(M.MediaFile, b.mediaUrl.split("/")[-1].split(".")[0].split("?")[0]) if b.mediaUrl.startswith("/media/") else None
         if not mf or mf.owner_id != u.id: raise HTTPException(400, "Pin only media you uploaded")
         if m.public:
-            from .routes_media import mark_public
+            from ..routes_media import mark_public
             mark_public(db, b.mediaUrl, u)
     if (db.scalar(select(func.count()).select_from(MoodPin).where(MoodPin.board_id == m.id)) or 0) >= on(db, u, "addons.glow.moodboardMaxPins"):
         raise HTTPException(400, "This moodboard is full")

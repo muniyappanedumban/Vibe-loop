@@ -6,7 +6,7 @@ from tests.conftest import login
 from app.db import SessionLocal
 from app import models as M
 from app import push as P
-from app.routes_addons_b14 import B14NightOwl, B14Poll
+from app.addons.routes_addons_b14 import B14NightOwl, B14Poll
 
 DAY = 86_400_000
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")

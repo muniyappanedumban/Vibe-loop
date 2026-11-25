@@ -17,15 +17,15 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, UniqueConstraint, Index, select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, Mapped, mapped_column
-from .db import get_db
-from . import models as M
-from .models import Base, nid, now_ms
-from .security import current_user, require, audit
-from .routes_addons import on, need, push, who, DAY
-from .v2common import are_friends, blocked_between, find_by_handle
+from ..db import get_db
+from .. import models as M
+from ..models import Base, nid, now_ms
+from ..security import current_user, require, audit
+from ..routes_addons import on, need, push, who, DAY
+from ..v2common import are_friends, blocked_between, find_by_handle
 
 router = APIRouter()
-from .perms import perm
+from ..perms import perm
 STAFF = perm("moderation")
 HOUR = 3_600_000
 def _fk(): return ForeignKey("users.id", ondelete="CASCADE")
@@ -111,7 +111,7 @@ class B10Countdown(Base):
 # Shared helpers
 # =====================================================================
 def not_restricted(u: M.User):
-    from .routes_trust import assert_not_restricted
+    from ..routes_trust import assert_not_restricted
     assert_not_restricted(u)
 
 def blocked_ids(db: Session, uid: str) -> set[str]:

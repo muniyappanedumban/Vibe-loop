@@ -13,14 +13,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Text, JSON, ForeignKey, UniqueConstraint, Index, select, func
 from sqlalchemy.orm import Session, Mapped, mapped_column
-from .db import get_db
-from . import models as M
-from .models import Base, nid, now_ms
-from .security import current_user, require, audit
-from .routes_addons import on, need, push, who
+from ..db import get_db
+from .. import models as M
+from ..models import Base, nid, now_ms
+from ..security import current_user, require, audit
+from ..routes_addons import on, need, push, who
 
 router = APIRouter()
-from .perms import perm
+from ..perms import perm
 STAFF = perm("moderation")
 DAY = 86_400_000
 UID = lambda: mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)  # noqa: E731
@@ -93,7 +93,7 @@ def vibe_json(db: Session, pid: str, me: M.User) -> dict:
     return {"postId": pid, "count": len(vals), "average": round(sum(vals) / len(vals), 1) if vals else None, "distribution": dist, "mine": mine}
 
 def post_for(db: Session, pid: str, u: M.User) -> M.Post:
-    from .routes_feed import viewable_post
+    from ..routes_feed import viewable_post
     return viewable_post(db, pid, u)
 
 class VibeIn(BaseModel): value: int = Field(ge=0, le=100)
@@ -208,14 +208,14 @@ class EntryIn(BaseModel): text: str = Field(min_length=1, max_length=500); media
 @router.post("/addons/b2/challenges/{cid}/entry")
 def challenge_enter(cid: str, b: EntryIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.microChallenges", "Micro Challenges")
-    from .routes_trust import assert_not_restricted
+    from ..routes_trust import assert_not_restricted
     assert_not_restricted(u)
     c = get_challenge(db, cid)
     if c.ends_at <= now_ms(): raise HTTPException(409, "This challenge has ended")
     if b.mediaUrl:
         mf = db.get(M.MediaFile, b.mediaUrl.split("/")[-1].split(".")[0])
         if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the file first")
-        from .routes_media import mark_public
+        from ..routes_media import mark_public
         mark_public(db, b.mediaUrl, u)
     e = db.scalar(select(ChallengeEntry).where(ChallengeEntry.challenge_id == cid, ChallengeEntry.user_id == u.id))
     if e: e.text = b.text.strip(); e.media_url = b.mediaUrl  # one entry each — re-submitting edits it
@@ -276,7 +276,7 @@ class SpotIn(BaseModel): user: str = Field(min_length=1, max_length=60); reason:
 def admin_spot_list(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return [spot_json(db, s, None) for s in wall(db)]
 @router.post("/admin/addons/b2/spotlight")
 def admin_spot_add(b: SpotIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    from .v2common import find_by_handle
+    from ..v2common import find_by_handle
     t = db.get(M.User, b.user) or find_by_handle(db, b.user)
     if not t or t.suspended: raise HTTPException(404, "No one with that @ID")
     if s := db.scalar(select(Spotlight).where(Spotlight.user_id == t.id)): s.reason = b.reason.strip()
@@ -313,7 +313,7 @@ def duel_json(db: Session, d: Duel, me: M.User, full: bool = False) -> dict:
     return out
 
 def get_duel(db: Session, did: str, u: M.User) -> Duel:
-    from .v2common import blocked_between
+    from ..v2common import blocked_between
     d = db.get(Duel, did)
     if not d or blocked_between(db, u.id, d.author_id): raise HTTPException(404, "Duel not found")
     return d
@@ -323,7 +323,7 @@ class DuelIn(BaseModel):
 @router.post("/addons/b2/duels")
 def duel_create(b: DuelIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.hotTakeDuels", "Hot Take Duels")
-    from .routes_trust import assert_not_restricted
+    from ..routes_trust import assert_not_restricted
     assert_not_restricted(u)
     if b.sideA.strip().lower() == b.sideB.strip().lower(): raise HTTPException(400, "The two sides need different names")
     d = Duel(author_id=u.id, statement=b.statement.strip(), side_a=b.sideA.strip(), side_b=b.sideB.strip()); db.add(d); db.commit()
@@ -343,7 +343,7 @@ class TakeIn(BaseModel): side: str = Field(pattern=r"^(a|b)$"); argument: str = 
 @router.post("/addons/b2/duels/{did}/take")
 def duel_take(did: str, b: TakeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.hotTakeDuels", "Hot Take Duels")
-    from .routes_trust import assert_not_restricted
+    from ..routes_trust import assert_not_restricted
     assert_not_restricted(u)
     d = get_duel(db, did, u)
     t = db.scalar(select(DuelTake).where(DuelTake.duel_id == did, DuelTake.user_id == u.id))
