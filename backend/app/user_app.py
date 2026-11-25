@@ -22,6 +22,8 @@ SETTINGS = [
     _s("limits.postVideoMaxSec", "glow", "Post video max length (s)", "int", 60, True, min=5, max=600),
     _s("limits.blinkVideoMaxSec", "glow", "Blink video max length (s)", "int", 60, True, min=5, max=600),
     _s("limits.maxPhotosPerPost", "glow", "Max photos per post", "int", 10, True, min=1, max=20),
+    _s("defaults.onboarding.steps", "global", "Onboarding v2 steps (new accounts)", "multi", ["welcome", "profile", "vibeQuiz", "interests", "privacy", "feedPrefs", "follow", "hushIntro", "notifications", "done"], True,
+       "Untick a step to skip it for new sign-ups. Master switch: feature onboardingV2.", options=["welcome", "profile", "vibeQuiz", "interests", "privacy", "feedPrefs", "follow", "hushIntro", "notifications", "done"]),
     _s("limits.maxDrafts", "glow", "Drafts kept per account (Draftbox)", "int", 50, True, min=1, max=500),
     _s("defaults.glow.schedulePosts", "glow", "Scheduled posts (pick a future publish time)", "bool", True, True, "Off: new posts can't be scheduled; already-scheduled posts still go out."),
     _s("limits.scheduleMaxDays", "glow", "Furthest a post can be scheduled (days)", "int", 30, True, min=1, max=30),
