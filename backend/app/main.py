@@ -64,6 +64,8 @@ async def lifespan(_app):
     if t.is_alive(): _lg.getLogger("vibeloop").warning("shutdown: push queue not drained within 10 s — remaining sends dropped")
     dispose_engines()
 app = FastAPI(title="VibeLoop API", version="1.0.0", lifespan=lifespan)
+from .flags_enforce import FeatureGateMiddleware
+app.add_middleware(FeatureGateMiddleware)  # Switchboard v2: admin kill switches for newer modules
 app.add_middleware(SecurityMiddleware)
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
                    allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-Country", "If-None-Match", "Accept-Language", "X-App-Version", "X-Device-Id", "X-Device-Name"],
