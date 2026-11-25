@@ -24,6 +24,8 @@ services:
       MASTER_KEY: ${MASTER_KEY:?set MASTER_KEY}
       CORS_ORIGINS: https://${ADMIN_HOST}
       TRUST_PROXY: "1"
+      GIT_SHA: ${GIT_SHA:-}          # release tag for errors (deploy sets it from the checked-out commit)
+      SENTRY_DSN: ${SENTRY_DSN:-}    # optional: forward errors to Sentry (unset = built-in error ring only)
       WEB_CONCURRENCY: "2"
       MEDIA_DIR: /var/lib/vibeloop/media
     command: ["sh", "-c", "alembic upgrade head && exec gunicorn app.main:app -c gunicorn.conf.py"]

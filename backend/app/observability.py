@@ -1,0 +1,203 @@
+"""Observability (ENT-2): request metrics, error capture, client error intake, alert rules, optional Sentry.
+
+- MetricsMiddleware: per-minute counters (requests, 4xx, 5xx, latency histogram) in Redis when REDIS_URL is set, so all
+  API processes add up; otherwise per process. Kept 2 h. /health*, /ws and OPTIONS are not counted.
+- Unhandled server exceptions are recorded (type, message, short stack, path, request id; no bodies, no tokens) in a ring
+  of the last 200 errors, and sent to Sentry when SENTRY_DSN is set (sentry-sdk, PII off, release = GIT_SHA).
+- POST /client-errors: the mobile app and the admin app report crashes. Anonymous allowed, rate-limited per IP; message
+  and stack are truncated and scrubbed of tokens/emails before storing.
+- GET /admin/observability (ops.read): last 60 min series, p95 estimate, error ring, and alert rules evaluated live:
+  5xx rate > 2 % (last 5 min, ≥ 50 req), p95 > 1500 ms (last 5 min), push failures > 5 % (24 h), backup older than 26 h,
+  client crash burst (≥ 20 in 15 min). Each alert names its runbook section.
+"""
+import json, os, re, time, traceback
+from collections import deque
+from threading import Lock
+from fastapi import APIRouter, Depends, Request, HTTPException
+from pydantic import BaseModel, Field
+from typing import Literal
+from . import models as M
+from .perms import perm
+
+router = APIRouter()
+BUCKETS = (50, 100, 250, 500, 1000, 2500, 5000)
+SKIP = re.compile(r"^/(health|ws)")
+RING_MAX = 200
+_lock = Lock(); _local: dict[int, dict] = {}; _ring: deque = deque(maxlen=RING_MAX)
+SCRUB = [(re.compile(r"(?i)bearer\s+[\w\-.]+"), "Bearer ‹redacted›"), (re.compile(r"(?i)(token|code|password|secret|key)=[^&\s\"']+"), r"\1=‹redacted›"),
+         (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "‹email›"), (re.compile(r"eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]+"), "‹jwt›")]
+SENTRY = False
+
+
+def scrub(s: str | None, n: int) -> str:
+    s = (s or "")[: n * 2]
+    for rx, rep in SCRUB: s = rx.sub(rep, s)
+    return s[:n]
+
+
+def _redis():
+    from .config import REDIS_URL
+    if not REDIS_URL: return None
+    from .cache import cache
+    try: return cache._redis()
+    except Exception: return None
+
+
+def _minute() -> int: return int(time.time() // 60)
+
+
+def record(status: int, ms: float):
+    m = _minute(); b = next((f"b{x}" for x in BUCKETS if ms <= x), "binf")
+    fields = {"n": 1, b: 1, "sum": int(ms)}
+    if status >= 500: fields["e5"] = 1
+    elif status >= 400: fields["e4"] = 1
+    r = _redis()
+    if r is not None:
+        try:
+            p = r.pipeline(transaction=False); k = f"vl:m:{m}"
+            for f, v in fields.items(): p.hincrby(k, f, v)
+            p.expire(k, 7200); p.execute(); return
+        except Exception: pass
+    with _lock:
+        row = _local.setdefault(m, {})
+        for f, v in fields.items(): row[f] = row.get(f, 0) + v
+        for old in [x for x in _local if x < m - 120]: _local.pop(old, None)
+
+
+def _series(minutes: int = 60) -> list[dict]:
+    now = _minute(); keys = list(range(now - minutes + 1, now + 1)); r = _redis(); rows = {}
+    if r is not None:
+        try:
+            p = r.pipeline(transaction=False)
+            for k in keys: p.hgetall(f"vl:m:{k}")
+            for k, h in zip(keys, p.execute()): rows[k] = {x.decode(): int(y) for x, y in h.items()}
+        except Exception: rows = {}
+    if not rows:
+        with _lock: rows = {k: dict(_local.get(k, {})) for k in keys}
+    return [{"minute": k * 60_000, **rows.get(k, {})} for k in keys]
+
+
+def p95(rows: list[dict]) -> int | None:
+    n = sum(r.get("n", 0) for r in rows)
+    if not n: return None
+    need, acc = 0.95 * n, 0
+    for x in BUCKETS:
+        acc += sum(r.get(f"b{x}", 0) for r in rows)
+        if acc >= need: return x
+    return 10_000
+
+
+def capture(source: str, message: str, stack: str = "", **meta):
+    item = {"at": M.now_ms(), "source": source, "message": scrub(message, 300), "stack": scrub(stack, 4000),
+            **{k: scrub(str(v), 120) for k, v in meta.items() if v is not None}}
+    r = _redis()
+    if r is not None:
+        try: r.pipeline(transaction=False).lpush("vl:err", json.dumps(item)).ltrim("vl:err", 0, RING_MAX - 1).execute(); return item
+        except Exception: pass
+    with _lock: _ring.appendleft(item)
+    return item
+
+
+def recent(n: int = 50) -> list[dict]:
+    r = _redis()
+    if r is not None:
+        try: return [json.loads(x) for x in r.lrange("vl:err", 0, n - 1)]
+        except Exception: pass
+    with _lock: return list(_ring)[:n]
+
+
+class MetricsMiddleware:
+    def __init__(self, app): self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope.get("method") == "OPTIONS" or SKIP.match(scope["path"]):
+            return await self.app(scope, receive, send)
+        t0 = time.perf_counter(); st = {"code": 500}
+        async def wrapped(msg):
+            if msg["type"] == "http.response.start": st["code"] = msg["status"]
+            await send(msg)
+        try:
+            await self.app(scope, receive, wrapped)
+        except Exception as e:
+            rid = dict(scope.get("headers") or []).get(b"x-request-id", b"").decode("latin-1")[:32]
+            capture("api", f"{type(e).__name__}: {e}", "".join(traceback.format_exception(e)[-6:]), path=scope["path"], method=scope.get("method"), rid=rid)
+            raise
+        finally:
+            try: record(st["code"], (time.perf_counter() - t0) * 1000)
+            except Exception: pass
+
+
+def init_sentry():
+    global SENTRY
+    dsn = os.environ.get("SENTRY_DSN", "").strip()
+    if not dsn: return
+    try:
+        import sentry_sdk
+        from .config import ENV
+        sentry_sdk.init(dsn=dsn, environment=ENV, release=os.environ.get("GIT_SHA") or None, send_default_pii=False,
+                        traces_sample_rate=float(os.environ.get("SENTRY_TRACES", "0") or 0))
+        SENTRY = True
+    except Exception: SENTRY = False
+
+
+def install(app):
+    """Call once from main.py: adds the metrics middleware and starts Sentry if SENTRY_DSN is set."""
+    app.add_middleware(MetricsMiddleware); init_sentry()
+
+
+class ClientErr(BaseModel):
+    source: Literal["mobile", "admin", "web"]
+    message: str = Field(min_length=1, max_length=2000)
+    stack: str | None = Field(None, max_length=20000)
+    route: str | None = Field(None, max_length=200)
+    appVersion: str | None = Field(None, max_length=40)
+    platform: str | None = Field(None, max_length=40)
+    fatal: bool = False
+
+
+@router.post("/client-errors")
+def client_error(b: ClientErr, req: Request):
+    from .ratelimit import limiter, client_ip
+    if limiter.hit(f"cerr:ip:{client_ip(req)}", 30, 600): raise HTTPException(429, "Too many error reports")
+    item = capture(b.source, b.message, b.stack or "", route=b.route, version=b.appVersion, platform=b.platform, fatal=b.fatal)
+    if SENTRY:
+        try:
+            import sentry_sdk
+            with sentry_sdk.push_scope() as s:
+                s.set_tag("source", b.source); s.set_tag("platform", b.platform or ""); s.set_tag("route", item.get("route", ""))
+                sentry_sdk.capture_message(item["message"], level="fatal" if b.fatal else "error")
+        except Exception: pass
+    return {"ok": True}
+
+
+def alerts(rows: list[dict], vit: dict | None = None) -> list[dict]:
+    last5 = rows[-5:]; n5 = sum(r.get("n", 0) for r in last5); e5 = sum(r.get("e5", 0) for r in last5); p = p95(last5)
+    out = []
+    def a(key, ok, sev, title, detail, runbook): out.append({"key": key, "firing": not ok, "severity": sev, "title": title, "detail": detail, "runbook": runbook})
+    a("http_5xx", not (n5 >= 50 and e5 / n5 > 0.02), "high", "Server errors > 2 % (5 min)", f"{e5}/{n5} requests", "RUNBOOK §3 Bad deploy / Outage")
+    a("latency_p95", not (p is not None and p > 1500), "medium", "p95 latency > 1.5 s (5 min)", f"p95 ≈ {p} ms" if p else "no traffic", "SCALING §2b")
+    crash = [e for e in recent(200) if e["source"] in ("mobile", "admin", "web") and e["at"] > M.now_ms() - 15 * 60_000]
+    a("client_crashes", len(crash) < 20, "medium", "Client crash burst (≥ 20 in 15 min)", f"{len(crash)} reports", "RUNBOOK §2 Every incident")
+    if vit:
+        push = vit.get("push") or {}
+        a("push_failures", not ((push.get("total") or 0) >= 20 and (push.get("failureRate") or 0) > 0.05), "low", "Push failures > 5 % (24 h)",
+          f"{round((push.get('failureRate') or 0) * 100, 1)} % of {push.get('total') or 0}", "Admin → Push")
+        bk = vit.get("backups") or {}
+        a("backup_age", bk.get("ok") is not False, "high", "Newest backup older than 26 h / missing",
+          f"{bk.get('ageHours', '—')} h · {bk.get('newest') or bk.get('status') or ''}", "RUNBOOK §4 Backups")
+    return out
+
+
+@router.get("/admin/observability")
+def admin_observability(staff: M.User = Depends(perm("ops.read"))):
+    from .db import SessionLocal
+    from . import routes_vitals as V
+    rows = _series(60)
+    s = SessionLocal()
+    try: vit = {"push": V._push(s), "backups": V._backups()}
+    finally: s.close()
+    tot = sum(r.get("n", 0) for r in rows)
+    return {"sentry": SENTRY, "release": os.environ.get("GIT_SHA") or None,
+            "lastHour": {"requests": tot, "e5": sum(r.get("e5", 0) for r in rows), "e4": sum(r.get("e4", 0) for r in rows), "p95ms": p95(rows)},
+            "series": [{"minute": r["minute"], "n": r.get("n", 0), "e5": r.get("e5", 0)} for r in rows],
+            "alerts": alerts(rows, vit), "errors": recent(50)}

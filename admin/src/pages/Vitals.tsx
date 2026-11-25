@@ -16,6 +16,9 @@ type V = {
   push: { ok: boolean | null; last24h?: Record<string, number>; total?: number; failureRate?: number };
   rtc: { turnConfigured: boolean; note: string };
 };
+type Obs = { sentry: boolean; release: string | null; lastHour: { requests: number; e5: number; e4: number; p95ms: number | null };
+  series: { minute: number; n: number; e5: number }[]; alerts: { key: string; firing: boolean; severity: string; title: string; detail: string; runbook: string }[];
+  errors: { at: number; source: string; message: string; stack: string; route?: string; path?: string; platform?: string; version?: string; fatal?: string }[] };
 const OPEN = new Set(['open', 'pending', 'investigating', 'requested', 'review', 'queued', 'held']);
 const bytes = (b?: number) => b == null ? '—' : b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB';
 const dur = (s: number) => s >= 86400 ? `${Math.floor(s / 86400)} d ${Math.floor(s % 86400 / 3600)} h` : s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : `${Math.floor(s / 60)} min`;
@@ -23,6 +26,7 @@ const dur = (s: number) => s >= 86400 ? `${Math.floor(s / 86400)} d ${Math.floor
 export function VitalsPage() {
   const { Card, Pill } = KIT;
   const r = useApi<V>('/admin/vitals'); const v = r.data;
+  const o = useApi<Obs>('/admin/observability');
   const tone = (ok: boolean | null | undefined) => ok === true ? 'mint' : ok === false ? 'red' : 'gray';
   const word = (p: Probe) => p.ok === true ? 'ok' : p.ok === false ? (p.error ?? p.status ?? 'failing') : (p.status ?? 'n/a');
   const svc = (name: string, p: Probe, rows: [string, string][]) => <Card key={name} className="svc">
@@ -44,6 +48,21 @@ export function VitalsPage() {
       {svc('Push (24 h)', { ok: v.push.ok === null ? null : (v.push.failureRate ?? 0) < 0.05 }, [['Sent', String(v.push.last24h?.sent ?? 0)], ['Failed', String(v.push.last24h?.failed ?? 0)], ['Failure rate', ((v.push.failureRate ?? 0) * 100).toFixed(1) + '%']])}
       {svc('Calls relay (TURN)', { ok: v.rtc.turnConfigured ? true : null, status: 'not configured' }, [['Note', v.rtc.note]])}
     </div>
+    {o.data && <Card title="Alerts (evaluated now)" extra={<Pill tone={o.data.alerts.some(a => a.firing) ? 'red' : 'mint'}>{o.data.alerts.filter(a => a.firing).length} firing</Pill>}>
+      <table><thead><tr><th>Rule</th><th>State</th><th>Now</th><th>Runbook</th></tr></thead><tbody>
+        {o.data.alerts.map(a => <tr key={a.key}><td>{a.title} <span className="muted small">({a.severity})</span></td>
+          <td><Pill tone={a.firing ? 'red' : 'mint'}>{a.firing ? 'FIRING' : 'ok'}</Pill></td><td className="small">{a.detail}</td><td className="muted small">{a.runbook}</td></tr>)}
+      </tbody></table>
+      <p className="note">Last hour: {o.data.lastHour.requests.toLocaleString()} requests · {o.data.lastHour.e5} server errors · {o.data.lastHour.e4} client errors · p95 ≈ {o.data.lastHour.p95ms ?? '—'} ms.
+        Error tracking: {o.data.sentry ? <Pill tone="mint">Sentry on</Pill> : <Pill tone="gray">built-in only (set SENTRY_DSN to forward)</Pill>}{o.data.release ? ` · release ${o.data.release.slice(0, 7)}` : ''}</p>
+    </Card>}
+    {o.data && <Card title={`Recent errors (${o.data.errors.length})`}>
+      {!o.data.errors.length ? <p className="muted">No errors recorded.</p> : <table><thead><tr><th>When</th><th>Where</th><th>Message</th></tr></thead><tbody>
+        {o.data.errors.slice(0, 30).map((e, i) => <tr key={i}><td className="small">{new Date(e.at).toLocaleString()}</td>
+          <td className="small"><Pill tone={e.source === 'api' ? 'red' : 'amber'}>{e.source}</Pill> {e.path ?? e.route ?? ''} {e.platform ?? ''}</td>
+          <td className="small"><details><summary>{e.message}</summary><pre style={{ whiteSpace: 'pre-wrap', fontSize: 11 }}>{e.stack}</pre></details></td></tr>)}
+      </tbody></table>}
+    </Card>}
     <Card title="Work waiting (live counts by status)">
       <table><thead><tr><th>Queue</th><th>Waiting</th><th>All statuses</th></tr></thead><tbody>
         {v.work.map(w => { const waiting = w.byStatus ? Object.entries(w.byStatus).filter(([s]) => OPEN.has(s)).reduce((a, [, n]) => a + n, 0) : null;
