@@ -86,6 +86,9 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
         if not on_renewal_paid(db, o):  # first purchase: new subscription for the plan's period
             db.add(M.Subscription(user_id=o.user_id, plan_id=o.ref_id, status="active", renews_at=o.paid_at + period_ms(db, o.ref_id), order_id=o.id))
     if o.kind == "product" and (p := db.get(M.Product, o.ref_id)) and p.stock is not None: p.stock = max(0, p.stock - 1)
+    from .routes_advertisers import on_topup_paid
+    if on_topup_paid(db, o):  # prepaid ad wallet: revenue is booked when spent, not at top-up
+        audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} ad wallet"); return o
     from . import ledger  # authoritative creator/platform ledger; commission from versioned rules (falls back to feePercent)
     sp = ledger.record_paid_order(db, o)
     if sp and o.creator_id and o.kind != "subscription": o.fee = sp["commission"]
@@ -182,6 +185,10 @@ async def wh_cashfree(req: Request, x_webhook_signature: str | None = Header(def
     o = mark_paid(db, cashfree.paid_reference(ev), "cashfree"); db.commit()
     return {"ok": True, "order": o.id if o else None, "status": o.status if o else None}
 
+def ad_revenue(db: Session) -> int:
+    from . import ledger as L
+    return int(db.scalar(select(func.coalesce(func.sum(L.LedgerEntry.net), 0)).where(L.LedgerEntry.account == "platform", L.LedgerEntry.note.startswith("campaign "))) or 0)
+
 # ---------- admin ----------
 @router.get("/admin/money/settings")
 def get_settings(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return settings(db)
@@ -263,14 +270,14 @@ def income(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     import datetime as dt
     for o in paid:
         d = dt.datetime.fromtimestamp((o.paid_at or o.at) / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
-        x = by_day.setdefault(d, {"day": d, "fees": 0, "subs": 0, "store": 0, "tips": 0, "orders": 0})
+        x = by_day.setdefault(d, {"day": d, "fees": 0, "subs": 0, "store": 0, "tips": 0, "adTopups": 0, "orders": 0})
         x["fees"] += o.fee; x["orders"] += 1
-        x[{"subscription": "subs", "product": "store", "tip": "tips"}[o.kind]] += o.amount
+        x[{"subscription": "subs", "product": "store", "tip": "tips", "ad_topup": "adTopups"}.get(o.kind, "store")] += o.amount
     tot = {"fees": sum(o.fee for o in paid), "subs": sum(o.amount for o in paid if o.kind == "subscription"),
-           "store": sum(o.amount for o in paid if o.kind == "product"), "tips": sum(o.amount for o in paid if o.kind == "tip"), "ads": 0}
+           "store": sum(o.amount for o in paid if o.kind == "product"), "tips": sum(o.amount for o in paid if o.kind == "tip"), "ads": ad_revenue(db)}
     tot["platform"] = tot["fees"] + tot["subs"] + tot["ads"]
     return {"currency": "INR", "paidOrders": len(paid), "totals": tot, "byDay": list(by_day.values()),
             "pending": db.scalar(select(func.count()).select_from(M.Order).where(M.Order.status == "created")) or 0,
             "activeSubscriptions": db.scalar(select(func.count()).select_from(M.Subscription).where(M.Subscription.status == "active")) or 0,
             "adImpressions": db.scalar(select(func.coalesce(func.sum(M.Ad.impressions), 0))) or 0,
-            "note": "Counts only orders confirmed by a signature-verified provider webhook. Ads have no paid booking flow yet, so ad income is 0."}
+            "note": "Counts only orders confirmed by a signature-verified provider webhook. Ads = campaign spend recognised in the ledger (prepaid top-ups are not income until spent)."}

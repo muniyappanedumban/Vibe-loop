@@ -14,7 +14,7 @@ from . import config_resolver as R
 router = APIRouter()
 from .perms import perm
 STAFF = perm("marketing")  # promos/Boosts are marketing; finance keeps read via marketing.read
-PLACEMENTS = ("home_banner", "feed", "chat_list", "splash", "explore")
+PLACEMENTS = ("home_banner", "feed", "splash", "explore")  # never in Hush (chat_list removed: no ads/promos in private chat)
 KINDS = ("banner", "card", "video", "image", "link", "post")
 LABEL = "From VibeLoop"
 
@@ -27,6 +27,7 @@ def zones_for(db: Session, country: str, state: str) -> set[str]:
 
 def matches(p: M.Promo, country: str, state: str, zones: set[str], now: int, placement: str | None) -> bool:
     if not p.active or (p.start_at and p.start_at > now) or (p.end_at and p.end_at < now): return False
+    if not set(p.placement or []) & set(PLACEMENTS): return False  # e.g. legacy rows placed only in chat_list
     if placement and placement not in (p.placement or []): return False
     t = p.target or {}
     if t.get("global"): return True
@@ -50,6 +51,7 @@ def select_promos(db: Session, country: str, state: str, placement: str | None) 
 def promos(placement: str | None = None, country: str | None = None, state: str | None = None, authorization: str = Header(default=""),
            x_country: str | None = Header(default=None), db: Session = Depends(get_db)):
     from .routes_config import optional_user
+    if placement == "chat_list": return []  # older app builds still ask; Hush never shows promos
     if placement and placement not in PLACEMENTS: raise HTTPException(400, f"placement must be one of {', '.join(PLACEMENTS)}")
     u = optional_user(db, authorization)
     c = ((u.profile or {}).get("country") if u else None) or country or x_country or ("IN" if u else "")
