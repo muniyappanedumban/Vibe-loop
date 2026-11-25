@@ -1,9 +1,15 @@
 // Multi-photo carousel (post card + detail), Post detail, and the Scheduled posts screen.
 import React, { useCallback, useEffect, useState } from 'react';
+import { Image } from 'react-native';
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator, NativeSyntheticEvent, NativeScrollEvent, useWindowDimensions } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast } from '../components/UI';
+import { MediaTray } from '../components/MediaTray';
+import { LocationPicker, PickedPlace } from '../components/LocationPicker';
+import { useMediaTray, fromApiEdit } from '../lib/media';
+import { useFeature, useLimit, useDefaults } from '../lib/config';
 import { Media } from '../components/Lens';
+import { EditedMedia } from '../components/EditedMedia';
 import { VideoClip } from '../components/VideoClip';
 import { call } from '../lib/api';
 import { useSocial, Post } from '../store/useSocial';
@@ -13,7 +19,7 @@ import { PostCard } from './Social';
 export type MediaItem = { url: string; kind: 'image' | 'video' };
 
 /** Swipeable carousel with page dots. Order = the order the author picked. */
-export function Carousel({ items, h = 340, lens, place, hue = 200, edit }: { items: MediaItem[]; h?: number; lens?: string | null; place?: string | null; hue?: number; edit?: any }) {
+export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos }: { items: MediaItem[]; h?: number; lens?: string | null; place?: string | null; hue?: number; edit?: any; photos?: (any | null)[] | null }) {
   const [w, setW] = useState(0); const [idx, setIdx] = useState(0); const win = useWindowDimensions();
   const width = w || win.width - 40;
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => { const i = Math.round(e.nativeEvent.contentOffset.x / width); if (i !== idx) setIdx(i); };
@@ -23,6 +29,7 @@ export function Carousel({ items, h = 340, lens, place, hue = 200, edit }: { ite
         {items.map((m, i) => (
           <View key={m.url + i} style={{ width, height: h }}>
             {m.kind === 'video' ? <VideoClip uri={mediaUri(m.url)!} edit={i === 0 ? edit : undefined} lens={lens} city={place} h={h} />
+              : photos?.[i] ? <EditedMedia uri={mediaUri(m.url)!} edit={photos[i]} width={width} height={h} />  // Darkroom: per-photo size/crop/filter
               : <Media uri={mediaUri(m.url)} hue={hue} lens={lens} city={place?.split(',').pop()?.trim()} h={h} />}
           </View>))}
       </ScrollView>
@@ -49,6 +56,60 @@ export function PostDetail({ navigation, route }: any) {
           <PostCard p={p} navigation={navigation} />
         </>) : null}
     </Screen>
+  );
+}
+
+/** V7: edit your own Drop after posting — caption, place, audience and the photos/videos themselves
+ *  (add more, edit size/crop/filter, reorder, replace = re-upload, delete). Saves with PATCH /posts/{id}. */
+export function EditPost({ navigation, route }: any) {
+  const id: string = route?.params?.id ?? ''; const { toast, show } = useToast();
+  const [p, setP] = useState<Post | null>(null); const [text, setText] = useState(''); const [place, setPlace] = useState(''); const [audience, setAudience] = useState<'public' | 'circle' | 'quiet'>('public');
+  const [locOpen, setLocOpen] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const maxPhotos = useLimit('maxPhotosPerPost', 10); const vidMax = useLimit('postVideoMaxSec', 60); const tray = useMediaTray(maxPhotos);
+  const darkroomOn = useFeature('darkroom'); const glow = useDefaults()?.glow;
+  useEffect(() => {
+    call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(async x => {
+      setP(x); setText(x.text); setPlace(x.place ?? ''); setAudience((x.audience as any) ?? 'public');
+      const list = x.media?.length ? x.media : x.mediaUrl ? [{ url: x.mediaUrl, kind: (x.mediaKind === 'video' ? 'video' : 'image') as 'image' | 'video' }] : [];
+      const sized = await Promise.all(list.map(m => new Promise<{ w?: number; h?: number }>(res => m.kind === 'image' ? Image.getSize(mediaUri(m.url)!, (w, h) => res({ w, h }), () => res({})) : res({}))));
+      tray.addRemote(list.map((m, i) => ({ url: m.url, uri: mediaUri(m.url)!, kind: m.kind, width: sized[i].w, height: sized[i].h, edit: fromApiEdit(x.canvas?.photos?.[i]) })));
+    }).catch(e => setErr(e.message ?? 'Could not load this post'));
+  }, [id]);
+  const hasMedia = p && (p.kind === 'photo' || p.kind === 'carousel' || p.kind === 'motion');
+  const save = async () => {
+    if (!text.trim()) return show('Write a caption first', 'err');
+    if (hasMedia && !tray.items.length) return show('Keep at least one photo or video — or delete the post', 'err');
+    setBusy(true);
+    try {
+      const body: any = { text: text.trim(), place: place || null, audience };
+      if (hasMedia) { const urls = await tray.uploadAll(); body.media = urls.map(url => ({ url })); if (darkroomOn) body.photos = tray.apiEdits() ?? []; }
+      const np = await call<Post>('PATCH', `/posts/${p!.id}`, body);
+      useSocial.setState(s => ({ posts: s.posts.map(x => (x.id === np.id ? { ...x, ...np, by: x.by } : x)) }));
+      show('Post updated'); setTimeout(() => navigation.goBack(), 600);
+    } catch (e: any) { show(e.message ?? 'Could not save', 'err'); } finally { setBusy(false); }
+  };
+  return (
+    <View style={{ flex: 1 }}>
+      <Screen>
+        <Header title="Edit post" sub="Changes show everywhere your Drop appears" />
+        {err ? <Card><Text style={T.body}>{err}</Text></Card> : !p ? <ActivityIndicator style={{ marginTop: 40 }} color={C.violet} /> : (<>
+          {hasMedia ? <Card style={{ marginBottom: 12 }}>
+            <Text style={[T.h3, { marginBottom: 8 }]}>Photos & videos</Text>
+            <MediaTray tray={tray} maxVideoSec={vidMax} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />
+            {busy ? <Text style={[T.small, { marginTop: 6 }]}>Uploading {Math.round(tray.progress * 100)}%…</Text> : null}
+          </Card> : null}
+          <Field label="Caption" value={text} onChangeText={setText} multiline maxLength={2200} />
+          <Card style={{ marginTop: 4 }}>
+            <Row icon="pin" title={place || 'Add location'} sub={place ? 'Tap to change or remove' : 'Optional'} onPress={() => setLocOpen(true)} />
+          </Card>
+          <Text style={[T.tiny, { marginTop: S.lg, marginBottom: 8 }]}>WHO CAN SEE IT</Text>
+          <Segmented options={[{ key: 'public', label: 'Everyone' }, { key: 'circle', label: 'Circle' }, { key: 'quiet', label: 'Only me' }]} value={audience} onChange={setAudience} />
+          <Btn title={busy ? 'Saving…' : 'Save changes'} icon="check" disabled={busy} onPress={save} style={{ marginTop: S.xl }} />
+          <LocationPicker visible={locOpen} onClose={() => setLocOpen(false)} current={place ? { place, lat: null, lng: null, approximate: true } : null} onPick={(x: PickedPlace | null) => setPlace(x?.place ?? '')} />
+        </>)}
+      </Screen>
+      {toast}
+    </View>
   );
 }
 
@@ -80,7 +141,7 @@ export function Scheduled({ navigation }: any) {
          <Btn small title="New Drop" icon="plus" onPress={() => navigation.navigate('NewPost')} style={{ marginTop: 12 }} /></Card> :
        items.map(p => (
         <Card key={p.id} style={{ marginBottom: S.md }}>
-          {p.media && p.media.length ? <View style={{ borderRadius: 16, overflow: 'hidden', marginBottom: 10 }}><Carousel items={p.media} h={180} lens={p.lens} hue={p.hue} /></View> : null}
+          {p.media && p.media.length ? <View style={{ borderRadius: 16, overflow: 'hidden', marginBottom: 10 }}><Carousel items={p.media} h={180} lens={p.lens} hue={p.hue} photos={(p as any).canvas?.photos} /></View> : null}
           <Text style={{ fontWeight: '700' }} numberOfLines={2}>{p.text}</Text>
           <Text style={[T.small, { marginTop: 4 }]}>Goes live {fmt(p.publishAt!)}{p.media && p.media.length > 1 ? ` · ${p.media.length} photos` : ''}</Text>
           {editing === p.id ? (

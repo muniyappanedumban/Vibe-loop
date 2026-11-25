@@ -1,7 +1,7 @@
 // Small Gen-Z features: Comments (paged, like, delete), Love Trail, Save Stack collections, Mood Drop, Share sheet.
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Share, FlatList, Image } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import { ReactionSheet } from '../components/ReactionSheet';
 import { useFeature } from '../lib/config';
@@ -36,9 +36,8 @@ export function Comments({ route }: any) {
   };
   const pickPhoto = async () => {
     try {
-      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync(); if (!perm.granted) return show('Photo access is off — enable it in Settings', 'err');
-      const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 }); const a = !r.canceled ? r.assets[0] : null; if (!a) return;
-      setBusyPhoto(true); const up = await uploadMedia(a.uri, a.mimeType ?? 'image/jpeg', 'reply.jpg'); await sendRich({ mediaUrl: up.url });
+      const a = await pickMedia('gallery', 'images'); if (!a) return;
+      setBusyPhoto(true); const up = await uploadMedia(a.uri, a.mime, a.name); await sendRich({ mediaUrl: up.url });
     } catch (e: any) { show(e.message, 'err'); } finally { setBusyPhoto(false); }
   };
   const send = async (text: string) => {

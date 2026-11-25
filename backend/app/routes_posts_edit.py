@@ -1,0 +1,59 @@
+"""Edit your own Drop after posting (V7: edit/delete own posts, re-upload media).
+
+  PATCH /posts/{pid}  {text?, place?, audience?, media?: [{url}], photos?: [...]}
+    - media replaces the ordered photo/video list (add, remove, replace, reorder). Own uploads only, same limits as a
+      new post. The first item becomes the cover; 2+ items make it a carousel.
+    - photos (optional) are the per-item Darkroom edits for the new list. When the list changes without new edits,
+      edits are kept for items that stayed (matched by URL) and dropped for the rest.
+    - A video edit (trim/speed) only survives when the first item is unchanged.
+  Thoughts and audio posts can change text/place/audience but not media."""
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .security import current_user
+from .routes_schedule import check_media_list
+
+router = APIRouter()
+
+class MediaRef(BaseModel): url: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$")
+class PostPatch(BaseModel):
+    text: str | None = Field(default=None, min_length=1, max_length=2200)
+    place: str | None = Field(default=None, max_length=120)
+    audience: Literal["public", "circle", "quiet"] | None = None
+    media: list[MediaRef] | None = Field(default=None, min_length=1, max_length=20)
+    photos: list[dict | None] | None = Field(default=None, max_length=20)
+
+
+@router.patch("/posts/{pid}")
+def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .serial import post_json
+    from .user_app import setting
+    from .security import audit
+    p = db.get(M.Post, pid[:40])
+    if not p or p.author_id != u.id or p.hidden: raise HTTPException(404, "Post not found")
+    if b.text is not None: p.text = b.text.strip()
+    if "place" in b.model_fields_set: p.place = (b.place or "").strip() or None
+    if b.audience: p.audience = b.audience
+    if b.media is not None:
+        if p.kind not in ("photo", "carousel", "motion"): raise HTTPException(400, "This post type has no photos or videos")
+        urls = [m.url for m in b.media]
+        old = [m["url"] for m in (p.media or ([{"url": p.media_url}] if p.media_url else []))]
+        media = check_media_list(db, u, urls, setting(db, "limits.maxPhotosPerPost", u), setting(db, "limits.postVideoMaxSec", u)) or []
+        if old[:1] != urls[:1]: p.edit = None  # trim/speed belonged to the old first video
+        p.media, p.media_url, p.media_kind, p.slides = media, media[0]["url"], media[0]["kind"], (len(media) if len(media) > 1 else None)
+        if p.kind != "motion": p.kind = "carousel" if len(media) > 1 else "photo"
+        cv = dict(p.canvas or {}); prev = cv.get("photos") or []
+        kept = [prev[old.index(url)] if url in old and old.index(url) < len(prev) else None for url in urls]
+        if any(kept): cv["photos"] = kept
+        else: cv.pop("photos", None)
+        p.canvas = cv or None
+    if b.photos is not None:
+        from .routes_signature import CanvasIn, _darkroom
+        n = len(p.media or []) or 1
+        if len(b.photos) > n: raise HTTPException(400, "More edits than photos")
+        cv = dict(p.canvas or {}); cv.update(_darkroom(db, u, CanvasIn(photos=b.photos), cv)); p.canvas = cv or None
+    audit(db, u.handle, "post.edit", p.id); db.commit()
+    return post_json(db, p, u)

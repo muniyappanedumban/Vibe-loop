@@ -1,12 +1,14 @@
 // Creation Studio — posts & quick stories with real photos, Vibe Lenses, location, tags, collab, sound tag and audience.
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, Linking, Platform } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
-import * as Location from 'expo-location';
+import { View, Text, Pressable, ScrollView, StyleSheet, Platform } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, NotReady, useToast, Tag } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { LENSES, Media } from '../components/Lens';
+import { MediaTray } from '../components/MediaTray';
+import { EditedMedia } from '../components/EditedMedia';
+import { LocationPicker, MapPreview, PickedPlace } from '../components/LocationPicker';
+import { useMediaTray, toApiEdit, rotatedAr, isNoEdit } from '../lib/media';
 import { VideoClip, VideoEdit, Caption } from '../components/VideoClip';
 import { useSocial } from '../store/useSocial';
 import { call, online, useSession } from '../lib/api';
@@ -35,16 +37,22 @@ export function NewPost({ navigation, route }: any) {
   const so = useSocial(); const isOnline = online();
   const [mode, setMode] = useState<'post' | 'thought' | 'story'>(route?.params?.mode ?? 'post');
   const [text, setText] = useState(''); const [lens, setLens] = useState<string>('none'); const [hue, setHue] = useState(280); const [bg, setBg] = useState(BGS[0]);
-  const [local, setLocal] = useState<{ uri: string; mime?: string; kind: 'image' | 'video'; duration?: number } | null>(null);
   const [vEdit, setVEdit] = useState<VideoEdit>({ trimStart: 0, trimEnd: 0, speed: 1, captions: [] }); const [capText, setCapText] = useState(''); const [capAlign, setCapAlign] = useState<Caption['align']>('center'); const [capStyle, setCapStyle] = useState<Caption['style']>('pop'); const [capAt, setCapAt] = useState(0); const [mood, setMood] = useState('Happy');
-  const [place, setPlace] = useState(''); const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null); const [locBusy, setLocBusy] = useState(false);
+  const [place, setPlace] = useState(''); const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null); const [locOpen, setLocOpen] = useState(false);
   const [collab, setCollab] = useState(''); const [sound, setSound] = useState<string | null>(null); const [audience, setAudience] = useState<'public' | 'circle' | 'quiet'>('public');
   const [hours, setHours] = useState(24); const [pollQ, setPollQ] = useState(''); const [pollO, setPollO] = useState(''); const [toChat, setToChat] = useState(false); const [busy, setBusy] = useState(false); const [prog, setProg] = useState<number | null>(null);
-  const [extra, setExtra] = useState<{ uri: string; mime?: string; kind: 'image' | 'video' }[]>([]); const [schedAt, setSchedAt] = useState<number | null>(null);
+  const [schedAt, setSchedAt] = useState<number | null>(null);
   const chainOf: string | undefined = route?.params?.chainOf; const chainsOn = useFeature('blinkChains'); const [chainOpen, setChainOpen] = useState(false);
   const canvasOn = useFeature('canvasPosts'); const [capOn, setCapOn] = useState(false); const [canvasCap, setCanvasCap] = useState(''); const [capColor, setCapColor] = useState('#FFFFFF');
   const [canvasAudio, setCanvasAudio] = useState<{ uri: string; name: string; mime: string } | null>(null);
   const maxPhotos = useLimit('maxPhotosPerPost', 10); const schedMax = useLimit('scheduleMaxDays', 30);
+  // V7 media: one tray for every Drop/Blink — multi-select photo+video, camera, per-item edit (size/crop/filter/light),
+  // reorder, replace, remove, upload progress + retry. A Drop holds up to maxPhotos; each Blink item becomes its own Blink.
+  const tray = useMediaTray(mode === 'thought' ? 0 : mode === 'story' ? 10 : maxPhotos); const darkroomOn = useFeature('darkroom');
+  const first = tray.items[0];
+  const local = first ? { uri: first.file.uri, mime: first.file.mime, kind: first.file.kind, duration: first.file.durationSec ?? 0 } : null;
+  const extra = tray.items.slice(1).map(x => ({ uri: x.file.uri, mime: x.file.mime, kind: x.file.kind }));
+  useEffect(() => { const d = first?.file.durationSec ?? 0; setVEdit({ trimStart: 0, trimEnd: d, speed: 1, captions: [] }); }, [first?.id]);
   const { toast, show } = useToast();
   // Draftbox: autosave to the server so the draft follows you to another device (features.drafts). Media stays local.
   const restore = (b: any) => { if (b.mode) setMode(b.mode); setText(b.text ?? ''); setLens(b.lens ?? 'none'); if (b.hue != null) setHue(b.hue); if (b.bg) setBg(b.bg); setPlace(b.place ?? '');
@@ -59,24 +67,10 @@ export function NewPost({ navigation, route }: any) {
   const hourOpts = [1, 6, 12, 24].filter(h => h <= blinkMax); const hoursOk = hourOpts.includes(hours) ? hours : (hourOpts[hourOpts.length - 1] ?? 1);
   const tags = useMemo(() => Array.from(new Set((text.match(/[#@][\w.]{2,30}/g) ?? []).map(t => t.toLowerCase()))).filter(t => (t.startsWith('#') ? hashOn : mentOn)), [text, hashOn, mentOn]);
 
-  const pick = async (camera: boolean, video = false) => {
-    try {
-      const perm = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) return show(camera ? 'Camera permission is off — enable it in Settings' : 'Photo access is off — enable it in Settings', 'err');
-      const r = camera ? await ImagePicker.launchCameraAsync(video ? { mediaTypes: ['videos'], videoMaxDuration: vidMax, quality: 0.8 } : { quality: 0.8, allowsEditing: true }) : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], quality: 0.8, videoMaxDuration: vidMax, allowsMultipleSelection: mode === 'post' && isOnline, selectionLimit: maxPhotos, orderedSelection: true });
-      const a = !r.canceled ? r.assets[0] : null;
-      if (a) { const isVid = a.type === 'video'; const dur = a.duration ? a.duration / 1000 : 0; setLocal({ uri: a.uri, mime: a.mimeType ?? (isVid ? 'video/mp4' : 'image/jpeg'), kind: isVid ? 'video' : 'image', duration: dur }); setVEdit({ trimStart: 0, trimEnd: dur, speed: 1, captions: [] });
-        setExtra(!camera && mode === 'post' ? r.assets!.slice(1, maxPhotos).map(x => ({ uri: x.uri, mime: x.mimeType ?? (x.type === 'video' ? 'video/mp4' : 'image/jpeg'), kind: x.type === 'video' ? 'video' as const : 'image' as const })) : []); }
-    } catch (e: any) { show(e.message ?? 'Could not open the picker', 'err'); }
-  };
-  const locate = async () => {
-    setLocBusy(true);
-    try {
-      const p = await Location.requestForegroundPermissionsAsync(); if (!p.granted) { show('Location is off — your post stays untagged', 'err'); return; }
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }); const c = { lat: +pos.coords.latitude.toFixed(4), lng: +pos.coords.longitude.toFixed(4) }; setCoords(c);
-      try { const g = await Location.reverseGeocodeAsync({ latitude: c.lat, longitude: c.lng }); const a = g[0]; setPlace([a?.district || a?.name, a?.city || a?.subregion].filter(Boolean).join(', ') || `${c.lat}, ${c.lng}`); }
-      catch { setPlace(`${c.lat}, ${c.lng}`); }
-    } catch (e: any) { show(e.message ?? 'Could not get location', 'err'); } finally { setLocBusy(false); }
+  // Darkroom: per-item edits are saved on the Drop after it exists (a failure never loses the Drop).
+  const applyEdits = async (p: any) => {
+    const photos = darkroomOn ? tray.apiEdits() : null; if (!photos) return p;
+    try { return await call<any>('PUT', `/posts/${p.id}/canvas`, { photos }); } catch (e: any) { show(`Posted, but the photo edits failed: ${e.message}`, 'err'); return p; }
   };
   // Canvas post: after the Drop exists, add its layers (audio track + styled caption). A failed layer never loses the Drop.
   const applyCanvas = async (p: any) => {
@@ -96,9 +90,14 @@ export function NewPost({ navigation, route }: any) {
     const fileOf = () => (local ? { uri: local.uri, name: local.kind === 'video' ? (local.mime?.includes('quicktime') ? 'clip.mov' : local.mime?.includes('webm') ? 'clip.webm' : 'clip.mp4') : (local.mime?.includes('png') ? 'photo.png' : 'photo.jpg'), mime: local.mime ?? (local.kind === 'video' ? 'video/mp4' : 'image/jpeg'), size: 0 } : undefined);
     try {
       let mediaUrl: string | null = null;
-      try { if (local && isOnline) mediaUrl = await upload(local.uri, local.mime ?? (local.kind === 'video' ? 'video/mp4' : 'image/jpeg'), p => setProg(p)); }
+      let urls: string[] = [];
+      try { if (local && isOnline) { urls = await tray.uploadAll(); mediaUrl = urls[0] ?? null; } }
       catch (e: any) { if (!/Failed to fetch|Network|offline/i.test(e.message ?? '')) throw e; mediaUrl = null; (e as any).offline = true; throw Object.assign(new Error('offline'), { offline: true }); }
       if (mode === 'story') {
+        // several items → one Blink each, in tray order (the first carries the chain settings)
+        if (isOnline && urls.length > 1) {
+          for (let i = 1; i < urls.length; i++) { const sp = await call<any>('POST', '/sparks', { id: uid('s'), text: text.trim(), hue, lens: lens === 'none' ? null : lens, mediaUrl: urls[i], place: place || null, hours: hoursOk, close: audience === 'circle', ...(chainOf ? { chainOf } : {}) }); useSocial.setState(s => ({ sparks: [sp, ...s.sparks] })); }
+        }
         const spBody: any = { id: uid('s'), text: text.trim(), hue, lens: lens === 'none' ? null : lens, mediaUrl, place: place || null, hours: hoursOk, close: audience === 'circle', ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) };
         if (isOnline) { try { const sp = await call<any>('POST', '/sparks', spBody); useSocial.setState(s => ({ sparks: [sp, ...s.sparks] })); } catch (e: any) { if (!isNetworkError(e)) throw e; enqueue({ id: spBody.id, kind: 'spark', path: '/sparks', body: spBody, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Blink · ${spBody.text.slice(0, 30)}` }); show('Saved offline — your Blink goes live when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
         else useSocial.setState(s => ({ sparks: [{ id: uid('s'), by: 'me', hue, text: text.trim(), at: Date.now(), lens, mediaUrl: local?.uri ?? null, place, close: audience === 'circle', expiresAt: Date.now() + hoursOk * 3600_000 }, ...s.sparks] }));
@@ -106,10 +105,10 @@ export function NewPost({ navigation, route }: any) {
       }
       const body: any = { id: uid('p'), kind: mode === 'thought' ? 'thought' : 'photo', text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, bg: mode === 'thought' ? bg : undefined,
         mediaUrl: mediaUrl ?? undefined, lens: lens === 'none' ? undefined : lens, lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: sound && sound !== 'No sound' ? sound : undefined, audience, mediaKind: local?.kind, edit: local?.kind === 'video' ? vEdit : undefined, poll: pollQ.trim() && pollO.split(',').filter(x => x.trim()).length >= 2 ? { q: pollQ.trim(), options: pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4) } : undefined };
-      if (multi && mediaUrl) { const urls = [mediaUrl]; for (let i = 0; i < extra.length; i++) { const x = extra[i]; urls.push(await upload(x.uri, x.mime ?? (x.kind === 'video' ? 'video/mp4' : 'image/jpeg'), pr => setProg((i + 1 + pr) / (extra.length + 1)))); } body.media = urls.map(url => ({ url })); }
+      if (multi && urls.length > 1) body.media = urls.map(url => ({ url }));
       if (sched) body.publishAt = schedAt;
-      if (sched && isOnline) { await call<any>('POST', '/posts', body); draft.discard(); show(`Scheduled for ${fmt(schedAt!)}`); setTimeout(() => navigation.replace('Scheduled'), 700); return; }
-      if (isOnline) { try { let p = await call<any>('POST', '/posts', body); p = await applyCanvas(p); useSocial.setState(s => ({ posts: [p, ...s.posts] })); } catch (e: any) { if (!isNetworkError(e)) throw e; enqueue({ id: body.id, kind: 'post', path: '/posts', body, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Drop · ${body.text.slice(0, 30)}` }); show('Saved offline — your Drop posts when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
+      if (sched && isOnline) { await applyEdits(await call<any>('POST', '/posts', body)); draft.discard(); show(`Scheduled for ${fmt(schedAt!)}`); setTimeout(() => navigation.replace('Scheduled'), 700); return; }
+      if (isOnline) { try { let p = await call<any>('POST', '/posts', body); p = await applyCanvas(p); p = await applyEdits(p); useSocial.setState(s => ({ posts: [p, ...s.posts] })); } catch (e: any) { if (!isNetworkError(e)) throw e; enqueue({ id: body.id, kind: 'post', path: '/posts', body, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Drop · ${body.text.slice(0, 30)}` }); show('Saved offline — your Drop posts when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
       else useSocial.setState(s => ({ posts: [{ ...body, mediaUrl: local?.uri ?? null, by: 'me', at: Date.now(), reactions: { heart: 0, fire: 0, laugh: 0, touch: 0, clap: 0, boom: 0 }, comments: [], shares: 0, views: 0, mine: true }, ...s.posts] }));
       draft.discard(); show(audience === 'quiet' ? 'Saved as a Quiet Share' : 'Posted');
       setTimeout(() => (toChat && isOnline ? navigation.replace('ShareToChat', { type: 'post', id: body.id, title: body.text }) : navigation.navigate('Main', { screen: 'Home' })), 700);
@@ -139,6 +138,7 @@ export function NewPost({ navigation, route }: any) {
             <View style={[s.thought, { backgroundColor: bg }]}><Text style={s.thoughtT}>{text || 'Your thought appears here…'}</Text></View>
           ) : (
             local?.kind === 'video' ? <View style={{ borderRadius: 26, overflow: 'hidden' }}><VideoClip uri={local.uri} edit={vEdit} lens={lens} city={place.split(',').pop()?.trim()} h={mode === 'story' ? 420 : 380} /></View> :
+            local && first && !isNoEdit(first.edit) ? <EditedMedia uri={local.uri} edit={toApiEdit(first.edit, first.file.width, first.file.height)} radius={26} /> :
             <Media uri={local?.uri} hue={hue} lens={lens} city={place.split(',').pop()?.trim()} h={mode === 'story' ? 420 : 330} radius={26}>
               {mode === 'story' && text ? <Text style={s.storyText}>{text}</Text> : null}
               {!local ? <Pressable onPress={() => setHue((hue + 47) % 360)} style={s.coverBtn} accessibilityLabel="Change cover colour"><Text style={{ color: '#fff', fontWeight: '700' }}>Generated cover · tap to change</Text></Pressable> : null}
@@ -147,19 +147,10 @@ export function NewPost({ navigation, route }: any) {
         </View>
 
         {mode !== 'thought' ? (<>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-            <Btn small kind="ink" icon="image" title="Gallery" onPress={() => pick(false)} style={{ flex: 1 }} />
-            <Btn small kind="ink" icon="camera" title="Photo" onPress={() => pick(true)} style={{ flex: 1 }} />
-            <Btn small kind="ink" icon="film" title="Record" onPress={() => pick(true, true)} style={{ flex: 1 }} />
-            {local ? <Btn small kind="ghost" icon="close" title="Remove" onPress={() => { setLocal(null); setExtra([]); }} /> : null}
-          </View>
-          {extra.length ? <View style={{ marginTop: 10 }}>
-            <Text style={T.small}>{extra.length + 1} of max {maxPhotos} · swipe order = pick order</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginTop: 6 }}>
-              {extra.map((x, i) => <Pressable key={x.uri + i} onPress={() => setExtra(e => e.filter((_, j) => j !== i))} accessibilityLabel={`Remove photo ${i + 2}`}><View style={{ width: 64, height: 64, borderRadius: 12, overflow: 'hidden' }}><Media uri={x.uri} hue={hue} lens="none" h={64} radius={12} /></View><Text style={[T.small, { textAlign: 'center' }]}>{i + 2} ✕</Text></Pressable>)}
-            </ScrollView>
-          </View> : null}
-          <View>
+          <View style={{ marginTop: 12 }}>
+            <MediaTray tray={tray} maxVideoSec={vidMax} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />
+            {mode === 'story' && tray.items.length > 1 ? <Text style={[T.small, { marginTop: 4 }]}>{tray.items.length} items → {tray.items.length} Blinks, posted in this order</Text> : null}
+            {busy && prog == null && tray.items.length ? <Text style={[T.small, { marginTop: 4 }]}>Uploading {Math.round(tray.progress * 100)}%…</Text> : null}
           </View>
           {!isOnline && local ? <Text style={[T.small, { marginTop: 6 }]}>Offline demo: the photo stays on this device and isn't uploaded.</Text> : null}
           {local?.kind === 'video' ? (
@@ -203,9 +194,10 @@ export function NewPost({ navigation, route }: any) {
         {tags.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: -4, marginBottom: 10 }}>{tags.map(t => <Tag key={t} label={t} color={t.startsWith('@') ? C.pink : C.violet} bg={t.startsWith('@') ? C.pinkSoft : C.violetSoft} />)}</View> : null}
 
         <Card>
-          <Row icon="pin" title={place ? place : 'Add location'} sub={coords ? `${coords.lat}, ${coords.lng} · only the place name is shown publicly` : 'Uses your location only when you tap'} right={<Btn small kind="ghost" title={locBusy ? '…' : place ? 'Update' : 'Locate'} onPress={locate} />} />
-          {coords ? <Row icon="globe" title="Open in maps" sub="Opens your maps app" onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`)} /> : null}
-          <Field placeholder="…or type a place (e.g. RS Puram, Coimbatore)" value={place} onChangeText={t => { setPlace(t); setCoords(null); }} />
+          <Row icon="pin" title={place || 'Add location'} sub={place ? 'Tap to change' : 'Optional: search or use your area'} onPress={() => setLocOpen(true)} />
+          {place ? <MapPreview lat={coords?.lat ?? null} lng={coords?.lng ?? null} name={place} h={120} /> : null}
+          <LocationPicker visible={locOpen} onClose={() => setLocOpen(false)} current={place ? { place, lat: coords?.lat ?? null, lng: coords?.lng ?? null, approximate: true } : null}
+            onPick={(p: PickedPlace | null) => { setPlace(p?.place ?? ''); setCoords(p && p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : null); }} />
           {mode !== 'story' ? (<>
             <Text style={[T.tiny, { marginBottom: 8 }]}>MOOD TAG</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>{MOODS.map(m => <Chip key={m} label={m} active={mood === m} onPress={() => setMood(m)} />)}</View>

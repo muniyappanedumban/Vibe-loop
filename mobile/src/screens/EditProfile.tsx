@@ -1,7 +1,7 @@
 // Profile editor — Two Faces: separate Glow (social) and Hush (chat) photos; bio, pronouns, links, region, last seen.
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Image, StyleSheet } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+import { pickMedia } from '../lib/media';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Row, Toggle, Chip, Avatar, useToast } from '../components/UI';
 import { call, online, useSession } from '../lib/api';
@@ -20,10 +20,9 @@ export function EditProfile({ navigation, route }: any) {
   useEffect(() => { if (p) setF({ name: p.name, social_bio: p.social_bio, chat_bio: p.chat_bio, pronouns: p.pronouns ?? '', links: (p.links ?? []).join(' '), state: p.state ?? '', last_seen_visible: p.last_seen_visible !== false, avatar_social: p.avatar_social, avatar_chat: p.avatar_chat, cover: p.cover }); }, [p]);
   if (!online()) return <Screen><Header title="Edit profile" /><Text style={T.small}>Sign in to edit your profile.</Text></Screen>;
   const pick = async (field: 'avatar_social' | 'avatar_chat' | 'cover') => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync(); if (!perm.granted) return show('Photo access is off', 'err');
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: field === 'cover' ? [3, 1] : [1, 1], quality: 0.85 });
-    if (r.canceled) return; setBusy(true);
-    try { const url = await uploadImage(r.assets[0].uri, r.assets[0].mimeType ?? 'image/jpeg'); setF((x: any) => ({ ...x, [field]: url })); show('Photo ready — tap Save'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+    let f0; try { f0 = await pickMedia('gallery', 'images', { aspect: field === 'cover' ? [3, 1] : [1, 1] }); } catch (e: any) { return show(e.message, 'err'); }
+    if (!f0) return; setBusy(true);
+    try { const url = await uploadImage(f0.uri, f0.mime); setF((x: any) => ({ ...x, [field]: url })); show('Photo ready — tap Save'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   const save = async () => {
     setBusy(true);
