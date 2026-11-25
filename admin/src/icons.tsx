@@ -57,6 +57,7 @@ const P: Record<string, string> = {
   refunds: 'M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   recon: 'M4 7h11M4 12h7M4 17h5M14 15l3 3 5-6',
   analytics: 'M3 20h18M6 16v-4M10.5 16V8M15 16v-6M19.5 16V5',
+  bi: 'M4 20V9M9 20V4M14 20v-7M19 20v-11M3 20h18M4 9l5-5 5 9 5-11',
   copyright: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15 9.5a4 4 0 1 0 0 5',
   stickers: 'M5 4h14v9l-7 7H5zM12 20v-7h7M9 9h.01M14 9h.01',
   render: 'M4 5h16v14H4zM10 9l5 3-5 3zM4 9h2M4 15h2M18 9h2M18 15h2',
