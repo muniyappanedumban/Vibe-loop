@@ -7,6 +7,7 @@ import { Icon, IconName } from '../components/Icon';
 import { C, PRISM } from '../theme/tokens';
 import { useConfig } from '../lib/config';
 import { NAV } from '../theme/applyTheme';
+import { FloatDock } from '../components/FloatDock';
 
 const ICONS: Record<string, { icon: IconName; label: string }> = {
   Home: { icon: 'home', label: 'Hub' }, Explore: { icon: 'compass', label: 'Drift' }, Create: { icon: 'plus', label: 'Make' },
@@ -16,17 +17,14 @@ const ICONS: Record<string, { icon: IconName; label: string }> = {
 export function TabBar({ state, navigation }: BottomTabBarProps) {
   const ins = useSafeAreaInsets(); const { width } = useWindowDimensions(); const compact = width < 380; const strings = useConfig(s => s.cfg.languages.strings); const cfgNav = useConfig(s => s.cfg.nav.social);
   if (NAV.social === 'dock') return (
-    <View style={[s.dock, { paddingBottom: Math.max(ins.bottom, 10) }]}>
-      {state.routes.map((r, i) => {
-        const focused = state.index === i; const base = ICONS[r.name] ?? { icon: 'home' as IconName, label: r.name }; const label = strings[`nav.${r.name}`] ?? cfgNav.find(x => x.key === r.name)?.label ?? base.label;
-        const go = () => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!focused && !e.defaultPrevented) navigation.navigate(r.name); };
-        return (
-          <Pressable key={r.key} onPress={go} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={label} style={s.dockItem}>
-            {r.name === 'Create' ? <LinearGradient colors={PRISM as any} style={s.dockOrb}><Icon name="plus" size={22} color="#fff" stroke={2.6} /></LinearGradient>
-              : <><Icon name={base.icon} size={22} color={focused ? C.violet : C.inkSoft} /><Text style={[s.dockLbl, focused && { color: C.violet }]}>{label}</Text>{focused ? <View style={s.dockDot} /> : null}</>}
-          </Pressable>);
-      })}
-    </View>
+    <FloatDock primary={C.violet} ink={C.ink} muted={C.inkSoft} canvas={C.bg} surface={C.surface} items={state.routes.map((r, i) => {
+      const focused = state.index === i; const base = ICONS[r.name] ?? { icon: 'home' as IconName, label: r.name };
+      const label = strings[`nav.${r.name}`] ?? cfgNav.find(x => x.key === r.name)?.label ?? base.label;
+      const go = () => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!focused && !e.defaultPrevented) navigation.navigate(r.name); };
+      return { key: r.key, label, focused, onPress: go, icon: (color: string, size: number) => r.name === 'Create' && !focused
+        ? <View style={{ width: size + 12, height: size + 12, borderRadius: 12, backgroundColor: C.violet, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={size - 4} color="#fff" stroke={2.4} duo={false} /></View>
+        : <Icon name={base.icon} size={size} color={color} duo={false} stroke={focused ? 2.2 : 1.9} /> };
+    })} />
   );
   return (
     <View pointerEvents="box-none" style={[s.wrap, compact && s.wrapC, { bottom: Math.max(ins.bottom, 14) }]}>
@@ -52,13 +50,13 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
 }
 const s = StyleSheet.create({
   dock: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8 },
-  dockItem: { flex: 1, alignItems: 'center', gap: 3 }, dockLbl: { fontSize: 11, fontWeight: '800', color: C.inkSoft }, dockDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: C.violet },
+  dockItem: { flex: 1, alignItems: 'center', gap: 3 }, dockLbl: { fontSize: 11, fontWeight: '700', color: C.inkSoft }, dockDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: C.violet },
   dockOrb: { width: 50, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   wrap: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: C.ink, borderRadius: 999, padding: 7, width: '100%', maxWidth: 420, shadowColor: '#120F24', shadowOpacity: 0.3, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 12 },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: C.ink, borderRadius: 999, padding: 7, width: '100%', maxWidth: 420, shadowColor: '#0E1838', shadowOpacity: 0.3, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 12 },
   item: { height: 50, minWidth: 50, borderRadius: 25, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 12 },
   itemOn: { backgroundColor: C.lime, paddingHorizontal: 16 },
-  lbl: { color: C.ink, fontWeight: '800', fontSize: 13, maxWidth: 72 },
+  lbl: { color: C.ink, fontWeight: '700', fontSize: 13, maxWidth: 72 },
   // Small phones (< 380dp wide, e.g. 320–360dp Androids): tighter pills so all five tabs fit inside the bar.
   wrapC: { left: 10, right: 10 }, itemC: { minWidth: 44, height: 46, paddingHorizontal: 10, gap: 5 }, itemOnC: { paddingHorizontal: 12 },
   lblC: { fontSize: 12, maxWidth: 56 }, orbWrapC: { marginTop: -22 }, orbC: { width: 56, height: 56, borderRadius: 28, borderWidth: 4 },

@@ -53,11 +53,11 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
       <Field placeholder="Search sounds or artists" value={q} onChangeText={v => { setQ(v); clearTimeout(t.current); t.current = setTimeout(() => load(v), 350); }} />
       {pick.pick ? (
         <Card style={{ marginTop: 10, backgroundColor: C.violetSoft }}>
-          <Text style={{ fontWeight: '800', color: C.ink }}>Using “{pick.pick.title}” on your next post</Text>
+          <Text style={{ fontWeight: '700', color: C.ink }}>Using “{pick.pick.title}” on your next post</Text>
           <Btn small kind="ghost" title="Remove" onPress={() => pick.set(null)} style={{ marginTop: 8, alignSelf: 'flex-start' }} />
         </Card>
       ) : null}
-      <Text style={{ color: C.inkSoft, fontWeight: '800', marginTop: 14, marginBottom: 8, fontSize: 12 }}>{q.trim() ? 'RESULTS' : 'TRENDING SOUNDS'}</Text>
+      <Text style={{ color: C.inkSoft, fontWeight: '700', marginTop: 14, marginBottom: 8, fontSize: 12 }}>{q.trim() ? 'RESULTS' : 'TRENDING SOUNDS'}</Text>
       {busy && !items.length ? <ActivityIndicator color={C.violet} /> : null}
       {!busy && !items.length ? <Text style={{ color: C.inkSoft }}>No sounds yet. Record one to start the library.</Text> : null}
       {items.map(s => (
@@ -65,7 +65,7 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
           <Pressable onPress={() => setOpen(open === s.id ? null : s.id)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="mic" size={20} color={C.violet} /></View>
             <View style={{ flex: 1 }}>
-              <Text numberOfLines={1} style={{ fontWeight: '800', color: C.ink }}>{s.title}</Text>
+              <Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{s.title}</Text>
               <Text numberOfLines={1} style={{ color: C.inkSoft, fontSize: 12 }}>{s.artist || s.by?.handle} · {s.durationSec}s · {s.uses} {s.uses === 1 ? 'post' : 'posts'}{s.source === 'library' ? ' · Library' : ''}</Text>
             </View>
           </Pressable>
@@ -120,7 +120,7 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
   return (
     <View>
       <Card dark style={{ alignItems: 'center', paddingVertical: 28 }}>
-        <Text style={{ color: '#fff', fontSize: 40, fontWeight: '900' }}>{`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`}</Text>
+        <Text style={{ color: '#fff', fontSize: 40, fontWeight: '700' }}>{`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`}</Text>
         <Text style={{ color: '#cfcfe0', marginTop: 4 }}>{state.isRecording ? 'Recording…' : clip ? 'Recorded — listen below' : `Up to ${maxSec} seconds`}</Text>
         <Pressable onPress={state.isRecording ? stop : start} accessibilityRole="button" accessibilityLabel={state.isRecording ? 'Stop recording' : 'Start recording'}
           style={{ marginTop: 18, width: 76, height: 76, borderRadius: 38, backgroundColor: state.isRecording ? C.danger : C.violet, alignItems: 'center', justifyContent: 'center' }}>
@@ -132,14 +132,14 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
           <Card><AudioPlayer url={clip.uri} title="Your recording" durationSec={clip.sec} /></Card>
           {feature('sounds') ? (
             <Card>
-              <Text style={{ fontWeight: '800', color: C.ink, marginBottom: 8 }}>Save as a sound</Text>
+              <Text style={{ fontWeight: '700', color: C.ink, marginBottom: 8 }}>Save as a sound</Text>
               <Field placeholder="Sound name" value={title} onChangeText={setTitle} maxLength={80} />
               <Btn title={busy === 'sound' ? 'Saving…' : 'Save to sound library'} icon="check" disabled={!!busy} onPress={saveSound} style={{ marginTop: 10 }} />
             </Card>
           ) : null}
           {feature('audioPosts') ? (
             <Card>
-              <Text style={{ fontWeight: '800', color: C.ink, marginBottom: 8 }}>Post as an audio Drop</Text>
+              <Text style={{ fontWeight: '700', color: C.ink, marginBottom: 8 }}>Post as an audio Drop</Text>
               <Field placeholder="Caption" value={caption} onChangeText={setCaption} maxLength={2200} />
               <Btn title={busy === 'post' ? 'Posting…' : 'Post audio'} icon="send" disabled={!!busy} onPress={postAudio} style={{ marginTop: 10 }} />
             </Card>

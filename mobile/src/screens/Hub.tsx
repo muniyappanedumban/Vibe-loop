@@ -26,7 +26,7 @@ export function Prose({ body }: { body: string }) {
     const bullet = line.startsWith('- '); const raw = bullet ? line.slice(2) : line;
     const parts = raw.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)]+\))/g).filter(Boolean);
     return (<Text key={i} style={{ fontSize: 15, lineHeight: 22, color: C.ink, marginLeft: bullet ? 12 : 0, marginBottom: line.trim() ? 4 : 8 }}>{bullet ? '•  ' : ''}{parts.map((p, j) => {
-      const b = /^\*\*(.+)\*\*$/.exec(p); if (b) return <Text key={j} style={{ fontWeight: '800' }}>{b[1]}</Text>;
+      const b = /^\*\*(.+)\*\*$/.exec(p); if (b) return <Text key={j} style={{ fontWeight: '700' }}>{b[1]}</Text>;
       const l = /^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/.exec(p); if (l) return <Text key={j} style={{ color: C.violet, fontWeight: '700' }} onPress={() => Linking.openURL(l[2])}>{l[1]}</Text>;
       return <Text key={j}>{p}</Text>; })}</Text>);
   })}</View>);
@@ -104,7 +104,7 @@ export function SpeakUp({ route }: any) {
       {tab === 'new' ? (<>
         <Text style={T.tiny}>WHAT'S HAPPENING</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{CATS.map(([k, l]) => <Chip key={k} label={l} active={cat === k} onPress={() => setCat(k)} />)}</View>
-        {cat === 'self_harm' ? <Card style={{ borderColor: C.danger, marginBottom: 10 }}><Text style={{ fontWeight: '800' }}>If someone is in immediate danger, call 112 now.</Text><Btn small kind="danger" title="Call 112" style={{ marginTop: 8 }} onPress={() => Linking.openURL('tel:112')} /></Card> : null}
+        {cat === 'self_harm' ? <Card style={{ borderColor: C.danger, marginBottom: 10 }}><Text style={{ fontWeight: '700' }}>If someone is in immediate danger, call 112 now.</Text><Btn small kind="danger" title="Call 112" style={{ marginTop: 8 }} onPress={() => Linking.openURL('tel:112')} /></Card> : null}
         {target ? <Tag label={`ABOUT ${target.type.toUpperCase()}`} /> : null}
         <View style={{ marginTop: 8 }}><Field label="Details" value={details} onChangeText={setDetails} multiline maxLength={2000} placeholder="What happened? Include @IDs, dates, anything that helps." /></View>
         <Row icon="bolt" title="Mark as urgent" right={<Pressable onPress={() => setUrgent(!urgent)} accessibilityRole="switch" accessibilityState={{ checked: urgent }}><Tag label={urgent ? 'URGENT' : 'NORMAL'} color={urgent ? '#fff' : C.inkSoft} bg={urgent ? C.danger : '#ECE9F5'} /></Pressable>} />
@@ -160,7 +160,7 @@ export function CreatorProfile({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{posts.map(p => <Pressable key={p.id} style={{ width: '32%' }} onPress={() => navigation.navigate('Comments', { id: p.id })}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable>)}</View>
       </Section>
       {f.vouches !== false ? <Section title={`Vouches · ${v.count}`}>
-        {v.items.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '800' }}>{'★'.repeat(x.rating)}{'☆'.repeat(5 - x.rating)} · {x.by?.handle ?? ''}</Text><Text style={{ marginTop: 4 }}>{x.text}</Text><Text style={[T.small, { marginTop: 4 }]}>{x.context === 'collab' ? 'Collab' : 'Creator'} · {ago(x.at)}</Text></Card>)}
+        {v.items.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '700' }}>{'★'.repeat(x.rating)}{'☆'.repeat(5 - x.rating)} · {x.by?.handle ?? ''}</Text><Text style={{ marginTop: 4 }}>{x.text}</Text><Text style={[T.small, { marginTop: 4 }]}>{x.context === 'collab' ? 'Collab' : 'Creator'} · {ago(x.at)}</Text></Card>)}
         {online() ? <Card><Text style={T.tiny}>VOUCH FOR {c.name.split(' ')[0].toUpperCase()}</Text>
           <View style={{ flexDirection: 'row', gap: 4, marginVertical: 8 }}>{[1, 2, 3, 4, 5].map(n => <Pressable key={n} onPress={() => setRating(n)} accessibilityLabel={`${n} stars`}><Text style={{ fontSize: 26, color: n <= rating ? C.violet : C.line }}>★</Text></Pressable>)}</View>
           <Field value={txt} onChangeText={setTxt} placeholder="What was it like to collab / follow them?" maxLength={500} multiline />
@@ -186,7 +186,7 @@ export function ProductView({ navigation, route }: any) {
       <Text style={{ marginTop: 6, lineHeight: 21 }}>{p.desc}</Text>
       <Btn title={p.price.amount === 0 ? 'Get it' : 'Buy'} style={{ marginTop: 12 }} onPress={() => navigation.navigate('Stash')} />
       {f.productReviews !== false ? <Section title={`Real Talk · ${r.count}${r.avg ? ` · ${Number(r.avg).toFixed(1)}★` : ''}`}>
-        {r.items.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '800' }}>{'★'.repeat(x.rating)}{'☆'.repeat(5 - x.rating)} {x.verifiedPurchase ? '· Verified buyer' : ''}</Text><Text style={{ marginTop: 4 }}>{x.text}</Text></Card>)}
+        {r.items.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '700' }}>{'★'.repeat(x.rating)}{'☆'.repeat(5 - x.rating)} {x.verifiedPurchase ? '· Verified buyer' : ''}</Text><Text style={{ marginTop: 4 }}>{x.text}</Text></Card>)}
         <Card><View style={{ flexDirection: 'row', gap: 4, marginBottom: 8 }}>{[1, 2, 3, 4, 5].map(n => <Pressable key={n} onPress={() => setRating(n)}><Text style={{ fontSize: 24, color: n <= rating ? C.violet : C.line }}>★</Text></Pressable>)}</View>
           <Field value={txt} onChangeText={setTxt} placeholder="Honest thoughts after using it" maxLength={500} multiline />
           <Btn small title="Post review" onPress={() => call('POST', `/store/products/${id}/reviews`, { rating, text: txt.trim() }).then(() => { setTxt(''); show('Review posted'); load(); }).catch(e => show(e.message, 'err'))} />

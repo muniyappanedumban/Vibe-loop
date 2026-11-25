@@ -39,7 +39,7 @@ export function EditProfile({ navigation, route }: any) {
         {(['social', 'chat'] as const).map(m => (
           <Pressable key={m} onPress={() => pick(m === 'social' ? 'avatar_social' : 'avatar_chat')} style={{ alignItems: 'center' }} accessibilityLabel={`Change ${m === 'social' ? 'Glow' : 'Hush'} photo`}>
             <Avatar name={me.name} hue={280} size={78} ring uri={f[m === 'social' ? 'avatar_social' : 'avatar_chat']} />
-            <Text style={[T.small, { marginTop: 4, fontWeight: '800' }]}>{m === 'social' ? 'Glow photo' : 'Hush photo'}</Text>
+            <Text style={[T.small, { marginTop: 4, fontWeight: '700' }]}>{m === 'social' ? 'Glow photo' : 'Hush photo'}</Text>
           </Pressable>))}
       </View>
       <Text style={[T.small, { marginTop: 8 }]}>Two Faces: friends in Hush see your Hush photo & bio; everyone in Glow sees the Glow ones.</Text>

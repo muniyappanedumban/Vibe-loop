@@ -13,9 +13,9 @@ export function CreateHub({ navigation }: any) {
   const st = useStore();
   const tools: { icon: IconName; t: string; d: string; route: string; c: [string, string] }[] = [
     { icon: 'wand', t: 'Idea Engine', d: 'Hooks, captions & formats from your own wins', route: 'Copilot', c: ['#5B4CF5', '#7C6CFF'] },
-    { icon: 'film', t: 'Cut Room', d: 'Multi-track, non-destructive', route: 'Editor', c: ['#1E1E27', '#0A0A0F'] },
-    { icon: 'mic', t: 'Sound Booth', d: 'Cleanup, silence, dual-language', route: 'Audio', c: ['#1E1E27', '#0A0A0F'] },
-    { icon: 'loops', t: 'Loop Lab', d: 'Get real reactions first', route: 'NewLoop', c: ['#120F24', '#24242E'] },
+    { icon: 'film', t: 'Cut Room', d: 'Multi-track, non-destructive', route: 'Editor', c: ['#1B2F86', '#0E1838'] },
+    { icon: 'mic', t: 'Sound Booth', d: 'Cleanup, silence, dual-language', route: 'Audio', c: ['#1B2F86', '#0E1838'] },
+    { icon: 'loops', t: 'Loop Lab', d: 'Get real reactions first', route: 'NewLoop', c: ['#0E1838', '#24242E'] },
   ];
   return (
     <Screen>
@@ -26,7 +26,7 @@ export function CreateHub({ navigation }: any) {
             <LinearGradient colors={x.c} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.tool, i === 0 && { height: 190 }]}>
               <View style={s.toolIcon}><Icon name={x.icon} color="#fff" /></View>
               <View style={{ flex: 1 }} />
-              <Text style={{ color: '#fff', fontWeight: '900', fontSize: 17, letterSpacing: -0.4 }}>{x.t}</Text>
+              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 17, letterSpacing: -0.4 }}>{x.t}</Text>
               <Text style={{ color: 'rgba(255,255,255,0.75)', fontWeight: '600', fontSize: 12, marginTop: 4 }}>{x.d}</Text>
             </LinearGradient>
           </Pressable>
@@ -37,7 +37,7 @@ export function CreateHub({ navigation }: any) {
           <Card key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10, padding: 10 }} onPress={() => navigation.navigate('LoopDetail', { id: l.id })}>
             <Thumb hue={l.drafts[0].hue} w={52} h={70} radius={12} />
             <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{l.drafts[0].title}</Text><Text style={T.small}>{l.template} · v{l.drafts.length}</Text></View>
-            <Text style={{ fontWeight: '900', fontSize: 16 }}>{loopScore(l) ?? '—'}</Text>
+            <Text style={{ fontWeight: '700', fontSize: 16 }}>{loopScore(l) ?? '—'}</Text>
           </Card>
         ))}
       </Section>
@@ -76,7 +76,7 @@ export function Copilot() {
       <Screen>
         <Header title="Idea Engine" sub="One brief → a multi-format package" right={<Tag label="ON-DEVICE" color="#12A27C" bg={C.mintSoft} />} />
         <View style={s.bubbleL}><LinearGradient colors={PRISM as any} style={s.botAv}><Icon name="spark" size={16} color="#fff" /></LinearGradient>
-          <Text style={{ flex: 1, lineHeight: 20, fontWeight: '500' }}>Tell me what you want to make. I'll build hooks, captions and formats from <Text style={{ fontWeight: '800' }}>your own winning Loops</Text> — and I'll flag any price or claim so you can confirm it.</Text></View>
+          <Text style={{ flex: 1, lineHeight: 20, fontWeight: '500' }}>Tell me what you want to make. I'll build hooks, captions and formats from <Text style={{ fontWeight: '700' }}>your own winning Loops</Text> — and I'll flag any price or claim so you can confirm it.</Text></View>
         {out ? <View style={s.bubbleR}><Text style={{ color: '#fff', fontWeight: '600', lineHeight: 20 }}>{brief}</Text></View> : null}
         {out ? (
           <View style={{ gap: 12, marginTop: 6 }}>
@@ -131,7 +131,7 @@ export function Editor() {
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
         <Pressable onPress={() => setPlaying(!playing)} style={s.play} accessibilityLabel={playing ? 'Pause' : 'Play'}><Icon name={playing ? 'pause' : 'play'} color="#fff" /></Pressable>
-        <Text style={{ fontWeight: '800', fontVariant: ['tabular-nums'] }}>{t.toFixed(2)}s / {total.toFixed(1)}s</Text>
+        <Text style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }}>{t.toFixed(2)}s / {total.toFixed(1)}s</Text>
         <View style={{ flex: 1 }} />
         {(Object.keys(FORMATS) as (keyof typeof FORMATS)[]).map(f => <Chip key={f} label={f} active={fmt === f} onPress={() => setFmt(f)} />)}
       </View>
@@ -145,7 +145,7 @@ export function Editor() {
               <View key={tr} style={{ height: 44, marginBottom: 6 }}>
                 {st.clips.filter(c => c.track === tr).map(c => (
                   <Pressable key={c.id} onPress={() => setSel(c.id)} style={[s.clip, { left: c.start * PX, width: (c.len / c.speed) * PX - 2, backgroundColor: tr === 'audio' ? hsl(c.hue, 70, 88) : tr === 'text' ? '#FFF3C4' : hsl(c.hue, 70, 60) }, sel === c.id && { borderColor: C.ink, borderWidth: 2.5 }]}>
-                    <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '800', color: tr === 'video' ? '#fff' : C.ink }}>{c.label}{c.speed !== 1 ? ` ${c.speed}×` : ''}</Text>
+                    <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: tr === 'video' ? '#fff' : C.ink }}>{c.label}{c.speed !== 1 ? ` ${c.speed}×` : ''}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -180,9 +180,9 @@ const s = StyleSheet.create({
   bubbleL: { flexDirection: 'row', gap: 10, backgroundColor: C.surface, borderRadius: 22, borderTopLeftRadius: 6, padding: 14, borderWidth: 1, borderColor: C.line },
   bubbleR: { alignSelf: 'flex-end', maxWidth: '85%', backgroundColor: C.ink, borderRadius: 22, borderTopRightRadius: 6, padding: 14, marginTop: 10 },
   botAv: { width: 32, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  overlay: { position: 'absolute', top: '30%', alignSelf: 'center', backgroundColor: '#fff', color: C.ink, fontWeight: '900', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, overflow: 'hidden' },
+  overlay: { position: 'absolute', top: '30%', alignSelf: 'center', backgroundColor: '#fff', color: C.ink, fontWeight: '700', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, overflow: 'hidden' },
   safe: { position: 'absolute', top: '10%', bottom: '18%', left: '7%', right: '14%', borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.lime, borderRadius: 10 },
-  safeT: { color: C.lime, fontSize: 9, fontWeight: '900', margin: 4 },
+  safeT: { color: C.lime, fontSize: 9, fontWeight: '700', margin: 4 },
   play: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
   clip: { position: 'absolute', top: 0, height: 44, borderRadius: 12, paddingHorizontal: 8, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(0,0,0,0.06)' },
   head: { position: 'absolute', top: 18, bottom: 0, width: 2, backgroundColor: C.pink },

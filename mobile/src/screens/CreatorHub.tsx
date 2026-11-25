@@ -28,9 +28,9 @@ export default function CreatorHub({ navigation }: any) {
   const greet = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
   const quick0: { icon: IconName; label: string; route: string; colors: [string, string] }[] = [
     { icon: 'loops', label: 'New Loop', route: 'NewLoop', colors: ['#5B4CF5', '#4A3CE0'] },
-    { icon: 'wand', label: 'Idea Engine', route: 'Copilot', colors: ['#1E1E27', '#0A0A0F'] },
-    { icon: 'film', label: 'Cut Room', route: 'Editor', colors: ['#1E1E27', '#0A0A0F'] },
-    { icon: 'mic', label: 'Sound Booth', route: 'Audio', colors: ['#1E1E27', '#0A0A0F'] },
+    { icon: 'wand', label: 'Idea Engine', route: 'Copilot', colors: ['#1B2F86', '#0E1838'] },
+    { icon: 'film', label: 'Cut Room', route: 'Editor', colors: ['#1B2F86', '#0E1838'] },
+    { icon: 'mic', label: 'Sound Booth', route: 'Audio', colors: ['#1B2F86', '#0E1838'] },
   ];
   const quick = quick0.filter(q => on(q.route));
   const more: { icon: IconName; label: string; route: string }[] = ([
@@ -45,7 +45,7 @@ export default function CreatorHub({ navigation }: any) {
       {banner && typeof banner !== 'string' && banner.suggestLang !== lang ? (
         <Card style={{ marginBottom: 14, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.violetSoft, borderColor: C.violetSoft }}>
           <Icon name="globe" color={C.violet} /><Text style={[T.body, { flex: 1 }]}>{banner.text}</Text>
-          {banner.suggestLang && online() ? <Pressable onPress={() => call('PATCH', '/me/profile', { lang: banner.suggestLang }).then(loadConfig)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '900' }}>Switch</Text></Pressable> : null}
+          {banner.suggestLang && online() ? <Pressable onPress={() => call('PATCH', '/me/profile', { lang: banner.suggestLang }).then(loadConfig)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>Switch</Text></Pressable> : null}
         </Card>) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Avatar name={st.user.name} hue={280} size={46} ring />
@@ -59,19 +59,19 @@ export default function CreatorHub({ navigation }: any) {
 
       {hero ? (
         <Pressable onPress={() => navigation.navigate('LoopDetail', { id: hero.id })} style={{ marginTop: S.xl }}>
-          <LinearGradient colors={['#1E1E27', '#120F24']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
+          <LinearGradient colors={['#1B2F86', '#0E1838']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
             <View style={s.heroGlow} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <View style={s.liveDot} /><Text style={{ color: C.lime, fontWeight: '800', fontSize: 12, letterSpacing: 1 }}>LIVE LOOP</Text>
+              <View style={s.liveDot} /><Text style={{ color: C.lime, fontWeight: '700', fontSize: 12, letterSpacing: 1 }}>LIVE LOOP</Text>
               <View style={{ flex: 1 }} />{hero.demo ? <DemoTag /> : null}
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 16 }}>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: '#fff', fontSize: 22, fontWeight: '900', letterSpacing: -0.6 }} numberOfLines={2}>{hero.title}</Text>
+                <Text style={{ color: '#fff', fontSize: 22, fontWeight: '700', letterSpacing: -0.6 }} numberOfLines={2}>{hero.title}</Text>
                 <Text style={{ color: 'rgba(255,255,255,0.6)', marginTop: 6, fontWeight: '600' }}>{hero.members.length} members · opened {ago(hero.openedAt)}</Text>
                 <View style={{ flexDirection: 'row', gap: 6, marginTop: 14 }}>
                   {(['share', 'forme', 'work', 'skip'] as const).map(k => (
-                    <View key={k} style={s.vibeCount}><Vibe kind={k} size={22} /><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>{b?.[k] ?? 0}</Text></View>
+                    <View key={k} style={s.vibeCount}><Vibe kind={k} size={22} /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{b?.[k] ?? 0}</Text></View>
                   ))}
                 </View>
               </View>
@@ -128,8 +128,8 @@ export default function CreatorHub({ navigation }: any) {
             return (
               <Pressable key={l.id + d.version} onPress={() => navigation.navigate('LoopDetail', { id: l.id })}>
                 <Thumb hue={d.hue} w={132} h={196} label={d.title}>
-                  <View style={s.thumbTop}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 11 }}>{d.version}</Text></View>
-                  <View style={s.thumbScore}><Text style={{ fontWeight: '900', fontSize: 12, color: C.ink }}>{v ?? '—'}</Text></View>
+                  <View style={s.thumbTop}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }}>{d.version}</Text></View>
+                  <View style={s.thumbScore}><Text style={{ fontWeight: '700', fontSize: 12, color: C.ink }}>{v ?? '—'}</Text></View>
                 </Thumb>
               </Pressable>
             );

@@ -68,7 +68,7 @@ export function TwoFactor({ navigation }: any) {
           <Card>
             <Text style={T.h3}>Save your recovery codes</Text>
             <Text style={[T.small, { marginVertical: 8 }]}>Each code works once if you lose your phone. Keep them somewhere safe — we only show them now.</Text>
-            {codes.map(c => <Text key={c} selectable style={{ fontFamily: 'monospace', fontSize: 16, fontWeight: '800', color: C.ink, paddingVertical: 3 }}>{c}</Text>)}
+            {codes.map(c => <Text key={c} selectable style={{ fontFamily: 'monospace', fontSize: 16, fontWeight: '700', color: C.ink, paddingVertical: 3 }}>{c}</Text>)}
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
               <Btn small kind="ghost" icon="copy" title="Copy all" onPress={() => copy(codes.join('\n'), 'Recovery codes')} style={{ flex: 1 }} />
               <Btn small kind="ink" title="I saved them" onPress={() => setCodes(null)} style={{ flex: 1 }} />
@@ -98,7 +98,7 @@ export function TwoFactor({ navigation }: any) {
             <Text style={T.h3}>1 · Add VibeLoop to your authenticator</Text>
             <Btn small kind="ghost" title="Open authenticator app" onPress={() => Linking.openURL(setup.otpauth).catch(() => show('No authenticator app found — copy the key instead', 'err'))} style={{ marginTop: 8 }} />
             <Text style={[T.small, { marginTop: 10 }]}>Or enter this key by hand:</Text>
-            <Text selectable style={{ fontFamily: 'monospace', fontSize: 15, fontWeight: '800', color: C.ink, marginVertical: 6 }}>{setup.secret.replace(/(.{4})/g, '$1 ').trim()}</Text>
+            <Text selectable style={{ fontFamily: 'monospace', fontSize: 15, fontWeight: '700', color: C.ink, marginVertical: 6 }}>{setup.secret.replace(/(.{4})/g, '$1 ').trim()}</Text>
             <Btn small kind="ghost" icon="copy" title="Copy key" onPress={() => copy(setup.secret, 'Key')} />
             <Text style={[T.h3, { marginTop: S.lg }]}>2 · Enter the 6-digit code it shows</Text>
             <Field value={code} onChangeText={t => setCode(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" placeholder="123456" />

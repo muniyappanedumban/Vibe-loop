@@ -40,7 +40,7 @@ export function LensOverlay({ lens, city, moji = 118 }: { lens?: string | null; 
     case 'cool': return <LinearGradient pointerEvents="none" colors={['rgba(40,120,255,0.30)', 'rgba(20,200,220,0.12)']} style={StyleSheet.absoluteFill} />;
     case 'noir': return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(20,20,24,0.48)' }]} />;
     case 'vintage': return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(160,110,50,0.30)', borderWidth: 10, borderColor: 'rgba(250,240,220,0.75)' }]} />;
-    case 'neon': return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 4, borderColor: '#C8F45A', borderRadius: 4, shadowColor: '#C8F45A', shadowOpacity: 0.9, shadowRadius: 14 }]} />;
+    case 'neon': return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 4, borderColor: '#2FB67C', borderRadius: 4, shadowColor: '#2FB67C', shadowOpacity: 0.9, shadowRadius: 14 }]} />;
     case 'festival': return (
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <Svg width="100%" height="100%" viewBox="0 0 100 150" preserveAspectRatio="none">
@@ -66,18 +66,18 @@ export function LensOverlay({ lens, city, moji = 118 }: { lens?: string | null; 
 /** Photo (if uploaded) or generated cover art, with the lens applied. */
 export function Media({ uri, hue, lens, city, h = 340, radius = 0, children }: { uri?: string | null; hue: number; lens?: string | null; city?: string | null; h?: number; radius?: number; children?: React.ReactNode }) {
   return (
-    <View style={{ width: '100%', height: h, borderRadius: radius, overflow: 'hidden', backgroundColor: '#120F24' }}>
+    <View style={{ width: '100%', height: h, borderRadius: radius, overflow: 'hidden', backgroundColor: '#0E1838' }}>
       {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : (
-        <LinearGradient colors={[`hsl(${hue},42%,56%)`, `hsl(${hue + 30},38%,38%)`, '#0A0A0F']} locations={[0, 0.55, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />)}
+        <LinearGradient colors={[`hsl(${hue},42%,56%)`, `hsl(${hue + 30},38%,38%)`, '#0E1838']} locations={[0, 0.55, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />)}
       <LensOverlay lens={lens} city={city} />
       {children}
     </View>
   );
 }
 const s = StyleSheet.create({
-  filmBar: { position: 'absolute', left: 0, right: 0, height: 22, backgroundColor: '#0A0A0F', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' }, hole: { width: 10, height: 8, borderRadius: 2, backgroundColor: '#F5F5F7' },
+  filmBar: { position: 'absolute', left: 0, right: 0, height: 22, backgroundColor: '#0E1838', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' }, hole: { width: 10, height: 8, borderRadius: 2, backgroundColor: '#F5F5F7' },
   bar: { position: 'absolute', left: 0, right: 0, height: '11%', backgroundColor: '#000' },
   cityTag: { position: 'absolute', bottom: 14, alignSelf: 'center', backgroundColor: 'rgba(255,255,255,0.92)', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 4 },
-  cityT: { fontWeight: '900', letterSpacing: 3, color: '#120F24' },
+  cityT: { fontWeight: '700', letterSpacing: 3, color: '#0E1838' },
   moodSticker: { position: 'absolute', top: 14, right: 14, transform: [{ rotate: '12deg' }] },
 });

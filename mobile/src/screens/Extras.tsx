@@ -23,8 +23,8 @@ export function Emoji({ route }: any) {
       <FlatList data={list} numColumns={5} keyExtractor={x => String(x.id)} initialNumToRender={60} columnWrapperStyle={{ gap: 8, paddingHorizontal: 20 }} contentContainerStyle={{ gap: 8, paddingBottom: 160 }}
         ListHeaderComponent={<View style={{ paddingHorizontal: 20, paddingTop: ins.top + 8 }}>
           <Header title="VibeMoji" sub={`1000 original emoji · ${list.length} shown`} />
-          <LinearGradient colors={['#1E1E27', '#120F24']} style={s.packHero}>
-            <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>Reaction set</Text>
+          <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.packHero}>
+            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>Reaction set</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 12 }}>{REACTIONS.map(r => <View key={r.key} style={{ alignItems: 'center', width: '33.33%' }}><VibeMoji id={r.id} size={40} /><Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 9, fontWeight: '700', textAlign: 'center', marginTop: 4 }}>{r.label}</Text></View>)}</View>
           </LinearGradient>
           <View style={s.search}><Icon name="search" size={18} color={C.inkSoft} /><TextInput value={q} onChangeText={setQ} placeholder="Search 1000 VibeMoji" placeholderTextColor="#A6A2BC" style={{ flex: 1, fontWeight: '600', fontSize: 15, color: C.ink }} /></View>
@@ -81,7 +81,7 @@ export function Trust() {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title="Privacy & Safety" sub="Privacy Lock · Block Shield · Comment Guard" />
-        <LinearGradient colors={['#1E1E27', '#120F24']} style={s.trustHero}><Icon name="shield" color={C.lime} size={30} /><View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '900', fontSize: 18 }}>You're in control</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{st.blocked.length} blocked · {st.restricted.length} restricted · {st.reports.length} reports</Text></View></LinearGradient>
+        <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.trustHero}><Icon name="shield" color={C.lime} size={30} /><View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>You're in control</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{st.blocked.length} blocked · {st.restricted.length} restricted · {st.reports.length} reports</Text></View></LinearGradient>
         <Card style={{ marginTop: S.lg }}>
           <Row icon="lock" title="Private account" sub="Only approved followers see your posts" right={<Toggle value={p.privateAccount} onChange={v => st.setPrivacy('privateAccount', v)} label="Private account" />} />
           <Row icon="heart" title="Hide reaction counts" right={<Toggle value={p.hideLikes} onChange={v => st.setPrivacy('hideLikes', v)} label="Hide counts" />} />

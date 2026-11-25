@@ -35,7 +35,7 @@ export function VoicePlayer({ uri, me, durationSec }: { uri: string; me: boolean
         <View style={{ height: 4, borderRadius: 2, backgroundColor: me ? 'rgba(255,255,255,.3)' : CC.line }}><View style={{ width: `${pct}%`, height: 4, borderRadius: 2, backgroundColor: me ? '#fff' : CC.teal }} /></View>
         <Text style={{ color: fg, fontSize: 11, marginTop: 4 }}>{Math.round(st.currentTime || 0)}s / {Math.round(st.duration || durationSec || 0)}s</Text>
       </View>
-      <Pressable onPress={() => setRate(r => (r === 1 ? 1.5 : r === 1.5 ? 2 : 1))} accessibilityLabel="Voice speed"><Text style={{ color: fg, fontWeight: '900' }}>{rate}×</Text></Pressable>
+      <Pressable onPress={() => setRate(r => (r === 1 ? 1.5 : r === 1.5 ? 2 : 1))} accessibilityLabel="Voice speed"><Text style={{ color: fg, fontWeight: '700' }}>{rate}×</Text></Pressable>
     </View>
   );
 }

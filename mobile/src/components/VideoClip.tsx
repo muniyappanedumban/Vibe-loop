@@ -39,7 +39,7 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
 }
 const s = StyleSheet.create({
   capWrap: { position: 'absolute', left: 16, right: 16, bottom: 70 },
-  pop: { backgroundColor: '#C8F45A', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, transform: [{ rotate: '-2deg' }] }, popT: { color: '#120F24', fontWeight: '900', fontSize: 20 },
+  pop: { backgroundColor: '#2FB67C', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, transform: [{ rotate: '-2deg' }] }, popT: { color: '#0E1838', fontWeight: '700', fontSize: 20 },
   clean: { backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 }, cleanT: { color: '#fff', fontWeight: '700', fontSize: 17 },
-  neon: { paddingHorizontal: 8 }, neonT: { color: '#fff', fontWeight: '900', fontSize: 22, textShadowColor: '#FF3D9A', textShadowRadius: 12 },
+  neon: { paddingHorizontal: 8 }, neonT: { color: '#fff', fontWeight: '700', fontSize: 22, textShadowColor: '#FF3D9A', textShadowRadius: 12 },
 });

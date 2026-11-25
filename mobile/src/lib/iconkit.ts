@@ -25,7 +25,7 @@ const HUSH_GLYPHS: [string, string][] = [
 ];
 const FRAMES = ['none', 'circle', 'squircle', 'hex', 'blob'] as const;
 const STYLES = ['line', 'duo', 'solid', 'gradient', 'dashed', 'double', 'glow', 'badge'] as const;
-const PAL: Record<Kit, [string, string, string]> = { glow: ['#6C3BFF', '#FF3D9A', '#C8F45A'], hush: ['#00B39B', '#14A8E6', '#FFC93C'] };
+const PAL: Record<Kit, [string, string, string]> = { glow: ['#6C3BFF', '#FF3D9A', '#2FB67C'], hush: ['#00B39B', '#14A8E6', '#FFC93C'] };
 const FRAME_D: Record<string, string> = {
   circle: 'M12 1.5a10.5 10.5 0 1 1 0 21 10.5 10.5 0 1 1 0-21z', squircle: 'M7 1.5h10A5.5 5.5 0 0 1 22.5 7v10a5.5 5.5 0 0 1-5.5 5.5H7A5.5 5.5 0 0 1 1.5 17V7A5.5 5.5 0 0 1 7 1.5z',
   hex: 'M12 1.2l9.4 5.4v10.8L12 22.8l-9.4-5.4V6.6z', blob: 'M12 1.5c5 0 10 3 10 9.5 0 7-5 11.5-10.5 11.5S1.5 18 2 11C2.5 5 7 1.5 12 1.5z',

@@ -26,7 +26,7 @@ export function Learn({ navigation }: any) {
     <Screen>
       <Header title="Level Up" sub="Short lessons \u00b7 tap Try it to open the real feature" />
       <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
-        <Text style={{ color: '#fff', fontWeight: '900', fontSize: 22 }}>{done}/{LESSONS.length} lessons done</Text>
+        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22 }}>{done}/{LESSONS.length} lessons done</Text>
         <View style={{ marginTop: 10 }}><Bar pct={(done / LESSONS.length) * 100} color={C.lime} bg="rgba(255,255,255,0.3)" /></View>
       </LinearGradient>
       {tracks.map(tr => (

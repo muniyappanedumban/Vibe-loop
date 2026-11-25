@@ -29,7 +29,7 @@ const s = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '62%', backgroundColor: '#fff', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 16 },
   grab: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: '#DDD', marginBottom: 10 },
-  title: { fontWeight: '900', fontSize: 17, marginBottom: 8, color: '#120F24' },
+  title: { fontWeight: '700', fontSize: 17, marginBottom: 8, color: '#0E1838' },
   search: { height: 44, borderRadius: 14, backgroundColor: '#F2F1F7', paddingHorizontal: 14, marginBottom: 10, fontWeight: '600' },
   cell: { flex: 1, maxWidth: '14.28%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#F7F6FB' },
 });
