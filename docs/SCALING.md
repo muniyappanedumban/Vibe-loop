@@ -41,6 +41,29 @@ Apple M4 (10 cores), local Postgres 16, `uvicorn --workers 4`, no Redis, no ngin
 no pool exhaustion", not as a per-node ceiling. k6 (`scripts/loadtest/k6-smoke.js`) was not installed, so it was only
 syntax-checked. First real step: run k6 `PROFILE=load` from separate machines against staging.
 
+## 2b. Measured on staging (26 Nov 2026, k6 v2.4.0 via grafana/k6, from one Mac in India → AWS Mumbai)
+
+Target: staging EC2 (2 vCPU, 1.9 GB RAM, Docker Compose: Caddy → gunicorn 2 workers → Postgres 16 + Redis on the same box),
+develop @ 20c7e2c. Mix per reader iteration: `/bootstrap` + `/feed?limit=20` + `/app-config`, 1 s think time; sockets
+connect `/ws`, wait for hello, stay 5–10 s. No writes (the write scenario was removed — it posted into real seeded chats).
+
+| Step (UTC 25 Nov) | Readers / sockets | HTTP req/s | p50 | p95 | p99 | HTTP errors | WS connect p95 | Checks failed | Server load (1 min) |
+|---|---|---|---|---|---|---|---|---|---|
+| 21:27:26, 60 s | 10 / 20 | 18.3 | 141 ms | 400 ms | 1.09 s | 0.25 % (3, OTP 429 by design) | 446 ms | 0 % | — |
+| 21:29:07, 90 s | 40 / 80 | 23.8 | 1.20 s | 2.30 s | 3.67 s | 0.43 % | 2.72 s | 0 % | 7.06 |
+| 21:30:47, 90 s | 80 / 160 | 6.6 | 2.59 s | 50.3 s | 54.9 s | 2.0 % | 51.3 s | 13 % (bootstrap/ws) | 3.09 after |
+
+**Result:** this staging box saturates at **≈ 20–25 req/s** of this mix (CPU-bound: 2 vCPU running API, DB and Redis
+together). Above that, latency collapses rather than erroring cleanly. Baseline network RTT from the generator is
+≈ 160 ms, included in every number above. Staging stayed healthy after the run (`/health/ready` 200).
+
+**Staging SLO (what this box can promise):** p95 < 500 ms and error rate < 1 % up to **10 concurrent active readers
+(~18 req/s)**. That is a test environment, not a production capacity number. Production needs the per-node sizing
+below: a separate DB, ≥ 4 vCPU API nodes and more workers. Re-run the same steps after any sizing change.
+
+Not measured: chat send throughput, uploads, calls/TURN, and load from multiple generator IPs (the OTP limit is per IP by
+design).
+
 ## 3. Per-node planning numbers (estimates — verify with k6)
 
 Planning assumption for a 4 vCPU / 8 GB API pod with 4 workers: **~800–1,500 req/s** of mixed read traffic
