@@ -37,6 +37,9 @@ def missed(db: Session, c: M.Call):
 def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
     from .realtime import feature, publish, err, hub
     if not feature(db, u, "calls"): return err("disabled", "Not enabled", t)
+    if t.startswith("call.group."):
+        from . import group_calls
+        return group_calls.handle(db, u, t, msg)   # mesh group calls in Hush groups (features.groupCalls)
     if t == "call.invite":
         to = db.get(M.User, str(msg.get("to", ""))[:40]); media = msg.get("media")
         if media not in ("audio", "video"): return err("bad_request", "media must be audio or video", t)
@@ -135,3 +138,6 @@ def admin_calls(status: str | None = Query(None, max_length=10), media: str | No
     mini = lambda i: {"id": i, "handle": users[i].handle, "name": users[i].name} if i in users else {"id": i}
     return [{"id": c.id, "caller": mini(c.caller_id), "callee": mini(c.callee_id), "media": c.media, "status": c.status,
              "startedAt": c.started_at, "answeredAt": c.answered_at, "endedAt": c.ended_at} for c in rows]
+
+from .group_calls import router as _group_router  # noqa: E402  group-call REST (active call banner, admin totals)
+router.include_router(_group_router)
