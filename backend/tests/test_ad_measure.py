@@ -1,0 +1,116 @@
+import hashlib
+import pytest
+from app.db import SessionLocal
+from app import models as M
+from app import models_ads as A
+from app.routes_money import mark_paid
+from app import routes_ad_measure as ME
+from tests.conftest import login
+
+DAY = 86_400_000
+
+
+@pytest.fixture(autouse=True)
+def fake_provider(monkeypatch):
+    from app.providers import razorpay
+    monkeypatch.setattr(razorpay, "create_link", lambda cfg, **k: {"ref": "pl_" + k["order_id"], "url": "https://rzp.example/x"})
+
+def setup(c, admin, h):
+    c.put("/admin/money/settings", json={"money": True, "ads": True}, headers=admin)
+    c.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "w"}}, headers=admin)
+    c.put("/admin/ads/policy", json={"maxPerUserDay": 50, "maxPerSession": 20}, headers=admin)
+    a = c.post("/business/account", json={"businessName": "Dosa Corner", "email": "a@b.co", "category": "food"}, headers=h).json()
+    c.post(f"/admin/advertisers/{a['id']}/verify", json={"status": "verified"}, headers=admin)
+    o = c.post("/business/wallet/topup", json={"amount": 500000}, headers=h).json()
+    db = SessionLocal(); mark_paid(db, o["orderId"], "razorpay"); db.commit(); db.close()
+    return a
+
+def campaign(c, admin, h, name="Camp"):
+    pid = c.post("/posts", json={"kind": "thought", "text": "ad"}, headers=h).json()["id"]
+    now = M.now_ms()
+    cp = c.post("/business/campaigns", json={"name": name, "postId": pid, "budget": 100000, "startAt": now - 1000, "endAt": now + 7 * DAY,
+                                             "creative": {"url": "https://dosa.example.in/menu"}}, headers=h).json()
+    c.post(f"/business/campaigns/{cp['id']}/submit", headers=h); c.post(f"/admin/campaigns/{cp['id']}/review", json={"action": "approve"}, headers=admin)
+    return cp
+
+def see(c, v, cp, click=False):
+    s = c.get("/ads/slot?place=feed", headers=v).json()["ad"]
+    assert s and s["campaignId"] == cp["id"]
+    c.post(f"/ads/campaigns/{cp['id']}/event", json={"type": "impression", "token": s["token"]}, headers=v)
+    if click: c.post(f"/ads/campaigns/{cp['id']}/event", json={"type": "click", "token": s["token"]}, headers=v)
+    return s
+
+
+def test_api_conversions_click_view_attribution_and_report(client, admin, riya):
+    a = setup(client, admin, riya); cp = campaign(client, admin, riya)
+    k = client.post("/business/measure/keys", headers=riya).json()
+    v5, v6 = login(client, "u5@demo.vibeloop.app"), login(client, "u6@demo.vibeloop.app")
+    see(client, v5, cp, click=True); see(client, v6, cp)
+    land = client.get(f"/ads/campaigns/{cp['id']}/landing", headers=v5).json()["url"]
+    assert land.startswith("https://dosa.example.in/menu?vlclid=")
+    clid = land.split("vlclid=")[1]
+    db = SessionLocal(); e6 = db.get(M.User, "u6").email; db.close()
+    h6 = hashlib.sha256(e6.strip().lower().encode()).hexdigest()
+    body = {"events": [{"event": "purchase", "eventId": "o-1", "value": 25000, "vlclid": clid},
+                       {"event": "purchase", "eventId": "o-2", "value": 15000, "emailSha256": h6},
+                       {"event": "purchase", "eventId": "o-3", "value": 999},
+                       {"event": "teleport", "eventId": "o-4"}]}
+    assert client.post("/measure/conversions", json=body, headers={"X-VL-Key": "nope"}).status_code == 401
+    r = client.post("/measure/conversions", json=body, headers={"X-VL-Key": k["apiKey"]}).json()
+    st = [(x["status"], x.get("attribution")) for x in r["results"]]
+    assert st == [("accepted", "click"), ("accepted", "view"), ("accepted", "none"), ("rejected", None)]
+    assert client.post("/measure/conversions", json={"events": body["events"][:1]}, headers={"X-VL-Key": k["apiKey"]}).json()["results"][0]["status"] == "duplicate"
+    rep = client.get(f"/business/campaigns/{cp['id']}/measurement", headers=riya).json()
+    assert rep["reach"] == 2 and rep["frequency"] == 1.0 and rep["conversions"] == 2 and rep["value"] == 40000
+    assert rep["byAttribution"] == {"click": 1, "view": 1} and rep["roas"] is not None
+    old = client.post("/business/measure/keys", headers=riya).json()  # rotate: previous key dies
+    assert client.post("/measure/conversions", json=body, headers={"X-VL-Key": k["apiKey"]}).status_code == 401 and old["pixelId"] == k["pixelId"]
+
+
+def test_pixel_app_events_and_teens_never_matched(client, admin, riya):
+    a = setup(client, admin, riya); cp = campaign(client, admin, riya)
+    k = client.post("/business/measure/keys", headers=riya).json()
+    db = SessionLocal(); t = db.get(M.User, "u6"); t.profile = {**(t.profile or {}), "teen": True}; db.commit(); db.close()
+    teen = login(client, "u6@demo.vibeloop.app")
+    see(client, teen, cp, click=True)
+    assert "vlclid" not in client.get(f"/ads/campaigns/{cp['id']}/landing", headers=teen).json()["url"]
+    r = client.post("/ads/app-events", json={"advertiserId": a["id"], "event": "purchase", "eventId": "t1", "value": 500}, headers=teen).json()
+    assert r["status"] == "accepted" and r["attribution"] == "none"
+    db = SessionLocal(); assert db.query(ME.AdConversion).filter_by(event_id="app:u6:t1").one().user_id is None; db.close()
+    v = login(client, "u5@demo.vibeloop.app"); see(client, v, cp, click=True)
+    clid = client.get(f"/ads/campaigns/{cp['id']}/landing", headers=v).json()["url"].split("vlclid=")[1]
+    px = client.get(f"/measure/px.gif?p={k['pixelId']}&e=signup&eid=px-1&vlclid={clid}")
+    assert px.status_code == 200 and px.headers["content-type"] == "image/gif"
+    forged = clid[:-3] + "abc"
+    client.get(f"/measure/px.gif?p={k['pixelId']}&e=signup&eid=px-2&vlclid={forged}")
+    db = SessionLocal()
+    assert db.query(ME.AdConversion).filter_by(event_id="px-1").one().attribution == "click"
+    assert db.query(ME.AdConversion).filter_by(event_id="px-2").one().user_id is None
+    db.close()
+
+
+def test_ab_test_splits_viewers_and_reports(client, admin, riya):
+    setup(client, admin, riya)
+    c1, c2 = campaign(client, admin, riya, "Arm A"), campaign(client, admin, riya, "Arm B")
+    x = client.post("/business/experiments", json={"name": "Menu vs offer", "campaignIds": [c1["id"], c2["id"]], "metric": "click"}, headers=riya).json()
+    assert client.post("/business/experiments", json={"name": "dup", "campaignIds": [c1["id"], c2["id"]]}, headers=riya).status_code == 409
+    db = SessionLocal(); xe = db.get(ME.AdExperiment, x["id"]); db.close()
+    for uid in ("u5", "u6"):
+        v = login(client, f"{uid}@demo.vibeloop.app")
+        for _ in range(3):
+            s = client.get("/ads/slot?place=feed", headers=v).json()["ad"]
+            assert s["campaignId"] == ME.arm_of(xe, uid)  # always the same arm
+    rep = client.get("/business/experiments", headers=riya).json()["experiments"][0]
+    assert [a["campaignId"] for a in rep["arms"]] == [c1["id"], c2["id"]] and rep["status"] == "running"
+    assert client.post(f"/business/experiments/{x['id']}/end", headers=riya).json()["status"] == "ended"
+
+
+def test_audience_k_anonymity_and_ad_library(client, admin, riya):
+    setup(client, admin, riya); cp = campaign(client, admin, riya)
+    see(client, login(client, "u5@demo.vibeloop.app"), cp)
+    au = client.get(f"/business/campaigns/{cp['id']}/audience", headers=riya).json()
+    assert au["reach"] == "<20" and all(v == "<20" for v in au["byCountry"].values())
+    assert client.get(f"/business/campaigns/{cp['id']}/audience", headers=login(client, "u4@demo.vibeloop.app")).status_code in (403, 404)
+    lib = client.get("/ads/library?q=dosa", headers=login(client, "u4@demo.vibeloop.app")).json()["ads"]
+    assert lib[0]["sponsor"] == "Dosa Corner" and lib[0]["running"] and lib[0]["spendRange"].startswith("₹0") and "spent" not in lib[0]
+    assert client.get("/ads/library?q=nothing-like-this", headers=riya).json()["ads"] == []
