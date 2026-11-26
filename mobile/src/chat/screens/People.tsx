@@ -202,7 +202,7 @@ export function Towns({ navigation }: any) {
   const mine = st.towns.filter(t => t.role); const discover = st.towns.filter(t => !t.role); const [rulesFor, setRulesFor] = useState<string | null>(null);
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CTop title={tr('nav.Towns', 'Hoods')} right={<CIconBtn name="plus" label="Start a Hood" onPress={() => navigation.navigate('CreateTown')} />} />
+      <CTop title={tr('nav.Towns', 'Hoods')} right={<View style={{ flexDirection: 'row', gap: 6 }}><CIconBtn name="speaker" label="Channels" onPress={() => navigation.navigate('Channels')} /><CIconBtn name="plus" label="Start a Hood" onPress={() => navigation.navigate('CreateTown')} /></View>} />
       <Text style={[ct.tiny, { marginBottom: 8 }]}>YOUR HOODS · {mine.length}</Text>
       {mine.map(t => (
         <CCard key={t.id} onPress={() => navigation.navigate('TownRoom', { id: t.id })} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
