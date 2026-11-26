@@ -9,8 +9,8 @@ For a period (whole months, UTC):
   payouts       cash paid out to creators
 Balances at the period end:
   inClearing    collected by the gateway but not yet settled to the bank
-  deferred      ad wallets (prepaid, not yet spent; liability) + the unexpired part of active subscriptions
-                (estimated: subscriptions are booked as revenue when paid, so this is a disclosure, not a posting)
+  deferred      ad wallets (prepaid, not yet spent; liability) + deferred_revenue (subscriptions paid, not yet earned;
+                LS-5 releases it daily)
   receivable    agency wallets below zero (credit lines)
   creatorPayable  owed to creators
 Test-mode / sandbox money is excluded unless includeTest=true. Every number comes from journal lines, so the page
@@ -28,6 +28,8 @@ from .security import audit
 from .perms import perm
 
 router = APIRouter()
+from . import deferral as _DF  # noqa: E402  LS-5 deferred revenue endpoints
+router.include_router(_DF.router)
 FIN = perm("finance")
 REVENUE = ("revenue_commission", "revenue_subscription", "revenue_ads")
 COLLECT_KINDS = ("sale", "platform_sale", "ad_topup")
@@ -65,10 +67,11 @@ def flows(db: Session, start: int, end: int, include_test: bool) -> dict:
         if acct == "bank" and kind == "settlement": f["settled"] += amt
         if acct == "bank" and kind in ("payout", "payout_return"): f["payouts"] += -amt
         if acct in REVENUE: f[acct] += -amt
+        if acct == "deferred_revenue" and kind == "platform_sale": f["deferredIn"] += -amt
         if acct == "tax_payable": f["gst"] += -amt
     rec = {a.replace("revenue_", ""): f[a] for a in REVENUE}
     return {"billings": f["billings"], "refunds": f["refunds"], "netBillings": f["billings"] - f["refunds"], "settled": f["settled"],
-            "recognised": {**rec, "total": sum(rec.values())}, "gstCollected": f["gst"], "payouts": f["payouts"]}
+            "recognised": {**rec, "total": sum(rec.values())}, "gstCollected": f["gst"], "deferredBilled": f["deferredIn"], "payouts": f["payouts"]}
 
 def balances_at(db: Session, end: int, include_test: bool) -> dict:
     b = defaultdict(int); wallets = defaultdict(int)
@@ -77,21 +80,10 @@ def balances_at(db: Session, end: int, include_test: bool) -> dict:
         if acct == "advertiser_wallet": wallets[party] += amt
     prepaid = sum(-v for v in wallets.values() if v < 0)          # credit balance = we owe ad time
     receivable = sum(v for v in wallets.values() if v > 0)        # debit balance = agency owes us (credit line)
-    subs = deferred_subscriptions(db, end, include_test)
+    subs = -b["deferred_revenue"]  # LS-5: real liability from the journal
     return {"inClearing": b["gateway_clearing"], "bank": b["bank"], "creatorPayable": -b["creator_payable"], "taxPayable": -b["tax_payable"],
-            "deferred": {"adWallets": prepaid, "subscriptions": subs, "total": prepaid + subs, "subscriptionsNote": "estimate; booked as revenue when paid"},
+            "deferred": {"adWallets": prepaid, "subscriptions": subs, "total": prepaid + subs, "subscriptionsNote": "deferred_revenue balance (released daily over each paid period)"},
             "receivable": receivable}
-
-def deferred_subscriptions(db: Session, at: int, include_test: bool) -> int:
-    """Unexpired share of each active subscription's last paid order (straight-line over its period)."""
-    total = 0
-    for s in db.scalars(select(M.Subscription).where(M.Subscription.status.in_(("active", "grace", "cancelled")), M.Subscription.renews_at > at)):
-        o = db.get(M.Order, s.order_id)
-        if not o or o.status != "paid" or (o.test_mode and not include_test) or not o.paid_at or o.paid_at > at: continue
-        period = max(1, s.renews_at - o.paid_at)
-        total += o.amount * (s.renews_at - at) // period
-    return total
-
 
 @router.get("/admin/finance/position")
 def overview(frm: str = Query(..., alias="from", pattern=r"^\d{4}-\d{2}$"), to: str = Query(..., pattern=r"^\d{4}-\d{2}$"), includeTest: bool = False,

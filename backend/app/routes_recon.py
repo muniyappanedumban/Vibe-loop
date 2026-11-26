@@ -263,6 +263,10 @@ def scheduled_run(db: Session, force: bool = False) -> dict | None:
 def recon_loop(stop: threading.Event, every_sec: int = 600):
     while not stop.wait(every_sec):
         db = SessionLocal()
+        try:
+            from . import deferral
+            deferral.release_due(db); db.commit()  # LS-5: earn subscription revenue day by day
+        except Exception: log.exception("deferred revenue release failed"); db.rollback()
         try: scheduled_run(db)
         except Exception: log.exception("scheduled reconciliation failed"); db.rollback()
         finally: db.close()
