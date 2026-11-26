@@ -2,11 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { call } from '../lib/api';
 import { isVideoUrl, posterOf } from '../lib/uploads';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect } from 'react-native-svg';
-import { C, PRISM, R, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, ScoreRing, Thumb, Avatar, Section, Row, Field, Toggle, NotReady, useToast, IconBtn } from '../components/UI';
+import { C, PRISM, R, S, T, VIVID } from '../theme/tokens';
+import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, ScoreRing, Thumb, Avatar, Section, Row, Field, Toggle, NotReady, useToast, IconBtn, Segmented } from '../components/UI';
+import { ProfileHero } from '../components/ProfileHero';
 import { Icon } from '../components/Icon';
 import { useStore, balanceOf, PLATFORM_FEE } from '../store/useStore';
 import { loopScore } from '../lib/score';
@@ -45,26 +46,18 @@ export function Profile({ navigation }: any) {
   useFocusEffect(React.useCallback(() => { if (online()) call<any>('GET', '/users/me/posts').then(setSrv).catch(() => {}); }, [so.posts.length]));
   const local = so.posts.filter(p => p.mine);
   const mine = srv ? srv.items : local;
-  const grid = mine; const dropCount = srv?.user?.posts ?? mine.length;
+  const [tab, setTab] = useState<'all' | 'motion' | 'photo'>('all');
+  const grid = tab === 'all' ? mine : mine.filter((p: any) => (tab === 'motion' ? p.kind === 'motion' || p.mediaKind === 'video' : p.kind === 'photo' || p.kind === 'carousel')); const dropCount = srv?.user?.posts ?? mine.length;
+  const acct = useSess(x => x.accounts.find(a => a.id === x.activeId));
+  const [hl, setHl] = useState<any[]>([]);  // real highlights (saved Blinks); the old hard-coded "Forever Sparks" row is gone
+  useEffect(() => { if (online()) call<any[]>('GET', '/users/me/highlights').then(r => setHl((r ?? []).filter(h => h.count > 0))).catch(() => setHl([])); }, []);
   return (
     <Screen pad={false}>
-      <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.cover}>
-        {(prof?.cover ?? srv?.user?.cover) ? <Image source={{ uri: base + (prof?.cover ?? srv?.user?.cover) }} style={StyleSheet.absoluteFill} /> : null}
-        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
-          <IconBtn dark name="search" label="Search" onPress={() => navigation.navigate('Search')} />
-          <IconBtn dark name="gear" label="Settings" onPress={() => navigation.navigate('SettingsHub')} />
-        </View>
-      </LinearGradient>
-      <View style={{ paddingHorizontal: 20, marginTop: -52 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
-          <View><Avatar name={st.user.name} hue={280} size={100} ring uri={prof?.avatar_social ?? srv?.user?.avatar} /><View style={s.mood}><VibeMoji id={so.profileMood} size={34} /></View></View>
-          <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-around', paddingBottom: 6 }}>
-            {[[dropCount, 'Drops'], ...(srv ? [[srv.user.followers, 'Followers']] : [[so.saved.length, 'Saved']]), [srv?.user?.following ?? so.following.length, 'Following']].map(([n, t]) => (
-              <View key={t as string} style={{ alignItems: 'center' }}><Text style={{ fontWeight: '700', fontSize: 20 }}>{n}</Text><Text style={T.small}>{t}</Text></View>))}
-          </View>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 }}><Text style={T.h2}>{st.user.name}</Text><Tag label="CREATOR" /></View>
-        <Text style={T.small}>{st.user.handle}</Text>
+      <ProfileHero tag="CREATOR"
+        user={{ name: prof?.name ?? acct?.name ?? st.user.name, handle: prof?.handle ?? acct?.handle ?? st.user.handle, hue: acct?.hue ?? 280, avatar: prof?.avatar_social ?? srv?.user?.avatar, cover: prof?.cover ?? srv?.user?.cover,
+          profileVideo: prof?.profile_video ?? srv?.user?.profileVideo, pronouns: prof?.pronouns, posts: dropCount, followers: srv?.user?.followers ?? 0, following: srv?.user?.following ?? so.following.length }}
+        top={<><IconBtn dark name="search" label="Search" onPress={() => navigation.navigate('Search')} /><IconBtn dark name="gear" label="Settings" onPress={() => navigation.navigate('SettingsHub')} /></>} />
+      <View style={{ paddingHorizontal: 20 }}>
         <Text style={[T.body, { marginTop: 8, lineHeight: 20 }]}>{prof?.social_bio || so.bio}</Text>
         {(prof?.links?.length || (moneyOn && feats.store)) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
           {(prof?.links ?? []).map((l: string) => <Chip key={l} icon="link" label={l.replace(/^https?:\/\//, '').slice(0, 28)} onPress={() => Linking.openURL(/^https?:/.test(l) ? l : 'https://' + l).catch(() => {})} />)}
@@ -72,13 +65,16 @@ export function Profile({ navigation }: any) {
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
           <Btn small title="Edit profile" kind="ink" style={{ flex: 1 }} onPress={() => navigation.navigate('EditProfile')} />
           {personasOn && online() ? <IconBtn name="users" label="Personas" onPress={() => navigation.navigate('Personas')} /> : null}
-          <Btn small title="New Moment" icon="plus" style={{ flex: 1 }} onPress={() => navigation.navigate('NewPost')} />
+          <Btn small title="New Drop" icon="plus" style={{ flex: 1 }} onPress={() => navigation.navigate('NewPost')} />
         </View>
-        <Section title="Forever Sparks">
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{['Chai eps', 'BTS', 'Fans', 'Travel'].map((h, i) => (
-            <Pressable key={h} style={{ alignItems: 'center', flex: 1, maxWidth: 84 }} onPress={() => navigation.navigate('Sparks', { start: i })}><View style={s.hl}><VibeMoji id={[42, 118, 203, 311][i]} size={40} /></View><Text style={{ fontSize: 11, fontWeight: '700', marginTop: 4 }}>{h}</Text></Pressable>))}</View>
-        </Section>
-        <Section title={`Drops · ${dropCount}`}>
+        {hl.length ? <Section title="Highlights" action="Manage" onAction={() => navigation.navigate('Highlights')}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>{hl.map(h => (
+            <Pressable key={h.id} style={{ alignItems: 'center', width: 72 }} onPress={() => navigation.navigate('Highlights')} accessibilityRole="button" accessibilityLabel={`Highlight ${h.title}`}>
+              <LinearGradient colors={VIVID as any} style={{ width: 66, height: 66, borderRadius: 33, padding: 3 }}><View style={{ flex: 1, borderRadius: 30, backgroundColor: `hsl(${h.hue ?? 260}, 60%, 55%)`, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.bg }}><Icon name="star" size={20} color="#fff" /></View></LinearGradient>
+              <Text style={{ fontSize: 11, fontWeight: '700', marginTop: 4 }} numberOfLines={1}>{h.title}</Text></Pressable>))}</ScrollView>
+        </Section> : online() ? <Pressable onPress={() => navigation.navigate('Highlights')} style={{ marginTop: S.lg }} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>+ Save your Blinks as Highlights</Text></Pressable> : null}
+        <Segmented style={{ marginTop: S.lg }} options={[{ key: 'all', label: 'Drops' }, { key: 'motion', label: 'Flicks' }, { key: 'photo', label: 'Photos' }]} value={tab} onChange={setTab} />
+        <Section title={`${tab === 'motion' ? 'Flicks' : tab === 'photo' ? 'Photos' : 'Drops'} · ${tab === 'all' ? dropCount : grid.length}`}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{grid.map(p => (
             <Pressable key={p.id} style={{ width: '32%' }} accessibilityRole="button" accessibilityLabel={`Open Drop ${p.text.slice(0, 20)}`} onPress={() => online() && navigation.navigate('Comments', { id: p.id })}>{p.kind === 'thought' ? <View style={[s.gridT, { backgroundColor: p.bg ?? C.violet }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }} numberOfLines={5}>{p.text}</Text></View> : <View><Media uri={(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={150} radius={6} />{(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <View style={s.play}><Icon name="play" size={12} color="#fff" /></View> : null}</View>}</Pressable>))}</View>
           {!mine.length ? <Text style={T.small}>Your Drops show up here. Tap + to make your first one.</Text> : null}

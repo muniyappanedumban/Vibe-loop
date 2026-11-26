@@ -51,3 +51,16 @@ def test_switches(client, admin, riya):
     assert client.get("/sounds", headers=riya).status_code == 403
     url = _audio("snda3")
     assert client.post("/posts", headers=riya, json={"kind": "audio", "text": "off", "mediaUrl": url}).status_code == 403
+
+
+def test_trending_sounds_rank_by_recent_public_uses(client, riya):
+    a = client.post("/sounds", headers=riya, json={"mediaUrl": _audio("sndt1"), "title": "Hot Track"}).json()["id"]
+    b = client.post("/sounds", headers=riya, json={"mediaUrl": _audio("sndt2"), "title": "Quiet Track"}).json()["id"]
+    for i in range(3): client.post("/posts", headers=riya, json={"kind": "thought", "text": f"hot {i}", "sound": a})
+    client.post("/posts", headers=riya, json={"kind": "thought", "text": "quiet", "sound": b})
+    client.post("/posts", headers=riya, json={"kind": "thought", "text": "circle only", "sound": b, "audience": "quiet"})
+    t = client.get("/sounds/trending?days=7", headers=riya)
+    assert t.status_code == 200, t.text
+    items = t.json()["items"]
+    assert [x["id"] for x in items][:2] == [a, b] and items[0]["usesInWindow"] == 3 and items[0]["trend"] == "new"
+    assert items[1]["usesInWindow"] == 1                                          # the non-public use isn't counted

@@ -61,3 +61,13 @@ def test_search_and_escaping(client, riya, monkeypatch):
     h = client.get("/_site/search?q=chai").text
     assert "<script>alert(1)</script>" not in h and "&lt;script&gt;" in h
     assert "# VibeLoop" in client.get("/_site/llms.txt").text
+
+
+def test_marketing_pages_redirect_to_landing_when_configured(client, monkeypatch):
+    monkeypatch.setenv("MARKETING_URL", "https://www.vibeloop.example")
+    r = client.get("/_site/glow", follow_redirects=False)
+    assert r.status_code == 301 and r.headers["location"] == "https://www.vibeloop.example/features"
+    assert client.get("/_site/", follow_redirects=False).headers["location"] == "https://www.vibeloop.example/"
+    assert client.get("/_site/help").status_code == 200                       # member/CMS pages stay here
+    monkeypatch.setenv("SITE_INDEX", "1")
+    assert "Sitemap: https://www.vibeloop.example/sitemap.xml" in client.get("/_site/robots.txt").text

@@ -88,6 +88,28 @@ def list_sounds(q: str | None = Query(None, max_length=60), genre: str | None = 
     return {"items": [sound_json(s, by.get(s.created_by)) for s in rows[:PAGE]], "nextCursor": cursor + PAGE if len(rows) > PAGE else None}
 
 
+@router.get("/sounds/trending")
+def trending_sounds(days: int = Query(7, ge=1, le=30), limit: int = Query(20, ge=1, le=50), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Trending audio (Reels-style): sounds ranked by how many public Drops/Flicks used them in the last `days`, boosted
+    by growth vs the window before. Hidden sounds and non-public/hidden posts don't count."""
+    _on(db, u, "sounds")
+    from sqlalchemy import case
+    now = M.now_ms(); w = days * 86_400_000
+    rows = db.execute(select(PostSound.sound_id,
+                             func.sum(case((M.Post.at >= now - w, 1), else_=0)),
+                             func.sum(case((M.Post.at < now - w, 1), else_=0)))
+                      .join(M.Post, M.Post.id == PostSound.post_id)
+                      .where(M.Post.at >= now - 2 * w, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
+                      .group_by(PostSound.sound_id)).all()
+    stats = {sid: (int(cur or 0), int(prev or 0)) for sid, cur, prev in rows if (cur or 0) > 0}
+    if not stats: return {"items": [], "days": days}
+    snds = {x.id: x for x in db.scalars(select(Sound).where(Sound.id.in_(list(stats)), Sound.status == "active"))}
+    def score(sid): cur, prev = stats[sid]; return cur + 0.5 * max(0, cur - prev)
+    top = sorted((sid for sid in stats if sid in snds), key=lambda sid: (-score(sid), snds[sid].title))[:limit]
+    return {"days": days, "items": [{**sound_json(snds[sid]), "usesInWindow": stats[sid][0], "usesBefore": stats[sid][1],
+                                     "trend": "new" if stats[sid][1] == 0 else "up" if stats[sid][0] > stats[sid][1] else "steady" if stats[sid][0] == stats[sid][1] else "down"} for sid in top]}
+
+
 @router.get("/sounds/{sid}")
 def get_sound(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "sounds")

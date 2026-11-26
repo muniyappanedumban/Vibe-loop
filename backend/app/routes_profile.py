@@ -22,6 +22,18 @@ def own_image(db: Session, u: M.User, url: str | None) -> str | None:
     mf.public = True  # avatars/covers are shown to everyone
     return url
 
+PROFILE_VIDEO_MAX_SEC = 30
+def own_video(db: Session, u: M.User, url: str | None) -> str | None:
+    """V7 profile video: your own uploaded clip, up to 30 s, shown on your Glow profile."""
+    if url is None or url == "": return None
+    bad = HTTPException(400, "Profile video must be your own uploaded /media video")
+    if not re.match(r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$", url): raise bad
+    mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
+    if not mf or mf.owner_id != u.id or mf.kind != "video": raise bad
+    if mf.duration_sec and mf.duration_sec > PROFILE_VIDEO_MAX_SEC + 0.5: raise HTTPException(400, f"Profile videos are up to {PROFILE_VIDEO_MAX_SEC} seconds")
+    mf.public = True
+    return url
+
 def apply_v4_profile(db: Session, u: M.User, d: dict):
     """Pops the v4 column fields out of a PATCH /me/profile body and applies them."""
     for k in ("avatar_social", "avatar_chat", "cover"):
@@ -32,6 +44,7 @@ def apply_v4_profile(db: Session, u: M.User, d: dict):
         links = [x.strip() for x in (d.pop("links") or []) if x and x.strip()]
         if any(not URL_RE.match(x) for x in links): raise HTTPException(400, "Links must be http(s) URLs")
         u.links = links[:3]
+    if "profile_video" in d: d["profile_video"] = own_video(db, u, d["profile_video"])  # stays in u.profile JSON
     if "last_seen_visible" in d:
         v = d.pop("last_seen_visible")
         if v is not None: u.last_seen_visible = bool(v)
