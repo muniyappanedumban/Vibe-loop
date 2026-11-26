@@ -2,6 +2,7 @@
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
+ENV NODE_OPTIONS=--max-old-space-size=640 npm_config_audit=false npm_config_fund=false
 RUN npm ci --ignore-scripts
 COPY . .
 ARG VITE_SITE_URL=""
