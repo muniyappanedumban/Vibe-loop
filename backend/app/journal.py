@@ -15,6 +15,8 @@ Chart of accounts (normal balance in brackets):
   revenue_ads              [revenue]   recognised ad spend
   deferred_revenue         [liability] subscription revenue paid for but not yet earned (LS-5; released daily)
   tax_payable              [liability] GST collected on platform supplies, owed to the government (LS-3; only when GST is on)
+  gateway_fees             [expense]   payment gateway charges (MDR) deducted from settlements (LS-6)
+  gst_input_credit         [asset]     GST charged on gateway fees, claimable as input tax credit (LS-6)
   adjustments_expense      [expense]   goodwill credits and corrections paid to creators
 Signed amounts below: debit = positive, credit = negative."""
 from collections import defaultdict
@@ -26,7 +28,8 @@ from . import models as M
 
 ACCOUNTS = {"gateway_clearing": "asset", "bank": "asset", "creator_payable": "liability", "advertiser_wallet": "liability",
             "revenue_commission": "revenue", "revenue_subscription": "revenue", "revenue_ads": "revenue", "adjustments_expense": "expense",
-            "tax_payable": "liability", "deferred_revenue": "liability"}
+            "tax_payable": "liability", "deferred_revenue": "liability",
+            "gateway_fees": "expense", "gst_input_credit": "asset"}
 PARTY_ACCOUNTS = {"creator_payable", "advertiser_wallet"}
 
 
@@ -149,6 +152,12 @@ def on_ad_tax(db: Session, invoice_id: str, tax: int, test_mode: bool = False):
     """Monthly ad tax invoice: ad spend was recognised GST-inclusive as it happened; the invoice moves the GST part out
     of revenue (negative tax = credit note, moves it back)."""
     post(db, "ad_tax", [("revenue_ads", None, tax), ("tax_payable", None, -tax)], idem=f"adtax:{invoice_id}", ref=invoice_id, memo="GST on ad spend", test_mode=test_mode)
+
+def on_settlement(db: Session, provider: str, reference: str, gross: int, fees: int, fee_tax: int, by: str, test_mode: bool = False):
+    """Gateway → bank. gross leaves clearing; the bank receives gross − fees − fee GST (LS-6 MDR booking)."""
+    return post(db, "settlement", [("bank", None, gross - fees - fee_tax), ("gateway_fees", None, fees), ("gst_input_credit", None, fee_tax),
+                                   ("gateway_clearing", None, -gross)], idem=f"settle:{provider}:{reference}", ref=reference,
+                memo=f"{provider} settlement" + (f" · fees {fees} + GST {fee_tax}" if fees or fee_tax else ""), by=by, test_mode=test_mode)
 
 def on_ad_refund(db: Session, advertiser_id: str, amount: int, key: str, campaign_id: str, reason: str):
     post(db, "ad_refund", [("revenue_ads", None, amount), ("advertiser_wallet", advertiser_id, -amount)], idem=f"adrefund:{key}", ref=campaign_id, memo=reason)
