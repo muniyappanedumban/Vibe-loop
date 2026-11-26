@@ -17,7 +17,18 @@ router = APIRouter()
 EXPO_URL = "https://exp.host/--/api/v2/push/send"
 POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="vl-push")
 SYNC = False  # tests: run sends inline
-PUSH_KINDS = {"message", "mention", "friend", "follow_request", "call", "call_invite", "test"}
+# kind → category. The category is the Android channel and the user's per-category switch (settings.push.<category>).
+CATEGORY = {"message": "messages", "mention": "social", "friend": "social", "ping": "messages", "town": "messages", "status": "messages",
+            "call": "calls", "call_invite": "calls", "group_call": "calls",
+            "reaction": "social", "comment": "social", "like": "social", "follow": "social", "follow_request": "social", "follow_accepted": "social",
+            "blink": "social", "post": "social",
+            "gift": "money", "earning": "money", "payment": "money", "subscription": "money", "business": "money", "tip": "money",
+            "orbit": "location",
+            "copyright": "account", "approval": "account", "test": "account"}
+CATEGORIES = ("messages", "calls", "social", "money", "location", "account")
+PUSH_KINDS = set(CATEGORY)
+RECEIPT_URL = "https://exp.host/--/api/v2/push/getReceipts"
+RECEIPT_DELAY_SEC = 20
 
 def _submit(fn, *a):
     if SYNC: fn(*a)
@@ -65,9 +76,11 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             if not feature(db, u, "push"): return
             if module == "social" and prof(u)["focus_social_muted"]: return  # Focus Switch
             if in_quiet_hours(u.settings or {}): return
-            gate = hush_gate(db, u, kind, data)
-            if gate is False: return
-            if gate == "nopreview": body = "New message"
+            if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return   # per-category switch
+            if module != "social":
+                gate = hush_gate(db, u, kind, data)
+                if gate is False: return
+                if gate == "nopreview": body = "New message"
         expo = [t for t in toks if t.provider == "expo"]
         for t in toks:
             if t.provider != "expo": db.add(M.PushSend(user_id=uid, kind=kind, provider=t.provider, status="skipped", error="FCM sending not configured — use Expo tokens"))
@@ -76,21 +89,64 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             cfg = get_config(db, "expo") or {}
             hdr = {"Accept": "application/json", "Content-Type": "application/json"}
             if cfg.get("accessToken"): hdr["Authorization"] = f"Bearer {cfg['accessToken']}"
-            msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": data, "sound": "default"} for t in expo]
+            cat = CATEGORY.get(kind, "account")
+            msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": data, "sound": "default", "channelId": cat,
+                     "priority": "high" if cat in ("messages", "calls") else "default"} for t in expo]
             try:
                 r = httpx.post(EXPO_URL, json=msgs, headers=hdr, timeout=10)
                 tickets = (r.json() or {}).get("data") if r.status_code == 200 else None
                 if not isinstance(tickets, list): tickets = [{"status": "error", "message": f"HTTP {r.status_code}"}] * len(expo)
             except (httpx.HTTPError, ValueError) as e: tickets = [{"status": "error", "message": f"Expo unreachable ({type(e).__name__})"}] * len(expo)
+            pending = []
             for t, tk in zip(expo, tickets):
                 ok = isinstance(tk, dict) and tk.get("status") == "ok"
                 errc = "" if ok else str((tk.get("details") or {}).get("error") or tk.get("message") or "error")[:300]
-                db.add(M.PushSend(user_id=uid, kind=kind, provider="expo", status="sent" if ok else "failed", error=errc))
+                row = M.PushSend(user_id=uid, kind=kind, provider="expo", status="sent" if ok else "failed", error=errc); db.add(row)
                 if errc == "DeviceNotRegistered": db.execute(delete(M.PushToken).where(M.PushToken.token == t.token))
+                if ok and tk.get("id"): pending.append((row, tk["id"], t.token))
+            db.flush()
+            if pending and not SYNC: POOL.submit(_receipts, [(r.id, tid, tok) for r, tid, tok in pending], hdr)   # tests call _receipts directly
         db.commit()
     except Exception as e:
         log.warning("push send failed (%s)", type(e).__name__); db.rollback()
     finally: db.close()
+
+def _receipts(items: list, hdr: dict):
+    """Expo receipts ~20 s later: "sent" (accepted by Expo) becomes "delivered" (handed to FCM/APNs) or "failed" with the
+    reason (e.g. InvalidCredentials = Firebase key missing in Expo, DeviceNotRegistered = token removed)."""
+    if not SYNC: time.sleep(RECEIPT_DELAY_SEC)   # Expo asks to wait before fetching receipts
+    db = SessionLocal()
+    try:
+        try:
+            r = httpx.request("POST", RECEIPT_URL, json={"ids": [tid for _, tid, _ in items]}, headers=hdr, timeout=10)
+            got = (r.json() or {}).get("data") or {} if r.status_code == 200 else {}
+        except (httpx.HTTPError, ValueError): got = {}
+        for rid, tid, tok in items:
+            rc = got.get(tid); row = db.get(M.PushSend, rid)
+            if not rc or not row: continue
+            if rc.get("status") == "ok": row.status = "delivered"
+            else:
+                row.status = "failed"; row.error = str((rc.get("details") or {}).get("error") or rc.get("message") or "error")[:300]
+                if row.error == "DeviceNotRegistered": db.execute(delete(M.PushToken).where(M.PushToken.token == tok))
+        db.commit()
+    except Exception as e:
+        log.warning("push receipts failed (%s)", type(e).__name__); db.rollback()
+    finally: db.close()
+
+class PushPrefs(BaseModel):
+    messages: bool | None = None; calls: bool | None = None; social: bool | None = None
+    money: bool | None = None; location: bool | None = None; account: bool | None = None
+@router.get("/me/push-prefs")
+def get_push_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    p = ((u.settings or {}).get("push") or {})
+    return {"categories": {c: p.get(c) is not False for c in CATEGORIES},
+            "devices": db.scalar(select(func.count()).select_from(M.PushToken).where(M.PushToken.user_id == u.id)) or 0,
+            "quietHours": (u.settings or {}).get("quietHours") or {"on": False}}
+@router.put("/me/push-prefs")
+def put_push_prefs(b: PushPrefs, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    s = dict(u.settings or {}); p = dict(s.get("push") or {})
+    for c, v in b.model_dump(exclude_none=True).items(): p[c] = bool(v)
+    s["push"] = p; u.settings = s; db.commit(); return get_push_prefs(u, db)
 
 class TokenIn(BaseModel):
     token: str = Field(min_length=8, max_length=300); platform: str = Field(pattern=r"^(ios|android|web)$"); provider: str = Field(default="expo", pattern=r"^(expo|fcm)$")

@@ -44,8 +44,37 @@ def people(db: Session, u: M.User, q: str, limit: int) -> list[M.User]:
     if has_trgm(db):
         sim = func.greatest(func.similarity(handle, q), func.similarity(name, q))
         match = or_(match, sim > SIM); order = [sim.desc(), M.User.handle]
-    rows = db.scalars(select(M.User).where(M.User.suspended == False, match).order_by(*order).limit(limit + len(hide))).all()  # noqa: E712
-    return [x for x in rows if x.id not in hide][:limit]
+    rows = [x for x in db.scalars(select(M.User).where(M.User.suspended == False, match).order_by(*order).limit(limit * 3 + len(hide))).all() if x.id not in hide]  # noqa: E712
+    return rank_people(db, u, q, rows)[:limit]
+
+
+def rank_people(db: Session, u: M.User, q: str, rows: list[M.User]) -> list[M.User]:
+    """Priority order (top results first): exact @ID → @ID prefix → name prefix → people you know (friends, people you
+    follow, people who follow you) → verified → popularity (followers, log-scaled) → closest spelling. The DB query
+    finds candidates; this decides the order, so a famous stranger never outranks your exact match or your friend."""
+    import math
+    if not rows: return rows
+    ids = [x.id for x in rows]; qb = q.lstrip("@")
+    fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_(ids)).group_by(M.Edge.target)).all())
+    i_follow = set(db.scalars(select(M.Edge.target).where(M.Edge.kind == "follow", M.Edge.user_id == u.id, M.Edge.target.in_(ids))))
+    follows_me = set(db.scalars(select(M.Edge.user_id).where(M.Edge.kind == "follow", M.Edge.target == u.id, M.Edge.user_id.in_(ids))))
+    friends = set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id, M.Friend.friend_id.in_(ids))))
+    def score(x: M.User) -> float:
+        h = (x.handle or "").lstrip("@").lower(); n = (x.name or "").lower()
+        s = 0.0
+        if h == qb: s += 1000
+        elif h.startswith(qb): s += 400
+        if n == qb: s += 300
+        elif n.startswith(qb) or any(w.startswith(qb) for w in n.split()): s += 200
+        if qb in h or qb in n: s += 50
+        if x.id in friends: s += 150
+        if x.id in i_follow: s += 120
+        if x.id in follows_me: s += 60
+        if x.verified: s += 40
+        s += 25 * math.log10(1 + fol.get(x.id, 0))
+        return s
+    pos = {x.id: i for i, x in enumerate(rows)}                         # DB order (similarity) breaks ties
+    return sorted(rows, key=lambda x: (-score(x), pos[x.id]))
 
 
 def tags(db: Session, u: M.User, q: str, limit: int) -> list[dict]:

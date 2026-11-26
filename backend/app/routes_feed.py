@@ -125,13 +125,29 @@ def like_comment(cid: str, u: M.User = Depends(current_user), db: Session = Depe
     if not c or (c.held and c.by != u.id): raise HTTPException(404, "Comment not found")
     viewable_post(db, c.post_id, u)
     lb = list(c.liked_by or [])
-    c.liked_by = [x for x in lb if x != u.id] if u.id in lb else lb + [u.id]; db.commit(); return comment_json(db, c, u)
+    liked = u.id not in lb
+    c.liked_by = [x for x in lb if x != u.id] if u.id in lb else lb + [u.id]
+    if liked:
+        from .social_notify import comment_like; comment_like(db, u, c)
+    db.commit(); return comment_json(db, c, u)
 
 # ---------- Glow: profile grids + server search ----------
 def _follow_state(db: Session, me: M.User, t: M.User) -> str:
     if db.get(M.Edge, (me.id, "follow", t.id)): return "following"
     pend = db.scalar(select(M.FollowRequest.id).where(M.FollowRequest.from_id == me.id, M.FollowRequest.to_id == t.id, M.FollowRequest.status == "pending").limit(1))
     return "requested" if pend else "none"
+
+def _relation(db: Session, u: M.User, t: M.User) -> dict:
+    """V7 profile: mutuals (people you follow who follow them; shared Squad friends) and your restrict state."""
+    if t.id == u.id: return {"mutuals": {"count": 0, "sample": []}, "mutualFriends": 0, "restricted": False}
+    from .serial import creator_json
+    mine = select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")
+    ids = db.scalars(select(M.Edge.user_id).where(M.Edge.kind == "follow", M.Edge.target == t.id, M.Edge.user_id.in_(mine))).all()
+    sample = db.scalars(select(M.User).where(M.User.id.in_(ids[:20]), M.User.suspended == False).limit(3)).all() if ids else []  # noqa: E712
+    myf = select(M.Friend.friend_id).where(M.Friend.user_id == u.id)
+    mf = db.scalar(select(func.count()).select_from(M.Friend).where(M.Friend.user_id == t.id, M.Friend.friend_id.in_(myf))) or 0
+    return {"mutuals": {"count": len(ids), "sample": [{"id": x.id, "name": x.name, "hue": x.hue, "avatar": creator_json(x, 0)["avatar"]} for x in sample]},
+            "mutualFriends": mf, "restricted": bool(db.get(M.Edge, (u.id, "restrict", t.id)))}
 
 @router.get("/users/{uid}/posts")
 def user_posts(uid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -149,7 +165,8 @@ def user_posts(uid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(curre
     vis = [p for p in rows if can_see(db, p, u)]
     total = db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == t.id, M.Post.hidden == False, M.Post.publish_at.is_(None))) or 0  # noqa: E712
     locked = t.id != u.id and bool(rows) and not vis
-    return {"user": {**creator_json(t, followers), "following": following, "posts": total, "followState": "self" if t.id == u.id else _follow_state(db, u, t)},
+    return {"user": {**creator_json(t, followers), "following": following, "posts": total, "followState": "self" if t.id == u.id else _follow_state(db, u, t),
+                     "profileVideo": (t.profile or {}).get("profile_video"), **_relation(db, u, t)},
             "items": posts_json(db, vis, u), "locked": locked, "nextCursor": cursor + PAGE if more else None}
 
 @router.get("/search")

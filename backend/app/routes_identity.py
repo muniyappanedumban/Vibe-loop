@@ -166,6 +166,7 @@ class ProfilePatch(BaseModel):
     country: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$"); lang: str | None = Field(default=None, pattern=r"^[a-z]{2,3}$")
     # v4
     avatar_social: str | None = Field(default=None, max_length=200); avatar_chat: str | None = Field(default=None, max_length=200); cover: str | None = Field(default=None, max_length=200)
+    profile_video: str | None = Field(default=None, max_length=200)  # V7: own ≤30 s clip on the Glow profile
     state: str | None = Field(default=None, pattern=r"^[A-Za-z]{0,3}$"); pronouns: str | None = Field(default=None, max_length=30)
     links: list[str] | None = Field(default=None, max_length=3); last_seen_visible: bool | None = None
 @router.patch("/me/profile")
