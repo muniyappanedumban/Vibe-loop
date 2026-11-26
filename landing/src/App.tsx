@@ -1,0 +1,37 @@
+import { Route, Routes } from 'react-router-dom';
+import { Layout } from './components/Layout';
+import Home from './pages/Home';
+import { FeatureDetail, FeaturesIndex } from './pages/Features';
+import { Advertisers, Business, Creators } from './pages/Audience';
+import { About, Help, Safety } from './pages/Company';
+import Contact from './pages/Contact';
+import { Cookies, NotFound, Privacy, Terms } from './pages/Legal';
+import { Login, Signup } from './pages/Auth';
+import { ProductDetail, ProductsIndex } from './pages/Products';
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Home />} />
+        <Route path="features" element={<FeaturesIndex />} />
+        <Route path="features/:slug" element={<FeatureDetail />} />
+        <Route path="products" element={<ProductsIndex />} />
+        <Route path="products/:slug" element={<ProductDetail />} />
+        <Route path="creators" element={<Creators />} />
+        <Route path="business" element={<Business />} />
+        <Route path="advertisers" element={<Advertisers />} />
+        <Route path="safety" element={<Safety />} />
+        <Route path="about" element={<About />} />
+        <Route path="help" element={<Help />} />
+        <Route path="contact" element={<Contact />} />
+        <Route path="privacy" element={<Privacy />} />
+        <Route path="terms" element={<Terms />} />
+        <Route path="cookies" element={<Cookies />} />
+        <Route path="login" element={<Login />} />
+        <Route path="signup" element={<Signup />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
+  );
+}
