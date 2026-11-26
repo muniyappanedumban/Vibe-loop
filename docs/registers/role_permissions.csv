@@ -1,0 +1,10 @@
+role,users.read,users.write,moderation.read,moderation.write,content.read,content.write,support.read,support.write,finance.read,finance.write,marketing.read,marketing.write,config.read,config.write,security.read,security.write,privacy.read,privacy.write,ops.read,ops.write,audit.read,analytics.read,roles.read,roles.manage
+owner,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes
+super_admin,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,
+ops_admin,yes,,yes,,yes,yes,yes,,,,,,yes,yes,,,,,yes,yes,yes,yes,,
+moderator,yes,,yes,yes,yes,,yes,,,,,,,,,,,,,,,,,
+security_admin,yes,yes,yes,,,,,,,,,,,,yes,yes,yes,yes,yes,,yes,,,
+finance_admin,yes,,,,,,,,yes,yes,yes,,,,,,,,,,yes,yes,,
+marketing_admin,yes,,,,yes,yes,,,,,yes,yes,,,,,,,,,,yes,,
+analyst,yes,,yes,,,,,,yes,,,,,,,,,,yes,,,yes,,
+support,yes,,yes,,yes,,yes,yes,,,,,,,,,yes,,,,,,,
