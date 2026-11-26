@@ -17,6 +17,7 @@ from .perms import perm, STAFF_ROLES
 STAFF = perm("support")
 CATEGORIES = ("harassment", "violation", "complaint", "collab_dispute", "scam", "impersonation", "self_harm", "grievance", "intimate_imagery", "other")
 TARGETS = ("user", "post", "message", "product", "hood", "none")
+ADMIN_CATS = CATEGORIES + ("legal_order",)  # legal_order: court / government takedown orders, filed by staff only
 STATUSES = ("open", "reviewing", "actioned", "closed")
 HIGH = {"harassment", "scam", "impersonation"}
 PRIORITY_RANK = {"urgent": 0, "high": 1, "normal": 2}
@@ -26,7 +27,7 @@ DAILY_CAP = 20
 # impersonation in morphed images ("intimate_imagery") must be removed within 24 hours of the complaint.
 HOUR = 3_600_000
 ACK_MS = 24 * HOUR
-RESOLVE_MS = {"intimate_imagery": 24 * HOUR}
+RESOLVE_MS = {"intimate_imagery": 24 * HOUR, "legal_order": 36 * HOUR}  # Rule 3(1)(d): act on a court/government order within 36 hours
 REMOVAL_MS = 72 * HOUR; DEFAULT_RESOLVE_MS = 15 * 24 * HOUR
 REMOVAL_CATS = {"harassment", "violation", "scam", "impersonation"}
 DONE = ("actioned", "closed")
@@ -50,7 +51,7 @@ def resolve_window(t: M.Ticket) -> int:
 def sla(t: M.Ticket, now: int | None = None) -> dict:
     """Grievance timers. ackAt = first staff update; resolvedAt = first move to actioned/closed (reopening doesn't reset it)."""
     now = now or M.now_ms(); h = t.history or []
-    ack_at = next((x["at"] for x in h[1:] if x.get("by")), None)
+    ack_at = t.at if t.category == "legal_order" else next((x["at"] for x in h[1:] if x.get("by")), None)  # staff-filed orders are acknowledged on intake
     res_at = next((x["at"] for x in h if x.get("status") in DONE), None)
     ack_due, res_due = t.at + ACK_MS, t.at + resolve_window(t)
     return {"ackDueAt": ack_due, "ackAt": ack_at, "resolveDueAt": res_due, "resolvedAt": res_at,
@@ -132,7 +133,7 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 # ---------- admin ----------
 @router.get("/admin/speakup")
-def admin_list(status: Literal[STATUSES] | None = None, category: Literal[CATEGORIES] | None = None, priority: Literal["urgent", "high", "normal"] | None = None,  # type: ignore[valid-type]
+def admin_list(status: Literal[STATUSES] | None = None, category: Literal[ADMIN_CATS] | None = None, priority: Literal["urgent", "high", "normal"] | None = None,  # type: ignore[valid-type]
                overdue_only: bool = Query(default=False, alias="overdue"), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     now = M.now_ms()
     q = select(M.Ticket).order_by(M.Ticket.at.desc()).limit(500 if overdue_only else 100)
@@ -147,6 +148,25 @@ def admin_list(status: Literal[STATUSES] | None = None, category: Literal[CATEGO
     open_rows = db.scalars(select(M.Ticket).where(M.Ticket.status.in_(("open", "reviewing"))).limit(2000))
     return {"items": [ticket_json(db, t, True) for t in rows], "counts": {s: counts.get(s, 0) for s in STATUSES}, "urgentOpen": urgent_open,
             "overdue": sum(1 for t in open_rows if overdue(t, now))}
+
+class LegalOrderIn(BaseModel):
+    authority: str = Field(min_length=3, max_length=120)  # e.g. "MeitY s69A", "Court of …", "Police (Cyber Cell) …"
+    reference: str = Field(min_length=2, max_length=80); orderDate: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    targetType: Literal[TARGETS] = "post"; targetId: str = Field(min_length=1, max_length=60)  # type: ignore[valid-type]
+    details: str = Field(default="", max_length=2000); evidence: list[str] = Field(default_factory=list, max_length=10)
+
+@router.post("/admin/speakup/legal-order")
+def legal_order(b: LegalOrderIn, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
+    """Record a takedown order from a court or the government as an urgent ticket with a 36-hour clock (IT Rules 2021, Rule 3(1)(d)).
+    The staff member who files it is the 'reporter'; act on it with the normal ticket actions (remove content / suspend)."""
+    import re
+    if any(not re.match(r"^(/media/[\w.-]+|https://\S{1,290})$", e) for e in b.evidence): raise HTTPException(400, "Evidence must be uploaded media (/media/…) or https links")
+    now = M.now_ms()
+    t = M.Ticket(code=new_code(db), reporter_id=a.id, category="legal_order", target_type=b.targetType, target_id=b.targetId,
+                 details=f"[{b.authority} · ref {b.reference} · dated {b.orderDate}] {b.details.strip()}"[:2000], evidence=b.evidence, priority="urgent",
+                 status="reviewing", at=now, updated_at=now, history=[{"at": now, "by": a.handle, "status": "reviewing", "note": "legal order recorded"}])
+    db.add(t); db.flush(); audit(db, a.handle, "speakup.legal_order", f"{t.code} {b.authority} ref {b.reference} {b.targetType}:{b.targetId}"); db.commit()
+    return ticket_json(db, t, True)
 
 @router.get("/admin/speakup/{tid}")
 def admin_get(tid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):

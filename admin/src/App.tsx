@@ -366,8 +366,34 @@ function Privacy() {
         {dry && <div className="dry"><b>Dry-run result · {dry.days}-day policy</b><span>{Object.entries(dry.wouldDelete).map(([k, v]) => `${v} ${k}`).join(' · ')} would be purged. Nothing was deleted.</span><small>{when(dry.at)}</small></div>}
         <p className="note">Saved to <code>settings/privacy</code>. Dry-runs are computed by the API and audited; real deletion jobs are not enabled.</p>
       </Card>
+      <GuardianConsentCard />
     </div>;
   }}</Gate>;
+}
+
+type GuardianRow = { id: string; handle: string; name: string; status: 'none' | 'requested' | 'granted' | 'revoked'; required: boolean; guardianName: string | null; guardianEmail: string | null; relationship: string | null; requestedAt: number | null; grantedAt: number | null; method: string | null };
+/** DPDP Act s9: under-18 accounts and their parent/guardian consent. The switch lives in User App Settings (safety.parentalConsent). */
+function GuardianConsentCard() {
+  const [f, setF] = useState('');
+  const r = useApi<{ items: GuardianRow[]; counts: Record<string, number> }>(`/admin/guardian-consent${f ? '?status=' + f : ''}`);
+  const { run, busy } = useAct();
+  const act = (x: GuardianRow, action: 'grant' | 'revoke') => {
+    const note = prompt(action === 'grant' ? 'How was the guardian verified? (kept in the audit log)' : 'Why is consent withdrawn?');
+    if (note && note.trim().length >= 3) run(() => api(`/admin/users/${x.id}/guardian-consent`, { method: 'POST', body: { action, note } }), `${x.handle}: consent ${action === 'grant' ? 'recorded' : 'withdrawn'}`, r.reload);
+  };
+  return <Card title="Guardian consent · under-18 accounts" extra={<LivePill />}>
+    <p className="note">With <b>Under-18s need parent/guardian consent</b> switched on (User App Settings → safety), teens can read but cannot post, message or upload until a guardian confirms the emailed code, or you record offline verification here. Reporting harm is never blocked.</p>
+    <div className="row"><select aria-label="consent status filter" value={f} onChange={e => setF(e.target.value)}><option value="">All</option>{['none', 'requested', 'granted', 'revoked'].map(x => <option key={x} value={x}>{cap(x)}{r.data ? ` (${r.data.counts[x] ?? 0})` : ''}</option>)}</select></div>
+    <Gate rs={[r]}>{() => <table><thead><tr><th>User</th><th>Status</th><th>Guardian</th><th>Since</th><th /></tr></thead><tbody>
+      {r.data!.items.map(x => <tr key={x.id}><td>{x.handle} <small className="muted">{x.name}</small></td>
+        <td><Pill tone={x.status === 'granted' ? 'mint' : x.status === 'requested' ? 'amber' : x.status === 'revoked' ? 'red' : 'gray'}>{x.status}</Pill>{x.required && x.status !== 'granted' && <small className="muted"> writes paused</small>}</td>
+        <td>{x.guardianName ? <>{x.guardianName} <small className="muted">{x.relationship} · {x.guardianEmail}</small></> : <span className="muted">—</span>}</td>
+        <td className="muted">{x.grantedAt ? when(x.grantedAt) : x.requestedAt ? when(x.requestedAt) : '—'}{x.method && <small> · {x.method === 'staff' ? 'staff' : 'email code'}</small>}</td>
+        <td className="r"><div className="row end">{x.status !== 'granted' && <button className="btn sm prism" disabled={busy} onClick={() => act(x, 'grant')}>Record consent</button>}
+          {x.status === 'granted' && <button className="btn sm ghost" disabled={busy} onClick={() => act(x, 'revoke')}>Withdraw</button>}</div></td></tr>)}
+      {!r.data!.items.length && <tr><td colSpan={5} className="empty">No under-18 accounts{f ? ' with this status' : ''}.</td></tr>}
+    </tbody></table>}</Gate>
+  </Card>;
 }
 
 /* ===================== Trust & safety (live API) ===================== */
@@ -2681,7 +2707,7 @@ type TicketList = { items: TicketRow[]; counts: Record<string, number>; urgentOp
 /** IT Rules 2021 grievance timers from the API (ack 24h; resolve 15d, removal 72h, intimate imagery 24h). */
 type TicketSla = { ackDueAt: number; ackAt: number | null; resolveDueAt: number; resolvedAt: number | null; ackOverdue: boolean; resolveOverdue: boolean; windowHours: number };
 const slaLate = (t: TicketRow) => !!t.sla && !['actioned', 'closed'].includes(t.status) && (t.sla.ackOverdue || t.sla.resolveOverdue);
-const SU_CATS = ['harassment', 'violation', 'complaint', 'collab_dispute', 'scam', 'impersonation', 'self_harm', 'grievance', 'intimate_imagery', 'other'];
+const SU_CATS = ['harassment', 'violation', 'complaint', 'collab_dispute', 'scam', 'impersonation', 'self_harm', 'grievance', 'intimate_imagery', 'legal_order', 'other'];
 const PRI_TONE: Record<string, string> = { urgent: 'red', high: 'amber', normal: 'gray' };
 const SU_STATUS_TONE: Record<string, string> = { open: 'amber', reviewing: 'violet', actioned: 'mint', closed: 'gray' };
 const nice = (s: string) => s.replace('_', ' ');
@@ -2699,6 +2725,7 @@ function SpeakUpPage() {
         <select aria-label="category filter" value={cat} onChange={e => setCat(e.target.value)}><option value="">Any category</option>{SU_CATS.map(x => <option key={x} value={x}>{nice(x)}</option>)}</select>
         <select aria-label="status filter" value={st} onChange={e => setSt(e.target.value)}><option value="">Any status</option>{['open', 'reviewing', 'actioned', 'closed'].map(x => <option key={x} value={x}>{cap(x)}</option>)}</select>
         <label className="row"><input type="checkbox" checked={late} onChange={e => setLate(e.target.checked)} /> Overdue only{q.data?.overdue ? <Pill tone="red">{q.data.overdue}</Pill> : null}</label></div>
+      <LegalOrderForm onDone={q.reload} />
       <p className="note">Grievance timers (IT Rules 2021): acknowledge within 24 h · resolve within 15 days · content-removal requests within 72 h · intimate or morphed imagery within 24 h. The first staff update counts as the acknowledgement.</p>
     </Card>
     <Gate rs={[q]}>{() => <div className="grid sugrid">
@@ -2711,6 +2738,24 @@ function SpeakUpPage() {
       {openId ? <TicketDetail id={openId} reload={q.reload} /> : <Card><p className="empty">Pick a ticket from the queue.</p></Card>}
     </div>}</Gate>
   </>;
+}
+/** Court / government takedown order → urgent ticket with a 36-hour clock (IT Rules 2021, Rule 3(1)(d)). */
+function LegalOrderForm({ onDone }: { onDone: () => void }) {
+  const { run, busy } = useAct();
+  const [open, setOpen] = useState(false);
+  const [v, setV] = useState({ authority: '', reference: '', orderDate: '', targetType: 'post', targetId: '', details: '' });
+  const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
+  if (!open) return <div className="row mt"><button className="btn sm ghost" onClick={() => setOpen(true)}>Record a legal / government order</button></div>;
+  const ok = v.authority.trim().length >= 3 && v.reference.trim().length >= 2 && /^\d{4}-\d{2}-\d{2}$/.test(v.orderDate) && v.targetId.trim();
+  return <div className="mt"><span className="lbl">Legal order (36-hour deadline)</span>
+    <div className="row"><input aria-label="issuing authority" placeholder="Authority (court, MeitY s69A, police cyber cell…)" value={v.authority} onChange={set('authority')} />
+      <input aria-label="order reference" placeholder="Reference no." value={v.reference} onChange={set('reference')} />
+      <input aria-label="order date" type="date" value={v.orderDate} onChange={set('orderDate')} /></div>
+    <div className="row"><select aria-label="target type" value={v.targetType} onChange={set('targetType')}>{['post', 'user', 'message', 'product', 'hood'].map(x => <option key={x} value={x}>{cap(x)}</option>)}</select>
+      <input aria-label="target id" placeholder="Target id" value={v.targetId} onChange={set('targetId')} />
+      <input className="grow" aria-label="order details" placeholder="What the order asks for" value={v.details} onChange={set('details')} /></div>
+    <div className="row end"><button className="btn sm ghost" onClick={() => setOpen(false)}>Cancel</button>
+      <button className="btn sm prism" disabled={busy || !ok} onClick={() => run(() => api('/admin/speakup/legal-order', { method: 'POST', body: v }), 'Legal order recorded', () => { setOpen(false); onDone(); })}>Record order</button></div></div>;
 }
 function TicketDetail({ id, reload }: { id: string; reload: () => void }) {
   const t = useApi<TicketRow>(`/admin/speakup/${id}`);

@@ -122,6 +122,13 @@ def write_limit(bucket: str):
     """FastAPI dependency: authenticated write endpoint limited per user and per IP. Returns the current user."""
     from .security import current_user
     def dep(req: Request, u=Depends(current_user)):
-        enforce_write(bucket, u.id, client_ip(req)); return u
+        enforce_write(bucket, u.id, client_ip(req))
+        if bucket != "report" and (u.profile or {}).get("teen"):  # DPDP s9: under-18 writes wait for guardian consent (switch on); reporting harm never waits
+            from .db import SessionLocal
+            from .routes_trust import consent_block
+            db = SessionLocal()
+            try: consent_block(db, u)
+            finally: db.close()
+        return u
     dep.__name__ = f"write_limit_{bucket}"
     return dep
