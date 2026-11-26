@@ -1,0 +1,159 @@
+// VibeLoop Earn — creator dashboard on the real ledger (vlq #37). Replaces the demo-store "Bag Check" on route 'Earnings'.
+// Reads: GET /me/earnings (balances), /me/earnings/ledger (paged entries), /me/earn/status (monetization approval),
+//        /me/earnings/statement?month=YYYY-MM (monthly statement). Money from the API is in paise (minor units).
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, ActivityIndicator, ScrollView } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { Screen, Header, Card, Btn, Chip, Row, Section, Segmented, StatStrip, useToast } from '../components/UI';
+import { call } from '../lib/api';
+import { ago } from '../lib/util';
+import type { IconName } from '../components/Icon';
+
+type Balances = { currency: string; available: number; pending: number; held: number; payoutRequested: number; paid: number; gross: number; commission: number;
+  byKind: Record<string, number>; onHold: boolean; minPayout: number; holdDays: number; canRequestPayout: boolean };
+type Entry = { id: string; kind: string; orderId: string | null; gross: number; commission: number; tax: number; net: number; status: string; note: string; at: number; availableAt: number | null; payoutId: string | null };
+type Status = { status: string; features: Record<string, boolean>; note: string; requireApproval: boolean; checks: Record<string, boolean>; explain: string };
+type Statement = { month: string; opening: number; closing: number; gross: number; commission: number; totalsByKind: Record<string, number>; lines: any[]; note: string };
+
+export const paise = (n: number) => '₹' + (n / 100).toLocaleString('en-IN', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 });
+const KIND_LABEL: Record<string, string> = { tip: 'Props', membership: 'Memberships', gift: 'Gifts', digital: 'Stash', subscription: 'Backstage Pass', campaign: 'Campaigns', refund: 'Refunds', adjustment: 'Adjustments', payout: 'Payouts' };
+const KIND_ICON: Record<string, IconName> = { tip: 'spark', membership: 'user', gift: 'gift', digital: 'download', subscription: 'star', campaign: 'chart', refund: 'undo', adjustment: 'gear', payout: 'send' };
+const STATUS_TONE: Record<string, string> = { pending: C.inkSoft, available: '#12A27C', held: '#C98A00', paid: C.violet, requested: C.violet, reversed: '#C2334A' };
+const thisMonth = () => new Date().toISOString().slice(0, 7);
+const shiftMonth = (m: string, d: number) => { const [y, mo] = m.split('-').map(Number); const t = new Date(Date.UTC(y, mo - 1 + d, 1)); return t.toISOString().slice(0, 7); };
+
+export function EarnDashboard({ navigation }: any) {
+  const [tab, setTab] = useState<'overview' | 'activity' | 'statement'>('overview');
+  const [bal, setBal] = useState<Balances | null>(null); const [st, setSt] = useState<Status | null>(null);
+  const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const { toast, show } = useToast();
+  const load = useCallback(async () => {
+    setBusy(true); setErr(null);
+    try { const [b, s] = await Promise.all([call<Balances>('GET', '/me/earnings'), call<Status>('GET', '/me/earn/status').catch(() => null)]); setBal(b); setSt(s); }
+    catch (e: any) { setErr(/switched off/i.test(e?.message ?? '') ? 'Earn is switched off right now. Money features open when VibeLoop turns them on in your region.' : (e?.message ?? 'Could not load your earnings')); }
+    finally { setBusy(false); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  return (
+    <View style={{ flex: 1 }}>
+      <Screen>
+        <Header title="Earn" sub="Real money only — every fee shown" />
+        <Segmented options={[{ key: 'overview', label: 'Overview' }, { key: 'activity', label: 'Activity' }, { key: 'statement', label: 'Statement' }]} value={tab} onChange={setTab} />
+        {err ? <Card style={{ marginTop: S.md }}><Text style={{ color: '#C2334A', fontWeight: '700' }}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}
+        {!bal && busy ? <ActivityIndicator color={C.violet} style={{ marginTop: 30 }} /> : null}
+        {bal && tab === 'overview' ? <Overview bal={bal} st={st} navigation={navigation} reload={load} show={show} /> : null}
+        {tab === 'activity' ? <Activity /> : null}
+        {tab === 'statement' ? <StatementView /> : null}
+      </Screen>
+      {toast}
+    </View>
+  );
+}
+
+function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: Status | null; navigation: any; reload: () => void; show: (m: string, k?: 'ok' | 'err') => void }) {
+  const kinds = Object.entries(bal.byKind || {}).filter(([k]) => k !== 'payout').sort((a, b) => b[1] - a[1]);
+  const [applying, setApplying] = useState(false);
+  const apply = async () => {
+    setApplying(true);
+    try { await call('POST', '/me/earn/apply', { features: ['tips', 'gifts', 'memberships'] }); show('Application sent — the team will review it'); reload(); }
+    catch (e: any) { show(e?.message ?? 'Could not apply', 'err'); } finally { setApplying(false); }
+  };
+  return (
+    <View style={{ marginTop: S.md }}>
+      <Card dark>
+        <Text style={{ color: 'rgba(255,255,255,.8)', fontWeight: '700' }}>Available to cash out</Text>
+        <Text style={{ color: '#fff', fontWeight: '800', fontSize: 38, letterSpacing: -1.2 }} accessibilityLabel={`Available ${paise(bal.available)}`}>{paise(bal.available)}</Text>
+        <Text style={{ color: 'rgba(255,255,255,.8)', marginTop: 4 }}>Lifetime gross {paise(bal.gross)} · platform fees {paise(bal.commission)}</Text>
+        {bal.onHold ? <Text style={{ color: '#FFD27A', fontWeight: '700', marginTop: 8 }}>Payouts are on hold for your account — contact support.</Text> : null}
+      </Card>
+      <StatStrip style={{ marginTop: S.md }} items={[
+        { label: 'Pending', value: paise(bal.pending), money: true }, { label: 'Held', value: paise(bal.held), money: true },
+        { label: 'Requested', value: paise(bal.payoutRequested), money: true }, { label: 'Paid out', value: paise(bal.paid), money: true }]} />
+      <Text style={[T.small, { marginTop: 8 }]}>New earnings stay pending for {bal.holdDays} days (refund window), then become available. Minimum cash-out {paise(bal.minPayout)}.</Text>
+      <Btn title={bal.canRequestPayout ? 'Request payout' : `Cash-out opens at ${paise(bal.minPayout)}`} icon="cash" kind="ink" disabled={!bal.canRequestPayout}
+        style={{ marginTop: S.md }} onPress={() => navigation.navigate('Payout')} />
+      <Section title="By stream">
+        <Card>{kinds.length ? kinds.map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: v < 0 ? '#C2334A' : '#12A27C' }}>{paise(v)}</Text>} />)
+          : <Text style={T.small}>No earnings yet. Props, gifts, memberships and Stash sales show up here once someone pays.</Text>}</Card>
+      </Section>
+      {st ? (
+        <Section title="Monetization">
+          <Card>
+            <Text style={{ fontWeight: '700', color: C.ink }}>Status: {st.status === 'none' ? 'not applied' : st.status}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+              {Object.entries(st.checks || {}).map(([k, ok]) => <Chip key={k} icon={ok ? 'check' : 'close'} label={{ adult: '18+ with birth date', notSuspended: 'Good standing', twoFactor: 'Two-factor on' }[k] ?? k} active={ok} />)}
+            </View>
+            {st.note ? <Text style={[T.small, { marginTop: 8 }]}>Note from the team: {st.note}</Text> : null}
+            <Text style={[T.small, { marginTop: 8 }]}>{st.explain}</Text>
+            {(st.status === 'none' || st.status === 'rejected') ? <Btn small title={applying ? 'Sending…' : 'Apply for tips, gifts and memberships'} disabled={applying} onPress={apply} style={{ marginTop: 10, alignSelf: 'flex-start' }} /> : null}
+          </Card>
+        </Section>
+      ) : null}
+    </View>
+  );
+}
+
+function Activity() {
+  const [items, setItems] = useState<Entry[]>([]); const [next, setNext] = useState<number | null>(null);
+  const [kind, setKind] = useState<string>(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const load = async (before?: number | null) => {
+    setBusy(true); setErr(null);
+    try {
+      const q = new URLSearchParams(); if (kind) q.set('kind', kind); if (before) q.set('before', String(before));
+      const r = await call<{ items: Entry[]; next: number | null }>('GET', `/me/earnings/ledger?${q.toString()}`);
+      setItems(before ? x => [...x, ...r.items] : r.items); setNext(r.next);
+    } catch (e: any) { setErr(e?.message ?? 'Could not load activity'); } finally { setBusy(false); }
+  };
+  useEffect(() => { load(); }, [kind]);
+  return (
+    <View style={{ marginTop: S.md }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: 8 }}>
+        {['', 'tip', 'gift', 'membership', 'digital', 'refund', 'payout', 'adjustment'].map(k => <Chip key={k || 'all'} label={k ? KIND_LABEL[k] : 'All'} active={kind === k} onPress={() => setKind(k)} />)}
+      </ScrollView>
+      {err ? <Text style={{ color: '#C2334A' }}>{err}</Text> : null}
+      {items.map(e => (
+        <Card key={e.id} style={{ marginBottom: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '700', color: C.ink }}>{KIND_LABEL[e.kind] ?? e.kind}</Text>
+              <Text style={T.small}>{ago(e.at)} · <Text style={{ color: STATUS_TONE[e.status] ?? C.inkSoft, fontWeight: '700' }}>{e.status}</Text>{e.status === 'pending' && e.availableAt ? ` · available ${new Date(e.availableAt).toLocaleDateString()}` : ''}</Text>
+              {e.gross ? <Text style={T.small}>Gross {paise(e.gross)} · fee {paise(e.commission)}{e.tax ? ` · tax ${paise(e.tax)}` : ''}</Text> : null}
+              {e.note ? <Text style={T.small} numberOfLines={2}>{e.note}</Text> : null}
+            </View>
+            <Text style={{ fontWeight: '800', color: e.net < 0 ? '#C2334A' : '#12A27C' }}>{e.net > 0 ? '+' : ''}{paise(e.net)}</Text>
+          </View>
+        </Card>
+      ))}
+      {!busy && !items.length && !err ? <Text style={T.small}>Nothing here yet.</Text> : null}
+      {busy ? <ActivityIndicator color={C.violet} style={{ marginTop: 10 }} /> : next ? <Btn small kind="ghost" title="Load more" onPress={() => load(next)} style={{ alignSelf: 'center' }} /> : null}
+    </View>
+  );
+}
+
+function StatementView() {
+  const [month, setMonth] = useState(thisMonth()); const [s, setS] = useState<Statement | null>(null);
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true; setBusy(true); setErr(null);
+    call<Statement>('GET', `/me/earnings/statement?month=${month}`).then(r => live && setS(r)).catch(e => live && setErr(e?.message ?? 'Could not load the statement')).finally(() => live && setBusy(false));
+    return () => { live = false; };
+  }, [month]);
+  return (
+    <View style={{ marginTop: S.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Btn small kind="ghost" title="‹ Prev" onPress={() => setMonth(shiftMonth(month, -1))} />
+        <Text style={{ fontWeight: '800', color: C.ink, fontSize: 16 }}>{month}</Text>
+        <Btn small kind="ghost" title="Next ›" disabled={month >= thisMonth()} onPress={() => setMonth(shiftMonth(month, 1))} />
+      </View>
+      {err ? <Text style={{ color: '#C2334A', marginTop: 8 }}>{err}</Text> : null}
+      {busy && !s ? <ActivityIndicator color={C.violet} style={{ marginTop: 20 }} /> : null}
+      {s ? (<>
+        <StatStrip style={{ marginTop: S.md }} items={[{ label: 'Opening', value: paise(s.opening), money: true }, { label: 'Gross', value: paise(s.gross), money: true },
+          { label: 'Fees', value: paise(s.commission), money: true }, { label: 'Closing', value: paise(s.closing), money: true }]} />
+        <Card style={{ marginTop: S.md }}>{Object.keys(s.totalsByKind).length ? Object.entries(s.totalsByKind).map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700' }}>{paise(v)}</Text>} />)
+          : <Text style={T.small}>No activity this month.</Text>}</Card>
+        <Text style={[T.small, { marginTop: 8 }]}>{s.lines.length} line{s.lines.length === 1 ? '' : 's'} · {s.note}</Text>
+      </>) : null}
+    </View>
+  );
+}

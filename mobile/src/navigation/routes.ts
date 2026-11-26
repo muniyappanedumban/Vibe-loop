@@ -79,6 +79,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'Chats', folder: '50-chat-list' },
   { name: 'ChatRoom', folder: '51-chat-room-dm', query: 'id=cv_u1' },
   { name: 'ChatRoom', folder: '52-chat-room-group', query: 'id=cv_weekend' },
+  { name: 'ChatMedia', folder: '52b-chat-media', query: 'id=cv_u1' },
   { name: 'ChatRoom', folder: '53-chat-request-gate', query: 'id=cv_x1' },
   { name: 'NewChat', folder: '54-new-chat-id-finder' },
   { name: 'ChatSearch', folder: '55-chat-search' },

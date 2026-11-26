@@ -14,7 +14,7 @@ import { useT } from '../lib/config';
 
 // Hop Back: each module remembers the screen you were on (e.g. an open chat), so one tap brings you right back.
 const lastSpot: Record<'social' | 'chat', { screen: string; params?: any } | undefined> = { social: undefined, chat: undefined };
-const CHAT_STACK = new Set(['ChatRoom', 'NewChat', 'ChatSearch', 'Starred', 'MyCode', 'StatusCompose', 'StatusView', 'CreateTown', 'TownRoom', 'ChangeHandle', 'ChatSecurity', 'BubbleMojiGallery']);
+const CHAT_STACK = new Set(['ChatRoom', 'ChatMedia', 'NewChat', 'ChatSearch', 'Starred', 'MyCode', 'StatusCompose', 'StatusView', 'CreateTown', 'TownRoom', 'ChangeHandle', 'ChatSecurity', 'BubbleMojiGallery']);
 export function switchModule(nav0: any, m: 'social' | 'chat', then?: { screen: string; params?: any }) {
   // Always act on the ROOT stack: tab screens hand us their tab navigator, whose reset() can't reach Main/ChatMain.
   let nav = nav0; try { while (nav?.getParent?.()) nav = nav.getParent(); } catch {}

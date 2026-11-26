@@ -24,6 +24,11 @@ export function EditProfile({ navigation, route }: any) {
     if (!f0) return; setBusy(true);
     try { const url = await uploadImage(f0.uri, f0.mime); setF((x: any) => ({ ...x, [field]: url })); show('Photo ready — tap Save'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
+  const pickVideo = async () => {
+    let v; try { v = await pickMedia('gallery', 'videos', { maxVideoSec: 30 }); } catch (e: any) { return show(e.message, 'err'); }
+    if (!v) return; setBusy(true);
+    try { const r = await uploadMedia(v.uri, v.mime, v.name); setF((x: any) => ({ ...x, profile_video: r.url })); show('Video ready — tap Save'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+  };
   const save = async () => {
     setBusy(true);
     try { const links = String(f.links || '').split(/\s+/).filter(Boolean).slice(0, 3); const r = await call<any>('PATCH', '/me/profile', { ...f, links }); useChat.setState({ profile: r }); show('Profile saved'); setTimeout(() => navigation.goBack(), 600); }
@@ -42,6 +47,10 @@ export function EditProfile({ navigation, route }: any) {
           </Pressable>))}
       </View>
       <Text style={[T.small, { marginTop: 8 }]}>Two Faces: friends in Hush see your Hush photo & bio; everyone in Glow sees the Glow ones.</Text>
+      <Card style={{ marginTop: 12 }}>
+        <Row icon="film" title={f.profile_video ? 'Profile video · set' : 'Add a profile video'} sub={f.profile_video ? 'Plays muted on your Glow profile cover · tap to change' : 'Up to 30 seconds, plays muted on your profile'} onPress={pickVideo}
+        right={f.profile_video ? <Btn small kind="ghost" title="Remove" onPress={() => setF((x: any) => ({ ...x, profile_video: null }))} /> : undefined} />
+      </Card>
       <Card style={{ marginTop: S.lg }}>
         <Field label="Display name" value={f.name ?? ''} onChangeText={v => setF({ ...f, name: v })} maxLength={40} />
         <Field label="Pronouns (optional)" value={f.pronouns ?? ''} onChangeText={v => setF({ ...f, pronouns: v })} maxLength={20} placeholder="she/her" />

@@ -1,7 +1,7 @@
 import { useLiveSync } from '../lib/sync';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
-import { View, Text, Pressable } from 'react-native';
+import { View, Text, Pressable, Linking } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Chip, Row, Toggle, Section, Btn, useToast, Tag } from '../components/UI';
 import { Icon } from '../components/Icon';
@@ -12,7 +12,7 @@ import { bg, signOut, refresh } from '../lib/sync';
 import { switchModule } from '../components/ModuleSwitch';
 
 const REMOVED = new Set(['Tribes']);  // only routes that no longer exist; restored screens navigate normally
-const KIND: Record<string, { icon: any; tint: string }> = { friend: { icon: 'users', tint: '#14B88D' }, ping: { icon: 'heart', tint: C.pink }, dm: { icon: 'chat', tint: '#14B88D' }, town: { icon: 'users', tint: C.tangerine }, reaction: { icon: 'chat', tint: C.violet }, approval: { icon: 'fingerprint', tint: C.pink }, earning: { icon: 'cash', tint: '#12A27C' }, system: { icon: 'flag', tint: C.tangerine }, loop: { icon: 'loops', tint: C.violet } };
+const KIND: Record<string, { icon: any; tint: string }> = { comment: { icon: 'comment', tint: C.violet }, like: { icon: 'heart', tint: C.lime }, follow: { icon: 'users', tint: C.violet }, follow_request: { icon: 'users', tint: C.tangerine }, follow_accepted: { icon: 'check', tint: '#14B88D' }, mention: { icon: 'hash', tint: C.violet }, friend: { icon: 'users', tint: '#14B88D' }, ping: { icon: 'heart', tint: C.pink }, dm: { icon: 'chat', tint: '#14B88D' }, town: { icon: 'users', tint: C.tangerine }, reaction: { icon: 'smile', tint: C.lime }, approval: { icon: 'fingerprint', tint: C.pink }, earning: { icon: 'cash', tint: '#12A27C' }, system: { icon: 'flag', tint: C.tangerine }, loop: { icon: 'loops', tint: C.violet } };
 export function Notifications({ navigation }: any) {
   useLiveSync();
   const st = useStore();
@@ -37,6 +37,40 @@ export function Notifications({ navigation }: any) {
   );
 }
 
+/** Push categories for this account (server: /me/push-prefs) — the old device-only toggles were removed (they did nothing). */
+const PUSH_CATS: [string, any, string, string][] = [
+  ['messages', 'chat', 'Messages', 'Hush chats, groups, Hoods'], ['calls', 'live', 'Calls', 'Incoming voice, face and group calls'],
+  ['social', 'heart', 'Glow activity', 'Likes, comments, reactions, follows, mentions'], ['money', 'cash', 'Money', 'Props, orders, payouts'],
+  ['location', 'pin', 'Location', 'Safe arrival and place alerts'], ['account', 'shield', 'Account & security', 'Sign-ins, security and standing']];
+export function PushPrefsCard() {
+  const [p, setP] = useState<{ categories: Record<string, boolean>; devices: number } | null>(null); const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { if (online()) call<any>('GET', '/me/push-prefs').then(setP).catch(e => setErr(e.status === 404 ? 'Push settings arrive with the next server update.' : e.message)); }, []);
+  const set = (k: string, v: boolean) => { if (!p) return; setP({ ...p, categories: { ...p.categories, [k]: v } }); call<any>('PUT', '/me/push-prefs', { [k]: v }).then(setP).catch(() => setP(p)); };
+  if (!online()) return <Card><Text style={T.small}>Sign in to choose which push notifications you get.</Text></Card>;
+  if (err) return <Card><Text style={T.small}>{err}</Text></Card>;
+  if (!p) return <Card><Text style={T.small}>Loading…</Text></Card>;
+  return (
+    <Card>
+      {PUSH_CATS.map(([k, icon, t, sub]) => <Row key={k} icon={icon} title={t} sub={sub} right={<Toggle value={p.categories[k] !== false} onChange={v => set(k, v)} label={t} />} />)}
+      <Text style={[T.small, { marginTop: 8 }]}>{p.devices ? `Sent to ${p.devices} device${p.devices === 1 ? '' : 's'} signed in to this account.` : 'No device has push turned on yet — allow notifications when the app asks.'}</Text>
+    </Card>
+  );
+}
+/** Search engines (public site, opt-in): /me/seo. Teens and private/hidden profiles can't be listed. */
+function SeoCard() {
+  const [d, setD] = useState<{ indexProfile: boolean; canIndex: boolean; why: string | null } | null>(null); const handle = useSession(x => x.accounts.find(a => a.id === x.activeId)?.handle ?? '');
+  const base = useSession(x => x.apiUrl);
+  useEffect(() => { if (online()) call<any>('GET', '/me/seo').then(setD).catch(() => setD(null)); }, []);
+  if (!d) return null;
+  const toggle = (v: boolean) => { setD({ ...d, indexProfile: v }); call<any>('PUT', '/me/seo', { indexProfile: v }).then(setD).catch(() => setD(d)); };
+  return (
+    <Card style={{ marginBottom: 12 }}>
+      <Row icon="globe" title="Show my profile in search engines" sub={d.canIndex ? (d.indexProfile ? 'Google and AI search can show your public profile' : 'Off — your profile stays out of search engines') : (d.why ?? 'Not available for this account')}
+        right={<Toggle value={d.indexProfile && d.canIndex} onChange={v => d.canIndex && toggle(v)} label="Show my profile in search engines" />} />
+      {handle ? <Row icon="link" title="View my public page" sub="What people see on the web" onPress={() => Linking.openURL(`${base}/_site/@${handle.replace(/^@/, '')}`).catch(() => {})} /> : null}
+    </Card>
+  );
+}
 export function Settings({ route, navigation }: any) {
   const sec: string | undefined = route?.params?.section; const show_ = (k: string) => !sec || sec === k;
   const st = useStore(); const s = st.settings; const set = st.setSetting;
@@ -63,6 +97,7 @@ export function Settings({ route, navigation }: any) {
           </Card>
         </Section> : null}
         {show_('privacy') ? <Section title="Privacy & data">
+          <SeoCard />
           <Card>
             <Text style={[T.tiny, { marginTop: 4 }]}>WHO CAN JOIN LOOPS</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{(['invite', 'request', 'anyone'] as const).map(v => <Chip key={v} label={v === 'invite' ? 'Invite only' : v === 'request' ? 'Request' : 'Anyone'} active={s.whoCanJoin === v} onPress={() => set('whoCanJoin', v)} />)}</View>
@@ -74,11 +109,8 @@ export function Settings({ route, navigation }: any) {
             <Row icon="trash" title="Request account deletion" tint={C.danger} onPress={() => { st.log('privacy.deletion_request', st.user.handle); bg('POST', '/privacy/deletion'); show(online() ? 'Deletion request sent to the VibeLoop team' : 'Offline demo: request logged on this device only'); }} />
           </Card>
         </Section> : null}
-        {show_('notifications') ? <Section title="Pings">
-          <Card>
-            {([['pushLoops', 'Loops'], ['pushReactions', 'Reactions'], ['pushEarnings', 'Earnings'], ['pushSystem', 'System'], ['quietHours', 'Quiet hours (22:00–07:00)']] as const).map(([k, t]) => <Row key={k} icon="bell" title={t} right={<Toggle value={s[k]} onChange={v => set(k, v)} label={t} />} />)}
-            <Row icon="send" title="Email digest" sub="Weekly" />
-          </Card>
+        {show_('notifications') ? <Section title="Push notifications">
+          <PushPrefsCard />
         </Section> : null}
         {show_('creation') ? <Section title="Creation & costs">
           <Card>
