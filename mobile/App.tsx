@@ -99,6 +99,7 @@ function GateOverlay() {
 export const STACK_SCREENS = Object.keys(STACK);
 startParity(navRef as any);
 startGroupCalls(navRef as any);
+import('./src/lib/push').then(m => m.startPushAuto(navRef as any)).catch(() => {});   // push: auto re-register + tap-to-open
 const GATED = Object.fromEntries(Object.entries(STACK).map(([k, Comp]) => [k, gate(k, Comp)]));
 
 function SocialTabs() {
