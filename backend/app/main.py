@@ -692,3 +692,4 @@ from . import public_site; app.include_router(public_site.router); app.include_r
 from . import routes_signals; app.include_router(routes_signals.router)  # Pulse Signals: post views + watch time (features.watchEvents)
 from . import routes_sounds; app.include_router(routes_sounds.router)  # Soundboard: sound catalogue, sound pages, Sound Library (features.sounds)
 from . import routes_channels; app.include_router(routes_channels.router)  # Hush broadcast channels (features.broadcastChannels)
+from . import routes_shoptags; app.include_router(routes_shoptags.router)  # shopping tags on Drops (features.shoppingTags)
