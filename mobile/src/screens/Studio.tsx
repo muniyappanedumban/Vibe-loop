@@ -1,5 +1,6 @@
 // Creation Studio — posts & quick stories with real photos, Vibe Lenses, location, tags, collab, sound tag and audience.
 import React, { useEffect, useMemo, useState } from 'react';
+import { Celebrate } from '../lib/motion';
 import { View, Text, Pressable, ScrollView, StyleSheet, Platform } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, NotReady, useToast, Tag } from '../components/UI';
@@ -54,6 +55,8 @@ export function NewPost({ navigation, route }: any) {
   const extra = tray.items.slice(1).map(x => ({ uri: x.file.uri, mime: x.file.mime, kind: x.file.kind }));
   useEffect(() => { const d = first?.file.durationSec ?? 0; setVEdit({ trimStart: 0, trimEnd: d, speed: 1, captions: [] }); }, [first?.id]);
   const { toast, show } = useToast();
+  // #103: a one-off celebration for someone's very first Drop
+  const [party, setParty] = useState(false); const firstRef = React.useRef(!so.posts.some((p: any) => p.mine || p.by === 'me'));
   // Draftbox: autosave to the server so the draft follows you to another device (features.drafts). Media stays local.
   const restore = (b: any) => { if (b.mode) setMode(b.mode); setText(b.text ?? ''); setLens(b.lens ?? 'none'); if (b.hue != null) setHue(b.hue); if (b.bg) setBg(b.bg); setPlace(b.place ?? '');
     setCollab(b.collab ?? ''); setSound(b.sound ?? null); if (b.audience) setAudience(b.audience); if (b.hours) setHours(b.hours); setPollQ(b.pollQ ?? ''); setPollO(b.pollO ?? ''); setSchedAt(b.schedAt ?? null); };
@@ -110,8 +113,8 @@ export function NewPost({ navigation, route }: any) {
       if (sched && isOnline) { await applyEdits(await call<any>('POST', '/posts', body)); draft.discard(); show(`Scheduled for ${fmt(schedAt!)}`); setTimeout(() => navigation.replace('Scheduled'), 700); return; }
       if (isOnline) { try { let p = await call<any>('POST', '/posts', body); p = await applyCanvas(p); p = await applyEdits(p); useSocial.setState(s => ({ posts: [p, ...s.posts] })); } catch (e: any) { if (!isNetworkError(e)) throw e; enqueue({ id: body.id, kind: 'post', path: '/posts', body, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Drop · ${body.text.slice(0, 30)}` }); show('Saved offline — your Drop posts when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
       else useSocial.setState(s => ({ posts: [{ ...body, mediaUrl: local?.uri ?? null, by: 'me', at: Date.now(), reactions: { heart: 0, fire: 0, laugh: 0, touch: 0, clap: 0, boom: 0 }, comments: [], shares: 0, views: 0, mine: true }, ...s.posts] }));
-      draft.discard(); show(audience === 'quiet' ? 'Saved as a Quiet Share' : 'Posted');
-      setTimeout(() => (toChat && isOnline ? navigation.replace('ShareToChat', { type: 'post', id: body.id, title: body.text }) : navigation.navigate('Main', { screen: 'Home' })), 700);
+      const firstDrop = firstRef.current; draft.discard(); show(firstDrop ? 'Your first Drop is live 🎉' : audience === 'quiet' ? 'Saved as a Quiet Share' : 'Posted'); if (firstDrop) setParty(true);
+      setTimeout(() => (toChat && isOnline ? navigation.replace('ShareToChat', { type: 'post', id: body.id, title: body.text }) : navigation.navigate('Main', { screen: 'Home' })), firstDrop ? 1500 : 700);
     } catch (e: any) {
       if (e?.offline) {   // couldn't upload the photo/video: queue the whole Drop/Blink with its file
         const id = uid(mode === 'story' ? 's' : 'p'); const isStory = mode === 'story';
@@ -239,6 +242,7 @@ export function NewPost({ navigation, route }: any) {
         </Card> : null}
         <Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : mode === 'story' ? `Share Blink · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={publish} style={{ marginTop: S.xl }} />
       </Screen>
+      <Celebrate show={party} onDone={() => setParty(false)} />
       {toast}
     </View>
   );

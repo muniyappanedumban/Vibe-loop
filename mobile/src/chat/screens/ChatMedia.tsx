@@ -1,5 +1,6 @@
 // V7-CHAT: everything shared in one Hush chat — Photos & videos (grid + viewer), Files, Links. Newest first, pages back.
 import React, { useEffect, useState } from 'react';
+import { Skeleton } from '../../lib/motion';
 import { View, Text, Pressable, Image, Linking, ActivityIndicator } from 'react-native';
 import { CScreen, CHeader, CCard, CRow, CSegmented, ct, when } from '../ui';
 import { CC } from '../theme';
@@ -38,7 +39,7 @@ export function ChatMedia({ route }: any) {
           {!items.length && !busy ? <Text style={ct.small}>Nothing here yet.</Text> : null}
         </CCard>)}
       {kind === 'media' && !items.length && !busy ? <Text style={[ct.small, { marginTop: 8 }]}>Photos and videos you share in this chat show up here.</Text> : null}
-      {busy ? <ActivityIndicator style={{ marginTop: 16 }} color={CC.teal} /> : next ? <Pressable onPress={() => load(next)} style={{ marginTop: 14, alignSelf: 'center' }} accessibilityRole="button"><Text style={{ color: CC.teal, fontWeight: '700' }}>Load older</Text></Pressable> : null}
+      {busy ? <View style={{ flexDirection: 'row', gap: 4, marginTop: 4 }}>{[0, 1, 2].map(k => <Skeleton key={k} w="32.5%" h={110} r={10} />)}</View> : next ? <Pressable onPress={() => load(next)} style={{ marginTop: 14, alignSelf: 'center' }} accessibilityRole="button"><Text style={{ color: CC.teal, fontWeight: '700' }}>Load older</Text></Pressable> : null}
       <Text style={[ct.small, { marginTop: 16 }]}>End-to-end encrypted messages aren't listed here — only your devices can read them.</Text>
     </CScreen>{viewer}</View>
   );

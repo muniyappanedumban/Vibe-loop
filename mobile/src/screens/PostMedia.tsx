@@ -1,5 +1,6 @@
 // Multi-photo carousel (post card + detail), Post detail, and the Scheduled posts screen.
 import React, { useCallback, useEffect, useState } from 'react';
+import { SkeletonCard } from '../lib/motion';
 import { Image } from 'react-native';
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator, NativeSyntheticEvent, NativeScrollEvent, useWindowDimensions } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -49,7 +50,7 @@ export function PostDetail({ navigation, route }: any) {
   return (
     <Screen>
       <Header title="Drop" />
-      {busy ? <ActivityIndicator style={{ marginTop: 40 }} color={C.violet} /> :
+      {busy ? <SkeletonCard /> :
         err ? <Card><Text style={T.body}>{err}</Text><Btn small title="Try again" onPress={load} style={{ marginTop: 12 }} /></Card> :
         p ? (<>
           {p.scheduled ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '700' }}>Scheduled for {fmt(p.publishAt!)}</Text><Text style={T.small}>Only you can see this until then.</Text></Card> : null}
@@ -92,7 +93,7 @@ export function EditPost({ navigation, route }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title="Edit post" sub="Changes show everywhere your Drop appears" />
-        {err ? <Card><Text style={T.body}>{err}</Text></Card> : !p ? <ActivityIndicator style={{ marginTop: 40 }} color={C.violet} /> : (<>
+        {err ? <Card><Text style={T.body}>{err}</Text></Card> : !p ? <SkeletonCard /> : (<>
           {hasMedia ? <Card style={{ marginBottom: 12 }}>
             <Text style={[T.h3, { marginBottom: 8 }]}>Photos & videos</Text>
             <MediaTray tray={tray} maxVideoSec={vidMax} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />
