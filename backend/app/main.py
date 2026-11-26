@@ -186,6 +186,8 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     hid = hidden_private(db, u)
     posts = [p for p in db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.at.desc()).limit(N)).all() if p.author_id not in hide and can_see(db, p, u, circles, hid)]  # noqa: E712
     sparks = [s for s in db.scalars(select(M.Spark).where(or_(and_(M.Spark.expires_at == None, M.Spark.at > M.now_ms() - 86_400_000), M.Spark.expires_at > M.now_ms()), M.Spark.author_id.not_in(hide or {""})).order_by(M.Spark.at.desc()).limit(N)) if (s.expires_at or s.at + 86_400_000) > M.now_ms()]  # noqa: E711
+    from . import spark_boost as SB
+    sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
     others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False).order_by(M.User.created_at).limit(N)).all()  # noqa: E712
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([o.id for o in others])).group_by(M.Edge.target)).all()) if others else {}
@@ -208,7 +210,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
             "creators": [creator_json(o, fol.get(o.id, 0)) for o in others],
             "posts": posts_json(db, posts, u),
             "sparks": [{"id": s.id, "by": "me" if s.author_id == u.id else s.author_id, "hue": s.hue, "text": s.text, "poll": s.poll, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": s.media_url, "place": s.place, "expiresAt": s.expires_at or s.at + 86_400_000, "chainId": s.chain_id, "chainOpen": bool(s.chain_open),
-                        **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {})} for s in sparks],
+                        **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), **(SB.label(boosted[s.id]) if s.id in boosted else {})} for s in sparks],
             "chats": [chat_json(db, c, u) for c in chats],
             "tribes": [{"id": t.id, "name": t.name, "kind": t.kind, "members": t.members, "hue": t.hue, "desc": t.desc} for t in db.scalars(select(M.Tribe).limit(N))],
             "lives": [{"id": v.id, "by": v.author_id, "title": v.title, "at": v.at, "hue": v.hue} for v in db.scalars(select(M.LiveEvent).order_by(M.LiveEvent.at).limit(N))],

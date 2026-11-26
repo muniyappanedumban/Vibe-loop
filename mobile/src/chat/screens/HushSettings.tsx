@@ -1,6 +1,7 @@
 // Hush Control Room — every Hush (chat) setting in one place, all persisted on the server.
 // Profile-level privacy → PATCH /me/profile · Hush prefs + quiet hours → GET/PATCH /me/hush-settings (backend/app/routes_hush_settings.py)
 import React, { useCallback, useEffect, useState } from 'react';
+import { PushPrefsCard } from '../../screens/System';
 import { MadeBy, MADE_BY } from '../../components/MadeBy';
 import { View, Text, Platform, Share } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -188,6 +189,7 @@ export function HushNotifications() {
         {N('moods', 'vibes', 'Moods', 'When your Squad drops a Mood')}
         {N('previews', 'eye', 'Message previews', 'Show text in the banner')}
       </CCard>
+      {fPush ? <><Sec t="PUSH ON THIS ACCOUNT · GLOW + HUSH" /><PushPrefsCard /></> : null}
       <Sec t="QUIET HOURS" />
       <CCard>
         <CRow icon="moon" title="Quiet hours" sub="No push pings in this window (calls too)" right={<CToggle value={q.on} onChange={v => patch({ quietHours: { on: v, tzOffsetMin: tz } }, v ? 'Quiet hours on' : 'Quiet hours off')} label="Quiet hours" />} />

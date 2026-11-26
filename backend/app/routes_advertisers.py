@@ -20,6 +20,7 @@ from . import models as M
 from . import models_ads as A
 from . import ads_auction as _AU  # noqa: F401  registers the ad_bids table
 from . import routes_ad_creatives as CRV  # ADS-2 formats + creative review (router mounted below)
+from . import routes_ad_measure as MEAS  # ADS-3 conversions, attribution, A/B tests, Ad Library (router mounted below)
 from . import routes_ad_billing as BILL  # ADS-4 billing: credit lines, spend limits, invoices, GST (router mounted below)
 from .security import current_user, audit
 from .perms import perm
@@ -28,6 +29,7 @@ router = APIRouter()
 # mounted here so main.py stays untouched; first, so /business/campaigns/{cid}/creatives wins over /business/campaigns/{cid}/{action}
 router.include_router(CRV.router)
 router.include_router(BILL.router)
+router.include_router(MEAS.router)
 FIN = perm("finance")
 MOD = perm("moderation")
 DAY = 86_400_000
@@ -233,6 +235,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int) -> boo
     from .routes_money import country_of
     if place not in (c.placements or []): return False
     if not CRV.servable(db, c, place, u): return False  # has creatives but none approved for this placement
+    if not MEAS.allowed(db, c.id, u): return False  # running A/B test: this viewer belongs to another arm
     if not c.start_at <= now < c.end_at: return False
     t = c.targeting or {}; prof = u.profile or {}
     if (t.get("adultsOnly") or t.get("category") in RESTRICTED) and (prof.get("teen") or not prof.get("birthDate")): return False
