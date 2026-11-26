@@ -27,6 +27,8 @@ export const C = {
   warnSoft: '#FFF4D6',
 };
 export const PRISM = ['#1B2A7A', '#3A3FB8', '#111A55'] as const;
+/** Glow's vivid creator accent (v7): story rings, the Make button, the Glow side of the switch and the active dock tab. */
+export const VIVID = ['#E5488A', '#7B4DFF'] as const;
 /** Neutral dark surface for hero cards (replaces the old purple gradient). */
 export const NIGHT_CARD = ['#24339A', '#111A55'] as const;
 export const NIGHT = ['#1B2A7A', '#0E1838'] as const;

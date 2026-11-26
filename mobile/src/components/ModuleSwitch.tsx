@@ -8,13 +8,13 @@ import { useStore } from '../store/useStore';
 import { useChat } from '../chat/useChat';
 import { Icon } from './Icon';
 import { ChatIcon } from '../chat/ChatIcon';
-import { PRISM } from '../theme/tokens';
+import { VIVID } from '../theme/tokens';
 import { AQUA } from '../chat/theme';
 import { useT } from '../lib/config';
 
 // Hop Back: each module remembers the screen you were on (e.g. an open chat), so one tap brings you right back.
 const lastSpot: Record<'social' | 'chat', { screen: string; params?: any } | undefined> = { social: undefined, chat: undefined };
-const CHAT_STACK = new Set(['ChatRoom', 'NewChat', 'ChatSearch', 'Starred', 'MyCode', 'StatusCompose', 'StatusView', 'CreateTown', 'TownRoom', 'ChangeHandle', 'ChatSecurity', 'BubbleMojiGallery']);
+const CHAT_STACK = new Set(['ChatRoom', 'ChatMedia', 'NewChat', 'ChatSearch', 'Starred', 'MyCode', 'StatusCompose', 'StatusView', 'CreateTown', 'TownRoom', 'ChangeHandle', 'ChatSecurity', 'BubbleMojiGallery']);
 export function switchModule(nav0: any, m: 'social' | 'chat', then?: { screen: string; params?: any }) {
   // Always act on the ROOT stack: tab screens hand us their tab navigator, whose reset() can't reach Main/ChatMain.
   let nav = nav0; try { while (nav?.getParent?.()) nav = nav.getParent(); } catch {}
@@ -43,7 +43,7 @@ export function DSwitch({ dark, active }: { dark?: boolean; active?: 'social' | 
     const on = module === m;
     return (
       <Pressable onPress={() => go(m)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={`${m === 'social' ? 'Social' : 'Chat'} module ${label}${badge ? `, ${badge} new` : ''}`} style={{ flex: 1 }}>
-        {on ? <LinearGradient colors={(m === 'social' ? PRISM : AQUA) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.on}>
+        {on ? <LinearGradient colors={(m === 'social' ? VIVID : AQUA) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.on}>
           {m === 'social' ? <Icon name="spark" size={14} color="#fff" /> : <ChatIcon name="chats" size={15} color="#fff" fill="rgba(255,255,255,.3)" />}
           <Text style={s.onT}>{label}</Text></LinearGradient>
           : <View style={s.off}><Text style={[s.offT, dark && { color: 'rgba(255,255,255,.7)' }]}>{label}</Text></View>}
