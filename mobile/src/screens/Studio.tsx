@@ -21,8 +21,8 @@ import { useLimit, useDefaults, useFeature } from '../lib/config';
 import * as DocumentPicker from 'expo-document-picker';
 import { useAutosave, listDrafts } from '../lib/drafts';
 import { schedulePresets, fmt } from './PostMedia';
+import { useSoundPick } from '../store/useSoundPick';
 
-const SOUNDS = ['Chai Lofi', 'Monsoon Drums', 'Kovai Nights', 'Sunrise Sitar Loop', 'Desi Beat 92', 'No sound'];
 const MOODS = ['Happy', 'Funny', 'Inspiring', 'Relaxing', 'Emotional'];
 const BGS = ['#6C3BFF', '#FF3D9A', '#FF8A3D', '#14B88D', '#0E1838', '#FFC23D'];
 export const mediaUri = (u?: string | null) => (u ? (u.startsWith('/media/') ? useSession.getState().apiUrl + u : u) : null);
@@ -35,6 +35,7 @@ async function upload(localUri: string, mime = 'image/jpeg', onProgress?: (p: nu
 }
 
 export function NewPost({ navigation, route }: any) {
+  const soundPick = useSoundPick(st => st.pick); const soundsOn = useFeature('sounds');
   const so = useSocial(); const isOnline = online();
   const [mode, setMode] = useState<'post' | 'thought' | 'story'>(route?.params?.mode ?? 'post');
   const [text, setText] = useState(''); const [lens, setLens] = useState<string>('none'); const [hue, setHue] = useState(280); const [bg, setBg] = useState(BGS[0]);
@@ -107,11 +108,11 @@ export function NewPost({ navigation, route }: any) {
         draft.discard(); show(chainOf ? 'Your frame joined the chain' : `Blink live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); return;
       }
       const body: any = { id: uid('p'), kind: mode === 'thought' ? 'thought' : 'photo', text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, bg: mode === 'thought' ? bg : undefined,
-        mediaUrl: mediaUrl ?? undefined, lens: lens === 'none' ? undefined : lens, lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: sound && sound !== 'No sound' ? sound : undefined, audience, mediaKind: local?.kind, edit: local?.kind === 'video' ? vEdit : undefined, poll: pollQ.trim() && pollO.split(',').filter(x => x.trim()).length >= 2 ? { q: pollQ.trim(), options: pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4) } : undefined };
+        mediaUrl: mediaUrl ?? undefined, lens: lens === 'none' ? undefined : lens, lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: soundPick?.id, audience, mediaKind: local?.kind, edit: local?.kind === 'video' ? vEdit : undefined, poll: pollQ.trim() && pollO.split(',').filter(x => x.trim()).length >= 2 ? { q: pollQ.trim(), options: pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4) } : undefined };
       if (multi && urls.length > 1) body.media = urls.map(url => ({ url }));
       if (sched) body.publishAt = schedAt;
       if (sched && isOnline) { await applyEdits(await call<any>('POST', '/posts', body)); draft.discard(); show(`Scheduled for ${fmt(schedAt!)}`); setTimeout(() => navigation.replace('Scheduled'), 700); return; }
-      if (isOnline) { try { let p = await call<any>('POST', '/posts', body); p = await applyCanvas(p); p = await applyEdits(p); useSocial.setState(s => ({ posts: [p, ...s.posts] })); } catch (e: any) { if (!isNetworkError(e)) throw e; enqueue({ id: body.id, kind: 'post', path: '/posts', body, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Drop · ${body.text.slice(0, 30)}` }); show('Saved offline — your Drop posts when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
+      if (isOnline) { try { let p = await call<any>('POST', '/posts', body); p = await applyCanvas(p); p = await applyEdits(p); useSocial.setState(s => ({ posts: [p, ...s.posts] })); if (body.sound) useSoundPick.getState().set(null); } catch (e: any) { if (!isNetworkError(e)) throw e; enqueue({ id: body.id, kind: 'post', path: '/posts', body, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Drop · ${body.text.slice(0, 30)}` }); show('Saved offline — your Drop posts when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
       else useSocial.setState(s => ({ posts: [{ ...body, mediaUrl: local?.uri ?? null, by: 'me', at: Date.now(), reactions: { heart: 0, fire: 0, laugh: 0, touch: 0, clap: 0, boom: 0 }, comments: [], shares: 0, views: 0, mine: true }, ...s.posts] }));
       const firstDrop = firstRef.current; draft.discard(); show(firstDrop ? 'Your first Drop is live 🎉' : audience === 'quiet' ? 'Saved as a Quiet Share' : 'Posted'); if (firstDrop) setParty(true);
       setTimeout(() => (toChat && isOnline ? navigation.replace('ShareToChat', { type: 'post', id: body.id, title: body.text }) : navigation.navigate('Main', { screen: 'Home' })), firstDrop ? 1500 : 700);
@@ -119,7 +120,7 @@ export function NewPost({ navigation, route }: any) {
       if (e?.offline) {   // couldn't upload the photo/video: queue the whole Drop/Blink with its file
         const id = uid(mode === 'story' ? 's' : 'p'); const isStory = mode === 'story';
         const body: any = isStory ? { id, text: text.trim(), hue, lens: lens === 'none' ? null : lens, place: place || null, hours: hoursOk, close: audience === 'circle' }
-          : { id, kind: 'photo', text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, lens: lens === 'none' ? undefined : lens, lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: sound && sound !== 'No sound' ? sound : undefined, audience, mediaKind: local?.kind, edit: local?.kind === 'video' ? vEdit : undefined };
+          : { id, kind: 'photo', text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, lens: lens === 'none' ? undefined : lens, lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: soundPick?.id, audience, mediaKind: local?.kind, edit: local?.kind === 'video' ? vEdit : undefined };
         enqueue({ id, kind: isStory ? 'spark' : 'post', path: isStory ? '/sparks' : '/posts', body, file: fileOf(), fileField: 'mediaUrl', label: `${isStory ? 'Blink' : 'Drop'} · ${text.trim().slice(0, 30)}` });
         show('Saved offline — uploads automatically when you reconnect'); setTimeout(() => navigation.goBack(), 900);
       } else show(e.message, 'err');
@@ -208,9 +209,17 @@ export function NewPost({ navigation, route }: any) {
             <Field placeholder="Question (e.g. Dosa or idli?)" value={pollQ} onChangeText={setPollQ} maxLength={80} />
             <Field placeholder="Options, comma separated (2–4)" value={pollO} onChangeText={setPollO} />
             <Field label="Collab Drop — co-creator @ID" placeholder="@aanya.eats" value={collab} onChangeText={t => setCollab(t.trim().toLowerCase())} autoCapitalize="none" />
-            <Text style={[T.tiny, { marginBottom: 8 }]}>SOUND TAG</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{SOUNDS.map(x => <Chip key={x} icon="music" label={x} active={sound === x} onPress={() => setSound(x)} />)}</View>
-            <Text style={[T.small, { marginTop: 6 }]}>Sound tags are labels for now — licensed music playback isn't connected yet.</Text>
+            {soundsOn ? (<>
+              <Text style={[T.tiny, { marginBottom: 8 }]}>SOUND</Text>
+              {soundPick ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <Chip icon="music" label={soundPick.artist ? `${soundPick.title} · ${soundPick.artist}` : soundPick.title} active />
+                  <Btn small kind="ghost" title="Change" onPress={() => navigation.navigate('Audio')} />
+                  <Btn small kind="ghost" title="Remove" onPress={() => useSoundPick.getState().set(null)} />
+                </View>
+              ) : <Btn small kind="ghost" icon="music" title="Add a sound from the library" onPress={() => navigation.navigate('Audio')} />}
+              <Text style={[T.small, { marginTop: 6 }]}>Pick a sound in Sound Booth → “Use this sound”, then come back here. It's linked to your Drop and counted on the sound's page.</Text>
+            </>) : null}
           </>) : (<>
             <Text style={[T.tiny, { marginBottom: 8 }]}>BLINK TIMER</Text>
             {chainOf ? <Text style={[T.small, { color: C.violet }]}>Adding your frame to a Blink Chain — it lasts as long as the chain.</Text>
