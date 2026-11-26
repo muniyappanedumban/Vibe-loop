@@ -9,7 +9,7 @@ export type Creator = { id: string; name: string; handle: string; hue: number; c
 export type Post = { id: string; by: string; kind: 'photo' | 'carousel' | 'thought' | 'motion'; text: string; hue: number; slides?: number; mood: string; interest: string; place?: string; at: number; reactions: Record<string, number>; comments: { by: string; text: string }[]; shares: number; views: number; mine?: boolean; bg?: string;
   mediaUrl?: string | null; lens?: string | null; lat?: number | null; lng?: number | null; tags?: string[]; collab?: string | null; sound?: string | null; audience?: string;
   media?: { url: string; kind: 'image' | 'video' }[]; publishAt?: number | null; scheduled?: boolean; mediaKind?: string | null; edit?: any;
-  canvas?: { audio?: { url: string; title?: string; durationSec?: number | null }; caption?: { text: string; color: string; y: number } } | null };
+  canvas?: { audio?: { url: string; title?: string; durationSec?: number | null }; caption?: { text: string; color: string; y: number }; photos?: (any | null)[]; stickers?: any[]; drawing?: any[] } | null };
 export type Spark = { id: string; by: string; hue: number; text: string; poll?: { q: string; a: string; b: string; va: number; vb: number }; close?: boolean; at: number; lens?: string | null; mediaUrl?: string | null; place?: string | null; expiresAt?: number };
 export type Msg = { id: string; from: string; text: string; at: number; react?: number };
 export type Chat = { id: string; title: string; members: string[]; group: boolean; pinned: boolean; muted: boolean; msgs: Msg[]; request?: boolean };

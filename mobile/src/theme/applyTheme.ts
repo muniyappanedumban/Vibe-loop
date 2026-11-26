@@ -3,7 +3,7 @@
 // and a changed theme triggers one app reload. No secrets, no remote code — only validated colour values and variants.
 import { Platform, DevSettings } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { C, PRISM, R } from './tokens';
+import { C, PRISM, R, VIVID } from './tokens';
 import { CC, AQUA, BUBBLE_THEMES } from '../chat/theme';
 
 export type ModTheme = { preset?: string; primary: string; secondary: string; tertiary?: string; accent: string; bg: string; surface: string; ink: string; navStyle: string; radius: 'sharp' | 'soft' | 'round'; density?: 'compact' | 'comfy' };
@@ -19,6 +19,7 @@ export function applyTheme(t: Theme | null) {
   const s = t.social, c = t.chat;
   if (s && [s.primary, s.secondary, s.accent, s.bg, s.surface, s.ink].every(x => HEX.test(x))) {
     Object.assign(C, { violet: s.primary, violetSoft: soften(s.primary), pink: s.secondary, pinkSoft: soften(s.secondary, 0.88), tangerine: s.tertiary && HEX.test(s.tertiary) ? s.tertiary : C.tangerine, lime: s.accent, bg: s.bg, surface: s.surface, ink: s.ink, line: mix(s.ink, 0.88) });
+    (VIVID as any)[0] = s.accent;
     (PRISM as any)[0] = s.primary; (PRISM as any)[1] = s.secondary; (PRISM as any)[2] = s.tertiary && HEX.test(s.tertiary) ? s.tertiary : s.secondary;
     Object.assign(R, s.radius === 'sharp' ? { sm: 6, md: 10, lg: 14 } : s.radius === 'soft' ? { sm: 10, md: 16, lg: 22 } : { sm: 12, md: 20, lg: 28 });
     NAV.social = s.navStyle === 'dock' ? 'dock' : 'pill';

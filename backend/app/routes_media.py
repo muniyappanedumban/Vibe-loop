@@ -49,7 +49,10 @@ async def upload(file: UploadFile = File(...), u: M.User = Depends(write_limit("
         dur = probe_duration(os.path.join(MEDIA_DIR, f"{mid}.{ext}"))
     mf = M.MediaFile(id=mid, owner_id=u.id, mime=mime, size=len(data), kind=kind, name=(file.filename or "")[:200] or None, duration_sec=dur); db.add(mf)
     from .routes_trust import on_new_media
-    on_new_media(db, mf, os.path.join(MEDIA_DIR, f"{mid}.{ext}"), u); audit(db, u.handle, "media.upload", f"{mid} {mime} {len(data)}B"); db.commit()
+    on_new_media(db, mf, os.path.join(MEDIA_DIR, f"{mid}.{ext}"), u)   # hash blocklist + scan see the ORIGINAL bytes
+    from .media_privacy import strip_file
+    if strip_file(os.path.join(MEDIA_DIR, f"{mid}.{ext}"), mime): mf.size = os.path.getsize(os.path.join(MEDIA_DIR, f"{mid}.{ext}"))   # then EXIF/GPS removed
+    audit(db, u.handle, "media.upload", f"{mid} {mime} {len(data)}B"); db.commit()
     return {"url": f"/media/{mid}.{ext}", "id": mid, "mime": mime, "size": len(data), "kind": kind}
 
 NAME_RE = re.compile(r"^([A-Za-z0-9]{1,40})\.([a-z0-9]{1,5})$")  # <random id>.<ext> only — no separators, no dot-dot, no NUL

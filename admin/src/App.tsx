@@ -366,8 +366,34 @@ function Privacy() {
         {dry && <div className="dry"><b>Dry-run result · {dry.days}-day policy</b><span>{Object.entries(dry.wouldDelete).map(([k, v]) => `${v} ${k}`).join(' · ')} would be purged. Nothing was deleted.</span><small>{when(dry.at)}</small></div>}
         <p className="note">Saved to <code>settings/privacy</code>. Dry-runs are computed by the API and audited; real deletion jobs are not enabled.</p>
       </Card>
+      <GuardianConsentCard />
     </div>;
   }}</Gate>;
+}
+
+type GuardianRow = { id: string; handle: string; name: string; status: 'none' | 'requested' | 'granted' | 'revoked'; required: boolean; guardianName: string | null; guardianEmail: string | null; relationship: string | null; requestedAt: number | null; grantedAt: number | null; method: string | null };
+/** DPDP Act s9: under-18 accounts and their parent/guardian consent. The switch lives in User App Settings (safety.parentalConsent). */
+function GuardianConsentCard() {
+  const [f, setF] = useState('');
+  const r = useApi<{ items: GuardianRow[]; counts: Record<string, number> }>(`/admin/guardian-consent${f ? '?status=' + f : ''}`);
+  const { run, busy } = useAct();
+  const act = (x: GuardianRow, action: 'grant' | 'revoke') => {
+    const note = prompt(action === 'grant' ? 'How was the guardian verified? (kept in the audit log)' : 'Why is consent withdrawn?');
+    if (note && note.trim().length >= 3) run(() => api(`/admin/users/${x.id}/guardian-consent`, { method: 'POST', body: { action, note } }), `${x.handle}: consent ${action === 'grant' ? 'recorded' : 'withdrawn'}`, r.reload);
+  };
+  return <Card title="Guardian consent · under-18 accounts" extra={<LivePill />}>
+    <p className="note">With <b>Under-18s need parent/guardian consent</b> switched on (User App Settings → safety), teens can read but cannot post, message or upload until a guardian confirms the emailed code, or you record offline verification here. Reporting harm is never blocked.</p>
+    <div className="row"><select aria-label="consent status filter" value={f} onChange={e => setF(e.target.value)}><option value="">All</option>{['none', 'requested', 'granted', 'revoked'].map(x => <option key={x} value={x}>{cap(x)}{r.data ? ` (${r.data.counts[x] ?? 0})` : ''}</option>)}</select></div>
+    <Gate rs={[r]}>{() => <table><thead><tr><th>User</th><th>Status</th><th>Guardian</th><th>Since</th><th /></tr></thead><tbody>
+      {r.data!.items.map(x => <tr key={x.id}><td>{x.handle} <small className="muted">{x.name}</small></td>
+        <td><Pill tone={x.status === 'granted' ? 'mint' : x.status === 'requested' ? 'amber' : x.status === 'revoked' ? 'red' : 'gray'}>{x.status}</Pill>{x.required && x.status !== 'granted' && <small className="muted"> writes paused</small>}</td>
+        <td>{x.guardianName ? <>{x.guardianName} <small className="muted">{x.relationship} · {x.guardianEmail}</small></> : <span className="muted">—</span>}</td>
+        <td className="muted">{x.grantedAt ? when(x.grantedAt) : x.requestedAt ? when(x.requestedAt) : '—'}{x.method && <small> · {x.method === 'staff' ? 'staff' : 'email code'}</small>}</td>
+        <td className="r"><div className="row end">{x.status !== 'granted' && <button className="btn sm prism" disabled={busy} onClick={() => act(x, 'grant')}>Record consent</button>}
+          {x.status === 'granted' && <button className="btn sm ghost" disabled={busy} onClick={() => act(x, 'revoke')}>Withdraw</button>}</div></td></tr>)}
+      {!r.data!.items.length && <tr><td colSpan={5} className="empty">No under-18 accounts{f ? ' with this status' : ''}.</td></tr>}
+    </tbody></table>}</Gate>
+  </Card>;
 }
 
 /* ===================== Trust & safety (live API) ===================== */
@@ -922,7 +948,7 @@ const FEATURE_DESC: Record<string, string> = {
   feedDial: 'Glow · Feed Dial (users tune For You: Friends↔Discover, Calm↔Hype)', moodRing: 'Mood Ring (live Mood colours avatar rings)', echoes: 'Glow · Echo (10-second voice reactions on Drops)',
   hiddenVault: 'Hush · Hidden Vault (PIN-locked chats, decoy PIN)', blinkChains: 'Glow · Blink Chains (friends add frames to one group story)', canvasPosts: 'Glow · Canvas posts (audio + caption layers on a Drop)',
   watchParty: 'Hush · Watch-party (watch a Flick together in sync)', personas: 'Personas (public / Inner Circle / work faces)', videoRender: 'Glow · Video render worker (bake trim/speed, faststart, poster frames)', callsV2: 'Hush · Calls v2 (auto-reconnect on network drop, speaker/earpiece, in-call status)', darkroom: 'Glow · Darkroom (crop/rotate/flip, stickers, drawing on posts)', showNotReady: 'Show "not ready yet" notices (testers only)',
-  dswitch: 'Social ⇄ Chat module switch', swipeWorlds: 'Swipe between Social and Chat', chatBubble: 'Floating chat bubble over Social', post2chat: 'Share a post into a chat',
+  dswitch: 'Social ⇄ Chat module switch', swipeWorlds: 'Swipe between Social and Chat', chatBubble: 'Floating chat bubble over Glow (off by default — the Glow ⇄ Hush switch is the chat entry)', post2chat: 'Share a post into a chat',
   draftBridge: 'Carry drafts between modules', focusSwitch: 'Focus mode mutes the other module', statuses: 'Vibes (24h statuses)', towns: 'Towns (communities)', viewOnce: 'View-once messages',
   sendLater: 'Scheduled messages', polls: 'Polls in chats', fadeChat: 'Disappearing messages', chatLock: 'Lock a chat behind device auth', payouts: 'Creator payouts', paidLoops: 'Paid Loops', live: 'Live sessions',
   money: 'Money master switch (set from Money switches)', subscriptions: 'Backstage Pass plans', store: 'Stash creator store', tips: 'Props (tips)', ads: 'Boosts (sponsored cards)', platformFees: 'Platform fee on paid orders',
@@ -2676,15 +2702,18 @@ function ReviewsPage() {
 
 type TicketRow = { id: string; ticket: string; category: string; targetType: string; targetId: string | null; details: string; evidence: string[]; priority: 'urgent' | 'high' | 'normal'; status: string; at: number; updatedAt: number;
   reporter: { id: string; handle: string; name: string } | null; target: { label: string; userId: string; [k: string]: unknown } | null;
-  history: { at: number; by: string; status: string | null; note?: string | null; action?: string | null; result?: string | null; public?: string | null }[] };
-type TicketList = { items: TicketRow[]; counts: Record<string, number>; urgentOpen: number };
-const SU_CATS = ['harassment', 'violation', 'complaint', 'collab_dispute', 'scam', 'impersonation', 'self_harm', 'other'];
+  history: { at: number; by: string; status: string | null; note?: string | null; action?: string | null; result?: string | null; public?: string | null }[]; sla?: TicketSla };
+type TicketList = { items: TicketRow[]; counts: Record<string, number>; urgentOpen: number; overdue?: number };
+/** IT Rules 2021 grievance timers from the API (ack 24h; resolve 15d, removal 72h, intimate imagery 24h). */
+type TicketSla = { ackDueAt: number; ackAt: number | null; resolveDueAt: number; resolvedAt: number | null; ackOverdue: boolean; resolveOverdue: boolean; windowHours: number };
+const slaLate = (t: TicketRow) => !!t.sla && !['actioned', 'closed'].includes(t.status) && (t.sla.ackOverdue || t.sla.resolveOverdue);
+const SU_CATS = ['harassment', 'violation', 'complaint', 'collab_dispute', 'scam', 'impersonation', 'self_harm', 'grievance', 'intimate_imagery', 'legal_order', 'other'];
 const PRI_TONE: Record<string, string> = { urgent: 'red', high: 'amber', normal: 'gray' };
 const SU_STATUS_TONE: Record<string, string> = { open: 'amber', reviewing: 'violet', actioned: 'mint', closed: 'gray' };
 const nice = (s: string) => s.replace('_', ' ');
 function SpeakUpPage() {
-  const [st, setSt] = useState(hp('status') ?? ''); const [cat, setCat] = useState(hp('category') ?? ''); const [pri, setPri] = useState(hp('priority') ?? '');
-  const q = useApi<TicketList>(`/admin/speakup?${st ? 'status=' + st + '&' : ''}${cat ? 'category=' + cat + '&' : ''}${pri ? 'priority=' + pri : ''}`);
+  const [st, setSt] = useState(hp('status') ?? ''); const [cat, setCat] = useState(hp('category') ?? ''); const [pri, setPri] = useState(hp('priority') ?? ''); const [late, setLate] = useState(hp('overdue') === '1');
+  const q = useApi<TicketList>(`/admin/speakup?${st ? 'status=' + st + '&' : ''}${cat ? 'category=' + cat + '&' : ''}${late ? 'overdue=true&' : ''}${pri ? 'priority=' + pri : ''}`);
   const f = useFeatureSwitches();
   const openId = hp('open');
   return <>
@@ -2694,18 +2723,39 @@ function SpeakUpPage() {
         {(['open', 'reviewing', 'actioned', 'closed'] as const).map(s => <Kpi key={s} label={cap(s)} value={String(q.data!.counts[s] ?? 0)} />)}</div>}
       <div className="row mt"><select aria-label="priority filter" value={pri} onChange={e => setPri(e.target.value)}><option value="">Any priority</option>{['urgent', 'high', 'normal'].map(x => <option key={x} value={x}>{cap(x)}</option>)}</select>
         <select aria-label="category filter" value={cat} onChange={e => setCat(e.target.value)}><option value="">Any category</option>{SU_CATS.map(x => <option key={x} value={x}>{nice(x)}</option>)}</select>
-        <select aria-label="status filter" value={st} onChange={e => setSt(e.target.value)}><option value="">Any status</option>{['open', 'reviewing', 'actioned', 'closed'].map(x => <option key={x} value={x}>{cap(x)}</option>)}</select></div>
+        <select aria-label="status filter" value={st} onChange={e => setSt(e.target.value)}><option value="">Any status</option>{['open', 'reviewing', 'actioned', 'closed'].map(x => <option key={x} value={x}>{cap(x)}</option>)}</select>
+        <label className="row"><input type="checkbox" checked={late} onChange={e => setLate(e.target.checked)} /> Overdue only{q.data?.overdue ? <Pill tone="red">{q.data.overdue}</Pill> : null}</label></div>
+      <LegalOrderForm onDone={q.reload} />
+      <p className="note">Grievance timers (IT Rules 2021): acknowledge within 24 h · resolve within 15 days · content-removal requests within 72 h · intimate or morphed imagery within 24 h. The first staff update counts as the acknowledgement.</p>
     </Card>
     <Gate rs={[q]}>{() => <div className="grid sugrid">
       <Card title={`Queue · ${q.data!.items.length}`} className="suq">
         <div className="mlist">{q.data!.items.map(t => <button key={t.id} className={'sures' + (openId === t.id ? ' on' : '') + ' p-' + t.priority} onClick={() => setHp('open', t.id)}>
-          <span className="row"><Pill tone={PRI_TONE[t.priority]}>{t.priority}</Pill><b className="mono">{t.ticket}</b><span className="tag">{nice(t.category)}</span><span className="grow" /><Pill tone={SU_STATUS_TONE[t.status]}>{t.status}</Pill></span>
+          <span className="row"><Pill tone={PRI_TONE[t.priority]}>{t.priority}</Pill><b className="mono">{t.ticket}</b><span className="tag">{nice(t.category)}</span>{slaLate(t) && <Pill tone="red">overdue</Pill>}<span className="grow" /><Pill tone={SU_STATUS_TONE[t.status]}>{t.status}</Pill></span>
           <small>{t.details}</small><small className="muted">{t.reporter?.handle} · {when(t.at)}</small></button>)}
           {!q.data!.items.length && <p className="empty">No tickets match.</p>}</div>
       </Card>
       {openId ? <TicketDetail id={openId} reload={q.reload} /> : <Card><p className="empty">Pick a ticket from the queue.</p></Card>}
     </div>}</Gate>
   </>;
+}
+/** Court / government takedown order → urgent ticket with a 36-hour clock (IT Rules 2021, Rule 3(1)(d)). */
+function LegalOrderForm({ onDone }: { onDone: () => void }) {
+  const { run, busy } = useAct();
+  const [open, setOpen] = useState(false);
+  const [v, setV] = useState({ authority: '', reference: '', orderDate: '', targetType: 'post', targetId: '', details: '' });
+  const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
+  if (!open) return <div className="row mt"><button className="btn sm ghost" onClick={() => setOpen(true)}>Record a legal / government order</button></div>;
+  const ok = v.authority.trim().length >= 3 && v.reference.trim().length >= 2 && /^\d{4}-\d{2}-\d{2}$/.test(v.orderDate) && v.targetId.trim();
+  return <div className="mt"><span className="lbl">Legal order (36-hour deadline)</span>
+    <div className="row"><input aria-label="issuing authority" placeholder="Authority (court, MeitY s69A, police cyber cell…)" value={v.authority} onChange={set('authority')} />
+      <input aria-label="order reference" placeholder="Reference no." value={v.reference} onChange={set('reference')} />
+      <input aria-label="order date" type="date" value={v.orderDate} onChange={set('orderDate')} /></div>
+    <div className="row"><select aria-label="target type" value={v.targetType} onChange={set('targetType')}>{['post', 'user', 'message', 'product', 'hood'].map(x => <option key={x} value={x}>{cap(x)}</option>)}</select>
+      <input aria-label="target id" placeholder="Target id" value={v.targetId} onChange={set('targetId')} />
+      <input className="grow" aria-label="order details" placeholder="What the order asks for" value={v.details} onChange={set('details')} /></div>
+    <div className="row end"><button className="btn sm ghost" onClick={() => setOpen(false)}>Cancel</button>
+      <button className="btn sm prism" disabled={busy || !ok} onClick={() => run(() => api('/admin/speakup/legal-order', { method: 'POST', body: v }), 'Legal order recorded', () => { setOpen(false); onDone(); })}>Record order</button></div></div>;
 }
 function TicketDetail({ id, reload }: { id: string; reload: () => void }) {
   const t = useApi<TicketRow>(`/admin/speakup/${id}`);
@@ -2720,7 +2770,9 @@ function TicketDetail({ id, reload }: { id: string; reload: () => void }) {
       {x.priority === 'urgent' && <div className="banner bad"><b>Urgent.</b> The reporter was shown SOS Lane (call 112 if in danger · 1930 cyber crime · 181 women helpline). Reply within the hour; if someone is at immediate risk, follow the escalation runbook.</div>}
       <div className="kv"><span>Category</span><b>{nice(x.category)}</b><span>Reporter</span><b className="mono">{x.reporter?.handle} <small className="muted">{x.reporter?.name}</small></b>
         <span>Target</span><b>{x.targetType === 'none' ? <span className="muted">none (support ticket)</span> : <>{x.targetType} · <span className="mono">{x.targetId}</span>{x.target && <small className="muted">{x.target.label}</small>}{flags.map(fl => <Pill key={fl} tone="red">{fl}</Pill>)}</>}</b>
-        <span>Filed</span><b>{when(x.at)}</b></div>
+        <span>Filed</span><b>{when(x.at)}</b>
+        {x.sla && <><span>Acknowledge by</span><b>{when(x.sla.ackDueAt)} {x.sla.ackAt ? <Pill tone={x.sla.ackOverdue ? 'amber' : 'mint'}>{x.sla.ackOverdue ? 'acknowledged late' : 'acknowledged'}</Pill> : x.sla.ackOverdue && <Pill tone="red">overdue</Pill>}</b>
+          <span>Resolve by</span><b>{when(x.sla.resolveDueAt)} <small className="muted">({x.sla.windowHours >= 48 ? x.sla.windowHours / 24 + ' days' : x.sla.windowHours + ' h'} window)</small> {x.sla.resolvedAt ? <Pill tone={x.sla.resolveOverdue ? 'amber' : 'mint'}>{x.sla.resolveOverdue ? 'resolved late' : 'resolved'}</Pill> : x.sla.resolveOverdue && <Pill tone="red">overdue</Pill>}</b></>}</div>
       <span className="lbl">What happened</span><blockquote className="sudetails">{x.details}</blockquote>
       {!!x.evidence.length && <><span className="lbl">Evidence</span><div className="chips">{x.evidence.map(e => <a key={e} className="tag" href={mediaSrc(e)!} target="_blank" rel="noreferrer">{e}</a>)}</div></>}
       <span className="lbl">Status</span>

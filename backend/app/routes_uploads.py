@@ -137,7 +137,9 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
     mf = M.MediaFile(id=mid, owner_id=u.id, mime=s.mime, size=s.size, kind=s.kind, name=s.filename, duration_sec=dur)
     db.add(mf)
     from .routes_trust import on_new_media
-    on_new_media(db, mf, os.path.join(MEDIA_DIR, f"{mid}.{s.ext}"), u)
+    on_new_media(db, mf, os.path.join(MEDIA_DIR, f"{mid}.{s.ext}"), u)   # blocklist/scan on the original bytes
+    from .media_privacy import strip_file
+    if strip_file(os.path.join(MEDIA_DIR, f"{mid}.{s.ext}"), s.mime): mf.size = os.path.getsize(os.path.join(MEDIA_DIR, f"{mid}.{s.ext}"))   # then EXIF/GPS removed (v7 §14)
     s.done, s.media_id = True, mid
     audit(db, u.handle, "upload.complete", f"{mid} {s.mime} {s.size}B"); db.commit()
     return media_out(mf, s.ext)

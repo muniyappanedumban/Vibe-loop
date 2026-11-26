@@ -329,6 +329,22 @@ export function HushStorage({ navigation }: any) {
 }
 
 // ---------------- about ----------------
+/** What Hush encryption does today, in plain words (v7 §13/§30.2). Opened from the chat list's "Learn more". */
+export function E2eeFacts() {
+  const rows: [string, string][] = [
+    ['Encrypted per message', '1:1 text is sealed on your device with NaCl box when both of you have keys. The server stores and relays only the sealed text.'],
+    ['No forward secrecy yet', "Messages use your long-term keys. If a device key leaked, older messages could be read. Rotating session keys are planned."],
+    ['Groups are not end-to-end yet', 'Group chats, photos, videos, voice notes and calls are protected in transit (HTTPS) and stored on our server.'],
+    ['Independent review pending', "The encryption hasn't been audited by an outside security firm yet. We'll publish the result when it is."],
+    ['Metadata is visible to the server', 'Who you message and when (not what) is known to VibeLoop so messages can be delivered.'],
+  ];
+  return (
+    <CCard style={{ marginTop: 12 }}>
+      <Text style={ct.h3}>How Hush protects messages</Text>
+      {rows.map(([t, d]) => <View key={t} style={{ marginTop: 10 }}><Text style={[ct.h3, { fontSize: 15 }]}>{t}</Text><Text style={[ct.small, { marginTop: 2 }]}>{d}</Text></View>)}
+    </CCard>
+  );
+}
 /** About screen for both modules: Hush opens it plain, Glow settings opens it with { module: 'glow' }. */
 export function HushAbout({ navigation, route }: any) {
   const ver = (() => { try { return require('../../../app.json').expo.version; } catch { return '—'; } })();
@@ -340,6 +356,7 @@ export function HushAbout({ navigation, route }: any) {
         <Text style={ct.h3}>{glow ? 'VibeLoop · Glow & Hush' : 'Hush · the quiet side of VibeLoop'}</Text>
         <Text style={[ct.small, { marginTop: 6 }]}>{glow ? 'Glow for sharing your world, Hush for private chats — one @ID, no phone number.' : 'Private chats, your Squad, Moods and Hoods. No phone number, ever.'} Version {ver}.</Text>
       </CCard>
+      {route?.params?.module !== 'glow' ? <E2eeFacts /> : null}
       <CCard style={{ marginTop: 12 }}>
         <Text style={ct.h3}>{MADE_BY.product}</Text>
         <Text style={[ct.small, { marginTop: 4 }]}>{MADE_BY.crafted}</Text>

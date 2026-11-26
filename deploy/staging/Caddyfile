@@ -1,8 +1,13 @@
 {$API_HOST} {
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	reverse_proxy api:8000
 }
 
 {$ADMIN_HOST} {
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	header X-Frame-Options DENY
+	header X-Content-Type-Options nosniff
+	header Referrer-Policy strict-origin-when-cross-origin
 	# User app (web build) for testers: https://ADMIN_HOST/app/ — files from deploy/staging/web-app (publish-web-app.sh)
 	redir /app /app/
 	handle_path /app/* {
@@ -15,4 +20,10 @@
 		try_files {path} /index.html
 		file_server
 	}
+}
+
+# Public website (landing/). Staging stays out of search engines (robots + noindex from VITE_DEPLOY_ENV=staging).
+{$WEB_HOST:www-staging.vibeloop.dendoadd.in} {
+	encode zstd gzip
+	reverse_proxy web:8080
 }

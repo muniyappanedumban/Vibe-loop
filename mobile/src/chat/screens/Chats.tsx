@@ -33,7 +33,8 @@ import { useRealtime, typingIn } from '../../lib/realtime';
 import { watchConv } from '../useChat';
 import { useVoiceRecorder, VoicePlayer } from '../VoiceNote';
 import { useVault, useVaultIds } from '../vault';
-import { pickMedia, ChatMediaBubble, isMediaAtt, mediaKind, useMediaViewer } from '../media';
+import { pickMany } from '../../lib/media';
+import { ChatMediaBubble, isMediaAtt, mediaKind, useMediaViewer } from '../media';
 import { useNetInfo } from '@react-native-community/netinfo';
 import { useHushPrefs, FONT_SCALE } from '../hushPrefs';
 
@@ -63,7 +64,7 @@ export function ChatList({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}>
       <CScreen>
-        <CTop title={tr('nav.Chats', 'Hush')} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} right={<View style={{ flexDirection: 'row', gap: 8 }}><CIconBtn name="search" label="Find messages" onPress={() => navigation.navigate('ChatSearch')} /><CIconBtn name="star" label="Starred" onPress={() => navigation.navigate('Starred')} /></View>} />
+        <CTop title={tr('nav.Chats', 'Hush')} sub={(() => { const u = st.convs.filter(c => !c.archived && !vaultIds.includes(c.id) && c.unread > 0).length; const on = st.convs.filter(c => !c.group && c.members[0]?.lastSeen && Date.now() - c.members[0].lastSeen! < 120_000).length; return [u ? `${u} unread chat${u === 1 ? '' : 's'}` : 'All caught up', on ? `${on} online now` : null].filter(Boolean).join(' · '); })()} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} right={<View style={{ flexDirection: 'row', gap: 8 }}><CIconBtn name="search" label="Find messages" onPress={() => navigation.navigate('ChatSearch')} /><CIconBtn name="star" label="Starred" onPress={() => navigation.navigate('Starred')} /></View>} />
         {st.statuses.length ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }} style={{ marginBottom: 14 }}>
             {st.statuses.slice(0, 8).map(s => { const by = typeof s.by === 'string' ? { name: 'You', hue: 180 } : s.by; return (
@@ -148,9 +149,11 @@ export function ChatRoom({ navigation, route }: any) {
     setTxt(''); setReply(null); if (mode !== 'text') { show(mode === 'later' ? 'Scheduled for 1 hour from now' : 'Sent as view-once'); setMode('text'); }
   });
   const sendMedia = (source: 'gallery' | 'camera', allow: 'all' | 'images' | 'videos' = 'all') => { setAttach(false); run(async () => {
-    const f = await pickMedia(source, allow); if (!f) return;
-    await chat.send(id, { text: txt.trim(), kind: 'file', replyTo: reply?.id }, { uri: f.uri, name: f.name, mime: f.mime, size: f.size });
-    setTxt(''); setReply(null); show(netOn ? `${f.kind === 'video' ? 'Video' : 'Photo'} uploading — keep chatting` : 'Saved offline — sends when you reconnect');
+    // V7 media: pick up to 10 photos/videos at once; each is its own message (caption on the first), uploads queue in order
+    const list = await pickMany(source, { allow, max: source === 'gallery' ? 10 : 1 }); if (!list.length) return;
+    for (let i = 0; i < list.length; i++) { const f = list[i]; await chat.send(id, { text: i === 0 ? txt.trim() : '', kind: 'file', replyTo: i === 0 ? reply?.id : undefined }, { uri: f.uri, name: f.name, mime: f.mime, size: f.size }); }
+    const one = list.length === 1 ? (list[0].kind === 'video' ? 'Video' : 'Photo') : `${list.length} items`;
+    setTxt(''); setReply(null); show(netOn ? `${one} uploading — keep chatting` : 'Saved offline — sends when you reconnect');
   }); };
   const nameOf = (from: string) => (from === 'me' ? 'You' : c.members.find(m => m.id === from)?.name ?? 'Member');
   return (
@@ -220,14 +223,14 @@ export function ChatRoom({ navigation, route }: any) {
             <CChip icon="clock" label="Together Timer · 1h" onPress={() => { setAttach(false); run(() => chat.send(id, { text: tok.timer(Date.now() + 3600_000, txt.trim() || 'Starts in') })).then(() => setTxt('')); }} />
             <CChip icon="poll" label="Decision Tap" onPress={() => { setAttach(false); if (!txt.trim()) return show('Type the question first', true); run(() => chat.send(id, { text: txt.trim(), kind: 'poll', poll: { q: txt.trim(), options: ['Yes', 'No'] } })).then(() => setTxt('')); }} />
             {[['Tonight 9pm', () => { const d = new Date(); d.setHours(21, 0, 0, 0); return d.getTime() > Date.now() ? d.getTime() : d.getTime() + 86400_000; }], ['Tomorrow 9am', () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d.getTime(); }], ['In a week', () => Date.now() + 7 * 86400_000]].map(([l, f]: any) => <CChip key={l} icon="clock" label={`Future Drop · ${l}`} onPress={() => { setAttach(false); if (!txt.trim()) return show('Type the message first', true); run(() => chat.send(id, { text: txt.trim(), sendAt: f() })).then(() => { setTxt(''); show(`Scheduled · ${l}`); }); }} />)}
-            {mediaOn ? <CChip icon="camera" label="Photo / Video" onPress={() => sendMedia('gallery')} /> : null}
+            {mediaOn ? <CChip icon="camera" label="Gallery · up to 10" onPress={() => sendMedia('gallery')} /> : null}
             {mediaOn && Platform.OS !== 'web' ? <CChip icon="camera" label="Camera · photo" onPress={() => sendMedia('camera', 'images')} /> : null}
             {mediaOn && Platform.OS !== 'web' ? <CChip icon="video" label="Camera · video (60 s)" onPress={() => sendMedia('camera', 'videos')} /> : null}
             <CChip icon="clip" label={`File (up to ${fileMB >= 1024 ? '1 GB' : fileMB + ' MB'})`} onPress={async () => { setAttach(false); const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false }); const a = !r.canceled ? r.assets[0] : null; if (!a) return; if ((a.size ?? 0) > fileMB * 1048576) return show(`Files can be up to ${fileMB} MB`, true); await chat.send(id, { text: a.name, kind: 'file' }, { uri: a.uri, name: a.name, mime: a.mimeType ?? 'application/octet-stream', size: a.size ?? 0 }); show(netOn ? 'Uploading — you can keep chatting' : 'Saved offline — sends when you reconnect'); }} />
           </View>) : null}
         <View style={s.composer}>
           <Pressable onPress={() => setAttach(!attach)} style={s.round} accessibilityLabel="Attach"><ChatIcon name="plus" size={20} color={CC.ink} /></Pressable>
-          {mode !== 'poll' ? <TextInput value={txt} onChangeText={onType} placeholder={voice.on ? 'Recording… release to send' : e2eeOn && c.e2ee ? 'Encrypted message' : c.request && msgs.some(m => m.from === 'me') ? 'Waiting for them to accept…' : 'Message'} placeholderTextColor="#94A9AD" style={[s.input, { fontSize: 15 * fs }]} multiline={!hp.enterToSend} returnKeyType={hp.enterToSend ? 'send' : 'default'} blurOnSubmit={false} onSubmitEditing={hp.enterToSend ? () => { if (txt.trim()) send(); } : undefined} accessibilityLabel="Message" /> : <View style={{ flex: 1 }} />}
+          {mode !== 'poll' ? <TextInput value={txt} onChangeText={onType} placeholder={voice.on ? 'Recording… release to send' : e2eeOn && c.e2ee && !c.group ? 'Encrypted message' : c.request && msgs.some(m => m.from === 'me') ? 'Waiting for them to accept…' : 'Message'} placeholderTextColor="#94A9AD" style={[s.input, { fontSize: 15 * fs }]} multiline={!hp.enterToSend} returnKeyType={hp.enterToSend ? 'send' : 'default'} blurOnSubmit={false} onSubmitEditing={hp.enterToSend ? () => { if (txt.trim()) send(); } : undefined} accessibilityLabel="Message" /> : <View style={{ flex: 1 }} />}
           {copyOn && !txt ? <Pressable onPress={() => Clipboard.getStringAsync().then(t => t && setTxt(t.slice(0, 4000)))} style={s.round} accessibilityLabel="Paste"><ChatIcon name="clip" size={18} color={CC.ink} /></Pressable> : null}
           {polishOn && txt.trim().length > 3 ? <Pressable onPress={() => { const p = polish(txt); if (!p.changes) show('Looks good already'); else { setTxt(p.text); show(`Polished · ${p.changes} fix${p.changes > 1 ? 'es' : ''}`); } }} style={s.round} accessibilityLabel="Quick Polish"><ChatIcon name="spark" size={18} color={CC.teal} /></Pressable> : null}
           <Pressable onPress={txt.trim() || mode === 'poll' || !voiceOn ? send : () => show('Hold to record a voice note')} onLongPress={!txt.trim() && mode !== 'poll' && voiceOn && Platform.OS !== 'web' ? voice.start : undefined} onPressOut={() => voice.on && voice.stop(true)} delayLongPress={250} accessibilityLabel={txt.trim() ? 'Send' : 'Send or hold for voice note'} accessibilityRole="button"><LinearGradient colors={voice.on ? ['#E5484D', '#E5484D'] as any : theme} style={s.send}><ChatIcon name={txt.trim() || mode === 'poll' ? 'send' : 'mic'} size={20} color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient></Pressable>
@@ -423,6 +426,13 @@ const s = StyleSheet.create({
 });
 
 function LiveFooter() {
-  const st = useRealtime(s => s.status); const e2ee = useFlag('e2ee');
-  return <Text style={[ct.small, { textAlign: 'center', marginTop: 16 }]}>{st === 'live' ? 'Live · instant delivery' : st === 'off' ? 'Updates every 5 seconds' : 'Reconnecting… (updates every 5 seconds meanwhile)'}{e2ee ? ' · 1:1 chats sealed end-to-end when both sides have keys' : ''}</Text>;
+  const st = useRealtime(s => s.status); const e2ee = useFlag('e2ee'); const nav = useNavigation<any>();
+  // v7 §13/§30.2: say exactly what the encryption does today — no stronger claim than the code (chat/e2ee.ts).
+  return (
+    <View style={{ alignItems: 'center', marginTop: 16, gap: 4 }}>
+      <Text style={[ct.small, { textAlign: 'center' }]}>{st === 'live' ? 'Live · instant delivery' : st === 'off' ? 'Updates every 5 seconds' : 'Reconnecting… (updates every 5 seconds meanwhile)'}</Text>
+      {e2ee ? <Text style={[ct.small, { textAlign: 'center' }]}>1:1 messages are end-to-end encrypted when both of you have keys. Groups aren't yet.{' '}
+        <Text style={{ color: CC.teal, fontWeight: '700' }} onPress={() => nav.navigate('HushAbout', { section: 'e2ee' })} accessibilityRole="link">Learn more</Text></Text> : null}
+    </View>
+  );
 }

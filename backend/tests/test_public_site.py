@@ -1,0 +1,63 @@
+"""Public website: SEO/GEO markup, staging noindex, privacy gates for profiles/posts, sitemap, robots, llms.txt."""
+import json, re
+from app.db import SessionLocal
+from app import models as M
+from tests.test_v6 import u  # noqa: F401
+
+
+def ld(html):
+    return [json.loads(x) for x in re.findall(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)]
+
+
+def test_home_has_seo_geo_markup_and_staging_noindex(client):
+    r = client.get("/_site/")
+    assert r.status_code == 200 and "text/html" in r.headers["content-type"]
+    h = r.text
+    assert '<link rel="canonical"' in h and 'property="og:image"' in h and 'name="twitter:card"' in h and 'lang="en-IN"' in h
+    types = {x["@type"] for x in ld(h)}
+    assert {"Organization", "WebSite", "SoftwareApplication", "FAQPage"} <= types
+    assert "Dharmapuri" in h and "noindex" in h and r.headers.get("x-robots-tag", "").startswith("noindex")      # SITE_INDEX unset = staging
+    assert client.get("/_site/robots.txt").text.strip().endswith("Disallow: /")
+    for p in ("/_site/glow", "/_site/hush", "/_site/features", "/_site/safety", "/_site/about", "/_site/help", "/_site/blog", "/_site/llms.txt", "/_site/manifest.webmanifest", "/_site/og.png"):
+        assert client.get(p).status_code == 200, p
+
+
+def test_indexable_production_robots_sitemap(client, riya, monkeypatch):
+    monkeypatch.setenv("SITE_INDEX", "1"); monkeypatch.setenv("SITE_URL", "https://vibeloop.example")
+    rb = client.get("/_site/robots.txt").text
+    assert "User-agent: OAI-SearchBot\nAllow: /" in rb and "User-agent: GPTBot\nDisallow: /" in rb and "Sitemap: https://vibeloop.example/sitemap.xml" in rb
+    monkeypatch.setenv("AI_TRAINING", "allow"); assert "User-agent: GPTBot\nAllow: /" in client.get("/_site/robots.txt").text
+    sm = client.get("/_site/sitemap.xml").text
+    assert "https://vibeloop.example/features" in sm and "/@riya.makes" not in sm                               # not opted in yet
+    assert client.put("/me/seo", headers=riya, json={"indexProfile": True}).json()["indexProfile"] is True
+    p = client.post("/posts", headers=riya, json={"kind": "thought", "text": "public chai thoughts #tea"}).json()
+    sm = client.get("/_site/sitemap.xml").text
+    assert "/@riya.makes" in sm and f"/p/{p['id']}" in sm
+    h = client.get("/_site/@riya.makes").text
+    assert "index,follow" in h and any(x["@type"] == "ProfilePage" for x in ld(h))
+    h = client.get(f"/_site/p/{p['id']}").text
+    assert any(x["@type"] == "SocialMediaPosting" for x in ld(h)) and "public chai thoughts" in h
+
+
+def test_privacy_gates(client, riya, monkeypatch):
+    monkeypatch.setenv("SITE_INDEX", "1")
+    q = client.post("/posts", headers=riya, json={"kind": "thought", "text": "only my circle", "audience": "quiet"}).json()
+    assert client.get(f"/_site/p/{q['id']}").status_code == 404                                                # non-public post
+    h = client.get("/_site/@riya.makes").text; assert "noindex" in h and "only my circle" not in h             # public but not opted in
+    db = SessionLocal(); x = db.get(M.User, "usr_riya"); x.profile = {**(x.profile or {}), "teen": True}; db.commit(); db.close()
+    assert client.get("/_site/@riya.makes").status_code == 404
+    assert client.put("/me/seo", headers=riya, json={"indexProfile": True}).status_code == 403
+    db = SessionLocal(); x = db.get(M.User, "usr_riya"); x.profile = {**(x.profile or {}), "teen": False, "social_private": True}; db.commit(); db.close()
+    assert client.get("/_site/@riya.makes").status_code == 404
+    assert client.get("/_site/@nobody.here").status_code == 404
+
+
+def test_search_and_escaping(client, riya, monkeypatch):
+    monkeypatch.setenv("SITE_INDEX", "1")
+    client.put("/me/seo", headers=riya, json={"indexProfile": True})
+    client.post("/posts", headers=riya, json={"kind": "thought", "text": "<script>alert(1)</script> chai"})
+    h = client.get("/_site/search?q=riya").text
+    assert "/@riya.makes" in h and "noindex" in h
+    h = client.get("/_site/search?q=chai").text
+    assert "<script>alert(1)</script>" not in h and "&lt;script&gt;" in h
+    assert "# VibeLoop" in client.get("/_site/llms.txt").text

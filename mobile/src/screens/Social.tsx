@@ -7,8 +7,8 @@ import { FeedDial, MoodAvatar, CanvasAudio } from '../components/Signature';
 import { viewStart, viewEnd, viewCompleted, flushViews } from '../lib/views';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C, PRISM, R, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Thumb, Avatar, Section, Field, Row, IconBtn, useToast, hsl } from '../components/UI';
+import { C, PRISM, R, S, T, VIVID } from '../theme/tokens';
+import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Thumb, Avatar, Section, Field, Row, IconBtn, useToast, hsl, StatStrip, shadow } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { REACTIONS } from '../lib/vibemoji';
@@ -31,6 +31,7 @@ import { chat } from '../chat/useChat';
 import { online, useSession } from '../lib/api';
 import { switchModule, DSwitch } from '../components/ModuleSwitch';
 import { OutboxBanner } from './OutboxScreen';
+import { EditedMedia } from '../components/EditedMedia';
 import { Carousel } from './PostMedia';
 
 export function SparkRow({ navigation }: any) {
@@ -43,7 +44,7 @@ export function SparkRow({ navigation }: any) {
       </Pressable>
       {sp.map((x, i) => { const c = creator(x.by); const on = !seen.includes(x.id); return (
         <Pressable key={x.id} onPress={() => navigation.navigate('Sparks', { start: i })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={`${c.name} Spark`}>
-          <LinearGradient colors={on ? (x.close ? ['#2BD9A8', '#2FB67C'] : (PRISM as any)) : [C.line, C.line]} style={s.sparkRing}><View style={s.sparkInner}><Avatar name={c.name} hue={c.hue} size={54} /></View></LinearGradient>
+          <LinearGradient colors={on ? (x.close ? ['#2BD9A8', '#2FB67C'] : (VIVID as any)) : [C.line, C.line]} style={s.sparkRing}><View style={s.sparkInner}><Avatar name={c.name} hue={c.hue} size={54} /></View></LinearGradient>
           <Text style={s.sparkName} numberOfLines={1}>{c.name.split(' ')[0]}</Text>
         </Pressable>); })}
     </ScrollView>
@@ -59,7 +60,7 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
   const following = st.following.includes(p.by);
   // "Not interested" + "Why am I seeing this?" (admin switch features.notInterested). Hiding is undoable.
   const niOn = useFeature('notInterested') && online() && p.by !== 'me';
-  const [menu, setMenu] = useState(false); const [why, setWhy] = useState<{ reasons: string[] } | null>(null); const [gone, setGone] = useState<{ reason: string; target: string } | null>(null);
+  const [menu, setMenu] = useState(false); const [sure, setSure] = useState(false); const [reported, setReported] = useState(false); const [why, setWhy] = useState<{ reasons: string[] } | null>(null); const [gone, setGone] = useState<{ reason: string; target: string } | null>(null);
   const notInterested = (reason: 'post' | 'author') => apiCall<any>('POST', `/posts/${p.id}/not-interested`, { reason }).then(r => { setGone({ reason: r.reason ?? reason, target: r.target ?? (reason === 'post' ? p.id : p.by) }); setMenu(false); }).catch(() => setMenu(false));
   const showWhy = () => apiCall<any>('GET', `/posts/${p.id}/why`).then(r => setWhy({ reasons: (r.reasons ?? []).map((x: any) => (typeof x === 'string' ? x : x.text ?? x.label ?? String(x))) })).catch(() => setWhy({ reasons: ['Ranking details aren\'t available right now.'] }));
   if (gone) return (
@@ -77,12 +78,19 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
           <Text style={T.small}>{p.place ? `${p.place} · ` : ''}{ago(p.at)} · {p.mood}</Text>
         </View>
         {p.by !== 'me' ? <Chip label={followLabel(st, p.by)} active={followLabel(st, p.by) === 'Follow'} onPress={() => st.follow(p.by)} /> : <Pressable onPress={() => apiCall('POST', `/posts/${p.id}/pin`).then(() => {}).catch(() => {})} accessibilityLabel="Pin to profile (Pin 3)"><Tag label={(p as any).pinned ? 'PINNED' : 'PIN'} /></Pressable>}
-        {niOn ? <Pressable onPress={() => { setMenu(!menu); setWhy(null); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="Post options"><Icon name="more" size={20} color={C.inkSoft} /></Pressable> : null}
+        <Pressable onPress={() => { setMenu(!menu); setWhy(null); setSure(false); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="Post options"><Icon name="more" size={20} color={C.inkSoft} /></Pressable>
       </View>
       {menu ? <View style={s.niMenu}>
-        <Pressable onPress={() => notInterested('post')} style={s.niRow} accessibilityRole="button"><Icon name="close" size={16} color={C.ink} /><Text style={s.niT}>Not interested in this post</Text></Pressable>
-        <Pressable onPress={() => notInterested('author')} style={s.niRow} accessibilityRole="button"><Icon name="user" size={16} color={C.ink} /><Text style={s.niT} numberOfLines={1}>Show less from {c.name}</Text></Pressable>
-        <Pressable onPress={showWhy} style={s.niRow} accessibilityRole="button"><Icon name="bulb" size={16} color={C.ink} /><Text style={s.niT}>Why am I seeing this?</Text></Pressable>
+        {p.by === 'me' ? (<>
+          <Pressable onPress={() => { setMenu(false); navigation.navigate('EditPost', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="wand" size={16} color={C.ink} /><Text style={s.niT}>Edit post · caption, photos, videos</Text></Pressable>
+          <Pressable onPress={() => { if (!sure) return setSure(true); st.deletePost(p.id); setMenu(false); }} style={s.niRow} accessibilityRole="button" accessibilityLabel={sure ? 'Confirm delete post' : 'Delete post'}>
+            <Icon name="trash" size={16} color={C.danger} /><Text style={[s.niT, { color: C.danger }]}>{sure ? 'Tap again to delete for good' : 'Delete post'}</Text></Pressable>
+        </>) : (<>
+          {niOn ? <Pressable onPress={() => notInterested('post')} style={s.niRow} accessibilityRole="button"><Icon name="close" size={16} color={C.ink} /><Text style={s.niT}>Not interested in this post</Text></Pressable> : null}
+          {niOn ? <Pressable onPress={() => notInterested('author')} style={s.niRow} accessibilityRole="button"><Icon name="user" size={16} color={C.ink} /><Text style={s.niT} numberOfLines={1}>Show less from {c.name}</Text></Pressable> : null}
+          {niOn ? <Pressable onPress={showWhy} style={s.niRow} accessibilityRole="button"><Icon name="bulb" size={16} color={C.ink} /><Text style={s.niT}>Why am I seeing this?</Text></Pressable> : null}
+          <Pressable onPress={() => { st.report(p.id, 'Reported from the feed'); setReported(true); }} disabled={reported} style={s.niRow} accessibilityRole="button"><Icon name="flag" size={16} color={C.ink} /><Text style={s.niT}>{reported ? 'Reported — our team will review it' : 'Report post'}</Text></Pressable>
+        </>)}
         {why ? <View style={{ paddingHorizontal: 12, paddingBottom: 10 }}>{why.reasons.length ? why.reasons.map((r, i) => <Text key={i} style={[T.small, { marginTop: 4 }]}>• {r}</Text>) : <Text style={T.small}>It's a fresh post from your network.</Text>}
           <Text style={[T.small, { marginTop: 6, color: C.violet }]}>Tip: Feed Dial on Home tunes what you see.</Text></View> : null}
       </View> : null}
@@ -90,8 +98,9 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
         <View style={[s.thought, { backgroundColor: p.bg ?? C.violet }]}><Text style={s.thoughtT}>{p.text}</Text></View>
       ) : (
         <Pressable onPress={() => { const n = Date.now(); if (n - lastTap.current < 320) { if (st.myReacts[p.id] !== 'heart') st.react(p.id, 'heart'); setBurst(true); setTimeout(() => setBurst(false), 650); } lastTap.current = n; }} onLongPress={() => p.kind === 'motion' && navigation.navigate('Main', { screen: 'Motion' })} accessibilityHint="Double tap to like">
-          {p.media && p.media.length > 1 ? <View><Carousel items={p.media} lens={p.lens} place={p.place} hue={p.hue} edit={(p as any).edit} h={360} />{burst ? <View style={s.burstSmall} pointerEvents="none"><VibeMoji id={7} size={96} /></View> : null}</View> :
+          {p.media && p.media.length > 1 ? <View><Carousel items={p.media} lens={p.lens} place={p.place} hue={p.hue} edit={(p as any).edit} photos={(p as any).canvas?.photos} h={360} />{burst ? <View style={s.burstSmall} pointerEvents="none"><VibeMoji id={7} size={96} /></View> : null}</View> :
           (p as any).mediaKind === 'video' && p.mediaUrl ? <VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={p.lens} city={p.place} h={440} /> :
+          p.mediaUrl && (p as any).canvas?.photos?.[0] ? <EditedMedia uri={mediaUri(p.mediaUrl)!} edit={(p as any).canvas.photos[0]} minAr={0.8}>{burst ? <View style={s.burstSmall}><VibeMoji id={7} size={96} /></View> : null}</EditedMedia> :
           <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} city={p.place?.split(',').pop()?.trim()} h={p.kind === 'motion' ? 420 : 340}>
             {burst ? <View style={s.burstSmall}><VibeMoji id={7} size={96} /></View> : null}
             {p.kind === 'motion' ? <View style={s.playBadge}><Icon name="play" size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{compact(p.views)}</Text></View> : null}
@@ -150,6 +159,7 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
 
 const FEEDS = ['For You', 'Circle', 'Trending', 'Fresh', 'Mood', 'Interests'] as const;
 const MOODS = ['Funny', 'Inspiring', 'Relaxing', 'Emotional', 'Happy'];
+const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 export function Home({ navigation }: any) {
   useLiveSync();
   const st = useSocial(); const tr = useT();
@@ -199,15 +209,23 @@ export function Home({ navigation }: any) {
   useEffect(() => { if (sparkOn && online()) apiCall<any>('GET', '/addons/spark').then(setSpark).catch(() => {}); }, [sparkOn]);
   // live posts carry the same shape as /bootstrap posts; re-read from the store when present so likes/saves stay in sync
   const list = live ? srv.items.map(p => st.posts.find(q => q.id === p.id) ?? p).filter(p => !st.blocked.includes(p.by)) : local;
+  const me = useSession(x => x.accounts.find(a => a.id === x.activeId)); const unread = useStore(x => x.notices.filter(n => !n.read).length);
+  const [week, setWeek] = useState<any>(null);  // real numbers only: /me/creator/analytics (hidden when offline or unavailable)
+  useEffect(() => { if (online()) apiCall<any>('GET', '/me/creator/analytics?days=7').then(setWeek).catch(() => setWeek(null)); }, []);
   return (
     <Screen onEndReached={endReached} onScrollY={onScrollY}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: S.md }}>
-        <Text style={s.logo}>vibeloop</Text>
-        <View style={{ flex: 1 }} />
-        <IconBtn name="heart" label="Pings" badge={useStore.getState().notices.filter(n => !n.read).length || undefined} onPress={() => navigation.navigate('Notifications')} />
-        <IconBtn name="chat" label="Open Hush" onPress={() => switchModule(navigation, 'chat')} />
+      {/* v7 Glow home: one floating top card (Me · Glow⇄Hush · Search · Pings) — Hush is reached through the switch only */}
+      <View style={[s.topCard, shadow]}>
+        <Pressable onPress={() => navigation.navigate('Main', { screen: 'Profile' })} accessibilityRole="button" accessibilityLabel="Your profile"><Avatar name={me?.name ?? 'Me'} hue={me?.hue ?? 260} size={38} ring /></Pressable>
+        <View style={{ flex: 1, alignItems: 'center' }}><DSwitch active="social" /></View>
+        <IconBtn name="search" label="Search" size={40} onPress={() => navigation.navigate('Search')} />
+        <IconBtn name="bell" label="Pings" size={40} badge={unread || undefined} onPress={() => navigation.navigate('Notifications')} />
       </View>
-      <View style={{ alignItems: 'center', marginBottom: S.md }}><DSwitch active="social" /></View>
+      <Text style={s.hello} accessibilityRole="header">{greeting()}, {(me?.name ?? 'there').split(' ')[0]}</Text>
+      <Text style={[T.small, { marginBottom: S.md }]}>{unread ? `${unread} new Ping${unread === 1 ? '' : 's'} · ` : ''}{week ? `${compact(week.totals.views)} views on your Drops this week` : 'Share a Drop, Blink or Flick today'}</Text>
+      {week ? <Pressable onPress={() => navigation.navigate('CreatorInsights')} accessibilityRole="button" accessibilityLabel="Open creator insights">
+        <StatStrip style={{ marginBottom: S.md }} items={[{ label: 'Views · 7d', value: compact(week.totals.views) }, { label: 'New fans', value: `+${week.followers.new}` }, { label: 'Earned', value: `₹${Math.round(week.earnings?.net ?? 0).toLocaleString('en-IN')}`, money: true }]} />
+      </Pressable> : null}
       <OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="home_banner" />
       <SparkRow navigation={navigation} />
@@ -354,6 +372,8 @@ const s = StyleSheet.create({
   niRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 11 }, niT: { fontWeight: '700', color: C.ink, flex: 1 },
   canvasCap: { fontSize: 30, fontWeight: '700', textAlign: 'center', letterSpacing: -0.8, textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 12, textShadowOffset: { width: 0, height: 2 } },
   logo: { fontSize: 26, fontWeight: '700', letterSpacing: -1, color: C.ink },
+  topCard: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.surface, borderRadius: 28, paddingHorizontal: 10, paddingVertical: 8, marginBottom: S.lg, borderWidth: 1, borderColor: C.line },
+  hello: { fontSize: 28, fontWeight: '700', letterSpacing: -0.6, color: C.ink },
   addSpark: { position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, borderRadius: 12, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.bg },
   sparkRing: { width: 66, height: 66, borderRadius: 33, padding: 3 }, sparkInner: { flex: 1, borderRadius: 33, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
   sparkName: { fontSize: 11, fontWeight: '700', marginTop: 6, color: C.ink },

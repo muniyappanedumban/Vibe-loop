@@ -60,8 +60,11 @@ def is_staff(u) -> bool: return bool(u) and u.role in STAFF_ROLES
 def perm(key: str | None = None):
     """Dependency. key=None: any staff role. 'area': read on GET/HEAD else write. 'area.read'/'area.write': exact."""
     def dep(request: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)) -> M.User:
+        if u.role not in STAFF_ROLES and u.role != "owner": raise HTTPException(403, "Staff only")
+        from .user_app import setting
+        if not u.totp_secret and setting(db, "security.staffMfaRequired", u):
+            raise HTTPException(403, "Turn on two-factor sign-in (Settings → Login & security) to use the admin console")
         if u.role == "owner": return u
-        if u.role not in STAFF_ROLES: raise HTTPException(403, "Staff only")
         if not granular_on(db, u): raise HTTPException(403, "Staff roles are switched off — owner only")
         if key is None: return u
         need = key if "." in key else f"{key}.{'read' if request.method in ('GET', 'HEAD') else 'write'}"

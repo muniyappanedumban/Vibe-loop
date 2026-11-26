@@ -38,7 +38,7 @@ Auto-opened incidents (admin → **Incidents**): blocklisted-file upload (critic
 2. If it keeps growing: User App Settings → Global → lower `spam.bulkSameText` and `spam.newAccountDmPerHour`, or turn off **Sign-up open** for a while.
 
 ### Bad deploy
-1. `kubectl rollout undo deployment/vibeloop-api` restores the previous image.
+1. **Staging (Docker Compose):** on the server, `git reset --hard <previous good sha>` in `~/vibeloop`, then `docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env up -d --build` (see `deploy/staging/README.md`). **Kubernetes (production plan):** `kubectl rollout undo deployment/vibeloop-api` restores the previous image.
 2. If a migration broke data: stop writes (User App Settings → Maintenance mode on), then restore (section 4).
 
 ### Outage or maintenance

@@ -26,3 +26,8 @@ crawl-report.json
 dist-apk/
 # user-app web build published to staging (deploy/staging/publish-web-app.sh)
 deploy/staging/web-app/
+landing/node_modules
+landing/dist
+landing/dist-ssr
+landing/data
+landing/.env.local

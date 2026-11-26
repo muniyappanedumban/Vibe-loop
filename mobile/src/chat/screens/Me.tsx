@@ -1,3 +1,4 @@
+import { useFeature } from '../../lib/config';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -99,14 +100,15 @@ export function ChangeHandle({ navigation }: any) {
 }
 
 export function ChatSecurity({ navigation }: any) {
-  const { toast, show } = useCToast();
+  const { toast, show } = useCToast(); const e2eeFlag = useFeature('e2ee');
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Lockdown" />
       <CCard style={{ borderColor: CC.sun, backgroundColor: CC.sunSoft }}>
         <View style={{ flexDirection: 'row', gap: 10 }}><ChatIcon name="shield" size={24} color="#C98A00" /><View style={{ flex: 1 }}>
-          <Text style={ct.h3}>End-to-end encryption: not yet enabled</Text>
-          <Text style={[ct.small, { marginTop: 4 }]}>Messages are protected in transit when the server runs on HTTPS and stored on VibeLoop's server. True end-to-end encryption (an audited protocol such as Signal or MLS) is planned before public launch. We won't claim it until it's real.</Text>
+          <Text style={ct.h3}>{e2eeFlag ? 'End-to-end encryption: 1:1 text only' : 'End-to-end encryption: not yet enabled'}</Text>
+          <Text style={[ct.small, { marginTop: 4 }]}>{e2eeFlag ? "1:1 text is encrypted on your device when both of you have keys. Groups, media and calls aren't yet, there's no forward secrecy, and an independent review is pending." : "Messages are protected in transit when the server runs on HTTPS and stored on VibeLoop's server. True end-to-end encryption (an audited protocol such as Signal or MLS) is planned before public launch. We won't claim it until it's real."}{' '}
+            <Text style={{ color: CC.teal, fontWeight: '700' }} onPress={() => navigation.navigate('HushAbout', { section: 'e2ee' })} accessibilityRole="link">Learn more</Text></Text>
         </View></View>
       </CCard>
       <CCard style={{ marginTop: 12 }}>

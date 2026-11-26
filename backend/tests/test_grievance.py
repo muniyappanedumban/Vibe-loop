@@ -1,0 +1,49 @@
+"""IT Rules 2021 grievance redressal on Speak Up: SLA timers, overdue queue, public Grievance Officer endpoint."""
+from app.db import SessionLocal
+from app import models as M
+from app.routes_speakup import HOUR
+
+def _age(tid: str, hours: float):
+    """Pretend a ticket was filed `hours` ago (shifts created-at and its first history entry)."""
+    db = SessionLocal(); t = db.get(M.Ticket, tid); shift = int(hours * HOUR)
+    t.at -= shift; t.history = [{**t.history[0], "at": t.history[0]["at"] - shift}, *t.history[1:]]; db.commit(); db.close()
+
+def test_grievance_sla_windows(client, riya):
+    g = client.post("/speakup", headers=riya, json={"category": "grievance", "details": "My post was removed without reason"}).json()
+    s = g["sla"]; assert s["windowHours"] == 15 * 24 and s["ackDueAt"] - s["resolveDueAt"] == 24 * HOUR - 15 * 24 * HOUR
+    assert s["ackAt"] is None and not s["ackOverdue"] and not s["resolveOverdue"] and "sos" not in g and g["priority"] == "normal"
+    ii = client.post("/speakup", headers=riya, json={"category": "intimate_imagery", "targetType": "post", "targetId": "p5", "details": "morphed photo of me"}).json()
+    assert ii["priority"] == "urgent" and ii["sla"]["windowHours"] == 24 and "sos" not in ii  # urgent, but SOS only when asked for
+    rm = client.post("/speakup", headers=riya, json={"category": "harassment", "targetType": "post", "targetId": "p5", "details": "abusive"}).json()
+    assert rm["sla"]["windowHours"] == 72
+    gen = client.post("/speakup", headers=riya, json={"category": "harassment", "details": "general"}).json()
+    assert gen["sla"]["windowHours"] == 15 * 24  # no target → not a removal request
+    assert client.get("/speakup/mine", headers=riya).json()[0]["sla"]["windowHours"] in (24, 72, 360)
+
+def test_overdue_queue_and_ack(client, admin, riya):
+    t = client.post("/speakup", headers=riya, json={"category": "grievance", "details": "No reply to my appeal"}).json()
+    q = client.get("/admin/speakup?overdue=true", headers=admin).json()
+    assert t["id"] not in [x["id"] for x in q["items"]]
+    _age(t["id"], 25)  # past the 24h acknowledgement window
+    q = client.get("/admin/speakup?overdue=true", headers=admin).json()
+    item = next(x for x in q["items"] if x["id"] == t["id"])
+    assert item["sla"]["ackOverdue"] and not item["sla"]["resolveOverdue"] and q["overdue"] >= 1
+    assert client.get("/admin/speakup", headers=admin).json()["items"][0]["sla"]["ackOverdue"] in (True, False)
+    r = client.patch(f"/admin/speakup/{t['id']}", headers=admin, json={"status": "reviewing", "note": "on it"}).json()
+    assert r["sla"]["ackAt"] and r["sla"]["ackOverdue"]  # acknowledged, but late — stays on record
+    _age(t["id"], 15 * 24)
+    assert client.get(f"/admin/speakup/{t['id']}", headers=admin).json()["sla"]["resolveOverdue"]
+    r = client.patch(f"/admin/speakup/{t['id']}", headers=admin, json={"status": "closed", "message": "Resolved"}).json()
+    assert r["sla"]["resolvedAt"] and t["id"] not in [x["id"] for x in client.get("/admin/speakup?overdue=true", headers=admin).json()["items"]]
+    assert client.get("/admin/speakup?overdue=true", headers=riya).status_code == 403
+
+def test_grievance_officer_page(client, admin):
+    r = client.get("/speakup/grievance-officer").json()  # public, no sign-in
+    assert r["configured"] is False and r["ackHours"] == 24 and r["resolveDays"] == 15 and r["removalHours"] == 72 and r["intimateImageryHours"] == 24
+    body = {"slug": "grievance-officer", "module": "both", "kind": "page", "title": "Grievance Officer", "summary": "Who handles complaints",
+            "body": "Write to our Grievance Officer.", "itemsKind": "contacts", "items": [{"label": "Email", "value": "grievance@example.com", "type": "email"}]}
+    assert client.post("/admin/pages", headers=admin, json=body).status_code in (200, 201)
+    assert client.get("/speakup/grievance-officer").json()["configured"] is False  # drafts stay private
+    assert client.post("/admin/pages/grievance-officer/publish", headers=admin, json={"published": True}).status_code == 200
+    r = client.get("/speakup/grievance-officer").json()
+    assert r["configured"] is True and r["contacts"][0]["value"] == "grievance@example.com"

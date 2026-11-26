@@ -1,0 +1,183 @@
+import { Icon } from '../components/Icon';
+import { Link } from 'react-router-dom';
+import { CtaBand, CtaLink, Crumbs, Faq, ShotGallery, Visual } from '../components/ui';
+
+type Item = { icon: string; title: string; body: string; to?: string };
+function ItemGrid({ items }: { items: Item[] }) {
+  return (
+    <div className="grid grid--3">
+      {items.map(i => {
+        const inner = <><span className="card__icon"><Icon name={i.icon} size={22} /></span><h3>{i.title}</h3><p>{i.body}</p>{i.to && <span className="card__more" aria-hidden="true">Learn more <Icon name="arrow" size={15} /></span>}</>;
+        return i.to ? <Link key={i.title} to={i.to} className="card">{inner}</Link> : <article key={i.title} className="card">{inner}</article>;
+      })}
+    </div>
+  );
+}
+export const H2 = ({ id, children }: { id: string; children: React.ReactNode }) => <h2 id={id} style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginBottom: 'var(--s-6)' }}>{children}</h2>;
+
+export function Creators() {
+  return (
+    <>
+      <Crumbs trail={[{ label: 'Creators' }]} />
+      <section className="container page-hero page-hero--split">
+        <div>
+          <span className="eyebrow"><Icon name="creator" size={16} /> For creators</span>
+          <h1>Make it, test it, then let it glow.</h1>
+          <p className="lead">VibeLoop gives creators a place to try ideas with a small group before publishing, a profile that shows their best work, and easy ways to collaborate with other creators.</p>
+          <div className="btn-row">
+            <CtaLink to="/signup?role=creator" id="creators_signup" variant="prism">Join as a creator</CtaLink>
+            <CtaLink to="/features/loops" id="creators_loops" variant="secondary">See Loop Lab</CtaLink>
+          </div>
+        </div>
+        <div style={{ display: 'grid', justifyItems: 'center' }}>
+          <Visual v={{ src: '/screens/new-loop.jpg', alt: 'Starting a new Loop in VibeLoop: title, opening hook, template, loop size and minimum score' }} eager className="phone--sm" />
+        </div>
+      </section>
+      <section className="section section--alt" aria-labelledby="ct">
+        <div className="container">
+          <H2 id="ct">Your creator toolkit</H2>
+          <ItemGrid items={[
+            { icon: 'loops', title: 'Loop Lab', body: 'Share a draft with a few people you pick, read their reactions and a Loop Score, then release, rework or archive it.', to: '/features/loops' },
+            { icon: 'user', title: 'Profile that works for you', body: 'Your Drops, a cover image, pinned posts and Personas that show the right side of you to each audience.', to: '/features/personas' },
+            { icon: 'people', title: 'Collabs and vouches', body: 'Tag collaborators on a Drop and collect vouches from people you\'ve worked with.', to: '/features/glow' },
+            { icon: 'studio', title: 'Vibe Studio', body: 'Camera, Vibe Lenses, captions with #tags and @mentions, and drafts to finish later.', to: '/features/vibe-studio' },
+            { icon: 'dial', title: 'Creator insights', body: 'See how your Drops and Loops are landing with your audience.', to: '/features/loops' },
+            { icon: 'echo', title: 'Echo', body: 'Hear your audience — fans can react to your Drops with short voice clips.', to: '/features/echo' },
+          ]} />
+        </div>
+      </section>
+      <section className="section" aria-labelledby="cscreens">
+        <div className="container">
+          <H2 id="cscreens">A creator's day in VibeLoop</H2>
+          <ShotGallery items={[
+            { file: 'create-studio', title: '1. Make it', tag: 'Vibe Lenses', icon: 'studio', caption: 'Shoot, add a lens, caption.', to: '/features/vibe-studio' },
+            { file: 'new-loop', title: '2. Test it', tag: 'Loop Score', icon: 'loops', caption: 'A small group reacts first.', to: '/features/loops' },
+            { file: 'drift', title: '3. Get discovered', tag: 'Drift', icon: 'glow', caption: 'Released to Glow and Drift.', to: '/features/glow' },
+            { file: 'vibemoji', title: '4. Feel the reaction', tag: '1,000 VibeMoji', icon: 'moods', caption: 'Reactions, emoji and Echoes.', to: '/features/echo' },
+          ]} />
+        </div>
+      </section>
+
+      <section className="section section--alt" aria-labelledby="promise">
+        <div className="container container--narrow stack">
+          <H2 id="promise">Our promise to creators</H2>
+          <p className="muted">You own what you make. Your test audiences are yours to choose. And we will never sell you a promise of reach, followers or income — how a post does depends on your audience, not on a guarantee from us.</p>
+        </div>
+      </section>
+      <section className="section" aria-labelledby="cfaq">
+        <div className="container container--narrow">
+          <H2 id="cfaq">Creator questions</H2>
+          <Faq items={[
+            { q: 'Do I need a special account to be a creator?', a: <p>No. Every VibeLoop account can post, use Loop Lab and collaborate.</p> },
+            { q: 'Who sees a Loop I\'m testing?', a: <p>Only the people you invite. It isn't public until you release it.</p> },
+            { q: 'Can I keep my work life separate?', a: <p>Yes — use Personas to show a work face to people on your work list and a different face to everyone else.</p> },
+          ]} />
+        </div>
+      </section>
+      <CtaBand title="Start making on VibeLoop." body="Create your account, then open Loop Lab." primary={{ to: '/signup?role=creator', label: 'Join as a creator', id: 'creators_cta' }} secondary={{ to: '/contact?topic=creators', label: 'Talk to us', id: 'creators_contact' }} />
+    </>
+  );
+}
+
+export function Business() {
+  return (
+    <>
+      <Crumbs trail={[{ label: 'Business' }]} />
+      <section className="container page-hero page-hero--split">
+        <div>
+        <span className="eyebrow"><Icon name="store" size={16} /> For businesses</span>
+        <h1>Meet your customers where they already hang out.</h1>
+        <p className="lead">Local shops, studios, venues and brands can use VibeLoop to share what they do, build a community in a <Link to="/features/hoods" className="inline-link">Hood</Link> and work with <Link to="/creators" className="inline-link">creators</Link>. Our partnerships team will help you get set up.</p>
+        <div className="btn-row">
+          <CtaLink to="/contact?topic=business" id="business_contact" variant="prism">Talk to our team</CtaLink>
+          <CtaLink to="/features/hoods" id="business_hoods" variant="secondary">See Hoods</CtaLink>
+        </div>
+        </div>
+        <div style={{ display: 'grid', justifyItems: 'center' }}>
+          <Visual v={{ src: '/screens/new-hood.jpg', alt: 'Starting a Hood in VibeLoop: name, about and open or secret' }} eager className="phone--sm" />
+        </div>
+      </section>
+      <section className="section section--alt" aria-labelledby="bhow">
+        <div className="container">
+          <H2 id="bhow">How businesses use VibeLoop</H2>
+          <ItemGrid items={[
+            { icon: 'glow', title: 'Show up in Glow', body: 'Post Drops about your products, services and moments so people can discover you in Drift.', to: '/features/glow' },
+            { icon: 'hoods', title: 'Build a Hood', body: 'Give regulars a community with topic rooms, a notice board for announcements and your own house rules.', to: '/features/hoods' },
+            { icon: 'people', title: 'Work with creators', body: 'Collaborate with creators on Drops and Loops, with both names on the work.', to: '/creators' },
+            { icon: 'loops', title: 'Test before you launch', body: 'Use Loop Lab to get reactions from a small group before a campaign goes public.', to: '/features/loops' },
+            { icon: 'persona', title: 'Keep work and personal apart', body: 'Use Personas so customers see your work face and friends see the rest.', to: '/features/personas' },
+            { icon: 'megaphone', title: 'Reach more people', body: 'Ask our team about advertising on VibeLoop.', to: '/advertisers' },
+          ]} />
+        </div>
+      </section>
+      <section className="section" aria-labelledby="bscreens">
+        <div className="container">
+          <H2 id="bscreens">Set up in minutes</H2>
+          <ShotGallery items={[
+            { file: 'new-hood', title: 'Start your Hood', tag: 'Community', icon: 'hoods', caption: 'Open or secret, your rules.', to: '/features/hoods' },
+            { file: 'create-studio', title: 'Post your first Drop', tag: 'Drops', icon: 'studio', caption: 'Photos, videos and polls.', to: '/features/vibe-studio' },
+            { file: 'new-loop', title: 'Test a campaign', tag: 'Loop Lab', icon: 'loops', caption: 'Feedback before launch.', to: '/features/loops' },
+            { file: 'drift', title: 'Get discovered', tag: 'Drift', icon: 'glow', caption: 'Found through #tags and Hoods.', to: '/features/glow' },
+          ]} />
+        </div>
+      </section>
+
+      <section className="section section--alt" aria-labelledby="bdendo">
+        <div className="container grid grid--2" style={{ alignItems: 'center' }}>
+          <div className="stack">
+            <span className="eyebrow">Already a food business?</span>
+            <H2 id="bdendo">Sell on Dendo, too.</H2>
+            <p className="muted">Restaurants, cafés, bakeries and cloud kitchens can take delivery orders through Dendo Restaurant Partner — and reach customers on VibeLoop at the same time.</p>
+            <div className="btn-row"><Link to="/products/dendo-restaurant-partner" className="btn btn--primary">Dendo Restaurant Partner</Link><Link to="/products" className="btn">All Dendo apps</Link></div>
+          </div>
+          <Visual v={{ mock: 'hoods', alt: 'Illustration of a Hood with a notice board, topic rooms and member-approval setting' }} className="phone--sm" />
+        </div>
+      </section>
+
+      <CtaBand title="Let's grow together." body="Tell us about your business and what you want to achieve." primary={{ to: '/contact?topic=business', label: 'Contact our team', id: 'business_cta' }} secondary={{ to: '/advertisers', label: 'Advertising', id: 'business_ads' }} />
+    </>
+  );
+}
+
+export function Advertisers() {
+  return (
+    <>
+      <Crumbs trail={[{ label: 'Advertisers' }]} />
+      <section className="container page-hero">
+        <span className="eyebrow"><Icon name="megaphone" size={16} /> Vibe Ads</span>
+        <h1>Advertising that respects the people you reach.</h1>
+        <p className="lead">Vibe Ads is VibeLoop's advertising programme. Every campaign is planned with our team and reviewed before it runs, and it follows clear rules about where ads appear and who they reach.</p>
+        <div className="btn-row">
+          <CtaLink to="/contact?topic=advertising" id="ads_contact" variant="prism">Talk to our ads team</CtaLink>
+        </div>
+      </section>
+      <section className="section section--alt" aria-labelledby="arules">
+        <div className="container">
+          <H2 id="arules">Our advertising rules</H2>
+          <div className="grid grid--2">
+            {[
+              ['No ads in private spaces', 'No ads inside Hush conversations or calls, and none in Hidden Vault.'],
+              ['No targeting of minors', 'Ads are never targeted at people under 18.'],
+              ['No sensitive-category targeting', 'No targeting by health, religion, caste, sexuality, political views or other sensitive traits.'],
+              ['Every campaign reviewed', 'Ads and creatives are reviewed before they run, and removed if they break the rules.'],
+              ['Clearly labelled', 'Ads are always marked as ads.'],
+              ['Honest reporting', 'You pay only for what you approve, and reports are based on real delivery data.'],
+            ].map(([h, p]) => <article key={h} className="card"><h3><Icon name="shield" size={18} /> {h}</h3><p>{p}</p></article>)}
+          </div>
+          <p className="muted" style={{ marginTop: 'var(--s-5)' }}>Private spaces stay private: read about <Link to="/features/hush" className="inline-link">Hush</Link>, <Link to="/features/vault" className="inline-link">Hidden Vault</Link> and our <Link to="/safety" className="inline-link">safety controls</Link>. Running a local business? See <Link to="/business" className="inline-link">VibeLoop for business</Link>.</p>
+        </div>
+      </section>
+      <section className="section" aria-labelledby="ajourney">
+        <div className="container">
+          <H2 id="ajourney">How it works</H2>
+          <ol className="steps steps--4">
+            <li><h3>Tell us your goals</h3><p>Who you want to reach and what you want them to do.</p></li>
+            <li><h3>Plan the campaign</h3><p>Creatives, audience within our rules, and budget.</p></li>
+            <li><h3>Review</h3><p>Our team checks the campaign before it runs.</p></li>
+            <li><h3>Run and measure</h3><p>See how it performs and adjust.</p></li>
+          </ol>
+        </div>
+      </section>
+    </>
+  );
+}
