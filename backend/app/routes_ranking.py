@@ -138,19 +138,38 @@ def list_not_interested(u: M.User = Depends(current_user), db: Session = Depends
 
 @router.get("/posts/{pid}/why")
 def why(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """Plain-language reasons a post shows in your feed (no internal weights exposed)."""
+    """v7 §8 "Why this post?": plain-language reasons from the same features and weights the ranker uses, strongest
+    first, plus how your Feed Dial shaped it and whether it's boosted. Never exposes integrity / abuse / report
+    signals, other people's identities, or raw weights."""
     p = viewable_post(db, pid, u); cfg = RK.get_config(db); ctx = RK.user_context(db, u)
     f = RK.features(p, ctx, RK.engagement_counts(db, [p.id]), RK.completion_rates(db, [p.id]), M.now_ms(), cfg)
-    reasons = []
-    if f["relationship"] >= 1.5: reasons.append("You're close friends")
-    elif f["relationship"]: reasons.append("You follow this person")
-    if f["interaction"] >= 0.3: reasons.append("You often react to or comment on their posts")
-    if f["category"] >= 0.6: reasons.append(f"You're into {p.interest}")
-    if f["engagement"] >= 0.5: reasons.append("People are having good conversations on it")
-    if f["recency"] >= 0.5: reasons.append("It's recent")
-    if f["completion"] >= 0.6: reasons.append("Most people watch it to the end")
-    return {"postId": p.id, "reasons": reasons or ["It's popular in Glow right now"],
-            "controls": ["Not interested in this post", "See less from this person", f"See less about {p.interest}", "Feed Dial"]}
+    w = dict(cfg["weights"]); w["relationship"] *= 2 * ctx["friendsDial"]; w["engagement"] *= 0.5 + ctx["hypeDial"]  # same as RK.score
+    contrib = {k: w[k] * f[k] for k in w}
+    age_h = max(0.0, (M.now_ms() - p.at) / 3_600_000)
+    text = {
+        "relationship": "You're close friends" if f["relationship"] >= 1.5 else ("You're friends" if p.author_id in ctx["friends"] else "You follow this person"),
+        "interaction": "You often react to or comment on their posts",
+        "category": f"You picked {p.interest} as an interest" if (p.interest or "").lower() in ctx["chosen"] else f"You often like {p.interest} posts",
+        "engagement": "People are having good conversations on it",
+        "recency": "It was posted in the last hour" if age_h < 1 else (f"It's fresh — posted {int(age_h)}h ago" if age_h < 24 else "It's still getting attention"),
+        "completion": "Most people watch it to the end",
+    }
+    floor = {"relationship": 0.01, "interaction": 0.3, "category": 0.3, "engagement": 0.3, "recency": 0.25, "completion": 0.5}
+    shown = [k for k in sorted(contrib, key=lambda k: -contrib[k]) if f[k] >= floor[k] and contrib[k] > 0][:4]
+    details = [{"code": k, "text": text[k]} for k in shown]
+    fd, hd = ctx["friendsDial"], ctx["hypeDial"]
+    dial = {"friends": fd, "hype": hd, "text": ("Your Feed Dial favours people you know" if fd >= 0.7 else "Your Feed Dial favours discovery" if fd <= 0.3 else "Your Feed Dial is balanced")
+            + (", with lively posts turned up" if hd >= 0.7 else ", kept calm" if hd <= 0.3 else "")}
+    boost = None
+    if p.author_id != u.id and p.audience == "public":
+        b = SB.live(db, "post", [p.id]).get(p.id)
+        if b and SB.settings(db)["enabled"] and SB.viewer_ok(db, u, b.author_id, ctx):
+            boost = {"boosted": True, "kind": b.kind, "text": "The creator boosted this post (paid)" if b.kind == "paid" else "VibeLoop gave this post a boost",
+                     "note": f"A boost can raise a post's ranking by at most {SB.settings(db)['maxMultiplier']:g}×. It never shows posts to people who couldn't see them otherwise."}
+            details.insert(0, {"code": "boost", "text": boost["text"]})
+    if not details: details = [{"code": "popular", "text": "It's popular in Glow right now"}]
+    return {"postId": p.id, "reasons": [d["text"] for d in details], "details": details, "feedDial": dial, "boost": boost,
+            "controls": ["Not interested in this post", "See less from this person", f"See less about {p.interest}", "Feed Dial", "Turn off boosted posts"]}
 
 
 # ---------- admin ----------
