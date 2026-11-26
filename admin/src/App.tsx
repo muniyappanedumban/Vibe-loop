@@ -4,6 +4,7 @@ import { KycDesk } from './pages/KycDesk';
 import { Approvals } from './pages/Approvals';
 import { AdsDesk } from './pages/AdsDesk';
 import { BoostsDesk } from './pages/BoostsDesk';
+import { FinanceLedger } from './pages/FinanceLedger';
 import type { Dispatch, ReactNode } from 'react';
 import { initialState, reducer, ROLES, DEFAULT_FLAGS, defaultSettings } from './store';
 import type { Action, State } from './store';
@@ -2244,6 +2245,7 @@ function FinancePage() {
         </tbody></table> : <p className="empty">No creator earnings yet.</p>}
       </Card>
       <ul className="note">{d.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+      <FinanceLedger />
     </>; }}</Gate>;
 }
 
