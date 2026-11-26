@@ -94,7 +94,8 @@ PURGE_DELETE = [("push_tokens", "user_id"), ("device_keys", "user_id"), ("edges"
                 ("recovery_codes", "user_id"), ("comments", "by"), ("sparks", "author_id"), ("reviews", "author_id"),
                 # analytics + account history: purge keeps an anonymised users row, so FK cascades never fire — list them here
                 ("active_days", "user_id"), ("post_views", "viewer_id"), ("usage_days", "user_id"), ("search_history", "user_id"),
-                ("security_events", "user_id"), ("status_views", "viewer_id"), ("wellbeing_prefs", "user_id")]
+                ("security_events", "user_id"), ("status_views", "viewer_id"), ("wellbeing_prefs", "user_id"),
+                ("hush_channel_reactions", "user_id"), ("hush_channel_subs", "user_id"), ("hush_channels", "owner_id")]  # owned channels: posts/subs cascade
 
 def purge_user(db: Session, u: M.User, by: str):
     """Erase personal data now. Idempotent. Content that others may reference is hidden + detached rather than deleted."""
