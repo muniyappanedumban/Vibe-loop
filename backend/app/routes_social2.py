@@ -205,17 +205,20 @@ def mood_rings(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 # Feed Dial — the user tunes their own For You: friends <-> discover, calm <-> hype
 class DialIn(BaseModel):
     friends: float = Field(ge=0, le=1); hype: float = Field(ge=0, le=1)
+    boosts: bool | None = None  # Spark Boost: False = never show me boosted posts (kept when omitted)
 
 @router.get("/me/feed-dial")
 def get_dial(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "feedDial"); d = (u.social or {}).get("feedDial") or {}
-    return {"friends": d.get("friends", 0.5), "hype": d.get("hype", 0.5)}
+    return {"friends": d.get("friends", 0.5), "hype": d.get("hype", 0.5), "boosts": d.get("boosts", True)}
 
 @router.put("/me/feed-dial")
 def put_dial(b: DialIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "feedDial")
-    u.social = {**(u.social or {}), "feedDial": {"friends": round(b.friends, 2), "hype": round(b.hype, 2)}}; db.commit()
-    return {"friends": round(b.friends, 2), "hype": round(b.hype, 2)}
+    old = (u.social or {}).get("feedDial") or {}
+    boosts = old.get("boosts", True) if b.boosts is None else b.boosts
+    u.social = {**(u.social or {}), "feedDial": {"friends": round(b.friends, 2), "hype": round(b.hype, 2), "boosts": boosts}}; db.commit()
+    return {"friends": round(b.friends, 2), "hype": round(b.hype, 2), "boosts": boosts}
 
 # ---------- Mood Circle: mute someone's Moods ----------
 @router.get("/me/mood-mutes")

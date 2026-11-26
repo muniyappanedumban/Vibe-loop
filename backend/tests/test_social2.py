@@ -60,7 +60,7 @@ def test_hood_members_list(client):
     assert r["total"] == 2 and r["items"][0]["role"] == "owner"
 
 def test_feed_dial_roundtrip_and_switch(client, riya, admin):
-    assert client.get("/me/feed-dial", headers=riya).json() == {"friends": 0.5, "hype": 0.5}
+    assert client.get("/me/feed-dial", headers=riya).json() == {"friends": 0.5, "hype": 0.5, "boosts": True}
     assert client.put("/me/feed-dial", headers=riya, json={"friends": 0.1, "hype": 0.9}).json()["hype"] == 0.9
     assert client.get("/feed?mode=foryou", headers=riya).status_code == 200
     assert client.put("/me/feed-dial", headers=riya, json={"friends": 2, "hype": 0}).status_code == 422
