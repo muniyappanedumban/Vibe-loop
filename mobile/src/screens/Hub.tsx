@@ -94,7 +94,7 @@ export function Blog({ navigation, route }: any) {
   );
 }
 
-const CATS: [string, string][] = [['harassment', 'Harassment'], ['violation', 'Rule violation'], ['scam', 'Scam / fraud'], ['impersonation', 'Impersonation'], ['collab_dispute', 'Collab dispute'], ['complaint', 'Complaint'], ['self_harm', 'Someone may be at risk'], ['other', 'Other']];
+const CATS: [string, string][] = [['harassment', 'Harassment'], ['violation', 'Rule violation'], ['scam', 'Scam / fraud'], ['impersonation', 'Impersonation'], ['collab_dispute', 'Collab dispute'], ['complaint', 'Complaint'], ['self_harm', 'Someone may be at risk'], ['intimate_imagery', 'Private or morphed images of me'], ['grievance', 'Grievance (to the Grievance Officer)'], ['other', 'Other']];
 export function SpeakUp({ route }: any) {
   const [tab, setTab] = useState<'new' | 'mine'>(route?.params?.tab === 'mine' ? 'mine' : 'new'); const [cat, setCat] = useState(route?.params?.category ?? 'harassment');
   const [details, setDetails] = useState(''); const [urgent, setUrgent] = useState(false); const [mine, setMine] = useState<any[]>([]); const { toast, show } = useToast();
@@ -113,7 +113,7 @@ export function SpeakUp({ route }: any) {
         <Row icon="bolt" title="Mark as urgent" right={<Pressable onPress={() => setUrgent(!urgent)} accessibilityRole="switch" accessibilityState={{ checked: urgent }}><Tag label={urgent ? 'URGENT' : 'NORMAL'} color={urgent ? '#fff' : C.inkSoft} bg={urgent ? C.danger : '#ECE9F5'} /></Pressable>} />
         <Btn title="Send report" icon="flag" onPress={() => { if (details.trim().length < 10) return show('Add a few more details', 'err'); call<any>('POST', '/speakup', { category: cat, targetType: target?.type ?? 'none', targetId: target?.id, details: details.trim(), urgent: urgent || cat === 'self_harm' }).then(r => { show(`Ticket ${r.ticket} opened`); setDetails(''); setTab('mine'); }).catch(e => show(e.message, 'err')); }} />
       </>) : (<>
-        {mine.map(t => <Card key={t.id} style={{ marginBottom: 8 }}><Row icon="flag" title={`${t.ticket} · ${t.category.replace('_', ' ')}`} sub={`${t.status}${t.note ? ' · ' + t.note : ''} · ${ago(t.at)}`} right={t.priority === 'urgent' ? <Tag label="URGENT" color="#fff" bg={C.danger} /> : undefined} /></Card>)}
+        {mine.map(t => <Card key={t.id} style={{ marginBottom: 8 }}><Row icon="flag" title={`${t.ticket} · ${t.category.replace('_', ' ')}`} sub={`${t.status}${t.sla?.resolveDueAt && !t.sla?.resolvedAt ? ` · we'll reply by ${new Date(t.sla.resolveDueAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}${t.sla.resolveOverdue ? ' (overdue)' : ''}` : ''}${t.note ? ' · ' + t.note : ''} · ${ago(t.at)}`} right={t.priority === 'urgent' ? <Tag label="URGENT" color="#fff" bg={C.danger} /> : undefined} /></Card>)}
         {!mine.length ? <Text style={T.small}>No tickets yet.</Text> : null}
       </>)}
     </Screen>{toast}</View>

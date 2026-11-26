@@ -1,0 +1,45 @@
+// V7-CHAT: everything shared in one Hush chat — Photos & videos (grid + viewer), Files, Links. Newest first, pages back.
+import React, { useEffect, useState } from 'react';
+import { View, Text, Pressable, Image, Linking, ActivityIndicator } from 'react-native';
+import { CScreen, CHeader, CCard, CRow, CSegmented, ct, when } from '../ui';
+import { CC } from '../theme';
+import { ChatIcon } from '../ChatIcon';
+import { chat } from '../useChat';
+import { absUrl, useMediaViewer } from '../media';
+
+type Kind = 'media' | 'files' | 'links';
+const size = (b?: number) => (!b ? '' : b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+
+export function ChatMedia({ route }: any) {
+  const id: string = route?.params?.id; const title: string = route?.params?.title ?? 'Chat';
+  const [kind, setKind] = useState<Kind>('media'); const [items, setItems] = useState<any[]>([]); const [next, setNext] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const { open, viewer } = useMediaViewer();
+  const load = (before?: number | null) => { setBusy(true); setErr(null);
+    chat.convMedia(id, kind, before).then(r => { setItems(x => (before ? [...x, ...r.items] : r.items)); setNext(r.next); }).catch(e => setErr(e.message ?? 'Could not load')).finally(() => setBusy(false)); };
+  useEffect(() => { setItems([]); load(null); }, [kind, id]);
+  return (
+    <View style={{ flex: 1 }}><CScreen>
+      <CHeader title="Media, files & links" sub={title} />
+      <CSegmented options={[{ key: 'media', label: 'Media' }, { key: 'files', label: 'Files' }, { key: 'links', label: 'Links' }]} value={kind} onChange={setKind} style={{ marginBottom: 14 }} />
+      {err ? <Text style={ct.small}>{err}</Text> : null}
+      {kind === 'media' ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+          {items.map(x => { const a = x.attachment ?? {}; const vid = a.kind === 'video' || String(a.mime ?? '').startsWith('video/'); return (
+            <Pressable key={x.id} onPress={() => open({ uri: absUrl(a.url), kind: vid ? 'video' : 'image', caption: x.caption || undefined })} accessibilityRole="button" accessibilityLabel={`${vid ? 'Video' : 'Photo'} from ${when(x.at)}`} style={{ width: '32.5%', aspectRatio: 1, borderRadius: 10, overflow: 'hidden', backgroundColor: '#0B1F24' }}>
+              {vid ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="video" size={26} color="#fff" />{a.durationSec ? <Text style={{ color: '#fff', fontSize: 11, fontWeight: '700', marginTop: 4 }}>{Math.round(a.durationSec)}s</Text> : null}</View>
+                : <Image source={{ uri: absUrl(a.url) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />}
+            </Pressable>); })}
+        </View>
+      ) : (
+        <CCard>
+          {items.map(x => kind === 'files'
+            ? <CRow key={x.id} icon="folder" title={x.attachment?.name ?? 'File'} sub={[size(x.attachment?.size), when(x.at), x.from === 'me' ? 'You' : null].filter(Boolean).join(' · ')} onPress={() => x.attachment?.url && Linking.openURL(absUrl(x.attachment.url)).catch(() => {})} />
+            : x.links.map((l: string, i: number) => <CRow key={x.id + i} icon="link" title={l.replace(/^https?:\/\//, '').slice(0, 48)} sub={`${when(x.at)} · ${x.from === 'me' ? 'You' : 'Shared'}`} onPress={() => Linking.openURL(l).catch(() => {})} />))}
+          {!items.length && !busy ? <Text style={ct.small}>Nothing here yet.</Text> : null}
+        </CCard>)}
+      {kind === 'media' && !items.length && !busy ? <Text style={[ct.small, { marginTop: 8 }]}>Photos and videos you share in this chat show up here.</Text> : null}
+      {busy ? <ActivityIndicator style={{ marginTop: 16 }} color={CC.teal} /> : next ? <Pressable onPress={() => load(next)} style={{ marginTop: 14, alignSelf: 'center' }} accessibilityRole="button"><Text style={{ color: CC.teal, fontWeight: '700' }}>Load older</Text></Pressable> : null}
+      <Text style={[ct.small, { marginTop: 16 }]}>End-to-end encrypted messages aren't listed here — only your devices can read them.</Text>
+    </CScreen>{viewer}</View>
+  );
+}

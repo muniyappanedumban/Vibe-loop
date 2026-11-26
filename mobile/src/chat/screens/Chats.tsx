@@ -117,6 +117,7 @@ function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void;
 export function ChatRoom({ navigation, route }: any) {
   const id = route?.params?.id; const st = useChat(); const c = st.convs.find(x => x.id === id); const outbox = useOutbox(s => s.items); const netOn = useOutbox(s => s.online);
   const msgs = [...(st.msgs[id] ?? []), ...chat.pendingFor(id)]; void outbox;
+  const [hideSure, setHideSure] = useState(false);
   const [txt, setTxt] = useState(''); const [reply, setReply] = useState<Msg | null>(null); const [sel, setSel] = useState<Msg | null>(null); const [editing, setEditing] = useState<Msg | null>(null);
   const [attach, setAttach] = useState(false); const [pollQ, setPollQ] = useState(''); const [pollO, setPollO] = useState('Yes,No'); const [mode, setMode] = useState<'text' | 'viewonce' | 'later' | 'poll'>('text');
   const [unlocked, setUnlocked] = useState(false); const [lib, setLib] = useState<Msg | null>(null); const [showQuick, setShowQuick] = useState(false); const prefs = useChatPrefs(); const [tr, setTr] = useState<{ text: string; out: string | null } | null>(null);
@@ -196,7 +197,8 @@ export function ChatRoom({ navigation, route }: any) {
             {phraseOn && sel.kind === 'text' ? <CChip icon="globe" label="Phrasebook" onPress={() => { const hi = phrasebook(sel.text, 'hi'), ta = phrasebook(sel.text, 'ta'), en = phrasebook(sel.text, 'en'); setTr({ text: sel.text, out: [hi && `हिन्दी: ${hi}`, ta && `தமிழ்: ${ta}`, en && `English: ${en}`].filter(Boolean).join('\n') || null }); setSel(null); }} /> : null}
             <CChip icon="clock" label="Info" onPress={() => { show(`${sel.from === 'me' ? 'Sent' : 'Received'} ${new Date(sel.at).toLocaleString()}${sel.edited ? ' · edited' : ''}${sel.expiresAt ? ' · fades' : ''}`); setSel(null); }} />
             {sel.from === 'me' && sel.kind === 'text' && !sel.deleted ? <CChip icon="edit" label={`Edit (${editMin} min)`} onPress={() => { setEditing(sel); setTxt(sel.text); setSel(null); }} /> : null}
-            {sel.from === 'me' && !sel.deleted ? <CChip icon="undo" label={`Undo send (${undoMin} min)`} onPress={() => { run(() => chat.undo(id, sel.id), 'Message unsent'); setSel(null); }} /> : null}
+            {sel.from === 'me' && !sel.deleted ? <CChip icon="undo" label={`Delete for everyone (${undoMin} min)`} onPress={() => { run(() => chat.undo(id, sel.id), 'Message unsent'); setSel(null); }} /> : null}
+            <CChip icon="close" label={hideSure ? 'Tap again: delete for me' : 'Delete for me'} onPress={() => { if (!hideSure) return setHideSure(true); run(() => chat.hideForMe(id, sel.id), 'Deleted for you'); setHideSure(false); setSel(null); }} />
             <CChip icon="close" label="Close" onPress={() => setSel(null)} />
           </View>
         </View>) : null}
@@ -308,6 +310,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
   const nav = useNavigation<any>(); const addons = useConfig(x => (x.cfg as any).addons?.hush);
   return (
     <CCard style={{ marginBottom: 12 }}>
+      <CRow icon="folder" title="Media, files & links" sub="Everything shared in this chat" onPress={() => { onDone(); nav.navigate('ChatMedia', { id: c.id, title: c.title }); }} />
       {addons?.pacts !== false ? <CRow icon="check" title="Pacts" sub="Shared checklists for this chat" onPress={() => nav.navigate('Pacts', { convId: c.id })} /> : null}
       {addons?.tab !== false ? <CRow icon="board" title="Hush Tab" sub="Split costs · who owes what" onPress={() => nav.navigate('HushTab', { convId: c.id })} /> : null}
       {ADDON_ENTRIES.filter(e => e.needsConv && (addons as any)?.[e.flag.split('.')[1]] !== false).map(e => <CRow key={e.route} icon="spark" title={e.title} sub={e.sub} onPress={() => nav.navigate(e.route, { convId: c.id })} />)}
