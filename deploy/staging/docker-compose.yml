@@ -24,6 +24,7 @@ services:
       MASTER_KEY: ${MASTER_KEY:?set MASTER_KEY}
       CORS_ORIGINS: https://${ADMIN_HOST}
       PUBLIC_API_URL: https://${API_HOST}   # absolute links (sandbox checkout, media) never derived from request headers
+      MARKETING_URL: ${MARKETING_URL:-}   # landing/ site (e.g. https://${WEB_HOST}); /_site marketing pages 301 there when set
       TRUST_PROXY: "1"
       GIT_SHA: ${GIT_SHA:-}          # release tag for errors (deploy sets it from the checked-out commit)
       SENTRY_DSN: ${SENTRY_DSN:-}    # optional: forward errors to Sentry (unset = built-in error ring only)
