@@ -9,8 +9,8 @@ import { ProductTags } from '../components/ProductTags';
 import { viewStart, viewEnd, viewCompleted, flushViews } from '../lib/views';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C, PRISM, R, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Thumb, Avatar, Section, Field, Row, IconBtn, useToast, hsl } from '../components/UI';
+import { C, PRISM, R, S, T, VIVID } from '../theme/tokens';
+import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Thumb, Avatar, Section, Field, Row, IconBtn, useToast, hsl, StatStrip, shadow } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { REACTIONS } from '../lib/vibemoji';
@@ -46,7 +46,7 @@ export function SparkRow({ navigation }: any) {
       </Pressable>
       {sp.map((x, i) => { const c = creator(x.by); const on = !seen.includes(x.id); return (
         <Pressable key={x.id} onPress={() => navigation.navigate('Sparks', { start: i })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={`${c.name} Spark`}>
-          <LinearGradient colors={on ? (x.close ? ['#2BD9A8', '#2FB67C'] : (PRISM as any)) : [C.line, C.line]} style={s.sparkRing}><View style={s.sparkInner}><Avatar name={c.name} hue={c.hue} size={54} /></View></LinearGradient>
+          <LinearGradient colors={on ? (x.close ? ['#2BD9A8', '#2FB67C'] : (VIVID as any)) : [C.line, C.line]} style={s.sparkRing}><View style={s.sparkInner}><Avatar name={c.name} hue={c.hue} size={54} /></View></LinearGradient>
           <Text style={s.sparkName} numberOfLines={1}>{c.name.split(' ')[0]}</Text>
         </Pressable>); })}
     </ScrollView>
@@ -163,6 +163,7 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
 
 const FEEDS = ['For You', 'Circle', 'Trending', 'Fresh', 'Mood', 'Interests'] as const;
 const MOODS = ['Funny', 'Inspiring', 'Relaxing', 'Emotional', 'Happy'];
+const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 export function Home({ navigation }: any) {
   useLiveSync();
   const st = useSocial(); const tr = useT();
@@ -212,15 +213,23 @@ export function Home({ navigation }: any) {
   useEffect(() => { if (sparkOn && online()) apiCall<any>('GET', '/addons/spark').then(setSpark).catch(() => {}); }, [sparkOn]);
   // live posts carry the same shape as /bootstrap posts; re-read from the store when present so likes/saves stay in sync
   const list = live ? srv.items.map(p => st.posts.find(q => q.id === p.id) ?? p).filter(p => !st.blocked.includes(p.by)) : local;
+  const me = useSession(x => x.accounts.find(a => a.id === x.activeId)); const unread = useStore(x => x.notices.filter(n => !n.read).length);
+  const [week, setWeek] = useState<any>(null);  // real numbers only: /me/creator/analytics (hidden when offline or unavailable)
+  useEffect(() => { if (online()) apiCall<any>('GET', '/me/creator/analytics?days=7').then(setWeek).catch(() => setWeek(null)); }, []);
   return (
     <Screen onEndReached={endReached} onScrollY={onScrollY}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: S.md }}>
-        <Text style={s.logo}>vibeloop</Text>
-        <View style={{ flex: 1 }} />
-        <IconBtn name="heart" label="Pings" badge={useStore.getState().notices.filter(n => !n.read).length || undefined} onPress={() => navigation.navigate('Notifications')} />
-        <IconBtn name="chat" label="Open Hush" onPress={() => switchModule(navigation, 'chat')} />
+      {/* v7 Glow home: one floating top card (Me · Glow⇄Hush · Search · Pings) — Hush is reached through the switch only */}
+      <View style={[s.topCard, shadow]}>
+        <Pressable onPress={() => navigation.navigate('Main', { screen: 'Profile' })} accessibilityRole="button" accessibilityLabel="Your profile"><Avatar name={me?.name ?? 'Me'} hue={me?.hue ?? 260} size={38} ring /></Pressable>
+        <View style={{ flex: 1, alignItems: 'center' }}><DSwitch active="social" /></View>
+        <IconBtn name="search" label="Search" size={40} onPress={() => navigation.navigate('Search')} />
+        <IconBtn name="bell" label="Pings" size={40} badge={unread || undefined} onPress={() => navigation.navigate('Notifications')} />
       </View>
-      <View style={{ alignItems: 'center', marginBottom: S.md }}><DSwitch active="social" /></View>
+      <Text style={s.hello} accessibilityRole="header">{greeting()}, {(me?.name ?? 'there').split(' ')[0]}</Text>
+      <Text style={[T.small, { marginBottom: S.md }]}>{unread ? `${unread} new Ping${unread === 1 ? '' : 's'} · ` : ''}{week ? `${compact(week.totals.views)} views on your Drops this week` : 'Share a Drop, Blink or Flick today'}</Text>
+      {week ? <Pressable onPress={() => navigation.navigate('CreatorInsights')} accessibilityRole="button" accessibilityLabel="Open creator insights">
+        <StatStrip style={{ marginBottom: S.md }} items={[{ label: 'Views · 7d', value: compact(week.totals.views) }, { label: 'New fans', value: `+${week.followers.new}` }, { label: 'Earned', value: `₹${Math.round(week.earnings?.net ?? 0).toLocaleString('en-IN')}`, money: true }]} />
+      </Pressable> : null}
       <OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="home_banner" />
       <SparkRow navigation={navigation} />
@@ -367,6 +376,8 @@ const s = StyleSheet.create({
   niRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 11 }, niT: { fontWeight: '700', color: C.ink, flex: 1 },
   canvasCap: { fontSize: 30, fontWeight: '700', textAlign: 'center', letterSpacing: -0.8, textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 12, textShadowOffset: { width: 0, height: 2 } },
   logo: { fontSize: 26, fontWeight: '700', letterSpacing: -1, color: C.ink },
+  topCard: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.surface, borderRadius: 28, paddingHorizontal: 10, paddingVertical: 8, marginBottom: S.lg, borderWidth: 1, borderColor: C.line },
+  hello: { fontSize: 28, fontWeight: '700', letterSpacing: -0.6, color: C.ink },
   addSpark: { position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, borderRadius: 12, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.bg },
   sparkRing: { width: 66, height: 66, borderRadius: 33, padding: 3 }, sparkInner: { flex: 1, borderRadius: 33, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
   sparkName: { fontSize: 11, fontWeight: '700', marginTop: 6, color: C.ink },

@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Icon, IconName } from '../components/Icon';
-import { C, PRISM } from '../theme/tokens';
+import { C, PRISM, VIVID } from '../theme/tokens';
 import { useConfig } from '../lib/config';
 import { NAV } from '../theme/applyTheme';
 import { FloatDock } from '../components/FloatDock';
@@ -17,12 +17,12 @@ const ICONS: Record<string, { icon: IconName; label: string }> = {
 export function TabBar({ state, navigation }: BottomTabBarProps) {
   const ins = useSafeAreaInsets(); const { width } = useWindowDimensions(); const compact = width < 380; const strings = useConfig(s => s.cfg.languages.strings); const cfgNav = useConfig(s => s.cfg.nav.social);
   if (NAV.social === 'dock') return (
-    <FloatDock primary={C.violet} ink={C.ink} muted={C.inkSoft} canvas={C.bg} surface={C.surface} items={state.routes.map((r, i) => {
+    <FloatDock primary={C.lime} ink={C.ink} muted={C.inkSoft} canvas={C.bg} surface={C.surface} items={state.routes.map((r, i) => {
       const focused = state.index === i; const base = ICONS[r.name] ?? { icon: 'home' as IconName, label: r.name };
       const label = strings[`nav.${r.name}`] ?? cfgNav.find(x => x.key === r.name)?.label ?? base.label;
       const go = () => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!focused && !e.defaultPrevented) navigation.navigate(r.name); };
       return { key: r.key, label, focused, onPress: go, icon: (color: string, size: number) => r.name === 'Create' && !focused
-        ? <View style={{ width: size + 12, height: size + 12, borderRadius: 12, backgroundColor: C.violet, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={size - 4} color="#fff" stroke={2.4} duo={false} /></View>
+        ? <LinearGradient colors={VIVID as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size + 12, height: size + 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={size - 4} color="#fff" stroke={2.4} duo={false} /></LinearGradient>
         : <Icon name={base.icon} size={size} color={color} duo={false} stroke={focused ? 2.2 : 1.9} /> };
     })} />
   );
