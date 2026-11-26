@@ -54,6 +54,7 @@ export function SparkRow({ navigation }: any) {
   );
 }
 
+const WHY_ICON: Record<string, any> = { boost: 'bolt', relationship: 'users', interaction: 'chat', category: 'hash', engagement: 'heart', recency: 'clock', completion: 'play', popular: 'flame' };  // codes from GET /posts/{id}/why
 export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
   const tight = useWindowDimensions().width < 360; // 320–359dp phones: tighter action row so Save never spills off the card
   const st = useSocial(); const c = creator(p.by); const mine = st.myReacts[p.id]; const [pick, setPick] = useState(false); const [cm, setCm] = useState('');
@@ -63,9 +64,9 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
   const following = st.following.includes(p.by);
   // "Not interested" + "Why am I seeing this?" (admin switch features.notInterested). Hiding is undoable.
   const niOn = useFeature('notInterested') && online() && p.by !== 'me';
-  const [menu, setMenu] = useState(false); const [sure, setSure] = useState(false); const [reported, setReported] = useState(false); const [why, setWhy] = useState<{ reasons: string[] } | null>(null); const [gone, setGone] = useState<{ reason: string; target: string } | null>(null);
+  const [menu, setMenu] = useState(false); const [sure, setSure] = useState(false); const [reported, setReported] = useState(false); const [why, setWhy] = useState<{ reasons: string[]; details?: { code: string; text: string }[]; feedDial?: { text?: string } | null; boost?: { kind: string; text: string; note: string } | null } | null>(null); const [boostsOff, setBoostsOff] = useState(false); const [gone, setGone] = useState<{ reason: string; target: string } | null>(null);
   const notInterested = (reason: 'post' | 'author') => apiCall<any>('POST', `/posts/${p.id}/not-interested`, { reason }).then(r => { setGone({ reason: r.reason ?? reason, target: r.target ?? (reason === 'post' ? p.id : p.by) }); setMenu(false); }).catch(() => setMenu(false));
-  const showWhy = () => apiCall<any>('GET', `/posts/${p.id}/why`).then(r => setWhy({ reasons: (r.reasons ?? []).map((x: any) => (typeof x === 'string' ? x : x.text ?? x.label ?? String(x))) })).catch(() => setWhy({ reasons: ['Ranking details aren\'t available right now.'] }));
+  const showWhy = () => apiCall<any>('GET', `/posts/${p.id}/why`).then(r => setWhy({ reasons: (r.reasons ?? []).map((x: any) => (typeof x === 'string' ? x : x.text ?? x.label ?? String(x))), details: r.details, feedDial: r.feedDial, boost: r.boost })).catch(() => setWhy({ reasons: ['Ranking details aren\'t available right now.'] }));
   if (gone) return (
     <Card style={{ marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Icon name="eye" size={18} color={C.inkSoft} />
@@ -96,8 +97,17 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
           {niOn ? <Pressable onPress={showWhy} style={s.niRow} accessibilityRole="button"><Icon name="bulb" size={16} color={C.ink} /><Text style={s.niT}>Why am I seeing this?</Text></Pressable> : null}
           <Pressable onPress={() => { st.report(p.id, 'Reported from the feed'); setReported(true); }} disabled={reported} style={s.niRow} accessibilityRole="button"><Icon name="flag" size={16} color={C.ink} /><Text style={s.niT}>{reported ? 'Reported — our team will review it' : 'Report post'}</Text></Pressable>
         </>)}
-        {why ? <View style={{ paddingHorizontal: 12, paddingBottom: 10 }}>{why.reasons.length ? why.reasons.map((r, i) => <Text key={i} style={[T.small, { marginTop: 4 }]}>• {r}</Text>) : <Text style={T.small}>It's a fresh post from your network.</Text>}
-          <Text style={[T.small, { marginTop: 6, color: C.violet }]}>Tip: Feed Dial on Home tunes what you see.</Text></View> : null}
+        {why ? <View style={{ paddingHorizontal: 12, paddingBottom: 10 }}>
+          <Text style={[T.tiny, { marginTop: 4 }]}>WHY YOU'RE SEEING THIS</Text>
+          {(why.details?.length ? why.details : why.reasons.map(t => ({ code: 'reason', text: t }))).map((d, i) => (
+            <View key={i} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginTop: 6 }}>
+              <Icon name={WHY_ICON[d.code] ?? 'bulb'} size={14} color={d.code === 'boost' ? C.lime : C.violet} /><Text style={[T.small, { flex: 1 }]}>{d.text}</Text></View>))}
+          {!why.reasons.length && !why.details?.length ? <Text style={T.small}>It's a fresh post from your network.</Text> : null}
+          {why.feedDial?.text ? <Text style={[T.small, { marginTop: 8 }]}>🎛 {why.feedDial.text}</Text> : null}
+          {why.boost ? <View style={{ marginTop: 8, backgroundColor: '#FDE7F1', borderRadius: 10, padding: 8 }}><Text style={[T.small, { color: C.ink }]}>{why.boost.note}</Text>
+            <Pressable onPress={() => apiCall<any>('GET', '/me/feed-dial').then(d => apiCall('PUT', '/me/feed-dial', { friends: d.friends, hype: d.hype, boosts: false })).then(() => setBoostsOff(true)).catch(() => {})} disabled={boostsOff} accessibilityRole="button" style={{ marginTop: 6 }}>
+              <Text style={{ color: C.violet, fontWeight: '700' }}>{boostsOff ? 'Boosted posts turned off ✓' : 'Turn off boosted posts'}</Text></Pressable></View> : null}
+          <Pressable onPress={() => { setMenu(false); navigation.navigate('Main', { screen: 'Home' }); }} accessibilityRole="button"><Text style={[T.small, { marginTop: 8, color: C.violet, fontWeight: '700' }]}>Tune your Feed Dial on Home →</Text></Pressable></View> : null}
       </View> : null}
       {p.kind === 'thought' ? (
         <View style={[s.thought, { backgroundColor: p.bg ?? C.violet }]}><Text style={s.thoughtT}>{p.text}</Text></View>
