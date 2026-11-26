@@ -21,6 +21,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { useAutosave, listDrafts } from '../lib/drafts';
 import { schedulePresets, fmt } from './PostMedia';
 import { useSoundPick } from '../store/useSoundPick';
+import { ProductTagPicker } from '../components/ProductTags';
 
 const MOODS = ['Happy', 'Funny', 'Inspiring', 'Relaxing', 'Emotional'];
 const BGS = ['#6C3BFF', '#FF3D9A', '#FF8A3D', '#14B88D', '#0E1838', '#FFC23D'];
@@ -34,7 +35,7 @@ async function upload(localUri: string, mime = 'image/jpeg', onProgress?: (p: nu
 }
 
 export function NewPost({ navigation, route }: any) {
-  const soundPick = useSoundPick(st => st.pick); const soundsOn = useFeature('sounds');
+  const soundPick = useSoundPick(st => st.pick); const soundsOn = useFeature('sounds'); const [shopTags, setShopTags] = useState<string[]>([]);
   const so = useSocial(); const isOnline = online();
   const [mode, setMode] = useState<'post' | 'thought' | 'story'>(route?.params?.mode ?? 'post');
   const [text, setText] = useState(''); const [lens, setLens] = useState<string>('none'); const [hue, setHue] = useState(280); const [bg, setBg] = useState(BGS[0]);
@@ -81,6 +82,12 @@ export function NewPost({ navigation, route }: any) {
       return await call<any>('PUT', `/posts/${p.id}/canvas`, { audio, caption: capOn && canvasCap.trim() ? { text: canvasCap.trim(), color: capColor, y: 0.5 } : undefined });
     } catch (e: any) { show(`Posted, but the Canvas layer failed: ${e.message}`, 'err'); return p; }
   };
+  // Shopping tags go on last: the Canvas/Darkroom calls rebuild canvas, so tagging after them keeps the tags (#118).
+  const applyShopTags = async (p: any) => {
+    if (!shopTags.length) return p;
+    try { await call('PUT', `/posts/${p.id}/products`, { productIds: shopTags }); return { ...p, canvas: { ...(p.canvas ?? {}), products: shopTags } }; }
+    catch (e: any) { show(`Posted, but the product tags failed: ${e.message}`, 'err'); return p; }
+  };
   const publish = async () => {
     if (!text.trim()) return show(mode === 'story' ? 'Add a line of text to your Blink' : 'Write a caption first', 'err');
     if (local?.kind === 'video' && (local.duration ?? 0) > vidMax + 0.5 && (vEdit.trimEnd - vEdit.trimStart) > vidMax + 0.5) return show(`Videos can be up to ${vidMax}s — use Auto Cut or trim`, 'err');
@@ -109,7 +116,7 @@ export function NewPost({ navigation, route }: any) {
       if (multi && urls.length > 1) body.media = urls.map(url => ({ url }));
       if (sched) body.publishAt = schedAt;
       if (sched && isOnline) { await applyEdits(await call<any>('POST', '/posts', body)); draft.discard(); show(`Scheduled for ${fmt(schedAt!)}`); setTimeout(() => navigation.replace('Scheduled'), 700); return; }
-      if (isOnline) { try { let p = await call<any>('POST', '/posts', body); p = await applyCanvas(p); p = await applyEdits(p); useSocial.setState(s => ({ posts: [p, ...s.posts] })); if (body.sound) useSoundPick.getState().set(null); } catch (e: any) { if (!isNetworkError(e)) throw e; enqueue({ id: body.id, kind: 'post', path: '/posts', body, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Drop · ${body.text.slice(0, 30)}` }); show('Saved offline — your Drop posts when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
+      if (isOnline) { try { let p = await call<any>('POST', '/posts', body); p = await applyCanvas(p); p = await applyEdits(p); p = await applyShopTags(p); useSocial.setState(s => ({ posts: [p, ...s.posts] })); if (body.sound) useSoundPick.getState().set(null); } catch (e: any) { if (!isNetworkError(e)) throw e; enqueue({ id: body.id, kind: 'post', path: '/posts', body, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Drop · ${body.text.slice(0, 30)}` }); show('Saved offline — your Drop posts when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
       else useSocial.setState(s => ({ posts: [{ ...body, mediaUrl: local?.uri ?? null, by: 'me', at: Date.now(), reactions: { heart: 0, fire: 0, laugh: 0, touch: 0, clap: 0, boom: 0 }, comments: [], shares: 0, views: 0, mine: true }, ...s.posts] }));
       draft.discard(); show(audience === 'quiet' ? 'Saved as a Quiet Share' : 'Posted');
       setTimeout(() => (toChat && isOnline ? navigation.replace('ShareToChat', { type: 'post', id: body.id, title: body.text }) : navigation.navigate('Main', { screen: 'Home' })), 700);
@@ -206,6 +213,7 @@ export function NewPost({ navigation, route }: any) {
             <Field placeholder="Question (e.g. Dosa or idli?)" value={pollQ} onChangeText={setPollQ} maxLength={80} />
             <Field placeholder="Options, comma separated (2–4)" value={pollO} onChangeText={setPollO} />
             <Field label="Collab Drop — co-creator @ID" placeholder="@aanya.eats" value={collab} onChangeText={t => setCollab(t.trim().toLowerCase())} autoCapitalize="none" />
+            <ProductTagPicker value={shopTags} onChange={setShopTags} />
             {soundsOn ? (<>
               <Text style={[T.tiny, { marginBottom: 8 }]}>SOUND</Text>
               {soundPick ? (

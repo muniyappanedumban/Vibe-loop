@@ -16,6 +16,8 @@ def test_shopping_tags(client, riya, admin):
     other = client.post("/store/products", headers=u1, json={"title": "Not riya's", "price": 100}).json()["id"]
     assert client.put(f"/posts/{post['id']}/products", headers=riya, json={"productIds": [other]}).status_code == 403
     assert client.put(f"/posts/{post['id']}/products", headers=riya, json={"productIds": ["a", "b", "c", "d", "e", "f"]}).status_code == 422
+    client.put(f"/posts/{post['id']}/canvas", headers=riya, json={"photos": []})  # a later canvas save keeps the tags
+    assert client.get(f"/posts/{post['id']}/products", headers=u1).json()["products"]
     cfg(client, admin, {"features": {"shoppingTags": False}})
     assert client.get(f"/posts/{post['id']}/products", headers=u1).json() == {"products": []}
     assert client.put(f"/posts/{post['id']}/products", headers=riya, json={"productIds": []}).status_code == 403
