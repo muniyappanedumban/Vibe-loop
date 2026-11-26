@@ -14,6 +14,7 @@ import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import { BiPage } from './pages/BiPage';
 import { SoundsPage } from './pages/Sounds';
 import { EarnBooksPage } from './pages/EarnBooks';
+import { ChannelsPage } from './pages/Channels';
 import { LocationPage } from './pages/Location';
 import { VitalsPage } from './pages/Vitals';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
@@ -26,7 +27,7 @@ export const PAGES = [
   ['health', 'Vitals'], ['costs', 'Burn Rate'], ['flags', 'Switchboard'], ['audit', 'Paper Trail'],
   ['privacy', 'Privacy Desk'], ['abuse', 'Spam Shield'], ['appeals', 'Appeals'], ['scan', 'Scan Queue'], ['incidents', 'Incidents'], ['extras', 'Extras'], ['revenue', 'Revenue Pulse'], ['analytics', 'Pulse Analytics'], ['bi', 'Business Intel'], ['sounds', 'Sound Library'], ['location', 'Maps & Location'], ['announcements', 'Megaphone'], ['roles', 'Role Matrix'],
   ['navigation', 'Nav Builder'], ['themes', 'Theme Studio'], ['userapp', 'User App Settings'], ['switches', 'All Switches'], ['screens', 'Screen Switches'], ['limits', 'Feature Dials'], ['zones', 'Zones'], ['slabs', 'Tiers'], ['languages', 'Lingo'], ['preview', 'Preview Room'],
-  ['otp', 'Login Watch'], ['identity', 'ID Desk'], ['chat', 'Hush & Hoods'],
+  ['otp', 'Login Watch'], ['identity', 'ID Desk'], ['chat', 'Hush & Hoods'], ['channels', 'Channels'],
   ['realtime', 'Realtime Monitor'], ['render', 'Render Queue'], ['calls', 'Call Log'], ['push', 'Push Center'], ['e2ee', 'E2EE & Keys'],
   ['finance', 'Finance Centre'], ['cashflow', 'Cash Flow'], ['refunds', 'Refund Desk'], ['recon', 'Reconcile'], ['earn', 'Earn & Books'], ['money', 'Money switches'], ['plans', 'Backstage Pass'], ['countries', 'Country pricing'], ['boosts', 'Boosts'], ['stash', 'Stash'], ['plugs', 'Plugs'],
   ['promos', 'Promos'], ['uploads', 'Uploads'],
@@ -40,7 +41,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {
   announcements: 'content.read', roles: 'roles.read', navigation: 'config.read', themes: 'config.read', userapp: 'config.read', switches: 'config.read',
   screens: 'config.read', limits: 'config.read', zones: 'config.read', slabs: 'config.read', languages: 'config.read', preview: 'config.read',
   otp: 'security.read', identity: 'security.read', chat: 'security.read', realtime: 'ops.read', render: 'ops.read', calls: 'ops.read', push: 'ops.read', e2ee: 'security.read',
-  finance: 'finance.read', cashflow: 'finance.read', refunds: 'finance.read', recon: 'finance.read', earn: 'finance.read', analytics: 'analytics.read', bi: 'analytics.read', sounds: 'content.read', location: 'privacy.read', copyright: 'moderation.read', stickers: 'moderation.read', money: 'finance.read', plans: 'finance.read', countries: 'finance.read', boosts: 'marketing.read', stash: 'finance.read', plugs: 'config.read',
+  finance: 'finance.read', cashflow: 'finance.read', refunds: 'finance.read', recon: 'finance.read', earn: 'finance.read', channels: 'moderation.read', analytics: 'analytics.read', bi: 'analytics.read', sounds: 'content.read', location: 'privacy.read', copyright: 'moderation.read', stickers: 'moderation.read', money: 'finance.read', plans: 'finance.read', countries: 'finance.read', boosts: 'marketing.read', stash: 'finance.read', plugs: 'config.read',
   promos: 'marketing.read', uploads: 'ops.read', pages: 'content.read', blog: 'content.read', reviews: 'support.read', speakup: 'support.read',
   settings: 'config.read', emoji: 'config.read', search: 'users.read', health: 'ops.read', costs: 'finance.read',
 };
@@ -2435,7 +2436,7 @@ function Tabs<T extends string>({ v, set, opts }: { v: T; set: (t: T) => void; o
 }
 
 const VIEWS: Record<Slug, () => ReactNode> = { dashboard: Dashboard, users: Users, moderation: Moderation, payouts: Payouts, health: VitalsPage, costs: Costs, flags: Flags, audit: Audit, privacy: Privacy, abuse: Abuse, appeals: Appeals, scan: ScanQueue, incidents: Incidents, extras: Extras, revenue: Revenue, announcements: Announcements, roles: Roles, settings: SettingsPage, emoji: Emoji, features: Features, search: GlobalSearch,
-  navigation: NavigationPage, userapp: UserAppSettingsPage, switches: AllSwitchesPage, bi: BiPage, sounds: SoundsPage, earn: EarnBooksPage, location: LocationPage, themes: ThemesPage, screens: ScreensPage, limits: LimitsPage, zones: ZonesPage, slabs: SlabsPage, languages: LanguagesPage, preview: PreviewPage, otp: OtpPage, identity: IdentityPage, chat: ChatPage, learn: LearnPage, realtime: RealtimePage, finance: FinancePage, render: RenderPage, refunds: RefundsPage, recon: ReconPage, analytics: AnalyticsPage, copyright: CopyrightPage, stickers: StickersPage, calls: CallsPage, push: PushPage, e2ee: E2eePage,
+  navigation: NavigationPage, userapp: UserAppSettingsPage, switches: AllSwitchesPage, bi: BiPage, sounds: SoundsPage, earn: EarnBooksPage, channels: ChannelsPage, location: LocationPage, themes: ThemesPage, screens: ScreensPage, limits: LimitsPage, zones: ZonesPage, slabs: SlabsPage, languages: LanguagesPage, preview: PreviewPage, otp: OtpPage, identity: IdentityPage, chat: ChatPage, learn: LearnPage, realtime: RealtimePage, finance: FinancePage, render: RenderPage, refunds: RefundsPage, recon: ReconPage, analytics: AnalyticsPage, copyright: CopyrightPage, stickers: StickersPage, calls: CallsPage, push: PushPage, e2ee: E2eePage,
   cashflow: CashFlowPage, money: MoneyPage, plans: PlansPage, countries: CountriesPage, boosts: BoostsPage, stash: StashPage, plugs: PlugsPage, promos: PromosPage, uploads: UploadsPage,
   pages: PagesPage, blog: BlogPage, reviews: ReviewsPage, speakup: SpeakUpPage };
 
