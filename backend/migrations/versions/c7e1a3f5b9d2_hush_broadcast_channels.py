@@ -1,14 +1,14 @@
 """Hush broadcast channels (vlq #75): hush_channels, hush_channel_subs, hush_channel_posts, hush_channel_reactions
 
 Revision ID: c7e1a3f5b9d2
-Revises: b4d8f2a6c0e3
+Revises: d6f0b4c8e2a5 (vibeloop3 Spark Boost, PR #97) — merge after #97
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
 revision: str = 'c7e1a3f5b9d2'
-down_revision: Union[str, Sequence[str], None] = 'b4d8f2a6c0e3'
+down_revision: Union[str, Sequence[str], None] = 'd6f0b4c8e2a5'
 branch_labels = None
 depends_on = None
 
