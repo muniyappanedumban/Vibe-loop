@@ -65,6 +65,17 @@ FAQ = [
 ]
 
 
+MARKETING_MAP = {"/": "/", "/glow": "/features", "/hush": "/features", "/features": "/features", "/safety": "/safety", "/about": "/about"}
+
+
+def marketing(path: str):
+    """When the landing/ marketing site is configured (MARKETING_URL), its pages own the marketing paths; this site keeps
+    member content (/@handle, /p/{id}, search, help/blog from the CMS). 301 so search engines consolidate on one URL."""
+    from fastapi.responses import RedirectResponse
+    m = os.environ.get("MARKETING_URL", "").rstrip("/")
+    return RedirectResponse(m + MARKETING_MAP.get(path, "/"), status_code=301) if m else None
+
+
 def cfg(req: Request) -> dict:
     base = os.environ.get("SITE_URL", "").rstrip("/") or (str(req.base_url).rstrip("/") + "/_site")
     return {"base": base, "index": os.environ.get("SITE_INDEX", "") == "1", "train": os.environ.get("AI_TRAINING", "block") == "allow",
@@ -135,6 +146,7 @@ def _avatar(c: dict, u: M.User) -> str:
 @router.get("", response_class=HTMLResponse)
 @router.get("/", response_class=HTMLResponse)
 def home(req: Request):
+    if (r := marketing("/")): return r
     c = cfg(req)
     cards = "".join(f'<article class="card"><span class="pill {m}">{E(m.title())}</span><h3>{E(n)}</h3><p>{E(d)}</p></article>' for n, m, d in FEATURES)
     faq = "".join(f"<details><summary>{E(q)}</summary><p>{E(a)}</p></details>" for q, a in FAQ)
@@ -158,15 +170,20 @@ def _module_page(req: Request, mod: str, title: str, lead: str):
 
 
 @router.get("/glow", response_class=HTMLResponse)
-def glow(req: Request): return _module_page(req, "glow", "Glow", "Share Drops, Flicks and Blinks with your followers, discover creators, and choose how your feed works with Feed Dial.")
+def glow(req: Request):
+    if (r := marketing("/glow")): return r
+    return _module_page(req, "glow", "Glow", "Share Drops, Flicks and Blinks with your followers, discover creators, and choose how your feed works with Feed Dial.")
 
 
 @router.get("/hush", response_class=HTMLResponse)
-def hush(req: Request): return _module_page(req, "hush", "Hush", "Private chats, groups, Moods and calls with your friends: calm, no ads, and you control who can reach you.")
+def hush(req: Request):
+    if (r := marketing("/hush")): return r
+    return _module_page(req, "hush", "Hush", "Private chats, groups, Moods and calls with your friends: calm, no ads, and you control who can reach you.")
 
 
 @router.get("/features", response_class=HTMLResponse)
 def features(req: Request):
+    if (r := marketing("/features")): return r
     rows = "".join(f'<article class="card"><span class="pill {m}">{E(m.title())}</span><h2>{E(n)}</h2><p>{E(d)}</p></article>' for n, m, d in FEATURES)
     ld = [{"@context": "https://schema.org", "@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": n, "description": d} for i, (n, _, d) in enumerate(FEATURES)]}]
     return page(req, "VibeLoop features: Glow, Hush, Blinks, Flicks, Moods, Orbit Map, LifeReel", "Every VibeLoop feature in one place.", f"<h1>Features</h1><div class='grid'>{rows}</div>", "/features", ld=ld)
@@ -174,6 +191,7 @@ def features(req: Request):
 
 @router.get("/safety", response_class=HTMLResponse)
 def safety(req: Request):
+    if (r := marketing("/safety")): return r
     pts = ["Block, restrict, mute and report anyone, from any profile, post or chat.", "Teen accounts get private defaults and never see personalised ads.",
            "No ads in Hush, calls or the Vault, ever.", "Location is optional, approximate by default, and Orbit Map sharing always ends by itself.",
            "Grievance officer and Speak Up help desk with tracked response times (IT Rules 2021).", "Two-step sign-in, device sessions you can sign out remotely, and login alerts."]
@@ -183,6 +201,7 @@ def safety(req: Request):
 
 @router.get("/about", response_class=HTMLResponse)
 def about(req: Request):
+    if (r := marketing("/about")): return r
     body = f"""<section class="hero"><h1>About VibeLoop</h1><p>{E(CREDIT)}.</p></section><div class="card"><p>{E(DESC)}</p>
 <p>VibeLoop is built in India for people who want one app for public sharing and private conversation, with clear controls instead of hidden algorithms.</p></div>"""
     return page(req, "About VibeLoop · a product of Dendo, Dharmapuri", CREDIT, body, "/about")
@@ -325,6 +344,7 @@ def robots(req: Request):
     for b in SEARCH_BOTS: lines += [f"User-agent: {b}", "Allow: /", "Disallow: /search", ""]
     for b in TRAINING_BOTS: lines += [f"User-agent: {b}", "Allow: /" if c["train"] else "Disallow: /", ""]
     lines += ["User-agent: *", "Allow: /", "Disallow: /search", "", f"Sitemap: {c['base']}/sitemap.xml"]
+    if (m := os.environ.get("MARKETING_URL", "").rstrip("/")): lines.append(f"Sitemap: {m}/sitemap.xml")   # landing/ marketing site
     return PlainTextResponse("\n".join(lines) + "\n")
 
 
