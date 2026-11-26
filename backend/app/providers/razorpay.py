@@ -66,3 +66,21 @@ def refund_event(event: dict) -> dict | None:
     rid = (ent.get("notes") or {}).get("refundId") or ent.get("receipt")
     if not rid: return None
     return {"refundId": rid, "ref": ent.get("id"), "status": "processed" if event["event"] == "refund.processed" else "failed"}
+
+
+def settlements(cfg: dict, *, since: int, until: int) -> list[dict]:
+    """Processed settlements between two unix-ms instants → [{reference, gross, fees, feeTax, utr, at}].
+    Razorpay reports amount = paid to bank, fees = total charges including GST, tax = the GST part."""
+    out, skip = [], 0
+    while True:
+        try: r = httpx.get(f"{BASE}/settlements", params={"from": since // 1000, "to": until // 1000, "count": 100, "skip": skip},
+                           auth=(cfg["keyId"], cfg["keySecret"]), timeout=TIMEOUT)
+        except httpx.HTTPError as e: raise ProviderError(f"Razorpay unreachable ({type(e).__name__})")
+        if r.status_code >= 300: raise ProviderError(f"Razorpay settlements failed: {err_text(r)}")
+        items = r.json().get("items") or []
+        for s in items:
+            if s.get("status") != "processed": continue
+            fees, tax = int(s.get("fees") or 0), int(s.get("tax") or 0)
+            out.append({"reference": s["id"], "gross": int(s["amount"]) + fees, "fees": fees - tax, "feeTax": tax, "utr": s.get("utr"), "at": int(s.get("created_at") or 0) * 1000})
+        if len(items) < 100: return out
+        skip += 100

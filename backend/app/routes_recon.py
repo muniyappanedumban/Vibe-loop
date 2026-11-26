@@ -260,12 +260,25 @@ def scheduled_run(db: Session, force: bool = False) -> dict | None:
     db.commit()
     return {"id": run.id, "summary": summary, "issues": len(issues)}
 
+def _settle_due(db: Session) -> bool:
+    """Once a day per worker group: KV money/settleSync remembers the last UTC day synced."""
+    import datetime as dt
+    today = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
+    if not db.scalar(text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": RECON_LOCK + 7}): return False
+    r = db.get(M.KV, ("money", "settleSync"))
+    if r and (r.value or {}).get("day") == today: return False
+    db.merge(M.KV(ns="money", key="settleSync", value={"day": today})); return True
+
 def recon_loop(stop: threading.Event, every_sec: int = 600):
     while not stop.wait(every_sec):
         db = SessionLocal()
         try:
             from . import deferral
             deferral.release_due(db); db.commit()  # LS-5: earn subscription revenue day by day
+        except Exception: log.exception("deferred revenue release failed"); db.rollback()
+        try:
+            from . import settlements
+            if _settle_due(db): settlements.sync(db); db.commit()  # LS-7: gateway settlements, once a day
         except Exception: log.exception("deferred revenue release failed"); db.rollback()
         try: scheduled_run(db)
         except Exception: log.exception("scheduled reconciliation failed"); db.rollback()
