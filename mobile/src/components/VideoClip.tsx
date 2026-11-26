@@ -15,7 +15,8 @@ export function CaptionView({ c }: { c: Caption }) {
 }
 
 export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, muted = true }: { uri: string; edit?: VideoEdit | null; lens?: string | null; city?: string | null; h?: number; autoPlay?: boolean; muted?: boolean }) {
-  const e: VideoEdit = { trimStart: 0, trimEnd: 0, speed: 1, ...(edit ?? {}), captions: Array.isArray(edit?.captions) ? edit!.captions : [] };   // render worker writes partial edit {render:'queued'}
+  // edit can be partial (e.g. only {render:'queued'} while the render worker runs) — fill every field so nothing crashes
+  const e: VideoEdit = { trimStart: 0, trimEnd: 0, speed: 1, ...(edit ?? {}), captions: Array.isArray(edit?.captions) ? edit!.captions : [] };
   const player = useVideoPlayer(uri, p => { p.loop = true; p.muted = muted; p.playbackRate = e.speed || 1; if (e.trimStart) p.currentTime = e.trimStart; if (autoPlay) p.play(); });
   const [t, setT] = useState(e.trimStart || 0);
   // Web: expo-video's play() inside the setup runs before the <video> element mounts (no-op) → start it after mount.

@@ -186,7 +186,7 @@ export function NewPost({ navigation, route }: any) {
               </View>
               <Btn small kind="ghost" icon="plus" title="Add caption" style={{ marginTop: 8 }} onPress={() => { if (!capText.trim()) return; setVEdit(v => ({ ...v, captions: [...v.captions, { text: capText.trim(), align: capAlign, at: capAt, style: capStyle }].slice(0, 20) })); setCapText(''); }} />
               {vEdit.captions.map((c, i) => <Row key={i} icon="text" title={c.text} sub={`${c.align} · ${c.style} · at ${c.at}s`} right={<Chip label="Remove" onPress={() => setVEdit(v => ({ ...v, captions: v.captions.filter((_, j) => j !== i) }))} />} />)}
-              <NotReady feature="Speech-to-captions" why="Automatic transcription needs a speech model on the server." fallback="type captions above." />
+              <NotReady feature="Auto captions" why="After you post, open ••• → Edit post → Captions to generate them from the speech (when your server has it switched on) and fix any words." fallback="type captions above." />
             </Card>) : null}
           <Text style={[T.tiny, { marginTop: S.lg, marginBottom: 8 }]}>VIBE LENSES</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
@@ -196,7 +196,7 @@ export function NewPost({ navigation, route }: any) {
                 <Text style={[T.small, { fontSize: 10, marginTop: 4, color: lens === l.key ? C.violet : C.inkSoft }]} numberOfLines={1}>{l.name}</Text>
               </Pressable>))}
           </ScrollView>
-          <NotReady feature="Live face lenses (AR)" why="Real-time face tracking needs an AR engine; lenses here are overlays saved with your post." />
+          <NotReady feature="AR face lenses · coming soon" why="Face-tracking lenses need on-device face detection, which isn't in this app build yet. Nothing about your face ever leaves your phone. The lenses above are overlays saved with your post." />
         </>) : (
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>{BGS.map(b => <Pressable key={b} onPress={() => setBg(b)} accessibilityLabel={`Background ${b}`} style={[s.swatch, { backgroundColor: b }, bg === b && { borderColor: C.lime, borderWidth: 3 }]} />)}</View>
         )}

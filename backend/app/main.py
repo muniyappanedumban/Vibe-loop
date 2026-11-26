@@ -104,6 +104,7 @@ for _r in (routes_pages, routes_reviews, routes_speakup): app.include_router(_r.
 from . import realtime, push, calls, routes_v6  # v6 realtime parity
 for _r in (realtime, push, calls, routes_v6): app.include_router(_r.router)
 from . import routes_hush_settings; app.include_router(routes_hush_settings.router)  # Hush Control Room
+from . import captions; app.include_router(captions.router)  # #98 auto captions (whisper.cpp, self-hosted)
 from . import routes_onboarding; app.include_router(routes_onboarding.router)  # Onboarding v2: Vibe Quiz, interests, privacy presets, follow suggestions
 from . import routes_chat2; app.include_router(routes_chat2.router)  # V7-CHAT: delete for me, per-chat media/files/links
 from . import routes_posts_edit; app.include_router(routes_posts_edit.router)  # V7: edit own posts (caption, media replace/reorder/delete)

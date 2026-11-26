@@ -62,6 +62,37 @@ export function PostDetail({ navigation, route }: any) {
 
 /** V7: edit your own Drop after posting — caption, place, audience and the photos/videos themselves
  *  (add more, edit size/crop/filter, reorder, replace = re-upload, delete). Saves with PATCH /posts/{id}. */
+/** #98 captions for a video Drop: generate with self-hosted whisper (features.autoCaptions), then edit every line. */
+function CaptionsCard({ postId }: { postId: string }) {
+  const on = useFeature('autoCaptions'); const { toast, show } = useToast();
+  const [d, setD] = useState<{ status: string; error?: string | null; captions: any[] } | null>(null); const [rows, setRows] = useState<{ text: string; at: string }[]>([]); const [busy, setBusy] = useState(false);
+  const load = () => call<any>('GET', `/posts/${postId}/captions`).then(r => { setD(r); setRows((r.captions ?? []).map((c: any) => ({ text: c.text, at: String(c.at ?? 0) }))); }).catch(() => setD(null));
+  useEffect(() => { load(); }, [postId]);
+  useEffect(() => { if (!d || !['queued', 'running'].includes(d.status)) return; const t = setTimeout(load, 4000); return () => clearTimeout(t); }, [d?.status]);
+  const auto = () => { setBusy(true); call<any>('POST', `/posts/${postId}/captions/auto`).then(r => { setD(x => ({ ...(x ?? { captions: [] }), ...r })); if (r.status === 'unavailable') show(r.error, 'err'); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
+  const save = () => { setBusy(true); call<any>('PUT', `/posts/${postId}/captions`, { captions: rows.filter(r => r.text.trim()).map(r => ({ text: r.text.trim(), at: Math.max(0, Number(r.at) || 0) })) })
+    .then(r => { setRows(r.captions.map((c: any) => ({ text: c.text, at: String(c.at) }))); show('Captions saved'); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
+  if (!d) return null;
+  return (
+    <Card style={{ marginTop: 4 }}>
+      <Text style={T.h3}>Captions</Text>
+      <Text style={T.small}>{d.status === 'queued' || d.status === 'running' ? 'Listening to your video… this can take a minute.' : d.status === 'done' ? (d.error || 'Generated — check the words and timing below.') : d.status === 'unavailable' ? d.error : 'Words shown on your video at the times you set.'}</Text>
+      {on ? <Btn small kind="ghost" icon="wand" title={d.status === 'queued' || d.status === 'running' ? 'Working…' : 'Auto captions from speech'} disabled={busy || ['queued', 'running'].includes(d.status)} style={{ marginTop: 8 }} onPress={auto} /> : null}
+      {rows.map((r, i) => (
+        <View key={i} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 8 }}>
+          <View style={{ width: 64 }}><Field label="At (s)" value={r.at} onChangeText={v => setRows(x => x.map((y, j) => (j === i ? { ...y, at: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View>
+          <View style={{ flex: 1 }}><Field label={`Line ${i + 1}`} value={r.text} onChangeText={v => setRows(x => x.map((y, j) => (j === i ? { ...y, text: v } : y)))} maxLength={80} /></View>
+          <Btn small kind="ghost" title="✕" onPress={() => setRows(x => x.filter((_, j) => j !== i))} />
+        </View>))}
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+        <Btn small kind="ghost" icon="plus" title="Add line" onPress={() => setRows(x => [...x, { text: '', at: x.length ? String(Number(x[x.length - 1].at) + 2) : '0' }])} />
+        <Btn small icon="check" title={busy ? 'Saving…' : 'Save captions'} disabled={busy} onPress={save} />
+      </View>
+      {toast}
+    </Card>
+  );
+}
+
 export function EditPost({ navigation, route }: any) {
   const id: string = route?.params?.id ?? ''; const { toast, show } = useToast();
   const [p, setP] = useState<Post | null>(null); const [text, setText] = useState(''); const [place, setPlace] = useState(''); const [audience, setAudience] = useState<'public' | 'circle' | 'quiet'>('public');
@@ -100,6 +131,7 @@ export function EditPost({ navigation, route }: any) {
             {busy ? <Text style={[T.small, { marginTop: 6 }]}>Uploading {Math.round(tray.progress * 100)}%…</Text> : null}
           </Card> : null}
           <Field label="Caption" value={text} onChangeText={setText} multiline maxLength={2200} />
+          {p.mediaKind === 'video' || p.kind === 'motion' ? <CaptionsCard postId={p.id} /> : null}
           <Card style={{ marginTop: 4 }}>
             <Row icon="pin" title={place || 'Add location'} sub={place ? 'Tap to change or remove' : 'Optional'} onPress={() => setLocOpen(true)} />
           </Card>
