@@ -50,6 +50,8 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'BusinessBilling', folder: '73c-ads-billing' },
   { name: 'BusinessLeads', folder: '73d-ads-leads' },
   { name: 'Boosts', folder: '74-my-boosts' },
+  { name: 'GuardianConsent', folder: '38c-guardian-consent' },
+  { name: 'Nominee', folder: '38d-nominee' },
   { name: 'Settings', folder: '39-settings-notifications', query: 'section=notifications' },
   { name: 'Settings', folder: '40-settings-creation', query: 'section=creation' },
   { name: 'Settings', folder: '41-settings-monetisation', query: 'section=monetisation' },
