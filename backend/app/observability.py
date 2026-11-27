@@ -257,3 +257,39 @@ def admin_observability(staff: M.User = Depends(perm("ops.read"))):
 
 from . import alert_sink as _AS  # noqa: E402  ENT-09 /metrics + alert webhook
 router.include_router(_AS.router)
+
+# ---------- EM-25-029 availability (target 99.9 % per month) ----------
+# Server-side view: share of API requests that did not fail with 5xx, rolled up per IST day from the per-minute counters
+# (Valkey/Redis in production, shared by all workers). It can't see time when the whole API is down or unreachable;
+# an external uptime probe covers that (owner action, see docs/PRODUCTION_READINESS.md G7). Both are reported, neither assumed.
+TARGET_AVAILABILITY = 99.9
+
+def rollup_availability(db) -> int:
+    """Add every finished minute since the last roll-up to today's counters. Called each minute by the alert loop (leader)."""
+    from sqlalchemy.dialects.postgresql import insert
+    st = db.get(M.KV, ("quality", "_avail_last_minute")); last = int((st.value or {}).get("m", 0)) if st else 0
+    rows = [r for r in _series(120) if last < r["minute"] // 60_000 < _minute()]
+    for r in rows:
+        day = _ist_day(r["minute"])
+        db.execute(insert(M.KV).values(ns="quality", key=day, value={"sessions": 0, "crashed": 0}).on_conflict_do_nothing())
+        row = db.execute(select(M.KV).where(M.KV.ns == "quality", M.KV.key == day).with_for_update()).scalar_one()
+        v = dict(row.value); v["requests"] = int(v.get("requests", 0)) + int(r.get("n", 0)); v["errors5xx"] = int(v.get("errors5xx", 0)) + int(r.get("e5", 0)); row.value = v
+    if rows: db.merge(M.KV(ns="quality", key="_avail_last_minute", value={"m": max(r["minute"] // 60_000 for r in rows)}))
+    db.commit(); return len(rows)
+
+@router.get("/admin/quality/availability")
+def availability(days: int = 30, staff: M.User = Depends(perm("ops.read"))):
+    from .db import SessionLocal
+    import datetime as dt
+    days = max(1, min(days, 120)); today = dt.datetime.strptime(_ist_day(), "%Y-%m-%d")
+    keys = [(today - dt.timedelta(days=i)).strftime("%Y-%m-%d") for i in range(days)]
+    with SessionLocal() as db:
+        vals = {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "quality", M.KV.key.in_(keys)))}
+    out = []
+    for k in reversed(keys):
+        n, e = int(vals.get(k, {}).get("requests", 0)), int(vals.get(k, {}).get("errors5xx", 0))
+        out.append({"day": k, "requests": n, "errors5xx": e, "availabilityPct": round(100 * (1 - e / n), 3) if n else None})
+    n = sum(r["requests"] for r in out); e = sum(r["errors5xx"] for r in out); pct = round(100 * (1 - e / n), 4) if n else None
+    return {"target": TARGET_AVAILABILITY, "windowDays": days, "requests": n, "errors5xx": e, "availabilityPct": pct,
+            "meetsTarget": None if pct is None else pct >= TARGET_AVAILABILITY, "days": out,
+            "note": "Server-side success rate only; downtime when the API is unreachable needs the external uptime probe."}
