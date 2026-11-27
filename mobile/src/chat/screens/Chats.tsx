@@ -163,7 +163,12 @@ export function ChatRoom({ navigation, route }: any) {
   const run = async (fn: () => Promise<any>, ok?: string) => { try { await fn(); if (ok) show(ok); } catch (e: any) { show(e.message, true); } };
   // Sealed chat: every plain text send (replies, scheduled, slash results) goes through E2EE — never silently as plaintext.
   const sealed = !!(e2eeOn && c.e2ee && !c.group);
+  const sealedOn = useFlag('sealed');
   const sendText = async (text: string, meta: { replyTo?: string; sendAt?: number } = {}) => {
+    // #293 Sealed (Olm/Megolm, web, features.sealed): every member's devices get the key; the server stores no text.
+    if (sealedOn && !meta.sendAt) { const S = require('../sealed/machine'); if (S.sealedSupported() && await chat.ensureSealed()) {
+      const sealedBody = await S.sealMessage(id, [...c.members.map(m => m.id), useSession.getState().activeId!], text);
+      await call('POST', `/conv/${id}/messages`, { sealed: sealedBody, replyTo: meta.replyTo }); await chat.openConv(id); return; } }
     if (!sealed) return chat.send(id, { text, ...meta });
     const r = await chat.sendEncrypted(id, c.members[0].id, text, meta);
     if (r.keyChanged) show(`${c.members[0].name}’s security key changed — compare fingerprints in Hush settings`, true);

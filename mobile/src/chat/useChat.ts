@@ -12,6 +12,19 @@ import { encryptFor, decrypt, Enc } from './e2ee';
 import { lexText } from '../lib/lexicon';
 const lastRead: Record<string, string> = {};
 async function decryptAll(convId: string, ms: Msg[]) {
+  // #293 Sealed v3 messages (groups too): decrypt with the Olm/Megolm machine; null → key not here yet.
+  const v3 = ms.filter(m => (m.enc as any)?.v === 3 && m.plain === undefined);
+  if (v3.length) {
+    try {
+      const S = require('./sealed/machine'); const me = useSession.getState().activeId;
+      if (S.sealedSupported() && await chat.ensureSealed()) {
+        const got: Record<string, string> = {};
+        for (const m of v3) got[m.id] = (await S.openMessage(convId, { id: m.id, senderId: m.from === 'me' ? me : m.from, at: m.at, enc: m.enc as any })) ?? '🔒 Waiting for this message’s key';
+        useChat.setState(s => ({ msgs: { ...s.msgs, [convId]: (s.msgs[convId] ?? []).map(m => (got[m.id] !== undefined ? { ...m, plain: got[m.id] } : m)) } }));
+      }
+    } catch { /* machine unavailable on this device: leave the lock shown */ }
+    ms = ms.filter(m => (m.enc as any)?.v !== 3);
+  }
   const c = useChat.getState().convs.find(x => x.id === convId); const peer = c && !c.group ? c.members[0]?.id : null; if (!peer) return;
   const todo = ms.filter(m => m.enc && m.plain === undefined); if (!todo.length) return;
   const out: Record<string, string> = {}; for (const m of todo) out[m.id] = (await decrypt(m.enc!, peer, m.from === 'me')) ?? '🔒 Can’t decrypt on this device';
@@ -50,6 +63,12 @@ export const chat = {
   async hydrate() { const id = useSession.getState().activeId; if (!id) return; try { const raw = await AsyncStorage.getItem(`vibeloop-chat-cache-${id}`); if (raw && !get().ready) set({ ...JSON.parse(raw), ready: true, error: 'Offline — showing saved chats' }); } catch {} },
   /** Load chat data if a chat screen is opened directly (deep link, notification, Smart Jump). */
   ensure() { if (!get().ready && online()) return chat.loadAll().catch((e: any) => set({ error: e?.message ?? 'Couldn’t load chats' })); return Promise.resolve(); },
+  /** Start the Sealed machine once per signed-in account (web + features.sealed). */
+  async ensureSealed(): Promise<boolean> {
+    const { activeId, token } = useSession.getState() as any; if (!activeId || !token) return false;
+    if ((chat as any)._sealedFor === activeId) return true;
+    try { const S = require('./sealed/machine'); if (!S.sealedSupported() || !feature('sealed')) return false; const ok = await S.startSealed(activeId, token); if (ok) (chat as any)._sealedFor = activeId; return !!ok; } catch { return false; }
+  },
   async loadAll() {
     if (!online()) return;
     await chat.hydrate();
