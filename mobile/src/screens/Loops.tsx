@@ -227,8 +227,8 @@ export function FanReact({ navigation, route }: any) {
     setAs(as + 1); setKind(null); setText(''); show(`Reaction sent as ${anon ? 'Anonymous' : m.name}`);
   };
   return (
-    <View style={{ flex: 1, backgroundColor: C.ink }}>
-      <Screen style={{ backgroundColor: C.ink }}>
+    <View style={{ flex: 1, backgroundColor: C.night }}>
+      <Screen style={{ backgroundColor: C.night }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
           <IconBtn name="back" dark label="Back" onPress={() => navigation.goBack()} />
           <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }} numberOfLines={1}>{l.title}</Text><Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '600', fontSize: 12 }}>Private draft · fan view</Text></View>
@@ -303,7 +303,7 @@ const s = StyleSheet.create({
   dark: { borderRadius: 30, padding: 18 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
   pillT: { color: '#fff', fontWeight: '700', fontSize: 12 },
-  vScore: { position: 'absolute', top: 10, right: 10, backgroundColor: '#fff', borderRadius: 10, paddingHorizontal: 9, paddingVertical: 4 },
+  vScore: { position: 'absolute', top: 10, right: 10, backgroundColor: C.surface, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 4 },
   sel: { ...StyleSheet.absoluteFill as object, borderWidth: 3, borderColor: C.lime, borderRadius: R.md },
   sent: { flex: 1, borderRadius: 18, padding: 12 },
   react: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.surface, borderRadius: 20, padding: 12, marginBottom: 8, borderWidth: 1, borderColor: C.line },

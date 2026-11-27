@@ -6,6 +6,8 @@ export const CC = {
   // fixed semantic tokens: money / positive, segmented track
   money: '#0E7A4F', moneySoft: '#E3F4EC', track: '#E5ECEE',
   me: '#0C2A35', them: '#FFFFFF',
+  /** Always-dark surface; stays dark in Dark appearance. */
+  night: '#0C1E28',
 };
 export const AQUA = ['#1E4C80', '#0E7C86'] as const;
 export const BUBBLE_THEMES: Record<string, [string, string]> = {

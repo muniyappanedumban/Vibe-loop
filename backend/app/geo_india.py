@@ -1,0 +1,147 @@
+"""ADMIN-2 India location DB: states/UTs, districts, PIN codes.
+States/UTs (36, with GST state codes) are fixed facts and are seeded on first use. Districts and PIN codes start with a
+few demo rows (demo=true) and are filled by CSV import from the admin; real data replaces the demo rows later.
+  GET  /geo/states                       public: [{code, name, kind, gstCode}]
+  GET  /geo/states/{code}/districts      public
+  GET  /geo/pin/{pin}                    public: {pin, state, district, office}
+  GET  /admin/geo/summary                counts per state (config perm)
+  POST /admin/geo/import                 {kind: districts|pincodes, csv}  upsert (config perm, audited)
+  POST /admin/geo/demo/clear             remove demo districts/PINs (config perm, audited)
+CSV columns: districts = state_code,name ; pincodes = pin,state_code,district,office (office optional)."""
+import csv, io, re
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import String, Boolean, BigInteger, select, func, delete
+from sqlalchemy.orm import Mapped, mapped_column, Session
+from .db import Base, get_db
+from . import models as M
+from .security import audit
+from .perms import perm
+
+router = APIRouter()
+CFG = perm("config")
+PIN = re.compile(r"^[1-9][0-9]{5}$")
+MAX_ROWS = 50_000
+
+# (code, name, kind, GST state code)
+STATES = [("JK", "Jammu and Kashmir", "ut", "01"), ("HP", "Himachal Pradesh", "state", "02"), ("PB", "Punjab", "state", "03"),
+          ("CH", "Chandigarh", "ut", "04"), ("UK", "Uttarakhand", "state", "05"), ("HR", "Haryana", "state", "06"), ("DL", "Delhi", "ut", "07"),
+          ("RJ", "Rajasthan", "state", "08"), ("UP", "Uttar Pradesh", "state", "09"), ("BR", "Bihar", "state", "10"), ("SK", "Sikkim", "state", "11"),
+          ("AR", "Arunachal Pradesh", "state", "12"), ("NL", "Nagaland", "state", "13"), ("MN", "Manipur", "state", "14"), ("MZ", "Mizoram", "state", "15"),
+          ("TR", "Tripura", "state", "16"), ("ML", "Meghalaya", "state", "17"), ("AS", "Assam", "state", "18"), ("WB", "West Bengal", "state", "19"),
+          ("JH", "Jharkhand", "state", "20"), ("OD", "Odisha", "state", "21"), ("CG", "Chhattisgarh", "state", "22"), ("MP", "Madhya Pradesh", "state", "23"),
+          ("GJ", "Gujarat", "state", "24"), ("DH", "Dadra and Nagar Haveli and Daman and Diu", "ut", "26"), ("MH", "Maharashtra", "state", "27"),
+          ("KA", "Karnataka", "state", "29"), ("GA", "Goa", "state", "30"), ("LD", "Lakshadweep", "ut", "31"), ("KL", "Kerala", "state", "32"),
+          ("TN", "Tamil Nadu", "state", "33"), ("PY", "Puducherry", "ut", "34"), ("AN", "Andaman and Nicobar Islands", "ut", "35"),
+          ("TG", "Telangana", "state", "36"), ("AP", "Andhra Pradesh", "state", "37"), ("LA", "Ladakh", "ut", "38")]
+DEMO_PINS = [("636701", "TN", "Dharmapuri", "Dharmapuri H.O"), ("600001", "TN", "Chennai", "Chennai G.P.O"), ("560001", "KA", "Bengaluru Urban", "Bangalore G.P.O"),
+             ("400001", "MH", "Mumbai", "Mumbai G.P.O"), ("110001", "DL", "New Delhi", "New Delhi G.P.O"), ("500001", "TG", "Hyderabad", "Hyderabad G.P.O")]
+
+
+class GeoState(Base):
+    __tablename__ = "geo_states"
+    code: Mapped[str] = mapped_column(String(4), primary_key=True); name: Mapped[str] = mapped_column(String(80))
+    kind: Mapped[str] = mapped_column(String(6)); gst_code: Mapped[str] = mapped_column(String(2))
+
+class GeoDistrict(Base):
+    __tablename__ = "geo_districts"
+    id: Mapped[str] = mapped_column(String(90), primary_key=True)  # STATE:slug
+    state_code: Mapped[str] = mapped_column(String(4), index=True); name: Mapped[str] = mapped_column(String(80))
+    demo: Mapped[bool] = mapped_column(Boolean, default=False); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+
+class GeoPin(Base):
+    __tablename__ = "geo_pincodes"
+    pin: Mapped[str] = mapped_column(String(6), primary_key=True)
+    state_code: Mapped[str] = mapped_column(String(4), index=True); district_id: Mapped[str] = mapped_column(String(90), index=True)
+    office: Mapped[str] = mapped_column(String(120), default=""); demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+
+
+def slug(s: str) -> str: return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:80]
+
+def ensure_seed(db: Session):
+    if db.scalar(select(func.count()).select_from(GeoState)): return
+    db.add_all([GeoState(code=c, name=n, kind=k, gst_code=g) for c, n, k, g in STATES])
+    for pin, st, dist, office in DEMO_PINS:
+        did = f"{st}:{slug(dist)}"
+        if not db.get(GeoDistrict, did): db.add(GeoDistrict(id=did, state_code=st, name=dist, demo=True)); db.flush()
+        db.add(GeoPin(pin=pin, state_code=st, district_id=did, office=office, demo=True))
+    db.commit()
+
+def sj(s: GeoState) -> dict: return {"code": s.code, "name": s.name, "kind": s.kind, "gstCode": s.gst_code}
+
+@router.get("/geo/states")
+def states(db: Session = Depends(get_db)):
+    ensure_seed(db); return [sj(s) for s in db.scalars(select(GeoState).order_by(GeoState.name))]
+
+@router.get("/geo/states/{code}/districts")
+def districts(code: str, db: Session = Depends(get_db)):
+    ensure_seed(db)
+    if not db.get(GeoState, code.upper()): raise HTTPException(404, "Unknown state")
+    return [{"id": d.id, "name": d.name, "demo": d.demo} for d in db.scalars(select(GeoDistrict).where(GeoDistrict.state_code == code.upper()).order_by(GeoDistrict.name))]
+
+@router.get("/geo/pin/{pin}")
+def pin_lookup(pin: str, db: Session = Depends(get_db)):
+    if not PIN.match(pin): raise HTTPException(400, "A PIN code is 6 digits and doesn't start with 0")
+    ensure_seed(db); p = db.get(GeoPin, pin)
+    if not p: raise HTTPException(404, "PIN code not found")
+    d = db.get(GeoDistrict, p.district_id); s = db.get(GeoState, p.state_code)
+    return {"pin": p.pin, "state": sj(s) if s else None, "district": d.name if d else None, "office": p.office, "demo": p.demo}
+
+@router.get("/admin/geo/summary")
+def summary(a: M.User = Depends(CFG), db: Session = Depends(get_db)):
+    ensure_seed(db)
+    dc = dict(db.execute(select(GeoDistrict.state_code, func.count()).group_by(GeoDistrict.state_code)).all())
+    pc = dict(db.execute(select(GeoPin.state_code, func.count()).group_by(GeoPin.state_code)).all())
+    demo = (db.scalar(select(func.count()).select_from(GeoDistrict).where(GeoDistrict.demo == True)) or 0) + (db.scalar(select(func.count()).select_from(GeoPin).where(GeoPin.demo == True)) or 0)  # noqa: E712
+    return {"states": [{**sj(s), "districts": dc.get(s.code, 0), "pincodes": pc.get(s.code, 0)} for s in db.scalars(select(GeoState).order_by(GeoState.name))],
+            "totals": {"districts": sum(dc.values()), "pincodes": sum(pc.values()), "demoRows": demo}}
+
+class ImportIn(BaseModel):
+    kind: str = Field(pattern="^(districts|pincodes)$"); csv: str = Field(min_length=3, max_length=3_000_000)
+
+@router.post("/admin/geo/import")
+def import_csv(b: ImportIn, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
+    ensure_seed(db)
+    codes = {s for s in db.scalars(select(GeoState.code))}
+    rows = [r for r in csv.reader(io.StringIO(b.csv)) if r and any(x.strip() for x in r)]
+    if rows and rows[0][0].strip().lower() in ("state_code", "pin"): rows = rows[1:]
+    if len(rows) > MAX_ROWS: raise HTTPException(400, f"At most {MAX_ROWS} rows per import")
+    added = updated = 0; errors = []
+    for i, r in enumerate(rows, 1):
+        r = [x.strip() for x in r]
+        try:
+            if b.kind == "districts":
+                if len(r) < 2: raise ValueError("needs state_code,name")
+                st, name = r[0].upper(), r[1]
+                if st not in codes: raise ValueError(f"unknown state {st}")
+                if not 2 <= len(name) <= 80: raise ValueError("name is 2–80 characters")
+                did = f"{st}:{slug(name)}"; d = db.get(GeoDistrict, did)
+                if d: d.name, d.demo = name, False; updated += 1
+                else: db.add(GeoDistrict(id=did, state_code=st, name=name)); added += 1
+            else:
+                if len(r) < 3: raise ValueError("needs pin,state_code,district[,office]")
+                pin, st, dist, office = r[0], r[1].upper(), r[2], (r[3] if len(r) > 3 else "")[:120]
+                if not PIN.match(pin): raise ValueError(f"bad PIN {pin}")
+                if st not in codes: raise ValueError(f"unknown state {st}")
+                if not 2 <= len(dist) <= 80: raise ValueError("district is 2–80 characters")
+                did = f"{st}:{slug(dist)}"
+                dd = db.get(GeoDistrict, did)
+                if not dd: db.add(GeoDistrict(id=did, state_code=st, name=dist)); db.flush()
+                elif dd.demo: dd.demo = False  # real data now backs it
+                p = db.get(GeoPin, pin)
+                if p: p.state_code, p.district_id, p.office, p.demo = st, did, office, False; updated += 1
+                else: db.add(GeoPin(pin=pin, state_code=st, district_id=did, office=office)); added += 1
+        except ValueError as e:
+            errors.append({"row": i, "error": str(e)})
+            if len(errors) >= 50: break
+    if errors: db.rollback(); raise HTTPException(400, {"message": "Nothing imported — fix these rows", "errors": errors})
+    audit(db, a.handle, "geo.import", f"{b.kind} +{added} ~{updated}"); db.commit()
+    return {"kind": b.kind, "added": added, "updated": updated}
+
+@router.post("/admin/geo/demo/clear")
+def clear_demo(a: M.User = Depends(CFG), db: Session = Depends(get_db)):
+    p = db.execute(delete(GeoPin).where(GeoPin.demo == True)).rowcount  # noqa: E712
+    used = select(GeoPin.district_id)
+    d = db.execute(delete(GeoDistrict).where(GeoDistrict.demo == True, GeoDistrict.id.not_in(used))).rowcount  # noqa: E712
+    audit(db, a.handle, "geo.demo.clear", f"pins {p} districts {d}"); db.commit(); return {"pincodes": p, "districts": d}
