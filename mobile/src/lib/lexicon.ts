@@ -202,3 +202,23 @@ export function useLexTitle(title: string) {
   const tr = useT(); const n = lexName(title);
   return tr(`name.${n}`, n);
 }
+
+/** Core actions (key `ui.action.<id>`). Labels that are exactly one of these get translated by key. */
+export const ACTIONS: Record<string, string> = {
+  Post: 'post', Send: 'send', Save: 'save', Share: 'share', Follow: 'follow', Unfollow: 'unfollow', Report: 'report', Block: 'block',
+  Unblock: 'unblock', Delete: 'delete', Settings: 'settings', 'Sign in': 'signIn', 'Sign out': 'signOut', 'Create account': 'createAccount',
+  Cancel: 'cancel', Done: 'done', Edit: 'edit', Reply: 'reply', Search: 'search', Next: 'next', Back: 'back', Skip: 'skip',
+  Continue: 'continue', Remove: 'remove', Mute: 'mute', Unmute: 'unmute', Retry: 'retry', 'Try again': 'retry', Close: 'close',
+  Comment: 'comment', Copy: 'copy', Add: 'add', Join: 'join', Leave: 'leave', Accept: 'accept', Decline: 'decline', All: 'all',
+};
+/** Button / chip / tab label as shown: core action → `ui.action.*`; a Lexicon title → `name.*`; otherwise borrowed words swapped. */
+export function useLexLabel(label: string) {
+  const { useT } = require('./config') as typeof import('./config');
+  const tr = useT();
+  if (typeof label !== 'string') return label;
+  const a = ACTIONS[label]; if (a) return tr(`ui.action.${a}`, label);
+  const n = LEXICON[label]; if (n) return tr(`name.${n}`, n);
+  return lexText(label);
+}
+/** Inline component so lists (Segmented options) can translate without breaking the rules of hooks. */
+export function Lx({ s }: { s: string }) { return useLexLabel(s) as any; }

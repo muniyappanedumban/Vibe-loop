@@ -7,6 +7,11 @@ on:
   pull_request:
   workflow_call:          # lets the deploy workflows reuse these checks
 
+# Least privilege: the token can only read the repo. Checkout, cache and upload-artifact need nothing more;
+# deploys use the SSH key secret, not the GitHub token.
+permissions:
+  contents: read
+
 jobs:
   backend:
     name: Backend tests
