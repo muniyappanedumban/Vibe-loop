@@ -1,5 +1,6 @@
 // Signature screens: Blink Chain player, Watch-party, Personas editor.
 import React, { useEffect, useRef, useState } from 'react';
+import { withParams } from '../components/RouteGuard';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, S, T, R } from '../theme/tokens';
@@ -17,7 +18,8 @@ import { rtSend, onEvent } from '../lib/realtime';
 import { ago } from '../lib/util';
 
 // ---------- Blink Chain: frames from friends play back-to-back as one group story ----------
-export function BlinkChain({ navigation, route }: any) {
+export const BlinkChain = withParams(BlinkChainScreen, ['id'], 'Blink Chain');
+function BlinkChainScreen({ navigation, route }: any) {
   const ins = useSafeAreaInsets(); const [chain, setChain] = useState<{ rootId: string; open: boolean; frames: any[] } | null>(null); const [err, setErr] = useState('');
   const [i, setI] = useState(0); const [prog, setProg] = useState(0); const [held, setHeld] = useState(false);
   useEffect(() => { call<any>('GET', `/chains/${route?.params?.id}`).then(setChain).catch(e => setErr(e.message)); }, [route?.params?.id]);
@@ -50,7 +52,8 @@ export function BlinkChain({ navigation, route }: any) {
 
 // ---------- Watch-party: a Flick played in sync for everyone in a Hush chat ----------
 const PARTY_MOJI = [7, 42, 118, 203, 311];
-export function WatchParty({ navigation, route }: any) {
+export const WatchParty = withParams(WatchPartyScreen, ['convId'], 'Watch party');
+function WatchPartyScreen({ navigation, route }: any) {
   const convId: string = route?.params?.convId; const startPost: string | undefined = route?.params?.postId;
   const on = useFeature('watchParty'); const [state, setState] = useState<any>(null); const [bursts, setBursts] = useState<{ k: number; moji: number }[]>([]); const { toast, show } = useToast();
   const playerRef = useRef<any>(null); const ins = useSafeAreaInsets();
