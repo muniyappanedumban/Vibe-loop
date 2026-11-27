@@ -77,8 +77,13 @@ export function GetStarted({ navigation }: any) {
             <Card key={x.user.id} style={{ marginBottom: 8 }} onPress={() => setSel(s => toggle(s, x.user.id))}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <Avatar name={x.user.name} hue={x.user.hue ?? 260} size={44} uri={abs(x.user.avatar)} />
-                <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{x.user.name}</Text><Text style={T.small} numberOfLines={1}>@{x.user.handle.replace(/^@/, '')} · {x.reason}{x.private ? ' · private' : ''}</Text></View>
-                <Chip label={sel.includes(x.user.id) ? (x.private ? 'Request' : 'Following') : 'Follow'} active={sel.includes(x.user.id)} onPress={() => setSel(s => toggle(s, x.user.id))} />
+                <View style={{ flex: 1 }}>
+                  <Text style={T.h3} numberOfLines={1}>{x.user.name}</Text>
+                  <Text style={T.small} numberOfLines={1}>@{x.user.handle.replace(/^@/, '')}{x.private ? ' · private' : ''}</Text>
+                  <Text style={[T.small, { color: C.inkSoft }]} numberOfLines={1}>{x.reason}</Text>
+                </View>
+                {/* nothing is followed until "Follow N and finish", so the chip says Added/Request, never "Following" */}
+                <Chip label={sel.includes(x.user.id) ? (x.private ? '✓ Request' : '✓ Added') : 'Follow'} active={sel.includes(x.user.id)} onPress={() => setSel(s => toggle(s, x.user.id))} />
               </View>
             </Card>))}
         <Btn title={busy ? 'Saving…' : sel.length ? `Follow ${sel.length} and finish` : 'Finish'} icon="check" disabled={busy} style={{ marginTop: S.lg }} onPress={follow} />
