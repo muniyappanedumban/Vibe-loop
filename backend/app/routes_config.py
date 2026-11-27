@@ -81,6 +81,28 @@ def preview(country: str = "IN", slab: str | None = None, lang: str = "en", a: M
 def theme_presets(a: M.User = Depends(STAFF)):
     return {m: [{"key": k, "default": k == R.THEME_DEFAULT[m], **v} for k, v in ps.items()] for m, ps in R.THEME_PRESETS.items()}
 
+@router.get("/admin/theme/campaigns")
+def get_theme_campaigns(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    return (R.kv(db, "appcfg", "themeCampaigns") or {}).get("items", [])
+
+@router.put("/admin/theme/campaigns")
+def put_theme_campaigns(items: list = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """EM-04-036 festival themes: [{key, name, startAt, endAt, zones?, enabled?, theme}] — each theme is validated and its
+    contrast checked on top of every existing layer, exactly like a theme layer."""
+    import re as _re
+    if not isinstance(items, list) or len(items) > 30: raise HTTPException(400, "Up to 30 theme campaigns")
+    keys = set(); ex = R.layers(db)
+    for c in items:
+        if not isinstance(c, dict) or set(c) - {"key", "name", "startAt", "endAt", "zones", "enabled", "theme"}: raise HTTPException(400, "Fields: key, name, startAt, endAt, zones, enabled, theme")
+        if not _re.match(r"^[a-z0-9_-]{2,30}$", str(c.get("key", ""))) or c["key"] in keys: raise HTTPException(400, "Each campaign needs a unique key (a-z, 0-9, _ -)")
+        keys.add(c["key"])
+        if not isinstance(c.get("startAt"), int) or not isinstance(c.get("endAt"), int) or c["endAt"] <= c["startAt"]: raise HTTPException(400, f"{c['key']}: startAt < endAt (ms)")
+        if c["endAt"] - c["startAt"] > 60 * 86_400_000: raise HTTPException(400, f"{c['key']}: a festival theme runs at most 60 days")
+        if not isinstance(c.get("zones", []), list): raise HTTPException(400, f"{c['key']}: zones is a list")
+        if err := R.validate_theme_layer(f"zone:campaign-{c['key']}"[:35], {"theme": c.get("theme")}, ex): raise HTTPException(422, f"{c['key']}: {err}")
+    db.merge(M.KV(ns="appcfg", key="themeCampaigns", value={"items": items})); bump(db); audit(db, a.handle, "config.theme_campaigns", ",".join(keys)); db.commit()
+    return items
+
 @router.get("/admin/zones")
 def get_zones(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return R.zones(db)
 @router.put("/admin/zones")
