@@ -15,7 +15,25 @@ EN_STRINGS = {"module.social": "Glow", "module.chat": "Hush", "module.Social": "
 DEMO_ONLY_SCREENS = ["Editor", "Copilot", "Live"]
 MONEY_FLAGS = ["money", "subscriptions", "store", "tips", "ads", "platformFees"]
 NAV = lambda items: [{"key": k, "label": l, "icon": i, "enabled": True, "order": n + 1} for n, (k, l, i) in enumerate(items)]
+MENU_LISTS = ("top", "drawer", "quick", "profile", "settings")
+ROUTE_RE = re.compile(r"^[A-Z][A-Za-z0-9]{1,39}$")
+MI = lambda items: [{"key": k, "label": l, "icon": i, "route": r, "enabled": True, "order": n + 1} for n, (k, l, i, r) in enumerate(items)]  # noqa: E731
+# EM-05: every menu beyond the bottom tabs is server-driven. Defaults mirror today's screens, so nothing changes until
+# an admin edits them. Items open an in-app route (RouteGuard falls back to Home if a route is unknown) or an https
+# link on an allowed domain. module: social|chat|both.
+BASE_MENUS = {
+    "top": MI([("search", "Search", "search", "Search"), ("notifications", "Alerts", "bell", "Notifications")]),
+    "drawer": [],
+    "quick": MI([("post", "New post", "plus", "NewPost"), ("story", "Story", "camera", "NewPost"), ("live", "Go live", "radio", "Live")]),
+    "profile": MI([("vault", "My vault", "lock", "Vault"), ("studio", "Creator studio", "sparkle", "CreatorHub"), ("earnings", "Earnings", "wallet", "Earnings"),
+                   ("settings", "Settings", "gear", "Settings")]),
+    "settings": MI([("security", "Login & security", "shield", "Security"), ("notifications", "Notifications", "bell", "Notifications"),
+                    ("help", "Help", "help", "Help")]),
+    "floating": {"enabled": False, "label": "Create", "icon": "plus", "route": "CreateHub"},
+    "allowedDomains": [],
+}
 BASE = {
+    "menus": BASE_MENUS,
     "modules": {"social": True, "chat": True},
     "nav": {"social": NAV([("Home", "Hub", "home"), ("Explore", "Drift", "compass"), ("Create", "Make", "plus"), ("Motion", "Flicks", "play"), ("Profile", "Me", "user")]),
             "chat": NAV([("Chats", "Hush", "message"), ("Friends", "Squad", "users"), ("Vibes", "Moods", "sparkle"), ("Towns", "Hoods", "town"), ("ChatMe", "Me", "user")])},
@@ -115,7 +133,7 @@ DEFAULT_SLABS = [{"key": "starter", "name": "Starter", "minFollowers": 0, "maxFo
                  {"key": "pro", "name": "Pro", "minFollowers": 10000}]
 DEFAULT_LANGS = {"available": ["en", "as", "bn", "brx", "doi", "gu", "hi", "kn", "ks", "kok", "mai", "ml", "mni", "mr", "ne", "or", "pa", "sa", "sat", "sd", "ta", "te", "ur"], "default": "en"}
 LAYER_RE = re.compile(r"^(base|country:[A-Z]{2}|zone:[A-Z0-9_-]{1,30}|slab:[a-z0-9_-]{1,30}|lang:[a-z]{2,3})$")
-TOP_KEYS = {"modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
+TOP_KEYS = {"menus": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
 
 def deep_merge(a, b):
     """b over a. dicts merge recursively; nav lists merge by item key; other values replace."""
@@ -175,6 +193,8 @@ def resolve_with(ls: dict, country: str, zone: str, slab: str, lang: str, ver: i
             if k not in lang_strings and f"module.{m}" not in lang_strings: strings[k] = name
     for mod in cfg["nav"].values():
         for it in mod: it["label"] = strings.get(f"nav.{it['key']}", it["label"])
+    for lst in MENU_LISTS:  # translated menu labels: languages.strings "menu.<list>.<key>"
+        for it in (cfg.get("menus") or {}).get(lst, []): it["label"] = strings.get(f"menu.{lst}.{it['key']}", it["label"])
     return {"version": ver, "resolvedFor": {"country": country, "zone": zone, "slab": slab, "lang": lang}, **cfg}
 
 def followers(db: Session, uid: str) -> int:
@@ -232,6 +252,7 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
         for s in ice:
             if not isinstance(s, dict) or set(s) != {"urls"} or not isinstance(s["urls"], list) or not all(isinstance(x, str) and x.startswith("stun:") and len(x) < 200 for x in s["urls"]):
                 return "rtc.iceServers in config are public STUN only: [{urls: [\"stun:host:port\"]}] — put TURN in Plugs → turn"
+    if err := validate_menus(override.get("menus")): return err
     if err := _UA.validate(override): return err
     mn = override.get("moduleNames", {})
     if set(mn) - {"social", "chat"}: return "moduleNames has social and chat only"
@@ -258,6 +279,37 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
         for mod, on in cfg["modules"].items():
             if on and not any(i.get("enabled", True) for i in cfg["nav"].get(mod, [])):
                 return f"At least one {mod} nav item must stay enabled while the {mod} module is on"
+        if not any(i.get("route") == "Settings" and i.get("enabled", True) for i in (cfg.get("menus") or {}).get("profile", [])):
+            return "menus.profile must keep an enabled Settings item, so nobody is locked out of their settings"
+    return None
+
+def validate_menus(m) -> str | None:
+    """EM-05-017/018/019: menus can be reordered, renamed, hidden and pointed elsewhere, but only at in-app routes or https
+    links on allowed domains; labels 1–30; ≤ 12 items per menu; Settings stays reachable from the profile menu."""
+    if m is None: return None
+    if set(m) - set(MENU_LISTS) - {"floating", "allowedDomains"}: return f"menus has {', '.join(MENU_LISTS)}, floating, allowedDomains"
+    doms = m.get("allowedDomains", [])
+    if not isinstance(doms, list) or len(doms) > 30 or any(not isinstance(d, str) or not re.match(r"^([a-z0-9-]+\.)+[a-z]{2,}$", d) for d in doms):
+        return "menus.allowedDomains: up to 30 domain names like example.org"
+    for lst in MENU_LISTS:
+        items = m.get(lst)
+        if items is None: continue
+        if not isinstance(items, list) or len(items) > 12: return f"menus.{lst}: a list of up to 12 items"
+        for i in items:
+            if not isinstance(i, dict) or not isinstance(i.get("key"), str) or not re.match(r"^[a-z0-9_-]{1,30}$", i["key"]): return f"menus.{lst}: each item needs a key (a-z, 0-9, _ -)"
+            if set(i) - {"key", "label", "icon", "route", "url", "enabled", "order", "module"}: return f"menus.{lst}.{i['key']}: unknown field"
+            if "label" in i and (not isinstance(i["label"], str) or not 1 <= len(i["label"].strip()) <= 30): return f"menus.{lst}.{i['key']}: labels are 1–30 characters"
+            if "route" in i and not (isinstance(i["route"], str) and ROUTE_RE.match(i["route"])): return f"menus.{lst}.{i['key']}: route is an app screen name like Settings"
+            if "url" in i:
+                u = i["url"]; host = re.match(r"^https://([^/:?#]+)", u or "") if isinstance(u, str) else None
+                if not host or len(u) > 300: return f"menus.{lst}.{i['key']}: links must be https://"
+                if host.group(1).lower() not in [*doms, *[x for x in (m.get("allowedDomains") or [])]]: return f"menus.{lst}.{i['key']}: {host.group(1)} isn't in menus.allowedDomains"
+            if "module" in i and i["module"] not in ("social", "chat", "both"): return f"menus.{lst}.{i['key']}: module is social, chat or both"
+            if "enabled" in i and not isinstance(i["enabled"], bool): return f"menus.{lst}.{i['key']}: enabled is true/false"
+    f = m.get("floating")
+    if f is not None:
+        if not isinstance(f, dict) or set(f) - {"enabled", "label", "icon", "route"}: return "menus.floating: enabled, label, icon, route"
+        if "route" in f and not ROUTE_RE.match(str(f["route"])): return "menus.floating.route is an app screen name"
     return None
 
 def validate_theme_layer(key: str, override, existing: dict) -> str | None:
