@@ -164,6 +164,8 @@ def purge_user(db: Session, u: M.User, by: str):
     for p in db.scalars(select(M.Post).where(M.Post.author_id == uid)): p.hidden = True; p.text = ""; p.media_url = None
     for mf in db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == uid)):
         pth = os.path.join(_media_dir(), media_name(mf))
+        from . import storage
+        storage.delete(media_name(mf))   # s3 mode: erase the object too
         if os.path.isfile(pth):
             try: os.remove(pth)
             except OSError: pass
