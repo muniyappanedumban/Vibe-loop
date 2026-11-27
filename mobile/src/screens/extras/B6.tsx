@@ -42,7 +42,7 @@ export function CheckInCircle({ route }: any) {
         <Text style={T.h3}>{d.prompt}</Text>
         <Text style={[T.small, { marginTop: 4 }]}>{d.answered ? 'You checked in today — tap to update.' : `${d.todayCount} checked in so far`}</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginVertical: S.md }}>
-          {MOODS.map((m, i) => <Pressable key={i} onPress={() => setMood(i + 1)} accessibilityLabel={`Mood ${i + 1} of 5`}
+          {MOODS.map((m, i) => <Pressable accessibilityRole="button" key={i} onPress={() => setMood(i + 1)} accessibilityLabel={`Mood ${i + 1} of 5`}
             style={{ padding: 8, borderRadius: 14, borderWidth: 2, borderColor: mood === i + 1 ? MOOD_C[i] : 'transparent' }}><Text style={{ fontSize: 30 }}>{m}</Text></Pressable>)}
         </View>
         <Field value={note} onChangeText={setNote} maxLength={140} placeholder="Add a note (optional)" />

@@ -202,7 +202,7 @@ export default function SignIn({ navigation, route }: any) {
           {ticket?.demoCode ? (
             <View style={s.demo}><Icon name="flag" size={18} color={C.tangerine} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>Demo mode — {ticket.channel === 'sms' ? 'SMS' : 'email'} isn't connected</Text><Text style={T.small}>Your code is <Text style={{ fontWeight: '700', color: C.ink, letterSpacing: 2 }}>{ticket.demoCode}</Text></Text></View>
               <Btn small kind="ink" title="Use" onPress={() => { setCode(ticket.demoCode!); verify(ticket.demoCode!); }} /></View>) : null}
-          <Pressable onPress={() => codeRef.current?.focus()} style={s.boxes} accessibilityLabel="One-time code">
+          <Pressable accessibilityRole="button" onPress={() => codeRef.current?.focus()} style={s.boxes} accessibilityLabel="One-time code">
             {Array.from({ length: 6 }).map((_, i) => <View key={i} style={[s.box, code.length === i && s.boxOn]}><Text style={s.boxT}>{code[i] ?? ''}</Text></View>)}
           </Pressable>
           <TextInput ref={codeRef} value={code} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setCode(c); if (c.length === 6) verify(c); }} keyboardType="number-pad" maxLength={6} style={s.hidden} accessibilityLabel="Code input" autoComplete="one-time-code" textContentType="oneTimeCode" placeholder="6-digit code" />

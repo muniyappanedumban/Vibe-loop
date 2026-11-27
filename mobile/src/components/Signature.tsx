@@ -96,7 +96,7 @@ export function EchoPanel({ postId, isAuthor, show }: { postId: string; isAuthor
         <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: S.md }}>
           <MoodAvatar userId={e.user?.id} name={e.user?.name ?? '?'} hue={e.user?.hue} size={30} uri={e.user?.avatar} />
           <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 12 }} numberOfLines={1}>{e.user?.handle} <Text style={T.small}>{ago(e.at)}</Text></Text><VoicePlayer uri={absUrl(e.url)} me={false} durationSec={e.durationSec} /></View>
-          {e.mine || isAuthor ? <Pressable onPress={() => call('DELETE', `/echoes/${e.id}`).then(load).catch(err => show(err.message, 'err'))} hitSlop={8} accessibilityLabel="Delete Echo"><Icon name="close" size={16} color={C.inkSoft} /></Pressable> : null}
+          {e.mine || isAuthor ? <Pressable accessibilityRole="button" onPress={() => call('DELETE', `/echoes/${e.id}`).then(load).catch(err => show(err.message, 'err'))} hitSlop={8} accessibilityLabel="Delete Echo"><Icon name="close" size={16} color={C.inkSoft} /></Pressable> : null}
         </View>))}
     </View>
   );

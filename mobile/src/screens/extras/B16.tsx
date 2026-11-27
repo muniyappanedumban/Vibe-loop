@@ -164,7 +164,7 @@ export function PackingKits({ route }: any) {
         onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { toggle: i.id })} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8 }}>
         <Text style={[T.body, { flex: 1, textDecorationLine: i.done ? 'line-through' : 'none', color: i.done ? C.inkSoft : C.ink }]}>{i.done ? '☑' : '☐'} {i.text}</Text>
         {i.done && i.byUser ? <Text style={T.tiny}>{i.byUser.name}</Text> : null}
-        <Pressable hitSlop={8} accessibilityLabel={`Remove ${i.text}`} disabled={busy} onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { remove: i.id })}><Text style={[T.small, { marginLeft: 10 }]}>✕</Text></Pressable>
+        <Pressable accessibilityRole="button" hitSlop={8} accessibilityLabel={`Remove ${i.text}`} disabled={busy} onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { remove: i.id })}><Text style={[T.small, { marginLeft: 10 }]}>✕</Text></Pressable>
       </Pressable>)}
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
         <View style={{ flex: 1 }}><Field value={adds[p.id] ?? ''} onChangeText={t => setAdds({ ...adds, [p.id]: t })} maxLength={100} placeholder="Add an item" /></View>
@@ -218,7 +218,7 @@ export function MoodWeather({ route }: any) {
       <Card style={{ marginTop: S.md }}>
         <Text style={T.h3}>{d.mine ? 'Your weather today — tap to change' : 'Set your weather'}</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginVertical: S.md }}>
-          {d.skies.map(s => <Pressable key={s.sky} disabled={busy} accessibilityLabel={s.label} accessibilityState={{ selected: d.mine?.sky === s.sky }}
+          {d.skies.map(s => <Pressable accessibilityRole="button" key={s.sky} disabled={busy} accessibilityLabel={s.label} accessibilityState={{ selected: d.mine?.sky === s.sky }}
             onPress={() => act('PUT', `/addons/b16/convs/${cid}/weather`, { sky: s.sky, note: note.trim() || d.mine?.note || '' }, `${s.label} — saved`)}
             style={{ alignItems: 'center', padding: 6, borderRadius: 14, borderWidth: 2, borderColor: d.mine?.sky === s.sky ? SKY_C[s.sky] : 'transparent' }}>
             <Text style={{ fontSize: 28 }}>{SKY_ICON[s.sky]}</Text><Text style={T.tiny}>{d.counts[s.sky] ?? 0}</Text></Pressable>)}

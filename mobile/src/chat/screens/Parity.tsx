@@ -120,7 +120,7 @@ export function CallScreen({ navigation, route }: any) {
   const first = (who?.name ?? 'Friend').split(' ')[0];
   const notes = live && v2 ? [peerSt.reconnecting && `${first}'s connection dropped — reconnecting`, peerSt.muted && `${first} is muted`, media === 'video' && peerSt.camOff && `${first} turned their camera off`].filter(Boolean) as string[] : [];
   const Btn = ({ on, icon, label: l, onPress }: { on?: boolean; icon: any; label: string; onPress: () => void }) => (
-    <Pressable onPress={onPress} style={[cs.btn, { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={l} accessibilityState={{ selected: !!on }}><ChatIcon name={icon} size={28} color={on ? '#0B1F24' : '#fff'} /></Pressable>
+    <Pressable accessibilityRole="button" onPress={onPress} style={[cs.btn, { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={l} accessibilityState={{ selected: !!on }}><ChatIcon name={icon} size={28} color={on ? '#0B1F24' : '#fff'} /></Pressable>
   );
   return (
     <View style={{ flex: 1, backgroundColor: '#0B1F24' }}>
@@ -135,12 +135,12 @@ export function CallScreen({ navigation, route }: any) {
         {Platform.OS === 'web' && media === 'video' ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12 }}>Video preview shows in the mobile app</Text> : null}
       </View>
       <View style={{ position: 'absolute', bottom: 60, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 18, paddingHorizontal: 16 }}>
-        {state === 'incoming' ? <Pressable onPress={answer} style={[cs.btn, { backgroundColor: '#1DB954' }]} accessibilityLabel="Answer"><ChatIcon name="phone" size={30} color="#fff" /></Pressable> : null}
+        {state === 'incoming' ? <Pressable accessibilityRole="button" onPress={answer} style={[cs.btn, { backgroundColor: '#1DB954' }]} accessibilityLabel="Answer"><ChatIcon name="phone" size={30} color="#fff" /></Pressable> : null}
         {live ? <Btn on={muted} icon="mute" label={muted ? 'Unmute' : 'Mute'} onPress={toggleMute} /> : null}
         {live && v2 && Platform.OS !== 'web' ? <Btn on={speaker} icon="speaker" label={speaker ? 'Use earpiece' : 'Use speaker'} onPress={toggleSpeaker} /> : null}
         {live && media === 'video' ? <Btn on={camOff} icon={camOff ? 'eye' : 'video'} label={camOff ? 'Turn camera on' : 'Turn camera off'} onPress={toggleCam} /> : null}
         {live && media === 'video' && Platform.OS !== 'web' ? <Btn icon="switch" label="Switch camera" onPress={() => stream.current?.getVideoTracks().forEach((t: any) => t._switchCamera?.())} /> : null}
-        {state !== 'ended' ? <Pressable onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? 'Decline' : 'End call'}><ChatIcon name="close" size={30} color="#fff" /></Pressable> : null}
+        {state !== 'ended' ? <Pressable accessibilityRole="button" onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? 'Decline' : 'End call'}><ChatIcon name="close" size={30} color="#fff" /></Pressable> : null}
       </View>
     </View>
   );
@@ -182,9 +182,9 @@ export function LiveCamera({ navigation, route }: any) {
       {shot ? <Image source={{ uri: shot }} style={StyleSheet.absoluteFill} /> : <Cam.CameraView ref={ref} style={StyleSheet.absoluteFill} facing={facing} />}
       <View style={StyleSheet.absoluteFill} pointerEvents="none"><LensOverlay lens={lens} /></View>
       <View style={{ position: 'absolute', top: 50, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Pressable onPress={() => navigation.goBack()} accessibilityLabel="Close" style={lc.round}><ChatIcon name="close" size={22} color="#fff" /></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => navigation.goBack()} accessibilityLabel="Close" style={lc.round}><ChatIcon name="close" size={22} color="#fff" /></Pressable>
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{convId ? `Zap to ${route?.params?.title ?? 'chat'}` : 'Live Lens'}</Text>
-        <Pressable onPress={() => setFacing(f => (f === 'front' ? 'back' : 'front'))} accessibilityLabel="Flip camera" style={lc.round}><ChatIcon name="switch" size={22} color="#fff" /></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => setFacing(f => (f === 'front' ? 'back' : 'front'))} accessibilityLabel="Flip camera" style={lc.round}><ChatIcon name="switch" size={22} color="#fff" /></Pressable>
       </View>
       <View style={{ position: 'absolute', bottom: 36, left: 0, right: 0 }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, marginBottom: 18 }}>
@@ -192,7 +192,7 @@ export function LiveCamera({ navigation, route }: any) {
         </ScrollView>
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 30 }}>
           {shot ? <><CBtn title="Retake" kind="ghost" onPress={() => setShot(null)} /><CBtn title={busy ? 'Sending…' : convId ? 'Send Zap' : 'Use for a Drop'} onPress={send} /></>
-            : <Pressable onPress={snap} accessibilityLabel="Take photo" style={lc.shutter} />}
+            : <Pressable accessibilityRole="button" onPress={snap} accessibilityLabel="Take photo" style={lc.shutter} />}
         </View>
         <Text style={{ color: 'rgba(255,255,255,.7)', textAlign: 'center', fontSize: 11, marginTop: 10 }}>Lenses are colour & frame overlays. Face-tracking AR masks are planned (needs an on-device face model).</Text>
       </View>
@@ -241,13 +241,13 @@ export function SparkExtras({ id, mine, bottom, onSent }: { id: string; mine: bo
   if (!on || !online()) return null;
   if (mine) return (
     <View style={{ position: 'absolute', left: 16, right: 16, bottom }}>
-      <Pressable onPress={() => setOpen(!open)} accessibilityLabel="Seen by" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>Seen by {viewers?.length ?? 0}</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => setOpen(!open)} accessibilityLabel="Seen by" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>Seen by {viewers?.length ?? 0}</Text></Pressable>
       {open ? <View style={{ backgroundColor: 'rgba(0,0,0,.7)', borderRadius: 16, padding: 12, marginTop: 8, maxHeight: 260 }}>{(viewers ?? []).map(v => <Text key={v.user?.id} style={{ color: '#fff', fontWeight: '700', paddingVertical: 4 }}>{v.user?.name} · {when(v.viewedAt)}</Text>)}{!viewers?.length ? <Text style={{ color: '#fff' }}>No views yet</Text> : null}</View> : null}
     </View>);
   return (
     <View style={{ position: 'absolute', left: 16, right: 16, bottom, flexDirection: 'row', gap: 8, alignItems: 'center' }}>
       <TextInput value={txt} onChangeText={setTxt} placeholder="Reply privately…" placeholderTextColor="rgba(255,255,255,.7)" style={{ flex: 1, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.7)', color: '#fff', paddingHorizontal: 16, fontWeight: '700' }} accessibilityLabel="Reply to story" />
-      {txt.trim() ? <Pressable onPress={() => call('POST', `/sparks/${id}/reply`, { text: txt.trim() }).then(() => { setTxt(''); onSent?.('Reply sent to Hush'); }).catch(e => onSent?.(e.message))} accessibilityLabel="Send reply" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="send" size={20} color="#0B1F24" /></Pressable> : null}
+      {txt.trim() ? <Pressable accessibilityRole="button" onPress={() => call('POST', `/sparks/${id}/reply`, { text: txt.trim() }).then(() => { setTxt(''); onSent?.('Reply sent to Hush'); }).catch(e => onSent?.(e.message))} accessibilityLabel="Send reply" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="send" size={20} color="#0B1F24" /></Pressable> : null}
     </View>);
 }
 

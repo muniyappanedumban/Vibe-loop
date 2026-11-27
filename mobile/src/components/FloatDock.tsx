@@ -12,7 +12,7 @@ export function FloatDock({ items, primary, ink, muted, canvas, surface = '#FFFF
   const lift = small ? 54 : 62;
   return (
     <View pointerEvents="box-none" style={[st.wrap, { bottom: Math.max(ins.bottom, 10) }]}>
-      <View style={[st.bar, { backgroundColor: surface }]}>
+      <View style={[st.bar, { backgroundColor: surface }]} accessibilityRole="tablist" role="tablist">
         {items.map(it => (
           <Pressable key={it.key} onPress={it.onPress} accessibilityRole="tab" accessibilityState={{ selected: it.focused }} aria-selected={it.focused} accessibilityLabel={it.label} style={st.item}>
             {it.focused ? (

@@ -144,7 +144,7 @@ export function Pacts({ route }: any) {
       {p.items.map(i => <Pressable key={i.id} onPress={() => act(p, { toggle: i.id })} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} aria-checked={i.done} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
         <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: i.done ? C.money : C.line, backgroundColor: i.done ? C.money : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{i.done ? <Text style={{ color: '#fff', fontWeight: '700' }}>✓</Text> : null}</View>
         <Text style={[T.body, { flex: 1, textDecorationLine: i.done ? 'line-through' : 'none', color: i.done ? C.inkSoft : C.ink }]}>{i.text}</Text>
-        <Pressable onPress={() => act(p, { remove: i.id })} accessibilityLabel="Remove item"><Text style={{ color: C.inkSoft, fontSize: 18 }}>×</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => act(p, { remove: i.id })} accessibilityLabel="Remove item"><Text style={{ color: C.inkSoft, fontSize: 18 }}>×</Text></Pressable>
       </Pressable>)}
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}><View style={{ flex: 1 }}><Field value={adds[p.id] ?? ''} onChangeText={t => setAdds({ ...adds, [p.id]: t })} placeholder="Add an item" /></View>
         <Btn small title="Add" disabled={!(adds[p.id] ?? '').trim()} onPress={() => { act(p, { add: adds[p.id] }); setAdds({ ...adds, [p.id]: '' }); }} style={{ marginBottom: 12 }} /></View>

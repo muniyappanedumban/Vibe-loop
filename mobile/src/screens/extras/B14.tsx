@@ -148,10 +148,10 @@ export function HushShopList({ route }: any) {
             <Text style={T.tiny}>{i.bought ? `Bought by ${i.boughtBy?.name ?? 'someone'}${i.boughtAt ? ` · ${ago(i.boughtAt)}` : ''}` : `Added by ${i.addedBy?.name ?? 'someone'}`}</Text>
           </View>
           {!i.bought ? <>
-            <Pressable accessibilityLabel="Less" onPress={() => i.qty > 1 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty - 1 }))} style={{ padding: 6 }}><Text style={T.h3}>−</Text></Pressable>
-            <Pressable accessibilityLabel="More" onPress={() => i.qty < 999 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty + 1 }))} style={{ padding: 6 }}><Icon name="plus" size={16} color={C.ink} /></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Less" onPress={() => i.qty > 1 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty - 1 }))} style={{ padding: 6 }}><Text style={T.h3}>−</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="More" onPress={() => i.qty < 999 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty + 1 }))} style={{ padding: 6 }}><Icon name="plus" size={16} color={C.ink} /></Pressable>
           </> : null}
-          {i.mine ? <Pressable accessibilityLabel="Remove item" onPress={() => quiet(act('DELETE', `/addons/b14/shop/${i.id}`, undefined, 'Removed'))} style={{ padding: 6 }}><Icon name="trash" size={16} color={C.inkSoft} /></Pressable> : null}
+          {i.mine ? <Pressable accessibilityRole="button" accessibilityLabel="Remove item" onPress={() => quiet(act('DELETE', `/addons/b14/shop/${i.id}`, undefined, 'Removed'))} style={{ padding: 6 }}><Icon name="trash" size={16} color={C.inkSoft} /></Pressable> : null}
         </View>
       </Card>)}
       {!d.items.length ? <Empty text="The list is empty. Add the first thing you need." /> : null}

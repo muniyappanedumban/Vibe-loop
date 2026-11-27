@@ -70,9 +70,9 @@ export function NewLoop({ navigation, route }: any) {
   };
   const Stepper = ({ v, set, lo, hi, step }: any) => (
     <View style={s.stepper}>
-      <Pressable onPress={() => set(Math.max(lo, v - step))} style={s.stepBtn} accessibilityLabel="Decrease"><Text style={s.stepTxt}>–</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => set(Math.max(lo, v - step))} style={s.stepBtn} accessibilityLabel="Decrease"><Text style={s.stepTxt}>–</Text></Pressable>
       <Text style={{ fontWeight: '700', fontSize: 22, minWidth: 44, textAlign: 'center' }}>{v}</Text>
-      <Pressable onPress={() => set(Math.min(hi, v + step))} style={s.stepBtn} accessibilityLabel="Increase"><Text style={s.stepTxt}>+</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => set(Math.min(hi, v + step))} style={s.stepBtn} accessibilityLabel="Increase"><Text style={s.stepTxt}>+</Text></Pressable>
     </View>
   );
   return (
@@ -246,7 +246,7 @@ export function FanReact({ navigation, route }: any) {
         <Text style={{ color: '#fff', fontWeight: '700', marginTop: 18, marginBottom: 10 }}>How does this land?</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {(['share', 'forme', 'work', 'skip'] as VibeKind[]).map(k => (
-            <Pressable key={k} onPress={() => setKind(k)} accessibilityLabel={VIBE_META[k].label} style={[s.vibeBtn, kind === k && { borderColor: C.lime, backgroundColor: 'rgba(200,244,90,0.12)' }]}>
+            <Pressable accessibilityRole="button" key={k} onPress={() => setKind(k)} accessibilityLabel={VIBE_META[k].label} style={[s.vibeBtn, kind === k && { borderColor: C.lime, backgroundColor: 'rgba(200,244,90,0.12)' }]}>
               <Vibe kind={k} size={40} /><Text style={{ color: '#fff', fontSize: 11, fontWeight: '700', textAlign: 'center' }}>{VIBE_META[k].label}</Text>
             </Pressable>
           ))}

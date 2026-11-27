@@ -33,7 +33,7 @@ export function Emoji({ route }: any) {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 14 }}>{['All', 'My Pack', ...VIBEMOJI_CATEGORIES].map(c => <Chip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>
         </View>}
         renderItem={({ item }) => (
-          <Pressable onPress={() => setSel(item.id)} style={[s.cell, st.reactionPack.includes(item.id) && { borderColor: C.violet }]} accessibilityLabel={item.name}>
+          <Pressable accessibilityRole="button" onPress={() => setSel(item.id)} style={[s.cell, st.reactionPack.includes(item.id) && { borderColor: C.violet }]} accessibilityLabel={item.name}>
             <VibeMoji id={item.id} size={46} />
           </Pressable>)} />
       {m ? (
@@ -41,7 +41,7 @@ export function Emoji({ route }: any) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <VibeMoji id={m.id} size={84} />
             <View style={{ flex: 1 }}><Text style={T.h2}>{m.name}</Text><Text style={T.small}>#{m.id} · {m.category}</Text></View>
-            <Pressable onPress={() => setSel(null)} accessibilityLabel="Close"><Icon name="close" /></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => setSel(null)} accessibilityLabel="Close"><Icon name="close" /></Pressable>
           </View>
           <Btn style={{ marginTop: 14 }} icon={st.reactionPack.includes(m.id) ? 'check' : 'plus'} kind={st.reactionPack.includes(m.id) ? 'ink' : 'prism'} title={st.reactionPack.includes(m.id) ? 'In your Reaction Pack' : 'Add to Reaction Pack'} onPress={() => st.togglePack(m.id)} />
           <Btn style={{ marginTop: 8 }} kind="ghost" icon="smile" title="Set as Profile Mood" onPress={() => { st.setMood(m.id); setSel(null); }} />
