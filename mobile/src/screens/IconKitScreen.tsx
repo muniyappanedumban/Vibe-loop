@@ -1,3 +1,4 @@
+import { CC } from '../chat/theme';
 import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, FlatList, TextInput, StyleSheet, ScrollView } from 'react-native';
 import { ICONKIT, ICON_STYLES, Kit } from '../lib/iconkit';
@@ -12,7 +13,7 @@ export function IconKitScreen({ route }: any) {
   const list = useMemo(() => ICONKIT[kit].filter(i => (style === 'all' || ICON_STYLES[i.style] === style) && i.name.toLowerCase().includes(q.toLowerCase())), [kit, q, style]);
   const item = sel ? ICONKIT[kit][sel - 1] : null;
   return (
-    <View style={{ flex: 1, backgroundColor: kit === 'glow' ? C.bg : '#EEF7F5' }}>
+    <View style={{ flex: 1, backgroundColor: kit === 'glow' ? C.bg : CC.bg }}>
       <FlatList data={list} numColumns={6} keyExtractor={i => kit + i.id} initialNumToRender={72} windowSize={5} columnWrapperStyle={{ gap: 8, paddingHorizontal: 18 }} contentContainerStyle={{ gap: 8, paddingBottom: 140 }}
         ListHeaderComponent={<View style={{ paddingHorizontal: 18, paddingTop: ins.top + 8 }}>
           <Header title="IconKit" sub={`1000 original icons per module · ${list.length} shown`} />
@@ -26,7 +27,7 @@ export function IconKitScreen({ route }: any) {
   );
 }
 const s = StyleSheet.create({
-  search: { height: 46, borderRadius: 14, backgroundColor: C.surface, paddingHorizontal: 14, marginBottom: 10, fontWeight: '600', borderWidth: 1, borderColor: '#E7E3F3' },
-  cell: { flex: 1, maxWidth: '16.66%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: C.surface, borderWidth: 1.5, borderColor: '#E7E3F3' },
-  sheet: { position: 'absolute', left: 12, right: 12, bottom: 24, flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.surface, borderRadius: 24, padding: 16, borderWidth: 1, borderColor: '#E7E3F3' },
+  search: { height: 46, borderRadius: 14, backgroundColor: C.surface, paddingHorizontal: 14, marginBottom: 10, fontWeight: '600', borderWidth: 1, borderColor: C.line },
+  cell: { flex: 1, maxWidth: '16.66%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.line },
+  sheet: { position: 'absolute', left: 12, right: 12, bottom: 24, flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.surface, borderRadius: 24, padding: 16, borderWidth: 1, borderColor: C.line },
 });

@@ -39,7 +39,15 @@ export const LANG_NAMES: Record<string, string> = { en: 'English', hi: 'हि�
 /** How much of the app is translated. Honest labels for the picker: only Hindi, Tamil and Telugu have a (partial) string
  *  pack today (backend config_seed lang:hi/ta/te); every other language shows English text for now. Update when a pack ships. */
 export const LANG_COVERAGE: Record<string, 'full' | 'partial' | 'english'> = { en: 'full', hi: 'partial', ta: 'partial', te: 'partial' };
-export const langCoverage = (l: string) => LANG_COVERAGE[l] ?? 'english';
+/** Coverage label for the picker. Prefers the server's real numbers (/app-config languages.meta, vibeloop3 ADMIN-1);
+ *  falls back to the static table when the server doesn't send meta yet. */
+export const langCoverage = (l: string): 'full' | 'partial' | 'english' => {
+  const m = (useConfig.getState().cfg.languages as any).meta?.[l];
+  if (m && typeof m.coverage === 'number') return l === 'en' || m.coverage >= 0.98 ? 'full' : m.coverage > 0 ? 'partial' : 'english';
+  return LANG_COVERAGE[l] ?? 'english';
+};
+/** True when the pack is machine-drafted or not yet reviewed by a native speaker (shown honestly in the picker). */
+export const langNeedsReview = (l: string) => { const m = (useConfig.getState().cfg.languages as any).meta?.[l]; return !!m && l !== 'en' && (m.source === 'machine' || m.reviewed === false); };
 
 type S = { cfg: AppConfig; loadedAt: number | null; error: string | null };
 export const useConfig = create<S>()(persist((): S => ({ cfg: DEFAULT_CONFIG, loadedAt: null, error: null }), { name: 'vibeloop-config', storage: createJSONStorage(() => AsyncStorage) }));

@@ -69,8 +69,8 @@ services:
     restart: unless-stopped
 
   redis:
-    image: redis:7.4-alpine
-    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 30 }
+    image: valkey/valkey:8-alpine   # BSD-3 open-source Redis fork (Redis 7.4+ is RSALv2/SSPL); same protocol
+    healthcheck: { test: ["CMD", "valkey-cli", "ping"], interval: 5s, retries: 30 }
     restart: unless-stopped
 
 volumes: { caddy-data: {}, media: {}, pg: {}, db-backups: {}, web-data: {} }
