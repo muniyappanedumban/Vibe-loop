@@ -30,6 +30,10 @@ def current_alerts(db: Session) -> list[dict]:
     try: vit = {"push": V._push(db), "backups": V._backups()}
     except Exception: vit = None
     out = O.alerts(rows, vit)
+    from . import breaches
+    late = breaches.board_overdue(db)
+    out.append({"key": "breach_board_notice", "firing": bool(late), "severity": "high", "title": "Data breach: Board notice due",
+                "detail": ", ".join(late) or "none", "runbook": "INCIDENT_RESPONSE §personal-data breach"})
     stale = [n for n, b in jobs.beats().items() if b["stale"]]
     out.append({"key": "jobs_stale", "firing": bool(stale), "severity": "high", "title": "Background job stopped",
                 "detail": ", ".join(stale) or "all loops healthy", "runbook": "RELIABILITY_AND_DISASTER_RECOVERY §jobs"})

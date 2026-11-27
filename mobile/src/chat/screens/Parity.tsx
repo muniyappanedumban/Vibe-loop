@@ -166,13 +166,13 @@ export function LiveCamera({ navigation, route }: any) {
   const [perm, ask] = Cam ? Cam.useCameraPermissions() : [null, async () => null];
   const [facing, setFacing] = useState<'front' | 'back'>('front'); const [lens, setLens] = useState<string>(LENSES[0].key); const [shot, setShot] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const ref = useRef<any>(null);
-  if (!Cam) return <CScreen><CHeader title="Live Lens" /><CNotReady what="Camera works in the mobile app" why="Open VibeLoop on Android or iOS to use the live camera with lenses and send Snaps." /></CScreen>;
+  if (!Cam) return <CScreen><CHeader title="Live Lens" /><CNotReady what="Camera works in the mobile app" why="Open VibeLoop on Android or iOS to use the live camera with lenses and send Zaps." /></CScreen>;
   if (!perm?.granted) return <CScreen><CHeader title="Live Lens" /><CCard style={{ alignItems: 'center', gap: 12, paddingVertical: 30 }}><ChatIcon name="camera" size={48} color={CC.teal} /><Text style={ct.h3}>Allow the camera</Text><CBtn title="Allow camera" onPress={ask} /></CCard></CScreen>;
   const snap = async () => { try { const p = await ref.current?.takePictureAsync({ quality: 0.8 }); if (p?.uri) setShot(p.uri); } catch (e: any) { show(e?.message ?? 'Could not take photo', true); } };
   const send = async () => {
     if (!shot) return; setBusy(true);
     try {
-      if (convId) { await chat.send(convId, { text: 'Snap', kind: feature('snaps') ? 'snap' : 'file' }, { uri: shot, name: `snap-${Date.now()}.jpg`, mime: 'image/jpeg', size: 1 }); show('Snap sent — opens once'); setTimeout(() => navigation.goBack(), 600); }
+      if (convId) { await chat.send(convId, { text: 'Zap', kind: feature('snaps') ? 'snap' : 'file' }, { uri: shot, name: `snap-${Date.now()}.jpg`, mime: 'image/jpeg', size: 1 }); show('Zap sent — opens once'); setTimeout(() => navigation.goBack(), 600); }
       else navigation.navigate('NewPost', { mode: 'post', uri: shot, lens });
     } catch (e: any) { show(e?.message ?? 'Failed', true); } finally { setBusy(false); }
   };
@@ -182,7 +182,7 @@ export function LiveCamera({ navigation, route }: any) {
       <View style={StyleSheet.absoluteFill} pointerEvents="none"><LensOverlay lens={lens} /></View>
       <View style={{ position: 'absolute', top: 50, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
         <Pressable onPress={() => navigation.goBack()} accessibilityLabel="Close" style={lc.round}><ChatIcon name="close" size={22} color="#fff" /></Pressable>
-        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{convId ? `Snap to ${route?.params?.title ?? 'chat'}` : 'Live Lens'}</Text>
+        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{convId ? `Zap to ${route?.params?.title ?? 'chat'}` : 'Live Lens'}</Text>
         <Pressable onPress={() => setFacing(f => (f === 'front' ? 'back' : 'front'))} accessibilityLabel="Flip camera" style={lc.round}><ChatIcon name="switch" size={22} color="#fff" /></Pressable>
       </View>
       <View style={{ position: 'absolute', bottom: 36, left: 0, right: 0 }}>
@@ -190,7 +190,7 @@ export function LiveCamera({ navigation, route }: any) {
           {LENSES.map(l => <Pressable key={l.key} onPress={() => setLens(l.key)} style={[lc.lens, lens === l.key && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{(l as any).name ?? l.key}</Text></Pressable>)}
         </ScrollView>
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 30 }}>
-          {shot ? <><CBtn title="Retake" kind="ghost" onPress={() => setShot(null)} /><CBtn title={busy ? 'Sending…' : convId ? 'Send Snap' : 'Use for a Drop'} onPress={send} /></>
+          {shot ? <><CBtn title="Retake" kind="ghost" onPress={() => setShot(null)} /><CBtn title={busy ? 'Sending…' : convId ? 'Send Zap' : 'Use for a Drop'} onPress={send} /></>
             : <Pressable onPress={snap} accessibilityLabel="Take photo" style={lc.shutter} />}
         </View>
         <Text style={{ color: 'rgba(255,255,255,.7)', textAlign: 'center', fontSize: 11, marginTop: 10 }}>Lenses are colour & frame overlays. Face-tracking AR masks are planned (needs an on-device face model).</Text>

@@ -1,0 +1,69 @@
+// Festcraft (VibeDesign/VibeFest, STUDIO-028): festival posters and invitations on YOUR photo. Each template is an
+// original colour preset (Vibe Lens, #133) plus three text lines placed as canvas text stickers (same as Memeforge).
+// No celebrity, film, deity-image or other-platform artwork is bundled — only colour washes and your words.
+import React, { useState } from 'react';
+import { View, Text, ScrollView } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { Screen, Header, Card, Btn, Field, Chip, useToast } from '../components/UI';
+import { Media } from '../components/Lens';
+import { CanvasText, CanvasSticker } from '../components/CanvasText';
+import { pickMedia } from '../lib/media';
+import { uploadMedia } from '../lib/uploads';
+import { call, online } from '../lib/api';
+
+type Tpl = { key: string; name: string; lens: string; color: string; title: string; detail: string; interest: string };
+const TPLS: Tpl[] = [
+  { key: 'diwali', name: 'Diwali', lens: 'diwali', color: '#FFE08A', title: 'Happy Diwali', detail: 'Lights, sweets & us', interest: 'Life' },
+  { key: 'holi', name: 'Holi', lens: 'holi', color: '#FFFFFF', title: 'Happy Holi', detail: 'Colours at our place', interest: 'Life' },
+  { key: 'pongal', name: 'Pongal', lens: 'pongal', color: '#FFF4C2', title: 'Happy Pongal', detail: 'Sweet pongal, sweeter year', interest: 'Food' },
+  { key: 'onam', name: 'Onam', lens: 'onam', color: '#FFF4C2', title: 'Happy Onam', detail: 'Sadya at noon', interest: 'Food' },
+  { key: 'ugadi', name: 'Ugadi', lens: 'ugadi', color: '#FFFFFF', title: 'Happy Ugadi', detail: 'A fresh new year', interest: 'Life' },
+  { key: 'eid', name: 'Eid', lens: 'eid', color: '#F6E7B8', title: 'Eid Mubarak', detail: 'Join us for biryani', interest: 'Food' },
+  { key: 'wedding', name: 'Wedding', lens: 'rosegold', color: '#FFFFFF', title: 'We are getting married', detail: 'Save the date', interest: 'Life' },
+  { key: 'birthday', name: 'Birthday', lens: 'sunburst', color: '#FFFFFF', title: "You're invited!", detail: 'Birthday party', interest: 'Life' },
+];
+const MAX = 40;
+
+export function PosterMaker({ navigation }: any) {
+  const [tpl, setTpl] = useState<Tpl>(TPLS[0]);
+  const [photo, setPhoto] = useState<{ uri: string; mime: string; name: string } | null>(null);
+  const [title, setTitle] = useState(TPLS[0].title); const [detail, setDetail] = useState(TPLS[0].detail); const [from, setFrom] = useState('');
+  const [busy, setBusy] = useState(false); const { toast, show } = useToast();
+  // switching template only replaces text you haven't changed yourself
+  const choose = (t: Tpl) => { if (title === tpl.title) setTitle(t.title); if (detail === tpl.detail) setDetail(t.detail); setTpl(t); };
+  const stickers: CanvasSticker[] = [
+    ...(title.trim() ? [{ kind: 'text' as const, value: title.trim(), x: 0.5, y: 0.12, scale: 1.4, color: tpl.color }] : []),
+    ...(detail.trim() ? [{ kind: 'text' as const, value: detail.trim(), x: 0.5, y: 0.82, scale: 0.9, color: tpl.color }] : []),
+    ...(from.trim() ? [{ kind: 'text' as const, value: from.trim(), x: 0.5, y: 0.93, scale: 0.6, color: tpl.color }] : []),
+  ];
+  const pick = async () => { try { const m = await pickMedia('gallery', 'images'); if (m) setPhoto({ uri: m.uri, mime: m.mime, name: m.name }); } catch (e: any) { show(e.message, 'err'); } };
+  const post = async () => {
+    if (!photo) return; setBusy(true);
+    try {
+      const up = await uploadMedia(photo.uri, photo.mime, photo.name);
+      const p = await call<any>('POST', '/posts', { kind: 'photo', text: [title, detail, from].filter(x => x.trim()).join(' · ').slice(0, 200), mediaUrl: up.url, lens: tpl.lens, mood: 'Happy', interest: tpl.interest });
+      await call('PUT', `/posts/${p.id}/canvas`, { stickers });
+      show('Poster posted'); setTimeout(() => navigation.goBack(), 600);
+    } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+  };
+  return (
+    <View style={{ flex: 1 }}><Screen>
+      <Header title="Poster Maker" sub="Festival posters & invitations on your photo" />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: S.md }}>
+        {TPLS.map(t => <Chip key={t.key} label={t.name} active={tpl.key === t.key} onPress={() => choose(t)} />)}
+      </ScrollView>
+      <Card style={{ padding: 0, overflow: 'hidden' }} onPress={photo ? undefined : pick}>
+        <Media uri={photo?.uri} hue={30} lens={tpl.lens} h={420}>
+          <CanvasText stickers={stickers} />
+          {!photo ? <View style={{ position: 'absolute', left: 0, right: 0, top: '45%', alignItems: 'center' }}><Text style={[T.h3, { color: '#fff' }]}>Tap to pick your photo</Text></View> : null}
+        </Media>
+      </Card>
+      {photo ? <Btn small kind="ghost" title="Change photo" icon="image" style={{ alignSelf: 'flex-end', marginTop: 6 }} onPress={pick} /> : null}
+      <Field label={`Headline (${title.length}/${MAX})`} value={title} onChangeText={v => setTitle(v.slice(0, MAX))} />
+      <Field label={`Details — date, time or place (${detail.length}/${MAX})`} value={detail} onChangeText={v => setDetail(v.slice(0, MAX))} placeholder="Sat 12 Nov · 7 pm · Our home" />
+      <Field label={`From (optional, ${from.length}/${MAX})`} value={from} onChangeText={v => setFrom(v.slice(0, MAX))} placeholder="With love, the Iyers" />
+      <Btn title={busy ? 'Posting…' : 'Post poster'} icon="send" disabled={busy || !photo || !online() || !title.trim()} onPress={post} />
+      <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>Templates are VibeLoop's own colour styles. Use your own photos; don't use film stills, celebrity pictures or other apps' designs.</Text>
+    </Screen>{toast}</View>
+  );
+}

@@ -1,0 +1,44 @@
+"""ENT-12 scheduled retention + DSAR due dates; ENT-13 breach register."""
+from app.db import SessionLocal
+from app import models as M
+from tests.conftest import login
+
+
+def test_dsar_due_and_scheduled_run(client, admin, monkeypatch):
+    db = SessionLocal(); db.add(M.PrivacyRequest(user_id="u4", kind="access", at=M.now_ms() - 40 * 86_400_000)); db.add(M.PrivacyRequest(user_id="u4", kind="deletion")); db.commit(); db.close()
+    q = client.get("/admin/privacy/queue", headers=admin).json(); assert q[0]["overdue"] and not q[-1]["overdue"]
+    assert client.put("/admin/retention/policy", json={"dsarDueDays": 0}, headers=admin).status_code == 400
+    assert client.put("/admin/retention/policy", json={"scheduled": True, "readNoticesDays": 365}, headers=admin).json()["scheduled"]
+    import datetime as dt
+    from app import routes_retention as RT
+    class FakeDT(dt.datetime):
+        @classmethod
+        def now(cls, tz=None): return dt.datetime(2026, 11, 27, 3, 0, tzinfo=dt.timezone.utc)
+    monkeypatch.setattr(dt, "datetime", FakeDT)
+    n = {"i": 0}
+    class S:
+        def wait(self, t): n["i"] += 1; return n["i"] > 2
+    RT.retention_loop(S(), 0)
+    db = SessionLocal(); runs = db.query(M.Audit).filter_by(action="retention.run", actor="system:retention").count(); db.close()
+    assert runs == 1  # ran once that day, not twice
+
+def test_breach_register(client, admin, riya):
+    b = client.post("/admin/privacy/breaches", json={"title": "Leaked export bucket", "dataTypes": ["email", "phone"], "userIds": ["usr_riya"],
+                                                      "discoveredAt": M.now_ms() - 80 * 3_600_000}, headers=admin).json()
+    assert b["boardOverdue"] and b["usersPending"] and b["usersAffected"] == 1
+    from app import alert_sink as AS
+    db = SessionLocal(); assert any(a["key"] == "breach_board_notice" and a["firing"] for a in AS.current_alerts(db)); db.close()
+    assert client.patch(f"/admin/privacy/breaches/{b['id']}", json={"status": "resolved"}, headers=admin).status_code == 400
+    client.post(f"/admin/privacy/breaches/{b['id']}/notify-users", json={"message": "We found an exposed file that included your email and phone. Change your password."}, headers=admin)
+    db = SessionLocal(); assert db.query(M.Notice).filter(M.Notice.user_id == "usr_riya", M.Notice.title.like("%security incident%")).count() == 1; db.close()
+    r = client.patch(f"/admin/privacy/breaches/{b['id']}", json={"boardNotifiedAt": M.now_ms(), "boardReference": "DPB-123", "status": "resolved"}, headers=admin).json()
+    assert r["status"] == "resolved" and not r["boardOverdue"] and r["usersNotified"] == 1
+    db = SessionLocal(); acts = {a.action for a in db.query(M.Audit).filter(M.Audit.action.like("breach.%"))}; db.close()
+    assert acts == {"breach.open", "breach.notify_users", "breach.update"}
+
+def test_rbac(client, riya):
+    db = SessionLocal(); u = db.get(M.User, "u5"); u.role = "moderator"; db.commit(); email = u.email; db.close()
+    h = login(client, email)
+    for hd in (h, riya):
+        assert client.get("/admin/privacy/breaches", headers=hd).status_code == 403
+        assert client.get("/admin/privacy/queue", headers=hd).status_code == 403

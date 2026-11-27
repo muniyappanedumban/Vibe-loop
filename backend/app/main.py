@@ -51,9 +51,11 @@ def start_loops(stop):
     from .routes_subs import subs_loop            # renewals, grace, expiry (KV money/subs advanceEverySec)
     from .routes_recon import recon_loop          # nightly reconciliation, deferral, settlements, campaigns
     from .alert_sink import alert_loop            # ENT-09: alert rules → webhook
+    from .routes_retention import retention_loop  # ENT-12: scheduled retention purge (policy.scheduled)
     jobs.start("render", render_loop, stop, leader=False)  # renders claim jobs with SKIP LOCKED: parallel across processes is fine
     for name, fn in (("purge", purge_loop), ("addons", addons_loop), ("schedule", schedule_loop), ("risk", risk_loop),
-                     ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop)):
+                     ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
+                     ("retention", retention_loop)):
         jobs.start(name, fn, stop)
 
 @asynccontextmanager
@@ -721,3 +723,4 @@ from . import routes_sounds; app.include_router(routes_sounds.router)  # Soundbo
 from . import routes_recovery; app.include_router(routes_recovery.router)  # email change + staff-assisted account recovery
 from . import routes_channels; app.include_router(routes_channels.router)  # Hush broadcast channels (features.broadcastChannels)
 from . import routes_shoptags; app.include_router(routes_shoptags.router)  # shopping tags on Drops (features.shoppingTags)
+from . import routes_device_login; app.include_router(routes_device_login.router)  # sign in with a code / approval from a signed-in device

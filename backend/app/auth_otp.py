@@ -72,6 +72,11 @@ def deliver(db: Session, channel: str, target: str, name: str, code: str):
     import logging
     from .routes_integrations import get_config
     from .providers import msg91
+    from .providers import smtp
+    if channel == "email" and (scfg := smtp.config(db)):  # Admin → Plugs "smtp" takes priority for email when enabled
+        res = smtp.send_email_otp(scfg, to=target, name=name, code=code)
+        if not res["ok"]: logging.getLogger("vibeloop.otp").warning("SMTP delivery failed for %s: %s", mask_any("email", target), res["message"])
+        return
     cfg = get_config(db, "msg91")
     if not cfg or not cfg.get("enabled"): return
     res = msg91.send_sms_otp(cfg, phone=target, code=code) if channel == "sms" else msg91.send_email_otp(cfg, to=target, name=name, code=code)
