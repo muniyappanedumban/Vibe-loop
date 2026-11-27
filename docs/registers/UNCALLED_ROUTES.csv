@@ -1,0 +1,625 @@
+method,route,handler,classification
+POST,/admin/addons/b10/countdowns/remind,app.addons.routes_addons_b10.admin_cd_remind,pending-admin-screen
+DELETE,/admin/addons/b10/relays/links/{lid},app.addons.routes_addons_b10.admin_relay_link_delete,pending-admin-screen
+POST,/admin/addons/b11/swap/pair,app.addons.routes_addons_b11.admin_swap_pair,pending-admin-screen
+GET,/admin/addons/b12/deals/reported,app.addons.routes_addons_b12.admin_deals_reported,pending-admin-screen
+GET,/admin/addons/b12/doodle-words,app.addons.routes_addons_b12.admin_words,pending-admin-screen
+PUT,/admin/addons/b12/doodle-words,app.addons.routes_addons_b12.admin_word_set,pending-admin-screen
+DELETE,/admin/addons/b12/doodle-words/{day},app.addons.routes_addons_b12.admin_word_reset,pending-admin-screen
+POST,/admin/addons/b12/milestones/scan,app.addons.routes_addons_b12.admin_ms_scan,pending-admin-screen
+POST,/admin/addons/b14/sweep,app.addons.routes_addons_b14.admin_b14_sweep,pending-admin-screen
+DELETE,/admin/addons/b15/appreciations/{ap_id},app.addons.routes_addons_b15.admin_appr_remove,pending-admin-screen
+GET,/admin/addons/b16/night-questions,app.addons.routes_addons_b16.admin_nq_list,pending-admin-screen
+POST,/admin/addons/b16/night-questions,app.addons.routes_addons_b16.admin_nq_add,pending-admin-screen
+DELETE,/admin/addons/b16/night-questions/{qid},app.addons.routes_addons_b16.admin_nq_remove,pending-admin-screen
+POST,/admin/addons/b17/anniversaries/remind,app.addons.routes_addons_b17.admin_b17_remind,pending-admin-screen
+GET,/admin/addons/b17/silent/stats,app.addons.routes_addons_b17.admin_b17_silent,pending-admin-screen
+PUT,/admin/addons/b2/spotlight/order,app.addons.routes_addons_b2.admin_spot_order,pending-admin-screen
+GET,/admin/addons/b3/pulse/reports,app.addons.routes_addons_b3.admin_pulse_reports,pending-admin-screen
+POST,/admin/addons/b4/meetups/{mid}/cancel,app.addons.routes_addons_b4.admin_meetup_cancel,pending-admin-screen
+POST,/admin/addons/b6/birthdays/remind,app.addons.routes_addons_b6.admin_b6_remind,pending-admin-screen
+DELETE,/admin/addons/spark/answers/{aid},app.routes_addons.admin_spark_remove,pending-admin-screen
+GET,/admin/ads/auction/preview,app.routes_advertisers.auction_preview,pending-admin-screen
+GET,/admin/ads/brand-safety,app.routes_ad_creatives.get_safety,pending-admin-screen
+PUT,/admin/ads/brand-safety,app.routes_ad_creatives.put_safety,pending-admin-screen
+GET,/admin/ads/invoices,app.routes_ad_billing.list_invoices,pending-admin-screen
+POST,/admin/ads/invoices/run,app.routes_ad_billing.run_invoices,pending-admin-screen
+GET,/admin/ads/invoices/{iid},app.routes_ad_billing.get_invoice,pending-admin-screen
+GET,/admin/ads/policy,app.routes_advertisers.get_policy,pending-admin-screen
+PUT,/admin/ads/policy,app.routes_advertisers.put_policy,pending-admin-screen
+PUT,/admin/advertisers/{aid}/credit,app.routes_ad_billing.set_credit,pending-admin-screen
+GET,/admin/advertisers/{aid}/invoice,app.routes_advertisers.invoice,pending-admin-screen
+POST,/admin/announcements/gated,app.announce_rules.create_gated,pending-admin-screen
+GET,/admin/announcements/rules,app.announce_rules.list_rules,pending-admin-screen
+GET,/admin/announcements/{aid}/acks,app.announce_rules.acks,pending-admin-screen
+PUT,/admin/announcements/{aid}/rules,app.announce_rules.put_rules,pending-admin-screen
+POST,/admin/approvals/requests/{rid}/approve,app.makerchecker.approve,pending-admin-screen
+POST,/admin/approvals/requests/{rid}/cancel,app.makerchecker.cancel,pending-admin-screen
+POST,/admin/approvals/requests/{rid}/reject,app.makerchecker.reject,pending-admin-screen
+GET,/admin/approvals/settings,app.makerchecker.get_settings,pending-admin-screen
+PUT,/admin/approvals/settings,app.makerchecker.put_settings,pending-admin-screen
+GET,/admin/brands,app.brands.list_brands,pending-admin-screen
+POST,/admin/brands,app.brands.create,pending-admin-screen
+PUT,/admin/brands/{bid},app.brands.edit,pending-admin-screen
+PUT,/admin/brands/{bid}/admins,app.brands.set_admins,pending-admin-screen
+POST,/admin/brands/{bid}/{action},app.brands.archive,pending-admin-screen
+POST,/admin/campaigns/{cid}/refund,app.routes_advertisers.refund_campaign,pending-admin-screen
+GET,/admin/campaigns/{cid}/report,app.routes_advertisers.admin_report,pending-admin-screen
+POST,/admin/commission/defaults,app.routes_ledger.apply_defaults,pending-admin-screen
+GET,/admin/commission/preview,app.routes_ledger.preview,pending-admin-screen
+POST,/admin/commission/rules,app.routes_ledger.create_rule,pending-admin-screen
+GET,/admin/commission/rules,app.routes_ledger.list_rules,pending-admin-screen
+POST,/admin/commission/rules/{rid}/end,app.routes_ledger.end_rule,pending-admin-screen
+POST,/admin/demo/seed,app.demo_seed.seed,pending-admin-screen
+GET,/admin/demo/status,app.demo_seed.status,pending-admin-screen
+GET,/admin/earn/gifts,app.routes_earn.admin_gifts,pending-admin-screen
+POST,/admin/earn/gifts,app.routes_earn.add_gift,pending-admin-screen
+POST,/admin/earn/gifts/defaults,app.routes_earn.default_gifts,pending-admin-screen
+PUT,/admin/earn/gifts/{gid},app.routes_earn.edit_gift,pending-admin-screen
+GET,/admin/earn/settings,app.routes_earn.get_settings,pending-admin-screen
+PUT,/admin/earn/settings,app.routes_earn.put_settings,pending-admin-screen
+GET,/admin/gst/report,app.routes_ad_billing.gst_report,pending-admin-screen
+GET,/admin/gst/report.csv,app.routes_ad_billing.gst_report_csv,pending-admin-screen
+GET,/admin/gst/settings,app.routes_ad_billing.get_gst,pending-admin-screen
+PUT,/admin/gst/settings,app.routes_ad_billing.put_gst,pending-admin-screen
+PUT,/admin/i18n/keys,app.i18n_admin.put_keys,pending-admin-screen
+GET,/admin/i18n/{lang}/export.csv,app.i18n_admin.export,pending-admin-screen
+GET,/admin/journal,app.routes_journal.list_entries,pending-admin-screen
+GET,/admin/journal/accounts,app.routes_journal.accounts,pending-admin-screen
+POST,/admin/journal/backfill,app.routes_journal.backfill,pending-admin-screen
+GET,/admin/journal/integrity,app.routes_journal.integrity,pending-admin-screen
+GET,/admin/journal/trial-balance,app.routes_journal.trial_balance,pending-admin-screen
+POST,/admin/journal/{eid}/reverse,app.routes_journal.reverse,pending-admin-screen
+GET,/admin/ledger,app.routes_ledger.admin_ledger,pending-admin-screen
+POST,/admin/ledger/adjustments,app.routes_ledger.adjustment,pending-admin-screen
+GET,/admin/ledger/creators/{cid},app.routes_ledger.creator_balance,pending-admin-screen
+POST,/admin/ledger/holds,app.routes_ledger.hold,pending-admin-screen
+GET,/admin/ledger/summary,app.routes_ledger.ledger_summary,pending-admin-screen
+PUT,/admin/legal/versions,app.consents.put_versions,pending-admin-screen
+POST,/admin/media/{mid}/rescan,app.routes_trust.admin_rescan,pending-admin-screen
+GET,/admin/money/orders.csv,app.routes_txmon.orders_csv,pending-admin-screen
+POST,/admin/money/recon/run-now,app.routes_recon.run_now,pending-admin-screen
+GET,/admin/money/recon/settings,app.routes_recon.get_recon_settings,pending-admin-screen
+PUT,/admin/money/recon/settings,app.routes_recon.put_recon_settings,pending-admin-screen
+POST,/admin/money/refunds/sync,app.routes_recon.sync_now,pending-admin-screen
+POST,/admin/money/refunds/{rid}/send,app.routes_recon.send_refund,pending-admin-screen
+POST,/admin/payouts/{pid}/failed,app.routes_books.mark_failed,pending-admin-screen
+POST,/admin/payouts/{pid}/paid,app.routes_books.mark_paid,pending-admin-screen
+POST,/admin/payouts/{pid}/send,app.payouts.send_payout,pending-admin-screen
+GET,/admin/payouts/{pid}/transfer,app.payouts.transfer,pending-admin-screen
+POST,/admin/privacy/breaches,app.breaches.open_breach,pending-admin-screen
+GET,/admin/privacy/breaches,app.breaches.list_breaches,pending-admin-screen
+PATCH,/admin/privacy/breaches/{iid},app.breaches.patch,pending-admin-screen
+POST,/admin/privacy/breaches/{iid}/notify-users,app.breaches.notify,pending-admin-screen
+GET,/admin/privacy/consents,app.consents.admin_user,pending-admin-screen
+GET,/admin/privacy/consents/stats,app.consents.stats,pending-admin-screen
+POST,/admin/privacy/purge-due,app.routes_trust.admin_purge_due,pending-admin-screen
+POST,/admin/privacy/purge-due/privacy,app.routes_trust.admin_purge_due_priv,pending-admin-screen
+GET,/admin/privacy/queue,app.routes_retention.dsar_queue,pending-admin-screen
+POST,/admin/promotions/kill,app.promo_settings.kill,pending-admin-screen
+GET,/admin/promotions/settings,app.promo_settings.get_settings,pending-admin-screen
+PUT,/admin/promotions/settings,app.promo_settings.put_settings,pending-admin-screen
+POST,/admin/promotions/unkill,app.promo_settings.unkill,pending-admin-screen
+GET,/admin/ranking/config,app.routes_ranking.get_cfg,pending-admin-screen
+PUT,/admin/ranking/config,app.routes_ranking.put_cfg,pending-admin-screen
+GET,/admin/ranking/history,app.routes_ranking.cfg_history,pending-admin-screen
+POST,/admin/ranking/rollback/{version},app.routes_ranking.rollback,pending-admin-screen
+POST,/admin/rights/backfill,app.rights.run_backfill,pending-admin-screen
+GET,/admin/rights/check,app.rights.check,pending-admin-screen
+PUT,/admin/rights/settings,app.rights.put_settings,pending-admin-screen
+GET,/admin/risk/flags,app.routes_risk.list_flags,pending-admin-screen
+POST,/admin/risk/flags/{fid}/resolve,app.routes_risk.resolve,pending-admin-screen
+POST,/admin/risk/scan,app.routes_risk.scan_now,pending-admin-screen
+GET,/admin/risk/settings,app.routes_risk.get_settings,pending-admin-screen
+PUT,/admin/risk/settings,app.routes_risk.put_settings,pending-admin-screen
+GET,/admin/risk/summary,app.routes_risk.summary,pending-admin-screen
+GET,/admin/subscriptions,app.routes_subs.admin_list,pending-admin-screen
+POST,/admin/subscriptions/run,app.routes_subs.run_all,pending-admin-screen
+GET,/admin/subscriptions/settings,app.routes_subs.get_sub_settings,pending-admin-screen
+PUT,/admin/subscriptions/settings,app.routes_subs.put_sub_settings,pending-admin-screen
+POST,/admin/subscriptions/{sid}/action,app.routes_subs.admin_action,pending-admin-screen
+GET,/admin/subscriptions/{sid}/events,app.routes_subs.admin_events,pending-admin-screen
+GET,/admin/users/{uid}/nominee,app.routes_trust.admin_nominee,pending-admin-screen
+GET,/addons/b10/countdowns/u/{uid},app.addons.routes_addons_b10.cd_profile,pending-app-screen
+GET,/addons/b10/sunrise/u/{uid},app.addons.routes_addons_b10.sunrise_profile,pending-app-screen
+GET,/addons/b14/convs/{cid}/polls,app.addons.routes_addons_b14.dpoll_list,pending-app-screen
+POST,/addons/b14/convs/{cid}/polls,app.addons.routes_addons_b14.dpoll_create,pending-app-screen
+GET,/addons/b14/convs/{cid}/roles,app.addons.routes_addons_b14.roles_get,pending-app-screen
+PUT,/addons/b14/convs/{cid}/roles/{uid},app.addons.routes_addons_b14.roles_set,pending-app-screen
+DELETE,/addons/b14/convs/{cid}/roles/{uid},app.addons.routes_addons_b14.roles_remove,pending-app-screen
+GET,/addons/b14/convs/{cid}/shop,app.addons.routes_addons_b14.shop_get,pending-app-screen
+POST,/addons/b14/convs/{cid}/shop,app.addons.routes_addons_b14.shop_add,pending-app-screen
+GET,/addons/b14/convs/{cid}/streak,app.addons.routes_addons_b14.streak_get,pending-app-screen
+GET,/addons/b14/convs/{cid}/voice-notes,app.addons.routes_addons_b14.vnote_list,pending-app-screen
+PUT,/addons/b14/messages/{mid}/voice-note,app.addons.routes_addons_b14.vnote_set,pending-app-screen
+DELETE,/addons/b14/messages/{mid}/voice-note,app.addons.routes_addons_b14.vnote_remove,pending-app-screen
+GET,/addons/b14/night-owl/digest,app.addons.routes_addons_b14.owl_digest_get,pending-app-screen
+POST,/addons/b14/polls/{pid}/close,app.addons.routes_addons_b14.dpoll_close,pending-app-screen
+POST,/addons/b14/polls/{pid}/vote,app.addons.routes_addons_b14.dpoll_vote,pending-app-screen
+GET,/addons/b15/convs/{cid}/cards,app.addons.routes_addons_b15.cards_in_chat,pending-app-screen
+POST,/addons/b15/convs/{cid}/cards,app.addons.routes_addons_b15.card_share,pending-app-screen
+DELETE,/addons/b15/convs/{cid}/cards/{card_id},app.addons.routes_addons_b15.card_unshare,pending-app-screen
+GET,/addons/b15/convs/{cid}/countdowns,app.addons.routes_addons_b15.cd_list,pending-app-screen
+POST,/addons/b15/convs/{cid}/countdowns,app.addons.routes_addons_b15.cd_create,pending-app-screen
+GET,/addons/b15/convs/{cid}/gratitude,app.addons.routes_addons_b15.gr_get,pending-app-screen
+POST,/addons/b15/convs/{cid}/gratitude,app.addons.routes_addons_b15.gr_give,pending-app-screen
+GET,/addons/b15/convs/{cid}/place-notes,app.addons.routes_addons_b15.place_list,pending-app-screen
+POST,/addons/b15/convs/{cid}/place-notes,app.addons.routes_addons_b15.place_drop,pending-app-screen
+GET,/addons/b15/convs/{cid}/rules,app.addons.routes_addons_b15.rules_get,pending-app-screen
+PUT,/addons/b15/convs/{cid}/rules,app.addons.routes_addons_b15.rules_set,pending-app-screen
+POST,/addons/b15/countdowns/{cd_id}/react,app.addons.routes_addons_b15.cd_react,pending-app-screen
+POST,/addons/b15/wake/{wid}/awake,app.addons.routes_addons_b15.wake_confirm,pending-app-screen
+POST,/addons/b15/wake/{wid}/cancel,app.addons.routes_addons_b15.wake_cancel,pending-app-screen
+GET,/addons/b16/convs/{cid}/lost,app.addons.routes_addons_b16.lost_list,pending-app-screen
+POST,/addons/b16/convs/{cid}/lost,app.addons.routes_addons_b16.lost_post,pending-app-screen
+GET,/addons/b16/convs/{cid}/night,app.addons.routes_addons_b16.night_get,pending-app-screen
+POST,/addons/b16/convs/{cid}/night,app.addons.routes_addons_b16.night_answer,pending-app-screen
+GET,/addons/b16/convs/{cid}/packing,app.addons.routes_addons_b16.pack_lists,pending-app-screen
+GET,/addons/b16/convs/{cid}/recipes,app.addons.routes_addons_b16.swap_list,pending-app-screen
+POST,/addons/b16/convs/{cid}/recipes,app.addons.routes_addons_b16.swap_share,pending-app-screen
+GET,/addons/b16/convs/{cid}/weather,app.addons.routes_addons_b16.weather_get,pending-app-screen
+PUT,/addons/b16/convs/{cid}/weather,app.addons.routes_addons_b16.weather_set,pending-app-screen
+DELETE,/addons/b16/convs/{cid}/weather,app.addons.routes_addons_b16.weather_clear,pending-app-screen
+GET,/addons/b16/convs/{cid}/workouts,app.addons.routes_addons_b16.workout_board,pending-app-screen
+POST,/addons/b16/convs/{cid}/workouts,app.addons.routes_addons_b16.workout_log,pending-app-screen
+POST,/addons/b16/lost/{lid}/resolve,app.addons.routes_addons_b16.lost_resolve,pending-app-screen
+POST,/addons/b16/lost/{lid}/seen,app.addons.routes_addons_b16.lost_seen,pending-app-screen
+POST,/addons/b16/packing/templates/{tid}/use,app.addons.routes_addons_b16.kit_use,pending-app-screen
+GET,/addons/b17/anniversaries,app.addons.routes_addons_b17.anniv_upcoming,pending-app-screen
+GET,/addons/b17/convs/{cid}/anniversary,app.addons.routes_addons_b17.anniv_get,pending-app-screen
+POST,/addons/b17/convs/{cid}/plan-polls,app.addons.routes_addons_b17.poll_create,pending-app-screen
+GET,/addons/b17/convs/{cid}/plan-polls,app.addons.routes_addons_b17.poll_list,pending-app-screen
+POST,/addons/b17/plan-polls/{pid}/close,app.addons.routes_addons_b17.poll_close,pending-app-screen
+PUT,/addons/b17/plan-polls/{pid}/ticks,app.addons.routes_addons_b17.poll_tick,pending-app-screen
+POST,/addons/b17/silent/{chk}/reply,app.addons.routes_addons_b17.silent_reply,pending-app-screen
+GET,/addons/b4/mentorships/{mid}/notes,app.addons.routes_addons_b4.mentor_notes,pending-app-screen
+GET,/addons/b5/missions/creator/{ref},app.addons.routes_addons_b5.mission_creator,pending-app-screen
+GET,/addons/b5/thanks/user/{ref},app.addons.routes_addons_b5.thanks_public,pending-app-screen
+GET,/addons/b6/convs/{cid}/birthdays,app.addons.routes_addons_b6.bday_list,pending-app-screen
+PUT,/addons/b6/convs/{cid}/birthdays,app.addons.routes_addons_b6.bday_set,pending-app-screen
+DELETE,/addons/b6/convs/{cid}/birthdays,app.addons.routes_addons_b6.bday_remove,pending-app-screen
+GET,/addons/b6/convs/{cid}/checkins,app.addons.routes_addons_b6.checkin_get,pending-app-screen
+POST,/addons/b6/convs/{cid}/checkins,app.addons.routes_addons_b6.checkin_post,pending-app-screen
+GET,/addons/b6/convs/{cid}/dice,app.addons.routes_addons_b6.dice_list,pending-app-screen
+POST,/addons/b6/convs/{cid}/dice,app.addons.routes_addons_b6.dice_create,pending-app-screen
+GET,/addons/b6/convs/{cid}/gifts,app.addons.routes_addons_b6.gift_list,pending-app-screen
+POST,/addons/b6/convs/{cid}/gifts,app.addons.routes_addons_b6.gift_create,pending-app-screen
+GET,/addons/b6/convs/{cid}/plans,app.addons.routes_addons_b6.plan_list,pending-app-screen
+POST,/addons/b6/convs/{cid}/plans,app.addons.routes_addons_b6.plan_create,pending-app-screen
+GET,/addons/b6/convs/{cid}/rides,app.addons.routes_addons_b6.ride_list,pending-app-screen
+POST,/addons/b6/convs/{cid}/rides,app.addons.routes_addons_b6.ride_create,pending-app-screen
+POST,/addons/b6/dice/{did}/settle,app.addons.routes_addons_b6.dice_settle,pending-app-screen
+POST,/addons/b6/dice/{did}/vote,app.addons.routes_addons_b6.dice_vote,pending-app-screen
+POST,/addons/b6/gifts/{gid}/pledge,app.addons.routes_addons_b6.gift_pledge,pending-app-screen
+POST,/addons/b6/gifts/{gid}/purchased,app.addons.routes_addons_b6.gift_purchased,pending-app-screen
+POST,/addons/b6/plans/{pid}/rsvp,app.addons.routes_addons_b6.plan_rsvp,pending-app-screen
+POST,/addons/b7/chores/{xid}/done,app.addons.routes_addons_b7.chore_done,pending-app-screen
+POST,/addons/b7/convs/{cid}/chores,app.addons.routes_addons_b7.chore_create,pending-app-screen
+GET,/addons/b7/convs/{cid}/chores,app.addons.routes_addons_b7.chore_list,pending-app-screen
+POST,/addons/b7/convs/{cid}/lends,app.addons.routes_addons_b7.lend_create,pending-app-screen
+GET,/addons/b7/convs/{cid}/lends,app.addons.routes_addons_b7.lend_list,pending-app-screen
+POST,/addons/b7/convs/{cid}/santa,app.addons.routes_addons_b7.santa_create,pending-app-screen
+GET,/addons/b7/convs/{cid}/santa,app.addons.routes_addons_b7.santa_list,pending-app-screen
+POST,/addons/b7/convs/{cid}/trips,app.addons.routes_addons_b7.trip_create,pending-app-screen
+GET,/addons/b7/convs/{cid}/trips,app.addons.routes_addons_b7.trip_list,pending-app-screen
+POST,/addons/b7/convs/{cid}/watch,app.addons.routes_addons_b7.watch_add,pending-app-screen
+GET,/addons/b7/convs/{cid}/watch,app.addons.routes_addons_b7.watch_list,pending-app-screen
+POST,/addons/b7/habits/{hid}/accept,app.addons.routes_addons_b7.habit_accept,pending-app-screen
+POST,/addons/b7/habits/{hid}/checkin,app.addons.routes_addons_b7.habit_checkin,pending-app-screen
+POST,/addons/b7/lends/{lid}/remind,app.addons.routes_addons_b7.lend_remind,pending-app-screen
+POST,/addons/b7/lends/{lid}/returned,app.addons.routes_addons_b7.lend_returned,pending-app-screen
+POST,/addons/b7/watch/{wid}/rate,app.addons.routes_addons_b7.watch_rate,pending-app-screen
+POST,/addons/b7/watch/{wid}/vote,app.addons.routes_addons_b7.watch_vote,pending-app-screen
+GET,/addons/b8/convs/{cid}/jar,app.addons.routes_addons_b8.jar_list,pending-app-screen
+GET,/addons/b8/convs/{cid}/notes,app.addons.routes_addons_b8.notes_list,pending-app-screen
+GET,/addons/b9/convs/{cid}/budgets,app.addons.routes_addons_b9.budget_list,pending-app-screen
+GET,/addons/b9/convs/{cid}/confession-boxes,app.addons.routes_addons_b9.box_list,pending-app-screen
+GET,/addons/b9/convs/{cid}/pins,app.addons.routes_addons_b9.pin_get,pending-app-screen
+GET,/addons/b9/convs/{cid}/shelf,app.addons.routes_addons_b9.shelf_list,pending-app-screen
+GET,/addons/b9/convs/{cid}/sprints,app.addons.routes_addons_b9.sprint_list,pending-app-screen
+GET,/addons/b9/convs/{cid}/timezones,app.addons.routes_addons_b9.tz_get,pending-app-screen
+GET,/addons/convs/{cid}/pacts,app.routes_addons.pact_list,pending-app-screen
+GET,/addons/convs/{cid}/tabs,app.routes_addons.tab_list,pending-app-screen
+POST,/ads/app-events,app.routes_ad_measure.app_event,pending-app-screen
+GET,/ads/campaigns/{cid}/landing,app.routes_ad_measure.landing,pending-app-screen
+POST,/ads/creatives/{crid}/chat,app.routes_ad_creatives.click_to_chat,pending-app-screen
+POST,/ads/creatives/{crid}/lead,app.routes_ad_creatives.submit_lead,pending-app-screen
+GET,/ads/library,app.routes_ad_measure.ad_library,pending-app-screen
+POST,/assets/{aid}/core,app.main.toggle_core,pending-app-screen
+POST,/assets/{aid}/versions,app.main.add_version,pending-app-screen
+POST,/business/billing/recharge,app.routes_ad_billing.recharge,pending-app-screen
+GET,/business/campaigns/{cid}/audience,app.routes_ad_measure.audience,pending-app-screen
+PUT,/business/campaigns/{cid}/bid,app.routes_advertisers.set_bid,pending-app-screen
+GET,/business/campaigns/{cid}/bid,app.routes_advertisers.get_bid,pending-app-screen
+POST,/business/campaigns/{cid}/creatives,app.routes_ad_creatives.add_creative,pending-app-screen
+GET,/business/campaigns/{cid}/creatives,app.routes_ad_creatives.list_creatives,pending-app-screen
+GET,/business/campaigns/{cid}/measurement,app.routes_ad_measure.my_campaign_measurement,pending-app-screen
+GET,/business/campaigns/{cid}/report,app.routes_advertisers.my_report,pending-app-screen
+PUT,/business/creatives/{crid},app.routes_ad_creatives.edit_creative,pending-app-screen
+DELETE,/business/creatives/{crid},app.routes_ad_creatives.delete_creative,pending-app-screen
+POST,/business/creatives/{crid}/submit,app.routes_ad_creatives.submit_creative,pending-app-screen
+POST,/business/experiments,app.routes_ad_measure.create_experiment,pending-app-screen
+GET,/business/experiments,app.routes_ad_measure.list_experiments,pending-app-screen
+POST,/business/experiments/{xid}/end,app.routes_ad_measure.end_experiment,pending-app-screen
+GET,/business/measure,app.routes_ad_measure.measure_setup,pending-app-screen
+POST,/business/measure/keys,app.routes_ad_measure.rotate_keys,pending-app-screen
+POST,/chains/{sid}/close,app.routes_signature.close_chain,pending-app-screen
+POST,/chats/{cid}/messages,app.main.send,pending-app-screen
+POST,/chats/{cid}/messages/{mid}/react,app.main.react_msg,pending-app-screen
+DELETE,/collections/{cid}/items/{pid},app.routes_micro.remove_item,pending-app-screen
+GET,/creators/{cid}/tiers,app.routes_earn.creator_tiers,pending-app-screen
+GET,/docs,fastapi.applications.swagger_ui_html,pending-app-screen
+GET,/docs/oauth2-redirect,fastapi.applications.swagger_ui_redirect,pending-app-screen
+GET,/earn/gifts,app.routes_earn.catalog,pending-app-screen
+POST,/earn/gifts/send,app.routes_earn.send_gift,pending-app-screen
+POST,/earn/memberships/join,app.routes_earn.join,pending-app-screen
+GET,/geo/states,app.geo_india.states,pending-app-screen
+GET,/geo/states/{code}/districts,app.geo_india.districts,pending-app-screen
+GET,/legal/versions,app.consents.get_versions,pending-app-screen
+POST,/loops/{loop_id}/clone,app.main.clone,pending-app-screen
+POST,/loops/{loop_id}/invite,app.main.invite,pending-app-screen
+POST,/loops/{loop_id}/publish,app.main.publish,pending-app-screen
+POST,/loops/{loop_id}/reactions,app.main.react,pending-app-screen
+POST,/loops/{loop_id}/withdraw,app.main.withdraw,pending-app-screen
+GET,/me/accounts-for-email,app.routes_identity.accounts_for_email,pending-app-screen
+GET,/me/earn/members,app.routes_earn.my_members,pending-app-screen
+GET,/me/earn/tiers,app.routes_earn.my_tiers,pending-app-screen
+POST,/me/earn/tiers,app.routes_earn.create_tier,pending-app-screen
+PUT,/me/earn/tiers/{tid},app.routes_earn.edit_tier,pending-app-screen
+GET,/me/entitlements,app.routes_subs.my_entitlements,pending-app-screen
+GET,/me/gifts,app.routes_earn.my_gifts,pending-app-screen
+GET,/me/memberships,app.routes_earn.my_memberships,pending-app-screen
+POST,/me/memberships/{mid}/cancel,app.routes_earn.cancel_membership,pending-app-screen
+GET,/me/subscription,app.routes_subs.my_subscription,pending-app-screen
+POST,/me/subscription/cancel,app.routes_subs.cancel,pending-app-screen
+POST,/me/subscription/change,app.routes_subs.change_plan,pending-app-screen
+POST,/me/subscription/renew,app.routes_subs.renew,pending-app-screen
+POST,/me/subscription/resume,app.routes_subs.resume,pending-app-screen
+GET,/me/tips,app.routes_earn.my_tips,pending-app-screen
+POST,/measure/conversions,app.routes_ad_measure.conversions,pending-app-screen
+GET,/measure/px.gif,app.routes_ad_measure.pixel,pending-app-screen
+POST,/messages/{mid}/pin,app.routes_chat.pin,pending-app-screen
+POST,/messages/{mid}/react,app.routes_chat.react,pending-app-screen
+POST,/messages/{mid}/star,app.routes_chat.star,pending-app-screen
+POST,/messages/{mid}/vote,app.routes_chat.vote,pending-app-screen
+GET,/pages/{slug}/versions,app.routes_pages.page_versions,pending-app-screen
+POST,/posts/{pid}/not-interested,app.routes_ranking.not_interested,pending-app-screen
+POST,/posts/{pid}/pin,app.routes_micro.pin,pending-app-screen
+POST,/posts/{pid}/react,app.main.react_post,pending-app-screen
+GET,/posts/{pid}/render,app.routes_render.render_state,pending-app-screen
+POST,/posts/{pid}/view,app.routes_signals.view_one,pending-app-screen
+POST,/posts/{pid}/vote,app.routes_micro.vote,pending-app-screen
+GET,/posts/{pid}/why,app.routes_ranking.why,pending-app-screen
+GET,/redoc,fastapi.applications.redoc_html,pending-app-screen
+GET,/sandbox/pay/{oid},app.sandbox.checkout,pending-app-screen
+POST,/sandbox/pay/{oid},app.sandbox.complete,pending-app-screen
+POST,/sparks/{sid}/vote,app.main.vote,pending-app-screen
+POST,/towns/{tid}/members/{uid}/ban,app.routes_social2.ban,pending-app-screen
+POST,/towns/{tid}/members/{uid}/kick,app.routes_social2.kick,pending-app-screen
+PUT,/uploads/{sid}/chunk,app.routes_uploads.chunk,pending-app-screen
+GET,/users/{uid}/pinned,app.routes_micro.pinned,pending-app-screen
+GET,/_site,app.public_site.home,server-only
+GET,/_site/,app.public_site.home,server-only
+GET,/_site/.well-known/assetlinks.json,app.public_site.assetlinks,server-only
+GET,/_site/@{handle},app.public_site.profile,server-only
+GET,/_site/about,app.public_site.about,server-only
+GET,/_site/blog,app.public_site.blog_list,server-only
+GET,/_site/blog/{slug},app.public_site.blog_one,server-only
+GET,/_site/delete-account,app.public_site.delete_account,server-only
+GET,/_site/features,app.public_site.features,server-only
+GET,/_site/glow,app.public_site.glow,server-only
+GET,/_site/help,app.public_site.help_list,server-only
+GET,/_site/help/{slug},app.public_site.help_one,server-only
+GET,/_site/hush,app.public_site.hush,server-only
+GET,/_site/legal/{slug},app.public_site.legal,server-only
+GET,/_site/llms.txt,app.public_site.llms,server-only
+GET,/_site/manifest.webmanifest,app.public_site.manifest,server-only
+GET,/_site/og.png,app.public_site.og,server-only
+GET,/_site/p/{pid},app.public_site.post,server-only
+GET,/_site/robots.txt,app.public_site.robots,server-only
+GET,/_site/safety,app.public_site.safety,server-only
+GET,/_site/search,app.public_site.search,server-only
+GET,/_site/sitemap.xml,app.public_site.sitemap,server-only
+GET,/admin/ops/alert-sink,app.alert_sink.get_sink,server-only
+PUT,/admin/ops/alert-sink,app.alert_sink.put_sink,server-only
+POST,/admin/ops/alert-sink/test,app.alert_sink.test_sink,server-only
+GET,/health/live,app.main.health,server-only
+GET,/health/ready,app.main.health_ready,server-only
+GET,/metrics,app.alert_sink.metrics,server-only
+GET,/openapi.json,fastapi.applications.openapi,server-only
+POST,/webhooks/cashfree,app.routes_money.wh_cashfree,server-only
+POST,/webhooks/cashfree-payouts,app.payouts.wh_cashfree_payouts,server-only
+POST,/webhooks/razorpay,app.routes_money.wh_razorpay,server-only
+POST,/webhooks/razorpayx,app.payouts.wh_razorpayx,server-only
+WS,/ws,app.realtime.ws_endpoint,server-only
+GET,/addons/b10/cards,app.addons.routes_addons_b10.cards_home,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b10/cards/friends,app.addons.routes_addons_b10.cards_friends,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b10/cards/shelf/{uid},app.addons.routes_addons_b10.card_shelf_view,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b10/countdowns,app.addons.routes_addons_b10.cd_home,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b10/nod,app.addons.routes_addons_b10.nod_get,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b10/polls,app.addons.routes_addons_b10.poll_home,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b10/polls/u/{uid},app.addons.routes_addons_b10.poll_board,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b10/relays,app.addons.routes_addons_b10.relay_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b10/relays/{rid},app.addons.routes_addons_b10.relay_get,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b10/sunrise,app.addons.routes_addons_b10.sunrise_mine,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b10/sunrise/following,app.addons.routes_addons_b10.sunrise_following,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b11/bucket,app.addons.routes_addons_b11.bucket_mine,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b11/bucket/friends,app.addons.routes_addons_b11.bucket_friends,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b11/bucket/user/{uid},app.addons.routes_addons_b11.bucket_of,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b11/pins,app.addons.routes_addons_b11.pin_feed,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b11/pins/saved,app.addons.routes_addons_b11.pin_saved,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b11/pins/top,app.addons.routes_addons_b11.pin_top,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b11/shoutouts,app.addons.routes_addons_b11.so_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b11/shoutouts/matches,app.addons.routes_addons_b11.so_matches,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b11/swap,app.addons.routes_addons_b11.swap_get,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b11/throwback,app.addons.routes_addons_b11.throwback_now,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b11/throwback-posts,app.addons.routes_addons_b11.throwback_my_posts,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b11/throwback/{prid},app.addons.routes_addons_b11.throwback_get,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b11/truths,app.addons.routes_addons_b11.game_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b11/truths/{gid},app.addons.routes_addons_b11.game_get,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b12/deals,app.addons.routes_addons_b12.deal_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b12/doodles,app.addons.routes_addons_b12.doodle_day,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b12/fits,app.addons.routes_addons_b12.fit_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b12/fits/{fid},app.addons.routes_addons_b12.fit_get,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b12/milestones,app.addons.routes_addons_b12.ms_feed,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b12/milestones/{mid},app.addons.routes_addons_b12.ms_get,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b12/notes,app.addons.routes_addons_b12.note_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b12/notes/{nid_},app.addons.routes_addons_b12.note_get,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b12/pets,app.addons.routes_addons_b12.pet_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b12/pets/{pid},app.addons.routes_addons_b12.pet_get,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b13/guides,app.addons.routes_addons_b13.guide_list,"used-by-screen (dynamic call, missed by generator)"
+POST,/addons/b13/guides,app.addons.routes_addons_b13.guide_create,"used-by-screen (dynamic call, missed by generator)"
+PUT,/addons/b13/guides/{gid},app.addons.routes_addons_b13.guide_update,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b13/lang,app.addons.routes_addons_b13.lang_home,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b13/lang/matches,app.addons.routes_addons_b13.lang_matches,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b13/needs,app.addons.routes_addons_b13.need_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b13/needs/{vid},app.addons.routes_addons_b13.need_get,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b13/questions,app.addons.routes_addons_b13.q_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b13/questions/leaders,app.addons.routes_addons_b13.q_leaders,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b13/questions/{qid},app.addons.routes_addons_b13.q_get,"used-by-screen (dynamic call, missed by generator)"
+POST,/addons/b14/convs/{cid}/shop/clear,app.addons.routes_addons_b14.shop_clear,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b14/night-owl,app.addons.routes_addons_b14.owl_get,"used-by-screen (dynamic call, missed by generator)"
+PUT,/addons/b14/night-owl,app.addons.routes_addons_b14.owl_set,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/b14/night-owl,app.addons.routes_addons_b14.owl_remove,"used-by-screen (dynamic call, missed by generator)"
+PATCH,/addons/b14/shop/{sid},app.addons.routes_addons_b14.shop_patch,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/b14/shop/{sid},app.addons.routes_addons_b14.shop_delete,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b14/streaks,app.addons.routes_addons_b14.streaks_all,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b15/cards,app.addons.routes_addons_b15.cards_mine,"used-by-screen (dynamic call, missed by generator)"
+POST,/addons/b15/cards,app.addons.routes_addons_b15.card_create,"used-by-screen (dynamic call, missed by generator)"
+PATCH,/addons/b15/cards/{card_id},app.addons.routes_addons_b15.card_edit,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/b15/cards/{card_id},app.addons.routes_addons_b15.card_delete,"used-by-screen (dynamic call, missed by generator)"
+POST,/addons/b15/convs/{cid}/rules/ack,app.addons.routes_addons_b15.rules_ack,"used-by-screen (dynamic call, missed by generator)"
+POST,/addons/b15/convs/{cid}/rules/keepers,app.addons.routes_addons_b15.rules_keeper,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/b15/countdowns/{cd_id},app.addons.routes_addons_b15.cd_delete,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/b15/place-notes/{note_id},app.addons.routes_addons_b15.place_end,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b15/wake,app.addons.routes_addons_b15.wake_list,"used-by-screen (dynamic call, missed by generator)"
+POST,/addons/b15/wake,app.addons.routes_addons_b15.wake_create,"used-by-screen (dynamic call, missed by generator)"
+POST,/addons/b16/convs/{cid}/workouts/nudge,app.addons.routes_addons_b16.workout_nudge,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/b16/lost/{lid},app.addons.routes_addons_b16.lost_delete,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b16/packing/templates,app.addons.routes_addons_b16.kit_list,"used-by-screen (dynamic call, missed by generator)"
+POST,/addons/b16/packing/templates,app.addons.routes_addons_b16.kit_create,"used-by-screen (dynamic call, missed by generator)"
+PUT,/addons/b16/packing/templates/{tid},app.addons.routes_addons_b16.kit_update,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/b16/packing/templates/{tid},app.addons.routes_addons_b16.kit_delete,"used-by-screen (dynamic call, missed by generator)"
+PATCH,/addons/b16/packing/{pid},app.addons.routes_addons_b16.pack_update,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/b16/packing/{pid},app.addons.routes_addons_b16.pack_delete,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/b16/recipes/{rid},app.addons.routes_addons_b16.swap_delete,"used-by-screen (dynamic call, missed by generator)"
+POST,/addons/b16/recipes/{rid}/save,app.addons.routes_addons_b16.swap_save,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/b16/workouts/{wid},app.addons.routes_addons_b16.workout_delete,"used-by-screen (dynamic call, missed by generator)"
+PUT,/addons/b17/convs/{cid}/anniversary/mute,app.addons.routes_addons_b17.anniv_mute,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/b17/plan-polls/{pid},app.addons.routes_addons_b17.poll_delete,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b17/silent,app.addons.routes_addons_b17.silent_home,"used-by-screen (dynamic call, missed by generator)"
+POST,/addons/b17/silent,app.addons.routes_addons_b17.silent_ask,"used-by-screen (dynamic call, missed by generator)"
+PUT,/addons/b17/silent/helpers,app.addons.routes_addons_b17.silent_helpers,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/b17/silent/{chk},app.addons.routes_addons_b17.silent_cancel,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b2/challenges,app.addons.routes_addons_b2.challenges_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b2/challenges/{cid},app.addons.routes_addons_b2.challenge_get,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b2/duels,app.addons.routes_addons_b2.duel_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b2/duels/{did},app.addons.routes_addons_b2.duel_get,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b2/garden,app.addons.routes_addons_b2.garden_get,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b2/gratitude,app.addons.routes_addons_b2.gratitude_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b2/gratitude/recap,app.addons.routes_addons_b2.gratitude_recap,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b2/spotlight,app.addons.routes_addons_b2.spotlight_wall,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b2/vibe-posts,app.addons.routes_addons_b2.vibe_posts,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b2/vibe/{pid},app.addons.routes_addons_b2.vibe_get,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b3/ask,app.addons.routes_addons_b3.ask_inbox,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b3/ask/box/{ref},app.addons.routes_addons_b3.ask_box,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b3/goals,app.addons.routes_addons_b3.goal_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b3/memories,app.addons.routes_addons_b3.memory_lane,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b3/pulse,app.addons.routes_addons_b3.pulse_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b3/pulse/areas,app.addons.routes_addons_b3.pulse_areas,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b3/skills,app.addons.routes_addons_b3.skill_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b3/swaps,app.addons.routes_addons_b3.swap_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b3/wishes,app.addons.routes_addons_b3.wish_mine,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b3/wishes/of/{ref},app.addons.routes_addons_b3.wish_friend,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b4/books,app.addons.routes_addons_b4.book_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b4/books/feed,app.addons.routes_addons_b4.book_feed,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b4/gems,app.addons.routes_addons_b4.gem_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b4/meetups,app.addons.routes_addons_b4.meetup_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b4/meetups/{mid},app.addons.routes_addons_b4.meetup_get,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b4/mentors,app.addons.routes_addons_b4.mentor_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b4/photo-prompt,app.addons.routes_addons_b4.photo_get,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b4/recipes/{rid},app.addons.routes_addons_b4.recipe_get,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b5/canvas,app.addons.routes_addons_b5.canvas_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b5/canvas/{cid},app.addons.routes_addons_b5.canvas_one,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/b5/canvas/{cid},app.addons.routes_addons_b5.canvas_delete,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b5/missions,app.addons.routes_addons_b5.mission_home,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b5/moodboards,app.addons.routes_addons_b5.mood_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b5/moodboards/{bid},app.addons.routes_addons_b5.mood_one,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b5/office,app.addons.routes_addons_b5.office_mine,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b5/polls,app.addons.routes_addons_b5.poll_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b5/polls/{pid},app.addons.routes_addons_b5.poll_one,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b5/thanks,app.addons.routes_addons_b5.thanks_home,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/b5/thanks/{tid},app.addons.routes_addons_b5.thanks_delete,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/b6/plans/{pid},app.addons.routes_addons_b6.plan_delete,"used-by-screen (dynamic call, missed by generator)"
+POST,/addons/b6/rides/{rid},app.addons.routes_addons_b6.ride_act,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/b7/chores/{xid},app.addons.routes_addons_b7.chore_delete,"used-by-screen (dynamic call, missed by generator)"
+POST,/addons/b7/habits,app.addons.routes_addons_b7.habit_create,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b7/habits,app.addons.routes_addons_b7.habit_list,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/b7/habits/{hid},app.addons.routes_addons_b7.habit_delete,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/b7/lends/{lid},app.addons.routes_addons_b7.lend_delete,"used-by-screen (dynamic call, missed by generator)"
+POST,/addons/b7/santa/{sid},app.addons.routes_addons_b7.santa_act,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/b7/santa/{sid},app.addons.routes_addons_b7.santa_delete,"used-by-screen (dynamic call, missed by generator)"
+PATCH,/addons/b7/trips/{tid},app.addons.routes_addons_b7.trip_update,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/b7/trips/{tid},app.addons.routes_addons_b7.trip_delete,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/b7/watch/{wid},app.addons.routes_addons_b7.watch_delete,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b8/away/{uid},app.addons.routes_addons_b8.away_for,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b8/emergency,app.addons.routes_addons_b8.card_mine,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b8/kindness,app.addons.routes_addons_b8.kind_overview,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/b8/reminders,app.addons.routes_addons_b8.rem_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/capsules,app.routes_addons.capsule_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/capsules/{cid},app.routes_addons.capsule_get,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/kudos,app.routes_addons.kudos_board,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/pacts/{pid},app.routes_addons.pact_delete,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/safe-arrival,app.routes_addons.safe_get,"used-by-screen (dynamic call, missed by generator)"
+GET,/addons/spark,app.routes_addons.spark_today,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/addons/tabs/{tid},app.routes_addons.tab_delete,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons,app.routes_addons.admin_addons,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b10,app.addons.routes_addons_b10.admin_b10,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b10/cards/{cid},app.addons.routes_addons_b10.admin_card_delete,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b10/countdowns/{cid},app.addons.routes_addons_b10.admin_cd_delete,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b10/polls,app.addons.routes_addons_b10.admin_polls,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b10/polls/{qid},app.addons.routes_addons_b10.admin_poll_delete,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b10/relays,app.addons.routes_addons_b10.admin_relays,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b10/relays/{rid},app.addons.routes_addons_b10.admin_relay_delete,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b10/sunrise/{sid},app.addons.routes_addons_b10.admin_sunrise_delete,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b11,app.addons.routes_addons_b11.admin_b11,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b11/bucket/{iid},app.addons.routes_addons_b11.admin_bucket_delete,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b11/pins/{pid},app.addons.routes_addons_b11.admin_pin_delete,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b11/swap,app.addons.routes_addons_b11.admin_swap_status,"used-by-screen (dynamic call, missed by generator)"
+POST,/admin/addons/b11/throwback,app.addons.routes_addons_b11.admin_throwback_unlock,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b11/throwback,app.addons.routes_addons_b11.admin_throwback_list,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b11/throwback/entries/{eid},app.addons.routes_addons_b11.admin_throwback_entry_delete,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b11/throwback/{prid},app.addons.routes_addons_b11.admin_throwback_delete,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b11/truths/{gid},app.addons.routes_addons_b11.admin_game_delete,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b12,app.addons.routes_addons_b12.admin_b12,"used-by-screen (dynamic call, missed by generator)"
+POST,/admin/addons/b12/deals/{did},app.addons.routes_addons_b12.admin_deal_mod,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b12/{kind}/{oid},app.addons.routes_addons_b12.admin_remove,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b13,app.addons.routes_addons_b13.admin_b13,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b13/answers/{aid},app.addons.routes_addons_b13.admin_a_delete,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b13/guides,app.addons.routes_addons_b13.admin_guides,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b13/guides/{gid},app.addons.routes_addons_b13.admin_guide_delete,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b13/lang,app.addons.routes_addons_b13.admin_lang,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b13/lang/{uid},app.addons.routes_addons_b13.admin_lang_delete,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b13/needs,app.addons.routes_addons_b13.admin_needs,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b13/needs/{vid},app.addons.routes_addons_b13.admin_need_delete,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b13/questions,app.addons.routes_addons_b13.admin_q_list,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b13/questions/{qid},app.addons.routes_addons_b13.admin_q_delete,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b14,app.addons.routes_addons_b14.admin_b14,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b15,app.addons.routes_addons_b15.admin_b15,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b15/cards,app.addons.routes_addons_b15.admin_cards,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b15/cards/{card_id},app.addons.routes_addons_b15.admin_card_remove,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b15/countdowns/{cd_id},app.addons.routes_addons_b15.admin_cd_remove,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b15/place-notes/{note_id},app.addons.routes_addons_b15.admin_place_remove,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b16,app.addons.routes_addons_b16.admin_b16,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b16/lost/{lid},app.addons.routes_addons_b16.admin_lost_remove,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b16/recipes/{rid},app.addons.routes_addons_b16.admin_recipe_remove,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b17,app.addons.routes_addons_b17.admin_b17,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b2,app.addons.routes_addons_b2.admin_b2,"used-by-screen (dynamic call, missed by generator)"
+POST,/admin/addons/b2/challenges,app.addons.routes_addons_b2.admin_challenge_create,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b2/challenges,app.addons.routes_addons_b2.admin_challenges,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b2/challenges/entries/{eid},app.addons.routes_addons_b2.admin_entry_delete,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b2/challenges/{cid},app.addons.routes_addons_b2.admin_challenge_delete,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b2/duels/{did},app.addons.routes_addons_b2.admin_duel_delete,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b2/spotlight,app.addons.routes_addons_b2.admin_spot_list,"used-by-screen (dynamic call, missed by generator)"
+POST,/admin/addons/b2/spotlight,app.addons.routes_addons_b2.admin_spot_add,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b2/spotlight/{sid},app.addons.routes_addons_b2.admin_spot_remove,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b3,app.addons.routes_addons_b3.admin_summary,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b3/ask,app.addons.routes_addons_b3.admin_ask,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b3/ask/{qid},app.addons.routes_addons_b3.admin_ask_remove,"used-by-screen (dynamic call, missed by generator)"
+POST,/admin/addons/b3/pulse/{pid},app.addons.routes_addons_b3.admin_pulse_mod,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b4,app.addons.routes_addons_b4.admin_overview,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b4/gems/{gid},app.addons.routes_addons_b4.admin_gem_remove,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b4/photo-prompt,app.addons.routes_addons_b4.admin_photo_list,"used-by-screen (dynamic call, missed by generator)"
+PUT,/admin/addons/b4/photo-prompt,app.addons.routes_addons_b4.admin_photo_set,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b4/photo-prompt/entries/{eid},app.addons.routes_addons_b4.admin_photo_remove,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b5,app.addons.routes_addons_b5.admin_b5,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b5/thanks,app.addons.routes_addons_b5.admin_thanks,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b5/{kind}/{xid},app.addons.routes_addons_b5.admin_remove,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b6,app.addons.routes_addons_b6.admin_b6,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b7,app.addons.routes_addons_b7.admin_b7,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b7/santa/{sid},app.addons.routes_addons_b7.admin_santa_remove,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b7/trips/{tid},app.addons.routes_addons_b7.admin_trip_remove,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b8,app.addons.routes_addons_b8.admin_b8,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b8/jar/{jid},app.addons.routes_addons_b8.admin_jar_remove,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b8/kindness/{kid},app.addons.routes_addons_b8.admin_kind_remove,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b9,app.addons.routes_addons_b9.admin_b9,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/addons/b9/confessions,app.addons.routes_addons_b9.admin_confessions,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/admin/addons/b9/confessions/{fid},app.addons.routes_addons_b9.admin_conf_remove,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/ads/creatives,app.routes_ad_creatives.review_queue,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/advertisers,app.routes_advertisers.list_advertisers,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/books/settlement,app.routes_books.settlement,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/books/statements/{cid},app.routes_books.creator_statement,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/calls/group,app.group_calls.admin_group_calls,"used-by-screen (dynamic call, missed by generator)"
+POST,/admin/demo/clear,app.demo_seed.clear,"used-by-screen (dynamic call, missed by generator)"
+POST,/admin/finance/settlements,app.routes_finance_dash.record_settlement,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/guardian-consent,app.routes_trust.admin_guardian_list,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/kv/{ns},app.main.kv_get,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/pages/{slug},app.routes_pages.admin_page,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/render,app.routes_render.admin_queue,"used-by-screen (dynamic call, missed by generator)"
+POST,/admin/retention/dry-run,app.main.retention_dry_run,"used-by-screen (dynamic call, missed by generator)"
+POST,/admin/retention/run,app.routes_retention.run,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/rights/assets,app.rights.list_assets,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/rights/assets/{aid},app.rights.get_asset,"used-by-screen (dynamic call, missed by generator)"
+PUT,/admin/rights/assets/{aid},app.rights.edit_asset,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/rights/declarations,app.rights_uploads.queue,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/search,app.main.admin_search,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/theme/presets,app.routes_config.theme_presets,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/users/{uid},app.routes_profile.admin_user_detail,"used-by-screen (dynamic call, missed by generator)"
+GET,/admin/zones,app.routes_config.get_zones,"used-by-screen (dynamic call, missed by generator)"
+GET,/app-config,app.routes_config.app_config,"used-by-screen (dynamic call, missed by generator)"
+POST,/approvals,app.main.approval,"used-by-screen (dynamic call, missed by generator)"
+POST,/auth/signup,app.main.signup,"used-by-screen (dynamic call, missed by generator)"
+GET,/brands/{bid},app.brands.public_card,"used-by-screen (dynamic call, missed by generator)"
+GET,/business/account,app.routes_advertisers.get_account,"used-by-screen (dynamic call, missed by generator)"
+GET,/business/billing,app.routes_ad_billing.get_billing,"used-by-screen (dynamic call, missed by generator)"
+GET,/business/campaigns,app.routes_advertisers.my_campaigns,"used-by-screen (dynamic call, missed by generator)"
+PUT,/business/campaigns/{cid},app.routes_advertisers.edit_campaign,"used-by-screen (dynamic call, missed by generator)"
+GET,/business/invoices,app.routes_ad_billing.my_invoices,"used-by-screen (dynamic call, missed by generator)"
+GET,/business/leads,app.routes_ad_creatives.my_leads,"used-by-screen (dynamic call, missed by generator)"
+PATCH,/channels/{cid},app.routes_channels.edit_channel,"used-by-screen (dynamic call, missed by generator)"
+PATCH,/chats/{cid},app.main.chat_state,"used-by-screen (dynamic call, missed by generator)"
+POST,/client-errors,app.observability.client_error,"used-by-screen (dynamic call, missed by generator)"
+GET,/feed,app.routes_feed.feed,"used-by-screen (dynamic call, missed by generator)"
+GET,/feed/v2,app.routes_ranking.feed_v2,"used-by-screen (dynamic call, missed by generator)"
+PATCH,/insights/{iid},app.main.patch_insight,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/keys/{device_id},app.routes_v6.del_key,"used-by-screen (dynamic call, missed by generator)"
+GET,/lifereel/{sid},app.routes_lifereel.view,"used-by-screen (dynamic call, missed by generator)"
+POST,/loops,app.main.create_loop,"used-by-screen (dynamic call, missed by generator)"
+GET,/loops/{loop_id},app.main.get_loop,"used-by-screen (dynamic call, missed by generator)"
+PATCH,/loops/{loop_id},app.main.patch_loop,"used-by-screen (dynamic call, missed by generator)"
+GET,/me/2fa,app.routes_security.mfa_status,"used-by-screen (dynamic call, missed by generator)"
+GET,/me/copyright,app.routes_copyright.my_notices,"used-by-screen (dynamic call, missed by generator)"
+GET,/me/creator/analytics,app.routes_insights.creator_analytics,"used-by-screen (dynamic call, missed by generator)"
+GET,/me/highlights,app.routes_highlights.my_highlights,"used-by-screen (dynamic call, missed by generator)"
+GET,/me/interests,app.routes_onboarding.get_interests,"used-by-screen (dynamic call, missed by generator)"
+GET,/me/lifereel,app.routes_lifereel.mine,"used-by-screen (dynamic call, missed by generator)"
+GET,/me/lifereel.pdf,app.routes_lifereel.mine_pdf,"used-by-screen (dynamic call, missed by generator)"
+GET,/me/lifereel/shares,app.routes_lifereel.my_shares,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/me/lifereel/shares/{sid},app.routes_lifereel.unshare,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/me/mood,app.routes_profile.clear_mood,"used-by-screen (dynamic call, missed by generator)"
+GET,/me/not-interested,app.routes_ranking.list_not_interested,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/me/not-interested/{reason}/{target},app.routes_ranking.undo_not_interested,"used-by-screen (dynamic call, missed by generator)"
+GET,/me/privacy/dashboard,app.routes_insights.privacy_dashboard,"used-by-screen (dynamic call, missed by generator)"
+GET,/me/security-events,app.routes_security.my_events,"used-by-screen (dynamic call, missed by generator)"
+GET,/me/sessions,app.routes_security.my_sessions,"used-by-screen (dynamic call, missed by generator)"
+GET,/me/standing,app.routes_trust.my_standing,"used-by-screen (dynamic call, missed by generator)"
+GET,/me/wellbeing,app.routes_wellbeing.get_prefs,"used-by-screen (dynamic call, missed by generator)"
+GET,/me/wellbeing/status,app.routes_wellbeing.status,"used-by-screen (dynamic call, missed by generator)"
+POST,/media,app.routes_media.upload,"used-by-screen (dynamic call, missed by generator)"
+GET,/media/{name},app.routes_media.serve,"used-by-screen (dynamic call, missed by generator)"
+POST,/money/subscribe,app.routes_money.subscribe,"used-by-screen (dynamic call, missed by generator)"
+POST,/money/tips,app.routes_money.tip,"used-by-screen (dynamic call, missed by generator)"
+GET,/moods/rings,app.routes_social2.mood_rings,"used-by-screen (dynamic call, missed by generator)"
+POST,/notices/read,app.main.read_notices,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/orbit/shares,app.routes_orbit.stop_all,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/orbit/shares/{sid},app.routes_orbit.stop_one,"used-by-screen (dynamic call, missed by generator)"
+POST,/payouts,app.main.request_payout,"used-by-screen (dynamic call, missed by generator)"
+GET,/places/preview,app.routes_places.preview,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/posts/{pid},app.main.delete_post,"used-by-screen (dynamic call, missed by generator)"
+POST,/privacy/{kind},app.main.privacy_request,"used-by-screen (dynamic call, missed by generator)"
+DELETE,/push/token,app.push.del_token,"used-by-screen (dynamic call, missed by generator)"
+PUT,/settings,app.main.put_settings,"used-by-screen (dynamic call, missed by generator)"
+PUT,/social-prefs,app.main.put_social,"used-by-screen (dynamic call, missed by generator)"
+GET,/sounds/{sid},app.routes_sounds.get_sound,"used-by-screen (dynamic call, missed by generator)"
+POST,/store/orders,app.routes_store.store_order,"used-by-screen (dynamic call, missed by generator)"
+PATCH,/store/products/{pid},app.routes_store.patch_product,"used-by-screen (dynamic call, missed by generator)"
