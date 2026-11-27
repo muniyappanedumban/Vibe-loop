@@ -98,6 +98,16 @@ NAV_STYLES = {"social": {"pill", "dock"}, "chat": {"dock", "pill"}}
 THEME_ENUMS = {"radius": {"sharp", "soft", "round"}, "density": {"compact", "comfy"}}
 COLOR_KEYS = {"social": ["primary", "secondary", "tertiary", "accent", "bg", "surface", "ink"], "chat": ["primary", "secondary", "accent", "bg", "surface", "ink"]}
 HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+# EM-04 design tokens (all optional; the app keeps its built-in values when a token is absent)
+EXTRA_COLORS = ("border", "button", "buttonInk", "card")
+NUM_TOKENS = {"type": {"scale": (0.85, 1.3), "bodySize": (12, 20), "headingWeight": (500, 900), "bodyWeight": (300, 600)},
+              "sizes": {"icon": (16, 32), "cardRadius": (0, 32), "buttonRadius": (0, 32), "spacing": (2, 16), "screenPadding": (8, 32)},
+              "motion": {"durationMs": (0, 600)}}
+VARIANTS = {"header": {"plain", "large", "centered"}, "footer": {"none", "minimal", "links"}, "tab": {"dock", "pill", "underline"},
+            "profile": {"grid", "list", "cover"}, "bubble": {"round", "square", "tail"}, "reelOverlay": {"minimal", "full"},
+            "storyRing": {"gradient", "solid", "dashed"}, "notification": {"banner", "toast", "card"}}
+TRANSITIONS = {"none", "fade", "slide", "scale"}
+MEDIA_URL_RE = re.compile(r"^(/media/[\w.-]+|https://\S{1,290})$")
 
 def _lum(h):
     c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
@@ -133,12 +143,45 @@ def validate_theme(theme) -> str | None:
                 if v not in NAV_STYLES[m]: return f"theme.{m}.navStyle must be one of {'|'.join(sorted(NAV_STYLES[m]))}"
             elif k in THEME_ENUMS:
                 if v not in THEME_ENUMS[k]: return f"theme.{m}.{k} must be one of {'|'.join(sorted(THEME_ENUMS[k]))}"
+            elif k in EXTRA_COLORS:
+                if not isinstance(v, str) or not HEX_RE.match(v): return f"theme.{m}.{k} must be a #RRGGBB color (got {v!r})"
+            elif k == "gradient":
+                if not isinstance(v, list) or not 2 <= len(v) <= 4 or any(not isinstance(x, str) or not HEX_RE.match(x) for x in v): return f"theme.{m}.gradient: 2–4 #RRGGBB colors"
+            elif k in NUM_TOKENS:
+                if not isinstance(v, dict): return f"theme.{m}.{k} must be an object"
+                for t2, x in v.items():
+                    if k == "motion" and t2 == "enabled":
+                        if not isinstance(x, bool): return f"theme.{m}.motion.enabled is true/false"
+                    elif k == "motion" and t2 == "transition":
+                        if x not in TRANSITIONS: return f"theme.{m}.motion.transition is one of {'|'.join(sorted(TRANSITIONS))}"
+                    elif t2 not in NUM_TOKENS[k]: return f"Unknown theme key: {m}.{k}.{t2}"
+                    else:
+                        lo, hi = NUM_TOKENS[k][t2]
+                        if isinstance(x, bool) or not isinstance(x, (int, float)) or not lo <= x <= hi: return f"theme.{m}.{k}.{t2} must be {lo}–{hi}"
+            elif k == "variants":
+                if not isinstance(v, dict) or any(t2 not in VARIANTS or x not in VARIANTS[t2] for t2, x in v.items()):
+                    return "theme." + m + ".variants: " + "; ".join(f"{a}: {'|'.join(sorted(b))}" for a, b in VARIANTS.items())
+            elif k == "dark":
+                if not isinstance(v, dict) or set(v) - {"bg", "surface", "ink", "border", "card"} or any(not isinstance(x, str) or not HEX_RE.match(x) for x in v.values()):
+                    return f"theme.{m}.dark: bg, surface, ink, border, card as #RRGGBB"
+            elif k == "logo":
+                if not isinstance(v, str) or not MEDIA_URL_RE.match(v): return f"theme.{m}.logo is an uploaded /media file or https URL"
+            elif k == "splash":
+                if not isinstance(v, dict) or set(v) - {"text", "image", "bg"}: return f"theme.{m}.splash: text, image, bg"
+                if "text" in v and (not isinstance(v["text"], str) or len(v["text"]) > 60): return f"theme.{m}.splash.text ≤ 60 characters"
+                if "image" in v and (not isinstance(v["image"], str) or not MEDIA_URL_RE.match(v["image"])): return f"theme.{m}.splash.image is an uploaded /media file or https URL"
+                if "bg" in v and (not isinstance(v["bg"], str) or not HEX_RE.match(v["bg"])): return f"theme.{m}.splash.bg is #RRGGBB"
             else: return f"Unknown theme key: {m}.{k}"
     return None
 def check_contrast(theme) -> str | None:
     for m in ("social", "chat"):
         t = theme.get(m, {}); r = contrast(t["ink"], t["bg"])
         if r < 4.5: return f"theme.{m}: text contrast of ink {t['ink']} on bg {t['bg']} is {r:.2f}:1 — must be at least 4.5:1 (WCAG AA)"
+        if t.get("button") and t.get("buttonInk") and (r := contrast(t["buttonInk"], t["button"])) < 4.5:
+            return f"theme.{m}: button text {t['buttonInk']} on {t['button']} is {r:.2f}:1 — must be at least 4.5:1"
+        d = t.get("dark") or {}
+        if d.get("ink") and d.get("bg") and (r := contrast(d["ink"], d["bg"])) < 4.5:
+            return f"theme.{m}.dark: text {d['ink']} on {d['bg']} is {r:.2f}:1 — must be at least 4.5:1"
     return None
 DEFAULT_ZONES = {"IN-SOUTH": {"name": "India South", "countries": ["IN"], "states": ["TN", "KA", "KL", "AP", "TS"]},
                  "IN-NORTH": {"name": "India North", "countries": [], "states": ["DL", "UP", "PB", "HR", "RJ"]},
@@ -176,7 +219,22 @@ def languages(db: Session) -> dict:
     if v.get("available") == OLD_SEED_LANGS: return {**v, "available": DEFAULT_LANGS["available"]}
     return v
 
-def zone_for(country: str, zs: dict) -> str:
+ZONE_LEVELS = ("region", "zone", "city", "town", "local_area")
+
+def zone_for(country: str, zs: dict, state: str = "", district: str = "", pin: str = "") -> str:
+    """EM-11: the most specific zone wins — PIN, then district (STATE:slug or name), then state, then country, then "*".
+    Before this only the country was used, so a zone's states never applied to config."""
+    st, dist = (state or "").upper(), (district or "").lower()
+    if pin:
+        for k, z in zs.items():
+            if pin in (z.get("pins") or []): return k
+    if dist:
+        for k, z in zs.items():
+            if any(dist in (d.lower(), d.lower().split(":", 1)[-1]) or d.lower() == f"{st.lower()}:{dist}" for d in (z.get("districts") or [])): return k
+    if st:
+        for k, z in zs.items():
+            cs = z.get("countries") or []
+            if st in (z.get("states") or []) and (not cs or country in cs or "*" in cs): return k
     for k, z in zs.items():
         if country in z.get("countries", []): return k
     for k, z in zs.items():
@@ -188,10 +246,18 @@ def slab_for(followers: int, ss: list) -> str:
         if followers >= s.get("minFollowers", 0) and ("maxFollowers" not in s or followers <= s["maxFollowers"]): return s["key"]
     return ss[0]["key"] if ss else "starter"
 
-def resolve_with(ls: dict, country: str, zone: str, slab: str, lang: str, ver: int = 1, langs: dict | None = None) -> dict:
+def active_campaign(camps: list, zone: str, now: int | None = None) -> dict | None:
+    """EM-04-036 festival themes: the scheduled theme campaign live right now for this zone (first match in list order)."""
+    import time
+    now = now or int(time.time() * 1000)
+    return next((c for c in camps or [] if c.get("enabled", True) and c["startAt"] <= now < c["endAt"] and (not c.get("zones") or zone in c["zones"])), None)
+
+def resolve_with(ls: dict, country: str, zone: str, slab: str, lang: str, ver: int = 1, langs: dict | None = None, campaign: dict | None = None) -> dict:
     cfg = deep_merge(copy.deepcopy(BASE), copy.deepcopy(_expand(ls.get("base") or {})))  # never mutate the shared BASE
     for key in (f"country:{country}", f"zone:{zone}", f"slab:{slab}", f"lang:{lang}"):
         if key in ls and not (key.startswith("lang:") and "theme" in ls[key]): cfg = deep_merge(cfg, _expand(ls[key]))
+    if campaign:  # a live festival theme sits on top of the layers until its end time, then the normal theme returns
+        cfg["theme"] = deep_merge(cfg["theme"], expand_theme_layer(campaign["theme"])); cfg["themeCampaign"] = {"key": campaign["key"], "name": campaign.get("name"), "endAt": campaign["endAt"]}
     cfg["theme"]["hash"] = theme_hash(cfg["theme"])
     if langs: cfg["languages"] = {**cfg["languages"], "available": langs.get("available", cfg["languages"]["available"]), "default": langs.get("default", "en")}
     strings = cfg["languages"].setdefault("strings", {})
@@ -217,7 +283,10 @@ def followers(db: Session, uid: str) -> int:
 META_KEY = "cfg:meta"
 
 def _meta(db: Session) -> dict:
-    return {"layers": layers(db), "zones": zones(db), "slabs": slabs(db), "langs": languages(db), "ver": version(db)}
+    return {"layers": layers(db), "zones": zones(db), "slabs": slabs(db), "langs": languages(db), "ver": version(db),
+            "camps": (kv(db, "appcfg", "themeCampaigns") or {}).get("items", []),
+            "schedules": (kv(db, "appcfg", "featureSchedules") or {}).get("items", []),
+            }
 
 def invalidate(db: Session | None = None):
     """Drop the cached config inputs. Called by every config write (routes_config.bump). With a session, the session is marked
@@ -243,9 +312,12 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     country = (country or p.get("country") or "IN").upper()[:2]
     lang = (lang or p.get("lang") or m["langs"].get("default", "en")).lower()[:3]
     slab = slab or slab_for(followers(db, user.id) if user else 0, m["slabs"])
-    zone = zone_for(country, m["zones"])
-    return cache.get_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}", ttl,
-                            lambda: resolve_with(m["layers"], country, zone, slab, lang, m["ver"], m["langs"]))
+    zone = zone_for(country, m["zones"], (user.state if user else "") or "", str(p.get("district") or ""), str(p.get("pin") or ""))
+    camp = active_campaign(m.get("camps") or [], zone)
+    cfg = cache.get_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}", ttl,
+                           lambda: resolve_with(m["layers"], country, zone, slab, lang, m["ver"], m["langs"], camp))
+    from .feature_schedule import apply as _sched  # EM-02-031: time-boxed feature switches (overlay, never cached)
+    return _sched(cfg, m.get("schedules") or [], zone)
 
 def validate_layer(key: str, override, existing: dict) -> str | None:
     """Return an error message, or None if the layer is valid."""

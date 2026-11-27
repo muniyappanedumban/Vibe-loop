@@ -81,12 +81,49 @@ def preview(country: str = "IN", slab: str | None = None, lang: str = "en", a: M
 def theme_presets(a: M.User = Depends(STAFF)):
     return {m: [{"key": k, "default": k == R.THEME_DEFAULT[m], **v} for k, v in ps.items()] for m, ps in R.THEME_PRESETS.items()}
 
+from . import feature_schedule as _FS  # noqa: E402  EM-02-031 scheduled feature switches
+router.include_router(_FS.router)
+
+@router.get("/admin/theme/campaigns")
+def get_theme_campaigns(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    return (R.kv(db, "appcfg", "themeCampaigns") or {}).get("items", [])
+
+@router.put("/admin/theme/campaigns")
+def put_theme_campaigns(items: list = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """EM-04-036 festival themes: [{key, name, startAt, endAt, zones?, enabled?, theme}] — each theme is validated and its
+    contrast checked on top of every existing layer, exactly like a theme layer."""
+    import re as _re
+    if not isinstance(items, list) or len(items) > 30: raise HTTPException(400, "Up to 30 theme campaigns")
+    keys = set(); ex = R.layers(db)
+    for c in items:
+        if not isinstance(c, dict) or set(c) - {"key", "name", "startAt", "endAt", "zones", "enabled", "theme"}: raise HTTPException(400, "Fields: key, name, startAt, endAt, zones, enabled, theme")
+        if not _re.match(r"^[a-z0-9_-]{2,30}$", str(c.get("key", ""))) or c["key"] in keys: raise HTTPException(400, "Each campaign needs a unique key (a-z, 0-9, _ -)")
+        keys.add(c["key"])
+        if not isinstance(c.get("startAt"), int) or not isinstance(c.get("endAt"), int) or c["endAt"] <= c["startAt"]: raise HTTPException(400, f"{c['key']}: startAt < endAt (ms)")
+        if c["endAt"] - c["startAt"] > 60 * 86_400_000: raise HTTPException(400, f"{c['key']}: a festival theme runs at most 60 days")
+        if not isinstance(c.get("zones", []), list): raise HTTPException(400, f"{c['key']}: zones is a list")
+        if err := R.validate_theme_layer(f"zone:campaign-{c['key']}"[:35], {"theme": c.get("theme")}, ex): raise HTTPException(422, f"{c['key']}: {err}")
+    db.merge(M.KV(ns="appcfg", key="themeCampaigns", value={"items": items})); bump(db); audit(db, a.handle, "config.theme_campaigns", ",".join(keys)); db.commit()
+    return items
+
 @router.get("/admin/zones")
 def get_zones(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return R.zones(db)
 @router.put("/admin/zones")
 def put_zones(z: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    import re as _re
     for k, v in z.items():
         if not isinstance(v, dict) or not isinstance(v.get("countries", []), list) or len(k) > 30: raise HTTPException(400, f"Zone {k} is invalid")
+        # EM-11 hierarchy: level region|zone|city|town|local_area, parent zone, and states / districts / PIN codes it covers
+        if v.get("level", "region") not in R.ZONE_LEVELS: raise HTTPException(400, f"Zone {k}: level is one of {', '.join(R.ZONE_LEVELS)}")
+        if v.get("parent") and (v["parent"] not in z or v["parent"] == k): raise HTTPException(400, f"Zone {k}: parent must be another zone in this list")
+        for f in ("states", "districts", "pins"):
+            if not isinstance(v.get(f, []), list) or len(v.get(f, [])) > 5000: raise HTTPException(400, f"Zone {k}: {f} must be a list (≤ 5000)")
+        if any(not _re.match(r"^[1-9][0-9]{5}$", str(p)) for p in v.get("pins", [])): raise HTTPException(400, f"Zone {k}: PIN codes are 6 digits")
+    seen, cur = set(), None
+    for k in z:  # no parent loops
+        cur, seen = k, set()
+        while cur and cur not in seen: seen.add(cur); cur = z[cur].get("parent")
+        if cur: raise HTTPException(400, f"Zone {k}: parent chain loops")
     db.merge(M.KV(ns="appcfg", key="zones", value=z)); bump(db); audit(db, a.handle, "config.zones", ",".join(z)); db.commit(); return z
 
 @router.get("/admin/slabs")
