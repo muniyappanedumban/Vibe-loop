@@ -726,4 +726,5 @@ from . import routes_recovery; app.include_router(routes_recovery.router)  # ema
 from . import routes_channels; app.include_router(routes_channels.router)  # Hush broadcast channels (features.broadcastChannels)
 from . import routes_shoptags; app.include_router(routes_shoptags.router)  # shopping tags on Drops (features.shoppingTags)
 from . import routes_device_login; app.include_router(routes_device_login.router)  # sign in with a code / approval from a signed-in device
+from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped QR invite tokens (features.qrTokens)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
