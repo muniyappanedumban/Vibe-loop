@@ -12,11 +12,13 @@ export const usePresets = create<S>()(persist(set => ({
   remove: id => set(s => ({ presets: s.presets.filter(x => x.id !== id) })),
 }), { name: 'vibeloop-presets', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ presets: s.presets }) as any }));
 
-/** Admin-managed presets (contract pending with vibeloop3): read from /app-config `mediaPresets` when the server sends it,
- *  otherwise empty. Shape tolerated: [{ id, name, filter, light? }]; unknown filters are dropped by the editor's allow-list. */
+/** Admin-managed presets (vibeloop3 #140): GET /app-config → media.presets, already filtered server-side (enabled, zone,
+ *  teen) and sorted. We render kind "filter" only, use `lens` + params.light, and show the name in the app language. */
 import { useConfig } from './config';
-export const useAdminPresets = (): Preset[] => useConfig(s => {
-  const raw = (s.cfg as any).mediaPresets; if (!Array.isArray(raw)) return EMPTY;
-  return raw.filter((p: any) => p && typeof p.filter === 'string' && typeof p.name === 'string').slice(0, 24).map((p: any) => ({ id: `adm_${p.id ?? p.name}`, name: String(p.name).slice(0, 24), filter: p.filter, light: Math.max(-0.5, Math.min(0.5, Number(p.light) || 0)) }));
-});
 const EMPTY: Preset[] = [];
+export const useAdminPresets = (): Preset[] => {
+  const raw = useConfig(s => (s.cfg as any).media?.presets); const lang = useConfig(s => s.cfg.resolvedFor.lang);
+  if (!Array.isArray(raw)) return EMPTY;
+  return raw.filter((p: any) => p && (p.kind ?? 'filter') === 'filter' && typeof p.lens === 'string' && p.enabled !== false).slice(0, 60)
+    .map((p: any) => ({ id: `adm_${p.id}`, name: String(p.i18n?.[lang] || p.name || p.id).slice(0, 24), filter: p.lens, light: Math.max(-0.5, Math.min(0.5, Number(p.params?.light) || 0)) }));
+};
