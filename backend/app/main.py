@@ -129,6 +129,7 @@ for _r in (realtime, push, calls, routes_v6): app.include_router(_r.router)
 from . import routes_hush_settings; app.include_router(routes_hush_settings.router)  # Hush Control Room
 from . import captions; app.include_router(captions.router)  # #98 auto captions (whisper.cpp, self-hosted)
 from . import routes_onboarding; app.include_router(routes_onboarding.router)  # Onboarding v2: Vibe Quiz, interests, privacy presets, follow suggestions
+from . import routes_collab; app.include_router(routes_collab.router)  # EM-13-111 collab requests
 from . import routes_groups; app.include_router(routes_groups.router)  # HGV2-08 one group model: settings, roles, add/remove/leave, linked community
 from . import routes_chat2; app.include_router(routes_chat2.router)  # V7-CHAT: delete for me, per-chat media/files/links
 from . import routes_posts_edit; app.include_router(routes_posts_edit.router)  # V7: edit own posts (caption, media replace/reorder/delete)
@@ -464,6 +465,9 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
         data['poll'] = {"q": b.poll.q.strip(), "options": [{"text": o.strip(), "votes": 0} for o in b.poll.options], "voters": {}}
     if db.get(M.Post, data['id']): raise HTTPException(409, 'Post id exists')
     p = M.Post(author_id=u.id, **data); db.add(p); db.flush()
+    if b.collab:  # EM-13-111: the partner is asked first; the co-author label shows once they accept
+        from .routes_collab import ask
+        ask(db, p, u)
     from .routes_sounds import link_post_sound; link_post_sound(db, p, u, b.sound)  # sound="snd_…" → catalogue sound
     from . import render
     render.enqueue(db, p, u)  # video Drops: real trim/speed render + faststart + poster in the background

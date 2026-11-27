@@ -25,7 +25,8 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
             "bg": p.bg, "slides": p.slides, "at": p.at, "shares": p.shares, "views": p.views, "mine": p.author_id == me.id,
             "reactions": {**{k: counts.get(k, 0) for k in ["heart", "fire", "laugh", "touch", "clap", "boom"]}, **{k: n for k, n in counts.items() if k.startswith("m") and n >= 1}},
             "comments": [{"by": me_id(c.by, me), "text": c.text, **({"mediaUrl": c.media_url} if c.media_url else {}), **({"moji": c.moji} if c.moji is not None else {})} for c in cms],  # Rich Replies show in previews
-            "mediaUrl": p.media_url, "lens": p.lens, "lat": p.lat, "lng": p.lng, "tags": p.tags or [], "collab": p.collab, "sound": p.sound, "audience": p.audience,
+            "mediaUrl": p.media_url, "lens": p.lens, "lat": p.lat, "lng": p.lng, "tags": p.tags or [], "collab": p.collab if (pre.get("collab") or {}).get(p.id, "accepted") == "accepted" or p.author_id == me.id else None,
+            "collabStatus": (pre.get("collab") or {}).get(p.id, "accepted") if p.collab else None, "sound": p.sound, "audience": p.audience,
             "mediaKind": p.media_kind, "edit": p.edit, "canvas": p.canvas, "media": p.media or ([{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else []),
             "publishAt": p.publish_at, "scheduled": p.publish_at is not None, "pinned": bool(p.pinned_at), "commentCount": pre["ccount"].get(p.id, 0),
             "poll": ({"q": p.poll["q"], "options": [{"text": o["text"], "votes": o["votes"]} for o in p.poll["options"]], "myVote": (p.poll.get("voters") or {}).get(me.id)} if p.poll else None)}
@@ -43,6 +44,9 @@ def preload_posts(db: Session, posts: list) -> dict:
     for c in db.scalars(select(M.Comment).join(sub, sub.c.id == M.Comment.id).where(sub.c.rn <= POST_COMMENTS_INLINE).order_by(M.Comment.post_id, M.Comment.at, M.Comment.id)):
         out["comments"].setdefault(c.post_id, []).append(c)
     out["ccount"] = dict(db.execute(select(M.Comment.post_id, func.count()).where(*vis).group_by(M.Comment.post_id)).all())
+    # EM-13-111: collab tags need the partner's yes (KV "collab"/<post id>); posts from before this have no row = accepted
+    cids = [p.id for p in posts if p.collab]
+    out["collab"] = {r.key: (r.value or {}).get("status") for r in db.scalars(select(M.KV).where(M.KV.ns == "collab", M.KV.key.in_(cids)))} if cids else {}
     return out
 
 def posts_json(db: Session, posts: list, me: M.User) -> list[dict]:
