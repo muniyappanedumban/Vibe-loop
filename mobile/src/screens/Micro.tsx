@@ -1,4 +1,5 @@
 // Small Gen-Z features: Comments (paged, like, delete), Love Trail, Save Stack collections, Mood Drop, Share sheet.
+import { postLink } from '../lib/links';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Share, FlatList, Image } from 'react-native';
 import { pickMedia } from '../lib/media';
@@ -142,7 +143,7 @@ export function MoodDrop({ navigation }: any) {
 
 /** Share sheet: send in Hush (Post2Chat) or share a link outside the app. */
 export async function shareOutside(post: { id: string; text: string }) {
-  const url = `https://vibeloop.app/d/${post.id}`;
+  const url = postLink(post.id);
   await Share.share({ message: `${post.text.slice(0, 80)} — ${url}` }).catch(() => {});
   if (online()) call('POST', `/posts/${post.id}/share`, { to: 'external' }).catch(() => {});
 }

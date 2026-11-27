@@ -1,5 +1,6 @@
 // First-run: a branded loading screen, then 3 swipeable intro slides (Glow · Hush · A product of Dendo) → Sign in.
 import React, { useEffect, useRef, useState } from 'react';
+import { LENSES } from '../components/Lens';
 import { MadeBy, MADE_BY } from '../components/MadeBy';
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Animated, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -32,7 +33,7 @@ export function Splash() {
 }
 
 const SLIDES = [
-  { key: 'glow', tag: 'GLOW', title: 'Share your world.', accent: 'Let it glow.', body: 'Drops, Blinks and Flicks with 36 lenses, auto-edit and music — for your circle or the whole city.',
+  { key: 'glow', tag: 'GLOW', title: 'Share your world.', accent: 'Let it glow.', body: `Drops, Blinks and Flicks with ${LENSES.length} lenses, auto-edit and music — for your circle or the whole city.`,
     points: [['image', 'Photos & 1-minute videos'], ['spark', 'Lenses, captions & auto edit'], ['users', 'Follow creators, collab & vouch']] },
   { key: 'hush', tag: 'HUSH', title: 'Talk freely.', accent: 'Keep it hush.', body: 'Chats, voice notes, calls, Moods and Hoods — one @ID, no phone number needed.',
     points: [['chat', 'Live chat with blue ticks & typing'], ['mic', 'Voice & face calls, voice notes'], ['shield', '1:1 end-to-end encryption']] },
