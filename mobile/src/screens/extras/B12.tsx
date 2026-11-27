@@ -29,7 +29,7 @@ const Chips = ({ children }: { children: React.ReactNode }) => <View style={{ fl
 const Photo = ({ url, h = 220, label }: { url: string | null; h?: number; label: string }) => url
   ? <Image source={{ uri: mediaUri(url)! }} style={{ height: h, borderRadius: 14, backgroundColor: C.line }} resizeMode="cover" accessibilityLabel={label} /> : null;
 const Toggle = ({ on, label, onPress, a11y }: { on: boolean; label: string; onPress: () => void; a11y: string }) =>
-  <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={onPress}><Tag label={label} color={on ? C.violet : C.inkSoft} bg={on ? C.violetSoft : '#F1F1F4'} /></Pressable>;
+  <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={onPress}><Tag label={label} color={on ? C.violet : C.inkSoft} bg={on ? C.violetSoft : C.track} /></Pressable>;
 function useAct(show: (m: string, k?: 'ok' | 'err') => void, after: () => void) {
   const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<any>, ok?: string) => { if (busy) return; setBusy(true); try { await fn(); after(); if (ok) show(ok); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -102,12 +102,12 @@ export function StudyNotesExchange({ navigation }: any) {
   const [d, err, reload] = useLoad<{ items: Note[]; subjects: string[] }>(`/addons/b12/notes${qs ? '?' + qs : ''}`); const { busy, run } = useAct(show, reload);
   const [f, setF] = useState({ title: '', subject: '', text: '' });
   return <View style={{ flex: 1 }}><Screen>
-    <Header title="Study Notes" sub="Share notes with your followers — save and upvote the best" />
+    <Header title="Study Notes" sub="Share notes with your Fans — save and upvote the best" />
     <Card>
       <Field label="Title" value={f.title} onChangeText={v => setF({ ...f, title: v })} maxLength={100} placeholder="Photosynthesis in 5 lines" />
       <Field label="Subject" value={f.subject} onChangeText={v => setF({ ...f, subject: v })} maxLength={40} placeholder="Biology" />
       <Field label="Notes" value={f.text} onChangeText={v => setF({ ...f, text: v })} multiline maxLength={10000} placeholder="Write it the way you'd explain it to a friend" />
-      <Btn title={busy ? 'Sharing…' : 'Share with followers'} disabled={busy || !f.title.trim() || !f.subject.trim() || !f.text.trim()}
+      <Btn title={busy ? 'Sharing…' : 'Share with Fans'} disabled={busy || !f.title.trim() || !f.subject.trim() || !f.text.trim()}
         onPress={() => run(() => call('POST', '/addons/b12/notes', { title: f.title.trim(), subject: f.subject.trim(), text: f.text.trim() }).then(() => setF({ title: '', subject: f.subject, text: '' })), 'Notes shared')} />
     </Card>
     <Chips>
@@ -150,16 +150,16 @@ export function PetCorner({ navigation }: any) {
   const [f, setF] = useState({ name: '', species: 'dog', bio: '' }); const [photo, setPhoto] = useState<string | null>(null); const [adding, setAdding] = useState(false);
   const open = (p: Pet) => navigation.navigate('PetCornerPet', { id: p.id });
   return <View style={{ flex: 1 }}><Screen>
-    <Header title="Pet Corner" sub="Profiles for the pets you love — follow, like, crown Pet of the Week" />
+    <Header title="Pet Corner" sub="Profiles for the pets you love — follow, Glow, crown Pet of the Week" />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ backgroundColor: C.violetSoft }} onPress={d.petOfWeek ? () => open(d.petOfWeek!) : undefined}>
         <Text style={T.tiny}>PET OF THE WEEK</Text>
-        {d.petOfWeek ? <><Text style={[T.h2, { marginTop: 4 }]}>{d.petOfWeek.name}</Text><Text style={T.small}>{cap(d.petOfWeek.species)} · {d.petOfWeek.weekLikes} likes this week · {d.petOfWeek.owner?.name ?? ''}</Text>
+        {d.petOfWeek ? <><Text style={[T.h2, { marginTop: 4 }]}>{d.petOfWeek.name}</Text><Text style={T.small}>{cap(d.petOfWeek.species)} · {d.petOfWeek.weekLikes} Glows this week · {d.petOfWeek.owner?.name ?? ''}</Text>
           <View style={{ marginTop: 8 }}><Photo url={d.petOfWeek.mediaUrl} h={180} label={d.petOfWeek.name} /></View></>
-          : <Empty text="No likes this week yet — like a pet to crown one." />}
+          : <Empty text="No Glows this week yet — Glow a pet to crown one." />}
       </Card>
       <Section title="Your pets" action={adding ? 'Close' : '+ Add pet'} onAction={() => setAdding(!adding)}><Card>
-        {d.mine.map(p => <Row key={p.id} icon="heart" title={p.name} sub={`${cap(p.species)} · ${p.followers} followers · ${p.likes} likes`} onPress={() => open(p)} />)}
+        {d.mine.map(p => <Row key={p.id} icon="heart" title={p.name} sub={`${cap(p.species)} · ${p.followers} Fans · ${p.likes} Glows`} onPress={() => open(p)} />)}
         {!d.mine.length && !adding ? <Empty text="Add your pet's profile so friends can follow along." /> : null}
         {adding ? <View style={{ marginTop: 8 }}>
           <Field label="Name" value={f.name} onChangeText={v => setF({ ...f, name: v })} maxLength={40} placeholder="Biscuit" />
@@ -178,7 +178,7 @@ export function PetCorner({ navigation }: any) {
       </Chips>
       <Card>
         {d.pets.map(p => <Row key={p.id} icon="smile" title={`${p.name}${p.mine ? ' (yours)' : ''}`} sub={`${cap(p.species)} · ${p.owner?.name ?? ''} · ♥ ${p.likes}`} onPress={() => open(p)}
-          right={p.mine ? undefined : <Toggle on={p.liked} label={`${p.liked ? '♥' : '♡'} ${p.likes}`} a11y={`Like ${p.name}`} onPress={() => run(() => call('POST', `/addons/b12/pets/${p.id}/like`))} />} />)}
+          right={p.mine ? undefined : <Toggle on={p.liked} label={`${p.liked ? '♥' : '♡'} ${p.likes}`} a11y={`Glow ${p.name}`} onPress={() => run(() => call('POST', `/addons/b12/pets/${p.id}/like`))} />} />)}
         {!d.pets.length ? <Empty text={fol ? 'You’re not following any pets yet.' : 'No pets here yet.'} /> : null}
       </Card>
     </>}
@@ -195,10 +195,10 @@ export function PetCornerPet({ route, navigation }: any) {
       <Photo url={d.mediaUrl} h={280} label={d.name} />
       <Card style={{ marginTop: S.md }}>
         <Text style={T.body}>{d.bio || 'No bio yet.'}</Text>
-        <Text style={[T.small, { marginTop: 6 }]}>{d.followers} follower{d.followers === 1 ? '' : 's'} · {d.likes} like{d.likes === 1 ? '' : 's'}</Text>
+        <Text style={[T.small, { marginTop: 6 }]}>{d.followers} Fan{d.followers === 1 ? "" : "s"} · {d.likes} Glow{d.likes === 1 ? "" : "s"}</Text>
         {!d.mine ? <Chips>
           <Btn small kind={d.following ? 'ghost' : 'prism'} title={d.following ? 'Following' : 'Follow'} disabled={busy} onPress={() => run(() => call('POST', `/addons/b12/pets/${id}/follow`), d.following ? 'Unfollowed' : `Following ${d.name}`)} />
-          <Btn small kind="ghost" icon="heart" title={d.liked ? 'Liked' : 'Like'} disabled={busy} onPress={() => run(() => call('POST', `/addons/b12/pets/${id}/like`))} />
+          <Btn small kind="ghost" icon="heart" title={d.liked ? 'Glowed' : 'Glow'} disabled={busy} onPress={() => run(() => call('POST', `/addons/b12/pets/${id}/like`))} />
         </Chips> : null}
       </Card>
       {d.mine ? <Section title="Manage"><Card>
@@ -273,7 +273,7 @@ export function DailyDoodlePrompt() {
       {d.today ? <Card style={{ marginTop: S.md }}>
         {d.mine ? <>
           <Photo url={d.mine.mediaUrl} h={200} label="Your doodle" />
-          <Row icon="palette" title="Your doodle is in" sub={`${d.mine.likes} like${d.mine.likes === 1 ? '' : 's'}${d.mine.caption ? ' · ' + d.mine.caption : ''}`}
+          <Row icon="palette" title="Your doodle is in" sub={`${d.mine.likes} Glow${d.mine.likes === 1 ? '' : 's'}${d.mine.caption ? ' · ' + d.mine.caption : ''}`}
             right={<Btn small kind="ghost" title="Redraw" disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b12/doodles/${d.mine!.id}`), 'Removed — submit a new one')} />} />
         </> : <>
           <Field label="Caption (optional)" value={caption} onChangeText={setCaption} maxLength={140} placeholder="Drawn on the metro" />
@@ -285,7 +285,7 @@ export function DailyDoodlePrompt() {
         {d.gallery.map(x => <Card key={x.id} style={{ marginBottom: S.sm }}>
           <Photo url={x.mediaUrl} label={x.caption || `Doodle of ${d.word}`} />
           <Row icon="user" title={`${x.user?.name ?? 'Someone'}${x.mine ? ' (you)' : ''}`} sub={[x.caption, ago(x.at)].filter(Boolean).join(' · ')}
-            right={x.mine ? <Tag label={`♥ ${x.likes}`} /> : <Toggle on={x.liked} label={`${x.liked ? '♥' : '♡'} ${x.likes}`} a11y="Like doodle" onPress={() => run(() => call('POST', `/addons/b12/doodles/${x.id}/like`))} />} />
+            right={x.mine ? <Tag label={`♥ ${x.likes}`} /> : <Toggle on={x.liked} label={`${x.liked ? '♥' : '♡'} ${x.likes}`} a11y="Glow doodle" onPress={() => run(() => call('POST', `/addons/b12/doodles/${x.id}/like`))} />} />
         </Card>)}
         {!d.gallery.length ? <Card><Empty text={d.today ? 'No doodles yet today — be the first.' : 'No doodles that day.'} /></Card> : null}
       </Section>
@@ -299,11 +299,11 @@ export function CreatorMilestones({ navigation }: any) {
   const [d, err, reload] = useLoad<{ progress: { followers: number; next: number | null; pct: number }; thresholds: number[]; mine: MS[]; feed: MS[] }>('/addons/b12/milestones');
   const open = (m: MS) => navigation.navigate('CreatorMilestone', { id: m.id });
   return <Screen>
-    <Header title="Creator Milestones" sub="Cards at 100, 1k and 10k followers — cheer the creators you follow" />
+    <Header title="Creator Milestones" sub="Cards at 100, 1k and 10k Fans — cheer the creators you follow" />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ backgroundColor: C.violetSoft }}>
         <Text style={T.tiny}>YOUR PROGRESS</Text>
-        <Text style={[T.h2, { marginTop: 4 }]}>{d.progress.followers.toLocaleString('en-IN')} followers</Text>
+        <Text style={[T.h2, { marginTop: 4 }]}>{d.progress.followers.toLocaleString('en-IN')} Fans</Text>
         <Bar pct={d.progress.pct} />
         <Text style={[T.small, { marginTop: 4 }]}>{d.progress.next ? `Next card at ${d.progress.next.toLocaleString('en-IN')}` : 'Every milestone unlocked'}</Text>
       </Card>
@@ -345,9 +345,9 @@ export const SCREENS: Record<string, React.ComponentType<any>> = {
 };
 export const ENTRIES: AddonEntry[] = [
   { route: 'FitCheck', title: 'Fit Check', sub: 'Post your outfit · rated on style, colour, vibe', icon: 'camera', module: 'glow', flag: 'glow.fitCheck' },
-  { route: 'StudyNotesExchange', title: 'Study Notes', sub: 'Share notes with followers · save and upvote', icon: 'book', module: 'glow', flag: 'glow.studyNotes' },
+  { route: 'StudyNotesExchange', title: 'Study Notes', sub: 'Share notes with Fans · save and upvote', icon: 'book', module: 'glow', flag: 'glow.studyNotes' },
   { route: 'PetCorner', title: 'Pet Corner', sub: 'Pet profiles · follow · Pet of the Week', icon: 'heart', module: 'glow', flag: 'glow.petCorner' },
   { route: 'LocalDealsBoard', title: 'Local Deals', sub: 'Neighbourhood offers that expire on their own', icon: 'shop', module: 'glow', flag: 'glow.localDeals' },
   { route: 'DailyDoodlePrompt', title: 'Daily Doodle', sub: 'One word a day — draw it and share', icon: 'palette', module: 'glow', flag: 'glow.dailyDoodle' },
-  { route: 'CreatorMilestones', title: 'Creator Milestones', sub: '100 / 1k / 10k follower cards to cheer', icon: 'trophy', module: 'glow', flag: 'glow.creatorMilestones' },
+  { route: 'CreatorMilestones', title: 'Creator Milestones', sub: '100 / 1k / 10k Fan cards to cheer', icon: 'trophy', module: 'glow', flag: 'glow.creatorMilestones' },
 ];

@@ -7,14 +7,14 @@ import { api, useApi } from '../api';
 type Methods = { upi: { enabled: boolean; intent: boolean; collect: boolean; qr: boolean; maxPerTxn: number }; card: boolean; netbanking: boolean; wallet: boolean; minOrder: number };
 
 export function PayMethods() {
-  const { Card } = KIT;
+  const { Card, ApiErr } = KIT;
   const cur = useApi<Methods>('/admin/money/methods');
-  const [m, setM] = useState<Methods | null>(null); const [msg, setMsg] = useState<string | null>(null);
+  const [m, setM] = useState<Methods | null>(null); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   useEffect(() => { if (cur.data) setM(cur.data); }, [cur.data]);
-  if (!m) return <Card title="Payment methods"><p className="muted">{cur.error ?? 'Loading…'}</p></Card>;
+  if (!m) return cur.error ? <ApiErr msg={cur.error} retry={cur.reload} /> : <Card title="Payment methods"><p className="muted">Loading…</p></Card>;
   const tog = (label: string, on: boolean, set: (v: boolean) => void, disabled = false) => (
     <label className="row small" key={label}><input type="checkbox" checked={on} disabled={disabled} onChange={e => set(e.target.checked)} /> {label}</label>);
-  const save = async () => { try { setM(await api<Methods>('/admin/money/methods', { method: 'PUT', body: m })); setMsg('Saved — applies to new orders'); } catch (e) { setMsg((e as Error).message); } };
+  const save = async () => { if (busy) return; setBusy(true); try { setM(await api<Methods>('/admin/money/methods', { method: 'PUT', body: m })); setMsg('Saved — applies to new orders'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return (
     <div className="grid">
       <Card title="UPI">
@@ -30,7 +30,7 @@ export function PayMethods() {
         {tog('Netbanking', m.netbanking, v => setM({ ...m, netbanking: v }))}
         {tog('Wallets', m.wallet, v => setM({ ...m, wallet: v }))}
         <label className="row small">Minimum payment (₹) <input type="number" min={1} max={10000} value={m.minOrder / 100} onChange={e => setM({ ...m, minOrder: Math.round(Number(e.target.value) * 100) })} /></label>
-        <div className="row mt"><button className="btn sm prism" onClick={save}>Save</button></div>
+        <div className="row mt"><button className="btn sm prism" disabled={busy} aria-busy={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button></div>
         <p className="muted small">Hosted payment pages choose the UPI flow themselves; the intent/collect/QR switches steer the app and the sandbox checkout.</p>
       </Card>
     </div>

@@ -12,6 +12,8 @@ from .security import require, audit
 from . import config_resolver as R
 
 router = APIRouter()
+from . import brands as _BRANDS  # noqa: E402  Promotion Centre brand directory
+router.include_router(_BRANDS.router)
 from .perms import perm
 STAFF = perm("marketing")  # promos/Boosts are marketing; finance keeps read via marketing.read
 PLACEMENTS = ("home_banner", "feed", "splash", "explore")  # never in Hush (chat_list removed: no ads/promos in private chat)
