@@ -40,7 +40,7 @@ caused by `QueuePool limit of size 10 overflow 20 reached, connection timed out,
 
 ## 3. Findings
 
-- **LOAD-1 (S2, MISSING): overload is answered by queueing, not by shedding.** Past saturation, requests wait up to
+- **LOAD-1 (S2, fixed in PR #262): overload is answered by queueing, not by shedding.** Past saturation, requests wait up to
   `POOL_TIMEOUT` (30 s) for a DB connection, and then the 30 s request cap answers 504. Throughput *falls* as load rises
   (245 → 39 req/s). The fix is to shed load early:
   - Set `POOL_TIMEOUT` to about 5 s.
@@ -59,3 +59,21 @@ caused by `QueuePool limit of size 10 overflow 20 reached, connection timed out,
    [SCALING.md](SCALING.md)). This is blocked on deploy and access.
 2. **Add write paths and sockets**: posting, chat send, uploads, WebSocket fan-out. Run A only covers reads.
 3. **Re-run after the LOAD-1 fix**, and record the overload behaviour (fast 503s, flat throughput).
+
+## 5. After the LOAD-1 fix (PR #262), same script, same Mac
+
+Cause found: the access/kill-switch/region gates and the presence update in middleware ran blocking DB queries on the event
+loop. They now run in the thread pool, the pool wait is 5 s, and a pool timeout returns 503 + Retry-After.
+
+The Mac was busy with other sessions during this run (load average ≈ 21, against ≈ 11 for run A). Throughput per stage is
+**not** comparable with run A; errors and tail latency are.
+
+| Virtual users | Req/s | p50 ms | p95 ms | p99 ms | Errors |
+|---|---|---|---|---|---|
+| 10 | 125.8 | 66.6 | 165.2 | 220.7 | 0 |
+| 25 | 146.7 | 133.3 | 387.7 | 803.3 | 0 |
+| 50 | 117.5 | 277.6 | 1,284.9 | 2,162.9 | 0 |
+| 100 | 85.6 | 795.7 | 3,570.4 | 5,017.1 | **0 (was 47)** |
+
+At 100 users: no 30 s timeouts (p99 5.0 s, was 32.3 s) and throughput held (85.6 req/s, was 38.7). The adopted p95 < 500 ms
+target holds up to about 25 users on this shared machine. Prod-hardware numbers are still to come (§4).
