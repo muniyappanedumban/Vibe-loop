@@ -2,7 +2,7 @@
 // Real-time: WebSocket gateway (src/lib/realtime.ts) when the admin `realtime` flag is on; 5 s polling is the fallback.
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { call, online, useSession } from '../lib/api';
+import { call, online, useSession, ApiError } from '../lib/api';
 import { enqueue, isNetworkError, onSent, useOutbox } from '../lib/outbox';
 import { UploadFile } from '../lib/uploads';
 import { feature } from '../lib/config';
@@ -51,10 +51,24 @@ export const chat = {
   async loadAll() {
     if (!online()) return;
     await chat.hydrate();
-    const [fr, convs, statuses, towns, profile, pulse] = await Promise.all([
+    // Each part loads on its own: one switched-off or failing endpoint (e.g. Towns off → 403) must not leave the whole
+    // inbox stuck on "Offline — showing saved chats". Only a real network failure keeps the offline banner; an expired
+    // session (401) says so instead of pretending to be offline.
+    const r = await Promise.allSettled([
       call<any>('GET', '/friends'), call<Conv[]>('GET', '/conv'), call<Status[]>('GET', '/status'), call<Town[]>('GET', '/towns'), call<Profile>('GET', '/me/profile'), call<any>('GET', '/pulse'),
     ]);
-    set({ ready: true, error: null, friends: fr.friends, incoming: fr.incoming, outgoing: fr.outgoing, convs, statuses: normS(statuses as any), towns, profile, pulse });
+    const ok = <T,>(i: number, d: T): T => (r[i].status === 'fulfilled' ? (r[i] as PromiseFulfilledResult<any>).value : d);
+    const errs = r.filter(x => x.status === 'rejected').map(x => (x as PromiseRejectedResult).reason);
+    const fr = ok<any>(0, null), convs = ok<Conv[] | null>(1, null);
+    const expired = errs.some(e => e instanceof ApiError && e.status === 401);
+    const offline = errs.length > 0 && errs.every(e => isNetworkError(e));
+    set(st => ({
+      ready: true,
+      error: expired ? 'Your session ended — sign in again' : offline ? 'Offline — showing saved chats' : convs === null ? (errs[0]?.message ?? 'Could not load chats') : null,
+      ...(fr ? { friends: fr.friends, incoming: fr.incoming, outgoing: fr.outgoing } : {}),
+      ...(convs ? { convs } : {}),
+      statuses: normS(ok<any[]>(2, st.statuses as any) as any), towns: ok<Town[]>(3, st.towns), profile: ok<Profile | null>(4, st.profile), pulse: ok<any>(5, st.pulse),
+    }));
   },
   async pulse() { if (online()) set({ pulse: await call('GET', '/pulse') }); },
   async refreshConvs() { if (online()) set({ convs: await call('GET', '/conv') }); },
