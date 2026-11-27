@@ -6,6 +6,7 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Chip, Row, Toggle, Section, Btn, useToast, Tag } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { useStore } from '../store/useStore';
+import { useUploadQuality, UPLOAD_QUALITY, QUALITY_NOTE } from '../lib/uploadQuality';
 import { ago } from '../lib/util';
 import { online, useSession, call } from '../lib/api';
 import { bg, signOut, refresh } from '../lib/sync';
@@ -73,7 +74,7 @@ function SeoCard() {
 }
 export function Settings({ route, navigation }: any) {
   const sec: string | undefined = route?.params?.section; const show_ = (k: string) => !sec || sec === k;
-  const st = useStore(); const s = st.settings; const set = st.setSetting;
+  const st = useStore(); const s = st.settings; const set = st.setSetting; const uq = useUploadQuality();
   const { toast, show } = useToast();
   const exportData = () => {
     const data = JSON.stringify(useStore.getState(), null, 2);
@@ -121,7 +122,11 @@ export function Settings({ route, navigation }: any) {
             <Row icon="spark" title="AI features" sub={`Monthly cap ₹${s.aiMonthlyCap}`} right={<Toggle value={s.aiEnabled} onChange={v => set('aiEnabled', v)} label="AI features" />} />
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 8 }}>{[250, 500, 1000].map(v => <Chip key={v} label={`₹${v}`} active={s.aiMonthlyCap === v} onPress={() => set('aiMonthlyCap', v)} />)}</View>
             <Text style={T.tiny}>RENDER QUALITY</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{(['720p', '1080p', '4K'] as const).map(v => <Chip key={v} label={v} active={s.renderQuality === v} onPress={() => set('renderQuality', v)} />)}</View>
+            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{(['720p', '1080p', '4K'] as const).map(v => <Chip key={v} label={v === '4K' ? '4K · not available yet' : v} active={s.renderQuality === v} onPress={() => set('renderQuality', v)} />)}</View>
+            {s.renderQuality === '4K' ? <Text style={[T.small, { marginBottom: 8 }]}>4K isn’t available yet — videos are rendered to at most 1280 px tall for now.</Text> : null}
+            <Text style={T.tiny}>UPLOAD QUALITY</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10, flexWrap: 'wrap' }}>{UPLOAD_QUALITY.map(o => <Chip key={o.key} label={o.label} active={uq.q === o.key} onPress={() => uq.set(o.key)} />)}</View>
+            <Text style={[T.small, { marginBottom: 10 }]}>{UPLOAD_QUALITY.find(o => o.key === uq.q)?.sub}. {QUALITY_NOTE}</Text>
             <Text style={T.tiny}>LANGUAGE MODE</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10, flexWrap: 'wrap' }}>{['Hinglish', 'English', 'Tamil', 'Marathi', 'Bengali'].map(v => <Chip key={v} label={v} active={s.language === v} onPress={() => set('language', v)} />)}</View>
             <Text style={T.tiny}>AUTO-SAVE INTERVAL</Text>

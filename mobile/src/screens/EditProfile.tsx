@@ -1,4 +1,5 @@
 // Profile editor — Two Faces: separate Glow (social) and Hush (chat) photos; bio, pronouns, links, region, last seen.
+import { IN_STATES } from '../lib/india';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Image, StyleSheet } from 'react-native';
 import { pickMedia } from '../lib/media';
@@ -9,7 +10,7 @@ import { useChat, chat } from '../chat/useChat';
 import { useStore } from '../store/useStore';
 import { uploadMedia } from '../lib/uploads';
 
-const STATES = ['TN', 'KA', 'KL', 'MH', 'DL', 'WB', 'TS', 'GJ'];
+// All 28 states + 8 UTs (lib/india); same codes as before (TN, KA, KL, MH, DL, WB, TS, GJ …).
 // Avatar & cover use the same resumable /uploads flow as Drops and Blinks.
 const uploadImage = async (uri: string, mime: string) => (await uploadMedia(uri, mime, mime.includes('png') ? 'avatar.png' : 'avatar.jpg')).url;
 export function EditProfile({ navigation, route }: any) {
@@ -38,7 +39,8 @@ export function EditProfile({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Edit profile" sub={which === 'chat' ? 'Your Hush face' : 'Your Glow face'} />
-      <Pressable onPress={() => pick('cover')} style={s.cover} accessibilityLabel="Change cover">{f.cover ? <Image source={{ uri: abs(f.cover)! }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: C.inkSoft, fontWeight: '700' }}>Add a cover photo</Text>}</Pressable>
+      <Pressable onPress={() => pick('cover')} style={s.cover} accessibilityLabel="Change cover">{f.cover ? <Image source={{ uri: abs(f.cover)! }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: C.inkSoft, fontWeight: '700' }}>Add a cover photo (optional)</Text>}</Pressable>
+      {f.cover ? <Btn small kind="ghost" title="Remove cover" icon="trash" style={{ alignSelf: 'flex-end', marginTop: 6 }} onPress={() => setF((x: any) => ({ ...x, cover: null }))} /> : null}
       <View style={{ flexDirection: 'row', gap: 16, marginTop: -36, paddingHorizontal: 12 }}>
         {(['social', 'chat'] as const).map(m => (
           <Pressable key={m} onPress={() => pick(m === 'social' ? 'avatar_social' : 'avatar_chat')} style={{ alignItems: 'center' }} accessibilityLabel={`Change ${m === 'social' ? 'Glow' : 'Hush'} photo`}>
@@ -54,13 +56,17 @@ export function EditProfile({ navigation, route }: any) {
       <Card style={{ marginTop: S.lg }}>
         <Field label="Display name" value={f.name ?? ''} onChangeText={v => setF({ ...f, name: v })} maxLength={40} />
         <Field label="Pronouns (optional)" value={f.pronouns ?? ''} onChangeText={v => setF({ ...f, pronouns: v })} maxLength={20} placeholder="she/her" />
-        <Field label="Glow bio" value={f.social_bio ?? ''} onChangeText={v => setF({ ...f, social_bio: v })} multiline maxLength={160} />
-        <Field label="Hush bio" value={f.chat_bio ?? ''} onChangeText={v => setF({ ...f, chat_bio: v })} maxLength={140} />
-        <Field label="Links (up to 3, space separated)" value={f.links ?? ''} onChangeText={v => setF({ ...f, links: v })} autoCapitalize="none" placeholder="https://…" />
-        <Text style={T.tiny}>STATE (for local Hoods & promos)</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{STATES.map(x => <Chip key={x} label={x} active={f.state === x} onPress={() => setF({ ...f, state: x })} />)}</View>
+        <Field label="Glow bio (optional)" value={f.social_bio ?? ''} onChangeText={v => setF({ ...f, social_bio: v })} multiline maxLength={160} />
+        <Field label="Hush bio (optional)" value={f.chat_bio ?? ''} onChangeText={v => setF({ ...f, chat_bio: v })} maxLength={140} />
+        <Field label="Links (optional, up to 3, space separated)" value={f.links ?? ''} onChangeText={v => setF({ ...f, links: v })} autoCapitalize="none" placeholder="https://…" />
+        <Text style={T.tiny}>STATE (OPTIONAL · for local Hoods & promos · tap again to clear)</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{IN_STATES.map(x => <Chip key={x.code} label={x.name} active={f.state === x.code} onPress={() => setF({ ...f, state: f.state === x.code ? '' : x.code })} />)}</View>
         <Row icon="clock" title="Show last seen" sub="If off, you also won't see others' last seen" right={<Toggle value={!!f.last_seen_visible} onChange={v => setF({ ...f, last_seen_visible: v })} label="Show last seen" />} />
       </Card>
+      <Card style={{ marginTop: S.lg }}>
+        <Row icon="image" title="Media preferences" sub="Upload quality (720p / 1080p HD / Original)" onPress={() => navigation.navigate('Settings', { section: 'creation' })} />
+      </Card>
+      <Text style={[T.small, { marginTop: 8 }]}>Only your display name is needed. Everything else is optional.</Text>
       <Btn title={busy ? 'Saving…' : 'Save profile'} icon="check" disabled={busy} onPress={save} style={{ marginTop: S.xl }} />
     </Screen>{toast}</View>
   );

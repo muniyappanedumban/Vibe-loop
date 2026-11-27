@@ -14,6 +14,8 @@ from .security import current_user, require, audit
 
 log = logging.getLogger("vibeloop")
 router = APIRouter()
+from . import campaigns as _CMP  # noqa: E402  ADMIN-7
+router.include_router(_CMP.router)
 EXPO_URL = "https://exp.host/--/api/v2/push/send"
 POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="vl-push")
 SYNC = False  # tests: run sends inline
@@ -24,6 +26,7 @@ CATEGORY = {"message": "messages", "mention": "social", "friend": "social", "pin
             "blink": "social", "post": "social",
             "gift": "money", "earning": "money", "payment": "money", "subscription": "money", "business": "money", "tip": "money",
             "orbit": "location",
+            "campaign": "social",  # ADMIN-7 marketing campaigns: off with the Social push switch
             "copyright": "account", "approval": "account", "test": "account"}
 CATEGORIES = ("messages", "calls", "social", "money", "location", "account")
 PUSH_KINDS = set(CATEGORY)
