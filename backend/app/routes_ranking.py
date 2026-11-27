@@ -19,6 +19,8 @@ from .serial import posts_json
 from .routes_feed import can_see, my_circles, blocked_ids, viewable_post
 
 router = APIRouter()
+from . import content_prefs as _CP  # noqa: E402  FSI-3 content preferences
+router.include_router(_CP.router)
 from . import regional_trends as _RTR  # noqa: E402  ADMIN-6 regional trends
 router.include_router(_RTR.router)
 from . import spark_boost as SB  # noqa: E402  Spark Boost (mounted here; ranking hook below)
@@ -43,8 +45,10 @@ def _visible(db: Session, u: M.User, posts: list[M.Post], ctx: dict | None = Non
     from .routes_v6 import hidden_private
     circles, hid = my_circles(db, u), hidden_private(db, u)
     ni = ctx["ni"] if ctx else {k: set() for k in RK.NI_KINDS.values()}
+    from .content_prefs import active, post_blocked
+    prefs = ctx["prefs"] if ctx and "prefs" in ctx else active(db, u, "glow")
     return [p for p in posts if can_see(db, p, u, circles, hid) and p.id not in ni["ni_post"] and p.author_id not in ni["ni_author"]
-            and (p.interest or "").lower() not in ni["ni_topic"] and (p.mood or "").lower() not in ni["ni_topic"]]
+            and (p.interest or "").lower() not in ni["ni_topic"] and (p.mood or "").lower() not in ni["ni_topic"] and not post_blocked(prefs, p)]
 
 def tab_allowed(db: Session, u: M.User, mode: str):
     from .user_app import setting, LEGACY_TABS
@@ -59,7 +63,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
     """kind narrows the feed before ranking/paging (e.g. Flicks = kind=video): video = motion posts or video uploads,
     photo = photo/carousel posts, text = thoughts."""
     tab_allowed(db, u, mode)
-    cfg = RK.get_config(db); size = int(cfg["pageSize"]); ctx = RK.user_context(db, u)
+    cfg = RK.get_config(db); size = int(cfg["pageSize"]); ctx = RK.user_context(db, u, cfg)
     c = dec(cursor) if cursor else {}
     q = _base(db, u)
     if kind == "video": q = q.where(or_(M.Post.kind == "motion", M.Post.media_kind == "video"))
@@ -100,7 +104,10 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
     boosts = {}
     if mode in ("foryou", "trending"): scored, boosts = SB.apply(db, u, scored, ctx)  # capped; never in Circle/Fresh/Mood/Interests
     scored.sort(key=lambda x: (-x[0], -x[1].at, x[1].id))
-    ranked = RK.diversify([p for _, p in scored], cfg)
+    ranked = [p for _, p in scored]
+    if mode == "foryou": ranked = RK.with_discovery(ranked, ctx, cfg)  # discovery share first, then the per-author / category caps
+    ranked = RK.diversify(ranked, cfg)
+    ranked = list({p.id: p for p in ranked}.values())  # never the same post twice in one feed (spec §16)
     page = ranked[off:off + size]
     nxt = enc({"t0": t0, "off": off + size}) if off + size < len(ranked) else None
     items = posts_json(db, page, u)
@@ -115,6 +122,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
 # ---------- negative feedback ----------
 class NotInterestedIn(BaseModel):
     reason: Literal["post", "author", "topic"] = "post"
+    why: Literal["not_relevant", "fewer_like_this", "topic", "creator", "repetitive", "inappropriate", "seen", "language", "other"] | None = None
 
 @router.post("/posts/{pid}/not-interested")
 def not_interested(pid: str, b: NotInterestedIn | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -123,14 +131,21 @@ def not_interested(pid: str, b: NotInterestedIn | None = None, u: M.User = Depen
     target = {"post": p.id, "author": p.author_id, "topic": (p.interest or "").lower()}[reason]
     if not target: raise HTTPException(400, "This post has no topic")
     kind = RK.NI_KINDS[reason]
-    if not db.get(M.Edge, (u.id, kind, target)): db.add(M.Edge(user_id=u.id, kind=kind, target=target)); db.commit()
-    return {"ok": True, "reason": reason, "target": target}
+    if not db.get(M.Edge, (u.id, kind, target)): db.add(M.Edge(user_id=u.id, kind=kind, target=target))
+    from .content_prefs import save, PrefIn  # FSI-3: also kept with its reason in Content preferences (undo there or here)
+    row = save(db, u, PrefIn(module="glow", kind="ni", targetType=reason, target=target, reason=b.why if b else None))
+    db.commit()
+    return {"ok": True, "reason": reason, "target": target, "prefId": row.id}
 
 @router.delete("/me/not-interested/{reason}/{target}")
 def undo_not_interested(reason: Literal["post", "author", "topic"], target: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .content_prefs import ContentPref, norm_target
     e = db.get(M.Edge, (u.id, RK.NI_KINDS[reason], target[:40]))
-    if not e: raise HTTPException(404, "Not found")
-    db.delete(e); db.commit(); return {"ok": True}
+    n = db.query(ContentPref).filter(ContentPref.user_id == u.id, ContentPref.module == "glow", ContentPref.kind == "ni", ContentPref.target_type == reason,
+                                     ContentPref.target == norm_target(reason, target)).delete(synchronize_session=False)
+    if not e and not n: raise HTTPException(404, "Not found")
+    if e: db.delete(e)
+    db.commit(); return {"ok": True}
 
 @router.get("/me/not-interested")
 def list_not_interested(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -146,7 +161,7 @@ def why(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     p = viewable_post(db, pid, u); cfg = RK.get_config(db); ctx = RK.user_context(db, u)
     f = RK.features(p, ctx, RK.engagement_counts(db, [p.id]), RK.completion_rates(db, [p.id]), M.now_ms(), cfg)
     w = dict(cfg["weights"]); w["relationship"] *= 2 * ctx["friendsDial"]; w["engagement"] *= 0.5 + ctx["hypeDial"]  # same as RK.score
-    contrib = {k: w[k] * f[k] for k in w}
+    contrib = {k: w[k] * f[k] for k in w if k != "skip"}
     age_h = max(0.0, (M.now_ms() - p.at) / 3_600_000)
     text = {
         "relationship": "You're close friends" if f["relationship"] >= 1.5 else ("You're friends" if p.author_id in ctx["friends"] else "You follow this person"),
@@ -155,8 +170,9 @@ def why(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
         "engagement": "People are having good conversations on it",
         "recency": "It was posted in the last hour" if age_h < 1 else (f"It's fresh — posted {int(age_h)}h ago" if age_h < 24 else "It's still getting attention"),
         "completion": "Most people watch it to the end",
+        "search": "It matches something you searched for recently",
     }
-    floor = {"relationship": 0.01, "interaction": 0.3, "category": 0.3, "engagement": 0.3, "recency": 0.25, "completion": 0.5}
+    floor = {"relationship": 0.01, "interaction": 0.3, "category": 0.3, "engagement": 0.3, "recency": 0.25, "completion": 0.5, "search": 0.5}
     shown = [k for k in sorted(contrib, key=lambda k: -contrib[k]) if f[k] >= floor[k] and contrib[k] > 0][:4]
     details = [{"code": k, "text": text[k]} for k in shown]
     fd, hd = ctx["friendsDial"], ctx["hypeDial"]
@@ -178,31 +194,60 @@ def why(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
 CFG = perm("config")
 
 @router.get("/admin/ranking/config")
-def get_cfg(a: M.User = Depends(CFG), db: Session = Depends(get_db)):
-    return {"current": RK.get_config(db), "defaults": RK.DEFAULTS, "limits": RK.LIMITS}
+def get_cfg(module: Literal["glow", "hush"] = "glow", a: M.User = Depends(CFG), db: Session = Depends(get_db)):
+    return {"module": module, "current": RK.get_config(db, module), "defaults": RK.DEFAULTS, "limits": RK.LIMITS}
 
 class CfgIn(BaseModel):
     changes: dict
     note: str = Field(default="", max_length=200)
+    module: Literal["glow", "hush"] = "glow"
 
 @router.put("/admin/ranking/config")
 def put_cfg(b: CfgIn, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
     try: patch = RK.validate(b.changes)
     except ValueError as e: raise HTTPException(400, str(e))  # noqa: B904
-    new = RK.save_config(db, patch, a.handle, b.note); audit(db, a.handle, "ranking.config", f"v{new['version']} {json.dumps(patch)[:300]}"); db.commit()
+    new = RK.save_config(db, patch, a.handle, b.note, b.module); audit(db, a.handle, "ranking.config", f"{b.module} v{new['version']} {json.dumps(patch)[:300]}"); db.commit()
     return new
 
 @router.get("/admin/ranking/history")
-def cfg_history(a: M.User = Depends(CFG), db: Session = Depends(get_db)):
-    return [{"version": h["config"]["version"], "by": h["by"], "at": h["at"], "note": h.get("note", ""), "config": h["config"]} for h in reversed(RK.history(db))]
+def cfg_history(module: Literal["glow", "hush"] = "glow", a: M.User = Depends(CFG), db: Session = Depends(get_db)):
+    return [{"version": h["config"]["version"], "by": h["by"], "at": h["at"], "note": h.get("note", ""), "config": h["config"]} for h in reversed(RK.history(db, module))]
 
 @router.post("/admin/ranking/rollback/{version}")
-def rollback(version: int, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
+def rollback(version: int, module: Literal["glow", "hush"] = "glow", a: M.User = Depends(CFG), db: Session = Depends(get_db)):
     if version == 1: target = dict(RK.DEFAULTS)
     else:
-        h = next((h for h in RK.history(db) if h["config"]["version"] == version), None)
+        h = next((h for h in RK.history(db, module) if h["config"]["version"] == version), None)
         if not h: raise HTTPException(404, "Version not found")
         target = h["config"]
-    new = RK.save_config(db, {k: v for k, v in target.items() if k != "version"}, a.handle, f"rollback to v{version}")
-    audit(db, a.handle, "ranking.rollback", f"to v{version} as v{new['version']}"); db.commit()
+    new = RK.save_config(db, {k: v for k, v in target.items() if k != "version"}, a.handle, f"rollback to v{version}", module)
+    audit(db, a.handle, "ranking.rollback", f"{module} to v{version} as v{new['version']}"); db.commit()
     return new
+
+
+# ---------- personalization switches (FSI-1) ----------
+class PersonalizationIn(BaseModel):
+    activity: bool | None = None      # use my activity (views, likes, searches) to personalise
+    crossModule: bool | None = None   # let Hush and Glow use each other's activity (off by default; consent)
+
+@router.get("/me/personalization")
+def get_personalization(u: M.User = Depends(current_user)):
+    return RK.personalization(u)
+
+@router.put("/me/personalization")
+def put_personalization(b: PersonalizationIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    cur = RK.personalization(u); ch = b.model_dump(exclude_none=True)
+    new = {"activity": ch.get("activity", cur["activity"]), "crossModule": ch.get("crossModule", cur["crossModule"]), "at": M.now_ms(), "resetAt": cur.get("resetAt")}
+    u.settings = {**(u.settings or {}), "personalization": new}
+    from .security import audit as _audit
+    _audit(db, u.handle, "personalization.update", str(ch)); db.commit()  # consent record for cross-module use
+    return new
+
+
+@router.delete("/me/recommendation-history")
+def reset_recommendations(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Reset recommendation history (spec §11): learned signals before now stop counting. Your explicit choices
+    (interests, Not interested, mutes) are kept — reset those on the Content preferences page."""
+    p = RK.personalization(u); p["resetAt"] = M.now_ms()
+    u.settings = {**(u.settings or {}), "personalization": p}
+    audit(db, u.handle, "personalization.reset", ""); db.commit(); return {"ok": True, "resetAt": p["resetAt"]}
