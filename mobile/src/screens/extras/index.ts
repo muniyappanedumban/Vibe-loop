@@ -15,3 +15,7 @@ export const ADDON_ENTRIES: AddonEntry[] = ALL.flatMap(b => b.ENTRIES);
 // #137: add / change phone (own line so it doesn't collide with other registry edits)
 import { AddPhone } from '../AddPhone';
 Object.assign(ADDON_SCREENS, { AddPhone });
+
+// device sign-in (Security → Sign in another device; notices route to DeviceApprovals)
+import { DeviceCode, DeviceApprovals } from '../DeviceSignIn';
+Object.assign(ADDON_SCREENS, { DeviceCode, DeviceApprovals });
