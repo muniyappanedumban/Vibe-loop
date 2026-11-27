@@ -32,6 +32,8 @@ router = APIRouter()
 STAFF = perm("content")
 from . import help_center as _HC  # noqa: E402  EM-06/08 (mounted first so /support/help/search|popular|home beat /support/help/{slug})
 router.include_router(_HC.router)
+from . import assistant as _AS  # noqa: E402  EM-09 Saathi support assistant
+router.include_router(_AS.router)
 HELP_KINDS = ("faq", "guide", "page")
 VER = r"^\d{1,4}(\.\d{1,4}){0,3}$"
 NEVER = "VibeLoop support will never ask for your OTP, password or PIN."
