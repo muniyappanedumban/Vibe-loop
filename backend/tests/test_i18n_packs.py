@@ -1,0 +1,23 @@
+from app import i18n_packs as P
+
+def test_every_pack_is_valid_and_honest():
+    import os, json
+    keys = set(P.catalog())
+    for f in os.listdir(os.path.dirname(P.__file__)):
+        if not f.endswith(".json") or f.startswith("_"): continue
+        d = json.load(open(os.path.join(os.path.dirname(P.__file__), f), encoding="utf-8"))
+        assert d["meta"]["source"] in ("machine", "native") and "reviewed" in d["meta"], f
+        assert set(d["strings"]) <= keys, (f, set(d["strings"]) - keys)          # only catalogue keys
+        assert all(isinstance(v, str) and v.strip() for v in d["strings"].values()), f
+
+def test_app_config_serves_pack_and_meta(client):
+    c = client.get("/app-config?lang=mr").json()
+    assert c["languages"]["strings"]["ui.action.send"] == "पाठवा"
+    m = c["languages"]["meta"]
+    assert m["en"]["coverage"] == 1.0 and m["mr"]["source"] == "machine" and m["mr"]["reviewed"] is False
+    assert 0 < m["mr"]["coverage"] < 1 and m.get("sat", {}).get("coverage", 0) == 0
+
+def test_db_layer_wins_over_pack(client):
+    c = client.get("/app-config?lang=hi").json()["languages"]["strings"]
+    assert c["nav.Home"] == "हब"                  # seeded DB layer value kept
+    assert c["ui.action.post"] == "पोस्ट करें"     # pack fills what the DB layer lacks
