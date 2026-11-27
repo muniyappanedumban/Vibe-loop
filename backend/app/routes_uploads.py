@@ -133,6 +133,11 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
         with open(path, "rb") as f:
             for blk in iter(lambda: f.read(1 << 20), b""): h.update(blk)
         if h.hexdigest() != s.sha256: drop(db, s); raise HTTPException(400, "Checksum mismatch — upload again")
+    if ALLOWED[s.ext][2] == "zip":   # zip/docx/xlsx/pptx: traversal, bomb and nesting checks before anything else sees it
+        from .archive_check import inspect
+        if (why := inspect(path, s.ext)):
+            audit(db, u.handle, "upload.archive_refused", f"{s.id} {s.filename} {why}"); drop(db, s)
+            raise HTTPException(422, f"This archive can't be uploaded: {why}")
     dur = None
     if s.kind == "video": dur = probe_duration(path) or s.duration_sec
     mid = secrets.token_hex(12); os.replace(path, os.path.join(MEDIA_DIR, f"{mid}.{s.ext}"))
