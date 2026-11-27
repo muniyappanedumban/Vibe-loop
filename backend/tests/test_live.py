@@ -61,3 +61,19 @@ def test_close_room_calls_the_media_server(monkeypatch):
     assert L.close_room(CFG, "live_x") is True
     assert seen["url"] == "https://live.example.test/twirp/livekit.RoomService/DeleteRoom" and seen["body"] == {"room": "live_x"}
     assert jwt.decode(seen["auth"][7:], CFG["apiSecret"], algorithms=["HS256"])["video"]["roomAdmin"] is True
+
+
+def test_live_reactions(client, admin, riya, monkeypatch):
+    """EM-13-078: fixed set, running totals, per-viewer rate limit, ended/blocked refused."""
+    on(client, admin); monkeypatch.setattr(L, "close_room", lambda cfg, room: True)
+    from app.ratelimit import limiter; limiter.reset()
+    s = client.post("/live", json={"title": "React test"}, headers=riya).json()
+    v = person("usr_live_r")
+    for k in ("heart", "heart", "fire"): r = client.post(f"/live/{s['id']}/reactions", json={"key": k}, headers=v)
+    assert r.json()["totals"]["heart"] == 2 and r.json()["totals"]["fire"] == 1
+    assert client.post(f"/live/{s['id']}/reactions", json={"key": "poop"}, headers=v).status_code == 422
+    codes = [client.post(f"/live/{s['id']}/reactions", json={"key": "clap"}, headers=v).status_code for _ in range(25)]
+    assert 429 in codes                                                  # flood stopped
+    assert client.get(f"/live/{s['id']}/reactions", headers=riya).json()["totals"]["clap"] == codes.count(200)
+    client.post(f"/live/{s['id']}/end", headers=riya)
+    assert client.post(f"/live/{s['id']}/reactions", json={"key": "wow"}, headers=v).status_code == 410

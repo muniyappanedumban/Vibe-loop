@@ -174,3 +174,32 @@ def emergency_stop(lid: str, b: StopIn, a: M.User = Depends(MOD), db: Session = 
 def admin_live(status: Literal["live", "ended", "stopped"] = "live", a: M.User = Depends(MOD), db: Session = Depends(get_db)):
     rows = db.scalars(select(M.LiveEvent).where(M.LiveEvent.status == status, M.LiveEvent.room.is_not(None)).order_by(M.LiveEvent.at.desc()).limit(200))
     return [_live_json(v) for v in rows]
+
+
+# ---------- EM-13-078 live reactions ----------
+# Viewers tap one of a fixed set; the server keeps running totals per live (one row, atomic upsert) and limits each
+# person to REACT_LIMIT taps per REACT_WINDOW s so a stream can't be flooded. The app animates taps locally and
+# polls totals; the host's room sees them over the media server's data channel. No per-tap rows are stored.
+REACTIONS = ("heart", "fire", "laugh", "clap", "wow")
+REACT_LIMIT, REACT_WINDOW = 20, 10
+
+class ReactIn(BaseModel): key: Literal[REACTIONS]  # type: ignore[valid-type]
+
+@router.post("/live/{lid}/reactions")
+def react(lid: str, b: ReactIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .ratelimit import limiter, _deny
+    from sqlalchemy.dialects.postgresql import insert
+    v = _get(db, lid)
+    if v.status != "live": raise HTTPException(410, "This live has ended")
+    _may_watch(db, v, u)
+    if (r := limiter.hit(f"live:react:{lid}:{u.id}", REACT_LIMIT, REACT_WINDOW)): _deny(r)
+    db.execute(insert(M.KV).values(ns="live_react", key=lid, value={}).on_conflict_do_nothing())
+    row = db.execute(select(M.KV).where(M.KV.ns == "live_react", M.KV.key == lid).with_for_update()).scalar_one()
+    totals = dict(row.value or {}); totals[b.key] = int(totals.get(b.key, 0)) + 1; row.value = totals; db.commit()
+    return {"totals": {k: int(totals.get(k, 0)) for k in REACTIONS}}
+
+@router.get("/live/{lid}/reactions")
+def reaction_totals(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    v = _get(db, lid); _may_watch(db, v, u)
+    row = db.get(M.KV, ("live_react", lid)); t = (row.value if row else None) or {}
+    return {"totals": {k: int(t.get(k, 0)) for k in REACTIONS}}
