@@ -88,6 +88,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
             if len(rows) < size * 2: break
         page = out[:size]
         nxt = enc({"at": page[-1].at, "id": page[-1].id}) if len(out) > size or (page and len(page) == size) else None
+        from .fsi_analytics import count_impressions; count_impressions(db, "glow", len(page), mode); db.commit()
         return {"mode": mode, "items": posts_json(db, page, u), "next": nxt, "rankVersion": None}
 
     t0 = int(c.get("t0") or M.now_ms()); off = int(c.get("off") or 0)
@@ -120,6 +121,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
         for it, p in zip(items, page):
             if p.id in used: SB.charge(db, boosts[p.id], u); it.update(SB.label(boosts[p.id]))
         db.commit()
+    from .fsi_analytics import count_impressions; count_impressions(db, "glow", len(items), mode); db.commit()
     return {"mode": mode, "items": items, "next": nxt, "rankVersion": cfg["version"]}
 
 

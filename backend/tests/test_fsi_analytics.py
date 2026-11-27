@@ -27,7 +27,10 @@ def test_feed_numbers_and_privacy(client, admin, riya):
     r = client.get("/admin/fsi/analytics?days=7", headers=admin).json()
     f = r["feed"]
     assert f["views"] == 3 and f["uniqueViewers"] == 1 and f["fromSearch"] == 1 and f["completionRate"] == round(1 / 3, 4)
-    assert f["repetitionRate"] == 0.5 and f["ctr"] is None and "Not measured" in f["ctrNote"]
+    assert f["repetitionRate"] == 0.5 and f["impressions"] == 0 and f["ctr"] is None
+    client.get("/feed/v2?mode=fresh", headers=riya); client.get("/feed/v2", headers=riya)
+    f2 = client.get("/admin/fsi/analytics?days=7", headers=admin).json()["feed"]
+    assert f2["impressions"] > 0 and f2["ctr"] == round(f2["bySource"].get("feed", 0) / f2["impressions"], 4)
     assert r["prefs"]["ni"]["byType"] == {"topic": 1} and r["prefs"]["notInterestedReasons"] == {"not_relevant": 1}
     food = next(i for i in r["interests"] if i["id"] == "food")
     assert food["people"] is None and food["fewPeople"] and food["posts"] >= 1 and food["views"] >= 2  # 1 person: no count shown

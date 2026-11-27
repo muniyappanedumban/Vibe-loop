@@ -31,6 +31,24 @@ DAY = 86_400_000
 K_MIN = 20
 
 
+def count_impressions(db: Session, module: str, n: int, mode: str = "foryou"):
+    """Aggregate feed impressions per UTC day, module and mode — numbers only, no person, no post ids. One atomic upsert."""
+    if n <= 0: return
+    from sqlalchemy import text
+    key = f"{_day(M.now_ms())}:{module}:{mode}"[:80]
+    try:
+        with db.begin_nested():
+            db.execute(text("""INSERT INTO kv (ns, key, value) VALUES ('feedImpressions', :k, CAST(:v AS JSON))
+                               ON CONFLICT (ns, key) DO UPDATE SET value = CAST(json_build_object('n', COALESCE((kv.value->>'n')::bigint, 0) + :n) AS JSON)"""),
+                       {"k": key, "v": f'{{"n": {int(n)}}}', "n": int(n)})
+    except Exception:
+        pass  # counting must never break the feed
+
+def impressions(db: Session, module: str, since: int) -> int:
+    first = _day(since)
+    return sum(int((r.value or {}).get("n", 0)) for r in db.scalars(select(M.KV).where(M.KV.ns == "feedImpressions", M.KV.key >= first, M.KV.key.like(f"%:{module}:%")))
+               if r.key[:10] >= first)
+
 def _day(ms: int) -> str:
     import datetime as dt
     return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
@@ -59,7 +77,8 @@ def feed(db: Session, since: int, state: str | None) -> dict:
             "repetitionRate": round(repeat / n_pairs, 4) if n_pairs else None,
             "diversity": round(float(div), 4) if div is not None else None,
             "diversityNote": "Distinct authors ÷ posts viewed, per viewer per day (1.0 = every post from a different author).",
-            "ctr": None, "ctrNote": "Not measured: feed impressions aren't logged yet, so a click-through rate would be invented."}
+            "impressions": (imp := impressions(db, "glow", since)), "ctr": round(by_src.get("feed", 0) / imp, 4) if imp else None,
+            "ctrNote": "Recommendation CTR = posts opened from the feed ÷ posts the feed served (daily totals, no per-person data). Starts counting from this release."}
 
 def prefs(db: Session, module: str, since: int, state: str | None) -> dict:
     from .content_prefs import ContentPref as CP
