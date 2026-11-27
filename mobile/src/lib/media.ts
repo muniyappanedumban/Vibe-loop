@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { MAX_UPLOAD, UploadFile, uploadMedia } from './uploads';
 import { limit } from './config';
+import { pickerQuality } from './uploadQuality';
 
 export type PickedMedia = UploadFile & { kind: 'image' | 'video'; durationSec?: number; width?: number; height?: number };
 export type PickOpts = {
@@ -41,7 +42,7 @@ export async function pickMany(source: 'gallery' | 'camera', o: PickOpts = {}): 
   else { const p = await ImagePicker.requestMediaLibraryPermissionsAsync(); if (!p.granted) throw new Error('Photo access is off — turn it on in Settings'); }
   const maxVid = o.maxVideoSec ?? limit('chatVideoMaxSec', MAX_VIDEO_SEC); const maxBytes = Math.min(MAX_UPLOAD, limit('fileMaxMB', MAX_UPLOAD / 1048576) * 1048576);
   const crop = !!o.aspect && max === 1 && allow === 'images';
-  const opts: ImagePicker.ImagePickerOptions = { mediaTypes, quality: 0.85, videoMaxDuration: maxVid, allowsMultipleSelection: max > 1, selectionLimit: max > 1 ? max : undefined, orderedSelection: max > 1, allowsEditing: crop, aspect: crop ? o.aspect : undefined };
+  const opts: ImagePicker.ImagePickerOptions = { mediaTypes, quality: 0.85, ...pickerQuality(), videoMaxDuration: maxVid, allowsMultipleSelection: max > 1, selectionLimit: max > 1 ? max : undefined, orderedSelection: max > 1, allowsEditing: crop, aspect: crop ? o.aspect : undefined };
   const r = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
   if (r.canceled || !r.assets?.length) return [];
   return r.assets.slice(0, max).map(a => toPicked(a, maxVid, maxBytes));
