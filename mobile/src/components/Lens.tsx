@@ -7,7 +7,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { VibeMoji } from './VibeMoji';
 
 // 36 Vibe Lenses. `t` = tint overlay, `g` = two-stop gradient wash, `f` = frame; the rest are special renderers below.
-type LensDef = { key: string; name: string; t?: string; g?: [string, string]; f?: string };
+type LensDef = { key: string; name: string; t?: string; g?: [string, string, ...string[]]; f?: string };
 export const LENSES: LensDef[] = [
   { key: 'none', name: 'Raw' }, { key: 'warm', name: 'Golden Hour' }, { key: 'cool', name: 'Monsoon' }, { key: 'noir', name: 'Noir' }, { key: 'neon', name: 'Neon Edge' },
   { key: 'vintage', name: 'Old Reel' }, { key: 'festival', name: 'Festival' }, { key: 'city', name: 'City Lens' }, { key: 'mood', name: 'Mood Lens' }, { key: 'sparkle', name: 'Sparkle' },
@@ -19,6 +19,13 @@ export const LENSES: LensDef[] = [
   { key: 'volt', name: 'Volt', t: 'rgba(212,255,63,0.18)' }, { key: 'cocoa', name: 'Cocoa', t: 'rgba(90,50,30,0.32)' }, { key: 'aurora', name: 'Aurora', g: ['rgba(80,255,200,0.25)', 'rgba(120,80,255,0.25)'] },
   { key: 'rosegold', name: 'Rose Gold', g: ['rgba(255,190,170,0.30)', 'rgba(200,140,120,0.20)'] }, { key: 'midnight', name: 'Midnight Run', g: ['rgba(0,0,0,0)', 'rgba(5,5,25,0.65)'] },
   { key: 'polaroid', name: 'Snapshot', f: 'polaroid' }, { key: 'film', name: 'Film Strip', f: 'film' }, { key: 'cinema', name: 'Cinema Bars', f: 'cinema' },
+  // India-first presets (INDIA-008). Colour overlays only, like every lens above — no AI, nothing is uploaded.
+  { key: 'cinematic', name: 'Cinematic', g: ['rgba(0,120,140,0.28)', 'rgba(255,140,60,0.22)'] }, { key: 'portrait', name: 'Portrait', t: 'rgba(255,200,180,0.16)' },
+  { key: 'natural', name: 'Natural', t: 'rgba(255,245,230,0.10)' }, { key: 'hushglow', name: 'Hush & Glow', g: ['rgba(20,184,166,0.26)', 'rgba(236,72,153,0.26)'] },
+  { key: 'lightleak', name: 'Light Leak', g: ['rgba(255,120,40,0.45)', 'rgba(255,200,80,0.10)', 'rgba(0,0,0,0)'] },
+  { key: 'diwali', name: 'Diwali', g: ['rgba(255,170,0,0.32)', 'rgba(180,40,20,0.30)'] }, { key: 'holi', name: 'Holi', g: ['rgba(255,60,160,0.26)', 'rgba(60,200,255,0.22)', 'rgba(255,220,0,0.22)'] },
+  { key: 'pongal', name: 'Pongal', g: ['rgba(255,200,40,0.28)', 'rgba(120,180,40,0.22)'] }, { key: 'onam', name: 'Onam', g: ['rgba(255,215,120,0.26)', 'rgba(60,140,60,0.20)'] },
+  { key: 'ugadi', name: 'Ugadi', g: ['rgba(160,220,80,0.24)', 'rgba(255,180,60,0.22)'] }, { key: 'eid', name: 'Eid', g: ['rgba(20,90,80,0.30)', 'rgba(230,200,120,0.24)'] },
   { key: 'grid', name: 'Grid Lines', f: 'grid' }, { key: 'vignette', name: 'Vignette', f: 'vignette' }, { key: 'glitch', name: 'Glitch', f: 'glitch' }, { key: 'heartframe', name: 'Soft Heart', f: 'heart' },
 ];
 export const LENS_KEYS = LENSES.map(l => l.key);
