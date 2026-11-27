@@ -42,12 +42,18 @@ async function finishLogin(r: any) {
   useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {});
   await saveAccountToken(toAccount(r.user), r.token); await bootstrap(); return r.user;
 }
-export type OtpTicket = { sent: boolean; channel: string; to: string; expiresIn: number; demoCode?: string };
+export type OtpTicket = { sent: boolean; channel: string; to: string; expiresIn: number; demoCode?: string; resendIn?: number };
 export const requestOtp = (identifier: string) => call<OtpTicket>('POST', '/auth/otp/request', { identifier: identifier.trim() });
-export const register = (handle: string, name: string, email: string, birthDate?: string) => call<OtpTicket>('POST', '/auth/register', { handle: handle.trim(), name: name.trim(), email: email.trim(), ...(birthDate ? { birthDate } : {}) });
+export const register = (handle: string, name: string, email: string, birthDate?: string, phone?: string) => call<OtpTicket & { email?: OtpTicket; phone?: OtpTicket }>('POST', '/auth/register', { handle: handle.trim(), name: name.trim(), email: email.trim(), ...(birthDate ? { birthDate } : {}), ...(phone ? { phone } : {}) });
+/** #137 sign-up: verify the email code and/or the SMS code; when both are done the account is active and signed in. */
+export async function verifySignup(email: string, codes: { emailCode?: string; phoneCode?: string }): Promise<LoginStep | { done: false; emailVerified: boolean; phoneVerified: boolean }> {
+  const r = await call<any>('POST', '/auth/register/verify', { email: email.trim(), ...codes });
+  return r.done === false ? r : loginStep(r);
+}
+export const resendSignupCode = (email: string, channel: 'email' | 'sms') => call<OtpTicket>('POST', '/auth/otp/resend', { email: email.trim(), channel });
 /** Result of a sign-in step: signed in, or the account has two-factor on and needs a second code. */
-export type LoginStep = { user: any; mfaTicket?: undefined } | { user?: undefined; mfaTicket: string };
-async function loginStep(r: any): Promise<LoginStep> { return r.mfaRequired ? { mfaTicket: r.mfaTicket } : { user: await finishLogin(r) }; }
+export type LoginStep = { user: any; mfaTicket?: undefined; needsPhone?: boolean; requirePhone?: boolean } | { user?: undefined; mfaTicket: string };
+async function loginStep(r: any): Promise<LoginStep> { return r.mfaRequired ? { mfaTicket: r.mfaTicket } : { user: await finishLogin(r), needsPhone: !!r.needsPhone, requirePhone: !!r.requirePhone }; }
 export async function verifyOtp(identifier: string, code: string) { return loginStep(await call<any>('POST', '/auth/otp/verify', { identifier: identifier.trim(), code })); }
 /** Second step for accounts with two-factor: authenticator code or a recovery code. */
 export async function verifyMfa(ticket: string, code: string) { return finishLogin(await call<any>('POST', '/auth/mfa/verify', { ticket, code: code.trim() })); }

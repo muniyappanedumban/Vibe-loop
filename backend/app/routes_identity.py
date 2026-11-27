@@ -28,6 +28,12 @@ def otp_hash(otp_id: str, code: str) -> str: return hmac.new(OTP_SECRET, f"{otp_
 def resolve(db: Session, identifier: str) -> M.User | None:
     """@handle → that account. email → newest unverified account (just registered) else oldest verified account."""
     ident = identifier.strip()
+    from .auth_otp import detect
+    try: kind, norm = detect(ident)
+    except HTTPException: return None
+    if kind == "phone":  # #137: phone login only reaches an account whose phone was verified
+        u = db.scalar(select(M.User).where(M.User.phone == norm, M.User.phone_verified == True))  # noqa: E712
+        return u if u and not (u.settings or {}).get("deletedAt") else None
     if "@" in ident[1:]:
         # suspended accounts can still sign in — every endpoint except appeals / standing / export / delete answers 403
         accts = db.scalars(select(M.User).where(M.User.email == ident.lower()).order_by(M.User.created_at)).all()
@@ -45,7 +51,7 @@ def sent_shape(to: str, code: str | None) -> dict:
 def issue_otp(db: Session, u: M.User | None, identifier: str, ip: str) -> dict:
     code = f"{secrets.randbelow(10**6):06d}"
     if u:
-        for old in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at == None)):  # noqa: E711
+        for old in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at == None, M.OtpRequest.purpose == "login")):  # noqa: E711
             old.used_at = M.now_ms()  # a new code supersedes older unused ones
         r = M.OtpRequest(user_id=u.id, identifier=identifier[:200], ip=ip, expires_at=M.now_ms() + OTP_TTL_MS)
         db.add(r); db.flush(); r.code_hash = otp_hash(r.id, code); to = mask_email(u.email)
@@ -76,6 +82,7 @@ def log_limited(db: Session, identifier: str, ip: str):
 class RegisterIn(BaseModel):
     handle: str = Field(min_length=1, max_length=21); name: str = Field(min_length=1, max_length=60); email: str = Field(min_length=5, max_length=200)
     birthDate: str | None = Field(default=None, max_length=10)
+    phone: str | None = Field(default=None, max_length=24)  # #137: with a phone, both email and phone must be verified before the account is active
 @router.post("/auth/register")
 def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
     from .v2common import kill_on
@@ -85,6 +92,12 @@ def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
     email = b.email.strip().lower()
     if not EMAIL_RE.match(email): raise HTTPException(400, "Enter a valid email")
     if err := handle_problem(db, b.handle): raise HTTPException(*err)
+    phone = None
+    if b.phone:
+        from .auth_otp import normalize_phone, free_phone_from_pending
+        phone = normalize_phone(b.phone)
+        if not phone: raise HTTPException(400, "Enter a valid mobile number (10 digits)")
+        if not free_phone_from_pending(db, phone): raise HTTPException(409, "This number is already used by another account")
     if db.scalar(select(func.count()).select_from(M.User).where(M.User.email == email)) >= (mx := ua_setting(db, "limits.maxAccounts")):
         raise HTTPException(409, f"This email already has {mx} accounts")
     from .routes_trust import check_age, apply_age
@@ -95,13 +108,31 @@ def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
     u = M.User(email=email, handle=stored_handle(b.handle), name=b.name.strip(), password_hash="!otp-only", role="creator", verified=False,
                hue=secrets.randbelow(360), profile={})
     apply_age(db, u, b.birthDate, age)
+    if phone: u.phone = phone
     db.add(u); db.flush(); audit(db, u.handle, "auth.register")
-    return issue_otp(db, u, email, ip)
+    if not phone: return issue_otp(db, u, email, ip)  # older apps: email-only sign-up, unchanged
+    from .auth_otp import issue
+    e = issue(db, u, channel="email", purpose="reg_email", target=email, identifier=email, ip=ip)
+    ph = issue(db, u, channel="sms", purpose="reg_phone", target=phone, identifier=phone, ip=ip)
+    return {"sent": True, "channel": "both", "to": e["to"], "expiresIn": e["expiresIn"], "email": e, "phone": ph,
+            **({"demoCode": e["demoCode"]} if "demoCode" in e else {})}
 
 class OtpReqIn(BaseModel): identifier: str = Field(min_length=3, max_length=200)
 @router.post("/auth/otp/request")
 def otp_request(b: OtpReqIn, req: Request, db: Session = Depends(get_db)):
     ident, ip = b.identifier.strip(), client_ip(req)
+    from .auth_otp import detect, issue
+    kind, norm = detect(ident)  # 400 for something that's neither a phone, an email nor an @ID
+    if kind == "phone":  # #137: SMS code; unknown or unverified numbers get the same answer and nothing is sent
+        from .user_app import setting as ua_setting
+        if (cd := ua_setting(db, "limits.otpResendSec")) > 0:
+            last = db.scalar(select(func.max(M.OtpRequest.expires_at)).where(M.OtpRequest.identifier == norm, M.OtpRequest.expires_at > 0))
+            if last and (wait := last - OTP_TTL_MS + cd * 1000 - M.now_ms()) > 0:
+                raise HTTPException(429, f"Wait {wait // 1000 + 1} s before asking for a new code", headers={"Retry-After": str(wait // 1000 + 1)})
+        try: return issue(db, resolve(db, norm), channel="sms", purpose="login", target=norm, identifier=norm, ip=ip)
+        except HTTPException as e:
+            if e.status_code == 429: log_limited(db, norm, ip)
+            raise
     try: enforce("otp_request", ident.lower(), ip)
     except HTTPException: log_limited(db, ident, ip); raise
     from .user_app import setting as ua_setting
@@ -119,7 +150,10 @@ def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
     bad = HTTPException(400, "Invalid or expired code")
     u = resolve(db, ident)
     if not u: raise bad
-    r = db.scalar(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.code_hash != None).order_by(M.OtpRequest.at.desc()).limit(1))  # noqa: E711
+    from .auth_otp import detect
+    channel = "sms" if detect(ident)[0] == "phone" else "email"
+    r = db.scalar(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.code_hash != None, M.OtpRequest.purpose == "login",  # noqa: E711
+                                             M.OtpRequest.channel == channel).order_by(M.OtpRequest.at.desc()).limit(1))
     if not r or r.used_at or r.expires_at < M.now_ms(): raise bad
     if r.attempts >= OTP_MAX_ATTEMPTS: raise HTTPException(429, "Too many wrong attempts — request a new code")
     code = b.code.strip()
@@ -129,10 +163,15 @@ def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
         if r.attempts >= OTP_MAX_ATTEMPTS: raise HTTPException(429, "Too many wrong attempts — request a new code")
         raise bad
     r.used_at, r.verified = M.now_ms(), True
-    u.verified = True; audit(db, u.handle, "auth.otp_login")
+    if channel == "email": u.email_verified = True
+    if not u.verified and u.phone and not u.phone_verified:
+        raise HTTPException(403, "Finish sign-up: verify your phone number too")  # a phone sign-up is active only when both are verified
+    u.verified = True; audit(db, u.handle, "auth.otp_login", channel)
     accounts = db.scalars(select(M.User).where(M.User.email == u.email, M.User.verified == True).order_by(M.User.created_at)).all()  # noqa: E712
     from .routes_security import sign_in_or_challenge
-    return sign_in_or_challenge(db, u, req, "email code", {"user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts]})
+    from .auth_otp import login_extras
+    return sign_in_or_challenge(db, u, req, "phone code" if channel == "sms" else "email code",
+                                {"user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], **login_extras(db, u)})
 
 @router.post("/auth/logout-all")
 def logout_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
