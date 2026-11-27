@@ -20,7 +20,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
-from .security import current_user, audit, decode_access
+from .security import audit, decode_access
+from .perms import perm
 
 router = APIRouter()
 SCOPE_NS, BG_NS = "staff_scope", "breakglass"
@@ -91,11 +92,11 @@ class ScopeIn(BaseModel):
     reason: str = Field(min_length=3, max_length=300)
 
 @router.get("/admin/staff/{uid}/scope")
-def get_scope(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def get_scope(uid: str, u: M.User = Depends(perm("security")), db: Session = Depends(get_db)):
     _owner_or_security(u); return {"userId": uid, **scope(db, uid)}
 
 @router.put("/admin/staff/{uid}/scope")
-def put_scope(uid: str, b: ScopeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def put_scope(uid: str, b: ScopeIn, u: M.User = Depends(perm("security")), db: Session = Depends(get_db)):
     _owner_or_security(u)
     from .perms import STAFF_ROLES
     t = db.get(M.User, uid)
@@ -113,7 +114,7 @@ def put_scope(uid: str, b: ScopeIn, u: M.User = Depends(current_user), db: Sessi
 class BreakGlassIn(BaseModel): reason: str = Field(min_length=10, max_length=500); minutes: int = Field(default=30, ge=5, le=BG_MAX_MIN)
 
 @router.post("/admin/break-glass")
-def break_glass(b: BreakGlassIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def break_glass(b: BreakGlassIn, u: M.User = Depends(perm()), db: Session = Depends(get_db)):
     if u.role != "security_admin": raise HTTPException(403, "Emergency access is for security admins")
     if not u.totp_secret: raise HTTPException(403, "Turn on two-factor sign-in first")
     until = M.now_ms() + b.minutes * 60_000
@@ -130,12 +131,12 @@ def break_glass(b: BreakGlassIn, u: M.User = Depends(current_user), db: Session 
     return {"active": True, "until": until}
 
 @router.get("/admin/break-glass")
-def break_glass_status(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def break_glass_status(u: M.User = Depends(perm()), db: Session = Depends(get_db)):
     r = db.get(M.KV, (BG_NS, u.id)); v = (r.value or {}) if r else {}
     return {"active": v.get("until", 0) > M.now_ms(), "until": v.get("until"), "reason": v.get("reason")}
 
 @router.delete("/admin/break-glass")
-def end_break_glass(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def end_break_glass(u: M.User = Depends(perm()), db: Session = Depends(get_db)):
     r = db.get(M.KV, (BG_NS, u.id))
     if r: r.value = {**(r.value or {}), "until": 0, "endedAt": M.now_ms()}
     audit(db, u.handle, "staff.break_glass_end", ""); db.commit()
