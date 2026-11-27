@@ -1,5 +1,6 @@
 // Interactive Blink stickers: shown on a Blink in the viewer (answer once), and an editor for your own live Blinks.
 import React, { useEffect, useState } from 'react';
+import { withParams } from './RouteGuard';
 import { View, Text, Pressable, TextInput, StyleSheet, Linking } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, Row, useToast } from './UI';
@@ -93,7 +94,8 @@ function StickerCard({ s, mine, onAnswer }: { s: Sticker; mine: boolean; onAnswe
 
 // Editor: add stickers to one of your live Blinks, see responses.
 const KINDS = ['quiz', 'slider', 'question', 'countdown', 'link'] as const;
-export function BlinkStickersEdit({ route }: any) {
+export const BlinkStickersEdit = withParams(BlinkStickersEditScreen, ['id'], 'Blink');
+function BlinkStickersEditScreen({ route }: any) {
   const id: string = route?.params?.id; const { toast, show } = useToast();
   const [items, setItems] = useState<Sticker[]>([]); const [kind, setKind] = useState<(typeof KINDS)[number]>('quiz');
   const [prompt, setPrompt] = useState(''); const [opts, setOpts] = useState(['', '']); const [correct, setCorrect] = useState(0);
