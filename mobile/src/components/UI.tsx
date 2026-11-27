@@ -8,6 +8,7 @@ import { useNavigation } from '@react-navigation/native';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Icon, IconName } from './Icon';
 import { useConfig } from '../lib/config';
+import { useLexTitle, lexText } from '../lib/lexicon';
 
 export const hsl = (h: number, s = 80, l = 62) => `hsl(${h}, ${s}%, ${l}%)`;
 
@@ -26,13 +27,13 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
 }
 
 export function Header({ title, sub, right, back = true }: { title: string; sub?: string; right?: React.ReactNode; back?: boolean }) {
-  const nav = useNavigation<any>();
+  const nav = useNavigation<any>(); const shown = useLexTitle(title);
   return (
     <View style={st.header}>
       {back && nav.canGoBack() ? <IconBtn name="back" onPress={() => nav.goBack()} label="Back" /> : right ? <View style={{ width: 44 }} /> : null}
       <View style={{ flex: 1, alignItems: back && nav.canGoBack() ? 'flex-start' : 'center' }}>
-        <Text style={T.h2} numberOfLines={1}>{title}</Text>
-        {sub ? <Text style={[T.small, { marginTop: 2, textAlign: back && nav.canGoBack() ? 'left' : 'center' }]}>{sub}</Text> : null}
+        <Text style={T.h2} numberOfLines={1} accessibilityRole="header">{shown}</Text>
+        {sub ? <Text style={[T.small, { marginTop: 2, textAlign: back && nav.canGoBack() ? 'left' : 'center' }]}>{lexText(sub)}</Text> : null}
       </View>
       {right}
     </View>
@@ -183,8 +184,8 @@ export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { ico
   const inner = (<>
       {icon ? <View style={[st.rowIcon, { backgroundColor: tint + '14', borderColor: tint + '2E' }]}><Icon name={icon} size={20} color={tint} /></View> : null}
       <View style={{ flex: 1 }}>
-        <Text style={{ fontWeight: '700', fontSize: 15, color: C.ink }}>{title}</Text>
-        {sub ? <Text style={[T.small, { marginTop: 2 }]} numberOfLines={2}>{sub}</Text> : null}
+        <Text style={{ fontWeight: '700', fontSize: 15, color: C.ink }}>{useLexTitle(title)}</Text>
+        {sub ? <Text style={[T.small, { marginTop: 2 }]} numberOfLines={2}>{lexText(sub)}</Text> : null}
       </View>
       {right ?? (onPress ? <Icon name="chevron" size={18} color={C.inkSoft} /> : null)}
   </>);

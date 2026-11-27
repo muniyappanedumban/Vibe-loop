@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.vibeloop.mobile"
@@ -58,7 +58,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "VibeLoop uses the camera for photos, Blinks, snaps and video calls.",
+          "cameraPermission": "VibeLoop uses the camera for photos, Blinks, Zaps and video calls.",
           "microphonePermission": "VibeLoop uses the microphone for videos, voice notes and calls.",
           "recordAudioAndroid": true
         }
