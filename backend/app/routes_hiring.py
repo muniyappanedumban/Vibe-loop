@@ -349,3 +349,20 @@ def hiring_loop(stop: threading.Event, every_sec: int = 600):   # 10 min: meetin
             remind_meetings(db); prune_meetings(db)
         except Exception: db.rollback()
         finally: db.close()
+
+
+# ---------- public company page (EM-15-005) ----------
+@router.get("/companies/{oid}")
+def company_page(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """A verified organisation's public page: name, verified legal identity, departments, open jobs. Unverified → 404."""
+    from . import models_ads as A
+    from .routes_org import _org
+    adv = db.get(A.Advertiser, oid); org = _org(db, oid) if adv else None
+    if not adv or org["verification"].get("status") != "verified" or adv.status == "suspended": raise HTTPException(404, "Company not found")
+    legal = org.get("legal") or {}
+    jobs = db.scalars(select(H.Job).where(H.Job.org_id == oid, H.Job.status == "open", H.Job.platform.in_(("glow", "both")),
+                                          H.Job.deadline_at > M.now_ms()).order_by(H.Job.at.desc()).limit(50)).all()
+    return {"id": oid, "name": adv.business_name, "legalName": legal.get("legalName"), "verified": True, "category": adv.category,
+            "website": adv.website or None, "departments": org.get("departments", []),
+            "registrations": {k: bool(legal.get(k)) for k in ("cin", "udyam", "gstin")},   # which registrations were verified — not the numbers
+            "openJobs": [job_json(j, db) for j in jobs]}

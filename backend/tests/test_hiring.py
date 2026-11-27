@@ -80,3 +80,22 @@ def test_resume_retention_180_days(client, admin, riya):
         db.get(H.Job, j["id"]).closed_at = M.now_ms() - RESUME_KEEP_MS - 1; db.commit()
         assert prune_closed(db) == 1
         x = db.get(H.Application, a["id"]); assert x.resume_url is None and x.answers == [] and x.pruned and x.status == "applied"
+
+def test_company_page(client, admin, riya):
+    oid = verified_employer(client, admin, riya); j = live_job(client, admin, riya)
+    c = client.get(f"/companies/{oid}", headers=login(client, "u1@demo.vibeloop.app")).json()
+    assert c["verified"] and c["registrations"] == {"cin": True, "udyam": False, "gstin": True} and c["openJobs"][0]["id"] == j["id"]
+    assert "33ABCDE" not in str(c)                                                    # registration numbers aren't published
+    assert client.get("/companies/adv_nope", headers=riya).status_code == 404
+
+def test_erasure_covers_hiring(client, admin, riya):
+    """Generic purge (every user-FK table) removes a poster's jobs (applications cascade) and an applicant's applications."""
+    from app.routes_trust import purge_user
+    verified_employer(client, admin, riya); j = live_job(client, admin, riya)
+    u1 = candidate(client)
+    a = client.post(f"/hiring/jobs/{j['id']}/apply", headers=u1, json={"answers": ["3"], "consent": True}).json()
+    with SessionLocal() as db:
+        purge_user(db, db.get(M.User, me(client, u1)["id"]), "test"); db.commit()
+        assert db.get(H.Application, a["id"]) is None
+        purge_user(db, db.get(M.User, me(client, riya)["id"]), "test"); db.commit()
+        assert db.get(H.Job, j["id"]) is None
