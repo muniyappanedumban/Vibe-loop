@@ -1,0 +1,213 @@
+"""Media rights registry (owner: open-source / copyright-safe media). See docs/media/ASSET_RIGHTS_POLICY.md and
+docs/media/ASSET_REGISTRY_SCHEMA.md.
+
+Every library asset the platform offers (library sounds, admin filter presets, stickers, fonts, images) has a rights record.
+New records start PENDING_REVIEW; a rights reviewer (not the person who filed it) approves or rejects them. Only APPROVED,
+in-term records with in-app permission make an asset selectable (`usable()`), enforced in the Sound library and the
+filter presets served in /app-config. Licence rules are checked on approval:
+  * NonCommercial licences (CC BY-NC*) are rejected while the platform is commercial (KV rights/settings.platformCommercial,
+    default true) and can never carry commercial permission.
+  * NoDerivatives licences (CC BY-ND*) are rejected for editing, and for asset types the app edits (sounds are trimmed,
+    presets/stickers are composited).
+  * Sounds track composition (song-writing/publishing) and recording (master) rights separately; both must be cleared.
+Every change is an append-only event in asset_rights_events and in the audit log."""
+import re
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, Text, select, func, or_
+from sqlalchemy.orm import Mapped, mapped_column, Session
+from .db import Base, get_db
+from . import models as M
+from .security import audit
+from .perms import perm
+
+router = APIRouter()
+RIGHTS = perm("rights")
+TYPES = ("sound", "preset", "sticker", "font", "image", "video", "other")
+SOURCES = ("own", "commissioned", "licensed", "open_license", "public_domain", "creator_upload")
+STATUSES = ("PENDING_REVIEW", "APPROVED", "REJECTED", "SUSPENDED")
+EDITED_TYPES = {"sound", "preset", "sticker"}
+
+
+class MediaAsset(Base):
+    __tablename__ = "media_assets"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("ast"))
+    type: Mapped[str] = mapped_column(String(10), index=True); ref_id: Mapped[str | None] = mapped_column(String(60), nullable=True, index=True)
+    title: Mapped[str] = mapped_column(String(160)); rights_holder: Mapped[str] = mapped_column(String(160))
+    source: Mapped[str] = mapped_column(String(16))
+    license_name: Mapped[str] = mapped_column(String(80)); license_version: Mapped[str] = mapped_column(String(20), default="")
+    license_url: Mapped[str] = mapped_column(String(300), default=""); evidence_ref: Mapped[str] = mapped_column(String(300), default="")
+    ownership_declaration: Mapped[str] = mapped_column(Text, default="")
+    perm_commercial: Mapped[bool] = mapped_column(Boolean, default=False); perm_edit: Mapped[bool] = mapped_column(Boolean, default=False)
+    perm_in_app: Mapped[bool] = mapped_column(Boolean, default=False); perm_redistribute: Mapped[bool] = mapped_column(Boolean, default=False)
+    attribution: Mapped[str] = mapped_column(String(300), default=""); territory: Mapped[str] = mapped_column(String(60), default="WORLD")
+    starts_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True); expires_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    restrictions: Mapped[str] = mapped_column(Text, default="")
+    composition: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # sounds: {holder, license, evidenceRef}
+    recording: Mapped[dict | None] = mapped_column(JSON, nullable=True)    # sounds: {holder, license, evidenceRef}
+    status: Mapped[str] = mapped_column(String(16), default="PENDING_REVIEW", index=True)
+    reviewer: Mapped[str | None] = mapped_column(String(120), nullable=True); reviewed_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    reason: Mapped[str] = mapped_column(String(300), default="")
+    created_by: Mapped[str] = mapped_column(String(40)); created_handle: Mapped[str] = mapped_column(String(120))
+    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms, index=True); updated_at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+
+class AssetRightsEvent(Base):
+    __tablename__ = "asset_rights_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    asset_id: Mapped[str] = mapped_column(String(40), index=True); action: Mapped[str] = mapped_column(String(20))
+    by: Mapped[str] = mapped_column(String(120)); detail: Mapped[dict] = mapped_column(JSON, default=dict)
+    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+
+
+def settings(db: Session) -> dict:
+    r = db.get(M.KV, ("rights", "settings")); return {"enforce": True, "platformCommercial": True, **((r.value if r else None) or {})}
+
+def is_nc(lic: str) -> bool: return bool(re.search(r"(^|[\s-])NC([\s-]|$)", (lic or "").upper().replace("_", "-")))
+def is_nd(lic: str) -> bool: return bool(re.search(r"(^|[\s-])ND([\s-]|$)", (lic or "").upper().replace("_", "-")))
+
+def problems(db: Session, a: MediaAsset) -> list[str]:
+    """Why this record can't be approved (empty = OK)."""
+    out, s = [], settings(db)
+    if not a.rights_holder.strip(): out.append("rights holder is required")
+    if not a.license_name.strip(): out.append("licence name is required")
+    if a.source not in ("own", "public_domain") and not (a.license_url or a.evidence_ref): out.append("a licence URL or evidence reference is required")
+    if not a.perm_in_app: out.append("in-app use isn't permitted")
+    for lic in [a.license_name] + [x.get("license", "") for x in (a.composition, a.recording) if x]:
+        if is_nc(lic):
+            if a.perm_commercial: out.append(f"{lic} is NonCommercial — commercial permission can't be granted")
+            if s["platformCommercial"]: out.append(f"{lic} is NonCommercial — rejected for commercial use (VibeLoop is a commercial platform)")
+        if is_nd(lic):
+            if a.perm_edit: out.append(f"{lic} is NoDerivatives — edit permission can't be granted")
+            if a.type in EDITED_TYPES: out.append(f"{lic} is NoDerivatives — rejected for editing ({a.type}s are edited in the app)")
+    if a.type in EDITED_TYPES and not a.perm_edit: out.append(f"{a.type}s are edited in the app — edit permission is required")
+    if a.type == "sound":
+        for side, x in (("composition", a.composition), ("recording", a.recording)):
+            if not x or not (x.get("holder") or "").strip() or not (x.get("license") or "").strip(): out.append(f"{side} rights (holder + licence) are required for sounds")
+    if a.expires_at and a.expires_at <= M.now_ms(): out.append("the licence has expired")
+    if a.starts_at and a.expires_at and a.expires_at <= a.starts_at: out.append("expiry must be after the start")
+    return list(dict.fromkeys(out))
+
+def _in_term(a: MediaAsset, now: int) -> bool: return (not a.starts_at or a.starts_at <= now) and (not a.expires_at or a.expires_at > now)
+
+def usable_ids(db: Session, type_: str) -> set[str]:
+    now = M.now_ms()
+    rows = db.scalars(select(MediaAsset).where(MediaAsset.type == type_, MediaAsset.status == "APPROVED", MediaAsset.perm_in_app == True, MediaAsset.ref_id.is_not(None))).all()  # noqa: E712
+    return {a.ref_id for a in rows if _in_term(a, now)}
+
+def usable(db: Session, type_: str, ref_id: str) -> bool:
+    return not settings(db)["enforce"] or ref_id in usable_ids(db, type_)
+
+def _event(db: Session, a: MediaAsset, action: str, by: str, detail: dict | None = None):
+    db.add(AssetRightsEvent(asset_id=a.id, action=action, by=by, detail=detail or {})); audit(db, by, f"rights.{action}", f"{a.id} {a.type}:{a.ref_id or '-'} {a.title}"[:300])
+
+def aj(a: MediaAsset, db: Session | None = None, full: bool = False) -> dict:
+    d = {"id": a.id, "type": a.type, "refId": a.ref_id, "title": a.title, "rightsHolder": a.rights_holder, "source": a.source,
+         "license": {"name": a.license_name, "version": a.license_version, "url": a.license_url}, "evidenceRef": a.evidence_ref,
+         "ownershipDeclaration": a.ownership_declaration,
+         "permissions": {"commercial": a.perm_commercial, "edit": a.perm_edit, "inApp": a.perm_in_app, "redistribute": a.perm_redistribute},
+         "attribution": a.attribution, "territory": a.territory, "startsAt": a.starts_at, "expiresAt": a.expires_at, "restrictions": a.restrictions,
+         "composition": a.composition, "recording": a.recording, "status": a.status, "reviewer": a.reviewer, "reviewedAt": a.reviewed_at,
+         "reason": a.reason, "createdBy": a.created_handle, "at": a.at, "updatedAt": a.updated_at}
+    if full and db is not None:
+        d["problems"] = problems(db, a)
+        d["history"] = [{"action": e.action, "by": e.by, "detail": e.detail, "at": e.at} for e in db.scalars(select(AssetRightsEvent).where(AssetRightsEvent.asset_id == a.id).order_by(AssetRightsEvent.id))]
+    return d
+
+
+class Side(BaseModel): holder: str = Field(min_length=1, max_length=160); license: str = Field(min_length=1, max_length=80); evidenceRef: str = Field(default="", max_length=300)
+class Perms(BaseModel): commercial: bool = False; edit: bool = False; inApp: bool = False; redistribute: bool = False
+class AssetIn(BaseModel):
+    type: str = Field(pattern="^(" + "|".join(TYPES) + ")$"); refId: str | None = Field(default=None, max_length=60)
+    title: str = Field(min_length=1, max_length=160); rightsHolder: str = Field(min_length=1, max_length=160)
+    source: str = Field(pattern="^(" + "|".join(SOURCES) + ")$")
+    licenseName: str = Field(min_length=1, max_length=80); licenseVersion: str = Field(default="", max_length=20)
+    licenseUrl: str = Field(default="", max_length=300, pattern=r"^(https?://.*)?$"); evidenceRef: str = Field(default="", max_length=300)
+    ownershipDeclaration: str = Field(default="", max_length=4000); permissions: Perms = Field(default_factory=Perms)
+    attribution: str = Field(default="", max_length=300); territory: str = Field(default="WORLD", pattern=r"^(WORLD|[A-Z]{2}(,[A-Z]{2})*)$")
+    startsAt: int | None = Field(default=None, ge=0); expiresAt: int | None = Field(default=None, ge=0); restrictions: str = Field(default="", max_length=2000)
+    composition: Side | None = None; recording: Side | None = None
+
+def _apply(a: MediaAsset, b: AssetIn):
+    a.type, a.ref_id, a.title, a.rights_holder, a.source = b.type, b.refId, b.title.strip(), b.rightsHolder.strip(), b.source
+    a.license_name, a.license_version, a.license_url, a.evidence_ref = b.licenseName.strip(), b.licenseVersion, b.licenseUrl, b.evidenceRef
+    a.ownership_declaration = b.ownershipDeclaration
+    a.perm_commercial, a.perm_edit, a.perm_in_app, a.perm_redistribute = b.permissions.commercial, b.permissions.edit, b.permissions.inApp, b.permissions.redistribute
+    a.attribution, a.territory, a.starts_at, a.expires_at, a.restrictions = b.attribution, b.territory, b.startsAt, b.expiresAt, b.restrictions
+    a.composition = b.composition.model_dump() if b.composition else None; a.recording = b.recording.model_dump() if b.recording else None
+    a.updated_at = M.now_ms()
+
+def _get(db: Session, aid: str) -> MediaAsset:
+    a = db.get(MediaAsset, aid, with_for_update=True)
+    if not a: raise HTTPException(404, "Asset not found")
+    return a
+
+@router.get("/admin/rights/assets")
+def list_assets(status: str | None = None, type: str | None = None, q: str | None = Query(None, max_length=80), limit: int = Query(200, ge=1, le=1000),
+                a: M.User = Depends(RIGHTS), db: Session = Depends(get_db)):
+    s = select(MediaAsset).order_by(MediaAsset.at.desc()).limit(limit)
+    if status: s = s.where(MediaAsset.status == status)
+    if type: s = s.where(MediaAsset.type == type)
+    if q: s = s.where(or_(MediaAsset.title.ilike(f"%{q}%"), MediaAsset.rights_holder.ilike(f"%{q}%"), MediaAsset.ref_id == q, MediaAsset.id == q))
+    counts = dict(db.execute(select(MediaAsset.status, func.count()).group_by(MediaAsset.status)).all())
+    return {"counts": counts, "assets": [aj(x) for x in db.scalars(s)], "settings": settings(db)}
+
+@router.get("/admin/rights/assets/{aid}")
+def get_asset(aid: str, a: M.User = Depends(RIGHTS), db: Session = Depends(get_db)):
+    x = db.get(MediaAsset, aid)
+    if not x: raise HTTPException(404, "Asset not found")
+    return aj(x, db, True)
+
+@router.post("/admin/rights/assets")
+def create_asset(b: AssetIn, a: M.User = Depends(RIGHTS), db: Session = Depends(get_db)):
+    x = MediaAsset(created_by=a.id, created_handle=a.handle); _apply(x, b); db.add(x); db.flush()
+    _event(db, x, "create", a.handle, {"status": x.status}); db.commit(); return aj(x, db, True)
+
+@router.put("/admin/rights/assets/{aid}")
+def edit_asset(aid: str, b: AssetIn, a: M.User = Depends(RIGHTS), db: Session = Depends(get_db)):
+    x = _get(db, aid); before = x.status
+    _apply(x, b); x.status, x.reviewer, x.reviewed_at = "PENDING_REVIEW", None, None  # any change needs a fresh review
+    _event(db, x, "edit", a.handle, {"from": before}); db.commit(); return aj(x, db, True)
+
+class ReasonIn(BaseModel): reason: str = Field(default="", max_length=300)
+
+@router.post("/admin/rights/assets/{aid}/approve")
+def approve(aid: str, b: ReasonIn | None = None, a: M.User = Depends(RIGHTS), db: Session = Depends(get_db)):
+    x = _get(db, aid)
+    if x.status not in ("PENDING_REVIEW", "SUSPENDED"): raise HTTPException(409, f"Asset is {x.status}")
+    last_editor = db.scalar(select(AssetRightsEvent.by).where(AssetRightsEvent.asset_id == x.id, AssetRightsEvent.action.in_(("create", "edit"))).order_by(AssetRightsEvent.id.desc()))
+    if last_editor == a.handle: raise HTTPException(403, "Another rights reviewer must approve what you filed or edited")
+    if (p := problems(db, x)): raise HTTPException(400, {"message": "Can't approve", "problems": p})
+    x.status, x.reviewer, x.reviewed_at, x.reason = "APPROVED", a.handle, M.now_ms(), (b.reason if b else "")[:300]
+    _event(db, x, "approve", a.handle); db.commit(); return aj(x, db, True)
+
+@router.post("/admin/rights/assets/{aid}/{action}")
+def decide(aid: str, action: str, b: ReasonIn, a: M.User = Depends(RIGHTS), db: Session = Depends(get_db)):
+    if action not in ("reject", "suspend"): raise HTTPException(404, "Unknown action")
+    if len(b.reason.strip()) < 3: raise HTTPException(400, "Give a reason")
+    x = _get(db, aid)
+    if action == "reject" and x.status != "PENDING_REVIEW": raise HTTPException(409, f"Asset is {x.status}")
+    if action == "suspend" and x.status != "APPROVED": raise HTTPException(409, f"Asset is {x.status}")
+    x.status = "REJECTED" if action == "reject" else "SUSPENDED"; x.reviewer, x.reviewed_at, x.reason = a.handle, M.now_ms(), b.reason.strip()
+    _event(db, x, action, a.handle, {"reason": x.reason}); db.commit(); return aj(x, db, True)
+
+@router.get("/admin/rights/check")
+def check(type: str = Query(..., pattern="^(" + "|".join(TYPES) + ")$"), refId: str = Query(..., max_length=60), a: M.User = Depends(RIGHTS), db: Session = Depends(get_db)):
+    return {"type": type, "refId": refId, "usable": usable(db, type, refId), "enforced": settings(db)["enforce"]}
+
+@router.put("/admin/rights/settings")
+def put_settings(b: dict, a: M.User = Depends(RIGHTS), db: Session = Depends(get_db)):
+    s = settings(db)
+    for k, v in b.items():
+        if k not in ("enforce", "platformCommercial") or not isinstance(v, bool): raise HTTPException(400, "Settings: enforce, platformCommercial (true/false)")
+        s[k] = v
+    if s != settings(db) and not s["enforce"]:
+        from . import makerchecker as MC  # turning enforcement off is four-eyes when maker-checker is on
+        if (g := MC.gate(db, a, "commission", "rights.settings", b, 0, f"rights settings {b}")): return g
+    db.merge(M.KV(ns="rights", key="settings", value=s))
+    from .routes_config import bump
+    bump(db); audit(db, a.handle, "rights.settings", str(b)); db.commit(); return s
+
+def _register():
+    from . import makerchecker as MC
+    MC.register("rights.settings")(lambda db, p, ap: put_settings(p, ap, db))
+_register()

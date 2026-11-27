@@ -19,6 +19,8 @@ from .serial import posts_json
 from .routes_feed import can_see, my_circles, blocked_ids, viewable_post
 
 router = APIRouter()
+from . import regional_trends as _RTR  # noqa: E402  ADMIN-6 regional trends
+router.include_router(_RTR.router)
 from . import spark_boost as SB  # noqa: E402  Spark Boost (mounted here; ranking hook below)
 router.include_router(SB.router)
 

@@ -10,8 +10,8 @@ from . import models as M
 from .db import get_db
 from .security import current_user
 
-STAFF_ROLES = ("owner", "super_admin", "ops_admin", "moderator", "security_admin", "finance_admin", "marketing_admin", "analyst", "support", "admin")
-EDITABLE_ROLES = ("super_admin", "ops_admin", "moderator", "security_admin", "finance_admin", "marketing_admin", "analyst", "support")
+STAFF_ROLES = ("owner", "super_admin", "ops_admin", "moderator", "security_admin", "finance_admin", "marketing_admin", "analyst", "support", "rights_reviewer", "auditor", "admin")
+EDITABLE_ROLES = ("super_admin", "ops_admin", "moderator", "security_admin", "finance_admin", "marketing_admin", "analyst", "support", "rights_reviewer", "auditor")
 LEGACY = {"admin": "super_admin"}  # pre-matrix role name keeps working with super_admin grants
 
 AREAS = {
@@ -20,7 +20,7 @@ AREAS = {
     "marketing": "Promos, Boosts (sponsored cards), campaigns",
     "config": "Switches, app settings, zones, languages, integrations", "security": "Sessions, 2FA, abuse, E2EE",
     "privacy": "Privacy requests, retention", "ops": "Realtime, calls, push, uploads, health", "audit": "Paper trail",
-    "analytics": "Dashboards and stats", "roles": "See the role matrix",
+    "analytics": "Dashboards and stats", "roles": "See the role matrix", "rights": "Media rights registry, licences, upload rights review",
 }
 READ_ONLY = {"audit", "analytics", "roles"}
 PERMISSIONS = [f"{a}.{x}" for a in AREAS for x in (("read",) if a in READ_ONLY else ("read", "write"))]
@@ -37,6 +37,8 @@ DEFAULT_MATRIX: dict[str, list[str]] = {
     "marketing_admin": _rw("marketing", "content") + ["analytics.read", "users.read"],
     "analyst": ["analytics.read", "users.read", "finance.read", "moderation.read", "ops.read"],
     "support": _rw("support") + ["users.read", "moderation.read", "privacy.read", "content.read"],
+    "rights_reviewer": _rw("rights") + ["content.read", "moderation.read", "users.read", "audit.read"],
+    "auditor": [p for p in PERMISSIONS if p.endswith(".read")],  # read-only auditor: sees everything, changes nothing
 }
 
 def granular_on(db: Session, u) -> bool:
