@@ -35,7 +35,8 @@ def _after(host: str, ok: bool, err: str = ""):
 
 def _call(method: str, url, **kw):
     host = _host(url); _before(host)
-    try: r = httpx.request(method, url, **kw)
+    fn = {"GET": httpx.get, "POST": httpx.post, "PUT": httpx.put}.get(method)   # same functions callers (and tests) expect
+    try: r = fn(url, **kw) if fn else httpx.request(method, url, **kw)
     except httpx.HTTPError as e:
         _after(host, False, type(e).__name__); raise
     _after(host, r.status_code < 500, f"HTTP {r.status_code}")

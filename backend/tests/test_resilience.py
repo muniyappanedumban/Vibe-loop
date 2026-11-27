@@ -13,6 +13,7 @@ def test_breaker_opens_fails_fast_and_recovers(monkeypatch):
         return Resp(fake.code)
     fake.mode, fake.code = "down", 200
     monkeypatch.setattr(httpx, "request", fake)
+    for m in ("get", "post", "put"): monkeypatch.setattr(httpx, m, lambda url, _m=m.upper(), **k: fake(_m, url, **k))
     for _ in range(R.FAILS):
         with pytest.raises(httpx.HTTPError): R.http.post("https://api.provider.test/x")
     assert R.snapshot()["api.provider.test"]["state"] == "open"
@@ -26,7 +27,7 @@ def test_breaker_opens_fails_fast_and_recovers(monkeypatch):
 
 def test_5xx_counts_and_half_open_failure_reopens(monkeypatch):
     R.reset()
-    monkeypatch.setattr(httpx, "request", lambda m, u, **k: Resp(503))
+    monkeypatch.setattr(httpx, "post", lambda u, **k: Resp(503))
     for _ in range(R.FAILS): R.http.post("https://pay.test/a")
     assert R.snapshot()["pay.test"]["state"] == "open"
     t = [R.time.monotonic() + R.COOL + 1]; monkeypatch.setattr(R.time, "monotonic", lambda: t[0])
