@@ -46,6 +46,7 @@ export function GroupInfo({ navigation, route }: any) {
             </View>} />); })}
       </CCard>
       {admin ? <GroupQrPanel cid={id} /> : null}
+      <CCard style={{ marginBottom: 10 }}><CRow icon="clock" title="Plans & events" sub="Make a plan, everyone answers Yes / Maybe / No" onPress={() => navigation.navigate('PlanBoard', { convId: id })} /></CCard>
       {admin ? <CCard style={{ marginBottom: 10 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>Linked community</Text>
         <Text style={[ct.small, { marginBottom: 6 }]}>Linking shows the community from this group. Joining the community never adds anyone to this chat.</Text>
