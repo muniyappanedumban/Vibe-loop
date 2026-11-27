@@ -1,7 +1,7 @@
 """EM-22 Vibe Pulse · one operations overview, plus aggregate-only app telemetry. No per-person data is stored by Pulse.
 
   GET  /admin/pulse/overview?days=7          (analytics.read)
-    people       active today / in the window, verified accounts, active by state (groups under K_MIN folded)
+    people       active today / in the window, active by state (verified accounts: /admin/bi/overview) (groups under K_MIN folded)
     modules      Hush: people who sent messages · Glow: people who posted or viewed; module switches (telemetry)
     content      uploads by kind (photo / video / audio / file), new posts by kind, new Blinks
     messaging    delivery latency p50/p95 (message → first delivered receipt), delivered share
@@ -92,7 +92,7 @@ def overview(days: int = Query(7, ge=1, le=90), a: M.User = Depends(ANA), db: Se
                                .where(AC.ActiveDay.day >= AC.day_add(t, -days + 1)).group_by(M.User.state)).all())
     other = sum(n for s, n in by_state.items() if n < K_MIN or not s)
     people = {"activeToday": AC.distinct_between(db, t, t), "activeInWindow": AC.distinct_between(db, AC.day_add(t, -days + 1), t),
-              "verified": db.scalar(select(func.count()).select_from(M.User).where(M.User.verified.is_(True))) or 0,
+              "verified": "see /admin/bi/overview (verified accounts, EM-22-007)",
               "byState": {**{s: n for s, n in by_state.items() if s and n >= K_MIN}, **({"other": other} if other else {})}}
     hush_people = db.scalar(select(func.count(func.distinct(M.ChatMsg.sender))).where(M.ChatMsg.at >= since)) or 0
     glow_people = db.scalar(select(func.count(func.distinct(M.Post.author_id))).where(M.Post.at >= since)) or 0
