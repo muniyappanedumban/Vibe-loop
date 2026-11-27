@@ -10,3 +10,9 @@
 Trace of the enterprise spec against the code: `docs/registers/ENTERPRISE_MASTER_TRACE.csv`
 (one row per requirement: status EXISTING / PARTIAL / MISSING / NEEDS_DECISION / OWNER, the current name in the app, evidence path:line, gap, size).
 Single-pass audit of develop on 27 Nov 2026 by read-only agents; rows are not yet independently verified — confirm the evidence before building.
+
+## One checklist: `docs/registers/REQUIREMENT_TRACEABILITY.csv` (vlq #193)
+1,742 rows, original ids kept, no second matrix: enterprise spec trace (EM-*), MASTER_GAP_REGISTER (its ids),
+200 PRD features (PRD-nnn, from mobile/src/data/prd.ts), 150 social-roadmap features (SOC-nnn, features.ts; SAME-AS-PRD links),
+add-on screens (ADDON-<route>). "IMPLEMENTED-UI" = a registered screen exists; it does not prove a backend or admin control.
+Regenerate when a source changes; the Hush+Glow V2 rows live in docs/HUSH_GLOW_V2_GAP.md and link by HGV2 id.
