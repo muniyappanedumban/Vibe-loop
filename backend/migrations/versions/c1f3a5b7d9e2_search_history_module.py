@@ -1,14 +1,14 @@
 """FSI-1: search history per module (Hush / Glow kept apart)
 
 Revision ID: c1f3a5b7d9e2
-Revises: b9e1a3c5d7f8
+Revises: a3c5e7f9b1d2
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
 revision: str = 'c1f3a5b7d9e2'
-down_revision: Union[str, Sequence[str], None] = 'b9e1a3c5d7f8'
+down_revision: Union[str, Sequence[str], None] = 'a3c5e7f9b1d2'
 branch_labels = None
 depends_on = None
 

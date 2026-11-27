@@ -41,14 +41,14 @@ export function OrbitActivePill({ navigation }: { navigation: any }) {
 
 export function Orbit({ navigation }: any) {
   const [st, setSt] = useState<Status | null>(null); const [err, setErr] = useState('');
-  const [friends, setFriends] = useState<U[]>([]); const [pick, setPick] = useState<string[]>([]);
+  const [friends, setFriends] = useState<U[]>([]); const [friendsErr, setFriendsErr] = useState<string | null>(null); const [friendsDone, setFriendsDone] = useState(false); const [pick, setPick] = useState<string[]>([]);
   const [ttl, setTtl] = useState<number | null>(null); const [precise, setPrecise] = useState(false); const [busy, setBusy] = useState(false);
-  const { show, toast } = useToast(); const watch = useRef<Location.LocationSubscription | null>(null);
+  const { show, toast } = useToast(); const putFailed = useRef(false); const watch = useRef<Location.LocationSubscription | null>(null);
 
   const load = useCallback(() => {
     if (!online()) { setErr('Sign in to use Orbit Map.'); return; }
     call<Status>('GET', '/orbit/status').then(d => { setSt(d); setErr(''); setTtl(t => t ?? d.ttlOptionsMin[1] ?? d.ttlOptionsMin[0]); }).catch(e => setErr(e.message));
-    call<{ friends: U[] }>('GET', '/friends').then(d => setFriends(d.friends)).catch(() => {});
+    call<{ friends: U[] }>('GET', '/friends').then(d => { setFriends(d.friends); setFriendsErr(null); setFriendsDone(true); }).catch(e => setFriendsErr(e?.message || 'Could not load your friends'));
   }, []);
   useFocusEffect(load);
 
@@ -59,7 +59,8 @@ export function Orbit({ navigation }: any) {
     Location.getForegroundPermissionsAsync().then(p => {
       if (!p.granted || gone || watch.current) return;
       Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, timeInterval: 30_000, distanceInterval: 50 },
-        pos => { call('PUT', '/orbit/me/location', { lat: pos.coords.latitude, lng: pos.coords.longitude }).catch(() => {}); })
+        pos => { call('PUT', '/orbit/me/location', { lat: pos.coords.latitude, lng: pos.coords.longitude }).then(() => { putFailed.current = false; })
+          .catch(e => { if (!putFailed.current) show(`Couldn't update your location — friends may see an old spot (${e?.message ?? 'network error'})`, 'err'); putFailed.current = true; }); })
         .then(w => { if (gone) w.remove(); else watch.current = w; });
     });
     return () => { gone = true; watch.current?.remove(); watch.current = null; };
@@ -107,7 +108,8 @@ export function Orbit({ navigation }: any) {
         {st.enabled ? (
           <Card style={{ marginTop: S.md }}>
             <Text style={T.h3}>{mine?.active ? 'Add friends' : 'Share my location'}</Text>
-            {!friends.length ? <Text style={[T.small, { marginTop: S.sm }]}>Orbit works with Hush friends. Add friends first.</Text> : (
+            {friendsErr && !friends.length ? <View style={{ marginTop: S.sm }}><Text style={[T.small, { color: C.danger }]}>{friendsErr}</Text><Btn small kind="ghost" title="Try again" onPress={load} style={{ marginTop: 6 }} /></View>
+              : !friends.length ? (friendsDone ? <Text style={[T.small, { marginTop: S.sm }]}>Orbit works with Hush friends. Add friends first.</Text> : <ActivityIndicator color={C.violet} style={{ marginTop: S.sm }} />) : (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
                 {friends.map(f => { const on = pick.includes(f.id);
                   return <Chip key={f.id} label={f.name + (sharingWith.has(f.id) ? ' ·  sharing' : '')} active={on}

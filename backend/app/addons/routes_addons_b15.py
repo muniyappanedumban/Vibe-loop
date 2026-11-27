@@ -273,7 +273,7 @@ def place_drop(cid: str, b: PlaceIn, u: M.User = Depends(current_user), db: Sess
     for old in db.scalars(select(B15PlaceNote).where(B15PlaceNote.conv_id == c.id, B15PlaceNote.user_id == u.id, B15PlaceNote.until_at > t)).all():
         old.until_at = t  # one live note per person per chat — the new one replaces it
     n = B15PlaceNote(conv_id=c.id, user_id=u.id, place=b.place.strip(), note=b.note.strip(), until_at=t + b.minutes * MIN); db.add(n); db.commit()
-    for m in others(c, u.id): push(m, f"{u.name} is at {n.place}", n.note or "Dropped a place note", "PlaceNoteDrop", {"convId": c.id})
+    for m in others(c, u.id): push(m, f"{u.name} dropped a place note", n.note or "Tap to see where", "PlaceNoteDrop", {"convId": c.id})
     return place_json(db, n, u)
 
 @router.delete("/addons/b15/place-notes/{note_id}")

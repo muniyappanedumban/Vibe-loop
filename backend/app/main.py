@@ -19,6 +19,11 @@ from .serial import loop_json, post_json, posts_json, creator_json, chat_json, u
 from .routes_feed import viewable_post, blocked_ids
 import json as _json
 
+def js_num(x: float) -> str:
+    """Format a number exactly like JS String(n) for the range we accept (< 1e21): '600', '600.5', '1234567'.
+    Python's :g switches to exponent form at 1e6 and drops digits, so large payout approvals never matched."""
+    return str(int(x)) if float(x).is_integer() else repr(float(x))
+
 PAGE_MAX = 100  # hard cap for every list endpoint / sub-list
 def page(limit: int) -> int: return max(1, min(int(limit), PAGE_MAX))
 def small_dict(d: dict, what: str, max_keys: int = 50, max_bytes: int = 16_384) -> dict:
@@ -48,6 +53,8 @@ def start_loops(stop):
     from .alert_sink import alert_loop            # ENT-09: alert rules → webhook
     from .routes_retention import retention_loop  # ENT-12: scheduled retention purge (policy.scheduled)
     jobs.start("render", render_loop, stop, leader=False)  # renders claim jobs with SKIP LOCKED: parallel across processes is fine
+    from .storage import storage_loop             # MEDIA_BACKEND=s3: copy local media to the bucket, retry erasure deletes
+    jobs.start("storage", storage_loop, stop, leader=False)  # per host: one sweeper per media volume (file lock); idle in local mode
     for name, fn in (("purge", purge_loop), ("addons", addons_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
                      ("retention", retention_loop)):
@@ -336,7 +343,7 @@ def request_payout(b: PayoutIn, u: M.User = Depends(require("creator", "owner"))
     from .payouts import kyc_ok
     if not kyc_ok(db, u.id): raise HTTPException(403, "Add your payout details and get them verified (KYC) before cashing out")
     if paise > balance(db, u): raise HTTPException(400, "Amount exceeds available balance")
-    tok = consume_approval(db, u, b.approvalToken, "payout", f"{b.amount:g}")
+    tok = consume_approval(db, u, b.approvalToken, "payout", js_num(b.amount))  # same text as the client's `${amount}`
     p = M.Payout(creator_id=u.id, amount=b.amount, token_id=tok.jti); db.add(p); db.flush()
     ledger.reserve_payout(db, u.id, p.id, paise)
     audit(db, u.handle, "payout.request", f"{b.amount:g}"); db.commit()
@@ -723,3 +730,5 @@ from . import routes_recovery; app.include_router(routes_recovery.router)  # ema
 from . import routes_channels; app.include_router(routes_channels.router)  # Hush broadcast channels (features.broadcastChannels)
 from . import routes_shoptags; app.include_router(routes_shoptags.router)  # shopping tags on Drops (features.shoppingTags)
 from . import routes_device_login; app.include_router(routes_device_login.router)  # sign in with a code / approval from a signed-in device
+from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped QR invite tokens (features.qrTokens)
+from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)

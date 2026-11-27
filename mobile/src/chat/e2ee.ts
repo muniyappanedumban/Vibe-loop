@@ -1,6 +1,6 @@
 // End-to-end encryption for 1:1 Hush text: NaCl box (X25519 + XSalsa20-Poly1305) via tweetnacl.
 // Private key never leaves the device (SecureStore). The server only stores public keys and ciphertext.
-// Honest scope: per-message box encryption, no forward secrecy yet (Signal double-ratchet is the upgrade path); groups not yet.
+// Honest scope: per-message box encryption to every published device key, no forward secrecy yet (Signal double-ratchet is the upgrade path); groups not yet.
 import nacl from 'tweetnacl';
 import { encodeBase64, decodeBase64, encodeUTF8, decodeUTF8 } from 'tweetnacl-util';
 import { Platform } from 'react-native';
@@ -10,8 +10,10 @@ import { feature } from '../lib/config';
 
 const KEY = (id: string) => `vibeloop.e2ee.${id.replace(/[^\w.-]/g, '_')}`;
 const store = { get: async (k: string) => (Platform.OS === 'web' ? globalThis.localStorage?.getItem(k) ?? null : SecureStore.getItemAsync(k)), set: async (k: string, v: string) => (Platform.OS === 'web' ? globalThis.localStorage?.setItem(k, v) : SecureStore.setItemAsync(k, v)) };
-let mine: nacl.BoxKeyPair | null = null; const peerKeys = new Map<string, string>();
+let mine: nacl.BoxKeyPair | null = null;
 const deviceId = () => `${Platform.OS}-${useSession.getState().activeId}`;
+/** v1: one box to one device (legacy). v2: one box per recipient device key (peer's devices + the sender's own). */
+export type Enc = { v: number; nonce: string; box?: string; boxes?: Record<string, string>; senderKey: string };
 
 /** Create (once) and publish this device's public key. */
 export async function ensureKeys() {
@@ -22,24 +24,61 @@ export async function ensureKeys() {
   call('PUT', '/keys', { publicKey: encodeBase64(mine.publicKey), deviceId: deviceId() }).catch(() => {});
   return encodeBase64(mine.publicKey);
 }
-async function peerKey(userId: string) {
-  if (peerKeys.has(userId)) return peerKeys.get(userId)!;
-  const r = await call<any>('GET', `/users/${userId}/keys`); const k = Array.isArray(r) ? r[0]?.publicKey : r?.keys?.[0]?.publicKey ?? r?.publicKey;
-  if (!k) throw new Error('They haven’t set up encryption yet'); peerKeys.set(userId, k); return k;
+
+// Key directory: every device key a user has published, refetched after a short TTL so new devices / reinstalls show up.
+// Trust-on-first-use pinning: every key ever seen for a user is remembered on this device. A new key is reported
+// (keyChanged) instead of silently trusted, and older messages from a since-rotated key still verify.
+const TTL = 5 * 60_000;
+const dir = new Map<string, { keys: string[]; at: number }>();
+const PIN = (userId: string) => `${KEY(useSession.getState().activeId ?? 'anon')}.pins.${userId.replace(/[^\w.-]/g, '_')}`;
+async function pinned(userId: string): Promise<string[]> { try { return JSON.parse((await store.get(PIN(userId))) ?? '[]'); } catch { return []; } }
+async function deviceKeys(userId: string, fresh = false): Promise<{ keys: string[]; changed: boolean }> {
+  const hit = dir.get(userId);
+  if (hit && !fresh && Date.now() - hit.at < TTL) return { keys: hit.keys, changed: false };
+  const r = await call<any>('GET', `/users/${userId}/keys`);
+  const list: any[] = Array.isArray(r) ? r : r?.keys ?? (r?.publicKey ? [r] : []);
+  const keys = [...new Set(list.map(k => k?.publicKey).filter((k): k is string => typeof k === 'string' && k.length === 44))];
+  const pins = await pinned(userId); const fresh_ = keys.filter(k => !pins.includes(k));
+  if (fresh_.length) await store.set(PIN(userId), JSON.stringify([...pins, ...fresh_]));
+  dir.set(userId, { keys, at: Date.now() });
+  return { keys, changed: pins.length > 0 && fresh_.length > 0 };
 }
-export async function encryptFor(userId: string, text: string) {
+/** Keys accepted as genuinely belonging to userId: their current directory keys plus every key pinned for them earlier. */
+async function trusted(userId: string): Promise<Set<string>> {
+  let cur: string[] = []; try { cur = (await deviceKeys(userId)).keys; } catch {}
+  return new Set([...cur, ...(await pinned(userId))]);
+}
+
+/** Seal text to every device of the peer and every device of mine. keyChanged = the peer published a key not seen before. */
+export async function encryptFor(userId: string, text: string): Promise<{ enc: Enc; keyChanged: boolean }> {
   if (!mine) await ensureKeys(); if (!mine) throw new Error('Encryption is off');
-  const nonce = nacl.randomBytes(nacl.box.nonceLength);
-  const box = nacl.box(decodeUTF8(text), nonce, decodeBase64(await peerKey(userId)), mine.secretKey);
-  return { v: 1, nonce: encodeBase64(nonce), box: encodeBase64(box), senderKey: encodeBase64(mine.publicKey) };
+  const me = useSession.getState().activeId;
+  const peer = await deviceKeys(userId, true);
+  if (!peer.keys.length) throw new Error('They haven’t set up encryption yet');
+  let own: string[] = []; if (me) { try { own = (await deviceKeys(me)).keys; } catch {} }
+  const myPk = encodeBase64(mine.publicKey);
+  const nonce = nacl.randomBytes(nacl.box.nonceLength); const msg = decodeUTF8(text);
+  const boxes: Record<string, string> = {};
+  for (const pk of [...new Set([myPk, ...peer.keys, ...own])].slice(0, 10)) boxes[pk] = encodeBase64(nacl.box(msg, nonce, decodeBase64(pk), mine.secretKey));
+  return { enc: { v: 2, nonce: encodeBase64(nonce), boxes, senderKey: myPk }, keyChanged: peer.changed };
 }
-/** Decrypt a message box. Works for both sides (NaCl box shares one key between the pair). */
-export async function decrypt(enc: { nonce: string; box: string; senderKey: string }, otherUserId: string, fromMe: boolean): Promise<string | null> {
+/** Decrypt a message. The claimed senderKey must be a key the sender published (or we pinned) — never trusted from the payload alone. */
+export async function decrypt(enc: Enc, otherUserId: string, fromMe: boolean): Promise<string | null> {
   try {
     if (!mine) await ensureKeys(); if (!mine) return null;
-    const other = fromMe ? await peerKey(otherUserId) : enc.senderKey;
-    const out = nacl.box.open(decodeBase64(enc.box), decodeBase64(enc.nonce), decodeBase64(other), mine.secretKey);
-    return out ? encodeUTF8(out) : null;
+    const myPk = encodeBase64(mine.publicKey); const nonce = decodeBase64(enc.nonce); const me = useSession.getState().activeId;
+    if (enc.boxes) {
+      const box = enc.boxes[myPk]; if (!box) return null;
+      if (enc.senderKey !== myPk && !(await trusted(fromMe ? me ?? '' : otherUserId)).has(enc.senderKey)) return null;
+      const out = nacl.box.open(decodeBase64(box), nonce, decodeBase64(enc.senderKey), mine.secretKey);
+      return out ? encodeUTF8(out) : null;
+    }
+    if (!enc.box) return null;
+    // v1: mine was sealed to one of the peer's keys; theirs must come from a key they actually published.
+    const peer = await trusted(otherUserId);
+    const candidates = fromMe ? [...peer] : peer.has(enc.senderKey) ? [enc.senderKey] : [];
+    for (const k of candidates) { const out = nacl.box.open(decodeBase64(enc.box), nonce, decodeBase64(k), mine.secretKey); if (out) return encodeUTF8(out); }
+    return null;
   } catch { return null; }
 }
 export const fingerprint = (pk?: string | null) => (pk ? pk.replace(/[^A-Za-z0-9]/g, '').slice(0, 24).match(/.{1,4}/g)!.join(' ') : '—');
