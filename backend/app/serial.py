@@ -25,11 +25,20 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
             "bg": p.bg, "slides": p.slides, "at": p.at, "shares": p.shares, "views": p.views, "mine": p.author_id == me.id,
             "reactions": {**{k: counts.get(k, 0) for k in ["heart", "fire", "laugh", "touch", "clap", "boom"]}, **{k: n for k, n in counts.items() if k.startswith("m") and n >= 1}},
             "comments": [{"by": me_id(c.by, me), "text": c.text, **({"mediaUrl": c.media_url} if c.media_url else {}), **({"moji": c.moji} if c.moji is not None else {})} for c in cms],  # Rich Replies show in previews
-            "mediaUrl": p.media_url, "lens": p.lens, "lat": p.lat, "lng": p.lng, "tags": p.tags or [], "collab": p.collab if (pre.get("collab") or {}).get(p.id, "accepted") == "accepted" or p.author_id == me.id else None,
-            "collabStatus": (pre.get("collab") or {}).get(p.id, "accepted") if p.collab else None, "sound": p.sound, "audience": p.audience,
+            "mediaUrl": p.media_url, "lens": p.lens, "lat": p.lat, "lng": p.lng, "tags": p.tags or [], "collab": p.collab, "sound": p.sound, "audience": p.audience,
             "mediaKind": p.media_kind, "edit": p.edit, "canvas": p.canvas, "media": p.media or ([{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else []),
             "publishAt": p.publish_at, "scheduled": p.publish_at is not None, "pinned": bool(p.pinned_at), "commentCount": pre["ccount"].get(p.id, 0),
             "poll": ({"q": p.poll["q"], "options": [{"text": o["text"], "votes": o["votes"]} for o in p.poll["options"]], "myVote": (p.poll.get("voters") or {}).get(me.id)} if p.poll else None)}
+
+# EM-13-111: collab label shows only once the partner accepts (kept outside the dict above so other PRs' edits to it don't collide)
+_post_json_base = post_json
+def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> dict:
+    if pre is None: pre = preload_posts(db, [p])
+    d = _post_json_base(db, p, me, pre)
+    st = (pre.get("collab") or {}).get(p.id, "accepted")
+    if p.collab and st != "accepted" and p.author_id != me.id: d["collab"] = None
+    d["collabStatus"] = st if p.collab else None
+    return d
 
 def preload_posts(db: Session, posts: list) -> dict:
     """3 queries for any number of posts (reaction counts, inline comments via window function, comment totals) — no N+1."""
