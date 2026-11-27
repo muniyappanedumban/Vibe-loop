@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from .db import get_db, SessionLocal
 from . import models as M
 from .security import current_user, current_user_any, require, audit
+from .stepup import require_step_up
 from .ratelimit import client_ip
 
 log = logging.getLogger("vibeloop.trust")
@@ -212,7 +213,7 @@ def admin_purge_due(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     n = purge_due(db); audit(db, a.handle, "privacy.purge_due", str(n)); db.commit(); return {"erased": n}
 
 @router.get("/me/export")
-def export_me(req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
+def export_me(req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db), _s=Depends(require_step_up("export"))):
     if not ua(db, "privacy.selfExport"): raise HTTPException(403, "Data download is turned off — contact support")
     from .ratelimit import enforce
     enforce("export", u.id, client_ip(req))
