@@ -97,7 +97,7 @@ def _backlogs(db: Session) -> list[dict]:
     out = []
     for t, label in BACKLOGS.items():
         try:
-            rows = db.execute(text(f"select status, count(*) from {t} group by status")).all()   # table names are constants above
+            rows = db.execute(text(f"select status, count(*) from {t} group by status")).all()   # nosec B608 — table names are constants above
             out.append({"key": t, "label": label, "byStatus": {str(s): int(n) for s, n in rows}})
         except Exception:
             db.rollback(); out.append({"key": t, "label": label, "byStatus": None})

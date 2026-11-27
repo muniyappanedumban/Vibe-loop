@@ -143,7 +143,7 @@ def export_other_tables(db: Session, uid: str) -> dict:
         if table in EXPORT_SKIP_TABLES or table == "users": continue
         sp = db.begin_nested()
         try:
-            rows = db.execute(text(f'SELECT * FROM "{table}" WHERE "{col}" = :u LIMIT {EXPORT_ROW_LIMIT}'), {"u": uid}).mappings().all(); sp.commit()
+            rows = db.execute(text(f'SELECT * FROM "{table}" WHERE "{col}" = :u LIMIT {EXPORT_ROW_LIMIT}'), {"u": uid}).mappings().all(); sp.commit()  # nosec B608 — table/column come from the model metadata, the value is bound
         except Exception: sp.rollback(); continue
         if rows: out.setdefault(table, []).extend({k: v for k, v in r.items() if not any(t in k.lower() for t in EXPORT_SECRET_COLS)} for r in rows)
     return out
@@ -154,12 +154,12 @@ def purge_user(db: Session, u: M.User, by: str):
     uid = u.id
     for table, col in PURGE_DELETE:
         sp = db.begin_nested()
-        try: db.execute(text(f'DELETE FROM "{table}" WHERE "{col}" = :u'), {"u": uid}); sp.commit()
+        try: db.execute(text(f'DELETE FROM "{table}" WHERE "{col}" = :u'), {"u": uid}); sp.commit()  # nosec B608 — identifiers from model metadata / fixed lists; value bound
         except Exception as e: sp.rollback(); log.warning("purge %s.%s kept (%s)", table, col, type(e).__name__)
     done = {t for t, _ in PURGE_DELETE}
     for table, col in [*PURGE_EXTRA, *((t, c) for t, c in _user_fk_columns() if t not in done and t not in PURGE_KEEP and t != "users")]:
         sp = db.begin_nested()
-        try: db.execute(text(f'DELETE FROM "{table}" WHERE "{col}" = :u'), {"u": uid}); sp.commit()
+        try: db.execute(text(f'DELETE FROM "{table}" WHERE "{col}" = :u'), {"u": uid}); sp.commit()  # nosec B608 — identifiers from model metadata / fixed lists; value bound
         except Exception as e: sp.rollback(); log.warning("purge %s.%s kept (%s)", table, col, type(e).__name__)
     for pr in db.scalars(select(M.Product).where(M.Product.creator_id == uid)): pr.active = False
     gk = db.get(M.KV, ("guardian", uid))  # guardian consent record holds the guardian's name + email

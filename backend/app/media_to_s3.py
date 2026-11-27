@@ -42,6 +42,7 @@ def check() -> int:
     except Exception as e: good &= _say(False, "read back (s3:GetObject)", type(e).__name__)
     try:
         u = c.generate_presigned_url("get_object", Params={"Bucket": b, "Key": key, "ResponseContentType": "application/octet-stream"}, ExpiresIn=60)
+        if not u.startswith("https://"): raise ValueError("presigned URL must be https")   # so the urlopen below (bandit B310) is https-only
         with urllib.request.urlopen(u, timeout=20) as r: good &= _say(r.status == 200 and r.read() == body, "presigned GET (what phones and browsers will use)", u.split("?")[0])
     except Exception as e: good &= _say(False, "presigned GET", f"{type(e).__name__}: {e}")
     try: c.list_objects_v2(Bucket=b, Prefix=key, MaxKeys=1); good &= _say(True, "list (s3:ListBucket)")

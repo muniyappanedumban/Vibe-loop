@@ -68,6 +68,17 @@ Sources: [SECURITY_SCAN.md](SECURITY_SCAN.md), [SUPPLY_CHAIN_SECURITY_AUDIT.md](
 | PROD-ENV | `ENV=dev`, demo OTP and a single host on staging; no production environment | S0 for launch | P0 | vibeloop1 + Owner | vlq #4, PRODUCTION_KEYS §5 | BLOCKED |
 | CI | GitHub Actions billing-blocked, so no automatic test, scan or SBOM | S1 | P1 | Owner | Billing fixed; CI runs on every PR (vibeloop2 merges on green) | VERIFIED COMPLETE (PR checks) |
 
+## 2a. Latest local scan (28 Nov 2026, `scripts/security-scan.sh`, develop + this branch)
+
+| Scanner | Result |
+|---|---|
+| pip-audit (backend requirements) | 0 known vulnerabilities |
+| bandit (Python SAST) | 0 high · 5 medium: 4 SQL-string warnings on purge/export/vitals queries, where identifiers come from model metadata or constants and the values are bound (annotated `nosec` with the reason); 1 `urlopen` in the S3 preflight, now restricted to https · 45 low |
+| npm audit (production deps) | admin 0 · mobile 4 moderate, 0 high/critical |
+| gitleaks (whole git history) | 0 possible secrets |
+| Migrations vs models | 0 differences; full downgrade to empty and re-upgrade pass (`tests/test_migrations_roundtrip.py`, PR #376) |
+| Personal-data inventory | 253 tables, 1,563 personal-looking columns, 23 high-sensitivity; creator KYC retention needs the owner's legal confirmation (docs/registers/DATA_INVENTORY.md) |
+
 ## 3. How to re-verify
 
 `scripts/security-scan.sh` (deps, secrets, SAST) · `scripts/validate_api.py` (RBAC + locale) · `scripts/smoke_staging.py` (journeys incl. EXIF) ·
