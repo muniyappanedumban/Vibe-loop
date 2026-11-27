@@ -66,6 +66,7 @@ Naming rules for new code, to avoid clashes found in the audit:
 - Zone matching has one implementation: `promotions._zone_ok` (in #219, not merged yet). Paid campaigns call it. Nobody writes a second one.
 - File access has one grant entity: `MediaGrant`. Secure view and large transfer both extend it.
 - Prepaid balance has one engine: the ad wallet (`ad_wallet_entries`, journal account `advertiser_wallet`). Service credits generalise it.
+- Shared values, fixed now so that tasks can run in parallel: the account mode is `account_mode` with the values `general`, `professional` and `organisation`; the platform is `hush` or `glow`; the surface is `app` or `web`.
 
 ## 4. Gap map by V2 section
 
@@ -118,11 +119,11 @@ Each task has one owner for the API. The app screens belong to vibeloop2 and the
 | ID | Task | API | App | Admin | Size | After |
 |---|---|---|---|---|---|---|
 | HGV2-01 | Flag engine: account-type, platform, surface and version dimensions, rollout percentage, read-only and pause-new states, precedence order, full Glow gate | vibeloop1 | vibeloop2 (reads `/app-config`) | vibeloop3 | M | — |
-| HGV2-02 | Account modes and the personal / work switch | dendo-ea | vibeloop2 | vibeloop3 | L | HGV2-01 |
+| HGV2-02 | Account modes and the personal / work switch | dendo-ea | vibeloop2 | vibeloop3 | L | — |
 | HGV2-03 | Professional profile | dendo-ea | vibeloop2 | — | M | HGV2-02 |
 | HGV2-04 | Organisation workspace: members, roles, departments, seats, evidence-based verification | dendo-ea | vibeloop2 | vibeloop3 (verification desk) | L | HGV2-02 |
 | HGV2-05 | Scoped six-digit codes and step-up authentication | dendo-ea | vibeloop2 | — | M | — |
-| HGV2-06 | Help and instructions targeting, support contacts, ticket attachments | vibeloop3 | vibeloop2 | vibeloop3 | M | HGV2-01 |
+| HGV2-06 | Help and instructions targeting, support contacts, ticket attachments | vibeloop3 | vibeloop2 | vibeloop3 | M | — |
 | HGV2-07 | Price book, server quote, order lines, confirm step, receipts and invoices | vibeloop3 | vibeloop2 | vibeloop3 | L | — |
 
 ### Phase 2: groups, QR and forms
@@ -130,8 +131,8 @@ Each task has one owner for the API. The app screens belong to vibeloop2 and the
 | ID | Task | API | App | Admin | Size | After |
 |---|---|---|---|---|---|---|
 | HGV2-08 | One group model: settings, roles, add / remove / leave, linked Hush chat and Glow community | vibeloop2 | vibeloop2 | vibeloop3 | L | — |
-| HGV2-09 | QR tokens for the five modes, deep links, web preview page | vibeloop1 | — | — | M | HGV2-08 |
-| HGV2-10 | QR scanner, join and request screens, batch invite, group dashboard | vibeloop2 | vibeloop2 | — | M | HGV2-09 |
+| HGV2-09 | QR tokens for the five modes, deep links, web preview page | vibeloop1 | — | — | M | — (joining a group chat needs HGV2-08) |
+| HGV2-10 | QR scanner, join and request screens, batch invite, group dashboard | vibeloop2 | vibeloop2 | — | M | HGV2-08, HGV2-09 |
 | HGV2-11 | Nested rooms, permission grants and presets, kick, block, owner transfer, expiring grants | vibeloop2 | vibeloop2 | vibeloop3 | XL | HGV2-08 |
 | HGV2-12 | Temporary groups and finish-and-close | vibeloop2 | vibeloop2 | — | M | HGV2-09, HGV2-11 |
 | HGV2-13 | Lead forms: builder, versions, templates, placements, responses, consent receipt, web form | vibeloop1 | vibeloop1 | vibeloop3 | L | HGV2-09 |
