@@ -266,6 +266,7 @@ function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; naviga
         : <Text style={T.small}>No articles matched.</Text>}
         {res.contactSupport ? <Btn small kind="ghost" icon="flag" title="Contact support" onPress={() => navigation.navigate('ContactSupport', { module })} style={{ marginTop: 8 }} /> : null}</Card> : null}
       <AvailabilityBadge />
+      <Btn icon="spark" kind="ghost" title="Ask Saathi (help assistant)" style={{ marginBottom: 8 }} onPress={() => navigation.navigate('Saathi', { module })} />
       <Btn icon="chat" title="Contact support" style={{ marginBottom: 12 }} onPress={() => navigation.navigate('ContactSupport', { module })} />
       {home.popular?.length ? <Section title="Popular"><Card>{home.popular.slice(0, 6).map(i => <Row key={i.slug} icon="spark" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)}</Card></Section> : null}
       {home.categories?.length ? <Section title="Topics"><Card>{home.categories.map(c => <View key={c.id}>

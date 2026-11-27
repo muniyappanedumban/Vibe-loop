@@ -43,3 +43,7 @@ Object.assign(ADDON_SCREENS, { HelpArticle });
 // Vibe Desk support tickets (EM-07, #337)
 import { ContactSupport, SupportTicket } from '../SupportTickets';
 Object.assign(ADDON_SCREENS, { ContactSupport, SupportTicket });
+
+// Saathi help assistant (EM-09, #367)
+import { Saathi } from '../Saathi';
+Object.assign(ADDON_SCREENS, { Saathi });
