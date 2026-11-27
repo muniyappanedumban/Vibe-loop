@@ -63,6 +63,8 @@ SETTINGS = [
     _s("limits.otpResendSec", "global", "OTP resend cooldown (s, 0 = off; the rate limiter still applies)", "int", 0, True, min=0, max=600),
     _s("security.twoFactor", "global", "Two-factor sign-in (authenticator app)", "bool", True, True, "Off: users can't turn it on and sign-in skips the 2FA step (existing setups are kept)."),
     _s("security.stepUp", "global", "Confirm it's you before sensitive actions (export, payment, owner transfer, staff changes)", "bool", False, True, "Sign-ins in the last 5 minutes pass. Turn on once the app and admin show the step-up prompt."),
+    _s("security.staffSessionHours", "global", "Admin session lifetime (hours)", "int", 12, True, "Staff must sign in again after this long (owner included).", min=1, max=72),
+    _s("security.adminIpAllow", "global", "Admin console IP allow-list", "str", "", True, "Comma-separated IPs or CIDRs; empty = any network. The owner is never blocked."),
     _s("security.newDeviceAlerts", "global", "New-device sign-in alerts", "bool", True, True, "Push + Account activity entry when an account signs in on a new device."),
     _s("security.staffMfaRequired", "global", "Staff must use two-factor sign-in to open the admin console", "bool", _IS_PROD, True, "On: staff accounts without an authenticator get 403 on every admin API until they turn on 2FA in the app (Settings → Login & security). Turn on before production."),
     _s("security.granularRoles", "global", "Granular staff roles (moderator, support, finance… per Role Matrix)", "bool", True, True, "Off: every admin page and API is owner-only again."),

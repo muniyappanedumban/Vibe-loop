@@ -10,8 +10,13 @@ from . import models as M
 from .db import get_db
 from .security import current_user
 
-STAFF_ROLES = ("owner", "super_admin", "ops_admin", "moderator", "security_admin", "finance_admin", "marketing_admin", "analyst", "support", "rights_reviewer", "auditor", "admin")
-EDITABLE_ROLES = ("super_admin", "ops_admin", "moderator", "security_admin", "finance_admin", "marketing_admin", "analyst", "support", "rights_reviewer", "auditor")
+# EM-19: platform/Hush/Glow/regional admins, support manager vs agent, ads/brand/verification/creator managers, config,
+# devops and compliance roles. Module (Hush/Glow) and zone scope live in staff_security (kv ns "staff_scope").
+NEW_ROLES = ("hush_admin", "glow_admin", "regional_admin", "support_manager", "ads_manager", "brand_manager", "verification_manager",
+             "creator_manager", "config_manager", "devops_admin", "compliance_officer")
+STAFF_ROLES = ("owner", "super_admin", "ops_admin", "moderator", "security_admin", "finance_admin", "marketing_admin", "analyst", "support", "rights_reviewer", "auditor", "admin") + NEW_ROLES
+EDITABLE_ROLES = ("super_admin", "ops_admin", "moderator", "security_admin", "finance_admin", "marketing_admin", "analyst", "support", "rights_reviewer", "auditor") + NEW_ROLES
+ROLE_LABELS = {"super_admin": "Platform Admin", "support": "Support Agent", "support_manager": "Support Manager"}
 LEGACY = {"admin": "super_admin"}  # pre-matrix role name keeps working with super_admin grants
 
 AREAS = {
@@ -39,6 +44,18 @@ DEFAULT_MATRIX: dict[str, list[str]] = {
     "support": _rw("support") + ["users.read", "moderation.read", "privacy.read", "content.read"],
     "rights_reviewer": _rw("rights") + ["content.read", "moderation.read", "users.read", "audit.read"],
     "auditor": [p for p in PERMISSIONS if p.endswith(".read")],  # read-only auditor: sees everything, changes nothing
+    # EM-19 roles (scope by module/zone is added per person in Staff security):
+    "hush_admin": _rw("moderation", "support", "ops") + ["users.read", "content.read", "analytics.read", "audit.read"],
+    "glow_admin": _rw("moderation", "content", "support") + ["users.read", "marketing.read", "analytics.read", "audit.read"],
+    "regional_admin": _rw("moderation", "support", "content") + ["users.read", "analytics.read"],
+    "support_manager": _rw("support", "users") + ["moderation.read", "privacy.read", "content.read", "analytics.read", "audit.read"],
+    "ads_manager": _rw("marketing") + ["finance.read", "analytics.read", "users.read", "content.read"],
+    "brand_manager": ["marketing.read", "marketing.write", "content.read", "analytics.read"],
+    "verification_manager": _rw("users") + ["finance.read", "moderation.read", "audit.read"],
+    "creator_manager": _rw("content", "rights") + ["users.read", "finance.read", "analytics.read"],
+    "config_manager": _rw("config") + ["ops.read", "audit.read"],
+    "devops_admin": _rw("ops") + ["config.read", "security.read", "audit.read", "analytics.read"],
+    "compliance_officer": _rw("privacy") + ["audit.read", "users.read", "security.read", "finance.read", "moderation.read"],
 }
 
 def granular_on(db: Session, u) -> bool:
@@ -55,6 +72,8 @@ def role_perms(db: Session, role: str) -> set[str]:
 def user_perms(db: Session, u) -> set[str]:
     if u.role == "owner": return ALL | {OWNER_ONLY}
     if u.role not in STAFF_ROLES or not granular_on(db, u): return set()
+    from .staff_security import break_glass_active
+    if break_glass_active(db, u): return set(PERMISSIONS)   # time-boxed emergency access (audited, owner notified)
     return role_perms(db, u.role)
 
 def is_staff(u) -> bool: return bool(u) and u.role in STAFF_ROLES
@@ -66,6 +85,8 @@ def perm(key: str | None = None):
         from .user_app import setting
         if not u.totp_secret and setting(db, "security.staffMfaRequired", u):
             raise HTTPException(403, "Turn on two-factor sign-in (Settings → Login & security) to use the admin console")
+        from .staff_security import enforce_staff
+        enforce_staff(db, u, request)   # staff session lifetime, admin IP allow-list, module/zone scope (EM-19)
         if u.role == "owner": return u
         if not granular_on(db, u): raise HTTPException(403, "Staff roles are switched off — owner only")
         if key is None: return u
