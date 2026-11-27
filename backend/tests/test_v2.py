@@ -381,3 +381,17 @@ def test_quick_story_timer(client, riya):
     s = client.post("/sparks", headers=riya, json={"text": "Quick story", "lens": "sparkle", "hours": 1}); assert s.status_code == 200
     assert client.post("/sparks", headers=riya, json={"text": "x", "hours": 5}).status_code == 400
     sp = client.get("/bootstrap", headers=riya).json()["social"]["sparks"]; assert any(x["id"] == s.json()["id"] and x["by"] == "me" for x in sp)
+
+
+def test_glow_off_keeps_hush_working(client, riya, admin):
+    """HGV2-01: turning Glow (module "social") off refuses every Glow-only API; Hush and shared APIs keep working."""
+    client.put("/admin/config/base", headers=admin, json={"modules": {"social": False}})
+    try:
+        for path in ("/feed", "/collections", "/follow/requests", "/trends/regional", "/sounds"):
+            assert client.get(path, headers=riya).status_code == 503, path
+        assert client.post("/posts", headers=riya, json={"kind": "thought", "text": "x"}).status_code == 503
+        assert client.get("/conv", headers=riya).status_code == 200 and client.get("/friends", headers=riya).status_code == 200
+        assert client.get("/me", headers=riya).status_code == 200
+    finally:
+        client.put("/admin/config/base", headers=admin, json={"modules": {"social": True}})
+    assert client.get("/feed", headers=riya).status_code == 200

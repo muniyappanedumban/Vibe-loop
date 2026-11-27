@@ -140,7 +140,7 @@ export function ChatRoom({ navigation, route }: any) {
     const tick = () => call<any>('GET', `/calls/group/active?convId=${encodeURIComponent(id)}`).then(r => alive && setGcall(r.call ?? null)).catch(() => alive && setGcall(null));
     tick(); const t = setInterval(tick, 15000); return () => { alive = false; clearInterval(t); }; }, [id]);
   const [txt, setTxt] = useState(''); const [reply, setReply] = useState<Msg | null>(null); const [sel, setSel] = useState<Msg | null>(null); const [editing, setEditing] = useState<Msg | null>(null);
-  const [attach, setAttach] = useState(false); const [pollQ, setPollQ] = useState(''); const [pollO, setPollO] = useState('Yes,No'); const [mode, setMode] = useState<'text' | 'viewonce' | 'later' | 'poll'>('text'); const [peek, setPeek] = useState<'once' | 'three' | 'hour'>('once');
+  const [attach, setAttach] = useState(false); const [pickContact, setPickContact] = useState(false); const [pollQ, setPollQ] = useState(''); const [pollO, setPollO] = useState('Yes,No'); const [mode, setMode] = useState<'text' | 'viewonce' | 'later' | 'poll'>('text'); const [peek, setPeek] = useState<'once' | 'three' | 'hour'>('once');
   const [unlocked, setUnlocked] = useState(false); const [lib, setLib] = useState<Msg | null>(null); const [showQuick, setShowQuick] = useState(false); const prefs = useChatPrefs(); const [tr, setTr] = useState<{ text: string; out: string | null } | null>(null);
   const copyOn = useFlag('chatCopy'); const chipsOn = useFlag('smartChips'); const slashOn = useFlag('slashCommands'); const polishOn = useFlag('quickPolish'); const phraseOn = useFlag('phrasebook');
   useEffect(() => { if (id) prefs.toggleUnread(id, false); }, [id]); const [settings, setSettings] = useState(false); const [fwd, setFwd] = useState<Msg | null>(null);
@@ -252,11 +252,18 @@ export function ChatRoom({ navigation, route }: any) {
         {!txt && mode === 'text' && !editing ? <View style={s.attach}>{(chipsOn ? smartReplies : () => [])([...msgs].reverse().find(m => m.from !== 'me')?.text).map(r => <CChip key={r} label={r} icon="spark" onPress={() => run(() => chat.send(id, { text: r }))} />)}{showQuick ? prefs.quick.map(q => <CChip key={q} label={q} onPress={() => run(() => chat.send(id, { text: q }))} />) : null}<CChip label={showQuick ? 'Hide quick' : 'Quick replies'} icon="spark" onPress={() => setShowQuick(!showQuick)} /></View> : null}
         {mode === 'text' && !editing ? <SuggestBar text={txt} kind="bubble" onPick={m => run(() => chat.send(id, { text: stickerToken('bubble', m) }))} /> : null}
         {mode === 'poll' ? (<View style={{ paddingHorizontal: 4 }}><CInput placeholder="Poll question" value={pollQ} onChangeText={setPollQ} /><CInput placeholder="Options, comma separated" value={pollO} onChangeText={setPollO} /></View>) : null}
+        {pickContact ? (
+          <View style={s.attach}>
+            {st.friends.length ? st.friends.slice(0, 30).map(f => <CChip key={f.id} icon="user" label={f.name} onPress={() => { setPickContact(false); run(() => chat.send(id, { text: '', kind: 'contact', contactId: f.id } as any)); }} />)
+              : <Text style={ct.small}>Add friends first to share them.</Text>}
+            <CChip icon="close" label="Cancel" onPress={() => setPickContact(false)} />
+          </View>) : null}
         {attach ? (
           <View style={s.attach}>
             {[['poll', 'Poll', 'poll'], ['viewonce', 'View once', 'eye'], ['later', 'Send later', 'clock']].map(([k, l, i]) => <CChip key={k} icon={i as any} label={l} active={mode === k} onPress={() => { setMode(k as any); setAttach(false); }} />)}
             <CChip icon="globe" label="Place Drop" onPress={async () => { setAttach(false); try { const p = await Location.requestForegroundPermissionsAsync(); if (!p.granted) return show('Location is off', true); const pos = await Location.getCurrentPositionAsync({}); let name = ''; try { const g = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }); name = [g[0]?.district || g[0]?.name, g[0]?.city].filter(Boolean).join(', '); } catch {} await chat.send(id, { text: tok.place(pos.coords.latitude, pos.coords.longitude, name) }); } catch (e: any) { show(e.message, true); } }} />
             {snapsOn ? <CChip icon="eye" label="Zap (opens once)" onPress={() => { setAttach(false); navigation.navigate('LiveCamera', { convId: id, title: c.title }); }} /> : null}
+            <CChip icon="user" label="Share a friend" onPress={() => { setAttach(false); setPickContact(true); }} />
             <CChip icon="qr" label="ID Card" onPress={() => { setAttach(false); const a = useSession.getState(); const me = a.accounts.find(x => x.id === a.activeId); if (me) run(() => chat.send(id, { text: tok.id(me.handle, me.name) })); }} />
             <CChip icon="spark" label="Mystery Drop" onPress={() => { setAttach(false); if (!txt.trim()) return show('Type the secret first, then tap Mystery Drop', true); run(() => chat.send(id, { text: tok.mystery(txt.trim()) })).then(() => setTxt('')); }} />
             <CChip icon="clock" label="Together Timer · 1h" onPress={() => { setAttach(false); run(() => chat.send(id, { text: tok.timer(Date.now() + 3600_000, txt.trim() || 'Starts in') })).then(() => setTxt('')); }} />
@@ -312,6 +319,12 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
         </LinearGradient>
         {msg.text ? <Text style={{ color: me ? 'rgba(255,255,255,.85)' : CC.inkSoft, marginTop: 6 }}>{msg.text}</Text> : null}
         <Text style={{ color: me ? CC.sun : CC.teal, fontWeight: '700', marginTop: 4, fontSize: 12 }}>Open LifeReel →</Text>
+      </Pressable>)
+    : msg.kind === 'contact' && msg.ref ? (
+      <Pressable onPress={() => chat.newConv([msg.ref!.id]).catch(() => {})} accessibilityRole="button" accessibilityLabel={`Contact ${msg.ref!.name}. Tap to message`} style={{ width: 220, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <CAvatar name={msg.ref.name ?? ''} size={40} />
+        <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }} numberOfLines={1}>{msg.ref.name}</Text>
+          <Text style={{ color: me ? 'rgba(255,255,255,.85)' : CC.inkSoft, fontSize: 12 }} numberOfLines={1}>@{String(msg.ref.handle).replace(/^@/, '')} · Message</Text></View>
       </Pressable>)
     : (msg.kind === 'post' || msg.kind === 'draft') && msg.ref ? (
       <Pressable onPress={onRef} style={{ width: 220 }}>
