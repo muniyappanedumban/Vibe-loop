@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { VibeMoji } from './VibeMoji';
 
-// 36 Vibe Lenses. `t` = tint overlay, `g` = two-stop gradient wash, `f` = frame; the rest are special renderers below.
+// Vibe Lenses (count = LENSES.length; copy elsewhere reads it, never a hardcoded number). `t` = tint overlay, `g` = two-stop gradient wash, `f` = frame; the rest are special renderers below.
 type LensDef = { key: string; name: string; t?: string; g?: [string, string, ...string[]]; f?: string };
 export const LENSES: LensDef[] = [
   { key: 'none', name: 'Raw' }, { key: 'warm', name: 'Golden Hour' }, { key: 'cool', name: 'Monsoon' }, { key: 'noir', name: 'Noir' }, { key: 'neon', name: 'Neon Edge' },

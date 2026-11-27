@@ -1,7 +1,7 @@
 """Server-driven app config: public resolver + owner admin for layers, zones, slabs, languages."""
 import jwt, json, hashlib
 from fastapi.responses import Response
-from fastapi import APIRouter, Depends, HTTPException, Header, Body
+from fastapi import APIRouter, Depends, HTTPException, Header, Body, Request
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -24,7 +24,7 @@ def optional_user(db: Session, authorization: str) -> M.User | None:
     return u if u and not u.suspended and data.get("tv", 0) == (u.token_version or 0) else None
 
 @router.get("/app-config")
-def app_config(country: str | None = None, lang: str | None = None, authorization: str = Header(default=""), x_country: str | None = Header(default=None),
+def app_config(req: Request, country: str | None = None, lang: str | None = None, authorization: str = Header(default=""), x_country: str | None = Header(default=None),
                if_none_match: str | None = Header(default=None), db: Session = Depends(get_db)):
     if country and (len(country) != 2 or not country.isalpha()): raise HTTPException(400, "country must be ISO2")
     if lang and (not 2 <= len(lang) <= 3 or not lang.isalpha()): raise HTTPException(400, "lang must be a 2–3 letter code")
@@ -37,6 +37,11 @@ def app_config(country: str | None = None, lang: str | None = None, authorizatio
     from . import i18n_admin as I18Nx  # ADMIN-1: per-pack coverage / source / reviewed for the language picker
     cfg = {**cfg, "languages": {**(cfg.get("languages") or {}), "meta": I18Nx.all_meta(db)}}
     cfg = {**cfg, "payments": {**(cfg.get("payments") or {}), "methods": PMx.public(db)}, "media": {**(cfg.get("media") or {}), "presets": MP.for_client(db, (cfg.get("resolvedFor") or {}).get("zone"), bool(u and (u.profile or {}).get("teen")))}}
+    # Share links (#169): the public site's origin (SITE_URL, else this API's /_site). The app builds
+    # {site}/p/<id> and {site}/@<handle> from it and never hardcodes a domain.
+    from .public_site import cfg as site_cfg
+    site = site_cfg(req)["base"]
+    cfg = {**cfg, "links": {"site": site, "post": site + "/p/{id}", "profile": site + "/@{handle}"}}
     body = json.dumps(cfg, separators=(",", ":"), ensure_ascii=False).encode()
     etag = '"' + hashlib.sha256(body).hexdigest()[:20] + '"'
     hdr = {"ETag": etag, "Cache-Control": "private, no-cache", "Vary": "Authorization, X-Country"}
