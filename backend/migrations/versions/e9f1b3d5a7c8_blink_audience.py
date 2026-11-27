@@ -1,14 +1,14 @@
 """EM-13-072 custom Blink audience: sparks.audience, include_ids, hide_from
 
 Revision ID: e9f1b3d5a7c8
-Revises: d2a4b6c8e0f1
+Revises: d8e0a2c4f6b7
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
 revision: str = 'e9f1b3d5a7c8'
-down_revision: Union[str, Sequence[str], None] = 'd2a4b6c8e0f1'
+down_revision: Union[str, Sequence[str], None] = 'd8e0a2c4f6b7'
 branch_labels = None
 depends_on = None
 
