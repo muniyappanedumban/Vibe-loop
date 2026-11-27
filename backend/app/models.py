@@ -1,5 +1,5 @@
 import time, uuid
-from sqlalchemy import Index, String, Integer, Float, Boolean, JSON, ForeignKey, Text, UniqueConstraint, BigInteger
+from sqlalchemy import Index, String, Integer, Float, Boolean, JSON, ForeignKey, Text, UniqueConstraint, BigInteger, text
 from sqlalchemy.orm import Mapped, mapped_column
 from .db import Base
 def now_ms() -> int: return int(time.time() * 1000)
@@ -9,6 +9,11 @@ class User(Base):
     __tablename__ = "users"
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("usr"))
     email: Mapped[str] = mapped_column(String(200), index=True)  # not unique: up to 5 accounts per email (v2)
+    # AUTH-OTP v2 (#137): E.164 phone, unique across accounts (partial unique index where not null); verified flags per channel.
+    phone: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    phone_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    __table_args__ = (Index("uq_users_phone", "phone", unique=True, postgresql_where=text("phone IS NOT NULL")),)
     handle: Mapped[str] = mapped_column(String(60), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(120))
     password_hash: Mapped[str] = mapped_column(String(300))
@@ -261,6 +266,10 @@ class OtpRequest(Base):
     code_hash: Mapped[str | None] = mapped_column(String(80), nullable=True)
     expires_at: Mapped[int] = mapped_column(BigInteger, default=0); attempts: Mapped[int] = mapped_column(Integer, default=0)
     used_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True); verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    # AUTH-OTP v2: which channel carried the code, what it is for, and the address it went to (change flows send to a NEW address)
+    channel: Mapped[str] = mapped_column(String(8), default="email", server_default="email")
+    purpose: Mapped[str] = mapped_column(String(16), default="login", server_default="login")
+    target: Mapped[str | None] = mapped_column(String(200), nullable=True)
     rate_limited: Mapped[bool] = mapped_column(Boolean, default=False); at: Mapped[int] = mapped_column(BigInteger, default=now_ms, index=True)
 
 class HandleChange(Base):

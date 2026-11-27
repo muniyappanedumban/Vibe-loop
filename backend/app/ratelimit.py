@@ -86,6 +86,15 @@ LIMITS = {"otp_request": 5, "otp_verify": 10, "login": 10, "register": 5, "mfa_v
 def _deny(retry: int):
     raise HTTPException(429, "Too many attempts — try again later", headers={"Retry-After": str(retry)})
 
+# Daily caps on top of the 15-minute buckets (#137: OTP sends per phone/email/IP per day).
+DAILY = {"otp_send": 20}
+def enforce_daily(bucket: str, *keys: str):
+    limit = DAILY[bucket]
+    for k in keys:
+        if not k: continue
+        retry = limiter.hit(f"{bucket}:day:{k}", limit, 86_400)
+        if retry: _deny(retry)
+
 def enforce(bucket: str, *keys: str):
     """Apply the bucket limit to each key (identifier, client IP). Raises 429 with Retry-After."""
     limit = LIMITS[bucket]
