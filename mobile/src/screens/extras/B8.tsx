@@ -35,7 +35,7 @@ const FriendPick = ({ friends, picked, onPick }: { friends: Friend[] | null; pic
 type Card8 = { user: U; mine: boolean; blood: string; allergies: string; meds: string; notes: string; contacts: { name: string; phone: string; relation: string }[]; updatedAt: number; sharedWith: U[] | null };
 const BLOODS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 function CardView({ c }: { c: Card8 }) {
-  return <Card style={{ marginTop: S.md, backgroundColor: '#FFF1F1' }}>
+  return <Card style={{ marginTop: S.md, backgroundColor: C.dangerSoft }}>
     <Text style={T.tiny}>EMERGENCY CARD · {c.user?.name} · updated {ago(c.updatedAt)}</Text>
     <Text style={[T.h2, { marginTop: 4 }]}>Blood group: {c.blood || '—'}</Text>
     <Text style={T.body}>Allergies: {c.allergies || 'None listed'}</Text>
@@ -158,7 +158,7 @@ export function MeetingNotes({ route }: any) {
         <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{n.title}</Text><Tag label={`${n.done}/${n.total}`} /></View>
         <Text style={T.small}>{n.by?.name} · {ago(n.at)}</Text>
         {n.body ? <Text style={[T.body, { marginTop: 6 }]}>{n.body}</Text> : null}
-        {n.items.map(i => <Row key={i.id} icon={i.done ? 'check' : 'clock'} tint={i.done ? '#12A27C' : C.inkSoft} title={i.text} sub={i.assignee?.name}
+        {n.items.map(i => <Row key={i.id} icon={i.done ? 'check' : 'clock'} tint={i.done ? C.money : C.inkSoft} title={i.text} sub={i.assignee?.name}
           right={i.canTick ? <Btn small kind={i.done ? 'ghost' : 'prism'} title={i.done ? 'Undo' : 'Tick'} onPress={() => tick(n, i)} /> : undefined} />)}
         {n.mine ? <Btn small kind="danger" title="Delete" onPress={() => del(n)} style={{ marginTop: 6 }} /> : null}
       </Card>)}

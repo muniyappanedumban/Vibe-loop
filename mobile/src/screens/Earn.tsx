@@ -18,7 +18,7 @@ type Statement = { month: string; opening: number; closing: number; gross: numbe
 export const paise = (n: number) => '₹' + (n / 100).toLocaleString('en-IN', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 });
 const KIND_LABEL: Record<string, string> = { tip: 'Props', membership: 'Memberships', gift: 'Gifts', digital: 'Stash', subscription: 'Backstage Pass', campaign: 'Campaigns', refund: 'Refunds', adjustment: 'Adjustments', payout: 'Payouts' };
 const KIND_ICON: Record<string, IconName> = { tip: 'spark', membership: 'user', gift: 'gift', digital: 'download', subscription: 'star', campaign: 'chart', refund: 'undo', adjustment: 'gear', payout: 'send' };
-const STATUS_TONE: Record<string, string> = { pending: C.inkSoft, available: '#12A27C', held: '#C98A00', paid: C.violet, requested: C.violet, reversed: '#C2334A' };
+const STATUS_TONE: Record<string, string> = { pending: C.inkSoft, available: C.money, held: C.warn, paid: C.violet, requested: C.violet, reversed: C.danger };
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const shiftMonth = (m: string, d: number) => { const [y, mo] = m.split('-').map(Number); const t = new Date(Date.UTC(y, mo - 1 + d, 1)); return t.toISOString().slice(0, 7); };
 
@@ -39,7 +39,7 @@ export function EarnDashboard({ navigation }: any) {
       <Screen>
         <Header title="Earn" sub="Real money only — every fee shown" />
         <Segmented options={[{ key: 'overview', label: 'Overview' }, { key: 'activity', label: 'Activity' }, { key: 'statement', label: 'Statement' }]} value={tab} onChange={setTab} />
-        {err ? <Card style={{ marginTop: S.md }}><Text style={{ color: '#C2334A', fontWeight: '700' }}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}
+        {err ? <Card style={{ marginTop: S.md }}><Text style={{ color: C.danger, fontWeight: '700' }}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}
         {!bal && busy ? <ActivityIndicator color={C.violet} style={{ marginTop: 30 }} /> : null}
         {bal && tab === 'overview' ? <Overview bal={bal} st={st} navigation={navigation} reload={load} show={show} /> : null}
         {tab === 'activity' ? <Activity /> : null}
@@ -73,7 +73,7 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
       <Btn title={bal.canRequestPayout ? 'Request payout' : `Cash-out opens at ${paise(bal.minPayout)}`} icon="cash" kind="ink" disabled={!bal.canRequestPayout}
         style={{ marginTop: S.md }} onPress={() => navigation.navigate('Payout')} />
       <Section title="By stream">
-        <Card>{kinds.length ? kinds.map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: v < 0 ? '#C2334A' : '#12A27C' }}>{paise(v)}</Text>} />)
+        <Card>{kinds.length ? kinds.map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: v < 0 ? C.danger : C.money }}>{paise(v)}</Text>} />)
           : <Text style={T.small}>No earnings yet. Props, gifts, memberships and Stash sales show up here once someone pays.</Text>}</Card>
       </Section>
       {st ? (
@@ -110,7 +110,7 @@ function Activity() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: 8 }}>
         {['', 'tip', 'gift', 'membership', 'digital', 'refund', 'payout', 'adjustment'].map(k => <Chip key={k || 'all'} label={k ? KIND_LABEL[k] : 'All'} active={kind === k} onPress={() => setKind(k)} />)}
       </ScrollView>
-      {err ? <Text style={{ color: '#C2334A' }}>{err}</Text> : null}
+      {err ? <Text style={{ color: C.danger }}>{err}</Text> : null}
       {items.map(e => (
         <Card key={e.id} style={{ marginBottom: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -120,7 +120,7 @@ function Activity() {
               {e.gross ? <Text style={T.small}>Gross {paise(e.gross)} · fee {paise(e.commission)}{e.tax ? ` · tax ${paise(e.tax)}` : ''}</Text> : null}
               {e.note ? <Text style={T.small} numberOfLines={2}>{e.note}</Text> : null}
             </View>
-            <Text style={{ fontWeight: '800', color: e.net < 0 ? '#C2334A' : '#12A27C' }}>{e.net > 0 ? '+' : ''}{paise(e.net)}</Text>
+            <Text style={{ fontWeight: '800', color: e.net < 0 ? C.danger : C.money }}>{e.net > 0 ? '+' : ''}{paise(e.net)}</Text>
           </View>
         </Card>
       ))}
@@ -145,7 +145,7 @@ function StatementView() {
         <Text style={{ fontWeight: '800', color: C.ink, fontSize: 16 }}>{month}</Text>
         <Btn small kind="ghost" title="Next ›" disabled={month >= thisMonth()} onPress={() => setMonth(shiftMonth(month, 1))} />
       </View>
-      {err ? <Text style={{ color: '#C2334A', marginTop: 8 }}>{err}</Text> : null}
+      {err ? <Text style={{ color: C.danger, marginTop: 8 }}>{err}</Text> : null}
       {busy && !s ? <ActivityIndicator color={C.violet} style={{ marginTop: 20 }} /> : null}
       {s ? (<>
         <StatStrip style={{ marginTop: S.md }} items={[{ label: 'Opening', value: paise(s.opening), money: true }, { label: 'Gross', value: paise(s.gross), money: true },

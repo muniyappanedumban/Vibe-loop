@@ -64,7 +64,7 @@ export function DailySpark() {
       </Card> : <Card style={{ marginTop: S.md }}><Row icon="check" tint="#12A27C" title="You answered" sub={d.mine?.text} right={<Btn small kind="ghost" title="Edit" onPress={() => { setTxt(d.mine?.text ?? ''); setEdit(true); }} />} /></Card>}
       {d.answered ? <Section title="Everyone’s answers"><Card>
         {d.answers.filter(a => !a.mine).map(a => <Row key={a.id} icon="user" title={a.user?.name ?? 'Someone'} sub={a.text}
-          right={<Pressable onPress={() => cheer(a)} accessibilityRole="button" accessibilityLabel="Cheer"><Tag label={`${a.cheered ? '★' : '☆'} ${a.cheers}`} color={a.cheered ? C.violet : C.inkSoft} bg={a.cheered ? C.violetSoft : '#F1F1F4'} /></Pressable>} />)}
+          right={<Pressable onPress={() => cheer(a)} accessibilityRole="button" accessibilityLabel="Cheer"><Tag label={`${a.cheered ? '★' : '☆'} ${a.cheers}`} color={a.cheered ? C.violet : C.inkSoft} bg={a.cheered ? C.violetSoft : C.track} /></Pressable>} />)}
         {d.answers.filter(a => !a.mine).length === 0 ? <Text style={T.small}>You’re first today — check back later.</Text> : null}
       </Card></Section> : null}
     </>}
@@ -140,9 +140,9 @@ export function Pacts({ route }: any) {
       <Btn title="Create Pact" icon="check" disabled={!title.trim()} onPress={make} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Card key={p.id} style={{ marginTop: S.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text><Tag label={`${p.done}/${p.total}`} color={p.done === p.total && p.total ? '#12A27C' : C.violet} /></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text><Tag label={`${p.done}/${p.total}`} color={p.done === p.total && p.total ? C.money : C.violet} /></View>
       {p.items.map(i => <Pressable key={i.id} onPress={() => act(p, { toggle: i.id })} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
-        <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: i.done ? '#12A27C' : C.line, backgroundColor: i.done ? '#12A27C' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{i.done ? <Text style={{ color: '#fff', fontWeight: '700' }}>✓</Text> : null}</View>
+        <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: i.done ? C.money : C.line, backgroundColor: i.done ? C.money : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{i.done ? <Text style={{ color: '#fff', fontWeight: '700' }}>✓</Text> : null}</View>
         <Text style={[T.body, { flex: 1, textDecorationLine: i.done ? 'line-through' : 'none', color: i.done ? C.inkSoft : C.ink }]}>{i.text}</Text>
         <Pressable onPress={() => act(p, { remove: i.id })} accessibilityLabel="Remove item"><Text style={{ color: C.inkSoft, fontSize: 18 }}>×</Text></Pressable>
       </Pressable>)}
@@ -174,7 +174,7 @@ export function HushTab({ route }: any) {
     {!d ? <Wait err={err} retry={reload} /> : d.tabs.map(t => <Card key={t.id} style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row' }}><Text style={[T.h3, { flex: 1 }]}>{t.title}</Text><Text style={T.h3}>{money(t.amount, t.currency)}</Text></View>
       <Text style={T.small}>Paid by {t.paidBy?.name} · {ago(t.at)}</Text>
-      {t.split.map(s => <Row key={s.user?.id} icon={s.settled ? 'check' : 'clock'} tint={s.settled ? '#12A27C' : C.tangerine} title={s.user?.name ?? '—'} sub={money(s.share, t.currency)}
+      {t.split.map(s => <Row key={s.user?.id} icon={s.settled ? 'check' : 'clock'} tint={s.settled ? C.money : C.tangerine} title={s.user?.name ?? '—'} sub={money(s.share, t.currency)}
         right={!s.settled ? <Btn small kind="ghost" title="Settled" onPress={() => settle(t, s.user?.id)} /> : <Tag label="SETTLED" color="#12A27C" bg={C.mintSoft} />} />)}
     </Card>)}
     {d && !d.tabs.length ? <Text style={[T.small, { marginTop: S.md }]}>Nothing on the Tab yet.</Text> : null}
