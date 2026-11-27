@@ -9,6 +9,11 @@ import { deviceId } from '../lib/device';
 import { useRoute, inHush, openLink } from '../lib/guard';
 import { track } from '../lib/promoEvents';
 
+// Badge text: the server's labelText may already carry the brand ("Sponsored · Acme"), so add it only when it's absent.
+export const badgeText = (label?: string | null, brand?: string | null) => {
+  const l = label ?? 'From VibeLoop';
+  return l.toUpperCase() + (brand && !l.toLowerCase().includes(brand.toLowerCase()) ? ` · ${brand}` : '');
+};
 type Promo = { id: string; version?: number; title: string; body: string; kind: string; mediaUrl?: string | null; url?: string | null; deepLink?: string | null; cta?: string | null; label?: string; brand?: string | null };
 const SURFACE: Record<string, string> = { home_banner: 'home', feed: 'feed', explore: 'explore', splash: 'launch' };
 export function PromoSlot({ placement, dark }: { placement: 'home_banner' | 'feed' | 'chat_list' | 'explore' | 'splash'; dark?: boolean }) {
@@ -39,7 +44,7 @@ export function PromoSlot({ placement, dark }: { placement: 'home_banner' | 'fee
     <View style={s.wrap}>
       <LinearGradient colors={['#22389F', '#0E1838']} style={s.card}>
         {media && p.kind === 'video' ? <View style={{ height: 180, borderRadius: 14, overflow: 'hidden', marginBottom: 10 }}><VideoClip uri={media} h={180} /></View> : media ? <Image source={{ uri: media }} style={{ height: 150, borderRadius: 14, marginBottom: 10 }} /> : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={s.badge}><Text style={s.badgeT}>{(p.label ?? 'From VibeLoop').toUpperCase()}{p.brand ? ` · ${p.brand}` : ''}</Text></View><View style={{ flex: 1 }} /><Pressable onPress={hide} accessibilityRole="button" accessibilityLabel="Hide promo" hitSlop={10} style={s.hide}><Text style={{ color: 'rgba(255,255,255,.85)', fontWeight: '700' }}>Hide</Text></Pressable></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={s.badge}><Text style={s.badgeT}>{badgeText(p.label, p.brand)}</Text></View><View style={{ flex: 1 }} /><Pressable onPress={hide} accessibilityRole="button" accessibilityLabel="Hide promo" hitSlop={10} style={s.hide}><Text style={{ color: 'rgba(255,255,255,.85)', fontWeight: '700' }}>Hide</Text></Pressable></View>
         <Text style={s.title}>{p.title}</Text>
         {p.body ? <Text style={s.body}>{p.body}</Text> : null}
         {p.url || p.deepLink ? <Pressable onPress={tap} style={s.cta} accessibilityRole="link"><Text style={{ fontWeight: '700', color: '#0E1838' }}>{p.cta || 'Open'}</Text></Pressable> : null}
