@@ -42,6 +42,42 @@ def screens():
     return comp, names
 
 
+def tables():
+    """EM-23-007: pairs of tables that look like the same thing twice — singular/plural or prefixed names, or ≥ 80 % of the
+    same columns (Jaccard, ignoring id/at/created/updated)."""
+    from app.db import Base
+    import app.main  # noqa: F401
+    ign = {"id", "at", "created_at", "updated_at", "status", "kind", "value", "key", "ns"}
+    ts = {t.name: {c.name for c in t.columns} - ign for t in Base.metadata.tables.values()}
+    base = lambda n: re.sub(r"(ies|es|s)$", "", n.replace("_", ""))
+    out = []
+    names = sorted(ts)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            ca, cb = ts[a], ts[b]
+            j = len(ca & cb) / len(ca | cb) if (ca | cb) else 0
+            same_name = base(a) == base(b) or a.endswith("_" + b) or b.endswith("_" + a)
+            if (j >= 0.8 and min(len(ca), len(cb)) >= 4) or (same_name and j >= 0.5):
+                out.append((a, b, round(j, 2), "similar name" if same_name else "same columns"))
+    return out
+
+
+def services():
+    """EM-23-008: the same function body defined in more than one backend module (≥ 5 statements) — copy-pasted helpers
+    that should live in one place."""
+    import ast, hashlib
+    seen = defaultdict(list)
+    for dp, _, fs in os.walk(os.path.join(ROOT, "backend", "app")):
+        for f in fs:
+            if not f.endswith(".py"): continue
+            p = os.path.join(dp, f); tree = ast.parse(open(p, encoding="utf-8").read())
+            for n in ast.walk(tree):
+                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and sum(1 for _ in ast.walk(n) if isinstance(_, ast.stmt)) >= 6:
+                    body = ast.dump(ast.Module(body=n.body, type_ignores=[]), annotate_fields=False)
+                    seen[hashlib.sha1(body.encode()).hexdigest()].append(f"{os.path.relpath(p, ROOT)}:{n.name}")
+    return [v for v in seen.values() if len({x.split(':')[0] for x in v}) > 1]
+
+
 def main():
     rs = routes(); seen = defaultdict(list)
     for m, p, h in rs: seen[(m, p)].append(h)
@@ -51,18 +87,22 @@ def main():
     soft_api = {k: sorted(v) for k, v in norm.items() if len(v) > 1}
     comp, names = screens()
     hard_scr = {k: sorted(v) for k, v in comp.items() if len(v) > 1}
+    dup_tables, dup_funcs = tables(), services()
     soft_scr = {k: sorted(v) for k, v in names.items() if len(v) > 1}
     L = ["# Duplicate screens and APIs (generated)", "", "`backend/.venv/bin/python scripts/find_duplicates.py` — EM-23-005 / EM-23-006.", "",
          f"- Route-methods scanned: {len(seen)}", f"- **Hard API duplicates** (same method + path twice): {len(hard_api)}",
          f"- Soft API near-duplicates (slash/case/param name): {len(soft_api)}", f"- **Hard screen duplicates** (same component name in two files): {len(hard_scr)}",
-         f"- Navigator route names registered twice: {len(soft_scr)}", ""]
+         f"- Navigator route names registered twice: {len(soft_scr)}",
+         f"- Tables that look duplicated (EM-23-007): {len(dup_tables)}", f"- Identical function bodies in different modules (EM-23-008): {len(dup_funcs)}", ""]
     if hard_api: L += ["## Hard API duplicates", ""] + [f"- `{m} {p}` → {', '.join(v)}" for (m, p), v in sorted(hard_api.items())] + [""]
     if soft_api: L += ["## Soft API near-duplicates", ""] + [f"- `{m}` {' · '.join(v)}" for (m, _), v in sorted(soft_api.items())] + [""]
     if hard_scr: L += ["## Hard screen duplicates", ""] + [f"- {app}: `{n}` in {', '.join(v)}" for (app, n), v in sorted(hard_scr.items())] + [""]
     if soft_scr: L += ["## Navigator names registered twice", ""] + [f"- {app}: `{n}` in {', '.join(v)}" for (app, n), v in sorted(soft_scr.items())] + [""]
+    if dup_tables: L += ["## Tables that look duplicated", "", "| A | B | shared columns | why |", "|---|---|---|---|"] + [f"| {a} | {b} | {j:.0%} | {w} |" for a, b, j, w in dup_tables] + [""]
+    if dup_funcs: L += ["## Identical function bodies (candidates for one shared helper)", ""] + [f"- {' = '.join(v)}" for v in dup_funcs] + [""]
     os.makedirs(os.path.join(ROOT, "docs", "registers"), exist_ok=True)
     open(os.path.join(ROOT, "docs", "registers", "DUPLICATES_REPORT.md"), "w").write("\n".join(L) + "\n")
-    print("\n".join(L[4:9]))
+    print("\n".join(L[4:11]))
     return 1 if hard_api or hard_scr else 0
 
 
