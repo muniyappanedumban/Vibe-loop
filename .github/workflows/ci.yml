@@ -72,6 +72,9 @@ jobs:
           docker restart "$cid"
           for i in $(seq 1 30); do docker exec "$cid" pg_isready -U vibeloop && break; sleep 1; done
       - run: alembic upgrade head
+      # EM-24-004: every migration can be undone — full chain down to an empty schema and back up.
+      - name: Migration round trip (down to base, up to head)
+        run: alembic downgrade base && alembic upgrade head
       - run: python -m pytest -q -n 4 --durations=15 --timeout=120   # 4 parallel workers (own DB each); slowest 15; any test stuck >2 min fails
 
   admin:
@@ -111,3 +114,16 @@ jobs:
       - run: npm test
       - run: npm run build          # also prerenders every route in routes.json
       - run: npm run test:server
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      # EM-25-021: fail if any commit adds a credential (default gitleaks rules + reviewed exceptions in .gitleaks.toml).
+      - name: gitleaks (whole history)
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.3 git /repo --config /repo/.gitleaks.toml \
+            --log-opts=--all --redact --no-banner --exit-code 1
