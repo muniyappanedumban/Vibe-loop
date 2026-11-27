@@ -72,7 +72,7 @@ CORS_ORIGINS = [o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(","
 POOL_SIZE = int(os.environ.get("POOL_SIZE", "10"))
 MAX_OVERFLOW = int(os.environ.get("MAX_OVERFLOW", "20"))
 POOL_RECYCLE = int(os.environ.get("POOL_RECYCLE", "1800"))
-POOL_TIMEOUT = int(os.environ.get("POOL_TIMEOUT", "30"))
+POOL_TIMEOUT = int(os.environ.get("POOL_TIMEOUT", "5"))   # LOAD-1: wait at most 5 s for a DB connection, then shed with 503 (was 30 s → 504 pile-ups)
 STATEMENT_TIMEOUT_MS = int(os.environ.get("STATEMENT_TIMEOUT_MS", "15000"))
 
 # Shared rate-limit store. Unset → in-memory (single process only).

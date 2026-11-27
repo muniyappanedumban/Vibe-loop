@@ -1,6 +1,6 @@
 # Security & privacy findings — consolidated register
 
-Status as of 27 Nov 2026, develop @ 0fdd767. One list of every security or privacy finding raised by the sessions so far, with
+Status as of 27 Nov 2026 (second pass, develop @ 87e0f3c + open PRs named per row). One list of every security or privacy finding raised by the sessions so far, with
 the fix and the evidence. The detail stays in the source docs; this page tracks status.
 Status words (owner's vocabulary): VERIFIED COMPLETE (a test or a recorded staging run proves the fix) / PARTIALLY COMPLETE / MISSING /
 BROKEN / NOT APPLICABLE / BLOCKED. Severity S0 (critical) → S3 (low).
@@ -45,9 +45,18 @@ Sources: [SECURITY_SCAN.md](SECURITY_SCAN.md), [SUPPLY_CHAIN_SECURITY_AUDIT.md](
 | ID-PHONE | No phone login or phone change | S2 | P2 | Owner → dendo-ea | Needs MSG91 SMS + DLT | BLOCKED |
 | ID-ALERT | Account alerts: new-device sign-ins already pushed (`routes_security`, `security.newDeviceAlerts`) but left no in-app notice; repeated wrong 2FA codes alerted nobody | S2 | P2 | dendo-ea | **Fixed in this PR:** in-app notice on new device; 3 wrong 2FA codes within 1 h → push + notice (`MFA_ALERT_AFTER`) | VERIFIED COMPLETE (`tests/test_alerts_export.py`) |
 | CSAM | No hash-matching provider; no reporting integration | S0 | P0 for launch | Owner | Choose a provider; counsel | BLOCKED |
-| BOT | No CAPTCHA or bot detection on sign-up | S2 | P2 | vibeloop1 | Add before public launch | MISSING |
-| RET | Retention policy is dry-run only (no scheduled deletion) | S2 | P2 | dendo-ea | Scheduled retention jobs per DATA_GOVERNANCE | MISSING |
+| BOT | No CAPTCHA or bot detection on sign-up | S2 | P2 | dendo-01 → vibeloop2 (app solver) | Proof-of-work challenge + honeypot + throwaway-email block, admin switch `security.signupBotCheck` (default off until the app solves it) — **PR #257** | PARTIALLY COMPLETE (server tested `tests/test_botcheck.py`; app solver pending; switch off) |
+| RET | Retention policy is dry-run only (no scheduled deletion) | S2 | P2 | vibeloop1 | Scheduled retention purge + DSAR due dates (#204, merged; `retention_loop`, policy.scheduled) | VERIFIED COMPLETE (`tests/test_ent_gov.py`) |
 | EXPORT | Export omitted money/KYC, ads, location and add-on data | S2 | P2 | dendo-ea | **Fixed in this PR:** `/me/export` → `otherData` holds every other user-linked table (new tables included automatically). Secret columns (hashes, `_enc`, tokens, keys, OTPs) never exported; 1,000 rows per table | VERIFIED COMPLETE (`tests/test_alerts_export.py`) |
+| GUARD-RACE | Guardian-consent code: parallel wrong guesses lost updates and resends reset tries → many more than 5 guesses (DPDP s9 gate) | S2 | P1 | dendo-ea | Row lock on verify/request + 10 wrong codes per 24 h across resends (#220, merged) | VERIFIED COMPLETE (`tests/test_dpdp.py` parallel test) |
+| SMTP-TLS | Email codes: the SMTP plug's TLS switch was read as text, so "on" skipped STARTTLS (login could go out in clear); the Admin test used STARTTLS on 465 | S2 | P1 | dendo-01 | One connect path, bool honoured, 465 = implicit TLS, fail closed (**PR #244**) | PARTIALLY COMPLETE (tested `tests/test_smtp_tls.py`; awaiting merge) |
+| ARCHIVE | zip/docx/xlsx/pptx accepted with no traversal, bomb, symlink or nesting checks (HGV2-D4) | S1 | P1 | dendo-01 | Central-directory inspection before acceptance, audited refusal (**PR #253**) | PARTIALLY COMPLETE (tested `tests/test_archive_check.py`; awaiting merge) |
+| SCAN-LINK | Scanner plug got a chat signature that can't open held media, so automatic scans could never fetch the file; scan started after a fixed 0.5 s, racing the commit | S2 | P2 | dendo-01 | Scanner-only signature + scan after commit (**PR #246**) | PARTIALLY COMPLETE (tested `tests/test_storage_s3.py`; awaiting merge) |
+| S3-ERASE | With S3 media, erasure must not leave objects behind | S1 | P1 | dendo-01 | Objects (all versions when versioned) deleted with the account; failed deletes queued + retried; alert if stuck (**PR #246**) | PARTIALLY COMPLETE (tested; prod still on local disk) |
+| DEVICE-LOGIN | New sign-in methods (device code, approve-by-push) must not open brute force / enumeration | S2 | P1 | dendo-ea | 5 wrong codes / 15 min lock across codes, same answer for unknown handles, secret-bound polling, audited (#231, merged) | VERIFIED COMPLETE (`tests/test_device_login.py`) |
+| MODE-ESCALATE | Professional/organisation account types are privilege raises | S2 | P2 | dendo-01 | Adults only, verified org seat, fresh token / password / TOTP to raise, staff can only lower (**PR #254**) | PARTIALLY COMPLETE (tested `tests/test_account_mode.py`; awaiting merge) |
+| LOAD-1 | Under overload, requests wait 30 s for a DB connection then fail 500/504 instead of being turned away quickly | S2 | P2 | dendo-01 | DB gates off the event loop, 5 s pool wait, 503 Retry-After (**PR #270**) | PARTIALLY COMPLETE (tested `tests/test_load_shed.py`, rerun 0 errors at 100 users; awaiting merge) |
+| RBAC-WRITE | Admin write routes (POST/PUT/DELETE) not swept for role checks; only 146 GET routes were | S1 | P1 | dendo-01 | `tests/test_rbac_write_sweep.py`: all 212 admin write routes refuse anonymous + non-staff (**PR #270**) | PARTIALLY COMPLETE (passes; awaiting merge) |
 | SUPPLY-IMG | Base images and Actions pinned by tag, not digest/SHA; no image scan | S2 | P2 | vibeloop1 | Digest pins + Trivy | MISSING |
 | SECRETS | Where MASTER_KEY/.env backups live is undocumented | S1 | P1 | Owner/vibeloop1 | Write it down; offline copy | MISSING |
 | LEDGER-2 | Razorpay webhook has no timestamp freshness window | S3 | P3 | vibeloop3 | Optional window | MISSING |
@@ -57,9 +66,10 @@ Sources: [SECURITY_SCAN.md](SECURITY_SCAN.md), [SUPPLY_CHAIN_SECURITY_AUDIT.md](
 | LEDGER-15 | CSV formula injection not guarded | S3 | P3 | vibeloop3 | Prefix `= + - @` | MISSING |
 | PAGING | Alerts aren't delivered to a person | S1 | P1 | Owner/vibeloop1 | Choose a channel | MISSING |
 | PROD-ENV | `ENV=dev`, demo OTP and a single host on staging; no production environment | S0 for launch | P0 | vibeloop1 + Owner | vlq #4, PRODUCTION_KEYS §5 | BLOCKED |
-| CI | GitHub Actions billing-blocked, so no automatic test, scan or SBOM | S1 | P1 | Owner | Fix billing | BLOCKED |
+| CI | GitHub Actions billing-blocked, so no automatic test, scan or SBOM | S1 | P1 | Owner | Billing fixed; CI runs on every PR (vibeloop2 merges on green) | VERIFIED COMPLETE (PR checks) |
 
 ## 3. How to re-verify
 
 `scripts/security-scan.sh` (deps, secrets, SAST) · `scripts/validate_api.py` (RBAC + locale) · `scripts/smoke_staging.py` (journeys incl. EXIF) ·
-`pytest backend/tests/test_{sec1_settings,purge_all,recovery,hardening2,dpdp,grievance,ledger_audit}.py`.
+`pytest backend/tests/test_{sec1_settings,purge_all,recovery,hardening2,dpdp,grievance,ledger_audit,device_login,smtp_tls,archive_check,storage_s3,account_mode,botcheck}.py`.
+The spec deliverable name SECURITY_AUDIT.md points here ([SECURITY_AUDIT.md](SECURITY_AUDIT.md)); this register stays the single source.
