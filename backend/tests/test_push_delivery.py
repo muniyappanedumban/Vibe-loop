@@ -7,7 +7,8 @@ from tests.test_campaigns import mkt
 
 
 def test_delivery_report_counts_skips(client, admin, monkeypatch):
-    # (with #306 merged, campaigns also need marketing consent — tests there grant it)
+    v = client.get("/legal/versions").json()  # #306: campaigns only reach people with marketing consent
+    client.post("/me/consents", json={"document": "marketing", "version": v["marketing"], "accepted": True}, headers=login(client, "u4@demo.vibeloop.app"))
     sent = []
     monkeypatch.setattr(push, "_submit", lambda fn, *a: (sent.append(a), fn(*a)))
     with SessionLocal() as db:
