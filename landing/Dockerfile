@@ -1,5 +1,5 @@
 # VibeLoop website — build static prerendered site, run the zero-dependency Node server.
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 ENV NODE_OPTIONS=--max-old-space-size=640 npm_config_audit=false npm_config_fund=false
@@ -15,7 +15,7 @@ ENV VITE_SITE_URL=$VITE_SITE_URL VITE_DEPLOY_ENV=$VITE_DEPLOY_ENV VITE_API_BASE_
     VITE_ANNOUNCEMENT=$VITE_ANNOUNCEMENT VITE_ANNOUNCEMENT_HREF=$VITE_ANNOUNCEMENT_HREF VITE_ANALYTICS_ENDPOINT=$VITE_ANALYTICS_ENDPOINT
 RUN npm run build
 
-FROM node:22-alpine
+FROM node:26-alpine
 ENV NODE_ENV=production PORT=8080 HOST=0.0.0.0 DIST_DIR=/app/dist DATA_DIR=/data TRUST_PROXY=1
 WORKDIR /app
 COPY --from=build /app/dist ./dist
