@@ -138,6 +138,8 @@ export function NewPost({ navigation, route }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title="Make" sub={draft.state === 'saving' ? 'Saving draft…' : draft.state === 'saved' ? 'Draft saved · syncs to your other devices' : 'Drop, thought or Blink'} right={draftsOn && isOnline ? <Btn small kind="ghost" title="Drafts" icon="archive" onPress={() => navigation.navigate('Drafts')} /> : undefined} />
+        <Chip label="Studio · memes, sounds & more" icon="palette" onPress={() => navigation.navigate('StudioHub')} />
+        <View style={{ height: 8 }} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Chip label="Drop" icon="image" active={mode === 'post'} onPress={() => setMode('post')} />
           <Chip label="Thought" icon="text" active={mode === 'thought'} onPress={() => setMode('thought')} />
