@@ -53,8 +53,15 @@ def need_admin(c: M.Conv, u: M.User):
     if role(c, u.id) not in ("owner", "admin"): raise HTTPException(403, "Only group admins can do that")
 
 
+def closed(c: M.Conv) -> bool:
+    """HGV2-12 Wrapup: a temporary group is closed once its end time passes or an admin finishes it."""
+    g = ((c.state or {}).get(G) or {})
+    return bool(g.get("closedAt") or (g.get("endsAt") and M.now_ms() >= g["endsAt"]))
+
+
 def can_post(c: M.Conv, uid: str) -> bool:
-    """Used by send paths: with onlyAdminsPost on, members read but don't post."""
+    """Used by send paths: with onlyAdminsPost on, members read but don't post. Nobody posts in a closed group."""
+    if c.group and closed(c): return False
     return not (c.group and settings(c)["onlyAdminsPost"] and role(c, uid) not in ("owner", "admin"))
 
 
@@ -63,7 +70,8 @@ def out(db: Session, c: M.Conv, u: M.User) -> dict:
     return {**conv_json(db, c, u), "group": True, "myRole": role(c, u.id), "owner": g["owner"], "admins": g["admins"], "photo": g["photo"],
             "purpose": g["purpose"], "onlyAdminsPost": g["onlyAdminsPost"], "approval": g["approval"],
             "roles": {i: role(c, i) for i in c.members},
-            "community": {"id": town.id, "name": town.name} if town and not town.suspended else None}
+            "community": {"id": town.id, "name": town.name} if town and not town.suspended else None,
+            "endsAt": ((c.state or {}).get(G) or {}).get("endsAt"), "closedAt": ((c.state or {}).get(G) or {}).get("closedAt"), "closed": closed(c)}
 
 
 def changed(db: Session, c: M.Conv, u: M.User, text: str):
@@ -96,6 +104,7 @@ class AddIn(BaseModel): ids: list[str] = Field(min_length=1, max_length=256)
 @router.post("/conv/{cid}/members")
 def add_members(cid: str, b: AddIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = group(db, cid, u); g = settings(c)
+    if closed(c): raise HTTPException(409, "This group has been wrapped up")
     if g["approval"]: need_admin(c, u)
     ids = [i for i in dict.fromkeys(b.ids) if i not in c.members and len(i) <= 40]
     if not ids: raise HTTPException(400, "They're already in the group")
@@ -185,3 +194,48 @@ def link_community(cid: str, b: CommunityIn, u: M.User = Depends(current_user), 
     else:
         g["townId"] = None; save(c, g); changed(db, c, u, f"{u.name} unlinked the community")
     return out(db, c, u)
+
+
+# HGV2-12 Wrapup: temporary groups. Set an end time, or finish now. Closing stops messages and joins, turns off the
+# group's QR codes and admission codes, and keeps the history readable. The owner can reopen.
+class WrapIn(BaseModel): endsAt: int | None = None
+
+@router.put("/conv/{cid}/wrapup")
+def set_end(cid: str, b: WrapIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = group(db, cid, u); need_admin(c, u)
+    if b.endsAt is not None and not (M.now_ms() < b.endsAt <= M.now_ms() + 365 * 86_400_000): raise HTTPException(400, "End time must be in the next year")
+    g = {**((c.state or {}).get(G) or {}), **settings(c), "endsAt": b.endsAt}; save(c, g)
+    changed(db, c, u, f"{u.name} set this group to wrap up" if b.endsAt else f"{u.name} removed the wrap-up time"); return out(db, c, u)
+
+
+def _revoke_invites(db: Session, c: M.Conv):
+    try:
+        from .routes_qr import QrToken
+        from sqlalchemy import update as _upd
+        db.execute(_upd(QrToken).where(QrToken.target_kind == "group", QrToken.target_id == c.id, QrToken.revoked_at.is_(None)).values(revoked_at=M.now_ms()))
+    except ImportError: pass
+    from sqlalchemy import select as _sel
+    for r in db.scalars(_sel(M.KV).where(M.KV.ns == "scoped_code")):
+        v = r.value or {}
+        if v.get("scope") == "group_admission" and v.get("target") == c.id and not v.get("revoked"): r.value = {**v, "revoked": True}
+
+
+@router.post("/conv/{cid}/close")
+def close_now(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = group(db, cid, u); need_admin(c, u)
+    if closed(c): raise HTTPException(409, "Already wrapped up")
+    g = {**((c.state or {}).get(G) or {}), **settings(c), "closedAt": M.now_ms(), "requests": []}; save(c, g); _revoke_invites(db, c)
+    from .security import audit
+    audit(db, u.handle, "group.close", c.id)
+    m = add_message(db, c, u, "system", f"{u.name} wrapped up this group — no new messages or members")
+    db.commit(); publish_msg(db, c, m)
+    from .realtime import publish
+    publish(c.members, {"type": "conv.updated", "convId": c.id}); return out(db, c, u)
+
+
+@router.post("/conv/{cid}/reopen")
+def reopen(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = group(db, cid, u)
+    if role(c, u.id) != "owner": raise HTTPException(403, "Only the owner can reopen the group")
+    g = {**((c.state or {}).get(G) or {}), **settings(c), "closedAt": None, "endsAt": None}; save(c, g)
+    changed(db, c, u, f"{u.name} reopened the group"); return out(db, c, u)

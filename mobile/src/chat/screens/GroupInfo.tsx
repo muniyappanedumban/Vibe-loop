@@ -9,7 +9,7 @@ import { chat } from '../useChat';
 
 type Member = { id: string; name: string; handle: string; avatar?: string | null };
 type G = { id: string; title: string; members: Member[]; myRole: 'owner' | 'admin' | 'member'; roles: Record<string, string>; purpose: string; photo?: string | null;
-  onlyAdminsPost: boolean; approval: boolean; community: { id: string; name: string } | null };
+  onlyAdminsPost: boolean; approval: boolean; community: { id: string; name: string } | null; endsAt?: number | null; closed?: boolean };
 
 export function GroupInfo({ navigation, route }: any) {
   const id = route?.params?.id; const { toast, show } = useCToast();
@@ -55,6 +55,16 @@ export function GroupInfo({ navigation, route }: any) {
         <Text style={[ct.h3, { marginBottom: 6 }]}>Hand over the group</Text>
         {g.members.map(m => <CRow key={m.id} title={m.name} right={<CBtn small kind="ghost" title="Make owner" onPress={() => act(() => call('POST', `/conv/${id}/owner`, { uid: m.id }), `${m.name.split(' ')[0]} owns the group now`)} />} />)}
       </CCard> : null}
+      {g.closed ? <CCard style={{ marginBottom: 10 }}><Text style={ct.h3}>Wrapped up</Text><Text style={ct.small}>No new messages or members. The history stays readable.</Text>
+        {owner ? <CBtn small kind="ghost" title="Reopen" onPress={() => act(() => call('POST', `/conv/${id}/reopen`), 'Reopened')} /> : null}</CCard>
+        : admin ? <CCard style={{ marginBottom: 10 }}>
+        <Text style={[ct.h3, { marginBottom: 6 }]}>Wrap up</Text>
+        <Text style={[ct.small, { marginBottom: 6 }]}>{g.endsAt ? `Closes ${new Date(g.endsAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}. ` : ''}For trips, events and short projects: closing stops new messages and members and turns off invites.</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {[['1 day', 86_400_000], ['1 week', 7 * 86_400_000], ['1 month', 30 * 86_400_000]].map(([l, ms]) => <CBtn key={l as string} small kind="ghost" title={`Close in ${l}`} onPress={() => act(() => call('PUT', `/conv/${id}/wrapup`, { endsAt: Date.now() + (ms as number) }), 'End time set')} />)}
+          {g.endsAt ? <CBtn small kind="ghost" title="No end time" onPress={() => act(() => call('PUT', `/conv/${id}/wrapup`, { endsAt: null }))} /> : null}
+          <CBtn small kind="coral" title="Wrap up now" onPress={() => act(() => call('POST', `/conv/${id}/close`), 'Group wrapped up')} />
+        </View></CCard> : null}
       <CBtn kind="coral" title="Leave group" disabled={busy} onPress={() => act(async () => { await call('POST', `/conv/${id}/leave`); navigation.navigate('ChatMain'); }, 'You left the group')} />
     </CScreen>{toast}</View>
   );
