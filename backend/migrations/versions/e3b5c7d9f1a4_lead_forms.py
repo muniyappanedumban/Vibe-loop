@@ -1,4 +1,4 @@
-"""HGV2-13 lead forms: lead_forms, lead_placements, lead_responses (encrypted answers, one per person per form)
+"""HGV2-13/14 lead forms + inbox: lead_forms, lead_placements, lead_responses (encrypted answers, one per person per form)
 
 Revision ID: e3b5c7d9f1a4
 Revises: d2a4b6c8e0f1
@@ -31,6 +31,7 @@ def upgrade() -> None:
         sa.Column("kind", sa.String(10), nullable=False), sa.Column("ref_id", sa.String(40), nullable=True),
         sa.Column("code", sa.String(24), nullable=False, unique=True),
         sa.Column("active", sa.Boolean, nullable=False, server_default=sa.true()),
+        sa.Column("views", sa.Integer, nullable=False, server_default="0"), sa.Column("duplicates", sa.Integer, nullable=False, server_default="0"),
         sa.Column("at", sa.BigInteger, nullable=False))
     op.create_table("lead_responses",
         sa.Column("id", sa.String(40), primary_key=True),
@@ -40,6 +41,7 @@ def upgrade() -> None:
         sa.Column("dedupe_key", sa.String(64), nullable=False), sa.Column("answers", sa.Text, nullable=False),
         sa.Column("marketing_opt_in", sa.Boolean, nullable=False, server_default=sa.false()),
         sa.Column("status", sa.String(12), nullable=False, server_default="new"),
+        sa.Column("assignee", sa.String(40), nullable=True), sa.Column("note", sa.Text, nullable=False, server_default=""),
         sa.Column("purge_at", sa.BigInteger, nullable=False), sa.Column("at", sa.BigInteger, nullable=False),
         sa.UniqueConstraint("form_id", "dedupe_key", name="uq_lead_responses_form_dedupe"))
     op.create_index("ix_lead_responses_form_at", "lead_responses", ["form_id", "at"])

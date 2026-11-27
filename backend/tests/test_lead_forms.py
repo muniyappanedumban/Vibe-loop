@@ -59,3 +59,26 @@ def test_versioning_close_target_teen_and_purge(client, admin, riya):
     with SessionLocal() as db:
         for r in db.scalars(L.select(L.LeadResponse).where(L.LeadResponse.form_id == f["id"])): r.purge_at = 1
         db.commit(); assert L.purge_expired(db) == 1
+
+
+def test_inbox_funnel_triage_export_delete_dispute(client, admin, riya):
+    """HGV2-14: real funnel counts, statuses, assignment, notes, CSV export (formula-safe), delete, dispute, owner-only."""
+    f, code = setup(client, admin, riya)
+    for _ in range(3): client.get(f"/f/{code['web']}")
+    body = {"values": {"name": "=HYPERLINK(1)", "phone": "9876543210", "guests": "10"}, "consent": True}
+    rid = client.post(f"/f/{code['web']}", json=body).json()["id"]
+    client.post(f"/f/{code['qr']}", json=body)                                               # duplicate via QR
+    fn = client.get(f"/lead-forms/{f['id']}/funnel", headers=riya).json()
+    assert fn["views"] == 3 and fn["responses"] == 1 and fn["duplicates"] == 1 and fn["byStatus"]["new"] == 1
+    assert {p["kind"]: p["responses"] for p in fn["byPlacement"]}["web"] == 1
+    t = client.patch(f"/lead-forms/{f['id']}/responses/{rid}", json={"status": "contacted", "assignee": "@riya.makes", "note": "call Monday"}, headers=riya).json()
+    assert t["status"] == "contacted" and t["note"] == "call Monday"
+    assert client.patch(f"/lead-forms/{f['id']}/responses/{rid}", json={"assignee": "@nobody.here"}, headers=riya).status_code == 404
+    assert [r["id"] for r in client.get(f"/lead-forms/{f['id']}/responses?status=contacted", headers=riya).json()] == [rid]
+    csv_text = client.get(f"/lead-forms/{f['id']}/export.csv", headers=riya).text
+    assert "'=HYPERLINK(1)" in csv_text and "9876543210" in csv_text and csv_text.splitlines()[0].startswith("received_ist,source,status")
+    other = person("usr_lf_o")
+    assert client.get(f"/lead-forms/{f['id']}/export.csv", headers=other).status_code == 404
+    assert client.post(f"/lead-forms/{f['id']}/responses/{rid}/dispute", json={"reason": "fake number"}, headers=riya).json()["status"] == "disputed"
+    assert client.delete(f"/lead-forms/{f['id']}/responses/{rid}", headers=riya).json()["deleted"]
+    assert client.get(f"/lead-forms/{f['id']}/funnel", headers=riya).json()["responses"] == 0

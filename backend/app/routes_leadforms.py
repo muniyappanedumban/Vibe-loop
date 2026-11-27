@@ -13,7 +13,7 @@ import hashlib, json, secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Header, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Text, Integer, BigInteger, Boolean, ForeignKey, JSON, Index, UniqueConstraint, select, func
+from sqlalchemy import String, Text, Integer, BigInteger, Boolean, ForeignKey, JSON, Index, UniqueConstraint, select, func, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
@@ -49,6 +49,8 @@ class LeadPlacement(Base):
     kind: Mapped[str] = mapped_column(String(10)); ref_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
     code: Mapped[str] = mapped_column(String(24), unique=True)       # public attribution code used in links / QR
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    views: Mapped[int] = mapped_column(Integer, default=0)
+    duplicates: Mapped[int] = mapped_column(Integer, default=0)
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
 
 class LeadResponse(Base):
@@ -61,7 +63,9 @@ class LeadResponse(Base):
     dedupe_key: Mapped[str] = mapped_column(String(64))
     answers: Mapped[str] = mapped_column(Text)                        # encrypted JSON (crypto_store)
     marketing_opt_in: Mapped[bool] = mapped_column(Boolean, default=False)
-    status: Mapped[str] = mapped_column(String(12), default="new")
+    status: Mapped[str] = mapped_column(String(12), default="new")   # new | contacted | qualified | converted | invalid | disputed
+    assignee: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    note: Mapped[str] = mapped_column(Text, default="")
     purge_at: Mapped[int] = mapped_column(BigInteger)
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
     __table_args__ = (UniqueConstraint("form_id", "dedupe_key", name="uq_lead_responses_form_dedupe"), Index("ix_lead_responses_form_at", "form_id", "at"))
@@ -159,6 +163,7 @@ def _viewer(db: Session, authorization: str) -> M.User | None:
 def public_form(code: str, authorization: str = Header(default=""), db: Session = Depends(get_db)):
     """What the respondent sees before answering: who receives it, why, for how long. No install or sign-in needed."""
     u = _viewer(db, authorization); _on(db, u); x, f = _by_code(db, code)
+    db.execute(update(LeadPlacement).where(LeadPlacement.id == x.id).values(views=LeadPlacement.views + 1)); db.commit()
     return {**form_json(f, owner=db.get(M.User, f.owner_id)), "placement": x.kind}
 
 class AnswerIn(BaseModel):
@@ -204,6 +209,7 @@ def submit(code: str, b: AnswerIn, req: Request, authorization: str = Header(def
     try:
         with db.begin_nested(): db.add(resp); db.flush()
     except IntegrityError:
+        db.execute(update(LeadPlacement).where(LeadPlacement.id == x.id).values(duplicates=LeadPlacement.duplicates + 1)); db.commit()
         return {"submitted": True, "duplicate": True, "thankYou": f.spec.get("thankYou")}
     db.add(M.Notice(user_id=f.owner_id, kind="business", title="New form response", body=f.name, route="LeadInbox"))
     db.commit()
@@ -213,17 +219,88 @@ def submit(code: str, b: AnswerIn, req: Request, authorization: str = Header(def
                         "marketingOptIn": b.marketingOptIn}}
 
 @router.get("/lead-forms/{fid}/responses")
-def responses(fid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def responses(fid: str, status: str | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Owner view (decrypted, audited). Statuses, assignment and export arrive with the inbox (HGV2-14)."""
     from .crypto_store import decrypt
     _on(db, u); f = _own(db, fid, u)
-    rows = db.scalars(select(LeadResponse).where(LeadResponse.form_id == f.id, LeadResponse.purge_at > now_ms()).order_by(LeadResponse.at.desc()).limit(500)).all()
+    q = select(LeadResponse).where(LeadResponse.form_id == f.id, LeadResponse.purge_at > now_ms())
+    if status: q = q.where(LeadResponse.status == status)
+    rows = db.scalars(q.order_by(LeadResponse.at.desc()).limit(500)).all()
     places = {p.id: p.kind for p in db.scalars(select(LeadPlacement).where(LeadPlacement.form_id == f.id))}
     audit(db, u.handle, "leadform.read", f"{f.id} {len(rows)}"); db.commit()
     return [{"id": r.id, "version": r.form_version, "source": places.get(r.placement_id), "answers": json.loads(decrypt(r.answers) or "{}"),
-             "marketingOptIn": r.marketing_opt_in, "status": r.status, "at": r.at} for r in rows]
+             "marketingOptIn": r.marketing_opt_in, "status": r.status, "assignee": r.assignee, "note": r.note, "at": r.at} for r in rows]
 
 def purge_expired(db: Session) -> int:
     """Retention: delete responses past their purge date (called by the background loop)."""
     from sqlalchemy import delete
     n = db.execute(delete(LeadResponse).where(LeadResponse.purge_at <= now_ms())).rowcount; db.commit(); return n or 0
+
+
+# ---------- HGV2-14 lead inbox: funnel, statuses, assignment, notes, export, revoke, dispute ----------
+STATUSES = ("new", "contacted", "qualified", "converted", "invalid", "disputed")
+
+@router.get("/lead-forms/{fid}/funnel")
+def funnel(fid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Real counts only: link views, accepted responses, refused duplicates, and responses by status and by placement."""
+    _on(db, u); f = _own(db, fid, u)
+    pls = db.scalars(select(LeadPlacement).where(LeadPlacement.form_id == f.id)).all()
+    by_pl = dict(db.execute(select(LeadResponse.placement_id, func.count()).where(LeadResponse.form_id == f.id).group_by(LeadResponse.placement_id)).all())
+    by_st = dict(db.execute(select(LeadResponse.status, func.count()).where(LeadResponse.form_id == f.id).group_by(LeadResponse.status)).all())
+    total = sum(by_pl.values())
+    return {"views": sum(p.views for p in pls), "responses": total, "duplicates": sum(p.duplicates for p in pls),
+            "remaining": max(0, f.target_count - total) if f.target_count else None, "byStatus": {k: by_st.get(k, 0) for k in STATUSES},
+            "byPlacement": [{"id": p.id, "kind": p.kind, "refId": p.ref_id, "views": p.views, "responses": by_pl.get(p.id, 0), "duplicates": p.duplicates} for p in pls]}
+
+class TriageIn(BaseModel):
+    status: Literal[STATUSES] | None = None  # type: ignore[valid-type]
+    assignee: str | None = Field(default=None, max_length=40); note: str | None = Field(default=None, max_length=1000)
+
+def _resp(db: Session, fid: str, rid: str, u: M.User) -> tuple[LeadForm, LeadResponse]:
+    f = _own(db, fid, u); r = db.get(LeadResponse, rid)
+    if not r or r.form_id != f.id: raise HTTPException(404, "Response not found")
+    return f, r
+
+@router.patch("/lead-forms/{fid}/responses/{rid}")
+def triage(fid: str, rid: str, b: TriageIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u); f, r = _resp(db, fid, rid, u)
+    if b.assignee is not None:
+        if b.assignee and not db.scalar(select(M.User.id).where((M.User.id == b.assignee) | (M.User.handle == b.assignee))): raise HTTPException(404, "No such person")
+        r.assignee = b.assignee or None
+    if b.status: r.status = b.status
+    if b.note is not None: r.note = b.note.strip()
+    audit(db, u.handle, "leadform.triage", f"{r.id} {r.status}"); db.commit()
+    return {"id": r.id, "status": r.status, "assignee": r.assignee, "note": r.note}
+
+@router.delete("/lead-forms/{fid}/responses/{rid}")
+def revoke_response(fid: str, rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Owner deletes a response (e.g. the person asked): the data is gone, not hidden."""
+    _on(db, u); f, r = _resp(db, fid, rid, u); db.delete(r); audit(db, u.handle, "leadform.delete_response", rid); db.commit(); return {"deleted": True}
+
+@router.get("/lead-forms/{fid}/export.csv")
+def export_csv(fid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """CSV of the form's permitted fields and answers only (no internal ids of respondents). Every export is audited."""
+    import csv, io
+    from fastapi.responses import Response
+    from .crypto_store import decrypt
+    _on(db, u); f = _own(db, fid, u)
+    cols = list(f.spec.get("fields", [])) + [q["id"] for q in f.spec.get("questions", [])]
+    places = {p.id: p.kind for p in db.scalars(select(LeadPlacement).where(LeadPlacement.form_id == f.id))}
+    buf = io.StringIO(); w = csv.writer(buf); w.writerow(["received_ist", "source", "status", "marketing_opt_in", *cols])
+    import datetime as dt
+    ist = dt.timezone(dt.timedelta(hours=5, minutes=30)); n = 0
+    for r in db.scalars(select(LeadResponse).where(LeadResponse.form_id == f.id, LeadResponse.purge_at > now_ms()).order_by(LeadResponse.at)):
+        a = json.loads(decrypt(r.answers) or "{}")
+        # spreadsheet formula injection guard
+        w.writerow([dt.datetime.fromtimestamp(r.at / 1000, ist).strftime("%Y-%m-%d %H:%M"), places.get(r.placement_id, ""), r.status, "yes" if r.marketing_opt_in else "no",
+                    *[("'" + v if (v := str(a.get(c, ""))) [:1] in ("=", "+", "-", "@") else v) for c in cols]]); n += 1
+    audit(db, u.handle, "leadform.export", f"{f.id} {n}"); db.commit()
+    return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{f.id}.csv"'})
+
+class DisputeIn(BaseModel): reason: str = Field(min_length=5, max_length=500)
+
+@router.post("/lead-forms/{fid}/responses/{rid}/dispute")
+def dispute(fid: str, rid: str, b: DisputeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Owner flags an invalid or duplicate response for staff review (matters once paid lead allowances exist)."""
+    _on(db, u); f, r = _resp(db, fid, rid, u); r.status = "disputed"; r.note = (r.note + f"\n[dispute] {b.reason.strip()}").strip()
+    audit(db, u.handle, "leadform.dispute", f"{r.id} {b.reason[:80]}"); db.commit(); return {"id": r.id, "status": r.status}
