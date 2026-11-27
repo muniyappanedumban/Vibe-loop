@@ -17,7 +17,8 @@ from .security import audit
 from .perms import perm
 
 router = APIRouter()
-READ, WRITE = perm("config.read"), perm("config.write")
+READ = perm("config.read")
+WRITE = perm("config.write")
 
 def _save(db: Session, key: str, val: dict):
     r = db.get(M.KV, (C.NS, key))
