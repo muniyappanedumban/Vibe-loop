@@ -72,7 +72,9 @@ def create_product(b: ProductIn, u: M.User = Depends(require(*CREATORS)), db: Se
         mark_public(db, b.mediaUrl, u)  # free items may be public; paid files stay private (signed links for buyers)
     p = M.Product(creator_id=u.id, title=b.title.strip(), desc=b.desc, price=b.price, media_url=b.mediaUrl, kind=b.kind, stock=b.stock,
                   preview_url=b.previewUrl, rights_declared_at=M.now_ms() if b.rightsDeclared else None)
-    db.add(p); db.flush(); audit(db, u.handle, "store.product_create", f"{p.id} rights={'declared' if b.rightsDeclared else 'n/a'}"); db.commit(); return product_json(p, owner_view=True)
+    db.add(p); db.flush()
+    from .routes_media import set_paid; set_paid(db, [p.media_url], p.price > 0, f"product {p.id}")  # paid file: signed links only
+    audit(db, u.handle, "store.product_create", f"{p.id} rights={'declared' if b.rightsDeclared else 'n/a'}"); db.commit(); return product_json(p, owner_view=True)
 
 @router.patch("/store/products/{pid}")
 def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -99,6 +101,7 @@ def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), 
             mark_public(db, d["previewUrl"], u)
         p.preview_url = d.pop("previewUrl")
     for k, v in d.items(): setattr(p, k, v)
+    from .routes_media import set_paid; set_paid(db, [p.media_url], p.price > 0, f"product {p.id}")
     audit(db, u.handle, "store.product_patch", f"{pid} {','.join(b.model_fields_set)}"); db.commit(); return product_json(p, owner_view=True)
 
 def _own_file(db: Session, url: str | None, u: M.User):

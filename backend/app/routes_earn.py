@@ -164,7 +164,8 @@ def creator_tiers(cid: str, u: M.User = Depends(current_user), db: Session = Dep
     if not c or c.suspended or not earn_settings(db)["memberships"] or not can_earn(db, c, "memberships"): return []
     mine = {m.tier_id for m in db.scalars(select(E.Membership).where(E.Membership.member_id == u.id, E.Membership.creator_id == cid, E.Membership.status.in_(("active", "cancelled")),
                                                                      E.Membership.renews_at > M.now_ms()))}
-    return [{**tier_json(t), "joined": t.id in mine} for t in db.scalars(select(E.MembershipTier).where(E.MembershipTier.creator_id == cid, E.MembershipTier.active == True).order_by(E.MembershipTier.price))]  # noqa: E712
+    member_posts = db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == cid, M.Post.audience == "members", M.Post.hidden == False, M.Post.publish_at.is_(None))) or 0  # noqa: E712
+    return [{**tier_json(t), "joined": t.id in mine, "memberPosts": member_posts} for t in db.scalars(select(E.MembershipTier).where(E.MembershipTier.creator_id == cid, E.MembershipTier.active == True).order_by(E.MembershipTier.price))]  # noqa: E712
 
 class JoinIn(BaseModel): tierId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] = "razorpay"
 
@@ -208,6 +209,11 @@ def my_members(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     rows = db.execute(select(E.Membership, M.User.handle).join(M.User, M.User.id == E.Membership.member_id).where(E.Membership.creator_id == u.id, E.Membership.status.in_(("active", "cancelled")))
                       .order_by(E.Membership.at.desc()).limit(500)).all()
     return [{"memberId": m.member_id, "handle": h, "tierId": m.tier_id, "status": m.status, "renewsAt": m.renews_at, "since": m.at} for m, h in rows]
+
+def can_post_for_members(db: Session, u: M.User) -> bool:
+    """#175 subscriber-only posts: only a creator approved for memberships, with at least one active tier, may post them."""
+    return bool(earn_settings(db)["memberships"] and can_earn(db, u, "memberships") and db.scalar(
+        select(E.MembershipTier.id).where(E.MembershipTier.creator_id == u.id, E.MembershipTier.active == True).limit(1)))  # noqa: E712
 
 def is_member(db: Session, member_id: str, creator_id: str) -> bool:
     return db.scalar(select(E.Membership.id).where(E.Membership.member_id == member_id, E.Membership.creator_id == creator_id,
