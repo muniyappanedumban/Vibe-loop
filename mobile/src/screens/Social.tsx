@@ -37,6 +37,7 @@ import { online, useSession } from '../lib/api';
 import { switchModule, DSwitch } from '../components/ModuleSwitch';
 import { OutboxBanner } from './OutboxScreen';
 import { EditedMedia } from '../components/EditedMedia';
+import { CanvasText } from '../components/CanvasText';
 import { Carousel } from './PostMedia';
 
 export function SparkRow({ navigation }: any) {
@@ -117,8 +118,9 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
         <Pressable onPress={() => { const n = Date.now(); if (n - lastTap.current < 320) { if (st.myReacts[p.id] !== 'heart') st.react(p.id, 'heart'); setBurst(true); setTimeout(() => setBurst(false), 650); } lastTap.current = n; }} onLongPress={() => p.kind === 'motion' && navigation.navigate('Main', { screen: 'Motion' })} accessibilityHint="Double tap to like">
           {p.media && p.media.length > 1 ? <View><Carousel items={p.media} lens={p.lens} place={p.place} hue={p.hue} edit={(p as any).edit} photos={(p as any).canvas?.photos} h={360} />{burst ? <View style={s.burstSmall} pointerEvents="none"><VibeMoji id={7} size={96} /></View> : null}</View> :
           (p as any).mediaKind === 'video' && p.mediaUrl ? <VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={p.lens} city={p.place} h={440} /> :
-          p.mediaUrl && (p as any).canvas?.photos?.[0] ? <EditedMedia uri={mediaUri(p.mediaUrl)!} edit={(p as any).canvas.photos[0]} minAr={0.8}>{burst ? <View style={s.burstSmall}><VibeMoji id={7} size={96} /></View> : null}</EditedMedia> :
+          p.mediaUrl && (p as any).canvas?.photos?.[0] ? <EditedMedia uri={mediaUri(p.mediaUrl)!} edit={(p as any).canvas.photos[0]} minAr={0.8}><CanvasText stickers={(p as any).canvas?.stickers} />{burst ? <View style={s.burstSmall}><VibeMoji id={7} size={96} /></View> : null}</EditedMedia> :
           <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} city={p.place?.split(',').pop()?.trim()} h={p.kind === 'motion' ? 420 : 340}>
+            <CanvasText stickers={(p as any).canvas?.stickers} />
             {burst ? <View style={s.burstSmall}><VibeMoji id={7} size={96} /></View> : null}
             {p.kind === 'motion' ? <View style={s.playBadge}><Icon name="play" size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{compact(p.views)}</Text></View> : null}
             {p.kind === 'carousel' ? <View style={s.dots}>{Array.from({ length: p.slides ?? 3 }).map((_, i) => <View key={i} style={[s.dot, i === 0 && { backgroundColor: '#fff', width: 16 }]} />)}</View> : null}

@@ -1,0 +1,49 @@
+// Memeforge (VibeMeme, STUDIO-023): your own photo + top and bottom text, posted as a normal Drop whose text lines are
+// canvas stickers (PUT /posts/{id}/canvas). Original assets only — no celebrity, film or other-platform templates.
+import React, { useState } from 'react';
+import { View, Text, Image } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { Screen, Header, Card, Btn, Field, Chip, useToast } from '../components/UI';
+import { CanvasText, CanvasSticker } from '../components/CanvasText';
+import { pickMedia } from '../lib/media';
+import { uploadMedia } from '../lib/uploads';
+import { call, online } from '../lib/api';
+
+const MAX = 40;  // backend sticker value limit
+const COLORS = ['#FFFFFF', '#FFE14D', '#7CF5C8'];
+
+export function MemeMaker({ navigation }: any) {
+  const [photo, setPhoto] = useState<{ uri: string; mime: string; name: string; w: number; h: number } | null>(null);
+  const [top, setTop] = useState(''); const [bottom, setBottom] = useState(''); const [color, setColor] = useState(COLORS[0]);
+  const [busy, setBusy] = useState(false); const { toast, show } = useToast();
+  const stickers: CanvasSticker[] = [
+    ...(top.trim() ? [{ kind: 'text' as const, value: top.trim().toUpperCase(), x: 0.5, y: 0.09, scale: 1.3, color }] : []),
+    ...(bottom.trim() ? [{ kind: 'text' as const, value: bottom.trim().toUpperCase(), x: 0.5, y: 0.9, scale: 1.3, color }] : []),
+  ];
+  const pick = async () => { try { const m = await pickMedia('gallery', 'images'); if (m) setPhoto({ uri: m.uri, mime: m.mime, name: m.name, w: m.width ?? 1, h: m.height ?? 1 }); } catch (e: any) { show(e.message, 'err'); } };
+  const post = async () => {
+    if (!photo) return; setBusy(true);
+    try {
+      const up = await uploadMedia(photo.uri, photo.mime, photo.name);
+      const p = await call<any>('POST', '/posts', { kind: 'photo', text: [top, bottom].filter(x => x.trim()).join(' / ').slice(0, 200), mediaUrl: up.url, mood: 'Funny', interest: 'Comedy' });
+      await call('PUT', `/posts/${p.id}/canvas`, { stickers });
+      show('Meme posted'); setTimeout(() => navigation.goBack(), 600);
+    } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+  };
+  const w = 340; const h = photo ? Math.min(460, Math.max(240, (w * photo.h) / photo.w)) : 300;
+  return (
+    <View style={{ flex: 1 }}><Screen>
+      <Header title="Meme Maker" sub="Your photo, your words" />
+      <Card style={{ padding: 0, overflow: 'hidden', alignItems: 'center' }} onPress={photo ? undefined : pick}>
+        {photo ? <View style={{ width: '100%', height: h }}><Image source={{ uri: photo.uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /><CanvasText stickers={stickers} /></View>
+          : <View style={{ height: h, alignItems: 'center', justifyContent: 'center' }}><Text style={T.h3}>Pick one of your photos</Text><Text style={T.small}>Tap here</Text></View>}
+      </Card>
+      {photo ? <Btn small kind="ghost" title="Change photo" icon="image" style={{ alignSelf: 'flex-end', marginTop: 6 }} onPress={pick} /> : null}
+      <Field label={`Top text (${top.length}/${MAX})`} value={top} onChangeText={v => setTop(v.slice(0, MAX))} placeholder="WHEN THE CHAI IS JUST RIGHT" />
+      <Field label={`Bottom text (${bottom.length}/${MAX})`} value={bottom} onChangeText={v => setBottom(v.slice(0, MAX))} placeholder="AND THE BISCUIT DOESN'T BREAK" />
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{COLORS.map(c => <Chip key={c} label={c === '#FFFFFF' ? 'White' : c === '#FFE14D' ? 'Yellow' : 'Mint'} active={color === c} onPress={() => setColor(c)} />)}</View>
+      <Btn title={busy ? 'Posting…' : 'Post meme'} icon="send" disabled={busy || !photo || !online() || (!top.trim() && !bottom.trim())} onPress={post} />
+      <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>Use your own photos. Memes of real people need their consent; film stills and other apps' content aren't allowed.</Text>
+    </Screen>{toast}</View>
+  );
+}
