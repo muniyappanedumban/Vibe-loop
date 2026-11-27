@@ -91,7 +91,7 @@ export function Business({ navigation }: any) {
 
 // ---------------- campaign wizard ----------------
 const OBJECTIVES: [string, string, string][] = [['reach', 'Reach', 'Show it to as many people as possible'], ['engagement', 'Engagement', 'Reactions, comments and shares'], ['profile_visits', 'Profile visits', 'Send people to your profile'], ['clicks', 'Website clicks', 'Send people to your link']];
-const PLACES: [string, string][] = [['feed', 'Glow feed'], ['explore', 'Explore'], ['flicks', 'Between Flicks'], ['blinks', 'Between Blinks']];
+const PLACES: [string, string][] = [['feed', 'Glow stream'], ['explore', 'Roam'], ['flicks', 'Between Flicks'], ['blinks', 'Between Blinks']];
 const INTERESTS = ['Food', 'Travel', 'Comedy', 'Music', 'Art', 'Finance', 'Tech', 'Sports', 'Fitness', 'Fashion', 'Gaming', 'Movies', 'Books', 'Education', 'Nature', 'Life'];
 export function BusinessCampaignNew({ navigation }: any) {
   const { toast, show } = useToast(); const [step, setStep] = useState(0); const [busy, setBusy] = useState(false);

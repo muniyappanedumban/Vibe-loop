@@ -71,7 +71,7 @@ export function HushSettings({ navigation }: any) {
       </CCard>
       <Sec t="VIBE CHECK" />
       <CCard>
-        <CRow icon="ghost" title="Privacy" sub="Who can DM, last seen, ghost hours, receipts" onPress={go('HushPrivacy')} />
+        <CRow icon="ghost" title="Privacy" sub="Who can Whisper you, last seen, ghost hours, receipts" onPress={go('HushPrivacy')} />
         <CRow icon="shield" title="Blocked" sub={st ? `${st.blocked} blocked` : 'People you blocked'} onPress={go('HushBlocked')} />
         <CRow icon="bell" title="Notifications" sub={st?.quietHours.on ? `Quiet hours ${st.quietHours.from}:00–${st.quietHours.to}:00` : 'Pings, groups, calls, moods'} onPress={go('HushNotifications')} />
         <CRow icon="chats" title="Chats" sub="Fade timer, bubbles, font size, downloads" onPress={go('HushChats')} />
@@ -132,7 +132,7 @@ export function HushPrivacy({ navigation }: any) {
       {vaultOn ? <CCard onPress={() => navigation.navigate('HushVault')} style={{ marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <ChatIcon name="ghost" size={22} color={CC.teal} /><View style={{ flex: 1 }}><Text style={ct.h3}>Hidden Vault</Text><Text style={ct.small}>PIN-locked chats, decoy PIN. Tip: long-press the Hush title to open it.</Text></View></CCard> : null}
       <CCard>
-        <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>Who can slide into my DMs</Text>
+        <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>Who can Whisper me</Text>
         <Chips opts={WHO} value={(p?.who_can_message ?? 'everyone') as Who} onPick={v => save({ who_can_message: v })} />
         <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>Who sees my Hush photo</Text>
         <Chips opts={WHO} value={s.photoVisibility} onPick={v => patch({ photoVisibility: v })} />
