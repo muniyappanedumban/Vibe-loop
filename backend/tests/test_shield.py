@@ -8,6 +8,8 @@ from tests.test_trust_safety import cfg
 def items(client, h): return {i["id"]: i for i in client.get("/me/shield", headers=h).json()["items"]}
 
 def test_checkup_reflects_settings(client, riya):
+    with SessionLocal() as db:   # start clean: sign-in tests elsewhere may have left alerts for this demo account
+        u = db.query(M.User).filter_by(handle="@riya.makes").one(); db.query(M.SecurityEvent).filter_by(user_id=u.id).delete(); db.commit()
     d = client.get("/me/shield", headers=riya).json(); assert 0 <= d["score"] <= 100
     i = items(client, riya); assert i["two_step"]["status"] == "warn" and i["two_step"]["action"]["route"] == "Security"
     assert i["recent_alerts"]["status"] == "ok"
