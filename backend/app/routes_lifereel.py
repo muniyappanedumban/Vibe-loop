@@ -28,7 +28,7 @@ from .security import current_user
 
 router = APIRouter()
 IST = timezone(timedelta(hours=5, minutes=30))
-SECTIONS = ("glow", "moods", "places", "friends", "hush", "creator")
+SECTIONS = ("glow", "moods", "places", "friends", "hush", "creator", "bucket")
 SHARE_TTL_MS = 90 * 86_400_000
 CREDIT = "A product of Dendo · Crafted in Dharmapuri, Tamil Nadu"
 
@@ -88,8 +88,21 @@ def build(db: Session, u: M.User, period: str) -> dict:
         "friends": {"new": len(friends), "newest": [{"name": x.name, "handle": x.handle, "hue": x.hue} for _, x in friends[:5]], "bestFlame": flame},
         "hush": {"messagesSent": msgs, "calls": len(calls), "callMinutes": call_min},
         "creator": {"giftsReceived": db.scalar(select(func.count()).select_from(M.Notice).where(M.Notice.user_id == u.id, M.Notice.kind == "gift", M.Notice.at >= s)) or 0},
+        "bucket": _bucket(db, u, s),
         "credit": CREDIT,
     }
+
+
+def _bucket(db: Session, u: M.User, since: int) -> dict:
+    """Bucket Board (add-on B11) in the LifeReel: goals set, goals ticked off, the latest ones done. Empty when the add-on table is absent."""
+    try:
+        from .addons.routes_addons_b11 import B11BucketItem as B
+        items = db.scalars(select(B).where(B.user_id == u.id)).all()
+    except Exception:
+        db.rollback(); return {"total": 0, "done": 0, "doneInPeriod": 0, "recentDone": []}
+    done = sorted((i for i in items if i.done_at), key=lambda i: i.done_at, reverse=True)
+    return {"total": len(items), "done": len(done), "doneInPeriod": sum(1 for i in done if i.done_at >= since),
+            "recentDone": [{"text": i.text, "at": i.done_at} for i in done[:5]]}
 
 
 @router.get("/me/lifereel")
@@ -173,6 +186,14 @@ def pdf(d: dict, sections: tuple = SECTIONS) -> bytes:
         for i, (lab, v) in enumerate([("Messages sent", h["messagesSent"]), ("Calls", h["calls"]), ("Call minutes", h["callMinutes"])]):
             card(40 + i * (cw + 12), y, cw, lab, v, teal)
         y -= 84
+    if "bucket" in sections and d.get("bucket"):
+        y = need(y, 90); y = heading("Bucket list", y, green); b = d["bucket"]
+        for i, (lab, v) in enumerate([("Goals", b["total"]), ("Done", b["done"]), ("Done this period", b["doneInPeriod"])]):
+            card(40 + i * (cw + 12), y, cw, lab, v, green)
+        y -= 76
+        for it in b["recentDone"]:
+            y = need(y, 18); c.setFillColor(ink); c.setFont("Helvetica", 10.5); c.drawString(48, y, "- " + it["text"][:90]); y -= 16
+        y -= 10
     footer(); c.save(); return buf.getvalue()
 
 
@@ -191,7 +212,7 @@ def mine_pdf(period: Literal["all", "year", "month"] = "all", hush: bool = False
 # ---------------------------------------------------------------- sharing
 class ShareIn(BaseModel):
     period: Literal["all", "year", "month"] = "all"
-    sections: list[Literal["glow", "moods", "places", "friends", "hush", "creator"]] = Field(default_factory=lambda: ["glow", "moods", "places", "friends"], min_length=1, max_length=6)
+    sections: list[Literal["glow", "moods", "places", "friends", "hush", "creator", "bucket"]] = Field(default_factory=lambda: ["glow", "moods", "places", "friends"], min_length=1, max_length=7)
     audience: Literal["friends", "link"] = "friends"
 
 

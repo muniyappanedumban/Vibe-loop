@@ -40,3 +40,16 @@ def test_link_share_expiry_and_send_to_chat(client, riya):
 def test_switch_off(client, riya, admin):
     client.put("/admin/config/base", headers=admin, json={"features": {"lifeReel": False}})
     assert client.get("/me/lifereel", headers=riya).status_code == 403
+
+
+def test_bucket_list_in_lifereel_and_share(client, riya):
+    from app.addons.routes_addons_b11 import B11BucketItem
+    a = client.post("/addons/b11/bucket", headers=riya, json={"text": "See the Kanyakumari sunrise"}).json()
+    client.post("/addons/b11/bucket", headers=riya, json={"text": "Learn Carnatic flute"})
+    db = SessionLocal(); db.get(B11BucketItem, a["id"]).done_at = M.now_ms(); db.commit(); db.close()
+    b = client.get("/me/lifereel?period=all", headers=riya).json()["bucket"]
+    assert b["total"] >= 2 and b["done"] >= 1 and b["doneInPeriod"] >= 1 and b["recentDone"][0]["text"] == "See the Kanyakumari sunrise"
+    s = client.post("/me/lifereel/share", headers=riya, json={"sections": ["bucket"], "audience": "link"}).json()
+    v = client.get(f"/lifereel/{s['id']}", headers=u(client, "u2")).json()
+    assert v["bucket"]["done"] >= 1 and "glow" not in v
+    assert client.get("/me/lifereel.pdf", headers=riya).content[:5] == b"%PDF-"
