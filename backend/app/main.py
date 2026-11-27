@@ -104,6 +104,7 @@ for _r in (routes_pages, routes_reviews, routes_speakup): app.include_router(_r.
 from . import realtime, push, calls, routes_v6  # v6 realtime parity
 for _r in (realtime, push, calls, routes_v6): app.include_router(_r.router)
 from . import routes_hush_settings; app.include_router(routes_hush_settings.router)  # Hush Control Room
+from . import captions; app.include_router(captions.router)  # #98 auto captions (whisper.cpp, self-hosted)
 from . import routes_onboarding; app.include_router(routes_onboarding.router)  # Onboarding v2: Vibe Quiz, interests, privacy presets, follow suggestions
 from . import routes_chat2; app.include_router(routes_chat2.router)  # V7-CHAT: delete for me, per-chat media/files/links
 from . import routes_posts_edit; app.include_router(routes_posts_edit.router)  # V7: edit own posts (caption, media replace/reorder/delete)
@@ -318,6 +319,8 @@ def request_payout(b: PayoutIn, u: M.User = Depends(require("creator", "owner"))
     paise = round(b.amount * 100); minimum = int(money_settings(db)["minPayout"])
     if paise < minimum: raise HTTPException(400, f"Minimum payout is ₹{minimum / 100:g}")
     if ledger.held(db, u.id): raise HTTPException(403, "Payouts are on hold for your account — contact support")
+    from .routes_recovery import payout_cooldown
+    if payout_cooldown(db, u.id): raise HTTPException(403, "Payouts pause for 72 hours after an email change or account recovery")
     from .payouts import kyc_ok
     if not kyc_ok(db, u.id): raise HTTPException(403, "Add your payout details and get them verified (KYC) before cashing out")
     if paise > balance(db, u): raise HTTPException(400, "Amount exceeds available balance")
@@ -704,5 +707,6 @@ from . import public_site; app.include_router(public_site.router); app.include_r
 from . import routes_lifereel; app.include_router(routes_lifereel.router)  # LifeReel: personal history, PDF + share (features.lifeReel)
 from . import routes_signals; app.include_router(routes_signals.router)  # Pulse Signals: post views + watch time (features.watchEvents)
 from . import routes_sounds; app.include_router(routes_sounds.router)  # Soundboard: sound catalogue, sound pages, Sound Library (features.sounds)
+from . import routes_recovery; app.include_router(routes_recovery.router)  # email change + staff-assisted account recovery
 from . import routes_channels; app.include_router(routes_channels.router)  # Hush broadcast channels (features.broadcastChannels)
 from . import routes_shoptags; app.include_router(routes_shoptags.router)  # shopping tags on Drops (features.shoppingTags)

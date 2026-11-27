@@ -1,0 +1,41 @@
+# Flick ("Reel") audio — root cause and fix
+
+Status: FIX IN REVIEW (PR task/flick-audio-vibeloop1). Not QA_PASSED until the device matrix below is run.
+
+## Report
+"I play the reel audio and it is not coming." In the app, Reels are called **Flicks** (Glow → Flicks tab, `Motion` in `mobile/src/screens/Social.tsx`).
+
+## Root cause (repository verified, client side)
+1. `mobile/src/components/VideoClip.tsx` declared `muted = true` as the default, and **no caller ever passed `muted={false}`**.
+   Every Flick, feed video, post-detail video and promo video was always muted, and there was no control to unmute.
+2. The Flicks pager rendered several pages at once and each `VideoClip` autoplayed. Silent only because of (1);
+   unmuting alone would have caused overlapping audio.
+3. Players did not pause when the app went to the background or another screen opened over Flicks.
+4. A later `muted` prop change was never applied to the player (only read in the setup callback).
+5. No playback audio mode was set, so on iOS the ring/silent switch would also silence video.
+
+The server path was not the cause: uploads are stored as-is, and video metadata stripping uses
+`ffmpeg -map 0 -c copy` (`backend/app/media_privacy.py`), which keeps all streams including audio.
+Still to confirm with ffprobe on a staging upload (QA case A1 below).
+
+## Fix
+- `mobile/src/lib/sound.ts`: one app-wide Flick sound setting, **on by default**, remembered with AsyncStorage;
+  `ensurePlaybackMode()` sets `playsInSilentMode`.
+- `VideoClip`: new `sound` prop (speaker button, accessible label/state) and `active` prop. The clip plays only when
+  `active`, the app is in the foreground, and autoplay is on; otherwise it pauses. Mute changes apply live. Player paused on unmount.
+- Flicks: only the visible page is `active`; paused while another screen is focused on top (comments, profile, chat).
+- Post detail carousel: only the visible slide plays.
+- Feed cards stay muted (several are visible at once); open the post or Flicks for sound.
+
+## QA matrix (to run on device — not yet run)
+| ID | Case | Result |
+|---|---|---|
+| A1 | ffprobe a staging-uploaded video: audio stream present after upload | NOT RUN |
+| A2 | 20 Flicks in a row, sound on each, no overlap | NOT RUN |
+| A3 | Fast swipe; open/close comments; background/foreground | NOT RUN |
+| A4 | Mute, kill app, reopen: stays muted | NOT RUN |
+| A5 | Silent-source video plays without error | NOT RUN |
+| A6 | Speaker, wired headset, Bluetooth (Android) | NOT RUN — needs a real phone |
+| A7 | Web Chrome: sound after first tap (autoplay policy) | NOT RUN |
+
+Out of scope here (separate tasks): music overlay mixing with separate volumes, music trim/fade, waveform.

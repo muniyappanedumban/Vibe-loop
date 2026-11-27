@@ -23,7 +23,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { paddingVertical: 8 }]}>{text}</Text>;
 const NoConv = () => <Card><Text style={T.body}>Open this from a chat (⋯ › Extras).</Text></Card>;
-const when = (t: number) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const parseHM = (s: string) => { const m = /^(\d{1,2}):(\d{2})$/.exec(s.trim()); if (!m) return null; const v = +m[1] * 60 + +m[2]; return +m[1] < 24 && +m[2] < 60 ? v : null; };
 function useFriends() { const [d] = useLoad<{ friends: Friend[] }>('/friends'); return d?.friends ?? null; }

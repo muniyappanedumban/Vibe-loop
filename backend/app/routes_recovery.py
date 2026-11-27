@@ -1,0 +1,162 @@
+"""Account email change + staff-assisted account recovery (vlq #127, from docs/IDENTITY_AND_ACCOUNT_LIFECYCLE.md gaps).
+
+Email change (signed in):
+  POST /me/email/change/start   {newEmail}  → a 6-digit code to the CURRENT email and another to the NEW email
+  POST /me/email/change/confirm {currentCode, newCode, totp?}  → email changed
+  Rules: both codes needed (proves control of both inboxes); if 2FA is on, a current authenticator code is also needed
+  (re-auth); codes live 15 min, 5 wrong tries burn the challenge; at most 3 starts per day; the new email may hold at
+  most 5 accounts (same rule as sign-up); afterwards every other session is signed out (token_version bump), the
+  caller gets a fresh token, a security event + notice are recorded and payouts pause for 72 h (takeover cool-down).
+
+Account recovery (lost access to the email — public, no sign-in):
+  POST /account-recovery {handle, contactEmail, details}  → a Speak Up ticket, category "account_recovery"
+       Same response whether or not the handle exists (no account enumeration). 3 per IP per hour, 1 open per account.
+  Staff (security.write): POST /admin/users/{id}/recover {newEmail, ticketId, note}
+       → sets the email, signs out everywhere, clears push tokens, resets nothing else (2FA reset is the existing
+         /admin/users/{id}/2fa-reset), payout cool-down 72 h, audit + ticket history + notice.
+Phone numbers: there is no phone column and no SMS provider (MSG91 SMS + DLT is BLOCKED), so phone change is not built.
+State: challenges in the server-only KV table (ns "email_change"); cool-down in KV ns "recovery_cooldown".
+"""
+import hmac, hashlib, secrets
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import select, func
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .security import current_user, audit, make_access
+from .ratelimit import enforce, client_ip
+from .perms import perm
+
+router = APIRouter()
+CODE_TTL = 15 * 60_000
+MAX_TRIES = 5
+STARTS_PER_DAY = 3
+COOLDOWN_MS = 72 * 3_600_000
+DAY = 86_400_000
+EMAIL_RE = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
+def _h(uid: str, which: str, code: str) -> str:
+    from .config import OTP_SECRET
+    return hmac.new(OTP_SECRET, f"emailchg:{uid}:{which}:{code}".encode(), hashlib.sha256).hexdigest()
+
+def _kv(db: Session, ns: str, key: str) -> M.KV | None: return db.get(M.KV, (ns, key))
+
+def _send(db: Session, to: str, name: str, code: str):
+    from .routes_integrations import get_config
+    from .providers import msg91
+    cfg = get_config(db, "msg91")
+    if cfg and cfg.get("enabled"): msg91.send_email_otp(cfg, to=to, name=name, code=code)
+
+def _event(db: Session, u: M.User, kind: str, detail: str, req: Request | None):
+    from .routes_security import event
+    event(db, u, kind, detail, client_ip(req) if req else "")
+
+def start_cooldown(db: Session, uid: str, why: str):
+    r = _kv(db, "recovery_cooldown", uid); v = {"until": M.now_ms() + COOLDOWN_MS, "why": why}
+    if r: r.value = v
+    else: db.add(M.KV(ns="recovery_cooldown", key=uid, value=v))
+
+def payout_cooldown(db: Session, uid: str) -> int | None:
+    """Epoch ms until which payouts are paused after an email change / recovery, else None. Used by payout routes."""
+    r = _kv(db, "recovery_cooldown", uid)
+    return r.value["until"] if r and r.value.get("until", 0) > M.now_ms() else None
+
+def _signout_others(db: Session, u: M.User):
+    u.token_version = (u.token_version or 0) + 1
+    db.query(M.AuthSession).filter(M.AuthSession.user_id == u.id, M.AuthSession.revoked_at == None).update({"revoked_at": M.now_ms()})  # noqa: E711
+
+
+class StartIn(BaseModel): newEmail: str = Field(min_length=5, max_length=200, pattern=EMAIL_RE)
+
+@router.post("/me/email/change/start")
+def change_start(b: StartIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .config import DEMO_OTP
+    enforce("otp_request", u.id, client_ip(req))
+    new = b.newEmail.strip().lower(); now = M.now_ms()
+    if new == (u.email or "").lower(): raise HTTPException(400, "That's already your email")
+    if (db.scalar(select(func.count()).select_from(M.User).where(M.User.email == new)) or 0) >= 5: raise HTTPException(409, "That email already has the maximum of 5 accounts")
+    row = _kv(db, "email_change", u.id); st = dict(row.value) if row else {}
+    starts = [t for t in st.get("starts", []) if t > now - DAY]
+    if len(starts) >= STARTS_PER_DAY: raise HTTPException(429, "Too many email changes today — try again tomorrow")
+    c1, c2 = f"{secrets.randbelow(10**6):06d}", f"{secrets.randbelow(10**6):06d}"
+    st = {"newEmail": new, "cur": _h(u.id, "cur", c1), "new": _h(u.id, "new", c2), "exp": now + CODE_TTL, "tries": 0, "starts": [*starts, now]}
+    if row: row.value = st
+    else: db.add(M.KV(ns="email_change", key=u.id, value=st))
+    _event(db, u, "email_change_started", f"to {new.split('@')[-1]}", req); audit(db, u.handle, "account.email_change_start", new.split("@")[-1]); db.commit()
+    _send(db, u.email, u.name, c1); _send(db, new, u.name, c2)
+    from .v2common import mask_email
+    out = {"sent": True, "current": mask_email(u.email), "new": mask_email(new), "expiresIn": CODE_TTL // 1000, "needsTotp": bool(u.totp_secret)}
+    if DEMO_OTP: out["demoCodes"] = {"current": c1, "new": c2}
+    return out
+
+class ConfirmIn(BaseModel):
+    currentCode: str = Field(pattern=r"^\d{6}$"); newCode: str = Field(pattern=r"^\d{6}$"); totp: str | None = Field(default=None, pattern=r"^\d{6}$")
+
+@router.post("/me/email/change/confirm")
+def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    enforce("otp_verify", u.id, client_ip(req))
+    row = _kv(db, "email_change", u.id); st = dict(row.value) if row else {}
+    if not st.get("newEmail"): raise HTTPException(400, "Start an email change first")
+    if M.now_ms() > st.get("exp", 0) or st.get("tries", 0) >= MAX_TRIES: raise HTTPException(400, "These codes expired — start again")
+    ok = hmac.compare_digest(st["cur"], _h(u.id, "cur", b.currentCode)) and hmac.compare_digest(st["new"], _h(u.id, "new", b.newCode))
+    if ok and u.totp_secret:
+        from .crypto_store import decrypt
+        from .routes_security import totp_match
+        ok = bool(b.totp and totp_match(decrypt(u.totp_secret) or "", b.totp) is not None)
+    if not ok:
+        st["tries"] = st.get("tries", 0) + 1; row.value = st
+        _event(db, u, "email_change_failed", f"try {st['tries']}", req); db.commit()
+        raise HTTPException(400, "Wrong code" + (" or authenticator code" if u.totp_secret else ""))
+    old = u.email; u.email = st["newEmail"]; u.verified = True
+    row.value = {"starts": st.get("starts", [])}
+    _signout_others(db, u); start_cooldown(db, u.id, "email changed")
+    _event(db, u, "email_changed", f"{old.split('@')[-1]} → {u.email.split('@')[-1]}", req)
+    db.add(M.Notice(user_id=u.id, kind="system", title="Your sign-in email changed", body="Every other device was signed out. Payouts pause for 72 hours as a safety check. If this wasn't you, open Speak Up → Account recovery now."))
+    audit(db, u.handle, "account.email_changed", f"{old.split('@')[-1]} → {u.email.split('@')[-1]}"); db.commit()
+    return {"email": u.email, "token": make_access(u), "payoutsPausedUntil": payout_cooldown(db, u.id)}
+
+
+class RecoveryIn(BaseModel):
+    handle: str = Field(min_length=2, max_length=60); contactEmail: str = Field(min_length=5, max_length=200, pattern=EMAIL_RE)
+    details: str = Field(min_length=20, max_length=2000)  # what the person can tell us to prove ownership
+
+@router.post("/account-recovery")
+def recovery_request(b: RecoveryIn, req: Request, db: Session = Depends(get_db)):
+    enforce("appeal", "recovery:" + client_ip(req))
+    from .v2common import find_by_handle
+    from .routes_speakup import new_code
+    u = find_by_handle(db, b.handle)
+    generic = {"received": True, "message": "If that account exists, our team will review your request and reply to the contact email. We never ask for your password."}
+    if not u or (u.settings or {}).get("deletedAt"): return generic
+    if db.scalar(select(M.Ticket.id).where(M.Ticket.reporter_id == u.id, M.Ticket.category == "account_recovery", M.Ticket.status.in_(("open", "reviewing")))): return generic
+    now = M.now_ms()
+    t = M.Ticket(code=new_code(db), reporter_id=u.id, category="account_recovery", target_type="user", target_id=u.id,
+                 details=f"[contact: {b.contactEmail.strip().lower()} · ip {client_ip(req)}] {b.details.strip()}"[:2000], evidence=[], priority="high",
+                 status="open", at=now, updated_at=now, history=[{"at": now, "by": "public", "status": "open", "public": "Recovery request received."}])
+    db.add(t); audit(db, "public", "account.recovery_request", f"{u.handle} {t.code}"); db.commit()
+    return generic
+
+class RecoverIn(BaseModel):
+    newEmail: str = Field(min_length=5, max_length=200, pattern=EMAIL_RE); ticketId: str = Field(min_length=3, max_length=40)
+    note: str = Field(min_length=10, max_length=500)  # how identity was verified
+
+@router.post("/admin/users/{uid}/recover")
+def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm("security")), db: Session = Depends(get_db)):
+    u = db.get(M.User, uid); t = db.get(M.Ticket, b.ticketId)
+    if not u: raise HTTPException(404, "User not found")
+    if not t or t.category != "account_recovery" or t.target_id != uid: raise HTTPException(400, "Link an account_recovery ticket for this user")
+    if u.role in ("owner", "super_admin") and a.role != "owner": raise HTTPException(403, "Only the owner can recover an admin account")
+    new = b.newEmail.strip().lower()
+    if (db.scalar(select(func.count()).select_from(M.User).where(M.User.email == new)) or 0) >= 5: raise HTTPException(409, "That email already has 5 accounts")
+    old = u.email; u.email = new; u.verified = True
+    _signout_others(db, u); db.query(M.PushToken).filter(M.PushToken.user_id == uid).delete()
+    start_cooldown(db, uid, f"staff recovery {t.code}")
+    now = M.now_ms()
+    t.history = [*(t.history or []), {"at": now, "by": a.handle, "status": "actioned", "note": b.note, "public": "Your account was recovered. Sign in with your new email."}]
+    t.status, t.updated_at = "actioned", now
+    _event(db, u, "account_recovered", f"by staff · {t.code}", req)
+    db.add(M.Notice(user_id=uid, kind="system", title="Account recovered", body="Your sign-in email was changed by the VibeLoop team after identity checks. Payouts pause for 72 hours."))
+    audit(db, a.handle, "account.recovered", f"{u.handle} {old.split('@')[-1]} → {new.split('@')[-1]} {t.code} · {b.note[:120]}"); db.commit()
+    return {"userId": uid, "email": new, "ticket": t.code, "payoutsPausedUntil": payout_cooldown(db, uid)}
