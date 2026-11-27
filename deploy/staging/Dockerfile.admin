@@ -1,5 +1,5 @@
 # Builds the admin panel, then serves it (and proxies the API) with Caddy.
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /admin
 COPY admin/package.json admin/package-lock.json ./
 RUN npm ci
