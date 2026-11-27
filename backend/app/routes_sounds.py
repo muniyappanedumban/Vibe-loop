@@ -140,6 +140,12 @@ class SoundIn(BaseModel):
     artist: str = Field(default="", max_length=80)
     genre: str = Field(default="", max_length=30)
     coverUrl: str | None = Field(default=None, max_length=120, pattern=r"^/media/[\w.-]+$")
+    declaration: "RU.DeclIn | None" = None  # RIGHTS-2: where the sound comes from (required while upload review is on)
+
+
+from . import rights_uploads as RU  # noqa: E402
+router.include_router(RU.router)
+SoundIn.model_rebuild()
 
 
 @router.post("/sounds")
@@ -147,12 +153,13 @@ def create_sound(b: SoundIn, u: M.User = Depends(current_user), db: Session = De
     _on(db, u, "sounds")
     from .routes_trust import assert_not_restricted
     assert_not_restricted(u)
+    RU.check_declaration(db, u, b.declaration)
     mf = _audio_file(db, u, b.mediaUrl, _max_sec(db, u))
     from .routes_media import mark_public
     mark_public(db, b.mediaUrl, u)
     s = Sound(title=b.title.strip(), artist=(b.artist or u.name).strip(), url=b.mediaUrl, duration_sec=int(round(mf.duration_sec or 0)),
               genre=b.genre.strip(), cover_url=b.coverUrl, source="original", created_by=u.id)
-    db.add(s); audit(db, u.handle, "sound.create", s.id); db.commit()
+    db.add(s); db.flush(); RU.on_sound_created(db, u, s, b.declaration); audit(db, u.handle, "sound.create", s.id); db.commit()
     return sound_json(s, u)
 
 

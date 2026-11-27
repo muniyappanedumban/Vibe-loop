@@ -48,6 +48,25 @@ def test_guardian_code_tries_and_daily_cap(client, admin, riya):
     for _ in range(4): assert client.post("/me/guardian-consent", headers=riya, json={"name": "Appa", "email": "appa@example.com"}).status_code == 200
     assert client.post("/me/guardian-consent", headers=riya, json={"name": "Appa", "email": "appa@example.com"}).status_code == 429
 
+def test_guardian_wrong_codes_capped_across_resends_and_parallel(client, admin, riya):
+    """Resends reset per-code tries but not the 24 h wrong-code cap; parallel guesses are serialised by a row lock."""
+    import concurrent.futures as cf
+    make_teen(); cfg(client, admin, {"safety": {"parentalConsent": True}})
+    r = client.post("/me/guardian-consent", headers=riya, json={"name": "Appa", "email": "appa@example.com"}).json()
+    wrong = "000000" if r["demoCode"] != "000000" else "111111"
+    with cf.ThreadPoolExecutor(8) as ex: codes = list(ex.map(lambda _: client.post("/me/guardian-consent/verify", headers=riya, json={"code": wrong}).status_code, range(8)))
+    assert codes.count(400) == 8
+    from app.db import SessionLocal
+    from app import models as M
+    with SessionLocal() as db:
+        uid = client.get("/me", headers=riya).json()["id"]; g = db.get(M.KV, ("guardian", uid)).value
+        assert g["tries"] == 5 and len(g["fails"]) == 5   # no lost updates: exactly 5 counted, the rest refused as expired
+    r = client.post("/me/guardian-consent", headers=riya, json={"name": "Appa", "email": "appa@example.com"}).json()
+    wrong = "000000" if r["demoCode"] != "000000" else "111111"
+    for _ in range(5): assert client.post("/me/guardian-consent/verify", headers=riya, json={"code": wrong}).status_code == 400
+    r = client.post("/me/guardian-consent", headers=riya, json={"name": "Appa", "email": "appa@example.com"}).json()
+    assert client.post("/me/guardian-consent/verify", headers=riya, json={"code": r["demoCode"]}).status_code == 429   # 10 wrong today, even the right code waits
+
 def test_nominee(client, admin, riya):
     assert client.get("/me/nominee", headers=riya).json() == {"enabled": True, "nominee": None}
     assert client.put("/me/nominee", headers=riya, json={"name": "A", "relationship": "sister", "contact": "x@example.com"}).status_code == 422

@@ -43,11 +43,11 @@ Sources: [SECURITY_SCAN.md](SECURITY_SCAN.md), [SUPPLY_CHAIN_SECURITY_AUDIT.md](
 | E2EE-T4 | Web private key kept in localStorage | S2 | P2 | vibeloop2 | Non-extractable WebCrypto key, or no E2EE on web | MISSING |
 | ID-PK | No passkeys/WebAuthn | S2 | P2 | dendo-ea | Design in IDENTITY doc | MISSING |
 | ID-PHONE | No phone login or phone change | S2 | P2 | Owner → dendo-ea | Needs MSG91 SMS + DLT | BLOCKED |
-| ID-ALERT | New-device and `mfa_failed` events are logged only; no push/email to the user | S2 | P2 | dendo-ea | Notify through push + email | MISSING |
+| ID-ALERT | Account alerts: new-device sign-ins already pushed (`routes_security`, `security.newDeviceAlerts`) but left no in-app notice; repeated wrong 2FA codes alerted nobody | S2 | P2 | dendo-ea | **Fixed in this PR:** in-app notice on new device; 3 wrong 2FA codes within 1 h → push + notice (`MFA_ALERT_AFTER`) | VERIFIED COMPLETE (`tests/test_alerts_export.py`) |
 | CSAM | No hash-matching provider; no reporting integration | S0 | P0 for launch | Owner | Choose a provider; counsel | BLOCKED |
 | BOT | No CAPTCHA or bot detection on sign-up | S2 | P2 | vibeloop1 | Add before public launch | MISSING |
 | RET | Retention policy is dry-run only (no scheduled deletion) | S2 | P2 | dendo-ea | Scheduled retention jobs per DATA_GOVERNANCE | MISSING |
-| EXPORT | Export omits money/KYC, ads, location, add-on data | S2 | P2 | dendo-ea | Extend `export_me` | PARTIALLY COMPLETE |
+| EXPORT | Export omitted money/KYC, ads, location and add-on data | S2 | P2 | dendo-ea | **Fixed in this PR:** `/me/export` → `otherData` holds every other user-linked table (new tables included automatically). Secret columns (hashes, `_enc`, tokens, keys, OTPs) never exported; 1,000 rows per table | VERIFIED COMPLETE (`tests/test_alerts_export.py`) |
 | SUPPLY-IMG | Base images and Actions pinned by tag, not digest/SHA; no image scan | S2 | P2 | vibeloop1 | Digest pins + Trivy | MISSING |
 | SECRETS | Where MASTER_KEY/.env backups live is undocumented | S1 | P1 | Owner/vibeloop1 | Write it down; offline copy | MISSING |
 | LEDGER-2 | Razorpay webhook has no timestamp freshness window | S3 | P3 | vibeloop3 | Optional window | MISSING |

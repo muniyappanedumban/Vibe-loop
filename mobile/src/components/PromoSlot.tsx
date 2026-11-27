@@ -5,21 +5,44 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { call, online, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { VideoClip } from './VideoClip';
+import { deviceId } from '../lib/device';
+import { useRoute, inHush, openLink } from '../lib/guard';
+import { track } from '../lib/promoEvents';
 
-type Promo = { id: string; title: string; body: string; kind: string; mediaUrl?: string | null; url?: string | null; cta?: string | null };
+type Promo = { id: string; version?: number; title: string; body: string; kind: string; mediaUrl?: string | null; url?: string | null; deepLink?: string | null; cta?: string | null; label?: string; brand?: string | null };
+const SURFACE: Record<string, string> = { home_banner: 'home', feed: 'feed', explore: 'explore', splash: 'launch' };
 export function PromoSlot({ placement, dark }: { placement: 'home_banner' | 'feed' | 'chat_list' | 'explore' | 'splash'; dark?: boolean }) {
   const on = useConfig(s => s.cfg.features.promos !== false); const [p, setP] = useState<Promo | null>(null); const [hidden, setHidden] = useState(false);
-  useEffect(() => { if (on && online()) call<Promo[]>('GET', `/promos?placement=${placement}`).then(r => setP(r[0] ?? null)).catch(() => {}); }, [on, placement]);
-  if (!on || !p || hidden) return null;
+  const killed = useConfig(s => (s.cfg as any).promotions?.enabled === false); const route = useRoute(st => st.module);
+  useEffect(() => {
+    if (!on || killed || !online() || inHush()) return;
+    (async () => {
+      // Promotion Centre slot (vibeloop3): unified own-brand + partner promos with brand, version and events. Falls back to
+      // the older /promos list when the server doesn't have it yet.
+      try {
+        const r = await call<any>('GET', `/promos/slot?surface=${SURFACE[placement] ?? placement}&deviceId=${encodeURIComponent(await deviceId())}`);
+        const x = r?.item; if (!x) { setP(null); return; }
+        setP({ id: x.id, version: x.version, title: x.title ?? x.headline ?? '', body: x.text ?? x.caption ?? '', kind: x.media?.kind === 'video' ? 'video' : x.media ? 'image' : 'card', mediaUrl: x.media?.url ?? null,
+               url: x.cta?.url ?? null, deepLink: x.cta?.deepLink ?? null, cta: x.cta?.label ?? null, label: x.labelText ?? x.label ?? 'From VibeLoop', brand: x.brand?.name ?? null });
+        track(x.id, x.version, 'render', { surface: SURFACE[placement] ?? placement });
+      } catch (e: any) {
+        if (e?.status !== 404) return;
+        call<Promo[]>('GET', `/promos?placement=${placement}`).then(r => setP(r[0] ?? null)).catch(() => {});
+      }
+    })();
+  }, [on, placement, killed, route]);
+  if (!on || killed || !p || hidden || inHush()) return null;
+  const tap = () => { if (p.version != null) track(p.id, p.version, 'click'); openLink(p.deepLink || p.url); };
+  const hide = () => { if (p.version != null) track(p.id, p.version, 'hide'); setHidden(true); };
   const media = p.mediaUrl ? (p.mediaUrl.startsWith('/') ? useSession.getState().apiUrl + p.mediaUrl : p.mediaUrl) : null;
   return (
     <View style={s.wrap}>
       <LinearGradient colors={['#22389F', '#0E1838']} style={s.card}>
         {media && p.kind === 'video' ? <View style={{ height: 180, borderRadius: 14, overflow: 'hidden', marginBottom: 10 }}><VideoClip uri={media} h={180} /></View> : media ? <Image source={{ uri: media }} style={{ height: 150, borderRadius: 14, marginBottom: 10 }} /> : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={s.badge}><Text style={s.badgeT}>FROM VIBELOOP</Text></View><View style={{ flex: 1 }} /><Pressable onPress={() => setHidden(true)} accessibilityLabel="Hide promo"><Text style={{ color: 'rgba(255,255,255,.5)', fontWeight: '700' }}>Hide</Text></Pressable></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={s.badge}><Text style={s.badgeT}>{(p.label ?? 'From VibeLoop').toUpperCase()}{p.brand ? ` · ${p.brand}` : ''}</Text></View><View style={{ flex: 1 }} /><Pressable onPress={hide} accessibilityLabel="Hide promo"><Text style={{ color: 'rgba(255,255,255,.5)', fontWeight: '700' }}>Hide</Text></Pressable></View>
         <Text style={s.title}>{p.title}</Text>
         {p.body ? <Text style={s.body}>{p.body}</Text> : null}
-        {p.url ? <Pressable onPress={() => Linking.openURL(p.url!)} style={s.cta} accessibilityRole="link"><Text style={{ fontWeight: '700', color: '#0E1838' }}>{p.cta || 'Open'}</Text></Pressable> : null}
+        {p.url || p.deepLink ? <Pressable onPress={tap} style={s.cta} accessibilityRole="link"><Text style={{ fontWeight: '700', color: '#0E1838' }}>{p.cta || 'Open'}</Text></Pressable> : null}
       </LinearGradient>
     </View>
   );

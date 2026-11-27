@@ -52,6 +52,8 @@ async def upload(file: UploadFile = File(...), u: M.User = Depends(write_limit("
     on_new_media(db, mf, os.path.join(MEDIA_DIR, f"{mid}.{ext}"), u)   # hash blocklist + scan see the ORIGINAL bytes
     from .media_privacy import strip_file
     if strip_file(os.path.join(MEDIA_DIR, f"{mid}.{ext}"), mime): mf.size = os.path.getsize(os.path.join(MEDIA_DIR, f"{mid}.{ext}"))   # then EXIF/GPS removed
+    from . import storage
+    storage.commit(os.path.join(MEDIA_DIR, f"{mid}.{ext}"), f"{mid}.{ext}", mime)   # s3 mode: write-through after processing
     audit(db, u.handle, "media.upload", f"{mid} {mime} {len(data)}B"); db.commit()
     return {"url": f"/media/{mid}.{ext}", "id": mid, "mime": mime, "size": len(data), "kind": kind}
 
@@ -101,7 +103,8 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
     mid, ext = mt.groups()
     m = db.get(M.MediaFile, mid)
     path = os.path.join(MEDIA_DIR, f"{mid}.{ext}")
-    if not m or os.path.dirname(os.path.abspath(path)) != os.path.abspath(MEDIA_DIR) or not os.path.isfile(path): raise HTTPException(404, "Not found")
+    from . import storage
+    if not m or os.path.dirname(os.path.abspath(path)) != os.path.abspath(MEDIA_DIR) or not (os.path.isfile(path) or storage.exists(name)): raise HTTPException(404, "Not found")
     private = m.view_once or (not m.public and db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == m.id).limit(1)) is not None)
     if private and not can_read_private(db, m, name, authorization, exp, sig): raise HTTPException(404, "Not found")  # 404, not 403: don't confirm existence
     if m.scan_status != "clean":
@@ -112,6 +115,10 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
     if m.kind not in ("image", "video"):  # documents/audio/anything else download, never render inline
         safe = "".join(ch for ch in (m.name or f"{mid}.{ext}") if ch.isalnum() or ch in "._- ")[:120] or "file"
         hdr["Content-Disposition"] = f'attachment; filename="{safe}"'
+    target = storage.url(name, public=not private and m.scan_status == "clean", disposition=hdr.get("Content-Disposition"))
+    if target:  # s3 mode: same checks above, then hand off to CloudFront / a short presigned URL
+        from fastapi.responses import RedirectResponse
+        return RedirectResponse(target, status_code=307, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
     return FileResponse(path, media_type=m.mime, headers=hdr)
 
 def mark_public(db: Session, url: str | None, u: M.User):

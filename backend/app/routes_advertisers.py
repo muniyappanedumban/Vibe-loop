@@ -298,9 +298,14 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
     """Report a sponsored item shown (impression), tapped (click) or watched ≥2 s (view). The server dedupes and charges
     the auction's cleared price for the campaign's billing unit; client counts and prices are never trusted."""
     from . import ads_auction as AU
-    c = db.get(A.Campaign, cid)
-    if not c or c.status != "active": raise HTTPException(404, "Campaign not active")
     now = M.now_ms(); pol = policy(db); cfg = AU.settings(pol)
+    # Security (audit #112-1/3): only an event backed by a sealed delivery token from /ads/slot for this campaign + this user
+    # (issued after eligible(): teens, adults-only, country, placement) is counted or charged. No token → nothing.
+    tok = AU.unseal(b.token, cid, u.id, cfg["tokenTtlSec"], now) if b.token else None
+    if not tok: return {"counted": False, "reason": "invalid or expired delivery token"}
+    c = db.get(A.Campaign, cid, with_for_update=True)  # audit #112-2: serialise spend per campaign (no lost update on spent)
+    if not c or c.status != "active": raise HTTPException(404, "Campaign not active")
+    db.get(A.Advertiser, c.advertiser_id, with_for_update=True)  # …and the wallet debit per advertiser
     has_imp = lambda: db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == cid, A.AdEvent.user_id == u.id, A.AdEvent.kind == "impression"))  # noqa: E731
     if b.type == "impression":
         if b.session and (db.scalar(select(func.count()).select_from(A.AdEvent).where(A.AdEvent.user_id == u.id, A.AdEvent.session == b.session, A.AdEvent.kind == "impression")) or 0) >= pol["maxPerSession"]:
@@ -309,13 +314,12 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
     else:
         if not has_imp(): return {"counted": False, "reason": "no impression"}
         key = f"{b.type[0]}:{cid}:{u.id}:{day(now)}"
-    if db.scalar(select(A.AdEvent.id).where(A.AdEvent.dedupe == key)): return {"counted": False, "reason": "duplicate"}
-    tok = AU.unseal(b.token, cid, u.id, cfg["tokenTtlSec"], now) if b.token else None
+    if db.scalar(select(A.AdEvent.id).where(A.AdEvent.dedupe == key)): db.rollback(); return {"counted": False, "reason": "duplicate"}
     bid = AU.bid_of(db, c)
-    billing = tok["t"] if tok else bid.bid_type
+    billing = tok["t"]
     cost = 0
     if c.pricing == "cpm" and b.type == {"cpm": "impression", "cpc": "click", "cpv": "view"}[billing]:
-        cost = tok["p"] if tok else (max(1, c.cpm_rate // 1000) if billing == "cpm" else bid.max_bid)
+        cost = tok["p"]
         cost = BILL.can_spend(db, c.advertiser_id, min(cost, c.budget - c.spent), now)  # wallet + credit line, monthly spend limit
         if cost <= 0:
             if c.spent >= c.budget: c.status = "completed"; db.commit(); return {"counted": False, "reason": "budget spent"}
