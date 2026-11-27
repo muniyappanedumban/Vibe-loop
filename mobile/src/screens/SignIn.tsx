@@ -111,7 +111,7 @@ export default function SignIn({ navigation, route }: any) {
           <Text style={[T.body, { marginTop: S.lg }]}>Two-factor is on for <Text style={{ fontWeight: '700' }}>{identifier}</Text>. Enter the 6-digit code from your authenticator app, or one of your recovery codes.</Text>
           <Field label="Authenticator or recovery code" value={mfaCode} onChangeText={t => setMfaCode(t.replace(/[^0-9a-fA-F-]/g, '').slice(0, 19))} autoCapitalize="none" keyboardType="default" placeholder="123456 or abcd-ef12-…" />
           <Btn title={busy ? 'Checking…' : 'Verify & sign in'} icon="lock" disabled={busy} onPress={verify2} style={{ marginTop: S.md }} />
-          <Pressable onPress={() => setStep('id')} style={{ marginTop: 14 }}><Text style={{ color: C.violet, fontWeight: '700' }}>Start over</Text></Pressable>
+          <Pressable onPress={() => setStep('id')} style={{ marginTop: 14, minHeight: 44, justifyContent: 'center' }} hitSlop={8} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>Start over</Text></Pressable>
           <Text style={[T.small, { marginTop: 10 }]}>Lost your phone and your recovery codes? Contact support from the help page — staff can reset two-factor after checking it's you.</Text>
         </>) : step === 'id' ? (<>
           <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.lg }}>
@@ -162,14 +162,15 @@ export default function SignIn({ navigation, route }: any) {
           <TextInput ref={codeRef} value={code} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setCode(c); if (c.length === 6) verify(c); }} keyboardType="number-pad" maxLength={6} style={s.hidden} accessibilityLabel="Code input" autoComplete="one-time-code" textContentType="oneTimeCode" placeholder="6-digit code" />
           <Btn title={busy ? 'Checking…' : 'Verify & continue'} icon="lock" disabled={busy || code.length !== 6} onPress={() => verify()} style={{ marginTop: S.lg }} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 }}>
-            <Pressable onPress={() => setStep('id')}><Text style={{ color: C.violet, fontWeight: '700' }}>Change</Text></Pressable>
-            <Pressable disabled={wait > 0} onPress={send}><Text style={{ color: wait ? C.inkSoft : C.violet, fontWeight: '700' }}>{wait ? `Resend in ${wait}s` : 'Resend code'}</Text></Pressable>
+            <Pressable onPress={() => setStep('id')} style={s.link} hitSlop={8} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>Change</Text></Pressable>
+            <Pressable disabled={wait > 0} onPress={send} style={s.link} hitSlop={8} accessibilityRole="button" accessibilityState={{ disabled: wait > 0 }}><Text style={{ color: wait ? C.inkSoft : C.violet, fontWeight: '700' }}>{wait ? `Resend in ${wait}s` : 'Resend code'}</Text></Pressable>
           </View>
           <Text style={[T.small, { marginTop: 10 }]}>Codes expire in 5 minutes and lock after 5 wrong tries.</Text>
           <Pressable onPress={() => navigation.navigate('AccountRecovery')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: C.violet, fontWeight: '700' }}>Lost access to your email?</Text></Pressable>
         </>)}
-        <Pressable onPress={() => setShowUrl(!showUrl)} style={{ marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="globe" size={16} color={C.inkSoft} /><Text style={T.small}>Server: {url}</Text></Pressable>
-        {showUrl ? (
+        {/* The API server is a developer setting: release builds always talk to the build-time server (no phishing via a swapped URL). */}
+        {__DEV__ ? <Pressable onPress={() => setShowUrl(!showUrl)} style={{ marginTop: 18, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }} hitSlop={8} accessibilityRole="button" accessibilityState={{ expanded: showUrl }}><Icon name="globe" size={16} color={C.inkSoft} /><Text style={T.small}>Server: {url}</Text></Pressable> : null}
+        {__DEV__ && showUrl ? (
           <Card style={{ marginTop: 10 }}>
             <Field label="API server URL" value={url} onChangeText={setUrl} autoCapitalize="none" />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Btn small kind="ghost" title="Test connection" onPress={test} />{ping ? <Tag label={ping.toUpperCase()} color={ping === 'Connected' ? '#12A27C' : C.danger} bg={ping === 'Connected' ? C.mintSoft : C.dangerSoft} /> : null}</View>
@@ -184,7 +185,8 @@ export default function SignIn({ navigation, route }: any) {
 const s = StyleSheet.create({
   hero: { borderRadius: 30, padding: 22, marginTop: 6 }, h: { color: '#fff', fontSize: 28, fontWeight: '700', letterSpacing: -1, marginTop: 14 }, p: { color: 'rgba(255,255,255,0.7)', fontWeight: '600', marginTop: 4 },
   seg: { flex: 1, height: 46, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }, segOn: { backgroundColor: C.night, borderColor: C.ink },
-  demo: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 18, backgroundColor: '#FFF4EA', borderWidth: 1, borderColor: '#FFDDBE', marginTop: 14 },
+  link: { minHeight: 44, justifyContent: 'center' },
+  demo: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 18, backgroundColor: C.warnSoft, borderWidth: 1, borderColor: C.line, marginTop: 14 },
   boxes: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 18 },
   box: { width: 48, height: 58, borderRadius: 16, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }, boxOn: { borderColor: C.violet },
   boxT: { fontSize: 24, fontWeight: '700', color: C.ink },
