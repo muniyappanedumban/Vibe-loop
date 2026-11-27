@@ -45,12 +45,12 @@ Last run: 2026-11-27 by vibeloop2. Screenshots are in `docs/evidence/studio-2026
 | ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION | expo-location (place tags, Nearby) | When-in-use only |
 | USE_BIOMETRIC, USE_FINGERPRINT | expo-local-authentication (app lock) | USE_FINGERPRINT is deprecated but harmless |
 | FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK | expo-video / expo-audio | Play Console asks for a foreground-service declaration |
-| **SYSTEM_ALERT_WINDOW** | Pulled in by a dependency (likely react-native-webrtc or a dev artefact) | **Review before Play submission**: this is a sensitive permission. Remove it with `tools:node="remove"` if calls don't need it |
+| **SYSTEM_ALERT_WINDOW** | Pulled in by a dependency (likely react-native-webrtc or a dev artefact) | **Fixed in #167** (blocked in the manifest). Confirm it's gone from the next APK manifest (`dumpsys package` / `aapt dump permissions`) |
 | Launcher badge permissions (Samsung, Huawei, HTC, Sony, Oppo, …) | ShortcutBadger via expo-notifications | Normal permissions |
 
 ## Release blockers found in config
 
-- `expo-build-properties.android.usesCleartextTraffic: true` allows plain HTTP. Production must set this to false (staging and prod are HTTPS).
+- ~~`usesCleartextTraffic: true` allows plain HTTP~~: **fixed in #167** (cleartext off for HTTPS builds). Confirm in the next APK manifest (`android:usesCleartextTraffic` absent or false).
 - The test-key build isn't the Play upload key. The owner needs the upload keystore and a Play Console listing.
 
 ## Real-device matrix: NOT RUN (needs the owner)
