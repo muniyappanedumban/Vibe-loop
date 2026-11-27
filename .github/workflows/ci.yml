@@ -31,6 +31,15 @@ jobs:
       - uses: actions/setup-python@v7
         with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.lock }
       - run: pip install --require-hashes -r requirements.lock
+      # Each xdist worker drops/creates/seeds a whole schema per test; Postgres' default lock table (64/connection) runs out
+      # ("out of shared memory") once the schema grew past ~200 tables. Raise it and restart the service container.
+      - name: Raise Postgres lock table
+        working-directory: .
+        run: |
+          cid=$(docker ps -q --filter "ancestor=postgres:16-alpine")
+          docker exec "$cid" psql -U vibeloop -d vibeloop_test -c "ALTER SYSTEM SET max_locks_per_transaction = 512"
+          docker restart "$cid"
+          for i in $(seq 1 30); do docker exec "$cid" pg_isready -U vibeloop && break; sleep 1; done
       - run: alembic upgrade head
       - run: python -m pytest -q -n 4 --durations=15 --timeout=120   # 4 parallel workers (own DB each); slowest 15; any test stuck >2 min fails
 
