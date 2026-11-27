@@ -205,6 +205,12 @@ def _ticket(db: Session, tid: str) -> M.Ticket:
     if not t: raise HTTPException(404, "Ticket not found")
     return t
 
+@router.get("/admin/support/tickets/{tid}/view")
+def staff_view(tid: str, a: M.User = Depends(SUP), db: Session = Depends(get_db)):
+    t = db.get(M.Ticket, tid)
+    if not t: raise HTTPException(404, "Ticket not found")
+    return view(db, t, True)
+
 class StaffReplyIn(BaseModel):
     text: str | None = Field(default=None, max_length=2000); cannedId: str | None = Field(default=None, max_length=32)
     lang: str = Field(default="en", max_length=5); internal: bool = False; waitForUser: bool = False
@@ -273,10 +279,13 @@ def reports(days: int = Query(30, ge=1, le=365), a: M.User = Depends(SUP), db: S
     since = M.now_ms() - days * DAY
     rows = list(db.scalars(select(M.Ticket).where(M.Ticket.category.in_(SUPPORT_CATS), M.Ticket.at >= since).limit(20000)))
     ms = metas(db, [t.id for t in rows]); agents: dict[str, dict] = {}; stars = []; pending: dict[str, int] = {}
+    low: list[dict] = []
     for t in rows:
         m = ms.get(t.id, {})
         if t.status in OPEN_STATES: k = m.get("department") or "unrouted"; pending[k] = pending.get(k, 0) + 1
-        if (r := rating(t)): stars.append(r["stars"])
+        if (r := rating(t)):
+            stars.append(r["stars"])
+            if r["stars"] <= 2: low.append({"id": t.id, "ticket": t.code, "stars": r["stars"], "note": r["note"], "category": t.category, "subject": m.get("subject")})
         who = assignee(t) or next((h["by"] for h in (t.history or []) if h.get("from") == "staff"), None)
         if not who: continue
         g = agents.setdefault(who, {"agent": who, "tickets": 0, "resolved": 0, "firstResponseMs": [], "resolutionMs": [], "ratings": []})
@@ -286,7 +295,7 @@ def reports(days: int = Query(30, ge=1, le=365), a: M.User = Depends(SUP), db: S
         if (d := _done_at(t)): g["resolved"] += 1; g["resolutionMs"].append(d - t.at)
         if (r := rating(t)): g["ratings"].append(r["stars"])
     avg = lambda v: round(sum(v) / len(v)) if v else None  # noqa: E731
-    return {"days": days, "tickets": len(rows), "pendingByDepartment": pending,
+    return {"days": days, "tickets": len(rows), "pendingByDepartment": pending, "lowRatings": low[:100],
             "csat": {"ratings": len(stars), "average": round(sum(stars) / len(stars), 2) if stars else None, "distribution": {s: stars.count(s) for s in range(1, 6)}},
             "agents": [{"agent": g["agent"], "tickets": g["tickets"], "resolved": g["resolved"], "avgFirstResponseMs": avg(g["firstResponseMs"]),
                         "avgResolutionMs": avg(g["resolutionMs"]), "avgRating": round(sum(g["ratings"]) / len(g["ratings"]), 2) if g["ratings"] else None}
