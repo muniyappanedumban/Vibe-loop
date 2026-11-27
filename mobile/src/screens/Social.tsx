@@ -64,6 +64,20 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
   const st = useSocial(); const c = creator(p.by); const mine = st.myReacts[p.id]; const [pick, setPick] = useState(false); const [cm, setCm] = useState('');
   const lastTap = React.useRef(0); const [burst, setBurst] = useState(false); const [lib, setLib] = useState(false); const [hop, setHop] = useState<string | null>(null);
   React.useEffect(() => { if (hop) { const t = setTimeout(() => setHop(null), 2000); return () => clearTimeout(t); } }, [hop]);
+  // Inline feedback for Pin / poll vote (failures are surfaced, not swallowed); a pending vote blocks double taps.
+  const [oops, setOops] = useState<string | null>(null); const [voting, setVoting] = useState<number | null>(null); const [pinBusy, setPinBusy] = useState(false);
+  React.useEffect(() => { if (oops) { const t = setTimeout(() => setOops(null), 2500); return () => clearTimeout(t); } }, [oops]);
+  const patchPost = (fn: (x: any) => any) => useSocial.setState(s => ({ posts: s.posts.map(x => (x.id === p.id ? fn(x) : x)) }));
+  const togglePin = () => {
+    if (pinBusy) return; const was = !!(p as any).pinned; setPinBusy(true); patchPost(x => ({ ...x, pinned: !was }));
+    apiCall<any>('POST', `/posts/${p.id}/pin`).then(r => patchPost(x => ({ ...x, pinned: typeof r?.pinned === 'boolean' ? r.pinned : !was })))
+      .catch(e => { patchPost(x => ({ ...x, pinned: was })); setOops(e?.message || 'Could not update pin — try again'); }).finally(() => setPinBusy(false));
+  };
+  const vote = (i: number) => {
+    if (voting !== null) return; setVoting(i);
+    apiCall<any>('POST', `/posts/${p.id}/vote`, { option: i }).then(r => patchPost(x => ({ ...x, poll: r.poll ?? r })))
+      .catch(e => setOops(e?.message || 'Vote failed — try again')).finally(() => setVoting(null));
+  };
   const total = Object.values(p.reactions).reduce((a, b) => a + b, 0); const p2c = useFeature('post2chat') && online();
   const following = st.following.includes(p.by);
   // "Not interested" + "Why am I seeing this?" (admin switch features.notInterested). Hiding is undoable.
@@ -86,7 +100,7 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
           <Text style={T.small}>{p.place ? `${p.place} · ` : ''}{ago(p.at)} · {p.mood}</Text>
           {(p as any).boosted ? <View style={{ alignSelf: 'flex-start', marginTop: 2 }}><BoostedTag label={(p as any).boostLabel} /></View> : null}
         </View>
-        {p.by !== 'me' ? <Chip label={followLabel(st, p.by)} active={followLabel(st, p.by) === 'Follow'} onPress={() => st.follow(p.by)} /> : <Pressable onPress={() => apiCall('POST', `/posts/${p.id}/pin`).then(() => {}).catch(() => {})} accessibilityLabel="Pin to profile (Pin 3)"><Tag label={(p as any).pinned ? 'PINNED' : 'PIN'} /></Pressable>}
+        {p.by !== 'me' ? <Chip label={followLabel(st, p.by)} active={followLabel(st, p.by) === 'Follow'} onPress={() => st.follow(p.by)} /> : <Pressable onPress={togglePin} disabled={pinBusy} accessibilityRole="button" accessibilityState={{ busy: pinBusy, selected: !!(p as any).pinned }} accessibilityLabel="Pin to profile (Pin 3)"><Tag label={(p as any).pinned ? 'PINNED' : 'PIN'} /></Pressable>}
         <Pressable onPress={() => { setMenu(!menu); setWhy(null); setSure(false); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="Post options"><Icon name="more" size={20} color={C.inkSoft} /></Pressable>
       </View>
       {menu ? <View style={s.niMenu}>
@@ -149,9 +163,9 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
         <View style={{ marginHorizontal: 14, marginTop: 10, padding: 10, borderRadius: 14, backgroundColor: C.bg }}>
           <Text style={{ fontWeight: '700', marginBottom: 6 }}>{(p as any).poll.q}</Text>
           {(p as any).poll.options.map((o: any, i: number) => { const tot = (p as any).poll.options.reduce((a: number, x: any) => a + (x.votes || 0), 0) || 1; return (
-            <Pressable key={i} onPress={() => apiCall<any>('POST', `/posts/${p.id}/vote`, { option: i }).then(r => useSocial.setState(s => ({ posts: s.posts.map(x => (x.id === p.id ? { ...x, poll: r.poll ?? r } as any : x)) }))).catch(() => {})} style={{ height: 38, borderRadius: 10, marginTop: 5, overflow: 'hidden', backgroundColor: C.surface, justifyContent: 'center', paddingHorizontal: 10 }} accessibilityLabel={`Vote ${o.text}`}>
+            <Pressable key={i} onPress={() => vote(i)} disabled={voting !== null} accessibilityState={{ busy: voting === i, disabled: voting !== null }} style={{ opacity: voting !== null && voting !== i ? 0.6 : 1, height: 38, borderRadius: 10, marginTop: 5, overflow: 'hidden', backgroundColor: C.surface, justifyContent: 'center', paddingHorizontal: 10 }} accessibilityLabel={`Vote ${o.text}`}>
               <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${((o.votes || 0) / tot) * 100}%`, backgroundColor: C.violetSoft }} />
-              <Text style={{ fontWeight: '700' }}>{(p as any).poll.myVote === i ? '✓ ' : ''}{o.text} · {o.votes || 0}</Text>
+              <Text style={{ fontWeight: '700' }}>{voting === i ? '… ' : (p as any).poll.myVote === i ? '✓ ' : ''}{o.text} · {o.votes || 0}</Text>
             </Pressable>); })}
         </View>) : null}
       {pick ? (
@@ -162,6 +176,7 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
           <Pressable onPress={() => setLib(true)} style={s.pickItem} accessibilityLabel="More reactions"><View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={18} color={C.violet} /></View><Text style={{ fontSize: 9, fontWeight: '700', color: C.inkSoft }}>1000</Text></Pressable></View>
       ) : null}
       {hop ? <Text style={{ paddingHorizontal: 14, paddingTop: 6, color: '#12A27C', fontWeight: '700' }}>Hop Share · {hop}</Text> : null}
+      {oops ? <Text style={{ paddingHorizontal: 14, paddingTop: 6, color: C.danger, fontWeight: '700' }} accessibilityLiveRegion="polite">{oops}</Text> : null}
       {p.kind !== 'thought' ? <Text style={{ paddingHorizontal: 14, paddingTop: 8, lineHeight: 20 }}><Text style={{ fontWeight: '700' }}>{c.handle}{p.collab ? ` × ${p.collab}` : ''} </Text>{p.text}</Text> : null}
       {p.sound || (p.lat != null && p.lng != null) || p.audience === 'circle' ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 14, paddingTop: 8 }}>

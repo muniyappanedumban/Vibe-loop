@@ -1,7 +1,7 @@
 import React from 'react';
 import { PressScale, CountUp } from '../lib/motion';
 import { isRtl } from '../lib/rtl';
-import { View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Platform, Image, KeyboardAvoidingView } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Platform, Image, KeyboardAvoidingView, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, LinearGradient as SG, Stop, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -207,6 +207,14 @@ export function useToast() {
   const [t, setT] = React.useState<{ msg: string; kind: 'ok' | 'err' } | null>(null);
   const show = (msg: string, kind: 'ok' | 'err' = 'ok') => { setT({ msg, kind }); setTimeout(() => setT(null), 2600); };
   return { toast: <Toast msg={t?.msg ?? null} kind={t?.kind} />, show };
+}
+
+/** Shared list state: a spinner while loading, an error card with Try again, or the empty text — only after a successful empty load. */
+export function LoadState({ loading, err, onRetry, empty, offline }: { loading?: boolean; err?: string | null; onRetry?: () => void; empty?: string | null; offline?: boolean }) {
+  if (offline) return <Card style={{ marginVertical: S.sm }}><Text style={T.small}>You're offline — connect to load this.</Text>{onRetry ? <Btn small kind="ghost" title="Try again" onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card>;
+  if (loading) return <View style={{ paddingVertical: S.lg, alignItems: 'center' }} accessibilityLabel="Loading"><ActivityIndicator color={C.violet} /></View>;
+  if (err) return <Card style={{ marginVertical: S.sm }}><Text style={[T.small, { color: C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title="Try again" onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card>;
+  return empty ? <Text style={T.small}>{empty}</Text> : null;
 }
 
 /** v6 pill segmented control (grey track, white raised selection) — status filters like Live / Completed / Cancelled. */

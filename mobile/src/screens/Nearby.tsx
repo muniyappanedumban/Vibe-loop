@@ -1,7 +1,7 @@
 // Nearby (Resonance Radius, v7 Google Maps): opt-in discovery of PUBLIC posts tagged near you.
 // Location is read only after the user taps "Show what's near me", rounded to ~1 km, and never stored; results show whole-km
 // distances only (the server strips coordinates). No people are listed — only public posts with a place.
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import * as Location from 'expo-location';
 import { C, S, T } from '../theme/tokens';
@@ -17,13 +17,17 @@ export function Nearby({ navigation }: any) {
   const [items, setItems] = useState<Item[] | null>(null); const [next, setNext] = useState<number | null>(null);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
 
+  // Each fresh (cursor 0) load starts a new generation; responses from an older radius or an in-flight "Load more" are dropped.
+  const gen = useRef(0);
   const load = async (p: { lat: number; lng: number }, r: number, cursor = 0) => {
+    const my = cursor ? gen.current : ++gen.current;
     setBusy(true); setErr('');
     try {
       const d = await call<{ items: Item[]; nextCursor: number | null }>('GET', `/places/nearby?lat=${p.lat}&lng=${p.lng}&radiusKm=${r}&cursor=${cursor}`);
+      if (my !== gen.current) return;
       setItems(x => (cursor && x ? [...x, ...d.items.filter(i => !x.some(y => y.id === i.id))] : d.items)); setNext(d.nextCursor);
-    } catch (e: any) { setErr(e.status === 403 ? 'Nearby is switched off right now.' : e.message); }
-    finally { setBusy(false); }
+    } catch (e: any) { if (my === gen.current) setErr(e.status === 403 ? 'Nearby is switched off right now.' : e.message); }
+    finally { if (my === gen.current) setBusy(false); }
   };
   const start = async () => {
     setErr('');
@@ -35,7 +39,7 @@ export function Nearby({ navigation }: any) {
       const p = { lat: Math.round(c.coords.latitude * 100) / 100, lng: Math.round(c.coords.longitude * 100) / 100 }; setPos(p); await load(p, radius);
     } catch { setErr("Couldn't get your location. Try again in a moment."); setBusy(false); }
   };
-  const pickRadius = (r: number) => { setRadius(r); if (pos) load(pos, r); };
+  const pickRadius = (r: number) => { if (r === radius) return; setRadius(r); setNext(null); if (pos) load(pos, r); };
 
   return (
     <Screen>

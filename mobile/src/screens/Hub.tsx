@@ -5,7 +5,7 @@ import { GrievanceOfficerCard } from './Dpdp';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, Pressable, Linking, Image, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, Row, Tag, Avatar, useToast, Section, NotReady, IconBtn } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, Row, Tag, Avatar, useToast, Section, NotReady, IconBtn, LoadState } from '../components/UI';
 import { ProfileHero } from '../components/ProfileHero';
 import { Icon, IconName } from '../components/Icon';
 import { call, online, useSession } from '../lib/api';
@@ -101,7 +101,9 @@ export function SpeakUp({ route }: any) {
   const [tab, setTab] = useState<'new' | 'mine'>(route?.params?.tab === 'mine' ? 'mine' : 'new'); const [cat, setCat] = useState(route?.params?.category ?? 'harassment');
   const [details, setDetails] = useState(''); const [urgent, setUrgent] = useState(false); const [mine, setMine] = useState<any[]>([]); const { toast, show } = useToast();
   const target = route?.params?.target as { type: string; id: string } | undefined;
-  useEffect(() => { if (tab === 'mine' && online()) call<any[]>('GET', '/speakup/mine').then(setMine).catch(() => {}); }, [tab]);
+  const [mineSt, setMineSt] = useState<{ loading: boolean; err: string | null; done: boolean }>({ loading: false, err: null, done: false });
+  const loadMine = () => { if (!online()) return; setMineSt(x => ({ ...x, loading: true, err: null })); call<any[]>('GET', '/speakup/mine').then(r => { setMine(r); setMineSt({ loading: false, err: null, done: true }); }).catch((e: any) => setMineSt({ loading: false, err: e?.message || 'Could not load your tickets', done: false })); };
+  useEffect(() => { if (tab === 'mine') loadMine(); }, [tab]);
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Speak Up" sub="Reports are private. A person on our team reviews them." />
@@ -112,11 +114,11 @@ export function SpeakUp({ route }: any) {
         {cat === 'self_harm' ? <Card style={{ borderColor: C.danger, marginBottom: 10 }}><Text style={{ fontWeight: '700' }}>If someone is in immediate danger, call 112 now.</Text><Btn small kind="danger" title="Call 112" style={{ marginTop: 8 }} onPress={() => Linking.openURL('tel:112')} /></Card> : null}
         {target ? <Tag label={`ABOUT ${target.type.toUpperCase()}`} /> : null}
         <View style={{ marginTop: 8 }}><Field label="Details" value={details} onChangeText={setDetails} multiline maxLength={2000} placeholder="What happened? Include @IDs, dates, anything that helps." /></View>
-        <Row icon="bolt" title="Mark as urgent" right={<Pressable onPress={() => setUrgent(!urgent)} accessibilityRole="switch" accessibilityState={{ checked: urgent }}><Tag label={urgent ? 'URGENT' : 'NORMAL'} color={urgent ? '#fff' : C.inkSoft} bg={urgent ? C.danger : '#ECE9F5'} /></Pressable>} />
+        <Row icon="bolt" title="Mark as urgent" right={<Pressable onPress={() => setUrgent(!urgent)} accessibilityRole="switch" accessibilityState={{ checked: urgent }}><Tag label={urgent ? 'URGENT' : 'NORMAL'} color={urgent ? '#fff' : C.inkSoft} bg={urgent ? C.danger : C.line} /></Pressable>} />
         <Btn title="Send report" icon="flag" onPress={() => { if (details.trim().length < 10) return show('Add a few more details', 'err'); call<any>('POST', '/speakup', { category: cat, targetType: target?.type ?? 'none', targetId: target?.id, details: details.trim(), urgent: urgent || cat === 'self_harm' }).then(r => { show(`Ticket ${r.ticket} opened`); setDetails(''); setTab('mine'); }).catch(e => show(e.message, 'err')); }} />
       </>) : (<>
         {mine.map(t => <Card key={t.id} style={{ marginBottom: 8 }}><Row icon="flag" title={`${t.ticket} · ${t.category.replace('_', ' ')}`} sub={`${t.status}${t.sla?.resolveDueAt && !t.sla?.resolvedAt ? ` · we'll reply by ${new Date(t.sla.resolveDueAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}${t.sla.resolveOverdue ? ' (overdue)' : ''}` : ''}${t.note ? ' · ' + t.note : ''} · ${ago(t.at)}`} right={t.priority === 'urgent' ? <Tag label="URGENT" color="#fff" bg={C.danger} /> : undefined} /></Card>)}
-        {!mine.length ? <Text style={T.small}>No tickets yet.</Text> : null}
+        {!mine.length || mineSt.err ? <LoadState loading={mineSt.loading && !mine.length} err={mineSt.err} onRetry={loadMine} empty={mineSt.done && !mine.length ? 'No tickets yet.' : null} /> : null}
       </>)}
     </Screen>{toast}</View>
   );
@@ -126,11 +128,11 @@ export function SpeakUp({ route }: any) {
 export function CreatorProfile({ navigation, route }: any) {
   const id = route?.params?.id; const so = useSocial(); const c0 = creator(id); const f = useConfig(s => s.cfg.features);
   const [v, setV] = useState<any>({ avg: null, count: 0, items: [] }); const [rating, setRating] = useState(5); const [txt, setTxt] = useState(''); const { toast, show } = useToast();
-  const load = () => call<any>('GET', `/users/${id}/vouches`).then(setV).catch(() => {});
+  const load = () => call<any>('GET', `/users/${id}/vouches`).then(setV).catch((e: any) => show(e?.message || 'Could not load vouches', 'err'));
   useEffect(() => { if (online() && f.vouches !== false) load(); }, [id]);
   // Signed in: profile header, follow state and the full Drops grid come from /users/{id}/posts.
   const [srv, setSrv] = useState<{ user: any; items: any[]; locked: boolean } | null>(null);
-  useEffect(() => { if (online() && id) call<any>('GET', `/users/${id}/posts`).then(setSrv).catch(() => {}); }, [id, so.following.length, (so.requested ?? []).length]);
+  useEffect(() => { if (online() && id) call<any>('GET', `/users/${id}/posts`).then(setSrv).catch((e: any) => show(e?.message || 'Could not load Drops', 'err')); }, [id, so.following.length, (so.requested ?? []).length]);
   const posts: any[] = srv ? srv.items : so.posts.filter(p => p.by === id);
   const c = (srv?.user ?? c0) as typeof c0;
   // Highlights row (saved Blinks), admin switch features.highlights
@@ -139,7 +141,7 @@ export function CreatorProfile({ navigation, route }: any) {
   // Personas: the name + bio this viewer is meant to see (Inner Circle / work / public face).
   const personasOn = f.personas !== false; const [face, setFace] = useState<{ face: string; name: string; bio: string } | null>(null);
   const [work, setWork] = useState<{ ids: string[]; all: any } | null>(null);
-  useEffect(() => { if (online() && id && personasOn) { call<any>('GET', `/users/${id}/face`).then(setFace).catch(() => {}); call<any>('GET', '/me/personas').then(r => setWork({ ids: r.workIds, all: r })).catch(() => {}); } }, [id]);
+  useEffect(() => { if (online() && id && personasOn) { call<any>('GET', `/users/${id}/face`).then(setFace).catch((e: any) => { if (e?.status !== 404) show(e?.message || 'Could not load profile', 'err'); }); call<any>('GET', '/me/personas').then(r => setWork({ ids: r.workIds, all: r })).catch(() => {}); } }, [id]);
   const shown = { name: face?.name ?? c.name, bio: face ? face.bio : c.bio };
   const inWork = !!work?.ids.includes(id);
   const toggleWork = () => { if (!work) return; const ids = inWork ? work.ids.filter(x => x !== id) : [...work.ids, id];
@@ -200,9 +202,12 @@ export function CreatorProfile({ navigation, route }: any) {
 export function ProductView({ navigation, route }: any) {
   const id = route?.params?.id; const f = useConfig(s => s.cfg.features); const [p, setP] = useState<any>(route?.params?.product ?? null); const [r, setR] = useState<any>({ avg: null, count: 0, items: [] });
   const [rating, setRating] = useState(5); const [txt, setTxt] = useState(''); const { toast, show } = useToast();
-  const load = () => call<any>('GET', `/store/products/${id}/reviews`).then(setR).catch(() => {});
-  useEffect(() => { if (!p) call<any[]>('GET', '/store').then(xs => setP(xs.find(x => x.id === id))).catch(() => {}); if (f.productReviews !== false) load(); }, [id]);
-  if (!p) return <Screen><Header title="Product" /></Screen>;
+  const [revErr, setRevErr] = useState<string | null>(null); const [pSt, setPSt] = useState<{ loading: boolean; err: string | null }>({ loading: !p, err: null });
+  const load = () => call<any>('GET', `/store/products/${id}/reviews`).then(x => { setR(x); setRevErr(null); }).catch((e: any) => setRevErr(e?.message || 'Could not load reviews'));
+  const loadProduct = () => { setPSt({ loading: true, err: null }); call<any[]>('GET', '/store').then(xs => { const hit = xs.find(x => x.id === id); setP(hit ?? null); setPSt({ loading: false, err: hit ? null : 'This product is no longer available.' }); }).catch((e: any) => setPSt({ loading: false, err: e?.message || 'Could not load this product' })); };
+  const loadAll = () => { if (!p) loadProduct(); if (f.productReviews !== false) load(); };
+  useEffect(() => { loadAll(); }, [id]);
+  if (!p) return <Screen><Header title="Product" /><LoadState loading={pSt.loading} err={pSt.err} onRetry={loadAll} /></Screen>;
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={p.title} sub={`by ${creator(p.creatorId).name}`} />
@@ -211,6 +216,7 @@ export function ProductView({ navigation, route }: any) {
       <Text style={{ marginTop: 6, lineHeight: 21 }}>{p.desc}</Text>
       <Btn title={p.price.amount === 0 ? 'Get it' : 'Buy'} style={{ marginTop: 12 }} onPress={() => navigation.navigate('Stash')} />
       {f.productReviews !== false ? <Section title={`Real Talk · ${r.count}${r.avg ? ` · ${Number(r.avg).toFixed(1)}★` : ''}`}>
+        {revErr ? <LoadState err={revErr} onRetry={load} /> : null}
         {r.items.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '700' }}>{'★'.repeat(x.rating)}{'☆'.repeat(5 - x.rating)} {x.verifiedPurchase ? '· Verified buyer' : ''}</Text><Text style={{ marginTop: 4 }}>{x.text}</Text></Card>)}
         <Card><View style={{ flexDirection: 'row', gap: 4, marginBottom: 8 }}>{[1, 2, 3, 4, 5].map(n => <Pressable key={n} onPress={() => setRating(n)}><Text style={{ fontSize: 24, color: n <= rating ? C.violet : C.line }}>★</Text></Pressable>)}</View>
           <Field value={txt} onChangeText={setTxt} placeholder="Honest thoughts after using it" maxLength={500} multiline />

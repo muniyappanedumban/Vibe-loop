@@ -39,10 +39,9 @@ export function GetStarted({ navigation }: any) {
       if (!r.steps.includes('interests') && !r.steps.includes('follow')) setErr('Nothing to set up right now.'); else setStep(first);
     }).catch(e => setErr(e.status === 403 ? 'Setup is switched off right now.' : e.message));
   }, []);
-  useEffect(() => {
-    if (step !== 'follow' || sug) return;
-    call<Sug[]>('GET', '/onboarding/suggestions?limit=12').then(r => { setSug(r); setSel(r.filter(x => !x.private).slice(0, 5).map(x => x.user.id)); }).catch(() => setSug([]));
-  }, [step]);
+  const [sugErr, setSugErr] = useState<string | null>(null);
+  const loadSug = () => { setSugErr(null); call<Sug[]>('GET', '/onboarding/suggestions?limit=12').then(r => { setSug(r); setSel(r.filter(x => !x.private).slice(0, 5).map(x => x.user.id)); }).catch((e: any) => setSugErr(e?.message || 'Could not load suggestions')); };
+  useEffect(() => { if (step === 'follow' && !sug) loadSug(); }, [step]);
   const progress = (body: { step?: string; done?: boolean }) => call('POST', '/onboarding/progress', body).catch(() => {});
   const finish = async () => { await progress({ step: 'done', done: true }); show('All set'); setTimeout(() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main'), 500); };
   const saveInterests = async () => {
@@ -72,7 +71,7 @@ export function GetStarted({ navigation }: any) {
       </>) : (<>
         <Text style={[T.h3, { marginBottom: 6 }]}>People you might like</Text>
         <Text style={[T.small, { marginBottom: S.md }]}>Based on what you picked, plus popular creators. Private accounts get a follow request.</Text>
-        {!sug ? <SkeletonCard media={false} /> : !sug.length ? <Card><Text style={T.small}>No suggestions yet. You can find people any time in Search.</Text></Card> :
+        {sugErr && !sug ? <Card><Text style={[T.small, { color: C.danger }]}>{sugErr}</Text><Btn small kind="ghost" title="Try again" onPress={loadSug} style={{ marginTop: 8 }} /></Card> : !sug ? <SkeletonCard media={false} /> : !sug.length ? <Card><Text style={T.small}>No suggestions yet. You can find people any time in Search.</Text></Card> :
           sug.map(x => (
             <Card key={x.user.id} style={{ marginBottom: 8 }} onPress={() => setSel(s => toggle(s, x.user.id))}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
