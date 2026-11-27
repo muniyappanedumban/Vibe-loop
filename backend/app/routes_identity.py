@@ -83,8 +83,11 @@ class RegisterIn(BaseModel):
     handle: str = Field(min_length=1, max_length=21); name: str = Field(min_length=1, max_length=60); email: str = Field(min_length=5, max_length=200)
     birthDate: str | None = Field(default=None, max_length=10)
     phone: str | None = Field(default=None, max_length=24)  # #137: with a phone, both email and phone must be verified before the account is active
+    bot: dict | None = None; website: str | None = Field(default=None, max_length=200)   # sign-up bot check (botcheck.py)
 @router.post("/auth/register")
 def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
+    from .botcheck import check as bot_check
+    bot_check(db, req, b.bot, b.website, b.email)
     from .v2common import kill_on
     if kill_on(db, "signups"): raise HTTPException(503, "Sign-ups are paused by the platform (kill switch)")
     from .user_app import setting as ua_setting

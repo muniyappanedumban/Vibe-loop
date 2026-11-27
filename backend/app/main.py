@@ -159,9 +159,12 @@ def health_ready():
 # ---------- auth ----------
 class SignUp(BaseModel):
     email: str = Field(max_length=200); password: str = Field(max_length=200); name: str = Field(max_length=60); handle: str = Field(max_length=21)
+    bot: dict | None = None; website: str | None = Field(default=None, max_length=200)   # sign-up bot check (botcheck.py)
 class SignIn(BaseModel): email: str = Field(min_length=1, max_length=200); password: str = Field(min_length=1, max_length=200)
 @app.post("/auth/signup")
 def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
+    from .botcheck import check as bot_check
+    bot_check(db, req, b.bot, b.website, b.email)
     if err := password_ok(b.password): raise HTTPException(400, err)
     h = b.handle if b.handle.startswith("@") else "@" + b.handle
     if db.scalar(select(M.User).where(or_(M.User.email == b.email.lower(), M.User.handle == h))): raise HTTPException(409, "Email or handle already taken")
@@ -724,4 +727,5 @@ from . import routes_recovery; app.include_router(routes_recovery.router)  # ema
 from . import routes_channels; app.include_router(routes_channels.router)  # Hush broadcast channels (features.broadcastChannels)
 from . import routes_shoptags; app.include_router(routes_shoptags.router)  # shopping tags on Drops (features.shoppingTags)
 from . import routes_device_login; app.include_router(routes_device_login.router)  # sign in with a code / approval from a signed-in device
+from . import botcheck; app.include_router(botcheck.router)  # sign-up bot check: GET /auth/challenge
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
