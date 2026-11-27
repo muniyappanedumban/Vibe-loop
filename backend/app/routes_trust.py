@@ -128,6 +128,25 @@ def _user_fk_columns() -> list[tuple[str, str]]:
             if any(fk.column.table.name == "users" and fk.column.name == "id" for fk in c.foreign_keys): out.append((t.name, c.name))
     return out
 
+# Export (DPDP right of access): everything else that references the user, table by table, so new modules are covered
+# automatically. Secret material is never exported (hashes, encrypted fields, tokens, keys, codes).
+EXPORT_SKIP_TABLES = {"posts", "comments", "media_files", "security_events", "auth_sessions", "appeals", "push_tokens", "device_keys",
+                      "recovery_codes", "approval_tokens", "otp_requests"}  # exported above, or secret-only
+EXPORT_SECRET_COLS = ("hash", "_enc", "secret", "token", "password", "public_key", "sig", "otp")
+EXPORT_ROW_LIMIT = 1000
+
+def export_other_tables(db: Session, uid: str) -> dict:
+    from sqlalchemy import text
+    out: dict = {}
+    for table, col in _user_fk_columns():
+        if table in EXPORT_SKIP_TABLES or table == "users": continue
+        sp = db.begin_nested()
+        try:
+            rows = db.execute(text(f'SELECT * FROM "{table}" WHERE "{col}" = :u LIMIT {EXPORT_ROW_LIMIT}'), {"u": uid}).mappings().all(); sp.commit()
+        except Exception: sp.rollback(); continue
+        if rows: out.setdefault(table, []).extend({k: v for k, v in r.items() if not any(t in k.lower() for t in EXPORT_SECRET_COLS)} for r in rows)
+    return out
+
 def purge_user(db: Session, u: M.User, by: str):
     """Erase personal data now. Idempotent. Content that others may reference is hidden + detached rather than deleted."""
     from sqlalchemy import text
@@ -147,6 +166,8 @@ def purge_user(db: Session, u: M.User, by: str):
     for p in db.scalars(select(M.Post).where(M.Post.author_id == uid)): p.hidden = True; p.text = ""; p.media_url = None
     for mf in db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == uid)):
         pth = os.path.join(_media_dir(), media_name(mf))
+        from . import storage
+        storage.delete(media_name(mf))   # s3 mode: erase the object too
         if os.path.isfile(pth):
             try: os.remove(pth)
             except OSError: pass
@@ -225,6 +246,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str) -> dict:
                 "usageMinutes": raw('SELECT day, minutes FROM usage_days WHERE user_id = :u ORDER BY day DESC LIMIT 400', u=u.id),
                 "searchHistory": raw('SELECT q, at FROM search_history WHERE user_id = :u ORDER BY at DESC', u=u.id),
                 "postViews": raw('SELECT post_id AS "postId", day, watch_ms AS "watchMs", completed, source FROM post_views WHERE viewer_id = :u ORDER BY day DESC LIMIT 5000', u=u.id)}
+    other = export_other_tables(db, u.id)
     sec_event(db, u, "data_exported", "" if by == u.handle else f"by staff {by}", req)
     audit(db, by, "privacy.export", "" if by == u.handle else f"user {u.id} (staff DSAR export)"); db.commit()
     return {"exportedAt": M.now_ms(), "format": "vibeloop-export/1",
@@ -237,7 +259,8 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str) -> dict:
             "devices": [{"device": s.device_name, "createdAt": s.created_at, "lastSeen": s.last_seen, "revokedAt": s.revoked_at} for s in sessions],
             "securityEvents": [{"at": e.at, "kind": e.kind, "detail": e.detail} for e in events],
             "appeals": [{"kind": a.kind, "target": a.target, "status": a.status, "at": a.at} for a in appeals], "activity": activity,
-            "consents": __import__("app.consents", fromlist=["history"]).history(db, u.id)}  # ENT-11
+            "consents": __import__("app.consents", fromlist=["history"]).history(db, u.id),  # ENT-11
+            "otherData": other}
 
 # =====================================================================
 # 3 · age protection (called from /auth/register)
@@ -588,9 +611,10 @@ def update_incident(iid: str, b: IncidentPatch, a: M.User = Depends(STAFF), db: 
 GC_CODE_TTL = 30 * 60_000
 GC_MAX_TRIES = 5
 GC_DAILY_SENDS = 5
+GC_DAILY_FAILS = 10  # wrong codes per 24 h across all resends (resends reset per-code tries, not this)
 
 GC_NS = "guardian"
-def _gc_row(db: Session, uid: str): return db.get(M.KV, (GC_NS, uid))
+def _gc_row(db: Session, uid: str, lock: bool = False): return db.get(M.KV, (GC_NS, uid), with_for_update=lock or None)
 def _gc(u: M.User, db: Session | None = None) -> dict:
     own = db is None
     db = db or SessionLocal()
@@ -635,7 +659,7 @@ def request_guardian_consent(b: GuardianIn, u: M.User = Depends(current_user), d
     import secrets
     from .config import DEMO_OTP
     if not is_teen(u): raise HTTPException(400, "Guardian consent is only for accounts under 18")
-    g = _gc(u, db); now = M.now_ms()
+    r = _gc_row(db, u.id, lock=True); g = dict(r.value) if r else {}; now = M.now_ms()   # row lock: parallel sends can't dodge the daily cap
     if g.get("status") == "granted": raise HTTPException(400, "Already approved")
     if b.email.lower() == (u.email or "").lower(): raise HTTPException(400, "Use your parent's or guardian's own email")
     sends = [t for t in g.get("sends", []) if t > now - DAY]
@@ -658,11 +682,13 @@ class CodeIn(BaseModel): code: str = Field(pattern=r"^\d{6}$")
 @router.post("/me/guardian-consent/verify")
 def verify_guardian_consent(b: CodeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     import hmac
-    g = _gc(u, db); now = M.now_ms()
+    r = _gc_row(db, u.id, lock=True); g = dict(r.value) if r else {}; now = M.now_ms()   # row lock: parallel guesses are serialised
     if g.get("status") != "requested" or not g.get("codeHash"): raise HTTPException(400, "Ask for a code first")
+    fails = [t for t in g.get("fails", []) if t > now - DAY]
+    if len(fails) >= GC_DAILY_FAILS: raise HTTPException(429, "Too many wrong codes today — try again tomorrow")
     if now > g.get("codeExp", 0) or g.get("tries", 0) >= GC_MAX_TRIES: raise HTTPException(400, "This code expired — send a new one")
     if not hmac.compare_digest(g["codeHash"], _gc_hash(u.id, b.code)):
-        g["tries"] = g.get("tries", 0) + 1; _gc_save(db, u, g); db.commit(); raise HTTPException(400, "Wrong code")
+        g["tries"] = g.get("tries", 0) + 1; g["fails"] = [*fails, now]; _gc_save(db, u, g); db.commit(); raise HTTPException(400, "Wrong code")
     g.update({"status": "granted", "grantedAt": now, "method": "email_code", "codeHash": None, "codeExp": None})
     _gc_save(db, u, g); audit(db, u.handle, "guardian.granted", "email_code"); db.commit()
     return gc_json(db, u)

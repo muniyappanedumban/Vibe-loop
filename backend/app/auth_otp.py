@@ -1,0 +1,200 @@
+"""AUTH-OTP v2 (#137): one "Phone number or email" field, SMS + email codes through MSG91, sign-up that verifies BOTH.
+
+Identifier detection (detect): contains "@" after the first char → email; starts with "@" or has letters → @ID (kept
+working); otherwise a phone number → E.164 (default +91; Indian mobiles must be 10 digits starting 6–9).
+
+Codes are always ours: 6 digits, HMAC-hashed with OTP_SECRET per request id (routes_identity.otp_hash), 5-minute expiry,
+5 wrong tries, never stored in plain. MSG91 only delivers them. Unknown identifiers get the same "sent" answer and no code.
+
+  POST /auth/register              (routes_identity) + phone → codes to the email AND the phone; account stays inactive
+  POST /auth/register/verify       {email, emailCode?, phoneCode?} → verifies what's given; both done → signed in
+  POST /auth/otp/resend            {email, channel: email|sms} for a pending sign-up (30 s cooldown per channel)
+  POST /me/phone/start             {phone} → SMS code to the NEW number (add or change phone)
+  POST /me/phone/confirm           {code} → phone saved + verified
+Phone numbers are unique across accounts; an email may hold up to 5 accounts (owner decision, 27 Nov 2026)."""
+import hmac, re, secrets
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .security import current_user, audit
+from .ratelimit import enforce, enforce_daily, client_ip
+
+router = APIRouter()
+RESEND_SEC = 30
+PHONE_E164 = re.compile(r"^\+[1-9]\d{7,14}$")
+IN_MOBILE = re.compile(r"^[6-9]\d{9}$")
+
+
+def normalize_phone(raw: str) -> str | None:
+    """'+91 98765-43210', '09876543210', '919876543210', '98765 43210' → '+919876543210'. Other countries need a '+'."""
+    s = re.sub(r"[\s\-().]", "", raw or "")
+    if s.startswith("+"):
+        if s.startswith("+91"): return "+91" + s[3:] if IN_MOBILE.match(s[3:]) else None
+        return s if PHONE_E164.match(s) else None
+    if s.startswith("00"): return normalize_phone("+" + s[2:])
+    if len(s) == 12 and s.startswith("91"): s = s[2:]
+    elif len(s) == 11 and s.startswith("0"): s = s[1:]
+    return "+91" + s if IN_MOBILE.match(s) else None
+
+def detect(identifier: str) -> tuple[str, str]:
+    """→ ('email', lowercased) | ('phone', E.164) | ('handle', as given). Raises 400 for something that is none of them."""
+    s = (identifier or "").strip()
+    if "@" in s[1:]: return "email", s.lower()
+    if s.startswith("@") or re.search(r"[A-Za-z_]", s): return "handle", s
+    p = normalize_phone(s)
+    if not p: raise HTTPException(400, "Enter a valid mobile number (10 digits) or email")
+    return "phone", p
+
+def mask_phone(p: str | None) -> str:
+    if not p: return ""
+    return f"{p[:3]} {p[3:5]}•••••{p[-3:]}" if p.startswith("+91") and len(p) == 13 else f"{p[:3]}•••••{p[-3:]}"
+
+def mask_any(kind: str, value: str) -> str:
+    from .v2common import mask_email
+    return mask_phone(value) if kind == "phone" else mask_email(value) if kind == "email" else value[:2] + "•••"
+
+def phone_taken(db: Session, phone: str, except_uid: str | None = None) -> M.User | None:
+    u = db.scalar(select(M.User).where(M.User.phone == phone))
+    return u if u and u.id != except_uid else None
+
+def free_phone_from_pending(db: Session, phone: str, except_uid: str | None = None) -> bool:
+    """A number held by an unfinished sign-up (never verified) can be claimed by a new sign-up; a verified one cannot."""
+    u = phone_taken(db, phone, except_uid)
+    if not u: return True
+    if u.phone_verified or u.verified: return False
+    u.phone = None; db.flush(); return True
+
+def deliver(db: Session, channel: str, target: str, name: str, code: str):
+    """Send through MSG91 when enabled; with it off (staging), the DEMO_OTP code in the response is the only path."""
+    import logging
+    from .routes_integrations import get_config
+    from .providers import msg91
+    cfg = get_config(db, "msg91")
+    if not cfg or not cfg.get("enabled"): return
+    res = msg91.send_sms_otp(cfg, phone=target, code=code) if channel == "sms" else msg91.send_email_otp(cfg, to=target, name=name, code=code)
+    if not res["ok"]: logging.getLogger("vibeloop.otp").warning("MSG91 %s delivery failed for %s: %s", channel, mask_any("phone" if channel == "sms" else "email", target), res["message"])
+
+def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: str, identifier: str, ip: str) -> dict:
+    """Create (and deliver) a code. A new code supersedes older unused ones of the same user + purpose + channel."""
+    from .routes_identity import otp_hash, OTP_TTL_MS
+    from .config import DEMO_OTP
+    rate_keys = (identifier.lower()[:200], ip)
+    enforce("otp_request", *rate_keys); enforce_daily("otp_send", *rate_keys)
+    code = f"{secrets.randbelow(10**6):06d}"
+    if u:
+        for old in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at == None,  # noqa: E711
+                                                          M.OtpRequest.purpose == purpose, M.OtpRequest.channel == channel)):
+            old.used_at = M.now_ms()
+        r = M.OtpRequest(user_id=u.id, identifier=identifier[:200], ip=ip, expires_at=M.now_ms() + OTP_TTL_MS, channel=channel, purpose=purpose, target=target[:200])
+        db.add(r); db.flush(); r.code_hash = otp_hash(r.id, code)
+        audit(db, u.handle, f"auth.otp_send.{channel}", f"{purpose} → {mask_any('phone' if channel == 'sms' else 'email', target)}")
+    else:
+        db.add(M.OtpRequest(user_id=None, identifier=identifier[:200], ip=ip, channel=channel, purpose=purpose))  # no code_hash: nothing to verify
+    db.commit()
+    if u: deliver(db, channel, target, u.name, code)
+    out = {"sent": True, "channel": channel, "to": mask_any("phone" if channel == "sms" else "email", target), "expiresIn": OTP_TTL_MS // 1000, "resendIn": RESEND_SEC}
+    if DEMO_OTP and u: out["demoCode"] = code
+    elif DEMO_OTP: out["demoCode"] = f"{secrets.randbelow(10**6):06d}"  # same shape either way; this one verifies nothing
+    return out
+
+def check(db: Session, u: M.User, *, purpose: str, channel: str, code: str, ip: str) -> M.OtpRequest:
+    """Verify the newest code for (user, purpose, channel). Wrong → 400; too many → 429; expired/used → 400."""
+    from .routes_identity import otp_hash, OTP_MAX_ATTEMPTS
+    enforce("otp_verify", f"{u.id}:{purpose}:{channel}", ip)
+    bad = HTTPException(400, "Invalid or expired code")
+    r = db.scalar(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.purpose == purpose, M.OtpRequest.channel == channel,
+                                             M.OtpRequest.code_hash != None).order_by(M.OtpRequest.at.desc()).limit(1))  # noqa: E711
+    if not r or r.used_at or r.expires_at < M.now_ms(): raise bad
+    if r.attempts >= OTP_MAX_ATTEMPTS: raise HTTPException(429, "Too many wrong attempts — request a new code")
+    code = (code or "").strip()
+    if not (len(code) == 6 and code.isdigit() and hmac.compare_digest(otp_hash(r.id, code), r.code_hash)):
+        r.attempts += 1; db.commit()
+        if r.attempts >= OTP_MAX_ATTEMPTS: raise HTTPException(429, "Too many wrong attempts — request a new code")
+        raise bad
+    r.used_at, r.verified = M.now_ms(), True
+    audit(db, u.handle, f"auth.otp_verified.{channel}", purpose)
+    return r
+
+def resend_wait(db: Session, u: M.User, purpose: str, channel: str) -> int:
+    from .routes_identity import OTP_TTL_MS
+    last = db.scalar(select(M.OtpRequest.expires_at).where(M.OtpRequest.user_id == u.id, M.OtpRequest.purpose == purpose, M.OtpRequest.channel == channel,
+                                                           M.OtpRequest.expires_at > 0).order_by(M.OtpRequest.at.desc()).limit(1))
+    return max(0, (last - OTP_TTL_MS + RESEND_SEC * 1000 - M.now_ms()) // 1000 + 1) if last else 0
+
+def pending_signup(db: Session, email: str) -> M.User | None:
+    """Newest unfinished sign-up for this email (not yet active)."""
+    return db.scalar(select(M.User).where(M.User.email == email.strip().lower(), M.User.verified == False).order_by(M.User.created_at.desc()).limit(1))  # noqa: E712
+
+def login_extras(db: Session, u: M.User) -> dict:
+    from .user_app import setting
+    try: req = bool(setting(db, "auth.requirePhone"))
+    except Exception: req = False
+    return {"needsPhone": not u.phone_verified, "requirePhone": req and not u.phone_verified, "phone": mask_phone(u.phone) if u.phone_verified else None}
+
+
+# ---------- sign-up: verify both ----------
+class RegVerifyIn(BaseModel):
+    email: str = Field(min_length=5, max_length=200)
+    emailCode: str | None = Field(default=None, max_length=10); phoneCode: str | None = Field(default=None, max_length=10)
+
+@router.post("/auth/register/verify")
+def register_verify(b: RegVerifyIn, req: Request, db: Session = Depends(get_db)):
+    ip = client_ip(req); u = pending_signup(db, b.email)
+    if not u: raise HTTPException(400, "Invalid or expired code")
+    if b.emailCode and not u.email_verified:
+        check(db, u, purpose="reg_email", channel="email", code=b.emailCode, ip=ip); u.email_verified = True
+    if b.phoneCode and u.phone and not u.phone_verified:
+        if not free_phone_from_pending(db, u.phone, u.id): raise HTTPException(409, "This number is already used by another account")
+        check(db, u, purpose="reg_phone", channel="sms", code=b.phoneCode, ip=ip); u.phone_verified = True
+    done = u.email_verified and (u.phone_verified or not u.phone)
+    if not done:
+        db.commit(); return {"done": False, "emailVerified": u.email_verified, "phoneVerified": u.phone_verified}
+    u.verified = True; audit(db, u.handle, "auth.register_verified", "email+phone" if u.phone else "email")
+    from .v2common import user_json
+    from .routes_security import sign_in_or_challenge
+    accounts = db.scalars(select(M.User).where(M.User.email == u.email, M.User.verified == True).order_by(M.User.created_at)).all()  # noqa: E712
+    return sign_in_or_challenge(db, u, req, "sign-up codes", {"done": True, "user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], **login_extras(db, u)})
+
+class ResendIn(BaseModel): email: str = Field(min_length=5, max_length=200); channel: str = Field(pattern=r"^(email|sms)$")
+
+@router.post("/auth/otp/resend")
+def resend(b: ResendIn, req: Request, db: Session = Depends(get_db)):
+    """Resend one channel's code for a pending sign-up. Unknown email: same answer, nothing sent."""
+    ip = client_ip(req); u = pending_signup(db, b.email)
+    purpose = "reg_phone" if b.channel == "sms" else "reg_email"
+    if u and (wait := resend_wait(db, u, purpose, b.channel)) > 0:
+        raise HTTPException(429, f"Wait {wait} s before asking for a new code", headers={"Retry-After": str(wait)})
+    if u and b.channel == "sms" and not u.phone: raise HTTPException(400, "This sign-up has no phone number")
+    target = (u.phone if b.channel == "sms" else u.email) if u else b.email.strip().lower()
+    return issue(db, u, channel=b.channel, purpose=purpose, target=target or "", identifier=b.email, ip=ip)
+
+
+# ---------- add / change phone (signed in) ----------
+class PhoneStartIn(BaseModel): phone: str = Field(min_length=6, max_length=24)
+
+@router.post("/me/phone/start")
+def phone_start(b: PhoneStartIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    p = normalize_phone(b.phone)
+    if not p: raise HTTPException(400, "Enter a valid mobile number")
+    if p == u.phone and u.phone_verified: raise HTTPException(400, "That's already your verified number")
+    if not free_phone_from_pending(db, p, u.id): raise HTTPException(409, "This number is already used by another account")
+    if (wait := resend_wait(db, u, "change_phone", "sms")) > 0: raise HTTPException(429, f"Wait {wait} s before asking for a new code", headers={"Retry-After": str(wait)})
+    return issue(db, u, channel="sms", purpose="change_phone", target=p, identifier=p, ip=client_ip(req))
+
+class PhoneConfirmIn(BaseModel): code: str = Field(min_length=6, max_length=6)
+
+@router.post("/me/phone/confirm")
+def phone_confirm(b: PhoneConfirmIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    r = check(db, u, purpose="change_phone", channel="sms", code=b.code, ip=client_ip(req))
+    if not r.target or not free_phone_from_pending(db, r.target, u.id): raise HTTPException(409, "This number is already used by another account")
+    old = u.phone; u.phone, u.phone_verified = r.target, True
+    audit(db, u.handle, "account.phone_changed" if old else "account.phone_added", mask_phone(r.target)); db.commit()
+    return {"phone": mask_phone(u.phone), "phoneVerified": True}
+
+@router.get("/me/contact")
+def my_contact(u: M.User = Depends(current_user)):
+    from .v2common import mask_email
+    return {"email": mask_email(u.email), "emailVerified": bool(u.email_verified or u.verified), "phone": mask_phone(u.phone) if u.phone else None, "phoneVerified": bool(u.phone_verified)}

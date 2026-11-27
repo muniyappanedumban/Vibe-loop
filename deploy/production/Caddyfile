@@ -1,0 +1,29 @@
+{$API_HOST} {
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	reverse_proxy api:8000
+}
+
+{$ADMIN_HOST} {
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	header X-Frame-Options DENY
+	header X-Content-Type-Options nosniff
+	header Referrer-Policy strict-origin-when-cross-origin
+	# User app (web build): https://ADMIN_HOST/app/
+	redir /app /app/
+	handle_path /app/* {
+		root * /srv/app
+		try_files {path} /index.html
+		file_server
+	}
+	handle {
+		root * /srv/admin
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+# Public website (landing/), indexable in production.
+{$WEB_HOST} {
+	encode zstd gzip
+	reverse_proxy web:8080
+}
