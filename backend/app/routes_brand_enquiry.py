@@ -51,7 +51,8 @@ class OpenIn(BaseModel):
 def set_open(b: OpenIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u)
     if b.on and _teen(u): raise HTTPException(403, "Brand enquiries are for adult accounts")
-    db.merge(M.KV(ns="enq_open", key=u.id, value={"on": b.on, "note": b.note.strip()})); db.commit(); return {"on": b.on, "note": b.note.strip()}
+    from .kvutil import kv_put
+    kv_put(db, "enq_open", u.id, {"on": b.on, "note": b.note.strip()}); db.commit(); return {"on": b.on, "note": b.note.strip()}
 
 
 class EnqIn(BaseModel):
