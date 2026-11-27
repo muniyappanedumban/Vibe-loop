@@ -9,7 +9,7 @@ User
   POST /support/tickets {module, category, subject, details, attachments}   own uploads only (images, documents, voice)
   GET  /support/tickets/{id}            the ticket + the public conversation (never internal notes)
   POST /support/tickets/{id}/reply      · /reopen (≤ 7 days after it was resolved or closed) · /escalate (open > 48 h, once)
-  POST /support/tickets/{id}/rate {stars 1–5, note}   once, after it was resolved or closed
+  rating: Speak Up's POST /speakup/{id}/rate (#339) — read here for reports, not duplicated
 Staff (support perm, audited)
   GET/PUT /admin/support/departments · GET/PUT /admin/support/routing (first matching rule wins: category / module / keyword)
   GET  /admin/support/queue?department=&status=
@@ -71,11 +71,16 @@ def _thread(t: M.Ticket, staff: bool) -> list[dict]:
     return [{"at": h["at"], "from": h.get("from"), "by": h.get("by") if staff else None, "text": h.get("msg"), "attachments": h.get("attachments") or [],
              **({"internal": True} if h.get("internal") else {})} for h in (t.history or []) if "msg" in h and (staff or not h.get("internal"))]
 
+def rating(t: M.Ticket) -> dict | None:
+    """Ratings are Speak Up's own (POST /speakup/{id}/rate, #339): a history entry {rating, ratingNote}. Read, never duplicated."""
+    r = next((h for h in reversed(t.history or []) if "rating" in h), None)
+    return {"stars": r["rating"], "note": r.get("ratingNote", ""), "at": r["at"]} if r else None
+
 def view(db: Session, t: M.Ticket, staff: bool = False) -> dict:
     from .routes_speakup import ticket_json
     m = meta(db, t.id)
     out = {**ticket_json(db, t, staff), "module": m.get("module"), "subject": m.get("subject"), "department": m.get("department"),
-           "rating": m.get("rating"), "mergedInto": m.get("mergedInto"), "related": m.get("related", []), "possibleDuplicateOf": m.get("possibleDuplicateOf"),
+           "rating": rating(t), "mergedInto": m.get("mergedInto"), "related": m.get("related", []), "possibleDuplicateOf": m.get("possibleDuplicateOf"),
            "conversation": _thread(t, staff)}
     return out
 
@@ -158,17 +163,6 @@ def escalate(tid: str, u: M.User = Depends(current_user), db: Session = Depends(
     m["escalatedAt"] = M.now_ms(); _save_meta(db, t.id, m)
     _log(t, {"from": "user", "status": "escalated", "public": "Escalated to a senior member of the team."})
     audit(db, u.handle, "support.escalate", t.code); db.commit(); return view(db, t)
-
-class RateIn(BaseModel): stars: int = Field(ge=1, le=5); note: str = Field(default="", max_length=500)
-
-@router.post("/support/tickets/{tid}/rate")
-def rate(tid: str, b: RateIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    t = _own(db, u, tid); m = meta(db, t.id)
-    if t.status not in ("actioned", "closed"): raise HTTPException(409, "You can rate once it's resolved")
-    if m.get("rating"): raise HTTPException(409, "Already rated — thank you")
-    m["rating"] = {"stars": b.stars, "note": b.note.strip(), "at": M.now_ms()}; _save_meta(db, t.id, m)
-    db.commit(); return view(db, t)
-
 
 # ---------------- staff ----------------
 class Dept(BaseModel): id: str = Field(pattern=r"^[a-z0-9_-]{2,30}$"); name: str = Field(min_length=2, max_length=60)
@@ -282,7 +276,7 @@ def reports(days: int = Query(30, ge=1, le=365), a: M.User = Depends(SUP), db: S
     for t in rows:
         m = ms.get(t.id, {})
         if t.status in OPEN_STATES: k = m.get("department") or "unrouted"; pending[k] = pending.get(k, 0) + 1
-        if (r := m.get("rating")): stars.append(r["stars"])
+        if (r := rating(t)): stars.append(r["stars"])
         who = assignee(t) or next((h["by"] for h in (t.history or []) if h.get("from") == "staff"), None)
         if not who: continue
         g = agents.setdefault(who, {"agent": who, "tickets": 0, "resolved": 0, "firstResponseMs": [], "resolutionMs": [], "ratings": []})
@@ -290,7 +284,7 @@ def reports(days: int = Query(30, ge=1, le=365), a: M.User = Depends(SUP), db: S
         fr = next((h["at"] for h in (t.history or []) if h.get("from") == "staff" and not h.get("internal")), None)
         if fr: g["firstResponseMs"].append(fr - t.at)
         if (d := _done_at(t)): g["resolved"] += 1; g["resolutionMs"].append(d - t.at)
-        if (r := m.get("rating")): g["ratings"].append(r["stars"])
+        if (r := rating(t)): g["ratings"].append(r["stars"])
     avg = lambda v: round(sum(v) / len(v)) if v else None  # noqa: E731
     return {"days": days, "tickets": len(rows), "pendingByDepartment": pending,
             "csat": {"ratings": len(stars), "average": round(sum(stars) / len(stars), 2) if stars else None, "distribution": {s: stars.count(s) for s in range(1, 6)}},

@@ -33,10 +33,10 @@ def test_escalate_resolve_rate_reopen(client, admin, riya):
     with SessionLocal() as db: db.get(M.Ticket, t["id"]).at = M.now_ms() - 3 * 86_400_000; db.commit()
     assert client.post(f"/support/tickets/{t['id']}/escalate", headers=riya).json()["status"] == "escalated"
     assert client.post(f"/support/tickets/{t['id']}/escalate", headers=riya).status_code == 409
-    assert client.post(f"/support/tickets/{t['id']}/rate", headers=riya, json={"stars": 5}).status_code == 409  # not resolved yet
     client.post(f"/admin/support/tickets/{t['id']}/set", headers=admin, json={"status": "actioned"})
-    assert client.post(f"/support/tickets/{t['id']}/rate", headers=riya, json={"stars": 4, "note": "quick"}).json()["rating"]["stars"] == 4
-    assert client.post(f"/support/tickets/{t['id']}/rate", headers=riya, json={"stars": 1}).status_code == 409
+    with SessionLocal() as db:  # the rating itself comes from Speak Up's /speakup/{id}/rate (#339); same history shape
+        x = db.get(M.Ticket, t["id"]); x.history = [*(x.history or []), {"at": M.now_ms(), "rating": 4, "ratingNote": "quick"}]; db.commit()
+    assert client.get(f"/support/tickets/{t['id']}", headers=riya).json()["rating"]["stars"] == 4
     assert client.post(f"/support/tickets/{t['id']}/reopen", headers=riya).json()["status"] == "reopened"
     r = client.get("/admin/support/reports?days=7", headers=admin).json()
     assert r["csat"]["average"] == 4.0 and r["tickets"] >= 1
