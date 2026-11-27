@@ -60,3 +60,13 @@ def test_seats_and_roles(client, admin, riya):
     assert client.post("/org/members", headers=riya, json={"handle": h2, "role": "member"}).status_code == 409   # 2 seats: owner + 1 invite
     assert client.post(f"/admin/orgs/{oid}/verify", headers=admin, json={"decision": "verified", "note": "xyz"}).status_code == 404   # nothing pending
     assert client.get("/admin/orgs", headers=riya).status_code == 403
+
+
+def test_parallel_invites_respect_seat_limit(client, admin, riya):
+    import concurrent.futures as cf
+    biz(client, admin, riya); oid = client.put("/org/legal", headers=riya, json=LEGAL).json()["orgId"]
+    client.put(f"/admin/orgs/{oid}/seats", headers=admin, json={"seats": 3, "reason": "small plan"})
+    hs = [me(client, login(client, f"u{i}@demo.vibeloop.app"))["handle"] for i in range(1, 7)]
+    with cf.ThreadPoolExecutor(6) as ex:
+        codes = list(ex.map(lambda h: client.post("/org/members", headers=riya, json={"handle": h, "role": "member"}).status_code, hs))
+    assert codes.count(200) == 2 and set(codes) <= {200, 409}, codes     # owner + 2 invites = 3 seats

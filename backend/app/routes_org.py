@@ -54,9 +54,8 @@ def _org(db: Session, oid: str) -> dict:
     return dict(r.value) if r else {"members": {}, "departments": [], "seats": DEFAULT_SEATS, "legal": {}, "verification": {"status": "none"}}
 
 def _save(db: Session, oid: str, val: dict):
-    r = _kv(db, "org", oid)
-    if r: r.value = val
-    else: db.add(M.KV(ns="org", key=oid, value=val))
+    from .kvutil import kv_put
+    kv_put(db, "org", oid, val)   # race-safe
 
 def _seat(db: Session, uid: str, oid: str | None, verified: bool = False):
     r = _kv(db, "org_seat", uid)
@@ -64,8 +63,8 @@ def _seat(db: Session, uid: str, oid: str | None, verified: bool = False):
         if r: db.delete(r)
         return
     val = {"orgId": oid, "active": True, "verified": verified}
-    if r: r.value = val
-    else: db.add(M.KV(ns="org_seat", key=uid, value=val))
+    from .kvutil import kv_put
+    kv_put(db, "org_seat", uid, val)
 
 def _resync_seats(db: Session, oid: str, org: dict, owner_id: str):
     verified = org["verification"].get("status") == "verified"
@@ -164,6 +163,8 @@ def invite(b: MemberIn, u: M.User = Depends(current_user), db: Session = Depends
     if t.id == adv.owner_id or t.id in org["members"]: raise HTTPException(409, "Already in this workspace")
     if is_teen(t): raise HTTPException(400, "Organisation seats are for adults")
     if b.department and b.department not in org["departments"]: raise HTTPException(400, "Unknown department")
+    from .kvutil import kv_lock
+    kv_lock(db, "org_lock", adv.id)   # serialise invites per workspace so parallel invites can't overshoot the seat limit
     pending = db.scalars(select(M.KV).where(M.KV.ns == "org_invite", M.KV.key.like(f"{adv.id}:%"))).all()
     if 1 + len(org["members"]) + len(pending) >= org["seats"]: raise HTTPException(409, f"All {org['seats']} seats are used — remove someone or ask for more seats")
     key = f"{adv.id}:{t.id}"

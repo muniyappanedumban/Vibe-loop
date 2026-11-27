@@ -3,7 +3,7 @@ Security: auth required, 5 MB image / 50 MB video cap, type decided by magic byt
 files served from a dedicated directory with nosniff. Storage is local disk for dev — use object storage + a CDN in production."""
 import hashlib, hmac, os, re, secrets, time
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Header, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from sqlalchemy import select
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -15,6 +15,8 @@ from .config import JWT_SECRET, MEDIA_LINK_TTL_SEC
 
 MEDIA_DIR = os.environ.get("MEDIA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "media"))
 os.makedirs(MEDIA_DIR, exist_ok=True)
+from . import storage  # noqa: E402
+storage.validate()     # refuse to start with an unknown MEDIA_BACKEND, or s3 without a bucket
 MAX_BYTES = 5 * 1024 * 1024        # images
 MAX_VIDEO_BYTES = 50 * 1024 * 1024  # videos
 MAGIC = [(b"\xff\xd8\xff", "image/jpeg", "jpg"), (b"\x89PNG\r\n\x1a\n", "image/png", "png"), (b"GIF87a", "image/gif", "gif"), (b"GIF89a", "image/gif", "gif")]
@@ -52,12 +54,15 @@ async def upload(file: UploadFile = File(...), u: M.User = Depends(write_limit("
     on_new_media(db, mf, os.path.join(MEDIA_DIR, f"{mid}.{ext}"), u)   # hash blocklist + scan see the ORIGINAL bytes
     from .media_privacy import strip_file
     if strip_file(os.path.join(MEDIA_DIR, f"{mid}.{ext}"), mime): mf.size = os.path.getsize(os.path.join(MEDIA_DIR, f"{mid}.{ext}"))   # then EXIF/GPS removed
-    from . import storage
-    storage.commit(os.path.join(MEDIA_DIR, f"{mid}.{ext}"), f"{mid}.{ext}", mime)   # s3 mode: write-through after processing
     audit(db, u.handle, "media.upload", f"{mid} {mime} {len(data)}B"); db.commit()
+    storage.commit(os.path.join(MEDIA_DIR, f"{mid}.{ext}"), f"{mid}.{ext}", mime)   # s3 mode: row first, then the bucket (never an object without a row)
     return {"url": f"/media/{mid}.{ext}", "id": mid, "mime": mime, "size": len(data), "kind": kind}
 
 NAME_RE = re.compile(r"^([A-Za-z0-9]{1,40})\.([a-z0-9]{1,5})$")  # <random id>.<ext> only — no separators, no dot-dot, no NUL
+
+def _eq(a: str | None, b: str) -> bool:
+    """Constant-time compare that also survives non-ASCII input (hmac.compare_digest raises on it → 500)."""
+    return hmac.compare_digest((a or "").encode("utf-8", "replace"), b.encode())
 
 def _media_sig(name: str, exp: int) -> str:
     return hmac.new(JWT_SECRET.encode(), f"media:{name}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
@@ -69,6 +74,15 @@ def signed_attachment(att: dict | None) -> dict | None:
     name = att["url"].split("/")[-1]; ttl = max(60, MEDIA_LINK_TTL_SEC)
     exp = (int(time.time()) // ttl + 2) * ttl
     return {**att, "url": f"/media/{name}?exp={exp}&sig={_media_sig(name, exp)}"}
+
+def _scan_sig(name: str, exp: int) -> str:
+    """Scanner-only link (Admin → Plugs "scanner"): may read media that is still held for its safety check. A chat/snap
+    signature never can — those keep the hold."""
+    return hmac.new(JWT_SECRET.encode(), f"scan:{name}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+
+def scan_link(name: str, ttl_sec: int = 600) -> str:
+    exp = int(time.time()) + ttl_sec
+    return f"/media/{name}?exp={exp}&sig={_scan_sig(name, exp)}"
 
 SNAP_TTL_SEC = 60
 def _snap_sig(name: str, exp: int) -> str:
@@ -85,9 +99,13 @@ def _viewer_id(db: Session, authorization: str) -> str | None:
     u = optional_user(db, authorization) if authorization else None
     return u.id if u else None
 
+def signed_ok(m: M.MediaFile, name: str, exp: int | None, sig: str | None) -> bool:
+    """A live attachment signature — or, for view-once media, a live snap signature."""
+    if not (exp and sig and exp >= time.time()): return False
+    return _eq(sig, _media_sig(name, exp)) or (m.view_once and _eq(sig, _snap_sig(name, exp)))
+
 def can_read_private(db: Session, m: M.MediaFile, name: str, authorization: str, exp: int | None, sig: str | None) -> bool:
-    if exp and sig and exp >= time.time() and hmac.compare_digest(sig, _media_sig(name, exp)): return True
-    if m.view_once and exp and sig and exp >= time.time() and hmac.compare_digest(sig, _snap_sig(name, exp)): return True
+    if signed_ok(m, name, exp, sig): return True
     uid = _viewer_id(db, authorization)
     if not uid: return False
     if uid == m.owner_id: return True
@@ -103,23 +121,51 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
     mid, ext = mt.groups()
     m = db.get(M.MediaFile, mid)
     path = os.path.join(MEDIA_DIR, f"{mid}.{ext}")
-    from . import storage
-    if not m or os.path.dirname(os.path.abspath(path)) != os.path.abspath(MEDIA_DIR) or not (os.path.isfile(path) or storage.exists(name)): raise HTTPException(404, "Not found")
+    on_disk = os.path.isfile(path)   # s3 mode: only files not yet copied to the bucket (or MEDIA_KEEP_LOCAL=1) are still here
+    if not m or os.path.dirname(os.path.abspath(path)) != os.path.abspath(MEDIA_DIR) or not (on_disk or storage.is_s3()): raise HTTPException(404, "Not found")
     private = m.view_once or (not m.public and db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == m.id).limit(1)) is not None)
-    if private and not can_read_private(db, m, name, authorization, exp, sig): raise HTTPException(404, "Not found")  # 404, not 403: don't confirm existence
-    if m.scan_status != "clean":
+    scanner = bool(exp and sig and exp >= time.time() and _eq(sig, _scan_sig(name, exp)))   # the Scanner plug's own link
+    if private and not scanner and not can_read_private(db, m, name, authorization, exp, sig): raise HTTPException(404, "Not found")  # 404, not 403: don't confirm existence
+    if m.scan_status != "clean" and not scanner:
         from .routes_trust import can_view_held
         if not can_view_held(db, m, authorization): raise HTTPException(404, "Not found")  # held for a safety check, or removed
-    hdr = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" if m.view_once else "private, max-age=3600" if private else "public, max-age=86400",
+    hdr = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" if m.view_once or scanner else "private, max-age=3600" if private else "public, max-age=86400",
            "Content-Security-Policy": "default-src 'none'; media-src 'self'; img-src 'self'; sandbox", "Cross-Origin-Resource-Policy": "same-site"}
     if m.kind not in ("image", "video"):  # documents/audio/anything else download, never render inline
         safe = "".join(ch for ch in (m.name or f"{mid}.{ext}") if ch.isalnum() or ch in "._- ")[:120] or "file"
         hdr["Content-Disposition"] = f'attachment; filename="{safe}"'
-    target = storage.url(name, public=not private and m.scan_status == "clean", disposition=hdr.get("Content-Disposition"))
-    if target:  # s3 mode: same checks above, then hand off to CloudFront / a short presigned URL
-        from fastapi.responses import RedirectResponse
-        return RedirectResponse(target, status_code=307, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
-    return FileResponse(path, media_type=m.mime, headers=hdr)
+    if not storage.is_s3(): return FileResponse(path, media_type=m.mime, headers=hdr)   # local mode: exactly as before
+    # ---- s3 mode: every check above has passed; the file is on disk (not copied yet / kept) or already in the bucket ----
+    mime, view_once, signed = m.mime, m.view_once, signed_ok(m, name, exp, sig)
+    via_api = scanner or m.scan_status != "clean" or (private and not signed)
+    def from_bucket():
+        if via_api:
+            # Held media, the scanner, and private reads authorised by a bearer token stream through the API: a fetch() that
+            # sends Authorization can't follow a cross-origin redirect to S3, and media under review never gets a shareable URL.
+            got = storage.open_stream(name)
+            if not got: return JSONResponse({"detail": "Not found"}, status_code=404)
+            return StreamingResponse(got[0], media_type=mime, headers={**hdr, "Content-Length": str(got[1])})
+        ttl = max(1, min(SNAP_TTL_SEC, int(exp - time.time()))) if view_once else None   # a snap link never outlives its 60 s
+        target = storage.url(name, public=not private, content_type=mime, disposition=hdr.get("Content-Disposition"), cache_control=hdr["Cache-Control"], ttl=ttl)
+        age = storage.redirect_max_age(not private)
+        return RedirectResponse(target, status_code=307, headers={"Cache-Control": f"public, max-age={age}" if age else "no-store", "X-Content-Type-Options": "nosniff"})
+    return DiskOrBucket(path, from_bucket, media_type=mime, headers=hdr) if on_disk else from_bucket()
+
+class DiskOrBucket(FileResponse):
+    """s3 mode: the background sweep can move a file to the bucket between our on-disk check and the send. If the file is
+    gone before anything was sent, answer from the bucket instead of failing (the object is verified there before removal)."""
+    def __init__(self, path: str, fallback, **kw):
+        super().__init__(path, **kw); self._fallback = fallback
+    async def __call__(self, scope, receive, send):
+        started = False
+        async def tracked(message):
+            nonlocal started
+            started = True; await send(message)
+        try: await super().__call__(scope, receive, tracked)
+        except (RuntimeError, FileNotFoundError):
+            if started or os.path.exists(self.path): raise
+            import anyio
+            await (await anyio.to_thread.run_sync(self._fallback))(scope, receive, send)   # S3 calls block: keep them off the event loop
 
 def mark_public(db: Session, url: str | None, u: M.User):
     """Media used in public content (posts, stories, avatars, products) is served to anyone — but only the uploader can

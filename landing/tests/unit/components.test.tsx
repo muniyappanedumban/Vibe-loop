@@ -98,6 +98,36 @@ describe('site', () => {
     expect(document.body.textContent).not.toMatch(/33AAYFD4781B1ZA|8951|636813|Varagooran/);
   });
 
+  it('refund and delivery pages state the policy, link to each other and give the support contact', () => {
+    const r = at('/refund');
+    expect(screen.getByRole('heading', { level: 1, name: 'Refund and cancellation policy' })).toBeInTheDocument();
+    expect(screen.getByText(/VibeLoop does not take automatic payments/)).toBeInTheDocument();
+    expect(screen.getByText(/normally within 7 working days/)).toBeInTheDocument();
+    expect(r.container.querySelector('main a[href^="mailto:support@dendo.store"]')).not.toBeNull();
+    expect(r.container.querySelector('main')!.textContent).toMatch(/DENDO/);
+    r.unmount();
+    const d = at('/shipping');
+    expect(screen.getByRole('heading', { level: 1, name: 'Shipping and delivery' })).toBeInTheDocument();
+    expect(d.container.querySelector('main')!.textContent).toMatch(/does not ship physical goods/);
+    expect(d.container.querySelector('main a[href="/refund"]')).not.toBeNull();
+  });
+
+  it('footer links every policy page a payment gateway checks for; contact shows the business name and email only', () => {
+    const { container } = at('/contact');
+    const foot = [...container.querySelectorAll('footer a')].map(a => a.getAttribute('href'));
+    for (const p of ['/privacy', '/terms', '/refund', '/shipping', '/contact']) expect(foot).toContain(p);
+    const main = container.querySelector('main')!;
+    expect(main.textContent).toMatch(/Business name\s*DENDO/);
+    expect(main.querySelector('a[href="mailto:support@dendo.store"]')).not.toBeNull();
+    expect(document.body.textContent).not.toMatch(/33AAYFD4781B1ZA|8951|636813|Varagooran/);
+  });
+
+  it('terms point to the refund policy and the delivery note', () => {
+    const { container } = at('/terms');
+    expect(container.querySelector('main a[href="/refund"]')).not.toBeNull();
+    expect(container.querySelector('main a[href="/shipping"]')).not.toBeNull();
+  });
+
   it('unknown routes render the 404 page', () => {
     at('/does-not-exist');
     expect(screen.getByRole('heading', { level: 1, name: /couldn't find that page/ })).toBeInTheDocument();

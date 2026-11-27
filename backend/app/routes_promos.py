@@ -16,6 +16,8 @@ from . import brands as _BRANDS  # noqa: E402  Promotion Centre brand directory
 router.include_router(_BRANDS.router)
 from . import promo_settings as _PS, announce_rules as _AR  # noqa: E402  Promotion Centre: kill switch + announcement rules
 router.include_router(_PS.router); router.include_router(_AR.router)
+from . import promotions as _PROMO  # noqa: E402  unified promotion (slot, in-app, events, review states)
+router.include_router(_PROMO.router)
 from .perms import perm
 STAFF = perm("marketing")  # promos/Boosts are marketing; finance keeps read via marketing.read
 PLACEMENTS = ("home_banner", "feed", "splash", "explore")  # never in Hush (chat_list removed: no ads/promos in private chat)
