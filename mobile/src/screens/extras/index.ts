@@ -25,3 +25,14 @@ Object.assign(ADDON_SCREENS, { DeviceCode, DeviceApprovals });
 // Stream preferences (feed/search/interests spec, app side)
 import { FeedPrefs } from '../FeedPrefs';
 Object.assign(ADDON_SCREENS, { FeedPrefs });
+
+// Store: files you bought (#259)
+import { Purchases } from '../Money2';
+Object.assign(ADDON_SCREENS, { Purchases });
+// Hush group info (HGV2-08)
+import { GroupInfo } from '../../chat/screens/GroupInfo';
+Object.assign(ADDON_SCREENS, { GroupInfo });
+
+// Gatecode QR join (HGV2-10)
+import { QrJoin } from '../../chat/screens/QrJoin';
+Object.assign(ADDON_SCREENS, { QrJoin });

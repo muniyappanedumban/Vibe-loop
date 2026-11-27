@@ -234,6 +234,7 @@ def my_report(cid: str, u: M.User = Depends(current_user), db: Session = Depends
 def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int) -> bool:
     from .routes_money import country_of
     if place not in (c.placements or []): return False
+    if c.id in hidden_ads(u): return False  # HGV2-D5: "Hide this ad" is saved on the server and applies on every device
     if not CRV.servable(db, c, place, u): return False  # has creatives but none approved for this placement
     if not MEAS.allowed(db, c.id, u): return False  # running A/B test: this viewer belongs to another arm
     if not c.start_at <= now < c.end_at: return False
@@ -503,6 +504,21 @@ def auction_preview(userId: str, place: str = "feed", a: M.User = Depends(MOD), 
             "winner": {"campaignId": w["campaign"].id, "price": w["price"], "billing": w["bid"].bid_type, "clearEcpm": w["clearEcpm"], "runnerUpRank": w["runnerUp"]} if w else None}
 
 
+def hidden_ads(u: M.User) -> list[str]: return list(((u.social or {}).get("adPrefs") or {}).get("hidden") or [])
+
+@router.post("/ads/{cid}/hide")
+def hide_ad(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if not db.get(A.Campaign, cid): raise HTTPException(404, "Ad not found")
+    soc = dict(u.social or {}); ap = dict(soc.get("adPrefs") or {})
+    ap["hidden"] = [x for x in (ap.get("hidden") or []) if x != cid][-499:] + [cid]; soc["adPrefs"] = ap; u.social = soc
+    db.commit(); return {"ok": True, "hidden": len(ap["hidden"])}
+
+@router.delete("/ads/{cid}/hide")
+def unhide_ad(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    soc = dict(u.social or {}); ap = dict(soc.get("adPrefs") or {})
+    ap["hidden"] = [x for x in (ap.get("hidden") or []) if x != cid]; soc["adPrefs"] = ap; u.social = soc
+    db.commit(); return {"ok": True, "hidden": len(ap["hidden"])}
+
 class AdPrefsIn(BaseModel):
     personalized: bool
 
@@ -510,7 +526,7 @@ class AdPrefsIn(BaseModel):
 def get_ad_prefs(u: M.User = Depends(current_user)):
     from .ads_auction import personalized
     teen = bool((u.profile or {}).get("teen"))
-    return {"personalized": personalized(u), "canPersonalize": not teen,
+    return {"personalized": personalized(u), "canPersonalize": not teen, "hiddenAds": len(hidden_ads(u)),
             "explain": "Personalized ads use only the interests you chose. Sponsored posts never use your messages, Moods, location history or "
                        "anything private. Turn this off and you'll still see sponsored posts, ranked only by where they appear." +
                        (" Personalized ads are always off for accounts under 18." if teen else "")}
