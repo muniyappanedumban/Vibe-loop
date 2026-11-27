@@ -2,6 +2,7 @@ import { useLiveSync } from '../lib/sync';
 import { SparkExtras } from '../chat/screens/Parity';
 import { BlinkStickers } from '../components/BlinkStickers';
 import React, { useEffect, useRef, useState } from 'react';
+import { BoostedTag } from './Boost';
 import { FadeInUp, SkeletonCard, Pulse } from '../lib/motion';
 import { View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
 import { FeedDial, MoodAvatar, CanvasAudio } from '../components/Signature';
@@ -78,6 +79,7 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
         <View style={{ flex: 1 }}>
           <Text style={{ fontWeight: '700' }} onPress={() => p.by !== 'me' && navigation.navigate('CreatorProfile', { id: p.by })}>{c.name} {'badge' in c && c.badge ? <Icon name="shield" size={13} color={C.violet} /> : null}</Text>
           <Text style={T.small}>{p.place ? `${p.place} · ` : ''}{ago(p.at)} · {p.mood}</Text>
+          {(p as any).boosted ? <View style={{ alignSelf: 'flex-start', marginTop: 2 }}><BoostedTag label={(p as any).boostLabel} /></View> : null}
         </View>
         {p.by !== 'me' ? <Chip label={followLabel(st, p.by)} active={followLabel(st, p.by) === 'Follow'} onPress={() => st.follow(p.by)} /> : <Pressable onPress={() => apiCall('POST', `/posts/${p.id}/pin`).then(() => {}).catch(() => {})} accessibilityLabel="Pin to profile (Pin 3)"><Tag label={(p as any).pinned ? 'PINNED' : 'PIN'} /></Pressable>}
         <Pressable onPress={() => { setMenu(!menu); setWhy(null); setSure(false); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="Post options"><Icon name="more" size={20} color={C.inkSoft} /></Pressable>
@@ -85,6 +87,7 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
       {menu ? <View style={s.niMenu}>
         {p.by === 'me' ? (<>
           <Pressable onPress={() => { setMenu(false); navigation.navigate('EditPost', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="wand" size={16} color={C.ink} /><Text style={s.niT}>Edit post · caption, photos, videos</Text></Pressable>
+          {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); navigation.navigate('BoostCreate', { targetKind: 'post', targetId: p.id, title: p.text }); }} style={s.niRow} accessibilityRole="button"><Icon name="bolt" size={16} color={C.ink} /><Text style={s.niT}>Boost this · reach more people</Text></Pressable> : null}
           <Pressable onPress={() => { if (!sure) return setSure(true); st.deletePost(p.id); setMenu(false); }} style={s.niRow} accessibilityRole="button" accessibilityLabel={sure ? 'Confirm delete post' : 'Delete post'}>
             <Icon name="trash" size={16} color={C.danger} /><Text style={[s.niT, { color: C.danger }]}>{sure ? 'Tap again to delete for good' : 'Delete post'}</Text></Pressable>
         </>) : (<>
@@ -347,7 +350,7 @@ export function Sparks({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', gap: 4 }}>{st.sparks.map((_, j) => <View key={j} style={s.progBg}><View style={[s.progFg, { width: `${j < i ? 100 : j === i ? Math.min(100, prog * 100) : 0}%` }]} /></View>)}</View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
           <Avatar name={c.name} hue={c.hue} size={36} />
-          <Text style={{ color: '#fff', fontWeight: '700' }}>{c.name}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{ago(sp.at)}</Text>
+          <Text style={{ color: '#fff', fontWeight: '700' }}>{c.name}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{ago(sp.at)}</Text>{(sp as any).boosted ? <BoostedTag label={(sp as any).boostLabel} /> : null}{sp.by === 'me' ? <Pressable onPress={() => navigation.navigate('BoostCreate', { targetKind: 'blink', targetId: sp.id, title: sp.text })} accessibilityRole="button" accessibilityLabel="Boost this Blink" hitSlop={8}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12, opacity: 0.9 }}>⚡ Boost</Text></Pressable> : null}
           {sp.close ? <Tag label="CLOSE CIRCLE" color={C.ink} bg="#2FB67C" /> : null}
           <View style={{ flex: 1 }} />{chainsOn && ((sp as any).chainId || (sp as any).chainOpen) && online() ? <Pressable onPress={() => navigation.navigate('BlinkChain', { id: (sp as any).chainId ?? sp.id })} style={s.chainPill} accessibilityRole="button" accessibilityLabel="Open Blink Chain"><Icon name="link" size={14} color={C.ink} /><Text style={{ fontWeight: '700', fontSize: 12, color: C.ink }}>Chain</Text></Pressable> : null}<IconBtn dark name="close" label="Close" size={38} onPress={() => navigation.goBack()} />
         </View>
