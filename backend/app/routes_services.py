@@ -42,9 +42,8 @@ def put_mine(items: list[ServiceIn], u: M.User = Depends(current_user), db: Sess
     if not _verified_provider(db, u): raise HTTPException(403, "Offering services needs a verified professional profile or organisation")
     if len(items) > 20: raise HTTPException(400, "Up to 20 services")
     out = [{**i.model_dump(), "id": i.id or "svc_" + secrets.token_hex(4)} for i in items]
-    r = db.get(M.KV, (NS, u.id))
-    if r: r.value = {"items": out}
-    else: db.add(M.KV(ns=NS, key=u.id, value={"items": out}))
+    from .kvutil import kv_put
+    kv_put(db, NS, u.id, {"items": out})   # race-safe
     audit(db, u.handle, "services.save", f"{len(out)} offerings"); db.commit()
     return mine(u, db)
 
