@@ -14,7 +14,7 @@
     "e2e": "node tests/e2e/run.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "start": "node server/index.mjs",
-    "test:server": "node --test tests/server/",
+    "test:server": "node --test tests/server/*.test.mjs",
     "og-image": "node scripts/og-image.mjs"
   },
   "dependencies": {
