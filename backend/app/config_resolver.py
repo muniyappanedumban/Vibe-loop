@@ -36,6 +36,7 @@ BASE = {
 }
 BASE["features"]["onboardingV2"] = True  # Onboarding v2 (own line so it never collides with the shared flags line)
 BASE["features"]["chatBubble"] = False  # V7-NAV: one way into Hush (the Glow⇄Hush switch); admins can turn the floating bubble back on
+BASE["features"]["autoCaptions"] = False  # #98: off until CPU on the staging box is measured
 from . import user_app as _UA  # User App Settings: limits/defaults/access defaults come from one schema
 
 for _k, _v in _UA.base_values().items(): BASE[_k] = {**BASE.get(_k, {}), **_v}
