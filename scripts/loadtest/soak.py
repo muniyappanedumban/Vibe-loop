@@ -20,8 +20,10 @@ def rss_mb(pid: int | None) -> float | None:
 
 async def main(a):
     async with httpx.AsyncClient(base_url=a.base, timeout=30, limits=httpx.Limits(max_connections=a.concurrency * 2)) as c:
-        r = await c.post("/auth/login", json={"email": a.user, "password": a.password}); r.raise_for_status()
-        tok = r.json()["token"]; H = {"Authorization": f"Bearer {tok}"}
+        if a.token: tok = a.token     # reuse one sign-in (password sign-in is rate-limited to 10 per window per IP)
+        else:
+            r = await c.post("/auth/login", json={"email": a.user, "password": a.password}); r.raise_for_status(); tok = r.json()["token"]
+        H = {"Authorization": f"Bearer {tok}"}
         end = time.perf_counter() + a.minutes * 60
         cur = {"lat": [], "n": 0, "err": 0}
         rows = []
@@ -76,5 +78,5 @@ if __name__ == "__main__":
     p.add_argument("--base", default="http://127.0.0.1:8000"); p.add_argument("--user", default="riya@vibeloop.app")
     p.add_argument("--password", default=os.environ.get("DEMO_PASSWORD", "Vibeloop2026"))
     p.add_argument("--minutes", type=int, default=30); p.add_argument("--concurrency", type=int, default=10)
-    p.add_argument("--pause", type=float, default=0.2); p.add_argument("--server-pid", type=int, default=None)
+    p.add_argument("--pause", type=float, default=0.2); p.add_argument("--token", default=os.environ.get("VL_TOKEN")); p.add_argument("--server-pid", type=int, default=None)
     asyncio.run(main(p.parse_args()))
