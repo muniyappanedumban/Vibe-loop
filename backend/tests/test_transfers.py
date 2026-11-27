@@ -54,3 +54,14 @@ def test_receipt_when_complete(client, riya):
     client.post(f"/uploads/{up}/complete", headers=riya)
     s = client.get(f"/transfers/{t['id']}", headers=riya).json()
     assert s["complete"] and s["receipt"]["files"][0]["sha256"] == hashlib.sha256(TXT).hexdigest()
+
+
+def test_parallel_uploads_cannot_overshoot_quota(client, riya, admin, monkeypatch):
+    """V2 release test 'file limits / quota race': 8 parallel 200 MB starts against a 1 GB quota → at most 5 succeed."""
+    import concurrent.futures as cf
+    client.put("/admin/config/base", headers=admin, json={"limits": {"storageQuotaGB": 1}})
+    monkeypatch.setattr(TL.shutil, "disk_usage", lambda p: type("D", (), {"free": 10**13})())
+    with cf.ThreadPoolExecutor(8) as ex:
+        codes = list(ex.map(lambda i: client.post("/uploads", headers=riya, json={"filename": f"p{i}.zip", "size": 200_000_000}).status_code, range(8)))
+    assert codes.count(200) == 5 and codes.count(413) == 3, codes
+    assert client.get("/me/transfer-limits", headers=riya).json()["reserved"] == 1_000_000_000
