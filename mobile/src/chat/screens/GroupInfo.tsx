@@ -44,6 +44,7 @@ export function GroupInfo({ navigation, route }: any) {
               {admin && r !== 'owner' && (owner || r !== 'admin') ? <CBtn small kind="coral" title="Remove" onPress={() => act(() => call('DELETE', `/conv/${id}/members/${m.id}`), 'Removed')} /> : null}
             </View>} />); })}
       </CCard>
+      {admin ? <AdmissionCodePanel cid={id} /> : null}
       {admin ? <CCard style={{ marginBottom: 10 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>Linked community</Text>
         <Text style={[ct.small, { marginBottom: 6 }]}>Linking shows the community from this group. Joining the community never adds anyone to this chat.</Text>
@@ -66,6 +67,40 @@ export function GroupInfo({ navigation, route }: any) {
           <CBtn small kind="coral" title="Wrap up now" onPress={() => act(() => call('POST', `/conv/${id}/close`), 'Group wrapped up')} />
         </View></CCard> : null}
       <CBtn kind="coral" title="Leave group" disabled={busy} onPress={() => act(async () => { await call('POST', `/conv/${id}/leave`); navigation.navigate('ChatMain'); }, 'You left the group')} />
+    </CScreen>{toast}</View>
+  );
+}
+
+/** Six-digit admission codes (HGV2-05 scope "group_admission"): admins make one to read out or text. */
+export function AdmissionCodePanel({ cid }: { cid: string }) {
+  const { toast, show } = useCToast(); const [code, setCode] = useState<{ code: string; expiresAt: number } | null>(null);
+  const make = () => call<any>('POST', '/codes', { scope: 'group_admission', targetId: cid, ttlMin: 1440, uses: 1 }).then(setCode).catch(e => show(e.message, true));
+  return (
+    <CCard style={{ marginBottom: 10 }}>
+      <Text style={[ct.h3, { marginBottom: 6 }]}>Admission code</Text>
+      <Text style={[ct.small, { marginBottom: 6 }]}>A one-time 6-digit code for one person, valid 24 hours. They open the join link and type the code.</Text>
+      {code ? <><Text style={{ fontSize: 30, fontWeight: '800', letterSpacing: 6, textAlign: 'center', marginVertical: 6 }} selectable>{code.code}</Text>
+        <Text style={ct.small} selectable>{`vibeloop://open/JoinCode?group=${cid}`}</Text></> : null}
+      <CBtn small title={code ? 'Make another' : 'Make a code'} onPress={make} />
+      {toast}
+    </CCard>
+  );
+}
+
+/** Enter a group admission code (link: vibeloop://open/JoinCode?group=<id>). */
+export function JoinCode({ navigation, route }: any) {
+  const { toast, show } = useCToast(); const [group, setGroup] = useState<string>(route?.params?.group ?? ''); const [code, setCode] = useState(''); const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try { const r = await call<any>('POST', '/codes/redeem', { scope: 'group_admission', targetId: group.trim(), code: code.trim() }); await chat.loadAll(); navigation.replace('ChatRoom', { id: r.grant.convId }); }
+    catch (e: any) { show(e.message, true); } finally { setBusy(false); }
+  };
+  return (
+    <View style={{ flex: 1 }}><CScreen>
+      <CHeader title="Join with a code" sub="Ask a group admin for a 6-digit code" />
+      {!route?.params?.group ? <CInput label="Group link or id" value={group} onChangeText={t => setGroup(t.replace(/.*group=/, ''))} autoCapitalize="none" /> : null}
+      <CInput label="6-digit code" value={code} onChangeText={t => setCode(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" />
+      <CBtn title={busy ? 'Checking…' : 'Join'} disabled={busy || code.length !== 6 || !group.trim()} onPress={go} />
     </CScreen>{toast}</View>
   );
 }
