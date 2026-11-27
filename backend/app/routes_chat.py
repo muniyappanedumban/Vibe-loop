@@ -399,6 +399,8 @@ def open_once(mid: str, u: M.User = Depends(current_user), db: Session = Depends
         from .realtime import feature
         if not feature(db, u, "snaps"): raise HTTPException(403, "Not enabled")
     if m.sender == u.id: raise HTTPException(400, "You sent this one")
+    # HGV2-D3: lock the row so two concurrent opens can't both see "not opened yet" and both get the content.
+    db.refresh(m, with_for_update=True)
     if m.deleted or u.id in (m.opened_by or []): raise HTTPException(409, "Already opened")
     m.opened_by = [*(m.opened_by or []), u.id]; db.commit()
     publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated")
