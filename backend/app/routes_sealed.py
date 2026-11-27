@@ -23,6 +23,11 @@ from .security import current_user, current_sid
 from .ratelimit import write_limit
 
 router = APIRouter(prefix="/e2ee")
+MX_SERVER = "vibeloop"   # Matrix-format ids the library requires: @<user id>:vibeloop (no Matrix server is involved)
+def mx(uid: str) -> str: return f"@{uid}:{MX_SERVER}"
+def un_mx(m: str) -> str | None:
+    if m.startswith("@") and m.endswith(f":{MX_SERVER}"): return m[1:-len(MX_SERVER) - 1]
+    return None
 MAX_OTK_PER_UPLOAD = 100
 MAX_TO_DEVICE_BYTES = 64_000
 
@@ -82,7 +87,7 @@ def upload(b: UploadIn, u: M.User = Depends(write_limit("ping")), sid: str | Non
     if len(b.one_time_keys) > MAX_OTK_PER_UPLOAD: raise HTTPException(400, f"At most {MAX_OTK_PER_UPLOAD} one-time keys per upload")
     d = db.get(SealedDevice, (u.id, dev))
     if b.device_keys is not None:
-        if b.device_keys.get("user_id") != u.id or b.device_keys.get("device_id") != dev: raise HTTPException(400, "device_keys must name this user and device")
+        if b.device_keys.get("user_id") != mx(u.id) or b.device_keys.get("device_id") != dev: raise HTTPException(400, "device_keys must name this user and device")
         if len(json.dumps(b.device_keys)) > 8000: raise HTTPException(400, "device_keys too large")
         if d and d.keys.get("keys") != b.device_keys.get("keys"): raise HTTPException(409, "This device already has different identity keys")
         if not d:
@@ -108,11 +113,12 @@ class QueryIn(BaseModel): device_keys: dict[str, list[str]] = Field(default_fact
 @router.post("/keys/query")
 def query(b: QueryIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); allowed = _peers(db, u); out: dict[str, dict] = {}
-    for uid, devs in list(b.device_keys.items())[:200]:
+    for m, devs in list(b.device_keys.items())[:200]:
+        uid = un_mx(m)
         if uid not in allowed: continue        # no key lookups of strangers
         q = select(SealedDevice).where(SealedDevice.user_id == uid)
         if devs: q = q.where(SealedDevice.device_id.in_(devs[:50]))
-        out[uid] = {d.device_id: d.keys for d in db.scalars(q)}
+        out[m] = {d.device_id: d.keys for d in db.scalars(q)}
     return {"device_keys": out, "failures": {}}
 
 class ClaimIn(BaseModel): one_time_keys: dict[str, dict[str, str]] = Field(default_factory=dict)
@@ -120,16 +126,17 @@ class ClaimIn(BaseModel): one_time_keys: dict[str, dict[str, str]] = Field(defau
 @router.post("/keys/claim")
 def claim(b: ClaimIn, u: M.User = Depends(write_limit("ping")), db: Session = Depends(get_db)):
     _on(db, u); allowed = _peers(db, u); out: dict[str, dict] = {}
-    for uid, devs in list(b.one_time_keys.items())[:50]:
+    for m, devs in list(b.one_time_keys.items())[:50]:
+        uid = un_mx(m)
         if uid not in allowed: continue
         for dev, alg in list(devs.items())[:20]:
             k = db.scalar(select(SealedOneTimeKey).where(SealedOneTimeKey.user_id == uid, SealedOneTimeKey.device_id == dev, SealedOneTimeKey.claimed == False,  # noqa: E712
                                                          SealedOneTimeKey.key_id.like(f"{alg}:%")).order_by(SealedOneTimeKey.id).limit(1).with_for_update(skip_locked=True))
-            if k: k.claimed = True; out.setdefault(uid, {})[dev] = {k.key_id: k.key}; continue
+            if k: k.claimed = True; out.setdefault(m, {})[dev] = {k.key_id: k.key}; continue
             d = db.get(SealedDevice, (uid, dev))          # none left: the fallback key (reusable by design)
             if d and d.fallback:
                 kid, key = next(iter(d.fallback.items()))
-                if kid.startswith(f"{alg}:"): out.setdefault(uid, {})[dev] = {kid: key if isinstance(key, dict) else {"key": key}}
+                if kid.startswith(f"{alg}:"): out.setdefault(m, {})[dev] = {kid: key if isinstance(key, dict) else {"key": key}}
     db.commit(); return {"one_time_keys": out, "failures": {}}
 
 class ToDeviceIn(BaseModel): messages: dict[str, dict[str, dict]]
@@ -140,13 +147,14 @@ def send_to_device(evtype: str, txn: str, b: ToDeviceIn, u: M.User = Depends(wri
     if len(evtype) > 80 or len(txn) > 100: raise HTTPException(400, "Bad event type or transaction id")
     if len(json.dumps(b.messages)) > MAX_TO_DEVICE_BYTES: raise HTTPException(413, "Too much in one request")
     n = 0
-    for uid, devs in b.messages.items():
+    for m, devs in b.messages.items():
+        uid = un_mx(m)
         if uid not in allowed: continue
         targets = list(devs.items())
         if "*" in devs: targets = [(d, devs["*"]) for d in db.scalars(select(SealedDevice.device_id).where(SealedDevice.user_id == uid))]
         for d, content in targets[:50]:
             try:
-                with db.begin_nested(): db.add(SealedToDevice(user_id=uid, device_id=d, sender=u.id, type=evtype, content={**content, "_sender_device": dev}, txn=f"{dev}:{txn}")); db.flush(); n += 1
+                with db.begin_nested(): db.add(SealedToDevice(user_id=uid, device_id=d, sender=u.id, type=evtype, content=content, txn=f"{dev}:{txn}")); db.flush(); n += 1
             except IntegrityError: pass       # same transaction id resent: already queued
     db.commit(); return {"queued": n}
 
@@ -161,8 +169,8 @@ def sync(since: int = Query(0, ge=0), u: M.User = Depends(current_user), sid: st
     changed = sorted(set(db.scalars(select(SealedDeviceChange.user_id).where(SealedDeviceChange.user_id.in_(peers), SealedDeviceChange.id > (since or 0)))))
     db.commit()
     return {"next": rows[-1].id if rows else since,
-            "to_device": [{"type": r.type, "sender": r.sender, "content": r.content} for r in rows],
-            "device_lists": {"changed": changed}, "one_time_key_counts": _counts(db, u.id, dev)}
+            "to_device": [{"type": r.type, "sender": mx(r.sender), "content": r.content} for r in rows],
+            "device_lists": {"changed": [mx(x) for x in changed]}, "one_time_key_counts": _counts(db, u.id, dev)}
 
 def forget_device(db: Session, uid: str, dev: str):
     """Called when a session is revoked: its keys disappear and peers see the device list change."""

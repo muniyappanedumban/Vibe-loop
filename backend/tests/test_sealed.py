@@ -15,7 +15,7 @@ def dev_id(h):
     import jwt; return jwt.decode(h["Authorization"][7:], options={"verify_signature": False})["sid"]
 
 def keys(uid, dev, tag):
-    return {"user_id": uid, "device_id": dev, "algorithms": ["m.olm.v1.curve25519-aes-sha2"], "keys": {f"curve25519:{dev}": f"C{tag}", f"ed25519:{dev}": f"E{tag}"}, "signatures": {}}
+    return {"user_id": f"@{uid}:vibeloop", "device_id": dev, "algorithms": ["m.olm.v1.curve25519-aes-sha2"], "keys": {f"curve25519:{dev}": f"C{tag}", f"ed25519:{dev}": f"E{tag}"}, "signatures": {}}
 
 def test_switch_off(client, riya):
     assert client.post("/e2ee/keys/upload", json={}, headers=riya).status_code == 403
@@ -32,19 +32,19 @@ def test_directory_flow(client, admin):
     assert up["one_time_key_counts"] == {"signed_curve25519": 2}
     assert client.post("/e2ee/keys/upload", json={"device_keys": keys("usr_riya", da, 9)}, headers=a).status_code == 409                 # identity keys can't change
     client.post("/e2ee/keys/upload", json={"device_keys": keys("usr_admin", db_, 2)}, headers=b)
-    q = client.post("/e2ee/keys/query", json={"device_keys": {"usr_riya": [], "usr_stranger": []}}, headers=b).json()
-    assert list(q["device_keys"]["usr_riya"]) == [da] and "usr_stranger" not in q["device_keys"]
-    got = [client.post("/e2ee/keys/claim", json={"one_time_keys": {"usr_riya": {da: "signed_curve25519"}}}, headers=b).json()["one_time_keys"]["usr_riya"][da] for _ in range(3)]
+    q = client.post("/e2ee/keys/query", json={"device_keys": {"@usr_riya:vibeloop": [], "@usr_stranger:vibeloop": []}}, headers=b).json()
+    assert list(q["device_keys"]["@usr_riya:vibeloop"]) == [da] and "@usr_stranger:vibeloop" not in q["device_keys"]
+    got = [client.post("/e2ee/keys/claim", json={"one_time_keys": {"@usr_riya:vibeloop": {da: "signed_curve25519"}}}, headers=b).json()["one_time_keys"]["@usr_riya:vibeloop"][da] for _ in range(3)]
     assert [list(g)[0] for g in got] == ["signed_curve25519:1", "signed_curve25519:2", "signed_curve25519:F"]   # one-time keys used once, then the fallback
-    msg = {"messages": {"usr_riya": {da: {"algorithm": "m.olm.v1.curve25519-aes-sha2", "ciphertext": {"Ca": {"type": 0, "body": "opaque"}}}}}}
+    msg = {"messages": {"@usr_riya:vibeloop": {da: {"algorithm": "m.olm.v1.curve25519-aes-sha2", "ciphertext": {"Ca": {"type": 0, "body": "opaque"}}}}}}
     assert client.put("/e2ee/sendToDevice/m.room.encrypted/t1", json=msg, headers=b).json()["queued"] == 1
     assert client.put("/e2ee/sendToDevice/m.room.encrypted/t1", json=msg, headers=b).json()["queued"] == 0     # same txn: not duplicated
     s = client.get("/e2ee/sync", headers=a).json()
-    assert len(s["to_device"]) == 1 and s["to_device"][0]["sender"] == "usr_admin" and s["to_device"][0]["content"]["ciphertext"]["Ca"]["body"] == "opaque"
+    assert len(s["to_device"]) == 1 and s["to_device"][0]["sender"] == "@usr_admin:vibeloop" and s["to_device"][0]["content"]["ciphertext"]["Ca"]["body"] == "opaque"
     assert client.get(f"/e2ee/sync?since={s['next']}", headers=a).json()["to_device"] == []                  # acknowledged and deleted
-    assert "usr_admin" in client.get("/e2ee/sync", headers=a).json()["device_lists"]["changed"]
+    assert "@usr_admin:vibeloop" in client.get("/e2ee/sync", headers=a).json()["device_lists"]["changed"]
     assert client.delete(f"/me/sessions/{da}", headers=b).status_code == 404                                  # not admin's session
     other = login(client, "riya@vibeloop.app")
     assert client.delete(f"/me/sessions/{da}", headers=other).status_code == 200                              # revoke riya's first device
-    q2 = client.post("/e2ee/keys/query", json={"device_keys": {"usr_riya": []}}, headers=b).json()
-    assert da not in q2["device_keys"].get("usr_riya", {})
+    q2 = client.post("/e2ee/keys/query", json={"device_keys": {"@usr_riya:vibeloop": []}}, headers=b).json()
+    assert da not in q2["device_keys"].get("@usr_riya:vibeloop", {})
