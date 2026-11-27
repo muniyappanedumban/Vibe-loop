@@ -81,6 +81,7 @@ export function GetStarted({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Get started" sub={steps.length > 1 ? `Step ${steps.indexOf(step) + 1} of ${steps.length}` : 'Quick setup'} />
+      <StepArt step={step} />
       {err ? <LoadError msg={err} onRetry={load} /> : !ob ? <SkeletonCard media={false} /> : step === 'vibeQuiz' ? (vibe ? (<>
         <Text style={[T.h3, { marginBottom: 6 }]}>You're {vibe.title}</Text>
         <Text style={[T.small, { marginBottom: S.md }]}>{vibe.blurb}</Text>
@@ -136,4 +137,13 @@ export function GetStarted({ navigation }: any) {
       <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>Your interests are only used to rank your Stream and for privacy-safe ad topics. You can change them in Ad preferences.</Text>
     </Screen>{toast}</View>
   );
+}
+
+// EM-04-028: admin-chosen illustration per step (GET /onboarding/art); nothing shows when none is set.
+function StepArt({ step }: { step: string }) {
+  const [art, setArt] = useState<Record<string, { url: string; alt: string }>>({});
+  useEffect(() => { call<any>('GET', '/onboarding/art').then(setArt).catch(() => {}); }, []);
+  const a = art[step]; if (!a) return null;
+  const { Image } = require('react-native'); const uri = a.url.startsWith('/media/') ? useSession.getState().apiUrl + a.url : a.url;
+  return <Image source={{ uri }} accessibilityLabel={a.alt} accessible style={{ width: '100%', height: 180, borderRadius: 18, marginBottom: 12 }} resizeMode="contain" />;
 }
