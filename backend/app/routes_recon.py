@@ -46,8 +46,8 @@ def create_refund(b: RefundIn, a: M.User = Depends(FIN), db: Session = Depends(g
     amount = b.amount or remaining
     if remaining <= 0: raise HTTPException(409, "Order is already fully refunded or has refunds pending")
     if amount > remaining: raise HTTPException(400, f"Refund exceeds refundable amount ({remaining})")
-    from . import makerchecker as MC
-    if (g := MC.gate(db, a, "refund", "refund.create", {**b.model_dump(), "amount": amount}, amount, f"refund {amount} on order {o.id} — {b.reason}")): return g
+    from . import makerchecker as MC  # threshold is on the order's total refunded incl. this one, so splitting a refund doesn't dodge it
+    if (g := MC.gate(db, a, "refund", "refund.create", {**b.model_dump(), "amount": amount}, o.amount - remaining + amount, f"refund {amount} on order {o.id} — {b.reason}")): return g
     r = R.Refund(order_id=o.id, amount=amount, reason=b.reason.strip(), requested_by=a.handle)
     db.add(r); db.flush()
     audit(db, a.handle, "refund.request", f"{r.id} order {o.id} amount {amount}"); db.commit()
