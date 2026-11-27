@@ -36,3 +36,8 @@ Object.assign(ADDON_SCREENS, { GroupInfo });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+
+// Brand enquiry forms (EM-13-112)
+import { WorkWithMe, BrandEnquiries } from '../BrandEnquiry';
+Object.assign(ADDON_SCREENS, { WorkWithMe, BrandEnquiries });
+ADDON_ENTRIES.push({ route: 'BrandEnquiries', title: 'Brand enquiries', sub: '“Work with me” requests from brands', icon: 'send', module: 'glow', flag: 'glow.brandEnquiries' });
