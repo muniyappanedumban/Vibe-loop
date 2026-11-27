@@ -19,7 +19,8 @@ Notices file: [THIRD_PARTY_NOTICES](../../THIRD_PARTY_NOTICES), regenerated with
 |---|---|
 | APPROVED | 609 |
 | APPROVED with attribution | 1 |
-| OWNER_REVIEW | 8 |
+| OWNER_REVIEW | 7 |
+| FIXED (since the scan) | 1 (Redis → Valkey, #178) |
 
 ## Needs owner review
 
