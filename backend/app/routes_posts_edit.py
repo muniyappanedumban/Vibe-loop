@@ -58,5 +58,7 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
         n = len(p.media or []) or 1
         if len(b.photos) > n: raise HTTPException(400, "More edits than photos")
         cv = dict(p.canvas or {}); cv.update(_darkroom(db, u, CanvasIn(photos=b.photos), cv)); p.canvas = cv or None
+    from .routes_media import set_paid  # members-only media is paid content; anything else is not
+    set_paid(db, [p.media_url, *[x.get("url") for x in (p.media or [])]], p.audience == "members", f"post {p.id}")
     audit(db, u.handle, "post.edit", p.id); db.commit()
     return post_json(db, p, u)

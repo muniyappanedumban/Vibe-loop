@@ -15,6 +15,16 @@ def me_id(uid: str, me: M.User) -> str: return "me" if uid == me.id else uid
 
 POST_COMMENTS_INLINE = 50  # comments embedded per post; the full list is paged via GET /posts/{id}/comments
 
+def _paid_url(p, url):
+    """Members-only posts are paid content: their media goes out as expiring signed links (raw URLs are refused)."""
+    if p.audience != "members" or not url: return url
+    from .routes_media import signed_url
+    return signed_url(url)
+
+def _media_list(p) -> list:
+    m = p.media or ([{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else [])
+    return m if p.audience != "members" else [{**x, "url": _paid_url(p, x.get("url"))} for x in m]
+
 def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> dict:
     """pre = output of preload_posts() for batch serialization (feed/bootstrap); None → per-post queries."""
     if pre is None: pre = preload_posts(db, [p])
@@ -25,8 +35,8 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
             "bg": p.bg, "slides": p.slides, "at": p.at, "shares": p.shares, "views": p.views, "mine": p.author_id == me.id,
             "reactions": {**{k: counts.get(k, 0) for k in ["heart", "fire", "laugh", "touch", "clap", "boom"]}, **{k: n for k, n in counts.items() if k.startswith("m") and n >= 1}},
             "comments": [{"by": me_id(c.by, me), "text": c.text, **({"mediaUrl": c.media_url} if c.media_url else {}), **({"moji": c.moji} if c.moji is not None else {})} for c in cms],  # Rich Replies show in previews
-            "mediaUrl": p.media_url, "lens": p.lens, "lat": p.lat, "lng": p.lng, "tags": p.tags or [], "collab": p.collab, "sound": p.sound, "audience": p.audience,
-            "mediaKind": p.media_kind, "edit": p.edit, "canvas": p.canvas, "media": p.media or ([{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else []),
+            "mediaUrl": _paid_url(p, p.media_url), "lens": p.lens, "lat": p.lat, "lng": p.lng, "tags": p.tags or [], "collab": p.collab, "sound": p.sound, "audience": p.audience,
+            "mediaKind": p.media_kind, "edit": p.edit, "canvas": p.canvas, "media": _media_list(p),
             "publishAt": p.publish_at, "scheduled": p.publish_at is not None, "pinned": bool(p.pinned_at), "commentCount": pre["ccount"].get(p.id, 0),
             "poll": ({"q": p.poll["q"], "options": [{"text": o["text"], "votes": o["votes"]} for o in p.poll["options"]], "myVote": (p.poll.get("voters") or {}).get(me.id)} if p.poll else None)}
 
