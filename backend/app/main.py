@@ -218,6 +218,10 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     # Privacy: close-friends Blinks only for the author's close friends; private accounts' Blinks only for followers.
     _close = set(db.scalars(select(M.Friend.user_id).where(M.Friend.friend_id == u.id, M.Friend.close == True, M.Friend.user_id.in_({s.author_id for s in sparks if s.close} or {""}))))  # noqa: E712
     sparks = [s for s in sparks if s.author_id == u.id or (s.author_id not in hid and (not s.close or s.author_id in _close))]
+    from .content_prefs import active as _prefs, muted_author as _muted  # FSI-3: Blinks muted (stories/all) or hidden stay out
+    _cp = _prefs(db, u, "glow"); _hid = _cp["hide"].get("story", set()) | _cp["ni"].get("story", set())
+    posts = [p for p in posts if not __import__("app.content_prefs", fromlist=["post_blocked"]).post_blocked(_cp, p)]
+    sparks = [s for s in sparks if s.author_id == u.id or (s.id not in _hid and not _muted(_cp, s.author_id, "stories"))]
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
@@ -744,6 +748,7 @@ from . import routes_recovery; app.include_router(routes_recovery.router)  # ema
 from . import routes_channels; app.include_router(routes_channels.router)  # Hush broadcast channels (features.broadcastChannels)
 from . import routes_shoptags; app.include_router(routes_shoptags.router)  # shopping tags on Drops (features.shoppingTags)
 from . import routes_device_login; app.include_router(routes_device_login.router)  # sign in with a code / approval from a signed-in device
+from . import routes_account_mode; app.include_router(routes_account_mode.router)  # HGV2-02 general/professional/organisation + Hush/Glow + work switch
 from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped QR invite tokens (features.qrTokens)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
 from . import routes_leadforms; app.include_router(routes_leadforms.router)  # HGV2-13 lead forms (features.leadForms)
