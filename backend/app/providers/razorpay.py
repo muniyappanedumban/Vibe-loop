@@ -1,5 +1,5 @@
 """Razorpay Payment Links API. Test vs live is decided by the key (rzp_test_… / rzp_live_…); the base URL is the same."""
-import httpx
+from ..resilience import http as httpx  # EM-21-032 circuit breaker per provider host
 from .common import TIMEOUT, ProviderError, hmac_hex, same, err_text
 
 BASE = "https://api.razorpay.com/v1"

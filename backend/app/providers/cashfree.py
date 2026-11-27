@@ -1,5 +1,5 @@
 """Cashfree PG Payment Links API (sandbox.cashfree.com in test mode, api.cashfree.com in live)."""
-import httpx
+from ..resilience import http as httpx  # EM-21-032 circuit breaker per provider host
 from .common import TIMEOUT, ProviderError, hmac_b64, same, err_text
 
 API_VERSION = "2023-08-01"
