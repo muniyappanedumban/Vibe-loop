@@ -61,6 +61,27 @@ def access_gate(headers: dict):
     finally: db.close()
     return None
 
+def _gates(headers: dict, path: str, raw_path: str):
+    """Maintenance/min-version, kill switches and per-region module/screen switches. Sync (DB); returns a block or None."""
+    if not _match(path, ACCESS_EXEMPT):
+        if blocked := access_gate(headers): return blocked
+    if k := kill_for(raw_path):
+        db = SessionLocal()
+        try: flag = db.scalar(select(M.KV).where(M.KV.ns == "kill", M.KV.key == k))
+        finally: db.close()
+        if flag and (flag.value or {}).get("on"):
+            return 503, f"{k.capitalize()} is paused by the platform (kill switch)", []
+    if area := config_area(raw_path):
+        from .routes_config import optional_user
+        from .config_resolver import resolve
+        db = SessionLocal()
+        try: cfg = resolve(db, optional_user(db, headers.get(b"authorization", b"").decode("latin-1")))
+        finally: db.close()
+        kind, key = area
+        if kind == "module" and not cfg["modules"].get(key, True): return 503, f"{key.capitalize()} is turned off in your region", []
+        if kind == "screen" and (not cfg["screens"].get(key[0], True) or not cfg["features"].get(key[1], True)): return 403, "This is turned off in your region", []
+    return None
+
 class SecurityMiddleware:
     def __init__(self, app): self.app = app
 
@@ -92,28 +113,14 @@ class SecurityMiddleware:
                 if not done: done = True; return {"type": "http.request", "body": body, "more_body": False}
                 return await orig_receive()  # block until the real disconnect (streaming responses listen for it)
 
-        if scope.get("method") != "OPTIONS" and not _match(path, ACCESS_EXEMPT):
-            if blocked := access_gate(headers): return await _send_json(send, *blocked)
-
-        if scope.get("method") != "OPTIONS" and (k := kill_for(scope["path"])):
-            db = SessionLocal()
-            try: flag = db.scalar(select(M.KV).where(M.KV.ns == "kill", M.KV.key == k))
-            finally: db.close()
-            if flag and (flag.value or {}).get("on"):
-                return await _send_json(send, 503, f"{k.capitalize()} is paused by the platform (kill switch)")
-
-        if scope.get("method") != "OPTIONS" and (area := config_area(scope["path"])):
-            from .routes_config import optional_user
-            from .config_resolver import resolve
-            db = SessionLocal()
-            try:
-                cfg = resolve(db, optional_user(db, headers.get(b"authorization", b"").decode("latin-1")))
-            finally: db.close()
-            kind, key = area
-            if kind == "module" and not cfg["modules"].get(key, True):
-                return await _send_json(send, 503, f"{key.capitalize()} is turned off in your region")
-            if kind == "screen" and (not cfg["screens"].get(key[0], True) or not cfg["features"].get(key[1], True)):
-                return await _send_json(send, 403, "This is turned off in your region")
+        if scope.get("method") != "OPTIONS":
+            # The gates below query the DB with a blocking driver: run them in the thread pool, never on the event loop
+            # (LOAD-1: on the loop they serialised every request in the worker). Pool exhausted → shed with 503.
+            import anyio
+            from sqlalchemy.exc import TimeoutError as _PoolTimeout
+            try: blocked = await anyio.to_thread.run_sync(_gates, headers, path, scope["path"])
+            except _PoolTimeout: blocked = (503, "Busy right now — please try again in a moment", [(b"retry-after", b"2")])
+            if blocked: return await _send_json(send, *blocked)
 
         async def send_wrapped(msg):
             if msg["type"] == "http.response.start":
@@ -165,7 +172,11 @@ class RequestContextMiddleware:
         rid = headers.get(b"x-request-id", b"").decode("latin-1")
         if not RID_RE.match(rid): rid = uuid.uuid4().hex[:16]
         t0 = time.perf_counter(); status = {"code": 500}
-        viewer = touch_presence(headers.get(b"authorization", b"").decode("latin-1")) if scope.get("method") != "OPTIONS" else None
+        authz = headers.get(b"authorization", b"").decode("latin-1")
+        viewer = None
+        if scope.get("method") != "OPTIONS" and authz:   # DB work: in the thread pool, not on the event loop (LOAD-1)
+            import anyio
+            viewer = await anyio.to_thread.run_sync(touch_presence, authz)
         tv, tm = VIEWER.set(viewer), MODULE.set(module_for(scope["path"]))
         async def send_wrapped(msg):
             if msg["type"] == "http.response.start":

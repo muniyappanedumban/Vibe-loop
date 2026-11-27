@@ -4,7 +4,7 @@ GET /admin/vitals (ops.read) → measured now, on the API process that answers:
   api      version, process uptime, realtime sockets on this process + users online across processes (Redis presence)
   db       round-trip ms, size, connections, Alembic revision
   redis    round-trip ms, memory, keys, or "not configured" / error
-  media    disk total/used/free for MEDIA_DIR
+  media    disk total/used/free for MEDIA_DIR + storage backend (local | s3 bucket reachable)
   backups  newest pg_dump in /backups (staging mounts the backup volume read-only), age, count, or "not mounted"
   work     real backlogs by status: reports, appeals, privacy requests, incidents, spam flags, payouts
   push     last 24 h push sends by status (sent/failed/skipped) and the failure rate
@@ -69,11 +69,17 @@ def _realtime() -> dict:
 
 
 def _disk() -> dict:
+    from . import storage
     d = os.environ.get("MEDIA_DIR") or "."
     try:
-        u = shutil.disk_usage(d); return {"ok": True, "path": d, "totalBytes": u.total, "usedBytes": u.used, "freeBytes": u.free}
+        u = shutil.disk_usage(d); out = {"ok": True, "path": d, "totalBytes": u.total, "usedBytes": u.used, "freeBytes": u.free}
     except OSError as e:
-        return {"ok": False, "path": d, "error": type(e).__name__}
+        out = {"ok": False, "path": d, "error": type(e).__name__}
+    st = dict(storage.status())   # s3 mode: is the bucket answering, is the background upload keeping up
+    good, why = storage.healthy(st); st["healthy"], st["detail"] = good, why
+    out["storage"] = st
+    if not good: out["ok"] = False
+    return out
 
 
 def _backups() -> dict:

@@ -32,8 +32,14 @@ def path_of(url: str) -> str | None:
     name = (url or "").split("/")[-1]
     p = os.path.join(media_dir(), name)
     if "/" in name or not name: return None
+    if os.path.isfile(p): return p
     from . import storage
-    return p if storage.ensure_local(p, name) else None   # s3 mode: fetch into the local cache for ffmpeg
+    return storage.fetch_temp(name)   # s3 mode: a private temp copy for this job — pair every path_of() with release()
+
+def release(path: str | None):
+    """Drop a path_of() temp copy (s3 mode). Never removes a real MEDIA_DIR file."""
+    from . import storage
+    storage.release_temp(path)
 
 def enabled(db: Session, u: M.User | None) -> bool:
     from .realtime import feature
@@ -100,8 +106,6 @@ def _new_media(db: Session, owner: str, path: str, kind: str, mime: str, ext: st
         dur = probe_duration(dest)
     mf = M.MediaFile(id=mid, owner_id=owner, mime=mime, size=os.path.getsize(dest), kind=kind, public=True, duration_sec=dur,
                      scan_status=(src.scan_status if src else "clean"), name=None)
-    from . import storage
-    storage.commit(dest, f"{mid}.{ext}", mime)   # s3 mode: render output written through
     db.add(mf); return mf, f"/media/{mid}.{ext}"
 
 def process(db: Session, job_row: M.KV) -> str:
@@ -128,6 +132,8 @@ def process(db: Session, job_row: M.KV) -> str:
         job["attempts"] = int(job.get("attempts", 0)) + 1
         log.warning("render failed for %s (attempt %s): %s", p.id, job["attempts"], e)
         return finish("failed" if job["attempts"] >= MAX_ATTEMPTS else "queued", str(e)[:300])
+    finally:
+        release(src_path)   # s3 mode: drop the temp copy of the source
     vid_mf, vid_url = _new_media(db, p.author_id, tmp_vid, "video", "video/mp4", "mp4", src_mf)
     _, poster_url = _new_media(db, p.author_id, tmp_jpg, "image", "image/jpeg", "jpg", src_mf)
     p.media_url, p.media_kind = vid_url, "video"
@@ -136,7 +142,11 @@ def process(db: Session, job_row: M.KV) -> str:
     p.media = media
     # The edit is now baked into the file: playback must not trim or speed it up again; captions keep their (shifted) timings.
     p.edit = {"trimStart": 0, "trimEnd": 0, "speed": 1, "captions": shift_captions(edit), "rendered": True, "source": job["src"], "poster": poster_url}
-    return finish("done", None, out=vid_url, poster=poster_url, durationSec=vid_mf.duration_sec)
+    status = finish("done", None, out=vid_url, poster=poster_url, durationSec=vid_mf.duration_sec)
+    from . import storage
+    for url_, mime in ((vid_url, "video/mp4"), (poster_url, "image/jpeg")):   # s3 mode: rows are committed, now the bucket
+        name = url_.split("/")[-1]; storage.commit(os.path.join(media_dir(), name), name, mime)
+    return status
 
 def take_job(db: Session) -> M.KV | None:
     q = select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "queued").order_by(M.KV.key).limit(1).with_for_update(skip_locked=True)

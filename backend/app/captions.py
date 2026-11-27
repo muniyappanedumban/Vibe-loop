@@ -120,6 +120,8 @@ def process(db: Session, row: M.KV) -> str:
         for f in (wav, base + ".json"):
             try: os.remove(f)
             except FileNotFoundError: pass
+        from .render import release
+        release(src)   # s3 mode: drop the temp copy of the source
     if not caps: return finish("done", "No speech found")
     manual = [c for c in ((p.edit or {}).get("captions") or []) if not c.get("auto")]  # keep anything the creator typed
     p.edit = {**(p.edit or {}), "captions": sorted(manual + caps, key=lambda c: c.get("at", 0))[:MAX_SEGMENTS]}

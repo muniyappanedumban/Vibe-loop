@@ -6,14 +6,14 @@ import { analyticsAvailable, getConsent, setConsent, type Consent } from '../lib
 
 export const LEGAL_UPDATED = '26 November 2026';
 
-function LegalShell({ title, crumb, intro, children }: { title: string; crumb: string; intro: string; children: React.ReactNode }) {
+function LegalShell({ title, crumb, intro, updated = LEGAL_UPDATED, children }: { title: string; crumb: string; intro: string; updated?: string; children: React.ReactNode }) {
   return (
     <>
       <Crumbs trail={[{ label: crumb }]} />
       <section className="container page-hero" style={{ paddingBottom: 'var(--section-y)' }}>
         <span className="eyebrow">Legal</span>
         <h1>{title}</h1>
-        <p className="caption" style={{ marginTop: 'var(--s-3)' }}>Last updated: {LEGAL_UPDATED}</p>
+        <p className="caption" style={{ marginTop: 'var(--s-3)' }}>Last updated: {updated}</p>
         <p className="lead">{intro}</p>
         <div className="prose" style={{ marginTop: 'var(--s-6)' }}>{children}</div>
       </section>
@@ -35,7 +35,7 @@ function GrievanceBlock() {
 function ContactBlock() {
   return (
     <address style={{ fontStyle: 'normal' }}>
-      {COMPANY.name}<br />
+      {COMPANY.legalName}<br />
       Email: <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>
     </address>
   );
@@ -156,7 +156,7 @@ export function Terms() {
       <p>If content shows you in a state of nudity or a sexual act, or impersonates you, report it to us and we will act on it within 24 hours.</p>
 
       <h2>6. Paid features</h2>
-      <p>If VibeLoop offers paid features, prices and terms will be shown before you pay. Payments are processed by our payment providers; we do not store card details.</p>
+      <p>If VibeLoop offers paid features, prices and terms will be shown before you pay. Payments are processed by our payment providers; we do not store card details. Cancellations and refunds are covered by the <Link to="/refund">refund and cancellation policy</Link>; paid features are digital and nothing is shipped (see <Link to="/shipping">delivery</Link>).</p>
 
       <h2>7. Advertising</h2>
       <p>VibeLoop may show clearly labelled ads. Ads are never placed inside Hush conversations or calls or in Vault, and are never targeted at people under 18 or based on sensitive traits.</p>
@@ -211,6 +211,99 @@ export function Cookies() {
       )}
       <h2>The VibeLoop app</h2>
       <p>How the app handles your data is described in our <Link to="/privacy">privacy policy</Link>.</p>
+      <h2>Contact</h2>
+      <ContactBlock />
+    </LegalShell>
+  );
+}
+
+/** Money pages, added 27 November 2026 because payment gateways check for them on the merchant's website.
+ *  They describe how the product works today: every payment is a one-off payment link (no mandates, so nothing renews
+ *  by itself), a plan or membership runs to the end of its paid period, finance staff send refunds through the payment
+ *  provider, and advertising refunds are credited to the ad wallet. Everything sold is digital.
+ *  The review time, the "when we refund" list and the ad-wallet balance wording are the owner's commitments:
+ *  change them here if the policy changes, and bump MONEY_UPDATED. */
+export const MONEY_UPDATED = '27 November 2026';
+
+export function Refunds() {
+  const mail = `mailto:${COMPANY.email}?subject=${encodeURIComponent('Refund request: VibeLoop')}`;
+  return (
+    <LegalShell title="Refund and cancellation policy" crumb="Refunds" updated={MONEY_UPDATED} intro={`This page explains how paid VibeLoop features are cancelled and when you get money back. VibeLoop is provided by ${COMPANY.legalName} ("Dendo", "we", "us").`}>
+      <h2>1. What you can pay for</h2>
+      <p>Most of VibeLoop is free. Paid features are optional, and every one of them is digital. Depending on what is available to your account, you can pay for:</p>
+      <ul>
+        <li>a VibeLoop plan, for a week, a month or a year;</li>
+        <li>a creator membership, for 30 days;</li>
+        <li>tips and gifts for creators;</li>
+        <li>digital items from a creator's store;</li>
+        <li>advertising: money a business account adds to its ad wallet and spends on campaigns and Spark Boosts.</li>
+      </ul>
+      <p>The price is shown before you pay. Prices are in Indian rupees (₹).</p>
+
+      <h2>2. No automatic payments</h2>
+      <p>VibeLoop does not take automatic payments. Every payment is a one-time payment that you approve yourself. A plan or a membership covers one period and continues only if you choose to pay for the next period. If you do nothing, it ends when the period ends and you are not charged again.</p>
+
+      <h2>3. Cancelling</h2>
+      <ul>
+        <li><strong>Plans and memberships:</strong> you can stop at any time by not paying for the next period. You keep access until the end of the period you have paid for.</li>
+        <li><strong>Advertising:</strong> a business account can pause or cancel a campaign, or stop a Spark Boost, at any time. Only what was delivered before it stopped is taken from the ad wallet. The rest stays in the wallet.</li>
+        <li><strong>Tips and gifts:</strong> these go to the creator when your payment is confirmed, so they cannot be cancelled afterwards.</li>
+        <li><strong>Store items:</strong> a digital item is yours when your payment is confirmed, so the order cannot be cancelled afterwards.</li>
+      </ul>
+
+      <h2>4. When we refund</h2>
+      <ul>
+        <li><strong>You were charged twice for the same thing.</strong> We refund the extra payment in full.</li>
+        <li><strong>You paid and did not get what you paid for</strong> because of a fault on our side. We either deliver it or refund you in full.</li>
+        <li><strong>A store item is faulty or is not what its description said.</strong> Tell us within 7 days of paying.</li>
+        <li><strong>Advertising was charged by mistake,</strong> for example because of a delivery fault. We credit the amount back to the ad wallet.</li>
+        <li><strong>Any other case</strong> where Indian law gives you the right to a refund.</li>
+      </ul>
+      <p>If money left your bank account but the payment did not go through, your bank normally returns it by itself within 5 to 7 working days. If it does not come back, write to us and we will follow it up with our payment provider.</p>
+      <p>If a payment was made from your account without your permission, tell us and your bank at once. We will investigate it with our payment provider.</p>
+
+      <h2>5. When we do not refund</h2>
+      <ul>
+        <li>The part of a plan or membership period that has already started. You keep access until it ends.</li>
+        <li>Tips and gifts that have reached a creator.</li>
+        <li>Store items that were delivered as described.</li>
+        <li>Advertising that has already been delivered.</li>
+        <li>Paid features on an account we removed for breaking the <Link to="/terms">terms of service</Link>, as far as the law allows.</li>
+      </ul>
+
+      <h2>6. How to ask for a refund</h2>
+      <p>Email <a href={mail}>{COMPANY.email}</a>, or raise a support ticket in the app. Tell us your @ID, the date and amount of the payment, and the payment reference shown by your bank or UPI app.</p>
+      <p>We review each request and tell you the result, normally within 7 working days.</p>
+
+      <h2>7. How refunds are paid</h2>
+      <p>Approved refunds are sent back through our payment provider to the payment method you used, for example UPI, card or net banking. After we send a refund, banks usually take 5 to 7 working days to show it. We do not pay refunds in cash or to a different account.</p>
+      <p>Advertising works differently. A refund for a campaign is credited to the business account's ad wallet, where it can be used for other campaigns. If you stop advertising and want unused wallet balance returned to the payment method you used, email us and we will review the request.</p>
+
+      <h2>8. Changes to this policy</h2>
+      <p>If we make important changes, we will show them in the app or on this page before they take effect. The policy that applied when you paid covers that payment.</p>
+
+      <h2>9. Contact</h2>
+      <ContactBlock />
+      <p>If you are not satisfied with our reply, you can write to our Grievance Officer:</p>
+      <GrievanceBlock />
+    </LegalShell>
+  );
+}
+
+export function Delivery() {
+  return (
+    <LegalShell title="Shipping and delivery" crumb="Delivery" updated={MONEY_UPDATED} intro={`Everything sold on VibeLoop is digital. ${COMPANY.legalName} does not ship physical goods for VibeLoop, so there are no shipping charges, no delivery addresses and no courier.`}>
+      <h2>How paid features are delivered</h2>
+      <ul>
+        <li>Plans, memberships and store items are added to your VibeLoop account when our payment provider confirms your payment. This normally takes a few minutes.</li>
+        <li>Tips and gifts are passed to the creator when your payment is confirmed.</li>
+        <li>Ad wallet top-ups appear in the business account's wallet when the payment is confirmed. A campaign starts after it passes review. A Spark Boost starts as soon as it is created.</li>
+        <li>Business accounts get a monthly tax invoice in the app for what they spent on advertising.</li>
+      </ul>
+      <h2>If something you paid for does not arrive</h2>
+      <p>If a paid feature has not appeared in your account 24 hours after a successful payment, email <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a> with your @ID and the payment reference. If we cannot deliver it, we refund it under the <Link to="/refund">refund and cancellation policy</Link>.</p>
+      <h2>Where VibeLoop is available</h2>
+      <p>VibeLoop is offered in India, and prices are in Indian rupees (₹).</p>
       <h2>Contact</h2>
       <ContactBlock />
     </LegalShell>
