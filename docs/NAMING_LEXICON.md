@@ -203,7 +203,8 @@ Spec "Vibe X" names describe areas; they are not shown as extra names next to th
 | Hush Status | Status | **Moods** | Exists |
 | Hush Circle / Glow Communities | Groups and communities | **Groups** (Hush chats) / **Hoods** (communities) | Exist; one group model links them (#266) |
 | Hush Vault | Locked chats, app lock | **Vault** | Exists |
-| Vibe Pocket | Saved content | **Stash** → rename to **Keepsake** | "Stash" is also the creator store; one of them must move |
+| Vibe Pocket | Saved content | **Stash** | Kept (more people see it) |
+| — | Creator store (was also "Stash") | **Kiosk** | Clash resolved 27 Nov (vibeloop1, delegated by owner) |
 | Vibe Draft | Drafts | **Draftbox** | Exists |
 | Vibe Flip / Vibe Switch | Hush ↔ Glow switch / account mode | **Flip** / **Account mode** | Flip is new; account mode ships in #263 |
 | Vibe Quiet / Focus / Lite / Access / Safe / Shield | Quiet hours, focus, data saver, accessibility, safety, privacy check | **Quiet**, **Focus**, **Lite**, **Access**, **Safe Lane**, **Glassview** check | Wellbeing / data saver / privacy dashboard exist; single words |
@@ -218,5 +219,5 @@ Spec "Vibe X" names describe areas; they are not shown as extra names next to th
 | Transfer Passport | Big file transfer | **Carrypass** | V2 |
 | Consent Receipt | Proof of consent | **Consentslip** | V2 |
 
-Open: renaming Save Stack from "Stash" to "Keepsake" changes a shipped name — needs the owner's yes before the copy changes.
+Decided: saved content keeps "Stash"; the creator store is "Kiosk" (lexicon key name.store).
 All new names were checked for clashes with app, admin, backend and docs text on 27 Nov.
