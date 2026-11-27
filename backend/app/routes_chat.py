@@ -146,6 +146,8 @@ class ConvPatch(BaseModel):
 def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u); d = b.model_dump(exclude_unset=True)
     if "fadeSec" in d:
+        from .realtime import feature
+        if d["fadeSec"] is not None and not feature(db, u, "fadeChat"): raise HTTPException(403, "Fading chats are turned off")
         if d["fadeSec"] not in FADES: raise HTTPException(400, "fadeSec must be null, 3600, 86400 or 604800")
         c.fade_sec = d.pop("fadeSec")
     if d.pop("accept", None): set_state(c, u.id, request=False)
@@ -272,8 +274,9 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
     check_message(db, u, c, b.text)
     now = M.now_ms(); kind = "viewonce" if b.viewOnce else ("poll" if b.poll else (b.kind if b.kind in ("voice", "snap") else ("file" if b.attachment else b.kind)))
     from .realtime import feature
-    flag = {"voice": "voiceNotes", "snap": "snaps"}.get(kind)
+    flag = {"voice": "voiceNotes", "snap": "snaps", "poll": "polls"}.get(kind)
     if flag and not feature(db, u, flag): raise HTTPException(403, "Not enabled")
+    if b.sendAt is not None and not feature(db, u, "sendLater"): raise HTTPException(403, "Send later is turned off")
     enc = None; extra_kw = {}
     if b.enc:
         if not feature(db, u, "e2ee"): raise HTTPException(403, "Not enabled")
@@ -444,6 +447,8 @@ class BridgeIn(BaseModel):
 @router.post("/bridge/share")
 def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, b.convId, u); check_can_send(db, c, u)
+    from .realtime import feature
+    if b.type == "post" and not feature(db, u, "post2chat"): raise HTTPException(403, "Sharing posts to chats is turned off")
     if b.type == "post":
         p = db.get(M.Post, b.id)
         if not p or p.hidden: raise HTTPException(404, "Post not found")
