@@ -199,6 +199,30 @@ def safety(req: Request):
     return page(req, "Safety and privacy on VibeLoop", "How VibeLoop keeps you safe: blocking, teen protections, no ads in private chats, optional approximate location.", body, "/safety")
 
 
+@router.get("/delete-account", response_class=HTMLResponse)
+def delete_account(req: Request, db: Session = Depends(get_db)):
+    """Public account-deletion page (Google Play requirement: a web link where people can ask for their account and
+    data to be deleted, without installing the app). Says what is deleted, what is kept and for how long."""
+    from .routes_trust import ua
+    try: grace = int(ua(db, "privacy.deletionGraceDays"))
+    except Exception: grace = 30
+    app = os.environ.get("APP_WEB_URL", "").rstrip("/")
+    web = f'<li>On the web: open <a href="{E(app)}/">the VibeLoop web app</a>, sign in, then do the same steps.</li>' if app else ""
+    body = f"""<h1>Delete your VibeLoop account</h1>
+<div class="card"><h2>How to delete it</h2><ol>
+<li>In the app: open <b>Settings → Account &amp; security → Delete account</b> (in Hush: <b>Me → Sanctum → Delete account</b>).</li>
+{web}
+<li>Type your @ID to confirm. You are signed out on every device.</li>
+<li>Can't sign in? Use <b>Recover your account</b> on the sign-in screen, or email the grievance officer listed in our <a href="{E(cfg(req)['base'])}/legal/privacy">Privacy Policy</a>, and ask for deletion. We confirm it is your account before acting.</li></ol></div>
+<div class="card"><h2>When it happens</h2><p>Your account is erased <b>{grace} days</b> after you ask. Signing back in during those {grace} days cancels the deletion.</p></div>
+<div class="card"><h2>What is deleted</h2><ul><li>Your profile, @ID, bios, photos, videos, Drops, Blinks, Flicks, comments, reactions, saved items, follows and friends.</li>
+<li>Devices, sessions, push tokens, settings, location history and every add-on record that belongs to you.</li></ul></div>
+<div class="card"><h2>What is kept, and why</h2><ul><li>Payment, payout, tax (GST) and invoice records are kept as long as Indian tax and accounting law requires, linked to an anonymised record, not your name.</li>
+<li>Messages you sent stay in the other people's chats (as in any messenger) and show "Deleted account".</li>
+<li>Reports and safety actions may be kept where the law requires (for example IT Rules 2021), without your profile.</li></ul></div>"""
+    return page(req, "Delete your VibeLoop account", f"How to delete your VibeLoop account and data: in the app or on request. Erased after {grace} days.", body, "/delete-account")
+
+
 @router.get("/about", response_class=HTMLResponse)
 def about(req: Request):
     if (r := marketing("/about")): return r
@@ -350,7 +374,7 @@ def robots(req: Request):
 
 @router.get("/sitemap.xml")
 def sitemap(req: Request, db: Session = Depends(get_db)):
-    c = cfg(req); urls = [(c["base"] + p, None, "weekly") for p in ("/", "/glow", "/hush", "/features", "/safety", "/about", "/help", "/blog")]
+    c = cfg(req); urls = [(c["base"] + p, None, "weekly") for p in ("/", "/glow", "/hush", "/features", "/safety", "/about", "/help", "/blog", "/delete-account")]
     if c["index"]:
         for p in _pages(db, ("faq", "guide", "blog", "news", "page")):
             base = "blog" if p.kind in ("blog", "news") else "legal" if p.kind == "page" else "help"
