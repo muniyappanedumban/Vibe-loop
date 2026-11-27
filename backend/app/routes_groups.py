@@ -352,3 +352,24 @@ def decide_request(cid: str, uid: str, b: DecideIn, u: M.User = Depends(current_
         changed(db, c, u, f"{u.name} let {t.name.split()[0]} in")
     else: db.commit()
     return out(db, c, u)
+
+
+# Speak Up report target (#386 registry): "group" covers Hush groups and their rooms (a room is a group conv).
+# visible() is the IDOR guard — only members can report; remove closes the group (Wrapup closedAt), so it goes read-only.
+def _report_info(db: Session, cid: str):
+    c = db.get(M.Conv, cid)
+    return {"label": c.title or "Group", "userId": settings(c)["owner"]} if c and c.group else None
+
+def _report_visible(db: Session, u: M.User, cid: str) -> bool:
+    c = db.get(M.Conv, cid); return bool(c and c.group and u.id in (c.members or []))
+
+def _report_remove(db: Session, cid: str):
+    c = db.get(M.Conv, cid)
+    if not c or not c.group: return None
+    g = dict((c.state or {}).get(G) or {}); g["closedAt"] = M.now_ms(); save(c, g); return f"closed group:{cid}"
+
+try:
+    from .routes_speakup import register_target
+    register_target("group", info=_report_info, visible=_report_visible, remove=_report_remove)
+except ImportError:  # registry not merged yet (#386)
+    pass
