@@ -70,6 +70,7 @@ def out(db: Session, c: M.Conv, u: M.User) -> dict:
     return {**conv_json(db, c, u), "group": True, "myRole": role(c, u.id), "owner": g["owner"], "admins": g["admins"], "photo": g["photo"],
             "purpose": g["purpose"], "onlyAdminsPost": g["onlyAdminsPost"], "approval": g["approval"],
             "roles": {i: role(c, i) for i in c.members},
+            "parent": parent_of(c), "rooms": len(((c.state or {}).get(G) or {}).get("rooms") or []),
             "community": {"id": town.id, "name": town.name} if town and not town.suspended else None,
             "endsAt": ((c.state or {}).get(G) or {}).get("endsAt"), "closedAt": ((c.state or {}).get(G) or {}).get("closedAt"), "closed": closed(c)}
 
@@ -107,6 +108,7 @@ def add_members(cid: str, b: AddIn, u: M.User = Depends(current_user), db: Sessi
     if closed(c): raise HTTPException(409, "This group has been wrapped up")
     if g["approval"]: need_admin(c, u)
     ids = [i for i in dict.fromkeys(b.ids) if i not in c.members and len(i) <= 40]
+    if (pid := parent_of(c)) and (pc := db.get(M.Conv, pid)) and any(i not in pc.members for i in ids): raise HTTPException(400, "Add them to the group first")
     if not ids: raise HTTPException(400, "They're already in the group")
     from .user_app import setting as ua_setting
     if len(c.members) + len(ids) > (mx := ua_setting(db, "limits.maxGroupSize", u)): raise HTTPException(400, f"Groups can have at most {mx} people")
@@ -144,6 +146,10 @@ def _drop(c: M.Conv, uid: str):
         g["admins"] = [a for a in g["admins"] if a != g["owner"]]
     st = {k: dict(v) for k, v in (c.state or {}).items() if k != uid}; st[G] = g
     c.state = st; c.members = [i for i in c.members if i != uid]
+    db = Session.object_session(c)
+    for rid in (g.get("rooms") or []):  # HGV2-11: leaving a group also leaves its rooms
+        r = db.get(M.Conv, rid) if db else None
+        if r and uid in r.members: _drop(r, uid)
 
 
 @router.post("/conv/{cid}/leave")
@@ -267,3 +273,53 @@ try:
     _stepup.register_scope("group_admission", _can_issue_admission, _admit)
 except ImportError:  # stepup not on this build yet
     pass
+
+
+# HGV2-11 Rooms: a group can hold rooms — each room is itself a group chat (same model, same roles and settings) whose
+# members must be members of the parent group. Rooms are listed in the parent's settings; a room points to its parent.
+# Leaving or being removed from the parent removes you from every room in it (live revoke).
+class RoomIn(BaseModel):
+    title: str = Field(min_length=1, max_length=80); members: list[str] = Field(default_factory=list, max_length=1024)
+    onlyAdminsPost: bool = False
+
+
+def parent_of(c: M.Conv) -> str | None: return ((c.state or {}).get(G) or {}).get("parent")
+
+
+@router.post("/conv/{cid}/rooms")
+def create_room(cid: str, b: RoomIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    p = group(db, cid, u); need_admin(p, u)
+    if parent_of(p): raise HTTPException(400, "Rooms can't hold rooms")
+    pg = {**((p.state or {}).get(G) or {}), **settings(p)}
+    if len(pg.get("rooms") or []) >= 50: raise HTTPException(400, "A group can have up to 50 rooms")
+    ids = [i for i in dict.fromkeys(b.members) if i != u.id]
+    if any(i not in p.members for i in ids): raise HTTPException(400, "Everyone in a room must be in the group")
+    r = M.Conv(title=" ".join(b.title.split())[:80], group=True, members=[u.id, *ids], created_by=u.id,
+               state={u.id: {}, **{i: {} for i in ids}, G: {"owner": u.id, "admins": [a for a in pg["admins"] + [pg["owner"]] if a in ids],
+                                                            "parent": p.id, "onlyAdminsPost": b.onlyAdminsPost}})
+    db.add(r); db.flush()
+    pg["rooms"] = [*(pg.get("rooms") or []), r.id]; save(p, pg)
+    changed(db, p, u, f"{u.name} made the room {r.title}"); return out(db, r, u)
+
+
+@router.get("/conv/{cid}/rooms")
+def list_rooms(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    p = group(db, cid, u); adm = role(p, u.id) in ("owner", "admin")
+    rows = []
+    for rid in (((p.state or {}).get(G) or {}).get("rooms") or []):
+        r = db.get(M.Conv, rid)
+        if not r: continue
+        if u.id in r.members or adm: rows.append({"id": r.id, "title": r.title, "members": len(r.members), "joined": u.id in r.members, "myRole": role(r, u.id)})
+    return rows
+
+
+@router.post("/conv/{cid}/rooms/{rid}/join")
+def join_room(cid: str, rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Group admins can step into any room of their group (to moderate); others are added by a room admin."""
+    p = group(db, cid, u); r = db.get(M.Conv, rid)
+    if not r or parent_of(r) != p.id: raise HTTPException(404, "Room not found")
+    if role(p, u.id) not in ("owner", "admin"): raise HTTPException(403, "Ask a room admin to add you")
+    if u.id not in r.members:
+        st = {k: dict(v) for k, v in (r.state or {}).items()}; st[u.id] = {}; r.state = st; r.members = [*r.members, u.id]
+        changed(db, r, u, f"{u.name} (group admin) joined")
+    return out(db, r, u)
