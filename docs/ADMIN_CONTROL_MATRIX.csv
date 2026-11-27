@@ -662,6 +662,7 @@ admin_page,reviews,page,,Reviews Desk,,RBAC (perms.py),Reviews Desk,writes audit
 admin_page,speakup,page,,Speak Up Desk,,RBAC (perms.py),Speak Up Desk,writes audited
 admin_page,grievance,page,,Grievance Desk,,RBAC (perms.py),Grievance Desk,writes audited
 admin_page,helpcentre,page,,Help Centre,,RBAC (perms.py),Help Centre,writes audited
+admin_page,supportdesk,page,,Vibe Desk,,RBAC (perms.py),Vibe Desk,writes audited
 admin_page,copyright,page,,Copyright Desk,,RBAC (perms.py),Copyright Desk,writes audited
 admin_page,rights,page,,Rights Registry,,RBAC (perms.py),Rights Registry,writes audited
 admin_page,uploadrights,page,,Upload Rights,,RBAC (perms.py),Upload Rights,writes audited
