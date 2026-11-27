@@ -33,7 +33,7 @@ from .security import current_user, audit
 router = APIRouter()
 DAY = 86_400_000
 CLICK_WINDOW, VIEW_WINDOW = 7 * DAY, 1 * DAY
-EVENTS = ("purchase", "signup", "lead", "add_to_cart", "app_install", "subscribe", "custom")
+EVENTS = ("purchase", "signup", "lead", "add_to_cart", "app_install", "first_open", "subscribe", "custom")
 K_MIN = 20
 GIF = bytes.fromhex("47494638396101000100800000000000ffffff21f90401000000002c00000000010001000002024401003b")
 
@@ -95,7 +95,7 @@ def match_user(db: Session, adv_id: str, ev: dict) -> tuple[M.User | None, str |
         if camp and camp.advertiser_id == adv_id: return db.get(M.User, uid), cid
     em, ph = (ev.get("emailSha256") or "").lower(), (ev.get("phoneSha256") or "").lower()
     if em or ph:
-        for u in db.scalars(select(M.User).where(M.User.id.in_(select(A.AdEvent.user_id).where(
+        for u in db.scalars(select(M.User).where(M.User.id.in_(select(A.AdEvent.user_id).where(A.AdEvent.kind != "invalid",  # refused events don't make someone a viewer
                 A.AdEvent.campaign_id.in_(select(A.Campaign.id).where(A.Campaign.advertiser_id == adv_id))).distinct()))):
             if em and u.email and _sha(u.email.strip().lower()) == em: return u, None
             if ph and getattr(u, "phone", None) and _sha(norm_phone(u.phone)) == ph: return u, None
@@ -121,6 +121,9 @@ def record(db: Session, adv_id: str, ev: dict, source: str, user: M.User | None 
     hint = None
     if user is None: user, hint = match_user(db, adv_id, ev)
     cid, how = attribute(db, adv_id, user, at, hint)
+    from . import app_installs as AI  # #178: install fraud checks (rejected events are never stored or attributed)
+    pc = parse_click(ev.get("vlclid"))
+    if (why := AI.fraud(db, adv_id, ev, user, cid, how, pc[2] if pc else None, at)): return {"eventId": eid, "status": "rejected", "reason": why}
     teen = bool(user and (user.profile or {}).get("teen"))
     cv = AdConversion(advertiser_id=adv_id, event=ev["event"], event_id=eid, value=max(0, min(int(ev.get("value") or 0), 100_000_000)), source=source,
                       user_id=None if (teen or not user) else user.id, campaign_id=cid, attribution=how, at=at)
