@@ -112,6 +112,8 @@ Naming rules for new code, to avoid clashes found in the audit:
 
 Size: S is one small pull request. M is one pull request with its API, tests and screen. L is two or three pull requests. XL is four or more. Sizes are estimates for planning and are not commitments.
 
+Queue numbers (`vlq`): HGV2-D1 #146, HGV2-D2 #147, HGV2-D3 #148, HGV2-D4 #149, HGV2-D5 #150, HGV2-01 #151, HGV2-02 #152, HGV2-03 #153, HGV2-04 #154, HGV2-05 #155, HGV2-06 #156, HGV2-07 #157, HGV2-08 #158, HGV2-09 #159, HGV2-10 #160, HGV2-11 #161, HGV2-12 #162, HGV2-13 #163, HGV2-14 #164, HGV2-15 #165, HGV2-16 #167, HGV2-17 #168, HGV2-18 #169, HGV2-19 #170, HGV2-20 #171, HGV2-21 #172, HGV2-22 #173, HGV2-23 #174, HGV2-24 #175, HGV2-25 #176, HGV2-26 #177, HGV2-27 #178, HGV2-28 #179, HGV2-29 #180, HGV2-30 #181, HGV2-31 #182, HGV2-32 #183, HGV2-33 #166. HGV2-34 is on hold and is not in the queue.
+
 Each task has one owner for the API. The app screens belong to vibeloop2 and the admin pages to vibeloop3 unless the row names someone else. A different owner can take a layer only by agreement recorded in the queue.
 
 ### Phase 1: identity and control
@@ -202,7 +204,7 @@ These are faults in what is already built. They are small and come before the V2
 
 ## 6. Who starts with what
 
-Each session finishes its open pull requests first. Then:
+Each session finishes its open pull requests first. The defects can start at once. The feature tasks wait for vibeloop2's trace of the owner's newer "Master Enterprise Development & Admin Control Requirements" (queue #143): the queue will not let anyone claim them before #143 is done, so that requirements from both specs land in the same task. Then:
 
 | Session | First | Next |
 |---|---|---|
@@ -257,4 +259,4 @@ V2 wins. These are the cases that change what gets built.
 - Enterprise items (capacity, reliability, compliance). See the ENT rows of the same register.
 - The owner's later "Master Enterprise Development & Admin Control Requirements" (27 sections). vibeloop2 is tracing it row by row (queue #143). Where it describes a feature that is also in V2, its rows point at the HGV2 ids here, so each feature has one task.
 
-Every HGV2 task and defect above has a row in `docs/MASTER_GAP_REGISTER.csv` and a task in the shared queue.
+Every HGV2 task and defect above has a row in `docs/MASTER_GAP_REGISTER.csv`. All of them except HGV2-34 also have a task in the shared queue.
