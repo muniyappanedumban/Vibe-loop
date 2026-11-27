@@ -124,7 +124,7 @@ export function BusinessCampaignNew({ navigation }: any) {
       <View style={{ flexDirection: 'row', gap: 4, marginBottom: S.md }}>{STEPS.map((_, k) => <View key={k} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: k <= step ? C.violet : C.line }} />)}</View>
       {step === 0 ? (<>
         <Field label="Campaign name" value={name} onChangeText={setName} maxLength={120} placeholder="Diwali sale · Coimbatore" />
-        {/* 'Promote my profile' returns once the server accepts type=profile_promotion (campaigns.type is VARCHAR(16) today) */}
+        <Segmented options={[{ key: 'sponsored_post', label: 'Boost a Drop' }, { key: 'profile_promotion', label: 'Promote my profile' }]} value={kind} onChange={setKind} style={{ marginBottom: 12 }} />
         {kind === 'sponsored_post' ? (<>
           <Text style={[T.tiny, { marginBottom: 8 }]}>PICK THE DROP TO BOOST</Text>
           {(mine.d?.items ?? []).filter((p: any) => !p.hidden).slice(0, 12).map((p: any) => <Card key={p.id} style={{ marginBottom: 6, borderColor: postId === p.id ? C.violet : C.line }} onPress={() => setPostId(p.id)}><Row icon={postId === p.id ? 'check' : 'image'} title={(p.text || 'Photo Drop').slice(0, 60)} sub={`${p.views ?? 0} views`} /></Card>)}

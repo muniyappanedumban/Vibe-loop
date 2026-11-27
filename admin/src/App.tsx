@@ -2475,14 +2475,15 @@ function Console() {
   const badge: Partial<Record<Slug, number>> = { moderation: ov.data?.openReports, payouts: ov.data?.pendingPayouts, privacy: ov.data?.pendingPrivacy };
   return <Ctx.Provider value={ctx}><RouteCtx.Provider value={route}><ToastCtx.Provider value={setToast}>
     <div className={'app' + (navOpen ? ' navopen' : '')}>
+      <a className="skip-link" href="#main-content" onClick={e => { e.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to content</a>
       <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
       <aside className="side" aria-label="Admin navigation">
         <div className="brand"><Logo /><div><b>VibeLoop</b><small>Admin</small></div></div>
-        <nav>{pages.map(([k, l]) => <Fragment key={k}>{NAV_HEADINGS[k] && <h6 className="navh">{NAV_HEADINGS[k]}</h6>}<a href={'#/' + k} className={k === slug ? 'on' : ''}><Icon name={k} /><span>{l}</span>{!!badge[k] && <em>{badge[k]}</em>}</a></Fragment>)}</nav>
+        <nav>{pages.map(([k, l]) => <Fragment key={k}>{NAV_HEADINGS[k] && <h6 className="navh">{NAV_HEADINGS[k]}</h6>}<a href={'#/' + k} aria-current={k === slug ? 'page' : undefined} className={k === slug ? 'on' : ''}><Icon name={k} /><span>{l}</span>{!!badge[k] && <em>{badge[k]}</em>}</a></Fragment>)}</nav>
         <div className="me"><span className="av sm">{(me?.name ?? 'A')[0]}</span><div><b>{me?.email ?? 'staff'}</b><small>{me?.handle ?? ''} · {cap((me?.role ?? 'owner').replace('_', ' '))}</small></div></div>
         <p className="madeby side-madeby">{MADE_BY.product}<br />{MADE_BY.crafted}</p>
       </aside>
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <header className="top">
           <button className="iconbtn menubtn" onClick={() => setNavOpen(o => !o)} aria-label="Open menu" aria-expanded={navOpen}><Icon name="menu" size={18} /></button>
           <div className="toptitle"><small className="crumb">Admin / {title}</small><h1>{title}</h1></div>
