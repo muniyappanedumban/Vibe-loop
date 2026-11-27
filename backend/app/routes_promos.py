@@ -14,6 +14,8 @@ from . import config_resolver as R
 router = APIRouter()
 from . import brands as _BRANDS  # noqa: E402  Promotion Centre brand directory
 router.include_router(_BRANDS.router)
+from . import promo_settings as _PS, announce_rules as _AR  # noqa: E402  Promotion Centre: kill switch + announcement rules
+router.include_router(_PS.router); router.include_router(_AR.router)
 from .perms import perm
 STAFF = perm("marketing")  # promos/Boosts are marketing; finance keeps read via marketing.read
 PLACEMENTS = ("home_banner", "feed", "splash", "explore")  # never in Hush (chat_list removed: no ads/promos in private chat)
@@ -52,6 +54,8 @@ def select_promos(db: Session, country: str, state: str, placement: str | None) 
 @router.get("/promos")
 def promos(placement: str | None = None, country: str | None = None, state: str | None = None, authorization: str = Header(default=""),
            x_country: str | None = Header(default=None), db: Session = Depends(get_db)):
+    from .promo_settings import live
+    if not live(db): return []  # kill switch
     from .routes_config import optional_user
     if placement == "chat_list": return []  # older app builds still ask; Hush never shows promos
     if placement and placement not in PLACEMENTS: raise HTTPException(400, f"placement must be one of {', '.join(PLACEMENTS)}")

@@ -36,6 +36,8 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     from . import pay_methods as PMx  # ADMIN-4: enabled payment methods for the app
     from . import i18n_admin as I18Nx  # ADMIN-1: per-pack coverage / source / reviewed for the language picker
     cfg = {**cfg, "languages": {**(cfg.get("languages") or {}), "meta": I18Nx.all_meta(db)}}
+    from . import promo_settings as PSx  # Promotion Centre: kill switch + format switches (contract §4)
+    cfg = {**cfg, "promotions": PSx.public(db)}
     cfg = {**cfg, "payments": {**(cfg.get("payments") or {}), "methods": PMx.public(db)}, "media": {**(cfg.get("media") or {}), "presets": MP.for_client(db, (cfg.get("resolvedFor") or {}).get("zone"), bool(u and (u.profile or {}).get("teen")))}}
     # Share links (#169): the public site's origin (SITE_URL, else this API's /_site). The app builds
     # {site}/p/<id> and {site}/@<handle> from it and never hardcodes a domain.
