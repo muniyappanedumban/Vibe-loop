@@ -119,7 +119,8 @@ PURGE_KEEP = {
     "approval_tokens": "security audit of signed approvals",
 }
 # Columns without a foreign key that still hold a user id (erased by name).
-PURGE_EXTRA = [("otp_requests", "user_id"), ("ad_events", "user_id"), ("ad_leads", "user_id")]
+PURGE_EXTRA = [("otp_requests", "user_id"), ("ad_events", "user_id"), ("ad_leads", "user_id"),
+               ("product_access", "user_id"), ("product_revocations", "user_id")]  # HGV2-23 paid files
 
 def _user_fk_columns() -> list[tuple[str, str]]:
     from .db import Base
@@ -139,7 +140,7 @@ EXPORT_ROW_LIMIT = 1000
 def export_other_tables(db: Session, uid: str) -> dict:
     from sqlalchemy import text
     out: dict = {}
-    for table, col in _user_fk_columns():
+    for table, col in [*_user_fk_columns(), *PURGE_EXTRA]:  # PURGE_EXTRA: user-id columns without a foreign key
         if table in EXPORT_SKIP_TABLES or table == "users": continue
         sp = db.begin_nested()
         try:

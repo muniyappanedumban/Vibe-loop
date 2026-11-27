@@ -17,7 +17,7 @@ def test_physical_refused_and_paid_file_locked_until_paid(client, riya, admin, m
     assert client.post("/store/products", json={"title": "T-shirt", "price": 49900, "kind": "physical", "mediaUrl": _file()}, headers=riya).status_code == 400
     assert client.post("/store/products", json={"title": "Empty", "price": 9900}, headers=riya).status_code == 400  # paid needs a file
     assert client.post("/store/products", json={"title": "Not mine", "price": 9900, "mediaUrl": _file("u4")}, headers=riya).status_code == 400
-    pid = client.post("/store/products", json={"title": "LUT pack", "price": 9900, "mediaUrl": _file()}, headers=riya).json()["id"]
+    pid = client.post("/store/products", json={"title": "LUT pack", "price": 9900, "mediaUrl": _file(), "rightsDeclared": True}, headers=riya).json()["id"]
     assert client.patch(f"/store/products/{pid}", json={"kind": "physical"}, headers=riya).status_code == 400
     buyer = login(client, "u4@demo.vibeloop.app")
     item = next(p for p in client.get("/store", headers=buyer).json() if p["id"] == pid)
