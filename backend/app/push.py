@@ -95,7 +95,7 @@ def outcomes(day: str | None = None, scope: str = "") -> dict:
         r = _redis()
         if r: return {(k.decode() if isinstance(k, bytes) else k): int(v) for k, v in (r.hgetall(f"vl:push:outcome:{day}") or {}).items()}
     except Exception: pass
-    return {k.split(":", 1)[1]: v for k, v in _outcomes.items() if k.startswith(day + ":")}
+    return {k[len(day) + 1:]: v for k, v in _outcomes.items() if k.startswith(day + ":") and ":" not in k[len(day) + 1:]}
 
 def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None):
     db = SessionLocal(); rk = row_kind(kind, data)
