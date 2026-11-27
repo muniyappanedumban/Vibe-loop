@@ -21,9 +21,8 @@ READ = perm("config.read")
 WRITE = perm("config.write")
 
 def _save(db: Session, key: str, val: dict):
-    r = db.get(M.KV, (C.NS, key))
-    if r: r.value = val
-    else: db.add(M.KV(ns=C.NS, key=key, value=val))
+    from .kvutil import kv_put
+    kv_put(db, C.NS, key, val)   # race-safe
 
 def other_capabilities() -> list[dict]:
     from . import storage
