@@ -81,7 +81,7 @@ type Entry = { id: string; text: string; mediaUrl: string | null; at: number; us
 type Chal = { id: string; title: string; rules: string; endsAt: number; ended: boolean; entries: number; list?: Entry[]; mine?: Entry | null; winners?: Entry[] };
 export function MicroChallenges({ navigation }: any) {
   const [d, err, reload] = useLoad<{ live: Chal[]; past: Chal[] }>('/addons/b2/challenges');
-  const item = (c: Chal) => <Row key={c.id} icon="trophy" title={c.title} sub={`${c.entries} entr${c.entries === 1 ? 'y' : 'ies'} · ${c.ended ? 'ended' : 'ends ' + new Date(c.endsAt).toLocaleDateString()}`} onPress={() => navigation.navigate('MicroChallenge', { id: c.id })} />;
+  const item = (c: Chal) => <Row key={c.id} icon="trophy" title={c.title} sub={`${c.entries} entr${c.entries === 1 ? 'y' : 'ies'} · ${c.ended ? 'ended' : 'ends ' + new Date(c.endsAt).toLocaleDateString('en-IN')}`} onPress={() => navigation.navigate('MicroChallenge', { id: c.id })} />;
   return <Screen><Header title="Micro Challenges" sub="A new challenge from the VibeLoop team every week" />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Section title="Live now"><Card>{d.live.map(item)}{!d.live.length ? <Empty text="No live challenge right now — check back soon." /> : null}</Card></Section>
@@ -94,7 +94,7 @@ export function MicroChallenge({ route }: any) {
   const [txt, setTxt] = useState(''); const [media, setMedia] = useState('');
   if (!id) return <Screen><Header title="Challenge" /><Card><Empty text="Open a challenge from the list." /></Card></Screen>;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={d?.title ?? 'Challenge'} sub={d ? (d.ended ? 'Ended — winners below' : `Ends ${new Date(d.endsAt).toLocaleString()}`) : ''} />
+    <Header title={d?.title ?? 'Challenge'} sub={d ? (d.ended ? 'Ended — winners below' : `Ends ${new Date(d.endsAt).toLocaleString('en-IN')}`) : ''} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.tiny}>RULES</Text><Text style={[T.body, { marginTop: 4 }]}>{d.rules}</Text></Card>
       {d.ended ? <Section title="Winners"><Card>{(d.winners ?? []).map((e, i) => <Row key={e.id} icon="trophy" title={`#${i + 1} ${e.user?.name ?? 'Someone'}`} sub={`${e.text} · ${e.votes} upvotes`} />)}

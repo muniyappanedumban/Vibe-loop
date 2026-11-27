@@ -23,6 +23,8 @@ from .ratelimit import client_ip
 
 log = logging.getLogger("vibeloop.trust")
 router = APIRouter()
+from . import routes_retention as _RT  # noqa: E402  ADMIN-9 retention + staff DSAR export
+router.include_router(_RT.router)
 from .perms import perm, STAFF_ROLES
 STAFF = perm("moderation")
 HOUR, DAY = 3_600_000, 86_400_000
@@ -183,6 +185,8 @@ def purge_loop(stop: threading.Event, every_sec: int = 3600):
         except Exception: log.exception("purge loop failed"); db.rollback()
         finally: db.close()
 
+@router.post("/admin/privacy/purge-due/privacy")  # ADMIN-9: privacy staff can run it too
+def admin_purge_due_priv(a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)): return admin_purge_due(a, db)
 @router.post("/admin/privacy/purge-due")
 def admin_purge_due(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     n = purge_due(db); audit(db, a.handle, "privacy.purge_due", str(n)); db.commit(); return {"erased": n}
@@ -192,6 +196,10 @@ def export_me(req: Request, u: M.User = Depends(current_user_any), db: Session =
     if not ua(db, "privacy.selfExport"): raise HTTPException(403, "Data download is turned off — contact support")
     from .ratelimit import enforce
     enforce("export", u.id, client_ip(req))
+    return build_export(db, u, req, by=u.handle)
+
+def build_export(db: Session, u: M.User, req: Request | None, by: str) -> dict:
+    """The full personal-data export (self-service, or a staff DSAR export with by=staff handle)."""
     rows = lambda q: db.scalars(q).all()  # noqa: E731
     posts = rows(select(M.Post).where(M.Post.author_id == u.id).order_by(M.Post.at.desc()).limit(5000))
     comments = rows(select(M.Comment).where(M.Comment.by == u.id).limit(5000))
@@ -215,7 +223,8 @@ def export_me(req: Request, u: M.User = Depends(current_user_any), db: Session =
                 "usageMinutes": raw('SELECT day, minutes FROM usage_days WHERE user_id = :u ORDER BY day DESC LIMIT 400', u=u.id),
                 "searchHistory": raw('SELECT q, at FROM search_history WHERE user_id = :u ORDER BY at DESC', u=u.id),
                 "postViews": raw('SELECT post_id AS "postId", day, watch_ms AS "watchMs", completed, source FROM post_views WHERE viewer_id = :u ORDER BY day DESC LIMIT 5000', u=u.id)}
-    sec_event(db, u, "data_exported", "", req); audit(db, u.handle, "privacy.export"); db.commit()
+    sec_event(db, u, "data_exported", "" if by == u.handle else f"by staff {by}", req)
+    audit(db, by, "privacy.export", "" if by == u.handle else f"user {u.id} (staff DSAR export)"); db.commit()
     return {"exportedAt": M.now_ms(), "format": "vibeloop-export/1",
             "account": {"id": u.id, "handle": u.handle, "name": u.name, "email": u.email, "role": u.role, "createdAt": u.created_at, "twoFactor": bool(u.totp_secret)},
             "profile": u.profile or {}, "social": getattr(u, "social", None) or {}, "settings": settings,

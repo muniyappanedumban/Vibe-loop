@@ -64,6 +64,9 @@ def mark_failed(pid: str, b: FailedIn, a: M.User = Depends(FIN), db: Session = D
     p = db.get(M.Payout, pid)
     if not p: raise HTTPException(404, "Payout not found")
     if p.status not in ("approved", "paid"): raise HTTPException(409, f"Can't fail a payout that is {p.status}")
+    if p.status == "paid":  # un-paying puts the money back in the creator's balance: same four-eyes rule as paying
+        from . import makerchecker as MC
+        if (g := MC.gate(db, a, "payout_paid", "payout.failed", {"pid": pid, **b.model_dump()}, round(p.amount * 100), f"reverse paid payout {pid} (₹{p.amount:g}) — {b.reason}")): return g
     L.settle_payout(db, p.id, "reversed"); p.status = "failed"
     db.add(M.Notice(user_id=p.creator_id, kind="earning", title="Payout failed", body=f"₹{p.amount:g} is back in your balance. {b.reason}", route="Earnings"))
     audit(db, a.handle, "payout.failed", f"{p.id} {b.reason}"); db.commit()
@@ -148,4 +151,5 @@ def settlement(fromMs: int = Query(ge=0), toMs: int = Query(ge=0), provider: Lit
 
 
 from . import makerchecker as _MC
+_MC.register("payout.failed")(lambda db, p, ap: mark_failed(p["pid"], FailedIn(reason=p["reason"]), ap, db))
 _MC.register("payout.paid")(lambda db, p, ap: mark_paid(p["pid"], PaidIn(reference=p["reference"]), ap, db))

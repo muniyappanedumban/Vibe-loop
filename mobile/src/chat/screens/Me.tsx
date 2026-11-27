@@ -1,4 +1,5 @@
 import { useFeature } from '../../lib/config';
+import { IN_STATES, stateForPin, stateName } from '../../lib/india';
 import React, { useEffect, useMemo, useState } from 'react';
 import { switchModule } from '../../components/ModuleSwitch';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView } from 'react-native';
@@ -12,7 +13,7 @@ import { useChat, chat } from '../useChat';
 import { useSession, online, MAX_ACCOUNTS, forgetAccount } from '../../lib/api';
 import { switchAccount, signOut, signOutEverywhere } from '../../lib/sync';
 const alert = (m: string) => (globalThis as any).alert ? (globalThis as any).alert(m) : require('react-native').Alert.alert('Push', m);
-import { useConfig, loadConfig, LANG_NAMES, useT } from '../../lib/config';
+import { useConfig, loadConfig, LANG_NAMES, langCoverage, useT } from '../../lib/config';
 import { call } from '../../lib/api';
 import { SignInNeeded } from './Chats';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -127,6 +128,7 @@ export function ChatSecurity({ navigation }: any) {
 const COUNTRIES = [['IN', 'India'], ['US', 'United States'], ['GB', 'United Kingdom'], ['AE', 'UAE'], ['SG', 'Singapore'], ['LK', 'Sri Lanka']];
 export function LanguageRegion() {
   const cfg = useConfig(s => s.cfg); const [busy, setBusy] = useState(false); const { toast, show } = useCToast();
+  const [pin, setPin] = useState(''); const [myState, setMyState] = useState<string | null>(null);
   const apply = async (body: any, ok: string) => {
     setBusy(true);
     try { if (online()) await call('PATCH', '/me/profile', body); else useConfig.setState(s => ({ cfg: { ...s.cfg, resolvedFor: { ...s.cfg.resolvedFor, ...body } } })); await loadConfig(); show(ok); }
@@ -137,10 +139,18 @@ export function LanguageRegion() {
       <CHeader title="Region & Lingo" sub="Controls labels, features and availability" />
       <CCard>
         <Text style={ct.tiny}>APP LANGUAGE</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 10 }}>{cfg.languages.available.map(l => <CChip key={l} label={LANG_NAMES[l] ?? l} active={cfg.resolvedFor.lang === l} onPress={() => !busy && apply({ lang: l }, 'Language updated')} />)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 10 }}>{cfg.languages.available.map(l => <CChip key={l} label={`${LANG_NAMES[l] ?? l}${langCoverage(l) === 'partial' ? ' · partial' : langCoverage(l) === 'english' ? ' · English text' : ''}`} active={cfg.resolvedFor.lang === l} onPress={() => !busy && apply({ lang: l }, 'Language updated')} />)}</View>
+        <Text style={[ct.tiny, { marginBottom: 6 }]}>All 22 scheduled languages of India. “partial” = some screens translated; “English text” = you can pick it now, the words stay in English until its pack is ready.</Text>
         <Text style={ct.tiny}>COUNTRY</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 10 }}>{COUNTRIES.map(([k, l]) => <CChip key={k} label={l} active={cfg.resolvedFor.country === k} onPress={() => !busy && apply({ country: k }, 'Region updated')} />)}</View>
       </CCard>
+      {cfg.resolvedFor.country === 'IN' ? <CCard style={{ marginTop: 12 }}>
+        <Text style={ct.tiny}>STATE / UNION TERRITORY (OPTIONAL)</Text>
+        <CInput label="PIN code (fills the state for you)" value={pin} onChangeText={v => setPin(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} />
+        {pin.length === 6 ? <Text style={[ct.tiny, { marginTop: 4 }]}>{stateForPin(pin) ? `Looks like ${stateName(stateForPin(pin))} — tap it below to save` : 'We couldn’t match that PIN — pick your state below'}</Text> : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 10 }}>{IN_STATES.map(st => <CChip key={st.code} label={st.name} active={myState === st.code || (!myState && stateForPin(pin) === st.code)} onPress={() => !busy && apply({ state: st.code }, `${st.name} saved`).then(() => setMyState(st.code))} />)}</View>
+        <Text style={ct.tiny}>Used for regional features and language suggestions. Your PIN code isn’t saved.</Text>
+      </CCard> : null}
       <CCard style={{ marginTop: 12 }}>
         <CRow icon="globe" title={`Zone: ${cfg.resolvedFor.zone}`} sub="Set by VibeLoop from your country" />
         <CRow icon="crown" title={`Plan slab: ${cfg.resolvedFor.slab}`} sub="Based on your audience size; affects limits and fees" />

@@ -20,7 +20,7 @@ function useLoad<X>(path: string | null, deps: any[] = []) {
 }
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { textAlign: 'center', marginTop: 24 }]}>{text}</Text>;
 const fmtMin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
-const money = (minor: number, cur = 'INR') => `${cur === 'INR' ? '₹' : cur + ' '}${(minor / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+const money = (minor: number, cur = 'INR') => `${cur === 'INR' ? '₹' : cur + ' '}${(minor / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
 // ---------------------------------------------------------------- Wellbeing

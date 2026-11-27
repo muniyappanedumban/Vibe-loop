@@ -2,6 +2,9 @@ import { Fragment, createContext, useContext, useEffect, useMemo, useReducer, us
 import { MADE_BY } from './madeBy';
 import { KycDesk } from './pages/KycDesk';
 import { Approvals } from './pages/Approvals';
+import { TxMonitor } from './pages/TxMonitor';
+import { Retention } from './pages/Retention';
+import { MediaPresets } from './pages/MediaPresets';
 import { AdsDesk } from './pages/AdsDesk';
 import { BoostsDesk } from './pages/BoostsDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
@@ -30,20 +33,20 @@ const Ctx = createContext<{ s: State; dispatch: Dispatch<Action> }>(null!);
 export const PAGES = [
   ['dashboard', 'Mission Control'], ['users', 'Members'], ['moderation', 'Mod Queue'], ['payouts', 'Cashouts'],
   ['health', 'Vitals'], ['costs', 'Burn Rate'], ['flags', 'Switchboard'], ['audit', 'Paper Trail'],
-  ['privacy', 'Privacy Desk'], ['abuse', 'Spam Shield'], ['appeals', 'Appeals'], ['scan', 'Scan Queue'], ['incidents', 'Incidents'], ['extras', 'Extras'], ['revenue', 'Revenue Pulse'], ['analytics', 'Pulse Analytics'], ['bi', 'Business Intel'], ['sounds', 'Sound Library'], ['location', 'Maps & Location'], ['announcements', 'Megaphone'], ['roles', 'Role Matrix'],
-  ['navigation', 'Nav Builder'], ['themes', 'Theme Studio'], ['userapp', 'User App Settings'], ['switches', 'All Switches'], ['screens', 'Screen Switches'], ['limits', 'Feature Dials'], ['zones', 'Zones'], ['slabs', 'Tiers'], ['languages', 'Lingo'], ['preview', 'Preview Room'],
+  ['privacy', 'Privacy Desk'], ['retention', 'Retention'], ['abuse', 'Spam Shield'], ['appeals', 'Appeals'], ['scan', 'Scan Queue'], ['incidents', 'Incidents'], ['extras', 'Extras'], ['revenue', 'Revenue Pulse'], ['analytics', 'Pulse Analytics'], ['bi', 'Business Intel'], ['sounds', 'Sound Library'], ['location', 'Maps & Location'], ['announcements', 'Megaphone'], ['roles', 'Role Matrix'],
+  ['navigation', 'Nav Builder'], ['themes', 'Theme Studio'], ['presets', 'Filter Presets'], ['userapp', 'User App Settings'], ['switches', 'All Switches'], ['screens', 'Screen Switches'], ['limits', 'Feature Dials'], ['zones', 'Zones'], ['slabs', 'Tiers'], ['languages', 'Lingo'], ['preview', 'Preview Room'],
   ['otp', 'Login Watch'], ['identity', 'ID Desk'], ['chat', 'Hush & Hoods'], ['channels', 'Channels'],
   ['realtime', 'Realtime Monitor'], ['render', 'Render Queue'], ['calls', 'Call Log'], ['push', 'Push Center'], ['e2ee', 'E2EE & Keys'],
-  ['finance', 'Finance Centre'], ['sparkboost', 'Spark Boost'], ['adsdesk', 'Ads Desk'], ['approvals', 'Approvals'], ['kyc', 'KYC Desk'], ['cashflow', 'Cash Flow'], ['refunds', 'Refund Desk'], ['recon', 'Reconcile'], ['earn', 'Earn & Books'], ['money', 'Money switches'], ['plans', 'Backstage Pass'], ['countries', 'Country pricing'], ['boosts', 'Boosts'], ['stash', 'Stash'], ['plugs', 'Plugs'],
+  ['finance', 'Finance Centre'], ['sparkboost', 'Spark Boost'], ['adsdesk', 'Ads Desk'], ['approvals', 'Approvals'], ['txmon', 'Tx Monitor'], ['kyc', 'KYC Desk'], ['cashflow', 'Cash Flow'], ['refunds', 'Refund Desk'], ['recon', 'Reconcile'], ['earn', 'Earn & Books'], ['money', 'Money switches'], ['plans', 'Backstage Pass'], ['countries', 'Country pricing'], ['boosts', 'Boosts'], ['stash', 'Stash'], ['plugs', 'Plugs'],
   ['promos', 'Promos'], ['uploads', 'Uploads'],
   ['pages', 'Page Studio'], ['blog', 'The Loopdown / Fresh Wire'], ['reviews', 'Reviews Desk'], ['speakup', 'Speak Up Desk'], ['copyright', 'Copyright Desk'], ['stickers', 'Sticker Watch'],
   ['settings', 'Control Room'], ['emoji', 'VibeMoji Vault'], ['features', "What's In"], ['search', 'Seek'], ['learn', 'Level Up'],
 ] as const;
 /** Permission each admin page needs (read). Pages not listed are open to every staff role. Mirrors the server's perm() checks. */
 const PAGE_PERM: Partial<Record<string, string>> = {
-  users: 'users.read', moderation: 'moderation.read', payouts: 'finance.read', kyc: 'finance.read', approvals: 'finance.read', adsdesk: 'finance.read', sparkboost: 'marketing.read', flags: 'config.read', audit: 'audit.read', privacy: 'privacy.read',
+  users: 'users.read', moderation: 'moderation.read', payouts: 'finance.read', kyc: 'finance.read', approvals: 'finance.read', txmon: 'finance.read', adsdesk: 'finance.read', sparkboost: 'marketing.read', flags: 'config.read', audit: 'audit.read', privacy: 'privacy.read', retention: 'privacy.read',
   abuse: 'security.read', appeals: 'moderation.read', scan: 'moderation.read', incidents: 'moderation.read', extras: 'moderation.read', revenue: 'finance.read',
-  announcements: 'content.read', roles: 'roles.read', navigation: 'config.read', themes: 'config.read', userapp: 'config.read', switches: 'config.read',
+  announcements: 'content.read', roles: 'roles.read', navigation: 'config.read', themes: 'config.read', presets: 'config.read', userapp: 'config.read', switches: 'config.read',
   screens: 'config.read', limits: 'config.read', zones: 'config.read', slabs: 'config.read', languages: 'config.read', preview: 'config.read',
   otp: 'security.read', identity: 'security.read', chat: 'security.read', realtime: 'ops.read', render: 'ops.read', calls: 'ops.read', push: 'ops.read', e2ee: 'security.read',
   finance: 'finance.read', cashflow: 'finance.read', refunds: 'finance.read', recon: 'finance.read', earn: 'finance.read', channels: 'moderation.read', analytics: 'analytics.read', bi: 'analytics.read', sounds: 'content.read', location: 'privacy.read', copyright: 'moderation.read', stickers: 'moderation.read', money: 'finance.read', plans: 'finance.read', countries: 'finance.read', boosts: 'marketing.read', stash: 'finance.read', plugs: 'config.read',
@@ -2442,7 +2445,7 @@ function Tabs<T extends string>({ v, set, opts }: { v: T; set: (t: T) => void; o
   return <div className="tabs">{opts.map(([k, l]) => <button key={k} className={v === k ? 'on' : ''} onClick={() => set(k)}>{l}</button>)}</div>;
 }
 
-const VIEWS: Record<Slug, () => ReactNode> = { sparkboost: BoostsDesk, adsdesk: AdsDesk, approvals: Approvals, kyc: KycDesk, dashboard: Dashboard, users: Users, moderation: Moderation, payouts: Payouts, health: VitalsPage, costs: Costs, flags: Flags, audit: Audit, privacy: Privacy, abuse: Abuse, appeals: Appeals, scan: ScanQueue, incidents: Incidents, extras: Extras, revenue: Revenue, announcements: Announcements, roles: Roles, settings: SettingsPage, emoji: Emoji, features: Features, search: GlobalSearch,
+const VIEWS: Record<Slug, () => ReactNode> = { sparkboost: BoostsDesk, adsdesk: AdsDesk, approvals: Approvals, txmon: TxMonitor, kyc: KycDesk, dashboard: Dashboard, users: Users, moderation: Moderation, payouts: Payouts, health: VitalsPage, costs: Costs, flags: Flags, audit: Audit, privacy: Privacy, retention: Retention, presets: MediaPresets, abuse: Abuse, appeals: Appeals, scan: ScanQueue, incidents: Incidents, extras: Extras, revenue: Revenue, announcements: Announcements, roles: Roles, settings: SettingsPage, emoji: Emoji, features: Features, search: GlobalSearch,
   navigation: NavigationPage, userapp: UserAppSettingsPage, switches: AllSwitchesPage, bi: BiPage, sounds: SoundsPage, earn: EarnBooksPage, channels: ChannelsPage, location: LocationPage, themes: ThemesPage, screens: ScreensPage, limits: LimitsPage, zones: ZonesPage, slabs: SlabsPage, languages: LanguagesPage, preview: PreviewPage, otp: OtpPage, identity: IdentityPage, chat: ChatPage, learn: LearnPage, realtime: RealtimePage, finance: FinancePage, render: RenderPage, refunds: RefundsPage, recon: ReconPage, analytics: AnalyticsPage, copyright: CopyrightPage, stickers: StickersPage, calls: CallsPage, push: PushPage, e2ee: E2eePage,
   cashflow: CashFlowPage, money: MoneyPage, plans: PlansPage, countries: CountriesPage, boosts: BoostsPage, stash: StashPage, plugs: PlugsPage, promos: PromosPage, uploads: UploadsPage,
   pages: PagesPage, blog: BlogPage, reviews: ReviewsPage, speakup: SpeakUpPage };
@@ -2717,7 +2720,7 @@ type TicketList = { items: TicketRow[]; counts: Record<string, number>; urgentOp
 /** IT Rules 2021 grievance timers from the API (ack 24h; resolve 15d, removal 72h, intimate imagery 24h). */
 type TicketSla = { ackDueAt: number; ackAt: number | null; resolveDueAt: number; resolvedAt: number | null; ackOverdue: boolean; resolveOverdue: boolean; windowHours: number };
 const slaLate = (t: TicketRow) => !!t.sla && !['actioned', 'closed'].includes(t.status) && (t.sla.ackOverdue || t.sla.resolveOverdue);
-const SU_CATS = ['harassment', 'violation', 'complaint', 'collab_dispute', 'scam', 'impersonation', 'self_harm', 'grievance', 'intimate_imagery', 'legal_order', 'other'];
+const SU_CATS = ['harassment', 'violation', 'complaint', 'collab_dispute', 'scam', 'impersonation', 'self_harm', 'grievance', 'intimate_imagery', 'legal_order', 'account_recovery', 'other'];
 const PRI_TONE: Record<string, string> = { urgent: 'red', high: 'amber', normal: 'gray' };
 const SU_STATUS_TONE: Record<string, string> = { open: 'amber', reviewing: 'violet', actioned: 'mint', closed: 'gray' };
 const nice = (s: string) => s.replace('_', ' ');
@@ -2767,6 +2770,15 @@ function LegalOrderForm({ onDone }: { onDone: () => void }) {
     <div className="row end"><button className="btn sm ghost" onClick={() => setOpen(false)}>Cancel</button>
       <button className="btn sm prism" disabled={busy || !ok} onClick={() => run(() => api('/admin/speakup/legal-order', { method: 'POST', body: v }), 'Legal order recorded', () => { setOpen(false); onDone(); })}>Record order</button></div></div>;
 }
+/** Account recovery (vlq #127): after verifying identity offline, set the new sign-in email. Signs out everywhere; payouts pause 72 h. */
+function RecoverForm({ uid, ticketId, done }: { uid: string; ticketId: string; done: () => void }) {
+  const { run, busy } = useAct(); const [email, setEmail] = useState(''); const [note, setNote] = useState('');
+  return <div className="banner"><b>Account recovery.</b> Verify identity first (video call, ID, details only the owner knows). Never ask for passwords or codes.
+    <div className="row mt"><input aria-label="new sign-in email" placeholder="New sign-in email" value={email} onChange={e => setEmail(e.target.value)} />
+      <input className="grow" aria-label="how identity was verified" placeholder="How you verified identity (kept in the audit log)" value={note} onChange={e => setNote(e.target.value)} />
+      <button className="btn sm prism" disabled={busy || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || note.trim().length < 10}
+        onClick={() => confirm('Set this as the sign-in email and sign the account out everywhere?') && run(() => api(`/admin/users/${uid}/recover`, { method: 'POST', body: { newEmail: email.trim(), ticketId, note: note.trim() } }), 'Account recovered', done)}>Recover account</button></div></div>;
+}
 function TicketDetail({ id, reload }: { id: string; reload: () => void }) {
   const t = useApi<TicketRow>(`/admin/speakup/${id}`);
   const { run, busy } = useAct();
@@ -2791,6 +2803,7 @@ function TicketDetail({ id, reload }: { id: string; reload: () => void }) {
       <div className="row"><button className="btn sm ghost" disabled={busy || !x.target} onClick={() => send({ action: 'warn' }, 'Warning sent')}>Warn user</button>
         <button className="btn sm ghost" disabled={busy || !x.target || x.targetType === 'user'} onClick={() => confirm('Remove the reported content?') && send({ action: 'remove_content' }, 'Content removed')}>Remove content</button>
         <button className="btn sm danger" disabled={busy || !x.target} onClick={() => confirm('Suspend the user behind this report? They are signed out everywhere.') && send({ action: 'suspend_user' }, 'User suspended')}>Suspend user</button></div>
+      {x.category === 'account_recovery' && x.targetId && x.status !== 'actioned' && <RecoverForm uid={x.targetId} ticketId={x.id} done={() => { t.reload(); reload(); }} />}
       <span className="lbl">Internal note</span><textarea className="wide" rows={2} aria-label="internal note" value={note} onChange={e => setNote(e.target.value)} placeholder="Only staff see this" />
       <span className="lbl">Message to reporter (optional)</span><input className="wide" aria-label="message to reporter" maxLength={300} value={msg} onChange={e => setMsg(e.target.value)} placeholder="Defaults to a friendly status update" />
       <div className="row end mt"><button className="btn sm prism" disabled={busy || !note.trim()} onClick={() => send({}, 'Note added')}>Add note</button></div>

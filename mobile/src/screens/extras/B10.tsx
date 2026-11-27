@@ -26,7 +26,7 @@ function useAct(show: (m: string, k?: 'ok' | 'err') => void, after: () => void) 
   const run = async (fn: () => Promise<any>, ok?: string) => { setBusy(true); try { await fn(); after(); if (ok) show(ok); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return { busy, run };
 }
-const when = (t: number) => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const nm = (x: U) => x?.name ?? 'Someone';
 const SmallTag = ({ label, onPress, on }: { label: string; onPress: () => void; on?: boolean }) =>
   <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}><Tag label={label} color={on ? C.violet : C.inkSoft} bg={on ? C.violetSoft : '#F1F1F4'} /></Pressable>;

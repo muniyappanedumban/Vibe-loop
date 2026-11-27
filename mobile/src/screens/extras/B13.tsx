@@ -30,7 +30,7 @@ const Pill = ({ label, onPress, active, a11y }: { label: string; onPress: () => 
   <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={onPress} hitSlop={6}>
     <Tag label={label} color={active ? C.violet : C.inkSoft} bg={active ? C.violetSoft : '#F1F1F4'} /></Pressable>;
 const Chips = ({ children }: { children: React.ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{children}</View>;
-const when = (t: number) => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 // "2026-12-24 09:30" (or "2026-12-24") → epoch ms; NaN when malformed
 const parseWhen = (s: string) => { const m = s.trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/); return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 9), +(m[5] ?? 0)).getTime() : NaN; };
 
