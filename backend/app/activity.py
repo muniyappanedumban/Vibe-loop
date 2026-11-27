@@ -14,14 +14,23 @@ from .models import now_ms
 class ActiveDay(Base):
     __tablename__ = "active_days"
     user_id: Mapped[str] = mapped_column(String(40), primary_key=True)
-    day: Mapped[str] = mapped_column(String(10), primary_key=True, index=True)  # YYYY-MM-DD (UTC)
+    day: Mapped[str] = mapped_column(String(10), primary_key=True, index=True)  # YYYY-MM-DD (IST calendar day; UTC before 27 Nov 2026)
     first_at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
 
 
 _seen: set[tuple[str, str]] = set(); _seen_day = [""]; _lock = threading.Lock()
 
+# VibeLoop is India-only: activity days follow the IST calendar (Asia/Kolkata, UTC+05:30, no daylight saving), so use
+# between 00:00 and 05:29 IST counts on the right day. A fixed offset avoids depending on the OS tz database.
+IST = dt.timezone(dt.timedelta(hours=5, minutes=30), "IST")
+
 def today(ms: int | None = None) -> str:
-    return dt.datetime.fromtimestamp((ms or now_ms()) / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
+    """IST calendar day (YYYY-MM-DD) for epoch ms (default: now)."""
+    return dt.datetime.fromtimestamp((ms or now_ms()) / 1000, IST).strftime("%Y-%m-%d")
+
+def day_start_ms(d: str) -> int:
+    """Epoch ms of 00:00 IST on day d."""
+    return int(dt.datetime.combine(dt.date.fromisoformat(d), dt.time(0), IST).timestamp() * 1000)
 
 def reset_memo():
     with _lock: _seen.clear(); _seen_day[0] = ""

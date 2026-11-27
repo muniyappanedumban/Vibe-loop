@@ -1,6 +1,7 @@
 import { useLiveSync } from '../lib/sync';
 // Drift — discovery grid (Explore): search, trending tags, a 3-column grid of Drops & Flicks, Hoods to join.
 import React, { useMemo, useState } from 'react';
+import { OutboxBanner } from './OutboxScreen';
 import { SponsoredCard } from '../components/Sponsored';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -24,6 +25,7 @@ export function Explore({ navigation }: any) {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: S.md }}>
         <Chip label="All" active={!tag} onPress={() => setTag(null)} />{tags.map(t => <Chip key={t} label={t} icon="hash" active={tag === t} onPress={() => setTag(t)} />)}
       </ScrollView>
+      <OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="explore" />
       <SponsoredCard place="explore" />
       <View style={s.grid}>
@@ -34,7 +36,7 @@ export function Explore({ navigation }: any) {
             </Media>
           </Pressable>))}
       </View>
-      {!grid.length ? <Text style={T.small}>Nothing for this tag yet.</Text> : null}
+      {!grid.length ? <Text style={T.small}>{tag ? 'Nothing for this tag yet.' : 'Nothing to drift through yet. Check back soon.'}</Text> : null}
     </Screen>
   );
 }
