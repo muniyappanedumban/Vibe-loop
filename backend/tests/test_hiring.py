@@ -1,0 +1,82 @@
+"""HGV2-19/20 hiring: who may post, review before live, candidate never pays, one application id across platforms,
+pipeline transitions, reports auto-pause, employer dashboard, 180-day resume retention."""
+from app import models as M, models_hiring as H
+from app.db import SessionLocal
+from app.routes_hiring import prune_closed, RESUME_KEEP_MS
+from tests.conftest import login
+from tests.test_org import biz, LEGAL, PNG
+from tests.test_v4 import upload
+
+JOB = {"title": "Android developer", "category": "it", "description": "Build and ship our Kotlin app used across Tamil Nadu. " * 2,
+       "skills": ["Kotlin"], "salaryMin": 3_000_000, "salaryMax": 6_000_000, "expMin": 1, "workMode": "hybrid", "location": "Dharmapuri",
+       "state": "TN", "screening": [{"q": "Years of Kotlin?", "required": True}], "platform": "both"}
+
+def me(c, h): return c.get("/me", headers=h).json()
+
+def verified_employer(client, admin, riya):
+    biz(client, admin, riya); oid = client.put("/org/legal", headers=riya, json=LEGAL).json()["orgId"]
+    client.post("/org/verify", headers=riya, json={"evidence": [upload(client, riya, "gst.png", PNG)["url"]]})
+    client.post(f"/admin/orgs/{oid}/verify", headers=admin, json={"decision": "verified", "note": "GST checked"})
+    return oid
+
+def candidate(client, email="u1@demo.vibeloop.app", opt=True):
+    h = login(client, email)
+    client.put("/me/pro-profile", headers=h, json={"headline": "Dev", "skills": ["Kotlin"], "jobApplicationsOptIn": opt})
+    return h
+
+def live_job(client, admin, riya, **kw):
+    j = client.post("/hiring/jobs", headers=riya, json={**JOB, **kw}).json(); assert j["status"] == "pending_review", j
+    assert client.post(f"/admin/hiring/jobs/{j['id']}/review", headers=admin, json={"decision": "approve", "note": "looks real"}).json()["status"] == "open"
+    return j
+
+
+def test_who_can_post_and_rules(client, admin, riya):
+    assert client.post("/hiring/jobs", headers=riya, json=JOB).status_code == 403          # no verified workspace / profile yet
+    verified_employer(client, admin, riya)
+    assert client.post("/hiring/jobs", headers=riya, json={**JOB, "description": JOB["description"] + " Pay a registration fee of 500."}).status_code == 400
+    assert client.post("/hiring/jobs", headers=riya, json={**JOB, "salaryMin": 100, "salaryMax": 50_000}).status_code == 400
+    assert client.post("/hiring/jobs", headers=riya, json={**JOB, "location": ""}).status_code == 400
+    j = client.post("/hiring/jobs", headers=riya, json=JOB).json(); assert j["status"] == "pending_review" and j["orgId"]
+    u1 = candidate(client)
+    assert client.get("/hiring/jobs", headers=u1).json()["items"] == []                    # not live until reviewed
+    assert client.get(f"/hiring/jobs/{j['id']}", headers=u1).status_code == 404
+
+def test_apply_once_pipeline_and_dashboard(client, admin, riya):
+    verified_employer(client, admin, riya); j = live_job(client, admin, riya)
+    u1 = candidate(client)
+    assert client.get("/hiring/jobs?q=kotlin", headers=u1).json()["items"][0]["id"] == j["id"]
+    assert client.post(f"/hiring/jobs/{j['id']}/apply", headers=u1, json={"answers": [], "consent": True}).status_code == 400      # required answer
+    assert client.post(f"/hiring/jobs/{j['id']}/apply", headers=u1, json={"answers": ["3"], "consent": False}).status_code == 400  # consent
+    a = client.post(f"/hiring/jobs/{j['id']}/apply", headers=u1, json={"answers": ["3"], "consent": True, "source": "hush"}).json()
+    dup = client.post(f"/hiring/jobs/{j['id']}/apply", headers=u1, json={"answers": ["3"], "consent": True, "source": "glow"})
+    assert dup.status_code == 409 and dup.json()["detail"]["applicationId"] == a["id"]     # one application id across Hush + Glow
+    no = candidate(client, "u2@demo.vibeloop.app", opt=False)
+    assert client.post(f"/hiring/jobs/{j['id']}/apply", headers=no, json={"answers": ["1"], "consent": True}).status_code == 403
+    assert client.post(f"/hiring/applications/{a['id']}/status", headers=riya, json={"status": "hired"}).status_code == 409   # skip steps
+    for st in ("shortlisted", "interview", "offer"):
+        assert client.post(f"/hiring/applications/{a['id']}/status", headers=riya, json={"status": st, "note": "private", "messageToCandidate": "hi"}).status_code == 200
+    mine = client.get("/hiring/me/applications", headers=u1).json()["items"][0]
+    assert mine["status"] == "offer" and all("privateNote" not in h and "by" not in h for h in mine["history"])
+    assert client.post(f"/hiring/applications/{a['id']}/status", headers=u1, json={"status": "hired"}).status_code == 404   # candidate can't move it
+    d = client.get("/hiring/employer/dashboard", headers=riya).json()
+    assert d["totals"]["offer"] == 1 and d["openJobs"] == 1 and d["medianFirstResponseHours"] is not None
+    assert client.post(f"/hiring/applications/{a['id']}/withdraw", headers=u1).json()["status"] == "withdrawn"
+
+def test_reports_pause_and_admin_remove(client, admin, riya):
+    verified_employer(client, admin, riya); j = live_job(client, admin, riya)
+    for i in (1, 2, 3): client.post(f"/hiring/jobs/{j['id']}/report", headers=login(client, f"u{i}@demo.vibeloop.app"), json={"reason": "fee_asked"})
+    assert client.get(f"/hiring/jobs/{j['id']}", headers=riya).json()["status"] == "paused"
+    assert client.post(f"/hiring/jobs/{j['id']}/resume", headers=riya).status_code == 409      # waits for review
+    assert client.get("/admin/hiring/jobs?status=reported", headers=admin).json()["items"][0]["id"] == j["id"]
+    assert client.post(f"/admin/hiring/jobs/{j['id']}/review", headers=admin, json={"decision": "remove", "note": "asked candidates for fees"}).json()["status"] == "removed"
+
+def test_resume_retention_180_days(client, admin, riya):
+    verified_employer(client, admin, riya); j = live_job(client, admin, riya)
+    u1 = candidate(client); cv = upload(client, u1, "cv.png", PNG)["url"]
+    a = client.post(f"/hiring/jobs/{j['id']}/apply", headers=u1, json={"answers": ["3"], "consent": True, "resumeUrl": cv}).json()
+    client.post(f"/hiring/jobs/{j['id']}/close", headers=riya)
+    with SessionLocal() as db:
+        assert prune_closed(db) == 0                                           # closed just now: kept
+        db.get(H.Job, j["id"]).closed_at = M.now_ms() - RESUME_KEEP_MS - 1; db.commit()
+        assert prune_closed(db) == 1
+        x = db.get(H.Application, a["id"]); assert x.resume_url is None and x.answers == [] and x.pruned and x.status == "applied"

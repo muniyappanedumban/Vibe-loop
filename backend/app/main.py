@@ -52,10 +52,11 @@ def start_loops(stop):
     from .routes_recon import recon_loop          # nightly reconciliation, deferral, settlements, campaigns
     from .alert_sink import alert_loop            # ENT-09: alert rules → webhook
     from .routes_retention import retention_loop  # ENT-12: scheduled retention purge (policy.scheduled)
+    from .routes_hiring import hiring_loop          # hiring: close past-deadline jobs, prune resumes 180 d after close
     jobs.start("render", render_loop, stop, leader=False)  # renders claim jobs with SKIP LOCKED: parallel across processes is fine
     for name, fn in (("purge", purge_loop), ("addons", addons_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
-                     ("retention", retention_loop)):
+                     ("retention", retention_loop), ("hiring", hiring_loop)):
         jobs.start(name, fn, stop)
 
 @asynccontextmanager
@@ -726,3 +727,7 @@ from . import routes_shoptags; app.include_router(routes_shoptags.router)  # sho
 from . import routes_device_login; app.include_router(routes_device_login.router)  # sign in with a code / approval from a signed-in device
 from . import routes_account_mode; app.include_router(routes_account_mode.router)  # HGV2-02 general/professional/organisation + Hush/Glow + work switch
 from . import routes_pro_profile; app.include_router(routes_pro_profile.router)  # HGV2-03 professional profile + verification desk
+from . import routes_org; app.include_router(routes_org.router)  # HGV2-04 organisation workspace on the business account
+from . import models_hiring  # noqa: E402,F401  hiring tables
+from . import routes_hiring; app.include_router(routes_hiring.router)  # HGV2-19/20 hiring: jobs, applications, pipeline, reports
+from . import routes_meetings; app.include_router(routes_meetings.router)  # HGV2-21 official meetings + interviews
