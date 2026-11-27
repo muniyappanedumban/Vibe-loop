@@ -246,3 +246,20 @@ def prune_meetings(db: Session) -> int:
         for p in _parts(db, m.id): p.feedback = None
         n += 1
     db.commit(); return n
+
+
+# ---------- report targets in the one staff queue (vibeloop3 #386 registry; no-op until it is merged) ----------
+def _register_report_targets():
+    try: from .routes_speakup import register_target
+    except ImportError: return
+    def job_info(db, i):
+        j = db.get(H.Job, i); return j and {"label": j.title, "userId": j.poster_id, "status": j.status}
+    def job_remove(db, i):
+        j = db.get(H.Job, i)
+        if j: j.status = "removed"; return f"removed job:{i}"
+    register_target("job", info=job_info, visible=lambda db, u, i: (j := db.get(H.Job, i)) is not None and j.status in ("open", "paused"), remove=job_remove)
+    def mtg_info(db, i):
+        m = db.get(H.Meeting, i); return m and {"label": f"{m.title} ({m.code})", "userId": m.host_id, "status": m.status}
+    register_target("meeting", info=mtg_info, visible=lambda db, u, i: db.get(H.MeetingParticipant, (i, u.id)) is not None, remove=None)
+
+_register_report_targets()
