@@ -13,7 +13,7 @@ CHAT_PREFIXES = ("/friends", "/pings", "/conv", "/messages", "/search/messages",
 # Glow-only APIs: the "social" module switch and kill switch must cover all of them, not just /posts (HGV2-01).
 # Shared surfaces (/me, /users, /search, /notices, /uploads, /media) stay open so Hush keeps working when Glow is off.
 SOCIAL_PREFIXES = ("/posts", "/comments", "/collections", "/feed", "/follow", "/sparks", "/stickers", "/chains", "/echoes",
-                   "/vouches", "/trends", "/lifereel", "/sounds", "/creators")
+                   "/vouches", "/trends", "/sounds", "/creators")   # not /lifereel: it spans Glow and Hush
 OTP_PATHS = ("/auth/otp/request", "/auth/register")
 
 async def _send_json(send, status: int, detail: str, extra=()):
