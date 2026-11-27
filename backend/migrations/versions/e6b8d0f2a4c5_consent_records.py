@@ -1,14 +1,14 @@
 """ENT-11 consent records
 
 Revision ID: e6b8d0f2a4c5
-Revises: d5a7c9e1f3b4
+Revises: e1a2b3c4d5f6
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
 revision: str = 'e6b8d0f2a4c5'
-down_revision: Union[str, Sequence[str], None] = 'd5a7c9e1f3b4'
+down_revision: Union[str, Sequence[str], None] = 'e1a2b3c4d5f6'
 branch_labels = None
 depends_on = None
 
