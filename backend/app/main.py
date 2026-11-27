@@ -214,6 +214,10 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     # Privacy: close-friends Blinks only for the author's close friends; private accounts' Blinks only for followers.
     _close = set(db.scalars(select(M.Friend.user_id).where(M.Friend.friend_id == u.id, M.Friend.close == True, M.Friend.user_id.in_({s.author_id for s in sparks if s.close} or {""}))))  # noqa: E712
     sparks = [s for s in sparks if s.author_id == u.id or (s.author_id not in hid and (not s.close or s.author_id in _close))]
+    from .content_prefs import active as _prefs, muted_author as _muted  # FSI-3: Blinks muted (stories/all) or hidden stay out
+    _cp = _prefs(db, u, "glow"); _hid = _cp["hide"].get("story", set()) | _cp["ni"].get("story", set())
+    posts = [p for p in posts if not __import__("app.content_prefs", fromlist=["post_blocked"]).post_blocked(_cp, p)]
+    sparks = [s for s in sparks if s.author_id == u.id or (s.id not in _hid and not _muted(_cp, s.author_id, "stories"))]
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
@@ -590,8 +594,10 @@ def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX,
     s = select(M.User).order_by(M.User.created_at, M.User.id).offset(offset).limit(page(limit))
     if q: s = s.where(or_(M.User.email.ilike(f"%{q}%"), M.User.handle.ilike(f"%{q}%"), M.User.name.ilike(f"%{q}%")))
     return [user_admin_json(u) for u in db.scalars(s)]
+from . import stepup as _stepup  # noqa: E402  HGV2-05 step-up + scoped codes
+app.include_router(_stepup.router)
 @app.patch("/admin/users/{uid}")
-def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Session = Depends(get_db)):
+def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Session = Depends(get_db), _s=Depends(_stepup.require_step_up("admin_change"))):
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "Not found")
     small_dict(b, "body", 10, 1000)
