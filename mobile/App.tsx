@@ -46,6 +46,7 @@ import { SecurityCenter, TwoFactor, Devices, AccountActivity } from './src/scree
 import { DeleteAccount, MyData, AccountStanding } from './src/screens/Privacy';
 import { GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival } from './src/screens/Addons';
 import { ADDON_SCREENS } from './src/screens/extras/index';
+import { AppErrorBoundary, SlowNetworkPill, UpdateNote } from './src/components/SystemStates';
 import { StepUpHost } from './src/components/StepUpHost';
 import { Home, Motion, Sparks, NewPost } from './src/screens/Social';
 import { Search } from './src/screens/Connect';
@@ -180,6 +181,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style={isDark() ? "light" : "dark"} />
+      <AppErrorBoundary>
       <NavigationContainer ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
         <Stack.Navigator initialRouteName={initial} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: reduceMotion() ? 'none' : 'slide_from_right' }}>
           <Stack.Screen name="Onboarding" component={Onboarding} />
@@ -190,11 +192,14 @@ export default function App() {
           {Object.entries(GATED).map(([k, Comp]) => <Stack.Screen key={k} name={k} component={Comp} />)}
         </Stack.Navigator>
       </NavigationContainer>
+      </AppErrorBoundary>
       <ConsentGate />
       <AnnouncementHost />
       <InAppHost />
       <PromoInterstitial />
       <StepUpHost />
+      <SlowNetworkPill />
+      <UpdateNote />
       <GateOverlay />
     </SafeAreaProvider>
   );
