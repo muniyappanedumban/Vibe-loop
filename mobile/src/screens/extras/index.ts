@@ -29,8 +29,6 @@ Object.assign(ADDON_SCREENS, { FeedPrefs });
 // Store: files you bought (#259)
 import { Purchases, RefundRequests } from '../Money2';
 Object.assign(ADDON_SCREENS, { Purchases, RefundRequests });
-import { Purchases } from '../Money2';
-Object.assign(ADDON_SCREENS, { Purchases });
 // Hush group info (HGV2-08)
 import { GroupInfo } from '../../chat/screens/GroupInfo';
 Object.assign(ADDON_SCREENS, { GroupInfo });
