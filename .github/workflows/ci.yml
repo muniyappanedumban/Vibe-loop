@@ -3,7 +3,7 @@ name: CI
 
 on:
   push:
-    branches: [main]      # develop is tested by deploy-staging.yml
+    branches: [main, develop]   # every merge is tested; deploying is a separate, manual workflow
   pull_request:
   workflow_call:          # lets the deploy workflows reuse these checks
 
