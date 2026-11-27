@@ -3,6 +3,7 @@
 // instantly and nothing bounces, pulses or shimmers.
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable, PressableProps, Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
+import { C } from '../theme/tokens';
 
 let reduce = false; const subs = new Set<(v: boolean) => void>();
 AccessibilityInfo.isReduceMotionEnabled?.().then(v => { reduce = !!v; subs.forEach(f => f(reduce)); }).catch(() => {});
@@ -56,7 +57,7 @@ export function Skeleton({ w = '100%', h = 16, r = 10, style }: { w?: number | `
 /** A card-shaped skeleton for feeds and lists. */
 export function SkeletonCard({ media = true }: { media?: boolean }) {
   return (
-    <View style={{ backgroundColor: '#fff', borderRadius: 22, padding: 14, marginBottom: 14, gap: 10 }}>
+    <View style={{ backgroundColor: C.surface, borderRadius: 22, padding: 14, marginBottom: 14, gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Skeleton w={40} h={40} r={20} /><View style={{ flex: 1, gap: 6 }}><Skeleton w="50%" h={12} /><Skeleton w="30%" h={10} /></View></View>
       {media ? <Skeleton h={220} r={18} /> : null}
       <Skeleton w="80%" h={12} />

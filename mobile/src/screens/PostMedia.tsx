@@ -1,5 +1,6 @@
 // Multi-photo carousel (post card + detail), Post detail, and the Scheduled posts screen.
 import React, { useCallback, useEffect, useState } from 'react';
+import { withParams } from '../components/RouteGuard';
 import { SkeletonCard } from '../lib/motion';
 import { Image } from 'react-native';
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator, NativeSyntheticEvent, NativeScrollEvent, useWindowDimensions } from 'react-native';
@@ -42,7 +43,8 @@ export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos 
   );
 }
 
-export function PostDetail({ navigation, route }: any) {
+export const PostDetail = withParams(PostDetailScreen, ['id'], 'Post');
+function PostDetailScreen({ navigation, route }: any) {
   const id: string = route?.params?.id ?? '';
   const [p, setP] = useState<Post | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(true);
   const load = useCallback(() => { setBusy(true); setErr(null); call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(setP).catch(e => setErr(e.message ?? 'Could not load this post')).finally(() => setBusy(false)); }, [id]);
