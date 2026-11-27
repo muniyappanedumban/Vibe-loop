@@ -14,6 +14,13 @@ from . import models as M
 from .security import current_user
 
 router = APIRouter()
+from .config_resolver import BASE
+BASE["features"].setdefault("brandEnquiries", False)  # server switch, off by default (owner rule for new modules)
+
+
+def _gate(db: Session, u: M.User):
+    from .realtime import feature
+    if not feature(db, u, "brandEnquiries"): raise HTTPException(403, "Brand enquiries are turned off")
 BUDGETS = ("under_10k", "10k_50k", "50k_2l", "2l_plus", "not_sure")
 STATUSES = ("new", "replied", "declined", "spam")
 DAY = 86_400_000; KEEP = 180 * DAY; PER_DAY = 5
@@ -29,6 +36,7 @@ def _open(db: Session, uid: str) -> dict:
 
 @router.get("/users/{uid}/enquiry-form")
 def form(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u)
     t = db.get(M.User, uid)
     if not t or t.suspended: raise HTTPException(404, "Not found")
     o = _open(db, uid)
@@ -41,6 +49,7 @@ class OpenIn(BaseModel):
 
 @router.put("/me/enquiry-form")
 def set_open(b: OpenIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u)
     if b.on and _teen(u): raise HTTPException(403, "Brand enquiries are for adult accounts")
     db.merge(M.KV(ns="enq_open", key=u.id, value={"on": b.on, "note": b.note.strip()})); db.commit(); return {"on": b.on, "note": b.note.strip()}
 
@@ -53,6 +62,7 @@ class EnqIn(BaseModel):
 
 @router.post("/users/{uid}/enquiries")
 def send(uid: str, b: EnqIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u)
     t = db.get(M.User, uid)
     if not t or t.suspended or t.id == u.id: raise HTTPException(404, "Not found")
     from .v2common import blocked_between
@@ -78,6 +88,7 @@ def send(uid: str, b: EnqIn, u: M.User = Depends(current_user), db: Session = De
 
 @router.get("/me/enquiries")
 def inbox(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u)
     now = M.now_ms(); out = []
     for r in db.scalars(select(M.KV).where(M.KV.ns == "enq")):
         v = r.value or {}
@@ -90,6 +101,7 @@ def inbox(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.get("/me/enquiries/sent")
 def sent(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u)
     rows = [dict(r.value) for r in db.scalars(select(M.KV).where(M.KV.ns == "enq")) if (r.value or {}).get("from") == u.id]
     for v in rows:
         v.pop("email", None); v["status"] = "declined" if v["status"] == "spam" else v["status"]  # sender never learns they were marked spam
@@ -100,6 +112,7 @@ class StatusIn(BaseModel): status: str
 
 @router.post("/me/enquiries/{eid}")
 def set_status(eid: str, b: StatusIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u)
     r = db.get(M.KV, ("enq", eid))
     if not r or (r.value or {}).get("to") != u.id: raise HTTPException(404, "Enquiry not found")
     if b.status not in STATUSES[1:]: raise HTTPException(400, "Status: replied, declined or spam")

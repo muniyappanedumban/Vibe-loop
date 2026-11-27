@@ -1,10 +1,16 @@
 from conftest import login
+from app.config_resolver import BASE
 
 
 def body(**kw): return {"brand": "Chai Co", "email": "deals@chai.example.com", "budget": "10k_50k", "message": "We'd love a reel for our launch.", **kw}
 
 
-def test_enquiry_flow(client, riya):
+def test_switch_off_by_default(client, riya):
+    assert client.get("/me/enquiries", headers=riya).status_code == 403
+
+
+def test_enquiry_flow(client, riya, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "brandEnquiries", True)
     brand = login(client, "u4@demo.vibeloop.app")
     me = client.get("/me", headers=riya).json(); rid = me["id"]
     assert client.post(f"/users/{rid}/enquiries", headers=brand, json=body()).status_code == 404       # off by default
