@@ -32,3 +32,7 @@ Object.assign(ADDON_SCREENS, { Purchases });
 // Hush group info (HGV2-08)
 import { GroupInfo } from '../../chat/screens/GroupInfo';
 Object.assign(ADDON_SCREENS, { GroupInfo });
+
+// Hush privacy checkup (EM-12-059)
+import { PrivacyCheckup } from '../../chat/screens/PrivacyCheckup';
+Object.assign(ADDON_SCREENS, { PrivacyCheckup });
