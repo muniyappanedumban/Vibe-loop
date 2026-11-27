@@ -177,3 +177,18 @@ def redeem(b: RedeemIn, req: Request, u: M.User = Depends(current_user), db: Ses
     r.value = {**v, "used": v.get("used", 0) + 1, "redeemedBy": [*v.get("redeemedBy", []), u.id]}
     audit(db, u.handle, "code.redeem", f"{b.scope} {b.targetId} {r.key}"); db.commit()
     return {"ok": True, "scope": b.scope, "targetId": b.targetId, "grant": grant}
+
+
+def admin_delete_guard(request: Request, authorization: str = Header(default=""), x_step_up: str = Header(default=""), db: Session = Depends(get_db)):
+    """EM-02-032: every permanent delete in the admin API needs a fresh confirmation (scope admin_change), app-wide.
+    Same rules and 401 shape as require_step_up, so the admin's step-up sheet (#283) handles it with no page changes.
+    No-op for other requests, and while security.stepUp is off."""
+    if request.method != "DELETE" or not request.url.path.startswith("/admin/") or not _on(db): return
+    from .security import decode_access
+    try: claims = decode_access(authorization.split(" ", 1)[1])
+    except Exception: return  # unauthenticated: the route's own auth answers 401/403
+    if time.time() - int(claims.get("iat", 0)) <= FRESH_SIGNIN: return
+    u = db.get(M.User, claims.get("sub"))
+    if u and x_step_up and _token_ok(x_step_up, u, "admin_change"): return
+    raise HTTPException(401, {"code": "step_up_required", "scope": "admin_change", "methods": methods(u) if u else ["password"],
+                              "message": "Confirm it's you before deleting"})
