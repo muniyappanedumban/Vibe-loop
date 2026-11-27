@@ -122,3 +122,27 @@ def cancel(cid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
     c = _get(db, cid)
     if c.status not in ("draft", "scheduled"): raise HTTPException(409, f"Campaign is {c.status}")
     c.status = "cancelled"; audit(db, a.handle, "campaign.cancel", c.id); db.commit(); return cj(db, c, a)
+
+
+@router.get("/admin/campaigns/{cid}/delivery")
+def delivery(cid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
+    """EM-16-045/047/048/060/063: what really happened per channel — never 'delivered to every device'.
+    In-app: notices created / opened. Push: eligible people (with a device), provider-accepted, confirmed delivered
+    (provider receipt), failed (with reasons) and skipped (with reasons: no device, push off, quiet hours, …)."""
+    c = db.get(Campaign, cid)
+    if not c: raise HTTPException(404, "Campaign not found")
+    notices = select(M.Notice.user_id).where(M.Notice.kind == "campaign", M.Notice.params["campaign"].as_string() == c.id)
+    in_app = db.scalar(select(func.count()).select_from(notices.subquery())) or 0
+    opened = db.scalar(select(func.count()).select_from(M.Notice).where(M.Notice.kind == "campaign", M.Notice.params["campaign"].as_string() == c.id, M.Notice.read == True)) or 0  # noqa: E712
+    out = {"campaignId": c.id, "status": c.status, "targeted": c.targeted, "inApp": {"created": in_app, "opened": opened}, "push": None}
+    if c.push:
+        k = f"c:{c.id}"[:20]
+        eligible = db.scalar(select(func.count(func.distinct(M.PushToken.user_id))).where(M.PushToken.user_id.in_(notices))) or 0
+        devices = db.scalar(select(func.count()).select_from(M.PushToken).where(M.PushToken.user_id.in_(notices))) or 0
+        rows = db.execute(select(M.PushSend.status, M.PushSend.error, func.count()).where(M.PushSend.kind == k).group_by(M.PushSend.status, M.PushSend.error)).all()
+        by = lambda st: sum(n for s, _, n in rows if s == st)  # noqa: E731
+        reasons = lambda st: {(e or "unknown"): n for s, e, n in rows if s == st}  # noqa: E731
+        out["push"] = {"peopleWithDevice": eligible, "devices": devices, "accepted": by("sent") + by("delivered"), "confirmedDelivered": by("delivered"),
+                       "failed": by("failed"), "failureReasons": reasons("failed"), "skipped": by("skipped"), "skipReasons": reasons("skipped"),
+                       "note": "Accepted = the push service took it; confirmed = its receipt said delivered. Neither proves the person saw it; uninstalled apps show up as DeviceNotRegistered failures."}
+    return out
