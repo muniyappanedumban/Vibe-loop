@@ -33,15 +33,17 @@ MSG91 + DLT (SMS OTP, phone change) · DNS / production domain · S3 off-site ba
 legal reviews (DPDP, IT Rules, ads, GST) · independent security review · Orbit privacy sign-off · real-device testing (mobile data, Bluetooth, camera).
 
 ## Release gates
-| Gate | Status |
-|---|---|
-| G0 audit + baseline | done (registers, enterprise audit docs) |
-| G1 P0/S0 fixed, core journeys pass | partial — smoke 13/13; Flick audio device cases pending |
-| G2 launch PRs merged + staging deployed | in progress (queue above + vibeloop3 slices) |
-| G3 Android real-device | NOT STARTED — needs a real phone |
-| G4 iOS | NOT IN SCOPE (not built) |
-| G5 web/admin acceptance | partial — Chrome crawl only |
-| G6 security/privacy/legal/payment reviews | NOT STARTED — external |
-| G7 production infra | NOT STARTED — owner |
-| G8 owner authorises production | NO |
-| G9 staged rollout | NO |
+Statuses match [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md), which holds the evidence, approver and sign-off line for each gate. **No gate passes automatically; none is signed.**
+
+| Gate | Status | Evidence / what's left |
+|---|---|---|
+| G0 audit + baseline | PARTIALLY COMPLETE | Registers and enterprise audit docs are done. Awaiting owner sign-off, and some baseline docs need refreshing (ENTERPRISE_COMPLETENESS_AUDIT §0) |
+| G1 P0/S0 fixed, core journeys pass | PARTIALLY COMPLETE | Smoke 13/13, RBAC 146/0, locale 14/14. Flick audio A1 PASS (staging ffprobe) and A2–A5 PASS (emulator build 153). A6 and the device cases are in G3 |
+| G2 launch PRs merged + staging deployed | PARTIALLY COMPLETE | Queue plus vibeloop3 slices; waiting for "LATEST DEPLOYED" and the final validation pass |
+| G3 Android real-device | MISSING | Needs a real phone (mobile data, Bluetooth, camera, push) |
+| G4 iOS | NOT APPLICABLE | iOS is parked (doc 31) |
+| G5 web/admin acceptance | PARTIALLY COMPLETE | Chrome, Firefox, WebKit and 320 px crawl: no real broken screens ([WEB_ACCEPTANCE.md](WEB_ACCEPTANCE.md)). Admin write flows, role-by-role checks and the public domain are open |
+| G6 security/privacy/legal/payment reviews | MISSING | External reviews; nothing signed |
+| G7 production infra | BLOCKED | No production environment (vlq #4). Owner: AWS/IAM, DNS, S3, paging |
+| G8 owner authorises production | MISSING | Not authorised |
+| G9 staged rollout | MISSING | Depends on G7 and G8 |

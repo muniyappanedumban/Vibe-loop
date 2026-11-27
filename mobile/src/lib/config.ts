@@ -52,7 +52,11 @@ export const langNeedsReview = (l: string) => { const m = (useConfig.getState().
 type S = { cfg: AppConfig; loadedAt: number | null; error: string | null };
 export const useConfig = create<S>()(persist((): S => ({ cfg: DEFAULT_CONFIG, loadedAt: null, error: null }), { name: 'vibeloop-config', storage: createJSONStorage(() => AsyncStorage) }));
 export async function loadConfig() {
-  try { const lang = useConfig.getState().cfg.resolvedFor.lang; const cfg = await call<AppConfig>('GET', `/app-config?lang=${lang}`); useConfig.setState({ cfg: { ...DEFAULT_CONFIG, ...cfg }, loadedAt: Date.now(), error: null }); await syncTheme(cfg.theme); }
+  try { const lang = useConfig.getState().cfg.resolvedFor.lang;
+    // Signed in: the profile's language is the source of truth (Region & Lingo PATCHes it), so don't send the cached
+    // one — a ?lang= query overrides the profile on the server, which kept a newly picked language from ever applying.
+    const signedIn = (() => { try { return require('./api').online(); } catch { return false; } })();
+    const cfg = await call<AppConfig>('GET', signedIn ? '/app-config' : `/app-config?lang=${lang}`); useConfig.setState({ cfg: { ...DEFAULT_CONFIG, ...cfg }, loadedAt: Date.now(), error: null }); require('./rtl').syncRtl(cfg.resolvedFor?.lang ?? 'en', (cfg.features as any)?.rtlLayout === true).catch(() => {}); await syncTheme(cfg.theme); }
   catch (e: any) { useConfig.setState({ error: e.message }); }
 }
 /** Translate a UI string from the server-provided language pack, falling back to the English text. */

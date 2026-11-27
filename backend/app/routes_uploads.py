@@ -140,6 +140,8 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
     on_new_media(db, mf, os.path.join(MEDIA_DIR, f"{mid}.{s.ext}"), u)   # blocklist/scan on the original bytes
     from .media_privacy import strip_file
     if strip_file(os.path.join(MEDIA_DIR, f"{mid}.{s.ext}"), s.mime): mf.size = os.path.getsize(os.path.join(MEDIA_DIR, f"{mid}.{s.ext}"))   # then EXIF/GPS removed (v7 §14)
+    from . import storage
+    storage.commit(os.path.join(MEDIA_DIR, f"{mid}.{s.ext}"), f"{mid}.{s.ext}", s.mime)   # s3 mode: write-through
     s.done, s.media_id = True, mid
     audit(db, u.handle, "upload.complete", f"{mid} {s.mime} {s.size}B"); db.commit()
     return media_out(mf, s.ext)

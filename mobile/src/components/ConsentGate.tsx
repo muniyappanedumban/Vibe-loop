@@ -9,12 +9,15 @@ import { Icon } from './Icon';
 import { useSession } from '../lib/api';
 import { useConsents, DOCS, DocKey, openDoc, NOT_PUBLISHED } from '../lib/consents';
 import { signOut } from '../lib/sync';
+import { claim, release } from '../lib/guard';
 
 export function ConsentGate() {
   const active = useSession(s => (s.mode === 'online' ? s.activeId : null)); const { c, load, give } = useConsents(); const [missing, setMissing] = useState<Record<string, boolean>>({});
   const [ticked, setTicked] = useState<Record<string, boolean>>({}); const [mkt, setMkt] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (active) load(); }, [active]);
   const need = (c?.needsConsent ?? []).filter(d => DOCS[d]?.required) as DocKey[];
+  // highest-priority overlay: announcements, promos and toasts wait until consent is given (lib/guard)
+  useEffect(() => { if (active && need.length) claim('consent'); else release('consent'); }, [active, need.length]);
   if (!active || !need.length) return null;
   const first = need.every(d => !c?.documents?.[d]?.acceptedVersion);
   const accept = async () => {

@@ -28,6 +28,16 @@ async function checkout(path: string, body: any, show: (m: string, k?: 'ok' | 'e
 }
 const Provider = ({ v, set }: { v: string; set: (x: string) => void }) => (
   <View style={{ flexDirection: 'row', gap: 8, marginVertical: 8 }}><Chip label="Razorpay" active={v === 'razorpay'} onPress={() => set('razorpay')} /><Chip label="Cashfree" active={v === 'cashfree'} onPress={() => set('cashfree')} /></View>);
+/** Which ways to pay are switched on (Mission Control → payment methods, /app-config payments.methods). The hosted
+ *  checkout shows exactly these; this line just tells people before they tap Buy. Older servers: nothing shown. */
+function PayMethods() {
+  const m = useConfig(st => (st.cfg as any).payments?.methods);
+  if (!m) return null;
+  const upi = m.upi?.enabled ? `UPI${[m.upi.intent && 'app', m.upi.collect && 'UPI ID', m.upi.qr && 'QR'].filter(Boolean).length ? ` (${[m.upi.intent && 'app', m.upi.collect && 'UPI ID', m.upi.qr && 'QR'].filter(Boolean).join(' · ')})` : ''}` : null;
+  const ways = [upi, m.card && 'cards', m.netbanking && 'netbanking', m.wallet && 'wallets'].filter(Boolean);
+  const onlyUpi = m.upi?.enabled && !m.card && !m.netbanking && !m.wallet;
+  return <Text style={[T.small, { marginBottom: 8 }]}>{ways.length ? `Pay by ${ways.join(', ')}.` : 'Payments are paused right now.'}{m.minOrder ? ` Minimum ₹${(m.minOrder / 100).toLocaleString('en-IN')}.` : ''}{onlyUpi && m.upi?.maxPerTxn ? ` UPI limit ₹${(m.upi.maxPerTxn / 100).toLocaleString('en-IN')} per payment.` : ''}</Text>;
+}
 
 export function Stash({ navigation }: any) {
   const on = useMoney('store'); const tr = useT(); const [items, setItems] = useState<Product[]>([]); const [err, setErr] = useState<string | null>(null); const [prov, setProv] = useState('razorpay'); const { toast, show } = useToast();
@@ -46,7 +56,7 @@ export function Stash({ navigation }: any) {
           <Btn title="List it" icon="shop" onPress={() => call('POST', '/store/products', { title, desc, price: Number(price) * 100, currency: 'INR', kind: 'digital' }).then(() => { show('Listed in your Stash'); setAdding(false); setTitle(''); setPrice(''); setDesc(''); load(); }).catch(e => show(e.message, 'err'))} />
           <Text style={[T.small, { marginTop: 6 }]}>Platform fee is shown to buyers before they pay.</Text>
         </Card>) : null}
-      <Text style={T.tiny}>PAY WITH</Text><Provider v={prov} set={setProv} />
+      <Text style={T.tiny}>PAY WITH</Text><Provider v={prov} set={setProv} /><PayMethods />
       {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         {items.filter(p => p.active).map(p => { const c = creator(p.creatorId); return (
@@ -72,7 +82,7 @@ export function BackstagePass() {
     <View style={{ flex: 1 }}><Screen>
       <Header title={tr('name.subscription', 'Backstage Pass')} sub="Support creators, unlock extras" />
       {me?.subscription ? <Card style={{ marginBottom: 12, borderColor: C.mint }}><Row icon="check" tint="#12A27C" title={`Active · ${me.subscription.planId}`} sub={`Renews ${new Date(me.subscription.renewsAt).toDateString()}`} /></Card> : null}
-      <Text style={T.tiny}>PAY WITH</Text><Provider v={prov} set={setProv} />
+      <Text style={T.tiny}>PAY WITH</Text><Provider v={prov} set={setProv} /><PayMethods />
       {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
       {plans.map(p => (
         <LinearGradient key={p.id} colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.plan}>
@@ -95,7 +105,7 @@ export function Props({ route }: any) {
       <Header title={`${tr('name.tip', 'Props')} for ${c.name.split(' ')[0]}`} sub="A small thank-you, straight to the creator" />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{[2000, 5000, 10000, 25000].map(a => <Chip key={a} label={`₹${a / 100}`} active={amt === a} onPress={() => setAmt(a)} />)}</View>
       <View style={{ marginTop: S.lg }}><Field label="Note (optional)" value={note} onChangeText={setNote} maxLength={120} /></View>
-      <Text style={T.tiny}>PAY WITH</Text><Provider v={prov} set={setProv} />
+      <Text style={T.tiny}>PAY WITH</Text><Provider v={prov} set={setProv} /><PayMethods />
       <Btn title={`Send ₹${amt / 100} Props`} icon="star" onPress={() => checkout('/money/tips', { to, amount: amt, provider: prov, note }, show)} />
     </Screen>{toast}</View>
   );
