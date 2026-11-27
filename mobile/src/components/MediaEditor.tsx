@@ -145,7 +145,7 @@ const st = StyleSheet.create({
   grid: { position: 'absolute', backgroundColor: 'rgba(255,255,255,.35)' },
   hint: { color: 'rgba(255,255,255,.6)', fontSize: 12, marginTop: 10 },
   mini: { width: 52, height: 52, borderRadius: 12, borderWidth: 2, borderColor: 'transparent', padding: 0, overflow: 'hidden' },
-  panel: { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, marginHorizontal: 0 },
+  panel: { backgroundColor: C.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, marginHorizontal: 0 },
   size: { alignItems: 'center', justifyContent: 'center', gap: 6, minWidth: 74, height: 64, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, paddingHorizontal: 8 },
   sizeBox: { borderWidth: 2, borderRadius: 3 }, sizeT: { fontSize: 12, fontWeight: '700', color: C.ink },
   tools: { flexDirection: 'row', gap: 8, marginTop: 12 },
