@@ -19,6 +19,10 @@ import { startUsageReporter } from './src/lib/usage';
 import { useConfig, loadConfig, navItems } from './src/lib/config';
 import { chat } from './src/chat/useChat';
 import { gate } from './src/components/Gate';
+import { AnnouncementHost } from './src/components/AnnouncementHost';
+import { InAppHost } from './src/components/InAppHost';
+import { PromoInterstitial } from './src/components/PromoInterstitial';
+import { useRoute, setNavigator } from './src/lib/guard';
 import { ChatBubble } from './src/components/ModuleSwitch';
 import Onboarding from './src/screens/Onboarding';
 import SignIn from './src/screens/SignIn';
@@ -78,6 +82,10 @@ const Stack = createNativeStackNavigator();
 const SocialTab = createBottomTabNavigator();
 const ChatTab = createBottomTabNavigator();
 export const navRef = createNavigationContainerRef<any>();
+// Promotion Centre hosts need the current screen (never interrupt calls/sign-in/payments) and the Glow/Hush module.
+const trackRoute = () => { const r = navRef.getCurrentRoute(); useRoute.setState({ name: r?.name ?? null, module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
+setNavigator((route, params) => { try { (navRef as any).navigate(route, params); } catch {} });
+useSession.subscribe(s => useRoute.setState({ module: s.module === 'chat' ? 'chat' : 'social' }));
 
 const SOCIAL_TABS: Record<string, React.ComponentType<any>> = { Home, Explore, Create: NewPost, Motion, Profile };
 const CHAT_TABS: Record<string, React.ComponentType<any>> = { Chats: ChatList, Friends, Vibes, Towns, ChatMe };
@@ -166,7 +174,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style={isDark() ? "light" : "dark"} />
-      <NavigationContainer ref={navRef} onReady={onReady} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
+      <NavigationContainer ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
         <Stack.Navigator initialRouteName={initial} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: reduceMotion() ? 'none' : 'slide_from_right' }}>
           <Stack.Screen name="Onboarding" component={Onboarding} />
           <Stack.Screen name="SignIn" component={SignIn} />
@@ -176,6 +184,9 @@ export default function App() {
           {Object.entries(GATED).map(([k, Comp]) => <Stack.Screen key={k} name={k} component={Comp} />)}
         </Stack.Navigator>
       </NavigationContainer>
+      <AnnouncementHost />
+      <InAppHost />
+      <PromoInterstitial />
       <GateOverlay />
     </SafeAreaProvider>
   );
