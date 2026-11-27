@@ -303,9 +303,9 @@ export function CreatorMilestones({ navigation }: any) {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ backgroundColor: C.violetSoft }}>
         <Text style={T.tiny}>YOUR PROGRESS</Text>
-        <Text style={[T.h2, { marginTop: 4 }]}>{d.progress.followers.toLocaleString()} followers</Text>
+        <Text style={[T.h2, { marginTop: 4 }]}>{d.progress.followers.toLocaleString('en-IN')} followers</Text>
         <Bar pct={d.progress.pct} />
-        <Text style={[T.small, { marginTop: 4 }]}>{d.progress.next ? `Next card at ${d.progress.next.toLocaleString()}` : 'Every milestone unlocked'}</Text>
+        <Text style={[T.small, { marginTop: 4 }]}>{d.progress.next ? `Next card at ${d.progress.next.toLocaleString('en-IN')}` : 'Every milestone unlocked'}</Text>
       </Card>
       {d.mine.length ? <Section title="Your cards"><Card>{d.mine.map(m => <Row key={m.id} icon="trophy" title={m.label} sub={`${m.congrats} congrats · ${ago(m.at)}`} onPress={() => open(m)} />)}</Card></Section> : null}
       <Section title="From creators you follow"><Card>
