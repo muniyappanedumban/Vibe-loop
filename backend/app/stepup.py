@@ -157,6 +157,21 @@ class RedeemIn(BaseModel):
     scope: str = Field(pattern="^(group_admission|sensitive_content)$"); targetId: str = Field(min_length=1, max_length=80)
     code: str = Field(pattern=r"^\d{6}$")
 
+def _bump_fail(db: Session, key: str):
+    """Add one wrong try to the per-target counter. Parallel wrong guesses must not 500 on the first insert: the counter row is
+    created in a savepoint and, if another request created it first, updated under a row lock instead."""
+    from sqlalchemy.exc import IntegrityError
+    now = M.now_ms()
+    row = db.get(M.KV, ("code_fail", key), with_for_update=True)
+    if row is None:
+        sp = db.begin_nested()
+        try:
+            db.add(M.KV(ns="code_fail", key=key, value={"at": [now]})); sp.commit(); return
+        except IntegrityError:
+            sp.rollback(); row = db.get(M.KV, ("code_fail", key), with_for_update=True, populate_existing=True)
+    recent = [t for t in ((row.value or {}).get("at", [])) if t > now - 15 * 60_000]
+    row.value = {"at": [*recent, now]}
+
 @router.post("/codes/redeem")
 def redeem(b: RedeemIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     reg = _SCOPES.get(b.scope)
@@ -168,9 +183,7 @@ def redeem(b: RedeemIn, req: Request, u: M.User = Depends(current_user), db: Ses
     r = db.get(M.KV, (CODE_NS, _h(b.scope, b.targetId, b.code)[:64]), with_for_update=True)   # row lock: two redeemers can't both take the last use
     v = (r.value or {}) if r else {}
     if not r or v.get("revoked") or v.get("exp", 0) < M.now_ms() or v.get("used", 0) >= v.get("uses", 1) or u.id in v.get("redeemedBy", []):
-        val = {"at": [*recent, M.now_ms()]}
-        if fails: fails.value = val
-        else: db.add(M.KV(ns="code_fail", key=lock[:80], value=val))
+        _bump_fail(db, lock[:80])
         audit(db, u.handle, "code.redeem_failed", f"{b.scope} {b.targetId}"); db.commit()
         raise HTTPException(400, "That code isn't valid")
     grant = reg[1](db, u, b.targetId)

@@ -51,3 +51,17 @@ def test_scoped_codes(client, riya):
         assert client.post("/codes", headers=riya, json={"scope": "sensitive_content", "targetId": "x"}).status_code == 409   # not registered yet
     finally:
         stepup._SCOPES.pop("group_admission", None)
+
+
+def test_single_use_code_race(client, riya):
+    """V2 release test 'QR/code replay': 6 people redeem one single-use code at the same moment → exactly one gets in."""
+    import concurrent.futures as cf
+    stepup.register_scope("group_admission", lambda db, u, t: u.handle == "@riya.makes", lambda db, u, t: {"joined": t})
+    try:
+        c = client.post("/codes", headers=riya, json={"scope": "group_admission", "targetId": "grpR", "uses": 1}).json()
+        hs = [login(client, f"u{i}@demo.vibeloop.app") for i in range(1, 7)]
+        with cf.ThreadPoolExecutor(6) as ex:
+            codes = list(ex.map(lambda h: client.post("/codes/redeem", headers=h, json={"scope": "group_admission", "targetId": "grpR", "code": c["code"]}).status_code, hs))
+        assert codes.count(200) == 1 and codes.count(400) == 5, codes
+    finally:
+        stepup._SCOPES.pop("group_admission", None)
