@@ -8,7 +8,7 @@ the room on the media server too). It extends the existing `live_events` table (
 - Tokens: HS256 JWT in LiveKit's access-token format (iss = API key, sub = identity, video grant), 2 h max.
 - Media server keys live in Admin → Plugs → "livekit" (url, apiKey, apiSecret). Without them the API says so (503);
   it never pretends a broadcast is live.
-- Switches: screens.Live (existing, middleware) and features.liveStreams (off by default).
+- Switch: the existing screens.Live (middleware, off by default) — no second switch.
 Not here yet: gifts during a live (reuse /earn/gifts/send), replay as a Flick (needs recording consent + egress)."""
 import time
 from typing import Literal
@@ -39,8 +39,7 @@ class LiveComment(Base):
 
 
 def _on(db: Session, u: M.User):
-    from .realtime import feature
-    if not feature(db, u, "liveStreams"): raise HTTPException(403, "Live is turned off")
+    """The existing screens.Live switch (middleware SCREEN_AREAS) already refuses /live/* when off; nothing more here."""
 
 def _server(db: Session) -> dict:
     from .routes_integrations import get_config

@@ -1,0 +1,306 @@
+"""HGV2-13 lead forms (V2 §07 "one form lead engine"): one reusable, versioned form placed in many places, one response
+per person per form, explicit consent naming the recipient and purpose, answers encrypted at rest.
+
+- Form: name, purpose, standard fields (name/phone/email/city/state/pin) and up to 10 custom questions, consent text,
+  retention (days), optional expiry and target count. Editing creates a new version; responses keep the version they answered.
+- Placement: where the form is shown (group, post, chat, qr, web, company page). Each has its own attribution code, so the
+  inbox can show which placement brought each response (one response id, deduplicated across placements).
+- Submit: signed-in people (profile values may prefill on the app) or anyone on the web link (no install needed).
+  Duplicates (same person, or same email/phone on the web) are refused quietly. Teens can't create or answer (decision 16).
+- The respondent gets a consent receipt: what was shared, with whom, why, and for how long.
+Admin switch: features.leadForms (off by default). Inbox, statuses and export are HGV2-14."""
+import hashlib, json, secrets
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Header, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import String, Text, Integer, BigInteger, Boolean, ForeignKey, JSON, Index, UniqueConstraint, select, func, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Mapped, mapped_column, Session
+from .db import Base, get_db
+from . import models as M
+from .models import now_ms, nid
+from .security import current_user, audit
+from .ratelimit import write_limit, limiter, client_ip, _deny
+
+router = APIRouter()
+DAY = 86_400_000
+STD_FIELDS = ("name", "phone", "email", "city", "state", "pin")
+PLACES = ("group", "post", "chat", "qr", "web", "company")
+
+
+class LeadForm(Base):
+    __tablename__ = "lead_forms"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("lf"))
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80)); purpose: Mapped[str] = mapped_column(String(300))
+    template: Mapped[str] = mapped_column(String(24), default="custom")
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    spec: Mapped[dict] = mapped_column(JSON, default=dict)          # {fields:[..], questions:[{id,label,type,options,required}], consent, thankYou}
+    retention_days: Mapped[int] = mapped_column(Integer, default=90)
+    expires_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    target_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status: Mapped[str] = mapped_column(String(10), default="active")   # active | closed
+    at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+
+class LeadPlacement(Base):
+    __tablename__ = "lead_placements"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("lp"))
+    form_id: Mapped[str] = mapped_column(ForeignKey("lead_forms.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10)); ref_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    code: Mapped[str] = mapped_column(String(24), unique=True)       # public attribution code used in links / QR
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    views: Mapped[int] = mapped_column(Integer, default=0)
+    duplicates: Mapped[int] = mapped_column(Integer, default=0)
+    at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+
+class LeadResponse(Base):
+    __tablename__ = "lead_responses"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("lr"))
+    form_id: Mapped[str] = mapped_column(ForeignKey("lead_forms.id", ondelete="CASCADE"))
+    form_version: Mapped[int] = mapped_column(Integer)
+    placement_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    user_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    dedupe_key: Mapped[str] = mapped_column(String(64))
+    answers: Mapped[str] = mapped_column(Text)                        # encrypted JSON (crypto_store)
+    marketing_opt_in: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(12), default="new")   # new | contacted | qualified | converted | invalid | disputed
+    assignee: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    note: Mapped[str] = mapped_column(Text, default="")
+    purge_at: Mapped[int] = mapped_column(BigInteger)
+    at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    __table_args__ = (UniqueConstraint("form_id", "dedupe_key", name="uq_lead_responses_form_dedupe"), Index("ix_lead_responses_form_at", "form_id", "at"))
+
+
+def _on(db: Session, u: M.User | None):
+    from .realtime import feature
+    if not feature(db, u, "leadForms"): raise HTTPException(403, "Lead forms are turned off")
+
+def _adult(u: M.User):
+    if (u.profile or {}).get("teen"): raise HTTPException(403, "Lead forms are for adults")
+
+class Question(BaseModel):
+    id: str = Field(pattern=r"^[a-z0-9_]{1,24}$"); label: str = Field(min_length=1, max_length=120)
+    type: Literal["text", "choice", "number", "yesno"] = "text"; options: list[str] = Field(default_factory=list, max_length=12); required: bool = False
+
+class FormIn(BaseModel):
+    name: str = Field(min_length=2, max_length=80); purpose: str = Field(min_length=5, max_length=300)
+    template: Literal["custom", "event_rsvp", "community_interest", "local_service", "feedback", "creator_interest", "group_registration",
+                      "hiring", "it_project", "freelance", "client_vendor", "business_meeting", "app_promotion"] = "custom"
+    fields: list[Literal[STD_FIELDS]] = Field(default_factory=lambda: ["name"], max_length=6)  # type: ignore[valid-type]
+    questions: list[Question] = Field(default_factory=list, max_length=10)
+    consent: str = Field(min_length=10, max_length=500); thankYou: str = Field(default="Thanks — your answers were sent.", max_length=200)
+    retentionDays: int = Field(default=90, ge=7, le=365); expiresInDays: int | None = Field(default=None, ge=1, le=365); targetCount: int | None = Field(default=None, ge=1, le=1_000_000)
+
+def form_json(f: LeadForm, owner: M.User | None = None, counts: dict | None = None) -> dict:
+    return {"id": f.id, "name": f.name, "purpose": f.purpose, "template": f.template, "version": f.version, "fields": f.spec.get("fields", []),
+            "questions": f.spec.get("questions", []), "consent": f.spec.get("consent"), "thankYou": f.spec.get("thankYou"), "retentionDays": f.retention_days,
+            "expiresAt": f.expires_at, "targetCount": f.target_count, "status": f.status, **({"recipient": owner.name} if owner else {}), **(counts or {})}
+
+def _spec(b: FormIn) -> dict:
+    ids = [q.id for q in b.questions]
+    if len(set(ids)) != len(ids): raise HTTPException(400, "Question ids must be unique")
+    if not b.fields and not b.questions: raise HTTPException(400, "Add at least one field or question")
+    return {"fields": list(dict.fromkeys(b.fields)), "questions": [q.model_dump() for q in b.questions], "consent": b.consent, "thankYou": b.thankYou}
+
+@router.post("/lead-forms")
+def create_form(b: FormIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
+    _on(db, u); _adult(u)
+    f = LeadForm(owner_id=u.id, name=b.name.strip(), purpose=b.purpose.strip(), template=b.template, spec=_spec(b), retention_days=b.retentionDays,
+                 expires_at=now_ms() + b.expiresInDays * DAY if b.expiresInDays else None, target_count=b.targetCount)
+    db.add(f); db.flush(); audit(db, u.handle, "leadform.create", f.id); db.commit(); return form_json(f)
+
+def _own(db: Session, fid: str, u: M.User) -> LeadForm:
+    f = db.get(LeadForm, fid)
+    if not f or f.owner_id != u.id: raise HTTPException(404, "Form not found")
+    return f
+
+@router.get("/lead-forms")
+def my_forms(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)
+    rows = db.scalars(select(LeadForm).where(LeadForm.owner_id == u.id).order_by(LeadForm.at.desc()).limit(200)).all()
+    n = dict(db.execute(select(LeadResponse.form_id, func.count()).where(LeadResponse.form_id.in_([f.id for f in rows] or [""])).group_by(LeadResponse.form_id)).all())
+    return [form_json(f, counts={"responses": n.get(f.id, 0)}) for f in rows]
+
+@router.put("/lead-forms/{fid}")
+def edit_form(fid: str, b: FormIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """A material edit makes a new version; earlier responses keep the version they answered."""
+    _on(db, u); f = _own(db, fid, u)
+    f.name, f.purpose, f.template, f.spec, f.retention_days = b.name.strip(), b.purpose.strip(), b.template, _spec(b), b.retentionDays
+    f.expires_at = now_ms() + b.expiresInDays * DAY if b.expiresInDays else None; f.target_count = b.targetCount; f.version += 1
+    audit(db, u.handle, "leadform.edit", f"{f.id} v{f.version}"); db.commit(); return form_json(f)
+
+@router.post("/lead-forms/{fid}/close")
+def close_form(fid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u); f = _own(db, fid, u); f.status = "closed"; audit(db, u.handle, "leadform.close", f.id); db.commit(); return form_json(f)
+
+class PlaceIn(BaseModel): kind: Literal[PLACES]; refId: str | None = Field(default=None, max_length=40)  # type: ignore[valid-type]
+
+@router.post("/lead-forms/{fid}/placements")
+def add_placement(fid: str, b: list[PlaceIn], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Attach the form to many places in one action; each gets its own attribution code."""
+    _on(db, u); f = _own(db, fid, u)
+    if not 1 <= len(b) <= 50: raise HTTPException(400, "Add 1 to 50 placements at a time")
+    out = []
+    for p in b:
+        x = LeadPlacement(form_id=f.id, kind=p.kind, ref_id=p.refId, code=secrets.token_urlsafe(9)); db.add(x); out.append(x)
+    db.flush(); audit(db, u.handle, "leadform.place", f"{f.id} {len(out)}"); db.commit()
+    return [{"id": x.id, "kind": x.kind, "refId": x.ref_id, "code": x.code, "link": f"/f/{x.code}"} for x in out]
+
+def _by_code(db: Session, code: str) -> tuple[LeadPlacement, LeadForm]:
+    x = db.scalar(select(LeadPlacement).where(LeadPlacement.code == code, LeadPlacement.active == True))  # noqa: E712
+    f = db.get(LeadForm, x.form_id) if x else None
+    if not x or not f: raise HTTPException(404, "Form not found")
+    if f.status != "active" or (f.expires_at and f.expires_at <= now_ms()): raise HTTPException(410, "This form is closed")
+    if f.target_count and db.scalar(select(func.count()).select_from(LeadResponse).where(LeadResponse.form_id == f.id)) >= f.target_count:
+        raise HTTPException(410, "This form has all the responses it needs")
+    return x, f
+
+def _viewer(db: Session, authorization: str) -> M.User | None:
+    from .routes_config import optional_user
+    return optional_user(db, authorization)
+
+@router.get("/f/{code}")
+def public_form(code: str, authorization: str = Header(default=""), db: Session = Depends(get_db)):
+    """What the respondent sees before answering: who receives it, why, for how long. No install or sign-in needed."""
+    u = _viewer(db, authorization); _on(db, u); x, f = _by_code(db, code)
+    db.execute(update(LeadPlacement).where(LeadPlacement.id == x.id).values(views=LeadPlacement.views + 1)); db.commit()
+    return {**form_json(f, owner=db.get(M.User, f.owner_id)), "placement": x.kind}
+
+class AnswerIn(BaseModel):
+    values: dict[str, str] = Field(default_factory=dict); consent: bool = False; marketingOptIn: bool = False
+
+def _norm(k: str, v: str) -> str:
+    v = (v or "").strip()[:200]
+    if k == "email": v = v.lower()
+    if k == "phone": v = "".join(ch for ch in v if ch.isdigit())[-10:]
+    return v
+
+@router.post("/f/{code}")
+def submit(code: str, b: AnswerIn, req: Request, authorization: str = Header(default=""), db: Session = Depends(get_db)):
+    u = _viewer(db, authorization); _on(db, u)
+    ip = client_ip(req)
+    if (r := limiter.hit(f"w:leadform:{'u:' + u.id if u else 'ip:' + ip}", 20, 3600)): _deny(r)
+    x, f = _by_code(db, code)
+    if u: _adult(u)
+    if u and u.id == f.owner_id: raise HTTPException(400, "You can't answer your own form")
+    if not b.consent: raise HTTPException(400, "Tick the box to share your answers with this recipient")
+    ans: dict[str, str] = {}
+    for k in f.spec.get("fields", []):
+        v = _norm(k, b.values.get(k, ""))
+        if not v: raise HTTPException(400, f"Please fill in {k}")
+        if k == "email" and ("@" not in v or "." not in v.split("@")[-1]): raise HTTPException(400, "Enter a valid email")
+        if k == "phone" and len(v) < 10: raise HTTPException(400, "Enter a valid 10-digit phone number")
+        if k == "pin" and not (v.isdigit() and len(v) == 6): raise HTTPException(400, "Enter a 6-digit PIN code")
+        ans[k] = v
+    for q in f.spec.get("questions", []):
+        v = (b.values.get(q["id"]) or "").strip()[:500]
+        if q["required"] and not v: raise HTTPException(400, f"Please answer: {q['label']}")
+        if v and q["type"] == "choice" and v not in q["options"]: raise HTTPException(400, f"Pick one of the options for: {q['label']}")
+        if v and q["type"] == "number" and not v.lstrip("-").replace(".", "", 1).isdigit(): raise HTTPException(400, f"Enter a number for: {q['label']}")
+        if v and q["type"] == "yesno" and v not in ("yes", "no"): raise HTTPException(400, f"Answer yes or no: {q['label']}")
+        if v: ans[q["id"]] = v
+    if u: key = "u:" + u.id
+    elif ans.get("email") or ans.get("phone"): key = "c:" + (ans.get("email") or ans.get("phone"))
+    else: raise HTTPException(400, "Sign in, or give an email or phone number, so we can avoid duplicates")
+    dkey = hashlib.sha256(f"{f.id}:{key}".encode()).hexdigest()
+    from .crypto_store import encrypt
+    resp = LeadResponse(form_id=f.id, form_version=f.version, placement_id=x.id, user_id=u.id if u else None, dedupe_key=dkey,
+                        answers=encrypt(json.dumps(ans)), marketing_opt_in=b.marketingOptIn, purge_at=now_ms() + f.retention_days * DAY)
+    try:
+        with db.begin_nested(): db.add(resp); db.flush()
+    except IntegrityError:
+        db.execute(update(LeadPlacement).where(LeadPlacement.id == x.id).values(duplicates=LeadPlacement.duplicates + 1)); db.commit()
+        return {"submitted": True, "duplicate": True, "thankYou": f.spec.get("thankYou")}
+    db.add(M.Notice(user_id=f.owner_id, kind="business", title="New form response", body=f.name, route="LeadInbox"))
+    db.commit()
+    owner = db.get(M.User, f.owner_id)
+    return {"submitted": True, "id": resp.id, "thankYou": f.spec.get("thankYou"),
+            "receipt": {"recipient": owner.name if owner else "", "purpose": f.purpose, "shared": sorted(ans), "keptForDays": f.retention_days,
+                        "marketingOptIn": b.marketingOptIn}}
+
+@router.get("/lead-forms/{fid}/responses")
+def responses(fid: str, status: str | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Owner view (decrypted, audited). Statuses, assignment and export arrive with the inbox (HGV2-14)."""
+    from .crypto_store import decrypt
+    _on(db, u); f = _own(db, fid, u)
+    q = select(LeadResponse).where(LeadResponse.form_id == f.id, LeadResponse.purge_at > now_ms())
+    if status: q = q.where(LeadResponse.status == status)
+    rows = db.scalars(q.order_by(LeadResponse.at.desc()).limit(500)).all()
+    places = {p.id: p.kind for p in db.scalars(select(LeadPlacement).where(LeadPlacement.form_id == f.id))}
+    audit(db, u.handle, "leadform.read", f"{f.id} {len(rows)}"); db.commit()
+    return [{"id": r.id, "version": r.form_version, "source": places.get(r.placement_id), "answers": json.loads(decrypt(r.answers) or "{}"),
+             "marketingOptIn": r.marketing_opt_in, "status": r.status, "assignee": r.assignee, "note": r.note, "at": r.at} for r in rows]
+
+def purge_expired(db: Session) -> int:
+    """Retention: delete responses past their purge date (called by the background loop)."""
+    from sqlalchemy import delete
+    n = db.execute(delete(LeadResponse).where(LeadResponse.purge_at <= now_ms())).rowcount; db.commit(); return n or 0
+
+
+# ---------- HGV2-14 lead inbox: funnel, statuses, assignment, notes, export, revoke, dispute ----------
+STATUSES = ("new", "contacted", "qualified", "converted", "invalid", "disputed")
+
+@router.get("/lead-forms/{fid}/funnel")
+def funnel(fid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Real counts only: link views, accepted responses, refused duplicates, and responses by status and by placement."""
+    _on(db, u); f = _own(db, fid, u)
+    pls = db.scalars(select(LeadPlacement).where(LeadPlacement.form_id == f.id)).all()
+    by_pl = dict(db.execute(select(LeadResponse.placement_id, func.count()).where(LeadResponse.form_id == f.id).group_by(LeadResponse.placement_id)).all())
+    by_st = dict(db.execute(select(LeadResponse.status, func.count()).where(LeadResponse.form_id == f.id).group_by(LeadResponse.status)).all())
+    total = sum(by_pl.values())
+    return {"views": sum(p.views for p in pls), "responses": total, "duplicates": sum(p.duplicates for p in pls),
+            "remaining": max(0, f.target_count - total) if f.target_count else None, "byStatus": {k: by_st.get(k, 0) for k in STATUSES},
+            "byPlacement": [{"id": p.id, "kind": p.kind, "refId": p.ref_id, "views": p.views, "responses": by_pl.get(p.id, 0), "duplicates": p.duplicates} for p in pls]}
+
+class TriageIn(BaseModel):
+    status: Literal[STATUSES] | None = None  # type: ignore[valid-type]
+    assignee: str | None = Field(default=None, max_length=40); note: str | None = Field(default=None, max_length=1000)
+
+def _resp(db: Session, fid: str, rid: str, u: M.User) -> tuple[LeadForm, LeadResponse]:
+    f = _own(db, fid, u); r = db.get(LeadResponse, rid)
+    if not r or r.form_id != f.id: raise HTTPException(404, "Response not found")
+    return f, r
+
+@router.patch("/lead-forms/{fid}/responses/{rid}")
+def triage(fid: str, rid: str, b: TriageIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u); f, r = _resp(db, fid, rid, u)
+    if b.assignee is not None:
+        if b.assignee and not db.scalar(select(M.User.id).where((M.User.id == b.assignee) | (M.User.handle == b.assignee))): raise HTTPException(404, "No such person")
+        r.assignee = b.assignee or None
+    if b.status: r.status = b.status
+    if b.note is not None: r.note = b.note.strip()
+    audit(db, u.handle, "leadform.triage", f"{r.id} {r.status}"); db.commit()
+    return {"id": r.id, "status": r.status, "assignee": r.assignee, "note": r.note}
+
+@router.delete("/lead-forms/{fid}/responses/{rid}")
+def revoke_response(fid: str, rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Owner deletes a response (e.g. the person asked): the data is gone, not hidden."""
+    _on(db, u); f, r = _resp(db, fid, rid, u); db.delete(r); audit(db, u.handle, "leadform.delete_response", rid); db.commit(); return {"deleted": True}
+
+@router.get("/lead-forms/{fid}/export.csv")
+def export_csv(fid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """CSV of the form's permitted fields and answers only (no internal ids of respondents). Every export is audited."""
+    import csv, io
+    from fastapi.responses import Response
+    from .crypto_store import decrypt
+    _on(db, u); f = _own(db, fid, u)
+    cols = list(f.spec.get("fields", [])) + [q["id"] for q in f.spec.get("questions", [])]
+    places = {p.id: p.kind for p in db.scalars(select(LeadPlacement).where(LeadPlacement.form_id == f.id))}
+    buf = io.StringIO(); w = csv.writer(buf); w.writerow(["received_ist", "source", "status", "marketing_opt_in", *cols])
+    import datetime as dt
+    ist = dt.timezone(dt.timedelta(hours=5, minutes=30)); n = 0
+    for r in db.scalars(select(LeadResponse).where(LeadResponse.form_id == f.id, LeadResponse.purge_at > now_ms()).order_by(LeadResponse.at)):
+        a = json.loads(decrypt(r.answers) or "{}")
+        # spreadsheet formula injection guard
+        w.writerow([dt.datetime.fromtimestamp(r.at / 1000, ist).strftime("%Y-%m-%d %H:%M"), places.get(r.placement_id, ""), r.status, "yes" if r.marketing_opt_in else "no",
+                    *[("'" + v if (v := str(a.get(c, ""))) [:1] in ("=", "+", "-", "@") else v) for c in cols]]); n += 1
+    audit(db, u.handle, "leadform.export", f"{f.id} {n}"); db.commit()
+    return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{f.id}.csv"'})
+
+class DisputeIn(BaseModel): reason: str = Field(min_length=5, max_length=500)
+
+@router.post("/lead-forms/{fid}/responses/{rid}/dispute")
+def dispute(fid: str, rid: str, b: DisputeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Owner flags an invalid or duplicate response for staff review (matters once paid lead allowances exist)."""
+    _on(db, u); f, r = _resp(db, fid, rid, u); r.status = "disputed"; r.note = (r.note + f"\n[dispute] {b.reason.strip()}").strip()
+    audit(db, u.handle, "leadform.dispute", f"{r.id} {b.reason[:80]}"); db.commit(); return {"id": r.id, "status": r.status}

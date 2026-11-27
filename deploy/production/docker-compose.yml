@@ -75,6 +75,15 @@ services:
     volumes: ["./turnserver.conf:/etc/coturn/turnserver.conf:ro"]
     restart: unless-stopped
 
+  livekit:                              # #97 Glow Live + calls above six (SFU). Off until: compose --profile live up -d livekit
+    image: livekit/livekit-server:latest   # pin a tested version before first use
+    profiles: ["live"]
+    network_mode: host
+    command: ["--config", "/etc/livekit.yaml"]
+    environment: { LIVEKIT_KEYS: "${LIVEKIT_KEYS:-}" }
+    volumes: ["./livekit.yaml:/etc/livekit.yaml:ro"]
+    restart: unless-stopped
+
   backup:                               # nightly pg_dump of RDS -> sha256 -> S3 (bucket lifecycle keeps 35 days)
     image: postgres:16-alpine
     entrypoint: ["/bin/sh", "/backup-s3.sh"]
