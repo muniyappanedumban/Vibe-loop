@@ -2,7 +2,7 @@
 // GET/PATCH /conv/{cid}/group, POST/DELETE /conv/{cid}/members, POST /conv/{cid}/leave, PUT /conv/{cid}/admins/{uid},
 // POST /conv/{cid}/owner, PUT /conv/{cid}/community. The server enforces every rule; buttons only show what your role allows.
 import React, { useEffect, useState } from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, Share } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CRow, CInput, CToggle, CAvatar, useCToast, ct } from '../ui';
 import { call, online } from '../../lib/api';
 import { chat } from '../useChat';
@@ -57,6 +57,8 @@ export function GroupInfo({ navigation, route }: any) {
         <Text style={[ct.h3, { marginBottom: 6 }]}>Hand over the group</Text>
         {g.members.map(m => <CRow key={m.id} title={m.name} right={<CBtn small kind="ghost" title="Make owner" onPress={() => act(() => call('POST', `/conv/${id}/owner`, { uid: m.id }), `${m.name.split(' ')[0]} owns the group now`)} />} />)}
       </CCard> : null}
+      <CCard style={{ marginBottom: 10 }}><CRow icon="phone" title="Call link" sub="Members tap it to start or join the group's call — only people in the group can get in"
+        onPress={() => Share.share({ message: `Join our call in ${g.title}: vibeloop://open/GroupCall?convId=${id}&media=video` }).catch(() => {})} /></CCard>
       <CBtn kind="coral" title="Leave group" disabled={busy} onPress={() => act(async () => { await call('POST', `/conv/${id}/leave`); navigation.navigate('ChatMain'); }, 'You left the group')} />
     </CScreen>{toast}</View>
   );
