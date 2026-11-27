@@ -16,6 +16,8 @@ class Job(Base):
     salary_min: Mapped[int | None] = mapped_column(BigInteger, nullable=True); salary_max: Mapped[int | None] = mapped_column(BigInteger, nullable=True)  # paise per month
     exp_min: Mapped[int] = mapped_column(Integer, default=0); exp_max: Mapped[int | None] = mapped_column(Integer, nullable=True)
     vacancies: Mapped[int] = mapped_column(Integer, default=1); work_mode: Mapped[str] = mapped_column(String(10))   # onsite|remote|hybrid
+    job_type: Mapped[str] = mapped_column(String(12), default="full_time", index=True)   # full_time|part_time|contract|internship|freelance (EM-15-007)
+    duration_months: Mapped[int | None] = mapped_column(Integer, nullable=True)   # internships / contracts
     location: Mapped[str] = mapped_column(String(120), default=""); state: Mapped[str] = mapped_column(String(40), default="", index=True)
     deadline_at: Mapped[int] = mapped_column(BigInteger)
     screening: Mapped[list] = mapped_column(JSON, default=list)       # [{q, required}]

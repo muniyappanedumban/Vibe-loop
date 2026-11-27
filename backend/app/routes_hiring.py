@@ -74,7 +74,7 @@ def _manages(db: Session, u: M.User, j: H.Job) -> bool:
 def job_json(j: H.Job, db: Session, full: bool = False) -> dict:
     out = {"id": j.id, "title": j.title, "category": j.category, "skills": j.skills, "salaryMin": j.salary_min, "salaryMax": j.salary_max,
            "expMin": j.exp_min, "expMax": j.exp_max, "vacancies": j.vacancies, "workMode": j.work_mode, "location": j.location, "state": j.state,
-           "deadlineAt": j.deadline_at, "platform": j.platform, "status": j.status, "at": j.at, "orgId": j.org_id,
+           "deadlineAt": j.deadline_at, "platform": j.platform, "status": j.status, "at": j.at, "orgId": j.org_id, "jobType": j.job_type, "durationMonths": j.duration_months,
            "description": j.description, "screening": j.screening}
     if j.org_id:
         from . import models_ads as A
@@ -97,6 +97,8 @@ class JobIn(BaseModel):
     location: str = Field(default="", max_length=120); state: str = Field(default="", max_length=40)
     deadlineDays: int = Field(default=30, ge=1, le=120); screening: list[Q] = Field(default_factory=list, max_length=10)
     platform: str = Field(default="both", pattern="^(hush|glow|both)$")
+    jobType: str = Field(default="full_time", pattern="^(full_time|part_time|contract|internship|freelance)$")
+    durationMonths: int | None = Field(default=None, ge=1, le=24)   # internships / contracts
 
 def _check(b: JobIn):
     if b.category not in CATEGORIES: raise HTTPException(400, "Unknown category")
@@ -105,6 +107,7 @@ def _check(b: JobIn):
     if b.expMax is not None and b.expMax < b.expMin: raise HTTPException(400, "Maximum experience is below the minimum")
     if CANDIDATE_FEE.search(b.title + " " + b.description): raise HTTPException(400, "Jobs can't ask candidates to pay — remove any fee or deposit")
     if b.workMode != "remote" and not b.location.strip(): raise HTTPException(400, "Add the work location")
+    if b.jobType in ("internship", "contract") and not b.durationMonths: raise HTTPException(400, "Add the duration in months for internships and contracts")
 
 @router.post("/hiring/jobs")
 def create_job(b: JobIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -115,7 +118,7 @@ def create_job(b: JobIn, req: Request, u: M.User = Depends(current_user), db: Se
     j = H.Job(poster_id=u.id, org_id=oid, title=b.title.strip(), category=b.category, description=b.description.strip(),
               skills=[s.strip()[:40] for s in b.skills if s.strip()], salary_min=b.salaryMin, salary_max=b.salaryMax, exp_min=b.expMin, exp_max=b.expMax,
               vacancies=b.vacancies, work_mode=b.workMode, location=b.location.strip(), state=b.state.strip(), deadline_at=M.now_ms() + b.deadlineDays * DAY,
-              screening=[q.model_dump() for q in b.screening], platform=b.platform, status="pending_review")
+              screening=[q.model_dump() for q in b.screening], platform=b.platform, job_type=b.jobType, duration_months=b.durationMonths, status="pending_review")
     db.add(j); db.flush(); audit(db, u.handle, "hiring.job_create", f"{j.id} {j.title[:60]}"); db.commit()
     return job_json(j, db, True)
 
@@ -131,7 +134,8 @@ def edit_job(jid: str, b: JobIn, u: M.User = Depends(current_user), db: Session 
     _check(b)
     j.title, j.category, j.description, j.skills = b.title.strip(), b.category, b.description.strip(), [s.strip()[:40] for s in b.skills if s.strip()]
     j.salary_min, j.salary_max, j.exp_min, j.exp_max, j.vacancies = b.salaryMin, b.salaryMax, b.expMin, b.expMax, b.vacancies
-    j.work_mode, j.location, j.state, j.screening, j.platform = b.workMode, b.location.strip(), b.state.strip(), [q.model_dump() for q in b.screening], b.platform
+    j.work_mode, j.location, j.state, j.screening, j.platform, j.job_type = b.workMode, b.location.strip(), b.state.strip(), [q.model_dump() for q in b.screening], b.platform, b.jobType
+    j.duration_months = b.durationMonths
     j.status, j.updated_at = "pending_review", M.now_ms()   # a material edit goes back through review (spec §02)
     audit(db, u.handle, "hiring.job_edit", j.id); db.commit()
     return job_json(j, db, True)
@@ -156,7 +160,7 @@ def close_job(jid: str, u: M.User = Depends(current_user), db: Session = Depends
 
 
 @router.get("/hiring/jobs")
-def list_jobs(q: str = Query("", max_length=80), category: str | None = None, state: str | None = None, mode: str | None = None,
+def list_jobs(q: str = Query("", max_length=80), category: str | None = None, state: str | None = None, mode: str | None = None, type: str | None = None,
               limit: int = Query(30, ge=1, le=100), offset: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db)
     s = select(H.Job).where(H.Job.status == "open", H.Job.platform.in_(("glow", "both")), H.Job.deadline_at > M.now_ms())
@@ -164,6 +168,7 @@ def list_jobs(q: str = Query("", max_length=80), category: str | None = None, st
     if category: s = s.where(H.Job.category == category)
     if state: s = s.where(H.Job.state == state)
     if mode: s = s.where(H.Job.work_mode == mode)
+    if type: s = s.where(H.Job.job_type == type)
     rows = db.scalars(s.order_by(H.Job.at.desc()).offset(offset).limit(limit)).all()
     return {"items": [job_json(j, db) for j in rows], "offset": offset, "limit": limit}
 

@@ -1,7 +1,7 @@
 """hiring: jobs + applications + official meetings (HGV2-19/20/21)
 
 Revision ID: b7d9f1a3c5e8
-Revises: a8d0f2b4c6e7  (repoint to the develop head when the migration token is taken — see vlq)
+Revises: a3c5e7f9b1d2  (current develop head; repoint to f5d7e9a1b3c6 when the migration token comes, after #284)
 Create Date: 2026-11-27
 
 """
@@ -10,7 +10,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision: str = 'b7d9f1a3c5e8'
-down_revision: Union[str, Sequence[str], None] = 'a8d0f2b4c6e7'
+down_revision: Union[str, Sequence[str], None] = 'a3c5e7f9b1d2'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -25,6 +25,8 @@ def upgrade() -> None:
         sa.Column('salary_min', sa.BigInteger(), nullable=True), sa.Column('salary_max', sa.BigInteger(), nullable=True),
         sa.Column('exp_min', sa.Integer(), nullable=False), sa.Column('exp_max', sa.Integer(), nullable=True),
         sa.Column('vacancies', sa.Integer(), nullable=False), sa.Column('work_mode', sa.String(10), nullable=False),
+        sa.Column('job_type', sa.String(12), nullable=False, server_default='full_time'),
+        sa.Column('duration_months', sa.Integer(), nullable=True),
         sa.Column('location', sa.String(120), nullable=False), sa.Column('state', sa.String(40), nullable=False),
         sa.Column('deadline_at', sa.BigInteger(), nullable=False), sa.Column('screening', sa.JSON(), nullable=False),
         sa.Column('platform', sa.String(5), nullable=False), sa.Column('status', sa.String(16), nullable=False),
@@ -32,7 +34,7 @@ def upgrade() -> None:
         sa.Column('reports', sa.JSON(), nullable=False),
         sa.Column('at', sa.BigInteger(), nullable=False), sa.Column('updated_at', sa.BigInteger(), nullable=False),
         sa.Column('closed_at', sa.BigInteger(), nullable=True))
-    for c in ('poster_id', 'org_id', 'category', 'state', 'status', 'at'):
+    for c in ('poster_id', 'org_id', 'category', 'state', 'status', 'at', 'job_type'):
         op.create_index(f'ix_hiring_jobs_{c}', 'hiring_jobs', [c])
     op.create_table('hiring_applications',
         sa.Column('id', sa.String(40), primary_key=True),

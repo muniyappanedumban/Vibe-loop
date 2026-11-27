@@ -99,3 +99,13 @@ def test_erasure_covers_hiring(client, admin, riya):
         assert db.get(H.Application, a["id"]) is None
         purge_user(db, db.get(M.User, me(client, riya)["id"]), "test"); db.commit()
         assert db.get(H.Job, j["id"]) is None
+
+def test_internships(client, admin, riya):
+    verified_employer(client, admin, riya)
+    assert client.post("/hiring/jobs", headers=riya, json={**JOB, "jobType": "internship"}).status_code == 400    # needs duration
+    j = client.post("/hiring/jobs", headers=riya, json={**JOB, "jobType": "internship", "durationMonths": 6}).json()
+    client.post(f"/admin/hiring/jobs/{j['id']}/review", headers=admin, json={"decision": "approve", "note": "ok internship"})
+    u1 = candidate(client)
+    items = client.get("/hiring/jobs?type=internship", headers=u1).json()["items"]
+    assert [x["id"] for x in items] == [j["id"]] and items[0]["durationMonths"] == 6
+    assert client.get("/hiring/jobs?type=full_time", headers=u1).json()["items"] == []
