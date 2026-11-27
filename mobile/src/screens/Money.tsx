@@ -54,7 +54,7 @@ export function Profile({ navigation }: any) {
   const acct = useSess(x => x.accounts.find(a => a.id === x.activeId));
   const [hl, setHl] = useState<any[]>([]);  // real highlights (saved Blinks); the old hard-coded "Forever Sparks" row is gone
   const [hlErr, setHlErr] = useState<string | null>(null);
-  const loadHl = React.useCallback(() => { if (online()) call<any[]>('GET', '/users/me/highlights').then(r => { setHl((r ?? []).filter(h => h.count > 0)); setHlErr(null); }).catch((e: any) => setHlErr(e?.message || 'Could not load Highlights')); }, []);
+  const loadHl = React.useCallback(() => { if (online()) call<any[]>('GET', '/users/me/highlights').then(r => { setHl((r ?? []).filter(h => h.count > 0)); setHlErr(null); }).catch((e: any) => setHlErr(e?.message || 'Could not load Glints')); }, []);
   useFocusEffect(React.useCallback(() => { loadHl(); }, [loadHl]));  // refresh after saving a highlight elsewhere
   return (
     <Screen pad={false}>
@@ -79,7 +79,7 @@ export function Profile({ navigation }: any) {
             <Pressable key={h.id} style={{ alignItems: 'center', width: 72 }} onPress={() => navigation.navigate('Highlights')} accessibilityRole="button" accessibilityLabel={`Highlight ${h.title}`}>
               <LinearGradient colors={VIVID as any} style={{ width: 66, height: 66, borderRadius: 33, padding: 3 }}><View style={{ flex: 1, borderRadius: 30, backgroundColor: `hsl(${h.hue ?? 260}, 60%, 55%)`, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.bg }}><Icon name="star" size={20} color="#fff" /></View></LinearGradient>
               <Text style={{ fontSize: 11, fontWeight: '700', marginTop: 4 }} numberOfLines={1}>{h.title}</Text></Pressable>))}</ScrollView>
-        </Section> : hlErr ? <LoadState err={hlErr} onRetry={loadHl} /> : online() ? <Pressable onPress={() => navigation.navigate('Highlights')} style={{ marginTop: S.lg }} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>+ Save your Blinks as Highlights</Text></Pressable> : null}
+        </Section> : hlErr ? <LoadState err={hlErr} onRetry={loadHl} /> : online() ? <Pressable onPress={() => navigation.navigate('Highlights')} style={{ marginTop: S.lg }} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>+ Save your Blinks as Glints</Text></Pressable> : null}
         <Segmented style={{ marginTop: S.lg }} options={[{ key: 'all', label: 'Drops' }, { key: 'motion', label: 'Flicks' }, { key: 'photo', label: 'Photos' }]} value={tab} onChange={setTab} />
         <Section title={`${tab === 'motion' ? 'Flicks' : tab === 'photo' ? 'Photos' : 'Drops'} · ${tab === 'all' ? dropCount : grid.length}`}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{grid.map(p => (

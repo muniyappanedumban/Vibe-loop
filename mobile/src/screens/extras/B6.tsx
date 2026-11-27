@@ -30,7 +30,7 @@ const useAct = (reload: () => void, show: (m: string, k?: 'ok' | 'err') => void)
 
 // ---------------- Check-in Circle ----------------
 const MOODS = ['😞', '🙁', '😐', '🙂', '😄'];
-const MOOD_C = ['#E5484D', '#F76B15', '#C9A400', '#30A46C', '#12A27C'];
+const MOOD_C = ['#E5484D', '#F76B15', '#C9A400', '#30A46C', C.money];
 type Circle = { prompt: string; day: string; days: string[]; answered: boolean; todayCount: number; members: { user: U; strip: { day: string; mood: number | null; note: string }[] }[] };
 export function CheckInCircle({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Circle>(cid ? `/addons/b6/convs/${cid}/checkins` : null);
@@ -139,7 +139,7 @@ export function RideRota({ route }: any) {
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : d.map(r => <Card key={r.id} style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{r.dest}</Text>
-        <Tag label={r.closed ? 'CLOSED' : `${r.left}/${r.seats} FREE`} color={r.closed ? C.inkSoft : r.left ? '#12A27C' : C.pink} /></View>
+        <Tag label={r.closed ? 'CLOSED' : `${r.left}/${r.seats} FREE`} color={r.closed ? C.inkSoft : r.left ? C.money : C.pink} /></View>
       <Text style={[T.small, { marginTop: 2 }]}>{when(r.leavesAt)} · {r.driver?.name} driving</Text>
       <Text style={[T.small, { marginTop: 6 }]}>{r.riders.length ? `Riding: ${r.riders.map(x => x?.name).join(', ')}` : 'No riders yet'}</Text>
       {r.closed ? null : r.isDriver ? <Btn small kind="ink" title="Close trip" onPress={() => ride(r, 'close', 'Trip closed')} style={{ marginTop: 8 }} />
@@ -171,7 +171,7 @@ export function DecisionDice({ route }: any) {
       {x.options.map(o => <Pressable key={o.i} disabled={x.result !== null} onPress={() => act('POST', `/addons/b6/dice/${x.id}/vote`, { option: o.i })}
         accessibilityRole="radio" accessibilityState={{ selected: x.myVote === o.i }} style={{ marginTop: 10 }}>
         <View style={{ flexDirection: 'row' }}><Text style={[T.body, { flex: 1, fontWeight: x.myVote === o.i || x.result === o.i ? '800' : '400' }]}>{x.myVote === o.i ? '● ' : '○ '}{o.text}</Text><Text style={T.small}>{o.votes}</Text></View>
-        <Bar pct={total ? (100 * o.votes) / total : 0} color={x.result === o.i ? '#12A27C' : C.violet} />
+        <Bar pct={total ? (100 * o.votes) / total : 0} color={x.result === o.i ? C.money : C.violet} />
       </Pressable>)}
       {x.mine && x.result === null ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
         <Btn small kind="ink" title="Settle by votes" disabled={!total} onPress={() => act('POST', `/addons/b6/dice/${x.id}/settle`, { method: 'vote' }, 'Decided')} />
@@ -205,7 +205,7 @@ export function GiftPool({ route }: any) {
         {g.purchased ? <Tag label="BOUGHT" color="#12A27C" /> : <Tag label={`${g.pct}%`} />}</View>
       {g.idea ? <Text style={[T.small, { marginTop: 2 }]}>{g.idea}</Text> : null}
       <Text style={[T.body, { marginTop: 8 }]}>{cur(g.pledged, g.currency)} of {cur(g.target, g.currency)}</Text>
-      <Bar pct={g.pct} color={g.purchased ? '#12A27C' : C.violet} />
+      <Bar pct={g.pct} color={g.purchased ? C.money : C.violet} />
       <Text style={[T.small, { marginTop: 6 }]}>Organised by {g.organiser?.name}{g.pledges.length ? ` · ${g.pledges.map(p => `${p.user?.name} ${cur(p.amount, g.currency)}`).join(', ')}` : ''}</Text>
       {!g.purchased ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', marginTop: 8 }}>
         <View style={{ flex: 1 }}><Field value={pl[g.id] ?? ''} onChangeText={t => setPl({ ...pl, [g.id]: t })} keyboardType="decimal-pad" placeholder={g.myPledge ? `Yours: ${(g.myPledge / 100).toFixed(0)} — 0 to withdraw` : 'Your pledge'} /></View>

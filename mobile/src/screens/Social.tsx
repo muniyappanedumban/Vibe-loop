@@ -125,7 +125,7 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
           {why.boost ? <View style={{ marginTop: 8, backgroundColor: '#FDE7F1', borderRadius: 10, padding: 8 }}><Text style={[T.small, { color: C.ink }]}>{why.boost.note}</Text>
             <Pressable onPress={() => apiCall<any>('GET', '/me/feed-dial').then(d => apiCall('PUT', '/me/feed-dial', { friends: d.friends, hype: d.hype, boosts: false })).then(() => setBoostsOff(true)).catch(() => {})} disabled={boostsOff} accessibilityRole="button" style={{ marginTop: 6 }}>
               <Text style={{ color: C.violet, fontWeight: '700' }}>{boostsOff ? 'Boosted posts turned off ✓' : 'Turn off boosted posts'}</Text></Pressable></View> : null}
-          <Pressable onPress={() => { setMenu(false); navigation.navigate('Main', { screen: 'Home' }); }} accessibilityRole="button"><Text style={[T.small, { marginTop: 8, color: C.violet, fontWeight: '700' }]}>Tune your Feed Dial on Home →</Text></Pressable></View> : null}
+          <Pressable onPress={() => { setMenu(false); navigation.navigate('Main', { screen: 'Home' }); }} accessibilityRole="button"><Text style={[T.small, { marginTop: 8, color: C.violet, fontWeight: '700' }]}>Tune your Streamdial on Home →</Text></Pressable></View> : null}
       </View> : null}
       {p.kind === 'thought' ? (
         <View style={[s.thought, { backgroundColor: p.bg ?? C.violet }]}><Text style={s.thoughtT}>{p.text}</Text></View>

@@ -5,7 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Avatar, Row, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Avatar, Row, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call, online, useSession } from '../lib/api';
 import { useFeature } from '../lib/config';
@@ -31,14 +31,16 @@ export function GetStarted({ navigation }: any) {
   const [ob, setOb] = useState<Ob | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const [step, setStep] = useState<'interests' | 'follow'>('interests'); const [picked, setPicked] = useState<string[]>([]);
   const [sug, setSug] = useState<Sug[] | null>(null); const [sel, setSel] = useState<string[]>([]); const [busy, setBusy] = useState(false);
-  useEffect(() => {
+  const load = () => {
     if (!online()) { setErr('Sign in to set up your account.'); return; }
+    setErr(null);
     call<Ob>('GET', '/onboarding').then(r => {
       setOb(r); setPicked(r.interests ?? []);
       const first = r.steps.includes('interests') && r.step !== 'follow' ? 'interests' : 'follow';
       if (!r.steps.includes('interests') && !r.steps.includes('follow')) setErr('Nothing to set up right now.'); else setStep(first);
     }).catch(e => setErr(e.status === 403 ? 'Setup is switched off right now.' : e.message));
-  }, []);
+  };
+  useEffect(load, []);
   const [sugErr, setSugErr] = useState<string | null>(null);
   const loadSug = () => { setSugErr(null); call<Sug[]>('GET', '/onboarding/suggestions?limit=12').then(r => { setSug(r); setSel(r.filter(x => !x.private).slice(0, 5).map(x => x.user.id)); }).catch((e: any) => setSugErr(e?.message || 'Could not load suggestions')); };
   useEffect(() => { if (step === 'follow' && !sug) loadSug(); }, [step]);
@@ -63,7 +65,7 @@ export function GetStarted({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Get started" sub={hasBoth ? (step === 'interests' ? 'Step 1 of 2' : 'Step 2 of 2') : 'Quick setup'} />
-      {err ? <Card><Text style={T.small}>{err}</Text></Card> : !ob ? <SkeletonCard media={false} /> : step === 'interests' ? (<>
+      {err ? <LoadError msg={err} onRetry={load} /> : !ob ? <SkeletonCard media={false} /> : step === 'interests' ? (<>
         <Text style={[T.h3, { marginBottom: 6 }]}>What are you into?</Text>
         <Text style={[T.small, { marginBottom: S.md }]}>Pick up to {MAX_INTERESTS}. This shapes your Interests stream. You can change it any time.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{ob.catalog.map(i => <Chip key={i} label={i} active={picked.includes(i)} onPress={() => setPicked(p => toggle(p, i, MAX_INTERESTS))} />)}</View>
@@ -87,7 +89,7 @@ export function GetStarted({ navigation }: any) {
             </Card>))}
         <Btn title={busy ? 'Saving…' : sel.length ? `Follow ${sel.length} and finish` : 'Finish'} icon="check" disabled={busy} style={{ marginTop: S.lg }} onPress={follow} />
       </>)}
-      {ob && !err ? <Btn kind="ghost" title="Skip for now" style={{ marginTop: S.md }} disabled={busy} onPress={finish} /> : null}
+      {ob || err ? <Btn kind="ghost" title="Skip for now" style={{ marginTop: S.md }} disabled={busy} onPress={finish} /> : null}
       <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>Your interests are only used to rank your Stream and for privacy-safe ad topics. You can change them in Ad preferences.</Text>
     </Screen>{toast}</View>
   );

@@ -25,7 +25,7 @@ export function Notifications({ navigation }: any) {
   const loadOlder = () => { const last = all[all.length - 1]; if (!last) return; call<any>('GET', `/notices?before=${last.at}&limit=30`).then(r => { setOlder(o => [...o, ...r.items]); setMore(!!r.nextBefore); }).catch(e => show(e.message, 'err')); };
   return (
     <Screen>
-      <Header title="Pings" sub={`${st.notices.filter(n => !n.read).length} unread`} right={<View style={{ alignItems: 'flex-end', gap: 4 }}><Pressable onPress={st.readAll}><Text style={{ color: C.violet, fontWeight: '700' }}>Mark all read</Text></Pressable><Pressable onPress={clearRead}><Text style={{ color: C.inkSoft, fontWeight: '700', fontSize: 12 }}>Clear read</Text></Pressable></View>} />
+      <Header title="Pings" sub={`${st.notices.filter(n => !n.read).length} unread`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><Pressable onPress={st.readAll} accessibilityRole="button" accessibilityLabel="Mark all pings read" hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>Mark all read</Text></Pressable><Pressable onPress={clearRead} accessibilityRole="button" accessibilityLabel="Clear read pings" hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>Clear read</Text></Pressable></View>} />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.lg }}>{['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => <Chip key={k} label={k[0].toUpperCase() + k.slice(1)} active={f === k} onPress={() => setF(k)} />)}</View>
       {list.map(n => (
         <Card key={n.id} style={{ marginBottom: 10, padding: 6, paddingHorizontal: 12, borderColor: n.read ? C.line : C.violet }} onPress={() => { st.readNotice(n.id); const m = (n as any).module; if (m === 'chat') switchModule(navigation, 'chat', n.route ? { screen: n.route, params: n.params } : undefined); else if (n.route && !REMOVED.has(n.route)) navigation.navigate(n.route, n.params); }}>
@@ -41,7 +41,7 @@ export function Notifications({ navigation }: any) {
 /** Push categories for this account (server: /me/push-prefs) — the old device-only toggles were removed (they did nothing). */
 const PUSH_CATS: [string, any, string, string][] = [
   ['messages', 'chat', 'Messages', 'Hush chats, groups, Hoods'], ['calls', 'live', 'Calls', 'Incoming voice, face and group calls'],
-  ['social', 'heart', 'Glow activity', 'Likes, comments, reactions, follows, mentions'], ['money', 'cash', 'Money', 'Props, orders, payouts'],
+  ['social', 'heart', 'Glow activity', 'Glows, comments, reactions, follows, mentions'], ['money', 'cash', 'Money', 'Props, orders, payouts'],
   ['location', 'pin', 'Location', 'Safe arrival and place alerts'], ['account', 'shield', 'Account & security', 'Sign-ins, security and standing']];
 export function PushPrefsCard() {
   const [p, setP] = useState<{ categories: Record<string, boolean>; devices: number } | null>(null); const [err, setErr] = useState<string | null>(null);
@@ -119,7 +119,7 @@ export function Settings({ route, navigation }: any) {
         </Section> : null}
         {show_('creation') ? <Section title="Creation & costs">
           <Card>
-            <Row icon="spark" title="AI features" sub={`Monthly cap ₹${s.aiMonthlyCap}`} right={<Toggle value={s.aiEnabled} onChange={v => set('aiEnabled', v)} label="AI features" />} />
+            <Row icon="spark" title="AI features" sub={`Monthly cap ₹${s.aiMonthlyCap} · not enforced yet`} right={<Toggle value={s.aiEnabled} onChange={v => set('aiEnabled', v)} label="AI features" />} />
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 8 }}>{[250, 500, 1000].map(v => <Chip key={v} label={`₹${v}`} active={s.aiMonthlyCap === v} onPress={() => set('aiMonthlyCap', v)} />)}</View>
             <Text style={T.tiny}>RENDER QUALITY</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{(['720p', '1080p', '4K'] as const).map(v => <Chip key={v} label={v === '4K' ? '4K · not available yet' : v} active={s.renderQuality === v} onPress={() => set('renderQuality', v)} />)}</View>

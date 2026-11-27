@@ -1,11 +1,15 @@
-# CD: every push to develop -> run CI -> if green, deploy to the staging server over SSH
+# CD (manual only): owner runs it -> run CI -> if green, deploy to the staging server over SSH
 # and build a signed staging APK (download it from the run's Artifacts).
 name: Deploy staging
 
+# Owner rule (27 Nov 2026): merging into develop never deploys. Staging is deployed ONLY when the owner says "deploy":
+# Actions → Deploy staging → Run workflow (or `gh workflow run deploy-staging.yml --ref develop`). CI still runs first.
 on:
-  push:
-    branches: [develop]
-  workflow_dispatch:      # also allows a manual "Run workflow" button
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type DEPLOY to deploy develop to staging'
+        required: true
 
 # Least privilege: the token can only read the repo. Checkout, cache and upload-artifact need nothing more;
 # deploys use the SSH key secret, not the GitHub token.
@@ -19,6 +23,7 @@ jobs:
 
   deploy:
     needs: ci
+    if: ${{ inputs.confirm == 'DEPLOY' }}
     runs-on: ubuntu-latest
     concurrency: { group: deploy-staging, cancel-in-progress: false }   # never two server deploys at once
     steps:
@@ -46,6 +51,7 @@ jobs:
   android:
     name: Staging APK
     needs: ci
+    if: ${{ inputs.confirm == 'DEPLOY' }}
     runs-on: ubuntu-latest
     concurrency: { group: staging-apk, cancel-in-progress: true }       # a newer merge supersedes an older APK build
     timeout-minutes: 60

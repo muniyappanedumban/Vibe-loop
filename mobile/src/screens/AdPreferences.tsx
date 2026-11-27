@@ -3,20 +3,21 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { S, T } from '../theme/tokens';
-import { Screen, Header, Card, Row, Toggle, useToast } from '../components/UI';
+import { Screen, Header, Card, Row, Toggle, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
 
 type Prefs = { personalized: boolean; canPersonalize: boolean; explain: string };
 export function AdPreferences() {
   const [p, setP] = useState<Prefs | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
-  useEffect(() => { if (online()) call<Prefs>('GET', '/me/ad-preferences').then(setP).catch(e => setErr(e.message)); }, []);
+  const load = () => { if (!online()) { setErr('Sign in to manage ad preferences.'); return; } setErr(null); call<Prefs>('GET', '/me/ad-preferences').then(setP).catch(e => setErr(e.message)); };
+  useEffect(load, []);
   const set = (v: boolean) => { if (!p || !p.canPersonalize) return; setP({ ...p, personalized: v });
     call<Prefs>('PUT', '/me/ad-preferences', { personalized: v }).then(setP).catch(e => { setP(p); show(e.message, 'err'); }); };
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Ad preferences" sub="Sponsored posts in Glow" />
-      {err ? <Card><Text style={T.small}>{err}</Text></Card> : !p ? <SkeletonCard media={false} /> : (<>
+      {err ? <LoadError msg={err} onRetry={load} /> : !p ? <SkeletonCard media={false} /> : (<>
         <Card>
           <Row icon="bulb" title="Personalised ads" sub={p.canPersonalize ? (p.personalized ? 'On — matched to the interests you picked' : 'Off — ranked only by where they appear') : 'Always off for accounts under 18'}
             right={<Toggle value={p.personalized && p.canPersonalize} onChange={set} label="Personalised ads" />} />

@@ -77,7 +77,7 @@ export function OfficeHours() {
   const open = () => run(() => call('POST', '/addons/b5/office', { startsAt: start(), minutes: f.minutes, weeks: f.weeks, topic: f.topic.trim() }), 'Slots opened');
   const SlotRow = ({ s }: { s: Slot }) => <Row icon="calendar" tint={s.status === 'cancelled' ? C.inkSoft : C.violet} title={`${when(s.startsAt)} · ${s.minutes} min`}
     sub={[s.topic, s.mine ? (s.bookedBy ? `Booked by ${s.bookedBy.name}` : s.status) : s.bookedByMe ? 'You booked this' : s.status === 'booked' ? 'Taken' : `with ${s.creator?.name}`].filter(Boolean).join(' · ')}
-    right={s.status === 'cancelled' ? <Tag label="Cancelled" color={C.inkSoft} bg="#F1F1F4" />
+    right={s.status === 'cancelled' ? <Tag label="Cancelled" color={C.inkSoft} bg={C.track} />
       : s.mine ? <Btn small kind="ghost" title="Cancel" disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/office/${s.id}/cancel`), 'Slot cancelled — booker notified')} />
       : s.bookedByMe ? <Btn small kind="ghost" title="Release" disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/office/${s.id}/release`), 'Booking released')} />
       : s.status === 'open' && hs?.canBook ? <Btn small title="Book" disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/office/${s.id}/book`), 'Booked!')} /> : undefined} />;
@@ -235,7 +235,7 @@ export function ThankYouStories() {
       </View>)}</Card></Section> : null}
       <Section title="Thanks about you"><Card>{d.aboutMe.map(t => <Row key={t.id} icon="heart" title={t.author?.name ?? ''} sub={`${t.text} · ${ago(t.at)}`} />)}{!d.aboutMe.length ? <Empty t="Approved stories appear here and on your profile." /> : null}</Card></Section>
       <Section title="You wrote"><Card>{d.written.map(t => <Row key={t.id} icon="send" title={`To ${t.subject?.name}`} sub={t.text}
-        right={<Tag label={t.status} color={t.status === 'approved' ? '#12A27C' : C.inkSoft} bg={t.status === 'approved' ? '#E3F6EF' : '#F1F1F4'} />} />)}{!d.written.length ? <Empty t="Nothing yet." /> : null}</Card></Section>
+        right={<Tag label={t.status} color={t.status === 'approved' ? C.money : C.inkSoft} bg={t.status === 'approved' ? C.moneySoft : C.track} />} />)}{!d.written.length ? <Empty t="Nothing yet." /> : null}</Card></Section>
     </>}
   </Screen>{toast}</View>;
 }

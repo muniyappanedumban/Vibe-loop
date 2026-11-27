@@ -87,6 +87,11 @@ export function Tag({ label, color = C.violet, bg = C.violetSoft }: { label: str
 export const DemoTag = () => <Tag label="DEMO DATA" color={C.inkSoft} bg="#ECE9F5" />;
 export const SyntheticTag = () => <Tag label="AI-GENERATED" color={C.pink} bg={C.pinkSoft} />;
 
+/** A load that failed (network/server): the message plus a way to try again. Not the "not ready" notice. */
+export function LoadError({ msg, onRetry, style }: { msg: string; onRetry?: () => void; style?: ViewStyle }) {
+  return <Card style={style}><Text style={T.small}>{msg}</Text>{onRetry ? <Btn small kind="ghost" title="Try again" icon="undo" onPress={onRetry} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}</Card>;
+}
+
 /** "Not ready" notice for features that need servers not connected yet. Hidden from users unless the admin switch
  *  features.showNotReady is on (for testers). `always` keeps real warnings/errors visible. */
 export function NotReady({ feature, why, fallback, always }: { feature: string; why: string; fallback?: string; always?: boolean }) {
@@ -152,7 +157,7 @@ export function Section({ title, action, onAction, children }: { title: string; 
   return (
     <View style={{ marginTop: S.xl }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: S.md }}>
-        <Text style={[T.h3, { flex: 1 }]}>{title}</Text>
+        <Text style={[T.h3, { flex: 1 }]}>{typeof title === "string" ? lexText(title) : title}</Text>
         {action ? <Pressable onPress={onAction}><Text style={{ color: C.violet, fontWeight: '700', fontSize: 13 }}>{action}</Text></Pressable> : null}
       </View>
       {children}
@@ -234,7 +239,7 @@ export function StatStrip({ items, style }: { items: { label: string; value: str
     <View style={[seg.strip, shadow, style]}>
       {items.map((it, i) => (
         <View key={it.label} style={[seg.stat, i > 0 && seg.statDiv]} accessible accessibilityLabel={`${it.label}: ${it.value}`}>
-          <Text style={seg.statL} numberOfLines={1}>{it.label}</Text>
+          <Text style={seg.statL} numberOfLines={1}>{lexText(it.label)}</Text>
           {(() => { const mm = /^([₹+]?)([\d,]+)$/.exec(it.value); return mm
             ? <CountUp value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />
             : <Text style={[seg.statV, it.money && { color: C.money }]} numberOfLines={1} adjustsFontSizeToFit>{it.value}</Text>; })()}

@@ -189,7 +189,7 @@ export function CreatorInsights() {
 }
 
 // ---------------------------------------------------------------- Privacy dashboard
-const DATA_LABELS: Record<string, string> = { posts: 'Posts', comments: 'Comments', blinks: 'Blinks', chatMessages: 'Chat messages', uploads: 'Uploads', following: 'Following', followers: 'Followers', blocked: 'Blocked', notifications: 'Notifications', payments: 'Payments' };
+const DATA_LABELS: Record<string, string> = { posts: 'Posts', comments: 'Comments', blinks: 'Blinks', chatMessages: 'Chat messages', uploads: 'Uploads', following: 'Following', followers: 'Fans', blocked: 'Blocked', notifications: 'Notifications', payments: 'Payments' };
 export function PrivacyDashboard({ navigation }: any) {
   const d = useLoad<any>('/me/privacy/dashboard'); const x = d.data;
   return (
