@@ -11,7 +11,7 @@ cryptography>=42
 
 redis>=5.0  # optional at runtime: used for shared rate limits when REDIS_URL is set
 sentry-sdk>=2.0  # optional at runtime: error tracking only when SENTRY_DSN is set (app/observability.py)
-reportlab>=4.0  # LifeReel PDF export (app/routes_lifereel.py)
+reportlab>=5.1.0  # LifeReel PDF export (app/routes_lifereel.py)
 gunicorn>=22.0  # production process manager (deploy/Dockerfile): N uvicorn workers per container
 pytest-timeout>=2
 pytest-xdist>=3
