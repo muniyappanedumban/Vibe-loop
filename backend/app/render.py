@@ -31,7 +31,9 @@ def media_dir() -> str:
 def path_of(url: str) -> str | None:
     name = (url or "").split("/")[-1]
     p = os.path.join(media_dir(), name)
-    return p if "/" not in name and os.path.isfile(p) else None
+    if "/" in name or not name: return None
+    from . import storage
+    return p if storage.ensure_local(p, name) else None   # s3 mode: fetch into the local cache for ffmpeg
 
 def enabled(db: Session, u: M.User | None) -> bool:
     from .realtime import feature
@@ -98,6 +100,8 @@ def _new_media(db: Session, owner: str, path: str, kind: str, mime: str, ext: st
         dur = probe_duration(dest)
     mf = M.MediaFile(id=mid, owner_id=owner, mime=mime, size=os.path.getsize(dest), kind=kind, public=True, duration_sec=dur,
                      scan_status=(src.scan_status if src else "clean"), name=None)
+    from . import storage
+    storage.commit(dest, f"{mid}.{ext}", mime)   # s3 mode: render output written through
     db.add(mf); return mf, f"/media/{mid}.{ext}"
 
 def process(db: Session, job_row: M.KV) -> str:

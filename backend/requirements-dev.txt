@@ -1,0 +1,2 @@
+# Test-only dependencies (never installed in the API image). pip install -r requirements-dev.txt
+moto[s3]>=5.0  # fake S3 for tests/test_storage_s3.py (Apache-2.0)

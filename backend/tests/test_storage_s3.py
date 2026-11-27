@@ -51,3 +51,22 @@ def test_private_url_is_presigned_and_delete(s3, tmp_path):
     assert "X-Amz-Signature" in u and "cdn.example.test" not in u
     assert storage.url("d.pdf", public=True) == "https://cdn.example.test/media/d.pdf"
     storage.delete("d.pdf"); assert not storage.exists("d.pdf")
+
+
+def test_public_falls_back_to_presigned_without_cdn(s3, monkeypatch, tmp_path):
+    """CloudFront is blocked for now: with no MEDIA_PUBLIC_BASE, public media must still serve via presigned URLs."""
+    monkeypatch.delenv("MEDIA_PUBLIC_BASE", raising=False)
+    p = tmp_path / "e.jpg"; p.write_bytes(b"\xff\xd8\xff")
+    storage.commit(str(p), "e.jpg", "image/jpeg")
+    u = storage.url("e.jpg", public=True)
+    assert u and "X-Amz-Signature" in u and "vl-test" in u
+
+
+def test_render_source_fetched_from_s3(s3, monkeypatch, tmp_path):
+    from app import render
+    monkeypatch.setattr(render, "media_dir", lambda: str(tmp_path))
+    src = tmp_path / "up.mp4"; src.write_bytes(b"\x00\x00\x00\x18ftypmp42")
+    storage.commit(str(src), "v1.mp4", "video/mp4"); src.unlink()
+    got = render.path_of("/media/v1.mp4")
+    assert got == str(tmp_path / "v1.mp4") and os.path.isfile(got)
+    assert render.path_of("/media/missing.mp4") is None
