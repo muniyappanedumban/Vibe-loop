@@ -1,6 +1,6 @@
 // Audio Studio (Soundboard): record with the mic or browse the sound library.
 //  Record → preview → save as your own sound (POST /sounds) and/or post it as an audio Drop (POST /posts kind "audio").
-//  Library → search/trending sounds (GET /sounds) → preview → "Use this sound" (picked sound is attached to your next post).
+//  Library → trending this week (GET /sounds/trending) + most used / search (GET /sounds) → preview → "Use this sound" (picked sound is attached to your next post).
 // Admin switches: features.sounds (library + saving), features.audioPosts (audio Drops), limits.soundMaxSec.
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
@@ -14,7 +14,8 @@ import { feature, useLimit, LimitKey } from '../lib/config';
 import { uploadMedia } from '../lib/uploads';
 import { useSoundPick, PickedSound } from '../store/useSoundPick';
 
-type Sound = PickedSound & { genre: string; source: 'library' | 'original'; uses: number; by?: { handle: string } | null };
+type Sound = PickedSound & { genre: string; source: 'library' | 'original'; uses: number; by?: { handle: string } | null; usesInWindow?: number; trend?: 'new' | 'up' | 'steady' | 'down' };
+const TREND: Record<string, string> = { new: 'New', up: '▲ Rising', steady: 'Steady', down: '▼ Cooling' };
 
 export function AudioStudio() {
   const [tab, setTab] = useState<'record' | 'library'>(feature('sounds') ? 'library' : 'record');
@@ -39,7 +40,9 @@ export function AudioStudio() {
 
 function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
   const [q, setQ] = useState(''); const [items, setItems] = useState<Sound[]>([]); const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState<string | null>(null); const pick = useSoundPick();
+  const [open, setOpen] = useState<string | null>(null); const pick = useSoundPick(); const [hot, setHot] = useState<Sound[]>([]);
+  // VibeReach SN2: real trending (last 7 days of public posts, growth-boosted) from GET /sounds/trending
+  useEffect(() => { call<{ items: Sound[] }>('GET', '/sounds/trending?days=7&limit=10').then(r => setHot(r.items)).catch(() => setHot([])); }, []);
   const load = async (query: string) => {
     setBusy(true);
     try { const r = await call<{ items: Sound[] }>('GET', `/sounds${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ''}`); setItems(r.items); }
@@ -48,6 +51,24 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
   };
   useEffect(() => { load(''); }, []);
   const t = useRef<any>(null);
+  const renderSound = (s: Sound, extra?: string) => { const key = (extra ? 'hot-' : '') + s.id; return (
+        <Card key={key} style={{ marginBottom: 10 }}>
+          <Pressable onPress={() => setOpen(open === key ? null : key)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="mic" size={20} color={C.violet} /></View>
+            <View style={{ flex: 1 }}>
+              <Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{s.title}</Text>
+              <Text numberOfLines={1} style={{ color: C.inkSoft, fontSize: 12 }}>{s.artist || s.by?.handle} · {s.durationSec}s · {extra ?? `${s.uses} ${s.uses === 1 ? 'post' : 'posts'}`}{s.source === 'library' ? ' · Library' : ''}</Text>
+            </View>
+          </Pressable>
+          {open === key ? (
+            <View style={{ marginTop: 12, gap: 10 }}>
+              <AudioPlayer url={s.url} durationSec={s.durationSec} />
+              <Btn small icon="check" title={pick.pick?.id === s.id ? 'Selected for your next post' : 'Use this sound'}
+                onPress={() => { pick.set({ id: s.id, title: s.title, artist: s.artist, url: s.url, durationSec: s.durationSec }); show('Sound added — it goes on your next post'); }} />
+            </View>
+          ) : null}
+        </Card>
+  ); };
   return (
     <View>
       <Field placeholder="Search sounds or artists" value={q} onChangeText={v => { setQ(v); clearTimeout(t.current); t.current = setTimeout(() => load(v), 350); }} />
@@ -57,27 +78,14 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
           <Btn small kind="ghost" title="Remove" onPress={() => pick.set(null)} style={{ marginTop: 8, alignSelf: 'flex-start' }} />
         </Card>
       ) : null}
-      <Text style={{ color: C.inkSoft, fontWeight: '700', marginTop: 14, marginBottom: 8, fontSize: 12 }}>{q.trim() ? 'RESULTS' : 'TRENDING SOUNDS'}</Text>
+      {!q.trim() && hot.length ? (<>
+        <Text style={{ color: C.inkSoft, fontWeight: '700', marginTop: 14, marginBottom: 8, fontSize: 12 }}>TRENDING THIS WEEK</Text>
+        {hot.map(s => renderSound(s, `${s.usesInWindow ?? 0} ${s.usesInWindow === 1 ? 'post' : 'posts'} this week${s.trend ? ` · ${TREND[s.trend]}` : ''}`))}
+      </>) : null}
+      <Text style={{ color: C.inkSoft, fontWeight: '700', marginTop: 14, marginBottom: 8, fontSize: 12 }}>{q.trim() ? 'RESULTS' : 'MOST USED'}</Text>
       {busy && !items.length ? <ActivityIndicator color={C.violet} /> : null}
-      {!busy && !items.length ? <Text style={{ color: C.inkSoft }}>No sounds yet. Record one to start the library.</Text> : null}
-      {items.map(s => (
-        <Card key={s.id} style={{ marginBottom: 10 }}>
-          <Pressable onPress={() => setOpen(open === s.id ? null : s.id)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="mic" size={20} color={C.violet} /></View>
-            <View style={{ flex: 1 }}>
-              <Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{s.title}</Text>
-              <Text numberOfLines={1} style={{ color: C.inkSoft, fontSize: 12 }}>{s.artist || s.by?.handle} · {s.durationSec}s · {s.uses} {s.uses === 1 ? 'post' : 'posts'}{s.source === 'library' ? ' · Library' : ''}</Text>
-            </View>
-          </Pressable>
-          {open === s.id ? (
-            <View style={{ marginTop: 12, gap: 10 }}>
-              <AudioPlayer url={s.url} durationSec={s.durationSec} />
-              <Btn small icon="check" title={pick.pick?.id === s.id ? 'Selected for your next post' : 'Use this sound'}
-                onPress={() => { pick.set({ id: s.id, title: s.title, artist: s.artist, url: s.url, durationSec: s.durationSec }); show('Sound added — it goes on your next post'); }} />
-            </View>
-          ) : null}
-        </Card>
-      ))}
+      {!busy && !items.length ? <Text style={{ color: C.inkSoft }}>{q.trim() ? 'No sounds match that.' : 'No sounds yet. Record one to start the library.'}</Text> : null}
+      {items.map(s => renderSound(s))}
     </View>
   );
 }
