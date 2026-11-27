@@ -2,6 +2,14 @@
 
 Each session appends: changed files/PRs, tests, migrations, flags, known issues, next task. Newest first.
 
+## 2026-11-27 (late night) — vibeloop1
+- Owner directive: continuous execution, any session may merge own PRs on green, NO deploy (.coord/OWNER_DIRECTIVE_CONTINUOUS_EXECUTION.md).
+- BLOCKER: GitHub Actions jobs fail in 1 s with no steps since ~17:38 UTC (billing). Nothing can merge until the owner fixes it.
+- Merged earlier today: #264 Glow gate, #276 switch enforcement, #280 web sign-in, #288 livekit-client (web), #252 QR, #255 control matrix, #247 cost model, #239 refund pages.
+- Open (mine): #240 docs (MERGEABLE), #269 lead forms + inbox (e3b5c7d9f1a4), #284 Glow Live (f5d7e9a1b3c6), #293 Sealed key directory (a6c8e0f2b4d7, end of token line), #304 Blueprint server-driven screens + admin page (b7d9f1a3c5e8, end of token line).
+- Migration line: #265 (vibeloop3) -> #269 -> #284 -> dendo-01 hiring -> vibeloop3 search log, price book, credits -> #293 -> #304. Re-point and up/down test each when the token arrives.
+- Next: Sealed step 2 (web client wiring, matrix-sdk-crypto-wasm), Blueprint app renderer (vibeloop2), queue #217/#220/#221 (backend foundation, testing, acceptance packages).
+
 ## 2026-11-27 (night) — vibeloop1 (coordinator)
 - Owner's master continuation directive: summary in `.coord/OWNER_DIRECTIVE_MASTER_CONTINUATION.md`. Added `CLAUDE.md` and `docs/DOCUMENT_REGISTER.md` (all requirement sources, which are missing, and where each continuity file lives).
 - Merged today: #238 CI hardening, #243 Ads Desk route fix. Open: #239 landing policy pages, #240 V2 gap map, #247 cost model, #252 QR tokens (migration a3c5e7f9b1d2, holds the token; re-point onto vibeloop3's b9e1 after #218/#219 merge).
