@@ -77,8 +77,8 @@ def dismiss(b: DismissIn, u: M.User = Depends(current_user), db: Session = Depen
     item = next((i for i in checks(db, u) if i["id"] == b.id), None)
     if not item: raise HTTPException(404, "Unknown check")
     if item["status"] != "warn": raise HTTPException(400, "Only suggestions can be dismissed — risks stay until fixed")
-    r = db.get(M.KV, (NS, u.id)); val = {**_dismissed(db, u.id), b.id: M.now_ms()}
-    if r: r.value = val
-    else: db.add(M.KV(ns=NS, key=u.id, value=val))
+    val = {**_dismissed(db, u.id), b.id: M.now_ms()}
+    from .kvutil import kv_put
+    kv_put(db, NS, u.id, val)
     audit(db, u.handle, "shield.dismiss", b.id); db.commit()
     return shield(u, db)
