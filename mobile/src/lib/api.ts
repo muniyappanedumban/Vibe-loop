@@ -21,8 +21,10 @@ type Session = { apiUrl: string; mode: 'none' | 'online' | 'demo'; module: 'soci
   setApiUrl: (u: string) => void; setMode: (m: Session['mode']) => void; setModule: (m: Session['module']) => void };
 export const useSession = create<Session>()(persist(set => ({
   apiUrl: DEFAULT_URL, mode: 'none', module: 'social', accounts: [], activeId: null, email: null, token: null, lastSync: null, error: null,
-  setApiUrl: apiUrl => set({ apiUrl: apiUrl.replace(/\/$/, '') }), setMode: mode => set({ mode }), setModule: module => set({ module }),
-}), { name: 'vibeloop-session', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ apiUrl: s.apiUrl, mode: s.mode, module: s.module, accounts: s.accounts, activeId: s.activeId, email: s.email, lastSync: s.lastSync }) as any }));
+  // Runtime server switching is dev-only: a release build ignores it, so nobody can be talked into sending codes/tokens elsewhere.
+  setApiUrl: apiUrl => { if (__DEV__) set({ apiUrl: apiUrl.replace(/\/$/, '') }); }, setMode: mode => set({ mode }), setModule: module => set({ module }),
+}), { name: 'vibeloop-session', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ apiUrl: s.apiUrl, mode: s.mode, module: s.module, accounts: s.accounts, activeId: s.activeId, email: s.email, lastSync: s.lastSync }) as any,
+  merge: (p: any, cur) => ({ ...cur, ...(p ?? {}), ...(__DEV__ ? {} : { apiUrl: DEFAULT_URL }) }) }));
 
 export const online = () => useSession.getState().mode === 'online' && !!useSession.getState().token;
 /** Load the active account's token from secure storage (tokens never go to AsyncStorage). */
@@ -34,8 +36,11 @@ export async function saveAccountToken(acc: Account, t: string) {
   useSession.setState({ accounts: exists ? s.accounts.map(a => (a.id === acc.id ? acc : a)) : [...s.accounts, acc], activeId: acc.id, token: t, mode: 'online' });
 }
 export async function activateAccount(id: string) { const t = await secure.get(id); if (!t) throw new ApiError(401, 'Session expired for this account — sign in again'); useSession.setState({ activeId: id, token: t, mode: 'online' }); }
+/** Set by the outbox module (avoids an import cycle): drop a removed account's unsent items (message bodies, file uris) from the device. */
+let purgeOutbox: ((account: string) => void) | undefined;
+export const registerOutboxPurge = (fn: (account: string) => void) => { purgeOutbox = fn; };
 export async function forgetAccount(id: string) {
-  await secure.set(id, null); const s = useSession.getState(); const rest = s.accounts.filter(a => a.id !== id);
+  await secure.set(id, null); purgeOutbox?.(id); const s = useSession.getState(); const rest = s.accounts.filter(a => a.id !== id);
   useSession.setState({ accounts: rest, ...(s.activeId === id ? { activeId: null, token: null, mode: 'none' as const } : {}) });
 }
 /** @deprecated single-account helper kept for the password path */

@@ -5,6 +5,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { call, online, useSession, saveAccountToken, activateAccount, forgetAccount } from './api';
 import { useStore } from '../store/useStore';
 import { useSocial } from '../store/useSocial';
+import './outbox';  // registers the outbox purge used by forgetAccount
 
 let refreshing: Promise<void> | null = null;
 export async function bootstrap() {
@@ -60,7 +61,8 @@ export async function switchAccount(id: string) {
 export async function signOut() {
   await call('POST', '/auth/logout').catch(() => {});  // end this device's session on the server
   const s = useSession.getState(); if (s.activeId) await forgetAccount(s.activeId);
-  useStore.getState().reset(); const next = useSession.getState().accounts[0]; if (next) await switchAccount(next.id).catch(() => {});
+  // Wipe the signed-out account's chats, blocks and privacy settings (persisted as vibeloop-social-v1) along with useStore.
+  useStore.getState().reset(); useSocial.setState(useSocial.getInitialState(), true); const next = useSession.getState().accounts[0]; if (next) await switchAccount(next.id).catch(() => {});
 }
 /** Invalidate every session of the active account on all devices (server bumps token_version). */
 export async function signOutEverywhere() { await call('POST', '/auth/logout-all'); await signOut(); }
