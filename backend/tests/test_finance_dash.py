@@ -62,3 +62,18 @@ def test_test_mode_excluded_and_deferred_subscription_estimate(client, admin):
     assert client.get(f"/admin/finance/position?from={m}&to={m}&includeTest=true", headers=admin).json()["period"]["billings"] == 129900
     assert client.get("/admin/finance/position?from=2026-05&to=2026-01", headers=admin).status_code == 400
     assert next_month("2026-12") == "2027-01" and month_start("2026-01") < month_start("2026-02")
+
+
+def test_settlement_books_gateway_fees_and_input_gst(client, admin):
+    client.put("/admin/money/settings", json={"money": True, "tips": True, "platformFees": True, "feePercent": 20}, headers=admin)
+    db = SessionLocal(); paid(db, user_id="u1", creator_id="u2", kind="tip", ref_id="u2", amount=100000); db.close()
+    url = "/admin/finance/settlements"
+    assert client.post(url, json={"amount": 1000, "fees": 900, "feeTax": 200, "provider": "razorpay", "reference": "setl_bad"}, headers=admin).status_code == 400
+    s = client.post(url, json={"amount": 100000, "fees": 2000, "feeTax": 360, "provider": "razorpay", "reference": "setl_fee1"}, headers=admin).json()
+    assert s["toBank"] == 97640 and s["inClearing"] == 0
+    m = this_month()
+    r = client.get(f"/admin/finance/position?from={m}&to={m}", headers=admin).json()
+    p, e = r["period"], r["atEnd"]
+    assert p["gatewayFees"] == 2000 and p["gatewayFeeTax"] == 360 and p["effectiveMdrBps"] == 200 and p["settled"] == 97640
+    assert p["recognisedAfterFees"] == 20000 - 2000
+    assert e["bank"] == 97640 and e["gstInputCredit"] == 360 and e["inClearing"] == 0 and r["trialBalanced"]

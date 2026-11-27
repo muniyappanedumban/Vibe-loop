@@ -3,7 +3,8 @@
 For a period (whole months, UTC):
   billings      gross money collected through the gateway (creator sales, platform sales, ad wallet top-ups)
   refunds       money returned to buyers through the gateway
-  settled       cash that reached our bank from the gateway (settlement entries, recorded from the provider's
+  settled       cash that reached our bank from the gateway, net of gateway fees (MDR, booked to gateway_fees,
+                with their GST as gst_input_credit) (settlement entries, recorded from the provider's
                 settlement report via POST /admin/finance/settlements)
   recognised    revenue booked: commission, subscriptions, ads (net of refunds); GST moved to tax_payable shown apart
   payouts       cash paid out to creators
@@ -65,13 +66,17 @@ def flows(db: Session, start: int, end: int, include_test: bool) -> dict:
             if kind in COLLECT_KINDS and amt > 0: f["billings"] += amt
             elif kind == "refund": f["refunds"] += -amt
         if acct == "bank" and kind == "settlement": f["settled"] += amt
+        if acct == "gateway_fees": f["fees"] += amt
+        if acct == "gst_input_credit" and kind == "settlement": f["feeTax"] += amt
         if acct == "bank" and kind in ("payout", "payout_return"): f["payouts"] += -amt
         if acct in REVENUE: f[acct] += -amt
         if acct == "deferred_revenue" and kind == "platform_sale": f["deferredIn"] += -amt
         if acct == "tax_payable": f["gst"] += -amt
     rec = {a.replace("revenue_", ""): f[a] for a in REVENUE}
     return {"billings": f["billings"], "refunds": f["refunds"], "netBillings": f["billings"] - f["refunds"], "settled": f["settled"],
-            "recognised": {**rec, "total": sum(rec.values())}, "gstCollected": f["gst"], "deferredBilled": f["deferredIn"], "payouts": f["payouts"]}
+            "recognised": {**rec, "total": sum(rec.values())}, "gstCollected": f["gst"], "deferredBilled": f["deferredIn"], "payouts": f["payouts"],
+            "gatewayFees": f["fees"], "gatewayFeeTax": f["feeTax"], "effectiveMdrBps": round(f["fees"] * 10000 / f["billings"]) if f["billings"] else None,
+            "recognisedAfterFees": sum(rec.values()) - f["fees"]}
 
 def balances_at(db: Session, end: int, include_test: bool) -> dict:
     b = defaultdict(int); wallets = defaultdict(int)
@@ -81,7 +86,7 @@ def balances_at(db: Session, end: int, include_test: bool) -> dict:
     prepaid = sum(-v for v in wallets.values() if v < 0)          # credit balance = we owe ad time
     receivable = sum(v for v in wallets.values() if v > 0)        # debit balance = agency owes us (credit line)
     subs = -b["deferred_revenue"]  # LS-5: real liability from the journal
-    return {"inClearing": b["gateway_clearing"], "bank": b["bank"], "creatorPayable": -b["creator_payable"], "taxPayable": -b["tax_payable"],
+    return {"inClearing": b["gateway_clearing"], "bank": b["bank"], "gstInputCredit": b["gst_input_credit"], "creatorPayable": -b["creator_payable"], "taxPayable": -b["tax_payable"],
             "deferred": {"adWallets": prepaid, "subscriptions": subs, "total": prepaid + subs, "subscriptionsNote": "deferred_revenue balance (released daily over each paid period)"},
             "receivable": receivable}
 
@@ -97,7 +102,9 @@ def overview(frm: str = Query(..., alias="from", pattern=r"^\d{4}-\d{2}$"), to: 
 
 
 class SettlementIn(BaseModel):
-    amount: int = Field(ge=1, le=10_000_000_000)
+    amount: int = Field(ge=1, le=10_000_000_000)          # gross settled out of clearing (before fees)
+    fees: int = Field(default=0, ge=0, le=1_000_000_000)    # gateway charges (MDR) in this settlement
+    feeTax: int = Field(default=0, ge=0, le=1_000_000_000)  # GST on those charges (input tax credit)
     provider: str = Field(pattern=r"^(razorpay|cashfree)$")
     reference: str = Field(min_length=4, max_length=60)   # provider settlement id (UTR)
     testMode: bool = False
@@ -109,8 +116,8 @@ def record_settlement(b: SettlementIn, a: M.User = Depends(FIN), db: Session = D
     if db.scalar(select(J.JournalEntry.id).where(J.JournalEntry.idem == f"settle:{b.provider}:{b.reference}")): return {"duplicate": True}
     clearing = J.balances(db, include_test=b.testMode).get("gateway_clearing", 0)
     if b.amount > clearing: raise HTTPException(400, f"Only ₹{clearing / 100:g} is waiting in gateway clearing")
-    e = J.post(db, "settlement", [("bank", None, b.amount), ("gateway_clearing", None, -b.amount)], idem=f"settle:{b.provider}:{b.reference}",
-               ref=b.reference, memo=f"{b.provider} settlement", by=a.handle, test_mode=b.testMode)
+    if b.fees + b.feeTax >= b.amount: raise HTTPException(400, "Fees can't be more than the settlement")
+    e = J.on_settlement(db, b.provider, b.reference, b.amount, b.fees, b.feeTax, a.handle, b.testMode)
     if not e: return {"duplicate": True}
-    audit(db, a.handle, "finance.settlement", f"{b.provider} {b.reference} {b.amount}"); db.commit()
-    return {"entryId": e.id, "settled": b.amount, "inClearing": clearing - b.amount}
+    audit(db, a.handle, "finance.settlement", f"{b.provider} {b.reference} {b.amount} fees {b.fees}+{b.feeTax}"); db.commit()
+    return {"entryId": e.id, "settled": b.amount, "toBank": b.amount - b.fees - b.feeTax, "fees": b.fees, "feeTax": b.feeTax, "inClearing": clearing - b.amount}
