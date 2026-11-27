@@ -12,7 +12,7 @@ from .security import current_user
 
 # EM-19: platform/Hush/Glow/regional admins, support manager vs agent, ads/brand/verification/creator managers, config,
 # devops and compliance roles. Module (Hush/Glow) and zone scope live in staff_security (kv ns "staff_scope").
-NEW_ROLES = ("hush_admin", "glow_admin", "regional_admin", "support_manager", "ads_manager", "brand_manager", "verification_manager",
+NEW_ROLES = ("custom", "hush_admin", "glow_admin", "regional_admin", "support_manager", "ads_manager", "brand_manager", "verification_manager",
              "creator_manager", "config_manager", "devops_admin", "compliance_officer")
 STAFF_ROLES = ("owner", "super_admin", "ops_admin", "moderator", "security_admin", "finance_admin", "marketing_admin", "analyst", "support", "rights_reviewer", "auditor", "admin") + NEW_ROLES
 EDITABLE_ROLES = ("super_admin", "ops_admin", "moderator", "security_admin", "finance_admin", "marketing_admin", "analyst", "support", "rights_reviewer", "auditor") + NEW_ROLES
@@ -45,6 +45,7 @@ DEFAULT_MATRIX: dict[str, list[str]] = {
     "rights_reviewer": _rw("rights") + ["content.read", "moderation.read", "users.read", "audit.read"],
     "auditor": [p for p in PERMISSIONS if p.endswith(".read")],  # read-only auditor: sees everything, changes nothing
     # EM-19 roles (scope by module/zone is added per person in Staff security):
+    "custom": [],   # EM-19-020: the person's named custom role (kv ns "custom_role") decides; nothing by default
     "hush_admin": _rw("moderation", "support", "ops") + ["users.read", "content.read", "analytics.read", "audit.read"],
     "glow_admin": _rw("moderation", "content", "support") + ["users.read", "marketing.read", "analytics.read", "audit.read"],
     "regional_admin": _rw("moderation", "support", "content") + ["users.read", "analytics.read"],
@@ -74,7 +75,22 @@ def user_perms(db: Session, u) -> set[str]:
     if u.role not in STAFF_ROLES or not granular_on(db, u): return set()
     from .staff_security import break_glass_active
     if break_glass_active(db, u): return set(PERMISSIONS)   # time-boxed emergency access (audited, owner notified)
+    if u.role == "custom": return custom_perms(db, u.id)
     return role_perms(db, u.role)
+
+# ---------- EM-19-020 custom roles · EM-19-021 permission groups ----------
+CUSTOM_NS = "custom_role"          # key "def:<name>" → {perms, label, by, at};  key "user:<uid>" → {name}
+PERMISSION_GROUPS = {              # named bundles the owner composes custom roles from
+    "moderation": _rw("moderation"), "support_desk": _rw("support") + ["users.read"], "content_publishing": _rw("content"),
+    "marketing": _rw("marketing") + ["analytics.read"], "finance_view": ["finance.read", "analytics.read"], "finance_ops": _rw("finance"),
+    "configuration": _rw("config"), "operations": _rw("ops"), "privacy_desk": _rw("privacy") + ["users.read"],
+    "rights_review": _rw("rights"), "read_only_audit": [p for p in PERMISSIONS if p.endswith(".read")],
+}
+
+def custom_perms(db: Session, uid: str) -> set[str]:
+    a = db.get(M.KV, (CUSTOM_NS, f"user:{uid}"))
+    d = db.get(M.KV, (CUSTOM_NS, f"def:{(a.value or {}).get('name')}")) if a else None
+    return set((d.value or {}).get("perms", [])) & ALL if d else set()
 
 def is_staff(u) -> bool: return bool(u) and u.role in STAFF_ROLES
 

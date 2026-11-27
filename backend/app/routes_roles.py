@@ -45,3 +45,61 @@ def reset_role(role: str, u: M.User = Depends(owner_only), db: Session = Depends
     if row := db.get(M.StaffRole, role): db.delete(row)
     audit(db, u.handle, "roles.reset", role); db.commit()
     return {"role": role, "perms": sorted(DEFAULT_MATRIX[role])}
+
+
+# ---------- EM-19-020/021 custom roles + permission groups (owner only) ----------
+import re as _re
+from .perms import PERMISSION_GROUPS, CUSTOM_NS
+
+@router.get("/admin/permission-groups")
+def permission_groups(u: M.User = Depends(perm("roles.read"))):
+    return {"groups": {k: sorted(v) for k, v in PERMISSION_GROUPS.items()}}
+
+@router.get("/admin/custom-roles")
+def custom_roles(u: M.User = Depends(perm("roles.read")), db: Session = Depends(get_db)):
+    from sqlalchemy import select
+    defs = {r.key[4:]: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == CUSTOM_NS, M.KV.key.like("def:%")))}
+    holders = {}
+    for r in db.scalars(select(M.KV).where(M.KV.ns == CUSTOM_NS, M.KV.key.like("user:%"))): holders.setdefault((r.value or {}).get("name"), []).append(r.key[5:])
+    return {"roles": {n: {**v, "holders": holders.get(n, [])} for n, v in defs.items()}}
+
+class CustomRoleIn(BaseModel):
+    label: str = Field(min_length=2, max_length=60); groups: list[str] = Field(default_factory=list, max_length=20)
+    perms: list[str] = Field(default_factory=list, max_length=len(PERMISSIONS))
+
+@router.put("/admin/custom-roles/{name}")
+def put_custom_role(name: str, b: CustomRoleIn, u: M.User = Depends(owner_only), db: Session = Depends(get_db)):
+    if not _re.fullmatch(r"[a-z][a-z0-9_]{2,30}", name): raise HTTPException(400, "Role name: lowercase letters, digits and _ (3–31)")
+    bad = [g for g in b.groups if g not in PERMISSION_GROUPS] + [p for p in b.perms if p not in PERMISSIONS]
+    if bad: raise HTTPException(400, f"Unknown group or permission: {bad[0]}")
+    perms = sorted({p for g in b.groups for p in PERMISSION_GROUPS[g]} | set(b.perms))
+    if not perms: raise HTTPException(400, "A role needs at least one permission")
+    row = db.get(M.KV, (CUSTOM_NS, f"def:{name}")); val = {"label": b.label, "groups": b.groups, "perms": perms, "by": u.handle, "at": M.now_ms()}
+    if row: row.value = val
+    else: db.add(M.KV(ns=CUSTOM_NS, key=f"def:{name}", value=val))
+    audit(db, u.handle, "roles.custom_set", f"{name}={','.join(perms)}"); db.commit()
+    return {"name": name, **val}
+
+@router.delete("/admin/custom-roles/{name}")
+def delete_custom_role(name: str, u: M.User = Depends(owner_only), db: Session = Depends(get_db)):
+    from sqlalchemy import select
+    if any((r.value or {}).get("name") == name for r in db.scalars(select(M.KV).where(M.KV.ns == CUSTOM_NS, M.KV.key.like("user:%")))):
+        raise HTTPException(409, "Someone still holds this role — reassign them first")
+    row = db.get(M.KV, (CUSTOM_NS, f"def:{name}"))
+    if not row: raise HTTPException(404, "No such role")
+    db.delete(row); audit(db, u.handle, "roles.custom_delete", name); db.commit()
+    return {"deleted": name}
+
+class AssignIn(BaseModel): name: str = Field(min_length=3, max_length=31)
+
+@router.post("/admin/users/{uid}/custom-role")
+def assign_custom_role(uid: str, b: AssignIn, u: M.User = Depends(owner_only), db: Session = Depends(get_db)):
+    t = db.get(M.User, uid)
+    if not t or t.role == "owner" or t.id == u.id: raise HTTPException(404, "User not found")
+    if not db.get(M.KV, (CUSTOM_NS, f"def:{b.name}")): raise HTTPException(404, "No such role")
+    t.role = "custom"
+    row = db.get(M.KV, (CUSTOM_NS, f"user:{uid}"))
+    if row: row.value = {"name": b.name}
+    else: db.add(M.KV(ns=CUSTOM_NS, key=f"user:{uid}", value={"name": b.name}))
+    audit(db, u.handle, "roles.custom_assign", f"{t.handle} → {b.name}"); db.commit()
+    return {"userId": uid, "role": "custom", "customRole": b.name}
