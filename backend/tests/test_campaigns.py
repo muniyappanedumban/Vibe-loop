@@ -1,0 +1,54 @@
+from app.db import SessionLocal
+from app import models as M
+from tests.conftest import login
+
+
+def mkt(client, uid="u5"):
+    db = SessionLocal(); u = db.get(M.User, uid); u.role = "marketing_admin"; db.commit(); email = u.email; db.close()
+    return login(client, email)
+
+
+def test_four_eyes_send_and_stats(client, admin):
+    db = SessionLocal(); n0 = db.query(M.User).filter(M.User.suspended == False, M.User.role == "user").count(); db.close()  # noqa: E712
+    c = client.post("/admin/campaigns", json={"title": "Diwali drop", "body": "New stickers are live", "route": "Feed"}, headers=admin).json()
+    assert c["status"] == "draft"
+    assert client.post(f"/admin/campaigns/{c['id']}/approve", headers=admin).status_code == 403  # own campaign
+    db = SessionLocal(); u = db.get(M.User, "u5"); u.role = "owner"; db.commit(); email = u.email; db.close()
+    other = login(client, email)
+    prev = client.post("/admin/campaigns/preview", json={}, headers=admin).json()["audience"]
+    assert prev >= 1
+    done = client.post(f"/admin/campaigns/{c['id']}/approve", headers=other).json()
+    assert done["status"] == "sent" and done["targeted"] == prev and done["approvedBy"]
+    db = SessionLocal()
+    ns = db.query(M.Notice).filter_by(kind="campaign").all(); assert len(ns) == prev
+    assert not any(db.get(M.User, n.user_id).role in ("owner", "admin") for n in ns)
+    ns[0].read = True; db.commit(); db.close()
+    lst = client.get("/admin/campaigns", headers=admin).json()
+    assert lst[0]["opened"] == 1
+    # throttle: a second campaign right away reaches nobody already messaged today
+    c2 = client.post("/admin/campaigns", json={"title": "Again", "body": "Second one"}, headers=admin).json()
+    assert client.post(f"/admin/campaigns/{c2['id']}/approve", headers=other).json()["targeted"] == 0
+    db = SessionLocal(); acts = {a.action for a in db.query(M.Audit).filter(M.Audit.action.like("campaign.%"))}; db.close()
+    assert {"campaign.create", "campaign.approve", "campaign.sent"} <= acts
+
+def test_schedule_segment_cancel(client, admin):
+    from app import campaigns
+    db = SessionLocal(); u = db.get(M.User, "u4"); u.state = "ZZ"; t = db.get(M.User, "u6"); t.state = "ZZ"; t.profile = {**(t.profile or {}), "teen": True}; db.commit(); db.close()
+    assert client.post("/admin/campaigns/preview", json={"states": ["ZZ"]}, headers=admin).json()["audience"] == 1  # teen excluded
+    assert client.post("/admin/campaigns/preview", json={"states": ["ZZ"], "includeTeens": True}, headers=admin).json()["audience"] == 2
+    later = M.now_ms() + 3_600_000
+    c = client.post("/admin/campaigns", json={"title": "Pongal", "body": "Happy Pongal", "segment": {"states": ["ZZ"]}, "sendAt": later}, headers=admin).json()
+    db = SessionLocal(); x = db.get(M.User, "u5"); x.role = "owner"; db.commit(); email = x.email; db.close()
+    other = login(client, email)
+    assert client.post(f"/admin/campaigns/{c['id']}/approve", headers=other).json()["status"] == "scheduled"
+    db = SessionLocal(); assert campaigns.send_due(db) == 0
+    db.get(campaigns.Campaign, c["id"]).send_at = M.now_ms() - 1; db.commit(); assert campaigns.send_due(db) == 1; db.close()
+    c3 = client.post("/admin/campaigns", json={"title": "Nope", "body": "cancel me"}, headers=admin).json()
+    assert client.post(f"/admin/campaigns/{c3['id']}/cancel", headers=admin).json()["status"] == "cancelled"
+    assert client.post(f"/admin/campaigns/{c3['id']}/approve", headers=other).status_code == 409
+
+def test_rbac(client, admin):
+    db = SessionLocal(); u = db.get(M.User, "u5"); u.role = "moderator"; db.commit(); email = u.email; db.close()
+    mod = login(client, email)
+    assert client.get("/admin/campaigns", headers=mod).status_code == 403
+    assert client.post("/admin/campaigns", json={"title": "x" * 5, "body": "y" * 5}, headers=mod).status_code == 403
