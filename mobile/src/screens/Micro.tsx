@@ -7,7 +7,7 @@ import { uploadMedia } from '../lib/uploads';
 import { ReactionSheet } from '../components/ReactionSheet';
 import { useFeature } from '../lib/config';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, Row, Avatar, useToast, Tag } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, Row, Avatar, useToast, Tag, LoadState } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { Media } from '../components/Lens';
@@ -27,7 +27,11 @@ export function Comments({ route }: any) {
   const [sort, setSort] = useState<Sort>('top'); const [replyTo, setReplyTo] = useState<Cm | null>(null); const [editing, setEditing] = useState<Cm | null>(null);
   const isAuthor = useSocial(s => s.posts.find(p => p.id === pid)?.by === 'me');
   const load = async (more = false, so: Sort = sort) => { const r = await call<any>('GET', `/posts/${pid}/comments?sort=${so}${more && cursor ? `&cursor=${cursor}` : ''}`); setItems(x => (more ? [...x, ...r.items] : r.items)); setCursor(r.nextCursor ?? null); };
-  useEffect(() => { if (online()) load().catch(e => show(e.message, 'err')); }, [pid]);
+  // First-page state: spinner while loading, error card + retry on failure, offline note — the empty text only after a successful load.
+  const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [loadErr, setLoadErr] = useState('');
+  const reload = (so: Sort = sort) => { if (!online()) { setPhase('offline'); return; } setPhase('loading'); load(false, so).then(() => setPhase('ok')).catch(e => { setLoadErr(e?.message || 'Could not load comments'); setPhase('err'); }); };
+  const [sureDel, setSureDel] = useState<string | null>(null);
+  useEffect(() => { reload(); }, [pid]);
   const reset = () => { setTxt(''); setReplyTo(null); setEditing(null); };
   // Rich Replies (features.richReplies): a photo or a VibeMoji as the reply, with or without text.
   const richOn = useFeature('richReplies'); const [mojiOpen, setMojiOpen] = useState(false); const [busyPhoto, setBusyPhoto] = useState(false);
@@ -56,7 +60,7 @@ export function Comments({ route }: any) {
   // Threads nest three levels deep; deeper replies line up under the third level with a "replying to" label.
   const tree = (c: Cm, depth: number): React.ReactNode => <View key={c.id} style={{ marginLeft: depth === 0 ? 0 : 22 }}>{one(c, depth > 0)}{repliesOf(c.id).map(r => tree(r, Math.min(depth + 1, 2)))}</View>;
   const one = (c: Cm, child = false) => { const u = c.user ?? (typeof c.by === 'string' ? creator(c.by) : c.by); const stk = parseSticker(c.text); return (
-    <View key={c.id} style={{ flexDirection: 'row', gap: 10, marginBottom: 14, marginLeft: child ? 44 : 0 }}>
+    <View key={c.id} style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
       <Avatar name={u?.name ?? '?'} hue={u?.hue ?? 200} size={child ? 28 : 34} uri={u?.avatar} />
       <View style={{ flex: 1 }}>
         {c.pinned ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 2 }}><Icon name="pin" size={12} color={C.violet} /><Text style={[T.tiny, { color: C.violet }]}>PINNED BY AUTHOR</Text></View> : null}
@@ -66,11 +70,11 @@ export function Comments({ route }: any) {
         {c.moji ? <View style={{ marginTop: 4 }}><VibeMoji id={c.moji} size={56} /></View> : null}
         {c.mediaUrl ? <Image source={{ uri: mediaUri(c.mediaUrl)! }} style={{ width: 180, height: 180, borderRadius: 14, marginTop: 6, backgroundColor: C.line }} accessibilityLabel="Photo reply" /> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 4 }}>
-          <Pressable onPress={() => act(() => call('POST', `/comments/${c.id}/like`))} accessibilityLabel="Glow comment"><Text style={[T.small, c.liked && { color: C.violet }]}>♥ {c.likes || ''}</Text></Pressable>
-          <Pressable onPress={() => { setEditing(null); setReplyTo(c); }} accessibilityLabel="Reply"><Text style={T.small}>Reply</Text></Pressable>
-          {c.mine && !stk ? <Pressable onPress={() => { setReplyTo(null); setEditing(c); setTxt(c.text); }}><Text style={T.small}>Edit</Text></Pressable> : null}
-          {isAuthor && !child ? <Pressable onPress={() => act(() => call('POST', `/comments/${c.id}/pin`))}><Text style={T.small}>{c.pinned ? 'Unpin' : 'Pin'}</Text></Pressable> : null}
-          {c.mine || isAuthor ? <Pressable onPress={() => act(() => call('DELETE', `/comments/${c.id}`))}><Text style={T.small}>Delete</Text></Pressable> : null}
+          <Pressable onPress={() => act(() => call('POST', `/comments/${c.id}/like`))} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityState={{ selected: !!c.liked }} accessibilityLabel="Glow comment"><Text style={[T.small, c.liked && { color: C.violet }]}>♥ {c.likes || ''}</Text></Pressable>
+          <Pressable onPress={() => { setEditing(null); setReplyTo(c); }} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel="Reply"><Text style={T.small}>Reply</Text></Pressable>
+          {c.mine && !stk ? <Pressable onPress={() => { setReplyTo(null); setEditing(c); setTxt(c.text); }} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel="Edit comment"><Text style={T.small}>Edit</Text></Pressable> : null}
+          {isAuthor && !child ? <Pressable onPress={() => act(() => call('POST', `/comments/${c.id}/pin`))} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel={c.pinned ? 'Unpin comment' : 'Pin comment'}><Text style={T.small}>{c.pinned ? 'Unpin' : 'Pin'}</Text></Pressable> : null}
+          {c.mine || isAuthor ? <Pressable onPress={() => { if (sureDel !== c.id) { setSureDel(c.id); return; } setSureDel(null); act(() => call('DELETE', `/comments/${c.id}`)); }} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel={sureDel === c.id ? 'Confirm delete comment' : 'Delete comment'}><Text style={[T.small, sureDel === c.id && { color: C.danger, fontWeight: '700' }]}>{sureDel === c.id ? 'Tap again to delete' : 'Delete'}</Text></Pressable> : null}
         </View>
       </View>
     </View>); };
@@ -78,10 +82,10 @@ export function Comments({ route }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title="Comments" sub="Be kind — Comment Guard is on" />
       <EchoPanel postId={pid} isAuthor={isAuthor} show={show} />
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{([['top', 'Top'], ['new', 'Newest'], ['old', 'Oldest']] as const).map(([k, l]) => <Chip key={k} label={l} active={sort === k} onPress={() => { setSort(k); load(false, k).catch(e => show(e.message, 'err')); }} />)}</View>
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{([['top', 'Top'], ['new', 'Newest'], ['old', 'Oldest']] as const).map(([k, l]) => <Chip key={k} label={l} active={sort === k} onPress={() => { setSort(k); reload(k); }} />)}</View>
       {roots.map(c => tree(c, 0))}
       {cursor ? <Btn small kind="ghost" title="Load more" onPress={() => load(true)} /> : null}
-      {!items.length ? <Text style={T.small}>No comments yet — start it.</Text> : null}
+      {!items.length || phase !== 'ok' ? <LoadState offline={phase === 'offline'} loading={phase === 'loading' && !items.length} err={phase === 'err' ? loadErr : null} onRetry={() => reload()} empty={!items.length ? 'No comments yet — start it.' : null} /> : null}
       {replyTo || editing ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.violetSoft, borderRadius: 12, padding: 10, marginTop: S.sm }}>
         <Icon name={editing ? 'text' : 'comment'} size={16} color={C.violet} />
         <Text style={[T.small, { flex: 1, color: C.ink }]} numberOfLines={1}>{editing ? 'Editing your comment' : `Replying to ${(replyTo!.user ?? creator(replyTo!.by))?.handle ?? 'comment'}`}</Text>
@@ -98,23 +102,25 @@ export function Comments({ route }: any) {
 }
 
 export function LoveTrail({ navigation }: any) {
-  const [items, setItems] = useState<any[]>([]);
-  useEffect(() => { if (online()) call<any>('GET', '/me/likes').then(r => setItems(Array.isArray(r) ? r : r.items ?? [])).catch(() => {}); }, []);
+  const [items, setItems] = useState<any[]>([]); const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [err, setErr] = useState('');
+  const load = () => { if (!online()) { setPhase('offline'); return; } setPhase('loading'); call<any>('GET', '/me/likes').then(r => { setItems(Array.isArray(r) ? r : r.items ?? []); setPhase('ok'); }).catch(e => { setErr(e?.message || 'Could not load your Love Trail'); setPhase('err'); }); };
+  useEffect(load, []);
   return (
     <Screen>
       <Header title="Love Trail" sub="Everything you reacted to — private to you" />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {items.map(p => <Pressable key={p.id} style={{ width: '31.5%' }} onPress={() => navigation.navigate('Comments', { id: p.id })}><Media uri={mediaUri(p.mediaUrl)} hue={p.hue ?? 200} lens={p.lens} h={130} radius={12} /></Pressable>)}
       </View>
-      {!items.length ? <Text style={T.small}>React to Drops and they'll show up here.</Text> : null}
+      <LoadState offline={phase === 'offline'} loading={phase === 'loading'} err={phase === 'err' ? err : null} onRetry={load} empty={phase === 'ok' && !items.length ? "React to Drops and they'll show up here." : null} />
     </Screen>
   );
 }
 
 export function SaveStack({ navigation, route }: any) {
   const add = route?.params?.add as string | undefined; const [cols, setCols] = useState<any[]>([]); const [name, setName] = useState(''); const { toast, show } = useToast();
-  const load = () => call<any[]>('GET', '/collections').then(setCols).catch(e => show(e.message, 'err'));
-  useEffect(() => { if (online()) load(); }, []);
+  const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [err, setErr] = useState('');
+  const load = () => { if (!online()) { setPhase('offline'); return; } if (!cols.length) setPhase('loading'); call<any[]>('GET', '/collections').then(r => { setCols(r); setPhase('ok'); }).catch(e => { setErr(e?.message || 'Could not load your stacks'); setPhase('err'); }); };
+  useEffect(load, []);
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Save Stack" sub={add ? 'Pick a stack for this Drop' : 'Your collections'} />
@@ -123,7 +129,7 @@ export function SaveStack({ navigation, route }: any) {
         <Card key={c.id} style={{ marginBottom: 10 }} onPress={add ? () => call('POST', `/collections/${c.id}/items`, { postId: add }).then(() => { show(`Saved to ${c.name}`); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err')) : undefined}>
           <Row icon="bookmark" title={c.name} sub={`${c.count ?? (c.items?.length ?? 0)} saved`} right={add ? <Tag label="ADD HERE" /> : undefined} />
         </Card>))}
-      {!cols.length ? <Text style={T.small}>No stacks yet — create one above.</Text> : null}
+      <LoadState offline={phase === 'offline'} loading={phase === 'loading' && !cols.length} err={phase === 'err' ? err : null} onRetry={load} empty={phase === 'ok' && !cols.length ? 'No stacks yet — create one above.' : null} />
     </Screen>{toast}</View>
   );
 }

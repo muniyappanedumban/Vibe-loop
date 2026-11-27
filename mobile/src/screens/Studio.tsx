@@ -71,9 +71,16 @@ export function NewPost({ navigation, route }: any) {
   const restore = (b: any) => { if (b.mode) setMode(b.mode); setText(b.text ?? ''); setLens(b.lens ?? 'none'); if (b.hue != null) setHue(b.hue); if (b.bg) setBg(b.bg); setPlace(b.place ?? '');
     setCollab(b.collab ?? ''); setSound(b.sound ?? null); if (b.audience) setAudience(b.audience); if (b.hours) setHours(b.hours); setPollQ(b.pollQ ?? ''); setPollO(b.pollO ?? ''); setSchedAt(b.schedAt ?? null); };
   const draftBody = { mode, text, lens, hue, bg, place, collab, sound, audience, hours, pollQ, pollO, schedAt };
-  const draftsOn = useFeature('drafts'); const draft = useAutosave(mode, draftBody, !!(text.trim() || pollQ.trim()), route?.params?.draftId, d => { restore(d.body); show('This draft was edited on another device — showing the newer copy', 'err'); });
-  useEffect(() => { const id = route?.params?.draftId; if (!id || !online()) return;
-    listDrafts().then(r => { const d = r.items.find(x => x.id === id); if (d) { restore(d.body); draft.setVersion(d.version); } }).catch(() => {}); }, [route?.params?.draftId]);
+  // Opening a saved draft: don't autosave over it until it has loaded (a failed load shows a retry instead of an empty composer).
+  const [draftLoad, setDraftLoad] = useState<'idle' | 'loading' | 'failed'>(route?.params?.draftId ? 'loading' : 'idle');
+  const draftsOn = useFeature('drafts'); const draft = useAutosave(mode, draftBody, draftLoad === 'idle' && !!(text.trim() || pollQ.trim()), route?.params?.draftId, d => { restore(d.body); show('This draft was edited on another device — showing the newer copy', 'err'); });
+  const loadDraft = () => { const id = route?.params?.draftId; if (!id) return; if (!online()) { setDraftLoad('failed'); return; } setDraftLoad('loading');
+    listDrafts().then(r => { const d = r.items.find(x => x.id === id); if (d) { restore(d.body); draft.setVersion(d.version); } setDraftLoad('idle'); })
+      .catch((e: any) => { setDraftLoad('failed'); show(`Couldn't open your draft: ${e?.message ?? 'try again'}`, 'err'); }); };
+  useEffect(loadDraft, [route?.params?.draftId]);
+  // Quiet Share is a Drop-only audience; a Blink is either public or Circle, so never let 'quiet' fall through to public.
+  useEffect(() => { if (mode === 'story' && audience === 'quiet') setAudience('circle'); }, [mode, audience]);
+  const frameIds = React.useRef<Record<string, string>>({}); const frameId = (k: string) => (frameIds.current[k] ??= uid('s'));
   const postVidMax = useLimit('postVideoMaxSec', 60); const blinkVidMax = useLimit('blinkVideoMaxSec', 60); const blinkMax = useLimit('blinkHours', 24); const glow = useDefaults()?.glow; const schedOn = glow?.schedulePosts !== false;
   const vidMax = mode === 'story' ? blinkVidMax : postVidMax; const hashOn = glow?.hashtags !== false; const mentOn = glow?.mentions !== false;
   const lenses = useMemo(() => (Array.isArray(glow?.lenses) ? LENSES.filter(l => l.key === 'none' || glow!.lenses.includes(l.key)) : LENSES), [glow?.lenses]);
@@ -114,12 +121,22 @@ export function NewPost({ navigation, route }: any) {
       catch (e: any) { if (!/Failed to fetch|Network|offline/i.test(e.message ?? '')) throw e; mediaUrl = null; (e as any).offline = true; throw Object.assign(new Error('offline'), { offline: true }); }
       if (mode === 'story') {
         // several items → one Blink each, in tray order (the first carries the chain settings)
+        // Each frame keeps a stable id per tray item, so a retry after a partial failure re-sends the same ids (the server
+        // returns the existing Blink) instead of duplicating frames. A connection drop queues the remaining frames.
+        let lost = false;
+        const queueSpark = (b: any, file?: any) => enqueue({ id: b.id, kind: 'spark', path: '/sparks', body: b, file, fileField: file ? 'mediaUrl' : undefined, label: `Blink · ${b.text.slice(0, 30)}` });
         if (isOnline && urls.length > 1) {
-          for (let i = 1; i < urls.length; i++) { const sp = await call<any>('POST', '/sparks', { id: uid('s'), text: text.trim(), hue, lens: lens === 'none' ? null : lens, mediaUrl: urls[i], place: place || null, hours: hoursOk, close: audience === 'circle', ...(chainOf ? { chainOf } : {}) }); useSocial.setState(s => ({ sparks: [sp, ...s.sparks] })); }
+          for (let i = 1; i < urls.length; i++) {
+            const fb = { id: frameId(tray.items[i]?.id ?? `i${i}`), text: text.trim(), hue, lens: lens === 'none' ? null : lens, mediaUrl: urls[i], place: place || null, hours: hoursOk, close: audience !== 'public', ...(chainOf ? { chainOf } : {}) };
+            if (lost) { queueSpark(fb); continue; }
+            try { const sp = await call<any>('POST', '/sparks', fb); useSocial.setState(s => ({ sparks: [sp, ...s.sparks.filter(x => x.id !== sp.id)] })); }
+            catch (e: any) { if (!isNetworkError(e)) throw e; lost = true; queueSpark(fb); }
+          }
         }
-        const spBody: any = { id: uid('s'), text: text.trim(), hue, lens: lens === 'none' ? null : lens, mediaUrl, place: place || null, hours: hoursOk, close: audience === 'circle', ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) };
-        if (isOnline) { try { const sp = await call<any>('POST', '/sparks', spBody); useSocial.setState(s => ({ sparks: [sp, ...s.sparks] })); } catch (e: any) { if (!isNetworkError(e)) throw e; enqueue({ id: spBody.id, kind: 'spark', path: '/sparks', body: spBody, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Blink · ${spBody.text.slice(0, 30)}` }); show('Saved offline — your Blink goes live when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
-        else useSocial.setState(s => ({ sparks: [{ id: uid('s'), by: 'me', hue, text: text.trim(), at: Date.now(), lens, mediaUrl: local?.uri ?? null, place, close: audience === 'circle', expiresAt: Date.now() + hoursOk * 3600_000 }, ...s.sparks] }));
+        const spBody: any = { id: frameId(first?.id ?? 'main'), text: text.trim(), hue, lens: lens === 'none' ? null : lens, mediaUrl, place: place || null, hours: hoursOk, close: audience !== 'public', ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) };
+        if (isOnline && lost) { queueSpark(spBody); draft.discard(); show('Saved offline — the rest of your Blinks go live when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; }
+        if (isOnline) { try { const sp = await call<any>('POST', '/sparks', spBody); useSocial.setState(s => ({ sparks: [sp, ...s.sparks.filter(x => x.id !== sp.id)] })); } catch (e: any) { if (!isNetworkError(e)) throw e; queueSpark(spBody, spBody.mediaUrl ? undefined : fileOf()); show('Saved offline — your Blink goes live when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
+        else useSocial.setState(s => ({ sparks: [{ id: uid('s'), by: 'me', hue, text: text.trim(), at: Date.now(), lens, mediaUrl: local?.uri ?? null, place, close: audience !== 'public', expiresAt: Date.now() + hoursOk * 3600_000 }, ...s.sparks] }));
         draft.discard(); show(chainOf ? 'Your frame joined the chain' : `Blink live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); return;
       }
       const body: any = { id: uid('p'), kind: mode === 'thought' ? 'thought' : 'photo', text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, bg: mode === 'thought' ? bg : undefined,
@@ -133,11 +150,17 @@ export function NewPost({ navigation, route }: any) {
       setTimeout(() => (toChat && isOnline ? navigation.replace('ShareToChat', { type: 'post', id: body.id, title: body.text }) : navigation.navigate('Main', { screen: 'Home' })), firstDrop ? 1500 : 700);
     } catch (e: any) {
       if (e?.offline) {   // couldn't upload the photo/video: queue the whole Drop/Blink with its file
-        const id = uid(mode === 'story' ? 's' : 'p'); const isStory = mode === 'story';
-        const body: any = isStory ? { id, text: text.trim(), hue, lens: lens === 'none' ? null : lens, place: place || null, hours: hoursOk, close: audience === 'circle' }
-          : { id, kind: 'photo', text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, lens: lens === 'none' ? undefined : lens, lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: soundPick?.id, audience, mediaKind: local?.kind, edit: local?.kind === 'video' ? vEdit : undefined };
+        // The outbox carries one file and one POST. Anything more (several items, a schedule, Darkroom edits, Canvas
+        // layers, product tags) can't be replayed faithfully, so keep the composer + draft and ask to retry online.
+        const isStory = mode === 'story';
+        const lossy = tray.items.length > 1 || sched || (darkroomOn && !!tray.apiEdits()) || (canvasOn && (!!canvasAudio || (capOn && !!canvasCap.trim()))) || shopTags.length > 0;
+        if (lossy) { show("You're offline — couldn't upload your media. Your post is kept here; try again when you reconnect", 'err'); return; }
+        const id = isStory ? frameId(first?.id ?? 'main') : uid('p');
+        const poll = pollQ.trim() && pollO.split(',').filter(x => x.trim()).length >= 2 ? { q: pollQ.trim(), options: pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4) } : undefined;
+        const body: any = isStory ? { id, text: text.trim(), hue, lens: lens === 'none' ? null : lens, place: place || null, hours: hoursOk, close: audience !== 'public', ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) }
+          : { id, poll, kind: 'photo', text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, lens: lens === 'none' ? undefined : lens, lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: soundPick?.id, audience, mediaKind: local?.kind, edit: local?.kind === 'video' ? vEdit : undefined };
         enqueue({ id, kind: isStory ? 'spark' : 'post', path: isStory ? '/sparks' : '/posts', body, file: fileOf(), fileField: 'mediaUrl', label: `${isStory ? 'Blink' : 'Drop'} · ${text.trim().slice(0, 30)}` });
-        show('Saved offline — uploads automatically when you reconnect'); setTimeout(() => navigation.goBack(), 900);
+        draft.discard(); show('Saved offline — uploads automatically when you reconnect'); setTimeout(() => navigation.goBack(), 900);
       } else show(e.message, 'err');
     } finally { setBusy(false); setProg(null); }
   };
@@ -148,6 +171,7 @@ export function NewPost({ navigation, route }: any) {
         <Header title="Make" sub={draft.state === 'saving' ? 'Saving draft…' : draft.state === 'saved' ? 'Draft saved · syncs to your other devices' : 'Drop, thought or Blink'} right={draftsOn && isOnline ? <Btn small kind="ghost" title="Drafts" icon="archive" onPress={() => navigation.navigate('Drafts')} /> : undefined} />
         <Chip label="Studio · memes, sounds & more" icon="palette" onPress={() => navigation.navigate('StudioHub')} />
         <View style={{ height: 8 }} />
+        {draftLoad === 'failed' ? <Card style={{ marginBottom: 8 }}><Text style={T.small}>Couldn't open your draft. Autosave is paused so it isn't overwritten.</Text><Btn small kind="ghost" icon="redo" title="Try again" onPress={loadDraft} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Chip label="Drop" icon="image" active={mode === 'post'} onPress={() => setMode('post')} />
           <Chip label="Thought" icon="text" active={mode === 'thought'} onPress={() => setMode('thought')} />

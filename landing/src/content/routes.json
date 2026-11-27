@@ -158,7 +158,7 @@
   {
     "path": "/contact",
     "title": "Contact — VibeLoop",
-    "description": "Contact the VibeLoop and Dendo team by email, phone or the contact form.",
+    "description": "Contact the VibeLoop team at DENDO by email or the contact form.",
     "index": true
   },
   {
@@ -180,9 +180,33 @@
     "index": true
   },
   {
+    "path": "/refund",
+    "title": "Refund and cancellation policy — VibeLoop",
+    "description": "How to cancel a paid VibeLoop feature, when DENDO refunds a payment and how refunds are paid back.",
+    "index": true
+  },
+  {
+    "path": "/shipping",
+    "title": "Shipping and delivery — VibeLoop",
+    "description": "VibeLoop sells only digital features: nothing is shipped, and paid features are switched on in your account after payment.",
+    "index": true
+  },
+  {
     "path": "/login",
     "title": "Log in — VibeLoop",
     "description": "Log in to VibeLoop.",
+    "index": false
+  },
+  {
+    "path": "/login/hush",
+    "title": "Log in to Hush — VibeLoop",
+    "description": "Open Hush, VibeLoop's private side for chats, calls and Hoods, with your VibeLoop account.",
+    "index": false
+  },
+  {
+    "path": "/login/glow",
+    "title": "Log in to Glow — VibeLoop",
+    "description": "Open Glow, VibeLoop's public side for posts, Flicks and Blinks, with your VibeLoop account.",
     "index": false
   },
   {

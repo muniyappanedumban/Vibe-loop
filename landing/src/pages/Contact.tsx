@@ -70,7 +70,7 @@ export default function Contact() {
           <p className="lead">Questions, feedback, partnership ideas or a safety concern — send us a message.</p>
           <dl className="kv">
             <div><dt>Email</dt><dd><a href={`mailto:${config.supportEmail || COMPANY.email}`}>{config.supportEmail || COMPANY.email}</a></dd></div>
-            <div><dt>Organisation</dt><dd>{COMPANY.name}</dd></div>
+            <div><dt>Business name</dt><dd>{COMPANY.legalName}</dd></div>
           </dl>
           <Notice tone="error" title="In danger right now?">Call <a href="tel:112">112</a>. For cyber crime, call <a href="tel:1930">1930</a>.</Notice>
         </div>

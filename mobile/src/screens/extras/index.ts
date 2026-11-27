@@ -6,13 +6,29 @@ import * as B14 from './B14'; import * as B15 from './B15'; import * as B16 from
 import type { AddonEntry } from './B2';
 const ALL = [B2, B3, B4, B5, B6, B7, B8, B9, B10, B11, B12, B13, B14, B15, B16, B17];
 import { GetStarted } from '../GetStarted';
+import { Consents } from '../Consents';
 import { MemeMaker } from '../MemeMaker';
 import { StudioHub } from '../StudioHub';
 import { PosterMaker } from '../PosterMaker';
 // GetStarted (Onboarding v2, VibeReach U1) rides on this registry so it needs no App.tsx change.
-export const ADDON_SCREENS = Object.assign({}, ...ALL.map(b => b.SCREENS), { GetStarted, MemeMaker, StudioHub, PosterMaker });
+export const ADDON_SCREENS = Object.assign({}, ...ALL.map(b => b.SCREENS), { GetStarted, MemeMaker, StudioHub, PosterMaker, Consents });
 export const ADDON_ENTRIES: AddonEntry[] = ALL.flatMap(b => b.ENTRIES);
 
 // #137: add / change phone (own line so it doesn't collide with other registry edits)
 import { AddPhone } from '../AddPhone';
 Object.assign(ADDON_SCREENS, { AddPhone });
+
+// device sign-in (Security → Sign in another device; notices route to DeviceApprovals)
+import { DeviceCode, DeviceApprovals } from '../DeviceSignIn';
+Object.assign(ADDON_SCREENS, { DeviceCode, DeviceApprovals });
+
+// Stream preferences (feed/search/interests spec, app side)
+import { FeedPrefs } from '../FeedPrefs';
+Object.assign(ADDON_SCREENS, { FeedPrefs });
+
+// Store: files you bought (#259)
+import { Purchases } from '../Money2';
+Object.assign(ADDON_SCREENS, { Purchases });
+// Hush group info (HGV2-08)
+import { GroupInfo } from '../../chat/screens/GroupInfo';
+Object.assign(ADDON_SCREENS, { GroupInfo });

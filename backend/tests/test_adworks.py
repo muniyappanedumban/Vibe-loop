@@ -135,3 +135,14 @@ def test_event_needs_a_sealed_token(client, admin, riya):
     tok = client.get("/ads/slot?place=feed", headers=viewer).json()["ad"]["token"]
     assert client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "impression", "token": tok}, headers=other).json()["counted"] is False  # someone else's token
     assert client.get("/business/account", headers=riya).json()["wallet"] == 100000
+
+
+def test_ads_desk_list_returns_ad_campaigns_not_notification_campaigns(client, admin, riya):
+    """HGV2-D1: GET /admin/campaigns belongs to notification campaigns; the Ads Desk list lives at /admin/ad-campaigns."""
+    on(client, admin); business(client, admin, riya); fund(client, riya, 500000)
+    c = campaign(client, riya, post(client, riya))
+    client.post("/admin/campaigns", json={"title": "Diwali drop", "body": "New stickers are live"}, headers=admin)
+    ads = client.get("/admin/ad-campaigns", headers=admin).json()
+    assert [x["id"] for x in ads] == [c["id"]] and ads[0]["advertiser"]
+    assert c["id"] not in [x.get("id") for x in client.get("/admin/campaigns", headers=admin).json()]
+    assert client.get("/admin/ad-campaigns", headers=riya).status_code == 403

@@ -9,7 +9,7 @@
 
 Every behaviour has an admin switch in User App Settings (privacy.*, safety.*, spam.*).
 """
-import hashlib, logging, os, threading, time
+import hashlib, logging, os, threading
 from datetime import date
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from .db import get_db, SessionLocal
 from . import models as M
 from .security import current_user, current_user_any, require, audit
+from .stepup import require_step_up
 from .ratelimit import client_ip
 
 log = logging.getLogger("vibeloop.trust")
@@ -164,14 +165,11 @@ def purge_user(db: Session, u: M.User, by: str):
     gk = db.get(M.KV, ("guardian", uid))  # guardian consent record holds the guardian's name + email
     if gk: db.delete(gk)
     for p in db.scalars(select(M.Post).where(M.Post.author_id == uid)): p.hidden = True; p.text = ""; p.media_url = None
+    names = []
     for mf in db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == uid)):
-        pth = os.path.join(_media_dir(), media_name(mf))
-        from . import storage
-        storage.delete(media_name(mf))   # s3 mode: erase the object too
-        if os.path.isfile(pth):
-            try: os.remove(pth)
-            except OSError: pass
-        mf.scan_status = "blocked"; mf.scan_note = "owner deleted"
+        names.append(media_name(mf)); mf.scan_status = "blocked"; mf.scan_note = "owner deleted"
+    from . import storage
+    storage.erase(names, db)   # local files, and in s3 mode the objects; an S3 delete that fails is queued and retried
     short = uid[-8:]
     u.email = f"deleted+{short}@invalid"; u.handle = f"@deleted_{short}"; u.name = "Deleted account"; u.password_hash = "!deleted"
     for attr in ("city", "cover", "pronouns", "state", "links", "phone"):
@@ -215,7 +213,7 @@ def admin_purge_due(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     n = purge_due(db); audit(db, a.handle, "privacy.purge_due", str(n)); db.commit(); return {"erased": n}
 
 @router.get("/me/export")
-def export_me(req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
+def export_me(req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db), _s=Depends(require_step_up("export"))):
     if not ua(db, "privacy.selfExport"): raise HTTPException(403, "Data download is turned off — contact support")
     from .ratelimit import enforce
     enforce("export", u.id, client_ip(req))
@@ -472,10 +470,13 @@ def on_new_media(db: Session, mf: M.MediaFile, path: str, u: M.User):
         raise HTTPException(451, "This file can't be uploaded")
     if ua(db, "safety.scanUploads"):
         mf.scan_status = "pending"; mf.scan_note = "waiting for safety check"
-        threading.Thread(target=_scan_async, args=(mf.id,), daemon=True).start()
+        mid = mf.id
+        def start(_session):   # scan once the row is really committed: a fixed delay loses the race with a big strip or upload
+            threading.Thread(target=_scan_async, args=(mid,), daemon=True).start()
+        from sqlalchemy import event
+        event.listen(db, "after_commit", start, once=True)
 
 def _scan_async(mid: str):
-    time.sleep(0.5)  # let the request commit the row first
     db = SessionLocal()
     try: scan_media(db, mid)
     except Exception: log.exception("scan failed for %s", mid)
@@ -486,9 +487,9 @@ def scan_media(db: Session, mid: str) -> str | None:
     from .routes_integrations import get_config
     cfg = get_config(db, "scanner"); mf = db.get(M.MediaFile, mid)
     if not mf or mf.scan_status != "pending" or not cfg or not cfg.get("enabled"): return None
-    from .routes_media import _media_sig
-    exp = int(time.time()) + 600; name = media_name(mf)
-    body = {"mediaId": mf.id, "kind": mf.kind, "mime": mf.mime, "sha256": mf.sha256, "url": f"/media/{name}?exp={exp}&sig={_media_sig(name, exp)}"}
+    from .routes_media import scan_link
+    # A scanner-only link (10 min): the media is held for this very check, so an ordinary attachment signature can't read it.
+    body = {"mediaId": mf.id, "kind": mf.kind, "mime": mf.mime, "sha256": mf.sha256, "url": scan_link(media_name(mf))}
     hdr = {"Authorization": f"Bearer {cfg['apiKey']}"} if cfg.get("apiKey") else {}
     try: r = httpx.post(cfg["url"], json=body, headers=hdr, timeout=20); data = r.json() if r.status_code < 400 else {}
     except Exception as e: log.warning("scanner unreachable: %s", type(e).__name__); return None  # stays pending → manual queue
@@ -506,10 +507,14 @@ def scan_media(db: Session, mid: str) -> str | None:
     return mf.scan_status
 
 def media_name(mf: M.MediaFile) -> str:
-    """Stored file name (<id>.<ext>) — the extension comes from the upload, so look it up on disk."""
+    """Stored file name (<id>.<ext>): the file on disk when there is one, else the usual extension for its type. In s3 mode
+    the object key is the id alone, so /media/<id>.<any ext> serves it — no bucket listing needed."""
     import glob
     hits = glob.glob(os.path.join(_media_dir(), glob.escape(mf.id) + ".*"))
-    return os.path.basename(hits[0]) if hits else f"{mf.id}.bin"
+    if hits: return os.path.basename(hits[0])
+    from .routes_uploads import ALLOWED
+    ext = next((e for e, (_, mime, _f) in ALLOWED.items() if mime == mf.mime), "bin")
+    return f"{mf.id}.{ext}"
 
 def can_view_held(db: Session, m: M.MediaFile, authorization: str) -> bool:
     if m.scan_status == "clean": return True

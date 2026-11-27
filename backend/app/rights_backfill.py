@@ -1,4 +1,4 @@
-"""Run once at deploy (idempotent): python -m scripts_rights_backfill  (from backend/, with DATABASE_URL set).
+"""Run once at deploy (idempotent): python -m app.rights_backfill  (inside the API container or backend/, with DATABASE_URL set).
 Files PENDING_REVIEW rights records for existing library sounds and admin presets. Never approves anything."""
 from app.db import SessionLocal
 from app import rights, security

@@ -24,6 +24,8 @@ def ad_slabs(db: Session) -> dict:
 @router.get("/ads/slot")
 def slot(place: Literal["feed", "explore", "flicks", "blinks", "chat_list"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if place == "chat_list": return {"ad": None, "slab": None}  # older app builds still ask; Hush never shows ads
+    from .promo_settings import live
+    if not live(db): return {"ad": None, "slab": None}  # Promotion Centre kill switch / master off
     if not feature_on(db, u, "ads"): raise HTTPException(403, "Not enabled")
     from .routes_advertisers import campaign_for_slot
     if (c := campaign_for_slot(db, u, place)): return c  # paid business campaigns first (own frequency/pacing rules)

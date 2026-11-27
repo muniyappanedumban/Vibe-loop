@@ -1,0 +1,104 @@
+"""Promotion Centre master switch + kill switch + format switches (owner spec §04 §21, contract §4).
+  GET/PUT /admin/promotions/settings   marketing perm, audited.
+    {enabled, nonSkippable, maxNonSkipSec (1–6), nonSkipDailyCap (1–2), formats: {<format>: bool}}
+  POST /admin/promotions/kill          instant emergency stop (marketing.write or ops.write), audited; never needs approval
+  POST /admin/promotions/unkill        resume — needs a second person when maker-checker is on (action "policy")
+/app-config → promotions {enabled, killedAt, nonSkippable, maxNonSkipSec, formats}.
+
+While promotions are off or stopped (`live()` is false) the server serves no promotion, no in-app message, no business
+ad (/ads/slot), no "From VibeLoop" promo (/promos) and applies no Spark Boost; the app hides those surfaces. Announcements
+with priority "security" are never affected (announce_rules.py); other announcements wait until promotions are back.
+
+Format switches: every key in FORMATS is a format that really exists, and switching it off stops it being served —
+PROMO_FORMATS for Promotion Centre items (promotions.py; "toast" covers toast_top and toast_bottom) and AD_FORMATS for
+business-ad creatives (routes_ad_creatives.for_slot).
+Owner decision (27 Nov, relayed by vibeloop2): non-skippable allowed only when switched on, ≤ 6 s, ≤ 2 per account per day.
+Switching it on needs a second person when maker-checker is on."""
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .security import audit
+from .perms import perm, user_perms
+
+router = APIRouter()
+MKT = perm("marketing")
+PROMO_FORMATS = ("image", "video", "banner", "card", "text", "fullscreen", "toast", "popup")
+AD_FORMATS = ("carousel", "blink", "flick", "click_to_chat", "lead_form")  # image + video are shared with PROMO_FORMATS
+FORMATS = PROMO_FORMATS + AD_FORMATS
+DEFAULTS = {"enabled": True, "killedAt": None, "nonSkippable": False, "maxNonSkipSec": 6, "nonSkipDailyCap": 2, "formats": {f: True for f in FORMATS}}
+
+
+def settings(db: Session) -> dict:
+    r = db.get(M.KV, ("promotions", "settings")); v = (r.value if r else None) or {}
+    return {**DEFAULTS, **{k: v[k] for k in v if k in DEFAULTS and k != "formats"},
+            "formats": {**DEFAULTS["formats"], **{k: bool(x) for k, x in (v.get("formats") or {}).items() if k in FORMATS}}}
+
+def live(db: Session) -> bool:
+    s = settings(db); return bool(s["enabled"]) and not s["killedAt"]
+
+def format_on(db: Session, fmt: str) -> bool:
+    """Is this format switched on? Read once per request (kept on the session) — delivery asks for every candidate."""
+    f = db.info.get("promo_formats")
+    if f is None: f = db.info["promo_formats"] = settings(db)["formats"]
+    return bool(f.get("toast" if fmt.startswith("toast") else fmt, True))
+
+def public(db: Session) -> dict:
+    s = settings(db); return {k: s[k] for k in ("enabled", "killedAt", "nonSkippable", "maxNonSkipSec", "formats")}
+
+def _save(db: Session, s: dict):
+    db.merge(M.KV(ns="promotions", key="settings", value=s)); db.info.pop("promo_formats", None)
+    from .routes_config import bump
+    bump(db)
+
+@router.get("/admin/promotions/settings")
+def get_settings(a: M.User = Depends(MKT), db: Session = Depends(get_db)):
+    return {**settings(db), "promoFormats": list(PROMO_FORMATS), "adFormats": ["image", "video", *AD_FORMATS]}
+
+@router.put("/admin/promotions/settings")
+def put_settings(b: dict, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
+    s = settings(db); was_non_skip = s["nonSkippable"]
+    for k, v in b.items():
+        if k in ("enabled", "nonSkippable"):
+            if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
+        elif k == "maxNonSkipSec":
+            if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 6: raise HTTPException(400, "maxNonSkipSec is 1–6 (owner cap)")
+        elif k == "nonSkipDailyCap":
+            if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 2: raise HTTPException(400, "nonSkipDailyCap is 1–2 (owner cap)")
+        elif k == "formats":
+            if not isinstance(v, dict) or any(f not in FORMATS or not isinstance(x, bool) for f, x in v.items()): raise HTTPException(400, f"formats: {{format: true/false}} for {', '.join(FORMATS)}")
+            v = {**s["formats"], **v}
+        else: raise HTTPException(400, f"Unknown setting: {k}")
+        s[k] = v
+    if s["nonSkippable"] and not was_non_skip:
+        from . import makerchecker as MC  # switching on non-skippable promotions is a policy change: second person when maker-checker is on
+        if (g := MC.gate(db, a, "policy", "promotions.settings", b, 0, f"promotions settings {b}"[:300])): return g
+    _save(db, s); audit(db, a.handle, "promotions.settings", str(b)[:300]); db.commit()
+    return get_settings(a, db)
+
+def _kill_perm(db: Session, a: M.User):
+    if a.role == "owner": return
+    p = user_perms(db, a)
+    if "marketing.write" not in p and "ops.write" not in p: raise HTTPException(403, "Requires permission: marketing.write or ops.write")
+
+@router.post("/admin/promotions/kill")
+def kill(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
+    """Emergency stop. One call, no approval; pressing it again changes nothing."""
+    _kill_perm(db, a); s = settings(db)
+    if not s["killedAt"]: s["killedAt"] = M.now_ms(); _save(db, s); audit(db, a.handle, "promotions.kill", str(s["killedAt"]))
+    db.commit(); return get_settings(a, db)
+
+@router.post("/admin/promotions/unkill")
+def unkill(a: M.User = Depends(MKT), db: Session = Depends(get_db)):
+    s = settings(db)
+    if not s["killedAt"]: return get_settings(a, db)
+    from . import makerchecker as MC
+    if (g := MC.gate(db, a, "policy", "promotions.unkill", {}, 0, "resume promotions after the kill switch")): return g
+    s["killedAt"] = None; _save(db, s); audit(db, a.handle, "promotions.unkill", ""); db.commit()
+    return get_settings(a, db)
+
+def _register():
+    from . import makerchecker as MC
+    MC.register("promotions.settings")(lambda db, p, ap: put_settings(p, ap, db))
+    MC.register("promotions.unkill")(lambda db, p, ap: unkill(ap, db))
+_register()

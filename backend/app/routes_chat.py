@@ -1,8 +1,8 @@
 """v2 chat module: conversations, messages, search, bridge, vibes (status), towns."""
-import hmac, secrets
+import hmac, re, secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, func, or_, and_
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -146,6 +146,8 @@ class ConvPatch(BaseModel):
 def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u); d = b.model_dump(exclude_unset=True)
     if "fadeSec" in d:
+        from .realtime import feature
+        if d["fadeSec"] is not None and not feature(db, u, "fadeChat"): raise HTTPException(403, "Fading chats are turned off")
         if d["fadeSec"] not in FADES: raise HTTPException(400, "fadeSec must be null, 3600, 86400 or 604800")
         c.fade_sec = d.pop("fadeSec")
     if d.pop("accept", None): set_state(c, u.id, request=False)
@@ -203,6 +205,9 @@ def publish_msg(db: Session, c: M.Conv, m: M.ChatMsg, kind: str = "message.new")
 
 def check_can_send(db: Session, c: M.Conv, u: M.User):
     if my_state(c, u.id).get("request"): raise HTTPException(409, "Accept the message request first")
+    if c.group:
+        from .routes_groups import can_post
+        if not can_post(c, u.id): raise HTTPException(403, "Only admins can post in this group")
     others = [i for i in c.members if i != u.id]
     if not c.group and others:
         t = db.get(M.User, others[0])
@@ -239,11 +244,24 @@ class PollIn(BaseModel): q: str = Field(min_length=1, max_length=200); options: 
 class AttachIn(BaseModel): url: str = Field(pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$")
 B64 = r"^[A-Za-z0-9+/]+={0,2}$"
 class EncIn(BaseModel):
-    v: Literal[1]; nonce: str = Field(pattern=B64, min_length=32, max_length=32); box: str = Field(pattern=B64, min_length=24, max_length=11_000)
+    """v1: one box sealed to one device. v2: one box per recipient device public key (peer's devices + sender's own)."""
+    v: Literal[1, 2]; nonce: str = Field(pattern=B64, min_length=32, max_length=32)
+    box: str | None = Field(default=None, pattern=B64, min_length=24, max_length=11_000)
+    boxes: dict[str, str] | None = None
     senderKey: str = Field(pattern=B64, min_length=44, max_length=44)
+    @model_validator(mode="after")
+    def _shape(self):
+        if self.v == 1:
+            if not self.box or self.boxes is not None: raise ValueError("v1 needs box only")
+        else:
+            if self.box is not None or not self.boxes or len(self.boxes) > 10: raise ValueError("v2 needs 1-10 boxes")
+            for k, b in self.boxes.items():
+                if len(k) != 44 or not re.match(B64, k) or not (24 <= len(b) <= 11_000) or not re.match(B64, b): raise ValueError("bad box")
+        return self
 class MsgIn(BaseModel):
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); attachment: AttachIn | None = None
-    text: str = Field(default="", max_length=4000); kind: Literal["text", "poll", "viewonce", "ping", "file", "voice", "snap"] = "text"
+    text: str = Field(default="", max_length=4000); kind: Literal["text", "poll", "viewonce", "ping", "file", "voice", "snap", "contact"] = "text"
+    contactId: str | None = Field(default=None, max_length=40)  # EM-12-020: share someone's @ID card (never their phone or email)
     durationSec: int | None = Field(default=None, ge=1, le=300); enc: EncIn | None = None
     replyTo: str | None = Field(default=None, max_length=40); poll: PollIn | None = None; viewOnce: bool = False; sendAt: int | None = None
 @router.post("/conv/{cid}/messages")
@@ -257,14 +275,15 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
     check_message(db, u, c, b.text)
     now = M.now_ms(); kind = "viewonce" if b.viewOnce else ("poll" if b.poll else (b.kind if b.kind in ("voice", "snap") else ("file" if b.attachment else b.kind)))
     from .realtime import feature
-    flag = {"voice": "voiceNotes", "snap": "snaps"}.get(kind)
+    flag = {"voice": "voiceNotes", "snap": "snaps", "poll": "polls"}.get(kind)
     if flag and not feature(db, u, flag): raise HTTPException(403, "Not enabled")
+    if b.sendAt is not None and not feature(db, u, "sendLater"): raise HTTPException(403, "Send later is turned off")
     enc = None; extra_kw = {}
     if b.enc:
         if not feature(db, u, "e2ee"): raise HTTPException(403, "Not enabled")
         if kind != "text" or b.text.strip() or b.attachment: raise HTTPException(400, "Encrypted messages carry only enc (kind text)")
         if not conv_e2ee(db, c): raise HTTPException(409, "Both people need to publish keys before sending encrypted messages")
-        enc = b.enc.model_dump(); extra_kw["enc"] = enc
+        enc = b.enc.model_dump(exclude_none=True); extra_kw["enc"] = enc
     if b.sendAt is not None and not (now < b.sendAt <= now + 30 * DAY): raise HTTPException(400, "sendAt must be in the future (max 30 days)")
     text = b.text.strip(); poll = None; att = None
     if kind == "poll":
@@ -291,6 +310,10 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
             att = make_snap(db, mf, b.attachment.url)
             extra_kw["expires_at"] = now + DAY
         else: grant_media(db, mf.id, c.id)
+    elif kind == "contact":
+        t = db.get(M.User, b.contactId or "")
+        if not t or t.suspended or (t.profile or {}).get("hidden") or blocked_between(db, u.id, t.id): raise HTTPException(404, "Can't share that person")
+        extra_kw["ref"] = {"type": "contact", "id": t.id, "handle": t.handle, "name": t.name}; text = text or f"{t.name} (@{t.handle.lstrip('@')})"
     elif not text and not enc: raise HTTPException(400, "Empty message")
     if b.replyTo:
         r = db.get(M.ChatMsg, b.replyTo)
@@ -387,6 +410,8 @@ def open_once(mid: str, u: M.User = Depends(current_user), db: Session = Depends
         from .realtime import feature
         if not feature(db, u, "snaps"): raise HTTPException(403, "Not enabled")
     if m.sender == u.id: raise HTTPException(400, "You sent this one")
+    # HGV2-D3: lock the row so two concurrent opens can't both see "not opened yet" and both get the content.
+    db.refresh(m, with_for_update=True)
     if m.deleted or u.id in (m.opened_by or []): raise HTTPException(409, "Already opened")
     m.opened_by = [*(m.opened_by or []), u.id]; db.commit()
     publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated")
@@ -427,6 +452,8 @@ class BridgeIn(BaseModel):
 @router.post("/bridge/share")
 def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, b.convId, u); check_can_send(db, c, u)
+    from .realtime import feature
+    if b.type == "post" and not feature(db, u, "post2chat"): raise HTTPException(403, "Sharing posts to chats is turned off")
     if b.type == "post":
         p = db.get(M.Post, b.id)
         if not p or p.hidden: raise HTTPException(404, "Post not found")

@@ -58,6 +58,13 @@ def test_paid_boost_labelled_capped_billed_and_reported(client, admin, riya):
     assert client.get(f"/boosts/{r['id']}", headers=riya).status_code == 404
     q = client.get("/boosts/quote?budget=10000", headers=h5).json()
     assert q["pricePerImpression"] == 10 and q["estimatedImpressions"] == 1000
+    client.post("/admin/promotions/kill", headers=admin)  # Promotion Centre kill switch: no boosted reach, nothing charged
+    v2 = login(client, "u4@demo.vibeloop.app")
+    assert not (item(client, v2, pid) or {}).get("boosted")
+    assert "boost" not in [d["code"] for d in client.get(f"/posts/{pid}/why", headers=v2).json()["details"]]
+    db = SessionLocal(); assert db.get(SB.SparkBoost, r["id"]).spent == 10; db.close()
+    client.post("/admin/promotions/unkill", headers=admin)
+    it = item(client, v2, pid); assert it and it["boosted"]
 
 
 def test_switch_teens_and_eligibility(client, admin, riya):

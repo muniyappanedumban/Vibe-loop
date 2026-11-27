@@ -7,6 +7,12 @@ on:
   pull_request:
   workflow_call:          # lets the deploy workflows reuse these checks
 
+# A newer push to the same pull request cancels the older run (saves Actions minutes; the old result is stale anyway).
+# Pushes to develop/main and runs called from the deploy workflows get their own group, so they are never cancelled.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 # Least privilege: the token can only read the repo. Checkout, cache and upload-artifact need nothing more;
 # deploys use the SSH key secret, not the GitHub token.
 permissions:
@@ -16,7 +22,7 @@ jobs:
   backend:
     name: Backend tests
     runs-on: ubuntu-latest
-    timeout-minutes: 25      # normal run is ~14 min; stop a hung test instead of waiting hours
+    timeout-minutes: 40      # runs take 14-23 min on shared runners (27 Nov 2026); stop a hung job instead of waiting hours
     services:
       postgres:
         image: postgres:16-alpine
@@ -28,9 +34,34 @@ jobs:
     defaults: { run: { working-directory: backend } }
     steps:
       - uses: actions/checkout@v7
+      # Branch rule (docs/process/GIT_AND_CICD.md): main only takes release/* or hotfix/*. Everything else goes to develop.
+      - name: main only takes release/* or hotfix/*
+        if: github.event_name == 'pull_request'
+        env: { BASE: "${{ github.base_ref }}", HEAD: "${{ github.head_ref }}" }
+        run: |
+          if [ "$BASE" = "main" ] && ! printf '%s' "$HEAD" | grep -Eq '^(release|hotfix)/'; then
+            echo "::error::Pull requests into main must come from release/* or hotfix/* (this one is from '$HEAD'). Open it against develop."
+            exit 1
+          fi
       - uses: actions/setup-python@v7
-        with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.lock }
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.lock
+            backend/requirements-dev.lock
       - run: pip install --require-hashes -r requirements.lock
+      # Test-only packages (moto = fake S3), hash-pinned and resolved against requirements.lock; never installed in the API image.
+      - run: pip install --require-hashes -r requirements-dev.lock
+      # One migration line: two sessions adding a revision on the same parent must fail here with a clear message.
+      - name: Exactly one Alembic head
+        run: |
+          heads=$(alembic heads | grep -c .)
+          if [ "$heads" -ne 1 ]; then
+            echo "::error::$heads Alembic heads. Re-point your new migration's down_revision to the current head (only the vlq migration-token holder adds revisions)."
+            alembic heads
+            exit 1
+          fi
       # Each xdist worker drops/creates/seeds a whole schema per test; Postgres' default lock table (64/connection) runs out
       # ("out of shared memory") once the schema grew past ~200 tables. Raise it and restart the service container.
       - name: Raise Postgres lock table
@@ -64,3 +95,19 @@ jobs:
         with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
       - run: npm ci
       - run: npx tsc --noEmit
+
+  landing:
+    name: Landing checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: landing } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: landing/package-lock.json }   # 22 = the image that builds the site (landing/Dockerfile)
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build          # also prerenders every route in routes.json
+      - run: npm run test:server

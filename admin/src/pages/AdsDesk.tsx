@@ -15,8 +15,8 @@ export function AdsDesk() {
   const { Card, Pill, Kpi } = KIT;
   const [tab, setTab] = useState<'campaigns' | 'creatives' | 'advertisers'>('campaigns');
   const [cst, setCst] = useState('pending'); const [ast, setAst] = useState('pending');
-  const cmps = useApi<Cmp[]>(`/admin/campaigns${tab === 'campaigns' && cst !== 'all' ? `?status=${cst}` : ''}`);
-  const all = useApi<Cmp[]>('/admin/campaigns');
+  const cmps = useApi<Cmp[]>(`/admin/ad-campaigns${tab === 'campaigns' && cst !== 'all' ? `?status=${cst}` : ''}`);
+  const all = useApi<Cmp[]>('/admin/ad-campaigns');
   const crs = useApi<{ creatives: Cr[] }>(tab === 'creatives' ? '/admin/ads/creatives?status=pending' : null);
   const advs = useApi<Adv[]>(tab === 'advertisers' ? `/admin/advertisers${ast !== 'all' ? `?status=${ast}` : ''}` : null);
   const [note, setNote] = useState<Record<string, string>>({}); const [busy, setBusy] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
