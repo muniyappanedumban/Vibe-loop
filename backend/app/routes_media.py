@@ -126,7 +126,8 @@ def set_paid(db: Session, urls: list[str | None], on: bool, why: str = ""):
     for u in urls:
         if not (mid := _mid(u)): continue
         r = db.get(M.KV, ("paidMedia", mid))
-        if on and not r: db.add(M.KV(ns="paidMedia", key=mid, value={"why": why[:60]}))
+        if on and not r:
+            from .kvutil import kv_put; kv_put(db, "paidMedia", mid, {"why": why[:60]})  # upsert: two edits at once can't 500
         elif not on and r: db.delete(r)
 
 def backfill_paid(db: Session):
@@ -136,7 +137,7 @@ def backfill_paid(db: Session):
         set_paid(db, [url], True, f"product {pid}")
     for p in db.scalars(select(M.Post).where(M.Post.audience == "members")):
         set_paid(db, [p.media_url, *[x.get("url") for x in (p.media or [])]], True, f"post {p.id}")
-    db.add(M.KV(ns="paidMedia", key="_backfilled", value={"at": M.now_ms()})); db.flush()
+    from .kvutil import kv_put; kv_put(db, "paidMedia", "_backfilled", {"at": M.now_ms()}); db.flush()
 
 def signed_url(url: str | None) -> str | None:
     return (signed_attachment({"url": url}) or {}).get("url") if url else url
