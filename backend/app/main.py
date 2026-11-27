@@ -206,6 +206,8 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _cp = _prefs(db, u, "glow"); _hid = _cp["hide"].get("story", set()) | _cp["ni"].get("story", set())
     posts = [p for p in posts if not __import__("app.content_prefs", fromlist=["post_blocked"]).post_blocked(_cp, p)]
     sparks = [s for s in sparks if s.author_id == u.id or (s.id not in _hid and not _muted(_cp, s.author_id, "stories"))]
+    from .stories_recs import tray_filter
+    sparks = tray_filter(db, u, sparks, hid)  # FSI-7: close-friends Blinks only for close friends, private accounts only for followers; unseen first
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
