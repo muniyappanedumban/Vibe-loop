@@ -102,6 +102,18 @@ class Audit(Base):
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms, index=True)
     actor: Mapped[str] = mapped_column(String(120), index=True); action: Mapped[str] = mapped_column(String(80), index=True); detail: Mapped[str] = mapped_column(Text, default="")
 
+# ENT-01: the database itself refuses UPDATE / DELETE / TRUNCATE on audit_log (migration b3e5a7c9d1f2 installs the same
+# triggers on real databases; this hook covers create_all, e.g. tests). Dropping the table (test resets) is unaffected.
+AUDIT_LOCK_SQL = [
+    "CREATE OR REPLACE FUNCTION audit_log_append_only() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit_log is append-only'; END $$",
+    "DROP TRIGGER IF EXISTS audit_log_no_change ON audit_log",
+    "CREATE TRIGGER audit_log_no_change BEFORE UPDATE OR DELETE ON audit_log FOR EACH ROW EXECUTE FUNCTION audit_log_append_only()",
+    "DROP TRIGGER IF EXISTS audit_log_no_truncate ON audit_log",
+    "CREATE TRIGGER audit_log_no_truncate BEFORE TRUNCATE ON audit_log FOR EACH STATEMENT EXECUTE FUNCTION audit_log_append_only()",
+]
+from sqlalchemy import event as _event, DDL as _DDL  # noqa: E402
+for _sql in AUDIT_LOCK_SQL: _event.listen(Audit.__table__, "after_create", _DDL(_sql).execute_if(dialect="postgresql"))
+
 class Asset(Base):
     __tablename__ = "assets"
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("a"))
