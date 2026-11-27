@@ -4,9 +4,11 @@ from .common import TIMEOUT, ProviderError, hmac_hex, same, err_text
 
 BASE = "https://api.razorpay.com/v1"
 
-def create_link(cfg: dict, *, order_id: str, amount: int, currency: str, description: str, email: str | None, name: str | None) -> dict:
+def create_link(cfg: dict, *, order_id: str, amount: int, currency: str, description: str, email: str | None, name: str | None, methods: dict | None = None) -> dict:
     body = {"amount": amount, "currency": currency, "description": description[:2048], "reference_id": order_id, "notes": {"orderId": order_id},
             "notify": {"email": False, "sms": False}, "reminder_enable": False}
+    if methods:  # ADMIN-4: limit the hosted checkout to the enabled methods
+        body["options"] = {"checkout": {"method": {k: "1" if methods.get(k) else "0" for k in ("upi", "card", "netbanking", "wallet")}}}
     if email: body["customer"] = {"email": email, **({"name": name} if name else {})}
     try: r = httpx.post(f"{BASE}/payment_links", json=body, auth=(cfg["keyId"], cfg["keySecret"]), timeout=TIMEOUT)
     except httpx.HTTPError as e: raise ProviderError(f"Razorpay unreachable ({type(e).__name__})")
