@@ -10,7 +10,7 @@ import { ago } from '../../lib/util';
 import type { AddonEntry } from './B2';
 
 type U = { id: string; name: string; handle: string } | null;
-const GREEN = '#12A27C';
+const GREEN = C.money;
 
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);

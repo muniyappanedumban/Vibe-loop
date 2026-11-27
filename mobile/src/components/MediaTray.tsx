@@ -50,9 +50,9 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
                 <Icon name="undo" size={18} color="#fff" /><Text style={st.failedT}>Retry</Text></Pressable> : null}
             </Pressable>
             <View style={st.row}>
-              <Pressable onPress={() => tray.move(it.id, -1)} disabled={i === 0} accessibilityLabel={`Move item ${i + 1} earlier`} hitSlop={6}><Text style={[st.mini, { color: i === 0 ? k.line : k.muted }]}>‹</Text></Pressable>
-              <Pressable onPress={() => tray.remove(it.id)} disabled={it.status === 'uploading'} accessibilityRole="button" accessibilityLabel={`Remove item ${i + 1}`} hitSlop={6}><Icon name="close" size={14} color={k.muted} /></Pressable>
-              <Pressable onPress={() => tray.move(it.id, 1)} disabled={i === tray.items.length - 1} accessibilityLabel={`Move item ${i + 1} later`} hitSlop={6}><Text style={[st.mini, { color: i === tray.items.length - 1 ? k.line : k.muted }]}>›</Text></Pressable>
+              <Pressable onPress={() => tray.move(it.id, -1)} disabled={i === 0} accessibilityRole="button" accessibilityLabel={`Move item ${i + 1} earlier`} hitSlop={6} style={st.arrow}><Text style={[st.mini, { color: i === 0 ? k.line : k.muted }]}>‹</Text></Pressable>
+              <Pressable onPress={() => tray.remove(it.id)} disabled={it.status === 'uploading'} accessibilityRole="button" accessibilityLabel={`Remove item ${i + 1}`} hitSlop={6} style={st.arrow}><Icon name="close" size={14} color={k.muted} /></Pressable>
+              <Pressable onPress={() => tray.move(it.id, 1)} disabled={i === tray.items.length - 1} accessibilityRole="button" accessibilityLabel={`Move item ${i + 1} later`} hitSlop={6} style={st.arrow}><Text style={[st.mini, { color: i === tray.items.length - 1 ? k.line : k.muted }]}>›</Text></Pressable>
             </View>
           </View>))}
         {!tray.full ? (
@@ -87,6 +87,7 @@ const st = StyleSheet.create({
   failed: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(217,59,76,.72)', alignItems: 'center', justifyContent: 'center', gap: 2 },
   failedT: { color: '#fff', fontWeight: '700', fontSize: 12 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, paddingHorizontal: 6 },
+  arrow: { minWidth: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center' },
   mini: { fontSize: 18, fontWeight: '700', lineHeight: 18 },
   add: { borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 2 },
   addT: { fontSize: 12, fontWeight: '700' },

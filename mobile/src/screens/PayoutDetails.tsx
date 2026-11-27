@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Field, Row, Segmented, Tag, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Field, Row, Segmented, Tag, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
 
@@ -33,7 +33,7 @@ export function PayoutDetails({ navigation }: any) {
   const [edit, setEdit] = useState(false); const [busy, setBusy] = useState(false);
   const [name, setName] = useState(''); const [pan, setPan] = useState(''); const [how, setHow] = useState<'bank' | 'upi'>('bank');
   const [acct, setAcct] = useState(''); const [acct2, setAcct2] = useState(''); const [ifsc, setIfsc] = useState(''); const [vpa, setVpa] = useState('');
-  const load = () => call<Kyc>('GET', '/me/kyc').then(r => { setK(r); setEdit(r.status === 'none' || r.status === 'rejected'); if (r.legalName) setName(r.legalName); if (r.vpa && !r.bank) setHow('upi'); }).catch(e => setErr(e.message));
+  const load = () => { setErr(null); call<Kyc>('GET', '/me/kyc').then(r => { setK(r); setEdit(r.status === 'none' || r.status === 'rejected'); if (r.legalName) setName(r.legalName); if (r.vpa && !r.bank) setHow('upi'); }).catch(e => setErr(e.message)); };
   useEffect(() => { if (online()) load(); }, []);
   const problems = [
     name.trim().length < 3 && 'Enter your name exactly as on your PAN',
@@ -57,7 +57,7 @@ export function PayoutDetails({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Payout details" sub="Where your earnings go · KYC" />
-      {err ? <Card><Text style={T.small}>{err}</Text></Card> : !k ? <SkeletonCard media={false} /> : (<>
+      {err ? <LoadError msg={err} onRetry={load} /> : !k ? <SkeletonCard media={false} /> : (<>
         <Card>
           <Row icon="shield" title={l!.t} sub={k.status === 'verified' ? 'Cashouts go to the account below' : k.status === 'pending' ? 'Finance usually checks within 2 working days' : k.status === 'rejected' ? (k.note || 'Please fix the details and send again') : k.required ? 'Needed before your first cashout' : 'Optional for now'}
             right={<Tag label={l!.t.toUpperCase()} color={l!.tone} bg={l!.bg} />} />

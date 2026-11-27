@@ -28,7 +28,7 @@ function useAct(show: (m: string, k?: 'ok' | 'err') => void, after: () => void) 
 }
 const Pill = ({ label, onPress, active, a11y }: { label: string; onPress: () => void; active?: boolean; a11y: string }) =>
   <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={onPress} hitSlop={6}>
-    <Tag label={label} color={active ? C.violet : C.inkSoft} bg={active ? C.violetSoft : '#F1F1F4'} /></Pressable>;
+    <Tag label={label} color={active ? C.violet : C.inkSoft} bg={active ? C.violetSoft : C.track} /></Pressable>;
 const Chips = ({ children }: { children: React.ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{children}</View>;
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 // "2026-12-24 09:30" (or "2026-12-24") → epoch ms; NaN when malformed
@@ -66,7 +66,7 @@ export function CuriousCorner({ navigation }: any) {
       {!d ? <Wait err={err} retry={reload} /> : <Card>
         {d.questions.map(x => <Row key={x.id} icon={x.solved ? 'check' : 'bulb'} title={x.title}
           sub={`${x.user?.name ?? 'Someone'} · ${x.answers} answer${x.answers === 1 ? '' : 's'} · ${x.tags.map(t => '#' + t).join(' ')} · ${ago(x.at)}`}
-          right={x.solved ? <Tag label="SOLVED" color="#12A27C" bg="#E3F7EF" /> : undefined} onPress={() => navigation.navigate('CuriousQuestion', { id: x.id })} />)}
+          right={x.solved ? <Tag label="SOLVED" color={C.money} bg={C.moneySoft} /> : undefined} onPress={() => navigation.navigate('CuriousQuestion', { id: x.id })} />)}
         {!d.questions.length ? <Empty text={q || tag || filter !== 'all' ? 'Nothing matches — try another filter.' : 'No questions yet — ask the first one.'} /> : null}
       </Card>}
     </Section>
@@ -100,7 +100,7 @@ export function CuriousQuestion({ route, navigation }: any) {
         {(d.list ?? []).map(a => <View key={a.id} style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={[T.tiny, { flex: 1 }]}>{a.user?.name ?? 'Someone'}{a.mine ? ' (you)' : ''} · {ago(a.at)}</Text>
-            {a.best ? <Tag label="BEST ANSWER" color="#12A27C" bg="#E3F7EF" /> : null}
+            {a.best ? <Tag label="BEST ANSWER" color={C.money} bg={C.moneySoft} /> : null}
           </View>
           <Text style={[T.body, { marginTop: 4 }]}>{a.text}</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
@@ -275,7 +275,7 @@ export function TongueSwap({ navigation }: any) {
       <Field value={msg} onChangeText={setMsg} maxLength={200} placeholder="Optional hello to send with requests" />
       {!m ? <Wait err={mErr} retry={reloadM} /> : <Card>
         {m.map((x, i) => <Row key={x.user?.id ?? i} icon="globe" title={x.user?.name ?? 'Someone'} sub={`Teaches you ${L(x.teachesYou)} · learns ${L(x.learnsFromYou)}${x.note ? ' · ' + x.note : ''}`}
-          right={x.request ? <Tag label={x.request === 'incoming' ? 'ASKED YOU' : x.request.toUpperCase()} color={C.inkSoft} bg="#F1F1F4" />
+          right={x.request ? <Tag label={x.request === 'incoming' ? 'ASKED YOU' : x.request.toUpperCase()} color={C.inkSoft} bg={C.track} />
             : <Btn small title="Ask" disabled={busy} onPress={() => x.user && run(() => call('POST', '/addons/b13/lang/requests', { to: x.user!.id, message: msg.trim() }), 'Request sent')} />} />)}
         {!m.length ? <Empty text="No complementary partners yet — check back as more people join." /> : null}
       </Card>}
@@ -321,7 +321,7 @@ export function LendAHand({ navigation }: any) {
       {d ? <Chips>{Object.entries(d.causes).map(([k, n]) => <Pill key={k} label={n} active={cause === k} a11y={`Filter by ${n}`} onPress={() => setCause(cause === k ? null : k)} />)}</Chips> : null}
       {!d ? <Wait err={err} retry={reload} /> : <Card>
         {d.needs.map(n => <Row key={n.id} icon="heart" title={n.title} sub={`${n.causeLabel} · ${n.place} · ${when(n.startsAt)} · ${n.confirmed}/${n.slots} confirmed`}
-          right={n.mySignup ? <Tag label={n.mySignup.status.toUpperCase()} /> : n.full ? <Tag label="FULL" color={C.inkSoft} bg="#F1F1F4" /> : n.status === 'closed' ? <Tag label="CLOSED" color={C.inkSoft} bg="#F1F1F4" /> : undefined}
+          right={n.mySignup ? <Tag label={n.mySignup.status.toUpperCase()} /> : n.full ? <Tag label="FULL" color={C.inkSoft} bg={C.track} /> : n.status === 'closed' ? <Tag label="CLOSED" color={C.inkSoft} bg={C.track} /> : undefined}
           onPress={() => navigation.navigate('LendAHandNeed', { id: n.id })} />)}
         {!d.needs.length ? <Empty text={view === 'upcoming' ? 'No upcoming needs — post one if you need hands.' : view === 'joined' ? "You haven't signed up for anything yet." : "You aren't organising anything."} /> : null}
       </Card>}
