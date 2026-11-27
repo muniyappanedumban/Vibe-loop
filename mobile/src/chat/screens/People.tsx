@@ -11,6 +11,7 @@ import { useChat, chat, Status, Town } from '../useChat';
 import { useSession, online, call } from '../../lib/api';
 import { useT, useFeature, useLimit } from '../../lib/config';
 import { useOutbox } from '../../lib/outbox';
+import { profileLink } from '../../lib/links';
 import { PickedMedia, MoodThumb, MoodVideo, absUrl } from '../media';
 import { MediaTray } from '../../components/MediaTray';
 import { useMediaTray } from '../../lib/media';
@@ -62,7 +63,7 @@ export function Friends({ navigation }: any) {
 }
 
 export function MyCode() {
-  const sess = useSession(); const me = sess.accounts.find(a => a.id === sess.activeId); const handle = me?.handle ?? '@you'; const link = `https://vibeloop.app/${handle}`;
+  const sess = useSession(); const me = sess.accounts.find(a => a.id === sess.activeId); const handle = me?.handle ?? '@you'; const link = profileLink(handle);
   return (
     <CScreen>
       <CHeader title="ID Card" sub="Share this instead of a phone number" />
