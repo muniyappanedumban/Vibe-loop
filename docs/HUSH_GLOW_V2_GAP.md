@@ -239,6 +239,30 @@ V2 section 22 lists open decisions and says not to invent values. Each item belo
 | 16 | **Age limit.** Professional mode, jobs, lead forms and paid services. | HGV2-02, HGV2-19 | Adults only (18+). |
 | 17 | **Paying creators for briefs.** V2 says not to call it escrow. Tax deducted at source and consumer GST invoices are not built. | HGV2-29 | Review with a chartered accountant before this module starts. |
 
+### Decisions taken (27 November 2026)
+
+The owner told vibeloop1 on 27 November to make these decisions without further approval. Each recommendation above is adopted as the decision, with the changes noted here. All of them can be changed later in the admin panel or by the owner.
+
+| # | Decision |
+|---|---|
+| 1 | Appendix B prices are the **approved launch prices**, loaded into the price book as admin-editable values. ₹1–₹9 services are sold through the ₹10–₹1,000 credit packs. No price is charged to real customers until live payment keys are in place (standing rule: no real money without the owner). |
+| 2 | No resale of personal data. A lead package is a prepaid allowance of valid responses to the buyer's own form. HGV2-34 stays closed. |
+| 3 | Install and lead targets are budgets with a target, charged on real delivery, shown as "target, not guaranteed". |
+| 4 | Service credits are built behind a switch; switched on in store builds only after a legal and store-policy check. |
+| 5 | No automatic renewal at launch. |
+| 6 | Upload limits rise step by step from the admin panel after HGV2-16 and the cost model; first step 4 GB for verified professional accounts, 1 GB for others. |
+| 7 | One open-source SFU (LiveKit class, licence-checked) for group calls above six and Glow Live. |
+| 8 | 1:1 personal chats stay end-to-end encrypted; professional sharing is a disclosed managed mode. |
+| 9 | Strict zone campaigns need consented device location; declared location is labelled "declared". |
+| 10 | Hush stays ad-free. |
+| 11 | Company verification review fee ₹49, refundable if the review is not done; paying never changes the result. |
+| 12 | Only support@dendo.store is shown; other channels stay hidden until real addresses exist. |
+| 13 | Defaults: form responses 90 days, closed temporary groups 30 days, resumes 180 days after the job closes, meeting records 1 year; all admin-configurable. |
+| 14 | Passkeys in a later phase. |
+| 15 | Final names: single-word names chosen in vibeloop2's naming pass (#143); code keeps neutral module names. |
+| 16 | Professional mode, jobs, lead forms and paid services are 18+ only. |
+| 17 | Creator marketplace payouts go through the existing payout + KYC flow; tax deduction and consumer invoices are reviewed with a chartered accountant before that module is switched on. |
+
 ## 8. Where V2 and the appendices disagree
 
 V2 wins. These are the cases that change what gets built.

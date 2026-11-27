@@ -88,3 +88,8 @@ Audited on 27 November. Of 19 buildable sections none is complete: 16 are partia
 | G7 production infrastructure | PARTIALLY COMPLETE | Environment is live. Left: media on S3 and CloudFront, worker on, restore drill, rollback drill, alert-delivery test, deploy workflow |
 | G8 owner authorises production | MISSING | Not requested |
 | G9 staged rollout | MISSING | After G7 and G8 |
+
+## Decisions and targets set on 27 November (owner delegation)
+
+- The 17 V2 decisions are taken: see "Decisions taken" in [HUSH_GLOW_V2_GAP.md](HUSH_GLOW_V2_GAP.md).
+- Service targets adopted (owner spec "Master Remaining Development" §11): 99.9% monthly availability of core APIs; p95 core API latency under 500 ms at the agreed load; crash-free sessions at least 99.5%; RPO 15 minutes or less; RTO 4 hours or less. Today's production (one host, RDS with point-in-time restore) has not been measured against them; the load and restore drills in G7 will show the gap.
