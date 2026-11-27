@@ -15,7 +15,7 @@ function useLoad<X>(path: string): [X | null, string | null, () => void] {
   useFocusEffect(load);
   return [d, err, load];
 }
-const when = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const when = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
 export function DeleteAccount({ navigation }: any) {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ scheduled: boolean; deleteAt: number | null }>('/me/deletion');
@@ -114,7 +114,7 @@ export function AccountStanding({ navigation }: any) {
           <Card style={d.suspended ? { borderColor: C.danger } : undefined}>
             <Row icon={d.suspended || d.restrictedUntil ? 'flag' : 'check'} tint={d.suspended ? C.danger : d.restrictedUntil ? C.tangerine : '#12A27C'}
               title={d.suspended ? 'Your account is suspended' : d.restrictedUntil ? 'Your account is limited' : 'All good'}
-              sub={d.suspended ? 'You broke the House Rules. You can appeal if you think we got it wrong.' : d.restrictedUntil ? `Sending and posting are paused until ${new Date(d.restrictedUntil).toLocaleString()} because of unusual activity.` : 'No actions against your account.'}
+              sub={d.suspended ? 'You broke the House Rules. You can appeal if you think we got it wrong.' : d.restrictedUntil ? `Sending and posting are paused until ${new Date(d.restrictedUntil).toLocaleString('en-IN')} because of unusual activity.` : 'No actions against your account.'}
               right={d.suspended ? <AppealBtn kind="ban" /> : d.restrictedUntil ? <AppealBtn kind="restrict" /> : undefined} />
           </Card>
           {d.removedPosts.length ? <Section title="Removed posts"><Card>{d.removedPosts.map(p => <Row key={p.id} icon="flag" tint={C.danger} title={p.text || 'Post'} sub={ago(p.at)} right={<AppealBtn kind="post" target={p.id} />} />)}</Card></Section> : null}

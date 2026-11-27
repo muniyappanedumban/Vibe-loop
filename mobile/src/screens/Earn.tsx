@@ -116,7 +116,7 @@ function Activity() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ flex: 1 }}>
               <Text style={{ fontWeight: '700', color: C.ink }}>{KIND_LABEL[e.kind] ?? e.kind}</Text>
-              <Text style={T.small}>{ago(e.at)} · <Text style={{ color: STATUS_TONE[e.status] ?? C.inkSoft, fontWeight: '700' }}>{e.status}</Text>{e.status === 'pending' && e.availableAt ? ` · available ${new Date(e.availableAt).toLocaleDateString()}` : ''}</Text>
+              <Text style={T.small}>{ago(e.at)} · <Text style={{ color: STATUS_TONE[e.status] ?? C.inkSoft, fontWeight: '700' }}>{e.status}</Text>{e.status === 'pending' && e.availableAt ? ` · available ${new Date(e.availableAt).toLocaleDateString('en-IN')}` : ''}</Text>
               {e.gross ? <Text style={T.small}>Gross {paise(e.gross)} · fee {paise(e.commission)}{e.tax ? ` · tax ${paise(e.tax)}` : ''}</Text> : null}
               {e.note ? <Text style={T.small} numberOfLines={2}>{e.note}</Text> : null}
             </View>

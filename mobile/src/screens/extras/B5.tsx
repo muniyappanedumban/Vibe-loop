@@ -23,7 +23,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={retry} style={{ marginTop: 10 }} /></Card>
   : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
 const Empty = ({ t }: { t: string }) => <Text style={T.small}>{t}</Text>;
-const when = (t: number) => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const chips = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8, marginVertical: 8 };
 function useAct(show: (m: string, k?: 'ok' | 'err') => void, after: () => void) {
   const [busy, setBusy] = useState(false);

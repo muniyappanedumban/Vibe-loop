@@ -60,10 +60,10 @@ services:
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U vibeloop"], interval: 5s, retries: 30 }
     restart: unless-stopped
 
-  backup:                     # nightly pg_dump of the staging DB, 7 days kept in the db-backups volume
+  backup:                     # nightly pg_dump + sha256 of the staging DB, 14 days kept in the db-backups volume (RUNBOOK §4)
     image: postgres:16-alpine
     entrypoint: ["/bin/sh", "/backup.sh"]
-    environment: { POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", KEEP_DAYS: "7", EVERY_SEC: "86400" }
+    environment: { POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", KEEP_DAYS: "14", EVERY_SEC: "86400" }
     volumes: ["./backup.sh:/backup.sh:ro", "db-backups:/backups"]
     depends_on: { db: { condition: service_healthy } }
     restart: unless-stopped
