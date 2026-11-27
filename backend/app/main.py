@@ -19,6 +19,11 @@ from .serial import loop_json, post_json, posts_json, creator_json, chat_json, u
 from .routes_feed import viewable_post, blocked_ids
 import json as _json
 
+def js_num(x: float) -> str:
+    """Format a number exactly like JS String(n) for the range we accept (< 1e21): '600', '600.5', '1234567'.
+    Python's :g switches to exponent form at 1e6 and drops digits, so large payout approvals never matched."""
+    return str(int(x)) if float(x).is_integer() else repr(float(x))
+
 PAGE_MAX = 100  # hard cap for every list endpoint / sub-list
 def page(limit: int) -> int: return max(1, min(int(limit), PAGE_MAX))
 def small_dict(d: dict, what: str, max_keys: int = 50, max_bytes: int = 16_384) -> dict:
@@ -332,7 +337,7 @@ def request_payout(b: PayoutIn, u: M.User = Depends(require("creator", "owner"))
     from .payouts import kyc_ok
     if not kyc_ok(db, u.id): raise HTTPException(403, "Add your payout details and get them verified (KYC) before cashing out")
     if paise > balance(db, u): raise HTTPException(400, "Amount exceeds available balance")
-    tok = consume_approval(db, u, b.approvalToken, "payout", f"{b.amount:g}")
+    tok = consume_approval(db, u, b.approvalToken, "payout", js_num(b.amount))  # same text as the client's `${amount}`
     p = M.Payout(creator_id=u.id, amount=b.amount, token_id=tok.jti); db.add(p); db.flush()
     ledger.reserve_payout(db, u.id, p.id, paise)
     audit(db, u.handle, "payout.request", f"{b.amount:g}"); db.commit()
