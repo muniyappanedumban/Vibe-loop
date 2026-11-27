@@ -42,6 +42,7 @@ export const LEXICON: Record<string, string> = {
   "Cut Room": "Cutroom",
   "Feed Dial": "Streamdial",
   "Meme Maker": "Memeforge",
+  "Poster Maker": "Festcraft",
   "Studio": "Vibeworks",
   "Daily Doodle": "Doodleday",
   "Daily Spark": "Sparkday",
