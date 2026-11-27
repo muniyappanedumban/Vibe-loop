@@ -17,6 +17,7 @@ SCOPED CODES: a six-digit code that admits one person to one thing.
 import hashlib, hmac, secrets, time
 from typing import Callable
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from starlette.requests import HTTPConnection
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -179,11 +180,12 @@ def redeem(b: RedeemIn, req: Request, u: M.User = Depends(current_user), db: Ses
     return {"ok": True, "scope": b.scope, "targetId": b.targetId, "grant": grant}
 
 
-def admin_delete_guard(request: Request, authorization: str = Header(default=""), x_step_up: str = Header(default=""), db: Session = Depends(get_db)):
+def admin_delete_guard(request: HTTPConnection, authorization: str = Header(default=""), x_step_up: str = Header(default=""), db: Session = Depends(get_db)):
     """EM-02-032: every permanent delete in the admin API needs a fresh confirmation (scope admin_change), app-wide.
     Same rules and 401 shape as require_step_up, so the admin's step-up sheet (#283) handles it with no page changes.
     No-op for other requests, and while security.stepUp is off."""
-    if request.method != "DELETE" or not request.url.path.startswith("/admin/") or not _on(db): return
+    # HTTPConnection, not Request: as an app-wide dependency this also runs for WebSocket routes, which have no method
+    if request.scope.get("type") != "http" or request.scope.get("method") != "DELETE" or not request.url.path.startswith("/admin/") or not _on(db): return
     from .security import decode_access
     try: claims = decode_access(authorization.split(" ", 1)[1])
     except Exception: return  # unauthenticated: the route's own auth answers 401/403
