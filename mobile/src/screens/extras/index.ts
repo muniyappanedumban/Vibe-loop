@@ -29,3 +29,8 @@ Object.assign(ADDON_SCREENS, { FeedPrefs });
 // Hush group info (HGV2-08)
 import { GroupInfo } from '../../chat/screens/GroupInfo';
 Object.assign(ADDON_SCREENS, { GroupInfo });
+
+// Jobs (EM-17-101..106) — screens for the hiring module
+import { Jobs, JobDetail, MyApplications, MyMeetings } from '../Jobs';
+Object.assign(ADDON_SCREENS, { Jobs, JobDetail, MyApplications, MyMeetings });
+ADDON_ENTRIES.push({ route: 'Jobs', title: 'Jobs', sub: 'Find work from verified employers', icon: 'user', module: 'glow', flag: 'glow.jobs' });
