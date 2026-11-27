@@ -127,8 +127,8 @@ def get_one(mid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 
 
 def _confirm_if_ready(db: Session, m: H.Meeting):
-    parts = [p for p in _parts(db, m.id) if p.role != "host"]
-    if m.status == "scheduled" and parts and all(p.response == "accepted" for p in parts): m.status = "confirmed"
+    parts = _parts(db, m.id)   # a booked service starts with the host (provider) pending too — everyone must accept
+    if m.status == "scheduled" and len(parts) > 1 and all(p.response == "accepted" for p in parts): m.status = "confirmed"
 
 class RespondIn(BaseModel):
     response: str = Field(pattern="^(accept|decline|propose)$"); proposeAt: int | None = None; recordingConsent: bool | None = None
@@ -136,7 +136,7 @@ class RespondIn(BaseModel):
 @router.post("/meetings/{mid}/respond")
 def respond(mid: str, b: RespondIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     m, p = _mine(db, u, mid, lock=True)
-    if p.role == "host": raise HTTPException(400, "You're hosting this meeting")
+    if p.role == "host" and p.response != "pending": raise HTTPException(400, "You're hosting this meeting")   # pending host = a booking request to accept
     if m.status in ("cancelled", "completed"): raise HTTPException(409, f"This meeting is {m.status}")
     if b.response == "propose":
         if not b.proposeAt or b.proposeAt < M.now_ms() + 5 * 60_000: raise HTTPException(400, "Propose a time at least 5 minutes from now")
@@ -144,7 +144,8 @@ def respond(mid: str, b: RespondIn, u: M.User = Depends(current_user), db: Sessi
     else: p.response, p.proposed_at = {"accept": "accepted", "decline": "declined"}[b.response], None
     if b.recordingConsent is not None: p.recording_consent = b.recordingConsent
     _confirm_if_ready(db, m); m.updated_at = M.now_ms()
-    db.add(M.Notice(user_id=m.host_id, kind="meeting", title=f"{u.name} {p.response} · {m.title}", body=f"Meeting {m.code}", route="Meeting", params={"meetingId": m.id}))
+    notify = [x.user_id for x in _parts(db, m.id) if x.user_id != u.id] if p.role == "host" else [m.host_id]
+    for to in notify: db.add(M.Notice(user_id=to, kind="meeting", title=f"{u.name} {p.response} · {m.title}", body=f"Meeting {m.code}", route="Meeting", params={"meetingId": m.id}))
     audit(db, u.handle, "meeting.respond", f"{m.code} {p.response}"); db.commit()
     return meeting_json(db, m, p)
 

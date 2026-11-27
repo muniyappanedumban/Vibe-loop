@@ -731,3 +731,4 @@ from . import routes_org; app.include_router(routes_org.router)  # HGV2-04 organ
 from . import models_hiring  # noqa: E402,F401  hiring tables
 from . import routes_hiring; app.include_router(routes_hiring.router)  # HGV2-19/20 hiring: jobs, applications, pipeline, reports
 from . import routes_meetings; app.include_router(routes_meetings.router)  # HGV2-21 official meetings + interviews
+from . import routes_services; app.include_router(routes_services.router)  # EM-21-013 professional service offerings → meeting bookings
