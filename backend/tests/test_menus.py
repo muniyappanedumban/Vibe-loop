@@ -18,6 +18,8 @@ def test_defaults_and_validation(client, admin):
     assert v({"top": [{"key": "x", "label": "", "route": "Home"}]})
     assert v({"top": [{"key": "x", "route": "Home", "onClick": "js"}]})                      # unknown field
     assert v({"floating": {"enabled": True, "route": "CreateHub"}}) is None
+    assert v({"profile": [{"key": "x", "action": "rm -rf"}]})
+    assert len(client.get("/app-config").json()["menus"]["settings"]) == 18
 
 
 def test_layer_cant_hide_settings_and_lang_labels(client, admin):
@@ -25,10 +27,10 @@ def test_layer_cant_hide_settings_and_lang_labels(client, admin):
     with SessionLocal() as db:
         ex = R.layers(db)
     bad = {"menus": {"profile": [{"key": "settings", "enabled": False}]}}
-    assert R.validate_layer("zone:IN-SOUTH", bad, ex) and "Settings" in R.validate_layer("zone:IN-SOUTH", bad, ex)
-    ok = {"menus": {"profile": [{"key": "vault", "label": "Saved"}], "quick": [{"key": "live", "enabled": False}]}}
+    assert R.validate_layer("zone:IN-SOUTH", bad, ex) and "Control Room" in R.validate_layer("zone:IN-SOUTH", bad, ex)
+    ok = {"menus": {"profile": [{"key": "keepers", "label": "Saved"}], "quick": [{"key": "live", "enabled": False}]}}
     assert R.validate_layer("zone:IN-SOUTH", ok, ex) is None
-    cfg = R.resolve_with({"base": {}, "zone:IN-SOUTH": ok, "lang:ta": {"languages": {"strings": {"menu.profile.vault": "சேமித்தவை"}}}}, "IN", "IN-SOUTH", "starter", "ta")
+    cfg = R.resolve_with({"base": {}, "zone:IN-SOUTH": ok, "lang:ta": {"languages": {"strings": {"menu.profile.keepers": "சேமித்தவை"}}}}, "IN", "IN-SOUTH", "starter", "ta")
     prof = {i["key"]: i for i in cfg["menus"]["profile"]}
-    assert prof["vault"]["label"] == "சேமித்தவை" and prof["settings"]["enabled"] is True
+    assert prof["keepers"]["label"] == "சேமித்தவை" and prof["hush"]["action"] == "openHush" and len(prof) == 16 and prof["settings"]["enabled"] is True
     assert {i["key"]: i for i in cfg["menus"]["quick"]}["live"]["enabled"] is False

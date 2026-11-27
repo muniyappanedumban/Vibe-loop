@@ -16,6 +16,7 @@ DEMO_ONLY_SCREENS = ["Editor", "Copilot", "Live"]
 MONEY_FLAGS = ["money", "subscriptions", "store", "tips", "ads", "platformFees"]
 NAV = lambda items: [{"key": k, "label": l, "icon": i, "enabled": True, "order": n + 1} for n, (k, l, i) in enumerate(items)]
 MENU_LISTS = ("top", "drawer", "quick", "profile", "settings")
+MENU_ACTIONS = ("openHush", "openGlow")  # app actions that aren't a screen (switch module)
 ROUTE_RE = re.compile(r"^[A-Z][A-Za-z0-9]{1,39}$")
 MI = lambda items: [{"key": k, "label": l, "icon": i, "route": r, "enabled": True, "order": n + 1} for n, (k, l, i, r) in enumerate(items)]  # noqa: E731
 # EM-05: every menu beyond the bottom tabs is server-driven. Defaults mirror today's screens, so nothing changes until
@@ -25,10 +26,23 @@ BASE_MENUS = {
     "top": MI([("search", "Search", "search", "Search"), ("notifications", "Alerts", "bell", "Notifications")]),
     "drawer": [],
     "quick": MI([("post", "New post", "plus", "NewPost"), ("story", "Story", "camera", "NewPost"), ("live", "Go live", "radio", "Live")]),
-    "profile": MI([("vault", "My vault", "lock", "Vault"), ("studio", "Creator studio", "sparkle", "CreatorHub"), ("earnings", "Earnings", "wallet", "Earnings"),
-                   ("settings", "Settings", "gear", "Settings")]),
-    "settings": MI([("security", "Login & security", "shield", "Security"), ("notifications", "Notifications", "bell", "Notifications"),
-                    ("help", "Help", "help", "Help")]),
+    # profile + settings mirror the app's Me menu (screens/Money.tsx) and Control Room (screens/Extras.tsx SettingsHub)
+    # exactly, so switching those screens to config loses nothing. Per-item feature/screen switches still apply in the app.
+    "profile": MI([("cashflow", "Cash Flow", "cash", "CashFlow"), ("studio", "Creator Studio", "wand", "CreatorHub"), ("insights", "Insights", "chart", "Growth")])
+               + [{"key": "hush", "label": "Open Hush", "icon": "chat", "action": "openHush", "enabled": True, "order": 4}]
+               + [{**x, "order": x["order"] + 4} for x in MI([("scheduled", "Scheduled", "clock", "Scheduled"), ("saved", "Saved", "bookmark", "SaveStack"),
+                   ("keepers", "Keepers", "bookmark", "Vault"), ("knocks", "Follow Knocks", "users", "FollowRequests"), ("lens", "Live Lens", "camera", "LiveCamera"),
+                   ("love", "Love Trail", "heart", "LoveTrail"), ("mood", "Mood Drop", "smile", "MoodDrop"), ("privacy", "Privacy & Safety", "shield", "Trust"),
+                   ("learn", "Level Up", "book", "Learn"), ("whatsin", "What's In", "star", "Features"), ("help", "Help & Support", "bulb", "ContentHub"),
+                   ("settings", "Control Room", "gear", "SettingsHub")])],
+    "settings": MI([("help", "Help & Support", "bulb", "ContentHub"), ("speakup", "Speak Up", "flag", "SpeakUp"), ("extras", "Glow Extras", "spark", "GlowExtras"),
+                    ("outbox", "Outbox", "send", "Outbox"), ("accounts", "Five Faces", "users", "Accounts"), ("region", "Region & Lingo", "globe", "LanguageRegion"),
+                    ("privacy", "Privacy & Safety", "shield", "Trust"), ("emoji", "VibeMoji & Reaction Pack", "smile", "Emoji"),
+                    ("dashboard", "Privacy dashboard", "eye", "PrivacyDashboard"), ("wellbeing", "Wellbeing", "clock", "Wellbeing"),
+                    ("insights", "Creator insights", "chart", "CreatorInsights"), ("archive", "Blink archive & highlights", "archive", "BlinkArchive"),
+                    ("copyright", "Copyright", "flag", "Copyright"), ("boosts", "My Boosts", "bolt", "Boosts"), ("ads", "Ads Manager", "chart", "Business"),
+                    ("feedprefs", "Stream preferences", "spark", "FeedPrefs"), ("adprefs", "Ad preferences", "shop", "AdPreferences"),
+                    ("about", "About VibeLoop", "loops", "HushAbout")]),
     "floating": {"enabled": False, "label": "Create", "icon": "plus", "route": "CreateHub"},
     "allowedDomains": [],
 }
@@ -279,8 +293,8 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
         for mod, on in cfg["modules"].items():
             if on and not any(i.get("enabled", True) for i in cfg["nav"].get(mod, [])):
                 return f"At least one {mod} nav item must stay enabled while the {mod} module is on"
-        if not any(i.get("route") == "Settings" and i.get("enabled", True) for i in (cfg.get("menus") or {}).get("profile", [])):
-            return "menus.profile must keep an enabled Settings item, so nobody is locked out of their settings"
+        if not any(i.get("route") == "SettingsHub" and i.get("enabled", True) for i in (cfg.get("menus") or {}).get("profile", [])):
+            return "menus.profile must keep an enabled Control Room (SettingsHub) item, so nobody is locked out of their settings"
     return None
 
 def validate_menus(m) -> str | None:
@@ -297,7 +311,8 @@ def validate_menus(m) -> str | None:
         if not isinstance(items, list) or len(items) > 12: return f"menus.{lst}: a list of up to 12 items"
         for i in items:
             if not isinstance(i, dict) or not isinstance(i.get("key"), str) or not re.match(r"^[a-z0-9_-]{1,30}$", i["key"]): return f"menus.{lst}: each item needs a key (a-z, 0-9, _ -)"
-            if set(i) - {"key", "label", "icon", "route", "url", "enabled", "order", "module"}: return f"menus.{lst}.{i['key']}: unknown field"
+            if set(i) - {"key", "label", "icon", "route", "url", "action", "enabled", "order", "module"}: return f"menus.{lst}.{i['key']}: unknown field"
+            if "action" in i and i["action"] not in MENU_ACTIONS: return f"menus.{lst}.{i['key']}: action is one of {', '.join(MENU_ACTIONS)}"
             if "label" in i and (not isinstance(i["label"], str) or not 1 <= len(i["label"].strip()) <= 30): return f"menus.{lst}.{i['key']}: labels are 1–30 characters"
             if "route" in i and not (isinstance(i["route"], str) and ROUTE_RE.match(i["route"])): return f"menus.{lst}.{i['key']}: route is an app screen name like Settings"
             if "url" in i:
