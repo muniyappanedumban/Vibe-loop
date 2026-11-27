@@ -120,7 +120,8 @@ PURGE_KEEP = {
 }
 # Columns without a foreign key that still hold a user id (erased by name).
 PURGE_EXTRA = [("otp_requests", "user_id"), ("ad_events", "user_id"), ("ad_leads", "user_id"),
-               ("product_access", "user_id"), ("product_revocations", "user_id")]  # HGV2-23 paid files
+               ("product_access", "user_id"), ("product_revocations", "user_id"),  # HGV2-23 paid files
+               ]
 
 def _user_fk_columns() -> list[tuple[str, str]]:
     from .db import Base

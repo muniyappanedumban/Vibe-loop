@@ -1,14 +1,14 @@
 """HGV2-23 paid files: product preview + rights declaration, access history, revocations
 
 Revision ID: c7d9f1b3e5a6
-Revises: a3c5e7f9b1d2
+Revises: d2a4b6c8e0f1
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
 revision: str = 'c7d9f1b3e5a6'
-down_revision: Union[str, Sequence[str], None] = 'a3c5e7f9b1d2'
+down_revision: Union[str, Sequence[str], None] = 'd2a4b6c8e0f1'
 branch_labels = None
 depends_on = None
 
