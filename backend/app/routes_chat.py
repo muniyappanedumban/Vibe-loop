@@ -540,8 +540,11 @@ def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user)
     blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block"))) | \
               set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == u.id, M.Edge.kind == "block")))
     muted = set(db.scalars(select(M.MoodMute.muted_id).where(M.MoodMute.user_id == u.id)))
+    from .content_prefs import active, muted_author
+    prefs = active(db, u, "hush"); hidden = prefs["hide"].get("status", set()) | prefs["ni"].get("status", set())  # FSI-3
     def ok(s: M.Status) -> bool:
         if s.user_id == u.id: return True
+        if s.id in hidden or muted_author(prefs, s.user_id, "status"): return False
         if s.user_id in blocked or s.user_id in muted or u.id in (s.hide_ids or []): return False
         if s.audience == "selected": return u.id in (s.audience_ids or [])
         return s.audience == "public" or (s.user_id in fr and (s.audience == "friends" or (s.audience == "close" and fr[s.user_id])))
