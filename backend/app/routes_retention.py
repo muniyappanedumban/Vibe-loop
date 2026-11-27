@@ -14,9 +14,11 @@ from .security import audit
 from .perms import perm
 
 router = APIRouter()
+from . import breaches as _BR  # noqa: E402  ENT-13 breach register
+router.include_router(_BR.router)
 PRIV = perm("privacy")
 DAY = 86_400_000
-DEFAULTS = {"readNoticesDays": 0, "searchHistoryDays": 0}
+DEFAULTS = {"readNoticesDays": 0, "searchHistoryDays": 0, "scheduled": False, "dsarDueDays": 30}  # ENT-12: daily run + request due dates
 LIMITS = (0, 3650)
 
 
@@ -38,6 +40,12 @@ def put_policy(b: dict, a: M.User = Depends(PRIV), db: Session = Depends(get_db)
     p = policy(db)
     for k, v in b.items():
         if k not in DEFAULTS: raise HTTPException(400, f"Unknown policy: {k}")
+        if k == "scheduled":
+            if not isinstance(v, bool): raise HTTPException(400, "scheduled must be true/false")
+            p[k] = v; continue
+        if k == "dsarDueDays":
+            if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 90: raise HTTPException(400, "dsarDueDays is 1–90")
+            p[k] = v; continue
         if not isinstance(v, int) or isinstance(v, bool) or not LIMITS[0] <= v <= LIMITS[1]: raise HTTPException(400, f"{k} is days, 0 (keep) to 3650")
         if 0 < v < 30: raise HTTPException(400, f"{k}: at least 30 days, or 0 to keep")
         p[k] = v
@@ -54,10 +62,37 @@ def _targets(db: Session, p: dict, now: int):
         out.append(("searchHistory", text("SELECT count(*) FROM search_history WHERE at < :c").bindparams(c=cut), text("DELETE FROM search_history WHERE at < :c").bindparams(c=cut)))
     return out
 
-@router.post("/admin/retention/run")
-def run(dryRun: bool = True, a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
+def execute(db: Session, dry: bool, by: str) -> dict:
     p = policy(db); now = M.now_ms(); res = {}
     for name, count_q, del_q in _targets(db, p, now):
-        res[name] = int(db.scalar(count_q) or 0) if dryRun else int(db.execute(del_q).rowcount or 0)
-    audit(db, a.handle, "retention.dry_run" if dryRun else "retention.run", f"{p} → {res}"); db.commit()
-    return {"dryRun": dryRun, "policy": p, ("wouldDelete" if dryRun else "deleted"): res}
+        res[name] = int(db.scalar(count_q) or 0) if dry else int(db.execute(del_q).rowcount or 0)
+    audit(db, by, "retention.dry_run" if dry else "retention.run", f"{p} → {res}"); db.commit()
+    return {"dryRun": dry, "policy": p, ("wouldDelete" if dry else "deleted"): res}
+
+@router.post("/admin/retention/run")
+def run(dryRun: bool = True, a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
+    return execute(db, dryRun, a.handle)
+
+def retention_loop(stop, every_sec: int = 3600):
+    """ENT-12: when policy.scheduled is on, purge once a day (first tick after 02:00 UTC). Leader-locked via jobs.start."""
+    import datetime as dt
+    from .db import SessionLocal
+    while not stop.wait(every_sec):
+        db = SessionLocal()
+        try:
+            p = policy(db); today = dt.datetime.now(dt.timezone.utc)
+            last = (db.get(M.KV, ("privacy", "retention_last")) or M.KV(value={})).value or {}
+            if p["scheduled"] and today.hour >= 2 and last.get("day") != today.strftime("%Y-%m-%d"):
+                execute(db, False, "system:retention")
+                db.merge(M.KV(ns="privacy", key="retention_last", value={"day": today.strftime("%Y-%m-%d")})); db.commit()
+        except Exception:
+            import logging; logging.getLogger("vibeloop.retention").exception("scheduled retention failed"); db.rollback()
+        finally: db.close()
+
+@router.get("/admin/privacy/queue")
+def dsar_queue(a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
+    """ENT-12: open data requests with due dates (policy.dsarDueDays from filing), overdue first."""
+    due_ms = policy(db)["dsarDueDays"] * DAY; now = M.now_ms()
+    rows = db.execute(select(M.PrivacyRequest, M.User.handle).join(M.User, M.User.id == M.PrivacyRequest.user_id).where(M.PrivacyRequest.status == "pending")).all()
+    out = [{"id": r.id, "user": h, "kind": r.kind, "at": r.at, "dueAt": r.at + due_ms, "overdue": now > r.at + due_ms} for r, h in rows]
+    return sorted(out, key=lambda x: (not x["overdue"], x["dueAt"]))
