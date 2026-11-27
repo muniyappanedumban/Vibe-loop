@@ -90,5 +90,6 @@ def get_blocked(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): retu
 @router.put("/admin/post-links/blocked")
 def put_blocked(domains: list[str] = Body(..., embed=True), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     ds = sorted({d.strip().lower().removeprefix("www.") for d in domains if d.strip()})[:2000]
-    db.merge(M.KV(ns="postlinks", key="blocked", value={"domains": ds})); audit(db, a.handle, "postlinks.blocked", str(len(ds))); db.commit()
+    from .kvutil import kv_put
+    kv_put(db, "postlinks", "blocked", {"domains": ds}); audit(db, a.handle, "postlinks.blocked", str(len(ds))); db.commit()
     return {"domains": ds}
