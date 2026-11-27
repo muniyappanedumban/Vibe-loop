@@ -136,7 +136,6 @@ export function Payout({ navigation }: any) {
         </Card>
         <View style={{ marginTop: S.lg }}><Field label="Custom amount" keyboardType="numeric" value={amt} onChangeText={setAmt} /></View>
         <Card>
-          <Row icon="cash" title="Payout method" sub="Bank account ending 4021" />
           <Row icon="shield" title="Review" sub="Admins approve payouts before release" />
         </Card>
         <View style={{ marginTop: S.xl }}>

@@ -11,6 +11,7 @@ import { useFeature, feature } from '../../lib/config';
 import { chat } from '../useChat';
 import { useHushPrefs } from '../hushPrefs';
 import { LENSES, LensOverlay } from '../../components/Lens';
+import { lexText } from '../../lib/lexicon';
 
 // ---------- WebRTC (native: react-native-webrtc, web: browser APIs) ----------
 const RTC: any = Platform.OS === 'web' ? { RTCPeerConnection: (globalThis as any).RTCPeerConnection, RTCSessionDescription: (globalThis as any).RTCSessionDescription, RTCIceCandidate: (globalThis as any).RTCIceCandidate, mediaDevices: (globalThis as any).navigator?.mediaDevices } : (() => { try { return require('react-native-webrtc'); } catch { return null; } })();
@@ -208,7 +209,7 @@ export function SnapView({ navigation, route }: any) {
   const full = url?.startsWith('/') ? base + url : url;
   return (
     <Pressable style={{ flex: 1, backgroundColor: '#000' }} onPress={() => navigation.goBack()} onLongPress={() => msgId && call('POST', `/messages/${msgId}/screenshot`).catch(() => {})}>
-      {full && kind !== 'video' ? <Image source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : <Text style={{ color: '#fff', margin: 60 }}>{full ? 'Video snap' : 'This snap is no longer available'}</Text>}
+      {full && kind !== 'video' ? <Image source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : <Text style={{ color: '#fff', margin: 60 }}>{lexText(full ? 'Video Snap' : 'This Snap is no longer available')}</Text>}
       <Text style={{ position: 'absolute', top: 56, right: 20, color: '#fff', fontWeight: '700', fontSize: 18 }}>{left}</Text>
     </Pressable>
   );

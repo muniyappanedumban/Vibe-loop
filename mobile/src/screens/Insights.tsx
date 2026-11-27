@@ -4,8 +4,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Field, Row, Toggle, Chip, Bar, Section, Tag, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Field, Row, Toggle, Chip, Bar, Section, Tag, useToast, LoadState } from '../components/UI';
 import { call, online } from '../lib/api';
+import { lexText } from '../lib/lexicon';
 import { ago } from '../lib/util';
 
 function useLoad<X>(path: string | null, deps: any[] = []) {
@@ -82,21 +83,22 @@ export function Wellbeing() {
 // ---------------------------------------------------------------- Blink archive + highlights
 export function BlinkArchive({ navigation }: any) {
   const [items, setItems] = useState<any[]>([]); const [next, setNext] = useState<number | null>(null); const [err, setErr] = useState('');
-  const [picked, setPicked] = useState<string[]>([]); const [title, setTitle] = useState(''); const { toast, show } = useToast();
+  const [picked, setPicked] = useState<string[]>([]); const [title, setTitle] = useState(''); const { toast, show } = useToast(); const [loading, setLoading] = useState(true);
   const load = (before?: number | null) => {
-    if (!online()) { setErr('Sign in to see your archive.'); return; }
-    call<any>('GET', `/me/blinks/archive?limit=30${before ? `&before=${before}` : ''}`).then(r => { setItems(x => (before ? [...x, ...r.items] : r.items)); setNext(r.next); }).catch(e => setErr(e.message));
+    if (!online()) { setErr('Sign in to see your archive.'); setLoading(false); return; }
+    setErr(''); setLoading(true);
+    call<any>('GET', `/me/blinks/archive?limit=30${before ? `&before=${before}` : ''}`).then(r => { setItems(x => (before ? [...x, ...r.items] : r.items)); setNext(r.next); setErr(''); }).catch(e => setErr(e.message)).finally(() => setLoading(false));
   };
   useEffect(() => { load(); }, []);
   const toggle = (id: string) => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]));
   const create = async () => {
-    try { await call('POST', '/me/highlights', { title: title.trim() || 'Highlights', sparkIds: picked }); setPicked([]); setTitle(''); show('Highlight saved to your profile'); navigation.navigate('Highlights'); }
+    try { await call('POST', '/me/highlights', { title: title.trim() || lexText('Highlights'), sparkIds: picked }); setPicked([]); setTitle(''); show(lexText('Highlight saved to your profile')); navigation.navigate('Highlights'); }
     catch (e: any) { show(e.message, 'err'); }
   };
   return (
     <Screen>
       <Header title="Blink archive" sub="Every Blink you posted, even after it expired. Only you see this." right={<Btn small kind="ghost" title="Highlights" onPress={() => navigation.navigate('Highlights')} />} />
-      {err ? <Empty text={err} /> : null}
+      {err ? <LoadState err={err} onRetry={online() ? () => load() : undefined} /> : null}
       {picked.length ? (
         <Card style={{ marginBottom: S.md }}>
           <Field label={`New highlight · ${picked.length} selected`} value={title} onChangeText={setTitle} placeholder="Name it (e.g. Goa trip)" maxLength={40} />
@@ -112,7 +114,7 @@ export function BlinkArchive({ navigation }: any) {
           </Pressable>
         ))}
       </View>
-      {!items.length && !err ? <Empty text="No Blinks yet." /> : null}
+      {loading && !items.length ? <LoadState loading /> : !items.length && !err ? <Empty text="No Blinks yet." /> : null}
       {next ? <Btn kind="ghost" title="Load older" onPress={() => load(next)} style={{ marginTop: S.md }} /> : null}
       <Text style={[T.small, { marginTop: S.md }]}>Tap Blinks to select them for a highlight. Long-press a live Blink to add stickers.</Text>
       {toast}
@@ -197,6 +199,7 @@ export function PrivacyDashboard({ navigation }: any) {
         <Section title="Your data">
           <Card><View style={st2.dataGrid}>{Object.entries(x.data).map(([k, v]) => <View key={k} style={st2.dataCell}><Text style={T.h3}>{String(v)}</Text><Text style={T.tiny}>{(DATA_LABELS[k] ?? k).toUpperCase()}</Text></View>)}</View></Card>
         </Section>
+        <Card style={{ marginBottom: 12 }} onPress={() => navigation.navigate('Consents')}><Row icon="check" title="Consents" sub="Terms, Privacy and offers you agreed to — review or withdraw" /></Card>
         <Section title="Your privacy settings">
           <Card>{x.settings.map((s: any) => <Row key={s.key} title={s.label} right={<Tag label={String(s.value).toUpperCase()} />} />)}</Card>
           <Btn kind="ghost" title="Change privacy settings" onPress={() => navigation.navigate('Settings', { section: 'privacy' })} style={{ marginTop: 8 }} />

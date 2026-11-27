@@ -5,6 +5,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { call, online, useSession, saveAccountToken, activateAccount, forgetAccount } from './api';
 import { useStore } from '../store/useStore';
 import { useSocial } from '../store/useSocial';
+import './outbox';  // registers the outbox purge used by forgetAccount
 
 let refreshing: Promise<void> | null = null;
 export async function bootstrap() {
@@ -50,6 +51,13 @@ export async function verifySignup(email: string, codes: { emailCode?: string; p
   const r = await call<any>('POST', '/auth/register/verify', { email: email.trim(), ...codes });
   return r.done === false ? r : loginStep(r);
 }
+/** Device sign-in (dendo-ea server, stacked on #137): a code shown on a signed-in device, or approve-by-push. */
+export async function deviceCodeLogin(handle: string, code: string) { return loginStep(await call<any>('POST', '/auth/device-code', { handle: handle.trim(), code })); }
+export const startDeviceApprove = (handle: string) => call<{ requestId: string; secret: string; expiresIn: number; pollAfter: number }>('POST', '/auth/device-approve', { handle: handle.trim() });
+export async function pollDeviceApprove(requestId: string, secret: string): Promise<{ status: 'pending' | 'denied' | 'expired' } | LoginStep> {
+  const r = await call<any>('POST', '/auth/device-approve/poll', { requestId, secret });
+  return r.status === 'approved' ? loginStep(r) : r;
+}
 export const resendSignupCode = (email: string, channel: 'email' | 'sms') => call<OtpTicket>('POST', '/auth/otp/resend', { email: email.trim(), channel });
 /** Result of a sign-in step: signed in, or the account has two-factor on and needs a second code. */
 export type LoginStep = { user: any; mfaTicket?: undefined; needsPhone?: boolean; requirePhone?: boolean } | { user?: undefined; mfaTicket: string };
@@ -66,7 +74,8 @@ export async function switchAccount(id: string) {
 export async function signOut() {
   await call('POST', '/auth/logout').catch(() => {});  // end this device's session on the server
   const s = useSession.getState(); if (s.activeId) await forgetAccount(s.activeId);
-  useStore.getState().reset(); const next = useSession.getState().accounts[0]; if (next) await switchAccount(next.id).catch(() => {});
+  // Wipe the signed-out account's chats, blocks and privacy settings (persisted as vibeloop-social-v1) along with useStore.
+  useStore.getState().reset(); useSocial.setState(useSocial.getInitialState(), true); const next = useSession.getState().accounts[0]; if (next) await switchAccount(next.id).catch(() => {});
 }
 /** Invalidate every session of the active account on all devices (server bumps token_version). */
 export async function signOutEverywhere() { await call('POST', '/auth/logout-all'); await signOut(); }

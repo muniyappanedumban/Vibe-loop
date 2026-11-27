@@ -19,6 +19,7 @@ import { startUsageReporter } from './src/lib/usage';
 import { useConfig, loadConfig, navItems } from './src/lib/config';
 import { chat } from './src/chat/useChat';
 import { gate } from './src/components/Gate';
+import { ConsentGate } from './src/components/ConsentGate';
 import { AnnouncementHost } from './src/components/AnnouncementHost';
 import { InAppHost } from './src/components/InAppHost';
 import { PromoInterstitial } from './src/components/PromoInterstitial';
@@ -184,6 +185,7 @@ export default function App() {
           {Object.entries(GATED).map(([k, Comp]) => <Stack.Screen key={k} name={k} component={Comp} />)}
         </Stack.Navigator>
       </NavigationContainer>
+      <ConsentGate />
       <AnnouncementHost />
       <InAppHost />
       <PromoInterstitial />

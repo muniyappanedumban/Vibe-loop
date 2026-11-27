@@ -50,7 +50,7 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
     from .user_app import setting, LEGACY_TABS
     tabs = {LEGACY_TABS.get(t, t).lower() for t in (setting(db, "defaults.glow.feedTabs", u) or [])}
     if tabs and mode not in tabs: raise HTTPException(403, "This feed is turned off")
-    blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block")))
+    blocked = blocked_ids(db, u)
     circles = my_circles(db, u)
     from .routes_v6 import hidden_private
     hid = hidden_private(db, u)
@@ -99,9 +99,10 @@ def comment_json(db: Session, c: M.Comment, me: M.User) -> dict:
 
 @router.get("/posts/{pid}/comments")
 def list_comments(pid: str, cursor: int = Query(0, ge=0), sort: Literal["old", "new", "top"] = "old", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    p = db.get(M.Post, pid)
-    if not p or p.hidden or not can_see(db, p, u): raise HTTPException(404, "Post not found")
+    viewable_post(db, pid, u)  # hidden / visibility / blocks in both directions
     q = select(M.Comment).where(M.Comment.post_id == pid, (M.Comment.held == False) | (M.Comment.by == u.id))  # noqa: E712
+    blocked = blocked_ids(db, u)
+    if blocked: q = q.where(M.Comment.by.not_in(blocked))
     likes = func.coalesce(func.json_array_length(M.Comment.liked_by), 0)
     order = {"old": (M.Comment.at, M.Comment.id), "new": (M.Comment.at.desc(), M.Comment.id.desc()), "top": (likes.desc(), M.Comment.at)}[sort]
     q = q.order_by(M.Comment.pinned.desc(), *order)  # the author's pinned comment always leads
