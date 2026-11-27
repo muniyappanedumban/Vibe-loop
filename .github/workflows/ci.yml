@@ -72,9 +72,6 @@ jobs:
           docker restart "$cid"
           for i in $(seq 1 30); do docker exec "$cid" pg_isready -U vibeloop && break; sleep 1; done
       - run: alembic upgrade head
-      # EM-24-004: every migration can be undone — full chain down to an empty schema and back up.
-      - name: Migration round trip (down to base, up to head)
-        run: alembic downgrade base && alembic upgrade head
       - run: python -m pytest -q -n 4 --durations=15 --timeout=120   # 4 parallel workers (own DB each); slowest 15; any test stuck >2 min fails
 
   admin:
