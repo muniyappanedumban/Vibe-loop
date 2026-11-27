@@ -12,6 +12,7 @@ import { useSession, online, call } from '../../lib/api';
 import { useT, useFeature, useLimit } from '../../lib/config';
 import { useOutbox } from '../../lib/outbox';
 import { profileLink } from '../../lib/links';
+import { OfflineNote } from '../OfflineNote';
 import { PickedMedia, MoodThumb, MoodVideo, absUrl } from '../media';
 import { MediaTray } from '../../components/MediaTray';
 import { useMediaTray } from '../../lib/media';
@@ -82,12 +83,13 @@ export function MyCode() {
 
 const BGS = ['#00B39B', '#14A8E6', '#FF6B5A', '#0B1F24', '#7B5CFF', '#FFC93C'];
 export function Vibes({ navigation }: any) {
-  const st = useChat(); const tr = useT(); const sess = useSession(); useOutbox(s => s.items); const pend = chat.pendingStatuses(); const mediaOn = useFeature('moodMedia'); const statusH = useLimit('statusHours', 24);
+  const st = useChat(); const tr = useT(); const sess = useSession(); useOutbox(s => s.items); const netOn = useOutbox(s => s.online); const pend = chat.pendingStatuses(); const mediaOn = useFeature('moodMedia'); const statusH = useLimit('statusHours', 24);
   if (!online()) return <SignInNeeded navigation={navigation} />;
   const mine = st.statuses.filter(x => typeof x.by === 'string' || (x.by as any).id === sess.activeId); const others = st.statuses.filter(x => !mine.includes(x));
   return (
     <CScreen>
       <CTop title={tr('nav.Vibes', 'Moods')} />
+      <OfflineNote what="Moods" />
       <CCard onPress={() => navigation.navigate('StatusCompose')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 }}>
         <LinearGradient colors={AQUA as any} style={{ width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="plus" color="#fff" /></LinearGradient>
         <View style={{ flex: 1 }}><Text style={ct.h3}>{mine.length ? `Your Vibe · ${mine.length} active` : 'Share a Mood'}</Text><Text style={ct.small}>{mediaOn ? 'Photo, video, text or mood' : 'Text or mood'} · disappears after {statusH} hours</Text></View>
@@ -97,7 +99,7 @@ export function Vibes({ navigation }: any) {
         {pend.map(v => <StatusTile key={v.id} v={v} onPress={() => {}} />)}
         {[...mine, ...others].map(v => <StatusTile key={v.id} v={v} onPress={() => navigation.navigate('StatusView', { id: v.id })} />)}
       </View>
-      {!st.statuses.length ? <Text style={ct.small}>No Moods from your Squad right now.</Text> : null}
+      {!st.statuses.length ? <Text style={ct.small}>{netOn ? 'No Moods from your Squad right now.' : 'Moods from your Squad load when you’re back online.'}</Text> : null}
     </CScreen>
   );
 }
@@ -200,10 +202,11 @@ export function StatusView({ navigation, route }: any) {
 export function Towns({ navigation }: any) {
   const st = useChat(); const tr = useT(); const [code, setCode] = useState<Record<string, string>>({}); const { toast, show } = useCToast();
   if (!online()) return <SignInNeeded navigation={navigation} />;
-  const mine = st.towns.filter(t => t.role); const discover = st.towns.filter(t => !t.role); const [rulesFor, setRulesFor] = useState<string | null>(null);
+  const mine = st.towns.filter(t => t.role); const discover = st.towns.filter(t => !t.role); const hoodsNetOn = useOutbox(s => s.online); const [rulesFor, setRulesFor] = useState<string | null>(null);
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CTop title={tr('nav.Towns', 'Hoods')} right={<View style={{ flexDirection: 'row', gap: 6 }}><CIconBtn name="speaker" label="Channels" onPress={() => navigation.navigate('Channels')} /><CIconBtn name="plus" label="Start a Hood" onPress={() => navigation.navigate('CreateTown')} /></View>} />
+      <OfflineNote what="Hoods" />
       <Text style={[ct.tiny, { marginBottom: 8 }]}>YOUR HOODS · {mine.length}</Text>
       {mine.map(t => (
         <CCard key={t.id} onPress={() => navigation.navigate('TownRoom', { id: t.id })} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -212,6 +215,7 @@ export function Towns({ navigation }: any) {
           {t.role === 'owner' ? <ChatIcon name="crown" size={18} color="#C98A00" /> : null}
         </CCard>))}
       <Text style={[ct.tiny, { marginVertical: 8 }]}>DISCOVER</Text>
+      {!discover.length ? <Text style={ct.small}>{hoodsNetOn ? 'No new Hoods to discover right now.' : 'Discover loads when you’re back online.'}</Text> : null}
       {discover.map(t => (
         <CCard key={t.id} style={{ marginBottom: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

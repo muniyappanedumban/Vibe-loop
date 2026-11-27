@@ -1,5 +1,6 @@
 import { useLiveSync } from '../lib/sync';
 import { SparkExtras } from '../chat/screens/Parity';
+import { OfflinePill } from '../components/OfflinePill';
 import { withParams } from '../components/RouteGuard';
 import { BlinkStickers } from '../components/BlinkStickers';
 import React, { useEffect, useRef, useState } from 'react';
@@ -166,7 +167,12 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
           {p.audience === 'circle' ? <Tag label="CIRCLE ONLY" color="#12A27C" bg={C.mintSoft} /> : null}
           {p.lat != null && p.lng != null ? <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`)} accessibilityRole="link"><Tag label="OPEN MAP" /></Pressable> : null}
         </View>) : null}
-      {p.comments.slice(-2).map((x, i) => parseSticker(x.text) ? <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingTop: 4 }}><Text style={{ fontWeight: '700', color: C.ink }}>{creator(x.by).handle}</Text><VibeMoji id={parseSticker(x.text)!.id} size={28} /></View> : <Text key={i} style={{ paddingHorizontal: 14, paddingTop: 4, color: C.inkSoft }}><Text style={{ fontWeight: '700', color: C.ink }}>{creator(x.by).handle} </Text>{x.text}</Text>)}
+      {p.comments.filter(x => x.moji != null || x.mediaUrl || x.text?.trim()).slice(-2).map((x, i) => {
+        // Rich Replies (#STUDIO-014): a VibeMoji or photo comment has empty text — show the moji / a photo chip instead of a bare handle
+        const moji = x.moji ?? parseSticker(x.text)?.id;
+        if (moji != null || x.mediaUrl) return <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingTop: 4 }}><Text style={{ fontWeight: '700', color: C.ink }}>{creator(x.by).handle}</Text>{moji != null ? <VibeMoji id={moji} size={28} /> : null}{x.mediaUrl ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="image" size={14} color={C.inkSoft} /><Text style={{ color: C.inkSoft }}>photo reply</Text></View> : null}{x.text?.trim() && !parseSticker(x.text) ? <Text style={{ color: C.inkSoft, flexShrink: 1 }} numberOfLines={1}>{x.text}</Text> : null}</View>;
+        return <Text key={i} style={{ paddingHorizontal: 14, paddingTop: 4, color: C.inkSoft }}><Text style={{ fontWeight: '700', color: C.ink }}>{creator(x.by).handle} </Text>{x.text}</Text>;
+      })}
       <View style={{ paddingHorizontal: 10 }}><SuggestBar text={cm} kind="vibe" onPick={m => { st.comment(p.id, stickerToken('vibe', m)); setCm(''); }} /></View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 }}>
         <TextInput value={cm} onChangeText={setCm} placeholder="Add a comment…" placeholderTextColor="#A6A2BC" style={s.cIn} />
@@ -313,12 +319,12 @@ export function Motion({ navigation }: any) {
         renderItem={({ item: p0 }: { item: any }) => { if (p0.__ad) return <SponsoredPage ad={p0.__ad} place="flicks" height={height} onHide={() => setAdGone(true)} />; const p = p0 as Post; const c = creator(p.by); const mine = st.myReacts[p.id]; return (
           <Pressable onPress={() => { st.react(p.id, 'heart'); setBurst(p.id); setTimeout(() => setBurst(null), 700); }} style={{ width, height }}>
             {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={p.lens} h={height} sound active={activeId === p.id && focused} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
-            <LinearGradient colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFill} />
+            <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFill} />
             {burst === p.id ? <View style={s.burst}><VibeMoji id={7} size={120} /></View> : null}
-            <View style={[s.reelTop, { top: ins.top + 10 }]}><Text style={s.reelTitle}>{tr('nav.Motion', 'Flicks')}</Text><View style={{ flex: 1 }} /></View>
+            <View pointerEvents="box-none" style={[s.reelTop, { top: ins.top + 10 }]}><Text style={s.reelTitle}>{tr('nav.Motion', 'Flicks')}</Text><View style={{ flex: 1 }} /></View>
             <View style={[s.rail, { bottom: 188 }, short && { gap: 8 }]}>
               {[{ i: mine ? null : 'heart', moji: mine ? REACTIONS.find(r => r.key === mine)!.id : null, n: compact(Object.values(p.reactions).reduce((a, b) => a + b, 0)), on: () => st.react(p.id, 'heart'), l: 'React' },
-                { i: 'comment', n: String(p.comments.length), l: 'Comments' }, { i: 'send', n: String(p.shares), on: () => st.share(p.id), l: 'Share' },
+                { i: 'comment', n: String(p.comments.length), on: () => online() && navigation.navigate('Comments', { id: p.id }), l: 'Comments' }, { i: 'send', n: String(p.shares), on: () => st.share(p.id), l: 'Share' },
                 { i: 'bookmark', n: st.saved.includes(p.id) ? 'Saved' : 'Save', on: () => st.save(p.id), l: 'Save' },
                 ...(online() ? [{ i: 'chat', n: 'Talk', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }), l: 'Reel2Talk' }] : []),
                 ...(online() && partyOn && (p as any).mediaKind === 'video' ? [{ i: 'users', n: 'Party', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, party: true }), l: 'Watch together' }] : [])].map((b: any) => (
@@ -337,6 +343,7 @@ export function Motion({ navigation }: any) {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}><Icon name="music" size={14} color="#fff" /><Text style={{ color: 'rgba(255,255,255,0.8)', fontWeight: '600', fontSize: 12 }}>Original audio · {c.name}</Text></View>
             </View>
           </Pressable>); }} />
+      <OfflinePill style={{ position: 'absolute', top: ins.top + 50, left: 20 }} />
     </View>
   );
 }

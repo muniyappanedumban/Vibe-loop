@@ -7,6 +7,11 @@ on:
     branches: [develop]
   workflow_dispatch:      # also allows a manual "Run workflow" button
 
+# Least privilege: the token can only read the repo. Checkout, cache and upload-artifact need nothing more;
+# deploys use the SSH key secret, not the GitHub token.
+permissions:
+  contents: read
+
 
 jobs:
   ci:

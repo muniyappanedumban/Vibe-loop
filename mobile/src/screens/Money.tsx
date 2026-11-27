@@ -8,6 +8,7 @@ import Svg, { Rect } from 'react-native-svg';
 import { C, PRISM, R, S, T, VIVID } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, ScoreRing, Thumb, Avatar, Section, Row, Field, Toggle, NotReady, useToast, IconBtn, Segmented } from '../components/UI';
 import { ProfileHero } from '../components/ProfileHero';
+import { GetStartedCard } from './GetStarted';
 import { Icon } from '../components/Icon';
 import { useStore, balanceOf, PLATFORM_FEE } from '../store/useStore';
 import { loopScore } from '../lib/score';
@@ -68,6 +69,7 @@ export function Profile({ navigation }: any) {
           {reelOn && online() ? <IconBtn name="spark" label="LifeReel" onPress={() => navigation.navigate('LifeReel')} /> : null}
           <Btn small title="New Drop" icon="plus" style={{ flex: 1 }} onPress={() => navigation.navigate('NewPost')} />
         </View>
+        <GetStartedCard navigation={navigation} />
         {hl.length ? <Section title="Highlights" action="Manage" onAction={() => navigation.navigate('Highlights')}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>{hl.map(h => (
             <Pressable key={h.id} style={{ alignItems: 'center', width: 72 }} onPress={() => navigation.navigate('Highlights')} accessibilityRole="button" accessibilityLabel={`Highlight ${h.title}`}>
