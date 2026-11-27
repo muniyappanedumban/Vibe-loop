@@ -17,6 +17,8 @@ Owner: vibeloop1. Started 27 November 2026. Add a row whenever the owner sends a
 | 8 | Master continuation directive (30 sections) | 27 Nov, vibeloop1 | `.coord/OWNER_DIRECTIVE_MASTER_CONTINUATION.md` (summary) | This register and the files in §3 | Process rules |
 | 9 | Earlier commands in the vibeloop1 conversation: Enterprise Master Command, Admin Control Master Command, Final Enterprise Completeness Command, India-first transformation with 3 screenshots, bucket list, modern single-word names | 25–27 Nov | vibeloop1 transcript; results in `docs/ENTERPRISE_COMPLETENESS_AUDIT.md`, `docs/NAMING_LEXICON.md`, register `INDIA-*`, `ENT-*` | Register | Traced |
 | 10 | Blueprint and v6 plan for the sessions | 25–26 Nov | `.coord/BLUEPRINT.md`, `.coord/MASTER_v6.md` | Queue | Done or in the queue |
+| 11 | Master Remaining Development and Enterprise Acceptance (10/10) | 27 Nov, vibeloop1 | `.coord/OWNER_SPEC_REMAINING_DEV_10OF10.md` (summary) | Queue #193–#196, register | Traced |
+| 12 | All Missing Remaining Enterprise Development (baseline 27 Nov 22:30 IST) | 27 Nov, dendo-01 | dendo-01 conversation | Restates the 17 decisions in [HUSH_GLOW_V2_GAP.md](HUSH_GLOW_V2_GAP.md) and the existing queue; no new task ids (dendo-01's check) | Traced |
 
 ## Product documents in the repository
 
