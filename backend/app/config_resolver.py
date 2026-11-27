@@ -162,6 +162,12 @@ def resolve_with(ls: dict, country: str, zone: str, slab: str, lang: str, ver: i
     if langs: cfg["languages"] = {**cfg["languages"], "available": langs.get("available", cfg["languages"]["available"]), "default": langs.get("default", "en")}
     strings = cfg["languages"].setdefault("strings", {})
     lang_strings = ((ls.get(f"lang:{lang}") or {}).get("languages") or {}).get("strings") or {}
+    from . import i18n_packs as _packs  # code-shipped packs are the floor; the DB lang layer (admin) wins
+    for k, v in _packs.pack(lang)["strings"].items():
+        if k not in lang_strings: strings[k] = v
+    if "meta" not in cfg["languages"]:  # vibeloop3's ADMIN-1 may set it; otherwise computed from packs + this lang's DB strings
+        cfg["languages"]["meta"] = {c: _packs.meta_for(c, lang_strings if c == lang else ((ls.get(f"lang:{c}") or {}).get("languages") or {}).get("strings"))
+                                    for c in cfg["languages"].get("available", [])}
     for m, name in (cfg.get("moduleNames") or {}).items():  # admin-renamed modules, unless the lang layer overrides
         for k in (f"module.{m}", f"module.{m.capitalize()}"):
             if k not in lang_strings and f"module.{m}" not in lang_strings: strings[k] = name

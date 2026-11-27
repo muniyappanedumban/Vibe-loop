@@ -1,0 +1,21 @@
+{
+ "meta": {
+  "source": "machine",
+  "reviewed": false,
+  "updatedAt": "2026-11-27",
+  "by": "vibeloop2",
+  "notes": "Tab names only (transliterated). Bodo action words need a native translator — they fall back to English until then."
+ },
+ "strings": {
+  "nav.Home": "हब",
+  "nav.Explore": "ड्रिफ्ट",
+  "nav.Create": "मेक",
+  "nav.Motion": "फ्लिक्स",
+  "nav.Profile": "आं",
+  "nav.Chats": "हश",
+  "nav.Friends": "स्क्वाड",
+  "nav.Vibes": "मूड्स",
+  "nav.Towns": "हुड्स",
+  "nav.ChatMe": "आं"
+ }
+}
