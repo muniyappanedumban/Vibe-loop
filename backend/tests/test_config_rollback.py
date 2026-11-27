@@ -3,6 +3,7 @@
 def flags(c, h, key="base"): return c.get("/admin/config/layers", headers=h).json()["layers"].get(key)
 
 def test_history_and_rollback(client, admin, riya):
+    original = flags(client, admin)
     client.put("/admin/config/base", headers=admin, json={"features": {"polls": False}})
     v_off = client.get("/admin/config/base/history", headers=admin).json()[0]["version"]
     client.put("/admin/config/base", headers=admin, json={"features": {"polls": True, "sendLater": False}})
@@ -19,11 +20,13 @@ def test_history_and_rollback(client, admin, riya):
     assert client.post("/admin/config/base/rollback/999999", headers=admin).status_code == 404
     assert client.post(f"/admin/config/base/rollback/{v_off}", headers=riya).status_code == 403
     assert client.get("/admin/config/base/history", headers=riya).status_code == 403
+    client.put("/admin/config/base", headers=admin, json=original or {})        # leave base as we found it
 
 def test_restore_deleted_layer(client, admin):
-    client.put("/admin/config/country:FR", headers=admin, json={"modules": {"chat": False}})
-    client.delete("/admin/config/country:FR", headers=admin)
-    assert flags(client, admin, "country:FR") is None
-    v = client.get("/admin/config/country:FR/history", headers=admin).json()[0]["version"]
-    client.post(f"/admin/config/country:FR/rollback/{v}", headers=admin)
-    assert flags(client, admin, "country:FR") == {"modules": {"chat": False}}
+    client.put("/admin/config/country:QZ", headers=admin, json={"modules": {"chat": False}})
+    client.delete("/admin/config/country:QZ", headers=admin)
+    assert flags(client, admin, "country:QZ") is None
+    v = client.get("/admin/config/country:QZ/history", headers=admin).json()[0]["version"]
+    client.post(f"/admin/config/country:QZ/rollback/{v}", headers=admin)
+    assert flags(client, admin, "country:QZ") == {"modules": {"chat": False}}
+    client.delete("/admin/config/country:QZ", headers=admin)                    # clean up for other tests
