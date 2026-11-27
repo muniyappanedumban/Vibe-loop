@@ -35,11 +35,19 @@ async function upload(localUri: string, mime = 'image/jpeg', onProgress?: (p: nu
   catch (e: any) { if (e instanceof ApiError && e.status === 0) throw new Error('Network offline'); throw e; }
 }
 
+const LOOKS = [
+  { key: 'slowreveal', name: 'Slow reveal', lens: 'cinematic', speed: 0.5, maxSec: 10, hint: 'half speed, first 10 s, teal-orange grade' },
+  { key: 'quickcut', name: 'Quick cut', lens: 'none', speed: 1.5, maxSec: 15, hint: '1.5× speed, 15 s hook' },
+  { key: 'goldenhour', name: 'Golden hour', lens: 'warm', speed: 1, maxSec: 0, hint: 'warm sunset grade' },
+  { key: 'nightdrive', name: 'Night drive', lens: 'midnight', speed: 1, maxSec: 0, hint: 'deep night grade' },
+  { key: 'oldreel', name: 'Old reel', lens: 'vintage', speed: 1, maxSec: 0, hint: 'faded film grade' },
+  { key: 'festreel', name: 'Festival reel', lens: 'festival', speed: 1.5, maxSec: 15, hint: 'festive glow, 1.5×, 15 s' },
+];
 export function NewPost({ navigation, route }: any) {
   const soundPick = useSoundPick(st => st.pick); const soundsOn = useFeature('sounds'); const [shopTags, setShopTags] = useState<string[]>([]);
   const so = useSocial(); const isOnline = online();
   const [mode, setMode] = useState<'post' | 'thought' | 'story'>(route?.params?.mode ?? 'post');
-  const [text, setText] = useState(''); const [lens, setLens] = useState<string>('none'); const [hue, setHue] = useState(280); const [bg, setBg] = useState(BGS[0]);
+  const [text, setText] = useState(''); const [lens, setLens] = useState<string>('none'); const [look, setLook] = useState<string | null>(null); const [hue, setHue] = useState(280); const [bg, setBg] = useState(BGS[0]);
   const [vEdit, setVEdit] = useState<VideoEdit>({ trimStart: 0, trimEnd: 0, speed: 1, captions: [] }); const [capText, setCapText] = useState(''); const [capAlign, setCapAlign] = useState<Caption['align']>('center'); const [capStyle, setCapStyle] = useState<Caption['style']>('pop'); const [capAt, setCapAt] = useState(0); const [mood, setMood] = useState('Happy');
   const [place, setPlace] = useState(''); const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null); const [locOpen, setLocOpen] = useState(false);
   const [collab, setCollab] = useState(''); const [sound, setSound] = useState<string | null>(null); const [audience, setAudience] = useState<'public' | 'circle' | 'quiet'>('public');
@@ -173,6 +181,15 @@ export function NewPost({ navigation, route }: any) {
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
                 <Btn small title="Auto Cut · 15s hook" icon="scissors" onPress={() => { const d = local.duration || 15; setVEdit(v => ({ ...v, trimStart: 0, trimEnd: Math.min(d, 15), captions: v.captions.length ? v.captions : (text.trim() ? [{ text: text.trim().slice(0, 60), align: 'center', at: 0, style: 'pop' }] : []) })); show('Trimmed to a 15s hook' + (text.trim() ? ' with your caption' : '')); }} />
                 {[0.5, 1, 1.5, 2].map(sp => <Chip key={sp} label={`${sp}×`} active={vEdit.speed === sp} onPress={() => setVEdit(v => ({ ...v, speed: sp }))} />)}
+              </View>
+              {/* Cinema looks (VibeCinema, STUDIO-022): genre templates = original lens + speed + trim in one tap. Single-clip only, so no transitions yet. */}
+              <Text style={[T.tiny, { marginTop: 12, marginBottom: 6 }]}>CINEMA LOOKS</Text>
+              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                {LOOKS.filter(lk => lk.lens === 'none' || lenses.some(l => l.key === lk.lens)).map(lk => <Chip key={lk.key} label={lk.name} active={look === lk.key} onPress={() => {
+                  const d = local.duration || 15; setLook(lk.key); setLens(lk.lens);
+                  setVEdit(v => ({ ...v, speed: lk.speed, trimStart: 0, trimEnd: lk.maxSec ? Math.min(d, lk.maxSec) : d }));
+                  show(`${lk.name}: ${lk.hint}`);
+                }} />)}
               </View>
               <Text style={[T.small, { marginTop: 8 }]}>Trim {vEdit.trimStart.toFixed(1)}s → {(vEdit.trimEnd || local.duration || 0).toFixed(1)}s of {(local.duration ?? 0).toFixed(1)}s</Text>
               <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
