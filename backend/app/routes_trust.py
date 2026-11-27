@@ -606,9 +606,10 @@ def update_incident(iid: str, b: IncidentPatch, a: M.User = Depends(STAFF), db: 
 GC_CODE_TTL = 30 * 60_000
 GC_MAX_TRIES = 5
 GC_DAILY_SENDS = 5
+GC_DAILY_FAILS = 10  # wrong codes per 24 h across all resends (resends reset per-code tries, not this)
 
 GC_NS = "guardian"
-def _gc_row(db: Session, uid: str): return db.get(M.KV, (GC_NS, uid))
+def _gc_row(db: Session, uid: str, lock: bool = False): return db.get(M.KV, (GC_NS, uid), with_for_update=lock or None)
 def _gc(u: M.User, db: Session | None = None) -> dict:
     own = db is None
     db = db or SessionLocal()
@@ -653,7 +654,7 @@ def request_guardian_consent(b: GuardianIn, u: M.User = Depends(current_user), d
     import secrets
     from .config import DEMO_OTP
     if not is_teen(u): raise HTTPException(400, "Guardian consent is only for accounts under 18")
-    g = _gc(u, db); now = M.now_ms()
+    r = _gc_row(db, u.id, lock=True); g = dict(r.value) if r else {}; now = M.now_ms()   # row lock: parallel sends can't dodge the daily cap
     if g.get("status") == "granted": raise HTTPException(400, "Already approved")
     if b.email.lower() == (u.email or "").lower(): raise HTTPException(400, "Use your parent's or guardian's own email")
     sends = [t for t in g.get("sends", []) if t > now - DAY]
@@ -676,11 +677,13 @@ class CodeIn(BaseModel): code: str = Field(pattern=r"^\d{6}$")
 @router.post("/me/guardian-consent/verify")
 def verify_guardian_consent(b: CodeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     import hmac
-    g = _gc(u, db); now = M.now_ms()
+    r = _gc_row(db, u.id, lock=True); g = dict(r.value) if r else {}; now = M.now_ms()   # row lock: parallel guesses are serialised
     if g.get("status") != "requested" or not g.get("codeHash"): raise HTTPException(400, "Ask for a code first")
+    fails = [t for t in g.get("fails", []) if t > now - DAY]
+    if len(fails) >= GC_DAILY_FAILS: raise HTTPException(429, "Too many wrong codes today — try again tomorrow")
     if now > g.get("codeExp", 0) or g.get("tries", 0) >= GC_MAX_TRIES: raise HTTPException(400, "This code expired — send a new one")
     if not hmac.compare_digest(g["codeHash"], _gc_hash(u.id, b.code)):
-        g["tries"] = g.get("tries", 0) + 1; _gc_save(db, u, g); db.commit(); raise HTTPException(400, "Wrong code")
+        g["tries"] = g.get("tries", 0) + 1; g["fails"] = [*fails, now]; _gc_save(db, u, g); db.commit(); raise HTTPException(400, "Wrong code")
     g.update({"status": "granted", "grantedAt": now, "method": "email_code", "codeHash": None, "codeExp": None})
     _gc_save(db, u, g); audit(db, u.handle, "guardian.granted", "email_code"); db.commit()
     return gc_json(db, u)
