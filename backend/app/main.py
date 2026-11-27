@@ -726,3 +726,4 @@ from . import routes_shoptags; app.include_router(routes_shoptags.router)  # sho
 from . import routes_device_login; app.include_router(routes_device_login.router)  # sign in with a code / approval from a signed-in device
 from . import routes_account_mode; app.include_router(routes_account_mode.router)  # HGV2-02 general/professional/organisation + Hush/Glow + work switch
 from . import routes_pro_profile; app.include_router(routes_pro_profile.router)  # HGV2-03 professional profile + verification desk
+from . import routes_org; app.include_router(routes_org.router)  # HGV2-04 organisation workspace on the business account
