@@ -1,0 +1,89 @@
+"""ENT-11 consent and notice records (DPDP Act s.6: consent must be free, specific, informed, and provable; withdrawal as
+easy as giving it). Append-only history: every accept/withdraw is a new row.
+  GET  /legal/versions                    public: current version of each document
+  GET  /me/consents                       my current state per document + which need re-consent (version changed)
+  POST /me/consents                       {document, version, accepted} — version must be the current one
+  GET  /admin/privacy/consents?userId=    privacy perm: a user's full history
+  GET  /admin/privacy/consents/stats      privacy perm: accepted count per document/version
+  PUT  /admin/legal/versions              privacy perm, audited: publish new versions (users are asked again)
+Documents: terms, privacy (required for the service), marketing (optional; campaigns can respect it)."""
+import hashlib
+from fastapi import APIRouter, Depends, HTTPException, Request, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import String, Integer, BigInteger, Boolean, select, func
+from sqlalchemy.orm import Mapped, mapped_column, Session
+from .db import Base, get_db
+from . import models as M
+from .security import audit, current_user_any
+from .perms import perm
+
+router = APIRouter()
+PRIV = perm("privacy")
+DOCS = ("terms", "privacy", "marketing")
+REQUIRED = ("terms", "privacy")
+DEFAULT_VERSIONS = {"terms": "2026-11-01", "privacy": "2026-11-01", "marketing": "2026-11-01"}
+
+
+class ConsentRecord(Base):
+    __tablename__ = "consent_records"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String(40), index=True); document: Mapped[str] = mapped_column(String(16))
+    version: Mapped[str] = mapped_column(String(20)); accepted: Mapped[bool] = mapped_column(Boolean)
+    ip_hash: Mapped[str] = mapped_column(String(16), default=""); user_agent: Mapped[str] = mapped_column(String(120), default="")
+    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms, index=True)
+
+
+def versions(db: Session) -> dict:
+    r = db.get(M.KV, ("legal", "versions")); return {**DEFAULT_VERSIONS, **((r.value if r else None) or {})}
+
+def state(db: Session, uid: str) -> dict:
+    v = versions(db); out = {}
+    for d in DOCS:
+        last = db.scalar(select(ConsentRecord).where(ConsentRecord.user_id == uid, ConsentRecord.document == d).order_by(ConsentRecord.id.desc()).limit(1))
+        cur = bool(last and last.accepted and last.version == v[d])
+        out[d] = {"current": v[d], "acceptedVersion": last.version if last and last.accepted else None, "accepted": cur,
+                  "needsConsent": d in REQUIRED and not cur, "at": last.at if last else None}
+    return out
+
+def history(db: Session, uid: str) -> list[dict]:
+    return [{"document": r.document, "version": r.version, "accepted": r.accepted, "at": r.at}
+            for r in db.scalars(select(ConsentRecord).where(ConsentRecord.user_id == uid).order_by(ConsentRecord.id))]
+
+@router.get("/legal/versions")
+def get_versions(db: Session = Depends(get_db)): return versions(db)
+
+@router.get("/me/consents")
+def my_consents(u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
+    s = state(db, u.id); return {"documents": s, "needsConsent": [d for d, x in s.items() if x["needsConsent"]]}
+
+class ConsentIn(BaseModel):
+    document: str = Field(pattern="^(" + "|".join(DOCS) + ")$"); version: str = Field(min_length=1, max_length=20); accepted: bool
+
+@router.post("/me/consents")
+def give(b: ConsentIn, req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
+    if b.version != versions(db)[b.document]: raise HTTPException(409, "That isn't the current version — reload and read the latest")
+    from .ratelimit import client_ip
+    ip = client_ip(req); iph = hashlib.sha256(f"consent:{ip}".encode()).hexdigest()[:16] if ip else ""
+    db.add(ConsentRecord(user_id=u.id, document=b.document, version=b.version, accepted=b.accepted, ip_hash=iph, user_agent=(req.headers.get("user-agent") or "")[:120]))
+    audit(db, u.handle, "consent.accept" if b.accepted else "consent.withdraw", f"{b.document} {b.version}"); db.commit()
+    return my_consents(u, db)
+
+@router.get("/admin/privacy/consents")
+def admin_user(userId: str = Query(..., max_length=40), a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
+    if not db.get(M.User, userId): raise HTTPException(404, "User not found")
+    return {"userId": userId, "state": state(db, userId), "history": history(db, userId)}
+
+@router.get("/admin/privacy/consents/stats")
+def stats(a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
+    rows = db.execute(select(ConsentRecord.document, ConsentRecord.version, ConsentRecord.accepted, func.count(func.distinct(ConsentRecord.user_id)))
+                      .group_by(ConsentRecord.document, ConsentRecord.version, ConsentRecord.accepted)).all()
+    return {"versions": versions(db), "rows": [{"document": d, "version": v, "accepted": acc, "users": n} for d, v, acc, n in rows]}
+
+@router.put("/admin/legal/versions")
+def put_versions(b: dict, a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
+    v = versions(db)
+    for k, x in b.items():
+        if k not in DOCS: raise HTTPException(400, f"Unknown document: {k}")
+        if not isinstance(x, str) or not 1 <= len(x) <= 20: raise HTTPException(400, f"{k}: version is 1–20 characters")
+        v[k] = x
+    db.merge(M.KV(ns="legal", key="versions", value=v)); audit(db, a.handle, "legal.versions", str(b)); db.commit(); return v
