@@ -26,6 +26,7 @@ from .security import current_user, audit
 from .perms import perm
 
 from . import ad_zones as ZN  # noqa: E402  #177 ZoneLock for paid campaigns
+from . import campaign_reports as CR  # noqa: E402  #179 report extensions
 router = APIRouter()
 router.include_router(ZN.router)
 # mounted here so main.py stays untouched; first, so /business/campaigns/{cid}/creatives wins over /business/campaigns/{cid}/{action}
@@ -223,14 +224,25 @@ def report(db: Session, c: A.Campaign) -> dict:
                         .group_by(A.AdEvent.day, A.AdEvent.kind).order_by(A.AdEvent.day)).all()
     days: dict[str, dict] = {}
     for d, k, n, cost in by_day:
-        x = days.setdefault(d, {"day": d, "impressions": 0, "clicks": 0, "spend": 0}); x["impressions" if k == "impression" else "clicks"] += n; x["spend"] += int(cost)
+        x = days.setdefault(d, {"day": d, "impressions": 0, "clicks": 0, "views": 0, "completions": 0, "spend": 0})
+        f = {"impression": "impressions", "click": "clicks", "view": "views", "complete": "completions"}.get(k)  # views used to be added to clicks
+        if f: x[f] += n
+        x["spend"] += int(cost)
     refunded = int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.campaign_id == c.id, A.AdWalletEntry.kind == "refund")) or 0)
-    return {**cmp_json(c), "reach": reach, "reachNote": "Unique signed-in viewers (deduplicated).", "refunded": refunded, "byDay": list(days.values()),
-            "metricsNote": "Impressions count once per viewer per hour; clicks once per viewer per day. No other conversions are measured."}
+    return {**cmp_json(c), **CR.extended(db, c), "reach": reach, "reachNote": "Unique signed-in viewers (deduplicated).", "refunded": refunded, "byDay": list(days.values()),
+            "metricsNote": "Impressions count once per viewer per hour; clicks, views and completions once per viewer per day. Completions are never charged."}
 
 @router.get("/business/campaigns/{cid}/report")
 def my_report(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _, c = owned_campaign(db, u, cid); return report(db, c)
+
+@router.get("/business/campaigns/{cid}/report.csv")
+def my_report_csv(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _, c = owned_campaign(db, u, cid); return _csv(report(db, c))
+
+def _csv(r: dict):
+    from fastapi.responses import Response
+    return Response(CR.to_csv(r), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="campaign-{r["id"]}.csv"'})
 
 
 # ================= delivery =================
@@ -294,7 +306,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str) -> dict | None:
             "slab": None, "frequency": pol["minSpacing"], "maxPerSession": pol["maxPerSession"], "placement": place}
 
 class EventIn(BaseModel):
-    type: Literal["impression", "click", "view"]
+    type: Literal["impression", "click", "view", "complete"]  # complete = video watched to the end (#179; never charged)
     session: str = Field(default="", max_length=40)
     token: str = Field(default="", max_length=400)  # sealed delivery token from /ads/slot (carries the cleared auction price)
 
@@ -307,19 +319,23 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
     # Security (audit #112-1/3): only an event backed by a sealed delivery token from /ads/slot for this campaign + this user
     # (issued after eligible(): teens, adults-only, country, placement) is counted or charged. No token → nothing.
     tok = AU.unseal(b.token, cid, u.id, cfg["tokenTtlSec"], now) if b.token else None
-    if not tok: return {"counted": False, "reason": "invalid or expired delivery token"}
+    if not tok: CR.record_invalid(db, cid, u.id, "token", now); return {"counted": False, "reason": "invalid or expired delivery token"}
     c = db.get(A.Campaign, cid, with_for_update=True)  # audit #112-2: serialise spend per campaign (no lost update on spent)
-    if not c or c.status != "active": raise HTTPException(404, "Campaign not active")
+    if not c or c.status != "active":
+        if c: CR.record_invalid(db, cid, u.id, "inactive", now)
+        raise HTTPException(404, "Campaign not active")
     db.get(A.Advertiser, c.advertiser_id, with_for_update=True)  # …and the wallet debit per advertiser
     has_imp = lambda: db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == cid, A.AdEvent.user_id == u.id, A.AdEvent.kind == "impression"))  # noqa: E731
     if b.type == "impression":
         if b.session and (db.scalar(select(func.count()).select_from(A.AdEvent).where(A.AdEvent.user_id == u.id, A.AdEvent.session == b.session, A.AdEvent.kind == "impression")) or 0) >= pol["maxPerSession"]:
-            return {"counted": False, "reason": "session cap"}
+            CR.record_invalid(db, cid, u.id, "session_cap", now); return {"counted": False, "reason": "session cap"}
         key = f"i:{cid}:{u.id}:{now // HOUR}"
     else:
-        if not has_imp(): return {"counted": False, "reason": "no impression"}
-        key = f"{b.type[0]}:{cid}:{u.id}:{day(now)}"
-    if db.scalar(select(A.AdEvent.id).where(A.AdEvent.dedupe == key)): db.rollback(); return {"counted": False, "reason": "duplicate"}
+        if not has_imp(): CR.record_invalid(db, cid, u.id, "no_impression", now); return {"counted": False, "reason": "no impression"}
+        if b.type == "complete" and not db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == cid, A.AdEvent.user_id == u.id, A.AdEvent.kind == "view")):
+            CR.record_invalid(db, cid, u.id, "no_view", now); return {"counted": False, "reason": "no view"}
+        key = f"{'o' if b.type == 'complete' else b.type[0]}:{cid}:{u.id}:{day(now)}"
+    if db.scalar(select(A.AdEvent.id).where(A.AdEvent.dedupe == key)): db.rollback(); CR.record_invalid(db, cid, u.id, "duplicate", now); return {"counted": False, "reason": "duplicate"}
     bid = AU.bid_of(db, c)
     billing = tok["t"]
     cost = 0
@@ -430,6 +446,12 @@ def admin_report(cid: str, a: M.User = Depends(MOD), db: Session = Depends(get_d
     c = db.get(A.Campaign, cid)
     if not c: raise HTTPException(404, "Campaign not found")
     return report(db, c)
+
+@router.get("/admin/campaigns/{cid}/report.csv")
+def admin_report_csv(cid: str, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    c = db.get(A.Campaign, cid)
+    if not c: raise HTTPException(404, "Campaign not found")
+    audit(db, a.handle, "campaign.report_export", cid); db.commit(); return _csv(report(db, c))
 
 class ReviewIn(BaseModel):
     action: Literal["approve", "reject", "request_changes", "pause", "resume", "cancel"]
