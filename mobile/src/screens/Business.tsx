@@ -1,0 +1,263 @@
+// #73 VibeLoop Ads Manager (works in the app and the web build). Business sign-up, verification status, ad wallet,
+// campaign wizard (objective → audience → placements → budget & schedule → creative → review), campaign reports with
+// pause/resume/cancel, billing (GST details, spend limit, auto-recharge), invoices and leads. Ads only ever run in Glow.
+// Amounts from the API are paise; the UI shows rupees. Staging is sandbox money: a SANDBOX badge is always visible there.
+import React, { useEffect, useState } from 'react';
+import { View, Text, Pressable, Linking, StyleSheet } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, Segmented, StatStrip, Tag, useToast } from '../components/UI';
+import { Icon } from '../components/Icon';
+import { SkeletonCard, FadeInUp } from '../lib/motion';
+import { MediaTray } from '../components/MediaTray';
+import { useMediaTray } from '../lib/media';
+import { call, online, useSession } from '../lib/api';
+
+const inr = (p?: number | null) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const day = (t?: number) => (t ? new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '—');
+const CATS = ['retail', 'food', 'education', 'entertainment', 'tech', 'services', 'travel', 'beauty', 'fitness', 'local', 'other'];
+const STATUS: Record<string, [string, string]> = { draft: [C.inkSoft, C.track], pending: [C.warn, C.warnSoft], changes: [C.warn, C.warnSoft], approved: [C.money, C.moneySoft], active: [C.money, C.moneySoft],
+  paused: [C.inkSoft, C.track], rejected: [C.danger, C.dangerSoft], cancelled: [C.inkSoft, C.track], completed: [C.violet, C.violetSoft], verified: [C.money, C.moneySoft], suspended: [C.danger, C.dangerSoft] };
+const Pill = ({ s }: { s: string }) => { const [c, bg] = STATUS[s] ?? [C.inkSoft, C.track]; return <Tag label={s.toUpperCase()} color={c} bg={bg} />; };
+/** Staging runs on test-mode payments: always say so next to money. */
+export function SandboxBadge() { const api = useSession(x => x.apiUrl); return /staging|localhost|127\.0\.0\.1/.test(api) ? <Tag label="SANDBOX · TEST MONEY" color={C.warn} bg={C.warnSoft} /> : null; }
+
+function useLoad<T>(path: string | null, deps: any[] = []) {
+  const [d, setD] = useState<T | null>(null); const [err, setErr] = useState<{ msg: string; status?: number } | null>(null); const [n, setN] = useState(0);
+  useEffect(() => { if (!path || !online()) return; setErr(null); call<T>('GET', path).then(setD).catch(e => setErr({ msg: e.message, status: e.status })); }, [path, n, ...deps]);
+  return { d, err, reload: () => setN(x => x + 1), setD };
+}
+
+// ---------------- home / sign-up ----------------
+export function Business({ navigation }: any) {
+  const acc = useLoad<any>('/business/account'); const list = useLoad<any>(acc.d ? '/business/campaigns' : null, [acc.d?.id]); const { toast, show } = useToast();
+  const [f, setF] = useState<any>({ businessName: '', email: '', category: 'local', phone: '', website: '', taxId: '' }); const [busy, setBusy] = useState(false);
+  const [topup, setTopup] = useState('500');
+  const create = async () => { setBusy(true); try { await call('POST', '/business/account', f); show('Business created — we’ll verify it shortly'); acc.reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const addFunds = async () => { const amt = Math.round(Number(topup) * 100); if (!amt) return; setBusy(true);
+    try { const r = await call<any>('POST', '/business/wallet/topup', { amount: amt }); if (r.payUrl) Linking.openURL(r.payUrl).catch(() => {}); show(r.testMode ? 'Test payment opened — the wallet updates when it’s paid' : 'Payment opened'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  if (!online()) return <Screen><Header title="Ads Manager" /><Card><Text style={T.small}>Sign in to manage ads.</Text></Card></Screen>;
+  if (acc.err?.status === 403) return <Screen><Header title="Ads Manager" /><Card><Text style={T.small}>Ads Manager is switched off right now.</Text></Card></Screen>;
+  if (acc.err?.status === 404) return (
+    <View style={{ flex: 1 }}><Screen>
+      <Header title="Ads Manager" sub="Promote your business on Glow" />
+      <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
+      <Card><Text style={T.h3}>Create your business account</Text><Text style={[T.small, { marginTop: 4 }]}>We verify every advertiser before ads run. Ads appear only in Glow — never in Hush chats, calls or Moods.</Text></Card>
+      <Field label="Business name" value={f.businessName} onChangeText={v => setF({ ...f, businessName: v })} maxLength={120} />
+      <Field label="Business email" value={f.email} onChangeText={v => setF({ ...f, email: v.trim() })} autoCapitalize="none" keyboardType="email-address" />
+      <Field label="Phone (optional)" value={f.phone} onChangeText={v => setF({ ...f, phone: v })} keyboardType="phone-pad" />
+      <Field label="Website (optional)" value={f.website} onChangeText={v => setF({ ...f, website: v.trim() })} autoCapitalize="none" />
+      <Field label="GSTIN / tax id (optional)" value={f.taxId} onChangeText={v => setF({ ...f, taxId: v.toUpperCase() })} autoCapitalize="characters" maxLength={40} />
+      <Text style={[T.tiny, { marginBottom: 8 }]}>CATEGORY</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{CATS.map(c => <Chip key={c} label={c} active={f.category === c} onPress={() => setF({ ...f, category: c })} />)}</View>
+      <Btn title={busy ? 'Creating…' : 'Create business'} icon="check" disabled={busy || f.businessName.trim().length < 2 || !f.email.includes('@')} onPress={create} />
+    </Screen>{toast}</View>);
+  const a = acc.d; const cs: any[] = list.d?.campaigns ?? list.d ?? [];
+  return (
+    <View style={{ flex: 1 }}><Screen>
+      <Header title="Ads Manager" sub={a?.businessName ?? 'Your business'} />
+      <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
+      {acc.err ? <Card><Text style={T.small}>{acc.err.msg}</Text></Card> : !a ? <SkeletonCard media={false} /> : (<>
+        <Card>
+          <Row icon="shop" title={a.businessName} sub={a.status === 'verified' ? 'Verified advertiser' : a.status === 'pending' ? 'Verification in progress — you can draft campaigns now' : (a.reviewNote || 'Contact support')} right={<Pill s={a.status} />} />
+        </Card>
+        <StatStrip style={{ marginTop: S.md }} items={[{ label: 'Ad wallet', value: inr(a.wallet), money: true }, { label: 'Campaigns', value: String(cs.length) }, { label: 'Live', value: String(cs.filter(c => c.status === 'active').length) }]} />
+        <Card style={{ marginTop: S.md }}>
+          <Text style={T.h3}>Add funds</Text>
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', marginTop: 8 }}>
+            <View style={{ flex: 1 }}><Field label={`Amount (min ${inr(a.policy?.minTopup)})`} value={topup} onChangeText={v => setTopup(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" /></View>
+            <Btn small title={busy ? '…' : 'Pay'} icon="cash" disabled={busy || a.status !== 'verified'} onPress={addFunds} style={{ marginBottom: 12 }} />
+          </View>
+          {a.status !== 'verified' ? <Text style={T.small}>Funds can be added once your business is verified.</Text> : null}
+        </Card>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md }}>
+          <Btn title="New campaign" icon="plus" style={{ flex: 1 }} onPress={() => navigation.navigate('BusinessCampaignNew')} />
+        </View>
+        <Card style={{ marginTop: S.md }}>
+          <Row icon="cash" title="Billing & invoices" sub="GST details, spend limit, auto-recharge, tax invoices" onPress={() => navigation.navigate('BusinessBilling')} />
+          <Row icon="users" title="Leads" sub="People who filled your lead forms" onPress={() => navigation.navigate('BusinessLeads')} />
+        </Card>
+        <Text style={[T.tiny, { marginTop: S.lg, marginBottom: 8 }]}>CAMPAIGNS</Text>
+        {cs.length ? cs.map((c, i) => (
+          <FadeInUp key={c.id} index={i}><Card style={{ marginBottom: 10 }} onPress={() => navigation.navigate('BusinessCampaign', { id: c.id })}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={[T.h3, { flex: 1 }]} numberOfLines={1}>{c.name}</Text><Pill s={c.status} /></View>
+            <Text style={[T.small, { marginTop: 4 }]}>{c.objective} · {(c.placements ?? []).join(', ')} · {day(c.startAt)} – {day(c.endAt)}</Text>
+            <View style={st.bar}><View style={[st.fill, { width: `${Math.min(100, (100 * (c.spent ?? 0)) / Math.max(1, c.budget))}%` }]} /></View>
+            <Text style={T.small}>{inr(c.spent)} of {inr(c.budget)} · {(c.impressions ?? 0).toLocaleString('en-IN')} impressions · {c.clicks ?? 0} clicks{c.ctr != null ? ` · CTR ${(c.ctr * 100).toFixed(2)}%` : ''}</Text>
+          </Card></FadeInUp>)) : <Card><Text style={T.small}>No campaigns yet. Create one — it starts as a draft until you submit it for review.</Text></Card>}
+      </>)}
+    </Screen>{toast}</View>
+  );
+}
+
+// ---------------- campaign wizard ----------------
+const OBJECTIVES: [string, string, string][] = [['reach', 'Reach', 'Show it to as many people as possible'], ['engagement', 'Engagement', 'Reactions, comments and shares'], ['profile_visits', 'Profile visits', 'Send people to your profile'], ['clicks', 'Website clicks', 'Send people to your link']];
+const PLACES: [string, string][] = [['feed', 'Glow feed'], ['explore', 'Explore'], ['flicks', 'Between Flicks'], ['blinks', 'Between Blinks']];
+const INTERESTS = ['Food', 'Travel', 'Comedy', 'Music', 'Art', 'Finance', 'Tech', 'Sports', 'Fitness', 'Fashion', 'Gaming', 'Movies', 'Books', 'Education', 'Nature', 'Life'];
+export function BusinessCampaignNew({ navigation }: any) {
+  const { toast, show } = useToast(); const [step, setStep] = useState(0); const [busy, setBusy] = useState(false);
+  const [name, setName] = useState(''); const [objective, setObjective] = useState('reach');
+  const [kind, setKind] = useState<'sponsored_post' | 'profile_promotion'>('sponsored_post'); const [postId, setPostId] = useState<string | null>(null);
+  const acct = useLoad<any>('/business/account'); const mine = useLoad<any>('/users/me/posts');
+  const allowed: string[] = acct.d?.policy?.placements ?? ['feed', 'explore']; const minBudget = (acct.d?.policy?.minBudget ?? 50000) / 100;
+  const [interests, setInterests] = useState<string[]>([]); const [adultsOnly, setAdultsOnly] = useState(false);
+  const [places, setPlaces] = useState<string[]>(['feed']); const [budget, setBudget] = useState('500'); const [daily, setDaily] = useState(''); const [days, setDays] = useState(7);
+  const [title, setTitle] = useState(''); const [body, setBody] = useState(''); const [cta, setCta] = useState('Learn more'); const [url, setUrl] = useState(''); const tray = useMediaTray(1);
+  const STEPS = ['Objective', 'Audience', 'Placements', 'Budget', 'Creative', 'Review'];
+  const ok = [name.trim().length >= 2 && (kind === 'profile_promotion' || !!postId), true, places.length > 0, Number(budget) >= minBudget && (!daily || (Number(daily) >= 100 && Number(daily) <= Number(budget))), title.trim().length > 0 && (!url || /^https:\/\//.test(url)), true][step];
+  const create = async (submit: boolean) => {
+    setBusy(true);
+    try {
+      let mediaUrl: string | undefined; if (tray.items.length) mediaUrl = (await tray.uploadAll())[0];
+      const now = Date.now(); const start = now + 5 * 60_000;
+      const c = await call<any>('POST', '/business/campaigns', { name: name.trim(), objective, type: kind, ...(kind === 'sponsored_post' ? { postId } : {}), pricing: 'cpm', budget: Math.round(Number(budget) * 100), dailyCap: daily ? Math.round(Number(daily) * 100) : null,
+        startAt: start, endAt: start + days * 86_400_000, placements: places, targeting: { interests, adultsOnly }, creative: { title: title.trim(), body: body.trim(), cta: cta.trim() || 'Learn more', ...(url ? { url } : {}), ...(mediaUrl ? { mediaUrl } : {}) } });
+      if (submit) { try { await call('POST', `/business/campaigns/${c.id}/submit`); show('Submitted for review'); } catch (e: any) { show(`Saved as draft — ${e.message}`, 'err'); } }
+      else show('Saved as a draft');
+      setTimeout(() => navigation.replace('BusinessCampaign', { id: c.id }), 700);
+    } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+  };
+  const toggle = (l: string[], set: (v: string[]) => void, v: string) => set(l.includes(v) ? l.filter(x => x !== v) : [...l, v]);
+  return (
+    <View style={{ flex: 1 }}><Screen>
+      <Header title="New campaign" sub={`Step ${step + 1} of ${STEPS.length} · ${STEPS[step]}`} />
+      <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
+      <View style={{ flexDirection: 'row', gap: 4, marginBottom: S.md }}>{STEPS.map((_, k) => <View key={k} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: k <= step ? C.violet : C.line }} />)}</View>
+      {step === 0 ? (<>
+        <Field label="Campaign name" value={name} onChangeText={setName} maxLength={120} placeholder="Diwali sale · Coimbatore" />
+        {/* 'Promote my profile' returns once the server accepts type=profile_promotion (campaigns.type is VARCHAR(16) today) */}
+        {kind === 'sponsored_post' ? (<>
+          <Text style={[T.tiny, { marginBottom: 8 }]}>PICK THE DROP TO BOOST</Text>
+          {(mine.d?.items ?? []).filter((p: any) => !p.hidden).slice(0, 12).map((p: any) => <Card key={p.id} style={{ marginBottom: 6, borderColor: postId === p.id ? C.violet : C.line }} onPress={() => setPostId(p.id)}><Row icon={postId === p.id ? 'check' : 'image'} title={(p.text || 'Photo Drop').slice(0, 60)} sub={`${p.views ?? 0} views`} /></Card>)}
+          {mine.d && !(mine.d.items ?? []).length ? <Text style={T.small}>Post a Drop first — you can only boost your own Drops.</Text> : null}
+          <Text style={[T.tiny, { marginTop: 12, marginBottom: 8 }]}>GOAL</Text>
+        </>) : null}
+        {OBJECTIVES.map(([k, t, d]) => <Card key={k} style={{ marginBottom: 8, borderColor: objective === k ? C.violet : C.line }} onPress={() => setObjective(k)}><Row icon={objective === k ? 'check' : 'bolt'} title={t} sub={d} /></Card>)}
+      </>) : step === 1 ? (<>
+        <Text style={T.small}>Targeting is privacy-safe: only the interests people chose and an adults-only switch. Never messages, Moods, health or location history.</Text>
+        <Text style={[T.tiny, { marginTop: 12, marginBottom: 8 }]}>INTERESTS (OPTIONAL, UP TO 10)</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{INTERESTS.map(i => <Chip key={i} label={i} active={interests.includes(i)} onPress={() => interests.length < 10 || interests.includes(i) ? toggle(interests, setInterests, i) : null} />)}</View>
+        <Card style={{ marginTop: S.md }}><Row icon="shield" title="Adults only (18+)" sub="Required for restricted categories" right={<Toggle value={adultsOnly} onChange={setAdultsOnly} label="Adults only" />} /></Card>
+      </>) : step === 2 ? (<>
+        {PLACES.map(([k, t]) => allowed.includes(k)
+          ? <Card key={k} style={{ marginBottom: 8, borderColor: places.includes(k) ? C.violet : C.line }} onPress={() => toggle(places, setPlaces, k)}><Row icon={places.includes(k) ? 'check' : 'image'} title={t} /></Card>
+          : <Card key={k} style={{ marginBottom: 8, opacity: 0.5 }}><Row icon="lock" title={t} sub="Not open to advertisers yet" /></Card>)}
+        <Text style={T.small}>Hush (chats, calls, Moods, Hoods) never shows ads.</Text>
+      </>) : step === 3 ? (<>
+        <Field label={`Total budget (₹, minimum ₹${minBudget.toLocaleString('en-IN')})`} value={budget} onChangeText={v => setBudget(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
+        <Field label="Daily cap (₹, optional)" value={daily} onChangeText={v => setDaily(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
+        <Text style={[T.tiny, { marginBottom: 8 }]}>RUN FOR</Text>
+        <Segmented options={[{ key: '3', label: '3 days' }, { key: '7', label: '7 days' }, { key: '14', label: '14 days' }, { key: '30', label: '30 days' }]} value={String(days) as any} onChange={(v: any) => setDays(Number(v))} />
+        <Text style={[T.small, { marginTop: 8 }]}>Starts after approval · billed per 1,000 impressions from your ad wallet.</Text>
+      </>) : step === 4 ? (<>
+        <Field label="Headline" value={title} onChangeText={setTitle} maxLength={80} />
+        <Field label="Text" value={body} onChangeText={setBody} maxLength={200} multiline />
+        <Field label="Button" value={cta} onChangeText={setCta} maxLength={30} />
+        <Field label="Link (https://, optional)" value={url} onChangeText={v => setUrl(v.trim())} autoCapitalize="none" />
+        <Text style={[T.tiny, { marginBottom: 8 }]}>IMAGE OR VIDEO (OPTIONAL)</Text>
+        <MediaTray tray={tray} onError={m => show(m, 'err')} editable={false} />
+      </>) : (
+        <Card>
+          <Row icon="bolt" title={name} sub={`${kind === 'sponsored_post' ? 'Boost a Drop' : 'Promote my profile'} · ${OBJECTIVES.find(o => o[0] === objective)?.[1]}`} />
+          <Row icon="users" title="Audience" sub={`${interests.length ? interests.join(', ') : 'Everyone in Glow'}${adultsOnly ? ' · 18+' : ''}`} />
+          <Row icon="image" title="Placements" sub={places.map(p => PLACES.find(x => x[0] === p)?.[1]).join(', ')} />
+          <Row icon="cash" title={`₹${Number(budget).toLocaleString('en-IN')} over ${days} days`} sub={daily ? `Up to ₹${daily} a day` : 'No daily cap'} />
+          <Row icon="text" title={title} sub={body || '—'} />
+        </Card>)}
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: S.lg }}>
+        {step > 0 ? <Btn kind="ghost" title="Back" style={{ flex: 1 }} onPress={() => setStep(step - 1)} /> : null}
+        {step < STEPS.length - 1 ? <Btn title="Next" style={{ flex: 1 }} disabled={!ok} onPress={() => setStep(step + 1)} />
+          : <><Btn kind="ghost" title="Save draft" style={{ flex: 1 }} disabled={busy} onPress={() => create(false)} /><Btn title={busy ? '…' : 'Submit'} style={{ flex: 1 }} disabled={busy} onPress={() => create(true)} /></>}
+      </View>
+    </Screen>{toast}</View>
+  );
+}
+
+// ---------------- campaign detail / report ----------------
+export function BusinessCampaign({ route }: any) {
+  const id = route?.params?.id; const r = useLoad<any>(`/business/campaigns/${id}/report`); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
+  const act = async (a: 'submit' | 'pause' | 'resume' | 'cancel') => { setBusy(true); try { await call('POST', `/business/campaigns/${id}/${a}`); show(a === 'submit' ? 'Submitted for review' : a === 'pause' ? 'Paused' : a === 'resume' ? 'Resumed' : 'Cancelled'); r.reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const c = r.d; const max = Math.max(1, ...((c?.byDay ?? []).map((d: any) => d.impressions)));
+  return (
+    <View style={{ flex: 1 }}><Screen>
+      <Header title={c?.name ?? 'Campaign'} sub={c ? `${c.objective} · ${day(c.startAt)} – ${day(c.endAt)}` : ''} right={c ? <Pill s={c.status} /> : undefined} />
+      {r.err ? <Card><Text style={T.small}>{r.err.msg}</Text></Card> : !c ? <SkeletonCard media={false} /> : (<>
+        {c.reviewNote ? <Card style={{ marginBottom: S.md }}><Row icon="flag" title="Review note" sub={c.reviewNote} /></Card> : null}
+        <StatStrip items={[{ label: 'Spent', value: inr(c.spent), money: true }, { label: 'Impressions', value: String(c.impressions ?? 0) }, { label: 'Clicks', value: String(c.clicks ?? 0) }]} />
+        <StatStrip style={{ marginTop: 8 }} items={[{ label: 'Reach', value: String(c.reach ?? 0) }, { label: 'CTR', value: c.ctr != null ? `${(c.ctr * 100).toFixed(2)}%` : '—' }, { label: 'Left', value: inr(c.remaining), money: true }]} />
+        <Card style={{ marginTop: S.md }}>
+          <Text style={T.h3}>By day</Text>
+          {c.byDay?.length ? <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 110, marginTop: 10 }}>{c.byDay.slice(-14).map((d: any) => (
+            <View key={d.day} style={{ flex: 1, alignItems: 'center' }}><View style={{ width: '100%', maxWidth: 22, height: 6 + (90 * d.impressions) / max, borderRadius: 6, backgroundColor: C.violet }} /><Text style={{ fontSize: 9, color: C.inkSoft }}>{String(d.day).slice(-2)}</Text></View>))}</View>
+            : <Text style={T.small}>No delivery yet.</Text>}
+          <Text style={[T.small, { marginTop: 8 }]}>{c.metricsNote}</Text>
+        </Card>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
+          {['draft', 'changes', 'rejected'].includes(c.status) ? <Btn small title="Submit for review" icon="send" disabled={busy} onPress={() => act('submit')} /> : null}
+          {['approved', 'active'].includes(c.status) ? <Btn small kind="ghost" title="Pause" icon="pause" disabled={busy} onPress={() => act('pause')} /> : null}
+          {c.status === 'paused' ? <Btn small title="Resume" icon="play" disabled={busy} onPress={() => act('resume')} /> : null}
+          {!['cancelled', 'completed'].includes(c.status) ? <Btn small kind="danger" title="Cancel" icon="close" disabled={busy} onPress={() => act('cancel')} /> : null}
+        </View>
+        <Text style={[T.small, { marginTop: 12 }]}>Unspent budget stays in your ad wallet.</Text>
+      </>)}
+    </Screen>{toast}</View>
+  );
+}
+
+// ---------------- billing & invoices ----------------
+export function BusinessBilling() {
+  const b = useLoad<any>('/business/billing'); const inv = useLoad<any>('/business/invoices'); const { toast, show } = useToast(); const [f, setF] = useState<any>(null); const [busy, setBusy] = useState(false);
+  useEffect(() => { if (b.d && !f) setF({ gstin: b.d.gstin ?? '', stateCode: b.d.stateCode ?? '', spendLimitMonth: b.d.spendLimitMonth != null ? String(b.d.spendLimitMonth / 100) : '', rechargeOn: !!b.d.recharge?.on, rechargeBelow: String((b.d.recharge?.below ?? 0) / 100), rechargeAmount: String((b.d.recharge?.amount ?? 0) / 100) }); }, [b.d]);
+  const save = async () => { setBusy(true); try { await call('PUT', '/business/billing', { gstin: f.gstin.trim(), stateCode: f.stateCode.trim(), spendLimitMonth: f.spendLimitMonth ? Math.round(Number(f.spendLimitMonth) * 100) : null, rechargeOn: f.rechargeOn, rechargeBelow: Math.round(Number(f.rechargeBelow || 0) * 100), rechargeAmount: Math.round(Number(f.rechargeAmount || 0) * 100) }); show('Billing saved'); b.reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const [open, setOpen] = useState<any>(null);
+  const view = (id: string) => call<any>('GET', `/business/invoices/${id}`).then(setOpen).catch(e => show(e.message, 'err'));
+  return (
+    <View style={{ flex: 1 }}><Screen>
+      <Header title="Billing & invoices" />
+      <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
+      {b.err ? <Card><Text style={T.small}>{b.err.status === 404 ? 'Billing settings arrive with the next server update.' : b.err.msg}</Text></Card> : !b.d || !f ? <SkeletonCard media={false} /> : (<>
+        <StatStrip items={[{ label: 'Wallet', value: inr(b.d.wallet), money: true }, { label: 'Spendable', value: inr(b.d.spendable), money: true }, { label: 'This month', value: inr(b.d.spentThisMonth) }]} />
+        {b.d.creditLimit ? <Card style={{ marginTop: S.md }}><Row icon="cash" title={`Credit line ${inr(b.d.creditLimit)}`} sub={`Invoices due in ${b.d.creditTermsDays} days`} /></Card> : null}
+        <Card style={{ marginTop: S.md }}>
+          <Text style={T.h3}>Tax details</Text>
+          <Field label="GSTIN (for a tax invoice)" value={f.gstin} onChangeText={v => setF({ ...f, gstin: v.toUpperCase() })} autoCapitalize="characters" maxLength={15} />
+          <Field label="State code (2 digits)" value={f.stateCode} onChangeText={v => setF({ ...f, stateCode: v.replace(/\D/g, '').slice(0, 2) })} keyboardType="number-pad" />
+          <Text style={[T.h3, { marginTop: 8 }]}>Spend controls</Text>
+          <Field label="Monthly spend limit (₹, blank = none)" value={f.spendLimitMonth} onChangeText={v => setF({ ...f, spendLimitMonth: v.replace(/[^0-9]/g, '') })} keyboardType="number-pad" />
+          <Row icon="undo" title="Auto-recharge" sub="Top up automatically when the wallet runs low" right={<Toggle value={f.rechargeOn} onChange={v => setF({ ...f, rechargeOn: v })} label="Auto-recharge" />} />
+          {f.rechargeOn ? <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field label="When below (₹)" value={f.rechargeBelow} onChangeText={v => setF({ ...f, rechargeBelow: v.replace(/[^0-9]/g, '') })} keyboardType="number-pad" /></View><View style={{ flex: 1 }}><Field label="Add (₹)" value={f.rechargeAmount} onChangeText={v => setF({ ...f, rechargeAmount: v.replace(/[^0-9]/g, '') })} keyboardType="number-pad" /></View></View> : null}
+          <Btn title={busy ? 'Saving…' : 'Save billing'} disabled={busy} onPress={save} />
+        </Card>
+      </>)}
+      <Text style={[T.tiny, { marginTop: S.lg, marginBottom: 8 }]}>INVOICES</Text>
+      <Card>
+        {(inv.d?.invoices ?? []).map((i: any) => <Row key={i.id} icon="book" title={`${i.number} · ${i.month ?? i.fy}`} sub={`${inr(i.gross)}${i.tax ? ` incl. GST ${inr(i.tax)}` : ''}${i.taxInvoice ? ' · tax invoice' : ''}`} onPress={() => view(i.id)} />)}
+        {inv.d && !(inv.d.invoices ?? []).length ? <Text style={T.small}>No invoices yet — they’re issued monthly for what you spent.</Text> : null}
+        {inv.err ? <Text style={T.small}>{inv.err.status === 404 ? 'Invoices arrive with the next server update.' : inv.err.msg}</Text> : null}
+      </Card>
+      {open ? <Card style={{ marginTop: S.md }}>
+        <Text style={T.h3}>{open.number}</Text>
+        <Text style={T.small}>{open.seller?.legalName}{open.seller?.gstin ? ` · GSTIN ${open.seller.gstin}` : ''}</Text>
+        <Text style={[T.small, { marginTop: 6 }]}>Billed to {open.buyer?.name}{open.buyer?.gstin ? ` · GSTIN ${open.buyer.gstin}` : ''} · SAC {open.sac}</Text>
+        <StatStrip style={{ marginTop: 8 }} items={[{ label: 'Taxable', value: inr(open.taxable) }, { label: open.igst ? 'IGST' : 'CGST + SGST', value: inr(open.igst || open.cgst + open.sgst) }, { label: 'Total', value: inr(open.gross), money: true }]} />
+        <Btn small kind="ghost" title="Close" style={{ marginTop: 8 }} onPress={() => setOpen(null)} />
+      </Card> : null}
+    </Screen>{toast}</View>
+  );
+}
+
+// ---------------- leads ----------------
+export function BusinessLeads() {
+  const l = useLoad<any>('/business/leads');
+  return (
+    <Screen>
+      <Header title="Leads" sub={l.d ? `Kept for ${l.d.retentionDays} days, then deleted` : ''} />
+      {l.err ? <Card><Text style={T.small}>{l.err.msg}</Text></Card> : !l.d ? <SkeletonCard media={false} /> : !l.d.leads.length ? <Card><Text style={T.small}>No leads yet. Add a lead form to a creative to collect them.</Text></Card> :
+        l.d.leads.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={T.small}>{day(x.at)} · campaign {x.campaignId}</Text>{Object.entries(x.fields ?? {}).map(([k, v]) => <Text key={k} style={T.body}><Text style={{ fontWeight: '700' }}>{k}: </Text>{String(v)}</Text>)}</Card>)}
+      <Text style={[T.small, { marginTop: S.md }]}>Lead details are stored encrypted. Every time you open this list it’s recorded.</Text>
+    </Screen>
+  );
+}
+
+const st = StyleSheet.create({
+  bar: { height: 6, borderRadius: 3, backgroundColor: C.track, marginVertical: 8, overflow: 'hidden' }, fill: { height: 6, backgroundColor: C.violet },
+});
