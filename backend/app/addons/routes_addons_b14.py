@@ -199,7 +199,8 @@ F_GR = "addons.hush.groupRoles"
 class RoleIn(BaseModel): label: str = Field(min_length=1, max_length=24, pattern=r"^[\w][\w &'.\-]*$")
 
 def group_admin(c: M.Conv) -> str | None:
-    return c.created_by if c.created_by in c.members else (c.members[0] if c.members else None)
+    from ..routes_groups import settings  # HGV2-08: one owner for the group (handed over on leave/transfer)
+    return settings(c)["owner"]
 
 def group_conv(db: Session, cid: str, u: M.User) -> M.Conv:
     c = conv_for(db, cid, u)

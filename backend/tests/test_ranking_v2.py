@@ -22,15 +22,17 @@ def test_seen_skips_search_signals(client):
     a = post("u4"); b = post("u5", "masala dosa recipe", "Food")
     view(a)
     c = ctx(); assert a in c["seen"]
-    f = RK.features(SessionLocal().get(M.Post, a), c, {}, {}, M.now_ms(), RK.get_config(SessionLocal()))
+    with SessionLocal() as db: f = RK.features(db.get(M.Post, a), c, {}, {}, M.now_ms(), RK.get_config(db))
     assert f["seen"] is True
-    s1 = RK.score({**f, "seen": False}, RK.get_config(SessionLocal()), c); s2 = RK.score(f, RK.get_config(SessionLocal()), c)
+    with SessionLocal() as db: cfg = RK.get_config(db)
+    s1 = RK.score({**f, "seen": False}, cfg, c); s2 = RK.score(f, cfg, c)
     assert s2 < s1  # an already-seen post sinks
     x, y = post("u6"), post("u6"); view(x, watch=500, done=False); assert "u6" not in ctx()["skips"]  # one quick skip isn't a signal
     view(y, watch=300, done=False); assert ctx()["skips"].get("u6") == 2
     db = SessionLocal(); db.add(SearchHistory(user_id="usr_riya", module="glow", q="dosa", at=M.now_ms())); db.commit(); db.close()
     c = ctx(); assert "dosa" in c["searchTerms"]
-    fb = RK.features(SessionLocal().get(M.Post, b), c, {}, {}, M.now_ms(), RK.get_config(SessionLocal())); assert fb["search"] == 1.0
+    with SessionLocal() as db: fb = RK.features(db.get(M.Post, b), c, {}, {}, M.now_ms(), RK.get_config(db))
+    assert fb["search"] == 1.0
 
 def test_cold_start_and_reset(client, riya):
     assert ctx()["coldStart"] is True  # no views yet
