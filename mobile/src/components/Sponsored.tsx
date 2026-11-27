@@ -41,7 +41,7 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state }: { ad: Ad; pla
   const own = useState<'menu' | 'why' | null>(null); const [open, setOpen] = state ?? own; const [why, setWhy] = useState<string | null>(null); const [reported, setReported] = useState(false);
   const fg = dark ? '#fff' : C.ink; const soft = dark ? 'rgba(255,255,255,.8)' : C.inkSoft;
   const showWhy = () => { setOpen('why'); call<any>('GET', '/me/ad-preferences').then(p => setWhy(`${p.personalized ? 'Matched to the interests you picked.' : 'Not personalised — shown because of where it appears.'} It's a ${place === 'feed' ? 'feed' : place} placement paid for by ${ad.sponsor || 'an advertiser'}. ${p.explain}`)).catch(() => setWhy(`Paid for by ${ad.sponsor || 'an advertiser'}. Sponsored posts never use your messages or anything private.`)); };
-  const hide = async () => { const h = await loadHidden(); h.add(ad.campaignId ?? ad.id ?? ''); AsyncStorage.setItem(HIDDEN_KEY, JSON.stringify([...h].slice(-500))).catch(() => {}); onHide(); };
+  const hide = async () => { const h = await loadHidden(); h.add(ad.campaignId ?? ad.id ?? ''); AsyncStorage.setItem(HIDDEN_KEY, JSON.stringify([...h].slice(-500))).catch(() => {}); if (ad.campaignId) call('POST', `/ads/${ad.campaignId}/hide`).catch(() => {}); onHide(); };
   const report = () => { call('POST', '/reports', { target: `ad:${ad.campaignId ?? ad.id}`, reason: 'Reported from a sponsored post' }).catch(() => {}); setReported(true); };
   const trigger = <Pressable onPress={() => setOpen((o: any) => (o ? null : 'menu'))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Ad options"><Icon name="more" size={20} color={soft} /></Pressable>;
   if (part === 'trigger') return trigger;
