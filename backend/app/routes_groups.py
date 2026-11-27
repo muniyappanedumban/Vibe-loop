@@ -335,3 +335,20 @@ def list_requests(cid: str, u: M.User = Depends(current_user), db: Session = Dep
         t = db.get(M.User, r["uid"])
         if t and not t.suspended: out_.append({"user": user_json(t), "note": r.get("note", ""), "at": r.get("at")})
     return out_
+
+
+class DecideIn(BaseModel): approve: bool
+
+@router.post("/conv/{cid}/requests/{uid}")
+def decide_request(cid: str, uid: str, b: DecideIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = group(db, cid, u); need_admin(c, u)
+    g = {**((c.state or {}).get(G) or {}), **settings(c)}
+    reqs = g.get("requests") or []
+    if not any(r.get("uid") == uid for r in reqs): raise HTTPException(404, "No request from that person")
+    g["requests"] = [r for r in reqs if r.get("uid") != uid]; save(c, g)
+    t = db.get(M.User, uid)
+    if b.approve and t and not t.suspended and uid not in c.members:
+        st = {k: dict(v) for k, v in (c.state or {}).items()}; st[uid] = {}; c.state = st; c.members = [*c.members, uid]
+        changed(db, c, u, f"{u.name} let {t.name.split()[0]} in")
+    else: db.commit()
+    return out(db, c, u)
