@@ -35,6 +35,7 @@ BASE = {
     "rtc": {"iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]},  # v6: public STUN only; TURN creds via GET /rtc/ice
 }
 BASE["features"]["onboardingV2"] = True  # Onboarding v2 (own line so it never collides with the shared flags line)
+BASE["features"]["rtlLayout"] = False  # mirror the layout for ur/ks/sd (vibeloop2) — opt-in until every screen is checked RTL
 BASE["features"]["chatBubble"] = False  # V7-NAV: one way into Hush (the Glow⇄Hush switch); admins can turn the floating bubble back on
 BASE["features"]["autoCaptions"] = False  # #98: off until CPU on the staging box is measured
 from . import user_app as _UA  # User App Settings: limits/defaults/access defaults come from one schema
