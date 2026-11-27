@@ -16,7 +16,7 @@ type Status = { status: string; features: Record<string, boolean>; note: string;
 type Statement = { month: string; opening: number; closing: number; gross: number; commission: number; totalsByKind: Record<string, number>; lines: any[]; note: string };
 
 export const paise = (n: number) => '₹' + (n / 100).toLocaleString('en-IN', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 });
-const KIND_LABEL: Record<string, string> = { tip: 'Props', membership: 'Memberships', gift: 'Gifts', digital: 'Stash', subscription: 'Backstage Pass', campaign: 'Campaigns', refund: 'Refunds', adjustment: 'Adjustments', payout: 'Payouts' };
+const KIND_LABEL: Record<string, string> = { tip: 'Props', membership: 'Memberships', gift: 'Gifts', digital: 'Kiosk', subscription: 'Backstage Pass', campaign: 'Campaigns', refund: 'Refunds', adjustment: 'Adjustments', payout: 'Payouts' };
 const KIND_ICON: Record<string, IconName> = { tip: 'spark', membership: 'user', gift: 'gift', digital: 'download', subscription: 'star', campaign: 'chart', refund: 'undo', adjustment: 'gear', payout: 'send' };
 const STATUS_TONE: Record<string, string> = { pending: C.inkSoft, available: C.money, held: C.warn, paid: C.violet, requested: C.violet, reversed: C.danger };
 const thisMonth = () => new Date().toISOString().slice(0, 7);
@@ -74,7 +74,7 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
         style={{ marginTop: S.md }} onPress={() => navigation.navigate('Payout')} />
       <Section title="By stream">
         <Card>{kinds.length ? kinds.map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: v < 0 ? C.danger : C.money }}>{paise(v)}</Text>} />)
-          : <Text style={T.small}>No earnings yet. Props, gifts, memberships and Stash sales show up here once someone pays.</Text>}</Card>
+          : <Text style={T.small}>No earnings yet. Props, gifts, memberships and Kiosk sales show up here once someone pays.</Text>}</Card>
       </Section>
       {st ? (
         <Section title="Monetization">

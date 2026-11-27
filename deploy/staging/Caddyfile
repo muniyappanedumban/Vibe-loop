@@ -11,6 +11,10 @@
 	# User app (web build) for testers: https://ADMIN_HOST/app/ — files from deploy/staging/web-app (publish-web-app.sh)
 	redir /app /app/
 	handle_path /app/* {
+		# signed-in area: never indexed; the HTML shell is never cached (hashed JS/CSS bundles still are)
+		header X-Robots-Tag "noindex, nofollow"
+		@shell path / /index.html
+		header @shell Cache-Control "no-store"
 		root * /srv/app
 		try_files {path} /index.html
 		file_server
