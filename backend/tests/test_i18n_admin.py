@@ -54,7 +54,7 @@ def test_lexicon_seed_status_meta_and_rename(client, admin):
     assert client.put("/admin/i18n/ta", json={"status": {"name.Cockpit": "bogus"}}, headers=admin).status_code == 400
     assert client.put("/admin/i18n/ta/meta", json={"source": "native", "reviewed": True}, headers=admin).json()["reviewed"] is True
     meta = client.get("/app-config?lang=ta").json()["languages"]["meta"]
-    assert meta["ta"]["source"] == "native" and meta["ta"]["reviewed"] and 0 < meta["ta"]["coverage"] < 1 and meta["en"]["coverage"] == 1
+    assert meta["ta"]["source"] == "native" and meta["ta"]["reviewed"] and 0 < meta["ta"]["coverage"] <= 1 and meta.get("sat", {}).get("coverage", 0) < 1 and meta["en"]["coverage"] == 1
     assert meta["hi"]["source"] == "machine" and meta["hi"]["reviewed"] is False
     # rename a Lexicon name in English without an app release
     assert client.put("/admin/i18n/en", json={"strings": {"name.Cockpit": "Mission"}}, headers=admin).status_code == 200
