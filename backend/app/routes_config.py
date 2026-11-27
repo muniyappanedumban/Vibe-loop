@@ -2,9 +2,7 @@
 import jwt, json, hashlib
 from fastapi.responses import Response
 from fastapi import APIRouter, Depends, HTTPException, Header, Body, Request
-from sqlalchemy import select
 from sqlalchemy.orm import Session
-from pydantic import BaseModel, Field
 from .db import get_db
 from . import models as M
 from .security import require, audit
@@ -59,45 +57,12 @@ def bump(db: Session) -> int:
 @router.get("/admin/config/layers")
 def get_layers(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return {"version": R.version(db), "layers": R.layers(db)}
 
-HIST_NS, HIST_KEEP = "config_hist", 50
-
-def _record(db: Session, layer_key: str, before, after, v: int, by: str, why: str = ""):
-    """Version history per layer (EM-24-010 / admin version history): what it was, what it became, who, when."""
-    db.add(M.KV(ns=HIST_NS, key=f"{layer_key}:{v}"[:80], value={"layer": layer_key, "v": v, "before": before, "after": after, "by": by, "at": M.now_ms(), "why": why}))
-    rows = sorted(db.scalars(select(M.KV).where(M.KV.ns == HIST_NS, M.KV.key.like(f"{layer_key}:%"))).all(), key=lambda r: r.value.get("v", 0))
-    for r in rows[:-HIST_KEEP]: db.delete(r)
-
 @router.put("/admin/config/{layer_key}")
 def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if err := R.validate_layer(layer_key, override, R.layers(db)): raise HTTPException(400, err)
     if err := R.validate_theme_layer(layer_key, override, R.layers(db)): raise HTTPException(422, err)
-    old = db.get(M.KV, ("config", layer_key)); before = dict(old.value) if old else None
-    db.merge(M.KV(ns="config", key=layer_key, value=override)); v = bump(db); _record(db, layer_key, before, override, v, a.handle)
+    db.merge(M.KV(ns="config", key=layer_key, value=override)); v = bump(db)
     audit(db, a.handle, "config.layer_put", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}
-
-@router.get("/admin/config/{layer_key}/history")
-def layer_history(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    rows = db.scalars(select(M.KV).where(M.KV.ns == HIST_NS, M.KV.key.like(f"{layer_key}:%"))).all()
-    return {"layer": layer_key, "items": sorted((r.value for r in rows), key=lambda x: -x.get("v", 0))}
-
-class RollbackIn(BaseModel): toVersion: int; reason: str = Field(min_length=3, max_length=300)
-
-@router.post("/admin/config/{layer_key}/rollback")
-def rollback_layer(layer_key: str, b: RollbackIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    """Restore the layer exactly as it was right after config version `toVersion` (validated like any edit; recorded as a new version)."""
-    h = db.get(M.KV, (HIST_NS, f"{layer_key}:{b.toVersion}"[:80]))
-    if not h: raise HTTPException(404, "No such version for this layer")
-    target = h.value.get("after"); old = db.get(M.KV, ("config", layer_key)); before = dict(old.value) if old else None
-    if target is None:
-        if layer_key == "base": raise HTTPException(400, "The base layer can't be removed")
-        if old: db.delete(old)
-    else:
-        rest = {**R.layers(db), layer_key: target}
-        if err := R.validate_layer(layer_key, target, rest): raise HTTPException(400, f"That version no longer validates: {err}")
-        db.merge(M.KV(ns="config", key=layer_key, value=target))
-    v = bump(db); _record(db, layer_key, before, target, v, a.handle, f"rollback to v{b.toVersion}: {b.reason}")
-    audit(db, a.handle, "config.layer_rollback", f"{layer_key} → v{b.toVersion} (now v{v}) · {b.reason[:120]}"); db.commit()
-    return {"ok": True, "version": v, "restoredFrom": b.toVersion}
 
 @router.delete("/admin/config/{layer_key}")
 def del_layer(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -106,8 +71,7 @@ def del_layer(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(
     if not r: raise HTTPException(404, "No such layer")
     rest = {k: v for k, v in R.layers(db).items() if k != layer_key}
     if "base" in rest and (err := R.validate_layer("base", rest["base"], rest)): raise HTTPException(400, err)
-    before = dict(r.value); db.delete(r); v = bump(db); _record(db, layer_key, before, None, v, a.handle)
-    audit(db, a.handle, "config.layer_delete", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}
+    db.delete(r); v = bump(db); audit(db, a.handle, "config.layer_delete", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}
 
 @router.get("/admin/config/preview")
 def preview(country: str = "IN", slab: str | None = None, lang: str = "en", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
