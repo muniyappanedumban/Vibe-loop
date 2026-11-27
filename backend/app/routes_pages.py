@@ -11,6 +11,8 @@ from .security import require, audit
 from . import config_resolver as R
 
 router = APIRouter()
+from . import support_help as _SH  # noqa: E402  HGV2-06 targeted help + support contacts
+router.include_router(_SH.router)
 from .perms import perm
 STAFF = perm("content")
 MODULES = ("glow", "hush", "both")
