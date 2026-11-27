@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, NotReady, useToast, Field, Bar, Segmented } from '../components/UI';
+import { QuickTapEditor } from '../components/QuickTaps';
 import { appearanceMode, setAppearance, AppearanceMode } from '../theme/appearance';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
@@ -140,6 +141,7 @@ export function SettingsHub({ navigation }: any) {
     <Screen>
       <SyncCard navigation={navigation} />
       <Header title="Control Room" sub="Everything, in one place" />
+      <QuickTapEditor />
       <AppearanceCard />
       <Card>{SET_SECTIONS.map(x => <Row key={x.key} icon={x.icon as any} title={x.t} sub={x.d} onPress={() => navigation.navigate('Settings', { section: x.key })} />)}</Card>
       <Card style={{ marginTop: 12 }}>
