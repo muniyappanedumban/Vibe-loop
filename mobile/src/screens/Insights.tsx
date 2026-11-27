@@ -197,6 +197,7 @@ export function PrivacyDashboard({ navigation }: any) {
         <Section title="Your data">
           <Card><View style={st2.dataGrid}>{Object.entries(x.data).map(([k, v]) => <View key={k} style={st2.dataCell}><Text style={T.h3}>{String(v)}</Text><Text style={T.tiny}>{(DATA_LABELS[k] ?? k).toUpperCase()}</Text></View>)}</View></Card>
         </Section>
+        <Card style={{ marginBottom: 12 }} onPress={() => navigation.navigate('Consents')}><Row icon="check" title="Consents" sub="Terms, Privacy and offers you agreed to — review or withdraw" /></Card>
         <Section title="Your privacy settings">
           <Card>{x.settings.map((s: any) => <Row key={s.key} title={s.label} right={<Tag label={String(s.value).toUpperCase()} />} />)}</Card>
           <Btn kind="ghost" title="Change privacy settings" onPress={() => navigation.navigate('Settings', { section: 'privacy' })} style={{ marginTop: 8 }} />
