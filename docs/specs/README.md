@@ -4,6 +4,7 @@
 |---|---|
 | ENTERPRISE_MASTER_REQUIREMENTS.md | Master Enterprise Development & Admin Control Requirements (27 Nov 2026, 27 sections, 1,214 requirements) |
 | HUSH_GLOW_MASTER_V2.md | Hush + Glow Master V2 (added by vibeloop1, #240) |
+| FEED_SEARCH_INTERESTS.md | Interests, feed recommendation, search, stories, preferences and admin (17 sections; audit rows by vibeloop3) |
 | other files | earlier owner master prompts, as received |
 
 Trace of the enterprise spec against the code: `docs/registers/ENTERPRISE_MASTER_TRACE.csv`
