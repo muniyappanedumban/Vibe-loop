@@ -197,7 +197,8 @@ def test_redis_backend_when_available():
     retry = b.hit("k", 2, 60); assert retry and 1 <= retry <= 60
     b.reset()
     dead = RedisBackend("redis://localhost:1/0")
-    assert dead.hit("k", 1, 60) is None  # fail-open when redis is down
+    assert dead.hit("k", 1, 60) is None  # redis down: counted in-process (ENT-03), first hit allowed
+    assert dead.hit("k", 1, 60)  # …and the second is limited, not waved through
 
 # ---------- webhooks ----------
 def test_webhook_replay_and_timestamp(client, admin):

@@ -11,6 +11,8 @@ from . import config_resolver as R
 router = APIRouter()
 from . import media_presets as _MP  # noqa: E402
 router.include_router(_MP.router)
+from . import i18n_admin as _I18N  # noqa: E402  ADMIN-1 translations (PUT /keys declared before /{lang})
+router.include_router(_I18N.router)
 from .perms import perm
 STAFF = perm("config")
 def optional_user(db: Session, authorization: str) -> M.User | None:
@@ -32,6 +34,8 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     cfg = R.resolve(db, u, country=c, lang=lang)
     from . import media_presets as MP  # ADMIN-5: per-zone, teen-aware presets
     from . import pay_methods as PMx  # ADMIN-4: enabled payment methods for the app
+    from . import i18n_admin as I18Nx  # ADMIN-1: per-pack coverage / source / reviewed for the language picker
+    cfg = {**cfg, "languages": {**(cfg.get("languages") or {}), "meta": I18Nx.all_meta(db)}}
     cfg = {**cfg, "payments": {**(cfg.get("payments") or {}), "methods": PMx.public(db)}, "media": {**(cfg.get("media") or {}), "presets": MP.for_client(db, (cfg.get("resolvedFor") or {}).get("zone"), bool(u and (u.profile or {}).get("teen")))}}
     # Share links (#169): the public site's origin (SITE_URL, else this API's /_site). The app builds
     # {site}/p/<id> and {site}/@<handle> from it and never hardcodes a domain.
