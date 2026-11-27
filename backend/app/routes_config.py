@@ -11,6 +11,8 @@ from . import config_resolver as R
 router = APIRouter()
 from . import media_presets as _MP  # noqa: E402
 router.include_router(_MP.router)
+from . import i18n_admin as _I18N  # noqa: E402  ADMIN-1 translations (PUT /keys declared before /{lang})
+router.include_router(_I18N.router)
 from .perms import perm
 STAFF = perm("config")
 def optional_user(db: Session, authorization: str) -> M.User | None:
