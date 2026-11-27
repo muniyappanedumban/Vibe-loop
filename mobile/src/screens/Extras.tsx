@@ -164,6 +164,7 @@ export function SettingsHub({ navigation }: any) {
         <Row icon="chart" tint={C.violet} title="Ads Manager" sub="Promote your business on Glow" onPress={() => navigation.navigate('Business')} />
         <Row icon="spark" tint={C.violet} title="Stream preferences" sub="Interests, dial, hidden posts, search history" onPress={() => navigation.navigate('FeedPrefs')} />
         <Row icon="shop" tint={C.violet} title="Ad preferences" sub="Personalised ads, hide & report" onPress={() => navigation.navigate('AdPreferences')} />
+        <Row icon="shield" tint={C.violet} title="Privacy & safety checkup" sub="Quick checks for Glow and Hush, one tap to fix" onPress={() => navigation.navigate('PrivacyCheckup')} />
         <Row icon="loops" tint={C.violet} title="About VibeLoop" sub="Version, who makes it" onPress={() => navigation.navigate('HushAbout', { module: 'glow' })} />
       </Card>
       <MadeBy style={{ marginTop: 8 }} />

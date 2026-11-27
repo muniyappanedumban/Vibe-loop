@@ -13,6 +13,11 @@ const label = (w: Who) => ({ everyone: 'Everyone', friends: 'Friends', nobody: '
 export function PrivacyCheckup({ navigation }: any) {
   const { toast, show } = useCToast(); const [s, setS] = useState<any>(null); const [mfa, setMfa] = useState<any>(null); const [sess, setSess] = useState<number | null>(null);
   const [blocked, setBlocked] = useState<number | null>(null); const [err, setErr] = useState<string | null>(null);
+  // EM-14-006 Vibe Shield (dendo-01's GET /me/shield): when the server has it, show its scored checks for Glow + Hush
+  // (same screen, no second checkup); the six local checks below stay as the fallback for older servers.
+  const [shield, setShield] = useState<{ score: number; items: { id: string; status: 'ok' | 'warn' | 'risk'; title: string; why: string; action?: { route: string }; dismissed?: boolean }[] } | null>(null);
+  useEffect(() => { if (online()) call<any>('GET', '/me/shield').then(setShield).catch(() => setShield(null)); }, []);
+  const dismiss = (id: string) => call('POST', '/me/shield/dismiss', { id }).then(() => setShield(x => x && { ...x, items: x.items.map(i => (i.id === id ? { ...i, dismissed: true } : i)) })).catch(e => show(e.message, true));
   const load = () => {
     if (!online()) return setErr('The checkup needs a connection.');
     setErr(null);
@@ -30,6 +35,21 @@ export function PrivacyCheckup({ navigation }: any) {
       </View>
       <Text style={[ct.h3, { marginBottom: 6 }]}>{title}</Text>{body}
     </CCard>);
+  if (shield) return (
+    <View style={{ flex: 1 }}><CScreen>
+      <CHeader title="Privacy & safety checkup" sub={`Score ${shield.score}/100 · Glow and Hush`} />
+      {[...shield.items].sort((a, b) => ({ risk: 0, warn: 1, ok: 2 }[a.status] - { risk: 0, warn: 1, ok: 2 }[b.status])).filter(i => !i.dismissed || i.status === 'risk').map(i => (
+        <CCard key={i.id} style={{ marginBottom: 10 }}>
+          <Text style={[ct.tiny, { color: i.status === 'ok' ? CC.teal : CC.coral }]}>{i.status === 'ok' ? '✓ LOOKS GOOD' : i.status === 'warn' ? '• WORTH A LOOK' : '! FIX THIS'}</Text>
+          <Text style={[ct.h3, { marginVertical: 4 }]}>{i.title}</Text>
+          <Text style={ct.small}>{i.why}</Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+            {i.action?.route && i.status !== 'ok' ? <CChip label="Fix it" onPress={() => { try { navigation.navigate(i.action!.route); } catch {} }} /> : null}
+            {i.status === 'warn' ? <CChip label="Dismiss" onPress={() => dismiss(i.id)} /> : null}
+          </View>
+        </CCard>))}
+    </CScreen>{toast}</View>
+  );
   if (err) return <CScreen><CHeader title="Privacy checkup" /><Text style={ct.small}>{err}</Text></CScreen>;
   if (!s) return <CScreen><CHeader title="Privacy checkup" /><Text style={ct.small}>Loading…</Text></CScreen>;
   return (
