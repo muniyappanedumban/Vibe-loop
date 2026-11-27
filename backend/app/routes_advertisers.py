@@ -26,6 +26,8 @@ from .security import current_user, audit
 from .perms import perm
 
 router = APIRouter()
+from . import campaign_wizard as WZ  # noqa: E402  #176 templates, audiences, creative library, versions, appeals
+router.include_router(WZ.router)
 # mounted here so main.py stays untouched; first, so /business/campaigns/{cid}/creatives wins over /business/campaigns/{cid}/{action}
 router.include_router(CRV.router)
 router.include_router(BILL.router)
@@ -158,11 +160,14 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
         if not p or p.author_id != a.owner_id or p.hidden: raise HTTPException(400, "Pick one of your own visible posts to sponsor")
     cr = b.creative or {}
     if cr.get("url") and not str(cr["url"]).startswith("https://"): raise HTTPException(400, "Landing page must be https://")
-    t = b.targeting or {}
+    validate_targeting(b.targeting or {})
+
+def validate_targeting(t: dict) -> dict:
     bad = set(t) - {"countries", "interests", "adultsOnly", "category"}
     if bad: raise HTTPException(400, f"Unsupported targeting: {', '.join(sorted(bad))} (only country, interests, adultsOnly)")
     if not isinstance(t.get("countries", []), list) or not isinstance(t.get("interests", []), list): raise HTTPException(400, "countries/interests must be lists")
     if len(t.get("interests", [])) > 10: raise HTTPException(400, "At most 10 interests")
+    return t
 
 def owned_campaign(db: Session, u: M.User, cid: str) -> tuple[A.Advertiser, A.Campaign]:
     a = my_adv(db, u); c = db.get(A.Campaign, cid)
@@ -176,7 +181,7 @@ def create_campaign(b: CampaignIn, u: M.User = Depends(current_user), db: Sessio
     if t.get("category") in RESTRICTED: t["adultsOnly"] = True
     c = A.Campaign(advertiser_id=a.id, name=b.name.strip(), type=b.type, objective=b.objective, post_id=b.postId, creative=b.creative or {}, pricing=b.pricing,
                    budget=b.budget, daily_cap=b.dailyCap, start_at=b.startAt, end_at=b.endAt, targeting=t, placements=list(dict.fromkeys(b.placements)))
-    db.add(c); audit(db, u.handle, "campaign.create", f"{c.name} {b.budget}"); db.commit(); return cmp_json(c)
+    db.add(c); db.flush(); WZ.record(db, c, "create", u.handle); audit(db, u.handle, "campaign.create", f"{c.name} {b.budget}"); db.commit(); return cmp_json(c)
 
 @router.put("/business/campaigns/{cid}")
 def edit_campaign(cid: str, b: CampaignIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -187,7 +192,7 @@ def edit_campaign(cid: str, b: CampaignIn, u: M.User = Depends(current_user), db
     if t.get("category") in RESTRICTED: t["adultsOnly"] = True
     c.name, c.type, c.objective, c.post_id, c.creative, c.pricing = b.name.strip(), b.type, b.objective, b.postId, b.creative or {}, b.pricing
     c.budget, c.daily_cap, c.start_at, c.end_at, c.targeting, c.placements = b.budget, b.dailyCap, b.startAt, b.endAt, t, list(dict.fromkeys(b.placements))
-    c.status = "draft"; db.commit(); return cmp_json(c)
+    c.status = "draft"; WZ.record(db, c, "edit", u.handle); db.commit(); return cmp_json(c)
 
 @router.post("/business/campaigns/{cid}/{action}")
 def business_action(cid: str, action: Literal["submit", "pause", "resume", "cancel"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -207,7 +212,7 @@ def business_action(cid: str, action: Literal["submit", "pause", "resume", "canc
     else:
         if c.status in ("completed", "cancelled"): raise HTTPException(409, f"Already {c.status}")
         c.status = "cancelled"
-    audit(db, u.handle, f"campaign.{action}", c.id); db.commit(); return cmp_json(c)
+    WZ.record(db, c, action, u.handle); audit(db, u.handle, f"campaign.{action}", c.id); db.commit(); return cmp_json(c)
 
 @router.get("/business/campaigns")
 def my_campaigns(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -444,7 +449,7 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(MOD), db: Session = Depend
     c.review_note, c.reviewed_by = b.note, a.handle
     adv = db.get(A.Advertiser, c.advertiser_id)
     if adv: db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"Campaign {c.status}: {c.name}", body=b.note, route="Business"))
-    audit(db, a.handle, f"campaign.{b.action}", f"{cid} {b.note}"); db.commit(); return cmp_json(c)
+    WZ.record(db, c, b.action, a.handle, b.note); audit(db, a.handle, f"campaign.{b.action}", f"{cid} {b.note}"); db.commit(); return cmp_json(c)
 
 class RefundIn(BaseModel):
     amount: int = Field(ge=1); reason: str = Field(min_length=3, max_length=200); idempotencyKey: str = Field(min_length=8, max_length=80)

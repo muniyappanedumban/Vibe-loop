@@ -1,0 +1,127 @@
+"""HGV2-25 (vlq #176) · Campaign wizard: templates, audience presets, creative library, versions + resubmit, appeals.
+Paid ads only — Hush stays ad-free (owner decision 10). Builds on Adworks (routes_advertisers) and ADS-2 creatives.
+
+  GET  /business/campaigns/templates               starting points per objective (admin-editable: PUT /admin/ads/templates)
+  GET/POST /business/audiences, DELETE /business/audiences/{id}   saved targeting presets (≤ 20 per business, validated)
+  GET  /business/creatives                         the creative library: every creative across this business's campaigns
+  POST /business/creatives/{id}/copy {campaignId}  reuse one in another campaign (as a draft: it is reviewed again)
+  GET  /business/campaigns/{id}/versions           what changed, when, by whom (create, edit, submit, review)
+Resubmit = edit a rejected / sent-back campaign, then submit (already in Adworks). Appeals for a rejected campaign or
+creative go through the one appeals queue (/appeals kind campaign | creative, routes_trust); reversing sends it back to
+review — an appeal never approves an ad by itself."""
+import uuid
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from . import models_ads as A
+from .security import audit, current_user
+from .perms import perm
+
+router = APIRouter()
+MAX_PRESETS = 20
+MAX_VERSIONS = 50
+TEMPLATES = {
+    "reach": {"name": "Reach people nearby", "pricing": "cpm", "placements": ["feed", "explore"], "targeting": {"countries": ["IN"]}, "formats": ["image", "video"]},
+    "engagement": {"name": "Get reactions and comments", "pricing": "cpm", "placements": ["feed"], "targeting": {"countries": ["IN"]}, "formats": ["image", "carousel"]},
+    "profile_visits": {"name": "Grow your profile", "pricing": "cpm", "placements": ["feed", "explore"], "targeting": {"countries": ["IN"]}, "formats": ["image"]},
+    "clicks": {"name": "Send people to your website", "pricing": "cpm", "placements": ["feed", "explore"], "targeting": {"countries": ["IN"]}, "formats": ["image", "carousel", "lead_form"]},
+}
+
+
+def templates(db: Session) -> dict:
+    r = db.get(M.KV, ("ads", "templates")); return {**TEMPLATES, **((r.value if r else None) or {})}
+
+@router.get("/business/campaigns/templates")
+def get_templates(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_advertisers import policy
+    pol = policy(db)
+    return {"templates": [{"objective": k, **v, "placements": [p for p in v["placements"] if p in pol["placements"]]} for k, v in templates(db).items()],
+            "minBudget": pol["minBudget"], "note": "Ads never run in Hush."}
+
+@router.put("/admin/ads/templates")
+def put_templates(b: dict, a: M.User = Depends(perm("marketing")), db: Session = Depends(get_db)):
+    for k, v in b.items():
+        if k not in TEMPLATES or not isinstance(v, dict) or set(v) - {"name", "pricing", "placements", "targeting", "formats"}: raise HTTPException(400, f"Templates: {', '.join(TEMPLATES)} with name/pricing/placements/targeting/formats")
+        if "chat_list" in (v.get("placements") or []): raise HTTPException(400, "Ads never run in Hush")
+    db.merge(M.KV(ns="ads", key="templates", value={**(lambda r: (r.value if r else None) or {})(db.get(M.KV, ("ads", "templates"))), **b}))
+    audit(db, a.handle, "ads.templates", ",".join(b)); db.commit(); return templates(db)
+
+# ---------------- audience presets ----------------
+def _presets(db: Session, adv: str) -> list[dict]:
+    r = db.get(M.KV, ("adAudiences", adv)); return list((r.value if r else None) or [])
+
+class PresetIn(BaseModel): name: str = Field(min_length=2, max_length=60); targeting: dict
+
+@router.get("/business/audiences")
+def list_presets(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_advertisers import my_adv
+    return _presets(db, my_adv(db, u).id)
+
+@router.post("/business/audiences")
+def add_preset(b: PresetIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_advertisers import my_adv, validate_targeting
+    a = my_adv(db, u); cur = _presets(db, a.id)
+    if len(cur) >= MAX_PRESETS: raise HTTPException(400, f"At most {MAX_PRESETS} saved audiences")
+    t = validate_targeting(dict(b.targeting))
+    row = {"id": "aud_" + uuid.uuid4().hex[:12], "name": b.name.strip(), "targeting": t, "at": M.now_ms()}
+    db.merge(M.KV(ns="adAudiences", key=a.id, value=[*cur, row])); audit(db, u.handle, "ads.audience_save", row["id"]); db.commit(); return row
+
+@router.delete("/business/audiences/{pid}")
+def del_preset(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_advertisers import my_adv
+    a = my_adv(db, u); cur = _presets(db, a.id); new = [x for x in cur if x["id"] != pid]
+    if len(new) == len(cur): raise HTTPException(404, "Not found")
+    db.merge(M.KV(ns="adAudiences", key=a.id, value=new)); db.commit(); return {"ok": True}
+
+# ---------------- creative library ----------------
+@router.get("/business/creatives")
+def library(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_advertisers import my_adv
+    from .routes_ad_creatives import AdCreative, cr_json
+    a = my_adv(db, u)
+    return [cr_json(db, x, full=False) for x in db.scalars(select(AdCreative).where(AdCreative.advertiser_id == a.id).order_by(AdCreative.at.desc()).limit(300))]
+
+class CopyIn(BaseModel): campaignId: str = Field(max_length=40)
+
+@router.post("/business/creatives/{crid}/copy")
+def copy(crid: str, b: CopyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_ad_creatives import AdCreative, CreativeIn, _apply, _own, _own_creative, cr_json
+    _, _, src = _own_creative(db, u, crid); a, c = _own(db, u, b.campaignId)
+    if c.status in ("completed", "cancelled"): raise HTTPException(409, f"Campaign is {c.status}")
+    new = AdCreative(campaign_id=c.id, advertiser_id=a.id, format=src.format)
+    _apply(db, a, c, new, CreativeIn(format=src.format, title=src.title, body=src.body, cta=src.cta, url=src.url, media=src.media or [], leadForm=src.lead_form or None))
+    db.add(new); audit(db, u.handle, "creative.copy", f"{src.id} -> {new.id} in {c.id}"); db.commit(); return cr_json(db, new)
+
+# ---------------- versions ----------------
+def record(db: Session, c: A.Campaign, action: str, by: str, note: str = ""):
+    from .routes_advertisers import cmp_json
+    r = db.get(M.KV, ("adCampaignVersions", c.id)); cur = list((r.value if r else None) or [])
+    snap = {k: v for k, v in cmp_json(c).items() if k in ("name", "objective", "pricing", "budget", "dailyCap", "startAt", "endAt", "targeting", "placements", "creative", "status")}
+    cur.append({"n": len(cur) + 1, "action": action, "by": by, "note": note[:300], "at": M.now_ms(), "snapshot": snap})
+    db.merge(M.KV(ns="adCampaignVersions", key=c.id, value=cur[-MAX_VERSIONS:]))
+
+@router.get("/business/campaigns/{cid}/versions")
+def versions(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_advertisers import owned_campaign
+    owned_campaign(db, u, cid); r = db.get(M.KV, ("adCampaignVersions", cid))
+    return list(reversed((r.value if r else None) or []))
+
+# ---------------- appeals (wired into routes_trust) ----------------
+def appeal_target_ok(db: Session, u: M.User, kind: str, target: str) -> bool:
+    from .routes_ad_creatives import AdCreative
+    if kind == "campaign":
+        c = db.get(A.Campaign, target); adv = db.get(A.Advertiser, c.advertiser_id) if c else None
+        return bool(c and adv and adv.owner_id == u.id and c.status == "rejected")
+    cr = db.get(AdCreative, target); adv = db.get(A.Advertiser, cr.advertiser_id) if cr else None
+    return bool(cr and adv and adv.owner_id == u.id and cr.status == "rejected")
+
+def appeal_reverse(db: Session, kind: str, target: str, by: str):
+    """Reversal sends it back to review with a note; staff approve it there like any other ad."""
+    from .routes_ad_creatives import AdCreative
+    if kind == "campaign" and (c := db.get(A.Campaign, target)) and c.status == "rejected":
+        c.status = "pending"; c.review_note = f"Back in review after an appeal ({by})"; record(db, c, "appeal", by)
+    elif kind == "creative" and (cr := db.get(AdCreative, target)) and cr.status == "rejected":
+        cr.status, cr.review_note = "pending", f"Back in review after an appeal ({by})"
