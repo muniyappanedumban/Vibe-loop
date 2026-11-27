@@ -43,7 +43,7 @@ def test_rbac(client, riya):
 
 
 def test_lexicon_seed_status_meta_and_rename(client, admin):
-    ov = client.get("/admin/i18n", headers=admin).json(); assert ov["keys"] >= 150  # Lexicon names + ui labels seeded
+    ov = client.get("/admin/i18n", headers=admin).json(); assert 11 <= ov["keys"] < 150  # name.* are brand words: not counted in coverage
     rows = {x["key"]: x for x in client.get("/admin/i18n/ta", headers=admin).json()["rows"]}
     assert rows["name.Cockpit"]["english"] == "Cockpit" and rows["ui.action.post"]["english"] == "Post"
     # machine-drafted import, then a staff edit marks one key reviewed
