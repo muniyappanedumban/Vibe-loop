@@ -22,6 +22,8 @@ from . import models as M
 from .security import current_user
 
 router = APIRouter()
+from . import geo_india as _GEO  # noqa: E402  ADMIN-2 India states/districts/PIN
+router.include_router(_GEO.router)
 from .routes_orbit import router as _orbit_router  # Orbit Map (friend location sharing) ships with Places
 router.include_router(_orbit_router)
 GOOGLE = "https://maps.googleapis.com/maps/api"
