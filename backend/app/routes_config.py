@@ -81,6 +81,9 @@ def preview(country: str = "IN", slab: str | None = None, lang: str = "en", a: M
 def theme_presets(a: M.User = Depends(STAFF)):
     return {m: [{"key": k, "default": k == R.THEME_DEFAULT[m], **v} for k, v in ps.items()] for m, ps in R.THEME_PRESETS.items()}
 
+from . import feature_schedule as _FS  # noqa: E402  EM-02-031 scheduled feature switches
+router.include_router(_FS.router)
+
 @router.get("/admin/zones")
 def get_zones(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return R.zones(db)
 @router.put("/admin/zones")
