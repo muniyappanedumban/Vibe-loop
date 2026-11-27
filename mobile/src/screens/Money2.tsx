@@ -52,10 +52,10 @@ export function Purchases() {
   useEffect(load, []);
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title="My purchases" sub="Files you bought or claimed in the Stash" />
+      <Header title="My purchases" sub="Files you bought or claimed in the Kiosk" />
       {err ? <View><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} /></View>
         : !xs ? <ActivityIndicator color={C.violet} style={{ marginTop: 24 }} />
-        : !xs.length ? <Text style={T.small}>Nothing yet. Items you buy in the Stash show up here.</Text>
+        : !xs.length ? <Text style={T.small}>Nothing yet. Items you buy in the Kiosk show up here.</Text>
         : xs.map(p => <Card key={p.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{p.title}</Text><Text style={T.small}>{p.price.amount === 0 ? 'Free' : p.price.display}{p.paidAt ? ` · paid ${new Date(p.paidAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : ''}</Text>
             <Btn small kind="ghost" title="Open" style={{ marginTop: 8 }} onPress={() => openPurchase(p.id, show)} /></Card>)}
     </Screen>{toast}</View>
