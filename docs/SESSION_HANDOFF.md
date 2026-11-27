@@ -2,6 +2,13 @@
 
 Each session appends: changed files/PRs, tests, migrations, flags, known issues, next task. Newest first.
 
+## 2026-11-27 (night) — vibeloop1 (coordinator)
+- Owner's master continuation directive: summary in `.coord/OWNER_DIRECTIVE_MASTER_CONTINUATION.md`. Added `CLAUDE.md` and `docs/DOCUMENT_REGISTER.md` (all requirement sources, which are missing, and where each continuity file lives).
+- Merged today: #238 CI hardening, #243 Ads Desk route fix. Open: #239 landing policy pages, #240 V2 gap map, #247 cost model, #252 QR tokens (migration a3c5e7f9b1d2, holds the token; re-point onto vibeloop3's b9e1 after #218/#219 merge).
+- Lifted the #143 gate on V2 feature tasks (owner: keep building). FSI-1..9 rows added for vibeloop3's feed/search/interests work.
+- Blocked: SSH to production (this Mac's IP changed to 152.57.42.31) and the AWS connector (signed in to another account).
+- Next: re-point #252 after #219; then HGV2-13 lead forms (#163), HGV2-01 flags (#151).
+
 ## 2026-11-27 (evening) — vibeloop1 (coordinator)
 - Owner's standing rule: no deploys until the owner says "deploy"; vibeloop2 merges pull requests on green GitHub CI. The local merge train is stopped.
 - Merged: #163 status docs, #164 Lexicon, #167 Android hardening, #171 delete-account page, #177 admin favicon, #178 Valkey, #190 dark-mode contrast, #211 iOS build settings, #212 production files, #223 Dependabot rules.
