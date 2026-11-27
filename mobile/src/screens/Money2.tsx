@@ -123,16 +123,5 @@ export function CashFlow({ navigation }: any) {
 }
 
 /** "Boosts" — sponsored slot, only when the admin enabled ads for this user's slab/zone. Always labelled. */
-export function AdSlot({ place }: { place: 'feed' | 'explore' | 'chat_list' }) {
-  const on = useMoney('ads'); const [ad, setAd] = useState<any>(null);
-  useEffect(() => { if (on && online()) call<any>('GET', `/ads/slot?place=${place}`).then(r => setAd(r.ad)).catch(() => {}); }, [on, place]);
-  if (!on || !ad) return null;
-  return (
-    <Card style={{ marginBottom: 16, borderColor: C.line }}>
-      <Tag label="SPONSORED" color={C.inkSoft} bg="#ECE9F5" />
-      <Text style={[T.h3, { marginTop: 6 }]}>{ad.title}</Text><Text style={[T.small, { marginVertical: 4 }]}>{ad.body} · {ad.sponsor}</Text>
-      {ad.url ? <Btn small kind="ghost" title={ad.cta ?? 'Learn more'} onPress={() => Linking.openURL(ad.url)} /> : null}
-    </Card>
-  );
-}
+// AdSlot moved to components/Sponsored.tsx (SponsoredCard / SponsoredPage): Glow-only, with Why this ad · Hide · Report.
 const s = StyleSheet.create({ plan: { borderRadius: 28, padding: 20, marginBottom: 12 } });

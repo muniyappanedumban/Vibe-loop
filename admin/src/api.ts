@@ -50,8 +50,16 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     if (res.status === 401 && tok) setSession(null);
     throw new ApiError(msg, res.status);
   }
+  // Maker-checker: money actions above a threshold come back 202 {approvalRequired, request}. Surface it as a clear,
+  // non-success outcome so no screen says "Done" for something that still needs a second approver.
+  if (res.status === 202 && (data as { approvalRequired?: boolean } | null)?.approvalRequired) {
+    const r = (data as { request?: { id?: string; summary?: string } }).request;
+    throw new ApprovalPending(`Sent for approval — a second finance admin must approve it in Approvals${r?.summary ? ` (${r.summary})` : ''}.`, r?.id ?? '');
+  }
   return data as T;
 }
+/** Thrown for HTTP 202 maker-checker responses (not a failure: the request is waiting in the Approvals inbox). */
+export class ApprovalPending extends Error { requestId: string; constructor(msg: string, id: string) { super(msg); this.name = 'ApprovalPending'; this.requestId = id; } }
 
 /** Staff roles the server accepts on admin routes (permissions per role come from /admin/me/permissions). */
 export const STAFF = ['owner', 'super_admin', 'ops_admin', 'moderator', 'security_admin', 'finance_admin', 'marketing_admin', 'analyst', 'support', 'admin'];

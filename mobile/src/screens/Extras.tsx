@@ -147,6 +147,7 @@ export function SettingsHub({ navigation }: any) {
         <Row icon="flag" tint={C.danger} title="Copyright" sub="File a notice or answer one about your post" onPress={() => navigation.navigate('Copyright')} />
       </Card>
       <Card style={{ marginTop: 12 }}>
+        <Row icon="shop" tint={C.violet} title="Ad preferences" sub="Personalised ads, hide & report" onPress={() => navigation.navigate('AdPreferences')} />
         <Row icon="loops" tint={C.violet} title="About VibeLoop" sub="Version, who makes it" onPress={() => navigation.navigate('HushAbout', { module: 'glow' })} />
       </Card>
       <MadeBy style={{ marginTop: 8 }} />
