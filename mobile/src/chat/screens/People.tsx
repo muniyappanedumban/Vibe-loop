@@ -149,7 +149,7 @@ export function StatusCompose({ navigation }: any) {
       {picker ? <CCard style={{ marginBottom: 12 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>{picker === 'only' ? 'Only these people see it' : 'Hide this Mood from'}</Text>
         {squad.length ? squad.map(f => { const list = picker === 'only' ? pickedIds : hideIds; const on = list.includes(f.id); const set = picker === 'only' ? setPickedIds : setHideIds;
-          return <Pressable key={f.id} onPress={() => set(on ? list.filter(x => x !== f.id) : [...list, f.id])} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
+          return <Pressable key={f.id} onPress={() => set(on ? list.filter(x => x !== f.id) : [...list, f.id])} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }} accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on}>
             <CAvatar name={f.name} h={f.hue ?? 190} size={32} /><Text style={[ct.h3, { flex: 1, fontSize: 15 }]} numberOfLines={1}>{f.name}</Text>
             <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: on ? CC.teal : CC.line, backgroundColor: on ? CC.teal : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <ChatIcon name="check" size={14} color="#fff" /> : null}</View>
           </Pressable>; }) : <Text style={ct.small}>Add friends to your Squad first.</Text>}

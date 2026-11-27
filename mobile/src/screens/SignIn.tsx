@@ -140,7 +140,7 @@ export default function SignIn({ navigation, route }: any) {
           <Text style={[T.small, { marginTop: 10 }]}>Lost your phone and your recovery codes? Contact support from the help page — staff can reset two-factor after checking it's you.</Text>
         </>) : step === 'id' ? (<>
           <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.lg }}>
-            {(signupOpen ? (['in', 'up'] as const) : (['in'] as const)).map(m => <Pressable key={m} onPress={() => setTab(m)} style={[s.seg, tab === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: tab === m }}><Text style={{ fontWeight: '700', color: tab === m ? '#fff' : C.ink }}>{m === 'in' ? 'Sign in' : 'Create account'}</Text></Pressable>)}
+            {(signupOpen ? (['in', 'up'] as const) : (['in'] as const)).map(m => <Pressable key={m} onPress={() => setTab(m)} style={[s.seg, tab === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: tab === m }} aria-selected={tab === m}><Text style={{ fontWeight: '700', color: tab === m ? '#fff' : C.ink }}>{m === 'in' ? 'Sign in' : 'Create account'}</Text></Pressable>)}
           </View>
           {tab === 'in' ? (
             <Field label="Phone number, email or @ID" value={ident} onChangeText={setIdent} autoCapitalize="none" autoCorrect={false} placeholder="98765 43210 or you@example.com" autoComplete="username" />
@@ -157,7 +157,7 @@ export default function SignIn({ navigation, route }: any) {
           <Text style={[T.small, { textAlign: 'center', marginTop: 10 }]}>{tab === 'up' ? 'We verify both your email and your phone. Neither is shown on your profile.' : 'We text or email you a 6-digit code — no password.'} Up to {maxAcc} accounts per email.</Text>
         </>) : step === 'device' ? (<>
           <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.lg }}>
-            {(['code', 'approve'] as const).map(m => <Pressable key={m} onPress={() => { setDMode(m); setApprove(null); }} style={[s.seg, dMode === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: dMode === m }}><Text style={{ fontWeight: '700', color: dMode === m ? '#fff' : C.ink }}>{m === 'code' ? 'Enter a code' : 'Approve there'}</Text></Pressable>)}
+            {(['code', 'approve'] as const).map(m => <Pressable key={m} onPress={() => { setDMode(m); setApprove(null); }} style={[s.seg, dMode === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: dMode === m }} aria-selected={dMode === m}><Text style={{ fontWeight: '700', color: dMode === m ? '#fff' : C.ink }}>{m === 'code' ? 'Enter a code' : 'Approve there'}</Text></Pressable>)}
           </View>
           <Field label="Your @ID" value={dHandle} onChangeText={t => setDHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@riya.makes" />
           {dMode === 'code' ? (<>

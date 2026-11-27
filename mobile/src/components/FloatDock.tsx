@@ -14,7 +14,7 @@ export function FloatDock({ items, primary, ink, muted, canvas, surface = '#FFFF
     <View pointerEvents="box-none" style={[st.wrap, { bottom: Math.max(ins.bottom, 10) }]}>
       <View style={[st.bar, { backgroundColor: surface }]}>
         {items.map(it => (
-          <Pressable key={it.key} onPress={it.onPress} accessibilityRole="tab" accessibilityState={{ selected: it.focused }} accessibilityLabel={it.label} style={st.item}>
+          <Pressable key={it.key} onPress={it.onPress} accessibilityRole="tab" accessibilityState={{ selected: it.focused }} aria-selected={it.focused} accessibilityLabel={it.label} style={st.item}>
             {it.focused ? (
               <PopIn style={[st.lift, { width: lift, height: lift, borderRadius: lift / 2, top: -lift / 2 - 6, backgroundColor: surface, borderColor: canvas }]}>
                 {it.icon(primary, small ? 22 : 24)}

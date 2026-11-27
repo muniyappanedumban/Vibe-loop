@@ -160,7 +160,7 @@ export function PackingKits({ route }: any) {
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text><Tag label={`${p.done}/${p.total}`} color={p.done === p.total && p.total ? GREEN : C.violet} /></View>
       <Text style={[T.small, { marginTop: 2 }]}>by {p.createdBy?.name ?? 'Member'} · {ago(p.at)}</Text>
       <Bar pct={p.total ? (100 * p.done) / p.total : 0} color={p.done === p.total && p.total ? GREEN : C.violet} />
-      {p.items.map(i => <Pressable key={i.id} disabled={busy} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }}
+      {p.items.map(i => <Pressable key={i.id} disabled={busy} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} aria-checked={i.done}
         onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { toggle: i.id })} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8 }}>
         <Text style={[T.body, { flex: 1, textDecorationLine: i.done ? 'line-through' : 'none', color: i.done ? C.inkSoft : C.ink }]}>{i.done ? '☑' : '☐'} {i.text}</Text>
         {i.done && i.byUser ? <Text style={T.tiny}>{i.byUser.name}</Text> : null}

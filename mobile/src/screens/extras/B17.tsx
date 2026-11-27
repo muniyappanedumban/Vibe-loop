@@ -197,7 +197,7 @@ export function PollOfPlans({ route }: any) {
         {p.closed ? <Tag label="LOCKED IN" color="#12A27C" /> : <Tag label={`${p.responded} REPLIED`} />}</View>
       <Text style={[T.small, { marginTop: 2 }]}>{p.place ? `${p.place} · ` : ''}by {p.createdBy?.name ?? 'someone'} · {ago(p.at)}</Text>
       {p.slots.map(s => { const final = p.finalSlot === s.i; const best = !p.closed && p.best === s.i; const mine = p.myTicks.includes(s.i);
-        return <Pressable key={s.i} disabled={p.closed || busy} onPress={() => tick(p, s.i)} accessibilityRole="checkbox" accessibilityState={{ checked: mine }}
+        return <Pressable key={s.i} disabled={p.closed || busy} onPress={() => tick(p, s.i)} accessibilityRole="checkbox" accessibilityState={{ checked: mine }} aria-checked={mine}
           style={{ marginTop: 10, padding: 10, borderRadius: 12, borderWidth: final || best ? 2 : 1, borderColor: final ? C.money : best ? C.violet : C.line, opacity: p.closed && !final ? 0.5 : 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text style={[T.body, { flex: 1, fontWeight: mine ? '800' : '400' }]}>{mine ? '☑ ' : '☐ '}{when(s.startsAt)}</Text>

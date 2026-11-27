@@ -5,7 +5,7 @@ export const C = {
   surface: '#FFFFFF',
   ink: '#0E1838',
   ink2: '#1A2550',
-  inkSoft: '#69718C',
+  inkSoft: '#5E667F',   // EM-24-024: 5.2:1 on bg (was #69718C, 4.4:1 — below WCAG AA)
   line: '#E2E6F0',
   violet: '#1B2A7A',
   violetSoft: '#E6E9F5',
