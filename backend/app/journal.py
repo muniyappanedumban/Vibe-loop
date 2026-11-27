@@ -13,6 +13,7 @@ Chart of accounts (normal balance in brackets):
   revenue_commission       [revenue]   platform share of creator sales (tips, gifts, memberships, digital)
   revenue_subscription     [revenue]   VibeLoop plans
   revenue_ads              [revenue]   recognised ad spend
+  deferred_revenue         [liability] subscription revenue paid for but not yet earned (LS-5; released daily)
   tax_payable              [liability] GST collected on platform supplies, owed to the government (LS-3; only when GST is on)
   adjustments_expense      [expense]   goodwill credits and corrections paid to creators
 Signed amounts below: debit = positive, credit = negative."""
@@ -25,7 +26,7 @@ from . import models as M
 
 ACCOUNTS = {"gateway_clearing": "asset", "bank": "asset", "creator_payable": "liability", "advertiser_wallet": "liability",
             "revenue_commission": "revenue", "revenue_subscription": "revenue", "revenue_ads": "revenue", "adjustments_expense": "expense",
-            "tax_payable": "liability"}
+            "tax_payable": "liability", "deferred_revenue": "liability"}
 PARTY_ACCOUNTS = {"creator_payable", "advertiser_wallet"}
 
 
@@ -107,7 +108,11 @@ def on_creator_sale(db: Session, o: M.Order, product: str, creator_share: int, c
 
 def on_platform_sale(db: Session, o: M.Order, product: str):
     tax = _gst(db, "subscription" if product == "subscription" else "platform", f"sale:{o.id}", o.amount, o.user_id, o.test_mode)
-    post(db, "platform_sale", [("gateway_clearing", None, o.amount), (REVENUE_FOR.get(product, "revenue_commission"), None, -(o.amount - tax)), ("tax_payable", None, -tax)],
+    acct = REVENUE_FOR.get(product, "revenue_commission")
+    if product == "subscription" and not db.scalar(select(JournalEntry.id).where(JournalEntry.idem == f"sale:{o.id}")):
+        from . import deferral
+        if deferral.schedule(db, o, o.amount - tax): acct = "deferred_revenue"  # LS-5: earned over the paid period
+    post(db, "platform_sale", [("gateway_clearing", None, o.amount), (acct, None, -(o.amount - tax)), ("tax_payable", None, -tax)],
          idem=f"sale:{o.id}", ref=o.id, memo=_tag(o, product), currency=o.currency, test_mode=o.test_mode)
 
 def on_refund(db: Session, o: M.Order, refund_id: str, amount: int, creator_part: int, platform_part: int, product: str):
@@ -116,7 +121,11 @@ def on_refund(db: Session, o: M.Order, refund_id: str, amount: int, creator_part
     from . import gst
     tax_back = gst.total_tax(gst.credit_note(db, f"sale:{o.id}", f"refund:{refund_id}", platform_part)) * -1 if platform_part else 0
     rev_acct = REVENUE_FOR.get(product, "revenue_commission")
-    lines = [("gateway_clearing", None, -amount), (rev_acct, None, platform_part - tax_back), ("tax_payable", None, tax_back)]
+    rev_back = platform_part - tax_back; from_def = 0
+    if product == "subscription" and not db.scalar(select(JournalEntry.id).where(JournalEntry.idem == f"refund:{refund_id}")):
+        from . import deferral
+        from_def, rev_back = deferral.on_refund(db, o, rev_back)  # unearned part comes out of deferred revenue first
+    lines = [("gateway_clearing", None, -amount), (rev_acct, None, rev_back), ("deferred_revenue", None, from_def), ("tax_payable", None, tax_back)]
     if creator_part: lines.append(("creator_payable", o.creator_id, creator_part))
     post(db, "refund", lines, idem=f"refund:{refund_id}", ref=refund_id, memo=_tag(o, f"order {o.id}"), currency=o.currency, test_mode=o.test_mode)
 

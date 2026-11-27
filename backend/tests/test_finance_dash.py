@@ -50,13 +50,15 @@ def test_test_mode_excluded_and_deferred_subscription_estimate(client, admin):
     o = M.Order(user_id="u4", creator_id=None, kind="subscription", ref_id="plus", amount=30000, currency="INR", provider="razorpay", note="",
                 status="paid", test_mode=False, paid_at=M.now_ms() - 10 * 86_400_000)
     db.add(o); db.flush()
-    db.add(M.Subscription(user_id="u4", plan_id="plus", status="active", renews_at=o.paid_at + 30 * 86_400_000, order_id=o.id))
+    db.add(M.Subscription(user_id="u4", plan_id="plus", status="active", renews_at=o.paid_at + 30 * 86_400_000, order_id=o.id)); db.flush()
+    J.on_platform_sale(db, o, "subscription"); db.commit()
+    from app import deferral; deferral.release_due(db)  # LS-5: 10 of 30 days earned
     t = M.Order(user_id="u4", creator_id=None, kind="subscription", ref_id="plus", amount=99900, currency="INR", provider="razorpay", note="", status="paid", test_mode=True)
     db.add(t); db.flush(); J.on_platform_sale(db, t, "subscription"); db.commit(); db.close()
     m = this_month()
     r = client.get(f"/admin/finance/position?from={m}&to={m}", headers=admin).json()
-    assert r["period"]["billings"] == 0  # test-mode sale hidden
+    assert r["period"]["billings"] == 30000  # only the real sale; test-mode sale hidden
     assert 19000 <= r["atEnd"]["deferred"]["subscriptions"] <= 20100  # ~20 of 30 days left of ₹300
-    assert client.get(f"/admin/finance/position?from={m}&to={m}&includeTest=true", headers=admin).json()["period"]["billings"] == 99900
+    assert client.get(f"/admin/finance/position?from={m}&to={m}&includeTest=true", headers=admin).json()["period"]["billings"] == 129900
     assert client.get("/admin/finance/position?from=2026-05&to=2026-01", headers=admin).status_code == 400
     assert next_month("2026-12") == "2027-01" and month_start("2026-01") < month_start("2026-02")

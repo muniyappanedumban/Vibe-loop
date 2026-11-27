@@ -58,13 +58,13 @@ def test_platform_sale_test_mode_and_reversal(client, admin, riya):
     money(client, admin)
     paid(kind="subscription", creator=None, amount=9900, ref="plan_backstage", test_mode=True)
     assert bal(client, admin) == {}  # test-mode payments are excluded unless asked
-    assert bal(client, admin, test=True)["revenue_subscription"] == -9900
+    assert bal(client, admin, test=True)["deferred_revenue"] == -9900  # LS-5
     e = client.get("/admin/journal?kind=platform_sale", headers=admin).json()["items"][0]
     assert e["lines"][0]["debit"] == 9900 and e["testMode"] is True
     assert client.post(f"/admin/journal/{e['id']}/reverse", json={"reason": "x"}, headers=admin).status_code == 422
     assert client.post(f"/admin/journal/{e['id']}/reverse", json={"reason": "duplicate booking"}, headers=riya).status_code == 403
     rv = client.post(f"/admin/journal/{e['id']}/reverse", json={"reason": "duplicate booking"}, headers=admin).json()
-    assert rv["reversesId"] == e["id"] and bal(client, admin, test=True).get("revenue_subscription", 0) == 0
+    assert rv["reversesId"] == e["id"] and bal(client, admin, test=True).get("deferred_revenue", 0) == 0
     assert client.post(f"/admin/journal/{e['id']}/reverse", json={"reason": "again please"}, headers=admin).status_code == 409
     assert client.post(f"/admin/journal/{rv['id']}/reverse", json={"reason": "undo the undo"}, headers=admin).status_code == 409
 

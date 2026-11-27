@@ -74,7 +74,7 @@ def test_subscription_intra_state_cgst_sgst_and_report(client, admin):
     J.on_platform_sale(db, db.get(M.Order, oid), "subscription"); db.commit()
     s = db.scalar(select(gst.TaxSnapshot).where(gst.TaxSnapshot.ref == f"sale:{oid}"))
     assert (s.source, s.taxable, s.cgst, s.sgst, s.igst) == ("subscription", 10000, 900, 900, 0)
-    assert J.balances(db, include_test=True)["revenue_subscription"] == -10000
+    assert J.balances(db, include_test=True)["deferred_revenue"] == -10000  # LS-5: net of GST, earned over the period
     db.close()
     from app.routes_advertisers import month_range
     _, _, m = month_range(None)
@@ -93,7 +93,7 @@ def test_gst_off_changes_nothing(client, admin):
     J.on_platform_sale(db, o, "subscription"); db.commit()
     assert db.scalar(select(gst.TaxSnapshot.id)) is None
     b = J.balances(db, include_test=True)
-    assert b["revenue_subscription"] == -11800 and "tax_payable" not in b
+    assert b["deferred_revenue"] == -11800 and "tax_payable" not in b
     db.close()
 
 
