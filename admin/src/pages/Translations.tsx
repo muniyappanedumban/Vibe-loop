@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 
-type Overview = { keys: number; languages: { lang: string; translated: number; total: number; missing: number; coverage: number | null }[] };
-type Row = { key: string; english: string | null; text: string | null; missing: boolean; unknownKey?: boolean };
+type Overview = { keys: number; languages: { lang: string; translated: number; total: number; missing: number; machine: number; coverage: number | null; source: string; reviewed: boolean }[] };
+type Row = { key: string; english: string | null; text: string | null; missing: boolean; unknownKey?: boolean; status?: string | null; renamed?: boolean };
 
 export function Translations() {
   const { Card, Pill } = KIT;
@@ -19,17 +19,19 @@ export function Translations() {
       {msg ? <p className="small">{msg}</p> : null}
       <Card title="Languages" extra={ov.data ? <span className="small muted">{ov.data.keys} keys</span> : null}>
         {!ov.data ? <p className="muted">{ov.error ?? 'Loading…'}</p> : (
-          <table><thead><tr><th>Language</th><th>Translated</th><th>Missing</th><th /></tr></thead>
+          <><p className="small"><button className={'btn sm ' + (lang === 'en' ? 'prism' : 'ghost')} onClick={() => { setLang('en'); setEdit({}); }}>English names (rename without a release)</button></p>
+          <table><thead><tr><th>Language</th><th>Translated</th><th>Missing</th><th>Pack</th><th /></tr></thead>
             <tbody>{ov.data.languages.map(l => (
               <tr key={l.lang}><td><b>{l.lang}</b></td><td>{l.translated}/{l.total} <Pill tone={(l.coverage ?? 0) >= 0.9 ? 'green' : (l.coverage ?? 0) > 0 ? 'amber' : 'red'}>{Math.round((l.coverage ?? 0) * 100)}%</Pill></td>
-                <td>{l.missing}</td><td><button className={'btn sm ' + (lang === l.lang ? 'prism' : 'ghost')} onClick={() => { setLang(l.lang); setEdit({}); }}>Edit</button></td></tr>))}</tbody></table>)}
+                <td>{l.missing}</td><td className="small">{l.source}{l.machine ? ` · ${l.machine} machine` : ''} {l.reviewed ? <Pill tone="green">reviewed</Pill> : <Pill tone="amber">needs review</Pill>}
+                  <button className="btn sm ghost" onClick={() => go(async () => { await api(`/admin/i18n/${l.lang}/meta`, { method: 'PUT', body: { reviewed: !l.reviewed, ...(l.reviewed ? {} : { source: 'native' }) } }); return `${l.lang}: ${l.reviewed ? 'marked needs review' : 'marked reviewed'}`; })}>{l.reviewed ? 'Unmark' : 'Mark reviewed'}</button></td><td><button className={'btn sm ' + (lang === l.lang ? 'prism' : 'ghost')} onClick={() => { setLang(l.lang); setEdit({}); }}>Edit</button></td></tr>))}</tbody></table></>)}
       </Card>
       {lang ? (
         <Card title={`Strings · ${lang}`} extra={<label className="small"><input type="checkbox" checked={onlyMissing} onChange={e => setOnlyMissing(e.target.checked)} /> Missing only</label>}>
           {!rows.data ? <p className="muted">{rows.error ?? 'Loading…'}</p> : (
             <table><thead><tr><th>Key</th><th>English</th><th>Translation</th></tr></thead>
               <tbody>{rows.data.rows.filter(r => !onlyMissing || r.missing).map(r => (
-                <tr key={r.key}><td className="small"><code>{r.key}</code>{r.unknownKey ? <Pill tone="amber">not in catalogue</Pill> : null}</td><td className="small">{r.english ?? '—'}</td>
+                <tr key={r.key}><td className="small"><code>{r.key}</code>{r.unknownKey ? <Pill tone="amber">not in catalogue</Pill> : null}{r.status === 'machine' ? <Pill tone="amber">machine</Pill> : null}{r.renamed ? <Pill tone="green">renamed</Pill> : null}</td><td className="small">{r.english ?? '—'}</td>
                   <td><input style={{ width: '100%' }} value={edit[r.key] ?? r.text ?? ''} onChange={e => setEdit({ ...edit, [r.key]: e.target.value })} /></td></tr>))}</tbody></table>)}
           <div className="row mt">
             <button className="btn sm prism" disabled={!Object.keys(edit).length} onClick={() => go(async () => {

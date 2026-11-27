@@ -43,10 +43,10 @@ export const PAGES = [
   ['navigation', 'Nav Builder'], ['themes', 'Theme Studio'], ['presets', 'Filter Presets'], ['userapp', 'User App Settings'], ['switches', 'All Switches'], ['screens', 'Screen Switches'], ['limits', 'Feature Dials'], ['zones', 'Zones'], ['geo', 'India Locations'], ['slabs', 'Tiers'], ['languages', 'Lingo'], ['i18n', 'Translations'], ['preview', 'Preview Room'],
   ['otp', 'Login Watch'], ['identity', 'ID Desk'], ['chat', 'Hush & Hoods'], ['channels', 'Channels'],
   ['realtime', 'Realtime Monitor'], ['render', 'Render Queue'], ['calls', 'Call Log'], ['push', 'Push Center'], ['e2ee', 'E2EE & Keys'],
-  ['finance', 'Finance Centre'], ['sparkboost', 'Spark Boost'], ['adsdesk', 'Ads Desk'], ['approvals', 'Approvals'], ['txmon', 'Tx Monitor'], ['kyc', 'KYC Desk'], ['cashflow', 'Cash Flow'], ['refunds', 'Refund Desk'], ['recon', 'Reconcile'], ['earn', 'Earn & Books'], ['money', 'Money switches'], ['paymethods', 'Payment Methods'], ['plans', 'Backstage Pass'], ['countries', 'Country pricing'], ['boosts', 'Boosts'], ['stash', 'Stash'], ['plugs', 'Plugs'],
+  ['finance', 'Finance Centre'], ['sparkboost', 'Spark Boost'], ['adsdesk', 'Ads Desk'], ['approvals', 'Approvals'], ['txmon', 'Tx Monitor'], ['kyc', 'KYC Desk'], ['cashflow', 'Cashflow'], ['refunds', 'Refund Desk'], ['recon', 'Reconcile'], ['earn', 'Earn & Books'], ['money', 'Money switches'], ['paymethods', 'Payment Methods'], ['plans', 'Backstage Pass'], ['countries', 'Country pricing'], ['boosts', 'Boosts'], ['stash', 'Stash'], ['plugs', 'Plugs'],
   ['promos', 'Promos'], ['uploads', 'Uploads'],
   ['pages', 'Page Studio'], ['blog', 'The Loopdown / Fresh Wire'], ['reviews', 'Reviews Desk'], ['speakup', 'Speak Up Desk'], ['grievance', 'Grievance Desk'], ['copyright', 'Copyright Desk'], ['stickers', 'Sticker Watch'],
-  ['settings', 'Control Room'], ['emoji', 'VibeMoji Vault'], ['features', "What's In"], ['search', 'Seek'], ['learn', 'Level Up'],
+  ['settings', 'Cockpit'], ['emoji', 'VibeMoji Vault'], ['features', 'Trendcheck'], ['search', 'Seek'], ['learn', 'Levelup'],
 ] as const;
 /** Permission each admin page needs (read). Pages not listed are open to every staff role. Mirrors the server's perm() checks. */
 const PAGE_PERM: Partial<Record<string, string>> = {
