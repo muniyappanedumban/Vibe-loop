@@ -40,6 +40,7 @@ export const LEXICON: Record<string, string> = {
   "Creator insights": "Statsight",
   "Curious Corner": "Curionook",
   "Cut Room": "Cutroom",
+  "Feed Dial": "Streamdial",
   "Daily Doodle": "Doodleday",
   "Daily Spark": "Sparkday",
   "Decision Dice": "Decidice",
