@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { reduceMotion } from './src/lib/motion';
 import { Platform, View, AppState, Text, Pressable } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { isDark } from './src/theme/appearance';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, createNavigationContainerRef, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -164,7 +165,7 @@ export default function App() {
   };
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style={isDark() ? "light" : "dark"} />
       <NavigationContainer ref={navRef} onReady={onReady} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
         <Stack.Navigator initialRouteName={initial} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: reduceMotion() ? 'none' : 'slide_from_right' }}>
           <Stack.Screen name="Onboarding" component={Onboarding} />

@@ -108,7 +108,7 @@ export function CanvasAudio({ url, title }: { url: string; title?: string }) {
   const pct = st.duration ? Math.min(100, (st.currentTime / st.duration) * 100) : 0;
   return (
     <Pressable onPress={() => (st.playing ? player.pause() : (st.currentTime >= (st.duration || 0) - 0.1 && player.seekTo(0), player.play()))} accessibilityRole="button" accessibilityLabel={st.playing ? 'Pause Canvas audio' : 'Play Canvas audio'}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginTop: 10, padding: 10, borderRadius: R.md, backgroundColor: C.ink }}>
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginTop: 10, padding: 10, borderRadius: R.md, backgroundColor: C.night }}>
       <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' }}><Icon name={st.playing ? 'pause' : 'play'} size={16} color={C.ink} /></View>
       <View style={{ flex: 1 }}>
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }} numberOfLines={1}>{title || 'Canvas audio'}</Text>
