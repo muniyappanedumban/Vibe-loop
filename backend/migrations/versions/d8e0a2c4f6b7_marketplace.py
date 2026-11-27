@@ -1,14 +1,14 @@
 """HGV2-29 creator marketplace: briefs + applications
 
 Revision ID: d8e0a2c4f6b7
-Revises: d2a4b6c8e0f1
+Revises: c7d9f1b3e5a6
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
 revision: str = 'd8e0a2c4f6b7'
-down_revision: Union[str, Sequence[str], None] = 'd2a4b6c8e0f1'
+down_revision: Union[str, Sequence[str], None] = 'c7d9f1b3e5a6'
 branch_labels = None
 depends_on = None
 
