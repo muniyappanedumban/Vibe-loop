@@ -84,6 +84,14 @@ async def lifespan(_app):
     dispose_engines()
 from .config import api_docs_settings, IS_PROD as _IS_PROD
 app = FastAPI(title="VibeLoop API", version="1.0.0", lifespan=lifespan, **api_docs_settings(_IS_PROD))  # DP-04: no public docs in prod
+
+from sqlalchemy.exc import TimeoutError as _PoolTimeout  # noqa: E402
+@app.exception_handler(_PoolTimeout)
+async def _shed(_req, _exc):
+    """LOAD-1: every DB connection is busy. Answer fast with 503 + Retry-After (the apps show "try again") instead of
+    queueing until the 30 s request cap answers 504 — under overload, throughput then stays flat instead of collapsing."""
+    from fastapi.responses import JSONResponse as _J
+    return _J({"detail": "Busy right now — please try again in a moment"}, status_code=503, headers={"Retry-After": "2"})
 from .flags_enforce import FeatureGateMiddleware
 app.add_middleware(FeatureGateMiddleware)  # Switchboard v2: admin kill switches for newer modules
 from . import notice_grouping  # noqa: F401,E402  Quiet Stack: collapse repeat notifications (features.noticeGrouping)
