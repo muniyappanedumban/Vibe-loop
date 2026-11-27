@@ -95,7 +95,7 @@ def match_user(db: Session, adv_id: str, ev: dict) -> tuple[M.User | None, str |
         if camp and camp.advertiser_id == adv_id: return db.get(M.User, uid), cid
     em, ph = (ev.get("emailSha256") or "").lower(), (ev.get("phoneSha256") or "").lower()
     if em or ph:
-        for u in db.scalars(select(M.User).where(M.User.id.in_(select(A.AdEvent.user_id).where(
+        for u in db.scalars(select(M.User).where(M.User.id.in_(select(A.AdEvent.user_id).where(A.AdEvent.kind != "invalid",  # refused events don't make someone a viewer
                 A.AdEvent.campaign_id.in_(select(A.Campaign.id).where(A.Campaign.advertiser_id == adv_id))).distinct()))):
             if em and u.email and _sha(u.email.strip().lower()) == em: return u, None
             if ph and getattr(u, "phone", None) and _sha(norm_phone(u.phone)) == ph: return u, None
