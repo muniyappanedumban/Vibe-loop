@@ -15,6 +15,7 @@ from collections import deque
 from threading import Lock
 from fastapi import APIRouter, Depends, Request, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from typing import Literal
 from . import models as M
 from .perms import perm
@@ -153,6 +154,54 @@ class ClientErr(BaseModel):
     appVersion: str | None = Field(None, max_length=40)
     platform: str | None = Field(None, max_length=40)
     fatal: bool = False
+    sessionId: str | None = Field(None, pattern=r"^[A-Za-z0-9_-]{8,40}$")   # EM-25-028: links a fatal crash to its app session
+
+
+# ---------- EM-25-028 crash-free sessions (service target: at least 99.5 %) ----------
+# A "session" is one app start (cold start or return after 30 min in the background). The app reports it with a random
+# id; a fatal crash report carrying that id marks the session crashed (once). Daily counters in KV ns "quality"
+# (key YYYY-MM-DD, IST), so the number survives restarts and is the same on every API worker.
+TARGET_CRASH_FREE = 99.5
+
+def _ist_day(ms: int | None = None) -> str:
+    import datetime as dt
+    return dt.datetime.fromtimestamp((ms or M.now_ms()) / 1000, dt.timezone(dt.timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d")
+
+def _bump(field: str):
+    """Atomic +1 on today's counter (row created once; concurrent workers serialise on the row lock)."""
+    from .db import SessionLocal
+    from sqlalchemy.dialects.postgresql import insert
+    with SessionLocal() as db:
+        day = _ist_day()
+        db.execute(insert(M.KV).values(ns="quality", key=day, value={"sessions": 0, "crashed": 0}).on_conflict_do_nothing())
+        row = db.execute(select(M.KV).where(M.KV.ns == "quality", M.KV.key == day).with_for_update()).scalar_one()
+        v = dict(row.value); v[field] = int(v.get(field, 0)) + 1; row.value = v; db.commit()
+
+class SessionIn(BaseModel):
+    sessionId: str = Field(pattern=r"^[A-Za-z0-9_-]{8,40}$"); platform: str | None = Field(None, max_length=40); appVersion: str | None = Field(None, max_length=40)
+
+@router.post("/client-sessions")
+def client_session(b: SessionIn, req: Request):
+    from .ratelimit import limiter, client_ip
+    if limiter.hit(f"csess:ip:{client_ip(req)}", 600, 600): raise HTTPException(429, "Too many sessions")   # carrier NAT: many phones share one IP
+    if limiter.hit(f"csess:id:{b.sessionId}", 1, 86400): return {"ok": True, "duplicate": True}   # count each session once
+    _bump("sessions"); return {"ok": True}
+
+@router.get("/admin/quality/crash-free")
+def crash_free(days: int = 30, staff: M.User = Depends(perm("ops.read"))):
+    from .db import SessionLocal
+    import datetime as dt
+    days = max(1, min(days, 120)); today = dt.datetime.strptime(_ist_day(), "%Y-%m-%d")
+    keys = [(today - dt.timedelta(days=i)).strftime("%Y-%m-%d") for i in range(days)]
+    with SessionLocal() as db:
+        vals = {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "quality", M.KV.key.in_(keys)))}
+    rows = [{"day": k, "sessions": int(vals.get(k, {}).get("sessions", 0)), "crashed": int(vals.get(k, {}).get("crashed", 0))} for k in reversed(keys)]
+    for r in rows: r["crashFreePct"] = round(100 * (1 - r["crashed"] / r["sessions"]), 2) if r["sessions"] else None
+    n = sum(r["sessions"] for r in rows); c = sum(r["crashed"] for r in rows)
+    pct = round(100 * (1 - c / n), 3) if n else None
+    return {"target": TARGET_CRASH_FREE, "windowDays": days, "sessions": n, "crashed": c, "crashFreePct": pct,
+            "meetsTarget": None if pct is None else pct >= TARGET_CRASH_FREE, "days": rows,
+            "note": "Measured from app reports; sessions on apps that can't reach the server are not counted."}
 
 
 @router.post("/client-errors")
@@ -160,6 +209,7 @@ def client_error(b: ClientErr, req: Request):
     from .ratelimit import limiter, client_ip
     if limiter.hit(f"cerr:ip:{client_ip(req)}", 30, 600): raise HTTPException(429, "Too many error reports")
     item = capture(b.source, b.message, b.stack or "", route=b.route, version=b.appVersion, platform=b.platform, fatal=b.fatal)
+    if b.fatal and b.sessionId and not limiter.hit(f"ccrash:id:{b.sessionId}", 1, 86400): _bump("crashed")   # one crash per session
     if SENTRY:
         try:
             import sentry_sdk
