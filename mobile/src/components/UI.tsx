@@ -63,7 +63,7 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
       <Text style={{ color: fg, fontWeight: '700', fontSize: small ? 14 : 16, letterSpacing: 0 }}>{title}</Text>
     </View>
   );
-  const bg = kind === 'ink' ? C.ink : kind === 'ghost' ? C.surface : kind === 'lime' ? C.lime : kind === 'danger' ? C.danger : undefined;
+  const bg = kind === 'ink' ? C.night : kind === 'ghost' ? C.surface : kind === 'lime' ? C.lime : kind === 'danger' ? C.danger : undefined;
   return (
     <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={onPress} style={[{ borderRadius: small ? 14 : 18, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: C.line }, style]}>
       {kind === 'prism' ? <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>{content}</LinearGradient> : content}
