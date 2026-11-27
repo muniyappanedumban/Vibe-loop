@@ -36,3 +36,6 @@ Object.assign(ADDON_SCREENS, { GroupInfo });
 // Post archive (EM-13-022)
 import { PostArchive } from '../PostArchive';
 Object.assign(ADDON_SCREENS, { PostArchive });
+// Gatecode QR join (HGV2-10)
+import { QrJoin } from '../../chat/screens/QrJoin';
+Object.assign(ADDON_SCREENS, { QrJoin });
