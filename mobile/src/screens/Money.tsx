@@ -87,7 +87,7 @@ export function Profile({ navigation }: any) {
           {postsErr ? <LoadState err={postsErr} onRetry={loadPosts} /> : !srv && postsLoading ? <LoadState loading /> : !mine.length ? <Text style={T.small}>Your Drops show up here. Tap + to make your first one.</Text> : null}
         </Section>
         <Card style={{ marginTop: S.lg }}>
-          {moneyOn ? <Row icon="cash" title="Cash Flow" sub="Stash · Backstage Pass · Props" onPress={() => navigation.navigate('CashFlow')} tint={C.violet} /> : null}
+          {moneyOn ? <Row icon="cash" title="Cash Flow" sub="Kiosk · Backstage Pass · Props" onPress={() => navigation.navigate('CashFlow')} tint={C.violet} /> : null}
           {scr('CreatorHub') ? <Row icon="wand" title="Creator Studio" sub="Loop Lab, Cut Room, Brain Map, Bag Check & more" onPress={() => navigation.navigate('CreatorHub')} tint={C.violet} /> : null}
           <Row icon="chart" title="Insights" sub="Views, reactions & shares on your Drops" onPress={() => navigation.navigate('Growth')} tint="#2B7BF0" />
           <Row icon="chat" title="Open Hush" sub="Your messages live in Hush" onPress={() => switchModule(navigation, 'chat')} tint="#12A27C" />

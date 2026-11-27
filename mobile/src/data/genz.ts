@@ -30,7 +30,7 @@ Glow|Two Faces|Different photo & bio for Glow and Hush|EditProfile
 Glow|Cover Space|Profile banner photo|EditProfile
 Glow|Link Shelf|Up to 3 links on your profile|EditProfile
 Glow|Pronoun Tag|Optional pronouns on your profile|EditProfile
-Glow|Stash|Creator mini-store (admin-enabled)|Stash
+Glow|Kiosk|Creator mini-store (admin-enabled)|Stash
 Glow|Backstage Pass|Creator subscriptions in ₹ (admin-enabled)|BackstagePass
 Glow|Props|Send a small tip (admin-enabled)|Props
 Glow|Cash Flow|Your real income in one place|CashFlow
