@@ -32,8 +32,8 @@ Still to confirm with ffprobe on a staging upload (QA case A1 below).
 |---|---|---|
 | A1 | ffprobe a staging-uploaded video: audio stream present after upload | NOT RUN |
 | A2 | 20 Flicks in a row, sound on each, no overlap | **PASS (emulator)**: 6 seeded tone clips (220-660 Hz + silent). On each tone clip exactly one app AudioTrack is unmuted and routed to the speaker, with a different piid per clip; neighbours are preloaded but client-muted; non-video Flicks have 0 unmuted. Evidence: dumpsys log below, docs/evidence/studio-2026-11-27/a2-flicks-strip.jpg. Pitch itself not heard (emulator, no audio capture). |
-| A3 | Fast swipe; open/close comments; background/foreground | **PARTIAL**: background stops all players (0 started); foreground resumes only the visible clip; switching to the Hub tab stops it and coming back resumes it. **Comments BLOCKED by a bug**: the Flicks rail Comments button had no handler (fixed in #165); re-run after #165 ships. Some 150 ms swipes did not page on the emulator (input timing; not judged a bug). |
-| A4 | Mute, kill app, reopen: stays muted | **BLOCKED by a bug**: the speaker toggle on Flicks cannot be tapped because the full-card gradient overlay takes the touch (fixed in #165). Re-run after #165 ships. |
+| A3 | Fast swipe; open/close comments; background/foreground | **PASS (emulator, build 153 / develop 0a3f3e5)**: comments open pauses the clip (0 players started); closing resumes the same clip (one unmuted player). Background/foreground and tab switch PASS as before. Evidence: docs/evidence/studio-2026-11-27/b-comments-open.jpg |
+| A4 | Mute, kill app, reopen: stays muted | **PASS (emulator, build 153)**: speaker toggle now taps (#165); muted → next clip stays muted → force-stop + relaunch → still muted ('Turn sound on', 0 unmuted players). Unmuting restores one player. Evidence: b-after-restart.jpg |
 | A5 | Silent-source video plays without error | **PASS (emulator)**: p_b319e9ce1205 plays its picture with no error and 0 unmuted players. |
 | A6 | Speaker, wired headset, Bluetooth (Android) | NOT RUN — needs a real phone |
 | A7 | Web Chrome: sound after first tap (autoplay policy) | NOT RUN |
