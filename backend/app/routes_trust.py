@@ -25,6 +25,8 @@ from .ratelimit import client_ip
 log = logging.getLogger("vibeloop.trust")
 router = APIRouter()
 from . import consents as _CONS  # noqa: E402  ENT-11 consent records
+from . import compliance as _COMP  # noqa: E402  EM-02-029 compliance overview
+router.include_router(_COMP.router)
 router.include_router(_CONS.router)
 from . import routes_retention as _RT  # noqa: E402  ADMIN-9 retention + staff DSAR export
 router.include_router(_RT.router)
