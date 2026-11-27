@@ -86,6 +86,7 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
       {busy && !items.length ? <ActivityIndicator color={C.violet} /> : null}
       {!busy && !items.length ? <Text style={{ color: C.inkSoft }}>{q.trim() ? 'No sounds match that.' : 'No sounds yet. Record one to start the library.'}</Text> : null}
       {items.map(s => renderSound(s))}
+      <SoundRights />
     </View>
   );
 }
@@ -94,7 +95,7 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
   const rec = useAudioRecorder(RecordingPresets.HIGH_QUALITY); const state = useAudioRecorderState(rec, 250);
   const maxSec = useLimit('soundMaxSec' as LimitKey, 300);
   const [clip, setClip] = useState<{ uri: string; sec: number } | null>(null);
-  const [title, setTitle] = useState(''); const [caption, setCaption] = useState(''); const [busy, setBusy] = useState<string | null>(null);
+  const [title, setTitle] = useState(''); const [decl, setDecl] = useState<Decl>(NO_DECL); const [caption, setCaption] = useState(''); const [busy, setBusy] = useState<string | null>(null);
   const start = async () => {
     try {
       const p = await AudioModule.requestRecordingPermissionsAsync(); if (!p.granted) return show('Microphone permission is off', 'err');
@@ -113,9 +114,16 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
   const saveSound = async () => {
     if (!title.trim()) return show('Give your sound a name', 'err');
     setBusy('sound');
-    try { const url = await upload(); const s = await call<Sound>('POST', '/sounds', { mediaUrl: url, title: title.trim() });
-      useSoundPick.getState().set({ id: s.id, title: s.title, artist: s.artist, url: s.url, durationSec: s.durationSec });
-      show('Saved to the sound library'); }
+    const d = decl; const need = d.kind === 'licensed' || d.kind === 'permission';
+    if (d.statement.trim().length < 10) { setBusy(null); return show('Tell us in a sentence where this sound comes from', 'err'); }
+    if (need && !d.licenseName.trim()) { setBusy(null); return show('Add the licence name', 'err'); }
+    if (d.kind === 'permission' && !d.evidenceRef.trim()) { setBusy(null); return show('Add where the permission is recorded (link or reference)', 'err'); }
+    if (!d.agree) { setBusy(null); return show('Tick the box to confirm', 'err'); }
+    try { const url = await upload();
+      const declaration = { kind: d.kind, statement: d.statement.trim(), agree: true, ...(need ? { licenseName: d.licenseName.trim() } : {}), ...(d.kind === 'permission' ? { evidenceRef: d.evidenceRef.trim() } : {}) };
+      const s = await call<Sound & { status?: string }>('POST', '/sounds', { mediaUrl: url, title: title.trim(), declaration });
+      if (s.status === 'pending') show('Saved — waiting for a rights check before anyone can use it');
+      else { useSoundPick.getState().set({ id: s.id, title: s.title, artist: s.artist, url: s.url, durationSec: s.durationSec }); show('Saved to the sound library'); } }
     catch (e: any) { show(e?.message ?? 'Could not save', 'err'); } finally { setBusy(null); }
   };
   const postAudio = async () => {
@@ -142,6 +150,7 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
             <Card>
               <Text style={{ fontWeight: '700', color: C.ink, marginBottom: 8 }}>Save as a sound</Text>
               <Field placeholder="Sound name" value={title} onChangeText={setTitle} maxLength={80} />
+              <RightsForm d={decl} set={setDecl} />
               <Btn title={busy === 'sound' ? 'Saving…' : 'Save to sound library'} icon="check" disabled={!!busy} onPress={saveSound} style={{ marginTop: 10 }} />
             </Card>
           ) : null}
@@ -156,5 +165,49 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
         </View>
       ) : null}
     </View>
+  );
+}
+
+// ---------------- Copyright (owner policy, vibeloop3 RIGHTS-2): every saved sound declares where it comes from ----------------
+type Decl = { kind: 'own_work' | 'licensed' | 'public_domain' | 'permission'; licenseName: string; evidenceRef: string; statement: string; agree: boolean };
+const NO_DECL: Decl = { kind: 'own_work', licenseName: '', evidenceRef: '', statement: '', agree: false };
+const KINDS: [Decl['kind'], string][] = [['own_work', 'I made it'], ['licensed', 'Licensed'], ['public_domain', 'Public domain'], ['permission', 'I have permission']];
+
+function RightsForm({ d, set }: { d: Decl; set: (d: Decl) => void }) {
+  return (
+    <View style={{ marginTop: 12 }}>
+      <Text style={{ fontWeight: '700', color: C.ink, marginBottom: 6 }}>Where does this sound come from?</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{KINDS.map(([k, l]) => <Chip key={k} label={l} active={d.kind === k} onPress={() => set({ ...d, kind: k })} />)}</View>
+      {d.kind === 'licensed' || d.kind === 'permission' ? <Field placeholder="Licence name (e.g. CC BY 4.0, or your licence)" value={d.licenseName} onChangeText={v => set({ ...d, licenseName: v })} maxLength={120} /> : null}
+      {d.kind === 'permission' ? <Field placeholder="Where the permission is recorded (link or reference)" value={d.evidenceRef} onChangeText={v => set({ ...d, evidenceRef: v })} maxLength={300} autoCapitalize="none" /> : null}
+      <Field placeholder="In a sentence: who made it and how you can use it" value={d.statement} onChangeText={v => set({ ...d, statement: v })} maxLength={2000} multiline />
+      <Pressable onPress={() => set({ ...d, agree: !d.agree })} accessibilityRole="checkbox" accessibilityState={{ checked: d.agree }} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 6 }}>
+        <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 2, borderColor: C.violet, backgroundColor: d.agree ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{d.agree ? <Icon name="check" size={12} color="#fff" /> : null}</View>
+        <Text style={{ flex: 1, color: C.inkSoft, fontSize: 12 }}>This is true. Sounds are checked before others can use them; non-commercial or no-derivatives licences (CC BY-NC / BY-ND) aren't accepted.</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** Your declarations: status, strikes, one appeal each. GET /me/rights/declarations (hidden until the server has it). */
+export function SoundRights() {
+  const [d, setD] = useState<{ strikes: number; strikeLimit: number; items: { id: string; soundTitle: string; status: string; reason?: string; canAppeal: boolean }[] } | null>(null);
+  const [appeal, setAppeal] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<string | null>(null);
+  const load = () => call<any>('GET', '/me/rights/declarations').then(setD).catch(() => setD(null));
+  useEffect(() => { load(); }, []);
+  if (!d || !d.items?.length) return null;
+  const send = async (id: string) => { try { await call('POST', `/me/rights/declarations/${id}/appeal`, { statement: (appeal[id] ?? '').trim() }); setMsg('Appeal sent'); load(); } catch (e: any) { setMsg(e.message); } };
+  return (
+    <Card style={{ marginTop: 14 }}>
+      <Text style={{ fontWeight: '700', color: C.ink }}>Your sound rights · strikes {d.strikes}/{d.strikeLimit}</Text>
+      {msg ? <Text style={{ color: C.inkSoft, fontSize: 12, marginTop: 4 }}>{msg}</Text> : null}
+      {d.items.map(it => (
+        <View key={it.id} style={{ marginTop: 10 }}>
+          <Text style={{ color: C.ink }}>{it.soundTitle} · <Text style={{ fontWeight: '700' }}>{it.status === 'pending' ? 'Waiting for rights check' : it.status}</Text></Text>
+          {it.reason ? <Text style={{ color: C.inkSoft, fontSize: 12 }}>{it.reason}</Text> : null}
+          {it.canAppeal ? <View style={{ marginTop: 6 }}><Field placeholder="Why this decision is wrong (one appeal)" value={appeal[it.id] ?? ''} onChangeText={v => setAppeal(a => ({ ...a, [it.id]: v }))} maxLength={2000} multiline />
+            <Btn small kind="ghost" title="Send appeal" disabled={(appeal[it.id] ?? '').trim().length < 10} onPress={() => send(it.id)} /></View> : null}
+        </View>))}
+    </Card>
   );
 }
