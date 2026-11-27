@@ -185,3 +185,33 @@ def link_community(cid: str, b: CommunityIn, u: M.User = Depends(current_user), 
     else:
         g["townId"] = None; save(c, g); changed(db, c, u, f"{u.name} unlinked the community")
     return out(db, c, u)
+
+
+# HGV2-05 scoped six-digit codes (dendo-01's stepup.py): "group_admission" — an admin reads a code out (or texts it);
+# the person enters it with the group id from the invite. Redeeming adds them, under the same rules as a QR join.
+def _can_issue_admission(db: Session, u: M.User, cid: str) -> bool:
+    c = db.get(M.Conv, cid)
+    return bool(c and c.group and role(c, u.id) in ("owner", "admin"))
+
+
+def _admit(db: Session, u: M.User, cid: str) -> dict:
+    from .v2common import blocked_between
+    from .user_app import setting as ua_setting
+    c = db.get(M.Conv, cid)
+    if not c or not c.group or not c.members: raise HTTPException(410, "This group is no longer available")
+    if u.id in c.members: raise HTTPException(409, "Already a member")
+    if any(blocked_between(db, u.id, m) for m in c.members): raise HTTPException(403, "You can't join this group")
+    if len(c.members) + 1 > ua_setting(db, "limits.maxGroupSize", u): raise HTTPException(409, "This group is full")
+    st = {k: dict(v) for k, v in (c.state or {}).items()}; st[u.id] = {}; c.state = st; c.members = [*c.members, u.id]
+    add_message(db, c, u, "system", f"{u.name} joined with a code")
+    db.flush()
+    from .realtime import publish
+    publish(c.members, {"type": "conv.updated", "convId": c.id})
+    return {"convId": c.id, "title": c.title}
+
+
+try:
+    from . import stepup as _stepup
+    _stepup.register_scope("group_admission", _can_issue_admission, _admit)
+except ImportError:  # stepup not on this build yet
+    pass
