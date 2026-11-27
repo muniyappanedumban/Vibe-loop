@@ -25,3 +25,7 @@ Object.assign(ADDON_SCREENS, { DeviceCode, DeviceApprovals });
 // Stream preferences (feed/search/interests spec, app side)
 import { FeedPrefs } from '../FeedPrefs';
 Object.assign(ADDON_SCREENS, { FeedPrefs });
+
+// Account mode (dendo-01 #254)
+import { AccountMode } from '../AccountMode';
+Object.assign(ADDON_SCREENS, { AccountMode });
