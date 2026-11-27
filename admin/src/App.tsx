@@ -2860,4 +2860,4 @@ GUIDES.push(
 );
 
 /** Shared editor kit for pages in ./pages (read at render time, so the circular import is safe). */
-export const KIT = { useLayerEditor, LayerBar, Gate, Card, Kpi, Bar, Pill, Toggle, Search, cfgMerge, FEATURE_KEYS, FEATURE_DESC, SCREEN_KEYS, SCREEN_DESC };
+export const KIT = { useLayerEditor, LayerBar, Gate, ApiErr, Card, Kpi, Bar, Pill, Toggle, Search, cfgMerge, FEATURE_KEYS, FEATURE_DESC, SCREEN_KEYS, SCREEN_DESC };
