@@ -8,7 +8,7 @@ import { useNavigation } from '@react-navigation/native';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Icon, IconName } from './Icon';
 import { useConfig } from '../lib/config';
-import { useLexTitle, lexText } from '../lib/lexicon';
+import { useLexTitle, lexText, Lx } from '../lib/lexicon';
 
 export const hsl = (h: number, s = 80, l = 62) => `hsl(${h}, ${s}%, ${l}%)`;
 
@@ -60,10 +60,10 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
   const content = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: h, paddingHorizontal: small ? 14 : 20 }}>
       {icon ? <Icon name={icon} size={small ? 16 : 19} color={fg} /> : null}
-      <Text style={{ color: fg, fontWeight: '700', fontSize: small ? 14 : 16, letterSpacing: 0 }}>{title}</Text>
+      <Text style={{ color: fg, fontWeight: '700', fontSize: small ? 14 : 16, letterSpacing: 0 }}><Lx s={title} /></Text>
     </View>
   );
-  const bg = kind === 'ink' ? C.ink : kind === 'ghost' ? C.surface : kind === 'lime' ? C.lime : kind === 'danger' ? C.danger : undefined;
+  const bg = kind === 'ink' ? C.night : kind === 'ghost' ? C.surface : kind === 'lime' ? C.lime : kind === 'danger' ? C.danger : undefined;
   return (
     <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={onPress} style={[{ borderRadius: small ? 14 : 18, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: C.line }, style]}>
       {kind === 'prism' ? <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>{content}</LinearGradient> : content}
@@ -75,7 +75,7 @@ export function Chip({ label, active, onPress, color = C.violet, icon }: { label
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[st.chip, active && { backgroundColor: C.pink, borderColor: C.pink }]}>
       {icon ? <Icon name={icon} size={14} color={active ? '#fff' : color} /> : null}
-      <Text style={{ fontSize: 14, fontWeight: active ? '700' : '500', color: active ? '#fff' : C.ink }}>{label}</Text>
+      <Text style={{ fontSize: 14, fontWeight: active ? '700' : '500', color: active ? '#fff' : C.ink }}><Lx s={label} /></Text>
     </Pressable>
   );
 }
@@ -214,7 +214,7 @@ export function Segmented<K extends string>({ options, value, onChange, style }:
     <View style={[seg.track, style]} accessibilityRole="tablist">
       {options.map(o => { const on = o.key === value; return (
         <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={o.label} style={[seg.item, on && seg.on, on && shadow]}>
-          <Text style={[seg.t, on && seg.tOn]} numberOfLines={1}>{o.label}{o.count ? ` · ${o.count}` : ''}</Text>
+          <Text style={[seg.t, on && seg.tOn]} numberOfLines={1}><Lx s={o.label} />{o.count ? ` · ${o.count}` : ''}</Text>
         </Pressable>); })}
     </View>
   );
