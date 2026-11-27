@@ -54,6 +54,17 @@ def _town_manager(db: Session, tid: str, u: M.User) -> M.Town:
     if not mem or mem.role not in ("owner", "admin"): raise HTTPException(403, "Only the Hood owner or an admin can manage its QR codes")
     return t
 
+def _group_manager(db: Session, cid: str, u: M.User) -> M.Conv:
+    """HGV2-10: Hush groups (#158) — owner/admins manage the group's QR codes."""
+    from .routes_groups import role
+    c = db.get(M.Conv, cid)
+    if not c or not c.group: raise HTTPException(404, "Group not found")
+    if role(c, u.id) not in ("owner", "admin"): raise HTTPException(403, "Only group admins can manage its QR codes")
+    return c
+
+def _manager(db: Session, kind: str, tid: str, u: M.User):
+    return _group_manager(db, tid, u) if kind == "group" else _town_manager(db, tid, u)
+
 def _json(x: QrToken, now: int | None = None) -> dict:
     now = now or now_ms()
     state = "revoked" if x.revoked_at else "expired" if x.expires_at <= now else "used_up" if x.max_uses is not None and x.uses >= x.max_uses else "active"
@@ -63,14 +74,14 @@ def _json(x: QrToken, now: int | None = None) -> dict:
 
 class QrIn(BaseModel):
     kind: Literal["join", "request"]
-    targetKind: Literal["town"] = "town"
+    targetKind: Literal["town", "group"] = "town"
     targetId: str = Field(max_length=40)
     ttlHours: int = Field(default=168, ge=1, le=MAX_TTL_H)
     maxUses: int | None = Field(default=None, ge=1, le=100_000)
 
 @router.post("/qr")
 def create(b: QrIn, u: M.User = Depends(write_limit("conv_create")), db: Session = Depends(get_db)):
-    _on(db, u); _town_manager(db, b.targetId, u)
+    _on(db, u); _manager(db, b.targetKind, b.targetId, u)
     tok = secrets.token_urlsafe(16)
     x = QrToken(token_hash=_hash(tok), kind=b.kind, target_kind=b.targetKind, target_id=b.targetId, created_by=u.id,
                 expires_at=now_ms() + b.ttlHours * HOUR, max_uses=b.maxUses)
@@ -78,15 +89,15 @@ def create(b: QrIn, u: M.User = Depends(write_limit("conv_create")), db: Session
     return {**_json(x), "token": tok, "link": f"vibeloop://qr/{tok}"}   # the token is shown once; only its hash is kept
 
 @router.get("/qr")
-def list_tokens(targetKind: Literal["town"] = "town", targetId: str = Query(max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); _town_manager(db, targetId, u); now = now_ms()
+def list_tokens(targetKind: Literal["town", "group"] = "town", targetId: str = Query(max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u); _manager(db, targetKind, targetId, u); now = now_ms()
     rows = db.scalars(select(QrToken).where(QrToken.target_kind == targetKind, QrToken.target_id == targetId).order_by(QrToken.at.desc()).limit(200))
     return [_json(x, now) for x in rows]
 
 def _mine(db: Session, qid: str, u: M.User) -> QrToken:
     x = db.get(QrToken, qid)
     if not x: raise HTTPException(404, "QR code not found")
-    _town_manager(db, x.target_id, u); return x
+    _manager(db, x.target_kind, x.target_id, u); return x
 
 @router.post("/qr/{qid}/revoke")
 def revoke(qid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -116,7 +127,14 @@ def _live(db: Session, tok: str) -> QrToken:
 @router.get("/qr/scan/{tok}")
 def preview(tok: str, u: M.User = Depends(write_limit("ping")), db: Session = Depends(get_db)):
     """What scanning will do, before the person agrees. Shows the Hood's public facts only."""
-    _on(db, u); x = _live(db, tok); t = db.get(M.Town, x.target_id)
+    _on(db, u); x = _live(db, tok)
+    if x.target_kind == "group":
+        c = db.get(M.Conv, x.target_id)
+        if not c or not c.group or not c.members: raise HTTPException(410, "This group is no longer available")
+        from .routes_groups import settings
+        return {"kind": x.kind, "target": {"kind": "group", "id": c.id, "name": c.title, "members": len(c.members), "purpose": settings(c)["purpose"]},
+                "alreadyMember": u.id in c.members, "expiresAt": x.expires_at}
+    t = db.get(M.Town, x.target_id)
     if not t or t.suspended: raise HTTPException(410, "This Hood is no longer available")
     member = db.get(M.TownMember, (t.id, u.id)) is not None
     return {"kind": x.kind, "target": {"kind": "town", "id": t.id, "name": t.name, "rules": bool(t.rules)}, "alreadyMember": member,
@@ -126,7 +144,9 @@ class UseIn(BaseModel): acceptRules: bool = False; note: str | None = Field(defa
 
 @router.post("/qr/scan/{tok}")
 def use(tok: str, b: UseIn | None = None, u: M.User = Depends(write_limit("ping")), db: Session = Depends(get_db)):
-    _on(db, u); b = b or UseIn(); x = _live(db, tok); t = db.get(M.Town, x.target_id)
+    _on(db, u); b = b or UseIn(); x = _live(db, tok)
+    if x.target_kind == "group": return _use_group(db, x, u, b)
+    t = db.get(M.Town, x.target_id)
     if not t or t.suspended: raise HTTPException(410, "This Hood is no longer available")
     if db.get(M.TownMember, (t.id, u.id)): raise HTTPException(409, "Already a member")
     if db.get(M.TownBan, (t.id, u.id)): raise HTTPException(403, "You've been removed from this Hood by its moderators")
@@ -142,3 +162,31 @@ def use(tok: str, b: UseIn | None = None, u: M.User = Depends(write_limit("ping"
         res = {"requested": True}
     audit(db, u.handle, f"qr.{x.kind}", f"{x.id} town:{t.id}"); db.commit()
     return {**res, "target": {"kind": "town", "id": t.id, "name": t.name}}
+
+
+def _count_use(db: Session, x: QrToken):
+    cond = [QrToken.id == x.id, QrToken.revoked_at.is_(None), QrToken.expires_at > now_ms()]
+    if x.max_uses is not None: cond.append(QrToken.uses < QrToken.max_uses)
+    if db.execute(update(QrToken).where(*cond).values(uses=QrToken.uses + 1)).rowcount != 1: raise HTTPException(410, "This QR code has been used up")
+
+def _use_group(db: Session, x: QrToken, u: M.User, b: UseIn) -> dict:
+    """join: the admin who made the code already approved, so the person is added (blocks with any member still refuse);
+    request: lands in the group's request list for admins (GET/POST /conv/{cid}/requests)."""
+    from .routes_groups import settings, save, changed
+    from .v2common import blocked_between
+    c = db.get(M.Conv, x.target_id)
+    if not c or not c.group or not c.members: raise HTTPException(410, "This group is no longer available")
+    if u.id in c.members: raise HTTPException(409, "Already a member")
+    if any(blocked_between(db, u.id, m) for m in c.members): raise HTTPException(403, "You can't join this group")
+    from .user_app import setting as ua_setting
+    if len(c.members) + 1 > ua_setting(db, "limits.maxGroupSize", u): raise HTTPException(409, "This group is full")
+    _count_use(db, x)
+    tgt = {"kind": "group", "id": c.id, "name": c.title}
+    if x.kind == "join":
+        st = {k: dict(v) for k, v in (c.state or {}).items()}; st[u.id] = {}; c.state = st; c.members = [*c.members, u.id]
+        audit(db, u.handle, "qr.join", f"{x.id} group:{c.id}"); changed(db, c, u, f"{u.name} joined with a QR code")
+        return {"joined": True, "target": tgt}
+    g = {**((c.state or {}).get("_g") or {}), **settings(c)}
+    reqs = [r for r in (g.get("requests") or []) if r.get("uid") != u.id] + [{"uid": u.id, "note": (b.note or "")[:200], "at": now_ms()}]
+    g["requests"] = reqs[-200:]; save(c, g); audit(db, u.handle, "qr.request", f"{x.id} group:{c.id}"); db.commit()
+    return {"requested": True, "target": tgt}

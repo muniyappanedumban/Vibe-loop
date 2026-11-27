@@ -419,7 +419,7 @@ export function NewChat({ navigation, route }: any) {
   const isFriend = found && st.friends.some(f => f.id === found.id);
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CHeader title="Start a Hush" sub="Find people by their exact @ID" right={<CIconBtn name="qr" label="My code" onPress={() => navigation.navigate('MyCode')} />} />
+      <CHeader title="Start a Hush" sub="Find people by their exact @ID" right={<View style={{ flexDirection: 'row' }}><CIconBtn name="camera" label="Scan to join" onPress={() => navigation.navigate('QrJoin')} /><CIconBtn name="qr" label="My code" onPress={() => navigation.navigate('MyCode')} /></View>} />
       <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><CInput placeholder="@exact.id" value={h} onChangeText={t => setH(t.trim().toLowerCase())} autoCapitalize="none" /></View><CBtn title="Find" icon="search" onPress={find} style={{ marginTop: 0, height: 50 }} /></View>
       {found ? (
         <CCard style={{ marginBottom: 16 }}>
