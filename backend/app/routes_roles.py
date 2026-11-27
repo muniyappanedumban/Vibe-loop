@@ -74,9 +74,9 @@ def put_custom_role(name: str, b: CustomRoleIn, u: M.User = Depends(owner_only),
     if bad: raise HTTPException(400, f"Unknown group or permission: {bad[0]}")
     perms = sorted({p for g in b.groups for p in PERMISSION_GROUPS[g]} | set(b.perms))
     if not perms: raise HTTPException(400, "A role needs at least one permission")
-    row = db.get(M.KV, (CUSTOM_NS, f"def:{name}")); val = {"label": b.label, "groups": b.groups, "perms": perms, "by": u.handle, "at": M.now_ms()}
-    if row: row.value = val
-    else: db.add(M.KV(ns=CUSTOM_NS, key=f"def:{name}", value=val))
+    val = {"label": b.label, "groups": b.groups, "perms": perms, "by": u.handle, "at": M.now_ms()}
+    from .kvutil import kv_put
+    kv_put(db, CUSTOM_NS, f"def:{name}", val)
     audit(db, u.handle, "roles.custom_set", f"{name}={','.join(perms)}"); db.commit()
     return {"name": name, **val}
 
@@ -98,8 +98,7 @@ def assign_custom_role(uid: str, b: AssignIn, u: M.User = Depends(owner_only), d
     if not t or t.role == "owner" or t.id == u.id: raise HTTPException(404, "User not found")
     if not db.get(M.KV, (CUSTOM_NS, f"def:{b.name}")): raise HTTPException(404, "No such role")
     t.role = "custom"
-    row = db.get(M.KV, (CUSTOM_NS, f"user:{uid}"))
-    if row: row.value = {"name": b.name}
-    else: db.add(M.KV(ns=CUSTOM_NS, key=f"user:{uid}", value={"name": b.name}))
+    from .kvutil import kv_put
+    kv_put(db, CUSTOM_NS, f"user:{uid}", {"name": b.name})
     audit(db, u.handle, "roles.custom_assign", f"{t.handle} → {b.name}"); db.commit()
     return {"userId": uid, "role": "custom", "customRole": b.name}

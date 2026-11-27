@@ -105,9 +105,8 @@ def put_scope(uid: str, b: ScopeIn, u: M.User = Depends(perm("security")), db: S
     zones = sorted({z.strip().upper() for z in b.zones if z.strip()})
     if any(len(z) > 12 for z in zones): raise HTTPException(400, "Zone codes are short (e.g. TN, KA)")
     before = scope(db, uid); val = {"modules": sorted(set(b.modules)), "zones": zones}
-    r = db.get(M.KV, (SCOPE_NS, uid))
-    if r: r.value = val
-    else: db.add(M.KV(ns=SCOPE_NS, key=uid, value=val))
+    from .kvutil import kv_put
+    kv_put(db, SCOPE_NS, uid, val)
     audit(db, u.handle, "staff.scope", f"{t.handle} {before} → {val} · {b.reason[:120]}"); db.commit()
     return {"userId": uid, **val}
 
@@ -118,9 +117,9 @@ def break_glass(b: BreakGlassIn, u: M.User = Depends(perm()), db: Session = Depe
     if u.role != "security_admin": raise HTTPException(403, "Emergency access is for security admins")
     if not u.totp_secret: raise HTTPException(403, "Turn on two-factor sign-in first")
     until = M.now_ms() + b.minutes * 60_000
-    r = db.get(M.KV, (BG_NS, u.id)); val = {"until": until, "reason": b.reason, "at": M.now_ms()}
-    if r: r.value = val
-    else: db.add(M.KV(ns=BG_NS, key=u.id, value=val))
+    val = {"until": until, "reason": b.reason, "at": M.now_ms()}
+    from .kvutil import kv_put
+    kv_put(db, BG_NS, u.id, val)
     for w in db.scalars(select(M.User).where(M.User.role.in_(("owner", "security_admin")), M.User.id != u.id)):
         db.add(M.Notice(user_id=w.id, kind="security", title=f"Emergency admin access used by {u.handle}", body=f"{b.minutes} min · {b.reason[:200]}"))
     audit(db, u.handle, "staff.break_glass", f"{b.minutes}min · {b.reason[:200]}"); db.commit()
