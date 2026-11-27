@@ -18,7 +18,7 @@ export function Splash() {
   const fade = useRef(new Animated.Value(0)).current;
   useEffect(() => { Animated.timing(fade, { toValue: 1, duration: 500, useNativeDriver: true }).start(); }, []);
   return (
-    <View style={{ flex: 1, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ flex: 1, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' }}>
       <LinearGradient colors={['#24242E', '#0E1838']} style={StyleSheet.absoluteFill} />
       <Animated.View style={{ alignItems: 'center', opacity: fade, transform: [{ scale: fade.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }] }}>
         <Logo size={84} />
@@ -75,7 +75,7 @@ export default function Onboarding({ navigation }: any) {
   const go = (n: number) => { ref.current?.scrollTo({ x: n * width, animated: true }); setI(n); };
   const last = i === SLIDES.length - 1;
   return (
-    <View style={{ flex: 1, backgroundColor: C.ink }}>
+    <View style={{ flex: 1, backgroundColor: C.night }}>
       <LinearGradient colors={['#24242E', '#0E1838']} style={StyleSheet.absoluteFill} />
       <View style={[s.blob, { backgroundColor: i === 1 ? '#12A27C' : C.pink, top: 60, right: -60 }]} />
       <View style={[s.blob, { backgroundColor: C.violet, top: 240, left: -80 }]} />

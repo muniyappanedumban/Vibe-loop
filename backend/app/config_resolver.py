@@ -134,7 +134,13 @@ def layers(db: Session) -> dict: return {r.key: r.value for r in db.scalars(sele
 def version(db: Session) -> int: return int((kv(db, "config_meta", "version") or {}).get("v", 1))
 def zones(db: Session) -> dict: return kv(db, "appcfg", "zones") or DEFAULT_ZONES
 def slabs(db: Session) -> list: return (kv(db, "appcfg", "slabs") or {}).get("items") or DEFAULT_SLABS
-def languages(db: Session) -> dict: return kv(db, "appcfg", "languages") or DEFAULT_LANGS
+OLD_SEED_LANGS = ["en", "hi", "ta", "te", "kn", "ml", "mr", "bn"]  # what seed.py stored before #127
+def languages(db: Session) -> dict:
+    v = kv(db, "appcfg", "languages")
+    if not v: return DEFAULT_LANGS
+    # Upgrade: a list still equal to the old seed was never chosen by an admin, so show all 22 (#127). Admin edits win.
+    if v.get("available") == OLD_SEED_LANGS: return {**v, "available": DEFAULT_LANGS["available"]}
+    return v
 
 def zone_for(country: str, zs: dict) -> str:
     for k, z in zs.items():
