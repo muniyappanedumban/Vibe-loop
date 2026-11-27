@@ -36,3 +36,8 @@ Object.assign(ADDON_SCREENS, { GroupInfo });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+
+// Question + Link posts (EM-13-008 / EM-13-009)
+import { AskOrShare } from '../AskOrShare';
+Object.assign(ADDON_SCREENS, { AskOrShare });
+ADDON_ENTRIES.push({ route: 'AskOrShare', title: 'Ask or share a link', sub: 'Question posts and link posts', icon: 'bulb', module: 'glow', flag: 'glow.askOrShare' });
