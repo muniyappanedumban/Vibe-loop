@@ -64,7 +64,7 @@ given because no source records any. Production exposure needs the Owner's go-ah
 | DP-01 | Decide the public API surface and versioning style (`/v1/...` alias vs an `API-Version` header). Write the decision into doc 31 | Owner + dendo-ea | none | S2 | P1 | S | Decision recorded. The partner surface is listed by path; `/admin/*` and `/addons/*` are excluded | n/a (decision) |
 | DP-02 | Deprecation middleware: `Deprecation` + `Sunset` + `Link` headers on registered old paths (`/feed`, `/search`) | dendo-ea | DP-01 | S3 | P2 | S | Old paths send the headers; new paths don't. Doc 13 states the notice period (PROPOSED: 90 days) | to add: `test_deprecation_headers` |
 | DP-03 | Check that doc 13 and `openapi.json` are up to date (run `gen_docs.py` and diff) | vibeloop1 (CI files) | A1 GitHub billing (BLOCKED) | S3 | P2 | MICRO | CI fails when doc 13 is stale | to add: CI job; locally `python scripts/gen_docs.py && git diff --exit-code docs/13*` |
-| DP-04 | Decide whether `/docs` and `/openapi.json` stay public in prod or are restricted to staff or a partner subset | Owner + dendo-ea | DP-01 | S2 | P1 | S | Prod config set. The schema doesn't list `/admin` for anonymous callers, or the exposure is explicitly accepted in SECURITY.md | to add: `test_openapi_exposure_prod` |
+| DP-04 | **DECIDED 27 Nov 2026 (owner may override):** `/docs`, `/redoc` and `/openapi.json` are off when `ENV=prod` and on in dev/staging. Override with `API_DOCS_IN_PROD=1`. A partner-only schema subset comes later with DP-01 | dendo-ea (decision recorded for the Owner) | — | S2 | P1 | S | Prod returns 404 for all three URLs; staging still serves them | `tests/test_ist_and_docs.py::test_api_docs_off_in_prod_on_in_dev` (PR: IST/docs) |
 
 ### Phase 1: Partner credentials and limits
 
