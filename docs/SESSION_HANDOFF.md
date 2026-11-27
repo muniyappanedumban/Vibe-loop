@@ -2,6 +2,15 @@
 
 Each session appends: changed files/PRs, tests, migrations, flags, known issues, next task. Newest first.
 
+## 2026-11-27 (evening) — vibeloop1 (coordinator)
+- Owner's standing rule: no deploys until the owner says "deploy"; vibeloop2 merges pull requests on green GitHub CI. The local merge train is stopped.
+- Merged: #163 status docs, #164 Lexicon, #167 Android hardening, #171 delete-account page, #177 admin favicon, #178 Valkey, #190 dark-mode contrast, #211 iOS build settings, #212 production files, #223 Dependabot rules.
+- Open: #238 CI hardening (hashed dev lock, S3 tests, branch and migration guards), #239 landing refund and delivery pages plus a CI job for the landing site.
+- Production (AWS, Mumbai) is live at build 88abe86: one host, RDS, S3, Secrets Manager, alarms. Media is on the host disk and the worker is off until the next deploy. A manual database backup to S3 was verified (615 KB, 273 tables).
+- V2 audit: docs/HUSH_GLOW_V2_GAP.md, 39 `HGV2-*` register rows, tasks in the queue. No migration.
+- Known issues: CloudFront is blocked until AWS verifies the account; nobody can get a production sign-in code until MSG91 and DLT are ready.
+- Next: HGV2-D1 (Ads Desk route clash), HGV2-01 (flag dimensions), release and production deploy workflows.
+
 ## 2026-11-27 — vibeloop1 (coordinator)
 - PRs: #121 Flick audio, #124 settings arrows, #139 LifeReel bucket list, #161 Appearance (Light/Dark/System).
 - Merged and deployed every queued PR from #118 to #158 through local CI (GitHub Actions is billing-blocked). Each merge commit records the CI result.
