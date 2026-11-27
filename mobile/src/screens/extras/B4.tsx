@@ -25,7 +25,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
 const Empty = ({ text }: { text: string }) => <Text style={T.small}>{text}</Text>;
 const Chips = ({ children }: { children: React.ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{children}</View>;
-const when = (t: number) => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 function useAct() {
   const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<any>, ok?: string) => { setBusy(true); try { await fn(); if (ok) show(ok); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };

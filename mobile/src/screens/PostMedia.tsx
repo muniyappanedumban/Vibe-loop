@@ -146,7 +146,7 @@ export function EditPost({ navigation, route }: any) {
   );
 }
 
-export const fmt = (ms: number) => new Date(ms).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+export const fmt = (ms: number) => new Date(ms).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Quick picks for a publish time (no native date picker needed). */
 export function schedulePresets(maxDays: number): { label: string; at: number }[] {

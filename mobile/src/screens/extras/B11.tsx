@@ -203,7 +203,7 @@ type Tb = { prompt: Prompt | null; entries: TbEntry[]; mine: TbEntry | null; min
 const PostThumb = ({ p }: { p: PostB }) => <View style={{ marginTop: 8, padding: 10, borderRadius: 10, backgroundColor: '#F4F2FA' }}>
   {p.mediaUrl && p.mediaKind !== 'video' ? <Image source={src(p.mediaUrl)} style={{ width: '100%', height: 150, borderRadius: 8, marginBottom: 6 }} accessibilityLabel="Original post" /> : null}
   <Text style={T.small} numberOfLines={3}>{p.text || (p.mediaKind === 'video' ? '(video post)' : '(media post)')}</Text>
-  <Text style={T.tiny}>Originally posted {new Date(p.at).toLocaleDateString()}</Text>
+  <Text style={T.tiny}>Originally posted {new Date(p.at).toLocaleDateString('en-IN')}</Text>
 </View>;
 export function ThrowbackThursday() {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Tb>('/addons/b11/throwback');
@@ -213,13 +213,13 @@ export function ThrowbackThursday() {
     <Header title="Throwback Thursday" sub="A weekly prompt — bring back one of your old posts" />
     {!d ? <Wait err={err} retry={reload} /> : !d.prompt ? <Card><Empty text="This week's throwback hasn't been unlocked yet — check back on Thursday." /></Card> : <>
       <Card style={{ backgroundColor: C.violetSoft }}>
-        <Text style={T.tiny}>THIS WEEK · {d.prompt.week} · CLOSES {new Date(d.prompt.closesAt).toLocaleDateString()}</Text>
+        <Text style={T.tiny}>THIS WEEK · {d.prompt.week} · CLOSES {new Date(d.prompt.closesAt).toLocaleDateString('en-IN')}</Text>
         <Text style={[T.h2, { marginTop: 4 }]}>{d.prompt.text}</Text>
       </Card>
       <Section title={d.mine ? 'Change your throwback' : 'Your throwback'}><Card>
         <Text style={T.small}>Pick one of your posts at least {d.minAgeDays} days old.</Text>
         {!posts ? <Wait err={perr} retry={preload} /> : !posts.length ? <Empty text="You don't have a post that's old enough yet." /> : posts.slice(0, 20).map(p =>
-          <Row key={p.id} icon={p.mediaUrl ? 'image' : 'text'} title={(p.text || '(media post)').slice(0, 60)} sub={new Date(p.at).toLocaleDateString()} onPress={() => setPick(p.id)}
+          <Row key={p.id} icon={p.mediaUrl ? 'image' : 'text'} title={(p.text || '(media post)').slice(0, 60)} sub={new Date(p.at).toLocaleDateString('en-IN')} onPress={() => setPick(p.id)}
             right={pick === p.id ? <Tag label="PICKED" /> : undefined} />)}
         <Field label="Caption" value={cap} onChangeText={setCap} maxLength={200} placeholder="Where it all began…" />
         <Btn icon="undo" title={busy ? 'Posting…' : d.mine ? 'Replace my throwback' : 'Post throwback'} disabled={busy || !pick || cap.trim().length < 2}

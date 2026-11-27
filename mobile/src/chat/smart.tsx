@@ -51,7 +51,7 @@ export function TokenCard({ tk, me, onOpenId }: { tk: Token; me: boolean; onOpen
       <Text style={{ fontWeight: '700', color: fg }}>Mystery Drop</Text>
       <Text style={{ color: open ? fg : soft, marginTop: 4, fontSize: 15 }}>{open ? tk.text : 'Tap to reveal'}</Text>
     </Pressable>);
-  if (tk.t === 'timer') return <View style={{ minWidth: 200 }}><Text style={{ fontWeight: '700', color: fg }}>Together Timer · {tk.label}</Text><View style={{ marginTop: 4 }}><Text style={{ color: fg }}><Countdown at={tk.at} /></Text></View><Text style={{ color: soft, fontSize: 11 }}>{new Date(tk.at).toLocaleString()}</Text></View>;
+  if (tk.t === 'timer') return <View style={{ minWidth: 200 }}><Text style={{ fontWeight: '700', color: fg }}>Together Timer · {tk.label}</Text><View style={{ marginTop: 4 }}><Text style={{ color: fg }}><Countdown at={tk.at} /></Text></View><Text style={{ color: soft, fontSize: 11 }}>{new Date(tk.at).toLocaleString('en-IN')}</Text></View>;
   if (tk.t === 'place') return (
     <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${tk.lat},${tk.lng}`)} style={{ minWidth: 200, flexDirection: 'row', gap: 10, alignItems: 'center' }} accessibilityRole="link">
       <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="globe" size={20} color={me ? '#fff' : CC.teal} /></View>

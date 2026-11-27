@@ -28,7 +28,7 @@ const quiet = (p: Promise<any>) => p.catch(() => undefined);
 const pad = (n: number) => String(n).padStart(2, '0');
 const hhmm = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 const parseHM = (s: string) => { const m = s.trim().match(/^(\d{1,2}):(\d{2})$/); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : NaN; };
-const clock = (t: number) => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const clock = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const left = (t: number) => { const d = t - Date.now(); if (d <= 0) return 'closing…'; const h = Math.floor(d / 3600_000); return h >= 48 ? `${Math.floor(h / 24)} days left` : h >= 1 ? `${h} h left` : `${Math.max(1, Math.round(d / 60_000))} min left`; };
 const tzNow = () => -new Date().getTimezoneOffset();
 
@@ -53,7 +53,7 @@ export function HushNightOwl({ navigation }: any) {
           {d.active ? <Tag label={`${d.held} HELD`} color={C.ink} bg={C.lime} /> : null}
         </View>
         {d.set ? <Text style={[T.small, { marginTop: 6, color: d.active ? '#ddd' : C.inkSoft }]}>
-          {hhmm(d.startMin!)} – {hhmm(d.endMin!)}{d.active && d.windowEnd ? ` · digest at ${new Date(d.windowEnd).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : ''}</Text> : null}
+          {hhmm(d.startMin!)} – {hhmm(d.endMin!)}{d.active && d.windowEnd ? ` · digest at ${new Date(d.windowEnd).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : ''}</Text> : null}
       </Card>
       <Card style={{ marginTop: S.md }}>
         <View style={{ flexDirection: 'row', gap: S.md }}>
