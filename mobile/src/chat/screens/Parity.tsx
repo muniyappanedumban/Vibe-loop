@@ -11,6 +11,7 @@ import { useFeature, feature } from '../../lib/config';
 import { chat } from '../useChat';
 import { useHushPrefs } from '../hushPrefs';
 import { LENSES, LensOverlay } from '../../components/Lens';
+import { lexText } from '../../lib/lexicon';
 
 // ---------- WebRTC (native: react-native-webrtc, web: browser APIs) ----------
 const RTC: any = Platform.OS === 'web' ? { RTCPeerConnection: (globalThis as any).RTCPeerConnection, RTCSessionDescription: (globalThis as any).RTCSessionDescription, RTCIceCandidate: (globalThis as any).RTCIceCandidate, mediaDevices: (globalThis as any).navigator?.mediaDevices } : (() => { try { return require('react-native-webrtc'); } catch { return null; } })();
@@ -166,13 +167,13 @@ export function LiveCamera({ navigation, route }: any) {
   const [perm, ask] = Cam ? Cam.useCameraPermissions() : [null, async () => null];
   const [facing, setFacing] = useState<'front' | 'back'>('front'); const [lens, setLens] = useState<string>(LENSES[0].key); const [shot, setShot] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const ref = useRef<any>(null);
-  if (!Cam) return <CScreen><CHeader title="Live Lens" /><CNotReady what="Camera works in the mobile app" why="Open VibeLoop on Android or iOS to use the live camera with lenses and send Snaps." /></CScreen>;
+  if (!Cam) return <CScreen><CHeader title="Live Lens" /><CNotReady what="Live Lens on web" why={lexText('The live camera works in the VibeLoop app on Android or iOS. Open it there to use lenses and send Snaps.')} /></CScreen>;
   if (!perm?.granted) return <CScreen><CHeader title="Live Lens" /><CCard style={{ alignItems: 'center', gap: 12, paddingVertical: 30 }}><ChatIcon name="camera" size={48} color={CC.teal} /><Text style={ct.h3}>Allow the camera</Text><CBtn title="Allow camera" onPress={ask} /></CCard></CScreen>;
   const snap = async () => { try { const p = await ref.current?.takePictureAsync({ quality: 0.8 }); if (p?.uri) setShot(p.uri); } catch (e: any) { show(e?.message ?? 'Could not take photo', true); } };
   const send = async () => {
     if (!shot) return; setBusy(true);
     try {
-      if (convId) { await chat.send(convId, { text: 'Snap', kind: feature('snaps') ? 'snap' : 'file' }, { uri: shot, name: `snap-${Date.now()}.jpg`, mime: 'image/jpeg', size: 1 }); show('Snap sent — opens once'); setTimeout(() => navigation.goBack(), 600); }
+      if (convId) { await chat.send(convId, { text: lexText('Snap'), kind: feature('snaps') ? 'snap' : 'file' }, { uri: shot, name: `snap-${Date.now()}.jpg`, mime: 'image/jpeg', size: 1 }); show(lexText('Snap sent — opens once')); setTimeout(() => navigation.goBack(), 600); }
       else navigation.navigate('NewPost', { mode: 'post', uri: shot, lens });
     } catch (e: any) { show(e?.message ?? 'Failed', true); } finally { setBusy(false); }
   };
@@ -182,7 +183,7 @@ export function LiveCamera({ navigation, route }: any) {
       <View style={StyleSheet.absoluteFill} pointerEvents="none"><LensOverlay lens={lens} /></View>
       <View style={{ position: 'absolute', top: 50, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
         <Pressable onPress={() => navigation.goBack()} accessibilityLabel="Close" style={lc.round}><ChatIcon name="close" size={22} color="#fff" /></Pressable>
-        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{convId ? `Snap to ${route?.params?.title ?? 'chat'}` : 'Live Lens'}</Text>
+        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{convId ? lexText(`Snap to ${route?.params?.title ?? 'chat'}`) : 'Live Lens'}</Text>
         <Pressable onPress={() => setFacing(f => (f === 'front' ? 'back' : 'front'))} accessibilityLabel="Flip camera" style={lc.round}><ChatIcon name="switch" size={22} color="#fff" /></Pressable>
       </View>
       <View style={{ position: 'absolute', bottom: 36, left: 0, right: 0 }}>
@@ -208,7 +209,7 @@ export function SnapView({ navigation, route }: any) {
   const full = url?.startsWith('/') ? base + url : url;
   return (
     <Pressable style={{ flex: 1, backgroundColor: '#000' }} onPress={() => navigation.goBack()} onLongPress={() => msgId && call('POST', `/messages/${msgId}/screenshot`).catch(() => {})}>
-      {full && kind !== 'video' ? <Image source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : <Text style={{ color: '#fff', margin: 60 }}>{full ? 'Video snap' : 'This snap is no longer available'}</Text>}
+      {full && kind !== 'video' ? <Image source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : <Text style={{ color: '#fff', margin: 60 }}>{lexText(full ? 'Video Snap' : 'This Snap is no longer available')}</Text>}
       <Text style={{ position: 'absolute', top: 56, right: 20, color: '#fff', fontWeight: '700', fontSize: 18 }}>{left}</Text>
     </Pressable>
   );
