@@ -23,6 +23,8 @@ from . import content_prefs as _CP  # noqa: E402  FSI-3 content preferences
 router.include_router(_CP.router)
 from . import stories_recs as _SR  # noqa: E402  FSI-7 story tray + suggestions
 router.include_router(_SR.router)
+from . import fsi_analytics as _FA  # noqa: E402  FSI-9 feed / interest / preference analytics
+router.include_router(_FA.router)
 from . import regional_trends as _RTR  # noqa: E402  ADMIN-6 regional trends
 router.include_router(_RTR.router)
 from . import spark_boost as SB  # noqa: E402  Spark Boost (mounted here; ranking hook below)

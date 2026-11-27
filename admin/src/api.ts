@@ -107,3 +107,11 @@ export async function uploadFile(file: File, onProgress?: (pct: number) => void)
   }
   return api<Uploaded>(`/uploads/${start.uploadId}/complete`, { method: 'POST' });
 }
+
+/** Download an authenticated CSV (or any file) from the API and save it with this name. */
+export async function downloadCsv(path: string, name: string) {
+  const tok = getToken();
+  const r = await fetch(API_URL + path, { headers: tok ? { Authorization: `Bearer ${tok}` } : {} });
+  if (!r.ok) throw new Error(`Download failed (${r.status})`);
+  const url = URL.createObjectURL(await r.blob()); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url);
+}
