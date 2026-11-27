@@ -181,8 +181,10 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
     u = M.User(email=b.email.lower(), handle=h, name=b.name, password_hash=hash_password(b.password), role="creator")
     db.add(u); db.flush(); audit(db, u.handle, "auth.signup")
     from .routes_security import start_session
-    tok = start_session(db, u, req, "sign-up"); db.commit()
-    return {"token": tok, "user": user_admin_json(u)}
+    tok = start_session(db, u, req, "sign-up")
+    from .refresh_tokens import issue, sid_of
+    rt = issue(db, u, sid_of(tok)); db.commit()
+    return {"token": tok, "refreshToken": rt, "user": user_admin_json(u)}
 @app.post("/auth/login")
 def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     ident = b.email.strip().lower()[:200]
@@ -747,3 +749,4 @@ from . import routes_device_login; app.include_router(routes_device_login.router
 from . import routes_account_mode; app.include_router(routes_account_mode.router)  # HGV2-02 general/professional/organisation + Hush/Glow + work switch
 from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped QR invite tokens (features.qrTokens)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
+from . import refresh_tokens; app.include_router(refresh_tokens.router)  # EM-20-006 refresh-token rotation + reuse detection
