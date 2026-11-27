@@ -26,7 +26,7 @@ Status today (26 Nov 2026): staging only. Production (vlq #4) is parked until th
 
 | Name | What it is | Notes |
 |------|-----------|-------|
-| `ENV` | `production` | Turns off demo OTP and the money sandbox |
+| `ENV` | `prod` (the only accepted values are `dev` and `prod`, see `backend/app/config.py`; anything else stops the app at start-up) | Turns off demo OTP and the money sandbox |
 | `DATABASE_URL` | Primary Postgres URL | RDS, TLS required |
 | `DATABASE_READ_URL` | Read replica URL (optional) | |
 | `REDIS_URL` | Redis for rate limits, cache, realtime fan-out | ElastiCache |

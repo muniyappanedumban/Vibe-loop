@@ -71,3 +71,14 @@ def test_marketing_pages_redirect_to_landing_when_configured(client, monkeypatch
     assert client.get("/_site/help").status_code == 200                       # member/CMS pages stay here
     monkeypatch.setenv("SITE_INDEX", "1")
     assert "Sitemap: https://www.vibeloop.example/sitemap.xml" in client.get("/_site/robots.txt").text
+
+
+def test_public_account_deletion_page(client, monkeypatch):
+    """Play policy: a public web page explains how to delete the account, what goes and what is kept."""
+    monkeypatch.setenv("APP_WEB_URL", "https://app.example.test")
+    r = client.get("/_site/delete-account")
+    assert r.status_code == 200
+    h = r.text
+    assert "Delete your VibeLoop account" in h and "Delete account" in h and "https://app.example.test/" in h
+    assert re.search(r"<b>\d+ days</b>", h) and "What is kept" in h and "GST" in h
+    assert "/delete-account" in client.get("/_site/sitemap.xml").text

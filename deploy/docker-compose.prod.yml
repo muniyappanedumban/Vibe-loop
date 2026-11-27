@@ -119,7 +119,7 @@ services:
     restart: unless-stopped
 
   redis:
-    image: redis:7.4-alpine
+    image: valkey/valkey:8-alpine   # BSD-3 open-source Redis fork (Redis 7.4+ is RSALv2/SSPL); same protocol
     command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --maxmemory 1gb --maxmemory-policy volatile-lru --appendonly no"]
     environment: { REDIS_PASSWORD: "${REDIS_PASSWORD:?set REDIS_PASSWORD}" }
     healthcheck: { test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep PONG"], interval: 5s, retries: 20 }
