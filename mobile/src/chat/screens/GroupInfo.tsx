@@ -44,6 +44,7 @@ export function GroupInfo({ navigation, route }: any) {
               {admin && r !== 'owner' && (owner || r !== 'admin') ? <CBtn small kind="coral" title="Remove" onPress={() => act(() => call('DELETE', `/conv/${id}/members/${m.id}`), 'Removed')} /> : null}
             </View>} />); })}
       </CCard>
+      {!(g as any).parent ? <RoomsPanel cid={id} members={g.members} admin={admin} navigation={navigation} /> : null}
       {admin ? <CCard style={{ marginBottom: 10 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>Linked community</Text>
         <Text style={[ct.small, { marginBottom: 6 }]}>Linking shows the community from this group. Joining the community never adds anyone to this chat.</Text>
@@ -57,5 +58,29 @@ export function GroupInfo({ navigation, route }: any) {
       </CCard> : null}
       <CBtn kind="coral" title="Leave group" disabled={busy} onPress={() => act(async () => { await call('POST', `/conv/${id}/leave`); navigation.navigate('ChatMain'); }, 'You left the group')} />
     </CScreen>{toast}</View>
+  );
+}
+
+/** Rooms inside a group (HGV2-11): list, open, and (admins) make a room from group members. */
+export function RoomsPanel({ cid, members, admin, navigation }: { cid: string; members: Member[]; admin: boolean; navigation: any }) {
+  const { toast, show } = useCToast(); const [rooms, setRooms] = useState<any[]>([]); const [title, setTitle] = useState(''); const [pick, setPick] = useState<string[]>([]); const [making, setMaking] = useState(false);
+  const load = () => call<any[]>('GET', `/conv/${cid}/rooms`).then(setRooms).catch(() => setRooms([]));
+  useEffect(() => { load(); }, [cid]);
+  const make = () => call<any>('POST', `/conv/${cid}/rooms`, { title: title.trim(), members: pick }).then(r => { setMaking(false); setTitle(''); setPick([]); chat.loadAll(); navigation.navigate('ChatRoom', { id: r.id }); }).catch(e => show(e.message, true));
+  const enter = (r: any) => (r.joined ? Promise.resolve() : call('POST', `/conv/${cid}/rooms/${r.id}/join`)).then(() => { chat.loadAll(); navigation.navigate('ChatRoom', { id: r.id }); }).catch(e => show(e.message, true));
+  if (!rooms.length && !admin) return null;
+  return (
+    <CCard style={{ marginBottom: 10 }}>
+      <Text style={[ct.h3, { marginBottom: 6 }]}>Rooms</Text>
+      {rooms.map(r => <CRow key={r.id} icon="chats" title={r.title} sub={`${r.members} members${r.joined ? '' : ' · not in it'}`} onPress={() => enter(r)} />)}
+      {!rooms.length ? <Text style={ct.small}>Split the group into smaller rooms — only group members can be in them.</Text> : null}
+      {admin && !making ? <CBtn small kind="ghost" icon="plus" title="New room" onPress={() => setMaking(true)} /> : null}
+      {making ? <View style={{ marginTop: 8 }}>
+        <CInput label="Room name" value={title} onChangeText={setTitle} maxLength={80} />
+        {members.map(m => <CToggle key={m.id} label={m.name} value={pick.includes(m.id)} onChange={v => setPick(p => v ? [...p, m.id] : p.filter(x => x !== m.id))} />)}
+        <CBtn small title="Make room" disabled={!title.trim()} onPress={make} />
+      </View> : null}
+      {toast}
+    </CCard>
   );
 }
