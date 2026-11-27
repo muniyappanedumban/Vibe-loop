@@ -64,10 +64,14 @@ def effective(db: Session, lang: str) -> dict:
     """What the app shows: shipped pack strings under the DB layer (DB wins)."""
     return {**shipped(lang)["strings"], **strings_of(db, lang)}
 
-def translatable(cat: dict) -> list[str]:
-    """Coverage keys. name.* Lexicon names are Latin-script brand words (vibeloop1, 27 Nov) → not counted as missing."""
-    P = _packs(); extra = list(P.catalog()) if P else []
-    return sorted({k for k in cat if not k.startswith("name.")} | set(extra))
+def translatable(cat: dict, db: Session | None = None) -> list[str]:
+    """Coverage keys. name.* Lexicon names are Latin-script brand words (vibeloop1, 27 Nov) → not counted as missing.
+    With vibeloop2's packs present, the app's key list is i18n_packs.catalog() (nav + actions), plus keys staff register."""
+    P = _packs()
+    if P:
+        reg = registered(db) if db is not None else {}
+        return sorted(set(P.catalog()) | {k for k in reg if not k.startswith("name.")})
+    return sorted({k for k in cat if not k.startswith("name.")})
 
 def pack_meta(db: Session, lang: str) -> dict:
     m = _kv(db, f"meta:{lang}"); pm = shipped(lang)["meta"]  # staff meta (KV) wins over the shipped pack's meta
@@ -90,10 +94,10 @@ def all_meta(db: Session) -> dict:
     """languages.meta for /app-config (cached per config version)."""
     from .cache import cache
     def build():
-        cat = catalogue(db); keys = translatable(cat); total = len(keys) or 1; out = {}
+        cat = catalogue(db); keys = translatable(cat, db); total = len(keys) or 1; out = {}
         for l in R.languages(db).get("available") or []:
-            src = {**cat, **strings_of(db, l)} if l == "en" else effective(db, l)
-            out[l] = {"coverage": round(sum(1 for k in keys if src.get(k)) / total, 4), **pack_meta(db, l)}
+            cov = 1.0 if l == "en" else round(sum(1 for k in keys if effective(db, l).get(k)) / total, 4)  # English is the source text
+            out[l] = {"coverage": cov, **pack_meta(db, l)}
         return out
     return cache.get_or_set(f"i18nmeta:{R.version(db)}", 300, build)
 
@@ -120,7 +124,7 @@ def put_keys(b: dict = Body(...), a: M.User = Depends(CFG), db: Session = Depend
 
 @router.get("/admin/i18n")
 def overview(a: M.User = Depends(CFG), db: Session = Depends(get_db)):
-    cat = catalogue(db); keys = translatable(cat); total = len(keys); langs = R.languages(db)
+    cat = catalogue(db); keys = translatable(cat, db); total = len(keys); langs = R.languages(db)
     out = []
     for l in langs.get("available") or []:
         if l == "en": continue
@@ -136,7 +140,7 @@ def one(lang: str, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
     if lang == "en":
         rows = [{"key": k, "english": cat[k], "text": s.get(k), "missing": False, "renamed": bool(s.get(k)) and s.get(k) != SEED.get(k, R.EN_STRINGS.get(k))} for k in sorted(cat)]
         return {"lang": lang, "meta": m, "rows": rows, "note": "English: text overrides the built-in name (e.g. rename name.Cockpit) for every app without a release"}
-    s = effective(db, lang); keys = set(translatable(cat))
+    s = effective(db, lang); keys = set(translatable(cat, db))
     rows = [{"key": k, "english": cat.get(k, k), "text": s.get(k), "missing": not s.get(k) and k in keys, "brandName": k.startswith("name."),
              "status": status_of(st, m, k) if s.get(k) else None} for k in sorted(set(cat) | keys)]
     rows += [{"key": k, "english": None, "text": v, "missing": False, "unknownKey": True} for k, v in sorted(s.items()) if k not in cat and k not in keys]
