@@ -26,7 +26,7 @@ import { useFeature as useFlag } from '../../lib/config';
 import * as Location from 'expo-location';
 import { Share } from 'react-native';
 import { CScreen, CTop, CHeader, CIconBtn, CAvatar, CCard, CBtn, CChip, CRow, CInput, CNotReady, CToggle, useCToast, ct, when, hue } from '../ui';
-import { useChat, chat, Conv, Msg } from '../useChat';
+import { useChat, chat, Conv, Msg, Status } from '../useChat';
 import { useFeature, useT } from '../../lib/config';
 import { switchModule } from '../../components/ModuleSwitch';
 import { online, call } from '../../lib/api';
@@ -66,14 +66,27 @@ export function ChatList({ navigation }: any) {
     <View style={{ flex: 1 }}>
       <CScreen>
         <CTop title={tr('nav.Chats', 'Hush')} sub={(() => { const u = st.convs.filter(c => !c.archived && !vaultIds.includes(c.id) && c.unread > 0).length; const on = st.convs.filter(c => !c.group && c.members[0]?.lastSeen && Date.now() - c.members[0].lastSeen! < 120_000).length; return [u ? `${u} unread chat${u === 1 ? '' : 's'}` : 'All caught up', on ? `${on} online now` : null].filter(Boolean).join(' · '); })()} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} right={<View style={{ flexDirection: 'row', gap: 8 }}><CIconBtn name="search" label="Find messages" onPress={() => navigation.navigate('ChatSearch')} /><CIconBtn name="star" label="Starred" onPress={() => navigation.navigate('Starred')} /></View>} />
-        {st.statuses.length ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }} style={{ marginBottom: 14 }}>
-            {st.statuses.slice(0, 8).map(s => { const by = typeof s.by === 'string' ? { name: 'You', hue: 180 } : s.by; return (
-              <Pressable key={s.id} onPress={() => navigation.navigate('StatusView', { id: s.id })} style={{ alignItems: 'center', width: 60 }}>
-                <LinearGradient colors={AQUA as any} style={{ padding: 2.5, borderRadius: 20 }}><View style={{ backgroundColor: CC.bg, borderRadius: 18, padding: 2 }}><CAvatar name={by.name} h={by.hue} size={48} /></View></LinearGradient>
-                <Text style={[ct.small, { fontSize: 11, marginTop: 4 }]} numberOfLines={1}>{by.name.split(' ')[0]}</Text>
-              </Pressable>); })}
-          </ScrollView>) : null}
+        {/* Notes (vlq #119): one entry per person — their newest Mood; a text Mood shows as a little note bubble above the avatar */}
+        {(() => {
+          const meAcct = useSession.getState().accounts.find(a => a.id === useSession.getState().activeId); const seen = new Set<string>(); const people: Status[] = [];
+          for (const s of [...st.statuses].sort((x, y) => y.at - x.at)) { const k = typeof s.by === 'string' ? 'me' : s.by.id; if (!seen.has(k)) { seen.add(k); people.push(s); } }
+          const mine = people.find(s => typeof s.by === 'string'); const others = people.filter(s => typeof s.by !== 'string').slice(0, 12);
+          const note = (s?: Status) => (s && s.kind === 'text' && s.text?.trim() ? s.text.trim() : null);
+          return (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingTop: 6 }} style={{ marginBottom: 14 }}>
+              <Pressable onPress={() => (mine ? navigation.navigate('StatusView', { id: mine.id }) : navigation.navigate('StatusCompose'))} style={st2.noteCell} accessibilityRole="button" accessibilityLabel={note(mine) ? `Your note: ${note(mine)}` : 'Leave a note'}>
+                <View style={[st2.bubble, !note(mine) && { backgroundColor: CC.tealSoft }]}><Text style={[st2.bubbleT, !note(mine) && { color: CC.teal }]} numberOfLines={2}>{note(mine) ?? '+ Note'}</Text></View>
+                <View style={{ padding: 2.5, borderRadius: 22, borderWidth: 2, borderColor: mine ? CC.teal : CC.line }}><CAvatar name={meAcct?.name ?? 'You'} h={meAcct?.hue ?? 180} size={48} /></View>
+                <Text style={[ct.small, { fontSize: 11, marginTop: 4 }]} numberOfLines={1}>Your note</Text>
+              </Pressable>
+              {others.map(s => { const by = s.by as Exclude<Status['by'], string>; const t = note(s); return (
+                <Pressable key={s.id} onPress={() => navigation.navigate('StatusView', { id: s.id })} style={st2.noteCell} accessibilityRole="button" accessibilityLabel={t ? `${by.name}'s note: ${t}` : `${by.name}'s Mood`}>
+                  {t ? <View style={st2.bubble}><Text style={st2.bubbleT} numberOfLines={2}>{t}</Text></View> : <View style={{ height: 34 }} />}
+                  <LinearGradient colors={AQUA as any} style={{ padding: 2.5, borderRadius: 22 }}><View style={{ backgroundColor: CC.bg, borderRadius: 20, padding: 2 }}><CAvatar name={by.name} h={by.hue} size={46} /></View></LinearGradient>
+                  <Text style={[ct.small, { fontSize: 11, marginTop: 4 }]} numberOfLines={1}>{by.name.split(' ')[0]}</Text>
+                </Pressable>); })}
+            </ScrollView>);
+        })()}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: 12 }}>
           {FOLDERS.map(([k, l]) => <CChip key={k} label={tr(`chat.folder.${k}`, l)} icon={k === 'requests' ? 'shield' : 'folder'} active={f === k} count={k === 'requests' ? reqs : undefined} onPress={() => setF(k)} />)}
         </ScrollView>
@@ -463,3 +476,9 @@ function LiveFooter() {
     </View>
   );
 }
+const st2 = StyleSheet.create({
+  noteCell: { alignItems: 'center', width: 78 },
+  bubble: { minHeight: 30, maxWidth: 78, backgroundColor: CC.surface, borderRadius: 14, paddingHorizontal: 8, paddingVertical: 5, marginBottom: 4, borderWidth: 1, borderColor: CC.line, justifyContent: 'center',
+    shadowColor: '#0C1E28', shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  bubbleT: { fontSize: 11, fontWeight: '600', color: CC.ink, textAlign: 'center' },
+});
