@@ -742,3 +742,4 @@ from . import routes_shoptags; app.include_router(routes_shoptags.router)  # sho
 from . import routes_device_login; app.include_router(routes_device_login.router)  # sign in with a code / approval from a signed-in device
 from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped QR invite tokens (features.qrTokens)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
+from . import routes_sealed; app.include_router(routes_sealed.router)  # #54 Sealed E2EE key directory (features.sealed)

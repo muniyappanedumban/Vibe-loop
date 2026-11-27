@@ -38,6 +38,7 @@ BASE["features"]["onboardingV2"] = True  # Onboarding v2 (own line so it never c
 BASE["features"]["rtlLayout"] = False  # mirror the layout for ur/ks/sd (vibeloop2) — opt-in until every screen is checked RTL
 BASE["features"]["chatBubble"] = False  # V7-NAV: one way into Hush (the Glow⇄Hush switch); admins can turn the floating bubble back on
 BASE["features"]["autoCaptions"] = False  # #98: off until CPU on the staging box is measured
+BASE["features"]["sealed"] = False  # #54 Sealed E2EE key directory (routes_sealed.py) — off until the client library ships and is reviewed
 BASE["features"]["qrTokens"] = False  # HGV2-09 scoped QR invite tokens (routes_qr.py) — off until the app scanner ships
 from . import user_app as _UA  # User App Settings: limits/defaults/access defaults come from one schema
 
