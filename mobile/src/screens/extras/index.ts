@@ -36,3 +36,7 @@ Object.assign(ADDON_SCREENS, { GroupInfo });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+
+// Take a break — temporary deactivation (EM-17-044)
+import { DeactivateAccount } from '../Privacy';
+Object.assign(ADDON_SCREENS, { DeactivateAccount });
