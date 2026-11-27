@@ -31,3 +31,6 @@ landing/dist
 landing/dist-ssr
 landing/data
 landing/.env.local
+
+# iOS Firebase config (keys stay outside the repo)
+mobile/GoogleService-Info*.plist
