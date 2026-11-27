@@ -214,6 +214,10 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     # Privacy: close-friends Blinks only for the author's close friends; private accounts' Blinks only for followers.
     _close = set(db.scalars(select(M.Friend.user_id).where(M.Friend.friend_id == u.id, M.Friend.close == True, M.Friend.user_id.in_({s.author_id for s in sparks if s.close} or {""}))))  # noqa: E712
     sparks = [s for s in sparks if s.author_id == u.id or (s.author_id not in hid and (not s.close or s.author_id in _close))]
+    from .content_prefs import active as _prefs, muted_author as _muted  # FSI-3: Blinks muted (stories/all) or hidden stay out
+    _cp = _prefs(db, u, "glow"); _hid = _cp["hide"].get("story", set()) | _cp["ni"].get("story", set())
+    posts = [p for p in posts if not __import__("app.content_prefs", fromlist=["post_blocked"]).post_blocked(_cp, p)]
+    sparks = [s for s in sparks if s.author_id == u.id or (s.id not in _hid and not _muted(_cp, s.author_id, "stories"))]
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
