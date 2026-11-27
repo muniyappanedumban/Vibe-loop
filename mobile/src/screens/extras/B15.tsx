@@ -186,7 +186,7 @@ export function CountdownTogether({ route }: any) {
 // ---------------- Wake-up Buddy ----------------
 type Wake = { id: string; dueAt: number; note: string; status: string; onTime: boolean; wokeAt: number | null; from: U; to: U; sentByMe: boolean; canConfirm: boolean; canCancel: boolean; buddyStreak?: number };
 type WakeData = { me: { streak: number; best: number; onTime: number; total: number }; graceMinutes: number; received: Wake[]; sent: Wake[] };
-const STATUS: Record<string, [string, string]> = { pending: ['SCHEDULED', C.violet], rung: ['RINGING', C.pink], awake: ['AWAKE', '#12A27C'], missed: ['MISSED', C.inkSoft], cancelled: ['CANCELLED', C.inkSoft] };
+const STATUS: Record<string, [string, string]> = { pending: ['SCHEDULED', C.violet], rung: ['RINGING', C.pink], awake: ['AWAKE', C.money], missed: ['MISSED', C.inkSoft], cancelled: ['CANCELLED', C.inkSoft] };
 export function WakeUpBuddy() {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<WakeData>('/addons/b15/wake', false); const { busy, act } = useAct(reload, show);
   const [friends, setFriends] = useState<{ id: string; name: string }[] | null>(null); const [to, setTo] = useState(''); const [time, setTime] = useState(''); const [note, setNote] = useState('');

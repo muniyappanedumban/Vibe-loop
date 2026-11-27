@@ -73,7 +73,7 @@ export function WatchQueue({ route }: any) {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Section title="Up next">{!d.queue.length ? <Empty text="Queue is empty — add something above." /> : <Card>{d.queue.map(w => <View key={w.id}>
         <Row icon={w.kind === 'show' ? 'play' : 'film'} title={w.title} sub={`Added by ${w.addedBy?.name ?? 'someone'}`}
-          right={<Pressable onPress={() => run('POST', `/addons/b7/watch/${w.id}/vote`)} accessibilityRole="button" accessibilityLabel="Upvote"><Tag label={`▲ ${w.votes}`} color={w.voted ? C.violet : C.inkSoft} bg={w.voted ? C.violetSoft : '#F1F1F4'} /></Pressable>} />
+          right={<Pressable onPress={() => run('POST', `/addons/b7/watch/${w.id}/vote`)} accessibilityRole="button" accessibilityLabel="Upvote"><Tag label={`▲ ${w.votes}`} color={w.voted ? C.violet : C.inkSoft} bg={w.voted ? C.violetSoft : C.track} /></Pressable>} />
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}>
           <Btn small kind="ghost" title={rate === w.id ? 'Pick stars' : 'Watched it'} icon="check" onPress={() => setRate(rate === w.id ? null : w.id)} />
           {w.mine ? <Btn small kind="ghost" title="Remove" icon="trash" onPress={() => run('DELETE', `/addons/b7/watch/${w.id}`, undefined, 'Removed')} /> : null}
@@ -161,7 +161,7 @@ export function HabitBuddies() {
       <Row icon="flame" title={h.title} sub={`with ${h.buddy?.name ?? '—'}${h.status === 'pending' ? (h.invitedMe ? ' · invited you' : ' · waiting for them') : ''}`} right={<Tag label={`🔥 ${h.streak}`} />} />
       {h.status === 'active' ? <>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginVertical: S.sm }}>{h.week.map(w => <View key={w.day} style={{ alignItems: 'center' }}>
-          <Text style={T.tiny}>{w.day.slice(8)}</Text><View style={{ width: 22, height: 22, borderRadius: 11, marginTop: 2, backgroundColor: w.me && w.buddy ? C.violet : w.me || w.buddy ? C.violetSoft : '#F1F1F4' }} /></View>)}</View>
+          <Text style={T.tiny}>{w.day.slice(8)}</Text><View style={{ width: 22, height: 22, borderRadius: 11, marginTop: 2, backgroundColor: w.me && w.buddy ? C.violet : w.me || w.buddy ? C.violetSoft : C.track }} /></View>)}</View>
         <Text style={T.small}>You {h.meToday ? '✓' : '·'}  {h.buddy?.name} {h.buddyToday ? '✓' : '·'} today · {h.bothDays} days together</Text>
         {!h.meToday ? <Btn small title="Check in today" icon="check" disabled={busy} onPress={() => run('POST', `/addons/b7/habits/${h.id}/checkin`, undefined, 'Checked in')} style={{ marginTop: S.sm }} /> : null}
       </> : h.invitedMe ? <Btn small title="Accept" disabled={busy} onPress={() => run('POST', `/addons/b7/habits/${h.id}/accept`, undefined, 'Let’s go')} style={{ marginTop: S.sm }} /> : null}

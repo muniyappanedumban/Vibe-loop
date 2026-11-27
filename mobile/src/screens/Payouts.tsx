@@ -106,7 +106,7 @@ export function Earnings({ navigation }: any) {
       </LinearGradient>
       <Btn title="Request payout" icon="cash" kind="ink" style={{ marginTop: S.lg }} onPress={() => navigation.navigate('Payout')} />
       <Section title="By stream">
-        <Card>{Object.entries(by).map(([k, v]) => <Row key={k} icon={k === 'tip' ? 'star' : k === 'product' ? 'download' : k === 'ticket' ? 'calendar' : k === 'membership' ? 'user' : 'loops'} title={k.replace('_', ' ').replace(/^./, c => c.toUpperCase())} right={<Text style={{ fontWeight: '700' }}>{money(v)}</Text>} />)}</Card>
+        <Card>{Object.entries(by).map(([k, v]) => <Row key={k} icon={k === 'tip' ? 'star' : k === 'product' ? 'download' : k === 'ticket' ? 'calendar' : k === 'membership' ? 'user' : 'loops'} title={k.replace('_', ' ').replace(/^./, c => c.toUpperCase())} right={<Text style={{ fontWeight: '700', color: C.ink }}>{money(v)}</Text>} />)}</Card>
       </Section>
       <Section title="Transactions">
         {st.txns.map(t => <Row key={t.id} icon="cash" tint="#12A27C" title={`${t.from} · ${t.kind.replace('_', ' ')}`} sub={`${ago(t.at)} · fee ${money(t.fee)}`} right={<Text style={{ fontWeight: '700', color: '#12A27C' }}>+{money(t.gross - t.fee)}</Text>} />)}

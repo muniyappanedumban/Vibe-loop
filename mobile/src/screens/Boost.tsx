@@ -4,7 +4,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Row, Chip, Field, StatStrip, Tag, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Row, Chip, Field, StatStrip, Tag, LoadError, useToast } from '../components/UI';
 import { SkeletonCard, FadeInUp } from '../lib/motion';
 import { call, online } from '../lib/api';
 import { SandboxBadge } from './Business';
@@ -13,20 +13,27 @@ const inr = (p?: number) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { max
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
 
 /** The disclosure shown on every boosted Drop / Blink. */
-export const BoostedTag = ({ label }: { label?: string }) => <Tag label={(label || 'Boosted').toUpperCase()} color={C.lime} bg="#FDE7F1" />;
+export const BoostedTag = ({ label }: { label?: string }) => <Tag label={(label || 'Boosted').toUpperCase()} color={C.white} bg={C.night} />;
+
+const MULTS = [1.1, 1.25, 1.5, 2, 2.5, 3];
 
 export function BoostCreate({ navigation, route }: any) {
   const targetKind: 'post' | 'blink' = route?.params?.targetKind ?? 'post'; const targetId: string = route?.params?.targetId; const preview: string = route?.params?.title ?? '';
   const { toast, show } = useToast(); const [budget, setBudget] = useState('200'); const [days, setDays] = useState(3); const [mult, setMult] = useState(1.25);
   const [q, setQ] = useState<any>(null); const [err, setErr] = useState<{ status?: number; msg: string } | null>(null); const [busy, setBusy] = useState(false);
   const paise = Math.round(Number(budget || 0) * 100);
-  useEffect(() => { if (!online() || paise < 100) return; const t = setTimeout(() => call<any>('GET', `/boosts/quote?budget=${paise}`).then(setQ).catch(e => setErr({ status: e.status, msg: e.message })), 250); return () => clearTimeout(t); }, [paise]);
+  useEffect(() => {
+    if (!online()) { setErr({ msg: 'Sign in to boost your posts.' }); return; }
+    if (paise < 100) { setQ(null); return; }
+    const t = setTimeout(() => call<any>('GET', `/boosts/quote?budget=${paise}`).then(r => { setQ(r); setErr(null); if (r?.maxMultiplier) setMult(m => m <= r.maxMultiplier ? m : Math.max(MULTS[0], ...MULTS.filter(x => x <= r.maxMultiplier))); }).catch(e => setErr({ status: e.status, msg: e.message })), 250);
+    return () => clearTimeout(t);
+  }, [paise]);
   const buy = async () => {
     setBusy(true); setErr(null);
     try { const b = await call<any>('POST', '/boosts', { targetKind, targetId, budget: paise, days, multiplier: mult }); show('Boosted — it’s marked “Boosted” everywhere'); setTimeout(() => navigation.replace('BoostDetail', { id: b.id }), 700); }
     catch (e: any) { setErr({ status: e.status, msg: e.message }); } finally { setBusy(false); }
   };
-  const mults = [1.1, 1.25, 1.5, 2, 2.5, 3].filter(m => !q || m <= q.maxMultiplier);
+  const mults = MULTS.filter(m => !q || m <= q.maxMultiplier);
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Boost this" sub={targetKind === 'blink' ? 'Your Blink' : 'Your Drop'} />
@@ -55,11 +62,12 @@ export function BoostCreate({ navigation, route }: any) {
 
 export function Boosts({ navigation }: any) {
   const [d, setD] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { if (online()) call<any>('GET', '/boosts').then(r => setD(r.boosts)).catch(e => setErr(e.message)); }, []);
+  const load = () => { if (!online()) { setErr('Sign in to see your boosts.'); return; } setErr(null); call<any>('GET', '/boosts').then(r => setD(r.boosts)).catch(e => setErr(e.message)); };
+  useEffect(load, []);
   return (
     <Screen>
       <Header title="My Boosts" sub="Paid and organic reach, side by side" />
-      {err ? <Card><Text style={T.small}>{err}</Text></Card> : !d ? <SkeletonCard media={false} /> : !d.length ? <Card><Text style={T.small}>No boosts yet. Open ••• on one of your public Drops → Boost this.</Text></Card> :
+      {err ? <LoadError msg={err} onRetry={load} /> : !d ? <SkeletonCard media={false} /> : !d.length ? <Card><Text style={T.small}>No boosts yet. Open ••• on one of your public Drops → Boost this.</Text></Card> :
         d.map((b, i) => (
           <FadeInUp key={b.id} index={i}><Card style={{ marginBottom: 10 }} onPress={() => navigation.navigate('BoostDetail', { id: b.id })}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><BoostedTag /><Text style={[T.h3, { flex: 1 }]}>{b.targetKind === 'blink' ? 'Blink' : 'Drop'} · {b.kind === 'awarded' ? 'awarded' : inr(b.budget)}</Text><Tag label={b.status.toUpperCase()} color={b.status === 'active' ? C.money : C.inkSoft} bg={b.status === 'active' ? C.moneySoft : C.track} /></View>
@@ -71,13 +79,13 @@ export function Boosts({ navigation }: any) {
 
 export function BoostDetail({ route }: any) {
   const id = route?.params?.id; const [b, setB] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
-  const load = () => call<any>('GET', `/boosts/${id}`).then(setB).catch(e => setErr(e.message));
-  useEffect(() => { if (online()) load(); }, [id]);
+  const load = () => { if (!online()) { setErr('Sign in to see this boost.'); return; } setErr(null); call<any>('GET', `/boosts/${id}`).then(setB).catch(e => setErr(e.message)); };
+  useEffect(load, [id]);
   const stop = () => call<any>('POST', `/boosts/${id}/stop`).then(r => { setB(r); show('Boost stopped'); }).catch(e => show(e.message, 'err'));
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Boost" sub={b ? `${b.targetKind === 'blink' ? 'Blink' : 'Drop'} · ${day(b.startsAt)} – ${day(b.endsAt)}` : ''} />
-      {err ? <Card><Text style={T.small}>{err}</Text></Card> : !b ? <SkeletonCard media={false} /> : (<>
+      {err ? <LoadError msg={err} onRetry={load} /> : !b ? <SkeletonCard media={false} /> : (<>
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}><BoostedTag /><Tag label={b.status.toUpperCase()} color={b.status === 'active' ? C.money : C.inkSoft} bg={b.status === 'active' ? C.moneySoft : C.track} /></View>
         <Text style={[T.tiny, { marginBottom: 6 }]}>PAID (BECAUSE OF THE BOOST)</Text>
         <StatStrip items={[{ label: 'Boosted views', value: String(b.paid?.impressions ?? 0) }, { label: 'People reached', value: String(b.paid?.reach ?? 0) }, { label: b.kind === 'awarded' ? 'Awarded' : 'Spent', value: b.kind === 'awarded' ? `${b.maxImpressions ?? 0} views` : `${inr(b.spent)} of ${inr(b.budget)}`, money: b.kind !== 'awarded' }]} />
