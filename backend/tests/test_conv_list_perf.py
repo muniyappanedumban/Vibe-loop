@@ -34,3 +34,19 @@ def test_batched_list_matches_per_conv_and_is_flat(client, riya):
     assert more == base, (base, more)
     rows = client.get("/conv", headers=riya).json()
     assert sum(1 for r in rows if r["last"] and r["last"]["text"].startswith("hi ")) == 12
+
+
+def test_bootstrap_query_count_flat(client, riya):
+    """PERF-2: the app's startup call doesn't add queries per loop, per legacy chat or per edge kind."""
+    client.get("/bootstrap", headers=riya)
+    base = count_queries(lambda: client.get("/bootstrap", headers=riya))
+    with SessionLocal() as db:
+        for i in range(8):
+            db.add(M.Loop(id=f"lp_perf{i}", owner_id="usr_riya", title=f"Perf loop {i}", template="t", opened_at=M.now_ms()))
+            db.add(M.Edge(user_id="usr_riya", kind="save", target=f"post_perf{i}"))
+        db.commit()
+    client.get("/bootstrap", headers=riya)
+    after = count_queries(lambda: client.get("/bootstrap", headers=riya))
+    assert after == base, (base, after)
+    b = client.get("/bootstrap", headers=riya).json()
+    assert sum(1 for l in b["loops"] if l["id"].startswith("lp_perf")) == 8 and sum(1 for t in b["social"]["saved"] if t.startswith("post_perf")) == 8
