@@ -61,3 +61,41 @@ export async function syncSealed(): Promise<void> {
 }
 
 export function stopSealed() { machine?.close?.(); machine = null; since = 0; }
+
+const MX = (uid: string) => `@${uid}:vibeloop`;
+const roomOf = (convId: string) => new sdk!.RoomId(`!${convId}:vibeloop`);
+
+/** Megolm keys rotate every 100 messages or 7 days (docs/HUSH_SEALED_E2EE_PLAN.md step 2). */
+function settings() {
+  const s = new sdk!.EncryptionSettings();
+  s.rotationPeriodMessages = BigInt(100);
+  s.rotationPeriod = BigInt(7 * 24 * 3600) * BigInt(1_000_000);   // microseconds
+  return s;
+}
+
+/** Encrypt one chat message for everyone in the conversation (their devices get the room key over Olm first).
+ *  Returns the m.room.encrypted content to send as `sealed` on POST /conv/{id}/messages. */
+export async function sealMessage(convId: string, memberIds: string[], text: string): Promise<Record<string, unknown>> {
+  if (!machine || !sdk) throw new Error('Sealed is not ready on this device');
+  const users = memberIds.map(u => new sdk!.UserId(MX(u)));
+  await machine.updateTrackedUsers(users); await pump();
+  const claim = await machine.getMissingSessions(users);
+  if (claim) await machine.markRequestAsSent(claim.id, claim.type, JSON.stringify(await call('POST', '/e2ee/keys/claim', JSON.parse(claim.body))));
+  for (const r of await machine.shareRoomKey(roomOf(convId), users, settings())) {
+    const res = await call('PUT', `/e2ee/sendToDevice/${encodeURIComponent(r.event_type)}/${encodeURIComponent(r.txn_id)}`, JSON.parse(r.body));
+    await machine.markRequestAsSent(r.id, r.type, JSON.stringify(res));
+  }
+  return JSON.parse(await machine.encryptRoomEvent(roomOf(convId), 'm.room.message', JSON.stringify({ msgtype: 'm.text', body: text })));
+}
+
+/** Decrypt a received v3 message. Returns null (shown as "Waiting for this message's key") when the key hasn't arrived yet. */
+export async function openMessage(convId: string, msg: { id: string; senderId: string; at: number; enc: { v: number; megolm: Record<string, unknown> } }): Promise<string | null> {
+  if (!machine || !sdk || msg.enc?.v !== 3) return null;
+  await syncSealed();
+  const ev = { type: 'm.room.encrypted', event_id: '$' + msg.id, sender: MX(msg.senderId), origin_server_ts: msg.at, room_id: roomOf(convId).toString(), content: msg.enc.megolm };
+  try {
+    const d = await machine.decryptRoomEvent(JSON.stringify(ev), roomOf(convId), new sdk.DecryptionSettings(sdk.TrustRequirement.Untrusted));
+    const body = JSON.parse(d.event)?.content?.body;
+    return typeof body === 'string' ? body : null;
+  } catch { return null; }
+}

@@ -53,5 +53,14 @@ const ev = { type: 'm.room.encrypted', event_id: '$t1', sender: mx(A.uid), origi
 const dec = await mb.decryptRoomEvent(JSON.stringify(ev), room, new sdk.DecryptionSettings(sdk.TrustRequirement.Untrusted));
 const body = JSON.parse(dec.event).content.body;
 const hidden = !content.includes('Vanakkam');
-console.log(JSON.stringify({ toDeviceReceived: got, decrypted: body, ciphertextHidesText: hidden, algorithm: JSON.parse(content).algorithm }));
-process.exit(body === 'Vanakkam from Sealed' && hidden ? 0 : 1);
+// Step 3: the same through the real chat API (POST /conv/{id}/messages with `sealed`, then B reads it back).
+const c2 = await ma.encryptRoomEvent(room, 'm.room.message', JSON.stringify({ msgtype: 'm.text', body: 'Second sealed message' }));
+const sent = await http(A.tok, 'POST', `/conv/${conv.id}/messages`, { sealed: JSON.parse(c2) });
+const listed = await http(B.tok, 'GET', `/conv/${conv.id}/messages`);
+const row = (Array.isArray(listed) ? listed : listed.messages).find(x => x.id === sent.id);
+const ev2 = { type: 'm.room.encrypted', event_id: '$' + row.id, sender: mx(A.uid), origin_server_ts: row.at, room_id: room.toString(), content: row.enc.megolm };
+const body2 = JSON.parse((await mb.decryptRoomEvent(JSON.stringify(ev2), room, new sdk.DecryptionSettings(sdk.TrustRequirement.Untrusted))).event).content.body;
+const serverSawText = JSON.stringify(row).includes('Second sealed');
+console.log(JSON.stringify({ toDeviceReceived: got, decrypted: body, ciphertextHidesText: hidden, algorithm: JSON.parse(content).algorithm,
+  viaChatApi: body2, serverRowContainsText: serverSawText }));
+process.exit(body === 'Vanakkam from Sealed' && hidden && body2 === 'Second sealed message' && !serverSawText ? 0 : 1);

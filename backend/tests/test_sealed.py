@@ -48,3 +48,19 @@ def test_directory_flow(client, admin):
     assert client.delete(f"/me/sessions/{da}", headers=other).status_code == 200                              # revoke riya's first device
     q2 = client.post("/e2ee/keys/query", json={"device_keys": {"@usr_riya:vibeloop": []}}, headers=b).json()
     assert da not in q2["device_keys"].get("@usr_riya:vibeloop", {})
+
+
+def test_sealed_chat_messages_are_opaque(client, admin):
+    """v3 messages carry only the device-made Megolm content; the server stores and returns it untouched, never text."""
+    a = login(client, "riya@vibeloop.app")
+    cid = client.post("/conv", json={"members": ["usr_admin"], "group": False}, headers=a).json()["id"]
+    sealed = {"algorithm": "m.megolm.v1.aes-sha2", "ciphertext": "AwgAEnABx9k" * 4, "session_id": "sessionABCDEFGH", "sender_key": "sk", "device_id": "dev"}
+    assert client.post(f"/conv/{cid}/messages", json={"sealed": sealed}, headers=a).status_code == 403            # switch off
+    on(client, admin)
+    assert client.post(f"/conv/{cid}/messages", json={"sealed": sealed, "text": "leak"}, headers=a).status_code == 400   # no plaintext alongside
+    assert client.post(f"/conv/{cid}/messages", json={"sealed": {**sealed, "algorithm": "m.olm.v1.curve25519-aes-sha2"}}, headers=a).status_code == 422
+    m = client.post(f"/conv/{cid}/messages", json={"sealed": sealed}, headers=a).json()
+    assert m["enc"] == {"v": 3, "megolm": sealed} and m.get("text") in (None, "", "[encrypted]")
+    msgs = client.get(f"/conv/{cid}/messages", headers=login(client, "admin@vibeloop.app")).json()
+    got = [x for x in (msgs if isinstance(msgs, list) else msgs.get("messages", [])) if x["id"] == m["id"]][0]
+    assert got["enc"]["megolm"]["ciphertext"] == sealed["ciphertext"]
