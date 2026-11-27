@@ -218,6 +218,8 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _cp = _prefs(db, u, "glow"); _hid = _cp["hide"].get("story", set()) | _cp["ni"].get("story", set())
     posts = [p for p in posts if not __import__("app.content_prefs", fromlist=["post_blocked"]).post_blocked(_cp, p)]
     sparks = [s for s in sparks if s.author_id == u.id or (s.id not in _hid and not _muted(_cp, s.author_id, "stories"))]
+    from .blink_audience import allowed as _aud_ok
+    sparks = [s for s in sparks if _aud_ok(s, u.id)]  # EM-13-072 custom audience + hide-from
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
@@ -576,8 +578,9 @@ def chat_state(cid: str, b: dict, u: M.User = Depends(current_user), db: Session
     db.commit(); return chat_json(db, c, u)
 @app.post("/sparks/{sid}/vote")
 def vote(sid: str, b: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    s = db.get(M.Spark, sid); v = b.get("v")
-    if not s or not s.poll or v not in ("a", "b"): raise HTTPException(400, "Invalid")
+    from .routes_v6 import live_spark
+    s = live_spark(db, sid, u); v = b.get("v")  # was db.get: a hidden / close / custom Blink could be voted on by id
+    if not s.poll or v not in ("a", "b"): raise HTTPException(400, "Invalid")
     if db.get(M.Edge, (u.id, "vote", sid)): raise HTTPException(409, "Already voted")
     db.add(M.Edge(user_id=u.id, kind="vote", target=sid)); poll = dict(s.poll); poll["va" if v == "a" else "vb"] += 1; s.poll = poll; db.commit(); return s.poll
 

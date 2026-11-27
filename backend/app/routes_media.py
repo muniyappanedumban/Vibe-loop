@@ -5,6 +5,7 @@ import hashlib, hmac, os, re, secrets, time
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Header, Query
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from sqlalchemy import select
+from typing import Literal
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -182,6 +183,8 @@ class SparkIn(BaseModel):
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); text: str = Field(min_length=1, max_length=200); hue: int = 260; lens: str | None = None; mediaUrl: str | None = Field(default=None, pattern=r"^/media/[\w.-]+$")
     place: str | None = Field(default=None, max_length=120); hours: int = 24; close: bool = False
     chainOf: str | None = Field(default=None, max_length=40); chainOpen: bool = False  # Blink Chains
+    audience: Literal["everyone", "close", "custom"] | None = None  # EM-13-072; None = from `close`
+    include: list[str] = Field(default_factory=list, max_length=200); hideFrom: list[str] = Field(default_factory=list, max_length=500)
 @router.post("/sparks")
 def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .v2common import LENS_KEYS
@@ -198,14 +201,21 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
     if b.lens and b.lens != "none" and b.lens not in ua_get(ucfg, "defaults.glow.lenses"): raise HTTPException(400, "This lens is turned off")
     check_video_length(media_for(db, b.mediaUrl), ua_get(ucfg, "limits.blinkVideoMaxSec"))
     mark_public(db, b.mediaUrl, u)
+    from . import blink_audience as BA
+    aud = b.audience or ("close" if b.close else "everyone")
+    aud, inc, hid = BA.clean(db, u, aud, b.include, b.hideFrom)
+    b.close = aud == "close"
     chain_id = None
     if b.chainOf:
         from .routes_signature import check_chain_join
         root = check_chain_join(db, u, b.chainOf); chain_id = root.id; b.close = root.close; b.hours = 24
+    if chain_id:  # a chain frame shares the root's audience
+        aud, inc, hid = root.audience or ("close" if root.close else "everyone"), list(root.include_ids or []), list(root.hide_from or [])
     s = M.Spark(id=b.id or M.nid("s"), author_id=u.id, hue=b.hue, text=b.text, lens=b.lens, media_url=b.mediaUrl, place=b.place, close=b.close,
+                audience=aud, include_ids=inc, hide_from=hid,
                 expires_at=(root.expires_at if chain_id else M.now_ms() + b.hours * 3_600_000), chain_id=chain_id, chain_open=bool(b.chainOpen and not chain_id))
     db.add(s); audit(db, u.handle, "spark.create", f"{b.hours}h"); db.commit()
     return spark_out(s)
 
 def spark_out(s: M.Spark) -> dict:
-    return {"id": s.id, "by": "me", "hue": s.hue, "text": s.text, "poll": None, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": s.media_url, "place": s.place, "expiresAt": s.expires_at, "chainId": s.chain_id, "chainOpen": bool(s.chain_open)}
+    return {"audience": s.audience or ("close" if s.close else "everyone"), "includeCount": len(s.include_ids or []), "hideFromCount": len(s.hide_from or []),"id": s.id, "by": "me", "hue": s.hue, "text": s.text, "poll": None, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": s.media_url, "place": s.place, "expiresAt": s.expires_at, "chainId": s.chain_id, "chainOpen": bool(s.chain_open)}
