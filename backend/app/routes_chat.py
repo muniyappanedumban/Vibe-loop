@@ -258,7 +258,8 @@ class EncIn(BaseModel):
         return self
 class MsgIn(BaseModel):
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); attachment: AttachIn | None = None
-    text: str = Field(default="", max_length=4000); kind: Literal["text", "poll", "viewonce", "ping", "file", "voice", "snap"] = "text"
+    text: str = Field(default="", max_length=4000); kind: Literal["text", "poll", "viewonce", "ping", "file", "voice", "snap", "contact"] = "text"
+    contactId: str | None = Field(default=None, max_length=40)  # EM-12-020: share someone's @ID card (never their phone or email)
     durationSec: int | None = Field(default=None, ge=1, le=300); enc: EncIn | None = None
     replyTo: str | None = Field(default=None, max_length=40); poll: PollIn | None = None; viewOnce: bool = False; sendAt: int | None = None
 @router.post("/conv/{cid}/messages")
@@ -306,6 +307,10 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
             att = make_snap(db, mf, b.attachment.url)
             extra_kw["expires_at"] = now + DAY
         else: grant_media(db, mf.id, c.id)
+    elif kind == "contact":
+        t = db.get(M.User, b.contactId or "")
+        if not t or t.suspended or (t.profile or {}).get("hidden") or blocked_between(db, u.id, t.id): raise HTTPException(404, "Can't share that person")
+        extra_kw["ref"] = {"type": "contact", "id": t.id, "handle": t.handle, "name": t.name}; text = text or f"{t.name} (@{t.handle.lstrip('@')})"
     elif not text and not enc: raise HTTPException(400, "Empty message")
     if b.replyTo:
         r = db.get(M.ChatMsg, b.replyTo)
