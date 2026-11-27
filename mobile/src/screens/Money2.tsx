@@ -8,19 +8,19 @@ import { Screen, Header, Card, Btn, Chip, Field, Row, Tag, NotReady, useToast, S
 import { Icon } from '../components/Icon';
 import { Media } from '../components/Lens';
 import { mediaUri } from './Studio';
-import { call, online } from '../lib/api';
+import { call, online, useSession } from '../lib/api';
 import { useConfig, useT } from '../lib/config';
 import { creator } from '../store/useSocial';
 
 export const useMoney = (flag?: string) => useConfig(s => s.cfg.features.money === true && (!flag || s.cfg.features[flag] === true));
 type Price = { amount: number; currency: string; display: string };
-type Product = { id: string; creatorId: string; title: string; desc: string; price: Price; mediaUrl?: string | null; kind: string; stock?: number | null; active: boolean };
+type Product = { id: string; creatorId: string; title: string; desc: string; price: Price; mediaUrl?: string | null; locked?: boolean; owned?: boolean; kind: string; stock?: number | null; active: boolean };
 type Plan = { id: string; name: string; perks: string[]; period: string; price: Price };
 
 function Off({ what }: { what: string }) {
   return <Screen><Header title={what} /><Card style={{ alignItems: 'center', gap: 8, paddingVertical: 30 }}><Icon name="lock" size={40} color={C.inkSoft} /><Text style={T.h3}>Not switched on</Text><Text style={[T.small, { textAlign: 'center' }]}>VibeLoop hasn't enabled {what} in your region yet.</Text></Card></Screen>;
 }
-async function checkout(path: string, body: any, show: (m: string, k?: 'ok' | 'err') => void) {
+export async function checkout(path: string, body: any, show: (m: string, k?: 'ok' | 'err') => void) {
   try {
     const r = await call<any>('POST', path, body);
     if (r.payUrl) { show(r.testMode ? 'Opening TEST checkout…' : 'Opening secure checkout…'); Linking.openURL(r.payUrl); } else show(r.message ?? 'Order created', 'ok');
@@ -37,6 +37,29 @@ function PayMethods() {
   const ways = [upi, m.card && 'cards', m.netbanking && 'netbanking', m.wallet && 'wallets'].filter(Boolean);
   const onlyUpi = m.upi?.enabled && !m.card && !m.netbanking && !m.wallet;
   return <Text style={[T.small, { marginBottom: 8 }]}>{ways.length ? `Pay by ${ways.join(', ')}.` : 'Payments are paused right now.'}{m.minOrder ? ` Minimum ₹${(m.minOrder / 100).toLocaleString('en-IN')}.` : ''}{onlyUpi && m.upi?.maxPerTxn ? ` UPI limit ₹${(m.upi.maxPerTxn / 100).toLocaleString('en-IN')} per payment.` : ''}</Text>;
+}
+
+/** #259: paid files are only for buyers — GET /store/products/{id}/access returns a short-lived signed link. */
+export async function openPurchase(id: string, show: (m: string, k?: 'ok' | 'err') => void) {
+  try { const r = await call<{ url: string }>('GET', `/store/products/${id}/access`); const u = r.url.startsWith('/') ? useSession.getState().apiUrl + r.url : r.url; Linking.openURL(u); }
+  catch (e: any) { show(e?.status === 403 ? 'Your payment is still being confirmed — try again in a minute.' : e.message, 'err'); }
+}
+
+/** What you bought or claimed (GET /me/purchases). */
+export function Purchases() {
+  const [xs, setXs] = useState<(Product & { paidAt?: number | null })[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
+  const load = () => { setErr(null); call<any[]>('GET', '/me/purchases').then(setXs).catch(e => setErr(e.message)); };
+  useEffect(load, []);
+  return (
+    <View style={{ flex: 1 }}><Screen>
+      <Header title="My purchases" sub="Files you bought or claimed in the Stash" />
+      {err ? <View><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} /></View>
+        : !xs ? <ActivityIndicator color={C.violet} style={{ marginTop: 24 }} />
+        : !xs.length ? <Text style={T.small}>Nothing yet. Items you buy in the Stash show up here.</Text>
+        : xs.map(p => <Card key={p.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{p.title}</Text><Text style={T.small}>{p.price.amount === 0 ? 'Free' : p.price.display}{p.paidAt ? ` · paid ${new Date(p.paidAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : ''}</Text>
+            <Btn small kind="ghost" title="Open" style={{ marginTop: 8 }} onPress={() => openPurchase(p.id, show)} /></Card>)}
+    </Screen>{toast}</View>
+  );
 }
 
 export function Stash({ navigation }: any) {
@@ -56,6 +79,7 @@ export function Stash({ navigation }: any) {
           <Btn title="List it" icon="shop" onPress={() => call('POST', '/store/products', { title, desc, price: Number(price) * 100, currency: 'INR', kind: 'digital' }).then(() => { show('Listed in your Stash'); setAdding(false); setTitle(''); setPrice(''); setDesc(''); load(); }).catch(e => show(e.message, 'err'))} />
           <Text style={[T.small, { marginTop: 6 }]}>Platform fee is shown to buyers before they pay.</Text>
         </Card>) : null}
+      <Btn small kind="ghost" title="My purchases" icon="download" style={{ alignSelf: 'flex-start', marginBottom: 8 }} onPress={() => navigation.navigate('Purchases')} />
       <Text style={T.tiny}>PAY WITH</Text><Provider v={prov} set={setProv} /><PayMethods />
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} /></View> : null}
       {loading && !items.length ? <ActivityIndicator color={C.violet} style={{ marginTop: 24 }} /> : null}
@@ -68,7 +92,8 @@ export function Stash({ navigation }: any) {
             </Pressable>
             <View style={{ paddingHorizontal: 10, paddingBottom: 10 }}>
               <Text style={{ fontWeight: '700', fontSize: 18, marginVertical: 6, color: C.ink }}>{p.price.amount === 0 ? 'Free' : p.price.display}</Text>
-              <Btn small title={p.price.amount === 0 ? 'Get' : 'Buy'} onPress={() => checkout('/store/orders', { productId: p.id, provider: prov }, show)} />
+              {p.owned ? <Btn small kind="ghost" title="Open" icon="download" onPress={() => openPurchase(p.id, show)} />
+                : <Btn small title={p.price.amount === 0 ? 'Get' : 'Buy'} onPress={() => checkout('/store/orders', { productId: p.id, provider: prov }, show)} />}
             </View>
           </Card>); })}
       </View>
