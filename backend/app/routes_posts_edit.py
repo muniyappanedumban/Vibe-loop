@@ -22,7 +22,7 @@ class MediaRef(BaseModel): url: str = Field(max_length=120, pattern=r"^/media/[\
 class PostPatch(BaseModel):
     text: str | None = Field(default=None, min_length=1, max_length=2200)
     place: str | None = Field(default=None, max_length=120)
-    audience: Literal["public", "circle", "quiet"] | None = None
+    audience: Literal["public", "circle", "quiet", "members"] | None = None
     media: list[MediaRef] | None = Field(default=None, min_length=1, max_length=20)
     photos: list[dict | None] | None = Field(default=None, max_length=20)
 
@@ -36,6 +36,9 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
     if not p or p.author_id != u.id or p.hidden: raise HTTPException(404, "Post not found")
     if b.text is not None: p.text = b.text.strip()
     if "place" in b.model_fields_set: p.place = (b.place or "").strip() or None
+    if b.audience == "members":
+        from .routes_earn import can_post_for_members
+        if not can_post_for_members(db, u): raise HTTPException(403, "Members-only posts need VibeLoop Earn memberships and at least one active tier")
     if b.audience: p.audience = b.audience
     if b.media is not None:
         if p.kind not in ("photo", "carousel", "motion"): raise HTTPException(400, "This post type has no photos or videos")

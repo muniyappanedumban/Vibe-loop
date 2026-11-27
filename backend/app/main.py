@@ -446,7 +446,10 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     if media and len(media) > 1 and b.kind == "photo": b.kind = "carousel"
     publish_at = check_publish_at(db, u, b.publishAt) if b.publishAt is not None else None
     if not ua_get(ucfg, "defaults.glow.hashtags"): b.tags = []
-    if b.audience not in ('public', 'circle', 'quiet'): raise HTTPException(400, 'Audience must be public, circle or quiet')
+    if b.audience not in ('public', 'circle', 'quiet', 'members'): raise HTTPException(400, 'Audience must be public, circle, quiet or members')
+    if b.audience == 'members':
+        from .routes_earn import can_post_for_members
+        if not can_post_for_members(db, u): raise HTTPException(403, 'Members-only posts need VibeLoop Earn memberships and at least one active tier')
     mf = db.get(M.MediaFile, b.mediaUrl.split('/')[-1].split('.')[0]) if b.mediaUrl else None
     if b.mediaUrl and not mf: raise HTTPException(400, 'Upload the media first')
     from .routes_media import mark_public
