@@ -8,6 +8,8 @@
 // no address, GSTIN or phone number anywhere on the site.
 export const COMPANY = {
   name: 'Dendo',
+  /** Registered business name, as on the Google Play developer account and the payment-gateway account (owner, 27 Nov 2026). */
+  legalName: 'DENDO',
   email: 'support@dendo.store',
   home: 'Dharmapuri, Tamil Nadu',
   founded: 'April 2024',
