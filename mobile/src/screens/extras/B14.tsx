@@ -193,7 +193,7 @@ export function HushDeadlinePolls({ route }: any) {
             <Text style={[T.body, { flex: 1, fontWeight: p.myVote === o.i || won ? '800' : '500' }]}>{won ? '★ ' : ''}{o.text}{p.myVote === o.i ? '  (your vote)' : ''}</Text>
             <Text style={T.small}>{o.votes}</Text>
           </View>
-          <Bar pct={pct} color={won ? '#12A27C' : C.violet} />
+          <Bar pct={pct} color={won ? C.money : C.violet} />
         </Pressable>; })}
       {p.closed && p.result ? <Text style={[T.small, { marginTop: 10 }]}>Result: {p.result.line}</Text> : null}
       {p.mine && !p.closed ? <Btn small kind="ghost" title="Close now" onPress={() => quiet(act('POST', `/addons/b14/polls/${p.id}/close`, undefined, 'Closed — result posted'))} style={{ marginTop: 10 }} /> : null}
@@ -248,7 +248,7 @@ export function HushChatStreak({ route, navigation }: any) {
         <Icon name="flame" size={40} color={d.current ? C.violet : C.inkSoft} />
         <Text style={T.h1}>{d.current}</Text>
         <Text style={T.small}>day streak with {d.with?.name ?? 'them'} · best {d.best}</Text>
-        <View style={{ marginTop: 8 }}><Tag label={d.todayDone ? 'TODAY COUNTED' : d.atRisk ? (d.iSentToday ? `WAITING ON ${(d.with?.name ?? 'THEM').toUpperCase()}` : 'SEND A MESSAGE TODAY') : 'START ONE TODAY'} color={d.todayDone ? '#12A27C' : C.violet} /></View>
+        <View style={{ marginTop: 8 }}><Tag label={d.todayDone ? 'TODAY COUNTED' : d.atRisk ? (d.iSentToday ? `WAITING ON ${(d.with?.name ?? 'THEM').toUpperCase()}` : 'SEND A MESSAGE TODAY') : 'START ONE TODAY'} color={d.todayDone ? C.money : C.violet} /></View>
       </Card>
       <Text style={[T.h3, { marginTop: S.lg }]}>Last 14 days</Text>
       <Card style={{ marginTop: S.sm }}>

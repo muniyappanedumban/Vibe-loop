@@ -24,7 +24,7 @@ export function CreateHub({ navigation }: any) {
       <Header title="Creator Tools" sub="Make in private. Prove it. Then go live." />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         {tools.filter(x => screensOn[x.route] !== false).map((x, i) => (
-          <Pressable key={x.t} onPress={() => navigation.navigate(x.route)} style={{ width: '48%' }}>
+          <Pressable key={x.t} onPress={() => navigation.navigate(x.route)} style={{ width: '48%' }} accessibilityRole="button" accessibilityLabel={`${x.t}. ${x.d}`}>
             <LinearGradient colors={x.c} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.tool, i === 0 && { height: 190 }]}>
               <View style={s.toolIcon}><Icon name={x.icon} color="#fff" /></View>
               <View style={{ flex: 1 }} />
@@ -132,7 +132,7 @@ export function Editor() {
         </View>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
-        <Pressable onPress={() => setPlaying(!playing)} style={s.play} accessibilityLabel={playing ? 'Pause' : 'Play'}><Icon name={playing ? 'pause' : 'play'} color="#fff" /></Pressable>
+        <Pressable onPress={() => setPlaying(!playing)} style={s.play} accessibilityRole="button" accessibilityLabel={playing ? 'Pause' : 'Play'}><Icon name={playing ? 'pause' : 'play'} color="#fff" /></Pressable>
         <Text style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }}>{t.toFixed(2)}s / {total.toFixed(1)}s</Text>
         <View style={{ flex: 1 }} />
         {(Object.keys(FORMATS) as (keyof typeof FORMATS)[]).map(f => <Chip key={f} label={f} active={fmt === f} onPress={() => setFmt(f)} />)}
@@ -140,14 +140,14 @@ export function Editor() {
       <Card style={{ marginTop: 14, padding: 12 }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View style={{ width: total * PX + 40 }}>
-            <Pressable onPress={(e: any) => setT(Math.max(0, Math.min(total, (e.nativeEvent.locationX ?? 0) / PX)))} style={{ height: 22, flexDirection: 'row' }}>
+            <Pressable onPress={(e: any) => setT(Math.max(0, Math.min(total, (e.nativeEvent.locationX ?? 0) / PX)))} style={{ height: 44, flexDirection: 'row' }} accessibilityRole="adjustable" accessibilityLabel={`Playhead ${t.toFixed(1)} seconds. Tap the ruler to move it`}>
               {Array.from({ length: Math.ceil(total / 5) + 1 }).map((_, i) => <Text key={i} style={{ position: 'absolute', left: i * 5 * PX, fontSize: 10, fontWeight: '700', color: C.inkSoft }}>{i * 5}s</Text>)}
             </Pressable>
             {tracks.map(tr => (
               <View key={tr} style={{ height: 44, marginBottom: 6 }}>
                 {st.clips.filter(c => c.track === tr).map(c => (
-                  <Pressable key={c.id} onPress={() => setSel(c.id)} style={[s.clip, { left: c.start * PX, width: (c.len / c.speed) * PX - 2, backgroundColor: tr === 'audio' ? hsl(c.hue, 70, 88) : tr === 'text' ? '#FFF3C4' : hsl(c.hue, 70, 60) }, sel === c.id && { borderColor: C.ink, borderWidth: 2.5 }]}>
-                    <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: tr === 'video' ? '#fff' : C.ink }}>{c.label}{c.speed !== 1 ? ` ${c.speed}×` : ''}</Text>
+                  <Pressable key={c.id} onPress={() => setSel(c.id)} accessibilityRole="button" accessibilityLabel={`Select clip ${c.label}`} accessibilityState={{ selected: sel === c.id }} style={[s.clip, { left: c.start * PX, width: Math.max(44, (c.len / c.speed) * PX - 2), backgroundColor: tr === 'audio' ? hsl(c.hue, 70, 88) : tr === 'text' ? '#FFF3C4' : hsl(c.hue, 70, 60) }, sel === c.id && { borderColor: C.ink, borderWidth: 2.5 }]}>
+                    <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: tr === 'video' ? '#fff' : '#0E1838' }}>{c.label}{c.speed !== 1 ? ` ${c.speed}×` : ''}</Text>
                   </Pressable>
                 ))}
               </View>
