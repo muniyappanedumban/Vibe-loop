@@ -13,7 +13,7 @@ import { useFeature } from '../lib/config';
 
 type Period = 'all' | 'year' | 'month';
 type Reel = any;
-const SECTIONS: [string, string][] = [['glow', 'Glow numbers'], ['moods', 'Moods'], ['places', 'Places'], ['friends', 'Friends'], ['hush', 'Hush counts'], ['creator', 'Creator']];
+const SECTIONS: [string, string][] = [['glow', 'Glow numbers'], ['moods', 'Moods'], ['places', 'Places'], ['friends', 'Friends'], ['hush', 'Hush counts'], ['creator', 'Creator'], ['bucket', 'Bucket list']];
 const PERIOD_LABEL: Record<Period, string> = { all: 'All time', year: 'This year', month: 'This month' };
 const monthName = (m: string) => { const [y, mo] = m.split('-').map(Number); return new Date(y, mo - 1, 1).toLocaleDateString('en-IN', { month: 'short' }); };
 const fmt = (n: number) => Math.round(n).toLocaleString('en-IN');
@@ -73,6 +73,12 @@ function Story({ d, hush }: { d: Reel; hush: boolean }) {
     <View style={{ flexDirection: 'row', marginTop: 12 }}>{(f.newest ?? []).map((x: any, k: number) => <View key={x.handle} style={{ marginLeft: k ? -12 : 0, borderRadius: 24, borderWidth: 2, borderColor: '#fff' }}><Avatar name={x.name} hue={x.hue} size={44} /></View>)}</View>
     {f.bestFlame ? <Text style={[st.sub, { marginTop: 12 }]}>🔥 Best streak: {f.bestFlame} days</Text> : null}
   </> });
+  const bk = (d as any).bucket;
+  if (bk && bk.total) cards.push({ key: 'bucket', colors: ['#2FB67C', '#1E4C80'], body: <>
+    <Text style={st.kicker}>BUCKET LIST</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}><CountUp value={bk.done ?? 0} format={fmt} style={st.huge} /><Text style={st.sub}>of {fmt(bk.total)} dreams done</Text></View>
+    {(bk.recentDone ?? []).slice(0, 3).map((x: any) => <Text key={x.text + x.at} style={[st.sub, { marginTop: 8 }]} numberOfLines={1}>✓ {x.text}</Text>)}
+  </> });
   if (hush && h.messagesSent != null) cards.push({ key: 'hush', colors: ['#173B66', '#0B1F24'], body: <>
     <Text style={st.kicker}>HUSH (ONLY BECAUSE YOU CHOSE TO SHOW IT)</Text>
     {[['Messages sent', h.messagesSent], ['Calls', h.calls], ['Minutes on calls', h.callMinutes]].map(([l, n]) => (
@@ -128,6 +134,9 @@ export function LifeReel({ navigation, route }: any) {
       {d && !sharedId ? (<>
         <Card style={{ marginTop: S.lg }}>
           <Row icon="lock" title="Include Hush counts" sub="Messages, calls and minutes — never content. Off unless you turn it on." right={<Toggle value={hush} onChange={setHush} label="Include Hush counts" />} />
+        </Card>
+        <Card style={{ marginTop: S.md }}>
+          <Row icon="check" title="Bucket list" sub="Add dreams, tick them off with a photo; they show up in your LifeReel" onPress={() => navigation.navigate('BucketBoard')} />
         </Card>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md }}>
           <Btn title="Share" icon="send" style={{ flex: 1 }} onPress={() => setSheet(s => !s)} />
