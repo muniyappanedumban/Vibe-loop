@@ -15,7 +15,7 @@ STAFF = perm("config")
 # name → (plain fields, secret fields, required for "configured")
 SPEC = {"razorpay": (["mode", "keyId"], ["keySecret", "webhookSecret"], ["keyId", "keySecret"]),
         "cashfree": (["mode", "appId"], ["secretKey", "webhookSecret"], ["appId", "secretKey"]),
-        "msg91": (["mode", "templateId", "sender", "enabled"], ["authKey"], ["authKey", "templateId", "sender"]),
+        "msg91": (["mode", "emailTemplateId", "emailSender", "smsTemplateId", "templateId", "sender", "enabled"], ["authKey"], ["authKey"]),  # #137: per-channel templates; "configured" = both (see public_view)
         "maps": (["mode", "provider"], ["key"], ["key"]),
         "turn": (["urls", "username"], ["credential", "sharedSecret"], ["urls"]),  # + credential or sharedSecret (checked in get_config)
         "expo": ([], ["accessToken"], []),
@@ -23,7 +23,7 @@ SPEC = {"razorpay": (["mode", "keyId"], ["keySecret", "webhookSecret"], ["keyId"
         "razorpayx": (["mode", "keyId", "accountNumber"], ["keySecret", "webhookSecret"], ["keyId", "keySecret", "accountNumber"]),  # creator payouts
         "cashfreePayouts": (["mode", "clientId"], ["clientSecret", "webhookSecret"], ["clientId", "clientSecret"])}  # content-safety scanner webhook (see routes_trust.scan_media)  # Expo push works without a token; the access token is optional
 DEFAULTS = {"razorpay": {"mode": "test", "keyId": ""}, "cashfree": {"mode": "test", "appId": ""},
-            "msg91": {"mode": "test", "templateId": "", "sender": "", "enabled": False}, "maps": {"mode": "test", "provider": "google"},
+            "msg91": {"mode": "test", "emailTemplateId": "", "emailSender": "", "smsTemplateId": "", "templateId": "", "sender": "", "enabled": False}, "maps": {"mode": "test", "provider": "google"},
             "turn": {"urls": "", "username": ""}, "expo": {}, "scanner": {"url": "", "enabled": False},
             "razorpayx": {"mode": "test", "keyId": "", "accountNumber": ""}, "cashfreePayouts": {"mode": "test", "clientId": ""}}
 
@@ -43,6 +43,11 @@ def public_view(db: Session, name: str) -> dict:
     out = {k: raw.get(k, DEFAULTS[name].get(k)) for k in plain}
     for k in secret: out[k] = C.mask(C.decrypt(raw.get(k)))  # never the secret itself
     out["configured"] = get_config(db, name) is not None
+    if name == "msg91":  # #137: configured = auth key + email template/sender + SMS template; old templateId/sender count as the email ones
+        from .providers import msg91 as _m
+        cfg = get_config(db, name); out["configured"] = _m.fully_configured(cfg)
+        out["emailTemplateId"] = out.get("emailTemplateId") or out.get("templateId") or ""; out["emailSender"] = out.get("emailSender") or out.get("sender") or ""
+        out["channels"] = {"email": bool(cfg and _m.email_template(cfg) and _m.email_sender(cfg)), "sms": bool(cfg and _m.sms_template(cfg))}
     out["updatedAt"] = raw.get("updatedAt")
     return out
 
