@@ -201,3 +201,7 @@ def admin_observability(staff: M.User = Depends(perm("ops.read"))):
             "lastHour": {"requests": tot, "e5": sum(r.get("e5", 0) for r in rows), "e4": sum(r.get("e4", 0) for r in rows), "p95ms": p95(rows)},
             "series": [{"minute": r["minute"], "n": r.get("n", 0), "e5": r.get("e5", 0)} for r in rows],
             "alerts": alerts(rows, vit), "errors": recent(50)}
+
+
+from . import alert_sink as _AS  # noqa: E402  ENT-09 /metrics + alert webhook
+router.include_router(_AS.router)

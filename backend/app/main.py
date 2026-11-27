@@ -34,6 +34,23 @@ def text_field(v, what: str, max_len: int, required: bool = False) -> str:
     return v
 
 from contextlib import asynccontextmanager
+
+def start_loops(stop):
+    """Background loops (ENT-05). Each runs once across all processes (jobs.start takes a per-loop leader lock)."""
+    from . import jobs
+    from .routes_trust import purge_loop          # erase accounts past their deletion date (hourly)
+    from .routes_addons import addons_loop        # Safe Arrival overdue alerts (every minute)
+    from .render import render_loop               # FFmpeg video renders (jobs in kv ns=render)
+    from .routes_schedule import schedule_loop    # scheduled posts go live (every 30 s)
+    from .routes_risk import risk_loop            # fraud & risk scan (KV risk/settings scanEveryMin)
+    from .routes_subs import subs_loop            # renewals, grace, expiry (KV money/subs advanceEverySec)
+    from .routes_recon import recon_loop          # nightly reconciliation, deferral, settlements, campaigns
+    from .alert_sink import alert_loop            # ENT-09: alert rules → webhook
+    jobs.start("render", render_loop, stop, leader=False)  # renders claim jobs with SKIP LOCKED: parallel across processes is fine
+    for name, fn in (("purge", purge_loop), ("addons", addons_loop), ("schedule", schedule_loop), ("risk", risk_loop),
+                     ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop)):
+        jobs.start(name, fn, stop)
+
 @asynccontextmanager
 async def lifespan(_app):
     from . import logsafe; logsafe.install()  # redact tokens / OTPs / secrets / emails in every log line
@@ -45,20 +62,7 @@ async def lifespan(_app):
     n = cleanup_abandoned()  # abandoned resumable uploads (> 24 h)
     if n: import logging; logging.getLogger("vibeloop").warning("removed %d abandoned upload sessions", n)
     import threading as _thr
-    from .routes_trust import purge_loop
-    _stop = _thr.Event(); _thr.Thread(target=purge_loop, args=(_stop,), daemon=True, name="purge").start()
-    from .routes_addons import addons_loop
-    _thr.Thread(target=addons_loop, args=(_stop,), daemon=True, name="addons").start()  # Safe Arrival overdue alerts (every minute)  # erase accounts past their deletion date (hourly)
-    from .render import render_loop
-    _thr.Thread(target=render_loop, args=(_stop,), daemon=True, name="render").start()  # FFmpeg video renders (jobs in kv ns=render)
-    from .routes_schedule import schedule_loop
-    _thr.Thread(target=schedule_loop, args=(_stop,), daemon=True, name="schedule").start()  # scheduled posts go live (every 30 s)
-    from .routes_risk import risk_loop
-    _thr.Thread(target=risk_loop, args=(_stop,), daemon=True, name="risk").start()  # fraud & risk scan (KV risk/settings scanEveryMin)
-    from .routes_subs import subs_loop
-    _thr.Thread(target=subs_loop, args=(_stop,), daemon=True, name="subs").start()  # renewals, grace, expiry (KV money/subs advanceEverySec)
-    from .routes_recon import recon_loop
-    _thr.Thread(target=recon_loop, args=(_stop,), daemon=True, name="recon").start()  # nightly reconciliation + refund sync (KV money/recon)
+    _stop = _thr.Event(); start_loops(_stop)  # ENT-05: one leader per loop (advisory lock) + heartbeats; WORKER_MODE=off → none here
     yield
     _stop.set()
     # Graceful shutdown (SIGTERM from gunicorn/k8s): the server has stopped accepting and drained in-flight requests by now.
