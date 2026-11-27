@@ -22,7 +22,9 @@ def stored(db: Session) -> list[dict]:
     r = db.get(M.KV, ("media", "presets")); return list(((r.value if r else None) or {}).get("items") or [])
 
 def for_client(db: Session, zone: str | None, teen: bool) -> list[dict]:
-    out = [p for p in stored(db) if p.get("enabled") and (not p.get("zones") or zone in p["zones"]) and (p.get("teen", True) or not teen)]
+    from . import rights  # rights registry: an admin preset needs an APPROVED rights record (type preset, refId = preset id)
+    ok = (lambda pid: True) if not rights.settings(db)["enforce"] else (lambda pid, ids=rights.usable_ids(db, "preset"): pid in ids)
+    out = [p for p in stored(db) if p.get("enabled") and ok(p["id"]) and (not p.get("zones") or zone in p["zones"]) and (p.get("teen", True) or not teen)]
     return sorted(out, key=lambda p: (p.get("sort", 0), p["id"]))
 
 def validate(items) -> list[dict]:

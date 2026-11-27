@@ -19,6 +19,8 @@ from .security import current_user, audit
 from .perms import perm
 
 router = APIRouter()
+from . import rights as _RIGHTS  # noqa: E402  media rights registry (admin)
+router.include_router(_RIGHTS.router)
 PAGE = 30
 SOUND_MAX_SEC_DEFAULT = 300
 
@@ -32,6 +34,13 @@ def _max_sec(db: Session, u: M.User) -> int:
     from .config_resolver import resolve
     return int((resolve(db, u).get("limits") or {}).get("soundMaxSec", SOUND_MAX_SEC_DEFAULT) or SOUND_MAX_SEC_DEFAULT)
 
+
+def rights_ok(db: Session):
+    """Rights registry: library sounds are listed/usable only with an APPROVED, in-term rights record (when enforced).
+    Creators' own recordings (source=original) are covered by the upload declaration flow instead."""
+    from . import rights
+    if not rights.settings(db)["enforce"]: return Sound.id.is_not(None)
+    return or_(Sound.source != "library", Sound.id.in_(rights.usable_ids(db, "sound") or {""}))
 
 def sound_json(s: Sound, by: M.User | None = None) -> dict:
     return {"id": s.id, "title": s.title, "artist": s.artist, "url": s.url, "durationSec": s.duration_sec, "coverUrl": s.cover_url,
@@ -62,6 +71,7 @@ def link_post_sound(db: Session, p: M.Post, u: M.User, sound: str | None):
     if not feature(db, u, "sounds"): p.sound = None; return
     s = db.get(Sound, sound)
     if not s or s.status != "active": raise HTTPException(400, "That sound isn't available")
+    if s.source == "library" and not db.scalar(select(Sound.id).where(Sound.id == s.id, rights_ok(db))): raise HTTPException(400, "That sound isn't cleared for use yet")
     db.add(PostSound(post_id=p.id, sound_id=s.id))
     db.execute(update(Sound).where(Sound.id == s.id).values(uses=Sound.uses + 1))
     p.sound = f"{s.title} · {s.artist}"[:80] if s.artist else s.title[:80]
@@ -71,7 +81,7 @@ def link_post_sound(db: Session, p: M.Post, u: M.User, sound: str | None):
 def list_sounds(q: str | None = Query(None, max_length=60), genre: str | None = Query(None, max_length=30), cursor: int = Query(0, ge=0),
                 u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "sounds")
-    qy = select(Sound).where(Sound.status == "active")
+    qy = select(Sound).where(Sound.status == "active", rights_ok(db))
     if genre: qy = qy.where(func.lower(Sound.genre) == genre.lower())
     if q and q.strip():
         t = q.strip()
@@ -103,7 +113,7 @@ def trending_sounds(days: int = Query(7, ge=1, le=30), limit: int = Query(20, ge
                       .group_by(PostSound.sound_id)).all()
     stats = {sid: (int(cur or 0), int(prev or 0)) for sid, cur, prev in rows if (cur or 0) > 0}
     if not stats: return {"items": [], "days": days}
-    snds = {x.id: x for x in db.scalars(select(Sound).where(Sound.id.in_(list(stats)), Sound.status == "active"))}
+    snds = {x.id: x for x in db.scalars(select(Sound).where(Sound.id.in_(list(stats)), Sound.status == "active", rights_ok(db)))}
     def score(sid): cur, prev = stats[sid]; return cur + 0.5 * max(0, cur - prev)
     top = sorted((sid for sid in stats if sid in snds), key=lambda sid: (-score(sid), snds[sid].title))[:limit]
     return {"days": days, "items": [{**sound_json(snds[sid]), "usesInWindow": stats[sid][0], "usesBefore": stats[sid][1],
