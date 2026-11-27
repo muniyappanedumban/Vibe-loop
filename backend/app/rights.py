@@ -190,6 +190,25 @@ def decide(aid: str, action: str, b: ReasonIn, a: M.User = Depends(RIGHTS), db: 
     x.status = "REJECTED" if action == "reject" else "SUSPENDED"; x.reviewer, x.reviewed_at, x.reason = a.handle, M.now_ms(), b.reason.strip()
     _event(db, x, action, a.handle, {"reason": x.reason}); db.commit(); return aj(x, db, True)
 
+def backfill(db: Session, by: str) -> dict:
+    """File PENDING_REVIEW records (never approved) for library sounds and admin presets that have none. Idempotent."""
+    from .models_sounds import Sound
+    from . import media_presets
+    have = {(t, r) for t, r in db.execute(select(MediaAsset.type, MediaAsset.ref_id).where(MediaAsset.ref_id.is_not(None))).all()}
+    todo = [("sound", s.id, s.title, s.artist) for s in db.scalars(select(Sound).where(Sound.source == "library"))]
+    todo += [("preset", p["id"], p.get("name") or p["id"], "") for p in media_presets.stored(db)]
+    n = {"sound": 0, "preset": 0}
+    for t, rid, title, holder in todo:
+        if (t, rid) in have: continue
+        x = MediaAsset(type=t, ref_id=rid, title=(title or rid)[:160], rights_holder=(holder or "unknown")[:160], source="licensed", license_name="unknown",
+                       restrictions="Backfilled: origin unknown — needs evidence before approval", created_by="system", created_handle=by)
+        db.add(x); db.flush(); _event(db, x, "create", by, {"backfill": True}); n[t] += 1
+    return n
+
+@router.post("/admin/rights/backfill")
+def run_backfill(a: M.User = Depends(RIGHTS), db: Session = Depends(get_db)):
+    n = backfill(db, a.handle); audit(db, a.handle, "rights.backfill", str(n)); db.commit(); return {"filed": n}
+
 @router.get("/admin/rights/check")
 def check(type: str = Query(..., pattern="^(" + "|".join(TYPES) + ")$"), refId: str = Query(..., max_length=60), a: M.User = Depends(RIGHTS), db: Session = Depends(get_db)):
     return {"type": type, "refId": refId, "usable": usable(db, type, refId), "enforced": settings(db)["enforce"]}
