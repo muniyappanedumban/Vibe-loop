@@ -198,7 +198,7 @@ export function PetCornerPet({ route, navigation }: any) {
         <Text style={[T.small, { marginTop: 6 }]}>{d.followers} follower{d.followers === 1 ? '' : 's'} · {d.likes} like{d.likes === 1 ? '' : 's'}</Text>
         {!d.mine ? <Chips>
           <Btn small kind={d.following ? 'ghost' : 'prism'} title={d.following ? 'Following' : 'Follow'} disabled={busy} onPress={() => run(() => call('POST', `/addons/b12/pets/${id}/follow`), d.following ? 'Unfollowed' : `Following ${d.name}`)} />
-          <Btn small kind="ghost" icon="heart" title={d.liked ? 'Liked' : 'Like'} disabled={busy} onPress={() => run(() => call('POST', `/addons/b12/pets/${id}/like`))} />
+          <Btn small kind="ghost" icon="heart" title={d.liked ? 'Glowed' : 'Glow'} disabled={busy} onPress={() => run(() => call('POST', `/addons/b12/pets/${id}/like`))} />
         </Chips> : null}
       </Card>
       {d.mine ? <Section title="Manage"><Card>

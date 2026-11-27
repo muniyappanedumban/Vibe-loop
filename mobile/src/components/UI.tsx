@@ -152,7 +152,7 @@ export function Section({ title, action, onAction, children }: { title: string; 
   return (
     <View style={{ marginTop: S.xl }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: S.md }}>
-        <Text style={[T.h3, { flex: 1 }]}>{title}</Text>
+        <Text style={[T.h3, { flex: 1 }]}>{typeof title === "string" ? lexText(title) : title}</Text>
         {action ? <Pressable onPress={onAction}><Text style={{ color: C.violet, fontWeight: '700', fontSize: 13 }}>{action}</Text></Pressable> : null}
       </View>
       {children}
@@ -226,7 +226,7 @@ export function StatStrip({ items, style }: { items: { label: string; value: str
     <View style={[seg.strip, shadow, style]}>
       {items.map((it, i) => (
         <View key={it.label} style={[seg.stat, i > 0 && seg.statDiv]} accessible accessibilityLabel={`${it.label}: ${it.value}`}>
-          <Text style={seg.statL} numberOfLines={1}>{it.label}</Text>
+          <Text style={seg.statL} numberOfLines={1}>{lexText(it.label)}</Text>
           {(() => { const mm = /^([₹+]?)([\d,]+)$/.exec(it.value); return mm
             ? <CountUp value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />
             : <Text style={[seg.statV, it.money && { color: C.money }]} numberOfLines={1} adjustsFontSizeToFit>{it.value}</Text>; })()}
