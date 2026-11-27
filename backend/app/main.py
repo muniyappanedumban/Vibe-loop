@@ -116,6 +116,7 @@ for _n in range(2, 18):  # add-on batches (models register on import)
     app.include_router(_il.import_module(f".addons.routes_addons_b{_n}", __package__).router)
 app.include_router(routes_security.router)
 app.include_router(routes_trust.router)
+from . import routes_town_region; app.include_router(routes_town_region.router)  # EM-13-120 regional Hoods — before routes_chat so /towns/regional beats /towns/{tid}
 app.include_router(routes_chat.router)
 app.include_router(routes_config.router)
 from . import routes_money, routes_store, routes_ads, routes_integrations

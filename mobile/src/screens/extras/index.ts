@@ -36,3 +36,8 @@ Object.assign(ADDON_SCREENS, { GroupInfo });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+
+// Regional Hoods (EM-13-120)
+import { RegionalHoods } from '../../chat/screens/RegionalHoods';
+Object.assign(ADDON_SCREENS, { RegionalHoods });
+ADDON_ENTRIES.push({ route: 'RegionalHoods', title: 'Hoods near you', sub: 'Communities in your state or district', icon: 'towns', module: 'hush', flag: 'hush.regionalHoods' });
