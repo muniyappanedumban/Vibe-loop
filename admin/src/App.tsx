@@ -1564,7 +1564,7 @@ type Income = { currency: string; paidOrders: number; pending: number; activeSub
   totals: { fees: number; subs: number; store: number; tips: number; ads: number; platform: number }; byDay: { day: string; fees: number; subs: number; store: number; tips: number; orders: number }[] };
 type Plug = Record<string, string | boolean | null | undefined> & { configured: boolean; mode: string };
 const MONEY_SWITCHES: [keyof MoneySettings, string, string][] = [
-  ['subscriptions', 'Backstage Pass', 'Monthly plans fans subscribe to (subscriptions)'], ['store', 'Stash', 'Creator store for digital & physical goods'],
+  ['subscriptions', 'Backstage Pass', 'Monthly plans fans subscribe to (subscriptions)'], ['store', 'Kiosk', 'Creator store (Kiosk) for digital & physical goods'],
   ['tips', 'Props', 'Fans tip creators directly'], ['ads', 'Boosts', 'Sponsored cards in feeds for enabled slabs'], ['platformFees', 'Platform fee', 'Take a % of Stash sales and Props when they are paid']];
 const paise = (n: number, sym = '₹') => sym + (n / 100).toLocaleString('en-IN', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 });
 const clone2 = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
