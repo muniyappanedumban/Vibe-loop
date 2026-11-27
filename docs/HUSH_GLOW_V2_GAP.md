@@ -263,6 +263,18 @@ The owner told vibeloop1 on 27 November to make these decisions without further 
 | 16 | Professional mode, jobs, lead forms and paid services are 18+ only. |
 | 17 | Creator marketplace payouts go through the existing payout + KYC flow; tax deduction and consumer invoices are reviewed with a chartered accountant before that module is switched on. |
 
+### Further decisions (27 November 2026, owner delegation): Enterprise Master rows marked NEEDS_DECISION
+
+| Row | Decision |
+|---|---|
+| EM-06-026 AI help assistant | Build Saathi first as help search over the published help articles and FAQ (no paid service). A large-language-model answer step is an optional Plug (provider key in Admin → Plugs), off until the owner adds a key. |
+| EM-06-027, EM-17-123 Voice assistant | No paid speech service. Use the phone's own dictation for input and the self-hosted speech-to-text already in the code (auto-captions worker) once its host exists; off until then. |
+| EM-11-010 Local ads, EM-11-011 Brand promotions | Allowed in Glow only, targeted with ZoneLock (state, district, PIN); never in Hush. |
+| EM-13-042 Licensed music library | No paid music provider at launch. Only sounds in the media-rights registry (owner-cleared, openly licensed, or creator-declared originals). A paid licence can be added later. |
+| EM-13-076 Live broadcasting | Self-hosted open-source SFU (LiveKit class) on our own AWS, the same server as large group calls (decision 7). No paid streaming provider. |
+| EM-13-107 Audience analytics | Approved as aggregates only, never individuals, with groups under 20 people hidden (the existing K_MIN rule). |
+| EM-16-015 Non-skippable placements | Owner rule already set: off by default; at most 6 seconds; at most 2 per person per day; never in Hush, calls, sign-in, payments or security screens. |
+
 ## 8. Where V2 and the appendices disagree
 
 V2 wins. These are the cases that change what gets built.
