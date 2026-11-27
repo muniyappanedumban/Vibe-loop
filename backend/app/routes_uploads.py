@@ -99,7 +99,9 @@ def start(b: UploadIn, u: M.User = Depends(write_limit("upload_init")), db: Sess
 
 @router.put("/uploads/{sid}/chunk")
 async def chunk(sid: str, offset: int, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    s = get_session(db, sid, u)
+    get_session(db, sid, u)
+    # row lock serialises concurrent PUTs (client retries) so two requests can't both pass the offset check and append
+    s = db.scalar(select(M.UploadSession).where(M.UploadSession.id == sid).with_for_update().execution_options(populate_existing=True))
     if s.done: raise HTTPException(409, "Upload already complete")
     if offset != s.received: return JSONResponse({"detail": "Out-of-order chunk — resume from `received`", "received": s.received}, status_code=409)
     data = await req.body()
@@ -111,7 +113,7 @@ async def chunk(sid: str, offset: int, req: Request, u: M.User = Depends(current
         if fam == "exec" or fam != ALLOWED[s.ext][2]:
             audit(db, u.handle, "upload.rejected", f"{s.id} {s.filename} magic={fam}"); drop(db, s)
             raise HTTPException(415, "File contents don't match an allowed type")
-    with open(part_path(s.id), "ab") as f: f.write(data)
+    with open(part_path(s.id), "r+b") as f: f.seek(offset); f.write(data); f.truncate()
     s.received += len(data); db.commit()
     return {"received": s.received}
 

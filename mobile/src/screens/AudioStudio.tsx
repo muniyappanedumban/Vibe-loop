@@ -53,7 +53,7 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
   const t = useRef<any>(null);
   const renderSound = (s: Sound, extra?: string) => { const key = (extra ? 'hot-' : '') + s.id; return (
         <Card key={key} style={{ marginBottom: 10 }}>
-          <Pressable onPress={() => setOpen(open === key ? null : key)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Pressable onPress={() => setOpen(open === key ? null : key)} accessibilityRole="button" accessibilityState={{ expanded: open === key }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="mic" size={20} color={C.violet} /></View>
             <View style={{ flex: 1 }}>
               <Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{s.title}</Text>
@@ -193,14 +193,18 @@ function RightsForm({ d, set }: { d: Decl; set: (d: Decl) => void }) {
 export function SoundRights() {
   const [d, setD] = useState<{ strikes: number; strikeLimit: number; items: { id: string; soundTitle: string; status: string; reason?: string; canAppeal: boolean }[] } | null>(null);
   const [appeal, setAppeal] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<string | null>(null);
-  const load = () => call<any>('GET', '/me/rights/declarations').then(setD).catch(() => setD(null));
+  // A 404 means the server doesn't have rights declarations yet (stay hidden); any other failure keeps the last data and offers a retry.
+  const [err, setErr] = useState<string | null>(null);
+  const load = () => call<any>('GET', '/me/rights/declarations').then(r => { setD(r); setErr(null); }).catch((e: any) => { if (e?.status === 404) { setD(null); setErr(null); } else setErr(e?.message || 'Could not load your sound rights'); });
   useEffect(() => { load(); }, []);
+  if (err && !d) return <Card style={{ marginTop: 14 }}><Text style={{ fontWeight: '700', color: C.ink }}>Your sound rights</Text><Text style={{ color: C.danger, fontSize: 12, marginTop: 4 }}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} /></Card>;
   if (!d || !d.items?.length) return null;
   const send = async (id: string) => { try { await call('POST', `/me/rights/declarations/${id}/appeal`, { statement: (appeal[id] ?? '').trim() }); setMsg('Appeal sent'); load(); } catch (e: any) { setMsg(e.message); } };
   return (
     <Card style={{ marginTop: 14 }}>
       <Text style={{ fontWeight: '700', color: C.ink }}>Your sound rights · strikes {d.strikes}/{d.strikeLimit}</Text>
       {msg ? <Text style={{ color: C.inkSoft, fontSize: 12, marginTop: 4 }}>{msg}</Text> : null}
+      {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}><Text style={{ color: C.danger, fontSize: 12, flex: 1 }}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} /></View> : null}
       {d.items.map(it => (
         <View key={it.id} style={{ marginTop: 10 }}>
           <Text style={{ color: C.ink }}>{it.soundTitle} · <Text style={{ fontWeight: '700' }}>{it.status === 'pending' ? 'Waiting for rights check' : it.status}</Text></Text>
