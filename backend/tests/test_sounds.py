@@ -1,6 +1,13 @@
 from app.db import SessionLocal
 from app import models as M
 from tests.conftest import login
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _no_upload_review(client):
+    """These tests cover the Sound library itself; upload rights review is covered in test_rights_uploads.py."""
+    db = SessionLocal(); db.merge(M.KV(ns="rights", key="settings", value={"uploadReview": False})); db.commit(); db.close()
 
 
 def _audio(mid, owner="usr_riya", sec=12):

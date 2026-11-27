@@ -60,7 +60,7 @@ class AssetRightsEvent(Base):
 
 
 def settings(db: Session) -> dict:
-    r = db.get(M.KV, ("rights", "settings")); return {"enforce": True, "platformCommercial": True, **((r.value if r else None) or {})}
+    r = db.get(M.KV, ("rights", "settings")); return {"enforce": True, "platformCommercial": True, "uploadReview": True, "strikeLimit": 3, **((r.value if r else None) or {})}
 
 def is_nc(lic: str) -> bool: return bool(re.search(r"(^|[\s-])NC([\s-]|$)", (lic or "").upper().replace("_", "-")))
 def is_nd(lic: str) -> bool: return bool(re.search(r"(^|[\s-])ND([\s-]|$)", (lic or "").upper().replace("_", "-")))
@@ -217,9 +217,12 @@ def check(type: str = Query(..., pattern="^(" + "|".join(TYPES) + ")$"), refId: 
 def put_settings(b: dict, a: M.User = Depends(RIGHTS), db: Session = Depends(get_db)):
     s = settings(db)
     for k, v in b.items():
-        if k not in ("enforce", "platformCommercial") or not isinstance(v, bool): raise HTTPException(400, "Settings: enforce, platformCommercial (true/false)")
+        if k == "strikeLimit":
+            if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 20: raise HTTPException(400, "strikeLimit is 1–20")
+        elif k not in ("enforce", "platformCommercial", "uploadReview") or not isinstance(v, bool): raise HTTPException(400, "Settings: enforce, platformCommercial, uploadReview (true/false), strikeLimit")
         s[k] = v
-    if s != settings(db) and not s["enforce"]:
+    cur = settings(db)
+    if (cur["enforce"] and not s["enforce"]) or (cur["uploadReview"] and not s["uploadReview"]) or s["strikeLimit"] > cur["strikeLimit"]:
         from . import makerchecker as MC  # turning enforcement off is four-eyes when maker-checker is on
         if (g := MC.gate(db, a, "commission", "rights.settings", b, 0, f"rights settings {b}")): return g
     db.merge(M.KV(ns="rights", key="settings", value=s))
