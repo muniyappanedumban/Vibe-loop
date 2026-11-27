@@ -190,7 +190,8 @@ def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     q = select(M.User).where(M.User.handle == "@" + bare_handle(ident)) if ident.startswith("@") else select(M.User).where(M.User.email == ident).order_by(M.User.created_at)
     u = next((x for x in db.scalars(q) if verify_password(b.password, x.password_hash)), None)  # email may hold up to 5 accounts
     if not u: raise HTTPException(401, "Wrong email or password")
-    if u.suspended: raise HTTPException(403, "Account suspended")
+    from .routes_deactivate import is_deactivated
+    if u.suspended and not is_deactivated(u): raise HTTPException(403, "Account suspended")   # a self-deactivated account comes back on sign-in
     audit(db, u.handle, "auth.login")
     from .routes_security import sign_in_or_challenge
     return sign_in_or_challenge(db, u, req, "password", {"user": user_admin_json(u)})
@@ -747,3 +748,4 @@ from . import routes_device_login; app.include_router(routes_device_login.router
 from . import routes_account_mode; app.include_router(routes_account_mode.router)  # HGV2-02 general/professional/organisation + Hush/Glow + work switch
 from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped QR invite tokens (features.qrTokens)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
+from . import routes_deactivate; app.include_router(routes_deactivate.router)  # EM-17-044 temporary deactivation, reactivate on sign-in
