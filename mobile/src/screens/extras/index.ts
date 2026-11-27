@@ -29,3 +29,7 @@ Object.assign(ADDON_SCREENS, { FeedPrefs });
 // Hush group info (HGV2-08)
 import { GroupInfo, JoinCode } from '../../chat/screens/GroupInfo';
 Object.assign(ADDON_SCREENS, { GroupInfo, JoinCode });
+
+// Gatecode QR join (HGV2-10)
+import { QrJoin } from '../../chat/screens/QrJoin';
+Object.assign(ADDON_SCREENS, { QrJoin });

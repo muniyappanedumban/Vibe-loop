@@ -72,6 +72,7 @@ def out(db: Session, c: M.Conv, u: M.User) -> dict:
             "roles": {i: role(c, i) for i in c.members},
             "parent": parent_of(c), "rooms": len(((c.state or {}).get(G) or {}).get("rooms") or []),
             "community": {"id": town.id, "name": town.name} if town and not town.suspended else None,
+            "requests": len(((c.state or {}).get(G) or {}).get("requests") or []) if role(c, u.id) in ("owner", "admin") else 0,
             "endsAt": ((c.state or {}).get(G) or {}).get("endsAt"), "closedAt": ((c.state or {}).get(G) or {}).get("closedAt"), "closed": closed(c)}
 
 
@@ -323,3 +324,31 @@ def join_room(cid: str, rid: str, u: M.User = Depends(current_user), db: Session
         st = {k: dict(v) for k, v in (r.state or {}).items()}; st[u.id] = {}; r.state = st; r.members = [*r.members, u.id]
         changed(db, r, u, f"{u.name} (group admin) joined")
     return out(db, r, u)
+
+
+# HGV2-10: join requests from "request" QR codes (routes_qr._use_group) — admins approve or decline.
+@router.get("/conv/{cid}/requests")
+def list_requests(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = group(db, cid, u); need_admin(c, u)
+    out_ = []
+    for r in (((c.state or {}).get(G) or {}).get("requests") or []):
+        t = db.get(M.User, r["uid"])
+        if t and not t.suspended: out_.append({"user": user_json(t), "note": r.get("note", ""), "at": r.get("at")})
+    return out_
+
+
+class DecideIn(BaseModel): approve: bool
+
+@router.post("/conv/{cid}/requests/{uid}")
+def decide_request(cid: str, uid: str, b: DecideIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = group(db, cid, u); need_admin(c, u)
+    g = {**((c.state or {}).get(G) or {}), **settings(c)}
+    reqs = g.get("requests") or []
+    if not any(r.get("uid") == uid for r in reqs): raise HTTPException(404, "No request from that person")
+    g["requests"] = [r for r in reqs if r.get("uid") != uid]; save(c, g)
+    t = db.get(M.User, uid)
+    if b.approve and t and not t.suspended and uid not in c.members:
+        st = {k: dict(v) for k, v in (c.state or {}).items()}; st[uid] = {}; c.state = st; c.members = [*c.members, uid]
+        changed(db, c, u, f"{u.name} let {t.name.split()[0]} in")
+    else: db.commit()
+    return out(db, c, u)

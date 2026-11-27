@@ -383,6 +383,21 @@ def test_quick_story_timer(client, riya):
     sp = client.get("/bootstrap", headers=riya).json()["social"]["sparks"]; assert any(x["id"] == s.json()["id"] and x["by"] == "me" for x in sp)
 
 
+def test_chat_switches_are_enforced_by_the_server(client, riya, admin):
+    """HGV2-01: polls, send-later, fading chats, post-to-chat and not-interested are refused by the API when switched off."""
+    flags = {"polls": False, "sendLater": False, "fadeChat": False, "post2chat": False, "notInterested": False}
+    client.put("/admin/config/base", headers=admin, json={"features": flags})
+    try:
+        cid = client.get("/conv", headers=riya).json()[0]["id"]
+        assert client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "", "poll": {"q": "Tea?", "options": ["yes", "no"]}}).status_code == 403
+        assert client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "later", "sendAt": M.now_ms() + 3_600_000}).status_code == 403
+        assert client.patch(f"/conv/{cid}", headers=riya, json={"fadeSec": 3600}).status_code == 403
+        pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "hello"}).json()["id"]
+        assert client.post("/bridge/share", headers=riya, json={"convId": cid, "type": "post", "id": pid}).status_code == 403
+        assert client.get("/me/not-interested", headers=riya).status_code == 403
+        assert client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "plain message still works"}).status_code == 200
+    finally:
+        client.put("/admin/config/base", headers=admin, json={"features": {k: True for k in flags}})
 def test_glow_off_keeps_hush_working(client, riya, admin):
     """HGV2-01: turning Glow (module "social") off refuses every Glow-only API; Hush and shared APIs keep working."""
     client.put("/admin/config/base", headers=admin, json={"modules": {"social": False}})

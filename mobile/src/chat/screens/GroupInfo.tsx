@@ -6,6 +6,7 @@ import { View, Text } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CRow, CInput, CToggle, CAvatar, useCToast, ct } from '../ui';
 import { call, online } from '../../lib/api';
 import { chat } from '../useChat';
+import { GroupQrPanel } from './QrJoin';
 
 type Member = { id: string; name: string; handle: string; avatar?: string | null };
 type G = { id: string; title: string; members: Member[]; myRole: 'owner' | 'admin' | 'member'; roles: Record<string, string>; purpose: string; photo?: string | null;
@@ -44,6 +45,7 @@ export function GroupInfo({ navigation, route }: any) {
               {admin && r !== 'owner' && (owner || r !== 'admin') ? <CBtn small kind="coral" title="Remove" onPress={() => act(() => call('DELETE', `/conv/${id}/members/${m.id}`), 'Removed')} /> : null}
             </View>} />); })}
       </CCard>
+      {admin ? <GroupQrPanel cid={id} /> : null}
       {admin ? <AdmissionCodePanel cid={id} /> : null}
       {!(g as any).parent ? <RoomsPanel cid={id} members={g.members} admin={admin} navigation={navigation} /> : null}
       {admin ? <CCard style={{ marginBottom: 10 }}>
