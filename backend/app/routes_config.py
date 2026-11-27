@@ -31,7 +31,8 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     c = country or ((u.profile or {}).get("country") if u else None) or hdr
     cfg = R.resolve(db, u, country=c, lang=lang)
     from . import media_presets as MP  # ADMIN-5: per-zone, teen-aware presets
-    cfg = {**cfg, "media": {**(cfg.get("media") or {}), "presets": MP.for_client(db, (cfg.get("resolvedFor") or {}).get("zone"), bool(u and (u.profile or {}).get("teen")))}}
+    from . import pay_methods as PMx  # ADMIN-4: enabled payment methods for the app
+    cfg = {**cfg, "payments": {**(cfg.get("payments") or {}), "methods": PMx.public(db)}, "media": {**(cfg.get("media") or {}), "presets": MP.for_client(db, (cfg.get("resolvedFor") or {}).get("zone"), bool(u and (u.profile or {}).get("teen")))}}
     # Share links (#169): the public site's origin (SITE_URL, else this API's /_site). The app builds
     # {site}/p/<id> and {site}/@<handle> from it and never hardcodes a domain.
     from .public_site import cfg as site_cfg
