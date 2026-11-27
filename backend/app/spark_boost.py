@@ -67,6 +67,12 @@ class BoostImpression(Base):
 def settings(db: Session) -> dict:
     r = db.get(M.KV, ("boost", "settings")); return {**DEFAULTS, **((r.value if r else None) or {})}
 
+def delivering(db: Session, s: dict | None = None) -> bool:
+    """Boosts deliver only while the feature is on and promotions aren't off or stopped (Promotion Centre kill switch)."""
+    if not (s or settings(db))["enabled"]: return False
+    from .promo_settings import live as promos_live
+    return promos_live(db)
+
 def _day(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
 
 def price(s: dict) -> int: return max(1, int(s["cpm"]) // 1000)
@@ -96,7 +102,7 @@ def viewer_ok(db: Session, u: M.User, author_id: str, ctx: dict | None = None) -
 def apply(db: Session, u: M.User, scored: list[tuple[float, M.Post]], ctx: dict) -> tuple[list[tuple[float, M.Post]], dict[str, SparkBoost]]:
     """Ranking hook: candidates are already filtered for blocks/audience/safety. Returns (rescored, boosts used)."""
     s = settings(db)
-    if not s["enabled"] or not scored: return scored, {}
+    if not scored or not delivering(db, s): return scored, {}
     bs = live(db, "post", [p.id for _, p in scored if p.author_id != u.id and p.audience == "public"])
     bs = {k: b for k, b in bs.items() if viewer_ok(db, u, b.author_id, ctx)}
     if not bs: return scored, {}
@@ -144,7 +150,7 @@ def label(b: SparkBoost) -> dict: return {"boosted": True, "boostLabel": "Booste
 def blink_tray(db: Session, u: M.User, sparks: list, hide: set) -> tuple[list, dict]:
     """Bootstrap hook: put live boosted Blinks (that this viewer may see) at the front of the tray, labelled."""
     s = settings(db)
-    if not s["enabled"]: return sparks, {}
+    if not delivering(db, s): return sparks, {}
     now = M.now_ms()
     cand = db.scalars(select(SparkBoost).where(SparkBoost.target_kind == "blink", SparkBoost.status == "active", SparkBoost.author_id != u.id,
                                                SparkBoost.author_id.not_in(hide or {""}))).all()

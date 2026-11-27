@@ -6,6 +6,15 @@ from tests.conftest import login
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 
+def real_zip(office: bool = False) -> bytes:
+    """A small valid archive (uploads of zip/docx are now inspected, #149 — fake 'PK' headers are refused)."""
+    import io, zipfile
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as f:
+        if office: f.writestr("[Content_Types].xml", "<Types/>"); f.writestr("word/document.xml", "<w/>")
+        else: f.writestr("logo.txt", "brand")
+    return b.getvalue()
+
 def upload(c, h, name, data, **kw):
     r = c.post("/uploads", headers=h, json={"filename": name, "size": len(data), "mime": "", **kw}); assert r.status_code == 200, r.text
     sid = r.json()["uploadId"]
@@ -66,7 +75,7 @@ def test_video_60s_rule(client, riya):
 
 # ---------- chat files + idempotency ----------
 def test_chat_file_message_and_idempotent(client, riya):
-    f = upload(client, riya, "plan.docx", b"PK\x03\x04" + b"\x00" * 200)
+    f = upload(client, riya, "plan.docx", real_zip(office=True))
     body = {"id": "cli-msg-001", "kind": "file", "text": "", "attachment": {"url": f["url"]}}
     a = client.post("/conv/cv_u1/messages", headers=riya, json=body); assert a.status_code == 200, a.text
     b = client.post("/conv/cv_u1/messages", headers=riya, json=body); assert b.status_code == 200
@@ -247,7 +256,7 @@ def test_admin_member_detail_and_search(client, admin, riya):
     set_user("usr_riya", last_seen_visible=False)
     assert client.get("/admin/users/usr_riya", headers=admin).json()["lastSeenAt"]  # staff still see it
     s = client.get("/admin/search?q=Kovai", headers=admin).json(); assert [p["id"] for p in s["promos"]] == ["promo_kovai"]
-    upload(client, riya, "brandkit.zip", b"PK\x03\x04" + b"\x00" * 50)
+    upload(client, riya, "brandkit.zip", real_zip())
     assert client.get("/admin/search?q=brandkit", headers=admin).json()["uploads"][0]["name"] == "brandkit.zip"
     assert client.get("/admin/uploads", headers=admin).json()[0]["name"] == "brandkit.zip"
 

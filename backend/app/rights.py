@@ -222,9 +222,10 @@ def put_settings(b: dict, a: M.User = Depends(RIGHTS), db: Session = Depends(get
         elif k not in ("enforce", "platformCommercial", "uploadReview") or not isinstance(v, bool): raise HTTPException(400, "Settings: enforce, platformCommercial, uploadReview (true/false), strikeLimit")
         s[k] = v
     cur = settings(db)
-    if (cur["enforce"] and not s["enforce"]) or (cur["uploadReview"] and not s["uploadReview"]) or s["strikeLimit"] > cur["strikeLimit"]:
-        from . import makerchecker as MC  # turning enforcement off is four-eyes when maker-checker is on
-        if (g := MC.gate(db, a, "commission", "rights.settings", b, 0, f"rights settings {b}")): return g
+    if (cur["enforce"] and not s["enforce"]) or (cur["uploadReview"] and not s["uploadReview"]) or (cur["platformCommercial"] and not s["platformCommercial"]) \
+            or s["strikeLimit"] > cur["strikeLimit"]:
+        from . import makerchecker as MC  # loosening any of these needs a second person when maker-checker is on
+        if (g := MC.gate(db, a, "policy", "rights.settings", b, 0, f"rights settings {b}")): return g
     db.merge(M.KV(ns="rights", key="settings", value=s))
     from .routes_config import bump
     bump(db); audit(db, a.handle, "rights.settings", str(b)); db.commit(); return s

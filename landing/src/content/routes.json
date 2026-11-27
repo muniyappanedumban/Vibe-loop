@@ -158,7 +158,7 @@
   {
     "path": "/contact",
     "title": "Contact — VibeLoop",
-    "description": "Contact the VibeLoop and Dendo team by email, phone or the contact form.",
+    "description": "Contact the VibeLoop team at DENDO by email or the contact form.",
     "index": true
   },
   {
@@ -177,6 +177,18 @@
     "path": "/cookies",
     "title": "Cookie policy — VibeLoop",
     "description": "VibeLoop cookie policy: this website sets no cookies and loads no third-party trackers.",
+    "index": true
+  },
+  {
+    "path": "/refund",
+    "title": "Refund and cancellation policy — VibeLoop",
+    "description": "How to cancel a paid VibeLoop feature, when DENDO refunds a payment and how refunds are paid back.",
+    "index": true
+  },
+  {
+    "path": "/shipping",
+    "title": "Shipping and delivery — VibeLoop",
+    "description": "VibeLoop sells only digital features: nothing is shipped, and paid features are switched on in your account after payment.",
     "index": true
   },
   {

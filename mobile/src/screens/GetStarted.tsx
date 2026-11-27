@@ -1,5 +1,6 @@
 // Get started (VibeReach U1): the app side of Onboarding v2 (backend/app/routes_onboarding.py, flag onboardingV2).
-// Two short steps: pick what you're into (PUT /me/interests) → follow a few people (GET /onboarding/suggestions,
+// Steps (in server order, only those the server lists): Vibe Quiz (POST /onboarding/quiz) → interests (PUT /me/interests)
+// → privacy preset (POST /me/privacy-preset) → feed prefs (PUT /me/feed-dial) → follow people (GET /onboarding/suggestions,
 // POST /onboarding/follow). Progress is saved (POST /onboarding/progress), so it resumes; skipping is always allowed.
 // Admins choose which steps run (defaults.onboarding.steps); a step the server doesn't list is skipped here too.
 import React, { useEffect, useState } from 'react';
@@ -10,7 +11,11 @@ import { SkeletonCard } from '../lib/motion';
 import { call, online, useSession } from '../lib/api';
 import { useFeature } from '../lib/config';
 
-type Ob = { steps: string[]; step: string | null; done: boolean; interests: string[]; catalog: string[] };
+type Quiz = { id: string; q: string; options: { id: string; label: string }[] };
+type Ob = { steps: string[]; step: string | null; done: boolean; interests: string[]; catalog: string[]; quiz?: Quiz[]; presets?: { id: string; label: string; blurb: string }[]; preset?: string | null };
+type Step = 'vibeQuiz' | 'interests' | 'privacy' | 'feedPrefs' | 'follow';
+const ORDER: Step[] = ['vibeQuiz', 'interests', 'privacy', 'feedPrefs', 'follow'];
+const LEVELS = [{ v: 0.2, l: 'Less' }, { v: 0.5, l: 'Balanced' }, { v: 0.85, l: 'More' }];
 type Sug = { user: { id: string; handle: string; name: string; hue?: number; avatar?: string | null; verified?: boolean }; reason: string; private: boolean };
 const MAX_INTERESTS = 10;
 const abs = (u?: string | null) => (u ? (u.startsWith('/') ? useSession.getState().apiUrl + u : u) : null);
@@ -29,18 +34,30 @@ export function GetStartedCard({ navigation }: any) {
 
 export function GetStarted({ navigation }: any) {
   const [ob, setOb] = useState<Ob | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
-  const [step, setStep] = useState<'interests' | 'follow'>('interests'); const [picked, setPicked] = useState<string[]>([]);
+  const [step, setStep] = useState<Step>('interests'); const [picked, setPicked] = useState<string[]>([]);
   const [sug, setSug] = useState<Sug[] | null>(null); const [sel, setSel] = useState<string[]>([]); const [busy, setBusy] = useState(false);
   const load = () => {
     if (!online()) { setErr('Sign in to set up your account.'); return; }
     setErr(null);
     call<Ob>('GET', '/onboarding').then(r => {
-      setOb(r); setPicked(r.interests ?? []);
-      const first = r.steps.includes('interests') && r.step !== 'follow' ? 'interests' : 'follow';
-      if (!r.steps.includes('interests') && !r.steps.includes('follow')) setErr('Nothing to set up right now.'); else setStep(first);
+      setOb(r); setPicked(r.interests ?? []); setPreset(r.preset ?? 'balanced');
+      const mine = ORDER.filter(x => r.steps.includes(x) && (x !== 'vibeQuiz' || (r.quiz?.length ?? 0) >= 3) && (x !== 'privacy' || (r.presets?.length ?? 0) > 0));
+      setSteps(mine);
+      if (!mine.length) setErr('Nothing to set up right now.'); else setStep(mine.includes(r.step as Step) ? (r.step as Step) : mine[0]);
     }).catch(e => setErr(e.status === 403 ? 'Setup is switched off right now.' : e.message));
   };
   useEffect(load, []);
+  const [steps, setSteps] = useState<Step[]>([]); const [ans, setAns] = useState<Record<string, string>>({});
+  const [vibe, setVibe] = useState<{ title: string; blurb: string } | null>(null); const [preset, setPreset] = useState('balanced');
+  const [dial, setDial] = useState<{ friends: number; hype: number }>({ friends: 0.5, hype: 0.5 });
+  const next = async (from: Step) => { const i = steps.indexOf(from); const n = steps[i + 1]; if (!n) return finish(); await progress({ step: n }); setStep(n); };
+  const run = async (fn: () => Promise<void>) => { setBusy(true); try { await fn(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const saveQuiz = () => run(async () => {
+    const r = await call<{ vibe: { title: string; blurb: string }; interests: string[]; feedDial: { friends: number; hype: number } }>('POST', '/onboarding/quiz', { answers: ans });
+    setVibe(r.vibe); setPicked(r.interests ?? picked); if (r.feedDial) setDial(r.feedDial);
+  });
+  const savePreset = () => run(async () => { await call('POST', '/me/privacy-preset', { preset }); await next('privacy'); });
+  const saveDial = () => run(async () => { const d = await call<any>('GET', '/me/feed-dial').catch(() => ({})); await call('PUT', '/me/feed-dial', { ...d, friends: dial.friends, hype: dial.hype }); await next('feedPrefs'); });
   const [sugErr, setSugErr] = useState<string | null>(null);
   const loadSug = () => { setSugErr(null); call<Sug[]>('GET', '/onboarding/suggestions?limit=12').then(r => { setSug(r); setSel(r.filter(x => !x.private).slice(0, 5).map(x => x.user.id)); }).catch((e: any) => setSugErr(e?.message || 'Could not load suggestions')); };
   useEffect(() => { if (step === 'follow' && !sug) loadSug(); }, [step]);
@@ -50,7 +67,7 @@ export function GetStarted({ navigation }: any) {
     setBusy(true);
     try {
       await call('PUT', '/me/interests', { interests: picked });
-      if (ob?.steps.includes('follow')) { await progress({ step: 'follow' }); setStep('follow'); } else await finish();
+      await next('interests');
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   const follow = async () => {
@@ -61,11 +78,37 @@ export function GetStarted({ navigation }: any) {
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   const toggle = (arr: string[], v: string, max = 99) => (arr.includes(v) ? arr.filter(x => x !== v) : arr.length >= max ? arr : [...arr, v]);
-  const hasBoth = !!ob && ob.steps.includes('interests') && ob.steps.includes('follow');
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title="Get started" sub={hasBoth ? (step === 'interests' ? 'Step 1 of 2' : 'Step 2 of 2') : 'Quick setup'} />
-      {err ? <LoadError msg={err} onRetry={load} /> : !ob ? <SkeletonCard media={false} /> : step === 'interests' ? (<>
+      <Header title="Get started" sub={steps.length > 1 ? `Step ${steps.indexOf(step) + 1} of ${steps.length}` : 'Quick setup'} />
+      {err ? <LoadError msg={err} onRetry={load} /> : !ob ? <SkeletonCard media={false} /> : step === 'vibeQuiz' ? (vibe ? (<>
+        <Text style={[T.h3, { marginBottom: 6 }]}>You're {vibe.title}</Text>
+        <Text style={[T.small, { marginBottom: S.md }]}>{vibe.blurb}</Text>
+        <Btn title="Continue" icon="check" disabled={busy} onPress={() => run(() => next('vibeQuiz'))} />
+      </>) : (<>
+        <Text style={[T.h3, { marginBottom: 6 }]}>Vibe Quiz</Text>
+        <Text style={[T.small, { marginBottom: S.md }]}>A few taps to tune your Stream. Answer at least 3.</Text>
+        {ob.quiz!.map(q => (
+          <Card key={q.id} style={{ marginBottom: 8 }}>
+            <Text style={[T.h3, { marginBottom: 8 }]}>{q.q}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{q.options.map(o => <Chip key={o.id} label={o.label} active={ans[q.id] === o.id} onPress={() => setAns(a => ({ ...a, [q.id]: o.id }))} />)}</View>
+          </Card>))}
+        <Btn title={busy ? 'Saving…' : 'See my vibe'} icon="spark" disabled={busy || Object.keys(ans).length < 3} style={{ marginTop: S.md }} onPress={saveQuiz} />
+      </>)) : step === 'privacy' ? (<>
+        <Text style={[T.h3, { marginBottom: 6 }]}>How open do you want to be?</Text>
+        <Text style={[T.small, { marginBottom: S.md }]}>One tap sets your profile, messages and calls. You can change each one later in Settings.</Text>
+        {ob.presets!.map(x => <Card key={x.id} style={{ marginBottom: 8, borderWidth: 2, borderColor: preset === x.id ? C.violet : 'transparent' }} onPress={() => setPreset(x.id)}><Row icon={preset === x.id ? 'check' : 'lock'} title={x.label} sub={x.blurb} /></Card>)}
+        <Btn title={busy ? 'Saving…' : 'Continue'} icon="check" disabled={busy} style={{ marginTop: S.md }} onPress={savePreset} />
+      </>) : step === 'feedPrefs' ? (<>
+        <Text style={[T.h3, { marginBottom: 6 }]}>Tune your Stream</Text>
+        <Text style={[T.small, { marginBottom: S.md }]}>You can change this any time from the Stream dial.</Text>
+        {([['friends', 'Posts from people you follow'], ['hype', 'Trending and new creators']] as const).map(([k, label]) => (
+          <Card key={k} style={{ marginBottom: 8 }}>
+            <Text style={[T.h3, { marginBottom: 8 }]}>{label}</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>{LEVELS.map(l => <Chip key={l.l} label={l.l} active={Math.abs(dial[k] - l.v) < 0.17} onPress={() => setDial(d => ({ ...d, [k]: l.v }))} />)}</View>
+          </Card>))}
+        <Btn title={busy ? 'Saving…' : 'Continue'} icon="check" disabled={busy} style={{ marginTop: S.md }} onPress={saveDial} />
+      </>) : step === 'interests' ? (<>
         <Text style={[T.h3, { marginBottom: 6 }]}>What are you into?</Text>
         <Text style={[T.small, { marginBottom: S.md }]}>Pick up to {MAX_INTERESTS}. This shapes your Interests stream. You can change it any time.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{ob.catalog.map(i => <Chip key={i} label={i} active={picked.includes(i)} onPress={() => setPicked(p => toggle(p, i, MAX_INTERESTS))} />)}</View>

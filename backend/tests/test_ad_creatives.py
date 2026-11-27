@@ -76,6 +76,10 @@ def test_only_approved_creative_serves_and_edit_resets(client, admin, riya):
     s = client.get("/ads/slot?place=flicks", headers=v).json()["ad"]
     assert s["format"] == "flick" and s["creative"]["media"][0]["kind"] == "video" and "status" not in s["creative"]
     assert client.get("/ads/slot?place=feed", headers=v).json()["ad"] is None  # a flick doesn't fit the feed
+    client.put("/admin/promotions/settings", json={"formats": {"flick": False}}, headers=admin)  # Promotion Centre format switch
+    assert client.get("/ads/slot?place=flicks", headers=v).json()["ad"] is None  # a format that is off is never served
+    client.put("/admin/promotions/settings", json={"formats": {"flick": True}}, headers=admin)
+    assert client.get("/ads/slot?place=flicks", headers=v).json()["ad"]["format"] == "flick"
     client.put(f"/business/creatives/{fl['id']}", json={"format": "flick", "media": [{"mediaId": video(a["ownerId"], 25)}]}, headers=riya)
     assert client.get("/ads/slot?place=flicks", headers=login(client, "u6@demo.vibeloop.app")).json()["ad"] is None  # edited → re-review
 

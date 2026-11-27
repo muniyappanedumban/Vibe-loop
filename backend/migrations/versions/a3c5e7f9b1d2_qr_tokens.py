@@ -1,14 +1,14 @@
 """HGV2-09 qr_tokens: scoped, hashed, expiring, revocable QR invite tokens
 
 Revision ID: a3c5e7f9b1d2
-Revises: f7c9e1a3b5d6
+Revises: b9e1a3c5d7f8
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
 revision: str = 'a3c5e7f9b1d2'
-down_revision: Union[str, Sequence[str], None] = 'f7c9e1a3b5d6'
+down_revision: Union[str, Sequence[str], None] = 'b9e1a3c5d7f8'
 branch_labels = None
 depends_on = None
 

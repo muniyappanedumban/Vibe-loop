@@ -46,8 +46,8 @@ writeFileSync('dist/404.html', page(null, { title: 'Page not found — VibeLoop'
 // Sitemap priorities: home > product hubs > features/products > company > legal.
 const priority = p => p === '/' ? '1.0' : ['/features', '/products', '/about'].includes(p) ? '0.9'
   : /^\/(features|products)\//.test(p) || ['/creators', '/business', '/safety'].includes(p) ? '0.8'
-  : ['/privacy', '/terms', '/cookies'].includes(p) ? '0.3' : '0.6';
-const changefreq = p => (['/privacy', '/terms', '/cookies'].includes(p) ? 'yearly' : p === '/' ? 'weekly' : 'monthly');
+  : ['/privacy', '/terms', '/cookies', '/refund', '/shipping'].includes(p) ? '0.3' : '0.6';
+const changefreq = p => (['/privacy', '/terms', '/cookies', '/refund', '/shipping'].includes(p) ? 'yearly' : p === '/' ? 'weekly' : 'monthly');
 const today = new Date().toISOString().slice(0, 10);
 if (SITE) {
   const urls = ROUTES.filter(r => r.index).map(r => `  <url><loc>${SITE}${r.path}</loc><lastmod>${today}</lastmod><changefreq>${changefreq(r.path)}</changefreq><priority>${priority(r.path)}</priority></url>`).join('\n');
