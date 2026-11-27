@@ -50,6 +50,10 @@ export function NewPost({ navigation, route }: any) {
   const [text, setText] = useState(''); const [lens, setLens] = useState<string>('none'); const [look, setLook] = useState<string | null>(null); const [hue, setHue] = useState(280); const [bg, setBg] = useState(BGS[0]);
   const [vEdit, setVEdit] = useState<VideoEdit>({ trimStart: 0, trimEnd: 0, speed: 1, captions: [] }); const [capText, setCapText] = useState(''); const [capAlign, setCapAlign] = useState<Caption['align']>('center'); const [capStyle, setCapStyle] = useState<Caption['style']>('pop'); const [capAt, setCapAt] = useState(0); const [mood, setMood] = useState('Happy');
   const [place, setPlace] = useState(''); const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null); const [locOpen, setLocOpen] = useState(false);
+  // EM-13-072 custom Blink audience (vibeloop3 #365): only these friends / hide from these friends
+  const [pick, setPick] = useState<{ only: string[]; hide: string[] }>({ only: [], hide: [] }); const [pickOpen, setPickOpen] = useState<'only' | 'hide' | null>(null); const [friends, setFriends] = useState<any[]>([]);
+  const openPick = (k: 'only' | 'hide') => { setPickOpen(pickOpen === k ? null : k); if (!friends.length) call<any>('GET', '/friends').then(r => setFriends(Array.isArray(r) ? r : r.friends ?? [])).catch(() => {}); };
+  const blinkAud = () => (pick.only.length ? { audience: 'custom', include: pick.only } : { audience: audience === 'public' ? 'everyone' : 'close' }) as any;
   const [collab, setCollab] = useState(''); const [sound, setSound] = useState<string | null>(null); const [audience, setAudience] = useState<'public' | 'circle' | 'quiet'>('public');
   const [hours, setHours] = useState(24); const [pollQ, setPollQ] = useState(''); const [pollO, setPollO] = useState(''); const [toChat, setToChat] = useState(false); const [busy, setBusy] = useState(false); const [prog, setProg] = useState<number | null>(null);
   const [schedAt, setSchedAt] = useState<number | null>(null);
@@ -127,13 +131,13 @@ export function NewPost({ navigation, route }: any) {
         const queueSpark = (b: any, file?: any) => enqueue({ id: b.id, kind: 'spark', path: '/sparks', body: b, file, fileField: file ? 'mediaUrl' : undefined, label: `Blink · ${b.text.slice(0, 30)}` });
         if (isOnline && urls.length > 1) {
           for (let i = 1; i < urls.length; i++) {
-            const fb = { id: frameId(tray.items[i]?.id ?? `i${i}`), text: text.trim(), hue, lens: lens === 'none' ? null : lens, mediaUrl: urls[i], place: place || null, hours: hoursOk, close: audience !== 'public', ...(chainOf ? { chainOf } : {}) };
+            const fb = { id: frameId(tray.items[i]?.id ?? `i${i}`), text: text.trim(), hue, lens: lens === 'none' ? null : lens, mediaUrl: urls[i], place: place || null, hours: hoursOk, close: audience !== 'public', ...blinkAud(), ...(pick.hide.length ? { hideFrom: pick.hide } : {}), ...(chainOf ? { chainOf } : {}) };
             if (lost) { queueSpark(fb); continue; }
             try { const sp = await call<any>('POST', '/sparks', fb); useSocial.setState(s => ({ sparks: [sp, ...s.sparks.filter(x => x.id !== sp.id)] })); }
             catch (e: any) { if (!isNetworkError(e)) throw e; lost = true; queueSpark(fb); }
           }
         }
-        const spBody: any = { id: frameId(first?.id ?? 'main'), text: text.trim(), hue, lens: lens === 'none' ? null : lens, mediaUrl, place: place || null, hours: hoursOk, close: audience !== 'public', ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) };
+        const spBody: any = { id: frameId(first?.id ?? 'main'), text: text.trim(), hue, lens: lens === 'none' ? null : lens, mediaUrl, place: place || null, hours: hoursOk, close: audience !== 'public', ...blinkAud(), ...(pick.hide.length ? { hideFrom: pick.hide } : {}), ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) };
         if (isOnline && lost) { queueSpark(spBody); draft.discard(); show('Saved offline — the rest of your Blinks go live when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; }
         if (isOnline) { try { const sp = await call<any>('POST', '/sparks', spBody); useSocial.setState(s => ({ sparks: [sp, ...s.sparks.filter(x => x.id !== sp.id)] })); } catch (e: any) { if (!isNetworkError(e)) throw e; queueSpark(spBody, spBody.mediaUrl ? undefined : fileOf()); show('Saved offline — your Blink goes live when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
         else useSocial.setState(s => ({ sparks: [{ id: uid('s'), by: 'me', hue, text: text.trim(), at: Date.now(), lens, mediaUrl: local?.uri ?? null, place, close: audience !== 'public', expiresAt: Date.now() + hoursOk * 3600_000 }, ...s.sparks] }));
@@ -157,7 +161,7 @@ export function NewPost({ navigation, route }: any) {
         if (lossy) { show("You're offline — couldn't upload your media. Your post is kept here; try again when you reconnect", 'err'); return; }
         const id = isStory ? frameId(first?.id ?? 'main') : uid('p');
         const poll = pollQ.trim() && pollO.split(',').filter(x => x.trim()).length >= 2 ? { q: pollQ.trim(), options: pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4) } : undefined;
-        const body: any = isStory ? { id, text: text.trim(), hue, lens: lens === 'none' ? null : lens, place: place || null, hours: hoursOk, close: audience !== 'public', ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) }
+        const body: any = isStory ? { id, text: text.trim(), hue, lens: lens === 'none' ? null : lens, place: place || null, hours: hoursOk, close: audience !== 'public', ...blinkAud(), ...(pick.hide.length ? { hideFrom: pick.hide } : {}), ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) }
           : { id, poll, kind: 'photo', text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, lens: lens === 'none' ? undefined : lens, lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: soundPick?.id, audience, mediaKind: local?.kind, edit: local?.kind === 'video' ? vEdit : undefined };
         enqueue({ id, kind: isStory ? 'spark' : 'post', path: isStory ? '/sparks' : '/posts', body, file: fileOf(), fileField: 'mediaUrl', label: `${isStory ? 'Blink' : 'Drop'} · ${text.trim().slice(0, 30)}` });
         draft.discard(); show('Saved offline — uploads automatically when you reconnect'); setTimeout(() => navigation.goBack(), 900);
@@ -294,7 +298,14 @@ export function NewPost({ navigation, route }: any) {
           <Chip icon="globe" label="Public" active={audience === 'public'} onPress={() => setAudience('public')} />
           <Chip icon="heart" label="Circle only" active={audience === 'circle'} onPress={() => setAudience('circle')} />
           {mode !== 'story' ? <Chip icon="lock" label="Quiet share" active={audience === 'quiet'} onPress={() => setAudience('quiet')} /> : null}
+          {mode === 'story' && isOnline ? <Chip icon="users" label={pick.only.length ? `Only ${pick.only.length}` : 'Only…'} active={!!pick.only.length} onPress={() => openPick('only')} /> : null}
+          {mode === 'story' && isOnline ? <Chip icon="eye" label={pick.hide.length ? `Hide from ${pick.hide.length}` : 'Hide from…'} active={!!pick.hide.length} onPress={() => openPick('hide')} /> : null}
         </View>
+        {mode === 'story' && pickOpen ? <Card style={{ marginTop: 8 }}>
+          <Text style={[T.h3, { marginBottom: 6 }]}>{pickOpen === 'only' ? 'Only these friends see this Blink' : 'Hide this Blink from'}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{friends.map((f: any) => { const on = pick[pickOpen].includes(f.id); return <Chip key={f.id} label={f.name} active={on} onPress={() => setPick(p => ({ ...p, [pickOpen]: on ? p[pickOpen].filter(x => x !== f.id) : [...p[pickOpen], f.id] }))} />; })}</View>
+          <Btn small kind="ghost" title="Done" style={{ marginTop: 8 }} onPress={() => setPickOpen(null)} />
+        </Card> : null}
         {mode !== 'story' && isOnline ? <Card style={{ marginTop: 12 }}><Row icon="chat" title="Also send to a chat" sub="Post2Chat after publishing" right={<Toggle value={toChat} onChange={setToChat} label="Also send to chat" />} /></Card> : null}
         {mode !== 'story' && schedOn && isOnline ? <Card style={{ marginTop: 12 }}>
           <Row icon="clock" title={schedAt ? `Goes live ${fmt(schedAt)}` : 'Schedule for later'} sub={schedAt ? 'Only you can see it until then' : `Pick a time up to ${schedMax} days ahead`} right={schedAt ? <Btn small kind="ghost" title="Now" onPress={() => setSchedAt(null)} /> : undefined} />
