@@ -53,7 +53,7 @@ const s = StyleSheet.create({
   dockItem: { flex: 1, alignItems: 'center', gap: 3 }, dockLbl: { fontSize: 11, fontWeight: '700', color: C.inkSoft }, dockDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: C.violet },
   dockOrb: { width: 50, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   wrap: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: C.ink, borderRadius: 999, padding: 7, width: '100%', maxWidth: 420, shadowColor: '#0E1838', shadowOpacity: 0.3, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 12 },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: C.night, borderRadius: 999, padding: 7, width: '100%', maxWidth: 420, shadowColor: '#0E1838', shadowOpacity: 0.3, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 12 },
   item: { height: 50, minWidth: 50, borderRadius: 25, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 12 },
   itemOn: { backgroundColor: C.lime, paddingHorizontal: 16 },
   lbl: { color: C.ink, fontWeight: '700', fontSize: 13, maxWidth: 72 },

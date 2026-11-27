@@ -51,7 +51,7 @@ export function ReleaseGate({ navigation, route }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title="Go-Live Gate" sub="Public only after it earns it" />
-        <Card dark style={{ flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: C.ink }}>
+        <Card dark style={{ flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: C.night }}>
           <ScoreRing score={sc} dark size={104} target={l.minScore} />
           <View style={{ flex: 1 }}>
             <Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }} numberOfLines={2}>{l.title}</Text>

@@ -51,7 +51,7 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals }: { user: HeroU
 }
 
 const st = StyleSheet.create({
-  cover: { height: 190, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden', backgroundColor: C.ink },
+  cover: { height: 190, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden', backgroundColor: C.night },
   topRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, paddingTop: 48, paddingHorizontal: 16 },
   vBadge: { position: 'absolute', left: 16, bottom: 14, backgroundColor: 'rgba(0,0,0,.45)', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },
   vBadgeT: { color: '#fff', fontWeight: '700', fontSize: 12 },

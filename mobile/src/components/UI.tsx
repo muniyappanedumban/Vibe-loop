@@ -49,7 +49,7 @@ export function IconBtn({ name, onPress, label, dark, badge, size = 44 }: { name
 }
 
 export function Card({ children, style, dark, onPress }: { children: React.ReactNode; style?: ViewStyle | ViewStyle[]; dark?: boolean; onPress?: () => void }) {
-  const base = [st.card, dark && { backgroundColor: C.ink, borderColor: C.ink }, style];
+  const base = [st.card, dark && { backgroundColor: C.night, borderColor: C.ink }, style];
   return onPress ? <PressScale onPress={onPress} scaleTo={0.98} style={base}>{children}</PressScale> : <View style={base}>{children}</View>;
 }
 
@@ -132,7 +132,7 @@ export function Avatar({ name, hue = 260, size = 36, ring, uri }: { name: string
 /** Generated cover art for a draft — abstract shapes, no stock imagery. */
 export function Thumb({ hue, w = 120, h = 180, label, children, radius = R.md }: { hue: number; w?: number | string; h?: number; label?: string; children?: React.ReactNode; radius?: number }) {
   return (
-    <View style={{ width: w as any, height: h, borderRadius: radius, overflow: 'hidden', backgroundColor: C.ink }}>
+    <View style={{ width: w as any, height: h, borderRadius: radius, overflow: 'hidden', backgroundColor: C.night }}>
       <LinearGradient colors={[hsl(hue, 42, 56), hsl(hue + 30, 38, 38), '#0E1838']} locations={[0, 0.55, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />
       <Svg width="100%" height="100%" viewBox="0 0 100 150" preserveAspectRatio="xMidYMid slice" style={StyleSheet.absoluteFill}>
         <Circle cx="78" cy="30" r="26" fill="rgba(255,255,255,0.16)" />

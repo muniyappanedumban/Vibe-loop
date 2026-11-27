@@ -25,6 +25,8 @@ export const C = {
   track: '#E8EAF1',
   warn: '#9A6700',
   warnSoft: '#FFF4D6',
+  /** Always-dark surface (chips, hero cards with white text). Stays dark in Dark appearance, unlike `ink`. */
+  night: '#0E1838',
 };
 export const PRISM = ['#1B2A7A', '#3A3FB8', '#111A55'] as const;
 /** Glow's vivid creator accent (v7): story rings, the Make button, the Glow side of the switch and the active dock tab. */
