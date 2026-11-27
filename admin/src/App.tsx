@@ -8,6 +8,7 @@ import { StepUpSheet } from './StepUp';
 import { PromotionCentre } from './pages/PromotionCentre';
 import { HelpCentre } from './pages/HelpCentre';
 import { SupportDesk } from './pages/SupportDesk';
+import { CompliancePage, PulsePage, CreatorDeskPage, HoodDeskPage } from './pages/OpsCentre';
 import { MediaPresets } from './pages/MediaPresets';
 import { Campaigns } from './pages/Campaigns';
 import { GrievanceDesk } from './pages/GrievanceDesk';
@@ -120,6 +121,10 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['grievance', 'Grievance Desk'],
   ['helpcentre', 'Help Centre'],
   ['supportdesk', 'Vibe Desk'],
+  ['compliance', 'Compliance'],
+  ['pulse', 'Vibe Pulse'],
+  ['creators', 'Creator Desk'],
+  ['hooddesk', 'Hood Desk'],
   ['copyright', 'Copyright Desk'],
   ['rights', 'Rights Registry'],
   ['uploadrights', 'Upload Rights'],
@@ -208,6 +213,10 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   grievance: 'support.read',
   helpcentre: 'content.read',
   supportdesk: 'support.read',
+  compliance: 'privacy.read',
+  pulse: 'analytics.read',
+  creators: 'users.read',
+  hooddesk: 'moderation.read',
   settings: 'config.read',
   emoji: 'config.read',
   search: 'users.read',
@@ -2646,6 +2655,10 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   grievance: GrievanceDesk,
   helpcentre: HelpCentre,
   supportdesk: SupportDesk,
+  compliance: CompliancePage,
+  creators: CreatorDeskPage,
+  hooddesk: HoodDeskPage,
+  pulse: PulsePage,
   health: VitalsPage,
   i18n: Translations,
   identity: IdentityPage,
