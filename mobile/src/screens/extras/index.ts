@@ -32,3 +32,7 @@ Object.assign(ADDON_SCREENS, { Purchases });
 // Hush group info (HGV2-08)
 import { GroupInfo } from '../../chat/screens/GroupInfo';
 Object.assign(ADDON_SCREENS, { GroupInfo });
+
+// Post archive (EM-13-022)
+import { PostArchive } from '../PostArchive';
+Object.assign(ADDON_SCREENS, { PostArchive });
