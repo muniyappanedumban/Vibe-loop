@@ -198,6 +198,18 @@
     "index": false
   },
   {
+    "path": "/login/hush",
+    "title": "Log in to Hush — VibeLoop",
+    "description": "Open Hush, VibeLoop's private side for chats, calls and Hoods, with your VibeLoop account.",
+    "index": false
+  },
+  {
+    "path": "/login/glow",
+    "title": "Log in to Glow — VibeLoop",
+    "description": "Open Glow, VibeLoop's public side for posts, Flicks and Blinks, with your VibeLoop account.",
+    "index": false
+  },
+  {
     "path": "/signup",
     "title": "Join the loop — VibeLoop",
     "description": "Create a VibeLoop account.",

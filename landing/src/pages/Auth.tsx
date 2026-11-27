@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { Notice } from '../components/ui';
-import { isAuthConnected } from '../config';
+import { webAppLink, isAuthConnected } from '../config';
 import { ApiError, auth, isMfa } from '../lib/api';
 import { track } from '../lib/analytics';
 import { normaliseHandle, validateLogin, validateSignup, type Errors, type LoginInput, type SignupInput } from '../lib/validation';
@@ -34,6 +34,34 @@ function NotConnected({ mode }: { mode: 'login' | 'signup' }) {
         <Link to="/contact?topic=support" className="btn">Contact us</Link>
       </div>
     </div>
+  );
+}
+
+/** HGV2-30: separate Hush and Glow entry points into the one signed-in web app (same account, no second login system). */
+export function WebSpaces({ only }: { only?: 'hush' | 'glow' }) {
+  const spaces = (only ? [only] : ['glow', 'hush']) as ('hush' | 'glow')[];
+  if (!webAppLink('glow')) return null;
+  return (
+    <div className="stack" aria-label="Use VibeLoop on the web">
+      <p className="caption">Use VibeLoop in your browser with the same account:</p>
+      <div className="btn-row">
+        {spaces.map(sp => <a key={sp} className={`btn${only ? ' btn--primary' : ''}`} href={webAppLink(sp)} rel="noopener">{sp === 'hush' ? 'Open Hush on the web' : 'Open Glow on the web'}</a>)}
+      </div>
+    </div>
+  );
+}
+
+export function SpaceLogin({ space }: { space: 'hush' | 'glow' }) {
+  const name = space === 'hush' ? 'Hush' : 'Glow';
+  return (
+    <section className="container auth-wrap">
+      <div className="form-card stack">
+        <h1>Log in to {name}</h1>
+        <p className="lead">{space === 'hush' ? 'Your private chats, calls and Hoods.' : 'Your public posts, Flicks and Blinks.'} One VibeLoop account works for both.</p>
+        {webAppLink(space) ? <WebSpaces only={space} /> : <NotConnected mode="login" />}
+        <p className="caption">Using the other side? <Link to={space === 'hush' ? '/login/glow' : '/login/hush'}>Log in to {space === 'hush' ? 'Glow' : 'Hush'}</Link>.</p>
+      </div>
+    </section>
   );
 }
 
@@ -109,6 +137,7 @@ export function Login() {
             <div aria-live="assertive">{state.kind === 'error' && <Notice tone="error" title="Couldn't log in.">{state.message}</Notice>}</div>
             <button type="submit" className="btn btn--primary btn--block" disabled={busy} aria-busy={busy}>{busy ? <><span className="spinner" aria-hidden="true" /> Checking…</> : 'Log in'}</button>
             <p className="caption">New here? <Link to="/signup">Create an account</Link>. Forgot your password? Reset it in the app.</p>
+            <WebSpaces />
           </form>
         )}
       </div>

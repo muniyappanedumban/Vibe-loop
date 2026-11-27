@@ -95,11 +95,20 @@ class SpeakUpIn(BaseModel):
     targetId: str | None = Field(default=None, max_length=60); details: str = Field(min_length=1, max_length=2000)
     evidence: list[str] = Field(default_factory=list, max_length=10); urgent: bool = False
 
+def own_attachments(db: Session, u: M.User, evidence: list[str]):
+    """HGV2-06: an uploaded attachment must be the reporter's own file — a ticket can't pull someone else's private media
+    (e.g. a chat photo) into the staff queue by guessing its name."""
+    for e in evidence:
+        if e.startswith("/media/"):
+            mf = db.get(M.MediaFile, e[7:].split("?")[0].rsplit(".", 1)[0])
+            if not mf or mf.owner_id != u.id: raise HTTPException(400, "Attach files you uploaded yourself")
+
 @router.post("/speakup")
 def speak_up(b: SpeakUpIn, u: M.User = Depends(write_limit("report")), db: Session = Depends(get_db)):
     gate(db, u)
     import re
     if any(not re.match(r"^(/media/[\w.-]+|https://\S{1,290})$", e) for e in b.evidence): raise HTTPException(400, "Evidence must be uploaded media (/media/…) or https links")
+    own_attachments(db, u, b.evidence)
     if b.targetType != "none" and not b.targetId: raise HTTPException(400, "targetId is required for this target type")
     if b.targetType == "message":  # IDOR: you can only report messages from conversations you're in (else staff would see others' private chats)
         m = db.get(M.ChatMsg, b.targetId); c = db.get(M.Conv, m.conv_id) if m else None
