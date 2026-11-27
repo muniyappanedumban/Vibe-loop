@@ -218,10 +218,10 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _cp = _prefs(db, u, "glow"); _hid = _cp["hide"].get("story", set()) | _cp["ni"].get("story", set())
     posts = [p for p in posts if not __import__("app.content_prefs", fromlist=["post_blocked"]).post_blocked(_cp, p)]
     sparks = [s for s in sparks if s.author_id == u.id or (s.id not in _hid and not _muted(_cp, s.author_id, "stories"))]
-    from .blink_audience import allowed as _aud_ok
-    sparks = [s for s in sparks if _aud_ok(s, u.id)]  # EM-13-072 custom audience + hide-from
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
+    from .blink_audience import allowed as _aud_ok  # EM-13-072 custom audience + hide-from (boosted Blinks are public-only anyway)
+    sparks = [s for s in sparks if _aud_ok(s, u.id)]
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
     others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False).order_by(M.User.created_at).limit(N)).all()  # noqa: E712
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([o.id for o in others])).group_by(M.Edge.target)).all()) if others else {}
