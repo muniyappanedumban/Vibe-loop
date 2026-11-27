@@ -69,7 +69,8 @@ async def lifespan(_app):
     t = _th.Thread(target=_push.POOL.shutdown, kwargs={"wait": True}, daemon=True); t.start(); t.join(timeout=10)
     if t.is_alive(): _lg.getLogger("vibeloop").warning("shutdown: push queue not drained within 10 s — remaining sends dropped")
     dispose_engines()
-app = FastAPI(title="VibeLoop API", version="1.0.0", lifespan=lifespan)
+from .config import api_docs_settings, IS_PROD as _IS_PROD
+app = FastAPI(title="VibeLoop API", version="1.0.0", lifespan=lifespan, **api_docs_settings(_IS_PROD))  # DP-04: no public docs in prod
 from .flags_enforce import FeatureGateMiddleware
 app.add_middleware(FeatureGateMiddleware)  # Switchboard v2: admin kill switches for newer modules
 from . import notice_grouping  # noqa: F401,E402  Quiet Stack: collapse repeat notifications (features.noticeGrouping)
