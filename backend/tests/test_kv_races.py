@@ -9,3 +9,8 @@ def test_account_mode_parallel_first_save(client, riya):
     codes = parallel(6, lambda: client.put("/me/account-mode", headers=riya, json={"platform": "both"}).status_code)
     assert set(codes) == {200}, codes
     assert client.get("/me/account-mode", headers=riya).json()["platform"] == "both"
+
+def test_pro_profile_parallel_first_save(client, riya):
+    body = {"headline": "Dev", "skills": ["Kotlin"], "jobApplicationsOptIn": True}
+    codes = parallel(6, lambda: client.put("/me/pro-profile", headers=riya, json=body).status_code)
+    assert set(codes) == {200}, codes

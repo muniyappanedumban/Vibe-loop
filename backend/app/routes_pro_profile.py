@@ -91,9 +91,9 @@ def put_profile(b: ProIn, u: M.User = Depends(current_user), db: Session = Depen
     for e in b.experience:
         if e.end and e.end < e.start: raise HTTPException(400, f"'{e.title}': end is before start")
     val = {**b.model_dump(), "skills": skills, "updatedAt": M.now_ms()}
-    r = db.get(M.KV, (NS, u.id))
-    if r: r.value = {**val, "createdAt": (r.value or {}).get("createdAt")}
-    else: db.add(M.KV(ns=NS, key=u.id, value={**val, "createdAt": M.now_ms()}))
+    from .kvutil import kv_lock
+    r = kv_lock(db, NS, u.id, {"createdAt": M.now_ms()})   # race-safe: parallel first saves can't collide on the key
+    r.value = {**val, "createdAt": (r.value or {}).get("createdAt") or M.now_ms()}
     audit(db, u.handle, "pro_profile.save", f"skills={len(skills)} exp={len(b.experience)} optIn={b.jobApplicationsOptIn} vis={b.visibility}"); db.commit()
     return my_profile(u, db)
 
@@ -140,9 +140,8 @@ def request_verification(b: VerifyIn, req: Request, u: M.User = Depends(current_
         if not url.startswith("/media/") or not mf or mf.owner_id != u.id: raise HTTPException(400, "Evidence must be your own uploads")
         if mf.public: raise HTTPException(400, "Evidence must be a private upload (not used in a post)")
     val = {"status": "pending", "kind": b.kind, "note": b.note, "evidence": b.evidence, "at": M.now_ms(), "decidedAt": None, "decidedBy": None}
-    r = db.get(M.KV, (VNS, u.id))
-    if r: r.value = val
-    else: db.add(M.KV(ns=VNS, key=u.id, value=val))
+    from .kvutil import kv_put
+    kv_put(db, VNS, u.id, val)
     audit(db, u.handle, "pro_profile.verify_request", b.kind); db.commit()
     return my_profile(u, db)
 
