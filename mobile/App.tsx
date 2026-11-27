@@ -19,6 +19,7 @@ import { startUsageReporter } from './src/lib/usage';
 import { useConfig, loadConfig, navItems } from './src/lib/config';
 import { chat } from './src/chat/useChat';
 import { gate } from './src/components/Gate';
+import { ConsentGate } from './src/components/ConsentGate';
 import { ChatBubble } from './src/components/ModuleSwitch';
 import Onboarding from './src/screens/Onboarding';
 import SignIn from './src/screens/SignIn';
@@ -176,6 +177,7 @@ export default function App() {
           {Object.entries(GATED).map(([k, Comp]) => <Stack.Screen key={k} name={k} component={Comp} />)}
         </Stack.Navigator>
       </NavigationContainer>
+      <ConsentGate />
       <GateOverlay />
     </SafeAreaProvider>
   );
