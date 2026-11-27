@@ -21,11 +21,19 @@ SPEC = {"razorpay": (["mode", "keyId"], ["keySecret", "webhookSecret"], ["keyId"
         "expo": ([], ["accessToken"], []),
         "scanner": (["url", "enabled"], ["apiKey"], ["url"]),
         "razorpayx": (["mode", "keyId", "accountNumber"], ["keySecret", "webhookSecret"], ["keyId", "keySecret", "accountNumber"]),  # creator payouts
-        "cashfreePayouts": (["mode", "clientId"], ["clientSecret", "webhookSecret"], ["clientId", "clientSecret"])}  # content-safety scanner webhook (see routes_trust.scan_media)  # Expo push works without a token; the access token is optional
+        "cashfreePayouts": (["mode", "clientId"], ["clientSecret", "webhookSecret"], ["clientId", "clientSecret"]),
+        # Owner rule (27 Nov 2026): every provider key is entered here by staff, encrypted at rest — never in code or the repo.
+        "payu": (["mode", "merchantKey"], ["salt", "webhookSecret"], ["merchantKey", "salt"]),
+        "jioTrueConnect": (["mode", "entityId", "senderId", "templateId", "apiUrl", "enabled"], ["apiKey"], ["apiKey", "entityId", "senderId"]),
+        "smtp": (["host", "port", "username", "fromEmail", "fromName", "tls", "enabled"], ["password"], ["host", "fromEmail"]),
+        "ai": (["provider", "model", "enabled"], ["apiKey"], ["apiKey"])}  # content-safety scanner webhook (see routes_trust.scan_media)  # Expo push works without a token; the access token is optional
 DEFAULTS = {"razorpay": {"mode": "test", "keyId": ""}, "cashfree": {"mode": "test", "appId": ""},
             "msg91": {"mode": "test", "emailTemplateId": "", "emailSender": "", "smsTemplateId": "", "templateId": "", "sender": "", "enabled": False}, "maps": {"mode": "test", "provider": "google"},
             "turn": {"urls": "", "username": ""}, "expo": {}, "scanner": {"url": "", "enabled": False},
-            "razorpayx": {"mode": "test", "keyId": "", "accountNumber": ""}, "cashfreePayouts": {"mode": "test", "clientId": ""}}
+            "razorpayx": {"mode": "test", "keyId": "", "accountNumber": ""}, "cashfreePayouts": {"mode": "test", "clientId": ""},
+            "payu": {"mode": "test", "merchantKey": ""}, "jioTrueConnect": {"mode": "test", "entityId": "", "senderId": "", "templateId": "", "apiUrl": "", "enabled": False},
+            "smtp": {"host": "", "port": "587", "username": "", "fromEmail": "", "fromName": "VibeLoop", "tls": True, "enabled": False},
+            "ai": {"provider": "anthropic", "model": "", "enabled": False}}
 
 def _raw(db: Session, name: str) -> dict:
     r = db.get(M.KV, ("integrations", name)); return dict(r.value) if r else dict(DEFAULTS[name])
@@ -65,8 +73,11 @@ def put_integrations(body: dict = Body(...), a: M.User = Depends(STAFF), db: Ses
         for k, v in vals.items():
             if k in plain:
                 if k == "mode" and v not in ("test", "live"): raise HTTPException(400, "mode must be test or live")
-                if k == "provider" and v not in ("google", "mapbox"): raise HTTPException(400, "maps provider must be google or mapbox")
-                if k == "enabled": v = bool(v)
+                if k == "provider" and name == "maps" and v not in ("google", "mapbox"): raise HTTPException(400, "maps provider must be google or mapbox")
+                if k == "provider" and name == "ai" and v not in ("anthropic", "openai", "gemini"): raise HTTPException(400, "AI provider must be anthropic, openai or gemini")
+                if k == "port" and (not str(v).isdigit() or not 1 <= int(v) <= 65535): raise HTTPException(400, "port must be 1–65535")
+                if k in ("enabled", "tls"): v = bool(v)
+                elif k == "port": v = str(v)
                 elif not isinstance(v, str) or len(v) > 200: raise HTTPException(400, f"{name}.{k} must be text (≤200 chars)")
                 raw[k] = v.strip() if isinstance(v, str) else v
             elif k in secret:
@@ -115,6 +126,34 @@ def test_expo(cfg: dict) -> dict:
     tok = "with your access token" if cfg.get("accessToken") else "without an access token"
     return {"ok": True, "message": f"Expo is reachable {tok} (HTTP {r.status_code}); the test token was rejected as expected — no notification was sent."}
 
+def test_smtp(cfg: dict) -> dict:
+    """Connect, STARTTLS (when tls) and log in — no email is sent."""
+    import smtplib, ssl
+    try:
+        port = int(cfg.get("port") or 587)
+        with smtplib.SMTP(cfg["host"], port, timeout=10) as s:
+            s.ehlo()
+            if cfg.get("tls", True): s.starttls(context=ssl.create_default_context()); s.ehlo()
+            if cfg.get("username"): s.login(cfg["username"], cfg.get("password") or "")
+        return {"ok": True, "message": f"SMTP server accepted the connection{' and login' if cfg.get('username') else ''} — no email was sent"}
+    except smtplib.SMTPAuthenticationError: return {"ok": False, "message": "SMTP server rejected the username/password"}
+    except (OSError, smtplib.SMTPException) as e: return {"ok": False, "message": f"SMTP connection failed ({type(e).__name__})"}
+
+def test_ai(cfg: dict) -> dict:
+    """List models with the key (no tokens spent). Anthropic, OpenAI or Google Gemini."""
+    prov = (cfg.get("provider") or "anthropic").lower(); key = cfg["apiKey"]
+    try:
+        if prov == "anthropic": r = httpx.get("https://api.anthropic.com/v1/models", headers={"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout=TIMEOUT)
+        elif prov == "openai": r = httpx.get("https://api.openai.com/v1/models", headers={"Authorization": f"Bearer {key}"}, timeout=TIMEOUT)
+        elif prov == "gemini": r = httpx.get("https://generativelanguage.googleapis.com/v1beta/models", params={"key": key}, timeout=TIMEOUT)
+        else: return {"ok": False, "message": "Provider must be anthropic, openai or gemini"}
+    except httpx.HTTPError as e: return {"ok": False, "message": f"{prov} unreachable ({type(e).__name__})"}
+    if r.status_code == 200: return {"ok": True, "message": f"{prov} accepted the key" + (f" (model {cfg['model']})" if cfg.get("model") else "")}
+    return {"ok": False, "message": f"{prov} rejected the key — {err_text(r)}"}
+
+def test_stored_only(name: str):
+    return lambda cfg: {"ok": True, "message": f"{name} keys are stored (encrypted). VibeLoop doesn't call {name} yet, so they can't be tested live — they'll be used when that adapter ships."}
+
 def test_scanner(cfg: dict) -> dict:
     hdr = {"Authorization": f"Bearer {cfg['apiKey']}"} if cfg.get("apiKey") else {}
     try: r = httpx.post(cfg["url"], json={"ping": True}, headers=hdr, timeout=TIMEOUT)
@@ -127,6 +166,6 @@ def test_integration(name: str, a: M.User = Depends(STAFF), db: Session = Depend
     cfg = get_config(db, name)
     if not cfg: return {"ok": False, "configured": False, "message": "Not configured — add the keys and save first"}
     from .providers import razorpayx, cashfree_payouts
-    res = {"razorpayx": razorpayx.test, "cashfreePayouts": cashfree_payouts.test, "razorpay": razorpay.test, "cashfree": cashfree.test, "msg91": msg91.test, "maps": test_maps, "turn": test_turn, "expo": test_expo, "scanner": test_scanner}[name](cfg)
+    res = {"razorpayx": razorpayx.test, "cashfreePayouts": cashfree_payouts.test, "razorpay": razorpay.test, "cashfree": cashfree.test, "msg91": msg91.test, "maps": test_maps, "turn": test_turn, "expo": test_expo, "smtp": test_smtp, "ai": test_ai, "payu": test_stored_only("PayU"), "jioTrueConnect": test_stored_only("Jio TrueConnect"), "scanner": test_scanner}[name](cfg)
     audit(db, a.handle, "integrations.test", f"{name} ok={res['ok']}"); db.commit()
     return {**res, "configured": True, "mode": cfg.get("mode")}
