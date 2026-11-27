@@ -18,7 +18,7 @@ export function StudioHub({ navigation }: any) {
     ['Captions', [{ title: 'Captions', sub: captions ? 'Open one of your video Drops → Edit → Captions' : 'Type captions on your video Drops (Edit → Captions); auto captions are off on this server', icon: 'text' }]],
     ['Memes', [{ title: 'Meme Maker', sub: 'Top and bottom text on your own photo', icon: 'smile', route: 'MemeMaker' }]],
     ['Cinema', [{ title: 'Templates & transitions', sub: 'Genre templates and transitions', icon: 'film', soon: true }]],
-    ['Fest & design', [{ title: 'Posters & invitations', sub: 'Festival, wedding and birthday layouts', icon: 'gift', soon: true }]],
+    ['Fest & design', [{ title: 'Poster Maker', sub: 'Diwali, Holi, Pongal, Onam, Ugadi, Eid, wedding and birthday — on your photo', icon: 'gift', route: 'PosterMaker' }]],
   ];
   return (
     <Screen>

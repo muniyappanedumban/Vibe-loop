@@ -39,7 +39,7 @@ export function PromoSlot({ placement, dark }: { placement: 'home_banner' | 'fee
     <View style={s.wrap}>
       <LinearGradient colors={['#22389F', '#0E1838']} style={s.card}>
         {media && p.kind === 'video' ? <View style={{ height: 180, borderRadius: 14, overflow: 'hidden', marginBottom: 10 }}><VideoClip uri={media} h={180} /></View> : media ? <Image source={{ uri: media }} style={{ height: 150, borderRadius: 14, marginBottom: 10 }} /> : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={s.badge}><Text style={s.badgeT}>{(p.label ?? 'From VibeLoop').toUpperCase()}{p.brand ? ` · ${p.brand}` : ''}</Text></View><View style={{ flex: 1 }} /><Pressable onPress={hide} accessibilityLabel="Hide promo"><Text style={{ color: 'rgba(255,255,255,.5)', fontWeight: '700' }}>Hide</Text></Pressable></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={s.badge}><Text style={s.badgeT}>{(p.label ?? 'From VibeLoop').toUpperCase()}{p.brand ? ` · ${p.brand}` : ''}</Text></View><View style={{ flex: 1 }} /><Pressable onPress={hide} accessibilityRole="button" accessibilityLabel="Hide promo" hitSlop={10} style={s.hide}><Text style={{ color: 'rgba(255,255,255,.85)', fontWeight: '700' }}>Hide</Text></Pressable></View>
         <Text style={s.title}>{p.title}</Text>
         {p.body ? <Text style={s.body}>{p.body}</Text> : null}
         {p.url || p.deepLink ? <Pressable onPress={tap} style={s.cta} accessibilityRole="link"><Text style={{ fontWeight: '700', color: '#0E1838' }}>{p.cta || 'Open'}</Text></Pressable> : null}
@@ -48,6 +48,7 @@ export function PromoSlot({ placement, dark }: { placement: 'home_banner' | 'fee
   );
 }
 const s = StyleSheet.create({
+  hide: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', marginVertical: -12 },
   wrap: { marginBottom: 14 }, card: { borderRadius: 20, padding: 16 },
   badge: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }, badgeT: { fontSize: 10, fontWeight: '700', color: '#FFFFFF', letterSpacing: 0.8 },
   title: { color: '#fff', fontWeight: '700', fontSize: 18, marginTop: 10, letterSpacing: -0.3 }, body: { color: 'rgba(255,255,255,.75)', fontWeight: '600', marginTop: 4, lineHeight: 19 },
