@@ -31,7 +31,8 @@ def app_config(country: str | None = None, lang: str | None = None, authorizatio
     c = country or ((u.profile or {}).get("country") if u else None) or hdr
     cfg = R.resolve(db, u, country=c, lang=lang)
     from . import media_presets as MP  # ADMIN-5: per-zone, teen-aware presets
-    cfg = {**cfg, "media": {**(cfg.get("media") or {}), "presets": MP.for_client(db, (cfg.get("resolvedFor") or {}).get("zone"), bool(u and (u.profile or {}).get("teen")))}}
+    from . import pay_methods as PMx  # ADMIN-4: enabled payment methods for the app
+    cfg = {**cfg, "payments": {**(cfg.get("payments") or {}), "methods": PMx.public(db)}, "media": {**(cfg.get("media") or {}), "presets": MP.for_client(db, (cfg.get("resolvedFor") or {}).get("zone"), bool(u and (u.profile or {}).get("teen")))}}
     body = json.dumps(cfg, separators=(",", ":"), ensure_ascii=False).encode()
     etag = '"' + hashlib.sha256(body).hexdigest()[:20] + '"'
     hdr = {"ETag": etag, "Cache-Control": "private, no-cache", "Vary": "Authorization, X-Country"}
