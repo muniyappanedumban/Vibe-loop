@@ -156,6 +156,7 @@ def set_canvas(pid: str, b: CanvasIn, u: M.User = Depends(current_user), db: Ses
         if not HEX.match(b.caption.color): raise HTTPException(400, "Caption colour must be #RRGGBB")
         out["caption"] = {"text": b.caption.text.strip(), "color": b.caption.color, "y": round(b.caption.y, 2)}
     out.update(_darkroom(db, u, b, p.canvas or {}))
+    if (pv := (p.canvas or {}).get("products")): out["products"] = pv  # keep shopping tags (#118)
     p.canvas = out or None; db.commit(); return post_json(db, p, u)
 
 # ---------- Personas ----------

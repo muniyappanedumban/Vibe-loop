@@ -7,6 +7,7 @@ import { FadeInUp, SkeletonCard, Pulse } from '../lib/motion';
 import { View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
 import { FeedDial, MoodAvatar, CanvasAudio } from '../components/Signature';
 import { AudioPost, SoundChip } from '../components/AudioPost';
+import { ProductTags } from '../components/ProductTags';
 import { viewStart, viewEnd, viewCompleted, flushViews } from '../lib/views';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -116,6 +117,7 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
       )}
       {p.canvas?.audio ? <CanvasAudio url={p.canvas.audio.url} title={p.canvas.audio.title} /> : null}
       <SoundChip sound={(p as any).sound} navigation={navigation} />
+      <ProductTags postId={p.id} count={((p as any).canvas?.products ?? []).length} navigation={navigation} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 9 : 14, paddingHorizontal: tight ? 12 : 14, paddingTop: 12 }}>
         <Pressable onPress={() => setPick(!pick)} onLongPress={() => setPick(true)} accessibilityLabel="React" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           {mine ? <VibeMoji id={mine.startsWith('m') ? Number(mine.slice(1)) : REACTIONS.find(r => r.key === mine)!.id} size={26} /> : <Icon name="heart" size={24} />}
