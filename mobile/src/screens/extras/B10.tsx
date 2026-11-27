@@ -29,7 +29,7 @@ function useAct(show: (m: string, k?: 'ok' | 'err') => void, after: () => void) 
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const nm = (x: U) => x?.name ?? 'Someone';
 const SmallTag = ({ label, onPress, on }: { label: string; onPress: () => void; on?: boolean }) =>
-  <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}><Tag label={label} color={on ? C.violet : C.inkSoft} bg={on ? C.violetSoft : '#F1F1F4'} /></Pressable>;
+  <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}><Tag label={label} color={on ? C.violet : C.inkSoft} bg={on ? C.violetSoft : C.track} /></Pressable>;
 
 // ---------------- Sunrise Notes ----------------
 type Sun = { id: string; text: string; showAt: number; hideAt: number; at: number; state: 'scheduled' | 'live' | 'faded'; user?: U };
@@ -101,7 +101,7 @@ export function RemixRelayChain({ route, navigation }: any) {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ backgroundColor: C.violetSoft }}>
         <Bar pct={Math.round(100 * d.count / d.maxLinks)} />
-        <View style={{ marginTop: 8 }}><Tag label={d.status === 'open' ? 'OPEN' : 'CLOSED'} color={d.status === 'open' ? '#12A27C' : C.inkSoft} /></View>
+        <View style={{ marginTop: 8 }}><Tag label={d.status === 'open' ? 'OPEN' : 'CLOSED'} color={d.status === 'open' ? C.money : C.inkSoft} /></View>
       </Card>
       <Section title="The chain"><Card>
         {(d.links ?? []).map(l => <Row key={l.id} icon="text" title={l.line} sub={`#${l.position} · ${l.user ? nm(l.user) : 'Hidden'}${l.mine ? ' (you)' : ''} · ${ago(l.at)}`} />)}

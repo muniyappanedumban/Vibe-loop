@@ -186,6 +186,7 @@ export const TERMS: Record<string, string> = {
   "Snaps": "Zaps",
   "Snap": "Zap",
   "Highlights": "Glints",
+  "Highlight": "Glint",
   "Explore": "Roam",
   "Stories": "Blinks",
   "DM": "Whisper",
