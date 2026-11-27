@@ -14,3 +14,13 @@ def test_outcomes_counted_and_reported(client, admin, riya):
     assert s["notAttemptedToday"].get("no_device") == 2
     assert set(s["last24h"]) >= {"sent", "delivered", "failed", "uninstalled"} and "not seen" in s["honesty"]
     assert client.get("/admin/push/stats", headers=riya).status_code == 403
+
+
+def test_campaign_pushes_tagged_per_campaign(client):
+    from app.db import SessionLocal
+    from app import models as M
+    push._outcomes.clear()
+    with SessionLocal() as db: uid = db.query(M.User).filter_by(handle="@riya.makes").one().id
+    assert push.row_kind("campaign", {"campaign": "cmp_123"}) == "c:cmp_123" and push.row_kind("message", {"campaign": "x"}) == "message"
+    push._send(uid, "campaign", "Offer", "b", {"campaign": "cmp_123"})
+    assert push.outcomes(scope="c:cmp_123") == {"no_device": 1} and push.outcomes()["no_device"] == 1

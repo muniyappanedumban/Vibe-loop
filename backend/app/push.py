@@ -71,17 +71,25 @@ def _send_notice(uid: str, n: dict):
 # EM-16-063: count every push that did NOT go out, by reason, so reports never imply "delivered to every device".
 # "no_device" covers: app not installed, notifications permission off, signed out (no token) — the server can't tell them apart.
 _outcomes: dict[str, int] = {}
-def _outcome(reason: str):
-    day = time.strftime("%Y-%m-%d")
-    try:
-        from .observability import _redis
-        r = _redis()
-        if r: r.hincrby(f"vl:push:outcome:{day}", reason, 1); r.expire(f"vl:push:outcome:{day}", 8 * 86400); return
-    except Exception: pass
-    _outcomes[f"{day}:{reason}"] = _outcomes.get(f"{day}:{reason}", 0) + 1
+def row_kind(kind: str, data: dict | None) -> str:
+    """Kind stored on PushSend rows. Campaign pushes carry their campaign id (vibeloop3's per-campaign delivery report)."""
+    c = (data or {}).get("campaign")
+    return f"c:{c}"[:20] if kind == "campaign" and c else kind
 
-def outcomes(day: str | None = None) -> dict:
-    day = day or time.strftime("%Y-%m-%d")
+def _outcome(reason: str, scope: str = ""):
+    """Count a push that was not attempted. scope = row_kind() for campaigns, so each campaign has its own tally."""
+    day = time.strftime("%Y-%m-%d")
+    for bucket in ([day] + ([f"{day}|{scope}"] if scope.startswith("c:") else [])):
+        try:
+            from .observability import _redis
+            r = _redis()
+            if r: r.hincrby(f"vl:push:outcome:{bucket}", reason, 1); r.expire(f"vl:push:outcome:{bucket}", 8 * 86400); continue
+        except Exception: pass
+        _outcomes[f"{bucket}:{reason}"] = _outcomes.get(f"{bucket}:{reason}", 0) + 1
+
+def outcomes(day: str | None = None, scope: str = "") -> dict:
+    """Not-attempted counts for a day (all pushes, or one campaign with scope=row_kind(...))."""
+    day = (day or time.strftime("%Y-%m-%d")) + (f"|{scope}" if scope else "")
     try:
         from .observability import _redis
         r = _redis()
@@ -90,28 +98,28 @@ def outcomes(day: str | None = None) -> dict:
     return {k.split(":", 1)[1]: v for k, v in _outcomes.items() if k.startswith(day + ":")}
 
 def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None):
-    db = SessionLocal()
+    db = SessionLocal(); rk = row_kind(kind, data)
     try:
         toks = db.scalars(select(M.PushToken).where(M.PushToken.user_id == uid)).all()
-        if not toks: return _outcome("no_device")
+        if not toks: return _outcome("no_device", rk)
         u = db.get(M.User, uid)
-        if not u or u.suspended: return _outcome("account_unavailable")
+        if not u or u.suspended: return _outcome("account_unavailable", rk)
         if not force:
             from .realtime import feature
             from .v2common import prof
-            if not feature(db, u, "push"): return _outcome("feature_off")
-            if module == "social" and prof(u)["focus_social_muted"]: return _outcome("focus_mode")  # Focus Switch
-            if in_quiet_hours(u.settings or {}): return _outcome("quiet_hours")
-            if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return _outcome("category_off")   # per-category switch
+            if not feature(db, u, "push"): return _outcome("feature_off", rk)
+            if module == "social" and prof(u)["focus_social_muted"]: return _outcome("focus_mode", rk)  # Focus Switch
+            if in_quiet_hours(u.settings or {}): return _outcome("quiet_hours", rk)
+            if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return _outcome("category_off", rk)   # per-category switch
             if module != "social":
                 gate = hush_gate(db, u, kind, data)
-                if gate is False: return _outcome("chat_muted")
+                if gate is False: return _outcome("chat_muted", rk)
                 if gate == "nopreview":
                     body = "New message"
                     if kind == "addon": title = "VibeLoop"  # add-on titles carry chat content (names, places, items)
         expo = [t for t in toks if t.provider == "expo"]
         for t in toks:
-            if t.provider != "expo": db.add(M.PushSend(user_id=uid, kind=kind, provider=t.provider, status="skipped", error="FCM sending not configured — use Expo tokens"))
+            if t.provider != "expo": db.add(M.PushSend(user_id=uid, kind=rk, provider=t.provider, status="skipped", error="FCM sending not configured — use Expo tokens"))
         if expo:
             from .routes_integrations import get_config
             cfg = get_config(db, "expo") or {}
@@ -129,7 +137,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             for t, tk in zip(expo, tickets):
                 ok = isinstance(tk, dict) and tk.get("status") == "ok"
                 errc = "" if ok else str((tk.get("details") or {}).get("error") or tk.get("message") or "error")[:300]
-                row = M.PushSend(user_id=uid, kind=kind, provider="expo", status="sent" if ok else "failed", error=errc); db.add(row)
+                row = M.PushSend(user_id=uid, kind=rk, provider="expo", status="sent" if ok else "failed", error=errc); db.add(row)
                 if errc == "DeviceNotRegistered": db.execute(delete(M.PushToken).where(M.PushToken.token == t.token))
                 if ok and tk.get("id"): pending.append((row, tk["id"], t.token))
             db.flush()
