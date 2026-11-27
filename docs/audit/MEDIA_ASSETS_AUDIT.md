@@ -4,6 +4,8 @@ Status as of 27 Nov 2026, develop @ 4017456
 
 Scope: `git ls-files` filtered to png/jpg/jpeg/webp/gif/svg/ico/ttf/otf/woff/woff2/mp3/m4a/wav/ogg/mp4/mov/pdf/lottie, excluding node_modules, .git, dist, build, evidence/ and docs/sbom. Plus assets drawn in code. Dependency licences: [DEPENDENCY_AND_LICENSE_AUDIT.md](DEPENDENCY_AND_LICENSE_AUDIT.md), [THIRD_PARTY_NOTICES](../../THIRD_PARTY_NOTICES).
 
+> **Update:** the Vite template leftovers in `admin/` (favicon, `icons.svg` with Bluesky/Discord/GitHub logos, `react.svg`, `vite.svg`, `hero.png`) are **fixed in #177**: favicon replaced, unused files removed.
+
 ## Summary
 
 | Status | Files | Notes |

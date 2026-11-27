@@ -31,7 +31,7 @@ Notices file: [THIRD_PARTY_NOTICES](../../THIRD_PARTY_NOTICES), regenerated with
 | mobile (npm) | lightningcss-darwin-arm64 | 1.33.0 | MPL-2.0 | OWNER_REVIEW (MPL-2.0: file-level copyleft; unmodified use) | Same; build-time only, not shipped |
 | mobile (npm) | lightningcss | 1.33.0 | MPL-2.0 | OWNER_REVIEW (MPL-2.0: file-level copyleft; unmodified use) | Build-time CSS tool (Expo web); MPL-2.0, unmodified |
 | container image | FFmpeg | 7.1.5 (Debian 13) | GPL-2.0-or-later (Debian build: --enable-gpl, libx264) | OWNER_REVIEW (GPL) | OK to use as an external program; when distributing the image, offer source (Debian source package) and keep this notice. An LGPL-only build without x264 is the stricter alternative |
-| container image | Redis | redis:7.4-alpine | RSALv2 / SSPLv1 | OWNER_REVIEW (not OSI open source) | Switch to **Valkey** (BSD-3-Clause, protocol-compatible fork) or pin Redis 7.2 (BSD-3); Redis 8 adds an AGPLv3 option |
+| container image | Redis | redis:7.4-alpine | RSALv2 / SSPLv1 | **FIXED in #178** (Redis replaced by Valkey 8, BSD-3-Clause, in dev/staging/prod compose) | Was: switch to **Valkey** (BSD-3-Clause, protocol-compatible fork) or pin Redis 7.2 (BSD-3); Redis 8 adds an AGPLv3 option |
 | container image | Alpine Linux | base | various OSS (musl MIT, BusyBox GPL-2.0) | OWNER_REVIEW (GPL) | Unmodified OS packages; standard for container images |
 
 Not open source but present in the Android build:
@@ -666,7 +666,7 @@ Purpose: `direct dependency` or a named role for direct deps, otherwise `transit
 | landing (npm) | scheduler | 0.28.0 | MIT | transitive | none known | APPROVED (permissive) |
 | landing (npm) | set-cookie-parser | 2.7.3 | MIT | transitive | none known | APPROVED (permissive) |
 | container image | FFmpeg | 7.1.5 (Debian 13) | GPL-2.0-or-later (Debian build: --enable-gpl, libx264) | render worker + video metadata strip, run as a separate program (subprocess); not linked | none | OWNER_REVIEW (GPL) |
-| container image | Redis | redis:7.4-alpine | RSALv2 / SSPLv1 | cache, rate limits, realtime fan-out | none | OWNER_REVIEW (not OSI open source) |
+| container image | Redis | redis:7.4-alpine | RSALv2 / SSPLv1 | cache, rate limits, realtime fan-out | none | FIXED in #178 (replaced by Valkey 8, BSD-3-Clause) |
 | container image | PostgreSQL | postgres:16-alpine | PostgreSQL License | database | none | APPROVED (permissive, OSI-approved) |
 | container image | coturn | 4.6 | BSD-3-Clause | TURN relay for calls | none | APPROVED (permissive) |
 | container image | Caddy | 2-alpine | Apache-2.0 | TLS reverse proxy + static admin/web app | none | APPROVED (permissive) |
