@@ -578,8 +578,10 @@ def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX,
     s = select(M.User).order_by(M.User.created_at, M.User.id).offset(offset).limit(page(limit))
     if q: s = s.where(or_(M.User.email.ilike(f"%{q}%"), M.User.handle.ilike(f"%{q}%"), M.User.name.ilike(f"%{q}%")))
     return [user_admin_json(u) for u in db.scalars(s)]
+from . import stepup as _stepup  # noqa: E402  HGV2-05 step-up + scoped codes
+app.include_router(_stepup.router)
 @app.patch("/admin/users/{uid}")
-def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Session = Depends(get_db)):
+def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Session = Depends(get_db), _s=Depends(_stepup.require_step_up("admin_change"))):
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "Not found")
     small_dict(b, "body", 10, 1000)
