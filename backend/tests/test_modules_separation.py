@@ -27,7 +27,7 @@ def test_ranking_config_per_module(client, admin):
     assert client.get("/admin/ranking/config?module=chat", headers=admin).status_code == 422
 
 def test_personalization_switches(client, riya):
-    assert client.get("/me/personalization", headers=riya).json() == {"activity": True, "crossModule": False, "at": None}  # cross-module off by default
+    assert client.get("/me/personalization", headers=riya).json() == {"activity": True, "crossModule": False, "at": None, "resetAt": None}  # cross-module off by default
     r = client.put("/me/personalization", json={"activity": False}, headers=riya).json()
     assert r["activity"] is False and r["crossModule"] is False and r["at"]
     db = SessionLocal(); u = db.get(M.User, "usr_riya")

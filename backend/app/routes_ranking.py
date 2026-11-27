@@ -63,7 +63,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
     """kind narrows the feed before ranking/paging (e.g. Flicks = kind=video): video = motion posts or video uploads,
     photo = photo/carousel posts, text = thoughts."""
     tab_allowed(db, u, mode)
-    cfg = RK.get_config(db); size = int(cfg["pageSize"]); ctx = RK.user_context(db, u)
+    cfg = RK.get_config(db); size = int(cfg["pageSize"]); ctx = RK.user_context(db, u, cfg)
     c = dec(cursor) if cursor else {}
     q = _base(db, u)
     if kind == "video": q = q.where(or_(M.Post.kind == "motion", M.Post.media_kind == "video"))
@@ -104,7 +104,10 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
     boosts = {}
     if mode in ("foryou", "trending"): scored, boosts = SB.apply(db, u, scored, ctx)  # capped; never in Circle/Fresh/Mood/Interests
     scored.sort(key=lambda x: (-x[0], -x[1].at, x[1].id))
-    ranked = RK.diversify([p for _, p in scored], cfg)
+    ranked = [p for _, p in scored]
+    if mode == "foryou": ranked = RK.with_discovery(ranked, ctx, cfg)  # discovery share first, then the per-author / category caps
+    ranked = RK.diversify(ranked, cfg)
+    ranked = list({p.id: p for p in ranked}.values())  # never the same post twice in one feed (spec §16)
     page = ranked[off:off + size]
     nxt = enc({"t0": t0, "off": off + size}) if off + size < len(ranked) else None
     items = posts_json(db, page, u)
@@ -158,7 +161,7 @@ def why(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     p = viewable_post(db, pid, u); cfg = RK.get_config(db); ctx = RK.user_context(db, u)
     f = RK.features(p, ctx, RK.engagement_counts(db, [p.id]), RK.completion_rates(db, [p.id]), M.now_ms(), cfg)
     w = dict(cfg["weights"]); w["relationship"] *= 2 * ctx["friendsDial"]; w["engagement"] *= 0.5 + ctx["hypeDial"]  # same as RK.score
-    contrib = {k: w[k] * f[k] for k in w}
+    contrib = {k: w[k] * f[k] for k in w if k != "skip"}
     age_h = max(0.0, (M.now_ms() - p.at) / 3_600_000)
     text = {
         "relationship": "You're close friends" if f["relationship"] >= 1.5 else ("You're friends" if p.author_id in ctx["friends"] else "You follow this person"),
@@ -167,8 +170,9 @@ def why(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
         "engagement": "People are having good conversations on it",
         "recency": "It was posted in the last hour" if age_h < 1 else (f"It's fresh — posted {int(age_h)}h ago" if age_h < 24 else "It's still getting attention"),
         "completion": "Most people watch it to the end",
+        "search": "It matches something you searched for recently",
     }
-    floor = {"relationship": 0.01, "interaction": 0.3, "category": 0.3, "engagement": 0.3, "recency": 0.25, "completion": 0.5}
+    floor = {"relationship": 0.01, "interaction": 0.3, "category": 0.3, "engagement": 0.3, "recency": 0.25, "completion": 0.5, "search": 0.5}
     shown = [k for k in sorted(contrib, key=lambda k: -contrib[k]) if f[k] >= floor[k] and contrib[k] > 0][:4]
     details = [{"code": k, "text": text[k]} for k in shown]
     fd, hd = ctx["friendsDial"], ctx["hypeDial"]
@@ -233,8 +237,17 @@ def get_personalization(u: M.User = Depends(current_user)):
 @router.put("/me/personalization")
 def put_personalization(b: PersonalizationIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     cur = RK.personalization(u); ch = b.model_dump(exclude_none=True)
-    new = {"activity": ch.get("activity", cur["activity"]), "crossModule": ch.get("crossModule", cur["crossModule"]), "at": M.now_ms()}
+    new = {"activity": ch.get("activity", cur["activity"]), "crossModule": ch.get("crossModule", cur["crossModule"]), "at": M.now_ms(), "resetAt": cur.get("resetAt")}
     u.settings = {**(u.settings or {}), "personalization": new}
     from .security import audit as _audit
     _audit(db, u.handle, "personalization.update", str(ch)); db.commit()  # consent record for cross-module use
     return new
+
+
+@router.delete("/me/recommendation-history")
+def reset_recommendations(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Reset recommendation history (spec §11): learned signals before now stop counting. Your explicit choices
+    (interests, Not interested, mutes) are kept — reset those on the Content preferences page."""
+    p = RK.personalization(u); p["resetAt"] = M.now_ms()
+    u.settings = {**(u.settings or {}), "personalization": p}
+    audit(db, u.handle, "personalization.reset", ""); db.commit(); return {"ok": True, "resetAt": p["resetAt"]}
