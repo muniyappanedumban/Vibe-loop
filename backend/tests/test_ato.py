@@ -8,6 +8,13 @@ from app.seed import DEMO_PASSWORD
 
 EMAIL = "riya@vibeloop.app"
 
+import pytest
+
+@pytest.fixture(autouse=True)
+def _clean_ato_state():
+    """ATO counters live in process memory without Redis: clear them after each test so other tests' sign-ins aren't flagged."""
+    ato.reset(); yield; ato.reset()
+
 def as_ip(monkeypatch, ips):
     it = itertools.cycle(ips)
     monkeypatch.setattr(RL, "client_ip", lambda req: next(it))
