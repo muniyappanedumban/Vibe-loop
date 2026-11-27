@@ -28,3 +28,12 @@ export const useConsents = create<{ c: Consents | null; load: () => Promise<Cons
     }
   },
 }));
+
+/** Open a legal document; if it isn't published yet (404), say so instead of opening a broken page. Returns false then. */
+export async function openDoc(d: DocKey): Promise<boolean> {
+  const url = docUrl(d);
+  try { const r = await fetch(url, { method: 'GET' }); if (!r.ok) return false; } catch { /* offline: let the browser try */ }
+  const { Linking } = require('react-native') as typeof import('react-native');
+  Linking.openURL(url).catch(() => {}); return true;
+}
+export const NOT_PUBLISHED = 'Being finalised — the full text will be published here shortly. The summary above is what it covers.';

@@ -5,12 +5,12 @@ import { View, Text, Linking, Pressable } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Toggle, Btn, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
-import { useConsents, DOCS, DocKey, docUrl } from '../lib/consents';
+import { useConsents, DOCS, DocKey, openDoc, NOT_PUBLISHED } from '../lib/consents';
 
 const when = (t: number | null) => (t ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
 export function Consents({ navigation }: any) {
-  const { c, load, give } = useConsents(); const [loaded, setLoaded] = useState(false); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
+  const { c, load, give } = useConsents(); const [missing, setMissing] = useState<Record<string, boolean>>({}); const [loaded, setLoaded] = useState(false); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
   useEffect(() => { load().finally(() => setLoaded(true)); }, []);
   const setMarketing = async (on: boolean) => { setBusy(true); try { await give('marketing', on); show(on ? 'Offers & news on' : 'Withdrawn — no more offers or news'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
@@ -27,7 +27,8 @@ export function Consents({ navigation }: any) {
               {d === 'marketing' ? <Toggle value={!!x.accepted} onChange={v => !busy && setMarketing(v)} label="Offers and news" /> : null}
             </View>
             <Text style={[T.small, { marginTop: 6 }]}>{DOCS[d].what}</Text>
-            <Pressable onPress={() => Linking.openURL(docUrl(d)).catch(() => {})} accessibilityRole="link" style={{ marginTop: 6 }}><Text style={{ color: C.violet, fontWeight: '700' }}>Read it →</Text></Pressable>
+            <Pressable onPress={() => openDoc(d).then(ok => !ok && setMissing(m => ({ ...m, [d]: true })))} accessibilityRole="link" style={{ marginTop: 6 }}><Text style={{ color: C.violet, fontWeight: '700' }}>Read it →</Text></Pressable>
+            {missing[d] ? <Text style={[T.small, { marginTop: 4 }]}>{NOT_PUBLISHED}</Text> : null}
           </Card>); })}
         <Card style={{ marginTop: S.sm }}>
           <Text style={T.h3}>Withdraw Terms or Privacy consent</Text>
