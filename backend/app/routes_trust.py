@@ -23,6 +23,8 @@ from .ratelimit import client_ip
 
 log = logging.getLogger("vibeloop.trust")
 router = APIRouter()
+from . import consents as _CONS  # noqa: E402  ENT-11 consent records
+router.include_router(_CONS.router)
 from . import routes_retention as _RT  # noqa: E402  ADMIN-9 retention + staff DSAR export
 router.include_router(_RT.router)
 from .perms import perm, STAFF_ROLES
@@ -234,7 +236,8 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str) -> dict:
             "chats": chats,
             "devices": [{"device": s.device_name, "createdAt": s.created_at, "lastSeen": s.last_seen, "revokedAt": s.revoked_at} for s in sessions],
             "securityEvents": [{"at": e.at, "kind": e.kind, "detail": e.detail} for e in events],
-            "appeals": [{"kind": a.kind, "target": a.target, "status": a.status, "at": a.at} for a in appeals], "activity": activity}
+            "appeals": [{"kind": a.kind, "target": a.target, "status": a.status, "at": a.at} for a in appeals], "activity": activity,
+            "consents": __import__("app.consents", fromlist=["history"]).history(db, u.id)}  # ENT-11
 
 # =====================================================================
 # 3 · age protection (called from /auth/register)
