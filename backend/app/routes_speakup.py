@@ -13,6 +13,8 @@ from .ratelimit import write_limit
 from . import config_resolver as R
 
 router = APIRouter()
+from . import grievance_desk as _GD  # noqa: E402  ADMIN-8 (mounted first so /queue,/report,/canned beat /{tid})
+router.include_router(_GD.router)
 from .perms import perm, STAFF_ROLES
 STAFF = perm("support")
 CATEGORIES = ("harassment", "violation", "complaint", "collab_dispute", "scam", "impersonation", "self_harm", "grievance", "intimate_imagery", "other")
