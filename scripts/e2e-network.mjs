@@ -8,13 +8,15 @@
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const dist = path.join(root, 'mobile/dist');
 const API = process.env.API_URL || 'http://127.0.0.1:8000';
-const { chromium } = createRequire(path.join(root, 'admin/package.json'))('playwright');
+const PW = createRequire(path.join(root, 'admin/package.json'))('playwright');
+const ENGINE = process.env.BROWSER || 'chromium';   // EM-24-027: chromium | firefox | webkit
+const chromium = PW[ENGINE];
 const srv = http.createServer((q, r) => { let p = path.join(dist, q.url.split('?')[0]); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(dist, 'index.html');
   r.writeHead(200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : p.endsWith('.html') ? 'text/html' : p.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' }); fs.createReadStream(p).pipe(r); }).listen(4178);
 const api = async (m, p, b, t) => (await fetch(API + p, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: 'Bearer ' + t } : {}) }, body: b ? JSON.stringify(b) : undefined })).json();
 const T = (await api('POST', '/auth/login', { email: 'riya@vibeloop.app', password: 'Vibeloop2026' })).token;
 let fail = 0; const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fail++; };
-const b = await chromium.launch({ channel: 'chrome' }); const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const pg = await ctx.newPage();
+const b = await chromium.launch(ENGINE === 'chromium' ? { channel: 'chrome' } : {}); const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const pg = await ctx.newPage();
 const base = 'http://localhost:4178';
 try {
   await pg.goto(`${base}/?s=SignIn`, { waitUntil: 'networkidle' });
@@ -31,7 +33,8 @@ try {
   }
   await pg.getByText('Hub', { exact: true }).first().waitFor({ timeout: 20000 }); ok(true, 'signed in (phone prompt skipped, consents accepted)');
 
-  // 1. slow network
+  // 1. slow network (Chrome DevTools Protocol: Chromium only)
+  if (ENGINE === 'chromium') {
   const cdp = await ctx.newCDPSession(pg);
   await cdp.send('Network.enable');
   await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 400, downloadThroughput: 50 * 1024, uploadThroughput: 20 * 1024 });
@@ -41,6 +44,7 @@ try {
   await pg.goto(`${base}/?space=hush&s=Chats`, { timeout: 180000 }); await pg.waitForFunction(() => /Friends|Requests|Groups/.test(document.body.innerText), null, { timeout: 180000 });
   ok(true, 'Hush chat list loads on a slow network');
   await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  } else { await pg.goto(`${base}/?space=hush&s=Chats`, { timeout: 60000 }); await pg.waitForFunction(() => /Friends|Requests|Groups/.test(document.body.innerText), null, { timeout: 60000 }); ok(true, `Hush chat list loads (${ENGINE})`); }
 
   // 2. offline outbox
   const conv = (await api('GET', '/conv', null, T))[0];
@@ -66,4 +70,4 @@ try {
   await ctx.setOffline(false);
 } catch (e) { ok(false, `unexpected: ${e.message.split('\n')[0]}`); console.log('page shows:', (await pg.innerText('body').catch(() => '')).replace(/\s+/g, ' ').slice(0, 500)); }
 await b.close(); srv.close();
-console.log(fail ? `${fail} check(s) failed` : 'all network checks passed'); process.exit(fail ? 1 : 0);
+console.log(`[${ENGINE}] ` + (fail ? `${fail} check(s) failed` : 'all network checks passed')); process.exit(fail ? 1 : 0);
