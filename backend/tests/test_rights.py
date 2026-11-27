@@ -54,3 +54,12 @@ def test_roles(client, admin):
     assert client.get("/admin/money/orders", headers=rev).status_code == 403            # reviewer is scoped to rights
     db = SessionLocal(); u = db.get(M.User, "u4"); u.role = "creator"; db.commit(); email = u.email; db.close()
     assert client.get("/admin/rights/assets", headers=login(client, email)).status_code == 403
+
+def test_backfill_is_pending_and_idempotent(client, admin):
+    _sound("snd_bf1")
+    client.put("/admin/media/presets", json=[{"id": "festive", "lens": "festival", "name": "Festive"}], headers=admin)
+    r = client.post("/admin/rights/backfill", headers=admin).json(); assert r["filed"]["sound"] >= 1 and r["filed"]["preset"] == 1
+    assert client.post("/admin/rights/backfill", headers=admin).json()["filed"] == {"sound": 0, "preset": 0}
+    rows = client.get("/admin/rights/assets?q=snd_bf1", headers=admin).json()["assets"]
+    assert rows[0]["status"] == "PENDING_REVIEW" and rows[0]["license"]["name"] == "unknown"
+    full = client.get(f"/admin/rights/assets/{rows[0]['id']}", headers=admin).json(); assert full["problems"]  # can't be approved as is

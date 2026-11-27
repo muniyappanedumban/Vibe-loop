@@ -1,5 +1,6 @@
 // Chat module state. Server-backed only (Chat needs the API — offline demo shows an honest sign-in prompt).
 // Real-time: WebSocket gateway (src/lib/realtime.ts) when the admin `realtime` flag is on; 5 s polling is the fallback.
+import { AppState } from 'react-native';
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { call, online, useSession, ApiError } from '../lib/api';
@@ -162,3 +163,11 @@ onEvent('message.new', ev => { if (live.has(ev.convId)) chat.openConv(ev.convId)
 onEvent('message.updated', ev => { if (live.has(ev.convId)) chat.openConv(ev.convId).catch(() => {}); });
 onEvent('receipt', ev => { if (live.has(ev.convId)) chat.openConv(ev.convId).catch(() => {}); });
 onEvent('conv.updated', () => { chat.refreshConvs().catch(() => {}); });
+// STUDIO-031: the inbox could keep "Offline — showing saved chats" after the connection came back (or after the app was
+// recreated mid-load) until something else reloaded it. Reload once when we're online again or the app returns to the
+// foreground while that offline banner is showing.
+const OFFLINE_MSG = 'Offline — showing saved chats';
+const retryIfStale = () => { const s = useChat.getState() as any; if (s.error === OFFLINE_MSG && online()) chat.loadAll().catch(() => {}); };
+useOutbox.subscribe((st, prev) => { if (st.online && !prev.online) retryIfStale(); });
+AppState.addEventListener('change', s => { if (s === 'active') retryIfStale(); });
+setInterval(() => { if (useOutbox.getState().online) retryIfStale(); }, 15_000);  // NetInfo can stay 'online' while one load failed

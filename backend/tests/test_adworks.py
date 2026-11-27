@@ -68,20 +68,21 @@ def test_campaign_review_delivery_cpm_and_reporting(client, admin, riya):
     slot = client.get("/ads/slot?place=feed", headers=viewer).json()
     assert slot["ad"]["campaignId"] == c["id"] and slot["ad"]["label"] == "Sponsored" and slot["ad"]["post"]["id"] == pid
     assert client.get("/ads/slot?place=chat_list", headers=viewer).json()["ad"] is None  # never in Hush
-    e1 = client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "impression", "session": "s1"}, headers=viewer).json()
-    e2 = client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "impression", "session": "s1"}, headers=viewer).json()
-    assert e1 == {"counted": True, "cost": 20, "billing": "cpm"} and e2["counted"] is False  # deduped within the hour
-    assert client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "click"}, headers=viewer).json()["counted"] is True
+    e1 = client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "impression", "session": "s1", "token": slot["ad"]["token"]}, headers=viewer).json()
+    e2 = client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "impression", "session": "s1", "token": slot["ad"]["token"]}, headers=viewer).json()
+    assert e1["counted"] and e1["billing"] == "cpm" and 0 < e1["cost"] <= 20 and e2["counted"] is False  # charged the auction's cleared price; deduped within the hour
+    p = e1["cost"]
+    assert client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "click", "token": slot["ad"]["token"]}, headers=viewer).json()["counted"] is True
     rep = client.get(f"/business/campaigns/{c['id']}/report", headers=riya).json()
-    assert rep["impressions"] == 1 and rep["clicks"] == 1 and rep["ctr"] == 1.0 and rep["spent"] == 20 and rep["reach"] == 1 and rep["status"] == "active"
-    assert client.get("/business/account", headers=riya).json()["wallet"] == 200000 - 20
-    assert client.get("/admin/money/income", headers=admin).json()["totals"]["ads"] == 20
+    assert rep["impressions"] == 1 and rep["clicks"] == 1 and rep["ctr"] == 1.0 and rep["spent"] == p and rep["reach"] == 1 and rep["status"] == "active"
+    assert client.get("/business/account", headers=riya).json()["wallet"] == 200000 - p
+    assert client.get("/admin/money/income", headers=admin).json()["totals"]["ads"] == p
     # refund invalid traffic back to the wallet
     assert client.post(f"/admin/campaigns/{c['id']}/refund", json={"amount": 999, "reason": "bot", "idempotencyKey": "rf-adw-0001"}, headers=admin).status_code == 400
-    client.post(f"/admin/campaigns/{c['id']}/refund", json={"amount": 20, "reason": "bot traffic", "idempotencyKey": "rf-adw-0002"}, headers=admin)
+    client.post(f"/admin/campaigns/{c['id']}/refund", json={"amount": p, "reason": "bot traffic", "idempotencyKey": "rf-adw-0002"}, headers=admin)
     assert client.get("/business/account", headers=riya).json()["wallet"] == 200000
     inv = client.get(f"/admin/advertisers/{c['advertiserId']}/invoice", headers=admin).json()
-    assert inv["topups"] == 200000 and inv["spend"] == 20 and inv["refunds"] == 20 and inv["closing"] == 200000
+    assert inv["topups"] == 200000 and inv["spend"] == p and inv["refunds"] == p and inv["closing"] == 200000
 
 
 def test_targeting_teens_frequency_and_pause(client, admin, riya):
@@ -93,8 +94,8 @@ def test_targeting_teens_frequency_and_pause(client, admin, riya):
     client.post(f"/admin/campaigns/{c['id']}/review", json={"action": "approve"}, headers=admin)
     viewer = login(client, "u4@demo.vibeloop.app")
     db = SessionLocal(); u = db.get(M.User, "u4"); u.profile = {**(u.profile or {}), "birthDate": "1995-01-01", "teen": False, "country": "IN"}; db.commit(); db.close()
-    assert client.get("/ads/slot?place=feed", headers=viewer).json()["ad"]["campaignId"] == c["id"]
-    client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "impression"}, headers=viewer)
+    sl = client.get("/ads/slot?place=feed", headers=viewer).json(); assert sl["ad"]["campaignId"] == c["id"]
+    client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "impression", "token": sl["ad"]["token"]}, headers=viewer)
     assert (client.get("/ads/slot?place=feed", headers=viewer).json()["ad"] or {}).get("campaignId") is None  # daily cap 1 reached
     db = SessionLocal(); u = db.get(M.User, "u4"); u.profile = {**u.profile, "teen": True}; db.commit(); db.close()
     teen = login(client, "u5@demo.vibeloop.app")
@@ -120,3 +121,17 @@ def test_fixed_price_and_validation(client, admin, riya):
     assert st == "active" and spent == 80000
     assert client.get("/business/account", headers=riya).json()["wallet"] == 20000
     assert client.put("/admin/ads/policy", json={"placements": ["chat_list"]}, headers=admin).status_code == 400
+
+
+def test_event_needs_a_sealed_token(client, admin, riya):
+    """Audit #112: a forged/missing token never counts or charges (no wallet draining)."""
+    on(client, admin); business(client, admin, riya); fund(client, riya, 100000)
+    c = campaign(client, riya, post(client, riya)); client.post(f"/business/campaigns/{c['id']}/submit", headers=riya)
+    client.post(f"/admin/campaigns/{c['id']}/review", json={"action": "approve"}, headers=admin)
+    viewer = login(client, "u4@demo.vibeloop.app")
+    for body in ({"type": "impression"}, {"type": "impression", "token": "forged"}, {"type": "click", "token": "x" * 40}):
+        assert client.post(f"/ads/campaigns/{c['id']}/event", json=body, headers=viewer).json()["counted"] is False
+    other = login(client, "u6@demo.vibeloop.app")
+    tok = client.get("/ads/slot?place=feed", headers=viewer).json()["ad"]["token"]
+    assert client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "impression", "token": tok}, headers=other).json()["counted"] is False  # someone else's token
+    assert client.get("/business/account", headers=riya).json()["wallet"] == 100000

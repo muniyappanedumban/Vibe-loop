@@ -3,7 +3,10 @@
 //   APP_VARIANT=production  -> "VibeLoop",         package app.vibeloop.mobile
 // (unset = production names; local dev keeps using mobile/.env for EXPO_PUBLIC_API_URL)
 // ANDROID_VERSION_CODE (CI run number) must increase with every build for updates to install.
+const fs = require('fs');
 const IS_STAGING = process.env.APP_VARIANT === 'staging';
+// iOS push via FCM: GoogleService-Info.plist from Firebase, used only if present (not committed).
+const IOS_GOOGLE = fs.existsSync(`${__dirname}/GoogleService-Info.plist`) ? './GoogleService-Info.plist' : undefined;
 // HTTPS-only builds (staging / production APKs) must not allow cleartext HTTP. Local dev against http://10.0.2.2 keeps it.
 const HTTPS_ONLY = /^https:\/\//.test(process.env.EXPO_PUBLIC_API_URL || '');
 const plugins = (config) => config.plugins.map(p => Array.isArray(p) && p[0] === 'expo-build-properties' && HTTPS_ONLY
@@ -20,9 +23,13 @@ module.exports = ({ config }) => ({
     // Draw-over-other-apps is pulled in by a dependency; VibeLoop never needs it (Play policy review flag).
     blockedPermissions: [...(config.android.blockedPermissions || []), 'android.permission.SYSTEM_ALERT_WINDOW'],
   },
+  // iOS: ONE app (app.vibeloop.mobile) for staging and production (owner decision, 27 Nov 2026). Staging builds go to
+  // TestFlight only and show as "VibeLoop β" on the home screen; Android keeps the separate .staging package.
   ios: {
     ...config.ios,
-    bundleIdentifier: IS_STAGING ? 'app.vibeloop.mobile.staging' : config.ios.bundleIdentifier,
+    bundleIdentifier: config.ios.bundleIdentifier,
+    infoPlist: { ...(config.ios.infoPlist || {}), ...(IS_STAGING ? { CFBundleDisplayName: 'VibeLoop β' } : {}) },
+    ...(IOS_GOOGLE ? { googleServicesFile: IOS_GOOGLE } : {}),
   },
   plugins: [...plugins(config), './plugins/withReleaseSigning'],
   // Web build served under a sub-path (staging: https://admin-staging…/app/) — set EXPO_BASE_URL=/app for that export only.

@@ -8,7 +8,10 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.vibeloop.mobile"
+      "bundleIdentifier": "app.vibeloop.mobile",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "VibeLoop uses Face ID only to unlock your Hidden Vault and to confirm payouts, when you turn that on."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -49,6 +52,12 @@
         }
       ],
       "expo-video",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "VibeLoop uses Face ID only to unlock your Hidden Vault and to confirm payouts, when you turn that on."
+        }
+      ],
       [
         "expo-audio",
         {

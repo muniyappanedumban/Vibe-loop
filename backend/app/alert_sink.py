@@ -1,0 +1,118 @@
+"""ENT-09 alerting out + Prometheus metrics.
+  GET /metrics        Prometheus text format. Auth: `Authorization: Bearer $METRICS_TOKEN` (for the scraper) or a staff
+                      session with ops.read. 401 otherwise. Exposes request/5xx/4xx counts and p95 for the last hour, alert
+                      states, and background-job heartbeat ages.
+  GET/PUT /admin/ops/alert-sink   {enabled, webhookUrl (https), minSeverity: low|medium|high} — ops perm, audited.
+  alert loop (every 60 s, leader): evaluates the same rules as /admin/observability (+ stale background jobs) and POSTs
+  {status: firing|resolved, key, severity, title, detail, runbook, at, env} to the webhook when a rule changes state.
+  Works with Slack/Teams/Discord-compatible incoming webhooks or any HTTP receiver (e.g. Alertmanager webhook, PagerDuty
+  Events via a relay). State is kept in KV ops/alertstate so a restart doesn't re-send."""
+import os, time
+from fastapi import APIRouter, Depends, HTTPException, Header, Request
+from fastapi.responses import PlainTextResponse
+from sqlalchemy.orm import Session
+from .db import get_db, SessionLocal
+from . import models as M
+from .security import audit
+from .perms import perm
+
+router = APIRouter()
+OPS = perm("ops")
+SEV = {"low": 0, "medium": 1, "high": 2}
+
+
+def sink(db: Session) -> dict:
+    r = db.get(M.KV, ("ops", "alertsink")); return {"enabled": False, "webhookUrl": "", "minSeverity": "medium", **((r.value if r else None) or {})}
+
+def current_alerts(db: Session) -> list[dict]:
+    from . import observability as O, routes_vitals as V, jobs
+    rows = O._series(60)
+    try: vit = {"push": V._push(db), "backups": V._backups()}
+    except Exception: vit = None
+    out = O.alerts(rows, vit)
+    stale = [n for n, b in jobs.beats().items() if b["stale"]]
+    out.append({"key": "jobs_stale", "firing": bool(stale), "severity": "high", "title": "Background job stopped",
+                "detail": ", ".join(stale) or "all loops healthy", "runbook": "RELIABILITY_AND_DISASTER_RECOVERY §jobs"})
+    return out
+
+def evaluate_and_send(db: Session, post=None) -> list[dict]:
+    """Send state changes to the webhook. Returns what was sent."""
+    s = sink(db)
+    st_row = db.get(M.KV, ("ops", "alertstate")); state = dict((st_row.value if st_row else None) or {})
+    sent = []
+    for a in current_alerts(db):
+        was = bool(state.get(a["key"]))
+        if a["firing"] == was: continue
+        state[a["key"]] = a["firing"]
+        if not (s["enabled"] and s["webhookUrl"]) or SEV.get(a["severity"], 0) < SEV.get(s["minSeverity"], 1): continue
+        body = {"status": "firing" if a["firing"] else "resolved", **{k: a[k] for k in ("key", "severity", "title", "detail", "runbook")},
+                "at": int(time.time() * 1000), "env": os.environ.get("ENV", "dev"), "text": f"[{'FIRING' if a['firing'] else 'RESOLVED'}] {a['title']} — {a['detail']}"}
+        try:
+            import httpx
+            (post or httpx.post)(s["webhookUrl"], json=body, timeout=5); sent.append(body)
+        except Exception as e:
+            import logging; logging.getLogger("vibeloop.alerts").error("alert webhook failed: %s", type(e).__name__)
+    db.merge(M.KV(ns="ops", key="alertstate", value=state)); db.commit()
+    return sent
+
+def alert_loop(stop, every_sec: int = 60):
+    while not stop.wait(every_sec):
+        db = SessionLocal()
+        try: evaluate_and_send(db)
+        except Exception:
+            import logging; logging.getLogger("vibeloop.alerts").exception("alert evaluation failed"); db.rollback()
+        finally: db.close()
+
+@router.get("/admin/ops/alert-sink")
+def get_sink(a: M.User = Depends(OPS), db: Session = Depends(get_db)):
+    s = sink(db); return {**s, "webhookUrl": (s["webhookUrl"][:24] + "…") if s["webhookUrl"] else ""}  # don't echo the full secret URL
+
+@router.put("/admin/ops/alert-sink")
+def put_sink(b: dict, a: M.User = Depends(OPS), db: Session = Depends(get_db)):
+    s = sink(db)
+    for k, v in b.items():
+        if k == "enabled":
+            if not isinstance(v, bool): raise HTTPException(400, "enabled must be true/false")
+        elif k == "webhookUrl":
+            if not isinstance(v, str) or (v and (not v.startswith("https://") or len(v) > 500)): raise HTTPException(400, "webhookUrl must be an https URL")
+        elif k == "minSeverity":
+            if v not in SEV: raise HTTPException(400, "minSeverity is low, medium or high")
+        else: raise HTTPException(400, f"Unknown setting: {k}")
+        s[k] = v
+    db.merge(M.KV(ns="ops", key="alertsink", value=s)); audit(db, a.handle, "ops.alertsink", f"enabled={s['enabled']} min={s['minSeverity']} url={'set' if s['webhookUrl'] else 'none'}"); db.commit()
+    return get_sink(a, db)
+
+@router.post("/admin/ops/alert-sink/test")
+def test_sink(a: M.User = Depends(OPS), db: Session = Depends(get_db)):
+    s = sink(db)
+    if not s["webhookUrl"]: raise HTTPException(400, "Set a webhook URL first")
+    import httpx
+    try: r = httpx.post(s["webhookUrl"], json={"status": "test", "text": "VibeLoop alert sink test", "env": os.environ.get("ENV", "dev")}, timeout=5); ok = r.status_code < 300
+    except Exception as e: ok = False; r = type(e).__name__
+    audit(db, a.handle, "ops.alertsink_test", str(ok)); db.commit()
+    return {"ok": ok}
+
+def _metrics_auth(authorization: str, db: Session):
+    import hmac
+    tok = os.environ.get("METRICS_TOKEN", "")
+    if tok and authorization.startswith("Bearer ") and hmac.compare_digest(authorization[7:], tok): return
+    from .security import current_user
+    from .perms import user_perms
+    try: u = current_user(authorization=authorization, db=db)
+    except HTTPException: raise HTTPException(401, "Metrics need METRICS_TOKEN or a staff session")  # noqa: B904
+    if u.role != "owner" and "ops.read" not in user_perms(db, u): raise HTTPException(403, "Requires permission: ops.read")
+
+@router.get("/metrics", response_class=PlainTextResponse)
+def metrics(request: Request, authorization: str = Header(default=""), db: Session = Depends(get_db)):
+    _metrics_auth(authorization, db)
+    from . import observability as O, jobs
+    rows = O._series(60); p = O.p95(rows[-5:])
+    L = ["# HELP vl_requests_last_hour Requests in the last 60 minutes", "# TYPE vl_requests_last_hour gauge", f"vl_requests_last_hour {sum(r.get('n', 0) for r in rows)}",
+         "# TYPE vl_5xx_last_hour gauge", f"vl_5xx_last_hour {sum(r.get('e5', 0) for r in rows)}",
+         "# TYPE vl_4xx_last_hour gauge", f"vl_4xx_last_hour {sum(r.get('e4', 0) for r in rows)}",
+         "# HELP vl_latency_p95_ms p95 latency over the last 5 minutes", "# TYPE vl_latency_p95_ms gauge", f"vl_latency_p95_ms {p if p is not None else 'NaN'}",
+         "# HELP vl_alert_firing 1 when an alert rule is firing", "# TYPE vl_alert_firing gauge"]
+    for a in current_alerts(db): L.append(f'vl_alert_firing{{key="{a["key"]}",severity="{a["severity"]}"}} {1 if a["firing"] else 0}')
+    L += ["# HELP vl_job_heartbeat_age_seconds Seconds since a background loop last ran", "# TYPE vl_job_heartbeat_age_seconds gauge"]
+    for n, b in sorted(jobs.beats().items()): L.append(f'vl_job_heartbeat_age_seconds{{job="{n}"}} {b["ageSec"]}')
+    return PlainTextResponse("\n".join(L) + "\n", media_type="text/plain; version=0.0.4")

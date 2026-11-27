@@ -12,6 +12,7 @@ import { PayMethods } from './pages/PayMethods';
 import { Translations } from './pages/Translations';
 import { RegionalTrends } from './pages/RegionalTrends';
 import { RightsRegistry } from './pages/RightsRegistry';
+import { UploadRights } from './pages/UploadRights';
 import { AdsDesk } from './pages/AdsDesk';
 import { BoostsDesk } from './pages/BoostsDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
@@ -46,7 +47,7 @@ export const PAGES = [
   ['realtime', 'Realtime Monitor'], ['render', 'Render Queue'], ['calls', 'Call Log'], ['push', 'Push Center'], ['e2ee', 'E2EE & Keys'],
   ['finance', 'Finance Centre'], ['sparkboost', 'Spark Boost'], ['adsdesk', 'Ads Desk'], ['approvals', 'Approvals'], ['txmon', 'Tx Monitor'], ['kyc', 'KYC Desk'], ['cashflow', 'Cashflow'], ['refunds', 'Refund Desk'], ['recon', 'Reconcile'], ['earn', 'Earn & Books'], ['money', 'Money switches'], ['paymethods', 'Payment Methods'], ['plans', 'Backstage Pass'], ['countries', 'Country pricing'], ['boosts', 'Boosts'], ['stash', 'Stash'], ['plugs', 'Plugs'],
   ['promos', 'Promos'], ['uploads', 'Uploads'],
-  ['pages', 'Page Studio'], ['blog', 'The Loopdown / Fresh Wire'], ['reviews', 'Reviews Desk'], ['speakup', 'Speak Up Desk'], ['grievance', 'Grievance Desk'], ['copyright', 'Copyright Desk'], ['rights', 'Rights Registry'], ['stickers', 'Sticker Watch'],
+  ['pages', 'Page Studio'], ['blog', 'The Loopdown / Fresh Wire'], ['reviews', 'Reviews Desk'], ['speakup', 'Speak Up Desk'], ['grievance', 'Grievance Desk'], ['copyright', 'Copyright Desk'], ['rights', 'Rights Registry'], ['uploadrights', 'Upload Rights'], ['stickers', 'Sticker Watch'],
   ['settings', 'Cockpit'], ['emoji', 'VibeMoji Vault'], ['features', 'Trendcheck'], ['search', 'Seek'], ['learn', 'Levelup'],
 ] as const;
 /** Permission each admin page needs (read). Pages not listed are open to every staff role. Mirrors the server's perm() checks. */
@@ -56,7 +57,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {
   announcements: 'content.read', campaigns: 'marketing.read', roles: 'roles.read', navigation: 'config.read', themes: 'config.read', presets: 'config.read', userapp: 'config.read', switches: 'config.read',
   screens: 'config.read', limits: 'config.read', zones: 'config.read', geo: 'config.read', slabs: 'config.read', languages: 'config.read', i18n: 'config.read', preview: 'config.read',
   otp: 'security.read', identity: 'security.read', chat: 'security.read', realtime: 'ops.read', render: 'ops.read', calls: 'ops.read', push: 'ops.read', e2ee: 'security.read',
-  finance: 'finance.read', cashflow: 'finance.read', refunds: 'finance.read', recon: 'finance.read', earn: 'finance.read', channels: 'moderation.read', analytics: 'analytics.read', bi: 'analytics.read', trends: 'analytics.read', sounds: 'content.read', location: 'privacy.read', copyright: 'moderation.read', rights: 'rights.read', stickers: 'moderation.read', money: 'finance.read', paymethods: 'finance.read', plans: 'finance.read', countries: 'finance.read', boosts: 'marketing.read', stash: 'finance.read', plugs: 'config.read',
+  finance: 'finance.read', cashflow: 'finance.read', refunds: 'finance.read', recon: 'finance.read', earn: 'finance.read', channels: 'moderation.read', analytics: 'analytics.read', bi: 'analytics.read', trends: 'analytics.read', sounds: 'content.read', location: 'privacy.read', copyright: 'moderation.read', rights: 'rights.read', uploadrights: 'rights.read', stickers: 'moderation.read', money: 'finance.read', paymethods: 'finance.read', plans: 'finance.read', countries: 'finance.read', boosts: 'marketing.read', stash: 'finance.read', plugs: 'config.read',
   promos: 'marketing.read', uploads: 'ops.read', pages: 'content.read', blog: 'content.read', reviews: 'support.read', speakup: 'support.read', grievance: 'support.read',
   settings: 'config.read', emoji: 'config.read', search: 'users.read', health: 'ops.read', costs: 'finance.read',
 };
@@ -957,9 +958,10 @@ const FEATURE_KEYS = ['dswitch', 'swipeWorlds', 'chatBubble', 'post2chat', 'draf
   'money', 'subscriptions', 'store', 'tips', 'ads', 'platformFees', 'blog', 'news', 'appLinks', 'reviews', 'productReviews', 'vouches', 'speakUp', 'promos',
   'chatCopy', 'quickPolish', 'phrasebook', 'smartChips', 'slashCommands', 'mysteryDrop', 'togetherTimer', 'placeDrop', 'partyChat', 'readAloud', 'chatExport', 'hopBack', 'hopShare', 'outbox', 'fileDrop', 'lenses', 'autoEdit', 'miniVote', 'pin3', 'saveStack', 'loveTrail', 'moodDrop', 'emojiSuggest',
   'realtime', 'readReceipts', 'typing', 'voiceNotes', 'calls', 'push', 'e2ee', 'snaps', 'storyViewers', 'followRequests', 'liveCamera', 'demoMode', 'chatMedia', 'moodMedia', 'hushSettings',
-  'feedDial', 'moodRing', 'echoes', 'hiddenVault', 'showNotReady', 'blinkChains', 'canvasPosts', 'watchParty', 'personas', 'videoRender', 'callsV2', 'darkroom', 'autoCaptions',
+  'feedDial', 'moodRing', 'echoes', 'hiddenVault', 'showNotReady', 'blinkChains', 'canvasPosts', 'watchParty', 'personas', 'videoRender', 'callsV2', 'darkroom', 'autoCaptions', 'rtlLayout',
   'searchV2', 'highlights', 'blinkStickers', 'wellbeing', 'copyrightFlow', 'commentsV2', 'notInterested', 'watchEvents', 'drafts', 'audioPosts', 'sounds', 'moodCircle', 'richReplies', 'hoodWatch', 'places', 'orbit', 'shoppingTags', 'broadcastChannels'];
 const FEATURE_DESC: Record<string, string> = {
+  rtlLayout: 'Right-to-left layout for Urdu, Kashmiri and Sindhi (opt-in until every screen is checked mirrored)',
   moodCircle: 'Hush · Mood Circle (choose who sees a Mood, hide from, mute, report)', richReplies: 'Glow · Photo + VibeMoji comments', hoodWatch: 'Hush · Hood Watch (rules, join approvals, mod deletes, ban list)',
   shoppingTags: 'Glow · Shopping tags on Drops (tag your Stash products; needs Stash on)', broadcastChannels: 'Hush · Broadcast channels (one-to-many updates, no ads)',
   searchV2: 'Search v2 (typo-tolerant people, suggestions, history)', highlights: 'Blink archive + Highlights', blinkStickers: 'Blink stickers (quiz/slider/question/countdown/link)', wellbeing: 'Wellbeing (daily limit, breaks, bedtime, quiet mode)', copyrightFlow: 'Copyright reports + counter-notices', commentsV2: 'Comment edit + pin', notInterested: 'Not interested (feed)', watchEvents: 'View + watch-time tracking', drafts: 'Draft sync', audioPosts: 'Audio posts', sounds: 'Sound library', places: 'Places: location search, map previews, Nearby', orbit: 'Orbit Map: friend location sharing (off until privacy sign-off)',
@@ -2452,7 +2454,7 @@ function Tabs<T extends string>({ v, set, opts }: { v: T; set: (t: T) => void; o
   return <div className="tabs">{opts.map(([k, l]) => <button key={k} className={v === k ? 'on' : ''} onClick={() => set(k)}>{l}</button>)}</div>;
 }
 
-const VIEWS: Record<Slug, () => ReactNode> = { sparkboost: BoostsDesk, adsdesk: AdsDesk, approvals: Approvals, txmon: TxMonitor, kyc: KycDesk, dashboard: Dashboard, users: Users, moderation: Moderation, payouts: Payouts, health: VitalsPage, costs: Costs, flags: Flags, audit: Audit, privacy: Privacy, retention: Retention, presets: MediaPresets, abuse: Abuse, appeals: Appeals, scan: ScanQueue, incidents: Incidents, extras: Extras, revenue: Revenue, announcements: Announcements, campaigns: Campaigns, grievance: GrievanceDesk, geo: GeoIndia, paymethods: PayMethods, i18n: Translations, trends: RegionalTrends, rights: RightsRegistry, roles: Roles, settings: SettingsPage, emoji: Emoji, features: Features, search: GlobalSearch,
+const VIEWS: Record<Slug, () => ReactNode> = { sparkboost: BoostsDesk, adsdesk: AdsDesk, approvals: Approvals, txmon: TxMonitor, kyc: KycDesk, dashboard: Dashboard, users: Users, moderation: Moderation, payouts: Payouts, health: VitalsPage, costs: Costs, flags: Flags, audit: Audit, privacy: Privacy, retention: Retention, presets: MediaPresets, abuse: Abuse, appeals: Appeals, scan: ScanQueue, incidents: Incidents, extras: Extras, revenue: Revenue, announcements: Announcements, campaigns: Campaigns, grievance: GrievanceDesk, geo: GeoIndia, paymethods: PayMethods, i18n: Translations, trends: RegionalTrends, rights: RightsRegistry, uploadrights: UploadRights, roles: Roles, settings: SettingsPage, emoji: Emoji, features: Features, search: GlobalSearch,
   navigation: NavigationPage, userapp: UserAppSettingsPage, switches: AllSwitchesPage, bi: BiPage, sounds: SoundsPage, earn: EarnBooksPage, channels: ChannelsPage, location: LocationPage, themes: ThemesPage, screens: ScreensPage, limits: LimitsPage, zones: ZonesPage, slabs: SlabsPage, languages: LanguagesPage, preview: PreviewPage, otp: OtpPage, identity: IdentityPage, chat: ChatPage, learn: LearnPage, realtime: RealtimePage, finance: FinancePage, render: RenderPage, refunds: RefundsPage, recon: ReconPage, analytics: AnalyticsPage, copyright: CopyrightPage, stickers: StickersPage, calls: CallsPage, push: PushPage, e2ee: E2eePage,
   cashflow: CashFlowPage, money: MoneyPage, plans: PlansPage, countries: CountriesPage, boosts: BoostsPage, stash: StashPage, plugs: PlugsPage, promos: PromosPage, uploads: UploadsPage,
   pages: PagesPage, blog: BlogPage, reviews: ReviewsPage, speakup: SpeakUpPage };

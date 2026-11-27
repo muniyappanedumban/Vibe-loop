@@ -1,6 +1,7 @@
 // Original VibeLoop "Glow" icon set — hand-drawn SVG paths on a 24 grid, rendered duotone:
 // a crisp rounded stroke over a soft prism-gradient fill, so every icon carries the Glow module's signature light.
 import React from 'react';
+import { isRtl, DIRECTIONAL } from '../lib/rtl';
 import Svg, { Path, Circle, Rect, G, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { C, PRISM } from '../theme/tokens';
 
@@ -91,7 +92,7 @@ export function Icon({ name, size = 22, color = C.ink, stroke = 2, duo = true }:
   // On dark surfaces (white strokes) the glow is a white haze; on light surfaces it is the brand prism.
   const [a, b] = isLight(color) ? ['#FFFFFF', '#FFFFFF'] : [PRISM[0], PRISM[2]];
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" style={DIRECTIONAL.has(name) && isRtl() ? { transform: [{ scaleX: -1 }] } : undefined}>
       {fill ? <Defs><LinearGradient id={gid} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={a} stopOpacity={0.34} /><Stop offset="1" stopColor={b} stopOpacity={0.12} /></LinearGradient></Defs> : null}
       <G fill={fill ? `url(#${gid})` : 'none'}>{(P[name] ?? P.spark)(color)}</G>
     </Svg>

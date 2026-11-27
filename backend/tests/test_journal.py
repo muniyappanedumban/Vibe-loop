@@ -85,11 +85,11 @@ def test_ads_wallet_is_liability_until_spent(client, admin, riya, monkeypatch):
     c = client.post("/business/campaigns", json={"name": "Chai", "postId": pid, "budget": 60000, "startAt": now - 1000, "endAt": now + 86_400_000}, headers=riya).json()
     client.post(f"/business/campaigns/{c['id']}/submit", headers=riya); client.post(f"/admin/campaigns/{c['id']}/review", json={"action": "approve"}, headers=admin)
     viewer = login(client, "u4@demo.vibeloop.app")
-    client.get("/ads/slot?place=feed", headers=viewer)
-    client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "impression"}, headers=viewer)
+    tok = client.get("/ads/slot?place=feed", headers=viewer).json()["ad"]["token"]
+    p = client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "impression", "token": tok}, headers=viewer).json()["cost"]
     b = bal(client, admin)
-    assert b["revenue_ads"] == -15 and b["advertiser_wallet"] == -100000 + 15
-    client.post(f"/admin/campaigns/{c['id']}/refund", json={"amount": 15, "reason": "invalid", "idempotencyKey": "jr-adrf-01"}, headers=admin)
+    assert p > 0 and b["revenue_ads"] == -p and b["advertiser_wallet"] == -100000 + p
+    client.post(f"/admin/campaigns/{c['id']}/refund", json={"amount": p, "reason": "invalid", "idempotencyKey": "jr-adrf-01"}, headers=admin)
     assert bal(client, admin).get("revenue_ads", 0) == 0 and tb(client, admin)["balanced"]
 
 
