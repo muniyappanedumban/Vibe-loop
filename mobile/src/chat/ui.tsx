@@ -90,7 +90,7 @@ export function CRow({ icon, title, sub, right, onPress, tint = CC.teal }: { ico
   const inner = (<>
     {icon ? <View style={[s.rowIcon, { backgroundColor: tint + '14', borderColor: tint + '2E' }]}><ChatIcon name={icon} size={19} color={tint} /></View> : null}
     <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 15, color: CC.ink }}>{title}</Text>{sub ? <Text style={[ct.small, { marginTop: 2 }]} numberOfLines={2}>{sub}</Text> : null}</View>
-    {right ?? (onPress ? <ChatIcon name="back" size={16} color={CC.inkSoft} /> : null)}
+    {right ?? (onPress ? <View style={{ transform: [{ scaleX: -1 }] }} accessibilityElementsHidden importantForAccessibility="no"><ChatIcon name="back" size={16} color={CC.inkSoft} /></View> : null)}
   </>);
   return onPress ? <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>{inner}</View></Pressable> : <View style={s.row}>{inner}</View>;
 }

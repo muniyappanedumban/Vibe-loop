@@ -166,6 +166,7 @@ def render_loop(stop: threading.Event, every_sec: float = 3.0):
     while not stop.wait(every_sec):
         try:
             run_pending()
+            from . import captions; captions.run_pending()  # #98 auto captions share the render worker
             ticks += 1
             if ticks % 100 == 0:
                 db = SessionLocal()

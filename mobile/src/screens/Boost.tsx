@@ -10,7 +10,7 @@ import { call, online } from '../lib/api';
 import { SandboxBadge } from './Business';
 
 const inr = (p?: number) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
-const day = (t?: number) => (t ? new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '—');
+const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
 
 /** The disclosure shown on every boosted Drop / Blink. */
 export const BoostedTag = ({ label }: { label?: string }) => <Tag label={(label || 'Boosted').toUpperCase()} color={C.lime} bg="#FDE7F1" />;
