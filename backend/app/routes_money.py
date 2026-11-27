@@ -17,6 +17,8 @@ from .providers.common import ProviderError
 
 log = logging.getLogger("vibeloop.money")
 router = APIRouter()
+from . import routes_txmon as _TX  # noqa: E402  ADMIN-3 transaction monitor
+router.include_router(_TX.router)
 from .perms import perm
 STAFF = perm("finance")
 FLAGS = ["money", "subscriptions", "store", "tips", "ads", "platformFees"]
