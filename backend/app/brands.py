@@ -1,6 +1,6 @@
 """Promotion Centre · Brand directory (owner spec §03, gap map #213). Unlimited brands; each promotion will carry a
 brand_id. Ownership: own (VibeLoop / Dendo brands) · partner · external (linked to an Adworks advertiser — reused, not
-duplicated). Assigned admins can manage that brand's promotions. Marketing perm; every change audited.
+duplicated). When a brand has assigned admins, only they (and the owner) create or change its promotions (promotions.py). Marketing perm; every change audited.
   GET  /admin/brands?q&status            list (+ per-brand promotion counts once promotions carry brand_id)
   POST /admin/brands                     create
   PUT  /admin/brands/{id}                edit
@@ -10,7 +10,7 @@ duplicated). Assigned admins can manage that brand's promotions. Marketing perm;
 import re
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import String, BigInteger, Boolean, Text, select, or_
+from sqlalchemy import String, BigInteger, Boolean, Text, select, or_, func
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
@@ -77,7 +77,13 @@ def create(x: BrandIn, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
 
 @router.put("/admin/brands/{bid}")
 def edit(bid: str, x: BrandIn, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
-    b = _get(db, bid); _apply(db, b, x); audit(db, a.handle, "brand.edit", f"{b.id} {b.name}"); db.commit(); return bj(b)
+    b = _get(db, bid)
+    if (b.ownership == "own") != (x.ownership == "own"):
+        # "From VibeLoop" vs "Partner"/"Sponsored" labels follow the brand's ownership, so it can't flip under running promotions
+        from .promotions import Promotion
+        n = db.scalar(select(func.count()).select_from(Promotion).where(Promotion.brand_id == b.id, Promotion.status.in_(("in_review", "approved", "live", "paused", "on_hold")))) or 0
+        if n: raise HTTPException(409, f"{n} promotion{'s' if n != 1 else ''} of this brand are running or in review — stop them before changing who owns the brand")
+    _apply(db, b, x); audit(db, a.handle, "brand.edit", f"{b.id} {b.name}"); db.commit(); return bj(b)
 
 @router.post("/admin/brands/{bid}/{action}")
 def archive(bid: str, action: str, a: M.User = Depends(MKT), db: Session = Depends(get_db)):

@@ -5,7 +5,7 @@ import { FeatureDetail, FeaturesIndex } from './pages/Features';
 import { Advertisers, Business, Creators } from './pages/Audience';
 import { About, Help, Safety } from './pages/Company';
 import Contact from './pages/Contact';
-import { Cookies, NotFound, Privacy, Terms } from './pages/Legal';
+import { Cookies, Delivery, NotFound, Privacy, Refunds, Terms } from './pages/Legal';
 import { Login, Signup } from './pages/Auth';
 import { ProductDetail, ProductsIndex } from './pages/Products';
 
@@ -28,6 +28,8 @@ export function AppRoutes() {
         <Route path="privacy" element={<Privacy />} />
         <Route path="terms" element={<Terms />} />
         <Route path="cookies" element={<Cookies />} />
+        <Route path="refund" element={<Refunds />} />
+        <Route path="shipping" element={<Delivery />} />
         <Route path="login" element={<Login />} />
         <Route path="signup" element={<Signup />} />
         <Route path="*" element={<NotFound />} />

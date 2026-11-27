@@ -27,7 +27,7 @@ def sink(db: Session) -> dict:
 def current_alerts(db: Session) -> list[dict]:
     from . import observability as O, routes_vitals as V, jobs
     rows = O._series(60)
-    try: vit = {"push": V._push(db), "backups": V._backups()}
+    try: vit = {"push": V._push(db), "backups": V._backups(), "media": V._disk()}
     except Exception: vit = None
     out = O.alerts(rows, vit)
     from . import breaches

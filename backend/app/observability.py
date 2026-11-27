@@ -185,6 +185,8 @@ def alerts(rows: list[dict], vit: dict | None = None) -> list[dict]:
         bk = vit.get("backups") or {}
         a("backup_age", bk.get("ok") is not False, "high", "Newest backup older than 26 h / missing",
           f"{bk.get('ageHours', '—')} h · {bk.get('newest') or bk.get('status') or ''}", "RUNBOOK §4 Backups")
+        st = (vit.get("media") or {}).get("storage") or {}
+        a("media_storage", st.get("healthy") is not False, "high", "Media storage (S3) not healthy", str(st.get("detail") or st.get("backend") or "local disk"), "docs/operations/MEDIA_STORAGE.md §6")
     return out
 
 

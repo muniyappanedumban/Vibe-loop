@@ -15,7 +15,7 @@ STAFF = perm("config")
 # name → (plain fields, secret fields, required for "configured")
 SPEC = {"razorpay": (["mode", "keyId"], ["keySecret", "webhookSecret"], ["keyId", "keySecret"]),
         "cashfree": (["mode", "appId"], ["secretKey", "webhookSecret"], ["appId", "secretKey"]),
-        "msg91": (["mode", "emailTemplateId", "emailSender", "smsTemplateId", "templateId", "sender", "enabled"], ["authKey"], ["authKey"]),  # #137: per-channel templates; "configured" = both (see public_view)
+        "msg91": (["mode", "emailTemplateId", "emailSender", "emailFromName", "smsTemplateId", "dltTemplateId", "templateId", "sender", "enabled"], ["authKey"], ["authKey"]),  # #137: per-channel templates; "configured" = both (see public_view)
         "maps": (["mode", "provider"], ["key"], ["key"]),
         "turn": (["urls", "username"], ["credential", "sharedSecret"], ["urls"]),  # + credential or sharedSecret (checked in get_config)
         "expo": ([], ["accessToken"], []),
@@ -28,7 +28,7 @@ SPEC = {"razorpay": (["mode", "keyId"], ["keySecret", "webhookSecret"], ["keyId"
         "smtp": (["host", "port", "username", "fromEmail", "fromName", "tls", "enabled"], ["password"], ["host", "fromEmail"]),
         "ai": (["provider", "model", "enabled"], ["apiKey"], ["apiKey"])}  # content-safety scanner webhook (see routes_trust.scan_media)  # Expo push works without a token; the access token is optional
 DEFAULTS = {"razorpay": {"mode": "test", "keyId": ""}, "cashfree": {"mode": "test", "appId": ""},
-            "msg91": {"mode": "test", "emailTemplateId": "", "emailSender": "", "smsTemplateId": "", "templateId": "", "sender": "", "enabled": False}, "maps": {"mode": "test", "provider": "google"},
+            "msg91": {"mode": "test", "emailTemplateId": "", "emailSender": "", "emailFromName": "VibeLoop", "smsTemplateId": "", "dltTemplateId": "", "templateId": "", "sender": "", "enabled": False}, "maps": {"mode": "test", "provider": "google"},
             "turn": {"urls": "", "username": ""}, "expo": {}, "scanner": {"url": "", "enabled": False},
             "razorpayx": {"mode": "test", "keyId": "", "accountNumber": ""}, "cashfreePayouts": {"mode": "test", "clientId": ""},
             "payu": {"mode": "test", "merchantKey": ""}, "jioTrueConnect": {"mode": "test", "entityId": "", "senderId": "", "templateId": "", "apiUrl": "", "enabled": False},
@@ -127,17 +127,17 @@ def test_expo(cfg: dict) -> dict:
     return {"ok": True, "message": f"Expo is reachable {tok} (HTTP {r.status_code}); the test token was rejected as expected — no notification was sent."}
 
 def test_smtp(cfg: dict) -> dict:
-    """Connect, STARTTLS (when tls) and log in — no email is sent."""
-    import smtplib, ssl
+    """Open the session exactly as a real OTP email does (providers.smtp.connect: implicit TLS on port 465, STARTTLS when
+    tls is on, then login) — no email is sent."""
+    import smtplib
+    from .providers import smtp
+    how = {"ssl": "implicit TLS", "starttls": "STARTTLS", "none": "no TLS"}[smtp.tls_mode(cfg)]
     try:
-        port = int(cfg.get("port") or 587)
-        with smtplib.SMTP(cfg["host"], port, timeout=10) as s:
-            s.ehlo()
-            if cfg.get("tls", True): s.starttls(context=ssl.create_default_context()); s.ehlo()
-            if cfg.get("username"): s.login(cfg["username"], cfg.get("password") or "")
-        return {"ok": True, "message": f"SMTP server accepted the connection{' and login' if cfg.get('username') else ''} — no email was sent"}
+        with smtp.connect(cfg, timeout=10): pass
+        return {"ok": True, "message": f"SMTP server accepted the connection{' and login' if cfg.get('username') else ''} over {how} — no email was sent"}
     except smtplib.SMTPAuthenticationError: return {"ok": False, "message": "SMTP server rejected the username/password"}
-    except (OSError, smtplib.SMTPException) as e: return {"ok": False, "message": f"SMTP connection failed ({type(e).__name__})"}
+    except smtplib.SMTPNotSupportedError: return {"ok": False, "message": "SMTP server doesn't offer STARTTLS on this port — use port 465 (implicit TLS) or 587"}
+    except (OSError, smtplib.SMTPException) as e: return {"ok": False, "message": f"SMTP connection failed over {how} ({type(e).__name__})"}
 
 def test_ai(cfg: dict) -> dict:
     """List models with the key (no tokens spent). Anthropic, OpenAI or Google Gemini."""

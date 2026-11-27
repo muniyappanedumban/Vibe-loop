@@ -21,3 +21,11 @@ Object.assign(ADDON_SCREENS, { AddPhone });
 // device sign-in (Security → Sign in another device; notices route to DeviceApprovals)
 import { DeviceCode, DeviceApprovals } from '../DeviceSignIn';
 Object.assign(ADDON_SCREENS, { DeviceCode, DeviceApprovals });
+
+// Stream preferences (feed/search/interests spec, app side)
+import { FeedPrefs } from '../FeedPrefs';
+Object.assign(ADDON_SCREENS, { FeedPrefs });
+
+// Hush group info (HGV2-08)
+import { GroupInfo } from '../../chat/screens/GroupInfo';
+Object.assign(ADDON_SCREENS, { GroupInfo });
