@@ -3,6 +3,12 @@ from app.db import SessionLocal
 from app import models as M
 from tests.conftest import login
 
+def _file(owner="usr_riya"):
+    from app.db import SessionLocal
+    from app import models as M
+    db = SessionLocal(); mid = M.nid("f").replace("_", ""); db.add(M.MediaFile(id=mid, owner_id=owner, mime="application/zip", size=10, kind="file")); db.commit(); db.close()
+    return f"/media/{mid}.zip"
+
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 def money_on(c, admin, **flags):
     body = {"money": True, "subscriptions": True, "store": True, "tips": True, "ads": True, "platformFees": True, **flags}
@@ -142,7 +148,7 @@ def test_store_product_permissions(client, riya, admin):
     money_on(client, admin)
     fan = login(client, "fan0@demo.vibeloop.app")
     assert client.post("/store/products", json={"title": "x", "price": 100}, headers=fan).status_code == 403
-    r = client.post("/store/products", json={"title": "Riya LUTs", "price": 19900}, headers=riya); assert r.status_code == 200
+    r = client.post("/store/products", json={"title": "Riya LUTs", "price": 19900, "mediaUrl": _file()}, headers=riya); assert r.status_code == 200, r.text
     pid = r.json()["id"]; assert r.json()["price"]["display"] == "₹199"
     assert client.patch(f"/store/products/{pid}", json={"price": 9900}, headers=u(client, "u4")).status_code == 403
     assert client.patch(f"/store/products/{pid}", json={"price": 9900}, headers=riya).json()["price"]["amount"] == 9900
@@ -163,5 +169,5 @@ def test_genz_names_in_config(client):
     c = client.get("/app-config").json()
     assert [i["label"] for i in c["nav"]["social"]] == ["Hub", "Drift", "Make", "Flicks", "Me"]
     assert [i["key"] for i in c["nav"]["chat"]] == ["Chats", "Friends", "Vibes", "Towns", "ChatMe"]
-    s = c["languages"]["strings"]; assert s["module.social"] == "Glow" and s["module.chat"] == "Hush" and s["name.store"] == "Stash"
+    s = c["languages"]["strings"]; assert s["module.social"] == "Glow" and s["module.chat"] == "Hush" and s["name.store"] == "Kiosk"
     assert client.get("/app-config?lang=hi").json()["languages"]["strings"]["module.social"] == "ग्लो"
