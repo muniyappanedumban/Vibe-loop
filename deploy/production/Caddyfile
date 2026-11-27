@@ -11,6 +11,10 @@
 	# User app (web build): https://ADMIN_HOST/app/
 	redir /app /app/
 	handle_path /app/* {
+		# signed-in area: never indexed; the HTML shell is never cached (hashed JS/CSS bundles still are)
+		header X-Robots-Tag "noindex, nofollow"
+		@shell path / /index.html
+		header @shell Cache-Control "no-store"
 		root * /srv/app
 		try_files {path} /index.html
 		file_server

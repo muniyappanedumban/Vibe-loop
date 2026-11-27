@@ -4,6 +4,7 @@ import { KycDesk } from './pages/KycDesk';
 import { Approvals } from './pages/Approvals';
 import { TxMonitor } from './pages/TxMonitor';
 import { Retention } from './pages/Retention';
+import { StepUpSheet } from './StepUp';
 import { PromotionCentre } from './pages/PromotionCentre';
 import { MediaPresets } from './pages/MediaPresets';
 import { Campaigns } from './pages/Campaigns';
@@ -2475,7 +2476,7 @@ function useAuth() {
 }
 export default function App() {
   const tok = useAuth();
-  return tok ? <Console /> : <Login />;
+  return tok ? <><Console /><StepUpSheet /></> : <Login />;
 }
 function Console() {
   const [s, dispatch] = useReducer(reducer, initialState);
