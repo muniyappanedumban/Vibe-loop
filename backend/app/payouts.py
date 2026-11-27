@@ -199,7 +199,7 @@ async def wh_razorpayx(req: Request, x_razorpay_signature: str | None = Header(d
     if not razorpayx.verify_webhook((get_config(db, "razorpayx") or {}).get("webhookSecret") or "", body, x_razorpay_signature): raise HTTPException(401, "Invalid signature")
     try: ev = json.loads(body)
     except ValueError: raise HTTPException(400, "Bad JSON")  # noqa: B904
-    if not _first(db, "razorpayx", (x_razorpay_event_id or "")[:100] or "sha256:" + hashlib.sha256(body).hexdigest()): return {"ok": True, "duplicate": True}
+    if not _first(db, "razorpayx", "sha256:" + hashlib.sha256(body).hexdigest()): return {"ok": True, "duplicate": True}
     e = razorpayx.payout_event(ev)
     p = settle(db, e["payoutId"], e["status"], e["ref"], "webhook:razorpayx", e["reason"]) if e else None
     db.commit(); return {"ok": True, "payout": p.id if p else None, "status": p.status if p else None}

@@ -9,6 +9,8 @@ from .security import require, audit
 from . import config_resolver as R
 
 router = APIRouter()
+from . import media_presets as _MP  # noqa: E402
+router.include_router(_MP.router)
 from .perms import perm
 STAFF = perm("config")
 def optional_user(db: Session, authorization: str) -> M.User | None:
@@ -28,6 +30,8 @@ def app_config(country: str | None = None, lang: str | None = None, authorizatio
     hdr = x_country if x_country and len(x_country) == 2 and x_country.isalpha() else None
     c = country or ((u.profile or {}).get("country") if u else None) or hdr
     cfg = R.resolve(db, u, country=c, lang=lang)
+    from . import media_presets as MP  # ADMIN-5: per-zone, teen-aware presets
+    cfg = {**cfg, "media": {**(cfg.get("media") or {}), "presets": MP.for_client(db, (cfg.get("resolvedFor") or {}).get("zone"), bool(u and (u.profile or {}).get("teen")))}}
     body = json.dumps(cfg, separators=(",", ":"), ensure_ascii=False).encode()
     etag = '"' + hashlib.sha256(body).hexdigest()[:20] + '"'
     hdr = {"ETag": etag, "Cache-Control": "private, no-cache", "Vary": "Authorization, X-Country"}

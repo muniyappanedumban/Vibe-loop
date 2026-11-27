@@ -82,7 +82,7 @@ def expire_old(db: Session):
 
 def decide(db: Session, rid: str, approver: M.User, approve: bool, note: str) -> ApprovalRequest:
     expire_old(db)
-    r = db.get(ApprovalRequest, rid)
+    r = db.get(ApprovalRequest, rid, with_for_update=True, populate_existing=True)  # two approvers at once can't both execute
     if not r: raise HTTPException(404, "Request not found")
     if r.status != "pending": raise HTTPException(409, f"Request is {r.status}")
     if r.requested_by == approver.id: raise HTTPException(403, "You can't approve or reject your own request — another finance staff member must")

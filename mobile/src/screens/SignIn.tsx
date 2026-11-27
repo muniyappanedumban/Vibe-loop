@@ -111,6 +111,7 @@ export default function SignIn({ navigation, route }: any) {
             <Pressable disabled={wait > 0} onPress={send}><Text style={{ color: wait ? C.inkSoft : C.violet, fontWeight: '700' }}>{wait ? `Resend in ${wait}s` : 'Resend code'}</Text></Pressable>
           </View>
           <Text style={[T.small, { marginTop: 10 }]}>Codes expire in 5 minutes and lock after 5 wrong tries.</Text>
+          <Pressable onPress={() => navigation.navigate('AccountRecovery')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: C.violet, fontWeight: '700' }}>Lost access to your email?</Text></Pressable>
         </>)}
         <Pressable onPress={() => setShowUrl(!showUrl)} style={{ marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="globe" size={16} color={C.inkSoft} /><Text style={T.small}>Server: {url}</Text></Pressable>
         {showUrl ? (

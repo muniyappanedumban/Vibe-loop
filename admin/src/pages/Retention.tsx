@@ -1,0 +1,41 @@
+/* ADMIN-9 Data retention + staff DSAR export (privacy perm; every action audited server-side).
+   GET/PUT /admin/retention/policy, POST /admin/retention/run, GET /admin/privacy/users/{uid}/export */
+import { useState } from 'react';
+import { KIT } from '../App';
+import { api, useApi } from '../api';
+
+type Policy = { readNoticesDays: number; searchHistoryDays: number };
+const LABEL: Record<keyof Policy, string> = { readNoticesDays: 'Read notifications', searchHistoryDays: 'Search history' };
+
+export function Retention() {
+  const { Card } = KIT;
+  const pol = useApi<Policy>('/admin/retention/policy');
+  const [edit, setEdit] = useState<Partial<Policy>>({}); const [msg, setMsg] = useState<string | null>(null); const [uid, setUid] = useState('');
+  const run = async (dry: boolean) => {
+    if (!dry && !confirm('Delete everything past its retention window now?')) return;
+    try { const r = await api<{ wouldDelete?: Record<string, number>; deleted?: Record<string, number> }>(`/admin/retention/run?dryRun=${dry}`, { method: 'POST' });
+      setMsg(`${dry ? 'Would delete' : 'Deleted'}: ${JSON.stringify(r.wouldDelete ?? r.deleted)}`); } catch (e) { setMsg((e as Error).message); }
+  };
+  const save = async () => { try { await api('/admin/retention/policy', { method: 'PUT', body: edit }); setEdit({}); pol.reload(); setMsg('Saved'); } catch (e) { setMsg((e as Error).message); } };
+  const exportUser = async () => {
+    try { const d = await api(`/admin/privacy/users/${encodeURIComponent(uid.trim())}/export`);
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })); a.download = `export-${uid.trim()}.json`; a.click();
+      setMsg('Export downloaded (audited)'); } catch (e) { setMsg((e as Error).message); }
+  };
+  return (
+    <div className="grid">
+      <Card title="Retention windows">
+        <p className="muted small">Days to keep each kind of data (0 = keep forever, otherwise at least 30). Posts, chats and money records are never purged here.</p>
+        {msg ? <p className="small">{msg}</p> : null}
+        {!pol.data ? <p className="muted">{pol.error ?? 'Loading…'}</p> : (
+          <table><tbody>{(Object.keys(LABEL) as (keyof Policy)[]).map(k => (
+            <tr key={k}><td>{LABEL[k]}</td><td><input type="number" min={0} max={3650} value={edit[k] ?? pol.data![k]} onChange={e => setEdit({ ...edit, [k]: Number(e.target.value) })} /></td></tr>))}</tbody></table>)}
+        <div className="row mt"><button className="btn sm prism" disabled={!Object.keys(edit).length} onClick={save}>Save</button>
+          <button className="btn sm ghost" onClick={() => run(true)}>Dry run</button><button className="btn sm ghost" onClick={() => run(false)}>Purge now</button></div>
+      </Card>
+      <Card title="Export a user's data (DSAR)">
+        <div className="row"><input placeholder="User id" value={uid} onChange={e => setUid(e.target.value)} /><button className="btn sm prism" disabled={!uid.trim()} onClick={exportUser}>Download JSON</button></div>
+      </Card>
+    </div>
+  );
+}

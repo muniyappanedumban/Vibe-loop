@@ -17,6 +17,8 @@ from .providers.common import ProviderError
 
 log = logging.getLogger("vibeloop.money")
 router = APIRouter()
+from . import routes_txmon as _TX  # noqa: E402  ADMIN-3 transaction monitor
+router.include_router(_TX.router)
 from .perms import perm
 STAFF = perm("finance")
 FLAGS = ["money", "subscriptions", "store", "tips", "ads", "platformFees"]
@@ -175,7 +177,7 @@ async def wh_razorpay(req: Request, x_razorpay_signature: str | None = Header(de
         log.warning("razorpay webhook rejected: bad signature"); raise HTTPException(401, "Invalid signature")
     try: ev = json.loads(body)
     except ValueError: raise HTTPException(400, "Bad JSON")
-    eid = (x_razorpay_event_id or "")[:100] or "sha256:" + hashlib.sha256(body).hexdigest()
+    eid = "sha256:" + hashlib.sha256(body).hexdigest()  # the event-id header isn't signed; the body (with its event id + created_at) is
     if not first_time(db, "razorpay", eid): return {"ok": True, "duplicate": True}
     if (rev := razorpay.refund_event(ev)):
         from .routes_recon import on_refund_event
