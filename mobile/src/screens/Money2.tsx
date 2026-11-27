@@ -42,18 +42,18 @@ function PayMethods() {
 export function Stash({ navigation }: any) {
   const on = useMoney('store'); const tr = useT(); const [items, setItems] = useState<Product[]>([]); const [err, setErr] = useState<string | null>(null); const [loading, setLoading] = useState(true); const [prov, setProv] = useState('razorpay'); const { toast, show } = useToast();
   const [title, setTitle] = useState(''); const [price, setPrice] = useState(''); const [desc, setDesc] = useState(''); const [adding, setAdding] = useState(false);
-  const load = () => { if (!online()) { setErr('Sign in to see the Stash.'); setLoading(false); return; } setErr(null); setLoading(true); call<Product[]>('GET', '/store').then(setItems).catch(e => setErr(e.message)).finally(() => setLoading(false)); };
+  const load = () => { if (!online()) { setErr('Sign in to see the Kiosk.'); setLoading(false); return; } setErr(null); setLoading(true); call<Product[]>('GET', '/store').then(setItems).catch(e => setErr(e.message)).finally(() => setLoading(false)); };
   useEffect(() => { if (on) load(); }, [on]);
-  if (!on) return <Off what={tr('name.store', 'Stash')} />;
+  if (!on) return <Off what={tr('name.store', 'Kiosk')} />;
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={tr('name.store', 'Stash')} sub="Creator drops: presets, zines, guides" right={<Pressable onPress={() => setAdding(!adding)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{adding ? 'Close' : '+ Sell'}</Text></Pressable>} />
+      <Header title={tr('name.store', 'Kiosk')} sub="Creator drops: presets, zines, guides" right={<Pressable onPress={() => setAdding(!adding)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{adding ? 'Close' : '+ Sell'}</Text></Pressable>} />
       {adding ? (
         <Card style={{ marginBottom: 12 }}>
           <Field label="Product name" value={title} onChangeText={setTitle} placeholder="Chai-core preset pack" />
           <Field label="Price in ₹" value={price} onChangeText={t => setPrice(t.replace(/[^\d]/g, ''))} keyboardType="numeric" placeholder="149" />
           <Field label="What's inside" value={desc} onChangeText={setDesc} multiline />
-          <Btn title="List it" icon="shop" onPress={() => call('POST', '/store/products', { title, desc, price: Number(price) * 100, currency: 'INR', kind: 'digital' }).then(() => { show('Listed in your Stash'); setAdding(false); setTitle(''); setPrice(''); setDesc(''); load(); }).catch(e => show(e.message, 'err'))} />
+          <Btn title="List it" icon="shop" onPress={() => call('POST', '/store/products', { title, desc, price: Number(price) * 100, currency: 'INR', kind: 'digital' }).then(() => { show('Listed in your Kiosk'); setAdding(false); setTitle(''); setPrice(''); setDesc(''); load(); }).catch(e => show(e.message, 'err'))} />
           <Text style={[T.small, { marginTop: 6 }]}>Platform fee is shown to buyers before they pay.</Text>
         </Card>) : null}
       <Text style={T.tiny}>PAY WITH</Text><Provider v={prov} set={setProv} /><PayMethods />
@@ -72,7 +72,7 @@ export function Stash({ navigation }: any) {
             </View>
           </Card>); })}
       </View>
-      {!items.length && !err && !loading ? <Text style={T.small}>Nothing in the Stash yet.</Text> : null}
+      {!items.length && !err && !loading ? <Text style={T.small}>Nothing in the Kiosk yet.</Text> : null}
     </Screen>{toast}</View>
   );
 }
@@ -130,10 +130,10 @@ export function CashFlow({ navigation }: any) {
       <Header title="Cash Flow" sub="Your real income from paid orders only" />
       {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {[['Props', inc.tips], ['Stash', inc.store], ['Passes', inc.subs], ['Fees', inc.fees], ['Net', inc.net]].map(([l, v]) => <Card key={l as string} style={{ width: '48%' }}><Text style={T.small}>{l as string}</Text><Text style={T.h1}>₹{(((v as number) ?? 0) / 100).toFixed(0)}</Text></Card>)}
+        {[['Props', inc.tips], ['Kiosk', inc.store], ['Passes', inc.subs], ['Fees', inc.fees], ['Net', inc.net]].map(([l, v]) => <Card key={l as string} style={{ width: '48%' }}><Text style={T.small}>{l as string}</Text><Text style={T.h1}>₹{(((v as number) ?? 0) / 100).toFixed(0)}</Text></Card>)}
       </View>
       <Card style={{ marginTop: 12 }}>
-        {f.store ? <Row icon="shop" title={tr('name.store', 'Stash')} sub="Sell presets, zines, guides" onPress={() => navigation.navigate('Stash')} /> : null}
+        {f.store ? <Row icon="shop" title={tr('name.store', 'Kiosk')} sub="Sell presets, zines, guides" onPress={() => navigation.navigate('Stash')} /> : null}
         {f.subscriptions ? <Row icon="star" title={tr('name.subscription', 'Backstage Pass')} sub="Plans & your subscription" onPress={() => navigation.navigate('BackstagePass')} /> : null}
         {f.tips ? <Row icon="heart" title={tr('name.tip', 'Props')} sub="Tips you've sent & received" onPress={() => navigation.navigate('Props')} /> : null}
       </Card>

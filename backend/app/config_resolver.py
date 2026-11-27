@@ -9,7 +9,7 @@ from . import models as M
 EN_STRINGS = {"module.social": "Glow", "module.chat": "Hush", "module.Social": "Glow", "module.Chat": "Hush",
               "nav.Home": "Hub", "nav.Explore": "Drift", "nav.Create": "Make", "nav.Motion": "Flicks", "nav.Profile": "Me",
               "nav.Chats": "Hush", "nav.Friends": "Squad", "nav.Vibes": "Moods", "nav.Towns": "Hoods", "nav.ChatMe": "Me",
-              "name.story": "Blinks", "name.post": "Drops", "name.store": "Stash", "name.subscription": "Backstage Pass", "name.tip": "Props",
+              "name.story": "Blinks", "name.post": "Drops", "name.store": "Kiosk", "name.subscription": "Backstage Pass", "name.tip": "Props",
               "name.payout": "Cashout", "name.ads": "Boosts"}
 # Screens that are still demos (no real backend yet): hidden for users until switched on in admin (Screen Switches).
 DEMO_ONLY_SCREENS = ["Editor", "Copilot", "Live"]

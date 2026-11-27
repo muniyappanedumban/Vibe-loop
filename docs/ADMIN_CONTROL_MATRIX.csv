@@ -105,6 +105,7 @@ config,features.groupCalls,features,both,true,"base,country,zone,tier,language",
 config,features.onboardingV2,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
 config,features.rtlLayout,features,both,false,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
 config,features.autoCaptions,features,both,false,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.qrTokens,features,both,false,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
 config,limits.maxAccounts,limits,both,5,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
 config,limits.maxGroupSize,limits,both,50,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
 config,limits.statusHours,limits,both,24,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
@@ -634,6 +635,7 @@ admin_page,e2ee,page,,E2EE & Keys,,RBAC (perms.py),E2EE & Keys,writes audited
 admin_page,finance,page,,Finance Centre,,RBAC (perms.py),Finance Centre,writes audited
 admin_page,sparkboost,page,,Spark Boost,,RBAC (perms.py),Spark Boost,writes audited
 admin_page,adsdesk,page,,Ads Desk,,RBAC (perms.py),Ads Desk,writes audited
+admin_page,promocentre,page,,Promotion Centre,,RBAC (perms.py),Promotion Centre,writes audited
 admin_page,approvals,page,,Approvals,,RBAC (perms.py),Approvals,writes audited
 admin_page,txmon,page,,Tx Monitor,,RBAC (perms.py),Tx Monitor,writes audited
 admin_page,kyc,page,,KYC Desk,,RBAC (perms.py),KYC Desk,writes audited
@@ -648,6 +650,7 @@ admin_page,countries,page,,Country pricing,,RBAC (perms.py),Country pricing,writ
 admin_page,boosts,page,,Boosts,,RBAC (perms.py),Boosts,writes audited
 admin_page,stash,page,,Stash,,RBAC (perms.py),Stash,writes audited
 admin_page,plugs,page,,Plugs,,RBAC (perms.py),Plugs,writes audited
+admin_page,allkeys,page,,All Keys,,RBAC (perms.py),All Keys,writes audited
 admin_page,promos,page,,Promos,,RBAC (perms.py),Promos,writes audited
 admin_page,uploads,page,,Uploads,,RBAC (perms.py),Uploads,writes audited
 admin_page,pages,page,,Page Studio,,RBAC (perms.py),Page Studio,writes audited

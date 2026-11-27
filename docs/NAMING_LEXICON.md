@@ -177,3 +177,47 @@ Borrowed platform words replaced in copy: Snaps → Zaps, Snap → Zap, Highligh
 | Wish Shelf | **Wishshelf** |
 | Workout Pair | **Fitpair** |
 | Your devices | **Devices** |
+
+## Naming pass for the enterprise and V2 specs (vibeloop2, 27 Nov 2026; V2 decision 15)
+
+Rule: one name per thing. A shipped Lexicon name stays; a spec name is used only for something new. Code keeps neutral module names.
+Spec "Vibe X" names describe areas; they are not shown as extra names next to the existing one.
+
+| Spec name | What it is | Final name (shown to people) | Why |
+|---|---|---|---|
+| Vibe Command | Admin panel | **Mission Control** | Exists |
+| Vibe Engine | Server-driven config / screens | **Blueprint** (admin section) | New area; "Engine" says nothing |
+| Vibe Studio | Theme / design control | **Theme Studio** (admin) | Exists; "Studio" is also the app's creator Studio, so the admin keeps its full name |
+| Vibe Path | Navigation control | **Nav Builder** (admin) | Exists |
+| Vibe Care | Help & support | **Helpdesk** | Exists in Lexicon |
+| Vibe Desk | Support tickets | **Voiceup** (Speak Up) | Exists |
+| Vibe Guide | FAQ / help articles | **Helpdesk** articles | Same place as Vibe Care |
+| Vibe Saathi | AI help assistant | **Saathi** | New; single word, not a platform name |
+| Vibe Connect | Provider keys / API management | **Plugs** (+ All Keys page) | Exists |
+| Vibe Region | Location / zones | **Zones** (admin) | Exists as config zone layers + Geo India |
+| Vibe Reach | Ads + brand promotion | **Adforge** (business) / **Promotion Centre** (admin) | Exist |
+| Vibe Pulse Center | Ops + analytics dashboard | **Vitals** (admin) | Exists; "Pulse" is already Pulseboard and the Pulse Score |
+| Vibe Work | Jobs / business services | **Workbay** | New |
+| Glow Feed / Pulse / Moments / Live / Explore | Feed, short video, stories, live, explore | **Stream / Flicks / Blinks / Livelane / Roam** | Exist |
+| Glow Creator Studio | Creator tools | **Makerspace** | Exists |
+| Hush Status | Status | **Moods** | Exists |
+| Hush Circle / Glow Communities | Groups and communities | **Groups** (Hush chats) / **Hoods** (communities) | Exist; one group model links them (#266) |
+| Hush Vault | Locked chats, app lock | **Vault** | Exists |
+| Vibe Pocket | Saved content | **Stash** | Kept (more people see it) |
+| — | Creator store (was also "Stash") | **Kiosk** | Clash resolved 27 Nov (vibeloop1, delegated by owner) |
+| Vibe Draft | Drafts | **Draftbox** | Exists |
+| Vibe Flip / Vibe Switch | Hush ↔ Glow switch / account mode | **Flip** / **Account mode** | Flip is new; account mode ships in #263 |
+| Vibe Quiet / Focus / Lite / Access / Safe / Shield | Quiet hours, focus, data saver, accessibility, safety, privacy check | **Quiet**, **Focus**, **Lite**, **Access**, **Safe Lane**, **Glassview** check | Wellbeing / data saver / privacy dashboard exist; single words |
+| QR Group Factory | Group QR codes | **Gatecode** | V2 decision 15 |
+| OneForm Relay | Reusable lead form | **Formline** | V2 |
+| ZoneLock | Location lock for promotions | **ZoneLock** (keep) | Already in code (#219) |
+| ThreeView Vault | View once / three times / timed | **Peekvault** | V2 |
+| Finish & Close | Temporary group end | **Wrapup** | V2 |
+| Permission Spotlight | Per-room permission view | **Permscope** | V2 |
+| Campaign Resume | Restart a campaign | **Relaunch** | V2 |
+| Work Switch | Personal / work context | **Workside** | V2 |
+| Transfer Passport | Big file transfer | **Carrypass** | V2 |
+| Consent Receipt | Proof of consent | **Consentslip** | V2 |
+
+Decided: saved content keeps "Stash"; the creator store is "Kiosk" (lexicon key name.store).
+All new names were checked for clashes with app, admin, backend and docs text on 27 Nov.
