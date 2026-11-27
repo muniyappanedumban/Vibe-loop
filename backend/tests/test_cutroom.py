@@ -34,3 +34,19 @@ def test_only_own_videos(client, riya, admin):
     from tests.test_v6 import upload_png
     img = upload_png(client, riya)
     assert client.post("/cutroom/jobs", headers=riya, json={"clips": [{"mediaUrl": img}, {"mediaUrl": img}]}).status_code == 400
+
+
+@pytest.mark.skipif(not FF, reason="ffmpeg not installed")
+def test_join_with_music(client, riya, admin):
+    import tempfile
+    set_features(client, admin, videoRender=True)
+    fd, p = tempfile.mkstemp(suffix=".m4a"); os.close(fd)
+    subprocess.run([FF, "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=660:duration=5", "-c:a", "aac", p], check=True)
+    mus = upload(client, riya, "song.m4a", open(p, "rb").read()); os.remove(p)
+    a = upload(client, riya, "a.mp4", clip(2, True), durationSec=2); b = upload(client, riya, "b.mp4", clip(2, False), durationSec=2)
+    j = client.post("/cutroom/jobs", headers=riya, json={"clips": [{"mediaUrl": a["url"]}, {"mediaUrl": b["url"]}], "audio": {"mediaUrl": mus["url"], "volume": 0.6}}).json()
+    for _ in range(120):
+        s = client.get(f"/cutroom/jobs/{j['id']}", headers=riya).json()
+        if s["status"] in ("done", "failed", "skipped"): break
+        time.sleep(0.5)
+    assert s["status"] == "done", s

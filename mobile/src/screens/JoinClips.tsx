@@ -12,6 +12,8 @@ type Clip = { uri: string; mime: string; name: string; dur: number; start: strin
 
 export function JoinClips({ navigation }: any) {
   const { toast, show } = useToast(); const [clips, setClips] = useState<Clip[]>([]); const [speed, setSpeed] = useState(1); const [phase, setPhase] = useState<'pick' | 'working' | 'done'>('pick');
+  const [vo, setVo] = useState<{ uri: string; url?: string } | null>(null); const [keepOrig, setKeepOrig] = useState(true);
+  const { useVoiceRecorder } = require('../chat/VoiceNote'); const rec = useVoiceRecorder((f: { uri: string }) => setVo({ uri: f.uri }), (m: string) => show(m, 'err'));
   const [out, setOut] = useState<{ mediaUrl: string; durationSec?: number } | null>(null); const [caption, setCaption] = useState(''); const [note, setNote] = useState('');
   const add = async () => {
     const xs = await pickMany('gallery', { allow: 'videos', max: 10 - clips.length });
@@ -24,8 +26,11 @@ export function JoinClips({ navigation }: any) {
     try {
       const ups: Clip[] = [];
       for (const c of clips) ups.push(c.url ? c : { ...c, url: (await uploadMedia(c.uri, c.mime, c.name)).url });
-      setClips(ups); setNote('Joining on the server…');
-      const j = await call<any>('POST', '/cutroom/jobs', { speed, clips: ups.map(c => ({ mediaUrl: c.url, start: Number(c.start) || 0, ...(Number(c.end) > 0 ? { end: Number(c.end) } : {}) })) });
+      setClips(ups);
+      let audio: any = undefined;
+      if (vo) { const url = vo.url ?? (await uploadMedia(vo.uri, 'audio/mp4', 'voiceover.m4a')).url; setVo({ ...vo, url }); audio = { mediaUrl: url, volume: 1, keepOriginal: keepOrig }; }
+      setNote('Joining on the server…');
+      const j = await call<any>('POST', '/cutroom/jobs', { speed, ...(audio ? { audio } : {}), clips: ups.map(c => ({ mediaUrl: c.url, start: Number(c.start) || 0, ...(Number(c.end) > 0 ? { end: Number(c.end) } : {}) })) });
       for (let i = 0; i < 240; i++) {
         await new Promise(r => setTimeout(r, 1500));
         const s = await call<any>('GET', `/cutroom/jobs/${j.id}`);
@@ -56,6 +61,15 @@ export function JoinClips({ navigation }: any) {
         </Card>)}
         {clips.length < 10 ? <Btn kind="ghost" icon="plus" title={clips.length ? 'Add more clips' : 'Pick video clips'} onPress={add} disabled={phase === 'working'} /> : null}
         <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.md }}>{[0.5, 1, 1.5, 2].map(v => <Chip key={v} label={`${v}×`} active={speed === v} onPress={() => setSpeed(v)} />)}</View>
+        <Card style={{ marginBottom: S.md }}>
+          <Text style={T.h3}>Voice-over (optional)</Text>
+          <Text style={[T.small, { marginBottom: 6 }]}>{vo ? 'Recorded — it plays over the joined video.' : 'Record your voice to lay over the video.'}</Text>
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            <Btn small kind="ghost" icon="music" title={rec.on ? 'Stop recording' : vo ? 'Record again' : 'Record voice-over'} onPress={() => (rec.on ? rec.stop(true) : rec.start())} />
+            {vo ? <Chip label={keepOrig ? 'Keep clip sound' : 'Voice only'} active={keepOrig} onPress={() => setKeepOrig(!keepOrig)} /> : null}
+            {vo ? <Btn small kind="ghost" title="Remove" onPress={() => setVo(null)} /> : null}
+          </View>
+        </Card>
         <Btn title={phase === 'working' ? note : `Join ${clips.length} clips`} icon="film" disabled={phase === 'working' || clips.length < 2} onPress={join} />
         <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>Up to 10 clips and 3 minutes in total. Clips are fitted to a 9:16 frame; clips without sound get silence.</Text>
       </>}

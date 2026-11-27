@@ -28,8 +28,12 @@ MAX_TOTAL_SEC = 180
 class ClipIn(BaseModel):
     mediaUrl: str = Field(pattern=r"^/media/[\w.-]+$"); start: float = Field(default=0, ge=0, le=600); end: float | None = Field(default=None, ge=0.1, le=600)
 
+class AudioIn(BaseModel):
+    """Music or a recorded voice-over laid over the joined video (your own audio upload). keepOriginal mixes it with the clips' sound."""
+    mediaUrl: str = Field(pattern=r"^/media/[\w.-]+$"); volume: float = Field(default=0.8, ge=0.05, le=1.5); keepOriginal: bool = True
+
 class JobIn(BaseModel):
-    clips: list[ClipIn] = Field(min_length=2, max_length=10); speed: float = Field(default=1.0, ge=0.5, le=2.0)
+    clips: list[ClipIn] = Field(min_length=2, max_length=10); speed: float = Field(default=1.0, ge=0.5, le=2.0); audio: AudioIn | None = None
 
 
 def _job(db: Session, jid: str) -> M.KV | None: return db.get(M.KV, (NS, jid))
@@ -48,9 +52,12 @@ def create(b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(ge
         end = min(c.end if c.end is not None else dur or 600, dur or 600)
         if end <= c.start: raise HTTPException(400, "Each clip's end must be after its start")
         total += (end - c.start) / b.speed
+    if b.audio:
+        af = db.get(M.MediaFile, b.audio.mediaUrl.split("/")[-1].split(".")[0])
+        if not af or af.owner_id != u.id or not ((af.mime or "").startswith("audio/") or af.kind == "audio"): raise HTTPException(400, "Use your own uploaded audio for music or voice-over")
     if total > MAX_TOTAL_SEC: raise HTTPException(400, f"Joined video would be {round(total)} s — keep it under {MAX_TOTAL_SEC} s")
     jid = M.nid("cut")
-    db.add(M.KV(ns=NS, key=jid, value={"owner": u.id, "status": "queued", "clips": [c.model_dump() for c in b.clips], "speed": b.speed, "at": M.now_ms()}))
+    db.add(M.KV(ns=NS, key=jid, value={"owner": u.id, "status": "queued", "clips": [c.model_dump() for c in b.clips], "speed": b.speed, "audio": b.audio.model_dump() if b.audio else None, "at": M.now_ms()}))
     db.commit()
     threading.Thread(target=_run, args=(jid,), daemon=True).start()
     return {"id": jid, "status": "queued"}
@@ -73,11 +80,12 @@ def _set(jid: str, **kv):
     finally: db.close()
 
 
-def build_cmd(inputs: list[tuple[str, float, float | None, bool]], out: str, speed: float) -> list[str]:
+def build_cmd(inputs: list[tuple[str, float, float | None, bool]], out: str, speed: float, audio: tuple[str, float, bool] | None = None) -> list[str]:
     """inputs: (path, start, end, has_audio). One filter graph: trim each clip, normalise video + audio, concat, speed."""
     from .render import FFMPEG, atempo
     cmd = [FFMPEG, "-y", "-hide_banner", "-loglevel", "error"]
     for p, _, _, _ in inputs: cmd += ["-i", p]
+    if audio: cmd += ["-i", audio[0]]
     parts, labels = [], []
     for i, (_, s, e, aud) in enumerate(inputs):
         trim = f"trim=start={s}" + (f":end={e}" if e else "")
@@ -91,6 +99,10 @@ def build_cmd(inputs: list[tuple[str, float, float | None, bool]], out: str, spe
     parts.append(f"{''.join(labels)}concat=n={len(inputs)}:v=1:a=1{vout}{aout}")
     if speed != 1.0:
         parts.append(f"{vout}setpts=PTS/{speed}[vs]"); parts.append(f"{aout}{atempo(speed)}[as]"); vout, aout = "[vs]", "[as]"
+    if audio:  # music / voice-over: volume-adjusted, mixed with (or replacing) the clips' sound, cut to the video length
+        k = len(inputs); parts.append(f"[{k}:a]volume={audio[1]},aresample=44100,aformat=channel_layouts=stereo[mu]")
+        if audio[2]: parts.append(f"{aout}[mu]amix=inputs=2:duration=first:dropout_transition=0[mx]"); aout = "[mx]"
+        else: aout = "[mu]"
     cmd += ["-filter_complex", ";".join(parts), "-map", vout, "-map", aout, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
             "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-shortest", out]
     return cmd
@@ -114,7 +126,12 @@ def _run(jid: str):
                 if not p: raise RuntimeError("A clip's file is missing")
                 paths.append(p); ins.append((p, float(c.get("start") or 0), c.get("end"), render.has_audio(p)))
             fd, tmp = tempfile.mkstemp(suffix=".mp4"); os.close(fd)
-            render.run(build_cmd(ins, tmp, float(v.get("speed") or 1.0)))
+            au = None
+            if v.get("audio"):
+                ap = render.path_of(v["audio"]["mediaUrl"])
+                if not ap: raise RuntimeError("The music file is missing")
+                paths.append(ap); au = (ap, float(v["audio"].get("volume") or 0.8), bool(v["audio"].get("keepOriginal", True)))
+            render.run(build_cmd(ins, tmp, float(v.get("speed") or 1.0), au))
             db = SessionLocal()
             try:
                 mf, url = render._new_media(db, v["owner"], tmp, "video", "video/mp4", "mp4", None); tmp = None
