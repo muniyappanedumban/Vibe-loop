@@ -1,0 +1,94 @@
+"""ADMIN-8 grievance/support desk extras on top of Speak Up (support perm, audited; no new tables).
+  POST /admin/speakup/{tid}/assign     {handle|null}  assign to a staff member (kept in the ticket history)
+  GET  /admin/speakup/queue            open tickets with assignee + SLA, ?mine=true, ?overdue=true
+  GET  /admin/speakup/report?month=    IT Rules 2021 Rule 4(1)(d)-style monthly report (JSON, or format=csv; audited)
+  GET/PUT /admin/speakup/canned        canned replies [{id, title, text}] (max 50)"""
+import csv, io
+import datetime as dt
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .security import audit
+from .perms import perm, STAFF_ROLES
+
+router = APIRouter()
+SUP = perm("support")
+
+
+def assignee(t: M.Ticket) -> str | None:
+    return next((x["assign"] for x in reversed(t.history or []) if "assign" in x), None)
+
+class AssignIn(BaseModel): handle: str | None = Field(default=None, max_length=120)
+
+@router.post("/admin/speakup/{tid}/assign")
+def assign(tid: str, b: AssignIn, a: M.User = Depends(SUP), db: Session = Depends(get_db)):
+    t = db.get(M.Ticket, tid, with_for_update=True)
+    if not t: raise HTTPException(404, "Ticket not found")
+    h = None
+    if b.handle:
+        h = b.handle if b.handle.startswith("@") else "@" + b.handle
+        u = db.scalar(select(M.User).where(M.User.handle == h))
+        if not u or (u.role not in STAFF_ROLES and u.role != "owner"): raise HTTPException(400, "Assign to a staff member")
+    t.history = [*(t.history or []), {"at": M.now_ms(), "assignedBy": a.handle, "assign": h}]; t.updated_at = M.now_ms()  # no "by": assigning is not an acknowledgement
+    audit(db, a.handle, "speakup.assign", f"{t.code} → {h or 'nobody'}"); db.commit()
+    return {"id": t.id, "code": t.code, "assignee": h}
+
+@router.get("/admin/speakup/queue")
+def queue(mine: bool = False, overdue: bool = False, limit: int = Query(200, ge=1, le=1000), a: M.User = Depends(SUP), db: Session = Depends(get_db)):
+    from .routes_speakup import sla, DONE, PRIORITY_RANK
+    out = []
+    for t in db.scalars(select(M.Ticket).where(M.Ticket.status.not_in(DONE)).order_by(M.Ticket.at).limit(5000)):
+        s = sla(t); who = assignee(t)
+        if mine and who != a.handle: continue
+        if overdue and not (s["ackOverdue"] or s["resolveOverdue"]): continue
+        out.append({"id": t.id, "code": t.code, "category": t.category, "priority": t.priority, "status": t.status, "at": t.at, "assignee": who, "sla": s})
+    out.sort(key=lambda x: (not (x["sla"]["ackOverdue"] or x["sla"]["resolveOverdue"]), PRIORITY_RANK.get(x["priority"], 9), x["sla"]["resolveDueAt"]))
+    return out[:limit]
+
+def _month(m: str) -> tuple[int, int]:
+    try: d = dt.datetime.strptime(m, "%Y-%m").replace(tzinfo=dt.timezone.utc)
+    except ValueError: raise HTTPException(400, "month is YYYY-MM")  # noqa: B904
+    e = d.replace(year=d.year + (d.month == 12), month=d.month % 12 + 1)
+    return int(d.timestamp() * 1000), int(e.timestamp() * 1000)
+
+@router.get("/admin/speakup/report")
+def report(month: str = Query(..., pattern=r"^\d{4}-\d{2}$"), format: str = Query("json", pattern="^(json|csv)$"), a: M.User = Depends(SUP), db: Session = Depends(get_db)):
+    from .routes_speakup import sla
+    s, e = _month(month); cats: dict = {}
+    for t in db.scalars(select(M.Ticket).where(M.Ticket.at >= s, M.Ticket.at < e)):
+        x = sla(t); c = cats.setdefault(t.category, {"received": 0, "acknowledgedInTime": 0, "resolved": 0, "resolvedInTime": 0, "actioned": 0, "pending": 0})
+        c["received"] += 1
+        if x["ackAt"] and not x["ackOverdue"]: c["acknowledgedInTime"] += 1
+        if x["resolvedAt"]:
+            c["resolved"] += 1
+            if not x["resolveOverdue"]: c["resolvedInTime"] += 1
+        else: c["pending"] += 1
+        if any(h.get("action") for h in t.history or []): c["actioned"] += 1
+    tot = {k: sum(c[k] for c in cats.values()) for k in ("received", "acknowledgedInTime", "resolved", "resolvedInTime", "actioned", "pending")}
+    audit(db, a.handle, "speakup.report", f"{month} {format}"); db.commit()
+    if format == "csv":
+        b = io.StringIO(); w = csv.writer(b); keys = list(tot); w.writerow(["category", *keys])
+        for k, c in sorted(cats.items()): w.writerow([k, *(c[x] for x in keys)])
+        w.writerow(["TOTAL", *(tot[x] for x in keys)])
+        return Response(b.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="grievance-report-{month}.csv"'})
+    return {"month": month, "byCategory": cats, "totals": tot,
+            "note": "Counts of complaints received and actioned in the month (IT Rules 2021, Rule 4(1)(d) monthly compliance report)."}
+
+class Canned(BaseModel):
+    id: str = Field(pattern=r"^[a-z0-9_-]{2,32}$"); title: str = Field(min_length=2, max_length=60); text: str = Field(min_length=2, max_length=1000)
+
+@router.get("/admin/speakup/canned")
+def get_canned(a: M.User = Depends(SUP), db: Session = Depends(get_db)):
+    r = db.get(M.KV, ("support", "canned")); return ((r.value if r else None) or {}).get("items", [])
+
+@router.put("/admin/speakup/canned")
+def put_canned(items: list[Canned], a: M.User = Depends(SUP), db: Session = Depends(get_db)):
+    if len(items) > 50: raise HTTPException(400, "At most 50 canned replies")
+    if len({i.id for i in items}) != len(items): raise HTTPException(400, "Duplicate id")
+    v = [i.model_dump() for i in items]
+    db.merge(M.KV(ns="support", key="canned", value={"items": v})); audit(db, a.handle, "speakup.canned", ",".join(i.id for i in items)[:300]); db.commit()
+    return v
