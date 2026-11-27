@@ -12,7 +12,9 @@ _DIR = os.path.dirname(__file__)
 @lru_cache(maxsize=1)
 def catalog() -> list[str]:
     c = json.load(open(os.path.join(_DIR, "_catalog.json"), encoding="utf-8"))
-    return c["nav"] + c["action"] + c["name"]
+    # name.* (Lexicon names) are coined brand words that stay in Latin script in every language (vibeloop1 decision,
+    # 2026-11-27), so they're "brand name", not "missing": coverage counts only translatable text (nav + actions).
+    return c["nav"] + c["action"]
 
 @lru_cache(maxsize=64)
 def pack(code: str) -> dict:
