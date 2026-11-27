@@ -13,7 +13,7 @@ import { bg, signOut, refresh } from '../lib/sync';
 import { switchModule } from '../components/ModuleSwitch';
 
 const REMOVED = new Set(['Tribes']);  // only routes that no longer exist; restored screens navigate normally
-const KIND: Record<string, { icon: any; tint: string }> = { comment: { icon: 'comment', tint: C.violet }, like: { icon: 'heart', tint: C.lime }, follow: { icon: 'users', tint: C.violet }, follow_request: { icon: 'users', tint: C.tangerine }, follow_accepted: { icon: 'check', tint: '#14B88D' }, mention: { icon: 'hash', tint: C.violet }, friend: { icon: 'users', tint: '#14B88D' }, ping: { icon: 'heart', tint: C.pink }, dm: { icon: 'chat', tint: '#14B88D' }, town: { icon: 'users', tint: C.tangerine }, reaction: { icon: 'smile', tint: C.lime }, approval: { icon: 'fingerprint', tint: C.pink }, earning: { icon: 'cash', tint: '#12A27C' }, system: { icon: 'flag', tint: C.tangerine }, loop: { icon: 'loops', tint: C.violet } };
+const KIND: Record<string, { icon: any; tint: string }> = { comment: { icon: 'comment', tint: C.violet }, like: { icon: 'heart', tint: C.lime }, follow: { icon: 'users', tint: C.violet }, follow_request: { icon: 'users', tint: C.tangerine }, follow_accepted: { icon: 'check', tint: '#14B88D' }, mention: { icon: 'hash', tint: C.violet }, friend: { icon: 'users', tint: '#14B88D' }, ping: { icon: 'heart', tint: C.pink }, dm: { icon: 'chat', tint: '#14B88D' }, town: { icon: 'users', tint: C.tangerine }, reaction: { icon: 'smile', tint: C.lime }, approval: { icon: 'fingerprint', tint: C.pink }, earning: { icon: 'cash', tint: '#0D795C' }, system: { icon: 'flag', tint: C.tangerine }, loop: { icon: 'loops', tint: C.violet } };
 export function Notifications({ navigation }: any) {
   useLiveSync();
   const st = useStore();

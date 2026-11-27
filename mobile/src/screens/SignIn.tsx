@@ -219,7 +219,7 @@ export default function SignIn({ navigation, route }: any) {
         {__DEV__ && showUrl ? (
           <Card style={{ marginTop: 10 }}>
             <Field label="API server URL" value={url} onChangeText={setUrl} autoCapitalize="none" />
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Btn small kind="ghost" title="Test connection" onPress={test} />{ping ? <Tag label={ping.toUpperCase()} color={ping === 'Connected' ? '#12A27C' : C.danger} bg={ping === 'Connected' ? C.mintSoft : C.dangerSoft} /> : null}</View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Btn small kind="ghost" title="Test connection" onPress={test} />{ping ? <Tag label={ping.toUpperCase()} color={ping === 'Connected' ? '#0D795C' : C.danger} bg={ping === 'Connected' ? C.mintSoft : C.dangerSoft} /> : null}</View>
           </Card>) : null}
       {!adding && useConfig.getState().cfg.features.demoMode !== false ? <Btn kind="ghost" title="Peek offline with demo data" icon="eye" style={{ marginTop: 20 }} onPress={() => { sess.setMode('demo'); sess.setModule('social'); useStore.getState().finishOnboarding('', ''); navigation.reset({ index: 0, routes: [{ name: 'Main' }] }); }} /> : null}
         <MadeBy style={{ marginTop: 8 }} />

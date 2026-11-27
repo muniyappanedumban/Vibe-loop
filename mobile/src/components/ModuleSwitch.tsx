@@ -47,7 +47,7 @@ export function DSwitch({ dark, active }: { dark?: boolean; active?: 'social' | 
           {m === 'social' ? <Icon name="spark" size={14} color="#fff" /> : <ChatIcon name="chats" size={15} color="#fff" fill="rgba(255,255,255,.3)" />}
           <Text style={s.onT}>{label}</Text></LinearGradient>
           : <View style={s.off}><Text style={[s.offT, dark && { color: 'rgba(255,255,255,.7)' }]}>{label}</Text></View>}
-        {badge ? <View style={[s.badge, { backgroundColor: m === 'social' ? '#FF3D9A' : '#00B39B' }]}><Text style={s.badgeT}>{badge > 99 ? '99+' : badge}</Text></View> : null}
+        {badge ? <View style={[s.badge, { backgroundColor: m === 'social' ? '#E5006E' : '#00806F' }]}><Text style={s.badgeT}>{badge > 99 ? '99+' : badge}</Text></View> : null}
       </Pressable>
     );
   };

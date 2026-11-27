@@ -27,7 +27,7 @@ export function applyTheme(t: Theme | null) {
     NAV.social = s.navStyle === 'dock' ? 'dock' : 'pill';
   }
   if (c && [c.primary, c.secondary, c.accent, c.bg, c.surface, c.ink].every(x => HEX.test(x))) {
-    Object.assign(CC, { teal: c.primary, tealSoft: soften(c.primary), aqua: c.secondary, aquaSoft: soften(c.secondary), sun: c.accent, sunSoft: soften(c.accent, 0.82), bg: c.bg, surface: c.surface, ink: c.ink, night: c.ink, me: c.ink, line: mix(c.ink, 0.86), inkSoft: mix(c.ink, 0.38) });
+    Object.assign(CC, { teal: c.primary, tealSoft: soften(c.primary), aqua: c.secondary, aquaSoft: soften(c.secondary), sun: c.accent, sunSoft: soften(c.accent, 0.82), bg: c.bg, surface: c.surface, ink: c.ink, night: c.ink, me: c.ink, line: mix(c.ink, 0.86), inkSoft: mix(c.ink, 0.30) });   // EM-24-024: 0.38 gave 4.4:1 (below WCAG AA); 0.30 gives 5.8:1 on the Hush background
     (AQUA as any)[0] = c.primary; (AQUA as any)[1] = c.secondary; BUBBLE_THEMES.aqua = [c.primary, c.secondary];
     NAV.chat = c.navStyle === 'pill' ? 'pill' : 'dock';
   }

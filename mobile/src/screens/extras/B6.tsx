@@ -167,7 +167,7 @@ export function DecisionDice({ route }: any) {
     {!d ? <Wait err={err} retry={reload} /> : d.map(x => { const total = x.options.reduce((a, o) => a + o.votes, 0); return <Card key={x.id} style={{ marginTop: S.md }}>
       <Text style={T.h3}>{x.question}</Text>
       <Text style={[T.small, { marginTop: 2 }]}>{x.createdBy?.name} · {ago(x.at)}</Text>
-      {x.result !== null ? <View style={{ marginTop: 10 }}><Tag label={x.method === 'roll' ? 'ROLLED' : 'VOTED'} color="#12A27C" /><Text style={[T.h2, { marginTop: 6 }]}>{x.resultText}</Text></View> : null}
+      {x.result !== null ? <View style={{ marginTop: 10 }}><Tag label={x.method === 'roll' ? 'ROLLED' : 'VOTED'} color="#0D795C" /><Text style={[T.h2, { marginTop: 6 }]}>{x.resultText}</Text></View> : null}
       {x.options.map(o => <Pressable key={o.i} disabled={x.result !== null} onPress={() => act('POST', `/addons/b6/dice/${x.id}/vote`, { option: o.i })}
         accessibilityRole="radio" accessibilityState={{ selected: x.myVote === o.i }} style={{ marginTop: 10 }}>
         <View style={{ flexDirection: 'row' }}><Text style={[T.body, { flex: 1, fontWeight: x.myVote === o.i || x.result === o.i ? '800' : '400' }]}>{x.myVote === o.i ? '● ' : '○ '}{o.text}</Text><Text style={T.small}>{o.votes}</Text></View>
@@ -202,7 +202,7 @@ export function GiftPool({ route }: any) {
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : d.map(g => <Card key={g.id} style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>For {g.forName}</Text>
-        {g.purchased ? <Tag label="BOUGHT" color="#12A27C" /> : <Tag label={`${g.pct}%`} />}</View>
+        {g.purchased ? <Tag label="BOUGHT" color="#0D795C" /> : <Tag label={`${g.pct}%`} />}</View>
       {g.idea ? <Text style={[T.small, { marginTop: 2 }]}>{g.idea}</Text> : null}
       <Text style={[T.body, { marginTop: 8 }]}>{cur(g.pledged, g.currency)} of {cur(g.target, g.currency)}</Text>
       <Bar pct={g.pct} color={g.purchased ? C.money : C.violet} />

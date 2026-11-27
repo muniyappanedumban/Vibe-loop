@@ -61,7 +61,7 @@ export function DailySpark() {
       {!d.answered || edit ? <Card style={{ marginTop: S.md }}>
         <Field label={d.answered ? 'Edit your answer' : 'Your answer (others’ answers unlock after you post)'} value={txt} onChangeText={setTxt} multiline maxLength={280} placeholder="Keep it real…" />
         <Btn title={busy ? 'Posting…' : d.answered ? 'Save' : 'Post answer'} disabled={busy || !txt.trim()} onPress={send} />
-      </Card> : <Card style={{ marginTop: S.md }}><Row icon="check" tint="#12A27C" title="You answered" sub={d.mine?.text} right={<Btn small kind="ghost" title="Edit" onPress={() => { setTxt(d.mine?.text ?? ''); setEdit(true); }} />} /></Card>}
+      </Card> : <Card style={{ marginTop: S.md }}><Row icon="check" tint="#0D795C" title="You answered" sub={d.mine?.text} right={<Btn small kind="ghost" title="Edit" onPress={() => { setTxt(d.mine?.text ?? ''); setEdit(true); }} />} /></Card>}
       {d.answered ? <Section title="Everyone’s answers"><Card>
         {d.answers.filter(a => !a.mine).map(a => <Row key={a.id} icon="user" title={a.user?.name ?? 'Someone'} sub={a.text}
           right={<Pressable onPress={() => cheer(a)} accessibilityRole="button" accessibilityLabel="Cheer"><Tag label={`${a.cheered ? '★' : '☆'} ${a.cheers}`} color={a.cheered ? C.violet : C.inkSoft} bg={a.cheered ? C.violetSoft : C.track} /></Pressable>} />)}
@@ -175,7 +175,7 @@ export function HushTab({ route }: any) {
       <View style={{ flexDirection: 'row' }}><Text style={[T.h3, { flex: 1 }]}>{t.title}</Text><Text style={T.h3}>{money(t.amount, t.currency)}</Text></View>
       <Text style={T.small}>Paid by {t.paidBy?.name} · {ago(t.at)}</Text>
       {t.split.map(s => <Row key={s.user?.id} icon={s.settled ? 'check' : 'clock'} tint={s.settled ? C.money : C.tangerine} title={s.user?.name ?? '—'} sub={money(s.share, t.currency)}
-        right={!s.settled ? <Btn small kind="ghost" title="Settled" onPress={() => settle(t, s.user?.id)} /> : <Tag label="SETTLED" color="#12A27C" bg={C.mintSoft} />} />)}
+        right={!s.settled ? <Btn small kind="ghost" title="Settled" onPress={() => settle(t, s.user?.id)} /> : <Tag label="SETTLED" color="#0D795C" bg={C.mintSoft} />} />)}
     </Card>)}
     {d && !d.tabs.length ? <Text style={[T.small, { marginTop: S.md }]}>Nothing on the Tab yet.</Text> : null}
   </Screen>{toast}</View>;

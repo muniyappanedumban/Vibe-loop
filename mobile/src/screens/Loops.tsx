@@ -14,7 +14,7 @@ import { must, replaceLoop } from '../lib/sync';
 
 const STATUS: Record<string, { label: string; color: string; bg: string }> = {
   testing: { label: 'TESTING', color: C.violet, bg: C.violetSoft }, locked: { label: 'LOCKED', color: C.inkSoft, bg: '#ECE9F5' },
-  released: { label: 'RELEASED', color: '#12A27C', bg: C.mintSoft }, archived: { label: 'ARCHIVED', color: C.tangerine, bg: '#FFEEDF' }, draft: { label: 'DRAFT', color: C.inkSoft, bg: '#ECE9F5' },
+  released: { label: 'RELEASED', color: '#0D795C', bg: C.mintSoft }, archived: { label: 'ARCHIVED', color: C.tangerine, bg: '#FFEEDF' }, draft: { label: 'DRAFT', color: C.inkSoft, bg: '#ECE9F5' },
 };
 
 export function LoopsScreen({ navigation }: any) {
@@ -158,7 +158,7 @@ export function LoopDetail({ navigation, route }: any) {
           <Card>
             <Text style={T.small}>On-device keyword summary of {counted(l).length} counted reactions</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-              <View style={[s.sent, { backgroundColor: C.mintSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: '#12A27C' }}>{sen.pos}</Text><Text style={T.small}>positive cues</Text><Text style={{ fontWeight: '700', marginTop: 4 }}>{sen.posTop.join(', ') || '—'}</Text></View>
+              <View style={[s.sent, { backgroundColor: C.mintSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: '#0D795C' }}>{sen.pos}</Text><Text style={T.small}>positive cues</Text><Text style={{ fontWeight: '700', marginTop: 4 }}>{sen.posTop.join(', ') || '—'}</Text></View>
               <View style={[s.sent, { backgroundColor: C.dangerSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: C.danger }}>{sen.neg}</Text><Text style={T.small}>concerns</Text><Text style={{ fontWeight: '700', marginTop: 4 }}>{sen.negTop.join(', ') || '—'}</Text></View>
             </View>
           </Card>

@@ -15,7 +15,7 @@ export const C = {
   lime: '#E5488A',
   mint: '#2BD9A8',
   mintSoft: '#DDF8EF',
-  danger: '#FF4D5E',
+  danger: '#EB0016',   // EM-24-024: white text on it 4.6:1 (was #FF4D5E, 3.2:1)
   dangerSoft: '#FFE5E8',
   amber: '#FFC23D',
   white: '#FFFFFF',
