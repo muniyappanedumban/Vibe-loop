@@ -21,6 +21,8 @@ from . import routes_txmon as _TX  # noqa: E402  ADMIN-3 transaction monitor
 router.include_router(_TX.router)
 from . import pay_methods as _PM  # noqa: E402  ADMIN-4 payment methods
 router.include_router(_PM.router)
+from . import marketplace as _MKT  # noqa: E402  #180 creator / promoter marketplace
+router.include_router(_MKT.router)
 from .perms import perm
 STAFF = perm("finance")
 FLAGS = ["money", "subscriptions", "store", "tips", "ads", "platformFees"]
@@ -104,6 +106,8 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
     from . import ledger  # authoritative creator/platform ledger; commission from versioned rules (falls back to feePercent)
     sp = ledger.record_paid_order(db, o)
     if sp and o.creator_id and o.kind != "subscription": o.fee = sp["commission"]
+    if o.kind == "brief":
+        from .marketplace import on_paid as _brief_paid; _brief_paid(db, o)  # #180: partnership paid after verified work
     if o.kind in ("gift", "membership"):
         from .routes_earn import on_earn_paid; on_earn_paid(db, o)  # gift delivered / membership started or extended
     audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} fee {o.fee}")

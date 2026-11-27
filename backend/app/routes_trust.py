@@ -119,7 +119,8 @@ PURGE_KEEP = {
     "approval_tokens": "security audit of signed approvals",
 }
 # Columns without a foreign key that still hold a user id (erased by name).
-PURGE_EXTRA = [("otp_requests", "user_id"), ("ad_events", "user_id"), ("ad_leads", "user_id")]
+PURGE_EXTRA = [("otp_requests", "user_id"), ("ad_events", "user_id"), ("ad_leads", "user_id"),
+               ("marketplace_applications", "creator_id")]  # #180 pitches are personal; the payment order is kept
 
 def _user_fk_columns() -> list[tuple[str, str]]:
     from .db import Base
