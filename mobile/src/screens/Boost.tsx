@@ -40,7 +40,7 @@ export function BoostCreate({ navigation, route }: any) {
         <Text style={[T.tiny, { marginBottom: 8 }]}>HOW MUCH EXTRA REACH</Text>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.md }}>{mults.map(m => <Chip key={m} label={`${m}×`} active={mult === m} onPress={() => setMult(m)} />)}</View>
         {q ? <StatStrip items={[{ label: 'Estimated extra views', value: String(q.estimatedImpressions) }, { label: 'Per 1,000', value: inr(q.pricePerImpression * 1000), money: true }, { label: 'Total', value: inr(paise), money: true }]} /> : <SkeletonCard media={false} />}
-        <Text style={[T.small, { marginTop: 8 }]}>Paid from your Ads Manager wallet. Boosted posts always carry a “Boosted” label, and people can turn boosts off in their Feed Dial.</Text>
+        <Text style={[T.small, { marginTop: 8 }]}>Paid from your Ads Manager wallet. Boosted posts always carry a “Boosted” label, and people can turn boosts off in their Streamdial.</Text>
         {err ? <Card style={{ marginTop: S.md, borderColor: C.danger }}>
           <Text style={[T.small, { color: C.danger }]}>{err.msg}</Text>
           {err.status === 402 ? <Btn small kind="ghost" title="Add funds in Ads Manager" icon="cash" style={{ marginTop: 8 }} onPress={() => navigation.navigate('Business')} /> : null}
