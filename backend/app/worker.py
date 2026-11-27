@@ -1,0 +1,13 @@
+"""Dedicated background worker (ENT-05): `WORKER_MODE=all python -m app.worker`. Runs every loop under the leader lock,
+so it can sit next to API replicas that run with WORKER_MODE=off."""
+import signal, threading
+from . import jobs
+
+def main():
+    stop = threading.Event()
+    signal.signal(signal.SIGTERM, lambda *_: stop.set()); signal.signal(signal.SIGINT, lambda *_: stop.set())
+    from .main import start_loops
+    jobs.MODE = "all"; start_loops(stop)
+    stop.wait()
+
+if __name__ == "__main__": main()

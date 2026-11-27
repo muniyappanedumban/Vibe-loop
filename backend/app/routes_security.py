@@ -26,6 +26,8 @@ STAFF = perm("security")
 MFA_TICKET_SEC = 300
 RECOVERY_COUNT = 10
 
+MFA_ALERT_AFTER = 3  # wrong second-factor codes within an hour before the owner is alerted (push + notice)
+
 def ua(db: Session, path: str):
     from .user_app import setting
     return setting(db, path)
@@ -95,6 +97,7 @@ def start_session(db: Session, u: M.User, req: Request, how: str) -> str:
     event(db, u, "sign_in", f"{name} · {how}", ip)
     if not seen and not first_ever and ua(db, "security.newDeviceAlerts"):
         event(db, u, "new_device", name, ip)
+        db.add(M.Notice(user_id=u.id, kind="system", title="New sign-in to your account", body=f"{name}. Not you? Open Settings → Devices and sign it out.", route="Devices"))
         try:
             from .push import queue
             queue(u.id, "security", "New sign-in to your account", f"{name}. Not you? Open Settings → Devices and sign it out.", {"route": "Devices"}, force=True)
@@ -123,7 +126,18 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
     enforce("mfa_verify", u.id, client_ip(req))
     how = check_second_factor(db, u, b.code)
     if not how:
-        event(db, u, "mfa_failed", "", client_ip(req)); db.commit()
+        event(db, u, "mfa_failed", "", client_ip(req)); db.flush()
+        recent = db.scalar(select(func.count()).select_from(M.SecurityEvent).where(M.SecurityEvent.user_id == u.id, M.SecurityEvent.kind == "mfa_failed",
+                                                                            M.SecurityEvent.at > M.now_ms() - 3_600_000)) or 0
+        if recent == MFA_ALERT_AFTER:  # once per burst: someone has the password and is guessing the second factor
+            db.add(M.Notice(user_id=u.id, kind="system", title="Someone is trying to sign in to your account",
+                            body="Your password was right but the second-factor code was wrong several times. If this wasn't you, change your password and sign out other devices."
+                            , route="Devices"))
+            try:
+                from .push import queue
+                queue(u.id, "security", "Failed sign-in attempts", "Several wrong 2-step codes. Not you? Open Settings → Devices.", {"route": "Devices"}, force=True)
+            except Exception: pass
+        db.commit()
         raise HTTPException(400, "Wrong code")
     if how == "recovery": event(db, u, "recovery_code_used", "", client_ip(req))
     tok = start_session(db, u, req, f"{data.get('how', 'code')} + {how}"); audit(db, u.handle, "auth.mfa_login"); db.commit()

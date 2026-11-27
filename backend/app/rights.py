@@ -60,7 +60,7 @@ class AssetRightsEvent(Base):
 
 
 def settings(db: Session) -> dict:
-    r = db.get(M.KV, ("rights", "settings")); return {"enforce": True, "platformCommercial": True, **((r.value if r else None) or {})}
+    r = db.get(M.KV, ("rights", "settings")); return {"enforce": True, "platformCommercial": True, "uploadReview": True, "strikeLimit": 3, **((r.value if r else None) or {})}
 
 def is_nc(lic: str) -> bool: return bool(re.search(r"(^|[\s-])NC([\s-]|$)", (lic or "").upper().replace("_", "-")))
 def is_nd(lic: str) -> bool: return bool(re.search(r"(^|[\s-])ND([\s-]|$)", (lic or "").upper().replace("_", "-")))
@@ -190,6 +190,25 @@ def decide(aid: str, action: str, b: ReasonIn, a: M.User = Depends(RIGHTS), db: 
     x.status = "REJECTED" if action == "reject" else "SUSPENDED"; x.reviewer, x.reviewed_at, x.reason = a.handle, M.now_ms(), b.reason.strip()
     _event(db, x, action, a.handle, {"reason": x.reason}); db.commit(); return aj(x, db, True)
 
+def backfill(db: Session, by: str) -> dict:
+    """File PENDING_REVIEW records (never approved) for library sounds and admin presets that have none. Idempotent."""
+    from .models_sounds import Sound
+    from . import media_presets
+    have = {(t, r) for t, r in db.execute(select(MediaAsset.type, MediaAsset.ref_id).where(MediaAsset.ref_id.is_not(None))).all()}
+    todo = [("sound", s.id, s.title, s.artist) for s in db.scalars(select(Sound).where(Sound.source == "library"))]
+    todo += [("preset", p["id"], p.get("name") or p["id"], "") for p in media_presets.stored(db)]
+    n = {"sound": 0, "preset": 0}
+    for t, rid, title, holder in todo:
+        if (t, rid) in have: continue
+        x = MediaAsset(type=t, ref_id=rid, title=(title or rid)[:160], rights_holder=(holder or "unknown")[:160], source="licensed", license_name="unknown",
+                       restrictions="Backfilled: origin unknown — needs evidence before approval", created_by="system", created_handle=by)
+        db.add(x); db.flush(); _event(db, x, "create", by, {"backfill": True}); n[t] += 1
+    return n
+
+@router.post("/admin/rights/backfill")
+def run_backfill(a: M.User = Depends(RIGHTS), db: Session = Depends(get_db)):
+    n = backfill(db, a.handle); audit(db, a.handle, "rights.backfill", str(n)); db.commit(); return {"filed": n}
+
 @router.get("/admin/rights/check")
 def check(type: str = Query(..., pattern="^(" + "|".join(TYPES) + ")$"), refId: str = Query(..., max_length=60), a: M.User = Depends(RIGHTS), db: Session = Depends(get_db)):
     return {"type": type, "refId": refId, "usable": usable(db, type, refId), "enforced": settings(db)["enforce"]}
@@ -198,9 +217,12 @@ def check(type: str = Query(..., pattern="^(" + "|".join(TYPES) + ")$"), refId: 
 def put_settings(b: dict, a: M.User = Depends(RIGHTS), db: Session = Depends(get_db)):
     s = settings(db)
     for k, v in b.items():
-        if k not in ("enforce", "platformCommercial") or not isinstance(v, bool): raise HTTPException(400, "Settings: enforce, platformCommercial (true/false)")
+        if k == "strikeLimit":
+            if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 20: raise HTTPException(400, "strikeLimit is 1–20")
+        elif k not in ("enforce", "platformCommercial", "uploadReview") or not isinstance(v, bool): raise HTTPException(400, "Settings: enforce, platformCommercial, uploadReview (true/false), strikeLimit")
         s[k] = v
-    if s != settings(db) and not s["enforce"]:
+    cur = settings(db)
+    if (cur["enforce"] and not s["enforce"]) or (cur["uploadReview"] and not s["uploadReview"]) or s["strikeLimit"] > cur["strikeLimit"]:
         from . import makerchecker as MC  # turning enforcement off is four-eyes when maker-checker is on
         if (g := MC.gate(db, a, "commission", "rights.settings", b, 0, f"rights settings {b}")): return g
     db.merge(M.KV(ns="rights", key="settings", value=s))

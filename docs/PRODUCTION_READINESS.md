@@ -70,6 +70,7 @@ Counts: VERIFIED COMPLETE 0 · PARTIALLY COMPLETE 4 · MISSING 4 · BROKEN 0 · 
   - API journeys on staging @ 84f0eaf (`scripts/smoke_staging.py`): **13/13 PASS**. Covers health, sign-in (user and staff), feed, post + comment + react, 1:1 chat, upload with EXIF strip, push token, LifeReel, places, orbit, admin vitals, ads slot and boosts quote ([RELEASE_ACCEPTANCE_EVIDENCE.md §1](RELEASE_ACCEPTANCE_EVIDENCE.md)).
   - Admin RBAC sweep: **146 GET routes, 0 failures** (§3).
   - INR/IST locale sweep: **14/14** (§2).
+  - Flick audio QA: A1 ffprobe on staging PASS (`RELIABILITY_AND_DISASTER_RECOVERY.md`); A2–A5 PASS on emulator build 153 (vibeloop2, 27 Nov). A6 (speaker/headset/Bluetooth) needs a real phone (G3).
   - Flick audio QA **A1 PASS** ([RELIABILITY_AND_DISASTER_RECOVERY.md](RELIABILITY_AND_DISASTER_RECOVERY.md), "QA case A1").
   - Local CI on the `0fdd767` train: **600 passed, 2 skipped**, plus the admin build and mobile `tsc` (merge commit body).
   - Security regression suite: `test_admin_authz.py`, `test_sec1_settings.py`, `test_media_privacy.py`, `test_hardening.py` ([28](28_TEST_STRATEGY_AND_RESULTS.md)).
@@ -162,8 +163,10 @@ Counts: VERIFIED COMPLETE 0 · PARTIALLY COMPLETE 4 · MISSING 4 · BROKEN 0 · 
   - Admin RBAC sweep: 146 GET routes, 0 failures (§3). `test_admin_authz.py` checks every admin operation.
   - Admin `tsc -b && vite build` passes in local CI.
   - Hosted web app sign-in + Glow home at 390 px (doc 28).
+  - **Browser matrix, 27 Nov ([WEB_ACCEPTANCE.md](WEB_ACCEPTANCE.md)):** Firefox 130/137, WebKit (Safari engine) 129/137 and Chrome at 320 px 130/137 clean. Every flag was analysed: expected states, crawler artefacts or one copy bug, with **no engine-specific failures**. This run also re-crawled `/app/` after #157, and the PostDetail, BlinkChain, WatchParty and BlinkStickersEdit flags are gone. Edge is covered by the Chromium engine.
 - **What's missing:**
-  - The #157 guards haven't been re-crawled on staging.
+  - Layout overflow at 320 px isn't measured, and real Safari on iOS isn't tested (G3/G4).
+  - Copy bug: Business billing/leads say "arrive with the next server update" when the user has no business account (vibeloop2).
   - Admin **write** flows haven't been through acceptance. That includes the four-eyes flows for campaigns and approvals and the Approvals tabs fix from LEDGER-11, where a screenshot is still owed.
   - No role-by-role admin check (owner account only).
   - The final admin visual review against the baseline is owed (29 P1).
@@ -171,7 +174,7 @@ Counts: VERIFIED COMPLETE 0 · PARTIALLY COMPLETE 4 · MISSING 4 · BROKEN 0 · 
   - The public site needs a domain, `SITE_INDEX=1` and Search Console setup (B-07, 29 P1).
 - **Approver:** vibeloop2 (web/admin) and Owner.
 - **Blocking items:**
-  1. Re-crawl `/app/` at the G2 sha.
+  1. Re-crawl `/app/` at the final G2 sha (done at the 27 Nov sha; repeat on the release build).
   2. Write an admin write-flow acceptance script and run it as owner, moderator, support and finance test accounts.
   3. Get a public domain (Owner).
 - **Sign-off:** ☐ Name: ____ Date: ____ Evidence link: ____
