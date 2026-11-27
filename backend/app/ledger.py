@@ -19,7 +19,7 @@ from . import models as M
 
 PRODUCTS = ("tip", "membership", "gift", "digital", "subscription", "campaign", "any")
 SCOPES = ("global", "product", "creator", "campaign")
-ORDER_PRODUCT = {"tip": "tip", "product": "digital", "subscription": "subscription", "membership": "membership", "gift": "gift"}
+ORDER_PRODUCT = {"tip": "tip", "product": "digital", "subscription": "subscription", "membership": "membership", "gift": "gift", "brief": "partnership"}
 BRIEF_DEFAULTS = {"tip": 9000, "membership": 8500, "gift": 8000, "digital": 9000}  # creator share in basis points
 DAY = 86_400_000
 

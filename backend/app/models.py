@@ -420,6 +420,8 @@ class Product(Base):
     media_url: Mapped[str | None] = mapped_column(String(200), nullable=True); kind: Mapped[str] = mapped_column(String(10), default="digital")
     stock: Mapped[int | None] = mapped_column(Integer, nullable=True); active: Mapped[bool] = mapped_column(Boolean, default=True)
     demo: Mapped[bool] = mapped_column(Boolean, default=False); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    # HGV2-23: public sample (anyone) vs the paid file (owners only); when the creator declared the rights to sell it
+    preview_url: Mapped[str | None] = mapped_column(String(200), nullable=True); rights_declared_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
 class Order(Base):
     """A payment intent. Only a verified provider webhook moves status to paid (and records the platform fee)."""

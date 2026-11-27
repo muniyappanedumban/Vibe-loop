@@ -105,6 +105,42 @@ def signed_ok(m: M.MediaFile, name: str, exp: int | None, sig: str | None) -> bo
     if not (exp and sig and exp >= time.time()): return False
     return _eq(sig, _media_sig(name, exp)) or (m.view_once and _eq(sig, _snap_sig(name, exp)))
 
+def _mid(url: str | None) -> str | None:
+    return url.split("/")[-1].split("?")[0].split(".")[0] if url and url.startswith("/media/") else None
+
+_PAID_READY = False
+
+def is_paid(db: Session, mid: str) -> bool:
+    """Paid content (Kiosk paid files, members-only post media): only the owner or a signed, expiring link may read it —
+    a copied raw /media URL no longer opens for anyone else. The first call in a process backfills older items once."""
+    global _PAID_READY
+    if not _PAID_READY:
+        try:
+            with db.begin_nested(): backfill_paid(db)
+            db.commit(); _PAID_READY = True
+        except Exception:
+            db.rollback()
+    return db.get(M.KV, ("paidMedia", mid)) is not None
+
+def set_paid(db: Session, urls: list[str | None], on: bool, why: str = ""):
+    for u in urls:
+        if not (mid := _mid(u)): continue
+        r = db.get(M.KV, ("paidMedia", mid))
+        if on and not r: db.add(M.KV(ns="paidMedia", key=mid, value={"why": why[:60]}))
+        elif not on and r: db.delete(r)
+
+def backfill_paid(db: Session):
+    """Once: mark the files of paid products and members-only posts that existed before this rule (KV marker)."""
+    if db.get(M.KV, ("paidMedia", "_backfilled")): return
+    for url, pid in db.execute(select(M.Product.media_url, M.Product.id).where(M.Product.price > 0, M.Product.media_url.isnot(None))).all():
+        set_paid(db, [url], True, f"product {pid}")
+    for p in db.scalars(select(M.Post).where(M.Post.audience == "members")):
+        set_paid(db, [p.media_url, *[x.get("url") for x in (p.media or [])]], True, f"post {p.id}")
+    db.add(M.KV(ns="paidMedia", key="_backfilled", value={"at": M.now_ms()})); db.flush()
+
+def signed_url(url: str | None) -> str | None:
+    return (signed_attachment({"url": url}) or {}).get("url") if url else url
+
 def can_read_private(db: Session, m: M.MediaFile, name: str, authorization: str, exp: int | None, sig: str | None) -> bool:
     if signed_ok(m, name, exp, sig): return True
     uid = _viewer_id(db, authorization)
@@ -124,7 +160,7 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
     path = os.path.join(MEDIA_DIR, f"{mid}.{ext}")
     on_disk = os.path.isfile(path)   # s3 mode: only files not yet copied to the bucket (or MEDIA_KEEP_LOCAL=1) are still here
     if not m or os.path.dirname(os.path.abspath(path)) != os.path.abspath(MEDIA_DIR) or not (on_disk or storage.is_s3()): raise HTTPException(404, "Not found")
-    private = m.view_once or (not m.public and db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == m.id).limit(1)) is not None)
+    private = m.view_once or is_paid(db, m.id) or (not m.public and db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == m.id).limit(1)) is not None)
     scanner = bool(exp and sig and exp >= time.time() and _eq(sig, _scan_sig(name, exp)))   # the Scanner plug's own link
     if private and not scanner and not can_read_private(db, m, name, authorization, exp, sig): raise HTTPException(404, "Not found")  # 404, not 403: don't confirm existence
     if m.scan_status != "clean" and not scanner:
