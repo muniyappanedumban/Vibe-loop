@@ -1,12 +1,12 @@
 """V7-CHAT: delete for me + per-chat media / files / links gallery."""
-from tests.test_v4 import upload
+from tests.test_v4 import upload, real_zip
 from tests.test_signature import u
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 
 
 def test_hide_and_media_gallery(client, riya):
     u1 = u(client, "u1")
-    img = upload(client, riya, "a.png", PNG)["url"]; doc = upload(client, riya, "plan.docx", b"PK\x03\x04" + b"\x00" * 200)["url"]
+    img = upload(client, riya, "a.png", PNG)["url"]; doc = upload(client, riya, "plan.docx", real_zip(office=True))["url"]
     p = client.post("/conv/cv_u1/messages", headers=riya, json={"kind": "file", "text": "beach", "attachment": {"url": img}}).json()
     d = client.post("/conv/cv_u1/messages", headers=riya, json={"kind": "file", "text": "", "attachment": {"url": doc}}).json()
     l = client.post("/conv/cv_u1/messages", headers=riya, json={"text": "see https://example.com/menu ok"}).json()

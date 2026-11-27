@@ -133,6 +133,11 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
         with open(path, "rb") as f:
             for blk in iter(lambda: f.read(1 << 20), b""): h.update(blk)
         if h.hexdigest() != s.sha256: drop(db, s); raise HTTPException(400, "Checksum mismatch — upload again")
+    if ALLOWED[s.ext][2] == "zip":   # zip/docx/xlsx/pptx: traversal, bomb and nesting checks before anything else sees it
+        from .archive_check import inspect
+        if (why := inspect(path, s.ext)):
+            audit(db, u.handle, "upload.archive_refused", f"{s.id} {s.filename} {why}"); drop(db, s)
+            raise HTTPException(422, f"This archive can't be uploaded: {why}")
     dur = None
     if s.kind == "video": dur = probe_duration(path) or s.duration_sec
     mid = secrets.token_hex(12); os.replace(path, os.path.join(MEDIA_DIR, f"{mid}.{s.ext}"))
@@ -142,11 +147,12 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
     on_new_media(db, mf, os.path.join(MEDIA_DIR, f"{mid}.{s.ext}"), u)   # blocklist/scan on the original bytes
     from .media_privacy import strip_file
     if strip_file(os.path.join(MEDIA_DIR, f"{mid}.{s.ext}"), s.mime): mf.size = os.path.getsize(os.path.join(MEDIA_DIR, f"{mid}.{s.ext}"))   # then EXIF/GPS removed (v7 §14)
-    from . import storage
-    storage.commit(os.path.join(MEDIA_DIR, f"{mid}.{s.ext}"), f"{mid}.{s.ext}", s.mime)   # s3 mode: write-through
     s.done, s.media_id = True, mid
-    audit(db, u.handle, "upload.complete", f"{mid} {s.mime} {s.size}B"); db.commit()
-    return media_out(mf, s.ext)
+    ext, mime = s.ext, s.mime
+    audit(db, u.handle, "upload.complete", f"{mid} {mime} {s.size}B"); db.commit()
+    from . import storage
+    storage.commit(os.path.join(MEDIA_DIR, f"{mid}.{ext}"), f"{mid}.{ext}", mime)   # s3 mode: row first, then the bucket; a retry of /complete is already idempotent
+    return media_out(mf, ext)
 
 def media_out(mf: M.MediaFile, ext: str) -> dict:
     return {"url": f"/media/{mf.id}.{ext}", "kind": mf.kind, "mime": mf.mime, "size": mf.size, "name": mf.name, "durationSec": mf.duration_sec}
