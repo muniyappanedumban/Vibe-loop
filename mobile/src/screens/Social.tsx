@@ -313,12 +313,12 @@ export function Motion({ navigation }: any) {
         renderItem={({ item: p0 }: { item: any }) => { if (p0.__ad) return <SponsoredPage ad={p0.__ad} place="flicks" height={height} onHide={() => setAdGone(true)} />; const p = p0 as Post; const c = creator(p.by); const mine = st.myReacts[p.id]; return (
           <Pressable onPress={() => { st.react(p.id, 'heart'); setBurst(p.id); setTimeout(() => setBurst(null), 700); }} style={{ width, height }}>
             {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={p.lens} h={height} sound active={activeId === p.id && focused} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
-            <LinearGradient colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFill} />
+            <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFill} />
             {burst === p.id ? <View style={s.burst}><VibeMoji id={7} size={120} /></View> : null}
-            <View style={[s.reelTop, { top: ins.top + 10 }]}><Text style={s.reelTitle}>{tr('nav.Motion', 'Flicks')}</Text><View style={{ flex: 1 }} /></View>
+            <View pointerEvents="box-none" style={[s.reelTop, { top: ins.top + 10 }]}><Text style={s.reelTitle}>{tr('nav.Motion', 'Flicks')}</Text><View style={{ flex: 1 }} /></View>
             <View style={[s.rail, { bottom: 188 }, short && { gap: 8 }]}>
               {[{ i: mine ? null : 'heart', moji: mine ? REACTIONS.find(r => r.key === mine)!.id : null, n: compact(Object.values(p.reactions).reduce((a, b) => a + b, 0)), on: () => st.react(p.id, 'heart'), l: 'React' },
-                { i: 'comment', n: String(p.comments.length), l: 'Comments' }, { i: 'send', n: String(p.shares), on: () => st.share(p.id), l: 'Share' },
+                { i: 'comment', n: String(p.comments.length), on: () => online() && navigation.navigate('Comments', { id: p.id }), l: 'Comments' }, { i: 'send', n: String(p.shares), on: () => st.share(p.id), l: 'Share' },
                 { i: 'bookmark', n: st.saved.includes(p.id) ? 'Saved' : 'Save', on: () => st.save(p.id), l: 'Save' },
                 ...(online() ? [{ i: 'chat', n: 'Talk', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }), l: 'Reel2Talk' }] : []),
                 ...(online() && partyOn && (p as any).mediaKind === 'video' ? [{ i: 'users', n: 'Party', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, party: true }), l: 'Watch together' }] : [])].map((b: any) => (
