@@ -87,6 +87,11 @@ export function Tag({ label, color = C.violet, bg = C.violetSoft }: { label: str
 export const DemoTag = () => <Tag label="DEMO DATA" color={C.inkSoft} bg="#ECE9F5" />;
 export const SyntheticTag = () => <Tag label="AI-GENERATED" color={C.pink} bg={C.pinkSoft} />;
 
+/** A load that failed (network/server): the message plus a way to try again. Not the "not ready" notice. */
+export function LoadError({ msg, onRetry, style }: { msg: string; onRetry?: () => void; style?: ViewStyle }) {
+  return <Card style={style}><Text style={T.small}>{msg}</Text>{onRetry ? <Btn small kind="ghost" title="Try again" icon="undo" onPress={onRetry} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}</Card>;
+}
+
 /** "Not ready" notice for features that need servers not connected yet. Hidden from users unless the admin switch
  *  features.showNotReady is on (for testers). `always` keeps real warnings/errors visible. */
 export function NotReady({ feature, why, fallback, always }: { feature: string; why: string; fallback?: string; always?: boolean }) {

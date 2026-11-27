@@ -5,7 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, Segmented, StatStrip, Tag, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, Segmented, StatStrip, Tag, useToast, LoadError } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { SkeletonCard, FadeInUp } from '../lib/motion';
 import { MediaTray } from '../components/MediaTray';
@@ -23,7 +23,7 @@ export function SandboxBadge() { const api = useSession(x => x.apiUrl); return /
 
 function useLoad<T>(path: string | null, deps: any[] = []) {
   const [d, setD] = useState<T | null>(null); const [err, setErr] = useState<{ msg: string; status?: number } | null>(null); const [n, setN] = useState(0);
-  useEffect(() => { if (!path || !online()) return; setErr(null); call<T>('GET', path).then(setD).catch(e => setErr({ msg: e.message, status: e.status })); }, [path, n, ...deps]);
+  useEffect(() => { if (!path) return; if (!online()) { setErr({ msg: 'Sign in to manage ads.' }); return; } setErr(null); call<T>('GET', path).then(setD).catch(e => setErr({ msg: e.message, status: e.status })); }, [path, n, ...deps]);
   return { d, err, reload: () => setN(x => x + 1), setD };
 }
 
@@ -56,7 +56,7 @@ export function Business({ navigation }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title="Ads Manager" sub={a?.businessName ?? 'Your business'} />
       <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
-      {acc.err ? <Card><Text style={T.small}>{acc.err.msg}</Text></Card> : !a ? <SkeletonCard media={false} /> : (<>
+      {acc.err ? <LoadError msg={acc.err.msg} onRetry={acc.reload} /> : !a ? <SkeletonCard media={false} /> : (<>
         <Card>
           <Row icon="shop" title={a.businessName} sub={a.status === 'verified' ? 'Verified advertiser' : a.status === 'pending' ? 'Verification in progress — you can draft campaigns now' : (a.reviewNote || 'Contact support')} right={<Pill s={a.status} />} />
         </Card>
@@ -180,7 +180,7 @@ export function BusinessCampaign({ route }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={c?.name ?? 'Campaign'} sub={c ? `${c.objective} · ${day(c.startAt)} – ${day(c.endAt)}` : ''} right={c ? <Pill s={c.status} /> : undefined} />
-      {r.err ? <Card><Text style={T.small}>{r.err.msg}</Text></Card> : !c ? <SkeletonCard media={false} /> : (<>
+      {r.err ? <LoadError msg={r.err.msg} onRetry={r.reload} /> : !c ? <SkeletonCard media={false} /> : (<>
         {c.reviewNote ? <Card style={{ marginBottom: S.md }}><Row icon="flag" title="Review note" sub={c.reviewNote} /></Card> : null}
         <StatStrip items={[{ label: 'Spent', value: inr(c.spent), money: true }, { label: 'Impressions', value: String(c.impressions ?? 0) }, { label: 'Clicks', value: String(c.clicks ?? 0) }]} />
         <StatStrip style={{ marginTop: 8 }} items={[{ label: 'Reach', value: String(c.reach ?? 0) }, { label: 'CTR', value: c.ctr != null ? `${(c.ctr * 100).toFixed(2)}%` : '—' }, { label: 'Left', value: inr(c.remaining), money: true }]} />
@@ -222,7 +222,7 @@ export function BusinessBilling({ navigation }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title="Billing & invoices" />
       <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
-      {noAccount(b.err) ? <SetUpBusiness what="billing" navigation={navigation} /> : b.err ? <Card><Text style={T.small}>{b.err.status === 404 ? 'Billing settings arrive with the next server update.' : b.err.msg}</Text></Card> : !b.d || !f ? <SkeletonCard media={false} /> : (<>
+      {noAccount(b.err) ? <SetUpBusiness what="billing" navigation={navigation} /> : b.err ? <LoadError msg={b.err.status === 404 ? 'Billing settings arrive with the next server update.' : b.err.msg} onRetry={b.reload} /> : !b.d || !f ? <SkeletonCard media={false} /> : (<>
         <StatStrip items={[{ label: 'Wallet', value: inr(b.d.wallet), money: true }, { label: 'Spendable', value: inr(b.d.spendable), money: true }, { label: 'This month', value: inr(b.d.spentThisMonth) }]} />
         {b.d.creditLimit ? <Card style={{ marginTop: S.md }}><Row icon="cash" title={`Credit line ${inr(b.d.creditLimit)}`} sub={`Invoices due in ${b.d.creditTermsDays} days`} /></Card> : null}
         <Card style={{ marginTop: S.md }}>
@@ -259,8 +259,8 @@ export function BusinessLeads({ navigation }: any) {
   return (
     <Screen>
       <Header title="Leads" sub={l.d ? `Kept for ${l.d.retentionDays} days, then deleted` : ''} />
-      {noAccount(l.err) ? <SetUpBusiness what="leads" navigation={navigation} /> : l.err ? <Card><Text style={T.small}>{l.err.msg}</Text></Card> : !l.d ? <SkeletonCard media={false} /> : !l.d.leads.length ? <Card><Text style={T.small}>No leads yet. Add a lead form to a creative to collect them.</Text></Card> :
-        l.d.leads.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={T.small}>{day(x.at)} · campaign {x.campaignId}</Text>{Object.entries(x.fields ?? {}).map(([k, v]) => <Text key={k} style={T.body}><Text style={{ fontWeight: '700' }}>{k}: </Text>{String(v)}</Text>)}</Card>)}
+      {noAccount(l.err) ? <SetUpBusiness what="leads" navigation={navigation} /> : l.err ? <LoadError msg={l.err.msg} onRetry={l.reload} /> : !l.d ? <SkeletonCard media={false} /> : !l.d.leads.length ? <Card><Text style={T.small}>No leads yet. Add a lead form to a creative to collect them.</Text></Card> :
+        l.d.leads.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={T.small}>{day(x.at)} · campaign {x.campaignId}</Text>{Object.entries(x.fields ?? {}).map(([k, v]) => <Text key={k} style={T.body}><Text style={{ fontWeight: '700', color: C.ink }}>{k}: </Text>{String(v)}</Text>)}</Card>)}
       <Text style={[T.small, { marginTop: S.md }]}>Lead details are stored encrypted. Every time you open this list it’s recorded.</Text>
     </Screen>
   );

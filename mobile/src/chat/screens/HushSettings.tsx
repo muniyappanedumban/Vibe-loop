@@ -45,7 +45,9 @@ const Chips = <T extends string | number | null>({ opts, value, onPick }: { opts
   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{opts.map(([v, l]) => <CChip key={String(v)} label={l} active={value === v} onPress={() => onPick(v)} />)}</View>
 );
 const WHO: [Who, string][] = [['everyone', 'Everyone'], ['friends', 'Squad only'], ['nobody', 'Nobody']];
-const Loading = ({ err, title }: { err: string | null; title: string }) => <CScreen><CHeader title={title} />{err ? <CNotReady what="Couldn't load your settings" why={err} /> : <Text style={ct.small}>Loading…</Text>}</CScreen>;
+/** A failed load (network/server) with a retry — not CNotReady, which means "this feature hasn't shipped". */
+const LoadFail = ({ what, err, onRetry }: { what: string; err: string; onRetry: () => void }) => <CCard><Text style={ct.small}>Couldn't load {what}. {err}</Text><CBtn small kind="ghost" title="Try again" onPress={onRetry} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></CCard>;
+const Loading = ({ err, title, onRetry }: { err: string | null; title: string; onRetry: () => void }) => <CScreen><CHeader title={title} />{err ? <LoadFail what="your settings" err={err} onRetry={onRetry} /> : <Text style={ct.small}>Loading…</Text>}</CScreen>;
 function Off({ title }: { title: string }) { return <CScreen><CHeader title={title} /><CNotReady what="Hush Control Room is switched off" why="VibeLoop turned this area off for now. Your existing settings still apply." /></CScreen>; }
 const mb = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6).toFixed(1)} MB`);
 
@@ -114,11 +116,11 @@ export function HushProfile({ navigation }: any) {
 
 // ---------------- privacy ----------------
 export function HushPrivacy({ navigation }: any) {
-  const { p, save, toast: t1 } = useProfileSave(); const { st, err, patch, toast } = useHush();
+  const { p, save, toast: t1 } = useProfileSave(); const { st, err, patch, toast, reload } = useHush();
   const fRR = useFeature('readReceipts'); const fTyping = useFeature('typing');
   const moodCircleOn = useFeature('moodCircle'); const [muted, setMuted] = useState<any[]>([]);
   useEffect(() => { if (moodCircleOn && online()) call<any[]>('GET', '/me/mood-mutes').then(setMuted).catch(() => {}); }, [moodCircleOn]); const vaultOn = useFeature('hiddenVault');
-  if (!st) return <Loading err={err} title="Privacy" />;
+  if (!st) return <Loading err={err} title="Privacy" onRetry={reload} />;
   const s = st.settings;
   return (
     <View style={{ flex: 1 }}><CScreen>
@@ -151,13 +153,13 @@ export function HushPrivacy({ navigation }: any) {
 
 export function HushBlocked() {
   const [list, setList] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
-  const load = useCallback(() => { call<any[]>('GET', '/me/blocked').then(setList).catch(e => setErr(e.message)); }, []);
+  const load = useCallback(() => { setErr(null); call<any[]>('GET', '/me/blocked').then(setList).catch(e => setErr(e.message)); }, []);
   useFocusEffect(load);
   const unblock = (x: any) => call<any>('POST', `/edges/block/${x.id}`).then(r => { if (r.on) return call('POST', `/edges/block/${x.id}`); }).then(() => { setList(l => (l ?? []).filter(y => y.id !== x.id)); show(`Unblocked ${x.handle}`); }).catch(e => show(e.message, true));
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Blocked" sub="They can't message, call or find you" />
-      {err ? <CNotReady what="Couldn't load" why={err} /> : !list ? <Text style={ct.small}>Loading…</Text> : list.length === 0 ? <CCard><Text style={ct.small}>Nobody blocked. Peaceful.</Text></CCard> : (
+      {err ? <LoadFail what="your blocked list" err={err} onRetry={load} /> : !list ? <Text style={ct.small}>Loading…</Text> : list.length === 0 ? <CCard><Text style={ct.small}>Nobody blocked. Peaceful.</Text></CCard> : (
         <CCard>{list.map(x => <CRow key={x.id} title={x.name} sub={x.handle} right={<CBtn small kind="ghost" title="Unblock" onPress={() => unblock(x)} />} />)}</CCard>
       )}
     </CScreen>{toast}</View>
@@ -167,8 +169,8 @@ export function HushBlocked() {
 // ---------------- notifications ----------------
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 export function HushNotifications() {
-  const { st, err, patch, toast, show } = useHush(); const fPush = useFeature('push'); const fCalls = useFeature('calls');
-  if (!st) return <Loading err={err} title="Notifications" />;
+  const { st, err, patch, toast, show, reload } = useHush(); const fPush = useFeature('push'); const fCalls = useFeature('calls');
+  if (!st) return <Loading err={err} title="Notifications" onRetry={reload} />;
   const n = st.settings.notif; const q = st.quietHours;
   const tz = -new Date().getTimezoneOffset();
   const N = (k: keyof typeof n, icon: any, title: string, sub: string) => <CRow icon={icon} title={title} sub={sub} right={<CToggle value={n[k]} onChange={v => patch({ notif: { [k]: v } })} label={title} />} />;
@@ -207,8 +209,8 @@ export function HushNotifications() {
 
 // ---------------- chats ----------------
 export function HushChats({ navigation }: any) {
-  const { st, err, patch, toast, show } = useHush(); const fFade = useFeature('fadeChat'); const fExport = useFeature('chatExport');
-  if (!st) return <Loading err={err} title="Chats" />;
+  const { st, err, patch, toast, show, reload } = useHush(); const fFade = useFeature('fadeChat'); const fExport = useFeature('chatExport');
+  if (!st) return <Loading err={err} title="Chats" onRetry={reload} />;
   const s = st.settings;
   const exportAll = async () => {
     try {
@@ -251,13 +253,13 @@ export function HushChats({ navigation }: any) {
 
 export function HushArchive({ navigation }: any) {
   const [list, setList] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
-  const load = useCallback(() => { call<any[]>('GET', '/me/hush-archive').then(setList).catch(e => setErr(e.message)); }, []);
+  const load = useCallback(() => { setErr(null); call<any[]>('GET', '/me/hush-archive').then(setList).catch(e => setErr(e.message)); }, []);
   useFocusEffect(load);
   const unarchive = (c: any) => chat.archive(c.id, false).then(() => { setList(l => (l ?? []).filter(x => x.id !== c.id)); show('Moved back to Chats'); }).catch(e => show(e.message, true));
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Archive" sub="Out of sight, not deleted" />
-      {err ? <CNotReady what="Couldn't load" why={err} /> : !list ? <Text style={ct.small}>Loading…</Text> : list.length === 0 ? <CCard><Text style={ct.small}>Nothing archived yet.</Text></CCard> : (
+      {err ? <LoadFail what="your archive" err={err} onRetry={load} /> : !list ? <Text style={ct.small}>Loading…</Text> : list.length === 0 ? <CCard><Text style={ct.small}>Nothing archived yet.</Text></CCard> : (
         <CCard>{list.map(c => <CRow key={c.id} icon="chats" title={c.title} sub={c.last?.text || (c.group ? 'Group' : 'Chat')} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} right={<CBtn small kind="ghost" title="Unarchive" onPress={() => unarchive(c)} />} />)}</CCard>
       )}
     </CScreen>{toast}</View>
@@ -266,9 +268,9 @@ export function HushArchive({ navigation }: any) {
 
 // ---------------- calls ----------------
 export function HushCalls({ navigation }: any) {
-  const { st, err, patch, toast } = useHush(); const fCalls = useFeature('calls');
+  const { st, err, patch, toast, reload } = useHush(); const fCalls = useFeature('calls');
   if (!fCalls) return <CScreen><CHeader title="Calls" /><CNotReady what="Calls are switched off" why="VibeLoop hasn't turned on voice & face calls yet." /></CScreen>;
-  if (!st) return <Loading err={err} title="Calls" />;
+  if (!st) return <Loading err={err} title="Calls" onRetry={reload} />;
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Calls" sub="Who gets to ring you" />
@@ -284,10 +286,10 @@ export function HushCalls({ navigation }: any) {
 
 // ---------------- security ----------------
 export function HushSecurity({ navigation }: any) {
-  const { st, err, patch, toast, show } = useHush(); const fE2ee = useFeature('e2ee'); const fLock = useFeature('chatLock');
+  const { st, err, patch, toast, show, reload } = useHush(); const fE2ee = useFeature('e2ee'); const fLock = useFeature('chatLock');
   const [pk, setPk] = useState<string | null>(myPublicKey());
   useEffect(() => { if (fE2ee && !pk) ensureKeys().then(() => setPk(myPublicKey())).catch(() => {}); }, [fE2ee]);
-  if (!st) return <Loading err={err} title="Security" />;
+  if (!st) return <Loading err={err} title="Security" onRetry={reload} />;
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Security" sub="Locks, keys & sessions" />
@@ -316,8 +318,8 @@ export function HushSecurity({ navigation }: any) {
 
 // ---------------- storage ----------------
 export function HushStorage({ navigation }: any) {
-  const { st, err } = useHush(); const fOutbox = useFeature('outbox');
-  if (!st) return <Loading err={err} title="Storage & data" />;
+  const { st, err, reload } = useHush(); const fOutbox = useFeature('outbox');
+  if (!st) return <Loading err={err} title="Storage & data" onRetry={reload} />;
   return (
     <CScreen>
       <CHeader title="Storage & data" />
