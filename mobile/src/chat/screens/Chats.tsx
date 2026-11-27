@@ -193,6 +193,7 @@ export function ChatRoom({ navigation, route }: any) {
           <CHeader title={c.title} sub={typingNow ? 'typing…' : c.group ? `${c.members.length + 1} members` : c.request ? 'Message request' : c.members[0]?.lastSeen ? (Date.now() - c.members[0].lastSeen < 120_000 ? 'online' : `last seen ${when(c.members[0].lastSeen)}`) : c.fadeSec ? `Fade Chat · ${c.fadeSec / 3600}h` : 'last seen hidden'} right={<View style={{ flexDirection: 'row', gap: 6 }}>
             {callsOn && groupCallsOn && c.group ? <><CIconBtn name="phone" label="Group voice call" onPress={() => navigation.navigate('GroupCall', { convId: id, media: 'audio', title: c.title })} /><CIconBtn name="video" label="Group video call" onPress={() => navigation.navigate('GroupCall', { convId: id, media: 'video', title: c.title })} /></> : null}
             {callsOn && !c.group && !c.request ? <>{audioOk ? <CIconBtn name="phone" label="Voice call" onPress={() => navigation.navigate('Call', { peer: c.members[0], media: 'audio' })} /> : null}{videoOk ? <CIconBtn name="video" label="Video call" onPress={() => navigation.navigate('Call', { peer: c.members[0], media: 'video' })} /> : null}</> : null}
+            {c.group ? <CIconBtn name="friends" label="Group info" onPress={() => navigation.navigate('GroupInfo', { id })} /> : null}
             <CIconBtn name="more" label="Chat settings" onPress={() => setSettings(!settings)} /></View>} />
       </View>
       <ScrollView ref={scroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })} contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 18, paddingBottom: 24 }}>
@@ -395,8 +396,9 @@ export function LockGate({ onOpen, title }: { onOpen: () => void; title: string 
   );
 }
 
-export function NewChat({ navigation }: any) {
+export function NewChat({ navigation, route }: any) {
   useEffect(() => { chat.ensure(); }, []);
+  const addTo: string | undefined = route?.params?.addTo;  // HGV2-08: pick friends to add to an existing group
   const st = useChat(); const [h, setH] = useState(''); const [found, setFound] = useState<any>(null); const [pick, setPick] = useState<string[]>([]); const [title, setTitle] = useState(''); const maxGroup = useLimit('maxGroupSize', 50);
   const { toast, show } = useCToast();
   const find = async () => { setFound(null); const v = h.trim().replace(/^@+/, ''); if (v.length < 2) { show('Type their @ID first', true); return; } try { setFound(await chat.lookup(h.startsWith('@') ? h : '@' + h)); } catch (e: any) { show(e.message, true); } };
@@ -417,7 +419,8 @@ export function NewChat({ navigation }: any) {
         </CCard>) : null}
       <Text style={[ct.tiny, { marginBottom: 8 }]}>NEW GROUP · PICK FRIENDS</Text>
       {st.friends.map(f => <CRow key={f.id} title={f.name} sub={f.handle} right={<CToggle value={pick.includes(f.id)} onChange={v => { if (v && pick.length + 1 >= maxGroup) return show(`Groups can have up to ${maxGroup} people`, true); setPick(v ? [...pick, f.id] : pick.filter(x => x !== f.id)); }} label={`Add ${f.name}`} />} />)}
-      {pick.length >= 2 ? (<><CInput label="Group name" value={title} onChangeText={setTitle} placeholder="Weekend plan" /><CBtn title={`Create group (${pick.length + 1})`} icon="friends" onPress={() => open(pick, title || 'New group')} /><CBtn kind="ghost" style={{ marginTop: 8 }} title="Party Chat · vanishes in 24h" icon="fade" onPress={async () => { try { const cv = await chat.newConv(pick, title || 'Party Chat'); await chat.patchConv(cv.id, { fadeSec: 86400 }); navigation.replace('ChatRoom', { id: cv.id }); } catch (e: any) { show(e.message, true); } }} /></>) : <Text style={ct.small}>Pick 2+ friends to start a group.</Text>}
+      {addTo && pick.length ? <CBtn title={`Add ${pick.length} to the group`} icon="plus" onPress={() => call('POST', `/conv/${addTo}/members`, { ids: pick }).then(() => { chat.loadAll(); navigation.goBack(); }).catch((e: any) => show(e.message, true))} /> : null}
+      {!addTo && pick.length >= 2 ? (<><CInput label="Group name" value={title} onChangeText={setTitle} placeholder="Weekend plan" /><CBtn title={`Create group (${pick.length + 1})`} icon="friends" onPress={() => open(pick, title || 'New group')} /><CBtn kind="ghost" style={{ marginTop: 8 }} title="Party Chat · vanishes in 24h" icon="fade" onPress={async () => { try { const cv = await chat.newConv(pick, title || 'Party Chat'); await chat.patchConv(cv.id, { fadeSec: 86400 }); navigation.replace('ChatRoom', { id: cv.id }); } catch (e: any) { show(e.message, true); } }} /></>) : <Text style={ct.small}>Pick 2+ friends to start a group.</Text>}
     </CScreen>{toast}</View>
   );
 }

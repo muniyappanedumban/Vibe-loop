@@ -29,3 +29,6 @@ Object.assign(ADDON_SCREENS, { FeedPrefs });
 // Account mode (dendo-01 #254)
 import { AccountMode } from '../AccountMode';
 Object.assign(ADDON_SCREENS, { AccountMode });
+// Hush group info (HGV2-08)
+import { GroupInfo } from '../../chat/screens/GroupInfo';
+Object.assign(ADDON_SCREENS, { GroupInfo });

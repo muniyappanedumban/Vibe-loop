@@ -203,6 +203,9 @@ def publish_msg(db: Session, c: M.Conv, m: M.ChatMsg, kind: str = "message.new")
 
 def check_can_send(db: Session, c: M.Conv, u: M.User):
     if my_state(c, u.id).get("request"): raise HTTPException(409, "Accept the message request first")
+    if c.group:
+        from .routes_groups import can_post
+        if not can_post(c, u.id): raise HTTPException(403, "Only admins can post in this group")
     others = [i for i in c.members if i != u.id]
     if not c.group and others:
         t = db.get(M.User, others[0])
