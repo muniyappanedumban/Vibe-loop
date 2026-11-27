@@ -19,8 +19,10 @@ SIM = 0.3  # trigram similarity cut-off for "did you mean"
 
 
 class SearchHistory(Base):
+    """Per person AND per module (FSI-1): Hush searches never show up in Glow suggestions and vice versa."""
     __tablename__ = "search_history"
     user_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    module: Mapped[str] = mapped_column(String(5), primary_key=True, default="glow", server_default="glow")  # glow | hush
     q: Mapped[str] = mapped_column(String(60), primary_key=True)  # normalised (lower, trimmed)
     at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms, index=True)
 
@@ -133,18 +135,20 @@ def hoods(db: Session, q: str, limit: int) -> list[M.Town]:
 def person_json(x: M.User) -> dict:
     return {"id": x.id, "handle": x.handle, "name": x.name, "hue": x.hue, "verified": bool(getattr(x, "verified", False)), "avatar": x.avatar_social}
 
-def save_history(db: Session, u: M.User, q: str):
+def save_history(db: Session, u: M.User, q: str, module: str = "glow"):
     from sqlalchemy.dialects.postgresql import insert as pg_insert
-    db.execute(pg_insert(SearchHistory).values(user_id=u.id, q=q, at=M.now_ms())
-               .on_conflict_do_update(index_elements=["user_id", "q"], set_={"at": M.now_ms()}))
-    old = db.scalars(select(SearchHistory.q).where(SearchHistory.user_id == u.id).order_by(SearchHistory.at.desc()).offset(HISTORY_MAX)).all()
-    if old: db.query(SearchHistory).filter(SearchHistory.user_id == u.id, SearchHistory.q.in_(old)).delete(synchronize_session=False)
+    db.execute(pg_insert(SearchHistory).values(user_id=u.id, module=module, q=q, at=M.now_ms())
+               .on_conflict_do_update(index_elements=["user_id", "module", "q"], set_={"at": M.now_ms()}))
+    mine = (SearchHistory.user_id == u.id) & (SearchHistory.module == module)
+    old = db.scalars(select(SearchHistory.q).where(mine).order_by(SearchHistory.at.desc()).offset(HISTORY_MAX)).all()
+    if old: db.query(SearchHistory).filter(mine, SearchHistory.q.in_(old)).delete(synchronize_session=False)
     db.commit()
 
 
 @router.get("/search/v2")
 def search_v2(q: str = Query(..., min_length=1, max_length=60), type: Literal["all", "people", "tags", "posts", "loops", "hoods"] = "all",
-              save: bool = False, limit: int = Query(10, ge=1, le=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+              save: bool = False, limit: int = Query(10, ge=1, le=40), module: Literal["glow", "hush"] = "glow",
+              u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """type=posts with q='#tag' (or a bare word) returns posts carrying that hashtag. save=1 records q in your history."""
     nq = norm(q)
     if not nq: raise HTTPException(400, "Empty query")
@@ -160,15 +164,15 @@ def search_v2(q: str = Query(..., min_length=1, max_length=60), type: Literal["a
         out["posts"] = posts_json(db, found, u)
     if type in ("all", "loops"): out["loops"] = [{"id": l.id, "title": l.title, "template": l.template, "ownerId": l.owner_id} for l in loops(db, nq, limit)]
     if type in ("all", "hoods"): out["hoods"] = [{"id": t.id, "name": t.name, "about": t.about, "hue": t.hue, "open": t.open} for t in hoods(db, nq, limit)]
-    if save: save_history(db, u, nq)
+    if save: save_history(db, u, nq, module)
     return out
 
 
 @router.get("/search/suggest")
-def suggest(q: str = Query(..., min_length=1, max_length=60), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def suggest(q: str = Query(..., min_length=1, max_length=60), module: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Type-ahead: up to 8 mixed suggestions (your past searches first, then people, tags, Hoods)."""
     nq = norm(q); out: list[dict] = []
-    for h in db.scalars(select(SearchHistory.q).where(SearchHistory.user_id == u.id, SearchHistory.q.startswith(nq)).order_by(SearchHistory.at.desc()).limit(3)):
+    for h in db.scalars(select(SearchHistory.q).where(SearchHistory.user_id == u.id, SearchHistory.module == module, SearchHistory.q.startswith(nq)).order_by(SearchHistory.at.desc()).limit(3)):
         out.append({"kind": "history", "text": h})
     out += [{"kind": "person", "text": x.handle, "id": x.id} for x in people(db, u, nq, 3)]
     out += [{"kind": "tag", "text": t["tag"]} for t in tags(db, u, nq, 3)]
@@ -181,12 +185,13 @@ def suggest(q: str = Query(..., min_length=1, max_length=60), u: M.User = Depend
 
 
 @router.get("/me/search-history")
-def history(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return [{"q": h.q, "at": h.at} for h in db.scalars(select(SearchHistory).where(SearchHistory.user_id == u.id).order_by(SearchHistory.at.desc()).limit(HISTORY_MAX))]
+def history(module: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    return [{"q": h.q, "at": h.at} for h in db.scalars(select(SearchHistory).where(SearchHistory.user_id == u.id, SearchHistory.module == module).order_by(SearchHistory.at.desc()).limit(HISTORY_MAX))]
 
 @router.delete("/me/search-history")
-def clear_history(q: str | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def clear_history(q: str | None = None, module: Literal["glow", "hush", "all"] = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     qry = db.query(SearchHistory).filter(SearchHistory.user_id == u.id)
+    if module != "all": qry = qry.filter(SearchHistory.module == module)
     if q is not None: qry = qry.filter(SearchHistory.q == norm(q))
     n = qry.delete(synchronize_session=False); db.commit()
     return {"deleted": n}

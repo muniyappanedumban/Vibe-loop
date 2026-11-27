@@ -22,16 +22,27 @@ DEFAULTS = {
 LIMITS = {"halfLifeHours": (1, 720), "windowDays": (1, 90), "candidateLimit": (50, 3000), "maxPerAuthorPerPage": (1, 20),
           "maxSameCategoryRun": (1, 20), "safetyReportThreshold": (1, 100), "trendingWindowHours": (1, 720), "pageSize": (5, 50)}
 NI_KINDS = {"post": "ni_post", "author": "ni_author", "topic": "ni_topic"}
+# FSI-1: Hush and Glow keep separate ranking configs (and separate search histories, interests, signals). Glow keeps the
+# original KV key so existing configs and history carry over; Hush gets its own.
+MODULES = ("glow", "hush")
+def _key(module: str) -> str:
+    if module not in MODULES: raise ValueError("module is glow or hush")
+    return "config" if module == "glow" else f"config:{module}"
 
-
-def get_config(db: Session) -> dict:
-    row = db.get(M.KV, ("ranking", "config"))
+def get_config(db: Session, module: str = "glow") -> dict:
+    row = db.get(M.KV, ("ranking", _key(module)))
     cur = (row.value or {}).get("current") if row else None
     return {**DEFAULTS, **(cur or {}), "weights": {**DEFAULTS["weights"], **((cur or {}).get("weights") or {})}}
 
-def history(db: Session) -> list[dict]:
-    row = db.get(M.KV, ("ranking", "config"))
+def history(db: Session, module: str = "glow") -> list[dict]:
+    row = db.get(M.KV, ("ranking", _key(module)))
     return list((row.value or {}).get("history") or []) if row else []
+
+def personalization(u) -> dict:
+    """User switches (FSI-1, spec §1 §5): activity-based personalization on by default; using one module's activity in the
+    other is off by default and only on with the user's consent."""
+    p = ((u.settings or {}).get("personalization") or {})
+    return {"activity": bool(p.get("activity", True)), "crossModule": bool(p.get("crossModule", False)), "at": p.get("at")}
 
 def validate(patch: dict) -> dict:
     out: dict = {}
@@ -51,15 +62,15 @@ def validate(patch: dict) -> dict:
         else: raise ValueError(f"Unknown setting: {k}")
     return out
 
-def save_config(db: Session, new: dict, by: str, note: str = "") -> dict:
-    row = db.get(M.KV, ("ranking", "config"))
+def save_config(db: Session, new: dict, by: str, note: str = "", module: str = "glow") -> dict:
+    row = db.get(M.KV, ("ranking", _key(module)))
     val = dict(row.value or {}) if row else {}
     hist = list(val.get("history") or [])
-    prev = get_config(db)
+    prev = get_config(db, module)
     new = {**prev, **new, "weights": {**prev["weights"], **(new.get("weights") or {})}}
     new["version"] = max([prev.get("version", 1)] + [h["config"].get("version", 1) for h in hist]) + 1
     hist.append({"config": new, "by": by, "at": M.now_ms(), "note": note[:200]})
-    db.merge(M.KV(ns="ranking", key="config", value={"current": new, "history": hist[-20:]}))
+    db.merge(M.KV(ns="ranking", key=_key(module), value={"current": new, "history": hist[-20:]}))
     return new
 
 
@@ -93,6 +104,8 @@ def user_context(db: Session, u: M.User) -> dict:
     for kind, target in db.execute(select(M.Edge.kind, M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind.in_(list(NI_KINDS.values())))).all():
         ni[kind].add(target.lower() if kind == "ni_topic" else target)
     dial = (u.social or {}).get("feedDial") or {}
+    if not personalization(u)["activity"]:  # activity-based personalization off: only explicit choices count
+        inter_authors, liked_interests = {}, {}
     return {"follows": follows, "friends": friends, "interactions": inter_authors, "likedInterests": liked_interests, "chosen": chosen, "ni": ni,
             "friendsDial": float(dial.get("friends", 0.5)), "hypeDial": float(dial.get("hype", 0.5))}
 
