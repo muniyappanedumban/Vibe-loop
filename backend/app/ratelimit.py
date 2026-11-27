@@ -4,7 +4,8 @@ Backends (same interface: hit(key, limit, window_sec) -> None | retry_after_seco
   * MemoryBackend — per-process; counts reset on restart and are NOT shared between workers/replicas. Dev + tests.
   * RedisBackend  — used automatically when REDIS_URL is set: one sorted set per key (ZREMRANGEBYSCORE + ZCARD + ZADD in a
                     Lua script, so check-and-add is atomic across every API replica). If Redis is unreachable the request is
-                    allowed (fail-open) and an error is logged — availability over strictness for a rate limiter.
+                    counted by a per-process in-memory limiter instead (ENT-03: still limited, just not shared across replicas) and an
+                    error is logged — never fail-open for OTP/login brute force.
 
 Buckets: auth buckets (15 min windows, keyed by identifier + IP) and write buckets (per user AND per client IP)."""
 import logging, math, threading, time, uuid
@@ -56,12 +57,14 @@ class RedisBackend:
         self.r = redis.Redis.from_url(url, socket_timeout=0.5, socket_connect_timeout=0.5)
         self.prefix = prefix
         self._script = self.r.register_script(_LUA)
+        self.fallback = MemoryBackend()  # used only while Redis is unreachable
 
     def hit(self, key: str, limit: int, window_sec: int) -> int | None:
         try:
             retry = int(self._script(keys=[self.prefix + key], args=[time.time(), window_sec, limit, uuid.uuid4().hex]))
-        except Exception as e:  # fail open
-            log.error("rate limiter: redis unavailable (%s) — allowing request", type(e).__name__); return None
+        except Exception as e:  # fail to local counting, not open
+            log.error("rate limiter: redis unavailable (%s) — counting in this process", type(e).__name__)
+            return self.fallback.hit(key, limit, window_sec)
         return retry or None
 
     def reset(self):
