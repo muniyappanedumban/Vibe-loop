@@ -29,3 +29,7 @@ Object.assign(ADDON_SCREENS, { FeedPrefs });
 // Hush group info (HGV2-08)
 import { GroupInfo } from '../../chat/screens/GroupInfo';
 Object.assign(ADDON_SCREENS, { GroupInfo });
+
+// Glow Live room (ENT-6)
+import { LiveRoom } from '../LiveRoom';
+Object.assign(ADDON_SCREENS, { LiveRoom });
