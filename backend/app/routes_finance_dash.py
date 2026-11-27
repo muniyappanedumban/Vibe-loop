@@ -31,6 +31,8 @@ from .perms import perm
 router = APIRouter()
 from . import deferral as _DF  # noqa: E402  LS-5 deferred revenue endpoints
 router.include_router(_DF.router)
+from . import settlements as _ST  # noqa: E402  LS-7 settlement auto-fetch
+router.include_router(_ST.router)
 FIN = perm("finance")
 REVENUE = ("revenue_commission", "revenue_subscription", "revenue_ads")
 COLLECT_KINDS = ("sale", "platform_sale", "ad_topup")

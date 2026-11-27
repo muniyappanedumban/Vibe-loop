@@ -72,3 +72,23 @@ def refund_event(event: dict) -> dict | None:
     if not rf.get("refund_id"): return None
     st = _st(rf.get("refund_status"))
     return None if st == "processing" else {"refundId": rf["refund_id"], "ref": rf.get("cf_refund_id"), "status": st}
+
+
+def settlements(cfg: dict, *, since: int, until: int) -> list[dict]:
+    """Settlements between two unix-ms instants → [{reference, gross, fees, feeTax, utr, at}].
+    Cashfree reports payment_amount (gross), service_charge and service_tax (GST on the charge), amount_settled."""
+    import datetime as dt
+    iso = lambda ms: dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+    out, cursor = [], None
+    while True:
+        body = {"pagination": {"limit": 100, **({"cursor": cursor} if cursor else {})}, "filters": {"start_date": iso(since), "end_date": iso(until)}}
+        try: r = httpx.post(f"{base(cfg)}/settlements", json=body, headers=headers(cfg), timeout=TIMEOUT)
+        except httpx.HTTPError as e: raise ProviderError(f"Cashfree unreachable ({type(e).__name__})")
+        if r.status_code >= 300: raise ProviderError(f"Cashfree settlements failed: {err_text(r)}")
+        j = r.json()
+        for s in j.get("data") or []:
+            to_paise = lambda v: round(float(v or 0) * 100)  # noqa: E731
+            out.append({"reference": str(s.get("cf_settlement_id") or s.get("settlement_id")), "gross": to_paise(s.get("payment_amount")),
+                        "fees": to_paise(s.get("service_charge")), "feeTax": to_paise(s.get("service_tax")), "utr": s.get("settlement_utr") or s.get("utr"), "at": 0})
+        cursor = j.get("cursor")
+        if not cursor or not j.get("data"): return out
