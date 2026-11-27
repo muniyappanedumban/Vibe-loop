@@ -1,8 +1,8 @@
 """v2 chat module: conversations, messages, search, bridge, vibes (status), towns."""
-import hmac, secrets
+import hmac, re, secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, func, or_, and_
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -239,8 +239,20 @@ class PollIn(BaseModel): q: str = Field(min_length=1, max_length=200); options: 
 class AttachIn(BaseModel): url: str = Field(pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$")
 B64 = r"^[A-Za-z0-9+/]+={0,2}$"
 class EncIn(BaseModel):
-    v: Literal[1]; nonce: str = Field(pattern=B64, min_length=32, max_length=32); box: str = Field(pattern=B64, min_length=24, max_length=11_000)
+    """v1: one box sealed to one device. v2: one box per recipient device public key (peer's devices + sender's own)."""
+    v: Literal[1, 2]; nonce: str = Field(pattern=B64, min_length=32, max_length=32)
+    box: str | None = Field(default=None, pattern=B64, min_length=24, max_length=11_000)
+    boxes: dict[str, str] | None = None
     senderKey: str = Field(pattern=B64, min_length=44, max_length=44)
+    @model_validator(mode="after")
+    def _shape(self):
+        if self.v == 1:
+            if not self.box or self.boxes is not None: raise ValueError("v1 needs box only")
+        else:
+            if self.box is not None or not self.boxes or len(self.boxes) > 10: raise ValueError("v2 needs 1-10 boxes")
+            for k, b in self.boxes.items():
+                if len(k) != 44 or not re.match(B64, k) or not (24 <= len(b) <= 11_000) or not re.match(B64, b): raise ValueError("bad box")
+        return self
 class MsgIn(BaseModel):
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); attachment: AttachIn | None = None
     text: str = Field(default="", max_length=4000); kind: Literal["text", "poll", "viewonce", "ping", "file", "voice", "snap"] = "text"
@@ -264,7 +276,7 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
         if not feature(db, u, "e2ee"): raise HTTPException(403, "Not enabled")
         if kind != "text" or b.text.strip() or b.attachment: raise HTTPException(400, "Encrypted messages carry only enc (kind text)")
         if not conv_e2ee(db, c): raise HTTPException(409, "Both people need to publish keys before sending encrypted messages")
-        enc = b.enc.model_dump(); extra_kw["enc"] = enc
+        enc = b.enc.model_dump(exclude_none=True); extra_kw["enc"] = enc
     if b.sendAt is not None and not (now < b.sendAt <= now + 30 * DAY): raise HTTPException(400, "sendAt must be in the future (max 30 days)")
     text = b.text.strip(); poll = None; att = None
     if kind == "poll":
