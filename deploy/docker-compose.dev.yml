@@ -11,8 +11,8 @@ services:
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U vibeloop"], interval: 3s, retries: 30 }
 
   redis:
-    image: redis:7.4-alpine
-    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 30 }
+    image: valkey/valkey:8-alpine   # BSD-3 open-source Redis fork (Redis 7.4+ is RSALv2/SSPL); same protocol
+    healthcheck: { test: ["CMD", "valkey-cli", "ping"], interval: 3s, retries: 30 }
 
   api:
     build: { context: .., dockerfile: deploy/Dockerfile }

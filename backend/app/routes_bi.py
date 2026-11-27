@@ -7,7 +7,6 @@
   funnel       — new accounts → came back another day → posted → paid
 
 Views/watch time live in /admin/signals/summary (Pulse Signals); the BI page shows both. No message content is read. Requires analytics.read."""
-import datetime as dt
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
@@ -20,12 +19,12 @@ router = APIRouter()
 READ = perm("analytics.read")
 DAY = 86_400_000
 
-def _day(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
+def _day(ms: int) -> str: return A.today(ms)  # IST calendar day, same as active_days
 
 @router.get("/admin/bi/overview")
 def overview(days: int = Query(30, ge=7, le=180), top: int = Query(8, ge=1, le=25), a: M.User = Depends(READ), db: Session = Depends(get_db)):
     now = M.now_ms(); t = A.today(); start_day = A.day_add(t, -(days - 1))
-    start_ms = int(dt.datetime.fromisoformat(start_day).replace(tzinfo=dt.timezone.utc).timestamp() * 1000)
+    start_ms = A.day_start_ms(start_day)
     day_keys = [A.day_add(start_day, i) for i in range(days)]
 
     # ---- acquisition ----
