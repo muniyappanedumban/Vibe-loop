@@ -85,8 +85,20 @@ def theme_presets(a: M.User = Depends(STAFF)):
 def get_zones(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return R.zones(db)
 @router.put("/admin/zones")
 def put_zones(z: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    import re as _re
     for k, v in z.items():
         if not isinstance(v, dict) or not isinstance(v.get("countries", []), list) or len(k) > 30: raise HTTPException(400, f"Zone {k} is invalid")
+        # EM-11 hierarchy: level region|zone|city|town|local_area, parent zone, and states / districts / PIN codes it covers
+        if v.get("level", "region") not in R.ZONE_LEVELS: raise HTTPException(400, f"Zone {k}: level is one of {', '.join(R.ZONE_LEVELS)}")
+        if v.get("parent") and (v["parent"] not in z or v["parent"] == k): raise HTTPException(400, f"Zone {k}: parent must be another zone in this list")
+        for f in ("states", "districts", "pins"):
+            if not isinstance(v.get(f, []), list) or len(v.get(f, [])) > 5000: raise HTTPException(400, f"Zone {k}: {f} must be a list (≤ 5000)")
+        if any(not _re.match(r"^[1-9][0-9]{5}$", str(p)) for p in v.get("pins", [])): raise HTTPException(400, f"Zone {k}: PIN codes are 6 digits")
+    seen, cur = set(), None
+    for k in z:  # no parent loops
+        cur, seen = k, set()
+        while cur and cur not in seen: seen.add(cur); cur = z[cur].get("parent")
+        if cur: raise HTTPException(400, f"Zone {k}: parent chain loops")
     db.merge(M.KV(ns="appcfg", key="zones", value=z)); bump(db); audit(db, a.handle, "config.zones", ",".join(z)); db.commit(); return z
 
 @router.get("/admin/slabs")

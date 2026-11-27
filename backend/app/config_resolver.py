@@ -144,7 +144,22 @@ def languages(db: Session) -> dict:
     if v.get("available") == OLD_SEED_LANGS: return {**v, "available": DEFAULT_LANGS["available"]}
     return v
 
-def zone_for(country: str, zs: dict) -> str:
+ZONE_LEVELS = ("region", "zone", "city", "town", "local_area")
+
+def zone_for(country: str, zs: dict, state: str = "", district: str = "", pin: str = "") -> str:
+    """EM-11: the most specific zone wins — PIN, then district (STATE:slug or name), then state, then country, then "*".
+    Before this only the country was used, so a zone's states never applied to config."""
+    st, dist = (state or "").upper(), (district or "").lower()
+    if pin:
+        for k, z in zs.items():
+            if pin in (z.get("pins") or []): return k
+    if dist:
+        for k, z in zs.items():
+            if any(dist in (d.lower(), d.lower().split(":", 1)[-1]) or d.lower() == f"{st.lower()}:{dist}" for d in (z.get("districts") or [])): return k
+    if st:
+        for k, z in zs.items():
+            cs = z.get("countries") or []
+            if st in (z.get("states") or []) and (not cs or country in cs or "*" in cs): return k
     for k, z in zs.items():
         if country in z.get("countries", []): return k
     for k, z in zs.items():
@@ -209,7 +224,7 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     country = (country or p.get("country") or "IN").upper()[:2]
     lang = (lang or p.get("lang") or m["langs"].get("default", "en")).lower()[:3]
     slab = slab or slab_for(followers(db, user.id) if user else 0, m["slabs"])
-    zone = zone_for(country, m["zones"])
+    zone = zone_for(country, m["zones"], (user.state if user else "") or "", str(p.get("district") or ""), str(p.get("pin") or ""))
     return cache.get_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}", ttl,
                             lambda: resolve_with(m["layers"], country, zone, slab, lang, m["ver"], m["langs"]))
 
