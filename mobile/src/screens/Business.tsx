@@ -204,7 +204,15 @@ export function BusinessCampaign({ route }: any) {
 }
 
 // ---------------- billing & invoices ----------------
-export function BusinessBilling() {
+/** A 404 here means either "you have no business account yet" (the server says so) or "this server doesn't have the
+ *  feature yet". Only the second is a server update; the first gets an honest empty state with a way to set one up. */
+const noAccount = (e?: { status?: number; msg: string } | null) => !!e && e.status === 404 && /business account/i.test(e.msg);
+function SetUpBusiness({ what, navigation }: { what: string; navigation: any }) {
+  return <Card><Text style={T.h3}>No business account yet</Text><Text style={[T.small, { marginTop: 4 }]}>Set up a business account to see {what}. It takes a minute; ads only ever appear in Glow.</Text>
+    <Btn small title="Set up a business account" icon="shop" style={{ marginTop: 10, alignSelf: 'flex-start' }} onPress={() => navigation.navigate('Business')} /></Card>;
+}
+
+export function BusinessBilling({ navigation }: any) {
   const b = useLoad<any>('/business/billing'); const inv = useLoad<any>('/business/invoices'); const { toast, show } = useToast(); const [f, setF] = useState<any>(null); const [busy, setBusy] = useState(false);
   useEffect(() => { if (b.d && !f) setF({ gstin: b.d.gstin ?? '', stateCode: b.d.stateCode ?? '', spendLimitMonth: b.d.spendLimitMonth != null ? String(b.d.spendLimitMonth / 100) : '', rechargeOn: !!b.d.recharge?.on, rechargeBelow: String((b.d.recharge?.below ?? 0) / 100), rechargeAmount: String((b.d.recharge?.amount ?? 0) / 100) }); }, [b.d]);
   const save = async () => { setBusy(true); try { await call('PUT', '/business/billing', { gstin: f.gstin.trim(), stateCode: f.stateCode.trim(), spendLimitMonth: f.spendLimitMonth ? Math.round(Number(f.spendLimitMonth) * 100) : null, rechargeOn: f.rechargeOn, rechargeBelow: Math.round(Number(f.rechargeBelow || 0) * 100), rechargeAmount: Math.round(Number(f.rechargeAmount || 0) * 100) }); show('Billing saved'); b.reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -214,7 +222,7 @@ export function BusinessBilling() {
     <View style={{ flex: 1 }}><Screen>
       <Header title="Billing & invoices" />
       <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
-      {b.err ? <Card><Text style={T.small}>{b.err.status === 404 ? 'Billing settings arrive with the next server update.' : b.err.msg}</Text></Card> : !b.d || !f ? <SkeletonCard media={false} /> : (<>
+      {noAccount(b.err) ? <SetUpBusiness what="billing" navigation={navigation} /> : b.err ? <Card><Text style={T.small}>{b.err.status === 404 ? 'Billing settings arrive with the next server update.' : b.err.msg}</Text></Card> : !b.d || !f ? <SkeletonCard media={false} /> : (<>
         <StatStrip items={[{ label: 'Wallet', value: inr(b.d.wallet), money: true }, { label: 'Spendable', value: inr(b.d.spendable), money: true }, { label: 'This month', value: inr(b.d.spentThisMonth) }]} />
         {b.d.creditLimit ? <Card style={{ marginTop: S.md }}><Row icon="cash" title={`Credit line ${inr(b.d.creditLimit)}`} sub={`Invoices due in ${b.d.creditTermsDays} days`} /></Card> : null}
         <Card style={{ marginTop: S.md }}>
@@ -232,7 +240,7 @@ export function BusinessBilling() {
       <Card>
         {(inv.d?.invoices ?? []).map((i: any) => <Row key={i.id} icon="book" title={`${i.number} · ${i.month ?? i.fy}`} sub={`${inr(i.gross)}${i.tax ? ` incl. GST ${inr(i.tax)}` : ''}${i.taxInvoice ? ' · tax invoice' : ''}`} onPress={() => view(i.id)} />)}
         {inv.d && !(inv.d.invoices ?? []).length ? <Text style={T.small}>No invoices yet — they’re issued monthly for what you spent.</Text> : null}
-        {inv.err ? <Text style={T.small}>{inv.err.status === 404 ? 'Invoices arrive with the next server update.' : inv.err.msg}</Text> : null}
+        {inv.err && !noAccount(inv.err) ? <Text style={T.small}>{inv.err.status === 404 ? 'Invoices arrive with the next server update.' : inv.err.msg}</Text> : null}
       </Card>
       {open ? <Card style={{ marginTop: S.md }}>
         <Text style={T.h3}>{open.number}</Text>
@@ -246,12 +254,12 @@ export function BusinessBilling() {
 }
 
 // ---------------- leads ----------------
-export function BusinessLeads() {
+export function BusinessLeads({ navigation }: any) {
   const l = useLoad<any>('/business/leads');
   return (
     <Screen>
       <Header title="Leads" sub={l.d ? `Kept for ${l.d.retentionDays} days, then deleted` : ''} />
-      {l.err ? <Card><Text style={T.small}>{l.err.msg}</Text></Card> : !l.d ? <SkeletonCard media={false} /> : !l.d.leads.length ? <Card><Text style={T.small}>No leads yet. Add a lead form to a creative to collect them.</Text></Card> :
+      {noAccount(l.err) ? <SetUpBusiness what="leads" navigation={navigation} /> : l.err ? <Card><Text style={T.small}>{l.err.msg}</Text></Card> : !l.d ? <SkeletonCard media={false} /> : !l.d.leads.length ? <Card><Text style={T.small}>No leads yet. Add a lead form to a creative to collect them.</Text></Card> :
         l.d.leads.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={T.small}>{day(x.at)} · campaign {x.campaignId}</Text>{Object.entries(x.fields ?? {}).map(([k, v]) => <Text key={k} style={T.body}><Text style={{ fontWeight: '700' }}>{k}: </Text>{String(v)}</Text>)}</Card>)}
       <Text style={[T.small, { marginTop: S.md }]}>Lead details are stored encrypted. Every time you open this list it’s recorded.</Text>
     </Screen>
