@@ -97,6 +97,33 @@ PURGE_DELETE = [("push_tokens", "user_id"), ("device_keys", "user_id"), ("edges"
                 ("security_events", "user_id"), ("status_views", "viewer_id"), ("wellbeing_prefs", "user_id"),
                 ("hush_channel_reactions", "user_id"), ("hush_channel_subs", "user_id"), ("hush_channels", "owner_id")]  # owned channels: posts/subs cascade
 
+# Tables that reference a user but are KEPT on erasure (the users row itself is anonymised, so the link points at
+# "Deleted account"). Every other table with a foreign key to users is purged automatically — a new table is erased
+# by default unless it is added here with a reason. (R-ENT-10, vlq #126)
+PURGE_KEEP = {
+    "posts": "hidden + detached above (others' comments/reactions point at them)",
+    "media_files": "files deleted from disk above; row kept as 'blocked' so links 404",
+    "orders": "money record (tax/accounting law)", "txns": "money record", "payouts": "money record",
+    "subscriptions": "money record", "creator_monetization": "monetization decision record (finance audit)",
+    "advertisers": "billing record (GST invoices)",
+    "speakup_tickets": "IT Rules 2021: complaint records preserved", "appeals": "moderation decision record",
+    "privacy_requests": "proof the erasure request was fulfilled", "spam_flags": "safety record", "reports": "moderation record",
+    "calls": "the other person's call log", "towns": "Hood owned by the user — other members stay; ownership handled by staff",
+    "loops": "creator series others reacted to", "sounds": "other people's posts use the sound",
+    "store_products": "deactivated above; buyers' claims/reviews reference it", "store_claims": "seller's sales record",
+    "approval_tokens": "security audit of signed approvals",
+}
+# Columns without a foreign key that still hold a user id (erased by name).
+PURGE_EXTRA = [("otp_requests", "user_id"), ("ad_events", "user_id"), ("ad_leads", "user_id")]
+
+def _user_fk_columns() -> list[tuple[str, str]]:
+    from .db import Base
+    out = []
+    for t in reversed(Base.metadata.sorted_tables):  # children before parents
+        for c in t.columns:
+            if any(fk.column.table.name == "users" and fk.column.name == "id" for fk in c.foreign_keys): out.append((t.name, c.name))
+    return out
+
 def purge_user(db: Session, u: M.User, by: str):
     """Erase personal data now. Idempotent. Content that others may reference is hidden + detached rather than deleted."""
     from sqlalchemy import text
@@ -105,6 +132,12 @@ def purge_user(db: Session, u: M.User, by: str):
         sp = db.begin_nested()
         try: db.execute(text(f'DELETE FROM "{table}" WHERE "{col}" = :u'), {"u": uid}); sp.commit()
         except Exception as e: sp.rollback(); log.warning("purge %s.%s kept (%s)", table, col, type(e).__name__)
+    done = {t for t, _ in PURGE_DELETE}
+    for table, col in [*PURGE_EXTRA, *((t, c) for t, c in _user_fk_columns() if t not in done and t not in PURGE_KEEP and t != "users")]:
+        sp = db.begin_nested()
+        try: db.execute(text(f'DELETE FROM "{table}" WHERE "{col}" = :u'), {"u": uid}); sp.commit()
+        except Exception as e: sp.rollback(); log.warning("purge %s.%s kept (%s)", table, col, type(e).__name__)
+    for pr in db.scalars(select(M.Product).where(M.Product.creator_id == uid)): pr.active = False
     gk = db.get(M.KV, ("guardian", uid))  # guardian consent record holds the guardian's name + email
     if gk: db.delete(gk)
     for p in db.scalars(select(M.Post).where(M.Post.author_id == uid)): p.hidden = True; p.text = ""; p.media_url = None
@@ -116,6 +149,8 @@ def purge_user(db: Session, u: M.User, by: str):
         mf.scan_status = "blocked"; mf.scan_note = "owner deleted"
     short = uid[-8:]
     u.email = f"deleted+{short}@invalid"; u.handle = f"@deleted_{short}"; u.name = "Deleted account"; u.password_hash = "!deleted"
+    for attr in ("city", "cover", "pronouns", "state", "links", "phone"):
+        if hasattr(u, attr): setattr(u, attr, [] if isinstance(getattr(u, attr), list) else None if attr in ("cover", "phone") else "")
     for attr in ("bio", "avatar_social", "avatar_chat"):
         if hasattr(u, attr): setattr(u, attr, None if attr.startswith("avatar") else "")
     for attr in ("profile", "social"):
