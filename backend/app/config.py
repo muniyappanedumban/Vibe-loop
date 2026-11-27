@@ -8,6 +8,14 @@ ENV = os.environ.get("ENV", "dev").strip().lower()
 if ENV not in ("dev", "prod"): raise RuntimeError(f"ENV must be dev or prod (got {ENV!r})")
 IS_PROD = ENV == "prod"
 
+def api_docs_settings(is_prod: bool, override: str | None = None) -> dict:
+    """FastAPI docs/schema URLs. DP-04 (decided 27 Nov 2026, owner may override): off in prod (/docs, /redoc,
+    /openapi.json return 404) so the full API surface isn't published; on in dev/staging for testers and validate_api.py.
+    Owner override: API_DOCS_IN_PROD=1 turns them back on in prod."""
+    if is_prod and (override if override is not None else os.environ.get("API_DOCS_IN_PROD", "")) != "1":
+        return {"docs_url": None, "redoc_url": None, "openapi_url": None}
+    return {}
+
 PROD_REQUIRED = ("DATABASE_URL", "JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "CORS_ORIGINS")
 MIN_SECRET_LEN = 32
 
