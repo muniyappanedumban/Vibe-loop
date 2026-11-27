@@ -29,7 +29,7 @@ export function ConsentGate() {
         <Text style={[T.small, { marginTop: 6, marginBottom: S.lg }]}>{first ? 'Please read and accept these to use VibeLoop.' : 'Please read what changed and accept to keep using VibeLoop.'} We keep a record of what you accepted and when, and you can review it any time in Privacy → Consents.</Text>
         {need.map(d => (
           <Card key={d} style={{ marginBottom: 10 }}>
-            <Text style={T.h3}>{DOCS[d].title} <Text style={T.tiny}>· v{c!.documents[d].current}</Text></Text>
+            <Text style={T.h3}>{DOCS[d].title} <Text style={T.tiny}>· version {c!.documents[d].current}</Text></Text>
             <Text style={[T.small, { marginTop: 4 }]}>{DOCS[d].what}</Text>
             <Pressable onPress={() => Linking.openURL(docUrl(d)).catch(() => {})} accessibilityRole="link" style={{ marginTop: 6 }}><Text style={{ color: C.violet, fontWeight: '700' }}>Read the full {DOCS[d].title} →</Text></Pressable>
             <Pressable onPress={() => setTicked(t => ({ ...t, [d]: !t[d] }))} accessibilityRole="checkbox" accessibilityState={{ checked: !!ticked[d] }} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 10 }}>

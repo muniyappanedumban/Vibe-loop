@@ -22,7 +22,7 @@ export function Consents({ navigation }: any) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ flex: 1 }}>
                 <Text style={T.h3}>{DOCS[d].title}</Text>
-                <Text style={[T.small, { marginTop: 2 }]}>{x.accepted ? `Accepted v${x.acceptedVersion} · ${when(x.at)}` : x.acceptedVersion ? `Accepted an older version (v${x.acceptedVersion}) — current is v${x.current}` : d === 'marketing' ? 'Not given' : 'Not accepted yet'}</Text>
+                <Text style={[T.small, { marginTop: 2 }]}>{x.accepted ? `Accepted version ${x.acceptedVersion} · ${when(x.at)}` : x.acceptedVersion ? `Accepted an older version (${x.acceptedVersion}) — current is ${x.current}` : d === 'marketing' ? 'Not given' : 'Not accepted yet'}</Text>
               </View>
               {d === 'marketing' ? <Toggle value={!!x.accepted} onChange={v => !busy && setMarketing(v)} label="Offers and news" /> : null}
             </View>
@@ -32,7 +32,7 @@ export function Consents({ navigation }: any) {
         <Card style={{ marginTop: S.sm }}>
           <Text style={T.h3}>Withdraw Terms or Privacy consent</Text>
           <Text style={[T.small, { marginTop: 4 }]}>These are needed to run your account, so withdrawing them means leaving VibeLoop. You can delete your account (with a grace period) and download your data first.</Text>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
             <Btn small kind="ghost" title="Download my data" icon="download" onPress={() => navigation.navigate('MyData')} />
             <Btn small kind="danger" title="Delete account" icon="trash" onPress={() => navigation.navigate('DeleteAccount')} />
           </View>
