@@ -36,3 +36,7 @@ Object.assign(ADDON_SCREENS, { GroupInfo });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+
+// Cutroom · Join clips (#49)
+import { JoinClips } from '../JoinClips';
+Object.assign(ADDON_SCREENS, { JoinClips });

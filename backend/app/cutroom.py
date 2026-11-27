@@ -1,0 +1,128 @@
+"""Cutroom join (PH2-F #49, first real step): stitch 2–10 of your own uploaded video clips — each with its own in/out
+points — into one MP4 on the server, so a multi-clip Flick is a real file and not a playback trick.
+
+  POST /cutroom/jobs {clips: [{mediaUrl, start?, end?}], speed?: 0.5–2}  → {id, status: queued}
+  GET  /cutroom/jobs/{id}                                                 → {status: queued|running|done|failed|skipped, mediaUrl?, error?}
+
+The result is a new private upload of yours (not public until you post it as a Drop, which marks it public like any
+upload). Uses the render worker's FFmpeg helpers (render.py: path_of/release/run/atempo/_new_media) without changing it.
+Every clip is scaled/padded to 720×1280 at 30 fps and re-encoded H.264/AAC (+faststart); clips without sound get
+silence so the concat never fails. Jobs live in KV ns "cutroom" (no table); one background thread per job, at most
+CONCURRENCY at a time. Admin switch: features.videoRender (same as the render worker). Without ffmpeg → "skipped".
+"""
+import os, tempfile, threading
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from .db import get_db, SessionLocal
+from . import models as M
+from .security import current_user
+
+router = APIRouter()
+NS = "cutroom"
+CONCURRENCY = 2
+_slots = threading.BoundedSemaphore(CONCURRENCY)
+MAX_TOTAL_SEC = 180
+
+
+class ClipIn(BaseModel):
+    mediaUrl: str = Field(pattern=r"^/media/[\w.-]+$"); start: float = Field(default=0, ge=0, le=600); end: float | None = Field(default=None, ge=0.1, le=600)
+
+class JobIn(BaseModel):
+    clips: list[ClipIn] = Field(min_length=2, max_length=10); speed: float = Field(default=1.0, ge=0.5, le=2.0)
+
+
+def _job(db: Session, jid: str) -> M.KV | None: return db.get(M.KV, (NS, jid))
+
+
+@router.post("/cutroom/jobs")
+def create(b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    if not feature(db, u, "videoRender"): raise HTTPException(403, "Video editing on the server is switched off")
+    total = 0.0
+    for c in b.clips:
+        mf = db.get(M.MediaFile, c.mediaUrl.split("/")[-1].split(".")[0])
+        if not mf or mf.owner_id != u.id or mf.kind != "video": raise HTTPException(400, "Use your own uploaded video clips")
+        if mf.view_once: raise HTTPException(400, "Snap media can't be reused")
+        dur = mf.duration_sec or 0
+        end = min(c.end if c.end is not None else dur or 600, dur or 600)
+        if end <= c.start: raise HTTPException(400, "Each clip's end must be after its start")
+        total += (end - c.start) / b.speed
+    if total > MAX_TOTAL_SEC: raise HTTPException(400, f"Joined video would be {round(total)} s — keep it under {MAX_TOTAL_SEC} s")
+    jid = M.nid("cut")
+    db.add(M.KV(ns=NS, key=jid, value={"owner": u.id, "status": "queued", "clips": [c.model_dump() for c in b.clips], "speed": b.speed, "at": M.now_ms()}))
+    db.commit()
+    threading.Thread(target=_run, args=(jid,), daemon=True).start()
+    return {"id": jid, "status": "queued"}
+
+
+@router.get("/cutroom/jobs/{jid}")
+def status(jid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    r = _job(db, jid)
+    if not r or (r.value or {}).get("owner") != u.id: raise HTTPException(404, "Job not found")
+    v = r.value
+    return {"id": jid, "status": v["status"], **({"mediaUrl": v["mediaUrl"], "durationSec": v.get("durationSec")} if v.get("mediaUrl") else {}),
+            **({"error": v["error"]} if v.get("error") else {})}
+
+
+def _set(jid: str, **kv):
+    db = SessionLocal()
+    try:
+        r = _job(db, jid)
+        if r: r.value = {**(r.value or {}), **kv}; db.commit()
+    finally: db.close()
+
+
+def build_cmd(inputs: list[tuple[str, float, float | None, bool]], out: str, speed: float) -> list[str]:
+    """inputs: (path, start, end, has_audio). One filter graph: trim each clip, normalise video + audio, concat, speed."""
+    from .render import FFMPEG, atempo
+    cmd = [FFMPEG, "-y", "-hide_banner", "-loglevel", "error"]
+    for p, _, _, _ in inputs: cmd += ["-i", p]
+    parts, labels = [], []
+    for i, (_, s, e, aud) in enumerate(inputs):
+        trim = f"trim=start={s}" + (f":end={e}" if e else "")
+        parts.append(f"[{i}:v]{trim},setpts=PTS-STARTPTS,scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30[v{i}]")
+        if aud: parts.append(f"[{i}:a]a{trim},asetpts=PTS-STARTPTS,aresample=44100,aformat=channel_layouts=stereo[a{i}]")
+        else:
+            d = (e - s) if e else 600
+            parts.append(f"anullsrc=r=44100:cl=stereo,atrim=duration={d}[a{i}]")
+        labels.append(f"[v{i}][a{i}]")
+    vout, aout = "[vc]", "[ac]"
+    parts.append(f"{''.join(labels)}concat=n={len(inputs)}:v=1:a=1{vout}{aout}")
+    if speed != 1.0:
+        parts.append(f"{vout}setpts=PTS/{speed}[vs]"); parts.append(f"{aout}{atempo(speed)}[as]"); vout, aout = "[vs]", "[as]"
+    cmd += ["-filter_complex", ";".join(parts), "-map", vout, "-map", aout, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+            "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-shortest", out]
+    return cmd
+
+
+def _run(jid: str):
+    from . import render
+    with _slots:
+        db = SessionLocal()
+        try:
+            r = _job(db, jid); v = dict(r.value) if r else {}
+        finally: db.close()
+        if not v: return
+        if not render.FFMPEG: _set(jid, status="skipped", error="Video editing isn't installed on this server"); return
+        _set(jid, status="running")
+        paths, tmp = [], None
+        try:
+            ins = []
+            for c in v["clips"]:
+                p = render.path_of(c["mediaUrl"])
+                if not p: raise RuntimeError("A clip's file is missing")
+                paths.append(p); ins.append((p, float(c.get("start") or 0), c.get("end"), render.has_audio(p)))
+            fd, tmp = tempfile.mkstemp(suffix=".mp4"); os.close(fd)
+            render.run(build_cmd(ins, tmp, float(v.get("speed") or 1.0)))
+            db = SessionLocal()
+            try:
+                mf, url = render._new_media(db, v["owner"], tmp, "video", "video/mp4", "mp4", None); tmp = None
+                mf.public = False  # yours, private until you post it
+                db.commit(); _set(jid, status="done", mediaUrl=url, durationSec=mf.duration_sec)
+            finally: db.close()
+        except Exception as e:  # noqa: BLE001 — any failure is reported on the job, never raised into the server
+            _set(jid, status="failed", error=str(e)[:200])
+        finally:
+            for p in paths: render.release(p)
+            if tmp and os.path.exists(tmp): os.remove(tmp)

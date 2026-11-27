@@ -1,0 +1,64 @@
+// Cutroom · Join clips (#49): pick 2–10 of your videos, trim each, choose a speed, and the server stitches them into one
+// real MP4 (POST /cutroom/jobs, poll GET /cutroom/jobs/{id}); then post it as a Drop. Nothing is faked on the phone.
+import React, { useState } from 'react';
+import { View, Text } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { Screen, Header, Card, Btn, Chip, Field, useToast } from '../components/UI';
+import { call, online } from '../lib/api';
+import { pickMany } from '../lib/media';
+import { uploadMedia } from '../lib/uploads';
+
+type Clip = { uri: string; mime: string; name: string; dur: number; start: string; end: string; url?: string };
+
+export function JoinClips({ navigation }: any) {
+  const { toast, show } = useToast(); const [clips, setClips] = useState<Clip[]>([]); const [speed, setSpeed] = useState(1); const [phase, setPhase] = useState<'pick' | 'working' | 'done'>('pick');
+  const [out, setOut] = useState<{ mediaUrl: string; durationSec?: number } | null>(null); const [caption, setCaption] = useState(''); const [note, setNote] = useState('');
+  const add = async () => {
+    const xs = await pickMany('gallery', { allow: 'videos', max: 10 - clips.length });
+    setClips(c => [...c, ...xs.map(x => ({ uri: x.uri, mime: x.mime, name: x.name, dur: Math.round(x.durationSec ?? 0), start: '0', end: String(Math.round(x.durationSec ?? 0) || '') }))].slice(0, 10));
+  };
+  const move = (i: number, d: number) => setClips(c => { const n = [...c]; const j = i + d; if (j < 0 || j >= n.length) return n; [n[i], n[j]] = [n[j], n[i]]; return n; });
+  const join = async () => {
+    if (!online()) return show('Joining clips needs a connection', 'err');
+    setPhase('working'); setNote('Uploading clips…');
+    try {
+      const ups: Clip[] = [];
+      for (const c of clips) ups.push(c.url ? c : { ...c, url: (await uploadMedia(c.uri, c.mime, c.name)).url });
+      setClips(ups); setNote('Joining on the server…');
+      const j = await call<any>('POST', '/cutroom/jobs', { speed, clips: ups.map(c => ({ mediaUrl: c.url, start: Number(c.start) || 0, ...(Number(c.end) > 0 ? { end: Number(c.end) } : {}) })) });
+      for (let i = 0; i < 240; i++) {
+        await new Promise(r => setTimeout(r, 1500));
+        const s = await call<any>('GET', `/cutroom/jobs/${j.id}`);
+        if (s.status === 'done') { setOut({ mediaUrl: s.mediaUrl, durationSec: s.durationSec }); setPhase('done'); return; }
+        if (s.status === 'failed' || s.status === 'skipped') throw new Error(s.error || 'Joining failed');
+      }
+      throw new Error('Still working — check back in a minute');
+    } catch (e: any) { show(e.message, 'err'); setPhase('pick'); }
+  };
+  const post = async () => {
+    if (!out) return;
+    try { await call('POST', '/posts', { kind: 'photo', text: caption.trim() || 'New Flick', mediaUrl: out.mediaUrl }); show('Posted'); setTimeout(() => navigation.goBack(), 600); }
+    catch (e: any) { show(e.message, 'err'); }
+  };
+  return (
+    <View style={{ flex: 1 }}><Screen>
+      <Header title="Join clips" sub="Cutroom · several clips → one video" />
+      {phase === 'done' && out ? <Card>
+        <Text style={T.h3}>Your video is ready{out.durationSec ? ` · ${Math.round(out.durationSec)} s` : ''}</Text>
+        <Field label="Caption" value={caption} onChangeText={setCaption} maxLength={2200} />
+        <Btn title="Post as a Drop" icon="check" onPress={post} />
+      </Card> : <>
+        {clips.map((c, i) => <Card key={i} style={{ marginBottom: 8 }}>
+          <Text style={T.h3}>Clip {i + 1}{c.dur ? ` · ${c.dur} s` : ''}</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field label="From (s)" value={c.start} onChangeText={v => setClips(x => x.map((y, k) => (k === i ? { ...y, start: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View>
+            <View style={{ flex: 1 }}><Field label="To (s)" value={c.end} onChangeText={v => setClips(x => x.map((y, k) => (k === i ? { ...y, end: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View></View>
+          <View style={{ flexDirection: 'row', gap: 8 }}><Btn small kind="ghost" title="Up" onPress={() => move(i, -1)} /><Btn small kind="ghost" title="Down" onPress={() => move(i, 1)} /><Btn small kind="ghost" title="Remove" onPress={() => setClips(x => x.filter((_, k) => k !== i))} /></View>
+        </Card>)}
+        {clips.length < 10 ? <Btn kind="ghost" icon="plus" title={clips.length ? 'Add more clips' : 'Pick video clips'} onPress={add} disabled={phase === 'working'} /> : null}
+        <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.md }}>{[0.5, 1, 1.5, 2].map(v => <Chip key={v} label={`${v}×`} active={speed === v} onPress={() => setSpeed(v)} />)}</View>
+        <Btn title={phase === 'working' ? note : `Join ${clips.length} clips`} icon="film" disabled={phase === 'working' || clips.length < 2} onPress={join} />
+        <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>Up to 10 clips and 3 minutes in total. Clips are fitted to a 9:16 frame; clips without sound get silence.</Text>
+      </>}
+    </Screen>{toast}</View>
+  );
+}
