@@ -51,7 +51,7 @@ export function Privacy() {
       <h3>Information you give us</h3>
       <ul>
         <li><strong>Account details:</strong> your email address, @ID, display name and password (stored only in hashed form).</li>
-        <li><strong>Profile:</strong> profile and cover photos, bio and any Persona details you choose to add.</li>
+        <li><strong>Profile:</strong> profile and cover photos, bio and any Facet details you choose to add.</li>
         <li><strong>Your content:</strong> the Drops, Blinks, Loops, Moods, Echoes, comments, messages, files and Vault items you create.</li>
         <li><strong>Places:</strong> a location, only when you choose to tag a place. VibeLoop does not track your live location.</li>
         <li><strong>Messages to us:</strong> what you send when you contact support or report something.</li>
@@ -59,7 +59,7 @@ export function Privacy() {
       <h3>Information created when you use VibeLoop</h3>
       <ul>
         <li>Your reactions, follows, saves, Squad and Hood memberships.</li>
-        <li>Settings such as privacy choices, Feed Dial and wellbeing preferences, and time spent in the app (shown only to you).</li>
+        <li>Settings such as privacy choices, Streamdial and wellbeing preferences, and time spent in the app (shown only to you).</li>
         <li>IP address and device information in short-lived security logs, used to keep accounts safe and to limit abuse.</li>
         <li>If you make a payment, the order ID from the payment provider. We do not store card details.</li>
       </ul>
@@ -78,11 +78,11 @@ export function Privacy() {
 
       <h2>5. Who can see what</h2>
       <ul>
-        <li><strong>Glow</strong> content is visible to the audience you choose — everyone, followers, or approved followers if your profile is private.</li>
+        <li><strong>Glow</strong> content is visible to the audience you choose — everyone, Fans, or approved Fans if your profile is private.</li>
         <li><strong>Hush</strong> messages and calls are visible only to the people in the conversation.</li>
         <li><strong>Blinks and Moods</strong> are shown to the audience you choose and disappear after their time is up.</li>
         <li><strong>Vault</strong> items are visible only to you.</li>
-        <li><strong>Personas</strong> show each person only the profile details meant for them.</li>
+        <li><strong>Facets</strong> show each person only the profile details meant for them.</li>
       </ul>
 
       <h2>6. Sharing with others</h2>
@@ -94,11 +94,11 @@ export function Privacy() {
 
       <h2>8. Your rights and choices</h2>
       <ul>
-        <li><strong>See your data:</strong> the privacy dashboard in the app shows what we hold about you.</li>
+        <li><strong>See your data:</strong> the Glassview privacy dashboard in the app shows what we hold about you.</li>
         <li><strong>Download it:</strong> use Download my data in your account settings.</li>
         <li><strong>Correct it:</strong> edit your profile and settings at any time.</li>
         <li><strong>Delete it:</strong> delete individual content, or your whole account from your account settings.</li>
-        <li><strong>Control your audience:</strong> private profile, who can message you, last seen, read receipts, Personas, blocking.</li>
+        <li><strong>Control your audience:</strong> private profile, who can message you, last seen, read receipts, Facets, blocking.</li>
         <li><strong>Withdraw consent:</strong> change your settings or delete your account at any time.</li>
         <li><strong>Nominate:</strong> you may nominate a person to exercise your rights if you die or become unable to do so — email us to register a nominee.</li>
         <li><strong>Grievance redressal:</strong> contact our Grievance Officer below. If you're not satisfied with our response, you may approach the Data Protection Board of India.</li>

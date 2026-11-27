@@ -8,13 +8,13 @@
   {
     "path": "/features",
     "title": "Features — VibeLoop",
-    "description": "Everything you can do on VibeLoop: Glow, Hush, Blinks, Loops, Hoods, Moods, Vibe Studio, Vault, Echo, Feed Dial, Personas and wellbeing tools.",
+    "description": "Everything you can do on VibeLoop: Glow, Hush, Blinks, Loops, Hoods, Moods, Vibeworks, Vault, Echo, Streamdial, Facets and wellbeing tools.",
     "index": true
   },
   {
     "path": "/features/glow",
     "title": "Glow — posts, discovery and profiles | VibeLoop",
-    "description": "Glow is VibeLoop's social space: share Drops, browse the Drift discovery grid and choose who sees what.",
+    "description": "Glow is VibeLoop's social space: share Drops, browse the Roam discovery grid and choose who sees what.",
     "index": true
   },
   {
@@ -49,14 +49,20 @@
   },
   {
     "path": "/features/vibe-studio",
-    "title": "Vibe Studio — create in VibeLoop",
-    "description": "Vibe Studio is where you make Drops, Blinks and Flicks: camera, gallery, lenses, captions and drafts.",
+    "title": "Vibeworks — create in VibeLoop",
+    "description": "Vibeworks is the VibeLoop creation studio: camera, Vibe Lenses, Cinema Looks for video, Festcraft posters, captions and drafts.",
+    "index": true
+  },
+  {
+    "path": "/features/festcraft",
+    "title": "Festcraft — festival posters and invitations | VibeLoop",
+    "description": "Festcraft turns your photo into a Diwali, Holi, Pongal, Onam, Ugadi, Eid, wedding or birthday poster or invitation in VibeLoop.",
     "index": true
   },
   {
     "path": "/features/vault",
     "title": "Vault — your private keep | VibeLoop",
-    "description": "Hidden Vault: a PIN-locked space inside Hush for private chats, with its own 6-digit PIN and a decoy PIN.",
+    "description": "Hideaway: a PIN-locked space inside Hush for private chats, with its own 6-digit PIN and a decoy PIN.",
     "index": true
   },
   {
@@ -67,14 +73,14 @@
   },
   {
     "path": "/features/feed-dial",
-    "title": "Feed Dial — tune your feed | VibeLoop",
-    "description": "Feed Dial lets you nudge what your Glow feed shows you.",
+    "title": "Streamdial — tune your Stream | VibeLoop",
+    "description": "Streamdial lets you nudge what your Glow Stream shows you.",
     "index": true
   },
   {
     "path": "/features/personas",
-    "title": "Personas — the right face for each audience | VibeLoop",
-    "description": "Personas let you show a public face, an inner-circle face and a work face from one account.",
+    "title": "Facets — the right face for each audience | VibeLoop",
+    "description": "Facets let you show a public face, an inner-circle face and a work face from one account.",
     "index": true
   },
   {
@@ -122,7 +128,7 @@
   {
     "path": "/creators",
     "title": "For creators — VibeLoop",
-    "description": "VibeLoop for creators: Loop Lab, creator profiles, collaborations, vouches, Vibe Studio and insights.",
+    "description": "VibeLoop for creators: Looplab, creator profiles, collaborations, vouches, Vibeworks and insights.",
     "index": true
   },
   {

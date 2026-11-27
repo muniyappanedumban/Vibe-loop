@@ -6,7 +6,7 @@ import { FEATURES, featureBySlug } from '../content/features';
 import { ScreenTour } from '../components/ScreenTour';
 
 const GROUPS: { title: string; slugs: string[] }[] = [
-  { title: 'Share and discover', slugs: ['glow', 'blinks', 'loops', 'vibe-studio', 'echo', 'feed-dial'] },
+  { title: 'Share and discover', slugs: ['glow', 'blinks', 'loops', 'vibe-studio', 'festcraft', 'echo', 'feed-dial'] },
   { title: 'Talk and gather', slugs: ['hush', 'moods', 'hoods', 'vault'] },
   { title: 'You in control', slugs: ['personas', 'wellbeing'] },
 ];
@@ -18,7 +18,7 @@ export function FeaturesIndex() {
       <section className="container page-hero">
         <span className="eyebrow">Features</span>
         <h1>Everything you can do on VibeLoop.</h1>
-        <p className="lead">Share in Glow, talk in Hush, make things in Vibe Studio and Loops, and gather in Hoods — with privacy and wellbeing tools built into every part.</p>
+        <p className="lead">Share in Glow, talk in Hush, make things in Vibeworks and Loops, and gather in Hoods — with privacy and wellbeing tools built into every part.</p>
       </section>
       <section className="section section--alt section--tight" aria-labelledby="ftour">
         <div className="container"><h2 id="ftour" style={{ fontSize: '1.5rem', marginBottom: 'var(--s-3)' }}>Take a quick tour</h2><p className="muted">Real screens from the app — tap any one to jump to that feature.</p></div>

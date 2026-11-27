@@ -64,7 +64,7 @@ export default function Home() {
             <div className="phones">
               <Visual v={{ mock: 'hush', alt: 'Illustration of Hush, VibeLoop\'s private chats' }} />
               <Visual v={shot('onboarding', 'The Glow welcome screen in VibeLoop: Share your world. Let it glow.')} eager />
-              <Visual v={{ mock: 'loops', alt: 'Illustration of Loop Lab with Loop Score rings' }} />
+              <Visual v={{ mock: 'loops', alt: 'Illustration of Looplab with Loop Score rings' }} />
             </div>
           </div>
         </div>
@@ -105,16 +105,16 @@ export default function Home() {
 
       {/* F–I. Spotlights */}
       <Spotlight f={glow} tint="rgb(43 217 168 / 0.25)" eyebrow="Glow" title="Be seen — on your terms."
-        lead="Glow is the public side of VibeLoop. Post photos, short videos, thoughts and polls, then browse Drift to find creators, tags and Hoods you'd never have stumbled on."
-        points={['Drops: photos, short videos, thoughts and polls', 'Drift: a discovery grid with search and #tags', 'Private profiles with follow requests', 'You choose who can comment']} cta={{ to: '/features/glow', label: 'Explore Glow' }} />
+        lead="Glow is the public side of VibeLoop. Post photos, short videos, thoughts and polls, then browse Roam to find creators, tags and Hoods you'd never have stumbled on."
+        points={['Drops: photos, short videos, thoughts and polls', 'Roam: a discovery grid with search and #tags', 'Private profiles with Knocks (follow requests)', 'You choose who can comment']} cta={{ to: '/features/glow', label: 'Explore Glow' }} />
 
       <Spotlight f={hush} flip tint="rgb(15 95 110 / 0.25)" eyebrow="Hush" title="The quiet side, for the people who matter."
-        lead="Hush has its own space and its own tab bar. Chat one-to-one or in groups, send voice notes and files, and call friends — without your followers in the room."
+        lead="Hush has its own space and its own tab bar. Chat one-to-one or in groups, send voice notes and files, and call friends — without your Fans in the room."
         points={['Message requests keep strangers out of your inbox', 'Voice notes, photos, video, files and polls', '1:1 voice and video calls', 'Read receipts, typing and chat lock — your choice']} cta={{ to: '/features/hush', label: 'Explore Hush' }} />
 
-      <Spotlight f={loops} tint="rgb(91 76 245 / 0.22)" eyebrow="Loops & Vibe Studio" title="Try it small before you go big."
-        lead="Loop Lab lets you share a draft with a small, private group, see their reactions and a Loop Score, then release it when it's ready. Flicks is where short videos live."
-        points={['Invite a small group to react to a draft', 'See reactions and a Loop Score', 'Release, rework or archive', 'Lenses, captions and drafts in Vibe Studio']} cta={{ to: '/features/loops', label: 'Explore Loops' }} />
+      <Spotlight f={loops} tint="rgb(91 76 245 / 0.22)" eyebrow="Loops & Vibeworks" title="Try it small before you go big."
+        lead="Looplab lets you share a draft with a small, private group, see their reactions and a Loop Score, then release it when it's ready. Flicks is where short videos live."
+        points={['Invite a small group to react to a draft', 'See reactions and a Loop Score', 'Release, rework or archive', 'Lenses, captions and drafts in Vibeworks']} cta={{ to: '/features/loops', label: 'Explore Loops' }} />
 
       <Spotlight f={hoods} flip tint="rgb(255 194 61 / 0.25)" eyebrow="Hoods" title="Your crowd, with house rules."
         lead="Start a Hood for your club, your city or your obsession. Talk in topic rooms, pin notices to the board, and set house rules everyone accepts before joining."
@@ -132,7 +132,7 @@ export default function Home() {
             <article className="card">
               <div className="card__top"><span className="card__icon"><Icon name="creator" size={22} /></span></div>
               <h3>Creators</h3>
-              <p>Test ideas in Loop Lab, build a profile that shows your best work, collaborate with other creators and collect vouches.</p>
+              <p>Test ideas in Looplab, build a profile that shows your best work, collaborate with other creators and collect vouches.</p>
               <ArrowLink to="/creators">Explore creator tools</ArrowLink>
             </article>
             <article className="card">
@@ -162,7 +162,7 @@ export default function Home() {
             <span className="eyebrow"><Icon name="shield" size={16} /> Safety, privacy & wellbeing</span>
             <h2 id="safety-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>Your rules, built in — not bolted on.</h2>
             <ul className="checks">
-              {['A privacy dashboard that shows exactly what we hold about you', 'Private profile, who-can-message-you and last-seen controls', 'Block and report from any profile, post or chat', 'Daily limits, break reminders, bedtime and quiet mode', 'Two-step sign-in and a list of your signed-in devices', 'Download your data or delete your account (with a grace period)', 'Location is only attached when you tag a place yourself'].map(p => <li key={p}><Icon name="check" size={18} /><span>{p}</span></li>)}
+              {['A Glassview privacy dashboard that shows exactly what we hold about you', 'Private profile, who-can-message-you and last-seen controls', 'Block and report from any profile, post or chat', 'Daily limits, break reminders, bedtime and quiet mode', 'Two-step sign-in and a list of your signed-in devices', 'Download your data or delete your account (with a grace period)', 'Location is only attached when you tag a place yourself'].map(p => <li key={p}><Icon name="check" size={18} /><span>{p}</span></li>)}
             </ul>
             <div className="btn-row" style={{ marginTop: 'var(--s-6)' }}><CtaLink to="/safety" id="home_safety" variant="ghost-night">Explore safety and privacy <Icon name="arrow" size={16} /></CtaLink></div>
           </div>
@@ -179,7 +179,7 @@ export default function Home() {
           </div>
           <ol className="steps steps--4">
             <li><h3>Create an account</h3><p>Pick your name and a unique @ID.</p></li>
-            <li><h3>Set your audience</h3><p>Choose a public or private profile, who can message you, and your Personas.</p></li>
+            <li><h3>Set your audience</h3><p>Choose a public or private profile, who can message you, and your Facets.</p></li>
             <li><h3>Find your people</h3><p>Follow creators in Glow, add friends to your Squad, join Hoods.</p></li>
             <li><h3>Create and connect</h3><p>Post Drops and Blinks, test Loops, and keep the private stuff in Hush.</p></li>
           </ol>
@@ -212,7 +212,7 @@ export default function Home() {
           <div>
             <span className="eyebrow"><Icon name="globe" size={16} /> Your language</span>
             <h2 id="lang-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>Made for India, in your language.</h2>
-            <p className="lead" style={{ marginTop: 'var(--s-4)' }}>Pick your app language in Region & Lingo. VibeLoop is designed for Indian users and for everyday mobile networks — anything you create offline waits in your Outbox and sends itself when you're back online.</p>
+            <p className="lead" style={{ marginTop: 'var(--s-4)' }}>Pick your app language in Lingo. VibeLoop is designed for Indian users and for everyday mobile networks — anything you create offline waits in your Outbox and sends itself when you're back online.</p>
             <ul className="lang-chips" aria-label="App languages">
               {[['English', 'en'], ['हिन्दी', 'hi'], ['தமிழ்', 'ta'], ['తెలుగు', 'te'], ['ಕನ್ನಡ', 'kn'], ['മലയാളം', 'ml'], ['मराठी', 'mr'], ['বাংলা', 'bn']].map(([l, code]) => <li key={code} lang={code}>{l}</li>)}
             </ul>

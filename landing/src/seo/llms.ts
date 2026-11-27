@@ -42,7 +42,7 @@ export function llmsFullTxt(site: string): string {
   L.push('', '## Dendo apps');
   for (const p of PRODUCT_PAGES) {
     const a = DENDO_APPS.find(x => x.id === p.id)!;
-    L.push('', `### ${a.name} (${a.kind})`, `URL: ${u(site, '/products/' + a.id)}`, p.tagline, ...p.story, 'Features:', ...p.highlights.map(h => `- ${h.title}: ${h.body}`), ...(p.where ? [`Where: ${p.where}`] : []), `Download: ${a.links.map(l => `${l.store} ${l.href}`).join('; ')}`);
+    L.push('', `### ${a.name} (${a.kind})`, `URL: ${u(site, '/products/' + a.id)}`, p.tagline, ...p.story, 'Features:', ...p.Glints.map(h => `- ${h.title}: ${h.body}`), ...(p.where ? [`Where: ${p.where}`] : []), `Download: ${a.links.map(l => `${l.store} ${l.href}`).join('; ')}`);
   }
   L.push('', '## Frequently asked questions');
   for (const f of [...HOME_FAQ_TEXT, ...HELP_FAQ_TEXT]) L.push('', `Q: ${f.q}`, `A: ${f.a}`);
