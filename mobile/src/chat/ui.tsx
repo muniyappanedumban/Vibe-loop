@@ -8,6 +8,7 @@ import { CC, AQUA } from './theme';
 import { ChatIcon, ChatIconName } from './ChatIcon';
 import { DSwitch } from '../components/ModuleSwitch';
 import { useSession } from '../lib/api';
+import { useLexTitle, lexText } from '../lib/lexicon';
 
 export const ct = {
   h1: { fontSize: 26, fontWeight: '700' as const, letterSpacing: -0.4, color: CC.ink }, h3: { fontSize: 16, fontWeight: '600' as const, color: CC.ink },
@@ -37,11 +38,11 @@ export function CTop({ title, sub, right, onTitleLongPress }: { title: string; s
   );
 }
 export function CHeader({ title, sub, right }: { title: string; sub?: string; right?: React.ReactNode }) {
-  const nav = useNavigation<any>();
+  const nav = useNavigation<any>(); const shown = useLexTitle(title);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
       {nav.canGoBack() ? <CIconBtn name="back" label="Back" onPress={() => nav.goBack()} /> : null}
-      <View style={{ flex: 1 }}><Text style={[ct.h3, { fontSize: 20 }]} numberOfLines={1}>{title}</Text>{sub ? <Text style={ct.small} numberOfLines={1}>{sub}</Text> : null}</View>
+      <View style={{ flex: 1 }}><Text style={[ct.h3, { fontSize: 20 }]} numberOfLines={1} accessibilityRole="header">{shown}</Text>{sub ? <Text style={ct.small} numberOfLines={1}>{lexText(sub)}</Text> : null}</View>
       {right}
     </View>
   );
@@ -89,7 +90,7 @@ export function CChip({ label, active, onPress, icon, count }: { label: string; 
 export function CRow({ icon, title, sub, right, onPress, tint = CC.teal }: { icon?: ChatIconName; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; tint?: string }) {
   const inner = (<>
     {icon ? <View style={[s.rowIcon, { backgroundColor: tint + '14', borderColor: tint + '2E' }]}><ChatIcon name={icon} size={19} color={tint} /></View> : null}
-    <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 15, color: CC.ink }}>{title}</Text>{sub ? <Text style={[ct.small, { marginTop: 2 }]} numberOfLines={2}>{sub}</Text> : null}</View>
+    <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 15, color: CC.ink }}>{useLexTitle(title)}</Text>{sub ? <Text style={[ct.small, { marginTop: 2 }]} numberOfLines={2}>{lexText(sub)}</Text> : null}</View>
     {right ?? (onPress ? <View style={{ transform: [{ scaleX: -1 }] }} accessibilityElementsHidden importantForAccessibility="no"><ChatIcon name="back" size={16} color={CC.inkSoft} /></View> : null)}
   </>);
   return onPress ? <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>{inner}</View></Pressable> : <View style={s.row}>{inner}</View>;

@@ -18,14 +18,14 @@ export function applyTheme(t: Theme | null) {
   if (!t) return;
   const s = t.social, c = t.chat;
   if (s && [s.primary, s.secondary, s.accent, s.bg, s.surface, s.ink].every(x => HEX.test(x))) {
-    Object.assign(C, { violet: s.primary, violetSoft: soften(s.primary), pink: s.secondary, pinkSoft: soften(s.secondary, 0.88), tangerine: s.tertiary && HEX.test(s.tertiary) ? s.tertiary : C.tangerine, lime: s.accent, bg: s.bg, surface: s.surface, ink: s.ink, line: mix(s.ink, 0.88) });
+    Object.assign(C, { violet: s.primary, violetSoft: soften(s.primary), pink: s.secondary, pinkSoft: soften(s.secondary, 0.88), tangerine: s.tertiary && HEX.test(s.tertiary) ? s.tertiary : C.tangerine, lime: s.accent, bg: s.bg, surface: s.surface, ink: s.ink, night: s.ink, line: mix(s.ink, 0.88) });
     (VIVID as any)[0] = s.accent;
     (PRISM as any)[0] = s.primary; (PRISM as any)[1] = s.secondary; (PRISM as any)[2] = s.tertiary && HEX.test(s.tertiary) ? s.tertiary : s.secondary;
     Object.assign(R, s.radius === 'sharp' ? { sm: 6, md: 10, lg: 14 } : s.radius === 'soft' ? { sm: 10, md: 16, lg: 22 } : { sm: 12, md: 20, lg: 28 });
     NAV.social = s.navStyle === 'dock' ? 'dock' : 'pill';
   }
   if (c && [c.primary, c.secondary, c.accent, c.bg, c.surface, c.ink].every(x => HEX.test(x))) {
-    Object.assign(CC, { teal: c.primary, tealSoft: soften(c.primary), aqua: c.secondary, aquaSoft: soften(c.secondary), sun: c.accent, sunSoft: soften(c.accent, 0.82), bg: c.bg, surface: c.surface, ink: c.ink, me: c.ink, line: mix(c.ink, 0.86), inkSoft: mix(c.ink, 0.38) });
+    Object.assign(CC, { teal: c.primary, tealSoft: soften(c.primary), aqua: c.secondary, aquaSoft: soften(c.secondary), sun: c.accent, sunSoft: soften(c.accent, 0.82), bg: c.bg, surface: c.surface, ink: c.ink, night: c.ink, me: c.ink, line: mix(c.ink, 0.86), inkSoft: mix(c.ink, 0.38) });
     (AQUA as any)[0] = c.primary; (AQUA as any)[1] = c.secondary; BUBBLE_THEMES.aqua = [c.primary, c.secondary];
     NAV.chat = c.navStyle === 'pill' ? 'pill' : 'dock';
   }
