@@ -211,6 +211,9 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     hid = hidden_private(db, u)
     posts = [p for p in db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.at.desc()).limit(N)).all() if p.author_id not in hide and can_see(db, p, u, circles, hid)]  # noqa: E712
     sparks = [s for s in db.scalars(select(M.Spark).where(or_(and_(M.Spark.expires_at == None, M.Spark.at > M.now_ms() - 86_400_000), M.Spark.expires_at > M.now_ms()), M.Spark.author_id.not_in(hide or {""})).order_by(M.Spark.at.desc()).limit(N)) if (s.expires_at or s.at + 86_400_000) > M.now_ms()]  # noqa: E711
+    # Privacy: close-friends Blinks only for the author's close friends; private accounts' Blinks only for followers.
+    _close = set(db.scalars(select(M.Friend.user_id).where(M.Friend.friend_id == u.id, M.Friend.close == True, M.Friend.user_id.in_({s.author_id for s in sparks if s.close} or {""}))))  # noqa: E712
+    sparks = [s for s in sparks if s.author_id == u.id or (s.author_id not in hid and (not s.close or s.author_id in _close))]
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
@@ -587,8 +590,10 @@ def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX,
     s = select(M.User).order_by(M.User.created_at, M.User.id).offset(offset).limit(page(limit))
     if q: s = s.where(or_(M.User.email.ilike(f"%{q}%"), M.User.handle.ilike(f"%{q}%"), M.User.name.ilike(f"%{q}%")))
     return [user_admin_json(u) for u in db.scalars(s)]
+from . import stepup as _stepup  # noqa: E402  HGV2-05 step-up + scoped codes
+app.include_router(_stepup.router)
 @app.patch("/admin/users/{uid}")
-def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Session = Depends(get_db)):
+def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Session = Depends(get_db), _s=Depends(_stepup.require_step_up("admin_change"))):
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "Not found")
     small_dict(b, "body", 10, 1000)

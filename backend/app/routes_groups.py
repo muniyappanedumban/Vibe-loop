@@ -53,8 +53,15 @@ def need_admin(c: M.Conv, u: M.User):
     if role(c, u.id) not in ("owner", "admin"): raise HTTPException(403, "Only group admins can do that")
 
 
+def closed(c: M.Conv) -> bool:
+    """HGV2-12 Wrapup: a temporary group is closed once its end time passes or an admin finishes it."""
+    g = ((c.state or {}).get(G) or {})
+    return bool(g.get("closedAt") or (g.get("endsAt") and M.now_ms() >= g["endsAt"]))
+
+
 def can_post(c: M.Conv, uid: str) -> bool:
-    """Used by send paths: with onlyAdminsPost on, members read but don't post."""
+    """Used by send paths: with onlyAdminsPost on, members read but don't post. Nobody posts in a closed group."""
+    if c.group and closed(c): return False
     return not (c.group and settings(c)["onlyAdminsPost"] and role(c, uid) not in ("owner", "admin"))
 
 
@@ -63,8 +70,10 @@ def out(db: Session, c: M.Conv, u: M.User) -> dict:
     return {**conv_json(db, c, u), "group": True, "myRole": role(c, u.id), "owner": g["owner"], "admins": g["admins"], "photo": g["photo"],
             "purpose": g["purpose"], "onlyAdminsPost": g["onlyAdminsPost"], "approval": g["approval"],
             "roles": {i: role(c, i) for i in c.members},
+            "parent": parent_of(c), "rooms": len(((c.state or {}).get(G) or {}).get("rooms") or []),
             "community": {"id": town.id, "name": town.name} if town and not town.suspended else None,
-            "requests": len(((c.state or {}).get(G) or {}).get("requests") or []) if role(c, u.id) in ("owner", "admin") else 0}
+            "requests": len(((c.state or {}).get(G) or {}).get("requests") or []) if role(c, u.id) in ("owner", "admin") else 0,
+            "endsAt": ((c.state or {}).get(G) or {}).get("endsAt"), "closedAt": ((c.state or {}).get(G) or {}).get("closedAt"), "closed": closed(c)}
 
 
 def changed(db: Session, c: M.Conv, u: M.User, text: str):
@@ -97,8 +106,10 @@ class AddIn(BaseModel): ids: list[str] = Field(min_length=1, max_length=256)
 @router.post("/conv/{cid}/members")
 def add_members(cid: str, b: AddIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = group(db, cid, u); g = settings(c)
+    if closed(c): raise HTTPException(409, "This group has been wrapped up")
     if g["approval"]: need_admin(c, u)
     ids = [i for i in dict.fromkeys(b.ids) if i not in c.members and len(i) <= 40]
+    if (pid := parent_of(c)) and (pc := db.get(M.Conv, pid)) and any(i not in pc.members for i in ids): raise HTTPException(400, "Add them to the group first")
     if not ids: raise HTTPException(400, "They're already in the group")
     from .user_app import setting as ua_setting
     if len(c.members) + len(ids) > (mx := ua_setting(db, "limits.maxGroupSize", u)): raise HTTPException(400, f"Groups can have at most {mx} people")
@@ -136,6 +147,10 @@ def _drop(c: M.Conv, uid: str):
         g["admins"] = [a for a in g["admins"] if a != g["owner"]]
     st = {k: dict(v) for k, v in (c.state or {}).items() if k != uid}; st[G] = g
     c.state = st; c.members = [i for i in c.members if i != uid]
+    db = Session.object_session(c)
+    for rid in (g.get("rooms") or []):  # HGV2-11: leaving a group also leaves its rooms
+        r = db.get(M.Conv, rid) if db else None
+        if r and uid in r.members: _drop(r, uid)
 
 
 @router.post("/conv/{cid}/leave")
@@ -188,6 +203,129 @@ def link_community(cid: str, b: CommunityIn, u: M.User = Depends(current_user), 
     return out(db, c, u)
 
 
+# HGV2-12 Wrapup: temporary groups. Set an end time, or finish now. Closing stops messages and joins, turns off the
+# group's QR codes and admission codes, and keeps the history readable. The owner can reopen.
+class WrapIn(BaseModel): endsAt: int | None = None
+
+@router.put("/conv/{cid}/wrapup")
+def set_end(cid: str, b: WrapIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = group(db, cid, u); need_admin(c, u)
+    if b.endsAt is not None and not (M.now_ms() < b.endsAt <= M.now_ms() + 365 * 86_400_000): raise HTTPException(400, "End time must be in the next year")
+    g = {**((c.state or {}).get(G) or {}), **settings(c), "endsAt": b.endsAt}; save(c, g)
+    changed(db, c, u, f"{u.name} set this group to wrap up" if b.endsAt else f"{u.name} removed the wrap-up time"); return out(db, c, u)
+
+
+def _revoke_invites(db: Session, c: M.Conv):
+    try:
+        from .routes_qr import QrToken
+        from sqlalchemy import update as _upd
+        db.execute(_upd(QrToken).where(QrToken.target_kind == "group", QrToken.target_id == c.id, QrToken.revoked_at.is_(None)).values(revoked_at=M.now_ms()))
+    except ImportError: pass
+    from sqlalchemy import select as _sel
+    for r in db.scalars(_sel(M.KV).where(M.KV.ns == "scoped_code")):
+        v = r.value or {}
+        if v.get("scope") == "group_admission" and v.get("target") == c.id and not v.get("revoked"): r.value = {**v, "revoked": True}
+
+
+@router.post("/conv/{cid}/close")
+def close_now(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = group(db, cid, u); need_admin(c, u)
+    if closed(c): raise HTTPException(409, "Already wrapped up")
+    g = {**((c.state or {}).get(G) or {}), **settings(c), "closedAt": M.now_ms(), "requests": []}; save(c, g); _revoke_invites(db, c)
+    from .security import audit
+    audit(db, u.handle, "group.close", c.id)
+    m = add_message(db, c, u, "system", f"{u.name} wrapped up this group — no new messages or members")
+    db.commit(); publish_msg(db, c, m)
+    from .realtime import publish
+    publish(c.members, {"type": "conv.updated", "convId": c.id}); return out(db, c, u)
+
+
+@router.post("/conv/{cid}/reopen")
+def reopen(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = group(db, cid, u)
+    if role(c, u.id) != "owner": raise HTTPException(403, "Only the owner can reopen the group")
+    g = {**((c.state or {}).get(G) or {}), **settings(c), "closedAt": None, "endsAt": None}; save(c, g)
+    changed(db, c, u, f"{u.name} reopened the group"); return out(db, c, u)
+# HGV2-05 scoped six-digit codes (dendo-01's stepup.py): "group_admission" — an admin reads a code out (or texts it);
+# the person enters it with the group id from the invite. Redeeming adds them, under the same rules as a QR join.
+def _can_issue_admission(db: Session, u: M.User, cid: str) -> bool:
+    c = db.get(M.Conv, cid)
+    return bool(c and c.group and role(c, u.id) in ("owner", "admin"))
+
+
+def _admit(db: Session, u: M.User, cid: str) -> dict:
+    from .v2common import blocked_between
+    from .user_app import setting as ua_setting
+    c = db.get(M.Conv, cid)
+    if not c or not c.group or not c.members: raise HTTPException(410, "This group is no longer available")
+    if u.id in c.members: raise HTTPException(409, "Already a member")
+    if any(blocked_between(db, u.id, m) for m in c.members): raise HTTPException(403, "You can't join this group")
+    if len(c.members) + 1 > ua_setting(db, "limits.maxGroupSize", u): raise HTTPException(409, "This group is full")
+    st = {k: dict(v) for k, v in (c.state or {}).items()}; st[u.id] = {}; c.state = st; c.members = [*c.members, u.id]
+    add_message(db, c, u, "system", f"{u.name} joined with a code")
+    db.flush()
+    from .realtime import publish
+    publish(c.members, {"type": "conv.updated", "convId": c.id})
+    return {"convId": c.id, "title": c.title}
+
+
+try:
+    from . import stepup as _stepup
+    _stepup.register_scope("group_admission", _can_issue_admission, _admit)
+except ImportError:  # stepup not on this build yet
+    pass
+
+
+# HGV2-11 Rooms: a group can hold rooms — each room is itself a group chat (same model, same roles and settings) whose
+# members must be members of the parent group. Rooms are listed in the parent's settings; a room points to its parent.
+# Leaving or being removed from the parent removes you from every room in it (live revoke).
+class RoomIn(BaseModel):
+    title: str = Field(min_length=1, max_length=80); members: list[str] = Field(default_factory=list, max_length=1024)
+    onlyAdminsPost: bool = False
+
+
+def parent_of(c: M.Conv) -> str | None: return ((c.state or {}).get(G) or {}).get("parent")
+
+
+@router.post("/conv/{cid}/rooms")
+def create_room(cid: str, b: RoomIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    p = group(db, cid, u); need_admin(p, u)
+    if parent_of(p): raise HTTPException(400, "Rooms can't hold rooms")
+    pg = {**((p.state or {}).get(G) or {}), **settings(p)}
+    if len(pg.get("rooms") or []) >= 50: raise HTTPException(400, "A group can have up to 50 rooms")
+    ids = [i for i in dict.fromkeys(b.members) if i != u.id]
+    if any(i not in p.members for i in ids): raise HTTPException(400, "Everyone in a room must be in the group")
+    r = M.Conv(title=" ".join(b.title.split())[:80], group=True, members=[u.id, *ids], created_by=u.id,
+               state={u.id: {}, **{i: {} for i in ids}, G: {"owner": u.id, "admins": [a for a in pg["admins"] + [pg["owner"]] if a in ids],
+                                                            "parent": p.id, "onlyAdminsPost": b.onlyAdminsPost}})
+    db.add(r); db.flush()
+    pg["rooms"] = [*(pg.get("rooms") or []), r.id]; save(p, pg)
+    changed(db, p, u, f"{u.name} made the room {r.title}"); return out(db, r, u)
+
+
+@router.get("/conv/{cid}/rooms")
+def list_rooms(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    p = group(db, cid, u); adm = role(p, u.id) in ("owner", "admin")
+    rows = []
+    for rid in (((p.state or {}).get(G) or {}).get("rooms") or []):
+        r = db.get(M.Conv, rid)
+        if not r: continue
+        if u.id in r.members or adm: rows.append({"id": r.id, "title": r.title, "members": len(r.members), "joined": u.id in r.members, "myRole": role(r, u.id)})
+    return rows
+
+
+@router.post("/conv/{cid}/rooms/{rid}/join")
+def join_room(cid: str, rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Group admins can step into any room of their group (to moderate); others are added by a room admin."""
+    p = group(db, cid, u); r = db.get(M.Conv, rid)
+    if not r or parent_of(r) != p.id: raise HTTPException(404, "Room not found")
+    if role(p, u.id) not in ("owner", "admin"): raise HTTPException(403, "Ask a room admin to add you")
+    if u.id not in r.members:
+        st = {k: dict(v) for k, v in (r.state or {}).items()}; st[u.id] = {}; r.state = st; r.members = [*r.members, u.id]
+        changed(db, r, u, f"{u.name} (group admin) joined")
+    return out(db, r, u)
+
+
 # HGV2-10: join requests from "request" QR codes (routes_qr._use_group) — admins approve or decline.
 @router.get("/conv/{cid}/requests")
 def list_requests(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -197,20 +335,3 @@ def list_requests(cid: str, u: M.User = Depends(current_user), db: Session = Dep
         t = db.get(M.User, r["uid"])
         if t and not t.suspended: out_.append({"user": user_json(t), "note": r.get("note", ""), "at": r.get("at")})
     return out_
-
-
-class DecideIn(BaseModel): approve: bool
-
-@router.post("/conv/{cid}/requests/{uid}")
-def decide_request(cid: str, uid: str, b: DecideIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    c = group(db, cid, u); need_admin(c, u)
-    g = {**((c.state or {}).get(G) or {}), **settings(c)}
-    reqs = g.get("requests") or []
-    if not any(r.get("uid") == uid for r in reqs): raise HTTPException(404, "No request from that person")
-    g["requests"] = [r for r in reqs if r.get("uid") != uid]; save(c, g)
-    t = db.get(M.User, uid)
-    if b.approve and t and not t.suspended and uid not in c.members:
-        st = {k: dict(v) for k, v in (c.state or {}).items()}; st[uid] = {}; c.state = st; c.members = [*c.members, uid]
-        changed(db, c, u, f"{u.name} let {t.name.split()[0]} in")
-    else: db.commit()
-    return out(db, c, u)
