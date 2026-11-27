@@ -10,7 +10,10 @@ MEDIA_BODY = 50 * 1024 * 1024 + 400_000  # 50 MB video + multipart overhead
 SEC_HEADERS = [(b"x-content-type-options", b"nosniff"), (b"x-frame-options", b"DENY"), (b"referrer-policy", b"no-referrer"),
                (b"permissions-policy", b"camera=(), microphone=(), geolocation=(), payment=()"), (b"cache-control", b"no-store")]
 CHAT_PREFIXES = ("/friends", "/pings", "/conv", "/messages", "/search/messages", "/bridge", "/status", "/towns")
-SOCIAL_PREFIXES = ("/posts",)
+# Glow-only APIs: the "social" module switch and kill switch must cover all of them, not just /posts (HGV2-01).
+# Shared surfaces (/me, /users, /search, /notices, /uploads, /media) stay open so Hush keeps working when Glow is off.
+SOCIAL_PREFIXES = ("/posts", "/comments", "/collections", "/feed", "/follow", "/sparks", "/stickers", "/chains", "/echoes",
+                   "/vouches", "/trends", "/lifereel", "/sounds", "/creators")
 OTP_PATHS = ("/auth/otp/request", "/auth/register")
 
 async def _send_json(send, status: int, detail: str, extra=()):
