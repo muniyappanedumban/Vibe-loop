@@ -6,7 +6,7 @@ import { Advertisers, Business, Creators } from './pages/Audience';
 import { About, Help, Safety } from './pages/Company';
 import Contact from './pages/Contact';
 import { Cookies, Delivery, NotFound, Privacy, Refunds, Terms } from './pages/Legal';
-import { Login, Signup } from './pages/Auth';
+import { Login, SpaceLogin, Signup } from './pages/Auth';
 import { ProductDetail, ProductsIndex } from './pages/Products';
 
 export function AppRoutes() {
@@ -31,6 +31,8 @@ export function AppRoutes() {
         <Route path="refund" element={<Refunds />} />
         <Route path="shipping" element={<Delivery />} />
         <Route path="login" element={<Login />} />
+        <Route path="login/hush" element={<SpaceLogin space="hush" />} />
+        <Route path="login/glow" element={<SpaceLogin space="glow" />} />
         <Route path="signup" element={<Signup />} />
         <Route path="*" element={<NotFound />} />
       </Route>
