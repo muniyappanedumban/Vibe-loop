@@ -9,6 +9,7 @@ P = [{"id": "chai_glow", "lens": "chai", "name": "Chai glow", "i18n": {"ta": "ро
 
 
 def test_put_validate_and_serve(client, admin):
+    client.put("/admin/rights/settings", json={"enforce": False}, headers=admin)  # rights gating is covered in test_rights.py
     assert client.put("/admin/media/presets", json=[{**P[0], "lens": "nope"}], headers=admin).status_code == 400
     assert client.put("/admin/media/presets", json=[{**P[0], "params": {"light": 0.9}}], headers=admin).status_code == 400
     assert client.put("/admin/media/presets", json=[P[0], P[0]], headers=admin).status_code == 400
@@ -21,6 +22,7 @@ def test_put_validate_and_serve(client, admin):
     db = SessionLocal(); assert db.query(M.Audit).filter_by(action="media.presets").count() == 1; db.close()
 
 def test_teen_hidden_and_rbac(client, admin):
+    client.put("/admin/rights/settings", json={"enforce": False}, headers=admin)
     client.put("/admin/media/presets", json=P, headers=admin)
     db = SessionLocal(); u = db.get(M.User, "u5"); u.profile = {**(u.profile or {}), "teen": True}; u.role = "moderator"; db.commit(); email = u.email; db.close()
     h = login(client, email)
