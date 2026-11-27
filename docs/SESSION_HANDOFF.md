@@ -2,6 +2,18 @@
 
 Each session appends: changed files/PRs, tests, migrations, flags, known issues, next task. Newest first.
 
+## 2026-11-28 (early) — vibeloop1
+- CI still billing-blocked (every job fails in 2-3 s). Nothing merged since #265. I hold the migration token for #269 -> #284.
+- New PRs: #325 config history + rollback; #326 circuit breakers + dead-letter queue (migration c8e0a2b4d6f9, end of line);
+  #329 crash-free sessions + availability vs targets; #332 navigation check (0 unregistered); #350 network/offline e2e (6/6)
+  + CI e2e job + 30-min soak (PASS: 88,997 req, 0 errors, RSS flat); #357 compression (2G first screen 51 s -> 15 s);
+  #362 secret scan + migration round trip (66 revisions) + PR template.
+- Sealed E2EE (#293): steps 1-3 done and verified end to end (two real Olm/Megolm machines, message via the chat API);
+  vibeloop2's chat wiring #318 stacks on it. Native (step 4) and independent review still to do.
+- Parked: lazy-loading screens (-11% bundle, broke post-sign-in navigation on web) — saved in scratchpad, not in any PR.
+- Owner actions found: restrict the Firebase Android API key to app.vibeloop.mobile; external uptime probe; Actions billing.
+- Next: stress results into #350; then EM-24-013 crypto checks, remaining EM-24/25 partials.
+
 ## 2026-11-27 (late night) — vibeloop1
 - Owner directive: continuous execution, any session may merge own PRs on green, NO deploy (.coord/OWNER_DIRECTIVE_CONTINUOUS_EXECUTION.md).
 - BLOCKER: GitHub Actions jobs fail in 1 s with no steps since ~17:38 UTC (billing). Nothing can merge until the owner fixes it.
