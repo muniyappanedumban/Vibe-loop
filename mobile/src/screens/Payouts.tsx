@@ -1,5 +1,6 @@
 // Creator-studio money screens (Go-Live Gate, Bag Check, Cashout) — restored; shown only when admin keeps their screens ON.
 import React, { useState } from 'react';
+import { KycStatusCard } from './PayoutDetails';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect } from 'react-native-svg';
@@ -93,6 +94,7 @@ export function Earnings({ navigation }: any) {
   return (
     <Screen>
       <Header title="Bag Check" sub="Transparent — every fee shown" right={<DemoTag />} />
+      <KycStatusCard navigation={navigation} />
       <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.bal}>
         <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '700' }}>Available balance</Text>
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 40, letterSpacing: -1.5 }}>{money(balanceOf(st))}</Text>
@@ -125,6 +127,7 @@ export function Payout({ navigation }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title="Cashout" sub="Requires your signed approval" />
+        <KycStatusCard navigation={navigation} />
         <Card style={{ alignItems: 'center', paddingVertical: 26 }}>
           <Text style={T.small}>Amount</Text>
           <Text style={{ fontSize: 48, fontWeight: '700', letterSpacing: -2, color: C.ink }}>{money(n)}</Text>

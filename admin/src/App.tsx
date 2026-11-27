@@ -1,5 +1,6 @@
 import { Fragment, createContext, useContext, useEffect, useMemo, useReducer, useState } from 'react';
 import { MADE_BY } from './madeBy';
+import { KycDesk } from './pages/KycDesk';
 import type { Dispatch, ReactNode } from 'react';
 import { initialState, reducer, ROLES, DEFAULT_FLAGS, defaultSettings } from './store';
 import type { Action, State } from './store';
@@ -29,14 +30,14 @@ export const PAGES = [
   ['navigation', 'Nav Builder'], ['themes', 'Theme Studio'], ['userapp', 'User App Settings'], ['switches', 'All Switches'], ['screens', 'Screen Switches'], ['limits', 'Feature Dials'], ['zones', 'Zones'], ['slabs', 'Tiers'], ['languages', 'Lingo'], ['preview', 'Preview Room'],
   ['otp', 'Login Watch'], ['identity', 'ID Desk'], ['chat', 'Hush & Hoods'], ['channels', 'Channels'],
   ['realtime', 'Realtime Monitor'], ['render', 'Render Queue'], ['calls', 'Call Log'], ['push', 'Push Center'], ['e2ee', 'E2EE & Keys'],
-  ['finance', 'Finance Centre'], ['cashflow', 'Cash Flow'], ['refunds', 'Refund Desk'], ['recon', 'Reconcile'], ['earn', 'Earn & Books'], ['money', 'Money switches'], ['plans', 'Backstage Pass'], ['countries', 'Country pricing'], ['boosts', 'Boosts'], ['stash', 'Stash'], ['plugs', 'Plugs'],
+  ['finance', 'Finance Centre'], ['kyc', 'KYC Desk'], ['cashflow', 'Cash Flow'], ['refunds', 'Refund Desk'], ['recon', 'Reconcile'], ['earn', 'Earn & Books'], ['money', 'Money switches'], ['plans', 'Backstage Pass'], ['countries', 'Country pricing'], ['boosts', 'Boosts'], ['stash', 'Stash'], ['plugs', 'Plugs'],
   ['promos', 'Promos'], ['uploads', 'Uploads'],
   ['pages', 'Page Studio'], ['blog', 'The Loopdown / Fresh Wire'], ['reviews', 'Reviews Desk'], ['speakup', 'Speak Up Desk'], ['copyright', 'Copyright Desk'], ['stickers', 'Sticker Watch'],
   ['settings', 'Control Room'], ['emoji', 'VibeMoji Vault'], ['features', "What's In"], ['search', 'Seek'], ['learn', 'Level Up'],
 ] as const;
 /** Permission each admin page needs (read). Pages not listed are open to every staff role. Mirrors the server's perm() checks. */
 const PAGE_PERM: Partial<Record<string, string>> = {
-  users: 'users.read', moderation: 'moderation.read', payouts: 'finance.read', flags: 'config.read', audit: 'audit.read', privacy: 'privacy.read',
+  users: 'users.read', moderation: 'moderation.read', payouts: 'finance.read', kyc: 'finance.read', flags: 'config.read', audit: 'audit.read', privacy: 'privacy.read',
   abuse: 'security.read', appeals: 'moderation.read', scan: 'moderation.read', incidents: 'moderation.read', extras: 'moderation.read', revenue: 'finance.read',
   announcements: 'content.read', roles: 'roles.read', navigation: 'config.read', themes: 'config.read', userapp: 'config.read', switches: 'config.read',
   screens: 'config.read', limits: 'config.read', zones: 'config.read', slabs: 'config.read', languages: 'config.read', preview: 'config.read',
@@ -2435,7 +2436,7 @@ function Tabs<T extends string>({ v, set, opts }: { v: T; set: (t: T) => void; o
   return <div className="tabs">{opts.map(([k, l]) => <button key={k} className={v === k ? 'on' : ''} onClick={() => set(k)}>{l}</button>)}</div>;
 }
 
-const VIEWS: Record<Slug, () => ReactNode> = { dashboard: Dashboard, users: Users, moderation: Moderation, payouts: Payouts, health: VitalsPage, costs: Costs, flags: Flags, audit: Audit, privacy: Privacy, abuse: Abuse, appeals: Appeals, scan: ScanQueue, incidents: Incidents, extras: Extras, revenue: Revenue, announcements: Announcements, roles: Roles, settings: SettingsPage, emoji: Emoji, features: Features, search: GlobalSearch,
+const VIEWS: Record<Slug, () => ReactNode> = { kyc: KycDesk, dashboard: Dashboard, users: Users, moderation: Moderation, payouts: Payouts, health: VitalsPage, costs: Costs, flags: Flags, audit: Audit, privacy: Privacy, abuse: Abuse, appeals: Appeals, scan: ScanQueue, incidents: Incidents, extras: Extras, revenue: Revenue, announcements: Announcements, roles: Roles, settings: SettingsPage, emoji: Emoji, features: Features, search: GlobalSearch,
   navigation: NavigationPage, userapp: UserAppSettingsPage, switches: AllSwitchesPage, bi: BiPage, sounds: SoundsPage, earn: EarnBooksPage, channels: ChannelsPage, location: LocationPage, themes: ThemesPage, screens: ScreensPage, limits: LimitsPage, zones: ZonesPage, slabs: SlabsPage, languages: LanguagesPage, preview: PreviewPage, otp: OtpPage, identity: IdentityPage, chat: ChatPage, learn: LearnPage, realtime: RealtimePage, finance: FinancePage, render: RenderPage, refunds: RefundsPage, recon: ReconPage, analytics: AnalyticsPage, copyright: CopyrightPage, stickers: StickersPage, calls: CallsPage, push: PushPage, e2ee: E2eePage,
   cashflow: CashFlowPage, money: MoneyPage, plans: PlansPage, countries: CountriesPage, boosts: BoostsPage, stash: StashPage, plugs: PlugsPage, promos: PromosPage, uploads: UploadsPage,
   pages: PagesPage, blog: BlogPage, reviews: ReviewsPage, speakup: SpeakUpPage };
