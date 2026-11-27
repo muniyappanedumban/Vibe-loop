@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from . import models as M
 from . import models_ads as A
 
-K_MIN = 5
+from .routes_ad_measure import K_MIN  # same suppression rule as aggregate ad insights (groups under 20 people)
 INVALID_REASONS = ("token", "duplicate", "session_cap", "no_impression", "no_view", "inactive", "budget", "funds")
 
 
