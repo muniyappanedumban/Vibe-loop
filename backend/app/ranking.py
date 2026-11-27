@@ -106,7 +106,11 @@ def user_context(db: Session, u: M.User) -> dict:
     dial = (u.social or {}).get("feedDial") or {}
     if not personalization(u)["activity"]:  # activity-based personalization off: only explicit choices count
         inter_authors, liked_interests = {}, {}
-    return {"follows": follows, "friends": friends, "interactions": inter_authors, "likedInterests": liked_interests, "chosen": chosen, "ni": ni,
+    from .content_prefs import active
+    prefs = active(db, u, "glow")
+    chosen |= prefs["interested"].get("topic", set())                       # "Interested" in a topic counts like a chosen interest
+    for a in prefs["interested"].get("author", set()): inter_authors[a] = inter_authors.get(a, 0) + 6
+    return {"follows": follows, "friends": friends, "interactions": inter_authors, "likedInterests": liked_interests, "chosen": chosen, "ni": ni, "prefs": prefs,
             "friendsDial": float(dial.get("friends", 0.5)), "hypeDial": float(dial.get("hype", 0.5))}
 
 def engagement_counts(db: Session, ids: list[str]) -> dict[str, dict]:

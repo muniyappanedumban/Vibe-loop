@@ -103,7 +103,9 @@ def tag_posts(db: Session, u: M.User, tag: str, limit: int) -> list[M.Post]:
     cands = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.author_id.not_in(hide or {""}),  # noqa: E712
                                             or_(func.lower(cast(M.Post.tags, Text)).like(f'%"{t}"%'), func.lower(cast(M.Post.tags, Text)).like(f'%"#{t}"%')))
                         .order_by(M.Post.at.desc()).limit(limit * 3)).all()
-    return [p for p in cands if t in {tag_norm(x) for x in (p.tags or [])} and can_see(db, p, u)][:limit]
+    from .content_prefs import active, post_blocked
+    prefs = active(db, u, "glow")
+    return [p for p in cands if t in {tag_norm(x) for x in (p.tags or [])} and can_see(db, p, u) and not post_blocked(prefs, p)][:limit]
 
 
 def text_posts(db: Session, u: M.User, q: str, limit: int) -> list[M.Post]:
@@ -115,7 +117,9 @@ def text_posts(db: Session, u: M.User, q: str, limit: int) -> list[M.Post]:
         match = or_(match, sim > 0.5); order = [sim.desc(), M.Post.at.desc()]
     cands = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.author_id.not_in(hide or {""}), match)  # noqa: E712
                        .order_by(*order).limit(limit * 3)).all()
-    return [p for p in cands if can_see(db, p, u)][:limit]
+    from .content_prefs import active, post_blocked
+    prefs = active(db, u, "glow")
+    return [p for p in cands if can_see(db, p, u) and not post_blocked(prefs, p)][:limit]
 
 
 def loops(db: Session, q: str, limit: int) -> list[M.Loop]:

@@ -19,6 +19,8 @@ from .serial import posts_json
 from .routes_feed import can_see, my_circles, blocked_ids, viewable_post
 
 router = APIRouter()
+from . import content_prefs as _CP  # noqa: E402  FSI-3 content preferences
+router.include_router(_CP.router)
 from . import regional_trends as _RTR  # noqa: E402  ADMIN-6 regional trends
 router.include_router(_RTR.router)
 from . import spark_boost as SB  # noqa: E402  Spark Boost (mounted here; ranking hook below)
@@ -43,8 +45,10 @@ def _visible(db: Session, u: M.User, posts: list[M.Post], ctx: dict | None = Non
     from .routes_v6 import hidden_private
     circles, hid = my_circles(db, u), hidden_private(db, u)
     ni = ctx["ni"] if ctx else {k: set() for k in RK.NI_KINDS.values()}
+    from .content_prefs import active, post_blocked
+    prefs = ctx["prefs"] if ctx and "prefs" in ctx else active(db, u, "glow")
     return [p for p in posts if can_see(db, p, u, circles, hid) and p.id not in ni["ni_post"] and p.author_id not in ni["ni_author"]
-            and (p.interest or "").lower() not in ni["ni_topic"] and (p.mood or "").lower() not in ni["ni_topic"]]
+            and (p.interest or "").lower() not in ni["ni_topic"] and (p.mood or "").lower() not in ni["ni_topic"] and not post_blocked(prefs, p)]
 
 def tab_allowed(db: Session, u: M.User, mode: str):
     from .user_app import setting, LEGACY_TABS
@@ -115,6 +119,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
 # ---------- negative feedback ----------
 class NotInterestedIn(BaseModel):
     reason: Literal["post", "author", "topic"] = "post"
+    why: Literal["not_relevant", "fewer_like_this", "topic", "creator", "repetitive", "inappropriate", "seen", "language", "other"] | None = None
 
 @router.post("/posts/{pid}/not-interested")
 def not_interested(pid: str, b: NotInterestedIn | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -123,14 +128,21 @@ def not_interested(pid: str, b: NotInterestedIn | None = None, u: M.User = Depen
     target = {"post": p.id, "author": p.author_id, "topic": (p.interest or "").lower()}[reason]
     if not target: raise HTTPException(400, "This post has no topic")
     kind = RK.NI_KINDS[reason]
-    if not db.get(M.Edge, (u.id, kind, target)): db.add(M.Edge(user_id=u.id, kind=kind, target=target)); db.commit()
-    return {"ok": True, "reason": reason, "target": target}
+    if not db.get(M.Edge, (u.id, kind, target)): db.add(M.Edge(user_id=u.id, kind=kind, target=target))
+    from .content_prefs import save, PrefIn  # FSI-3: also kept with its reason in Content preferences (undo there or here)
+    row = save(db, u, PrefIn(module="glow", kind="ni", targetType=reason, target=target, reason=b.why if b else None))
+    db.commit()
+    return {"ok": True, "reason": reason, "target": target, "prefId": row.id}
 
 @router.delete("/me/not-interested/{reason}/{target}")
 def undo_not_interested(reason: Literal["post", "author", "topic"], target: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .content_prefs import ContentPref, norm_target
     e = db.get(M.Edge, (u.id, RK.NI_KINDS[reason], target[:40]))
-    if not e: raise HTTPException(404, "Not found")
-    db.delete(e); db.commit(); return {"ok": True}
+    n = db.query(ContentPref).filter(ContentPref.user_id == u.id, ContentPref.module == "glow", ContentPref.kind == "ni", ContentPref.target_type == reason,
+                                     ContentPref.target == norm_target(reason, target)).delete(synchronize_session=False)
+    if not e and not n: raise HTTPException(404, "Not found")
+    if e: db.delete(e)
+    db.commit(); return {"ok": True}
 
 @router.get("/me/not-interested")
 def list_not_interested(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
