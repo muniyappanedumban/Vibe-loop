@@ -8,6 +8,11 @@ const ALL = [B2, B3, B4, B5, B6, B7, B8, B9, B10, B11, B12, B13, B14, B15, B16, 
 import { GetStarted } from '../GetStarted';
 import { MemeMaker } from '../MemeMaker';
 import { StudioHub } from '../StudioHub';
+import { PosterMaker } from '../PosterMaker';
 // GetStarted (Onboarding v2, VibeReach U1) rides on this registry so it needs no App.tsx change.
-export const ADDON_SCREENS = Object.assign({}, ...ALL.map(b => b.SCREENS), { GetStarted, MemeMaker, StudioHub });
+export const ADDON_SCREENS = Object.assign({}, ...ALL.map(b => b.SCREENS), { GetStarted, MemeMaker, StudioHub, PosterMaker });
 export const ADDON_ENTRIES: AddonEntry[] = ALL.flatMap(b => b.ENTRIES);
+
+// #137: add / change phone (own line so it doesn't collide with other registry edits)
+import { AddPhone } from '../AddPhone';
+Object.assign(ADDON_SCREENS, { AddPhone });

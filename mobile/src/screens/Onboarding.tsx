@@ -98,7 +98,7 @@ export default function Onboarding({ navigation }: any) {
       </ScrollView>
       <View style={{ paddingHorizontal: 22, paddingBottom: ins.bottom + 20 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginBottom: 16 }}>
-          {SLIDES.map((sl, n) => <Pressable key={sl.key} onPress={() => go(n)} accessibilityLabel={`Slide ${n + 1}`}><View style={[s.dot, n === i && s.dotOn]} /></Pressable>)}
+          {SLIDES.map((sl, n) => <Pressable key={sl.key} onPress={() => go(n)} accessibilityRole="button" accessibilityLabel={`Slide ${n + 1} of ${SLIDES.length}`} accessibilityState={{ selected: n === i }} hitSlop={{ top: 18, bottom: 18, left: 4, right: 4 }} style={{ minWidth: 24, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><View style={[s.dot, n === i && s.dotOn]} /></Pressable>)}
         </View>
         <Btn title={last ? 'Get started' : 'Next'} icon={last ? 'spark' : undefined} onPress={() => (last ? navigation.navigate('SignIn') : go(i + 1))} />
       </View>

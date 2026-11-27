@@ -62,7 +62,7 @@ export function StreakGarden() {
         <Text style={{ fontSize: 64 }}>{PLANT[d.stage] ?? '🌱'}</Text>
         <Text style={T.h2}>{d.stageName}</Text>
         <Text style={T.small}>{d.streak}-day streak{d.nextStageAt ? ` · next stage at ${d.nextStageAt} days` : ' · fully grown'}</Text>
-        <View style={{ marginTop: 8 }}><Tag label={d.wateredToday ? 'WATERED TODAY' : 'THIRSTY — POST TODAY'} color={d.wateredToday ? '#12A27C' : C.pink} /></View>
+        <View style={{ marginTop: 8 }}><Tag label={d.wateredToday ? 'WATERED TODAY' : 'THIRSTY — POST TODAY'} color={d.wateredToday ? C.money : C.pink} /></View>
       </Card>
       <Section title="Last 14 days"><Card><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {d.days.map(x => <View key={x.day} style={{ alignItems: 'center', width: 36 }}><Text style={{ fontSize: 18 }}>{x.state === 'watered' ? '💧' : x.state === 'frozen' ? '❄️' : '·'}</Text><Text style={T.tiny}>{x.day.slice(8)}</Text></View>)}
@@ -107,7 +107,7 @@ export function MicroChallenge({ route }: any) {
       <Section title={`Entries (${d.list?.length ?? 0})`}><Card>
         {(d.list ?? []).map(e => <Row key={e.id} icon={e.mediaUrl ? 'image' : 'text'} title={`${e.user?.name ?? 'Someone'}${e.mine ? ' (you)' : ''}`} sub={`${e.text} · ${ago(e.at)}`}
           right={e.mine || d.ended ? <Tag label={`▲ ${e.votes}`} /> : <Pressable accessibilityRole="button" accessibilityLabel="Upvote" onPress={() => !busy && run(() => call('POST', `/addons/b2/challenges/entries/${e.id}/vote`))}>
-            <Tag label={`${e.voted ? '▲' : '△'} ${e.votes}`} color={e.voted ? C.violet : C.inkSoft} bg={e.voted ? C.violetSoft : '#F1F1F4'} /></Pressable>} />)}
+            <Tag label={`${e.voted ? '▲' : '△'} ${e.votes}`} color={e.voted ? C.violet : C.inkSoft} bg={e.voted ? C.violetSoft : C.track} /></Pressable>} />)}
         {!(d.list ?? []).length ? <Empty text="No entries yet — be the first." /> : null}
       </Card></Section>
     </>}
@@ -159,7 +159,7 @@ export function HotTakeDuel({ route, navigation }: any) {
   const col = (title: string, takes: Take[] = []) => <Section title={title}><Card>
     {takes.map(t => <Row key={t.id} icon="comment" title={t.argument} sub={`${t.user?.name ?? 'Someone'}${t.mine ? ' (you)' : ''} · ${ago(t.at)}`}
       right={t.mine ? <Tag label={`+${t.backers}`} /> : <Pressable accessibilityRole="button" accessibilityLabel="Back this argument" onPress={() => !busy && run(() => call('POST', `/addons/b2/duels/takes/${t.id}/back`))}>
-        <Tag label={`${t.backed ? '★' : '☆'} ${t.backers}`} color={t.backed ? C.violet : C.inkSoft} bg={t.backed ? C.violetSoft : '#F1F1F4'} /></Pressable>} />)}
+        <Tag label={`${t.backed ? '★' : '☆'} ${t.backers}`} color={t.backed ? C.violet : C.inkSoft} bg={t.backed ? C.violetSoft : C.track} /></Pressable>} />)}
     {!takes.length ? <Empty text="No arguments on this side yet." /> : null}</Card></Section>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title="Hot Take" sub={d ? `${d.countA + d.countB} people picked a side` : ''} />
@@ -196,7 +196,7 @@ export function GratitudeJar() {
       {r.throwback ? <Row icon="archive" title="From your jar" sub={`${r.throwback.text} · ${r.throwback.day}`} /> : null}
     </Card></Section> : null}
     <Section title="Notes">{!d ? <Wait err={err} retry={reload} /> : <Card>
-      {d.notes.map(n => <Row key={n.id} icon="smile" title={n.text} sub={n.day} right={<Pressable accessibilityRole="button" accessibilityLabel="Delete note" onPress={() => !busy && run(() => call('DELETE', `/addons/b2/gratitude/${n.id}`), 'Removed')}><Tag label="Remove" color={C.inkSoft} bg="#F1F1F4" /></Pressable>} />)}
+      {d.notes.map(n => <Row key={n.id} icon="smile" title={n.text} sub={n.day} right={<Pressable accessibilityRole="button" accessibilityLabel="Delete note" onPress={() => !busy && run(() => call('DELETE', `/addons/b2/gratitude/${n.id}`), 'Removed')}><Tag label="Remove" color={C.inkSoft} bg={C.track} /></Pressable>} />)}
       {!d.notes.length ? <Empty text="Your jar is empty this month — add the first note." /> : null}
     </Card>}</Section>
   </Screen>{toast}</View>;

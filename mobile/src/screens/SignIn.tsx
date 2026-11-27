@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
-import { View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
+import { View, Text, StyleSheet, Pressable, TextInput, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, S, T } from '../theme/tokens';
 import { Screen, Btn, Field, Card, useToast, Tag, IconBtn } from '../components/UI';
@@ -8,7 +8,8 @@ import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { BubbleMoji } from '../chat/BubbleMojiView';
 import { useSession, call, MAX_ACCOUNTS } from '../lib/api';
-import { requestOtp, register, verifyOtp, verifyMfa, OtpTicket } from '../lib/sync';
+import { requestOtp, register, verifyOtp, verifyMfa, OtpTicket, verifySignup, resendSignupCode } from '../lib/sync';
+import { PhoneField, validPhone, digitsOf } from '../components/PhoneField';
 import { useStore } from '../store/useStore';
 import { useConfig, useLimit, useAccess } from '../lib/config';
 import { ApiError } from '../lib/api';
@@ -23,12 +24,15 @@ export const handleProblem = (h: string) => {
 
 export default function SignIn({ navigation, route }: any) {
   const sess = useSession(); const adding = !!route?.params?.add;
-  const [tab, setTab] = useState<'in' | 'up'>('in'); const [step, setStep] = useState<'id' | 'code' | 'mfa'>('id'); const [mfaTicket, setMfaTicket] = useState(''); const [mfaCode, setMfaCode] = useState('');
-  const [ident, setIdent] = useState(''); const [handle, setHandle] = useState(''); const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [dob, setDob] = useState('');
+  const [tab, setTab] = useState<'in' | 'up'>('in'); const [step, setStep] = useState<'id' | 'code' | 'mfa' | 'verify2'>('id'); const [mfaTicket, setMfaTicket] = useState(''); const [mfaCode, setMfaCode] = useState('');
+  const [ident, setIdent] = useState(''); const [handle, setHandle] = useState(''); const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [dob, setDob] = useState(''); const [phone, setPhone] = useState('');
+  // #137 sign-up verifies both: separate codes, tickets and resend timers for email and SMS
+  const [two, setTwo] = useState<{ email: any; phone: any } | null>(null); const [eCode, setECode] = useState(''); const [pCode, setPCode] = useState(''); const [done2, setDone2] = useState({ email: false, phone: false }); const [eWait, setEWait] = useState(0); const [pWait, setPWait] = useState(0);
   const [ticket, setTicket] = useState<OtpTicket | null>(null); const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const [wait, setWait] = useState(0);
   const [url, setUrl] = useState(sess.apiUrl); const [showUrl, setShowUrl] = useState(false); const [ping, setPing] = useState<string | null>(null);
   const codeRef = useRef<any>(null); const { toast, show } = useToast();
   useEffect(() => { if (!wait) return; const t = setTimeout(() => setWait(w => w - 1), 1000); return () => clearTimeout(t); }, [wait]);
+  useEffect(() => { if (!eWait && !pWait) return; const t = setTimeout(() => { setEWait(w => Math.max(0, w - 1)); setPWait(w => Math.max(0, w - 1)); }, 1000); return () => clearTimeout(t); }, [eWait, pWait]);
   const maxAcc = Math.min(MAX_ACCOUNTS, useLimit('maxAccounts', MAX_ACCOUNTS)); const resendSec = useLimit('otpResendSec', 0); const signupOpen = useAccess()?.signupOpen !== false; const safety = useConfig(s => (s.cfg as any).safety); const ageGate = safety?.ageGate !== false;
   useEffect(() => { if (!signupOpen && tab === 'up') setTab('in'); }, [signupOpen, tab]);
   const full = !adding ? false : sess.accounts.length >= maxAcc;
@@ -37,9 +41,16 @@ export default function SignIn({ navigation, route }: any) {
   const send = async () => {
     sess.setApiUrl(url);
     if (tab === 'up') { const hp = handleProblem(handle); if (hp) return show(hp, 'err'); if (name.trim().length < 2) return show('Add your display name', 'err'); if (ageGate && !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return show('Add your date of birth as YYYY-MM-DD', 'err'); if (!/^\S+@\S+\.\S+$/.test(email)) return show('Add an email for codes & recovery', 'err'); }
-    else if (ident.trim().length < 3) return show('Enter your @ID or email', 'err');
+    if (tab === 'up' && !validPhone(phone)) return show('Add your 10-digit mobile number', 'err');
+    else if (tab === 'in' && ident.trim().length < 3) return show('Enter your phone number, email or @ID', 'err');
     setBusy(true);
-    try { const t = tab === 'up' ? await register(handle, name, email, dob || undefined) : await requestOtp(ident); setTicket(t); setStep('code'); setCode(''); setWait(Math.max(30, resendSec)); setTimeout(() => codeRef.current?.focus(), 200); }
+    try {
+      if (tab === 'up') {
+        const t = await register(handle, name, email, dob || undefined, '+91' + digitsOf(phone));
+        if (t.phone && t.email) { setTwo({ email: t.email, phone: t.phone }); setECode(''); setPCode(''); setDone2({ email: false, phone: false }); setEWait(30); setPWait(30); setStep('verify2'); return; }
+        setTicket(t); setStep('code'); setCode(''); setWait(Math.max(30, resendSec)); setTimeout(() => codeRef.current?.focus(), 200); return;
+      }
+      const t = await requestOtp(ident); setTicket(t); setStep('code'); setCode(''); setWait(Math.max(30, resendSec)); setTimeout(() => codeRef.current?.focus(), 200); }
     catch (e: any) { show(e.message, 'err'); if (e instanceof ApiError && e.status === 429) setWait(Math.max(e.retryAfter ?? 60, resendSec, 1)); } finally { setBusy(false); }
   };
   const verify = async (c = code) => {
@@ -48,17 +59,35 @@ export default function SignIn({ navigation, route }: any) {
     try {
       const r = await verifyOtp(identifier, c);
       if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaCode(''); setStep('mfa'); return; }
-      goHome();
+      goHome(r);
     }
     catch (e: any) { show(e.message, 'err'); setCode(''); } finally { setBusy(false); }
   };
-  const goHome = async () => {
+  // #137 sign-up: verify whichever codes are filled; the account becomes active when both email and phone are done
+  const verifyBoth = async (ec = eCode, pc = pCode) => {
+    const codes: any = {}; if (!done2.email && ec.length === 6) codes.emailCode = ec; if (!done2.phone && pc.length === 6) codes.phoneCode = pc;
+    if (!Object.keys(codes).length) return;
+    setBusy(true);
+    try {
+      const r: any = await verifySignup(email, codes);
+      if (r.done === false) { setDone2({ email: r.emailVerified, phone: r.phoneVerified }); show(r.emailVerified && !r.phoneVerified ? 'Email verified — now the SMS code' : 'Phone verified — now the email code'); return; }
+      if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setStep('mfa'); return; }
+      goHome(r);
+    } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+  };
+  const resend2 = async (ch: 'email' | 'sms') => {
+    try { const t = await resendSignupCode(email, ch); setTwo(x => x ? (ch === 'sms' ? { ...x, phone: t } : { ...x, email: t }) : x); ch === 'sms' ? setPWait(t.resendIn ?? 30) : setEWait(t.resendIn ?? 30); show('New code sent'); }
+    catch (e: any) { show(e.message, 'err'); if (e?.retryAfter) ch === 'sms' ? setPWait(e.retryAfter) : setEWait(e.retryAfter); }
+  };
+  const goHome = async (r?: any) => {
     // signed back in during a deletion grace period → show the keep-my-account screen first
     const del = await call<any>('GET', '/me/deletion').catch(() => null);
     const home = { name: useSession.getState().module === 'chat' ? 'ChatMain' : 'Main' };
     // VibeReach U1: a brand-new account goes straight into Get started (interests → people), unless onboarding v2 is off or done
     const ob = !del?.scheduled && tab === 'up' && useConfig.getState().cfg.features.onboardingV2 !== false ? await call<any>('GET', '/onboarding').catch(() => null) : null;
-    const routes = del?.scheduled ? [home, { name: 'DeleteAccount' }] : ob && !ob.done ? [home, { name: 'GetStarted' }] : [home];
+    // #137: members without a verified phone are asked to add one (skippable unless the admin requires it)
+    const phoneAsk = r?.needsPhone && !del?.scheduled && tab === 'in' ? [{ name: 'AddPhone', params: { fromLogin: true, required: !!r.requirePhone } }] : [];
+    const routes = del?.scheduled ? [home, { name: 'DeleteAccount' }] : ob && !ob.done ? [home, { name: 'GetStarted' }] : [home, ...phoneAsk];
     navigation.reset({ index: routes.length - 1, routes });
   };
   const verify2 = async () => {
@@ -75,8 +104,8 @@ export default function SignIn({ navigation, route }: any) {
         {adding ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}><IconBtn name="back" label="Back" onPress={() => navigation.goBack()} /><Text style={T.h3}>Add account ({sess.accounts.length}/{maxAcc})</Text></View> : null}
         <LinearGradient colors={['#1B2F86', '#0B1F24']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
           <View style={{ flexDirection: 'row', gap: 4 }}><VibeMoji id={7} size={42} /><BubbleMoji id={17} size={42} /><VibeMoji id={311} size={42} /><BubbleMoji id={88} size={42} /></View>
-          <Text style={s.h}>{step === 'mfa' ? 'One more step' : step === 'code' ? 'Check your code' : tab === 'in' ? 'Sign in with your @ID' : 'Claim your @ID'}</Text>
-          <Text style={s.p}>One ID. Every connection. No phone number needed.</Text>
+          <Text style={s.h}>{step === 'mfa' ? 'One more step' : step === 'verify2' ? 'Verify email & phone' : step === 'code' ? 'Check your code' : tab === 'in' ? 'Sign in with your @ID' : 'Claim your @ID'}</Text>
+          <Text style={s.p}>{step === 'verify2' ? 'Two quick codes and you’re in.' : 'Sign in with your phone, email or @ID.'}</Text>
         </LinearGradient>
         {full ? <Card style={{ marginTop: S.lg }}><Text style={T.h3}>{maxAcc} of {maxAcc} accounts used</Text><Text style={T.small}>Remove an account from Me → Accounts before adding another.</Text></Card> : step === 'mfa' ? (<>
           <Text style={[T.body, { marginTop: S.lg }]}>Two-factor is on for <Text style={{ fontWeight: '700' }}>{identifier}</Text>. Enter the 6-digit code from your authenticator app, or one of your recovery codes.</Text>
@@ -89,20 +118,43 @@ export default function SignIn({ navigation, route }: any) {
             {(signupOpen ? (['in', 'up'] as const) : (['in'] as const)).map(m => <Pressable key={m} onPress={() => setTab(m)} style={[s.seg, tab === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: tab === m }}><Text style={{ fontWeight: '700', color: tab === m ? '#fff' : C.ink }}>{m === 'in' ? 'Sign in' : 'Create account'}</Text></Pressable>)}
           </View>
           {tab === 'in' ? (
-            <Field label="@ID or email" value={ident} onChangeText={setIdent} autoCapitalize="none" autoCorrect={false} placeholder="@riya.makes" />
+            <Field label="Phone number, email or @ID" value={ident} onChangeText={setIdent} autoCapitalize="none" autoCorrect={false} placeholder="98765 43210 or you@example.com" autoComplete="username" />
           ) : (<>
             <Field label="Your @ID (public username)" value={handle} onChangeText={t => setHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@yourname" />
             <Text style={[T.small, { marginTop: -6, marginBottom: 10, color: handle && handleProblem(handle) ? C.danger : C.inkSoft }]}>{handle ? handleProblem(handle) ?? `✓ dendo.one/@${handle.replace(/^@/, '')} looks good` : 'Your @ID is public. Your sign-in stays private.'}</Text>
             <Field label="Display name" value={name} onChangeText={setName} placeholder="Riya Kapoor" />
             {ageGate ? <Field label={`Date of birth (YYYY-MM-DD) — you must be ${safety?.minAge ?? 13}+`} value={dob} onChangeText={t => setDob(t.replace(/[^0-9-]/g, '').slice(0, 10))} keyboardType="numbers-and-punctuation" placeholder="2004-08-21" /> : null}
             <Field label="Email (for codes & recovery — never shown)" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="you@example.com" />
+            <PhoneField value={phone} onChange={setPhone} label="Mobile number (verified by SMS — never shown)" />
           </>)}
-          <Btn title={busy ? 'Sending…' : wait ? `Try again in ${wait}s` : 'Send login code'} icon="send" disabled={busy || wait > 0} onPress={send} />
-          <Text style={[T.small, { textAlign: 'center', marginTop: 10 }]}>We never ask for your phone number. Up to {maxAcc} accounts per email.</Text>
+          <Btn title={busy ? 'Sending…' : wait ? `Try again in ${wait}s` : tab === 'up' ? 'Send codes' : 'Send login code'} icon="send" disabled={busy || wait > 0} onPress={send} />
+          <Text style={[T.small, { textAlign: 'center', marginTop: 10 }]}>{tab === 'up' ? 'We verify both your email and your phone. Neither is shown on your profile.' : 'We text or email you a 6-digit code — no password.'} Up to {maxAcc} accounts per email.</Text>
+        </>) : step === 'verify2' && two ? (<>
+          {([['email', 'Email code', two.email, eCode, setECode, eWait] as const, ['sms', 'SMS code', two.phone, pCode, setPCode, pWait] as const]).map(([ch, label, t, val, set, w]) => {
+            const ok = ch === 'email' ? done2.email : done2.phone;
+            return (
+              <Card key={ch} style={{ marginTop: S.md }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name={ch === 'email' ? 'send' : 'chat'} size={18} color={ok ? C.money : C.violet} /><Text style={[T.h3, { flex: 1 }]}>{label}</Text>{ok ? <Tag label="VERIFIED" color={C.money} bg={C.moneySoft} /> : null}</View>
+                <Text style={[T.small, { marginTop: 2 }]}>Sent to <Text style={{ fontWeight: '700' }}>{t?.to}</Text></Text>
+                {!ok ? (<>
+                  {t?.demoCode ? <Pressable onPress={() => { set(t.demoCode); verifyBoth(ch === 'email' ? t.demoCode : eCode, ch === 'sms' ? t.demoCode : pCode); }} accessibilityRole="button" style={[s.demo, { marginTop: 8 }]}><Icon name="flag" size={16} color={C.tangerine} /><Text style={[T.small, { flex: 1 }]}>Demo mode — code <Text style={{ fontWeight: '700', color: C.ink, letterSpacing: 2 }}>{t.demoCode}</Text> · tap to use</Text></Pressable> : null}
+                  <TextInput value={val} onChangeText={x => { const c = x.replace(/\D/g, '').slice(0, 6); set(c); if (c.length === 6) verifyBoth(ch === 'email' ? c : eCode, ch === 'sms' ? c : pCode); }} keyboardType="number-pad" maxLength={6}
+                    autoComplete={ch === 'sms' && Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'} textContentType="oneTimeCode" accessibilityLabel={label} placeholder="••••••" placeholderTextColor={C.inkSoft}
+                    style={{ marginTop: 10, height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.surface, color: C.ink, fontSize: 22, letterSpacing: 8, textAlign: 'center' }} />
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
+                    {ch === 'sms' && Platform.OS === 'android' ? <Text style={[T.small, { flex: 1 }]}>Android may fill this from the SMS.</Text> : <View style={{ flex: 1 }} />}
+                    <Pressable disabled={w > 0} onPress={() => resend2(ch)} accessibilityRole="button" hitSlop={10}><Text style={{ color: w ? C.inkSoft : C.violet, fontWeight: '700' }}>{w ? `Resend in ${w}s` : 'Resend'}</Text></Pressable>
+                  </View>
+                </>) : null}
+              </Card>);
+          })}
+          <Btn title={busy ? 'Checking…' : 'Verify & create account'} icon="lock" disabled={busy || (!done2.email && eCode.length !== 6) || (!done2.phone && pCode.length !== 6)} onPress={() => verifyBoth()} style={{ marginTop: S.lg }} />
+          <Text style={[T.small, { marginTop: 10 }]}>Codes expire in 5 minutes and lock after 5 wrong tries. Your account turns on when both are verified.</Text>
+          <Pressable onPress={() => setStep('id')} accessibilityRole="button" style={{ marginTop: 12 }}><Text style={{ color: C.violet, fontWeight: '700' }}>Change details</Text></Pressable>
         </>) : (<>
           <Text style={[T.body, { marginTop: S.lg }]}>Enter the 6-digit code sent to <Text style={{ fontWeight: '700' }}>{ticket?.to}</Text> for <Text style={{ fontWeight: '700' }}>{identifier}</Text>.</Text>
           {ticket?.demoCode ? (
-            <View style={s.demo}><Icon name="flag" size={18} color={C.tangerine} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>Demo mode — email isn't connected</Text><Text style={T.small}>Your code is <Text style={{ fontWeight: '700', color: C.ink, letterSpacing: 2 }}>{ticket.demoCode}</Text></Text></View>
+            <View style={s.demo}><Icon name="flag" size={18} color={C.tangerine} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>Demo mode — {ticket.channel === 'sms' ? 'SMS' : 'email'} isn't connected</Text><Text style={T.small}>Your code is <Text style={{ fontWeight: '700', color: C.ink, letterSpacing: 2 }}>{ticket.demoCode}</Text></Text></View>
               <Btn small kind="ink" title="Use" onPress={() => { setCode(ticket.demoCode!); verify(ticket.demoCode!); }} /></View>) : null}
           <Pressable onPress={() => codeRef.current?.focus()} style={s.boxes} accessibilityLabel="One-time code">
             {Array.from({ length: 6 }).map((_, i) => <View key={i} style={[s.box, code.length === i && s.boxOn]}><Text style={s.boxT}>{code[i] ?? ''}</Text></View>)}
@@ -110,7 +162,7 @@ export default function SignIn({ navigation, route }: any) {
           <TextInput ref={codeRef} value={code} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setCode(c); if (c.length === 6) verify(c); }} keyboardType="number-pad" maxLength={6} style={s.hidden} accessibilityLabel="Code input" autoComplete="one-time-code" textContentType="oneTimeCode" placeholder="6-digit code" />
           <Btn title={busy ? 'Checking…' : 'Verify & continue'} icon="lock" disabled={busy || code.length !== 6} onPress={() => verify()} style={{ marginTop: S.lg }} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 }}>
-            <Pressable onPress={() => setStep('id')}><Text style={{ color: C.violet, fontWeight: '700' }}>Change @ID</Text></Pressable>
+            <Pressable onPress={() => setStep('id')}><Text style={{ color: C.violet, fontWeight: '700' }}>Change</Text></Pressable>
             <Pressable disabled={wait > 0} onPress={send}><Text style={{ color: wait ? C.inkSoft : C.violet, fontWeight: '700' }}>{wait ? `Resend in ${wait}s` : 'Resend code'}</Text></Pressable>
           </View>
           <Text style={[T.small, { marginTop: 10 }]}>Codes expire in 5 minutes and lock after 5 wrong tries.</Text>

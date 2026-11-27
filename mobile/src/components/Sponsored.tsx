@@ -47,10 +47,10 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state }: { ad: Ad; pla
   if (part === 'trigger') return trigger;
   if (part === 'panel') return open ? (
     <View style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.line, backgroundColor: C.bg }}>
-      {open === 'why' ? <Text style={[T.small, { color: fg, padding: 12 }]}>{why ?? 'Loading…'}</Text> : (<>
-        <Pressable onPress={showWhy} style={st.row} accessibilityRole="button"><Icon name="bulb" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>Why this ad</Text></Pressable>
-        <Pressable onPress={hide} style={st.row} accessibilityRole="button"><Icon name="close" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>Hide this ad</Text></Pressable>
-        <Pressable onPress={report} disabled={reported} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{reported ? 'Reported — thanks' : 'Report ad'}</Text></Pressable>
+      {open === 'why' ? <Text style={[T.small, { color: C.ink, padding: 12 }]}>{why ?? 'Loading…'}</Text> : (<>
+        <Pressable onPress={showWhy} style={st.row} accessibilityRole="button"><Icon name="bulb" size={16} color={C.ink} /><Text style={[st.rowT, { color: C.ink }]}>Why this ad</Text></Pressable>
+        <Pressable onPress={hide} style={st.row} accessibilityRole="button"><Icon name="close" size={16} color={C.ink} /><Text style={[st.rowT, { color: C.ink }]}>Hide this ad</Text></Pressable>
+        <Pressable onPress={report} disabled={reported} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={C.ink} /><Text style={[st.rowT, { color: C.ink }]}>{reported ? 'Reported — thanks' : 'Report ad'}</Text></Pressable>
       </>)}
     </View>) : null;
   return (
@@ -77,7 +77,7 @@ export function SponsoredCard({ place }: { place: 'feed' | 'explore' }) {
     <Card style={{ marginBottom: 16, padding: 0 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 }}>
         <View style={st.logo}><Icon name="shop" size={16} color={C.violet} /></View>
-        <View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }} numberOfLines={1}>{ad.sponsor || 'Sponsored'}</Text><Tag label={(ad.label || 'Sponsored').toUpperCase()} color={C.inkSoft} bg={C.track} /></View>
+        <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{ad.sponsor || 'Sponsored'}</Text><Tag label={(ad.label || 'Sponsored').toUpperCase()} color={C.inkSoft} bg={C.track} /></View>
         <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="trigger" state={menu} />
       </View>
       <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="panel" state={menu} />
