@@ -44,7 +44,7 @@ def sig(order_id: str) -> str:
 def link(order_id: str) -> dict:
     return {"ref": f"sbx_{order_id}", "url": f"{base_url()}/sandbox/pay/{order_id}?t={sig(order_id)}"}
 
-def ref(prefix: str, key: str) -> str: return f"SBX-{prefix}-{hashlib.sha1(key.encode()).hexdigest()[:10].upper()}"
+def ref(prefix: str, key: str) -> str: return f"SBX-{prefix}-{hashlib.sha1(key.encode(), usedforsecurity=False).hexdigest()[:10].upper()}"
 
 
 PAGE = """<!doctype html><html><head><meta name=viewport content="width=device-width,initial-scale=1"><title>VibeLoop sandbox checkout</title>
