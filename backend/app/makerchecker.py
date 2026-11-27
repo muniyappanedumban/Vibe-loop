@@ -8,6 +8,8 @@ approval request that a *different* finance staff member must approve (then it e
   commission      any commission-rule change (create / end / launch defaults) when commissionRules is on
   credit_line     granting or raising an advertiser's post-paid credit line (ADS-4)
   tax             changing GST settings (GSTIN, rate, state) when taxSettings is on (LS-3)
+  policy          loosening a safety policy outside money: resuming promotions after the kill switch, switching on
+                  non-skippable promotions, switching off media-rights enforcement or upload review (always, when enabled)
 Requests expire after expiryHours. Nobody — owner included — approves their own request. Everything is audited.
 Default is OFF so a fresh install with one owner keeps working; turn it on once a second finance staff account exists."""
 import contextvars
@@ -20,7 +22,7 @@ from . import models as M
 from .security import audit
 
 DEFAULTS = {"enabled": False, "adjustmentAbove": 0, "refundAbove": 1_000_000, "payoutAbove": 0, "commissionRules": True, "taxSettings": True, "expiryHours": 72}
-ACTIONS = ("adjustment", "refund", "payout_paid", "commission", "credit_line", "tax")
+ACTIONS = ("adjustment", "refund", "payout_paid", "commission", "credit_line", "tax", "policy")
 _executing: contextvars.ContextVar[bool] = contextvars.ContextVar("mc_executing", default=False)
 
 
@@ -51,6 +53,7 @@ def needed(db: Session, action: str, amount: int = 0) -> bool:
     if action == "commission": return bool(s["commissionRules"])
     if action == "credit_line": return amount > 0
     if action == "tax": return bool(s["taxSettings"])
+    if action == "policy": return True  # no per-policy opt-out: with maker-checker on, loosening a safety policy always needs a second person
     return False
 
 def gate(db: Session, who: M.User, action: str, target: str, payload: dict, amount: int = 0, summary: str = "") -> JSONResponse | None:

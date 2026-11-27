@@ -1,25 +1,43 @@
 """Promotion Centre · announcement display rules + acknowledgement (owner spec §05, contract §1). Extends the existing
 Megaphone announcements (main.py /admin/announcements) — same rows, extra rules alongside.
-  PUT  /admin/announcements/{id}/rules   content perm (priority "security" also needs security.write); every edit = new version
-  GET  /admin/announcements/{id}/acks    counts per version/action (account vs device)
-  GET  /announcements/pending?trigger=&deviceId=   signed-in users
+
+Staff. Ordinary announcements need the content permission. Anything with priority "security" — creating one, or changing,
+downgrading or switching off one that already is — needs security.write instead (security messages bypass the kill switch
+and people's preferences, so content staff can't make or silence them; security staff need no content permission):
+  GET  /admin/announcements/rules         every announcement that has rules: text, rules, acks of the current version
+  POST /admin/announcements/gated         new announcement shown only through its rules (no notice is sent to everyone,
+                                          unlike the Megaphone broadcast) {title, body, …rules}
+  PUT  /admin/announcements/{id}/rules    set or change the rules (and optionally title/body); every edit = new version,
+                                          so people see it — and acknowledge it — again
+  GET  /admin/announcements/{id}/acks     counts per version/action (accounts vs devices)
+App (signed in):
+  GET  /announcements/pending?trigger=&deviceId=
   POST /announcements/{id}/ack {version, deviceId, action: ack|dismiss|cta}   idempotent per (id, version, account, device)
+
 Rules: triggers (launch|login|switch|home), priority (security > essential > official), requireAck, display (modal|banner),
-once (account|device|always), segment (countries/states/includeTeens, as notification campaigns), ZoneLock strict (no
-location → not shown), expiresAt, active. The promotions kill switch hides everything except priority "security"."""
-from fastapi import APIRouter, Depends, HTTPException, Query
+once (account|device|always), segment (countries/states/includeTeens), strictZone, expiresAt, active.
+Location: a country or state list only reaches people in it. People whose country/state we don't know still get it,
+unless strictZone is on — then an unknown location is never shown (ZoneLock strict: no fallback).
+While promotions are off or stopped (promo_settings.live) only priority "security" is shown.
+Acks are recorded only for an active announcement the person could have been shown, and are rate limited, so the
+counts can't be inflated by replaying requests or inventing device ids."""
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, select, func, UniqueConstraint
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column, Session
+from typing import Annotated
 from .db import Base, get_db
 from . import models as M
 from .security import audit, current_user
 from .perms import perm, user_perms
 
 router = APIRouter()
-CONTENT = perm("content")
+STAFF = perm()  # any staff role; the permission that applies depends on the announcement's priority (see _need)
 PRIO = {"security": 0, "essential": 1, "official": 2}
+TRIGGERS = ("launch", "login", "switch", "home")
+MAX_ACK_ROWS = 30  # per (announcement, version, account): about ten devices × three actions
+DEEP_LINK = r"^(vibeloop://open/[A-Za-z][A-Za-z0-9]*(\?[\w\-.%=&]*)?|https://[^\s]+)$"  # same rule as the app
 
 
 class AnnouncementRule(Base):
@@ -42,63 +60,119 @@ class AnnouncementAck(Base):
     action: Mapped[str] = mapped_column(String(10)); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
 
 
+Country = Annotated[str, Field(pattern=r"^[A-Za-z]{2}$")]
+State = Annotated[str, Field(pattern=r"^[A-Za-z]{2,4}$")]
 class Seg(BaseModel):
-    countries: list[str] = Field(default_factory=list, max_length=50); states: list[str] = Field(default_factory=list, max_length=60); includeTeens: bool = True
-class Cta(BaseModel): label: str = Field(min_length=1, max_length=30); deepLink: str = Field(max_length=300, pattern=r"^(vibeloop://open/[A-Za-z][A-Za-z0-9]*(\?[\w\-.%=&]*)?|https://[^\s]+)$")  # same rule as the app
+    countries: list[Country] = Field(default_factory=list, max_length=50); states: list[State] = Field(default_factory=list, max_length=60); includeTeens: bool = True
+class Cta(BaseModel): label: str = Field(min_length=1, max_length=30); deepLink: str = Field(max_length=300, pattern=DEEP_LINK)
 class RulesIn(BaseModel):
     active: bool = True; priority: str = Field(default="official", pattern="^(security|essential|official)$"); requireAck: bool = False
     display: str = Field(default="modal", pattern="^(modal|banner)$"); once: str = Field(default="account", pattern="^(account|device|always)$")
     triggers: list[str] = Field(default_factory=lambda: ["launch"], min_length=1, max_length=4); segment: Seg = Field(default_factory=Seg)
-    strictZone: bool = False; media: str | None = Field(default=None, max_length=300, pattern=r"^(https://|/media/).*$"); cta: Cta | None = None
+    strictZone: bool = False; media: str | None = Field(default=None, max_length=300, pattern=r"^(https://\S+|/media/[\w.-]+)$"); cta: Cta | None = None
     expiresAt: int | None = Field(default=None, ge=0)
+class RulesEdit(RulesIn):
+    title: str | None = Field(default=None, min_length=3, max_length=200); body: str | None = Field(default=None, min_length=1, max_length=5000)
+class GatedIn(RulesIn):
+    title: str = Field(min_length=3, max_length=200); body: str = Field(min_length=1, max_length=5000)
 
 def rj(r: AnnouncementRule) -> dict:
     return {"announcementId": r.announcement_id, "version": r.version, "active": r.active, "priority": r.priority, "requireAck": r.require_ack, "display": r.display,
             "once": r.once, "triggers": r.triggers, "segment": r.segment, "strictZone": r.strict_zone, "media": r.media, "cta": r.cta, "expiresAt": r.expires_at, "by": r.by, "at": r.at}
 
-@router.put("/admin/announcements/{aid}/rules")
-def put_rules(aid: str, b: RulesIn, a: M.User = Depends(CONTENT), db: Session = Depends(get_db)):
-    if not db.get(M.Announcement, aid): raise HTTPException(404, "Announcement not found")
-    if any(t not in ("launch", "login", "switch", "home") for t in b.triggers): raise HTTPException(400, "triggers: launch, login, switch, home")
-    if b.priority == "security" and a.role != "owner" and "security.write" not in user_perms(db, a): raise HTTPException(403, "Security-priority broadcasts need security.write")
-    r = db.get(AnnouncementRule, aid, with_for_update=True)
-    if not r: r = AnnouncementRule(announcement_id=aid, version=0); db.add(r)
-    r.version += 1  # any edit = new version (acks of older versions don't hide it)
+def _need(db: Session, a: M.User, *any_of: str):
+    if a.role != "owner" and not set(any_of) & user_perms(db, a): raise HTTPException(403, f"Requires permission: {' or '.join(any_of)}")
+
+def _check(db: Session, a: M.User, b: RulesIn, existing: AnnouncementRule | None):
+    """Permission for this write, then the rule checks."""
+    if b.priority == "security" or (existing is not None and existing.priority == "security"): _need(db, a, "security.write")
+    else: _need(db, a, "content.write")
+    if any(t not in TRIGGERS for t in b.triggers): raise HTTPException(400, f"triggers: {', '.join(TRIGGERS)}")
+    if b.display == "banner" and b.requireAck: raise HTTPException(400, "A banner can't require acknowledgement — use the modal display")
+
+def _apply(r: AnnouncementRule, b: RulesIn, a: M.User):
+    r.version = (r.version or 0) + 1  # any edit = new version (acks of older versions don't hide it)
     r.active, r.priority, r.require_ack, r.display, r.once, r.triggers = b.active, b.priority, b.requireAck, b.display, b.once, sorted(set(b.triggers))
-    r.segment, r.strict_zone, r.media, r.cta, r.expires_at, r.by, r.at = b.segment.model_dump(), b.strictZone, b.media, b.cta.model_dump() if b.cta else None, b.expiresAt, a.handle, M.now_ms()
-    audit(db, a.handle, "announcement.rules", f"{aid} v{r.version} {b.priority} ack={b.requireAck} once={b.once}"); db.commit(); return rj(r)
+    r.segment = {"countries": sorted({c.upper() for c in b.segment.countries}), "states": sorted({s.upper() for s in b.segment.states}), "includeTeens": b.segment.includeTeens}
+    r.strict_zone, r.media, r.cta, r.expires_at, r.by, r.at = b.strictZone, b.media, b.cta.model_dump() if b.cta else None, b.expiresAt, a.handle, M.now_ms()
+
+@router.get("/admin/announcements/rules")
+def list_rules(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    _need(db, a, "content.read", "security.read")
+    rows = db.execute(select(AnnouncementRule, M.Announcement).join(M.Announcement, M.Announcement.id == AnnouncementRule.announcement_id)
+                      .order_by(AnnouncementRule.at.desc()).limit(500)).all()
+    counts: dict = {}
+    if rows:
+        for aid, ver, act, accts, devs in db.execute(
+                select(AnnouncementAck.announcement_id, AnnouncementAck.version, AnnouncementAck.action, func.count(func.distinct(AnnouncementAck.user_id)), func.count(func.distinct(AnnouncementAck.device_id)))
+                .where(AnnouncementAck.announcement_id.in_([r.announcement_id for r, _ in rows])).group_by(AnnouncementAck.announcement_id, AnnouncementAck.version, AnnouncementAck.action)).all():
+            counts.setdefault((aid, ver), {})[act] = {"accounts": accts, "devices": devs}
+    return [{"id": an.id, "title": an.title, "body": an.body, "createdBy": an.by, "createdAt": an.at, "broadcast": an.audience != "rules",
+             "rules": rj(r), "acks": counts.get((an.id, r.version), {})} for r, an in rows]
+
+@router.post("/admin/announcements/gated")
+def create_gated(b: GatedIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    _check(db, a, b, None)
+    an = M.Announcement(title=b.title.strip(), body=b.body.strip(), audience="rules", by=a.handle); db.add(an); db.flush()
+    r = AnnouncementRule(announcement_id=an.id, version=0); db.add(r); _apply(r, b, a)
+    audit(db, a.handle, "announcement.gated", f"{an.id} {an.title} {b.priority} ack={b.requireAck} once={b.once}"[:300]); db.commit()
+    return {"id": an.id, "title": an.title, "body": an.body, "rules": rj(r)}
+
+@router.put("/admin/announcements/{aid}/rules")
+def put_rules(aid: str, b: RulesEdit, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    _need(db, a, "content.write", "security.write")  # before any lookup: staff without either learn nothing about ids
+    an = db.get(M.Announcement, aid)
+    if not an: raise HTTPException(404, "Announcement not found")
+    r = db.get(AnnouncementRule, aid, with_for_update=True)
+    _check(db, a, b, r)
+    if not r: r = AnnouncementRule(announcement_id=aid, version=0); db.add(r)
+    if b.title is not None: an.title = b.title.strip()
+    if b.body is not None: an.body = b.body.strip()
+    _apply(r, b, a)
+    audit(db, a.handle, "announcement.rules", f"{aid} v{r.version} {b.priority} active={b.active} ack={b.requireAck} once={b.once}"); db.commit(); return rj(r)
 
 @router.get("/admin/announcements/{aid}/acks")
-def acks(aid: str, a: M.User = Depends(CONTENT), db: Session = Depends(get_db)):
+def acks(aid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    _need(db, a, "content.read", "security.read")
     rows = db.execute(select(AnnouncementAck.version, AnnouncementAck.action, func.count(func.distinct(AnnouncementAck.user_id)), func.count(func.distinct(AnnouncementAck.device_id)))
                       .where(AnnouncementAck.announcement_id == aid).group_by(AnnouncementAck.version, AnnouncementAck.action)).all()
     return [{"version": v, "action": act, "accounts": accts, "devices": devs} for v, act, accts, devs in rows]
 
 def _matches(r: AnnouncementRule, u: M.User) -> bool:
+    """Audience check. A listed country/state must match when we know the person's; when we don't know it they are
+    still included unless the rule is strict."""
     s = r.segment or {}; p = u.profile or {}
     if p.get("teen") and not s.get("includeTeens", True): return False
-    cs = {c.upper() for c in s.get("countries") or []}; ss = {x.upper() for x in s.get("states") or []}
-    if cs and (p.get("country") or "").upper() not in cs: return False
-    if ss and (u.state or "").upper() not in ss: return False
-    if r.strict_zone and (cs or ss) and not ((u.state or "") or p.get("country")): return False
+    for want, have in (({c.upper() for c in s.get("countries") or []}, (p.get("country") or "").upper()),
+                       ({x.upper() for x in s.get("states") or []}, (u.state or "").upper())):
+        if not want: continue
+        if have:
+            if have not in want: return False
+        elif r.strict_zone: return False
     return True
+
+def _eligible(r: AnnouncementRule, u: M.User, now: int) -> bool:
+    """Active, not expired, and this person is in the audience (trigger, kill switch and once-rules are checked by the caller)."""
+    return bool(r.active) and not (r.expires_at and r.expires_at <= now) and _matches(r, u)
 
 @router.get("/announcements/pending")
 def pending(trigger: str = Query(..., pattern="^(launch|login|switch|home)$"), deviceId: str = Query(..., min_length=8, max_length=64),
             u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .promo_settings import live
-    now = M.now_ms(); promos_on = live(db); out = []
+    now = M.now_ms()
     rows = db.execute(select(AnnouncementRule, M.Announcement).join(M.Announcement, M.Announcement.id == AnnouncementRule.announcement_id)
                       .where(AnnouncementRule.active == True)).all()  # noqa: E712
+    rows = [(r, an) for r, an in rows if trigger in (r.triggers or []) and _eligible(r, u, now)]
+    if any(r.priority != "security" for r, _ in rows):  # the kill switch never blocks security messages
+        from .promo_settings import live
+        if not live(db): rows = [(r, an) for r, an in rows if r.priority == "security"]
+    if not rows: return []
+    mine = db.execute(select(AnnouncementAck.announcement_id, AnnouncementAck.version, AnnouncementAck.device_id, AnnouncementAck.action)
+                      .where(AnnouncementAck.user_id == u.id, AnnouncementAck.announcement_id.in_([r.announcement_id for r, _ in rows]))).all()
+    out = []
     for r, an in rows:
-        if trigger not in (r.triggers or []) or (r.expires_at and r.expires_at <= now): continue
-        if not promos_on and r.priority != "security": continue  # kill switch never blocks security messages
-        if not _matches(r, u): continue
         if r.once != "always":
-            q = select(AnnouncementAck.id).where(AnnouncementAck.announcement_id == r.announcement_id, AnnouncementAck.version == r.version, AnnouncementAck.user_id == u.id,
-                                                 AnnouncementAck.action.in_(("ack", "cta") if r.require_ack else ("ack", "dismiss", "cta")))
-            if r.once == "device": q = q.where(AnnouncementAck.device_id == deviceId)
-            if db.scalar(q.limit(1)): continue
+            done = ("ack", "cta") if r.require_ack else ("ack", "dismiss", "cta")
+            if any(aid == r.announcement_id and ver == r.version and act in done and (r.once != "device" or dev == deviceId) for aid, ver, dev, act in mine): continue
         out.append({"id": an.id, "version": r.version, "title": an.title, "body": an.body, "media": r.media, "cta": r.cta, "priority": r.priority,
                     "requireAck": r.require_ack, "display": r.display, "once": r.once, "expiresAt": r.expires_at})
     return sorted(out, key=lambda x: PRIO[x["priority"]])
@@ -107,11 +181,17 @@ class AckIn(BaseModel):
     version: int = Field(ge=1); deviceId: str = Field(min_length=8, max_length=64); action: str = Field(pattern="^(ack|dismiss|cta)$")
 
 @router.post("/announcements/{aid}/ack")
-def ack(aid: str, b: AckIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def ack(aid: str, b: AckIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .ratelimit import enforce_write, client_ip
+    enforce_write("promo_event", u.id, client_ip(req))
     r = db.get(AnnouncementRule, aid)
     if not r: raise HTTPException(404, "Announcement not found")
     if b.version > r.version: raise HTTPException(400, "Unknown version")
+    # Count it only when this person could really have been shown it, and cap what one account can add.
+    if not _eligible(r, u, M.now_ms()): return {"ok": True, "counted": False}
+    n = db.scalar(select(func.count()).select_from(AnnouncementAck).where(AnnouncementAck.announcement_id == aid, AnnouncementAck.version == b.version, AnnouncementAck.user_id == u.id)) or 0
+    if n >= MAX_ACK_ROWS: return {"ok": True, "counted": False}
     db.add(AnnouncementAck(announcement_id=aid, version=b.version, user_id=u.id, device_id=b.deviceId, action=b.action))
     try: db.commit()
     except IntegrityError: db.rollback()  # already recorded
-    return {"ok": True}
+    return {"ok": True, "counted": True}

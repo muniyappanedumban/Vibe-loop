@@ -165,7 +165,7 @@ def why(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     boost = None
     if p.author_id != u.id and p.audience == "public":
         b = SB.live(db, "post", [p.id]).get(p.id)
-        if b and SB.settings(db)["enabled"] and SB.viewer_ok(db, u, b.author_id, ctx):
+        if b and SB.delivering(db) and SB.viewer_ok(db, u, b.author_id, ctx):  # not disclosed while boosts aren't being applied (off / kill switch)
             boost = {"boosted": True, "kind": b.kind, "text": "The creator boosted this post (paid)" if b.kind == "paid" else "VibeLoop gave this post a boost",
                      "note": f"A boost can raise a post's ranking by at most {SB.settings(db)['maxMultiplier']:g}×. It never shows posts to people who couldn't see them otherwise."}
             details.insert(0, {"code": "boost", "text": boost["text"]})
