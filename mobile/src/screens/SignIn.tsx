@@ -213,6 +213,7 @@ export default function SignIn({ navigation, route }: any) {
           </View>
           <Text style={[T.small, { marginTop: 10 }]}>Codes expire in 5 minutes and lock after 5 wrong tries.</Text>
           <Pressable onPress={() => navigation.navigate('AccountRecovery')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: C.violet, fontWeight: '700' }}>Lost access to your email?</Text></Pressable>
+          <Pressable onPress={() => navigation.navigate('ContentHub')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: C.violet, fontWeight: '700' }}>Need help? Help centre</Text></Pressable>
         </>)}
         {/* The API server is a developer setting: release builds always talk to the build-time server (no phishing via a swapped URL). */}
         {__DEV__ ? <Pressable onPress={() => setShowUrl(!showUrl)} style={{ marginTop: 18, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }} hitSlop={8} accessibilityRole="button" accessibilityState={{ expanded: showUrl }}><Icon name="globe" size={16} color={C.inkSoft} /><Text style={T.small}>Server: {url}</Text></Pressable> : null}

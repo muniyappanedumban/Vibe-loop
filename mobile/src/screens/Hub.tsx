@@ -44,6 +44,7 @@ export function ContentHub({ navigation, route }: any) {
   return (
     <Screen>
       <Header title="Help & Support" sub="Help Hub, rules, privacy, guides, support & updates" />
+      <HelpCentreTop module={module} navigation={navigation} />
       {err ? <NotReady always feature="Content Hub" why={err} /> : null}
       <Card style={{ marginBottom: 12, borderColor: C.danger }} onPress={() => navigation.navigate('PageView', { slug: 'sos-lane' })}>
         <Row icon="shield" tint={C.danger} title="SOS Lane" sub="In danger? Call 112 · Cyber crime 1930 · Women helpline 181" />
@@ -108,6 +109,7 @@ export function SpeakUp({ route }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Speak Up" sub="Reports are private. A person on our team reviews them." />
+      <AvailabilityBadge />
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}><Chip label="New report" active={tab === 'new'} onPress={() => setTab('new')} /><Chip label="My tickets" active={tab === 'mine'} onPress={() => setTab('mine')} /></View>
       {tab === 'new' ? (<>
         <Text style={T.tiny}>WHAT'S HAPPENING</Text>
@@ -226,6 +228,70 @@ export function ProductView({ navigation, route }: any) {
           <Btn small title="Post review" onPress={() => call('POST', `/store/products/${id}/reviews`, { rating, text: txt.trim() }).then(() => { setTxt(''); show('Review posted'); load(); }).catch(e => show(e.message, 'err'))} />
           <Text style={[T.small, { marginTop: 6 }]}>Only verified buyers can post Real Talk.</Text></Card>
       </Section> : null}
+    </Screen>{toast}</View>
+  );
+}
+
+
+// ---------------- Helpdesk (EM-06 / EM-08, vibeloop3's #343): search, categories, availability, articles + votes ----------------
+type HelpItem = { slug: string; title: string; summary?: string; category?: string; helpful?: number; unhelpful?: number };
+type Avail = { status: 'available' | 'limited' | 'closed' | 'holiday' | 'temporarily_closed'; opens?: string; closes?: string; nextOpen?: string | number; ai?: boolean; emergency?: boolean; estimatedResponseHours?: number; message?: string };
+const AVAIL_TEXT: Record<string, string> = { available: 'Support is available now', limited: 'Limited support right now', closed: 'Support is closed now', holiday: 'Holiday support schedule', temporarily_closed: 'Support is temporarily closed' };
+
+export function AvailabilityBadge({ department }: { department?: string }) {
+  const [a, setA] = useState<Avail | null>(null);
+  useEffect(() => { call<Avail>('GET', `/support/availability${department ? `?department=${department}` : ''}`).then(setA).catch(() => setA(null)); }, [department]);
+  if (!a) return null;
+  const on = a.status === 'available';
+  return (
+    <Card style={{ marginBottom: 12, borderColor: on ? C.mint : C.line }}>
+      <Text style={[T.h3, { color: on ? C.ink : C.ink }]}>{on ? '● ' : '○ '}{AVAIL_TEXT[a.status] ?? a.status}</Text>
+      <Text style={T.small}>{[a.opens && a.closes ? `Hours ${a.opens}–${a.closes} IST` : '', a.nextOpen && !on ? `Opens ${typeof a.nextOpen === 'number' ? new Date(a.nextOpen).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: 'numeric', minute: '2-digit' }) : a.nextOpen}` : '', a.estimatedResponseHours ? `Usual reply within ${a.estimatedResponseHours} h` : '', a.message ?? ''].filter(Boolean).join(' · ') || 'You can leave a ticket any time — we reply in order.'}</Text>
+    </Card>
+  );
+}
+
+function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; navigation: any }) {
+  const [home, setHome] = useState<{ welcome?: string; categories: { id: string; name: string; articles: HelpItem[] }[]; popular: HelpItem[] } | null>(null);
+  const [q, setQ] = useState(''); const [res, setRes] = useState<{ items: HelpItem[]; contactSupport: boolean } | null>(null); const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => { call<any>('GET', `/support/help/home?module=${module}`).then(setHome).catch(() => setHome(null)); }, [module]);
+  useEffect(() => { const k = q.trim(); if (k.length < 2) { setRes(null); return; } const t = setTimeout(() => call<any>('GET', `/support/help/search?q=${encodeURIComponent(k)}`).then(setRes).catch(() => setRes(null)), 300); return () => clearTimeout(t); }, [q]);
+  if (!home) return null;  // older server: the Content Hub pages below still work
+  const go = (slug: string) => navigation.navigate('HelpArticle', { slug });
+  return (
+    <View>
+      {home.welcome ? <Text style={[T.small, { marginBottom: 8 }]}>{home.welcome}</Text> : null}
+      <Field value={q} onChangeText={setQ} placeholder="Search help (e.g. reset password, refund)" />
+      {res ? <Card style={{ marginBottom: 12 }}>{res.items.length ? res.items.map(i => <Row key={i.slug} icon="book" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)
+        : <Text style={T.small}>No articles matched.</Text>}
+        {res.contactSupport ? <Btn small kind="ghost" icon="flag" title="Contact support" onPress={() => navigation.navigate('SpeakUp')} style={{ marginTop: 8 }} /> : null}</Card> : null}
+      <AvailabilityBadge />
+      {home.popular?.length ? <Section title="Popular"><Card>{home.popular.slice(0, 6).map(i => <Row key={i.slug} icon="spark" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)}</Card></Section> : null}
+      {home.categories?.length ? <Section title="Topics"><Card>{home.categories.map(c => <View key={c.id}>
+        <Row icon="book" title={c.name} sub={`${c.articles.length} article${c.articles.length === 1 ? '' : 's'}`} onPress={() => setOpen(open === c.id ? null : c.id)} />
+        {open === c.id ? c.articles.map(a => <Row key={a.slug} title={`   ${a.title}`} onPress={() => go(a.slug)} />) : null}
+      </View>)}</Card></Section> : null}
+    </View>
+  );
+}
+
+export function HelpArticle({ navigation, route }: any) {
+  const slug = route?.params?.slug; const { toast, show } = useToast(); const [a, setA] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [voted, setVoted] = useState<boolean | null>(null);
+  const load = () => call<any>('GET', `/support/help/${encodeURIComponent(slug)}`).then(setA).catch(e => setErr(e.message));
+  useEffect(() => { load(); }, [slug]);
+  const vote = (helpful: boolean) => { if (!online()) return show('Sign in to vote', 'err'); call('POST', `/support/help/${encodeURIComponent(slug)}/vote`, { helpful }).then(() => { setVoted(helpful); show('Thanks for the feedback'); }).catch(e => show(e.message, 'err')); };
+  return (
+    <View style={{ flex: 1 }}><Screen>
+      <Header title={a?.title ?? 'Help'} sub={a?.category ?? ''} />
+      {err ? <LoadState err={err} onRetry={load} /> : !a ? <LoadState loading /> : <>
+        <Card style={{ marginBottom: 12 }}><Text style={{ lineHeight: 22, color: C.ink }}>{a.body ?? a.summary ?? ''}</Text>
+          {(a.steps ?? []).map((st: any, i: number) => <Text key={i} style={[T.body, { marginTop: 6 }]}>{i + 1}. {typeof st === 'string' ? st : st.text}</Text>)}</Card>
+        {(a.actions ?? []).length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{a.actions.map((x: any) => <Btn key={x.route} small title={x.label} onPress={() => { try { navigation.navigate(x.route); } catch {} }} />)}</View> : null}
+        <Card style={{ marginBottom: 12 }}><Text style={T.h3}>Was this helpful?</Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Chip label="👍 Yes" active={voted === true} onPress={() => vote(true)} /><Chip label="👎 No" active={voted === false} onPress={() => vote(false)} /></View>
+          {voted === false ? <Btn small kind="ghost" icon="flag" title="Contact support" style={{ marginTop: 8 }} onPress={() => navigation.navigate('SpeakUp')} /> : null}</Card>
+        {(a.related ?? []).length ? <Section title="Related"><Card>{a.related.map((r: any) => <Row key={r.slug} icon="book" title={r.title} onPress={() => navigation.push('HelpArticle', { slug: r.slug })} />)}</Card></Section> : null}
+      </>}
     </Screen>{toast}</View>
   );
 }
