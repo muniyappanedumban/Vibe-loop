@@ -153,6 +153,6 @@ const st = StyleSheet.create({
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
   emojiStep: { padding: 6, borderRadius: 12 },
   meta: { fontSize: 12, fontWeight: '700', color: C.inkSoft, textAlign: 'center', marginTop: 6 },
-  input: { flex: 1, height: 40, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, paddingHorizontal: 10, fontSize: 14, color: C.ink },
+  input: { flex: 1, height: 40, borderRadius: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 10, fontSize: 14, color: C.ink },
   err: { color: '#fff', fontWeight: '700', textAlign: 'center' },
 });

@@ -8,7 +8,7 @@ import { useStore } from '../store/useStore';
 import { useChat } from '../chat/useChat';
 import { Icon } from './Icon';
 import { ChatIcon } from '../chat/ChatIcon';
-import { VIVID } from '../theme/tokens';
+import { C, VIVID } from '../theme/tokens';
 import { AQUA } from '../chat/theme';
 import { useT } from '../lib/config';
 
@@ -69,7 +69,7 @@ export function ChatBubble() {
   );
 }
 const s = StyleSheet.create({
-  track: { flexDirection: 'row', width: 176, height: 40, borderRadius: 20, padding: 3, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E3E0EE' },
+  track: { flexDirection: 'row', width: 176, height: 40, borderRadius: 20, padding: 3, backgroundColor: C.surface, borderWidth: 1, borderColor: '#E3E0EE' },
   on: { flex: 1, borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }, onT: { color: '#fff', fontWeight: '700', fontSize: 13 },
   off: { flex: 1, alignItems: 'center', justifyContent: 'center' }, offT: { fontWeight: '700', fontSize: 13, color: '#6B6785' },
   badge: { position: 'absolute', top: -6, right: 2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }, badgeT: { color: '#fff', fontSize: 10, fontWeight: '700' },
