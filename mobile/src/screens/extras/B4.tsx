@@ -61,7 +61,7 @@ export function PhotoPrompt() {
           <Image source={{ uri: mediaUri(e.mediaUrl)! }} style={{ height: 220, borderRadius: 14, backgroundColor: C.line }} resizeMode="cover" accessibilityLabel={e.caption || 'Entry photo'} />
           <Row icon="user" title={e.user?.name ?? 'Someone'} sub={[e.caption, ago(e.at)].filter(Boolean).join(' · ')}
             right={e.mine ? <Tag label={`${e.votes} votes`} /> : <Pressable onPress={() => vote(e)} accessibilityRole="button" accessibilityLabel={e.voted ? 'Remove vote' : 'Vote'}>
-              <Tag label={`${e.voted ? '★' : '☆'} ${e.votes}`} color={e.voted ? C.violet : C.inkSoft} bg={e.voted ? C.violetSoft : '#F1F1F4'} /></Pressable>} />
+              <Tag label={`${e.voted ? '★' : '☆'} ${e.votes}`} color={e.voted ? C.violet : C.inkSoft} bg={e.voted ? C.violetSoft : C.track} /></Pressable>} />
         </Card>)}
         {!d.entries.length ? <Card><Empty text="No entries yet this week." /></Card> : null}
       </Section>
@@ -135,7 +135,7 @@ export function HiddenGems() {
   const del = (g: Gem) => run(async () => { await call('DELETE', `/addons/b4/gems/${g.id}`); reload(); }, 'Removed');
   const G = ({ g }: { g: Gem }) => <Row icon="pin" title={g.name} sub={`${g.categoryLabel} · ${g.area} · ${g.why}`}
     right={g.mine ? <Btn small kind="ghost" title="Delete" onPress={() => del(g)} /> : <Pressable onPress={() => up(g)} accessibilityRole="button" accessibilityLabel="Upvote">
-      <Tag label={`▲ ${g.upvotes}`} color={g.upvoted ? C.violet : C.inkSoft} bg={g.upvoted ? C.violetSoft : '#F1F1F4'} /></Pressable>} />;
+      <Tag label={`▲ ${g.upvotes}`} color={g.upvoted ? C.violet : C.inkSoft} bg={g.upvoted ? C.violetSoft : C.track} /></Pressable>} />;
   return <View style={{ flex: 1 }}><Screen>
     <Header title="Hidden Gems" sub="Places locals actually love" />
     {!d ? <Wait err={err} retry={reload} /> : <>

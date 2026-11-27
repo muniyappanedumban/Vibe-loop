@@ -70,7 +70,7 @@ export function PlaylistPins() {
         {pins.map(p => <Row key={p.id} icon="music" title={`${p.title}${p.artist ? ' · ' + p.artist : ''}`}
           sub={`${p.mood} · ${nameOf(p.user)}${p.mine ? ' (you)' : ''} · ${p.weekSaves ?? p.saves} save${(p.weekSaves ?? p.saves) === 1 ? '' : 's'}${p.note ? ' · ' + p.note : ''}`}
           onPress={() => open(p.url, show)}
-          right={p.mine ? <Act label="Remove" color={C.inkSoft} bg="#F1F1F4" onPress={() => !busy && run(() => call('DELETE', `/addons/b11/pins/${p.id}`), 'Removed')} />
+          right={p.mine ? <Act label="Remove" color={C.inkSoft} bg={C.track} onPress={() => !busy && run(() => call('DELETE', `/addons/b11/pins/${p.id}`), 'Removed')} />
             : <Act label={p.saved ? 'Saved' : 'Save'} a11y={p.saved ? 'Remove from saved' : 'Save pin'} onPress={() => !busy && run(() => call('POST', `/addons/b11/pins/${p.id}/save`), p.saved ? 'Removed from your list' : 'Saved to your list')} />} />)}
         {!pins.length ? <Empty text={tab === 'saved' ? 'You haven\'t saved any pins yet.' : tab === 'top' ? 'No saves this week yet.' : 'No pins yet — share the first song.'} /> : null}
       </Card>}
@@ -86,7 +86,7 @@ export function TwoTruthsGame({ navigation }: any) {
   const [st, setSt] = useState(['', '', '']); const [lie, setLie] = useState<number | null>(null);
   const ok = st.every(s => s.trim().length >= 3) && lie !== null;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title="Two-Truths Game" sub="Two truths, one lie — your followers guess" />
+    <Header title="Two-Truths Game" sub="Two truths, one lie — your Fans guess" />
     <Card>
       {st.map((s, i) => <Field key={i} label={`Statement ${i + 1}`} value={s} onChangeText={v => setSt(st.map((x, j) => j === i ? v : x))} maxLength={140} />)}
       <Text style={T.tiny}>WHICH ONE IS THE LIE? (ONLY YOU SEE THIS)</Text>
@@ -95,7 +95,7 @@ export function TwoTruthsGame({ navigation }: any) {
     </Card>
     <Section title="From you and people you follow">{!d ? <Wait err={err} retry={reload} /> : <Card>
       {d.map(g => <Row key={g.id} icon="bulb" title={`${nameOf(g.author)}${g.mineGame ? ' (you)' : ''}`} sub={`${g.statements[0]} · ${g.guesses} guess${g.guesses === 1 ? '' : 'es'} · ${g.revealed ? 'revealed' : g.myGuess !== null ? 'you guessed' : 'open'}`}
-        onPress={() => navigation.navigate('TwoTruthsRound', { id: g.id })} right={<Tag label={g.revealed ? 'REVEALED' : 'OPEN'} color={g.revealed ? C.inkSoft : C.violet} bg={g.revealed ? '#F1F1F4' : C.violetSoft} />} />)}
+        onPress={() => navigation.navigate('TwoTruthsRound', { id: g.id })} right={<Tag label={g.revealed ? 'REVEALED' : 'OPEN'} color={g.revealed ? C.inkSoft : C.violet} bg={g.revealed ? C.track : C.violetSoft} />} />)}
       {!d.length ? <Empty text="No games yet — post one, or follow people to see theirs." /> : null}
     </Card>}</Section>
   </Screen>{toast}</View>;
@@ -107,7 +107,7 @@ export function TwoTruthsRound({ route, navigation }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title="Spot the lie" sub={g ? `${nameOf(g.author)} · ${g.guesses} guess${g.guesses === 1 ? '' : 'es'}${g.revealed ? '' : ` · reveals at ${g.revealAt}`}` : ''} />
     {!g ? <Wait err={err} retry={reload} /> : <>
-      {g.revealed && g.gotIt !== null ? <Card style={{ backgroundColor: g.gotIt ? '#E3F7EF' : C.pinkSoft }}><Text style={T.h2}>{g.gotIt ? 'You spotted it!' : 'You got fooled'}</Text>
+      {g.revealed && g.gotIt !== null ? <Card style={{ backgroundColor: g.gotIt ? C.moneySoft : C.pinkSoft }}><Text style={T.h2}>{g.gotIt ? 'You spotted it!' : 'You got fooled'}</Text>
         <Text style={T.small}>{g.fooled} of {g.guesses} people were fooled.</Text></Card> : null}
       {g.statements.map((s, i) => {
         const isLie = g.lie === i; const n = g.counts?.[i] ?? 0;
@@ -139,7 +139,7 @@ function ItemCard({ i, busy, run, onPerson, onDone }: { i: Item; busy: boolean; 
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
       {i.mine ? <>
         {!i.done && onDone ? <Act label="Mark done with a photo" onPress={onDone} /> : null}
-        {i.done ? <Act label="Reopen" color={C.inkSoft} bg="#F1F1F4" onPress={() => !busy && run(() => call('POST', `/addons/b11/bucket/${i.id}/reopen`), 'Back on the list')} /> : null}
+        {i.done ? <Act label="Reopen" color={C.inkSoft} bg={C.track} onPress={() => !busy && run(() => call('POST', `/addons/b11/bucket/${i.id}/reopen`), 'Back on the list')} /> : null}
         <Act label="Delete" color={C.pink} bg={C.pinkSoft} onPress={() => !busy && run(() => call('DELETE', `/addons/b11/bucket/${i.id}`), 'Deleted')} />
       </> : <Act label={i.meTooed ? 'Me too ✓' : 'Me too'} onPress={() => !busy && run(() => call('POST', `/addons/b11/bucket/${i.id}/metoo`), i.meTooed ? 'Removed' : 'Added — they\'ll know')} />}
     </View>
@@ -293,19 +293,19 @@ export function ShoutoutSwap() {
   return <View style={{ flex: 1 }}><Screen>
     <Header title="Shoutout Swap" sub="Trade shoutouts with creators your size" />
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Card><Row icon="chart" title={`${d.followers} follower${d.followers === 1 ? '' : 's'}`} sub={`You can swap with creators who have ${d.range[0]}–${d.range[1]} followers`} /></Card>
-      {d.incoming.length ? <Section title="Asking you"><Card>{d.incoming.map(s => <Row key={s.id} icon="bell" title={`${nameOf(s.other)} · ${s.otherFollowers} followers`} sub={s.note || ago(s.at)}
-        right={<View style={{ flexDirection: 'row', gap: 6 }}><Act label="Accept" onPress={() => act(s, 'accept', 'Accepted')} /><Act label="Decline" color={C.inkSoft} bg="#F1F1F4" onPress={() => act(s, 'decline', 'Declined')} /></View>} />)}</Card></Section> : null}
+      <Card><Row icon="chart" title={`${d.followers} Fan${d.followers === 1 ? "" : "s"}`} sub={`You can swap with creators who have ${d.range[0]}–${d.range[1]} Fans`} /></Card>
+      {d.incoming.length ? <Section title="Asking you"><Card>{d.incoming.map(s => <Row key={s.id} icon="bell" title={`${nameOf(s.other)} · ${s.otherFollowers} Fans`} sub={s.note || ago(s.at)}
+        right={<View style={{ flexDirection: 'row', gap: 6 }}><Act label="Accept" onPress={() => act(s, 'accept', 'Accepted')} /><Act label="Decline" color={C.inkSoft} bg={C.track} onPress={() => act(s, 'decline', 'Declined')} /></View>} />)}</Card></Section> : null}
       {d.active.length ? <Section title="In progress"><Card>{d.active.map(s => <Row key={s.id} icon="star" title={nameOf(s.other)}
         sub={`You: ${s.iMarkedDone ? 'posted' : 'not yet'} · Them: ${s.theyMarkedDone ? 'posted' : 'not yet'}`}
         right={s.iMarkedDone ? <Tag label="DONE" /> : <Act label="I posted it" onPress={() => act(s, 'done', 'Marked done')} />} />)}</Card></Section> : null}
       {d.outgoing.length ? <Section title="Waiting on them"><Card>{d.outgoing.map(s => <Row key={s.id} icon="clock" title={nameOf(s.other)} sub={`Sent ${ago(s.at)}`}
-        right={<Act label="Cancel" color={C.inkSoft} bg="#F1F1F4" onPress={() => act(s, 'cancel', 'Cancelled')} />} />)}</Card></Section> : null}
+        right={<Act label="Cancel" color={C.inkSoft} bg={C.track} onPress={() => act(s, 'cancel', 'Cancelled')} />} />)}</Card></Section> : null}
     </>}
     <Section title="Creators in your range">{!m ? <Wait err={merr} retry={mreload} /> : <Card>
       <Field label="Note with your request (optional)" value={note} onChangeText={setNote} maxLength={200} placeholder="Collab week? I'll share your latest reel." />
-      {m.map(x => <Row key={x.user?.id} icon="user" title={`${nameOf(x.user)} @${x.user?.handle ?? ''}`} sub={`${x.followers} followers`}
-        right={open_.has(x.user?.id) ? <Tag label="OPEN" color={C.inkSoft} bg="#F1F1F4" /> : <Act label="Ask" a11y={`Ask ${nameOf(x.user)} for a shoutout swap`} onPress={() => !busy && x.user && run(() => call('POST', '/addons/b11/shoutouts', { to: x.user!.id, note: note.trim() }), 'Request sent')} />} />)}
+      {m.map(x => <Row key={x.user?.id} icon="user" title={`${nameOf(x.user)} @${x.user?.handle ?? ''}`} sub={`${x.followers} Fans`}
+        right={open_.has(x.user?.id) ? <Tag label="OPEN" color={C.inkSoft} bg={C.track} /> : <Act label="Ask" a11y={`Ask ${nameOf(x.user)} for a shoutout swap`} onPress={() => !busy && x.user && run(() => call('POST', '/addons/b11/shoutouts', { to: x.user!.id, note: note.trim() }), 'Request sent')} />} />)}
       {!m.length ? <Empty text="No creators in your range right now." /> : null}
     </Card>}</Section>
     {d?.history.length ? <Section title="History"><Card>{d.history.map(s => <Row key={s.id} icon="archive" title={nameOf(s.other)} sub={`${s.status} · ${ago(s.updatedAt)}`} />)}</Card></Section> : null}
@@ -317,7 +317,7 @@ export const SCREENS: Record<string, React.ComponentType<any>> = {
 };
 export const ENTRIES: AddonEntry[] = [
   { route: 'PlaylistPins', title: 'Playlist Pins', sub: 'Pin songs with a mood · top pins this week', icon: 'music', module: 'glow', flag: 'glow.playlistPins' },
-  { route: 'TwoTruthsGame', title: 'Two-Truths Game', sub: 'Two truths, one lie — followers guess', icon: 'bulb', module: 'glow', flag: 'glow.twoTruths' },
+  { route: 'TwoTruthsGame', title: 'Two-Truths Game', sub: 'Two truths, one lie — Fans guess', icon: 'bulb', module: 'glow', flag: 'glow.twoTruths' },
   { route: 'BucketBoard', title: 'Bucket Board', sub: 'Public bucket list · done with a photo', icon: 'check', module: 'glow', flag: 'glow.bucketBoard' },
   { route: 'ThrowbackThursday', title: 'Throwback Thursday', sub: 'Weekly prompt · bring back an old post', icon: 'undo', module: 'glow', flag: 'glow.throwbackThursday' },
   { route: 'VibeSwap', title: 'Vibe Swap', sub: 'Monthly random partner · swap a recommendation', icon: 'gift', module: 'glow', flag: 'glow.vibeSwap' },

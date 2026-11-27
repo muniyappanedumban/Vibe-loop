@@ -1,5 +1,5 @@
 // VibeLoop signature features, each behind an admin switch (features.feedDial / moodRing / echoes):
-//  • Feed Dial — the user tunes their own For You (Friends ↔ Discover, Calm ↔ Hype).
+//  • Streamdial — the user tunes their own For You (Friends ↔ Discover, Calm ↔ Hype).
 //  • Mood Ring — a person's live Mood colours the ring around their avatar everywhere.
 //  • Echo — 10-second voice reactions on a Drop.
 import React, { useEffect, useState } from 'react';
@@ -16,7 +16,7 @@ import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { ago } from '../lib/util';
 import { absUrl } from '../chat/media';
 
-// ---------- Feed Dial ----------
+// ---------- Streamdial ----------
 const STEPS = [0, 0.25, 0.5, 0.75, 1];
 function Dial({ left, right, value, onChange }: { left: string; right: string; value: number; onChange: (v: number) => void }) {
   return (
@@ -40,7 +40,7 @@ export function FeedDial({ onChanged }: { onChanged: () => void }) {
   return (
     <View style={{ marginTop: S.sm }}>
       <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' }}>
-        <Icon name="wand" size={16} color={C.violet} /><Text style={{ color: C.violet, fontWeight: '700' }}>Feed Dial</Text><Text style={T.small}>· you own your algorithm</Text>
+        <Icon name="wand" size={16} color={C.violet} /><Text style={{ color: C.violet, fontWeight: '700' }}>Streamdial</Text><Text style={T.small}>· you own your algorithm</Text>
       </Pressable>
       {open && d ? <View style={{ backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg, marginTop: S.sm, borderWidth: 1, borderColor: C.line }}>
         <Dial left="Discover" right="Friends" value={d.friends} onChange={v => save({ ...d, friends: v })} />

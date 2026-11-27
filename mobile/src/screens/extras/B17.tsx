@@ -34,7 +34,7 @@ function useAct(reload: () => void, show: (m: string, k?: 'ok' | 'err') => void)
 // ---------------- Silent Check ----------------
 type Check = { id: string; asker: U; target: U; answer: 'ok' | 'not_now' | 'need_help' | null; note: string; answeredAt: number | null; at: number; mine: boolean; forMe: boolean; alerted: number };
 type Silent = { friends: U[]; helpers: U[]; incoming: Check[]; sent: Check[]; alerts: Check[]; leftToday: number; maxHelpers: number };
-const ANS: Record<string, { label: string; color: string }> = { ok: { label: 'I’m ok', color: '#12A27C' }, not_now: { label: 'Not now', color: '#C9A400' }, need_help: { label: 'Need help', color: '#E5484D' } };
+const ANS: Record<string, { label: string; color: string }> = { ok: { label: 'I’m ok', color: C.money }, not_now: { label: 'Not now', color: '#C9A400' }, need_help: { label: 'Need help', color: '#E5484D' } };
 export function SilentCheck() {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Silent>('/addons/b17/silent'); const { busy, act } = useAct(reload, show);
   const [note, setNote] = useState<Record<string, string>>({}); const [editHelpers, setEditHelpers] = useState<string[] | null>(null);
@@ -198,7 +198,7 @@ export function PollOfPlans({ route }: any) {
       <Text style={[T.small, { marginTop: 2 }]}>{p.place ? `${p.place} · ` : ''}by {p.createdBy?.name ?? 'someone'} · {ago(p.at)}</Text>
       {p.slots.map(s => { const final = p.finalSlot === s.i; const best = !p.closed && p.best === s.i; const mine = p.myTicks.includes(s.i);
         return <Pressable key={s.i} disabled={p.closed || busy} onPress={() => tick(p, s.i)} accessibilityRole="checkbox" accessibilityState={{ checked: mine }}
-          style={{ marginTop: 10, padding: 10, borderRadius: 12, borderWidth: final || best ? 2 : 1, borderColor: final ? '#12A27C' : best ? C.violet : C.line, opacity: p.closed && !final ? 0.5 : 1 }}>
+          style={{ marginTop: 10, padding: 10, borderRadius: 12, borderWidth: final || best ? 2 : 1, borderColor: final ? C.money : best ? C.violet : C.line, opacity: p.closed && !final ? 0.5 : 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text style={[T.body, { flex: 1, fontWeight: mine ? '800' : '400' }]}>{mine ? '☑ ' : '☐ '}{when(s.startsAt)}</Text>
             {best ? <Tag label="BEST" /> : null}{final ? <Tag label="CHOSEN" color="#12A27C" /> : null}

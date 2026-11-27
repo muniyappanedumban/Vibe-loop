@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, Linking } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Field, Row, Segmented, Tag, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Field, Row, Segmented, Tag, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
 
@@ -12,13 +12,14 @@ type GC = { teen: boolean; required: boolean; status: 'none' | 'requested' | 'gr
 export function GuardianConsent() {
   const [g, setG] = useState<GC | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [rel, setRel] = useState<'parent' | 'guardian'>('parent'); const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const [demo, setDemo] = useState<string | null>(null);
-  useEffect(() => { if (online()) call<GC>('GET', '/me/guardian-consent').then(setG).catch(e => setErr(e.status === 404 ? 'Guardian consent arrives with the next server update.' : e.message)); }, []);
+  const load = () => { if (!online()) { setErr('Sign in to manage guardian consent.'); return; } setErr(null); call<GC>('GET', '/me/guardian-consent').then(setG).catch(e => setErr(e.status === 404 ? 'Guardian consent arrives with the next server update.' : e.message)); };
+  useEffect(load, []);
   const send = async () => { setBusy(true); try { const r = await call<GC>('POST', '/me/guardian-consent', { name: name.trim(), email: email.trim(), relationship: rel }); setG(r); setDemo(r.demoCode ?? null); show('Code sent to your ' + rel); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const verify = async () => { setBusy(true); try { const r = await call<GC>('POST', '/me/guardian-consent/verify', { code }); setG(r); show('Approved — your account is fully unlocked'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Guardian consent" sub="For accounts under 18" />
-      {err ? <Card><Text style={T.small}>{err}</Text></Card> : !g ? <SkeletonCard media={false} /> : !g.teen ? <Card><Text style={T.small}>Your account is 18+, so guardian consent isn't needed.</Text></Card> : (<>
+      {err ? <LoadError msg={err} onRetry={load} /> : !g ? <SkeletonCard media={false} /> : !g.teen ? <Card><Text style={T.small}>Your account is 18+, so guardian consent isn't needed.</Text></Card> : (<>
         <Card>
           <Row icon="shield" title={g.status === 'granted' ? 'Approved by your ' + (g.relationship ?? 'guardian') : g.status === 'requested' ? 'Waiting for the code' : g.status === 'revoked' ? 'Approval was withdrawn' : 'Not approved yet'}
             sub={g.status === 'granted' ? `${g.guardianName ?? ''} · ${g.guardianEmail ?? ''}` : g.required ? 'Posting, messaging and uploads are paused until a parent or guardian approves. Reports always work.' : 'Optional right now — you can still ask a parent to approve.'}
@@ -46,13 +47,14 @@ export function GuardianConsent() {
 export function Nominee() {
   const [d, setD] = useState<{ enabled: boolean; nominee: any } | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const [f, setF] = useState({ name: '', relationship: '', contact: '' }); const [edit, setEdit] = useState(false); const [busy, setBusy] = useState(false);
-  useEffect(() => { if (online()) call<any>('GET', '/me/nominee').then(r => { setD(r); if (r.nominee) setF({ name: r.nominee.name, relationship: r.nominee.relationship, contact: r.nominee.contact }); setEdit(!r.nominee); }).catch(e => setErr(e.status === 404 ? 'Nominee arrives with the next server update.' : e.message)); }, []);
+  const load = () => { if (!online()) { setErr('Sign in to manage your nominee.'); return; } setErr(null); call<any>('GET', '/me/nominee').then(r => { setD(r); if (r.nominee) setF({ name: r.nominee.name, relationship: r.nominee.relationship, contact: r.nominee.contact }); setEdit(!r.nominee); }).catch(e => setErr(e.status === 404 ? 'Nominee arrives with the next server update.' : e.message)); };
+  useEffect(load, []);
   const save = async () => { setBusy(true); try { const r = await call<any>('PUT', '/me/nominee', f); setD(r); setEdit(false); show('Nominee saved'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const remove = async () => { setBusy(true); try { await call('DELETE', '/me/nominee'); setD(x => x ? { ...x, nominee: null } : x); setF({ name: '', relationship: '', contact: '' }); setEdit(true); show('Nominee removed'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Nominee" sub="Someone who can act on your data if you can't" />
-      {err ? <Card><Text style={T.small}>{err}</Text></Card> : !d ? <SkeletonCard media={false} /> : !d.enabled ? <Card><Text style={T.small}>Nominee isn't switched on yet.</Text></Card> : (<>
+      {err ? <LoadError msg={err} onRetry={load} /> : !d ? <SkeletonCard media={false} /> : !d.enabled ? <Card><Text style={T.small}>Nominee isn't switched on yet.</Text></Card> : (<>
         {d.nominee && !edit ? <Card>
           <Row icon="user" title={d.nominee.name} sub={`${d.nominee.relationship} · ${d.nominee.contact}`} />
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title="Change" icon="wand" onPress={() => setEdit(true)} /><Btn small kind="ghost" title="Remove" icon="trash" disabled={busy} onPress={remove} /></View>

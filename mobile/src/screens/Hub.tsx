@@ -88,7 +88,7 @@ export function Blog({ navigation, route }: any) {
   useEffect(() => { call<Page[]>('GET', `/pages?module=${module}&kind=${kind}`).then(setItems).catch(() => setItems([])); }, [module, kind]);
   return (
     <Screen>
-      <Header title={kind === 'blog' ? (module === 'hush' ? 'Hush Notes' : 'The Loopdown') : 'Fresh Wire'} sub={kind === 'blog' ? 'Stories from the VibeLoop team' : 'Product news & updates'} />
+      <Header title={kind === 'blog' ? (module === 'hush' ? 'Hush Notes' : 'The Loopdown') : 'Fresh Wire'} sub={kind === 'blog' ? 'Notes from the VibeLoop team' : 'Product news & updates'} />
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}><Chip label={module === 'hush' ? 'Hush Notes' : 'The Loopdown'} active={kind === 'blog'} onPress={() => setKind('blog')} /><Chip label="Fresh Wire" active={kind === 'news'} onPress={() => setKind('news')} /></View>
       {items.map(p => <Card key={p.slug} style={{ marginBottom: 10 }} onPress={() => navigation.navigate('PageView', { slug: p.slug })}><Text style={T.h3}>{p.title}</Text>{p.summary ? <Text style={[T.small, { marginTop: 4 }]}>{p.summary}</Text> : null}{p.updatedAt ? <Text style={[T.small, { marginTop: 6, fontSize: 11 }]}>{new Date(p.updatedAt).toDateString()}</Text> : null}</Card>)}
       {!items.length ? <Text style={T.small}>Nothing here yet.</Text> : null}
