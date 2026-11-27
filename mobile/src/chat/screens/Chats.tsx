@@ -194,7 +194,7 @@ export function ChatRoom({ navigation, route }: any) {
           onVote={(i: number) => run(() => chat.msgAction(id, m.id, 'vote', { option: i }))} onOpen={() => run(async () => { const r = await chat.msgAction(id, m.id, 'open'); show(r?.text ? `"${r.text}" — gone after this view` : 'Opened'); })}
           onMedia={() => m.attachment?.url && viewer.open({ uri: m.attachment.url, kind: mediaKind(m.attachment), caption: m.text || undefined })}
           onSnap={() => run(async () => { const r = await chat.openSnap(id, m.id); navigation.navigate('SnapView', { url: r.mediaUrl, kind: r.message?.attachment?.kind ?? m.attachment?.kind, msgId: m.id }); })}
-          onRef={() => m.ref && switchModule(navigation, 'social', m.ref.type === 'loop' ? { screen: 'LoopDetail', params: { id: m.ref.id } } : { screen: 'Main' })}
+          onRef={() => m.ref && switchModule(navigation, 'social', m.ref.type === 'loop' ? { screen: 'LoopDetail', params: { id: m.ref.id } } : m.ref.type === 'lifereel' ? { screen: 'LifeReel', params: { id: m.ref.id } } : { screen: 'Main' })}
           onId={(h: string) => chat.lookup(h).then(u => chat.newConv([u.id])).then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(e => show(e.message, true))} />)}
         {!msgs.length ? <Text style={[ct.small, { textAlign: 'center', marginTop: 30 }]}>No messages yet — say hi.</Text> : null}
       </ScrollView>
@@ -278,6 +278,17 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
       </View>)
     : msg.kind === 'viewonce' ? (
       <Pressable onPress={me ? undefined : onOpen} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><ChatIcon name="eye" size={18} color={me ? '#fff' : CC.aqua} /><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.opened ? 'Opened' : me ? 'View-once message' : 'Tap to view once'}</Text></Pressable>)
+    : msg.kind === 'post' && msg.ref?.type === 'lifereel' ? (
+      <Pressable onPress={onRef} style={{ width: 230 }} accessibilityRole="button" accessibilityLabel={`Open ${msg.ref.title}`}>
+        <LinearGradient colors={['#E5488A', '#7B4DFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 16, padding: 14, gap: 6 }}>
+          <Text style={{ color: 'rgba(255,255,255,.8)', fontWeight: '700', fontSize: 11, letterSpacing: 1 }}>LIFEREEL</Text>
+          <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }} numberOfLines={2}>{msg.ref.title}</Text>
+          <View style={{ flexDirection: 'row', gap: 14, marginTop: 4 }}>{[['Drops', msg.ref.stats?.drops], ['Reactions', msg.ref.stats?.reactions], ['Friends', msg.ref.stats?.friends]].filter(([, n]) => n != null).map(([l, n]) => (
+            <View key={l as string}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>{Number(n).toLocaleString('en-IN')}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 11 }}>{l}</Text></View>))}</View>
+        </LinearGradient>
+        {msg.text ? <Text style={{ color: me ? 'rgba(255,255,255,.85)' : CC.inkSoft, marginTop: 6 }}>{msg.text}</Text> : null}
+        <Text style={{ color: me ? CC.sun : CC.teal, fontWeight: '700', marginTop: 4, fontSize: 12 }}>Open LifeReel →</Text>
+      </Pressable>)
     : (msg.kind === 'post' || msg.kind === 'draft') && msg.ref ? (
       <Pressable onPress={onRef} style={{ width: 220 }}>
         <LinearGradient colors={[hue(msg.ref.hue, 75, 60), hue(msg.ref.hue + 40, 75, 40)]} style={{ height: 110, borderRadius: 14, padding: 10, justifyContent: 'flex-end' }}>

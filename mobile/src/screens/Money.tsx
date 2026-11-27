@@ -40,7 +40,7 @@ function SignButton({ title, onSigned, disabled }: { title: string; onSigned: ()
 
 export function Profile({ navigation }: any) {
   const st = useStore(); const so = useSocial(); const moneyOn = useMoney(); const prof = useChat(s => s.profile); const base = useSess(s => s.apiUrl); const screensCfg = useConfig(s => s.cfg.screens); const scr = (k: string) => screensCfg[k] !== false; const feats = useConfig(s => s.cfg.features);
-  const released = st.loops.filter(l => l.status === 'released').length; const personasOn = useFeature('personas');
+  const released = st.loops.filter(l => l.status === 'released').length; const personasOn = useFeature('personas'); const reelOn = useFeature('lifeReel');
   // Signed in: the Drops grid + counts come from the server (/users/me/posts), not the local feed cache.
   const [srv, setSrv] = useState<{ items: any[]; user: any } | null>(null);
   useFocusEffect(React.useCallback(() => { if (online()) call<any>('GET', '/users/me/posts').then(setSrv).catch(() => {}); }, [so.posts.length]));
@@ -65,6 +65,7 @@ export function Profile({ navigation }: any) {
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
           <Btn small title="Edit profile" kind="ink" style={{ flex: 1 }} onPress={() => navigation.navigate('EditProfile')} />
           {personasOn && online() ? <IconBtn name="users" label="Personas" onPress={() => navigation.navigate('Personas')} /> : null}
+          {reelOn && online() ? <IconBtn name="spark" label="LifeReel" onPress={() => navigation.navigate('LifeReel')} /> : null}
           <Btn small title="New Drop" icon="plus" style={{ flex: 1 }} onPress={() => navigation.navigate('NewPost')} />
         </View>
         {hl.length ? <Section title="Highlights" action="Manage" onAction={() => navigation.navigate('Highlights')}>
