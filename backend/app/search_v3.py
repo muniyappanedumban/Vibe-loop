@@ -68,13 +68,14 @@ def level(q: str, fields: list[str], via_synonym: bool = False) -> str | None:
 
 def _people(db, u, q, limit):
     from .routes_search2 import people
-    return [(x.id, x.handle, x.name, [x.handle, x.name], {"verified": bool(x.verified)}) for x in people(db, u, q, limit)]
+    return [(x.id, x.handle, x.name, [x.handle, x.name], {"verified": bool(x.verified), "state": x.state or None}) for x in people(db, u, q, limit * 2)]
 
 def _posts(db, u, q, limit):
     from .routes_search2 import tag_posts, text_posts
     found = tag_posts(db, u, q, limit); seen = {p.id for p in found}
     found += [p for p in text_posts(db, u, q, limit) if p.id not in seen]
-    return [(p.id, (p.text or "")[:80], p.author_id, [p.text or ""] + [str(t) for t in (p.tags or [])], {"kind": p.kind}) for p in found[:limit]]
+    return [(p.id, (p.text or "")[:80], p.author_id, [p.text or ""] + [str(t) for t in (p.tags or [])],
+             {"kind": p.kind, "at": p.at, "authorId": p.author_id, "popularity": (p.views or 0) + 4 * (p.shares or 0), "category": p.interest}) for p in found[:limit * 2]]
 
 def _tags(db, u, q, limit):
     from .routes_search2 import tags
@@ -92,7 +93,27 @@ FINDERS = {"people": _people, "posts": _posts, "tags": _tags, "hoods": _hoods, "
 MODULE_TYPES = {"glow": ("people", "posts", "tags", "loops"), "hush": ("people", "hoods")}
 
 
-def run(db: Session, u: M.User, q: str, type: str, module: str, limit: int) -> dict:
+FILTERS = {"people": ("verified", "following", "state"), "posts": ("following", "since", "kind", "category", "sort"), "tags": (), "hoods": (), "loops": ()}
+
+def applicable(type: str, module: str) -> list[str]:
+    """Only filters that make sense for the chosen tab (spec §8)."""
+    types = [t for t in MODULE_TYPES[module] if type in ("all", t)]
+    return sorted({f for t in types for f in FILTERS[t]})
+
+def _keep(db: Session, u: M.User, x: dict, flt: dict, following: set) -> bool:
+    if x["type"] == "people":
+        if flt.get("verified") and not x.get("verified"): return False
+        if flt.get("following") and x["id"] not in following: return False
+        if flt.get("state") and (x.get("state") or "").upper() != flt["state"].upper(): return False
+    if x["type"] == "posts":
+        if flt.get("following") and x.get("authorId") not in following: return False
+        if flt.get("since") and x.get("at", 0) < M.now_ms() - int(flt["since"]) * 86_400_000: return False
+        if flt.get("kind") and x.get("kind") != flt["kind"]: return False
+        if flt.get("category") and (x.get("category") or "").lower() != flt["category"].lower(): return False
+    return True
+
+def run(db: Session, u: M.User, q: str, type: str, module: str, limit: int, flt: dict | None = None) -> dict:
+    flt = {k: v for k, v in (flt or {}).items() if v not in (None, "", False)}
     nq = n3(q)
     if not nq: raise HTTPException(400, "Empty query")
     if any(r and r in nq for r in restricted(db, module)):
@@ -108,22 +129,42 @@ def run(db: Session, u: M.User, q: str, type: str, module: str, limit: int) -> d
                 k = (t, rid)
                 if k not in best or RANK[lv] < RANK[best[k]["match"]]:
                     best[k] = {"type": t, "id": rid, "title": title, "sub": sub, "match": lv, **extra}
-    items = sorted(best.values(), key=lambda x: (RANK[x["match"]], types.index(x["type"])))
+    if flt:
+        from sqlalchemy import select as _sel
+        following = set(db.scalars(_sel(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow"))) if flt.get("following") else set()
+        best = {k: v for k, v in best.items() if _keep(db, u, v, flt, following)}
+    sort = flt.get("sort", "relevant")
+    key = {"relevant": lambda x: (RANK[x["match"]], types.index(x["type"])),
+           "recent": lambda x: (types.index(x["type"]), -x.get("at", 0)),
+           "popular": lambda x: (types.index(x["type"]), -x.get("popularity", 0))}[sort]
+    items = sorted(best.values(), key=key)
     strong = [x for x in items if x["match"] not in ("typo",) and not (x["match"] == "synonym" and any(y["match"] == "exact" for y in items))]
     weak = [x for x in items if x not in strong]
     if not strong: strong, weak = [], items  # nothing really matched: everything found is shown as related, apart
-    return {"q": q, "normalized": nq, "expandedWith": syn, "results": strong[:limit * len(types)], "related": weak[:limit]}
+    return {"q": q, "normalized": nq, "expandedWith": syn, "results": strong[:limit * len(types)], "related": weak[:limit],
+            "filters": {"applicable": applicable(type, module), "applied": flt}}
 
 @router.get("/search/v3")
 def search_v3(req: Request, q: str = Query(..., min_length=1, max_length=60), type: Literal["all", "people", "posts", "tags", "hoods", "loops"] = "all",
-              module: Literal["glow", "hush"] = "glow", limit: int = Query(10, ge=1, le=40), save: bool = False,
+              module: Literal["glow", "hush"] = "glow", limit: int = Query(10, ge=1, le=40), save: bool = False, private: bool = False,
+              verified: bool = False, following: bool = False, state: str | None = Query(None, pattern=r"^[A-Za-z]{2,4}$"),
+              since: int | None = Query(None, ge=1, le=3650), kind: str | None = Query(None, pattern=r"^(thought|photo|carousel|motion|audio)$"),
+              category: str | None = Query(None, max_length=30), sort: Literal["relevant", "recent", "popular"] = "relevant",
               u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Filters (spec §8) apply only where they make sense (`filters.applicable`). private=1: nothing is saved or logged
+    against you (private search mode)."""
+    import time
     from .ratelimit import enforce_write, client_ip
     enforce_write("search", u.id, client_ip(req))
-    out = run(db, u, q, type, module, limit)
-    if save and not out.get("restricted"):
+    t0 = time.perf_counter()
+    out = run(db, u, q, type, module, limit, {"verified": verified, "following": following, "state": state, "since": since, "kind": kind,
+                                               "category": category, "sort": sort if sort != "relevant" else None})
+    from . import search_ux
+    search_ux.log(db, u, out, module, int((time.perf_counter() - t0) * 1000), private)
+    if save and not private and not out.get("restricted") and not search_ux.prefs(u)["historyPaused"]:
         from .routes_search2 import save_history
-        save_history(db, u, out["normalized"], module); db.commit()
+        save_history(db, u, out["normalized"], module)
+    db.commit()
     return out
 
 
