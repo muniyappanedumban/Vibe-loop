@@ -1,14 +1,14 @@
 """HGV2-07 price book: price_items, price_book_versions, service_quotes, order_lines
 
 Revision ID: f4a6c8e0b2d3
-Revises: a3c5e7f9b1d2
+Revises: d2a4b6c8e0f1
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
 revision: str = 'f4a6c8e0b2d3'
-down_revision: Union[str, Sequence[str], None] = 'a3c5e7f9b1d2'
+down_revision: Union[str, Sequence[str], None] = 'd2a4b6c8e0f1'
 branch_labels = None
 depends_on = None
 
