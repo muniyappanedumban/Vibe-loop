@@ -202,6 +202,9 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     hid = hidden_private(db, u)
     posts = [p for p in db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.at.desc()).limit(N)).all() if p.author_id not in hide and can_see(db, p, u, circles, hid)]  # noqa: E712
     sparks = [s for s in db.scalars(select(M.Spark).where(or_(and_(M.Spark.expires_at == None, M.Spark.at > M.now_ms() - 86_400_000), M.Spark.expires_at > M.now_ms()), M.Spark.author_id.not_in(hide or {""})).order_by(M.Spark.at.desc()).limit(N)) if (s.expires_at or s.at + 86_400_000) > M.now_ms()]  # noqa: E711
+    # Privacy: close-friends Blinks only for the author's close friends; private accounts' Blinks only for followers.
+    _close = set(db.scalars(select(M.Friend.user_id).where(M.Friend.friend_id == u.id, M.Friend.close == True, M.Friend.user_id.in_({s.author_id for s in sparks if s.close} or {""}))))  # noqa: E712
+    sparks = [s for s in sparks if s.author_id == u.id or (s.author_id not in hid and (not s.close or s.author_id in _close))]
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
