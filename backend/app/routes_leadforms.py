@@ -304,3 +304,27 @@ def dispute(fid: str, rid: str, b: DisputeIn, u: M.User = Depends(current_user),
     """Owner flags an invalid or duplicate response for staff review (matters once paid lead allowances exist)."""
     _on(db, u); f, r = _resp(db, fid, rid, u); r.status = "disputed"; r.note = (r.note + f"\n[dispute] {b.reason.strip()}").strip()
     audit(db, u.handle, "leadform.dispute", f"{r.id} {b.reason[:80]}"); db.commit(); return {"id": r.id, "status": r.status}
+
+
+# HGV2-31 (#182): lead forms are reportable in the one Speak Up queue (registry from vibeloop3's #386).
+# Guarded so this module works whichever of the two PRs merges first.
+def _report_info(db: Session, fid: str):
+    f = db.get(LeadForm, fid)
+    return {"label": f"Lead form: {f.name}", "userId": f.owner_id, "purpose": f.purpose} if f else None
+
+def _report_visible(db: Session, u: M.User, fid: str) -> bool:
+    """IDOR guard: only a form the reporter could actually open (live, or their own) can be reported."""
+    f = db.get(LeadForm, fid)
+    return bool(f) and (f.owner_id == u.id or (f.status == "active" and not (f.expires_at and f.expires_at <= now_ms())))
+
+def _report_remove(db: Session, fid: str):
+    f = db.get(LeadForm, fid)
+    if not f: return None
+    f.status = "closed"
+    return f"closed lead_form:{fid}"
+
+try:
+    from .routes_speakup import register_target
+    register_target("lead_form", info=_report_info, visible=_report_visible, remove=_report_remove)
+except ImportError:
+    pass
