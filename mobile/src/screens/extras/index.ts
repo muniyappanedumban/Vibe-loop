@@ -36,3 +36,8 @@ Object.assign(ADDON_SCREENS, { GroupInfo });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+
+// Safe search (EM-13-098)
+import { SafeSearch } from '../SafeSearch';
+Object.assign(ADDON_SCREENS, { SafeSearch });
+ADDON_ENTRIES.push({ route: 'SafeSearch', title: 'Safe search', sub: 'Keep sensitive content out of search', icon: 'shield', module: 'glow', flag: 'glow.safeSearch' });
