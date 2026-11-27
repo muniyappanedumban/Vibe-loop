@@ -1,0 +1,285 @@
+"""HGV2-07 (vlq #157) · Price book, server quote, order lines, confirm step, receipts.
+
+Prices are the owner's Appendix B launch prices (spec .coord/OWNER_SPEC_HUSH_GLOW_V2.md §3–§17), loaded ACTIVE on first use
+(owner decision relayed 27 Nov: launch prices live, admin-editable). Amounts are paise, GST-inclusive (same rule as gst.py).
+"Target" install counts are targets, not guarantees (owner decision) — the label says so. The ₹49 verification review is
+refundable (owner decision).
+
+Admin (finance perm, audited):
+  GET  /admin/prices                          every item: live values + any unpublished draft, book version
+  PUT  /admin/prices/{code}                   save a DRAFT {price?, active?, name?} — nothing changes for users yet
+  DELETE /admin/prices/{code}/draft           drop the draft
+  POST /admin/prices/publish {note}           publish all drafts as a new book version (maker-checker "policy")
+  GET  /admin/prices/versions                 history; POST /admin/prices/rollback {version} restores that version (as a new one)
+Users:
+  GET  /pricing?section=                      live, active items (what the app shows)
+  POST /pricing/quote {items:[{code, qty}]}   server quote: lines, subtotal, discount, GST split, total; valid 30 min
+  POST /pricing/quotes/{id}/confirm {provider}  confirm step → payment order (kind "service") with order lines; refused if the
+                                              book changed since the quote, if it expired, or if the total is under the minimum
+                                              direct payment (₹1–₹9 services are paid with credit packs, ₹10–₹1,000 — #173)
+  GET  /me/service-orders, GET /me/service-orders/{id}/receipt   lines + payment + GST snapshot (invoice data)
+A service is never activated from the client: only routes_money.mark_paid (verified webhook) marks the lines paid."""
+import re
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, select, func
+from sqlalchemy.orm import Mapped, mapped_column, Session
+from .db import Base, get_db
+from . import models as M
+from .security import audit, current_user
+from .perms import perm
+
+router = APIRouter()
+FIN = perm("finance")
+QUOTE_TTL = 30 * 60_000
+MAX_QTY = 100
+MIN_DIRECT = 1000  # paise: the smallest amount paid directly (₹10 = the smallest credit pack)
+
+# (section, audience, name, rupees, refundable). audience: individual | company | any. Codes are derived from section + name.
+_I, _C, _A = "individual", "company", "any"
+SEED: list[tuple[str, str, str, int, bool]] = [
+    *[("jobs", _I, n, r, False) for n, r in [("Individual job posting", 5), ("Freelance requirement posting", 5), ("Part-time job posting", 5),
+        ("Internship requirement posting", 5), ("Professional service posting", 5), ("IT project requirement posting", 9), ("Urgent requirement posting", 9),
+        ("Featured professional posting", 9), ("Location-targeted professional posting", 9), ("Professional portfolio promotion", 9),
+        ("Professional verification review", 9), ("Job or professional post renewal", 3)]],
+    *[("meetings", _I, n, r, False) for n, r in [("Professional networking meeting", 3), ("Freelancer discussion", 5), ("Professional guidance meeting", 5),
+        ("Project collaboration meeting", 5), ("IT project meeting", 9), ("Client discussion", 9), ("Business partnership meeting", 9),
+        ("Software consultation meeting", 9), ("Startup discussion", 9), ("Official meeting record download", 5)]],
+    *[("leads", _A, n, r, False) for n, r in [("Basic lead form creation", 5), ("Custom lead form creation", 9), ("Professional enquiry campaign", 9),
+        ("Location-based lead campaign", 9), ("QR-based lead collection", 5), ("HUSH group lead collection", 5), ("GLOW post lead collection", 9),
+        ("Lead report export", 5)]],
+    *[("installs", _I, f"Target {n} installations", r, False) for n, r in [("10", 5), ("50", 9), ("100", 19), ("500", 39), ("1,000", 69), ("5,000", 199), ("10,000", 349)]],
+    ("verification", _C, "Company verification review", 49, True),
+    *[("company_jobs", _C, n, r, False) for n, r in [("Basic office job posting", 9), ("IT job posting", 19), ("Software developer recruitment", 19),
+        ("Internship recruitment", 5), ("Fresher recruitment", 9), ("Experienced professional recruitment", 19), ("Urgent hiring posting", 19),
+        ("Featured job posting", 19), ("Walk-in interview posting", 19), ("Remote job posting", 9), ("Location-based recruitment", 19),
+        ("Bulk recruitment campaign", 49), ("Campus recruitment campaign", 49), ("Recruitment lead campaign", 29), ("Job post renewal", 5)]],
+    *[("company_meetings", _C, n, r, False) for n, r in [("HR interview scheduling", 5), ("Technical interview scheduling", 9), ("Official office meeting", 9),
+        ("IT project meeting", 9), ("Business discussion", 9), ("Vendor meeting", 9), ("Client meeting", 19), ("Corporate meeting", 19),
+        ("Management meeting", 19), ("Panel interview", 19), ("Professional group meeting", 19), ("Bulk interview scheduling", 49),
+        ("Official meeting report", 5), ("Corporate meeting report", 9)]],
+    *[("lead_packs", _A, f"{n} valid lead{'s' if n != '1' else ''}", r, False) for n, r in [("1", 1), ("10", 9), ("25", 19), ("50", 35), ("100", 69),
+        ("250", 149), ("500", 249), ("1,000", 449), ("5,000", 1999), ("10,000", 3499)]],
+    *[("company_installs", _C, f"Target {n} installations", r, False) for n, r in [("100", 19), ("500", 39), ("1,000", 69), ("5,000", 199), ("10,000", 349),
+        ("25,000", 599), ("50,000", 999), ("100,000", 1999), ("500,000", 5999), ("1,000,000", 9999)]],
+    *[("credit_packs", _A, f"{n} package", r, False) for n, r in [("Mini", 10), ("Basic", 25), ("Standard", 50), ("Professional", 100), ("Business", 250),
+        ("Corporate", 500), ("Enterprise", 1000)]],
+]
+SECTIONS = tuple(dict.fromkeys(s for s, *_ in SEED))
+NOTE = {"installs": "Target, not guaranteed", "company_installs": "Target, not guaranteed", "verification": "Refundable if not approved",
+        "credit_packs": "Prepaid service credits: non-transferable, no cash-out"}
+
+def code_of(section: str, name: str) -> str: return f"{section}.{re.sub(r'[^a-z0-9]+', '_', name.lower().replace(',', '')).strip('_')}"[:60]
+
+
+class PriceItem(Base):
+    __tablename__ = "price_items"
+    code: Mapped[str] = mapped_column(String(60), primary_key=True)
+    section: Mapped[str] = mapped_column(String(20), index=True); audience: Mapped[str] = mapped_column(String(10))
+    name: Mapped[str] = mapped_column(String(80)); price: Mapped[int] = mapped_column(Integer)  # paise, GST-inclusive
+    refundable: Mapped[bool] = mapped_column(Boolean, default=False); active: Mapped[bool] = mapped_column(Boolean, default=True)
+    draft: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # unpublished {price?, active?, name?}
+    draft_by: Mapped[str] = mapped_column(String(120), default=""); order_no: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+
+class PriceBookVersion(Base):
+    __tablename__ = "price_book_versions"
+    version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    snapshot: Mapped[dict] = mapped_column(JSON)  # {code: {price, active, name}}
+    note: Mapped[str] = mapped_column(String(300), default=""); by: Mapped[str] = mapped_column(String(120), default="")
+    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+
+class ServiceQuote(Base):
+    __tablename__ = "service_quotes"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("qte"))
+    user_id: Mapped[str] = mapped_column(String(40), index=True); book_version: Mapped[int] = mapped_column(Integer)
+    lines: Mapped[list] = mapped_column(JSON); subtotal: Mapped[int] = mapped_column(Integer); discount: Mapped[int] = mapped_column(Integer, default=0)
+    total: Mapped[int] = mapped_column(Integer); expires_at: Mapped[int] = mapped_column(BigInteger)
+    order_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+
+class OrderLine(Base):
+    __tablename__ = "order_lines"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    order_id: Mapped[str] = mapped_column(String(40), index=True); code: Mapped[str] = mapped_column(String(60))
+    name: Mapped[str] = mapped_column(String(80)); unit_price: Mapped[int] = mapped_column(Integer); qty: Mapped[int] = mapped_column(Integer)
+    amount: Mapped[int] = mapped_column(Integer); refundable: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(10), default="pending")  # pending | paid | refunded
+
+
+def _snap(items) -> dict: return {i.code: {"price": i.price, "active": i.active, "name": i.name} for i in items}
+
+def ensure(db: Session) -> int:
+    """Seed Appendix B once (as version 1); returns the current book version."""
+    v = db.scalar(select(func.max(PriceBookVersion.version)))
+    if v: return v
+    items = []
+    for n, (s, aud, name, rupees, ref) in enumerate(SEED):
+        c = code_of(s, name)
+        if not db.get(PriceItem, c): items.append(PriceItem(code=c, section=s, audience=aud, name=name, price=rupees * 100, refundable=ref, active=True, order_no=n))
+    db.add_all(items); db.flush()
+    db.add(PriceBookVersion(version=1, snapshot=_snap(db.scalars(select(PriceItem))), note="Appendix B launch prices", by="system")); db.flush()
+    return 1
+
+def ij(i: PriceItem, admin: bool = False) -> dict:
+    d = {"code": i.code, "section": i.section, "audience": i.audience, "name": i.name, "price": i.price, "refundable": i.refundable, "note": NOTE.get(i.section)}
+    if admin: d |= {"active": i.active, "draft": i.draft, "draftBy": i.draft_by or None, "updatedAt": i.updated_at}
+    return d
+
+def _item(db: Session, code: str) -> PriceItem:
+    i = db.get(PriceItem, code)
+    if not i: raise HTTPException(404, "Unknown price item")
+    return i
+
+
+# ---------------- users ----------------
+@router.get("/pricing")
+def pricing(section: str | None = Query(None, max_length=20), db: Session = Depends(get_db)):
+    v = ensure(db); q = select(PriceItem).where(PriceItem.active.is_(True)).order_by(PriceItem.order_no)
+    if section: q = q.where(PriceItem.section == section)
+    out = {"version": v, "currency": "INR", "gstInclusive": True, "minDirect": MIN_DIRECT, "items": [ij(i) for i in db.scalars(q)]}
+    db.commit(); return out
+
+class Line(BaseModel): code: str = Field(max_length=60); qty: int = Field(default=1, ge=1, le=MAX_QTY)
+class QuoteIn(BaseModel): items: list[Line] = Field(min_length=1, max_length=20)
+
+def _gst(db: Session, total: int) -> dict:
+    from . import gst
+    s = gst.settings(db)
+    if not gst.on(db): return {"applied": False, "rateBps": 0, "taxable": total, "tax": 0}
+    taxable, tax = gst.split_inclusive(total, s["rateBps"]); return {"applied": True, "rateBps": s["rateBps"], "taxable": taxable, "tax": tax}
+
+def qj(db: Session, q: ServiceQuote) -> dict:
+    return {"id": q.id, "bookVersion": q.book_version, "lines": q.lines, "subtotal": q.subtotal, "discount": q.discount, "gst": _gst(db, q.total),
+            "total": q.total, "expiresAt": q.expires_at, "orderId": q.order_id, "payDirect": q.total >= MIN_DIRECT,
+            "message": None if q.total >= MIN_DIRECT else "Amounts under ₹10 are paid with service credits — buy a credit pack (from ₹10)."}
+
+@router.post("/pricing/quote")
+def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    v = ensure(db); lines: dict[str, dict] = {}
+    for ln in b.items:
+        i = db.get(PriceItem, ln.code)
+        if not i or not i.active: raise HTTPException(400, f"Not available: {ln.code}")
+        x = lines.setdefault(i.code, {"code": i.code, "name": i.name, "unitPrice": i.price, "qty": 0, "refundable": i.refundable})
+        x["qty"] = min(MAX_QTY, x["qty"] + ln.qty)
+    for x in lines.values(): x["amount"] = x["unitPrice"] * x["qty"]
+    sub = sum(x["amount"] for x in lines.values())
+    q = ServiceQuote(user_id=u.id, book_version=v, lines=list(lines.values()), subtotal=sub, discount=0, total=sub, expires_at=M.now_ms() + QUOTE_TTL)
+    db.add(q); db.commit(); return qj(db, q)
+
+class ConfirmIn(BaseModel): provider: str = Field(default="razorpay", pattern="^(razorpay|cashfree)$")
+
+@router.post("/pricing/quotes/{qid}/confirm")
+def confirm(qid: str, b: ConfirmIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    q = db.get(ServiceQuote, qid, with_for_update=True)
+    if not q or q.user_id != u.id: raise HTTPException(404, "Quote not found")
+    if q.order_id: raise HTTPException(409, "This quote already has an order")
+    if q.expires_at < M.now_ms(): raise HTTPException(409, "This quote has expired — get a new one")
+    if q.book_version != ensure(db): raise HTTPException(409, "Prices changed since this quote — get a new one")
+    if q.total < MIN_DIRECT: raise HTTPException(409, "Amounts under ₹10 are paid with service credits — buy a credit pack (from ₹10)")
+    from .routes_money import create_order
+    names = ", ".join(f"{x['name']}×{x['qty']}" for x in q.lines)[:180]
+    # create_order commits the order; the lines and the quote link follow in the same request
+    res = create_order(db, u, kind="service", ref_id=q.id, creator_id=None, amount=q.total, currency="INR", provider=b.provider, description=f"VibeLoop services: {names}", note=names)
+    oid = res["orderId"]; q.order_id = oid
+    db.add_all(OrderLine(order_id=oid, code=x["code"], name=x["name"], unit_price=x["unitPrice"], qty=x["qty"], amount=x["amount"], refundable=x["refundable"]) for x in q.lines)
+    db.commit(); return {**res, "quote": qj(db, q)}
+
+def on_paid(db: Session, o: M.Order):
+    """Called from routes_money.mark_paid (verified provider webhook only)."""
+    for ln in db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.status == "pending")): ln.status = "paid"
+
+def _lines(db: Session, oid: str) -> list[dict]:
+    return [{"code": x.code, "name": x.name, "unitPrice": x.unit_price, "qty": x.qty, "amount": x.amount, "refundable": x.refundable, "status": x.status}
+            for x in db.scalars(select(OrderLine).where(OrderLine.order_id == oid).order_by(OrderLine.id))]
+
+@router.get("/me/service-orders")
+def my_orders(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    os_ = db.scalars(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == "service").order_by(M.Order.at.desc()).limit(200)).all()
+    return [{"id": o.id, "amount": o.amount, "status": o.status, "at": o.at, "paidAt": o.paid_at, "testMode": o.test_mode, "lines": _lines(db, o.id)} for o in os_]
+
+@router.get("/me/service-orders/{oid}/receipt")
+def receipt(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    o = db.get(M.Order, oid)
+    if not o or o.user_id != u.id or o.kind != "service": raise HTTPException(404, "Order not found")
+    if o.status != "paid": raise HTTPException(409, "A receipt is issued once the payment is confirmed")
+    from . import gst
+    t = db.scalar(select(gst.TaxSnapshot).where(gst.TaxSnapshot.ref == o.id))
+    s = gst.settings(db)
+    return {"receiptNo": f"VL-{o.id}", "orderId": o.id, "paidAt": o.paid_at, "provider": o.provider, "testMode": o.test_mode, "currency": o.currency,
+            "lines": _lines(db, o.id), "total": o.amount, "seller": {"name": s["legalName"], "gstin": s["gstin"] or None, "address": s["address"] or None},
+            "tax": {"placeOfSupply": t.place_of_supply, "taxable": t.taxable, "cgst": t.cgst, "sgst": t.sgst, "igst": t.igst, "rateBps": t.rate_bps} if t else None,
+            "invoice": bool(t), "note": "Tax invoice" if t else "Payment receipt (GST not applied)"}
+
+
+# ---------------- admin ----------------
+@router.get("/admin/prices")
+def admin_list(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    v = ensure(db); items = [ij(i, True) for i in db.scalars(select(PriceItem).order_by(PriceItem.order_no))]
+    db.commit(); return {"version": v, "sections": list(SECTIONS), "items": items, "drafts": sum(1 for i in items if i["draft"])}
+
+class DraftIn(BaseModel):
+    price: int | None = Field(default=None, ge=100, le=10_000_000)  # paise: ₹1 – ₹1,00,000
+    active: bool | None = None; name: str | None = Field(default=None, min_length=2, max_length=80)
+
+@router.put("/admin/prices/{code}")
+def put_draft(code: str, b: DraftIn, a: M.User = Depends(perm("finance.write")), db: Session = Depends(get_db)):
+    ensure(db); i = _item(db, code)
+    d = {k: v for k, v in b.model_dump().items() if v is not None}
+    if not d: raise HTTPException(400, "Nothing to change")
+    i.draft = {**(i.draft or {}), **d}; i.draft_by = a.handle; i.updated_at = M.now_ms()
+    audit(db, a.handle, "price.draft", f"{code} {d}"[:300]); db.commit(); return ij(i, True)
+
+@router.delete("/admin/prices/{code}/draft")
+def drop_draft(code: str, a: M.User = Depends(perm("finance.write")), db: Session = Depends(get_db)):
+    i = _item(db, code); i.draft, i.draft_by = None, ""
+    audit(db, a.handle, "price.draft_drop", code); db.commit(); return ij(i, True)
+
+class PublishIn(BaseModel): note: str = Field(default="", max_length=300)
+
+def _new_version(db: Session, a: M.User, note: str) -> int:
+    v = (db.scalar(select(func.max(PriceBookVersion.version))) or 0) + 1
+    db.add(PriceBookVersion(version=v, snapshot=_snap(db.scalars(select(PriceItem))), note=note[:300], by=a.handle)); return v
+
+@router.post("/admin/prices/publish")
+def publish(b: PublishIn, a: M.User = Depends(perm("finance.write")), db: Session = Depends(get_db)):
+    ensure(db)
+    drafts = db.scalars(select(PriceItem).where(PriceItem.draft.is_not(None))).all()
+    drafts = [i for i in drafts if i.draft]
+    if not drafts: raise HTTPException(409, "No drafts to publish")
+    from . import makerchecker as MC  # a price change is a policy change: second person when maker-checker is on
+    if (g := MC.gate(db, a, "policy", "prices.publish", b.model_dump(), 0, f"publish {len(drafts)} price changes: {b.note}"[:300])): return g
+    for i in drafts:
+        for k in ("price", "active", "name"):
+            if k in i.draft: setattr(i, k, i.draft[k])
+        i.draft, i.draft_by, i.updated_at = None, "", M.now_ms()
+    v = _new_version(db, a, b.note or f"{len(drafts)} change(s)")
+    audit(db, a.handle, "price.publish", f"v{v} {[i.code for i in drafts]}"[:300]); db.commit()
+    return {"version": v, "published": [i.code for i in drafts]}
+
+@router.get("/admin/prices/versions")
+def versions(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    ensure(db); db.commit()
+    return [{"version": x.version, "note": x.note, "by": x.by, "at": x.at, "items": len(x.snapshot)}
+            for x in db.scalars(select(PriceBookVersion).order_by(PriceBookVersion.version.desc()).limit(200))]
+
+class RollbackIn(BaseModel): version: int = Field(ge=1)
+
+@router.post("/admin/prices/rollback")
+def rollback(b: RollbackIn, a: M.User = Depends(perm("finance.write")), db: Session = Depends(get_db)):
+    ensure(db); x = db.get(PriceBookVersion, b.version)
+    if not x: raise HTTPException(404, "Unknown version")
+    from . import makerchecker as MC
+    if (g := MC.gate(db, a, "policy", "prices.rollback", b.model_dump(), 0, f"roll prices back to v{b.version}")): return g
+    for i in db.scalars(select(PriceItem)):
+        s = x.snapshot.get(i.code)
+        if s: i.price, i.active, i.name = s["price"], s["active"], s["name"]
+        else: i.active = False  # added after that version: switched off, not deleted
+        i.draft, i.draft_by, i.updated_at = None, "", M.now_ms()
+    v = _new_version(db, a, f"rollback to v{b.version}")
+    audit(db, a.handle, "price.rollback", f"v{b.version} -> v{v}"); db.commit(); return {"version": v}
+
+def _register():
+    from . import makerchecker as MC
+    MC.register("prices.publish")(lambda db, p, ap: publish(PublishIn(**p), ap, db))
+    MC.register("prices.rollback")(lambda db, p, ap: rollback(RollbackIn(**p), ap, db))
+_register()
