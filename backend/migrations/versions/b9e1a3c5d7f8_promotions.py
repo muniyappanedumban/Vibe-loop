@@ -22,13 +22,16 @@ def upgrade() -> None:
         sa.Column('segment', sa.JSON(), nullable=False), sa.Column('zone', sa.JSON(), nullable=False), sa.Column('skippable', sa.Boolean(), nullable=False),
         sa.Column('skip_after_sec', sa.Integer(), nullable=False), sa.Column('max_sec', sa.Integer(), nullable=False), sa.Column('per_user_daily', sa.Integer(), nullable=False),
         sa.Column('start_at', sa.BigInteger(), nullable=True), sa.Column('end_at', sa.BigInteger(), nullable=True), sa.Column('status', sa.String(18), nullable=False),
-        sa.Column('version', sa.Integer(), nullable=False), sa.Column('created_by', sa.String(40), nullable=False), sa.Column('created_handle', sa.String(120), nullable=False),
+        sa.Column('version', sa.Integer(), nullable=False), sa.Column('held_from', sa.String(18), nullable=True),
+        sa.Column('created_by', sa.String(40), nullable=False), sa.Column('created_handle', sa.String(120), nullable=False),
+        sa.Column('edited_by', sa.String(40), nullable=False), sa.Column('edited_handle', sa.String(120), nullable=False),
         sa.Column('reviewer', sa.String(120), nullable=True), sa.Column('reason', sa.String(300), nullable=False),
         sa.Column('at', sa.BigInteger(), nullable=False), sa.Column('updated_at', sa.BigInteger(), nullable=False), sa.PrimaryKeyConstraint('id'))
     op.create_index('ix_promotions_brand_id', 'promotions', ['brand_id']); op.create_index('ix_promotions_status', 'promotions', ['status'])
     op.create_table('promotion_versions',
         sa.Column('id', sa.Integer(), autoincrement=True, nullable=False), sa.Column('promotion_id', sa.String(40), nullable=False), sa.Column('version', sa.Integer(), nullable=False),
         sa.Column('action', sa.String(20), nullable=False), sa.Column('snapshot', sa.JSON(), nullable=False), sa.Column('by', sa.String(120), nullable=False),
+        sa.Column('by_id', sa.String(40), nullable=False), sa.Column('note', sa.String(300), nullable=False),
         sa.Column('at', sa.BigInteger(), nullable=False), sa.PrimaryKeyConstraint('id'))
     op.create_index('ix_promotion_versions_promotion_id', 'promotion_versions', ['promotion_id'])
     op.create_table('promotion_events',
