@@ -947,7 +947,7 @@ const FEATURE_KEYS = ['dswitch', 'swipeWorlds', 'chatBubble', 'post2chat', 'draf
   'money', 'subscriptions', 'store', 'tips', 'ads', 'platformFees', 'blog', 'news', 'appLinks', 'reviews', 'productReviews', 'vouches', 'speakUp', 'promos',
   'chatCopy', 'quickPolish', 'phrasebook', 'smartChips', 'slashCommands', 'mysteryDrop', 'togetherTimer', 'placeDrop', 'partyChat', 'readAloud', 'chatExport', 'hopBack', 'hopShare', 'outbox', 'fileDrop', 'lenses', 'autoEdit', 'miniVote', 'pin3', 'saveStack', 'loveTrail', 'moodDrop', 'emojiSuggest',
   'realtime', 'readReceipts', 'typing', 'voiceNotes', 'calls', 'push', 'e2ee', 'snaps', 'storyViewers', 'followRequests', 'liveCamera', 'demoMode', 'chatMedia', 'moodMedia', 'hushSettings',
-  'feedDial', 'moodRing', 'echoes', 'hiddenVault', 'showNotReady', 'blinkChains', 'canvasPosts', 'watchParty', 'personas', 'videoRender', 'callsV2', 'darkroom',
+  'feedDial', 'moodRing', 'echoes', 'hiddenVault', 'showNotReady', 'blinkChains', 'canvasPosts', 'watchParty', 'personas', 'videoRender', 'callsV2', 'darkroom', 'autoCaptions',
   'searchV2', 'highlights', 'blinkStickers', 'wellbeing', 'copyrightFlow', 'commentsV2', 'notInterested', 'watchEvents', 'drafts', 'audioPosts', 'sounds', 'moodCircle', 'richReplies', 'hoodWatch', 'places', 'orbit', 'shoppingTags', 'broadcastChannels'];
 const FEATURE_DESC: Record<string, string> = {
   moodCircle: 'Hush · Mood Circle (choose who sees a Mood, hide from, mute, report)', richReplies: 'Glow · Photo + VibeMoji comments', hoodWatch: 'Hush · Hood Watch (rules, join approvals, mod deletes, ban list)',
@@ -955,7 +955,7 @@ const FEATURE_DESC: Record<string, string> = {
   searchV2: 'Search v2 (typo-tolerant people, suggestions, history)', highlights: 'Blink archive + Highlights', blinkStickers: 'Blink stickers (quiz/slider/question/countdown/link)', wellbeing: 'Wellbeing (daily limit, breaks, bedtime, quiet mode)', copyrightFlow: 'Copyright reports + counter-notices', commentsV2: 'Comment edit + pin', notInterested: 'Not interested (feed)', watchEvents: 'View + watch-time tracking', drafts: 'Draft sync', audioPosts: 'Audio posts', sounds: 'Sound library', places: 'Places: location search, map previews, Nearby', orbit: 'Orbit Map: friend location sharing (off until privacy sign-off)',
   feedDial: 'Glow · Feed Dial (users tune For You: Friends↔Discover, Calm↔Hype)', moodRing: 'Mood Ring (live Mood colours avatar rings)', echoes: 'Glow · Echo (10-second voice reactions on Drops)',
   hiddenVault: 'Hush · Hidden Vault (PIN-locked chats, decoy PIN)', blinkChains: 'Glow · Blink Chains (friends add frames to one group story)', canvasPosts: 'Glow · Canvas posts (audio + caption layers on a Drop)',
-  watchParty: 'Hush · Watch-party (watch a Flick together in sync)', personas: 'Personas (public / Inner Circle / work faces)', videoRender: 'Glow · Video render worker (bake trim/speed, faststart, poster frames)', callsV2: 'Hush · Calls v2 (auto-reconnect on network drop, speaker/earpiece, in-call status)', darkroom: 'Glow · Darkroom (crop/rotate/flip, stickers, drawing on posts)', showNotReady: 'Show "not ready yet" notices (testers only)',
+  watchParty: 'Hush · Watch-party (watch a Flick together in sync)', personas: 'Personas (public / Inner Circle / work faces)', videoRender: 'Glow · Video render worker (bake trim/speed, faststart, poster frames)', callsV2: 'Hush · Calls v2 (auto-reconnect on network drop, speaker/earpiece, in-call status)', darkroom: 'Glow · Darkroom (crop/rotate/flip, stickers, drawing on posts)', autoCaptions: 'Glow · Auto captions for video Drops (self-hosted whisper.cpp on the render worker; off until CPU is measured)', showNotReady: 'Show "not ready yet" notices (testers only)',
   dswitch: 'Social ⇄ Chat module switch', swipeWorlds: 'Swipe between Social and Chat', chatBubble: 'Floating chat bubble over Glow (off by default — the Glow ⇄ Hush switch is the chat entry)', post2chat: 'Share a post into a chat',
   draftBridge: 'Carry drafts between modules', focusSwitch: 'Focus mode mutes the other module', statuses: 'Vibes (24h statuses)', towns: 'Towns (communities)', viewOnce: 'View-once messages',
   sendLater: 'Scheduled messages', polls: 'Polls in chats', fadeChat: 'Disappearing messages', chatLock: 'Lock a chat behind device auth', payouts: 'Creator payouts', paidLoops: 'Paid Loops', live: 'Live sessions',
@@ -2717,7 +2717,7 @@ type TicketList = { items: TicketRow[]; counts: Record<string, number>; urgentOp
 /** IT Rules 2021 grievance timers from the API (ack 24h; resolve 15d, removal 72h, intimate imagery 24h). */
 type TicketSla = { ackDueAt: number; ackAt: number | null; resolveDueAt: number; resolvedAt: number | null; ackOverdue: boolean; resolveOverdue: boolean; windowHours: number };
 const slaLate = (t: TicketRow) => !!t.sla && !['actioned', 'closed'].includes(t.status) && (t.sla.ackOverdue || t.sla.resolveOverdue);
-const SU_CATS = ['harassment', 'violation', 'complaint', 'collab_dispute', 'scam', 'impersonation', 'self_harm', 'grievance', 'intimate_imagery', 'legal_order', 'other'];
+const SU_CATS = ['harassment', 'violation', 'complaint', 'collab_dispute', 'scam', 'impersonation', 'self_harm', 'grievance', 'intimate_imagery', 'legal_order', 'account_recovery', 'other'];
 const PRI_TONE: Record<string, string> = { urgent: 'red', high: 'amber', normal: 'gray' };
 const SU_STATUS_TONE: Record<string, string> = { open: 'amber', reviewing: 'violet', actioned: 'mint', closed: 'gray' };
 const nice = (s: string) => s.replace('_', ' ');
@@ -2767,6 +2767,15 @@ function LegalOrderForm({ onDone }: { onDone: () => void }) {
     <div className="row end"><button className="btn sm ghost" onClick={() => setOpen(false)}>Cancel</button>
       <button className="btn sm prism" disabled={busy || !ok} onClick={() => run(() => api('/admin/speakup/legal-order', { method: 'POST', body: v }), 'Legal order recorded', () => { setOpen(false); onDone(); })}>Record order</button></div></div>;
 }
+/** Account recovery (vlq #127): after verifying identity offline, set the new sign-in email. Signs out everywhere; payouts pause 72 h. */
+function RecoverForm({ uid, ticketId, done }: { uid: string; ticketId: string; done: () => void }) {
+  const { run, busy } = useAct(); const [email, setEmail] = useState(''); const [note, setNote] = useState('');
+  return <div className="banner"><b>Account recovery.</b> Verify identity first (video call, ID, details only the owner knows). Never ask for passwords or codes.
+    <div className="row mt"><input aria-label="new sign-in email" placeholder="New sign-in email" value={email} onChange={e => setEmail(e.target.value)} />
+      <input className="grow" aria-label="how identity was verified" placeholder="How you verified identity (kept in the audit log)" value={note} onChange={e => setNote(e.target.value)} />
+      <button className="btn sm prism" disabled={busy || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || note.trim().length < 10}
+        onClick={() => confirm('Set this as the sign-in email and sign the account out everywhere?') && run(() => api(`/admin/users/${uid}/recover`, { method: 'POST', body: { newEmail: email.trim(), ticketId, note: note.trim() } }), 'Account recovered', done)}>Recover account</button></div></div>;
+}
 function TicketDetail({ id, reload }: { id: string; reload: () => void }) {
   const t = useApi<TicketRow>(`/admin/speakup/${id}`);
   const { run, busy } = useAct();
@@ -2791,6 +2800,7 @@ function TicketDetail({ id, reload }: { id: string; reload: () => void }) {
       <div className="row"><button className="btn sm ghost" disabled={busy || !x.target} onClick={() => send({ action: 'warn' }, 'Warning sent')}>Warn user</button>
         <button className="btn sm ghost" disabled={busy || !x.target || x.targetType === 'user'} onClick={() => confirm('Remove the reported content?') && send({ action: 'remove_content' }, 'Content removed')}>Remove content</button>
         <button className="btn sm danger" disabled={busy || !x.target} onClick={() => confirm('Suspend the user behind this report? They are signed out everywhere.') && send({ action: 'suspend_user' }, 'User suspended')}>Suspend user</button></div>
+      {x.category === 'account_recovery' && x.targetId && x.status !== 'actioned' && <RecoverForm uid={x.targetId} ticketId={x.id} done={() => { t.reload(); reload(); }} />}
       <span className="lbl">Internal note</span><textarea className="wide" rows={2} aria-label="internal note" value={note} onChange={e => setNote(e.target.value)} placeholder="Only staff see this" />
       <span className="lbl">Message to reporter (optional)</span><input className="wide" aria-label="message to reporter" maxLength={300} value={msg} onChange={e => setMsg(e.target.value)} placeholder="Defaults to a friendly status update" />
       <div className="row end mt"><button className="btn sm prism" disabled={busy || !note.trim()} onClick={() => send({}, 'Note added')}>Add note</button></div>

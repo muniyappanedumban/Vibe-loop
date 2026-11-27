@@ -33,7 +33,13 @@ export const DEFAULT_CONFIG: AppConfig = {
   screens: {}, features: {}, limits: { maxAccounts: 5, statusHours: 24, editWindowMin: 15, undoWindowMin: 60 }, fees: { platformFee: 0.08 },
   languages: { default: 'en', available: ['en'], strings: {} }, banner: null,
 };
-export const LANG_NAMES: Record<string, string> = { en: 'English', hi: 'हिन्दी', ta: 'தமிழ்', te: 'తెలుగు', kn: 'ಕನ್ನಡ', ml: 'മലയാളം', mr: 'मराठी', bn: 'বাংলা' };
+export const LANG_NAMES: Record<string, string> = { en: 'English', hi: 'हिन्दी', ta: 'தமிழ்', te: 'తెలుగు', kn: 'ಕನ್ನಡ', ml: 'മലയാളം', mr: 'मराठी', bn: 'বাংলা',
+  as: 'অসমীয়া', brx: 'बड़ो', doi: 'डोगरी', gu: 'ગુજરાતી', ks: 'کٲشُر', kok: 'कोंकणी', mai: 'मैथिली', mni: 'ꯃꯤꯇꯩꯂꯣꯟ', ne: 'नेपाली', or: 'ଓଡ଼ିଆ', pa: 'ਪੰਜਾਬੀ',
+  sa: 'संस्कृतम्', sat: 'ᱥᱟᱱᱛᱟᱲᱤ', sd: 'سنڌي', ur: 'اردو' };
+/** How much of the app is translated. Honest labels for the picker: only Hindi, Tamil and Telugu have a (partial) string
+ *  pack today (backend config_seed lang:hi/ta/te); every other language shows English text for now. Update when a pack ships. */
+export const LANG_COVERAGE: Record<string, 'full' | 'partial' | 'english'> = { en: 'full', hi: 'partial', ta: 'partial', te: 'partial' };
+export const langCoverage = (l: string) => LANG_COVERAGE[l] ?? 'english';
 
 type S = { cfg: AppConfig; loadedAt: number | null; error: string | null };
 export const useConfig = create<S>()(persist((): S => ({ cfg: DEFAULT_CONFIG, loadedAt: null, error: null }), { name: 'vibeloop-config', storage: createJSONStorage(() => AsyncStorage) }));

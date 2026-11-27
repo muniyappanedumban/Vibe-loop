@@ -17,7 +17,7 @@ from .perms import perm, STAFF_ROLES
 STAFF = perm("support")
 CATEGORIES = ("harassment", "violation", "complaint", "collab_dispute", "scam", "impersonation", "self_harm", "grievance", "intimate_imagery", "other")
 TARGETS = ("user", "post", "message", "product", "hood", "none")
-ADMIN_CATS = CATEGORIES + ("legal_order",)  # legal_order: court / government takedown orders, filed by staff only
+ADMIN_CATS = CATEGORIES + ("legal_order", "account_recovery")  # legal_order: court / government takedown orders, filed by staff only
 STATUSES = ("open", "reviewing", "actioned", "closed")
 HIGH = {"harassment", "scam", "impersonation"}
 PRIORITY_RANK = {"urgent": 0, "high": 1, "normal": 2}

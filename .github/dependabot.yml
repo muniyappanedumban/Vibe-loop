@@ -1,0 +1,40 @@
+# Weekly dependency update PRs (opened against develop). Python: Dependabot updates requirements.txt; regenerate the
+# hashed lock with `pip-compile --generate-hashes --strip-extras --allow-unsafe -o backend/requirements.lock backend/requirements.txt`
+# in the same PR (CI/build installs from the lock).
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /backend
+    schedule: { interval: weekly, day: monday, time: "04:30", timezone: Asia/Kolkata }
+    target-branch: develop
+    open-pull-requests-limit: 5
+    labels: [dependencies, backend]
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule: { interval: weekly, day: monday, time: "04:30", timezone: Asia/Kolkata }
+    target-branch: develop
+    open-pull-requests-limit: 5
+    labels: [dependencies, mobile]
+    groups: { expo: { patterns: ["expo*", "@expo/*", "react-native*", "react", "react-dom"] } }
+  - package-ecosystem: npm
+    directory: /admin
+    schedule: { interval: weekly, day: monday, time: "04:30", timezone: Asia/Kolkata }
+    target-branch: develop
+    open-pull-requests-limit: 5
+    labels: [dependencies, admin]
+  - package-ecosystem: npm
+    directory: /landing
+    schedule: { interval: weekly, day: monday, time: "04:30", timezone: Asia/Kolkata }
+    target-branch: develop
+    open-pull-requests-limit: 5
+    labels: [dependencies, web]
+  - package-ecosystem: docker
+    directories: [/deploy, /deploy/staging, /landing]
+    schedule: { interval: weekly, day: monday, time: "04:30", timezone: Asia/Kolkata }
+    target-branch: develop
+    labels: [dependencies, docker]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "04:30", timezone: Asia/Kolkata }
+    target-branch: develop
+    labels: [dependencies, ci]
