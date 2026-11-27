@@ -34,6 +34,8 @@ def app_config(country: str | None = None, lang: str | None = None, authorizatio
     cfg = R.resolve(db, u, country=c, lang=lang)
     from . import media_presets as MP  # ADMIN-5: per-zone, teen-aware presets
     from . import pay_methods as PMx  # ADMIN-4: enabled payment methods for the app
+    from . import i18n_admin as I18Nx  # ADMIN-1: per-pack coverage / source / reviewed for the language picker
+    cfg = {**cfg, "languages": {**(cfg.get("languages") or {}), "meta": I18Nx.all_meta(db)}}
     cfg = {**cfg, "payments": {**(cfg.get("payments") or {}), "methods": PMx.public(db)}, "media": {**(cfg.get("media") or {}), "presets": MP.for_client(db, (cfg.get("resolvedFor") or {}).get("zone"), bool(u and (u.profile or {}).get("teen")))}}
     body = json.dumps(cfg, separators=(",", ":"), ensure_ascii=False).encode()
     etag = '"' + hashlib.sha256(body).hexdigest()[:20] + '"'

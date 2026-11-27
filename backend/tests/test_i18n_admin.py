@@ -16,7 +16,7 @@ def test_coverage_edit_and_app_config(client, admin):
     assert client.put("/admin/i18n/ta", json={"strings": {"bad key!": "x"}}, headers=admin).status_code == 400
     assert client.put("/admin/i18n/ta", json={"strings": {"nav.Home": "x" * 201}}, headers=admin).status_code == 400
     assert client.put("/admin/i18n/ta", json={"strings": {"name.tip": None}}, headers=admin).json()["changed"] == 1
-    assert client.get("/admin/i18n/en", headers=admin).status_code == 400
+    assert client.get("/admin/i18n/en", headers=admin).status_code == 200  # English is editable (base layer)
     assert client.get("/admin/i18n/zz", headers=admin).status_code == 404
 
 def test_keys_export_import(client, admin):
@@ -40,3 +40,25 @@ def test_rbac(client, riya):
         assert client.get("/admin/i18n", headers=hd).status_code == 403
         assert client.put("/admin/i18n/ta", json={"strings": {"nav.Home": "x"}}, headers=hd).status_code == 403
         assert client.put("/admin/i18n/keys", json={"a.b": "x"}, headers=hd).status_code == 403
+
+
+def test_lexicon_seed_status_meta_and_rename(client, admin):
+    ov = client.get("/admin/i18n", headers=admin).json(); assert ov["keys"] >= 150  # Lexicon names + ui labels seeded
+    rows = {x["key"]: x for x in client.get("/admin/i18n/ta", headers=admin).json()["rows"]}
+    assert rows["name.Cockpit"]["english"] == "Cockpit" and rows["ui.action.post"]["english"] == "Post"
+    # machine-drafted import, then a staff edit marks one key reviewed
+    client.post("/admin/i18n/ta/import", json={"csv": "key,text\nname.Cockpit,காக்பிட்\nui.action.post,பதிவிடு\n", "status": "machine"}, headers=admin)
+    client.put("/admin/i18n/ta", json={"strings": {"ui.action.post": "இடு"}}, headers=admin)
+    rows = {x["key"]: x for x in client.get("/admin/i18n/ta", headers=admin).json()["rows"]}
+    assert rows["name.Cockpit"]["status"] == "machine" and rows["ui.action.post"]["status"] == "reviewed"
+    assert client.put("/admin/i18n/ta", json={"status": {"name.Cockpit": "bogus"}}, headers=admin).status_code == 400
+    assert client.put("/admin/i18n/ta/meta", json={"source": "native", "reviewed": True}, headers=admin).json()["reviewed"] is True
+    meta = client.get("/app-config?lang=ta").json()["languages"]["meta"]
+    assert meta["ta"]["source"] == "native" and meta["ta"]["reviewed"] and 0 < meta["ta"]["coverage"] < 1 and meta["en"]["coverage"] == 1
+    assert meta["hi"]["source"] == "machine" and meta["hi"]["reviewed"] is False
+    # rename a Lexicon name in English without an app release
+    assert client.put("/admin/i18n/en", json={"strings": {"name.Cockpit": "Mission"}}, headers=admin).status_code == 200
+    assert client.get("/app-config").json()["languages"]["strings"]["name.Cockpit"] == "Mission"
+    en = {x["key"]: x for x in client.get("/admin/i18n/en", headers=admin).json()["rows"]}
+    assert en["name.Cockpit"]["renamed"] and en["name.Cockpit"]["english"] == "Mission"
+    assert client.put("/admin/i18n/en/meta", json={"reviewed": True}, headers=admin).status_code == 400
