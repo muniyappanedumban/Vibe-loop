@@ -30,6 +30,8 @@ from .security import audit, current_user
 from .perms import perm
 
 router = APIRouter()
+from . import service_credits as _SC  # noqa: E402  #173 credits (pay small services, packs top up)
+router.include_router(_SC.router)
 FIN = perm("finance")
 QUOTE_TTL = 30 * 60_000
 MAX_QTY = 100
@@ -151,7 +153,8 @@ def _gst(db: Session, total: int) -> dict:
 def qj(db: Session, q: ServiceQuote) -> dict:
     return {"id": q.id, "bookVersion": q.book_version, "lines": q.lines, "subtotal": q.subtotal, "discount": q.discount, "gst": _gst(db, q.total),
             "total": q.total, "expiresAt": q.expires_at, "orderId": q.order_id, "payDirect": q.total >= MIN_DIRECT,
-            "message": None if q.total >= MIN_DIRECT else "Amounts under ₹10 are paid with service credits — buy a credit pack (from ₹10)."}
+            "payWithCredits": not any(x["code"].startswith("credit_packs.") for x in q.lines),
+            "message": None if q.total >= MIN_DIRECT else "Amounts under ₹10 are paid with service credits (POST /pricing/quotes/{id}/pay-credits) — buy a credit pack (from ₹10) if you have none."}
 
 @router.post("/pricing/quote")
 def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -163,6 +166,10 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
         x["qty"] = min(MAX_QTY, x["qty"] + ln.qty)
     for x in lines.values(): x["amount"] = x["unitPrice"] * x["qty"]
     sub = sum(x["amount"] for x in lines.values())
+    packs = sum(x["amount"] for x in lines.values() if x["code"].startswith("credit_packs."))
+    if packs:
+        from . import service_credits as SC
+        if SC.balance(db, u.id)["available"] + packs > SC.MAX_BALANCE: raise HTTPException(400, f"Service credits are capped at ₹{SC.MAX_BALANCE // 100:,} — use some first")
     q = ServiceQuote(user_id=u.id, book_version=v, lines=list(lines.values()), subtotal=sub, discount=0, total=sub, expires_at=M.now_ms() + QUOTE_TTL)
     db.add(q); db.commit(); return qj(db, q)
 
@@ -186,7 +193,10 @@ def confirm(qid: str, b: ConfirmIn, u: M.User = Depends(current_user), db: Sessi
 
 def on_paid(db: Session, o: M.Order):
     """Called from routes_money.mark_paid (verified provider webhook only)."""
-    for ln in db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.status == "pending")): ln.status = "paid"
+    from . import service_credits as SC
+    for ln in db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.status == "pending")):
+        ln.status = "paid"
+        if ln.code.startswith("credit_packs."): SC.topup(db, o.user_id, ln.amount, o.id, ln.id)  # #173: pack → credits
 
 def _lines(db: Session, oid: str) -> list[dict]:
     return [{"code": x.code, "name": x.name, "unitPrice": x.unit_price, "qty": x.qty, "amount": x.amount, "refundable": x.refundable, "status": x.status}
