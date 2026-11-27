@@ -24,7 +24,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
 const Empty = ({ text }: { text: string }) => <Card><Text style={T.small}>{text}</Text></Card>;
 const isOn = (k: string) => (useConfig.getState().cfg as any)?.addons?.hush?.[k] !== false;
 const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Empty text={`${title} is switched off right now.`} /></Screen>;
-const day = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 function useAct(reload: () => void) {
   const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const run = async (m: string, p: string, body?: any, ok?: string) => {

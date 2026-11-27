@@ -21,7 +21,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={retry} style={{ marginTop: 10 }} /></Card>
   : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop: S.md }]}>{text}</Text>;
-const when = (t: number) => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 // "2026-11-20 18:30" (or "2026-11-20") → epoch ms; NaN when malformed
 const parseWhen = (s: string) => { const m = s.trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/); return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 18), +(m[5] ?? 0)).getTime() : NaN; };
 function useAct(reload: () => void, show: (m: string, k?: 'ok' | 'err') => void) {
@@ -146,11 +146,11 @@ export function GroupAnniversary({ route }: any) {
       <Card style={{ alignItems: 'center', backgroundColor: C.violetSoft }}>
         <Text style={{ fontSize: 56 }}>{d.isToday ? '🎉' : '🗓️'}</Text>
         <Text style={T.h2}>{d.isToday ? `${d.title} turns ${d.years} today!` : d.years ? `${d.years} year${d.years === 1 ? '' : 's'} together` : `${d.days} day${d.days === 1 ? '' : 's'} together`}</Text>
-        <Text style={T.small}>Started {new Date(d.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
+        <Text style={T.small}>Started {new Date(d.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
         {!d.isToday ? <View style={{ marginTop: 8 }}><Tag label={d.inDays === 1 ? 'TOMORROW' : `${d.nextYears}${d.nextYears === 1 ? 'ST' : d.nextYears === 2 ? 'ND' : d.nextYears === 3 ? 'RD' : 'TH'} IN ${d.inDays} DAYS`} /></View> : null}
       </Card>
       <Section title="By the numbers"><Card>
-        <Row icon="chat" title={`${d.stats.messages.toLocaleString()} messages`} sub={`${d.stats.messagesLastYear.toLocaleString()} in the last 12 months`} />
+        <Row icon="chat" title={`${d.stats.messages.toLocaleString('en-IN')} messages`} sub={`${d.stats.messagesLastYear.toLocaleString('en-IN')} in the last 12 months`} />
         <Row icon="users" title={`${d.stats.members} members`} />
         {d.stats.topSenders.length ? <View style={{ marginTop: 8 }}>
           <Text style={T.tiny}>MOST TALKATIVE</Text>
