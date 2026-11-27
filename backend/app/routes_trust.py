@@ -126,6 +126,25 @@ def _user_fk_columns() -> list[tuple[str, str]]:
             if any(fk.column.table.name == "users" and fk.column.name == "id" for fk in c.foreign_keys): out.append((t.name, c.name))
     return out
 
+# Export (DPDP right of access): everything else that references the user, table by table, so new modules are covered
+# automatically. Secret material is never exported (hashes, encrypted fields, tokens, keys, codes).
+EXPORT_SKIP_TABLES = {"posts", "comments", "media_files", "security_events", "auth_sessions", "appeals", "push_tokens", "device_keys",
+                      "recovery_codes", "approval_tokens", "otp_requests"}  # exported above, or secret-only
+EXPORT_SECRET_COLS = ("hash", "_enc", "secret", "token", "password", "public_key", "sig", "otp")
+EXPORT_ROW_LIMIT = 1000
+
+def export_other_tables(db: Session, uid: str) -> dict:
+    from sqlalchemy import text
+    out: dict = {}
+    for table, col in _user_fk_columns():
+        if table in EXPORT_SKIP_TABLES or table == "users": continue
+        sp = db.begin_nested()
+        try:
+            rows = db.execute(text(f'SELECT * FROM "{table}" WHERE "{col}" = :u LIMIT {EXPORT_ROW_LIMIT}'), {"u": uid}).mappings().all(); sp.commit()
+        except Exception: sp.rollback(); continue
+        if rows: out.setdefault(table, []).extend({k: v for k, v in r.items() if not any(t in k.lower() for t in EXPORT_SECRET_COLS)} for r in rows)
+    return out
+
 def purge_user(db: Session, u: M.User, by: str):
     """Erase personal data now. Idempotent. Content that others may reference is hidden + detached rather than deleted."""
     from sqlalchemy import text
@@ -223,6 +242,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str) -> dict:
                 "usageMinutes": raw('SELECT day, minutes FROM usage_days WHERE user_id = :u ORDER BY day DESC LIMIT 400', u=u.id),
                 "searchHistory": raw('SELECT q, at FROM search_history WHERE user_id = :u ORDER BY at DESC', u=u.id),
                 "postViews": raw('SELECT post_id AS "postId", day, watch_ms AS "watchMs", completed, source FROM post_views WHERE viewer_id = :u ORDER BY day DESC LIMIT 5000', u=u.id)}
+    other = export_other_tables(db, u.id)
     sec_event(db, u, "data_exported", "" if by == u.handle else f"by staff {by}", req)
     audit(db, by, "privacy.export", "" if by == u.handle else f"user {u.id} (staff DSAR export)"); db.commit()
     return {"exportedAt": M.now_ms(), "format": "vibeloop-export/1",
@@ -234,7 +254,8 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str) -> dict:
             "chats": chats,
             "devices": [{"device": s.device_name, "createdAt": s.created_at, "lastSeen": s.last_seen, "revokedAt": s.revoked_at} for s in sessions],
             "securityEvents": [{"at": e.at, "kind": e.kind, "detail": e.detail} for e in events],
-            "appeals": [{"kind": a.kind, "target": a.target, "status": a.status, "at": a.at} for a in appeals], "activity": activity}
+            "appeals": [{"kind": a.kind, "target": a.target, "status": a.status, "at": a.at} for a in appeals], "activity": activity,
+            "otherData": other}
 
 # =====================================================================
 # 3 · age protection (called from /auth/register)
