@@ -26,6 +26,8 @@ from .security import current_user, audit
 from .perms import perm
 
 router = APIRouter()
+from . import app_installs as _AI  # noqa: E402  #178 app-install campaigns
+router.include_router(_AI.router)
 # mounted here so main.py stays untouched; first, so /business/campaigns/{cid}/creatives wins over /business/campaigns/{cid}/{action}
 router.include_router(CRV.router)
 router.include_router(BILL.router)
@@ -136,7 +138,7 @@ def on_topup_paid(db: Session, o: M.Order) -> bool:
 class CampaignIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     type: Literal["sponsored_post", "profile_promotion"] = "sponsored_post"
-    objective: Literal["reach", "engagement", "profile_visits", "clicks"] = "reach"
+    objective: Literal["reach", "engagement", "profile_visits", "clicks", "app_installs"] = "reach"
     postId: str | None = Field(default=None, max_length=40)
     creative: dict = Field(default_factory=dict)
     pricing: Literal["cpm", "fixed"] = "cpm"
@@ -158,6 +160,7 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
         if not p or p.author_id != a.owner_id or p.hidden: raise HTTPException(400, "Pick one of your own visible posts to sponsor")
     cr = b.creative or {}
     if cr.get("url") and not str(cr["url"]).startswith("https://"): raise HTTPException(400, "Landing page must be https://")
+    from . import app_installs as AI; AI.validate(b.objective, cr)  # #178 store links
     t = b.targeting or {}
     bad = set(t) - {"countries", "interests", "adultsOnly", "category"}
     if bad: raise HTTPException(400, f"Unsupported targeting: {', '.join(sorted(bad))} (only country, interests, adultsOnly)")
@@ -220,9 +223,12 @@ def report(db: Session, c: A.Campaign) -> dict:
                         .group_by(A.AdEvent.day, A.AdEvent.kind).order_by(A.AdEvent.day)).all()
     days: dict[str, dict] = {}
     for d, k, n, cost in by_day:
-        x = days.setdefault(d, {"day": d, "impressions": 0, "clicks": 0, "spend": 0}); x["impressions" if k == "impression" else "clicks"] += n; x["spend"] += int(cost)
+        x = days.setdefault(d, {"day": d, "impressions": 0, "clicks": 0, "spend": 0})
+        if k in ("impression", "click"): x[k + "s"] += n  # store visits / views are not clicks
+        x["spend"] += int(cost)
     refunded = int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.campaign_id == c.id, A.AdWalletEntry.kind == "refund")) or 0)
-    return {**cmp_json(c), "reach": reach, "reachNote": "Unique signed-in viewers (deduplicated).", "refunded": refunded, "byDay": list(days.values()),
+    extra = {"appInstalls": _AI.funnel(db, c)} if c.objective == "app_installs" else {}
+    return {**cmp_json(c), **extra, "reach": reach, "reachNote": "Unique signed-in viewers (deduplicated).", "refunded": refunded, "byDay": list(days.values()),
             "metricsNote": "Impressions count once per viewer per hour; clicks once per viewer per day. No other conversions are measured."}
 
 @router.get("/business/campaigns/{cid}/report")
