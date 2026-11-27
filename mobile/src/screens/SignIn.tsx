@@ -56,7 +56,10 @@ export default function SignIn({ navigation, route }: any) {
     // signed back in during a deletion grace period → show the keep-my-account screen first
     const del = await call<any>('GET', '/me/deletion').catch(() => null);
     const home = { name: useSession.getState().module === 'chat' ? 'ChatMain' : 'Main' };
-    navigation.reset(del?.scheduled ? { index: 1, routes: [home, { name: 'DeleteAccount' }] } : { index: 0, routes: [home] });
+    // VibeReach U1: a brand-new account goes straight into Get started (interests → people), unless onboarding v2 is off or done
+    const ob = !del?.scheduled && tab === 'up' && useConfig.getState().cfg.features.onboardingV2 !== false ? await call<any>('GET', '/onboarding').catch(() => null) : null;
+    const routes = del?.scheduled ? [home, { name: 'DeleteAccount' }] : ob && !ob.done ? [home, { name: 'GetStarted' }] : [home];
+    navigation.reset({ index: routes.length - 1, routes });
   };
   const verify2 = async () => {
     const c = mfaCode.trim(); if (c.replace(/-/g, '').length !== 6 && c.replace(/-/g, '').length !== 16) return show('Enter the 6-digit code or a recovery code', 'err');
