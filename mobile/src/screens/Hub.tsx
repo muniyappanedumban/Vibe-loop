@@ -1,6 +1,7 @@
 // Content hub (admin-managed CMS): Help Hub, House Rules, Privacy Promise, Data Receipt, Our Story, SOS Lane, Hit Us Up,
 // Glow/Hush Guide, Get the Apps, The Loopdown / Hush Notes (blog), Fresh Wire (news). Plus Speak Up, Vouches, Real Talk.
 import React, { useEffect, useState } from 'react';
+import { GrievanceOfficerCard } from './Dpdp';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, Pressable, Linking, Image, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -76,6 +77,7 @@ export function PageView({ navigation, route }: any) {
       {p.items && p.slug === 'hit-us-up' ? p.items.map((c: any, i: number) => <Row key={i} icon={c.type === 'email' ? 'send' : c.type === 'phone' ? 'chat' : 'link'} title={c.label} sub={c.value} onPress={() => Linking.openURL(c.type === 'email' ? `mailto:${c.value}` : c.type === 'phone' ? `tel:${c.value}` : c.value)} />) : null}
       {p.slug === 'sos-lane' ? <View style={{ gap: 8, marginTop: 12 }}>{[['Emergency', '112'], ['Cyber crime', '1930'], ['Women helpline', '181']].map(([l, n]) => <Btn key={n} kind="danger" icon="shield" title={`Call ${l} · ${n}`} onPress={() => Linking.openURL(`tel:${n}`)} />)}</View> : null}
       {p.slug === 'hit-us-up' || p.slug === 'sos-lane' ? <Btn icon="flag" title="Open a Speak Up ticket" style={{ marginTop: 12 }} onPress={() => navigation.navigate('SpeakUp')} /> : null}
+      {p.slug === 'help-hub' ? <GrievanceOfficerCard /> : null}
       {p.slug === 'help-hub' ? <MadeBy style={{ marginTop: 16 }} /> : null}
     </Screen>
   );
