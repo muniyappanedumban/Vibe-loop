@@ -214,7 +214,8 @@ def test_push_tokens_and_dm_push(client, riya, admin, expo):
     client.post("/conv/cv_u1/messages", headers=riya, json={"text": "secret plans"})
     assert len(expo) == 1 and {m["to"] for m in expo[0]["json"]} == {"ExponentPushToken[abc]", "ExponentPushToken[dead]"} and expo[0]["json"][0]["body"] == "secret plans"
     st = client.get("/admin/push/stats", headers=admin).json()
-    assert st["tokens"]["total"] == 2 and st["last24h"] == {"sent": 1, "failed": 1, "skipped": 1}  # dead token removed
+    assert st["tokens"]["total"] == 2 and {k: st["last24h"][k] for k in ("sent", "failed", "skipped")} == {"sent": 1, "failed": 1, "skipped": 1}  # dead token removed
+    assert st["last24h"]["uninstalled"] == 1 and st["last24h"]["delivered"] == 0   # EM-16-063 breakdown
     assert st["tokens"]["byProvider"] == {"expo": 1, "fcm": 1}
     # muted conv → no push
     client.patch("/conv/cv_u1", headers=a1, json={"muted": True}); n = len(expo)

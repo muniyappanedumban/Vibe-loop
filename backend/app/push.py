@@ -68,23 +68,44 @@ def queue(uid: str, kind: str, title: str, body: str, data: dict | None = None, 
 def _send_notice(uid: str, n: dict):
     _send(uid, n["kind"], n["title"], n.get("body") or "", {"route": n.get("route"), "params": n.get("params"), "kind": n["kind"], "noticeId": n.get("id")}, False, n.get("module"))
 
+# EM-16-063: count every push that did NOT go out, by reason, so reports never imply "delivered to every device".
+# "no_device" covers: app not installed, notifications permission off, signed out (no token) — the server can't tell them apart.
+_outcomes: dict[str, int] = {}
+def _outcome(reason: str):
+    day = time.strftime("%Y-%m-%d")
+    try:
+        from .observability import _redis
+        r = _redis()
+        if r: r.hincrby(f"vl:push:outcome:{day}", reason, 1); r.expire(f"vl:push:outcome:{day}", 8 * 86400); return
+    except Exception: pass
+    _outcomes[f"{day}:{reason}"] = _outcomes.get(f"{day}:{reason}", 0) + 1
+
+def outcomes(day: str | None = None) -> dict:
+    day = day or time.strftime("%Y-%m-%d")
+    try:
+        from .observability import _redis
+        r = _redis()
+        if r: return {(k.decode() if isinstance(k, bytes) else k): int(v) for k, v in (r.hgetall(f"vl:push:outcome:{day}") or {}).items()}
+    except Exception: pass
+    return {k.split(":", 1)[1]: v for k, v in _outcomes.items() if k.startswith(day + ":")}
+
 def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None):
     db = SessionLocal()
     try:
         toks = db.scalars(select(M.PushToken).where(M.PushToken.user_id == uid)).all()
-        if not toks: return
+        if not toks: return _outcome("no_device")
         u = db.get(M.User, uid)
-        if not u or u.suspended: return
+        if not u or u.suspended: return _outcome("account_unavailable")
         if not force:
             from .realtime import feature
             from .v2common import prof
-            if not feature(db, u, "push"): return
-            if module == "social" and prof(u)["focus_social_muted"]: return  # Focus Switch
-            if in_quiet_hours(u.settings or {}): return
-            if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return   # per-category switch
+            if not feature(db, u, "push"): return _outcome("feature_off")
+            if module == "social" and prof(u)["focus_social_muted"]: return _outcome("focus_mode")  # Focus Switch
+            if in_quiet_hours(u.settings or {}): return _outcome("quiet_hours")
+            if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return _outcome("category_off")   # per-category switch
             if module != "social":
                 gate = hush_gate(db, u, kind, data)
-                if gate is False: return
+                if gate is False: return _outcome("chat_muted")
                 if gate == "nopreview":
                     body = "New message"
                     if kind == "addon": title = "VibeLoop"  # add-on titles carry chat content (names, places, items)
@@ -184,7 +205,12 @@ def push_stats(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     recent = db.scalars(select(M.PushSend).order_by(M.PushSend.id.desc()).limit(30)).all()
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({r.user_id for r in recent})))} if recent else {}
     return {"tokens": {"total": db.scalar(select(func.count()).select_from(M.PushToken)) or 0, "byPlatform": g(M.PushToken.platform), "byProvider": g(M.PushToken.provider)},
-            "last24h": {"sent": last.get("sent", 0), "failed": last.get("failed", 0), "skipped": last.get("skipped", 0)},
+            "last24h": {"sent": last.get("sent", 0), "delivered": last.get("delivered", 0), "failed": last.get("failed", 0), "skipped": last.get("skipped", 0),
+                        "uninstalled": db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.at > since, M.PushSend.error == "DeviceNotRegistered")) or 0},
+            # Pushes that were never attempted today, by reason. "delivered" = handed to Apple/Google; neither Expo nor we can
+            # confirm the person saw it, and offline / uninstalled / permission-off devices can't be forced (EM-16-063).
+            "notAttemptedToday": outcomes(),
+            "honesty": "Delivered means accepted by Apple/Google for the device, not seen. Devices that are offline, uninstalled or have notifications off cannot be reached.",
             "recent": [{"id": r.id, "userId": r.user_id, "handle": users[r.user_id].handle if r.user_id in users else None, "kind": r.kind, "ok": r.status == "sent",
                         "status": r.status, "error": r.error, "at": r.at} for r in recent]}
 
