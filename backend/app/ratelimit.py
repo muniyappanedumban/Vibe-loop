@@ -81,7 +81,7 @@ SlidingWindowLimiter = MemoryBackend  # backwards-compatible name
 
 # ---------- auth buckets: identifier + IP, 15-minute window ----------
 WINDOW = 15 * 60
-LIMITS = {"otp_request": 5, "otp_verify": 10, "login": 10, "register": 5, "mfa_verify": 8, "export": 3, "appeal": 5}
+LIMITS = {"otp_request": 5, "otp_verify": 10, "login": 10, "register": 5, "mfa_verify": 8, "export": 3, "appeal": 5, "device_code": 30}
 
 def _deny(retry: int):
     raise HTTPException(429, "Too many attempts — try again later", headers={"Retry-After": str(retry)})
@@ -116,6 +116,7 @@ WRITE_LIMITS = {
     "status":         (30, 300, 3600),
     "ping":           (60, 600, 3600),
     "orbit_share":    (20, 200, 3600),   # Orbit Map share starts (each notifies friends)
+    "promo_event":    (300, 30000, 3600),  # POST /promos/events batches + announcement acks (automatic while browsing; many people share one IP)
 }
 
 def client_ip(req: Request) -> str:
