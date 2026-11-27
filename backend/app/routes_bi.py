@@ -70,7 +70,13 @@ def overview(days: int = Query(30, ge=7, le=180), top: int = Query(8, ge=1, le=2
     steps = [("new", new_ids), ("returned", returned), ("posted", posted), ("paid", new_payers)]
     n0 = len(new_ids) or 1
 
-    return {"days": days, "from": start_day, "to": t, "generatedAt": now,
+    # ---- verified accounts (EM-22-007): email-verified people, verified professionals, verified organisations ----
+    kv_count = lambda ns, field, val: sum(1 for r in db.scalars(select(M.KV).where(M.KV.ns == ns)) if (r.value or {}).get(field) == val)
+    verified = {"emailVerified": db.scalar(select(func.count()).select_from(M.User).where(M.User.verified == True, M.User.role.notin_(STAFF_ROLES))) or 0,  # noqa: E712
+                "professionals": kv_count("pro_verify", "status", "verified"),
+                "organisations": sum(1 for r in db.scalars(select(M.KV).where(M.KV.ns == "org")) if ((r.value or {}).get("verification") or {}).get("status") == "verified"),
+                "pendingReviews": kv_count("pro_verify", "status", "pending") + sum(1 for r in db.scalars(select(M.KV).where(M.KV.ns == "org")) if ((r.value or {}).get("verification") or {}).get("status") == "pending")}
+    return {"days": days, "from": start_day, "to": t, "generatedAt": now, "verified": verified,
             "acquisition": {"newUsers": len(new_ids), "totalUsers": total_users, "perDay": [{"day": d, "users": per_day[d]} for d in day_keys],
                             "byCountry": sorted(({"country": k, "users": v} for k, v in by_country.items()), key=lambda x: -x["users"])},
             "engagement": {"dau": dau, "wau": wau, "mau": mau, "stickiness": round(dau / mau, 3) if mau else 0.0},

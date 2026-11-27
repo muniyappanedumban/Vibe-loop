@@ -22,3 +22,14 @@ def test_bi_overview(client, admin, riya):
 def test_bi_needs_analytics(client):
     assert client.get("/admin/bi/overview", headers=as_role(client, "support")).status_code == 403
     assert client.get("/admin/bi/overview", headers=as_role(client, "analyst")).status_code == 200
+
+
+def test_bi_verified_accounts_kpi(client, admin, riya):
+    from app import models as M
+    from app.db import SessionLocal
+    before = client.get("/admin/bi/overview", headers=admin).json()["verified"]
+    with SessionLocal() as db:
+        uid = db.query(M.User).filter_by(handle="@riya.makes").one().id
+        db.add(M.KV(ns="pro_verify", key=uid, value={"status": "verified"})); db.commit()
+    after = client.get("/admin/bi/overview", headers=admin).json()["verified"]
+    assert after["professionals"] == before["professionals"] + 1 and after["emailVerified"] >= 1 and "organisations" in after
