@@ -223,6 +223,8 @@ def check_can_send(db: Session, c: M.Conv, u: M.User):
     if c.group:
         from .routes_groups import can_post
         if not can_post(c, u.id): raise HTTPException(403, "Only admins can post in this group")
+        from .routes_groups import slow_wait  # curated #063 slow mode
+        if (wait := slow_wait(db, c, u.id)): raise HTTPException(429, {"code": "slow_mode", "message": f"Slow mode is on — you can post again in {wait} s", "retryAfterSec": wait})
     others = [i for i in c.members if i != u.id]
     if not c.group and others:
         t = db.get(M.User, others[0])

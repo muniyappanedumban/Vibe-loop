@@ -3,14 +3,14 @@
 // POST /conv/{cid}/owner, PUT /conv/{cid}/community. The server enforces every rule; buttons only show what your role allows.
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
-import { CScreen, CHeader, CCard, CBtn, CRow, CInput, CToggle, CAvatar, useCToast, ct } from '../ui';
+import { CScreen, CHeader, CCard, CBtn, CRow, CInput, CToggle, CAvatar, CChip, useCToast, ct } from '../ui';
 import { call, online } from '../../lib/api';
 import { chat } from '../useChat';
 import { GroupQrPanel } from './QrJoin';
 
 type Member = { id: string; name: string; handle: string; avatar?: string | null };
 type G = { id: string; title: string; members: Member[]; myRole: 'owner' | 'admin' | 'member'; roles: Record<string, string>; purpose: string; photo?: string | null;
-  onlyAdminsPost: boolean; approval: boolean; community: { id: string; name: string } | null };
+  onlyAdminsPost: boolean; approval: boolean; slowModeSec?: number; openReports?: number; community: { id: string; name: string } | null };
 
 export function GroupInfo({ navigation, route }: any) {
   const id = route?.params?.id; const { toast, show } = useCToast();
@@ -33,8 +33,12 @@ export function GroupInfo({ navigation, route }: any) {
         <CInput label="What's this group for?" value={purpose} onChangeText={setPurpose} maxLength={300} multiline />
         <CToggle label="Only admins can post" value={g.onlyAdminsPost} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { onlyAdminsPost: v }))} />
         <CToggle label="Only admins can add people" value={g.approval} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { approval: v }))} />
+        {g.slowModeSec !== undefined ? <><Text style={[ct.small, { marginTop: 8 }]}>Slow mode — members wait between messages (admins never wait)</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{([[0, 'Off'], [10, '10 s'], [30, '30 s'], [60, '1 min'], [300, '5 min'], [900, '15 min']] as const).map(([sec, l]) =>
+            <CChip key={sec} label={l} active={g.slowModeSec === sec} onPress={() => act(() => call('PATCH', `/conv/${id}/group`, { slowModeSec: sec }), sec ? `Slow mode ${l}` : 'Slow mode off')} />)}</View></> : null}
         <CBtn small title="Save" disabled={busy || !title.trim()} onPress={() => act(() => call('PATCH', `/conv/${id}/group`, { title: title.trim(), purpose }), 'Saved')} />
       </CCard> : g.purpose ? <CCard style={{ marginBottom: 10 }}><Text style={ct.small}>{g.purpose}</Text></CCard> : null}
+      {admin ? <GroupReports id={id} count={g.openReports ?? 0} /> : null}
       <CCard style={{ marginBottom: 10 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>Members</Text>
         {(admin || !g.approval) ? <CBtn small kind="ghost" icon="plus" title="Add people" onPress={() => navigation.navigate('NewChat', { addTo: id })} /> : null}
@@ -59,5 +63,27 @@ export function GroupInfo({ navigation, route }: any) {
       </CCard> : null}
       <CBtn kind="coral" title="Leave group" disabled={busy} onPress={() => act(async () => { await call('POST', `/conv/${id}/leave`); navigation.navigate('ChatMain'); }, 'You left the group')} />
     </CScreen>{toast}</View>
+  );
+}
+
+/** Curated #062: messages members reported to this group's admins. The reporter is never shown. */
+function GroupReports({ id, count }: { id: string; count: number }) {
+  const [rows, setRows] = useState<{ id: string; reason: string; count: number; at: number; message: { text: string; deleted: boolean } | null }[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const load = () => call<{ reports: any[] }>('GET', `/conv/${id}/group/reports`).then(r => { setRows(r.reports); setErr(null); }).catch(e => setErr(e.message));
+  useEffect(() => { if (count) load(); }, [id, count]);
+  if (!count && !rows?.length) return null;
+  const resolve = (rid: string, action: 'dismiss' | 'remove') => call('POST', `/conv/${id}/group/reports/${rid}/resolve`, { action }).then(load).catch(e => setErr(e.message));
+  return (
+    <CCard style={{ marginBottom: 10 }}>
+      <Text style={[ct.h3, { marginBottom: 6 }]} accessibilityRole="header">Reported messages</Text>
+      {err ? <Text style={ct.small} accessibilityRole="alert">{err}</Text> : null}
+      {!rows ? <Text style={ct.small}>Loading…</Text> : !rows.length ? <Text style={ct.small}>Nothing to review.</Text> : rows.map(r => (
+        <View key={r.id} style={{ paddingVertical: 6 }}>
+          <Text style={ct.small}>{r.reason.replace('_', ' ')}{r.count > 1 ? ` · ${r.count} reports` : ''}</Text>
+          <Text numberOfLines={3}>{r.message?.deleted ? 'Already removed' : r.message?.text ?? 'Message no longer available'}</Text>
+          <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}><CChip label="Remove message" onPress={() => resolve(r.id, 'remove')} /><CChip label="Keep" onPress={() => resolve(r.id, 'dismiss')} /></View>
+        </View>))}
+    </CCard>
   );
 }
