@@ -30,6 +30,8 @@ from .perms import perm
 
 router = APIRouter()
 STAFF = perm("content")
+from . import help_center as _HC  # noqa: E402  EM-06/08 (mounted first so /support/help/search|popular|home beat /support/help/{slug})
+router.include_router(_HC.router)
 HELP_KINDS = ("faq", "guide", "page")
 VER = r"^\d{1,4}(\.\d{1,4}){0,3}$"
 NEVER = "VibeLoop support will never ask for your OTP, password or PIN."
@@ -87,6 +89,13 @@ def resolve(db: Session, c: Ctx, drafts: bool = False) -> list[dict]:
         out.append(d)
     return out
 
+def _extras(db: Session, slug: str) -> dict:
+    """EM-08: related articles, related actions, counts — shown with the article."""
+    m = _HC.article_meta(db, slug); c = _HC.counts(db, slug)
+    rel = [{"slug": p.slug, "title": p.title} for p in db.scalars(select(M.Page).where(M.Page.slug.in_(m.get("related") or [""]), M.Page.published.is_(True)))]
+    return {"category": m.get("category"), "related": rel, "actions": m.get("actions") or [], "media": m.get("media") or [], "views": c.get("views", 0),
+            "helpful": c.get("helpful", 0), "unhelpful": c.get("unhelpful", 0)}
+
 def _ctx(module: str | None, platform: str | None, mode: str | None, lang: str | None, state: str | None, district: str | None, appVersion: str | None) -> Ctx:
     return Ctx(module=module, platform=platform, mode=mode, lang=lang, state=(state or None) and state.upper(), district=district, appVersion=appVersion)
 
@@ -106,7 +115,9 @@ def help_one(slug: str, module: str | None = Q["module"], platform: str | None =
     p = db.get(M.Page, slug)
     if not p or not p.published or p.kind not in HELP_KINDS or (c.module and p.module not in (c.module, "both")): raise HTTPException(404, "Not found")
     r = rules_of(db, slug)
-    if not r or matches(r, c, now): return page_json(p)
+    if not r or matches(r, c, now):
+        _HC.count_view(db, slug); db.commit()
+        return {**page_json(p), **_extras(db, slug)}
     fb = db.get(M.Page, r.get("fallback") or "")
     if fb and fb.published and fb.kind in HELP_KINDS and not rules_of(db, fb.slug): return {**page_json(fb), "fallbackFrom": slug}
     raise HTTPException(404, "Not available here")
@@ -140,12 +151,15 @@ def put_rules(slug: str, b: Rules, a: M.User = Depends(STAFF), db: Session = Dep
     audit(db, a.handle, "help.rules", f"{slug} {v}"[:300]); db.commit(); return {"slug": slug, "rules": v}
 
 
-CHANNELS = ("hush", "glow", "professional", "grievance")
+CHANNELS = ("hush", "glow", "professional", "grievance",  # EM-06: typed channels, each one only shown once verified
+            "general", "privacy", "business", "messaging_calls", "account_privacy", "content_creator", "moderation", "website")
 class Channel(BaseModel):
     email: str | None = Field(default=None, max_length=120, pattern=r"^[^@\s]+@[^@\s]+\.[a-z]{2,}$"); phone: str | None = Field(default=None, pattern=r"^\+?[0-9 ]{6,16}$")
     url: str | None = Field(default=None, max_length=300, pattern=r"^https://\S+$"); hours: str = Field(default="", max_length=80); verified: bool = False
 class Contacts(BaseModel):
     hush: Channel | None = None; glow: Channel | None = None; professional: Channel | None = None; grievance: Channel | None = None
+    general: Channel | None = None; privacy: Channel | None = None; business: Channel | None = None; messaging_calls: Channel | None = None
+    account_privacy: Channel | None = None; content_creator: Channel | None = None; moderation: Channel | None = None; website: Channel | None = None
 
 def contacts(db: Session) -> dict:
     r = db.get(M.KV, ("support", "contacts")); return (r.value if r else None) or {}
@@ -153,7 +167,8 @@ def contacts(db: Session) -> dict:
 @router.get("/support/contacts")
 def public_contacts(module: str | None = Query(None, pattern="^(glow|hush)$"), db: Session = Depends(get_db)):
     """Only channels an admin configured AND marked verified; nothing is invented."""
-    c = contacts(db); want = [module, "professional", "grievance"] if module else list(CHANNELS)
+    c = contacts(db); shared = [x for x in CHANNELS if x not in ("hush", "glow")]
+    want = [module, *shared] if module else list(CHANNELS)
     out = {k: {f: v for f, v in c[k].items() if v and f != "verified"} for k in want if k in c and c[k].get("verified")}
     return {"channels": out, "inApp": {"ticket": True, "path": "/speakup"}, "notice": NEVER}
 

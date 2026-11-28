@@ -118,6 +118,10 @@ app.include_router(routes_security.router)
 app.include_router(routes_trust.router)
 app.include_router(routes_chat.router)
 app.include_router(routes_config.router)
+from . import routes_catalog10k; app.include_router(routes_catalog10k.router)  # CAT10K: 10,000-entry catalogue switches
+from . import focus_modes; app.include_router(focus_modes.router)  # CAT10K M025 focus modes
+from . import planner; app.include_router(planner.router)  # CAT10K M035 calendar, M036 tasks, M038 timers
+from . import notes as _notes; app.include_router(_notes.router)  # CAT10K M037 notes
 from . import routes_money, routes_store, routes_ads, routes_integrations
 for _r in (routes_money, routes_store, routes_ads, routes_integrations): app.include_router(_r.router)
 from . import routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed
@@ -747,3 +751,4 @@ from . import routes_device_login; app.include_router(routes_device_login.router
 from . import routes_account_mode; app.include_router(routes_account_mode.router)  # HGV2-02 general/professional/organisation + Hush/Glow + work switch
 from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped QR invite tokens (features.qrTokens)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
+from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
