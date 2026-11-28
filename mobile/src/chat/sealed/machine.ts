@@ -9,7 +9,7 @@ import { call } from '../../lib/api';
 type Sdk = typeof import('@matrix-org/matrix-sdk-crypto-wasm');
 let sdk: Sdk | null = null;
 let machine: any = null;
-let since = 0;
+let since = '';   // opaque server cursor (to-device id + device-list change id)
 
 /** The device id is this sign-in's session id (the `sid` claim), so revoking a session removes its keys server-side. */
 export function deviceIdFromToken(token: string): string | null {
@@ -23,6 +23,7 @@ export const sealedSupported = () => Platform.OS === 'web' && typeof WebAssembly
 
 export async function startSealed(userId: string, token: string): Promise<boolean> {
   if (!sealedSupported()) return false;
+  userId = userId.startsWith('@') ? userId : MX(userId);   // review #318: callers may pass the raw app user id
   const deviceId = deviceIdFromToken(token); if (!deviceId) return false;
   sdk = sdk ?? await import('@matrix-org/matrix-sdk-crypto-wasm');
   await sdk.initAsync();
@@ -53,21 +54,24 @@ export async function pump(): Promise<number> {
 /** Pull to-device messages and device-list changes from the server into the machine, then send what it produced. */
 export async function syncSealed(): Promise<void> {
   if (!machine || !sdk) return;
-  const s = await call<{ next: number; to_device: unknown[]; device_lists: { changed: string[] }; one_time_key_counts: Record<string, number> }>('GET', `/e2ee/sync?since=${since}`);
+  const s = await call<{ next: string; to_device: unknown[]; device_lists: { changed: string[] }; one_time_key_counts: Record<string, number> }>('GET', `/e2ee/sync?since=${encodeURIComponent(since)}`);
   const changed = s.device_lists.changed.map(u => new sdk!.UserId(u));
   await machine.receiveSyncChanges(JSON.stringify(s.to_device), new sdk.DeviceLists(changed, []), new Map(Object.entries(s.one_time_key_counts)), new Set());
   since = s.next;
   await pump();
 }
 
-export function stopSealed() { machine?.close?.(); machine = null; since = 0; }
+export function stopSealed() { machine?.close?.(); machine = null; since = ''; }
 
 const MX = (uid: string) => `@${uid}:vibeloop`;
 const roomOf = (convId: string) => new sdk!.RoomId(`!${convId}:vibeloop`);
 
-/** Megolm keys rotate every 100 messages or 7 days (docs/HUSH_SEALED_E2EE_PLAN.md step 2). */
+/** Megolm keys rotate every 100 messages or 7 days (docs/HUSH_SEALED_E2EE_PLAN.md step 2).
+ *  Review #293 HIGH: room keys go ONLY to devices this user has trusted. Without this, anyone who could add a device
+ *  to an account on the server would silently receive every room key. */
 function settings() {
   const s = new sdk!.EncryptionSettings();
+  s.sharingStrategy = sdk!.CollectStrategy.deviceBasedStrategy(true, false);
   s.rotationPeriodMessages = BigInt(100);
   s.rotationPeriod = BigInt(7 * 24 * 3600) * BigInt(1_000_000);   // microseconds
   return s;
@@ -75,10 +79,48 @@ function settings() {
 
 /** Encrypt one chat message for everyone in the conversation (their devices get the room key over Olm first).
  *  Returns the m.room.encrypted content to send as `sealed` on POST /conv/{id}/messages. */
+// ---------- trust on first use + new-device warning (review #293/#318 HIGH) ----------
+// The first time this device sees a person, their current devices are trusted (TOFU). Any device that appears LATER
+// is untrusted until the user approves it on the "new device" warning, so a device the server (or anyone with database
+// access) adds never receives room keys silently. A changed key on a known device id is refused by the engine itself.
+const SEEN = () => `vl-sealed-seen-${machine?.userId?.toString?.() ?? ''}`;
+const seenUsers = (): Set<string> => { try { return new Set(JSON.parse(globalThis.localStorage?.getItem(SEEN()) ?? '[]')); } catch { return new Set(); } };
+const rememberUsers = (ids: string[]) => { const s = seenUsers(); ids.forEach(i => s.add(i)); globalThis.localStorage?.setItem(SEEN(), JSON.stringify([...s])); };
+
+export type PendingDevice = { userId: string; deviceId: string; name?: string; key?: string };
+
+/** Trust first-seen people's devices; return every device that appeared later and still needs the user's approval. */
+export async function checkTrust(memberIds: string[]): Promise<PendingDevice[]> {
+  if (!machine || !sdk) return [];
+  const seen = seenUsers(); const firstTime: string[] = []; const pending: PendingDevice[] = [];
+  for (const id of memberIds.map(MX)) {
+    const devs = (await machine.getUserDevices(new sdk.UserId(id))).devices();
+    for (const d of devs) {
+      if (d.isBlacklisted() || d.localTrustState === sdk.LocalTrust.Verified) continue;
+      if (!seen.has(id)) await d.setLocalTrust(sdk.LocalTrust.Verified);
+      else pending.push({ userId: id, deviceId: d.deviceId.toString(), name: d.displayName, key: d.ed25519Key?.toBase64?.() });
+    }
+    if (!seen.has(id)) firstTime.push(id);
+  }
+  if (firstTime.length) rememberUsers(firstTime);
+  return pending;
+}
+
+/** The user looked at the warning and approves (true) or blocks (false) a new device. */
+export async function decideDevice(userId: string, deviceId: string, approve: boolean): Promise<void> {
+  if (!machine || !sdk) return;
+  const d = await machine.getDevice(new sdk.UserId(userId), new sdk.DeviceId(deviceId));
+  if (d) await d.setLocalTrust(approve ? sdk.LocalTrust.Verified : sdk.LocalTrust.BlackListed);
+}
+
+export class NewDeviceError extends Error { constructor(public devices: PendingDevice[]) { super('Someone in this chat has a new device. Check it before sending.'); } }
+
 export async function sealMessage(convId: string, memberIds: string[], text: string): Promise<Record<string, unknown>> {
   if (!machine || !sdk) throw new Error('Sealed is not ready on this device');
   const users = memberIds.map(u => new sdk!.UserId(MX(u)));
   await machine.updateTrackedUsers(users); await pump();
+  const pending = await checkTrust(memberIds);
+  if (pending.length) throw new NewDeviceError(pending);   // the chat screen shows the warning; never send around it
   const claim = await machine.getMissingSessions(users);
   if (claim) await machine.markRequestAsSent(claim.id, claim.type, JSON.stringify(await call('POST', '/e2ee/keys/claim', JSON.parse(claim.body))));
   for (const r of await machine.shareRoomKey(roomOf(convId), users, settings())) {
@@ -95,6 +137,7 @@ export async function openMessage(convId: string, msg: { id: string; senderId: s
   const ev = { type: 'm.room.encrypted', event_id: '$' + msg.id, sender: MX(msg.senderId), origin_server_ts: msg.at, room_id: roomOf(convId).toString(), content: msg.enc.megolm };
   try {
     const d = await machine.decryptRoomEvent(JSON.stringify(ev), roomOf(convId), new sdk.DecryptionSettings(sdk.TrustRequirement.Untrusted));
+    if (d.sender?.toString?.() !== MX(msg.senderId)) return null;   // review MEDIUM: the key's owner must be the claimed sender
     const body = JSON.parse(d.event)?.content?.body;
     return typeof body === 'string' ? body : null;
   } catch { return null; }
