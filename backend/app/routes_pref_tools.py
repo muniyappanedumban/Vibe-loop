@@ -17,7 +17,7 @@ from .security import current_user, audit
 from . import catalog10k as K
 
 router = APIRouter()
-ITEM = {"time": K.item_id(97, 5, 2), "clipboard": K.item_id(97, 9, 2), "autoplay": K.item_id(98, 6, 2), "export": K.item_id(98, 10, 1), "reset": K.item_id(100, 9, 1)}
+ITEM = {"voice": K.item_id(93, 7, 2), "caption": K.item_id(93, 6, 2), "time": K.item_id(97, 5, 2), "clipboard": K.item_id(97, 9, 2), "autoplay": K.item_id(98, 6, 2), "export": K.item_id(98, 10, 1), "reset": K.item_id(100, 9, 1)}
 MEDIA_DEFAULT = {"autoplay": "wifi"}
 
 
@@ -43,7 +43,7 @@ def export(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = u.settings or {}
     out = {"exportedAt": M.now_ms(), "account": {"handle": u.handle},
            "notifications": {"push": s.get("push") or {}, "quietHours": s.get("quietHours") or {"on": False}, "activity": s.get("activity") or {}},
-           "media": media(u), "format": fmt(u), "privacy": {k: v for k, v in ((u.social or {}).get("privacy") or {}).items()},
+           "media": media(u), "format": fmt(u), "accessibility": a11y(u), "privacy": {k: v for k, v in ((u.social or {}).get("privacy") or {}).items()},
            "appearance": {k: s[k] for k in ("theme", "language", "lang") if k in s}}
     try:
         from .routes_wellbeing import prefs_of; out["wellbeing"] = prefs_of(db, u.id)
@@ -85,3 +85,23 @@ def put_format(b: FormatIn, u: M.User = Depends(current_user), db: Session = Dep
     if b.clipboardClearSec is not None: K.require_on(db, ITEM["clipboard"], "glow")
     u.settings = {**(u.settings or {}), "format": {**fmt(u), **b.model_dump(exclude_none=True)}}
     db.commit(); return get_format(u, db)
+
+
+# ---------- M093.A07 voice speed · M093.A06 caption background ----------
+A11Y_DEFAULT = {"voiceRate": 1.0, "captionBg": "style"}
+def a11y(u: M.User) -> dict: return {**A11Y_DEFAULT, **((u.settings or {}).get("a11y") or {})}
+
+class A11yIn(BaseModel):
+    voiceRate: Literal[0.75, 1.0, 1.25, 1.5] | None = None; captionBg: Literal["style", "solid", "translucent", "none"] | None = None
+
+@router.get("/me/a11y-prefs")
+def get_a11y(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    st = K.state(db)
+    return {**a11y(u), "available": {"voiceRate": K.enabled(st, ITEM["voice"], "hush"), "captionBg": K.enabled(st, ITEM["caption"], "glow")}}
+
+@router.put("/me/a11y-prefs")
+def put_a11y(b: A11yIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if b.voiceRate is not None: K.require_on(db, ITEM["voice"], "hush")
+    if b.captionBg is not None: K.require_on(db, ITEM["caption"], "glow")
+    u.settings = {**(u.settings or {}), "a11y": {**a11y(u), **b.model_dump(exclude_none=True)}}
+    db.commit(); return get_a11y(u, db)

@@ -24,3 +24,9 @@ def test_format_prefs(client, riya):
     assert r["timeFormat"] == "24h" and r["clipboardClearSec"] == 30
     assert client.put("/me/format-prefs", headers=riya, json={"clipboardClearSec": 7}).status_code == 422
     assert client.get("/me/preferences/export", headers=riya).json()["format"]["timeFormat"] == "24h"
+
+def test_a11y_prefs(client, riya):
+    r = client.put("/me/a11y-prefs", headers=riya, json={"voiceRate": 1.25, "captionBg": "solid"}).json()
+    assert r["voiceRate"] == 1.25 and r["captionBg"] == "solid"
+    assert client.put("/me/a11y-prefs", headers=riya, json={"voiceRate": 3}).status_code == 422
+    assert client.get("/me/preferences/export", headers=riya).json()["accessibility"]["captionBg"] == "solid"

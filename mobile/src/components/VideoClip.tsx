@@ -1,6 +1,8 @@
 // Plays a posted/recorded clip with its non-destructive edit: trim window, speed and timed captions (Auto Words style).
 // The original file is never modified — the edit is metadata applied at playback (PRD: non-destructive edits).
 import { useAutoplayAllowed } from '../lib/mediaPrefs';
+import { useA11yPrefs, CAPTION_BG } from '../lib/a11yPrefs';
+import { catalogOn, itemId } from '../lib/catalog10k';
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, AppState } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -12,7 +14,8 @@ export type Caption = { text: string; align: 'left' | 'center' | 'right'; at: nu
 export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[] };
 
 export function CaptionView({ c }: { c: Caption }) {
-  const box = c.style === 'pop' ? s.pop : c.style === 'neon' ? s.neon : s.clean;
+  const bg = useA11yPrefs(p => p.captionBg); const over = catalogOn(itemId(93, 6, 2), 'glow') ? CAPTION_BG[bg] : null;   // CAT10K M093.A06
+  const base = c.style === 'pop' ? s.pop : c.style === 'neon' ? s.neon : s.clean; const box = over ? [base, over] : base;
   const txt = c.style === 'pop' ? s.popT : c.style === 'neon' ? s.neonT : s.cleanT;
   return <View style={[s.capWrap, { alignItems: c.align === 'left' ? 'flex-start' : c.align === 'right' ? 'flex-end' : 'center' }]}><View style={box}><Text style={[txt, { textAlign: c.align }]}>{c.text}</Text></View></View>;
 }

@@ -7,11 +7,16 @@ import { call } from '../lib/api';
 import { useMediaPrefs, loadMediaPrefs, setAutoplay } from '../lib/mediaPrefs';
 import { useCatalogOn, itemId } from '../lib/catalog10k';
 import { formatPrefs, saveFormatPrefs, loadFormatPrefs } from '../lib/formatPrefs';
+import { useA11yPrefs, saveA11yPrefs, loadA11yPrefs } from '../lib/a11yPrefs';
 
 export function MediaPrefs() {
   const { toast, show } = useToast(); const autoplay = useMediaPrefs(s => s.autoplay); const [busy, setBusy] = useState(false);
   useEffect(loadMediaPrefs, []);
   const [fp, setFp] = useState(formatPrefs()); useEffect(() => { loadFormatPrefs(); const t = setTimeout(() => setFp(formatPrefs()), 800); return () => clearTimeout(t); }, []);
+  const a11y = useA11yPrefs(); useEffect(() => { loadA11yPrefs(); }, []);
+  const vrOn = useCatalogOn(itemId(93, 7, 2), 'hush'); const cbgOn = useCatalogOn(itemId(93, 6, 2), 'glow');
+  const setA = (b: any) => saveA11yPrefs(b).then(() => show('Saved')).catch((e: any) => show(e.message, 'err'));
+  const [dg, setDg] = useState<any>(null); const dgOn = useCatalogOn(itemId(100, 1, 2), 'glow'); useEffect(() => { if (dgOn) call<any>('GET', '/me/digest/preview').then(setDg).catch(() => {}); }, [dgOn]);
   const tfOn = useCatalogOn(itemId(97, 5, 2), 'glow'); const cbOn = useCatalogOn(itemId(97, 9, 2), 'glow');
   const setF = (b: any) => { setFp({ ...fp, ...b }); saveFormatPrefs(b).then(() => show('Saved')).catch((e: any) => show(e.message, 'err')); };
   const apOn = useCatalogOn(itemId(98, 6, 2), 'glow'); const exOn = useCatalogOn(itemId(98, 10, 1), 'glow'); const rsOn = useCatalogOn(itemId(100, 9, 1), 'glow');
@@ -23,6 +28,12 @@ export function MediaPrefs() {
       <Segmented options={[{ key: 'auto', label: 'Automatic' }, { key: '12h', label: '12-hour' }, { key: '24h', label: '24-hour' }]} value={fp.timeFormat} onChange={(v: any) => setF({ timeFormat: v })} /></Card> : null}
     {cbOn ? <Card style={{ marginBottom: 10 }}><Text style={T.h3}>Clear copied codes</Text><Text style={T.small}>Recovery codes and UPI ids you copy are cleared from the clipboard after:</Text>
       <Segmented options={[{ key: '0', label: 'Never' }, { key: '30', label: '30 s' }, { key: '60', label: '1 min' }, { key: '120', label: '2 min' }]} value={String(fp.clipboardClearSec)} onChange={(v: any) => setF({ clipboardClearSec: Number(v) })} /></Card> : null}
+    {vrOn ? <Card style={{ marginBottom: 10 }}><Text style={T.h3}>Read-aloud speed</Text>
+      <Segmented options={[{ key: '0.75', label: 'Slow' }, { key: '1', label: 'Normal' }, { key: '1.25', label: 'Fast' }, { key: '1.5', label: 'Faster' }]} value={String(a11y.voiceRate)} onChange={(v: any) => setA({ voiceRate: Number(v) })} /></Card> : null}
+    {cbgOn ? <Card style={{ marginBottom: 10 }}><Text style={T.h3}>Caption background</Text><Text style={T.small}>Make video captions easier to read.</Text>
+      <Segmented options={[{ key: 'style', label: 'As posted' }, { key: 'solid', label: 'Solid' }, { key: 'translucent', label: 'See-through' }, { key: 'none', label: 'None' }]} value={a11y.captionBg} onChange={(v: any) => setA({ captionBg: v })} /></Card> : null}
+    {dg ? <Card style={{ marginBottom: 10 }}><Text style={T.h3}>Daily digest</Text>
+      <Text style={T.small}>{dg.on ? `One summary at ${dg.hourLocal}:00 of what you haven't seen. Tonight: ${dg.text}` : 'Turn on "Daily digest" in Wellbeing to get one evening summary instead of many pings.'}</Text></Card> : null}
     {exOn ? <Card style={{ marginBottom: 10 }}><Text style={T.h3}>Export my preferences</Text><Text style={T.small}>Notifications, privacy, wellbeing, content preferences and consents in one file.</Text>
       <Btn small title="Export" disabled={busy} onPress={() => { setBusy(true); call<any>('GET', '/me/preferences/export').then(r => Share.share({ message: JSON.stringify(r, null, 2) })).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); }} /></Card> : null}
     {rsOn ? <Card><Text style={T.h3}>Reset notifications</Text><Text style={T.small}>Turns every notification type back on and clears quiet hours.</Text>

@@ -33,8 +33,8 @@ Known overlaps to resolve rather than rebuild: M086.A03 notification pause has t
 quietHours, Night Owl). Skipped because others own them: vibeloop5 #266–#270 (curated-100 batch 1), theme/appearance
 (vibeloop3 #257/#423), content-prefs app UI (#312/#316), help screens (#345/#348).
 
-Next batches (MISSING, user-facing, no paid provider): feed density/preferred media (M098), important digest (M100), revision reminder & flashcards (M084),
-favourite chat & quick note (M094), restore last tab (M092.A04), voice speed & caption background (M093).
+Next batches (MISSING, user-facing, no paid provider): feed density/preferred media (M098), revision reminder & flashcards (M084),
+favourite chat & quick note (M094), restore last tab (M092.A04), 
 
 Batch 6 (M082 Feedback — idea board):
 - A01 in-app suggestion · A02 feature-request vote · A05 status · A06 idea board · A07 follow-up (author notified of status) · A08 privacy (first name only) · A09 history (`/me/ideas`)
@@ -47,3 +47,7 @@ Batch 7 (M086 Digital wellbeing, on top of routes_wellbeing):
 Batch 8 (M084 Study tools):
 - A04 Flashcard note (own cards, or made from a Study Note you can see) · A08 Progress (stages, mastered, reviews this week) · A09 Revision reminder (one notice a day at your hour when cards are due; background loop "study")
 - Spaced repetition (Leitner 1/2/4/8/16/32 days); app `Flashcards`
+
+Batch 9:
+- M100.A01 Important digest — the stored `digest: daily` preference now sends ONE evening notice (20:00 local) summing up unread activity; nothing when nothing is unread; background loop "digest"; preview `/me/digest/preview`
+- M093.A07 Voice speed (Read aloud in chats) · M093.A06 Caption background (as posted / solid / see-through / none) — `/me/a11y-prefs`, applied in Chats and VideoClip captions

@@ -53,12 +53,13 @@ def start_loops(stop):
     from .alert_sink import alert_loop            # ENT-09: alert rules → webhook
     from .routes_retention import retention_loop  # ENT-12: scheduled retention purge (policy.scheduled)
     from .routes_study import study_loop          # CAT10K M084: daily flashcard revision reminders
+    from .routes_digest import digest_loop        # CAT10K M100.A01: daily "important digest" notice
     jobs.start("render", render_loop, stop, leader=False)  # renders claim jobs with SKIP LOCKED: parallel across processes is fine
     from .storage import storage_loop             # MEDIA_BACKEND=s3: copy local media to the bucket, retry erasure deletes
     jobs.start("storage", storage_loop, stop, leader=False)  # per host: one sweeper per media volume (file lock); idle in local mode
     for name, fn in (("purge", purge_loop), ("addons", addons_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
-                     ("retention", retention_loop), ("study", study_loop)):
+                     ("retention", retention_loop), ("study", study_loop), ("digest", digest_loop)):
         jobs.start(name, fn, stop)
 
 @asynccontextmanager
@@ -144,7 +145,8 @@ from . import routes_render; app.include_router(routes_render.router)  # video r
 from . import routes_creator_safety; app.include_router(routes_creator_safety.router)  # CAT10K M099 creator safety
 from . import routes_pref_tools; app.include_router(routes_pref_tools.router)  # CAT10K M098/M100 media prefs, preference export, reset notifications
 from . import routes_ideas; app.include_router(routes_ideas.router)
-from . import routes_study; app.include_router(routes_study.router)  # CAT10K M084 flashcards + revision reminders  # CAT10K M082 idea board + votes
+from . import routes_study; app.include_router(routes_study.router)
+from . import routes_digest; app.include_router(routes_digest.router)  # CAT10K M100.A01 daily digest  # CAT10K M084 flashcards + revision reminders  # CAT10K M082 idea board + votes
 from .perms import perm, STAFF_ROLES, EDITABLE_ROLES
 STAFF = ("owner",)  # kept for old imports; admin routes use perm()
 
