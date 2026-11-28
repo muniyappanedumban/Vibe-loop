@@ -45,7 +45,7 @@ def _ver(v: str):
     try: return tuple(int(x) for x in v.strip().split(".")[:3])
     except ValueError: return None
 
-def access_gate(headers: dict):
+def access_gate(headers: dict, method: str = "GET"):
     """User App Settings → access.*: maintenance mode (503 for non-staff) and minimum app version (426 when forceUpdate)."""
     from .config_resolver import resolve
     from .routes_config import optional_user
@@ -57,6 +57,9 @@ def access_gate(headers: dict):
         from .perms import STAFF_ROLES
         if acc.get("maintenance") and not (u and u.role in STAFF_ROLES):
             return 503, acc.get("maintenanceMessage") or "Down for maintenance", [(b"retry-after", b"300")]
+        # CAT10K M081 read-only mode: people can still read and sign in; writes wait (staff exempt). Safer than full maintenance.
+        if acc.get("readOnly") and method not in ("GET", "HEAD", "OPTIONS") and not (u and u.role in STAFF_ROLES):
+            return 503, acc.get("readOnlyMessage") or "VibeLoop is read-only for a short while — you can browse, posting will be back soon", [(b"retry-after", b"120")]
         cv = _ver(headers.get(b"x-app-version", b"").decode("latin-1"))
         mv = _ver(acc.get("minAppVersion") or "0.0.0")
         if acc.get("forceUpdate") and cv and mv and cv < mv:
@@ -64,10 +67,10 @@ def access_gate(headers: dict):
     finally: db.close()
     return None
 
-def _gates(headers: dict, path: str, raw_path: str):
+def _gates(headers: dict, path: str, raw_path: str, method: str = "GET"):
     """Maintenance/min-version, kill switches and per-region module/screen switches. Sync (DB); returns a block or None."""
     if not _match(path, ACCESS_EXEMPT):
-        if blocked := access_gate(headers): return blocked
+        if blocked := access_gate(headers, method): return blocked
     if k := kill_for(raw_path):
         db = SessionLocal()
         try: flag = db.scalar(select(M.KV).where(M.KV.ns == "kill", M.KV.key == k))
@@ -121,7 +124,7 @@ class SecurityMiddleware:
             # (LOAD-1: on the loop they serialised every request in the worker). Pool exhausted → shed with 503.
             import anyio
             from sqlalchemy.exc import TimeoutError as _PoolTimeout
-            try: blocked = await anyio.to_thread.run_sync(_gates, headers, path, scope["path"])
+            try: blocked = await anyio.to_thread.run_sync(_gates, headers, path, scope["path"], scope.get("method", "GET"))
             except _PoolTimeout: blocked = (503, "Busy right now — please try again in a moment", [(b"retry-after", b"2")])
             if blocked: return await _send_json(send, *blocked)
 
