@@ -55,7 +55,7 @@ class GateRoute(APIRoute):
             from .db import SessionLocal
             db = SessionLocal()
             try:
-                s = SS.settings(db)
+                s = SS.settings(db); req.state.motion = MO.settings(db)
                 # One switch (vibeloop1 #351): the product feature key is the master, the Website section is only the web
                 # surface. glow.discovery.mood → features.moodDiscovery, glow.local → features.places. Key absent = OFF.
                 try:
@@ -78,6 +78,8 @@ class GateRoute(APIRoute):
 router = APIRouter(prefix="/_site", include_in_schema=False, route_class=GateRoute)
 me_router = APIRouter()
 me_router.include_router(SS.router)  # /admin/site/* (Mission Control → Website)
+from . import motion as MO
+me_router.include_router(MO.router)  # /admin/motion (Motion & Graphics Manager)
 E = lambda s: html.escape(str(s if s is not None else ""), quote=True)
 NAVY, GLOW, TEAL, GREEN, BG = "#1B2A7A", "#C13CA8", "#0E8C8C", "#0E7A4F", "#F3F4F8"
 CREDIT = "A product of Dendo · Crafted in Dharmapuri, Tamil Nadu"
@@ -147,6 +149,13 @@ def _report(req: Request, what: str) -> str:
             f'{E("Report " + what)}">email support</a> with this link.</p>')
 
 
+def mo(req: Request) -> dict:
+    return getattr(req.state, "motion", None) or MO._merge(None)
+
+
+def gfx(req: Request, slot: str, alt: str = "") -> str: return MO.graphic(mo(req), slot, cfg(req)["base"], alt)
+
+
 def site(req: Request) -> dict:
     return getattr(req.state, "site", None) or SS._merge(None)
 
@@ -165,7 +174,7 @@ def page(req: Request, title: str, desc: str, body: str, path: str = "/", index:
 <meta property="og:type" content="website"><meta property="og:site_name" content="VibeLoop"><meta property="og:title" content="{E(title)}">
 <meta property="og:description" content="{E(desc[:300])}"><meta property="og:url" content="{E(url)}"><meta property="og:image" content="{E(img)}"><meta property="og:locale" content="en_IN">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc[:200])}"><meta name="twitter:image" content="{E(img)}">
-<style>{CSS}</style>{_ld(org)}{''.join(_ld(x) for x in (ld or []))}</head><body>"""
+<style>{CSS}{MO.css(mo(req))}</style>{_ld(org)}{''.join(_ld(x) for x in (ld or []))}</head><body class="pg-{E((path.strip('/').split('/')[0] or 'home').lstrip('@') if not path.startswith('/@') else 'profile')}">"""
     st = site(req); on = st["sections"]; b = E(c["base"]); bare = not st["enabled"]
     here = path.split("?")[0]
     RAIL = [("", "/", "⌂", "Home"), ("explore", "/explore", "◎", "Explore"), ("local", "/local", "⌖", "Local"), ("creators", "/creators", "☺", "Creators"),
@@ -181,7 +190,7 @@ def page(req: Request, title: str, desc: str, body: str, path: str = "/", index:
     fl = [("about", "/about", "About"), ("blog", "/blog", "Blog"), ("help", "/help", "Help"), ("legal", "/legal/privacy", "Privacy"), ("legal", "/legal/terms", "Terms")]
     keep = (lambda k: k == "legal" and st["keepLegal"]) if bare else (lambda k: on[k])
     foot_links = " · ".join(f'<a href="{b}{u}">{l}</a>' for k, u, l in fl if keep(k))
-    foot = f"""</main></div><footer><div><b>VibeLoop</b>{' · ' + foot_links if foot_links else ''}</div><p class="credit">{E(CREDIT)}</p></footer></body></html>"""
+    foot = f"""</main></div><footer><div><b>VibeLoop</b>{' · ' + foot_links if foot_links else ''}</div><p class="credit">{E(CREDIT)}{gfx(req, "footerBadge")}</p></footer></body></html>"""
     hdr = {"Cache-Control": "public, max-age=300, stale-while-revalidate=3600", "Content-Language": "en-IN"}
     if not idx: hdr["X-Robots-Tag"] = "noindex, nofollow"
     if status >= 500: hdr.update({"Cache-Control": "no-store", "Retry-After": "600"})
@@ -205,7 +214,7 @@ summary{{font-weight:700;cursor:pointer}}.av{{width:72px;height:72px;border-radi
 .tags a{{margin-right:8px;text-decoration:none;color:{GLOW};font-weight:600}}.acts{{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}}
 .btn{{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:999px;border:1px solid #E2E6F0;background:#fff;color:{NAVY};font-weight:700;text-decoration:none;font-size:15px}}
 .btn.pri{{background:{NAVY};color:#fff;border-color:{NAVY}}}.copy{{width:100%;padding:10px 14px;border-radius:12px;border:1px solid #E2E6F0;font:inherit;color:#0E1838;background:{BG}}}
-.small{{font-size:14px}}form.big{{margin:0 0 14px}}form.big input{{width:100%;font-size:18px;padding:14px 18px}}.prof{{padding:0;overflow:hidden}}.prof>*:not(.cover){{margin-left:18px;margin-right:18px}}.prof .by{{margin-top:-36px}}.prof .copy{{width:calc(100% - 36px)}}.prof>.acts,.prof>p:last-child{{margin-bottom:18px}}.prof .av{{border:4px solid #fff;width:84px;height:84px}}.cover{{height:160px;background:center/cover no-repeat;background-color:{NAVY}}}.cover.plain{{background:linear-gradient(135deg,{NAVY},{GLOW})}}.prof .by h1{{font-size:24px;margin-top:40px!important}}.hero.slim{{padding:28px 22px}}.shelf h2 a{{text-decoration:none;color:#0E1838}}
+.small{{font-size:14px}}.gfx{{display:block;max-width:100%;height:auto;border-radius:14px;margin:0 auto 14px}}.credit .gfx{{display:inline-block;height:22px;margin:0 0 0 6px;vertical-align:middle;border-radius:4px}}.hero .gfx{{float:right;max-width:38%;margin:0 0 10px 16px}}.empty .gfx{{max-width:220px}}form.big{{margin:0 0 14px}}form.big input{{width:100%;font-size:18px;padding:14px 18px}}.prof{{padding:0;overflow:hidden}}.prof>*:not(.cover){{margin-left:18px;margin-right:18px}}.prof .by{{margin-top:-36px}}.prof .copy{{width:calc(100% - 36px)}}.prof>.acts,.prof>p:last-child{{margin-bottom:18px}}.prof .av{{border:4px solid #fff;width:84px;height:84px}}.cover{{height:160px;background:center/cover no-repeat;background-color:{NAVY}}}.cover.plain{{background:linear-gradient(135deg,{NAVY},{GLOW})}}.prof .by h1{{font-size:24px;margin-top:40px!important}}.hero.slim{{padding:28px 22px}}.shelf h2 a{{text-decoration:none;color:#0E1838}}
 .row-scroll{{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,260px);gap:14px;align-items:start;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}}
 .row-scroll>*{{scroll-snap-align:start}}.tile{{text-decoration:none;color:#0E1838}}.tile p{{margin:.4em 0}}.vid{{display:flex;align-items:center;justify-content:center;height:140px;border-radius:14px;background:#0E1838;color:#fff;font-size:30px}}
 .chips{{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}}.chip{{padding:6px 14px;border-radius:999px;background:#fff;border:1px solid #E2E6F0;text-decoration:none;font-weight:600}}.chip.on{{background:{NAVY};color:#fff}}.stats{{display:flex;gap:18px;flex-wrap:wrap;color:#69718C;font-size:15px}}.rel{{max-width:720px;margin:20px auto}}.rel .card{{text-decoration:none;color:#0E1838}}.rel .card p{{margin:.3em 0}}@media (max-width:640px){{.top{{position:static}}form input{{min-width:0;width:100%}}form{{width:100%}}.hero{{padding:28px 18px}}}}
@@ -267,7 +276,7 @@ def home(req: Request, topic: str = Query("", max_length=30), db: Session = Depe
         rows = [(p, u) for p, u in allp if not topic or p.interest == topic]
         chips = "".join(f'<a class="chip{" on" if (t == topic or (not t and not topic)) else ""}" href="{bb}/{("?topic=" + E(t)) if t else ""}">{E(t or "All")}</a>' for t in ["", *topics])
         grid = "".join(_card(req, p, u) for p, u in rows[:48]) or "<p class='muted'>No public Drops yet.</p>"
-        return page(req, "VibeLoop: watch public Drops from Indian creators", DESC, f"<nav class='chips sticky' aria-label='Topics'>{chips}</nav><div class='vgrid'>{grid}</div>", "/", index=not topic)
+        return page(req, "VibeLoop: watch public Drops from Indian creators", DESC, f"{gfx(req, 'homeBanner')}<nav class='chips sticky' aria-label='Topics'>{chips}</nav><div class='vgrid'>{grid}</div>", "/", index=not topic)
     c = cfg(req)
     cards = "".join(f'<article class="card"><span class="pill {m}">{E(m.title())}</span><h3>{E(n)}</h3><p>{E(d)}</p></article>' for n, m, d in FEATURES)
     faq = "".join(f"<details><summary>{E(q)}</summary><p>{E(a)}</p></details>" for q, a in FAQ)
@@ -286,7 +295,7 @@ def home(req: Request, topic: str = Query("", max_length=30), db: Session = Depe
 
 def _module_page(req: Request, mod: str, title: str, lead: str):
     items = "".join(f'<article class="card"><h3>{E(n)}</h3><p>{E(d)}</p></article>' for n, m, d in FEATURES if m == mod)
-    body = f'<section class="hero"><h1>{E(title)}</h1><p>{E(lead)}</p></section><div class="grid">{items}</div>'
+    body = f'<section class="hero">{gfx(req, mod + "Art")}<h1>{E(title)}</h1><p>{E(lead)}</p></section><div class="grid">{items}</div>'
     return page(req, f"{title} · VibeLoop", lead, body, f"/{mod}")
 
 
@@ -428,7 +437,7 @@ def profile(handle: str, req: Request, db: Session = Depends(get_db)):
                           **({"image": u.avatar_social} if u.avatar_social else {})}}]
     st = site(req); b = E(c["base"])
     # "✓" removed: users.verified only means the email was confirmed, not identity verification (spec §5: badge only if genuinely verified)
-    cover = f'<div class="cover" style="background-image:url({E(u.cover)})"></div>' if u.cover else '<div class="cover plain"></div>'
+    cover = f'<div class="cover" style="background-image:url({E(u.cover)})"></div>' if u.cover else (f'<div class="cover" style="background-image:url({E(mo(req)["graphics"]["profileCover"])})"></div>' if mo(req)["enabled"] and mo(req)["graphics"]["profileCover"] else '<div class="cover plain"></div>')
     tabs = "".join(f'<a class="chip{" on" if tab == k else ""}" href="{b}/@{E(u.handle.lstrip("@"))}?tab={k}">{l}</a>' for k, l in (("all", "All Drops"), ("videos", "Videos")))
     drops = (f'<nav class="chips" aria-label="Drops filter">{tabs}</nav><div class="vgrid">{grid or "<p class=muted>Nothing here yet.</p>"}</div>') if st["sections"]["posts"] else ""
     url = f"{c['base']}/@{u.handle.lstrip('@')}"
@@ -606,7 +615,7 @@ def search(req: Request, q: str = Query("", max_length=60), tab: str = Query("al
     sorts = "".join(f'<a class="chip{" on" if sort == k else ""}" href="{link(sort=k)}">{l}</a>' for k, l in (("relevant", "Most relevant"), ("latest", "Latest")))
     form = f'<form action="{b}/search" role="search" class="big"><input name="q" type="search" value="{E(q)}" placeholder="Search creators and Drops" aria-label="Search VibeLoop" autofocus></form>'
     if len(qq) < 2:
-        body = f"<h1>Search</h1>{form}<p class='muted'>Type at least 2 letters. Only public Drops and creators who chose to be found are shown; Hush is never searchable.</p>"
+        body = f"<h1>Search</h1>{gfx(req, 'searchArt')}{form}<p class='muted'>Type at least 2 letters. Only public Drops and creators who chose to be found are shown; Hush is never searchable.</p>"
     else:
         cr = f"<h2>Creators</h2><div class='grid'>{pr or '<p class=muted>No public creators found.</p>'}</div>" if tab in ("all", "creators") else ""
         dr = f"<h2>Drops</h2><div class='grid'>{po or '<p class=muted>No public Drops found. Try fewer or different words.</p>'}</div>" if tab in ("all", "drops") else ""
@@ -615,12 +624,12 @@ def search(req: Request, q: str = Query("", max_length=60), tab: str = Query("al
 
 
 def not_found(req: Request, why: str = "It may be private, removed, or never existed."):
-    return page(req, "Not found · VibeLoop", "This page isn't available.", f"<section class='card empty'><h1>This page isn't available</h1><p>{E(why)}</p></section>", "/404", index=False, status=404)
+    return page(req, "Not found · VibeLoop", "This page isn't available.", f"<section class='card empty'>{gfx(req, 'notFoundArt')}<h1>This page isn't available</h1><p>{E(why)}</p></section>", "/404", index=False, status=404)
 
 
 def offline(req: Request, s: dict):
     """Whole website switched off by an admin: one notice, nothing else (no nav, search, member content or links)."""
-    return page(req, "VibeLoop", s["message"], f"<section class='card empty' role='status'><h1>We'll be back soon</h1><p>{E(s['message'])}</p></section>",
+    return page(req, "VibeLoop", s["message"], f"<section class='card empty' role='status'>{gfx(req, 'offlineArt')}<h1>We'll be back soon</h1><p>{E(s['message'])}</p></section>",
                 "/", index=False, status=503)
 
 
