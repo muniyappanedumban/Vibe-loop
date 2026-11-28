@@ -1,3 +1,4 @@
+from typing import Annotated
 """ADMIN-7 notification campaigns (marketing perm; four-eyes; audited).
 draft → (another marketing staff member approves) → scheduled → sent by the background loop at send_at (or at once).
 Segment: {countries?: [ISO2], states?: [code], includeTeens: bool (default false), audience?: "all"|"creators"}.
@@ -36,7 +37,7 @@ class Campaign(Base):
 
 
 class Segment(BaseModel):
-    countries: list[str] = Field(default_factory=list, max_length=50)
+    countries: list[Annotated[str, Field(pattern=r"^[Ii][Nn]$")]] = Field(default_factory=list, max_length=50)  # India-only (§02)
     states: list[str] = Field(default_factory=list, max_length=60)
     includeTeens: bool = False
     audience: str = Field(default="all", pattern=r"^(all|creators)$")

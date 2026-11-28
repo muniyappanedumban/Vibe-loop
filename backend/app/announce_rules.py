@@ -60,7 +60,7 @@ class AnnouncementAck(Base):
     action: Mapped[str] = mapped_column(String(10)); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
 
 
-Country = Annotated[str, Field(pattern=r"^[A-Za-z]{2}$")]
+Country = Annotated[str, Field(pattern=r"^[Ii][Nn]$")]  # India-only (§02)
 State = Annotated[str, Field(pattern=r"^[A-Za-z]{2,4}$")]
 class Seg(BaseModel):
     countries: list[Country] = Field(default_factory=list, max_length=50); states: list[State] = Field(default_factory=list, max_length=60); includeTeens: bool = True

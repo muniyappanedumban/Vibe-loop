@@ -904,10 +904,10 @@ function SModeration({ v, set }: Sec<'moderation'>) {
 function SMonetisation({ v, set }: Sec<'monetisation'>) {
   return <>
     <Field label="Platform fee" hint="Applies to new sales only. Mirrors the Revenue page."><input type="number" min={0} max={30} value={v.feePct} onChange={e => set({ feePct: +e.target.value })} /> <span className="muted">%</span></Field>
-    <Field label="Minimum payout" hint="Creators can request a payout above this balance."><span className="muted">$</span><input type="number" min={1} value={v.minPayout} onChange={e => set({ minPayout: +e.target.value })} /></Field>
+    <Field label="Minimum payout" hint="Creators can request a payout above this balance."><span className="muted">₹</span><input type="number" min={1} value={v.minPayout} onChange={e => set({ minPayout: +e.target.value })} /></Field>
     <Field label="Payout schedule"><select value={v.schedule} onChange={e => set({ schedule: e.target.value })}>{['Weekly (Monday)', 'Bi-weekly', 'Monthly (1st)', 'On request'].map(x => <option key={x}>{x}</option>)}</select></Field>
     <label className="lbl">Supported currencies</label>
-    <div className="row">{['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD'].map(c => { const on = v.currencies.includes(c); return <button key={c} className={'btn sm ' + (on ? 'prism' : 'ghost')} onClick={() => set({ currencies: on ? v.currencies.filter(x => x !== c) : [...v.currencies, c] })}>{c}</button>; })}</div>
+    <div className="row">{['INR'].map(c => { const on = v.currencies.includes(c); return <button key={c} className={'btn sm ' + (on ? 'prism' : 'ghost')} onClick={() => set({ currencies: on ? v.currencies.filter(x => x !== c) : [...v.currencies, c] })}>{c}</button>; })}</div>
     <NotReady>Payment rail not connected — these settings are recorded but no money moves until the payments backend is live.</NotReady>
   </>;
 }
@@ -1190,7 +1190,7 @@ const contrastRatio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 const LIMIT_DESC: Record<string, string> = { maxAccounts: 'Accounts per email', maxGroupSize: 'Members per group chat', statusHours: 'Vibe lifetime (hours)', editWindowMin: 'Message edit window (min)', undoWindowMin: 'Unsend window (min)', nearbyMaxKm: 'Nearby max radius (km, ≤25)', orbitTtl1Min: 'Orbit timer option 1 (min, 0 = off)', orbitTtl2Min: 'Orbit timer option 2 (min, 0 = off)', orbitTtl3Min: 'Orbit timer option 3 (min, ≤1440)', orbitMaxViewers: 'Orbit friends per share', platformFee: 'Platform fee (fraction, 0.08 = 8%)' };
 const LANG_NAMES: Record<string, string> = { en: 'English', hi: 'Hindi', ta: 'Tamil', te: 'Telugu', kn: 'Kannada', ml: 'Malayalam', mr: 'Marathi', bn: 'Bengali', gu: 'Gujarati', pa: 'Punjabi', ur: 'Urdu', es: 'Spanish', fr: 'French' };
-const SAMPLE_COUNTRIES = ['IN', 'US', 'GB', 'AE', 'SG', 'CA', 'AU', 'DE', 'BR', 'NG', 'JP', 'LK'];
+const SAMPLE_COUNTRIES = ['IN'];  // India-only (§02)
 
 const isObj = (x: unknown): x is Record<string, J> => !!x && typeof x === 'object' && !Array.isArray(x);
 const clone = <T,>(x: T): T => (x === undefined ? x : JSON.parse(JSON.stringify(x)));

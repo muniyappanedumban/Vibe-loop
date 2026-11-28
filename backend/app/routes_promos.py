@@ -1,3 +1,4 @@
+from typing import Annotated
 """v4 Promos: our own brand promotions (admin controlled), shown to everyone matching, labelled "From VibeLoop".
 Targeting: global, or AND of the non-empty lists (countries, zones, states) — e.g. countries [IN] + states [TN] = Tamil Nadu only.
 Window: startAt ≤ now ≤ endAt (either optional). Order: priority desc, newest first. Config feature `promos` switches it off globally."""
@@ -71,7 +72,7 @@ def promos(placement: str | None = None, country: str | None = None, state: str 
 
 # ---------- admin ----------
 class Target(BaseModel):
-    global_: bool = Field(default=False, alias="global"); countries: list[str] = Field(default_factory=list, max_length=250)
+    global_: bool = Field(default=False, alias="global"); countries: list[Annotated[str, Field(pattern=r"^\s*[Ii][Nn]\s*$")]] = Field(default_factory=list, max_length=250)  # India-only (§02)
     zones: list[str] = Field(default_factory=list, max_length=50); states: list[str] = Field(default_factory=list, max_length=100)
     model_config = {"populate_by_name": True}
     def out(self) -> dict:

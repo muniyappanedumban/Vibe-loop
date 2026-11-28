@@ -29,6 +29,9 @@ DEFAULT_COUNTRIES = {"IN": {"currency": "INR", "symbol": "₹"}}   # India-only 
 NOT_CONFIGURED = "Payments not configured by admin"
 MONTH_MS = 30 * 86_400_000
 
+# Historical non-INR rows keep their own symbol — never relabelled as INR (India-only spec §02).
+LEGACY_SYMBOLS = {"INR": "₹", "USD": "$", "GBP": "£", "AED": "AED ", "EUR": "€", "SGD": "S$"}
+
 def kvget(db, ns, key, default):
     r = db.get(M.KV, (ns, key)); return r.value if r else default
 def settings(db: Session) -> dict: return {**DEFAULT_SETTINGS, **kvget(db, "money", "settings", {})}
@@ -52,7 +55,7 @@ def price_for(db: Session, prices: dict, country: str) -> dict | None:
             return {"amount": prices[c], "currency": cs[c]["currency"], "display": display(prices[c], cs[c]["symbol"]), "country": c}
     return None
 def inr(amount: int, currency: str = "INR") -> dict:
-    sym = next((c["symbol"] for c in DEFAULT_COUNTRIES.values() if c["currency"] == currency), currency + " ")
+    sym = LEGACY_SYMBOLS.get(currency, currency + " ")
     return {"amount": amount, "currency": currency, "display": display(amount, sym)}
 
 def plan_json(db, p: M.Plan, country: str) -> dict:

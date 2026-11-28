@@ -90,7 +90,7 @@ class PromotionEvent(Base):
 
 
 # ---------------- input ----------------
-Country = Annotated[str, Field(pattern=r"^[A-Za-z]{2}$")]
+Country = Annotated[str, Field(pattern=r"^[Ii][Nn]$")]  # India-only (§02)
 StateCode = Annotated[str, Field(pattern=r"^[A-Za-z]{2,4}$")]
 Pin = Annotated[str, Field(pattern=r"^[1-9][0-9]{5}$")]
 Screen = Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9]{0,39}$")]
