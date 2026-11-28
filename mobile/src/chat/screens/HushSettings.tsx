@@ -1,5 +1,6 @@
 // Hush Control Room — every Hush (chat) setting in one place, all persisted on the server.
 // Profile-level privacy → PATCH /me/profile · Hush prefs + quiet hours → GET/PATCH /me/hush-settings (backend/app/routes_hush_settings.py)
+import { catalogOn, itemId } from '../../lib/catalog10k';
 import React, { useCallback, useEffect, useState } from 'react';
 import { PushPrefsCard } from '../../screens/System';
 import { MadeBy, MADE_BY } from '../../components/MadeBy';
@@ -220,7 +221,10 @@ export function HushChats({ navigation }: any) {
       show(`Exported ${data.conversations.length} chats`);
     } catch (e: any) { show(e.message, true); }
   };
-  const clearCache = async () => { const id = useSession.getState().activeId; await AsyncStorage.removeItem(`vibeloop-chat-cache-${id}`).catch(() => {}); show('Offline cache cleared — chats reload from the server'); chat.loadAll().catch(() => {}); };
+  // CAT10K M046.A07 cache status: how much this phone keeps for offline reading, before you clear it.
+  const [cacheKB, setCacheKB] = useState<number | null>(null);
+  useEffect(() => { AsyncStorage.getItem(`vibeloop-chat-cache-${useSession.getState().activeId}`).then(v => setCacheKB(v ? Math.max(1, Math.round(v.length / 1024)) : 0)).catch(() => setCacheKB(null)); }, []);
+  const clearCache = async () => { setCacheKB(0); const id = useSession.getState().activeId; await AsyncStorage.removeItem(`vibeloop-chat-cache-${id}`).catch(() => {}); show('Offline cache cleared — chats reload from the server'); chat.loadAll().catch(() => {}); };
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Chats" sub="How Hush looks & behaves" />
@@ -245,7 +249,7 @@ export function HushChats({ navigation }: any) {
       <CCard>
         <CRow icon="folder" title="Archived chats" sub={`${st.archived} archived`} onPress={() => navigation.navigate('HushArchive')} />
         {fExport ? <CRow icon="share" title="Export all chats" sub="JSON file · encrypted messages stay sealed" onPress={exportAll} /> : null}
-        <CRow icon="undo" title="Clear offline cache" sub="Removes chats saved on this device only" onPress={clearCache} />
+        <CRow icon="undo" title="Clear offline cache" sub={`Removes chats saved on this device only${cacheKB != null && catalogOn(itemId(46, 7, 1), 'hush') ? ` · using ${cacheKB >= 1024 ? (cacheKB / 1024).toFixed(1) + ' MB' : cacheKB + ' KB'}` : ''}`} onPress={clearCache} />
       </CCard>
     </CScreen>{toast}</View>
   );
