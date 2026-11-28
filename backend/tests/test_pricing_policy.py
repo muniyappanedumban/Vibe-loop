@@ -79,3 +79,17 @@ def test_seeded_plans_are_off(client, admin, riya):
     client.put("/admin/money/settings", json={"money": True, "subscriptions": True}, headers=admin)
     live = [p for p in client.get("/money/plans", headers=riya).json() if p.get("price")]
     assert not [p["id"] for p in live if p["id"] in ("plan_backstage", "plan_creator_pro")], f"seeded plans still on sale: {live}"
+
+
+def test_user_budget_within_admin_range(client, admin, riya):
+    """P-07 (owner 28 Nov): users raise/lower their own budget only inside the admin min–max (example ₹500–₹1,000)."""
+    from app import routes_advertisers as RA
+    if "maxBudget" not in RA.POLICY_DEFAULTS: pytest.skip("NOT RUN: admin budget range (#320 maxBudget) not in this checkout")
+    from app import models as M
+    from tests.test_adworks import on, business, post
+    on(client, admin, minBudget=50000, maxBudget=100000)
+    business(client, admin, riya); now = M.now_ms()
+    mk = lambda b: client.post("/business/campaigns", headers=riya, json={"name": "Range check", "postId": post(client, riya), "budget": b,  # noqa: E731
+                                                                         "startAt": now, "endAt": now + 86_400_000})
+    assert mk(40000).status_code == 400 and mk(150000).status_code == 400      # below min / above max → refused
+    assert mk(75000).status_code == 200                                        # inside → accepted
