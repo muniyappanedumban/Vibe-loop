@@ -36,3 +36,8 @@ Object.assign(ADDON_SCREENS, { GroupInfo });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+
+// CAT10K M099 creator safety (vibeloop4)
+import { CreatorSafety } from '../CreatorSafety';
+Object.assign(ADDON_SCREENS, { CreatorSafety });
+ADDON_ENTRIES.push({ route: 'CreatorSafety', title: 'Creator safety', sub: 'Mentions, slow mode, word filter, safety digest', icon: 'user', module: 'glow' } as any);

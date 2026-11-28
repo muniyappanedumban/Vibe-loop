@@ -41,6 +41,8 @@ def mentions(db: Session, text: str | None, actor: M.User, post: M.Post, where: 
         if not t or t.id in seen: continue
         seen.add(t.id)
         if not can_see(db, post, t): continue
+        from .routes_creator_safety import mention_allowed
+        if not mention_allowed(db, t, actor): continue                 # CAT10K M099.A02: who can @mention you
         if activity(db, t.id, actor, "mention", f"mentioned you {where}", "PostDetail", {"id": post.id}, text): n += 1
         if n >= MAX_MENTIONS: break
     return n

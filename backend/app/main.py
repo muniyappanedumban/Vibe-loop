@@ -139,6 +139,7 @@ from . import routes_drafts; app.include_router(routes_drafts.router)  # Draftbo
 from . import routes_social2; app.include_router(routes_social2.router)
 from . import routes_signature; app.include_router(routes_signature.router)
 from . import routes_render; app.include_router(routes_render.router)  # video render queue  # Blink Chains, Canvas, Watch-party, Personas  # comments v2, Mood viewers, notices v2, Hood kick/ban
+from . import routes_creator_safety; app.include_router(routes_creator_safety.router)  # CAT10K M099 creator safety
 from .perms import perm, STAFF_ROLES, EDITABLE_ROLES
 STAFF = ("owner",)  # kept for old imports; admin routes use perm()
 
@@ -506,6 +507,7 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     if not text and not media_url and not moji: raise HTTPException(400, "Invalid")
     text = text or ""
     p = viewable_post(db, pid, u)
+    from .routes_creator_safety import check_slow_mode; check_slow_mode(db, p, u)   # CAT10K M099.A08
     cid = b.get("id")
     if cid is not None and (not isinstance(cid, str) or not re.match(r'^[\w-]{3,40}$', cid)): raise HTTPException(400, "Invalid id")
     if cid and (ex := db.get(M.Comment, cid)):  # v4 idempotent

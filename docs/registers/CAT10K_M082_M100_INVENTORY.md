@@ -1,0 +1,23 @@
+# CAT10K modules M082–M100 — inventory (vlq #264, vibeloop4, 28 Nov 2026)
+
+Section-level check of the 190 catalogue sections against develop and open PRs (each section's 10 patterns share its status).
+Totals: **34 EXISTS · 57 PARTIAL · 81 MISSING · 1 DUPLICATE · 17 N-A** (M088 developer tools and M090 data migrations are
+developer/ops work, not user features; M091.A09 appearance is already local). Corrections found while building are noted.
+
+Built in this branch (batch 1, M099 Creator safety — behind `catalog10k.require_on(…, "glow")`):
+- M099.A01 Comment filter — was EXISTS (comment guard words in `main.py` comment POST); now editable in `/me/creator-safety`
+- M099.A02 Mention permission — everyone / people I follow / nobody, enforced in `social_notify.mentions`
+- M099.A08 Comment slow mode — per-creator gap, 429 + Retry-After in the comment POST (author exempt)
+- M099.A09 Safety tips — `GET /safety/tips` (admin-editable via `safety.tips`) + app screen
+- M099.A10 Safety digest — `GET /me/safety-digest` (held comments, blocked, restricted, reports filed, last 7 days)
+- App: `CreatorSafety` screen (rows hidden when switched off)
+
+Known overlaps to resolve rather than rebuild: M086.A03 notification pause has three mechanisms (wellbeing quietMode, push
+quietHours, Night Owl). Skipped because others own them: vibeloop5 #266–#270 (curated-100 batch 1), theme/appearance
+(vibeloop3 #257/#423), content-prefs app UI (#312/#316), help screens (#345/#348).
+
+Next batches (MISSING, user-facing, no paid provider): crash-report consent (M092.A01), Hood save/tags/new-member guide/
+language filter (M083), autoplay/feed density/preferred media (M098), time format & clipboard timeout (M097), reset
+notifications & important digest (M100), mindful pause & focus streak (M086), revision reminder & flashcards (M084),
+favourite chat & quick note (M094), restore last tab & troubleshooting bundle (M092), idea board + feature-request vote (M082),
+voice speed & caption background (M093).
