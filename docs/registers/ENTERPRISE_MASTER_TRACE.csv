@@ -1092,7 +1092,7 @@ EM-23-006,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,Duplicate APIs.,MI
 EM-23-007,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,Duplicate database tables.,MISSING,,docs/ (no DUPLICATE report found via git ls-tree grep 'duplicate'),duplicate tables scan + report,M
 EM-23-008,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,Duplicate services.,MISSING,,docs/ (no DUPLICATE report found via git ls-tree grep 'duplicate'),duplicate services scan + report,M
 EM-23-009,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,Duplicate UI components.,IN_PR,,in open PR #358; was MISSING (docs/ (no DUPLICATE report found via git ls-tree grep 'duplicate')),duplicate UI components scan + report,M
-EM-23-010,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,Unused routes.,IN_PR,,in open PR #394; was MISSING (docs/ — no unused-route report); task/route-placeholder-audit-vibeloop2 (local): scripts/audit_unused_and_placeholders.py,route usage audit across backend/app routes_*.py vs mobile/admin callers,M
+EM-23-010,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,Unused routes.,IN_PR,,#460 scripts/audit_unused_screens.py + Security centre/Nearby entry points; uncalled routes: #394 review_uncalled_routes.py,route usage audit across backend/app routes_*.py vs mobile/admin callers,M
 EM-23-011,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,Broken navigation.,PARTIAL,docs/06_PRODUCT_SCREEN_INVENTORY.md,"docs/06_PRODUCT_SCREEN_INVENTORY.md:1 — screen inventory, no broken-nav check",navigation registry + link test,M
 EM-23-012,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,Hardcoded configuration.,PARTIAL,server config (routes_config.py),backend/app/config_resolver.py:1 — central config resolver exists,audit remaining hardcoded values in mobile/admin,M
 EM-23-013,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,Security vulnerabilities.,EXISTING,docs/SECURITY_PRIVACY_FINDINGS.md,docs/audit/SECURITY_AND_PRIVACY_AUDIT.md:1 — security audit + SECURITY_SCAN.md,,-
@@ -1103,7 +1103,7 @@ EM-23-017,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,Missing translatio
 EM-23-018,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,Missing exception states.,IN_PR,,"in open PR vibeloop2 audit_screen_states.py (local); was MISSING (searched 'exception state','error state','empty state' in docs — no audit)",error/empty-state audit per screen,M
 EM-23-019,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,Unconnected frontend screens.,PARTIAL,docs/PARITY_AUDIT.md,docs/PARITY_AUDIT.md:1 — app/backend parity audit,per-screen connection check,M
 EM-23-020,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,Non-functional buttons.,MISSING,,no dummy-button audit doc found,scan onPress no-ops,S
-EM-23-021,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,Placeholder content.,IN_PR,,"in open PR #394; was MISSING (no placeholder-content audit doc found); task/route-placeholder-audit-vibeloop2 (local): same script, --strict for placeholders",scan placeholder/lorem/TODO,S
+EM-23-021,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,Placeholder content.,IN_PR,,#394 scripts/check_placeholders.py (vibeloop1),scan placeholder/lorem/TODO,S
 EM-23-022,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,Mock data.,PARTIAL,,"backend/app/seed.py:1 — seed/demo data exists, no mock-data report",report + gate mocks out of prod,S
 EM-23-023,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,Incomplete integrations.,PARTIAL,docs/PRODUCTION_KEYS.md (Plugs),docs/PRODUCTION_KEYS.md:1 — integration keys status,integration registry with live/stub state,M
 EM-23-024,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,Unhandled errors.,MISSING,,no unhandled-error audit doc,error-boundary/exception audit,M
@@ -1152,9 +1152,9 @@ EM-25-004,25 PRODUCTION ACCEPTANCE CRITERIA,,API authorization is implemented.,E
 EM-25-005,25 PRODUCTION ACCEPTANCE CRITERIA,,Admin configuration is implemented where applicable.,EXISTING,All Switches / Feature Dials / Switchboard,admin/src/App.tsx:45 — config pages,,-
 EM-25-006,25 PRODUCTION ACCEPTANCE CRITERIA,,Input validation is implemented.,PARTIAL,pydantic validation,backend pydantic models; no audit of all inputs,Validation audit,M
 EM-25-007,25 PRODUCTION ACCEPTANCE CRITERIA,,Security requirements are satisfied.,OWNER,ENT-security tests,backend/tests/test_ent_security.py — needs external security review,Security review sign-off,L
-EM-25-008,25 PRODUCTION ACCEPTANCE CRITERIA,,Loading states are implemented.,PARTIAL,Gate component,admin/src/App.tsx:2115 — Gate loading in admin; mobile not audited,Loading-state audit,M
-EM-25-009,25 PRODUCTION ACCEPTANCE CRITERIA,,Empty states are implemented.,PARTIAL,empty states,not audited per screen,Empty-state audit,M
-EM-25-010,25 PRODUCTION ACCEPTANCE CRITERIA,,Error states are implemented.,PARTIAL,Gate errors,admin Gate; mobile not audited,Error-state audit,M
+EM-25-008,25 PRODUCTION ACCEPTANCE CRITERIA,,Loading states are implemented.,IN_PR,Gate component,#445 (runtime route check with API down/slow; vibeloop1); admin/src/App.tsx:2115 — Gate loading in admin; mobile not audited,Loading-state audit,M
+EM-25-009,25 PRODUCTION ACCEPTANCE CRITERIA,,Empty states are implemented.,IN_PR,empty states,#445 (runtime route check with API down/slow; vibeloop1); not audited per screen,Empty-state audit,M
+EM-25-010,25 PRODUCTION ACCEPTANCE CRITERIA,,Error states are implemented.,IN_PR,Gate errors,#445 (runtime route check with API down/slow; vibeloop1); admin Gate; mobile not audited,Error-state audit,M
 EM-25-011,25 PRODUCTION ACCEPTANCE CRITERIA,,Accessibility is validated.,IN_PR,a11y,in open PR #387; was PARTIAL (docs/25_ACCESSIBILITY_LOCALIZATION.md:44 — PARTIAL),Accessibility validation,M
 EM-25-012,25 PRODUCTION ACCEPTANCE CRITERIA,,Localization is supported.,EXISTING,Lingo / Translations,"admin/src/App.tsx:45 — languages, i18n pages; backend/tests/test_i18n_packs.py",,-
 EM-25-013,25 PRODUCTION ACCEPTANCE CRITERIA,,Analytics are implemented where appropriate.,PARTIAL,Pulse Signals/BI,backend/app/routes_bi.py:9 — core analytics; gaps in EM-22,See EM-22 gaps,L
