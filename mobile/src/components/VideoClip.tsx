@@ -61,7 +61,10 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
   }, [player, e.trimStart, e.trimEnd]);
   useEffect(() => { player.playbackRate = e.speed || 1; }, [e.speed]);
   const cap = [...e.captions].filter(c => c.at <= t).sort((a, b) => b.at - a.at)[0];
-  const moMute = useMotion('glow.mute_toggle'); const moCap = useMotion('glow.captions');
+  const moMute = useMotion('glow.mute_toggle'); const moCap = useMotion('glow.captions'); const moScrub = useMotion('glow.scrub');
+  const [barW, setBarW] = useState(0); const [grab, setGrab] = useState(0);
+  const dur = (e.trimEnd > e.trimStart ? e.trimEnd : (player as any).duration) || 0; const start = e.trimEnd > e.trimStart ? e.trimStart : 0;
+  const seek = (x: number) => { if (!barW || !dur) return; const at = start + Math.max(0, Math.min(1, x / barW)) * (dur - start); try { player.currentTime = at; } catch {} setT(at); setGrab(g => g + 1); };
   return (
     <View style={{ width: '100%', height: h, backgroundColor: '#000', overflow: 'hidden' }}>
       <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />
@@ -70,6 +73,11 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
       {sound && stream.renditions.length ? <Pressable onPress={() => { const opts = ['auto', ...stream.renditions]; setQuality(opts[(opts.indexOf(quality) + 1) % opts.length]); }} hitSlop={12} accessibilityRole="button"
         accessibilityLabel={`Video quality: ${quality === 'auto' ? 'automatic' : quality}. Tap to change`} style={[s.snd, { top: 108, width: undefined, paddingHorizontal: 10 }]}>
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{quality === 'auto' ? 'Auto' : quality}</Text></Pressable> : null}
+      {sound && dur > 0 ? <Pressable onPress={ev => seek(ev.nativeEvent.locationX)} onLayout={ev => setBarW(ev.nativeEvent.layout.width)} accessibilityRole="adjustable" accessibilityLabel="Video position" accessibilityValue={{ min: 0, max: Math.round(dur - start), now: Math.round(t - start) }}
+        hitSlop={{ top: 14, bottom: 14 }} style={{ position: 'absolute', left: 14, right: 14, bottom: 22, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.3)' }}>
+        <View style={{ height: 4, borderRadius: 2, backgroundColor: '#fff', width: `${Math.max(0, Math.min(100, ((t - start) / Math.max(0.1, dur - start)) * 100))}%` }} />
+        <Fx on={moScrub && grab > 0} kind="pop" trigger={grab} pointerEvents="none" style={{ position: 'absolute', top: -5, left: `${Math.max(0, Math.min(100, ((t - start) / Math.max(0.1, dur - start)) * 100))}%`, marginLeft: -7, width: 14, height: 14, borderRadius: 7, backgroundColor: '#fff' }}><View /></Fx>
+      </Pressable> : null}
       {sound ? <Pressable onPress={() => setPrefMuted(!muted)} hitSlop={12} accessibilityRole="button" accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'} accessibilityState={{ checked: !muted }} style={s.snd}>
         <Fx on={moMute} kind="pop" trigger={muted}><Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />{muted ? <Path d="m16 9.5 5 5m0-5-5 5" /> : <Path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}</Svg></Fx></Pressable> : null}
     </View>
