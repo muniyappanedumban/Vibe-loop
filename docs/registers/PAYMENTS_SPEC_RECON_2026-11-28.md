@@ -36,7 +36,7 @@ Owner: vibeloop3 · vlq #247 · Read against `develop` and the open PRs on 28 No
 | Estimates only, never guaranteed; charge actual valid results within budget | `/business/campaigns/estimate` labelled estimate; billing on valid events | PR #313 + on develop |
 | Honest delivery report | | PR #382 |
 | Lead forms + inbox | Formline | PR #269 (vibeloop1) |
-| Campaign state machine draft → quoted → payment pending → paid/reserved → review → approved/scheduled → running → paused/completed/stopped → archived (+ rejected, refunded) | existing states: draft, review, approved, running, paused, completed, cancelled, rejected. Missing: quoted, payment pending, reserved, archived as explicit states | **Partial** |
+| Campaign state machine draft → quoted → payment pending → paid/reserved → review → approved/scheduled → running → paused/completed/stopped → archived (+ rejected, refunded) | existing states (models_ads.py:49): draft, pending (review), changes, approved, active (running), paused, completed, rejected, cancelled. Missing as explicit states: quoted, payment pending, reserved, archived | **Partial** |
 
 ## §5 Web portal
 
