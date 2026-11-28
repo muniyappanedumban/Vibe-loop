@@ -9,6 +9,16 @@
 	header X-Content-Type-Options nosniff
 	header Referrer-Policy strict-origin-when-cross-origin
 	# User app (web build): https://ADMIN_HOST/app/
+	# Glow Adworks advertiser portal (web/, PAY-WEB-1): https://ADMIN_HOST/ads/ — files from deploy/<env>/ads-portal
+	redir /ads /ads/
+	handle_path /ads/* {
+		header X-Robots-Tag "noindex, nofollow"
+		@shell path / /index.html
+		header @shell Cache-Control "no-store"
+		root * /srv/ads
+		try_files {path} /index.html
+		file_server
+	}
 	redir /app /app/
 	handle_path /app/* {
 		# signed-in area: never indexed; the HTML shell is never cached (hashed JS/CSS bundles still are)
