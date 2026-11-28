@@ -39,6 +39,7 @@ export function EditProfile({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Edit profile" sub={which === 'chat' ? 'Your Hush face' : 'Your Glow face'} />
+      <Btn small title="Badges" kind="ghost" onPress={() => navigation.navigate('Badges')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} />
       <Pressable onPress={() => pick('cover')} style={s.cover} accessibilityLabel="Change cover">{f.cover ? <Image source={{ uri: abs(f.cover)! }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: C.inkSoft, fontWeight: '700' }}>Add a cover photo (optional)</Text>}</Pressable>
       {f.cover ? <Btn small kind="ghost" title="Remove cover" icon="trash" style={{ alignSelf: 'flex-end', marginTop: 6 }} onPress={() => setF((x: any) => ({ ...x, cover: null }))} /> : null}
       <View style={{ flexDirection: 'row', gap: 16, marginTop: -36, paddingHorizontal: 12 }}>
