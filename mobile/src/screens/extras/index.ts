@@ -87,3 +87,6 @@ Object.assign(ADDON_SCREENS, { Duet });
 import { SafeSearch } from '../SafeSearch';
 Object.assign(ADDON_SCREENS, { SafeSearch });
 ADDON_ENTRIES.push({ route: 'SafeSearch', title: 'Safe search', sub: 'Keep sensitive content out of search', icon: 'shield', module: 'glow', flag: 'glow.safeSearch' });
+// Brand Drops (SOC-122, API vibeloop3 task/brand-drops)
+import { BrandPage } from '../BrandDrops';
+Object.assign(ADDON_SCREENS, { BrandPage });
