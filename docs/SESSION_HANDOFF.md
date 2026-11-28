@@ -2,6 +2,15 @@
 
 Each session appends: changed files/PRs, tests, migrations, flags, known issues, next task. Newest first.
 
+## 2026-11-28 — vibeloop2 (app + India-first)
+- PRs: #383 playback telemetry, #385 brand enquiries (EM-13-112), #390 question/link posts (EM-13-008/009), #391 regional hoods (EM-13-120), #392 safe search (EM-13-098, stacked on #314), #393 onboarding art + admin page (EM-04-028), #396 Jobs screens (base task/170-hiring-dendo-01; retarget to develop after hiring merges). Fixes: #344 collab post_json wrapper (keeps #331 signing), #302 Speak Up group target.
+- Switches added, all OFF: brandEnquiries, questionPosts, linkPosts, regionalCommunities, safeSearch.
+- Migrations: none (KV storage only).
+- Tests: each PR's own tests pass on private pg :55442. Combined tree 968 passed / 7 failed; real failures fixed by owners (test_v2 notice leak — mine, test_shield — dendo-01, test_push_delivery — vibeloop3). Remaining: migrations roundtrip (multiple heads, expected), lifereel x3 (reportlab missing locally).
+- Audit: .coord/TRACE_AUDIT_vibeloop2_2026-11-28.csv (164 exists / 26 partial / 48 missing).
+- Known issues: GitHub Actions billing-blocked, so queued PRs wait. Nothing deployed.
+- Next: re-run the combined suite after fixes land; EM-25-023 features→acceptance-tests map; retarget #396.
+
 ## 2026-11-27 — vibeloop1 (coordinator)
 - PRs: #121 Flick audio, #124 settings arrows, #139 LifeReel bucket list, #161 Appearance (Light/Dark/System).
 - Merged and deployed every queued PR from #118 to #158 through local CI (GitHub Actions is billing-blocked). Each merge commit records the CI result.
