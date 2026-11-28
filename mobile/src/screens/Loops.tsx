@@ -105,6 +105,7 @@ export function NewLoop({ navigation, route }: any) {
 }
 
 export function LoopDetail({ navigation, route }: any) {
+  const moExp = useMotion('glow.experiment_result'); const moNotes = useMotion('glow.release_notes');
   const id = route?.params?.id ?? 'l1';
   const st = useStore();
   const l = st.loops.find(x => x.id === id);
@@ -127,7 +128,7 @@ export function LoopDetail({ navigation, route }: any) {
               {(['share', 'forme', 'work', 'skip'] as VibeKind[]).map(k => (
                 <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Vibe kind={k} size={22} />
-                  <View style={{ flex: 1 }}><Bar pct={b.total ? (b[k] / b.total) * 100 : 0} color={VIBE_META[k].color === '#6B6785' ? '#B9B5CC' : VIBE_META[k].color} bg="rgba(255,255,255,0.1)" h={6} /></View>
+                  <Fx on={moExp} kind="slide" trigger={ver} style={{ flex: 1 }}><Bar pct={b.total ? (b[k] / b.total) * 100 : 0} color={VIBE_META[k].color === '#6B6785' ? '#B9B5CC' : VIBE_META[k].color} bg="rgba(255,255,255,0.1)" h={6} /></Fx>
                   <Text style={{ color: '#fff', fontWeight: '700', width: 18, textAlign: 'right' }}>{b[k]}</Text>
                 </View>
               ))}
@@ -185,13 +186,14 @@ export function LoopDetail({ navigation, route }: any) {
           {!recent.length ? <Text style={T.small}>No reactions yet. Share your invite link.</Text> : null}
         </Section>
 
+        <Fx on={moNotes} kind="fan" trigger={l.id}>
         <Section title="Learning notes">
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ flex: 1 }}><Field placeholder="Pin a note to this Loop" value={note} onChangeText={setNote} /></View>
             <Btn title="Pin" small kind="ink" style={{ marginTop: 6 }} onPress={() => { if (note.trim()) { st.addNote(l.id, note.trim()); setNote(''); } }} />
           </View>
           {l.notes.map((n, i) => <Row key={i} icon="bulb" title={n} tint={C.tangerine} />)}
-        </Section>
+        </Section></Fx>
 
         <Card style={{ marginTop: S.lg }}>
           <Row icon="eye" title="Silent mode" sub="Pause reaction notifications while testing" right={<Toggle value={l.silent} onChange={() => st.toggleLoopFlag(l.id, 'silent')} label="Silent mode" />} />
