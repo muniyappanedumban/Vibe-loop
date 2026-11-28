@@ -26,3 +26,11 @@ export async function initMotion() {
   try { const r = await fetch(API_URL + '/app-config'); applyMotion(r.ok ? await r.json() : {}); }
   catch { applyMotion({}); }   // API down: catalogue defaults, still honouring reduced motion
 }
+
+/** After a successful admin action: brief "done" state on the clicked button. The CSS decides per place whether it animates
+ *  (admin.save → tick, admin.publish → stamp, admin.rollback → arrow loops back); motion off = no class effect. */
+export function markDone(btn: HTMLElement, msg?: string) {
+  const m = (msg || '').toLowerCase();
+  const cls = /roll(ed)? ?back|restored/.test(m) ? 'rolled-back' : /publish/.test(m) ? 'published' : 'saved';
+  btn.classList.add(cls); setTimeout(() => btn.classList.remove(cls), 1400);
+}

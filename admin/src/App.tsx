@@ -44,6 +44,7 @@ import { EarnBooksPage } from './pages/EarnBooks';
 import { ChannelsPage } from './pages/Channels';
 import { LocationPage } from './pages/Location';
 import { VitalsPage } from './pages/Vitals';
+import { markDone } from './motion';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 
 /* Demo-only state (abuse rules / flagged accounts) — everything else comes from the API. */
@@ -266,7 +267,8 @@ function useAct() {
   const [busy, setBusy] = useState(false);
   const run = async <T,>(fn: () => Promise<T>, ok?: string, after?: (r: T) => void) => {
     setBusy(true);
-    try { const r = await fn(); if (ok) toast(ok); after?.(r); return r; }
+    const btn = document.activeElement instanceof HTMLElement && document.activeElement.matches('button, .btn') ? document.activeElement : null;
+    try { const r = await fn(); if (ok) toast(ok); after?.(r); if (btn) markDone(btn, ok); return r; }
     catch (e) { toast('Error: ' + (e as Error).message); return undefined; }
     finally { setBusy(false); }
   };
@@ -2086,7 +2088,7 @@ function PromosPage() {
             <label><span className="lbl">CTA link</span><input className="mono" value={d.url ?? ''} onChange={e => set({ url: e.target.value || null })} placeholder="https://" /></label>
           </div>
           <span className="lbl">Media</span>
-          <div className="row"><label className="btn sm ghost"><Icon name="uploads" size={14} />{pct !== null ? `Uploading ${pct}%` : 'Upload image / video'}<input type="file" hidden accept="image/*,video/mp4,video/quicktime,video/webm" onChange={e => upload(e.target.files?.[0])} /></label>
+          <div className="row"><label className={'btn sm ghost' + (pct !== null ? ' uploading' : '')}><Icon name="uploads" size={14} />{pct !== null ? `Uploading ${pct}%` : 'Upload image / video'}<input type="file" hidden accept="image/*,video/mp4,video/quicktime,video/webm" onChange={e => upload(e.target.files?.[0])} /></label>
             <input className="mono grow" aria-label="media url" value={d.mediaUrl ?? ''} onChange={e => set({ mediaUrl: e.target.value || null })} placeholder="/media/… or https://…" /></div>
           <span className="lbl">Placements</span>
           <div className="chips">{PROMO_PLACES.map(([k, l]) => { const on = d.placement.includes(k); return <button key={k} className={'btn sm ' + (on ? 'prism' : 'ghost')} onClick={() => set({ placement: on ? d.placement.filter(x => x !== k) : [...d.placement, k] })}>{l}</button>; })}</div>
@@ -2131,7 +2133,7 @@ function UploadsPage() {
   const { run, busy } = useAct(); const [pct, setPct] = useState<number | null>(null);
   const up = async (f?: File) => { if (!f) return; setPct(0); await run(() => uploadFile(f, setPct), 'Uploaded ' + f.name, r.reload); setPct(null); };
   return <Card title={r.data ? `${r.data.length} files` : 'Uploads'} extra={<div className="row"><LivePill /><Search v={q} set={setQ} ph="Search file name or id" />
-    <label className="btn sm prism"><Icon name="uploads" size={14} />{pct !== null ? `Uploading ${pct}%` : 'Upload file'}<input type="file" hidden disabled={busy} onChange={e => up(e.target.files?.[0])} /></label></div>}>
+    <label className={'btn sm prism' + (pct !== null ? ' uploading' : '')}><Icon name="uploads" size={14} />{pct !== null ? `Uploading ${pct}%` : 'Upload file'}<input type="file" hidden disabled={busy} onChange={e => up(e.target.files?.[0])} /></label></div>}>
     <p className="note">Resumable uploads up to 1 GB (5 MB chunks). Type is checked by extension <i>and</i> file contents; executables and scripts are refused. Videos for posts and Blinks must be 60 s or shorter.</p>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading from API…</p> :
       <table><thead><tr><th>File</th><th>Kind</th><th>Size</th><th>Owner</th><th>Uploaded</th></tr></thead><tbody>
