@@ -257,6 +257,37 @@ body{{background:#F7F8FB}}h1,h2{{font-weight:850;letter-spacing:-.02em}}.hero{{b
 main{{padding:12px}}.top{{padding:8px 12px;gap:10px}}.q button{{padding:0 14px}}.get{{padding:8px 12px;font-size:14px}}.vgrid{{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:22px 14px}}.chips.sticky{{top:105px}}}}
 @media (max-width:520px){{.brand{{font-size:19px}}.get{{display:none}}.vgrid{{grid-template-columns:minmax(0,1fr)}}main{{padding:10px 0}}main>*:not(.vgrid):not(.watch){{margin-left:12px;margin-right:12px}}.vgrid .th{{border-radius:0}}.vgrid .meta{{padding:0 12px}}
 .main-col>*:not(.stage){{margin-left:12px;margin-right:12px}}.stage{{border-radius:0}}.upnext{{padding:0 12px}}.main-col .copy{{width:calc(100% - 24px)}}}}"""
+# "Loop" look shared with the landing site (landing/src/styles/tokens.css + global.css): glass header, night hero with
+# violet/mint glow and dot grid, prism buttons, lime highlight. Hover/focus transitions only; entrance animations come from
+# the owner-approved motion plan (vibeloop3/vibeloop5 web keys), not from here.
+CSS += """body{background:var(--bg);color:var(--ink);font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",sans-serif}
+.top{background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:saturate(1.6) blur(14px);-webkit-backdrop-filter:saturate(1.6) blur(14px);box-shadow:none;border-bottom:1px solid #E3E0EF}
+.brand{font-size:24px;font-weight:850;color:var(--ink)}.brand b{color:var(--b)}
+.q input{border-color:#E3E0EF;background:#fff;transition:border-color .2s,box-shadow .2s}.q input:focus{outline:none;border-color:var(--b);box-shadow:0 0 0 4px color-mix(in srgb,var(--b) 18%,transparent)}
+.q button{background:#EFEDF8;border-color:#E3E0EF}
+.btn{border-radius:999px;min-height:44px;padding:0 20px;transition:transform .15s,box-shadow .2s,background .2s}.btn:active{transform:translateY(1px) scale(.99)}
+.btn.pri,.get{color:#fff;border:0;background:linear-gradient(125deg,#3D30E0 0%,var(--b) 50%,#7C6CFF 100%);box-shadow:0 10px 30px -10px rgb(91 76 245/.75),inset 0 -2px 0 rgb(0 0 0/.15)}
+.btn.pri:hover,.get:hover{box-shadow:0 14px 36px -10px rgb(91 76 245/.9),0 0 0 3px rgb(212 255 63/.35)}
+.rail a{transition:background .2s,color .2s}.rail a.on{background:#ECEBFE;color:var(--b)}
+.chip{background:#fff;border-color:#E3E0EF;transition:background .2s,color .2s,border-color .2s}.chip:hover{border-color:var(--b)}.chip.on{background:var(--ink);border-color:var(--ink);color:#fff;box-shadow:none}
+.card{border:1px solid #E3E0EF;box-shadow:0 1px 2px rgb(13 11 26/.04)}
+.th{border-radius:18px;transition:box-shadow .25s,transform .25s}.tile:hover .th{box-shadow:0 18px 40px -18px rgb(91 76 245/.55);transform:translateY(-2px)}
+.badge{background:rgb(11 10 20/.78);backdrop-filter:blur(6px);border-radius:999px;padding:3px 10px}
+.hero,.night{position:relative;overflow:hidden;isolation:isolate;background:#0B0A14!important;color:#F4F2FF;border-radius:28px}
+.hero:before,.night:before{content:"";position:absolute;inset:-30% -10% auto 30%;height:140%;background:radial-gradient(closest-side,rgb(91 76 245/.6),transparent 70%),radial-gradient(closest-side at 70% 65%,rgb(43 217 168/.28),transparent 70%);filter:blur(10px);z-index:-1}
+.hero:after,.night:after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgb(255 255 255/.07) 1px,transparent 1px);background-size:22px 22px;-webkit-mask-image:linear-gradient(#000,transparent 85%);mask-image:linear-gradient(#000,transparent 85%);z-index:-1}
+.hero p,.night p{color:#CDC9E6}.lime{color:#D4FF3F}.eyebrow{display:inline-flex;gap:8px;align-items:center;padding:6px 12px;border-radius:999px;background:rgb(255 255 255/.08);border:1px solid rgb(255 255 255/.16);font-size:13px;font-weight:600;color:#F4F2FF}
+.night{padding:clamp(28px,4vw,56px);margin:0 0 24px}.night h1{font-size:clamp(34px,5vw,64px);line-height:1.04;letter-spacing:-.045em;font-weight:850;margin:16px 0 10px}
+.night .row2{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}.btn.ghostn{background:rgb(255 255 255/.06);color:#fff;border:1px solid rgb(255 255 255/.22)}.btn.ghostn:hover{background:rgb(255 255 255/.12)}
+.stage{border-radius:20px;box-shadow:0 30px 80px -40px rgb(91 76 245/.6)}.descbox{background:#EFEDF8;border-radius:18px}
+footer{border-top:1px solid #E3E0EF;margin-top:32px}
+@media (max-width:520px){.night{border-radius:0;margin:0 0 16px}}
+@media (prefers-reduced-motion:no-preference){.hero:before,.night:before{animation:vlDrift 18s ease-in-out infinite alternate}
+main>*{animation:vlRise .45s cubic-bezier(.2,.8,.2,1) both}.vgrid .tile{animation:vlRise .5s cubic-bezier(.2,.8,.2,1) both}
+.vgrid .tile:nth-child(2){animation-delay:.04s}.vgrid .tile:nth-child(3){animation-delay:.08s}.vgrid .tile:nth-child(4){animation-delay:.12s}.vgrid .tile:nth-child(n+5){animation-delay:.16s}
+.night .lime{display:inline-block;animation:vlRise .6s .15s cubic-bezier(.2,.8,.2,1) both}
+@keyframes vlDrift{from{transform:translate3d(-3%,-2%,0) rotate(0)}to{transform:translate3d(3%,2%,0) rotate(8deg)}}
+@keyframes vlRise{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}}"""
 
 CSS_T = _tv(CSS)
 
@@ -280,6 +311,15 @@ def _avatar(c: dict, u: M.User) -> str:
 
 
 # ---------------------------------------------------------------- pages
+def _home_band(req: Request) -> str:
+    c = cfg(req); b = E(c["base"]); on = site(req)["sections"]
+    get = f'<a class="btn pri" href="{E(c["play"])}" rel="noopener">Get the app</a>' if c["play"] else ""
+    exp = f'<a class="btn ghostn" href="{b}/explore">Explore topics</a>' if on["explore"] else ""
+    return (f'<section class="night"><span class="eyebrow">✦ Glow on the web · no app needed</span><h1>Watch the loop.<br><span class="lime">Right here.</span></h1>'
+            f'<p>Public Drops and videos from VibeLoop creators across India. Watch free in your browser; react, comment and chat in the app.</p>'
+            f'<div class="row2">{get}{exp}</div></section>')
+
+
 @router.get("", response_class=HTMLResponse)
 @router.get("/", response_class=HTMLResponse)
 def home(req: Request, topic: str = Query("", max_length=30), db: Session = Depends(get_db)):
@@ -290,7 +330,7 @@ def home(req: Request, topic: str = Query("", max_length=30), db: Session = Depe
         rows = [(p, u) for p, u in allp if not topic or p.interest == topic]
         chips = "".join(f'<a class="chip{" on" if (t == topic or (not t and not topic)) else ""}" href="{bb}/{("?topic=" + E(t)) if t else ""}">{E(t or "All")}</a>' for t in ["", *topics])
         grid = "".join(_card(req, p, u) for p, u in rows[:48]) or "<p class='muted'>No public Drops yet.</p>"
-        return page(req, "VibeLoop: watch public Drops from Indian creators", DESC, f"{gfx(req, 'homeBanner')}<nav class='chips sticky' aria-label='Topics'>{chips}</nav><div class='vgrid'>{grid}</div>", "/", index=not topic)
+        return page(req, "VibeLoop: watch public Drops from Indian creators", DESC, f"{_home_band(req)}<nav class='chips sticky' aria-label='Topics'>{chips}</nav><div class='vgrid'>{grid}</div>", "/", index=not topic)
     c = cfg(req)
     cards = "".join(f'<article class="card"><span class="pill {m}">{E(m.title())}</span><h3>{E(n)}</h3><p>{E(d)}</p></article>' for n, m, d in FEATURES)
     faq = "".join(f"<details><summary>{E(q)}</summary><p>{E(a)}</p></details>" for q, a in FAQ)
