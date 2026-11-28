@@ -2,7 +2,7 @@
 import hashlib, hmac, os, secrets
 from datetime import datetime, timezone
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Request, Query
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, or_, and_, delete
 from sqlalchemy.orm import Session
@@ -218,15 +218,6 @@ def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Sessio
     from .routes_profile import apply_v4_profile
     apply_v4_profile(db, u, d)
     u.profile = {**(u.profile or {}), **d}; db.commit(); return profile_json(u)
-
-@router.get("/handles/check")
-def check_handle(req: Request, h: str = Query(min_length=1, max_length=21), db: Session = Depends(get_db)):
-    """EM-17-008: live @ID availability while signing up (same rules as registration; rate-limited per IP so it
-    can't be used to list accounts quickly). Says only available / why not."""
-    from .ratelimit import enforce, client_ip
-    enforce("handle_check", client_ip(req))
-    err = handle_problem(db, h)
-    return {"available": err is None, "reason": err[1] if err else None}
 
 class HandleIn(BaseModel): handle: str = Field(min_length=1, max_length=21)
 @router.post("/me/handle")
