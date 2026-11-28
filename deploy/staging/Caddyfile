@@ -1,5 +1,8 @@
 {$API_HOST} {
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	# Owner 28 Nov 2026: API docs not public on staging either (same as prod DP-04)
+	@apidocs path /docs /docs/* /redoc /redoc/* /openapi.json
+	respond @apidocs 404
 	reverse_proxy api:8000
 }
 
