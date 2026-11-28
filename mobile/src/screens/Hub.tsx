@@ -45,6 +45,7 @@ export function ContentHub({ navigation, route }: any) {
     <Screen>
       <Header title="Help & Support" sub="Help Hub, rules, privacy, guides, support & updates" />
       {err ? <NotReady always feature="Content Hub" why={err} /> : null}
+      <Card style={{ marginBottom: 12 }} onPress={() => navigation.navigate('ServiceStatus')}><Row icon="bolt" title="Service status" sub="Is something down right now? Check here first" /></Card>
       <Card style={{ marginBottom: 12, borderColor: C.danger }} onPress={() => navigation.navigate('PageView', { slug: 'sos-lane' })}>
         <Row icon="shield" tint={C.danger} title="SOS Lane" sub="In danger? Call 112 · Cyber crime 1930 · Women helpline 181" />
       </Card>

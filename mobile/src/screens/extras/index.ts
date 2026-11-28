@@ -36,3 +36,6 @@ Object.assign(ADDON_SCREENS, { GroupInfo });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+// Service status (EM-17-128)
+import { ServiceStatus } from '../ServiceStatus';
+Object.assign(ADDON_SCREENS, { ServiceStatus });
