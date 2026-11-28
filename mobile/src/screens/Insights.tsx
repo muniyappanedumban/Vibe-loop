@@ -31,7 +31,8 @@ const BEDTIMES: { label: string; v: { startMin: number; endMin: number } | null 
   { label: 'Off', v: null }, { label: '22:00–06:30', v: { startMin: 1320, endMin: 390 } }, { label: '23:00–07:00', v: { startMin: 1380, endMin: 420 } }, { label: '00:00–08:00', v: { startMin: 0, endMin: 480 } },
 ];
 export function Wellbeing() {
-  const prefs = useLoad<any>('/me/wellbeing'); const st = useLoad<any>('/me/wellbeing/status');
+  const [span, setSpan] = useState<7 | 30>(7);
+  const prefs = useLoad<any>('/me/wellbeing'); const st = useLoad<any>(`/me/wellbeing/status?days=${span}`);
   const { toast, show } = useToast();
   const save = async (patch: any) => {
     try { prefs.setData(await call('PUT', '/me/wellbeing', patch)); st.reload(); show('Saved'); } catch (e: any) { show(e.message, 'err'); }
@@ -49,11 +50,13 @@ export function Wellbeing() {
         <Text style={T.small}>{p.dailyLimitMin ? `of your ${fmtMin(p.dailyLimitMin)} daily limit` : 'No daily limit set'} · 7-day average {fmtMin(s.averageMin)}</Text>
         {p.dailyLimitMin ? <View style={{ marginTop: 10 }}><Bar pct={Math.min(100, (100 * s.minutesToday) / p.dailyLimitMin)} color={s.limitReached ? C.danger : C.violet} /></View> : null}
         {s.nudges.map((n: string) => <Text key={n} style={[T.body, { marginTop: 8, color: s.limitReached ? C.danger : C.ink }]}>{n}</Text>)}
+        <View style={[st2.chips, { marginTop: 10 }]}>{([7, 30] as const).map(n => <Chip key={n} label={`${n} days`} active={span === n} onPress={() => setSpan(n)} />)}</View>
+        {s.split && (s.split.glow || s.split.hush) ? <Text style={[T.small, { marginTop: 6 }]}>Last {span} days · Glow {fmtMin(s.split.glow)} · Hush {fmtMin(s.split.hush)}{s.busiestDay ? ` · busiest day ${s.busiestDay.slice(5)}` : ''}</Text> : null}
         <View style={st2.week}>
           {s.days.map((d: any) => (
-            <View key={d.day} style={{ flex: 1, alignItems: 'center' }}>
-              <View style={{ height: 70, justifyContent: 'flex-end' }}><View style={{ width: 14, borderRadius: 7, height: Math.max(4, (70 * d.minutes) / max), backgroundColor: d.day === s.today ? C.violet : C.line }} /></View>
-              <Text style={[T.tiny, { marginTop: 4 }]}>{d.day.slice(8)}</Text>
+            <View key={d.day} style={{ flex: 1, alignItems: 'center' }} accessibilityLabel={`${d.day}: ${fmtMin(d.minutes)}`}>
+              <View style={{ height: 70, justifyContent: 'flex-end' }}><View style={{ width: span === 7 ? 14 : 6, borderRadius: span === 7 ? 7 : 3, height: Math.max(4, (70 * d.minutes) / max), backgroundColor: d.day === s.today ? C.violet : C.line }} /></View>
+              {span === 7 || Number(d.day.slice(8)) % 5 === 0 ? <Text style={[T.tiny, { marginTop: 4 }]}>{d.day.slice(8)}</Text> : null}
             </View>
           ))}
         </View>
