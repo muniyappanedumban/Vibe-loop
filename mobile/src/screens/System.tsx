@@ -88,6 +88,7 @@ export function Settings({ route, navigation }: any) {
         {show_('account') ? <Section title="Account & security">
           <Card>
             <Row icon="user" title={st.user.name} sub={st.user.handle} />
+            <Row icon="shield" title="Security centre" sub="Sign-ins, devices, alerts and a security checkup" onPress={() => navigation.navigate('SecurityCenter')} />
             <Row icon="lock" title="Two-factor sign-in" sub="Authenticator app + recovery codes" onPress={() => navigation.navigate('TwoFactor')} />
             <Row icon="fingerprint" title="Biometric for publish & payout" right={<Toggle value={s.biometric} onChange={v => set('biometric', v)} label="Biometric" />} />
             <Row icon="layers" title="Your devices" sub="Where you're signed in" onPress={() => navigation.navigate('Devices')} />

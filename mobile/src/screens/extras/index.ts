@@ -36,3 +36,5 @@ Object.assign(ADDON_SCREENS, { GroupInfo });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+// Nearby public posts (EM-23-010 audit: the screen had no entry point). Server enforces features.places.
+ADDON_ENTRIES.push({ route: 'Nearby', title: 'Nearby', sub: 'Public posts tagged around you (opt-in)', icon: 'pin', module: 'glow', flag: 'glow.places' });
