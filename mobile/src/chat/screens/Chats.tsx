@@ -116,8 +116,18 @@ export function ChatList({ navigation }: any) {
 }
 function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void; marked?: boolean; onLong?: () => void }) {
   const other = c.members[0];
+  // swipe a chat left to archive / unarchive it (new, small). The archive icon behind the row grows with the swipe.
+  const dx = useRef(new Animated.Value(0)).current; const swipeMo = useMotion('hush.swipe_actions');
+  const pan = React.useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => g.dx < -14 && Math.abs(g.dy) < 10,
+    onPanResponderMove: (_, g) => dx.setValue(Math.max(-90, Math.min(0, g.dx))),
+    onPanResponderRelease: (_, g) => { if (g.dx < -72) chat.archive(c.id, !c.archived).catch(() => {}); if (swipeMo) Animated.spring(dx, { toValue: 0, useNativeDriver: true }).start(); else dx.setValue(0); },
+    onPanResponderTerminate: () => dx.setValue(0),
+  }), [c.id, c.archived, swipeMo]);
+  const iconScale = dx.interpolate({ inputRange: [-90, -20, 0], outputRange: [1.2, 0.6, 0.4], extrapolate: 'clamp' });
   return (
-    <Pressable onLongPress={onLong} delayLongPress={450} accessibilityHint={c.archived ? 'Long-press to unarchive' : 'Long-press to archive'}><CCard onPress={onPress} style={{ marginBottom: 8, padding: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <View><Animated.View pointerEvents="none" style={{ position: 'absolute', right: 18, top: 0, bottom: 8, justifyContent: 'center', transform: swipeMo ? [{ scale: iconScale }] : [] }}><ChatIcon name="folder" size={22} color={CC.teal} /></Animated.View>
+    <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: dx }] }}><Pressable onLongPress={onLong} delayLongPress={450} accessibilityHint={c.archived ? 'Long-press to unarchive' : 'Long-press to archive'}><CCard onPress={onPress} style={{ marginBottom: 8, padding: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       {c.group ? <LinearGradient colors={AQUA as any} style={{ width: 50, height: 50, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="friends" color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient> : <CAvatar name={other?.name ?? c.title} h={other?.hue ?? 180} size={50} uri={other?.avatar} online={!!other?.lastSeen && Date.now() - other.lastSeen < 120_000} />}
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -130,7 +140,7 @@ function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void;
         <Text style={[ct.small, { fontSize: 11 }]}>{c.last ? when(c.last.at) : ''}</Text>
         {c.unread || marked ? <Mo motionKey="hush.unread_badge" as="pop" key={`u${c.unread}`}><View style={s.unread}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }}>{c.unread || '•'}</Text></View></Mo> : null}
       </View>
-    </CCard></Pressable>
+    </CCard></Pressable></Animated.View></View>
   );
 }
 
