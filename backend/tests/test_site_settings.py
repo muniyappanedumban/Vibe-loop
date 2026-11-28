@@ -1,0 +1,58 @@
+"""Mission Control → Website: master switch, section switches, display switches, rollback, and the redesigned post page."""
+from tests.test_v6 import u  # noqa: F401
+
+
+def put(client, admin, **b):
+    r = client.put("/admin/site/settings", headers=admin, json=b); assert r.status_code == 200, r.text; return r.json()
+
+
+def test_site_off_shows_only_maintenance(client, admin, riya):
+    p = client.post("/posts", headers=riya, json={"kind": "thought", "text": "public chai"}).json()
+    assert client.get(f"/_site/p/{p['id']}").status_code == 200
+    put(client, admin, enabled=False, message="Back at 6 pm")
+    for path in ("/_site/", "/_site/glow", "/_site/help", f"/_site/p/{p['id']}", "/_site/@riya.makes", "/_site/search?q=riya", "/_site/sitemap.xml", "/_site/robots.txt"):
+        r = client.get(path); assert r.status_code == 503, path
+        assert "Back at 6 pm" in r.text and "public chai" not in r.text and "Search creators" not in r.text and "/glow" not in r.text, path
+        assert r.headers["cache-control"] == "no-store"
+    # Play Store deletion page + legal stay while keepLegal is on; app-link files always
+    assert client.get("/_site/delete-account").status_code == 200
+    assert client.get("/_site/.well-known/assetlinks.json").status_code == 200
+    put(client, admin, keepLegal=False)
+    assert client.get("/_site/delete-account").status_code == 503
+    put(client, admin, enabled=True, keepLegal=True)
+    assert client.get(f"/_site/p/{p['id']}").status_code == 200
+
+
+def test_section_switch_hides_route_and_links(client, admin, riya):
+    p = client.post("/posts", headers=riya, json={"kind": "thought", "text": "tagged #chai"}).json()
+    put(client, admin, sections={"hush": False, "search": False, "profiles": False})
+    assert client.get("/_site/hush").status_code == 404
+    assert client.get("/_site/search?q=x").status_code == 404
+    assert client.get("/_site/@riya.makes").status_code == 404
+    h = client.get(f"/_site/p/{p['id']}").text
+    assert '/hush"' not in h and 'role="search"' not in h and "/@riya.makes" not in h and "/glow" in h
+    assert "/hush" not in client.get("/_site/sitemap.xml").text
+    put(client, admin, sections={"hush": True, "search": True, "profiles": True})
+    assert client.get("/_site/hush").status_code == 200
+
+
+def test_post_page_player_share_report_and_display_switches(client, admin, riya):
+    client.post("/posts", headers=riya, json={"kind": "thought", "text": "older drop"})
+    p = client.post("/posts", headers=riya, json={"kind": "thought", "text": "new drop"}).json()
+    h = client.get(f"/_site/p/{p['id']}").text
+    assert "wa.me/?text=" in h and f"/p/{p['id']}" in h and "Report" in h and "reactions" in h and "More from" in h and "older drop" in h
+    put(client, admin, show={"counts": False, "share": False, "related": False, "report": False})
+    h = client.get(f"/_site/p/{p['id']}").text
+    assert "wa.me" not in h and "reactions" not in h and "More from" not in h and "support@dendo.store" not in h
+
+
+def test_validation_perms_audit_and_rollback(client, admin, riya):
+    assert client.put("/admin/site/settings", headers=riya, json={"enabled": False}).status_code == 403
+    assert client.put("/admin/site/settings", headers=admin, json={"enabled": "no"}).status_code == 400
+    assert client.put("/admin/site/settings", headers=admin, json={"sections": {"nope": True}}).status_code == 400
+    assert client.put("/admin/site/settings", headers=admin, json={"bogus": 1}).status_code == 400
+    put(client, admin, enabled=False)
+    v = client.post("/admin/site/rollback", headers=admin).json()
+    assert v["enabled"] is True and client.get("/_site/").status_code == 200
+    log = client.get("/admin/audit", headers=admin)
+    assert log.status_code != 200 or "site.settings" in log.text

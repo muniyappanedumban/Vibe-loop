@@ -1,5 +1,8 @@
 // Small Gen-Z features: Comments (paged, like, delete), Love Trail, Save Stack collections, Mood Drop, Share sheet.
 import { postLink } from '../lib/links';
+import { useConfig } from '../lib/config';
+// Mission Control → Website (#341): no dead web links while the website or its Drops section is switched off.
+const postLinksOn = () => { const l = ((useConfig.getState().cfg as any).links ?? {}); return l.siteEnabled !== false && l.postsEnabled !== false; };
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Share, FlatList, Image } from 'react-native';
 import { pickMedia } from '../lib/media';
@@ -149,7 +152,7 @@ export function MoodDrop({ navigation }: any) {
 
 /** Share sheet: send in Hush (Post2Chat) or share a link outside the app. */
 export async function shareOutside(post: { id: string; text: string }) {
-  const url = postLink(post.id);
-  await Share.share({ message: `${post.text.slice(0, 80)} — ${url}` }).catch(() => {});
+  const msg = postLinksOn() ? `${post.text.slice(0, 80)} — ${postLink(post.id)}` : `${post.text.slice(0, 80)} — on VibeLoop`;
+  await Share.share({ message: msg }).catch(() => {});
   if (online()) call('POST', `/posts/${post.id}/share`, { to: 'external' }).catch(() => {});
 }

@@ -6,6 +6,7 @@ import { TxMonitor } from './pages/TxMonitor';
 import { Retention } from './pages/Retention';
 import { StepUpSheet } from './StepUp';
 import { PromotionCentre } from './pages/PromotionCentre';
+import { WebsiteControl } from './pages/WebsiteControl';
 import { HelpCentre } from './pages/HelpCentre';
 import { SupportDesk } from './pages/SupportDesk';
 import { MediaPresets } from './pages/MediaPresets';
@@ -115,6 +116,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['allkeys', 'All Keys'],
   ['promos', 'Promos'],
   ['uploads', 'Uploads'],
+  ['website', 'Website'],
   ['pages', 'Page Studio'],
   ['blog', 'The Loopdown / Fresh Wire'],
   ['reviews', 'Reviews Desk'],
@@ -154,6 +156,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   revenue: 'finance.read',
   announcements: 'content.read',
   promocentre: 'marketing.read',
+  website: 'config.read',
   campaigns: 'marketing.read',
   roles: 'roles.read',
   navigation: 'config.read',
@@ -2671,6 +2674,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   preview: PreviewPage,
   privacy: Privacy,
   promocentre: PromotionCentre,
+  website: WebsiteControl,
   promos: PromosPage,
   push: PushPage,
   realtime: RealtimePage,

@@ -45,7 +45,10 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     # {site}/p/<id> and {site}/@<handle> from it and never hardcodes a domain.
     from .public_site import cfg as site_cfg
     site = site_cfg(req)["base"]
-    cfg = {**cfg, "links": {"site": site, "post": site + "/p/{id}", "profile": site + "/@{handle}"}}
+    from .site_settings import settings as site_settings  # Mission Control → Website: the app hides web share links while the site or section is off
+    ws = site_settings(db); on = ws["enabled"]
+    cfg = {**cfg, "links": {"site": site, "post": site + "/p/{id}", "profile": site + "/@{handle}", "siteEnabled": on,
+                            "postsEnabled": on and ws["sections"]["posts"], "profilesEnabled": on and ws["sections"]["profiles"]}}
     body = json.dumps(cfg, separators=(",", ":"), ensure_ascii=False).encode()
     etag = '"' + hashlib.sha256(body).hexdigest()[:20] + '"'
     hdr = {"ETag": etag, "Cache-Control": "private, no-cache", "Vary": "Authorization, X-Country"}

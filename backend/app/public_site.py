@@ -30,8 +30,45 @@ from .db import get_db
 from . import models as M
 from .security import current_user
 
-router = APIRouter(prefix="/_site", include_in_schema=False)
+from fastapi.routing import APIRoute
+from . import site_settings as SS
+
+ALWAYS = ("/manifest.webmanifest", "/og.png", "/.well-known/assetlinks.json")  # installed apps + share previews keep working
+
+
+def section_of(path: str) -> str | None:
+    """Which admin section switch (site_settings.SECTIONS) owns this /_site path; None = home / machine files."""
+    if path.startswith("/@"): return "profiles"
+    if path.startswith("/p/"): return "posts"
+    if path == "/delete-account" or path.startswith("/legal/"): return "legal"
+    head = path.strip("/").split("/")[0]
+    return head if head in SS.SECTIONS else None
+
+
+class GateRoute(APIRoute):
+    """Server-side enforcement of the website switches (Mission Control → Website). Runs before every /_site handler,
+    reads the settings once per request (req.state.site) and answers 503 (site off) or 404 (section off)."""
+    def get_route_handler(self):
+        inner = super().get_route_handler()
+
+        async def handler(req: Request):
+            from .db import SessionLocal
+            db = SessionLocal()
+            try: s = SS.settings(db)
+            finally: db.close()
+            req.state.site = s
+            path = req.url.path[len("/_site"):] or "/"
+            sec = section_of(path)
+            if path in ALWAYS: return await inner(req)
+            if not s["enabled"] and not (sec == "legal" and s["keepLegal"]): return offline(req, s)
+            if sec and not s["sections"][sec]: return not_found(req, "This part of the VibeLoop website is switched off right now.")
+            return await inner(req)
+        return handler
+
+
+router = APIRouter(prefix="/_site", include_in_schema=False, route_class=GateRoute)
 me_router = APIRouter()
+me_router.include_router(SS.router)  # /admin/site/* (Mission Control → Website)
 E = lambda s: html.escape(str(s if s is not None else ""), quote=True)
 NAVY, GLOW, TEAL, GREEN, BG = "#1B2A7A", "#C13CA8", "#0E8C8C", "#0E7A4F", "#F3F4F8"
 CREDIT = "A product of Dendo · Crafted in Dharmapuri, Tamil Nadu"
@@ -85,6 +122,10 @@ def cfg(req: Request) -> dict:
 def _ld(obj) -> str: return f'<script type="application/ld+json">{json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")}</script>'
 
 
+def site(req: Request) -> dict:
+    return getattr(req.state, "site", None) or SS._merge(None)
+
+
 def page(req: Request, title: str, desc: str, body: str, path: str = "/", index: bool = True, ld: list | None = None, og_image: str | None = None, status: int = 200) -> HTMLResponse:
     c = cfg(req); url = c["base"] + path; idx = c["index"] and index
     img = og_image or (c["base"] + "/og.png")
@@ -100,13 +141,19 @@ def page(req: Request, title: str, desc: str, body: str, path: str = "/", index:
 <meta property="og:description" content="{E(desc[:300])}"><meta property="og:url" content="{E(url)}"><meta property="og:image" content="{E(img)}"><meta property="og:locale" content="en_IN">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc[:200])}"><meta name="twitter:image" content="{E(img)}">
 <style>{CSS}</style>{_ld(org)}{''.join(_ld(x) for x in (ld or []))}</head><body>"""
-    nav = f"""<header class="top"><a class="brand" href="{E(c['base'])}/">vibe<b>loop</b></a><nav><a href="{E(c['base'])}/glow">Glow</a><a href="{E(c['base'])}/hush">Hush</a>
-<a href="{E(c['base'])}/features">Features</a><a href="{E(c['base'])}/safety">Safety</a><a href="{E(c['base'])}/help">Help</a></nav>
-<form action="{E(c['base'])}/search" role="search"><input name="q" placeholder="Search creators and Drops" aria-label="Search VibeLoop"></form></header><main>"""
-    foot = f"""</main><footer><div><b>VibeLoop</b> · <a href="{E(c['base'])}/about">About</a> · <a href="{E(c['base'])}/blog">Blog</a> · <a href="{E(c['base'])}/help">Help</a> ·
-<a href="{E(c['base'])}/legal/privacy">Privacy</a> · <a href="{E(c['base'])}/legal/terms">Terms</a></div><p class="credit">{E(CREDIT)}</p></footer></body></html>"""
+    st = site(req); on = st["sections"]; b = E(c["base"]); bare = not st["enabled"]
+    links = "".join(f'<a href="{b}/{k}">{E(k.title())}</a>' for k in ("glow", "hush", "features", "safety", "help") if on[k]) if not bare else ""
+    srch = (f'<form action="{b}/search" role="search"><input name="q" type="search" placeholder="Search creators and Drops" aria-label="Search VibeLoop"></form>'
+            if on["search"] and not bare else "")
+    nav = f"""<a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="{b}/" aria-label="VibeLoop home">vibe<b>loop</b></a>{f'<nav aria-label="Main">{links}</nav>' if links else ''}
+{srch}</header><main id="main">"""
+    fl = [("about", "/about", "About"), ("blog", "/blog", "Blog"), ("help", "/help", "Help"), ("legal", "/legal/privacy", "Privacy"), ("legal", "/legal/terms", "Terms")]
+    keep = (lambda k: k == "legal" and st["keepLegal"]) if bare else (lambda k: on[k])
+    foot_links = " · ".join(f'<a href="{b}{u}">{l}</a>' for k, u, l in fl if keep(k))
+    foot = f"""</main><footer><div><b>VibeLoop</b>{' · ' + foot_links if foot_links else ''}</div><p class="credit">{E(CREDIT)}</p></footer></body></html>"""
     hdr = {"Cache-Control": "public, max-age=300, stale-while-revalidate=3600", "Content-Language": "en-IN"}
     if not idx: hdr["X-Robots-Tag"] = "noindex, nofollow"
+    if status >= 500: hdr.update({"Cache-Control": "no-store", "Retry-After": "600"})
     return HTMLResponse(head + nav + body + foot, status_code=status, headers=hdr)
 
 
@@ -120,7 +167,14 @@ padding:12px 16px;background:#fff;position:sticky;top:0;z-index:2;box-shadow:0 2
 .card h2,.card h3{{margin:.2em 0}}.pill{{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;color:#fff}}.glow{{background:{GLOW}}}.hush{{background:{TEAL}}}
 .muted{{color:#69718C}}footer{{text-align:center;padding:28px 16px;color:#69718C;font-size:14px}}.credit{{margin-top:6px}}details{{background:#fff;border-radius:14px;padding:12px 16px;margin:8px 0}}
 summary{{font-weight:700;cursor:pointer}}.av{{width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:30px;font-weight:800;object-fit:cover}}
-.post img{{width:100%;height:auto;border-radius:14px}}@media (max-width:640px){{.top{{position:static}}form input{{min-width:0;width:100%}}form{{width:100%}}.hero{{padding:28px 18px}}}}
+.post img{{width:100%;height:auto;border-radius:14px}}.skip{{position:absolute;left:-999px}}.skip:focus{{left:8px;top:8px;z-index:9;background:#fff;padding:8px}}
+:focus-visible{{outline:3px solid {GLOW};outline-offset:2px}}.empty{{text-align:center;padding:48px 20px;margin:24px auto;max-width:560px}}
+.drop{{max-width:720px;margin:8px auto}}.by{{display:flex;gap:12px;align-items:center}}.by .av{{width:48px;height:48px;font-size:20px}}.by a{{text-decoration:none}}
+.player{{width:100%;max-height:78vh;background:#000;border-radius:16px;display:block;margin:12px 0}}.cap{{font-size:clamp(18px,2.6vw,22px);font-weight:600;margin:.4em 0}}
+.tags a{{margin-right:8px;text-decoration:none;color:{GLOW};font-weight:600}}.acts{{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}}
+.btn{{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:999px;border:1px solid #E2E6F0;background:#fff;color:{NAVY};font-weight:700;text-decoration:none;font-size:15px}}
+.btn.pri{{background:{NAVY};color:#fff;border-color:{NAVY}}}.copy{{width:100%;padding:10px 14px;border-radius:12px;border:1px solid #E2E6F0;font:inherit;color:#0E1838;background:{BG}}}
+.small{{font-size:14px}}.stats{{display:flex;gap:18px;flex-wrap:wrap;color:#69718C;font-size:15px}}.rel{{max-width:720px;margin:20px auto}}.rel .card{{text-decoration:none;color:#0E1838}}.rel .card p{{margin:.3em 0}}@media (max-width:640px){{.top{{position:static}}form input{{min-width:0;width:100%}}form{{width:100%}}.hero{{padding:28px 18px}}}}
 @media (prefers-reduced-motion:no-preference){{.card{{transition:transform .2s}}.card:hover{{transform:translateY(-2px)}}}}"""
 
 
@@ -178,7 +232,7 @@ def glow(req: Request):
 @router.get("/hush", response_class=HTMLResponse)
 def hush(req: Request):
     if (r := marketing("/hush")): return r
-    return _module_page(req, "hush", "Hush", "Private chats, groups, Moods and calls with your friends: calm, no ads, and you control who can reach you.")
+    return _module_page(req, "hush", "Hush", "Private chats, groups, Moods and calls with your friends: calm by default; any ads appear only if VibeLoop switches them on, and never inside your chats or calls. You control who can reach you.")
 
 
 @router.get("/features", response_class=HTMLResponse)
@@ -193,7 +247,7 @@ def features(req: Request):
 def safety(req: Request):
     if (r := marketing("/safety")): return r
     pts = ["Block, restrict, mute and report anyone, from any profile, post or chat.", "Teen accounts get private defaults and never see personalised ads.",
-           "No ads in Hush, calls or the Vault, ever.", "Location is optional, approximate by default, and Orbit Map sharing always ends by itself.",
+           "Never any ads inside your chats, calls or the Vault.", "Location is optional, approximate by default, and Orbit Map sharing always ends by itself.",
            "Grievance officer and Speak Up help desk with tracked response times (IT Rules 2021).", "Two-step sign-in, device sessions you can sign out remotely, and login alerts."]
     body = "<h1>Safety and privacy</h1><div class='grid'>" + "".join(f"<article class='card'><p>{E(p)}</p></article>" for p in pts) + "</div>"
     return page(req, "Safety and privacy on VibeLoop", "How VibeLoop keeps you safe: blocking, teen protections, no ads in private chats, optional approximate location.", body, "/safety")
@@ -305,7 +359,7 @@ def profile(handle: str, req: Request, db: Session = Depends(get_db)):
                           "interactionStatistic": {"@type": "InteractionCounter", "interactionType": "https://schema.org/FollowAction", "userInteractionCount": followers},
                           **({"image": u.avatar_social} if u.avatar_social else {})}}]
     body = f"""<section class="card" style="display:flex;gap:16px;align-items:center">{_avatar(c, u)}<div><h1 style="margin:0">{E(u.name)}{' ✓' if u.verified else ''}</h1>
-<p class="muted" style="margin:0">{E(u.handle)} · {followers:,} followers</p><p>{E((u.bio or '')[:300])}</p></div></section><h2>Drops</h2><div class="grid">{grid or '<p>No public Drops yet.</p>'}</div>"""
+<p class="muted" style="margin:0">{E(u.handle)}{f" · {followers:,} followers" if site(req)["show"]["counts"] else ""}</p><p>{E((u.bio or '')[:300])}</p></div></section>{f'<h2>Drops</h2><div class="grid">{grid or "<p>No public Drops yet.</p>"}</div>' if site(req)["sections"]["posts"] else ""}"""
     return page(req, f"{u.name} ({u.handle}) · VibeLoop", (u.bio or f"{u.name} on VibeLoop")[:200], body, f"/@{h}", index=idx, ld=ld, og_image=u.avatar_social)
 
 
@@ -321,13 +375,43 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
     media = (f'<img src="{E(p.media_url)}" alt="{E((p.text or "Drop by " + u.name)[:100])}" width="720" height="720">' if p.media_url and p.media_kind != "video"
              else f'<video src="{E(p.media_url)}" controls preload="none" style="width:100%;border-radius:14px"></video>' if p.media_url else "")
     ld = [{"@context": "https://schema.org", "@type": "SocialMediaPosting", "headline": (p.text or "Drop")[:110], "articleBody": p.text or "", "datePublished": when.isoformat(),
-           "author": {"@type": "Person", "name": u.name, "alternateName": u.handle, "url": f"{c['base']}/@{u.handle.lstrip('@')}"},
+           "author": {"@type": "Person", "name": u.name, "alternateName": u.handle, **({"url": f"{c['base']}/@{u.handle.lstrip('@')}"} if site(req)["sections"]["profiles"] else {})},
            "interactionStatistic": [{"@type": "InteractionCounter", "interactionType": "https://schema.org/LikeAction", "userInteractionCount": reacts},
                                     {"@type": "InteractionCounter", "interactionType": "https://schema.org/CommentAction", "userInteractionCount": comments}],
            **({"image": p.media_url} if p.media_url and p.media_kind != "video" else {}), **({"keywords": ", ".join(p.tags)} if p.tags else {})}]
-    tags = " ".join(f"#{E(t)}" for t in (p.tags or []))
-    body = f"""<article class="card post"><p><a href="{E(c['base'])}/@{E(u.handle.lstrip('@'))}"><b>{E(u.name)}</b></a> <span class="muted">{E(u.handle)} · {when.strftime('%d %b %Y')}</span></p>
-{media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{reacts} reactions · {comments} comments · Open in the VibeLoop app to react and comment.</p></article>"""
+    st = site(req); sh = st["show"]; on = st["sections"]; b = E(c["base"]); h = E(u.handle.lstrip("@"))
+    url = f"{c['base']}/p/{p.id}"
+    if p.media_url and p.media_kind == "video" and not sh["video"]:
+        media = '<p class="muted">This video plays in the VibeLoop app.</p>'
+    # Native player: play/pause, seek, volume + mute, full screen, speed and picture-in-picture (browser menu). Never autoplays.
+    media = media.replace('<video src=', '<video class="player" playsinline controls preload="metadata" src=').replace(' controls preload="none" style="width:100%;border-radius:14px"', "")
+    who = f'<a href="{b}/@{h}">' if on["profiles"] else "<span>"
+    whoend = "</a>" if on["profiles"] else "</span>"
+    tags = "".join((f'<a href="{b}/search?q={E(t)}">#{E(t)}</a>' if on["search"] else f"<span>#{E(t)}</span>") for t in (p.tags or []))
+    stats = f'<div class="stats"><span>{reacts:,} reactions</span><span>{comments:,} comments</span></div>' if sh["counts"] else ""
+    share = ""
+    if sh["share"]:
+        from urllib.parse import quote
+        msg = quote(f"{(p.text or 'A Drop')[:80]} · {u.name} on VibeLoop {url}")
+        share = (f'<div class="acts"><a class="btn pri" href="https://wa.me/?text={msg}" rel="noopener" target="_blank">Share on WhatsApp</a>'
+                 f'<a class="btn" href="mailto:?subject={quote("A Drop on VibeLoop")}&amp;body={msg}">Email</a></div>'
+                 f'<label class="muted" for="lnk">Link to this Drop</label><input id="lnk" class="copy" readonly value="{E(url)}">')
+    report = (f'<p class="muted small">See something wrong? Report it in the app (⋯ → Report) or <a href="mailto:support@dendo.store?subject='
+              f'{E("Report Drop " + p.id)}">email support</a> with this link.</p>') if sh["report"] else ""
+    app = ""
+    if sh["appPrompt"]:
+        app = (f'<p class="muted">Want to react or comment? <a href="{E(c["play"])}" rel="noopener">Get VibeLoop on Google Play</a>. You can keep watching here without it.</p>'
+               if c["play"] else '<p class="muted">React and comment in the VibeLoop app. You can keep watching here without it.</p>')
+    rel = ""
+    if sh["related"]:
+        more = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.id != p.id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
+                          .order_by(M.Post.at.desc()).limit(6)).all()
+        if more:
+            rel = f'<section class="rel" aria-label="More from {E(u.name)}"><h2>More from {E(u.name)}</h2><div class="grid">' + "".join(
+                f'<a class="card post" href="{b}/p/{E(x.id)}">' + (f'<img src="{E(x.media_url)}" alt="" loading="lazy" width="320" height="320">' if x.media_url and x.media_kind != "video" else
+                                                                     '<p class="muted">▶ Video</p>' if x.media_url else "") + f'<p>{E((x.text or "Drop")[:120])}</p></a>' for x in more) + "</div></section>"
+    body = f"""<article class="card post drop"><div class="by">{_avatar(c, u)}<div>{who}<b>{E(u.name)}</b>{whoend}<br><span class="muted">{E(u.handle)} · <time datetime="{when.isoformat()}">{when.strftime('%d %b %Y')}</time></span></div></div>
+{media}<h1 class="cap">{E(p.text or ('A Drop by ' + u.name))}</h1><p class="tags">{tags}</p>{stats}{share}{app}{report}</article>{rel}"""
     return page(req, f"{(p.text or 'Drop')[:60]} · {u.name} on VibeLoop", (p.text or f"A Drop by {u.name}")[:200], body, f"/p/{p.id}", index=indexable_user(u), ld=ld,
                 og_image=p.media_url if p.media_url and p.media_kind != "video" else None)
 
@@ -355,8 +439,14 @@ def search(req: Request, q: str = Query("", max_length=60), db: Session = Depend
     return page(req, f"Search VibeLoop{(' for ' + q) if q else ''}", "Search public VibeLoop creators and Drops.", body, "/search", index=False)
 
 
-def not_found(req: Request):
-    return page(req, "Not found · VibeLoop", "This page isn't available.", "<h1>This page isn't available</h1><p>It may be private, removed, or never existed.</p>", "/404", index=False, status=404)
+def not_found(req: Request, why: str = "It may be private, removed, or never existed."):
+    return page(req, "Not found · VibeLoop", "This page isn't available.", f"<section class='card empty'><h1>This page isn't available</h1><p>{E(why)}</p></section>", "/404", index=False, status=404)
+
+
+def offline(req: Request, s: dict):
+    """Whole website switched off by an admin: one notice, nothing else (no nav, search, member content or links)."""
+    return page(req, "VibeLoop", s["message"], f"<section class='card empty' role='status'><h1>We'll be back soon</h1><p>{E(s['message'])}</p></section>",
+                "/", index=False, status=503)
 
 
 # ---------------------------------------------------------------- machine files
@@ -374,15 +464,17 @@ def robots(req: Request):
 
 @router.get("/sitemap.xml")
 def sitemap(req: Request, db: Session = Depends(get_db)):
-    c = cfg(req); urls = [(c["base"] + p, None, "weekly") for p in ("/", "/glow", "/hush", "/features", "/safety", "/about", "/help", "/blog", "/delete-account")]
+    c = cfg(req); on = site(req)["sections"]   # switched-off sections are left out
+    urls = [(c["base"] + p, None, "weekly") for p in ("/", "/glow", "/hush", "/features", "/safety", "/about", "/help", "/blog", "/delete-account") if on.get(section_of(p) or "", True)]
     if c["index"]:
         for p in _pages(db, ("faq", "guide", "blog", "news", "page")):
             base = "blog" if p.kind in ("blog", "news") else "legal" if p.kind == "page" else "help"
-            urls.append((f"{c['base']}/{base}/{p.slug}", p.updated_at, "monthly"))
+            if on[base]: urls.append((f"{c['base']}/{base}/{p.slug}", p.updated_at, "monthly"))
         users = [u for u in db.scalars(select(M.User).where(M.User.suspended == False).limit(20000)) if indexable_user(u)]  # noqa: E712
+        if not on["profiles"]: users = []
         for u in users[:5000]: urls.append((f"{c['base']}/@{u.handle.lstrip('@')}", None, "daily"))
         ids = [u.id for u in users] or [""]
-        for p in db.scalars(select(M.Post).where(M.Post.author_id.in_(ids), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
+        for p in [] if not on["posts"] else db.scalars(select(M.Post).where(M.Post.author_id.in_(ids), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
                             .order_by(M.Post.at.desc()).limit(20000)):
             urls.append((f"{c['base']}/p/{p.id}", p.at, "monthly"))
     iso = lambda ms: datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y-%m-%d")
