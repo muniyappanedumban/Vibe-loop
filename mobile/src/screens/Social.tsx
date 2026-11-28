@@ -91,7 +91,7 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
   const notInterested = (reason: 'post' | 'author') => apiCall<any>('POST', `/posts/${p.id}/not-interested`, { reason }).then(r => { setGone({ reason: r.reason ?? reason, target: r.target ?? (reason === 'post' ? p.id : p.by) }); setMenu(false); }).catch(() => setMenu(false));
   const showWhy = () => apiCall<any>('GET', `/posts/${p.id}/why`).then(r => setWhy({ reasons: (r.reasons ?? []).map((x: any) => (typeof x === 'string' ? x : x.text ?? x.label ?? String(x))), details: r.details, feedDial: r.feedDial, boost: r.boost })).catch(() => setWhy({ reasons: ['Ranking details aren\'t available right now.'] }));
   if (gone) return (
-    <Card style={{ marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+    <GoneFade reason={String(gone.reason)}><Card style={{ marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Icon name="eye" size={18} color={C.inkSoft} />
       <Text style={[T.small, { flex: 1 }]}>{(gone.reason as string) === 'archived' ? 'Archived — only you can see it now (Me → Archive).' : gone.reason === 'author' ? `You'll see less from ${c.name}.` : 'Got it — you\'ll see fewer posts like this.'}</Text>
       <Pressable onPress={() => ((gone.reason as string) === 'archived' ? apiCall('POST', `/posts/${p.id}/unarchive`) : apiCall('DELETE', `/me/not-interested/${gone.reason}/${encodeURIComponent(gone.target)}`)).then(() => setGone(null)).catch(() => setGone(null))} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>Undo</Text></Pressable>
@@ -157,7 +157,7 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
       <ProductTags postId={p.id} count={((p as any).canvas?.products ?? []).length} navigation={navigation} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 9 : 14, paddingHorizontal: tight ? 12 : 14, paddingTop: 12 }}>
         <Pressable onPress={() => setPick(!pick)} onLongPress={() => setPick(true)} accessibilityLabel="React" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          {mine ? <VibeMoji id={mine.startsWith('m') ? Number(mine.slice(1)) : REACTIONS.find(r => r.key === mine)!.id} size={26} /> : <Icon name="heart" size={24} />}
+          <ReactPop liked={!!mine}>{mine ? <VibeMoji id={mine.startsWith('m') ? Number(mine.slice(1)) : REACTIONS.find(r => r.key === mine)!.id} size={26} /> : <Icon name="heart" size={24} />}</ReactPop>
           <Text style={{ fontWeight: '700' }}>{st.privacy.hideLikes && p.by === 'me' ? '' : compact(total)}</Text>
         </Pressable>
         <Pressable onPress={() => online() ? navigation.navigate('Comments', { id: p.id }) : undefined} accessibilityLabel="Comments" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="comment" size={23} /><Text style={{ fontWeight: '700' }}>{p.comments.length}</Text></Pressable>
@@ -204,7 +204,7 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
         <TextInput value={cm} onChangeText={setCm} placeholder="Add a comment…" placeholderTextColor="#A6A2BC" style={s.cIn} />
         <Pressable onPress={() => { if (cm.trim()) { st.comment(p.id, cm.trim()); setCm(''); } }} accessibilityLabel="Post comment"><Text style={{ color: C.violet, fontWeight: '700' }}>Post</Text></Pressable>
       </View>
-    </Card>
+    </Card></GoneFade>
   );
 }
 
@@ -497,4 +497,15 @@ function PollBar({ pct }: { pct: number }) {
   const on = useMotion('glow.poll_vote'); const v = React.useRef(new Animated.Value(on ? 0 : pct)).current;
   React.useEffect(() => { if (!on) { v.setValue(pct); return; } Animated.timing(v, { toValue: pct, duration: 500, useNativeDriver: false }).start(); }, [pct, on]);
   return <Animated.View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: v.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }), backgroundColor: C.violetSoft }} />;
+}
+/** glow.like / glow.unlike: the reaction icon springs on like and on unlike (separate switches). */
+function ReactPop({ liked, children }: { liked: boolean; children: React.ReactNode }) {
+  const onLike = useMotion('glow.like'), onUnlike = useMotion('glow.unlike'); const first = React.useRef(true);
+  const animate = liked ? onLike : onUnlike; React.useEffect(() => { first.current = false; }, []);
+  return animate && !first.current ? <PopIn key={liked ? 'l' : 'u'}>{children}</PopIn> : <>{children}</>;
+}
+/** glow.hide_post / glow.not_interested: the "you'll see less" note eases in where the card was. */
+function GoneFade({ reason, children }: { reason: string; children: React.ReactNode }) {
+  const on = useMotion(reason === 'archived' ? 'glow.hide_post' : 'glow.not_interested');
+  return on ? <FadeInUp distance={8}>{children}</FadeInUp> : <>{children}</>;
 }

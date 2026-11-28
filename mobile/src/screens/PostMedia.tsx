@@ -3,7 +3,8 @@ import { StatusPanel } from '../components/SystemStates';
 import { DropExpiry, FromYourLoop } from '../components/LoopRelease';
 import React, { useCallback, useEffect, useState } from 'react';
 import { withParams } from '../components/RouteGuard';
-import { SkeletonCard } from '../lib/motion';
+import { SkeletonCard, useMotion } from '../lib/motion';
+import { Animated } from 'react-native';
 import { Image } from 'react-native';
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator, NativeSyntheticEvent, NativeScrollEvent, useWindowDimensions } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -39,7 +40,7 @@ export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos 
       </ScrollView>
       {items.length > 1 ? (<>
         <View style={st.count}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{idx + 1}/{items.length}</Text></View>
-        <View style={st.dots} pointerEvents="none">{items.map((_, i) => <View key={i} style={[st.dot, i === idx && { backgroundColor: '#fff', width: 16 }]} />)}</View>
+        <View style={st.dots} pointerEvents="none">{items.map((_, i) => <Dot key={i} on={i === idx} />)}</View>
       </>) : null}
     </View>
   );
@@ -204,3 +205,10 @@ const st = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.5)' },
   count: { position: 'absolute', top: 12, right: 12, backgroundColor: 'rgba(18,15,36,.55)', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
 });
+
+/** glow.carousel_dots: the active dot stretches (6 → 16) instead of jumping. */
+function Dot({ on }: { on: boolean }) {
+  const m = useMotion('glow.carousel_dots'); const w = React.useRef(new Animated.Value(on ? 16 : 6)).current;
+  React.useEffect(() => { if (!m) { w.setValue(on ? 16 : 6); return; } Animated.timing(w, { toValue: on ? 16 : 6, duration: 180, useNativeDriver: false }).start(); }, [on, m]);
+  return <Animated.View style={[st.dot, { width: w }, on && { backgroundColor: '#fff' }]} />;
+}
