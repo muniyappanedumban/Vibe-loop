@@ -1,6 +1,6 @@
 // Hush · Back up chats (EM-12-060): a passphrase-locked file saved where YOU choose (phone storage, Files, your own cloud
 // drive). VibeLoop never receives the file or the passphrase. Open a backup here to read it on any phone.
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, Platform } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File } from 'expo-file-system';
@@ -9,10 +9,24 @@ import { CC } from '../theme';
 import { useChat } from '../useChat';
 import { useFeature } from '../../lib/config';
 import { collect, lock, unlock, Backup } from '../backup';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+// CAT10K M044.A02/A03/A09: last backup (when, how many chats, where you said you saved it) and an optional monthly
+// reminder — all on this phone. We can't see the file, so "status" is what this phone did, not a check of the file.
+const LAST = 'vl.chatBackup.last'; const REMIND = 'vl.chatBackup.remindDays';
+type Last = { at: number; chats: number };
+export async function backupDue(): Promise<boolean> {
+  const [l, d] = await Promise.all([AsyncStorage.getItem(LAST), AsyncStorage.getItem(REMIND)]);
+  const days = Number(d || 0); if (!days) return false;
+  const at = l ? (JSON.parse(l) as Last).at : 0; return Date.now() - at > days * 86400_000;
+}
 
 export function ChatBackup({ navigation }: any) {
   const on = useFeature('chatBackup'); const convs = useChat(s => s.convs); const { toast, show } = useCToast();
   const [p1, setP1] = useState(''); const [p2, setP2] = useState(''); const [busy, setBusy] = useState<string | null>(null);
+  const [last, setLast] = useState<Last | null>(null); const [remind, setRemind] = useState(0);
+  useEffect(() => { AsyncStorage.getItem(LAST).then(v => v && setLast(JSON.parse(v))).catch(() => {}); AsyncStorage.getItem(REMIND).then(v => setRemind(Number(v || 0))).catch(() => {}); }, []);
+  const setReminder = (d: number) => { setRemind(d); AsyncStorage.setItem(REMIND, String(d)).catch(() => {}); };
   const [openPass, setOpenPass] = useState(''); const [opened, setOpened] = useState<Backup | null>(null); const [view, setView] = useState<string | null>(null);
   if (!on) return <CScreen><CHeader title="Back up chats" /><CNotReady what="Chat backup is switched off" why="VibeLoop hasn't turned this on yet." /></CScreen>;
 
@@ -27,6 +41,7 @@ export function ChatBackup({ navigation }: any) {
       setBusy('Choose where to save it…');
       const dir = await Directory.pickDirectoryAsync();
       const f = dir.createFile(`hush-backup-${new Date().toISOString().slice(0, 10)}.vlbackup`, 'application/octet-stream'); f.write(text);
+      const l = { at: Date.now(), chats: data.convs.length }; setLast(l); AsyncStorage.setItem(LAST, JSON.stringify(l)).catch(() => {});
       setP1(''); setP2(''); show(`Saved ${data.convs.length} chats. Keep your passphrase safe — we can't recover it.`);
     } catch (e: any) { if (!/cancel/i.test(e?.message ?? '')) show(e?.message ?? 'Backup failed', true); } finally { setBusy(null); }
   };
@@ -41,6 +56,12 @@ export function ChatBackup({ navigation }: any) {
     <CScreen>
       <CHeader title="Back up chats" sub="A locked file you keep — not stored by VibeLoop" />
       {!opened ? <>
+        <CCard style={{ marginBottom: 12 }}>
+          <Text style={{ color: CC.ink, fontWeight: '700' }}>{last ? `Last backup ${new Date(last.at).toLocaleDateString()} · ${last.chats} chats` : 'No backup made on this phone yet'}</Text>
+          <Text style={{ color: CC.inkSoft, fontSize: 12 }}>Saved where you chose — VibeLoop can't see or check the file.</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{[[0, 'No reminder'], [7, 'Remind weekly'], [30, 'Remind monthly']].map(([d, l]) =>
+            <CBtn key={d} small kind={remind === d ? 'aqua' : 'ghost'} title={String(l)} onPress={() => setReminder(Number(d))} />)}</View>
+        </CCard>
         <CCard style={{ marginBottom: 12 }}>
           <Text style={{ color: CC.ink, fontWeight: '700', marginBottom: 6 }}>Make a backup</Text>
           <Text style={{ color: CC.inkSoft, marginBottom: 8 }}>Includes the text of your chats as this phone shows them, with who sent what and when. Photos, videos and voice notes are listed by name only. View-once messages and Zaps are never included.</Text>
@@ -69,4 +90,12 @@ export function ChatBackup({ navigation }: any) {
       {toast}
     </CScreen>
   );
+}
+
+/** Chat list nudge when the reminder you set is due. Tap opens the backup screen; nothing is sent anywhere. */
+export function BackupNudge({ navigation }: { navigation: any }) {
+  const on = useFeature('chatBackup'); const [due, setDue] = useState(false);
+  useEffect(() => { if (on) backupDue().then(setDue).catch(() => {}); }, [on]);
+  if (!on || !due) return null;
+  return <CCard style={{ marginBottom: 8 }} onPress={() => navigation.navigate('ChatBackup')}><Text style={{ color: CC.ink, fontWeight: '700' }}>Time to back up your chats</Text><Text style={{ color: CC.inkSoft }}>You asked for a reminder. Tap to make a new backup.</Text></CCard>;
 }
