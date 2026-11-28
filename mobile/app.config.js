@@ -31,7 +31,7 @@ module.exports = ({ config }) => ({
     infoPlist: { ...(config.ios.infoPlist || {}), ...(IS_STAGING ? { CFBundleDisplayName: 'VibeLoop β' } : {}) },
     ...(IOS_GOOGLE ? { googleServicesFile: IOS_GOOGLE } : {}),
   },
-  plugins: [...plugins(config), './plugins/withReleaseSigning'],
+  plugins: [...plugins(config), './plugins/withReleaseSigning', './plugins/withAndroidTV'],
   // Web build served under a sub-path (staging: https://admin-staging…/app/) — set EXPO_BASE_URL=/app for that export only.
   ...(process.env.EXPO_BASE_URL ? { experiments: { ...(config.experiments || {}), baseUrl: process.env.EXPO_BASE_URL } } : {}),
 });
