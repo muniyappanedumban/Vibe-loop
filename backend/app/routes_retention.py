@@ -29,6 +29,7 @@ MODULE_KEYS = {  # key → (label, module, a route that exists once the module i
     "meetingRecordsDays": ("Meeting records", "Meetings (#396)", "GET /admin/hiring/jobs"),
 }
 LIMITS = (0, 3650)
+ENFORCED = {"tempGroupsDays"}  # keys a purge actually uses in execute() (temp_group_purge, #302)
 
 
 def days(db: Session, key: str) -> int:
@@ -57,7 +58,7 @@ def staff_export(uid: str, a: M.User = Depends(PRIV), db: Session = Depends(get_
 
 @router.get("/admin/retention/policy")
 def get_policy(a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
-    return {**policy(db), "modules": {k: {"label": l, "module": mod, "live": _live(route)} for k, (l, mod, route) in MODULE_KEYS.items()}}
+    return {**policy(db), "modules": {k: {"label": l, "module": mod, "live": _live(route), "enforced": k in ENFORCED} for k, (l, mod, route) in MODULE_KEYS.items()}}
 
 @router.put("/admin/retention/policy")
 def put_policy(b: dict, a: M.User = Depends(PRIV), db: Session = Depends(get_db)):

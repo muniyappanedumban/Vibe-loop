@@ -24,3 +24,7 @@ def test_purge_after_window(client, riya, admin):
     assert _msgs(old) == 0 and _msgs(fresh) > 0
     db = SessionLocal(); assert db.get(M.Conv, old).state["_g"]["purgedAt"]; db.close()
     assert client.post("/admin/retention/run?dryRun=false", headers=admin).json()["deleted"]["tempGroups"] == 0   # idempotent
+
+def test_policy_says_enforced(client, admin):
+    m = client.get("/admin/retention/policy", headers=admin).json()["modules"]
+    assert m["tempGroupsDays"]["enforced"] is True and m["leadFormsDays"]["enforced"] is False
