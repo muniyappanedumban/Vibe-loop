@@ -26,6 +26,9 @@ Object.assign(ADDON_SCREENS, { DeviceCode, DeviceApprovals });
 import { FeedPrefs } from '../FeedPrefs';
 Object.assign(ADDON_SCREENS, { FeedPrefs });
 
+// Store: files you bought (#259)
+import { Purchases } from '../Money2';
+Object.assign(ADDON_SCREENS, { Purchases });
 // Hush group info (HGV2-08)
 import { GroupInfo } from '../../chat/screens/GroupInfo';
 Object.assign(ADDON_SCREENS, { GroupInfo });
@@ -45,3 +48,6 @@ ADDON_ENTRIES.push({ route: 'ProHome', title: 'Vibe Work', sub: 'Professional pr
 import { LocalBuzz, OrgUpdates } from '../BusinessBuzz';
 Object.assign(ADDON_SCREENS, { LocalBuzz, OrgUpdates });
 ADDON_ENTRIES.push({ route: 'LocalBuzz', title: 'Local business', sub: 'News, offers and events from verified businesses near you', icon: 'shop', module: 'glow', flag: 'glow.businessBuzz' });
+// Gatecode QR join (HGV2-10)
+import { QrJoin } from '../../chat/screens/QrJoin';
+Object.assign(ADDON_SCREENS, { QrJoin });

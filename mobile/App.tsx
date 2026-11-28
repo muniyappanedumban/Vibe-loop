@@ -46,6 +46,7 @@ import { SecurityCenter, TwoFactor, Devices, AccountActivity } from './src/scree
 import { DeleteAccount, MyData, AccountStanding } from './src/screens/Privacy';
 import { GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival } from './src/screens/Addons';
 import { ADDON_SCREENS } from './src/screens/extras/index';
+import { StepUpHost } from './src/components/StepUpHost';
 import { Home, Motion, Sparks, NewPost } from './src/screens/Social';
 import { Search } from './src/screens/Connect';
 import { PostDetail, Scheduled, EditPost } from './src/screens/PostMedia';
@@ -153,7 +154,11 @@ export default function App() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const wait = (p: any) => (p.hasHydrated() ? Promise.resolve() : new Promise<void>(r => p.onFinishHydration(() => r())));
-    Promise.all([wait(useStore.persist), wait(useSession.persist), wait(useConfig.persist), loadToken()]).then(() => { setReady(true); refresh(); loadConfig(); });
+    Promise.all([wait(useStore.persist), wait(useSession.persist), wait(useConfig.persist), loadToken()]).then(() => {
+      const space = qs()?.get('space');   // HGV2-30: /app/?space=hush|glow opens the web app in that side (website "Log in to Hush/Glow")
+      if (space === 'hush' || space === 'glow') useSession.getState().setModule(space === 'hush' ? 'chat' : 'social');
+      setReady(true); refresh(); loadConfig();
+    });
     startUsageReporter();  // wellbeing minutes (admin switch: features.wellbeing)
     const sub = AppState.addEventListener('change', s => { if (s === 'active') { loadConfig(); refresh(); } });
     const pulse = setInterval(() => { if (online()) chat.pulse().catch(() => {}); }, 15000);
@@ -189,6 +194,7 @@ export default function App() {
       <AnnouncementHost />
       <InAppHost />
       <PromoInterstitial />
+      <StepUpHost />
       <GateOverlay />
     </SafeAreaProvider>
   );
