@@ -167,7 +167,7 @@ def test_admin_plans_and_countries(client, admin, riya):
 
 def test_genz_names_in_config(client):
     c = client.get("/app-config").json()
-    assert [i["label"] for i in c["nav"]["social"]] == ["Hub", "Roam", "Make", "Flicks", "Me"]
+    assert [i["label"] for i in c["nav"]["social"]] == ["Hub", "Drift", "Make", "Flicks", "Me"]
     assert [i["key"] for i in c["nav"]["chat"]] == ["Chats", "Friends", "Vibes", "Towns", "ChatMe"]
     s = c["languages"]["strings"]; assert s["module.social"] == "Glow" and s["module.chat"] == "Hush" and s["name.store"] == "Kiosk"
     assert client.get("/app-config?lang=hi").json()["languages"]["strings"]["module.social"] == "ग्लो"

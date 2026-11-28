@@ -1,5 +1,5 @@
 import { useLiveSync } from '../lib/sync';
-// Roam — discovery grid (Explore): search, trending tags, a 3-column grid of Drops & Flicks, Hoods to join.
+// Drift — discovery grid (Explore): search, trending tags, a 3-column grid of Drops & Flicks, Hoods to join.
 import React, { useEffect, useMemo, useState } from 'react';
 import { call, online } from '../lib/api';
 import { stateName } from '../lib/india';
@@ -28,7 +28,7 @@ export function Explore({ navigation }: any) {
   const grid = so.posts.filter(p => !so.blocked.includes(p.by) && p.kind !== 'thought' && (!tag || (p.tags ?? []).includes(tag) || '#' + p.interest.toLowerCase() === tag));
   return (
     <Screen>
-      <Text style={[T.h1, { marginBottom: S.md }]}>{tr('nav.Explore', 'Roam')}</Text>
+      <Text style={[T.h1, { marginBottom: S.md }]}>{tr('nav.Explore', 'Drift')}</Text>
       <Pressable onPress={() => navigation.navigate('Search')} style={s.search} accessibilityRole="search"><Icon name="search" size={18} color={C.inkSoft} /><Text style={{ color: C.inkSoft, fontWeight: '600' }}>Seek people, Drops, #tags, Hoods…</Text></Pressable>
       {hot.length ? <Text style={[T.tiny, { marginBottom: 6 }]}>{reg?.state ? `TRENDING IN ${(stateName(reg.state) ?? reg.state).toUpperCase()}` : 'TRENDING NEAR YOU'}</Text> : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: S.md }}>

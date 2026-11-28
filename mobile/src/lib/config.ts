@@ -28,7 +28,7 @@ export type LimitKey = 'maxAccounts' | 'maxGroupSize' | 'statusHours' | 'editWin
 const nav = (keys: [string, string, string][]) => keys.map(([key, label, icon], i) => ({ key, label, icon, enabled: true, order: i + 1 }));
 export const DEFAULT_CONFIG: AppConfig = {
   version: 0, resolvedFor: { country: 'IN', zone: 'IN', slab: 'starter', lang: 'en' }, modules: { social: true, chat: true },
-  nav: { social: nav([['Home', 'Hub', 'home'], ['Explore', 'Roam', 'compass'], ['Create', 'Make', 'plus'], ['Motion', 'Flicks', 'motion'], ['Profile', 'Me', 'user']]),
+  nav: { social: nav([['Home', 'Hub', 'home'], ['Explore', 'Drift', 'compass'], ['Create', 'Make', 'plus'], ['Motion', 'Flicks', 'motion'], ['Profile', 'Me', 'user']]),
          chat: nav([['Chats', 'Hush', 'chats'], ['Friends', 'Squad', 'friends'], ['Vibes', 'Moods', 'vibes'], ['Towns', 'Hoods', 'towns'], ['ChatMe', 'Me', 'me']]) },
   screens: {}, features: {}, limits: { maxAccounts: 5, statusHours: 24, editWindowMin: 15, undoWindowMin: 60 }, fees: { platformFee: 0.08 },
   languages: { default: 'en', available: ['en'], strings: {} }, banner: null,

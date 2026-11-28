@@ -7,7 +7,7 @@ from . import models as M
 
 # Our own Gen-Z names (server-driven). Screen keys never change — only labels/strings.
 EN_STRINGS = {"module.social": "Glow", "module.chat": "Hush", "module.Social": "Glow", "module.Chat": "Hush",
-              "nav.Home": "Hub", "nav.Explore": "Roam", "nav.Create": "Make", "nav.Motion": "Flicks", "nav.Profile": "Me",
+              "nav.Home": "Hub", "nav.Explore": "Drift", "nav.Create": "Make", "nav.Motion": "Flicks", "nav.Profile": "Me",
               "nav.Chats": "Hush", "nav.Friends": "Squad", "nav.Vibes": "Moods", "nav.Towns": "Hoods", "nav.ChatMe": "Me",
               "name.story": "Blinks", "name.post": "Drops", "name.store": "Kiosk", "name.subscription": "Backstage Pass", "name.tip": "Props",
               "name.payout": "Cashout", "name.ads": "Boosts"}
@@ -50,7 +50,7 @@ BASE_MENUS["back"] = {"home": "confirm", "hush": "glow"}  # EM-05-016: ask befor
 BASE = {
     "menus": BASE_MENUS,
     "modules": {"social": True, "chat": True},
-    "nav": {"social": NAV([("Home", "Hub", "home"), ("Explore", "Roam", "compass"), ("Create", "Make", "plus"), ("Motion", "Flicks", "play"), ("Profile", "Me", "user")]),
+    "nav": {"social": NAV([("Home", "Hub", "home"), ("Explore", "Drift", "compass"), ("Create", "Make", "plus"), ("Motion", "Flicks", "play"), ("Profile", "Me", "user")]),
             "chat": NAV([("Chats", "Hush", "message"), ("Friends", "Squad", "users"), ("Vibes", "Moods", "sparkle"), ("Towns", "Hoods", "town"), ("ChatMe", "Me", "user")])},
     "screens": {k: True for k in ["Live", "Payout", "Copilot", "Earnings", "ReleaseGate", "LoopDetail", "Towns", "Vibes", "ChatThread", "Friends", "Security", "Settings",
                                     "CreatorHub", "CreateHub", "Vault", "Loops", "NewLoop", "FanReact", "Archive", "Editor", "Audio", "Library", "Memory", "Features", "Learn", "IconKit"]} | {k: False for k in DEMO_ONLY_SCREENS},
