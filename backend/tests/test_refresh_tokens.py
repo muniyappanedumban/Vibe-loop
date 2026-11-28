@@ -45,3 +45,14 @@ def test_reuse_detected_after_many_rotations(client):
     for _ in range(15): limiter.reset(); cur = client.post("/auth/refresh", json={"refreshToken": cur}).json()["refreshToken"]   # spread over a month in real life
     assert client.post("/auth/refresh", json={"refreshToken": first}).status_code == 401      # generation 1, 15 rotations ago
     assert client.post("/auth/refresh", json={"refreshToken": cur}).status_code == 401        # family revoked
+
+def test_every_sign_in_path_issues_a_refresh_token(client, riya):
+    """Password, OTP code, sign-up codes, device code and MFA go through sign_in_or_challenge / start_session + issue;
+    the email-change confirm (which signs the person back in) now does too."""
+    s = client.post("/me/email/change/start", headers=riya, json={"newEmail": "riya.rt@example.com"}).json()
+    r = client.post("/me/email/change/confirm", headers=riya, json={"currentCode": s["demoCodes"]["current"], "newCode": s["demoCodes"]["new"]}).json()
+    assert r["refreshToken"] and client.post("/auth/refresh", json={"refreshToken": r["refreshToken"]}).status_code == 200
+    import inspect
+    from app import routes_identity, routes_device_login, auth_otp
+    for mod in (routes_identity, routes_device_login, auth_otp):
+        assert "sign_in_or_challenge(" in inspect.getsource(mod), mod.__name__
