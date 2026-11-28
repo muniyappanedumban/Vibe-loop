@@ -1,3 +1,4 @@
+import { Fx, useMotion } from '../lib/motion';
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { Screen, Header, Card, Bar, Btn, Tag } from '../components/UI';
@@ -32,12 +33,16 @@ export function OutboxScreen() {
 export function OutboxBanner({ onPress }: { onPress: () => void }) {
   const items = useOutbox(s => s.items); const online = useOutbox(s => s.online); const me = useSession(s => s.activeId);
   const n = items.filter(i => i.account === me).length;
+  const moOff = useMotion('both.offline_banner'); const moBack = useMotion('both.back_online');
+  const was = React.useRef(online); const [back, setBack] = React.useState(false);
+  React.useEffect(() => { if (online && !was.current) { setBack(true); const t = setTimeout(() => setBack(false), 1800); was.current = online; return () => clearTimeout(t); } was.current = online; }, [online]);
+  if (back && !n) return <Fx on={moBack} kind="pop" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: '#E7F8EE', marginBottom: 12 }}><Icon name="check" size={18} color={C.mint} /><Text style={{ fontWeight: '700', color: C.ink }}>Back online</Text></Fx>;
   if (!n && online) return null;
   return (
-    <Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: online ? C.violetSoft : '#FFF1E6', marginBottom: 12 }} accessibilityRole="button">
+    <Fx on={moOff} kind="drop" trigger={online}><Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: online ? C.violetSoft : '#FFF1E6', marginBottom: 12 }} accessibilityRole="button">
       <Icon name={online ? 'send' : 'globe'} size={18} color={online ? C.violet : C.tangerine} />
       <Text style={{ flex: 1, fontWeight: '700', color: C.ink }}>{online ? `${n} item${n === 1 ? '' : 's'} sending…` : `Offline${n ? ` · ${n} waiting to send` : ' · you can still read, write and queue posts'}`}</Text>
       <Icon name="chevron" size={16} color={C.inkSoft} />
-    </Pressable>
+    </Pressable></Fx>
   );
 }

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useBackNav } from './src/lib/backNav';
-import { reduceMotion } from './src/lib/motion';
+import { reduceMotion, Fx, useMotion } from './src/lib/motion';
 import { Platform, View, AppState, Text, Pressable } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { isDark } from './src/theme/appearance';
@@ -107,6 +107,7 @@ const STACK: Record<string, React.ComponentType<any>> = {
 };
 function GateOverlay() {
   const net = useGate(); const acc = useCfgGate(s => s.cfg.access);
+  const moMaint = useMotion('both.maintenance_screen'); const moUpd = useMotion('both.update_required');
   // Suspended: send them to Account standing (appeal + sign out) instead of a dead end
   useEffect(() => { if (net.kind === 'suspended' && navRef.isReady() && navRef.getCurrentRoute()?.name !== 'AccountStanding') navRef.reset({ index: 0, routes: [{ name: 'AccountStanding' }] }); }, [net.kind]);
   if (net.kind === 'suspended') return null;
@@ -115,6 +116,7 @@ function GateOverlay() {
   if (!g.kind) return null;
   return (
     <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#120F24', alignItems: 'center', justifyContent: 'center', padding: 30 }}>
+      {g.kind === 'maintenance' || g.kind === 'update' ? <Fx on={g.kind === 'update' ? moUpd : moMaint} kind={g.kind === 'update' ? 'nudge' : 'sway'} style={{ marginBottom: 16 }}><Text style={{ fontSize: 44 }} accessibilityElementsHidden importantForAccessibility="no">{g.kind === 'update' ? '⬆️' : '🛠️'}</Text></Fx> : null}
       <Text style={{ color: '#fff', fontSize: 28, fontWeight: '900', textAlign: 'center' }}>{g.kind === 'update' ? 'Update required' : g.kind === 'session' ? 'Signed out' : g.kind === 'region' ? 'Not available here' : 'Back soon'}</Text>
       <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 15, textAlign: 'center', marginTop: 12, lineHeight: 22 }}>{g.message}</Text>
       <Pressable onPress={() => { const k = g.kind; useGate.setState({ kind: null, message: '' }); if (k === 'session') { try { navRef.navigate('SignIn' as never); } catch {} } else loadConfig().catch(() => {}); }} style={{ marginTop: 24, backgroundColor: '#C8F45A', paddingHorizontal: 28, paddingVertical: 14, borderRadius: 999 }} accessibilityRole="button"><Text style={{ fontWeight: '900', color: '#0B0B12' }}>{g.kind === 'session' ? 'Sign in' : 'Try again'}</Text></Pressable>
@@ -129,10 +131,11 @@ import('./src/lib/push').then(m => m.startPushAuto(navRef as any)).catch(() => {
 const GATED = Object.fromEntries(Object.entries(STACK).map(([k, Comp]) => [k, gate(k, Comp)]));
 
 function SocialTabs() {
+  const moTab = useMotion('both.tab_change');
   const cfg = useConfig(s => s.cfg); const items = navItems(cfg, 'social').filter(i => SOCIAL_TABS[i.key]);
   return (
     <View style={{ flex: 1 }}>
-      <SocialTab.Navigator key={items.map(i => i.key).join()} tabBar={p => <TabBar {...p} />} screenOptions={{ headerShown: false, animation: reduceMotion() ? 'none' : 'shift', sceneStyle: { backgroundColor: C.bg } } as any}>
+      <SocialTab.Navigator key={items.map(i => i.key).join()} tabBar={p => <TabBar {...p} />} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'shift', sceneStyle: { backgroundColor: C.bg } } as any}>
         {items.map(i => <SocialTab.Screen key={i.key} name={i.key} component={SOCIAL_TABS[i.key]} />)}
       </SocialTab.Navigator>
       {cfg.modules.chat && cfg.features.chatBubble !== false ? <ChatBubble /> : null}
@@ -140,13 +143,14 @@ function SocialTabs() {
   );
 }
 function ChatTabs() {
+  const moTab = useMotion('both.tab_change');
   const cfg = useConfig(s => s.cfg); const items = navItems(cfg, 'chat').filter(i => CHAT_TABS[i.key]);
   useEffect(() => { chat.loadAll().catch(() => {}); const t = setInterval(() => { chat.refreshConvs().catch(() => {}); chat.pulse().catch(() => {}); }, 5000); return () => clearInterval(t); }, []);
   const lockOn = useHushPrefs(s => s.prefs.chatLock); const [unlocked, setUnlocked] = useState(false);
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   if (lockOn && !unlocked) return <LockGate title="Hush" onOpen={() => setUnlocked(true)} />;  // Hush app-level chat lock
   return (
-    <ChatTab.Navigator key={items.map(i => i.key).join()} tabBar={p => <ChatTabBar {...p} />} screenOptions={{ headerShown: false, animation: reduceMotion() ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
+    <ChatTab.Navigator key={items.map(i => i.key).join()} tabBar={p => <ChatTabBar {...p} />} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
       {items.map(i => <ChatTab.Screen key={i.key} name={i.key} component={CHAT_TABS[i.key]} />)}
     </ChatTab.Navigator>
   );

@@ -134,3 +134,37 @@ export function useMotionArt(key: string): { url: string; alt: string } | null {
   }, []);
   return assets?.[key] ?? null;
 }
+
+// ---------------- Place effects (vibeloop4 lane, vlq #360) ----------------
+// One small effect wrapper for one-shot / looping place motions. The caller passes `on` from a LITERAL
+// useMotion('<key>') so the key checker sees every key. `trigger` replays one-shot effects when it changes.
+export type FxKind = 'pop' | 'rise' | 'drop' | 'wobble' | 'sway' | 'nudge' | 'spin' | 'float' | 'stamp' | 'slide' | 'shimmer' | 'fan';
+export function Fx({ on, kind, trigger, loop, children, style }: { on: boolean; kind: FxKind; trigger?: unknown; loop?: boolean; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  const v = useRef(new Animated.Value(on ? 0 : 1)).current;
+  const looping = loop ?? (kind === 'sway' || kind === 'float' || kind === 'nudge');
+  useEffect(() => {
+    if (!on) { v.setValue(1); return; }
+    v.setValue(0);
+    const run = kind === 'pop' || kind === 'stamp' ? Animated.spring(v, { toValue: 1, useNativeDriver: ND, speed: 16, bounciness: kind === 'stamp' ? 6 : 12 })
+      : Animated.timing(v, { toValue: 1, duration: looping ? 1400 : kind === 'wobble' ? 420 : 320, easing: looping ? Easing.inOut(Easing.sin) : Easing.out(Easing.cubic), useNativeDriver: ND });
+    if (looping) { const l = Animated.loop(Animated.sequence([run, Animated.timing(v, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.sin), useNativeDriver: ND })])); l.start(); return () => l.stop(); }
+    run.start();
+  }, [on, trigger]);
+  if (!on) return <View style={style}>{children}</View>;
+  const t: any[] = []; let opacity: any = 1;
+  switch (kind) {
+    case 'pop': t.push({ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }); break;
+    case 'stamp': t.push({ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1.6, 1] }) }); opacity = v; break;
+    case 'rise': t.push({ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }); opacity = v; break;
+    case 'drop': t.push({ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) }); opacity = v; break;
+    case 'slide': t.push({ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }); opacity = v; break;
+    case 'wobble': t.push({ translateX: v.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, -6, 5, -3, 0] }) }); break;
+    case 'sway': t.push({ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-8deg', '8deg'] }) }); break;
+    case 'nudge': t.push({ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }); break;
+    case 'float': t.push({ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -8] }) }); break;
+    case 'spin': t.push({ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-180deg', '0deg'] }) }); break;
+    case 'fan': t.push({ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }); opacity = v; break;
+    case 'shimmer': opacity = v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.45, 1] }); break;
+  }
+  return <Animated.View style={[style, { opacity, transform: t }]}>{children}</Animated.View>;
+}

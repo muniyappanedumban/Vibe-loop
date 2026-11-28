@@ -1,5 +1,5 @@
 import React from 'react';
-import { PressScale, CountUp } from '../lib/motion';
+import { PressScale, CountUp, Fx, SkeletonCard, useMotion } from '../lib/motion';
 import { isRtl } from '../lib/rtl';
 import { View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Platform, Image, KeyboardAvoidingView, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -200,12 +200,13 @@ export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { ico
 }
 
 export function Toast({ msg, kind = 'ok' }: { msg: string | null; kind?: 'ok' | 'err' }) {
+  const mo = useMotion('both.toasts');
   if (!msg) return null;
   return (
-    <View style={[st.toast, { backgroundColor: kind === 'ok' ? C.ink : C.danger }]}>
+    <Fx on={mo} kind="rise" trigger={msg} style={[st.toast, { backgroundColor: kind === 'ok' ? C.ink : C.danger }]}>
       <Icon name={kind === 'ok' ? 'check' : 'close'} size={16} color={kind === 'ok' ? C.lime : '#fff'} />
       <Text style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{msg}</Text>
-    </View>
+    </Fx>
   );
 }
 export function useToast() {
@@ -216,6 +217,10 @@ export function useToast() {
 
 /** Shared list state: a spinner while loading, an error card with Try again, or the empty text — only after a successful empty load. */
 export function LoadState({ loading, err, onRetry, empty, offline }: { loading?: boolean; err?: string | null; onRetry?: () => void; empty?: string | null; offline?: boolean }) {
+  const moSkel = useMotion('both.loading_lists'); const moErr = useMotion('both.error_card'); const moEmpty = useMotion('both.empty_states');
+  if (loading && moSkel) return <View accessibilityLabel="Loading"><SkeletonCard media={false} /><SkeletonCard media={false} /></View>;
+  if (err && !offline && moErr) return <Fx on kind="wobble" trigger={err}><Card style={{ marginVertical: S.sm }}><Text style={[T.small, { color: C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title="Try again" onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card></Fx>;
+  if (!loading && !err && !offline && empty && moEmpty) return <Fx on kind="rise"><Text style={T.small}>{empty}</Text></Fx>;
   if (offline) return <Card style={{ marginVertical: S.sm }}><Text style={T.small}>You're offline — connect to load this.</Text>{onRetry ? <Btn small kind="ghost" title="Try again" onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card>;
   if (loading) return <View style={{ paddingVertical: S.lg, alignItems: 'center' }} accessibilityLabel="Loading"><ActivityIndicator color={C.violet} /></View>;
   if (err) return <Card style={{ marginVertical: S.sm }}><Text style={[T.small, { color: C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title="Try again" onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card>;
