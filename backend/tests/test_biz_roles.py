@@ -54,3 +54,16 @@ def test_money_needs_step_up(client, admin, riya):
     r = client.post("/business/wallet/topup", headers=stale(bm), json={"amount": 100000})
     assert r.status_code == 401 and r.json()["detail"]["scope"] == "payment"
     assert client.post("/business/wallet/topup", headers=bm, json={"amount": 100000}).status_code != 401   # fresh sign-in passes the check
+
+def test_explicit_helper(client, admin, riya):
+    from app.db import SessionLocal
+    from app.biz_access import biz_can, require_biz
+    lo, oid = team(client, admin, riya, "lead_operator"); ro = login(client, "u2@demo.vibeloop.app")
+    client.post("/org/members", headers=riya, json={"handle": me(client, ro)["handle"], "role": "read_only"}); client.post(f"/org/invites/{oid}/accept", headers=ro)
+    with SessionLocal() as db:
+        U = lambda h: db.get(M.User, me(client, h)["id"])
+        assert biz_can(db, U(lo), oid, "leads.export") and not biz_can(db, U(ro), oid, "leads.export") and biz_can(db, U(riya), oid, "leads.export")
+        assert not biz_can(db, U(lo), "adv_other", "leads.export")
+        import pytest
+        with pytest.raises(Exception) as e: require_biz(db, U(ro), oid, "leads.export")
+        assert getattr(e.value, "status_code", 0) == 403

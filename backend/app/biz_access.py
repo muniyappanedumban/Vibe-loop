@@ -109,3 +109,18 @@ def _step_up(db: Session, u: M.User, scope: str, auth: str, x_step: str):
     except Exception: pass
     if x_step and stepup._token_ok(x_step, u, scope): return
     raise HTTPException(401, {"code": "step_up_required", "scope": scope, "methods": stepup.methods(u), "message": "Confirm it's you to continue"})
+
+
+# ---------- explicit helpers for code outside /business/* (e.g. #269 lead-form export) ----------
+def biz_can(db: Session, u: M.User, adv_id: str, perm: str) -> bool:
+    """True when `u` is the owner of business `adv_id` or a workspace member whose role grants `perm` (see GRANTS)."""
+    a, role = role_in(db, u)
+    return bool(a and a.id == adv_id and perm in GRANTS.get(role, set()))
+
+def require_biz(db: Session, u: M.User, adv_id: str, perm: str, authorization: str = "", x_step_up: str = ""):
+    """403 unless biz_can; for money/export permissions also runs the step-up check (pass the request's Authorization and
+    X-Step-Up headers). 404 when the person has nothing to do with that business, so ids don't leak."""
+    a, role = role_in(db, u)
+    if not a or a.id != adv_id: raise HTTPException(404, "Not found")
+    if perm not in GRANTS.get(role, set()): raise HTTPException(403, f"Your role ({(role or '').replace('_', ' ')}) can't do this — ask the business owner")
+    if perm in STEP_UP: _step_up(db, u, STEP_UP[perm], authorization, x_step_up)
