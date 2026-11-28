@@ -1,38 +1,47 @@
-# Side-by-side Drops (EM-13-052): real FFmpeg join, author opt-out, owner-only job, switch off by default.
-import shutil, subprocess, pytest
-from tests.test_v4 import upload
+"""EM-13-052 duets: public videos only, author/teen/per-Drop switches, blocked → 404, render joins both clips side by side."""
+import shutil, pytest
 from tests.conftest import login
-from app import duet
-from app.config_resolver import BASE
+from tests.test_v4 import upload
+from tests.test_v5 import set_features
+from tests.test_render import clip, video_post
+from app import render, models as M
+from app.db import SessionLocal
 
 need_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not installed")
 
-def clip(tmp_path, name, size="320x240"):
-    out = tmp_path / name
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"testsrc=size={size}:rate=15:duration=3", "-f", "lavfi", "-i", "sine=frequency=440:duration=3",
-                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(out)], check=True)
-    return out.read_bytes()
-
-def test_off_by_default(client, riya):
-    assert client.post("/posts/x/duet", headers=riya, json={"mediaUrl": "/media/a.mp4"}).status_code == 404
+def mine(client, h, data): return upload(client, h, "me.mp4", data, durationSec=4)["url"]
 
 @need_ffmpeg
-def test_duet_join_and_permission(client, riya, admin, tmp_path, monkeypatch):
-    monkeypatch.setitem(BASE["features"], "duets", True)
-    v = upload(client, riya, "orig.mp4", clip(tmp_path, "a.mp4"), durationSec=3)
-    p = client.post("/posts", headers=riya, json={"kind": "motion", "text": "dance with me", "mediaUrl": v["url"]}).json()
-    mine = upload(client, admin, "me.mp4", clip(tmp_path, "b.mp4", "240x320"), durationSec=3)
-    started = []
-    monkeypatch.setattr(duet.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: started.append(args)})())
-    client.put("/me/duet-permission", headers=riya, json={"allow": False})
-    assert client.post(f"/posts/{p['id']}/duet", headers=admin, json={"mediaUrl": mine["url"]}).status_code == 403
-    client.put("/me/duet-permission", headers=riya, json={"allow": True})
-    assert client.post(f"/posts/{p['id']}/duet", headers=admin, json={"mediaUrl": v["url"]}).status_code == 400   # not your upload
-    r = client.post(f"/posts/{p['id']}/duet", headers=admin, json={"mediaUrl": mine["url"]}); assert r.status_code == 200, r.text
-    assert r.json()["credit"].startswith("Duet with @")
-    duet.run(*started[0])
-    s = client.get(f"/duets/{r.json()['id']}", headers=admin).json(); assert s["status"] == "done", s
-    assert client.get(f"/duets/{r.json()['id']}", headers=riya).status_code == 404
-    from app import render
-    path = render.path_of(s["url"]); w, h = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", path], capture_output=True, text=True).stdout.strip().split(",")
-    assert int(h) == 720 and int(w) > 720   # two clips side by side at 720p
+def test_duet_flow_and_render(client, admin, riya, tmp_path):
+    data = clip(tmp_path)
+    orig, _ = video_post(client, riya, data)
+    u1 = login(client, "u1@demo.vibeloop.app")
+    body = {"mediaUrl": mine(client, u1, data), "text": "duet!"}
+    assert client.post(f"/posts/{orig['id']}/duet", headers=u1, json=body).status_code == 503      # off by default
+    set_features(client, admin, duets=True)
+    d = client.post(f"/posts/{orig['id']}/duet", headers=u1, json=body).json()
+    assert d["duet"]["of"] == orig["id"] and d["edit"]["duetOf"] == orig["id"]
+    assert client.post(f"/posts/{d['id']}/duet", headers=riya, json={"mediaUrl": mine(client, riya, data), "text": "x"}).status_code == 400   # no duet of a duet
+    assert [p["id"] for p in client.get(f"/posts/{orig['id']}/duets", headers=riya).json()["items"]] == [d["id"]]
+    render.run_pending(20)
+    with SessionLocal() as db:
+        p = db.get(M.Post, d["id"]); mf = db.get(M.MediaFile, p.media_url.split("/")[-1].split(".")[0])
+        assert p.edit["rendered"] and p.edit["duetOf"] == orig["id"] and mf.duration_sec and mf.duration_sec <= 4.5
+
+@need_ffmpeg
+def test_duet_permissions(client, admin, riya, tmp_path):
+    set_features(client, admin, duets=True); data = clip(tmp_path)
+    orig, _ = video_post(client, riya, data)
+    u1 = login(client, "u1@demo.vibeloop.app"); body = lambda: {"mediaUrl": mine(client, u1, data), "text": "duet"}
+    client.put(f"/posts/{orig['id']}/duet-settings", headers=riya, json={"allow": False})
+    assert client.post(f"/posts/{orig['id']}/duet", headers=u1, json=body()).status_code == 403
+    client.put(f"/posts/{orig['id']}/duet-settings", headers=riya, json={"allow": True})
+    client.put("/me/duet-settings", headers=riya, json={"allow": False})
+    assert client.post(f"/posts/{orig['id']}/duet", headers=u1, json=body()).status_code == 403
+    client.put("/me/duet-settings", headers=riya, json={"allow": True})
+    assert client.post(f"/posts/{orig['id']}/duet", headers=u1, json={"mediaUrl": mine(client, riya, data), "text": "x"}).status_code == 400   # someone else's clip
+    with SessionLocal() as db:
+        r = db.get(M.User, client.get("/me", headers=riya).json()["id"])
+        r.profile = {**(r.profile or {}), "teen": True}; db.commit()
+    assert client.post(f"/posts/{orig['id']}/duet", headers=u1, json=body()).status_code == 403      # teens' videos never
+    assert client.put("/me/duet-settings", headers=riya, json={"allow": True}).status_code == 403

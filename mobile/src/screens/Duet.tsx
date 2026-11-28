@@ -1,48 +1,72 @@
-// Side-by-side Drop ("Duet", EM-13-052): record or pick your clip, our server joins it next to the original, then you
-// post it with a credit to the creator. Off unless features.duets is on; creators can turn duets off for their Drops.
+// Duets (EM-13-052, API on dendo-01's task/duet-dendo-01): record or pick your own video to play side by side with a
+// public video Drop. The server checks permission (author + account switch, no teens, no duet of a duet) and joins the
+// two clips in the render worker; until that's done the feed plays both clips side by side.
 import React, { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
-import { T, S } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Field, useToast, NotReady } from '../components/UI';
-import { VideoClip } from '../components/VideoClip';
+import { View, Text } from 'react-native';
+import { T } from '../theme/tokens';
+import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, useToast } from '../components/UI';
 import { call } from '../lib/api';
-import { useFeature } from '../lib/config';
-import { pickMany } from '../lib/media';
+import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import { mediaUri } from './Studio';
+import { VideoClip } from '../components/VideoClip';
+
+const why = (e: any) => e?.status === 503 ? 'Duets are switched off right now.' : e?.status === 403 ? 'The creator doesn\'t allow duets on this video.' : e?.status === 404 ? 'This video isn\'t available.' : e?.message ?? 'Something went wrong';
+
+/** Side-by-side player for a duet Drop that hasn't been rendered yet. Returns null for anything else. */
+export function DuetPlayer({ post, h = 360 }: { post: any; h?: number }) {
+  const e = post?.edit; if (!e?.duetOf || e.rendered || !e.duetMediaUrl || !post.mediaUrl) return null;
+  const top = e.duetLayout === 'top';
+  return (
+    <View style={{ flexDirection: top ? 'column' : 'row', height: h, gap: 2, backgroundColor: '#000', borderRadius: 14, overflow: 'hidden' }}>
+      <View style={{ flex: 1 }}><VideoClip uri={mediaUri(e.duetMediaUrl)!} h={top ? h / 2 : h} /></View>
+      <View style={{ flex: 1 }}><VideoClip uri={mediaUri(post.mediaUrl)!} h={top ? h / 2 : h} sound /></View>
+    </View>
+  );
+}
 
 export function Duet({ navigation, route }: any) {
-  const pid: string = route?.params?.id; const on = useFeature('duets'); const { toast, show } = useToast();
-  const [job, setJob] = useState<{ id: string; status: string; url?: string; error?: string; credit?: string } | null>(null);
-  const [busy, setBusy] = useState(false); const [text, setText] = useState('');
-  useEffect(() => { if (!job || !['queued', 'running'].includes(job.status)) return; const t = setTimeout(() => call<any>('GET', `/duets/${job.id}`).then(r => setJob(j => ({ ...j!, ...r }))).catch(() => {}), 2000); return () => clearTimeout(t); }, [job]);
-  if (!on) return <Screen><Header title="Duet" /><NotReady always feature="Duets" why="Duets are switched off right now." /></Screen>;
-  const start = async (source: 'camera' | 'gallery') => {
+  const pid: string = route?.params?.id; const { toast, show } = useToast();
+  const [layout, setLayout] = useState<'side' | 'top'>('side'); const [text, setText] = useState(''); const [busy, setBusy] = useState<string | null>(null);
+  const [duets, setDuets] = useState<any[] | null>(null);
+  useEffect(() => { call<{ items: any[] }>('GET', `/posts/${pid}/duets`).then(r => setDuets(r.items)).catch(() => setDuets(null)); }, [pid]);
+  const make = async (src: 'camera' | 'gallery') => {
     try {
-      const [f] = await pickMany(source, { allow: 'videos', max: 1 }); if (!f) return;
-      setBusy(true); const up = await uploadMedia(f.uri, f.mime, f.name);
-      const r = await call<any>('POST', `/posts/${pid}/duet`, { mediaUrl: up.url }); setJob(r); setText(r.credit ?? '');
-    } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
-  };
-  const post = async () => {
-    setBusy(true);
-    try { const p = await call<any>('POST', '/posts', { kind: 'motion', text: text.trim() || job!.credit, mediaUrl: job!.url, mediaKind: 'video' }); show('Posted'); setTimeout(() => navigation.replace('PostDetail', { id: p.id }), 500); }
-    catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+      const m = await pickMedia(src, 'videos'); if (!m) return;
+      setBusy('Uploading…'); const up = await uploadMedia(m.uri, m.mime, m.name, p => setBusy(`Uploading ${Math.round(p * 100)}%`));
+      setBusy('Posting…'); const d = await call<any>('POST', `/posts/${pid}/duet`, { mediaUrl: up.url, text: text.trim(), layout });
+      show('Duet posted'); navigation.replace?.('PostDetail', { id: d.id }) ?? navigation.goBack();
+    } catch (e: any) { show(why(e), 'err'); } finally { setBusy(null); }
   };
   return (
-    <Screen>
-      <Header title="Duet" sub="Your clip next to theirs" />
-      {!job ? <Card>
-        <Text style={T.body}>Record or pick a video (up to 60 seconds). It plays on the right of the original, with their sound on top.</Text>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md }}>
-          <Btn title={busy ? 'Uploading…' : 'Record'} disabled={busy} onPress={() => start('camera')} /><Btn kind="ghost" title="Pick a video" disabled={busy} onPress={() => start('gallery')} /></View>
-      </Card> : job.status === 'done' && job.url ? <>
-        <VideoClip uri={mediaUri(job.url)!} h={260} sound />
-        <Field label="Caption" value={text} onChangeText={setText} maxLength={2200} />
-        <Btn title={busy ? 'Posting…' : 'Post Duet'} disabled={busy} onPress={post} />
-      </> : job.status === 'failed' ? <Card><Text style={T.body}>{job.error ?? 'Could not make the duet'}</Text><Btn small kind="ghost" title="Try another clip" onPress={() => setJob(null)} /></Card>
-        : <Card><Text style={T.body}>Joining the clips… this takes about as long as the video.</Text></Card>}
-      {toast}
-    </Screen>
+    <View style={{ flex: 1 }}><Screen>
+      <Header title="Duet" sub="Your video next to theirs" />
+      <Card style={{ marginBottom: 10 }}>
+        <Text style={[T.h3, { marginBottom: 6 }]}>Layout</Text>
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+          <Chip label="Side by side" active={layout === 'side'} onPress={() => setLayout('side')} /><Chip label="Top and bottom" active={layout === 'top'} onPress={() => setLayout('top')} />
+        </View>
+        <Field value={text} onChangeText={setText} placeholder="Say something (optional)" maxLength={300} />
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+          <Btn title="Record" icon="camera" disabled={!!busy} onPress={() => make('camera')} /><Btn kind="ghost" title="Pick a video" disabled={!!busy} onPress={() => make('gallery')} />
+        </View>
+        {busy ? <Text style={[T.small, { marginTop: 8 }]}>{busy}</Text> : null}
+        <Text style={[T.small, { marginTop: 8 }]}>Only your own video is uploaded. The original creator is credited and can turn duets off.</Text>
+      </Card>
+      {duets?.length ? <Card><Text style={[T.h3, { marginBottom: 6 }]}>Duets of this video</Text>
+        {duets.map(d => <Row key={d.id} icon="play" title={d.text || 'Duet'} sub={d.author?.name ?? d.by ?? ''} onPress={() => navigation.navigate('PostDetail', { id: d.id })} />)}</Card> : null}
+    </Screen>{toast}</View>
+  );
+}
+
+/** Settings → who can duet my videos (account-wide; teens are always off on the server). */
+export function DuetSettings() {
+  const [allow, setAllow] = useState(true); const { toast, show } = useToast();
+  const set = (v: boolean) => { setAllow(v); call('PUT', '/me/duet-settings', { allow: v }).then(() => show(v ? 'Duets allowed' : 'Duets turned off')).catch(e => { setAllow(!v); show(why(e), 'err'); }); };
+  return (
+    <View style={{ flex: 1 }}><Screen>
+      <Header title="Duets" sub="Let others put their video next to yours" />
+      <Card><Row icon="play" title="Allow duets on my videos" sub="You can also turn it off for a single video from its ⋯ menu" right={<Toggle value={allow} onChange={set} label="Allow duets" />} /></Card>
+    </Screen>{toast}</View>
   );
 }

@@ -23,7 +23,7 @@ def test_seeded_pages_by_module(client):
     assert len(client.get("/pages?kind=news").json()) == 2
     assert glow["help-hub"]["kind"] == "faq" and len(glow["help-hub"]["items"]) >= 8
     assert glow["house-rules"]["body"].startswith("**Draft — review with your lawyer before launch.**")
-    assert "replace" in glow["hit-us-up"]["items"][0]["value"]
+    assert "@" in glow["hit-us-up"]["items"][0]["value"]  # #495 seeds the real support@dendo.store (was a "replace me" placeholder)
     sos = client.get("/pages/sos-lane").json()
     assert {"112", "1930", "181"} <= {i["value"] for i in sos["items"]}
     assert "end-to-end" not in client.get("/pages/privacy-promise").json()["body"].lower().replace("end-to-end encryption for hush chats is planned", "")

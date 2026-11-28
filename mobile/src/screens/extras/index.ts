@@ -42,6 +42,9 @@ Object.assign(ADDON_SCREENS, { LiveRoom });
 // Post archive (EM-13-022)
 import { PostArchive } from '../PostArchive';
 Object.assign(ADDON_SCREENS, { PostArchive });
+// Hush privacy checkup (EM-12-059)
+import { PrivacyCheckup } from '../../chat/screens/PrivacyCheckup';
+Object.assign(ADDON_SCREENS, { PrivacyCheckup });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
@@ -80,13 +83,34 @@ Object.assign(ADDON_SCREENS, { CreatorTools, RemovalRequests, ResearchNotes });
 ADDON_ENTRIES.push({ route: 'CreatorTools', title: 'Creator tools', sub: 'Caption habits, best times, idea check, templates', icon: 'wand', module: 'glow', flag: 'glow.creatorTools' });
 // Nearby public posts (EM-23-010 audit: the screen had no entry point). Server enforces features.places.
 ADDON_ENTRIES.push({ route: 'Nearby', title: 'Nearby', sub: 'Public posts tagged around you (opt-in)', icon: 'pin', module: 'glow', flag: 'glow.places' });
-// Side-by-side Drops (EM-13-052)
-import { Duet } from '../Duet';
-Object.assign(ADDON_SCREENS, { Duet });
+// Followers / Following lists (EM-17-086/087)
+import { FollowList } from '../FollowList';
+Object.assign(ADDON_SCREENS, { FollowList });
+// Muted, hidden, restricted & blocked in one place (EM-17-039/040)
+import { MutedAndBlocked } from '../MutedAndBlocked';
+Object.assign(ADDON_SCREENS, { MutedAndBlocked });
 // Safe search (EM-13-098)
 import { SafeSearch } from '../SafeSearch';
 Object.assign(ADDON_SCREENS, { SafeSearch });
 ADDON_ENTRIES.push({ route: 'SafeSearch', title: 'Safe search', sub: 'Keep sensitive content out of search', icon: 'shield', module: 'glow', flag: 'glow.safeSearch' });
-// Brand Drops (SOC-122, API vibeloop3 task/brand-drops)
-import { BrandPage } from '../BrandDrops';
-Object.assign(ADDON_SCREENS, { BrandPage });
+// Duets (EM-13-052, API dendo-01 task/duet-dendo-01)
+import { Duet, DuetSettings } from '../Duet';
+Object.assign(ADDON_SCREENS, { Duet, DuetSettings });
+
+// Recall — recently viewed (EM-14-009)
+import { Recall } from '../Recall';
+Object.assign(ADDON_SCREENS, { Recall });
+
+// Collab requests (EM-13-111)
+import { CollabRequests } from '../CollabRequests';
+Object.assign(ADDON_SCREENS, { CollabRequests });
+// Hush call links (EM-12-043, 1:1; group-call link is in Group info)
+import { CallLinks, CallLinkOpen } from '../../chat/screens/CallLinks';
+Object.assign(ADDON_SCREENS, { CallLinks, CallLinkOpen });
+ADDON_ENTRIES.push({ route: 'CallLinks', title: 'Call links', sub: 'Let someone call you for a while', icon: 'link', module: 'hush', flag: 'hush.callLinks' });
+// Social roadmap originals (vlq #248): Secret Cheer, First 100 Club, Color Day, 60-Second Fame
+import { Cheers, First100, ColorDay, Fame } from '../SocOriginals';
+Object.assign(ADDON_SCREENS, { Cheers, First100, ColorDay, Fame });
+// Service status (EM-17-128)
+import { ServiceStatus } from '../ServiceStatus';
+Object.assign(ADDON_SCREENS, { ServiceStatus });
