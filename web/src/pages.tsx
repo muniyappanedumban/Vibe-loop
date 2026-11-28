@@ -8,6 +8,7 @@ import {
 import { Empty, Field, FormError, Gate, Stat, Status, useAction, useLoad } from './ui';
 import { HelpCenter } from './help';
 import { toXlsx, printPdf } from './exporters';
+import { CaptionHelper, SizePicker, cropImage, SIZES, type SizeKey } from './creativeTools';
 const dailyRows = (c: { byDay: { day: string; impressions: number; clicks: number; spend: number }[] }) => c.byDay.map(r => ({ day: r.day, impressions: r.impressions, clicks: r.clicks, spend_inr: +(r.spend / 100).toFixed(2) }));
 import { LocationPanel, RadiusPicker, TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go } from './router';
@@ -459,7 +460,8 @@ function Creatives({ campaign }: { campaign: Campaign }) {
   </>);
 }
 
-function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
+function CreativeForm({ cid, done, business = 'We' }: { cid: string; done: () => void; business?: string }) {
+  const [size, setSize] = useState<SizeKey>('1:1');
   const [f, setF] = useState<{ format: string; title: string; body: string; cta: string; url: string; media: { id: string; url: string; name: string }[]; fields: string[]; privacyUrl: string; style: string }>({ format: 'click_to_chat', title: '', body: '', cta: 'Message us', url: '', media: [], fields: ['name', 'phone'], privacyUrl: '', style: 'classic' });
   const a = useAction();
   const up = useAction(); const many = f.format === 'carousel' || f.format === 'audio'; const isText = f.format === 'text'; const isAudio = f.format === 'audio';
@@ -477,12 +479,14 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
         <Field label={needsUrl ? 'Landing page *' : 'Landing page'} hint="https:// only"><input type="url" required={needsUrl} value={f.url} onChange={e => setF({ ...f, url: e.target.value })} pattern="https://.*" /></Field>
       </div>
       <Field label="Text"><textarea value={f.body} onChange={e => setF({ ...f, body: e.target.value })} maxLength={500} rows={3} /></Field>
+      <CaptionHelper business={business} title={f.title} body={f.body} cta={f.cta} setTitle={t => setF(cur => ({ ...cur, title: t }))} setBody={b => setF(cur => ({ ...cur, body: b }))} />
+      {!isText && !isAudio && <SizePicker value={size} set={setSize} />}
       {isText && <Field label="Text style" hint="A professional layout for a text-only ad"><div className="row">{TEXT_STYLES.map(x => <label key={x} className="check"><input type="radio" name="style" checked={f.style === x} onChange={() => setF({ ...f, style: x })} /> {x}</label>)}</div></Field>}
       {isText && (f.title || f.body) && <div className={`textad textad--${f.style}`} aria-label="Preview"><b>{f.title}</b><p>{f.body}</p>{f.url && <span className="btn btn--primary">{f.cta}</span>}</div>}
       {!isText && <Field label={isAudio ? 'Sound (MP3/M4A/WAV, up to 60 s) * + optional cover photo' : many ? 'Images (2–10) *' : f.format === 'video' || f.format === 'flick' ? 'Video *' : 'Image or video *'} hint="JPEG, PNG, WebP, GIF up to 5 MB, or MP4/MOV/WebM up to 50 MB. Files are safety-scanned and location data is removed.">
         <input type="file" accept={isAudio ? 'audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg,image/jpeg,image/png,image/webp' : 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm'} multiple={many} disabled={up.busy}
           onChange={e => { const files = [...(e.target.files ?? [])]; e.target.value = ''; up.run(async () => {
-            const done: typeof f.media = []; for (const fl of files) { const r = await uploadMedia(fl); done.push({ id: r.id, url: r.url, name: fl.name }); }
+            const done: typeof f.media = []; const ratio = SIZES.find(x => x[0] === size)![1]; for (const fl0 of files) { const fl = fl0.type.startsWith('image/') && !fl0.type.includes('gif') ? await cropImage(fl0, ratio) : fl0; const r = await uploadMedia(fl); done.push({ id: r.id, url: r.url, name: fl.name }); }
             setF(cur => ({ ...cur, media: many ? [...cur.media, ...done].slice(0, isAudio ? 2 : 10) : done.slice(0, 1) }));
           }); }} />
       </Field>}
