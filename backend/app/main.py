@@ -56,12 +56,14 @@ def start_loops(stop):
     from .alert_sink import alert_loop            # ENT-09: alert rules → webhook
     from .routes_retention import retention_loop  # ENT-12: scheduled retention purge (policy.scheduled)
     from .routes_creator_tools import softlaunch_loop  # PRD-177: soft-launched Drops open to everyone on time
+    from .deadletter import deadletter_loop       # EM-21-031: retry failed pushes etc. with backoff
     jobs.start("render", render_loop, stop, leader=False)  # renders claim jobs with SKIP LOCKED: parallel across processes is fine
     from .storage import storage_loop             # MEDIA_BACKEND=s3: copy local media to the bucket, retry erasure deletes
     jobs.start("storage", storage_loop, stop, leader=False)  # per host: one sweeper per media volume (file lock); idle in local mode
     for name, fn in (("purge", purge_loop), ("addons", addons_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
                      ("retention", retention_loop), ("softlaunch", softlaunch_loop), ("leadforms", _leads_loop())):
+                     ("retention", retention_loop), ("deadletter", deadletter_loop)):
         jobs.start(name, fn, stop)
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
@@ -823,6 +825,7 @@ from . import lead_billing as _lead_billing; app.include_router(_lead_billing.ro
 from . import lead_invites as _lead_invites; app.include_router(_lead_invites.router)  # bulk group invitations from lead forms (accept/decline, ≤1,000 per batch)
 from . import routes_sealed; app.include_router(routes_sealed.router)  # #54 Sealed E2EE key directory (features.sealed)
 from . import routes_blueprint; app.include_router(routes_blueprint.router)  # EM-03 Blueprint server-driven screens (features.blueprint)
+from . import deadletter; app.include_router(deadletter.router)  # EM-21-031 dead-letter queue (admin list / retry / drop)
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
 from . import routes_brand_enquiry; app.include_router(routes_brand_enquiry.router)  # EM-13-112 brand enquiry forms ("Work with me")
 from . import routes_post_kinds; app.include_router(routes_post_kinds.router)  # EM-13-008/009 question + link posts (features.questionPosts / linkPosts, off by default)
