@@ -41,10 +41,33 @@ class Segment(BaseModel):
     audience: str = Field(default="all", pattern=r"^(all|creators)$")
 
 class CampaignIn(BaseModel):
-    title: str = Field(min_length=3, max_length=120); body: str = Field(min_length=3, max_length=500)
+    title: str = Field(default="", max_length=120); body: str = Field(default="", max_length=500)   # may come from templateKey
     route: str | None = Field(default=None, pattern=r"^[A-Za-z]{2,40}$")
     segment: Segment = Field(default_factory=Segment); push: bool = False
     sendAt: int | None = Field(default=None, ge=0)
+    translations: dict[str, dict[str, str]] = Field(default_factory=dict)   # §11: {lang: {title, body}} — en is title/body
+    templateKey: str | None = Field(default=None, max_length=40)
+
+# ---------- India-only §11 (vibeloop4): templates + per-language variants. kv "notify_templates" (key) and
+# "campaign_i18n" (campaign id); each person gets their app language (profile.lang), else English. No machine translation.
+LANGS = {"en", "hi", "ta", "te", "kn", "ml", "bn", "mr", "gu", "pa", "or", "as", "ur", "kok", "ne", "sa", "sd", "ks", "mni", "brx", "doi", "mai", "sat"}
+
+def _clean_tr(tr: dict) -> dict:
+    out = {}
+    for lang, v in (tr or {}).items():
+        lang = lang.lower()
+        if lang not in LANGS: raise HTTPException(400, f"Unknown language: {lang}")
+        t, b = (v.get("title") or "").strip(), (v.get("body") or "").strip()
+        if not (3 <= len(t) <= 120 and 3 <= len(b) <= 500): raise HTTPException(400, f"{lang}: title 3–120 and body 3–500 characters")
+        out[lang] = {"title": t, "body": b}
+    return out
+
+def variant(db: Session, c, uid: str, cache: dict) -> tuple[str, str]:
+    tr = cache.setdefault(c.id, (db.get(M.KV, ("campaign_i18n", c.id)).value if db.get(M.KV, ("campaign_i18n", c.id)) else {}))
+    if tr:
+        u = db.get(M.User, uid); lang = ((u.profile or {}).get("lang") or "en").lower() if u else "en"
+        if lang in tr: return tr[lang]["title"], tr[lang]["body"]
+    return c.title, c.body
 
 
 def audience(db: Session, seg: dict, now: int) -> list[str]:
@@ -67,9 +90,11 @@ def send(db: Session, c: Campaign) -> int:
     now = M.now_ms(); ids = audience(db, c.segment or {}, now)
     c.status = "sending"; db.flush()
     from . import push
+    cache: dict = {}
     for uid in ids:
-        n = M.Notice(user_id=uid, kind="campaign", title=c.title, body=c.body, route=c.route, params={"campaign": c.id}); db.add(n)
-        if c.push: push.queue(uid, "campaign", c.title, c.body, {"route": c.route, "campaign": c.id})
+        title, body = variant(db, c, uid, cache)
+        n = M.Notice(user_id=uid, kind="campaign", title=title, body=body, route=c.route, params={"campaign": c.id}); db.add(n)
+        if c.push: push.queue(uid, "campaign", title, body, {"route": c.route, "campaign": c.id})
     c.status, c.sent_at, c.targeted = "sent", now, len(ids)
     audit(db, f"campaign:{c.approved_by}", "campaign.sent", f"{c.id} targeted {len(ids)}")
     return len(ids)
@@ -103,9 +128,18 @@ def preview(b: Segment, a: M.User = Depends(MKT), db: Session = Depends(get_db))
 
 @router.post("/admin/campaigns")
 def create(b: CampaignIn, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
+    if b.templateKey:
+        t = db.get(M.KV, ("notify_templates", b.templateKey))
+        if not t: raise HTTPException(404, "No such template")
+        b.title, b.body = b.title or t.value["title"], b.body or t.value["body"]
+        b.translations = {**t.value.get("translations", {}), **b.translations}
+    if len(b.title.strip()) < 3 or len(b.body.strip()) < 3: raise HTTPException(400, "Title and message need at least 3 characters (or pick a template)")
+    tr = _clean_tr(b.translations)
     c = Campaign(title=b.title.strip(), body=b.body.strip(), route=b.route, segment=b.segment.model_dump(), push=b.push, send_at=b.sendAt,
                  created_by=a.id, created_handle=a.handle)
-    db.add(c); db.flush(); audit(db, a.handle, "campaign.create", f"{c.id} {c.title} push={c.push} seg={c.segment}"); db.commit(); return cj(db, c, a)
+    db.add(c); db.flush()
+    if tr: db.add(M.KV(ns="campaign_i18n", key=c.id, value=tr))
+    audit(db, a.handle, "campaign.create", f"{c.id} {c.title} push={c.push} seg={c.segment} langs={','.join(tr) or 'en'}"); db.commit(); return cj(db, c, a)
 
 @router.post("/admin/campaigns/{cid}/approve")
 def approve(cid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
@@ -122,3 +156,20 @@ def cancel(cid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
     c = _get(db, cid)
     if c.status not in ("draft", "scheduled"): raise HTTPException(409, f"Campaign is {c.status}")
     c.status = "cancelled"; audit(db, a.handle, "campaign.cancel", c.id); db.commit(); return cj(db, c, a)
+
+
+class TemplateIn(BaseModel):
+    title: str = Field(min_length=3, max_length=120); body: str = Field(min_length=3, max_length=500)
+    translations: dict[str, dict[str, str]] = Field(default_factory=dict)
+
+@router.get("/admin/notify/templates")
+def list_templates(a: M.User = Depends(MKT), db: Session = Depends(get_db)):
+    return {"items": [{"key": r.key, **r.value} for r in db.scalars(select(M.KV).where(M.KV.ns == "notify_templates"))]}
+
+@router.put("/admin/notify/templates/{key}")
+def put_template(key: str, b: TemplateIn, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
+    import re
+    if not re.match(r"^[a-z0-9][a-z0-9_-]{1,39}$", key): raise HTTPException(400, "Template key: lowercase letters, digits, - and _")
+    from .kvutil import kv_put
+    kv_put(db, "notify_templates", key, {"title": b.title.strip(), "body": b.body.strip(), "translations": _clean_tr(b.translations), "by": a.handle, "at": M.now_ms()})
+    audit(db, a.handle, "notify.template", key); db.commit(); return list_templates(a, db)

@@ -12,5 +12,5 @@
 | 8 | Composer targeting by zone/state/district/PIN | PARTIAL · IN PR #435 (district + PIN) | map-zone targeting can call `zone_shapes.zones_at` once a consented location exists |
 | 9 | Emergency stop | IN PR #412 | `reach_stop.py` |
 | 10 | Delivery reports | IN PR #382 (+ #326 dead-letter) | |
-| 11 | Templates + localisation | MISSING for notification campaigns | next: template + per-language variants on campaigns |
+| 11 | Templates + localisation | VERIFIED (this branch) | `PUT /admin/notify/templates/{key}` with per-language variants (22 Eighth Schedule languages + en); campaigns from a template; each person gets their app language, else English; `test_campaigns::test_templates_and_languages` — no machine translation |
 | 12 | Audit of sends | VERIFIED | `campaign.sent` audit, four-eyes send (`test_campaigns.py`) |

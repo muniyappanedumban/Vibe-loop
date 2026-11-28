@@ -52,3 +52,19 @@ def test_rbac(client, admin):
     mod = login(client, email)
     assert client.get("/admin/campaigns", headers=mod).status_code == 403
     assert client.post("/admin/campaigns", json={"title": "x" * 5, "body": "y" * 5}, headers=mod).status_code == 403
+
+
+def test_templates_and_languages(client, admin):
+    """India-only §11: templates + per-language variants; each person gets their app language, else English."""
+    assert client.put("/admin/notify/templates/festive", headers=admin, json={"title": "Festive stickers", "body": "New stickers are live",
+                      "translations": {"ta": {"title": "பண்டிகை ஸ்டிக்கர்கள்", "body": "புதிய ஸ்டிக்கர்கள் வந்துவிட்டன"}}}).status_code == 200
+    assert client.put("/admin/notify/templates/bad", headers=admin, json={"title": "x title", "body": "body text", "translations": {"xx": {"title": "a", "body": "b"}}}).status_code == 400
+    db = SessionLocal(); u = db.get(M.User, "u1"); u.profile = {**(u.profile or {}), "lang": "ta"}; db.commit(); db.close()
+    c = client.post("/admin/campaigns", json={"templateKey": "festive"}, headers=admin).json(); assert c["title"] == "Festive stickers"
+    db = SessionLocal(); x = db.get(M.User, "u5"); x.role = "owner"; db.commit(); email = x.email; db.close()
+    client.post(f"/admin/campaigns/{c['id']}/approve", headers=login(client, email))
+    from app.campaigns import send_due
+    db = SessionLocal(); send_due(db); db.commit()
+    ta = db.query(M.Notice).filter(M.Notice.user_id == "u1", M.Notice.kind == "campaign").order_by(M.Notice.at.desc()).first()
+    en = db.query(M.Notice).filter(M.Notice.user_id == "u2", M.Notice.kind == "campaign").order_by(M.Notice.at.desc()).first(); db.close()
+    assert ta and ta.title == "பண்டிகை ஸ்டிக்கர்கள்" and en and en.title == "Festive stickers"
