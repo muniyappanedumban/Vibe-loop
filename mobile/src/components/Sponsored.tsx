@@ -2,6 +2,7 @@
 // and Blinks. Every ad shows a clear "Sponsored" label with Why this ad · Hide · Report. Events go to the server with the
 // sealed delivery token: impression on show, view after ≥2 s on screen, click on the call to action.
 // Hush NEVER shows ads: this component renders nothing when the Hush module is active, whatever the caller asks.
+import { useFocusHide } from '../lib/focusView';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Image, Linking, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -29,7 +30,8 @@ export function useAd(place: Place) {
     Promise.all([call<any>('GET', `/ads/slot?place=${place}`), loadHidden()]).then(([r]) => { const a: Ad | null = r?.ad ?? null; if (alive) setAd(a && !hidden!.has(a.campaignId ?? a.id ?? '') ? a : null); }).catch(() => alive && setAd(null));
     return () => { alive = false; };
   }, [on, mod, place]);
-  return mod === 'chat' ? null : ad;
+  const hideAds = useFocusHide('sponsored');
+  return mod === 'chat' || hideAds ? null : ad;
 }
 
 function useAdEvents(ad: Ad | null) {

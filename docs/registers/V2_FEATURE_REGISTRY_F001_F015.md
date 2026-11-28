@@ -15,7 +15,7 @@ Source rows: .coord/OWNER_SPEC_V2_FEATURE_REGISTRY.md (owner's verbatim F-table,
 | F010 | glow.digest | none (email/push digests not built) | NEEDS OWNER TEXT |
 | F011 | glow.skills | professional profiles (#277) — "skills" discovery undefined | NEEDS OWNER TEXT |
 | F012 | glow.requests | none (follow/friend requests are a different thing) | NEEDS OWNER TEXT |
-| F013 | glow.focus | Focus modes (`features.focusSwitch`, focus_modes.py) | MAPPED (reuse key) |
+| F013 | glow.focus | `features.focusViewing` (OFF) · viewer Focus toggle (Drift, Drop page) hides admin-listed panels: counts, sound, products, reaction strip, optional sponsored | BUILT |
 | F014 | glow.premiere | none (scheduled posts exist; a premiere/watch-together launch is undefined) | NEEDS OWNER TEXT |
 | F015 | glow.reset | `features.discoveryReset` (OFF, shortcut only) · POST /me/discovery/reset {history|interests|notInterested|all} · statutory DELETE /me/recommendation-history always on | BUILT |
 

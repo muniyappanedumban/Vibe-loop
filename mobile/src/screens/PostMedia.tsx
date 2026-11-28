@@ -17,6 +17,7 @@ import { call } from '../lib/api';
 import { useSocial, Post } from '../store/useSocial';
 import { mediaUri } from './Studio';
 import { PostCard } from './Social';
+import { useFocusView } from '../lib/focusView';
 
 export type MediaItem = { url: string; kind: 'image' | 'video' };
 
@@ -47,11 +48,12 @@ export const PostDetail = withParams(PostDetailScreen, ['id'], 'Post');
 function PostDetailScreen({ navigation, route }: any) {
   const id: string = route?.params?.id ?? '';
   const [p, setP] = useState<Post | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(true);
+  const focus = useFocusView(); useEffect(() => { focus.load(); }, []);
   const load = useCallback(() => { setBusy(true); setErr(null); call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(setP).catch(e => setErr(e.message ?? 'Could not load this post')).finally(() => setBusy(false)); }, [id]);
   useEffect(load, [load]);
   return (
     <Screen>
-      <Header title="Drop" />
+      <Header title="Drop" right={focus.panels ? <Btn small kind={focus.on ? 'prism' : 'ghost'} title={focus.on ? 'Focus on' : 'Focus'} onPress={focus.toggle} /> : undefined} />
       {busy ? <SkeletonCard /> :
         err ? <Card><Text style={T.body}>{err}</Text><Btn small title="Try again" onPress={load} style={{ marginTop: 12 }} /></Card> :
         p ? (<>

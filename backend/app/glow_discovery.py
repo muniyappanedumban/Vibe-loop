@@ -7,6 +7,9 @@ F002 glow.discovery.timebox → features.timeBox (OFF by default)
 F001 glow.discovery.mood → features.moodDiscovery (OFF by default)
   GET /discovery/moods                 the admin's mood labels (on, ordered by weight); OFF → 403, the app shows normal Drift
   GET /discovery/mood?key=Happy        FINITE list (maxItems) of visible public posts tagged with that mood (post.mood or #tag)
+F013 glow.focus → features.focusViewing (OFF by default)
+  The viewer's own "Focus" toggle hides the optional panels the admin lists (counts, sound chip, product tags, reaction
+  strip; "sponsored" only if the admin adds it). GET /discovery/options returns {focus: [panels]} when ON.
 F015 glow.reset → features.discoveryReset (OFF by default; only hides the optional shortcut)
   POST /me/discovery/reset {scope}    history (learned signals stop counting) | interests (picked interests cleared) |
                                       notInterested (hidden posts/authors restored) | all. Only scopes the admin allows.
@@ -29,7 +32,8 @@ STAFF = perm("config")
 SCOPES = ("history", "interests", "notInterested")
 MOODS = [{"key": k, "label": k, "emoji": e, "category": c, "weight": w, "on": True} for k, e, c, w in
          [("Happy", "😊", "feel", 50), ("Funny", "😂", "feel", 45), ("Inspiring", "✨", "grow", 40), ("Relaxing", "🌿", "calm", 35), ("Emotional", "💗", "feel", 30)]]
-DEFAULTS = {"mood": {"moods": MOODS, "maxItems": 40},
+FOCUS_PANELS = ("counts", "sound", "products", "reactionsStrip", "sponsored")
+DEFAULTS = {"focus": {"panels": ["counts", "sound", "products", "reactionsStrip"]}, "mood": {"moods": MOODS, "maxItems": 40},
             "timebox": {"durations": [5, 10, 20], "customMaxMin": 60, "maxItems": 30, "photoSec": 8},
             "reset": {"scopes": list(SCOPES)}}
 WINDOW_DAYS = 14
@@ -77,7 +81,8 @@ def options(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     s = settings(db)
     return {"timebox": {k: s["timebox"][k] for k in ("durations", "customMaxMin")} if feature(db, u, "timeBox") else None,
-            "reset": s["reset"]["scopes"] if feature(db, u, "discoveryReset") else None, "mood": feature(db, u, "moodDiscovery")}
+            "reset": s["reset"]["scopes"] if feature(db, u, "discoveryReset") else None, "mood": feature(db, u, "moodDiscovery"),
+            "focus": s["focus"]["panels"] if feature(db, u, "focusViewing") else None}
 
 @router.get("/discovery/timebox")
 def timebox(minutes: int = Query(..., ge=1, le=240), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -132,6 +137,10 @@ def admin_put(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Dep
         if not (isinstance(t["durations"], list) and 1 <= len(t["durations"]) <= 6 and all(isinstance(x, int) and 1 <= x <= 240 for x in t["durations"])): raise HTTPException(400, "durations: 1–6 whole minutes, 1–240")
         if not (1 <= int(t["customMaxMin"]) <= 240 and 1 <= int(t["maxItems"]) <= 200 and 1 <= int(t["photoSec"]) <= 60): raise HTTPException(400, "customMaxMin 1–240, maxItems 1–200, photoSec 1–60")
         cur["timebox"] = t
+    if "focus" in b:
+        ps = (b["focus"] or {}).get("panels", [])
+        if not isinstance(ps, list) or any(x not in FOCUS_PANELS for x in ps): raise HTTPException(400, f"panels: {', '.join(FOCUS_PANELS)}")
+        cur["focus"] = {"panels": ps}
     if "mood" in b:
         mo = {**cur["mood"], **b["mood"]}; ms = mo.get("moods")
         if not isinstance(ms, list) or not 1 <= len(ms) <= 30: raise HTTPException(400, "moods: 1–30 items")

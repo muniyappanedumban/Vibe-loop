@@ -50,3 +50,11 @@ def test_mood_discovery(client, admin, riya):
     client.put("/admin/glow/discovery", json={"mood": {"moods": [{"key": "Chai", "emoji": "☕", "weight": 90}, {"key": "Funny", "weight": 10, "on": False}]}}, headers=admin)
     assert [m["key"] for m in client.get("/discovery/moods", headers=riya).json()] == ["Chai"]
     assert client.get("/discovery/mood?key=Funny", headers=v).status_code == 404
+
+def test_focus_viewing_panels(client, admin, riya):
+    assert client.get("/discovery/options", headers=riya).json()["focus"] is None
+    _cfg(client, admin, focusViewing=True)
+    assert client.get("/discovery/options", headers=riya).json()["focus"] == ["counts", "sound", "products", "reactionsStrip"]
+    assert client.put("/admin/glow/discovery", json={"focus": {"panels": ["comments"]}}, headers=admin).status_code == 400
+    client.put("/admin/glow/discovery", json={"focus": {"panels": ["counts", "sponsored"]}}, headers=admin)
+    assert client.get("/discovery/options", headers=riya).json()["focus"] == ["counts", "sponsored"]

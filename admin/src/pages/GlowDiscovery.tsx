@@ -5,7 +5,7 @@ import { KIT } from '../App';
 import { api } from '../api';
 
 type Mood = { key: string; label: string; emoji: string; category: string; weight: number; on: boolean };
-type Cfg = { mood: { moods: Mood[]; maxItems: number }; timebox: { durations: number[]; customMaxMin: number; maxItems: number; photoSec: number }; reset: { scopes: string[] } };
+type Cfg = { focus: { panels: string[] }; mood: { moods: Mood[]; maxItems: number }; timebox: { durations: number[]; customMaxMin: number; maxItems: number; photoSec: number }; reset: { scopes: string[] } };
 const SCOPES: [string, string][] = [['history', 'Viewing history'], ['interests', 'Picked interests'], ['notInterested', 'Hidden posts & people']];
 
 export function GlowDiscovery() {
@@ -39,6 +39,11 @@ export function GlowDiscovery() {
           <label>Max items <input type="number" min={1} max={200} value={t.maxItems} onChange={e => setT('maxItems', +e.target.value)} /></label>
           <label>Seconds per photo <input type="number" min={1} max={60} value={t.photoSec} onChange={e => setT('photoSec', +e.target.value)} /></label>
         </div>
+      </Card>
+      <Card title="Focus Viewing (F013)">
+        <p className="note">Turn it on with <b>features.focusViewing</b>. Each viewer can then switch Focus on; it hides the panels ticked here.</p>
+        {[['counts', 'Like / share counts'], ['sound', 'Sound chip'], ['products', 'Product tags'], ['reactionsStrip', 'Reaction strip'], ['sponsored', 'Sponsored posts (business decision)']].map(([k, l]) =>
+          <label key={k} className="row"><input type="checkbox" checked={c.focus.panels.includes(k)} onChange={e => setC({ ...c, focus: { panels: e.target.checked ? [...c.focus.panels, k] : c.focus.panels.filter(x => x !== k) } })} /> {l}</label>)}
       </Card>
       <Card title="Discovery Reset (F015)">
         <p className="note">Turn the shortcut on with <b>features.discoveryReset</b>. The statutory history reset in Privacy always works, whatever this says.</p>
