@@ -182,6 +182,8 @@ async def wh_razorpay(req: Request, x_razorpay_signature: str | None = Header(de
     except ValueError: raise HTTPException(400, "Bad JSON")
     eid = "sha256:" + hashlib.sha256(body).hexdigest()  # the event-id header isn't signed; the body (with its event id + created_at) is
     if not first_time(db, "razorpay", eid): return {"ok": True, "duplicate": True}
+    from .disputes import from_webhook
+    if (d := from_webhook(db, "razorpay", ev)) is not None: db.commit(); return {"ok": True, "dispute": d.get("id"), "status": d.get("status")}
     if (rev := razorpay.refund_event(ev)):
         from .routes_recon import on_refund_event
         r = on_refund_event(db, "razorpay", rev); db.commit(); return {"ok": True, "refund": r.id if r else None, "status": r.status if r else None}
@@ -199,6 +201,8 @@ async def wh_cashfree(req: Request, x_webhook_signature: str | None = Header(def
     except ValueError: raise HTTPException(400, "Bad JSON")
     eid = (req.headers.get("x-idempotency-key") or "")[:100] or "sha256:" + hashlib.sha256((x_webhook_timestamp or "").encode() + body).hexdigest()
     if not first_time(db, "cashfree", eid): return {"ok": True, "duplicate": True}
+    from .disputes import from_webhook
+    if (d := from_webhook(db, "cashfree", ev)) is not None: db.commit(); return {"ok": True, "dispute": d.get("id"), "status": d.get("status")}
     if (rev := cashfree.refund_event(ev)):
         from .routes_recon import on_refund_event
         r = on_refund_event(db, "cashfree", rev); db.commit(); return {"ok": True, "refund": r.id if r else None, "status": r.status if r else None}
