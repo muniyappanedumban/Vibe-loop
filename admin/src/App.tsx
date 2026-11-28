@@ -798,8 +798,7 @@ function Revenue() {
   const ov = useApi<Overview>('/admin/overview');
   const st = useSettings();
   const { run, busy } = useAct();
-  const months = [['Jul', 18200], ['Aug', 22400], ['Sep', 25100], ['Oct', 31800], ['Nov (MTD)', 16900]] as const;
-  const max = Math.max(...months.map(m => m[1]));
+  const mo = useApi<{ months: { month: string; orders: number; gross: number; fees: number; testOrders: number; testGross: number }[]; note: string }>('/admin/revenue/monthly?months=6');
   return <Gate rs={[ov, st]}>{() => {
     const o = ov.data!; const fee = st.settings!.monetisation.feePct;
     return <>
@@ -810,10 +809,14 @@ function Revenue() {
         <Kpi label="Paid to creators" value={inr(o.gross - o.fees)} sub="Live · gross − fees" />
       </div>
       <div className="grid g2-1">
-        <Card title="Monthly report" extra={<Demo />}><div className="vbars">{months.map(([m, v]) => <div key={m}><span className="num">{money(v * fee / 100)}</span><i style={{ height: (v / max) * 160 }} /><small>{m}</small></div>)}</div></Card>
+        <Card title="Monthly report (India time, ₹)" extra={<LivePill />}>{mo.error ? <ApiErr msg={mo.error} retry={mo.reload} /> : !mo.data ? <p className="loading">Loading from API…</p> : (() => {
+          const max = Math.max(1, ...mo.data.months.map(m => m.gross));
+          return <><div className="vbars">{mo.data.months.map(m => <div key={m.month}><span className="num">{inr(m.gross / 100)}</span><i style={{ height: (m.gross / max) * 160 }} /><small>{new Date(m.month + '-01').toLocaleString('en-IN', { month: 'short' })}</small></div>)}</div>
+            <p className="note">{mo.data.note} Fees this period: {inr(mo.data.months.reduce((a, m) => a + m.fees, 0) / 100)}{mo.data.months.some(m => m.testOrders) ? ` · test orders: ${mo.data.months.reduce((a, m) => a + m.testOrders, 0)} (not revenue)` : ''}.</p></>;
+        })()}</Card>
         <Card title="Platform fee">
           <div className="fee">{[5, 8, 10, 12, 15].map(p => <button key={p} disabled={busy} className={'btn ' + (fee === p ? 'prism' : 'ghost')} onClick={() => p !== fee && run(() => kvPut('settings', 'monetisation', { ...st.settings!.monetisation, feePct: p }), `Platform fee set to ${p}%`, st.reload)}>{p}%</button>)}</div>
-          <p className="note">Saved to <code>settings/monetisation</code> and audited. The monthly chart is demo data; billing integration is not connected.</p>
+          <p className="note">Saved to <code>settings/monetisation</code> and audited. Percentage fees are reference-only under the India pricing spec — service fees and packs are set in the price book (Work Pricing / Money). The chart above uses only provider-verified paid orders.</p>
         </Card>
       </div>
     </>;
