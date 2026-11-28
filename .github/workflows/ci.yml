@@ -95,6 +95,8 @@ jobs:
         with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
       - run: npm ci
       - run: npx tsc --noEmit
+      - name: Hush ads only on allowed screens (owner decision 28 Nov)
+        run: node scripts/check-hush-ad-surfaces.mjs
 
   landing:
     name: Landing checks

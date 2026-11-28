@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { HushSponsoredRow } from '../../components/Sponsored';
 import { FadeInUp } from '../../lib/motion';
 import { lexText } from '../../lib/lexicon';
 import { View, Text, Pressable, ScrollView, TextInput, StyleSheet, Platform, KeyboardAvoidingView, Keyboard, ActivityIndicator } from 'react-native';
@@ -93,7 +94,7 @@ export function ChatList({ navigation }: any) {
         </ScrollView>
         {st.error ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}><Text style={[ct.small, { color: CC.coral, flex: 1 }]}>{st.error}</Text><CBtn small title="Retry" onPress={() => chat.loadAll().catch((e: any) => useChat.setState({ error: e?.message ?? 'Couldn’t load chats' }))} /></View> : null}
         {archived.length || showArch ? <CCard onPress={() => setShowArch(!showArch)} style={{ marginBottom: 8, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}><ChatIcon name="folder" size={18} color={CC.teal} /><Text style={[ct.h3, { flex: 1 }]}>{showArch ? '← Back to chats' : `Archived (${archived.length})`}</Text></CCard> : null}
-        {list.map((c, i) => <FadeInUp key={c.id} index={i}><ConvRow c={c} marked={prefs.unread.includes(c.id)} onLong={() => (vaultOn ? setMenu(c) : chat.archive(c.id, !c.archived).catch(() => {}))} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} /></FadeInUp>)}
+        {list.map((c, i) => <FadeInUp key={c.id} index={i}><ConvRow c={c} marked={prefs.unread.includes(c.id)} onLong={() => (vaultOn ? setMenu(c) : chat.archive(c.id, !c.archived).catch(() => {}))} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} />{i === 2 ? <HushSponsoredRow place="hush_inbox" /> : null}</FadeInUp>)}
         {!st.ready && !st.error ? <ActivityIndicator color={CC.teal} style={{ marginVertical: 24 }} accessibilityLabel="Loading chats" /> : null}
         {!list.length && st.ready && !(st.error && !st.convs.length) ? <CCard style={{ alignItems: 'center', gap: 6 }}><BubbleMoji id={120} size={56} /><Text style={ct.h3}>{f === 'requests' ? 'No message requests' : 'No chats here yet'}</Text><Text style={ct.small}>Find friends by their exact @ID.</Text></CCard> : null}
         <LiveFooter />

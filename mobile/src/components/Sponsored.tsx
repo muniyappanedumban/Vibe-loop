@@ -1,7 +1,10 @@
 // #74 In-app ad surfaces — Glow only. Sponsored cards for the feed and explore, a full-screen sponsored page for Flicks
 // and Blinks. Every ad shows a clear "Sponsored" label with Why this ad · Hide · Report. Events go to the server with the
 // sealed delivery token: impression on show, view after ≥2 s on screen, click on the call to action.
-// Hush NEVER shows ads: this component renders nothing when the Hush module is active, whatever the caller asks.
+// Owner decision 28 Nov 2026: Hush may carry ads too, but ONLY in the hush_* places below (chat list, Moods, Channels
+// discovery, business directory), only when the server returns one (each place has its own admin switch, off by default),
+// and never inside a conversation, call, Vault, payment, security or support screen: those screens never render this.
+// Glow places still render nothing while Hush is open, and Hush places render nothing in Glow.
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Image, Linking, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -11,7 +14,9 @@ import { Icon } from './Icon';
 import { call, online, useSession } from '../lib/api';
 import { useMoney } from '../screens/Money2';
 
-export type Place = 'feed' | 'explore' | 'flicks' | 'blinks';
+export type HushPlace = 'hush_inbox' | 'hush_moods' | 'hush_channels' | 'hush_directory';
+export type Place = 'feed' | 'explore' | 'flicks' | 'blinks' | HushPlace;
+const isHush = (p: Place) => p.startsWith('hush_');
 type Ad = { campaignId?: string; id?: string; label: string; sponsor: string; title?: string; body?: string; cta?: string; url?: string; mediaUrl?: string; token?: string; type?: string };
 const SESSION = Math.random().toString(36).slice(2, 14);
 const HIDDEN_KEY = 'vibeloop-hidden-ads';
@@ -24,12 +29,12 @@ const event = (ad: Ad, type: 'impression' | 'view' | 'click') => { if (ad.campai
 export function useAd(place: Place) {
   const on = useMoney('ads'); const mod = useSession(s => s.module); const [ad, setAd] = useState<Ad | null>(null);
   useEffect(() => {
-    if (!on || mod === 'chat' || !online()) { setAd(null); return; }
+    if (!on || (mod === 'chat') !== isHush(place) || !online()) { setAd(null); return; }   // each side only asks for its own places
     let alive = true;
     Promise.all([call<any>('GET', `/ads/slot?place=${place}`), loadHidden()]).then(([r]) => { const a: Ad | null = r?.ad ?? null; if (alive) setAd(a && !hidden!.has(a.campaignId ?? a.id ?? '') ? a : null); }).catch(() => alive && setAd(null));
     return () => { alive = false; };
   }, [on, mod, place]);
-  return mod === 'chat' ? null : ad;
+  return (mod === 'chat') !== isHush(place) ? null : ad;
 }
 
 function useAdEvents(ad: Ad | null) {
@@ -116,3 +121,34 @@ const st = StyleSheet.create({
   menu: { position: 'absolute', right: 0, top: 26, width: 230, backgroundColor: C.surface, borderRadius: 14, borderWidth: 1, borderColor: C.line, zIndex: 20, elevation: 8, shadowColor: '#0E1838', shadowOpacity: 0.15, shadowRadius: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 11 }, rowT: { fontWeight: '700' },
 });
+
+/** A Hush sponsored row (chat list, Moods, Channels): compact, in the Hush look, always labelled Sponsored with the
+ *  advertiser's name, and with the same Why this ad · Hide · Report menu. Renders nothing unless the server sent an ad. */
+export function HushSponsoredRow({ place }: { place: HushPlace }) {
+  const ad0 = useAd(place); const [gone, setGone] = useState(false); const ad = gone ? null : ad0; useAdEvents(ad); const menu = useState<'menu' | 'why' | null>(null);
+  if (!ad) return null;
+  const img = abs(ad.mediaUrl);
+  return (
+    <View style={hst.wrap} accessibilityLabel={`Sponsored by ${ad.sponsor || 'an advertiser'}`}>
+      <View style={hst.row}>
+        {img ? <Image source={{ uri: img }} style={hst.thumb} accessibilityIgnoresInvertColors /> : <View style={[hst.thumb, hst.blank]}><Icon name="shop" size={18} color={C.inkSoft} /></View>}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={hst.label}>{(ad.label || 'Sponsored').toUpperCase()} · {ad.sponsor || 'Advertiser'}</Text>
+          {ad.title ? <Text style={hst.title} numberOfLines={1}>{ad.title}</Text> : null}
+          {ad.body ? <Text style={hst.body} numberOfLines={2}>{ad.body}</Text> : null}
+        </View>
+        {ad.url ? <Pressable onPress={() => { event(ad, 'click'); Linking.openURL(ad.url!).catch(() => {}); }} accessibilityRole="link" style={hst.cta}><Text style={hst.ctaT}>{ad.cta || 'Open'}</Text></Pressable> : null}
+        <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="trigger" state={menu} />
+      </View>
+      <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="panel" state={menu} />
+    </View>
+  );
+}
+const hst = StyleSheet.create({
+  wrap: { borderWidth: 1, borderColor: C.line, borderRadius: 14, marginVertical: 6, overflow: 'hidden', backgroundColor: C.surface },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 },
+  thumb: { width: 44, height: 44, borderRadius: 10 }, blank: { backgroundColor: C.track, alignItems: 'center', justifyContent: 'center' },
+  label: { fontSize: 11, fontWeight: '700', letterSpacing: 0.4, color: C.inkSoft }, title: { fontWeight: '700', color: C.ink }, body: { fontSize: 13, color: C.inkSoft },
+  cta: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: C.line }, ctaT: { fontWeight: '700', color: C.ink, fontSize: 13 },
+});
+

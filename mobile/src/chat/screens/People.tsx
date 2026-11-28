@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { HushSponsoredRow } from '../../components/Sponsored';
 import { View, Text, Pressable, ScrollView, StyleSheet, Share } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import QRCode from 'react-native-qrcode-svg';
@@ -99,6 +100,7 @@ export function Vibes({ navigation }: any) {
         {pend.map(v => <StatusTile key={v.id} v={v} onPress={() => {}} />)}
         {[...mine, ...others].map(v => <StatusTile key={v.id} v={v} onPress={() => navigation.navigate('StatusView', { id: v.id })} />)}
       </View>
+      {st.statuses.length ? <HushSponsoredRow place="hush_moods" /> : null}
       {!st.statuses.length ? <Text style={ct.small}>{netOn ? 'No Moods from your Squad right now.' : 'Moods from your Squad load when you’re back online.'}</Text> : null}
     </CScreen>
   );
