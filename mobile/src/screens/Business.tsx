@@ -141,7 +141,7 @@ export function BusinessCampaignNew({ navigation }: any) {
         {PLACES.map(([k, t]) => allowed.includes(k)
           ? <Card key={k} style={{ marginBottom: 8, borderColor: places.includes(k) ? C.violet : C.line }} onPress={() => toggle(places, setPlaces, k)}><Row icon={places.includes(k) ? 'check' : 'image'} title={t} /></Card>
           : <Card key={k} style={{ marginBottom: 8, opacity: 0.5 }}><Row icon="lock" title={t} sub="Not open to advertisers yet" /></Card>)}
-        <Text style={T.small}>Hush (chats, calls, Moods, Hoods) never shows ads.</Text>
+        <Text style={T.small}>In Hush, ads can appear only in the chat list, between Moods and in Channels discovery, and only where VibeLoop has switched them on. Never inside a chat, a call or the Vault.</Text>
       </>) : step === 3 ? (<>
         <Field label={`Total budget (₹, minimum ₹${minBudget.toLocaleString('en-IN')})`} value={budget} onChangeText={v => setBudget(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
         <Field label="Daily cap (₹, optional)" value={daily} onChangeText={v => setDaily(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />

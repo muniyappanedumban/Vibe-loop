@@ -49,7 +49,7 @@ export function Channels({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CTop title="Channels" right={<CIconBtn name="plus" label="Start a channel" onPress={() => setCreating(!creating)} />} />
-      <Text style={[ct.small, { marginBottom: 10 }]}>One-to-many updates. Only the owner posts; subscribers read and react. No ads, ever.</Text>
+      <Text style={[ct.small, { marginBottom: 10 }]}>One-to-many updates. Only the owner posts; subscribers read and react. Channel posts never carry ads.</Text>
       {creating ? (
         <CCard style={{ marginBottom: 12 }}>
           <CInput label="Channel name" placeholder="e.g. Chai comedy updates" value={name} onChangeText={setName} maxLength={60} />
