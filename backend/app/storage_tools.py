@@ -1,5 +1,5 @@
 """CAT10K M023 Storage (catalogue 02201-02300) — extends Hush Control Room storage (routes_hush_settings.storage_of / autoDownload),
-no duplicate settings. Adds: per-kind summary, large-file finder, duplicate finder (sha256), storage warning threshold, and
+no duplicate settings. GET /me/storage (per-chat breakdown) is curated #078 in PR #428 — not repeated. Adds: per-kind totals + warning (/me/storage/status), large-file finder, duplicate finder (sha256), storage warning threshold, and
 per-chat / per-contact / per-group auto-download overrides resolved on the server (GET /me/storage/autodownload?convId=)."""
 from fastapi import APIRouter, Depends, HTTPException, Body, Query
 from sqlalchemy import select, func
@@ -18,7 +18,7 @@ def need(db, k, p=1):
 def prefs(u):
     import copy; return {"warnBytes": None, "overrides": {}, **copy.deepcopy((u.settings or {}).get("storageTools") or {})}
 
-@router.get("/me/storage")
+@router.get("/me/storage/status")
 def summary(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, "summary")
     rows = db.execute(select(M.MediaFile.kind, func.count(), func.coalesce(func.sum(M.MediaFile.size), 0)).where(M.MediaFile.owner_id == u.id).group_by(M.MediaFile.kind)).all()
