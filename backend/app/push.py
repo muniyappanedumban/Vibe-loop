@@ -27,7 +27,8 @@ CATEGORY = {"message": "messages", "mention": "social", "friend": "social", "pin
             "gift": "money", "earning": "money", "payment": "money", "subscription": "money", "business": "money", "tip": "money",
             "orbit": "location",
             "campaign": "social",  # ADMIN-7 marketing campaigns: off with the Social push switch
-            "copyright": "account", "approval": "account", "test": "account"}
+            "copyright": "account", "approval": "account", "test": "account",
+            "reminder": "account"}  # CAT10K planner task reminders + event alerts
 CATEGORIES = ("messages", "calls", "social", "money", "location", "account")
 PUSH_KINDS = set(CATEGORY)
 RECEIPT_URL = "https://exp.host/--/api/v2/push/getReceipts"
@@ -104,6 +105,8 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
                 ntok = max(1, sum(1 for t in toks if t.provider == "expo"))
                 sent = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == uid, M.PushSend.status == "sent", M.PushSend.at > M.now_ms() - 3_600_000)) or 0
                 if sent >= int(budget) * ntok: return  # still in the in-app notifications list
+            from . import focus_modes as FM  # CAT10K M025: active focus mode holds back pushes except allowed people/chats
+            if not FM.gate(db, u, module, data): db.commit(); return
             if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return   # per-category switch
             if module != "social":
                 gate = hush_gate(db, u, kind, data)
