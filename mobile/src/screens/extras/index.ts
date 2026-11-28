@@ -52,3 +52,9 @@ Object.assign(ADDON_SCREENS, { DeactivateAccount });
 // Helpdesk article (EM-08, #343)
 import { HelpArticle } from '../Hub';
 Object.assign(ADDON_SCREENS, { HelpArticle });
+// Cutroom · Join clips (#49)
+import { JoinClips } from '../JoinClips';
+Object.assign(ADDON_SCREENS, { JoinClips });
+// Studio effects (server FFmpeg; Creator PRD video tools)
+import { StudioFx } from '../StudioFx';
+Object.assign(ADDON_SCREENS, { StudioFx });
