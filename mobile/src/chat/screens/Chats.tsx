@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { GroupWelcome } from './GroupInfo';
 import { useChatLists } from '../chatLists';
 import { useRecentReactions, quickReactions } from '../recentReactions';
 import { useComposerDraft } from '../composerDraft';
@@ -224,6 +225,7 @@ export function ChatRoom({ navigation, route }: any) {
           </CCard>) : null}
         {msgs.some(m => m.pinned) ? <View style={{ backgroundColor: CC.surface, borderRadius: 14, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: CC.line }}><Text style={ct.tiny}>PINNED</Text>{msgs.filter(m => m.pinned).slice(-3).map(m => <Text key={m.id} numberOfLines={1} style={{ fontWeight: '700', marginTop: 4 }}>• {parseToken(m.text) ? 'Special card' : m.text}</Text>)}</View> : null}
         {!netOn ? <View style={{ backgroundColor: CC.sunSoft, padding: 10, borderRadius: 12, marginBottom: 10 }}><Text style={{ fontWeight: '700', color: CC.ink }}>You're offline — reading saved chats. New messages send automatically when you're back.</Text></View> : null}
+        {c.group ? <GroupWelcome id={id} pinned={msgs.filter(m => m.pinned).length} onOpenInfo={() => navigation.navigate('GroupInfo', { id })} /> : null}
         {msgs.map(m =>  <Bubble key={m.id} m={m} me={m.from === 'me'} theme={theme} fs={fs} hold={m.from !== 'me' && !autoDl && !loadedMedia[m.id]} onLoadMedia={() => setLoadedMedia(x => ({ ...x, [m.id]: true }))} name={c.group && m.from !== 'me' ? nameOf(m.from) : undefined} onLong={() => setSel(m)}
           onVote={(i: number) => run(() => chat.msgAction(id, m.id, 'vote', { option: i }))} onOpen={() => run(async () => { const r = await chat.msgAction(id, m.id, 'open'); show(r?.text ? `"${r.text}" — ${r.viewsLeft ? `${r.viewsLeft} view${r.viewsLeft > 1 ? 's' : ''} left` : 'gone after this view'}` : 'Opened'); })}
           onMedia={() => m.attachment?.url && viewer.open({ uri: m.attachment.url, kind: mediaKind(m.attachment), caption: m.text || undefined })}

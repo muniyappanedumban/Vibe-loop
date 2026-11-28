@@ -28,3 +28,11 @@ def test_report_to_group_admins(client, riya):
     assert client.post(f"/conv/{cid}/group/reports/{rep['id']}/resolve", headers=riya, json={"action": "remove"}).json()["removed"] is True
     assert client.get(f"/conv/{cid}/group/reports", headers=riya).json()["reports"] == []
     msgs = {m["id"]: m for m in client.get(f"/conv/{cid}/messages", headers=ua).json()}; assert msgs[mid]["deleted"] is True
+
+
+def test_group_rules(client, riya):
+    """Curated #064: admins set house rules; every member reads them."""
+    cid, (a, _b) = group_conv(client, riya); ua = hdr(client, a)
+    assert client.patch(f"/conv/{cid}/group", headers=ua, json={"rules": "Be kind"}).status_code == 403
+    assert client.patch(f"/conv/{cid}/group", headers=riya, json={"rules": "1. Be kind\n2. No spam"}).json()["rules"].startswith("1. Be kind")
+    assert client.get(f"/conv/{cid}/group", headers=ua).json()["rules"] == "1. Be kind\n2. No spam"

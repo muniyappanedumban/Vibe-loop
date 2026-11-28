@@ -33,7 +33,7 @@ def settings(c: M.Conv) -> dict:
     admins = [a for a in (g.get("admins") or []) if a in c.members and a != owner]
     return {"owner": owner, "admins": admins, "photo": g.get("photo"), "purpose": g.get("purpose", ""),
             "onlyAdminsPost": bool(g.get("onlyAdminsPost")), "approval": bool(g.get("approval")), "townId": g.get("townId"),
-            "slowModeSec": int(g.get("slowModeSec") or 0)}
+            "slowModeSec": int(g.get("slowModeSec") or 0), "rules": g.get("rules", "")}
 
 
 def save(c: M.Conv, g: dict):
@@ -74,7 +74,7 @@ def slow_wait(db: Session, c: M.Conv, uid: str) -> int:
 def out(db: Session, c: M.Conv, u: M.User) -> dict:
     g = settings(c); town = db.get(M.Town, g["townId"]) if g["townId"] else None
     return {**conv_json(db, c, u), "group": True, "myRole": role(c, u.id), "owner": g["owner"], "admins": g["admins"], "photo": g["photo"],
-            "purpose": g["purpose"], "onlyAdminsPost": g["onlyAdminsPost"], "approval": g["approval"], "slowModeSec": g["slowModeSec"],
+            "purpose": g["purpose"], "onlyAdminsPost": g["onlyAdminsPost"], "approval": g["approval"], "slowModeSec": g["slowModeSec"], "rules": g["rules"],
             "slowWaitSec": slow_wait(db, c, u.id),
             "openReports": len([r for r in ((c.state or {}).get(G) or {}).get("reports") or [] if not r.get("done")]) if role(c, u.id) in ("owner", "admin") else 0,
             "roles": {i: role(c, i) for i in c.members},
@@ -97,6 +97,7 @@ class GroupPatch(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=80); photo: str | None = Field(default=None, max_length=300)
     purpose: str | None = Field(default=None, max_length=300); onlyAdminsPost: bool | None = None; approval: bool | None = None
     slowModeSec: int | None = None
+    rules: str | None = Field(default=None, max_length=1000)  # curated #064: house rules shown to newcomers
 
 @router.patch("/conv/{cid}/group")
 def patch_group(cid: str, b: GroupPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
