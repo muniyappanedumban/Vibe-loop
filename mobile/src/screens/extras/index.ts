@@ -66,3 +66,7 @@ ADDON_ENTRIES.push({ route: 'BrandEnquiries', title: 'Brand enquiries', sub: 'â€
 import { AskOrShare } from '../AskOrShare';
 Object.assign(ADDON_SCREENS, { AskOrShare });
 ADDON_ENTRIES.push({ route: 'AskOrShare', title: 'Ask or share a link', sub: 'Question posts and link posts', icon: 'bulb', module: 'glow', flag: 'glow.askOrShare' });
+// Regional Hoods (EM-13-120)
+import { RegionalHoods } from '../../chat/screens/RegionalHoods';
+Object.assign(ADDON_SCREENS, { RegionalHoods });
+ADDON_ENTRIES.push({ route: 'RegionalHoods', title: 'Hoods near you', sub: 'Communities in your state or district', icon: 'towns', module: 'hush', flag: 'hush.regionalHoods' });

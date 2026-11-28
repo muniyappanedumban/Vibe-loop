@@ -250,7 +250,7 @@ export function CreateTown({ navigation }: any) {
     </CScreen>{toast}</View>
   );
 }
-export function TownRoom({ route }: any) {
+export function TownRoom({ route, navigation }: any) {
   const id = route?.params?.id; const st = useChat(); const t = st.towns.find(x => x.id === id); const [ch, setCh] = useState<string | null>(null); const [txt, setTxt] = useState(''); const [board, setBoard] = useState(''); const [newCh, setNewCh] = useState('');
   const { toast, show } = useCToast(); const watchOn = useFeature('hoodWatch');
   useEffect(() => { chat.ensure(); chat.town(id).then(tt => setCh(c => c ?? tt.channels[0]?.id ?? null)).catch(() => {}); }, [id]);
@@ -277,6 +277,7 @@ export function TownRoom({ route }: any) {
         <CCard style={{ marginTop: 14 }}>
           <Text style={ct.h3}>Hood Guard · admin tools</Text>
           {watchOn ? <HoodRules tid={id} t={t} show={show} /> : null}
+          {require('../../lib/config').feature('regionalCommunities') ? <CRow icon="pin" title="Hood region" sub="Tag a state so people nearby can find this Hood" right={<CBtn small kind="ghost" title="Set" onPress={() => navigation.navigate('RegionalHoods', { townId: id })} />} /> : null}
           <CRow icon="link" title={t.invite ? `Invite code: ${t.invite}` : 'No invite code yet'} sub="Rotating revokes the old code" right={<CBtn small kind="ghost" title={t.invite ? 'Rotate' : 'Create'} onPress={() => chat.townInvite(id).then(() => show('Invite code updated')).catch(e => show(e.message, true))} />} />
           <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><CInput placeholder="New topic room name" value={newCh} onChangeText={setNewCh} /></View><CBtn small title="Add room" kind="ink" style={{ height: 50 }} onPress={() => newCh.trim() && chat.townChannel(id, newCh.trim()).then(() => setNewCh('')).catch(e => show(e.message, true))} /></View>
         </CCard>) : null}
