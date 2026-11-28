@@ -2,15 +2,18 @@ import { useEffect, useState } from 'react';
 import { api, getToken, setToken, type Advertiser } from './api';
 import { useRoute } from './router';
 import { ErrorBox, Loading, useLoad } from './ui';
+import { AccountSwitcher, Analytics, Compose, HushLanding, Installs, OrgPage, Preview, forgetCurrent, rememberCurrent } from './extra';
 import {
   BillingPage, CampaignDetail, CampaignEdit, CampaignWizard, Campaigns, Dashboard, InvoiceDetail, Invoices, Leads, Library, Onboard, PaymentResult, Profile, Settings, SignIn, Support, isNoAccount,
 } from './pages';
 
-const NAV = [['/', 'Dashboard'], ['/campaigns', 'Campaigns'], ['/leads', 'Leads'], ['/library', 'Library'], ['/billing', 'Billing'], ['/invoices', 'Invoices'], ['/profile', 'Business'], ['/settings', 'Settings'], ['/support', 'Help']] as const;
+const NAV = [['/', 'Dashboard'], ['/campaigns', 'Campaigns'], ['/compose', 'Post to Glow'], ['/analytics', 'Analytics'], ['/installs', 'App installs'], ['/leads', 'Leads'], ['/library', 'Library'], ['/billing', 'Billing'], ['/invoices', 'Invoices'], ['/profile', 'Business'], ['/team', 'Team'], ['/settings', 'Settings'], ['/support', 'Help']] as const;
 
 export default function App() {
   const [tok, setTok] = useState(getToken);
   useEffect(() => { const f = () => setTok(getToken()); addEventListener('vl-auth', f); return () => removeEventListener('vl-auth', f); }, []);
+  const route = useRoute();
+  if (route.startsWith('/hush')) return <HushLanding />;   // separate Hush business landing (no ads)
   return tok ? <Workspace key={tok} /> : <SignIn />;
 }
 
@@ -18,7 +21,8 @@ function Workspace() {
   const route = useRoute();
   const acc = useLoad(() => api<Advertiser>('/business/account'), []);
   const [menu, setMenu] = useState(false);
-  const signOut = () => { api('/auth/logout', { method: 'POST' }).catch(() => undefined).finally(() => setToken(null)); };
+  const signOut = () => { forgetCurrent(); api('/auth/logout', { method: 'POST' }).catch(() => undefined).finally(() => setToken(null)); };
+  const me = useLoad(() => api<{ handle: string; name: string }>('/me').then(u => { rememberCurrent(u.handle, u.name); return u; }), []);
   const seg = route.split('/').filter(Boolean);
 
   let body;
@@ -27,7 +31,12 @@ function Workspace() {
   else if (!acc.data) body = <Loading />;
   else {
     const adv = acc.data;
-    if (seg[0] === 'campaigns' && seg[1] === 'new') body = <CampaignWizard adv={adv} />;
+    if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'preview') body = <Preview id={seg[1]} />;
+    else if (seg[0] === 'compose') body = <Compose />;
+    else if (seg[0] === 'analytics') body = <Analytics />;
+    else if (seg[0] === 'installs') body = <Installs />;
+    else if (seg[0] === 'team') body = <OrgPage />;
+    else if (seg[0] === 'campaigns' && seg[1] === 'new') body = <CampaignWizard adv={adv} />;
     else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'edit') body = <CampaignEdit id={seg[1]} adv={adv} />;
     else if (seg[0] === 'campaigns' && seg[1]) body = <CampaignDetail id={seg[1]} />;
     else if (seg[0] === 'campaigns') body = <Campaigns />;
@@ -51,6 +60,7 @@ function Workspace() {
         <span className="brand">Glow <b>Adworks</b></span>
         <span className="grow" />
         {acc.data && <span className="muted small biz">{acc.data.businessName}</span>}
+        {me.data && <AccountSwitcher current={me.data.handle} />}
         <button className="btn btn--link" onClick={signOut}>Sign out</button>
       </header>
       <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Adworks">

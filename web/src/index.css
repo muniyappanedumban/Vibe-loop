@@ -50,3 +50,21 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
 @media (max-width:760px){.shell{grid-template-columns:1fr}.menu-btn{display:inline-flex}.side{display:none;position:fixed;top:56px;left:0;right:0;z-index:4;border-bottom:1px solid var(--line)}.side.open{display:flex}.grid2{grid-template-columns:1fr}.biz{display:none}}
 @media print{.top,.side,.noprint{display:none!important}.shell{display:block}body{background:#fff;color:#000}.card{border:0}}
 .thumbs{list-style:none;padding:0;margin:0 0 12px}.thumbs li{display:flex;align-items:center;gap:8px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* ADS-WEB-2 additions */
+.switcher { position: relative; }
+.switcher__menu { position: absolute; right: 0; top: 2.4rem; min-width: 260px; z-index: 20; display: grid; gap: 6px; }
+.card--flat { box-shadow: none; }
+.previews { display: flex; flex-wrap: wrap; gap: 24px; }
+.preview { margin: 0; }
+.preview__frame { width: 300px; min-height: 420px; border: 10px solid #1d1b26; border-radius: 28px; padding: 12px; background: #fff; display: grid; gap: 8px; align-content: start; }
+.preview--wide .preview__frame { width: 560px; min-height: 320px; border-radius: 12px; border-width: 6px; }
+.preview--flicks .preview__frame, .preview--blinks .preview__frame { background: #111; color: #fff; }
+.preview__frame img { width: 100%; border-radius: 10px; object-fit: cover; max-height: 260px; }
+.preview__blank { height: 200px; border-radius: 10px; background: repeating-linear-gradient(45deg, #eee, #eee 10px, #f6f6f6 10px, #f6f6f6 20px); display: grid; place-items: center; color: #555; }
+.preview__label { font-size: 12px; font-weight: 700; color: #545b72; margin: 0; }
+.preview--flicks .preview__label, .preview--blinks .preview__label { color: #ddd; }
+.btn--sm { padding: 6px 12px; font-size: 14px; justify-self: start; }
+.auth--hush { background: linear-gradient(160deg, #0d3b3f, #0d795c); }
+.list { padding-left: 1.2rem; display: grid; gap: 6px; }
+.stack { display: grid; gap: 16px; }
