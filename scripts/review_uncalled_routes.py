@@ -9,7 +9,7 @@ import csv, pathlib, re, sys
 src = sys.argv[1] if len(sys.argv) > 1 else "docs/registers/UNCALLED_ROUTES.csv"
 tests = "\n".join(p.read_text(errors="ignore") for p in pathlib.Path("backend/tests").rglob("*.py"))
 def rx(route):
-    parts = [r"[^/\"'\s]+" if p.startswith("{") else re.escape(p) for p in route.strip("/").split("/")]
+    parts = [r"(?:\{[^}]*\}|[^/\"'\s{}]+)" if p.startswith("{") else re.escape(p) for p in route.strip("/").split("/")]   # id or f-string expr
     return re.compile("/" + "/".join(parts) + r"(?![\w-])")
 out = []
 for r in csv.DictReader(open(src)):
