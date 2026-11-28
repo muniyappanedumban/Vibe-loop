@@ -1,3 +1,4 @@
+import { FeedbackPrompt } from '../components/FeedbackPrompt';
 import { catalogOn, itemId } from '../lib/catalog10k';
 import { useLiveSync } from '../lib/sync';
 import React, { useEffect, useState } from 'react';
@@ -86,6 +87,7 @@ export function Settings({ route, navigation }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={sec ? ({ account: "Account & security", privacy: "Privacy & data", notifications: "Notifications", creation: "Creation & costs", monetisation: "Monetisation", audit: "Audit trail" } as any)[sec] : "Control Room"} sub={sec ? "Control Room" : undefined} />
+        {!sec ? <FeedbackPrompt app="glow" /> : null}
         {show_('account') ? <Section title="Account & security">
           <Card>
             <Row icon="user" title={st.user.name} sub={st.user.handle} />

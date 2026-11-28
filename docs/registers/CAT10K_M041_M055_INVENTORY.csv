@@ -13,10 +13,10 @@ M042.A01,Plan overview,EXISTS,develop backend/app/routes_subs.py:146 (plan+entit
 M042.A02,Renewal reminder,EXISTS,develop routes_subs.py:5 subs_loop renewal window + notify(),,
 M042.A03,Subscription history,EXISTS,develop routes_subs.py:2 event history per subscription,,
 M042.A04,Entitlements,EXISTS,develop routes_subs.py:146 entitlements.active/perks,,
-M042.A05,Plan comparison,MISSING,no compare grep hit in mobile/src,side-by-side plan perks table in Money2 from existing plan list,S
+M042.A05,Plan comparison,MISSING,no compare grep hit in mobile/src,side-by-side plan perks table in Money2 from existing plan list — WAIT: Money2.tsx is changed by PR #414; build after it merges,S
 M042.A06,Trial reminder,MISSING,no trial/free-trial in routes_subs (trial hits are ledger trial balance),trial concept needs model field -> migration,M
-M042.A07,Billing date,PARTIAL,models.py:439 renews_at exists; no 'next billing' row seen in app,show renewsAt as next billing date in subscription card,XS
-M042.A08,Cancellation guidance,PARTIAL,routes_subs.py:180 cancel_at_period_end,"in-app explainer before cancel (what you lose, when it ends)",XS
+M042.A07,Billing date,PARTIAL,models.py:439 renews_at exists; no 'next billing' row seen in app,show renewsAt as next billing date in subscription card — WAIT: Money2.tsx is changed by PR #414; build after it merges,XS
+M042.A08,Cancellation guidance,PARTIAL,routes_subs.py:180 cancel_at_period_end,"in-app explainer before cancel (what you lose, when it ends) — WAIT: Money2.tsx is changed by PR #414; build after it merges",XS
 M042.A09,Invoice history,N-A,owned by PR #414 (task/249-dendo-80: mobile/src/screens/Payments.tsx + backend/app/routes_my_orders.py),,
 M042.A10,Plan support,PARTIAL,support tickets exist (Vibe Desk local task/saathi-voice-vibeloop2b be378ce5),prefilled 'subscription' topic shortcut from plan card,XS
 M043.A01,Suspicious link warning,OWNED,OWNED dendo-80 #271,,
@@ -113,9 +113,9 @@ M052.A01,Document preview,PARTIAL,develop Chats.tsx:8 DocumentPicker; ChatMedia.
 M052.A02,Rename,MISSING,no hit,local display-name rename of received file,S
 M052.A03,Favorite,PARTIAL,starred messages develop; labels OWNED dendo-80 #277,,
 M052.A04,Folder,MISSING,ChatMedia folder icon only,group files into user folders,M
-M052.A05,Search,PARTIAL,ChatMedia list; in-chat search OWNED dendo-80 #269,filename filter in ChatMedia,XS
+M052.A05,Search,BUILT (vibeloop2 local),ChatMedia: find files by name / links by address,,XS
 M052.A06,File size,EXISTS,develop ChatMedia.tsx:37 size(...),,
-M052.A07,Download status,PARTIAL,develop Chats.tsx loadedMedia state,per-file downloaded/not badge,XS
+M052.A07,Download status,PARTIAL,develop Chats.tsx loadedMedia state,no on-device download store exists (files open by link); needs a local file cache first,XS
 M052.A08,Share permission,MISSING,no hit,no-forward flag per file,S
 M052.A09,Expiry reminder,OWNED,OWNED dendo-80 #286 expiring files,,
 M052.A10,Recent files,PARTIAL,ChatMedia per chat; storage OWNED dendo-80 #284,cross-chat recent files list,S
@@ -137,8 +137,8 @@ M054.A05,Contextual tips,MISSING,no hit,one-time tip bubbles stored in AsyncStor
 M054.A06,Help search,EXISTS,develop backend/app/help_center.py:1 help search; Saathi local,,
 M054.A07,FAQ shortcut,EXISTS,develop screens/Hub.tsx help-hub,,
 M054.A08,Problem report,EXISTS(local),local task/saathi-voice-vibeloop2b be378ce5 Contact support; troubleshooting bundle vibeloop4 c195ba09,,
-M054.A09,Feedback prompt,PARTIAL,Saathi feedback local 3e09f23d; idea board vibeloop4 6a32ba13,periodic in-app 'how are we doing' prompt,XS
-M054.A10,Getting started progress,PARTIAL,GetStarted steps develop,progress bar/% persisted,XS
+M054.A09,Feedback prompt,BUILT (vibeloop2 local),"routes_app_feedback.py (/feedback/due, /feedback, /admin/feedback) + FeedbackPrompt in Glow & Hush settings; tests/test_app_feedback.py",,XS
+M054.A10,Getting started progress,BUILT (vibeloop2 local),GetStartedCard progress bar + % done,,XS
 M055.A01,Settings search,OWNED,OWNED dendo-80 #275,,
 M055.A02,Favorite settings,MISSING,no hit,pin settings rows (device),S
 M055.A03,Recent settings,MISSING,no hit,recently opened settings list (device),XS

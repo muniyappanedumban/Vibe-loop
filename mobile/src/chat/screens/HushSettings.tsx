@@ -1,5 +1,6 @@
 // Hush Control Room — every Hush (chat) setting in one place, all persisted on the server.
 // Profile-level privacy → PATCH /me/profile · Hush prefs + quiet hours → GET/PATCH /me/hush-settings (backend/app/routes_hush_settings.py)
+import { FeedbackPrompt } from '../../components/FeedbackPrompt';
 import { catalogOn, itemId } from '../../lib/catalog10k';
 import React, { useCallback, useEffect, useState } from 'react';
 import { PushPrefsCard } from '../../screens/System';
@@ -228,6 +229,7 @@ export function HushChats({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Chats" sub="How Hush looks & behaves" />
+      <FeedbackPrompt app="hush" />
       {fFade ? <CCard>
         <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>Default fade timer for new chats</Text>
         <Chips opts={[[null, 'Off'], [3600, '1 hour'], [86400, '24 hours'], [604800, '7 days']]} value={s.defaultFadeSec} onPick={v => patch({ defaultFadeSec: v })} />
