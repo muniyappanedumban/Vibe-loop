@@ -24,7 +24,7 @@ def test_role_matrix_enforced(client, role):
     assert mine["role"] == role and set(mine["perms"]) == expand_actions(set(DEFAULT_MATRIX[role]))
     for path, _, need in CHECKS:
         r = client.get(path, headers=h)
-        assert (r.status_code == 200) == (need in DEFAULT_MATRIX[role]), (role, path, r.status_code, r.text)
+        assert (r.status_code == 200) == (need in expand_actions(set(DEFAULT_MATRIX[role]))), (role, path, r.status_code, r.text)
     # nobody but the owner edits the matrix
     assert client.put("/admin/roles/support", headers=h, json={"perms": []}).status_code == 403
 
