@@ -1,14 +1,14 @@
 """EM-03 Blueprint: ui_layouts (versioned server-driven screens)
 
-Revision ID: b7d9f1a3c5e8
-Revises: f5d7e9a1b3c6   (re-point onto the head when this PR gets the migration token)
+Revision ID: bbce524573b6
+Revises: d2a4b6c8e0f1   (re-point onto the head when this PR gets the migration token)
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
-revision: str = 'b7d9f1a3c5e8'
-down_revision: Union[str, Sequence[str], None] = 'f5d7e9a1b3c6'
+revision: str = 'bbce524573b6'
+down_revision: Union[str, Sequence[str], None] = 'd2a4b6c8e0f1'
 branch_labels = None
 depends_on = None
 
