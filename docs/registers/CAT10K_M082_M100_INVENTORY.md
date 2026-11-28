@@ -83,6 +83,6 @@ M095.A07 sync preference · M095.A08 backup reminder ·
 M098.A04 preferred media.
 Already exists (no build): M094.A09 favourite chat = chat pin (`conv.state.pinned`).
 Owned by vibeloop5 (EM-18/EM-14, agreed 28 Nov): data saver / "Vibe Lite" mode — reuses `/me/media-prefs`.
-Owned by other open PRs (do not duplicate): M094.A03–A05 quick photo / voice / receipt shortcuts = extra actions for Vibe Tap (#338, vibeloop2) · M087.A06 wallpapers (#423) · M087.A08 seasonal icons (#360) · M093.A09/A10 contrast +
+Owned by other open PRs (do not duplicate): M094.A03 quick photo + A04 quick voice built in Vibe Tap (#338, vibeloop2); A05 quick receipt has no target screen yet; QuickNotes tap added once this branch merges · M087.A06 wallpapers (#423) · M087.A08 seasonal icons (#360) · M093.A09/A10 contrast +
 accessible preset (#333) · M098.A05 sensitive-media blur (#392) · M099.A07 post audience preview (#365/#366) · M096 premium
 entitlements (needs subscription plans #317) · M088/M090 developer/ops tooling (N-A).
