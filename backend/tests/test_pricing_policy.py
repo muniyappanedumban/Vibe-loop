@@ -105,3 +105,22 @@ def test_user_budget_within_admin_range(client, admin, riya):
                                                                          "startAt": now, "endAt": now + 86_400_000})
     assert mk(40000).status_code == 400 and mk(150000).status_code == 400      # below min / above max → refused
     assert mk(75000).status_code == 200                                        # inside → accepted
+
+
+def test_service_price_within_admin_range(client, admin):
+    """P-07 (owner 28 Nov): professionals set their own price only inside the admin range (e.g. ₹500–₹1,000); no range → refused."""
+    PB = _book()
+    if not hasattr(PB, "check_range"): pytest.skip("NOT RUN: price ranges (#318 check_range) not in this checkout")
+    from fastapi import HTTPException
+    with SessionLocal() as db:
+        with pytest.raises(HTTPException) as e: PB.check_range(db, "qa_services", 75000)
+        assert e.value.status_code == 409                                    # fails closed until admin sets a range
+    r = client.put("/admin/prices/ranges/qa_services", headers=admin, json={"min": 50000, "max": 100000, "note": "QA ₹500–₹1,000"})
+    assert r.status_code in (200, 202), r.text
+    if r.status_code == 202: pytest.skip("range is waiting for a second approver (maker-checker on)")
+    with SessionLocal() as db:
+        for bad in (40000, 150000):
+            with pytest.raises(HTTPException) as e: PB.check_range(db, "qa_services", bad)
+            assert e.value.status_code == 400
+        PB.check_range(db, "qa_services", 75000)                              # inside: accepted
+    assert client.get("/pricing/ranges").json()["ranges"]["qa_services"] == {"min": 50000, "max": 100000}
