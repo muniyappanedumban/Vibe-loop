@@ -40,10 +40,10 @@ def test_post_page_player_share_report_and_display_switches(client, admin, riya)
     client.post("/posts", headers=riya, json={"kind": "thought", "text": "older drop"})
     p = client.post("/posts", headers=riya, json={"kind": "thought", "text": "new drop"}).json()
     h = client.get(f"/_site/p/{p['id']}").text
-    assert "wa.me/?text=" in h and f"/p/{p['id']}" in h and "Report" in h and "reactions" in h and "More from" in h and "older drop" in h
+    assert "wa.me/?text=" in h and f"/p/{p['id']}" in h and "Report" in h and "reactions" in h and "Up next" in h and "older drop" in h
     put(client, admin, show={"counts": False, "share": False, "related": False, "report": False})
     h = client.get(f"/_site/p/{p['id']}").text
-    assert "wa.me" not in h and "reactions" not in h and "More from" not in h and "support@dendo.store" not in h
+    assert "wa.me" not in h and "reactions" not in h and "Up next" not in h and "support@dendo.store" not in h
 
 
 def test_validation_perms_audit_and_rollback(client, admin, riya):

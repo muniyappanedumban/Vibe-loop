@@ -167,15 +167,21 @@ def page(req: Request, title: str, desc: str, body: str, path: str = "/", index:
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc[:200])}"><meta name="twitter:image" content="{E(img)}">
 <style>{CSS}</style>{_ld(org)}{''.join(_ld(x) for x in (ld or []))}</head><body>"""
     st = site(req); on = st["sections"]; b = E(c["base"]); bare = not st["enabled"]
-    links = "".join(f'<a href="{b}/{k}">{E(k.title())}</a>' for k in ("explore", "local", "creators", "glow", "hush", "features", "safety", "help") if on[k]) if not bare else ""
-    srch = (f'<form action="{b}/search" role="search"><input name="q" type="search" placeholder="Search creators and Drops" aria-label="Search VibeLoop"></form>'
+    here = path.split("?")[0]
+    RAIL = [("", "/", "⌂", "Home"), ("explore", "/explore", "◎", "Explore"), ("local", "/local", "⌖", "Local"), ("creators", "/creators", "☺", "Creators"),
+            None, ("glow", "/glow", "✦", "Glow"), ("hush", "/hush", "◐", "Hush"), None, ("help", "/help", "?", "Help"), ("safety", "/safety", "⛨", "Safety"), ("about", "/about", "i", "About")]
+    items = [] if bare else [r for r in RAIL if r is None or not r[0] or on[r[0]]]
+    rail = "".join('<hr>' if r is None else f'<a href="{b}{r[1]}"{" aria-current=page class=on" if here == r[1] else ""}><span aria-hidden="true">{r[2]}</span>{r[3]}</a>' for r in items)
+    chipbar = "".join(f'<a href="{b}{r[1]}"{" class=on" if here == r[1] else ""}>{r[3]}</a>' for r in items if r)
+    srch = (f'<form action="{b}/search" role="search" class="q"><input name="q" type="search" placeholder="Search" aria-label="Search VibeLoop"><button aria-label="Search">⌕</button></form>'
             if on["search"] and not bare else "")
-    nav = f"""<a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="{b}/" aria-label="VibeLoop home">vibe<b>loop</b></a>{f'<nav aria-label="Main">{links}</nav>' if links else ''}
-{srch}</header><main id="main">"""
+    app_btn = f'<a class="btn pri get" href="{E(c["play"])}" rel="noopener">Get the app</a>' if c["play"] and not bare else ""
+    nav = f"""<a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="{b}/" aria-label="VibeLoop home">vibe<b>loop</b></a>{srch}{app_btn}</header>
+{f'<nav class="chipbar" aria-label="Main">{chipbar}</nav>' if chipbar else ''}<div class="shell{' norail' if not rail else ''}">{f'<nav class="rail" aria-label="Main">{rail}</nav>' if rail else ''}<main id="main">"""
     fl = [("about", "/about", "About"), ("blog", "/blog", "Blog"), ("help", "/help", "Help"), ("legal", "/legal/privacy", "Privacy"), ("legal", "/legal/terms", "Terms")]
     keep = (lambda k: k == "legal" and st["keepLegal"]) if bare else (lambda k: on[k])
     foot_links = " · ".join(f'<a href="{b}{u}">{l}</a>' for k, u, l in fl if keep(k))
-    foot = f"""</main><footer><div><b>VibeLoop</b>{' · ' + foot_links if foot_links else ''}</div><p class="credit">{E(CREDIT)}</p></footer></body></html>"""
+    foot = f"""</main></div><footer><div><b>VibeLoop</b>{' · ' + foot_links if foot_links else ''}</div><p class="credit">{E(CREDIT)}</p></footer></body></html>"""
     hdr = {"Cache-Control": "public, max-age=300, stale-while-revalidate=3600", "Content-Language": "en-IN"}
     if not idx: hdr["X-Robots-Tag"] = "noindex, nofollow"
     if status >= 500: hdr.update({"Cache-Control": "no-store", "Retry-After": "600"})
@@ -203,7 +209,33 @@ summary{{font-weight:700;cursor:pointer}}.av{{width:72px;height:72px;border-radi
 .row-scroll{{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,260px);gap:14px;align-items:start;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}}
 .row-scroll>*{{scroll-snap-align:start}}.tile{{text-decoration:none;color:#0E1838}}.tile p{{margin:.4em 0}}.vid{{display:flex;align-items:center;justify-content:center;height:140px;border-radius:14px;background:#0E1838;color:#fff;font-size:30px}}
 .chips{{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}}.chip{{padding:6px 14px;border-radius:999px;background:#fff;border:1px solid #E2E6F0;text-decoration:none;font-weight:600}}.chip.on{{background:{NAVY};color:#fff}}.stats{{display:flex;gap:18px;flex-wrap:wrap;color:#69718C;font-size:15px}}.rel{{max-width:720px;margin:20px auto}}.rel .card{{text-decoration:none;color:#0E1838}}.rel .card p{{margin:.3em 0}}@media (max-width:640px){{.top{{position:static}}form input{{min-width:0;width:100%}}form{{width:100%}}.hero{{padding:28px 18px}}}}
-@media (prefers-reduced-motion:no-preference){{.card{{transition:transform .2s}}.card:hover{{transform:translateY(-2px)}}}}"""
+@media (prefers-reduced-motion:no-preference){{.card{{transition:transform .2s}}.card:hover{{transform:translateY(-2px)}}}}
+body{{background:#F7F8FB}}.top{{position:sticky;top:0;z-index:5;display:flex;flex-wrap:nowrap;gap:16px;align-items:center;justify-content:space-between;padding:10px 20px;background:#fff;box-shadow:0 1px 0 #E6E9F2}}
+.q{{flex:1;max-width:640px;display:flex;margin:0 auto}}.q input{{flex:1;min-width:0;border-radius:999px 0 0 999px;border:1px solid #D9DDEA;padding:10px 18px;font:inherit;background:#fff}}
+.q button{{border:1px solid #D9DDEA;border-left:0;border-radius:0 999px 999px 0;background:#F1F3F9;padding:0 20px;font-size:18px;cursor:pointer;color:{NAVY}}}.get{{white-space:nowrap}}
+.shell{{display:grid;grid-template-columns:220px minmax(0,1fr);max-width:1720px;margin:0 auto}}.shell.norail{{grid-template-columns:minmax(0,1fr)}}main{{max-width:none;margin:0;padding:20px 24px;min-width:0}}
+.rail{{position:sticky;top:61px;align-self:start;height:calc(100vh - 61px);overflow:auto;padding:12px 10px;display:flex;flex-direction:column;gap:2px;flex-wrap:nowrap}}
+.rail a{{display:flex;gap:16px;align-items:center;padding:10px 14px;border-radius:12px;color:#0E1838;font-weight:600}}.rail a span{{width:22px;text-align:center;color:{NAVY};font-size:18px}}
+.rail a:hover{{background:#EEF0F7}}.rail a.on{{background:#E8EAF6;color:{NAVY}}}.rail hr{{border:0;border-top:1px solid #E6E9F2;margin:10px 6px;width:auto}}.chipbar{{display:none}}
+.vgrid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:28px 18px}}
+.tile{{display:block;text-decoration:none;color:#0E1838;background:none;box-shadow:none;padding:0;border-radius:0}}.th{{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#0E1838}}
+.th img,.th video{{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}}.th.txt{{display:flex;align-items:center;justify-content:center;padding:18px;color:#fff;font-weight:700;font-size:18px;line-height:1.35;text-align:center}}
+.badge{{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.75);color:#fff;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px}}
+.tile .meta{{display:flex;gap:12px;margin-top:12px}}.tile .meta .av{{width:36px;height:36px;font-size:15px;flex:none}}.tile .meta>div{{display:flex;flex-direction:column;min-width:0}}
+.tile .t{{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:16px;line-height:1.35;margin-bottom:4px}}.tile:hover .t{{color:{NAVY}}}
+.tile.compact{{display:grid;grid-template-columns:168px minmax(0,1fr);gap:10px;margin-bottom:10px}}.tile.compact .th{{border-radius:10px}}.tile.compact .meta{{margin:0}}.tile.compact .t{{font-size:14px}}.tile.compact .th.txt{{font-size:11px;padding:8px}}
+.chips.sticky{{position:sticky;top:61px;z-index:3;background:#F7F8FB;padding:8px 0;margin:-8px 0 12px;flex-wrap:nowrap;overflow-x:auto}}.chip{{white-space:nowrap}}
+.watch{{display:grid;grid-template-columns:minmax(0,1fr) 402px;gap:24px;max-width:1700px}}.watch.solo{{grid-template-columns:minmax(0,1fr);max-width:1100px}}
+.stage{{aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center}}.stage video,.stage img{{width:100%;height:100%;object-fit:contain;display:block;border-radius:0;margin:0;max-height:none}}
+.stage.txt .th{{width:100%;height:100%;border-radius:0;font-size:clamp(20px,3vw,34px)}}.stage.off{{color:#fff}}.wt{{font-size:clamp(19px,2.2vw,22px);line-height:1.3;margin:14px 0 10px}}
+.chan{{display:flex;align-items:center;gap:12px;flex-wrap:wrap}}.chan a{{text-decoration:none;color:#0E1838}}.chan .av{{width:44px;height:44px;font-size:18px}}.chan .btn{{margin-left:auto}}.btn.ghost{{opacity:.7;cursor:default}}
+.descbox{{background:#EEF0F7;border-radius:14px;padding:12px 16px;margin:14px 0}}.descbox p{{margin:.4em 0}}.upnext h2{{font-size:16px;margin:0 0 12px}}.main-col .acts{{margin:14px 0 6px}}
+@media (max-width:1100px){{.watch{{grid-template-columns:minmax(0,1fr)}}.tile.compact{{grid-template-columns:minmax(140px,40%) minmax(0,1fr)}}}}
+@media (max-width:860px){{.shell{{grid-template-columns:minmax(0,1fr)}}.rail{{display:none}}.chipbar{{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;padding:8px 12px;background:#fff;border-bottom:1px solid #E6E9F2;position:sticky;top:57px;z-index:4}}
+.chipbar a{{white-space:nowrap;padding:6px 14px;border-radius:999px;background:#F1F3F9;text-decoration:none;font-weight:600;font-size:14px}}.chipbar a.on{{background:{NAVY};color:#fff}}
+main{{padding:12px}}.top{{padding:8px 12px;gap:10px}}.q button{{padding:0 14px}}.get{{padding:8px 12px;font-size:14px}}.vgrid{{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:22px 14px}}.chips.sticky{{top:105px}}}}
+@media (max-width:520px){{.brand{{font-size:19px}}.get{{display:none}}.vgrid{{grid-template-columns:minmax(0,1fr)}}main{{padding:10px 0}}main>*:not(.vgrid):not(.watch){{margin-left:12px;margin-right:12px}}.vgrid .th{{border-radius:0}}.vgrid .meta{{padding:0 12px}}
+.main-col>*:not(.stage){{margin-left:12px;margin-right:12px}}.stage{{border-radius:0}}.upnext{{padding:0 12px}}.main-col .copy{{width:calc(100% - 24px)}}}}"""
 
 
 def _visible_user(u: M.User | None) -> bool:
@@ -227,8 +259,15 @@ def _avatar(c: dict, u: M.User) -> str:
 # ---------------------------------------------------------------- pages
 @router.get("", response_class=HTMLResponse)
 @router.get("/", response_class=HTMLResponse)
-def home(req: Request):
+def home(req: Request, topic: str = Query("", max_length=30), db: Session = Depends(get_db)):
     if (r := marketing("/")): return r
+    if site(req)["sections"]["explore"]:   # video-first home: real public Drops only, switched by Mission Control → Website → Explore
+        bb = E(cfg(req)["base"]); allp = _public_drops(db, 300)
+        topics = sorted({p.interest for p, _ in allp if p.interest})
+        rows = [(p, u) for p, u in allp if not topic or p.interest == topic]
+        chips = "".join(f'<a class="chip{" on" if (t == topic or (not t and not topic)) else ""}" href="{bb}/{("?topic=" + E(t)) if t else ""}">{E(t or "All")}</a>' for t in ["", *topics])
+        grid = "".join(_card(req, p, u) for p, u in rows[:48]) or "<p class='muted'>No public Drops yet.</p>"
+        return page(req, "VibeLoop: watch public Drops from Indian creators", DESC, f"<nav class='chips sticky' aria-label='Topics'>{chips}</nav><div class='vgrid'>{grid}</div>", "/", index=not topic)
     c = cfg(req)
     cards = "".join(f'<article class="card"><span class="pill {m}">{E(m.title())}</span><h3>{E(n)}</h3><p>{E(d)}</p></article>' for n, m, d in FEATURES)
     faq = "".join(f"<details><summary>{E(q)}</summary><p>{E(a)}</p></details>" for q, a in FAQ)
@@ -391,7 +430,7 @@ def profile(handle: str, req: Request, db: Session = Depends(get_db)):
     # "✓" removed: users.verified only means the email was confirmed, not identity verification (spec §5: badge only if genuinely verified)
     cover = f'<div class="cover" style="background-image:url({E(u.cover)})"></div>' if u.cover else '<div class="cover plain"></div>'
     tabs = "".join(f'<a class="chip{" on" if tab == k else ""}" href="{b}/@{E(u.handle.lstrip("@"))}?tab={k}">{l}</a>' for k, l in (("all", "All Drops"), ("videos", "Videos")))
-    drops = (f'<nav class="chips" aria-label="Drops filter">{tabs}</nav><div class="grid">{grid or "<p class=muted>Nothing here yet.</p>"}</div>') if st["sections"]["posts"] else ""
+    drops = (f'<nav class="chips" aria-label="Drops filter">{tabs}</nav><div class="vgrid">{grid or "<p class=muted>Nothing here yet.</p>"}</div>') if st["sections"]["posts"] else ""
     url = f"{c['base']}/@{u.handle.lstrip('@')}"
     body = f"""<section class="card prof">{cover}<div class="by">{_avatar(c, u)}<div><h1 style="margin:0">{E(u.name)}</h1>
 <p class="muted" style="margin:0">{E(u.handle)}{f" · {followers:,} follower{"" if followers == 1 else "s"}" if st["show"]["counts"] else ""}</p></div></div><p>{E((u.bio or '')[:300])}</p>
@@ -431,16 +470,26 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
     if sh["appPrompt"]:
         app = (f'<p class="muted">Want to react or comment? <a href="{E(c["play"])}" rel="noopener">Get VibeLoop on Google Play</a>. You can keep watching here without it.</p>'
                if c["play"] else '<p class="muted">React and comment in the VibeLoop app. You can keep watching here without it.</p>')
+    followers = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == u.id)) or 0
     rel = ""
     if sh["related"]:
-        more = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.id != p.id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
-                          .order_by(M.Post.at.desc()).limit(6)).all()
-        if more:
-            rel = f'<section class="rel" aria-label="More from {E(u.name)}"><h2>More from {E(u.name)}</h2><div class="grid">' + "".join(
-                f'<a class="card post" href="{b}/p/{E(x.id)}">' + (f'<img src="{E(x.media_url)}" alt="" loading="lazy" width="320" height="320">' if x.media_url and x.media_kind != "video" else
-                                                                     '<p class="muted">▶ Video</p>' if x.media_url else "") + f'<p>{E((x.text or "Drop")[:120])}</p></a>' for x in more) + "</div></section>"
-    body = f"""<article class="card post drop"><div class="by">{_avatar(c, u)}<div>{who}<b>{E(u.name)}</b>{whoend}<br><span class="muted">{E(u.handle)} · <time datetime="{when.isoformat()}">{when.strftime('%d %b %Y')}</time></span></div></div>
-{media}<h1 class="cap">{E(p.text or ('A Drop by ' + u.name))}</h1><p class="tags">{tags}</p>{stats}{share}{app}{report}</article>{rel}"""
+        # Up next: more from this creator first, then same topic from opted-in creators. Deterministic, no hidden ranking.
+        mine = [(x, u) for x in db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.id != p.id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
+                                         .order_by(M.Post.at.desc()).limit(8))]
+        topic = [(x, a) for x, a in _public_drops(db, 60, interest=p.interest) if x.id != p.id and x.author_id != u.id] if p.interest else []
+        nxt = (mine + topic)[:12]
+        if nxt: rel = '<aside class="upnext" aria-label="Up next"><h2>Up next</h2>' + "".join(_card(req, x, a, compact=True) for x, a in nxt) + "</aside>"
+    if not p.media_url: player = f'<div class="stage txt">{_thumb(p)}</div>'
+    elif p.media_kind == "video" and sh["video"]: player = f'<div class="stage">{media}</div>'
+    elif p.media_kind == "video": player = '<div class="stage off"><p>This video plays in the VibeLoop app.</p></div>'
+    else: player = f'<div class="stage"><img src="{E(p.media_url)}" alt="{E((p.text or "Drop by " + u.name)[:100])}"></div>'
+    fl = f' · {followers:,} follower{"" if followers == 1 else "s"}' if sh["counts"] else ""
+    follow = (f'<a class="btn pri" href="{E(c["play"])}" rel="noopener">Follow in the app</a>' if c["play"] else '<span class="btn ghost" title="Following needs the VibeLoop app">Follow in the app</span>') if sh["appPrompt"] else ""
+    desc = f"""<div class="descbox"><b>{f"{reacts:,} reactions · {comments:,} comments · " if sh["counts"] else ""}<time datetime="{when.isoformat()}">{when.strftime('%d %b %Y')}</time></b>
+<p>{E(p.text or '')}</p><p class="tags">{tags}</p>{f'<p class="muted small">{E(p.interest)}{" · " + E(p.mood) if p.mood else ""}</p>' if p.interest else ''}</div>"""
+    body = f"""<div class="watch{'' if rel else ' solo'}"><article class="main-col">{player}<h1 class="wt">{E((p.text or ('A Drop by ' + u.name))[:140])}</h1>
+<div class="chan">{who}{_avatar(c, u)}{whoend}<div>{who}<b>{E(u.name)}</b>{whoend}<br><span class="muted small">{E(u.handle)}{fl}</span></div>{follow}</div>
+{share}{desc}{report}</article>{rel}</div>"""
     return page(req, f"{(p.text or 'Drop')[:60]} · {u.name} on VibeLoop", (p.text or f"A Drop by {u.name}")[:200], body, f"/p/{p.id}", index=indexable_user(u), ld=ld,
                 og_image=p.media_url if p.media_url and p.media_kind != "video" else None)
 
@@ -457,11 +506,26 @@ def _public_drops(db: Session, limit: int = 300, **where) -> list:
     return [(p, us[p.author_id]) for p in rows if indexable_user(us.get(p.author_id))]
 
 
-def _card(req: Request, p: M.Post, u: M.User) -> str:
-    b = E(cfg(req)["base"]); img = p.media_url and p.media_kind != "video"
-    return (f'<a class="card post tile" href="{b}/p/{E(p.id)}">' + (f'<img src="{E(p.media_url)}" alt="" loading="lazy" width="320" height="320">' if img else
-            '<span class="vid" aria-label="Video">▶</span>' if p.media_url else "") +
-            f'<p>{E((p.text or "Drop")[:110])}</p><span class="muted small">{E(u.name)} · {E(p.interest or "")}</span></a>')
+def _ago(ms: int) -> str:
+    d = max(0, int(datetime.now(timezone.utc).timestamp() * 1000) - ms) // 1000
+    for n, w in ((31536000, "year"), (2592000, "month"), (604800, "week"), (86400, "day"), (3600, "hour"), (60, "minute")):
+        if d >= n: k = d // n; return f"{k} {w}{'' if k == 1 else 's'} ago"
+    return "just now"
+
+
+def _thumb(p: M.Post, big: bool = False) -> str:
+    """16:9 frame. Photo → image; video → first frame (preload=metadata, muted, no controls, never plays here); text → colour card."""
+    if p.media_url and p.media_kind != "video":
+        return f'<div class="th"><img src="{E(p.media_url)}" alt="" loading="lazy"></div>'
+    if p.media_url:
+        return f'<div class="th"><video src="{E(p.media_url)}#t=0.5" preload="metadata" muted playsinline tabindex="-1" aria-hidden="true"></video><span class="badge">▶ Video</span></div>'
+    return f'<div class="th txt" style="background:linear-gradient(135deg,hsl({int(p.hue or 200)},60%,32%),hsl({(int(p.hue or 200) + 40) % 360},65%,45%))"><span>{E((p.text or "")[:90])}</span></div>'
+
+
+def _card(req: Request, p: M.Post, u: M.User, compact: bool = False) -> str:
+    b = E(cfg(req)["base"]); c = cfg(req)
+    return (f'<a class="tile{" compact" if compact else ""}" href="{b}/p/{E(p.id)}">{_thumb(p)}<div class="meta">{"" if compact else _avatar(c, u)}'
+            f'<div><b class="t">{E((p.text or "Drop")[:100])}</b><span class="muted small">{E(u.name)}</span><span class="muted small">{E(p.interest or "")} · {_ago(p.at)}</span></div></div></a>')
 
 
 def _shelves(req: Request, groups: dict, base: str, key: str, empty: str) -> str:
@@ -480,7 +544,7 @@ def explore(req: Request, topic: str = Query("", max_length=30), mood: str = Que
     chips = ("<nav class='chips' aria-label='Choose a mood'>" + "".join(f'<a class="chip{" on" if m == mood else ""}" href="{b}/explore?mood={E(m)}">{E(m)}</a>' for m in moods)
              + (f'<a class="chip" href="{b}/explore">Clear</a>' if mood or topic else "") + "</nav>") if moods else ""
     if topic or mood:
-        body = f"<h1>{E(topic or mood)}</h1>{chips}<div class='grid'>" + ("".join(_card(req, p, u) for p, u in rows[:48]) or "<p class='muted'>No public Drops here yet.</p>") + "</div>"
+        body = f"<h1>{E(topic or mood)}</h1>{chips}<div class='vgrid'>" + ("".join(_card(req, p, u) for p, u in rows[:48]) or "<p class='muted'>No public Drops here yet.</p>") + "</div>"
     else:
         groups: dict = {}
         for p, u in rows: groups.setdefault(p.interest or "More", []).append((p, u))
@@ -496,7 +560,7 @@ def local(req: Request, city: str = Query("", max_length=80), db: Session = Depe
     groups: dict = {}
     for p, u in rows: groups.setdefault(u.city.strip(), []).append((p, u))
     if city:
-        body = f"<h1>{E(city)}</h1><div class='grid'>" + ("".join(_card(req, p, u) for p, u in rows[:48]) or "<p class='muted'>No public Drops from here yet.</p>") + "</div>"
+        body = f"<h1>{E(city)}</h1><div class='vgrid'>" + ("".join(_card(req, p, u) for p, u in rows[:48]) or "<p class='muted'>No public Drops from here yet.</p>") + "</div>"
     else:
         body = "<section class='hero slim'><h1>Local</h1><p>Public Drops by city, from the city each creator lists on their profile. We never use your location to show this page.</p></section>" + \
                _shelves(req, groups, "local", "city", "No city shelves yet.")
