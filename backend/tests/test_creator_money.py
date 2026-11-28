@@ -132,3 +132,21 @@ def test_collaborator_split_ledger_and_refund(client, admin, riya):
     assert net == {"usr_riya": 0, "u4": 0}
     run = client.post("/admin/money/reconcile", headers=admin).json()
     assert not [i for i in run["issues"] if i.get("severity") == "error"], run["issues"]
+
+
+def test_loop_metrics(client, admin, riya):
+    from app.db import SessionLocal
+    from app import models as M
+    import datetime as dt
+    on(client, admin); adult("usr_riya")
+    base = client.get("/me/earn/loop-metrics", headers=riya).json()
+    with SessionLocal() as db:
+        for i, st in enumerate(("released", "released", "archived", "testing")):
+            db.add(M.Loop(id=f"lm{i}", owner_id="usr_riya", title="t", template="x", status=st))
+        db.commit()
+    fan = login(client, "u4@demo.vibeloop.app")
+    pay(client.post("/money/tips", json={"to": "usr_riya", "amount": 5000}, headers=fan).json()["orderId"])
+    client.post("/me/earn/costs", json={"month": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m"), "amount": 3000}, headers=riya)
+    r = client.get("/me/earn/loop-metrics", headers=riya).json()
+    assert r["loops"]["released"] == base["loops"]["released"] + 2 and r["loops"]["finished"] == base["loops"]["finished"] + 3
+    assert r["verifiedRelationships"] >= 1 and r["costPerVerifiedRelationship"] == 3000 // r["verifiedRelationships"]

@@ -387,3 +387,18 @@ def answer_split(pid: str, action: str, u: M.User = Depends(current_user), db: S
     else: parts = [x for x in parts if x["userId"] != u.id]
     r.value = parts; audit(db, u.id, f"split.{action}", pid); db.commit()
     return {"accepted": action == "accept"}
+
+
+# ---------- PRD-187 / PRD-189 (vlq #230): Loop → public conversion and cost per verified relationship ----------
+@router.get("/me/earn/loop-metrics")
+def loop_metrics(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Real numbers only. Conversion = Loops released publicly ÷ Loops that finished testing (released, archived or failed).
+    A verified relationship = a supporter who has actually paid you at least once; cost = the costs you logged (/me/earn/costs)."""
+    rows = db.execute(select(M.Loop.status, func.count()).where(M.Loop.owner_id == u.id, M.Loop.demo.is_(False)).group_by(M.Loop.status)).all()
+    by = {s: n for s, n in rows}; done = sum(n for s, n in by.items() if s != "testing")
+    paying = len(fans(u, db)); spent = sum(r["amount"] for r in (_get(db, f"costs:{u.id}") or []))
+    return {"loops": {"testing": by.get("testing", 0), "finished": done, "released": by.get("released", 0)},
+            "conversionRate": round(by.get("released", 0) / done, 3) if done else None,
+            "verifiedRelationships": paying, "costLogged": spent,
+            "costPerVerifiedRelationship": round(spent / paying) if paying and spent else None,
+            "note": "None = not enough data yet; nothing here is estimated"}
