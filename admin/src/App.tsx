@@ -2126,6 +2126,26 @@ function MemberSecurity({ id }: { id: string }) {
     </>}
   </>;
 }
+type ModeInfo = { mode: 'general' | 'professional' | 'organisation'; platform: string | null; context: string; changedAt: number | null };
+const MODE_LABEL: Record<string, string> = { general: 'General', professional: 'Professional', organisation: 'Organisation' };
+/** #152 account mode (security perm): staff can only move an account DOWN, with a reason the member is told. */
+function MemberAccountMode({ id }: { id: string }) {
+  const r = useApi<ModeInfo>(`/admin/users/${encodeURIComponent(id)}/account-mode`); const { run, busy } = useAct(); const s = r.data;
+  const lower = s ? (['general', 'professional'] as const).filter(m => ['general', 'professional', 'organisation'].indexOf(m) < ['general', 'professional', 'organisation'].indexOf(s.mode)) : [];
+  const down = (mode: string) => { const reason = prompt(`Move to ${MODE_LABEL[mode]}? The member is notified with this reason (at least 5 characters).`);
+    if (reason && reason.trim().length >= 5) run(() => api(`/admin/users/${encodeURIComponent(id)}/account-mode`, { method: 'POST', body: { mode, reason: reason.trim() } }), `Moved to ${MODE_LABEL[mode]}`, r.reload); };
+  if (r.error?.startsWith('Requires permission')) return null;  // only security staff see this section
+  return <>
+    <h6 className="dsec">Account mode</h6>
+    {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !s ? <p className="loading">Loading…</p> : <>
+      <div className="kv"><span>Mode</span><span><Pill tone={s.mode === 'general' ? 'gray' : 'violet'}>{MODE_LABEL[s.mode]}</Pill></span>
+        <span>Platform</span><span>{s.platform ?? 'not chosen'}</span><span>Using as</span><span>{s.context}</span>
+        <span>Changed</span><span>{s.changedAt ? ago(s.changedAt) : '—'}</span></div>
+      {lower.length > 0 && <div className="row mt">{lower.map(m => <button key={m} className="btn sm danger" disabled={busy} onClick={() => down(m)}>Move to {MODE_LABEL[m]}</button>)}</div>}
+      <p className="note">Staff can only lower an account (e.g. misuse of professional tools); upgrades are the member's own choice.</p>
+    </>}
+  </>;
+}
 function MemberDrawer({ id, close }: { id: string; close: () => void }) {
   const r = useApi<Member>('/admin/users/' + encodeURIComponent(id));
   useEffect(() => { const f = (e: KeyboardEvent) => e.key === 'Escape' && close(); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, [close]);
@@ -2149,6 +2169,7 @@ function MemberDrawer({ id, close }: { id: string; close: () => void }) {
         <span>Links</span><span>{m.links.length ? m.links.map(l => <a key={l} className="link" href={l} target="_blank" rel="noreferrer">{l}</a>) : '—'}</span>
         <span>Joined</span><span>{when(m.createdAt)}</span><span>User id</span><code>{m.id}</code></div>
       <MemberSecurity id={m.id} />
+      <MemberAccountMode id={m.id} />
     </>}
   </aside></div>;
 }
