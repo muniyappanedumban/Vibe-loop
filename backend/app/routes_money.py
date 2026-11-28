@@ -56,7 +56,8 @@ def inr(amount: int, currency: str = "INR") -> dict:
     return {"amount": amount, "currency": currency, "display": display(amount, sym)}
 
 def plan_json(db, p: M.Plan, country: str) -> dict:
-    return {"id": p.id, "name": p.name, "perks": p.perks or [], "period": p.period, "price": price_for(db, p.prices or {}, country), "demo": p.demo}
+    from .plan_extras import meta
+    return {"id": p.id, "name": p.name, "perks": p.perks or [], "period": p.period, "price": price_for(db, p.prices or {}, country), "demo": p.demo, **meta(db, p.id)}
 
 def order_json(o: M.Order) -> dict:
     return {"id": o.id, "kind": o.kind, "refId": o.ref_id, "creatorId": o.creator_id, "amount": o.amount, "currency": o.currency, "provider": o.provider,
@@ -111,9 +112,10 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
 
 # ---------- app endpoints ----------
 @router.get("/money/plans")
-def plans(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def plans(module: Literal["glow", "hush"] | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "subscriptions"); c = country_of(u)
-    return [plan_json(db, p, c) for p in db.scalars(select(M.Plan).where(M.Plan.active == True).order_by(M.Plan.sort, M.Plan.at))]  # noqa: E712
+    out = [plan_json(db, p, c) for p in db.scalars(select(M.Plan).where(M.Plan.active == True).order_by(M.Plan.sort, M.Plan.at))]  # noqa: E712
+    return [x for x in out if not module or x["module"] in (module, "both")]
 
 class SubscribeIn(BaseModel): planId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] = "razorpay"
 @router.post("/money/subscribe")
