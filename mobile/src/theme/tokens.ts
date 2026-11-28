@@ -5,7 +5,7 @@ export const C = {
   surface: '#FFFFFF',
   ink: '#0E1838',
   ink2: '#1A2550',
-  inkSoft: '#5E667F',   // EM-24-024: 5.2:1 on bg (was #69718C, 4.4:1 — below WCAG AA)
+  inkSoft: '#545B72',   // EM-24-024: 6.7:1 on white, 5.2:1 on the grey chip/card tint #DFE1EC (was #5E667F, 4.4:1 there)
   line: '#E2E6F0',
   violet: '#1B2A7A',
   violetSoft: '#E6E9F5',
@@ -15,7 +15,7 @@ export const C = {
   lime: '#E5488A',
   mint: '#2BD9A8',
   mintSoft: '#DDF8EF',
-  danger: '#EB0016',   // EM-24-024: white text on it 4.6:1 (was #FF4D5E, 3.2:1)
+  danger: '#C80013',   // EM-24-024: white text on it 6.1:1, and 5.1:1 as text on its own pale tint (was #EB0016, 3.9:1 there)
   dangerSoft: '#FFE5E8',
   amber: '#FFC23D',
   white: '#FFFFFF',
@@ -23,7 +23,7 @@ export const C = {
   money: '#0E7A4F',
   moneySoft: '#E3F4EC',
   track: '#E8EAF1',
-  warn: '#9A6700',
+  warn: '#875A00',     // 5.5:1 on its pale tint #FFF4D6 (was #9A6700, 4.4:1)
   warnSoft: '#FFF4D6',
   /** Always-dark surface (chips, hero cards with white text). Stays dark in Dark appearance, unlike `ink`. */
   night: '#0E1838',
