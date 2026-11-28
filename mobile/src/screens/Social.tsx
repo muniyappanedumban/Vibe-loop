@@ -33,6 +33,11 @@ import { SuggestBar, stickerToken, parseSticker } from '../components/SuggestBar
 import { shareOutside } from './Micro';
 import { call as apiCall } from '../lib/api';
 import { QuickTapBar } from '../components/QuickTaps';
+import { TOKENS } from '../theme/applyTheme';
+// EM-04 #360 variant: Blink ring style chosen by the admin (gradient = today's look)
+const RING = (TOKENS.social?.variants?.storyRing ?? 'gradient') as 'gradient' | 'solid' | 'dashed';
+// EM-04 variants.reelOverlay: 'full' (default) shows every action; 'minimal' keeps react/comment/share/save and a 2-line caption.
+const REEL_MIN = TOKENS.social?.variants?.reelOverlay === 'minimal';
 import { isAudioUrl } from '../lib/uploads';
 import { VoicePlayer } from '../chat/VoiceNote';
 import { mediaUri } from './Studio';
@@ -56,7 +61,7 @@ export function SparkRow({ navigation }: any) {
       </Pressable>
       {sp.map((x, i) => { const c = creator(x.by); const on = !seen.includes(x.id); return (
         <Pressable key={x.id} onPress={() => navigation.navigate('Sparks', { start: i })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={`${c.name} Spark`}>
-          <Pulse active={on}><LinearGradient colors={on ? (x.close ? ['#2BD9A8', '#2FB67C'] : (VIVID as any)) : [C.line, C.line]} style={s.sparkRing}><View style={s.sparkInner}><Avatar name={c.name} hue={c.hue} size={54} /></View></LinearGradient></Pulse>
+          <Pulse active={on}><LinearGradient colors={on ? (x.close ? ['#2BD9A8', '#2FB67C'] : RING === 'solid' ? [C.violet, C.violet] : (VIVID as any)) : [C.line, C.line]} style={[s.sparkRing, RING === 'dashed' && on ? { padding: 0, borderWidth: 3, borderStyle: 'dashed', borderColor: x.close ? '#2BD9A8' : C.violet, backgroundColor: 'transparent' } : null]}><View style={s.sparkInner}><Avatar name={c.name} hue={c.hue} size={54} /></View></LinearGradient></Pulse>
           <Text style={s.sparkName} numberOfLines={1}>{c.name.split(' ')[0]}</Text>
         </Pressable>); })}
     </ScrollView>
@@ -364,8 +369,8 @@ export function Motion({ navigation }: any) {
               {[{ i: mine ? null : 'heart', moji: mine ? REACTIONS.find(r => r.key === mine)!.id : null, n: compact(Object.values(p.reactions).reduce((a, b) => a + b, 0)), on: () => st.react(p.id, 'heart'), l: 'React' },
                 { i: 'comment', n: String(p.comments.length), on: () => online() && navigation.navigate('Comments', { id: p.id }), l: 'Comments' }, { i: 'send', n: String(p.shares), on: () => { st.share(p.id); shareOutside(p); }, l: 'Share' },
                 { i: 'bookmark', n: st.saved.includes(p.id) ? 'Saved' : 'Save', on: () => st.save(p.id), l: 'Save' },
-                ...(online() ? [{ i: 'chat', n: 'Talk', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }), l: 'Reel2Talk' }] : []),
-                ...(online() && partyOn && (p as any).mediaKind === 'video' ? [{ i: 'users', n: 'Party', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, party: true }), l: 'Watch together' }] : [])].map((b: any) => (
+                ...(!REEL_MIN && online() ? [{ i: 'chat', n: 'Talk', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }), l: 'Reel2Talk' }] : []),
+                ...(!REEL_MIN && online() && partyOn && (p as any).mediaKind === 'video' ? [{ i: 'users', n: 'Party', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, party: true }), l: 'Watch together' }] : [])].map((b: any) => (
                 <Pressable key={b.l} onPress={b.on} accessibilityLabel={b.l} style={{ alignItems: 'center', gap: 4 }}>
                   <View style={[s.railBtn, short && s.railBtnS]}>{b.moji ? <VibeMoji id={b.moji} size={short ? 26 : 30} /> : <Icon name={b.i} size={short ? 22 : 26} color="#fff" />}</View>
                   {!short || /^\d/.test(b.n) ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{b.n}</Text> : null}
@@ -377,7 +382,7 @@ export function Motion({ navigation }: any) {
                 <Text style={{ color: '#fff', fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>{c.handle}</Text>
                 <Pressable onPress={() => st.follow(p.by)} style={s.followBtn}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{followLabel(st, p.by)}</Text></Pressable>
               </View>
-              <Text style={{ color: '#fff', fontWeight: '600', marginTop: 10, fontSize: 15, lineHeight: 21 }}>{p.text}</Text>
+              <Text style={{ color: '#fff', fontWeight: '600', marginTop: 10, fontSize: 15, lineHeight: 21 }} numberOfLines={REEL_MIN ? 2 : undefined}>{p.text}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}><Icon name="music" size={14} color="#fff" /><Text style={{ color: 'rgba(255,255,255,0.8)', fontWeight: '600', fontSize: 12 }}>Original audio · {c.name}</Text></View>
             </View>
           </Pressable>); }} />

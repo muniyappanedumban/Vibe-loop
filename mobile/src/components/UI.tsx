@@ -29,12 +29,15 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
 
 export function Header({ title, sub, right, back = true }: { title: string; sub?: string; right?: React.ReactNode; back?: boolean }) {
   const nav = useNavigation<any>(); const shown = useLexTitle(title);
+  // EM-04 #360 header variant: plain (today), large (bigger title) or centered (title always centred)
+  const hv = (() => { try { return require('../theme/applyTheme').TOKENS.social?.variants?.header ?? 'plain'; } catch { return 'plain'; } })();
+  const center = hv === 'centered' || !(back && nav.canGoBack());
   return (
     <View style={st.header}>
       {back && nav.canGoBack() ? <IconBtn name="back" onPress={() => nav.goBack()} label="Back" /> : right ? <View style={{ width: 44 }} /> : null}
-      <View style={{ flex: 1, alignItems: back && nav.canGoBack() ? 'flex-start' : 'center' }}>
-        <Text style={T.h2} numberOfLines={1} accessibilityRole="header">{shown}</Text>
-        {sub ? <Text style={[T.small, { marginTop: 2, textAlign: back && nav.canGoBack() ? 'left' : 'center' }]}>{lexText(sub)}</Text> : null}
+      <View style={{ flex: 1, alignItems: center ? 'center' : 'flex-start' }}>
+        <Text style={hv === 'large' ? T.h1 : T.h2} numberOfLines={1} accessibilityRole="header">{shown}</Text>
+        {sub ? <Text style={[T.small, { marginTop: 2, textAlign: center ? 'center' : 'left' }]}>{lexText(sub)}</Text> : null}
       </View>
       {right}
     </View>

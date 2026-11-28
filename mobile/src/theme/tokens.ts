@@ -36,6 +36,8 @@ export const NIGHT_CARD = ['#24339A', '#111A55'] as const;
 export const NIGHT = ['#1B2A7A', '#0E1838'] as const;
 export const R = { sm: 10, md: 16, lg: 22, pill: 999 };
 export const S = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
+/** Default icon size; EM-04 sizes.icon token can change it (applied before modules load). */
+export const ICON = { size: 22 };
 export const T = {
   h1: { fontSize: 28, fontWeight: '700' as const, letterSpacing: -0.4, color: C.ink },
   h2: { fontSize: 21, fontWeight: '700' as const, letterSpacing: -0.2, color: C.ink },
