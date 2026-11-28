@@ -191,8 +191,10 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
     u = M.User(email=b.email.lower(), handle=h, name=b.name, password_hash=hash_password(b.password), role="creator")
     db.add(u); db.flush(); audit(db, u.handle, "auth.signup")
     from .routes_security import start_session
-    tok = start_session(db, u, req, "sign-up"); db.commit()
-    return {"token": tok, "user": user_admin_json(u)}
+    tok = start_session(db, u, req, "sign-up")
+    from .refresh_tokens import issue, sid_of
+    rt = issue(db, u, sid_of(tok)); db.commit()
+    return {"token": tok, "refreshToken": rt, "user": user_admin_json(u)}
 @app.post("/auth/login")
 def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     ident = b.email.strip().lower()[:200]
@@ -762,4 +764,5 @@ from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped 
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
 from . import routes_transfers; app.include_router(routes_transfers.router)  # HGV2-16 folder transfers + per-account caps/quota
 from . import staff_security; app.include_router(staff_security.router)  # EM-19 staff scope, session lifetime, IP allow-list, break-glass
+from . import refresh_tokens; app.include_router(refresh_tokens.router)  # EM-20-006 refresh-token rotation + reuse detection
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
