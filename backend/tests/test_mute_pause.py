@@ -23,3 +23,13 @@ def test_pause_all_with_end_time(client, riya, expo):
     n = len(expo); client.post("/conv/cv_u1/messages", headers=riya, json={"text": "later"}); assert len(expo) == n
     assert client.put("/me/push-pause", headers=a1, json={}).json()["pausedUntil"] is None
     client.post("/conv/cv_u1/messages", headers=riya, json={"text": "now"}); assert len(expo) == n + 1
+
+
+def test_pause_lets_account_alerts_through(client, riya, expo):
+    """Review fix: a pause never drops account/security pushes (new-device sign-in, 2FA changes)."""
+    a1 = u(client, "u1"); client.post("/push/token", headers=a1, json={"token": "ExponentPushToken[m3]", "platform": "ios"})
+    client.put("/me/push-pause", headers=a1, json={"minutes": 60})
+    from app.push import _send
+    n = len(expo); _send("u1", "security", "New sign-in", "Was this you?", {}); assert len(expo) == n + 1
+    n = len(expo); client.post("/conv/cv_u1/messages", headers=riya, json={"text": "still paused"}); assert len(expo) == n
+    client.put("/me/push-pause", headers=a1, json={})

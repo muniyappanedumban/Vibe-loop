@@ -98,7 +98,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             if module == "social" and prof(u)["focus_social_muted"]: return  # Focus Switch
             urgent = bool(((data or {}).get("params") or {}).get("urgent")) and (((u.settings or {}).get("hush") or {}).get("allowUrgent") == "friends")  # P05
             if in_quiet_hours(u.settings or {}) and not urgent: return
-            if ((u.settings or {}).get("pushPausedUntil") or 0) > M.now_ms() and not urgent: return  # curated #038: one-tap pause
+            if ((u.settings or {}).get("pushPausedUntil") or 0) > M.now_ms() and not urgent and CATEGORY.get(kind, "account") != "account": return  # curated #038: one-tap pause; account/security alerts still arrive
             budget = ((u.settings or {}).get("push") or {}).get("budgetPerHour")  # proposal P10: you set the ceiling; calls + account alerts are exempt
             if budget and not urgent and CATEGORY.get(kind, "account") not in ("calls", "account"):
                 ntok = max(1, sum(1 for t in toks if t.provider == "expo"))

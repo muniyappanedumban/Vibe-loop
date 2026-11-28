@@ -67,7 +67,7 @@ def slow_wait(db: Session, c: M.Conv, uid: str) -> int:
     """Seconds this member must still wait before posting again (0 = may post). Admins are never slowed."""
     sec = settings(c)["slowModeSec"] if c.group else 0
     if not sec or role(c, uid) in ("owner", "admin"): return 0
-    last = db.scalar(select(func.max(M.ChatMsg.at)).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender == uid, M.ChatMsg.kind != "system"))
+    last = db.scalar(select(func.max(M.ChatMsg.at)).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender == uid, M.ChatMsg.kind != "system", M.ChatMsg.at <= M.now_ms()))  # scheduled (future) messages don't count
     return max(0, int((last + sec * 1000 - M.now_ms() + 999) // 1000)) if last else 0
 
 

@@ -36,3 +36,14 @@ def test_group_rules(client, riya):
     assert client.patch(f"/conv/{cid}/group", headers=ua, json={"rules": "Be kind"}).status_code == 403
     assert client.patch(f"/conv/{cid}/group", headers=riya, json={"rules": "1. Be kind\n2. No spam"}).json()["rules"].startswith("1. Be kind")
     assert client.get(f"/conv/{cid}/group", headers=ua).json()["rules"] == "1. Be kind\n2. No spam"
+
+
+def test_slow_mode_ignores_scheduled(client, riya):
+    """Review fix: a message scheduled for later doesn't keep its sender slowed until then."""
+    from app.db import SessionLocal
+    from app import models as M
+    cid, (a, _b) = group_conv(client, riya); ua = hdr(client, a)
+    client.patch(f"/conv/{cid}/group", headers=riya, json={"slowModeSec": 30})
+    with SessionLocal() as db:
+        db.add(M.ChatMsg(conv_id=cid, sender=a, kind="text", text="later", at=M.now_ms() + 3_600_000, send_at=M.now_ms() + 3_600_000)); db.commit()
+    assert client.post(f"/conv/{cid}/messages", headers=ua, json={"text": "now"}).status_code == 200
