@@ -327,17 +327,3 @@ function LocationPanel({ x, set }: { x: ExtraTargeting; set: (x: ExtraTargeting)
   );
 }
 
-function PlaceFinder({ onAdd }: { onAdd: (kind: 'state' | 'pin', value: string, exclude: boolean) => void }) {
-  const st = useLoad(() => api<{ code: string; name: string }[]>('/geo/states').catch(() => []), []);
-  const [pin, setPin] = useState(''); const [hit, setHit] = useState<{ pin: string; district: string | null; state: { name: string } | null } | null>(null); const [err, setErr] = useState<string | null>(null);
-  const look = (p: string) => { setPin(p); setHit(null); setErr(null); if (/^[1-9]\d{5}$/.test(p)) api<typeof hit>(`/geo/pin/${p}`).then(setHit).catch(e => setErr(e.message)); };
-  return (
-    <div className="grid2" style={{ marginBottom: 8 }}>
-      {st.data?.length ? <Field label="Add a state / UT"><select value="" onChange={e => { if (e.target.value) onAdd('state', e.target.value, false); }}><option value="">Choose…</option>{st.data.map(s => <option key={s.code} value={s.code}>{s.name} ({s.code})</option>)}</select></Field> : null}
-      <Field label="Look up a PIN code" hint={hit ? `${hit.pin}: ${hit.district ?? '—'}, ${hit.state?.name ?? ''}` : err ?? '6 digits'}>
-        <div className="row"><input value={pin} onChange={e => look(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" aria-label="PIN code" />
-          {hit ? <><button type="button" className="btn" onClick={() => onAdd('pin', hit.pin, false)}>Include</button><button type="button" className="btn btn--link" onClick={() => onAdd('pin', hit.pin, true)}>Exclude</button></> : null}</div>
-      </Field>
-    </div>
-  );
-}
