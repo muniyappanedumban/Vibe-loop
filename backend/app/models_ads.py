@@ -46,7 +46,7 @@ class Campaign(Base):
     start_at: Mapped[int] = mapped_column(BigInteger); end_at: Mapped[int] = mapped_column(BigInteger)
     targeting: Mapped[dict] = mapped_column(JSON, default=dict)              # {countries:[], interests:[], adultsOnly: bool}
     placements: Mapped[list] = mapped_column(JSON, default=lambda: ["feed"])
-    status: Mapped[str] = mapped_column(String(12), default="draft", index=True)  # draft|pending|changes|approved|active|paused|completed|rejected|cancelled
+    status: Mapped[str] = mapped_column(String(12), default="draft", index=True)  # draft|pending|changes|approved|active|paused|completed|rejected|cancelled|on_hold|archived (ad_review)
     review_note: Mapped[str] = mapped_column(String(300), default=""); reviewed_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     spent: Mapped[int] = mapped_column(Integer, default=0); impressions: Mapped[int] = mapped_column(Integer, default=0); clicks: Mapped[int] = mapped_column(Integer, default=0)
     cpm_rate: Mapped[int] = mapped_column(Integer, default=0)                # paise per 1000 impressions, locked at approval
