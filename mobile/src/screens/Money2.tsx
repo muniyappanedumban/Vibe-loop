@@ -1,6 +1,6 @@
 // Admin-switchable money features. Each screen renders only when the server config enables it (money && feature).
 // Payments use the provider's hosted checkout (Razorpay / Cashfree payment links) — no card data touches the app.
-import { Shine } from '../lib/motionKit';
+import { Shine, Steps } from '../lib/motionKit';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -201,6 +201,7 @@ export function RefundRequests({ route }: any) {
         : !rows.length ? <Text style={T.small}>No refund requests.</Text>
         : rows.map(r => <Card key={r.id} style={{ marginBottom: 8 }}>
             <Text style={T.h3}>{r.ticket ?? 'Refund'} · ₹{((r.refund?.amount ?? r.orderAmount ?? 0) / 100).toLocaleString('en-IN')}</Text>
+            {r.status === 'rejected' || r.status === 'failed' ? null : <Steps motionKey="both.refund_status" steps={['Requested', 'Approved', 'Refunded']} reached={({ requested: 0, approved: 1, refunded: 2 } as Record<string, number>)[r.status] ?? 0} style={{ marginVertical: 6 }} />}
             <Text style={T.small}>{RSTATUS[r.status] ?? r.status}{r.message ? ` · ${r.message}` : ''}</Text>
             <Text style={[T.small, { color: C.inkSoft }]}>{new Date(r.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}{r.refund?.providerRef ? ` · ref ${r.refund.providerRef}` : ''}</Text>
           </Card>)}

@@ -1,7 +1,7 @@
 // EM-17-110/111/113 · My payments: history, the result after checkout (pending / paid / failed + retry) and receipt.
 // Status always comes from the server (/me/orders): an order is paid only after the verified provider webhook,
 // never because the app came back from the checkout page. Retry re-opens the SAME order — no second charge.
-import { RupeeSpinner, Stamp, Shake, Slide } from '../lib/motionKit';
+import { RupeeSpinner, Stamp, Shake, Slide, Pop, Steps } from '../lib/motionKit';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Linking, ActivityIndicator, AppState } from 'react-native';
 import { C, T } from '../theme/tokens';
@@ -29,12 +29,13 @@ export function Payments({ navigation }: any) {
   useEffect(() => { load(); }, [load]);
   return (
     <Screen>
-      <Header title="My payments" sub="Everything you paid for on VibeLoop" />
+      <Header title="My payments" sub="Everything you paid for on VibeLoop" right={rows?.length ? <Pop motionKey="glow.cart_badge" trigger={rows.length}><Text style={{ fontWeight: '800', color: C.violet }} accessibilityLabel={`${rows.length} payments`}>{rows.length}</Text></Pop> : undefined} />
       {err ? <Card><Text style={[T.body, { color: C.danger }]} accessibilityRole="alert">{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} style={{ marginTop: 8 }} /></Card>
         : !rows ? <ActivityIndicator style={{ marginTop: 30 }} accessibilityLabel="Loading payments" />
         : !rows.length ? <Card style={{ alignItems: 'center', paddingVertical: 28 }}><Text style={T.h3}>No payments yet</Text><Text style={[T.small, { textAlign: 'center' }]}>When you buy, tip or subscribe, it shows up here with a receipt.</Text></Card>
         : <Card>{rows.map(o => <Row key={o.id} icon={o.status === 'paid' ? 'check' : o.status === 'failed' ? 'close' : 'cash'} title={`${o.label} · ${inr(o.amount)}`}
             sub={`${WORD[o.status]}${o.testMode ? ' · test' : ''} · ${when(o.at)}`} onPress={() => navigation.navigate('PaymentResult', { orderId: o.id })} />)}</Card>}
+      {rows?.length ? <Card style={{ marginTop: 8 }}><Text style={T.small}>Latest: {rows[0].label}</Text><Steps motionKey="glow.order_status" steps={['Started', 'Paid', 'Done']} reached={rows[0].status === 'paid' ? 2 : 0} style={{ marginTop: 6 }} /></Card> : null}
     </Screen>
   );
 }

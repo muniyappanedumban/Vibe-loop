@@ -213,7 +213,7 @@ export function CreatorProfile({ navigation, route }: any) {
 /** Product detail with Real Talk (verified-purchase reviews). */
 export function ProductView({ navigation, route }: any) {
   const id = route?.params?.id; const f = useConfig(s => s.cfg.features); const [p, setP] = useState<any>(route?.params?.product ?? null); const [r, setR] = useState<any>({ avg: null, count: 0, items: [] });
-  const [rating, setRating] = useState(5); const [txt, setTxt] = useState(''); const { toast, show } = useToast();
+  const [rating, setRating] = useState(5); const [txt, setTxt] = useState(''); const { toast, show } = useToast(); const [buyTap, setBuyTap] = useState(0);  // glow.add_to_cart = the Buy tap
   const [revErr, setRevErr] = useState<string | null>(null); const [pSt, setPSt] = useState<{ loading: boolean; err: string | null }>({ loading: !p, err: null });
   const load = () => call<any>('GET', `/store/products/${id}/reviews`).then(x => { setR(x); setRevErr(null); }).catch((e: any) => setRevErr(e?.message || 'Could not load reviews'));
   const loadProduct = () => { setPSt({ loading: true, err: null }); call<any[]>('GET', '/store').then(xs => { const hit = xs.find(x => x.id === id); setP(hit ?? null); setPSt({ loading: false, err: hit ? null : 'This product is no longer available.' }); }).catch((e: any) => setPSt({ loading: false, err: e?.message || 'Could not load this product' })); };
@@ -228,7 +228,7 @@ export function ProductView({ navigation, route }: any) {
       {p.compareAt && p.compareAt.display !== p.price.display ? <PriceChange motionKey="glow.price_change" oldText={p.compareAt.display} newText={p.price.display} style={T.body} /> : null}
       <Text style={{ marginTop: 6, lineHeight: 21 }}>{p.desc}</Text>
       {p.owned ? <Drop motionKey="glow.file_download" style={{ marginTop: 12 }}><Btn title="Open your file" icon="download" onPress={() => openPurchase(p.id, show)} /></Drop>
-        : <Btn title={p.price.amount === 0 ? 'Get it' : 'Buy'} style={{ marginTop: 12 }} onPress={() => checkout('/store/orders', { productId: p.id, provider: 'razorpay' }, show)} />}
+        : <Pop motionKey="glow.add_to_cart" trigger={buyTap} style={{ marginTop: 12 }}><Btn title={p.price.amount === 0 ? 'Get it' : 'Buy'} onPress={() => { setBuyTap(n => n + 1); checkout('/store/orders', { productId: p.id, provider: 'razorpay' }, show); }} /></Pop>}
       {p.locked ? <Text style={[T.small, { marginTop: 6 }]}>🔒 The file unlocks after your payment is confirmed.</Text> : null}
       {p.owned ? <Stamp motionKey="glow.buy_unlock" style={{ marginTop: 6, alignSelf: 'flex-start' }}><Text style={T.small} accessibilityLabel="Unlocked">🔓 Unlocked — it's yours</Text></Stamp> : null}
       {f.productReviews !== false ? <Section title={`Real Talk · ${r.count}${r.avg ? ` · ${Number(r.avg).toFixed(1)}★` : ''}`}>
