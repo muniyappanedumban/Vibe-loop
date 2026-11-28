@@ -8,8 +8,8 @@ import { call } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { PostCard } from './Social';
 
-type Opts = { timebox: { durations: number[]; customMaxMin: number } | null; reset: string[] | null };
-export const useDiscoveryFlag = (k: 'timeBox' | 'discoveryReset') => useConfig(s => s.cfg.features[k] === true);
+type Opts = { timebox: { durations: number[]; customMaxMin: number } | null; reset: string[] | null; mood?: boolean };
+export const useDiscoveryFlag = (k: 'timeBox' | 'discoveryReset' | 'moodDiscovery') => useConfig(s => s.cfg.features[k] === true);
 
 export function TimeBox({ navigation }: any) {
   const [o, setO] = useState<Opts | null>(null); const [min, setMin] = useState<number | null>(null);
@@ -52,6 +52,26 @@ export function DiscoveryReset({ navigation }: any) {
         </Card>)}
       </ScrollView>
       {toast}
+    </Screen>
+  );
+}
+
+/** F001 Mood Discovery: pick a mood → a finite list of public Drops tagged with it → open one → back keeps the list. */
+export function MoodDiscovery({ navigation, route }: any) {
+  const [moods, setMoods] = useState<{ key: string; label: string; emoji: string }[] | null>(null); const [err, setErr] = useState<string | null>(null);
+  const [key, setKey] = useState<string | null>(route?.params?.key ?? null); const [d, setD] = useState<{ items: any[]; count: number } | null>(null); const [busy, setBusy] = useState(false);
+  useEffect(() => { call<any[]>('GET', '/discovery/moods').then(setMoods).catch(e => setErr(e.message)); }, []);
+  useEffect(() => { if (!key) return; setBusy(true); call<any>('GET', `/discovery/mood?key=${encodeURIComponent(key)}`).then(setD).catch(e => setErr(e.message)).finally(() => setBusy(false)); }, [key]);
+  return (
+    <Screen>
+      <Header title="Mood" sub="Pick how you feel — see Drops that match" />
+      {err ? <Card><Text style={T.body}>{err}</Text></Card> : !moods ? <Text style={T.small}>Loading…</Text> : (<>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{moods.map(m => <Chip key={m.key} label={`${m.emoji} ${m.label}`.trim()} active={key === m.key} onPress={() => setKey(m.key)} />)}</View>
+        {busy ? <Text style={T.small}>Finding Drops…</Text> : d ? (d.items.length ? (<>
+          {d.items.map(p => <PostCard key={p.id} p={p} navigation={navigation} />)}
+          <Card style={{ alignItems: 'center', marginBottom: 40 }}><Text style={T.h3}>That's all for this mood</Text><Text style={[T.small, { textAlign: 'center', marginTop: 4 }]}>Pick another mood, or go back to Drift.</Text></Card>
+        </>) : <Card><Text style={T.body}>No Drops with this mood yet.</Text></Card>) : <Text style={T.small}>Choose a mood above.</Text>}
+      </>)}
     </Screen>
   );
 }

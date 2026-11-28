@@ -3,7 +3,7 @@ Source rows: .coord/OWNER_SPEC_V2_FEATURE_REGISTRY.md (owner's verbatim F-table,
 
 | F | V2 key | Existing switch / code it maps to | Status |
 |---|---|---|---|
-| F001 | glow.discovery.mood | content prefs + Feed Dial (`features.feedDial`, content_prefs.py) — mood-based discovery only if the owner's text says so | NEEDS OWNER TEXT |
+| F001 | glow.discovery.mood | `features.moodDiscovery` (OFF) · GET /discovery/moods, /discovery/mood?key= finite list · app Mood screen · admin mood labels/categories/weights | BUILT |
 | F002 | glow.discovery.timebox | `features.timeBox` (OFF) · GET /discovery/timebox finite list · app TimeBox screen · admin Glow Discovery | BUILT |
 | F003 | glow.trails | none (routes_micro "trail" is unrelated) | NEEDS OWNER TEXT |
 | F004 | glow.local | Places + Nearby (`features.places`, routes_places.py, Nearby.tsx) | MAPPED (reuse key) |

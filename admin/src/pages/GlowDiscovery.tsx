@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
 
-type Cfg = { timebox: { durations: number[]; customMaxMin: number; maxItems: number; photoSec: number }; reset: { scopes: string[] } };
+type Mood = { key: string; label: string; emoji: string; category: string; weight: number; on: boolean };
+type Cfg = { mood: { moods: Mood[]; maxItems: number }; timebox: { durations: number[]; customMaxMin: number; maxItems: number; photoSec: number }; reset: { scopes: string[] } };
 const SCOPES: [string, string][] = [['history', 'Viewing history'], ['interests', 'Picked interests'], ['notInterested', 'Hidden posts & people']];
 
 export function GlowDiscovery() {
@@ -18,6 +19,18 @@ export function GlowDiscovery() {
   const t = c.timebox; const setT = (k: keyof Cfg['timebox'], v: number) => setC({ ...c, timebox: { ...t, [k]: v } });
   return (
     <div className="grid">
+      <Card title="Mood Discovery (F001)">
+        <p className="note">Turn it on with <b>features.moodDiscovery</b>. Higher weight shows first. Off moods are hidden; posts keep their mood tag.</p>
+        <table><thead><tr><th>Mood</th><th>Emoji</th><th>Category</th><th>Weight</th><th>On</th><th /></tr></thead><tbody>
+          {c.mood.moods.map((m, i) => { const up = (x: Partial<Mood>) => setC({ ...c, mood: { ...c.mood, moods: c.mood.moods.map((y, j) => j === i ? { ...y, ...x } : y) } });
+            return <tr key={i}><td><input value={m.key} maxLength={30} onChange={e => up({ key: e.target.value, label: e.target.value })} /></td><td><input value={m.emoji} maxLength={4} style={{ width: 50 }} onChange={e => up({ emoji: e.target.value })} /></td>
+              <td><input value={m.category} maxLength={20} onChange={e => up({ category: e.target.value })} /></td><td><input type="number" min={0} max={100} value={m.weight} style={{ width: 70 }} onChange={e => up({ weight: +e.target.value })} /></td>
+              <td><input type="checkbox" checked={m.on} onChange={e => up({ on: e.target.checked })} /></td>
+              <td><button className="btn sm ghost" onClick={() => setC({ ...c, mood: { ...c.mood, moods: c.mood.moods.filter((_, j) => j !== i) } })}>Remove</button></td></tr>; })}
+        </tbody></table>
+        <div className="row mt"><button className="btn sm ghost" onClick={() => setC({ ...c, mood: { ...c.mood, moods: [...c.mood.moods, { key: 'New mood', label: 'New mood', emoji: '', category: '', weight: 10, on: true }] } })}>Add mood</button>
+          <label>Max Drops per mood <input type="number" min={1} max={200} value={c.mood.maxItems} onChange={e => setC({ ...c, mood: { ...c.mood, maxItems: +e.target.value } })} /></label></div>
+      </Card>
       <Card title="TimeBox (F002)">
         <p className="note">Turn it on with <b>features.timeBox</b> in Switchboard. People pick a time and get a finite list — nothing more loads.</p>
         <label className="lbl">Time choices (minutes, comma separated)</label><input value={dur} onChange={e => setDur(e.target.value)} />

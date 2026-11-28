@@ -35,3 +35,18 @@ def test_reset_scopes(client, admin, riya):
     client.put("/admin/glow/discovery", json={"reset": {"scopes": ["notInterested"]}}, headers=admin)
     assert client.post("/me/discovery/reset", json={"scope": "notInterested"}, headers=riya).status_code == 200
     assert client.get("/me/not-interested", headers=riya).json() == []
+
+def test_mood_discovery(client, admin, riya):
+    assert client.get("/discovery/moods", headers=riya).status_code == 403
+    _cfg(client, admin, moodDiscovery=True)
+    ms = client.get("/discovery/moods", headers=riya).json(); assert ms[0]["key"] == "Happy" and len(ms) == 5
+    v = login(client, "u5@demo.vibeloop.app")
+    r = client.get("/discovery/mood?key=funny", headers=v).json()
+    assert r["finite"] and r["mood"]["key"] == "Funny" and r["count"] == len(r["items"]) >= 1
+    assert any(p["id"] == "p9" for p in r["items"])
+    assert client.get("/discovery/mood?key=angry", headers=v).status_code == 404
+    bad = {"mood": {"moods": [{"key": "A", "weight": 5}, {"key": "a", "weight": 1}]}}
+    assert client.put("/admin/glow/discovery", json=bad, headers=admin).status_code == 400
+    client.put("/admin/glow/discovery", json={"mood": {"moods": [{"key": "Chai", "emoji": "☕", "weight": 90}, {"key": "Funny", "weight": 10, "on": False}]}}, headers=admin)
+    assert [m["key"] for m in client.get("/discovery/moods", headers=riya).json()] == ["Chai"]
+    assert client.get("/discovery/mood?key=Funny", headers=v).status_code == 404

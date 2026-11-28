@@ -4,6 +4,9 @@ F002 glow.discovery.timebox → features.timeBox (OFF by default)
   GET /discovery/timebox?minutes=10   a FINITE list of public Drops/Flicks that fits the chosen time (video length, or
                                       `photoSec` per photo/thought), best first; never more than maxItems. OFF → 403 and
                                       the app keeps the standard feed.
+F001 glow.discovery.mood → features.moodDiscovery (OFF by default)
+  GET /discovery/moods                 the admin's mood labels (on, ordered by weight); OFF → 403, the app shows normal Drift
+  GET /discovery/mood?key=Happy        FINITE list (maxItems) of visible public posts tagged with that mood (post.mood or #tag)
 F015 glow.reset → features.discoveryReset (OFF by default; only hides the optional shortcut)
   POST /me/discovery/reset {scope}    history (learned signals stop counting) | interests (picked interests cleared) |
                                       notInterested (hidden posts/authors restored) | all. Only scopes the admin allows.
@@ -24,7 +27,10 @@ from .perms import perm
 router = APIRouter(tags=["glow-discovery"])
 STAFF = perm("config")
 SCOPES = ("history", "interests", "notInterested")
-DEFAULTS = {"timebox": {"durations": [5, 10, 20], "customMaxMin": 60, "maxItems": 30, "photoSec": 8},
+MOODS = [{"key": k, "label": k, "emoji": e, "category": c, "weight": w, "on": True} for k, e, c, w in
+         [("Happy", "😊", "feel", 50), ("Funny", "😂", "feel", 45), ("Inspiring", "✨", "grow", 40), ("Relaxing", "🌿", "calm", 35), ("Emotional", "💗", "feel", 30)]]
+DEFAULTS = {"mood": {"moods": MOODS, "maxItems": 40},
+            "timebox": {"durations": [5, 10, 20], "customMaxMin": 60, "maxItems": 30, "photoSec": 8},
             "reset": {"scopes": list(SCOPES)}}
 WINDOW_DAYS = 14
 
@@ -45,12 +51,33 @@ def _media_secs(db: Session, posts: list[M.Post], photo_sec: int) -> dict[str, f
     return {p.id: float(durs.get(ids.get(p.id, ""), 0) or 0) or (30.0 if p.id in ids else photo_sec) for p in posts}
 
 
+@router.get("/discovery/moods")
+def moods(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u, "moodDiscovery")
+    ms = sorted((m for m in settings(db)["mood"]["moods"] if m.get("on", True)), key=lambda m: -int(m.get("weight", 0)))
+    return [{k: m.get(k) for k in ("key", "label", "emoji", "category")} for m in ms]
+
+@router.get("/discovery/mood")
+def mood_list(key: str = Query(..., min_length=1, max_length=30), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u, "moodDiscovery"); cfg = settings(db)["mood"]
+    m = next((x for x in cfg["moods"] if x["key"].lower() == key.lower() and x.get("on", True)), None)
+    if not m: raise HTTPException(404, "Unknown mood")
+    from sqlalchemy import func, or_, String
+    from .routes_feed import can_see
+    from .serial import posts_json
+    since = M.now_ms() - 30 * 86_400_000; k = m["key"].lower()
+    cands = db.scalars(select(M.Post).where(M.Post.hidden.is_(False), M.Post.audience == "public", M.Post.publish_at.is_(None), M.Post.at >= since,
+                                            or_(func.lower(M.Post.mood) == k, func.lower(func.cast(M.Post.tags, String)).contains(f'"#{k}"')))
+                       .order_by((M.Post.views + M.Post.shares * 5).desc(), M.Post.at.desc()).limit(300)).all()
+    out = [p for p in cands if can_see(db, p, u)][: int(cfg["maxItems"])]
+    return {"mood": {k2: m.get(k2) for k2 in ("key", "label", "emoji")}, "finite": True, "count": len(out), "items": posts_json(db, out, u)}
+
 @router.get("/discovery/options")
 def options(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     s = settings(db)
     return {"timebox": {k: s["timebox"][k] for k in ("durations", "customMaxMin")} if feature(db, u, "timeBox") else None,
-            "reset": s["reset"]["scopes"] if feature(db, u, "discoveryReset") else None}
+            "reset": s["reset"]["scopes"] if feature(db, u, "discoveryReset") else None, "mood": feature(db, u, "moodDiscovery")}
 
 @router.get("/discovery/timebox")
 def timebox(minutes: int = Query(..., ge=1, le=240), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -105,6 +132,17 @@ def admin_put(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Dep
         if not (isinstance(t["durations"], list) and 1 <= len(t["durations"]) <= 6 and all(isinstance(x, int) and 1 <= x <= 240 for x in t["durations"])): raise HTTPException(400, "durations: 1–6 whole minutes, 1–240")
         if not (1 <= int(t["customMaxMin"]) <= 240 and 1 <= int(t["maxItems"]) <= 200 and 1 <= int(t["photoSec"]) <= 60): raise HTTPException(400, "customMaxMin 1–240, maxItems 1–200, photoSec 1–60")
         cur["timebox"] = t
+    if "mood" in b:
+        mo = {**cur["mood"], **b["mood"]}; ms = mo.get("moods")
+        if not isinstance(ms, list) or not 1 <= len(ms) <= 30: raise HTTPException(400, "moods: 1–30 items")
+        keys = set()
+        for x in ms:
+            if not isinstance(x, dict) or not 1 <= len(str(x.get("key", "")).strip()) <= 30 or not isinstance(x.get("weight", 0), int) or not 0 <= x.get("weight", 0) <= 100: raise HTTPException(400, "each mood: key (1–30 chars), weight 0–100")
+            if x["key"].lower() in keys: raise HTTPException(400, f"Duplicate mood {x['key']}")
+            keys.add(x["key"].lower())
+        if not 1 <= int(mo["maxItems"]) <= 200: raise HTTPException(400, "maxItems 1–200")
+        cur["mood"] = {"maxItems": int(mo["maxItems"]), "moods": [{"key": x["key"].strip(), "label": str(x.get("label") or x["key"])[:30], "emoji": str(x.get("emoji") or "")[:4],
+                                                              "category": str(x.get("category") or "")[:20], "weight": x.get("weight", 0), "on": bool(x.get("on", True))} for x in ms]}
     if "reset" in b:
         sc = (b["reset"] or {}).get("scopes", [])
         if not isinstance(sc, list) or any(s not in SCOPES for s in sc): raise HTTPException(400, f"scopes: {', '.join(SCOPES)}")
