@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { C, S, T, VIVID } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Row, Toggle, Segmented, Avatar, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
-import { CountUp, FadeInUp, useReduceMotion, SkeletonCard, useMotion } from '../lib/motion';
+import { CountUp, FadeInUp, useReduceMotion, SkeletonCard, useMotion, Fx } from '../lib/motion';
 import { call, online, useSession } from '../lib/api';
 import { useChat, chat } from '../chat/useChat';
 import { useFeature } from '../lib/config';
@@ -113,6 +113,7 @@ async function downloadPdf(path: string, name: string) {
 }
 
 export function LifeReel({ navigation, route }: any) {
+  const moShareLR = useMotion('glow.lifereel_share');
   const sharedId: string | undefined = route?.params?.id; const on = useFeature('lifeReel'); const { toast, show } = useToast();
   const [period, setPeriod] = useState<Period>('all'); const [d, setD] = useState<Reel | null>(null); const [err, setErr] = useState<string | null>(null);
   const [hush, setHush] = useState(false); const [sheet, setSheet] = useState(false); const [pick, setPick] = useState<string[]>(['glow', 'moods', 'places', 'friends']);
@@ -149,6 +150,7 @@ export function LifeReel({ navigation, route }: any) {
           <Segmented options={[{ key: 'friends', label: 'My friends' }, { key: 'link', label: 'Anyone with the link' }]} value={aud} onChange={setAud} />
           <Btn title={busy ? 'Sharing…' : shared ? 'Share again' : 'Create share'} icon="link" disabled={busy || !sections.length} style={{ marginTop: 12 }} onPress={share} />
           {shared ? (<>
+            <Fx on={moShareLR} kind="slide" trigger={shared?.id} style={{ alignSelf: 'flex-start', marginTop: 10 }}><Icon name="send" size={22} color={C.violet} /></Fx>
             <Text style={[T.small, { marginTop: 10 }]}>Shared for 90 days · {aud === 'link' ? 'anyone signed in with the link can open it' : 'your friends can open it'}.</Text>
             <Text style={[T.tiny, { marginTop: 12, marginBottom: 4 }]}>SEND TO A FRIEND</Text>
             {convs.filter(c => !c.request).slice(0, 8).map(c => <Row key={c.id} icon="chat" title={c.title} onPress={() => send(c.id)} right={<Icon name="send" size={16} color={C.violet} />} />)}

@@ -1,3 +1,4 @@
+import { Fx, useMotion } from '../lib/motion';
 import { ReleaseNotes } from '../components/LoopRelease';
 import React, { useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
@@ -19,6 +20,7 @@ const STATUS: Record<string, { label: string; color: string; bg: string }> = {
 };
 
 export function LoopsScreen({ navigation }: any) {
+  const moLoopP = useMotion('glow.loop_progress');
   const narrow = useWindowDimensions().width < 360; // small phones: slimmer cover + ring so the title keeps room
   const loops = useStore(s => s.loops);
   const [f, setF] = useState<'all' | 'testing' | 'released' | 'archived'>('all');
@@ -40,7 +42,7 @@ export function LoopsScreen({ navigation }: any) {
                 <Text style={[T.h3, { marginTop: 8 }]} numberOfLines={2}>{l.title}</Text>
                 <Text style={[T.small, { marginTop: 4 }]}>{l.template} · {l.members.length}/{l.sizeLimit} members · {l.drafts.length > 1 ? 'A/B' : 'single'}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
-                  <View style={{ flex: 1 }}><Bar pct={(b.total / Math.max(1, l.members.length * l.drafts.length)) * 100} /></View>
+                  <Fx on={moLoopP} kind="slide" style={{ flex: 1 }}><Bar pct={(b.total / Math.max(1, l.members.length * l.drafts.length)) * 100} /></Fx>
                   <Text style={{ fontWeight: '700', fontSize: 12 }}>{b.total} reactions</Text>
                 </View>
               </View>
