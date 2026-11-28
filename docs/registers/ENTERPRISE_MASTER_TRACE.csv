@@ -605,7 +605,7 @@ EM-13-075,13 GLOW – COMPLETE SOCIAL MEDIA FEATURES,Glow Moments – Stories,Co
 EM-13-076,13 GLOW – COMPLETE SOCIAL MEDIA FEATURES,Glow Live,Live video broadcasting.,NEEDS_DECISION,Live Lane (NotReady),"mobile/src/screens/LiveLane.tsx:28 — 'Live broadcasting' NotReady, needs streaming servers",Owner to approve streaming provider; then build ingest/playback,XL
 EM-13-077,13 GLOW – COMPLETE SOCIAL MEDIA FEATURES,Glow Live,Live comments.,IN_PR,,in open PR #284; was MISSING (mobile/src/screens/LiveLane.tsx — no live comments backend),Live comments (realtime) once streaming exists,M
 EM-13-078,13 GLOW – COMPLETE SOCIAL MEDIA FEATURES,Glow Live,Live reactions.,IN_PR,,in open PR #284; was MISSING (mobile/src/screens/LiveLane.tsx — hearts described only in copy),Live reactions,S
-EM-13-079,13 GLOW – COMPLETE SOCIAL MEDIA FEATURES,Glow Live,Guest participation.,MISSING,,no guest/co-host code; group_calls.py is Hush calls,Guest participation in live,L
+EM-13-079,13 GLOW – COMPLETE SOCIAL MEDIA FEATURES,Glow Live,Guest participation.,IN_PR,,in open PR #284 (f8cc29f guests ≤3) + #286; was MISSING (no guest/co-host code; group_calls.py is Hush calls),Guest participation in live,L
 EM-13-080,13 GLOW – COMPLETE SOCIAL MEDIA FEATURES,Glow Live,Live moderator roles.,MISSING,,no live roles,Live moderator roles,M
 EM-13-081,13 GLOW – COMPLETE SOCIAL MEDIA FEATURES,Glow Live,Comment filters.,PARTIAL,commentGuard guardWords,backend/app/main.py:500 — word filter on post comments only,Apply filters to live comments,S
 EM-13-082,13 GLOW – COMPLETE SOCIAL MEDIA FEATURES,Glow Live,Live reporting.,PARTIAL,POST /reports,backend/app/main.py:530 — generic reports; no live target,Add live report target + fast queue,S
