@@ -62,6 +62,7 @@ SETTINGS = [
     _s("auth.requirePhone", "global", "Require a verified phone number (members with only an email are asked to add one at sign-in)", "bool", False, True),
     _s("limits.otpResendSec", "global", "OTP resend cooldown (s, 0 = off; the rate limiter still applies)", "int", 0, True, min=0, max=600),
     _s("security.twoFactor", "global", "Two-factor sign-in (authenticator app)", "bool", True, True, "Off: users can't turn it on and sign-in skips the 2FA step (existing setups are kept)."),
+    _s("fees.companyReviewFee", "global", "Charge the ₹49 company verification review", "bool", False, True, "On: a paid review order is needed before an organisation request is queued; it's refunded automatically if no review happens (withdrawn, not reviewed in 14 days, or staff unable to review). Payment never buys approval."),
     _s("security.stepUp", "global", "Confirm it's you before sensitive actions (export, payment, owner transfer, staff changes)", "bool", False, True, "Sign-ins in the last 5 minutes pass. Turn on once the app and admin show the step-up prompt."),
     _s("security.newDeviceAlerts", "global", "New-device sign-in alerts", "bool", True, True, "Push + Account activity entry when an account signs in on a new device."),
     _s("security.staffMfaRequired", "global", "Staff must use two-factor sign-in to open the admin console", "bool", _IS_PROD, True, "On: staff accounts without an authenticator get 403 on every admin API until they turn on 2FA in the app (Settings → Login & security). Turn on before production."),

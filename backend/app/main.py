@@ -52,12 +52,21 @@ def start_loops(stop):
     from .routes_recon import recon_loop          # nightly reconciliation, deferral, settlements, campaigns
     from .alert_sink import alert_loop            # ENT-09: alert rules → webhook
     from .routes_retention import retention_loop  # ENT-12: scheduled retention purge (policy.scheduled)
+    def orgverify_loop(stop, every_sec: float = 3600):   # ₹49 review: close + refund requests not reviewed within the SLA
+        from .routes_org import expire_unreviewed
+        from .db import SessionLocal
+        import logging
+        while not stop.wait(every_sec):
+            db = SessionLocal()
+            try: expire_unreviewed(db)
+            except Exception: logging.getLogger("vibeloop").exception("org verify expiry failed"); db.rollback()
+            finally: db.close()
     jobs.start("render", render_loop, stop, leader=False)  # renders claim jobs with SKIP LOCKED: parallel across processes is fine
     from .storage import storage_loop             # MEDIA_BACKEND=s3: copy local media to the bucket, retry erasure deletes
     jobs.start("storage", storage_loop, stop, leader=False)  # per host: one sweeper per media volume (file lock); idle in local mode
     for name, fn in (("purge", purge_loop), ("addons", addons_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
-                     ("retention", retention_loop)):
+                     ("retention", retention_loop), ("orgverify", orgverify_loop)):
         jobs.start(name, fn, stop)
 
 @asynccontextmanager
