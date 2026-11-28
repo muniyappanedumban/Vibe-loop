@@ -58,7 +58,7 @@ export function structuredData(path: string, site: string): Json[] {
       applicationCategory: prod.id.startsWith('nxa-ride') && prod.id !== 'nxa-ride-partner' ? 'TravelApplication' : prod.id === 'dendo' ? 'FoodAndDrinkApplication' : 'BusinessApplication',
       operatingSystem: app.links.map(l => (l.store === 'App Store' ? 'iOS' : 'Android')).join(', '),
       installUrl: app.links.map(l => l.href), sameAs: app.links.map(l => l.href),
-      featureList: prod.highlights.map(h => `${h.title}: ${h.body}`),
+      featureList: prod.Glints.map(h => `${h.title}: ${h.body}`),
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
       publisher: { '@type': 'Organization', name: COMPANY.name },
     });

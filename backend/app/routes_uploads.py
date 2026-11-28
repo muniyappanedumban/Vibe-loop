@@ -17,7 +17,7 @@ from .routes_media import MEDIA_DIR
 router = APIRouter()
 CHUNK = 5 * 1024 * 1024
 CHUNK_SLACK = 64 * 1024
-MAX_UPLOAD = 1024 ** 3  # 1 GB
+MAX_UPLOAD = 4_000_000_000  # hard ceiling; per-account caps in transfer_limits (1 GB general / 4 GB verified professional)
 MAX_VIDEO_SEC = 60
 MAX_OPEN_SESSIONS = 20  # unfinished resumable uploads per user (each reserves disk until complete / 24 h cleanup)
 PART_DIR = os.path.join(MEDIA_DIR, "uploads")
@@ -84,9 +84,9 @@ class UploadIn(BaseModel):
     sha256: str | None = Field(default=None, pattern=r"^[0-9a-fA-F]{64}$"); durationSec: float | None = Field(default=None, ge=0)
 @router.post("/uploads")
 def start(b: UploadIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
-    if b.size > MAX_UPLOAD: raise HTTPException(413, "Files must be 1 GB or smaller")
-    from .user_app import setting as ua_setting
-    if b.size > (mb := ua_setting(db, "limits.uploadMaxMB", u)) * 1024 * 1024: raise HTTPException(413, f"Files must be {mb} MB or smaller")
+    from . import transfer_limits as TL
+    db.execute(select(M.User.id).where(M.User.id == u.id).with_for_update())   # serialise this user's reservations (quota can't be overshot in parallel)
+    TL.check(db, u, b.size, PART_DIR)
     open_n = db.scalar(select(func.count()).select_from(M.UploadSession).where(M.UploadSession.owner_id == u.id, M.UploadSession.done == False))  # noqa: E712
     if open_n >= MAX_OPEN_SESSIONS: raise HTTPException(429, "Too many unfinished uploads — finish or wait for them to expire", headers={"Retry-After": "3600"})
     ext = ext_of(b.filename)

@@ -42,9 +42,14 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals }: { user: HeroU
             {m?.sample.length ? <View style={{ flexDirection: 'row' }}>{m.sample.map((x, i) => <View key={x.id} style={{ marginLeft: i ? -10 : 0, borderRadius: 14, borderWidth: 2, borderColor: C.bg }}><Avatar name={x.name} hue={x.hue ?? 260} size={24} uri={abs(x.avatar) ?? undefined} /></View>)}</View> : null}
             <Text style={[T.small, { flex: 1 }]} numberOfLines={2}>{[mutualLine, user.mutualFriends ? `${user.mutualFriends} mutual friend${user.mutualFriends === 1 ? '' : 's'} in Hush` : null].filter(Boolean).join(' · ')}</Text>
           </Pressable>) : null}
-        <Pressable onPress={() => onStat?.('followers')} disabled={!onStat} accessibilityRole={onStat ? 'button' : undefined}>
-          <StatStrip style={{ marginTop: S.md }} items={[{ label: 'Drops', value: fmt(user.posts ?? 0) }, { label: 'Followers', value: fmt(user.followers ?? 0) }, { label: 'Following', value: fmt(user.following ?? 0) }]} />
-        </Pressable>
+        <View style={{ marginTop: S.md }}>
+          <StatStrip items={[{ label: 'Drops', value: fmt(user.posts ?? 0) }, { label: 'Followers', value: fmt(user.followers ?? 0) }, { label: 'Following', value: fmt(user.following ?? 0) }]} />
+          {onStat ? <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
+            <View style={{ flex: 1 }} />
+            <Pressable style={{ flex: 1 }} onPress={() => onStat('followers')} accessibilityRole="button" accessibilityLabel={`${user.followers ?? 0} followers — see who`} />
+            <Pressable style={{ flex: 1 }} onPress={() => onStat('following')} accessibilityRole="button" accessibilityLabel={`Following ${user.following ?? 0} — see who`} />
+          </View> : null}
+        </View>
       </View>
     </View>
   );

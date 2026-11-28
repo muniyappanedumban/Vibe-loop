@@ -15,7 +15,7 @@ App (signed in):
   POST /announcements/{id}/ack {version, deviceId, action: ack|dismiss|cta}   idempotent per (id, version, account, device)
 
 Rules: triggers (launch|login|switch|home), priority (security > essential > official), requireAck, display (modal|banner),
-once (account|device|always), segment (countries/states/includeTeens), strictZone, expiresAt, active.
+once (account|device|always), segment (countries/states/districts/pins/includeTeens), strictZone, expiresAt, active.
 Location: a country or state list only reaches people in it. People whose country/state we don't know still get it,
 unless strictZone is on — then an unknown location is never shown (ZoneLock strict: no fallback).
 While promotions are off or stopped (promo_settings.live) only priority "security" is shown.
@@ -64,6 +64,8 @@ Country = Annotated[str, Field(pattern=r"^[A-Za-z]{2}$")]
 State = Annotated[str, Field(pattern=r"^[A-Za-z]{2,4}$")]
 class Seg(BaseModel):
     countries: list[Country] = Field(default_factory=list, max_length=50); states: list[State] = Field(default_factory=list, max_length=60); includeTeens: bool = True
+    districts: list[Annotated[str, Field(min_length=2, max_length=90)]] = Field(default_factory=list, max_length=200)  # EM-11-014: "TN:coimbatore" or a name
+    pins: list[Annotated[str, Field(pattern=r"^[1-9]\d{5}$")]] = Field(default_factory=list, max_length=500)           # EM-11-014: PIN codes
 class Cta(BaseModel): label: str = Field(min_length=1, max_length=30); deepLink: str = Field(max_length=300, pattern=DEEP_LINK)
 class RulesIn(BaseModel):
     active: bool = True; priority: str = Field(default="official", pattern="^(security|essential|official)$"); requireAck: bool = False
@@ -93,7 +95,8 @@ def _check(db: Session, a: M.User, b: RulesIn, existing: AnnouncementRule | None
 def _apply(r: AnnouncementRule, b: RulesIn, a: M.User):
     r.version = (r.version or 0) + 1  # any edit = new version (acks of older versions don't hide it)
     r.active, r.priority, r.require_ack, r.display, r.once, r.triggers = b.active, b.priority, b.requireAck, b.display, b.once, sorted(set(b.triggers))
-    r.segment = {"countries": sorted({c.upper() for c in b.segment.countries}), "states": sorted({s.upper() for s in b.segment.states}), "includeTeens": b.segment.includeTeens}
+    r.segment = {"countries": sorted({c.upper() for c in b.segment.countries}), "states": sorted({s.upper() for s in b.segment.states}), "includeTeens": b.segment.includeTeens,
+                 "districts": sorted({d.strip().lower() for d in b.segment.districts}), "pins": sorted(set(b.segment.pins))}
     r.strict_zone, r.media, r.cta, r.expires_at, r.by, r.at = b.strictZone, b.media, b.cta.model_dump() if b.cta else None, b.expiresAt, a.handle, M.now_ms()
 
 @router.get("/admin/announcements/rules")
@@ -148,6 +151,16 @@ def _matches(r: AnnouncementRule, u: M.User) -> bool:
         if not want: continue
         if have:
             if have not in want: return False
+        elif r.strict_zone: return False
+    dists, pins = set(s.get("districts") or []), set(s.get("pins") or [])   # EM-11-014: below state level, same unknown/strict rule
+    d = str(p.get("district") or "").lower(); pin = str(p.get("pin") or "")
+    if dists:
+        if d:
+            if not ({d, f"{(u.state or '').lower()}:{d}"} & dists): return False
+        elif r.strict_zone: return False
+    if pins:
+        if pin:
+            if pin not in pins: return False
         elif r.strict_zone: return False
     return True
 

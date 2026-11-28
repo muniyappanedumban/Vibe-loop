@@ -33,6 +33,18 @@ export function Search({ navigation, route }: any) {
     }, 300);
     return () => clearTimeout(t);
   }, [k]);
+  // FSI-5 Search v3: one ranked list with how each result matched, a type filter, and "Related" kept separate.
+  const [ty, setTy] = useState<'all' | 'people' | 'posts' | 'tags' | 'loops'>('all');
+  const [v3, setV3] = useState<{ results: any[]; related: any[]; expandedWith?: string[]; restricted?: boolean } | null>(null);
+  useEffect(() => {
+    if (!online() || !k) { setV3(null); return; }
+    const t = setTimeout(() => call<any>('GET', `/search/v3?q=${encodeURIComponent(k)}&type=${ty}&module=glow&limit=20`).then(setV3).catch(() => setV3(null)), 300);
+    return () => clearTimeout(t);
+  }, [k, ty]);
+  const MATCH: Record<string, string> = { exact: 'Exact', phrase: 'Phrase', prefix: 'Starts with', synonym: 'Also known as', title: 'In title', hashtag: 'Hashtag', partial: 'Partial', typo: 'Close spelling' };
+  const openV3 = (x: any) => x.type === 'people' ? navigation.navigate('CreatorProfile', { id: x.id }) : x.type === 'posts' ? navigation.navigate('PostDetail', { id: x.id })
+    : x.type === 'tags' ? setQ(x.title) : x.type === 'hoods' ? navigation.navigate('TownRoom', { id: x.id }) : x.type === 'loops' ? navigation.navigate('LoopDetail', { id: x.id }) : undefined;
+  const ICON: Record<string, any> = { people: 'users', posts: 'image', tags: 'hash', hoods: 'users', loops: 'loops' };
   const saveQ = () => { if (online() && k) call('GET', `/search/v2?q=${encodeURIComponent(k)}&type=hoods&limit=1&save=1`).then(loadHist).catch(() => {}); };
   const clearHist = (one?: string) => call('DELETE', `/me/search-history${one ? `?q=${encodeURIComponent(one)}` : ''}`).then(loadHist).catch(() => {});
   const r = useMemo(() => k ? {
@@ -52,11 +64,16 @@ export function Search({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{hist.map(h => <Chip key={h.q} label={h.q} icon="clock" onPress={() => setQ(h.q)} />)}</View>
       </Section> : null}
       {k && sugg.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{sugg.map((x: any) => <Chip key={x.kind + x.text} label={x.text} icon={x.kind === 'history' ? 'clock' : x.kind === 'tag' ? 'hash' : x.kind === 'hood' ? 'users' : 'user'} onPress={() => setQ(x.text)} />)}</View> : null}
-      {v2?.tags?.length ? <Section title="Hashtags">{v2.tags.map((t: any) => <Row key={t.tag} icon="hash" title={t.tag} sub={`${t.posts} post${t.posts === 1 ? '' : 's'}`} onPress={() => { setQ(t.tag); saveQ(); }} />)}</Section> : null}
-      {v2?.hoods?.length ? <Section title="Hoods">{v2.hoods.map((h: any) => <Row key={h.id} icon="users" title={h.name} sub={h.about || (h.open ? 'Open Hood' : 'Invite only')} onPress={() => navigation.navigate('TownRoom', { id: h.id })} />)}</Section> : null}
-      {v2?.loops?.length ? <Section title="Loops">{v2.loops.map((l: any) => <Row key={l.id} icon="loops" title={l.title} sub={l.template} onPress={() => navigation.navigate('LoopDetail', { id: l.id })} />)}</Section> : null}
-      {r?.creators.length ? <Section title="Creators">{r.creators.map(c => <Row key={c.id} title={c.name} sub={`${c.handle} · ${c.city} · ${compact(c.followers)} followers`} onPress={() => navigation.navigate('CreatorProfile', { id: c.id })} right={<Chip label={followLabel(st, c.id)} active={followLabel(st, c.id) === 'Follow'} onPress={() => st.follow(c.id)} />} />)}</Section> : null}
-      {r?.posts.length ? <Section title="Posts">{r.posts.map(p => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} tint={C.pink} title={p.text} sub={`${(p as any).user?.handle ?? creator(p.by).handle} · ${p.mood}`} onPress={online() ? () => navigation.navigate('Comments', { id: p.id }) : undefined} />)}</Section> : null}
+      {k && v3 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{(['all', 'people', 'posts', 'tags', 'loops'] as const).map(t => <Chip key={t} label={{ all: 'All', people: 'People', posts: 'Drops', tags: 'Hashtags', loops: 'Loops' }[t]} active={ty === t} onPress={() => setTy(t)} />)}</View> : null}
+      {k && v3?.restricted ? <Card style={{ marginTop: 10 }}><Text style={T.small}>No results for this search.</Text></Card> : null}
+      {k && v3?.results?.length ? <Section title="Best matches">{v3.results.map((x: any) => <Row key={x.type + x.id} icon={ICON[x.type] ?? 'search'} title={x.type === 'tags' ? `#${String(x.title).replace(/^#/, '')}` : x.title} sub={[MATCH[x.match] ?? x.match, x.sub].filter(Boolean).join(' · ')} onPress={() => openV3(x)} />)}</Section> : null}
+      {k && v3?.expandedWith?.length ? <Text style={[T.small, { marginTop: 4 }]}>Also searched: {v3.expandedWith.join(', ')}</Text> : null}
+      {k && v3?.related?.length ? <Section title="Related">{v3.related.map((x: any) => <Row key={'r' + x.type + x.id} icon={ICON[x.type] ?? 'search'} title={x.title} sub={[MATCH[x.match] ?? x.match, x.sub].filter(Boolean).join(' · ')} onPress={() => openV3(x)} />)}</Section> : null}
+      {!v3 && v2?.tags?.length ? <Section title="Hashtags">{v2.tags.map((t: any) => <Row key={t.tag} icon="hash" title={t.tag} sub={`${t.posts} post${t.posts === 1 ? '' : 's'}`} onPress={() => { setQ(t.tag); saveQ(); }} />)}</Section> : null}
+      {!v3 && v2?.hoods?.length ? <Section title="Hoods">{v2.hoods.map((h: any) => <Row key={h.id} icon="users" title={h.name} sub={h.about || (h.open ? 'Open Hood' : 'Invite only')} onPress={() => navigation.navigate('TownRoom', { id: h.id })} />)}</Section> : null}
+      {!v3 && v2?.loops?.length ? <Section title="Loops">{v2.loops.map((l: any) => <Row key={l.id} icon="loops" title={l.title} sub={l.template} onPress={() => navigation.navigate('LoopDetail', { id: l.id })} />)}</Section> : null}
+      {!v3?.results?.length && r?.creators.length ? <Section title="Creators">{r.creators.map(c => <Row key={c.id} title={c.name} sub={`${c.handle} · ${c.city} · ${compact(c.followers)} followers`} onPress={() => navigation.navigate('CreatorProfile', { id: c.id })} right={<Chip label={followLabel(st, c.id)} active={followLabel(st, c.id) === 'Follow'} onPress={() => st.follow(c.id)} />} />)}</Section> : null}
+      {!v3?.results?.length && r?.posts.length ? <Section title="Posts">{r.posts.map(p => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} tint={C.pink} title={p.text} sub={`${(p as any).user?.handle ?? creator(p.by).handle} · ${p.mood}`} onPress={online() ? () => navigation.navigate('Comments', { id: p.id }) : undefined} />)}</Section> : null}
       {k ? <Row icon="users" title={`Find Hoods matching “${q}”`} sub="Communities live in Hush → Hoods" onPress={() => navigation.navigate('ChatMain', { screen: 'Towns' })} /> : null}
       {k ? <Row icon="chat" title={`Search messages for “${q}” in Hush`} sub="Opens Find Anything in Hush" onPress={() => navigation.navigate('ChatSearch')} /> : null}
       {r?.moji.length ? <Section title="VibeMoji"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{r.moji.map(m => <Pressable key={m.id} onPress={() => navigation.navigate('Emoji', { q: m.name })} style={{ alignItems: 'center', width: 70 }}><VibeMoji id={m.id} size={48} /><Text style={{ fontSize: 10, fontWeight: '700', textAlign: 'center' }} numberOfLines={1}>{m.name}</Text></Pressable>)}</View></Section> : null}
