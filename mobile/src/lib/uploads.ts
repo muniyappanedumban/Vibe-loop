@@ -24,16 +24,19 @@ export async function fileSize(uri: string): Promise<number> {
 }
 
 /** Uploads (or resumes) a file. Calls onState after each chunk so the outbox can persist progress. */
-export async function uploadResumable(f: UploadFile, st: UploadState, onState: (s: UploadState) => void, onProgress?: (p: number) => void) {
-  try { return await uploadOnce(f, st, onState, onProgress); } finally { webBlobs.delete(f.uri); }  // free the cached Blob once this upload settles
+/** Thrown between chunks when the person paused this upload (curated #007); progress is kept on the server. */
+export class UploadPaused extends Error { constructor() { super('Paused'); } }
+export async function uploadResumable(f: UploadFile, st: UploadState, onState: (s: UploadState) => void, onProgress?: (p: number) => void, paused?: () => boolean) {
+  try { return await uploadOnce(f, st, onState, onProgress, paused); } finally { webBlobs.delete(f.uri); }  // free the cached Blob once this upload settles
 }
-async function uploadOnce(f: UploadFile, st: UploadState, onState: (s: UploadState) => void, onProgress?: (p: number) => void): Promise<any> {
+async function uploadOnce(f: UploadFile, st: UploadState, onState: (s: UploadState) => void, onProgress?: (p: number) => void, paused?: () => boolean): Promise<any> {
   if (f.size > MAX_UPLOAD) throw new ApiError(413, 'Files can be up to 1 GB');
   let uploadId = st.uploadId; let received = st.received ?? 0;
   if (!uploadId) { const r = await call<any>('POST', '/uploads', { filename: f.name, size: f.size, mime: f.mime }); uploadId = r.uploadId; received = r.received ?? 0; onState({ uploadId, received }); }
   else { try { const s = await call<any>('GET', `/uploads/${uploadId}`); received = s.received; if (s.done) return call<any>('POST', `/uploads/${uploadId}/complete`); } catch (e: any) { if (e.status === 404) { onState({}); return uploadOnce(f, {}, onState, onProgress); } throw e; } }
   const { apiUrl, token } = useSession.getState();
   while (received < f.size) {
+    if (paused?.()) throw new UploadPaused();
     const body = await readChunk(f, received, Math.min(CHUNK, f.size - received));
     let r: Response;
     try { r = await fetch(`${apiUrl}/uploads/${uploadId}/chunk?offset=${received}`, { method: 'PUT', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream' }, body: body as any }); }

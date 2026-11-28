@@ -6,11 +6,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { AppState } from 'react-native';
 import { call, useSession, ApiError, registerOutboxPurge } from './api';
-import { uploadResumable, UploadFile, UploadState, fileSize } from './uploads';
+import { uploadResumable, UploadFile, UploadState, UploadPaused, fileSize } from './uploads';
 
 export type OutKind = 'msg' | 'post' | 'spark';
 export type OutItem = { id: string; account: string; kind: OutKind; path: string; body: any; file?: UploadFile; fileField?: 'mediaUrl' | 'attachment'; up?: UploadState;
-  status: 'queued' | 'sending' | 'failed'; error?: string; progress?: number; at: number; label: string };
+  status: 'queued' | 'sending' | 'failed' | 'paused'; error?: string; progress?: number; at: number; label: string };
 type S = { items: OutItem[]; online: boolean };
 export const useOutbox = create<S>()(persist((): S => ({ items: [], online: true }), { name: 'vibeloop-outbox', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ items: s.items }) as any }));
 const set = (fn: (s: S) => Partial<S>) => useOutbox.setState(fn as any);
@@ -33,14 +33,14 @@ export async function flush() {
     // call()/uploads read the token at request time, so stop the moment the active account changes: otherwise account
     // A's queued Hush messages or Drops would be sent (and published) with account B's token.
     const stillMine = (it: OutItem) => { const now = useSession.getState(); return now.mode === 'online' && now.activeId === it.account && now.token === sess.token; };
-    for (const it of useOutbox.getState().items.filter(i => i.account === sess.activeId && i.status !== 'failed')) {
+    for (const it of useOutbox.getState().items.filter(i => i.account === sess.activeId && i.status !== 'failed' && i.status !== 'paused')) {
       if (!stillMine(it)) break;
       patch(it.id, { status: 'sending', error: undefined });
       try {
         const body = { ...it.body };
         if (it.file && !it.file.size) { const size = await fileSize(it.file.uri); it.file = { ...it.file, size }; patch(it.id, { file: it.file }); }
         if (it.file) {
-          const done = await uploadResumable(it.file, it.up ?? {}, up => patch(it.id, { up }), p => patch(it.id, { progress: p }));
+          const done = await uploadResumable(it.file, it.up ?? {}, up => patch(it.id, { up }), p => patch(it.id, { progress: p }), () => pausing.has(it.id));
           if (it.fileField === 'attachment') body.attachment = { url: done.url, name: it.file.name, size: it.file.size, mime: done.mime, kind: done.kind };
           else body.mediaUrl = done.url;
         }
@@ -49,12 +49,17 @@ export async function flush() {
         set(s => ({ items: s.items.filter(x => x.id !== it.id), online: true }));
         listeners.forEach(fn => fn(it, res));
       } catch (e: any) {
+        if (e instanceof UploadPaused) { pausing.delete(it.id); patch(it.id, { status: 'paused', error: undefined }); continue; }
         if (isNetworkError(e)) { patch(it.id, { status: 'queued', error: 'Waiting for connection' }); set(() => ({ online: false })); break; }
         patch(it.id, { status: 'failed', error: e.message });
       }
     }
   } finally { running = false; }
 }
+/** Curated #007: pause a big upload between 5 MB chunks; resume continues from where the server stopped (no duplicate). */
+const pausing = new Set<string>();
+export const pause = (id: string) => { const it = useOutbox.getState().items.find(x => x.id === id); if (!it) return; if (it.status === 'sending') pausing.add(id); else patch(id, { status: 'paused' }); };
+export const resume = (id: string) => { pausing.delete(id); patch(id, { status: 'queued', error: undefined }); flush(); };
 export const retry = (id: string) => { patch(id, { status: 'queued', error: undefined }); flush(); };
 export const discard = (id: string) => set(s => ({ items: s.items.filter(x => x.id !== id) }));
 
