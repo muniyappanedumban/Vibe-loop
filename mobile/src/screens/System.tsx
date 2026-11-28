@@ -142,7 +142,7 @@ export function Settings({ route, navigation }: any) {
             <Text style={T.tiny}>MINIMUM PAYOUT</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{[500, 1000, 2500].map(v => <Chip key={v} label={`₹${v}`} active={s.minPayout === v} onPress={() => set('minPayout', v)} />)}</View>
             <Text style={T.tiny}>CURRENCY</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{(['INR', 'USD', 'EUR'] as const).map(v => <Chip key={v} label={v} active={s.currency === v} onPress={() => set('currency', v)} />)}</View>
+            <Text style={[T.body, { marginVertical: 10 }]}>₹ Indian Rupee (INR) — VibeLoop runs in India only</Text>
             <Row icon="cash" title="Payout method" sub="Bank account ending 4021" />
             <Row icon="star" title="Default tip jar" sub="Goal ₹5,000 · visible" />
             <Row icon="user" title="Membership tiers" sub="Not set up" />

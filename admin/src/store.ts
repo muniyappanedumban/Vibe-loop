@@ -54,7 +54,7 @@ export const defaultSettings: Settings = {
       { code: 'R-COPY', label: 'Copyright / unlicensed audio' }, { code: 'R-HARASS', label: 'Harassment or bullying' }, { code: 'R-SPAM', label: 'Spam or link bait' },
       { code: 'R-SELFHARM', label: 'Self-harm risk' }, { code: 'R-HATE', label: 'Hate speech' }, { code: 'R-SYNTH', label: 'Unlabelled synthetic media' }],
       guardWords: ['free giveaway', 'dm for promo', 'click my bio', 'crypto double'] },
-    monetisation: { feePct: 10, minPayout: 25, currencies: ['INR', 'USD'], schedule: 'Weekly (Monday)' },
+    monetisation: { feePct: 10, minPayout: 25, currencies: ['INR']  /* India-only (§02) */, schedule: 'Weekly (Monday)' },
     notifications: { push: { Reactions: true, Comments: true, 'New followers': true, 'Loop invites': true, Marketing: false }, email: { 'Weekly digest': true, 'Payout receipts': true, 'Security alerts': true, Marketing: false }, quietOn: true, quietFrom: '22:00', quietTo: '07:00' },
     content: { maxUploadMb: 512, types: { 'JPEG / PNG': true, HEIC: true, 'MP4 / MOV': true, GIF: true, 'WebM': false, 'Audio (AAC/MP3)': true }, syntheticLabel: true, minLoopScore: 60 },
     privacy: { retentionDays: 90, teenDmOff: true, teenPrivateDefault: true, teenNoLocation: true, dsarSlaDays: 30 },
