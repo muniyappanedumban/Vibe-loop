@@ -74,7 +74,9 @@ export const CATEGORIES = ['retail', 'food', 'education', 'entertainment', 'tech
 export const FORMATS = ['image', 'video', 'carousel', 'blink', 'flick', 'click_to_chat', 'lead_form'] as const;
 export const CTAS = ['Learn more', 'Shop now', 'Sign up', 'Book now', 'Contact us', 'Message us', 'Download', 'Get offer', 'Apply now', 'Watch more'] as const;
 export const OBJECTIVES = ['reach', 'engagement', 'profile_visits', 'clicks', 'app_installs'] as const;  // app_installs needs #311 on the server
-export const PLACEMENTS = ['feed', 'explore', 'flicks', 'blinks'] as const;  // Glow only — Hush, chats and calls never carry ads (server-enforced)
+export const PLACEMENTS = ['feed', 'explore', 'flicks', 'blinks'] as const;  // Glow
+// Owner decision 28 Nov: Hush placements exist behind separate admin switches (default OFF); never in threads, calls or Vault.
+export const HUSH_PLACEMENTS = [['hush_inbox', 'Chat list row'], ['hush_moods', 'Between Moods'], ['hush_channels', 'Channels discovery'], ['hush_directory', 'Business directory']] as const;
 
 // ---------- formatting: INR from integer paise, dates in IST ----------
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });

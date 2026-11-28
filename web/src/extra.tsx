@@ -121,6 +121,7 @@ export function TargetingExtra({ x, set }: { x: ExtraTargeting; set: (x: ExtraTa
         <Field label="Never these states"><input value={x.excludeStates} onChange={e => f('excludeStates', e.target.value)} /></Field>
         <Field label="Never these PIN codes"><input value={x.excludePins} onChange={e => f('excludePins', e.target.value)} inputMode="numeric" /></Field>
       </div>
+      <PlaceFinder onAdd={(kind, val, exclude) => { const k = kind === 'state' ? (exclude ? 'excludeStates' : 'states') : (exclude ? 'excludePins' : 'pins'); const cur = x[k].split(',').map(v => v.trim()).filter(Boolean); if (!cur.includes(val)) f(k, [...cur, val].join(', ')); }} />
       <label className="check"><input type="checkbox" checked={x.strict} onChange={e => f('strict', e.target.checked)} /> Strict: never show the ad to people whose location isn't known</label>
       <div className="grid2">
         <Field label="App languages" hint="Codes like ta, hi, en"><input value={x.langs} onChange={e => f('langs', e.target.value)} /></Field>
@@ -233,5 +234,22 @@ export function HushLanding() {
         <p className="muted small">Every ad is labelled Sponsored with your business name, and people can hide or report it. Ads go to adults only. <a href="#/">Open Adworks</a></p>
       </div>
     </main>
+  );
+}
+
+/** Vibe Reach §10 text zone helper (no map key): pick a state from the India list, or look up a PIN to confirm its
+ *  district + state before adding it. Uses the existing /geo API; adds to the same include/exclude fields above. */
+function PlaceFinder({ onAdd }: { onAdd: (kind: 'state' | 'pin', value: string, exclude: boolean) => void }) {
+  const st = useLoad(() => api<{ code: string; name: string }[]>('/geo/states').catch(() => []), []);
+  const [pin, setPin] = useState(''); const [hit, setHit] = useState<{ pin: string; district: string | null; state: { name: string } | null } | null>(null); const [err, setErr] = useState<string | null>(null);
+  const look = (p: string) => { setPin(p); setHit(null); setErr(null); if (/^[1-9]\d{5}$/.test(p)) api<typeof hit>(`/geo/pin/${p}`).then(setHit).catch(e => setErr(e.message)); };
+  return (
+    <div className="grid2" style={{ marginBottom: 8 }}>
+      {st.data?.length ? <Field label="Add a state / UT"><select value="" onChange={e => { if (e.target.value) onAdd('state', e.target.value, false); }}><option value="">Choose…</option>{st.data.map(s => <option key={s.code} value={s.code}>{s.name} ({s.code})</option>)}</select></Field> : null}
+      <Field label="Look up a PIN code" hint={hit ? `${hit.pin}: ${hit.district ?? '—'}, ${hit.state?.name ?? ''}` : err ?? '6 digits'}>
+        <div className="row"><input value={pin} onChange={e => look(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" aria-label="PIN code" />
+          {hit ? <><button type="button" className="btn" onClick={() => onAdd('pin', hit.pin, false)}>Include</button><button type="button" className="btn btn--link" onClick={() => onAdd('pin', hit.pin, true)}>Exclude</button></> : null}</div>
+      </Field>
+    </div>
   );
 }
