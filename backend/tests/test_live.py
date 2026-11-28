@@ -212,3 +212,14 @@ def test_live_moderators_and_analytics(client, admin, riya, monkeypatch):
     a = client.get(f"/live/{lid}/analytics", headers=riya).json()
     assert a["comments"] == 0 and a["reactionsTotal"] == 1 and a["questions"] == {"asked": 1, "answered": 1, "upvotes": 0}
     assert a["removed"] == 1 and a["moderators"] == 1 and a["status"] == "live" and a["durationSec"] >= 0
+
+
+def test_room_token_sources():
+    """Shared signer: sources limit what a publisher may send; audio rooms can't gain a camera; unknown source refused."""
+    cfg = {"apiKey": "k", "apiSecret": "s" * 32, "url": "wss://x"}
+    g = lambda **k: jwt.decode(L.room_token(cfg, k.pop("room", "grp_1"), "u", "U", True, **k), options={"verify_signature": False})["video"]
+    assert "canPublishSources" not in g()
+    assert g(sources=["microphone", "screen_share"])["canPublishSources"] == ["microphone", "screen_share"]
+    assert g(room=L.AUDIO_PREFIX + "x", sources=["camera", "microphone"])["canPublishSources"] == ["microphone"]
+    import pytest
+    with pytest.raises(ValueError): g(sources=["keylogger"])
