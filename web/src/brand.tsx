@@ -10,5 +10,5 @@ export function Logo({ size = 28 }: { size?: number }) {
   );
 }
 export function Brand() {
-  return <span className="brand"><Logo /> <span>Glow <b>Adworks</b></span></span>;
+  return <span className="brand"><Logo /> <span>VibeLoop <b>Adforge</b></span></span>;
 }

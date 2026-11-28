@@ -52,7 +52,7 @@ export function SignIn() {
     <main className="auth" id="main">
       <div className="auth__glow" aria-hidden /><LookPicker />
       <form className="card auth__card rise" onSubmit={submit} aria-labelledby="auth-h">
-        <p className="brand brand--lg"><Logo size={36} /> <span>Glow <b>Adworks</b></span></p>
+        <p className="brand brand--lg"><Logo size={36} /> <span>VibeLoop <b>Adforge</b></span></p>
         <h1 id="auth-h">{ticket ? 'Enter your 2-step code' : 'Sign in to advertise on Glow'}</h1>
         <p className="muted">One VibeLoop account for everything. There is no separate advertiser password.</p>
         {!ticket && <div className="tabs" role="tablist" aria-label="How to sign in">{tabs.map(([k, label]) =>
@@ -611,7 +611,7 @@ export function Support() {
       <h1>Help &amp; support</h1>
       <div className="card">
         <ul className="list">
-          <li><b>Payments, refunds, invoices:</b> email <a href={`mailto:${SUPPORT}?subject=Adworks%20billing`}>{SUPPORT}</a> with your order reference or invoice number. Unspent budget of a stopped campaign stays in your wallet; refunds of wallet balance follow the published refund terms.</li>
+          <li><b>Payments, refunds, invoices:</b> email <a href={`mailto:${SUPPORT}?subject=Adforge%20billing`}>{SUPPORT}</a> with your order reference or invoice number. Unspent budget of a stopped campaign stays in your wallet; refunds of wallet balance follow the published refund terms.</li>
           <li><b>Campaign review:</b> the reviewer note on the campaign tells you what to change; edit and submit again.</li>
           <li><b>What we never do:</b> show ads in Hush, chats or calls; target by messages, health or other sensitive traits; target teens; sell personal data; guarantee reach, leads or installs.</li>
         </ul>

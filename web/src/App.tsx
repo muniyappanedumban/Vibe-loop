@@ -65,7 +65,7 @@ function Workspace() {
         {me.data && <AccountSwitcher current={me.data.handle} />}
         <button className="btn btn--link" onClick={signOut}>Sign out</button>
       </header>
-      <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Adworks">
+      <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Adforge">
         {NAV.map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
       </nav>
       <main id="main" tabIndex={-1}>{body}</main>
