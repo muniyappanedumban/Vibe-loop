@@ -42,26 +42,30 @@ def paused(db: Session, cid: str) -> bool:
     return bool((_get(db, f"pause:{cid}") or {}).get("paused"))
 
 
-def raised(db: Session, cid: str, since: int) -> int:
-    return int(db.scalar(select(func.coalesce(func.sum(M.Order.amount), 0)).where(
-        M.Order.creator_id == cid, M.Order.kind == "tip", M.Order.status.in_(PAID), M.Order.paid_at >= since)) or 0)
+def raised(db: Session, cid: str, since: int, loop_id: str | None = None) -> int:
+    q = select(func.coalesce(func.sum(M.Order.amount), 0)).where(M.Order.creator_id == cid, M.Order.kind == "tip", M.Order.status.in_(PAID), M.Order.paid_at >= since)
+    if loop_id: q = q.where(M.Order.note.startswith(f"loop:{loop_id}"))  # PRD-161: only support given for that experiment
+    return int(db.scalar(q) or 0)
 
 
 # ---------- tip jar (PRD-142) ----------
 class JarIn(BaseModel):
     title: str = Field(min_length=1, max_length=80); goal: int = Field(ge=100, le=100_000_000)  # paise
+    loopId: str | None = Field(default=None, max_length=40)  # PRD-161 micro-funding: the jar funds one experiment (Loop)
 
 
 def _jar_json(db, cid, j):
     if not j: return None
-    got = raised(db, cid, j["openedAt"])
+    got = raised(db, cid, j["openedAt"], j.get("loopId"))
     return {**j, "raised": got, "percent": min(100, got * 100 // j["goal"]), "reached": got >= j["goal"]}
 
 
 @router.put("/me/tip-jar")
 def put_jar(b: JarIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     old = _get(db, f"jar:{u.id}")
-    j = {"title": b.title, "goal": b.goal, "openedAt": (old or {}).get("openedAt") or int(time.time() * 1000)}
+    if b.loopId and not ((lp := db.get(M.Loop, b.loopId)) and lp.owner_id == u.id): raise HTTPException(404, "Loop not found")
+    same = old and old.get("loopId") == b.loopId
+    j = {"title": b.title, "goal": b.goal, "loopId": b.loopId, "openedAt": (old or {}).get("openedAt") if same else int(time.time() * 1000)}
     _put(db, f"jar:{u.id}", j); audit(db, u.id, "tipjar.set", f"goal={b.goal}"); db.commit()
     return _jar_json(db, u.id, j)
 
@@ -315,3 +319,23 @@ def book(cid: str, sid: str, b: BookIn, u: M.User = Depends(current_user), db: S
         db.get(M.Order, res["orderId"]).status = "cancelled"; db.commit(); raise HTTPException(409, "This slot was just taken")
     s.update(orderId=res["orderId"], heldAt=M.now_ms(), by=u.id); r.value = slots; db.commit()
     return res
+
+
+
+# ---------- part 5: direct fan support inside a Loop (PRD-136) ----------
+class LoopTipIn(BaseModel):
+    amount: int = Field(ge=100, le=10_000_000); note: str = Field(default="", max_length=120)
+    provider: str = Field(default="razorpay", pattern="^(razorpay|cashfree)$")
+
+
+@router.post("/loops/{lid}/support")
+def loop_support(lid: str, b: LoopTipIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """A Loop member supports the creator right from the draft they are testing. A normal tip order, tagged with the Loop."""
+    from .routes_money import create_order, gate
+    gate(db, u, "tips")
+    lp = db.get(M.Loop, lid)
+    if not lp or u.id not in {m["id"] for m in lp.members or []}: raise HTTPException(404, "Loop not found")
+    if paused(db, lp.owner_id): raise HTTPException(409, "This creator has paused tips")
+    c = _creator(db, lp.owner_id)
+    return create_order(db, u, kind="tip", ref_id=c.id, creator_id=c.id, amount=b.amount, currency="INR", provider=b.provider,
+                        description=f"Support for {c.handle} · {lp.title[:60]}", note=f"loop:{lid} {b.note.strip()}"[:200])
