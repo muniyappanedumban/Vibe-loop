@@ -1,6 +1,8 @@
 import { Fx, useMotion } from '../lib/motion';
 // Content hub (admin-managed CMS): Help Hub, House Rules, Privacy Promise, Data Receipt, Our Story, SOS Lane, Hit Us Up,
 // Glow/Hush Guide, Get the Apps, The Loopdown / Hush Notes (blog), Fresh Wire (news). Plus Speak Up, Vouches, Real Talk.
+import { Swing, PriceChange, Drop, Stamp } from '../lib/motionKit';
+import { Pop, Rise } from '../lib/motionKit';
 import React, { useEffect, useState } from 'react';
 import { GrievanceOfficerCard } from './Dpdp';
 import { MadeBy } from '../components/MadeBy';
@@ -178,7 +180,7 @@ export function CreatorProfile({ navigation, route }: any) {
       {shown.bio ? <Text style={{ lineHeight: 20, marginTop: S.md }}>{shown.bio}</Text> : null}
       {v.count ? <Text style={[T.small, { marginTop: 4 }]}>Vouched {Number(v.avg).toFixed(1)}★ by {v.count}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
-        <Btn small title={fl} kind={following ? 'ghost' : 'prism'} style={{ flex: 1 }} onPress={() => so.follow(id)} />
+        <Pop motionKey="glow.follow_button" trigger={fl} style={{ flex: 1 }}><Btn small title={following ? `✓ ${fl}` : fl} kind={following ? 'ghost' : 'prism'} onPress={() => so.follow(id)} /></Pop>
         {online() ? <Btn small kind="ink" title="Message" icon="chat" style={{ flex: 1 }} onPress={() => chat.newConv([id]).then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(e => show(e.message, 'err'))} /> : null}
       </View>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
@@ -197,7 +199,7 @@ export function CreatorProfile({ navigation, route }: any) {
       </ScrollView> : null}
       <Section title={`Drops · ${srv?.user?.posts ?? posts.length}`}>
         {srv?.locked ? <Text style={T.small}>This profile is private — follow to see their Drops.</Text> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{posts.map(p => <Pressable key={p.id} style={{ width: '32%' }} onPress={() => navigation.navigate('Comments', { id: p.id })}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable>)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{posts.map((p, gi) => <Rise motionKey="glow.grid_load" index={gi} key={p.id} style={{ width: '32%' }}>{p.pinned ? <Drop motionKey="glow.pinned_post" style={{ position: 'absolute', top: 4, left: 4, zIndex: 2 }}><Text accessibilityLabel="Pinned">📌</Text></Drop> : null}<Pressable style={{ width: '100%' }} onPress={() => navigation.navigate('Comments', { id: p.id })}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable></Rise>)}</View>
       </Section>
       {f.vouches !== false ? <Section title={`Vouches · ${v.count}`}>
         {v.items.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '700' }}>{'★'.repeat(x.rating)}{'☆'.repeat(5 - x.rating)} · {x.by?.handle ?? ''}</Text><Text style={{ marginTop: 4 }}>{x.text}</Text><Text style={[T.small, { marginTop: 4 }]}>{x.context === 'collab' ? 'Collab' : 'Creator'} · {ago(x.at)}</Text></Card>)}
@@ -215,7 +217,7 @@ export function CreatorProfile({ navigation, route }: any) {
 /** Product detail with Real Talk (verified-purchase reviews). */
 export function ProductView({ navigation, route }: any) {
   const id = route?.params?.id; const f = useConfig(s => s.cfg.features); const [p, setP] = useState<any>(route?.params?.product ?? null); const [r, setR] = useState<any>({ avg: null, count: 0, items: [] });
-  const [rating, setRating] = useState(5); const [txt, setTxt] = useState(''); const { toast, show } = useToast();
+  const [rating, setRating] = useState(5); const [txt, setTxt] = useState(''); const { toast, show } = useToast(); const [buyTap, setBuyTap] = useState(0);  // glow.add_to_cart = the Buy tap
   const [revErr, setRevErr] = useState<string | null>(null); const [pSt, setPSt] = useState<{ loading: boolean; err: string | null }>({ loading: !p, err: null });
   const load = () => call<any>('GET', `/store/products/${id}/reviews`).then(x => { setR(x); setRevErr(null); }).catch((e: any) => setRevErr(e?.message || 'Could not load reviews'));
   const loadProduct = () => { setPSt({ loading: true, err: null }); call<any[]>('GET', '/store').then(xs => { const hit = xs.find(x => x.id === id); setP(hit ?? null); setPSt({ loading: false, err: hit ? null : 'This product is no longer available.' }); }).catch((e: any) => setPSt({ loading: false, err: e?.message || 'Could not load this product' })); };
@@ -226,11 +228,13 @@ export function ProductView({ navigation, route }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={p.title} sub={`by ${creator(p.creatorId).name}`} />
       <Media uri={mediaUri(p.mediaUrl)} hue={(p.title.length * 37) % 360} h={200} radius={18} />
-      <Text style={[T.h1, { marginTop: 12 }]}>{p.price.amount === 0 ? 'Free' : p.price.display}</Text>
+      <Swing motionKey="glow.shop_item" style={{ alignSelf: 'flex-start', marginTop: 12 }}><Text style={T.h1}>{p.price.amount === 0 ? 'Free' : p.price.display}</Text></Swing>
+      {p.compareAt && p.compareAt.display !== p.price.display ? <PriceChange motionKey="glow.price_change" oldText={p.compareAt.display} newText={p.price.display} style={T.body} /> : null}
       <Text style={{ marginTop: 6, lineHeight: 21 }}>{p.desc}</Text>
-      {p.owned ? <Btn title="Open your file" icon="download" style={{ marginTop: 12 }} onPress={() => openPurchase(p.id, show)} />
-        : <Btn title={p.price.amount === 0 ? 'Get it' : 'Buy'} style={{ marginTop: 12 }} onPress={() => checkout('/store/orders', { productId: p.id, provider: 'razorpay' }, show)} />}
-      {p.locked ? <Text style={[T.small, { marginTop: 6 }]}>The file unlocks after your payment is confirmed.</Text> : null}
+      {p.owned ? <Drop motionKey="glow.file_download" style={{ marginTop: 12 }}><Btn title="Open your file" icon="download" onPress={() => openPurchase(p.id, show)} /></Drop>
+        : <Pop motionKey="glow.add_to_cart" trigger={buyTap} style={{ marginTop: 12 }}><Btn title={p.price.amount === 0 ? 'Get it' : 'Buy'} onPress={() => { setBuyTap(n => n + 1); checkout('/store/orders', { productId: p.id, provider: 'razorpay' }, show); }} /></Pop>}
+      {p.locked ? <Text style={[T.small, { marginTop: 6 }]}>🔒 The file unlocks after your payment is confirmed.</Text> : null}
+      {p.owned ? <Stamp motionKey="glow.buy_unlock" style={{ marginTop: 6, alignSelf: 'flex-start' }}><Text style={T.small} accessibilityLabel="Unlocked">🔓 Unlocked — it's yours</Text></Stamp> : null}
       {f.productReviews !== false ? <Section title={`Real Talk · ${r.count}${r.avg ? ` · ${Number(r.avg).toFixed(1)}★` : ''}`}>
         {revErr ? <LoadState err={revErr} onRetry={load} /> : null}
         {r.items.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '700' }}>{'★'.repeat(x.rating)}{'☆'.repeat(5 - x.rating)} {x.verifiedPurchase ? '· Verified buyer' : ''}</Text><Text style={{ marginTop: 4 }}>{x.text}</Text></Card>)}
