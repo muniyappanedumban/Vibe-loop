@@ -33,9 +33,13 @@ Known overlaps to resolve rather than rebuild: M086.A03 notification pause has t
 quietHours, Night Owl). Skipped because others own them: vibeloop5 #266–#270 (curated-100 batch 1), theme/appearance
 (vibeloop3 #257/#423), content-prefs app UI (#312/#316), help screens (#345/#348).
 
-Next batches (MISSING, user-facing, no paid provider): feed density/preferred media (M098), important digest (M100), mindful pause & focus streak (M086), revision reminder & flashcards (M084),
+Next batches (MISSING, user-facing, no paid provider): feed density/preferred media (M098), important digest (M100), revision reminder & flashcards (M084),
 favourite chat & quick note (M094), restore last tab (M092.A04), voice speed & caption background (M093).
 
 Batch 6 (M082 Feedback — idea board):
 - A01 in-app suggestion · A02 feature-request vote · A05 status · A06 idea board · A07 follow-up (author notified of status) · A08 privacy (first name only) · A09 history (`/me/ideas`)
 - Staff: status + merge duplicates (`/admin/ideas/*`, perm support); admin page *Ideas Desk*; app `IdeaBoard`
+
+Batch 7 (M086 Digital wellbeing, on top of routes_wellbeing):
+- A04 Focus streak (days in a row within your own limit) · A07 Mindful pause (5-second breathing moment on app open, skippable) · A08 Balance report (this week vs last week)
+- App: `Balance` screen + `MindfulPause` on Glow Home

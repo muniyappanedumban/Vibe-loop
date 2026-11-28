@@ -53,3 +53,6 @@ ADDON_ENTRIES.push({ route: 'MediaPrefs', title: 'Media & preferences', sub: 'Au
 import { IdeaBoard } from '../IdeaBoard';
 Object.assign(ADDON_SCREENS, { IdeaBoard });
 ADDON_ENTRIES.push({ route: 'IdeaBoard', title: 'Ideas', sub: 'Suggest features and vote', icon: 'spark', module: 'glow' } as any);
+import { Balance } from '../Balance';
+Object.assign(ADDON_SCREENS, { Balance });
+ADDON_ENTRIES.push({ route: 'Balance', title: 'Balance', sub: 'Focus streak, weekly balance, mindful pause', icon: 'spark', module: 'glow' } as any);
