@@ -1375,7 +1375,7 @@ function ThemeModule({ e, mod, presets }: { e: LE; mod: typeof MODS[number]; pre
     <span className="lbl">Preset</span>
     <div className="presets">{presets.map(p => <button key={p.key} disabled={dis} data-preset={`${mod}-${p.key}`} className={'preset' + (eff.preset === p.key ? ' on' : '')} onClick={() => pick(p.key)}>
       <span className="sw">{THEME_COLORS[mod].filter(k => p[k] && k !== 'surface').map(k => <i key={k} style={{ background: p[k] }} />)}</span>
-      <b>{cap(p.key)}</b><small>{p.navStyle} · {p.radius}{p.default ? ' · default' : ''}</small></button>)}</div>
+      <b>{(p as any).label ?? cap(p.key)}</b><small>{p.navStyle} · {p.radius}{p.default ? ' · default' : ''}</small></button>)}</div>
     <div className="themebody">
       <div className="grow">
         <span className="lbl">Colours</span>

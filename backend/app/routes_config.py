@@ -112,7 +112,7 @@ def preview(country: str = "IN", slab: str | None = None, lang: str = "en", a: M
 
 @router.get("/admin/theme/presets")
 def theme_presets(a: M.User = Depends(STAFF)):
-    return {m: [{"key": k, "default": k == R.THEME_DEFAULT[m], **v} for k, v in ps.items()] for m, ps in R.THEME_PRESETS.items()}
+    return {m: [{"key": k, "default": k == R.THEME_DEFAULT[m], **({"label": R.THEME_LABELS[m][k]} if k in R.THEME_LABELS.get(m, {}) else {}), **v} for k, v in ps.items()] for m, ps in R.THEME_PRESETS.items()}
 
 from . import feature_schedule as _FS  # noqa: E402  EM-02-031 scheduled feature switches
 router.include_router(_FS.router)

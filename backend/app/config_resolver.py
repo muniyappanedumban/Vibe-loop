@@ -89,16 +89,34 @@ THEME_PRESETS = {
     "social": {"studio": _p("#1B2A7A", "#3A3FB8", "#E5488A", "#F3F4F8", "#0E1838", "dock", tertiary="#111A55", radius="soft"),
                "prism": _p("#6C3BFF", "#FF3D9A", "#C8F45A", "#F4F2FA", "#120F24", "pill", tertiary="#FF8A3D"),
                "sunset": _p("#FF5A5F", "#FF9A3D", "#2EC4B6", "#FFF6F0", "#2B1B17", "dock", tertiary="#FFD23F"),
-               "ocean": _p("#2563EB", "#06B6D4", "#A3E635", "#F1F6FD", "#0B1B33", "pill", tertiary="#22D3EE"),
-               # vlq #365 "Site look": matches the website/landing (violet #5B4CF5, ink #0D0B1A, bg #F6F5FB). Optional preset.
-               "site": _p("#5B4CF5", "#8A7DFF", "#3B6EF5", "#F6F5FB", "#0D0B1A", "pill", tertiary="#ECEBFE", radius="soft")},
+               "ocean": _p("#2563EB", "#06B6D4", "#A3E635", "#F1F6FD", "#0B1B33", "pill", tertiary="#22D3EE")},
     # "mono" (default) = Lagoon v6 for Hush: calm sea-navy brand, teal/sea accent, softer sea-tinted canvas, same dock.
     "chat": {"mono": _p("#173B66", "#0E7C86", "#19A79B", "#F1F6F7", "#0C1E28", "dock", mod="chat"),
              "aqua": _p("#00C2A8", "#14A8E6", "#FFC93C", "#EEF7F5", "#0B1F24", "dock", mod="chat"),
              "midnight": _p("#7C3AED", "#22D3EE", "#F472B6", "#F3F1FF", "#160F2E", "pill", mod="chat"),
-             "coral": _p("#FF6B5A", "#FF9F1C", "#2EC4B6", "#FFF4F1", "#2A1410", "dock", mod="chat"),
-             "site": _p("#5B4CF5", "#8A7DFF", "#3B6EF5", "#F6F5FB", "#0D0B1A", "dock", mod="chat")},  # vlq #365 Site look
+             "coral": _p("#FF6B5A", "#FF9F1C", "#2EC4B6", "#FFF4F1", "#2A1410", "dock", mod="chat")},
 }
+# vlq #365/#361 website designs: the same 12 colour sets as the public website (site341 site_settings.THEMES), offered as
+# OPTIONAL Theme Studio presets for Glow and Hush ("web_<key>"). Nothing changes until an admin picks one for a layer.
+WEB_DESIGNS = {
+    "loop": ("Loop violet (matches the website)", "#5B4CF5", "#D946A8", "#F6F5FB", "#0D0B1A"),
+    "classic": ("Classic navy and pink", "#1B2A7A", "#C13CA8", "#F3F4F8", "#0E1838"),
+    "mint": ("Mint and violet", "#0F766E", "#5B4CF5", "#F2FBF8", "#0B1F1C"),
+    "saffron": ("Saffron", "#B45309", "#5B4CF5", "#FFF8EE", "#1F1305"),
+    "monsoon": ("Monsoon blue", "#1D4ED8", "#0EA5E9", "#F1F6FD", "#0B1530"),
+    "lotus": ("Lotus pink", "#BE185D", "#7C3AED", "#FDF2F8", "#2A0A1A"),
+    "forest": ("Western Ghats green", "#166534", "#CA8A04", "#F3F8F1", "#0C1F12"),
+    "ink": ("Ink and violet", "#111827", "#5B4CF5", "#F5F5F7", "#111827"),
+    "sunset": ("Marina sunset", "#C2410C", "#DB2777", "#FFF4EE", "#24100A"),
+    "lagoon": ("Lagoon teal", "#0E7490", "#14B8A6", "#EFFAFB", "#062A33"),
+    "grape": ("Grape and gold", "#6D28D9", "#D97706", "#F7F4FD", "#1A0B35"),
+    "kolam": ("Kolam red and gold", "#B91C1C", "#CA8A04", "#FFF7F2", "#250808"),
+}
+THEME_LABELS: dict[str, dict[str, str]] = {"social": {}, "chat": {}}
+for _k, (_label, _pri, _sec, _bg, _ink) in WEB_DESIGNS.items():
+    THEME_PRESETS["social"][f"web_{_k}"] = _p(_pri, _sec, _sec, _bg, _ink, "pill", tertiary=_sec, radius="soft")
+    THEME_PRESETS["chat"][f"web_{_k}"] = _p(_pri, _sec, _sec, _bg, _ink, "dock", mod="chat")
+    for _m in ("social", "chat"): THEME_LABELS[_m][f"web_{_k}"] = "Website · " + _label
 THEME_DEFAULT = {"social": "studio", "chat": "mono"}
 BASE["theme"] = {m: {"preset": THEME_DEFAULT[m], **THEME_PRESETS[m][THEME_DEFAULT[m]]} for m in ("social", "chat")}
 NAV_STYLES = {"social": {"pill", "dock"}, "chat": {"dock", "pill"}}
