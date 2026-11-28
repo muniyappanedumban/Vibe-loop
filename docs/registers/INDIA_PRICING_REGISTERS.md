@@ -109,6 +109,9 @@ historical (V2 reference lines — never sold). "unset" = no amount; it can't go
 | `ads.campaign_platform_fee` | ads | Campaign platform fee | unset | proposed | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | no |
 | `ads.agency_seat_setup` | ads | Agency seat setup | unset | proposed | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | no |
 | `ads.agency_managed_campaign_fee` | ads | Agency managed campaign fee | unset | proposed | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | no |
+| `ads.assisted_campaign_setup` | ads | Assisted campaign setup | unset | proposed | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | no |
+| `ads.creative_design_service` | ads | Creative design service | unset | proposed | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | no |
+| `ads.ads_consulting_session` | ads | Ads consulting session | unset | proposed | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | no |
 | `badges.creator_badge_review` | badges | Creator badge review | unset | proposed | badge_review | buyer | review | refund_if_review_not_performed | no |
 | `badges.business_badge_review` | badges | Business badge review | unset | proposed | badge_review | buyer | review | refund_if_review_not_performed | no |
 | `badges.professional_badge_review` | badges | Professional badge review | unset | proposed | badge_review | buyer | review | refund_if_review_not_performed | no |
