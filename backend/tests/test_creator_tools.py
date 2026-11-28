@@ -124,3 +124,8 @@ def test_soft_launch(client, riya, monkeypatch):
     k = db.get(M.KV, ("ctool", f"soft:{pid}")); k.value = {**k.value, "publicAt": 1}; db.commit()
     assert promote_due(db) == 1; db.expire_all(); assert db.get(M.Post, pid).audience == "public"; db.close()
     assert client.delete(f"/posts/{pid}/soft-launch", headers=riya).status_code == 404
+
+
+def test_best_openings(client, riya, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "creatorTools", True)
+    r = client.get("/me/best-openings", headers=riya).json(); assert "items" in r and r["method"]

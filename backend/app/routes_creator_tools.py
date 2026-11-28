@@ -676,3 +676,15 @@ def open_now(pid: str, u: M.User = Depends(current_user), db: Session = Depends(
 def my_soft(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u)
     return {"items": [{"postId": r.key[5:], **r.value} for r in db.scalars(select(M.KV).where(M.KV.ns == "ctool", M.KV.key.like("soft:%"))) if (r.value or {}).get("author") == u.id][-100:]}
+
+
+# PRD-121 best opening seconds: your video Drops ranked by engagement, each with its first-3-seconds window (and the
+# hook line) so you can re-watch what grabbed people. GET /me/best-openings
+@router.get("/me/best-openings")
+def best_openings(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); ps = [p for p in _my_posts(db, u, 300) if p.media_kind == "video" and p.media_url]
+    rc, cc = _scores(db, ps)
+    ranked = sorted(ps, key=lambda p: -(rc.get(p.id, 0) + 2 * cc.get(p.id, 0)))[:10]
+    return {"items": [{"postId": p.id, "mediaUrl": p.media_url, "opening": {"start": float(((p.edit or {}).get("trimStart") or 0)), "seconds": 3},
+                       "hook": (p.text or "").split("\n")[0][:80], "engagement": rc.get(p.id, 0) + 2 * cc.get(p.id, 0)} for p in ranked],
+            "method": "your video Drops by reactions + 2×comments; the window is the first 3 s after your trim"}
