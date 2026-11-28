@@ -36,3 +36,6 @@ Object.assign(ADDON_SCREENS, { GroupInfo });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+// Social roadmap originals (vlq #248): Secret Cheer, First 100 Club, Color Day, 60-Second Fame
+import { Cheers, First100, ColorDay, Fame } from '../SocOriginals';
+Object.assign(ADDON_SCREENS, { Cheers, First100, ColorDay, Fame });

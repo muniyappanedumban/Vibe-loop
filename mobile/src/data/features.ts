@@ -28,7 +28,7 @@ const RAW: [string, string, IconName, string, string[]][] = [
     'Chat Finder|Search messages|search|ChatSearch', 'Chat Vibes|Conversation themes|palette|', 'Quiet Mode|Mute conversations|bell|ChatMain', 'Safe Inbox|Message requests, blocking and reporting|shield|Trust']],
   ['identity', 'Loop Identity', 'user', '#2B7BF0', [
     'My Space|Custom profile page|user|Profile', 'Vibe Circle|Followers and following|users|Profile', 'Vibe Bio|Personalized biography|text|Profile',
-    'Link Shelf|Multiple profile links|link|', 'Profile Mood|Temporary status or mood|smile|Profile', 'Cover Space|Profile banner|image|Profile',
+    'Link Shelf|Multiple profile links|link|EditProfile', 'Profile Mood|Temporary status or mood|smile|Profile', 'Cover Space|Profile banner|image|Profile',
     'Creator Pulse|Creator profile insights|chart|Growth', 'Creator Badge|Verified or earned creator labels|star|', 'Content Shelf|Organize posts and videos|library|Library', 'Private Space|Private profile controls|lock|Trust']],
   ['creator', 'Creator Studio', 'wand', '#6C3BFF', [
     'Creator Lab|Unified creator dashboard|home|Home', 'Hook Forge|Engaging hooks from your own winners|bolt|Copilot', 'Poster Craft|Create social graphics|palette|',
@@ -51,9 +51,9 @@ const RAW: [string, string, IconName, string, string[]][] = [
     'Gaming Tribes|Gaming communities|star|ChatMain', 'Creative Tribes|Art and design communities|palette|ChatMain', 'Student Tribes|Student groups|book|ChatMain',
     'Tribe Board|Community announcements|flag|', 'Tribe Events|Group events|calendar|', 'Tribe Polls|Community voting|chart|', 'Tribe Guard|Group moderation tools|shield|']],
   ['originals', 'Loop Originals', 'spark', '#C86BFF', [
-    'Secret Cheer|Private appreciation with abuse controls|heart|', 'Story Chain|Friends continue a shared visual story|link|', 'Mood Match|Find content matching a mood|smile|Explore',
-    '60-Second Fame|Rotating spotlight for emerging creators|clock|', 'Color Day|Daily color-themed challenges|palette|', 'Voice Moments|Audio-first social posts|mic|',
-    'One Question|A daily community prompt|chat|Explore', 'Creator Relay|Collaborative content chains|loops|', 'Memory Box|Private collections of moments|archive|Vault', 'First 100 Club|Recognition for earliest supporters|trophy|']],
+    'Secret Cheer|Private appreciation with abuse controls|heart|Cheers', 'Story Chain|Friends continue a shared visual story|link|', 'Mood Match|Find content matching a mood|smile|Explore',
+    '60-Second Fame|Rotating spotlight for emerging creators|clock|Fame', 'Color Day|Daily color-themed challenges|palette|ColorDay', 'Voice Moments|Audio-first social posts|mic|',
+    'One Question|A daily community prompt|chat|Explore', 'Creator Relay|Collaborative content chains|loops|', 'Memory Box|Private collections of moments|archive|Vault', 'First 100 Club|Recognition for earliest supporters|trophy|First100']],
   ['business', 'Loop Business', 'shop', '#FF8A3D', [
     'Brand Space|Business profile pages|shop|', 'Brand Drops|Product and service announcements|send|', 'Showcase Motion|Short product videos|film|',
     'Shop Shelf|Product catalogs with supported links|shop|', 'Local Business Buzz|Discover nearby businesses|pin|', 'Business Talk|Customer enquiries|chat|',
