@@ -36,6 +36,17 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
     const h = setTimeout(() => { try { player.muted = muted; player.play(); } catch {} }, 50); return () => clearTimeout(h);
   }, [player, playing, muted]);
   useEffect(() => () => { try { player.pause(); } catch {} }, [player]);
+  // #381 playback quality (Flicks only, aggregate): time from play request to first frame, and how often it stalled.
+  useEffect(() => {
+    if (!sound || !playing) return;
+    const t0 = Date.now(); let started = -1; let rebuf = 0;
+    const subs: any[] = [];
+    try {
+      subs.push(player.addListener('playingChange', (ev: any) => { if ((ev?.isPlaying ?? ev) && started < 0) started = Date.now() - t0; }));
+      subs.push(player.addListener('statusChange', (ev: any) => { if (started >= 0 && (ev?.status ?? ev) === 'loading') rebuf += 1; }));
+    } catch {}
+    return () => { subs.forEach(x => { try { x.remove(); } catch {} }); if (started >= 0) { try { require('../lib/telemetry').trackPlayback(started, rebuf); } catch {} } };
+  }, [player, playing, sound]);
   useEffect(() => {
     const i = setInterval(() => {
       const ct = player.currentTime ?? 0; setT(ct);
