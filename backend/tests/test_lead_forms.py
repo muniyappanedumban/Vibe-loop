@@ -82,3 +82,15 @@ def test_inbox_funnel_triage_export_delete_dispute(client, admin, riya):
     assert client.post(f"/lead-forms/{f['id']}/responses/{rid}/dispute", json={"reason": "fake number"}, headers=riya).json()["status"] == "disputed"
     assert client.delete(f"/lead-forms/{f['id']}/responses/{rid}", headers=riya).json()["deleted"]
     assert client.get(f"/lead-forms/{f['id']}/funnel", headers=riya).json()["responses"] == 0
+
+
+def test_report_target_hooks(client, admin, riya):
+    """HGV2-31: report info / visibility (IDOR guard) / removal for lead forms."""
+    f, code = setup(client, admin, riya)
+    with SessionLocal() as db:
+        info = L._report_info(db, f["id"]); assert info["userId"] == "usr_riya" and f["name"] in info["label"]
+        other = db.get(M.User, "usr_admin")
+        assert L._report_visible(db, other, f["id"]) is True and L._report_visible(db, other, "lf_nope") is False
+        assert L._report_remove(db, f["id"]).startswith("closed lead_form:"); db.commit()
+        assert L._report_visible(db, other, f["id"]) is False                     # closed: no longer reportable by others
+    assert client.get(f"/f/{code['web']}").status_code == 410
