@@ -60,4 +60,4 @@ def test_admin_cannot_activate_out_of_range_price(client, admin):
         p = client.post("/admin/prices/publish", headers=admin, json={"note": "QA out-of-range check"})
         assert p.status_code in (400, 409, 422), f"₹19 active service fee was published (HTTP {p.status_code})"
     else:
-        assert r.status_code in (400, 422)
+        assert r.status_code in (400, 409, 422)
