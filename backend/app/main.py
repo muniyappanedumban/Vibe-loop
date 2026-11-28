@@ -123,6 +123,7 @@ import importlib as _il
 for _n in range(2, 18):  # add-on batches (models register on import)
     app.include_router(_il.import_module(f".addons.routes_addons_b{_n}", __package__).router)
 app.include_router(routes_security.router)
+from . import google_signin; app.include_router(google_signin.router)  # #357 Sign in with Google (off until Admin → Integrations → googleSignIn)
 app.include_router(routes_trust.router)
 from . import routes_town_region; app.include_router(routes_town_region.router)  # EM-13-120 regional Hoods — before routes_chat so /towns/regional beats /towns/{tid}
 app.include_router(routes_chat.router)
@@ -148,6 +149,7 @@ from . import captions; app.include_router(captions.router)  # #98 auto captions
 from . import routes_onboarding; app.include_router(routes_onboarding.router)  # Onboarding v2: Vibe Quiz, interests, privacy presets, follow suggestions
 from . import routes_archive; app.include_router(routes_archive.router)  # EM-13-022 post archive
 from . import cutroom; app.include_router(cutroom.router)  # #49 Cutroom: join several clips into one MP4
+from . import routes_collab; app.include_router(routes_collab.router)  # EM-13-111 collab requests
 from . import routes_groups; app.include_router(routes_groups.router)  # HGV2-08 one group model: settings, roles, add/remove/leave, linked community
 from . import routes_chat2; app.include_router(routes_chat2.router)  # V7-CHAT: delete for me, per-chat media/files/links
 from . import routes_posts_edit; app.include_router(routes_posts_edit.router)  # V7: edit own posts (caption, media replace/reorder/delete)
@@ -510,6 +512,9 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
         data['poll'] = {"q": b.poll.q.strip(), "options": [{"text": o.strip(), "votes": 0} for o in b.poll.options], "voters": {}}
     if db.get(M.Post, data['id']): raise HTTPException(409, 'Post id exists')
     p = M.Post(author_id=u.id, **data); db.add(p); db.flush()
+    if b.collab:  # EM-13-111: the partner is asked first; the co-author label shows once they accept
+        from .routes_collab import ask
+        ask(db, p, u)
     from .routes_sounds import link_post_sound; link_post_sound(db, p, u, b.sound)  # sound="snd_…" → catalogue sound
     from . import render
     render.enqueue(db, p, u)  # video Drops: real trim/speed render + faststart + poster in the background
@@ -546,7 +551,11 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     if media_url is not None:
         if not isinstance(media_url, str) or not re.match(r'^/media/[\w.-]+$', media_url): raise HTTPException(400, "Invalid mediaUrl")
         mf = db.get(M.MediaFile, media_url.split("/")[-1].split(".")[0])
-        if not mf or mf.owner_id != u.id or mf.kind != "image": raise HTTPException(400, "Upload the photo first")
+        if not mf or mf.owner_id != u.id or mf.kind not in ("image", "video"): raise HTTPException(400, "Upload the photo or video first")
+        if mf.kind == "video":  # EM-13-053 video replies: short clips only (admin limit, default 30 s)
+            from .user_app import setting as _ua
+            mx = _ua(db, "limits.commentVideoMaxSec", u) or 30
+            if mf.duration_sec and mf.duration_sec > mx + 0.5: raise HTTPException(400, f"Video replies can be up to {mx} seconds")
     text = text_field(b.get("text") or "", "Comment", 1000) if (b.get("text") or media_url or moji) else None
     if not text and not media_url and not moji: raise HTTPException(400, "Invalid")
     text = text or ""
@@ -789,6 +798,8 @@ from . import routes_ledger; app.include_router(routes_ledger.router)  # commiss
 from . import routes_places; app.include_router(routes_places.router)  # Places: Google Maps search/preview, nearby (features.places)
 from . import hls; app.include_router(hls.router)  # HLS renditions (EM-18-020, features.hlsRenditions)
 from . import follow_lists; app.include_router(follow_lists.router)  # followers / following lists (EM-17-086/087)
+from . import gif_library; app.include_router(gif_library.router)  # GIFs from uploads only, shared pack is moderated (EM-12-017, features.gifLibrary)
+from . import service_status; app.include_router(service_status.router)  # EM-17-128 public service status + staff notices
 from . import routes_vitals; app.include_router(routes_vitals.router)  # Vitals: real system health for Admin → Vitals (ops.read)
 from . import public_site; app.include_router(public_site.router); app.include_router(public_site.me_router)  # public website (SEO/GEO) under /_site + /me/seo
 from . import routes_lifereel; app.include_router(routes_lifereel.router)  # LifeReel: personal history, PDF + share (features.lifeReel)
@@ -810,6 +821,8 @@ from . import refresh_tokens; app.include_router(refresh_tokens.router)  # EM-20
 from . import studio_fx; app.include_router(studio_fx.router)  # Studio FFmpeg effects: audiogram, image-to-motion, freeze, lower third, counter, EDL export (features.videoRender)
 from . import routes_em12; app.include_router(routes_em12.router)  # EM-12 Hush gaps: live @ID check, Vibe reactions
 from . import routes_creator_tools; app.include_router(routes_creator_tools.router)  # Creator PRD tools without AI (features.creatorTools)
+from . import call_links; app.include_router(call_links.router)  # EM-12-043 Hush call links (features.callLinks)
+from . import routes_shield; app.include_router(routes_shield.router)  # EM-14-006 Vibe Shield privacy & safety checkup
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
 from . import routes_brand_enquiry; app.include_router(routes_brand_enquiry.router)  # EM-13-112 brand enquiry forms ("Work with me")
 from . import routes_post_kinds; app.include_router(routes_post_kinds.router)  # EM-13-008/009 question + link posts (features.questionPosts / linkPosts, off by default)
@@ -819,3 +832,5 @@ from . import routes_loop_extras; app.include_router(routes_loop_extras.router) 
 from . import routes_my_orders; app.include_router(routes_my_orders.router)  # EM-17-110/111/113 my payments: history, status, receipt, safe retry
 from . import routes_reach_overview; app.include_router(routes_reach_overview.router)  # EM-16-001 Vibe Reach overview (read-only over Adworks + promotions + notify)
 from . import safe_search; app.include_router(safe_search.router)  # EM-13-098 safe search (features.safeSearch, off by default)
+from . import routes_soc_originals; app.include_router(routes_soc_originals.router)  # SOC originals: Secret Cheer, First 100 Club, Color Day, 60-Second Fame (features.socOriginals)
+from . import monetize_eligibility; app.include_router(monetize_eligibility.router)  # EM-13-115 monetization eligibility criteria + self-check
