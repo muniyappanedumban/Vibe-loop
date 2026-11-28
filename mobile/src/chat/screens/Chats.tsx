@@ -149,7 +149,7 @@ export function ChatRoom({ navigation, route }: any) {
   useEffect(() => { const conv = st.convs.find(x => x.id === id); if (!conv?.group || !online()) return; let alive = true;
     const tick = () => call<any>('GET', `/calls/group/active?convId=${encodeURIComponent(id)}`).then(r => alive && setGcall(r.call ?? null)).catch(() => alive && setGcall(null));
     tick(); const t = setInterval(tick, 15000); return () => { alive = false; clearInterval(t); }; }, [id]);
-  const recentR = useRecentReactions(r => r.recent); const tipFor = msgs.find(m => m.from !== 'me' && !m.deleted && scamTip(m.plain ?? m.text))?.id; const [expSec, setExpSec] = useState(0); const [txt, setTxt] = useState(''); const [reporting, setReporting] = useState<Msg | null>(null); const [remindFor, setRemindFor] = useState<Msg | null>(null); const remindOn = useConfig(x => (x.cfg as any).addons?.hush?.remindThem) !== false; const [reply, setReply] = useState<Msg | null>(null); const [sel, setSel] = useState<Msg | null>(null); const [editing, setEditing] = useState<Msg | null>(null);
+  const recentR = useRecentReactions(r => r.recent); const tipFor = msgs.find(m => m.from !== 'me' && !m.deleted && scamTip(m.plain ?? m.text))?.id; const [expSec, setExpSec] = useState(0); const [urgentNext, setUrgentNext] = useState(false); const [txt, setTxt] = useState(''); const [reporting, setReporting] = useState<Msg | null>(null); const [remindFor, setRemindFor] = useState<Msg | null>(null); const remindOn = useConfig(x => (x.cfg as any).addons?.hush?.remindThem) !== false; const [reply, setReply] = useState<Msg | null>(null); const [sel, setSel] = useState<Msg | null>(null); const [editing, setEditing] = useState<Msg | null>(null);
   const [attach, setAttach] = useState(false); const [pickContact, setPickContact] = useState(false); const [pollQ, setPollQ] = useState(''); const [pollO, setPollO] = useState('Yes,No'); const [mode, setMode] = useState<'text' | 'viewonce' | 'later' | 'poll'>('text'); const [peek, setPeek] = useState<'once' | 'three' | 'hour'>('once');
   const [unlocked, setUnlocked] = useState(false); const [lib, setLib] = useState<Msg | null>(null); const [showQuick, setShowQuick] = useState(false); const prefs = useChatPrefs(); const [tr, setTr] = useState<{ text: string; out: string | null } | null>(null);
   const copyOn = useFlag('chatCopy'); const chipsOn = useFlag('smartChips'); const slashOn = useFlag('slashCommands'); const polishOn = useFlag('quickPolish'); const phraseOn = useFlag('phrasebook');
@@ -175,7 +175,7 @@ export function ChatRoom({ navigation, route }: any) {
   // Sealed chat: every plain text send (replies, scheduled, slash results) goes through E2EE — never silently as plaintext.
   const sealed = !!(e2eeOn && c.e2ee && !c.group);
   const sendText = async (text: string, meta: { replyTo?: string; sendAt?: number } = {}) => {
-    if (!sealed) return chat.send(id, { text, ...meta, ...(expSec ? { expireAfterSec: expSec } : {}) });
+    if (!sealed) { const u = urgentNext; setUrgentNext(false); return chat.send(id, { text, ...meta, ...(expSec ? { expireAfterSec: expSec } : {}), ...(u ? { urgent: true } : {}) }); }
     const r = await chat.sendEncrypted(id, c.members[0].id, text, meta);
     if (r.keyChanged) show(`${c.members[0].name}’s security key changed — compare fingerprints in Hush settings`, true);
   };
@@ -306,6 +306,7 @@ export function ChatRoom({ navigation, route }: any) {
             {snapsOn ? <CChip icon="eye" label="Zap (opens once)" onPress={() => { setAttach(false); navigation.navigate('LiveCamera', { convId: id, title: c.title }); }} /> : null}
             <CChip icon="user" label="Share a friend" onPress={() => { setAttach(false); setPickContact(true); }} />
             <CChip icon="qr" label="ID Card" onPress={() => { setAttach(false); const a = useSession.getState(); const me = a.accounts.find(x => x.id === a.activeId); if (me) run(() => chat.send(id, { text: tok.id(me.handle, me.name) })); }} />
+            {!sealed && !c.group ? <CChip icon="bell" label={urgentNext ? 'Urgent: next message' : 'Mark next message urgent'} active={urgentNext} onPress={() => { setUrgentNext(!urgentNext); if (!urgentNext) show('Only works if they allow urgent messages from friends. Up to 3 a day.'); }} /> : null}
             {!sealed ? <CChip icon="fade" label={`Disappears: ${({ 0: 'off', 3600: '1 hour', 86400: '1 day', 604800: '1 week' } as Record<number, string>)[expSec]}`} active={!!expSec}
               onPress={() => { const n = ({ 0: 3600, 3600: 86400, 86400: 604800, 604800: 0 } as Record<number, number>)[expSec]; setExpSec(n); show(n ? 'Your next messages and files disappear after that time. People could still have saved a copy.' : 'Messages stay'); }} /> : null}
             <CChip icon="spark" label="Mystery Drop" onPress={() => { setAttach(false); if (!txt.trim()) return show('Type the secret first, then tap Mystery Drop', true); run(() => chat.send(id, { text: tok.mystery(txt.trim()) })).then(() => setTxt('')); }} />

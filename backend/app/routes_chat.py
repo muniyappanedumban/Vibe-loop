@@ -260,6 +260,7 @@ def check_can_send(db: Session, c: M.Conv, u: M.User):
         if sent >= 1: raise HTTPException(409, "Wait until they accept your message request")
 
 def add_message(db: Session, c: M.Conv, u: M.User, kind: str, text: str, **kw) -> M.ChatMsg:
+    urgent = kw.pop("urgent", False)  # P05: notice only; not stored on the message
     base = kw.get("send_at") or M.now_ms()
     exp = kw.pop("expires_at", None)
     fade = (base + c.fade_sec * 1000) if c.fade_sec else None
@@ -274,7 +275,7 @@ def add_message(db: Session, c: M.Conv, u: M.User, kind: str, text: str, **kw) -
             if t != u.id and not is_muted(my_state(c, t)):
                 body = {"viewonce": "View-once message", "snap": "Sent you a snap", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else (text or "New message")[:80])
                 if kw.get("enc"): body = "New message"  # E2EE: never put content in notices / pushes
-                chat_notice(db, t, "message", f"New message from {u.name}", body, "ChatThread", {"id": c.id})
+                chat_notice(db, t, "message", f"{'Urgent · ' if urgent else ''}New message from {u.name}", body, "ChatThread", {"id": c.id, **({"urgent": True} if urgent else {})})
     if c.group and not kw.get("send_at") and "@" in (text or "") and not kw.get("enc"):
         import re as _re
         handles = {"@" + h.lower() for h in _re.findall(r"@([a-z0-9._]{3,20})", text.lower())}
@@ -311,6 +312,7 @@ class MsgIn(BaseModel):
     viewLimit: Literal[1, 3] = 1; viewForSec: int | None = Field(default=None, ge=60, le=7 * 86400)
     # Proposal P06: this one message (e.g. a sensitive file) disappears after a while. Doesn't recall copies already downloaded.
     expireAfterSec: Literal[3600, 86400, 604800] | None = None
+    urgent: bool = False  # proposal P05 quiet escalation (1:1, friends, recipient opted in, ≤ 3 a day)
 @router.post("/conv/{cid}/messages")
 def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u)
@@ -368,6 +370,13 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
         r = db.get(M.ChatMsg, b.replyTo)
         if not r or r.conv_id != c.id: raise HTTPException(400, "Reply target not in this chat")
     extra = {"id": b.id} if b.id else {}
+    if b.urgent:
+        other = next((i for i in c.members if i != u.id), None); t = db.get(M.User, other) if other and not c.group else None
+        if not t or not are_friends(db, u.id, t.id): raise HTTPException(403, "Urgent is only for one-to-one chats with friends")
+        if (((t.settings or {}).get("hush") or {}).get("allowUrgent") or "nobody") != "friends": raise HTTPException(403, f"{t.name} doesn't accept urgent messages")
+        day_ago = now - DAY; log = [x for x in (my_state(c, u.id).get("urgentLog") or []) if x > day_ago]
+        if len(log) >= 3: raise HTTPException(429, "You can mark at most 3 messages a day as urgent to this person")
+        set_state(c, u.id, urgentLog=log + [now]); extra_kw["urgent"] = True
     if b.expireAfterSec and "expires_at" not in extra_kw: extra_kw["expires_at"] = (b.sendAt or now) + b.expireAfterSec * 1000
     if enc: text = "[encrypted]"
     m = add_message(db, c, u, kind, text, reply_to=b.replyTo, poll=poll, send_at=b.sendAt, attachment=att, **extra, **extra_kw)

@@ -96,10 +96,11 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             from .v2common import prof
             if not feature(db, u, "push"): return
             if module == "social" and prof(u)["focus_social_muted"]: return  # Focus Switch
-            if in_quiet_hours(u.settings or {}): return
-            if ((u.settings or {}).get("pushPausedUntil") or 0) > M.now_ms(): return  # curated #038: one-tap pause
+            urgent = bool(((data or {}).get("params") or {}).get("urgent")) and (((u.settings or {}).get("hush") or {}).get("allowUrgent") == "friends")  # P05
+            if in_quiet_hours(u.settings or {}) and not urgent: return
+            if ((u.settings or {}).get("pushPausedUntil") or 0) > M.now_ms() and not urgent: return  # curated #038: one-tap pause
             budget = ((u.settings or {}).get("push") or {}).get("budgetPerHour")  # proposal P10: you set the ceiling; calls + account alerts are exempt
-            if budget and CATEGORY.get(kind, "account") not in ("calls", "account"):
+            if budget and not urgent and CATEGORY.get(kind, "account") not in ("calls", "account"):
                 ntok = max(1, sum(1 for t in toks if t.provider == "expo"))
                 sent = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == uid, M.PushSend.status == "sent", M.PushSend.at > M.now_ms() - 3_600_000)) or 0
                 if sent >= int(budget) * ntok: return  # still in the in-app notifications list

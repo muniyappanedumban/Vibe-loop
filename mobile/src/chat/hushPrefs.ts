@@ -5,7 +5,7 @@ import { call, online } from '../lib/api';
 
 type Who = 'everyone' | 'friends' | 'nobody';
 export type HushPrefs = {
-  typingVisible: boolean; privateReactions?: boolean; photoVisibility: Who; whoCanCall: Who; callDataSaver: boolean;
+  typingVisible: boolean; privateReactions?: boolean; allowUrgent?: 'nobody' | 'friends'; photoVisibility: Who; whoCanCall: Who; callDataSaver: boolean;
   notif: { messages: boolean; groups: boolean; calls: boolean; moods: boolean; previews: boolean; senders: boolean };
   defaultFadeSec: number | null; bubbleTheme: string; fontSize: 's' | 'm' | 'l' | 'xl'; enterToSend: boolean;
   autoDownload: { wifi: boolean; cellular: boolean }; chatLock: boolean;
