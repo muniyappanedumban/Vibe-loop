@@ -449,10 +449,15 @@ def screenshot(mid: str, u: M.User = Depends(current_user), db: Session = Depend
     return {"ok": True}
 
 @router.get("/search/messages")
-def search(q: str = Query(max_length=200), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def search(q: str = Query(max_length=200), convId: str | None = Query(default=None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Your messages across chats, or inside one chat (convId; curated #026). End-to-end encrypted messages are never
+    searched here — the server can't read them; the app searches those on the device."""
     q = q.strip()
     if not 1 <= len(q) <= 100: raise HTTPException(400, "Search 1–100 characters")
     mine = [c.id for c in my_convs(db, u)]
+    if convId is not None:
+        if convId not in mine: raise HTTPException(404, "Chat not found")
+        mine = [convId]
     if not mine: return []
     like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
     rows = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id.in_(mine), M.ChatMsg.deleted == False, M.ChatMsg.kind.not_in(("viewonce", "snap")), M.ChatMsg.enc.is_(None),  # noqa: E712

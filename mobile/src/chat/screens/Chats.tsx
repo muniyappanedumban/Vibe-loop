@@ -196,6 +196,7 @@ export function ChatRoom({ navigation, route }: any) {
             {callsOn && groupCallsOn && c.group ? <><CIconBtn name="phone" label="Group voice call" onPress={() => navigation.navigate('GroupCall', { convId: id, media: 'audio', title: c.title })} /><CIconBtn name="video" label="Group video call" onPress={() => navigation.navigate('GroupCall', { convId: id, media: 'video', title: c.title })} /></> : null}
             {callsOn && !c.group && !c.request ? <>{audioOk ? <CIconBtn name="phone" label="Voice call" onPress={() => navigation.navigate('Call', { peer: c.members[0], media: 'audio' })} /> : null}{videoOk ? <CIconBtn name="video" label="Video call" onPress={() => navigation.navigate('Call', { peer: c.members[0], media: 'video' })} /> : null}</> : null}
             {c.group ? <CIconBtn name="friends" label="Group info" onPress={() => navigation.navigate('GroupInfo', { id })} /> : null}
+            <CIconBtn name="search" label="Search this chat" onPress={() => navigation.navigate('ChatSearch', { convId: id })} />
             <CIconBtn name="more" label="Chat settings" onPress={() => setSettings(!settings)} /></View>} />
       </View>
       <ScrollView ref={scroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })} contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 18, paddingBottom: 24 }}>
@@ -466,14 +467,28 @@ export function ShareToChat({ navigation, route }: any) {
   );
 }
 
-export function ChatSearch({ navigation }: any) {
-  const [q, setQ] = useState(''); const [res, setRes] = useState<Msg[] | null>(null); const st = useChat();
-  useEffect(() => { if (q.trim().length < 2) { setRes(null); return; } const t = setTimeout(() => chat.search(q.trim()).then(setRes).catch(() => {}), 300); return () => clearTimeout(t); }, [q]);
+export function ChatSearch({ navigation, route }: any) {
+  // curated #026: with route.params.convId it searches one chat — server results plus, for end-to-end encrypted
+  // messages the server can't read, a search of the decrypted messages already on this device.
+  const convId: string | undefined = route?.params?.convId;
+  const [q, setQ] = useState(''); const [res, setRes] = useState<Msg[] | null>(null); const [err, setErr] = useState<string | null>(null); const st = useChat();
+  const conv = convId ? st.convs.find(x => x.id === convId) : undefined;
+  useEffect(() => {
+    if (q.trim().length < 2) { setRes(null); return; }
+    const t = setTimeout(() => {
+      const needle = q.trim().toLowerCase();
+      const local = convId ? (useChat.getState().msgs[convId] ?? []).filter(m => !m.deleted && m.kind !== 'viewonce' && m.kind !== 'snap' && (m.plain ?? m.text ?? '').toLowerCase().includes(needle)) : [];
+      chat.search(q.trim(), convId).then(r => { setErr(null); const seen = new Set(r.map(m => m.id)); setRes([...r, ...local.filter(m => !seen.has(m.id))].sort((a, b) => b.at - a.at)); })
+        .catch(e => { setRes(local); setErr(local.length ? null : (e?.message ?? 'Search failed')); });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [q, convId]);
   return (
     <CScreen>
-      <CHeader title="Find Anything" sub="Search your messages" />
-      <CInput placeholder="Search messages" value={q} onChangeText={setQ} autoFocus />
-      {res?.map(m => { const c = st.convs.find(x => x.id === m.convId); return <CRow key={m.id} icon="chats" title={m.text} sub={`${c?.title ?? 'Chat'} · ${when(m.at)}`} onPress={() => navigation.navigate('ChatRoom', { id: m.convId })} />; })}
+      <CHeader title={conv ? `Search in ${conv.title}` : 'Find Anything'} sub={conv ? 'Only this chat' : 'Search your messages'} />
+      <CInput placeholder={conv ? 'Search this chat' : 'Search messages'} value={q} onChangeText={setQ} autoFocus accessibilityLabel={conv ? 'Search this chat' : 'Search messages'} />
+      {err ? <Text style={[ct.small, { color: CC.coral }]} accessibilityRole="alert">{err}</Text> : null}
+      {res?.map(m => { const c = st.convs.find(x => x.id === m.convId); return <CRow key={m.id} icon="chats" title={m.plain ?? m.text} sub={`${conv ? (m.from === 'me' ? 'You' : 'Them') : c?.title ?? 'Chat'} · ${when(m.at)}`} onPress={() => navigation.navigate('ChatRoom', { id: m.convId })} />; })}
       {res && !res.length ? <Text style={ct.small}>No messages match “{q}”.</Text> : null}
     </CScreen>
   );
