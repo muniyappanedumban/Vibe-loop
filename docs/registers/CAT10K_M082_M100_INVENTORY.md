@@ -72,14 +72,17 @@ Batch 14:
 Batch 15:
 - M089.A10 Error catalogue — every error keeps its text and adds a stable `code` (auth_required, feature_off, rate_limited, invalid, step_up_required, …); `GET /errors/catalog` explains each and what the app should do. Full suite 858 passed
 
+Batch 16:
+- M093.A01 Focus ring — clear keyboard focus outline on the web app (:focus-visible), switchable
+- M093.A04 Form error summary — `FormErrors` lists every server-side problem at the top (422 field list or message), announced to screen readers; used in Ideas and Flashcards forms
+
 ## Still open in M082–M100 (nothing dropped — each is either queued here or owned elsewhere)
 Queued (no paid provider needed): M087.A03 confetti toggle ·
 M087.A04 haptic feedback · M087.A05 daily theme tip · M091.A02 optional cloud sync (appearance) ·
-M093.A01 focus ring · M093.A04 form error summary · M094.A03/A04/A05 quick photo / voice / receipt
-shortcuts · M095.A07 sync preference · M095.A08 backup reminder ·
+M095.A07 sync preference · M095.A08 backup reminder ·
 M098.A04 preferred media.
 Already exists (no build): M094.A09 favourite chat = chat pin (`conv.state.pinned`).
 Owned by vibeloop5 (EM-18/EM-14, agreed 28 Nov): data saver / "Vibe Lite" mode — reuses `/me/media-prefs`.
-Owned by other open PRs (do not duplicate): M087.A06 wallpapers (#423) · M087.A08 seasonal icons (#360) · M093.A09/A10 contrast +
+Owned by other open PRs (do not duplicate): M094.A03–A05 quick photo / voice / receipt shortcuts = extra actions for Vibe Tap (#338, vibeloop2) · M087.A06 wallpapers (#423) · M087.A08 seasonal icons (#360) · M093.A09/A10 contrast +
 accessible preset (#333) · M098.A05 sensitive-media blur (#392) · M099.A07 post audience preview (#365/#366) · M096 premium
 entitlements (needs subscription plans #317) · M088/M090 developer/ops tooling (N-A).

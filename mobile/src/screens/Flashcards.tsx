@@ -4,17 +4,19 @@ import { View, Text } from 'react-native';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Field, Btn, Segmented, Toggle, useToast } from '../components/UI';
 import { call } from '../lib/api';
+import { FormErrors } from '../components/FormErrors';
 
 export function Flashcards() {
   const { toast, show } = useToast();
   const [tab, setTab] = useState<'review' | 'add' | 'progress'>('review'); const [due, setDue] = useState<any[] | null>(null); const [flip, setFlip] = useState(false);
   const [front, setFront] = useState(''); const [back, setBack] = useState(''); const [subject, setSubject] = useState('');
+  const [formErr, setFormErr] = useState<any>(null);
   const [prog, setProg] = useState<any>(null); const [rem, setRem] = useState<any>(null);
   const load = () => { call<any>('GET', '/me/flashcards?due=true').then(r => setDue(r.items)).catch(e => show(e.message, 'err'));
     call<any>('GET', '/me/study-progress').then(setProg).catch(() => {}); call<any>('GET', '/me/study-reminder').then(setRem).catch(() => {}); };
   useEffect(load, []);
   const grade = (result: string) => { const c = due![0]; setFlip(false); call('POST', `/me/flashcards/${c.id}/review`, { result }).then(load).catch(e => show(e.message, 'err')); };
-  const add = () => call('POST', '/me/flashcards', { front, back, subject: subject || 'General' }).then(() => { setFront(''); setBack(''); show('Card added'); load(); }).catch(e => show(e.message, 'err'));
+  const add = () => call('POST', '/me/flashcards', { front, back, subject: subject || 'General' }).then(() => { setFront(''); setBack(''); setFormErr(null); show('Card added'); load(); }).catch(e => setFormErr(e));
   const c = due?.[0];
   return <Screen>
     <Header title="Flashcards" sub={due ? `${due.length} due now` : undefined} />
@@ -27,6 +29,7 @@ export function Flashcards() {
           <Btn small kind="ghost" title="Again" onPress={() => grade('again')} /><Btn small title="Good" onPress={() => grade('good')} /><Btn small kind="ghost" title="Easy" onPress={() => grade('easy')} /></View> : null}
       </Card>) : null}
     {tab === 'add' ? <Card style={{ marginTop: 12 }}>
+      <FormErrors error={formErr} />
       <Field label="Question" value={front} onChangeText={setFront} maxLength={500} multiline />
       <Field label="Answer" value={back} onChangeText={setBack} maxLength={2000} multiline />
       <Field label="Subject" value={subject} onChangeText={setSubject} maxLength={40} />
