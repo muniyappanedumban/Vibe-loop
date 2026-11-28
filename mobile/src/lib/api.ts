@@ -61,12 +61,16 @@ export async function loadDeviceId() {
 loadDeviceId();
 /** Platform gates from the server: force-update (426) or maintenance (503). App root shows a blocking screen. */
 export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspended'; message: string }>(() => ({ kind: null, message: '' }));
+/** CAT10K M028: short-lived private-chat unlock token (memory only, never stored). Sent as X-Private-Unlock. */
+export const usePrivateUnlock = create<{ token: string | null; until: number }>(() => ({ token: null, until: 0 }));
 export async function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string): Promise<T> {
   const { apiUrl, token } = useSession.getState();
+  const pu = usePrivateUnlock.getState(); const unlock = pu.token && pu.until > Date.now() ? pu.token : null;
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    const r = await fetch(apiUrl + path, { method, signal: ctl.signal, headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION, 'x-device-id': DEVICE_ID || (await loadDeviceId()), 'x-device-name': DEVICE_NAME, ...(stepUp ? { 'x-step-up': stepUp } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const r = await fetch(apiUrl + path, { method, signal: ctl.signal, headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION, 'x-device-id': DEVICE_ID || (await loadDeviceId()), 'x-device-name': DEVICE_NAME, ...(stepUp ? { 'x-step-up': stepUp } : {}), ...(unlock ? { 'x-private-unlock': unlock } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
     const data = await r.json().catch(() => ({}));
+    if (r.status === 423) { try { require('../../App').navRef?.navigate?.('PrivateUnlock'); } catch { /* not mounted yet */ } }  // locked private chat
     if (r.status === 426) useGate.setState({ kind: 'update', message: String(data.detail ?? 'Please update VibeLoop') });
     else if (r.status === 503 && (r.headers.get('retry-after') || /maint/i.test(String(data.detail ?? '')))) useGate.setState({ kind: 'maintenance', message: String(data.detail ?? 'Down for maintenance') });
     else if (r.status === 403 && data.detail === 'Account suspended') useGate.setState({ kind: 'suspended', message: '' });

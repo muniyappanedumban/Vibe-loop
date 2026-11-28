@@ -158,6 +158,7 @@ export function SettingsHub({ navigation }: any) {
         <Row icon="bell" tint={C.violet} title="Focus modes" sub="Work, study, sleep — hold back notifications" onPress={() => navigation.navigate('FocusModes')} />
         <Row icon="check" tint="#14B88D" title="Tasks" sub="To-dos, shared lists, reminders" onPress={() => navigation.navigate('Tasks')} />
         <Row icon="text" tint={C.tangerine} title="Notes" sub="Quick notes, saved links, private notes" onPress={() => navigation.navigate('Notes')} />
+        <Row icon="lock" tint={C.pink} title="Private chats" sub="PIN for locked chats, hide them, no previews" onPress={() => navigation.navigate('PrivateChatSettings')} />
         <Row icon="chart" tint={C.pink} title="Creator insights" sub="Views, engagement, followers, earnings" onPress={() => navigation.navigate('CreatorInsights')} />
         <Row icon="archive" tint={C.tangerine} title="Blink archive & highlights" sub="Expired Blinks, profile highlights, stickers" onPress={() => navigation.navigate('BlinkArchive')} />
         <Row icon="flag" tint={C.danger} title="Copyright" sub="File a notice or answer one about your post" onPress={() => navigation.navigate('Copyright')} />
