@@ -8,7 +8,7 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Btn, Segmented, useToast } from '../components/UI';
 import { call, online, useSession } from '../lib/api';
 import { useFeature } from '../lib/config';
-import { useReduceMotion } from '../lib/motion';
+import * as Motion from '../lib/motion';
 
 type Variant = 'glow' | 'hush' | 'combined';
 const ACCENT: Record<Variant, string> = { glow: '#C13CA8', hush: '#0E8C8C', combined: '#5B3FD6' };
@@ -27,9 +27,15 @@ async function savePdf(variant: Variant) {
 }
 
 export function Passport() {
-  const on = useFeature('creatorPassport'); const { toast, show } = useToast(); const reduce = useReduceMotion();
+  const on = useFeature('creatorPassport'); const { toast, show } = useToast(); const rm = Motion.useReduceMotion();
+  // Motion switches (owner-approved catalogue): glow.creator_passport (flip-in) and glow.passport_qr. useMotion lands with
+  // the motion foundation branch; until then fall back to Reduce Motion only.
+  const um = (Motion as any).useMotion as undefined | ((k: string) => boolean);
+  const flipOn = um ? um('glow.creator_passport') : !rm; const qrOn = um ? um('glow.passport_qr') : !rm; const reduce = !flipOn;
   const [variant, setVariant] = useState<Variant>('glow'); const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
-  const spin = useRef(new Animated.Value(0)).current;
+  const spin = useRef(new Animated.Value(0)).current; const qrTrace = useRef(new Animated.Value(qrOn ? 0 : 1)).current;
+  useEffect(() => { if (!qrOn) { qrTrace.setValue(1); return; } qrTrace.setValue(0);
+    Animated.timing(qrTrace, { toValue: 1, duration: 900, delay: 500, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start(); }, [qrOn, variant]);
   useEffect(() => { if (!on || !online()) return; setD(null); setErr(null);
     call<any>('GET', `/me/passport?variant=${variant}`).then(setD).catch(e => setErr(e.message ?? 'Could not load your card')); }, [variant, on]);
   useEffect(() => { if (!d || reduce) return; spin.setValue(0);
@@ -52,7 +58,7 @@ export function Passport() {
         {d.glow ? <View style={s.stats}>{(['followers', 'following', 'posts'] as const).map(k =>
           <View key={k}><Text style={s.num}>{Number(d.glow[k]).toLocaleString('en-IN')}</Text><Text style={s.lbl}>{k}</Text></View>)}</View> : null}
         {d.hush?.chatBio ? <Text style={s.bio} numberOfLines={2}>{d.hush.chatBio}</Text> : null}
-        {link ? <View style={s.qr}><QRCode value={link} size={104} color="#0E1838" backgroundColor="#fff" /></View> : null}
+        {link ? <Animated.View style={[s.qr, { opacity: qrTrace, transform: [{ scale: qrTrace.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }] }]}><QRCode value={link} size={104} color="#0E1838" backgroundColor="#fff" /></Animated.View> : null}
         <Text style={s.disc}>{d.disclaimer}</Text>
       </Animated.View> : !err ? <Text style={[T.small, { marginTop: S.md }]}>Loading your card…</Text> : null}
       {d ? <View style={{ gap: S.sm, marginTop: S.md }}>
