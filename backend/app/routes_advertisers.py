@@ -194,6 +194,8 @@ def owned_campaign(db: Session, u: M.User, cid: str) -> tuple[A.Advertiser, A.Ca
 
 @router.post("/business/campaigns")
 def create_campaign(b: CampaignIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_money import gate
+    gate(db, u, "ads")  # A13: the money "ads" switch is enforced on every advertiser write
     a = my_adv(db, u); validate_campaign(db, a, b)
     t = ZN.clean(dict(b.targeting or {}))
     if t.get("category") in RESTRICTED: t["adultsOnly"] = True
@@ -214,6 +216,9 @@ def edit_campaign(cid: str, b: CampaignIn, u: M.User = Depends(current_user), db
 
 @router.post("/business/campaigns/{cid}/{action}")
 def business_action(cid: str, action: Literal["submit", "pause", "resume", "cancel"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if action in ("submit", "resume"):  # A13: pause / cancel stay possible so advertisers can always stop spend
+        from .routes_money import gate
+        gate(db, u, "ads")
     a, c = owned_campaign(db, u, cid)
     if action == "submit":
         if c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, f"Can't submit a {c.status} campaign")
@@ -391,20 +396,35 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
     db.commit()
     return {"counted": True, "cost": cost, "billing": billing}
 
+PLACE_SHARDS = 8
+
+
 def _count_place(db: Session, cid: str, place: str, kind: str, cost: int):
     """Per-placement delivery + billing (Glow and each Hush placement reported separately). KV ads/place:<campaign>."""
-    r = db.get(M.KV, ("adplace", cid), with_for_update=True); v = {k: dict(x) for k, x in ((r.value if r else None) or {}).items()}
+    import random
+    key = f"{cid}:{random.randrange(PLACE_SHARDS)}"  # sharded: concurrent events rarely touch the same row
+    r = db.get(M.KV, ("adplace", key), with_for_update=True); v = {k: dict(x) for k, x in ((r.value if r else None) or {}).items()}
     row = v.setdefault(place, {}); row[kind] = row.get(kind, 0) + 1; row["cost"] = row.get("cost", 0) + cost
     if r: r.value = v
-    else: db.add(M.KV(ns="adplace", key=cid, value=v))
+    else:
+        try:
+            with db.begin_nested(): db.add(M.KV(ns="adplace", key=key, value=v)); db.flush()
+        except IntegrityError:  # another event created this shard first: add to it
+            r = db.get(M.KV, ("adplace", key), with_for_update=True, populate_existing=True); w = {k: dict(x) for k, x in (r.value or {}).items()}
+            row = w.setdefault(place, {}); row[kind] = row.get(kind, 0) + 1; row["cost"] = row.get("cost", 0) + cost; r.value = w
 
 
 @router.get("/business/campaigns/{cid}/placements")
 def placement_report(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = db.get(A.Campaign, cid); adv = db.get(A.Advertiser, c.advertiser_id) if c else None
     if not c or not adv or adv.owner_id != u.id: raise HTTPException(404, "Campaign not found")
-    r = db.get(M.KV, ("adplace", cid)); out = []
-    for pl, x in sorted(((r.value if r else None) or {}).items()):
+    tot: dict = {}
+    for r in db.scalars(select(M.KV).where(M.KV.ns == "adplace", M.KV.key.like(f"{cid}:%"))):
+        for pl, x in (r.value or {}).items():
+            t = tot.setdefault(pl, {})
+            for k, n in x.items(): t[k] = t.get(k, 0) + n
+    out = []
+    for pl, x in sorted(tot.items()):
         imp = x.get("impression", 0); clk = x.get("click", 0)
         out.append({"placement": pl, "app": "hush" if pl.startswith("hush_") else "glow", "impressions": imp, "clicks": clk, "views": x.get("view", 0),
                     "spent": x.get("cost", 0), "ctr": round(clk / imp, 4) if imp else None})
@@ -444,7 +464,8 @@ def get_policy(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return 
 
 @router.put("/admin/ads/policy")
 def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
-    p = policy(db)
+    p = policy(db); b = dict(b); reason = str(b.pop("reason", "") or "").strip()[:300]; changes: dict = {}
+    if ({"hushAds", "hushPlacements"} & set(b)) and len(reason) < 5: raise HTTPException(400, "Changing Hush ad switches needs a reason (≥ 5 characters)")
     ranges = {"maxPerUserDay": (0, 50), "maxPerSession": (0, 20), "minSpacing": (3, 50), "cpmRate": (100, 10_000_000), "minBudget": (100, 100_000_000), "minTopup": (100, 100_000_000),
               "floorCpm": (100, 10_000_000), "priorWeight": (1, 100_000), "defaultFreqCapPerDay": (1, 50), "tokenTtlSec": (60, 86_400)}
     for k in ("ctrPrior", "viewPrior"):
@@ -466,8 +487,9 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
             if not isinstance(v, dict) or set(v) - set(_HP) or any(not isinstance(x, bool) for x in v.values()): raise HTTPException(400, f"hushPlacements: {', '.join(_HP)} → true/false")
             v = {**p.get("hushPlacements", {}), **v}
         else: raise HTTPException(400, f"Unknown setting: {k}")
-        p[k] = v
-    db.merge(M.KV(ns="ads", key="policy", value=p)); audit(db, a.handle, "ads.policy", str(p)); db.commit(); return p
+        changes[k] = (p.get(k), v); p[k] = v
+    db.merge(M.KV(ns="ads", key="policy", value=p))
+    audit(db, a.handle, "ads.policy", (f"{reason} · " if reason else "") + "; ".join(f"{k}: {o} → {n}" for k, (o, n) in changes.items())[:900]); db.commit(); return p
 
 @router.get("/admin/advertisers")
 def list_advertisers(status: str | None = None, a: M.User = Depends(FIN), db: Session = Depends(get_db)):

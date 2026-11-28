@@ -70,11 +70,11 @@ def test_a05_hush_only_behind_its_switches_and_never_on_forbidden_surfaces(clien
     r = client.post("/business/campaigns", headers=riya, json={"name": "Hush try", "postId": "x", "budget": 100000, "startAt": M.now_ms(), "endAt": M.now_ms() + 86_400_000, "placements": ["hush_inbox"]})
     assert r.status_code in (400, 404, 422)                                                # can't even book Hush while it's off
     assert client.put("/admin/ads/policy", json={"placements": ["feed", "chat_list"]}, headers=admin).status_code == 400
-    assert client.put("/admin/ads/policy", json={"hushPlacements": {"hush_thread": True}}, headers=admin).status_code == 400
-    client.put("/admin/ads/policy", json={"hushPlacements": {"hush_inbox": True}}, headers=admin)
+    assert client.put("/admin/ads/policy", json={"hushPlacements": {"hush_thread": True}, "reason": "bad key"}, headers=admin).status_code == 400
+    client.put("/admin/ads/policy", json={"hushPlacements": {"hush_inbox": True}, "reason": "pilot inbox"}, headers=admin)
     with SessionLocal() as db: x = db.get(A.Campaign, c["id"]); x.placements = ["feed", "hush_inbox"]; db.commit()
     assert slot(fan, "hush_inbox").json()["ad"] is None                                    # placement on, master still off
-    client.put("/admin/ads/policy", json={"hushAds": True}, headers=admin)
+    client.put("/admin/ads/policy", json={"hushAds": True, "reason": "pilot Hush ads"}, headers=admin)
     ad = slot(fan, "hush_inbox").json()["ad"]
     assert ad and ad["campaignId"] == c["id"] and ad["label"] == "Sponsored"              # both on → served, labelled
     assert slot(fan, "hush_moods").json()["ad"] is None                                    # other placement still off
@@ -90,7 +90,7 @@ def test_hush_placement_billing_is_separate(client, admin, riya):
     with SessionLocal() as db:
         u = db.get(M.User, "u4"); u.profile = {**(u.profile or {}), "birthDate": "1990-01-01", "teen": False}
         x = db.get(A.Campaign, c["id"]); x.placements = ["feed", "hush_inbox"]; db.commit()
-    client.put("/admin/ads/policy", json={"hushAds": True, "hushPlacements": {"hush_inbox": True}}, headers=admin)
+    client.put("/admin/ads/policy", json={"hushAds": True, "hushPlacements": {"hush_inbox": True}, "reason": "pilot inbox"}, headers=admin)
     for pl in ("feed", "hush_inbox"):
         ad = client.get(f"/ads/slot?place={pl}", headers=fan).json()["ad"]
         client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "impression", "token": ad["token"]}, headers=fan)
@@ -133,3 +133,24 @@ def test_a09_dedupe_and_invalid_traffic(client, admin, riya):
     with SessionLocal() as db:
         assert db.query(A.AdEvent).filter_by(campaign_id=c["id"], kind="impression").count() == 1
     spent = _money(c["id"])[0]; assert spent == sum(1 for _ in [0]) * spent       # only the one valid impression was billed
+
+
+def test_a13_money_ads_switch_blocks_advertiser_writes(client, admin, riya):
+    from tests.test_adworks import campaign, post
+    c = live(client, admin, riya)
+    client.post(f"/business/campaigns/{c['id']}/pause", headers=riya)
+    client.put("/admin/money/settings", json={"ads": False}, headers=admin)
+    now = M.now_ms()
+    body = {"name": "Off", "postId": post(client, riya), "budget": 100000, "startAt": now, "endAt": now + 86_400_000}
+    assert client.post("/business/campaigns", json=body, headers=riya).status_code == 403
+    assert client.post(f"/business/campaigns/{c['id']}/resume", headers=riya).status_code == 403
+    assert client.post(f"/business/campaigns/{c['id']}/submit", headers=riya).status_code == 403
+    assert client.post(f"/business/campaigns/{c['id']}/cancel", headers=riya).status_code == 200      # stopping spend is always allowed
+
+
+def test_hush_switch_changes_need_a_reason_and_are_audited(client, admin):
+    assert client.put("/admin/ads/policy", json={"hushAds": True}, headers=admin).status_code == 400
+    assert client.put("/admin/ads/policy", json={"hushAds": True, "reason": "pilot week"}, headers=admin).status_code == 200
+    with SessionLocal() as db:
+        a = db.query(M.Audit).filter_by(action="ads.policy").order_by(M.Audit.id.desc()).first()
+        assert "pilot week" in a.detail and "hushAds: False → True" in a.detail
