@@ -751,6 +751,7 @@ from . import routes_device_login; app.include_router(routes_device_login.router
 from . import routes_account_mode; app.include_router(routes_account_mode.router)  # HGV2-02 general/professional/organisation + Hush/Glow + work switch
 from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped QR invite tokens (features.qrTokens)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
-from . import routes_live; app.include_router(routes_live.router)  # #97 Glow Live on the self-hosted SFU (screens.Live)
+from . import routes_live; app.include_router(routes_live.router)
+from . import group_call_rooms; app.include_router(group_call_rooms.router)  # #298 group-call lobby, host controls, screen share, SFU above 6  # #97 Glow Live on the self-hosted SFU (screens.Live)
 from . import routes_leadforms; app.include_router(routes_leadforms.router)  # HGV2-13 lead forms (features.leadForms)
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
