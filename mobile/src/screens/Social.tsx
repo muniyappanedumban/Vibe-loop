@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BoostedTag } from './Boost';
 import { FadeInUp, SkeletonCard, Pulse, PopIn, useMotion } from '../lib/motion';
 import { View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
+import { Animated } from 'react-native';
 import { FeedDial, MoodAvatar, CanvasAudio } from '../components/Signature';
 import { AudioPost, SoundChip } from '../components/AudioPost';
 import { QuestionCard, LinkCard } from '../components/PostKinds';
@@ -172,7 +173,7 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
           <Text style={{ fontWeight: '700', marginBottom: 6 }}>{(p as any).poll.q}</Text>
           {(p as any).poll.options.map((o: any, i: number) => { const tot = (p as any).poll.options.reduce((a: number, x: any) => a + (x.votes || 0), 0) || 1; return (
             <Pressable key={i} onPress={() => vote(i)} disabled={voting !== null} accessibilityState={{ busy: voting === i, disabled: voting !== null }} style={{ opacity: voting !== null && voting !== i ? 0.6 : 1, height: 38, borderRadius: 10, marginTop: 5, overflow: 'hidden', backgroundColor: C.surface, justifyContent: 'center', paddingHorizontal: 10 }} accessibilityLabel={`Vote ${o.text}`}>
-              <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${((o.votes || 0) / tot) * 100}%`, backgroundColor: C.violetSoft }} />
+              <PollBar pct={((o.votes || 0) / tot) * 100} />
               <Text style={{ fontWeight: '700' }}>{voting === i ? '… ' : (p as any).poll.myVote === i ? '✓ ' : ''}{o.text} · {o.votes || 0}</Text>
             </Pressable>); })}
         </View>) : null}
@@ -490,4 +491,10 @@ function BurstHeart({ style, size }: { style: any; size: number }) {
 function SavePop({ on, children }: { on: boolean; children: React.ReactNode }) {
   const m = useMotion('glow.save_post');
   return m ? <PopIn key={on ? "s" : "u"}>{children}</PopIn> : <>{children}</>;
+}
+/** glow.poll_vote: result bars fill to their share; off → drawn at the final width. */
+function PollBar({ pct }: { pct: number }) {
+  const on = useMotion('glow.poll_vote'); const v = React.useRef(new Animated.Value(on ? 0 : pct)).current;
+  React.useEffect(() => { if (!on) { v.setValue(pct); return; } Animated.timing(v, { toValue: pct, duration: 500, useNativeDriver: false }).start(); }, [pct, on]);
+  return <Animated.View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: v.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }), backgroundColor: C.violetSoft }} />;
 }
