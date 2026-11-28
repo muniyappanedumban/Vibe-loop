@@ -7,7 +7,9 @@ draft → (submit: needs verified business + spendable ≥ budget or daily cap) 
 again · cancelled (stop) keeps all records · delete only for drafts that never ran (IN PR #478). Rest VERIFIED.
 
 ## Who is eligible for a slot (`eligible()`, checked every time `/ads/slot` fills)
-1. Glow placements only (feed, explore, flicks, blinks); Hush, chats, calls, status and inbox never — hard-denied. VERIFIED
+1. Placements: Glow feed/explore/flicks/blinks (VERIFIED). Owner decision 28 Nov: Hush placements hush_inbox, hush_moods,
+   hush_channels, hush_directory behind a master + per-placement admin switch, default OFF, after vibeloop6's safety sign-off;
+   never in threads, calls, Vault/locked chats, payments, security, support or sign-in. MISSING (server: vibeloop3/vibeloop1)
 2. In the campaign window and status active; at least one creative approved for that placement. VERIFIED
 3. Viewer not under 18 for adults-only / restricted categories; teens never get personalised targeting. VERIFIED
 4. Targeting: countries, interests (only interests people chose), plus #384 langs, cities, app version, IST hours;

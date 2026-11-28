@@ -89,8 +89,8 @@ and `GET /admin/ads/auction/preview` (`routes_advertisers.py` lines 364–480).
 
 
 ## Web portal (Vibe Reach spec §05/§06, 28 Nov 2026)
-Served at `/ads/` (Caddy, #411). Sign-in = shared VibeLoop identity (+2FA). Hush landing (`#/hush`) offers business
-tools only — never ads. Nav: Overview · Campaigns · Create · Creatives · Audiences · Leads · Reports · Billing · Team ·
+Served at `/ads/` (Caddy, #411). Sign-in = shared VibeLoop identity (+2FA). Hush landing (`#/hush`): business tools; Hush ad
+placements follow the owner's 28 Nov decision (admin switches, default OFF). Nav: Overview · Campaigns · Create · Creatives · Audiences · Leads · Reports · Billing · Team ·
 Settings · Support; More: Lead forms · App installs · Post to Glow · Invoices · Business profile.
 
 | Screen | Status | Source |
@@ -99,7 +99,7 @@ Settings · Support; More: Lead forms · App installs · Post to Glow · Invoice
 | Account switch, team/org | IN PR | #481 |
 | Create hub (ad / organic post / installs / lead form) | IN PR | this PR |
 | Wizard Quick + Advanced, templates, saved audiences, estimate, duplicate, price-difference confirm on edits | IN PR | #409, this PR (#313 endpoints) |
-| Targeting: countries, interests, 18+, placements, langs, cities, app version, hours, ZoneLock text selector + PIN lookup | IN PR | #409, #481, this PR |
+| Targeting: countries, interests, 18+, placements (Glow + Hush groups, disabled unless admin policy allows), langs, cities, app version, hours, ZoneLock text selector + PIN lookup | IN PR | #409, #481, this PR |
 | Preview (feed / Flick / Blink) | IN PR | #481 |
 | Campaign detail: live controls, moderation status/resubmit, stats, by-day CSV, full report CSV, history | VERIFIED (E2E) / IN PR | #409 (#290/#313) |
 | Creatives library + copy | IN PR | #409 (#313) |

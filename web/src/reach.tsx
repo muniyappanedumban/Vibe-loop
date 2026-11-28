@@ -21,7 +21,7 @@ export function CreateHub({ adv }: { adv: Advertiser }) {
       <h1>Create</h1>
       {adv.status !== 'verified' && <div className="notice">You can prepare drafts now. Paying and submitting wait until VibeLoop verifies your business.</div>}
       <div className="cards">{tiles.map(([to, t, d]) => <button key={to} className="card" style={{ textAlign: 'left' }} onClick={() => go(to)}><h2 style={{ marginTop: 0 }}>{t}</h2><p className="muted small">{d}</p></button>)}</div>
-      <p className="muted small">Hush stays ad-free: nothing created here appears in chats, calls, status or stories.</p>
+      <p className="muted small">Hush placements (chat list, Moods, Channels, directory) appear only when VibeLoop has switched them on, and never inside conversations, calls or locked chats.</p>
     </section>
   );
 }

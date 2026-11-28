@@ -83,4 +83,5 @@ The Maps API key never reaches the app. All Google calls go through `/places/*` 
 - **Evidence label:** the location is the viewer's self-declared account state/PIN, not GPS; advertisers are told so.
 - **Recheck at delivery:** the zone is checked when the slot is filled; the event token is short-lived.
 - **Advertisers never see** exact locations or coordinates — only counts, folded below 100.
-- **Hush:** never used for ad targeting (no ads in Hush at all).
+- **Hush:** owner decision 28 Nov allows Hush ad placements (default OFF); location for them is the same coarse, self-declared
+  region — never message content, contacts or E2EE data.
