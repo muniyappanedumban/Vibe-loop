@@ -96,8 +96,8 @@ def summary(days: int = Query(7, ge=1, le=90), _: M.User = Depends(perm("analyti
                      .where(w).group_by(PostView.post_id).order_by(func.count().desc()).limit(20)).all()
     meta = {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_([t[0] for t in top]))).all()} if top else {}
     return {"days": days, "views": views, "viewers": viewers, "watchMs": int(watch),
-            "avgWatchMs": int(watch / views) if views else 0, "completionRate": round(done / views, 4) if views else 0.0,
+            "avgWatchMs": int(watch / views) if views else None, "completionRate": round(done / views, 4) if views else None,
             "byDay": by_day,
-            "top": [{"postId": pid, "views": n, "avgWatchMs": int(avg or 0), "completionRate": round(c / n, 4) if n else 0.0,
+            "top": [{"postId": pid, "views": n, "avgWatchMs": int(avg or 0), "completionRate": round(c / n, 4) if n else None,
                      "authorId": meta[pid].author_id if pid in meta else None,
                      "text": ((meta[pid].text or "")[:80] if pid in meta else "")} for pid, n, avg, c in top]}

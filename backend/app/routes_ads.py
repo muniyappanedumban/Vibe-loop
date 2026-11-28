@@ -22,7 +22,7 @@ def ad_slabs(db: Session) -> dict:
     r = db.get(M.KV, ("ads", "slabs")); return r.value if r else DEFAULT_SLABS
 
 @router.get("/ads/slot")
-def slot(place: Literal["feed", "explore", "flicks", "blinks", "chat_list"], x_app_version: str = Header(default=""), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def slot(place: Literal["feed", "explore", "flicks", "blinks", "chat_list", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"], x_app_version: str = Header(default=""), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     db.info["app_version"] = x_app_version[:20] or None  # EM-16-032 app-version targeting
     if place == "chat_list": return {"ad": None, "slab": None}  # older app builds still ask; Hush never shows ads
     from .promo_settings import live
@@ -30,6 +30,7 @@ def slot(place: Literal["feed", "explore", "flicks", "blinks", "chat_list"], x_a
     if not feature_on(db, u, "ads"): raise HTTPException(403, "Not enabled")
     from .routes_advertisers import campaign_for_slot
     if (c := campaign_for_slot(db, u, place)): return c  # paid business campaigns first (own frequency/pacing rules)
+    if place.startswith("hush_"): return {"ad": None, "slab": None}  # Hush: paid campaigns only (switches + adults checked above), no house ads
     slab = R.slab_for(R.followers(db, u.id), R.slabs(db)); rule = ad_slabs(db).get(slab) or {}
     if not rule.get("enabled") or place not in rule.get("places", []): return {"ad": None, "slab": slab}
     ads = [a for a in db.scalars(select(M.Ad).where(M.Ad.active == True)) if place in (a.places or [])]  # noqa: E712

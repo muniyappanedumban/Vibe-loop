@@ -46,7 +46,7 @@ export function AdsDesk() {
                 <tr key={c.id}>
                   <td><b>{c.name}</b><div className="small muted">{c.advertiser} · {c.objective} · {day(c.startAt)}–{day(c.endAt)}</div><Pill tone={['active', 'approved'].includes(c.status) ? 'green' : c.status === 'pending' ? 'amber' : 'red'}>{c.status}</Pill></td>
                   <td style={{ maxWidth: 260 }}><b>{c.creative?.title}</b><div className="small">{c.creative?.body}</div>{c.creative?.url ? <div className="small muted">{c.creative.url}</div> : null}</td>
-                  <td className="small">{JSON.stringify(c.targeting ?? {})}<br />{(c.placements ?? []).join(', ')}</td>
+                  <td className="small"><TargetChips t={c.targeting} />{(c.placements ?? []).join(', ')}</td>
                   <td>{inr(c.spent)} / {inr(c.budget)}</td>
                   <td className="small">{c.impressions} imp · {c.clicks} clicks{c.ctr != null ? ` · ${(c.ctr * 100).toFixed(2)}%` : ''}</td>
                   <td><div className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -65,7 +65,7 @@ export function AdsDesk() {
                 <tr key={x.id}>
                   <td style={{ maxWidth: 280 }}><b>{x.title}</b> <Pill tone="amber">{x.format}</Pill><div className="small">{x.body}</div><div className="small muted">{x.cta} → {x.url}</div></td>
                   <td>{x.media.slice(0, 3).map(m => m.kind === 'image' ? <img key={m.url} src={m.url.startsWith('/') ? API_URL + m.url : m.url} alt="" style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 8, marginRight: 4 }} /> : <span key={m.url} className="pill">video</span>)}</td>
-                  <td className="small">{x.advertiser}<br />{x.campaign}<br />{JSON.stringify(x.targeting ?? {})}</td>
+                  <td className="small">{x.advertiser}<br />{x.campaign}<br /><TargetChips t={x.targeting} /></td>
                   <td><div className="row" style={{ gap: 6, alignItems: 'center' }}>{noteBox(x.id)}
                     <button className="btn sm prism" disabled={busy === x.id} onClick={() => run(x.id, () => api(`/admin/ads/creatives/${x.id}/review`, { method: 'POST', body: { action: 'approve', note: note[x.id] ?? '' } }), 'Creative approved', crs.reload)}>Approve</button>
                     <button className="btn sm ghost" disabled={busy === x.id || needNote(x.id)} onClick={() => run(x.id, () => api(`/admin/ads/creatives/${x.id}/review`, { method: 'POST', body: { action: 'reject', note: note[x.id] } }), 'Creative rejected', crs.reload)}>Reject</button></div></td>
@@ -90,4 +90,25 @@ export function AdsDesk() {
       </Card>
     </div>
   );
+}
+
+
+/** Readable targeting for reviewers (instead of raw JSON): countries, states/zone, cities, languages, interests, 18+, app version, hours (IST). */
+function TargetChips({ t }: { t?: Record<string, unknown> }) {
+  const x = (t ?? {}) as Record<string, any>; const z = x.zone ?? {};
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter(Boolean).map(String) : []);
+  const chips: [string, string][] = [];
+  if (list(x.countries).length) chips.push(['Countries', list(x.countries).join(', ')]);
+  if (list(z.states).length) chips.push([z.strict === false ? 'States (soft)' : 'States', list(z.states).join(', ')]);
+  if (list(z.pins).length) chips.push(['PINs', `${list(z.pins).length} codes`]);
+  if (list(z.excludeStates).length || list(z.excludePins).length) chips.push(['Excluded', [...list(z.excludeStates), ...(list(z.excludePins).length ? [`${list(z.excludePins).length} PINs`] : [])].join(', ')]);
+  if (list(x.cities).length) chips.push(['Cities', list(x.cities).join(', ')]);
+  if (list(x.langs).length) chips.push(['Languages', list(x.langs).join(', ')]);
+  if (list(x.interests).length) chips.push(['Interests', list(x.interests).join(', ')]);
+  if (x.category) chips.push(['Category', String(x.category)]);
+  if (x.adultsOnly) chips.push(['Audience', '18+ only']);
+  if (x.appVersion && (x.appVersion.min || x.appVersion.max)) chips.push(['App', `${x.appVersion.min ?? 'any'} – ${x.appVersion.max ?? 'any'}`]);
+  if (x.hours && (x.hours.from || list(x.hours.days).length)) chips.push(['Hours (IST)', `${list(x.hours.days).join(' ') || 'every day'} ${x.hours.from ?? ''}${x.hours.to ? '–' + x.hours.to : ''}`.trim()]);
+  if (!chips.length) return <span className="muted">Everyone eligible</span>;
+  return <span className="chips">{chips.map(([k, v]) => <span key={k} className="chip" title={k}><b>{k}:</b> {v}</span>)}</span>;
 }

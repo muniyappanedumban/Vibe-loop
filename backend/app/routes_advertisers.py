@@ -45,7 +45,13 @@ HOUR = 3_600_000
 CATEGORIES = ("retail", "food", "education", "entertainment", "tech", "services", "travel", "beauty", "fitness", "local", "other")
 RESTRICTED = ("alcohol", "gambling", "dating", "finance_risky")  # always adults-only; staff decide case by case
 POLICY_DEFAULTS = {"maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
-                   "placements": ["feed", "explore"], "requireVerified": True}
+                   "placements": ["feed", "explore"], "requireVerified": True,
+                   "hushAds": False, "hushPlacements": {"hush_inbox": False, "hush_moods": False, "hush_channels": False, "hush_directory": False}}
+
+
+def hush_on(pol: dict, place: str) -> bool:
+    """A Hush placement serves only when the master switch AND that placement's switch are on (both off by default)."""
+    return bool(pol.get("hushAds")) and bool((pol.get("hushPlacements") or {}).get(place))
 
 
 def policy(db: Session) -> dict:
@@ -152,7 +158,7 @@ class CampaignIn(BaseModel):
     dailyCap: int | None = Field(default=None, ge=100)
     startAt: int; endAt: int
     targeting: dict = Field(default_factory=dict)
-    placements: list[Literal["feed", "explore", "flicks", "blinks"]] = Field(default_factory=lambda: ["feed"], min_length=1)
+    placements: list[Literal["feed", "explore", "flicks", "blinks", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"]] = Field(default_factory=lambda: ["feed"], min_length=1)
 
 def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     pol = policy(db)
@@ -160,7 +166,9 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     if b.endAt <= b.startAt: raise HTTPException(400, "End must be after start")
     if b.endAt - b.startAt > 90 * DAY: raise HTTPException(400, "Campaigns run at most 90 days")
     if b.dailyCap is not None and b.dailyCap > b.budget: raise HTTPException(400, "Daily cap can't exceed the budget")
-    if any(p not in pol["placements"] for p in b.placements): raise HTTPException(400, f"Allowed placements: {', '.join(pol['placements'])}")
+    from .ads_auction import HUSH_PLACEMENTS as _HP
+    allowed = [*pol["placements"], *(x for x in _HP if hush_on(pol, x))]
+    if any(p not in allowed for p in b.placements): raise HTTPException(400, f"Allowed placements: {', '.join(allowed)}")
     if b.type == "sponsored_post":
         p = db.get(M.Post, b.postId) if b.postId else None
         if not p or p.author_id != a.owner_id or p.hidden: raise HTTPException(400, "Pick one of your own visible posts to sponsor")
@@ -294,8 +302,12 @@ def start_if_due(db: Session, c: A.Campaign, now: int):
 def campaign_for_slot(db: Session, u: M.User, place: str) -> dict | None:
     """Runs the ADS-1 auction among eligible campaigns and returns the winner with a sealed price token."""
     from . import ads_auction as AU
-    if place not in AU.PLACEMENTS: return None  # never Hush, calls, Vault
+    if place not in AU.PLACEMENTS: return None  # never chat threads, calls, Vault, payments, security, support, sign-in
     now = M.now_ms(); pol = policy(db); cfg = AU.settings(pol)
+    if place in AU.HUSH_PLACEMENTS:
+        prof = u.profile or {}
+        if not hush_on(pol, place): return None
+        if prof.get("teen") or not prof.get("birthDate"): return None  # Hush ads: known adults only
     seen_today = db.scalar(select(func.count()).select_from(A.AdEvent).where(A.AdEvent.user_id == u.id, A.AdEvent.day == day(now), A.AdEvent.kind == "impression")) or 0
     if seen_today >= pol["maxPerUserDay"]: return None
     cands = []
@@ -315,7 +327,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str) -> dict | None:
     return {"ad": {"format": cr.format if cr else "sponsored_post", "creative": CRV.cr_json(db, cr, full=False) if cr else None,"campaignId": c.id, "label": "Sponsored", "sponsor": adv.business_name if adv else "", "type": c.type, "post": post,
                    "title": (c.creative or {}).get("title"), "body": (c.creative or {}).get("body"), "cta": (c.creative or {}).get("cta") or "Learn more",
                    "url": (c.creative or {}).get("url"), "mediaUrl": (c.creative or {}).get("mediaUrl"),
-                   "billing": w["bid"].bid_type, "token": AU.seal(c.id, u.id, w["bid"].bid_type, w["price"], now)},
+                   "billing": w["bid"].bid_type, "token": AU.seal(c.id, u.id, w["bid"].bid_type, w["price"], now, place)},
             "slab": None, "frequency": pol["minSpacing"], "maxPerSession": pol["maxPerSession"], "placement": place}
 
 class EventIn(BaseModel):
@@ -354,6 +366,10 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
     cost = 0
     if c.pricing == "cpm" and b.type == {"cpm": "impression", "cpc": "click", "cpv": "view"}[billing]:
         cost = tok["p"]
+        if c.daily_cap:  # A04: the daily cap is a hard ceiling under the campaign row lock (tokens issued earlier can't overshoot it)
+            today = db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == cid, A.AdEvent.day == day(now))) or 0
+            if today >= c.daily_cap: db.commit(); return {"counted": False, "reason": "daily cap reached"}
+            cost = min(cost, c.daily_cap - today)
         cost = BILL.can_spend(db, c.advertiser_id, min(cost, c.budget - c.spent), now)  # wallet + credit line, monthly spend limit
         if cost <= 0:
             if c.spent >= c.budget: c.status = "completed"; db.commit(); return {"counted": False, "reason": "budget spent"}
@@ -365,6 +381,7 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
         return {"counted": False, "reason": "duplicate"}
     if b.type == "impression": c.impressions += 1
     elif b.type == "click": c.clicks += 1
+    _count_place(db, cid, tok.get("pl") or "feed", b.type, cost)
     if cost:
         c.spent += cost
         wallet_add(db, c.advertiser_id, "spend", -cost, idem=f"spend:{ev.id}", campaign_id=cid)
@@ -373,6 +390,26 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
         if c.spent >= c.budget: c.status = "completed"
     db.commit()
     return {"counted": True, "cost": cost, "billing": billing}
+
+def _count_place(db: Session, cid: str, place: str, kind: str, cost: int):
+    """Per-placement delivery + billing (Glow and each Hush placement reported separately). KV ads/place:<campaign>."""
+    r = db.get(M.KV, ("adplace", cid), with_for_update=True); v = {k: dict(x) for k, x in ((r.value if r else None) or {}).items()}
+    row = v.setdefault(place, {}); row[kind] = row.get(kind, 0) + 1; row["cost"] = row.get("cost", 0) + cost
+    if r: r.value = v
+    else: db.add(M.KV(ns="adplace", key=cid, value=v))
+
+
+@router.get("/business/campaigns/{cid}/placements")
+def placement_report(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = db.get(A.Campaign, cid); adv = db.get(A.Advertiser, c.advertiser_id) if c else None
+    if not c or not adv or adv.owner_id != u.id: raise HTTPException(404, "Campaign not found")
+    r = db.get(M.KV, ("adplace", cid)); out = []
+    for pl, x in sorted(((r.value if r else None) or {}).items()):
+        imp = x.get("impression", 0); clk = x.get("click", 0)
+        out.append({"placement": pl, "app": "hush" if pl.startswith("hush_") else "glow", "impressions": imp, "clicks": clk, "views": x.get("view", 0),
+                    "spent": x.get("cost", 0), "ctr": round(clk / imp, 4) if imp else None})
+    return {"placements": out, "note": "Each placement is billed and reported separately; None = no impressions yet."}
+
 
 class BidIn(BaseModel):
     bidType: Literal["cpm", "cpc", "cpv"]
@@ -422,6 +459,12 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
             pass
         elif k == "requireVerified":
             if not isinstance(v, bool): raise HTTPException(400, "requireVerified must be true/false")
+        elif k == "hushAds":
+            if not isinstance(v, bool): raise HTTPException(400, "hushAds must be true/false")
+        elif k == "hushPlacements":
+            from .ads_auction import HUSH_PLACEMENTS as _HP
+            if not isinstance(v, dict) or set(v) - set(_HP) or any(not isinstance(x, bool) for x in v.values()): raise HTTPException(400, f"hushPlacements: {', '.join(_HP)} → true/false")
+            v = {**p.get("hushPlacements", {}), **v}
         else: raise HTTPException(400, f"Unknown setting: {k}")
         p[k] = v
     db.merge(M.KV(ns="ads", key="policy", value=p)); audit(db, a.handle, "ads.policy", str(p)); db.commit(); return p

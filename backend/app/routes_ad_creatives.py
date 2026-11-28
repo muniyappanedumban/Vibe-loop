@@ -37,7 +37,7 @@ MOD = perm("moderation")
 DAY = 86_400_000
 LEAD_DAYS = 90
 FORMATS = ("image", "video", "carousel", "blink", "flick", "click_to_chat", "lead_form")
-FORMAT_PLACEMENTS = {"image": ("feed", "explore"), "video": ("feed", "explore", "flicks"), "carousel": ("feed", "explore"), "blink": ("blinks",),
+FORMAT_PLACEMENTS = {"image": ("feed", "explore", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"), "video": ("feed", "explore", "flicks"), "carousel": ("feed", "explore"), "blink": ("blinks",),
                      "flick": ("flicks",), "click_to_chat": ("feed", "explore"), "lead_form": ("feed", "explore")}
 CTAS = ("Learn more", "Shop now", "Sign up", "Book now", "Contact us", "Message us", "Download", "Get offer", "Apply now", "Watch more")
 LEAD_FIELDS = ("name", "phone", "email", "city")
