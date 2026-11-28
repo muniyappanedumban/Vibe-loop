@@ -26,4 +26,4 @@ helper, per-key module + live status on GET /admin/retention/policy, and the adm
   `price_book.refund_unreviewed` when a request closes unreviewed (after #278/#314).
 - vibeloop3 (#314): 18+ on paid quote/confirm; `refund_unreviewed` via maker-checker, idempotent.
 - vibeloop2 (#302): temp groups purge after `days(db, "tempGroupsDays")` once #492 is in.
-- vibeloop1 (#269): lead-form purge schedule + caps — awaiting reply.
+- vibeloop1 (#269): purge reads days(db, "leadFormsDays") from form close, scheduled in jobs.py; per-user form + per-form response caps.
