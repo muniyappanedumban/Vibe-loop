@@ -789,3 +789,4 @@ from . import refresh_tokens; app.include_router(refresh_tokens.router)  # EM-20
 from . import studio_fx; app.include_router(studio_fx.router)  # Studio FFmpeg effects: audiogram, image-to-motion, freeze, lower third, counter, EDL export (features.videoRender)
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
 from . import routes_brand_enquiry; app.include_router(routes_brand_enquiry.router)  # EM-13-112 brand enquiry forms ("Work with me")
+from . import routes_post_kinds; app.include_router(routes_post_kinds.router)  # EM-13-008/009 question + link posts (features.questionPosts / linkPosts, off by default)

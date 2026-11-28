@@ -62,3 +62,7 @@ Object.assign(ADDON_SCREENS, { StudioFx });
 import { WorkWithMe, BrandEnquiries } from '../BrandEnquiry';
 Object.assign(ADDON_SCREENS, { WorkWithMe, BrandEnquiries });
 ADDON_ENTRIES.push({ route: 'BrandEnquiries', title: 'Brand enquiries', sub: '“Work with me” requests from brands', icon: 'send', module: 'glow', flag: 'glow.brandEnquiries' });
+// Question + Link posts (EM-13-008 / EM-13-009)
+import { AskOrShare } from '../AskOrShare';
+Object.assign(ADDON_SCREENS, { AskOrShare });
+ADDON_ENTRIES.push({ route: 'AskOrShare', title: 'Ask or share a link', sub: 'Question posts and link posts', icon: 'bulb', module: 'glow', flag: 'glow.askOrShare' });
