@@ -163,7 +163,6 @@ def provider_confirms(db: Session, o: M.Order) -> bool | None:
     True = confirmed, False = provider says not paid / short, None = provider unreachable (left unpaid; staff re-check later).
     Sandbox links have no provider to ask."""
     if not o.provider_ref or o.provider_ref.startswith("sbx_"): return True
-    if settings(db).get("providerRecheck") is False: return True
     mod = {"razorpay": razorpay, "cashfree": cashfree}.get(o.provider)
     try: paid = mod.link_paid(get_config(db, o.provider) or {}, o.provider_ref)
     except (ProviderError, KeyError) as e: log.warning("provider re-check failed for %s: %s", o.id, e); return None
