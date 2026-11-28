@@ -15,6 +15,8 @@ from .security import current_user, audit
 from .perms import perm
 
 router = APIRouter()
+from . import creator_desk as _CD  # noqa: E402  EM-02-019 creator desk
+router.include_router(_CD.router)
 FIN = perm("finance")
 DAY = 86_400_000
 PERIOD = 30 * DAY
