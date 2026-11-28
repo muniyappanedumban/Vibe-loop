@@ -80,3 +80,9 @@ Object.assign(ADDON_SCREENS, { CreatorTools, RemovalRequests, ResearchNotes });
 ADDON_ENTRIES.push({ route: 'CreatorTools', title: 'Creator tools', sub: 'Caption habits, best times, idea check, templates', icon: 'wand', module: 'glow', flag: 'glow.creatorTools' });
 // Nearby public posts (EM-23-010 audit: the screen had no entry point). Server enforces features.places.
 ADDON_ENTRIES.push({ route: 'Nearby', title: 'Nearby', sub: 'Public posts tagged around you (opt-in)', icon: 'pin', module: 'glow', flag: 'glow.places' });
+// Followers / Following lists (EM-17-086/087)
+import { FollowList } from '../FollowList';
+Object.assign(ADDON_SCREENS, { FollowList });
+// Muted, hidden, restricted & blocked in one place (EM-17-039/040)
+import { MutedAndBlocked } from '../MutedAndBlocked';
+Object.assign(ADDON_SCREENS, { MutedAndBlocked });
