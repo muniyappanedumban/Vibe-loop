@@ -39,7 +39,41 @@ COMPONENTS: dict[str, dict[str, tuple]] = {
     "error":    {"title": ("text", True, 80), "retryLabel": ("text", False, 30)},
     "spacer":   {"size": ("int", True, (4, 64))},
     "divider":  {"color": ("color", False, None)},
+    # EM-03-023..058: the rest of the spec's component list. Each is a native renderer in the app (vibeloop2 #307);
+    # content cards point at real objects by id (the app loads them with the viewer's own permissions, never inline data).
+    "text":        {"body": ("text", True, 1000), "style": ("enum", False, ("body", "small", "title", "caption"))},
+    "image":       {"src": ("media", True, None), "alt": ("text", True, 200), "action": ("action", False, None)},
+    "video":       {"src": ("media", True, None), "caption": ("text", False, 200), "autoplay": ("bool", False, None)},
+    "audio":       {"src": ("media", True, None), "title": ("text", True, 80)},
+    "iconButton":  {"icon": ("icon", True, None), "label": ("text", True, 40), "action": ("action", True, None)},
+    "profileCard": {"handle": ("handle", True, None)},
+    "contentCard": {"postId": ("ref", True, None)},
+    "storyCard":   {"userHandle": ("handle", True, None)},
+    "reelCard":    {"postId": ("ref", True, None)},
+    "adCard":      {"slot": ("enum", True, ("feed", "explore", "flicks"))},          # Glow only: Hush stays ad-free
+    "businessCard": {"brandId": ("ref", True, None)},
+    "jobCard":     {"jobId": ("ref", True, None)},
+    "grid":        {"source": ("enum", True, ("explore", "creators", "hoods", "festcraft")), "columns": ("int", False, (2, 4))},
+    "list":        {"source": ("enum", True, ("notifications", "following", "hoods", "channels", "saved")), "limit": ("int", False, (3, 50))},
+    "searchBar":   {"placeholder": ("text", False, 60), "scope": ("enum", False, ("all", "people", "posts", "tags", "hoods", "sounds"))},
+    "filters":     {"options": ("labels", True, 8)},
+    "tabs":        {"options": ("labels", True, 6)},
+    "footer":      {"text": ("text", True, 200)},
+    "bottomSheet": {"title": ("text", True, 80), "body": ("text", False, 400), "buttons": ("buttons", False, 3)},
+    "dialog":      {"title": ("text", True, 80), "body": ("text", True, 400), "confirm": ("text", False, 30), "action": ("action", False, None)},
+    "toast":       {"text": ("text", True, 120), "tone": ("enum", False, ("info", "success", "warning"))},
+    "badge":       {"text": ("text", True, 20), "tone": ("enum", False, ("info", "success", "warning", "brand"))},
+    "progress":    {"label": ("text", False, 60), "value": ("int", True, (0, 100))},
+    "leadForm":    {"formId": ("ref", True, None)},                                  # input forms = a published lead form (#269)
+    "expandable":  {"title": ("text", True, 80), "body": ("text", True, 1000)},
+    "fab":         {"icon": ("icon", True, None), "label": ("text", True, 40), "action": ("action", True, None)},
+    "helpWidget":  {"topic": ("text", True, 60)},
+    "skeleton":    {"rows": ("int", True, (1, 12))},
+    "offline":     {"title": ("text", True, 80), "body": ("text", False, 240)},
 }
+GLOW_ONLY = {"adCard", "businessCard", "jobCard"}   # owner decision: no ads or business promotion inside Hush
+REF_RX = re.compile(r"^[A-Za-z0-9_-]{2,40}$")   # real ids include short seeded ones like p9
+HANDLE_RX = re.compile(r"^@?[a-z0-9._]{3,30}$")
 ICON_RX = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
 MEDIA_RX = re.compile(r"^/media/[\w.-]+$")
 
@@ -54,9 +88,14 @@ def _action(a, path: str) -> dict:
     if not url.startswith("https://") or len(url) > 300 or any(ch in url for ch in ' "<>'): raise HTTPException(400, f"{path}: url must be https")
     return {"type": "url", "url": url}
 
-def validate_spec(spec: dict) -> dict:
-    """Returns a clean copy; raises 400 naming the first problem. Unknown keys are refused, not dropped silently."""
-    if not isinstance(spec, dict) or set(spec) - {"sections", "theme"}: raise HTTPException(400, "spec has only 'sections' and optional 'theme'")
+SCREEN_KEYS = {"sections", "theme", "title", "description", "access", "errors", "minAppVersion"}
+VERSION_RX = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,4}$")
+
+def validate_spec(spec: dict, platform: str | None = None) -> dict:
+    """Returns a clean copy; raises 400 naming the first problem. Unknown keys are refused, not dropped silently.
+    Screen level (EM-03-007/008/010/017/019/068): title, description, theme.background, access {minAge, signedIn},
+    error messages by code, and the oldest app version that may render this layout (older apps keep the built-in screen)."""
+    if not isinstance(spec, dict) or set(spec) - SCREEN_KEYS: raise HTTPException(400, f"spec keys: {sorted(SCREEN_KEYS)}")
     secs = spec.get("sections")
     if not isinstance(secs, list) or not 1 <= len(secs) <= 30: raise HTTPException(400, "1 to 30 sections")
     out, ids = [], set()
@@ -67,6 +106,7 @@ def validate_spec(spec: dict) -> dict:
         if not re.match(r"^[a-z0-9_-]{1,32}$", sid) or sid in ids: raise HTTPException(400, f"{path}: id must be unique, a-z 0-9 _ -")
         ids.add(sid); comp = s.get("component")
         if comp not in COMPONENTS: raise HTTPException(400, f"{path}: unknown component {comp!r}")
+        if platform == "hush" and comp in GLOW_ONLY: raise HTTPException(400, f"{path}: {comp} is Glow only — Hush has no ads or business promotion")
         props, schema, clean = s.get("props") or {}, COMPONENTS[comp], {}
         if not isinstance(props, dict) or set(props) - set(schema): raise HTTPException(400, f"{path}: unknown props {sorted(set(props) - set(schema))}")
         for k, (typ, req, extra) in schema.items():
@@ -94,6 +134,19 @@ def validate_spec(spec: dict) -> dict:
                 if not isinstance(v, str) or not re.match(COLOR, v): raise HTTPException(400, f"{p}: #RRGGBB or token:name")
                 clean[k] = v
             elif typ == "action": clean[k] = _action(v, p)
+            elif typ == "bool":
+                if not isinstance(v, bool): raise HTTPException(400, f"{p}: true or false")
+                clean[k] = v
+            elif typ == "ref":
+                if not isinstance(v, str) or not REF_RX.match(v): raise HTTPException(400, f"{p}: an id")
+                clean[k] = v
+            elif typ == "handle":
+                if not isinstance(v, str) or not HANDLE_RX.match(v.lower()): raise HTTPException(400, f"{p}: an @handle")
+                clean[k] = "@" + v.lower().lstrip("@")
+            elif typ == "labels":
+                if not isinstance(v, list) or not 1 <= len(v) <= extra or any(not isinstance(x, str) or not 1 <= len(x.strip()) <= 30 or "<" in x for x in v): raise HTTPException(400, f"{p}: 1–{extra} labels, 30 characters each")
+                if len({x.strip().lower() for x in v}) != len(v): raise HTTPException(400, f"{p}: labels must be different")
+                clean[k] = [x.strip() for x in v]
             elif typ == "buttons":
                 if not isinstance(v, list) or not 1 <= len(v) <= extra: raise HTTPException(400, f"{p}: 1–{extra} buttons")
                 clean[k] = []
@@ -103,7 +156,24 @@ def validate_spec(spec: dict) -> dict:
         out.append({"id": sid, "component": comp, "props": clean, "visible": s.get("visible", True) is not False})
     theme = spec.get("theme") or {}
     if not isinstance(theme, dict) or set(theme) - {"accent", "background"} or any(not re.match(COLOR, str(v)) for v in theme.values()): raise HTTPException(400, "theme: accent/background colours only")
-    return {"sections": out, **({"theme": theme} if theme else {})}
+    res = {"sections": out, **({"theme": theme} if theme else {})}
+    for k, n in (("title", 60), ("description", 240)):
+        if (v := spec.get(k)) is not None:
+            if not isinstance(v, str) or not v.strip() or len(v) > n or "<" in v: raise HTTPException(400, f"{k}: text up to {n} characters, no markup")
+            res[k] = v.strip()
+    if (acc := spec.get("access")) is not None:
+        if not isinstance(acc, dict) or set(acc) - {"minAge", "signedIn"}: raise HTTPException(400, "access: minAge and/or signedIn")
+        if "minAge" in acc and acc["minAge"] not in (13, 16, 18): raise HTTPException(400, "access.minAge: 13, 16 or 18")
+        if "signedIn" in acc and not isinstance(acc["signedIn"], bool): raise HTTPException(400, "access.signedIn: true or false")
+        res["access"] = dict(acc)
+    if (errs := spec.get("errors")) is not None:
+        if not isinstance(errs, dict) or len(errs) > 10 or any(k not in ("offline", "timeout", "notFound", "forbidden", "server") or not isinstance(v, str) or not 1 <= len(v.strip()) <= 160 or "<" in v for k, v in errs.items()):
+            raise HTTPException(400, "errors: up to 10 of offline/timeout/notFound/forbidden/server, 160 characters each")
+        res["errors"] = {k: v.strip() for k, v in errs.items()}
+    if (mv := spec.get("minAppVersion")) is not None:
+        if not isinstance(mv, str) or not VERSION_RX.match(mv): raise HTTPException(400, "minAppVersion: like 1.4.0")
+        res["minAppVersion"] = mv
+    return res
 
 
 class Layout(Base):
@@ -127,11 +197,11 @@ class DraftIn(BaseModel):
 
 @router.post("/admin/blueprint/validate")
 def validate(b: DraftIn, a: M.User = Depends(CFG)):
-    return {"ok": True, "spec": validate_spec(b.spec)}
+    return {"ok": True, "spec": validate_spec(b.spec, b.platform)}
 
 @router.post("/admin/blueprint")
 def create_draft(b: DraftIn, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
-    spec = validate_spec(b.spec)
+    spec = validate_spec(b.spec, b.platform)
     v = (db.scalar(select(func.max(Layout.version)).where(Layout.screen == b.screen, Layout.platform == b.platform)) or 0) + 1
     x = Layout(screen=b.screen, platform=b.platform, version=v, spec=spec, note=b.note, created_by=a.id)
     db.add(x); db.flush(); audit(db, a.handle, "blueprint.draft", f"{x.screen}/{x.platform} v{v}"); db.commit(); return _json(x)
@@ -194,9 +264,24 @@ def preview(screen: str = Query(pattern=SCREEN_RX.pattern), platform: Literal["h
     return {"layout": _json(x) if x else None}
 
 @router.get("/ui/screens/{screen}")
-def screen_for_me(screen: str, platform: Literal["hush", "glow"] = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def screen_for_me(screen: str, platform: Literal["hush", "glow"] = "glow", appVersion: str | None = Query(None, max_length=20),
+                  u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The layout for this user, or null = keep the app's built-in screen. Null too when the layout needs a newer app
+    (minAppVersion; an app that doesn't say its version is treated as too old) or the user is under access.minAge."""
     from .realtime import feature
     if not SCREEN_RX.match(screen): raise HTTPException(404, "No such screen")
     if not feature(db, u, "blueprint"): return {"layout": None}
     x = resolve(db, screen, platform, u.id)
+    if x and not _allowed_for(x.spec, u, appVersion): x = None
     return {"layout": {"id": x.id, "version": x.version, "spec": x.spec} if x else None, "components": sorted(COMPONENTS)}
+
+def _ver(v: str) -> tuple:
+    return tuple(int(p) for p in v.split(".")) if v and VERSION_RX.match(v) else (0, 0, 0)
+
+def _allowed_for(spec: dict, u: M.User, app_version: str | None) -> bool:
+    if (mv := spec.get("minAppVersion")) and _ver(app_version or "") < _ver(mv): return False
+    min_age = (spec.get("access") or {}).get("minAge")
+    if min_age:
+        prof = u.profile or {}
+        if prof.get("teen") or (isinstance(prof.get("age"), int) and prof["age"] < min_age): return False
+    return True

@@ -58,3 +58,69 @@ def test_percentage_rollout_is_stable_and_roughly_right(client):
 def test_switch_off_returns_no_layout(client, admin, riya):
     other = staff("usr_bp_staff2"); v = draft(client, admin).json(); client.post(f"/admin/blueprint/{v['id']}/publish", json={}, headers=other)
     assert client.get("/ui/screens/Home?platform=glow", headers=riya).json()["layout"] is None
+
+
+def test_full_component_set_and_screen_settings(client, admin):
+    """EM-03-023..058 components validate with typed props; screen title/description/background/access/errors/minAppVersion."""
+    V = lambda spec, plat="glow": client.post("/admin/blueprint/validate", json={"screen": "Explore", "platform": plat, "spec": spec}, headers=admin)
+    secs = [
+        {"id": "t", "component": "text", "props": {"body": "Welcome to Explore", "style": "title"}},
+        {"id": "img", "component": "image", "props": {"src": "/media/abc.jpg", "alt": "Kolam art"}},
+        {"id": "vid", "component": "video", "props": {"src": "/media/v1.mp4", "autoplay": False}},
+        {"id": "aud", "component": "audio", "props": {"src": "/media/a1.m4a", "title": "Morning raga"}},
+        {"id": "ib", "component": "iconButton", "props": {"icon": "bell", "label": "Alerts", "action": {"type": "navigate", "screen": "Notifications"}}},
+        {"id": "pc", "component": "profileCard", "props": {"handle": "Riya.Makes"}},
+        {"id": "cc", "component": "contentCard", "props": {"postId": "p9"}},
+        {"id": "sc", "component": "storyCard", "props": {"userHandle": "@riya.makes"}},
+        {"id": "rc", "component": "reelCard", "props": {"postId": "p9"}},
+        {"id": "ad", "component": "adCard", "props": {"slot": "explore"}},
+        {"id": "bc", "component": "businessCard", "props": {"brandId": "br_sweets"}},
+        {"id": "jc", "component": "jobCard", "props": {"jobId": "job_1"}},
+        {"id": "g", "component": "grid", "props": {"source": "explore", "columns": 3}},
+        {"id": "l", "component": "list", "props": {"source": "hoods", "limit": 10}},
+        {"id": "sb", "component": "searchBar", "props": {"placeholder": "Search Kovai", "scope": "people"}},
+        {"id": "f", "component": "filters", "props": {"options": ["Food", "Music"]}},
+        {"id": "tb", "component": "tabs", "props": {"options": ["Top", "Latest"]}},
+        {"id": "ft", "component": "footer", "props": {"text": "Made in Dharmapuri"}},
+        {"id": "bs", "component": "bottomSheet", "props": {"title": "Pick one", "buttons": [{"label": "OK", "action": {"type": "navigate", "screen": "Home"}}]}},
+        {"id": "dl", "component": "dialog", "props": {"title": "Heads up", "body": "New rules from Monday"}},
+        {"id": "to", "component": "toast", "props": {"text": "Saved", "tone": "success"}},
+        {"id": "bd", "component": "badge", "props": {"text": "New"}},
+        {"id": "pg", "component": "progress", "props": {"value": 40, "label": "Profile"}},
+        {"id": "lf", "component": "leadForm", "props": {"formId": "lf_abc"}},
+        {"id": "ex", "component": "expandable", "props": {"title": "FAQ", "body": "Answers here"}},
+        {"id": "fab", "component": "fab", "props": {"icon": "plus", "label": "Create", "action": {"type": "navigate", "screen": "Create"}}},
+        {"id": "hw", "component": "helpWidget", "props": {"topic": "payments"}},
+        {"id": "sk", "component": "skeleton", "props": {"rows": 3}},
+        {"id": "off", "component": "offline", "props": {"title": "You're offline"}},
+    ]
+    spec = {"sections": secs, "title": "Explore", "description": "Find people and posts near you", "theme": {"background": "#FFFFFF"},
+            "access": {"minAge": 13}, "errors": {"offline": "No network — showing saved posts"}, "minAppVersion": "1.4.0"}
+    r = V(spec); assert r.status_code == 200, r.text
+    out = r.json()["spec"]; assert out["sections"][5]["props"]["handle"] == "@riya.makes" and out["minAppVersion"] == "1.4.0"
+    assert len(B.COMPONENTS) >= 40
+    for bad in [{"sections": [{"id": "a", "component": "tabs", "props": {"options": ["A", "a"]}}]},              # duplicate labels
+                {"sections": [{"id": "a", "component": "progress", "props": {"value": 140}}]},
+                {"sections": [{"id": "a", "component": "contentCard", "props": {"postId": "../x"}}]},
+                {"sections": [{"id": "a", "component": "video", "props": {"src": "/media/v.mp4", "autoplay": "yes"}}]},
+                {"sections": [{"id": "a", "component": "text", "props": {"body": "hi"}}], "access": {"minAge": 21}},
+                {"sections": [{"id": "a", "component": "text", "props": {"body": "hi"}}], "errors": {"boom": "x"}},
+                {"sections": [{"id": "a", "component": "text", "props": {"body": "hi"}}], "minAppVersion": "latest"},
+                {"sections": [{"id": "a", "component": "text", "props": {"body": "hi"}}], "script": "x"}]:
+        assert V(bad).status_code == 400, bad
+    for comp in ("adCard", "businessCard", "jobCard"):                                                            # Hush stays ad-free
+        props = {"adCard": {"slot": "feed"}, "businessCard": {"brandId": "br_x1"}, "jobCard": {"jobId": "job_1"}}[comp]
+        assert V({"sections": [{"id": "a", "component": comp, "props": props}]}, "hush").status_code == 400
+
+
+def test_min_app_version_and_age_gate_fall_back_to_built_in(client, admin, riya):
+    other = staff("usr_bp_staff2")
+    spec = {"sections": [{"id": "t", "component": "text", "props": {"body": "18+ only"}}], "access": {"minAge": 18}, "minAppVersion": "2.0.0"}
+    x = client.post("/admin/blueprint", json={"screen": "Gate", "platform": "glow", "spec": spec}, headers=admin).json()
+    client.post(f"/admin/blueprint/{x['id']}/publish", json={}, headers=other)
+    client.put("/admin/config/base", headers=admin, json={"features": {"blueprint": True}})
+    assert client.get("/ui/screens/Gate?platform=glow&appVersion=1.9.9", headers=riya).json()["layout"] is None
+    assert client.get("/ui/screens/Gate?platform=glow", headers=riya).json()["layout"] is None                    # unknown version = too old
+    assert client.get("/ui/screens/Gate?platform=glow&appVersion=2.0.0", headers=riya).json()["layout"]["version"] == 1
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); u.profile = {**(u.profile or {}), "teen": True}; db.commit()
+    assert client.get("/ui/screens/Gate?platform=glow&appVersion=2.0.0", headers=riya).json()["layout"] is None   # under minAge
