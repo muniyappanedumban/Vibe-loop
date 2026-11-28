@@ -163,3 +163,15 @@ def test_budget_range_is_admin_controlled(client, admin, riya):
     assert mk(50000).status_code == 200 and mk(75000).status_code == 200 and mk(100000).status_code == 200
     client.put("/admin/ads/policy", json={"maxBudget": None}, headers=admin)
     assert mk(500000).status_code == 200                                                                  # no upper limit set
+
+
+def test_rates_come_from_price_book_when_present(client, admin):
+    """One rate card: owner-approved price-book SKUs win over ads policy; editing them in ads policy is refused."""
+    import pytest
+    PB = pytest.importorskip("app.price_book")
+    if not hasattr(PB, "OWNER_APPROVED"): pytest.skip("price book without the approved rate card")
+    from app.routes_advertisers import policy
+    with SessionLocal() as db:
+        PB.ensure(db); db.commit(); p = policy(db)
+    assert p["cpmRate"] == PB.OWNER_APPROVED["ads.cpm_per_1000_valid_impressions"] and p["minBudget"] == PB.OWNER_APPROVED["ads.minimum_campaign_budget"]
+    assert client.put("/admin/ads/policy", json={"cpmRate": 15000}, headers=admin).status_code == 409

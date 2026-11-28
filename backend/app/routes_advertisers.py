@@ -43,8 +43,21 @@ POLICY_DEFAULTS = {"maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, **AD
                    "placements": ["feed", "explore"], "requireVerified": True}
 
 
+PB_RATES = {"cpmRate": "ads.cpm_per_1000_valid_impressions", "minBudget": "ads.minimum_campaign_budget"}  # owner-approved 28 Nov
+
+def _price_book_rates(db: Session) -> dict:
+    """One rate card: when the price book is on the server, its owner-approved, active ads SKUs win over ads policy."""
+    try:
+        from . import price_book as PB
+    except ImportError: return {}
+    out = {}
+    for k, code in PB_RATES.items():
+        it = db.get(PB.PriceItem, code)
+        if it is not None and it.active and it.price: out[k] = int(it.price)
+    return out
+
 def policy(db: Session) -> dict:
-    r = db.get(M.KV, ("ads", "policy")); return {**POLICY_DEFAULTS, **((r.value if r else None) or {})}
+    r = db.get(M.KV, ("ads", "policy")); return {**POLICY_DEFAULTS, **((r.value if r else None) or {}), **_price_book_rates(db)}
 
 def month_range(month: str | None) -> tuple[int, int, str]:
     if month:
@@ -384,6 +397,7 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
     for k in ("ctrPrior", "viewPrior"):
         if k in b and (not isinstance(b[k], (int, float)) or not 0 < b[k] < 1): raise HTTPException(400, f"{k} must be between 0 and 1")
     for k, v in b.items():
+        if k in PB_RATES and _price_book_rates(db).get(k) is not None: raise HTTPException(409, f"{k} is set in the Price Book (owner-approved rate card); change it there")
         if k in ranges:
             lo, hi = ranges[k]
             if not isinstance(v, int) or not lo <= v <= hi: raise HTTPException(400, f"{k} must be {lo}–{hi}")
