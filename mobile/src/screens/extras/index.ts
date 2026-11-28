@@ -100,3 +100,7 @@ Object.assign(ADDON_SCREENS, { Duet, DuetSettings });
 // Recall — recently viewed (EM-14-009)
 import { Recall } from '../Recall';
 Object.assign(ADDON_SCREENS, { Recall });
+
+// Collab requests (EM-13-111)
+import { CollabRequests } from '../CollabRequests';
+Object.assign(ADDON_SCREENS, { CollabRequests });
