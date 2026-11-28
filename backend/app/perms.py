@@ -46,6 +46,7 @@ def expand_actions(grants: set[str]) -> set[str]:
         if a in READ_ONLY or f"{a}.write" not in grants: continue
         explicit = f"{a}.limited" in grants or any(f"{a}.{x}" in grants for x in ACTIONS)
         if not explicit: out |= {f"{a}.{x}" for x in ACTIONS}
+    if "finance.read" in out: out |= {"pricing.read", "refunds.read", "payouts.read"}   # roles that could read money pages before the split keep reading them
     return {g for g in out if not g.endswith(".limited")}
 OWNER_ONLY = "roles.manage"
 
