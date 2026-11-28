@@ -64,3 +64,30 @@ def test_sealed_chat_messages_are_opaque(client, admin):
     msgs = client.get(f"/conv/{cid}/messages", headers=login(client, "admin@vibeloop.app")).json()
     got = [x for x in (msgs if isinstance(msgs, list) else msgs.get("messages", [])) if x["id"] == m["id"]][0]
     assert got["enc"]["megolm"]["ciphertext"] == sealed["ciphertext"]
+
+
+def test_review_fixes_cursor_claim_limit_dead_devices(client, admin):
+    """Security review of #293: (1) device-list changes use their own cursor, so a new device made AFTER some to-device
+    traffic is still reported; (2) one person can't drain another device's one-time keys; (3) a device whose sign-in
+    was revoked, or whose owner is suspended, is gone from query/claim/send without anyone calling forget_device."""
+    from app.ratelimit import limiter; limiter.reset()
+    on(client, admin)
+    a = login(client, "riya@vibeloop.app"); b = login(client, "admin@vibeloop.app"); da, db_ = dev_id(a), dev_id(b)
+    client.post("/conv", json={"members": ["usr_admin"], "group": False}, headers=a)
+    client.post("/e2ee/keys/upload", json={"device_keys": keys("usr_riya", da, 1), "one_time_keys": {f"signed_curve25519:{i}": {"key": f"k{i}"} for i in range(12)}}, headers=a)
+    client.post("/e2ee/keys/upload", json={"device_keys": keys("usr_admin", db_, 2)}, headers=b)
+    for t in range(3):   # lots of to-device traffic pushes the to-device ids far ahead of the device-change ids
+        client.put(f"/e2ee/sendToDevice/m.x/r{t}", json={"messages": {"@usr_riya:vibeloop": {da: {"n": t}}}}, headers=b)
+    cur = client.get("/e2ee/sync", headers=a).json()["next"]; assert "." in cur
+    cur = client.get(f"/e2ee/sync?since={cur}", headers=a).json()["next"]
+    b2 = login(client, "admin@vibeloop.app"); d2 = dev_id(b2)
+    client.post("/e2ee/keys/upload", json={"device_keys": keys("usr_admin", d2, 3)}, headers=b2)       # admin adds a device later
+    assert "@usr_admin:vibeloop" in client.get(f"/e2ee/sync?since={cur}", headers=a).json()["device_lists"]["changed"]
+    assert client.get("/e2ee/sync?since=bad.x", headers=a).status_code == 400
+    got = [client.post("/e2ee/keys/claim", json={"one_time_keys": {"@usr_riya:vibeloop": {da: "signed_curve25519"}}}, headers=b).json()["one_time_keys"] for _ in range(8)]
+    assert sum(1 for g in got if g) == 5                                                                # capped per claimer+device
+    # suspended owner: their device disappears from query and gets nothing sent
+    with SessionLocal() as db: db.get(M.User, "usr_riya").suspended = True; db.commit()
+    assert client.post("/e2ee/keys/query", json={"device_keys": {"@usr_riya:vibeloop": []}}, headers=b).json()["device_keys"]["@usr_riya:vibeloop"] == {}
+    assert client.put("/e2ee/sendToDevice/m.x/r9", json={"messages": {"@usr_riya:vibeloop": {da: {"n": 9}}}}, headers=b).json()["queued"] == 0
+    with SessionLocal() as db: db.get(M.User, "usr_riya").suspended = False; db.commit()

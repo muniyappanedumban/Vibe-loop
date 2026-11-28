@@ -20,9 +20,10 @@ from .db import Base, get_db
 from . import models as M
 from .models import now_ms
 from .security import current_user, current_sid
-from .ratelimit import write_limit
+from .ratelimit import write_limit, limiter
 
 router = APIRouter(prefix="/e2ee")
+CLAIM_LIMIT, CLAIM_WINDOW = 5, 3600   # one-time keys one person may take from one device per hour (review: no draining)
 MX_SERVER = "vibeloop"   # Matrix-format ids the library requires: @<user id>:vibeloop (no Matrix server is involved)
 def mx(uid: str) -> str: return f"@{uid}:{MX_SERVER}"
 def un_mx(m: str) -> str | None:
@@ -72,6 +73,14 @@ def _device(sid: str | None) -> str:
     if not sid: raise HTTPException(400, "This sign-in has no device id; sign in again")
     return sid
 
+def _live(db: Session, uid: str, dev: str) -> bool:
+    """A device is usable only while its sign-in session is live and its owner isn't suspended. Dead ones are
+    forgotten the first time we meet them (review #293 MEDIUM: revoke paths that skipped forget_device)."""
+    s = db.get(M.AuthSession, dev); owner = db.get(M.User, uid)
+    ok = bool(s and s.user_id == uid and s.revoked_at is None and owner and not owner.suspended)
+    if not ok and db.get(SealedDevice, (uid, dev)): forget_device(db, uid, dev)
+    return ok
+
 def _peers(db: Session, u: M.User) -> set[str]:
     """People whose keys this user may read: everyone they share a Hush conversation with."""
     rows = db.scalars(select(M.Conv.members).where(M.has_member(M.Conv.members, u.id))).all()
@@ -118,7 +127,7 @@ def query(b: QueryIn, u: M.User = Depends(current_user), db: Session = Depends(g
         if uid not in allowed: continue        # no key lookups of strangers
         q = select(SealedDevice).where(SealedDevice.user_id == uid)
         if devs: q = q.where(SealedDevice.device_id.in_(devs[:50]))
-        out[m] = {d.device_id: d.keys for d in db.scalars(q)}
+        out[m] = {d.device_id: d.keys for d in list(db.scalars(q)) if _live(db, uid, d.device_id)}
     return {"device_keys": out, "failures": {}}
 
 class ClaimIn(BaseModel): one_time_keys: dict[str, dict[str, str]] = Field(default_factory=dict)
@@ -130,6 +139,8 @@ def claim(b: ClaimIn, u: M.User = Depends(write_limit("ping")), db: Session = De
         uid = un_mx(m)
         if uid not in allowed: continue
         for dev, alg in list(devs.items())[:20]:
+            if not _live(db, uid, dev): continue
+            if (r := limiter.hit(f"sealed:claim:{u.id}:{uid}:{dev}", CLAIM_LIMIT, CLAIM_WINDOW)): continue   # no draining one person's keys
             k = db.scalar(select(SealedOneTimeKey).where(SealedOneTimeKey.user_id == uid, SealedOneTimeKey.device_id == dev, SealedOneTimeKey.claimed == False,  # noqa: E712
                                                          SealedOneTimeKey.key_id.like(f"{alg}:%")).order_by(SealedOneTimeKey.id).limit(1).with_for_update(skip_locked=True))
             if k: k.claimed = True; out.setdefault(m, {})[dev] = {k.key_id: k.key}; continue
@@ -153,22 +164,29 @@ def send_to_device(evtype: str, txn: str, b: ToDeviceIn, u: M.User = Depends(wri
         targets = list(devs.items())
         if "*" in devs: targets = [(d, devs["*"]) for d in db.scalars(select(SealedDevice.device_id).where(SealedDevice.user_id == uid))]
         for d, content in targets[:50]:
+            if not _live(db, uid, d): continue
             try:
                 with db.begin_nested(): db.add(SealedToDevice(user_id=uid, device_id=d, sender=u.id, type=evtype, content=content, txn=f"{dev}:{txn}")); db.flush(); n += 1
             except IntegrityError: pass       # same transaction id resent: already queued
     db.commit(); return {"queued": n}
 
 @router.get("/sync")
-def sync(since: int = Query(0, ge=0), u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
-    """Messages for this device after `since` (the last id seen; earlier ones are deleted as acknowledged)."""
+def sync(since: str = Query("", max_length=40), u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
+    """Messages for this device after `since`, an opaque cursor "<to-device id>.<device-change id>" (review #293 HIGH:
+    one number can't track two id sequences, so device-list changes were missed). A bare number from an older app is
+    read as the to-device id with device changes from the start (safe: only repeats a refresh)."""
     _on(db, u); dev = _device(sid)
+    try:
+        td, dc = (since.split(".", 1) + ["0"])[:2] if since else ("0", "0"); since, dc_since = int(td or 0), int(dc or 0)
+    except ValueError: raise HTTPException(400, "Bad sync cursor")
     if since:
         db.execute(SealedToDevice.__table__.delete().where(SealedToDevice.user_id == u.id, SealedToDevice.device_id == dev, SealedToDevice.id <= since))
     rows = db.scalars(select(SealedToDevice).where(SealedToDevice.user_id == u.id, SealedToDevice.device_id == dev, SealedToDevice.id > since).order_by(SealedToDevice.id).limit(100)).all()
     peers = _peers(db, u)
-    changed = sorted(set(db.scalars(select(SealedDeviceChange.user_id).where(SealedDeviceChange.user_id.in_(peers), SealedDeviceChange.id > (since or 0)))))
+    chg = db.execute(select(SealedDeviceChange.id, SealedDeviceChange.user_id).where(SealedDeviceChange.user_id.in_(peers), SealedDeviceChange.id > dc_since)).all()
+    changed = sorted({x for _, x in chg}); dc_next = max([i for i, _ in chg], default=dc_since)
     db.commit()
-    return {"next": rows[-1].id if rows else since,
+    return {"next": f"{rows[-1].id if rows else since}.{dc_next}",
             "to_device": [{"type": r.type, "sender": mx(r.sender), "content": r.content} for r in rows],
             "device_lists": {"changed": [mx(x) for x in changed]}, "one_time_key_counts": _counts(db, u.id, dev)}
 

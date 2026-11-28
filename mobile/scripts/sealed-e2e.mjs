@@ -43,7 +43,14 @@ await pump(ma, A.tok); await pump(mb, B.tok);                                   
 await ma.updateTrackedUsers([new sdk.UserId(mx(B.uid))]); await pump(ma, A.tok);   // A learns B's devices
 const claim = await ma.getMissingSessions([new sdk.UserId(mx(B.uid))]);
 if (claim) await ma.markRequestAsSent(claim.id, claim.type, JSON.stringify(await http(A.tok, 'POST', '/e2ee/keys/claim', JSON.parse(claim.body))));
-for (const r of await ma.shareRoomKey(room, [new sdk.UserId(mx(B.uid))], new sdk.EncryptionSettings())) {
+// Review fix: room keys go only to TRUSTED devices (the app trusts a person's devices the first time it sees them).
+const strict = () => { const s = new sdk.EncryptionSettings(); s.sharingStrategy = sdk.CollectStrategy.deviceBasedStrategy(true, false); return s; };
+const untrustedShare = await ma.shareRoomKey(room, [new sdk.UserId(mx(B.uid))], strict());
+// An untrusted device may get an m.room_key.withheld notice, but never an encrypted room key (m.room.encrypted).
+const withheldFromUntrusted = untrustedShare.every(r => r.event_type !== 'm.room.encrypted' || !JSON.stringify(JSON.parse(r.body).messages ?? {}).includes(B.sid));
+const untrustedTypes = untrustedShare.map(r => r.event_type);
+for (const d of (await ma.getUserDevices(new sdk.UserId(mx(B.uid)))).devices()) await d.setLocalTrust(sdk.LocalTrust.Verified);   // TOFU
+for (const r of await ma.shareRoomKey(room, [new sdk.UserId(mx(B.uid))], strict())) {
   const res = await http(A.tok, 'PUT', `/e2ee/sendToDevice/${encodeURIComponent(r.event_type)}/${encodeURIComponent(r.txn_id)}`, JSON.parse(r.body));
   await ma.markRequestAsSent(r.id, r.type, JSON.stringify(res));
 }
@@ -61,6 +68,6 @@ const row = (Array.isArray(listed) ? listed : listed.messages).find(x => x.id ==
 const ev2 = { type: 'm.room.encrypted', event_id: '$' + row.id, sender: mx(A.uid), origin_server_ts: row.at, room_id: room.toString(), content: row.enc.megolm };
 const body2 = JSON.parse((await mb.decryptRoomEvent(JSON.stringify(ev2), room, new sdk.DecryptionSettings(sdk.TrustRequirement.Untrusted))).event).content.body;
 const serverSawText = JSON.stringify(row).includes('Second sealed');
-console.log(JSON.stringify({ toDeviceReceived: got, decrypted: body, ciphertextHidesText: hidden, algorithm: JSON.parse(content).algorithm,
+console.log(JSON.stringify({ withheldFromUntrusted, untrustedTypes, toDeviceReceived: got, decrypted: body, ciphertextHidesText: hidden, algorithm: JSON.parse(content).algorithm,
   viaChatApi: body2, serverRowContainsText: serverSawText }));
-process.exit(body === 'Vanakkam from Sealed' && hidden && body2 === 'Second sealed message' && !serverSawText ? 0 : 1);
+process.exit(withheldFromUntrusted && body === 'Vanakkam from Sealed' && hidden && body2 === 'Second sealed message' && !serverSawText ? 0 : 1);
