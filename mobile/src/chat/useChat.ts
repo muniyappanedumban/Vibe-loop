@@ -67,7 +67,7 @@ export const chat = {
   async ensureSealed(): Promise<boolean> {
     const { activeId, token } = useSession.getState() as any; if (!activeId || !token) return false;
     if ((chat as any)._sealedFor === activeId) return true;
-    try { const S = require('./sealed/machine'); if (!S.sealedSupported() || !feature('sealed')) return false; const ok = await S.startSealed(activeId, token); if (ok) (chat as any)._sealedFor = activeId; return !!ok; } catch { return false; }
+    try { const S = require('./sealed/machine'); if (!S.sealedSupported() || !feature('sealed')) return false; const ok = await S.startSealed(`@${activeId}:vibeloop`, token); if (ok) (chat as any)._sealedFor = activeId; return !!ok; } catch { return false; }
   },
   async loadAll() {
     if (!online()) return;
