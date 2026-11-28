@@ -3,7 +3,7 @@
 // and a changed theme triggers one app reload. No secrets, no remote code — only validated colour values and variants.
 import { Platform, DevSettings } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { C, PRISM, R, T, VIVID } from './tokens';
+import { C, PRISM, R, T, VIVID, S, ICON } from './tokens';
 import { CC, AQUA, BUBBLE_THEMES } from '../chat/theme';
 
 /** EM-04 design tokens (vibeloop3 #360). All optional: an absent token keeps the built-in value. Validated (incl. WCAG
@@ -58,7 +58,12 @@ function applyTokens(t: Tokens, mod: 'social' | 'chat') {
     const bw = num(t.type?.bodyWeight, 300, 600); if (bw) (T.body as any).fontWeight = String(bw);
     const cr = num(t.sizes?.cardRadius, 0, 32); if (cr != null) Object.assign(R, { md: cr, lg: Math.min(32, cr + 6) });
     const br = num(t.sizes?.buttonRadius, 0, 32); if (br != null) R.sm = br;
+    const ic = num(t.sizes?.icon, 16, 32); if (ic) ICON.size = Math.round(ic);
+    const sp = num(t.sizes?.spacing, 2, 16); if (sp) { const k = sp / 8; for (const key of Object.keys(S) as (keyof typeof S)[]) S[key] = Math.round(({ xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const)[key] * k); }
+    const pad = num(t.sizes?.screenPadding, 8, 32); if (pad) S.lg = Math.max(4, Math.round(pad) - 4);  // Screen pads S.lg + 4, so the edge gap equals the token
   }
+  // variants.tab: dock | pill | underline (underline renders as the flat dock style until an underline bar ships)
+  const tab = t.variants?.tab; if (tab === 'dock' || tab === 'underline') NAV[mod] = 'dock'; else if (tab === 'pill') NAV[mod] = 'pill';
 }
 
 export async function loadAppliedTheme(): Promise<Theme | null> {
