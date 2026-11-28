@@ -41,3 +41,33 @@ export function MenuHost({ navigate }: { navigate: (route: string) => void }) {
     </>
   );
 }
+
+// EM-05-003/004: the top bar items (menus.top) and an optional side drawer (menus.drawer) on Glow home.
+// Without config the bar shows today's Search + Pings exactly; the drawer button only appears when the drawer has items.
+type Nav = { navigate: (r: string, p?: any) => void };
+const pick = (items: Item[] | undefined, module: string | null) =>
+  (items ?? []).filter(i => i.enabled !== false && (!i.module || i.module === 'both' || i.module === (module === 'chat' ? 'chat' : 'social') || i.module === (module === 'chat' ? 'hush' : 'glow')))
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+const DEFAULT_TOP: Item[] = [{ key: 'search', label: 'Search', icon: 'search', route: 'Search' }, { key: 'notifications', label: 'Pings', icon: 'bell', route: 'Notifications' }];
+
+export function TopMenu({ navigation, unread, IconBtn }: { navigation: Nav; unread?: number; IconBtn: React.ComponentType<any> }) {
+  const menus = useConfig(s => (s.cfg as any).menus) as { top?: Item[]; drawer?: Item[]; allowedDomains?: string[] } | undefined;
+  const strings = useConfig(s => (s.cfg as any).languages?.strings) as Record<string, string> | undefined;
+  const module = useAppRoute(s => s.module); const [drawer, setDrawer] = useState(false);
+  const top = menus?.top ? pick(menus.top, module).slice(0, 4) : DEFAULT_TOP;   // at most 4 so the bar never overflows
+  const side = pick(menus?.drawer, module);
+  const go = (it: Item) => { setDrawer(false); if (it.url) { if (safeUrl(it.url, menus?.allowedDomains)) Linking.openURL(it.url).catch(() => {}); } else if (it.route) navigation.navigate(it.route); };
+  return (<>
+    {top.map(it => <IconBtn key={it.key} name={(it.icon as any) ?? 'spark'} label={label(strings, 'top', it)} size={40} badge={it.route === 'Notifications' ? unread || undefined : undefined} onPress={() => go(it)} />)}
+    {side.length ? <IconBtn name="more" label="Menu" size={40} onPress={() => setDrawer(true)} /> : null}
+    <Modal transparent visible={drawer} animationType="fade" onRequestClose={() => setDrawer(false)}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.35)', flexDirection: 'row', justifyContent: 'flex-end' }} onPress={() => setDrawer(false)} accessibilityLabel="Close menu">
+        <Pressable style={{ width: '78%', maxWidth: 340, backgroundColor: C.surface, paddingTop: 56, paddingHorizontal: S.lg }} onPress={() => {}} accessibilityViewIsModal>
+          <Text style={[T.h3, { marginBottom: 8 }]} accessibilityRole="header">Menu</Text>
+          {side.map(it => <Pressable key={it.key} onPress={() => go(it)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
+            <Icon name={(it.icon as any) ?? 'spark'} size={20} color={C.violet} /><Text style={T.body}>{label(strings, 'drawer', it)}</Text></Pressable>)}
+        </Pressable>
+      </Pressable>
+    </Modal>
+  </>);
+}
