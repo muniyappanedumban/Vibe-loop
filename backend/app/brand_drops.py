@@ -15,10 +15,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
-from .brands import Brand, MKT
+from .brands import Brand
+from .perms import perm
 from .security import audit
 
 router = APIRouter(tags=["brands"])
+MKT = perm("marketing")  # same guard as brands.py, declared here so the admin-route permission check sees it
 NS = "branddrops"
 
 
