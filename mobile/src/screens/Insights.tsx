@@ -166,8 +166,9 @@ export function CreatorInsights() {
       <View style={st2.chips}>{WINDOWS.map(w => <Chip key={w} label={`${w} days`} active={days === w} onPress={() => setDays(w)} />)}</View>
       {a.err ? <Empty text={a.err} /> : !d ? <Empty text="Loading…" /> : (<>
         <Card style={{ marginTop: S.md }}>
-          <View style={st2.stats}>{stat('Posts', d.totals.posts)}{stat('Views', d.totals.views)}{stat('Reactions', d.totals.reactions)}</View>
-          <View style={st2.stats}>{stat('Comments', d.totals.comments)}{stat('Shares', d.totals.shares)}{stat('Saves', d.totals.saves)}</View>
+          <View style={st2.stats}>{stat('Posts', d.totals.posts)}{stat('Views', d.totals.views)}{d.totals.reach != null ? stat('Reach', d.totals.reach) : stat('Reactions', d.totals.reactions)}</View>
+          <View style={st2.stats}>{d.totals.reach != null ? stat('Reactions', d.totals.reactions) : null}{stat('Comments', d.totals.comments)}{stat('Shares', d.totals.shares)}{stat('Saves', d.totals.saves)}</View>
+          {d.totals.reach != null ? <Text style={[T.small, { marginTop: 8 }]}>Reach = different people who opened your posts; views count every open.</Text> : null}
           <Text style={[T.small, { marginTop: 8 }]}>Engagement rate {d.totals.engagementRate == null ? '—' : `${(d.totals.engagementRate * 100).toFixed(1)}%`}</Text>
         </Card>
         <Section title="Followers">
@@ -180,7 +181,7 @@ export function CreatorInsights() {
           </Card>
         </Section>
         <Section title="Top posts">
-          {d.topPosts.length ? d.topPosts.map((p: any) => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} title={p.text || '(no caption)'} sub={`${p.views} views · ${p.engagement} engagements · ${ago(p.at)}`} />) : <Empty text="No posts in this window." />}
+          {d.topPosts.length ? d.topPosts.map((p: any) => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} title={p.text || '(no caption)'} sub={`${p.views} views${p.reach != null ? ` · ${p.reach} reached` : ''} · ${p.engagement} engagements · ${ago(p.at)}`} />) : <Empty text="No posts in this window." />}
         </Section>
         <Text style={[T.small, { marginTop: S.md }]}>{d.note}</Text>
       </>)}
