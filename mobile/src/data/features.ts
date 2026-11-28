@@ -56,7 +56,7 @@ const RAW: [string, string, IconName, string, string[]][] = [
     'One Question|A daily community prompt|chat|Explore', 'Creator Relay|Collaborative content chains|loops|', 'Memory Box|Private collections of moments|archive|Vault', 'First 100 Club|Recognition for earliest supporters|trophy|First100']],
   ['business', 'Loop Business', 'shop', '#FF8A3D', [
     'Brand Space|Business profile pages|shop|', 'Brand Drops|Product and service announcements|send|', 'Showcase Motion|Short product videos|film|',
-    'Shop Shelf|Product catalogs with supported links|shop|', 'Local Business Buzz|Discover nearby businesses|pin|', 'Business Talk|Customer enquiries|chat|',
+    'Shop Shelf|Product catalogs with supported links|shop|Stash', 'Local Business Buzz|Discover nearby businesses|pin|', 'Business Talk|Customer enquiries|chat|',
     'Loop Boost|Sponsored post campaigns (labelled)|bolt|', 'Business Pulse|Business performance insights|chart|', 'Creator Connect|Brand × creator collaborations|users|', 'Campaign Planner|Marketing campaign scheduling|calendar|']],
   ['trust', 'Loop Trust', 'shield', '#0E1838', [
     'Privacy Lock|Account visibility settings|lock|Trust', 'Block Shield|Block unwanted accounts|close|Trust', 'Quiet Restrict|Restrict unwanted interactions|eye|Trust',
