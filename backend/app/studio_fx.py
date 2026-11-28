@@ -7,6 +7,7 @@ Your own uploads in, a new private upload out. FFmpeg only — no AI, no outside
     op=freeze     {videoUrl, at, hold 1–5, zoom: false|true}    PRD-101 freeze-frame (+ reaction zoom on the held frame)
     op=lowerthird {videoUrl, title, subtitle?, from?, seconds?} PRD-096 lower-third title card (needs a font on the server)
     op=counter    {videoUrl, from, to, label?, seconds?}        PRD-096 animated counter overlay
+    op=boomerang  {videoUrl, start?, seconds 1–6, times 1–4}     SOC Loop Magic: forward-then-backward seamless loop
   Every op takes height: 720|1080|1440 (default 720). PRD-105: a height above the source's own height is refused, so an
   export is never upscaled and labelled "HD".
   GET /studio/fx/heights?mediaUrl=   which heights your file supports
@@ -105,6 +106,11 @@ def build_cmd(op: str, v: dict, inp: dict, out: str) -> list[str]:
               f"[c0]trim=start={at},setpts=PTS-STARTPTS[post];[pre][hold][post]concat=n=3:v=1:a=0,format=yuv420p[v]")
         aud = (["-map", "0:a?", "-af", f"adelay={int(hold * 1000)}|{int(hold * 1000)}:all=1"] if inp.get("hasAudio") else [])
         return c + ["-i", inp["video"], "-filter_complex", fg, "-map", "[v]", *aud, *enc, out]
+    if op == "boomerang":
+        st, se, n = float(v.get("start") or 0), float(v["seconds"]), int(v["times"])
+        fg = (f"[0:v]trim=start={st}:duration={se},setpts=PTS-STARTPTS,{_scale(h)},fps=30,split[f][r0];[r0]reverse[r];[f][r]concat=n=2:v=1:a=0,"
+              f"loop=loop={n - 1}:size={int(se * 60)}:start=0,setpts=N/30/TB,format=yuv420p[v];anullsrc=r=44100:cl=stereo,atrim=duration={se * 2 * n}[a]")
+        return c + ["-i", inp["video"], "-filter_complex", fg, "-map", "[v]", "-map", "[a]", *enc, "-t", str(se * 2 * n), out]
     if op in ("lowerthird", "counter"):
         f = font(); st = float(v.get("from") or 0); du = float(v.get("seconds") or 4)
         esc = lambda t: str(t).replace("\\", "\\\\").replace(":", "\\:").replace("'", "’").replace("%", "\\%")  # noqa: E731
@@ -136,6 +142,12 @@ def create(b: dict = Body(...), u: M.User = Depends(current_user), db: Session =
         s = b.get("seconds", 6)
         if not isinstance(s, int) or not 3 <= s <= 15: raise HTTPException(400, "seconds 3–15")
         v.update(effect=b["effect"], seconds=s)
+    elif op == "boomerang":
+        mf = _mf(db, b.get("videoUrl"), u, ("video",)); v["videoUrl"] = b["videoUrl"]; dur = mf.duration_sec or 600
+        st, se, n = b.get("start", 0), b.get("seconds", 2), b.get("times", 3)
+        if not isinstance(st, (int, float)) or not 0 <= st < dur or not isinstance(se, (int, float)) or not 1 <= se <= 6 or not isinstance(n, int) or not 1 <= n <= 4:
+            raise HTTPException(400, "start inside the clip, seconds 1–6, times 1–4")
+        v.update(start=float(st), seconds=float(se), times=n)
     elif op in ("freeze", "lowerthird", "counter"):
         mf = _mf(db, b.get("videoUrl"), u, ("video",)); v["videoUrl"] = b["videoUrl"]; dur = mf.duration_sec or 600
         if op == "freeze":
@@ -155,7 +167,7 @@ def create(b: dict = Body(...), u: M.User = Depends(current_user), db: Session =
                 a, z = b.get("from_n"), b.get("to_n")
                 if not all(isinstance(x, int) and 0 <= x <= 10_000_000 for x in (a, z)): raise HTTPException(400, "from_n and to_n: whole numbers 0–10,000,000")
                 v.update(from_n=a, to_n=z, label=str(b.get("label", "")).strip()[:20])
-    else: raise HTTPException(400, "op: audiogram, motion, freeze, lowerthird or counter")
+    else: raise HTTPException(400, "op: audiogram, motion, freeze, lowerthird, counter or boomerang")
     from .render import path_of, release
     src = v.get("videoUrl") or v.get("imageUrl")
     p = path_of(src) if src and v["height"] > 720 else None

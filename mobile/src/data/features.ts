@@ -16,7 +16,7 @@ const RAW: [string, string, IconName, string, string[]][] = [
     'Place Pin|Tag a location|pin|NewPost', 'Together Post|Collaborative posts|users|', 'Sound Moments|Add licensed music where available|music|', 'Memory Return|Reshare past moments|undo|']],
   ['motion', 'Vibe Motion', 'film', '#FF8A3D', [
     'Motion Drops|Vertical short videos|film|Motion', 'Quick Cut|Fast video trimming and editing|scissors|Editor', 'Cinema Vibe|Cinematic editing presets|spark|Create',
-    'Loop Magic|Seamless looping videos|loops|', 'Duo Motion|Side-by-side reaction videos|layers|', 'Voice Drop|Voiceover-based videos|mic|Audio',
+    'Loop Magic|Seamless looping videos|loops|StudioFx', 'Duo Motion|Side-by-side reaction videos|layers|', 'Voice Drop|Voiceover-based videos|mic|Audio',
     'Talk Text|Animated video captions|text|Audio', 'Beat Sync|Match cuts with music beats|wave|', 'Motion Remix|Remix permitted creator videos|copy|', 'Hook First|Templates with strong opening hooks|bolt|Copilot']],
   ['sparks', 'Sparks', 'clock', '#C86BFF', [
     'Sparks|Temporary 24-hour stories|clock|Sparks', 'Close Circle|Private stories for selected followers|heart|Sparks', 'Spark Studio|Story editing with text, stickers and music|palette|',
@@ -32,7 +32,7 @@ const RAW: [string, string, IconName, string, string[]][] = [
     'Creator Pulse|Creator profile insights|chart|Growth', 'Creator Badge|Verified or earned creator labels|star|', 'Content Shelf|Organize posts and videos|library|Library', 'Private Space|Private profile controls|lock|Trust']],
   ['creator', 'Creator Studio', 'wand', '#6C3BFF', [
     'Creator Lab|Unified creator dashboard|home|Home', 'Hook Forge|Engaging hooks from your own winners|bolt|Copilot', 'Poster Craft|Create social graphics|palette|',
-    'Image Motion|Turn still images into motion|film|', 'Voice Craft|Multilingual voiceovers|mic|Audio', 'Language Flip|Translate into Indian languages|globe|Audio',
+    'Image Motion|Turn still images into motion|film|StudioFx', 'Voice Craft|Multilingual voiceovers|mic|Audio', 'Language Flip|Translate into Indian languages|globe|Audio',
     'Reel Factory|Produce short-form videos|film|Editor', 'Creator Calendar|Schedule content|calendar|', 'Growth Pulse|Reach and engagement analytics|chart|Growth', 'Content Battle|Compare creative variations (A/B Loops)|layers|Loops']],
   ['local', 'Loop Local', 'pin', '#FF3D9A', [
     'Desi Vibes|Discover Indian regional content|spark|Explore', 'Namma Voice|Natural regional-language content|chat|', 'City Pulse|City-specific content feed|pin|',
@@ -41,7 +41,7 @@ const RAW: [string, string, IconName, string, string[]][] = [
   ['expression', 'Vibe Expression', 'smile', '#FFA62E', [
     'Vibe Hearts|Standard like reaction|heart|Emoji', 'Heat Wave|Excitement reaction|flame|Emoji', 'Giggle Burst|Funny content reaction|smile|Emoji',
     'Soft Spot|Emotional reaction|heart|Emoji', 'Big Applause|Appreciation reaction|star|Emoji', 'Mind Pop|Surprise reaction|spark|Emoji',
-    'Reaction Pack|Custom VibeMoji collections|library|Emoji', 'Vibe Stickies|500 original VibeMoji stickers|smile|Emoji', 'Festival Stickies|Indian festival sticker sets|gift|', 'Emoji Trails|Animated reaction effects|wave|']],
+    'Reaction Pack|Custom VibeMoji collections|library|Emoji', 'Vibe Stickies|500 original VibeMoji stickers|smile|Emoji', 'Festival Stickies|Indian festival sticker sets|gift|PosterMaker', 'Emoji Trails|Animated reaction effects|wave|']],
   ['live', 'Loop Live', 'live', '#FF4D5E', [
     'Loop Live|Real-time video broadcasting|live|Live', 'Live Together|Multi-host live sessions|users|', 'Live Talk|Live comments|chat|Live',
     'Live Hearts|Real-time reactions|heart|Live', 'Live Questions|Audience questions|chat|', 'Live Vote|Polls during broadcasts|chart|',

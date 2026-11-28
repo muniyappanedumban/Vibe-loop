@@ -9,9 +9,9 @@ import { call, online } from '../lib/api';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 
-type Op = 'audiogram' | 'motion' | 'freeze' | 'lowerthird' | 'counter';
+type Op = 'audiogram' | 'motion' | 'freeze' | 'lowerthird' | 'counter' | 'boomerang';
 const OPS: [Op, string, string][] = [['audiogram', 'Audiogram', 'Waveform video from a voice note or song'], ['motion', 'Image to motion', 'Slow zoom, pan or parallax on a photo'],
-  ['freeze', 'Freeze frame', 'Hold a moment, with an optional reaction zoom'], ['lowerthird', 'Lower third', 'Name and title card over your video'], ['counter', 'Counter', 'A number that counts up on screen']];
+  ['freeze', 'Freeze frame', 'Hold a moment, with an optional reaction zoom'], ['lowerthird', 'Lower third', 'Name and title card over your video'], ['counter', 'Counter', 'A number that counts up on screen'], ['boomerang', 'Loop magic', 'A clip that plays forward then back, seamlessly']];
 
 export function StudioFx({ navigation }: any) {
   const { toast, show } = useToast(); const [op, setOp] = useState<Op>('motion');
@@ -40,6 +40,7 @@ export function StudioFx({ navigation }: any) {
     if (op === 'motion') return { op, imageUrl: src!.url, effect, seconds: Math.round(Number(secs) || 6), ...h };
     if (op === 'freeze') return { op, videoUrl: src!.url, at: Number(at) || 0, hold: 2, zoom, ...h };
     if (op === 'lowerthird') return { op, videoUrl: src!.url, title: title.trim(), subtitle: sub.trim(), seconds: 4, ...h };
+    if (op === 'boomerang') return { op, videoUrl: src!.url, start: Number(at) || 0, seconds: Math.min(6, Math.max(1, Number(secs) || 2)), times: 3, ...h };
     return { op, videoUrl: src!.url, from_n: Math.round(Number(from) || 0), to_n: Math.round(Number(to) || 0), label: label.trim(), seconds: 3, ...h };
   };
   const make = async () => {
@@ -68,6 +69,7 @@ export function StudioFx({ navigation }: any) {
       {op === 'audiogram' ? <Btn small kind="ghost" title={img ? 'Change cover photo' : 'Add a cover photo (optional)'} onPress={pickCover} style={{ marginTop: 6 }} /> : null}
       {op === 'motion' ? <><View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{(['zoom', 'pan', 'parallax'] as const).map(e => <Chip key={e} label={e} active={effect === e} onPress={() => setEffect(e)} />)}</View>
         <Field value={secs} onChangeText={setSecs} placeholder="Seconds (3–15)" keyboardType="number-pad" maxLength={2} /></> : null}
+      {op === 'boomerang' ? <><Field value={at} onChangeText={setAt} placeholder="Start at second" keyboardType="decimal-pad" maxLength={5} /><Field value={secs} onChangeText={setSecs} placeholder="Length (1–6 s)" keyboardType="number-pad" maxLength={1} /></> : null}
       {op === 'freeze' ? <><Field value={at} onChangeText={setAt} placeholder="Freeze at second" keyboardType="decimal-pad" maxLength={5} />
         <Chip label={zoom ? 'Reaction zoom on' : 'Reaction zoom off'} active={zoom} onPress={() => setZoom(!zoom)} /></> : null}
       {op === 'lowerthird' ? <><Field value={title} onChangeText={setTitle} placeholder="Name or title" maxLength={40} /><Field value={sub} onChangeText={setSub} placeholder="Second line (optional)" maxLength={50} /></> : null}

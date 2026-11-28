@@ -34,6 +34,7 @@ def test_fx_ops(client, riya, admin):
         "motion": {"op": "motion", "imageUrl": png["url"], "effect": "zoom", "seconds": 3},
         "freeze": {"op": "freeze", "videoUrl": vid["url"], "at": 1, "hold": 1, "zoom": True},
         "lowerthird": {"op": "lowerthird", "videoUrl": vid["url"], "title": "Riya Kapoor", "subtitle": "chai expert", "seconds": 2},
+        "boomerang": {"op": "boomerang", "videoUrl": vid["url"], "start": 0.5, "seconds": 1, "times": 2},
         "counter": {"op": "counter", "videoUrl": vid["url"], "from_n": 0, "to_n": 1000, "label": "fans", "seconds": 2},
     }
     for name, body in jobs.items():
