@@ -16,6 +16,12 @@ F009 glow.moments → features.momentCards (OFF by default)
                                                 excerpt start–end (only the Drop's author when authorOnlyExcerpts, ≤ maxExcerptSec).
                                                 Nothing is copied: the card plays the original from startSec. OFF → no new cards;
                                                 links already shared keep working (they're just ?t= on the original).
+F010 glow.digest → features.dailyDigest (OFF by default; opt-in per person)
+  GET/PUT /me/digest {on, hour (IST, one of the admin hours), categories}   opt in / out
+  GET /me/digest/today         after the chosen hour: a FINITE list (maxItems) of the last 24 h's public Drops in my
+                               categories, once a day; before the hour or when OFF → {ready:false}
+  POST /admin/glow/digest/run  (config) sends the "Your digest is ready" notice to everyone due now — for a scheduler;
+                               nothing is sent when the switch is OFF (unsent digests are simply not produced).
 F013 glow.focus → features.focusViewing (OFF by default)
   The viewer's own "Focus" toggle hides the optional panels the admin lists (counts, sound chip, product tags, reaction
   strip; "sponsored" only if the admin adds it). GET /discovery/options returns {focus: [panels]} when ON.
@@ -43,7 +49,7 @@ MOODS = [{"key": k, "label": k, "emoji": e, "category": c, "weight": w, "on": Tr
          [("Happy", "😊", "feel", 50), ("Funny", "😂", "feel", 45), ("Inspiring", "✨", "grow", 40), ("Relaxing", "🌿", "calm", 35), ("Emotional", "💗", "feel", 30)]]
 PULSE_DEFAULTS = {"windowHours": 48, "minCommenters": 3, "maxItems": 20, "excludeHeld": True, "excludeNewAccountsDays": 3}
 FOCUS_PANELS = ("counts", "sound", "products", "reactionsStrip", "sponsored")
-DEFAULTS = {"moments": {"maxExcerptSec": 30, "authorOnlyExcerpts": True}, "pulse": PULSE_DEFAULTS, "focus": {"panels": ["counts", "sound", "products", "reactionsStrip"]}, "mood": {"moods": MOODS, "maxItems": 40},
+DEFAULTS = {"digest": {"hours": [7, 8, 9, 18, 20, 21], "maxItems": 10, "categories": ["Food", "Travel", "Comedy", "Music", "Tech", "Sports", "Art", "Education"]}, "moments": {"maxExcerptSec": 30, "authorOnlyExcerpts": True}, "pulse": PULSE_DEFAULTS, "focus": {"panels": ["counts", "sound", "products", "reactionsStrip"]}, "mood": {"moods": MOODS, "maxItems": 40},
             "timebox": {"durations": [5, 10, 20], "customMaxMin": 60, "maxItems": 30, "photoSec": 8},
             "reset": {"scopes": list(SCOPES)}}
 WINDOW_DAYS = 14
@@ -126,6 +132,59 @@ def moment(pid: str, b: MomentIn, u: M.User = Depends(current_user), db: Session
     out["appLink"] = f"vibeloop://open/PostDetail?id={p.id}&{q}"; out["webPath"] = f"/p/{p.id}?{q}"
     audit(db, u.handle, "moment.card", f"{p.id} {q}"); db.commit(); return out
 
+def _ist_hour() -> int:
+    import datetime as dt
+    return (dt.datetime.utcnow() + dt.timedelta(hours=5, minutes=30)).hour
+
+def _digest_prefs(u: M.User) -> dict:
+    return {"on": False, "hour": 8, "categories": [], **((u.settings or {}).get("digest") or {})}
+
+class DigestIn(BaseModel):
+    on: bool; hour: int | None = None; categories: list[str] | None = None
+
+@router.get("/me/digest")
+def get_digest(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u, "dailyDigest"); cfg = settings(db)["digest"]
+    return {**_digest_prefs(u), "hours": cfg["hours"], "allCategories": cfg["categories"]}
+
+@router.put("/me/digest")
+def put_digest(b: DigestIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u, "dailyDigest"); cfg = settings(db)["digest"]; cur = _digest_prefs(u)
+    if b.hour is not None:
+        if b.hour not in cfg["hours"]: raise HTTPException(400, f"Pick one of {cfg['hours']} (India time)")
+        cur["hour"] = b.hour
+    if b.categories is not None:
+        if any(c not in cfg["categories"] for c in b.categories) or len(b.categories) > 10: raise HTTPException(400, f"Categories: {', '.join(cfg['categories'])}")
+        cur["categories"] = b.categories
+    cur["on"] = b.on; u.settings = {**(u.settings or {}), "digest": cur}; db.commit()
+    return {**cur, "hours": cfg["hours"], "allCategories": cfg["categories"]}
+
+@router.get("/me/digest/today")
+def digest_today(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    pr = _digest_prefs(u)
+    if not feature(db, u, "dailyDigest") or not pr["on"] or _ist_hour() < int(pr["hour"]): return {"ready": False, "items": []}
+    cfg = settings(db)["digest"]
+    from sqlalchemy import func
+    from .routes_feed import can_see
+    from .serial import posts_json
+    q = select(M.Post).where(M.Post.hidden.is_(False), M.Post.audience == "public", M.Post.publish_at.is_(None), M.Post.at >= M.now_ms() - 86_400_000, M.Post.author_id != u.id)
+    if pr["categories"]: q = q.where(func.lower(M.Post.interest).in_([c.lower() for c in pr["categories"]]))
+    ps = [p for p in db.scalars(q.order_by((M.Post.views + M.Post.shares * 5).desc()).limit(200)) if can_see(db, p, u)][: int(cfg["maxItems"])]
+    return {"ready": True, "finite": True, "items": posts_json(db, ps, u)}
+
+@router.post("/admin/glow/digest/run")
+def digest_run(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    from .realtime import feature
+    import datetime as dt
+    h = _ist_hour(); today = (dt.datetime.utcnow() + dt.timedelta(hours=5, minutes=30)).strftime("%Y-%m-%d"); sent = 0
+    for u in db.scalars(select(M.User).where(M.User.suspended.is_(False))):
+        pr = _digest_prefs(u)
+        if not pr["on"] or int(pr["hour"]) != h or pr.get("lastSent") == today or not feature(db, u, "dailyDigest"): continue
+        db.add(M.Notice(user_id=u.id, module="social", kind="system", title="Your daily digest is ready", body="A short list picked for today", route="DailyDigest", params={}))
+        u.settings = {**(u.settings or {}), "digest": {**pr, "lastSent": today}}; sent += 1
+    audit(db, a.handle, "digest.run", str(sent)); db.commit(); return {"sent": sent, "hourIST": h}
+
 @router.get("/discovery/options")
 def options(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
@@ -187,6 +246,11 @@ def admin_put(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Dep
         if not (isinstance(t["durations"], list) and 1 <= len(t["durations"]) <= 6 and all(isinstance(x, int) and 1 <= x <= 240 for x in t["durations"])): raise HTTPException(400, "durations: 1–6 whole minutes, 1–240")
         if not (1 <= int(t["customMaxMin"]) <= 240 and 1 <= int(t["maxItems"]) <= 200 and 1 <= int(t["photoSec"]) <= 60): raise HTTPException(400, "customMaxMin 1–240, maxItems 1–200, photoSec 1–60")
         cur["timebox"] = t
+    if "digest" in b:
+        dg = {**cur["digest"], **b["digest"]}
+        if not isinstance(dg["hours"], list) or not dg["hours"] or any(not isinstance(x, int) or not 0 <= x <= 23 for x in dg["hours"]): raise HTTPException(400, "digest.hours: 0–23")
+        if not isinstance(dg["categories"], list) or not 1 <= len(dg["categories"]) <= 40 or not 1 <= int(dg["maxItems"]) <= 50: raise HTTPException(400, "digest: 1–40 categories, maxItems 1–50")
+        cur["digest"] = dg
     if "moments" in b:
         mo = {**cur["moments"], **b["moments"]}
         if not isinstance(mo["maxExcerptSec"], int) or not 3 <= mo["maxExcerptSec"] <= 120 or not isinstance(mo["authorOnlyExcerpts"], bool): raise HTTPException(400, "moments: maxExcerptSec 3–120, authorOnlyExcerpts true/false")

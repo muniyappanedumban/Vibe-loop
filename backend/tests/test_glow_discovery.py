@@ -88,3 +88,18 @@ def test_moment_cards(client, admin, riya):
     assert client.post(f"/posts/{pid}/moment", json={"startSec": 12, "endSec": 50}, headers=riya).status_code == 400   # > 30 s
     assert client.post(f"/posts/{pid}/moment", json={"startSec": 12, "endSec": 20}, headers=riya).json()["kind"] == "excerpt"
     assert client.post(f"/posts/{pid}/moment", json={"startSec": 90}, headers=u5).status_code == 400
+
+def test_daily_digest(client, admin, riya, monkeypatch):
+    from app import glow_discovery as GD
+    assert client.get("/me/digest", headers=riya).status_code == 403
+    _cfg(client, admin, dailyDigest=True)
+    assert client.put("/me/digest", json={"on": True, "hour": 3}, headers=riya).status_code == 400
+    assert client.put("/me/digest", json={"on": True, "hour": 8, "categories": ["Comedy"]}, headers=riya).json()["on"] is True
+    monkeypatch.setattr(GD, "_ist_hour", lambda: 7)
+    assert client.get("/me/digest/today", headers=riya).json()["ready"] is False
+    monkeypatch.setattr(GD, "_ist_hour", lambda: 8)
+    j = client.get("/me/digest/today", headers=riya).json(); assert j["ready"] and j["finite"] and len(j["items"]) <= 10
+    assert client.post("/admin/glow/digest/run", headers=admin).json()["sent"] >= 1
+    assert client.post("/admin/glow/digest/run", headers=admin).json()["sent"] == 0      # once a day
+    _cfg(client, admin, dailyDigest=False)
+    assert client.get("/me/digest/today", headers=riya).json()["ready"] is False

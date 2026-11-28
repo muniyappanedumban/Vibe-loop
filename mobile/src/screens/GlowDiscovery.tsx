@@ -10,7 +10,7 @@ import { PostCard } from './Social';
 import { IN_STATES } from '../lib/india';
 
 type Opts = { timebox: { durations: number[]; customMaxMin: number } | null; reset: string[] | null; mood?: boolean };
-export const useDiscoveryFlag = (k: 'timeBox' | 'discoveryReset' | 'moodDiscovery' | 'communityQuestions' | 'creatorRequests' | 'loopPulse') => useConfig(s => s.cfg.features[k] === true);
+export const useDiscoveryFlag = (k: 'timeBox' | 'discoveryReset' | 'moodDiscovery' | 'communityQuestions' | 'creatorRequests' | 'loopPulse' | 'dailyDigest') => useConfig(s => s.cfg.features[k] === true);
 
 export function TimeBox({ navigation }: any) {
   const [o, setO] = useState<Opts | null>(null); const [min, setMin] = useState<number | null>(null);
@@ -87,6 +87,31 @@ export function LoopPulse({ navigation }: any) {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} style={{ marginBottom: S.md, flexGrow: 0 }}>{IN_STATES.map(x => <Chip key={x.code} label={x.name} active={st === x.code} onPress={() => setSt(x.code)} />)}</ScrollView>
       {err ? <Card><Text style={T.body}>{err}</Text></Card> : !d ? <Text style={T.small}>Loading…</Text> : !d.items.length ? <Card><Text style={T.body}>No busy discussions here right now.</Text></Card>
         : d.items.map(p => <View key={p.id}><Text style={[T.tiny, { marginBottom: 4 }]}>{p.pulse?.commenters} PEOPLE TALKING</Text><PostCard p={p} navigation={navigation} /></View>)}
+    </Screen>
+  );
+}
+
+/** F010 Daily Digest: opt in, pick an India-time hour and categories; after that hour, one short list a day. */
+export function DailyDigest({ navigation }: any) {
+  const [p, setP] = useState<{ on: boolean; hour: number; categories: string[]; hours: number[]; allCategories: string[] } | null>(null);
+  const [today, setToday] = useState<{ ready: boolean; items: any[] } | null>(null); const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { call<any>('GET', '/me/digest').then(setP).catch(e => setErr(e.message)); call<any>('GET', '/me/digest/today').then(setToday).catch(() => {}); }, []);
+  const save = (x: any) => call<any>('PUT', '/me/digest', { on: p!.on, hour: p!.hour, categories: p!.categories, ...x }).then(r => { setP(r); call<any>('GET', '/me/digest/today').then(setToday).catch(() => {}); }).catch(e => setErr(e.message));
+  return (
+    <Screen>
+      <Header title="Daily Digest" sub="One short list a day — then you're done" />
+      {err ? <Card><Text style={T.body}>{err}</Text></Card> : !p ? <Text style={T.small}>Loading…</Text> : (<>
+        <Card>
+          <Row icon="bell" title={p.on ? 'Digest is on' : 'Digest is off'} sub="You can turn it off any time" onPress={() => save({ on: !p.on })} />
+          <Text style={[T.tiny, { marginTop: 8 }]}>WHEN (INDIA TIME)</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{p.hours.map(h => <Chip key={h} label={`${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`} active={p.hour === h} onPress={() => save({ hour: h })} />)}</View>
+          <Text style={[T.tiny, { marginTop: 10 }]}>TOPICS (NONE = ALL)</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{p.allCategories.map(c => <Chip key={c} label={c} active={p.categories.includes(c)} onPress={() => save({ categories: p.categories.includes(c) ? p.categories.filter(x => x !== c) : [...p.categories, c] })} />)}</View>
+        </Card>
+        {today?.ready ? (<>{today.items.map(x => <PostCard key={x.id} p={x} navigation={navigation} />)}
+          <Card style={{ alignItems: 'center', marginBottom: 40 }}><Text style={T.h3}>That's today's digest ✓</Text></Card></>)
+          : <Card style={{ marginTop: 10 }}><Text style={T.small}>{p.on ? `Your digest will be ready after ${p.hour % 12 || 12} ${p.hour < 12 ? 'am' : 'pm'}.` : 'Turn it on to get one short list a day.'}</Text></Card>}
+      </>)}
     </Screen>
   );
 }
