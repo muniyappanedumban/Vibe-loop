@@ -1,11 +1,10 @@
 # V2 feature registry F001–F015 (Glow discovery) — mapped to existing code (vlq #349, 28 Nov 2026)
-Source: .coord/OWNER_SPEC_INDIA_ORIGINAL_VIDEO_PLATFORM_V2_2026-11-28.md §0.3 lists only the keys; the owner's per-row text
-(purpose, flow, limits) was not saved by any session. Rule: reuse existing keys, new features default OFF, nothing invented.
+Source rows: .coord/OWNER_SPEC_V2_FEATURE_REGISTRY.md (owner's verbatim F-table, added later the same day). Rule: reuse existing keys, new features default OFF, nothing invented.
 
 | F | V2 key | Existing switch / code it maps to | Status |
 |---|---|---|---|
 | F001 | glow.discovery.mood | content prefs + Feed Dial (`features.feedDial`, content_prefs.py) — mood-based discovery only if the owner's text says so | NEEDS OWNER TEXT |
-| F002 | glow.discovery.timebox | Wellbeing daily limit / breaks (`features.wellbeing`, routes_wellbeing.py) | MAPPED (reuse key) |
+| F002 | glow.discovery.timebox | `features.timeBox` (OFF) · GET /discovery/timebox finite list · app TimeBox screen · admin Glow Discovery | BUILT |
 | F003 | glow.trails | none (routes_micro "trail" is unrelated) | NEEDS OWNER TEXT |
 | F004 | glow.local | Places + Nearby (`features.places`, routes_places.py, Nearby.tsx) | MAPPED (reuse key) |
 | F005 | glow.spaces | Towns/Hoods communities (`features.towns`) | MAPPED (reuse key) |
@@ -18,6 +17,6 @@ Source: .coord/OWNER_SPEC_INDIA_ORIGINAL_VIDEO_PLATFORM_V2_2026-11-28.md §0.3 l
 | F012 | glow.requests | none (follow/friend requests are a different thing) | NEEDS OWNER TEXT |
 | F013 | glow.focus | Focus modes (`features.focusSwitch`, focus_modes.py) | MAPPED (reuse key) |
 | F014 | glow.premiere | none (scheduled posts exist; a premiere/watch-together launch is undefined) | NEEDS OWNER TEXT |
-| F015 | glow.reset | Not interested + feed reset (`features.notInterested`, routes_ranking.py) | MAPPED (reuse key) |
+| F015 | glow.reset | `features.discoveryReset` (OFF, shortcut only) · POST /me/discovery/reset {history|interests|notInterested|all} · statutory DELETE /me/recommendation-history always on | BUILT |
 
 5 mapped to existing keys (no new switch needed), 1 in progress elsewhere, 9 blocked on the owner's row text.

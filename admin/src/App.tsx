@@ -4,6 +4,7 @@ import { KycDesk } from './pages/KycDesk';
 import { Approvals } from './pages/Approvals';
 import { TxMonitor } from './pages/TxMonitor';
 import { Retention } from './pages/Retention';
+import { GlowDiscovery } from './pages/GlowDiscovery';
 import { StepUpSheet } from './StepUp';
 import { PromotionCentre } from './pages/PromotionCentre';
 import { HelpCentre } from './pages/HelpCentre';
@@ -56,6 +57,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['audit', 'Paper Trail'],
   ['privacy', 'Privacy Desk'],
   ['retention', 'Retention'],
+  ['glowdiscovery', 'Glow Discovery'],
   ['abuse', 'Spam Shield'],
   ['appeals', 'Appeals'],
   ['scan', 'Scan Queue'],
@@ -146,6 +148,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   audit: 'audit.read',
   privacy: 'privacy.read',
   retention: 'privacy.read',
+  glowdiscovery: 'config.read',
   abuse: 'security.read',
   appeals: 'moderation.read',
   scan: 'moderation.read',
@@ -2678,6 +2681,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   refunds: RefundsPage,
   render: RenderPage,
   retention: Retention,
+  glowdiscovery: GlowDiscovery,
   revenue: Revenue,
   reviews: ReviewsPage,
   rights: RightsRegistry,

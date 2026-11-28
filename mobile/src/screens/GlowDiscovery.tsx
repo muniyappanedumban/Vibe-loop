@@ -1,0 +1,57 @@
+// V2 feature registry (vlq #349): F002 TimeBox (finite viewing list) and F015 Discovery Reset. Both OFF until an admin
+// turns on features.timeBox / features.discoveryReset; the server enforces the switch and the admin limits.
+import React, { useEffect, useState } from 'react';
+import { View, Text, ScrollView } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { Screen, Header, Card, Btn, Chip, Row, useToast } from '../components/UI';
+import { call } from '../lib/api';
+import { useConfig } from '../lib/config';
+import { PostCard } from './Social';
+
+type Opts = { timebox: { durations: number[]; customMaxMin: number } | null; reset: string[] | null };
+export const useDiscoveryFlag = (k: 'timeBox' | 'discoveryReset') => useConfig(s => s.cfg.features[k] === true);
+
+export function TimeBox({ navigation }: any) {
+  const [o, setO] = useState<Opts | null>(null); const [min, setMin] = useState<number | null>(null);
+  const [d, setD] = useState<{ items: any[]; seconds: number; count: number } | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  useEffect(() => { call<Opts>('GET', '/discovery/options').then(setO).catch(e => setErr(e.message)); }, []);
+  const pick = (m: number) => { setMin(m); setBusy(true); setErr(null); call<any>('GET', `/discovery/timebox?minutes=${m}`).then(setD).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
+  return (
+    <Screen>
+      <Header title="TimeBox" sub="A set amount of watching — then you're done" />
+      {err ? <Card><Text style={T.body}>{err}</Text></Card> : !o ? <Text style={T.small}>Loading…</Text> : !o.timebox ? <Card><Text style={T.body}>TimeBox isn't switched on right now.</Text></Card> : (<>
+        <Text style={[T.tiny, { marginBottom: 8 }]}>HOW LONG DO YOU HAVE?</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{o.timebox.durations.map(m => <Chip key={m} label={`${m} min`} active={min === m} onPress={() => pick(m)} />)}</View>
+        {busy ? <Text style={T.small}>Building your list…</Text> : d ? (d.items.length ? (<>
+          <Text style={[T.small, { marginBottom: 8 }]}>{d.count} Drops · about {Math.max(1, Math.round(d.seconds / 60))} min</Text>
+          {d.items.map(p => <PostCard key={p.id} p={p} navigation={navigation} />)}
+          <Card style={{ alignItems: 'center', marginBottom: 40 }}><Text style={T.h3}>That's your {min} minutes ✓</Text><Text style={[T.small, { textAlign: 'center', marginTop: 4 }]}>Nothing more loads here. Pick another box if you want more.</Text>
+            <Btn small kind="ghost" title="Back" style={{ marginTop: 10 }} onPress={() => navigation.goBack()} /></Card>
+        </>) : <Card><Text style={T.body}>Nothing fits that time yet — try a longer box.</Text></Card>) : null}
+      </>)}
+    </Screen>
+  );
+}
+
+const LABEL: Record<string, [string, string]> = {
+  history: ['Viewing history', 'What you watched stops shaping your feed'],
+  interests: ['Interests you picked', 'Clears your chosen topics'],
+  notInterested: ['Hidden posts and people', 'Brings back everything you marked Not interested'],
+};
+export function DiscoveryReset({ navigation }: any) {
+  const [scopes, setScopes] = useState<string[] | null>(null); const [sure, setSure] = useState<string | null>(null); const { toast, show } = useToast();
+  useEffect(() => { call<Opts>('GET', '/discovery/options').then(o => setScopes(o.reset ?? [])).catch(() => setScopes([])); }, []);
+  const run = (scope: string) => { if (sure !== scope) return setSure(scope); call<any>('POST', '/me/discovery/reset', { scope }).then(r => { setSure(null); show(`Reset: ${r.reset.join(', ')}`); }).catch(e => show(e.message, 'err')); };
+  return (
+    <Screen>
+      <Header title="Reset discovery" sub="Start your recommendations fresh" />
+      <ScrollView>
+        {scopes === null ? <Text style={T.small}>Loading…</Text> : !scopes.length ? <Card><Text style={T.body}>This shortcut is switched off. You can still reset your recommendation history in Settings → Privacy.</Text></Card> : (<Card>
+          {scopes.map(s => <Row key={s} icon="undo" title={sure === s ? `Tap again to reset ${LABEL[s]?.[0].toLowerCase()}` : LABEL[s]?.[0] ?? s} sub={LABEL[s]?.[1]} onPress={() => run(s)} />)}
+          {scopes.length > 1 ? <Row icon="trash" tint={C.danger} title={sure === 'all' ? 'Tap again to reset everything above' : 'Reset all of these'} onPress={() => run('all')} /> : null}
+        </Card>)}
+      </ScrollView>
+      {toast}
+    </Screen>
+  );
+}

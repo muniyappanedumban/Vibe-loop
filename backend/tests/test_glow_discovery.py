@@ -1,0 +1,37 @@
+"""vlq #349 V2 F002 TimeBox + F015 Discovery Reset: OFF by default, finite list, admin limits, scopes."""
+from app.db import SessionLocal
+from app import models as M
+from tests.conftest import login
+
+def _cfg(c, admin, **feats):
+    r = c.put("/admin/config/base", json={"features": feats}, headers=admin)
+    assert r.status_code < 400, r.text
+
+def test_off_by_default(client, riya):
+    assert client.get("/app-config").json()["features"]["timeBox"] is False
+    assert client.get("/discovery/timebox?minutes=10", headers=riya).status_code == 403
+    assert client.post("/me/discovery/reset", json={"scope": "history"}, headers=riya).status_code == 403
+    assert client.delete("/me/recommendation-history", headers=riya).status_code == 200   # statutory reset never depends on the switch
+
+def test_timebox_is_finite_and_fits(client, admin, riya):
+    _cfg(client, admin, timeBox=True)
+    client.put("/admin/glow/discovery", json={"timebox": {"maxItems": 3, "photoSec": 10}}, headers=admin)
+    r = client.get("/discovery/timebox?minutes=5", headers=riya); assert r.status_code == 200, r.text
+    j = r.json(); assert j["finite"] and j["count"] <= 3 and j["seconds"] <= 300 and all(p["by"] != "me" for p in j["items"])
+    assert client.get("/discovery/timebox?minutes=200", headers=riya).status_code == 400   # beyond customMaxMin 60
+    assert client.put("/admin/glow/discovery", json={"timebox": {"durations": [0]}}, headers=admin).status_code == 400
+    assert client.get("/admin/glow/discovery", headers=riya).status_code == 403
+
+def test_reset_scopes(client, admin, riya):
+    _cfg(client, admin, discoveryReset=True)
+    client.put("/me/interests", json={"interests": ["Food", "Travel"]}, headers=riya)
+    pid = client.get("/feed/v2?mode=fresh", headers=riya).json()["items"][0]["id"]
+    client.post(f"/posts/{pid}/not-interested", json={"reason": "post"}, headers=riya)
+    assert client.get("/me/not-interested", headers=riya).json()
+    client.put("/admin/glow/discovery", json={"reset": {"scopes": ["history", "interests"]}}, headers=admin)
+    assert client.post("/me/discovery/reset", json={"scope": "notInterested"}, headers=riya).status_code == 400   # admin didn't allow it
+    r = client.post("/me/discovery/reset", json={"scope": "all"}, headers=riya).json(); assert r["reset"] == ["history", "interests"]
+    db = SessionLocal(); u = db.get(M.User, "usr_riya"); assert (u.social or {}).get("interests") == []; db.close()
+    client.put("/admin/glow/discovery", json={"reset": {"scopes": ["notInterested"]}}, headers=admin)
+    assert client.post("/me/discovery/reset", json={"scope": "notInterested"}, headers=riya).status_code == 200
+    assert client.get("/me/not-interested", headers=riya).json() == []
