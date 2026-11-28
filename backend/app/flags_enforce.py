@@ -34,6 +34,8 @@ RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) fo
     (None, r"^/me/earnings(/ledger)?$", "money"),
     (None, r"^/me/mood-mutes(/[^/]+)?$", "moodCircle"),             # Mood Circle
     (None, r"^/me/drafts(/[^/]+)?$", "drafts"),                    # Draftbox
+    ({"POST"}, r"^/posts/[^/]+/not-interested$", "notInterested"),  # HGV2-01: server-enforced, not only hidden in the app
+    (None, r"^/me/not-interested(/.*)?$", "notInterested"),
 ]]
 NEW_FLAGS = ["searchV2", "highlights", "blinkStickers", "wellbeing", "copyrightFlow", "commentsV2",
              "notInterested", "watchEvents", "drafts", "audioPosts", "sounds", "moodCircle", "richReplies", "hoodWatch", "places"]  # all default ON (see config_resolver.BASE)

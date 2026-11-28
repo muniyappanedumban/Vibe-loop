@@ -15,12 +15,14 @@ from . import config_resolver as R
 router = APIRouter()
 from . import grievance_desk as _GD  # noqa: E402  ADMIN-8 (mounted first so /queue,/report,/canned beat /{tid})
 router.include_router(_GD.router)
+from . import support_desk as _SD  # noqa: E402  EM-07 Vibe Desk (support tickets, conversation, routing, merge, CSAT)
+router.include_router(_SD.router)
 from .perms import perm, STAFF_ROLES
 STAFF = perm("support")
 CATEGORIES = ("harassment", "violation", "complaint", "collab_dispute", "scam", "impersonation", "self_harm", "grievance", "intimate_imagery", "other")
 TARGETS = ("user", "post", "message", "product", "hood", "none")
-ADMIN_CATS = CATEGORIES + ("legal_order", "account_recovery")  # legal_order: court / government takedown orders, filed by staff only
-STATUSES = ("open", "reviewing", "actioned", "closed")
+ADMIN_CATS = CATEGORIES + ("legal_order", "account_recovery") + ("account", "login", "payment", "ads_billing", "technical", "privacy_help", "feature_request", "feedback")  # + EM-07 support categories (support_desk.SUPPORT_CATS)  # legal_order: court / government takedown orders, filed by staff only
+STATUSES = ("open", "reviewing", "actioned", "closed", "assigned", "waiting", "internal", "escalated", "reopened")  # EM-07 adds the last five
 HIGH = {"harassment", "scam", "impersonation"}
 PRIORITY_RANK = {"urgent": 0, "high": 1, "normal": 2}
 DAILY_CAP = 20
@@ -95,11 +97,20 @@ class SpeakUpIn(BaseModel):
     targetId: str | None = Field(default=None, max_length=60); details: str = Field(min_length=1, max_length=2000)
     evidence: list[str] = Field(default_factory=list, max_length=10); urgent: bool = False
 
+def own_attachments(db: Session, u: M.User, evidence: list[str]):
+    """HGV2-06: an uploaded attachment must be the reporter's own file — a ticket can't pull someone else's private media
+    (e.g. a chat photo) into the staff queue by guessing its name."""
+    for e in evidence:
+        if e.startswith("/media/"):
+            mf = db.get(M.MediaFile, e[7:].split("?")[0].rsplit(".", 1)[0])
+            if not mf or mf.owner_id != u.id: raise HTTPException(400, "Attach files you uploaded yourself")
+
 @router.post("/speakup")
 def speak_up(b: SpeakUpIn, u: M.User = Depends(write_limit("report")), db: Session = Depends(get_db)):
     gate(db, u)
     import re
     if any(not re.match(r"^(/media/[\w.-]+|https://\S{1,290})$", e) for e in b.evidence): raise HTTPException(400, "Evidence must be uploaded media (/media/…) or https links")
+    own_attachments(db, u, b.evidence)
     if b.targetType != "none" and not b.targetId: raise HTTPException(400, "targetId is required for this target type")
     if b.targetType == "message":  # IDOR: you can only report messages from conversations you're in (else staff would see others' private chats)
         m = db.get(M.ChatMsg, b.targetId); c = db.get(M.Conv, m.conv_id) if m else None
@@ -146,8 +157,9 @@ def admin_list(status: Literal[STATUSES] | None = None, category: Literal[ADMIN_
     if overdue_only: rows = [t for t in rows if overdue(t, now)][:100]
     rows = sorted(rows, key=lambda t: (t.status in DONE, not overdue(t, now), PRIORITY_RANK.get(t.priority, 3), -t.at))
     counts = dict(db.execute(select(M.Ticket.status, func.count()).group_by(M.Ticket.status)).all())
-    urgent_open = db.scalar(select(func.count()).select_from(M.Ticket).where(M.Ticket.priority == "urgent", M.Ticket.status.in_(("open", "reviewing")))) or 0
-    open_rows = db.scalars(select(M.Ticket).where(M.Ticket.status.in_(("open", "reviewing"))).limit(2000))
+    live = ("open", "reviewing", "assigned", "waiting", "internal", "escalated", "reopened")
+    urgent_open = db.scalar(select(func.count()).select_from(M.Ticket).where(M.Ticket.priority == "urgent", M.Ticket.status.in_(live))) or 0
+    open_rows = db.scalars(select(M.Ticket).where(M.Ticket.status.in_(live)).limit(2000))
     return {"items": [ticket_json(db, t, True) for t in rows], "counts": {s: counts.get(s, 0) for s in STATUSES}, "urgentOpen": urgent_open,
             "overdue": sum(1 for t in open_rows if overdue(t, now))}
 

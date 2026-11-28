@@ -14,24 +14,41 @@ from . import models as M
 
 DEFAULTS = {
     "version": 1,
-    "weights": {"recency": 1.0, "relationship": 0.8, "interaction": 0.6, "engagement": 0.7, "completion": 0.5, "category": 0.4},
+    "weights": {"recency": 1.0, "relationship": 0.8, "interaction": 0.6, "engagement": 0.7, "completion": 0.5, "category": 0.4,
+                "search": 0.3, "skip": 0.6},
     "halfLifeHours": 18, "windowDays": 14, "candidateLimit": 600,
     "maxPerAuthorPerPage": 2, "maxSameCategoryRun": 3,
     "safetyReportThreshold": 3, "trendingWindowHours": 48, "pageSize": 20,
+    # FSI-4 (spec §4): activity window for learned signals, how strongly already-seen posts sink, new-user threshold,
+    # and the share of each page kept for discovery (people you don't follow) — all admin-tunable, versioned.
+    "activityDays": 30, "seenPenalty": 0.5, "seenDays": 3, "coldStartViews": 20, "discoveryShare": 0.0,  # off by default: the Feed Dial already balances friends vs discovery; admins can reserve a share
 }
 LIMITS = {"halfLifeHours": (1, 720), "windowDays": (1, 90), "candidateLimit": (50, 3000), "maxPerAuthorPerPage": (1, 20),
-          "maxSameCategoryRun": (1, 20), "safetyReportThreshold": (1, 100), "trendingWindowHours": (1, 720), "pageSize": (5, 50)}
+          "maxSameCategoryRun": (1, 20), "safetyReportThreshold": (1, 100), "trendingWindowHours": (1, 720), "pageSize": (5, 50),
+          "activityDays": (1, 365), "seenPenalty": (0, 1), "seenDays": (0, 30), "coldStartViews": (0, 500), "discoveryShare": (0, 0.8)}
+ACTIVITY_WINDOWS = {"session": 0, "24h": 1, "3d": 3, "7d": 7, "15d": 15, "30d": 30, "long": 365}  # admin picks activityDays from these
 NI_KINDS = {"post": "ni_post", "author": "ni_author", "topic": "ni_topic"}
+# FSI-1: Hush and Glow keep separate ranking configs (and separate search histories, interests, signals). Glow keeps the
+# original KV key so existing configs and history carry over; Hush gets its own.
+MODULES = ("glow", "hush")
+def _key(module: str) -> str:
+    if module not in MODULES: raise ValueError("module is glow or hush")
+    return "config" if module == "glow" else f"config:{module}"
 
-
-def get_config(db: Session) -> dict:
-    row = db.get(M.KV, ("ranking", "config"))
+def get_config(db: Session, module: str = "glow") -> dict:
+    row = db.get(M.KV, ("ranking", _key(module)))
     cur = (row.value or {}).get("current") if row else None
     return {**DEFAULTS, **(cur or {}), "weights": {**DEFAULTS["weights"], **((cur or {}).get("weights") or {})}}
 
-def history(db: Session) -> list[dict]:
-    row = db.get(M.KV, ("ranking", "config"))
+def history(db: Session, module: str = "glow") -> list[dict]:
+    row = db.get(M.KV, ("ranking", _key(module)))
     return list((row.value or {}).get("history") or []) if row else []
+
+def personalization(u) -> dict:
+    """User switches (FSI-1, spec §1 §5): activity-based personalization on by default; using one module's activity in the
+    other is off by default and only on with the user's consent."""
+    p = ((u.settings or {}).get("personalization") or {})
+    return {"activity": bool(p.get("activity", True)), "crossModule": bool(p.get("crossModule", False)), "at": p.get("at"), "resetAt": p.get("resetAt")}
 
 def validate(patch: dict) -> dict:
     out: dict = {}
@@ -51,15 +68,15 @@ def validate(patch: dict) -> dict:
         else: raise ValueError(f"Unknown setting: {k}")
     return out
 
-def save_config(db: Session, new: dict, by: str, note: str = "") -> dict:
-    row = db.get(M.KV, ("ranking", "config"))
+def save_config(db: Session, new: dict, by: str, note: str = "", module: str = "glow") -> dict:
+    row = db.get(M.KV, ("ranking", _key(module)))
     val = dict(row.value or {}) if row else {}
     hist = list(val.get("history") or [])
-    prev = get_config(db)
+    prev = get_config(db, module)
     new = {**prev, **new, "weights": {**prev["weights"], **(new.get("weights") or {})}}
     new["version"] = max([prev.get("version", 1)] + [h["config"].get("version", 1) for h in hist]) + 1
     hist.append({"config": new, "by": by, "at": M.now_ms(), "note": note[:200]})
-    db.merge(M.KV(ns="ranking", key="config", value={"current": new, "history": hist[-20:]}))
+    db.merge(M.KV(ns="ranking", key=_key(module), value={"current": new, "history": hist[-20:]}))
     return new
 
 
@@ -77,23 +94,50 @@ def completion_rates(db: Session, post_ids: list[str]) -> dict[str, float]:
     rows = db.execute(select(PV.post_id, func.count(), func.sum(func.cast(PV.completed, Integer))).where(PV.post_id.in_(post_ids)).group_by(PV.post_id)).all()
     return {pid: (done or 0) / n for pid, n, done in rows if n}
 
-def user_context(db: Session, u: M.User) -> dict:
+def user_context(db: Session, u: M.User, cfg: dict | None = None) -> dict:
+    cfg = cfg or get_config(db)
     follows = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")))
     friends = dict(db.execute(select(M.Friend.friend_id, M.Friend.close).where(M.Friend.user_id == u.id)).all())
-    since = M.now_ms() - 30 * 86_400_000
+    now = M.now_ms(); pers = personalization(u)
+    since = max(now - int(cfg["activityDays"]) * 86_400_000, int(pers.get("resetAt") or 0))  # "Reset recommendation history" starts afresh
     inter_authors = dict(db.execute(select(M.Post.author_id, func.count()).join(M.PostReaction, M.PostReaction.post_id == M.Post.id)
                                     .where(M.PostReaction.user_id == u.id, M.PostReaction.at >= since).group_by(M.Post.author_id)).all())
     for a, n in db.execute(select(M.Post.author_id, func.count()).join(M.Comment, M.Comment.post_id == M.Post.id)
                            .where(M.Comment.by == u.id, M.Comment.at >= since).group_by(M.Post.author_id)).all():
         inter_authors[a] = inter_authors.get(a, 0) + 2 * n
     liked_interests = dict(db.execute(select(M.Post.interest, func.count()).join(M.PostReaction, M.PostReaction.post_id == M.Post.id)
-                                      .where(M.PostReaction.user_id == u.id).group_by(M.Post.interest)).all())
+                                      .where(M.PostReaction.user_id == u.id, M.PostReaction.at >= since).group_by(M.Post.interest)).all())
+    # Blinks watched count as interactions with their author (story interactions, spec §4)
+    for a, n in db.execute(select(M.Spark.author_id, func.count()).join(M.SparkView, M.SparkView.spark_id == M.Spark.id)
+                           .where(M.SparkView.viewer_id == u.id, M.SparkView.at >= since).group_by(M.Spark.author_id)).all():
+        inter_authors[a] = inter_authors.get(a, 0) + 0.5 * n
+    from .models_signals import PostView
+    seen_since = max(now - int(cfg["seenDays"]) * 86_400_000, since)
+    seen = set(db.scalars(select(PostView.post_id).where(PostView.viewer_id == u.id, PostView.last_at >= seen_since))) if cfg["seenDays"] else set()
+    # skips: opened but left within 2 s, more than once for that author → that author sinks (one accidental skip doesn't)
+    skips = dict(db.execute(select(M.Post.author_id, func.count()).join(PostView, PostView.post_id == M.Post.id)
+                            .where(PostView.viewer_id == u.id, PostView.last_at >= since, PostView.watch_ms < 2000, PostView.completed == False)  # noqa: E712
+                            .group_by(M.Post.author_id)).all())
+    n_views = db.scalar(select(func.count()).select_from(PostView).where(PostView.viewer_id == u.id, PostView.last_at >= since)) or 0
+    # searches (Glow history, last 7 days, within the window) — a term must be searched twice to count, so one search
+    # never becomes an interest (spec §4: "a single search ≠ permanent interest")
+    from .routes_search2 import SearchHistory
+    terms = {q for q in db.scalars(select(SearchHistory.q).where(SearchHistory.user_id == u.id, SearchHistory.module == "glow",
+                                                                  SearchHistory.at >= max(since, now - 7 * 86_400_000)))}
     chosen = {str(x).lower() for x in ((u.social or {}).get("interests") or [])}
     ni = {k: set() for k in NI_KINDS.values()}
     for kind, target in db.execute(select(M.Edge.kind, M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind.in_(list(NI_KINDS.values())))).all():
         ni[kind].add(target.lower() if kind == "ni_topic" else target)
     dial = (u.social or {}).get("feedDial") or {}
-    return {"follows": follows, "friends": friends, "interactions": inter_authors, "likedInterests": liked_interests, "chosen": chosen, "ni": ni,
+    if not pers["activity"]:  # activity-based personalization off: only explicit choices count
+        inter_authors, liked_interests, seen, skips, terms, n_views = {}, {}, set(), {}, set(), 0
+    from .content_prefs import active
+    prefs = active(db, u, "glow")
+    chosen |= prefs["interested"].get("topic", set())                       # "Interested" in a topic counts like a chosen interest
+    for a in prefs["interested"].get("author", set()): inter_authors[a] = inter_authors.get(a, 0) + 6
+    return {"follows": follows, "friends": friends, "interactions": inter_authors, "likedInterests": liked_interests, "chosen": chosen, "ni": ni, "prefs": prefs,
+            "seen": seen, "skips": {a: n for a, n in skips.items() if n >= 2}, "searchTerms": terms, "views": n_views,
+            "coldStart": n_views < int(cfg["coldStartViews"]),
             "friendsDial": float(dial.get("friends", 0.5)), "hypeDial": float(dial.get("hype", 0.5))}
 
 def engagement_counts(db: Session, ids: list[str]) -> dict[str, dict]:
@@ -113,14 +157,36 @@ def features(p: M.Post, ctx: dict, eng: dict, comp: dict, now: int, cfg: dict) -
     quality = e.get("reactions", 0) + 3 * e.get("comments", 0) + 4 * e.get("saves", 0) + 4 * (p.shares or 0)
     eng_score = min(1.0, math.log1p(quality) / math.log1p(max(10, (p.views or 0) / 4 + 10)))
     cat = 1.0 if (p.interest or "").lower() in ctx["chosen"] else min(1.0, ctx["likedInterests"].get(p.interest, 0) / 5)
+    terms = ctx.get("searchTerms") or set()
+    words = {(p.interest or "").lower(), *[str(t).lower().lstrip("#") for t in (p.tags or [])]} - {""}
+    search = 1.0 if terms and (words & terms or any(t in (p.text or "").lower() for t in terms if len(t) >= 4)) else 0.0
+    skip = min(1.0, ctx.get("skips", {}).get(p.author_id, 0) / 4)
     return {"recency": 0.5 ** (age_h / cfg["halfLifeHours"]), "relationship": rel, "interaction": min(1.0, ctx["interactions"].get(p.author_id, 0) / 6),
-            "engagement": eng_score, "completion": comp.get(p.id, 0.0), "category": cat}
+            "engagement": eng_score, "completion": comp.get(p.id, 0.0), "category": cat, "search": search, "skip": skip,
+            "seen": p.id in ctx.get("seen", set())}
 
 def score(f: dict, cfg: dict, ctx: dict) -> float:
     w = dict(cfg["weights"])
     w["relationship"] *= 2 * ctx["friendsDial"]          # Feed Dial: 0 = pure discovery, 1 = mostly people you know
     w["engagement"] *= 0.5 + ctx["hypeDial"]             # Feed Dial: calm ↔ hype
-    return sum(w[k] * f[k] for k in w)
+    if ctx.get("coldStart"):                             # new person (day 1): chosen interests + quality + freshness lead
+        w["category"] *= 2; w["interaction"] = 0; w["search"] *= 0.5
+    total = sum(w[k] * f[k] for k in w if k != "skip") - w.get("skip", 0) * f.get("skip", 0)
+    if f.get("seen"): total *= 1 - float(cfg.get("seenPenalty", 0.5))  # already seen recently: sinks, so the feed moves on
+    return total
+
+def with_discovery(ranked: list[M.Post], ctx: dict, cfg: dict) -> list[M.Post]:
+    """Keep a share of each page for people you don't follow (new creators, topics), interleaved by rank (spec §4)."""
+    share = float(cfg.get("discoveryShare", 0)); size = int(cfg["pageSize"])
+    if share <= 0: return ranked
+    known = set(ctx["follows"]) | set(ctx["friends"])
+    disc = [p for p in ranked if p.author_id not in known]; mine = [p for p in ranked if p.author_id in known]
+    out: list[M.Post] = []; every = max(1, round(1 / share))
+    while disc or mine:
+        if (len(out) % size) % every == every - 1 and disc: out.append(disc.pop(0))
+        elif mine: out.append(mine.pop(0))
+        else: out.append(disc.pop(0))
+    return out
 
 def diversify(ranked: list[M.Post], cfg: dict) -> list[M.Post]:
     """Greedy re-rank: at most N posts per author per page, no run longer than K of one category."""

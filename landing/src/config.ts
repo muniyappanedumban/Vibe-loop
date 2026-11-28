@@ -11,7 +11,10 @@ export const config = {
   announcementHref: (env.VITE_ANNOUNCEMENT_HREF ?? '').trim(),
   analyticsEndpoint: clean(env.VITE_ANALYTICS_ENDPOINT),
   supportEmail: (env.VITE_SUPPORT_EMAIL ?? '').trim(),
+  /** The signed-in web app (Expo web build), e.g. https://admin.vibeloop.dendoadd.in/app — empty hides the web links. */
+  webAppUrl: clean(env.VITE_WEB_APP_URL),
 };
 
 export const isAuthConnected = () => Boolean(config.apiBaseUrl);
 export const isContactConnected = () => Boolean(config.contactEndpoint);
+export const webAppLink = (space: 'hush' | 'glow') => (config.webAppUrl ? `${config.webAppUrl}/?space=${space}` : '');
