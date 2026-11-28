@@ -36,3 +36,6 @@ Object.assign(ADDON_SCREENS, { GroupInfo });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+// Brand Drops (SOC-122, API vibeloop3 task/brand-drops)
+import { BrandPage } from '../BrandDrops';
+Object.assign(ADDON_SCREENS, { BrandPage });
