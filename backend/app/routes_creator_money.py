@@ -42,26 +42,30 @@ def paused(db: Session, cid: str) -> bool:
     return bool((_get(db, f"pause:{cid}") or {}).get("paused"))
 
 
-def raised(db: Session, cid: str, since: int) -> int:
-    return int(db.scalar(select(func.coalesce(func.sum(M.Order.amount), 0)).where(
-        M.Order.creator_id == cid, M.Order.kind == "tip", M.Order.status.in_(PAID), M.Order.paid_at >= since)) or 0)
+def raised(db: Session, cid: str, since: int, loop_id: str | None = None) -> int:
+    q = select(func.coalesce(func.sum(M.Order.amount), 0)).where(M.Order.creator_id == cid, M.Order.kind == "tip", M.Order.status.in_(PAID), M.Order.paid_at >= since)
+    if loop_id: q = q.where(M.Order.note.startswith(f"loop:{loop_id}"))  # PRD-161: only support given for that experiment
+    return int(db.scalar(q) or 0)
 
 
 # ---------- tip jar (PRD-142) ----------
 class JarIn(BaseModel):
     title: str = Field(min_length=1, max_length=80); goal: int = Field(ge=100, le=100_000_000)  # paise
+    loopId: str | None = Field(default=None, max_length=40)  # PRD-161 micro-funding: the jar funds one experiment (Loop)
 
 
 def _jar_json(db, cid, j):
     if not j: return None
-    got = raised(db, cid, j["openedAt"])
+    got = raised(db, cid, j["openedAt"], j.get("loopId"))
     return {**j, "raised": got, "percent": min(100, got * 100 // j["goal"]), "reached": got >= j["goal"]}
 
 
 @router.put("/me/tip-jar")
 def put_jar(b: JarIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     old = _get(db, f"jar:{u.id}")
-    j = {"title": b.title, "goal": b.goal, "openedAt": (old or {}).get("openedAt") or int(time.time() * 1000)}
+    if b.loopId and not ((lp := db.get(M.Loop, b.loopId)) and lp.owner_id == u.id): raise HTTPException(404, "Loop not found")
+    same = old and old.get("loopId") == b.loopId
+    j = {"title": b.title, "goal": b.goal, "loopId": b.loopId, "openedAt": (old or {}).get("openedAt") if same else int(time.time() * 1000)}
     _put(db, f"jar:{u.id}", j); audit(db, u.id, "tipjar.set", f"goal={b.goal}"); db.commit()
     return _jar_json(db, u.id, j)
 
@@ -214,3 +218,124 @@ def credit_optin(cid: str, b: CreditIn, u: M.User = Depends(current_user), db: S
 @router.get("/creators/{cid}/credits")
 def credits(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _creator(db, cid); return {"names": sorted((_get(db, f"credits:{cid}") or {}).values(), key=str.lower)}
+
+
+# ---------- part 3: exclusive Loop for top supporters (PRD-162) ----------
+class TopIn(BaseModel):
+    top: int = Field(ge=1, le=50)
+
+
+@router.post("/me/loops/{lid}/invite-top-supporters")
+def invite_top(lid: str, b: TopIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Invite (never auto-add) the creator's top paying supporters. Each one joins only by accepting; invites last 7 days."""
+    lp = db.get(M.Loop, lid)
+    if not lp or lp.owner_id != u.id: raise HTTPException(404, "Loop not found")
+    room = max(0, lp.size_limit - len(lp.members or []))
+    if not room: raise HTTPException(409, "This Loop is full")
+    inside = {m["id"] for m in lp.members or []}
+    inv = {k: v for k, v in (_get(db, f"loopinv:{lid}") or {}).items() if v > M.now_ms()}
+    top = [f for f in fans(u, db) if f["userId"] not in inside and f["userId"] not in inv][:min(b.top, room)]
+    until = M.now_ms() + 7 * 86_400_000
+    for f in top:
+        inv[f["userId"]] = until
+        db.add(M.Notice(user_id=f["userId"], kind="system", title=f"{u.name or u.handle} invited you to a supporters-only Loop",
+                        body=lp.title[:120], route="LoopDetail", params={"loop": lp.id, "supporterInvite": True}))
+    _put(db, f"loopinv:{lid}", inv); audit(db, u.id, "loop.invite_top", f"{lp.id} n={len(top)}"); db.commit()
+    return {"invited": len(top), "pending": len(inv), "expiresAt": until}
+
+
+@router.post("/loops/{lid}/accept-supporter-invite")
+def accept_invite(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    lp = db.get(M.Loop, lid, with_for_update=True)
+    inv = _get(db, f"loopinv:{lid}") or {}
+    if not lp or inv.get(u.id, 0) < M.now_ms(): raise HTTPException(404, "No open invite")
+    if u.id not in {m["id"] for m in lp.members or []}:
+        if len(lp.members or []) >= lp.size_limit: raise HTTPException(409, "This Loop is full")
+        lp.members = [*(lp.members or []), {"id": u.id, "name": u.name or u.handle, "hue": 200, "joinedAt": M.now_ms(), "via": "supporter"}]
+    inv.pop(u.id, None); _put(db, f"loopinv:{lid}", inv); db.commit()
+    return {"joined": True, "members": len(lp.members)}
+
+
+# ---------- part 4: private coaching slot booking (PRD-150) ----------
+HOLD_MS = 30 * 60_000  # an unpaid booking holds the slot for 30 minutes
+
+
+class SlotIn(BaseModel):
+    startAt: int = Field(gt=0); minutes: int = Field(ge=15, le=180); price: int = Field(ge=100, le=10_000_000); title: str = Field(default="1:1 session", max_length=60)
+
+
+def _slot_state(db: Session, s: dict) -> str:
+    oid = s.get("orderId")
+    if not oid: return "open"
+    o = db.get(M.Order, oid)
+    if o and o.status == "paid": return "booked"
+    if o and o.status == "created" and s.get("heldAt", 0) + HOLD_MS > M.now_ms(): return "held"
+    return "open"
+
+
+@router.post("/me/coaching/slots")
+def add_slot(b: SlotIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if b.startAt < M.now_ms() + 3_600_000: raise HTTPException(400, "Slots must start at least 1 hour from now")
+    slots = _get(db, f"slots:{u.id}") or []
+    if len(slots) >= 100: raise HTTPException(400, "Up to 100 slots")
+    end = b.startAt + b.minutes * 60_000
+    if any(s["startAt"] < end and b.startAt < s["startAt"] + s["minutes"] * 60_000 for s in slots): raise HTTPException(409, "Overlaps another slot")
+    s = {"id": M.nid("slot"), **b.model_dump()}; _put(db, f"slots:{u.id}", [*slots, s]); db.commit()
+    return s
+
+
+@router.get("/creators/{cid}/coaching")
+def list_slots(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _creator(db, cid); now = M.now_ms(); out = []
+    for s in _get(db, f"slots:{cid}") or []:
+        if s["startAt"] < now: continue
+        st = _slot_state(db, s)
+        row = {k: s[k] for k in ("id", "startAt", "minutes", "price", "title")} | {"state": st}
+        if u.id == cid and st == "booked": row["bookedBy"] = db.get(M.Order, s["orderId"]).user_id
+        if st == "open" or u.id == cid or (s.get("by") == u.id): out.append(row)
+    return out
+
+
+class BookIn(BaseModel):
+    provider: str = Field(default="razorpay", pattern="^(razorpay|cashfree)$")
+
+
+@router.post("/creators/{cid}/coaching/{sid}/book")
+def book(cid: str, sid: str, b: BookIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_money import create_order, gate
+    gate(db, u, "tips"); c = _creator(db, cid)
+    if c.id == u.id: raise HTTPException(400, "You can't book yourself")
+    if paused(db, cid): raise HTTPException(409, "This creator has paused paid features")
+    r = db.get(M.KV, (NS, f"slots:{cid}"), with_for_update=True)
+    slots = list(r.value) if r else []
+    s = next((x for x in slots if x["id"] == sid), None)
+    if not s or s["startAt"] < M.now_ms(): raise HTTPException(404, "Slot not found")
+    if _slot_state(db, s) != "open": raise HTTPException(409, "This slot is taken")
+    res = create_order(db, u, kind="coaching", ref_id=sid, creator_id=cid, amount=s["price"], currency="INR", provider=b.provider,
+                       description=f"{s['title']} with {c.handle}", note=s["title"])
+    r = db.get(M.KV, (NS, f"slots:{cid}"), with_for_update=True, populate_existing=True)  # create_order committed: re-check under lock
+    slots = [dict(x) for x in r.value]; s = next(x for x in slots if x["id"] == sid)
+    if _slot_state(db, s) != "open":
+        db.get(M.Order, res["orderId"]).status = "cancelled"; db.commit(); raise HTTPException(409, "This slot was just taken")
+    s.update(orderId=res["orderId"], heldAt=M.now_ms(), by=u.id); r.value = slots; db.commit()
+    return res
+
+
+
+# ---------- part 5: direct fan support inside a Loop (PRD-136) ----------
+class LoopTipIn(BaseModel):
+    amount: int = Field(ge=100, le=10_000_000); note: str = Field(default="", max_length=120)
+    provider: str = Field(default="razorpay", pattern="^(razorpay|cashfree)$")
+
+
+@router.post("/loops/{lid}/support")
+def loop_support(lid: str, b: LoopTipIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """A Loop member supports the creator right from the draft they are testing. A normal tip order, tagged with the Loop."""
+    from .routes_money import create_order, gate
+    gate(db, u, "tips")
+    lp = db.get(M.Loop, lid)
+    if not lp or u.id not in {m["id"] for m in lp.members or []}: raise HTTPException(404, "Loop not found")
+    if paused(db, lp.owner_id): raise HTTPException(409, "This creator has paused tips")
+    c = _creator(db, lp.owner_id)
+    return create_order(db, u, kind="tip", ref_id=c.id, creator_id=c.id, amount=b.amount, currency="INR", provider=b.provider,
+                        description=f"Support for {c.handle} · {lp.title[:60]}", note=f"loop:{lid} {b.note.strip()}"[:200])
