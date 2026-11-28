@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useFlickMuted, ensurePlaybackMode } from '../lib/sound';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { LensOverlay } from './Lens';
+import { Fx, useMotion } from '../lib/motion';
 import { useStream, useQuality } from '../lib/stream';
 
 export type Caption = { text: string; align: 'left' | 'center' | 'right'; at: number; style: 'pop' | 'clean' | 'neon' };
@@ -60,16 +61,17 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
   }, [player, e.trimStart, e.trimEnd]);
   useEffect(() => { player.playbackRate = e.speed || 1; }, [e.speed]);
   const cap = [...e.captions].filter(c => c.at <= t).sort((a, b) => b.at - a.at)[0];
+  const moMute = useMotion('glow.mute_toggle'); const moCap = useMotion('glow.captions');
   return (
     <View style={{ width: '100%', height: h, backgroundColor: '#000', overflow: 'hidden' }}>
       <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />
       <LensOverlay lens={lens} city={city} />
-      {cap ? <CaptionView c={cap} /> : null}
+      {cap ? <Fx on={moCap} kind="pop" trigger={cap.at} style={StyleSheet.absoluteFill} pointerEvents="none"><CaptionView c={cap} /></Fx> : null}
       {sound && stream.renditions.length ? <Pressable onPress={() => { const opts = ['auto', ...stream.renditions]; setQuality(opts[(opts.indexOf(quality) + 1) % opts.length]); }} hitSlop={12} accessibilityRole="button"
         accessibilityLabel={`Video quality: ${quality === 'auto' ? 'automatic' : quality}. Tap to change`} style={[s.snd, { top: 108, width: undefined, paddingHorizontal: 10 }]}>
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{quality === 'auto' ? 'Auto' : quality}</Text></Pressable> : null}
       {sound ? <Pressable onPress={() => setPrefMuted(!muted)} hitSlop={12} accessibilityRole="button" accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'} accessibilityState={{ checked: !muted }} style={s.snd}>
-        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />{muted ? <Path d="m16 9.5 5 5m0-5-5 5" /> : <Path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}</Svg></Pressable> : null}
+        <Fx on={moMute} kind="pop" trigger={muted}><Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />{muted ? <Path d="m16 9.5 5 5m0-5-5 5" /> : <Path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}</Svg></Fx></Pressable> : null}
     </View>
   );
 }

@@ -366,8 +366,8 @@ export function Motion({ navigation }: any) {
           <Pressable onPress={() => { st.react(p.id, 'heart'); setBurst(p.id); setTimeout(() => setBurst(null), 700); }} style={{ width, height }}>
             {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={p.lens} h={height} sound active={activeId === p.id && focused} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
             <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFill} />
-            {burst === p.id ? <Fx on={moLikeF} kind="rise" trigger={burst} style={s.burst}><BurstHeart style={null} size={120} /></Fx> : null}
-            {sent === p.id ? <Fx on={moShareSent} kind="slide" trigger={sent} style={{ position: 'absolute', right: 80, bottom: 260 }}><Icon name="send" size={34} color="#fff" /></Fx> : null}
+            {burst === p.id ? <Fx on={moLikeF} kind="rise" trigger={burst} style={s.burst} pointerEvents="none"><BurstHeart style={null} size={120} /></Fx> : null}
+            {sent === p.id ? <Fx on={moShareSent} kind="slide" trigger={sent} pointerEvents="none" style={{ position: 'absolute', right: 80, bottom: 260 }}><Icon name="send" size={34} color="#fff" /></Fx> : null}
             <View pointerEvents="box-none" style={[s.reelTop, { top: ins.top + 10 }]}><Text style={s.reelTitle}>{tr('nav.Motion', 'Flicks')}</Text><View style={{ flex: 1 }} />
               {([['foryou', 'For you'], ['trending', 'Trending'], ['circle', 'Following'], ['fresh', 'Fresh']] as const).map(([k, l]) => <Pressable key={k} onPress={() => setFmode(k)} accessibilityRole="tab" accessibilityState={{ selected: fmode === k }} hitSlop={6} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
                 <Text style={{ color: fmode === k ? '#fff' : 'rgba(255,255,255,0.6)', fontWeight: fmode === k ? '800' : '600', fontSize: 13 }}>{l}</Text></Pressable>)}</View>

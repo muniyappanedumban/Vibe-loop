@@ -139,7 +139,7 @@ export function useMotionArt(key: string): { url: string; alt: string } | null {
 // One small effect wrapper for one-shot / looping place motions. The caller passes `on` from a LITERAL
 // useMotion('<key>') so the key checker sees every key. `trigger` replays one-shot effects when it changes.
 export type FxKind = 'pop' | 'rise' | 'drop' | 'wobble' | 'sway' | 'nudge' | 'spin' | 'float' | 'stamp' | 'slide' | 'shimmer' | 'fan';
-export function Fx({ on, kind, trigger, loop, children, style }: { on: boolean; kind: FxKind; trigger?: unknown; loop?: boolean; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Fx({ on, kind, trigger, loop, children, style, pointerEvents }: { on: boolean; kind: FxKind; trigger?: unknown; loop?: boolean; children: React.ReactNode; style?: StyleProp<ViewStyle>; pointerEvents?: 'auto' | 'none' | 'box-none' | 'box-only' }) {
   const v = useRef(new Animated.Value(on ? 0 : 1)).current;
   const looping = loop ?? (kind === 'sway' || kind === 'float' || kind === 'nudge');
   useEffect(() => {
@@ -150,7 +150,7 @@ export function Fx({ on, kind, trigger, loop, children, style }: { on: boolean; 
     if (looping) { const l = Animated.loop(Animated.sequence([run, Animated.timing(v, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.sin), useNativeDriver: ND })])); l.start(); return () => l.stop(); }
     run.start();
   }, [on, trigger]);
-  if (!on) return <View style={style}>{children}</View>;
+  if (!on) return <View style={style} pointerEvents={pointerEvents}>{children}</View>;
   const t: any[] = []; let opacity: any = 1;
   switch (kind) {
     case 'pop': t.push({ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }); break;
@@ -166,7 +166,7 @@ export function Fx({ on, kind, trigger, loop, children, style }: { on: boolean; 
     case 'fan': t.push({ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }); opacity = v; break;
     case 'shimmer': opacity = v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.45, 1] }); break;
   }
-  return <Animated.View style={[style, { opacity, transform: t }]}>{children}</Animated.View>;
+  return <Animated.View pointerEvents={pointerEvents} style={[style, { opacity, transform: t }]}>{children}</Animated.View>;
 }
 
 export function artUri(url: string): string {
