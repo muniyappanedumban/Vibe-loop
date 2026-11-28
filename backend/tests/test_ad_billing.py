@@ -22,7 +22,7 @@ def in_prev():
     s, _, _ = month_range(PREV); return s + 3 * DAY
 
 def setup(c, admin):
-    c.put("/admin/money/settings", json={"money": True, "ads": True}, headers=admin)
+    c.put("/admin/money/settings", json={"money": True, "ads": True, "reason": "test setup"}, headers=admin)
     c.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "w"}}, headers=admin)
     c.put("/admin/ads/policy", json={"maxPerUserDay": 50, "maxPerSession": 20}, headers=admin)
 
