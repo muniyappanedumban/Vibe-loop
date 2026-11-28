@@ -12,6 +12,7 @@ import { Screen, Header, Card, Btn, Chip, Field, Tag, Row, Toggle, LoadError, Lo
 import { SkeletonCard } from '../../lib/motion';
 import { call } from '../../lib/api';
 import { uploadMedia } from '../../lib/uploads';
+import { CompanyUpdates } from '../BusinessBuzz';
 
 const inr = (paise: number) => paise ? `₹${(paise / 100).toLocaleString('en-IN')}` : 'Free';
 const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -47,6 +48,7 @@ export function ProHome({ navigation }: any) {
       {h.hiring.employer.canPost ? <Row icon="user" title="Hiring" sub={s(h.hiring.employer.jobs, 'job')} onPress={() => navigation.navigate('EmployerJobs')} /> : null}
       <Row icon="user" title="My services" sub={`${h.services.active} active`} onPress={() => navigation.navigate('ProServices')} />
       <Row icon="user" title="Business account" sub={h.organisation.orgId ? (h.organisation.verified ? 'Verified organisation' : 'Organisation workspace') : 'Register your business'} onPress={() => navigation.navigate(h.organisation.orgId ? 'OrgEnquiries' : 'BusinessRegister')} />
+      {h.organisation.verified ? <Row icon="user" title="Local updates" sub="Post news, offers and events" onPress={() => navigation.navigate('OrgUpdates')} /> : null}
     </> : <Text style={T.small}>Jobs, professional profiles and business tools are for adults (18+).</Text>}
   </Screen>;
 }
@@ -219,6 +221,7 @@ export function CompanyPage({ route, navigation }: any) {
     {c.legalName ? <Text style={T.small}>{c.legalName}</Text> : null}
     <View style={{ flexDirection: 'row', gap: 6, marginVertical: 6 }}>{Object.entries(c.registrations).filter(([, v]) => v).map(([k]) => <Tag key={k} label={`${k.toUpperCase()} verified`} />)}</View>
     <Btn title="Send an enquiry" onPress={() => navigation.navigate('CompanyEnquiry', { id, name: c.name })} style={{ marginVertical: 8 }} />
+    <CompanyUpdates companyId={id} />
     <Text style={[T.h3, { marginTop: 8 }]}>Open jobs</Text>
     {!c.openJobs.length ? <Text style={T.small}>No open jobs right now.</Text> : c.openJobs.map((j: any) => <Row key={j.id} title={j.title} sub={j.location || j.workMode} onPress={() => navigation.navigate('JobDetail', { id: j.id })} />)}
   </Screen>;
