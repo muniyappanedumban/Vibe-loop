@@ -1,5 +1,6 @@
 // V7 profile header shared by your own profile and other people's: cover (profile video › cover photo › Glow gradient),
 // avatar, name + handle, a StatStrip (Drops · Followers · Following) and, on other people, mutuals.
+import { RipplePress, Shine } from '../lib/motionKit';
 import React from 'react';
 import { View, Text, Image, Pressable, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -19,7 +20,7 @@ function CoverVideo({ uri }: { uri: string }) {
 export type HeroUser = { name: string; handle: string; hue?: number; avatar?: string | null; cover?: string | null; profileVideo?: string | null; pronouns?: string; badge?: boolean;
   posts?: number; followers?: number; following?: number; mutuals?: { count: number; sample: { id: string; name: string; hue?: number; avatar?: string | null }[] }; mutualFriends?: number };
 
-export function ProfileHero({ user, top, tag, onStat, onMutuals }: { user: HeroUser; top?: React.ReactNode; tag?: string; onStat?: (k: 'posts' | 'followers' | 'following') => void; onMutuals?: () => void }) {
+export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar }: { user: HeroUser; top?: React.ReactNode; tag?: string; onStat?: (k: 'posts' | 'followers' | 'following') => void; onMutuals?: () => void; onAvatar?: () => void }) {
   const video = abs(user.profileVideo); const cover = abs(user.cover);
   const m = user.mutuals; const names = m?.sample.map(x => x.name.split(' ')[0]) ?? [];
   const mutualLine = m && m.count ? `Followed by ${names.slice(0, 2).join(', ')}${m.count > 2 ? ` and ${m.count - Math.min(2, names.length)} other${m.count - Math.min(2, names.length) === 1 ? '' : 's'}` : ''} you follow` : null;
@@ -32,9 +33,9 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals }: { user: HeroU
         <View style={st.topRow}>{top}</View>
       </View>
       <View style={{ paddingHorizontal: 20, marginTop: -48 }}>
-        <View style={st.avatarWrap}><Avatar name={user.name} hue={user.hue ?? 260} size={96} ring uri={abs(user.avatar) ?? undefined} /></View>
+        <RipplePress motionKey="glow.avatar_tap" size={104} onPress={onAvatar} style={[st.avatarWrap, { alignItems: 'center', justifyContent: 'center' }]}><Avatar name={user.name} hue={user.hue ?? 260} size={96} ring uri={abs(user.avatar) ?? undefined} /></RipplePress>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
-          <Text style={T.h1} accessibilityRole="header">{user.name}</Text>{tag ? <Tag label={tag} /> : null}
+          <Text style={T.h1} accessibilityRole="header">{user.name}</Text>{user.badge ? <Shine motionKey="glow.verified_badge"><Text style={{ color: C.violet, fontWeight: '900' }} accessibilityLabel="Verified">✓</Text></Shine> : null}{tag ? <Tag label={tag} /> : null}
         </View>
         <Text style={T.small}>{user.handle}{user.pronouns ? ` · ${user.pronouns}` : ''}</Text>
         {mutualLine || user.mutualFriends ? (
@@ -43,7 +44,7 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals }: { user: HeroU
             <Text style={[T.small, { flex: 1 }]} numberOfLines={2}>{[mutualLine, user.mutualFriends ? `${user.mutualFriends} mutual friend${user.mutualFriends === 1 ? '' : 's'} in Hush` : null].filter(Boolean).join(' · ')}</Text>
           </Pressable>) : null}
         <View style={{ marginTop: S.md }}>
-          <StatStrip items={[{ label: 'Drops', value: fmt(user.posts ?? 0) }, { label: 'Followers', value: fmt(user.followers ?? 0) }, { label: 'Following', value: fmt(user.following ?? 0) }]} />
+          <StatStrip motionKey="glow.stats" items={[{ label: 'Drops', value: fmt(user.posts ?? 0) }, { label: 'Followers', value: fmt(user.followers ?? 0) }, { label: 'Following', value: fmt(user.following ?? 0) }]} />
           {onStat ? <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
             <View style={{ flex: 1 }} />
             <Pressable style={{ flex: 1 }} onPress={() => onStat('followers')} accessibilityRole="button" accessibilityLabel={`${user.followers ?? 0} followers — see who`} />

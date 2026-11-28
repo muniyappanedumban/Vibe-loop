@@ -1,5 +1,6 @@
 // Content hub (admin-managed CMS): Help Hub, House Rules, Privacy Promise, Data Receipt, Our Story, SOS Lane, Hit Us Up,
 // Glow/Hush Guide, Get the Apps, The Loopdown / Hush Notes (blog), Fresh Wire (news). Plus Speak Up, Vouches, Real Talk.
+import { Pop, Rise } from '../lib/motionKit';
 import React, { useEffect, useState } from 'react';
 import { GrievanceOfficerCard } from './Dpdp';
 import { MadeBy } from '../components/MadeBy';
@@ -174,7 +175,7 @@ export function CreatorProfile({ navigation, route }: any) {
       {shown.bio ? <Text style={{ lineHeight: 20, marginTop: S.md }}>{shown.bio}</Text> : null}
       {v.count ? <Text style={[T.small, { marginTop: 4 }]}>Vouched {Number(v.avg).toFixed(1)}★ by {v.count}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
-        <Btn small title={fl} kind={following ? 'ghost' : 'prism'} style={{ flex: 1 }} onPress={() => so.follow(id)} />
+        <Pop motionKey="glow.follow_button" trigger={fl} style={{ flex: 1 }}><Btn small title={following ? `✓ ${fl}` : fl} kind={following ? 'ghost' : 'prism'} onPress={() => so.follow(id)} /></Pop>
         {online() ? <Btn small kind="ink" title="Message" icon="chat" style={{ flex: 1 }} onPress={() => chat.newConv([id]).then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(e => show(e.message, 'err'))} /> : null}
       </View>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
@@ -193,7 +194,7 @@ export function CreatorProfile({ navigation, route }: any) {
       </ScrollView> : null}
       <Section title={`Drops · ${srv?.user?.posts ?? posts.length}`}>
         {srv?.locked ? <Text style={T.small}>This profile is private — follow to see their Drops.</Text> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{posts.map(p => <Pressable key={p.id} style={{ width: '32%' }} onPress={() => navigation.navigate('Comments', { id: p.id })}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable>)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{posts.map((p, gi) => <Rise motionKey="glow.grid_load" index={gi} key={p.id} style={{ width: '32%' }}><Pressable style={{ width: '100%' }} onPress={() => navigation.navigate('Comments', { id: p.id })}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable></Rise>)}</View>
       </Section>
       {f.vouches !== false ? <Section title={`Vouches · ${v.count}`}>
         {v.items.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '700' }}>{'★'.repeat(x.rating)}{'☆'.repeat(5 - x.rating)} · {x.by?.handle ?? ''}</Text><Text style={{ marginTop: 4 }}>{x.text}</Text><Text style={[T.small, { marginTop: 4 }]}>{x.context === 'collab' ? 'Collab' : 'Creator'} · {ago(x.at)}</Text></Card>)}

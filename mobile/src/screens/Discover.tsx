@@ -1,5 +1,6 @@
 import { useLiveSync } from '../lib/sync';
 // Drift — discovery grid (Explore): search, trending tags, a 3-column grid of Drops & Flicks, Hoods to join.
+import { Pop, Rise, Shine } from '../lib/motionKit';
 import React, { useEffect, useMemo, useState } from 'react';
 import { call, online } from '../lib/api';
 import { stateName } from '../lib/india';
@@ -32,18 +33,18 @@ export function Explore({ navigation }: any) {
       <Pressable onPress={() => navigation.navigate('Search')} style={s.search} accessibilityRole="search"><Icon name="search" size={18} color={C.inkSoft} /><Text style={{ color: C.inkSoft, fontWeight: '600' }}>Seek people, Drops, #tags, Hoods…</Text></Pressable>
       {hot.length ? <Text style={[T.tiny, { marginBottom: 6 }]}>{reg?.state ? `TRENDING IN ${(stateName(reg.state) ?? reg.state).toUpperCase()}` : 'TRENDING NEAR YOU'}</Text> : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: S.md }}>
-        <Chip label="All" active={!tag} onPress={() => setTag(null)} />{chips.map(t => <Chip key={t} label={hot.includes(t) ? `🔥 ${t.slice(1)}` : t} icon={hot.includes(t) ? undefined : 'hash'} active={tag === t} onPress={() => setTag(t)} />)}
+        <Chip label="All" active={!tag} onPress={() => setTag(null)} />{chips.map(t => <Pop motionKey="glow.interest_chips" trigger={tag === t} key={t}>{(() => { const ch = <Chip label={hot.includes(t) ? `🔥 ${t.slice(1)}` : t} icon={hot.includes(t) ? undefined : 'hash'} active={tag === t} onPress={() => setTag(t)} />; return hot.includes(t) ? <Shine motionKey="glow.trending_tag" loops={2}>{ch}</Shine> : ch; })()}</Pop>)}
       </ScrollView>
       <OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="explore" />
       <SponsoredCard place="explore" />
       <View style={s.grid}>
         {grid.map((p, i) => (
-          <Pressable key={p.id} onPress={() => navigation.navigate('Comments', { id: p.id })} style={[s.cell, i % 7 === 0 && s.big]} accessibilityLabel={p.text}>
+          <Rise motionKey="glow.explore_grid" index={i} key={p.id} style={[s.cell, i % 7 === 0 && s.big]}><Pressable onPress={() => navigation.navigate('Comments', { id: p.id })} accessibilityLabel={p.text}>
             <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={i % 7 === 0 ? 250 : 124} radius={4}>
               {(p as any).mediaKind === 'video' || p.kind === 'motion' ? <View style={s.badge}><Icon name="play" size={12} color="#fff" /></View> : null}
             </Media>
-          </Pressable>))}
+          </Pressable></Rise>))}
       </View>
       {!grid.length ? <Text style={T.small}>{tag ? 'Nothing for this tag yet.' : 'Nothing to drift through yet. Check back soon.'}</Text> : null}
     </Screen>

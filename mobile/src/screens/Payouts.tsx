@@ -1,4 +1,5 @@
 // Creator-studio money screens (Go-Live Gate, Bag Check, Cashout) — restored; shown only when admin keeps their screens ON.
+import { FlipIn } from '../lib/motionKit';
 import React, { useEffect, useState } from 'react';
 import { KycStatusCard } from './PayoutDetails';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
@@ -97,7 +98,7 @@ export function Earnings({ navigation }: any) {
       <KycStatusCard navigation={navigation} />
       <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.bal}>
         <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '700' }}>Available balance</Text>
-        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 40, letterSpacing: -1.5 }}>{money(balanceOf(st))}</Text>
+        <FlipIn motionKey="glow.earnings"><Text style={{ color: '#fff', fontWeight: '700', fontSize: 40, letterSpacing: -1.5 }}>{money(balanceOf(st))}</Text></FlipIn>
         <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '600', marginTop: 4 }}>Gross {money(gross)} · platform fee {money(fees)} ({Math.round(PLATFORM_FEE * 100)}%)</Text>
         <Svg width="100%" height={70} viewBox="0 0 280 70" style={{ marginTop: 12 }}>
           {days.map((d, i) => <Rect key={i} x={i * 40 + 6} y={66 - (d / mx) * 60} width={26} height={Math.max(4, (d / mx) * 60)} rx={8} fill={i === 6 ? '#2FB67C' : 'rgba(255,255,255,0.35)'} />)}

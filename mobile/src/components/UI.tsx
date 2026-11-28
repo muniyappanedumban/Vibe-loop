@@ -1,4 +1,5 @@
 import React from 'react';
+import { CountText } from '../lib/motionKit';
 import { PressScale, CountUp } from '../lib/motion';
 import { isRtl } from '../lib/rtl';
 import { View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Platform, Image, KeyboardAvoidingView, ActivityIndicator } from 'react-native';
@@ -234,14 +235,16 @@ export function Segmented<K extends string>({ options, value, onChange, style }:
   );
 }
 /** v6 stat strip: one white card, values split by hairlines (Today's earnings · Trips · …). `money` values render green. */
-export function StatStrip({ items, style }: { items: { label: string; value: string; money?: boolean }[]; style?: ViewStyle }) {
+export function StatStrip({ items, style, motionKey }: { items: { label: string; value: string; money?: boolean }[]; style?: ViewStyle; motionKey?: string }) {
+  // motionKey (266-place plan): when given, the count-up follows that place's admin switch + Reduce Motion
   return (
     <View style={[seg.strip, shadow, style]}>
       {items.map((it, i) => (
         <View key={it.label} style={[seg.stat, i > 0 && seg.statDiv]} accessible accessibilityLabel={`${it.label}: ${it.value}`}>
           <Text style={seg.statL} numberOfLines={1}>{lexText(it.label)}</Text>
           {(() => { const mm = /^([₹+]?)([\d,]+)$/.exec(it.value); return mm
-            ? <CountUp value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />
+            ? (motionKey ? <CountText motionKey={motionKey} value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />
+              : <CountUp value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />)
             : <Text style={[seg.statV, it.money && { color: C.money }]} numberOfLines={1} adjustsFontSizeToFit>{it.value}</Text>; })()}
         </View>))}
     </View>
