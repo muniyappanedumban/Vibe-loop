@@ -58,7 +58,12 @@ def test_validation_perms_audit_and_rollback(client, admin, riya):
     assert log.status_code != 200 or "site.settings" in log.text
 
 
-def test_v2_discovery_pages_start_off_then_admin_turns_on(client, admin, riya):
+def test_v2_discovery_pages_start_off_then_admin_turns_on(client, admin, riya, monkeypatch):
+    from app import config_resolver as R
+    real = R.resolve
+    def with_mood(db, u, **kw):
+        r = real(db, u, **kw); return {**r, "features": {**r.get("features", {}), "moodDiscovery": mood_on[0]}}
+    mood_on = [True]; monkeypatch.setattr(R, "resolve", with_mood)
     client.put("/me/seo", headers=riya, json={"indexProfile": True})
     client.post("/posts", headers=riya, json={"kind": "thought", "text": "public chai explore"})
     for path in ("/_site/explore", "/_site/local", "/_site/creators"):
@@ -69,5 +74,35 @@ def test_v2_discovery_pages_start_off_then_admin_turns_on(client, admin, riya):
     assert "public chai explore" in h and "Choose a mood" in h and "/explore" in client.get("/_site/").text
     assert client.get("/_site/local").status_code == 200
     assert "/@riya.makes" in client.get("/_site/creators").text
-    put(client, admin, sections={"mood": False})
+    mood_on[0] = False                                                              # feature key is the master (#351)
     assert "Choose a mood" not in client.get("/_site/explore").text
+    mood_on[0] = True; put(client, admin, sections={"mood": False})                 # Website section is the web surface
+    assert "Choose a mood" not in client.get("/_site/explore").text
+
+
+def test_profile_and_search_redesign(client, admin, riya):
+    client.put("/me/seo", headers=riya, json={"indexProfile": True})
+    client.post("/posts", headers=riya, json={"kind": "thought", "text": "masala chai notes"})
+    h = client.get("/_site/@riya.makes").text
+    assert "Link to this profile" in h and "Report profile" in h and "All Drops" in h and "masala chai notes" in h and " ✓" not in h
+    assert "masala chai notes" not in client.get("/_site/@riya.makes?tab=videos").text
+    s = client.get("/_site/search?q=chai&tab=drops&sort=latest").text
+    assert "masala chai notes" in s and "<h2>Creators</h2>" not in s and 'value="chai"' in s
+    assert client.get("/_site/search?q=chai&tab=bogus").status_code == 422
+    assert "at least 2 letters" in client.get("/_site/search").text
+    put(client, admin, show={"share": False, "report": False})
+    h = client.get("/_site/@riya.makes").text
+    assert "Link to this profile" not in h and "Report profile" not in h
+
+
+def test_discovery_shelves_only_show_opted_in_creators(client, admin, riya):
+    from app.db import SessionLocal
+    from app import models as M
+    db = SessionLocal(); x = db.get(M.User, "usr_riya"); x.city = "Hosur"; db.commit(); db.close()
+    client.post("/posts", headers=riya, json={"kind": "thought", "text": "quiet local drop"})
+    put(client, admin, sections={"explore": True, "local": True})
+    assert "quiet local drop" not in client.get("/_site/local").text           # not opted in → not on any shelf
+    assert "Hosur" not in client.get("/_site/local").text
+    assert "quiet local drop" not in client.get("/_site/explore").text
+    client.put("/me/seo", headers=riya, json={"indexProfile": True})
+    assert "quiet local drop" in client.get("/_site/local").text and "quiet local drop" in client.get("/_site/explore").text

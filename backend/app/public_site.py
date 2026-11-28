@@ -54,7 +54,16 @@ class GateRoute(APIRoute):
         async def handler(req: Request):
             from .db import SessionLocal
             db = SessionLocal()
-            try: s = SS.settings(db)
+            try:
+                s = SS.settings(db)
+                # One switch (vibeloop1 #351): the product feature key is the master, the Website section is only the web
+                # surface. glow.discovery.mood → features.moodDiscovery, glow.local → features.places. Key absent = OFF.
+                try:
+                    from . import config_resolver as R
+                    f = R.resolve(db, None).get("features") or {}
+                except Exception: f = {}
+                s["sections"]["mood"] = s["sections"]["mood"] and bool(f.get("moodDiscovery"))
+                s["sections"]["local"] = s["sections"]["local"] and bool(f.get("places"))
             finally: db.close()
             req.state.site = s
             path = req.url.path[len("/_site"):] or "/"
@@ -122,6 +131,22 @@ def cfg(req: Request) -> dict:
 def _ld(obj) -> str: return f'<script type="application/ld+json">{json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")}</script>'
 
 
+def _share(req: Request, url: str, text: str, label: str) -> str:
+    """No-JS share: WhatsApp, email and a copyable link. Hidden by the admin display switch show.share."""
+    if not site(req)["show"]["share"]: return ""
+    from urllib.parse import quote
+    msg = quote(f"{text} {url}")
+    return (f'<div class="acts"><a class="btn pri" href="https://wa.me/?text={msg}" rel="noopener" target="_blank">Share on WhatsApp</a>'
+            f'<a class="btn" href="mailto:?subject={quote("On VibeLoop")}&amp;body={msg}">Email</a></div>'
+            f'<label class="muted" for="lnk">{E(label)}</label><input id="lnk" class="copy" readonly value="{E(url)}">')
+
+
+def _report(req: Request, what: str) -> str:
+    if not site(req)["show"]["report"]: return ""
+    return (f'<p class="muted small">See something wrong? Report it in the app (⋯ → Report) or <a href="mailto:support@dendo.store?subject='
+            f'{E("Report " + what)}">email support</a> with this link.</p>')
+
+
 def site(req: Request) -> dict:
     return getattr(req.state, "site", None) or SS._merge(None)
 
@@ -174,7 +199,7 @@ summary{{font-weight:700;cursor:pointer}}.av{{width:72px;height:72px;border-radi
 .tags a{{margin-right:8px;text-decoration:none;color:{GLOW};font-weight:600}}.acts{{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}}
 .btn{{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:999px;border:1px solid #E2E6F0;background:#fff;color:{NAVY};font-weight:700;text-decoration:none;font-size:15px}}
 .btn.pri{{background:{NAVY};color:#fff;border-color:{NAVY}}}.copy{{width:100%;padding:10px 14px;border-radius:12px;border:1px solid #E2E6F0;font:inherit;color:#0E1838;background:{BG}}}
-.small{{font-size:14px}}.hero.slim{{padding:28px 22px}}.shelf h2 a{{text-decoration:none;color:#0E1838}}
+.small{{font-size:14px}}form.big{{margin:0 0 14px}}form.big input{{width:100%;font-size:18px;padding:14px 18px}}.prof{{padding:0;overflow:hidden}}.prof>*:not(.cover){{margin-left:18px;margin-right:18px}}.prof .by{{margin-top:-36px}}.prof .copy{{width:calc(100% - 36px)}}.prof>.acts,.prof>p:last-child{{margin-bottom:18px}}.prof .av{{border:4px solid #fff;width:84px;height:84px}}.cover{{height:160px;background:center/cover no-repeat;background-color:{NAVY}}}.cover.plain{{background:linear-gradient(135deg,{NAVY},{GLOW})}}.prof .by h1{{font-size:24px;margin-top:40px!important}}.hero.slim{{padding:28px 22px}}.shelf h2 a{{text-decoration:none;color:#0E1838}}
 .row-scroll{{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,260px);gap:14px;align-items:start;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}}
 .row-scroll>*{{scroll-snap-align:start}}.tile{{text-decoration:none;color:#0E1838}}.tile p{{margin:.4em 0}}.vid{{display:flex;align-items:center;justify-content:center;height:140px;border-radius:14px;background:#0E1838;color:#fff;font-size:30px}}
 .chips{{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}}.chip{{padding:6px 14px;border-radius:999px;background:#fff;border:1px solid #E2E6F0;text-decoration:none;font-weight:600}}.chip.on{{background:{NAVY};color:#fff}}.stats{{display:flex;gap:18px;flex-wrap:wrap;color:#69718C;font-size:15px}}.rel{{max-width:720px;margin:20px auto}}.rel .card{{text-decoration:none;color:#0E1838}}.rel .card p{{margin:.3em 0}}@media (max-width:640px){{.top{{position:static}}form input{{min-width:0;width:100%}}form{{width:100%}}.hero{{padding:28px 18px}}}}
@@ -354,15 +379,23 @@ def profile(handle: str, req: Request, db: Session = Depends(get_db)):
     posts = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
                        .order_by(M.Post.at.desc()).limit(24)).all()
     followers = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == u.id)) or 0
-    grid = "".join(f'<a class="card post" href="{E(c["base"])}/p/{E(p.id)}">' + (f'<img src="{E(p.media_url)}" alt="{E((p.text or "Drop")[:80])}" loading="lazy" width="320" height="320">' if p.media_url and p.media_kind != "video" else "") +
-                   f'<p>{E((p.text or "")[:140])}</p></a>' for p in posts)
+    tab = req.query_params.get("tab", "all")
+    shown = [p for p in posts if p.media_kind == "video"] if tab == "videos" else posts
+    grid = "".join(_card(req, p, u) for p in shown)
     h = u.handle.lstrip("@")
     ld = [{"@context": "https://schema.org", "@type": "ProfilePage", "dateModified": datetime.now(timezone.utc).isoformat(),
            "mainEntity": {"@type": "Person", "name": u.name, "alternateName": u.handle, "description": (u.bio or "")[:300], "identifier": u.id,
                           "interactionStatistic": {"@type": "InteractionCounter", "interactionType": "https://schema.org/FollowAction", "userInteractionCount": followers},
                           **({"image": u.avatar_social} if u.avatar_social else {})}}]
-    body = f"""<section class="card" style="display:flex;gap:16px;align-items:center">{_avatar(c, u)}<div><h1 style="margin:0">{E(u.name)}{' ✓' if u.verified else ''}</h1>
-<p class="muted" style="margin:0">{E(u.handle)}{f" · {followers:,} followers" if site(req)["show"]["counts"] else ""}</p><p>{E((u.bio or '')[:300])}</p></div></section>{f'<h2>Drops</h2><div class="grid">{grid or "<p>No public Drops yet.</p>"}</div>' if site(req)["sections"]["posts"] else ""}"""
+    st = site(req); b = E(c["base"])
+    # "✓" removed: users.verified only means the email was confirmed, not identity verification (spec §5: badge only if genuinely verified)
+    cover = f'<div class="cover" style="background-image:url({E(u.cover)})"></div>' if u.cover else '<div class="cover plain"></div>'
+    tabs = "".join(f'<a class="chip{" on" if tab == k else ""}" href="{b}/@{E(u.handle.lstrip("@"))}?tab={k}">{l}</a>' for k, l in (("all", "All Drops"), ("videos", "Videos")))
+    drops = (f'<nav class="chips" aria-label="Drops filter">{tabs}</nav><div class="grid">{grid or "<p class=muted>Nothing here yet.</p>"}</div>') if st["sections"]["posts"] else ""
+    url = f"{c['base']}/@{u.handle.lstrip('@')}"
+    body = f"""<section class="card prof">{cover}<div class="by">{_avatar(c, u)}<div><h1 style="margin:0">{E(u.name)}</h1>
+<p class="muted" style="margin:0">{E(u.handle)}{f" · {followers:,} follower{"" if followers == 1 else "s"}" if st["show"]["counts"] else ""}</p></div></div><p>{E((u.bio or '')[:300])}</p>
+{_share(req, url, f"{u.name} on VibeLoop", "Link to this profile")}{_report(req, "profile " + u.handle)}</section>{drops}"""
     return page(req, f"{u.name} ({u.handle}) · VibeLoop", (u.bio or f"{u.name} on VibeLoop")[:200], body, f"/@{h}", index=idx, ld=ld, og_image=u.avatar_social)
 
 
@@ -392,15 +425,8 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
     whoend = "</a>" if on["profiles"] else "</span>"
     tags = "".join((f'<a href="{b}/search?q={E(t)}">#{E(t)}</a>' if on["search"] else f"<span>#{E(t)}</span>") for t in (p.tags or []))
     stats = f'<div class="stats"><span>{reacts:,} reactions</span><span>{comments:,} comments</span></div>' if sh["counts"] else ""
-    share = ""
-    if sh["share"]:
-        from urllib.parse import quote
-        msg = quote(f"{(p.text or 'A Drop')[:80]} · {u.name} on VibeLoop {url}")
-        share = (f'<div class="acts"><a class="btn pri" href="https://wa.me/?text={msg}" rel="noopener" target="_blank">Share on WhatsApp</a>'
-                 f'<a class="btn" href="mailto:?subject={quote("A Drop on VibeLoop")}&amp;body={msg}">Email</a></div>'
-                 f'<label class="muted" for="lnk">Link to this Drop</label><input id="lnk" class="copy" readonly value="{E(url)}">')
-    report = (f'<p class="muted small">See something wrong? Report it in the app (⋯ → Report) or <a href="mailto:support@dendo.store?subject='
-              f'{E("Report Drop " + p.id)}">email support</a> with this link.</p>') if sh["report"] else ""
+    share = _share(req, url, f"{(p.text or 'A Drop')[:80]} · {u.name} on VibeLoop", "Link to this Drop")
+    report = _report(req, "Drop " + p.id)
     app = ""
     if sh["appPrompt"]:
         app = (f'<p class="muted">Want to react or comment? <a href="{E(c["play"])}" rel="noopener">Get VibeLoop on Google Play</a>. You can keep watching here without it.</p>'
@@ -426,7 +452,9 @@ def _public_drops(db: Session, limit: int = 300, **where) -> list:
     for k, v in where.items(): q = q.where(getattr(M.Post, k) == v)
     rows = db.scalars(q.order_by(M.Post.at.desc()).limit(limit)).all()
     us = {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in rows} or {""})))}
-    return [(p, us[p.author_id]) for p in rows if _visible_user(us.get(p.author_id))]
+    # Discovery shelves show creator identity (name, city), so only creators who opted in to being found (indexable_user)
+    # appear — same rule as /creators and search (vibeloop6 review). Direct /p/ and /@ links keep the _visible_user rule.
+    return [(p, us[p.author_id]) for p in rows if indexable_user(us.get(p.author_id))]
 
 
 def _card(req: Request, p: M.Post, u: M.User) -> str:
@@ -482,7 +510,7 @@ def creators(req: Request, db: Session = Depends(get_db)):
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([u.id for u in cand] or [""])).group_by(M.Edge.target)).all())
     cand.sort(key=lambda u: fol.get(u.id, 0), reverse=True)
     cards = "".join(f'<a class="card by" href="{b}/@{E(u.handle.lstrip("@"))}">{_avatar(c, u)}<div><b>{E(u.name)}</b><br><span class="muted">{E(u.handle)}'
-                    + (f" · {fol.get(u.id, 0):,} followers" if st["show"]["counts"] else "") + f'</span><p class="small">{E((u.bio or "")[:90])}</p></div></a>' for u in cand[:60])
+                    + (f" · {fol.get(u.id, 0):,} follower{"" if fol.get(u.id, 0) == 1 else "s"}" if st["show"]["counts"] else "") + f'</span><p class="small">{E((u.bio or "")[:90])}</p></div></a>' for u in cand[:60])
     body = "<section class='hero slim'><h1>Creators</h1><p>Public VibeLoop creators who chose to be listed.</p></section><div class='grid'>" + (cards or "<p class='muted'>No listed creators yet.</p>") + "</div>"
     return page(req, "Creators on VibeLoop", "Public VibeLoop creators.", body, "/creators")
 
@@ -493,7 +521,7 @@ def _rank(q: str, u: M.User, followers: int) -> tuple:
 
 
 @router.get("/search", response_class=HTMLResponse)
-def search(req: Request, q: str = Query("", max_length=60), db: Session = Depends(get_db)):
+def search(req: Request, q: str = Query("", max_length=60), tab: str = Query("all", pattern="^(all|creators|drops)$"), sort: str = Query("relevant", pattern="^(relevant|latest)$"), db: Session = Depends(get_db)):
     c = cfg(req); qq = q.strip().lstrip("@").lower(); people, posts = [], []
     if len(qq) >= 2:
         like = f"%{qq.replace('%', '').replace('_', ' ')}%"
@@ -504,9 +532,21 @@ def search(req: Request, q: str = Query("", max_length=60), db: Session = Depend
                           .order_by(M.Post.at.desc()).limit(60)).all()
         authors = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in rows} or {""})))}
         posts = [p for p in rows if indexable_user(authors.get(p.author_id))][:12]
-    pr = "".join(f'<a class="card" href="{E(c["base"])}/@{E(u.handle.lstrip("@"))}"><b>{E(u.name)}</b><br><span class="muted">{E(u.handle)}</span></a>' for u in people)
-    po = "".join(f'<a class="card" href="{E(c["base"])}/p/{E(p.id)}">{E((p.text or "Drop")[:120])}</a>' for p in posts)
-    body = f"<h1>Search{(': ' + E(q)) if q else ''}</h1><h2>Creators</h2><div class='grid'>{pr or '<p class=muted>No public creators found.</p>'}</div><h2>Drops</h2><div class='grid'>{po or '<p class=muted>No public Drops found.</p>'}</div>"
+    if sort == "relevant" and qq:  # deterministic, explainable: words matched, then newest (spec 7.8)
+        posts.sort(key=lambda p: (sum(w in (p.text or "").lower() for w in qq.split()), p.at), reverse=True)
+    b = E(c["base"]); from urllib.parse import quote
+    link = lambda **kw: f'{b}/search?q={quote(q)}&amp;' + "&amp;".join(f"{k}={v}" for k, v in {"tab": tab, "sort": sort, **kw}.items())
+    pr = "".join(f'<a class="card by" href="{b}/@{E(u.handle.lstrip("@"))}">{_avatar(c, u)}<div><b>{E(u.name)}</b><br><span class="muted">{E(u.handle)}</span></div></a>' for u in people)
+    po = "".join(_card(req, p, authors[p.author_id]) for p in posts) if posts else ""
+    tabs = "".join(f'<a class="chip{" on" if tab == k else ""}" href="{link(tab=k)}">{l}</a>' for k, l in (("all", "All"), ("creators", "Creators"), ("drops", "Drops")))
+    sorts = "".join(f'<a class="chip{" on" if sort == k else ""}" href="{link(sort=k)}">{l}</a>' for k, l in (("relevant", "Most relevant"), ("latest", "Latest")))
+    form = f'<form action="{b}/search" role="search" class="big"><input name="q" type="search" value="{E(q)}" placeholder="Search creators and Drops" aria-label="Search VibeLoop" autofocus></form>'
+    if len(qq) < 2:
+        body = f"<h1>Search</h1>{form}<p class='muted'>Type at least 2 letters. Only public Drops and creators who chose to be found are shown; Hush is never searchable.</p>"
+    else:
+        cr = f"<h2>Creators</h2><div class='grid'>{pr or '<p class=muted>No public creators found.</p>'}</div>" if tab in ("all", "creators") else ""
+        dr = f"<h2>Drops</h2><div class='grid'>{po or '<p class=muted>No public Drops found. Try fewer or different words.</p>'}</div>" if tab in ("all", "drops") else ""
+        body = f"<h1>Results for “{E(q)}”</h1>{form}<nav class='chips' aria-label='Result type'>{tabs}<span class='muted small' style='align-self:center'>Sort:</span>{sorts}</nav>{cr}{dr}"
     return page(req, f"Search VibeLoop{(' for ' + q) if q else ''}", "Search public VibeLoop creators and Drops.", body, "/search", index=False)
 
 
