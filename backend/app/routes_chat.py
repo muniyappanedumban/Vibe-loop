@@ -240,7 +240,7 @@ def add_message(db: Session, c: M.Conv, u: M.User, kind: str, text: str, **kw) -
     if not kw.get("send_at") and not c.group:
         for t in c.members:
             if t != u.id and not my_state(c, t).get("muted"):
-                body = {"viewonce": "View-once message", "snap": "Sent you a snap", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else (text or "New message")[:80])
+                body = {"viewonce": "View-once message", "snap": "Sent you a Moment", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else (text or "New message")[:80])
                 if kw.get("enc"): body = "New message"  # E2EE: never put content in notices / pushes
                 chat_notice(db, t, "message", f"New message from {u.name}", body, "ChatThread", {"id": c.id})
     if c.group and not kw.get("send_at") and "@" in (text or "") and not kw.get("enc"):
@@ -277,7 +277,7 @@ class MsgIn(BaseModel):
     replyTo: str | None = Field(default=None, max_length=40); poll: PollIn | None = None; viewOnce: bool = False; sendAt: int | None = None
     # HGV2-17 Peekvault: a view-once text can allow 1 or 3 opens per person and/or close after a time window
     viewLimit: Literal[1, 3] = 1; viewForSec: int | None = Field(default=None, ge=60, le=7 * 86400)
-    showSec: int | None = Field(default=None, ge=1, le=60); replay: Literal["once", "one", "many"] | None = None   # Moments (#335)
+    showSec: int | None = Field(default=None, ge=1, le=3600); replay: Literal["once", "one", "many"] | None = None   # Moments (#335)
 @router.post("/conv/{cid}/messages")
 def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u)
@@ -441,8 +441,8 @@ def open_once(mid: str, u: M.User = Depends(current_user), db: Session = Depends
     out = {**msg_json(db, m, u), "text": m.text}
     if m.kind == "snap":
         from .routes_media import snap_link
-        out["mediaUrl"] = snap_link((m.attachment or {}).get("url", ""))
         r = m.ref if isinstance(m.ref, dict) else {}
+        out["mediaUrl"] = snap_link((m.attachment or {}).get("url", ""), int(r.get("showSec") or 0))
         left = limit - (m.opened_by or []).count(u.id)
         return {"message": out, "mediaUrl": out["mediaUrl"], "showSec": r.get("showSec", 10), "replaysLeft": max(0, left)}
     return out
@@ -453,7 +453,7 @@ def screenshot(mid: str, u: M.User = Depends(current_user), db: Session = Depend
     m, c = get_msg(db, mid, u)
     if m.kind not in ("viewonce", "snap"): raise HTTPException(400, "Only snaps and view-once messages")
     if m.sender == u.id: raise HTTPException(400, "You sent this one")
-    chat_notice(db, m.sender, "screenshot", f"{u.name} took a screenshot", "Of your snap" if m.kind == "snap" else "Of your view-once message", "ChatThread", {"id": c.id})
+    chat_notice(db, m.sender, "screenshot", f"{u.name} took a screenshot", "Of your Moment" if m.kind == "snap" else "Of your view-once message", "ChatThread", {"id": c.id})
     db.commit()
     from .realtime import publish
     publish([m.sender], {"type": "message.screenshot", "convId": c.id, "messageId": m.id, "userId": u.id})

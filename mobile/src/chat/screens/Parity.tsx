@@ -168,7 +168,7 @@ export function LiveCamera({ navigation, route }: any) {
   const [facing, setFacing] = useState<'front' | 'back'>('front'); const [lens, setLens] = useState<string>(LENSES[0].key); const [shot, setShot] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const ref = useRef<any>(null);
   const mc = useMomentsConfig(); const [showSec, setShowSec] = useState<number | null>(null); const [replay, setReplay] = useState<'once' | 'one' | 'many'>('once');
-  if (!Cam) return <CScreen><CHeader title="Live Lens" /><CNotReady what="Camera works in the mobile app" why="Open VibeLoop on Android or iOS to use the live camera with lenses and send Zaps." /></CScreen>;
+  if (!Cam) return <CScreen><CHeader title="Live Lens" /><CNotReady what="Camera works in the mobile app" why="Open VibeLoop on Android or iOS to use the live camera with lenses and send Moments." /></CScreen>;
   if (!perm?.granted) return <CScreen><CHeader title="Live Lens" /><CCard style={{ alignItems: 'center', gap: 12, paddingVertical: 30 }}><ChatIcon name="camera" size={48} color={CC.teal} /><Text style={ct.h3}>Allow the camera</Text><CBtn title="Allow camera" onPress={ask} /></CCard></CScreen>;
   const snap = async () => { try { const p = await ref.current?.takePictureAsync({ quality: 0.8 }); if (p?.uri) setShot(p.uri); } catch (e: any) { show(e?.message ?? 'Could not take photo', true); } };
   const send = async () => {
@@ -184,7 +184,7 @@ export function LiveCamera({ navigation, route }: any) {
       <View style={StyleSheet.absoluteFill} pointerEvents="none"><LensOverlay lens={lens} /></View>
       <View style={{ position: 'absolute', top: 50, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
         <Pressable onPress={() => navigation.goBack()} accessibilityLabel="Close" style={lc.round}><ChatIcon name="close" size={22} color="#fff" /></Pressable>
-        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{convId ? `Zap to ${route?.params?.title ?? 'chat'}` : 'Live Lens'}</Text>
+        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{convId ? `${mc.labelHush.replace(/s$/, "")} to ${route?.params?.title ?? "chat"}` : 'Live Lens'}</Text>
         <Pressable onPress={() => setFacing(f => (f === 'front' ? 'back' : 'front'))} accessibilityLabel="Flip camera" style={lc.round}><ChatIcon name="switch" size={22} color="#fff" /></Pressable>
       </View>
       <View style={{ position: 'absolute', bottom: 36, left: 0, right: 0 }}>
@@ -192,7 +192,7 @@ export function LiveCamera({ navigation, route }: any) {
           {LENSES.map(l => <Pressable key={l.key} onPress={() => setLens(l.key)} style={[lc.lens, lens === l.key && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{(l as any).name ?? l.key}</Text></Pressable>)}
         </ScrollView>
         {shot && convId ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: 16, marginBottom: 12 }}>
-          {[1, 3, 5, 10, 15, 30, 60].filter(n => n <= mc.maxShowSec).map(n => <Pressable key={n} onPress={() => setShowSec(n)} style={[lc.lens, (showSec ?? mc.defaultShowSec) === n && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]} accessibilityLabel={`Show for ${n} seconds`}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{n < 60 ? `${n}s` : '1 min'}</Text></Pressable>)}
+          {[1, 5, 10, 30, 60, 300, 3600].filter(n => n <= mc.maxShowSec).map(n => <Pressable key={n} onPress={() => setShowSec(n)} style={[lc.lens, (showSec ?? mc.defaultShowSec) === n && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]} accessibilityLabel={`Show for ${n} seconds`}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{n < 60 ? `${n}s` : n < 3600 ? `${n / 60} min` : '1 h'}</Text></Pressable>)}
           {(['once', 'one', 'many'] as const).filter(k => mc.replays.includes(k)).map(k => <Pressable key={k} onPress={() => setReplay(k)} style={[lc.lens, replay === k && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{k === 'once' ? 'View once' : k === 'one' ? '1 replay' : `${mc.manyMax - 1} replays`}</Text></Pressable>)}
         </ScrollView> : null}
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 30 }}>
@@ -210,7 +210,7 @@ const lc = StyleSheet.create({ round: { width: 44, height: 44, borderRadius: 22,
 /** Opens a snap once: the signed URL lives 60 s, then the server stops serving it. */
 export function SnapView({ navigation, route }: any) {
   // Moments (#335): show for the sender's chosen time (1–60 s); say how many replays are left
-  const { url, kind, msgId, showSec, replaysLeft } = route?.params ?? {}; const base = useSession(s => s.apiUrl); const [left, setLeft] = useState<number>(Math.max(1, Math.min(60, Number(showSec) || 10)));
+  const { url, kind, msgId, showSec, replaysLeft } = route?.params ?? {}; const base = useSession(s => s.apiUrl); const [left, setLeft] = useState<number>(Math.max(1, Math.min(3600, Number(showSec) || 10)));
   useEffect(() => { const t = setInterval(() => setLeft(x => { if (x <= 1) { clearInterval(t); navigation.goBack(); } return x - 1; }), 1000); return () => clearInterval(t); }, []);
   const full = url?.startsWith('/') ? base + url : url;
   return (
@@ -276,7 +276,7 @@ export const needs = (flag: string, Comp: React.ComponentType<any>) => function 
 };
 
 /** Admin-set names and limits for Moments (GET /moments/config); safe defaults offline or on older servers. */
-const MC_DEFAULT = { labelHush: 'Moments', labelGlow: 'Sparks', maxShowSec: 60, defaultShowSec: 10, replays: ['once', 'one', 'many'], manyMax: 3 };
+const MC_DEFAULT = { labelHush: 'Moments', labelGlow: 'Sparks', maxShowSec: 60, defaultShowSec: 10, replays: ['once', 'one', 'many'], manyMax: 5 };
 let mcCache: typeof MC_DEFAULT | null = null;
 export function useMomentsConfig() {
   const [c, setC] = useState(mcCache ?? MC_DEFAULT);

@@ -88,10 +88,10 @@ SNAP_TTL_SEC = 60
 def _snap_sig(name: str, exp: int) -> str:
     return hmac.new(JWT_SECRET.encode(), f"snap:{name}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
 
-def snap_link(url: str) -> str | None:
-    """One-time snap open → a link valid for 60 s (signed in its own namespace)."""
+def snap_link(url: str, show_sec: int = 0) -> str | None:
+    """One-time Moment open → a link valid for 60 s, or for the Moment's show time if longer (max 1 h), signed in its own namespace."""
     if not url.startswith("/media/"): return None
-    name = url.split("/")[-1].split("?")[0]; exp = int(time.time()) + SNAP_TTL_SEC
+    name = url.split("/")[-1].split("?")[0]; exp = int(time.time()) + max(SNAP_TTL_SEC, min(3600, int(show_sec or 0)) + 5)
     return f"/media/{name}?exp={exp}&sig={_snap_sig(name, exp)}"
 
 def _viewer_id(db: Session, authorization: str) -> str | None:
@@ -145,7 +145,7 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
             got = storage.open_stream(name)
             if not got: return JSONResponse({"detail": "Not found"}, status_code=404)
             return StreamingResponse(got[0], media_type=mime, headers={**hdr, "Content-Length": str(got[1])})
-        ttl = max(1, min(SNAP_TTL_SEC, int(exp - time.time()))) if view_once else None   # a snap link never outlives its 60 s
+        ttl = max(1, min(3605, int(exp - time.time()))) if view_once else None   # a Moment link never outlives its own expiry (≤ 1 h)
         target = storage.url(name, public=not private, content_type=mime, disposition=hdr.get("Content-Disposition"), cache_control=hdr["Cache-Control"], ttl=ttl)
         age = storage.redirect_max_age(not private)
         return RedirectResponse(target, status_code=307, headers={"Cache-Control": f"public, max-age={age}" if age else "no-store", "X-Content-Type-Options": "nosniff"})

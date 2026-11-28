@@ -2,7 +2,7 @@
 from tests.test_v6 import u, upload_png
 
 def test_moments_config_show_time_and_replays(client, riya, admin):
-    c = client.get("/moments/config").json(); assert c["labelHush"] == "Moments" and c["labelGlow"] == "Sparks" and c["maxShowSec"] == 60
+    c = client.get("/moments/config").json(); assert c["labelHush"] == "Moments" and c["labelGlow"] == "Sparks" and c["maxShowSec"] == 60 and c["manyMax"] == 5
     assert client.put("/admin/moments", headers=riya, json={}).status_code in (401, 403, 422)
     r = client.put("/admin/moments", headers=admin, json={"labelHush": "Moments", "labelGlow": "Sparks", "maxShowSec": 15, "defaultShowSec": 5, "replays": ["once", "one"], "manyMax": 3})
     assert r.status_code == 200, r.text

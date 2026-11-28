@@ -13,8 +13,8 @@ export function MomentsSettingsPage() {
   return <Card title="Moments / Sparks"><Gate rs={[r]}>{() => !c ? null : <div className="stack" style={{ gap: 10 }}>
     <label>Name in Hush <input value={c.labelHush} maxLength={24} onChange={e => setC({ ...c, labelHush: e.target.value })} /></label>
     <label>Name in Glow <input value={c.labelGlow} maxLength={24} onChange={e => setC({ ...c, labelGlow: e.target.value })} /></label>
-    <label>Longest show time (seconds, 1–60) <input type="number" min={1} max={60} value={c.maxShowSec} onChange={e => setC({ ...c, maxShowSec: Number(e.target.value) })} /></label>
-    <label>Default show time (seconds) <input type="number" min={1} max={60} value={c.defaultShowSec} onChange={e => setC({ ...c, defaultShowSec: Number(e.target.value) })} /></label>
+    <label>Longest show time (seconds, 1–3600 = 1 h) <input type="number" min={1} max={3600} value={c.maxShowSec} onChange={e => setC({ ...c, maxShowSec: Number(e.target.value) })} /></label>
+    <label>Default show time (seconds) <input type="number" min={1} max={3600} value={c.defaultShowSec} onChange={e => setC({ ...c, defaultShowSec: Number(e.target.value) })} /></label>
     <div>Replay options: {['once', 'one', 'many'].map(k => <label key={k} style={{ marginRight: 12 }}><input type="checkbox" checked={c.replays.includes(k)} disabled={k === 'once'} onChange={() => tog(k)} /> {k === 'once' ? 'View once (always on)' : k === 'one' ? 'One replay' : 'Several replays'}</label>)}</div>
     <label>"Several replays" = this many views in total (2–10) <input type="number" min={2} max={10} value={c.manyMax} onChange={e => setC({ ...c, manyMax: Number(e.target.value) })} /></label>
     <div><button className="btn ink" onClick={save}>Save</button> {msg && <span className="note">{msg}</span>}</div>
