@@ -7,6 +7,7 @@ import { View, Text, Platform, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
+import { FadeInUp, PopIn, Celebrate, useMotion } from '../lib/motion';  // motion: glow.live_comments, glow.end_of_live_summary, glow.gift_sent
 
 type Live = { id: string; title: string; mode?: 'video' | 'audio'; hostId: string; host?: { handle: string; name: string }; status: string; audience: string; startedAt: number; peakViewers?: number; url?: string; token?: string };
 const lk = () => { try { return require('livekit-client'); } catch { return null; } };
@@ -88,12 +89,12 @@ export function LiveRoom({ navigation, route }: any) {
         <LiveExtras id={id} host={!!mine} show={show} />
         {mine && !ended ? <LiveShield id={id} show={show} /> : null}
         {(v as any)?.guest ? <Text style={[T.small, { marginBottom: 8 }]}>You're a guest on this live — your camera and mic are on.</Text> : null}
-        <Card style={{ maxHeight: 260, marginBottom: 8 }}><ScrollView>{msgs.length ? msgs.map(m => <Text key={m.id} style={[T.small, { marginBottom: 4 }]}><Text style={{ fontWeight: '700', color: C.ink }}>@{m.by.replace(/^@/, '')}</Text> {m.text}</Text>) : <Text style={T.small}>No comments yet.</Text>}</ScrollView></Card>
+        <Card style={{ maxHeight: 260, marginBottom: 8 }}><ScrollView>{msgs.length ? msgs.map(m => <LiveComment key={m.id}><Text style={[T.small, { marginBottom: 4 }]}><Text style={{ fontWeight: '700', color: C.ink }}>@{m.by.replace(/^@/, '')}</Text> {m.text}</Text></LiveComment>) : <Text style={T.small}>No comments yet.</Text>}</ScrollView></Card>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={{ flex: 1 }}><Field value={txt} onChangeText={setTxt} placeholder="Say something nice" maxLength={300} /></View><Btn small title="Send" onPress={send} /></View>
         {mine && !ended ? <Btn kind="ghost" title="End live" style={{ marginTop: S.md }} onPress={end} /> : null}
-        {mine && ended ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>Post a replay?</Text>
+        {mine && ended ? <EndSummary><Card style={{ marginTop: S.md }}><Text style={T.h3}>Post a replay?</Text>
           <Text style={[T.small, { marginVertical: 6 }]}>VibeLoop doesn't record lives. If you saved your own recording, you can post it as a Flick.</Text>
-          <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={rp ?? 'Pick recording'} disabled={!!rp} onPress={replay} /><Btn small kind="ghost" title="Done" onPress={() => navigation.goBack()} /></View></Card> : null}
+          <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={rp ?? 'Pick recording'} disabled={!!rp} onPress={replay} /><Btn small kind="ghost" title="Done" onPress={() => navigation.goBack()} /></View></Card></EndSummary> : null}
       </>}
     </Screen>{toast}</View>
   );
@@ -114,11 +115,13 @@ function LiveExtras({ id, host, show }: { id: string; host: boolean; show: (m: s
   };
   useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [id]);
   const err = (e: any) => show(e?.status === 429 ? 'Slow down a little' : e.message, 'err');
-  const react = (k: string) => call<any>('POST', `/live/${id}/reactions`, { key: k }).then(r => setTot(r?.totals ?? r)).catch(err);
+  const giftOn = useMotion('glow.gift_sent'); const [burst, setBurst] = useState<string | null>(null);
+  const react = (k: string) => call<any>('POST', `/live/${id}/reactions`, { key: k }).then(r => { setTot(r?.totals ?? r); if (giftOn) setBurst(REACTS.find(x => x[0] === k)?.[1] ?? null); }).catch(err);
   const ask = () => { const t = q.trim(); if (t.length < 3) return; call<Q[]>('POST', `/live/${id}/questions`, { text: t }).then(r => { setQ(''); setQs(r); }).catch(err); };
   const act = (path: string, body?: any) => call('POST', `/live/${id}/${path}`, body).then(load).catch(err);
   const startVote = () => { const o = opts.map(x => x.trim()).filter(Boolean); if (vq.trim().length < 3 || o.length < 2) return show('Add a question and at least 2 options', 'err'); act('vote', { question: vq.trim(), options: o }); setVq(''); setOpts(['', '']); };
   return (<>
+    <Celebrate show={!!burst} emoji={burst ? [burst, burst, burst] : undefined} onDone={() => setBurst(null)} />
     {tot ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>{REACTS.map(([k, e]) => <Chip key={k} label={`${e} ${tot[k] ?? 0}`} onPress={() => react(k)} />)}</View> : null}
     {vote !== undefined ? <Card style={{ marginBottom: 8 }}>
       <Text style={[T.h3, { marginBottom: 6 }]}>Live vote</Text>
@@ -175,3 +178,7 @@ function LiveShield({ id, show }: { id: string; show: (m: string, k?: any) => vo
     </Card>
   );
 }
+
+/** Owner-approved motion places for Glow Live; each follows its own switch and the phone's Reduce Motion. */
+function LiveComment({ children }: { children: React.ReactNode }) { return useMotion('glow.live_comments') ? <FadeInUp distance={8}>{children}</FadeInUp> : <>{children}</>; }
+function EndSummary({ children }: { children: React.ReactNode }) { return useMotion('glow.end_of_live_summary') ? <PopIn>{children}</PopIn> : <>{children}</>; }
