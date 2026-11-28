@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
 import { SettingsFinder } from './SettingsFinder';
+import { useAppLock } from '../lib/appLock';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
@@ -125,6 +126,17 @@ const SET_SECTIONS = [
   { key: 'monetisation', t: 'Monetisation', d: 'Payout minimum, currency', icon: 'wallet' },
   { key: 'audit', t: 'Audit trail', d: 'Everything you did on this device', icon: 'shield' },
 ];
+function AppLockCard() {  // curated #014
+  const l = useAppLock(); const { toast, show } = useToast();
+  const set = (c: { on?: boolean; afterSec?: number }) => l.set(c).then(e => show(e ?? (c.on === undefined ? 'Saved' : c.on ? 'App lock on' : 'App lock off'), e ? 'err' : 'ok'));
+  return (
+    <Card style={{ marginBottom: 12 }}>
+      {toast}
+      <Row icon="lock" title="App lock" sub="Ask for your fingerprint, face or phone passcode to open VibeLoop" right={<Toggle value={l.on} onChange={v => set({ on: v })} label="App lock" />} />
+      {l.on ? <Segmented options={[{ key: '0', label: 'Immediately' }, { key: '60', label: '1 min' }, { key: '300', label: '5 min' }, { key: '1800', label: '30 min' }]} value={String(l.afterSec)} onChange={(v: string) => set({ afterSec: Number(v) })} /> : null}
+    </Card>
+  );
+}
 function AppearanceCard() {
   const [m, setM] = useState<AppearanceMode>(appearanceMode());
   return (
@@ -142,6 +154,7 @@ export function SettingsHub({ navigation }: any) {
       <SyncCard navigation={navigation} />
       <Header title="Control Room" sub="Everything, in one place" />
       <SettingsFinder navigation={navigation} />
+      <AppLockCard />
       <AppearanceCard />
       <Card>{SET_SECTIONS.map(x => <Row key={x.key} icon={x.icon as any} title={x.t} sub={x.d} onPress={() => navigation.navigate('Settings', { section: x.key })} />)}</Card>
       <Card style={{ marginTop: 12 }}>

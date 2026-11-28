@@ -66,6 +66,7 @@ import { Friends, MyCode, Vibes, StatusCompose, StatusView, Towns, CreateTown, T
 import { Channels, Channel } from './src/chat/screens/Channels';
 import { Stash, BackstagePass, Props, CashFlow } from './src/screens/Money2';
 import { OutboxScreen } from './src/screens/OutboxScreen';
+import { AppLockOverlay } from './src/lib/appLock';
 import { EditProfile } from './src/screens/EditProfile';
 import { Comments, LoveTrail, SaveStack, MoodDrop } from './src/screens/Micro';
 import { ContentHub, PageView, Blog, SpeakUp, CreatorProfile, ProductView } from './src/screens/Hub';
@@ -196,6 +197,7 @@ export default function App() {
       <PromoInterstitial />
       <StepUpHost />
       <GateOverlay />
+      <AppLockOverlay />
     </SafeAreaProvider>
   );
 }
