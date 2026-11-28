@@ -120,7 +120,8 @@ export function EditPost({ navigation, route }: any) {
       const body: any = { text: text.trim(), place: place || null, audience };
       if (hasMedia) { const urls = await tray.uploadAll(); body.media = urls.map(url => ({ url })); if (darkroomOn) body.photos = tray.apiEdits() ?? []; }
       const np = await call<Post>('PATCH', `/posts/${p!.id}`, body);
-      useSocial.setState(s => ({ posts: s.posts.map(x => (x.id === np.id ? { ...x, ...np, by: x.by } : x)) }));
+      // vlq #377: the feed shows this Drop from the server list too — keep the edited copy in the store so every list refreshes
+      useSocial.setState(s => ({ posts: s.posts.some(x => x.id === np.id) ? s.posts.map(x => (x.id === np.id ? { ...x, ...np, by: x.by } : x)) : [{ ...(np as any), by: 'me' }, ...s.posts] }));
       show('Post updated'); setTimeout(() => navigation.goBack(), 600);
     } catch (e: any) { show(e.message ?? 'Could not save', 'err'); } finally { setBusy(false); }
   };

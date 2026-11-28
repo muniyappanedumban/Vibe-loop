@@ -32,6 +32,7 @@ import { PromoSlot } from '../components/PromoSlot';
 import { SuggestBar, stickerToken, parseSticker } from '../components/SuggestBar';
 import { shareOutside } from './Micro';
 import { call as apiCall } from '../lib/api';
+import { flash, useFlash } from '../lib/flash';
 import { QuickTapBar } from '../components/QuickTaps';
 import { TOKENS } from '../theme/applyTheme';
 // EM-04 #360 variant: Blink ring style chosen by the admin (gradient = today's look)
@@ -43,7 +44,7 @@ import { VoicePlayer } from '../chat/VoiceNote';
 import { mediaUri } from './Studio';
 import { TopMenu } from '../components/MenuHost';
 import { DuetPlayer } from './Duet';
-import { Linking } from 'react-native';
+import { Linking, Platform, Alert } from 'react-native';
 import { chat } from '../chat/useChat';
 import { online, useSession } from '../lib/api';
 import { switchModule, DSwitch } from '../components/ModuleSwitch';
@@ -89,6 +90,24 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
     apiCall<any>('POST', `/posts/${p.id}/vote`, { option: i }).then(r => patchPost(x => ({ ...x, poll: r.poll ?? r })))
       .catch(e => setOops(e?.message || 'Vote failed — try again')).finally(() => setVoting(null));
   };
+  // vlq #377 (owner bug: own-post menu "not working"): every action shows its result; failures show the server message.
+  const archive = () => apiCall('POST', `/posts/${p.id}/archive`).then(() => {
+    useSocial.setState(x => ({ posts: x.posts.filter(q => q.id !== p.id) })); setGone({ reason: 'archived', target: p.id } as any);
+    flash('Archived · only you can see it', 'ok', () => apiCall('POST', `/posts/${p.id}/unarchive`).then(() => { setGone(null); flash('Back on your profile'); }).catch(e => flash(e?.message || 'Could not undo', 'err')));
+  }).catch(e => flash(e?.message || 'Could not archive — try again', 'err'));
+  const askDelete = () => {
+    const go = () => { const before = useSocial.getState().posts; useSocial.setState(x => ({ posts: x.posts.filter(q => q.id !== p.id) })); setGone({ reason: 'deleted', target: p.id } as any);
+      apiCall('DELETE', `/posts/${p.id}`).then(() => flash('Drop deleted'))
+        .catch(e => { useSocial.setState({ posts: before }); setGone(null); flash(e?.message || 'Could not delete — it is back', 'err'); }); };
+    // TODO(vibeloop4 Dialog.tsx): switch to confirm({ destructive: true }) once task/dialog-place-vibeloop4 (DialogHost) is merged
+    if (Platform.OS === 'web') { if ((globalThis as any).confirm?.('Delete this Drop for good? This can’t be undone.')) go(); return; }
+    Alert.alert('Delete this Drop?', 'It’s removed for good. This can’t be undone.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: go }]);
+  };
+  const openBoost = () => apiCall<any>('GET', '/boosts/quote?budget=10000').then(q => q?.enabled ? navigation.navigate('BoostCreate', { targetKind: 'post', targetId: p.id, title: p.text })
+    : flash("Boost isn't available yet", 'err')).catch(e => flash(e?.message || "Boost isn't available yet", 'err'));
+  const openAdvertise = () => apiCall<any>('GET', '/business/account').then(a => a?.status === 'verified' ? navigation.navigate('BusinessCampaignNew', { postId: p.id })
+    : (flash(a ? 'Your business is still being verified — you can draft in Ads Manager' : 'Create a business account to advertise (we verify every advertiser)', 'err'), navigation.navigate('Business')))
+    .catch(() => { flash('Create a business account to advertise (we verify every advertiser)', 'err'); navigation.navigate('Business'); });
   const total = Object.values(p.reactions).reduce((a, b) => a + b, 0); const p2c = useFeature('post2chat') && online();
   const following = st.following.includes(p.by);
   // "Not interested" + "Why am I seeing this?" (admin switch features.notInterested). Hiding is undoable.
@@ -100,6 +119,7 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
     .then(r => { setGone({ reason: 'muted', target: String(r.id) } as any); setMenu(false); }).catch(() => setMenu(false));
   const notInterested = (reason: 'post' | 'author' | 'topic', why?: string) => apiCall<any>('POST', `/posts/${p.id}/not-interested`, { reason, ...(why ? { why } : {}) }).then(r => { setGone({ reason: r.reason ?? reason, target: r.target ?? (reason === 'post' ? p.id : p.by) }); setMenu(false); }).catch(() => setMenu(false));
   const showWhy = () => apiCall<any>('GET', `/posts/${p.id}/why`).then(r => setWhy({ reasons: (r.reasons ?? []).map((x: any) => (typeof x === 'string' ? x : x.text ?? x.label ?? String(x))), details: r.details, feedDial: r.feedDial, boost: r.boost })).catch(() => setWhy({ reasons: ['Ranking details aren\'t available right now.'] }));
+  if (gone && (gone.reason as string) === 'deleted') return null;
   if (gone) return (
     <Card style={{ marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Icon name="eye" size={18} color={C.inkSoft} />
@@ -121,11 +141,11 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
       {menu ? <View style={s.niMenu}>
         {p.by === 'me' ? (<>
           <Pressable onPress={() => { setMenu(false); navigation.navigate('EditPost', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="wand" size={16} color={C.ink} /><Text style={s.niT}>Edit post · caption, photos, videos</Text></Pressable>
-          {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); navigation.navigate('BoostCreate', { targetKind: 'post', targetId: p.id, title: p.text }); }} style={s.niRow} accessibilityRole="button"><Icon name="bolt" size={16} color={C.ink} /><Text style={s.niT}>Boost this · reach more people</Text></Pressable> : null}
-          {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); navigation.navigate('BusinessCampaignNew', { postId: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>Advertise this Drop · Adforge campaign</Text></Pressable> : null}
-          <Pressable onPress={() => { setMenu(false); apiCall('POST', `/posts/${p.id}/archive`).then(() => setGone({ reason: 'archived', target: p.id } as any)).catch(() => {}); }} style={s.niRow} accessibilityRole="button"><Icon name="eye" size={16} color={C.ink} /><Text style={s.niT}>Archive · only you can see it</Text></Pressable>
-          <Pressable onPress={() => { if (!sure) return setSure(true); st.deletePost(p.id); setMenu(false); }} style={s.niRow} accessibilityRole="button" accessibilityLabel={sure ? 'Confirm delete post' : 'Delete post'}>
-            <Icon name="trash" size={16} color={C.danger} /><Text style={[s.niT, { color: C.danger }]}>{sure ? 'Tap again to delete for good' : 'Delete post'}</Text></Pressable>
+          {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); openBoost(); }} style={s.niRow} accessibilityRole="button"><Icon name="bolt" size={16} color={C.ink} /><Text style={s.niT}>Boost this · reach more people</Text></Pressable> : null}
+          {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); openAdvertise(); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>Advertise this Drop · Adforge campaign</Text></Pressable> : null}
+          <Pressable onPress={() => { setMenu(false); archive(); }} style={s.niRow} accessibilityRole="button"><Icon name="eye" size={16} color={C.ink} /><Text style={s.niT}>Archive · only you can see it</Text></Pressable>
+          <Pressable onPress={() => { setMenu(false); askDelete(); }} style={s.niRow} accessibilityRole="button" accessibilityLabel="Delete post">
+            <Icon name="trash" size={16} color={C.danger} /><Text style={[s.niT, { color: C.danger }]}>Delete post</Text></Pressable>
         </>) : (<>
           {(p as any).mediaKind === 'video' && !(p as any).edit?.duetOf && require('../lib/config').feature('duets') ? <Pressable onPress={() => { setMenu(false); navigation.navigate('Duet', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="play" size={16} color={C.ink} /><Text style={s.niT}>Duet with this video</Text></Pressable> : null}
           {niOn ? <Pressable onPress={() => setNiAsk(!niAsk)} style={s.niRow} accessibilityRole="button"><Icon name="close" size={16} color={C.ink} /><Text style={s.niT}>Not interested in this post</Text></Pressable> : null}
@@ -277,7 +297,7 @@ export function Home({ navigation }: any) {
   const [week, setWeek] = useState<any>(null);  // real numbers only: /me/creator/analytics (hidden when offline or unavailable)
   useEffect(() => { if (online()) apiCall<any>('GET', '/me/creator/analytics?days=7').then(setWeek).catch(() => setWeek(null)); }, []);
   return (
-    <Screen onEndReached={endReached} onScrollY={onScrollY}>
+    <View style={{ flex: 1 }}><Screen onEndReached={endReached} onScrollY={onScrollY} onRefresh={online() ? () => fetchTab(null) : undefined} refreshing={srv.loading && !srv.items.length && srv.key === key}>
       {/* v7 Glow home: one floating top card (Me · Glow⇄Hush · Search · Pings) — Hush is reached through the switch only */}
       <View style={[s.topCard, shadow]}>
         <Pressable onPress={() => navigation.navigate('Main', { screen: 'Profile' })} accessibilityRole="button" accessibilityLabel="Your profile"><Avatar name={me?.name ?? 'Me'} hue={me?.hue ?? 260} size={38} ring /></Pressable>
@@ -311,7 +331,7 @@ export function Home({ navigation }: any) {
       {srv.err && online() ? <Btn small kind="ghost" title={`Couldn't load ${feed} — retry`} icon="clock" onPress={() => fetchTab(null)} style={{ marginTop: 8 }} /> : null}
       {live && srv.next !== null ? (srv.loading ? <Text style={[T.small, { textAlign: 'center', marginVertical: 16 }]}>Loading more…</Text> : <View style={{ height: 24 }} />)
         : !live && online() && more !== null ? <Btn small kind="ghost" title={more === -1 ? 'Loading…' : 'Load older Drops'} icon="clock" disabled={more === -1} onPress={loadMore} style={{ marginTop: 8 }} /> : null}
-    </Screen>
+    </Screen><FlashHost /></View>
   );
 }
 
@@ -488,3 +508,14 @@ const s = StyleSheet.create({
   swatch: { width: 40, height: 40, borderRadius: 14, borderWidth: 2, borderColor: 'transparent' },
   notice: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: 16, backgroundColor: '#FFF4EA', marginVertical: 12 },
 });
+
+/** vlq #377: the feed's result toast (archive/delete/boost/advertise), with Undo when the action allows it. */
+function FlashHost() {
+  const f = useFlash(st => st.cur); const ins = useSafeAreaInsets();
+  if (!f) return null;
+  return <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + 96 }}>
+    <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, backgroundColor: f.kind === 'err' ? C.danger : C.ink }}>
+      <Text style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{f.text}</Text>
+      {f.undo ? <Pressable onPress={() => { const u = f.undo!; useFlash.setState({ cur: null }); u(); }} accessibilityRole="button"><Text style={{ color: C.lime, fontWeight: '800' }}>Undo</Text></Pressable> : null}
+    </View></View>;
+}
