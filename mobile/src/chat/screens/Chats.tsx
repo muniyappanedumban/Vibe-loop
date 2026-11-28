@@ -112,7 +112,7 @@ export function ChatList({ navigation }: any) {
       {menu ? <View style={[s.sheet, { bottom: 110 }]}>
         <Text style={[ct.h3, { marginBottom: 8 }]} numberOfLines={1}>{menu.title}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <CChip icon="folder" label={menu.archived ? 'Unarchive' : 'Archive'} onPress={() => { chat.archive(menu.id, !menu.archived).catch(() => {}); setMenu(null); }} />
+          <CChip icon="folder" label={menu.archived ? 'Unarchive' : 'Archive'} onPress={() => { const id = menu.id, was = !!menu.archived; chat.archive(id, !was).then(() => vShow(was ? 'Back in Chats' : 'Archived', false, () => { chat.archive(id, was).catch(() => {}); })).catch(e => vShow(e.message, true)); setMenu(null); }} />
           <CChip icon="ghost" label="Move to Vault" onPress={() => { const id = menu.id; setMenu(null); useVault.getState().hide(id).then(() => vShow('Moved to your Hidden Vault')).catch(() => navigation.navigate('HushVault')); }} />
           <CChip icon="close" label="Cancel" onPress={() => setMenu(null)} />
         </View></View> : null}
@@ -144,7 +144,7 @@ function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void;
 export function ChatRoom({ navigation, route }: any) {
   const id = route?.params?.id; const st = useChat(); const c = st.convs.find(x => x.id === id); const outbox = useOutbox(s => s.items); const netOn = useOutbox(s => s.online);
   const msgs = [...(st.msgs[id] ?? []), ...chat.pendingFor(id)]; void outbox;
-  const [hideSure, setHideSure] = useState(false);
+
   // Group calls (features.groupCalls): show a "Join call" banner while a call is running in this group (polls every 15 s).
   const [gcall, setGcall] = useState<{ callId: string; participants: any[]; media: 'audio' | 'video' } | null>(null);
   useEffect(() => { const conv = st.convs.find(x => x.id === id); if (!conv?.group || !online()) return; let alive = true;
@@ -255,7 +255,10 @@ export function ChatRoom({ navigation, route }: any) {
             <CChip icon="clock" label="Info" onPress={() => { show(`${sel.from === 'me' ? 'Sent' : 'Received'} ${new Date(sel.at).toLocaleString('en-IN')}${sel.edited ? ' · edited' : ''}${sel.expiresAt ? ' · fades' : ''}`); setSel(null); }} />
             {sel.from === 'me' && sel.kind === 'text' && !sel.deleted ? <CChip icon="edit" label={`Edit (${editMin} min)`} onPress={() => { setEditing(sel); setTxt(sel.text); setSel(null); }} /> : null}
             {sel.from === 'me' && !sel.deleted ? <CChip icon="undo" label={`Delete for everyone (${undoMin} min)`} onPress={() => { run(() => chat.undo(id, sel.id), 'Message unsent'); setSel(null); }} /> : null}
-            <CChip icon="close" label={hideSure ? 'Tap again: delete for me' : 'Delete for me'} onPress={() => { if (!hideSure) return setHideSure(true); run(() => chat.hideForMe(id, sel.id), 'Deleted for you'); setHideSure(false); setSel(null); }} />
+            <CChip icon="close" label="Delete for me" onPress={() => { const m = sel; setSel(null);  // EM-14-017: 5 s to undo before the server hides it
+              useChat.setState(x => ({ msgs: { ...x.msgs, [id]: (x.msgs[id] ?? []).filter(y => y.id !== m.id) } }));
+              const t = setTimeout(() => { call('POST', `/messages/${m.id}/hide`).catch(() => chat.openConv(id)); }, 5200);
+              show('Deleted for you', false, () => { clearTimeout(t); chat.openConv(id); }); }} />
             <CChip icon="close" label="Close" onPress={() => setSel(null)} />
           </View>
         </View>) : null}
