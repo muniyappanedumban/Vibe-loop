@@ -36,3 +36,6 @@ Object.assign(ADDON_SCREENS, { GroupInfo });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+// Duets (EM-13-052, API dendo-01 task/duet-dendo-01)
+import { Duet, DuetSettings } from '../Duet';
+Object.assign(ADDON_SCREENS, { Duet, DuetSettings });
