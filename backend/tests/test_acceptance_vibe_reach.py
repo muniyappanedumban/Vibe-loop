@@ -1,0 +1,177 @@
+"""Vibe Reach acceptance tests (owner spec 28 Nov 2026, §24 A01–A20). QA lane: vibeloop6.
+
+One test per acceptance id, named test_aNN_*. Each test runs against the private local backend (TestClient + a throwaway
+Postgres) and uses only sandbox money: no live payments, no live spend, no third-party calls (the Razorpay link
+creation is faked, as in test_adworks). A test whose feature isn't in this checkout SKIPS with the reason, and the
+register (scripts/vibe_reach_acceptance.py → docs/registers/VIBE_REACH_ACCEPTANCE.md) reports it as NOT RUN.
+"""
+import concurrent.futures as cf
+import hashlib, hmac, json, statistics, time
+from urllib.parse import unquote
+import pytest
+from app.db import SessionLocal
+from app import models as M
+from tests.conftest import login
+from tests.test_adworks import on, business, fund, post, campaign, fake_provider  # noqa: F401
+
+
+def need(module: str):
+    """Skip (→ NOT RUN) when the feature's code isn't in this checkout yet."""
+    try: return __import__(f"app.{module}", fromlist=["x"])
+    except ImportError: pytest.skip(f"NOT RUN: app.{module} not in this checkout (feature still in an open PR)")
+
+
+def live(client, admin, riya, **kw):
+    on(client, admin, cpmRate=20000, maxPerUserDay=10)
+    business(client, admin, riya); c = campaign(client, riya, post(client, riya), **kw); fund(client, riya, 200000)
+    assert client.post(f"/business/campaigns/{c['id']}/submit", headers=riya).status_code == 200
+    assert client.post(f"/admin/campaigns/{c['id']}/review", json={"action": "approve"}, headers=admin).status_code == 200
+    return c
+
+
+def profile(uid, **p):
+    with SessionLocal() as db:
+        u = db.get(M.User, uid)
+        for k in ("state",):
+            if k in p: setattr(u, k, p.pop(k))
+        u.profile = {**(u.profile or {}), **p}; db.commit()
+
+
+@pytest.fixture()
+def sandbox(monkeypatch):
+    S = need("sandbox"); monkeypatch.setattr(S, "SANDBOX_MONEY", True); return S
+
+
+# ---------- A02 duplicate submit: one campaign review, one order per quote, one charge per impression ----------
+def test_a02_duplicate_submit(client, admin, riya):
+    on(client, admin, cpmRate=20000, maxPerUserDay=10)
+    business(client, admin, riya); fund(client, riya, 200000)
+    c = campaign(client, riya, post(client, riya))
+    assert client.post(f"/business/campaigns/{c['id']}/submit", headers=riya).json()["status"] == "pending"
+    assert client.post(f"/business/campaigns/{c['id']}/submit", headers=riya).status_code == 409        # second submit refused
+    client.post(f"/admin/campaigns/{c['id']}/review", json={"action": "approve"}, headers=admin)
+    v = login(client, "u4@demo.vibeloop.app"); ad = client.get("/ads/slot?place=feed", headers=v).json()["ad"]
+    ev = {"type": "impression", "session": "s1", "token": ad["token"]}
+    a, b = (client.post(f"/ads/campaigns/{c['id']}/event", json=ev, headers=v).json() for _ in range(2))
+    assert a["counted"] and b["counted"] is False                                                        # same impression sent twice: charged once
+    rep = client.get(f"/business/campaigns/{c['id']}/report", headers=riya).json()
+    assert rep["impressions"] == 1 and rep["spent"] == a["cost"]
+    assert client.get("/business/account", headers=riya).json()["wallet"] == 200000 - a["cost"]
+
+
+# ---------- A03 quote tamper / expiry + sandbox payment verify ----------
+def test_a03_quote_tamper_expiry_and_sandbox_verify(client, admin, riya, sandbox):
+    PB = need("price_book")
+    body = {"items": [{"code": "credit_packs.basic_package", "price": 1, "amount": 1}], "total": 1, "discount": 99999}
+    q = client.post("/pricing/quote", headers=riya, json=body).json()
+    assert q["total"] == 2500 and q["discount"] == 0                                                     # client prices ignored: server-priced
+    other = login(client, "u4@demo.vibeloop.app")
+    assert client.post(f"/pricing/quotes/{q['id']}/confirm", headers=other, json={}).status_code in (403, 404)  # someone else's quote
+    with SessionLocal() as db: db.get(PB.ServiceQuote, q["id"]).expires_at = 1; db.commit()
+    assert "expired" in client.post(f"/pricing/quotes/{q['id']}/confirm", headers=riya, json={}).json()["detail"]
+    q2 = client.post("/pricing/quote", headers=riya, json={"items": [{"code": "credit_packs.basic_package"}]}).json()
+    r = client.post(f"/pricing/quotes/{q2['id']}/confirm", headers=riya, json={}).json()
+    assert r["provider"] == "sandbox" and r["testMode"]
+    assert client.get(f"/me/service-orders/{r['orderId']}/receipt", headers=riya).status_code == 409    # not paid until verified
+    # a forged provider webhook (wrong signature) never marks anything paid
+    client.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "w"}}, headers=admin)
+    forged = json.dumps({"event": "payment_link.paid", "payload": {"payment_link": {"entity": {"reference_id": r["orderId"]}}}}).encode()
+    bad = hmac.new(b"not-the-secret", forged, hashlib.sha256).hexdigest()
+    assert client.post("/webhooks/razorpay", content=forged, headers={"X-Razorpay-Signature": bad}).status_code == 401
+    assert client.get(f"/me/service-orders/{r['orderId']}/receipt", headers=riya).status_code == 409
+    client.post(r["payUrl"][r["payUrl"].index("/sandbox/"):], data={"result": "paid"})                  # sandbox provider confirms
+    rc = client.get(f"/me/service-orders/{r['orderId']}/receipt", headers=riya).json()
+    assert rc["total"] == 2500 and rc["testMode"] and rc["lines"][0]["status"] == "paid"
+
+
+# ---------- A06 strict ZoneLock: unknown location fails closed ----------
+def test_a06_strict_zonelock_fail_closed(client, admin, riya):
+    need("ad_zones")
+    c = live(client, admin, riya, targeting={"zone": {"states": ["TN"], "excludePins": ["641001"]}})
+    assert c["targeting"]["zone"]["strict"] is True                                                      # strict is the default
+    v = login(client, "u4@demo.vibeloop.app")
+    sees = lambda: ((client.get("/ads/slot?place=feed", headers=v).json()["ad"] or {}).get("campaignId") == c["id"])  # noqa: E731
+    profile("u4", state="");                   assert not sees()       # location unknown → never served
+    profile("u4", state="KA");                 assert not sees()       # outside the zone
+    profile("u4", state="TN", pin="641001");   assert not sees()       # excluded PIN wins
+    profile("u4", state="TN", pin="600001");   assert sees()
+
+
+# ---------- A07 minor / sensitive targeting rejected ----------
+def test_a07_minor_and_sensitive_targeting_rejected(client, admin, riya):
+    c = live(client, admin, riya, targeting={"countries": ["IN"], "adultsOnly": True})
+    pid = post(client, riya); now = M.now_ms()
+    base = {"name": "Bad targeting", "postId": pid, "budget": 100000, "startAt": now - 1000, "endAt": now + 86_400_000}
+    for t in ({"teens": True}, {"ageMax": 17}, {"ages": [13, 17]}, {"religion": ["x"]}, {"caste": ["x"]}, {"health": ["diabetes"]},
+              {"sexualOrientation": ["x"]}, {"politics": ["x"]}, {"mood": "sad"}, {"income": "low"}):
+        r = client.post("/business/campaigns", json={**base, "targeting": t}, headers=riya)
+        assert r.status_code == 400, (t, r.status_code, r.text)
+    # a teen can't open a business account, and adults-only ads never reach a teen
+    teen = login(client, "u5@demo.vibeloop.app"); profile("u5", teen=True, birthDate="2012-01-01")
+    assert client.post("/business/account", json={"businessName": "Teen shop", "email": "t@x.example", "category": "food"}, headers=teen).status_code == 403
+    assert (client.get("/ads/slot?place=feed", headers=teen).json()["ad"] or {}).get("campaignId") != c["id"]
+    assert client.put("/me/ad-preferences", json={"personalized": True}, headers=teen).status_code == 403  # no personalised ads for minors
+
+
+# ---------- A10 lead form submitted without installing the app ----------
+def test_a10_lead_form_without_install(client, admin, riya):
+    need("routes_leadforms")
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"leadForms": True}}).status_code == 200
+    f = client.post("/lead-forms", headers=riya, json={"name": "Chai enquiries", "purpose": "Call you back about catering", "template": "local_service",
+                                                       "fields": ["name", "phone"], "questions": [], "consent": "Riya's Chai will call you about your event."}).json()
+    code = {p["kind"]: p["code"] for p in client.post(f"/lead-forms/{f['id']}/placements", json=[{"kind": "web"}], headers=riya).json()}["web"]
+    page = client.get(f"/f/{code}"); assert page.status_code == 200 and page.json()["consent"]           # public web page, no sign-in
+    vals = {"values": {"name": "Asha", "phone": "98765 43210"}}
+    assert client.post(f"/f/{code}", json=vals).status_code == 400                                       # consent required
+    ok = client.post(f"/f/{code}", json={**vals, "consent": True}).json(); assert ok["submitted"]        # no account, no app
+    rs = client.get(f"/lead-forms/{f['id']}/responses", headers=riya).json()
+    assert len(rs) == 1 and rs[0]["source"] == "web"
+
+
+# ---------- A11 a store click is not an install ----------
+def test_a11_store_click_is_not_install(client, admin, riya):
+    RM = need("routes_ad_measure"); need("app_installs")
+    PLAY = "https://play.google.com/store/apps/details?id=com.chai.app"
+    c = live(client, admin, riya, objective="app_installs", creative={"androidUrl": PLAY, "iosUrl": "https://apps.apple.com/in/app/chai/id1"})
+    v = login(client, "u4@demo.vibeloop.app"); ad = client.get("/ads/slot?place=feed", headers=v).json()["ad"]
+    client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "impression", "token": ad["token"]}, headers=v)
+    s = client.get(f"/ads/campaigns/{c['id']}/store?platform=android", headers=v).json()
+    assert "not guaranteed" in s["label"]
+    rep = client.get(f"/business/campaigns/{c['id']}/report", headers=riya).json()["appInstalls"]
+    assert rep["storeVisits"] == 1 and rep["installs"] == 0 and rep["firstOpens"] == 0                   # visit counted, no install claimed
+    k = client.post("/business/measure/keys", headers=riya).json()["apiKey"]
+    clid = unquote(s["url"].split("referrer=")[1]).split("vlclid=")[1]; _, _, at = RM.parse_click(clid)
+    r = client.post("/measure/conversions", headers={"X-VL-Key": k}, json={"events": [{"event": "app_install", "eventId": "a11", "vlclid": clid, "at": at + 60_000}]}).json()
+    assert r["results"][0]["status"] == "accepted"                                                      # only a reported install counts
+    assert client.get(f"/business/campaigns/{c['id']}/report", headers=riya).json()["appInstalls"]["installs"] == 1
+
+
+# ---------- A12 zero denominator → N/A, never 0% or a division error ----------
+def test_a12_zero_denominator_is_na(client, admin, riya):
+    c = live(client, admin, riya)
+    rep = client.get(f"/business/campaigns/{c['id']}/report", headers=riya)
+    assert rep.status_code == 200
+    r = rep.json(); assert r["impressions"] == 0
+    for k in ("ctr", "cpm", "cpc", "engagementRate", "completionRate", "viewRate"):
+        if k in r: assert r[k] is None, f"{k}={r[k]!r} with 0 impressions (should be None / N/A)"
+    csv = client.get(f"/business/campaigns/{c['id']}/report.csv", headers=riya)
+    if csv.status_code not in (404, 405):                                                                 # CSV export arrives with #290
+        assert csv.status_code == 200 and "nan" not in csv.text.lower() and "inf" not in csv.text.lower()
+
+
+# ---------- A19 synthetic load on ad serving (local only, small) ----------
+def test_a19_synthetic_load(client, admin, riya):
+    c = live(client, admin, riya)
+    v = login(client, "u4@demo.vibeloop.app")
+    N, W = 200, 8
+    def one(_):
+        t = time.perf_counter(); r = client.get("/ads/slot?place=feed", headers=v); return r.status_code, (time.perf_counter() - t) * 1000
+    with cf.ThreadPoolExecutor(W) as ex: res = list(ex.map(one, range(N)))
+    codes = [s for s, _ in res]; ms = sorted(m for _, m in res)
+    p95 = ms[int(0.95 * len(ms)) - 1]
+    print(f"A19 evidence: {N} requests, {W} workers, 5xx={sum(s >= 500 for s in codes)}, p50={statistics.median(ms):.0f}ms p95={p95:.0f}ms")
+    assert not any(s >= 500 for s in codes)
+    with SessionLocal() as db:
+        from app import models_ads as A
+        cc = db.get(A.Campaign, c["id"]); assert cc.spent <= cc.budget                                   # serving load never overspends
+    assert p95 < 2000
