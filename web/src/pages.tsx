@@ -4,6 +4,7 @@ import {
   type Advertiser, type Billing, type Campaign, type Creative, type Invoice, type Lead, type Report,
 } from './api';
 import { Empty, Field, FormError, Gate, Stat, Status, useAction, useLoad } from './ui';
+import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go } from './router';
 
 const SUPPORT = 'support@dendo.store';
@@ -143,14 +144,16 @@ export function Campaigns() {
 }
 
 type Draft = { name: string; type: string; objective: string; postId: string; url: string; pricing: string; budget: string; dailyCap: string; start: string; end: string;
-  countries: string; interests: string; adultsOnly: boolean; placements: string[] };
+  countries: string; interests: string; adultsOnly: boolean; placements: string[]; extra: ExtraTargeting; androidUrl: string; iosUrl: string };
 const toDraft = (c?: Campaign): Draft => {
   const now = Date.now() + 3600_000;
-  return { name: c?.name ?? '', type: c?.type ?? 'profile_promotion', objective: c?.objective ?? 'reach', postId: c?.postId ?? '', url: String(c?.creative?.url ?? ''),
+  const qs = new URLSearchParams(location.hash.split('?')[1] ?? '');
+  return { name: c?.name ?? '', type: c?.type ?? (qs.get('post') ? 'sponsored_post' : 'profile_promotion'), objective: c?.objective ?? qs.get('objective') ?? 'reach', postId: c?.postId ?? qs.get('post') ?? '', url: String(c?.creative?.url ?? ''),
     pricing: c?.pricing ?? 'cpm', budget: c ? String(c.budget / 100) : '500', dailyCap: c?.dailyCap ? String(c.dailyCap / 100) : '',
     start: toIstInput(c?.startAt ?? now), end: toIstInput(c?.endAt ?? now + 7 * 86_400_000),
     countries: ((c?.targeting?.countries as string[]) ?? ['IN']).join(', '), interests: ((c?.targeting?.interests as string[]) ?? []).join(', '),
-    adultsOnly: Boolean(c?.targeting?.adultsOnly), placements: c?.placements ?? ['feed'] };
+    adultsOnly: Boolean(c?.targeting?.adultsOnly), placements: c?.placements ?? ['feed'], extra: emptyExtra(c?.targeting),
+    androidUrl: String(c?.creative?.androidUrl ?? ''), iosUrl: String(c?.creative?.iosUrl ?? '') };
 };
 const STEPS = ['Objective', 'Audience', 'Budget & schedule', 'Review'] as const;
 
@@ -164,8 +167,8 @@ export function CampaignWizard({ existing, adv }: { existing?: Campaign; adv: Ad
   const list = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean);
   const budget = Math.round(Number(d.budget) * 100), cap = d.dailyCap ? Math.round(Number(d.dailyCap) * 100) : null;
   const body = () => ({ name: d.name.trim(), type: d.type, objective: d.objective, postId: d.type === 'sponsored_post' ? d.postId.trim() || null : null,
-    creative: d.url ? { url: d.url.trim() } : {}, pricing: d.pricing, budget, dailyCap: cap, startAt: fromIstInput(d.start), endAt: fromIstInput(d.end),
-    targeting: { countries: list(d.countries).map(x => x.toUpperCase()), interests: list(d.interests), adultsOnly: d.adultsOnly }, placements: d.placements });
+    creative: { ...(d.url ? { url: d.url.trim() } : {}), ...(d.objective === 'app_installs' ? { ...(d.androidUrl ? { androidUrl: d.androidUrl.trim() } : {}), ...(d.iosUrl ? { iosUrl: d.iosUrl.trim() } : {}) } : {}) }, pricing: d.pricing, budget, dailyCap: cap, startAt: fromIstInput(d.start), endAt: fromIstInput(d.end),
+    targeting: { countries: list(d.countries).map(x => x.toUpperCase()), interests: list(d.interests), adultsOnly: d.adultsOnly, ...extraToTargeting(d.extra) }, placements: d.placements });
   const save = () => a.run(async () => {
     const c = existing ? await api<Campaign>(`/business/campaigns/${existing.id}`, { method: 'PUT', body: body() }) : await api<Campaign>('/business/campaigns', { method: 'POST', body: body() });
     go(`/campaigns/${c.id}`);
@@ -183,6 +186,10 @@ export function CampaignWizard({ existing, adv }: { existing?: Campaign; adv: Ad
           {d.type === 'sponsored_post' && <Field label="Post ID *" hint="Open the post in Glow → Share → Copy ID. It must be your own visible post."><input value={d.postId} onChange={e => set('postId', e.target.value)} required maxLength={40} /></Field>}
           <Field label="Objective"><select value={d.objective} onChange={e => set('objective', e.target.value)}>{OBJECTIVES.map(o => <option key={o} value={o}>{o.replace('_', ' ')}</option>)}</select></Field>
           <Field label="Landing page (optional)" hint="https:// only; checked by review"><input type="url" value={d.url} onChange={e => set('url', e.target.value)} pattern="https://.*" /></Field>
+          {d.objective === 'app_installs' && <div className="grid2">
+            <Field label="Google Play link" hint="https://play.google.com/store/apps/details?id=…"><input type="url" value={d.androidUrl} onChange={e => set('androidUrl', e.target.value)} pattern="https://play\.google\.com/.*" /></Field>
+            <Field label="App Store link" hint="https://apps.apple.com/…"><input type="url" value={d.iosUrl} onChange={e => set('iosUrl', e.target.value)} pattern="https://apps\.apple\.com/.*" /></Field>
+          </div>}
         </>}
         {step === 1 && <>
           {aud.data?.length ? <Field label="Saved audiences"><select defaultValue="" onChange={e => { const p = aud.data!.find(x => x.id === e.target.value); if (p) setD({ ...d, countries: ((p.targeting.countries as string[]) ?? []).join(', '), interests: ((p.targeting.interests as string[]) ?? []).join(', '), adultsOnly: !!p.targeting.adultsOnly }); }}><option value="">Choose…</option>{aud.data.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field> : null}
@@ -192,6 +199,7 @@ export function CampaignWizard({ existing, adv }: { existing?: Campaign; adv: Ad
           <fieldset className="field"><legend className="field__label">Placements (Glow only)</legend>
             {PLACEMENTS.map(p => <label key={p} className="check"><input type="checkbox" checked={d.placements.includes(p)} onChange={e => set('placements', e.target.checked ? [...d.placements, p] : d.placements.filter(x => x !== p))} /> {p}</label>)}
           </fieldset>
+          <TargetingExtra x={d.extra} set={x => set('extra', x)} />
           <p className="muted small">Hush, chats, calls and private messages never show ads. Teens never receive personalised ads.</p>
           <div className="row">
             <button type="button" className="btn" onClick={() => api<typeof est>('/business/campaigns/estimate', { method: 'POST', body: { targeting: { countries: list(d.countries).map(x => x.toUpperCase()), interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(setEst).catch(() => setEst({ estimate: null, atLeast: null, note: 'Estimates are not available on this server yet.' }))}>Estimate audience</button>
@@ -244,7 +252,7 @@ export function CampaignDetail({ id }: { id: string }) {
   return (
     <Gate q={q}>{c => (
       <section className="page">
-        <p><a href="#/campaigns">← Campaigns</a></p>
+        <p><a href="#/campaigns">← Campaigns</a> · <a href={`#/campaigns/${c.id}/preview`}>Full-screen preview</a></p>
         <div className="page__head"><h1>{c.name} <Status s={c.status} /></h1>
           <div className="row">
             {['draft', 'changes', 'rejected'].includes(c.status) && <><button className="btn" onClick={() => go(`/campaigns/${id}/edit`)}>Edit</button><button className="btn btn--primary" disabled={a.busy} onClick={() => act('submit')}>Submit for review</button></>}
