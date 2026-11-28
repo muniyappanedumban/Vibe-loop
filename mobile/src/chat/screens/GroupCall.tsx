@@ -9,6 +9,7 @@ import { ChatIcon } from '../ChatIcon';
 import { call, useSession } from '../../lib/api';
 import { onEvent, rtSend, useRealtime, connectRealtime } from '../../lib/realtime';
 import { feature } from '../../lib/config';
+import { joinSfu, SfuHandle, SfuPeer } from '../sfuCall';
 
 const RTC: any = Platform.OS === 'web'
   ? { RTCPeerConnection: (globalThis as any).RTCPeerConnection, RTCSessionDescription: (globalThis as any).RTCSessionDescription, RTCIceCandidate: (globalThis as any).RTCIceCandidate, mediaDevices: (globalThis as any).navigator?.mediaDevices }
@@ -35,7 +36,21 @@ export function GroupCall({ navigation, route }: any) {
   const rooms = feature('groupCallRooms');
   type Room = { host: boolean; lobby: boolean; myPerms: { mic: boolean; cam: boolean; screen: boolean }; waiting?: string[]; perms?: Record<string, { mic: boolean; cam: boolean; screen: boolean }> };
   const [room, setRoom] = useState<Room | null>(null); const [hostOpen, setHostOpen] = useState(false); const [waitingNames, setWaitingNames] = useState<Record<string, string>>({});
-  const loadRoom = async () => { if (!rooms || !callId.current) return; try { setRoom(await call<Room>('GET', `/calls/group/${callId.current}/room`)); } catch {} };
+  // #298 above 6 people: everyone moves to the SFU (call.group.mode). Mesh peers are closed; LiveKit carries media.
+  const sfu = useRef<SfuHandle | null>(null); const [sfuPeers, setSfuPeers] = useState<SfuPeer[]>([]); const [onSfu, setOnSfu] = useState(false);
+  const goSfu = async () => {
+    if (sfu.current || !callId.current || phaseRef.current === 'ended') return;
+    peers.current.forEach((_, id) => drop(id)); try { local.current?.getTracks().forEach((t: any) => t.stop()); } catch {} local.current = null;
+    setOnSfu(true);
+    try {
+      sfu.current = await joinSfu(callId.current, media, setSfuPeers, () => {
+        sfu.current = null; setSfuPeers([]);
+        if (phaseRef.current === 'in') setTimeout(goSfu, 1000);   // a permission change re-joins with the new token
+      });
+      setMuted(false); setCamOff(media !== 'video');
+    } catch (e: any) { setErr(e?.message ?? "Couldn't join the bigger call"); }
+  };
+  const loadRoom = async () => { if (!rooms || !callId.current) return; try { const r = await call<Room & { mode?: string }>('GET', `/calls/group/${callId.current}/room`); setRoom(r); if (r.mode === 'sfu') goSfu(); } catch {} };
   const hostDo = async (method: string, path: string, body?: any) => { try { setRoom(await call<Room>(method, `/calls/group/${callId.current}${path}`, body)); } catch (e: any) { setErr(e?.message ?? 'Could not do that'); } };
 
   const getMedia = async () => {
@@ -60,7 +75,7 @@ export function GroupCall({ navigation, route }: any) {
   const leave = (send = true) => {
     if (phaseRef.current === 'ended') return;
     if (send && callId.current) rtSend({ type: 'call.group.leave', callId: callId.current });
-    cleanup(); setPhase('ended'); setTimeout(() => navigation.canGoBack() && navigation.goBack(), 700);
+    cleanup(); const h = sfu.current; sfu.current = null; h?.leave().catch(() => {}); setPhase('ended'); setTimeout(() => navigation.canGoBack() && navigation.goBack(), 700);
   };
   const go = async () => {
     try {
@@ -102,6 +117,7 @@ export function GroupCall({ navigation, route }: any) {
       onEvent('call.group.lobby', ev => { if (mine(ev)) { callId.current = ev.callId; setPhase('joining'); setErr('Waiting for the host to let you in…'); } }),
       onEvent('call.group.admitted', ev => { if (mine(ev)) { setErr(null); rtSend({ type: 'call.group.join', callId: ev.callId }); } }),
       onEvent('call.group.waiting', ev => { if (mine(ev)) { setWaitingNames(w => ({ ...w, [ev.user.id]: ev.user.name })); loadRoom(); } }),
+      onEvent('call.group.mode', ev => { if (mine(ev) && ev.mode === 'sfu') goSfu(); }),
       onEvent('call.group.removed', ev => { if (mine(ev)) { setErr('The host removed you from this call'); leave(false); } }),
       onEvent('call.group.perms', ev => {
         if (!mine(ev)) return; const pr = ev.perms;
@@ -112,7 +128,7 @@ export function GroupCall({ navigation, route }: any) {
       onEvent('error', ev => { if (String(ev.ref ?? '').startsWith('call.group.')) { setErr(ev.code === 'call_full' ? 'This call is full' : ev.code === 'removed' ? 'The host removed you from this call' : ev.message); if (['call.group.start', 'call.group.join'].includes(ev.ref)) cleanup(); } }),
     ];
     if (!prm.ring) go();
-    return () => { offs.forEach(f => f()); if (phaseRef.current !== 'ended' && callId.current) rtSend({ type: 'call.group.leave', callId: callId.current }); cleanup(); };
+    return () => { offs.forEach(f => f()); sfu.current?.leave().catch(() => {}); sfu.current = null; if (phaseRef.current !== 'ended' && callId.current) rtSend({ type: 'call.group.leave', callId: callId.current }); cleanup(); };
   }, []);
   useEffect(() => { if (phase === 'in') loadRoom(); }, [phase, people.length]);
   useEffect(() => { if (phase !== 'in') return; const t = setInterval(() => setSecs(x => x + 1), 1000); return () => clearInterval(t); }, [phase]);
@@ -125,6 +141,7 @@ export function GroupCall({ navigation, route }: any) {
   const swapVideo = (track: any) => peers.current.forEach(p => p.pc.getSenders?.().filter((x: any) => x.track?.kind === 'video' || (!x.track && track)).forEach((x: any) => x.replaceTrack?.(track)));
   const stopShare = () => { try { screen.current?.getTracks().forEach((t: any) => t.stop()); } catch {} screen.current = null; swapVideo(local.current?.getVideoTracks()[0] ?? null); setSharing(false); };
   const toggleShare = async () => {
+    if (sfu.current) { const on = !sharing; return sfu.current.setScreen(on).then(() => setSharing(on)).catch((e: any) => setErr(e.message)); }
     if (sharing) return stopShare();
     if (!may.screen) { setErr('Ask the host to allow screen share'); return; }
     try {
@@ -135,8 +152,10 @@ export function GroupCall({ navigation, route }: any) {
   useEffect(() => { if (sharing && room && !room.myPerms.screen) { stopShare(); setErr('The host turned screen share off'); } }, [room?.myPerms.screen]);
   useEffect(() => () => { try { screen.current?.getTracks().forEach((t: any) => t.stop()); } catch {} }, []);
   const may = room?.myPerms ?? { mic: true, cam: true, screen: false };
-  const toggleMute = () => { if (muted && !may.mic) { setErr('The host turned your mic off'); return; } local.current?.getAudioTracks().forEach((t: any) => (t.enabled = muted)); tell({ muted: !muted }); setMuted(!muted); };
-  const toggleCam = () => { if (camOff && !may.cam) { setErr('The host turned your camera off'); return; } local.current?.getVideoTracks().forEach((t: any) => (t.enabled = camOff)); tell({ camOff: !camOff }); setCamOff(!camOff); };
+  const toggleMute = () => { if (muted && !may.mic) { setErr('The host turned your mic off'); return; }
+    if (sfu.current) { sfu.current.setMic(muted).then(() => { tell({ muted: !muted }); setMuted(!muted); }).catch((e: any) => setErr(e.message)); return; } local.current?.getAudioTracks().forEach((t: any) => (t.enabled = muted)); tell({ muted: !muted }); setMuted(!muted); };
+  const toggleCam = () => { if (camOff && !may.cam) { setErr('The host turned your camera off'); return; }
+    if (sfu.current) { sfu.current.setCam(camOff).then(() => { tell({ camOff: !camOff }); setCamOff(!camOff); }).catch((e: any) => setErr(e.message)); return; } local.current?.getVideoTracks().forEach((t: any) => (t.enabled = camOff)); tell({ camOff: !camOff }); setCamOff(!camOff); };
   const others = people.filter(p => p.id !== me);
   const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
   const Btn = ({ on, icon, label, onPress, bg }: { on?: boolean; icon: any; label: string; onPress: () => void; bg?: string }) => (
@@ -151,7 +170,13 @@ export function GroupCall({ navigation, route }: any) {
       </Text>
       {err ? <Text style={gs.err}>{err}</Text> : null}
       <ScrollView contentContainerStyle={gs.grid}>
-        {others.map(x => { const p = peers.current.get(x.id); const video = media === 'video' && p?.stream && RTCView && !p.camOff;
+        {onSfu ? others.map(x => { const sp = sfuPeers.find(p => p.id === x.id); const ms = sp?.screen ?? sp?.video;
+          return <View key={x.id} style={gs.tile} accessible accessibilityLabel={`${x.name}${sp?.muted ? ', muted' : ''}${sp?.screen ? ', sharing screen' : ''}`}>
+            {ms && Platform.OS === 'web' ? React.createElement('video', { autoPlay: true, playsInline: true, muted: true, ref: (el: any) => { if (el && el.srcObject !== ms) el.srcObject = ms; }, style: { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: sp?.screen ? 'contain' : 'cover' } })
+              : <CAvatar name={x.name} h={x.hue ?? 190} size={72} uri={x.avatar} />}
+            <Text style={gs.name} numberOfLines={1}>{x.name}{sp?.muted ? ' · muted' : ''}{sp?.screen ? ' · screen' : ''}</Text>
+            {!sp ? <Text style={gs.conn}>connecting…</Text> : null}
+          </View>; }) : others.map(x => { const p = peers.current.get(x.id); const video = media === 'video' && p?.stream && RTCView && !p.camOff;
           return <View key={x.id} style={gs.tile} accessible accessibilityLabel={`${x.name}${p?.muted ? ', muted' : ''}${p && p.conn !== 'connected' ? ', connecting' : ''}`}>
             {video ? <RTCView streamURL={p!.stream.toURL()} style={StyleSheet.absoluteFill} objectFit="cover" /> : <CAvatar name={x.name} h={x.hue ?? 190} size={72} uri={x.avatar} />}
             <Text style={gs.name} numberOfLines={1}>{p?.hand ? '✋ ' : ''}{x.name}{p?.muted ? ' · muted' : ''}</Text>
@@ -160,7 +185,8 @@ export function GroupCall({ navigation, route }: any) {
         {phase === 'in' && !others.length ? <Text style={[gs.sub, { marginTop: 40 }]}>Waiting for others to join…</Text> : null}
       </ScrollView>
       {media === 'video' && local.current && RTCView && !camOff ? <RTCView streamURL={local.current.toURL()} style={gs.self} objectFit="cover" mirror /> : null}
-      {Platform.OS === 'web' && media === 'video' ? <Text style={[gs.sub, { fontSize: 12 }]}>Video tiles show in the mobile app</Text> : null}
+      {onSfu ? <Text style={[gs.sub, { fontSize: 12 }]}>Big call · on the media server</Text> : null}
+      {Platform.OS === 'web' && media === 'video' && !onSfu ? <Text style={[gs.sub, { fontSize: 12 }]}>Video tiles show in the mobile app</Text> : null}
       {chatOpen && phase === 'in' ? <View style={{ backgroundColor: 'rgba(0,0,0,.55)', marginHorizontal: 12, borderRadius: 14, padding: 10, maxHeight: 220 }}>
         <ScrollView>{lines.length ? lines.map((l, i) => <Text key={i} style={{ color: '#fff', marginBottom: 4 }}><Text style={{ fontWeight: '700' }}>{l.who}: </Text>{l.text}</Text>) : <Text style={gs.sub}>Messages here are only for people in this call and aren't saved.</Text>}</ScrollView>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><TextInput value={say} onChangeText={setSay} onSubmitEditing={chatSend} placeholder="Say something" placeholderTextColor="rgba(255,255,255,.5)" maxLength={300} style={{ flex: 1, color: '#fff', borderWidth: 1, borderColor: 'rgba(255,255,255,.3)', borderRadius: 10, paddingHorizontal: 10, height: 40 }} />
@@ -189,7 +215,7 @@ export function GroupCall({ navigation, route }: any) {
           <Btn on={hand} icon="wave" label={hand ? 'Lower hand' : 'Raise hand'} onPress={raise} />
           <Btn on={chatOpen} icon="chats" label="Call chat" onPress={() => setChatOpen(!chatOpen)} />
           {media === 'video' ? <Btn on={camOff} icon={camOff ? 'eye' : 'video'} label={camOff ? 'Turn camera on' : 'Turn camera off'} onPress={toggleCam} /> : null}
-          {rooms && media === 'video' && RTC?.mediaDevices?.getDisplayMedia && (may.screen || sharing) ? <Btn on={sharing} icon="share" label={sharing ? 'Stop sharing screen' : 'Share screen'} onPress={toggleShare} /> : null}
+          {rooms && (onSfu || (media === 'video' && RTC?.mediaDevices?.getDisplayMedia)) && (may.screen || sharing) ? <Btn on={sharing} icon="share" label={sharing ? 'Stop sharing screen' : 'Share screen'} onPress={toggleShare} /> : null}
           {room?.host ? <Btn on={hostOpen} icon="gear" label={`Host controls${room.waiting?.length ? `, ${room.waiting.length} waiting` : ''}`} onPress={() => setHostOpen(!hostOpen)} /> : null}
           <Btn icon="close" label="Leave call" onPress={() => leave()} bg="#E5484D" />
         </>}

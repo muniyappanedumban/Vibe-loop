@@ -107,6 +107,8 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
             ps.append({"id": u.id, "joinedAt": now_ms(), "leftAt": None}); c.participants = ps
         db.commit()
         publish([i for i in ids if i != u.id], {"type": "call.group.joined", "callId": c.id, "user": user_json(u)})
+        from .group_call_rooms import after_join  # #298: past 6 people → everyone moves to the SFU
+        after_join(db, c, u, sorted(set(ids) | {u.id}))
         return {"type": "call.group.state", **_state(db, c)}
     if u.id not in ids: return err("bad_state", "Join the call first", t)
     if t == "call.group.signal":

@@ -84,7 +84,19 @@ def gate_join(db: Session, c: GroupCall, u: M.User) -> dict | None:
 
 
 def mode(c: GroupCall, live_count: int, db: Session) -> str:
+    """mesh for 6 or fewer. Once a call passes 6 (and the media server is set up) it moves to the SFU and stays there
+    for the rest of the call, so people aren't bounced between the two as others come and go."""
+    if state(db, c.id).get("sfu"): return "sfu"
     return "sfu" if live_count > MESH_MAX and sfu_ready(db) else "mesh"
+
+
+def after_join(db: Session, c: GroupCall, u: M.User, live_ids: list[str]):
+    """group_calls join hook (after the person is added): the 7th person moves everyone to the SFU (call.group.mode)."""
+    if not enabled(db, u): return
+    d = state(db, c.id)
+    if d.get("sfu") or len(live_ids) <= MESH_MAX or not sfu_ready(db): return
+    d["sfu"] = True; save(db, c.id, d); db.commit()
+    _tell(live_ids, {"type": "call.group.mode", "callId": c.id, "mode": "sfu"})
 
 
 def _call(db: Session, cid: str, u: M.User, host: bool = False) -> GroupCall:

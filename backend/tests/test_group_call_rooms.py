@@ -76,3 +76,23 @@ def test_mesh_up_to_six_sfu_needs_server(client, riya, admin):
         assert client.post(f"/calls/group/{cid}/token", headers=riya).status_code == 503
         r.send_json({"type": "call.group.leave", "callId": cid}); recv_until(r, "call.group.left")
     set_features(client, admin, groupCallRooms=False)
+
+
+def test_seventh_person_moves_call_to_sfu(client, riya, admin, monkeypatch):
+    set_features(client, admin, groupCallRooms=True)
+    _sfu(monkeypatch)
+    from app import group_call_rooms as G, group_calls as GC
+    from app.db import SessionLocal
+    from app.models_group_calls import GroupCall
+    with _ws(client, riya) as r:
+        r.send_json({"type": "call.group.start", "convId": "cv_weekend", "media": "video"}); cid = recv_until(r, "call.group.state")["callId"]
+        assert client.get(f"/calls/group/{cid}/room", headers=riya).json()["mode"] == "mesh"
+        db = SessionLocal(); c = db.get(GroupCall, cid); u = db.get(GC.M.User, "usr_riya")
+        G.after_join(db, c, u, ["usr_riya", "a", "b", "c", "d", "e"])            # 6: stays mesh
+        assert not G.state(db, cid).get("sfu")
+        G.after_join(db, c, u, ["usr_riya", "a", "b", "c", "d", "e", "f"])       # 7: moves to the SFU, sticky
+        assert recv_until(r, "call.group.mode")["mode"] == "sfu"
+        db.close()
+        assert client.get(f"/calls/group/{cid}/room", headers=riya).json()["mode"] == "sfu"
+        r.send_json({"type": "call.group.leave", "callId": cid}); recv_until(r, "call.group.left")
+    set_features(client, admin, groupCallRooms=False)
