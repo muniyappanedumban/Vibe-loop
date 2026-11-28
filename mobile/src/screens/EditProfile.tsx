@@ -9,6 +9,7 @@ import { call, online, useSession } from '../lib/api';
 import { useChat, chat } from '../chat/useChat';
 import { useStore } from '../store/useStore';
 import { uploadMedia } from '../lib/uploads';
+import { useFeature } from '../lib/config';
 
 // All 28 states + 8 UTs (lib/india); same codes as before (TN, KA, KL, MH, DL, WB, TS, GJ …).
 // Avatar & cover use the same resumable /uploads flow as Drops and Blinks.
@@ -16,7 +17,7 @@ const uploadImage = async (uri: string, mime: string) => (await uploadMedia(uri,
 export function EditProfile({ navigation, route }: any) {
   const which: 'social' | 'chat' = route?.params?.module === 'chat' ? 'chat' : 'social';
   const p = useChat(s => s.profile); const me = useStore(s => s.user); const { toast, show } = useToast();
-  const [f, setF] = useState<any>({}); const [busy, setBusy] = useState(false);
+  const [f, setF] = useState<any>({}); const [busy, setBusy] = useState(false); const passportOn = useFeature('creatorPassport');
   useEffect(() => { if (!p) chat.loadAll().catch(() => {}); }, []);
   useEffect(() => { if (p) setF({ name: p.name, social_bio: p.social_bio, chat_bio: p.chat_bio, pronouns: p.pronouns ?? '', links: (p.links ?? []).join(' '), state: p.state ?? '', last_seen_visible: p.last_seen_visible !== false, avatar_social: p.avatar_social, avatar_chat: p.avatar_chat, cover: p.cover, profile_video: p.profile_video }); }, [p]);
   if (!online()) return <Screen><Header title="Edit profile" /><Text style={T.small}>Sign in to edit your profile.</Text></Screen>;
@@ -39,6 +40,7 @@ export function EditProfile({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Edit profile" sub={which === 'chat' ? 'Your Hush face' : 'Your Glow face'} />
+      {passportOn ? <Btn small title="Creator Passport" kind="ink" onPress={() => navigation.navigate('Passport')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}
       <Pressable onPress={() => pick('cover')} style={s.cover} accessibilityLabel="Change cover">{f.cover ? <Image source={{ uri: abs(f.cover)! }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: C.inkSoft, fontWeight: '700' }}>Add a cover photo (optional)</Text>}</Pressable>
       {f.cover ? <Btn small kind="ghost" title="Remove cover" icon="trash" style={{ alignSelf: 'flex-end', marginTop: 6 }} onPress={() => setF((x: any) => ({ ...x, cover: null }))} /> : null}
       <View style={{ flexDirection: 'row', gap: 16, marginTop: -36, paddingHorizontal: 12 }}>

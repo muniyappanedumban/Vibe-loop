@@ -13,7 +13,8 @@ import { useFeature, useLimit, useDefaults } from '../lib/config';
 import { Media } from '../components/Lens';
 import { EditedMedia } from '../components/EditedMedia';
 import { VideoClip } from '../components/VideoClip';
-import { call } from '../lib/api';
+import { call, useSession } from '../lib/api';
+import { Linking } from 'react-native';
 import { useSocial, Post } from '../store/useSocial';
 import { mediaUri } from './Studio';
 import { PostCard } from './Social';
@@ -57,8 +58,45 @@ function PostDetailScreen({ navigation, route }: any) {
         p ? (<>
           {p.scheduled ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '700' }}>Scheduled for {fmt(p.publishAt!)}</Text><Text style={T.small}>Only you can see this until then.</Text></Card> : null}
           <PostCard p={p} navigation={navigation} />
+          <DownloadCard post={p} />
         </>) : null}
     </Screen>
+  );
+}
+
+/** §5 (vlq #325): download this Drop's media. Shown only when features.mediaDownloads is on and the server allows it.
+ *  Standard download is watermarked and free; watermark-free / UHD are per-media unlocks priced by the server (price book),
+ *  paid through the normal checkout — nothing unlocks on the client. Authors switch downloads on per Drop. */
+function DownloadCard({ post }: { post: Post }) {
+  const on = useFeature('mediaDownloads'); const { toast, show } = useToast();
+  const [allowed, setAllowed] = useState<boolean | null>(null); const [need, setNeed] = useState<{ kind: string; sku: string; ref: string } | null>(null); const [busy, setBusy] = useState(false);
+  if (!on) return null;
+  const open = (url: string) => Linking.openURL(useSession.getState().apiUrl.replace(/\/+$/, '') + url).catch(() => {});
+  const get = async (q: string) => { setBusy(true); setNeed(null);
+    try { const r = await call<any>('GET', `/posts/${encodeURIComponent(post.id)}/download?${q}`); open(r.url); show(r.watermark ? 'Downloading with watermark' : 'Downloading'); }
+    catch (e: any) { if (e.status === 402 && e.body?.detail?.sku) setNeed(e.body.detail); else show(e.message, 'err'); } finally { setBusy(false); } };
+  const unlock = async () => { if (!need) return; setBusy(true);
+    try { const q = await call<any>('POST', '/pricing/quote', { items: [{ code: need.sku, ref: need.ref }] });
+      const r = await call<any>('POST', `/pricing/quotes/${q.id}/confirm`, {});
+      if (r.payUrl) { Linking.openURL(r.payUrl).catch(() => {}); show(r.testMode ? 'Test checkout opened — unlocks after payment is confirmed' : 'Checkout opened — unlocks after payment is confirmed'); } }
+    catch (e: any) { show(e.status === 400 ? 'This unlock isn’t on sale yet' : e.message, 'err'); } finally { setBusy(false); } };
+  const toggle = async (v: boolean) => { try { const r = await call<any>('PUT', `/posts/${encodeURIComponent(post.id)}/download-settings`, { downloads: v }); setAllowed(r.downloads); show(v ? 'Downloads allowed' : 'Downloads off'); } catch (e: any) { show(e.message, 'err'); } };
+  return (
+    <Card style={{ marginTop: 12 }}>
+      <Text style={T.h3}>Download</Text>
+      {post.mine ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+        <Btn small title={allowed ? 'Downloads on' : 'Allow downloads'} kind={allowed ? 'ink' : undefined} onPress={() => toggle(!allowed)} />
+      </View> : null}
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+        <Btn small title="Download" disabled={busy} onPress={() => get('item=0')} />
+        <Btn small title="No watermark" kind="ink" disabled={busy} onPress={() => get('item=0&clean=1')} />
+        <Btn small title="UHD" kind="ink" disabled={busy} onPress={() => get('item=0&quality=uhd')} />
+      </View>
+      {need ? <View style={{ marginTop: 8 }}><Text style={T.small}>{need.kind === 'uhd' ? 'UHD' : need.kind === 'clean' ? 'Watermark-free download' : 'This'} needs a one-time unlock for this media.</Text>
+        <Btn small title="Unlock" disabled={busy} onPress={unlock} style={{ marginTop: 6 }} /></View> : null}
+      <Text style={[T.small, { marginTop: 8 }]}>Watermarks discourage re-sharing; they can’t stop a determined copier.</Text>
+      {toast}
+    </Card>
   );
 }
 
