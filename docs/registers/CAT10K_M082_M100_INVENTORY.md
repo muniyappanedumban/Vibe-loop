@@ -18,12 +18,15 @@ Batch 2 (M092 Recovery, app side; client reads `catalog.off` through `mobile/src
 - M092.A10 Troubleshooting bundle — app version, platform, server, last sync, push test; share with support
 - App: `Diagnostics` screen
 
+Batch 3 (M083 Community discovery, Hush; kv only, no migration; region tags stay in vibeloop2's #391):
+- M083.A02 Topic tags · M083.A03 Directory (search + filters) · M083.A05 New member guide · M083.A07 Language filter · M083.A09 Save community
+- API `/towns/{tid}/meta`, `/towns/discover`, `/towns/tags`, `/towns/{tid}/welcome`, `/me/saved-hoods`; app `HoodDiscover`
+
 Known overlaps to resolve rather than rebuild: M086.A03 notification pause has three mechanisms (wellbeing quietMode, push
 quietHours, Night Owl). Skipped because others own them: vibeloop5 #266–#270 (curated-100 batch 1), theme/appearance
 (vibeloop3 #257/#423), content-prefs app UI (#312/#316), help screens (#345/#348).
 
-Next batches (MISSING, user-facing, no paid provider): Hood save/tags/new-member guide/
-language filter (M083), autoplay/feed density/preferred media (M098), time format & clipboard timeout (M097), reset
+Next batches (MISSING, user-facing, no paid provider): autoplay/feed density/preferred media (M098), time format & clipboard timeout (M097), reset
 notifications & important digest (M100), mindful pause & focus streak (M086), revision reminder & flashcards (M084),
 favourite chat & quick note (M094), restore last tab (M092.A04), idea board + feature-request vote (M082),
 voice speed & caption background (M093).

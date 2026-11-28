@@ -44,3 +44,6 @@ ADDON_ENTRIES.push({ route: 'CreatorSafety', title: 'Creator safety', sub: 'Ment
 import { Diagnostics } from '../Diagnostics';
 Object.assign(ADDON_SCREENS, { Diagnostics });
 ADDON_ENTRIES.push({ route: 'Diagnostics', title: 'Recovery & diagnostics', sub: 'Crash reports, last sync, troubleshooting', icon: 'user', module: 'glow' } as any);
+import { HoodDiscover } from '../../chat/screens/HoodDiscover';
+Object.assign(ADDON_SCREENS, { HoodDiscover });
+ADDON_ENTRIES.push({ route: 'HoodDiscover', title: 'Find Hoods', sub: 'Communities by topic and language, saved Hoods', icon: 'user', module: 'hush' } as any);
