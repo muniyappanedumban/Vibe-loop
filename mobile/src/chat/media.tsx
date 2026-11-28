@@ -1,7 +1,7 @@
 // Hush photos & videos: picker (gallery + camera), inline chat bubble, and a fullscreen viewer.
 // Files go through the resumable upload + offline outbox (chat.send / chat.postStatus with a file).
 import React, { useState } from 'react';
-import { View, Text, Pressable, Image, Modal, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, Pressable, Image, Modal, StyleSheet, ActivityIndicator, PanResponder } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useSession } from '../lib/api';
 import { ChatIcon } from './ChatIcon';
@@ -53,12 +53,28 @@ function FullVideo({ uri }: { uri: string }) {
   const player = useVideoPlayer(uri, p => { p.loop = true; safePlay(p); });
   return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls />;
 }
+/** Pinch to zoom (1×–4×), drag while zoomed, double tap toggles 2× — core PanResponder, no extra native module. */
+export function ZoomImage({ uri }: { uri: string }) {
+  const [t, setT] = useState({ k: 1, x: 0, y: 0 }); const g = React.useRef({ d0: 0, k0: 1, x0: 0, y0: 0, tap: 0 }); const cur = React.useRef(t); cur.current = t;
+  const dist = (e: any) => { const [a, b] = e.nativeEvent.touches; return Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY); };
+  const pr = React.useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => true, onMoveShouldSetPanResponder: () => true,
+    onPanResponderGrant: e => { const n = Date.now(); if (n - g.current.tap < 280 && e.nativeEvent.touches.length < 2) setT(c => c.k > 1 ? { k: 1, x: 0, y: 0 } : { ...c, k: 2 }); g.current.tap = n; g.current.d0 = 0; g.current.k0 = cur.current.k; g.current.x0 = cur.current.x; g.current.y0 = cur.current.y; },
+    onPanResponderMove: (e, s) => {
+      if (e.nativeEvent.touches.length >= 2) { const d = dist(e); if (!g.current.d0) g.current.d0 = d; else setT(c => ({ ...c, k: Math.max(1, Math.min(4, g.current.k0 * d / g.current.d0)) })); }
+      else setT(c => c.k > 1 ? { ...c, x: g.current.x0 + s.dx, y: g.current.y0 + s.dy } : c);
+    },
+    onPanResponderRelease: () => setT(c => c.k <= 1.02 ? { k: 1, x: 0, y: 0 } : c),
+  }), []);
+  return <View style={StyleSheet.absoluteFill} {...pr.panHandlers}><Image source={{ uri }} resizeMode="contain" accessibilityLabel="Photo, pinch to zoom"
+    style={[StyleSheet.absoluteFill, { transform: [{ translateX: t.x }, { translateY: t.y }, { scale: t.k }] }]} /></View>;
+}
 /** Fullscreen viewer for a photo or video (tap ✕ or back to close). */
 export function MediaViewer({ media, onClose }: { media: { uri: string; kind: 'image' | 'video'; caption?: string } | null; onClose: () => void }) {
   return (
     <Modal visible={!!media} transparent={false} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: '#000' }}>
-        {media ? (media.kind === 'image' ? <Image source={{ uri: absUrl(media.uri) }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : <FullVideo uri={absUrl(media.uri)} />) : null}
+        {media ? (media.kind === 'image' ? <ZoomImage uri={absUrl(media.uri)} /> : <FullVideo uri={absUrl(media.uri)} />) : null}
         {media?.caption ? <View style={st.cap}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{media.caption}</Text></View> : null}
         <Pressable onPress={onClose} style={st.close} accessibilityLabel="Close viewer" accessibilityRole="button"><ChatIcon name="close" size={22} color="#fff" /></Pressable>
       </View>
