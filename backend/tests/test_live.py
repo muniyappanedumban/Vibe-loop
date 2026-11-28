@@ -97,3 +97,49 @@ def test_live_replay(client, admin, riya, monkeypatch):
     assert client.post(f"/live/{s['id']}/replay", json={"mediaUrl": url}, headers=riya).json()["postId"] == pid   # idempotent
     with SessionLocal() as db: p = db.get(M.Post, pid); assert p.author_id == "usr_riya" and p.kind == "motion" and p.audience == "public"
     assert client.get(f"/live/{s['id']}/replay", headers=person("usr_live_y")).json()["postId"] == pid
+
+
+def test_live_questions_and_vote(client, admin, riya, monkeypatch):
+    """SOC-095 questions (ask, upvote toggle, host answers/hides, rate limit) + SOC-096 vote (one ballot, close, replace)."""
+    on(client, admin); monkeypatch.setattr(L, "close_room", lambda cfg, room: True)
+    from app.ratelimit import limiter; limiter.reset()
+    s = client.post("/live", json={"title": "Q and vote"}, headers=riya).json(); lid = s["id"]
+    a, b = person("usr_lq_a"), person("usr_lq_b")
+    assert client.post(f"/live/{lid}/questions", json={"text": "Host asks?"}, headers=riya).status_code == 400
+    q1 = client.post(f"/live/{lid}/questions", json={"text": "Which camera?"}, headers=a).json()[0]["id"]
+    q2 = [q for q in client.post(f"/live/{lid}/questions", json={"text": "Next episode when?"}, headers=b).json() if q["mine"]][0]["id"]
+    assert client.post(f"/live/{lid}/questions/{q1}/upvote", headers=a).status_code == 400            # own question
+    top = client.post(f"/live/{lid}/questions/{q2}/upvote", headers=a).json()[0]; assert top["id"] == q2 and top["votes"] == 1
+    assert client.post(f"/live/{lid}/questions/{q2}/upvote", headers=a).json()[0]["votes"] in (0,)    # toggle off
+    assert client.post(f"/live/{lid}/questions/{q1}", json={"action": "answered"}, headers=a).status_code == 403
+    out = client.post(f"/live/{lid}/questions/{q1}", json={"action": "answered"}, headers=riya).json(); assert out[-1]["id"] == q1 and out[-1]["answered"]
+    assert len(client.post(f"/live/{lid}/questions/{q2}", json={"action": "hide"}, headers=riya).json()) == 1
+    codes = [client.post(f"/live/{lid}/questions", json={"text": f"spam {i}"}, headers=b).status_code for i in range(4)]
+    assert 429 in codes
+    # vote
+    assert client.post(f"/live/{lid}/vote", json={"question": "Next?", "options": ["A", "B"]}, headers=a).status_code == 403
+    assert client.post(f"/live/{lid}/vote", json={"question": "Next?", "options": ["A", "a"]}, headers=riya).status_code == 400
+    vt = client.post(f"/live/{lid}/vote", json={"question": "Next topic?", "options": ["Food", "Travel", "Tech"]}, headers=riya).json()
+    r = client.post(f"/live/{lid}/vote/{vt['id']}", json={"option": 1}, headers=a).json(); assert r["options"][1]["votes"] == 1 and r["myChoice"] == 1
+    assert client.post(f"/live/{lid}/vote/{vt['id']}", json={"option": 0}, headers=a).status_code == 409   # one ballot
+    assert client.post(f"/live/{lid}/vote/{vt['id']}", json={"option": 3}, headers=b).status_code == 400
+    client.post(f"/live/{lid}/vote/{vt['id']}/close", headers=riya)
+    assert client.post(f"/live/{lid}/vote/{vt['id']}", json={"option": 0}, headers=b).status_code == 409
+    assert client.get(f"/live/{lid}/vote", headers=b).json()["vote"]["total"] == 1
+    vt2 = client.post(f"/live/{lid}/vote", json={"question": "Again?", "options": ["Yes", "No"]}, headers=riya).json()
+    assert client.post(f"/live/{lid}/vote/{vt['id']}", json={"option": 0}, headers=b).status_code == 404     # old vote replaced
+    assert client.get(f"/live/{lid}/vote", headers=b).json()["vote"]["id"] == vt2["id"]
+
+
+def test_audio_room(client, admin, riya, monkeypatch):
+    """SOC-098: audio-only live; host token may publish microphone only; video lives unchanged."""
+    on(client, admin); monkeypatch.setattr(L, "close_room", lambda cfg, room: True)
+    from app.ratelimit import limiter; limiter.reset()
+    s = client.post("/live", json={"title": "Chai talk", "mode": "audio"}, headers=riya).json()
+    assert s["mode"] == "audio"
+    g = jwt.decode(s["token"], options={"verify_signature": False})["video"]; assert g["canPublishSources"] == ["microphone"]
+    v = client.post(f"/live/{s['id']}/join", headers=person("usr_ar_v")).json()
+    assert v["mode"] == "audio" and not jwt.decode(v["token"], options={"verify_signature": False})["video"]["canPublish"]
+    client.post(f"/live/{s['id']}/end", headers=riya)
+    s2 = client.post("/live", json={"title": "Video one"}, headers=riya).json()
+    assert s2["mode"] == "video" and "canPublishSources" not in jwt.decode(s2["token"], options={"verify_signature": False})["video"]

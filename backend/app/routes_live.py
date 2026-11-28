@@ -47,9 +47,12 @@ def _server(db: Session) -> dict:
     if not cfg: raise HTTPException(503, "Live needs the media server, which isn't set up yet")
     return cfg
 
+AUDIO_PREFIX = "liveaudio_"   # SOC-098: an audio room is a live whose room name has this prefix (no new column)
+
 def room_token(cfg: dict, room: str, identity: str, name: str, publish: bool, admin: bool = False, ttl: int = TOKEN_TTL) -> str:
     now = int(time.time())
     grant = {"room": room, "roomJoin": True, "canSubscribe": True, "canPublish": publish, "canPublishData": True}
+    if publish and room.startswith(AUDIO_PREFIX): grant["canPublishSources"] = ["microphone"]   # SOC-098 audio room: no camera
     if admin: grant = {"room": room, "roomAdmin": True, "roomCreate": True}
     return jwt.encode({"iss": cfg["apiKey"], "sub": identity, "name": name, "nbf": now, "exp": now + ttl, "video": grant}, cfg["apiSecret"], "HS256")
 
@@ -67,7 +70,8 @@ def close_room(cfg: dict, room: str) -> bool:
 
 def _live_json(v: M.LiveEvent, host: M.User | None = None) -> dict:
     return {"id": v.id, "title": v.title, "hostId": v.author_id, **({"host": {"handle": host.handle, "name": host.name}} if host else {}),
-            "status": v.status, "audience": v.audience, "startedAt": v.started_at, "endedAt": v.ended_at, "peakViewers": v.peak_viewers, "at": v.at}
+            "status": v.status, "audience": v.audience, "startedAt": v.started_at, "endedAt": v.ended_at, "peakViewers": v.peak_viewers, "at": v.at,
+            "mode": "audio" if (v.room or "").startswith(AUDIO_PREFIX) else "video"}
 
 def _get(db: Session, lid: str) -> M.LiveEvent:
     v = db.get(M.LiveEvent, lid)
@@ -83,6 +87,7 @@ def _may_watch(db: Session, v: M.LiveEvent, u: M.User):
 
 class StartIn(BaseModel):
     title: str = Field(min_length=3, max_length=120); audience: Literal["everyone", "followers"] = "everyone"
+    mode: Literal["video", "audio"] = "video"   # SOC-098 Audio Room: voice only, the host's token can't publish camera
 
 @router.post("/live")
 def start(b: StartIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
@@ -92,7 +97,7 @@ def start(b: StartIn, u: M.User = Depends(write_limit("post")), db: Session = De
     assert_not_restricted(u); cfg = _server(db)
     if db.scalar(select(M.LiveEvent.id).where(M.LiveEvent.author_id == u.id, M.LiveEvent.status == "live")): raise HTTPException(409, "You're already live")
     v = M.LiveEvent(id=nid("lv"), author_id=u.id, title=b.title.strip(), at=now_ms(), hue=(u.hue or 200), status="live", audience=b.audience, started_at=now_ms())
-    v.room = f"live_{v.id}"; db.add(v); db.flush(); audit(db, u.handle, "live.start", v.id); db.commit()
+    v.room = f"{AUDIO_PREFIX if b.mode == 'audio' else 'live_'}{v.id}"; db.add(v); db.flush(); audit(db, u.handle, "live.start", v.id); db.commit()
     return {**_live_json(v), "url": cfg["url"], "token": room_token(cfg, v.room, u.id, u.name, publish=True)}
 
 @router.get("/live")
@@ -229,3 +234,109 @@ def publish_replay(lid: str, b: ReplayIn, u: M.User = Depends(current_user), db:
 def get_replay(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     v = _get(db, lid); _may_watch(db, v, u)
     row = db.get(M.KV, ("live_replay", lid)); return {"postId": row.value["postId"] if row else None}
+
+
+# ---------- SOC-095 live questions + SOC-096 live vote ----------
+# Kept in one KV row per live (atomic upsert + row lock, like reactions); no new tables. Ended lives keep them read-only.
+Q_MAX, Q_LIMIT, Q_WINDOW = 200, 3, 60
+
+def _state(db: Session, ns: str, lid: str) -> M.KV:
+    from sqlalchemy.dialects.postgresql import insert
+    db.execute(insert(M.KV).values(ns=ns, key=lid, value={}).on_conflict_do_nothing())
+    return db.execute(select(M.KV).where(M.KV.ns == ns, M.KV.key == lid).with_for_update()).scalar_one()
+
+def _live_only(v: M.LiveEvent):
+    if v.status != "live": raise HTTPException(410, "This live has ended")
+
+def _q_out(items: list, uid: str) -> list:
+    rows = [{"id": q["id"], "text": q["text"], "by": q["by"], "votes": len(q["up"]), "mine": q["by"] == uid, "upvoted": uid in q["up"],
+             "answered": q["answered"], "at": q["at"]} for q in items if not q.get("hidden")]
+    return sorted(rows, key=lambda q: (q["answered"], -q["votes"], q["at"]))
+
+class QuestionIn(BaseModel): text: str = Field(min_length=3, max_length=200)
+
+@router.post("/live/{lid}/questions")
+def ask(lid: str, b: QuestionIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .ratelimit import limiter, _deny
+    v = _get(db, lid); _live_only(v); _may_watch(db, v, u)
+    if v.author_id == u.id: raise HTTPException(400, "Hosts answer questions, they don't ask them")
+    if (r := limiter.hit(f"live:q:{lid}:{u.id}", Q_LIMIT, Q_WINDOW)): _deny(r)
+    row = _state(db, "live_q", lid); items = list((row.value or {}).get("items", []))
+    if len(items) >= Q_MAX: raise HTTPException(409, "This live has all the questions it can take")
+    items.append({"id": nid("lq"), "text": b.text.strip(), "by": u.id, "up": [], "answered": False, "at": now_ms()})
+    row.value = {"items": items}; db.commit(); return _q_out(items, u.id)
+
+@router.get("/live/{lid}/questions")
+def questions(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    v = _get(db, lid); _may_watch(db, v, u)
+    row = db.get(M.KV, ("live_q", lid)); return _q_out(((row.value or {}).get("items", []) if row else []), u.id)
+
+def _q_edit(db: Session, lid: str, qid: str, fn):
+    row = _state(db, "live_q", lid); items = [dict(q) for q in (row.value or {}).get("items", [])]
+    q = next((q for q in items if q["id"] == qid and not q.get("hidden")), None)
+    if not q: raise HTTPException(404, "Question not found")
+    fn(q); row.value = {"items": items}; db.commit(); return items
+
+@router.post("/live/{lid}/questions/{qid}/upvote")
+def upvote(lid: str, qid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    v = _get(db, lid); _live_only(v); _may_watch(db, v, u)
+    def f(q):
+        if q["by"] == u.id: raise HTTPException(400, "You can't upvote your own question")
+        q["up"] = [x for x in q["up"] if x != u.id] if u.id in q["up"] else q["up"] + [u.id]   # tap again to undo
+    return _q_out(_q_edit(db, lid, qid, f), u.id)
+
+class QMarkIn(BaseModel): action: Literal["answered", "hide"]
+
+@router.post("/live/{lid}/questions/{qid}")
+def mark_question(lid: str, qid: str, b: QMarkIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    v = _get(db, lid)
+    if v.author_id != u.id: raise HTTPException(403, "Only the host can do this")
+    def f(q):
+        if b.action == "answered": q["answered"] = True
+        else: q["hidden"] = True
+    return _q_out(_q_edit(db, lid, qid, f), u.id)
+
+class VoteOpenIn(BaseModel):
+    question: str = Field(min_length=3, max_length=120); options: list[str] = Field(min_length=2, max_length=4)
+
+def _vote_out(vt: dict | None, uid: str) -> dict | None:
+    if not vt: return None
+    counts = [0] * len(vt["options"])
+    for i in vt["ballots"].values(): counts[i] += 1
+    return {"id": vt["id"], "question": vt["question"], "options": [{"text": t, "votes": c} for t, c in zip(vt["options"], counts)],
+            "open": vt["open"], "myChoice": vt["ballots"].get(uid), "total": len(vt["ballots"])}
+
+@router.post("/live/{lid}/vote")
+def open_vote(lid: str, b: VoteOpenIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    v = _get(db, lid); _live_only(v)
+    if v.author_id != u.id: raise HTTPException(403, "Only the host can start a vote")
+    opts = [o.strip() for o in b.options]
+    if any(not o or len(o) > 60 for o in opts) or len(set(o.lower() for o in opts)) != len(opts): raise HTTPException(400, "Options must be 1–60 characters and different")
+    row = _state(db, "live_vote", lid)
+    vt = {"id": nid("lvv"), "question": b.question.strip(), "options": opts, "ballots": {}, "open": True}
+    row.value = {"current": vt}; db.commit(); return _vote_out(vt, u.id)   # a new vote replaces the last one
+
+class BallotIn(BaseModel): option: int = Field(ge=0, le=3)
+
+@router.post("/live/{lid}/vote/{vid}")
+def cast(lid: str, vid: str, b: BallotIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    v = _get(db, lid); _live_only(v); _may_watch(db, v, u)
+    row = _state(db, "live_vote", lid); vt = dict((row.value or {}).get("current") or {})
+    if vt.get("id") != vid: raise HTTPException(404, "This vote is over")
+    if not vt["open"]: raise HTTPException(409, "Voting has closed")
+    if b.option >= len(vt["options"]): raise HTTPException(400, "No such option")
+    if u.id in vt["ballots"]: raise HTTPException(409, "You've already voted")
+    vt["ballots"] = {**vt["ballots"], u.id: b.option}; row.value = {"current": vt}; db.commit(); return _vote_out(vt, u.id)
+
+@router.post("/live/{lid}/vote/{vid}/close")
+def close_vote(lid: str, vid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    v = _get(db, lid)
+    if v.author_id != u.id: raise HTTPException(403, "Only the host can close a vote")
+    row = _state(db, "live_vote", lid); vt = dict((row.value or {}).get("current") or {})
+    if vt.get("id") != vid: raise HTTPException(404, "Vote not found")
+    vt["open"] = False; row.value = {"current": vt}; db.commit(); return _vote_out(vt, u.id)
+
+@router.get("/live/{lid}/vote")
+def current_vote(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    v = _get(db, lid); _may_watch(db, v, u)
+    row = db.get(M.KV, ("live_vote", lid)); return {"vote": _vote_out((row.value or {}).get("current") if row else None, u.id)}
