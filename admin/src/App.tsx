@@ -65,7 +65,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['analytics', 'Pulse Analytics'],
   ['bi', 'Business Intel'],
   ['trends', 'Regional Trends'],
-  ['feedsearch', 'Feed & Search'],
+  ['feedsearch', 'Stream & Search'],
   ['sounds', 'Sound Library'],
   ['location', 'Maps & Location'],
   ['announcements', 'Megaphone'],
@@ -1130,7 +1130,7 @@ const FEATURE_DESC: Record<string, string> = {
   blog: 'The Loopdown / Hush Notes (blog)', news: 'Fresh Wire (news)', appLinks: 'Get the Apps page', reviews: 'Reviews master switch', productReviews: 'Real Talk product reviews (needs Stash)', vouches: 'Vouches (creator reviews)', speakUp: 'Speak Up reports & tickets', promos: 'VibeLoop brand promos',
   chatCopy: 'Hush · Copy & Paste', quickPolish: 'Hush · Quick Polish (on-device grammar)', phrasebook: 'Hush · Phrasebook (common phrases)', smartChips: 'Hush · Smart reply chips', slashCommands: 'Hush · Slash commands', mysteryDrop: 'Hush · Mystery Drop', togetherTimer: 'Hush · Together Timer', placeDrop: 'Hush · Place Drop (location card)', partyChat: 'Hush · Party Chat (24h group)', readAloud: 'Hush · Read Aloud', chatExport: 'Hush · Chat export', hopBack: 'Hop Back between modules', hopShare: 'Hop Share to latest chat', outbox: 'Offline Outbox', fileDrop: 'Hush · File Drop (1 GB)', lenses: 'Glow · Vibe Lenses', autoEdit: 'Glow · Auto Edit for video', miniVote: 'Glow · Mini Vote polls', pin3: 'Glow · Pin 3', saveStack: 'Glow · Save Stack', loveTrail: 'Glow · Love Trail', moodDrop: 'Mood Drop', emojiSuggest: 'Emoji suggestions while typing',
   realtime: 'Realtime gateway (live messages over WebSocket)', readReceipts: 'Read receipts (seen ticks)', typing: 'Typing indicators', voiceNotes: 'Voice notes in chats', calls: 'Voice & video calls (WebRTC)', push: 'Push notifications (Expo)',
-  e2ee: 'End-to-end encrypted chats', snaps: 'Snaps (view-once photo drops)', storyViewers: 'Story viewers list', followRequests: 'Follow requests for private accounts', liveCamera: 'Live camera with lens overlays', demoMode: 'Offline demo button on sign-in', chatMedia: 'Hush · Photos & videos in chats', moodMedia: 'Hush · Photo & video Moods', hushSettings: 'Hush · Control Room (Hush settings)',
+  e2ee: 'End-to-end encrypted chats', snaps: 'Snaps (view-once photo drops)', storyViewers: 'Blink viewers list', followRequests: 'Follow requests for private accounts', liveCamera: 'Live camera with lens overlays', demoMode: 'Offline demo button on sign-in', chatMedia: 'Hush · Photos & videos in chats', moodMedia: 'Hush · Photo & video Moods', hushSettings: 'Hush · Control Room (Hush settings)',
 };
 const SCREEN_KEYS = ['Home', 'Explore', 'Create', 'Motion', 'Profile', 'Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe', 'NewLoop', 'LoopDetail', 'FanReact', 'Archive', 'Copilot', 'Editor', 'Audio', 'Memory',
   'ReleaseGate', 'Earnings', 'Payout', 'Notifications', 'Settings', 'Loops', 'Library', 'Sparks', 'NewPost', 'Vault', 'ChatThread', 'Search', 'Live', 'Emoji', 'Features', 'Growth', 'Trust', 'Learn',
@@ -1965,7 +1965,7 @@ type PromoTarget = { global: boolean; countries: string[]; zones: string[]; stat
 type PromoRow = { id?: string; title: string; body: string; kind: string; mediaUrl: string | null; url: string | null; cta: string | null; placement: string[];
   target: PromoTarget; startAt: number | null; endAt: number | null; active: boolean; priority: number; by?: string; at?: number; label?: string };
 type PromoPreview = { country: string; state: string; zones: string[]; enabled: boolean; items: PromoRow[] };
-const PROMO_PLACES: [string, string][] = [['home_banner', 'Home banner'], ['feed', 'Feed card'], ['chat_list', 'Chat list'], ['splash', 'Splash'], ['explore', 'Explore']];
+const PROMO_PLACES: [string, string][] = [['home_banner', 'Home banner'], ['feed', 'Stream card'], ['chat_list', 'Chat list'], ['splash', 'Splash'], ['explore', 'Explore']];
 const PROMO_KINDS = ['banner', 'card', 'video', 'image', 'link', 'post'];
 const NEW_PROMO: PromoRow = { title: '', body: '', kind: 'card', mediaUrl: null, url: 'https://vibeloop.app', cta: 'Learn more', placement: ['feed'],
   target: { global: true, countries: [], zones: [], states: [] }, startAt: null, endAt: null, active: true, priority: 0 };

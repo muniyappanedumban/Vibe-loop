@@ -54,7 +54,7 @@ function Queue() {
     {['pending', 'approved', 'rejected', 'suspended', ''].map(x => <option key={x || 'all'} value={x}>{x || 'all'}</option>)}</select>}>
     <p className="note">Creators apply from the app (Earn → Monetization). Nothing is switched on from follower counts alone. Teens can't be approved, and the server refuses it.</p>
     {msg && <p className="note">{msg}</p>}
-    <Gate rs={[r]}>{() => <table><thead><tr><th>Creator</th><th>Asked for</th><th>Checks</th><th>Followers</th><th>Status</th><th>Applied</th><th /></tr></thead><tbody>
+    <Gate rs={[r]}>{() => <table><thead><tr><th>Creator</th><th>Asked for</th><th>Checks</th><th>Fans</th><th>Status</th><th>Applied</th><th /></tr></thead><tbody>
       {r.data!.map(c => <tr key={c.creatorId}><td className="mono">{c.handle}</td>
         <td>{Object.entries(c.features || {}).filter(([, v]) => v).map(([k]) => k).join(', ') || '—'}</td>
         <td>{c.adult ? <Pill tone="mint">18+</Pill> : <Pill tone="red">age?</Pill>} {c.twoFactor ? <Pill tone="mint">2FA</Pill> : <Pill tone="amber">no 2FA</Pill>} {c.accountAgeDays != null && <small className="muted">{c.accountAgeDays} d old</small>}</td>
