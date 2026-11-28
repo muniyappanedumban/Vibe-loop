@@ -217,15 +217,25 @@ def put_welcome(b: dict[str, str], a: M.User = Depends(STAFF), db: Session = Dep
     db.merge(M.KV(ns="help", key="welcome", value=b)); audit(db, a.handle, "help.welcome", ",".join(b)); db.commit(); return b
 
 class Action(BaseModel): label: str = Field(min_length=2, max_length=40); route: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9]{1,39}$")
+class Media(BaseModel):  # EM-08-005: images / short videos shown inside an article (uploaded through /media first)
+    url: str = Field(pattern=r"^/media/[A-Za-z0-9_-]{4,40}\.[a-z0-9]{2,5}$"); alt: str = Field(min_length=3, max_length=200)
+    caption: str = Field(default="", max_length=200); afterParagraph: int = Field(default=0, ge=0, le=200)
 class MetaIn(BaseModel):
     category: str | None = Field(default=None, max_length=30); related: list[str] = Field(default_factory=list, max_length=8)
-    actions: list[Action] = Field(default_factory=list, max_length=4)
+    actions: list[Action] = Field(default_factory=list, max_length=4); media: list[Media] = Field(default_factory=list, max_length=8)
 
 @router.put("/admin/help/{slug}/meta")
 def put_meta(slug: str, b: MetaIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if not db.get(M.Page, slug): raise HTTPException(404, "Page not found")
     if b.category and b.category not in {c["id"] for c in _kv(db, "help", "categories", {"items": []})["items"]}: raise HTTPException(400, "Unknown category")
     if any(not db.get(M.Page, r) or r == slug for r in b.related): raise HTTPException(400, "Related articles must be other existing pages")
+    for m in b.media:
+        f = db.get(M.MediaFile, m.url.split("/")[-1].split(".")[0])
+        if not f or f.kind not in ("image", "video") or f.scan_status != "clean": raise HTTPException(400, f"{m.url}: must be an uploaded, scanned image or video")
+        if f.kind == "video" and (f.duration_sec or 0) > 120: raise HTTPException(400, f"{m.url}: help videos are at most 2 minutes")
+        f.public = True  # shown to everyone with the article
+    from .routes_pages import safe_md
+    safe_md(*[t for m in b.media for t in (m.alt, m.caption)])
     db.merge(M.KV(ns="help", key=f"meta:{slug}", value=b.model_dump())); audit(db, a.handle, "help.meta", slug); db.commit(); return b.model_dump()
 
 @router.get("/admin/help/stats")

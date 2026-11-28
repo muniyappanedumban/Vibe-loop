@@ -60,3 +60,17 @@ def test_typed_contacts(client, admin):
                                                               "business": {"email": "biz@example.org", "verified": False}})
     ch = client.get("/support/contacts?module=glow").json()["channels"]
     assert ch == {"privacy": {"email": "privacy@example.org"}}
+
+
+def test_article_media(client, admin):
+    from tests.test_v4 import upload, PNG
+    page(client, admin, "scan-qr", "Scan a group QR code")
+    img = upload(client, admin, "step1.png", PNG)
+    url = img["url"] if isinstance(img, dict) else img
+    bad = client.put("/admin/help/scan-qr/meta", headers=admin, json={"media": [{"url": "/media/nope0000.png", "alt": "Step one"}]})
+    assert bad.status_code == 400
+    assert client.put("/admin/help/scan-qr/meta", headers=admin, json={"media": [{"url": url, "alt": "<b>x</b>"}]}).status_code == 400
+    ok = client.put("/admin/help/scan-qr/meta", headers=admin, json={"media": [{"url": url, "alt": "Tap the QR icon", "caption": "Step 1", "afterParagraph": 1}]})
+    assert ok.status_code == 200
+    m = client.get("/support/help/scan-qr").json()["media"]
+    assert m == [{"url": url, "alt": "Tap the QR icon", "caption": "Step 1", "afterParagraph": 1}]

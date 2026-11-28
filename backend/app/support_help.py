@@ -93,7 +93,7 @@ def _extras(db: Session, slug: str) -> dict:
     """EM-08: related articles, related actions, counts — shown with the article."""
     m = _HC.article_meta(db, slug); c = _HC.counts(db, slug)
     rel = [{"slug": p.slug, "title": p.title} for p in db.scalars(select(M.Page).where(M.Page.slug.in_(m.get("related") or [""]), M.Page.published.is_(True)))]
-    return {"category": m.get("category"), "related": rel, "actions": m.get("actions") or [], "views": c.get("views", 0),
+    return {"category": m.get("category"), "related": rel, "actions": m.get("actions") or [], "media": m.get("media") or [], "views": c.get("views", 0),
             "helpful": c.get("helpful", 0), "unhelpful": c.get("unhelpful", 0)}
 
 def _ctx(module: str | None, platform: str | None, mode: str | None, lang: str | None, state: str | None, district: str | None, appVersion: str | None) -> Ctx:
