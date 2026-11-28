@@ -349,7 +349,8 @@ def test_theme_api_validation(client, admin):
     us = client.get("/app-config?country=US").json()["theme"]
     assert us["social"]["preset"] == "ocean" and us["chat"]["preset"] == "coral"
     p = client.get("/admin/theme/presets", headers=admin).json()
-    assert [x["key"] for x in p["social"]] == ["studio", "prism", "sunset", "ocean"] and [x["key"] for x in p["chat"]] == ["mono", "aqua", "midnight", "coral"]
+    assert [x["key"] for x in p["social"]][:4] == ["studio", "prism", "sunset", "ocean"] and [x["key"] for x in p["chat"]][:4] == ["mono", "aqua", "midnight", "coral"]
+    assert sum(x["key"].startswith("web_") for x in p["social"]) == 12 and all(x.get("label", "").startswith("Website · ") for x in p["chat"] if x["key"].startswith("web_"))  # #365 website designs
     r = client.put("/admin/config/zone:GLOBAL", headers=admin, json={"theme": {"social": {"primary": "#12345"}}})
     assert r.status_code == 422 and "#RRGGBB" in r.json()["detail"]
     r = client.put("/admin/config/zone:GLOBAL", headers=admin, json={"theme": {"chat": {"ink": "#DDDDDD"}}})
