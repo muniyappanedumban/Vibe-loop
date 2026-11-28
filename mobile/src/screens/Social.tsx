@@ -32,6 +32,7 @@ import { PromoSlot } from '../components/PromoSlot';
 import { SuggestBar, stickerToken, parseSticker } from '../components/SuggestBar';
 import { shareOutside } from './Micro';
 import { call as apiCall } from '../lib/api';
+import { QuickTapBar } from '../components/QuickTaps';
 import { isAudioUrl } from '../lib/uploads';
 import { VoicePlayer } from '../chat/VoiceNote';
 import { mediaUri } from './Studio';
@@ -278,6 +279,7 @@ export function Home({ navigation }: any) {
         <IconBtn name="search" label="Search" size={40} onPress={() => navigation.navigate('Search')} />
         <IconBtn name="bell" label="Pings" size={40} badge={unread || undefined} onPress={() => navigation.navigate('Notifications')} />
       </View>
+      <QuickTapBar navigation={navigation} />
       <Text style={s.hello} accessibilityRole="header">{greeting()}, {(me?.name ?? 'there').split(' ')[0]}</Text>
       <Text style={[T.small, { marginBottom: S.md }]}>{unread ? `${unread} new Ping${unread === 1 ? '' : 's'} · ` : ''}{week ? `${compact(week.totals.views)} views on your Drops this week` : 'Share a Drop, Blink or Flick today'}</Text>
       {week ? <Pressable onPress={() => navigation.navigate('CreatorInsights')} accessibilityRole="button" accessibilityLabel="Open creator insights">

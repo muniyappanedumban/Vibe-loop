@@ -9,7 +9,7 @@ import { LENSES, Media } from '../components/Lens';
 import { MediaTray } from '../components/MediaTray';
 import { EditedMedia } from '../components/EditedMedia';
 import { LocationPicker, MapPreview, PickedPlace } from '../components/LocationPicker';
-import { useMediaTray, toApiEdit, rotatedAr, isNoEdit } from '../lib/media';
+import { pickMany, useMediaTray, toApiEdit, rotatedAr, isNoEdit } from '../lib/media';
 import { VideoClip, VideoEdit, Caption } from '../components/VideoClip';
 import { useSocial } from '../store/useSocial';
 import { call, online, useSession } from '../lib/api';
@@ -84,6 +84,8 @@ export function NewPost({ navigation, route }: any) {
   useEffect(loadDraft, [route?.params?.draftId]);
   // Quiet Share is a Drop-only audience; a Blink is either public or Circle, so never let 'quiet' fall through to public.
   useEffect(() => { if (mode === 'story' && audience === 'quiet') setAudience('circle'); }, [mode, audience]);
+  // Quick photo (Vibe Tap / CAT10K M094.A03): open straight into the camera once.
+  useEffect(() => { if (route?.params?.camera) pickMany('camera', { allow: 'all' }).then(f => { if (f.length) tray.add(f); }).catch(e => show(e.message, 'err')); }, []);
   const frameIds = React.useRef<Record<string, string>>({}); const frameId = (k: string) => (frameIds.current[k] ??= uid('s'));
   const postVidMax = useLimit('postVideoMaxSec', 60); const blinkVidMax = useLimit('blinkVideoMaxSec', 60); const blinkMax = useLimit('blinkHours', 24); const glow = useDefaults()?.glow; const schedOn = glow?.schedulePosts !== false;
   const vidMax = mode === 'story' ? blinkVidMax : postVidMax; const hashOn = glow?.hashtags !== false; const mentOn = glow?.mentions !== false;
