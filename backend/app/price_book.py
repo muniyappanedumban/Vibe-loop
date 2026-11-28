@@ -30,7 +30,7 @@ from .security import audit, current_user
 from .perms import perm
 
 router = APIRouter()
-FIN = perm("finance")
+FIN = perm("pricing")  # §9 finance roles: finance_viewer/pricing_editor/finance_approver
 QUOTE_TTL = 30 * 60_000
 MAX_QTY = 100
 MIN_DIRECT = 1000  # paise: the smallest amount paid directly (₹10 = the smallest credit pack)
@@ -336,7 +336,7 @@ class DraftIn(BaseModel):
     active: bool | None = None; name: str | None = Field(default=None, min_length=2, max_length=80)
 
 @router.put("/admin/prices/{code}")
-def put_draft(code: str, b: DraftIn, a: M.User = Depends(perm("finance.write")), db: Session = Depends(get_db)):
+def put_draft(code: str, b: DraftIn, a: M.User = Depends(perm("pricing.write")), db: Session = Depends(get_db)):
     ensure(db); i = _item(db, code)
     d = {k: v for k, v in b.model_dump().items() if v is not None}
     if not d: raise HTTPException(400, "Nothing to change")
@@ -345,7 +345,7 @@ def put_draft(code: str, b: DraftIn, a: M.User = Depends(perm("finance.write")),
     audit(db, a.handle, "price.draft", f"{code} {d}"[:300]); db.commit(); return ij(i, True)
 
 @router.delete("/admin/prices/{code}/draft")
-def drop_draft(code: str, a: M.User = Depends(perm("finance.write")), db: Session = Depends(get_db)):
+def drop_draft(code: str, a: M.User = Depends(perm("pricing.write")), db: Session = Depends(get_db)):
     i = _item(db, code); i.draft, i.draft_by = None, ""
     audit(db, a.handle, "price.draft_drop", code); db.commit(); return ij(i, True)
 
@@ -365,7 +365,7 @@ def _new_version(db: Session, a: M.User, note: str) -> int:
     db.add(PriceBookVersion(version=v, snapshot=_snap(db.scalars(select(PriceItem))), note=note[:300], by=a.handle)); return v
 
 @router.post("/admin/prices/publish")
-def publish(b: PublishIn, a: M.User = Depends(perm("finance.write")), db: Session = Depends(get_db)):
+def publish(b: PublishIn, a: M.User = Depends(perm("pricing.approve")), db: Session = Depends(get_db)):
     ensure(db)
     drafts = db.scalars(select(PriceItem).where(PriceItem.draft.is_not(None))).all()
     drafts = [i for i in drafts if i.draft]
@@ -390,7 +390,7 @@ def versions(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
 class RollbackIn(BaseModel): version: int = Field(ge=1)
 
 @router.post("/admin/prices/rollback")
-def rollback(b: RollbackIn, a: M.User = Depends(perm("finance.write")), db: Session = Depends(get_db)):
+def rollback(b: RollbackIn, a: M.User = Depends(perm("pricing.approve")), db: Session = Depends(get_db)):
     ensure(db); x = db.get(PriceBookVersion, b.version)
     if not x: raise HTTPException(404, "Unknown version")
     from . import makerchecker as MC

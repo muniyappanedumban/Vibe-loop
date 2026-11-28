@@ -12,7 +12,7 @@ def as_role(client, role):
     return login(client, email)
 
 # endpoint, method, permission it needs
-CHECKS = [("/admin/users", "get", "users.read"), ("/admin/reports", "get", "moderation.read"), ("/admin/payouts", "get", "finance.read"),
+CHECKS = [("/admin/users", "get", "users.read"), ("/admin/reports", "get", "moderation.read"), ("/admin/payouts", "get", "payouts.read"),
           ("/admin/audit", "get", "audit.read"), ("/admin/privacy", "get", "privacy.read"), ("/admin/announcements", "get", "content.read"),
           ("/admin/config/layers", "get", "config.read")]
 
@@ -37,7 +37,7 @@ def test_owner_edits_matrix(client, admin):
     assert m["editable"] and "moderator" in m["roles"] and "finance.write" in m["permissions"]
     assert client.put("/admin/roles/owner", headers=admin, json={"perms": []}).status_code == 400
     assert client.put("/admin/roles/support", headers=admin, json={"perms": ["nope.read"]}).status_code == 400
-    assert client.put("/admin/roles/support", headers=admin, json={"perms": ["finance.read"]}).json()["perms"] == ["finance.read"]
+    assert client.put("/admin/roles/support", headers=admin, json={"perms": ["payouts.read"]}).json()["perms"] == ["payouts.read"]
     h = as_role(client, "support")
     assert client.get("/admin/payouts", headers=h).status_code == 200
     assert client.get("/admin/users", headers=h).status_code == 403
