@@ -55,9 +55,16 @@ def _put(db, kind, lid, value):
     db.flush()
 
 
+def prune_gifts(db, l: M.Loop) -> None:
+    """PRD-025: drop members whose temporary gift access has run out (called wherever membership is checked)."""
+    now = M.now_ms(); keep = [m for m in (l.members or []) if not m.get("giftUntil") or m["giftUntil"] > now]
+    if len(keep) != len(l.members or []): l.members = keep; db.flush()
+
+
 def _loop(db, lid) -> M.Loop:
     l = db.get(M.Loop, lid)
     if not l: raise HTTPException(404, "Loop not found")
+    prune_gifts(db, l)
     return l
 
 
@@ -332,3 +339,57 @@ def languages(lid: str, lang: str = Query("", max_length=8), u: M.User = Depends
     for r in rs: k = script_lang(r.text); counts[k] = counts.get(k, 0) + 1
     items = [{"version": r.version, "kind": r.kind, "text": r.text, "lang": script_lang(r.text)} for r in rs if not lang or script_lang(r.text) == lang]
     return {"counts": counts, "items": items[:200], "method": "writing system of each note (no translation)"}
+
+
+
+# ================= part 3 (PRD-025 gift access, PRD-053 thumbnail test) =================
+#   POST /loops/{id}/gift {handle, hours: 24|72|168}   owner; adds a temporary member (counts toward the size limit),
+#                                                      removed automatically when the time is up
+#   POST /loops/{id}/thumbnails {urls: [2–3 own /media images]}   owner; replaces the current test
+#   POST /loops/{id}/thumbnails/vote {index}           a member, once per test
+#   GET  /loops/{id}/thumbnails                        everyone in the Loop sees options; the owner also sees votes
+@router.post("/loops/{lid}/gift")
+def gift(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    l = _owner(db, u, lid); hrs = b.get("hours", 24)
+    if hrs not in (24, 72, 168): raise HTTPException(400, "hours: 24, 72 or 168")
+    h = str(b.get("handle", "")).strip(); h = h if h.startswith("@") else "@" + h
+    x = db.scalar(select(M.User).where(M.User.handle == h))
+    from .v2common import blocked_between
+    if not x or x.id == u.id or blocked_between(db, u.id, x.id): raise HTTPException(404, "User not found")
+    if x.id in _members(l): raise HTTPException(409, "Already in this Loop")
+    if len(l.members or []) >= l.size_limit: raise HTTPException(409, "This Loop is full")
+    until = M.now_ms() + hrs * 3_600_000
+    l.members = [*(l.members or []), {"id": x.id, "name": x.name, "hue": x.hue, "joinedAt": M.now_ms(), "giftUntil": until}]
+    _notice(db, x.id, f"{u.name or u.handle} gave you access to a Loop", f"Until {time.strftime('%d %b %H:%M', time.gmtime(until / 1000 + IST))} IST", lid)
+    audit(db, u.handle, "loop.gift", f"{lid} {x.handle} {hrs}h"); db.commit(); return {"until": until}
+
+
+@router.post("/loops/{lid}/thumbnails")
+def thumb_test(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    l = _owner(db, u, lid); urls = b.get("urls") or []
+    if not isinstance(urls, list) or not 2 <= len(urls) <= 3: raise HTTPException(400, "Give 2 or 3 thumbnails")
+    for x in urls:
+        mf = db.get(M.MediaFile, str(x)[7:].split(".")[0]) if str(x).startswith("/media/") else None
+        if not mf or mf.owner_id != u.id: raise HTTPException(400, "Use your own uploaded images")
+    t = {"id": M.nid("th"), "urls": urls, "votes": {}, "at": M.now_ms()}; _put(db, "thumb", lid, t); db.commit(); return {"id": t["id"], "urls": urls}
+
+
+@router.post("/loops/{lid}/thumbnails/vote")
+def thumb_vote(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _member(db, u, lid); t = _kv(db, "thumb", lid, None)
+    if not t: raise HTTPException(404, "No thumbnail test")
+    i = b.get("index")
+    if not isinstance(i, int) or not 0 <= i < len(t["urls"]): raise HTTPException(400, "Pick one of the options")
+    if u.id in t["votes"]: raise HTTPException(409, "You already voted")
+    t = {**t, "votes": {**t["votes"], u.id: i}}; _put(db, "thumb", lid, t); db.commit(); return {"ok": True}
+
+
+@router.get("/loops/{lid}/thumbnails")
+def thumbs(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); l = _loop(db, lid)
+    if u.id != l.owner_id and u.id not in _members(l): raise HTTPException(404, "Loop not found")
+    t = _kv(db, "thumb", lid, None)
+    if not t: return {"test": None}
+    out = {"id": t["id"], "urls": t["urls"], "myVote": t["votes"].get(u.id)}
+    if u.id == l.owner_id: out["votes"] = [sum(1 for v in t["votes"].values() if v == i) for i in range(len(t["urls"]))]
+    return {"test": out}

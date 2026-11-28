@@ -272,6 +272,7 @@ def create_loop(b: LoopIn, u: M.User = Depends(require("creator", "owner")), db:
 @app.get("/loops/{loop_id}")
 def get_loop(loop_id: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = db.get(M.Loop, loop_id)
+    if l: from .routes_loop_extras import prune_gifts; prune_gifts(db, l)  # PRD-025: expired gift access ends here
     if not l or (l.owner_id != u.id and u.id not in [m["id"] for m in l.members]): raise HTTPException(404, "Loop not found")
     return loop_json(db, l)
 class LoopPatch(BaseModel): status: str | None = Field(default=None, max_length=20); failReason: str | None = Field(default=None, max_length=1000); silent: bool | None = None; paidOnly: bool | None = None; note: str | None = Field(default=None, max_length=1000); versionB: dict | None = None
@@ -302,6 +303,7 @@ class ReactIn(BaseModel): memberId: str | None = Field(default=None, max_length=
 def react(loop_id: str, b: ReactIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = db.get(M.Loop, loop_id)
     if not l: raise HTTPException(404, "Loop not found")
+    from .routes_loop_extras import prune_gifts; prune_gifts(db, l)
     members = [m["id"] for m in l.members]
     if u.id in members: member = u.id                                   # a real member reacting
     elif l.owner_id == u.id and b.memberId in members: member = b.memberId  # creator recording a member's reaction (testing mode)
