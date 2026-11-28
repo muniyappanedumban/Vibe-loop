@@ -1,8 +1,9 @@
 import { Mo } from '../hush-motionKit';
+import { useMotion } from '../../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
 import { FadeInUp } from '../../lib/motion';
 import { lexText } from '../../lib/lexicon';
-import { View, Text, Pressable, ScrollView, TextInput, StyleSheet, Platform, KeyboardAvoidingView, Keyboard, ActivityIndicator } from 'react-native';
+import { View, Text, Pressable, ScrollView, TextInput, StyleSheet, Platform, KeyboardAvoidingView, Keyboard, ActivityIndicator, Animated, PanResponder } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as LocalAuthentication from 'expo-local-authentication';
@@ -217,7 +218,7 @@ export function ChatRoom({ navigation, route }: any) {
           </CCard></Mo>) : null}
         {msgs.some(m => m.pinned) ? <View style={{ backgroundColor: CC.surface, borderRadius: 14, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: CC.line }}><Text style={ct.tiny}>PINNED</Text>{msgs.filter(m => m.pinned).slice(-3).map(m => <Text key={m.id} numberOfLines={1} style={{ fontWeight: '700', marginTop: 4 }}>• {parseToken(m.text) ? 'Special card' : m.text}</Text>)}</View> : null}
         {!netOn ? <View style={{ backgroundColor: CC.sunSoft, padding: 10, borderRadius: 12, marginBottom: 10 }}><Text style={{ fontWeight: '700', color: CC.ink }}>You're offline — reading saved chats. New messages send automatically when you're back.</Text></View> : null}
-        {msgs.map(m =>  <Bubble key={m.id} m={m} me={m.from === 'me'} theme={theme} fs={fs} hold={m.from !== 'me' && !autoDl && !loadedMedia[m.id]} onLoadMedia={() => setLoadedMedia(x => ({ ...x, [m.id]: true }))} name={c.group && m.from !== 'me' ? nameOf(m.from) : undefined} onLong={() => setSel(m)}
+        {msgs.map(m =>  <Bubble key={m.id} onReply={() => setReply(m)} m={m} me={m.from === 'me'} theme={theme} fs={fs} hold={m.from !== 'me' && !autoDl && !loadedMedia[m.id]} onLoadMedia={() => setLoadedMedia(x => ({ ...x, [m.id]: true }))} name={c.group && m.from !== 'me' ? nameOf(m.from) : undefined} onLong={() => setSel(m)}
           onVote={(i: number) => run(() => chat.msgAction(id, m.id, 'vote', { option: i }))} onOpen={() => run(async () => { const r = await chat.msgAction(id, m.id, 'open'); show(r?.text ? `"${r.text}" — ${r.viewsLeft ? `${r.viewsLeft} view${r.viewsLeft > 1 ? 's' : ''} left` : 'gone after this view'}` : 'Opened'); })}
           onMedia={() => m.attachment?.url && viewer.open({ uri: m.attachment.url, kind: mediaKind(m.attachment), caption: m.text || undefined })}
           onSnap={() => run(async () => { const r = await chat.openSnap(id, m.id); navigation.navigate('SnapView', { url: r.mediaUrl, kind: r.message?.attachment?.kind ?? m.attachment?.kind, msgId: m.id }); })}
@@ -300,7 +301,7 @@ function useKeyboardOpen() {
   }, []);
   return open;
 }
-function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSnap, onMedia, fs = 1, hold, onLoadMedia }: any) {
+function Bubble({ m, me, theme, name, onReply, onLong, onVote, onOpen, onRef, onId, onSnap, onMedia, fs = 1, hold, onLoadMedia }: any) {
   const msg: Msg = m;
   const body = msg.deleted ? <Mo motionKey="hush.delete_for_all" as="fade"><Text style={{ fontStyle: 'italic', color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft }}>Message unsent</Text></Mo>
     : msg.kind === 'poll' && msg.poll ? (
@@ -356,8 +357,16 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
     : parseToken(msg.text) ? <TokenCard tk={parseToken(msg.text)!} me={me} onOpenId={onId} />
     : <RichText text={msg.text} me={me} onMention={onId} scale={fs} />;
   const reacts = msg.reactions.reduce<Record<number, number>>((a, r) => ((a[r.moji] = (a[r.moji] || 0) + 1), a), {});
+  // swipe right on a message to reply (new, small): the bubble follows the finger up to 70 px; past 56 px it replies.
+  const dx = React.useRef(new Animated.Value(0)).current; const swipeMo = useMotion('hush.reply_swipe');
+  const pan = React.useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => !!onReply && g.dx > 12 && Math.abs(g.dy) < 10,
+    onPanResponderMove: (_, g) => dx.setValue(Math.max(0, Math.min(70, g.dx))),
+    onPanResponderRelease: (_, g) => { if (g.dx > 56) onReply?.(); if (swipeMo) Animated.spring(dx, { toValue: 0, useNativeDriver: true }).start(); else dx.setValue(0); },
+    onPanResponderTerminate: () => dx.setValue(0),
+  }), [onReply, swipeMo]);
   return (
-    <View style={{ alignItems: me ? 'flex-end' : 'flex-start', marginBottom: Object.keys(reacts).length ? 18 : 8 }}>
+    <Animated.View {...pan.panHandlers} style={{ alignItems: me ? 'flex-end' : 'flex-start', marginBottom: Object.keys(reacts).length ? 18 : 8, transform: [{ translateX: dx }] }}>
       {name ? <Text style={[ct.small, { marginLeft: 8, marginBottom: 2 }]}>{name}</Text> : null}
       <Mo motionKey="hush.send_message" as="pop" on={!!me && Date.now() - msg.at < 4000} style={{ maxWidth: '82%' }}><Pressable onLongPress={onLong} onPress={onLong} delayLongPress={300} accessibilityLabel="Message actions">
         {me ? <LinearGradient colors={theme} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.bub, { borderBottomRightRadius: 6 }]}>{msg.replyTo ? <View style={[s.quote, { borderLeftColor: '#fff', backgroundColor: 'rgba(255,255,255,.15)' }]}><Text style={{ color: '#fff', fontSize: 12 }} numberOfLines={2}>{msg.replyTo.text}</Text></View> : null}{body}</LinearGradient>
@@ -369,7 +378,7 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
         {msg.sendAt && msg.sendAt > Date.now() ? <Mo motionKey="hush.send_later" as="spin"><ChatIcon name="clock" size={11} color={CC.aqua} /></Mo> : null}
         <Text style={[ct.small, { fontSize: 10 }]}>{msg.pending ? 'Pending · sends when online' : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : when(msg.at)}</Text>{msg.edited ? <Mo motionKey="hush.edit_message" as="fade"><Text style={[ct.small, { fontSize: 10 }]}> · edited</Text></Mo> : null}{me && msg.status ? <Mo motionKey="hush.delivered_read" as="pop" key={msg.status}><Text accessibilityLabel={`Message ${msg.status}`} style={{ fontSize: 11, fontWeight: '700', color: msg.status === 'read' ? '#2B8CFF' : CC.inkSoft }}>{msg.status === 'sent' ? '✓' : '✓✓'}</Text></Mo> : null}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: (m: string, e?: boolean) => void }) {
