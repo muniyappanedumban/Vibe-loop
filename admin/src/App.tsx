@@ -4,6 +4,7 @@ import { KycDesk } from './pages/KycDesk';
 import { Approvals } from './pages/Approvals';
 import { TxMonitor } from './pages/TxMonitor';
 import { Retention } from './pages/Retention';
+import { WorkPricing } from './pages/WorkPricing';
 import { StepUpSheet } from './StepUp';
 import { PromotionCentre } from './pages/PromotionCentre';
 import { HelpCentre } from './pages/HelpCentre';
@@ -22,6 +23,7 @@ import { RightsRegistry } from './pages/RightsRegistry';
 import { UploadRights } from './pages/UploadRights';
 import { AdsDesk } from './pages/AdsDesk';
 import { ReachOverview } from './pages/ReachOverview';
+import { MonetizationEligibility } from './pages/MonetizationEligibility';
 import { BoostsDesk } from './pages/BoostsDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
 import { AllKeys } from './pages/AllKeys';
@@ -39,6 +41,9 @@ import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import { BiPage } from './pages/BiPage';
 import { SoundsPage } from './pages/Sounds';
 import { OnboardingArtPage } from './pages/OnboardingArt';
+import { GifReviewPage } from './pages/GifReview';
+import { ConnectPage } from './pages/ConnectPage';
+import { StatusNoticesPage } from './pages/StatusNotices';
 import { EarnBooksPage } from './pages/EarnBooks';
 import { ChannelsPage } from './pages/Channels';
 import { LocationPage } from './pages/Location';
@@ -71,6 +76,9 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['feedsearch', 'Feed & Search'],
   ['sounds', 'Sound Library'],
   ['obart', 'Onboarding Art'],
+  ['gifs', 'GIF Review'],
+  ['connect', 'Vibe Connect'],
+  ['statusnotices', 'Status Page'],
   ['location', 'Maps & Location'],
   ['announcements', 'Megaphone'],
   ['campaigns', 'Campaigns'],
@@ -99,9 +107,11 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['push', 'Push Center'],
   ['e2ee', 'E2EE & Keys'],
   ['finance', 'Finance Centre'],
+  ['workpricing', 'Work Pricing'],
   ['sparkboost', 'Spark Boost'],
   ['adsdesk', 'Ads Desk'],
   ['reach', 'Vibe Reach'],
+  ['monetization', 'Earning eligibility'],
   ['promocentre', 'Promotion Centre'],
   ['approvals', 'Approvals'],
   ['txmon', 'Tx Monitor'],
@@ -147,10 +157,12 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   moderation: 'moderation.read',
   payouts: 'finance.read',
   kyc: 'finance.read',
+  workpricing: 'finance.read',
   approvals: 'finance.read',
   txmon: 'finance.read',
   adsdesk: 'finance.read',
   reach: 'marketing.read',
+  monetization: 'finance.read',
   sparkboost: 'marketing.read',
   flags: 'config.read',
   audit: 'audit.read',
@@ -177,7 +189,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   geo: 'config.read',
   slabs: 'config.read',
   languages: 'config.read',
-  i18n: 'config.read',
+  i18n: 'languages.read',
   preview: 'config.read',
   otp: 'security.read',
   identity: 'security.read',
@@ -199,6 +211,9 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   feedsearch: 'config.read',
   sounds: 'content.read',
   obart: 'content.read',
+  gifs: 'content.read',
+  connect: 'config.read',
+  statusnotices: 'ops.read',
   location: 'privacy.read',
   copyright: 'moderation.read',
   rights: 'rights.read',
@@ -1145,12 +1160,12 @@ const FEATURE_KEYS = ['dswitch', 'swipeWorlds', 'chatBubble', 'post2chat', 'draf
   'chatCopy', 'quickPolish', 'phrasebook', 'smartChips', 'slashCommands', 'mysteryDrop', 'togetherTimer', 'placeDrop', 'partyChat', 'readAloud', 'chatExport', 'hopBack', 'hopShare', 'outbox', 'fileDrop', 'lenses', 'autoEdit', 'miniVote', 'pin3', 'saveStack', 'loveTrail', 'moodDrop', 'emojiSuggest',
   'realtime', 'readReceipts', 'typing', 'voiceNotes', 'calls', 'push', 'e2ee', 'snaps', 'storyViewers', 'followRequests', 'liveCamera', 'demoMode', 'chatMedia', 'moodMedia', 'hushSettings',
   'feedDial', 'moodRing', 'echoes', 'hiddenVault', 'showNotReady', 'blinkChains', 'canvasPosts', 'watchParty', 'personas', 'videoRender', 'callsV2', 'darkroom', 'autoCaptions', 'rtlLayout',
-  'searchV2', 'highlights', 'blinkStickers', 'wellbeing', 'copyrightFlow', 'commentsV2', 'notInterested', 'watchEvents', 'drafts', 'audioPosts', 'sounds', 'moodCircle', 'richReplies', 'hoodWatch', 'places', 'orbit', 'shoppingTags', 'broadcastChannels'];
+  'searchV2', 'highlights', 'blinkStickers', 'wellbeing', 'copyrightFlow', 'commentsV2', 'notInterested', 'watchEvents', 'drafts', 'audioPosts', 'sounds', 'gifLibrary', 'moodCircle', 'richReplies', 'hoodWatch', 'places', 'orbit', 'shoppingTags', 'broadcastChannels'];
 const FEATURE_DESC: Record<string, string> = {
   rtlLayout: 'Right-to-left layout for Urdu, Kashmiri and Sindhi (opt-in until every screen is checked mirrored)',
   moodCircle: 'Hush · Mood Circle (choose who sees a Mood, hide from, mute, report)', richReplies: 'Glow · Photo + VibeMoji comments', hoodWatch: 'Hush · Hood Watch (rules, join approvals, mod deletes, ban list)',
   shoppingTags: 'Glow · Shopping tags on Drops (tag your Stash products; needs Stash on)', broadcastChannels: 'Hush · Broadcast channels (one-to-many updates, no ads)',
-  searchV2: 'Search v2 (typo-tolerant people, suggestions, history)', highlights: 'Blink archive + Highlights', blinkStickers: 'Blink stickers (quiz/slider/question/countdown/link)', wellbeing: 'Wellbeing (daily limit, breaks, bedtime, quiet mode)', copyrightFlow: 'Copyright reports + counter-notices', commentsV2: 'Comment edit + pin', notInterested: 'Not interested (feed)', watchEvents: 'View + watch-time tracking', drafts: 'Draft sync', audioPosts: 'Audio posts', sounds: 'Sound library', places: 'Places: location search, map previews, Nearby', orbit: 'Orbit Map: friend location sharing (off until privacy sign-off)',
+  searchV2: 'Search v2 (typo-tolerant people, suggestions, history)', highlights: 'Blink archive + Highlights', gifLibrary: 'GIFs from uploads (shared pack reviewed first)', blinkStickers: 'Blink stickers (quiz/slider/question/countdown/link)', wellbeing: 'Wellbeing (daily limit, breaks, bedtime, quiet mode)', copyrightFlow: 'Copyright reports + counter-notices', commentsV2: 'Comment edit + pin', notInterested: 'Not interested (feed)', watchEvents: 'View + watch-time tracking', drafts: 'Draft sync', audioPosts: 'Audio posts', sounds: 'Sound library', places: 'Places: location search, map previews, Nearby', orbit: 'Orbit Map: friend location sharing (off until privacy sign-off)',
   feedDial: 'Glow · Feed Dial (users tune For You: Friends↔Discover, Calm↔Hype)', moodRing: 'Mood Ring (live Mood colours avatar rings)', echoes: 'Glow · Echo (10-second voice reactions on Drops)',
   hiddenVault: 'Hush · Hidden Vault (PIN-locked chats, decoy PIN)', blinkChains: 'Glow · Blink Chains (friends add frames to one group story)', canvasPosts: 'Glow · Canvas posts (audio + caption layers on a Drop)',
   watchParty: 'Hush · Watch-party (watch a Flick together in sync)', personas: 'Personas (public / Inner Circle / work faces)', videoRender: 'Glow · Video render worker (bake trim/speed, faststart, poster frames)', callsV2: 'Hush · Calls v2 (auto-reconnect on network drop, speaker/earpiece, in-call status)', darkroom: 'Glow · Darkroom (crop/rotate/flip, stickers, drawing on posts)', autoCaptions: 'Glow · Auto captions for video Drops (self-hosted whisper.cpp on the render worker; off until CPU is measured)', showNotReady: 'Show "not ready yet" notices (testers only)',
@@ -1943,6 +1958,7 @@ const PLUGS: { k: string; name: string; desc: string; fields: [string, string, b
   { k: 'expo', name: 'Expo push', desc: 'Push notifications via the Expo Push API. Works without a token; add an access token if Enhanced Push Security is on.', fields: [['accessToken', 'Access token (optional)', true]] },
   { k: 'payu', name: 'PayU', desc: 'PayU payment keys (merchant key + salt). Stored encrypted now; checkout uses Razorpay/Cashfree until the PayU adapter ships.', fields: [['merchantKey', 'Merchant key', false], ['salt', 'Salt (v2)', true], ['webhookSecret', 'Webhook secret (optional)', true]] },
   { k: 'jioTrueConnect', name: 'Jio TrueConnect (SMS)', desc: 'Alternative DLT SMS route. Stored encrypted now; login SMS uses MSG91 until this adapter ships.', fields: [['apiKey', 'API key', true], ['entityId', 'DLT entity ID', false], ['senderId', 'Sender ID (header)', false], ['templateId', 'OTP template ID', false], ['apiUrl', 'API base URL', false]] },
+  { k: 'googleSignIn', name: 'Sign in with Google', desc: 'OAuth client ID(s) from Google Cloud Console (free; comma-separated for web / Android / iOS). Only existing accounts sign in; new people finish the normal sign-up.', fields: [['clientIds', 'OAuth client ID(s)', false]] },
   { k: 'smtp', name: 'SMTP email', desc: 'Your own mail server for sign-in codes and notices (alternative to MSG91 email). Test logs in without sending.', fields: [['host', 'Host', false], ['port', 'Port (587 = STARTTLS)', false], ['username', 'Username', false], ['password', 'Password', true], ['fromEmail', 'From email', false], ['fromName', 'From name', false]] },
   { k: 'ai', name: 'AI / chatbot', desc: 'Key for AI features and the assistant (Anthropic, OpenAI or Google Gemini). Test lists models — no tokens are spent.', fields: [['apiKey', 'API key', true], ['model', 'Model (optional)', false]] },
 ];
@@ -1959,7 +1975,7 @@ function PlugCard({ p, v: v0, reload }: { p: typeof PLUGS[number]; v?: Plug; rel
     {!v0 && <p className="note">This Plug isn’t on the server yet — update the backend to save it.</p>}
     {p.k === 'maps' && <Field label="Provider"><select value={String(val('provider'))} onChange={e => setD({ ...d, provider: e.target.value })}><option value="google">Google</option><option value="mapbox">Mapbox</option></select></Field>}
     {p.k === 'ai' && <Field label="Provider"><select value={String(val('provider') || 'anthropic')} onChange={e => setD({ ...d, provider: e.target.value })}><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option></select></Field>}
-    {(p.k === 'ai' || p.k === 'smtp' || p.k === 'jioTrueConnect') && <Field label="Enabled" hint="Off = keys kept but not used."><Toggle label={`${p.name} enabled`} on={!!val('enabled')} onClick={() => setD({ ...d, enabled: !val('enabled') })} /></Field>}
+    {(p.k === 'ai' || p.k === 'smtp' || p.k === 'jioTrueConnect' || p.k === 'googleSignIn') && <Field label="Enabled" hint="Off = keys kept but not used."><Toggle label={`${p.name} enabled`} on={!!val('enabled')} onClick={() => setD({ ...d, enabled: !val('enabled') })} /></Field>}
     {p.k === 'msg91' && <Field label="Send login codes via MSG91" hint="Off = demo codes only."><Toggle label="MSG91 enabled" on={!!val('enabled')} onClick={() => setD({ ...d, enabled: !val('enabled') })} /></Field>}
     {p.fields.map(([k, l, secret]) => <Field key={k} label={l} hint={secret ? (v[k] ? `Saved: ${v[k]}` : 'Not saved') : undefined}>
       <input type={secret ? 'password' : 'text'} autoComplete="off" className="mono" aria-label={`${p.name} ${l}`} value={k in d ? String(d[k]) : secret ? '' : String(v[k] ?? '')}
@@ -2679,6 +2695,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   abuse: Abuse,
   adsdesk: AdsDesk,
   reach: ReachOverview,
+  monetization: MonetizationEligibility,
   allkeys: AllKeys,
   analytics: AnalyticsPage,
   announcements: Announcements,
@@ -2743,6 +2760,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   refunds: RefundsPage,
   render: RenderPage,
   retention: Retention,
+  workpricing: WorkPricing,
   revenue: Revenue,
   reviews: ReviewsPage,
   rights: RightsRegistry,
@@ -2754,6 +2772,9 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   slabs: SlabsPage,
   sounds: SoundsPage,
   obart: OnboardingArtPage,
+  gifs: GifReviewPage,
+  connect: ConnectPage,
+  statusnotices: StatusNoticesPage,
   sparkboost: BoostsDesk,
   speakup: SpeakUpPage,
   stash: StashPage,
