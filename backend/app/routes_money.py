@@ -67,6 +67,9 @@ def order_json(o: M.Order) -> dict:
 
 def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, provider: str, description: str, note: str = "") -> dict:
     """Creates the order + a real hosted payment link. 409 when the admin hasn't configured the provider."""
+    if (currency or "").upper() != "INR":  # India-only (V2 §0.7 / spec §02): every new order is INR, integer paise
+        raise HTTPException(400, "VibeLoop takes payments in Indian Rupees (INR) only")
+    if not isinstance(amount, int) or amount <= 0: raise HTTPException(400, "Amount must be whole paise above zero")
     cfg = get_config(db, provider)
     from . import sandbox, pay_methods
     methods = pay_methods.check_order(db, amount)  # ADMIN-4

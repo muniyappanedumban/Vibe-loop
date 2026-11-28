@@ -205,3 +205,16 @@ def test_user_price_ranges(client, admin, riya):
 def test_hush_placement_prices_off():
     names = [PB.code_of(s, n) for s, _, n, *_ in PB.SEED if s == "ads"]
     assert set(PB.HUSH_PLACEMENT_SKU.values()) <= set(names) and PB.status_of("ads") == "proposed"
+
+
+def test_orders_are_inr_only(client, riya):
+    import pytest
+    from fastapi import HTTPException
+    from app import routes_money as RM
+    db = SessionLocal(); u = db.get(M.User, "usr_riya")
+    try:
+        for cur, amt in (("USD", 500), ("inr ", 500), ("INR", 0), ("INR", 10.5)):
+            with pytest.raises(HTTPException) as e: RM.create_order(db, u, kind="service", ref_id="x", creator_id=None, amount=amt, currency=cur, provider="razorpay", description="t")
+            assert e.value.status_code == 400
+    finally:
+        db.rollback(); db.close()

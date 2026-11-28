@@ -13,6 +13,7 @@ import { Campaigns } from './pages/Campaigns';
 import { GrievanceDesk } from './pages/GrievanceDesk';
 import { GeoIndia } from './pages/GeoIndia';
 import { PayMethods } from './pages/PayMethods';
+import { PriceBook } from './pages/PriceBook';
 import { Translations } from './pages/Translations';
 import { RegionalTrends } from './pages/RegionalTrends';
 import { FeedSearch } from './pages/FeedSearch';
@@ -105,6 +106,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['earn', 'Earn & Books'],
   ['money', 'Money switches'],
   ['paymethods', 'Payment Methods'],
+  ['pricebook', 'Price Book'],
   ['plans', 'Backstage Pass'],
   ['countries', 'Country pricing'],
   ['boosts', 'Boosts'],
@@ -193,6 +195,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   stickers: 'moderation.read',
   money: 'finance.read',
   paymethods: 'finance.read',
+  pricebook: 'pricing.read',
   plans: 'finance.read',
   countries: 'finance.read',
   boosts: 'marketing.read',
@@ -2661,6 +2664,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   otp: OtpPage,
   pages: PagesPage,
   paymethods: PayMethods,
+  pricebook: PriceBook,
   payouts: Payouts,
   plans: PlansPage,
   plugs: PlugsPage,
