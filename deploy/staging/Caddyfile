@@ -11,6 +11,10 @@
 	# User app (web build) for testers: https://ADMIN_HOST/app/ — files from deploy/staging/web-app (publish-web-app.sh)
 	redir /app /app/
 	handle_path /app/* {
+		# §12 Websites switch: shown only when admin turned "User web app" ON with this address (else 404)
+		forward_auth api:8000 {
+			uri /web-properties/gate?prop=webapp
+		}
 		# signed-in area: never indexed; the HTML shell is never cached (hashed JS/CSS bundles still are)
 		header X-Robots-Tag "noindex, nofollow"
 		@shell path / /index.html
@@ -29,5 +33,9 @@
 # Public website (landing/). Staging stays out of search engines (robots + noindex from VITE_DEPLOY_ENV=staging).
 {$WEB_HOST:www-staging.vibeloop.dendoadd.in} {
 	encode zstd gzip
+	# §12 Websites switch: shown only when admin turned "Public website" ON with this address (else 404)
+	forward_auth api:8000 {
+		uri /web-properties/gate?prop=landing
+	}
 	reverse_proxy web:8080
 }
