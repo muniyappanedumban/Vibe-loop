@@ -10,7 +10,7 @@ import { BubbleMoji } from '../BubbleMojiView';
 import { BUBBLEMOJI, BUBBLE_CATEGORIES } from '../bubblemoji';
 import { CScreen, CTop, CHeader, CAvatar, CCard, CBtn, CChip, CRow, CInput, CToggle, useCToast, ct, CIconBtn } from '../ui';
 import { useChat, chat } from '../useChat';
-import { useSession, online, MAX_ACCOUNTS, forgetAccount } from '../../lib/api';
+import { useSession, online, accountLimit, forgetAccount } from '../../lib/api';
 import { switchAccount, signOut, signOutEverywhere } from '../../lib/sync';
 const alert = (m: string) => (globalThis as any).alert ? (globalThis as any).alert(m) : require('react-native').Alert.alert('Push', m);
 import { useConfig, loadConfig, LANG_NAMES, langCoverage, langNeedsReview, useT } from '../../lib/config';
@@ -19,7 +19,7 @@ import { SignInNeeded } from './Chats';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function ChatMe({ navigation }: any) {
-  const st = useChat(); const sess = useSession(); const tr = useT(); const p = st.profile; const { toast, show } = useCToast(); const feats = useConfig(s => s.cfg.features);
+  const st = useChat(); const sess = useSession(); const tr = useT(); const p = st.profile; const { toast, show } = useCToast(); const feats = useConfig(s => s.cfg.features); useConfig(s => s.cfg.limits?.maxAccounts); const maxAcc = accountLimit();
   const [chatBio, setChatBio] = useState(p?.chat_bio ?? ''); const [socialBio, setSocialBio] = useState(p?.social_bio ?? '');
   useEffect(() => { setChatBio(p?.chat_bio ?? ''); setSocialBio(p?.social_bio ?? ''); }, [p?.chat_bio, p?.social_bio]);
   if (!online()) return <SignInNeeded navigation={navigation} />;
@@ -30,11 +30,11 @@ export function ChatMe({ navigation }: any) {
       <CTop title={tr('nav.ChatMe', 'Me')} right={feats.hushSettings !== false ? <CIconBtn name="gear" label="Hush settings" onPress={() => navigation.navigate('HushSettings')} /> : undefined} />
       <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.idCard}>
         <Pressable onPress={() => navigation.navigate('EditProfile', { module: 'chat' })} accessibilityLabel="Edit profile"><CAvatar name={me?.name ?? ''} h={me?.hue ?? 180} size={60} uri={p?.avatar_chat ?? p?.avatar_social} /></Pressable>
-        <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 20 }}>{p?.name ?? me?.name}</Text><Text style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700' }}>{p?.handle ?? me?.handle}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, marginTop: 2 }}>No phone number linked · ever</Text></View>
+        <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 20 }}>{p?.name ?? me?.name}</Text><Text style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700' }}>{p?.handle ?? me?.handle}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, marginTop: 2 }}>Share your ID Card, not your number</Text></View>
         <Pressable onPress={() => navigation.navigate('MyCode')} style={s.qrBtn} accessibilityLabel="My code"><ChatIcon name="qr" size={22} color={CC.ink} /></Pressable>
       </LinearGradient>
 
-      <Text style={[ct.tiny, { marginTop: 16, marginBottom: 8 }]}>ACCOUNTS · {sess.accounts.length}/{MAX_ACCOUNTS}</Text>
+      <Text style={[ct.tiny, { marginTop: 16, marginBottom: 8 }]}>ACCOUNTS · {sess.accounts.length}/{maxAcc}</Text>
       <CCard>
         {sess.accounts.map(a => (
           <CRow key={a.id} title={a.name} sub={a.handle + (a.id === sess.activeId ? ' · active' : '')} right={a.id === sess.activeId ? <ChatIcon name="check" size={20} color={CC.teal} /> : (
@@ -42,7 +42,7 @@ export function ChatMe({ navigation }: any) {
               <CBtn small title="Switch" onPress={() => switchAccount(a.id).then(() => { chat.reset(); chat.loadAll(); loadConfig(); show(`Now using ${a.handle}`); }).catch(e => show(e.message, true))} />
               <Pressable onPress={() => forgetAccount(a.id).then(() => show('Account removed from this device'))} style={s.x} accessibilityLabel={`Remove ${a.handle}`}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable>
             </View>)} />))}
-        <CBtn small kind="ghost" icon="plus" title={sess.accounts.length >= MAX_ACCOUNTS ? 'Account limit reached (5)' : 'Add another account'} disabled={sess.accounts.length >= MAX_ACCOUNTS} onPress={() => navigation.navigate('SignIn', { add: true })} />
+        <CBtn small kind="ghost" icon="plus" title={sess.accounts.length >= maxAcc ? (maxAcc === 1 ? 'Multiple accounts are off' : `Account limit reached (${maxAcc})`) : 'Add another account'} disabled={sess.accounts.length >= maxAcc} onPress={() => navigation.navigate('SignIn', { add: true })} />
       </CCard>
 
       <Text style={[ct.tiny, { marginTop: 16, marginBottom: 8 }]}>TWO FACES · DIFFERENT BIO PER MODULE</Text>
@@ -188,14 +188,14 @@ export function Accounts({ navigation }: any) {
   const sess = useSession(); const { toast, show } = useCToast();
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CHeader title="Five Faces" sub={`${sess.accounts.length} of ${MAX_ACCOUNTS} on this device`} />
+      <CHeader title="Five Faces" sub={`${sess.accounts.length} of ${accountLimit()} on this device`} />
       {sess.accounts.map(a => (
         <CCard key={a.id} style={{ marginBottom: 8 }}>
           <CRow title={a.name} sub={a.handle} right={a.id === sess.activeId ? <ChatIcon name="check" size={22} color={CC.teal} /> : <CBtn small title="Switch" onPress={() => switchAccount(a.id).then(() => { chat.reset(); loadConfig(); navigation.reset({ index: 0, routes: [{ name: sess.module === 'chat' ? 'ChatMain' : 'Main' }] }); }).catch(e => show(e.message, true))} />} />
           {a.id !== sess.activeId ? <CBtn small kind="ghost" title="Remove from this device" onPress={() => forgetAccount(a.id).then(() => show('Removed'))} /> : null}
         </CCard>))}
       {!sess.accounts.length ? <Text style={ct.small}>No signed-in accounts. Offline demo mode is active.</Text> : null}
-      <CBtn icon="plus" title={sess.accounts.length >= MAX_ACCOUNTS ? 'Limit reached — remove one to add' : 'Add account'} disabled={sess.accounts.length >= MAX_ACCOUNTS} onPress={() => navigation.navigate('SignIn', { add: true })} style={{ marginTop: 8 }} />
+      <CBtn icon="plus" title={sess.accounts.length >= accountLimit() ? 'Limit reached — remove one to add' : 'Add account'} disabled={sess.accounts.length >= accountLimit()} onPress={() => navigation.navigate('SignIn', { add: true })} style={{ marginTop: 8 }} />
       <Text style={[ct.small, { marginTop: 10 }]}>Each account signs in with its own @ID and one-time code. Up to 5 accounts can share one email.</Text>
     </CScreen>{toast}</View>
   );

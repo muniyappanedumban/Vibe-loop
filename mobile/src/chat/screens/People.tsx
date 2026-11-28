@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, Share } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import QRCode from 'react-native-qrcode-svg';
@@ -63,7 +63,7 @@ export function Friends({ navigation }: any) {
   );
 }
 
-export function MyCode() {
+export function MyCode({ navigation }: any) {
   const sess = useSession(); const me = sess.accounts.find(a => a.id === sess.activeId); const handle = me?.handle ?? '@you'; const link = profileLink(handle);
   return (
     <CScreen>
@@ -76,8 +76,32 @@ export function MyCode() {
         <Text style={{ color: '#fff', fontWeight: '700', marginTop: 10 }}>{link.replace('https://', '')}</Text>
       </LinearGradient>
       <CBtn title="Share my ID link" icon="share" style={{ marginTop: 16 }} onPress={() => Share.share({ message: `Find me on VibeLoop: ${link}` }).catch(() => {})} />
-      <CNotReady what="ScanMe (scan a code)" why="Camera scanning isn't connected yet — use Find by exact @ID instead." />
+      <ScanMe onHandle={h => navigation.navigate('NewChat', { handle: h })} />
     </CScreen>
+  );
+}
+
+/** Scan someone's ID Card QR (their public profile link …/@handle) → Start a Hush with that exact @ID prefilled.
+ *  Camera only while this panel is open; nothing is uploaded. Codes that aren't VibeLoop profile links are ignored. */
+export function handleFromCode(data: string): string | null {
+  const m = /\/@([A-Za-z0-9._]{2,30})(?:[/?#]|$)/.exec(String(data).trim());
+  return m ? '@' + decodeURIComponent(m[1]) : null;
+}
+function ScanMe({ onHandle }: { onHandle: (h: string) => void }) {
+  const Cam = Platform.OS === 'web' ? null : require('expo-camera');
+  const [open, setOpen] = useState(false); const [perm, ask] = Cam ? Cam.useCameraPermissions() : [null, async () => null];
+  const [bad, setBad] = useState(false); const done = useRef(false);
+  if (!Cam) return <Text style={[ct.small, { marginTop: 14 }]}>Scanning works in the phone app. Here, use Find by exact @ID.</Text>;
+  if (!open) return <CBtn title="Scan someone's code" icon="camera" kind="ghost" style={{ marginTop: 10 }} onPress={async () => { done.current = false; setBad(false); const p = perm?.granted ? perm : await ask(); if (p?.granted) setOpen(true); }} />;
+  return (
+    <View style={{ marginTop: 12 }}>
+      <View style={{ height: 280, borderRadius: 20, overflow: 'hidden', backgroundColor: '#000' }}>
+        <Cam.CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+          onBarcodeScanned={({ data }: any) => { if (done.current) return; const h = handleFromCode(String(data)); if (!h) { setBad(true); return; } done.current = true; setOpen(false); onHandle(h); }} />
+      </View>
+      {bad ? <Text style={[ct.small, { marginTop: 6 }]}>That isn't a VibeLoop ID Card. Point at their ID Card QR.</Text> : null}
+      <CBtn title="Close scanner" kind="ghost" style={{ marginTop: 8 }} onPress={() => setOpen(false)} />
+    </View>
   );
 }
 

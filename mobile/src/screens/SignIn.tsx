@@ -7,7 +7,7 @@ import { Screen, Btn, Field, Card, useToast, Tag, IconBtn } from '../components/
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { BubbleMoji } from '../chat/BubbleMojiView';
-import { useSession, call, MAX_ACCOUNTS } from '../lib/api';
+import { useSession, call, accountLimit } from '../lib/api';
 import { requestOtp, register, verifyOtp, verifyMfa, OtpTicket, verifySignup, resendSignupCode, deviceCodeLogin, startDeviceApprove, pollDeviceApprove } from '../lib/sync';
 import { PhoneField, validPhone, digitsOf } from '../components/PhoneField';
 import { useStore } from '../store/useStore';
@@ -35,7 +35,7 @@ export default function SignIn({ navigation, route }: any) {
   const codeRef = useRef<any>(null); const { toast, show } = useToast();
   useEffect(() => { if (!wait) return; const t = setTimeout(() => setWait(w => w - 1), 1000); return () => clearTimeout(t); }, [wait]);
   useEffect(() => { if (!eWait && !pWait) return; const t = setTimeout(() => { setEWait(w => Math.max(0, w - 1)); setPWait(w => Math.max(0, w - 1)); }, 1000); return () => clearTimeout(t); }, [eWait, pWait]);
-  const maxAcc = Math.min(MAX_ACCOUNTS, useLimit('maxAccounts', MAX_ACCOUNTS)); const resendSec = useLimit('otpResendSec', 0); const signupOpen = useAccess()?.signupOpen !== false; const safety = useConfig(s => (s.cfg as any).safety); const ageGate = safety?.ageGate !== false;
+  useLimit('maxAccounts', 5); const maxAcc = accountLimit(); const resendSec = useLimit('otpResendSec', 0); const signupOpen = useAccess()?.signupOpen !== false; const safety = useConfig(s => (s.cfg as any).safety); const ageGate = safety?.ageGate !== false;
   useEffect(() => { if (!signupOpen && tab === 'up') setTab('in'); }, [signupOpen, tab]);
   const full = !adding ? false : sess.accounts.length >= maxAcc;
   const identifier = tab === 'up' ? '@' + handle.replace(/^@/, '').toLowerCase() : ident.trim();

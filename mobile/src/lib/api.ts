@@ -6,7 +6,15 @@ import * as SecureStore from 'expo-secure-store';
 
 // Default API: EXPO_PUBLIC_API_URL at build time, else emulator/localhost. Changeable at runtime on the sign-in screen.
 const DEFAULT_URL = process.env.EXPO_PUBLIC_API_URL || (Platform.OS === 'android' ? 'http://10.0.2.2:8787' : 'http://localhost:8787');
-export const MAX_ACCOUNTS = 5;
+export const MAX_ACCOUNTS = 5;  // hard ceiling on one device
+/** Admin-controlled account limit: features.multiAccount off → 1; else limits.maxAccounts (1–5). Same for Hush and Glow. */
+export function accountLimit(): number {
+  try {
+    const cfg = (require('./config').useConfig.getState().cfg ?? {}) as any;
+    if (cfg.features?.multiAccount === false) return 1;
+    const n = Number(cfg.limits?.maxAccounts); return Number.isFinite(n) ? Math.max(1, Math.min(MAX_ACCOUNTS, Math.floor(n))) : MAX_ACCOUNTS;
+  } catch { return MAX_ACCOUNTS; }
+}
 const tokenKey = (id: string) => `vibeloop.token.${id.replace(/[^\w.-]/g, '_')}`;
 const secure = {
   get: async (id: string) => (Platform.OS === 'web' ? (globalThis as any).sessionStorage?.getItem(tokenKey(id)) ?? null : SecureStore.getItemAsync(tokenKey(id))),
@@ -31,7 +39,7 @@ export const online = () => useSession.getState().mode === 'online' && !!useSess
 export async function loadToken() { const id = useSession.getState().activeId; const t = id ? await secure.get(id) : null; useSession.setState({ token: t }); return t; }
 export async function saveAccountToken(acc: Account, t: string) {
   const s = useSession.getState(); const exists = s.accounts.some(a => a.id === acc.id);
-  if (!exists && s.accounts.length >= MAX_ACCOUNTS) throw new ApiError(0, `You can keep up to ${MAX_ACCOUNTS} accounts on this device. Remove one first.`);
+  if (!exists && s.accounts.length >= accountLimit()) throw new ApiError(0, accountLimit() === 1 ? 'Multiple accounts are switched off right now.' : `You can keep up to ${accountLimit()} accounts on this device. Remove one first.`);
   await secure.set(acc.id, t);
   useSession.setState({ accounts: exists ? s.accounts.map(a => (a.id === acc.id ? acc : a)) : [...s.accounts, acc], activeId: acc.id, token: t, mode: 'online' });
 }
