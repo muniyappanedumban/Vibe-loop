@@ -26,6 +26,9 @@ Object.assign(ADDON_SCREENS, { DeviceCode, DeviceApprovals });
 import { FeedPrefs } from '../FeedPrefs';
 Object.assign(ADDON_SCREENS, { FeedPrefs });
 
+// Store: files you bought (#259)
+import { Purchases } from '../Money2';
+Object.assign(ADDON_SCREENS, { Purchases });
 // Hush group info (HGV2-08)
 import { GroupInfo } from '../../chat/screens/GroupInfo';
 Object.assign(ADDON_SCREENS, { GroupInfo });
@@ -34,3 +37,6 @@ Object.assign(ADDON_SCREENS, { GroupInfo });
 import { Jobs, JobDetail, MyApplications, MyMeetings } from '../Jobs';
 Object.assign(ADDON_SCREENS, { Jobs, JobDetail, MyApplications, MyMeetings });
 ADDON_ENTRIES.push({ route: 'Jobs', title: 'Jobs', sub: 'Find work from verified employers', icon: 'user', module: 'glow', flag: 'glow.jobs' });
+// Gatecode QR join (HGV2-10)
+import { QrJoin } from '../../chat/screens/QrJoin';
+Object.assign(ADDON_SCREENS, { QrJoin });
