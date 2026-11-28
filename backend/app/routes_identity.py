@@ -340,6 +340,9 @@ def admin_identity(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
             "handleChanges": [{"id": h.id, "userId": h.user_id, "old": h.old, "new": h.new, "at": h.at} for h in hc],
             "reserved": sorted([k.key for k in db.scalars(select(M.KV).where(M.KV.ns == "reserved")) if (k.value or {}).get("on", True)])}
 
+from . import community_desk as _CMD  # noqa: E402  EM-02-020 Hood management (detail, rules, remove, transfer)
+router.include_router(_CMD.router)
+
 @router.get("/admin/towns")
 def admin_towns(limit: int = 100, offset: int = 0, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     out = []
