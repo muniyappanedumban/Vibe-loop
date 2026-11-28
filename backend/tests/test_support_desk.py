@@ -1,0 +1,60 @@
+"""EM-07 Vibe Desk: support tickets with module/subject/department, routing, conversation (internal notes hidden),
+waiting/escalate/reopen/rate, duplicates, merge/link, multilingual canned replies, reports."""
+from app.db import SessionLocal
+from app import models as M
+from tests.conftest import login
+from tests.test_hardening import PNG
+
+T = {"module": "glow", "category": "payment", "subject": "Charged twice for my plan", "details": "I paid twice for the same plan this morning."}
+
+
+def test_create_route_converse_and_privacy(client, admin, riya):
+    client.put("/admin/support/departments", headers=admin, json=[{"id": "billing", "name": "Billing"}, {"id": "tech", "name": "Tech"}])
+    assert client.put("/admin/support/routing", headers=admin, json=[{"department": "nope"}]).status_code == 400
+    client.put("/admin/support/routing", headers=admin, json=[{"department": "billing", "category": "payment"}, {"department": "tech", "keyword": "crash"}])
+    voice = client.post("/media", headers=riya, files={"file": ("a.png", PNG, "image/png")}).json()["url"]
+    t = client.post("/support/tickets", headers=riya, json={**T, "attachments": [voice]}).json()
+    assert t["department"] == "billing" and t["priority"] == "high" and t["subject"] == T["subject"] and t["module"] == "glow"
+    other = login(client, "u4@demo.vibeloop.app")
+    assert client.get(f"/support/tickets/{t['id']}", headers=other).status_code == 404
+    assert [x["ticket"] for x in client.get("/admin/support/queue?department=billing", headers=admin).json()] == [t["ticket"]]
+    client.post(f"/admin/support/tickets/{t['id']}/reply", headers=admin, json={"text": "Card issuer contacted", "internal": True})
+    client.post(f"/admin/support/tickets/{t['id']}/reply", headers=admin, json={"text": "Please send the payment ids", "waitForUser": True})
+    mine = client.get(f"/support/tickets/{t['id']}", headers=riya).json()
+    assert mine["status"] == "waiting" and [c["text"] for c in mine["conversation"]] == ["Please send the payment ids"]  # internal note hidden
+    assert mine["conversation"][0]["by"] is None  # staff names aren't shown to users
+    client.post(f"/support/tickets/{t['id']}/reply", headers=riya, json={"text": "pay_1 and pay_2"})
+    assert client.get(f"/support/tickets/{t['id']}", headers=riya).json()["status"] == "reviewing"
+
+
+def test_escalate_resolve_rate_reopen(client, admin, riya):
+    t = client.post("/support/tickets", headers=riya, json=T).json()
+    assert client.post(f"/support/tickets/{t['id']}/escalate", headers=riya).status_code == 409  # too early
+    with SessionLocal() as db: db.get(M.Ticket, t["id"]).at = M.now_ms() - 3 * 86_400_000; db.commit()
+    assert client.post(f"/support/tickets/{t['id']}/escalate", headers=riya).json()["status"] == "escalated"
+    assert client.post(f"/support/tickets/{t['id']}/escalate", headers=riya).status_code == 409
+    client.post(f"/admin/support/tickets/{t['id']}/set", headers=admin, json={"status": "actioned"})
+    with SessionLocal() as db:  # the rating itself comes from Speak Up's /speakup/{id}/rate (#339); same history shape
+        x = db.get(M.Ticket, t["id"]); x.history = [*(x.history or []), {"at": M.now_ms(), "rating": 4, "ratingNote": "quick"}]; db.commit()
+    assert client.get(f"/support/tickets/{t['id']}", headers=riya).json()["rating"]["stars"] == 4
+    assert client.post(f"/support/tickets/{t['id']}/reopen", headers=riya).json()["status"] == "reopened"
+    r = client.get("/admin/support/reports?days=7", headers=admin).json()
+    assert r["csat"]["average"] == 4.0 and r["tickets"] >= 1
+
+
+def test_duplicates_merge_link_and_canned(client, admin, riya):
+    a = client.post("/support/tickets", headers=riya, json=T).json()
+    b = client.post("/support/tickets", headers=riya, json={**T, "subject": "charged twice for plan", "details": "Same problem again, charged two times."}).json()
+    assert b["possibleDuplicateOf"] == a["ticket"]
+    m = client.post(f"/admin/support/tickets/{b['id']}/merge", headers=admin, json={"into": a["id"]}).json()
+    assert any("Merged" in c["text"] for c in m["conversation"])
+    gone = client.get(f"/support/tickets/{b['id']}", headers=riya).json()
+    assert gone["status"] == "closed" and gone["mergedInto"] == a["ticket"]
+    assert client.post(f"/support/tickets/{b['id']}/reopen", headers=riya).status_code == 409
+    other = client.post("/support/tickets", headers=login(client, "u4@demo.vibeloop.app"), json=T).json()
+    assert client.post(f"/admin/support/tickets/{other['id']}/merge", headers=admin, json={"into": a["id"]}).status_code == 400  # different people
+    assert a["ticket"] in client.post(f"/admin/support/tickets/{other['id']}/link", headers=admin, json={"other": a["id"]}).json()["related"]
+    client.put("/admin/speakup/canned", headers=admin, json=[{"id": "thanks", "title": "Thanks", "text": "Thanks for waiting", "texts": {"ta": "காத்திருந்ததற்கு நன்றி"}}])
+    r = client.post(f"/admin/support/tickets/{a['id']}/reply", headers=admin, json={"cannedId": "thanks", "lang": "ta"}).json()
+    assert r["conversation"][-1]["text"] == "காத்திருந்ததற்கு நன்றி"
+    assert client.post(f"/admin/support/tickets/{a['id']}/reply", headers=riya, json={"text": "x"}).status_code == 403
