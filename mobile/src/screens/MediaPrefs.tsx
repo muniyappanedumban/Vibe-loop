@@ -4,13 +4,13 @@ import { Text, Share, View } from 'react-native';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Segmented, Btn, Chip, useToast } from '../components/UI';
 import { call, useSession } from '../lib/api';
-import { useMediaPrefs, loadMediaPrefs, setAutoplay } from '../lib/mediaPrefs';
+import { useMediaPrefs, loadMediaPrefs, setAutoplay, setDensity } from '../lib/mediaPrefs';
 import { useCatalogOn, itemId } from '../lib/catalog10k';
 import { formatPrefs, saveFormatPrefs, loadFormatPrefs } from '../lib/formatPrefs';
 import { useA11yPrefs, saveA11yPrefs, loadA11yPrefs } from '../lib/a11yPrefs';
 
 export function MediaPrefs() {
-  const { toast, show } = useToast(); const autoplay = useMediaPrefs(s => s.autoplay); const [busy, setBusy] = useState(false);
+  const { toast, show } = useToast(); const autoplay = useMediaPrefs(s => s.autoplay); const density = useMediaPrefs(s => s.density); const dnOn = useCatalogOn(itemId(98, 7, 2), 'glow'); const [busy, setBusy] = useState(false);
   useEffect(loadMediaPrefs, []);
   const [fp, setFp] = useState(formatPrefs()); useEffect(() => { loadFormatPrefs(); const t = setTimeout(() => setFp(formatPrefs()), 800); return () => clearTimeout(t); }, []);
   const a11y = useA11yPrefs(); useEffect(() => { loadA11yPrefs(); }, []);
@@ -43,6 +43,8 @@ export function MediaPrefs() {
         <Chip key={k} label={l} active={kinds.includes(k)} onPress={() => flipKind(k)} />)}</View>
       {mx ? <Text style={T.small}>{mx.count} files · {(mx.totalBytes / 1048576).toFixed(1)} MB</Text> : null}
       <Btn small title="Share download list" disabled={!mx?.count} onPress={() => Share.share({ message: mx.items.map((i: any) => useSession.getState().apiUrl + i.url).join('\n') })} style={{ marginTop: 6 }} /></Card> : null}
+    {dnOn ? <Card style={{ marginBottom: 10 }}><Text style={T.h3}>Feed density</Text><Text style={T.small}>Compact fits more Drops on screen.</Text>
+      <Segmented options={[{ key: 'comfortable', label: 'Comfortable' }, { key: 'compact', label: 'Compact' }]} value={density} onChange={(v: any) => setDensity(v).then(() => show('Saved')).catch((e: any) => show(e.message, 'err'))} /></Card> : null}
     {exOn ? <Card style={{ marginBottom: 10 }}><Text style={T.h3}>Export my preferences</Text><Text style={T.small}>Notifications, privacy, wellbeing, content preferences and consents in one file.</Text>
       <Btn small title="Export" disabled={busy} onPress={() => { setBusy(true); call<any>('GET', '/me/preferences/export').then(r => Share.share({ message: JSON.stringify(r, null, 2) })).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); }} /></Card> : null}
     {rsOn ? <Card><Text style={T.h3}>Reset notifications</Text><Text style={T.small}>Turns every notification type back on and clears quiet hours.</Text>

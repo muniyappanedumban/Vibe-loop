@@ -39,3 +39,7 @@ def test_media_export_selection(client, riya):
     assert client.get("/me/export/media?kinds=video", headers=riya).json()["items"] == [] or all(i["kind"] == "video" for i in client.get("/me/export/media?kinds=video", headers=riya).json()["items"])
     assert client.get("/me/export/media?kinds=nope", headers=riya).status_code == 400
     assert client.get(r["items"][0]["url"], headers=riya).status_code == 200
+
+def test_density(client, riya):
+    assert client.put("/me/media-prefs", headers=riya, json={"density": "compact"}).json()["density"] == "compact"
+    assert client.put("/me/media-prefs", headers=riya, json={"density": "tiny"}).status_code == 422

@@ -1,5 +1,5 @@
 """CAT10K preference tools (vibeloop4):
-  M098.A06 Autoplay                             GET/PUT /me/media-prefs {autoplay: always|wifi|never} (VideoClip honours it)
+  M098.A06 Autoplay · A07 Feed density          GET/PUT /me/media-prefs {autoplay, density: comfortable|compact} (VideoClip, PostCard)
   M098.A10 Preference export (also M095.A03, M091.A06)  GET /me/preferences/export — one JSON of every preference we keep
   M097.A05 Time format · M097.A09 Clipboard timeout   GET/PUT /me/format-prefs {timeFormat: auto|12h|24h, clipboardClearSec: 0|30|60|120}
   M100.A09 Reset notifications                  POST /me/notifications/reset — push categories, quiet hours and per-activity
@@ -17,23 +17,24 @@ from .security import current_user, audit
 from . import catalog10k as K
 
 router = APIRouter()
-ITEM = {"mediaExport": K.item_id(95, 4, 1), "voice": K.item_id(93, 7, 2), "caption": K.item_id(93, 6, 2), "time": K.item_id(97, 5, 2), "clipboard": K.item_id(97, 9, 2), "autoplay": K.item_id(98, 6, 2), "export": K.item_id(98, 10, 1), "reset": K.item_id(100, 9, 1)}
-MEDIA_DEFAULT = {"autoplay": "wifi"}
+ITEM = {"density": K.item_id(98, 7, 2), "mediaExport": K.item_id(95, 4, 1), "voice": K.item_id(93, 7, 2), "caption": K.item_id(93, 6, 2), "time": K.item_id(97, 5, 2), "clipboard": K.item_id(97, 9, 2), "autoplay": K.item_id(98, 6, 2), "export": K.item_id(98, 10, 1), "reset": K.item_id(100, 9, 1)}
+MEDIA_DEFAULT = {"autoplay": "wifi", "density": "comfortable"}
 
 
 def media(u: M.User) -> dict: return {**MEDIA_DEFAULT, **((u.settings or {}).get("media") or {})}
 
 class MediaIn(BaseModel):
-    autoplay: Literal["always", "wifi", "never"] | None = None
+    autoplay: Literal["always", "wifi", "never"] | None = None; density: Literal["comfortable", "compact"] | None = None
 
 @router.get("/me/media-prefs")
 def get_media(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     st = K.state(db)
-    return {**media(u), "available": {"autoplay": K.enabled(st, ITEM["autoplay"], "glow")}}
+    return {**media(u), "available": {"autoplay": K.enabled(st, ITEM["autoplay"], "glow"), "density": K.enabled(st, ITEM["density"], "glow")}}
 
 @router.put("/me/media-prefs")
 def put_media(b: MediaIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if b.autoplay is not None: K.require_on(db, ITEM["autoplay"], "glow")
+    if b.density is not None: K.require_on(db, ITEM["density"], "glow")
     u.settings = {**(u.settings or {}), "media": {**media(u), **b.model_dump(exclude_none=True)}}
     db.commit(); return get_media(u, db)
 

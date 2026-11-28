@@ -41,6 +41,8 @@ import { EditedMedia } from '../components/EditedMedia';
 import { CanvasText } from '../components/CanvasText';
 import { Carousel } from './PostMedia';
 import { MindfulPause } from '../components/MindfulPause';
+import { useMediaPrefs } from '../lib/mediaPrefs';
+import { catalogOn, itemId } from '../lib/catalog10k';
 
 export function SparkRow({ navigation }: any) {
   const sp = useSocial(s => s.sparks); const seen = useSocial(s => s.seenSparks); const me = useStore(s => s.user);
@@ -61,7 +63,8 @@ export function SparkRow({ navigation }: any) {
 
 const WHY_ICON: Record<string, any> = { boost: 'bolt', relationship: 'users', interaction: 'chat', category: 'hash', engagement: 'heart', recency: 'clock', completion: 'play', popular: 'flame' };  // codes from GET /posts/{id}/why
 export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
-  const tight = useWindowDimensions().width < 360; // 320–359dp phones: tighter action row so Save never spills off the card
+  const denseFeed = useMediaPrefs(x => x.density === 'compact') && catalogOn(itemId(98, 7, 2), 'glow');   // CAT10K M098.A07 feed density
+  const tight = useWindowDimensions().width < 360 || denseFeed; // 320–359dp phones (or compact density): tighter action row
   const st = useSocial(); const c = creator(p.by); const mine = st.myReacts[p.id]; const [pick, setPick] = useState(false); const [cm, setCm] = useState('');
   const lastTap = React.useRef(0); const [burst, setBurst] = useState(false); const [lib, setLib] = useState(false); const [hop, setHop] = useState<string | null>(null);
   React.useEffect(() => { if (hop) { const t = setTimeout(() => setHop(null), 2000); return () => clearTimeout(t); } }, [hop]);
@@ -87,13 +90,13 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
   const notInterested = (reason: 'post' | 'author') => apiCall<any>('POST', `/posts/${p.id}/not-interested`, { reason }).then(r => { setGone({ reason: r.reason ?? reason, target: r.target ?? (reason === 'post' ? p.id : p.by) }); setMenu(false); }).catch(() => setMenu(false));
   const showWhy = () => apiCall<any>('GET', `/posts/${p.id}/why`).then(r => setWhy({ reasons: (r.reasons ?? []).map((x: any) => (typeof x === 'string' ? x : x.text ?? x.label ?? String(x))), details: r.details, feedDial: r.feedDial, boost: r.boost })).catch(() => setWhy({ reasons: ['Ranking details aren\'t available right now.'] }));
   if (gone) return (
-    <Card style={{ marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+    <Card style={{ marginBottom: denseFeed ? 8 : 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Icon name="eye" size={18} color={C.inkSoft} />
       <Text style={[T.small, { flex: 1 }]}>{gone.reason === 'author' ? `You'll see less from ${c.name}.` : 'Got it — you\'ll see fewer posts like this.'}</Text>
       <Pressable onPress={() => apiCall('DELETE', `/me/not-interested/${gone.reason}/${encodeURIComponent(gone.target)}`).then(() => setGone(null)).catch(() => setGone(null))} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>Undo</Text></Pressable>
     </Card>);
   return (
-    <Card style={{ padding: 0, overflow: 'hidden', marginBottom: 16 }}>
+    <Card style={{ padding: 0, overflow: 'hidden', marginBottom: denseFeed ? 8 : 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 }}>
         <MoodAvatar userId={p.by === 'me' ? useSession.getState().activeId ?? undefined : p.by} name={c.name} hue={c.hue} size={40} />
         <View style={{ flex: 1 }}>

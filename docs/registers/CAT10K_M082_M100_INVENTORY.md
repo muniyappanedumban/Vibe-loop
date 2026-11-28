@@ -58,6 +58,7 @@ Batch 10:
 
 Batch 11:
 - M095.A04 Media export selection — `GET /me/export/media?kinds=&fromMs=&toMs=` lists your own uploads by kind/date with total size (snaps never listed); app card "Download my media"
+- M098.A07 Feed density — comfortable / compact (tighter Drop cards and action row on Glow Home)
 
 ## Still open in M082–M100 (nothing dropped — each is either queued here or owned elsewhere)
 Queued (no paid provider needed): M082.A04 screenshot consent · M083.A08 Hood activity digest · M087.A03 confetti toggle ·
