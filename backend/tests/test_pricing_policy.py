@@ -72,3 +72,10 @@ def test_ads_rate_card_single_source():
     pol = RA.POLICY_DEFAULTS
     assert all(pol[k] == card[k] for k in ("cpmRate", "minBudget", "minTopup"))          # policy reads the card, no second copy
     assert AU.AUCTION_DEFAULTS["floorCpm"] <= card["cpmRate"]                            # a floor above the CPM means no ad can win
+
+
+def test_seeded_plans_are_off(client, admin, riya):
+    """P-03: §13 Pro plans are reference-only — the seeded demo plans (₹99 / ₹299) must not be buyable."""
+    client.put("/admin/money/settings", json={"money": True, "subscriptions": True}, headers=admin)
+    live = [p for p in client.get("/money/plans", headers=riya).json() if p.get("price")]
+    assert not [p["id"] for p in live if p["id"] in ("plan_backstage", "plan_creator_pro")], f"seeded plans still on sale: {live}"
