@@ -47,7 +47,12 @@ class AutoDlIn(BaseModel): wifi: bool | None = None; cellular: bool | None = Non
 class QuietIn(BaseModel):
     on: bool | None = None; from_: int | None = Field(default=None, alias="from", ge=0, le=23); to: int | None = Field(default=None, ge=0, le=23)
     tzOffsetMin: int | None = Field(default=None, ge=-720, le=840)
+    weekend: "WeekendIn | None" = None  # curated #039: Saturday/Sunday nights can differ
     model_config = {"populate_by_name": True}
+class WeekendIn(BaseModel):
+    on: bool = False; from_: int = Field(default=23, alias="from", ge=0, le=23); to: int = Field(default=9, ge=0, le=23)
+    model_config = {"populate_by_name": True}
+QuietIn.model_rebuild()
 class HushPatch(BaseModel):
     typingVisible: bool | None = None; photoVisibility: Who | None = None; whoCanCall: Who | None = None; callDataSaver: bool | None = None
     notif: NotifIn | None = None; defaultFadeSec: int | None = None; bubbleTheme: str | None = None
@@ -65,6 +70,7 @@ def patch_hush(b: HushPatch, u: M.User = Depends(current_user), db: Session = De
     s = dict(u.settings or {})
     if "quietHours" in d:
         q = {k: v for k, v in (d.pop("quietHours") or {}).items() if v is not None}
+        if isinstance(q.get("weekend"), dict): q["weekend"] = {"on": bool(q["weekend"].get("on")), "from": q["weekend"].get("from_", q["weekend"].get("from", 23)), "to": q["weekend"].get("to", 9)}
         s["quietHours"] = {**QUIET_DEFAULT, **(s.get("quietHours") or {}), **q}
     cur = dict(s.get("hush") or {})
     for k, v in d.items():

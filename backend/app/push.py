@@ -38,12 +38,27 @@ def _submit(fn, *a):
     else: POOL.submit(fn, *a)
 
 def in_quiet_hours(settings: dict, now: datetime | None = None) -> bool:
+    """Quiet hours in the person's own time zone. Optional weekend window (curated #039): Friday and Saturday nights
+    use `weekend.from/to` instead. An overnight window belongs to the evening it starts on (Fri 23:00 → Sat 09:00 is
+    a weekend window; Sun 22:00 → Mon 07:00 is a weekday one)."""
     q = (settings or {}).get("quietHours") or {}
     if not q.get("on"): return False
-    try: start, end, off = int(q.get("from", 22)) % 24, int(q.get("to", 7)) % 24, int(q.get("tzOffsetMin", 330))
+    try: off = int(q.get("tzOffsetMin", 330))
     except (TypeError, ValueError): return False
-    h = ((now or datetime.now(timezone.utc)) + timedelta(minutes=off)).hour
-    return (start <= h < end) if start < end else (h >= start or h < end)
+    local = (now or datetime.now(timezone.utc)) + timedelta(minutes=off)
+    def window(day_index: int) -> tuple[int, int] | None:
+        w = q.get("weekend") or {}
+        src = w if day_index in (4, 5) and w.get("on") else q  # Fri, Sat evenings
+        try: return int(src.get("from", 22)) % 24, int(src.get("to", 7)) % 24
+        except (TypeError, ValueError): return None
+    h = local.hour; today = window(local.weekday()); yday = window((local.weekday() - 1) % 7)
+    if today:
+        s0, e0 = today
+        if (s0 < e0 and s0 <= h < e0) or (s0 > e0 and h >= s0): return True
+    if yday:
+        s1, e1 = yday
+        if s1 > e1 and h < e1: return True  # tail of last night's window
+    return False
 
 def hush_gate(db, u: M.User, kind: str, data: dict):
     """Hush Control Room notification toggles. False = drop; "nopreview" = send with a generic body."""

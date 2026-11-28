@@ -19,7 +19,7 @@ import { SignInNeeded } from './Chats';
 import { useHushPrefs, HushPrefs } from '../hushPrefs';
 export type { HushPrefs };
 type Who = HushPrefs['whoCanCall'];
-type Quiet = { on: boolean; from: number; to: number; tzOffsetMin: number };
+type Quiet = { on: boolean; from: number; to: number; tzOffsetMin: number; weekend?: { on: boolean; from: number; to: number } };
 type HushState = { settings: HushPrefs; quietHours: Quiet; storage: { uploads: number; bytes: number }; archived: number; blocked: number };
 
 /** Loads /me/hush-settings on focus; `patch` is optimistic and rolls back on error. */
@@ -202,6 +202,16 @@ export function HushNotifications() {
           <Chips opts={HOURS.filter(h => h >= 18 || h <= 2).map(h => [h, `${h}:00`] as [number, string])} value={q.from} onPick={v => patch({ quietHours: { from: v, tzOffsetMin: tz } })} />
           <Text style={ct.small}>Until</Text>
           <Chips opts={HOURS.filter(h => h >= 5 && h <= 11).map(h => [h, `${h}:00`] as [number, string])} value={q.to} onPick={v => patch({ quietHours: { to: v, tzOffsetMin: tz } })} />
+          {(() => { const w = q.weekend ?? { on: false, from: 23, to: 9 }; const setW = (x: Partial<typeof w>, ok?: string) => patch({ quietHours: { weekend: { ...w, ...x }, tzOffsetMin: tz } }, ok);
+            return <>
+              <CRow icon="moon" title="Different on weekends" sub="Friday and Saturday nights use their own times" right={<CToggle value={w.on} onChange={v => setW({ on: v }, v ? 'Weekend times on' : 'Same every night')} label="Different on weekends" />} />
+              {w.on ? <>
+                <Text style={ct.small}>Weekend from</Text>
+                <Chips opts={HOURS.filter(h => h >= 18 || h <= 2).map(h => [h, `${h}:00`] as [number, string])} value={w.from} onPick={v => setW({ from: v })} />
+                <Text style={ct.small}>Weekend until</Text>
+                <Chips opts={HOURS.filter(h => h >= 5 && h <= 12).map(h => [h, `${h}:00`] as [number, string])} value={w.to} onPick={v => setW({ to: v })} />
+              </> : null}
+            </>; })()}
         </> : null}
       </CCard>
       {fPush ? <CBtn kind="ghost" icon="bell" title="Register this device & send a test ping" style={{ marginTop: 16 }} onPress={test} /> : null}
