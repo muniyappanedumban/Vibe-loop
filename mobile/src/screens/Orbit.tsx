@@ -103,7 +103,7 @@ export function Orbit({ navigation }: any) {
                 <View style={{ flex: 1 }}><Text style={T.body}>{s.viewer.name}</Text><Text style={T.small}>{s.precision === 'precise' ? 'Precise' : 'Approximate'} · ends in {left(s.expiresAt)}</Text></View>
                 <Btn small kind="ghost" title="Stop" onPress={() => stop(s.id)} />
               </View>))}
-            <Btn kind="danger" title="Stop sharing with everyone" onPress={() => stop()} style={{ marginTop: S.md }} />
+            <Mo motionKey="hush.stop_sharing" as="fade"><Btn kind="danger" title="Stop sharing with everyone" onPress={() => stop()} style={{ marginTop: S.md }} /></Mo>
           </Card>) : null}
 
         {st.enabled ? (

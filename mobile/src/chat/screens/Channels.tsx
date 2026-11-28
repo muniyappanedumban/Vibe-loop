@@ -1,5 +1,6 @@
 // Hush broadcast channels (vlq #75): one-to-many updates. Owner posts; subscribers read, react and can mute.
 // API: /channels (discover/create), /channels/mine, /channels/{id}(/subscribe|/mute|/posts|/posts/{pid}/react). Switch: features.broadcastChannels.
+import { Mo } from '../hush-motionKit';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { CC } from '../theme';
@@ -18,7 +19,7 @@ function Off() { return <CScreen><CTop title="Channels" /><Text style={ct.small}
 function Row({ c, onPress, right }: { c: Channel; onPress: () => void; right?: React.ReactNode }) {
   return (
     <CCard onPress={onPress} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: CC.teal, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="speaker" color="#fff" /></View>
+      <Mo motionKey="hush.channels" as="pulse"><View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: CC.teal, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="speaker" color="#fff" /></View></Mo>
       <View style={{ flex: 1 }}>
         <Text style={ct.h3} numberOfLines={1}>{c.name}{c.public ? '' : ' 🔒'}</Text>
         <Text style={ct.small} numberOfLines={1}>{c.owner?.handle} · {c.subscribers} subscriber{c.subscribers === 1 ? '' : 's'}{c.lastPostAt ? ` · ${when(c.lastPostAt)}` : ''}{c.muted ? ' · muted' : ''}</Text>

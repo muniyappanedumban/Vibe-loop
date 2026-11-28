@@ -39,7 +39,7 @@ export function Friends({ navigation }: any) {
         {st.incoming.map(r => (
           <Mo key={r.id} motionKey="hush.friend_request" as="slide"><CCard style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <CAvatar name={r.from.name} h={r.from.hue} /><View style={{ flex: 1 }}><Text style={ct.h3}>{r.from.name}</Text><Text style={ct.small}>{r.from.handle} · {when(r.at)}</Text></View>
-            <CBtn small title="Accept" onPress={() => run(chat.answer(r.id, true), `You and ${r.from.name} are friends`)} />
+            <Mo motionKey="hush.accept" as="pop"><CBtn small title="Accept" onPress={() => run(chat.answer(r.id, true), `You and ${r.from.name} are friends`)} /></Mo>
             <CIconBtn name="close" label="Decline" onPress={() => run(chat.answer(r.id, false), 'Declined')} />
           </CCard></Mo>))}</>) : null}
       {st.outgoing.length ? <Text style={[ct.small, { marginVertical: 6 }]}>Waiting on: {st.outgoing.map(o => o.to.handle).join(', ')}</Text> : null}
