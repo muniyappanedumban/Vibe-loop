@@ -153,3 +153,20 @@ def test_durations_trials_and_no_auto_renew(client, riya, admin):
     assert n == 0                                                                                    # nothing was charged
     from app.routes_subs import period_to_ms, DAY
     assert period_to_ms("7d") == 7 * DAY and period_to_ms("365d") == 365 * DAY and period_to_ms("once") >= 100 * 365 * DAY
+
+
+def test_plan_unlocks_only_its_features(client, riya, admin):
+    """Social spec §19 (vlq #336): a subscription never unlocks everything — only the features its plan lists."""
+    setup(client, admin)
+    ps = client.get("/admin/money/plans", headers=admin).json()
+    base = [{**{k: p[k] for k in ("id", "name", "perks", "prices", "sort", "period")}, "active": True} for p in ps]
+    assert client.put("/admin/money/plans", headers=admin, json=[{**base[0], "features": ["everything"]}]).status_code == 400
+    assert client.put("/admin/money/plans", headers=admin, json=[{**base[0], "features": ["hd_download"]}, base[1]]).status_code == 200
+    from app.routes_subs import has_feature
+    db = SessionLocal(); u = db.get(M.User, "usr_riya")
+    assert not has_feature(db, u, "hd_download"); db.close()
+    buy("plan_backstage")
+    f = client.get("/me/features", headers=riya).json()["features"]
+    assert f["hd_download"] is True and f["watermark_free"] is False and f["magic_filters"] is False
+    db = SessionLocal(); u = db.get(M.User, "usr_riya")
+    assert has_feature(db, u, "hd_download") and not has_feature(db, u, "uhd_download") and not has_feature(db, u, "made_up"); db.close()

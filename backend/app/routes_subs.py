@@ -176,7 +176,8 @@ def my_entitlements(u: M.User = Depends(current_user), db: Session = Depends(get
     s = current_sub(db, u.id)
     if s: advance(db, s); db.commit()
     s = current_sub(db, u.id); p = db.get(M.Plan, s.plan_id) if s else None
-    return {"plan": p.id if p and entitled(s) else None, "perks": (p.perks if p else []) if entitled(s) else [], "status": s.status if s else "none"}
+    return {"plan": p.id if p and entitled(s) else None, "perks": (p.perks if p else []) if entitled(s) else [], "status": s.status if s else "none",
+            "features": plan_features(db, p.id) if p and entitled(s) else []}
 
 def _mine(db: Session, u: M.User) -> M.Subscription:
     s = current_sub(db, u.id)
@@ -325,3 +326,26 @@ def start_trial(pid: str, u: M.User = Depends(current_user), db: Session = Depen
     db.add(M.KV(ns="trial_used", key=f"{u.id}:{p.id}", value={"at": now, "sub": s.id}))
     event(db, s, "trial_started", f"{days} days, ends {fmt(s.renews_at)}", u.handle); db.commit()
     return sub_json(db, s)
+
+
+# ---------------- per-feature entitlements (social spec §19, vlq #336) ----------------
+# A plan unlocks only the features listed for it (kv plan_features[plan_id] = [keys]); an empty list unlocks nothing.
+# Server code asks has_feature(db, user, key) — never "has any subscription".
+FEATURE_KEYS = ("hd_download", "watermark_free", "uhd_download", "extra_storage", "advanced_filters", "magic_filters",
+                "story_analytics", "longer_moments", "custom_moment_labels", "priority_support", "creator_tools_pro", "ad_free_glow")
+
+def plan_features(db: Session, plan_id: str) -> list[str]:
+    r = db.get(M.KV, ("plan_features", plan_id)); return list((r.value or {}).get("keys", [])) if r else []
+
+def has_feature(db: Session, u: M.User | None, key: str) -> bool:
+    if not u or key not in FEATURE_KEYS: return False
+    s = current_sub(db, u.id)
+    if s: advance(db, s)
+    return bool(s) and entitled(s) and key in plan_features(db, s.plan_id)
+
+@router.get("/me/features")
+def my_features(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    s = current_sub(db, u.id)
+    if s: advance(db, s); db.commit()
+    keys = plan_features(db, s.plan_id) if s and entitled(s) else []
+    return {"features": {k: k in keys for k in FEATURE_KEYS}}

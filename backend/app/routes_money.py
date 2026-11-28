@@ -58,7 +58,7 @@ def inr(amount: int, currency: str = "INR") -> dict:
 def plan_json(db, p: M.Plan, country: str) -> dict:
     from .routes_subs import trial_days
     return {"id": p.id, "name": p.name, "perks": p.perks or [], "period": p.period, "price": price_for(db, p.prices or {}, country), "demo": p.demo,
-            "trialDays": trial_days(db, p.id), "autoRenew": False}
+            "trialDays": trial_days(db, p.id), "autoRenew": False, "features": __import__("app.routes_subs", fromlist=["plan_features"]).plan_features(db, p.id)}
 
 def order_json(o: M.Order) -> dict:
     return {"id": o.id, "kind": o.kind, "refId": o.ref_id, "creatorId": o.creator_id, "amount": o.amount, "currency": o.currency, "provider": o.provider,
@@ -249,10 +249,11 @@ class PlanIn(BaseModel):
     period: str = Field(default="month", pattern=r"^(month|year|week|once|[1-9]\d{0,3}d)$")
     prices: dict[str, int] = Field(default_factory=dict); active: bool = True; sort: int = 0
     trialDays: int = Field(default=0, ge=0, le=30)   # 0 = no free trial
+    features: list[str] = Field(default_factory=list, max_length=20)   # what this plan unlocks (vlq #336); nothing by default
 def admin_plan_json(p: M.Plan, db: Session) -> dict:
-    from .routes_subs import trial_days
+    from .routes_subs import trial_days, plan_features
     td = trial_days(db, p.id)
-    return {"id": p.id, "name": p.name, "perks": p.perks, "period": p.period, "prices": p.prices, "active": p.active, "demo": p.demo, "sort": p.sort, "trialDays": td}
+    return {"features": plan_features(db, p.id), "id": p.id, "name": p.name, "perks": p.perks, "period": p.period, "prices": p.prices, "active": p.active, "demo": p.demo, "sort": p.sort, "trialDays": td}
 
 @router.get("/admin/money/plans")
 def admin_plans(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -273,6 +274,10 @@ def put_plans(items: list[PlanIn] = Body(...), a: M.User = Depends(STAFF), db: S
         p.name, p.perks, p.period, p.prices, p.active, p.sort = it.name.strip(), [x.strip() for x in it.perks], it.period, it.prices, it.active, it.sort
         keep.add(p.id)
         db.merge(M.KV(ns="plan_trial", key=p.id, value={"days": it.trialDays}))
+        from .routes_subs import FEATURE_KEYS
+        bad = [f for f in it.features if f not in FEATURE_KEYS]
+        if bad: raise HTTPException(400, f"{it.name}: unknown feature {bad[0]}")
+        db.merge(M.KV(ns="plan_features", key=p.id, value={"keys": sorted(set(it.features))}))
     db.flush()
     for p in db.scalars(select(M.Plan)):
         if p.id not in keep: p.active = False
