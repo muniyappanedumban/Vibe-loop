@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useRecentReactions, quickReactions } from '../recentReactions';
 import { useComposerDraft } from '../composerDraft';
 import { FadeInUp } from '../../lib/motion';
 import { lexText } from '../../lib/lexicon';
@@ -140,7 +141,7 @@ export function ChatRoom({ navigation, route }: any) {
   useEffect(() => { const conv = st.convs.find(x => x.id === id); if (!conv?.group || !online()) return; let alive = true;
     const tick = () => call<any>('GET', `/calls/group/active?convId=${encodeURIComponent(id)}`).then(r => alive && setGcall(r.call ?? null)).catch(() => alive && setGcall(null));
     tick(); const t = setInterval(tick, 15000); return () => { alive = false; clearInterval(t); }; }, [id]);
-  const [txt, setTxt] = useState(''); const [reporting, setReporting] = useState<Msg | null>(null); const [reply, setReply] = useState<Msg | null>(null); const [sel, setSel] = useState<Msg | null>(null); const [editing, setEditing] = useState<Msg | null>(null);
+  const recentR = useRecentReactions(r => r.recent); const [txt, setTxt] = useState(''); const [reporting, setReporting] = useState<Msg | null>(null); const [reply, setReply] = useState<Msg | null>(null); const [sel, setSel] = useState<Msg | null>(null); const [editing, setEditing] = useState<Msg | null>(null);
   const [attach, setAttach] = useState(false); const [pickContact, setPickContact] = useState(false); const [pollQ, setPollQ] = useState(''); const [pollO, setPollO] = useState('Yes,No'); const [mode, setMode] = useState<'text' | 'viewonce' | 'later' | 'poll'>('text'); const [peek, setPeek] = useState<'once' | 'three' | 'hour'>('once');
   const [unlocked, setUnlocked] = useState(false); const [lib, setLib] = useState<Msg | null>(null); const [showQuick, setShowQuick] = useState(false); const prefs = useChatPrefs(); const [tr, setTr] = useState<{ text: string; out: string | null } | null>(null);
   const copyOn = useFlag('chatCopy'); const chipsOn = useFlag('smartChips'); const slashOn = useFlag('slashCommands'); const polishOn = useFlag('quickPolish'); const phraseOn = useFlag('phrasebook');
@@ -227,7 +228,7 @@ export function ChatRoom({ navigation, route }: any) {
       </ScrollView>
       {sel ? (
         <View style={s.sheet}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }}>{CHAT_REACTIONS.map(r => <Pressable key={r} onPress={() => { run(() => chat.msgAction(id, sel.id, 'react', { moji: r })); setSel(null); }} accessibilityLabel={`React ${r}`}><BubbleMoji id={r} size={40} /></Pressable>)}<Pressable onPress={() => { setLib(sel); setSel(null); }} accessibilityLabel="More reactions" style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="plus" size={20} color={CC.teal} /></Pressable></View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }}>{quickReactions(recentR).map(r => <Pressable key={r} onPress={() => { useRecentReactions.getState().use(r); run(() => chat.msgAction(id, sel.id, 'react', { moji: r })); setSel(null); }} accessibilityLabel={`React ${r}`}><BubbleMoji id={r} size={40} /></Pressable>)}<Pressable onPress={() => { setLib(sel); setSel(null); }} accessibilityLabel="More reactions" style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="plus" size={20} color={CC.teal} /></Pressable></View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <CChip icon="reply" label="Reply" onPress={() => { setReply(sel); setSel(null); }} />
             <CChip icon="star" label={sel.starred ? 'Unstar' : 'Star'} onPress={() => { run(() => chat.msgAction(id, sel.id, 'star')); setSel(null); }} />
@@ -255,7 +256,7 @@ export function ChatRoom({ navigation, route }: any) {
             <CChip icon="close" label="Cancel" onPress={() => setReporting(null)} />
           </View>
         </View>) : null}
-      <ReactionSheet kind="bubble" open={!!lib} onClose={() => setLib(null)} onPick={m => lib && run(() => chat.msgAction(id, lib.id, 'react', { moji: m }))} />
+      <ReactionSheet kind="bubble" open={!!lib} onClose={() => setLib(null)} onPick={m => { if (!lib) return; useRecentReactions.getState().use(m); run(() => chat.msgAction(id, lib.id, 'react', { moji: m })); }} />
       {tr ? <View style={s.sheet}><Text style={ct.h3}>Phrasebook</Text><Text style={[ct.small, { marginVertical: 6 }]}>“{tr.text}”</Text><Text style={{ fontWeight: '700', lineHeight: 22 }}>{tr.out ?? 'Not in the phrasebook. Full translation needs a translation service, which isn\'t connected yet.'}</Text><CBtn small kind="ghost" title="Close" style={{ marginTop: 10 }} onPress={() => setTr(null)} /></View> : null}
       {fwd ? (
         <View style={s.sheet}><Text style={[ct.h3, { marginBottom: 8 }]}>Forward to…</Text>
