@@ -1,3 +1,4 @@
+import { ReleaseNotes } from '../components/LoopRelease';
 import React, { useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useWindowDimensions } from 'react-native';
@@ -135,6 +136,7 @@ export function LoopDetail({ navigation, route }: any) {
             <View style={s.pill}><Icon name="star" size={14} color={C.lime} /><Text style={s.pillT}>Health {h ?? '—'}</Text></View>
           </View>
         </LinearGradient>
+        <ReleaseNotes loopId={l.id} />
 
         {l.drafts.length > 1 ? (
           <View style={{ flexDirection: 'row', gap: 10, marginTop: S.lg }}>
