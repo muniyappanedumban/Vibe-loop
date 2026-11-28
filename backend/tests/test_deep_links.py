@@ -59,7 +59,7 @@ def test_aasa_empty_unless_configured(client, monkeypatch):
 def test_spoofed_host_header_never_used(client, riya, monkeypatch):
     """Security review (vibeloop6): links come from SITE_URL only, never from the request's Host header."""
     pid = _public_post(client, riya)
-    monkeypatch.delenv("SITE_URL", raising=False); monkeypatch.setenv("ENV", "staging")
+    monkeypatch.delenv("SITE_URL", raising=False); monkeypatch.setenv("ENV", "dev")   # staging runs ENV=dev: still no fallback
     assert client.post("/share", json={"kind": "post", "id": pid}, headers={"Host": "evil.example"}).status_code == 503
     assert client.get("/links/resolve", params={"url": f"https://evil.example/p/{pid}"}, headers={"Host": "evil.example"}).status_code == 503
     _site(monkeypatch)

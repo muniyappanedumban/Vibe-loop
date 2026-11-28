@@ -26,10 +26,11 @@ HANDLE_RE = re.compile(r"^[A-Za-z0-9._]{1,40}$")
 
 def site_base() -> str:
     """The public site origin for share links: SITE_URL only. Never the request's Host header (a spoofed Host would
-    otherwise mint and accept links on any domain). Local dev (ENV=dev) falls back to this API's /_site."""
+    otherwise mint and accept links on any domain)."""
+    # Always SITE_URL (staging also runs ENV=dev, so "dev" can't mean "local"). Local dev sets SITE_URL in backend/.env;
+    # http is accepted only for a localhost address.
     base = os.environ.get("SITE_URL", "").strip().rstrip("/")
-    if base.startswith("https://"): return base
-    if os.environ.get("ENV", "dev") == "dev": return base or "http://localhost:8000/_site"
+    if base.startswith("https://") or re.match(r"^http://(localhost|127\.0\.0\.1)(:\d+)?(/|$)", base): return base
     raise HTTPException(503, "Public site not configured")
 
 def allowed_hosts() -> set[str]:
