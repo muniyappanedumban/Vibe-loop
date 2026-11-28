@@ -177,7 +177,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   geo: 'config.read',
   slabs: 'config.read',
   languages: 'config.read',
-  i18n: 'config.read',
+  i18n: 'languages.read',
   preview: 'config.read',
   otp: 'security.read',
   identity: 'security.read',
