@@ -22,6 +22,7 @@ import { RightsRegistry } from './pages/RightsRegistry';
 import { UploadRights } from './pages/UploadRights';
 import { AdsDesk } from './pages/AdsDesk';
 import { ReachOverview } from './pages/ReachOverview';
+import { MonetizationEligibility } from './pages/MonetizationEligibility';
 import { BoostsDesk } from './pages/BoostsDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
 import { AllKeys } from './pages/AllKeys';
@@ -102,6 +103,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['sparkboost', 'Spark Boost'],
   ['adsdesk', 'Ads Desk'],
   ['reach', 'Vibe Reach'],
+  ['monetization', 'Earning eligibility'],
   ['promocentre', 'Promotion Centre'],
   ['approvals', 'Approvals'],
   ['txmon', 'Tx Monitor'],
@@ -151,6 +153,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   txmon: 'finance.read',
   adsdesk: 'finance.read',
   reach: 'marketing.read',
+  monetization: 'finance.read',
   sparkboost: 'marketing.read',
   flags: 'config.read',
   audit: 'audit.read',
@@ -2679,6 +2682,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   abuse: Abuse,
   adsdesk: AdsDesk,
   reach: ReachOverview,
+  monetization: MonetizationEligibility,
   allkeys: AllKeys,
   analytics: AnalyticsPage,
   announcements: Announcements,

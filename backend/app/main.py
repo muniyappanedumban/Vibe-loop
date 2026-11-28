@@ -830,3 +830,4 @@ from . import routes_my_orders; app.include_router(routes_my_orders.router)  # E
 from . import routes_reach_overview; app.include_router(routes_reach_overview.router)  # EM-16-001 Vibe Reach overview (read-only over Adworks + promotions + notify)
 from . import safe_search; app.include_router(safe_search.router)  # EM-13-098 safe search (features.safeSearch, off by default)
 from . import routes_soc_originals; app.include_router(routes_soc_originals.router)  # SOC originals: Secret Cheer, First 100 Club, Color Day, 60-Second Fame (features.socOriginals)
+from . import monetize_eligibility; app.include_router(monetize_eligibility.router)  # EM-13-115 monetization eligibility criteria + self-check
