@@ -449,8 +449,33 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
             <td className="small">{e.campaignId ? <a href={`#/campaigns/${e.campaignId}`}>campaign</a> : e.note || '—'}</td></tr>)}</tbody></table></div>
       ) : <Empty title="No wallet activity yet" />}
       <button className="btn btn--link" onClick={refresh}>Refresh balance</button>
+      <Refunds adv={adv} />
     </section>
   );
+}
+
+/** Refund requests for wallet top-ups (PR #340 /me/refund-requests). Finance reviews each one; spent budget can't be refunded.
+ *  Hidden on servers without the endpoint. */
+const REASONS: [string, string][] = [['duplicate_charge', 'Charged twice'], ['accidental', 'Paid by mistake'], ['cancelled_service', 'Stopped advertising'], ['not_received', 'Money not added'], ['other', 'Something else']];
+function Refunds({ adv }: { adv: Advertiser }) {
+  const q = useLoad(() => api<unknown>('/me/refund-requests').then(r => (Array.isArray(r) ? r : (r as { requests?: unknown[] }).requests ?? []) as { id: string; ticket: string; orderId: string; orderAmount: number | null; reason: string; status: string; refund: { amount: number } | null }[]).catch(e => { if (e instanceof ApiError && e.status === 404) return null; throw e; }), []);
+  const [order, setOrder] = useState(''); const [reason, setReason] = useState('duplicate_charge'); const [note, setNote] = useState(''); const a = useAction();
+  if (q.data === null && !q.loading && !q.error) return null;  // older server
+  const topups = (adv.walletHistory ?? []).filter(e => e.kind === 'topup' && e.orderId);
+  return (<>
+    <h2>Refunds</h2>
+    <form className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/me/refund-requests', { method: 'POST', body: { orderId: order, reason, note } }); setOrder(''); setNote(''); q.reload(); }); }}>
+      <p className="muted small">Ask for a refund of a wallet top-up. Finance reviews each request (usually within 3 working days); budget already spent on delivered ads can’t be refunded. Requests are accepted for a limited time after payment.</p>
+      <div className="grid2">
+        <Field label="Top-up"><select value={order} onChange={e => setOrder(e.target.value)} required><option value="">Choose…</option>{topups.map(t => <option key={t.orderId!} value={t.orderId!}>{rupees(t.amount)} · {day(t.at)}</option>)}</select></Field>
+        <Field label="Reason"><select value={reason} onChange={e => setReason(e.target.value)}>{REASONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+      </div>
+      <Field label="Details (optional)"><textarea value={note} onChange={e => setNote(e.target.value)} maxLength={1000} rows={2} /></Field>
+      <FormError err={a.err} /><button className="btn" disabled={a.busy || !order}>{a.busy ? 'Sending…' : 'Request refund'}</button>
+    </form>
+    <Gate q={q}>{rs => rs && rs.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Ticket</th><th scope="col">Order</th><th scope="col">Reason</th><th scope="col">Status</th><th scope="col">Refunded</th></tr></thead>
+      <tbody>{rs.map(r => <tr key={r.id}><td>{r.ticket}</td><td className="small">{r.orderId.slice(0, 10)} · {rupees(r.orderAmount)}</td><td>{r.reason.replace(/_/g, ' ')}</td><td><Status s={r.status} /></td><td>{r.refund ? rupees(r.refund.amount) : '—'}</td></tr>)}</tbody></table></div> : null}</Gate>
+  </>);
 }
 
 /** Shown after returning from the provider. It never trusts the redirect: it re-reads the wallet from the server. */
