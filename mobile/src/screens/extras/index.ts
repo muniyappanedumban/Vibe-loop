@@ -39,3 +39,6 @@ Object.assign(ADDON_SCREENS, { QrJoin });
 // Safety centre hub (CAT10K M043.A10, with recovery guide A07 and tips A06)
 import { SafetyCentre } from '../SafetyCentre';
 Object.assign(ADDON_SCREENS, { SafetyCentre });
+// Quick tour (CAT10K M054.A02)
+import { FeatureTour } from '../FeatureTour';
+Object.assign(ADDON_SCREENS, { FeatureTour });

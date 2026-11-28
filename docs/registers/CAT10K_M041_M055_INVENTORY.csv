@@ -109,7 +109,7 @@ M051.A07,Upload progress,EXISTS,develop components/MediaTray.tsx progress,,
 M051.A08,Description,EXISTS,develop post caption in PostMedia,,
 M051.A09,Privacy,EXISTS,develop post visibility + media_privacy.py,,
 M051.A10,Download setting,MISSING,no allowDownload grep,per-post 'allow download' flag,S
-M052.A01,Document preview,PARTIAL,develop Chats.tsx:8 DocumentPicker; ChatMedia.tsx:37 file rows,in-app open/preview (expo-sharing/WebBrowser),S
+M052.A01,Document preview,PARTIAL,develop Chats.tsx:8 DocumentPicker; ChatMedia.tsx:37 file rows,"needs a viewer package (expo-web-browser or a webview) — new dependency, not added; file-open check with type/size is on task/chat-voice-translate-vibeloop2",S
 M052.A02,Rename,MISSING,no hit,local display-name rename of received file,S
 M052.A03,Favorite,PARTIAL,starred messages develop; labels OWNED dendo-80 #277,,
 M052.A04,Folder,MISSING,ChatMedia folder icon only,group files into user folders,M
@@ -130,7 +130,7 @@ M053.A08,Pack mute,MISSING,no hit,hide a pack from picker (device),XS
 M053.A09,Report,PARTIAL,GIF moderated pack local gif-library; Speak Up generic,report sticker -> Speak Up target,XS
 M053.A10,Privacy,MISSING?,searched sticker privacy none,who can see my uploaded stickers,S
 M054.A01,Welcome checklist,EXISTS,develop screens/GetStarted.tsx:3,,
-M054.A02,Feature tour,MISSING,no tour/coachmark grep,3-5 slide tour on first open,S
+M054.A02,Feature tour,BUILT (vibeloop2 local),"FeatureTour screen (5 cards, each opens the real screen), Settings → Quick tour",,S
 M054.A03,Skip tutorial,EXISTS,GetStarted already has “Skip for now” (verified GetStarted.tsx:135),,XS
 M054.A04,Replay tutorial,BUILT (vibeloop2 local),Settings → Replay getting started (GetStarted restarts from first step),,XS
 M054.A05,Contextual tips,MISSING,no hit,one-time tip bubbles stored in AsyncStorage,S
