@@ -3,6 +3,7 @@ draft → (another marketing staff member approves) → scheduled → sent by th
 Segment: {countries?: [ISO2], states?: [code], includeTeens: bool (default false), audience?: "all"|"creators"}.
 Staff and suspended accounts are never targeted. Delivery = in-app notice (kind "campaign", params.campaign=id) and,
 if push is on, a push through push.queue (which honours each user's push prefs and quiet hours).
+Consent: only accounts that currently agree to marketing (ENT-11 consent record, current version) are targeted.
 Throttle: one campaign per user per 24h (users who got one in the last day are skipped). Max audience 200k per send.
 Stats: targeted, opened (notices read)."""
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -60,8 +61,9 @@ def audience(db: Session, seg: dict, now: int) -> list[str]:
         if creators is not None and u.id not in creators: continue
         if u.id in recent: continue
         out.append(u.id)
-        if len(out) >= MAX_AUDIENCE: break
-    return out
+    from .consents import marketing_ok
+    ok = marketing_ok(db, set(out))
+    return [x for x in out if x in ok][:MAX_AUDIENCE]  # marketing consent (DPDP): nobody who hasn't agreed
 
 def send(db: Session, c: Campaign) -> int:
     now = M.now_ms(); ids = audience(db, c.segment or {}, now)

@@ -3,12 +3,22 @@ from app import models as M
 from tests.conftest import login
 
 
+def consent_all(but=()):
+    """Marketing consent (ENT-11) for every account except `but` — campaigns reach only people who agreed."""
+    from app.consents import ConsentRecord, versions
+    with SessionLocal() as db:
+        v = versions(db)["marketing"]
+        db.add_all(ConsentRecord(user_id=u, document="marketing", version=v, accepted=True) for u in db.scalars(__import__("sqlalchemy").select(M.User.id)) if u not in but)
+        db.commit()
+
+
 def mkt(client, uid="u5"):
     db = SessionLocal(); u = db.get(M.User, uid); u.role = "marketing_admin"; db.commit(); email = u.email; db.close()
     return login(client, email)
 
 
 def test_four_eyes_send_and_stats(client, admin):
+    consent_all()
     db = SessionLocal(); n0 = db.query(M.User).filter(M.User.suspended == False, M.User.role == "user").count(); db.close()  # noqa: E712
     c = client.post("/admin/campaigns", json={"title": "Diwali drop", "body": "New stickers are live", "route": "Feed"}, headers=admin).json()
     assert c["status"] == "draft"
@@ -33,6 +43,7 @@ def test_four_eyes_send_and_stats(client, admin):
 
 def test_schedule_segment_cancel(client, admin):
     from app import campaigns
+    consent_all()
     db = SessionLocal(); u = db.get(M.User, "u4"); u.state = "ZZ"; t = db.get(M.User, "u6"); t.state = "ZZ"; t.profile = {**(t.profile or {}), "teen": True}; db.commit(); db.close()
     assert client.post("/admin/campaigns/preview", json={"states": ["ZZ"]}, headers=admin).json()["audience"] == 1  # teen excluded
     assert client.post("/admin/campaigns/preview", json={"states": ["ZZ"], "includeTeens": True}, headers=admin).json()["audience"] == 2
@@ -52,3 +63,15 @@ def test_rbac(client, admin):
     mod = login(client, email)
     assert client.get("/admin/campaigns", headers=mod).status_code == 403
     assert client.post("/admin/campaigns", json={"title": "x" * 5, "body": "y" * 5}, headers=mod).status_code == 403
+
+
+def test_only_people_who_agreed_to_marketing(client, admin):
+    from app import campaigns
+    from app.consents import ConsentRecord, versions
+    consent_all(but=("u4",))
+    with SessionLocal() as db:
+        v = versions(db)["marketing"]
+        db.add(ConsentRecord(user_id="u5", document="marketing", version=v, accepted=False)); db.commit()   # withdrew: latest record wins
+        db.add(ConsentRecord(user_id="u6", document="marketing", version="2020-01-01", accepted=True)); db.commit()  # old version only? latest is this one
+        ids = set(campaigns.audience(db, {"includeTeens": True}, M.now_ms()))
+    assert "u4" not in ids and "u5" not in ids and "u6" not in ids and ids
