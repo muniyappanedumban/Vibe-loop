@@ -8,6 +8,7 @@ import { Screen, Header, Card, Row, Segmented } from '../components/UI';
 import type { IconName } from '../components/Icon';
 import { C, S, T } from '../theme/tokens';
 import { useConfig } from '../lib/config';
+import { lexName } from '../lib/lexicon';
 import { switchModule } from '../components/ModuleSwitch';
 import { SaveStack } from './Micro';
 import { Vault } from './Keepers';
@@ -64,7 +65,7 @@ export function MeSectionCards({ module, navigation }: { module: 'social' | 'cha
   const secs = useMeSections(module, navigation);
   return <View style={{ marginTop: S.lg, gap: 8 }}>
     {secs.map(sec => <Card key={sec.key} style={{ paddingVertical: 4 }}>
-      <Row icon={sec.icon} title={sec.label} sub={sec.rows.map(r => r.label).join(' · ')} tint={C.violet}
+      <Row icon={sec.icon} title={sec.label} sub={sec.rows.length === 1 ? (sec.rows[0].sub ?? lexName(sec.rows[0].label)) : sec.rows.map(r => lexName(r.label)).join(' · ')} tint={C.violet}
         onPress={() => sec.rows.length === 1 ? navigation.navigate(sec.rows[0].route) : navigation.navigate('MeSection', { module, key: sec.key })} />
     </Card>)}
   </View>;
@@ -75,7 +76,7 @@ export function MeSection({ navigation, route }: any) {
   const module = (route?.params?.module ?? 'social') as 'social' | 'chat'; const key = route?.params?.key as string;
   const sec = useMeSections(module, navigation).find(s => s.key === key);
   return <Screen><Header title={sec?.label ?? 'Me'} />
-    {sec ? <Card>{sec.rows.map(r => <Row key={r.route + r.label} icon={r.icon} title={r.label} sub={r.sub} onPress={() => navigation.navigate(r.route)} />)}</Card>
+    {sec ? <Card>{sec.rows.map(r => <Row key={r.route + r.label} icon={r.icon} title={lexName(r.label)} sub={r.sub} onPress={() => navigation.navigate(r.route)} />)}</Card>
       : <Text style={T.small}>This section isn't available.</Text>}
   </Screen>;
 }

@@ -1,5 +1,6 @@
 import { useFeature } from '../../lib/config';
 import { IN_STATES, stateForPin, stateName } from '../../lib/india';
+import { lexName } from '../../lib/lexicon';
 import { useMeSections } from '../../screens/MeSections';
 import React, { useEffect, useMemo, useState } from 'react';
 import { switchModule } from '../../components/ModuleSwitch';
@@ -196,7 +197,7 @@ const HUSH_ICON: Record<string, any> = { chat: 'chats', shield: 'shield', camera
 function HushSections({ navigation }: { navigation: any }) {
   const secs = useMeSections('chat', navigation);
   return <View style={{ marginTop: 16, gap: 8 }}>{secs.map(sec => <CCard key={sec.key}>
-    <CRow icon={HUSH_ICON[sec.icon] ?? 'more'} title={sec.label} sub={sec.rows.map(r => r.label).join(' · ')}
+    <CRow icon={HUSH_ICON[sec.icon] ?? 'more'} title={sec.label} sub={sec.rows.length === 1 ? (sec.rows[0].sub ?? lexName(sec.rows[0].label)) : sec.rows.map(r => lexName(r.label)).join(' · ')}
       onPress={() => sec.rows.length === 1 ? navigation.navigate(sec.rows[0].route) : navigation.navigate('MeSection', { module: 'chat', key: sec.key })} />
   </CCard>)}</View>;
 }
