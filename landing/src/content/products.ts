@@ -8,7 +8,7 @@ export type ProductPage = {
   tagline: string;
   story: string[];
   graphic: Graphic;
-  highlights: { icon: string; title: string; body: string }[];
+  Glints: { icon: string; title: string; body: string }[];
   steps: { title: string; body: string }[];
   forWho: string[];
   where?: string;
@@ -26,7 +26,7 @@ export const PRODUCT_PAGES: ProductPage[] = [
       'Dendo was built as a system from day one. Customers order in the Dendo app, restaurants run their kitchens in Dendo Restaurant Partner, and riders deliver with Dendo Delivery Partner — so every order is tracked live, from confirmation to the doorstep.',
     ],
     graphic: 'order-flow',
-    highlights: [
+    Glints: [
       { icon: 'store', title: 'Nearby restaurants', body: 'Biryani, South Indian, North Indian, pizza, burgers, desserts, beverages and everyday favourites.' },
       { icon: 'pin', title: 'Live order tracking', body: 'Follow your order from restaurant confirmation and preparation to pickup and delivery.' },
       { icon: 'spark', title: 'Quick checkout', body: 'Browse menus, add to cart, order in a few steps and reorder favourites easily.' },
@@ -54,7 +54,7 @@ export const PRODUCT_PAGES: ProductPage[] = [
       'It is built for every kind of food business — from a neighbourhood bakery to a busy cloud kitchen — and it grows with them through order history and performance insights.',
     ],
     graphic: 'kitchen',
-    highlights: [
+    Glints: [
       { icon: 'bell', title: 'Instant order alerts', body: 'New orders, status updates and important platform updates in real time.' },
       { icon: 'check', title: 'Order management', body: 'Accept, prepare and update orders; track active, completed and cancelled ones.' },
       { icon: 'studio', title: 'Menu control', body: 'Add items, edit names and prices, organise categories and mark items unavailable.' },
@@ -81,7 +81,7 @@ export const PRODUCT_PAGES: ProductPage[] = [
       'Riders work full-time or part-time, see their trips and earnings on a simple dashboard, and can reach support day or night — by phone or on WhatsApp — whenever they are on the road.',
     ],
     graphic: 'rider',
-    highlights: [
+    Glints: [
       { icon: 'download', title: 'Paid twice a week', body: 'Earnings go straight to your bank account two times every week.' },
       { icon: 'spark', title: 'Daily & weekly bonuses', body: 'Hit your delivery targets and earn extra.' },
       { icon: 'pin', title: 'Petrol allowance', body: 'Regular riders get help with petrol costs.' },
@@ -109,7 +109,7 @@ export const PRODUCT_PAGES: ProductPage[] = [
       'Safety and honesty are built in. You see an estimated fare before you book, share a START OTP to verify your driver before you step in, track the ride live and have an SOS button one tap away.',
     ],
     graphic: 'route',
-    highlights: [
+    Glints: [
       { icon: 'pin', title: 'Cabs, autos, bikes & EVs', body: 'Choose the ride that fits the trip — including quiet, eco-friendly electric vehicles.' },
       { icon: 'download', title: 'Parcels', body: 'Send parcels, packages and documents with real-time tracking.' },
       { icon: 'check', title: 'Upfront pricing', body: 'See your estimated fare before you book. No surprises.' },
@@ -136,7 +136,7 @@ export const PRODUCT_PAGES: ProductPage[] = [
       'Everything a driver needs is in one place: step-by-step navigation to pickups and drops, secure chat with passengers, and a clear view of trips, daily income and wallet balance — with settlements straight to your bank.',
     ],
     graphic: 'driver',
-    highlights: [
+    Glints: [
       { icon: 'wellbeing', title: 'Flexible schedule', body: 'Drive whenever you want — you control your hours.' },
       { icon: 'bell', title: 'Real-time bookings', body: 'Instant ride requests in your city, accepted with one tap.' },
       { icon: 'pin', title: 'Built-in navigation', body: 'Step-by-step routing for every pickup and drop.' },

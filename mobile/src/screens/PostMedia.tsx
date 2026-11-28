@@ -1,4 +1,6 @@
 // Multi-photo carousel (post card + detail), Post detail, and the Scheduled posts screen.
+import { StatusPanel } from '../components/SystemStates';
+import { DropExpiry, FromYourLoop } from '../components/LoopRelease';
 import React, { useCallback, useEffect, useState } from 'react';
 import { withParams } from '../components/RouteGuard';
 import { SkeletonCard } from '../lib/motion';
@@ -49,17 +51,17 @@ export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos 
 export const PostDetail = withParams(PostDetailScreen, ['id'], 'Post');
 function PostDetailScreen({ navigation, route }: any) {
   const id: string = route?.params?.id ?? '';
-  const [p, setP] = useState<Post | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(true);
+  const [p, setP] = useState<Post | null>(null); const [err, setErr] = useState<string | null>(null); const [errStatus, setErrStatus] = useState<number | undefined>(); const [busy, setBusy] = useState(true);
   const mt = { t: route?.params?.t != null ? Number(route.params.t) : null, end: route?.params?.end != null ? Number(route.params.end) : null };
   const momentsOn = useConfig(s => s.cfg.features.momentCards === true); const [mFrom, setMFrom] = useState(String(mt.t ?? 0)); const [mTo, setMTo] = useState('');
   const focus = useFocusView(); useEffect(() => { focus.load(); }, []);
-  const load = useCallback(() => { setBusy(true); setErr(null); call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(setP).catch(e => setErr(e.message ?? 'Could not load this post')).finally(() => setBusy(false)); }, [id]);
+  const load = useCallback(() => { setBusy(true); setErr(null); call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(setP).catch(e => { setErrStatus(e.status); setErr(e.message ?? 'Could not load this post'); }).finally(() => setBusy(false)); }, [id]);
   useEffect(load, [load]);
   return (
     <Screen>
       <Header title="Drop" right={focus.panels ? <Btn small kind={focus.on ? 'prism' : 'ghost'} title={focus.on ? 'Focus on' : 'Focus'} onPress={focus.toggle} /> : undefined} />
       {busy ? <SkeletonCard /> :
-        err ? <Card><Text style={T.body}>{err}</Text><Btn small title="Try again" onPress={load} style={{ marginTop: 12 }} /></Card> :
+        err ? <Card><StatusPanel status={errStatus} message={err} onRetry={load} /></Card> :
         p ? (<>
           {p.scheduled ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '700' }}>Scheduled for {fmt(p.publishAt!)}</Text><Text style={T.small}>Only you can see this until then.</Text></Card> : null}
           <PostCard p={mt.t != null && (p as any).mediaKind === 'video' ? { ...p, edit: { ...((p as any).edit ?? {}), trimStart: mt.t, trimEnd: mt.end ?? 0 } } as any : p} navigation={navigation} />
@@ -143,6 +145,8 @@ export function EditPost({ navigation, route }: any) {
           </Card> : null}
           <Field label="Caption" value={text} onChangeText={setText} multiline maxLength={2200} />
           {p.mediaKind === 'video' || p.kind === 'motion' ? <CaptionsCard postId={p.id} /> : null}
+          <DropExpiry postId={p.id} initial={(p as any).expiresAt} />
+          <FromYourLoop postId={p.id} />
           <Card style={{ marginTop: 4 }}>
             <Row icon="pin" title={place || 'Add location'} sub={place ? 'Tap to change or remove' : 'Optional'} onPress={() => setLocOpen(true)} />
           </Card>
