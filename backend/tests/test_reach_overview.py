@@ -19,7 +19,7 @@ def seed_rows():
         db.add(A.AdEvent(campaign_id=c.id, user_id="z", kind="impression", dedupe=f"old{c.id}", cost=999, day="2025-01-01", at=now - 400 * 86_400_000))
         p = Promotion(brand_id="brand_x", title="Hush tips", format="card", status="live", created_by="s", created_handle="@s", edited_by="s", edited_handle="@s")
         db.add(p); db.flush()
-        for i, (u, t) in enumerate([("a", "serve"), ("a", "render"), ("b", "render"), ("b", "click"), ("a", "dismiss")]):
+        for i, (u, t) in enumerate([("a", "serve"), ("a", "render"), ("b", "render"), ("b", "click"), ("a", "dismiss"), ("a", "w5"), ("b", "w5")]):
             db.add(PromotionEvent(event_id=f"e{i}{p.id}", promotion_id=p.id, user_id=u, type=t, day="2026-11-28", at=now))
         db.commit(); return c.id, p.id
 
@@ -33,6 +33,7 @@ def test_overview_merges_three_systems(client, admin):
     assert ad["ctr"] == round(1 / 3, 4) and ad["brand"] == "Sweets Co"
     pr = next(x for x in d["promotions"] if x["id"] == pid)
     assert (pr["impressions"], pr["uniqueReach"], pr["clicks"], pr["dismissals"], pr["revenue"]) == (2, 2, 1, 1, None)
+    assert pr["watchSec"] == 10
     assert d["totals"]["adRevenue"] >= 450 and "revenue" in d["definitions"] and isinstance(d["notifications"], list)
 
 
