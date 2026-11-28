@@ -34,6 +34,7 @@ import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
 import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile } from './api';
 import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
+import LangCoverage from './pages/LangCoverage';
 import { BiPage } from './pages/BiPage';
 import { SoundsPage } from './pages/Sounds';
 import { EarnBooksPage } from './pages/EarnBooks';
@@ -1517,6 +1518,7 @@ function LanguagesPage() {
     const shown = keys.filter(k => (k + ' ' + (sd[k] ?? '')).toLowerCase().includes(q.toLowerCase()));
     const done = keys.filter(k => sd[k]).length;
     return <>
+      <LangCoverage />
       <div className="grid g2">
         <Card title="Available languages" extra={<div className="row"><LivePill />{ldDirty ? <Pill tone="amber">Unsaved</Pill> : <Pill tone="gray">Saved</Pill>}</div>}>
           <Chips mono items={ld.available} set={a => setLd({ ...ld, available: a.map(x => x.toLowerCase()) })} ph="Add code (e.g. gu)…" />
