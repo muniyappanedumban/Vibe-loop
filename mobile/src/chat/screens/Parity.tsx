@@ -35,7 +35,7 @@ export function CallScreen({ navigation, route }: any) {
   const { peer, media: m0, incoming } = route?.params ?? {}; const media: 'audio' | 'video' = incoming?.media ?? m0 ?? 'audio';
   const who = incoming?.from ?? peer; const rt = useRealtime(s => s.status); const isCaller = !incoming;
   const v2 = useFeature('callsV2'); const v2Ref = useRef(v2); v2Ref.current = v2;  // Calls v2: reconnect, speaker, in-call status (admin switch)
-  const [state, setStateRaw] = useState<CallState>(incoming ? 'incoming' : 'idle'); const stateRef = useRef<CallState>(state);
+  const [flips, setFlips] = useState(0); const [state, setStateRaw] = useState<CallState>(incoming ? 'incoming' : 'idle'); const stateRef = useRef<CallState>(state);
   const setState = (x: CallState) => { stateRef.current = x; setStateRaw(x); };
   const [err, setErr] = useState<string | null>(null); const [muted, setMuted] = useState(false); const [camOff, setCamOff] = useState(false); const [secs, setSecs] = useState(0);
   const [speaker, setSpeaker] = useState(media === 'video'); const [peerSt, setPeerSt] = useState<PeerState>({});
@@ -159,7 +159,7 @@ export function CallScreen({ navigation, route }: any) {
         {live ? <Mo motionKey="hush.mute_in_call" as="pop" key={muted ? 'm1' : 'm0'}><Btn on={muted} icon="mute" label={muted ? 'Unmute' : 'Mute'} onPress={toggleMute} /></Mo> : null}
         {live && v2 && Platform.OS !== 'web' ? <Btn on={speaker} icon="speaker" label={speaker ? 'Use earpiece' : 'Use speaker'} onPress={toggleSpeaker} /> : null}
         {live && media === 'video' ? <Btn on={camOff} icon={camOff ? 'eye' : 'video'} label={camOff ? 'Turn camera on' : 'Turn camera off'} onPress={toggleCam} /> : null}
-        {live && media === 'video' && Platform.OS !== 'web' ? <Btn icon="switch" label="Switch camera" onPress={() => stream.current?.getVideoTracks().forEach((t: any) => t._switchCamera?.())} /> : null}
+        {live && media === 'video' && Platform.OS !== 'web' ? <Mo motionKey="hush.camera_flip" as="spin" key={`f${flips}`}><Btn icon="switch" label="Switch camera" onPress={() => { setFlips(x => x + 1); stream.current?.getVideoTracks().forEach((t: any) => t._switchCamera?.()); }} /></Mo> : null}
         {state !== 'ended' ? <Pressable onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? 'Decline' : 'End call'}><ChatIcon name="close" size={30} color="#fff" /></Pressable> : null}
       </View>
     </View>

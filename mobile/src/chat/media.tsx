@@ -37,7 +37,7 @@ export function ChatMediaBubble({ att, caption, me, pending, progress, failed, o
   return (
     <View style={{ width: 230 }}>
       <Pressable onPress={pending ? undefined : onOpen} accessibilityRole="button" accessibilityLabel={kind === 'video' ? 'Play video' : 'Open photo'} style={st.frame}>
-        {!uri ? null : kind === 'image' ? <Image source={{ uri }} style={{ width: '100%', height: h }} resizeMode="cover" /> : <InlineVideo uri={uri} h={h} />}
+        {!uri ? null : kind === 'image' ? (pending && me ? <Mo motionKey="hush.photo_send" as="rise"><Image source={{ uri }} style={{ width: '100%', height: h }} resizeMode="cover" /></Mo> : <Image source={{ uri }} style={{ width: '100%', height: h }} resizeMode="cover" />) : <InlineVideo uri={uri} h={h} />}
         {kind === 'video' && !pending ? <View style={st.center}><View style={st.play}><Text style={{ color: '#fff', fontSize: 22, marginLeft: 3 }}>▶</Text></View></View> : null}
         {kind === 'video' && att.durationSec ? <View style={st.badge}><Text style={st.badgeT}>{fmtDur(att.durationSec)}</Text></View> : null}
         {pending ? <View style={[st.center, { backgroundColor: 'rgba(0,0,0,.35)' }]}>{failed ? <Text style={st.pendT}>Failed · {failed}</Text> : <><Mo motionKey="hush.file_upload" as="pulse"><ActivityIndicator color="#fff" /></Mo><Text style={st.pendT}>{progress ? `Uploading ${Math.round(progress * 100)}%` : 'Waiting to send…'}</Text></>}</View> : null}
