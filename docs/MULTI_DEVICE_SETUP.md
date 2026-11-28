@@ -35,5 +35,5 @@ One codebase, one account, many devices. Nothing here needs a store listing or a
 ## Not done (honest list)
 - NOT TESTED on a real TV, tablet or TV emulator yet — needs a new APK build plus an Android TV AVD.
 - Per-screen D-pad focus ORDER (e.g. feed rows, reels) is the platform default; no custom nextFocus wiring yet.
-- Landscape-specific layouts beyond the centred column and the Hush two-pane: Glow feed/reels grids still one column.
+- Explore grid: 3 columns on phone, 4 on tablet, 5 on TV/desktop (focusable tiles). Home feed and reels remain one column.
 - tvOS target. Desktop installers (Electron/Mac app) are not planned. Desktop means the browser/PWA.

@@ -14,9 +14,13 @@ import { mediaUri } from './Studio';
 import { useSocial } from '../store/useSocial';
 import { useT } from '../lib/config';
 import { PromoSlot } from '../components/PromoSlot';
+import { useLayout } from '../lib/formFactor';
+import { FocusPressable } from '../lib/motion';
 
 export function Explore({ navigation }: any) {
   useLiveSync();
+  const lay = useLayout(); const cols = lay.formFactor === 'phone' ? 3 : lay.formFactor === 'tablet' ? 4 : 5;  // wider grid on tablet/TV/desktop
+  const cellW = `${(100 - (cols - 1) * 0.7) / cols}%` as const; const bigW = `${(2 * (100 - (cols - 1) * 0.7)) / cols + 0.7}%` as const;
   const so = useSocial(); const tr = useT(); const [tag, setTag] = useState<string | null>(null);
   // VibeReach T2: server-side trending tags for your state (GET /trends/regional, vibeloop3 #185). Falls back to the
   // tags counted from posts already on this phone when the server doesn't have it yet or you're offline.
@@ -39,11 +43,11 @@ export function Explore({ navigation }: any) {
       <SponsoredCard place="explore" />
       <View style={s.grid}>
         {grid.map((p, i) => (
-          <Pressable key={p.id} onPress={() => navigation.navigate('Comments', { id: p.id })} style={[s.cell, i % 7 === 0 && s.big]} accessibilityLabel={p.text}>
+          <FocusPressable radius={4} key={p.id} onPress={() => navigation.navigate('Comments', { id: p.id })} style={[s.cell, { width: cellW as any }, i % 7 === 0 && { width: bigW as any }]} accessibilityLabel={p.text}>
             <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={i % 7 === 0 ? 250 : 124} radius={4}>
               {(p as any).mediaKind === 'video' || p.kind === 'motion' ? <View style={s.badge}><Icon name="play" size={12} color="#fff" /></View> : null}
             </Media>
-          </Pressable>))}
+          </FocusPressable>))}
       </View>
       {!grid.length ? <Text style={T.small}>{tag ? 'Nothing for this tag yet.' : 'Nothing to drift through yet. Check back soon.'}</Text> : null}
     </Screen>
