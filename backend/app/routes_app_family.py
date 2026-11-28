@@ -37,7 +37,8 @@ from .perms import perm
 
 router = APIRouter()
 NS = "app_family"
-READ, WRITE = perm("marketing.read"), perm("marketing.write")
+READ = perm("marketing.read")
+WRITE = perm("marketing.write")
 HTTPS = r"^https://[^\s<>\"']{4,400}$"
 SEED = {"section": {"enabled": False, "title": "Our apps", "subtitle": "More from the VibeLoop family"},
         "apps": {
