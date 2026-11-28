@@ -1,0 +1,103 @@
+// Studio effects (API backend/app/studio_fx.py; switch videoRender): waveform video from audio, image-to-motion,
+// freeze-frame with reaction zoom, lower-third title and animated counter. The server renders a real MP4 from your own
+// uploads; nothing is faked on the phone. Exports never upscale: higher sizes are offered only when your file has them.
+import React, { useState } from 'react';
+import { View, Text } from 'react-native';
+import { T } from '../theme/tokens';
+import { Screen, Header, Card, Btn, Chip, Field, useToast } from '../components/UI';
+import { call, online } from '../lib/api';
+import { pickMedia } from '../lib/media';
+import { uploadMedia } from '../lib/uploads';
+
+type Op = 'audiogram' | 'motion' | 'freeze' | 'lowerthird' | 'counter' | 'boomerang' | 'frame';
+const OPS: [Op, string, string][] = [['audiogram', 'Audiogram', 'Waveform video from a voice note or song'], ['motion', 'Image to motion', 'Slow zoom, pan or parallax on a photo'],
+  ['freeze', 'Freeze frame', 'Hold a moment, with an optional reaction zoom'], ['lowerthird', 'Lower third', 'Name and title card over your video'], ['counter', 'Counter', 'A number that counts up on screen'], ['boomerang', 'Loop magic', 'A clip that plays forward then back, seamlessly'], ['frame', 'Frame magic', 'Polaroid, film strip, border or side-by-side photo frames']];
+
+export function StudioFx({ navigation }: any) {
+  const { toast, show } = useToast(); const [op, setOp] = useState<Op>('motion');
+  const [src, setSrc] = useState<{ url: string; name: string } | null>(null); const [img, setImg] = useState<{ url: string } | null>(null);
+  const [effect, setEffect] = useState<'zoom' | 'pan' | 'parallax'>('zoom'); const [secs, setSecs] = useState('6'); const [at, setAt] = useState('1'); const [zoom, setZoom] = useState(true);
+  const [title, setTitle] = useState(''); const [sub, setSub] = useState(''); const [from, setFrom] = useState('0'); const [to, setTo] = useState('1000'); const [label, setLabel] = useState('');
+  const [heights, setHeights] = useState<number[]>([720]); const [height, setHeight] = useState(720);
+  const [busy, setBusy] = useState(''); const [out, setOut] = useState<string | null>(null); const [caption, setCaption] = useState('');
+  const kind = op === 'audiogram' ? 'audio' : op === 'motion' || op === 'frame' ? 'images' : 'videos'; const [style, setStyle] = useState<'polaroid' | 'film' | 'border' | 'split2'>('polaroid');
+  const pick = async () => {
+    try {
+      let m: { uri: string; mime: string; name: string } | null;
+      if (kind === 'audio') {   // songs / voice notes come from Files (expo-document-picker), not the photo gallery
+        const DocumentPicker = require('expo-document-picker'); const r = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true, multiple: false });
+        const a = !r.canceled ? r.assets[0] : null; m = a ? { uri: a.uri, mime: a.mimeType ?? 'audio/mp4', name: a.name } : null;
+      } else m = await pickMedia('gallery', kind as any);
+      if (!m) return;
+      setBusy('Uploading…'); const up = await uploadMedia(m.uri, m.mime, m.name); setSrc({ url: up.url, name: m.name }); setOut(null);
+      if (kind !== 'audio') call<any>('GET', `/studio/fx/heights?mediaUrl=${encodeURIComponent(up.url)}`).then(r => { setHeights(r.allowed); setHeight(720); }).catch(() => setHeights([720]));
+    } catch (e: any) { show(e.message, 'err'); } finally { setBusy(''); }
+  };
+  const pickCover = async () => { try { const m = await pickMedia('gallery', 'images'); if (!m) return; setBusy('Uploading…'); setImg({ url: (await uploadMedia(m.uri, m.mime, m.name)).url }); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(''); } };
+  const body = (): any => {
+    const h = { height };
+    if (op === 'audiogram') return { op, audioUrl: src!.url, ...(img ? { imageUrl: img.url } : {}), ...h };
+    if (op === 'motion') return { op, imageUrl: src!.url, effect, seconds: Math.round(Number(secs) || 6), ...h };
+    if (op === 'freeze') return { op, videoUrl: src!.url, at: Number(at) || 0, hold: 2, zoom, ...h };
+    if (op === 'lowerthird') return { op, videoUrl: src!.url, title: title.trim(), subtitle: sub.trim(), seconds: 4, ...h };
+    if (op === 'frame') return { op, imageUrl: src!.url, style, ...(style === 'split2' && img ? { imageUrl2: img.url } : {}) };
+    if (op === 'boomerang') return { op, videoUrl: src!.url, start: Number(at) || 0, seconds: Math.min(6, Math.max(1, Number(secs) || 2)), times: 3, ...h };
+    return { op, videoUrl: src!.url, from_n: Math.round(Number(from) || 0), to_n: Math.round(Number(to) || 0), label: label.trim(), seconds: 3, ...h };
+  };
+  const make = async () => {
+    if (!online()) return show('Needs a connection', 'err');
+    setBusy('Rendering on the server…'); setOut(null);
+    try {
+      const j = await call<any>('POST', '/studio/fx', body());
+      for (let i = 0; i < 200; i++) {
+        await new Promise(r => setTimeout(r, 1500)); const s = await call<any>('GET', `/studio/fx/${j.id}`);
+        if (s.status === 'done') { setOut(s.mediaUrl); return; }
+        if (s.status === 'failed' || s.status === 'skipped') throw new Error(s.error || 'Rendering failed');
+      }
+      throw new Error('Still working — check back in a minute');
+    } catch (e: any) { show(e?.status === 403 ? 'Video editing on the server is switched off' : e.message, 'err'); } finally { setBusy(''); }
+  };
+  const post = () => call('POST', '/posts', { kind: 'photo', text: caption.trim() || 'New Flick', mediaUrl: out }).then(() => { show('Posted'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err'));
+  return (<View style={{ flex: 1 }}><Screen>
+    <Header title="Studio effects" sub="Rendered for real on the server" />
+    <Card style={{ marginBottom: 10 }}>
+      {OPS.map(([k, t, d]) => <Chip key={k} label={t} active={op === k} onPress={() => { setOp(k); setSrc(null); setOut(null); }} />)}
+      <Text style={[T.small, { marginTop: 6 }]}>{OPS.find(o => o[0] === op)![2]}</Text>
+    </Card>
+    <Card style={{ marginBottom: 10 }}>
+      <Btn small kind="ghost" title={src ? `Change ${kind === 'audio' ? 'audio' : kind === 'images' ? 'photo' : 'video'}` : `Pick ${kind === 'audio' ? 'an audio or video' : kind === 'images' ? 'a photo' : 'a video'}`} onPress={pick} />
+      {src ? <Text style={[T.small, { marginTop: 4 }]}>{src.name}</Text> : null}
+      {op === 'audiogram' ? <Btn small kind="ghost" title={img ? 'Change cover photo' : 'Add a cover photo (optional)'} onPress={pickCover} style={{ marginTop: 6 }} /> : null}
+      {op === 'motion' ? <><View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{(['zoom', 'pan', 'parallax'] as const).map(e => <Chip key={e} label={e} active={effect === e} onPress={() => setEffect(e)} />)}</View>
+        <Field value={secs} onChangeText={setSecs} placeholder="Seconds (3–15)" keyboardType="number-pad" maxLength={2} /></> : null}
+      {op === 'frame' ? <><View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>{(['polaroid', 'film', 'border', 'split2'] as const).map(k => <Chip key={k} label={k === 'split2' ? 'Side by side' : k} active={style === k} onPress={() => setStyle(k)} />)}</View>
+        {style === 'split2' ? <Btn small kind="ghost" title={img ? 'Change second photo' : 'Pick the second photo'} onPress={pickCover} style={{ marginTop: 6 }} /> : null}</> : null}
+      {op === 'boomerang' ? <><Field value={at} onChangeText={setAt} placeholder="Start at second" keyboardType="decimal-pad" maxLength={5} /><Field value={secs} onChangeText={setSecs} placeholder="Length (1–6 s)" keyboardType="number-pad" maxLength={1} /></> : null}
+      {op === 'freeze' ? <><Field value={at} onChangeText={setAt} placeholder="Freeze at second" keyboardType="decimal-pad" maxLength={5} />
+        <Chip label={zoom ? 'Reaction zoom on' : 'Reaction zoom off'} active={zoom} onPress={() => setZoom(!zoom)} /></> : null}
+      {op === 'lowerthird' ? <><Field value={title} onChangeText={setTitle} placeholder="Name or title" maxLength={40} /><Field value={sub} onChangeText={setSub} placeholder="Second line (optional)" maxLength={50} /></> : null}
+      {op === 'counter' ? <><Field value={from} onChangeText={setFrom} placeholder="From" keyboardType="number-pad" /><Field value={to} onChangeText={setTo} placeholder="To" keyboardType="number-pad" /><Field value={label} onChangeText={setLabel} placeholder="Label, e.g. fans" maxLength={20} /></> : null}
+      {heights.length > 1 ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{heights.map(h => <Chip key={h} label={`${h}p`} active={height === h} onPress={() => setHeight(h)} />)}</View> : null}
+      <Btn title={busy || 'Render'} disabled={!src || !!busy || (op === 'lowerthird' && !title.trim()) || (op === 'frame' && style === 'split2' && !img)} onPress={make} style={{ marginTop: 10 }} />
+    </Card>
+    <BeatFinder show={show} />
+    {out ? <Card><Text style={T.h3}>Ready</Text><Field value={caption} onChangeText={setCaption} placeholder="Caption" maxLength={300} /><Btn title="Post as a Flick" onPress={post} style={{ marginTop: 8 }} /></Card> : null}
+  </Screen>{toast}</View>);
+}
+
+/** SOC Beat Sync: find the beats in your music (GET /studio/beats) to line cuts up in Join clips. */
+function BeatFinder({ show }: { show: (m: string, k?: any) => void }) {
+  const [r, setR] = useState<{ bpm: number | null; beats: number[] } | null>(null); const [busy, setBusy] = useState(false);
+  const go = async () => {
+    try {
+      const DocumentPicker = require('expo-document-picker'); const x = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true });
+      const a = !x.canceled ? x.assets[0] : null; if (!a) return; setBusy(true);
+      const up = await uploadMedia(a.uri, a.mimeType ?? 'audio/mp4', a.name); setR(await call<any>('GET', `/studio/beats?audioUrl=${encodeURIComponent(up.url)}`));
+    } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+  };
+  return (<Card style={{ marginBottom: 10 }}>
+    <Text style={T.h3}>Beat sync</Text><Text style={[T.small, { marginVertical: 4 }]}>Find the beats in a song, then set clip ends in Join clips to these times.</Text>
+    <Btn small kind="ghost" title={busy ? 'Listening…' : 'Pick a song'} disabled={busy} onPress={go} />
+    {r ? <Text style={[T.small, { marginTop: 6 }]}>{r.bpm ? `${r.bpm} BPM · ` : ''}{r.beats.length} beats{r.beats.length ? `: ${r.beats.slice(0, 16).map(b => b.toFixed(2)).join(', ')}${r.beats.length > 16 ? '…' : ''} s` : ''}</Text> : null}
+  </Card>);
+}
