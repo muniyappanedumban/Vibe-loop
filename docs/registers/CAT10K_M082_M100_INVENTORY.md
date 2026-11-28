@@ -34,5 +34,8 @@ quietHours, Night Owl). Skipped because others own them: vibeloop5 #266–#270 (
 (vibeloop3 #257/#423), content-prefs app UI (#312/#316), help screens (#345/#348).
 
 Next batches (MISSING, user-facing, no paid provider): feed density/preferred media (M098), important digest (M100), mindful pause & focus streak (M086), revision reminder & flashcards (M084),
-favourite chat & quick note (M094), restore last tab (M092.A04), idea board + feature-request vote (M082),
-voice speed & caption background (M093).
+favourite chat & quick note (M094), restore last tab (M092.A04), voice speed & caption background (M093).
+
+Batch 6 (M082 Feedback — idea board):
+- A01 in-app suggestion · A02 feature-request vote · A05 status · A06 idea board · A07 follow-up (author notified of status) · A08 privacy (first name only) · A09 history (`/me/ideas`)
+- Staff: status + merge duplicates (`/admin/ideas/*`, perm support); admin page *Ideas Desk*; app `IdeaBoard`

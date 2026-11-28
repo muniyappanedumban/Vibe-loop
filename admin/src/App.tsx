@@ -1,6 +1,7 @@
 import { Fragment, createContext, useContext, useEffect, useMemo, useReducer, useState } from 'react';
 import { MADE_BY } from './madeBy';
 import { KycDesk } from './pages/KycDesk';
+import { IdeasDesk } from './pages/IdeasDesk';
 import { Approvals } from './pages/Approvals';
 import { TxMonitor } from './pages/TxMonitor';
 import { Retention } from './pages/Retention';
@@ -114,6 +115,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['plugs', 'Plugs'],
   ['allkeys', 'All Keys'],
   ['promos', 'Promos'],
+  ['ideas', 'Ideas Desk'],
   ['uploads', 'Uploads'],
   ['pages', 'Page Studio'],
   ['blog', 'The Loopdown / Fresh Wire'],
@@ -135,6 +137,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
 /** Permission each admin page needs (read). Pages not listed are open to every staff role. Mirrors the server's perm() checks. */
 const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   users: 'users.read',
+  ideas: 'support.read',
   moderation: 'moderation.read',
   payouts: 'finance.read',
   kyc: 'finance.read',
@@ -2653,6 +2656,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   identity: IdentityPage,
   incidents: Incidents,
   kyc: KycDesk,
+  ideas: IdeasDesk,
   languages: LanguagesPage,
   learn: LearnPage,
   limits: LimitsPage,

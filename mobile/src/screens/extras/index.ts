@@ -50,3 +50,6 @@ ADDON_ENTRIES.push({ route: 'HoodDiscover', title: 'Find Hoods', sub: 'Communiti
 import { MediaPrefs } from '../MediaPrefs';
 Object.assign(ADDON_SCREENS, { MediaPrefs });
 ADDON_ENTRIES.push({ route: 'MediaPrefs', title: 'Media & preferences', sub: 'Autoplay, export preferences, reset notifications', icon: 'user', module: 'glow' } as any);
+import { IdeaBoard } from '../IdeaBoard';
+Object.assign(ADDON_SCREENS, { IdeaBoard });
+ADDON_ENTRIES.push({ route: 'IdeaBoard', title: 'Ideas', sub: 'Suggest features and vote', icon: 'spark', module: 'glow' } as any);
