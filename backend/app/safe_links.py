@@ -15,7 +15,7 @@ def domains_from(value) -> list[str]:
     else: items = str(value or "").split(",")
     return [d.strip().lower().lstrip(".") for d in items if d and d.strip()]
 
-def check(link: str | None, domains: list[str] | None = None) -> str | None:
+def check(link: str | None, domains: list[str] | None = None, blocked: list[str] | None = None) -> str | None:
     """None if allowed, else a human message."""
     if link is None or link == "": return None
     if not isinstance(link, str) or len(link) > 300: return "Link must be text up to 300 characters"
@@ -29,6 +29,8 @@ def check(link: str | None, domains: list[str] | None = None) -> str | None:
     if port not in (None, 443): return "External links use the standard https port only"
     try: ipaddress.ip_address(host.strip("[]")); return "External links must use a domain name, not an IP address"
     except ValueError: pass
+    if any(l.startswith("xn--") for l in host.split(".")): return "External links may not use punycode (xn--) lookalike domains"
+    if blocked and any(host == d or host.endswith("." + d) for d in blocked): return f"{host} is on the staff link blocklist"
     if domains and not any(host == d or host.endswith("." + d) for d in domains):
         return f"{host} is not on the allowed external domains ({', '.join(domains)})"
     return None
@@ -37,3 +39,9 @@ def domains(db) -> list[str]:
     """Admin allowlist (access.externalLinkDomains in the base config layer). Empty = any safe https domain."""
     from . import config_resolver as R
     return domains_from(((R.layers(db).get("base") or {}).get("access") or {}).get("externalLinkDomains"))
+
+def blocked(db) -> list[str]:
+    """Staff blocklist shared with chat link warnings (kv safety/links, owned by link_safety.py / vlq #271) — one domain list."""
+    from . import models as M
+    r = db.get(M.KV, ("safety", "links"))
+    return [d.lower() for d in ((r.value if r else None) or {}).get("blockedDomains") or []]

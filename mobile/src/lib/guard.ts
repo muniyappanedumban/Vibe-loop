@@ -30,7 +30,7 @@ export const NEVER_LINK = new Set(['Call', 'GroupCall', 'SignIn', 'AccountRecove
 export function safeExternal(link: string, allowed?: string): boolean {
   const u = link.match(/^https:\/\/([^/?#]+)/i); if (!u) return false;
   const host = u[1].toLowerCase();
-  if (host.includes('@') || host.includes(':') || !host.includes('.') || /^[\d.]+$/.test(host) || host.startsWith('[')) return false;
+  if (host.split('.').some(l => l.startsWith('xn--')) || host.includes('@') || host.includes(':') || !host.includes('.') || /^[\d.]+$/.test(host) || host.startsWith('[')) return false;
   let list = allowed;
   if (list === undefined) { try { list = (require('./config').useConfig.getState().cfg as any).access?.externalLinkDomains; } catch { list = ''; } }
   const ds = String(list ?? '').split(',').map(d => d.trim().toLowerCase().replace(/^\./, '')).filter(Boolean);

@@ -8,6 +8,7 @@ def test_rules():
     assert all(S.check(l) for l in bad), [l for l in bad if not S.check(l)]
     assert S.check("https://shop.dendo.store/a", ["dendo.store"]) is None
     assert S.check("https://evil.com/a", ["dendo.store"])
+    assert S.check("https://xn--dndo-0ra.store/") and S.check("https://a.bad.in/x", blocked=["bad.in"])
     assert S.domains_from(" dendo.store, .Vibeloop.app ,") == ["dendo.store", "vibeloop.app"]
 
 def test_banner_link_validated(client, admin):
