@@ -25,8 +25,10 @@ from . import routes_ad_billing as BILL  # ADS-4 billing: credit lines, spend li
 from .security import current_user, audit
 from .perms import perm
 
+from . import ad_zones as ZN  # noqa: E402  #177 ZoneLock for paid campaigns
 from . import campaign_reports as CR  # noqa: E402  #179 report extensions
 router = APIRouter()
+router.include_router(ZN.router)
 # mounted here so main.py stays untouched; first, so /business/campaigns/{cid}/creatives wins over /business/campaigns/{cid}/{action}
 router.include_router(CRV.router)
 router.include_router(BILL.router)
@@ -79,7 +81,7 @@ def adv_json(a: A.Advertiser, db: Session) -> dict:
 
 def cmp_json(c: A.Campaign) -> dict:
     return {"id": c.id, "advertiserId": c.advertiser_id, "name": c.name, "type": c.type, "objective": c.objective, "postId": c.post_id, "creative": c.creative,
-            "pricing": c.pricing, "budget": c.budget, "dailyCap": c.daily_cap, "startAt": c.start_at, "endAt": c.end_at, "targeting": c.targeting,
+            "pricing": c.pricing, "budget": c.budget, "dailyCap": c.daily_cap, "startAt": c.start_at, "endAt": c.end_at, "targeting": c.targeting, "zone": ZN.label(c.targeting or {}),
             "placements": c.placements, "status": c.status, "reviewNote": c.review_note, "spent": c.spent, "remaining": max(0, c.budget - c.spent),
             "impressions": c.impressions, "clicks": c.clicks, "ctr": round(c.clicks / c.impressions, 4) if c.impressions else None, "cpmRate": c.cpm_rate, "at": c.at}
 
@@ -161,8 +163,9 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     cr = b.creative or {}
     if cr.get("url") and not str(cr["url"]).startswith("https://"): raise HTTPException(400, "Landing page must be https://")
     t = b.targeting or {}
-    bad = set(t) - {"countries", "interests", "adultsOnly", "category"}
-    if bad: raise HTTPException(400, f"Unsupported targeting: {', '.join(sorted(bad))} (only country, interests, adultsOnly)")
+    bad = set(t) - {"countries", "interests", "adultsOnly", "category", "zone"}
+    if bad: raise HTTPException(400, f"Unsupported targeting: {', '.join(sorted(bad))} (only country, zone, interests, adultsOnly)")
+    ZN.clean(t)  # #177 ZoneLock: validated here, stored cleaned on create/edit
     if not isinstance(t.get("countries", []), list) or not isinstance(t.get("interests", []), list): raise HTTPException(400, "countries/interests must be lists")
     if len(t.get("interests", [])) > 10: raise HTTPException(400, "At most 10 interests")
 
@@ -174,7 +177,7 @@ def owned_campaign(db: Session, u: M.User, cid: str) -> tuple[A.Advertiser, A.Ca
 @router.post("/business/campaigns")
 def create_campaign(b: CampaignIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a = my_adv(db, u); validate_campaign(db, a, b)
-    t = dict(b.targeting or {})
+    t = ZN.clean(dict(b.targeting or {}))
     if t.get("category") in RESTRICTED: t["adultsOnly"] = True
     c = A.Campaign(advertiser_id=a.id, name=b.name.strip(), type=b.type, objective=b.objective, post_id=b.postId, creative=b.creative or {}, pricing=b.pricing,
                    budget=b.budget, daily_cap=b.dailyCap, start_at=b.startAt, end_at=b.endAt, targeting=t, placements=list(dict.fromkeys(b.placements)))
@@ -185,7 +188,7 @@ def edit_campaign(cid: str, b: CampaignIn, u: M.User = Depends(current_user), db
     a, c = owned_campaign(db, u, cid)
     if c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, "Only drafts or campaigns sent back for changes can be edited")
     validate_campaign(db, a, b)
-    t = dict(b.targeting or {})
+    t = ZN.clean(dict(b.targeting or {}))
     if t.get("category") in RESTRICTED: t["adultsOnly"] = True
     c.name, c.type, c.objective, c.post_id, c.creative, c.pricing = b.name.strip(), b.type, b.objective, b.postId, b.creative or {}, b.pricing
     c.budget, c.daily_cap, c.start_at, c.end_at, c.targeting, c.placements = b.budget, b.dailyCap, b.startAt, b.endAt, t, list(dict.fromkeys(b.placements))
@@ -255,6 +258,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int) -> boo
     if (t.get("adultsOnly") or t.get("category") in RESTRICTED) and (prof.get("teen") or not prof.get("birthDate")): return False
     if prof.get("teen") and t.get("category") in RESTRICTED: return False
     if t.get("countries") and country_of(u) not in [x.upper() for x in t["countries"]]: return False
+    if not ZN.allowed(u, t): return False  # #177 ZoneLock (fail closed for paid campaigns)
     if t.get("interests"):
         from .ads_auction import personalized
         if not personalized(u): return False  # interest-targeted campaigns never reach teens or people who opted out
