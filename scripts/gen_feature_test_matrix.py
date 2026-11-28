@@ -15,7 +15,8 @@ routes_ts = (ROOT / "mobile/src/navigation/routes.ts").read_text()
 nav = set(re.findall(r"name: '([A-Za-z0-9]+)'", routes_ts))
 
 def rx(route):
-    parts = [r"[^/\"'\s]+" if p.startswith("{") else re.escape(p) for p in route.strip("/").split("/")]
+    # a path parameter is either a literal id or an f-string expression such as {c['id']} (which may contain quotes)
+    parts = [r"(?:\{[^}]*\}|[^/\"'\s{}]+)" if p.startswith("{") else re.escape(p) for p in route.strip("/").split("/")]
     return re.compile("/" + "/".join(parts) + r"(?![\w-])")
 
 seen = {}
@@ -23,13 +24,15 @@ def tested(route):
     if route not in seen: seen[route] = bool(rx(route).search(tests))
     return seen[route]
 
-by = collections.defaultdict(set)
+by = collections.defaultdict(set); unmatched = 0
 for r in csv.DictReader(open(ROOT / "docs/SCREEN_API_DB_MAPPING.csv")):
+    if r["route"] == "UNMATCHED": unmatched += 1; continue   # the mapper couldn't resolve a dynamic client path; not countable
     if r["route"]: by[(r["app"], r["screen_file"])].add((r["method"], r["route"]))
 
 rows = []
 for (app, f), apis in sorted(by.items()):
     name = pathlib.Path(f).stem
+    if not apis: continue
     t = sorted(a for a in apis if tested(a[1])); u = sorted(a for a in apis if not tested(a[1]))
     if app == "admin": ui = "admin build (CI)"
     elif name in nav: ui = "crawl + axe audit (all routes)"
@@ -42,4 +45,4 @@ with dst.open("w", newline="") as fh:
     w = csv.DictWriter(fh, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
 tot = sum(r["apis"] for r in rows); ok = sum(r["apis_tested"] for r in rows)
 full = sum(r["apis"] == r["apis_tested"] for r in rows)
-print(f"{len(rows)} screens; {ok}/{tot} screen->API calls have a backend test ({ok / tot:.0%}); {full} screens fully covered -> {dst.relative_to(ROOT)}")
+print(f"{len(rows)} screens; {ok}/{tot} screen->API calls have a backend test ({ok / tot:.0%}); {full} screens fully covered; {unmatched} dynamic calls not resolvable -> {dst.relative_to(ROOT)}")

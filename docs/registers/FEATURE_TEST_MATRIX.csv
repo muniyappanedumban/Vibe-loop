@@ -1,23 +1,23 @@
 app,screen_file,apis,apis_tested,coverage,ui_checks,untested_apis
-admin,admin/src/App.tsx,111,104,94%,admin build (CI),DELETE /admin/addons/spark/{day} GET UNMATCHED POST /admin/appeals/{aid}/decide POST /admin/copyright/{nid}/decide POST /admin/media/{mid}/scan POST /admin/render/{pid}/retry POST /admin/users/{uid}/sessions/revoke
+admin,admin/src/App.tsx,110,108,98%,admin build (CI),DELETE /admin/addons/spark/{day} POST /admin/users/{uid}/sessions/revoke
 admin,admin/src/api.ts,4,4,100%,admin build (CI),
-admin,admin/src/pages/AdsDesk.tsx,4,1,25%,admin build (CI),POST /admin/ads/creatives/{crid}/review POST /admin/advertisers/{aid}/verify POST /admin/campaigns/{cid}/review
-admin,admin/src/pages/Approvals.tsx,2,1,50%,admin build (CI),POST UNMATCHED
+admin,admin/src/pages/AdsDesk.tsx,4,4,100%,admin build (CI),
+admin,admin/src/pages/Approvals.tsx,1,1,100%,admin build (CI),
 admin,admin/src/pages/BiPage.tsx,2,2,100%,admin build (CI),
-admin,admin/src/pages/BoostsDesk.tsx,5,4,80%,admin build (CI),POST /admin/boosts/{bid}/stop
-admin,admin/src/pages/Campaigns.tsx,5,3,60%,admin build (CI),POST /admin/campaigns/{cid}/approve POST /admin/campaigns/{cid}/cancel
-admin,admin/src/pages/Channels.tsx,2,1,50%,admin build (CI),POST /admin/channels/{cid}/suspend
+admin,admin/src/pages/BoostsDesk.tsx,5,5,100%,admin build (CI),
+admin,admin/src/pages/Campaigns.tsx,5,5,100%,admin build (CI),
+admin,admin/src/pages/Channels.tsx,2,2,100%,admin build (CI),
 admin,admin/src/pages/EarnBooks.tsx,3,3,100%,admin build (CI),
 admin,admin/src/pages/FinanceLedger.tsx,5,5,100%,admin build (CI),
 admin,admin/src/pages/GeoIndia.tsx,4,4,100%,admin build (CI),
-admin,admin/src/pages/GrievanceDesk.tsx,6,5,83%,admin build (CI),POST /admin/speakup/{tid}/assign
+admin,admin/src/pages/GrievanceDesk.tsx,6,6,100%,admin build (CI),
 admin,admin/src/pages/KycDesk.tsx,4,4,100%,admin build (CI),
 admin,admin/src/pages/Location.tsx,3,3,100%,admin build (CI),
 admin,admin/src/pages/MediaPresets.tsx,2,2,100%,admin build (CI),
 admin,admin/src/pages/PayMethods.tsx,2,2,100%,admin build (CI),
 admin,admin/src/pages/RegionalTrends.tsx,3,3,100%,admin build (CI),
 admin,admin/src/pages/Retention.tsx,3,3,100%,admin build (CI),
-admin,admin/src/pages/RightsRegistry.tsx,3,1,33%,admin build (CI),POST /admin/rights/assets/{aid}/approve POST /admin/rights/assets/{aid}/{action}
+admin,admin/src/pages/RightsRegistry.tsx,3,3,100%,admin build (CI),
 admin,admin/src/pages/Sounds.tsx,3,3,100%,admin build (CI),
 admin,admin/src/pages/Translations.tsx,5,5,100%,admin build (CI),
 admin,admin/src/pages/TxMonitor.tsx,2,2,100%,admin build (CI),
@@ -26,26 +26,23 @@ admin,admin/src/pages/UserAppSettings.tsx,3,3,100%,admin build (CI),
 admin,admin/src/pages/Vitals.tsx,2,2,100%,admin build (CI),
 mobile,mobile/src/chat/e2ee.ts,2,2,100%,component (opened via its parent screen),
 mobile,mobile/src/chat/hushPrefs.ts,1,1,100%,component (opened via its parent screen),
-mobile,mobile/src/chat/screens/Channels.tsx,11,4,36%,component (opened via its parent screen),DELETE /channels/{cid}/posts/{pid} DELETE /channels/{cid}/subscribe GET /channels/{cid}/posts POST /channels/{cid}/mute POST /channels/{cid}/posts POST /channels/{cid}/posts/{pid}/react POST /channels/{cid}/subscribe
+mobile,mobile/src/chat/screens/Channels.tsx,11,11,100%,component (opened via its parent screen),
 mobile,mobile/src/chat/screens/Chats.tsx,3,3,100%,crawl + axe audit (all routes),
 mobile,mobile/src/chat/screens/GroupCall.tsx,1,1,100%,crawl + axe audit (all routes),
 mobile,mobile/src/chat/screens/HushSettings.tsx,9,9,100%,crawl + axe audit (all routes),
 mobile,mobile/src/chat/screens/Me.tsx,1,1,100%,component (opened via its parent screen),
-mobile,mobile/src/chat/screens/Parity.tsx,8,4,50%,component (opened via its parent screen),GET /sparks/{sid}/viewers POST /follow/requests/{rid}/{action} POST /messages/{mid}/screenshot POST /sparks/{sid}/reply
-mobile,mobile/src/chat/screens/People.tsx,13,5,38%,component (opened via its parent screen),DELETE /towns/{tid}/bans/{uid} DELETE /towns/{tid}/board/{bid} DELETE /towns/{tid}/messages/{mid} GET /status/{sid}/viewers GET /towns/{tid}/bans GET /towns/{tid}/requests POST /status/{sid}/view POST /towns/{tid}/requests/{uid}/{decision}
-mobile,mobile/src/chat/useChat.ts,41,38,93%,component (opened via its parent screen),POST /messages/{mid}/hide POST /messages/{mid}/open POST UNMATCHED
+mobile,mobile/src/chat/screens/Parity.tsx,8,8,100%,component (opened via its parent screen),
+mobile,mobile/src/chat/screens/People.tsx,13,13,100%,component (opened via its parent screen),
+mobile,mobile/src/chat/useChat.ts,40,40,100%,component (opened via its parent screen),
 mobile,mobile/src/components/AnnouncementHost.tsx,2,2,100%,component (opened via its parent screen),
 mobile,mobile/src/components/BlinkStickers.tsx,4,4,100%,component (opened via its parent screen),
-mobile,mobile/src/components/InAppHost.tsx,1,0,0%,component (opened via its parent screen),GET UNMATCHED
 mobile,mobile/src/components/LocationPicker.tsx,2,2,100%,component (opened via its parent screen),
-mobile,mobile/src/components/ProductTags.tsx,2,1,50%,component (opened via its parent screen),GET /posts/{pid}/products
-mobile,mobile/src/components/PromoInterstitial.tsx,1,0,0%,component (opened via its parent screen),GET UNMATCHED
-mobile,mobile/src/components/PromoSlot.tsx,2,1,50%,component (opened via its parent screen),GET UNMATCHED
+mobile,mobile/src/components/ProductTags.tsx,2,2,100%,component (opened via its parent screen),
+mobile,mobile/src/components/PromoSlot.tsx,1,1,100%,component (opened via its parent screen),
 mobile,mobile/src/components/Signature.tsx,5,5,100%,component (opened via its parent screen),
 mobile,mobile/src/components/Sponsored.tsx,4,4,100%,component (opened via its parent screen),
 mobile,mobile/src/lib/consents.ts,2,2,100%,component (opened via its parent screen),
 mobile,mobile/src/lib/drafts.ts,3,3,100%,component (opened via its parent screen),
-mobile,mobile/src/lib/promoEvents.ts,1,0,0%,component (opened via its parent screen),POST UNMATCHED
 mobile,mobile/src/lib/push.ts,1,1,100%,component (opened via its parent screen),
 mobile,mobile/src/lib/sync.ts,14,14,100%,component (opened via its parent screen),
 mobile,mobile/src/lib/uploads.ts,3,3,100%,component (opened via its parent screen),
@@ -54,9 +51,9 @@ mobile,mobile/src/lib/views.ts,1,1,100%,component (opened via its parent screen)
 mobile,mobile/src/screens/Account.tsx,3,3,100%,component (opened via its parent screen),
 mobile,mobile/src/screens/AdPreferences.tsx,2,2,100%,crawl + axe audit (all routes),
 mobile,mobile/src/screens/AddPhone.tsx,3,3,100%,component (opened via its parent screen),
-mobile,mobile/src/screens/Addons.tsx,11,9,82%,component (opened via its parent screen),POST /addons/spark/{aid}/cheer POST /addons/tabs/{tid}/settle
+mobile,mobile/src/screens/Addons.tsx,11,11,100%,component (opened via its parent screen),
 mobile,mobile/src/screens/AudioStudio.tsx,6,6,100%,component (opened via its parent screen),
-mobile,mobile/src/screens/Boost.tsx,5,4,80%,component (opened via its parent screen),POST /boosts/{bid}/stop
+mobile,mobile/src/screens/Boost.tsx,5,5,100%,component (opened via its parent screen),
 mobile,mobile/src/screens/Business.tsx,6,6,100%,crawl + axe audit (all routes),
 mobile,mobile/src/screens/Chains.tsx,4,4,100%,component (opened via its parent screen),
 mobile,mobile/src/screens/Connect.tsx,5,5,100%,component (opened via its parent screen),
@@ -68,10 +65,10 @@ mobile,mobile/src/screens/Earn.tsx,5,5,100%,component (opened via its parent scr
 mobile,mobile/src/screens/EditProfile.tsx,1,1,100%,crawl + axe audit (all routes),
 mobile,mobile/src/screens/GetStarted.tsx,9,9,100%,component (opened via its parent screen),
 mobile,mobile/src/screens/Hub.tsx,15,15,100%,component (opened via its parent screen),
-mobile,mobile/src/screens/Insights.tsx,7,6,86%,component (opened via its parent screen),POST /copyright/notices/{nid}/counter
-mobile,mobile/src/screens/LifeReel.tsx,2,1,50%,crawl + axe audit (all routes),POST /me/lifereel/shares/{sid}/send
+mobile,mobile/src/screens/Insights.tsx,7,7,100%,component (opened via its parent screen),
+mobile,mobile/src/screens/LifeReel.tsx,2,2,100%,crawl + axe audit (all routes),
 mobile,mobile/src/screens/MemeMaker.tsx,2,2,100%,component (opened via its parent screen),
-mobile,mobile/src/screens/Micro.tsx,12,11,92%,component (opened via its parent screen),POST /collections/{cid}/items
+mobile,mobile/src/screens/Micro.tsx,12,12,100%,component (opened via its parent screen),
 mobile,mobile/src/screens/Money.tsx,2,2,100%,component (opened via its parent screen),
 mobile,mobile/src/screens/Money2.tsx,4,4,100%,component (opened via its parent screen),
 mobile,mobile/src/screens/Nearby.tsx,1,1,100%,crawl + axe audit (all routes),
@@ -80,20 +77,20 @@ mobile,mobile/src/screens/PayoutDetails.tsx,2,2,100%,crawl + axe audit (all rout
 mobile,mobile/src/screens/PostMedia.tsx,9,9,100%,component (opened via its parent screen),
 mobile,mobile/src/screens/PosterMaker.tsx,2,2,100%,component (opened via its parent screen),
 mobile,mobile/src/screens/Privacy.tsx,4,4,100%,component (opened via its parent screen),
-mobile,mobile/src/screens/Security.tsx,6,4,67%,component (opened via its parent screen),POST /me/2fa/disable POST /me/2fa/recovery-codes
+mobile,mobile/src/screens/Security.tsx,6,6,100%,component (opened via its parent screen),
 mobile,mobile/src/screens/SignIn.tsx,3,3,100%,crawl + axe audit (all routes),
-mobile,mobile/src/screens/Studio.tsx,4,3,75%,component (opened via its parent screen),PUT /posts/{pid}/products
+mobile,mobile/src/screens/Studio.tsx,4,4,100%,component (opened via its parent screen),
 mobile,mobile/src/screens/System.tsx,7,7,100%,component (opened via its parent screen),
-mobile,mobile/src/screens/extras/B10.tsx,21,15,71%,component (opened via its parent screen),DELETE /addons/b10/polls/{qid}/vote POST /addons/b10/countdowns/{cid}/subscribe POST /addons/b10/polls/{qid}/outcome POST /addons/b10/polls/{qid}/vote POST /addons/b10/relays/{rid}/close POST /addons/b10/relays/{rid}/links
-mobile,mobile/src/screens/extras/B11.tsx,19,10,53%,component (opened via its parent screen),DELETE /addons/b11/throwback/entries/{eid} POST /addons/b11/bucket/{iid}/done POST /addons/b11/bucket/{iid}/metoo POST /addons/b11/bucket/{iid}/reopen POST /addons/b11/pins/{pid}/save POST /addons/b11/swap/leave POST /addons/b11/throwback/{prid}/entry POST /addons/b11/truths/{gid}/guess POST /addons/b11/truths/{gid}/reveal
-mobile,mobile/src/screens/extras/B12.tsx,21,11,52%,component (opened via its parent screen),DELETE /addons/b12/milestones/{mid}/congrats POST /addons/b12/deals/{did}/report POST /addons/b12/deals/{did}/upvote POST /addons/b12/doodles/{did}/like POST /addons/b12/milestones/{mid}/congrats POST /addons/b12/notes/{nid_}/save POST /addons/b12/notes/{nid_}/upvote POST /addons/b12/pets/{pid}/follow POST /addons/b12/pets/{pid}/like PUT /addons/b12/fits/{fid}/rating
-mobile,mobile/src/screens/extras/B13.tsx,21,12,57%,component (opened via its parent screen),DELETE /addons/b13/needs/{vid}/signup POST /addons/b13/answers/{aid}/best POST /addons/b13/answers/{aid}/upvote POST /addons/b13/guides/{gid}/follow POST /addons/b13/lang/requests/{rid}/respond POST /addons/b13/needs/{vid}/signup POST /addons/b13/needs/{vid}/status POST /addons/b13/questions/{qid}/answer POST /addons/b13/signups/{sid}/decide
+mobile,mobile/src/screens/extras/B10.tsx,21,21,100%,component (opened via its parent screen),
+mobile,mobile/src/screens/extras/B11.tsx,19,16,84%,component (opened via its parent screen),DELETE /addons/b11/throwback/entries/{eid} POST /addons/b11/bucket/{iid}/reopen POST /addons/b11/swap/leave
+mobile,mobile/src/screens/extras/B12.tsx,21,21,100%,component (opened via its parent screen),
+mobile,mobile/src/screens/extras/B13.tsx,21,21,100%,component (opened via its parent screen),
 mobile,mobile/src/screens/extras/B15.tsx,1,1,100%,component (opened via its parent screen),
 mobile,mobile/src/screens/extras/B16.tsx,2,2,100%,component (opened via its parent screen),
 mobile,mobile/src/screens/extras/B17.tsx,2,2,100%,component (opened via its parent screen),
-mobile,mobile/src/screens/extras/B2.tsx,12,9,75%,component (opened via its parent screen),POST /addons/b2/challenges/entries/{eid}/vote POST /addons/b2/challenges/{cid}/entry POST /addons/b2/duels/{did}/take
-mobile,mobile/src/screens/extras/B3.tsx,21,13,62%,component (opened via its parent screen),DELETE /addons/b3/wishes/{wid}/claim GET /addons/b3/skills/{sid}/matches POST /addons/b3/ask/q/{qid}/answer POST /addons/b3/goals/{gid}/cheer POST /addons/b3/goals/{gid}/tick POST /addons/b3/pulse/{pid}/report POST /addons/b3/skills/{sid}/request POST /addons/b3/wishes/{wid}/claim
-mobile,mobile/src/screens/extras/B4.tsx,22,13,59%,component (opened via its parent screen),DELETE /addons/b4/meetups/{mid}/rsvp DELETE /addons/b4/mentors/profile/{pid} POST /addons/b4/gems/{gid}/upvote POST /addons/b4/meetups/{mid}/cancel POST /addons/b4/meetups/{mid}/rsvp POST /addons/b4/mentorships/{mid}/notes POST /addons/b4/photo-prompt/entries/{eid}/vote POST /addons/b4/recipes/{rid}/cooked POST /addons/b4/recipes/{rid}/save
-mobile,mobile/src/screens/extras/B5.tsx,22,14,64%,component (opened via its parent screen),DELETE /addons/b5/moodboards/{bid}/pins/{pid} POST /addons/b5/canvas/{cid}/lock POST /addons/b5/canvas/{cid}/tiles POST /addons/b5/missions/{mid}/claim POST /addons/b5/missions/{mid}/close POST /addons/b5/moodboards/{bid}/pins POST /addons/b5/polls/{pid}/vote POST /addons/b5/thanks/{tid}/decide
+mobile,mobile/src/screens/extras/B2.tsx,12,12,100%,component (opened via its parent screen),
+mobile,mobile/src/screens/extras/B3.tsx,21,21,100%,component (opened via its parent screen),
+mobile,mobile/src/screens/extras/B4.tsx,22,21,95%,component (opened via its parent screen),DELETE /addons/b4/mentors/profile/{pid}
+mobile,mobile/src/screens/extras/B5.tsx,22,20,91%,component (opened via its parent screen),DELETE /addons/b5/moodboards/{bid}/pins/{pid} POST /addons/b5/missions/{mid}/close
 mobile,mobile/src/screens/extras/B8.tsx,16,16,100%,component (opened via its parent screen),
-mobile,mobile/src/screens/extras/B9.tsx,20,14,70%,component (opened via its parent screen),POST /addons/b9/budgets/{bid}/spends POST /addons/b9/confession-boxes/{bid}/close POST /addons/b9/confession-boxes/{bid}/notes POST /addons/b9/confessions/{fid}/react POST /addons/b9/pins/{pid}/vote POST /addons/b9/shelf/{sid}/read
+mobile,mobile/src/screens/extras/B9.tsx,20,20,100%,component (opened via its parent screen),
