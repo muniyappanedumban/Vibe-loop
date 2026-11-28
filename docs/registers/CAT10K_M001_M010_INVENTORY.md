@@ -25,7 +25,7 @@ Status: **EXISTS** on develop · **IN_PR** written, open PR · **PARTIAL** · **
 | **M004 Mixed themes** | | |
 | Cross-app pairing, Separate wallpapers | IN_PR | #423 split modes; wallpapers are Hush-only |
 | Shared accent | EXISTS | admin theme layers |
-| Theme preview | PARTIAL | admin Preview Room EXISTS; user-side preview before applying MISSING |
+| Theme preview | IN_PR | admin Preview Room EXISTS; #423: user picks a look → side-by-side Glow / Hush preview → Apply or Cancel |
 | Per-app schedule | IN_PR | #423 schedule mode per module |
 | Per-app contrast | IN_PR | #333 high contrast (vibeloop2) — global, not per app |
 | Per-app font scale | IN_PR | #333 text size — global |
@@ -52,6 +52,6 @@ Status: **EXISTS** on develop · **IN_PR** written, open PR · **PARTIAL** · **
 
 ## Build next (vibeloop3, small, real behaviour only)
 1. ~~Theme reset~~ and 2. ~~Glow home wallpaper~~ — done in #423.
-3. Theme preview before applying (M004 a4) in Appearance.
+3. ~~Theme preview~~ — done in #423.
 
 ## Owner decision (28 Nov, via vibeloop1): yes to the colour studio and shareable themes — built in #423 (vlq #296).

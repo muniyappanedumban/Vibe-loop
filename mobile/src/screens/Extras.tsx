@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, NotReady, useToast, Field, Bar, Segmented } from '../components/UI';
-import { appearanceModes, setAppearance, keyboardChoice, setKeyboardLook, amoledOn, setAmoled, resetAppearance } from '../theme/appearance';
+import { appearanceModes, setAppearance, previewPalette, keyboardChoice, setKeyboardLook, amoledOn, setAmoled, resetAppearance } from '../theme/appearance';
 import { useConfig } from '../lib/config';
 import { HomeWallpaperPicker } from '../chat/Wallpaper';
 import { ThemeStudio } from './ThemeStudio';
@@ -139,12 +139,14 @@ function AppearanceCard() {
   const [kb, setKb] = useState(keyboardChoice());
   const allowed = (mod: 'social' | 'chat') => a?.modes?.[mod] ?? ['light', 'dark', 'system', 'schedule'];
   const [amo, setAmo] = useState(amoledOn());
+  const [draft, setDraft] = useState<any>(null);   // previewed, not yet applied (applying restarts the app)
   const fits = (v: { social: string; chat: string }) => allowed('social').includes(v.social as any) && allowed('chat').includes(v.chat as any) && (a?.split !== false || v.social === v.chat);
   const looks = LOOKS.filter(l => fits(l.v));
-  const cur = LOOKS.find(l => l.v.social === m.social && l.v.chat === m.chat)?.key ?? 'custom';
-  const pick = (v: any) => { setM({ ...m, ...v }); setAppearance(v); };
+  const cur = LOOKS.find(l => l.v.social === (draft ?? m).social && l.v.chat === (draft ?? m).chat)?.key ?? 'custom';
+  const pick = (v: any) => setDraft({ ...m, ...(draft ?? {}), ...v });
+  const shown = draft ?? m;
   const LBL: Record<string, string> = { light: 'Light', dark: 'Dark', system: 'System', schedule: `Night ${a?.schedule?.from ?? '19:00'}–${a?.schedule?.to ?? '07:00'}` };
-  const one = (mod: 'social' | 'chat') => <Segmented options={allowed(mod).map(k => ({ key: k, label: LBL[k] ?? k }))} value={m[mod]} onChange={(v: string) => pick({ [mod]: v })} />;
+  const one = (mod: 'social' | 'chat') => <Segmented options={allowed(mod).map(k => ({ key: k, label: LBL[k] ?? k }))} value={shown[mod]} onChange={(v: string) => pick({ [mod]: v })} />;
   return (
     <Card style={{ marginBottom: 12 }}>
       <Text style={T.h3}>Appearance</Text>
@@ -156,6 +158,21 @@ function AppearanceCard() {
         <Text style={[T.small, { marginTop: 12, marginBottom: 6 }]}>Glow</Text>{one('social')}
         <Text style={[T.small, { marginTop: 10, marginBottom: 6 }]}>Hush</Text>{one('chat')}
       </> : null}
+      {draft ? <View style={{ marginTop: 12 }}>
+        <Text style={[T.small, { marginBottom: 6 }]}>Preview</Text>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {(['social', 'chat'] as const).map(mod => { const p = previewPalette(mod, draft[mod]); return (
+            <View key={mod} style={{ flex: 1, borderRadius: 14, padding: 10, backgroundColor: p.bg, borderWidth: 1, borderColor: C.line }} accessibilityLabel={`${mod === 'social' ? 'Glow' : 'Hush'} preview`}>
+              <Text style={{ color: p.ink, fontWeight: '700' }}>{mod === 'social' ? 'Glow' : 'Hush'}</Text>
+              <View style={{ backgroundColor: p.surface, borderRadius: 10, padding: 8, marginTop: 6 }}><Text style={{ color: p.ink, fontSize: 12 }}>Hello there 👋</Text></View>
+              <View style={{ backgroundColor: p.primary, borderRadius: 999, paddingVertical: 6, marginTop: 6, alignItems: 'center' }}><Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>Button</Text></View>
+            </View>); })}
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+          <Btn small title="Apply (restarts once)" onPress={() => { setM(draft); setAppearance(draft); }} />
+          <Btn small kind="ghost" title="Cancel" onPress={() => setDraft(null)} />
+        </View>
+      </View> : null}
       {a?.amoled?.enabled !== false ? <Row icon="eye" title="Pure black (AMOLED)" sub="Darker dark mode — saves battery on OLED screens" right={<Toggle value={amo} label="Pure black" onChange={(v: boolean) => { setAmo(v); setAmoled(v); }} />} /> : null}
       {a?.keyboard?.enabled !== false && Platform.OS === 'ios' ? <>
         <Text style={[T.small, { marginTop: 12, marginBottom: 6 }]}>Keyboard</Text>

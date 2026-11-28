@@ -99,6 +99,16 @@ function applyHushDark() {
   if (amoledOn()) Object.assign(CC, { bg: '#000000', surface: '#0A0D0E', line: '#1A2226', track: '#121A1D', them: '#11191C' });
 }
 
+/** CAT10K M004 a4 — preview palettes (the built-in light/dark values, so a look can be previewed before the app restarts). */
+export type PreviewPal = { bg: string; surface: string; ink: string; primary: string };
+export function previewPalette(mod: Mod, mode: AppearanceMode): PreviewPal {
+  const dark = isDark(mode); const p = (mine as any)[mod === 'social' ? 'glow' : 'hush'];
+  if (p) return { bg: p.bg, surface: p.surface, ink: p.ink, primary: p.primary };
+  const amo = dark && amoledOn();
+  if (mod === 'social') return dark ? { bg: amo ? '#000000' : '#0B1020', surface: amo ? '#0B0B0F' : '#161C2F', ink: '#EEF1FA', primary: '#7C8CF2' } : { bg: '#F3F4F8', surface: '#FFFFFF', ink: '#0E1838', primary: '#1B2A7A' };
+  return dark ? { bg: amo ? '#000000' : '#0A1418', surface: amo ? '#0A0D0E' : '#13222A', ink: '#E8F1F3', primary: '#5FA8E8' } : { bg: '#F1F6F7', surface: '#FFFFFF', ink: '#0C1E28', primary: '#173B66' };
+}
+
 /** CAT10K theme reset: forget my choices (modes, AMOLED, keyboard) so the admin defaults apply, and clear chat wallpapers/bubbles. */
 export async function resetAppearance() {
   try { const { call, online } = require('../lib/api'); if (online()) await call('POST', '/me/appearance/reset'); } catch {}
