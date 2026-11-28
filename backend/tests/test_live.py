@@ -177,3 +177,34 @@ def test_live_shield_and_guests(client, admin, riya, monkeypatch):
     assert client.post(f"/live/{lid}/join", headers=b).status_code == 200
     assert client.get(f"/live/{lid}/shield", headers=riya).json()["words"] == ["spoiler"]
     assert client.get(f"/live/{lid}/shield", headers=a).status_code == 403
+
+
+def test_live_moderators_and_analytics(client, admin, riya, monkeypatch):
+    """EM-13-080 moderators: host assigns; mod removes viewers, edits filter, hides questions, deletes comments; can't
+    remove the host/another mod or assign mods. EM-13-086 analytics: host-only numbers for the live."""
+    on(client, admin); monkeypatch.setattr(L, "close_room", lambda cfg, room: True); monkeypatch.setattr(L, "remove_participant", lambda *a: True)
+    from app.ratelimit import limiter; limiter.reset()
+    lid = client.post("/live", json={"title": "Mods test"}, headers=riya).json()["id"]
+    mod, mod2, v = person("usr_lm_m"), person("usr_lm_m2"), person("usr_lm_v")
+    assert client.post(f"/live/{lid}/mods", json={"handle": "@usr_lm_v"}, headers=mod).status_code == 403   # not the host
+    assert client.post(f"/live/{lid}/mods", json={"handle": "@usr_lm_m"}, headers=riya).json()["mods"] == ["@usr_lm_m"]
+    client.post(f"/live/{lid}/mods", json={"handle": "@usr_lm_m2"}, headers=riya)
+    assert client.post(f"/live/{lid}/mods", json={"handle": "@usr_lm_v"}, headers=mod).status_code == 403   # mods can't assign
+    c = client.post(f"/live/{lid}/comments", json={"text": "hello all"}, headers=v).json()
+    q = client.post(f"/live/{lid}/questions", json={"text": "Mod can hide?"}, headers=v).json()[0]["id"]
+    client.post(f"/live/{lid}/reactions", json={"key": "fire"}, headers=v)
+    assert client.post(f"/live/{lid}/questions/{q}", json={"action": "answered"}, headers=mod).status_code == 200
+    assert client.delete(f"/live/{lid}/comments/{c['id']}", headers=person("usr_lm_x")).status_code == 403
+    assert client.delete(f"/live/{lid}/comments/{c['id']}", headers=mod).json() == {"ok": True}
+    assert client.put(f"/live/{lid}/filter", json={"words": ["spam"]}, headers=mod).status_code == 200
+    assert client.post(f"/live/{lid}/remove", json={"handle": "@riya.makes"}, headers=mod).status_code == 403
+    assert client.post(f"/live/{lid}/remove", json={"handle": "@usr_lm_m2"}, headers=mod).status_code == 403
+    assert client.post(f"/live/{lid}/remove", json={"handle": "@usr_lm_v"}, headers=mod).json()["removed"] == ["@usr_lm_v"]
+    assert client.get(f"/live/{lid}/shield", headers=mod).status_code == 200
+    assert client.post(f"/live/{lid}/end", headers=mod).status_code == 403                                   # only host ends
+    client.post(f"/live/{lid}/mods", json={"handle": "@usr_lm_m", "on": False}, headers=riya)
+    assert client.put(f"/live/{lid}/filter", json={"words": []}, headers=mod).status_code == 403
+    assert client.get(f"/live/{lid}/analytics", headers=mod2).status_code == 403
+    a = client.get(f"/live/{lid}/analytics", headers=riya).json()
+    assert a["comments"] == 0 and a["reactionsTotal"] == 1 and a["questions"] == {"asked": 1, "answered": 1, "upvotes": 0}
+    assert a["removed"] == 1 and a["moderators"] == 1 and a["status"] == "live" and a["durationSec"] >= 0

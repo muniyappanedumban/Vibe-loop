@@ -301,7 +301,7 @@ class QMarkIn(BaseModel): action: Literal["answered", "hide"]
 @router.post("/live/{lid}/questions/{qid}")
 def mark_question(lid: str, qid: str, b: QMarkIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     v = _get(db, lid)
-    if v.author_id != u.id: raise HTTPException(403, "Only the host can do this")
+    if not _can_moderate(db, v, u): raise HTTPException(403, "Only the host or a live moderator can do this")
     def f(q):
         if b.action == "answered": q["answered"] = True
         else: q["hidden"] = True
@@ -368,9 +368,13 @@ def remove_participant(cfg: dict, room: str, identity: str) -> bool:
     except httpx.HTTPError:
         return False
 
-def _host_live(db: Session, lid: str, u: M.User) -> M.LiveEvent:
+def _can_moderate(db: Session, v: M.LiveEvent, u: M.User) -> bool:
+    """EM-13-080: the host, or someone the host made a moderator of this live."""
+    return v.author_id == u.id or u.id in _mod(db, v.id).get("mods", [])
+
+def _host_live(db: Session, lid: str, u: M.User, mods_ok: bool = False) -> M.LiveEvent:
     v = _get(db, lid)
-    if v.author_id != u.id: raise HTTPException(403, "Only the host can do this")
+    if not (v.author_id == u.id or (mods_ok and _can_moderate(db, v, u))): raise HTTPException(403, "Only the host can do this")
     if v.status != "live": raise HTTPException(410, "This live has ended")
     return v
 
@@ -380,26 +384,28 @@ def _person(db: Session, handle: str) -> M.User:
     return p
 
 def _mod_out(db: Session, m: dict) -> dict:
-    ids = set(m.get("removed", [])) | set(m.get("guests", []))
+    ids = set(m.get("removed", [])) | set(m.get("guests", [])) | set(m.get("mods", []))
     people = {x.id: x.handle for x in db.scalars(select(M.User).where(M.User.id.in_(ids or {""})))}
     return {"removed": [people[i] for i in m.get("removed", []) if i in people], "guests": [people[i] for i in m.get("guests", []) if i in people],
-            "words": m.get("words", [])}
+            "mods": [people[i] for i in m.get("mods", []) if i in people], "words": m.get("words", [])}
 
 class HandleIn(BaseModel): handle: str = Field(min_length=2, max_length=40)
 
 @router.post("/live/{lid}/remove")
 def remove_viewer(lid: str, b: HandleIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    v = _host_live(db, lid, u); p = _person(db, b.handle)
+    v = _host_live(db, lid, u, mods_ok=True); p = _person(db, b.handle)
     if p.id == u.id: raise HTTPException(400, "You can't remove yourself")
+    if p.id == v.author_id or (u.id != v.author_id and p.id in _mod(db, lid).get("mods", [])): raise HTTPException(403, "Moderators can't remove the host or another moderator")
     row = _state(db, "live_mod", lid); m = dict(row.value or {})
     m["removed"] = sorted(set(m.get("removed", [])) | {p.id}); m["guests"] = [g for g in m.get("guests", []) if g != p.id]
+    m["mods"] = [x for x in m.get("mods", []) if x != p.id]   # a removed person stops being a moderator too
     row.value = m; audit(db, u.handle, "live.remove", f"{lid}:{p.id}"); db.commit()
     remove_participant(_server(db), v.room, p.id)
     return _mod_out(db, m)
 
 @router.post("/live/{lid}/unremove")
 def unremove_viewer(lid: str, b: HandleIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _host_live(db, lid, u); p = _person(db, b.handle)
+    _host_live(db, lid, u, mods_ok=True); p = _person(db, b.handle)
     row = _state(db, "live_mod", lid); m = dict(row.value or {}); m["removed"] = [x for x in m.get("removed", []) if x != p.id]
     row.value = m; db.commit(); return _mod_out(db, m)
 
@@ -428,12 +434,65 @@ class WordsIn(BaseModel): words: list[str] = Field(max_length=MAX_WORDS)
 
 @router.put("/live/{lid}/filter")
 def set_filter(lid: str, b: WordsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _host_live(db, lid, u)
+    _host_live(db, lid, u, mods_ok=True)
     words = sorted({w.strip().lower() for w in b.words if 2 <= len(w.strip()) <= 40})
     row = _state(db, "live_mod", lid); m = dict(row.value or {}); m["words"] = words; row.value = m; db.commit(); return _mod_out(db, m)
 
 @router.get("/live/{lid}/shield")
 def shield(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     v = _get(db, lid)
-    if v.author_id != u.id: raise HTTPException(403, "Only the host can see this")
+    if not _can_moderate(db, v, u): raise HTTPException(403, "Only the host or a live moderator can see this")
     return _mod_out(db, _mod(db, lid))
+
+
+# ---------- EM-13-080 live moderators ----------
+# The host names up to MAX_MODS adults for this live. A moderator can remove / let back viewers (not the host or another
+# moderator), edit the word filter, hide or answer questions and delete comments. Only the host assigns moderators,
+# adds guests, runs votes or ends the live. Every moderator action is in the audit log.
+MAX_MODS = 5
+
+class ModIn(HandleIn): on: bool = True
+
+@router.post("/live/{lid}/mods")
+def set_mod(lid: str, b: ModIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _host_live(db, lid, u); p = _person(db, b.handle)
+    if p.id == u.id: raise HTTPException(400, "You're already the host")
+    row = _state(db, "live_mod", lid); m = dict(row.value or {}); mods = list(m.get("mods", []))
+    if b.on:
+        if (p.profile or {}).get("teen"): raise HTTPException(403, "Moderators must be adults")
+        if p.id in m.get("removed", []): raise HTTPException(409, "Let them back in first")
+        if p.id not in mods:
+            if len(mods) >= MAX_MODS: raise HTTPException(409, f"A live can have at most {MAX_MODS} moderators")
+            mods.append(p.id)
+    else: mods = [x for x in mods if x != p.id]
+    m["mods"] = mods; row.value = m; audit(db, u.handle, "live.mod.on" if b.on else "live.mod.off", f"{lid}:{p.id}"); db.commit()
+    return _mod_out(db, m)
+
+@router.delete("/live/{lid}/comments/{cid}")
+def delete_comment(lid: str, cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    v = _get(db, lid); c = db.get(LiveComment, cid)
+    if not c or c.live_id != lid: raise HTTPException(404, "Comment not found")
+    if not (_can_moderate(db, v, u) or c.user_id == u.id): raise HTTPException(403, "Only the host, a moderator or the writer can delete this")
+    db.delete(c); audit(db, u.handle, "live.comment.delete", f"{lid}:{cid}"); db.commit()
+    return {"ok": True}
+
+
+# ---------- EM-13-086 live analytics (host only) ----------
+@router.get("/live/{lid}/analytics")
+def analytics(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from sqlalchemy import func as F
+    v = _get(db, lid)
+    if v.author_id != u.id: raise HTTPException(403, "Only the host can see this")
+    n_comments, n_commenters = db.execute(select(F.count(LiveComment.id), F.count(F.distinct(LiveComment.user_id))).where(LiveComment.live_id == lid)).one()
+    kv = lambda ns: ((db.get(M.KV, (ns, lid)) or M.KV(value={})).value or {})
+    reacts = kv("live_react"); qs = [q for q in kv("live_q").get("items", [])]; vote = kv("live_vote").get("current"); mod = kv("live_mod")
+    replay = kv("live_replay").get("postId"); rp = db.get(M.Post, replay) if replay else None
+    end = v.ended_at or now_ms()
+    return {"status": v.status, "mode": "audio" if (v.room or "").startswith(AUDIO_PREFIX) else "video",
+            "durationSec": max(0, (end - (v.started_at or end)) // 1000), "peakViewers": v.peak_viewers or 0,
+            "comments": n_comments, "commenters": n_commenters,
+            "reactions": {k: int(reacts.get(k, 0)) for k in REACTIONS}, "reactionsTotal": sum(int(reacts.get(k, 0)) for k in REACTIONS),
+            "questions": {"asked": len(qs), "answered": sum(1 for q in qs if q.get("answered")), "upvotes": sum(len(q.get("up", [])) for q in qs)},
+            "lastVote": ({"question": vote["question"], "ballots": len(vote["ballots"])} if vote else None),
+            "removed": len(mod.get("removed", [])), "guests": len(mod.get("guests", [])), "moderators": len(mod.get("mods", [])),
+            "replay": ({"postId": rp.id, "views": rp.views or 0} if rp else None)}
