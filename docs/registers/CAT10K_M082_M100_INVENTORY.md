@@ -66,11 +66,14 @@ Batch 13:
 - M083.A08 Hood activity digest — `/me/hood-digest` (messages, board posts, new members in Hoods you're in or saved) + folded into the evening digest; card in `HoodDiscover`
 - M082.A04 Screenshot consent — ideas can carry a screenshot only with explicit consent; staff-only (`/admin/ideas`), never public
 
+Batch 14:
+- M097.A07 Default share target (press and hold a chat in "share to chat") · M097.A08 Recent share targets (last 8 first) — device-local per account
+
 ## Still open in M082–M100 (nothing dropped — each is either queued here or owned elsewhere)
 Queued (no paid provider needed): M087.A03 confetti toggle ·
 M087.A04 haptic feedback · M087.A05 daily theme tip · M089.A10 error catalog · M091.A02 optional cloud sync (appearance) ·
 M093.A01 focus ring · M093.A04 form error summary · M094.A03/A04/A05 quick photo / voice / receipt
-shortcuts · M095.A07 sync preference · M095.A08 backup reminder · M097.A07/A08 default + recent share targets ·
+shortcuts · M095.A07 sync preference · M095.A08 backup reminder ·
 M098.A04 preferred media.
 Already exists (no build): M094.A09 favourite chat = chat pin (`conv.state.pinned`).
 Owned by vibeloop5 (EM-18/EM-14, agreed 28 Nov): data saver / "Vibe Lite" mode — reuses `/me/media-prefs`.

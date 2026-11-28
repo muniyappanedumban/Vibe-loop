@@ -1,3 +1,4 @@
+import { useShareTargets, loadShareTargets, noteShared, setDefaultTarget, orderTargets } from '../../lib/shareTargets';
 import React, { useEffect, useRef, useState } from 'react';
 import { FadeInUp } from '../../lib/motion';
 import { lexText } from '../../lib/lexicon';
@@ -440,14 +441,16 @@ export function NewChat({ navigation, route }: any) {
 
 export function ShareToChat({ navigation, route }: any) {
   const { type, id, title, party } = route?.params ?? {}; const st = useChat(); const [note, setNote] = useState(''); const { toast, show } = useCToast();
-  useEffect(() => { if (!st.ready) chat.loadAll().catch(() => {}); }, []);
+  useEffect(() => { if (!st.ready) chat.loadAll().catch(() => {}); loadShareTargets(); }, []);
+  const targets = useShareTargets();
   if (!online()) return <SignInNeeded navigation={navigation} />;
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={party ? 'Watch-party' : type === 'loop' ? 'Draft Bridge' : 'Post2Chat'} sub={party ? 'Pick a chat — everyone there watches in sync' : type === 'loop' ? 'Send an unpublished draft to a friend for feedback' : 'Share privately into a chat'} />
       <CCard style={{ marginBottom: 12 }}><Text style={ct.tiny}>{type === 'loop' ? 'PRIVATE DRAFT' : 'POST'}</Text><Text style={[ct.h3, { marginTop: 4 }]}>{title ?? id}</Text></CCard>
+      <Text style={[ct.small, { marginBottom: 6 }]}>Press and hold a chat to make it your default.</Text>
       <CInput label="Add a note (optional)" value={note} onChangeText={setNote} placeholder={type === 'loop' ? 'Be honest — does the hook land?' : 'Thought of you'} />
-      {st.convs.filter(c => !c.request).map(c => <CRow key={c.id} icon={c.group ? 'friends' : 'chats'} title={c.title} sub={c.group ? 'Group' : c.members[0]?.handle} onPress={() => party ? chat.share(c.id, type, id, note || 'Join my watch-party 🎬').then(() => navigation.replace('WatchParty', { convId: c.id, postId: id })).catch(e => show(e.message, true)) : chat.share(c.id, type, id, note).then(() => { show(`Sent to ${c.title}`); setTimeout(() => navigation.goBack(), 700); }).catch(e => show(e.message, true))} />)}
+      {orderTargets(st.convs.filter(c => !c.request)).map(c => <CRow key={c.id} icon={c.group ? 'friends' : 'chats'} title={c.id === targets.def ? `★ ${c.title}` : c.title} sub={(c.id === targets.def ? 'Default · ' : targets.recent.includes(c.id) ? 'Recent · ' : '') + (c.group ? 'Group' : c.members[0]?.handle ?? '')} onLongPress={() => setDefaultTarget(targets.def === c.id ? null : c.id)} onPress={() => (noteShared(c.id), party) ? chat.share(c.id, type, id, note || 'Join my watch-party 🎬').then(() => navigation.replace('WatchParty', { convId: c.id, postId: id })).catch(e => show(e.message, true)) : chat.share(c.id, type, id, note).then(() => { show(`Sent to ${c.title}`); setTimeout(() => navigation.goBack(), 700); }).catch(e => show(e.message, true))} />)}
     </CScreen>{toast}</View>
   );
 }
