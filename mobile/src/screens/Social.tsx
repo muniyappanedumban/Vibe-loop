@@ -1,3 +1,4 @@
+import { MotionArt } from '../components/MotionArt';
 import { useLiveSync } from '../lib/sync';
 import { SparkExtras } from '../chat/screens/Parity';
 import { OfflinePill } from '../components/OfflinePill';
@@ -264,6 +265,7 @@ export function Home({ navigation }: any) {
   useEffect(() => { if (online()) apiCall<any>('GET', '/me/creator/analytics?days=7').then(setWeek).catch(() => setWeek(null)); }, []);
   return (
     <Screen onEndReached={endReached} onScrollY={onScrollY}>
+      <MotionArt slot="admin.festival_header" motionKey="admin.festival_header" kind="float" style={{ width: '100%', height: 64, marginBottom: 6 }} />
       {/* v7 Glow home: one floating top card (Me · Glow⇄Hush · Search · Pings) — Hush is reached through the switch only */}
       <View style={[s.topCard, shadow]}>
         <Pressable onPress={() => navigation.navigate('Main', { screen: 'Profile' })} accessibilityRole="button" accessibilityLabel="Your profile"><Avatar name={me?.name ?? 'Me'} hue={me?.hue ?? 260} size={38} ring /></Pressable>
