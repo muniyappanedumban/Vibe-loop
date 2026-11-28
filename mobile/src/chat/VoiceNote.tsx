@@ -1,4 +1,5 @@
 // Voice notes: hold-to-record (expo-audio), sent via the offline-safe outbox; playback with 1×/1.5×/2× speed (Voice Speed).
+import { Mo } from './hush-motionKit';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { useAudioRecorder, RecordingPresets, AudioModule, useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
@@ -29,7 +30,7 @@ export function VoicePlayer({ uri, me, durationSec }: { uri: string; me: boolean
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 220 }}>
       <Pressable onPress={() => (st.playing ? player.pause() : (st.currentTime >= (st.duration || 0) - 0.1 && player.seekTo(0), player.play()))} accessibilityLabel={st.playing ? 'Pause voice note' : 'Play voice note'} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: me ? 'rgba(255,255,255,.2)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}>
-        <ChatIcon name={st.playing ? 'mute' : 'mic'} size={18} color={me ? '#fff' : CC.teal} />
+        <Mo motionKey="hush.voice_playback" as="pulse" on={!!st.playing}><ChatIcon name={st.playing ? 'mute' : 'mic'} size={18} color={me ? '#fff' : CC.teal} /></Mo>
       </Pressable>
       <View style={{ flex: 1 }}>
         <View style={{ height: 4, borderRadius: 2, backgroundColor: me ? 'rgba(255,255,255,.3)' : CC.line }}><View style={{ width: `${pct}%`, height: 4, borderRadius: 2, backgroundColor: me ? '#fff' : CC.teal }} /></View>

@@ -234,8 +234,8 @@ export function SnapView({ navigation, route }: any) {
   const full = url?.startsWith('/') ? base + url : url;
   return (
     <Pressable style={{ flex: 1, backgroundColor: '#000' }} onPress={() => navigation.goBack()} onLongPress={() => msgId && call('POST', `/messages/${msgId}/screenshot`).catch(() => {})}>
-      {full && kind !== 'video' ? <Image source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : <Text style={{ color: '#fff', margin: 60 }}>{lexText(full ? 'Video Snap' : 'This Snap is no longer available')}</Text>}
-      <Text style={{ position: 'absolute', top: 56, right: 20, color: '#fff', fontWeight: '700', fontSize: 18 }}>{left}</Text>
+      {full && kind !== 'video' ? <Mo motionKey="hush.view_once" as="fade" style={StyleSheet.absoluteFill}><Image source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" /></Mo> : <Text style={{ color: '#fff', margin: 60 }}>{lexText(full ? 'Video Snap' : 'This Snap is no longer available')}</Text>}
+      <Mo motionKey="hush.zap_open" as="pop" key={left} style={{ position: 'absolute', top: 56, right: 20 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>{left}</Text></Mo>
     </Pressable>
   );
 }
