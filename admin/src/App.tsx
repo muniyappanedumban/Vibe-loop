@@ -13,6 +13,7 @@ import { Catalog10k } from './pages/Catalog10k';
 import { Campaigns } from './pages/Campaigns';
 import { GrievanceDesk } from './pages/GrievanceDesk';
 import { GeoIndia } from './pages/GeoIndia';
+import { ZoneShapes } from './pages/ZoneShapes';
 import { PayMethods } from './pages/PayMethods';
 import { Translations } from './pages/Translations';
 import { RegionalTrends } from './pages/RegionalTrends';
@@ -81,6 +82,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['limits', 'Feature Dials'],
   ['zones', 'Zones'],
   ['geo', 'India Locations'],
+  ['zoneshapes', 'Map Zones'],
   ['slabs', 'Tiers'],
   ['languages', 'Lingo'],
   ['i18n', 'Translations'],
@@ -165,6 +167,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   limits: 'config.read',
   zones: 'config.read',
   geo: 'config.read',
+  zoneshapes: 'config.read',
   slabs: 'config.read',
   languages: 'config.read',
   i18n: 'config.read',
@@ -2645,6 +2648,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   finance: FinancePage,
   flags: Flags,
   geo: GeoIndia,
+  zoneshapes: ZoneShapes,
   grievance: GrievanceDesk,
   helpcentre: HelpCentre,
   supportdesk: SupportDesk,
