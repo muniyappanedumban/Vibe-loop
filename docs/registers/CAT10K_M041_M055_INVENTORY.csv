@@ -39,12 +39,12 @@ M044.A07,Personal data export,EXISTS,develop GET /me/export routes_insights.py:8
 M044.A08,Retention view,PARTIAL,develop routes_retention.py retention_loop (admin policy),user-facing 'how long we keep X' read-only view of policy,S
 M044.A09,Destination status,BUILT (vibeloop2 local),task/chat-backup-vibeloop2: last backup + weekly/monthly reminder card + “saved where you chose” note,,XS
 M044.A10,Restore checklist,MISSING,no hit,static pre-restore checklist in backup screen,XS
-M045.A01,Offline draft,PARTIAL,develop mobile/src/lib/drafts.ts + Drafts.tsx; chat drafts OWNED dendo-80 #266,,
+M045.A01,Offline draft,OWNED dendo-80 #266,develop mobile/src/lib/drafts.ts + Drafts.tsx; chat drafts OWNED dendo-80 #266,curated 003 Hush composer draft autosave,
 M045.A02,Connection indicator,EXISTS,develop components/OfflinePill.tsx:1; Chats.tsx:151 useNetInfo,,
 M045.A03,Retry queue,EXISTS,develop screens/OutboxScreen.tsx; routes_chat.py:280 idempotent re-send,,
 M045.A04,Low data mode,PARTIAL,develop routes_hush_settings.py:21 callDataSaver; lib/uploadQuality.ts,"global low-data switch (lower upload quality, no autoplay, no prefetch)",S
 M045.A05,Wi-Fi preference,EXISTS,develop routes_hush_settings.py:24 autoDownload wifi/cellular,,
-M045.A06,Upload pause,MISSING,no pauseUpload/resume grep,pause/resume in outbox (hold queue),S
+M045.A06,Upload pause,OWNED dendo-80 #428,no pauseUpload/resume grep,curated 007 upload pause/resume built in PR #428,S
 M045.A07,Download pause,MISSING,no hit,pause auto-download toggle in chat media,S
 M045.A08,Network warning,BUILT (vibeloop2 local),lib/netWarn.ts: confirm before >25 MB upload on mobile data (Hush media + Glow uploads),,XS
 M045.A09,Offline notes,PARTIAL,notes on origin/feature/cat10k-notes (daefa003) server-side; quick notes origin/task/cat10k-m082-100-vibeloop4 abf606a3,device cache for notes when offline,S
@@ -140,8 +140,8 @@ M054.A08,Problem report,EXISTS(local),local task/saathi-voice-vibeloop2b be378ce
 M054.A09,Feedback prompt,BUILT (vibeloop2 local),"routes_app_feedback.py (/feedback/due, /feedback, /admin/feedback) + FeedbackPrompt in Glow & Hush settings; tests/test_app_feedback.py",,XS
 M054.A10,Getting started progress,BUILT (vibeloop2 local),GetStartedCard progress bar + % done,,XS
 M055.A01,Settings search,OWNED,OWNED dendo-80 #275,,
-M055.A02,Favorite settings,MISSING,no hit,pin settings rows (device),S
-M055.A03,Recent settings,MISSING,no hit,recently opened settings list (device),XS
+M055.A02,Favorite settings,MISSING,no hit,pin settings rows (device) — after dendo-80 #275 settings search lands (reuse its settings index),S
+M055.A03,Recent settings,MISSING,no hit,recently opened settings list (device) — after dendo-80 #275 settings search lands (reuse its settings index),XS
 M055.A04,Categories,EXISTS,develop HushSettings.tsx / Me.tsx CRow sections,,
 M055.A05,Reset,EXISTS(IN_PR),reset notifications origin/task/cat10k-m082-100-vibeloop4 62e96325; full reset not found,reset-all-settings to defaults,S
 M055.A06,Export,EXISTS(IN_PR),preference export origin/task/cat10k-m082-100-vibeloop4 62e96325,,
