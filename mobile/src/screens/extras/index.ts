@@ -36,3 +36,6 @@ Object.assign(ADDON_SCREENS, { GroupInfo });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+// Side-by-side Drops (EM-13-052)
+import { Duet } from '../Duet';
+Object.assign(ADDON_SCREENS, { Duet });

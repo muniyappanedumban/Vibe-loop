@@ -45,6 +45,7 @@ export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos 
 
 export const PostDetail = withParams(PostDetailScreen, ['id'], 'Post');
 function PostDetailScreen({ navigation, route }: any) {
+  const duetOn = useFeature('duets');
   const id: string = route?.params?.id ?? '';
   const [p, setP] = useState<Post | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(true);
   const load = useCallback(() => { setBusy(true); setErr(null); call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(setP).catch(e => setErr(e.message ?? 'Could not load this post')).finally(() => setBusy(false)); }, [id]);
@@ -57,6 +58,7 @@ function PostDetailScreen({ navigation, route }: any) {
         p ? (<>
           {p.scheduled ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '700' }}>Scheduled for {fmt(p.publishAt!)}</Text><Text style={T.small}>Only you can see this until then.</Text></Card> : null}
           <PostCard p={p} navigation={navigation} />
+          {duetOn && ((p as any).mediaKind === 'video' || p.kind === 'motion') ? <Btn small kind="ghost" icon="film" title="Duet" style={{ alignSelf: 'flex-start', marginTop: 8 }} onPress={() => navigation.navigate('Duet', { id: p.id })} /> : null}
         </>) : null}
     </Screen>
   );
