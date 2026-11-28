@@ -40,7 +40,7 @@ import { OutboxBanner } from './OutboxScreen';
 import { EditedMedia } from '../components/EditedMedia';
 import { CanvasText } from '../components/CanvasText';
 import { Carousel } from './PostMedia';
-import { OurApps } from '../components/OurApps';
+import { OurApps, OurAppsTopButton } from '../components/OurApps';
 
 export function SparkRow({ navigation }: any) {
   const sp = useSocial(s => s.sparks); const seen = useSocial(s => s.seenSparks); const me = useStore(s => s.user);
@@ -261,6 +261,7 @@ export function Home({ navigation }: any) {
       <View style={[s.topCard, shadow]}>
         <Pressable onPress={() => navigation.navigate('Main', { screen: 'Profile' })} accessibilityRole="button" accessibilityLabel="Your profile"><Avatar name={me?.name ?? 'Me'} hue={me?.hue ?? 260} size={38} ring /></Pressable>
         <View style={{ flex: 1, alignItems: 'center' }}><DSwitch active="social" /></View>
+        <OurAppsTopButton />
         <IconBtn name="search" label="Search" size={40} onPress={() => navigation.navigate('Search')} />
         <IconBtn name="bell" label="Pings" size={40} badge={unread || undefined} onPress={() => navigation.navigate('Notifications')} />
       </View>

@@ -40,7 +40,9 @@ NS = "app_family"
 READ = perm("marketing.read")
 WRITE = perm("marketing.write")
 HTTPS = r"^https://[^\s<>\"']{4,400}$"
-SEED = {"section": {"enabled": False, "title": "Our apps", "subtitle": "More from the VibeLoop family"},
+TOP_ICONS = ("library", "spark", "home", "plus", "loops", "film", "bell", "user")
+SEED = {"section": {"enabled": False, "title": "Our apps", "subtitle": "More from the VibeLoop family", "placement": "home", "style": "cards",
+                    "topIcon": "library", "topImageUrl": "", "topLabel": "Our apps", "showTagline": True, "openLabel": ""},
         "apps": {
             "vibeloop": {"name": "VibeLoop", "selfApp": True, "enabled": True, "order": 0,
                          "android": {"url": "", "enabled": True, "latestVersion": "", "minVersion": ""},
@@ -76,7 +78,8 @@ def _link(app: dict, platform: str) -> dict | None:
     """Best link for this phone: its own store first, then web. A switched-off or empty link is skipped."""
     for p in ([platform] if platform == "web" else [platform, "web"]):
         x = app.get(p) or {}
-        if x.get("enabled", True) and x.get("url"): return {"platform": p, "url": x["url"], "kind": store_kind(x["url"])}
+        if x.get("enabled", True) and x.get("url"):
+            return {"platform": p, "url": x["url"], "kind": store_kind(x["url"]), "appUrl": (x.get("appUrl") or None) if p != "web" else None}
     return None
 
 
@@ -92,7 +95,10 @@ def family(platform: Literal["android", "ios", "web"] = "android", u: M.User = D
         if not link: continue   # nothing to open on this phone → don't show a dead card
         items.append({"id": aid, "name": a["name"], "tagline": a.get("tagline", ""), "iconUrl": a.get("iconUrl") or None, "link": link})
     if not items: return {"enabled": False, "items": []}
-    return {"enabled": True, "title": cfg["section"]["title"], "subtitle": cfg["section"].get("subtitle", ""), "items": items}
+    sec = cfg["section"]
+    return {"enabled": True, "title": sec["title"], "subtitle": sec.get("subtitle", ""), "placement": sec.get("placement", "home"), "style": sec.get("style", "cards"),
+            "top": {"icon": sec.get("topIcon") or "library", "imageUrl": sec.get("topImageUrl") or None, "label": sec.get("topLabel") or sec["title"]},
+            "showTagline": sec.get("showTagline", True), "openLabel": sec.get("openLabel") or None, "items": items}
 
 class OpenIn(BaseModel): platform: Literal["android", "ios", "web"]
 
@@ -118,6 +124,7 @@ def update_info(platform: Literal["android", "ios", "web"] = "android", version:
 # ---------- admin: maker-checker ----------
 class LinkIn(BaseModel):
     url: str = Field(default="", max_length=400); enabled: bool = True
+    appUrl: str = Field(default="", max_length=300)   # opens the app if installed, e.g. dendo://home or an Android intent:// link
     latestVersion: str = Field(default="", pattern=r"^(\d+(\.\d+){0,3})?$"); minVersion: str = Field(default="", pattern=r"^(\d+(\.\d+){0,3})?$")
 
 class WhereIn(BaseModel):
@@ -132,12 +139,29 @@ class AppIn(BaseModel):
     reason: str = Field(min_length=3, max_length=300)
 
 class SectionIn(BaseModel):
-    enabled: bool; title: str = Field(min_length=2, max_length=40); subtitle: str = Field(default="", max_length=120); reason: str = Field(min_length=3, max_length=300)
+    """placement: home = section in the feed · top = icon button in the top bar (opens a sheet) · both.
+    style: cards (logo + name + tagline + button) · icons (logo grid with names)."""
+    enabled: bool; title: str = Field(min_length=2, max_length=40); subtitle: str = Field(default="", max_length=120)
+    placement: Literal["home", "top", "both"] = "home"; style: Literal["cards", "icons"] = "cards"
+    topIcon: str = Field(default="library", max_length=20); topImageUrl: str = Field(default="", max_length=400); topLabel: str = Field(default="Our apps", max_length=30)
+    showTagline: bool = True; openLabel: str = Field(default="", max_length=30)
+    reason: str = Field(min_length=3, max_length=300)
+
+APP_URL = r"^(?!(javascript|data|file|vbscript):)[a-zA-Z][a-zA-Z0-9+.-]{1,30}://[^\s<>\"']{0,260}$"
+
+def _publish(db: Session, url: str, a: M.User):
+    if url and url.startswith("/media/"):
+        from .routes_media import mark_public
+        mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
+        if not mf or mf.kind != "image": raise HTTPException(400, "Logo must be an uploaded image")
+        mark_public(db, url, a)
+        if not mf.public: raise HTTPException(400, "Use a logo you uploaded yourself")
 
 def _check_links(b: AppIn):
     for name in ("android", "ios", "web"):
         l = getattr(b, name)
         if l.url and not re.match(HTTPS, l.url): raise HTTPException(400, f"{name} link must start with https://")
+        if l.appUrl and not re.match(APP_URL, l.appUrl): raise HTTPException(400, f"{name} app link must look like myapp://… or intent://…")
     if b.iconUrl and not (re.match(HTTPS, b.iconUrl) or re.match(r"^/media/[\w.-]+$", b.iconUrl)): raise HTTPException(400, "Icon must be an https link or an uploaded image")
     if b.where.scope == "regions" and not (b.where.states or b.where.cities): raise HTTPException(400, "Pick at least one state or city, or show it everywhere")
     from .geo_india import STATES
@@ -168,12 +192,16 @@ def admin_view(a: M.User = Depends(READ), db: Session = Depends(get_db)):
 
 @router.put("/admin/app-family/section")
 def propose_section(b: SectionIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    if b.topIcon not in TOP_ICONS: raise HTTPException(400, f"Top icon: one of {', '.join(TOP_ICONS)}")
+    if b.topImageUrl and not (re.match(HTTPS, b.topImageUrl) or re.match(r"^/media/[\w.-]+$", b.topImageUrl)): raise HTTPException(400, "Top image must be https or an upload")
+    _publish(db, b.topImageUrl, a)
     return _propose(db, a, "section", "section", b.model_dump(exclude={"reason"}), b.reason)
 
 @router.put("/admin/app-family/apps/{aid}")
 def propose_app(aid: str, b: AppIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     if not re.match(r"^[a-z][a-z0-9]{1,30}$", aid): raise HTTPException(400, "App id: lowercase letters and digits")
     _check_links(b)
+    _publish(db, b.iconUrl, a)
     payload = b.model_dump(exclude={"reason"})
     if aid == "vibeloop": payload["selfApp"] = True
     return _propose(db, a, "app", aid, payload, b.reason)

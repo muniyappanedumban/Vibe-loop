@@ -25,7 +25,7 @@ def test_hidden_until_approved_and_platform_links(client, admin, riya):
     pend = client.get("/admin/app-family", headers=mk).json()["pending"]; assert len(pend) == 2
     approve_all(client, mk)
     a = client.get("/apps/family?platform=android", headers=riya).json()
-    assert a["enabled"] and a["items"][0]["link"] == {"platform": "android", "url": PLAY, "kind": "play_store"}
+    assert a["enabled"] and a["items"][0]["link"] == {"platform": "android", "url": PLAY, "kind": "play_store", "appUrl": None}
     assert client.get("/apps/family?platform=ios", headers=riya).json()["items"][0]["link"]["kind"] == "app_store"
     assert client.get("/apps/family?platform=web", headers=riya).json()["enabled"] is False   # no web link → no dead card
     assert [i["id"] for i in a["items"]] == ["dendo"]                                       # NXA Ride still off, VibeLoop never a card
@@ -49,7 +49,7 @@ def test_region_targeting_and_link_off(client, admin, riya):
     assert client.get("/apps/family?platform=android", headers=riya).json()["enabled"] is False      # outside TN
     with SessionLocal() as db: db.get(M.User, client.get("/me", headers=riya).json()["id"]).state = "TN"; db.commit()
     it = client.get("/apps/family?platform=android", headers=riya).json()["items"][0]
-    assert it["id"] == "nxaride" and it["link"] == {"platform": "web", "url": "https://nxa.example.test", "kind": "link"}   # Android link off → web
+    assert it["id"] == "nxaride" and it["link"] == {"platform": "web", "url": "https://nxa.example.test", "kind": "link", "appUrl": None}   # Android link off → web
 
 def test_update_info(client, admin):
     mk = second_staff(client)
@@ -61,3 +61,22 @@ def test_update_info(client, admin):
     assert client.get("/apps/update?platform=android&version=1.9").json()["required"]
     assert not client.get("/apps/update?platform=android&version=2.4.0").json()["updateAvailable"]
     assert client.get("/apps/update?platform=ios&version=1.0").json()["updateAvailable"] is False    # no iOS release set
+
+def test_layout_app_links_and_logo_upload(client, admin, riya):
+    from tests.test_v4 import upload, PNG
+    mk = second_staff(client)
+    logo = upload(client, admin, "dendo.png", PNG)["url"]
+    assert client.put("/admin/app-family/apps/dendo", headers=admin, json={**DENDO, "iconUrl": logo, "android": {"url": PLAY, "appUrl": "dendo://home"},
+                                                                           "ios": {"url": IOS, "appUrl": "javascript://x"}}).status_code == 400
+    client.put("/admin/app-family/apps/dendo", headers=admin, json={**DENDO, "iconUrl": logo, "android": {"url": PLAY, "appUrl": "intent://home#Intent;package=store.dendo.app;end"},
+                                                                    "ios": {"url": IOS, "appUrl": "dendo://home"}})
+    assert client.put("/admin/app-family/section", headers=admin, json={"enabled": True, "title": "Our apps", "placement": "both", "style": "icons",
+                                                                        "topIcon": "nope", "reason": "layout"}).status_code == 400
+    client.put("/admin/app-family/section", headers=admin, json={"enabled": True, "title": "Our apps", "placement": "both", "style": "icons", "topIcon": "library",
+                                                                 "topLabel": "Apps", "openLabel": "Open", "reason": "layout"})
+    approve_all(client, mk)
+    r = client.get("/apps/family?platform=ios", headers=riya).json()
+    assert r["placement"] == "both" and r["style"] == "icons" and r["top"] == {"icon": "library", "imageUrl": None, "label": "Apps"} and r["openLabel"] == "Open"
+    it = r["items"][0]; assert it["iconUrl"] == logo and it["link"]["appUrl"] == "dendo://home"
+    assert client.get(logo, headers=riya).status_code == 200                                    # logo is public once used
+    assert client.get("/apps/family?platform=android", headers=riya).json()["items"][0]["link"]["appUrl"].startswith("intent://")
