@@ -26,17 +26,30 @@ export function SlowNetworkPill() {
   );
 }
 
-const STORE: Record<string, string> = { android: 'https://play.google.com/store/apps/details?id=app.vibeloop.mobile', ios: 'https://apps.apple.com/' };
+const STORE: Record<string, string> = { android: 'https://play.google.com/store/apps/details?id=app.vibeloop.mobile', ios: 'https://apps.apple.com/' };  // fallback for older servers
+type Upd = { updateAvailable: boolean; required: boolean; latest: string; url?: string; message?: string };
+/** Update note. Store links + latest/minimum versions come from Admin → Our Apps (dendo-01 GET /apps/update);
+ *  an older server without that endpoint falls back to access.latestAppVersion. "Later" is hidden when the update is required. */
 export function UpdateNote() {
-  const acc = useConfig(s => s.cfg.access); const latest = acc?.latestAppVersion; const [hidden, setHidden] = useState<string | null>(null);
+  const acc = useConfig(s => s.cfg.access); const [hidden, setHidden] = useState<string | null>(null); const [u, setU] = useState<Upd | null | undefined>(undefined);
   useEffect(() => { AsyncStorage.getItem('vibeloop.updateDismissed').then(setHidden).catch(() => {}); }, []);
-  if (Platform.OS === 'web' || !latest || latest === '0.0.0' || !versionLt(APP_VERSION, latest) || hidden === latest) return null;
-  const dismiss = () => { setHidden(latest); AsyncStorage.setItem('vibeloop.updateDismissed', latest).catch(() => {}); };
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const { call } = require('../lib/api');
+    call('GET', `/apps/update?platform=${Platform.OS === 'ios' ? 'ios' : 'android'}&version=${encodeURIComponent(APP_VERSION)}`).then((r: Upd) => setU(r)).catch(() => setU(null));
+  }, [acc?.latestAppVersion]);
+  if (Platform.OS === 'web' || u === undefined) return null;
+  const fb = acc?.latestAppVersion && acc.latestAppVersion !== '0.0.0' && versionLt(APP_VERSION, acc.latestAppVersion)
+    ? { updateAvailable: true, required: false, latest: acc.latestAppVersion, url: STORE[Platform.OS] ?? STORE.android, message: acc?.updateMessage } : null;
+  const d = u ?? fb;
+  if (!d || !d.updateAvailable || !d.latest || (!d.required && hidden === d.latest)) return null;
+  const url = d.url && /^https:\/\//.test(d.url) ? d.url : (STORE[Platform.OS] ?? STORE.android);
+  const dismiss = () => { setHidden(d.latest); AsyncStorage.setItem('vibeloop.updateDismissed', d.latest).catch(() => {}); };
   return (
     <View style={{ position: 'absolute', left: 12, right: 12, bottom: 96, backgroundColor: '#1F1A3D', borderRadius: 16, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }} accessibilityRole="alert">
-      <Text style={{ color: '#fff', flex: 1, fontWeight: '600' }}>{acc?.updateMessage || 'A new version of VibeLoop is available.'} ({latest})</Text>
-      <Pressable onPress={() => Linking.openURL(STORE[Platform.OS] ?? STORE.android).catch(() => {})} accessibilityRole="button"><Text style={{ color: '#C8F45A', fontWeight: '800' }}>Update</Text></Pressable>
-      <Pressable onPress={dismiss} accessibilityRole="button" accessibilityLabel="Not now" hitSlop={10}><Text style={{ color: 'rgba(255,255,255,.7)', fontWeight: '700' }}>Later</Text></Pressable>
+      <Text style={{ color: '#fff', flex: 1, fontWeight: '600' }}>{d.message || (d.required ? 'Please update VibeLoop to keep using it.' : 'A new version of VibeLoop is available.')} ({d.latest})</Text>
+      <Pressable onPress={() => Linking.openURL(url).catch(() => {})} accessibilityRole="button"><Text style={{ color: '#C8F45A', fontWeight: '800' }}>Update</Text></Pressable>
+      {d.required ? null : <Pressable onPress={dismiss} accessibilityRole="button" accessibilityLabel="Not now" hitSlop={10}><Text style={{ color: 'rgba(255,255,255,.7)', fontWeight: '700' }}>Later</Text></Pressable>}
     </View>
   );
 }
