@@ -1,0 +1,19 @@
+"""Race-safe writes to the kv table. `db.get(...)` then `db.add(...)` loses when two requests create the same (ns, key) at the
+same moment (kv_pkey UniqueViolation → 500). kv_put is one INSERT … ON CONFLICT DO UPDATE, so the last writer wins cleanly;
+kv_lock returns the row locked FOR UPDATE, creating it first if needed, for read-modify-write updates."""
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+from . import models as M
+
+
+def kv_put(db: Session, ns: str, key: str, value: dict) -> None:
+    db.execute(insert(M.KV).values(ns=ns, key=key, value=value).on_conflict_do_update(index_elements=[M.KV.ns, M.KV.key], set_={"value": value}))
+    for obj in list(db.identity_map.values()):   # a copy already loaded in this session must not overwrite the upsert on flush
+        if isinstance(obj, M.KV) and obj.ns == ns and obj.key == key: db.expire(obj)
+
+
+def kv_lock(db: Session, ns: str, key: str, default: dict | None = None) -> M.KV:
+    """The (ns, key) row locked for update, inserted with `default` if missing (never raises on a concurrent insert)."""
+    db.execute(insert(M.KV).values(ns=ns, key=key, value=default or {}).on_conflict_do_nothing(index_elements=[M.KV.ns, M.KV.key]))
+    return db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.key == key).with_for_update().execution_options(populate_existing=True)).one()
