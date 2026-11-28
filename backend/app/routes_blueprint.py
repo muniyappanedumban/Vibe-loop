@@ -212,6 +212,7 @@ def history(screen: str = Query(pattern=SCREEN_RX.pattern), platform: Literal["h
 
 class PublishIn(BaseModel):
     publishAt: int | None = None; rolloutPct: int = Field(default=100, ge=0, le=100); rolloutUsers: list[str] = Field(default_factory=list, max_length=500)
+    testers: bool = False   # add the internal testing accounts (PUT /admin/blueprint/testers) to rolloutUsers
 
 @router.post("/admin/blueprint/{lid}/publish")
 def publish(lid: str, b: PublishIn, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
@@ -220,7 +221,8 @@ def publish(lid: str, b: PublishIn, a: M.User = Depends(CFG), db: Session = Depe
     if x.status not in ("draft", "scheduled"): raise HTTPException(409, f"This version is {x.status}")
     if x.created_by == a.id: raise HTTPException(403, "Another staff member must publish this (two-person rule)")
     if b.publishAt is not None and b.publishAt <= now_ms(): raise HTTPException(400, "publishAt must be in the future")
-    x.rollout_pct, x.rollout_users, x.publish_at, x.published_by = b.rolloutPct, b.rolloutUsers, b.publishAt, a.id
+    users = sorted(set(b.rolloutUsers) | (set(testers(db)) if b.testers else set()))
+    x.rollout_pct, x.rollout_users, x.publish_at, x.published_by = b.rolloutPct, users, b.publishAt, a.id
     x.status = "scheduled" if b.publishAt else "published"
     audit(db, a.handle, "blueprint.publish", f"{x.screen}/{x.platform} v{x.version} {x.status} pct={x.rollout_pct}"); db.commit(); return _json(x)
 
@@ -238,6 +240,69 @@ def archive(lid: str, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
     x = db.get(Layout, lid)
     if not x: raise HTTPException(404, "Layout not found")
     x.status = "archived"; audit(db, a.handle, "blueprint.archive", f"{x.screen}/{x.platform} v{x.version}"); db.commit(); return _json(x)
+
+# ---------- EM-03-064 internal testers, EM-03-069..071 last-known-good + emergency rollback, EM-03-061..063 promotion ----------
+def testers(db: Session) -> list[str]:
+    r = db.get(M.KV, ("blueprint", "testers")); return list(((r.value if r else None) or {}).get("users", []))
+
+class TestersIn(BaseModel): users: list[str] = Field(max_length=200)
+
+@router.put("/admin/blueprint/testers")
+def put_testers(b: TestersIn, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
+    """Internal testing accounts: a version published with rolloutPct=0 and testers=true reaches only these users."""
+    ids = sorted({x for x in b.users if re.match(r"^[\w-]{2,40}$", x)})
+    known = set(db.scalars(select(M.User.id).where(M.User.id.in_(ids or [""]))))
+    if (miss := [x for x in ids if x not in known]): raise HTTPException(400, f"Unknown users: {miss[:5]}")
+    r = db.get(M.KV, ("blueprint", "testers"))
+    if r: r.value = {"users": ids}
+    else: db.add(M.KV(ns="blueprint", key="testers", value={"users": ids}))
+    audit(db, a.handle, "blueprint.testers", str(len(ids))); db.commit(); return {"users": ids}
+
+@router.get("/admin/blueprint/testers")
+def get_testers(a: M.User = Depends(CFG), db: Session = Depends(get_db)): return {"users": testers(db)}
+
+@router.post("/admin/blueprint/rollback")
+def emergency_rollback(screen: str = Query(pattern=SCREEN_RX.pattern), platform: Literal["hush", "glow"] = "glow",
+                       reason: str = Query(min_length=5, max_length=200), a: M.User = Depends(CFG), db: Session = Depends(get_db)):
+    """One person, immediately (it only ever goes backwards): every live or scheduled version newer than the
+    last-known-good one is archived, so everyone falls back to it, or to the app's built-in screen if there is none."""
+    rows = db.scalars(select(Layout).where(Layout.screen == screen, Layout.platform == platform, Layout.status.in_(("published", "scheduled")))
+                      .order_by(Layout.version.desc())).all()
+    lkg = next((x for x in rows if x.status == "published" and x.note.startswith("lkg")), None)
+    gone = [x for x in rows if not lkg or x.version > lkg.version]
+    if not lkg and rows: gone = [rows[0]]    # no marked good version: drop only the newest live one
+    for x in gone: x.status = "archived"
+    audit(db, a.handle, "blueprint.emergency_rollback", f"{screen}/{platform} archived {[x.version for x in gone]} -> {lkg.version if lkg else 'previous'}: {reason}")
+    db.commit()
+    now_live = resolve(db, screen, platform, "usr_rollback_probe")
+    return {"archived": [x.version for x in gone], "lastKnownGood": lkg.version if lkg else None, "liveForEveryoneNow": now_live.version if now_live and now_live.rollout_pct >= 100 else None}
+
+@router.post("/admin/blueprint/{lid}/mark-good")
+def mark_good(lid: str, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
+    """Last-known-good: mark a published version that has been healthy in production; emergency rollback returns here."""
+    x = db.get(Layout, lid)
+    if not x or x.status != "published": raise HTTPException(409, "Only a published version can be last-known-good")
+    for o in db.scalars(select(Layout).where(Layout.screen == x.screen, Layout.platform == x.platform, Layout.note.like("lkg%"))):
+        o.note = o.note[3:].lstrip(" ·")
+    x.note = ("lkg · " + x.note)[:200]; audit(db, a.handle, "blueprint.mark_good", f"{x.screen}/{x.platform} v{x.version}"); db.commit(); return _json(x)
+
+@router.get("/admin/blueprint/export")
+def export(screen: str = Query(pattern=SCREEN_RX.pattern), platform: Literal["hush", "glow"] = "glow", a: M.User = Depends(CFG), db: Session = Depends(get_db)):
+    """Promote dev -> staging -> prod: export the newest live spec here, import it as a draft in the next environment
+    (it is validated again there and still needs a second person to publish)."""
+    x = resolve(db, screen, platform, "usr_export_probe") or db.scalar(select(Layout).where(Layout.screen == screen, Layout.platform == platform).order_by(Layout.version.desc()))
+    if not x: raise HTTPException(404, "Nothing to export")
+    return {"format": "vibeloop.blueprint/1", "screen": x.screen, "platform": x.platform, "sourceVersion": x.version, "spec": x.spec}
+
+class ImportIn(BaseModel):
+    format: Literal["vibeloop.blueprint/1"]; screen: str = Field(pattern=SCREEN_RX.pattern); platform: Literal["hush", "glow"]; sourceVersion: int = 0; spec: dict
+
+@router.post("/admin/blueprint/import")
+def import_layout(b: ImportIn, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
+    spec = validate_spec(b.spec, b.platform)
+    v = (db.scalar(select(func.max(Layout.version)).where(Layout.screen == b.screen, Layout.platform == b.platform)) or 0) + 1
+    x = Layout(screen=b.screen, platform=b.platform, version=v, spec=spec, note=f"imported (source v{b.sourceVersion})", created_by=a.id)
+    db.add(x); db.flush(); audit(db, a.handle, "blueprint.import", f"{b.screen}/{b.platform} v{v}"); db.commit(); return _json(x)
 
 def _in_rollout(x: Layout, uid: str) -> bool:
     """rolloutUsers always get it; everyone else by rolloutPct (0 = selected users only, 100 = everyone)."""

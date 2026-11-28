@@ -124,3 +124,33 @@ def test_min_app_version_and_age_gate_fall_back_to_built_in(client, admin, riya)
     assert client.get("/ui/screens/Gate?platform=glow&appVersion=2.0.0", headers=riya).json()["layout"]["version"] == 1
     with SessionLocal() as db: u = db.get(M.User, "usr_riya"); u.profile = {**(u.profile or {}), "teen": True}; db.commit()
     assert client.get("/ui/screens/Gate?platform=glow&appVersion=2.0.0", headers=riya).json()["layout"] is None   # under minAge
+
+
+def test_testers_lkg_emergency_rollback_and_promotion(client, admin, riya):
+    """EM-03-064 testers, 069-071 last-known-good + emergency rollback, 061-063 export/import between environments."""
+    other = staff("usr_bp_staff3"); client.put("/admin/config/base", headers=admin, json={"features": {"blueprint": True}})
+    T = lambda body: {"sections": [{"id": "t", "component": "text", "props": {"body": body}}]}
+    mk = lambda body: client.post("/admin/blueprint", json={"screen": "Saved", "platform": "glow", "spec": T(body)}, headers=admin).json()
+    assert client.put("/admin/blueprint/testers", json={"users": ["usr_nobody_x"]}, headers=admin).status_code == 400
+    assert client.put("/admin/blueprint/testers", json={"users": ["usr_riya"]}, headers=admin).json() == {"users": ["usr_riya"]}
+    v1 = mk("stable"); client.post(f"/admin/blueprint/{v1['id']}/publish", json={}, headers=other)
+    assert client.post(f"/admin/blueprint/{v1['id']}/mark-good", headers=admin).json()["note"].startswith("lkg")
+    v2 = mk("testers only"); client.post(f"/admin/blueprint/{v2['id']}/publish", json={"rolloutPct": 0, "testers": True}, headers=other)
+    assert client.get("/ui/screens/Saved?platform=glow", headers=riya).json()["layout"]["version"] == 2          # tester sees v2
+    assert client.get("/admin/blueprint/preview?screen=Saved&platform=glow&userId=usr_other", headers=admin).json()["layout"]["version"] == 1
+    v3 = mk("broken for all"); client.post(f"/admin/blueprint/{v3['id']}/publish", json={}, headers=other)
+    assert client.get("/admin/blueprint/preview?screen=Saved&platform=glow&userId=usr_other", headers=admin).json()["layout"]["version"] == 3
+    assert client.post("/admin/blueprint/rollback?screen=Saved&platform=glow&reason=no", headers=admin).status_code == 422
+    rb = client.post("/admin/blueprint/rollback?screen=Saved&platform=glow&reason=crash spike after v3", headers=admin).json()
+    assert sorted(rb["archived"]) == [2, 3] and rb["lastKnownGood"] == 1 and rb["liveForEveryoneNow"] == 1
+    assert client.get("/ui/screens/Saved?platform=glow", headers=riya).json()["layout"]["version"] == 1
+    assert client.post("/admin/blueprint/rollback?screen=Saved&platform=glow&reason=x", headers=riya).status_code in (401, 403, 422)
+    # promotion: export here, import elsewhere = a new draft, validated again, needs a second person
+    ex = client.get("/admin/blueprint/export?screen=Saved&platform=glow", headers=admin).json()
+    assert ex["format"] == "vibeloop.blueprint/1" and ex["sourceVersion"] == 1
+    im = client.post("/admin/blueprint/import", json={**ex, "screen": "SavedCopy"}, headers=admin).json()
+    assert im["status"] == "draft" and im["spec"] == ex["spec"] and "imported" in im["note"]
+    assert client.post(f"/admin/blueprint/{im['id']}/publish", json={}, headers=admin).status_code == 403
+    bad = {**ex, "spec": {"sections": [{"id": "a", "component": "webview", "props": {}}]}}
+    assert client.post("/admin/blueprint/import", json=bad, headers=admin).status_code == 400
+    assert client.post("/admin/blueprint/import", json={**ex, "platform": "hush", "spec": {"sections": [{"id": "a", "component": "adCard", "props": {"slot": "feed"}}]}}, headers=admin).status_code == 400
