@@ -155,6 +155,9 @@ export function SettingsHub({ navigation }: any) {
       <Card style={{ marginTop: 12 }}>
         <Row icon="eye" tint={C.violet} title="Privacy dashboard" sub="What we hold about you, devices, who saw your Blinks" onPress={() => navigation.navigate('PrivacyDashboard')} />
         <Row icon="clock" tint="#14B88D" title="Wellbeing" sub="Daily limit, break reminders, bedtime, quiet mode" onPress={() => navigation.navigate('Wellbeing')} />
+        <Row icon="bell" tint={C.violet} title="Focus modes" sub="Work, study, sleep — hold back notifications" onPress={() => navigation.navigate('FocusModes')} />
+        <Row icon="check" tint="#14B88D" title="Tasks" sub="To-dos, shared lists, reminders" onPress={() => navigation.navigate('Tasks')} />
+        <Row icon="text" tint={C.tangerine} title="Notes" sub="Quick notes, saved links, private notes" onPress={() => navigation.navigate('Notes')} />
         <Row icon="chart" tint={C.pink} title="Creator insights" sub="Views, engagement, followers, earnings" onPress={() => navigation.navigate('CreatorInsights')} />
         <Row icon="archive" tint={C.tangerine} title="Blink archive & highlights" sub="Expired Blinks, profile highlights, stickers" onPress={() => navigation.navigate('BlinkArchive')} />
         <Row icon="flag" tint={C.danger} title="Copyright" sub="File a notice or answer one about your post" onPress={() => navigation.navigate('Copyright')} />
