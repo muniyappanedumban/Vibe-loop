@@ -1,7 +1,7 @@
 // Small Gen-Z features: Comments (paged, like, delete), Love Trail, Save Stack collections, Mood Drop, Share sheet.
 import { postLink } from '../lib/links';
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, Share, FlatList, Image } from 'react-native';
+import { View, Text, Pressable, Share, FlatList, Image, Platform } from 'react-native';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import { ReactionSheet } from '../components/ReactionSheet';
@@ -13,7 +13,7 @@ import { VibeMoji } from '../components/VibeMoji';
 import { Media } from '../components/Lens';
 import { mediaUri } from './Studio';
 import { SuggestBar, stickerToken, parseSticker } from '../components/SuggestBar';
-import { call, online } from '../lib/api';
+import { call, online, useSession } from '../lib/api';
 import { creator, useSocial } from '../store/useSocial';
 import { ago } from '../lib/util';
 import { VIBEMOJI } from '../lib/vibemoji';
@@ -152,4 +152,29 @@ export async function shareOutside(post: { id: string; text: string }) {
   const url = postLink(post.id);
   await Share.share({ message: `${post.text.slice(0, 80)} — ${url}` }).catch(() => {});
   if (online()) call('POST', `/posts/${post.id}/share`, { to: 'external' }).catch(() => {});
+}
+
+/** DEV-T15 share-out of the media itself (vlq #333). Uses the media-rights download (#325): the creator must allow downloads,
+ *  the watermark caption names the creator, and UHD/clean need an unlock (402 → message, never a silent paid step).
+ *  iOS shares the file; Android's built-in sheet only takes text, so it shares the link plus the credit line. */
+export async function shareMedia(post: { id: string; text: string }, opts: { item?: number; uhd?: boolean } = {}): Promise<string> {
+  if (!online()) return 'Go online to share media';
+  let r: any;
+  try { r = await call('GET', `/posts/${post.id}/download?item=${opts.item ?? 0}&quality=${opts.uhd ? 'uhd' : 'standard'}`); }
+  catch (e: any) {
+    if (e.status === 402) return opts.uhd ? 'High resolution needs an unlock first' : 'This needs an unlock first';
+    if (e.status === 403 || e.status === 404) { await shareOutside(post); return 'The creator keeps media in the app, so the link was shared instead'; }
+    return e.message;
+  }
+  const credit = r.watermark ? `\n${r.watermark}` : '';
+  const { apiUrl } = useSession.getState();
+  if (Platform.OS === 'ios') {
+    try {
+      const { File, Directory, Paths } = require('expo-file-system');
+      const f = await File.downloadFileAsync(apiUrl + r.url, new Directory(Paths.cache), { idempotent: true });
+      await Share.share({ url: f.uri, message: `${post.text.slice(0, 80)}${credit}` });
+    } catch { await Share.share({ message: `${post.text.slice(0, 80)} — ${postLink(post.id)}${credit}` }).catch(() => {}); }
+  } else await Share.share({ message: `${post.text.slice(0, 80)} — ${postLink(post.id)}${credit}` }).catch(() => {});
+  call('POST', `/posts/${post.id}/share`, { to: 'external' }).catch(() => {});
+  return 'Shared';
 }
