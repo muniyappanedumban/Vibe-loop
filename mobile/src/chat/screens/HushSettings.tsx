@@ -341,8 +341,32 @@ export function HushStorage({ navigation }: any) {
         {fOutbox ? <CRow icon="clock" title="Outbox" sub="Messages & files waiting to send" onPress={() => navigation.navigate('Outbox')} /> : null}
         <CRow icon="chats" title="Chat settings" sub="Auto-download, cache, export" onPress={() => navigation.navigate('HushChats')} />
       </CCard>
+      <StorageBreakdown navigation={navigation} />
     </CScreen>
   );
+}
+
+/** Curated #078: where your sent files are, biggest first. Remove from inside the chat (delete for me / unsend). */
+function StorageBreakdown({ navigation }: any) {
+  const [d, setD] = useState<{ byChat: { convId: string; title: string; files: number; bytes: number }[]; largest: { messageId: string; convId: string; name: string; bytes: number; at: number }[] } | null>(null);
+  const [err, setErr] = useState<string | null>(null); const convs = useChat(x => x.convs);
+  const load = () => call<any>('GET', '/me/storage').then(r => { setD(r); setErr(null); }).catch(e => setErr(e.message));
+  useEffect(() => { if (online()) load(); }, []);
+  const name = (id: string, t: string) => convs.find(c => c.id === id)?.title ?? t;
+  if (err) return <CCard style={{ marginTop: 12 }}><Text style={ct.small}>{err}</Text><CBtn small kind="ghost" title="Try again" onPress={load} /></CCard>;
+  if (!d) return null;
+  return (<>
+    <CCard style={{ marginTop: 12 }}>
+      <Text style={ct.h3} accessibilityRole="header">Files you sent, by chat</Text>
+      {d.byChat.length ? d.byChat.slice(0, 10).map(r => <CRow key={r.convId} icon="folder" title={name(r.convId, r.title)} sub={`${r.files} file${r.files === 1 ? '' : 's'} · ${mb(r.bytes)}`} onPress={() => navigation.navigate('ChatMedia', { id: r.convId, title: name(r.convId, r.title) })} />)
+        : <Text style={ct.small}>You haven't sent any files yet.</Text>}
+    </CCard>
+    {d.largest.length ? <CCard style={{ marginTop: 12 }}>
+      <Text style={ct.h3} accessibilityRole="header">Biggest files</Text>
+      {d.largest.slice(0, 10).map(f => <CRow key={f.messageId} icon="clip" title={f.name} sub={`${mb(f.bytes)} · ${name(f.convId, 'Chat')}`} onPress={() => navigation.navigate('ChatRoom', { id: f.convId })} />)}
+      <Text style={[ct.small, { marginTop: 6 }]}>Open the chat and long-press a file to delete it for you, or unsend it within the time limit.</Text>
+    </CCard> : null}
+  </>);
 }
 
 // ---------------- about ----------------

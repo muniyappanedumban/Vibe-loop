@@ -128,3 +128,20 @@ def push_test(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     n = db.scalar(select(func.count()).select_from(M.PushToken).where(M.PushToken.user_id == u.id)) or 0
     if n: push.queue(u.id, "test", "Hush test ping", "Push works on this device ✨", force=True)
     return {"devices": int(n), "sent": bool(n)}
+
+
+@router.get("/me/storage")
+def storage_breakdown(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Curated #078: which chats hold the files you sent, and your biggest ones (newest 2000 file messages scanned).
+    Removing is done in the chat (delete for me / unsend within its window) — this screen only shows where space goes."""
+    from .routes_chat import my_convs
+    convs = {c.id: c for c in my_convs(db, u)}
+    rows = db.scalars(select(M.ChatMsg).where(M.ChatMsg.sender == u.id, M.ChatMsg.deleted == False, M.ChatMsg.attachment.is_not(None),  # noqa: E712
+                                              M.ChatMsg.conv_id.in_(list(convs) or [""])).order_by(M.ChatMsg.at.desc()).limit(2000)).all()
+    per: dict[str, dict] = {}; files = []
+    for m in rows:
+        a = m.attachment or {}; size = int(a.get("size") or 0)
+        x = per.setdefault(m.conv_id, {"convId": m.conv_id, "title": convs[m.conv_id].title or "Chat", "files": 0, "bytes": 0}); x["files"] += 1; x["bytes"] += size
+        files.append({"messageId": m.id, "convId": m.conv_id, "name": a.get("name") or a.get("kind") or "file", "kind": a.get("kind"), "bytes": size, "at": m.at})
+    return {"total": storage_of(db, u), "byChat": sorted(per.values(), key=lambda r: -r["bytes"])[:50],
+            "largest": sorted(files, key=lambda f: -f["bytes"])[:20]}
