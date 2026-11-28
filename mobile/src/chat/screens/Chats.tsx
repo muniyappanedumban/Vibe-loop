@@ -189,9 +189,9 @@ export function ChatRoom({ navigation, route }: any) {
     else await sendText(txt.trim(), { replyTo: reply?.id, sendAt: mode === 'later' ? Date.now() + 3600_000 : undefined });
     setTxt(''); setReply(null); if (mode !== 'text') { show(mode === 'later' ? 'Scheduled for 1 hour from now' : 'Sent as view-once'); setMode('text'); }
   });
-  const sendMedia = (source: 'gallery' | 'camera', allow: 'all' | 'images' | 'videos' = 'all') => { setAttach(false); run(async () => {
+  const sendMedia = (source: 'gallery' | 'camera', allow: 'all' | 'images' | 'videos' = 'all', cropFirst = false) => { setAttach(false); run(async () => {
     // V7 media: pick up to 10 photos/videos at once; each is its own message (caption on the first), uploads queue in order
-    const list = await pickMany(source, { allow, max: source === 'gallery' ? 10 : 1 }); if (!list.length) return;
+    const list = await pickMany(source, cropFirst ? { allow: 'images', max: 1, aspect: [4, 3] } : { allow, max: source === 'gallery' ? 10 : 1 }); if (!list.length) return;  // curated #075: crop/rotate in the system editor first
     for (let i = 0; i < list.length; i++) { const f = list[i]; await chat.send(id, { text: i === 0 ? txt.trim() : '', kind: 'file', replyTo: i === 0 ? reply?.id : undefined, ...(expSec ? { expireAfterSec: expSec } : {}) }, { uri: f.uri, name: f.name, mime: f.mime, size: f.size }); }
     const one = list.length === 1 ? (list[0].kind === 'video' ? 'Video' : 'Photo') : `${list.length} items`;
     setTxt(''); setReply(null); show(netOn ? `${one} uploading — keep chatting` : 'Saved offline — sends when you reconnect');
@@ -314,6 +314,7 @@ export function ChatRoom({ navigation, route }: any) {
             <CChip icon="poll" label="Decision Tap" onPress={() => { setAttach(false); if (!txt.trim()) return show('Type the question first', true); run(() => chat.send(id, { text: txt.trim(), kind: 'poll', poll: { q: txt.trim(), options: ['Yes', 'No'] } })).then(() => setTxt('')); }} />
             {[['Tonight 9pm', () => { const d = new Date(); d.setHours(21, 0, 0, 0); return d.getTime() > Date.now() ? d.getTime() : d.getTime() + 86400_000; }], ['Tomorrow 9am', () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d.getTime(); }], ['In a week', () => Date.now() + 7 * 86400_000]].map(([l, f]: any) => <CChip key={l} icon="clock" label={`Future Drop · ${l}`} onPress={() => { setAttach(false); if (!txt.trim()) return show('Type the message first', true); run(() => sendText(txt.trim(), { sendAt: f() })).then(() => { setTxt(''); show(`Scheduled · ${l}`); }); }} />)}
             {mediaOn ? <CChip icon="camera" label="Gallery · up to 10" onPress={() => sendMedia('gallery')} /> : null}
+            {mediaOn && Platform.OS !== 'web' ? <CChip icon="edit" label="Photo · crop first" onPress={() => sendMedia('gallery', 'images', true)} /> : null}
             {mediaOn && Platform.OS !== 'web' ? <CChip icon="camera" label="Camera · photo" onPress={() => sendMedia('camera', 'images')} /> : null}
             {mediaOn && Platform.OS !== 'web' ? <CChip icon="video" label="Camera · video (60 s)" onPress={() => sendMedia('camera', 'videos')} /> : null}
             <CChip icon="clip" label={`File (up to ${fileMB >= 1024 ? '1 GB' : fileMB + ' MB'})`} onPress={async () => { setAttach(false); const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false }); const a = !r.canceled ? r.assets[0] : null; if (!a) return; if ((a.size ?? 0) > fileMB * 1048576) return show(`Files can be up to ${fileMB} MB`, true); await chat.send(id, { text: a.name, kind: 'file' }, { uri: a.uri, name: a.name, mime: a.mimeType ?? 'application/octet-stream', size: a.size ?? 0 }); show(netOn ? 'Uploading — you can keep chatting' : 'Saved offline — sends when you reconnect'); }} />
