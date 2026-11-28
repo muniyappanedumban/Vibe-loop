@@ -167,13 +167,14 @@ export function LiveCamera({ navigation, route }: any) {
   const [perm, ask] = Cam ? Cam.useCameraPermissions() : [null, async () => null];
   const [facing, setFacing] = useState<'front' | 'back'>('front'); const [lens, setLens] = useState<string>(LENSES[0].key); const [shot, setShot] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const ref = useRef<any>(null);
+  const mc = useMomentsConfig(); const [showSec, setShowSec] = useState<number | null>(null); const [replay, setReplay] = useState<'once' | 'one' | 'many'>('once');
   if (!Cam) return <CScreen><CHeader title="Live Lens" /><CNotReady what="Camera works in the mobile app" why="Open VibeLoop on Android or iOS to use the live camera with lenses and send Zaps." /></CScreen>;
   if (!perm?.granted) return <CScreen><CHeader title="Live Lens" /><CCard style={{ alignItems: 'center', gap: 12, paddingVertical: 30 }}><ChatIcon name="camera" size={48} color={CC.teal} /><Text style={ct.h3}>Allow the camera</Text><CBtn title="Allow camera" onPress={ask} /></CCard></CScreen>;
   const snap = async () => { try { const p = await ref.current?.takePictureAsync({ quality: 0.8 }); if (p?.uri) setShot(p.uri); } catch (e: any) { show(e?.message ?? 'Could not take photo', true); } };
   const send = async () => {
     if (!shot) return; setBusy(true);
     try {
-      if (convId) { await chat.send(convId, { text: 'Zap', kind: feature('snaps') ? 'snap' : 'file' }, { uri: shot, name: `snap-${Date.now()}.jpg`, mime: 'image/jpeg', size: 1 }); show('Zap sent — opens once'); setTimeout(() => navigation.goBack(), 600); }
+      if (convId) { await chat.send(convId, { text: mc.labelHush, kind: feature('snaps') ? 'snap' : 'file', ...(feature('snaps') ? { showSec: showSec ?? mc.defaultShowSec, replay } : {}) } as any, { uri: shot, name: `snap-${Date.now()}.jpg`, mime: 'image/jpeg', size: 1 }); show(`${mc.labelHush.replace(/s$/, '')} sent`); setTimeout(() => navigation.goBack(), 600); }
       else navigation.navigate('NewPost', { mode: 'post', uri: shot, lens });
     } catch (e: any) { show(e?.message ?? 'Failed', true); } finally { setBusy(false); }
   };
@@ -190,8 +191,12 @@ export function LiveCamera({ navigation, route }: any) {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, marginBottom: 18 }}>
           {LENSES.map(l => <Pressable key={l.key} onPress={() => setLens(l.key)} style={[lc.lens, lens === l.key && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{(l as any).name ?? l.key}</Text></Pressable>)}
         </ScrollView>
+        {shot && convId ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: 16, marginBottom: 12 }}>
+          {[1, 3, 5, 10, 15, 30, 60].filter(n => n <= mc.maxShowSec).map(n => <Pressable key={n} onPress={() => setShowSec(n)} style={[lc.lens, (showSec ?? mc.defaultShowSec) === n && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]} accessibilityLabel={`Show for ${n} seconds`}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{n < 60 ? `${n}s` : '1 min'}</Text></Pressable>)}
+          {(['once', 'one', 'many'] as const).filter(k => mc.replays.includes(k)).map(k => <Pressable key={k} onPress={() => setReplay(k)} style={[lc.lens, replay === k && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{k === 'once' ? 'View once' : k === 'one' ? '1 replay' : `${mc.manyMax - 1} replays`}</Text></Pressable>)}
+        </ScrollView> : null}
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 30 }}>
-          {shot ? <><CBtn title="Retake" kind="ghost" onPress={() => setShot(null)} /><CBtn title={busy ? 'Sending…' : convId ? 'Send Zap' : 'Use for a Drop'} onPress={send} /></>
+          {shot ? <><CBtn title="Retake" kind="ghost" onPress={() => setShot(null)} /><CBtn title={busy ? 'Sending…' : convId ? `Send ${mc.labelHush.replace(/s$/, '')}` : 'Use for a Drop'} onPress={send} /></>
             : <Pressable onPress={snap} accessibilityLabel="Take photo" style={lc.shutter} />}
         </View>
         <Text style={{ color: 'rgba(255,255,255,.7)', textAlign: 'center', fontSize: 11, marginTop: 10 }}>Lenses are colour & frame overlays. Face-tracking AR masks are planned (needs an on-device face model).</Text>
@@ -204,13 +209,15 @@ const lc = StyleSheet.create({ round: { width: 44, height: 44, borderRadius: 22,
 
 /** Opens a snap once: the signed URL lives 60 s, then the server stops serving it. */
 export function SnapView({ navigation, route }: any) {
-  const { url, kind, msgId } = route?.params ?? {}; const base = useSession(s => s.apiUrl); const [left, setLeft] = useState(10);
+  // Moments (#335): show for the sender's chosen time (1–60 s); say how many replays are left
+  const { url, kind, msgId, showSec, replaysLeft } = route?.params ?? {}; const base = useSession(s => s.apiUrl); const [left, setLeft] = useState<number>(Math.max(1, Math.min(60, Number(showSec) || 10)));
   useEffect(() => { const t = setInterval(() => setLeft(x => { if (x <= 1) { clearInterval(t); navigation.goBack(); } return x - 1; }), 1000); return () => clearInterval(t); }, []);
   const full = url?.startsWith('/') ? base + url : url;
   return (
     <Pressable style={{ flex: 1, backgroundColor: '#000' }} onPress={() => navigation.goBack()} onLongPress={() => msgId && call('POST', `/messages/${msgId}/screenshot`).catch(() => {})}>
       {full && kind !== 'video' ? <Image source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : <Text style={{ color: '#fff', margin: 60 }}>{lexText(full ? 'Video Snap' : 'This Snap is no longer available')}</Text>}
-      <Text style={{ position: 'absolute', top: 56, right: 20, color: '#fff', fontWeight: '700', fontSize: 18 }}>{left}</Text>
+      <Text style={{ position: 'absolute', top: 56, right: 20, color: '#fff', fontWeight: '700', fontSize: 18 }} accessibilityLabel={`${left} seconds left`}>{left}</Text>
+      {typeof replaysLeft === 'number' ? <Text style={{ position: 'absolute', bottom: 40, alignSelf: 'center', color: 'rgba(255,255,255,.8)', fontSize: 13 }}>{replaysLeft ? `${replaysLeft} replay${replaysLeft === 1 ? '' : 's'} left` : 'No replays left'}</Text> : null}
     </Pressable>
   );
 }
@@ -267,3 +274,12 @@ export function startParity(nav: { navigate: (r: string, p?: any) => void; isRea
 export const needs = (flag: string, Comp: React.ComponentType<any>) => function Flagged(p: any) {
   return useFeature(flag) ? <Comp {...p} /> : <CScreen><CHeader title="Switched off" /><CNotReady what="This feature is switched off" why={`VibeLoop turned off “${flag}” for your region in Admin → Feature Dials.`} /></CScreen>;
 };
+
+/** Admin-set names and limits for Moments (GET /moments/config); safe defaults offline or on older servers. */
+const MC_DEFAULT = { labelHush: 'Moments', labelGlow: 'Sparks', maxShowSec: 60, defaultShowSec: 10, replays: ['once', 'one', 'many'], manyMax: 3 };
+let mcCache: typeof MC_DEFAULT | null = null;
+export function useMomentsConfig() {
+  const [c, setC] = useState(mcCache ?? MC_DEFAULT);
+  useEffect(() => { if (!mcCache && online()) call<typeof MC_DEFAULT>('GET', '/moments/config').then(r => { mcCache = { ...MC_DEFAULT, ...r }; setC(mcCache); }).catch(() => {}); }, []);
+  return c;
+}

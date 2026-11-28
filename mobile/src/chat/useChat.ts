@@ -81,7 +81,7 @@ export const chat = {
   /** End-to-end encrypted 1:1 text (NaCl box). Falls back to a clear error — never silently sends plaintext. */
   /** replyTo / sendAt stay outside the ciphertext (routing metadata). Returns keyChanged so the UI can warn. */
   async sendEncrypted(convId: string, peerId: string, text: string, meta: { replyTo?: string; sendAt?: number } = {}) { const { enc, keyChanged } = await encryptFor(peerId, text); await wrap(call('POST', `/conv/${convId}/messages`, { id: 'm_' + Math.random().toString(36).slice(2, 12), kind: 'text', enc, ...meta })); await Promise.all([chat.openConv(convId), chat.refreshConvs()]); return { keyChanged }; },
-  async openSnap(convId: string, id: string) { const r = await wrap(call<any>('POST', `/messages/${id}/open`)); await chat.openConv(convId); return r as { message: Msg; mediaUrl: string }; },
+  async openSnap(convId: string, id: string) { const r = await wrap(call<any>('POST', `/messages/${id}/open`)); await chat.openConv(convId); return r as { message: Msg; mediaUrl: string; showSec?: number; replaysLeft?: number }; },
   /** Send now if possible; otherwise queue in the outbox (shows as pending, sends automatically later). */
   async send(convId: string, body: { text: string; kind?: string; replyTo?: string; poll?: { q: string; options: string[] }; viewOnce?: boolean; sendAt?: number; durationSec?: number; enc?: any }, file?: UploadFile) {
     const id = 'm_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
@@ -118,7 +118,7 @@ export const chat = {
   async loadFriends() { const fr = await call<any>('GET', '/friends'); set({ friends: fr.friends, incoming: fr.incoming, outgoing: fr.outgoing }); },
   async ping(to: string, moji: number, kind: 'wave' | 'heart' | 'ping') { await wrap(call('POST', '/pings', { to, moji, kind })); },
   /** Photo/video Moods upload through the outbox (resumable, survives offline) and then POST /status with attachment {url}. */
-  async postStatus(body: { kind: 'text' | 'mood' | 'photo' | 'video'; text?: string; moji?: number; bg?: string; audience: string; audienceIds?: string[]; hideFrom?: string[] }, file?: UploadFile) {
+  async postStatus(body: { kind: 'text' | 'mood' | 'photo' | 'video'; text?: string; moji?: number; bg?: string; audience: string; audienceIds?: string[]; hideFrom?: string[]; hours?: number }, file?: UploadFile) {
     if (file) { const id = 'st_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); enqueue({ id, kind: 'post', path: '/status', body: { ...body, id }, file, fileField: 'attachment', label: `Mood · ${body.kind === 'video' ? 'Video' : 'Photo'}` }); return; }
     await wrap(call('POST', '/status', body)); set({ statuses: normS(await call('GET', '/status')) });
   },

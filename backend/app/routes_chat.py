@@ -63,6 +63,9 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None) -
         poll = {"q": m.poll["q"], "options": [{"text": o["text"], "votes": o["votes"]} for o in m.poll["options"]], "myVote": voters.get(me.id)}
     mine = m.sender == me.id
     limit, until = peek_rules(m)
+    if m.kind == "snap":
+        from .moments import open_limit
+        limit = open_limit(db, m.ref if isinstance(m.ref, dict) else None)
     seen = (m.opened_by or []).count(me.id)
     opened = (len(m.opened_by or []) > 0) if mine else (seen >= limit or bool(until and M.now_ms() > until))
     text = "" if m.deleted or (m.kind == "viewonce" and not mine) else m.text
@@ -274,6 +277,7 @@ class MsgIn(BaseModel):
     replyTo: str | None = Field(default=None, max_length=40); poll: PollIn | None = None; viewOnce: bool = False; sendAt: int | None = None
     # HGV2-17 Peekvault: a view-once text can allow 1 or 3 opens per person and/or close after a time window
     viewLimit: Literal[1, 3] = 1; viewForSec: int | None = Field(default=None, ge=60, le=7 * 86400)
+    showSec: int | None = Field(default=None, ge=1, le=60); replay: Literal["once", "one", "many"] | None = None   # Moments (#335)
 @router.post("/conv/{cid}/messages")
 def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u)
@@ -319,6 +323,8 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
         if kind == "snap":
             att = make_snap(db, mf, b.attachment.url)
             extra_kw["expires_at"] = now + DAY
+            from .moments import moment_ref
+            extra_kw["ref"] = moment_ref(db, b.showSec, b.replay)
         else: grant_media(db, mf.id, c.id)
     elif kind == "contact":
         t = db.get(M.User, b.contactId or "")
@@ -424,7 +430,10 @@ def open_once(mid: str, u: M.User = Depends(current_user), db: Session = Depends
     if m.sender == u.id: raise HTTPException(400, "You sent this one")
     # HGV2-D3: lock the row so two concurrent opens can't both see "not opened yet" and both get the content.
     db.refresh(m, with_for_update=True)
-    limit, until = peek_rules(m) if m.kind == "viewonce" else (1, None)
+    if m.kind == "snap":
+        from .moments import open_limit
+        limit, until = open_limit(db, m.ref if isinstance(m.ref, dict) else None), None
+    else: limit, until = peek_rules(m)
     if until and M.now_ms() > until: raise HTTPException(410, "This message has closed")
     if m.deleted or (m.opened_by or []).count(u.id) >= limit: raise HTTPException(409, "Already opened")
     m.opened_by = [*(m.opened_by or []), u.id]; db.commit()
@@ -433,7 +442,9 @@ def open_once(mid: str, u: M.User = Depends(current_user), db: Session = Depends
     if m.kind == "snap":
         from .routes_media import snap_link
         out["mediaUrl"] = snap_link((m.attachment or {}).get("url", ""))
-        return {"message": out, "mediaUrl": out["mediaUrl"]}
+        r = m.ref if isinstance(m.ref, dict) else {}
+        left = limit - (m.opened_by or []).count(u.id)
+        return {"message": out, "mediaUrl": out["mediaUrl"], "showSec": r.get("showSec", 10), "replaysLeft": max(0, left)}
     return out
 
 @router.post("/messages/{mid}/screenshot")
@@ -504,7 +515,7 @@ def status_visible(db: Session, s: M.Status, me: M.User) -> bool:
 
 def status_json(db: Session, s: M.Status, me: M.User) -> dict:
     return {"id": s.id, "by": me_id(s.user_id, me), "user": user_json(db.get(M.User, s.user_id)), "kind": s.kind, "text": s.text, "moji": s.moji,
-            "bg": s.bg, "audience": s.audience, "at": s.at, **({"audienceIds": s.audience_ids or [], "hideFrom": s.hide_ids or []} if s.user_id == me.id else {}), "expiresAt": s.at + mood_ttl(db, me), "media": status_media(db, s, me)}
+            "bg": s.bg, "audience": s.audience, "at": s.at, **({"audienceIds": s.audience_ids or [], "hideFrom": s.hide_ids or []} if s.user_id == me.id else {}), "expiresAt": s.at + __import__("app.moments", fromlist=["mood_life_ms"]).mood_life_ms(db, s.id, mood_ttl(db, me)), "media": status_media(db, s, me)}
 
 def status_media(db: Session, s: M.Status, me: M.User) -> dict | None:
     """Mood media is private: only viewers the audience allows get an expiring signed URL (same scheme as chat attachments)."""
@@ -525,6 +536,7 @@ class StatusIn(BaseModel):
     kind: Literal["text", "mood", "photo", "video"]; attachment: StatusMediaIn | None = None; text: str | None = Field(default=None, max_length=300); moji: int | None = Field(default=None, ge=0, le=10000)
     bg: str | None = Field(default=None, max_length=20); audience: Literal["friends", "close", "public", "selected"] = "friends"
     audienceIds: list[str] = Field(default_factory=list, max_length=256); hideFrom: list[str] = Field(default_factory=list, max_length=256)  # Mood Circle
+    hours: int | None = Field(default=None, ge=1, le=72)   # Moments spec: end sooner than the admin maximum (#335)
 @router.post("/status")
 def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Session = Depends(get_db)):
     if b.id and (ex := db.get(M.Status, b.id)):
@@ -556,7 +568,9 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
             if not set(aud_ids) <= friends: raise HTTPException(400, "You can only pick people in your Squad")
         hide_ids = list(dict.fromkeys(i for i in b.hideFrom if i != u.id)) or None
     s = M.Status(id=b.id or M.nid("st"), user_id=u.id, kind=b.kind, text=(b.text or "").strip(), moji=b.moji, bg=b.bg, audience=b.audience, media=media,
-                 audience_ids=aud_ids, hide_ids=hide_ids); db.add(s); db.commit()
+                 audience_ids=aud_ids, hide_ids=hide_ids); db.add(s)
+    from .moments import set_mood_hours
+    set_mood_hours(db, s.id, b.hours, mood_ttl(db, u)); db.commit()
     return status_json(db, s, u)
 
 @router.get("/status")
@@ -569,7 +583,10 @@ def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user)
     muted = set(db.scalars(select(M.MoodMute.muted_id).where(M.MoodMute.user_id == u.id)))
     from .content_prefs import active, muted_author
     prefs = active(db, u, "hush"); hidden = prefs["hide"].get("status", set()) | prefs["ni"].get("status", set())  # FSI-3
+    from .moments import mood_life_ms
+    ttl_all = mood_ttl(db, u); now_ = M.now_ms()
     def ok(s: M.Status) -> bool:
+        if now_ - s.at > mood_life_ms(db, s.id, ttl_all): return False   # a Mood set to end sooner is gone for everyone
         if s.user_id == u.id: return True
         if s.id in hidden or muted_author(prefs, s.user_id, "status"): return False
         if s.user_id in blocked or s.user_id in muted or u.id in (s.hide_ids or []): return False
@@ -585,7 +602,8 @@ class ReplyIn(BaseModel): text: str = Field(min_length=1, max_length=1000)
 @router.post("/status/{sid}/reply")
 def reply_status(sid: str, b: ReplyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = db.get(M.Status, sid)
-    if not s or s.at <= M.now_ms() - mood_ttl(db, u) or not status_visible(db, s, u): raise HTTPException(404, "Vibe not found")
+    from .moments import mood_life_ms
+    if not s or s.at <= M.now_ms() - mood_life_ms(db, s.id, mood_ttl(db, u)) or not status_visible(db, s, u): raise HTTPException(404, "Vibe not found")
     if s.user_id == u.id: raise HTTPException(400, "That's your own Vibe")
     c = open_dm(db, u, db.get(M.User, s.user_id)); check_can_send(db, c, u)
     snippet = s.text[:60] if s.text else {"photo": "photo", "video": "video"}.get(s.kind, "mood")

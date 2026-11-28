@@ -36,6 +36,7 @@ import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSe
 import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import { BiPage } from './pages/BiPage';
 import { SoundsPage } from './pages/Sounds';
+import { MomentsSettingsPage } from './pages/MomentsSettings';
 import { EarnBooksPage } from './pages/EarnBooks';
 import { ChannelsPage } from './pages/Channels';
 import { LocationPage } from './pages/Location';
@@ -67,6 +68,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['trends', 'Regional Trends'],
   ['feedsearch', 'Feed & Search'],
   ['sounds', 'Sound Library'],
+  ['moments', 'Moments / Sparks'],
   ['location', 'Maps & Location'],
   ['announcements', 'Megaphone'],
   ['campaigns', 'Campaigns'],
@@ -188,6 +190,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   trends: 'analytics.read',
   feedsearch: 'config.read',
   sounds: 'content.read',
+  moments: 'config.read',
   location: 'privacy.read',
   copyright: 'moderation.read',
   rights: 'rights.read',
@@ -2688,6 +2691,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   settings: SettingsPage,
   slabs: SlabsPage,
   sounds: SoundsPage,
+  moments: MomentsSettingsPage,
   sparkboost: BoostsDesk,
   speakup: SpeakUpPage,
   stash: StashPage,
