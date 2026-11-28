@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useChatLists } from '../chatLists';
 import { useRecentReactions, quickReactions } from '../recentReactions';
 import { useComposerDraft } from '../composerDraft';
 import { FadeInUp } from '../../lib/motion';
@@ -56,7 +57,7 @@ export function SignInNeeded({ navigation }: any) {
 
 const FOLDERS = [['all', 'All'], ['friends', 'Friends'], ['family', 'Family'], ['work', 'Work'], ['groups', 'Groups'], ['requests', 'Requests']] as const;
 export function ChatList({ navigation }: any) {
-  const st = useChat(); const tr = useT(); const [f, setF] = useState<string>('all'); const prefs = useChatPrefs(); const [showArch, setShowArch] = useState(false);
+  const st = useChat(); const tr = useT(); const [f, setF] = useState<string>('all'); const myLists = useChatLists(x => x.lists); const [addingList, setAddingList] = useState<string | null>(null); useEffect(() => { useChatLists.getState().load(); }, []); const prefs = useChatPrefs(); const [showArch, setShowArch] = useState(false);
   const vaultIds = useVaultIds(); const vaultOn = useFeature('hiddenVault'); const [menu, setMenu] = useState<Conv | null>(null); const { toast: vToast, show: vShow } = useCToast();
   // one-time migration: chats archived locally (old useChatPrefs) move to the server-side archive
   useEffect(() => { if (!online() || !prefs.archived.length || !st.convs.length) return; const ids = prefs.archived.filter(id => st.convs.some(c => c.id === id && !c.archived)); useChatPrefs.setState({ archived: [] }); ids.forEach(id => chat.archive(id, true).catch(() => {})); }, [st.convs.length]);
@@ -92,6 +93,11 @@ export function ChatList({ navigation }: any) {
         })()}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: 12 }}>
           {FOLDERS.map(([k, l]) => <CChip key={k} label={tr(`chat.folder.${k}`, l)} icon={k === 'requests' ? 'shield' : 'folder'} active={f === k} count={k === 'requests' ? reqs : undefined} onPress={() => setF(k)} />)}
+          {myLists.map(l => <CChip key={l.id} label={l.name} icon="folder" active={f === l.id} onPress={() => setF(l.id)} />)}
+          {addingList !== null ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 140 }}><CInput placeholder="List name" value={addingList} onChangeText={setAddingList} maxLength={24} autoFocus /></View>
+            <CChip label="Add" onPress={() => { const n = addingList.trim(); if (!n) return setAddingList(null); useChatLists.getState().add(n).then(() => setAddingList(null)).catch(e => vShow(e.message)); }} /></View>
+            : <CChip icon="plus" label="New list" onPress={() => setAddingList('')} />}
+          {myLists.some(l => l.id === f) ? <CChip icon="close" label="Delete this list" onPress={() => { const id = f; setF('all'); useChatLists.getState().remove(id).then(() => chat.refreshConvs()).catch(e => vShow(e.message)); }} /> : null}
         </ScrollView>
         {st.error ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}><Text style={[ct.small, { color: CC.coral, flex: 1 }]}>{st.error}</Text><CBtn small title="Retry" onPress={() => chat.loadAll().catch((e: any) => useChat.setState({ error: e?.message ?? 'Couldn’t load chats' }))} /></View> : null}
         {archived.length || showArch ? <CCard onPress={() => setShowArch(!showArch)} style={{ marginBottom: 8, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}><ChatIcon name="folder" size={18} color={CC.teal} /><Text style={[ct.h3, { flex: 1 }]}>{showArch ? '← Back to chats' : `Archived (${archived.length})`}</Text></CCard> : null}
@@ -413,7 +419,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
       <Text style={[ct.tiny, { marginTop: 8 }]}>FADE CHAT (DISAPPEARING)</Text>
       <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: 8 }}>{[[null, 'Off'], [3600, '1 hour'], [86400, '24 hours'], [604800, '7 days']].map(([v, l]) => <CChip key={String(v)} label={l as string} icon="fade" active={c.fadeSec === v} onPress={() => patch({ fadeSec: v }, 'Fade timer updated')} />)}</View>
       <Text style={ct.tiny}>FOLDER</Text>
-      <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: 8 }}>{[[null, 'None'], ['friends', 'Friends'], ['family', 'Family'], ['work', 'Work']].map(([v, l]) => <CChip key={String(v)} label={l as string} icon="folder" active={c.folder === v} onPress={() => patch({ folder: v })} />)}</View>
+      <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: 8 }}>{[[null, 'None'], ['friends', 'Friends'], ['family', 'Family'], ['work', 'Work'], ...useChatLists.getState().lists.map(x => [x.id, x.name])].map(([v, l]) => <CChip key={String(v)} label={l as string} icon="folder" active={c.folder === v} onPress={() => patch({ folder: v })} />)}</View>
       <Text style={ct.tiny}>CHAT CANVAS (BUBBLE THEME)</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginVertical: 8 }}>{Object.entries(BUBBLE_THEMES).map(([k, g]) => <Pressable key={k} onPress={() => patch({ theme: k })} accessibilityLabel={`Theme ${k}`}><LinearGradient colors={g} style={{ width: 40, height: 40, borderRadius: 12, borderWidth: (c.theme ?? 'aqua') === k ? 3 : 0, borderColor: CC.sun }} /></Pressable>)}</View>
       <Text style={[ct.tiny, { marginTop: 8 }]}>MORE</Text>

@@ -151,8 +151,31 @@ def create_conv(b: ConvIn, u: M.User = Depends(write_limit("conv_create")), db: 
     if fade in (3600, 86400, 604800) and c.fade_sec is None and c.created_by == u.id and (c.at or 0) >= t0: c.fade_sec = fade  # Hush default fade (new convs only)
     db.commit(); return conv_json(db, c, u)
 
+# ---------- curated #023: your own chat lists (beside friends / family / work / groups) ----------
+def my_lists(u: M.User) -> list[dict]: return list((u.settings or {}).get("chatLists") or [])
+
+class ListIn(BaseModel): name: str = Field(min_length=1, max_length=24)
+
+@router.get("/me/chat-lists")
+def get_lists(u: M.User = Depends(current_user)): return {"lists": my_lists(u), "max": 10}
+
+@router.post("/me/chat-lists")
+def add_list(b: ListIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    ls = my_lists(u); name = " ".join(b.name.split())
+    if len(ls) >= 10: raise HTTPException(400, "Up to 10 lists")
+    if any(x["name"].lower() == name.lower() for x in ls) or name.lower() in FOLDERS: raise HTTPException(409, "You already have that list")
+    ls.append({"id": "l_" + M.nid("x")[-8:], "name": name}); st = dict(u.settings or {}); st["chatLists"] = ls; u.settings = st; db.commit()
+    return {"lists": ls, "max": 10}
+
+@router.delete("/me/chat-lists/{lid}")
+def del_list(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    ls = [x for x in my_lists(u) if x["id"] != lid]; st = dict(u.settings or {}); st["chatLists"] = ls; u.settings = st
+    for c in my_convs(db, u):  # chats in that list go back to no list
+        if my_state(c, u.id).get("folder") == lid: set_state(c, u.id, folder=None)
+    db.commit(); return {"lists": ls, "max": 10}
+
 class ConvPatch(BaseModel):
-    folder: Literal["friends", "family", "work", "groups"] | None = None; muted: bool | None = None; pinned: bool | None = None
+    folder: str | None = Field(default=None, max_length=24); muted: bool | None = None; pinned: bool | None = None
     muteForMin: int | None = Field(default=None, ge=1, le=7 * 24 * 60)  # curated #033: mute until now + N minutes (≤ 7 days)
     locked: bool | None = None; theme: str | None = Field(default=None, max_length=30); fadeSec: int | None = None; accept: bool | None = None
 @router.patch("/conv/{cid}")
@@ -164,6 +187,8 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
         if d["fadeSec"] not in FADES: raise HTTPException(400, "fadeSec must be null, 3600, 86400 or 604800")
         c.fade_sec = d.pop("fadeSec")
     if d.pop("accept", None): set_state(c, u.id, request=False)
+    if d.get("folder") is not None and d["folder"] not in FOLDERS and d["folder"] not in {x["id"] for x in my_lists(u)}:
+        raise HTTPException(400, "Pick one of your chat lists")
     if (mins := d.pop("muteForMin", None)) is not None: set_state(c, u.id, muted=False, mutedUntil=M.now_ms() + mins * 60_000)
     elif d.get("muted") is not None: set_state(c, u.id, mutedUntil=None)  # explicit mute / unmute replaces a timed mute
     upd = {k: v for k, v in d.items() if k in ("folder", "theme") or v is not None}
