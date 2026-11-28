@@ -11,6 +11,16 @@
 	header Referrer-Policy strict-origin-when-cross-origin
 	encode zstd gzip   # PERF-1: the web app bundle (~2.4 MB) goes out as ~0.6 MB
 	# User app (web build) for testers: https://ADMIN_HOST/app/ — files from deploy/staging/web-app (publish-web-app.sh)
+	# Glow Adworks advertiser portal (web/, PAY-WEB-1): https://ADMIN_HOST/ads/ — files from deploy/<env>/ads-portal
+	redir /ads /ads/
+	handle_path /ads/* {
+		header X-Robots-Tag "noindex, nofollow"
+		@shell path / /index.html
+		header @shell Cache-Control "no-store"
+		root * /srv/ads
+		try_files {path} /index.html
+		file_server
+	}
 	redir /app /app/
 	handle_path /app/* {
 		# signed-in area: never indexed; the HTML shell is never cached (hashed JS/CSS bundles still are)
