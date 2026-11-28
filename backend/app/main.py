@@ -52,12 +52,13 @@ def start_loops(stop):
     from .routes_recon import recon_loop          # nightly reconciliation, deferral, settlements, campaigns
     from .alert_sink import alert_loop            # ENT-09: alert rules → webhook
     from .routes_retention import retention_loop  # ENT-12: scheduled retention purge (policy.scheduled)
+    from .routes_creator_tools import softlaunch_loop  # PRD-177: soft-launched Drops open to everyone on time
     jobs.start("render", render_loop, stop, leader=False)  # renders claim jobs with SKIP LOCKED: parallel across processes is fine
     from .storage import storage_loop             # MEDIA_BACKEND=s3: copy local media to the bucket, retry erasure deletes
     jobs.start("storage", storage_loop, stop, leader=False)  # per host: one sweeper per media volume (file lock); idle in local mode
     for name, fn in (("purge", purge_loop), ("addons", addons_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
-                     ("retention", retention_loop)):
+                     ("retention", retention_loop), ("softlaunch", softlaunch_loop)):
         jobs.start(name, fn, stop)
 
 @asynccontextmanager
@@ -798,6 +799,7 @@ from . import staff_security; app.include_router(staff_security.router)  # EM-19
 from . import refresh_tokens; app.include_router(refresh_tokens.router)  # EM-20-006 refresh-token rotation + reuse detection
 from . import studio_fx; app.include_router(studio_fx.router)  # Studio FFmpeg effects: audiogram, image-to-motion, freeze, lower third, counter, EDL export (features.videoRender)
 from . import routes_em12; app.include_router(routes_em12.router)  # EM-12 Hush gaps: live @ID check, Vibe reactions
+from . import routes_creator_tools; app.include_router(routes_creator_tools.router)  # Creator PRD tools without AI (features.creatorTools)
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
 from . import routes_brand_enquiry; app.include_router(routes_brand_enquiry.router)  # EM-13-112 brand enquiry forms ("Work with me")
 from . import routes_post_kinds; app.include_router(routes_post_kinds.router)  # EM-13-008/009 question + link posts (features.questionPosts / linkPosts, off by default)

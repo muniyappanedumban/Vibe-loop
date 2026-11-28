@@ -74,3 +74,7 @@ ADDON_ENTRIES.push({ route: 'RegionalHoods', title: 'Hoods near you', sub: 'Comm
 import { ChatBackup } from '../../chat/screens/ChatBackup';
 Object.assign(ADDON_SCREENS, { ChatBackup });
 ADDON_ENTRIES.push({ route: 'ChatBackup', title: 'Back up chats', sub: 'A passphrase-locked file you keep', icon: 'lock', module: 'hush', flag: 'hush.chatBackup' });
+// Creator PRD tools without AI (vlq #225–#230)
+import { CreatorTools, RemovalRequests, ResearchNotes } from '../CreatorTools';
+Object.assign(ADDON_SCREENS, { CreatorTools, RemovalRequests, ResearchNotes });
+ADDON_ENTRIES.push({ route: 'CreatorTools', title: 'Creator tools', sub: 'Caption habits, best times, idea check, templates', icon: 'wand', module: 'glow', flag: 'glow.creatorTools' });

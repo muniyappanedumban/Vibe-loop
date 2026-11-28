@@ -53,11 +53,11 @@ export function LoopsScreen({ navigation }: any) {
   );
 }
 
-const TEMPLATES = ['Comedy short', 'Educational', 'Series episode', 'Lifestyle', 'Podcast clip', 'Festival special'];
+const TEMPLATES = ['Comedy short', 'Educational', 'Series episode', 'Lifestyle', 'Podcast clip', 'Festival special', 'Cinema', 'Shorts'];
 export function NewLoop({ navigation, route }: any) {
   const create = useStore(s => s.createLoop);
   const [title, setTitle] = useState('');
-  const [tpl, setTpl] = useState(TEMPLATES[0]);
+  const [tpl, setTpl] = useState(() => (TEMPLATES.includes(route?.params?.template) ? route.params.template : TEMPLATES[0]));  // PRD-084: Create → Style presets
   const [size, setSize] = useState(20);
   const [min, setMin] = useState(70);
   const [hook, setHook] = useState('');
