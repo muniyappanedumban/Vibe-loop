@@ -496,3 +496,113 @@ def next_experiments(u: M.User = Depends(current_user), db: Session = Depends(ge
     if pf["proven"]: s.append(f"Your {pf['proven'][0]} Drops do best; plan the next one in that format.")
     if not s: s.append("Post a few more Drops — suggestions need some history.")
     return {"items": s[:3], "method": "plain rules on your own Drops"}
+
+
+# ================= batch 3 =================
+# PRD-046 human review   POST /posts/{pid}/review-request {reviewer handle, note} · GET /me/reviews (to me / by me)
+#                        POST /reviews/{rid} {status: approved|changes, note}   reviewer only; the author is told
+# PRD-072 outline        GET/PUT /me/outlines/{oid} {title, sections:[{heading, notes, researchIds[]}]} · GET /me/outlines
+#                        research ids must be your own cited research (PRD-118), so claims keep their source
+# PRD-133 languages      GET /me/audience-languages   writing system of comments on your Drops, overall and per top fan
+# PRD-174 learnings      PUT /posts/{pid}/learned-from {loopId|null} · GET /posts/{pid}/learnings (author: the Loop's notes,
+#                        fail reason and reaction summary that led to this public Drop)
+
+
+def _rv(db): return _kv(db, "reviews", {"items": []})["items"]
+
+
+@router.post("/posts/{pid}/review-request")
+def review_request(pid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); _own_post(db, u, pid); h = str(b.get("reviewer", "")).strip()
+    h = h if h.startswith("@") else "@" + h
+    rv = db.scalar(select(M.User).where(M.User.handle == h))
+    if not rv or rv.id == u.id: raise HTTPException(404, "Reviewer not found")
+    from .v2common import blocked_between
+    if blocked_between(db, u.id, rv.id): raise HTTPException(404, "Reviewer not found")
+    items = _rv(db)
+    if any(x["postId"] == pid and x["reviewer"] == rv.id and x["status"] == "open" for x in items): raise HTTPException(409, "Already waiting for this reviewer")
+    it = {"id": M.nid("rv"), "postId": pid, "author": u.id, "reviewer": rv.id, "note": str(b.get("note", "")).strip()[:500], "status": "open", "reply": "", "at": M.now_ms()}
+    _put(db, "reviews", {"items": [*items, it][-2000:]})
+    db.add(M.Notice(user_id=rv.id, kind="system", title=f"{u.name or u.handle} asked you to review a Drop", body=it["note"][:120], route="CreatorTools"))
+    db.commit(); return it
+
+
+@router.get("/me/reviews")
+def my_reviews(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); items = _rv(db)
+    return {"toMe": [x for x in items if x["reviewer"] == u.id][-100:], "byMe": [x for x in items if x["author"] == u.id][-100:]}
+
+
+@router.post("/reviews/{rid}")
+def answer_review(rid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); st = b.get("status")
+    if st not in ("approved", "changes"): raise HTTPException(400, "status approved|changes")
+    items = [dict(x) for x in _rv(db)]; x = next((x for x in items if x["id"] == rid), None)
+    if not x or x["reviewer"] != u.id or x["status"] != "open": raise HTTPException(404, "Review not found")
+    x["status"] = st; x["reply"] = str(b.get("note", "")).strip()[:1000]; x["answeredAt"] = M.now_ms()
+    _put(db, "reviews", {"items": items})
+    db.add(M.Notice(user_id=x["author"], kind="system", title="Your Drop was reviewed", body=("Approved" if st == "approved" else "Changes asked") + (f": {x['reply'][:100]}" if x["reply"] else ""), route="CreatorTools"))
+    db.commit(); return x
+
+
+@router.get("/me/outlines")
+def outlines(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); return {"items": [{"id": k, "title": v.get("title")} for k, v in _kv(db, f"outlines:{u.id}", {}).items()]}
+
+
+@router.get("/me/outlines/{oid}")
+def get_outline(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); o = _kv(db, f"outlines:{u.id}", {}).get(oid)
+    if not o: raise HTTPException(404, "Outline not found")
+    res = {r["id"]: r for r in _kv(db, f"research:{u.id}", {"items": []})["items"]}
+    return {**o, "sections": [{**s, "research": [res[i] for i in s.get("researchIds", []) if i in res]} for s in o["sections"]]}
+
+
+@router.put("/me/outlines/{oid}")
+def put_outline(oid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u)
+    if not re.fullmatch(r"[\w-]{2,40}", oid): raise HTTPException(400, "Outline id: 2–40 letters, digits, - or _")
+    t = str(b.get("title", "")).strip(); secs = b.get("sections") or []
+    if not 2 <= len(t) <= 120 or not isinstance(secs, list) or len(secs) > 60: raise HTTPException(400, "Title 2–120 and up to 60 sections")
+    mine = {r["id"] for r in _kv(db, f"research:{u.id}", {"items": []})["items"]}; clean = []
+    for s in secs:
+        ids = [i for i in (s or {}).get("researchIds", []) if isinstance(i, str)][:20]
+        if any(i not in mine for i in ids): raise HTTPException(400, "Link only your own cited research notes")
+        clean.append({"heading": str((s or {}).get("heading", "")).strip()[:120] or "Section", "notes": str((s or {}).get("notes", "")).strip()[:4000], "researchIds": ids})
+    allo = _kv(db, f"outlines:{u.id}", {})
+    if oid not in allo and len(allo) >= 50: raise HTTPException(429, "Up to 50 outlines")
+    allo[oid] = {"title": t, "sections": clean, "at": M.now_ms()}; _put(db, f"outlines:{u.id}", allo); db.commit(); return {"id": oid, **allo[oid]}
+
+
+@router.get("/me/audience-languages")
+def audience_languages(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); ids = [p.id for p in _my_posts(db, u)]
+    if not ids: return {"overall": {}, "topFans": []}
+    from .text_script import script_lang
+    overall, per = {}, {}
+    for by, text in db.execute(select(M.Comment.by, M.Comment.text).where(M.Comment.post_id.in_(ids), M.Comment.by != u.id).limit(5000)).all():
+        k = script_lang(text)
+        if k == "none": continue
+        overall[k] = overall.get(k, 0) + 1; per.setdefault(by, {}); per[by][k] = per[by].get(k, 0) + 1
+    top = sorted(per.items(), key=lambda x: -sum(x[1].values()))[:10]; users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([k for k, _ in top])))} if top else {}
+    return {"overall": overall, "topFans": [{"handle": users[k].handle, "prefers": max(v, key=v.get), "comments": sum(v.values())} for k, v in top if k in users],
+            "method": "writing system of their comments on your Drops (hi = Devanagari, ur = Arabic script)"}
+
+
+@router.put("/posts/{pid}/learned-from")
+def learned_from(pid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); _own_post(db, u, pid); lid = b.get("loopId")
+    if lid is not None:
+        l = db.get(M.Loop, lid)
+        if not l or l.owner_id != u.id: raise HTTPException(404, "Loop not found")
+    _put(db, f"learn:{pid}", {"loopId": lid}); db.commit(); return {"loopId": lid}
+
+
+@router.get("/posts/{pid}/learnings")
+def learnings(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); _own_post(db, u, pid); lid = _kv(db, f"learn:{pid}", {}).get("loopId")
+    if not lid: return {"loopId": None}
+    l = db.get(M.Loop, lid)
+    if not l: return {"loopId": None}
+    kinds = dict(db.execute(select(M.Reaction.kind, func.count()).where(M.Reaction.loop_id == lid).group_by(M.Reaction.kind)).all())
+    return {"loopId": lid, "title": l.title, "status": l.status, "notes": l.notes[:20], "failReason": l.fail_reason, "reactions": kinds}

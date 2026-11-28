@@ -74,3 +74,24 @@ def test_creator_tools_batch2(client, riya, monkeypatch):
     assert "items" in client.get("/me/top-fans", headers=riya).json()
     assert "items" in client.get("/me/collab-memory", headers=riya).json()
     assert 1 <= len(client.get("/me/next-experiments", headers=riya).json()["items"]) <= 3
+
+
+def test_creator_tools_batch3(client, riya, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "creatorTools", True)
+    fan = login(client, "fan5@demo.vibeloop.app"); fh = client.get("/me", headers=fan).json()["handle"]
+    a = client.post("/posts", headers=riya, json={"kind": "thought", "text": "Draft for review"}).json()["id"]
+    rv = client.post(f"/posts/{a}/review-request", headers=riya, json={"reviewer": fh, "note": "is the hook clear?"}).json()
+    assert client.post(f"/posts/{a}/review-request", headers=riya, json={"reviewer": fh}).status_code == 409
+    assert client.post(f"/reviews/{rv['id']}", headers=riya, json={"status": "approved"}).status_code == 404   # only the reviewer
+    assert client.post(f"/reviews/{rv['id']}", headers=fan, json={"status": "changes", "note": "shorter"}).json()["status"] == "changes"
+    assert client.get("/me/reviews", headers=riya).json()["byMe"][-1]["reply"] == "shorter"
+    r = client.post("/me/research", headers=riya, json={"claim": "Most chai is sweet", "sourceUrl": "https://example.org/c", "sourceDate": "2025-05-05"}).json()
+    assert client.put("/me/outlines/ep1", headers=riya, json={"title": "Chai explainer", "sections": [{"heading": "Intro", "researchIds": ["nope"]}]}).status_code == 400
+    client.put("/me/outlines/ep1", headers=riya, json={"title": "Chai explainer", "sections": [{"heading": "Intro", "notes": "hook", "researchIds": [r["id"]]}]})
+    o = client.get("/me/outlines/ep1", headers=riya).json(); assert o["sections"][0]["research"][0]["sourceUrl"] == "https://example.org/c"
+    assert client.get("/me/outlines/ep1", headers=fan).status_code == 404
+    client.post(f"/posts/{a}/comments", headers=fan, json={"text": "बहुत बढ़िया"})
+    al = client.get("/me/audience-languages", headers=riya).json(); assert al["overall"].get("hi", 0) >= 1
+    assert client.put(f"/posts/{a}/learned-from", headers=riya, json={"loopId": "l1"}).json() == {"loopId": "l1"}
+    ln = client.get(f"/posts/{a}/learnings", headers=riya).json(); assert ln["loopId"] == "l1" and ln["title"]
+    assert client.get(f"/posts/{a}/learnings", headers=fan).status_code == 404
