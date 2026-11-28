@@ -40,6 +40,7 @@ import { Learn } from './src/screens/LevelUp';
 import { IconKitScreen } from './src/screens/IconKitScreen';
 import { Live } from './src/screens/LiveLane';
 import { Vault } from './src/screens/Keepers';
+import { SpacesHub, WorkHub } from './src/screens/NavV2Hubs';
 import { Explore } from './src/screens/Discover';
 import { Notifications, Settings } from './src/screens/System';
 import { SecurityCenter, TwoFactor, Devices, AccountActivity } from './src/screens/Security';
@@ -86,11 +87,14 @@ const ChatTab = createBottomTabNavigator();
 export const navRef = createNavigationContainerRef<any>();
 // Promotion Centre hosts need the current screen (never interrupt calls/sign-in/payments) and the Glow/Hush module.
 const trackRoute = () => { const r = navRef.getCurrentRoute(); useRoute.setState({ name: r?.name ?? null, module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
-setNavigator((route, params) => { try { (navRef as any).navigate(route, params); } catch {} });
+setNavigator((route, params) => { try { const r = tabAlias(route); if (SOCIAL_TABS[r]) (navRef as any).navigate('Main', { screen: r, params }); else if (CHAT_TABS[r]) (navRef as any).navigate('ChatMain', { screen: r, params }); else (navRef as any).navigate(route, params); } catch {} });
 useSession.subscribe(s => useRoute.setState({ module: s.module === 'chat' ? 'chat' : 'social' }));
 
-const SOCIAL_TABS: Record<string, React.ComponentType<any>> = { Home, Explore, Create: NewPost, Motion, Profile };
-const CHAT_TABS: Record<string, React.ComponentType<any>> = { Chats: ChatList, Friends, Vibes, Towns, ChatMe };
+// V2 §0.2 tab keys (Today/Spaces/Me, Inbox/Rooms/Work/VaultTab/HushMe) appear only when the server sends them (features.navV2).
+const SOCIAL_TABS: Record<string, React.ComponentType<any>> = { Home, Explore, Create: NewPost, Motion, Profile, Today: Home, Spaces: SpacesHub, Me: Profile };
+const CHAT_TABS: Record<string, React.ComponentType<any>> = { Chats: ChatList, Friends, Vibes, Towns, ChatMe, Inbox: ChatList, Rooms: Towns, Work: WorkHub, VaultTab: HushVault, HushMe: ChatMe };  // VaultTab: the stack already has 'Vault' (Glow saved) and 'HushVault'
+/** Old tab deep links (?s=Home, vibeloop://open/Chats) land on the V2 tab that replaced them. */
+export const tabAlias = (k: string) => { const a = (useConfig.getState().cfg as any).navAlias as Record<string, string> | undefined; return a?.[k] ?? k; };
 // Stack screens: every one is wrapped by gate(key) so the server config can switch it off per country/zone/slab.
 const STACK: Record<string, React.ComponentType<any>> = {
   HushSettings: needs('hushSettings', Hush.HushSettings), HushProfile: needs('hushSettings', Hush.HushProfile), HushPrivacy: needs('hushSettings', Hush.HushPrivacy), HushBlocked: needs('hushSettings', Hush.HushBlocked), HushNotifications: needs('hushSettings', Hush.HushNotifications), HushChats: needs('hushSettings', Hush.HushChats), HushArchive: needs('hushSettings', Hush.HushArchive), HushCalls: needs('hushSettings', Hush.HushCalls), HushSecurity: needs('hushSettings', Hush.HushSecurity), HushStorage: needs('hushSettings', Hush.HushStorage), HushAbout: needs('hushSettings', Hush.HushAbout), HushVault, BlinkChain, WatchParty, Personas, Drafts,
@@ -166,7 +170,7 @@ export default function App() {
   }, []);
   const mode = useSession(s => s.mode); const module = useSession(s => s.module); const modules = useConfig(s => s.cfg.modules);
   if (!ready) return <View style={{ flex: 1, backgroundColor: C.ink }} />;
-  const q = qs(); const target = q?.get('s');
+  const q = qs(); const rawTarget = q?.get('s'); const target = rawTarget ? tabAlias(rawTarget) : rawTarget;
   const chatRoot = module === 'chat' && modules.chat !== false && mode === 'online';
   const root = chatRoot ? 'ChatMain' : 'Main';
   const initial = target === 'Onboarding' || target === 'SignIn' ? target : !target && mode === 'none' ? 'Onboarding' : root;

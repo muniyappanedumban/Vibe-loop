@@ -1143,6 +1143,9 @@ const CFG_DEFAULTS: J = {
   modules: { social: true, chat: true },
   nav: { social: navDef([['Home', 'Home', 'home'], ['Explore', 'Explore', 'compass'], ['Create', 'Create', 'plus'], ['Motion', 'Motion', 'play'], ['Profile', 'Profile', 'user']]),
     chat: navDef([['Chats', 'Chats', 'message'], ['Friends', 'Friends', 'users'], ['Vibes', 'Vibes', 'sparkle'], ['Towns', 'Towns', 'town'], ['ChatMe', 'Me', 'user']]) },
+  // V2 §0.2 tab sets (vlq #350), used only while features.navV2 is on
+  navV2: { social: navDef([['Today', 'Today', 'home'], ['Explore', 'Explore', 'compass'], ['Create', 'Create', 'plus'], ['Spaces', 'Spaces', 'town'], ['Me', 'Me', 'user']]),
+    chat: navDef([['Inbox', 'Inbox', 'message'], ['Rooms', 'Rooms', 'town'], ['Work', 'Work', 'users'], ['VaultTab', 'Vault', 'sparkle'], ['HushMe', 'Me', 'user']]) },
   screens: {}, features: Object.fromEntries(FEATURE_KEYS.map(k => [k, true])),
   limits: { maxAccounts: 5, maxGroupSize: 50, statusHours: 24, editWindowMin: 15, undoWindowMin: 60 }, fees: { platformFee: 0.08 }, languages: { strings: {} }, moduleNames: { social: 'Glow', chat: 'Hush' },
 };
@@ -1255,6 +1258,7 @@ function NavigationPage() {
     <LayerBar e={e} note={e.isLang ? 'A language layer can only rename items; renames are saved as nav.<Key> strings.' : 'Item order, on/off and labels are saved as the full nav list for this layer.'} />
     <ModuleNames e={e} />
     <div className="grid g2">{MODS.map(m => <NavModule key={m} e={e} mod={m} />)}</div>
+    {!e.isLang && <NavV2 e={e} />}
   </>}</Gate>;
 }
 /** Module names shown in the app's D-Switch and titles (moduleNames, or module.* strings on a language layer). */
@@ -1294,10 +1298,10 @@ function ModuleNames({ e }: { e: LE }) {
     </div>
   </Card>;
 }
-function NavModule({ e, mod }: { e: LE; mod: typeof MODS[number] }) {
-  const items: J[] = e.eff.nav[mod];
+function NavModule({ e, mod, field = 'nav' }: { e: LE; mod: typeof MODS[number]; field?: 'nav' | 'navV2' }) {
+  const items: J[] = e.eff[field]?.[mod] ?? CFG_DEFAULTS[field][mod];
   const modOn = e.eff.modules[mod] !== false;
-  const write = (list: J[]) => e.upd(d => { d.nav ??= {}; d.nav[mod] = list.map((x, i) => ({ key: x.key, label: x.label, icon: x.icon, enabled: x.enabled !== false, order: i + 1 })); });
+  const write = (list: J[]) => e.upd(d => { d[field] ??= {}; d[field][mod] = list.map((x, i) => ({ key: x.key, label: x.label, icon: x.icon, enabled: x.enabled !== false, order: i + 1 })); });
   const move = (i: number, dir: number) => { const l = [...items]; [l[i], l[i + dir]] = [l[i + dir], l[i]]; write(l); };
   const setLabel = (i: number, label: string) => e.isLang
     ? e.upd(d => { d.languages ??= {}; d.languages.strings ??= {}; d.languages.strings['nav.' + items[i].key] = label; })
@@ -1314,6 +1318,15 @@ function NavModule({ e, mod }: { e: LE; mod: typeof MODS[number] }) {
       <Toggle label={`${it.key} enabled`} on={it.enabled !== false} disabled={e.isLang} onClick={() => write(items.map((x, j) => j === i ? { ...x, enabled: x.enabled === false } : x))} />
     </div>)}
     <TabBar items={items} />
+  </Card>;
+}
+/** V2 §0.2 tab sets (vlq #350): one switch, then the same editor over navV2. Old tab deep links map to the new tabs. */
+function NavV2({ e }: { e: LE }) {
+  const on = e.eff.features?.navV2 === true;
+  return <Card title="V2 tab sets (Today · Explore · Create · Spaces · Me / Inbox · Rooms · Work · Vault · Me)" extra={<div className="row"><Src set={e.draft.features && 'navV2' in e.draft.features} /><span className="small muted">{on ? 'On' : 'Off'}</span>
+    <Toggle label="V2 tab sets" on={on} onClick={() => e.upd(d => { d.features = { ...(d.features ?? {}), navV2: !on }; })} /></div>}>
+    <p className="note"><code>features.navV2</code> — off by default. While on, these lists replace the bottom tabs above for this layer; links to old tabs (Hub, Hush chats, Hoods, Me) open the matching new tab. Saved and audited like any layer edit.</p>
+    <div className="grid g2">{MODS.map(m => <NavModule key={m} e={e} mod={m} field="navV2" />)}</div>
   </Card>;
 }
 function TabBar({ items }: { items: J[] }) {
