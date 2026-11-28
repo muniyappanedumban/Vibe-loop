@@ -62,7 +62,9 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None) -
         voters = m.poll.get("voters", {})
         poll = {"q": m.poll["q"], "options": [{"text": o["text"], "votes": o["votes"]} for o in m.poll["options"]], "myVote": voters.get(me.id)}
     mine = m.sender == me.id
-    opened = (len(m.opened_by) > 0) if mine else (me.id in (m.opened_by or []))
+    limit, until = peek_rules(m)
+    seen = (m.opened_by or []).count(me.id)
+    opened = (len(m.opened_by or []) > 0) if mine else (seen >= limit or bool(until and M.now_ms() > until))
     text = "" if m.deleted or (m.kind == "viewonce" and not mine) else m.text
     from .routes_media import signed_attachment
     att = None if m.deleted else signed_attachment(m.attachment)
@@ -78,7 +80,13 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None) -
             "reactions": [{"moji": r["moji"], "by": me_id(r["by"], me)} for r in (m.reactions or [])], "starred": me.id in (m.starred_by or []),
             "pinned": m.pinned, "edited": m.edited, "deleted": m.deleted, "at": m.at, "expiresAt": m.expires_at, "sendAt": m.send_at,
             "poll": poll, "ref": None if m.deleted else m.ref, "opened": opened, "attachment": att,
-            "enc": None if m.deleted else m.enc, "status": (status or None) if mine else None}
+            "enc": None if m.deleted else m.enc, "status": (status or None) if mine else None,
+            **({"viewsLeft": max(0, limit - seen), "viewUntil": until} if m.kind == "viewonce" and not mine else {}),
+            **({"views": len(m.opened_by or [])} if m.kind == "viewonce" and mine else {})}
+
+def peek_rules(m: M.ChatMsg) -> tuple[int, int | None]:
+    r = m.ref if isinstance(m.ref, dict) and m.ref.get("type") == "peek" else {}
+    return (int(r.get("limit") or 1), r.get("until"))
 
 def conv_json(db: Session, c: M.Conv, me: M.User) -> dict:
     st = my_state(c, me.id)
@@ -146,6 +154,8 @@ class ConvPatch(BaseModel):
 def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u); d = b.model_dump(exclude_unset=True)
     if "fadeSec" in d:
+        from .realtime import feature
+        if d["fadeSec"] is not None and not feature(db, u, "fadeChat"): raise HTTPException(403, "Fading chats are turned off")
         if d["fadeSec"] not in FADES: raise HTTPException(400, "fadeSec must be null, 3600, 86400 or 604800")
         c.fade_sec = d.pop("fadeSec")
     if d.pop("accept", None): set_state(c, u.id, request=False)
@@ -262,6 +272,8 @@ class MsgIn(BaseModel):
     contactId: str | None = Field(default=None, max_length=40)  # EM-12-020: share someone's @ID card (never their phone or email)
     durationSec: int | None = Field(default=None, ge=1, le=300); enc: EncIn | None = None
     replyTo: str | None = Field(default=None, max_length=40); poll: PollIn | None = None; viewOnce: bool = False; sendAt: int | None = None
+    # HGV2-17 Peekvault: a view-once text can allow 1 or 3 opens per person and/or close after a time window
+    viewLimit: Literal[1, 3] = 1; viewForSec: int | None = Field(default=None, ge=60, le=7 * 86400)
 @router.post("/conv/{cid}/messages")
 def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u)
@@ -273,8 +285,9 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
     check_message(db, u, c, b.text)
     now = M.now_ms(); kind = "viewonce" if b.viewOnce else ("poll" if b.poll else (b.kind if b.kind in ("voice", "snap") else ("file" if b.attachment else b.kind)))
     from .realtime import feature
-    flag = {"voice": "voiceNotes", "snap": "snaps"}.get(kind)
+    flag = {"voice": "voiceNotes", "snap": "snaps", "poll": "polls"}.get(kind)
     if flag and not feature(db, u, flag): raise HTTPException(403, "Not enabled")
+    if b.sendAt is not None and not feature(db, u, "sendLater"): raise HTTPException(403, "Send later is turned off")
     enc = None; extra_kw = {}
     if b.enc:
         if not feature(db, u, "e2ee"): raise HTTPException(403, "Not enabled")
@@ -312,6 +325,8 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
         if not t or t.suspended or (t.profile or {}).get("hidden") or blocked_between(db, u.id, t.id): raise HTTPException(404, "Can't share that person")
         extra_kw["ref"] = {"type": "contact", "id": t.id, "handle": t.handle, "name": t.name}; text = text or f"{t.name} (@{t.handle.lstrip('@')})"
     elif not text and not enc: raise HTTPException(400, "Empty message")
+    if kind == "viewonce" and (b.viewLimit != 1 or b.viewForSec):
+        extra_kw["ref"] = {"type": "peek", "limit": b.viewLimit, "until": (b.sendAt or now) + b.viewForSec * 1000 if b.viewForSec else None}
     if b.replyTo:
         r = db.get(M.ChatMsg, b.replyTo)
         if not r or r.conv_id != c.id: raise HTTPException(400, "Reply target not in this chat")
@@ -409,7 +424,9 @@ def open_once(mid: str, u: M.User = Depends(current_user), db: Session = Depends
     if m.sender == u.id: raise HTTPException(400, "You sent this one")
     # HGV2-D3: lock the row so two concurrent opens can't both see "not opened yet" and both get the content.
     db.refresh(m, with_for_update=True)
-    if m.deleted or u.id in (m.opened_by or []): raise HTTPException(409, "Already opened")
+    limit, until = peek_rules(m) if m.kind == "viewonce" else (1, None)
+    if until and M.now_ms() > until: raise HTTPException(410, "This message has closed")
+    if m.deleted or (m.opened_by or []).count(u.id) >= limit: raise HTTPException(409, "Already opened")
     m.opened_by = [*(m.opened_by or []), u.id]; db.commit()
     publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated")
     out = {**msg_json(db, m, u), "text": m.text}
@@ -449,6 +466,8 @@ class BridgeIn(BaseModel):
 @router.post("/bridge/share")
 def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, b.convId, u); check_can_send(db, c, u)
+    from .realtime import feature
+    if b.type == "post" and not feature(db, u, "post2chat"): raise HTTPException(403, "Sharing posts to chats is turned off")
     if b.type == "post":
         p = db.get(M.Post, b.id)
         if not p or p.hidden: raise HTTPException(404, "Post not found")
@@ -548,8 +567,11 @@ def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user)
     blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block"))) | \
               set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == u.id, M.Edge.kind == "block")))
     muted = set(db.scalars(select(M.MoodMute.muted_id).where(M.MoodMute.user_id == u.id)))
+    from .content_prefs import active, muted_author
+    prefs = active(db, u, "hush"); hidden = prefs["hide"].get("status", set()) | prefs["ni"].get("status", set())  # FSI-3
     def ok(s: M.Status) -> bool:
         if s.user_id == u.id: return True
+        if s.id in hidden or muted_author(prefs, s.user_id, "status"): return False
         if s.user_id in blocked or s.user_id in muted or u.id in (s.hide_ids or []): return False
         if s.audience == "selected": return u.id in (s.audience_ids or [])
         return s.audience == "public" or (s.user_id in fr and (s.audience == "friends" or (s.audience == "close" and fr[s.user_id])))
