@@ -1132,7 +1132,7 @@ EM-24-019,24 MANDATORY TESTING REQUIREMENTS,,Video call testing.,PARTIAL,group c
 EM-24-020,24 MANDATORY TESTING REQUIREMENTS,,Media upload testing.,EXISTING,media tests,"backend/tests/test_storage_s3.py, test_hush_media.py",,-
 EM-24-021,24 MANDATORY TESTING REQUIREMENTS,,Low-network testing.,IN_PR,,in open PR #350 network e2e; was MISSING (no network-throttle tests found),Throttled-network test runs,M
 EM-24-022,24 MANDATORY TESTING REQUIREMENTS,,Offline testing.,IN_PR,,in open PR #350 offline e2e; was MISSING (no offline tests found),Offline mode tests,M
-EM-24-023,24 MANDATORY TESTING REQUIREMENTS,,Multilingual testing.,PARTIAL,i18n tests,"backend/tests/test_i18n_packs.py — packs only, no UI per-language test",Per-language UI screenshot checks,S
+EM-24-023,24 MANDATORY TESTING REQUIREMENTS,,Multilingual testing.,IN_PR,i18n tests,"in open PR #407 (18 packs: script/placeholders/tab length/app-config, 5/5); was PARTIAL (backend/tests/test_i18n_packs.py — packs only, no UI per-language test)",Per-language UI screenshot checks,S
 EM-24-024,24 MANDATORY TESTING REQUIREMENTS,,Accessibility testing.,IN_PR,a11y doc,in open PR #387; was PARTIAL (docs/25_ACCESSIBILITY_LOCALIZATION.md:44 — coverage not measured),Accessibility audit/tests,M
 EM-24-025,24 MANDATORY TESTING REQUIREMENTS,,Android compatibility testing.,PARTIAL,Android emulator smoke,docs/28_TEST_STRATEGY_AND_RESULTS.md:6 — test layers table (row 13 Android 15 emulator only),Device matrix,M
 EM-24-026,24 MANDATORY TESTING REQUIREMENTS,,iOS compatibility testing.,OWNER,deploy/ios/build-testflight.sh,deploy/ios/build-testflight.sh — needs Apple account/devices,iOS device testing,L
