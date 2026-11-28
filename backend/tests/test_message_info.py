@@ -5,8 +5,9 @@ from tests.conftest import login
 from tests.test_trust_safety import cfg
 
 
-def test_off_by_default_and_sender_only(client, riya, admin):
+def test_switch_and_sender_only(client, riya, admin):
     m = client.post("/conv/cv_u1/messages", headers=riya, json={"text": "one"}).json()
+    cfg(client, admin, {"features": {"messageInfo": False}})
     assert client.get(f"/messages/{m['id']}/info", headers=riya).status_code == 403
     cfg(client, admin, {"features": {"messageInfo": True}})
     a1 = login(client, "u1@demo.vibeloop.app")
