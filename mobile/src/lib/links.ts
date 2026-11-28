@@ -9,3 +9,18 @@ export function siteBase(): string {
 }
 export const postLink = (id: string) => `${siteBase()}/p/${encodeURIComponent(id)}`;
 export const profileLink = (handle: string) => `${siteBase()}/@${encodeURIComponent(handle.replace(/^@/, ''))}`;
+
+/** Incoming links (§18): https://<site>/p/<id>, /@<handle> and vibeloop://p/<id> are resolved by the SERVER (it alone knows
+ *  which hosts are ours and what is public), then opened in-app. vibeloop://open/… and QR links keep using guard.openLink.
+ *  Anything the server does not recognise is ignored (never opened in a browser from here, so no open-redirect). */
+export async function openIncoming(url: string | null | undefined, nav: (route: string, params?: any) => void): Promise<boolean> {
+  if (!url) return false;
+  if (/^vibeloop:\/\/(open|qr)\//.test(url)) { const { openLink } = require('./guard'); openLink(url); return true; }
+  if (!/^(https:\/\/|vibeloop:\/\/)/.test(url)) return false;
+  try {
+    const { call } = require('./api');
+    const r = await call('GET', `/links/resolve?url=${encodeURIComponent(url)}`);
+    if (r?.route) { nav(r.route, r.params); return true; }
+  } catch {}
+  return false;
+}

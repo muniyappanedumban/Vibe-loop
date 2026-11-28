@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { reduceMotion } from './src/lib/motion';
-import { Platform, View, AppState, Text, Pressable } from 'react-native';
+import { Platform, View, AppState, Text, Pressable, Linking } from 'react-native';
+import { openIncoming } from './src/lib/links';
 import { StatusBar } from 'expo-status-bar';
 import { isDark } from './src/theme/appearance';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -152,6 +153,8 @@ const qs = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? new U
 
 export default function App() {
   const [ready, setReady] = useState(false);
+  const linkSub = useRef<{ remove(): void } | null>(null);  // §18 incoming-link listener (set in onReady)
+  useEffect(() => () => linkSub.current?.remove(), []);
   useEffect(() => {
     const wait = (p: any) => (p.hasHydrated() ? Promise.resolve() : new Promise<void>(r => p.onFinishHydration(() => r())));
     Promise.all([wait(useStore.persist), wait(useSession.persist), wait(useConfig.persist), loadToken()]).then(() => {
@@ -171,6 +174,10 @@ export default function App() {
   const root = chatRoot ? 'ChatMain' : 'Main';
   const initial = target === 'Onboarding' || target === 'SignIn' ? target : !target && mode === 'none' ? 'Onboarding' : root;
   const onReady = () => {
+    // §18 deep links: a link that opened the app, and links tapped while it runs, go through the server's resolver.
+    const go = (route: string, params?: any) => { try { (navRef as any).navigate(route, params); } catch {} };
+    Linking.getInitialURL().then(u => openIncoming(u, go)).catch(() => {});
+    linkSub.current?.remove(); linkSub.current = Linking.addEventListener('url', e => { openIncoming(e.url, go); });
     if (!target || target === 'Onboarding' || target === 'SignIn') return;
     const params: any = {}; q?.forEach((v, k) => { if (k !== 's' && k !== 'm') params[k] = v; });
     if (SOCIAL_TABS[target]) navRef.navigate('Main', { screen: target });
