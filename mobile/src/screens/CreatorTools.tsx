@@ -12,17 +12,19 @@ const off = (e: any) => (e?.status === 404 ? 'This isn’t switched on yet.' : e
 export function CreatorTools({ navigation }: any) {
   const [cs, setCs] = useState<any>(null); const [bt, setBt] = useState<any>(null); const [lc, setLc] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
   const [idea, setIdea] = useState(''); const [hits, setHits] = useState<any[] | null>(null);
-  const [wm, setWm] = useState<any>(null); const [edu, setEdu] = useState<any[]>([]); const { toast, show } = useToast();
+  const [wm, setWm] = useState<any>(null); const [edu, setEdu] = useState<any[]>([]); const [nx, setNx] = useState<string[]>([]); const [fans, setFans] = useState<any[]>([]); const [gaps, setGaps] = useState<any[]>([]); const { toast, show } = useToast();
   useEffect(() => {
     call<any>('GET', '/me/caption-style').then(setCs).catch(e => setErr(off(e)));
     call<any>('GET', '/me/best-times').then(setBt).catch(() => {}); call<any>('GET', '/me/loop-conversion').then(setLc).catch(() => {});
     call<any>('GET', '/me/watermark').then(setWm).catch(() => {}); call<any>('GET', '/creator/templates/education').then(r => setEdu(r.items)).catch(() => {});
+    call<any>('GET', '/me/next-experiments').then(r => setNx(r.items)).catch(() => {}); call<any>('GET', '/me/top-fans').then(r => setFans(r.items)).catch(() => {}); call<any>('GET', '/me/content-gaps').then(r => setGaps(r.gaps)).catch(() => {});
   }, []);
   const check = () => call<any>('POST', '/me/idea-check', { text: idea }).then(r => setHits(r.repeats)).catch(e => show(off(e), 'err'));
   const saveWm = (p: any) => call<any>('PUT', '/me/watermark', { ...wm, ...p }).then(r => { setWm(r); show('Watermark saved'); }).catch(e => show(off(e), 'err'));
   if (err) return <View style={{ flex: 1 }}><Screen><Header title="Creator tools" /><Card><Text style={T.small}>{err}</Text></Card></Screen></View>;
   return (<View style={{ flex: 1 }}><Screen>
     <Header title="Creator tools" sub="Patterns from your own Drops — rules, not guesses" />
+    {nx.length ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>Try next</Text>{nx.map((t, i) => <Text key={i} style={[T.body, { marginTop: 4 }]}>• {t}</Text>)}</Card> : null}
     {cs?.drops ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>Your caption style</Text>
       <Text style={T.small}>Median {cs.medianChars} characters · {cs.avgWords} words · {Math.round(cs.withEmoji * 100)}% with emoji · {cs.avgHashtags} hashtags on average ({cs.drops} Drops)</Text></Card> : null}
     {bt?.slots?.length ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>When your Drops do best (IST)</Text>
@@ -37,6 +39,8 @@ export function CreatorTools({ navigation }: any) {
     {lc && lc.loops ? <Card style={{ marginBottom: 10 }}><Row icon="loops" title="Loop → public" sub={`${lc.released} of ${lc.loops} Loops released${lc.rate != null ? ` · ${Math.round(lc.rate * 100)}%` : ''}`} /></Card> : null}
     {edu.length ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>Lesson structures</Text>
       {edu.map(e => <Row key={e.key} icon="book" title={e.title} sub={e.steps.join(' → ')} />)}</Card> : null}
+    {fans.length ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>Closest fans</Text>{fans.slice(0, 5).map(f => <Row key={f.handle} icon="heart" title={f.name} sub={`${f.handle} · strength ${f.strength}`} />)}</Card> : null}
+    {gaps.length ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>Topics you've drifted from</Text>{gaps.slice(0, 5).map(g => <Row key={g.tag} icon="clock" title={`#${g.tag}`} sub={`${g.drops} Drops · last ${g.daysSince} days ago`} />)}</Card> : null}
     <Card><Row icon="flag" title="Removal requests" sub="People asking you to take a Drop down" onPress={() => navigation.navigate('RemovalRequests')} />
       <Row icon="book" title="Research notes" sub="Claims with a source and date" onPress={() => navigation.navigate('ResearchNotes')} /></Card>
   </Screen>{toast}</View>);

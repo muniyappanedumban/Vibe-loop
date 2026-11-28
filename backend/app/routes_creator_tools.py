@@ -282,3 +282,217 @@ def loop_conversion(u: M.User = Depends(current_user), db: Session = Depends(get
     rows = dict(db.execute(select(M.Loop.status, func.count()).where(M.Loop.owner_id == u.id, M.Loop.demo == False).group_by(M.Loop.status)).all())  # noqa: E712
     total = sum(rows.values()); rel = rows.get("released", 0)
     return {"loops": total, "released": rel, "rate": round(rel / total, 2) if total else None, "byStatus": rows}
+
+
+# ================= batch 2: release, series and relationships (rules only) =================
+# PRD-170/052 series   POST /me/series {title, plan:[{title, note}]} · PUT /me/series/{sid} {title?, plan?, posts?[pid…]}
+#                      GET /me/series · GET /series/{sid} (public: title + the author's public Drops in order)
+# PRD-055 lineage      PUT /posts/{pid}/source {fromPostId|null} (both yours) · GET /posts/{pid}/lineage (chain back + reuses)
+# PRD-172 captions     PUT /posts/{pid}/surface-captions {glow?, flicks?, blink?, share?} · read via GET /posts/{pid}/surface-captions
+# PRD-169 export       GET /posts/{pid}/export   your Drop as plain JSON + media links (manual fallback when publishing fails)
+# PRD-168 proof        GET /me/publishes         every Loop release with approver, approval token id, visibility, time
+# PRD-067/176 calendar GET /me/proven-formats · GET/POST /me/calendar {date, format, title}  only formats that worked before
+# PRD-080/116 gaps     GET /me/content-gaps      tags you used to post about but haven't in 60 days
+# PRD-117 festivals    GET /me/festival-memory   your Drops tagged with a festival, by festival
+# PRD-127/134 fans     GET /me/top-fans          relationship strength = reactions + 3×comments on your last 200 Drops
+# PRD-132 collabs      GET /me/collab-memory     who you co-created with, how often, last time
+# PRD-124 next         GET /me/next-experiments  three plain suggestions from the above (gap, best time, proven format)
+FESTIVALS = ("diwali", "deepavali", "pongal", "onam", "holi", "eid", "christmas", "navratri", "durgapuja", "ganeshchaturthi", "rakhi", "rakshabandhan",
+             "lohri", "bihu", "ugadi", "vishu", "makarsankranti", "baisakhi", "karvachauth", "janmashtami", "dussehra", "newyear", "independenceday", "republicday")
+DAY = 86_400_000
+
+
+def _tags(p): return [str(t).lower().lstrip("#") for t in (p.tags or [])]
+
+
+def _series_list(db, uid): return _kv(db, f"series:{uid}", {"items": []})["items"]
+
+
+@router.post("/me/series")
+def new_series(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); t = str(b.get("title", "")).strip()
+    if not 2 <= len(t) <= 80: raise HTTPException(400, "Series title 2–80 characters")
+    items = _series_list(db, u.id)
+    if len(items) >= 50: raise HTTPException(429, "Up to 50 series")
+    s = {"id": M.nid("ser"), "title": t, "plan": _plan(b.get("plan")), "posts": [], "at": M.now_ms()}
+    _put(db, f"series:{u.id}", {"items": [*items, s]}); _put(db, f"seriesowner:{s['id']}", {"owner": u.id}); db.commit(); return s
+
+
+def _plan(p):
+    if p is None: return []
+    if not isinstance(p, list) or len(p) > 100: raise HTTPException(400, "Plan: up to 100 episodes")
+    return [{"title": str((x or {}).get("title", "")).strip()[:80] or f"Episode {i + 1}", "note": str((x or {}).get("note", "")).strip()[:500]} for i, x in enumerate(p)]
+
+
+@router.put("/me/series/{sid}")
+def edit_series(sid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); items = [dict(x) for x in _series_list(db, u.id)]; s = next((x for x in items if x["id"] == sid), None)
+    if not s: raise HTTPException(404, "Series not found")
+    if "title" in b:
+        t = str(b["title"]).strip()
+        if not 2 <= len(t) <= 80: raise HTTPException(400, "Series title 2–80 characters")
+        s["title"] = t
+    if "plan" in b: s["plan"] = _plan(b["plan"])
+    if "posts" in b:
+        ids = list(dict.fromkeys(b.get("posts") or []))[:200]
+        for pid in ids: _own_post(db, u, pid)
+        s["posts"] = ids
+    _put(db, f"series:{u.id}", {"items": items}); db.commit(); return s
+
+
+@router.get("/me/series")
+def my_series(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); return {"items": _series_list(db, u.id)}
+
+
+@router.get("/series/{sid}")
+def public_series(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); o = _kv(db, f"seriesowner:{sid}", {}).get("owner")
+    s = next((x for x in _series_list(db, o) if x["id"] == sid), None) if o else None
+    if not s: raise HTTPException(404, "Series not found")
+    from .v2common import blocked_between
+    if o != u.id and blocked_between(db, u.id, o): raise HTTPException(404, "Series not found")
+    vis = []
+    for pid in s["posts"]:
+        p = db.get(M.Post, pid)
+        if p and not p.hidden and (o == u.id or p.audience == "public"): vis.append({"id": p.id, "text": (p.text or "")[:120], "at": p.at})
+    return {"id": sid, "title": s["title"], "episodes": vis, "planned": len(s["plan"]) if o == u.id else None}
+
+
+@router.put("/posts/{pid}/source")
+def set_source(pid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); _own_post(db, u, pid); src = b.get("fromPostId")
+    if src is not None:
+        _own_post(db, u, src)
+        if src == pid: raise HTTPException(400, "A Drop can't be its own source")
+        seen, cur = {pid}, src                                  # no cycles
+        while cur:
+            if cur in seen: raise HTTPException(400, "That would make a loop")
+            seen.add(cur); cur = _kv(db, f"src:{cur}", {}).get("from")
+    _put(db, f"src:{pid}", {"from": src}); db.commit(); return {"fromPostId": src}
+
+
+@router.get("/posts/{pid}/lineage")
+def lineage(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); p = _own_post(db, u, pid); chain, cur, guard = [], _kv(db, f"src:{pid}", {}).get("from"), 0
+    while cur and guard < 50:
+        chain.append(cur); cur = _kv(db, f"src:{cur}", {}).get("from"); guard += 1
+    reuses = [r.key[4:] for r in db.scalars(select(M.KV).where(M.KV.ns == "ctool", M.KV.key.like("src:%"))) if (r.value or {}).get("from") == pid]
+    return {"postId": p.id, "cameFrom": chain, "reusedIn": reuses}
+
+
+SURFACES = ("glow", "flicks", "blink", "share")
+
+
+@router.put("/posts/{pid}/surface-captions")
+def set_surface_captions(pid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); _own_post(db, u, pid)
+    v = {k: str(b[k]).strip()[:2200] for k in SURFACES if k in b and b[k] is not None}
+    _put(db, f"capt:{pid}", v); db.commit(); return v
+
+
+@router.get("/posts/{pid}/surface-captions")
+def surface_captions(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); p = db.get(M.Post, pid)
+    if not p or (p.hidden and p.author_id != u.id): raise HTTPException(404, "Drop not found")
+    return {"default": p.text, **_kv(db, f"capt:{pid}", {})}
+
+
+@router.get("/posts/{pid}/export")
+def export_post(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); p = _own_post(db, u, pid)
+    return {"id": p.id, "kind": p.kind, "text": p.text, "tags": p.tags, "at": p.at, "audience": p.audience,
+            "media": [m.get("url") for m in (p.media or []) if isinstance(m, dict)] or ([p.media_url] if p.media_url else []),
+            "captions": _kv(db, f"capt:{pid}", {}), "note": "Download the media links while signed in; post them yourself if publishing fails."}
+
+
+@router.get("/me/publishes")
+def my_publishes(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u)
+    rows = db.execute(select(M.Publish, M.Loop.title).join(M.Loop, M.Loop.id == M.Publish.loop_id).where(M.Loop.owner_id == u.id).order_by(M.Publish.at.desc()).limit(100)).all()
+    return {"items": [{"loopId": p.loop_id, "title": t, "visibility": p.visibility, "status": p.status, "approver": p.approver, "approvalTokenId": p.token_id, "at": p.at} for p, t in rows]}
+
+
+def _scores(db, ps):
+    ids = [p.id for p in ps]
+    if not ids: return {}, {}
+    rc = dict(db.execute(select(M.PostReaction.post_id, func.count()).where(M.PostReaction.post_id.in_(ids)).group_by(M.PostReaction.post_id)).all())
+    cc = dict(db.execute(select(M.Comment.post_id, func.count()).where(M.Comment.post_id.in_(ids)).group_by(M.Comment.post_id)).all())
+    return rc, cc
+
+
+@router.get("/me/proven-formats")
+def proven_formats(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); ps = _my_posts(db, u); rc, cc = _scores(db, ps); by = {}
+    for p in ps:
+        k = p.media_kind or p.kind or "post"; s = by.setdefault(k, [0, 0]); s[0] += 1; s[1] += rc.get(p.id, 0) + 2 * cc.get(p.id, 0)
+    if not by: return {"formats": [], "proven": []}
+    avg = sum(e for _, e in by.values()) / max(1, sum(n for n, _ in by.values()))
+    fm = sorted(({"format": k, "drops": n, "avgEngagement": round(e / n, 1)} for k, (n, e) in by.items()), key=lambda x: -x["avgEngagement"])
+    return {"formats": fm, "proven": [f["format"] for f in fm if f["drops"] >= 2 and f["avgEngagement"] >= avg], "rule": "≥ 2 Drops and at or above your average engagement"}
+
+
+@router.get("/me/calendar")
+def calendar(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); return _kv(db, f"cal:{u.id}", {"items": []})
+
+
+@router.post("/me/calendar")
+def add_calendar(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); d = str(b.get("date", "")); f = str(b.get("format", "")); t = str(b.get("title", "")).strip()[:80]
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d): raise HTTPException(400, "date YYYY-MM-DD")
+    proven = proven_formats(u, db)["proven"]
+    if f not in proven: raise HTTPException(409, f"Only formats that worked for you can go on the calendar: {', '.join(proven) or 'none yet'}")
+    items = _kv(db, f"cal:{u.id}", {"items": []})["items"]
+    it = {"id": M.nid("cal"), "date": d, "format": f, "title": t}
+    _put(db, f"cal:{u.id}", {"items": sorted([*items, it], key=lambda x: x["date"])[-300:]}); db.commit(); return it
+
+
+@router.get("/me/content-gaps")
+def content_gaps(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); now = M.now_ms(); last, count = {}, {}
+    for p in _my_posts(db, u, 500):
+        for t in _tags(p): count[t] = count.get(t, 0) + 1; last[t] = max(last.get(t, 0), p.at)
+    gaps = [{"tag": t, "drops": count[t], "daysSince": int((now - last[t]) / DAY)} for t in count if count[t] >= 2 and now - last[t] > 60 * DAY]
+    return {"gaps": sorted(gaps, key=lambda x: -x["drops"])[:10], "rule": "tags you used in ≥ 2 Drops but not in the last 60 days"}
+
+
+@router.get("/me/festival-memory")
+def festival_memory(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); out = {}
+    for p in _my_posts(db, u, 500):
+        for t in _tags(p):
+            if t in FESTIVALS: out.setdefault(t, []).append({"postId": p.id, "at": p.at, "text": (p.text or "")[:80]})
+    return {"festivals": out}
+
+
+@router.get("/me/top-fans")
+def top_fans(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); ids = [p.id for p in _my_posts(db, u)]
+    if not ids: return {"items": []}
+    score = {}
+    for uid, n in db.execute(select(M.PostReaction.user_id, func.count()).where(M.PostReaction.post_id.in_(ids)).group_by(M.PostReaction.user_id)).all(): score[uid] = score.get(uid, 0) + n
+    for uid, n in db.execute(select(M.Comment.by, func.count()).where(M.Comment.post_id.in_(ids)).group_by(M.Comment.by)).all(): score[uid] = score.get(uid, 0) + 3 * n
+    score.pop(u.id, None); top = sorted(score.items(), key=lambda x: -x[1])[:20]; users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([k for k, _ in top])))} if top else {}
+    return {"items": [{"handle": users[k].handle, "name": users[k].name, "strength": v} for k, v in top if k in users], "rule": "reactions + 3×comments on your last 200 Drops"}
+
+
+@router.get("/me/collab-memory")
+def collab_memory(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); out = {}
+    for p in _my_posts(db, u, 500):
+        if p.collab: c = out.setdefault(p.collab, {"partner": p.collab, "drops": 0, "last": 0}); c["drops"] += 1; c["last"] = max(c["last"], p.at)
+    return {"items": sorted(out.values(), key=lambda x: -x["drops"])}
+
+
+@router.get("/me/next-experiments")
+def next_experiments(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); s = []
+    g = content_gaps(u, db)["gaps"]
+    if g: s.append(f"Come back to #{g[0]['tag']} — you posted it {g[0]['drops']} times, last {g[0]['daysSince']} days ago.")
+    bt = best_times(u, db).get("slots") or []
+    if bt: s.append(f"Try posting on {bt[0]['day']} around {bt[0]['hour']:02d}:00 IST, your best slot so far.")
+    pf = proven_formats(u, db)
+    if pf["proven"]: s.append(f"Your {pf['proven'][0]} Drops do best; plan the next one in that format.")
+    if not s: s.append("Post a few more Drops — suggestions need some history.")
+    return {"items": s[:3], "method": "plain rules on your own Drops"}

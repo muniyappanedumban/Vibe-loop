@@ -47,3 +47,30 @@ def test_creator_tools(client, riya, monkeypatch):
     assert client.post(f"/me/removal-requests/{rid}", headers=riya, json={"status": "removed"}).json() == {"status": "removed"}
     assert client.get(f"/posts/{a}/creator-tags", headers=fan).status_code == 404   # now hidden
     lc = client.get("/me/loop-conversion", headers=riya).json(); assert "rate" in lc
+
+
+def test_creator_tools_batch2(client, riya, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "creatorTools", True)
+    fan = login(client, "fan4@demo.vibeloop.app")
+    a = client.post("/posts", headers=riya, json={"kind": "thought", "text": "Episode 1 #diwali", "tags": ["diwali"]}).json()["id"]
+    b = client.post("/posts", headers=riya, json={"kind": "thought", "text": "Episode 2"}).json()["id"]
+    s = client.post("/me/series", headers=riya, json={"title": "Chai chronicles", "plan": [{"title": "Pilot"}, {"title": "Two"}]}).json()
+    assert client.put(f"/me/series/{s['id']}", headers=riya, json={"posts": [a, b]}).json()["posts"] == [a, b]
+    pub = client.get(f"/series/{s['id']}", headers=fan).json(); assert [e["id"] for e in pub["episodes"]] == [a, b] and pub["planned"] is None
+    assert client.put(f"/posts/{b}/source", headers=riya, json={"fromPostId": a}).json() == {"fromPostId": a}
+    assert client.put(f"/posts/{a}/source", headers=riya, json={"fromPostId": b}).status_code == 400          # no cycles
+    assert client.get(f"/posts/{a}/lineage", headers=riya).json()["reusedIn"] == [b]
+    client.put(f"/posts/{a}/surface-captions", headers=riya, json={"flicks": "short one", "share": "Watch this"})
+    assert client.get(f"/posts/{a}/surface-captions", headers=fan).json()["flicks"] == "short one"
+    assert client.get(f"/posts/{a}/export", headers=riya).json()["text"] == "Episode 1 #diwali"
+    assert client.get(f"/posts/{a}/export", headers=fan).status_code == 404
+    assert "items" in client.get("/me/publishes", headers=riya).json()
+    pf = client.get("/me/proven-formats", headers=riya).json(); assert pf["formats"]
+    bad = client.post("/me/calendar", headers=riya, json={"date": "2026-12-01", "format": "nope"}); assert bad.status_code == 409
+    if pf["proven"]: assert client.post("/me/calendar", headers=riya, json={"date": "2026-12-01", "format": pf["proven"][0]}).json()["format"] == pf["proven"][0]
+    assert "gaps" in client.get("/me/content-gaps", headers=riya).json()
+    assert a in [x["postId"] for x in client.get("/me/festival-memory", headers=riya).json()["festivals"]["diwali"]]
+    client.post(f"/posts/{a}/comments", headers=fan, json={"text": "love it"})
+    assert "items" in client.get("/me/top-fans", headers=riya).json()
+    assert "items" in client.get("/me/collab-memory", headers=riya).json()
+    assert 1 <= len(client.get("/me/next-experiments", headers=riya).json()["items"]) <= 3
