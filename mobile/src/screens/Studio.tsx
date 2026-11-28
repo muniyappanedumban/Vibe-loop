@@ -194,6 +194,7 @@ export function NewPost({ navigation, route }: any) {
         {mode !== 'thought' ? (<>
           <View style={{ marginTop: 12 }}>
             <MediaTray tray={tray} maxVideoSec={vidMax} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />
+            {mode === 'story' && !tray.items.length ? <VoiceBlink text={text} hue={hue} hours={hoursOk} close={audience !== 'public'} onDone={() => { draft.discard(); show(`Voice Blink live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); }} onError={m => show(m, 'err')} /> : null}
             {mode === 'story' && tray.items.length > 1 ? <Text style={[T.small, { marginTop: 4 }]}>{tray.items.length} items → {tray.items.length} Blinks, posted in this order</Text> : null}
             {busy && prog == null && tray.items.length ? <Text style={[T.small, { marginTop: 4 }]}>Uploading {Math.round(tray.progress * 100)}%…</Text> : null}
           </View>
@@ -314,3 +315,20 @@ const s = StyleSheet.create({
   lensThumb: { width: 66, height: 80, borderRadius: 16, borderWidth: 2.5, borderColor: 'transparent', overflow: 'hidden' },
   swatch: { width: 40, height: 40, borderRadius: 14, borderWidth: 2, borderColor: 'transparent' },
 });
+
+
+/** EM-13-062 audio Blinks: record (up to the admin voice-note limit) and post it as a Blink (uploaded like any media; the viewer plays it). */
+function VoiceBlink({ text, hue, hours, close, onDone, onError }: { text: string; hue: number; hours: number; close: boolean; onDone: () => void; onError: (m: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const { useVoiceRecorder } = require('../chat/VoiceNote');
+  const rec = useVoiceRecorder(async (f: { uri: string; durationSec: number }) => {
+    if (!text.trim()) return onError('Add a line of text first — it shows on the Blink');
+    setBusy(true);
+    try {
+      const up = await uploadMedia(f.uri, 'audio/mp4', 'blink.m4a');
+      const sp = await call<any>('POST', '/sparks', { text: text.trim(), hue, mediaUrl: up.url, hours, close });
+      useSocial.setState(s => ({ sparks: [sp, ...s.sparks.filter(x => x.id !== sp.id)] })); onDone();
+    } catch (e: any) { onError(e?.message ?? 'Could not post the voice Blink'); } finally { setBusy(false); }
+  }, onError);
+  return <Btn small kind="ghost" icon="music" style={{ marginTop: 8 }} disabled={busy} title={busy ? 'Posting…' : rec.on ? 'Stop and post voice Blink' : 'Record a voice Blink'} onPress={() => (rec.on ? rec.stop(true) : rec.start())} />;
+}
