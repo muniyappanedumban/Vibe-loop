@@ -63,6 +63,8 @@ SEED: list[tuple[str, str, str, int, bool]] = [
     *[("company_installs", _C, f"Target {n} installations", r, False) for n, r in [("100", 19), ("500", 39), ("1,000", 69), ("5,000", 199), ("10,000", 349),
         ("25,000", 599), ("50,000", 999), ("100,000", 1999), ("500,000", 5999), ("1,000,000", 9999)]],
     ("leads", _A, "Valid lead response", 1, False),  # = ads CPL (one SKU, §7)
+    # §5 media downloads — PROPOSED, amount not approved: price 0 placeholder, OFF. Per media item, needs a ref.
+    *[("downloads", _A, n, 0, False) for n in ("Watermark-free download", "UHD download", "Watermark-free repost")],
     # §7 ad rate card — PROPOSED, not market-validated, OFF. Glow + approved public web only; never Hush.
     *[("ads", _A, n, r, False) for n, r in [("Campaign setup", 5), ("Optional creative review", 0), ("Minimum campaign budget", 50),
         ("CPM per 1,000 valid impressions", 20), ("CPC per valid click", 2), ("CPV per qualified view", 1),
@@ -77,7 +79,7 @@ SECTIONS = tuple(dict.fromkeys(s for s, *_ in SEED))
 # packages, lead bundles) are REFERENCE ONLY: seeded disabled and can never be activated. Proposed amounts (ad rate
 # card, plans) are disabled sandbox SKUs until the owner approves them.
 HISTORICAL = {"installs", "company_installs", "lead_packs"}
-PROPOSED = {"ads"}  # §7 ad rate card: disabled sandbox SKUs until the owner approves; CPL is leads.valid_lead_response
+PROPOSED = {"ads", "downloads"}  # §7 ad rate card: disabled sandbox SKUs until the owner approves; CPL is leads.valid_lead_response
 ADS_CPL = "leads.valid_lead_response"
 RANGE = {"service": (100, 900), "pack": (1000, 100_000), "review": (4900, 4900)}
 
@@ -110,6 +112,8 @@ META: dict[str, dict] = {
     "company_meetings": {**_SVC, "module": "work", "unit": "meeting", "payer": "employer", "entitlement": "one_meeting"},
     "credit_packs": {**_SVC, "module": "wallet", "unit": "pack", "feeType": "pack", "entitlement": "service_credits",
                      "refundPolicy": "unused_credits_refundable_no_cash_out"},
+    "downloads": {**_SVC, "module": "glow", "unit": "media_item", "payer": "viewer", "beneficiary": "creator_and_platform",
+                  "feeType": "media_unlock", "entitlement": "per_media_item", "refundPolicy": "refund_if_not_delivered"},
     "ads": {**_SVC, "module": "reach", "unit": "per_rate_card_unit", "payer": "advertiser", "channel": "glow_and_approved_web",
             "feeType": "ad_rate", "entitlement": "valid_delivery_only", "refundPolicy": "unspent_budget_refundable"},
     **{k: {**_SVC, "module": "reach", "unit": "package", "payer": "advertiser", "feeType": "historical", "entitlement": "none",
@@ -215,7 +219,10 @@ def pricing(section: str | None = Query(None, max_length=20), db: Session = Depe
     out = {"version": v, "currency": "INR", "gstInclusive": True, "minDirect": MIN_DIRECT, "items": [ij(i) for i in db.scalars(q)]}
     db.commit(); return out
 
-class Line(BaseModel): code: str = Field(max_length=60); qty: int = Field(default=1, ge=1, le=MAX_QTY)
+class Line(BaseModel):
+    code: str = Field(max_length=60); qty: int = Field(default=1, ge=1, le=MAX_QTY)
+    ref: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_]{1,40}:\d{1,2}$")  # per-media SKUs: "<postId>:<item>"
+REF_SECTIONS = {"downloads"}
 class QuoteIn(BaseModel): items: list[Line] = Field(min_length=1, max_length=20)
 
 def _gst(db: Session, total: int) -> dict:
@@ -235,8 +242,9 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     for ln in b.items:
         i = db.get(PriceItem, ln.code)
         if not i or not i.active: raise HTTPException(400, f"Not available: {ln.code}")
-        x = lines.setdefault(i.code, {"code": i.code, "name": i.name, "unitPrice": i.price, "qty": 0, "refundable": i.refundable})
-        x["qty"] = min(MAX_QTY, x["qty"] + ln.qty)
+        if (i.section in REF_SECTIONS) != bool(ln.ref): raise HTTPException(400, f"{ln.code}: media reference {'required' if i.section in REF_SECTIONS else 'not allowed'}")
+        x = lines.setdefault(f"{i.code}|{ln.ref or ''}", {"code": i.code, "name": i.name, "unitPrice": i.price, "qty": 0, "refundable": i.refundable, **({"ref": ln.ref} if ln.ref else {})})
+        x["qty"] = 1 if ln.ref else min(MAX_QTY, x["qty"] + ln.qty)  # one unlock per media item
     for x in lines.values(): x["amount"] = x["unitPrice"] * x["qty"]
     sub = sum(x["amount"] for x in lines.values())
     q = ServiceQuote(user_id=u.id, book_version=v, lines=list(lines.values()), subtotal=sub, discount=0, total=sub, expires_at=M.now_ms() + QUOTE_TTL)
@@ -288,6 +296,11 @@ def refund_unreviewed(db: Session, order_id: str, reason: str) -> dict | None:
 def on_paid(db: Session, o: M.Order):
     """Called from routes_money.mark_paid (verified provider webhook only)."""
     for ln in db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.status == "pending")): ln.status = "paid"
+    q = db.scalar(select(ServiceQuote).where(ServiceQuote.order_id == o.id))
+    from . import media_rights as MR
+    kinds = {v: k for k, v in MR.SKU.items()}
+    for x in (q.lines if q else []):
+        if x.get("ref") and x["code"] in kinds: MR.grant(db, o.user_id, x["ref"], kinds[x["code"]], o.id)
 
 def _lines(db: Session, oid: str) -> list[dict]:
     return [{"code": x.code, "name": x.name, "unitPrice": x.unit_price, "qty": x.qty, "amount": x.amount, "refundable": x.refundable, "status": x.status}
