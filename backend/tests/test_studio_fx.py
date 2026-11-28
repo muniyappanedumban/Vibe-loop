@@ -62,3 +62,13 @@ def test_edl_export(client, riya, admin):
     e = client.get(f"/cutroom/jobs/{j['id']}/edl", headers=riya)
     assert e.status_code == 200 and "001  CLIP001" in e.text and "002  CLIP002" in e.text
     js = client.get(f"/cutroom/jobs/{j['id']}/edl?format=json", headers=riya).json(); assert js["events"][1]["recIn"] == 1.5
+
+
+@pytest.mark.skipif(not FF, reason="ffmpeg not installed")
+def test_beats(client, riya, admin):
+    set_features(client, admin, videoRender=True)
+    # a click every 0.5 s = 120 bpm
+    clicks = gen(["-f", "lavfi", "-i", "aevalsrc=sin(2*PI*1000*t)*lt(mod(t\\,0.5)\\,0.04):s=16000:d=6", "-c:a", "aac"], ".m4a")
+    a = upload(client, riya, "clicks.m4a", clicks)
+    r = client.get(f"/studio/beats?audioUrl={a['url']}", headers=riya).json()
+    assert len(r["beats"]) >= 6 and r["bpm"] and 100 <= r["bpm"] <= 140, r

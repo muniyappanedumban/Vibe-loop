@@ -80,6 +80,24 @@ export function StudioFx({ navigation }: any) {
       {heights.length > 1 ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{heights.map(h => <Chip key={h} label={`${h}p`} active={height === h} onPress={() => setHeight(h)} />)}</View> : null}
       <Btn title={busy || 'Render'} disabled={!src || !!busy || (op === 'lowerthird' && !title.trim()) || (op === 'frame' && style === 'split2' && !img)} onPress={make} style={{ marginTop: 10 }} />
     </Card>
+    <BeatFinder show={show} />
     {out ? <Card><Text style={T.h3}>Ready</Text><Field value={caption} onChangeText={setCaption} placeholder="Caption" maxLength={300} /><Btn title="Post as a Flick" onPress={post} style={{ marginTop: 8 }} /></Card> : null}
   </Screen>{toast}</View>);
+}
+
+/** SOC Beat Sync: find the beats in your music (GET /studio/beats) to line cuts up in Join clips. */
+function BeatFinder({ show }: { show: (m: string, k?: any) => void }) {
+  const [r, setR] = useState<{ bpm: number | null; beats: number[] } | null>(null); const [busy, setBusy] = useState(false);
+  const go = async () => {
+    try {
+      const DocumentPicker = require('expo-document-picker'); const x = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true });
+      const a = !x.canceled ? x.assets[0] : null; if (!a) return; setBusy(true);
+      const up = await uploadMedia(a.uri, a.mimeType ?? 'audio/mp4', a.name); setR(await call<any>('GET', `/studio/beats?audioUrl=${encodeURIComponent(up.url)}`));
+    } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+  };
+  return (<Card style={{ marginBottom: 10 }}>
+    <Text style={T.h3}>Beat sync</Text><Text style={[T.small, { marginVertical: 4 }]}>Find the beats in a song, then set clip ends in Join clips to these times.</Text>
+    <Btn small kind="ghost" title={busy ? 'Listening…' : 'Pick a song'} disabled={busy} onPress={go} />
+    {r ? <Text style={[T.small, { marginTop: 6 }]}>{r.bpm ? `${r.bpm} BPM · ` : ''}{r.beats.length} beats{r.beats.length ? `: ${r.beats.slice(0, 16).map(b => b.toFixed(2)).join(', ')}${r.beats.length > 16 ? '…' : ''} s` : ''}</Text> : null}
+  </Card>);
 }

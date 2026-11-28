@@ -263,3 +263,39 @@ def edl(jid: str, format: str = Query("edl", pattern="^(edl|json)$"), u: M.User 
     for ev in events:
         lines += [f"{ev['n']:03d}  {ev['reel']:<8} AV    C        {_tc(ev['srcIn'])} {_tc(ev['srcOut'])} {_tc(ev['recIn'])} {_tc(ev['recOut'])}", f"* FROM CLIP NAME: {ev['file']}"]
     return PlainTextResponse("\n".join(lines) + "\n", media_type="text/plain", headers={"Content-Disposition": f'attachment; filename="{jid}.edl"'})
+
+
+# ---- SOC Beat Sync: find the beats in your music so cuts can land on them (signal processing, no AI) ----
+#   GET /studio/beats?audioUrl=   → {bpm, beats: [seconds…], method}   first 180 s; Cutroom/JoinClips can snap cut points
+def beats_of(path: str, rate: int = 8000, win: float = 0.05) -> dict:
+    import array
+    from .render import FFMPEG
+    r = subprocess.run([FFMPEG, "-v", "error", "-i", path, "-t", "180", "-ac", "1", "-ar", str(rate), "-f", "s16le", "-"], capture_output=True, timeout=120)
+    if r.returncode != 0: raise RuntimeError("Couldn't read that audio")
+    a = array.array("h"); a.frombytes(r.stdout[: len(r.stdout) // 2 * 2]); n = int(rate * win)
+    en = [sum(x * x for x in a[i:i + n]) / n for i in range(0, len(a) - n, n)]
+    if len(en) < 20: return {"bpm": None, "beats": []}
+    beats, last = [], -1.0; k = 20                                # ~1 s moving average; peaks 1.4× above it, ≥ 0.25 s apart
+    for i in range(1, len(en) - 1):
+        lo = max(0, i - k); avg = sum(en[lo:i + k]) / len(en[lo:i + k])
+        if en[i] > 1.4 * avg and en[i] >= en[i - 1] and en[i] >= en[i + 1]:
+            t = round(i * win, 2)
+            if t - last >= 0.25: beats.append(t); last = t
+    gaps = sorted(b - a for a, b in zip(beats, beats[1:]) if 0.25 <= b - a <= 1.5)
+    bpm = round(60 / gaps[len(gaps) // 2]) if gaps else None
+    return {"bpm": bpm, "beats": beats[:600]}
+
+
+@router.get("/studio/beats")
+def beats(audioUrl: str = Query(..., max_length=200), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    if not feature(db, u, "videoRender"): raise HTTPException(403, "Video editing on the server is switched off")
+    _mf(db, audioUrl, u, ("audio", "video"))
+    from .render import path_of, release, FFMPEG
+    if not FFMPEG: raise HTTPException(503, "Audio analysis isn't installed on this server")
+    p = path_of(audioUrl)
+    if not p: raise HTTPException(404, "File missing")
+    try: out = beats_of(p)
+    except RuntimeError as e: raise HTTPException(400, str(e))
+    finally: release(p)
+    return {**out, "method": "energy peaks in 50 ms windows (first 180 s); bpm from the median gap"}
