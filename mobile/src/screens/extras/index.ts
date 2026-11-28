@@ -36,3 +36,7 @@ Object.assign(ADDON_SCREENS, { GroupInfo });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+
+// #319 price-book services: quote → checkout → orders → receipt (own line)
+import { ServiceShop, ServiceOrders, ServiceReceipt } from '../Services';
+Object.assign(ADDON_SCREENS, { ServiceShop, ServiceOrders, ServiceReceipt });
