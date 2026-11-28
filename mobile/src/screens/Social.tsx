@@ -409,7 +409,7 @@ function SparksScreen({ navigation, route }: any) {
   const st = useSocial(); const ins = useSafeAreaInsets();
   const [i, setI] = useState(Number(route?.params?.start ?? 0)); const [prog, setProg] = useState(0); const [sent, setSent] = useState<number | null>(null); const [sentMsg, setSentMsg] = useState<string | null>(null); const [held, setHeld] = useState(false); const chainsOn = useFeature('blinkChains');
   const sp = st.sparks[i]; const c = sp ? creator(sp.by) : null;
-  useEffect(() => { if (!sp) return; st.seeSpark(sp.id); setProg(0); setSent(null); }, [i]);
+  useEffect(() => { if (!sp) return; st.seeSpark(sp.id); setProg(0); setSent(null); setViewers(null); }, [i]);
   useEffect(() => { if (!sp || held) return; const t = setInterval(() => setProg(p => p + 0.02), 100); return () => clearInterval(t); }, [i, held]);  // hold anywhere to pause
   // #74: one sponsored page after the 3rd Blink (Glow only), auto-continues after 6 s or on tap
   const blinkAd = useAd('blinks'); const [adOn, setAdOn] = useState(false); const adShown = useRef(false); const { height: winH } = useWindowDimensions();
