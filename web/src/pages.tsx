@@ -385,6 +385,7 @@ export function CampaignDetail({ id }: { id: string }) {
         {(c as any).conversions && Object.keys((c as any).conversions).length > 0 && <div className="card card--flat"><h3>Measured results</h3><div className="stats">
           {Object.entries((c as any).conversions as Record<string, number>).map(([k, v]) => <Stat key={k} label={k.replace('_', ' ')} value={num(v)} />)}</div>
           <p className="muted small">{(c as any).conversionsNote}</p></div>}
+        <DeliveryCard id={c.id} />
         <p className="muted small">{c.metricsNote}</p>
         <Creatives campaign={c} />
         <Versions id={c.id} />
@@ -690,3 +691,20 @@ export function Settings({ signOut }: { signOut: () => void }) {
 export function Support() { return <HelpCenter />; }
 
 export const isNoAccount = (e: unknown) => e instanceof ApiError && e.status === 404;
+
+
+/** vlq #363: why your ad did or didn't show — measured auction outcomes per day (GET /business/campaigns/{id}/delivery). */
+type Delivery = { days: { date: string; won: number; outranked: number; freqCapped: number; pacedOut: number; belowFloor: number }[]; totals: Record<string, number>; auctions: number; winRate: number | null; tips: string[]; note: string };
+function DeliveryCard({ id }: { id: string }) {
+  const d = useLoad<Delivery>(() => api<Delivery>(`/business/campaigns/${id}/delivery?days=7`), [id]);
+  if (!d.data) return null;
+  const t = d.data.totals;
+  return <div className="card card--flat"><h3>Why your ad did or didn&apos;t show (7 days)</h3>
+    <div className="stats">
+      <Stat label="Auctions entered" value={num(d.data.auctions)} note={d.data.winRate == null ? undefined : `won ${(d.data.winRate * 100).toFixed(1)}%`} />
+      <Stat label="Won" value={num(t.won)} /><Stat label="Outranked" value={num(t.outranked)} />
+      <Stat label="Budget paced" value={num(t.pacedOut)} /><Stat label="Frequency limit" value={num(t.freqCapped)} /><Stat label="Below floor" value={num(t.belowFloor)} />
+    </div>
+    <ul className="small">{d.data.tips.map(x => <li key={x}>{x}</li>)}</ul>
+    <p className="muted small">{d.data.note}</p></div>;
+}

@@ -576,7 +576,7 @@ def auction_preview(userId: str, place: str = "feed", a: M.User = Depends(MOD), 
         start_if_due(db, c, now)
         if c.status == "active" and eligible(db, u, c, place, now): cands.append(c)
     db.commit()
-    w = AU.run(db, u, cands, cfg, now)
+    w = AU.run(db, u, cands, cfg, now, record_outcomes=False)
     rows = []
     for c in cands:
         bd = AU.bid_of(db, c); p_ctr, p_view = AU.rates(db, c.id, cfg); e = AU.ecpm(bd, p_ctr, p_view); q = AU.quality(db, c, u, p_ctr, cfg)

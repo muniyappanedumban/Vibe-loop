@@ -80,18 +80,24 @@ def freq_capped(db: Session, c, b: AdBid, u: M.User, cfg: dict, now: int) -> boo
                                                                         A.AdEvent.kind == "impression", A.AdEvent.day == day(now))) or 0
     return seen >= cap
 
-def run(db: Session, u: M.User, candidates: list, cfg: dict, now: int) -> dict | None:
+def run(db: Session, u: M.User, candidates: list, cfg: dict, now: int, record_outcomes: bool = True) -> dict | None:
     """candidates: eligible active campaigns. Returns {campaign, bid, price (billing unit), ecpm, qs, runnerUp} or None."""
-    entries = []
+    entries = []; outcome: dict[str, str] = {}   # vlq #363 delivery diagnostics (measured outcomes, see ads_delivery)
     for c in candidates:
         b = bid_of(db, c)
-        if freq_capped(db, c, b, u, cfg, now) or paced_out(db, c, b, now): continue
+        if freq_capped(db, c, b, u, cfg, now): outcome[c.id] = "freqCapped"; continue
+        if paced_out(db, c, b, now): outcome[c.id] = "pacedOut"; continue
         p_ctr, p_view = rates(db, c.id, cfg)
         e = ecpm(b, p_ctr, p_view); qs = quality(db, c, u, p_ctr, cfg)
-        if e < cfg["floorCpm"]: continue
+        if e < cfg["floorCpm"]: outcome[c.id] = "belowFloor"; continue
         entries.append({"campaign": c, "bid": b, "ecpm": e, "qs": qs, "rank": e * qs, "pCtr": p_ctr, "pView": p_view})
+    if entries:
+        entries.sort(key=lambda x: (-x["rank"], x["campaign"].at))
+        for i, x in enumerate(entries): outcome[x["campaign"].id] = "won" if i == 0 else "outranked"
+    if record_outcomes:   # the admin auction preview must not count as a real auction
+        from .ads_delivery import record
+        record(outcome, now)
     if not entries: return None
-    entries.sort(key=lambda x: (-x["rank"], x["campaign"].at))
     w = entries[0]; runner = entries[1]["rank"] if len(entries) > 1 else 0.0
     clear_ecpm = min(w["ecpm"], max(cfg["floorCpm"], runner / w["qs"]) + 1)   # second price, floor, never above own bid
     unit = {"cpm": 1000, "cpc": w["pCtr"] * 1000, "cpv": w["pView"] * 1000}[w["bid"].bid_type]
