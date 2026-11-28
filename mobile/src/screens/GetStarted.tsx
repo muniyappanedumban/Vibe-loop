@@ -3,6 +3,7 @@
 // → privacy preset (POST /me/privacy-preset) → feed prefs (PUT /me/feed-dial) → follow people (GET /onboarding/suggestions,
 // POST /onboarding/follow). Progress is saved (POST /onboarding/progress), so it resumes; skipping is always allowed.
 // Admins choose which steps run (defaults.onboarding.steps); a step the server doesn't list is skipped here too.
+import { registerPush } from '../lib/push';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -13,8 +14,8 @@ import { useFeature } from '../lib/config';
 
 type Quiz = { id: string; q: string; options: { id: string; label: string }[] };
 type Ob = { steps: string[]; step: string | null; done: boolean; interests: string[]; catalog: string[]; quiz?: Quiz[]; presets?: { id: string; label: string; blurb: string }[]; preset?: string | null };
-type Step = 'vibeQuiz' | 'interests' | 'privacy' | 'feedPrefs' | 'follow';
-const ORDER: Step[] = ['vibeQuiz', 'interests', 'privacy', 'feedPrefs', 'follow'];
+type Step = 'vibeQuiz' | 'interests' | 'privacy' | 'feedPrefs' | 'follow' | 'notifications';
+const ORDER: Step[] = ['vibeQuiz', 'interests', 'privacy', 'feedPrefs', 'follow', 'notifications'];
 const LEVELS = [{ v: 0.2, l: 'Less' }, { v: 0.5, l: 'Balanced' }, { v: 0.85, l: 'More' }];
 type Sug = { user: { id: string; handle: string; name: string; hue?: number; avatar?: string | null; verified?: boolean }; reason: string; private: boolean };
 const MAX_INTERESTS = 10;
@@ -99,6 +100,12 @@ export function GetStarted({ navigation }: any) {
         <Text style={[T.small, { marginBottom: S.md }]}>One tap sets your profile, messages and calls. You can change each one later in Settings.</Text>
         {ob.presets!.map(x => <Card key={x.id} style={{ marginBottom: 8, borderWidth: 2, borderColor: preset === x.id ? C.violet : 'transparent' }} onPress={() => setPreset(x.id)}><Row icon={preset === x.id ? 'check' : 'lock'} title={x.label} sub={x.blurb} /></Card>)}
         <Btn title={busy ? 'Saving…' : 'Continue'} icon="check" disabled={busy} style={{ marginTop: S.md }} onPress={savePreset} />
+      </>) : step === 'notifications' ? (<>
+        {/* EM-17-013: say why before the phone's own permission prompt appears; skipping is fine */}
+        <Text style={[T.h3, { marginBottom: 6 }]}>Get told when it matters</Text>
+        <Text style={[T.small, { marginBottom: S.md }]}>Messages and calls from people you know, replies to your Drops, and sign-in alerts. You choose each type later in Settings, and quiet hours keep nights calm. Your phone will ask next.</Text>
+        <Btn title={busy ? 'Asking…' : 'Allow notifications'} icon="bell" disabled={busy} onPress={() => run(async () => { const r = await registerPush(); show(r.message, r.ok ? undefined : 'err'); await next('notifications'); })} />
+        <Btn kind="ghost" title="Not now" style={{ marginTop: 8 }} disabled={busy} onPress={() => next('notifications')} />
       </>) : step === 'feedPrefs' ? (<>
         <Text style={[T.h3, { marginBottom: 6 }]}>Tune your Stream</Text>
         <Text style={[T.small, { marginBottom: S.md }]}>You can change this any time from the Stream dial.</Text>
