@@ -34,6 +34,7 @@ import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
 import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile } from './api';
 import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
+import { ThemeContrast, ThemeSchedule } from './pages/ThemeSchedule';
 import { BiPage } from './pages/BiPage';
 import { SoundsPage } from './pages/Sounds';
 import { EarnBooksPage } from './pages/EarnBooks';
@@ -1327,6 +1328,7 @@ function ThemesPage() {
   return <Gate rs={[...e.rs, pr]}>{() => <>
     <LayerBar e={e} note={e.isLang ? 'Language layers cannot change the theme — pick base, a country, zone or slab.' : 'Picking a preset saves the preset name; colour and style edits are saved on top of it. Contrast (ink on bg) must be at least 4.5:1.'} />
     <div className="grid g2">{MODS.map(m => <ThemeModule key={m} e={e} mod={m} presets={pr.data![m]} />)}</div>
+    <ThemeContrast /><ThemeSchedule presets={pr.data!} />
   </>}</Gate>;
 }
 function ThemeModule({ e, mod, presets }: { e: LE; mod: typeof MODS[number]; presets: Preset[] }) {
@@ -1353,7 +1355,7 @@ function ThemeModule({ e, mod, presets }: { e: LE; mod: typeof MODS[number]; pre
           <span>{k}</span><input className="hex mono" disabled={dis} aria-label={`${mod} ${k} hex`} data-hex={`${mod}-${k}`} value={v} maxLength={7} onChange={ev => set(k, ev.target.value)} /></label>; })}</div>
         <div className={'contrast ' + (ratio >= 4.5 ? 'ok' : 'low')}>Text contrast ink on bg: <b>{ratio ? ratio.toFixed(2) : '—'}:1</b> {ratio >= 4.5 ? '· passes WCAG AA' : '· below 4.5:1 — the server will reject this'}</div>
         <div className="selects">
-          {([['navStyle', mod === 'social' ? ['pill', 'dock'] : ['dock', 'pill']], ['radius', ['sharp', 'soft', 'round']], ['density', ['compact', 'comfy']]] as [string, string[]][]).map(([k, opts]) =>
+          {([['navStyle', mod === 'social' ? ['pill', 'dock'] : ['dock', 'pill']], ['radius', ['sharp', 'soft', 'round']], ['density', ['compact', 'comfy']], ['appearance', ['system', 'light', 'dark']]] as [string, string[]][]).map(([k, opts]) =>
             <label key={k}><span className="small muted">{k}</span><select disabled={dis} aria-label={`${mod} ${k}`} value={eff[k]} onChange={ev => set(k, ev.target.value)}>{opts.map(o => <option key={o}>{o}</option>)}</select></label>)}
         </div>
       </div>

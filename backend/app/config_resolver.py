@@ -63,7 +63,7 @@ THEME_PRESETS = {
 THEME_DEFAULT = {"social": "studio", "chat": "mono"}
 BASE["theme"] = {m: {"preset": THEME_DEFAULT[m], **THEME_PRESETS[m][THEME_DEFAULT[m]]} for m in ("social", "chat")}
 NAV_STYLES = {"social": {"pill", "dock"}, "chat": {"dock", "pill"}}
-THEME_ENUMS = {"radius": {"sharp", "soft", "round"}, "density": {"compact", "comfy"}}
+THEME_ENUMS = {"radius": {"sharp", "soft", "round"}, "density": {"compact", "comfy"}, "appearance": {"light", "dark", "system"}}  # §06 appearance: app follows OS when "system"
 COLOR_KEYS = {"social": ["primary", "secondary", "tertiary", "accent", "bg", "surface", "ink"], "chat": ["primary", "secondary", "accent", "bg", "surface", "ink"]}
 HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
@@ -107,7 +107,20 @@ def check_contrast(theme) -> str | None:
     for m in ("social", "chat"):
         t = theme.get(m, {}); r = contrast(t["ink"], t["bg"])
         if r < 4.5: return f"theme.{m}: text contrast of ink {t['ink']} on bg {t['bg']} is {r:.2f}:1 — must be at least 4.5:1 (WCAG AA)"
+        r = contrast(t["ink"], t["surface"])
+        if r < 4.5: return f"theme.{m}: text contrast of ink {t['ink']} on surface {t['surface']} is {r:.2f}:1 — must be at least 4.5:1 (WCAG AA)"
     return None
+CONTRAST_PAIRS = [("ink", "bg", 4.5, "Body text on background"), ("ink", "surface", 4.5, "Text on cards"),
+                  ("primary", "bg", 3.0, "Buttons and icons on background (WCAG 1.4.11)"), ("primary", "surface", 3.0, "Buttons on cards"),
+                  ("accent", "bg", 3.0, "Accent on background")]
+def contrast_report(theme) -> dict:
+    """Every colour pair per module with its ratio; text pairs are enforced on save, UI pairs are warnings."""
+    out = {}
+    for m in ("social", "chat"):
+        t = theme.get(m, {})
+        out[m] = [{"fg": a, "bg": b, "use": u, "min": mn, "ratio": round(contrast(t[a], t[b]), 2), "pass": contrast(t[a], t[b]) >= mn,
+                   "enforced": mn == 4.5} for a, b, mn, u in CONTRAST_PAIRS if a in t and b in t]
+    return out
 DEFAULT_ZONES = {"IN-SOUTH": {"name": "India South", "countries": ["IN"], "states": ["TN", "KA", "KL", "AP", "TS"]},
                  "IN-NORTH": {"name": "India North", "countries": [], "states": ["DL", "UP", "PB", "HR", "RJ"]},
                  "GLOBAL": {"name": "Rest of world", "countries": ["*"]}}
@@ -183,7 +196,7 @@ def followers(db: Session, uid: str) -> int:
 META_KEY = "cfg:meta"
 
 def _meta(db: Session) -> dict:
-    return {"layers": layers(db), "zones": zones(db), "slabs": slabs(db), "langs": languages(db), "ver": version(db)}
+    return {"layers": layers(db), "zones": zones(db), "slabs": slabs(db), "langs": languages(db), "ver": version(db), "sched": kv(db, "appcfg", "themeSchedule") or []}
 
 def invalidate(db: Session | None = None):
     """Drop the cached config inputs. Called by every config write (routes_config.bump). With a session, the session is marked
@@ -210,8 +223,10 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     lang = (lang or p.get("lang") or m["langs"].get("default", "en")).lower()[:3]
     slab = slab or slab_for(followers(db, user.id) if user else 0, m["slabs"])
     zone = zone_for(country, m["zones"])
-    return cache.get_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}", ttl,
-                            lambda: resolve_with(m["layers"], country, zone, slab, lang, m["ver"], m["langs"]))
+    cfg = cache.get_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}", ttl,
+                           lambda: resolve_with(m["layers"], country, zone, slab, lang, m["ver"], m["langs"]))
+    from .theme_schedule import apply as _sched
+    return _sched(cfg, zone, m.get("sched") or [])
 
 def validate_layer(key: str, override, existing: dict) -> str | None:
     """Return an error message, or None if the layer is valid."""
