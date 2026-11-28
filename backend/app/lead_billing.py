@@ -69,9 +69,13 @@ def precheck(db: Session, f) -> None:
 def charge(db: Session, f, resp) -> int:
     """One charge per valid response (idempotent). Returns paise charged (0 when billing is off)."""
     if not billing_on(db): return 0
-    from .routes_advertisers import wallet_add
-    from . import journal
-    a = _advertiser(db, f.owner_id); amt = price(db)
+    from .routes_advertisers import wallet_add, wallet
+    from . import journal, models_ads as A
+    amt = price(db)
+    # Lock the advertiser row so two leads at the same moment can't both pass the balance check (no overspend).
+    a = db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == f.owner_id).with_for_update())
+    if not a or a.status != "verified" or wallet(db, a.id) < amt:
+        raise HTTPException(409, "This form isn't accepting responses right now")  # request rolls back: nothing stored
     if wallet_add(db, a.id, "spend", -amt, idem=f"lead:{resp.id}", note=f"lead {f.id}"[:200]) is None: return 0
     journal.post(db, "lead_spend", [("advertiser_wallet", a.id, amt), ("revenue_ads", None, -amt)], idem=f"lead:{resp.id}", ref=f.id, memo="valid lead")
     return amt
@@ -109,6 +113,10 @@ def do_join(db: Session, f, u: M.User | None, want: bool) -> str | None:
         c = db.get(M.Conv, j["refId"])
         if not c or not c.group: return "blocked"
         if u.id in c.members: return "already"
+        from .routes_groups import settings as gset
+        from .v2common import blocked_between
+        g = gset(c)
+        if any(x and blocked_between(db, x, u.id) for x in [g["owner"], *g["admins"]]): return "blocked"  # blocks either way win
         if len(c.members) >= cap: return "full"
         st = {k: dict(v) for k, v in (c.state or {}).items()}; st[u.id] = {"request": False, "viaLeadForm": f.id}
         c.state = st; c.members = [*c.members, u.id]; return "joined"
@@ -145,10 +153,12 @@ def leads_loop(stop):
 
 # ---------------------------------------------------------------- exports
 def _xlsx(header: list[str], rows: list[list[str]]) -> bytes:
+    import re
+    bad = re.compile(r"[\x00-\x08\x0B\x0C\x0E-\x1F]")  # XML-illegal control characters would corrupt the file
     def cell(v, r, c):
         col = ""; n = c + 1
         while n: n, m = divmod(n - 1, 26); col = chr(65 + m) + col
-        return f'<c r="{col}{r}" t="inlineStr"><is><t xml:space="preserve">{escape(str(v))}</t></is></c>'
+        return f'<c r="{col}{r}" t="inlineStr"><is><t xml:space="preserve">{escape(bad.sub("", str(v)))}</t></is></c>'
     sheet = "".join(f'<row r="{i + 1}">' + "".join(cell(v, i + 1, j) for j, v in enumerate(row)) + "</row>" for i, row in enumerate([header, *rows]))
     files = {
         "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
@@ -169,7 +179,8 @@ def _pdf(title: str, header: list[str], rows: list[list[str]]) -> bytes:
     from reportlab.lib.styles import getSampleStyleSheet
     buf = io.BytesIO(); doc = SimpleDocTemplate(buf, pagesize=landscape(A4), title=title)
     st = getSampleStyleSheet(); body = st["BodyText"]; body.fontSize = 7
-    data = [[Paragraph(escape(h), body) for h in header]] + [[Paragraph(escape(str(v))[:300], body) for v in r] for r in rows]
+    import re; bad = re.compile(r"[\x00-\x08\x0B\x0C\x0E-\x1F]")
+    data = [[Paragraph(escape(h), body) for h in header]] + [[Paragraph(escape(bad.sub("", str(v)))[:300], body) for v in r] for r in rows]
     t = Table(data, repeatRows=1); t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF0F6"))]))
     doc.build([Paragraph(escape(title), st["Heading3"]), t]); return buf.getvalue()
 

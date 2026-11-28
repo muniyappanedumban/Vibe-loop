@@ -120,3 +120,45 @@ def test_close_sets_retention_from_close(client, admin, riya):
     f, code = setup(client, admin, riya, retentionDays=7); rid = answer(client, code["web"], 1).json()["id"]
     client.post(f"/lead-forms/{f['id']}/close", headers=riya)
     with SessionLocal() as db: r = db.get(LeadResponse, rid); assert r.purge_at - M.now_ms() > 80 * 86_400_000   # 90 days from close
+
+
+def test_concurrent_leads_never_overspend(client, admin, riya):
+    """Review M1: two responses at the same moment against a balance for one lead → exactly one is charged and stored."""
+    import threading
+    from fastapi.testclient import TestClient
+    from app.main import app
+    aid = advertiser(500); f, code = setup(client, admin, riya); billing(client, admin)
+    out, go = [], threading.Barrier(4)
+    def fire(i):
+        c = TestClient(app); go.wait()
+        out.append(c.post(f"/f/{code['web']}", json={"values": {"name": f"R{i}", "phone": f"97000{i:05d}", "guests": "1"}, "consent": True}).status_code)
+    ts = [threading.Thread(target=fire, args=(i,)) for i in range(4)]
+    for t in ts: t.start()
+    for t in ts: t.join()
+    assert sorted(out) == [200, 409, 409, 409] and wallet(aid) == 0
+    with SessionLocal() as db: assert db.query(LeadResponse).filter(LeadResponse.form_id == f["id"]).count() == 1
+
+
+def test_group_join_refused_when_blocked(client, admin, riya):
+    """Review M2: someone the group owner blocked (or who blocked the owner) can't land in the group via the form."""
+    with SessionLocal() as db:
+        c = M.Conv(title="Chai lovers", group=True, members=[RIYA], created_by=RIYA, state={RIYA: {}}); db.add(c); db.commit(); gid = c.id
+    f, code = setup(client, admin, riya, join={"kind": "group", "refId": gid})
+    h = person("usr_lj_blk")
+    from app.v2common import blocked_between
+    with SessionLocal() as db:
+        db.add(M.Edge(kind="block", user_id=RIYA, target="usr_lj_blk")); db.commit(); assert blocked_between(db, RIYA, "usr_lj_blk")
+    r = client.post(f"/f/{code['web']}", json={"values": {"name": "B", "phone": "9555555555", "guests": "1"}, "consent": True, "join": True}, headers=h).json()
+    assert r["receipt"]["joined"] == "blocked"
+    with SessionLocal() as db: assert "usr_lj_blk" not in db.get(M.Conv, gid).members
+
+
+def test_control_characters_dont_corrupt_exports(client, admin, riya):
+    """Review L3: an answer with XML-illegal control characters still gives a valid xlsx and pdf."""
+    import xml.dom.minidom
+    f, code = setup(client, admin, riya)
+    client.post(f"/f/{code['web']}", json={"values": {"name": "Bad\x01\x08Name", "phone": "9666666666", "guests": "1"}, "consent": True})
+    x = client.get(f"/lead-forms/{f['id']}/export.xlsx", headers=riya)
+    sheet = zipfile.ZipFile(io.BytesIO(x.content)).read("xl/worksheets/sheet1.xml").decode()
+    xml.dom.minidom.parseString(sheet); assert "BadName" in sheet
+    assert client.get(f"/lead-forms/{f['id']}/export.pdf", headers=riya).content[:5] == b"%PDF-"
