@@ -6,7 +6,8 @@ easy as giving it). Append-only history: every accept/withdraw is a new row.
   GET  /admin/privacy/consents?userId=    privacy perm: a user's full history
   GET  /admin/privacy/consents/stats      privacy perm: accepted count per document/version
   PUT  /admin/legal/versions              privacy perm, audited: publish new versions (users are asked again)
-Documents: terms, privacy (required for the service), marketing (optional; campaigns can respect it)."""
+Documents: terms, privacy (required for the service), marketing (optional; campaigns can respect it), voice (optional;
+EM-09-048 — only listed while features.saathiVoice is on; see voice_consent.py)."""
 import hashlib
 from fastapi import APIRouter, Depends, HTTPException, Request, Query
 from pydantic import BaseModel, Field
@@ -19,9 +20,9 @@ from .perms import perm
 
 router = APIRouter()
 PRIV = perm("privacy")
-DOCS = ("terms", "privacy", "marketing")
+DOCS = ("terms", "privacy", "marketing", "voice")
 REQUIRED = ("terms", "privacy")
-DEFAULT_VERSIONS = {"terms": "2026-11-01", "privacy": "2026-11-01", "marketing": "2026-11-01"}
+DEFAULT_VERSIONS = {"terms": "2026-11-01", "privacy": "2026-11-01", "marketing": "2026-11-01", "voice": "2026-11-28"}
 
 
 class ConsentRecord(Base):
@@ -54,13 +55,18 @@ def get_versions(db: Session = Depends(get_db)): return versions(db)
 
 @router.get("/me/consents")
 def my_consents(u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
-    s = state(db, u.id); return {"documents": s, "needsConsent": [d for d, x in s.items() if x["needsConsent"]]}
+    s = state(db, u.id)
+    from .voice_consent import switch_on
+    if not switch_on(db, u): s.pop("voice", None)
+    return {"documents": s, "needsConsent": [d for d, x in s.items() if x["needsConsent"]]}
 
 class ConsentIn(BaseModel):
     document: str = Field(pattern="^(" + "|".join(DOCS) + ")$"); version: str = Field(min_length=1, max_length=20); accepted: bool
 
 @router.post("/me/consents")
 def give(b: ConsentIn, req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
+    from .voice_consent import switch_on
+    if b.document == "voice" and not switch_on(db, u): raise HTTPException(404, "Voice help isn't available")
     if b.version != versions(db)[b.document]: raise HTTPException(409, "That isn't the current version — reload and read the latest")
     from .ratelimit import client_ip
     ip = client_ip(req); iph = hashlib.sha256(f"consent:{ip}".encode()).hexdigest()[:16] if ip else ""
