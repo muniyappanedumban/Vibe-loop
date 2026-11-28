@@ -21,6 +21,16 @@ from .perms import perm, STAFF_ROLES
 STAFF = perm("support")
 CATEGORIES = ("harassment", "violation", "complaint", "collab_dispute", "scam", "impersonation", "self_harm", "grievance", "intimate_imagery", "other")
 TARGETS = ("user", "post", "message", "product", "hood", "none")
+# HGV2-31 (#182): modules register their own report targets (job, meeting, lead_form, room, transfer, …) so Speak Up
+# never needs editing per module. A target type is ≤ 10 chars (speakup_tickets.target_type).
+#   info(db, id)       → {"label", "userId", …} or None        what staff see; userId = whose content it is
+#   visible(db, u, id) → bool                                   the reporter may only report what they can see (IDOR)
+#   remove(db, id)     → str | None                             "remove_content" action; None = not removable here
+REPORT_TARGETS: dict = {}
+def register_target(kind: str, info, visible, remove=None):
+    assert 1 <= len(kind) <= 10 and kind not in TARGETS
+    REPORT_TARGETS[kind] = {"info": info, "visible": visible, "remove": remove}
+def target_types() -> tuple: return TARGETS + tuple(REPORT_TARGETS)
 ADMIN_CATS = CATEGORIES + ("legal_order", "account_recovery") + ("account", "login", "payment", "ads_billing", "technical", "privacy_help", "feature_request", "feedback") + ("refund",)  # + EM-07 support categories; refund: payer refund requests (refund_requests.py)
 STATUSES = ("open", "reviewing", "actioned", "closed", "assigned", "waiting", "internal", "escalated", "reopened")  # EM-07 adds the last five
 HIGH = {"harassment", "scam", "impersonation"}
@@ -86,6 +96,7 @@ def target_info(db: Session, t: M.Ticket) -> dict | None:
     """Who/what the ticket points at, plus the user an action would hit."""
     if not t.target_id or t.target_type == "none": return None
     ty, tid = t.target_type, t.target_id
+    if ty in REPORT_TARGETS: return REPORT_TARGETS[ty]["info"](db, tid)
     if ty == "user":
         u = db.get(M.User, tid) or db.scalar(select(M.User).where(M.User.handle == "@" + tid.lstrip("@").lower()))
         return {"label": u.handle, "userId": u.id, "suspended": u.suspended} if u else None
@@ -100,7 +111,7 @@ def target_info(db: Session, t: M.Ticket) -> dict | None:
     return None
 
 class SpeakUpIn(BaseModel):
-    category: Literal[CATEGORIES]; targetType: Literal[TARGETS] = "none"  # type: ignore[valid-type]
+    category: Literal[CATEGORIES]; targetType: str = Field(default="none", max_length=10)  # one of target_types()
     targetId: str | None = Field(default=None, max_length=60); details: str = Field(min_length=1, max_length=2000)
     evidence: list[str] = Field(default_factory=list, max_length=10); urgent: bool = False
 
@@ -118,7 +129,9 @@ def speak_up(b: SpeakUpIn, u: M.User = Depends(write_limit("report")), db: Sessi
     import re
     if any(not re.match(r"^(/media/[\w.-]+|https://\S{1,290})$", e) for e in b.evidence): raise HTTPException(400, "Evidence must be uploaded media (/media/…) or https links")
     own_attachments(db, u, b.evidence)
+    if b.targetType not in target_types(): raise HTTPException(422, f"targetType is one of {', '.join(target_types())}")
     if b.targetType != "none" and not b.targetId: raise HTTPException(400, "targetId is required for this target type")
+    if (rt := REPORT_TARGETS.get(b.targetType)) and not rt["visible"](db, u, b.targetId): raise HTTPException(404, "Not found")  # module IDOR rule
     if b.targetType == "message":  # IDOR: you can only report messages from conversations you're in (else staff would see others' private chats)
         m = db.get(M.ChatMsg, b.targetId); c = db.get(M.Conv, m.conv_id) if m else None
         if not c or u.id not in (c.members or []): raise HTTPException(404, "Message not found")
@@ -224,7 +237,10 @@ def do_action(db: Session, a: M.User, t: M.Ticket, action: str) -> str:
         elif ty == "message": m = db.get(M.ChatMsg, tid); m.deleted, m.text = True, ""
         elif ty == "product": db.get(M.Product, tid).active = False
         elif ty == "hood": db.get(M.Town, tid).suspended = True
-        else: raise HTTPException(400, "remove_content needs a post, message, product or hood target")
+        elif ty in REPORT_TARGETS and REPORT_TARGETS[ty]["remove"]:
+            if (r := REPORT_TARGETS[ty]["remove"](db, tid)) is None: raise HTTPException(404, f"{ty} not found")
+            return r
+        else: raise HTTPException(400, "remove_content needs a post, message, product, hood or a module target that supports removal")
         return f"removed {ty}:{tid}"
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "User not found")
