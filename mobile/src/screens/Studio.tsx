@@ -1,6 +1,6 @@
 // Creation Studio — posts & quick stories with real photos, Vibe Lenses, location, tags, collab, sound tag and audience.
 import React, { useEffect, useMemo, useState } from 'react';
-import { Celebrate, useMotion } from '../lib/motion';
+import { Celebrate, useMotion, Fx } from '../lib/motion';
 import { View, Text, Pressable, ScrollView, StyleSheet, Platform } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, NotReady, useToast, Tag } from '../components/UI';
@@ -44,6 +44,7 @@ const LOOKS = [
   { key: 'festreel', name: 'Festival reel', lens: 'festival', speed: 1.5, maxSec: 15, hint: 'festive glow, 1.5×, 15 s' },
 ];
 export function NewPost({ navigation, route }: any) {
+  const moMenu = useMotion('glow.create_menu'); const moDraft = useMotion('glow.draft_saved'); const moSched = useMotion('glow.schedule_post'); const moUp = useMotion('glow.upload_progress');
   const pubFx = useMotion('glow.publish');
   const soundPick = useSoundPick(st => st.pick); const soundsOn = useFeature('sounds'); const [shopTags, setShopTags] = useState<string[]>([]);
   const so = useSocial(); const isOnline = online();
@@ -173,14 +174,13 @@ export function NewPost({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
+        {draft.state === 'saved' ? <Fx on={moDraft} kind="stamp" trigger={draft.state} style={{ position: 'absolute', right: 24, top: 86, zIndex: 5 }}><Icon name="check" size={18} color={C.mint} /></Fx> : null}
         <Header title="Make" sub={draft.state === 'saving' ? 'Saving draft…' : draft.state === 'saved' ? 'Draft saved · syncs to your other devices' : 'Drop, thought or Blink'} right={draftsOn && isOnline ? <Btn small kind="ghost" title="Drafts" icon="archive" onPress={() => navigation.navigate('Drafts')} /> : undefined} />
         <Chip label="Studio · memes, sounds & more" icon="palette" onPress={() => navigation.navigate('StudioHub')} />
         <View style={{ height: 8 }} />
         {draftLoad === 'failed' ? <Card style={{ marginBottom: 8 }}><Text style={T.small}>Couldn't open your draft. Autosave is paused so it isn't overwritten.</Text><Btn small kind="ghost" icon="redo" title="Try again" onPress={loadDraft} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Chip label="Drop" icon="image" active={mode === 'post'} onPress={() => setMode('post')} />
-          <Chip label="Thought" icon="text" active={mode === 'thought'} onPress={() => setMode('thought')} />
-          <Chip label="Blink" icon="clock" active={mode === 'story'} onPress={() => setMode('story')} />
+          {([['post', 'Drop', 'image'], ['thought', 'Thought', 'text'], ['story', 'Blink', 'clock']] as const).map(([k, l, ic], n) => <Fx key={k} on={moMenu} kind="fan" trigger={n}><Chip label={l} icon={ic} active={mode === k} onPress={() => setMode(k)} /></Fx>)}
         </View>
 
         <View style={{ marginTop: S.lg }}>
@@ -310,9 +310,10 @@ export function NewPost({ navigation, route }: any) {
         </Card> : null}
         {mode !== 'story' && isOnline ? <Card style={{ marginTop: 12 }}><Row icon="chat" title="Also send to a chat" sub="Post2Chat after publishing" right={<Toggle value={toChat} onChange={setToChat} label="Also send to chat" />} /></Card> : null}
         {mode !== 'story' && schedOn && isOnline ? <Card style={{ marginTop: 12 }}>
-          <Row icon="clock" title={schedAt ? `Goes live ${fmt(schedAt)}` : 'Schedule for later'} sub={schedAt ? 'Only you can see it until then' : `Pick a time up to ${schedMax} days ahead`} right={schedAt ? <Btn small kind="ghost" title="Now" onPress={() => setSchedAt(null)} /> : undefined} />
+<Fx on={moSched && !!schedAt} kind="spin" trigger={schedAt}><Row icon="clock" title={schedAt ? `Goes live ${fmt(schedAt)}` : 'Schedule for later'} sub={schedAt ? 'Only you can see it until then' : `Pick a time up to ${schedMax} days ahead`} right={schedAt ? <Btn small kind="ghost" title="Now" onPress={() => setSchedAt(null)} /> : undefined} /></Fx>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{schedulePresets(schedMax).map(x => <Chip key={x.label} label={x.label} active={schedAt === x.at} onPress={() => setSchedAt(x.at)} />)}</View>
         </Card> : null}
+        {busy && prog != null && prog < 1 ? <Fx on={moUp} kind="shimmer" loop><View style={{ height: 4, borderRadius: 2, backgroundColor: C.line, marginBottom: 8 }}><View style={{ height: 4, borderRadius: 2, width: `${Math.round(prog * 100)}%`, backgroundColor: C.violet }} /></View></Fx> : null}
         <Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : mode === 'story' ? `Share Blink · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={publish} style={{ marginTop: S.xl }} />
       </Screen>
       <Celebrate show={party} onDone={() => setParty(false)} />
