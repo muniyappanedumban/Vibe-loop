@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Logo } from './brand';
+import { LookPicker } from './looks';
 import {
   api, ApiError, download, CATEGORIES, CTAS, FORMATS, OBJECTIVES, PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
   type Advertiser, type Billing, type Campaign, type Creative, type Invoice, type Lead, type Report,
@@ -49,7 +50,7 @@ export function SignIn() {
   const tabs: [typeof tab, string][] = [['account', 'VibeLoop account'], ['otp', 'One-time code'], ...(g?.enabled ? [['google', 'Google'] as [typeof tab, string]] : [])];
   return (
     <main className="auth" id="main">
-      <div className="auth__glow" aria-hidden />
+      <div className="auth__glow" aria-hidden /><LookPicker />
       <form className="card auth__card rise" onSubmit={submit} aria-labelledby="auth-h">
         <p className="brand brand--lg"><Logo size={36} /> <span>Glow <b>Adworks</b></span></p>
         <h1 id="auth-h">{ticket ? 'Enter your 2-step code' : 'Sign in to advertise on Glow'}</h1>

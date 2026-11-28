@@ -74,7 +74,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
 .brand:hover .logo__loop{animation:loop 1.2s ease-in-out}
 @keyframes loop{0%{stroke-dashoffset:0}50%{stroke-dashoffset:44}100%{stroke-dashoffset:0}}
 .auth{position:relative;overflow:hidden;min-height:100vh;display:grid;place-items:center}
-.auth__glow{position:absolute;inset:-30%;background:radial-gradient(40% 40% at 30% 30%,color-mix(in srgb,var(--brand) 28%,transparent),transparent 70%),radial-gradient(35% 35% at 75% 70%,color-mix(in srgb,#ff5aa5 22%,transparent),transparent 70%);animation:drift 18s ease-in-out infinite alternate;pointer-events:none}
+.auth__glow{position:absolute;inset:-30%;background:radial-gradient(40% 40% at 30% 30%,color-mix(in srgb,var(--brand) 28%,transparent),transparent 70%),radial-gradient(35% 35% at 75% 70%,color-mix(in srgb,var(--accent2) 22%,transparent),transparent 70%);animation:drift 18s ease-in-out infinite alternate;pointer-events:none}
 @keyframes drift{from{transform:translate3d(-3%,-2%,0) rotate(0)}to{transform:translate3d(3%,2%,0) rotate(8deg)}}
 .auth__card{position:relative;max-width:420px;width:100%}
 .rise{animation:rise .45s cubic-bezier(.2,.8,.2,1) both}
@@ -87,3 +87,12 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
 main>.page{animation:rise .35s cubic-bezier(.2,.8,.2,1) both}
 .btn{transition:background .15s,transform .1s}.btn:active:not(:disabled){transform:scale(.98)}
 @media (prefers-reduced-motion:reduce){.auth__glow,.rise,main>.page,.brand:hover .logo__loop{animation:none}.card,.btn,.tab,.logo__loop{transition:none}.cards .card:hover{transform:none}}
+/* ---- 100 looks (10 palettes × 10 patterns): accent + background pattern only; text/surface contrast unchanged ---- */
+:root{--accent2:#ff5aa5;--pattern:none}
+body{background:var(--pattern),var(--bg);background-attachment:fixed}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.look{position:relative;margin-left:auto}.look__panel{position:absolute;right:0;top:44px;width:300px;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.look__row{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0}
+.swatch,.tile{width:44px;height:44px;border-radius:12px;border:2px solid var(--line);cursor:pointer;padding:0}
+.swatch--on,.tile--on{border-color:var(--text);box-shadow:0 0 0 2px var(--surface) inset}
+.auth .look{position:absolute;top:16px;right:16px}
