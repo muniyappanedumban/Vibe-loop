@@ -26,7 +26,7 @@ export function Notifications({ navigation }: any) {
   const list = all.filter(n => f === 'all' || (f === 'unread' ? !n.read : n.kind === f));
   // both.grouped_stack: 3+ pings of the same kind in a row collapse into one stack; tap to expand.
   const moStack = useMotion('both.grouped_stack'); const [openG, setOpenG] = useState<Record<string, boolean>>({});
-  const groups: typeof list[] = []; for (const n of list) { const g = groups[groups.length - 1]; if (g && g[0].kind === n.kind && n.kind !== 'system') g.push(n); else groups.push([n]); }
+  const groups: typeof list[] = []; for (const n of list) { const g = groups[groups.length - 1]; if (g && g[0].kind === n.kind && g[0].title === n.title) g.push(n); else groups.push([n]); }
   const remove = (id: string) => { if (online()) call('DELETE', `/notices/${id}`).catch(() => {}); useStore.setState(s => ({ notices: s.notices.filter(n => n.id !== id) }) as any); setOlder(o => o.filter(n => n.id !== id)); };
   const clearRead = () => { if (online()) call('DELETE', '/notices').then(() => { show('Cleared read pings'); tick(); }).catch(e => show(e.message, 'err')); useStore.setState(s => ({ notices: s.notices.filter(n => !n.read) }) as any); setOlder(o => o.filter(n => !n.read)); };
   const loadOlder = () => { const last = all[all.length - 1]; if (!last) return; call<any>('GET', `/notices?before=${last.at}&limit=30`).then(r => { setOlder(o => [...o, ...r.items]); setMore(!!r.nextBefore); }).catch(e => show(e.message, 'err')); };
