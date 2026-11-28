@@ -17,3 +17,12 @@ def test_feedback_prompt_rules(client, riya, admin):
     s = client.get("/admin/feedback", headers=admin).json()
     assert s["count"] >= 1 and s["notes"][0]["note"] == "love the Fresh tab" and "user" not in s["notes"][0]
     assert client.get("/admin/feedback", headers=riya).status_code == 403
+
+def test_post_media_alt_text(client, riya):
+    """CAT10K M050.A09: a description per photo is stored with the post's media and returned to readers."""
+    from tests.test_v6 import upload_png
+    a, b = upload_png(client, riya), upload_png(client, riya)
+    r = client.post("/posts", headers=riya, json={"kind": "photo", "text": "chai time", "media": [{"url": a, "alt": "  Two friends   sharing chai "}, {"url": b}]})
+    assert r.status_code == 200, r.text
+    m = client.get(f"/posts/{r.json()['id']}", headers=riya).json()["media"]
+    assert m[0]["alt"] == "Two friends sharing chai" and "alt" not in m[1]

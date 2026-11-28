@@ -30,14 +30,14 @@ M043.A08,Impersonation report,EXISTS,develop SU_CATS 'impersonation' admin/src/A
 M043.A09,Evidence capture,EXISTS,develop ticket evidence admin/src/App.tsx:3049,,
 M043.A10,Safety center,BUILT (vibeloop2 local),"SafetyCentre hub screen, Settings → Safety centre",,S
 M044.A01,Settings backup,MISSING,no settings backup grep hit; prefs export on origin/task/cat10k-m082-100-vibeloop4 62e96325,export/import settings JSON (server prefs already exist) — curated audit do-not-build list (020 settings backup: settings already server-synced),S
-M044.A02,Chat backup reminder,PARTIAL,chat backup local task/chat-backup-vibeloop2 9b994587,periodic reminder on device when last backup >N days,XS
-M044.A03,Backup status,PARTIAL,local task/chat-backup-vibeloop2 9b994587,show last backup time/size in settings,XS
-M044.A04,Backup schedule,MISSING,not in chat-backup branch commit msg,user-picked cadence driving the reminder (device-only),S
+M044.A02,Chat backup reminder,BUILT (vibeloop2 local),task/chat-backup-vibeloop2: last backup + weekly/monthly reminder card + “saved where you chose” note,,XS
+M044.A03,Backup status,BUILT (vibeloop2 local),task/chat-backup-vibeloop2: last backup + weekly/monthly reminder card + “saved where you chose” note,,XS
+M044.A04,Backup schedule,BUILT (vibeloop2 local),task/chat-backup-vibeloop2: last backup + weekly/monthly reminder card + “saved where you chose” note,,S
 M044.A05,Encryption status,EXISTS,develop mobile/src/chat/screens/Me.tsx:82 Lockdown 'encryption status',,
 M044.A06,Restore preview,EXISTS(local),local task/chat-backup-vibeloop2 read-only restore viewer,,
 M044.A07,Personal data export,EXISTS,develop GET /me/export routes_insights.py:86; admin DSAR routes_retention.py:2,,
 M044.A08,Retention view,PARTIAL,develop routes_retention.py retention_loop (admin policy),user-facing 'how long we keep X' read-only view of policy,S
-M044.A09,Destination status,PARTIAL,local chat-backup writes to user phone/drive,show chosen destination + reachability,XS
+M044.A09,Destination status,BUILT (vibeloop2 local),task/chat-backup-vibeloop2: last backup + weekly/monthly reminder card + “saved where you chose” note,,XS
 M044.A10,Restore checklist,MISSING,no hit,static pre-restore checklist in backup screen,XS
 M045.A01,Offline draft,PARTIAL,develop mobile/src/lib/drafts.ts + Drafts.tsx; chat drafts OWNED dendo-80 #266,,
 M045.A02,Connection indicator,EXISTS,develop components/OfflinePill.tsx:1; Chats.tsx:151 useNetInfo,,
@@ -97,7 +97,7 @@ M050.A05,Blur region,MISSING,no blur hit in media,server-side blur box via exist
 M050.A06,Text overlay,EXISTS,develop components/CanvasText.tsx,,
 M050.A07,Sticker overlay,EXISTS,develop flags_enforce.py:20 blinkStickers; Poster Maker festival stickers local cutroom 7232e5da,,
 M050.A08,Compression,EXISTS,develop lib/uploadQuality.ts:11,,
-M050.A09,Alt text,MISSING,no altText/alt_text grep,"optional description field on media item, accessibilityLabel on render",S
+M050.A09,Alt text,BUILT (vibeloop2 local),PostMediaIn.alt stored per item; Studio “Describe photo” fields; Carousel/Media read it to screen readers; test in test_app_feedback.py,,S
 M050.A10,Preview,EXISTS,develop MediaEditor frame shows exactly what is posted (:33),,
 M051.A01,Trim,EXISTS,develop components/VideoClip.tsx:11 trimStart/trimEnd; Studio.tsx:51,,
 M051.A02,Thumbnail,PARTIAL?,no cover/thumb in PostMedia.tsx; thumb in MediaTray,pick cover frame for video Drop,S

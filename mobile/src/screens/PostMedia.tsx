@@ -18,7 +18,7 @@ import { useSocial, Post } from '../store/useSocial';
 import { mediaUri } from './Studio';
 import { PostCard } from './Social';
 
-export type MediaItem = { url: string; kind: 'image' | 'video' };
+export type MediaItem = { url: string; kind: 'image' | 'video'; alt?: string };
 
 /** Swipeable carousel with page dots. Order = the order the author picked. */
 export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos }: { items: MediaItem[]; h?: number; lens?: string | null; place?: string | null; hue?: number; edit?: any; photos?: (any | null)[] | null }) {
@@ -29,7 +29,7 @@ export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos 
     <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h }}>
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={32} accessibilityLabel={`Photo ${idx + 1} of ${items.length}`}>
         {items.map((m, i) => (
-          <View key={m.url + i} style={{ width, height: h }}>
+          <View key={m.url + i} style={{ width, height: h }} accessible={!!m.alt} accessibilityRole={m.alt ? 'image' : undefined} accessibilityLabel={m.alt || undefined}>
             {m.kind === 'video' ? <VideoClip uri={mediaUri(m.url)!} edit={i === 0 ? edit : undefined} lens={lens} city={place} h={h} active={i === idx} />
               : photos?.[i] ? <EditedMedia uri={mediaUri(m.url)!} edit={photos[i]} width={width} height={h} />  // Darkroom: per-photo size/crop/filter
               : <Media uri={mediaUri(m.url)} hue={hue} lens={lens} city={place?.split(',').pop()?.trim()} h={h} />}
