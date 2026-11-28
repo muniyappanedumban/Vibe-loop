@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import * as Clipboard from 'expo-clipboard';
 import { Screen, Header, Card, Btn, Field, Chip, Tag, useToast } from '../../components/UI';
 import { call } from '../../lib/api';
 import { C, S, T } from '../../theme/tokens';
@@ -46,7 +45,7 @@ export function ExpenseCards({ route }: any) {
   const [name, setName] = useState(''); const [upi, setUpi] = useState(''); const [note, setNote] = useState(''); const [edit, setEdit] = useState<string | null>(null);
   const save = () => (edit ? act('PATCH', `/addons/b15/cards/${edit}`, { name: name.trim(), upi: upi.trim(), note: note.trim() }, 'Card updated')
     : act('POST', '/addons/b15/cards', { name: name.trim(), upi: upi.trim(), note: note.trim() }, 'Card saved')).then(r => { if (r) { setName(''); setUpi(''); setNote(''); setEdit(null); } });
-  const copy = (c: PayCard) => Clipboard.setStringAsync(c.upi).then(() => show(`Copied ${c.upi}`));
+  const copy = (c: PayCard) => require('../../lib/formatPrefs').copySensitive(c.upi).then((sec: number) => show(`Copied ${c.upi}${sec ? ` — clears in ${sec}s` : ''}`));
   const sharedIds = new Set((shared ?? []).map(s => s.id));
   return <View style={{ flex: 1 }}><Screen>
     <Header title="Expense Cards" sub="Payee cards your chat can copy in one tap — no money moves here" />

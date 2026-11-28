@@ -26,12 +26,13 @@ Batch 4 (preferences):
 - M098.A06 Autoplay — always / Wi-Fi only / never, synced; VideoClip shows tap-to-play when autoplay isn't allowed
 - M098.A10 Preference export (also covers M095.A03, M091.A06) — `GET /me/preferences/export`
 - M100.A09 Reset notifications — `POST /me/notifications/reset`
+- M097.A05 Time format (automatic / 12-hour / 24-hour, applied centrally to every time shown) · M097.A09 Clipboard timeout (recovery codes, UPI ids)
 - App: `MediaPrefs` screen. (M098.A07 feed density left for a later batch — no switch without real behaviour.)
 
 Known overlaps to resolve rather than rebuild: M086.A03 notification pause has three mechanisms (wellbeing quietMode, push
 quietHours, Night Owl). Skipped because others own them: vibeloop5 #266–#270 (curated-100 batch 1), theme/appearance
 (vibeloop3 #257/#423), content-prefs app UI (#312/#316), help screens (#345/#348).
 
-Next batches (MISSING, user-facing, no paid provider): feed density/preferred media (M098), time format & clipboard timeout (M097), important digest (M100), mindful pause & focus streak (M086), revision reminder & flashcards (M084),
+Next batches (MISSING, user-facing, no paid provider): feed density/preferred media (M098), important digest (M100), mindful pause & focus streak (M086), revision reminder & flashcards (M084),
 favourite chat & quick note (M094), restore last tab (M092.A04), idea board + feature-request vote (M082),
 voice speed & caption background (M093).

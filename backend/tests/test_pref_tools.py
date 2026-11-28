@@ -17,3 +17,10 @@ def test_switch_off(client, riya):
         st = K.state(db); K.set_switch(st, "M098.A06", "glow", False); K.save(db, st); db.commit()
     assert client.put("/me/media-prefs", headers=riya, json={"autoplay": "always"}).status_code == 403
     assert client.get("/me/media-prefs", headers=riya).json()["available"]["autoplay"] is False
+
+def test_format_prefs(client, riya):
+    assert client.get("/me/format-prefs", headers=riya).json()["timeFormat"] == "auto"
+    r = client.put("/me/format-prefs", headers=riya, json={"timeFormat": "24h", "clipboardClearSec": 30}).json()
+    assert r["timeFormat"] == "24h" and r["clipboardClearSec"] == 30
+    assert client.put("/me/format-prefs", headers=riya, json={"clipboardClearSec": 7}).status_code == 422
+    assert client.get("/me/preferences/export", headers=riya).json()["format"]["timeFormat"] == "24h"

@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Linking, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import * as Clipboard from 'expo-clipboard';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, useToast, Tag } from '../components/UI';
 import { call } from '../lib/api';
@@ -61,7 +60,7 @@ export function TwoFactor({ navigation }: any) {
   const enable = () => run(async () => { const r = await call<any>('POST', '/me/2fa/enable', { code: code.trim() }); setCodes(r.recoveryCodes); setSetup(null); setCode(''); reload(); show('Two-factor is on'); });
   const disable = () => run(async () => { await call('POST', '/me/2fa/disable', { code: code.trim() }); setCode(''); setCodes(null); reload(); show('Two-factor is off'); });
   const newCodes = () => run(async () => { const r = await call<any>('POST', '/me/2fa/recovery-codes', { code: code.trim() }); setCodes(r.recoveryCodes); setCode(''); reload(); });
-  const copy = async (t: string, what: string) => { await Clipboard.setStringAsync(t); show(`${what} copied`); };
+  const copy = async (t: string, what: string) => { const sec = await require('../lib/formatPrefs').copySensitive(t); show(`${what} copied${sec ? ` — clears in ${sec}s` : ''}`); };
 
   return (
     <View style={{ flex: 1 }}>

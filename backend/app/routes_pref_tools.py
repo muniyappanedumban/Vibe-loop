@@ -1,6 +1,7 @@
 """CAT10K preference tools (vibeloop4):
   M098.A06 Autoplay                             GET/PUT /me/media-prefs {autoplay: always|wifi|never} (VideoClip honours it)
   M098.A10 Preference export (also M095.A03, M091.A06)  GET /me/preferences/export — one JSON of every preference we keep
+  M097.A05 Time format · M097.A09 Clipboard timeout   GET/PUT /me/format-prefs {timeFormat: auto|12h|24h, clipboardClearSec: 0|30|60|120}
   M100.A09 Reset notifications                  POST /me/notifications/reset — push categories, quiet hours and per-activity
                                                 switches back to defaults (other people's features keep their own keys)
 Stored in User.settings (media), existing stores are read, never copied. Each behind its catalogue switch.
@@ -16,7 +17,7 @@ from .security import current_user, audit
 from . import catalog10k as K
 
 router = APIRouter()
-ITEM = {"autoplay": K.item_id(98, 6, 2), "export": K.item_id(98, 10, 1), "reset": K.item_id(100, 9, 1)}
+ITEM = {"time": K.item_id(97, 5, 2), "clipboard": K.item_id(97, 9, 2), "autoplay": K.item_id(98, 6, 2), "export": K.item_id(98, 10, 1), "reset": K.item_id(100, 9, 1)}
 MEDIA_DEFAULT = {"autoplay": "wifi"}
 
 
@@ -42,7 +43,7 @@ def export(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = u.settings or {}
     out = {"exportedAt": M.now_ms(), "account": {"handle": u.handle},
            "notifications": {"push": s.get("push") or {}, "quietHours": s.get("quietHours") or {"on": False}, "activity": s.get("activity") or {}},
-           "media": media(u), "privacy": {k: v for k, v in ((u.social or {}).get("privacy") or {}).items()},
+           "media": media(u), "format": fmt(u), "privacy": {k: v for k, v in ((u.social or {}).get("privacy") or {}).items()},
            "appearance": {k: s[k] for k in ("theme", "language", "lang") if k in s}}
     try:
         from .routes_wellbeing import prefs_of; out["wellbeing"] = prefs_of(db, u.id)
@@ -65,3 +66,22 @@ def reset_notifications(u: M.User = Depends(current_user), db: Session = Depends
     u.settings = s; audit(db, u.handle, "notifications.reset", ""); db.commit()
     from .push import get_push_prefs
     return get_push_prefs(u, db)
+
+
+FORMAT_DEFAULT = {"timeFormat": "auto", "clipboardClearSec": 60}
+def fmt(u: M.User) -> dict: return {**FORMAT_DEFAULT, **((u.settings or {}).get("format") or {})}
+
+class FormatIn(BaseModel):
+    timeFormat: Literal["auto", "12h", "24h"] | None = None; clipboardClearSec: Literal[0, 30, 60, 120] | None = None
+
+@router.get("/me/format-prefs")
+def get_format(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    st = K.state(db)
+    return {**fmt(u), "available": {"timeFormat": K.enabled(st, ITEM["time"], "glow"), "clipboard": K.enabled(st, ITEM["clipboard"], "glow")}}
+
+@router.put("/me/format-prefs")
+def put_format(b: FormatIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if b.timeFormat is not None: K.require_on(db, ITEM["time"], "glow")
+    if b.clipboardClearSec is not None: K.require_on(db, ITEM["clipboard"], "glow")
+    u.settings = {**(u.settings or {}), "format": {**fmt(u), **b.model_dump(exclude_none=True)}}
+    db.commit(); return get_format(u, db)
