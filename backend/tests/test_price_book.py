@@ -152,7 +152,7 @@ def test_old_book_reconciled_forward_only(client):
 
 def test_ad_rate_card_proposed_off_and_one_cpl():
     ads = [x for x in PB.SEED if x[0] == "ads"]
-    assert len(ads) == 13 and PB.status_of("ads") == "proposed"  # 9 Glow rate card + 4 Hush placements
+    assert len(ads) == 16 and PB.status_of("ads") == "proposed"  # 9 Glow rate card + 4 Hush placements + 3 fee/agency
     assert not any("lead" in n.lower() for _, _, n, *_ in ads) and PB.ADS_CPL == "leads.valid_lead_response"
 
 

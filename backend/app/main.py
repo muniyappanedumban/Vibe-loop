@@ -747,6 +747,7 @@ from . import routes_device_login; app.include_router(routes_device_login.router
 from . import routes_account_mode; app.include_router(routes_account_mode.router)  # HGV2-02 general/professional/organisation + Hush/Glow + work switch
 from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped QR invite tokens (features.qrTokens)
 from . import media_rights; app.include_router(media_rights.router)  # §5 media downloads + watermark-free/UHD entitlements (features.mediaDownloads)
+from . import badges; app.include_router(badges.router)  # #348 verification badge types (admin on/off, paid review SKU off)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
 from . import staff_security; app.include_router(staff_security.router)  # EM-19 staff scope, session lifetime, IP allow-list, break-glass
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage

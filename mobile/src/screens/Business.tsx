@@ -11,6 +11,7 @@ import { SkeletonCard, FadeInUp } from '../lib/motion';
 import { MediaTray } from '../components/MediaTray';
 import { useMediaTray } from '../lib/media';
 import { call, online, useSession } from '../lib/api';
+import { PaySheet, PayOrder } from '../components/PaySheet';
 
 const inr = (p?: number | null) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
@@ -31,10 +32,10 @@ function useLoad<T>(path: string | null, deps: any[] = []) {
 export function Business({ navigation }: any) {
   const acc = useLoad<any>('/business/account'); const list = useLoad<any>(acc.d ? '/business/campaigns' : null, [acc.d?.id]); const { toast, show } = useToast();
   const [f, setF] = useState<any>({ businessName: '', email: '', category: 'local', phone: '', website: '', taxId: '' }); const [busy, setBusy] = useState(false);
-  const [topup, setTopup] = useState('500');
+  const [topup, setTopup] = useState('500'); const [pay, setPay] = useState<PayOrder | null>(null);
   const create = async () => { setBusy(true); try { await call('POST', '/business/account', f); show('Business created — we’ll verify it shortly'); acc.reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const addFunds = async () => { const amt = Math.round(Number(topup) * 100); if (!amt) return; setBusy(true);
-    try { const r = await call<any>('POST', '/business/wallet/topup', { amount: amt }); if (r.payUrl) Linking.openURL(r.payUrl).catch(() => {}); show(r.testMode ? 'Test payment opened — the wallet updates when it’s paid' : 'Payment opened'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+    try { const r = await call<any>('POST', '/business/wallet/topup', { amount: amt }); if (r.payUrl) setPay({ ...r, amount: amt }); else show(r.message ?? 'Order created'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   if (!online()) return <Screen><Header title="Ads Manager" /><Card><Text style={T.small}>Sign in to manage ads.</Text></Card></Screen>;
   if (acc.err?.status === 403) return <Screen><Header title="Ads Manager" /><Card><Text style={T.small}>Ads Manager is switched off right now.</Text></Card></Screen>;
   if (acc.err?.status === 404) return (
@@ -85,7 +86,7 @@ export function Business({ navigation }: any) {
             <Text style={T.small}>{inr(c.spent)} of {inr(c.budget)} · {(c.impressions ?? 0).toLocaleString('en-IN')} impressions · {c.clicks ?? 0} clicks{c.ctr != null ? ` · CTR ${(c.ctr * 100).toFixed(2)}%` : ''}</Text>
           </Card></FadeInUp>)) : <Card><Text style={T.small}>No campaigns yet. Create one — it starts as a draft until you submit it for review.</Text></Card>}
       </>)}
-    </Screen>{toast}</View>
+    </Screen>{toast}<PaySheet order={pay} title="Add funds to your ad wallet" onClose={() => setPay(null)} /></View>
   );
 }
 

@@ -69,6 +69,10 @@ SEED: list[tuple[str, str, str, int, bool]] = [
     *[("ads", _A, n, r, False) for n, r in [("Campaign setup", 5), ("Optional creative review", 0), ("Minimum campaign budget", 50),
         ("CPM per 1,000 valid impressions", 20), ("CPC per valid click", 2), ("CPV per qualified view", 1),
         ("CPI per attributed valid install", 5), ("CPA per approved conversion", 10), ("Fixed placement per day", 99)]],
+    # Owner request 28 Nov (#348): campaign platform fee + ad-setup persons (agencies/teams). Amounts not approved → 0, OFF.
+    *[("ads", _A, n, 0, False) for n in ("Campaign platform fee", "Agency seat setup", "Agency managed campaign fee")],
+    # Verification badge reviews, one per badge type (badges.py). Not the ₹49 company review, which stays as is.
+    *[("badges", _A, f"{n} badge review", 0, False) for n in ("Creator", "Business", "Professional", "Organisation", "Public figure")],
     # Hush placements (owner decision 28 Nov): each its own admin price; amount not set → 0 placeholder, OFF; the
     # placement switches themselves live in ads policy (hushAds / hushPlacements, default off).
     *[("ads", _A, f"Hush {n} placement rate", 0, False) for n in ("inbox", "moods", "channels", "directory")],
@@ -82,7 +86,7 @@ SECTIONS = tuple(dict.fromkeys(s for s, *_ in SEED))
 # packages, lead bundles) are REFERENCE ONLY: seeded disabled and can never be activated. Proposed amounts (ad rate
 # card, plans) are disabled sandbox SKUs until the owner approves them.
 HISTORICAL = {"installs", "company_installs", "lead_packs"}
-PROPOSED = {"ads", "downloads"}  # §7 ad rate card: disabled sandbox SKUs until the owner approves; CPL is leads.valid_lead_response
+PROPOSED = {"ads", "downloads", "badges"}  # §7 ad rate card: disabled sandbox SKUs until the owner approves; CPL is leads.valid_lead_response
 ADS_CPL = "leads.valid_lead_response"
 RANGE = {"service": (100, 900), "pack": (1000, 100_000), "review": (4900, 4900)}
 
@@ -98,6 +102,8 @@ META: dict[str, dict] = {
     "meetings": {**_SVC, "module": "work", "unit": "meeting", "entitlement": "one_meeting"},
     "leads": {**_SVC, "module": "reach", "unit": "form_or_valid_response", "payer": "advertiser", "entitlement": "lead_tools",
               "refundPolicy": "invalid_leads_reversed"},
+    "badges": {**_SVC, "module": "work", "unit": "review", "feeType": "badge_review", "entitlement": "one_badge_review",
+               "refundPolicy": "refund_if_review_not_performed"},
     "verification": {**_SVC, "module": "work", "unit": "review", "feeType": "review", "entitlement": "one_review",
                      "refundPolicy": "refund_if_review_not_performed"},
     "company_jobs": {**_SVC, "module": "work", "unit": "posting", "payer": "employer", "entitlement": "one_posting"},
@@ -125,6 +131,7 @@ def check_live(section: str, code: str, price: int, active: bool, slab: dict | N
             if x: check_live(section, code, x, True)
     st = status_of(section)
     if st != "approved": raise HTTPException(409, f"{code}: {st} line — reference only, cannot be activated")
+    if META[section]["feeType"] not in RANGE: raise HTTPException(409, f"{code}: no owner-approved price range for this fee type yet")
     lo, hi = RANGE[META[section]["feeType"]]
     if not lo <= price <= hi: raise HTTPException(409, f"{code}: ₹{price / 100:g} is outside the approved range ₹{lo / 100:g}–₹{hi / 100:g}")
 NOTE = {"installs": "Historical reference only — not sold; installs are never guaranteed", "company_installs": "Historical reference only — not sold; installs are never guaranteed",
