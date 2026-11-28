@@ -17,7 +17,7 @@ import { VideoClip } from '../components/VideoClip';
 import { mediaUri } from './Studio';
 import { ago } from '../lib/util';
 import { switchModule } from '../components/ModuleSwitch';
-import { chat } from '../chat/useChat';
+import { chat, useChat } from '../chat/useChat';
 import { checkout, openPurchase } from './Money2';
 
 type Page = { slug: string; module: string; kind: string; title: string; summary?: string; body?: string; coverUrl?: string | null; items?: any[]; updatedAt?: number; version?: number };
@@ -252,6 +252,18 @@ export function AvailabilityBadge({ department }: { department?: string }) {
   );
 }
 
+// Verified support channels (#343); ?state= uses the state's own channels where an admin set them. Works signed out.
+const CH_LABEL: Record<string, string> = { hush: 'Hush', glow: 'Glow', professional: 'Professional', grievance: 'Grievance', general: 'General', privacy: 'Privacy', business: 'Business', messaging_calls: 'Messages & calls', account_privacy: 'Account privacy', content_creator: 'Creators', moderation: 'Moderation', website: 'Website' };
+function SupportContacts({ module }: { module: 'glow' | 'hush' }) {
+  const state = useChat(s => (s.profile as any)?.state) as string | undefined;
+  const [ch, setCh] = useState<Record<string, { email?: string; phone?: string; url?: string; hours?: string }> | null>(null);
+  useEffect(() => { call<any>('GET', `/support/contacts?module=${module}${state ? `&state=${encodeURIComponent(state)}` : ''}`).then(r => setCh(r.channels ?? {})).catch(() => setCh(null)); }, [module, state]);
+  const keys = Object.keys(ch ?? {});
+  if (!keys.length) return null;
+  return <Section title="Contact us"><Card>{keys.map(k => { const c = ch![k]; const open = c.email ? `mailto:${c.email}` : c.phone ? `tel:${c.phone.replace(/\s/g, '')}` : c.url;
+    return <Row key={k} icon="send" title={CH_LABEL[k] ?? k} sub={[c.email, c.phone, c.hours].filter(Boolean).join(' · ')} onPress={open ? () => Linking.openURL(open).catch(() => {}) : undefined} />; })}</Card></Section>;
+}
+
 function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; navigation: any }) {
   const [home, setHome] = useState<{ welcome?: string; categories: { id: string; name: string; articles: HelpItem[] }[]; popular: HelpItem[] } | null>(null);
   const [q, setQ] = useState(''); const [res, setRes] = useState<{ items: HelpItem[]; contactSupport: boolean } | null>(null); const [open, setOpen] = useState<string | null>(null);
@@ -267,6 +279,7 @@ function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; naviga
         : <Text style={T.small}>No articles matched.</Text>}
         {res.contactSupport ? <Btn small kind="ghost" icon="flag" title="Contact support" onPress={() => navigation.navigate('SpeakUp')} style={{ marginTop: 8 }} /> : null}</Card> : null}
       <AvailabilityBadge />
+      <SupportContacts module={module} />
       {home.popular?.length ? <Section title="Popular"><Card>{home.popular.slice(0, 6).map(i => <Row key={i.slug} icon="spark" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)}</Card></Section> : null}
       {home.categories?.length ? <Section title="Topics"><Card>{home.categories.map(c => <View key={c.id}>
         <Row icon="book" title={c.name} sub={`${c.articles.length} article${c.articles.length === 1 ? '' : 's'}`} onPress={() => setOpen(open === c.id ? null : c.id)} />
