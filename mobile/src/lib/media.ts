@@ -101,6 +101,8 @@ export function useMediaTray(max = 10) {
   const addRemote = useCallback((list: { url: string; uri: string; kind: 'image' | 'video'; edit?: MediaEdit; width?: number; height?: number }[]) =>
     setItems(list.map(m => ({ id: nid(), file: { uri: m.uri, name: m.url.split('/').pop() ?? 'media', mime: m.kind === 'video' ? 'video/mp4' : 'image/jpeg', size: 0, kind: m.kind, width: m.width, height: m.height }, status: 'done' as const, progress: 1, url: m.url, edit: m.edit })).slice(0, max)), [max]);
   const remove = useCallback((id: string) => setItems(xs => xs.filter(x => x.id !== id)), []);
+  /** Swap one item for an already-uploaded server photo (magic filters, #329): it posts as-is, no re-upload. */
+  const swapRemote = useCallback((id: string, url: string, uri: string) => setItems(xs => xs.map(x => (x.id === id ? { ...x, file: { ...x.file, uri, mime: 'image/jpeg', name: url.split('/').pop() ?? 'magic.jpg' }, status: 'done' as const, progress: 1, url, edit: undefined } : x))), []);
   const replace = useCallback((id: string, file: PickedMedia) => setItems(xs => xs.map(x => (x.id === id ? { id: x.id, file, status: 'ready', progress: 0, edit: x.edit } : x))), []);
   const move = useCallback((id: string, dir: -1 | 1) => setItems(xs => { const i = xs.findIndex(x => x.id === id); const j = i + dir; if (i < 0 || j < 0 || j >= xs.length) return xs; const c = [...xs]; [c[i], c[j]] = [c[j], c[i]]; return c; }), []);
   const clear = useCallback(() => setItems([]), []);
@@ -119,5 +121,5 @@ export function useMediaTray(max = 10) {
   const uploadAll = useCallback(async (): Promise<string[]> => { const out: string[] = []; for (const it of ref.current) out.push(await uploadOne(it)); return out; }, []);
   const retry = useCallback((id: string) => { const it = ref.current.find(x => x.id === id); return it ? uploadOne(it) : Promise.resolve(''); }, []);
   const progress = items.length ? items.reduce((a, x) => a + (x.status === 'done' ? 1 : x.progress), 0) / items.length : 0;
-  return { items, add, addRemote, remove, replace, move, clear, setEdit, editAll, apiEdits, uploadAll, retry, progress, full: items.length >= max, max };
+  return { items, add, addRemote, remove, swapRemote, replace, move, clear, setEdit, editAll, apiEdits, uploadAll, retry, progress, full: items.length >= max, max };
 }
