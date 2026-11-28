@@ -32,3 +32,15 @@ def test_drop_expiry(client, riya):
     with SessionLocal() as db:
         r = db.get(M.KV, ("postExpiry", "index")); r.value = {post["id"]: M.now_ms() - 1}; db.commit()
         assert LR.expire_due(db) == 1 and db.get(M.Post, post["id"]).hidden
+
+
+def test_drop_expiry_window_is_admin_limit(client, riya, admin):
+    post = client.post("/posts", headers=riya, json={"kind": "thought", "text": "expiry limits"}).json()
+    assert client.get("/app-config").json()["limits"]["postExpiryMaxDays"] == 365
+    assert client.put("/admin/config/base", headers=admin, json={"limits": {"postExpiryMinMin": 60, "postExpiryMaxDays": 7}}).status_code in (200, 201)
+    try:
+        assert client.put(f"/posts/{post['id']}/expiry", headers=riya, json={"at": M.now_ms() + 30 * 60_000}).status_code == 400
+        assert client.put(f"/posts/{post['id']}/expiry", headers=riya, json={"at": M.now_ms() + 8 * 86_400_000}).status_code == 400
+        assert client.put(f"/posts/{post['id']}/expiry", headers=riya, json={"at": M.now_ms() + 2 * 86_400_000}).status_code == 200
+    finally:
+        client.put("/admin/config/base", headers=admin, json={"limits": {"postExpiryMinMin": 10, "postExpiryMaxDays": 365}})

@@ -30,6 +30,16 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
             "publishAt": p.publish_at, "scheduled": p.publish_at is not None, "pinned": bool(p.pinned_at), "commentCount": pre["ccount"].get(p.id, 0),
             "poll": ({"q": p.poll["q"], "options": [{"text": o["text"], "votes": o["votes"]} for o in p.poll["options"]], "myVote": (p.poll.get("voters") or {}).get(me.id)} if p.poll else None)}
 
+# EM-13-111: collab label shows only once the partner accepts (kept outside the dict above so other PRs' edits to it don't collide)
+_post_json_base = post_json
+def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> dict:
+    if pre is None: pre = preload_posts(db, [p])
+    d = _post_json_base(db, p, me, pre)
+    st = (pre.get("collab") or {}).get(p.id, "accepted")
+    if p.collab and st != "accepted" and p.author_id != me.id: d["collab"] = None
+    d["collabStatus"] = st if p.collab else None
+    return d
+
 def preload_posts(db: Session, posts: list) -> dict:
     """3 queries for any number of posts (reaction counts, inline comments via window function, comment totals) — no N+1."""
     ids = [p.id for p in posts]
@@ -43,6 +53,9 @@ def preload_posts(db: Session, posts: list) -> dict:
     for c in db.scalars(select(M.Comment).join(sub, sub.c.id == M.Comment.id).where(sub.c.rn <= POST_COMMENTS_INLINE).order_by(M.Comment.post_id, M.Comment.at, M.Comment.id)):
         out["comments"].setdefault(c.post_id, []).append(c)
     out["ccount"] = dict(db.execute(select(M.Comment.post_id, func.count()).where(*vis).group_by(M.Comment.post_id)).all())
+    # EM-13-111: collab tags need the partner's yes (KV "collab"/<post id>); posts from before this have no row = accepted
+    cids = [p.id for p in posts if p.collab]
+    out["collab"] = {r.key: (r.value or {}).get("status") for r in db.scalars(select(M.KV).where(M.KV.ns == "collab", M.KV.key.in_(cids)))} if cids else {}
     return out
 
 def posts_json(db: Session, posts: list, me: M.User) -> list[dict]:

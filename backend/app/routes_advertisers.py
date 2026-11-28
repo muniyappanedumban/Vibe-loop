@@ -35,6 +35,7 @@ router.include_router(BILL.router)
 router.include_router(MEAS.router)
 FIN = perm("finance")
 MOD = perm("moderation")
+REVIEW = perm("adreview")   # India-only §14: campaign reviewers review, nothing else
 DAY = 86_400_000
 HOUR = 3_600_000
 CATEGORIES = ("retail", "food", "education", "entertainment", "tech", "services", "travel", "beauty", "fitness", "local", "other")
@@ -461,7 +462,7 @@ class ReviewIn(BaseModel):
     note: str = Field(default="", max_length=300)
 
 @router.post("/admin/campaigns/{cid}/review")
-def review(cid: str, b: ReviewIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
     c = db.get(A.Campaign, cid)
     if not c: raise HTTPException(404, "Campaign not found")
     allowed = {"approve": ("pending",), "reject": ("pending",), "request_changes": ("pending",), "pause": ("approved", "active"),
