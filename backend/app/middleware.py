@@ -53,7 +53,8 @@ def access_gate(headers: dict):
     db = SessionLocal()
     try:
         u = optional_user(db, headers.get(b"authorization", b"").decode("latin-1"))
-        acc = resolve(db, None, country=u and (u.profile or {}).get("country") or (hc if len(hc) == 2 and hc.isalpha() else None)).get("access") or {}
+        # EM-11-018: resolve for the signed-in person, so a zone layer (state / district / PIN) can put just that region in maintenance
+        acc = resolve(db, u, country=u and (u.profile or {}).get("country") or (hc if len(hc) == 2 and hc.isalpha() else None)).get("access") or {}
         from .perms import STAFF_ROLES
         if acc.get("maintenance") and not (u and u.role in STAFF_ROLES):
             return 503, acc.get("maintenanceMessage") or "Down for maintenance", [(b"retry-after", b"300")]
