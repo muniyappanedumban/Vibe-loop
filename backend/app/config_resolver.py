@@ -89,12 +89,15 @@ THEME_PRESETS = {
     "social": {"studio": _p("#1B2A7A", "#3A3FB8", "#E5488A", "#F3F4F8", "#0E1838", "dock", tertiary="#111A55", radius="soft"),
                "prism": _p("#6C3BFF", "#FF3D9A", "#C8F45A", "#F4F2FA", "#120F24", "pill", tertiary="#FF8A3D"),
                "sunset": _p("#FF5A5F", "#FF9A3D", "#2EC4B6", "#FFF6F0", "#2B1B17", "dock", tertiary="#FFD23F"),
-               "ocean": _p("#2563EB", "#06B6D4", "#A3E635", "#F1F6FD", "#0B1B33", "pill", tertiary="#22D3EE")},
+               "ocean": _p("#2563EB", "#06B6D4", "#A3E635", "#F1F6FD", "#0B1B33", "pill", tertiary="#22D3EE"),
+               # vlq #365 "Site look": matches the website/landing (violet #5B4CF5, ink #0D0B1A, bg #F6F5FB). Optional preset.
+               "site": _p("#5B4CF5", "#8A7DFF", "#3B6EF5", "#F6F5FB", "#0D0B1A", "pill", tertiary="#ECEBFE", radius="soft")},
     # "mono" (default) = Lagoon v6 for Hush: calm sea-navy brand, teal/sea accent, softer sea-tinted canvas, same dock.
     "chat": {"mono": _p("#173B66", "#0E7C86", "#19A79B", "#F1F6F7", "#0C1E28", "dock", mod="chat"),
              "aqua": _p("#00C2A8", "#14A8E6", "#FFC93C", "#EEF7F5", "#0B1F24", "dock", mod="chat"),
              "midnight": _p("#7C3AED", "#22D3EE", "#F472B6", "#F3F1FF", "#160F2E", "pill", mod="chat"),
-             "coral": _p("#FF6B5A", "#FF9F1C", "#2EC4B6", "#FFF4F1", "#2A1410", "dock", mod="chat")},
+             "coral": _p("#FF6B5A", "#FF9F1C", "#2EC4B6", "#FFF4F1", "#2A1410", "dock", mod="chat"),
+             "site": _p("#5B4CF5", "#8A7DFF", "#3B6EF5", "#F6F5FB", "#0D0B1A", "dock", mod="chat")},  # vlq #365 Site look
 }
 THEME_DEFAULT = {"social": "studio", "chat": "mono"}
 BASE["theme"] = {m: {"preset": THEME_DEFAULT[m], **THEME_PRESETS[m][THEME_DEFAULT[m]]} for m in ("social", "chat")}
