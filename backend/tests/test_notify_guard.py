@@ -1,0 +1,27 @@
+"""India-only admin spec §11 (vibeloop4): notification sandbox never sends; daily cap on social pushes, essentials uncapped."""
+from app import push, models as M
+from app.db import SessionLocal
+from tests.test_v6 import expo  # noqa: F401
+from tests.test_trust_safety import cfg
+
+def uid(client, h): return client.get("/me", headers=h).json()["id"]
+
+def test_sandbox_records_but_never_sends(client, admin, riya, expo):
+    client.post("/push/token", headers=riya, json={"token": "ExponentPushToken[riya]", "platform": "android"})
+    cfg(client, admin, {"safety": {"pushSandbox": True}})
+    push._send(uid(client, riya), "comment", "Aanya commented", "nice", {})
+    push._send(uid(client, riya), "message", "New message", "hi", {}, force=True)       # even forced/essential
+    assert expo == []
+    with SessionLocal() as db:
+        assert db.query(M.PushSend).filter_by(user_id=uid(client, riya), status="sandboxed").count() == 2
+
+def test_daily_cap_on_social_only(client, admin, riya, expo):
+    client.post("/push/token", headers=riya, json={"token": "ExponentPushToken[riya]", "platform": "android"})
+    cfg(client, admin, {"limits": {"pushDailyCapSocial": 2}})
+    me = uid(client, riya)
+    for _ in range(4): push._send(me, "comment", "social-c", "b", {})
+    for _ in range(3): push._send(me, "message", "msg-m", "b", {})
+    social_sent = [x for b in expo for x in b["json"] if x.get("title") == "social-c"]
+    msgs = [x for b in expo for x in b["json"] if x.get("title") == "msg-m"]
+    assert len(social_sent) == 2 and len(msgs) == 3
+    with SessionLocal() as db: assert db.query(M.PushSend).filter_by(user_id=me, status="capped").count() == 2

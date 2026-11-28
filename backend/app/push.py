@@ -69,6 +69,23 @@ def queue(uid: str, kind: str, title: str, body: str, data: dict | None = None, 
 def _send_notice(uid: str, n: dict):
     _send(uid, n["kind"], n["title"], n.get("body") or "", {"route": n.get("route"), "params": n.get("params"), "kind": n["kind"], "noticeId": n.get("id")}, False, n.get("module"))
 
+UNCAPPED = {"messages", "calls", "money", "account", "location"}
+
+def notify_hold(db, u: M.User, kind: str, force: bool = False) -> str | None:
+    """'sandboxed' when the notification sandbox is on (nothing is sent), 'capped' when this person already got today's
+    allowance of social/marketing pushes, else None. Essential categories are never capped."""
+    import os
+    from .user_app import setting
+    if os.environ.get("NOTIFY_SANDBOX") == "1" or setting(db, "safety.pushSandbox"): return "sandboxed"
+    cap = int(setting(db, "limits.pushDailyCapSocial") or 0)
+    if cap and not force and CATEGORY.get(kind, "account") not in UNCAPPED:
+        day0 = int(datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000)
+        social = [k for k, c in CATEGORY.items() if c not in UNCAPPED]
+        n = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == u.id, M.PushSend.status == "sent",
+                                                                         M.PushSend.kind.in_(social), M.PushSend.at >= day0)) or 0
+        if n >= cap: return "capped"
+    return None
+
 def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None):
     db = SessionLocal()
     try:
@@ -91,6 +108,11 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
                 if gate == "nopreview":
                     body = "New message"
                     if kind == "addon": title = "VibeLoop"  # add-on titles carry chat content (names, places, items)
+        # India-only admin spec §11 (vibeloop4): sandbox never sends; social/marketing pushes respect a daily cap.
+        held = notify_hold(db, u, kind, force)
+        if held:
+            for t in toks: db.add(M.PushSend(user_id=uid, kind=kind, provider=t.provider, status=held, error=f"{CATEGORY.get(kind, 'account')}: {title[:60]}"))
+            db.commit(); return
         expo = [t for t in toks if t.provider == "expo"]
         for t in toks:
             if t.provider != "expo": db.add(M.PushSend(user_id=uid, kind=kind, provider=t.provider, status="skipped", error="FCM sending not configured — use Expo tokens"))
