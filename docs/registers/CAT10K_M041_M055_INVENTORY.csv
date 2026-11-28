@@ -38,7 +38,7 @@ M044.A06,Restore preview,EXISTS(local),local task/chat-backup-vibeloop2 read-onl
 M044.A07,Personal data export,EXISTS,develop GET /me/export routes_insights.py:86; admin DSAR routes_retention.py:2,,
 M044.A08,Retention view,BUILT (vibeloop2 local),"GET /retention/policy (plain words from the live staff policy) + RetentionView, Settings → Privacy",,S
 M044.A09,Destination status,BUILT (vibeloop2 local),task/chat-backup-vibeloop2: last backup + weekly/monthly reminder card + “saved where you chose” note,,XS
-M044.A10,Restore checklist,MISSING,no hit,static pre-restore checklist in backup screen,XS
+M044.A10,Restore checklist,BUILT (vibeloop2 local),task/chat-backup-vibeloop2: 3-step checklist above Open a backup,,XS
 M045.A01,Offline draft,OWNED dendo-80 #266,develop mobile/src/lib/drafts.ts + Drafts.tsx; chat drafts OWNED dendo-80 #266,curated 003 Hush composer draft autosave,
 M045.A02,Connection indicator,EXISTS,develop components/OfflinePill.tsx:1; Chats.tsx:151 useNetInfo,,
 M045.A03,Retry queue,EXISTS,develop screens/OutboxScreen.tsx; routes_chat.py:280 idempotent re-send,,
