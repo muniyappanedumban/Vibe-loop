@@ -8,6 +8,7 @@ Your own uploads in, a new private upload out. FFmpeg only — no AI, no outside
     op=lowerthird {videoUrl, title, subtitle?, from?, seconds?} PRD-096 lower-third title card (needs a font on the server)
     op=counter    {videoUrl, from, to, label?, seconds?}        PRD-096 animated counter overlay
     op=boomerang  {videoUrl, start?, seconds 1–6, times 1–4}     SOC Loop Magic: forward-then-backward seamless loop
+    op=frame      {imageUrl, style: polaroid|film|border|split2, color?, imageUrl2? (split2)}  SOC Frame Magic → a framed PNG
   Every op takes height: 720|1080|1440 (default 720). PRD-105: a height above the source's own height is refused, so an
   export is never upscaled and labelled "HD".
   GET /studio/fx/heights?mediaUrl=   which heights your file supports
@@ -106,6 +107,18 @@ def build_cmd(op: str, v: dict, inp: dict, out: str) -> list[str]:
               f"[c0]trim=start={at},setpts=PTS-STARTPTS[post];[pre][hold][post]concat=n=3:v=1:a=0,format=yuv420p[v]")
         aud = (["-map", "0:a?", "-af", f"adelay={int(hold * 1000)}|{int(hold * 1000)}:all=1"] if inp.get("hasAudio") else [])
         return c + ["-i", inp["video"], "-filter_complex", fg, "-map", "[v]", *aud, *enc, out]
+    if op == "frame":
+        col = (v.get("color") or "#FFFFFF").lstrip("#"); st = v["style"]; W, H = 1080, 1350
+        if st == "split2":
+            fg = (f"[0:v]scale={W // 2 - 30}:{H - 60}:force_original_aspect_ratio=increase,crop={W // 2 - 30}:{H - 60}[l];"
+                  f"[1:v]scale={W // 2 - 30}:{H - 60}:force_original_aspect_ratio=increase,crop={W // 2 - 30}:{H - 60}[r];"
+                  f"color=c=0x{col}:s={W}x{H}[bg];[bg][l]overlay=20:30[t];[t][r]overlay={W // 2 + 10}:30,format=rgb24[v]")
+            return c + ["-i", inp["image"], "-i", inp["image2"], "-filter_complex", fg, "-map", "[v]", "-frames:v", "1", out]
+        pads = {"polaroid": (40, 40, 40, 220), "film": (90, 30, 90, 30), "border": (36, 36, 36, 36)}[st]
+        l, t, r, b = pads; iw, ih = W - l - r, H - t - b
+        fg = f"[0:v]scale={iw}:{ih}:force_original_aspect_ratio=increase,crop={iw}:{ih},pad={W}:{H}:{l}:{t}:color=0x{col}"
+        if st == "film": fg += "".join(f",drawbox=x={x}:y={y}:w=36:h=22:color=0x{col}@1:t=fill,drawbox=x={x}:y={y}:w=36:h=22:color=black@0.85:t=fill" for x in (27, W - 63) for y in range(60, H - 60, 70))
+        return c + ["-i", inp["image"], "-vf", fg + ",format=rgb24", "-frames:v", "1", out]
     if op == "boomerang":
         st, se, n = float(v.get("start") or 0), float(v["seconds"]), int(v["times"])
         fg = (f"[0:v]trim=start={st}:duration={se},setpts=PTS-STARTPTS,{_scale(h)},fps=30,split[f][r0];[r0]reverse[r];[f][r]concat=n=2:v=1:a=0,"
@@ -142,6 +155,11 @@ def create(b: dict = Body(...), u: M.User = Depends(current_user), db: Session =
         s = b.get("seconds", 6)
         if not isinstance(s, int) or not 3 <= s <= 15: raise HTTPException(400, "seconds 3–15")
         v.update(effect=b["effect"], seconds=s)
+    elif op == "frame":
+        _mf(db, b.get("imageUrl"), u, ("image",)); v["imageUrl"] = b["imageUrl"]
+        if b.get("style") not in ("polaroid", "film", "border", "split2"): raise HTTPException(400, "style: polaroid, film, border or split2")
+        if b["style"] == "split2": _mf(db, b.get("imageUrl2"), u, ("image",)); v["imageUrl2"] = b["imageUrl2"]
+        v.update(style=b["style"], color=b.get("color") if HEX.match(str(b.get("color", ""))) else None)
     elif op == "boomerang":
         mf = _mf(db, b.get("videoUrl"), u, ("video",)); v["videoUrl"] = b["videoUrl"]; dur = mf.duration_sec or 600
         st, se, n = b.get("start", 0), b.get("seconds", 2), b.get("times", 3)
@@ -167,7 +185,7 @@ def create(b: dict = Body(...), u: M.User = Depends(current_user), db: Session =
                 a, z = b.get("from_n"), b.get("to_n")
                 if not all(isinstance(x, int) and 0 <= x <= 10_000_000 for x in (a, z)): raise HTTPException(400, "from_n and to_n: whole numbers 0–10,000,000")
                 v.update(from_n=a, to_n=z, label=str(b.get("label", "")).strip()[:20])
-    else: raise HTTPException(400, "op: audiogram, motion, freeze, lowerthird, counter or boomerang")
+    else: raise HTTPException(400, "op: audiogram, motion, freeze, lowerthird, counter, boomerang or frame")
     from .render import path_of, release
     src = v.get("videoUrl") or v.get("imageUrl")
     p = path_of(src) if src and v["height"] > 720 else None
@@ -204,17 +222,19 @@ def _run(jid: str):
         _set(jid, status="running"); paths, tmp = [], None
         try:
             inp = {}
-            for k, key in (("audio", "audioUrl"), ("image", "imageUrl"), ("video", "videoUrl")):
+            for k, key in (("audio", "audioUrl"), ("image", "imageUrl"), ("image2", "imageUrl2"), ("video", "videoUrl")):
                 if v.get(key):
                     p = render.path_of(v[key])
                     if not p: raise RuntimeError("A source file is missing")
                     paths.append(p); inp[k] = p
             if inp.get("video"): inp["hasAudio"] = render.has_audio(inp["video"])
-            fd, tmp = tempfile.mkstemp(suffix=".mp4"); os.close(fd)
+            png = v["op"] == "frame"
+            fd, tmp = tempfile.mkstemp(suffix=".png" if png else ".mp4"); os.close(fd)
             render.run(build_cmd(v["op"], v, inp, tmp))
             db = SessionLocal()
             try:
-                mf, url = render._new_media(db, v["owner"], tmp, "video", "video/mp4", "mp4", None); tmp = None; mf.public = False
+                mf, url = (render._new_media(db, v["owner"], tmp, "image", "image/png", "png", None) if png else render._new_media(db, v["owner"], tmp, "video", "video/mp4", "mp4", None))
+                tmp = None; mf.public = False
                 db.commit(); _set(jid, status="done", mediaUrl=url)
             finally: db.close()
         except Exception as e: _set(jid, status="failed", error=str(e)[:300])

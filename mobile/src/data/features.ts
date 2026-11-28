@@ -12,7 +12,7 @@ const RAW: [string, string, IconName, string, string[]][] = [
     'Interest Zone|Content grouped by interests|hash|Explore', 'World Window|Explore content from other regions|globe|', 'Mood Feed|Funny, inspiring, relaxing or emotional picks|smile|Explore', 'My Vault|Saved posts and collections|bookmark|Vault']],
   ['moments', 'Vibe Moments', 'image', '#FF3D9A', [
     'Moment Drop|Upload single or multiple photos|image|NewPost', 'Swipe Story|Photo carousel posts|layers|NewPost', 'Thought Drop|Text-only social posts|text|NewPost',
-    'Vibe Canvas|Backgrounds, fonts and stickers for text posts|palette|NewPost', 'Frame Magic|Photo frames and layouts|library|', 'Mood Tags|Add emotional or activity tags|smile|NewPost',
+    'Vibe Canvas|Backgrounds, fonts and stickers for text posts|palette|NewPost', 'Frame Magic|Photo frames and layouts|library|StudioFx', 'Mood Tags|Add emotional or activity tags|smile|NewPost',
     'Place Pin|Tag a location|pin|NewPost', 'Together Post|Collaborative posts|users|', 'Sound Moments|Add licensed music where available|music|', 'Memory Return|Reshare past moments|undo|']],
   ['motion', 'Vibe Motion', 'film', '#FF8A3D', [
     'Motion Drops|Vertical short videos|film|Motion', 'Quick Cut|Fast video trimming and editing|scissors|Editor', 'Cinema Vibe|Cinematic editing presets|spark|Create',

@@ -34,6 +34,9 @@ def test_fx_ops(client, riya, admin):
         "motion": {"op": "motion", "imageUrl": png["url"], "effect": "zoom", "seconds": 3},
         "freeze": {"op": "freeze", "videoUrl": vid["url"], "at": 1, "hold": 1, "zoom": True},
         "lowerthird": {"op": "lowerthird", "videoUrl": vid["url"], "title": "Riya Kapoor", "subtitle": "chai expert", "seconds": 2},
+        "frame": {"op": "frame", "imageUrl": png["url"], "style": "polaroid", "color": "#FFF4C2"},
+        "split": {"op": "frame", "imageUrl": png["url"], "imageUrl2": png["url"], "style": "split2"},
+        "film": {"op": "frame", "imageUrl": png["url"], "style": "film", "color": "#111111"},
         "boomerang": {"op": "boomerang", "videoUrl": vid["url"], "start": 0.5, "seconds": 1, "times": 2},
         "counter": {"op": "counter", "videoUrl": vid["url"], "from_n": 0, "to_n": 1000, "label": "fans", "seconds": 2},
     }
@@ -42,7 +45,7 @@ def test_fx_ops(client, riya, admin):
         if r.status_code == 503 and name in ("lowerthird", "counter"): continue   # no font on this machine
         assert r.status_code == 200, (name, r.text)
         s = wait(client, riya, r.json()["id"]); assert s["status"] == "done", (name, s)
-        assert s["mediaUrl"].endswith(".mp4")
+        assert s["mediaUrl"].endswith(".png" if body["op"] == "frame" else ".mp4")
 
 
 def test_fx_validation(client, riya, admin):
