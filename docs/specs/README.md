@@ -8,5 +8,5 @@
 | other files | earlier owner master prompts, as received |
 
 Trace of the enterprise spec against the code: `docs/registers/ENTERPRISE_MASTER_TRACE.csv`
-(one row per requirement: status EXISTING / PARTIAL / MISSING / NEEDS_DECISION / OWNER, the current name in the app, evidence path:line, gap, size).
+(one row per requirement: status EXISTING / PARTIAL / MISSING / NEEDS_DECISION / OWNER / IN_PR (built in an open PR named in evidence, not yet merged — becomes EXISTING on merge), the current name in the app, evidence path:line, gap, size).
 Single-pass audit of develop on 27 Nov 2026 by read-only agents; rows are not yet independently verified — confirm the evidence before building.

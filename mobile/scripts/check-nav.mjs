@@ -1,0 +1,55 @@
+// EM-24-007 navigation check (static, runs in CI next to the type check): every screen the app navigates to is
+// registered, and every screen in src/navigation/routes.ts (the screenshot / web-crawl list) is registered.
+// Registered = keys of STACK, SOCIAL_TABS, CHAT_TABS in App.tsx + explicit <X.Screen name="…"> + ADDON_SCREENS
+// (every extras module's `export const SCREENS = {…}` + the extra names merged in src/screens/extras/index.ts).
+// Usage (from mobile/): node scripts/check-nav.mjs   — exit 1 lists the broken names.
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+const read = p => readFileSync(p, 'utf8');
+const walk = d => readdirSync(d).flatMap(f => {
+  const p = join(d, f);
+  return statSync(p).isDirectory() ? walk(p) : /\.tsx?$/.test(f) ? [p] : [];
+});
+// Top-level keys of an object literal body: `Key: value` or shorthand `Key`.
+function keysOf(body) {
+  const out = new Set(); let depth = 0, tok = '';
+  const flush = () => { const m = tok.trim().match(/^([A-Z][A-Za-z0-9]*)\s*(?::|$)/); if (m) out.add(m[1]); tok = ''; };
+  for (const ch of body) {
+    if ('({['.includes(ch)) depth++;
+    if (')}]'.includes(ch)) depth--;
+    if (depth === 0 && (ch === ',' || ch === '\n')) { flush(); continue; }
+    if (depth === 0) tok += ch;
+  }
+  flush(); return out;
+}
+function block(src, start) {
+  const at = src.indexOf(start); if (at < 0) return '';
+  const i = src.indexOf('{', at); let d = 0;
+  for (let j = i; j < src.length; j++) { if (src[j] === '{') d++; if (src[j] === '}' && --d === 0) return src.slice(i + 1, j); }
+  return '';
+}
+
+const app = read('App.tsx');
+const reg = new Set([...keysOf(block(app, 'const STACK')), ...keysOf(block(app, 'const SOCIAL_TABS')), ...keysOf(block(app, 'const CHAT_TABS'))]);
+for (const m of app.matchAll(/\.Screen\s+name="([A-Za-z0-9]+)"/g)) reg.add(m[1]);
+const files = walk('src');
+for (const f of files.filter(f => f.includes(join('screens', 'extras')))) {
+  const s = read(f);
+  if (s.includes('export const SCREENS')) for (const k of keysOf(block(s, 'export const SCREENS'))) reg.add(k);
+}
+const ixPath = ['src/screens/extras/index.ts', 'src/screens/extras/index.tsx'].find(existsSync);
+if (ixPath) {
+  const ix = read(ixPath);
+  for (const m of ix.matchAll(/\.\.\.ALL\.map\([^)]*\),\s*\{([^}]*)\}/g)) for (const k of keysOf(m[1])) reg.add(k);
+  for (const m of ix.matchAll(/ADDON_SCREENS(?:\.|\[')([A-Z][A-Za-z0-9]+)'?\]?\s*=/g)) reg.add(m[1]);
+  for (const m of ix.matchAll(/Object\.assign\(ADDON_SCREENS,\s*\{([^}]*)\}\)/g)) for (const k of keysOf(m[1])) reg.add(k);
+}
+
+const src = [app, ...files.map(read)].join('\n');
+const targets = new Set([...src.matchAll(/navigate\(\s*'([A-Z][A-Za-z0-9]+)'/g)].map(m => m[1]));
+const listed = new Set([...read('src/navigation/routes.ts').matchAll(/name: '([A-Za-z0-9]+)'/g)].map(m => m[1]));
+const badTargets = [...targets].filter(t => !reg.has(t)).sort();
+const badListed = [...listed].filter(t => !reg.has(t)).sort();
+console.log(JSON.stringify({ registered: reg.size, navigateTargets: targets.size, listed: listed.size, unregisteredTargets: badTargets, unregisteredListed: badListed }, null, 1));
+process.exit(badTargets.length || badListed.length ? 1 : 0);
