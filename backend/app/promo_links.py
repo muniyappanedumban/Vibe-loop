@@ -2,8 +2,8 @@
 
 Safety:
   • Off by default (KV promo_links/settings {enabled}); when off every /l/{code} answers 404.
-  • No open redirect: the destination must be https and its host must be the brand's website host, a host listed in
-    the brand's links, or a subdomain of one. Checked on create AND again on every click (a brand that changes its
+  • No open redirect: the destination must be https on the brand's website host (or a subdomain), or exactly one of the
+    brand's listed links; link shorteners / link-in-bio hosts are never allowed. Checked on create AND again on every click (a brand that changes its
     website stops old links instead of sending people somewhere unexpected).
   • Archived brands and deactivated links answer 404. Codes are random (no guessable enumeration of campaigns).
   • Clicks store no IP and no user agent: only a daily, salted, one-way hash for de-duplication, a coarse device class
@@ -55,19 +55,30 @@ def settings(db: Session) -> dict:
     r = db.get(M.KV, ("promo_links", "settings")); return {"enabled": False, **((r.value if r else None) or {})}
 
 
-def _hosts(b: Brand) -> set[str]:
-    out = set()
-    for u in [b.website, *((b.links or {}).values())]:
-        p = urlsplit(str(u or ""))
-        if p.scheme == "https" and p.hostname: out.add(p.hostname.lower())
-    return out
+# Known link shorteners / link-in-bio hops: never a destination, even as a brand's own website (chained open redirect).
+REDIRECTORS = {"bit.ly", "t.co", "tinyurl.com", "goo.gl", "linktr.ee", "lnkd.in", "ow.ly", "buff.ly", "is.gd", "cutt.ly", "rebrand.ly", "shorturl.at",
+               "rb.gy", "tiny.cc", "s.id", "bl.ink", "short.io", "lnk.to", "bio.link", "beacons.ai", "msha.ke", "l.instagram.com", "l.facebook.com", "lm.facebook.com"}
+
+
+def _redirector(h: str) -> bool: return any(h == r or h.endswith("." + r) for r in REDIRECTORS)
+
+
+def _norm(u: str) -> str:
+    p = urlsplit(u); return urlunsplit((p.scheme, (p.hostname or "").lower(), p.path.rstrip("/") or "/", "", ""))
 
 
 def allowed(b: Brand, url: str) -> bool:
+    """Brand's website host (and its subdomains), or exactly one of the brand's listed links (shared platforms such as
+    instagram.com are allowed only for that exact profile URL, never for any page on the host)."""
     p = urlsplit(url)
     if p.scheme != "https" or not p.hostname or p.username or p.password: return False
     h = p.hostname.lower()
-    return any(h == x or h.endswith("." + x) for x in _hosts(b))
+    if _redirector(h): return False
+    w = urlsplit(str(b.website or ""))
+    if w.scheme == "https" and w.hostname and not _redirector(w.hostname.lower()):
+        site = w.hostname.lower()
+        if h == site or h.endswith("." + site): return True
+    return any(str(x).startswith("https://") and _norm(str(x)) == _norm(url) for x in (b.links or {}).values())
 
 
 def _with_utm(url: str, utm: dict) -> str:

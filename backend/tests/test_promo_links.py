@@ -27,10 +27,17 @@ def test_switch_off_by_default_then_redirect_with_utm(client, admin):
 
 
 def test_no_open_redirect(client, admin):
-    bid = brand(client, admin, links={"shop": "https://store.partner.example"})
+    bid = brand(client, admin, links={"shop": "https://store.partner.example/", "instagram": "https://instagram.com/sweetsco"})
     for bad in ("http://sweets.example.in/x", "https://evil.example/x", "https://sweets.example.in.evil.example/", "https://user@sweets.example.in/", "javascript:alert(1)"):
         assert client.post("/admin/promo-links", json={"brandId": bid, "url": bad}, headers=admin).status_code == 400, bad
-    assert client.post("/admin/promo-links", json={"brandId": bid, "url": "https://store.partner.example/a"}, headers=admin).status_code == 200
+    # listed links are exact-URL only: a shared platform host is not a free pass
+    assert client.post("/admin/promo-links", json={"brandId": bid, "url": "https://instagram.com/someoneelse"}, headers=admin).status_code == 400
+    assert client.post("/admin/promo-links", json={"brandId": bid, "url": "https://store.partner.example/a"}, headers=admin).status_code == 400
+    assert client.post("/admin/promo-links", json={"brandId": bid, "url": "https://instagram.com/sweetsco/"}, headers=admin).status_code == 200
+    assert client.post("/admin/promo-links", json={"brandId": bid, "url": "https://shop.sweets.example.in/p"}, headers=admin).status_code == 200
+    # shorteners never, even as the brand's own website
+    b2 = brand(client, admin, website="https://bit.ly")
+    assert client.post("/admin/promo-links", json={"brandId": b2, "url": "https://bit.ly/abc"}, headers=admin).status_code == 400
     # brand changes its website → old link stops instead of redirecting elsewhere
     lk = client.post("/admin/promo-links", json={"brandId": bid, "url": "https://sweets.example.in/a"}, headers=admin).json()
     client.put("/admin/promo-links/settings", json={"enabled": True, "reason": "test"}, headers=admin)

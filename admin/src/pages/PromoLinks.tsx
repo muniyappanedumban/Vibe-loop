@@ -1,5 +1,5 @@
 /* Promotional short links (EM-16-011): /l/{code} to a brand's own https page with click counts. Off until switched on.
-   Destinations must be on the brand's website or listed links (no open redirect). Data: /admin/promo-links. */
+   Destinations: the brand's website (and subdomains) or exactly a listed link; shorteners never (no open redirect). Data: /admin/promo-links. */
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, API_URL } from '../api';
