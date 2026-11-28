@@ -18,6 +18,8 @@ def can_call(db: Session, a: M.User, b: M.User) -> bool:
     who = (((b.settings or {}).get("hush") or {}).get("whoCanCall")) or "friends"  # Hush Control Room
     if who == "nobody": return False
     if are_friends(db, a.id, b.id): return True
+    from .call_links import link_allows  # EM-12-043: a redeemed call link lets this caller ring b for 10 minutes
+    if link_allows(db, a, b): return True
     if who != "everyone": return False
     if prof(b)["who_can_message"] != "everyone": return False
     for c in db.scalars(select(M.Conv).where(M.Conv.group == False, M.has_member(M.Conv.members, a.id), M.has_member(M.Conv.members, b.id))):  # noqa: E712
