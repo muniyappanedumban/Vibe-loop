@@ -1110,7 +1110,7 @@ EM-23-024,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,Unhandled errors.,
 EM-23-025,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,Maintain one centralized feature registry and requirements traceability matrix.,PARTIAL,multiple registers,"docs/MASTER_GAP_REGISTER.csv:1, docs/01_FEATURE_GAP_REGISTER.md:1, docs/GAP_REGISTER.md:1 — several overlapping registers",merge into one registry + traceability matrix,M
 EM-23-026,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,Reuse existing functional components instead of creating duplicate implementations.,PARTIAL,,docs/DESIGN_SYSTEM.md:1 — shared design system,enforce via review checklist,S
 EM-23-027,23 COMPLETE QUALITY AUDIT & DUPLICATION PREVENTION,,"Do not remove working functionality without dependency analysis, migration planning and approval.",PARTIAL,,docs/process/GIT_AND_CICD.md:1 — PR flow,explicit removal/deprecation policy,S
-EM-24-001,24 MANDATORY TESTING REQUIREMENTS,,Unit testing.,PARTIAL,backend pytest,"backend/tests (137 files); .github/workflows/ci.yml:44 — CI runs pytest, admin build, mobile tsc only; no mobile/admin unit tests",Add mobile/admin unit tests,M
+EM-24-001,24 MANDATORY TESTING REQUIREMENTS,,Unit testing.,IN_PR,backend pytest,"in open PR #406 app unit tests in CI; was PARTIAL (backend/tests (137 files); .github/workflows/ci.yml:44 — CI runs pytest, admin build, mobile tsc only; no mobile/admin unit tests)",Add mobile/admin unit tests,M
 EM-24-002,24 MANDATORY TESTING REQUIREMENTS,,Integration testing.,EXISTING,pytest with Postgres,".github/workflows/ci.yml:44 — CI runs pytest, admin build, mobile tsc only",,-
 EM-24-003,24 MANDATORY TESTING REQUIREMENTS,,API testing.,EXISTING,pytest API tests,backend/tests/test_api.py — API tests in CI,,-
 EM-24-004,24 MANDATORY TESTING REQUIREMENTS,,Database testing.,IN_PR,alembic upgrade in CI,in open PR #376; was PARTIAL (.github/workflows/ci.yml:43 — migrations on empty PG; no data-migration tests),Downgrade/data migration tests,S
@@ -1130,16 +1130,16 @@ EM-24-017,24 MANDATORY TESTING REQUIREMENTS,,Messaging testing.,EXISTING,chat te
 EM-24-018,24 MANDATORY TESTING REQUIREMENTS,,Voice call testing.,PARTIAL,calls tests,"backend/tests/test_calls_v2.py — signalling only, no media test",Device call tests,M
 EM-24-019,24 MANDATORY TESTING REQUIREMENTS,,Video call testing.,PARTIAL,group calls tests,backend/tests/test_group_calls.py — signalling only,Device video call tests,M
 EM-24-020,24 MANDATORY TESTING REQUIREMENTS,,Media upload testing.,EXISTING,media tests,"backend/tests/test_storage_s3.py, test_hush_media.py",,-
-EM-24-021,24 MANDATORY TESTING REQUIREMENTS,,Low-network testing.,MISSING,,no network-throttle tests found,Throttled-network test runs,M
-EM-24-022,24 MANDATORY TESTING REQUIREMENTS,,Offline testing.,MISSING,,no offline tests found,Offline mode tests,M
+EM-24-021,24 MANDATORY TESTING REQUIREMENTS,,Low-network testing.,IN_PR,,in open PR #350 network e2e; was MISSING (no network-throttle tests found),Throttled-network test runs,M
+EM-24-022,24 MANDATORY TESTING REQUIREMENTS,,Offline testing.,IN_PR,,in open PR #350 offline e2e; was MISSING (no offline tests found),Offline mode tests,M
 EM-24-023,24 MANDATORY TESTING REQUIREMENTS,,Multilingual testing.,PARTIAL,i18n tests,"backend/tests/test_i18n_packs.py — packs only, no UI per-language test",Per-language UI screenshot checks,S
 EM-24-024,24 MANDATORY TESTING REQUIREMENTS,,Accessibility testing.,IN_PR,a11y doc,in open PR #387; was PARTIAL (docs/25_ACCESSIBILITY_LOCALIZATION.md:44 — coverage not measured),Accessibility audit/tests,M
 EM-24-025,24 MANDATORY TESTING REQUIREMENTS,,Android compatibility testing.,PARTIAL,Android emulator smoke,docs/28_TEST_STRATEGY_AND_RESULTS.md:6 — test layers table (row 13 Android 15 emulator only),Device matrix,M
 EM-24-026,24 MANDATORY TESTING REQUIREMENTS,,iOS compatibility testing.,OWNER,deploy/ios/build-testflight.sh,deploy/ios/build-testflight.sh — needs Apple account/devices,iOS device testing,L
-EM-24-027,24 MANDATORY TESTING REQUIREMENTS,,Web compatibility testing.,PARTIAL,Hosted web smoke,docs/28_TEST_STRATEGY_AND_RESULTS.md:31 — Chrome 390px only,Cross-browser matrix,S
-EM-24-028,24 MANDATORY TESTING REQUIREMENTS,,Load testing.,PARTIAL,k6 on staging,docs/23_CAPACITY_LOAD_MODEL.md:29 — staging only,Production-sized load test,M
-EM-24-029,24 MANDATORY TESTING REQUIREMENTS,,Stress testing.,PARTIAL,k6 80 readers,"docs/23_CAPACITY_LOAD_MODEL.md:30 — step to 80, no break-point test",Stress to failure,M
-EM-24-030,24 MANDATORY TESTING REQUIREMENTS,,Long-duration stability testing.,MISSING,,no soak test found,Long-duration soak test,M
+EM-24-027,24 MANDATORY TESTING REQUIREMENTS,,Web compatibility testing.,IN_PR,Hosted web smoke,in open PR #350 Chrome/Firefox/WebKit; was PARTIAL (docs/28_TEST_STRATEGY_AND_RESULTS.md:31 — Chrome 390px only),Cross-browser matrix,S
+EM-24-028,24 MANDATORY TESTING REQUIREMENTS,,Load testing.,IN_PR,k6 on staging,in open PR #350 load; was PARTIAL (docs/23_CAPACITY_LOAD_MODEL.md:29 — staging only),Production-sized load test,M
+EM-24-029,24 MANDATORY TESTING REQUIREMENTS,,Stress testing.,IN_PR,k6 80 readers,"in open PR #350 stress (~100 req/s saturation); was PARTIAL (docs/23_CAPACITY_LOAD_MODEL.md:30 — step to 80, no break-point test)",Stress to failure,M
+EM-24-030,24 MANDATORY TESTING REQUIREMENTS,,Long-duration stability testing.,IN_PR,,"in open PR #350 soak 88,997 req 0 errors; was MISSING (no soak test found)",Long-duration soak test,M
 EM-24-031,24 MANDATORY TESTING REQUIREMENTS,,Backup restoration testing.,EXISTING,restore-test.sh,scripts/ops/restore-test.sh — restore newest dump into throwaway DB,,-
 EM-24-032,24 MANDATORY TESTING REQUIREMENTS,,Disaster recovery testing.,PARTIAL,backup+restore,scripts/ops/backup-db.sh; no full region DR drill,DR drill runbook execution,L
 EM-24-033,24 MANDATORY TESTING REQUIREMENTS,,Penetration testing.,OWNER,security-scan.sh (static only),docs/28_TEST_STRATEGY_AND_RESULTS.md:10 — pip-audit/bandit; no pentest,External penetration test,L
