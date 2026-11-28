@@ -8,7 +8,6 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Btn, Segmented, useToast } from '../components/UI';
 import { call, online, useSession } from '../lib/api';
 import { useFeature } from '../lib/config';
-import { profileLink } from '../lib/links';
 import { useReduceMotion } from '../lib/motion';
 
 type Variant = 'glow' | 'hush' | 'combined';
@@ -37,7 +36,7 @@ export function Passport() {
     Animated.timing(spin, { toValue: 1, duration: 700, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [d, reduce]);
   if (!on) return <Screen><Header title="Creator Passport" /><Text style={T.small}>Creator Passport isn’t available right now.</Text></Screen>;
   if (!online()) return <Screen><Header title="Creator Passport" /><Text style={T.small}>Sign in to see your card.</Text></Screen>;
-  const link = d?.link || (d ? profileLink(d.handle) : '');
+  const link: string = d?.link || '';  // server sends a link only when the profile is publicly visible
   const style = reduce ? undefined : { opacity: spin, transform: [{ rotateY: spin.interpolate({ inputRange: [0, 1], outputRange: ['70deg', '0deg'] }) }, { scale: spin.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] };
   return (
     <Screen>
@@ -57,7 +56,7 @@ export function Passport() {
         <Text style={s.disc}>{d.disclaimer}</Text>
       </Animated.View> : !err ? <Text style={[T.small, { marginTop: S.md }]}>Loading your card…</Text> : null}
       {d ? <View style={{ gap: S.sm, marginTop: S.md }}>
-        <Btn title="Share profile link" onPress={() => Share.share({ message: `${d.name} on VibeLoop: ${link}`, url: link }).catch(() => {})} />
+        {link ? <Btn title="Share profile link" onPress={() => Share.share({ message: `${d.name} on VibeLoop: ${link}`, url: link }).catch(() => {})} /> : <Text style={T.small}>Your profile isn’t public, so the card has no link or QR.</Text>}
         <Btn title="Save as PDF" kind="ink" onPress={async () => { try { show(await savePdf(variant)); } catch (e: any) { show(e.message, 'err'); } }} />
         <Text style={T.small}>Saving the card as an image needs an app update; use PDF for now.</Text>
       </View> : null}

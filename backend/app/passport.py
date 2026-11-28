@@ -24,6 +24,11 @@ def _site(db: Session, u: M.User) -> str:
     from . import config_resolver as R
     return ((R.resolve(db, u).get("links") or {}).get("site") or "").rstrip("/")
 
+def _public(u: M.User) -> bool:
+    """QR/link only when others can actually open the profile (not teen, private, hidden or suspended)."""
+    from .public_site import _visible_user
+    return _visible_user(u)
+
 def card(db: Session, u: M.User, variant: str) -> dict:
     from .realtime import feature
     if not feature(db, u, "creatorPassport"): raise HTTPException(403, "Creator Passport is switched off")
@@ -33,7 +38,7 @@ def card(db: Session, u: M.User, variant: str) -> dict:
             "posts": db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == u.id, M.Post.hidden.is_(False))) or 0}
     h = u.handle.lstrip("@"); site = _site(db, u)
     out = {"variant": variant, "name": u.name, "handle": u.handle, "bio": (p.get("bio") or "")[:160],
-           "verified": bool(u.verified), "link": f"{site}/@{h}" if site else None, "disclaimer": DISCLAIMER,
+           "verified": bool(u.verified), "link": f"{site}/@{h}" if site and _public(u) else None, "disclaimer": DISCLAIMER,
            "memberSince": u.created_at}
     if variant in ("glow", "combined"): out["glow"] = {**glow, "tagline": (p.get("tagline") or "")[:80]}
     if variant in ("hush", "combined"): out["hush"] = {"chatBio": (p.get("chat_bio") or "")[:120]}

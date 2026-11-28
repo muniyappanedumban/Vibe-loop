@@ -73,7 +73,7 @@ function DownloadCard({ post }: { post: Post }) {
   if (!on) return null;
   const open = (url: string) => Linking.openURL(useSession.getState().apiUrl.replace(/\/+$/, '') + url).catch(() => {});
   const get = async (q: string) => { setBusy(true); setNeed(null);
-    try { const r = await call<any>('GET', `/posts/${encodeURIComponent(post.id)}/download?${q}`); open(r.url); show(r.watermark ? 'Downloading with watermark' : 'Downloading'); }
+    try { const r = await call<any>('GET', `/posts/${encodeURIComponent(post.id)}/download?${q}`); open(r.url); show(r.watermark ? 'Downloading — the app shows the creator label' : 'Downloading'); }
     catch (e: any) { if (e.status === 402 && e.body?.detail?.sku) setNeed(e.body.detail); else show(e.message, 'err'); } finally { setBusy(false); } };
   const unlock = async () => { if (!need) return; setBusy(true);
     try { const q = await call<any>('POST', '/pricing/quote', { items: [{ code: need.sku, ref: need.ref }] });
@@ -94,7 +94,7 @@ function DownloadCard({ post }: { post: Post }) {
       </View>
       {need ? <View style={{ marginTop: 8 }}><Text style={T.small}>{need.kind === 'uhd' ? 'UHD' : need.kind === 'clean' ? 'Watermark-free download' : 'This'} needs a one-time unlock for this media.</Text>
         <Btn small title="Unlock" disabled={busy} onPress={unlock} style={{ marginTop: 6 }} /></View> : null}
-      <Text style={[T.small, { marginTop: 8 }]}>Watermarks discourage re-sharing; they can’t stop a determined copier.</Text>
+      <Text style={[T.small, { marginTop: 8 }]}>The creator label discourages re-sharing; it can’t stop a determined copier.</Text>
       {toast}
     </Card>
   );
