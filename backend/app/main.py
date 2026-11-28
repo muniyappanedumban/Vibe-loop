@@ -40,6 +40,9 @@ def text_field(v, what: str, max_len: int, required: bool = False) -> str:
 
 from contextlib import asynccontextmanager
 
+def _leads_loop():
+    from .lead_billing import leads_loop; return leads_loop  # #347: lead-form retention purge (hourly)
+
 def start_loops(stop):
     """Background loops (ENT-05). Each runs once across all processes (jobs.start takes a per-loop leader lock)."""
     from . import jobs
@@ -58,7 +61,7 @@ def start_loops(stop):
     jobs.start("storage", storage_loop, stop, leader=False)  # per host: one sweeper per media volume (file lock); idle in local mode
     for name, fn in (("purge", purge_loop), ("addons", addons_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
-                     ("retention", retention_loop), ("softlaunch", softlaunch_loop)):
+                     ("retention", retention_loop), ("softlaunch", softlaunch_loop), ("leadforms", _leads_loop())):
         jobs.start(name, fn, stop)
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
@@ -815,6 +818,7 @@ from . import studio_fx; app.include_router(studio_fx.router)  # Studio FFmpeg e
 from . import routes_em12; app.include_router(routes_em12.router)  # EM-12 Hush gaps: live @ID check, Vibe reactions
 from . import routes_creator_tools; app.include_router(routes_creator_tools.router)  # Creator PRD tools without AI (features.creatorTools)
 from . import routes_leadforms; app.include_router(routes_leadforms.router)  # HGV2-13 lead forms (features.leadForms)
+from . import lead_billing as _lead_billing; app.include_router(_lead_billing.router)  # #347 lead billing, join caps, limits
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
 from . import routes_brand_enquiry; app.include_router(routes_brand_enquiry.router)  # EM-13-112 brand enquiry forms ("Work with me")
 from . import routes_post_kinds; app.include_router(routes_post_kinds.router)  # EM-13-008/009 question + link posts (features.questionPosts / linkPosts, off by default)

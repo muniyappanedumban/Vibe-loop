@@ -89,12 +89,13 @@ class FormIn(BaseModel):
     fields: list[Literal[STD_FIELDS]] = Field(default_factory=lambda: ["name"], max_length=6)  # type: ignore[valid-type]
     questions: list[Question] = Field(default_factory=list, max_length=10)
     consent: str = Field(min_length=10, max_length=500); thankYou: str = Field(default="Thanks — your answers were sent.", max_length=200)
+    join: dict | None = None  # #347: {kind: group|town, refId}: consented respondents may join it (owner must run it)
     retentionDays: int = Field(default=90, ge=7, le=365); expiresInDays: int | None = Field(default=None, ge=1, le=365); targetCount: int | None = Field(default=None, ge=1, le=1_000_000)
 
 def form_json(f: LeadForm, owner: M.User | None = None, counts: dict | None = None) -> dict:
     return {"id": f.id, "name": f.name, "purpose": f.purpose, "template": f.template, "version": f.version, "fields": f.spec.get("fields", []),
             "questions": f.spec.get("questions", []), "consent": f.spec.get("consent"), "thankYou": f.spec.get("thankYou"), "retentionDays": f.retention_days,
-            "expiresAt": f.expires_at, "targetCount": f.target_count, "status": f.status, **({"recipient": owner.name} if owner else {}), **(counts or {})}
+            "expiresAt": f.expires_at, "targetCount": f.target_count, "status": f.status, "join": f.spec.get("join"), **({"recipient": owner.name} if owner else {}), **(counts or {})}
 
 def _spec(b: FormIn) -> dict:
     ids = [q.id for q in b.questions]
@@ -105,7 +106,9 @@ def _spec(b: FormIn) -> dict:
 @router.post("/lead-forms")
 def create_form(b: FormIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     _on(db, u); _adult(u)
-    f = LeadForm(owner_id=u.id, name=b.name.strip(), purpose=b.purpose.strip(), template=b.template, spec=_spec(b), retention_days=b.retentionDays,
+    from . import lead_billing as LB
+    LB.check_new_form(db, u.id); spec = {**_spec(b), "join": LB.validate_join(db, u, b.join)}
+    f = LeadForm(owner_id=u.id, name=b.name.strip(), purpose=b.purpose.strip(), template=b.template, spec=spec, retention_days=b.retentionDays,
                  expires_at=now_ms() + b.expiresInDays * DAY if b.expiresInDays else None, target_count=b.targetCount)
     db.add(f); db.flush(); audit(db, u.handle, "leadform.create", f.id); db.commit(); return form_json(f)
 
@@ -137,13 +140,16 @@ def my_forms(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 def edit_form(fid: str, b: FormIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """A material edit makes a new version; earlier responses keep the version they answered."""
     _on(db, u); f = _own(db, fid, u)
-    f.name, f.purpose, f.template, f.spec, f.retention_days = b.name.strip(), b.purpose.strip(), b.template, _spec(b), b.retentionDays
+    from . import lead_billing as LB
+    f.name, f.purpose, f.template, f.spec, f.retention_days = b.name.strip(), b.purpose.strip(), b.template, {**_spec(b), "join": LB.validate_join(db, u, b.join)}, b.retentionDays
     f.expires_at = now_ms() + b.expiresInDays * DAY if b.expiresInDays else None; f.target_count = b.targetCount; f.version += 1
     audit(db, u.handle, "leadform.edit", f"{f.id} v{f.version}"); db.commit(); return form_json(f)
 
 @router.post("/lead-forms/{fid}/close")
 def close_form(fid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); f = _own(db, fid, u); f.status = "closed"; audit(db, u.handle, "leadform.close", f.id); db.commit(); return form_json(f)
+    _on(db, u); f = _own(db, fid, u); f.status = "closed"
+    from . import lead_billing as LB; LB.on_close(db, f)  # responses are kept leadFormsDays from the close (retention policy)
+    audit(db, u.handle, "leadform.close", f.id); db.commit(); return form_json(f)
 
 class PlaceIn(BaseModel): kind: Literal[PLACES]; refId: str | None = Field(default=None, max_length=40)  # type: ignore[valid-type]
 
@@ -180,6 +186,7 @@ def public_form(code: str, authorization: str = Header(default=""), db: Session 
 
 class AnswerIn(BaseModel):
     values: dict[str, str] = Field(default_factory=dict); consent: bool = False; marketingOptIn: bool = False
+    join: bool = False  # #347: separate, unticked-by-default box to join the form's Hush group / Town
 
 def _norm(k: str, v: str) -> str:
     v = (v or "").strip()[:200]
@@ -215,6 +222,8 @@ def submit(code: str, b: AnswerIn, req: Request, authorization: str = Header(def
     elif ans.get("email") or ans.get("phone"): key = "c:" + (ans.get("email") or ans.get("phone"))
     else: raise HTTPException(400, "Sign in, or give an email or phone number, so we can avoid duplicates")
     dkey = hashlib.sha256(f"{f.id}:{key}".encode()).hexdigest()
+    from . import lead_billing as LB
+    LB.precheck(db, f)  # response cap + (billing on) the owner's wallet can pay for this lead
     from .crypto_store import encrypt
     resp = LeadResponse(form_id=f.id, form_version=f.version, placement_id=x.id, user_id=u.id if u else None, dedupe_key=dkey,
                         answers=encrypt(json.dumps(ans)), marketing_opt_in=b.marketingOptIn, purge_at=now_ms() + f.retention_days * DAY)
@@ -223,12 +232,14 @@ def submit(code: str, b: AnswerIn, req: Request, authorization: str = Header(def
     except IntegrityError:
         db.execute(update(LeadPlacement).where(LeadPlacement.id == x.id).values(duplicates=LeadPlacement.duplicates + 1)); db.commit()
         return {"submitted": True, "duplicate": True, "thankYou": f.spec.get("thankYou")}
-    db.add(M.Notice(user_id=f.owner_id, kind="business", title="New form response", body=f.name, route="LeadInbox"))
+    LB.charge(db, f, resp)                    # pay per valid lead (idempotent; off by default)
+    LB.notify(db, f, resp)                    # Glow + Hush notices and push, no answers in the text
+    joined = LB.do_join(db, f, u, b.join)     # consented join, admin cap
     db.commit()
     owner = db.get(M.User, f.owner_id)
     return {"submitted": True, "id": resp.id, "thankYou": f.spec.get("thankYou"),
             "receipt": {"recipient": owner.name if owner else "", "purpose": f.purpose, "shared": sorted(ans), "keptForDays": f.retention_days,
-                        "marketingOptIn": b.marketingOptIn}}
+                        "marketingOptIn": b.marketingOptIn, **({"joined": joined} if joined else {})}}
 
 @router.get("/lead-forms/{fid}/responses")
 def responses(fid: str, status: str | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -342,3 +353,27 @@ try:
     register_target("lead_form", info=_report_info, visible=_report_visible, remove=_report_remove)
 except ImportError:
     pass
+
+
+# ---------- #347: Excel + PDF exports (same permitted columns, same audit, same formula guard as the CSV) ----------
+def _export_table(db: Session, f: LeadForm) -> tuple[list[str], list[list[str]]]:
+    import datetime as dt
+    from .crypto_store import decrypt
+    cols = list(f.spec.get("fields", [])) + [q["id"] for q in f.spec.get("questions", [])]
+    places = {p.id: p.kind for p in db.scalars(select(LeadPlacement).where(LeadPlacement.form_id == f.id))}
+    ist = dt.timezone(dt.timedelta(hours=5, minutes=30)); rows = []
+    for r in db.scalars(select(LeadResponse).where(LeadResponse.form_id == f.id, LeadResponse.purge_at > now_ms()).order_by(LeadResponse.at)):
+        a = json.loads(decrypt(r.answers) or "{}")
+        rows.append([dt.datetime.fromtimestamp(r.at / 1000, ist).strftime("%Y-%m-%d %H:%M"), places.get(r.placement_id, ""), r.status, "yes" if r.marketing_opt_in else "no",
+                     *[("'" + v if (v := str(a.get(c, "")))[:1] in ("=", "+", "-", "@") else v) for c in cols]])
+    return ["received_ist", "source", "status", "marketing_opt_in", *cols], rows
+
+@router.get("/lead-forms/{fid}/export.{fmt}")
+def export_file(fid: str, fmt: Literal["xlsx", "pdf"], req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from fastapi.responses import Response
+    from . import lead_billing as LB
+    _on(db, u); f = _export_form(db, fid, u, req)
+    header, rows = _export_table(db, f)
+    data, mime = LB.export_bytes(fmt, f"{f.name} · leads", header, rows)
+    audit(db, u.handle, "leadform.export", f"{f.id} {len(rows)} {fmt}"); db.commit()
+    return Response(data, media_type=mime, headers={"Content-Disposition": f'attachment; filename="{f.id}.{fmt}"'})
