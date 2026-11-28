@@ -1,5 +1,6 @@
 // Creation Studio — posts & quick stories with real photos, Vibe Lenses, location, tags, collab, sound tag and audience.
 import React, { useEffect, useMemo, useState } from 'react';
+import { TrimBar } from '../components/TrimBar';
 import { Celebrate } from '../lib/motion';
 import { View, Text, Pressable, ScrollView, StyleSheet, Platform } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -88,7 +89,9 @@ export function NewPost({ navigation, route }: any) {
   useEffect(() => { if (route?.params?.camera) pickMany('camera', { allow: 'all' }).then(f => { if (f.length) tray.add(f); }).catch(e => show(e.message, 'err')); }, []);
   const frameIds = React.useRef<Record<string, string>>({}); const frameId = (k: string) => (frameIds.current[k] ??= uid('s'));
   const postVidMax = useLimit('postVideoMaxSec', 60); const blinkVidMax = useLimit('blinkVideoMaxSec', 60); const blinkMax = useLimit('blinkHours', 24); const glow = useDefaults()?.glow; const schedOn = glow?.schedulePosts !== false;
-  const vidMax = mode === 'story' ? blinkVidMax : postVidMax; const hashOn = glow?.hashtags !== false; const mentOn = glow?.mentions !== false;
+  // vlq #378: a video Drop is a Short (Flick) or a Full video; the admin sets both limits and the minimum (config limits)
+  const shortMax = useLimit('shortVideoMaxSec', 60); const vidMin = useLimit('videoMinSec', 1); const [vfmt, setVfmt] = useState<'short' | 'full'>('short');
+  const vidMax = mode === 'story' ? blinkVidMax : vfmt === 'short' ? shortMax : postVidMax; const hashOn = glow?.hashtags !== false; const mentOn = glow?.mentions !== false;
   const lenses = useMemo(() => (Array.isArray(glow?.lenses) ? LENSES.filter(l => l.key === 'none' || glow!.lenses.includes(l.key)) : LENSES), [glow?.lenses]);
   const hourOpts = [1, 6, 12, 24].filter(h => h <= blinkMax); const hoursOk = hourOpts.includes(hours) ? hours : (hourOpts[hourOpts.length - 1] ?? 1);
   const tags = useMemo(() => Array.from(new Set((text.match(/[#@][\w.]{2,30}/g) ?? []).map(t => t.toLowerCase()))).filter(t => (t.startsWith('#') ? hashOn : mentOn)), [text, hashOn, mentOn]);
@@ -114,7 +117,11 @@ export function NewPost({ navigation, route }: any) {
   };
   const publish = async () => {
     if (!text.trim()) return show(mode === 'story' ? 'Add a line of text to your Blink' : 'Write a caption first', 'err');
-    if (local?.kind === 'video' && (local.duration ?? 0) > vidMax + 0.5 && (vEdit.trimEnd - vEdit.trimStart) > vidMax + 0.5) return show(`Videos can be up to ${vidMax}s — use Auto Cut or trim`, 'err');
+    if (local?.kind === 'video') {   // vlq #378: length after trim + speed, same rule as the server
+      const eff = ((vEdit.trimEnd || local.duration || 0) - vEdit.trimStart) / (vEdit.speed || 1);
+      if (eff > vidMax + 0.5) return show(`${mode !== 'story' && vfmt === 'short' ? 'Shorts' : 'Videos'} can be up to ${vidMax}s — drag the trim handles (now ${Math.round(eff)}s)`, 'err');
+      if (eff && eff < vidMin - 0.05) return show(`Videos must be at least ${vidMin}s`, 'err');
+    }
     const multi = mode === 'post' && extra.length > 0; const sched = mode !== 'story' && schedAt != null;
     if (!isOnline && (multi || sched)) return show('Go online to post several photos or schedule a Drop', 'err');
     if (sched && schedAt! < Date.now() + 60_000) return show('Pick a publish time at least a minute from now', 'err');
@@ -146,7 +153,7 @@ export function NewPost({ navigation, route }: any) {
         draft.discard(); show(chainOf ? 'Your frame joined the chain' : `Blink live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); return;
       }
       const body: any = { id: uid('p'), kind: mode === 'thought' ? 'thought' : 'photo', text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, bg: mode === 'thought' ? bg : undefined,
-        mediaUrl: mediaUrl ?? undefined, lens: lens === 'none' ? undefined : lens, lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: soundPick?.id, audience, mediaKind: local?.kind, edit: local?.kind === 'video' ? vEdit : undefined, poll: pollQ.trim() && pollO.split(',').filter(x => x.trim()).length >= 2 ? { q: pollQ.trim(), options: pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4) } : undefined };
+        mediaUrl: mediaUrl ?? undefined, ...(local?.kind === 'video' && mode !== 'story' ? { videoFormat: vfmt } : {}), lens: lens === 'none' ? undefined : lens, lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: soundPick?.id, audience, mediaKind: local?.kind, edit: local?.kind === 'video' ? vEdit : undefined, poll: pollQ.trim() && pollO.split(',').filter(x => x.trim()).length >= 2 ? { q: pollQ.trim(), options: pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4) } : undefined };
       if (multi && urls.length > 1) body.media = urls.map(url => ({ url }));
       if (sched) body.publishAt = schedAt;
       if (sched && isOnline) { await applyEdits(await call<any>('POST', '/posts', body)); draft.discard(); show(`Scheduled for ${fmt(schedAt!)}`); setTimeout(() => navigation.replace('Scheduled'), 700); return; }
@@ -199,7 +206,7 @@ export function NewPost({ navigation, route }: any) {
 
         {mode !== 'thought' ? (<>
           <View style={{ marginTop: 12 }}>
-            <MediaTray tray={tray} maxVideoSec={vidMax} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />
+            <MediaTray tray={tray} maxVideoSec={mode === 'story' ? vidMax : Math.max(postVidMax, 600)} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />
             {mode === 'story' && !tray.items.length ? <VoiceBlink text={text} hue={hue} hours={hoursOk} close={audience !== 'public'} onDone={() => { draft.discard(); show(`Voice Blink live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); }} onError={m => show(m, 'err')} /> : null}
             {mode === 'story' && tray.items.length > 1 ? <Text style={[T.small, { marginTop: 4 }]}>{tray.items.length} items → {tray.items.length} Blinks, posted in this order</Text> : null}
             {busy && prog == null && tray.items.length ? <Text style={[T.small, { marginTop: 4 }]}>Uploading {Math.round(tray.progress * 100)}%…</Text> : null}
@@ -222,6 +229,12 @@ export function NewPost({ navigation, route }: any) {
                   show(`${lk.name}: ${lk.hint}`);
                 }} />)}
               </View>
+              {mode !== 'story' ? <View style={{ flexDirection: 'row', gap: 6, marginTop: 10 }}>
+                <Chip label={`Short (Flick) · ≤${shortMax}s`} active={vfmt === 'short'} onPress={() => { setVfmt('short'); setVEdit(v => ({ ...v, trimEnd: Math.min(v.trimEnd || local.duration || shortMax, v.trimStart + shortMax) })); }} />
+                <Chip label={`Full video · ≤${postVidMax}s`} active={vfmt === 'full'} onPress={() => setVfmt('full')} />
+              </View> : null}
+              {(local.duration ?? 0) > 0 ? <TrimBar duration={local.duration!} start={vEdit.trimStart} end={vEdit.trimEnd || local.duration!} maxLen={vidMax} minLen={vidMin}
+                onChange={(a, b) => setVEdit(v => ({ ...v, trimStart: a, trimEnd: b }))} /> : null}
               <Text style={[T.small, { marginTop: 8 }]}>Trim {vEdit.trimStart.toFixed(1)}s → {(vEdit.trimEnd || local.duration || 0).toFixed(1)}s of {(local.duration ?? 0).toFixed(1)}s</Text>
               <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
                 <Chip label="Start −1s" onPress={() => setVEdit(v => ({ ...v, trimStart: Math.max(0, v.trimStart - 1) }))} /><Chip label="Start +1s" onPress={() => setVEdit(v => ({ ...v, trimStart: Math.min(v.trimEnd - 1, v.trimStart + 1) }))} />

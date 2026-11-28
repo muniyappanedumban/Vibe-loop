@@ -159,6 +159,15 @@ def process(db: Session, job_row: M.KV) -> str:
         release(src_path)   # s3 mode: drop the temp copy of the source
         if other_path: release(other_path)
     vid_mf, vid_url = _new_media(db, p.author_id, tmp_vid, "video", "video/mp4", "mp4", src_mf)
+    # vlq #378: the measured output must respect the admin limit for its format (Short vs Full), not just the client's trim
+    from .user_app import setting as _ua
+    _fmt = (p.canvas or {}).get("videoFormat"); _au = db.get(M.User, p.author_id)
+    _lim = _ua(db, "limits.shortVideoMaxSec" if _fmt == "short" else "limits.postVideoMaxSec", _au)
+    if vid_mf.duration_sec and vid_mf.duration_sec > _lim + 1:
+        db.delete(vid_mf); db.flush()
+        try: os.remove(path_of(vid_url) or "")
+        except Exception: pass
+        return finish("failed", f"Rendered video is {round(vid_mf.duration_sec)} s — longer than the {_lim} s allowed")
     _, poster_url = _new_media(db, p.author_id, tmp_jpg, "image", "image/jpeg", "jpg", src_mf)
     p.media_url, p.media_kind = vid_url, "video"
     media = list(p.media or [{"url": job["src"], "kind": "video"}])
