@@ -49,10 +49,18 @@ def _server(db: Session) -> dict:
 
 AUDIO_PREFIX = "liveaudio_"   # SOC-098: an audio room is a live whose room name has this prefix (no new column)
 
-def room_token(cfg: dict, room: str, identity: str, name: str, publish: bool, admin: bool = False, ttl: int = TOKEN_TTL) -> str:
+def room_token(cfg: dict, room: str, identity: str, name: str, publish: bool, admin: bool = False, ttl: int = TOKEN_TTL,
+               sources: list[str] | None = None) -> str:
+    """One signer for every media-server token (Glow Live, audio rooms, group call rooms). `sources` limits what a
+    publisher may send (LiveKit canPublishSources: camera, microphone, screen_share, screen_share_audio)."""
     now = int(time.time())
     grant = {"room": room, "roomJoin": True, "canSubscribe": True, "canPublish": publish, "canPublishData": True}
     if publish and room.startswith(AUDIO_PREFIX): grant["canPublishSources"] = ["microphone"]   # SOC-098 audio room: no camera
+    if publish and sources is not None:
+        bad = set(sources) - {"camera", "microphone", "screen_share", "screen_share_audio"}
+        if bad: raise ValueError(f"unknown media sources {sorted(bad)}")
+        allowed = set(grant.get("canPublishSources") or sources)
+        grant["canPublishSources"] = [x for x in sources if x in allowed]   # an audio room never gains a camera
     if admin: grant = {"room": room, "roomAdmin": True, "roomCreate": True}
     return jwt.encode({"iss": cfg["apiKey"], "sub": identity, "name": name, "nbf": now, "exp": now + ttl, "video": grant}, cfg["apiSecret"], "HS256")
 
