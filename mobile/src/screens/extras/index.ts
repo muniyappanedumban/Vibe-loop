@@ -83,3 +83,7 @@ ADDON_ENTRIES.push({ route: 'Nearby', title: 'Nearby', sub: 'Public posts tagged
 // Side-by-side Drops (EM-13-052)
 import { Duet } from '../Duet';
 Object.assign(ADDON_SCREENS, { Duet });
+// Safe search (EM-13-098)
+import { SafeSearch } from '../SafeSearch';
+Object.assign(ADDON_SCREENS, { SafeSearch });
+ADDON_ENTRIES.push({ route: 'SafeSearch', title: 'Safe search', sub: 'Keep sensitive content out of search', icon: 'shield', module: 'glow', flag: 'glow.safeSearch' });
