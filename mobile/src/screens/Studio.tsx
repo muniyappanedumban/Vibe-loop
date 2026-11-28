@@ -44,7 +44,7 @@ const LOOKS = [
   { key: 'festreel', name: 'Festival reel', lens: 'festival', speed: 1.5, maxSec: 15, hint: 'festive glow, 1.5×, 15 s' },
 ];
 export function NewPost({ navigation, route }: any) {
-  const moMenu = useMotion('glow.create_menu'); const moDraft = useMotion('glow.draft_saved'); const moSched = useMotion('glow.schedule_post'); const moUp = useMotion('glow.upload_progress'); const moLens = useMotion('glow.lens_pick');
+  const moMenu = useMotion('glow.create_menu'); const moDraft = useMotion('glow.draft_saved'); const moSched = useMotion('glow.schedule_post'); const moUp = useMotion('glow.upload_progress'); const moLens = useMotion('glow.lens_pick'); const moPosted = useMotion('glow.blink_posted'); const [blinkPosted, setBlinkPosted] = useState(false);
   const pubFx = useMotion('glow.publish');
   const soundPick = useSoundPick(st => st.pick); const soundsOn = useFeature('sounds'); const [shopTags, setShopTags] = useState<string[]>([]);
   const so = useSocial(); const isOnline = online();
@@ -143,7 +143,7 @@ export function NewPost({ navigation, route }: any) {
         if (isOnline && lost) { queueSpark(spBody); draft.discard(); show('Saved offline — the rest of your Blinks go live when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; }
         if (isOnline) { try { const sp = await call<any>('POST', '/sparks', spBody); useSocial.setState(s => ({ sparks: [sp, ...s.sparks.filter(x => x.id !== sp.id)] })); } catch (e: any) { if (!isNetworkError(e)) throw e; queueSpark(spBody, spBody.mediaUrl ? undefined : fileOf()); show('Saved offline — your Blink goes live when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
         else useSocial.setState(s => ({ sparks: [{ id: uid('s'), by: 'me', hue, text: text.trim(), at: Date.now(), lens, mediaUrl: local?.uri ?? null, place, close: audience !== 'public', expiresAt: Date.now() + hoursOk * 3600_000 }, ...s.sparks] }));
-        draft.discard(); show(chainOf ? 'Your frame joined the chain' : `Blink live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); return;
+        draft.discard(); setBlinkPosted(true); show(chainOf ? 'Your frame joined the chain' : `Blink live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), moPosted ? 900 : 700); return;
       }
       const body: any = { id: uid('p'), kind: mode === 'thought' ? 'thought' : 'photo', text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, bg: mode === 'thought' ? bg : undefined,
         mediaUrl: mediaUrl ?? undefined, lens: lens === 'none' ? undefined : lens, lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: soundPick?.id, audience, mediaKind: local?.kind, edit: local?.kind === 'video' ? vEdit : undefined, poll: pollQ.trim() && pollO.split(',').filter(x => x.trim()).length >= 2 ? { q: pollQ.trim(), options: pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4) } : undefined };
@@ -316,6 +316,7 @@ export function NewPost({ navigation, route }: any) {
         {busy && prog != null && prog < 1 ? <Fx on={moUp} kind="shimmer" loop><View style={{ height: 4, borderRadius: 2, backgroundColor: C.line, marginBottom: 8 }}><View style={{ height: 4, borderRadius: 2, width: `${Math.round(prog * 100)}%`, backgroundColor: C.violet }} /></View></Fx> : null}
         <Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : mode === 'story' ? `Share Blink · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={publish} style={{ marginTop: S.xl }} />
       </Screen>
+      {blinkPosted ? <Fx on={moPosted} kind="spin" pointerEvents="none" style={{ position: 'absolute', alignSelf: 'center', top: '35%' }}><View style={{ width: 120, height: 120, borderRadius: 60, borderWidth: 5, borderColor: C.pink, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={42} color={C.pink} /></View></Fx> : null}
       <Celebrate show={party} onDone={() => setParty(false)} />
       {toast}
     </View>
