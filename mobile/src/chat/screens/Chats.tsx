@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useComposerDraft } from '../composerDraft';
 import { FadeInUp } from '../../lib/motion';
 import { lexText } from '../../lib/lexicon';
 import { View, Text, Pressable, ScrollView, TextInput, StyleSheet, Platform, KeyboardAvoidingView, Keyboard, ActivityIndicator } from 'react-native';
@@ -153,6 +154,7 @@ export function ChatRoom({ navigation, route }: any) {
   const autoDl = net.type === 'cellular' ? hp.autoDownload.cellular : net.type === 'wifi' || net.type === 'ethernet' ? hp.autoDownload.wifi : hp.autoDownload.wifi && hp.autoDownload.cellular;
   const fs = FONT_SCALE[hp.fontSize] ?? 1;
   const typingNow = Object.entries(typers ?? {}).some(([, t]) => t && Date.now() - t < 6000); void typingIn;
+  useComposerDraft(id, txt, setTxt, !!editing);  // curated #003: unsent text survives leaving the chat (device only)
   const typingT = useRef<any>(null); const onType = (v: string) => { setTxt(v); if (!id) return; if (!typingT.current) chat.typing(id, true); clearTimeout(typingT.current); typingT.current = setTimeout(() => { chat.typing(id, false); typingT.current = null; }, 2500); };
   const voice = useVoiceRecorder(f => run(() => chat.send(id, { text: `Voice note · ${f.durationSec}s`, kind: 'voice', durationSec: Math.max(1, f.durationSec) }, { uri: f.uri, name: `voice-${Date.now()}.m4a`, mime: 'audio/m4a', size: 1 }).then(() => show('Voice note sent'))), m => show(m, true));
   useEffect(() => { chat.ensure(); watchConv(id, true); if (id) chat.openConv(id).then(() => chat.markRead(id)).catch(() => {}); const t = setInterval(() => { if (id && useRealtime.getState().status !== 'live') chat.openConv(id).then(() => chat.markRead(id)).catch(() => {}); }, 5000); return () => { clearInterval(t); watchConv(id, false); }; }, [id]);
