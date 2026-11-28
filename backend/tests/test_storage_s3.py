@@ -228,8 +228,17 @@ def test_scanner_plug_gets_a_link_it_can_really_open(client, riya, admin, s3, mo
         got = client.get(json["url"], follow_redirects=False)                 # what the scanner does with the link
         seen.update(status=got.status_code, body=got.content, cache=got.headers.get("cache-control"), sha=json["sha256"]); return Reply()
     monkeypatch.setattr(T.httpx, "post", post)
+    scheduled = []
+    class Deferred:   # record the scan the upload schedules instead of racing a background thread (deterministic under -n 4)
+        def __init__(self, target=None, args=(), daemon=None, **kw): self.target, self.args = target, args
+        def start(self): scheduled.append((self.target, self.args))
+    import types, threading as _th
+    monkeypatch.setattr(T, "threading", types.SimpleNamespace(**{**{k: getattr(_th, k) for k in dir(_th) if not k.startswith("_")}, "Thread": Deferred}))   # only routes_trust's threads; boto3's own workers stay real
     cfg(client, admin, {"safety": {"scanUploads": True}})
-    data = jpeg_with_exif(); name, up = photo(client, riya, data); _join_background_scans()
+    data = jpeg_with_exif(); name, up = photo(client, riya, data)
+    assert scheduled == [(T._scan_async, (up["id"],))]                       # exactly one scan, scheduled once the row was committed
+    assert row(up["id"]).scan_status == "pending"
+    scheduled[0][0](*scheduled[0][1])                                         # run it now, after the upload finished (as the thread would)
     assert seen["status"] == 200 and seen["body"][:3] == b"\xff\xd8\xff" and seen["cache"] == "no-store"
     assert seen["sha"] == hashlib.sha256(data).hexdigest()                    # hash of the ORIGINAL upload
     assert row(up["id"]).scan_status == "clean"

@@ -1,3 +1,4 @@
+import { AppIconPicker } from '../components/AppIconPicker';
 import { useLiveSync } from '../lib/sync';
 import React, { useEffect, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
@@ -13,7 +14,7 @@ import { bg, signOut, refresh } from '../lib/sync';
 import { switchModule } from '../components/ModuleSwitch';
 
 const REMOVED = new Set(['Tribes']);  // only routes that no longer exist; restored screens navigate normally
-const KIND: Record<string, { icon: any; tint: string }> = { comment: { icon: 'comment', tint: C.violet }, like: { icon: 'heart', tint: C.lime }, follow: { icon: 'users', tint: C.violet }, follow_request: { icon: 'users', tint: C.tangerine }, follow_accepted: { icon: 'check', tint: '#14B88D' }, mention: { icon: 'hash', tint: C.violet }, friend: { icon: 'users', tint: '#14B88D' }, ping: { icon: 'heart', tint: C.pink }, dm: { icon: 'chat', tint: '#14B88D' }, town: { icon: 'users', tint: C.tangerine }, reaction: { icon: 'smile', tint: C.lime }, approval: { icon: 'fingerprint', tint: C.pink }, earning: { icon: 'cash', tint: '#12A27C' }, system: { icon: 'flag', tint: C.tangerine }, loop: { icon: 'loops', tint: C.violet } };
+const KIND: Record<string, { icon: any; tint: string }> = { comment: { icon: 'comment', tint: C.violet }, like: { icon: 'heart', tint: C.lime }, follow: { icon: 'users', tint: C.violet }, follow_request: { icon: 'users', tint: C.tangerine }, follow_accepted: { icon: 'check', tint: '#14B88D' }, mention: { icon: 'hash', tint: C.violet }, friend: { icon: 'users', tint: '#14B88D' }, ping: { icon: 'heart', tint: C.pink }, dm: { icon: 'chat', tint: '#14B88D' }, town: { icon: 'users', tint: C.tangerine }, reaction: { icon: 'smile', tint: C.lime }, approval: { icon: 'fingerprint', tint: C.pink }, earning: { icon: 'cash', tint: '#0D795C' }, system: { icon: 'flag', tint: C.tangerine }, loop: { icon: 'loops', tint: C.violet } };
 export function Notifications({ navigation }: any) {
   useLiveSync();
   const st = useStore();
@@ -25,11 +26,11 @@ export function Notifications({ navigation }: any) {
   const loadOlder = () => { const last = all[all.length - 1]; if (!last) return; call<any>('GET', `/notices?before=${last.at}&limit=30`).then(r => { setOlder(o => [...o, ...r.items]); setMore(!!r.nextBefore); }).catch(e => show(e.message, 'err')); };
   return (
     <Screen>
-      <Header title="Pings" sub={`${st.notices.filter(n => !n.read).length} unread`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><Pressable onPress={st.readAll} accessibilityRole="button" accessibilityLabel="Mark all pings read" hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>Mark all read</Text></Pressable><Pressable onPress={clearRead} accessibilityRole="button" accessibilityLabel="Clear read pings" hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>Clear read</Text></Pressable></View>} />
+      <Header title="Pings" sub={`${st.notices.filter(n => !n.read).length} unread`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><Pressable onPress={st.readAll} accessibilityRole="button" accessibilityLabel="Mark all read" hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>Mark all read</Text></Pressable><Pressable onPress={clearRead} accessibilityRole="button" accessibilityLabel="Clear read pings" hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>Clear read</Text></Pressable></View>} />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.lg }}>{['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => <Chip key={k} label={k[0].toUpperCase() + k.slice(1)} active={f === k} onPress={() => setF(k)} />)}</View>
       {list.map(n => (
         <Card key={n.id} style={{ marginBottom: 10, padding: 6, paddingHorizontal: 12, borderColor: n.read ? C.line : C.violet }} onPress={() => { st.readNotice(n.id); const m = (n as any).module; if (m === 'chat') switchModule(navigation, 'chat', n.route ? { screen: n.route, params: n.params } : undefined); else if (n.route && !REMOVED.has(n.route)) navigation.navigate(n.route, n.params); }}>
-          <Row icon={(KIND[n.kind] ?? KIND.system).icon} tint={(KIND[n.kind] ?? KIND.system).tint} title={n.title} sub={`${(n as any).module === 'chat' ? 'Chat · ' : ''}${n.body} · ${ago(n.at)}`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : null}<Pressable onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel="Delete ping"><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View>} />
+          <Row icon={(KIND[n.kind] ?? KIND.system).icon} tint={(KIND[n.kind] ?? KIND.system).tint} title={n.title} sub={`${(n as any).module === 'chat' ? 'Chat · ' : ''}${n.body} · ${ago(n.at)}`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : null}<Pressable accessibilityRole="button" onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel="Delete ping"><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View>} />
         </Card>
       ))}
       {more && online() ? <Btn small kind="ghost" title="Load older pings" onPress={loadOlder} /> : null}
@@ -88,6 +89,7 @@ export function Settings({ route, navigation }: any) {
         {show_('account') ? <Section title="Account & security">
           <Card>
             <Row icon="user" title={st.user.name} sub={st.user.handle} />
+            <Row icon="shield" title="Security centre" sub="Sign-ins, devices, alerts and a security checkup" onPress={() => navigation.navigate('SecurityCenter')} />
             <Row icon="lock" title="Two-factor sign-in" sub="Authenticator app + recovery codes" onPress={() => navigation.navigate('TwoFactor')} />
             <Row icon="fingerprint" title="Biometric for publish & payout" right={<Toggle value={s.biometric} onChange={v => set('biometric', v)} label="Biometric" />} />
             <Row icon="layers" title="Your devices" sub="Where you're signed in" onPress={() => navigation.navigate('Devices')} />
@@ -104,6 +106,7 @@ export function Settings({ route, navigation }: any) {
             <Row icon="user" title="Nominee" sub="Someone who can act on your data if you can't" onPress={() => navigation.navigate('Nominee')} />
           </Card>
           <Card>
+            <Row icon="eye" title="Muted & blocked" sub="Accounts, words and posts you've muted, hidden, restricted or blocked" onPress={() => navigation.navigate('MutedAndBlocked')} />
             <Text style={[T.tiny, { marginTop: 4 }]}>WHO CAN JOIN LOOPS</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{(['invite', 'request', 'anyone'] as const).map(v => <Chip key={v} label={v === 'invite' ? 'Invite only' : v === 'request' ? 'Request' : 'Anyone'} active={s.whoCanJoin === v} onPress={() => set('whoCanJoin', v)} />)}</View>
             <Text style={T.tiny}>DEFAULT VISIBILITY</Text>
@@ -117,6 +120,7 @@ export function Settings({ route, navigation }: any) {
         {show_('notifications') ? <Section title="Push notifications">
           <PushPrefsCard />
         </Section> : null}
+        {show_('account') ? <AppIconPicker /> : null}
         {show_('creation') ? <Section title="Creation & costs">
           <Card>
             <Row icon="spark" title="AI features" sub={`Monthly cap ₹${s.aiMonthlyCap} · not enforced yet`} right={<Toggle value={s.aiEnabled} onChange={v => set('aiEnabled', v)} label="AI features" />} />

@@ -1,5 +1,5 @@
 // Creator-studio money screens (Go-Live Gate, Bag Check, Cashout) — restored; shown only when admin keeps their screens ON.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { KycStatusCard } from './PayoutDetails';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -12,7 +12,7 @@ import { loopScore } from '../lib/score';
 import { useSocial, compact } from '../store/useSocial';
 import { VibeMoji } from '../components/VibeMoji';
 import { ago, money, DAY } from '../lib/util';
-import { online } from '../lib/api';
+import { online, call } from '../lib/api';
 import { switchModule } from '../components/ModuleSwitch';
 import { useMoney } from './Money2';
 import { publishOnline, payoutOnline } from '../lib/sync';
@@ -64,7 +64,7 @@ export function ReleaseGate({ navigation, route }: any) {
         </Section>
         <Section title="Rights checklist">
           <Card>{items.filter(([k]) => k !== 'synthetic' || synth || true).map(([k, t]) => (
-            <Row key={k} icon={checks[k] ? 'check' : 'shield'} tint={checks[k] ? '#12A27C' : C.inkSoft} title={t} sub={k === 'synthetic' && !synth ? 'No synthetic media detected in this draft' : undefined} right={<Toggle value={checks[k]} onChange={v => setChecks({ ...checks, [k]: v })} label={t} />} />
+            <Row key={k} icon={checks[k] ? 'check' : 'shield'} tint={checks[k] ? '#0D795C' : C.inkSoft} title={t} sub={k === 'synthetic' && !synth ? 'No synthetic media detected in this draft' : undefined} right={<Toggle value={checks[k]} onChange={v => setChecks({ ...checks, [k]: v })} label={t} />} />
           ))}</Card>
         </Section>
         <View style={{ marginTop: S.xl }}>
@@ -109,7 +109,7 @@ export function Earnings({ navigation }: any) {
         <Card>{Object.entries(by).map(([k, v]) => <Row key={k} icon={k === 'tip' ? 'star' : k === 'product' ? 'download' : k === 'ticket' ? 'calendar' : k === 'membership' ? 'user' : 'loops'} title={k.replace('_', ' ').replace(/^./, c => c.toUpperCase())} right={<Text style={{ fontWeight: '700', color: C.ink }}>{money(v)}</Text>} />)}</Card>
       </Section>
       <Section title="Transactions">
-        {st.txns.map(t => <Row key={t.id} icon="cash" tint="#12A27C" title={`${t.from} · ${t.kind.replace('_', ' ')}`} sub={`${ago(t.at)} · fee ${money(t.fee)}`} right={<Text style={{ fontWeight: '700', color: '#12A27C' }}>+{money(t.gross - t.fee)}</Text>} />)}
+        {st.txns.map(t => <Row key={t.id} icon="cash" tint="#0D795C" title={`${t.from} · ${t.kind.replace('_', ' ')}`} sub={`${ago(t.at)} · fee ${money(t.fee)}`} right={<Text style={{ fontWeight: '700', color: '#0D795C' }}>+{money(t.gross - t.fee)}</Text>} />)}
       </Section>
       <Section title="Payout requests">
         {st.payouts.length ? st.payouts.map(p => <Row key={p.id} icon="send" title={money(p.amount)} sub={`${p.status.replace('_', ' ')} · ${ago(p.at)}`} />) : <Text style={T.small}>No payouts yet.</Text>}
@@ -118,9 +118,19 @@ export function Earnings({ navigation }: any) {
   );
 }
 
+type ServerBal = { available: number; minPayout: number; onHold: boolean; canRequestPayout: boolean };   // paise
 export function Payout({ navigation }: any) {
-  const st = useStore(); const bal = balanceOf(st);
-  const [amt, setAmt] = useState(String(Math.max(0, Math.floor(bal))));
+  const st = useStore(); const live = online();
+  // Signed in: the server ledger is the only true balance (demo transactions are never withdrawable). Never show a
+  // made-up ₹0 when it can't be reached: say so, and don't offer a request until it loads.
+  const [srv, setSrv] = useState<ServerBal | null>(null); const [loadErr, setLoadErr] = useState<string | null>(null); const [tick, setTick] = useState(0);
+  useEffect(() => { if (!live) return; let on = true; setLoadErr(null);
+    call<ServerBal>('GET', '/me/earnings').then(b => on && setSrv(b)).catch(e => on && setLoadErr(e?.message ?? 'Could not load your balance'));
+    return () => { on = false; }; }, [live, tick]);
+  const bal = live ? (srv ? srv.available / 100 : 0) : balanceOf(st);
+  const minPayout = live ? (srv ? srv.minPayout / 100 : 0) : st.settings.minPayout;
+  const [amt, setAmt] = useState('');
+  useEffect(() => { if (amt === '' && bal > 0) setAmt(String(Math.floor(bal))); }, [bal]);
   const { toast, show } = useToast();
   const n = Number(amt) || 0;
   return (
@@ -131,7 +141,9 @@ export function Payout({ navigation }: any) {
         <Card style={{ alignItems: 'center', paddingVertical: 26 }}>
           <Text style={T.small}>Amount</Text>
           <Text style={{ fontSize: 48, fontWeight: '700', letterSpacing: -2, color: C.ink }}>{money(n)}</Text>
-          <Text style={T.small}>Available {money(bal)} · minimum {money(st.settings.minPayout)}</Text>
+          {live && loadErr ? <View style={{ alignItems: 'center', marginTop: 6 }}><Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">Couldn't load your balance: {loadErr}</Text><Chip label="Retry" onPress={() => setTick(t => t + 1)} /></View>
+            : live && !srv ? <Text style={T.small}>Loading your balance…</Text>
+            : <Text style={T.small}>Available {money(bal)} · minimum {money(minPayout)}{srv?.onHold ? ' · payouts are on hold for your account' : ''}</Text>}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>{[500, 1000].map(v => <Chip key={v} label={money(v)} onPress={() => setAmt(String(v))} />)}<Chip label="Max" onPress={() => setAmt(String(Math.floor(bal)))} /></View>
         </Card>
         <View style={{ marginTop: S.lg }}><Field label="Custom amount" keyboardType="numeric" value={amt} onChangeText={setAmt} /></View>
@@ -139,7 +151,7 @@ export function Payout({ navigation }: any) {
           <Row icon="shield" title="Review" sub="Admins approve payouts before release" />
         </Card>
         <View style={{ marginTop: S.xl }}>
-          <SignButton title="Hold to sign request" disabled={n <= 0} onSigned={async () => {
+          <SignButton title="Hold to sign request" disabled={n <= 0 || (live && (!srv || !srv.canRequestPayout || n > bal || n < minPayout))} onSigned={async () => {
             if (online()) { try { await payoutOnline(n); show('Payout requested · pending admin review'); setTimeout(() => navigation.navigate('Earnings'), 900); } catch (e: any) { show(e.message, 'err'); } return; }
             const tok = st.issueToken('payout', `payout:${n}`); const r = st.requestPayout(n, tok.id);
             if (r.ok) { show('Payout requested · pending admin review'); setTimeout(() => navigation.navigate('Earnings'), 900); } else show(r.reason!, 'err');

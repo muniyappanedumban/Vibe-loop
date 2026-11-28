@@ -42,7 +42,7 @@ class StickerAnswer(Base):
 
 
 class StickerIn(BaseModel):
-    kind: Literal["quiz", "slider", "question", "countdown", "link"]
+    kind: Literal["quiz", "slider", "question", "countdown", "link", "mention"]
     prompt: str = Field(default="", max_length=120)
     options: list[str] = Field(default_factory=list, max_length=4)  # quiz
     correct: int | None = Field(default=None, ge=0, le=3)  # quiz
@@ -50,6 +50,7 @@ class StickerIn(BaseModel):
     endsAt: int | None = None  # countdown (ms)
     url: str | None = Field(default=None, max_length=300, pattern=r"^https://")  # link
     label: str = Field(default="", max_length=40)  # link
+    handle: str | None = Field(default=None, max_length=40)  # mention (EM-13-065)
 
 def validate(b: StickerIn) -> dict:
     if b.kind == "quiz":
@@ -95,7 +96,17 @@ def add_sticker(sid: str, b: StickerIn, u: M.User = Depends(current_user), db: S
     if s.author_id != u.id: raise HTTPException(403, "Only the Blink's author can add stickers")
     if (db.scalar(select(func.count()).select_from(BlinkSticker).where(BlinkSticker.spark_id == s.id)) or 0) >= MAX_PER_BLINK:
         raise HTTPException(409, f"At most {MAX_PER_BLINK} stickers per Blink")
-    st = BlinkSticker(spark_id=s.id, kind=b.kind, config=validate(b)); db.add(st); db.commit()
+    if b.kind == "mention":  # EM-13-065: @mention someone on a Blink; they're told (notification rules apply)
+        from .v2common import find_by_handle, blocked_between
+        t = find_by_handle(db, (b.handle or "").lstrip("@"))
+        if not t or t.suspended or t.id == u.id or blocked_between(db, u.id, t.id): raise HTTPException(404, "Can't mention that person")
+        cfg = {"userId": t.id, "handle": t.handle, "name": t.name}
+    else: cfg = validate(b)
+    st = BlinkSticker(spark_id=s.id, kind=b.kind, config=cfg); db.add(st); db.flush()
+    if b.kind == "mention":
+        from .social_notify import activity
+        activity(db, cfg["userId"], u, "mention", "mentioned you in a Blink", "Sparks", {"id": s.id})
+    db.commit()
     return sticker_json(db, st, u, True)
 
 @router.get("/sparks/{sid}/stickers")
@@ -161,7 +172,7 @@ def admin_json(db: Session, st: BlinkSticker, sp: M.Spark | None, author: M.User
             "author": {"id": author.id, "handle": author.handle, "name": author.name} if author else None}
 
 @router.get("/admin/stickers")
-def admin_list(kind: Literal["quiz", "slider", "question", "countdown", "link"] | None = None,
+def admin_list(kind: Literal["quiz", "slider", "question", "countdown", "link", "mention"] | None = None,
                status: Literal["active", "hidden", "removed"] | None = None, reported: bool = False,
                limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0), a: M.User = Depends(MOD), db: Session = Depends(get_db)):
     """Newest first. status/reported are applied in Python on top of the kind filter (sticker volume is small: 3 per Blink)."""
