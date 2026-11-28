@@ -109,6 +109,18 @@ def create_form(b: FormIn, u: M.User = Depends(write_limit("post")), db: Session
                  expires_at=now_ms() + b.expiresInDays * DAY if b.expiresInDays else None, target_count=b.targetCount)
     db.add(f); db.flush(); audit(db, u.handle, "leadform.create", f.id); db.commit(); return form_json(f)
 
+def _export_form(db: Session, fid: str, u: M.User, req: Request) -> LeadForm:
+    f = db.get(LeadForm, fid)
+    if not f: raise HTTPException(404, "Form not found")
+    if f.owner_id == u.id: return f
+    try: from .biz_access import require_biz            # org workspace roles (#292); absent on older servers
+    except ImportError: raise HTTPException(404, "Form not found")
+    from . import models_ads as A
+    adv = db.scalar(select(A.Advertiser.id).where(A.Advertiser.owner_id == f.owner_id))
+    if not adv: raise HTTPException(404, "Form not found")
+    require_biz(db, u, adv, "leads.export", authorization=req.headers.get("authorization", ""), x_step_up=req.headers.get("x-step-up", ""))
+    return f
+
 def _own(db: Session, fid: str, u: M.User) -> LeadForm:
     f = db.get(LeadForm, fid)
     if not f or f.owner_id != u.id: raise HTTPException(404, "Form not found")
@@ -278,12 +290,14 @@ def revoke_response(fid: str, rid: str, u: M.User = Depends(current_user), db: S
     _on(db, u); f, r = _resp(db, fid, rid, u); db.delete(r); audit(db, u.handle, "leadform.delete_response", rid); db.commit(); return {"deleted": True}
 
 @router.get("/lead-forms/{fid}/export.csv")
-def export_csv(fid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """CSV of the form's permitted fields and answers only (no internal ids of respondents). Every export is audited."""
+def export_csv(fid: str, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """CSV of the form's permitted fields and answers only (no internal ids of respondents). Every export is audited.
+    Who may export: the form's owner, or (once the org workspace #292 is on the server) a team member of the owner's
+    business whose role grants leads.export (owner/admin/lead_operator), after step-up — via biz_access.require_biz."""
     import csv, io
     from fastapi.responses import Response
     from .crypto_store import decrypt
-    _on(db, u); f = _own(db, fid, u)
+    _on(db, u); f = _export_form(db, fid, u, req)
     cols = list(f.spec.get("fields", [])) + [q["id"] for q in f.spec.get("questions", [])]
     places = {p.id: p.kind for p in db.scalars(select(LeadPlacement).where(LeadPlacement.form_id == f.id))}
     buf = io.StringIO(); w = csv.writer(buf); w.writerow(["received_ist", "source", "status", "marketing_opt_in", *cols])
