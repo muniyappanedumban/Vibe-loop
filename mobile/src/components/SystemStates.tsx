@@ -72,3 +72,18 @@ export class AppErrorBoundary extends React.Component<{ children: React.ReactNod
     );
   }
 }
+
+/** EM-17-141/142/149: one honest panel for "no permission", "not available" and "nothing here yet", chosen from the
+ *  API error status, so screens don't each invent their own wording. */
+export function StatusPanel({ status, message, onRetry, empty }: { status?: number; message?: string | null; onRetry?: () => void; empty?: string }) {
+  const kind = empty ? 'empty' : status === 403 ? 'forbidden' : status === 404 || status === 410 ? 'gone' : status === 451 ? 'region' : status === 0 ? 'offline' : 'error';
+  const title = { empty: 'Nothing here yet', forbidden: "You don't have access", gone: 'This isn’t available', region: 'Not available in your region', offline: "You're offline", error: 'Something went wrong' }[kind];
+  const body = empty ?? ({ forbidden: 'It may be private, or the owner limited who can see it.', gone: 'It may have been removed or expired.', region: 'This isn’t offered where you are yet.', offline: 'Check your connection and try again.', error: message ?? 'Please try again.' } as any)[kind];
+  return (
+    <View accessibilityRole="summary" style={{ alignItems: 'center', padding: 24 }}>
+      <Text style={{ fontSize: 18, fontWeight: '800', textAlign: 'center', color: '#0E1838' }}>{title}</Text>
+      <Text style={{ textAlign: 'center', color: '#5B6178', marginTop: 6 }}>{body}</Text>
+      {onRetry && (kind === 'offline' || kind === 'error') ? <Pressable onPress={onRetry} accessibilityRole="button" style={{ marginTop: 14 }}><Text style={{ color: '#6C3BFF', fontWeight: '800' }}>Try again</Text></Pressable> : null}
+    </View>
+  );
+}
