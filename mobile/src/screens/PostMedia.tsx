@@ -25,18 +25,18 @@ export type MediaItem = { url: string; kind: 'image' | 'video' };
 
 /** Swipeable carousel with page dots. Order = the order the author picked. */
 export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos }: { items: MediaItem[]; h?: number; lens?: string | null; place?: string | null; hue?: number; edit?: any; photos?: (any | null)[] | null }) {
-  const [w, setW] = useState(0); const [idx, setIdx] = useState(0); const win = useWindowDimensions();
+  const [w, setW] = useState(0); const [idx, setIdx] = useState(0); const win = useWindowDimensions(); const moSwipe = useMotion('glow.carousel_swipe');
   const width = w || win.width - 40;
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => { const i = Math.round(e.nativeEvent.contentOffset.x / width); if (i !== idx) setIdx(i); };
   return (
     <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h }}>
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={32} accessibilityLabel={`Photo ${idx + 1} of ${items.length}`}>
         {items.map((m, i) => (
-          <View key={m.url + i} style={{ width, height: h }}>
+          <Fx key={m.url + i} on={moSwipe && i === idx && idx > 0} kind="slide" trigger={idx} style={{ width, height: h }}>
             {m.kind === 'video' ? <VideoClip uri={mediaUri(m.url)!} edit={i === 0 ? edit : undefined} lens={lens} city={place} h={h} active={i === idx} />
               : photos?.[i] ? <EditedMedia uri={mediaUri(m.url)!} edit={photos[i]} width={width} height={h} />  // Darkroom: per-photo size/crop/filter
               : <Media uri={mediaUri(m.url)} hue={hue} lens={lens} city={place?.split(',').pop()?.trim()} h={h} />}
-          </View>))}
+          </Fx>))}
       </ScrollView>
       {items.length > 1 ? (<>
         <View style={st.count}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{idx + 1}/{items.length}</Text></View>
