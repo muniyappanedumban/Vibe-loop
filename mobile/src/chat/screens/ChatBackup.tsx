@@ -72,6 +72,7 @@ export function ChatBackup({ navigation }: any) {
         </CCard>
         <CCard>
           <Text style={{ color: CC.ink, fontWeight: '700', marginBottom: 6 }}>Open a backup</Text>
+          <Text style={{ color: CC.inkSoft, marginBottom: 8 }}>Before you open one: 1) have the .vlbackup file on this phone (or in Files / your drive), 2) know the passphrase you chose — we can't reset it, 3) opening only shows the chats to read here; it doesn't change your current chats.</Text>
           <CInput label="Passphrase" value={openPass} onChangeText={setOpenPass} secureTextEntry autoCapitalize="none" />
           <CBtn kind="ghost" title="Choose backup file" disabled={!!busy || !openPass} onPress={open} />
         </CCard>
