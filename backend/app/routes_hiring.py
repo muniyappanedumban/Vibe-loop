@@ -37,7 +37,14 @@ FLOW = {"applied": ("shortlisted", "rejected"), "shortlisted": ("interview", "of
         "offer": ("hired", "rejected"), "hired": (), "rejected": (), "withdrawn": ()}
 CANDIDATE_FEE = re.compile(r"(registration|processing|training|security|joining|application)\s+(fee|charge|deposit)|pay\s+(?:us|₹|rs\.?)", re.I)
 REPORTS_TO_PAUSE = 3
-RESUME_KEEP_MS = 180 * 86_400_000
+RESUME_KEEP_MS = 180 * 86_400_000   # default; admins change it in Retention (key "cvAfterJobCloseDays", India-only spec §08)
+
+def keep_ms(db: Session) -> int:
+    try:
+        from .routes_retention import days      # lands with #492; falls back to the approved default until then
+        d = days(db, "cvAfterJobCloseDays")
+        return int(d) * 86_400_000 if d else RESUME_KEEP_MS
+    except Exception: return RESUME_KEEP_MS
 DAY = 86_400_000
 
 
@@ -359,7 +366,7 @@ def admin_review(jid: str, b: ReviewIn, a: M.User = Depends(ADMIN), db: Session 
 
 # ---------- retention (owner decision: resumes 180 days after the job closes) ----------
 def prune_closed(db: Session) -> int:
-    cut = M.now_ms() - RESUME_KEEP_MS; n = 0
+    cut = M.now_ms() - keep_ms(db); n = 0
     for j in db.scalars(select(H.Job).where(H.Job.status.in_(("closed", "removed", "rejected")), H.Job.closed_at.is_not(None), H.Job.closed_at < cut)):
         for a in db.scalars(select(H.Application).where(H.Application.job_id == j.id, H.Application.pruned == False)):  # noqa: E712
             a.resume_url, a.answers, a.cover_note, a.pruned = None, [], "", True; n += 1

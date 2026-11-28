@@ -30,7 +30,14 @@ from .security import current_user, audit
 router = APIRouter()
 KINDS = ("interview", "business", "it", "office", "recruitment")
 JOIN_EARLY_MS = 15 * 60_000
-KEEP_MS = 365 * 86_400_000
+KEEP_MS = 365 * 86_400_000   # default; admins change it in Retention (key "meetingRecordsDays", India-only spec §08)
+
+def keep_ms(db: Session) -> int:
+    try:
+        from .routes_retention import days      # lands with #492; falls back to the approved default until then
+        d = days(db, "meetingRecordsDays")
+        return int(d) * 86_400_000 if d else KEEP_MS
+    except Exception: return KEEP_MS
 _CODE = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 
 
@@ -240,7 +247,7 @@ def remind_meetings(db: Session) -> int:
     db.commit(); return n
 
 def prune_meetings(db: Session) -> int:
-    cut, n = M.now_ms() - KEEP_MS, 0
+    cut, n = M.now_ms() - keep_ms(db), 0
     for m in db.scalars(select(H.Meeting).where(H.Meeting.starts_at < cut, H.Meeting.pruned == False)):  # noqa: E712
         m.minutes, m.action_items, m.pruned = "", [], True
         for p in _parts(db, m.id): p.feedback = None
