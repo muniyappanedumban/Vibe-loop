@@ -405,7 +405,7 @@ export function Motion({ navigation }: any) {
 
 export const Sparks = withParams(SparksScreen, [], 'Blink', () => useSocial.getState().sparks.length > 0);
 function SparksScreen({ navigation, route }: any) {
-  const moOpenB = useMotion('glow.open_blink'); const moNextB = useMotion('glow.next_blink'); const moClose = useMotion('glow.close_friends_tag'); const moQR = useMotion('glow.quick_reactions'); const moBPoll = useMotion('glow.blink_poll'); const moReply = useMotion('glow.reply_bar');
+  const moOpenB = useMotion('glow.open_blink'); const moNextB = useMotion('glow.next_blink'); const moClose = useMotion('glow.close_friends_tag'); const moQR = useMotion('glow.quick_reactions'); const moBPoll = useMotion('glow.blink_poll'); const moViewers = useMotion('glow.viewers_list'); const [viewers, setViewers] = useState<any[] | null>(null); const viewersOn = useFeature('storyViewers'); const moReply = useMotion('glow.reply_bar');
   const st = useSocial(); const ins = useSafeAreaInsets();
   const [i, setI] = useState(Number(route?.params?.start ?? 0)); const [prog, setProg] = useState(0); const [sent, setSent] = useState<number | null>(null); const [sentMsg, setSentMsg] = useState<string | null>(null); const [held, setHeld] = useState(false); const chainsOn = useFeature('blinkChains');
   const sp = st.sparks[i]; const c = sp ? creator(sp.by) : null;
@@ -456,6 +456,12 @@ function SparksScreen({ navigation, route }: any) {
           <Pressable key={id} onPress={() => setSent(id)} style={[s.sparkMoji, sent === id && { backgroundColor: 'rgba(200,244,90,0.3)' }]} accessibilityLabel={`React ${id}`}><Fx on={moQR && sent === id} kind="rise" trigger={sent}><VibeMoji id={id} size={34} /></Fx></Pressable>
         ))}
       </View>
+      {sp.by === 'me' && online() && viewersOn ? <Pressable onPress={() => viewers ? setViewers(null) : apiCall<any[]>('GET', `/sparks/${sp.id}/viewers`).then(setViewers).catch(() => setViewers([]))} accessibilityRole="button" accessibilityLabel="Who saw this Blink"
+        style={{ position: 'absolute', left: 16, bottom: ins.bottom + 24, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
+        <Icon name="eye" size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>{viewers ? `Seen by ${viewers.length}` : 'Seen by'}</Text></Pressable> : null}
+      {viewers && viewers.length ? <View style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + 76, backgroundColor: 'rgba(0,0,0,0.7)', borderRadius: 18, padding: 12, maxHeight: 260 }}>
+        <ScrollView>{viewers.slice(0, 100).map((v: any, n: number) => <Fx key={v.user?.id ?? n} on={moViewers && n < 12} kind="fan" trigger={sp.id}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5 }}>
+          <Avatar name={v.user?.name ?? '?'} hue={v.user?.hue ?? 200} size={30} /><Text style={{ color: '#fff', fontWeight: '700', flex: 1 }} numberOfLines={1}>{v.user?.name ?? 'Someone'}</Text><Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 12 }}>{ago(v.viewedAt)}</Text></View></Fx>)}</ScrollView></View> : null}
       <SparkExtras id={sp.id} mine={sp.by === 'me'} bottom={ins.bottom + 140} onSent={m => setSentMsg(m)} />
       {sentMsg ? <Text style={[s.sentT, { bottom: ins.bottom + 196 }]}>{sentMsg}</Text> : null}
       {sent ? <Text style={[s.sentT, { bottom: ins.bottom + 84 }]}>Reaction sent to {c.name.split(' ')[0]}</Text> : null}
