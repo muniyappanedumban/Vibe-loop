@@ -167,3 +167,8 @@ def test_graduated_slab_simulator(client, admin, riya):
     assert r["total"] == 24000 and [l["qty"] for l in r["lines"]] == [10, 40, 10]
     assert client.post("/admin/prices/simulate", json={"tiers": [{"from": 1, "to": 10, "unit": 500}, {"from": 12, "unit": 400}], "qty": 5}, headers=admin).status_code == 400
     assert client.post("/admin/prices/simulate", json={"tiers": tiers, "qty": 60}, headers=riya).status_code == 403
+
+
+def test_percentage_fees_default_off():
+    from app import routes_money as RM, config_resolver as R, config as C
+    assert RM.DEFAULT_SETTINGS["feePercent"] == 0 and R.BASE["fees"]["platformFee"] == 0 and C.PLATFORM_FEE == 0

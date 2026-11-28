@@ -38,7 +38,7 @@ LAYERS = {
                    "banner": {"id": "us-payouts", "text": "Payouts and paid Loops are not available in this country yet.", "tone": "info"},
                    "theme": {"social": {"preset": "ocean"}, "chat": {"preset": "coral"}}},
     "zone:IN-SOUTH": {"banner": {"id": "try-tamil", "text": "VibeLoop is available in தமிழ் — switch language in Settings.", "tone": "suggest", "suggestLang": "ta"}},
-    "slab:pro": {"limits": {"maxGroupSize": 200}, "fees": {"platformFee": 0.06}, "theme": {"chat": {"preset": "midnight"}}},
+    "slab:pro": {"limits": {"maxGroupSize": 200}, "theme": {"chat": {"preset": "midnight"}}},
     "lang:hi": {"languages": {"strings": dict(zip(KEYS, HI))}},
     "lang:ta": {"languages": {"strings": dict(zip(KEYS, TA))}},
     "lang:te": {"languages": {"strings": dict(zip(KEYS, TE))}},

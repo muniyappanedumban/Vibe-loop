@@ -307,7 +307,7 @@ def test_app_config_endpoint_and_admin(client, riya, admin):
     assert client.get("/app-config", headers={"X-Country": "US"}).json()["resolvedFor"]["country"] == "US"
     assert len(client.get("/app-config?lang=te").json()["languages"]["strings"]) >= 40
     assert client.get("/app-config", headers=riya).json()["resolvedFor"]["slab"] == "starter"
-    assert client.get("/admin/config/preview?slab=pro", headers=admin).json()["fees"]["platformFee"] == 0.06
+    assert client.get("/admin/config/preview?slab=pro", headers=admin).json()["fees"]["platformFee"] == 0.0  # §13: % fees off until approved
     v0 = client.get("/app-config").json()["version"]
     bad = {"nav": {"social": [{"key": k, "enabled": False} for k in ["Home", "Explore", "Create", "Motion", "Profile"]]}}
     assert client.put("/admin/config/base", headers=admin, json=bad).status_code == 400

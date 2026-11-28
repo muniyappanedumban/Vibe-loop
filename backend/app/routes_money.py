@@ -26,7 +26,7 @@ router.include_router(_PB.router)
 from .perms import perm
 STAFF = perm("finance")
 FLAGS = ["money", "subscriptions", "store", "tips", "ads", "platformFees"]
-DEFAULT_SETTINGS = {**{k: False for k in FLAGS}, "feePercent": 8.0, "minPayout": 50000, "currency": "INR", "holdDays": 7}
+DEFAULT_SETTINGS = {**{k: False for k in FLAGS}, "feePercent": 0.0, "minPayout": 50000, "currency": "INR", "holdDays": 7}  # §13: percentage fees off until approved
 DEFAULT_COUNTRIES = {"IN": {"currency": "INR", "symbol": "₹"}, "US": {"currency": "USD", "symbol": "$"}, "GB": {"currency": "GBP", "symbol": "£"}, "AE": {"currency": "AED", "symbol": "AED "}}
 NOT_CONFIGURED = "Payments not configured by admin"
 MONTH_MS = 30 * 86_400_000
