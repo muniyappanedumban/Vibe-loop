@@ -19,6 +19,7 @@ import { FeedSearch } from './pages/FeedSearch';
 import { RightsRegistry } from './pages/RightsRegistry';
 import { UploadRights } from './pages/UploadRights';
 import { AdsDesk } from './pages/AdsDesk';
+import { ReachOverview } from './pages/ReachOverview';
 import { BoostsDesk } from './pages/BoostsDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
 import { AllKeys } from './pages/AllKeys';
@@ -213,6 +214,28 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   search: 'users.read',
   health: 'ops.read',
   costs: 'finance.read',
+export const PAGES = [
+  ['dashboard', 'Mission Control'], ['users', 'Members'], ['moderation', 'Mod Queue'], ['payouts', 'Cashouts'],
+  ['health', 'Vitals'], ['costs', 'Burn Rate'], ['flags', 'Switchboard'], ['audit', 'Paper Trail'],
+  ['privacy', 'Privacy Desk'], ['retention', 'Retention'], ['abuse', 'Spam Shield'], ['appeals', 'Appeals'], ['scan', 'Scan Queue'], ['incidents', 'Incidents'], ['extras', 'Extras'], ['revenue', 'Revenue Pulse'], ['analytics', 'Pulse Analytics'], ['bi', 'Business Intel'], ['trends', 'Regional Trends'], ['feedsearch', 'Feed & Search'], ['sounds', 'Sound Library'], ['location', 'Maps & Location'], ['announcements', 'Megaphone'], ['campaigns', 'Campaigns'], ['roles', 'Role Matrix'],
+  ['navigation', 'Nav Builder'], ['themes', 'Theme Studio'], ['presets', 'Filter Presets'], ['userapp', 'User App Settings'], ['switches', 'All Switches'], ['screens', 'Screen Switches'], ['limits', 'Feature Dials'], ['zones', 'Zones'], ['geo', 'India Locations'], ['slabs', 'Tiers'], ['languages', 'Lingo'], ['i18n', 'Translations'], ['preview', 'Preview Room'],
+  ['otp', 'Login Watch'], ['identity', 'ID Desk'], ['chat', 'Hush & Hoods'], ['channels', 'Channels'],
+  ['realtime', 'Realtime Monitor'], ['render', 'Render Queue'], ['calls', 'Call Log'], ['push', 'Push Center'], ['e2ee', 'E2EE & Keys'],
+  ['finance', 'Finance Centre'], ['sparkboost', 'Spark Boost'], ['adsdesk', 'Ads Desk'], ['reach', 'Vibe Reach'], ['promocentre', 'Promotion Centre'], ['approvals', 'Approvals'], ['txmon', 'Tx Monitor'], ['kyc', 'KYC Desk'], ['cashflow', 'Cashflow'], ['refunds', 'Refund Desk'], ['recon', 'Reconcile'], ['earn', 'Earn & Books'], ['money', 'Money switches'], ['paymethods', 'Payment Methods'], ['plans', 'Backstage Pass'], ['countries', 'Country pricing'], ['boosts', 'Boosts'], ['stash', 'Stash'], ['plugs', 'Plugs'], ['allkeys', 'All Keys'],
+  ['promos', 'Promos'], ['uploads', 'Uploads'],
+  ['pages', 'Page Studio'], ['blog', 'The Loopdown / Fresh Wire'], ['reviews', 'Reviews Desk'], ['speakup', 'Speak Up Desk'], ['grievance', 'Grievance Desk'], ['copyright', 'Copyright Desk'], ['rights', 'Rights Registry'], ['uploadrights', 'Upload Rights'], ['stickers', 'Sticker Watch'],
+  ['settings', 'Cockpit'], ['emoji', 'VibeMoji Vault'], ['features', 'Trendcheck'], ['search', 'Seek'], ['learn', 'Levelup'],
+] as const;
+/** Permission each admin page needs (read). Pages not listed are open to every staff role. Mirrors the server's perm() checks. */
+const PAGE_PERM: Partial<Record<string, string>> = {
+  users: 'users.read', moderation: 'moderation.read', payouts: 'finance.read', kyc: 'finance.read', approvals: 'finance.read', txmon: 'finance.read', adsdesk: 'finance.read', reach: 'marketing.read', sparkboost: 'marketing.read', flags: 'config.read', audit: 'audit.read', privacy: 'privacy.read', retention: 'privacy.read',
+  abuse: 'security.read', appeals: 'moderation.read', scan: 'moderation.read', incidents: 'moderation.read', extras: 'moderation.read', revenue: 'finance.read',
+  announcements: 'content.read', promocentre: 'marketing.read', campaigns: 'marketing.read', roles: 'roles.read', navigation: 'config.read', themes: 'config.read', presets: 'config.read', userapp: 'config.read', switches: 'config.read',
+  screens: 'config.read', limits: 'config.read', zones: 'config.read', geo: 'config.read', slabs: 'config.read', languages: 'config.read', i18n: 'config.read', preview: 'config.read',
+  otp: 'security.read', identity: 'security.read', chat: 'security.read', realtime: 'ops.read', render: 'ops.read', calls: 'ops.read', push: 'ops.read', e2ee: 'security.read',
+  finance: 'finance.read', cashflow: 'finance.read', refunds: 'finance.read', recon: 'finance.read', earn: 'finance.read', channels: 'moderation.read', analytics: 'analytics.read', bi: 'analytics.read', trends: 'analytics.read', feedsearch: 'config.read', sounds: 'content.read', location: 'privacy.read', copyright: 'moderation.read', rights: 'rights.read', uploadrights: 'rights.read', stickers: 'moderation.read', money: 'finance.read', paymethods: 'finance.read', plans: 'finance.read', countries: 'finance.read', boosts: 'marketing.read', stash: 'finance.read', plugs: 'config.read', allkeys: 'config.read',
+  promos: 'marketing.read', uploads: 'ops.read', pages: 'content.read', blog: 'content.read', reviews: 'support.read', speakup: 'support.read', grievance: 'support.read',
+  settings: 'config.read', emoji: 'config.read', search: 'users.read', health: 'ops.read', costs: 'finance.read',
 };
 type MyPerms = { role: string; perms: string[]; granular: boolean };
 const PermCtx = createContext<MyPerms | null>(null);
@@ -2699,6 +2722,10 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   users: Users,
   zones: ZonesPage,
 };
+const VIEWS: Record<Slug, () => ReactNode> = { feedsearch: FeedSearch, promocentre: PromotionCentre, sparkboost: BoostsDesk, adsdesk: AdsDesk, reach: ReachOverview, approvals: Approvals, txmon: TxMonitor, kyc: KycDesk, dashboard: Dashboard, users: Users, moderation: Moderation, payouts: Payouts, health: VitalsPage, costs: Costs, flags: Flags, audit: Audit, privacy: Privacy, retention: Retention, presets: MediaPresets, abuse: Abuse, appeals: Appeals, scan: ScanQueue, incidents: Incidents, extras: Extras, revenue: Revenue, announcements: Announcements, campaigns: Campaigns, grievance: GrievanceDesk, geo: GeoIndia, paymethods: PayMethods, i18n: Translations, trends: RegionalTrends, rights: RightsRegistry, uploadrights: UploadRights, roles: Roles, settings: SettingsPage, emoji: Emoji, features: Features, search: GlobalSearch,
+  navigation: NavigationPage, userapp: UserAppSettingsPage, switches: AllSwitchesPage, bi: BiPage, sounds: SoundsPage, earn: EarnBooksPage, channels: ChannelsPage, location: LocationPage, themes: ThemesPage, screens: ScreensPage, limits: LimitsPage, zones: ZonesPage, slabs: SlabsPage, languages: LanguagesPage, preview: PreviewPage, otp: OtpPage, identity: IdentityPage, chat: ChatPage, learn: LearnPage, realtime: RealtimePage, finance: FinancePage, render: RenderPage, refunds: RefundsPage, recon: ReconPage, analytics: AnalyticsPage, copyright: CopyrightPage, stickers: StickersPage, calls: CallsPage, push: PushPage, e2ee: E2eePage,
+  cashflow: CashFlowPage, money: MoneyPage, plans: PlansPage, countries: CountriesPage, boosts: BoostsPage, stash: StashPage, plugs: PlugsPage, allkeys: AllKeys, promos: PromosPage, uploads: UploadsPage,
+  pages: PagesPage, blog: BlogPage, reviews: ReviewsPage, speakup: SpeakUpPage };
 
 function useAuth() {
   const [tok, setTok] = useState(getToken);
