@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useBackNav } from './src/lib/backNav';
 import { reduceMotion, Fx, useMotion } from './src/lib/motion';
 import { PrivacyCover } from './src/chat/PrivacyCover';
+import { DialogHost } from './src/components/Dialog';
 import { Platform, View, AppState, Text, Pressable, Image } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { isDark } from './src/theme/appearance';
@@ -221,6 +222,7 @@ export default function App() {
       <SlowNetworkPill />
       <UpdateNote />
       <GateOverlay />
+      <DialogHost />
       <LaunchLogo />
     </SafeAreaProvider>
   );

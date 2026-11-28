@@ -1,3 +1,4 @@
+import { notify } from '../../components/Dialog';
 import { Fx, useMotion } from '../../lib/motion';
 import { useFeature } from '../../lib/config';
 import { IN_STATES, stateForPin, stateName } from '../../lib/india';
@@ -13,7 +14,7 @@ import { CScreen, CTop, CHeader, CAvatar, CCard, CBtn, CChip, CRow, CInput, CTog
 import { useChat, chat } from '../useChat';
 import { useSession, online, MAX_ACCOUNTS, forgetAccount } from '../../lib/api';
 import { switchAccount, signOut, signOutEverywhere } from '../../lib/sync';
-const alert = (m: string) => (globalThis as any).alert ? (globalThis as any).alert(m) : require('react-native').Alert.alert('Push', m);
+const alert = (m: string) => { notify('Push notifications', m, 'chat'); };   // themed in-app dialog (no native alert)
 import { useConfig, loadConfig, LANG_NAMES, langCoverage, langNeedsReview, useT } from '../../lib/config';
 import { call } from '../../lib/api';
 import { SignInNeeded } from './Chats';

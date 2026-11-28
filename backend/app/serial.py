@@ -4,6 +4,8 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .score import loop_score
 
+from .place_label import shown as _shown_place
+
 def loop_json(db: Session, l: M.Loop, rs: list | None = None) -> dict:
     if rs is None: rs = db.scalars(select(M.Reaction).where(M.Reaction.loop_id == l.id).order_by(M.Reaction.at)).all()
     return {"id": l.id, "title": l.title, "template": l.template, "sizeLimit": l.size_limit, "minScore": l.min_score, "windowHours": l.window_hours,
@@ -21,7 +23,7 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
     counts = dict(p.seed_reactions or {})
     for k, n in pre["reacts"].get(p.id, {}).items(): counts[k] = counts.get(k, 0) + n
     cms = pre["comments"].get(p.id, [])
-    return {"id": p.id, "by": me_id(p.author_id, me), "kind": p.kind, "text": p.text, "hue": p.hue, "mood": p.mood, "interest": p.interest, "place": p.place,
+    return {"id": p.id, "by": me_id(p.author_id, me), "kind": p.kind, "text": p.text, "hue": p.hue, "mood": p.mood, "interest": p.interest, "place": _shown_place(p.place),
             "bg": p.bg, "slides": p.slides, "at": p.at, "shares": p.shares, "views": p.views, "mine": p.author_id == me.id,
             "reactions": {**{k: counts.get(k, 0) for k in ["heart", "fire", "laugh", "touch", "clap", "boom"]}, **{k: n for k, n in counts.items() if k.startswith("m") and n >= 1}},
             "comments": [{"by": me_id(c.by, me), "text": c.text, **({"mediaUrl": c.media_url} if c.media_url else {}), **({"moji": c.moji} if c.moji is not None else {})} for c in cms],  # Rich Replies show in previews
