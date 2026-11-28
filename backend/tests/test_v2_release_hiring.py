@@ -12,7 +12,7 @@ def me(c, h): return c.get("/me", headers=h).json()
 
 def second_employer(client, admin, email="u3@demo.vibeloop.app"):
     h = login(client, email)
-    client.put("/admin/money/settings", json={"money": True, "ads": True, "reason": "test setup"}, headers=admin)
+    client.put("/admin/money/settings", json={"money": True, "ads": True}, headers=admin)
     client.post("/business/account", json={"businessName": "Other Co", "email": "o@b.co", "category": "tech"}, headers=h)
     oid = client.put("/org/legal", headers=h, json={**LEGAL, "legalName": "Other Co Pvt Ltd"}).json()["orgId"]
     client.post("/org/verify", headers=h, json={"evidence": [upload(client, h, "g.png", PNG)["url"]]})
