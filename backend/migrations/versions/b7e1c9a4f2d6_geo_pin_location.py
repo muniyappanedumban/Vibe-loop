@@ -1,13 +1,13 @@
 """geo_pincodes: optional post-office lat/lng (India Post open directory) for place names without a maps key
 
 Revision ID: b7e1c9a4f2d6
-Revises: d2a4b6c8e0f1
+Revises: c8e0a2b4d6f9
 """
 from alembic import op
 import sqlalchemy as sa
 
 revision = "b7e1c9a4f2d6"
-down_revision = "d2a4b6c8e0f1"
+down_revision = "c8e0a2b4d6f9"
 branch_labels = None
 depends_on = None
 
