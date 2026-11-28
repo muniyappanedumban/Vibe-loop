@@ -4,6 +4,7 @@
    Every server call that belongs to a not-yet-merged PR treats 404/405 as "not available on this server" and hides
    the feature instead of showing a dead button. Hush never carries ads: the Hush landing only links to Hush's own
    non-ad business tools in the web app. */
+import { toXlsx, printPdf } from './exporters';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError, download, getToken, mediaSrc, num, rupees, saveBlob, setToken, toCsv, WEB_APP_URL, type Campaign, type Report } from './api';
 import { Empty, ErrorBox, Field, FormError, Gate, Loading, Stat, Status, useAction, useLoad } from './ui';
@@ -178,7 +179,9 @@ export function Analytics() {
         return <>
           <div className="stats"><Stat label="Impressions" value={num(t.imp)} /><Stat label="Clicks" value={num(t.clk)} /><Stat label="Click rate" value={t.imp ? `${(t.clk / t.imp * 100).toFixed(2)}%` : '—'} />
             <Stat label="Spent" value={rupees(t.spent)} note={`of ${rupees(t.budget)} budgeted`} /></div>
-          <div className="row"><button className="btn" disabled={!rows.length} onClick={() => saveBlob(new Blob([toCsv(rows)], { type: 'text/csv' }), 'campaigns.csv')}>Export all campaigns (CSV)</button></div>
+          <div className="row"><button className="btn" disabled={!rows.length} onClick={() => saveBlob(new Blob([toCsv(rows)], { type: 'text/csv' }), 'campaigns.csv')}>Export all campaigns (CSV)</button>
+            <button className="btn" disabled={!rows.length} onClick={() => saveBlob(toXlsx(rows, 'Campaigns'), 'campaigns.xlsx')}>Excel</button>
+            <button className="btn" disabled={!rows.length} onClick={() => printPdf('All campaigns', rows)}>PDF</button></div>
           <FormError err={err} />
           {rows.length ? <table className="table"><thead><tr><th>Campaign</th><th>Status</th><th>Impressions</th><th>Clicks</th><th>CTR</th><th>Spent</th><th></th></tr></thead>
             <tbody>{live.map((c, i) => <tr key={c.id}><td><a href={`#/campaigns/${c.id}`}>{c.name}</a></td><td><Status s={c.status} /></td><td>{num(c.impressions)}</td><td>{num(c.clicks)}</td><td>{rows[i].ctr || '—'}</td><td>{rupees(c.spent)}</td>

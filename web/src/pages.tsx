@@ -7,6 +7,8 @@ import {
 } from './api';
 import { Empty, Field, FormError, Gate, Stat, Status, useAction, useLoad } from './ui';
 import { HelpCenter } from './help';
+import { toXlsx, printPdf } from './exporters';
+const dailyRows = (c: { byDay: { day: string; impressions: number; clicks: number; spend: number }[] }) => c.byDay.map(r => ({ day: r.day, impressions: r.impressions, clicks: r.clicks, spend_inr: +(r.spend / 100).toFixed(2) }));
 import { LocationPanel, RadiusPicker, TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go } from './router';
 
@@ -373,6 +375,8 @@ export function CampaignDetail({ id }: { id: string }) {
             <tbody>{c.byDay.map(r => <tr key={r.day}><td>{r.day}</td><td>{num(r.impressions)}</td><td>{num(r.clicks)}</td><td>{rupees(r.spend)}</td></tr>)}</tbody></table></div>
           <button className="btn" onClick={() => download(`/business/campaigns/${c.id}/report.csv`, `campaign-${c.id}-report.csv`).catch(() => undefined)}>Full report CSV</button>
           <button className="btn" onClick={() => saveBlob(new Blob([toCsv(c.byDay.map(r => ({ ...r, spend_inr: (r.spend / 100).toFixed(2), spend: undefined })))], { type: 'text/csv' }), `campaign-${c.id}-daily.csv`)}>Export CSV</button>
+          <button className="btn" onClick={() => saveBlob(toXlsx(dailyRows(c), 'Daily'), `campaign-${c.id}-daily.xlsx`)}>Excel</button>
+          <button className="btn" onClick={() => printPdf(`Campaign report — ${c.name}`, dailyRows(c), `Unique reach ${c.reach}`)}>PDF</button>
         </>) : <Empty title="No delivery yet">Numbers appear once the campaign is approved and starts showing.</Empty>}
         {(c as any).devices && <div className="card card--flat"><h3>Reached people by device</h3><div className="stats">
           {(['android', 'ios', 'web', 'unknown'] as const).map(k => <Stat key={k} label={{ android: 'Android', ios: 'iPhone', web: 'Web', unknown: 'Unknown' }[k]} value={num((c as any).devices[k] ?? 0)} />)}</div>
@@ -503,7 +507,9 @@ export function Leads() {
       <p className="muted">Only people who chose to send you their details through your own lead form. VibeLoop never sells or shares personal data. Every view and export is logged.</p>
       <Gate q={q}>{r => r.leads.length ? (<>
         <div className="row"><span className="muted small">{r.leads.length} leads · deleted automatically after {r.retentionDays} days</span><span className="grow" />
-          <button className="btn" onClick={() => saveBlob(new Blob([toCsv(r.leads.map(l => ({ id: l.id, campaign: l.campaignId, received_ist: when(l.at), ...l.fields })))], { type: 'text/csv' }), 'leads.csv')}>Export CSV</button></div>
+          <button className="btn" onClick={() => saveBlob(new Blob([toCsv(r.leads.map(l => ({ id: l.id, campaign: l.campaignId, received_ist: when(l.at), ...l.fields })))], { type: 'text/csv' }), 'leads.csv')}>Export CSV</button>
+          <button className="btn" onClick={() => saveBlob(toXlsx(r.leads.map(l => ({ id: l.id, campaign: l.campaignId, received_ist: when(l.at), ...l.fields })), 'Leads'), 'leads.xlsx')}>Excel</button>
+          <button className="btn" onClick={() => printPdf('Leads', r.leads.map(l => ({ received_ist: when(l.at), campaign: l.campaignId, ...l.fields })), `Deleted after ${r.retentionDays} days`)}>PDF</button></div>
         <div className="table-wrap"><table><thead><tr><th scope="col">Received (IST)</th><th scope="col">Campaign</th><th scope="col">Details</th></tr></thead>
           <tbody>{r.leads.map(l => <tr key={l.id}><td>{when(l.at)}</td><td><a href={`#/campaigns/${l.campaignId}`}>{l.campaignId.slice(0, 8)}</a></td>
             <td>{Object.entries(l.fields).map(([k, v]) => <div key={k}><span className="muted">{k}:</span> {v}</div>)}</td></tr>)}</tbody></table></div>
