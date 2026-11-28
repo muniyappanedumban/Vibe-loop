@@ -69,9 +69,12 @@ Batch 13:
 Batch 14:
 - M097.A07 Default share target (press and hold a chat in "share to chat") · M097.A08 Recent share targets (last 8 first) — device-local per account
 
+Batch 15:
+- M089.A10 Error catalogue — every error keeps its text and adds a stable `code` (auth_required, feature_off, rate_limited, invalid, step_up_required, …); `GET /errors/catalog` explains each and what the app should do. Full suite 858 passed
+
 ## Still open in M082–M100 (nothing dropped — each is either queued here or owned elsewhere)
 Queued (no paid provider needed): M087.A03 confetti toggle ·
-M087.A04 haptic feedback · M087.A05 daily theme tip · M089.A10 error catalog · M091.A02 optional cloud sync (appearance) ·
+M087.A04 haptic feedback · M087.A05 daily theme tip · M091.A02 optional cloud sync (appearance) ·
 M093.A01 focus ring · M093.A04 form error summary · M094.A03/A04/A05 quick photo / voice / receipt
 shortcuts · M095.A07 sync preference · M095.A08 backup reminder ·
 M098.A04 preferred media.

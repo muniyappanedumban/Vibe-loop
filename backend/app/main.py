@@ -95,6 +95,13 @@ async def _shed(_req, _exc):
     queueing until the 30 s request cap answers 504 — under overload, throughput then stays flat instead of collapsing."""
     from fastapi.responses import JSONResponse as _J
     return _J({"detail": "Busy right now — please try again in a moment"}, status_code=503, headers={"Retry-After": "2"})
+from starlette.exceptions import HTTPException as _StarletteHTTPException  # noqa: E402
+from .error_catalog import with_code as _with_code, router as _errors_router  # noqa: E402
+app.add_exception_handler(_StarletteHTTPException, _with_code)   # CAT10K M089.A10: stable `code` on every error
+from fastapi.exceptions import RequestValidationError as _RVE  # noqa: E402
+from .error_catalog import validation_with_code as _vwc  # noqa: E402
+app.add_exception_handler(_RVE, _vwc)
+app.include_router(_errors_router)
 from .flags_enforce import FeatureGateMiddleware
 app.add_middleware(FeatureGateMiddleware)  # Switchboard v2: admin kill switches for newer modules
 from . import notice_grouping  # noqa: F401,E402  Quiet Stack: collapse repeat notifications (features.noticeGrouping)
