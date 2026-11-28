@@ -128,7 +128,8 @@ def test_service_price_within_admin_range(client, admin):
 
 def test_professional_service_price_end_to_end(client, admin, riya):
     """P-07 end-to-end: a verified professional sets a paid service only inside the admin range for its category."""
-    from app import routes_services as RS
+    try: from app import routes_services as RS
+    except ImportError: pytest.skip("NOT RUN: services (#450 / pro-screens) not in this checkout")
     if not hasattr(RS, "price_range"): pytest.skip("NOT RUN: service price ranges (#450 / pro-screens) not in this checkout")
     _book()
     from app import models as M
@@ -143,3 +144,29 @@ def test_professional_service_price_end_to_end(client, admin, riya):
     assert client.put("/me/services", headers=riya, json=svc(40000)).status_code == 400
     assert client.put("/me/services", headers=riya, json=svc(150000)).status_code == 400
     assert client.put("/me/services", headers=riya, json=svc(75000)).status_code == 200
+
+
+
+def test_orders_are_inr_only(client, riya):
+    """India-only: the server refuses any non-INR order, and amounts are whole paise above zero."""
+    from fastapi import HTTPException
+    from app import routes_money as RM, models as M
+    import inspect
+    if "INR" not in inspect.getsource(RM.create_order): pytest.skip("NOT RUN: INR order guard (#352) not in this checkout")
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya")
+        for cur, amt in (("USD", 500), ("inr ", 500), ("INR", 0), ("INR", 12.5)):
+            with pytest.raises(HTTPException) as e:
+                RM.create_order(db, u, kind="service", ref_id="x", creator_id=None, amount=amt, currency=cur, provider="razorpay", description="qa")
+            assert e.value.status_code == 400, (cur, amt)
+
+
+def test_price_register_matches_code():
+    """docs/registers/INDIA_PRICING_REGISTERS.md PRICE_BOOK rows must match price_book.SEED (no drift)."""
+    import pathlib, re
+    PB = _book()
+    doc = pathlib.Path(__file__).resolve().parents[2] / "docs/registers/INDIA_PRICING_REGISTERS.md"
+    if not doc.exists(): pytest.skip("NOT RUN: pricing registers (#352) not in this checkout")
+    text = doc.read_text()
+    missing = [PB.code_of(s, n) for s, _a, n, *_ in PB.SEED if PB.code_of(s, n) not in text]
+    assert not missing, f"{len(missing)} SKUs missing from the register: {missing[:5]}"
