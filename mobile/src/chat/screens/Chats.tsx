@@ -147,7 +147,7 @@ export function ChatRoom({ navigation, route }: any) {
   const [unlocked, setUnlocked] = useState(false); const [lib, setLib] = useState<Msg | null>(null); const [showQuick, setShowQuick] = useState(false); const prefs = useChatPrefs(); const [tr, setTr] = useState<{ text: string; out: string | null } | null>(null);
   const copyOn = useFlag('chatCopy'); const chipsOn = useFlag('smartChips'); const slashOn = useFlag('slashCommands'); const polishOn = useFlag('quickPolish'); const phraseOn = useFlag('phrasebook');
   useEffect(() => { if (id) prefs.toggleUnread(id, false); }, [id]); const [settings, setSettings] = useState(false); const [fwd, setFwd] = useState<Msg | null>(null);
-  const { toast, show } = useCToast(); const scroll = useRef<any>(null); const ins = useSafeAreaInsets(); const insTop = ins.top + 8; const kbOpen = useKeyboardOpen(); const lockOn = useFeature('chatLock');
+  const { toast, show } = useCToast(); const scroll = useRef<any>(null); const [away, setAway] = useState(false); const ins = useSafeAreaInsets(); const insTop = ins.top + 8; const kbOpen = useKeyboardOpen(); const lockOn = useFeature('chatLock');
   const rt = useRealtime(s => s.status); const typers = useRealtime(s => s.typing[id]); const callsOn = useFlag('calls'); const groupCallsOn = useFlag('groupCalls'); const voiceOn = useFlag('voiceNotes'); const snapsOn = useFlag('snaps'); const e2eeOn = useFlag('e2ee'); const mediaOn = useFlag('chatMedia'); const viewer = useMediaViewer();
   const callTypes = useDefaults()?.hush?.callTypes; const audioOk = !Array.isArray(callTypes) || callTypes.includes('audio'); const videoOk = !Array.isArray(callTypes) || callTypes.includes('video');
   const editMin = useLimit('editWindowMin', 15); const undoMin = useLimit('undoWindowMin', 60); const fileMB = Math.min(MAX_UPLOAD / 1048576, useLimit('fileMaxMB', MAX_UPLOAD / 1048576));
@@ -199,7 +199,7 @@ export function ChatRoom({ navigation, route }: any) {
             {c.group ? <CIconBtn name="friends" label="Group info" onPress={() => navigation.navigate('GroupInfo', { id })} /> : null}
             <CIconBtn name="more" label="Chat settings" onPress={() => setSettings(!settings)} /></View>} />
       </View>
-      <ScrollView ref={scroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })} contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 18, paddingBottom: 24 }}>
+      <ScrollView ref={scroll} scrollEventThrottle={64} onScroll={e => { const n = e.nativeEvent; setAway(n.contentSize.height - n.contentOffset.y - n.layoutMeasurement.height > 400); }} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })} contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 18, paddingBottom: 24 }}>
         {settings ? <ConvSettings c={c} onDone={() => setSettings(false)} show={show} /> : null}
         {gcall && groupCallsOn ? <Pressable onPress={() => navigation.navigate('GroupCall', { convId: id, callId: gcall.callId, media: gcall.media, title: c.title })} accessibilityRole="button" accessibilityLabel="Join the group call"
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: CC.tealSoft, borderRadius: 16, padding: 12, marginBottom: 10 }}>
@@ -226,6 +226,7 @@ export function ChatRoom({ navigation, route }: any) {
         {typingNow ? <View style={{ alignSelf: 'flex-start', flexDirection: 'row', gap: 4, backgroundColor: CC.surface, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 8 }} accessibilityLabel="Typing">{[0, 1, 2].map(i => <Mo key={i} motionKey="hush.typing" as="bounce" loop><View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: CC.inkSoft, marginTop: i * 0 }} /></Mo>)}</View> : null}
         {!msgs.length ? <Text style={[ct.small, { textAlign: 'center', marginTop: 30 }]}>No messages yet — say hi.</Text> : null}
       </ScrollView>
+      {away ? <Mo motionKey="hush.scroll_to_bottom" as="bounce" loop style={{ position: 'absolute', right: 18, bottom: 110 }}><Pressable onPress={() => { scroll.current?.scrollToEnd({ animated: true }); setAway(false); }} accessibilityRole="button" accessibilityLabel="Jump to latest message" style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: CC.surface, alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 6 }}><Text style={{ fontSize: 20, color: CC.teal, fontWeight: '700' }}>↓</Text></Pressable></Mo> : null}
       {sel ? (
         <Mo motionKey="hush.long_press_menu" as="rise"><View style={s.sheet}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }}>{CHAT_REACTIONS.map(r => <Pressable key={r} onPress={() => { run(() => chat.msgAction(id, sel.id, 'react', { moji: r })); setSel(null); }} accessibilityLabel={`React ${r}`}><BubbleMoji id={r} size={40} /></Pressable>)}<Pressable onPress={() => { setLib(sel); setSel(null); }} accessibilityLabel="More reactions" style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="plus" size={20} color={CC.teal} /></Pressable></View>
@@ -301,7 +302,7 @@ function useKeyboardOpen() {
 }
 function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSnap, onMedia, fs = 1, hold, onLoadMedia }: any) {
   const msg: Msg = m;
-  const body = msg.deleted ? <Text style={{ fontStyle: 'italic', color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft }}>Message unsent</Text>
+  const body = msg.deleted ? <Mo motionKey="hush.delete_for_all" as="fade"><Text style={{ fontStyle: 'italic', color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft }}>Message unsent</Text></Mo>
     : msg.kind === 'poll' && msg.poll ? (
       <View style={{ minWidth: 220 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}><ChatIcon name="poll" size={16} color={me ? '#fff' : CC.teal} /><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.poll.q}</Text></View>
@@ -360,11 +361,12 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
       {name ? <Text style={[ct.small, { marginLeft: 8, marginBottom: 2 }]}>{name}</Text> : null}
       <Mo motionKey="hush.send_message" as="pop" on={!!me && Date.now() - msg.at < 4000} style={{ maxWidth: '82%' }}><Pressable onLongPress={onLong} onPress={onLong} delayLongPress={300} accessibilityLabel="Message actions">
         {me ? <LinearGradient colors={theme} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.bub, { borderBottomRightRadius: 6 }]}>{msg.replyTo ? <View style={[s.quote, { borderLeftColor: '#fff', backgroundColor: 'rgba(255,255,255,.15)' }]}><Text style={{ color: '#fff', fontSize: 12 }} numberOfLines={2}>{msg.replyTo.text}</Text></View> : null}{body}</LinearGradient>
-          : <View style={[s.bub, s.them]}>{msg.replyTo ? <View style={s.quote}><Text style={{ fontSize: 12, color: CC.inkSoft }} numberOfLines={2}>{msg.replyTo.text}</Text></View> : null}{body}</View>}
+          : <View style={[s.bub, s.them]}>{msg.replyTo ? <Mo motionKey="hush.quoted_reply" as="fade"><View style={s.quote}><Text style={{ fontSize: 12, color: CC.inkSoft }} numberOfLines={2}>{msg.replyTo.text}</Text></View></Mo> : null}{body}</View>}
         {Object.keys(reacts).length ? <Mo motionKey="hush.reactions" as="pop" key={Object.keys(reacts).join()} style={[s.reacts, me ? { right: 8 } : { left: 8 }]}><View style={{ flexDirection: 'row' }}>{Object.entries(reacts).map(([k, n]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center' }}><BubbleMoji id={Number(k)} size={20} />{n > 1 ? <Text style={{ fontSize: 10, fontWeight: '700' }}>{n}</Text> : null}</View>)}</View></Mo> : null}
       </Pressable></Mo>
       <View style={{ flexDirection: 'row', gap: 4, marginTop: 2, alignItems: 'center' }}>
         {msg.starred ? <Mo motionKey="hush.star_message" as="pop"><ChatIcon name="star" size={11} color={CC.sun} /></Mo> : null}{msg.pinned ? <ChatIcon name="pin" size={11} color={CC.teal} /> : null}{msg.expiresAt ? <ChatIcon name="fade" size={11} color={CC.aqua} /> : null}
+        {msg.sendAt && msg.sendAt > Date.now() ? <Mo motionKey="hush.send_later" as="spin"><ChatIcon name="clock" size={11} color={CC.aqua} /></Mo> : null}
         <Text style={[ct.small, { fontSize: 10 }]}>{msg.pending ? 'Pending · sends when online' : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : when(msg.at)}</Text>{msg.edited ? <Mo motionKey="hush.edit_message" as="fade"><Text style={[ct.small, { fontSize: 10 }]}> · edited</Text></Mo> : null}{me && msg.status ? <Mo motionKey="hush.delivered_read" as="pop" key={msg.status}><Text accessibilityLabel={`Message ${msg.status}`} style={{ fontSize: 11, fontWeight: '700', color: msg.status === 'read' ? '#2B8CFF' : CC.inkSoft }}>{msg.status === 'sent' ? '✓' : '✓✓'}</Text></Mo> : null}
       </View>
     </View>
