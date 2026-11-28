@@ -27,13 +27,12 @@ Batch 4 (preferences):
 - M098.A10 Preference export (also covers M095.A03, M091.A06) — `GET /me/preferences/export`
 - M100.A09 Reset notifications — `POST /me/notifications/reset`
 - M097.A05 Time format (automatic / 12-hour / 24-hour, applied centrally to every time shown) · M097.A09 Clipboard timeout (recovery codes, UPI ids)
-- App: `MediaPrefs` screen. (M098.A07 feed density left for a later batch — no switch without real behaviour.)
+- App: `MediaPrefs` screen. (Feed density added in batch 11.)
 
 Known overlaps to resolve rather than rebuild: M086.A03 notification pause has three mechanisms (wellbeing quietMode, push
 quietHours, Night Owl). Skipped because others own them: vibeloop5 #266–#270 (curated-100 batch 1), theme/appearance
 (vibeloop3 #257/#423), content-prefs app UI (#312/#316), help screens (#345/#348).
 
-Next batches (MISSING, user-facing, no paid provider): feed density/preferred media (M098), revision reminder & flashcards (M084),
 
 
 Batch 6 (M082 Feedback — idea board):
@@ -65,7 +64,7 @@ Queued (no paid provider needed): M082.A04 screenshot consent · M083.A08 Hood a
 M087.A04 haptic feedback · M087.A05 daily theme tip · M089.A10 error catalog · M091.A02 optional cloud sync (appearance) ·
 M092.A05 safe mode · M093.A01 focus ring · M093.A04 form error summary · M094.A03/A04/A05 quick photo / voice / receipt
 shortcuts · M095.A07 sync preference · M095.A08 backup reminder · M097.A07/A08 default + recent share targets ·
-M098.A04 preferred media · M098.A07 feed density.
+M098.A04 preferred media.
 Already exists (no build): M094.A09 favourite chat = chat pin (`conv.state.pinned`).
 Owned by other open PRs (do not duplicate): M087.A06 wallpapers (#423) · M087.A08 seasonal icons (#360) · M093.A09/A10 contrast +
 accessible preset (#333) · M098.A05 sensitive-media blur (#392) · M099.A07 post audience preview (#365/#366) · M096 premium
