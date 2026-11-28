@@ -36,7 +36,7 @@ M044.A04,Backup schedule,BUILT (vibeloop2 local),task/chat-backup-vibeloop2: las
 M044.A05,Encryption status,EXISTS,develop mobile/src/chat/screens/Me.tsx:82 Lockdown 'encryption status',,
 M044.A06,Restore preview,EXISTS(local),local task/chat-backup-vibeloop2 read-only restore viewer,,
 M044.A07,Personal data export,EXISTS,develop GET /me/export routes_insights.py:86; admin DSAR routes_retention.py:2,,
-M044.A08,Retention view,PARTIAL,develop routes_retention.py retention_loop (admin policy),user-facing 'how long we keep X' read-only view of policy,S
+M044.A08,Retention view,BUILT (vibeloop2 local),"GET /retention/policy (plain words from the live staff policy) + RetentionView, Settings → Privacy",,S
 M044.A09,Destination status,BUILT (vibeloop2 local),task/chat-backup-vibeloop2: last backup + weekly/monthly reminder card + “saved where you chose” note,,XS
 M044.A10,Restore checklist,MISSING,no hit,static pre-restore checklist in backup screen,XS
 M045.A01,Offline draft,OWNED dendo-80 #266,develop mobile/src/lib/drafts.ts + Drafts.tsx; chat drafts OWNED dendo-80 #266,curated 003 Hush composer draft autosave,
@@ -87,7 +87,7 @@ M049.A05,Audience selector,EXISTS,develop visibility in PostMedia; soft launch l
 M049.A06,Comment controls,EXISTS,develop lib/config.ts:21 whoCanComment; slow mode/word filter vibeloop4 781dc670,,
 M049.A07,Creator analytics,EXISTS,"develop screens/Insights.tsx, routes_insights.py",,
 M049.A08,Pinned post,PARTIAL?,searched pinPost/pinnedPost/pinned in screens: only Highlights/tags,pin one Drop to top of profile (needs field -> maybe JSON/KV) — needs a Post column (migration token) or owner OK to store in an existing JSON,S
-M049.A09,Creator links,PARTIAL?,no creatorLinks/link-in-bio hit,links list on profile (store in profile JSON if exists),S
+M049.A09,Creator links,EXISTS,"EditProfile links field (up to 3, PATCH /me/profile links)",,S
 M049.A10,Content archive,PARTIAL?,archive grep only archive_check.py,hide-from-profile archive state — needs a Post column (migration token) or owner OK to store in an existing JSON,M
 M050.A01,Crop,EXISTS,develop components/MediaEditor.tsx:1,,
 M050.A02,Rotate,EXISTS,develop MediaEditor.tsx:2,,

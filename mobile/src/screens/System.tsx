@@ -115,6 +115,7 @@ export function Settings({ route, navigation }: any) {
             <Row icon="user" title="Nominee" sub="Someone who can act on your data if you can't" onPress={() => navigation.navigate('Nominee')} />
           </Card>
           <Card>
+            {catalogOn(itemId(44, 8, 1), 'glow') ? <Row icon="clock" title="How long we keep things" sub="Read notifications, search history and more" onPress={() => navigation.navigate('RetentionView')} /> : null}
             <Text style={[T.tiny, { marginTop: 4 }]}>WHO CAN JOIN LOOPS</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{(['invite', 'request', 'anyone'] as const).map(v => <Chip key={v} label={v === 'invite' ? 'Invite only' : v === 'request' ? 'Request' : 'Anyone'} active={s.whoCanJoin === v} onPress={() => set('whoCanJoin', v)} />)}</View>
             <Text style={T.tiny}>DEFAULT VISIBILITY</Text>

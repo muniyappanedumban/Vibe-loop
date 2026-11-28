@@ -26,3 +26,9 @@ def test_post_media_alt_text(client, riya):
     assert r.status_code == 200, r.text
     m = client.get(f"/posts/{r.json()['id']}", headers=riya).json()["media"]
     assert m[0]["alt"] == "Two friends sharing chai" and "alt" not in m[1]
+
+def test_public_retention_view(client, admin):
+    client.put("/admin/retention/policy", headers=admin, json={"searchHistoryDays": 90, "scheduled": True})
+    r = client.get("/retention/policy").json()
+    hist = next(i for i in r["items"] if i["what"] == "Your search history")
+    assert hist == {"what": "Your search history", "days": 90, "text": "Deleted after 90 days"} and r["dataRequestDays"] >= 1

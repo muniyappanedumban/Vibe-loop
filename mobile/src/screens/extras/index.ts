@@ -42,3 +42,6 @@ Object.assign(ADDON_SCREENS, { SafetyCentre });
 // Quick tour (CAT10K M054.A02)
 import { FeatureTour } from '../FeatureTour';
 Object.assign(ADDON_SCREENS, { FeatureTour });
+// How long we keep things (CAT10K M044.A08)
+import { RetentionView } from '../RetentionView';
+Object.assign(ADDON_SCREENS, { RetentionView });
