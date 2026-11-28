@@ -231,12 +231,18 @@ def test_location_time_rules(client, admin, riya):
     code = "jobs.part_time_job_posting"
     db = SessionLocal(); u = db.get(M.User, "usr_riya"); u.profile = {**(u.profile or {}), "state": "TN"}; db.commit(); db.close()
     base = client.post("/pricing/quote", headers=riya, json={"items": [{"code": code, "qty": 2}]}).json()["total"]
-    assert client.post(f"/admin/prices/{code}/rules", json={"price": 1500}, headers=admin).status_code == 409   # outside ₹1–₹9
-    assert client.post(f"/admin/prices/{code}/rules", json={"price": 300, "states": ["TN"], "zones": ["IN-SOUTH"]}, headers=admin).status_code == 400
-    assert client.post(f"/admin/prices/{code}/rules", json={"price": 300}, headers=riya).status_code == 403
+    assert client.post(f"/admin/prices/{code}/rules", json={"price": 1500}, headers=admin).status_code == 400   # note required
+    big = client.post(f"/admin/prices/{code}/rules", json={"price": 150000, "note": "owner: any amount"}, headers=admin)
+    assert big.status_code == 200                                                 # owner 29 Nov: amounts not range-limited
+    client.delete(f"/admin/prices/{code}/rules/{big.json()['id']}", headers=admin)
+    assert client.post("/admin/prices/installs.target_10_installations/rules", json={"price": 100, "note": "x y z"}, headers=admin).status_code == 409  # off price
+    assert client.post("/admin/prices/ads.cpc_per_valid_click/rules", json={"price": 300, "note": "TN promo"}, headers=admin).status_code == 200
+    assert client.post(f"/admin/prices/{code}/rules", json={"price": 300, "states": ["TN"], "zones": ["IN-SOUTH"], "note": "both"}, headers=admin).status_code == 400
+    assert client.post(f"/admin/prices/{code}/rules", json={"price": 300, "note": "nope"}, headers=riya).status_code == 403
+    for r in client.get("/admin/prices/ads.cpc_per_valid_click/rules", headers=admin).json(): client.delete(f"/admin/prices/ads.cpc_per_valid_click/rules/{r['id']}", headers=admin)
     allin = client.post(f"/admin/prices/{code}/rules", json={"price": 400, "note": "all India"}, headers=admin).json()
     tn = client.post(f"/admin/prices/{code}/rules", json={"price": 300, "states": ["TN"], "note": "TN launch"}, headers=admin).json()
-    later = client.post(f"/admin/prices/{code}/rules", json={"price": 200, "states": ["TN"], "startAt": M.now_ms() + 86_400_000}, headers=admin).json()
+    later = client.post(f"/admin/prices/{code}/rules", json={"price": 200, "states": ["TN"], "startAt": M.now_ms() + 86_400_000, "note": "tomorrow"}, headers=admin).json()
     q = client.post("/pricing/quote", headers=riya, json={"items": [{"code": code, "qty": 2}]}).json()
     assert q["total"] == 600 and q["lines"][0]["rule"]["id"] == tn["id"]           # state beats all-India; future rule ignored
     assert client.delete(f"/admin/prices/{code}/rules/{tn['id']}", headers=admin).status_code == 200

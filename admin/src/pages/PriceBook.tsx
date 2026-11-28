@@ -128,7 +128,7 @@ export function PriceBook() {
   );
 }
 
-/* Location + time rules (owner 29 Nov): apply instantly, audited, same approved ranges; most specific wins
+/* Location + time rules (owner 29 Nov): apply instantly, audited, any amount (owner decision), note required; most specific wins
    (state > zone > all-India), newest on a tie; quotes freeze the price. */
 function PriceRules({ code }: { code: string }) {
   const rules = useApi<any[]>(`/admin/prices/${code}/rules`);
@@ -154,8 +154,8 @@ function PriceRules({ code }: { code: string }) {
         <input placeholder="or zones (IN-SOUTH)" value={zones} onChange={e => setZones(e.target.value)} aria-label="Zones" />
         <label className="small">From (IST) <input type="date" value={from} onChange={e => setFrom(e.target.value)} /></label>
         <label className="small">To <input type="date" value={to} onChange={e => setTo(e.target.value)} /></label>
-        <input placeholder="Note" value={note} onChange={e => setNote(e.target.value)} aria-label="Note" />
-        <button className="btn sm" disabled={!price} onClick={add}>Add rule</button>
+        <input placeholder="Why (required)" value={note} onChange={e => setNote(e.target.value)} aria-label="Note" />
+        <button className="btn sm" disabled={!price || note.trim().length < 3} onClick={add}>Add rule</button>
       </div>
     </div>
   );

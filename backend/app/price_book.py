@@ -302,8 +302,8 @@ def put_range(category: str, b: RangeIn, a: M.User = Depends(perm("pricing.appro
 
 # ---------------- location + time price rules (owner 29 Nov: admin complete control, item 4) ----------------
 # Per SKU, in KV ns priceRules. A rule = {id, states:[TN…], zones:[IN-SOUTH…], startAt, endAt (ms, IST dates in the
-# admin UI), price (paise), note}. Add/delete apply instantly (owner) but every amount must still pass check_live
-# (approved ranges / owner-approved exact amounts) and every change is audited. At quote time the most specific
+# admin UI), price (paise), note}. Add/delete apply instantly; any amount ₹0–₹1,00,000 (owner decision 29 Nov), on live
+# SKUs only, note required, every change audited. At quote time the most specific
 # matching rule wins (state > zone > all-India), newest first on a tie; the price is frozen into the quote line, so
 # accepted quotes and orders never change.
 import uuid as _uuid
@@ -348,7 +348,11 @@ def add_rule(code: str, b: RuleIn, a: M.User = Depends(perm("pricing.write")), d
     if b.states and b.zones: raise HTTPException(400, "Pick states or zones, not both")
     if b.startAt and b.endAt and b.endAt <= b.startAt: raise HTTPException(400, "End must be after start")
     if any(not re.fullmatch(r"[A-Z]{2}", s.strip().upper()) for s in b.states): raise HTTPException(400, "States are 2-letter codes like TN")
-    check_live(i.section, code, b.price, True)   # same owner-approved ranges as the base price; proposed/historical refused
+    # Owner decision 29 Nov (.coord/OWNER_DECISION_FEE_RULE_AMOUNTS_2026-11-29.md): rule amounts are free (₹0–₹1,00,000,
+    # INR paise) — no approved-range / locked-amount check — but only for SKUs that can be live, with a reason note.
+    st = status_of(i.section, code)
+    if st != "approved": raise HTTPException(409, f"{code}: {st} price — it is off, so a rule can't apply")
+    if len(b.note.strip()) < 3: raise HTTPException(400, "Add a short note saying why (shown in the audit log)")
     rows = rules(db, code)
     if len(rows) >= 50: raise HTTPException(409, "Up to 50 rules per price")
     r = {"id": _uuid.uuid4().hex[:10], "price": b.price, "states": sorted({s.strip().upper() for s in b.states}), "zones": b.zones,
