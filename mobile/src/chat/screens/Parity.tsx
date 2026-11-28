@@ -112,6 +112,24 @@ export function CallScreen({ navigation, route }: any) {
   useEffect(() => { if (rt === 'live' && stateRef.current === 'reconnecting') restart(); }, [rt]);
   const live = state === 'connected' || state === 'reconnecting';
   useEffect(() => { if (!live) return; const t = setInterval(() => setSecs(x => x + 1), 1000); return () => clearInterval(t); }, [live]);
+  // EM-12-047 network quality from WebRTC stats: round-trip time + packet loss over the last few seconds.
+  const [quality, setQuality] = useState<'good' | 'fair' | 'poor' | null>(null); const lastLoss = useRef<{ lost: number; got: number } | null>(null);
+  useEffect(() => {
+    if (!live) { setQuality(null); return; }
+    const t = setInterval(async () => {
+      try {
+        const st = await pc.current?.getStats?.(); if (!st) return; let rtt: number | null = null; let lost = 0, got = 0;
+        st.forEach((r: any) => {
+          if (r.type === 'candidate-pair' && (r.nominated || r.state === 'succeeded') && typeof r.currentRoundTripTime === 'number') rtt = r.currentRoundTripTime;
+          if (r.type === 'inbound-rtp' && !r.isRemote) { lost += r.packetsLost ?? 0; got += r.packetsReceived ?? 0; }
+        });
+        const prev = lastLoss.current; lastLoss.current = { lost, got };
+        const dl = prev ? Math.max(0, lost - prev.lost) : 0, dg = prev ? Math.max(0, got - prev.got) : 0; const loss = dl + dg ? dl / (dl + dg) : 0;
+        setQuality((rtt ?? 0) > 0.6 || loss > 0.08 ? 'poor' : (rtt ?? 0) > 0.3 || loss > 0.03 ? 'fair' : 'good');
+      } catch { /* stats unavailable on this platform */ }
+    }, 3000);
+    return () => clearInterval(t);
+  }, [live]);
   const toggleMute = () => { stream.current?.getAudioTracks().forEach((t: any) => (t.enabled = muted)); setMuted(!muted); if (v2) tell({ muted: !muted }); };
   const toggleCam = () => { stream.current?.getVideoTracks().forEach((t: any) => (t.enabled = camOff)); setCamOff(!camOff); if (v2) tell({ camOff: !camOff }); };
   const toggleSpeaker = () => { routeAudio(!speaker); setSpeaker(!speaker); };
@@ -130,6 +148,7 @@ export function CallScreen({ navigation, route }: any) {
         <CAvatar name={who?.name ?? 'Friend'} h={who?.hue ?? 190} size={110} />
         <Text style={{ color: '#fff', fontSize: 26, fontWeight: '700' }}>{who?.name ?? 'Friend'}</Text>
         <Text style={{ color: state === 'reconnecting' ? '#FFD580' : 'rgba(255,255,255,.75)', fontWeight: '700' }} accessibilityLiveRegion="polite">{media === 'video' ? 'Face Call' : 'Voice Call'} · {label}</Text>
+        {quality ? <Text accessibilityLiveRegion="polite" style={{ color: quality === 'good' ? '#9EF0C4' : quality === 'fair' ? '#FFD580' : '#FFB4B4', fontSize: 13, fontWeight: '700' }}>{quality === 'good' ? '▮▮▮ Good connection' : quality === 'fair' ? '▮▮▯ Fair connection' : '▮▯▯ Weak connection — video may freeze'}</Text> : null}
         {notes.map(n => <Text key={n} style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '600', backgroundColor: 'rgba(255,255,255,.12)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, overflow: 'hidden' }}>{n}</Text>)}
         {err ? <Text style={{ color: '#FFB4B4', fontWeight: '700', textAlign: 'center', paddingHorizontal: 30 }}>{err}</Text> : null}
         {Platform.OS === 'web' && media === 'video' ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12 }}>Video preview shows in the mobile app</Text> : null}
