@@ -120,6 +120,20 @@ export function GroupCall({ navigation, route }: any) {
   const raise = () => { tell({ hand: !hand }); setHand(!hand); };
   const chatSend = () => { const t = say.trim(); if (!t || !callId.current) return; rtSend({ type: 'call.group.chat', callId: callId.current, text: t }); setLines(l => [...l, { who: 'You', text: t }].slice(-50)); setSay(''); };
   const tell = (st: any) => callId.current && rtSend({ type: 'call.group.status', callId: callId.current, state: st });
+  // Screen share (only when the host allows it): swap the camera track for the screen track on every peer, no renegotiation.
+  const [sharing, setSharing] = useState(false); const screen = useRef<any>(null);
+  const swapVideo = (track: any) => peers.current.forEach(p => p.pc.getSenders?.().filter((x: any) => x.track?.kind === 'video' || (!x.track && track)).forEach((x: any) => x.replaceTrack?.(track)));
+  const stopShare = () => { try { screen.current?.getTracks().forEach((t: any) => t.stop()); } catch {} screen.current = null; swapVideo(local.current?.getVideoTracks()[0] ?? null); setSharing(false); };
+  const toggleShare = async () => {
+    if (sharing) return stopShare();
+    if (!may.screen) { setErr('Ask the host to allow screen share'); return; }
+    try {
+      const st = await RTC.mediaDevices.getDisplayMedia({ video: true }); const tr = st.getVideoTracks()[0];
+      screen.current = st; tr.onended = stopShare; swapVideo(tr); setSharing(true);
+    } catch (e: any) { setErr(e?.message ? `Couldn't share your screen: ${e.message}` : "Couldn't share your screen"); }
+  };
+  useEffect(() => { if (sharing && room && !room.myPerms.screen) { stopShare(); setErr('The host turned screen share off'); } }, [room?.myPerms.screen]);
+  useEffect(() => () => { try { screen.current?.getTracks().forEach((t: any) => t.stop()); } catch {} }, []);
   const may = room?.myPerms ?? { mic: true, cam: true, screen: false };
   const toggleMute = () => { if (muted && !may.mic) { setErr('The host turned your mic off'); return; } local.current?.getAudioTracks().forEach((t: any) => (t.enabled = muted)); tell({ muted: !muted }); setMuted(!muted); };
   const toggleCam = () => { if (camOff && !may.cam) { setErr('The host turned your camera off'); return; } local.current?.getVideoTracks().forEach((t: any) => (t.enabled = camOff)); tell({ camOff: !camOff }); setCamOff(!camOff); };
@@ -175,6 +189,7 @@ export function GroupCall({ navigation, route }: any) {
           <Btn on={hand} icon="wave" label={hand ? 'Lower hand' : 'Raise hand'} onPress={raise} />
           <Btn on={chatOpen} icon="chats" label="Call chat" onPress={() => setChatOpen(!chatOpen)} />
           {media === 'video' ? <Btn on={camOff} icon={camOff ? 'eye' : 'video'} label={camOff ? 'Turn camera on' : 'Turn camera off'} onPress={toggleCam} /> : null}
+          {rooms && media === 'video' && RTC?.mediaDevices?.getDisplayMedia && (may.screen || sharing) ? <Btn on={sharing} icon="share" label={sharing ? 'Stop sharing screen' : 'Share screen'} onPress={toggleShare} /> : null}
           {room?.host ? <Btn on={hostOpen} icon="gear" label={`Host controls${room.waiting?.length ? `, ${room.waiting.length} waiting` : ''}`} onPress={() => setHostOpen(!hostOpen)} /> : null}
           <Btn icon="close" label="Leave call" onPress={() => leave()} bg="#E5484D" />
         </>}
