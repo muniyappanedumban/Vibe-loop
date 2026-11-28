@@ -22,7 +22,8 @@ def _file(mid, kind, owner="usr_riya", sec=6):
     return f"/media/{mid}.{ext}"
 
 
-def test_switch_off_by_default(client, riya):
+def test_switch_can_be_turned_off(client, admin, riya):
+    cfg(client, admin, {"features": {"soundClips": False}})
     url = _file("clipoff000000000000000a", "audio")
     assert client.post("/sounds/clip", headers=riya, json={"mediaUrl": url, "start": 0, "end": 2}).status_code == 403
 
