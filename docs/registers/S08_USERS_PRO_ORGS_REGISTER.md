@@ -19,3 +19,11 @@ Read against origin/develop + open PRs (git show/grep). Columns: control · stat
 This PR (task/316-dendo-80) adds the four retention keys to the ONE retention policy (no parallel config), a `days(db, key)`
 helper, per-key module + live status on GET /admin/retention/policy, and the admin Retention page rows that say
 "takes effect when this module ships" until the owning module reads them — no control pretends to work before it does.
+
+## Owners agreed (28 Nov)
+- vibeloop4: hiring/meetings read `days()` (fallback 180/365 until #492); `limits.orgDefaultSeats` (#292); pro-profile publication
+  approval + India/region availability switch (#277); /org/verify needs the paid ₹49 line and calls
+  `price_book.refund_unreviewed` when a request closes unreviewed (after #278/#314).
+- vibeloop3 (#314): 18+ on paid quote/confirm; `refund_unreviewed` via maker-checker, idempotent.
+- vibeloop2 (#302): temp groups purge after `days(db, "tempGroupsDays")` once #492 is in.
+- vibeloop1 (#269): lead-form purge schedule + caps — awaiting reply.
