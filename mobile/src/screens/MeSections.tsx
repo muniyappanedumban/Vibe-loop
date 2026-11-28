@@ -84,9 +84,7 @@ export function MeSection({ navigation, route }: any) {
 /** Saved + Keepers merged (owner: both were "saved Drops"): one entry with two tabs. */
 export function Saved({ navigation, route }: any) {
   const [tab, setTab] = useState<'stacks' | 'quick'>('stacks');
-  return <View style={{ flex: 1 }}>
-    <View style={{ paddingHorizontal: 20, paddingTop: 52, backgroundColor: C.bg }}><Segmented options={[{ key: 'stacks', label: 'Stacks' }, { key: 'quick', label: 'Quick saves' }]} value={tab} onChange={setTab} /></View>
-    {tab === 'stacks' ? <SaveStack navigation={navigation} route={route} /> : <Vault navigation={navigation} />}
-  </View>;
+  const tabs = <Segmented style={{ marginBottom: S.md }} options={[{ key: 'stacks', label: 'Stacks' }, { key: 'quick', label: 'Quick saves' }]} value={tab} onChange={setTab} />;
+  return tab === 'stacks' ? <SaveStack navigation={navigation} route={route} topSlot={tabs} /> : <Vault navigation={navigation} topSlot={tabs} />;
 }
 export { switchModule };
