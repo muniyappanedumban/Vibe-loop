@@ -1,5 +1,4 @@
 """Loop owner actions no screen calls yet (EM-23-010): invite code, clone, withdraw (lock). Owner only."""
-import pytest
 from fastapi.testclient import TestClient
 
 
@@ -20,7 +19,6 @@ def test_invite_clone_withdraw_owner_only(client, riya, admin):
     assert client.post(f"/loops/{l['id']}/withdraw", headers=riya).json()["status"] == "locked"
 
 
-@pytest.mark.xfail(strict=True, reason="known bug: clone takes an unvalidated client id -> 500 on clash; fix pending in main.py (held by dendo-80 #249)")
 def test_clone_with_someone_elses_id_is_refused_not_500(riya, admin):
     """A client-chosen clone id that already exists (anyone's loop) must be refused cleanly, never crash."""
     from app.main import app

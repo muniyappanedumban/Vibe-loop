@@ -295,7 +295,10 @@ def invite(loop_id: str, u: M.User = Depends(require("creator", "owner")), db: S
 @app.post("/loops/{loop_id}/clone")
 def clone(loop_id: str, b: dict | None = None, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
     l = own_loop(db, u, loop_id)
-    c = M.Loop(id=(b or {}).get("id") or M.nid("loop"), owner_id=u.id, title=l.title + " (clone)", template=l.template, size_limit=l.size_limit, min_score=l.min_score, drafts=l.drafts, members=l.members, dna=l.dna, notes=l.notes)
+    cid = (b or {}).get("id")   # optional client id (offline outbox): same rules as LoopIn.id, and never someone else's
+    if cid is not None and (not isinstance(cid, str) or not re.fullmatch(r"[\w-]{3,40}", cid)): raise HTTPException(422, "Bad loop id")
+    if cid and db.get(M.Loop, cid): raise HTTPException(409, "Loop id exists")
+    c = M.Loop(id=cid or M.nid("loop"), owner_id=u.id, title=l.title + " (clone)", template=l.template, size_limit=l.size_limit, min_score=l.min_score, drafts=l.drafts, members=l.members, dna=l.dna, notes=l.notes)
     db.add(c); db.flush(); audit(db, u.handle, "loop.clone", l.id); db.commit(); return loop_json(db, c)
 class ReactIn(BaseModel): memberId: str | None = Field(default=None, max_length=40); version: str = Field(max_length=1); kind: str = Field(max_length=10); text: str = Field(default="", max_length=500); anonymous: bool = False
 @app.post("/loops/{loop_id}/reactions")
