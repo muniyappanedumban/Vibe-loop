@@ -627,3 +627,52 @@ def cost_per_relationship(month: str, u: M.User = Depends(current_user), db: Ses
     n.pop(u.id, None); rel = sum(1 for v in n.values() if v >= 3)
     return {"month": month, "costs": costs, "relationships": rel, "costPerRelationship": round(costs / rel, 2) if rel else None,
             "rule": "fans with ≥ 3 reactions/comments on your Drops that month; costs are what you logged in Earn → costs (IST month)"}
+
+
+# PRD-177 soft launch: a public Drop goes to your close circle first and opens to everyone after 1, 6 or 24 hours.
+#   POST /posts/{pid}/soft-launch {hours}   (public Drops only) · DELETE /posts/{pid}/soft-launch → open to everyone now
+#   GET  /me/soft-launches · the softlaunch job (every 60 s) opens the due ones; promote_due(db) is the same step.
+def promote_due(db: Session) -> int:
+    now = M.now_ms(); n = 0
+    for r in db.scalars(select(M.KV).where(M.KV.ns == "ctool", M.KV.key.like("soft:%"))):
+        v = r.value or {}
+        if v.get("state") == "circle" and v.get("publicAt", 0) <= now:
+            p = db.get(M.Post, r.key[5:])
+            if p and p.audience == "circle": p.audience = "public"
+            r.value = {**v, "state": "public", "openedAt": now}; n += 1
+    if n: db.commit()
+    return n
+
+
+def softlaunch_loop(stop, every_sec: int = 60):
+    from .db import SessionLocal
+    while not stop.wait(every_sec):
+        db = SessionLocal()
+        try:
+            promote_due(db)   # runs even with the switch off, so launches already started still open on time
+        except Exception: db.rollback()
+        finally: db.close()
+
+
+@router.post("/posts/{pid}/soft-launch")
+def soft_launch(pid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); p = _own_post(db, u, pid); h = b.get("hours")
+    if h not in (1, 6, 24): raise HTTPException(400, "hours: 1, 6 or 24")
+    if p.audience != "public": raise HTTPException(409, "Only public Drops can be soft-launched")
+    p.audience = "circle"; at = M.now_ms() + h * 3_600_000
+    _put(db, f"soft:{pid}", {"state": "circle", "publicAt": at, "author": u.id}); audit(db, u.handle, "post.softlaunch", f"{pid} {h}h"); db.commit()
+    return {"audience": "circle", "publicAt": at}
+
+
+@router.delete("/posts/{pid}/soft-launch")
+def open_now(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); p = _own_post(db, u, pid); v = _kv(db, f"soft:{pid}", None)
+    if not v or v.get("state") != "circle": raise HTTPException(404, "Not soft-launched")
+    if p.audience == "circle": p.audience = "public"
+    _put(db, f"soft:{pid}", {**v, "state": "public", "openedAt": M.now_ms()}); db.commit(); return {"audience": "public"}
+
+
+@router.get("/me/soft-launches")
+def my_soft(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u)
+    return {"items": [{"postId": r.key[5:], **r.value} for r in db.scalars(select(M.KV).where(M.KV.ns == "ctool", M.KV.key.like("soft:%"))) if (r.value or {}).get("author") == u.id][-100:]}

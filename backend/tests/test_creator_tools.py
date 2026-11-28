@@ -110,3 +110,17 @@ def test_cost_per_relationship(client, riya, monkeypatch):
     r = client.get(f"/me/cost-per-relationship?month={m}", headers=riya).json()
     assert r["costs"] == 600 and r["relationships"] >= 1 and r["costPerRelationship"] is not None
     assert client.get("/me/cost-per-relationship?month=2026-13", headers=riya).status_code == 400
+
+
+def test_soft_launch(client, riya, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "creatorTools", True)
+    from app.db import SessionLocal
+    from app import models as M
+    from app.routes_creator_tools import promote_due
+    pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "soft one"}).json()["id"]
+    assert client.post(f"/posts/{pid}/soft-launch", headers=riya, json={"hours": 2}).status_code == 400
+    assert client.post(f"/posts/{pid}/soft-launch", headers=riya, json={"hours": 1}).json()["audience"] == "circle"
+    db = SessionLocal(); assert db.get(M.Post, pid).audience == "circle"
+    k = db.get(M.KV, ("ctool", f"soft:{pid}")); k.value = {**k.value, "publicAt": 1}; db.commit()
+    assert promote_due(db) == 1; db.expire_all(); assert db.get(M.Post, pid).audience == "public"; db.close()
+    assert client.delete(f"/posts/{pid}/soft-launch", headers=riya).status_code == 404
