@@ -67,3 +67,11 @@ def test_explicit_helper(client, admin, riya):
         import pytest
         with pytest.raises(Exception) as e: require_biz(db, U(ro), oid, "leads.export")
         assert getattr(e.value, "status_code", 0) == 403
+
+def test_brand_rules():
+    from app.biz_access import need_for, GRANTS
+    assert need_for("GET", "/business/brands") == "brands.read"
+    for m, p in (("POST", "/business/brands"), ("PUT", "/business/brands/br_1"), ("POST", "/business/brands/br_1/archive")): assert need_for(m, p) == "brands.write"
+    assert need_for("DELETE", "/business/brands/br_1") == "owner"                       # not listed → owner/admin only
+    writers = {r for r, g in GRANTS.items() if "brands.write" in g}; readers = {r for r, g in GRANTS.items() if "brands.read" in g}
+    assert writers == {"owner", "admin", "campaign_manager", "manager"} and readers == set(GRANTS)

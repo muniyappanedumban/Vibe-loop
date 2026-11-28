@@ -24,22 +24,24 @@ from . import models as M
 
 AD_ROLES = ("campaign_manager", "creative_editor", "analyst", "lead_operator", "billing_manager", "read_only")
 ALL = {"campaigns.read", "campaigns.write", "creatives.read", "creatives.write", "reports.read", "reports.export",
-       "leads.read", "leads.write", "leads.export", "billing.read", "billing.write", "measure.write"}
+       "leads.read", "leads.write", "leads.export", "billing.read", "billing.write", "measure.write", "brands.read", "brands.write"}
 GRANTS = {
     "owner": ALL, "admin": ALL,
-    "campaign_manager": {"campaigns.read", "campaigns.write", "creatives.read", "creatives.write", "reports.read", "leads.read", "measure.write"},
-    "creative_editor": {"campaigns.read", "creatives.read", "creatives.write"},
-    "analyst": {"campaigns.read", "creatives.read", "reports.read", "reports.export"},
-    "lead_operator": {"campaigns.read", "leads.read", "leads.write", "leads.export"},
-    "billing_manager": {"billing.read", "billing.write", "campaigns.read", "reports.read"},
-    "read_only": {"campaigns.read", "creatives.read", "reports.read", "billing.read"},
+    "campaign_manager": {"campaigns.read", "campaigns.write", "creatives.read", "creatives.write", "reports.read", "leads.read", "measure.write", "brands.read", "brands.write"},
+    "creative_editor": {"campaigns.read", "creatives.read", "creatives.write", "brands.read"},
+    "analyst": {"campaigns.read", "creatives.read", "reports.read", "reports.export", "brands.read"},
+    "lead_operator": {"campaigns.read", "leads.read", "leads.write", "leads.export", "brands.read"},
+    "billing_manager": {"billing.read", "billing.write", "campaigns.read", "reports.read", "brands.read"},
+    "read_only": {"campaigns.read", "creatives.read", "reports.read", "billing.read", "brands.read"},
 }
-GRANTS["viewer"] = GRANTS["read_only"]; GRANTS["manager"] = GRANTS["campaign_manager"]; GRANTS["member"] = {"campaigns.read"}
+GRANTS["viewer"] = GRANTS["read_only"]; GRANTS["manager"] = GRANTS["campaign_manager"]; GRANTS["member"] = {"campaigns.read", "brands.read"}
 
 # (methods, path regex, permission). First match wins; anything else under /business needs owner/admin.
 R = re.compile
 RULES = [
     ({"GET"}, R(r"^/business/account$"), "campaigns.read"),
+    ({"GET"}, R(r"^/business/brands(/[^/]+)?$"), "brands.read"),                       # A01 brands under one advertiser (#490)
+    ({"POST", "PUT"}, R(r"^/business/brands(/[^/]+(/archive)?)?$"), "brands.write"),
     ({"POST"}, R(r"^/business/(wallet/topup|billing/recharge)$"), "billing.write"),
     ({"PUT"}, R(r"^/business/billing$"), "billing.write"),
     ({"GET"}, R(r"^/business/(billing|invoices)(/.*)?$"), "billing.read"),
