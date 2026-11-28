@@ -292,7 +292,7 @@ export const needs = (flag: string, Comp: React.ComponentType<any>) => function 
 };
 
 /** Admin-set names and limits for Moments (GET /moments/config); safe defaults offline or on older servers. */
-const MC_DEFAULT = { labelHush: 'Moments', labelGlow: 'Sparks', maxShowSec: 60, defaultShowSec: 10, replays: ['once', 'one', 'many'], manyMax: 5 };
+const MC_DEFAULT = { labelHush: 'Zaps', labelGlow: 'Sparks', maxShowSec: 60, defaultShowSec: 10, replays: ['once', 'one', 'many'], manyMax: 5 };
 let mcCache: typeof MC_DEFAULT | null = null;
 export function useMomentsConfig() {
   const [c, setC] = useState(mcCache ?? MC_DEFAULT);

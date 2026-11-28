@@ -183,8 +183,8 @@ export const LEXICON: Record<string, string> = {
 
 /** Words borrowed from other platforms, replaced inside longer copy by lexText(). */
 export const TERMS: Record<string, string> = {
-  "Snaps": "Moments",   // owner 28 Nov: "Moments" replaces Snap/Zap in Hush
-  "Snap": "Moment",
+  "Snaps": "Zaps",   // owner 29 Nov (OWNER_DECISION_NAMES_ROAM_ZAP): Snap → Zap in Hush (was "Moments" 28 Nov)
+  "Snap": "Zap",
   "Highlights": "Glints",
   "Highlight": "Glint",
   "Explore": "Roam",

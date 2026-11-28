@@ -1,6 +1,6 @@
 """Moments (social spec §6/§12, vlq #335) — what used to be called "snaps", extended (no new table; kv + existing rows).
 
-- Names are admin-set: Hush calls them "Moments", Glow "Sparks" by default (GET /moments/config, PUT /admin/moments).
+- Names are admin-set: Hush calls them "Zaps" (owner 29 Nov), Glow "Sparks" by default (GET /moments/config, PUT /admin/moments).
 - The sender picks how long it shows (1 s … 1 h, capped by the admin; default cap 60 s) and whether it can be replayed: once (default),
   one replay, or a few replays (admin max). Stored on the message as ref {"type": "moment", showSec, replay}.
 - Moods (stories) can be set to disappear sooner than the admin's maximum (1 h … limits.statusHours).
@@ -15,7 +15,7 @@ from .perms import perm
 from .security import audit
 
 router = APIRouter(tags=["moments"])
-DEFAULTS = {"labelHush": "Moments", "labelGlow": "Sparks", "maxShowSec": 60, "defaultShowSec": 10,
+DEFAULTS = {"labelHush": "Zaps", "labelGlow": "Sparks", "maxShowSec": 60, "defaultShowSec": 10,
             "replays": ["once", "one", "many"], "manyMax": 5}   # owner device test #8: timers up to 1 h, up to 5 views
 
 def config(db: Session) -> dict:
