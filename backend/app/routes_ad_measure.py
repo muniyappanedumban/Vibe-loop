@@ -33,7 +33,7 @@ from .security import current_user, audit
 router = APIRouter()
 DAY = 86_400_000
 CLICK_WINDOW, VIEW_WINDOW = 7 * DAY, 1 * DAY
-EVENTS = ("purchase", "signup", "lead", "add_to_cart", "app_install", "first_open", "subscribe", "custom")
+EVENTS = ("purchase", "signup", "lead", "add_to_cart", "app_install", "subscribe", "custom")
 K_MIN = 20
 GIF = bytes.fromhex("47494638396101000100800000000000ffffff21f90401000000002c00000000010001000002024401003b")
 
@@ -121,9 +121,6 @@ def record(db: Session, adv_id: str, ev: dict, source: str, user: M.User | None 
     hint = None
     if user is None: user, hint = match_user(db, adv_id, ev)
     cid, how = attribute(db, adv_id, user, at, hint)
-    from . import app_installs as AI  # #178: install fraud checks (rejected events are never stored or attributed)
-    pc = parse_click(ev.get("vlclid"))
-    if (why := AI.fraud(db, adv_id, ev, user, cid, how, pc[2] if pc else None, at)): return {"eventId": eid, "status": "rejected", "reason": why}
     teen = bool(user and (user.profile or {}).get("teen"))
     cv = AdConversion(advertiser_id=adv_id, event=ev["event"], event_id=eid, value=max(0, min(int(ev.get("value") or 0), 100_000_000)), source=source,
                       user_id=None if (teen or not user) else user.id, campaign_id=cid, attribution=how, at=at)

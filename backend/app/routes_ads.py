@@ -1,7 +1,7 @@
 """v3 "Boosts": admin-created ads, shown labelled Sponsored, only for slabs (creator tiers) the admin enabled."""
 import random
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Body, Header
+from fastapi import APIRouter, Depends, HTTPException, Body
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -22,8 +22,7 @@ def ad_slabs(db: Session) -> dict:
     r = db.get(M.KV, ("ads", "slabs")); return r.value if r else DEFAULT_SLABS
 
 @router.get("/ads/slot")
-def slot(place: Literal["feed", "explore", "flicks", "blinks", "chat_list"], x_app_version: str = Header(default=""), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    db.info["app_version"] = x_app_version[:20] or None  # EM-16-032 app-version targeting
+def slot(place: Literal["feed", "explore", "flicks", "blinks", "chat_list"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if place == "chat_list": return {"ad": None, "slab": None}  # older app builds still ask; Hush never shows ads
     from .promo_settings import live
     if not live(db): return {"ad": None, "slab": None}  # Promotion Centre kill switch / master off
