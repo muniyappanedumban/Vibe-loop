@@ -67,6 +67,9 @@ BASE = {
     "moduleNames": {"social": "Glow", "chat": "Hush"},
     "rtc": {"iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]},  # v6: public STUN only; TURN creds via GET /rtc/ice
 }
+# Admin remarks (owner 29 Nov): a short note per screen / feature that the app shows when it is off or limited. Lives in
+# the config layers, so it can differ by country, zone (location), slab (plan) or language like every other switch.
+BASE["remarks"] = {"screens": {}, "features": {}}
 BASE["features"]["onboardingV2"] = True  # Onboarding v2 (own line so it never collides with the shared flags line)
 BASE["features"]["rtlLayout"] = False  # mirror the layout for ur/ks/sd (vibeloop2) — opt-in until every screen is checked RTL
 BASE["features"]["chatBubble"] = False  # V7-NAV: one way into Hush (the Glow⇄Hush switch); admins can turn the floating bubble back on
@@ -194,7 +197,7 @@ DEFAULT_SLABS = [{"key": "starter", "name": "Starter", "minFollowers": 0, "maxFo
                  {"key": "pro", "name": "Pro", "minFollowers": 10000}]
 DEFAULT_LANGS = {"available": ["en", "as", "bn", "brx", "doi", "gu", "hi", "kn", "ks", "kok", "mai", "ml", "mni", "mr", "ne", "or", "pa", "sa", "sat", "sd", "ta", "te", "ur"], "default": "en"}
 LAYER_RE = re.compile(r"^(base|country:[A-Z]{2}|zone:[A-Z0-9_-]{1,30}|slab:[a-z0-9_-]{1,30}|lang:[a-z]{2,3})$")
-TOP_KEYS = {"menus": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
+TOP_KEYS = {"remarks": dict, "menus": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
 
 def deep_merge(a, b):
     """b over a. dicts merge recursively; nav lists merge by item key; other values replace."""
@@ -342,6 +345,12 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
         for s in ice:
             if not isinstance(s, dict) or set(s) != {"urls"} or not isinstance(s["urls"], list) or not all(isinstance(x, str) and x.startswith("stun:") and len(x) < 200 for x in s["urls"]):
                 return "rtc.iceServers in config are public STUN only: [{urls: [\"stun:host:port\"]}] — put TURN in Plugs → turn"
+    if "remarks" in override:
+        r = override["remarks"]
+        if set(r) - {"screens", "features"} or any(not isinstance(r.get(x, {}), dict) for x in ("screens", "features")): return "remarks has screens{} and features{} only"
+        for grp in ("screens", "features"):
+            for kk, vv in (r.get(grp) or {}).items():
+                if not isinstance(vv, str) or len(vv) > 280 or not re.match(r"^[A-Za-z][A-Za-z0-9_.]{0,60}$", kk): return f"remarks.{grp}.{kk}: text up to 280 characters"
     if err := validate_menus(override.get("menus")): return err
     if err := _UA.validate(override): return err
     mn = override.get("moduleNames", {})

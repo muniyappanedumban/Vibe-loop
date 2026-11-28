@@ -11,6 +11,7 @@ export type NavItem = { key: string; label: string; icon: string; enabled: boole
 export type AppConfig = {
   version: number; resolvedFor: { country: string; zone: string; slab: string; lang: string };
   modules: { social: boolean; chat: boolean }; nav: { social: NavItem[]; chat: NavItem[] };
+  remarks?: { screens?: Record<string, string>; features?: Record<string, string> };
   screens: Record<string, boolean>; features: Record<string, boolean>; limits: Record<string, number>; fees: { platformFee: number };
   /** User App Settings (admin → User App Settings). Optional so older cached configs still type-check. */
   defaults?: UserAppDefaults; access?: UserAppAccess;
@@ -75,3 +76,5 @@ export const useAccess = () => useConfig(s => s.cfg.access);
 export const useDefaults = () => useConfig(s => s.cfg.defaults);
 /** Semver-ish compare: true when a < b. */
 export const versionLt = (a: string, b: string) => { const p = (v: string) => String(v).split('.').map(n => parseInt(n, 10) || 0); const x = p(a), y = p(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) < (y[i] ?? 0); } return false; };
+/** Admin remark for a screen or feature (config layer `remarks`; differs by country / zone / plan / language). */
+export const useRemark = (kind: 'screens' | 'features', key: string) => useConfig(s => s.cfg.remarks?.[kind]?.[key] ?? null);

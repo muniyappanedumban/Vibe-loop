@@ -95,14 +95,14 @@ export function LoadError({ msg, onRetry, style }: { msg: string; onRetry?: () =
 /** "Not ready" notice for features that need servers not connected yet. Hidden from users unless the admin switch
  *  features.showNotReady is on (for testers). `always` keeps real warnings/errors visible. */
 export function NotReady({ feature, why, fallback, always }: { feature: string; why: string; fallback?: string; always?: boolean }) {
-  const show = useConfig(c => (c.cfg.features as any)?.showNotReady === true);
-  if (!always && !show) return null;
+  const show = useConfig(c => (c.cfg.features as any)?.showNotReady === true); const remark = useConfig(c => c.cfg.remarks?.features?.[feature] ?? null);
+  if (!always && !show && !remark) return null;
   return (
     <View style={st.notReady}>
       <Icon name="flag" size={18} color={C.tangerine} />
       <View style={{ flex: 1 }}>
         <Text style={{ fontWeight: '700', color: C.ink, fontSize: 13 }}>{feature} — not ready yet</Text>
-        <Text style={[T.small, { marginTop: 2 }]}>{why}{fallback ? ` Manual path: ${fallback}` : ''}</Text>
+        <Text style={[T.small, { marginTop: 2 }]}>{remark ?? why}{fallback ? ` Manual path: ${fallback}` : ''}</Text>
       </View>
     </View>
   );
