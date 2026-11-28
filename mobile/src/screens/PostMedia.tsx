@@ -1,4 +1,5 @@
 // Multi-photo carousel (post card + detail), Post detail, and the Scheduled posts screen.
+import { catalogOn, itemId } from '../lib/catalog10k';
 import React, { useCallback, useEffect, useState } from 'react';
 import { withParams } from '../components/RouteGuard';
 import { SkeletonCard } from '../lib/motion';
@@ -134,6 +135,7 @@ export function EditPost({ navigation, route }: any) {
           </Card> : null}
           <Field label="Caption" value={text} onChangeText={setText} multiline maxLength={2200} />
           {p.mediaKind === 'video' || p.kind === 'motion' ? <CaptionsCard postId={p.id} /> : null}
+          {(p.mediaKind === 'video' || p.kind === 'motion') && catalogOn(itemId(51, 2, 1), 'glow') ? <CoverCard postId={p.id} /> : null}
           <Card style={{ marginTop: 4 }}>
             <Row icon="pin" title={place || 'Add location'} sub={place ? 'Tap to change or remove' : 'Optional'} onPress={() => setLocOpen(true)} />
           </Card>
@@ -200,3 +202,15 @@ const st = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.5)' },
   count: { position: 'absolute', top: 12, right: 12, backgroundColor: 'rgba(18,15,36,.55)', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
 });
+
+/** CAT10K M051.A02: pick which moment of your video is the cover in grids and previews. */
+function CoverCard({ postId }: { postId: string }) {
+  const [at, setAt] = useState('1'); const [poster, setPoster] = useState<string | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
+  const go = () => { setBusy(true); call<any>('POST', `/posts/${postId}/cover`, { at: Math.max(0, Number(at) || 0) }).then(r => { setPoster(r.poster); show(`Cover set at ${r.at}s`); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
+  return <Card style={{ marginTop: 12 }}>
+    <Text style={T.h3}>Cover frame</Text>
+    <Field label="Second of the video to use" value={at} onChangeText={setAt} keyboardType="decimal-pad" maxLength={6} />
+    {poster ? <Image source={{ uri: mediaUri(poster)! }} style={{ width: 120, height: 160, borderRadius: 10, marginBottom: 8 }} accessibilityLabel="New cover" /> : null}
+    <Btn small title={busy ? 'Setting…' : 'Use this moment'} disabled={busy} onPress={go} />{toast}
+  </Card>;
+}

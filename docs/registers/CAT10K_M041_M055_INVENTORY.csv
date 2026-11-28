@@ -100,7 +100,7 @@ M050.A08,Compression,EXISTS,develop lib/uploadQuality.ts:11,,
 M050.A09,Alt text,BUILT (vibeloop2 local),PostMediaIn.alt stored per item; Studio “Describe photo” fields; Carousel/Media read it to screen readers; test in test_app_feedback.py,,S
 M050.A10,Preview,EXISTS,develop MediaEditor frame shows exactly what is posted (:33),,
 M051.A01,Trim,EXISTS,develop components/VideoClip.tsx:11 trimStart/trimEnd; Studio.tsx:51,,
-M051.A02,Thumbnail,BUILT (vibeloop2 local),"POST /posts/{pid}/cover {at} grabs that frame as poster (author only, clamped); test_render.py",app picker UI still to add,S
+M051.A02,Thumbnail,BUILT (vibeloop2 local),"POST /posts/{pid}/cover {at} grabs that frame as poster (author only, clamped); test_render.py; EditPost → Cover frame card",,S
 M051.A03,Playback speed,EXISTS,develop VideoClip.tsx:11 speed,,
 M051.A04,Caption toggle,EXISTS,develop VideoClip.tsx captions; backend/app/captions.py,,
 M051.A05,Quality,EXISTS(local),local task/hls-renditions-vibeloop2 49a11ea3 quality picker,,
