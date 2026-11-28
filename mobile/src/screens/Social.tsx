@@ -41,6 +41,7 @@ const REEL_MIN = TOKENS.social?.variants?.reelOverlay === 'minimal';
 import { isAudioUrl } from '../lib/uploads';
 import { VoicePlayer } from '../chat/VoiceNote';
 import { mediaUri } from './Studio';
+import { TopMenu } from '../components/MenuHost';
 import { DuetPlayer } from './Duet';
 import { Linking } from 'react-native';
 import { chat } from '../chat/useChat';
@@ -281,8 +282,7 @@ export function Home({ navigation }: any) {
       <View style={[s.topCard, shadow]}>
         <Pressable onPress={() => navigation.navigate('Main', { screen: 'Profile' })} accessibilityRole="button" accessibilityLabel="Your profile"><Avatar name={me?.name ?? 'Me'} hue={me?.hue ?? 260} size={38} ring /></Pressable>
         <View style={{ flex: 1, alignItems: 'center' }}><DSwitch active="social" /></View>
-        <IconBtn name="search" label="Search" size={40} onPress={() => navigation.navigate('Search')} />
-        <IconBtn name="bell" label="Pings" size={40} badge={unread || undefined} onPress={() => navigation.navigate('Notifications')} />
+        <TopMenu navigation={navigation} unread={unread} IconBtn={IconBtn} />
       </View>
       <QuickTapBar navigation={navigation} />
       <Text style={s.hello} accessibilityRole="header">{greeting()}, {(me?.name ?? 'there').split(' ')[0]}</Text>

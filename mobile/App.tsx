@@ -48,6 +48,7 @@ import { SecurityCenter, TwoFactor, Devices, AccountActivity } from './src/scree
 import { DeleteAccount, MyData, AccountStanding } from './src/screens/Privacy';
 import { GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival } from './src/screens/Addons';
 import { ADDON_SCREENS } from './src/screens/extras/index';
+import { MenuHost } from './src/components/MenuHost';
 import { AppErrorBoundary, SlowNetworkPill, UpdateNote } from './src/components/SystemStates';
 import { StepUpHost } from './src/components/StepUpHost';
 import { Home, Motion, Sparks, NewPost } from './src/screens/Social';
@@ -206,6 +207,7 @@ export default function App() {
       <InAppHost />
       <PromoInterstitial />
       <StepUpHost />
+      <MenuHost navigate={r => { try { (navRef as any).navigate(r); } catch {} }} />
       <SlowNetworkPill />
       <UpdateNote />
       <GateOverlay />

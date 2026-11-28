@@ -1,3 +1,6 @@
+import { useConfig } from '../lib/config';
+import { openLink } from '../lib/guard';
+import { switchModule } from '../components/ModuleSwitch';
 import React, { useMemo, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput } from 'react-native';
@@ -151,6 +154,8 @@ function AccessibilityCard() {
   );
 }
 export function SettingsHub({ navigation }: any) {
+  const menuCfg = useConfig(c => (c.cfg as any).menus?.settings) as any[] | undefined; const strings = useConfig(c => (c.cfg as any).languages?.strings) as Record<string, string> | undefined;
+  const cfgRoutes = new Set((menuCfg ?? []).filter((x: any) => x.route).map((x: any) => x.route)); const keep = (r: string) => !menuCfg?.length || !cfgRoutes.has(r);
   return (
     <Screen>
       <SyncCard navigation={navigation} />
@@ -159,34 +164,40 @@ export function SettingsHub({ navigation }: any) {
       <AppearanceCard />
       <AccessibilityCard />
       <Card>{SET_SECTIONS.map(x => <Row key={x.key} icon={x.icon as any} title={x.t} sub={x.d} onPress={() => navigation.navigate('Settings', { section: x.key })} />)}</Card>
+      {menuCfg?.length ? <Card style={{ marginTop: 12 }}>
+        {/* EM-05 #354: the admin's settings menu; rows the admin hasn't listed (e.g. newer screens) still show below */}
+        {menuCfg.filter((it: any) => it.enabled !== false).sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0)).map((it: any) =>
+          <Row key={it.key} icon={(it.icon as any) || 'spark'} tint={C.violet} title={strings?.[`menu.settings.${it.key}`] ?? it.label}
+            onPress={() => it.action === 'openHush' ? switchModule(navigation, 'chat') : it.url ? openLink(it.url) : it.route && navigation.navigate(it.route)} />)}
+      </Card> : null}
       <Card style={{ marginTop: 12 }}>
-        <Row icon="bulb" tint={C.violet} title="Help & Support" sub="Help Hub, House Rules, Privacy Promise, SOS Lane, Hit Us Up" onPress={() => navigation.navigate('ContentHub')} />
-        <Row icon="flag" tint={C.danger} title="Speak Up" sub="Report harassment, violations, scams" onPress={() => navigation.navigate('SpeakUp')} />
-        <Row icon="spark" tint={C.violet} title="Glow Extras" sub="Daily Spark, Time Capsules, Kudos" onPress={() => navigation.navigate('GlowExtras')} />
-        <Row icon="send" tint={C.violet} title="Outbox" sub="Offline posts, messages & uploads" onPress={() => navigation.navigate('Outbox')} />
-        <Row icon="users" tint="#14B88D" title="Five Faces" sub="Switch between up to 5 @IDs" onPress={() => navigation.navigate('Accounts')} />
-        <Row icon="globe" tint={C.violet} title="Region & Lingo" sub="App language, country, zone & tier" onPress={() => navigation.navigate('LanguageRegion')} />
-        <Row icon="shield" tint={C.pink} title="Privacy & Safety" sub="Private account, block, restrict, Comment Guard, reports" onPress={() => navigation.navigate('Trust')} />
-        <Row icon="smile" tint={C.tangerine} title="VibeMoji & Reaction Pack" sub="1000 original emoji" onPress={() => navigation.navigate('Emoji')} />
+        {keep('ContentHub') ? <Row icon="bulb" tint={C.violet} title="Help & Support" sub="Help Hub, House Rules, Privacy Promise, SOS Lane, Hit Us Up" onPress={() => navigation.navigate('ContentHub')} /> : null}
+        {keep('SpeakUp') ? <Row icon="flag" tint={C.danger} title="Speak Up" sub="Report harassment, violations, scams" onPress={() => navigation.navigate('SpeakUp')} /> : null}
+        {keep('GlowExtras') ? <Row icon="spark" tint={C.violet} title="Glow Extras" sub="Daily Spark, Time Capsules, Kudos" onPress={() => navigation.navigate('GlowExtras')} /> : null}
+        {keep('Outbox') ? <Row icon="send" tint={C.violet} title="Outbox" sub="Offline posts, messages & uploads" onPress={() => navigation.navigate('Outbox')} /> : null}
+        {keep('Accounts') ? <Row icon="users" tint="#14B88D" title="Five Faces" sub="Switch between up to 5 @IDs" onPress={() => navigation.navigate('Accounts')} /> : null}
+        {keep('LanguageRegion') ? <Row icon="globe" tint={C.violet} title="Region & Lingo" sub="App language, country, zone & tier" onPress={() => navigation.navigate('LanguageRegion')} /> : null}
+        {keep('Trust') ? <Row icon="shield" tint={C.pink} title="Privacy & Safety" sub="Private account, block, restrict, Comment Guard, reports" onPress={() => navigation.navigate('Trust')} /> : null}
+        {keep('Emoji') ? <Row icon="smile" tint={C.tangerine} title="VibeMoji & Reaction Pack" sub="1000 original emoji" onPress={() => navigation.navigate('Emoji')} /> : null}
       </Card>
       <Card style={{ marginTop: 12 }}>
-        <Row icon="eye" tint={C.violet} title="Privacy dashboard" sub="What we hold about you, devices, who saw your Blinks" onPress={() => navigation.navigate('PrivacyDashboard')} />
-        <Row icon="clock" tint="#14B88D" title="Wellbeing" sub="Daily limit, break reminders, bedtime, quiet mode" onPress={() => navigation.navigate('Wellbeing')} />
-        <Row icon="chart" tint={C.pink} title="Creator insights" sub="Views, engagement, followers, earnings" onPress={() => navigation.navigate('CreatorInsights')} />
-        <Row icon="archive" tint={C.tangerine} title="Blink archive & highlights" sub="Expired Blinks, profile highlights, stickers" onPress={() => navigation.navigate('BlinkArchive')} />
-        <Row icon="flag" tint={C.danger} title="Copyright" sub="File a notice or answer one about your post" onPress={() => navigation.navigate('Copyright')} />
+        {keep('PrivacyDashboard') ? <Row icon="eye" tint={C.violet} title="Privacy dashboard" sub="What we hold about you, devices, who saw your Blinks" onPress={() => navigation.navigate('PrivacyDashboard')} /> : null}
+        {keep('Wellbeing') ? <Row icon="clock" tint="#14B88D" title="Wellbeing" sub="Daily limit, break reminders, bedtime, quiet mode" onPress={() => navigation.navigate('Wellbeing')} /> : null}
+        {keep('CreatorInsights') ? <Row icon="chart" tint={C.pink} title="Creator insights" sub="Views, engagement, followers, earnings" onPress={() => navigation.navigate('CreatorInsights')} /> : null}
+        {keep('BlinkArchive') ? <Row icon="archive" tint={C.tangerine} title="Blink archive & highlights" sub="Expired Blinks, profile highlights, stickers" onPress={() => navigation.navigate('BlinkArchive')} /> : null}
+        {keep('Copyright') ? <Row icon="flag" tint={C.danger} title="Copyright" sub="File a notice or answer one about your post" onPress={() => navigation.navigate('Copyright')} /> : null}
       </Card>
       <Card style={{ marginTop: 12 }}>
-        <Row icon="bolt" tint={C.violet} title="My Boosts" sub="Boosted Drops & Blinks · paid vs organic reach" onPress={() => navigation.navigate('Boosts')} />
-        <Row icon="chart" tint={C.violet} title="Ads Manager" sub="Promote your business on Glow" onPress={() => navigation.navigate('Business')} />
-        <Row icon="user" tint={C.violet} title="Account mode" sub="General, Professional or Organisation" onPress={() => navigation.navigate('AccountMode')} />
-        <Row icon="spark" tint={C.violet} title="Stream preferences" sub="Interests, dial, hidden posts, search history" onPress={() => navigation.navigate('FeedPrefs')} />
-        <Row icon="shop" tint={C.violet} title="Ad preferences" sub="Personalised ads, hide & report" onPress={() => navigation.navigate('AdPreferences')} />
-        <Row icon="eye" tint={C.violet} title="Archive" sub="Drops only you can see" onPress={() => navigation.navigate('PostArchive')} />
-        <Row icon="shield" tint={C.violet} title="Privacy & safety checkup" sub="Quick checks for Glow and Hush, one tap to fix" onPress={() => navigation.navigate('PrivacyCheckup')} />
-        <Row icon="clock" tint={C.violet} title="Recall" sub="Drops you viewed recently" onPress={() => navigation.navigate('Recall')} />
-        <Row icon="users" tint={C.violet} title="Collab requests" sub="Drops you were tagged on as a collaborator" onPress={() => navigation.navigate('CollabRequests')} />
-        <Row icon="loops" tint={C.violet} title="About VibeLoop" sub="Version, who makes it" onPress={() => navigation.navigate('HushAbout', { module: 'glow' })} />
+        {keep('Boosts') ? <Row icon="bolt" tint={C.violet} title="My Boosts" sub="Boosted Drops & Blinks · paid vs organic reach" onPress={() => navigation.navigate('Boosts')} /> : null}
+        {keep('Business') ? <Row icon="chart" tint={C.violet} title="Ads Manager" sub="Promote your business on Glow" onPress={() => navigation.navigate('Business')} /> : null}
+        {keep('AccountMode') ? <Row icon="user" tint={C.violet} title="Account mode" sub="General, Professional or Organisation" onPress={() => navigation.navigate('AccountMode')} /> : null}
+        {keep('FeedPrefs') ? <Row icon="spark" tint={C.violet} title="Stream preferences" sub="Interests, dial, hidden posts, search history" onPress={() => navigation.navigate('FeedPrefs')} /> : null}
+        {keep('AdPreferences') ? <Row icon="shop" tint={C.violet} title="Ad preferences" sub="Personalised ads, hide & report" onPress={() => navigation.navigate('AdPreferences')} /> : null}
+        {keep('PostArchive') ? <Row icon="eye" tint={C.violet} title="Archive" sub="Drops only you can see" onPress={() => navigation.navigate('PostArchive')} /> : null}
+        {keep('PrivacyCheckup') ? <Row icon="shield" tint={C.violet} title="Privacy & safety checkup" sub="Quick checks for Glow and Hush, one tap to fix" onPress={() => navigation.navigate('PrivacyCheckup')} /> : null}
+        {keep('Recall') ? <Row icon="clock" tint={C.violet} title="Recall" sub="Drops you viewed recently" onPress={() => navigation.navigate('Recall')} /> : null}
+        {keep('CollabRequests') ? <Row icon="users" tint={C.violet} title="Collab requests" sub="Drops you were tagged on as a collaborator" onPress={() => navigation.navigate('CollabRequests')} /> : null}
+        {keep('HushAbout') ? <Row icon="loops" tint={C.violet} title="About VibeLoop" sub="Version, who makes it" onPress={() => navigation.navigate('HushAbout', { module: 'glow' })} /> : null}
       </Card>
       <MadeBy style={{ marginTop: 8 }} />
     </Screen>
