@@ -43,7 +43,14 @@ POLICY_DEFAULTS = {"maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpm
 def policy(db: Session) -> dict:
     r = db.get(M.KV, ("ads", "policy")); return {**POLICY_DEFAULTS, **((r.value if r else None) or {})}
 
-from .routes_books import month_range  # noqa: E402,F401  one copy (EM-23-008); used by the advertiser reports below
+def month_range(month: str | None) -> tuple[int, int, str]:
+    if month:
+        try: d = dt.datetime.strptime(month, "%Y-%m").replace(tzinfo=dt.timezone.utc)
+        except ValueError: raise HTTPException(400, "month must be YYYY-MM")  # noqa: B904
+    else:
+        n = dt.datetime.now(dt.timezone.utc); d = dt.datetime(n.year, n.month, 1, tzinfo=dt.timezone.utc)
+    nxt = dt.datetime(d.year + (d.month == 12), d.month % 12 + 1, 1, tzinfo=dt.timezone.utc)
+    return int(d.timestamp() * 1000), int(nxt.timestamp() * 1000), d.strftime("%Y-%m")
 
 def day(ms: int | None = None) -> str: return dt.datetime.fromtimestamp((ms or M.now_ms()) / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
 
