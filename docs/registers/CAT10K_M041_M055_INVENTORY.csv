@@ -29,7 +29,7 @@ M043.A07,Account recovery guide,BUILT (vibeloop2 local),SafetyCentre: account re
 M043.A08,Impersonation report,EXISTS,develop SU_CATS 'impersonation' admin/src/App.tsx:2973,,
 M043.A09,Evidence capture,EXISTS,develop ticket evidence admin/src/App.tsx:3049,,
 M043.A10,Safety center,BUILT (vibeloop2 local),"SafetyCentre hub screen, Settings → Safety centre",,S
-M044.A01,Settings backup,MISSING,no settings backup grep hit; prefs export on origin/task/cat10k-m082-100-vibeloop4 62e96325,export/import settings JSON (server prefs already exist),S
+M044.A01,Settings backup,MISSING,no settings backup grep hit; prefs export on origin/task/cat10k-m082-100-vibeloop4 62e96325,export/import settings JSON (server prefs already exist) — curated audit do-not-build list (020 settings backup: settings already server-synced),S
 M044.A02,Chat backup reminder,PARTIAL,chat backup local task/chat-backup-vibeloop2 9b994587,periodic reminder on device when last backup >N days,XS
 M044.A03,Backup status,PARTIAL,local task/chat-backup-vibeloop2 9b994587,show last backup time/size in settings,XS
 M044.A04,Backup schedule,MISSING,not in chat-backup branch commit msg,user-picked cadence driving the reminder (device-only),S
@@ -120,10 +120,10 @@ M052.A08,Share permission,MISSING,no hit,no-forward flag per file,S
 M052.A09,Expiry reminder,OWNED,OWNED dendo-80 #286 expiring files,,
 M052.A10,Recent files,PARTIAL,ChatMedia per chat; storage OWNED dendo-80 #284,cross-chat recent files list,S
 M053.A01,Emoji favorites,OWNED,OWNED dendo-80 #276 recent+favourite reactions,,
-M053.A02,Sticker favorites,MISSING,no recentSticker/favourite sticker grep,star stickers in SuggestBar picker (device store),S
+M053.A02,Sticker favorites,OWNED dendo-80 #276,no recentSticker/favourite sticker grep,recent + favourite reactions in Hush (curated 079),S
 M053.A03,Sticker packs,EXISTS,develop Blink stickers routes_blink_stickers.py; GIF pack local task/gif-library-vibeloop2,,
 M053.A04,Recent stickers,BUILT (vibeloop2 local),"SuggestBar: last 12 stickers on this phone, shown when composer is empty",,XS
-M053.A05,Sticker search,MISSING,no hit,name/tag filter in picker,XS
+M053.A05,Sticker search,EXISTS,ReactionSheet.tsx: “Search 1000 reactions” by name + category,,XS
 M053.A06,Custom upload,EXISTS(local),local task/gif-library-vibeloop2 049c2e0e own uploads,,
 M053.A07,Preview,PARTIAL?,SuggestBar shows stickers,long-press preview,XS
 M053.A08,Pack mute,MISSING,no hit,hide a pack from picker (device),XS
