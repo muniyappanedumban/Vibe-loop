@@ -1,0 +1,106 @@
+/* Our apps (owner request 28 Nov 2026): the "Our apps" section on Glow Home and VibeLoop's own update info.
+   Every edit is a proposed change; another staff member (or the owner) approves it before users see anything.
+   Per app: on/off, name, tagline, icon, order, Android / iOS / web links (each switchable), where it shows
+   (everywhere or chosen states/cities). The VibeLoop row holds latest + minimum version per platform for the update note. */
+import { useState } from 'react';
+import { KIT } from '../App';
+import { api, useApi } from '../api';
+
+type Link = { url: string; enabled: boolean; latestVersion?: string; minVersion?: string; kind?: string };
+type App = { name: string; tagline?: string; iconUrl?: string; enabled: boolean; order: number; selfApp?: boolean; android: Link; ios: Link; web: Link;
+  where?: { scope: 'global' | 'regions'; states: string[]; cities: string[] }; updateMessage?: string };
+type View = { live: { section: { enabled: boolean; title: string; subtitle: string }; apps: Record<string, App> }; pending: any[]; history: any[]; taps: Record<string, number> };
+const KIND: Record<string, string> = { play_store: 'Google Play', app_store: 'App Store', link: 'Web link', none: '—' };
+const when = (t?: number) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+const blank = (): App => ({ name: '', tagline: '', iconUrl: '', enabled: false, order: 10, android: { url: '', enabled: true }, ios: { url: '', enabled: true }, web: { url: '', enabled: false }, where: { scope: 'global', states: [], cities: [] } });
+
+function Editor({ id, app, onDone }: { id: string; app: App; onDone: () => void }) {
+  const { Card, Toggle } = KIT;
+  const [a, setA] = useState<App>(JSON.parse(JSON.stringify({ ...blank(), ...app })));
+  const [aid, setAid] = useState(id); const [reason, setReason] = useState(''); const [msg, setMsg] = useState<string | null>(null);
+  const link = (p: 'android' | 'ios' | 'web', k: keyof Link, v: any) => setA({ ...a, [p]: { ...a[p], [k]: v } });
+  const save = async () => {
+    try {
+      const { selfApp, ...body } = a as any;
+      for (const p of ['android', 'ios', 'web']) delete body[p].kind;
+      await api(`/admin/app-family/apps/${aid}`, { method: 'PUT', body: { ...body, reason } }); setMsg('Sent for approval'); onDone();
+    } catch (e) { setMsg((e as Error).message); }
+  };
+  return <Card title={a.selfApp ? 'VibeLoop — update info' : id ? `Edit ${a.name}` : 'Add an app'}>
+    <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 10 }}>
+      {!id ? <label>App id<input value={aid} onChange={e => setAid(e.target.value.toLowerCase())} placeholder="e.g. dendo" /></label> : null}
+      <label>Name<input value={a.name} onChange={e => setA({ ...a, name: e.target.value })} /></label>
+      {!a.selfApp ? <><label>Tagline<input value={a.tagline} onChange={e => setA({ ...a, tagline: e.target.value })} /></label>
+        <label>Icon URL (https)<input value={a.iconUrl} onChange={e => setA({ ...a, iconUrl: e.target.value })} /></label>
+        <label>Order<input type="number" value={a.order} onChange={e => setA({ ...a, order: Number(e.target.value) })} /></label></> :
+        <label>Update message<input value={a.updateMessage ?? ''} onChange={e => setA({ ...a, updateMessage: e.target.value })} /></label>}
+    </div>
+    {!a.selfApp ? <div className="row mt" style={{ gap: 8, alignItems: "center" }}><Toggle label="Show this app" on={a.enabled} onClick={() => setA({ ...a, enabled: !a.enabled })} /><span className="small">Show this app to users</span></div> : null}
+    <table className="mt"><thead><tr><th>Platform</th><th>Link (Play Store, App Store, or any https link)</th><th>On</th>{a.selfApp ? <><th>Latest version</th><th>Minimum version</th></> : null}<th>Detected</th></tr></thead><tbody>
+      {(['android', 'ios', 'web'] as const).map(p => <tr key={p}>
+        <td><b>{p === 'android' ? 'Android' : p === 'ios' ? 'iPhone' : 'Web'}</b></td>
+        <td><input style={{ width: '100%' }} value={a[p].url} onChange={e => link(p, 'url', e.target.value.trim())} placeholder="https://…" /></td>
+        <td><input type="checkbox" aria-label={`${p} link on`} checked={a[p].enabled} onChange={e => link(p, 'enabled', e.target.checked)} /></td>
+        {a.selfApp ? <><td><input style={{ width: 90 }} value={a[p].latestVersion ?? ''} onChange={e => link(p, 'latestVersion', e.target.value)} placeholder="2.4.0" /></td>
+          <td><input style={{ width: 90 }} value={a[p].minVersion ?? ''} onChange={e => link(p, 'minVersion', e.target.value)} placeholder="2.0.0" /></td></> : null}
+        <td className="small">{KIND[/^https:\/\/play\.google\.com\//.test(a[p].url) ? 'play_store' : /^https:\/\/(apps|itunes)\.apple\.com\//.test(a[p].url) ? 'app_store' : a[p].url ? 'link' : 'none']}</td>
+      </tr>)}</tbody></table>
+    {!a.selfApp ? <div className="mt">
+      <div className="row">{(['global', 'regions'] as const).map(s => <button key={s} className={'btn sm ' + (a.where?.scope === s ? 'prism' : 'ghost')} onClick={() => setA({ ...a, where: { ...a.where!, scope: s } })}>{s === 'global' ? 'Everywhere' : 'Only in chosen states / cities'}</button>)}</div>
+      {a.where?.scope === 'regions' ? <div className="grid mt" style={{ gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <label>States (codes or names, comma separated)<input value={a.where.states.join(', ')} onChange={e => setA({ ...a, where: { ...a.where!, states: e.target.value.split(',').map(x => x.trim()).filter(Boolean) } })} placeholder="TN, Karnataka" /></label>
+        <label>Cities (comma separated)<input value={a.where.cities.join(', ')} onChange={e => setA({ ...a, where: { ...a.where!, cities: e.target.value.split(',').map(x => x.trim()).filter(Boolean) } })} placeholder="Dharmapuri, Chennai" /></label>
+      </div> : null}
+    </div> : null}
+    <div className="row mt" style={{ gap: 8, alignItems: 'center' }}>
+      <input aria-label="Reason" placeholder="Reason for this change (required)" value={reason} onChange={e => setReason(e.target.value)} style={{ minWidth: 280 }} />
+      <button className="btn prism" disabled={reason.trim().length < 3 || !a.name || !aid} onClick={save}>Send for approval</button>
+      <button className="btn ghost" onClick={onDone}>Cancel</button>{msg ? <span className="small">{msg}</span> : null}
+    </div>
+  </Card>;
+}
+
+export function AppFamily() {
+  const { Card, Pill, Toggle } = KIT;
+  const v = useApi<View>('/admin/app-family'); const [edit, setEdit] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
+  const [sec, setSec] = useState<{ title: string; subtitle: string; reason: string } | null>(null);
+  if (v.error) return <p className="muted">{v.error}</p>;
+  if (!v.data) return <p className="muted">Loading…</p>;
+  const { live, pending, history, taps } = v.data;
+  const decide = async (cid: string, d: 'approve' | 'reject') => { try { await api(`/admin/app-family/changes/${cid}/${d}`, { method: 'POST', body: { note: '' } }); setMsg(d === 'approve' ? 'Approved — live now' : 'Rejected'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
+  const proposeSection = async (enabled: boolean) => { const s = sec ?? { title: live.section.title, subtitle: live.section.subtitle, reason: '' };
+    try { await api('/admin/app-family/section', { method: 'PUT', body: { enabled, title: s.title, subtitle: s.subtitle, reason: s.reason || (enabled ? 'show section' : 'hide section') } }); setMsg('Sent for approval'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
+  const remove = async (id: string) => { const r = prompt(`Reason for removing ${id}?`); if (!r) return; try { await api(`/admin/app-family/apps/${id}?reason=${encodeURIComponent(r)}`, { method: 'DELETE' }); setMsg('Removal sent for approval'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
+  const apps = Object.entries(live.apps).sort((a, b) => (a[1].order ?? 99) - (b[1].order ?? 99));
+  return <div className="grid">
+    {msg ? <p className="small">{msg}</p> : null}
+    <Card title="Section on Glow Home" extra={<Toggle label="Section visible" on={live.section.enabled} onClick={() => proposeSection(!live.section.enabled)} />}>
+      <div className="row" style={{ gap: 8 }}>
+        <input aria-label="Section title" value={sec?.title ?? live.section.title} onChange={e => setSec({ ...(sec ?? { subtitle: live.section.subtitle, reason: '' }), title: e.target.value })} />
+        <input aria-label="Section subtitle" style={{ minWidth: 280 }} value={sec?.subtitle ?? live.section.subtitle} onChange={e => setSec({ ...(sec ?? { title: live.section.title, reason: '' }), subtitle: e.target.value })} />
+        <button className="btn sm ghost" disabled={!sec} onClick={() => proposeSection(live.section.enabled)}>Save text</button>
+      </div>
+      <p className="muted small">Turning the section off hides it completely. Changes go live only after a second person approves.</p>
+    </Card>
+    <Card title={`Waiting for approval (${pending.length})`}>
+      {!pending.length ? <p className="muted">Nothing waiting.</p> : <table><thead><tr><th>Change</th><th>By</th><th>Reason</th><th>When</th><th /></tr></thead><tbody>
+        {pending.map(c => <tr key={c.id}><td><b>{c.kind}</b> {c.target}{c.payload?.enabled !== undefined ? <span className="small muted"> · {c.payload.enabled ? 'on' : 'off'}</span> : null}</td>
+          <td className="small">{c.by}</td><td className="small">{c.reason}</td><td className="small">{when(c.at)}</td>
+          <td className="row" style={{ gap: 6 }}><button className="btn sm prism" onClick={() => decide(c.id, 'approve')}>Approve</button><button className="btn sm ghost" onClick={() => decide(c.id, 'reject')}>Reject</button></td></tr>)}
+      </tbody></table>}
+    </Card>
+    {edit !== null ? <Editor id={edit} app={edit ? live.apps[edit] : blank()} onDone={() => { setEdit(null); v.reload(); }} /> : null}
+    <Card title="Apps" extra={<button className="btn sm prism" onClick={() => setEdit('')}>Add an app</button>}>
+      <table><thead><tr><th>App</th><th>Shown</th><th>Android</th><th>iPhone</th><th>Web</th><th>Where</th><th>Taps</th><th /></tr></thead><tbody>
+        {apps.map(([id, a]) => <tr key={id}>
+          <td><b>{a.name}</b>{a.selfApp ? <div className="small muted">update info · latest {a.android?.latestVersion || '—'} / {a.ios?.latestVersion || '—'}</div> : <div className="small muted">{a.tagline}</div>}</td>
+          <td>{a.selfApp ? <Pill tone="amber">not a card</Pill> : <Pill tone={a.enabled ? 'green' : 'red'}>{a.enabled ? 'on' : 'off'}</Pill>}</td>
+          {(['android', 'ios', 'web'] as const).map(p => <td key={p} className="small">{a[p]?.url ? <>{KIND[a[p].kind ?? 'link']}{a[p].enabled ? '' : ' (off)'}</> : '—'}</td>)}
+          <td className="small">{a.selfApp ? '—' : a.where?.scope === 'regions' ? [...(a.where.states ?? []), ...(a.where.cities ?? [])].join(', ') : 'Everywhere'}</td>
+          <td className="small">{['android', 'ios', 'web'].map(p => taps[`${id}:${p}`] ?? 0).reduce((x, y) => x + y, 0)}</td>
+          <td className="row" style={{ gap: 6 }}><button className="btn sm ghost" onClick={() => setEdit(id)}>Edit</button>{!a.selfApp ? <button className="btn sm ghost" onClick={() => remove(id)}>Remove</button> : null}</td>
+        </tr>)}</tbody></table>
+    </Card>
+    <Card title="Recent decisions">{!history.length ? <p className="muted">None yet.</p> : <ul className="small">{history.slice(0, 15).map(c => <li key={c.id}>{when(c.decidedAt)} · {c.kind} {c.target} · <b>{c.status}</b> by {c.decidedBy} (proposed by {c.by})</li>)}</ul>}</Card>
+  </div>;
+}

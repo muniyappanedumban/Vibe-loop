@@ -138,6 +138,7 @@ from . import routes_drafts; app.include_router(routes_drafts.router)  # Draftbo
 from . import routes_social2; app.include_router(routes_social2.router)
 from . import routes_signature; app.include_router(routes_signature.router)
 from . import routes_render; app.include_router(routes_render.router)  # video render queue  # Blink Chains, Canvas, Watch-party, Personas  # comments v2, Mood viewers, notices v2, Hood kick/ban
+from . import routes_app_family; app.include_router(routes_app_family.router)  # Our apps section (Dendo, NXA Ride…) + VibeLoop update info
 from .perms import perm, STAFF_ROLES, EDITABLE_ROLES
 STAFF = ("owner",)  # kept for old imports; admin routes use perm()
 
