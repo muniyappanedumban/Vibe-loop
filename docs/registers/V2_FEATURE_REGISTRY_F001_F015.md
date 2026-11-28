@@ -16,7 +16,7 @@ Source rows: .coord/OWNER_SPEC_V2_FEATURE_REGISTRY.md (owner's verbatim F-table,
 | F011 | glow.skills | `features.skillJourney` (OFF) · same model kind=skill, admin categories, 'progress only — not a certificate' | BUILT |
 | F012 | glow.requests | `features.creatorRequests` (OFF) · /asks kind=request to a creator, one vote each, creator answers with a Drop · same table | BUILT |
 | F013 | glow.focus | `features.focusViewing` (OFF) · viewer Focus toggle (Drift, Drop page) hides admin-listed panels: counts, sound, products, reaction strip, optional sponsored | BUILT |
-| F014 | glow.premiere | none (scheduled posts exist; a premiere/watch-together launch is undefined) | NEEDS OWNER TEXT |
+| F014 | glow.premiere | `features.communityPremiere` (OFF) · /premieres: own public video, server-clock sync (no socket), viewer cap, slow-mode chat, host/moderator hide, OFF reads as ended · app Premieres/PremiereView | BUILT |
 | F015 | glow.reset | `features.discoveryReset` (OFF, shortcut only) · POST /me/discovery/reset {history|interests|notInterested|all} · statutory DELETE /me/recommendation-history always on | BUILT |
 
-5 mapped to existing keys (no new switch needed), 1 in progress elsewhere, 9 blocked on the owner's row text.
+All 15 rows: 12 built here behind their own OFF switch; F004 Local → `places`, F005 Spaces → `towns` (existing keys, aliased in the registry #496); F007 Passport → vibeloop3 #331.
