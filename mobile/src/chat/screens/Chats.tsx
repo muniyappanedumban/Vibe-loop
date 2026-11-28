@@ -506,23 +506,36 @@ export function ChatSearch({ navigation, route }: any) {
   const convId: string | undefined = route?.params?.convId;
   const [q, setQ] = useState(''); const [res, setRes] = useState<Msg[] | null>(null); const [err, setErr] = useState<string | null>(null); const st = useChat();
   const conv = convId ? st.convs.find(x => x.id === convId) : undefined;
+  // curated #022 filters: who sent it, when, what kind. A filter alone (no text) is a valid search.
+  const [who, setWho] = useState<'' | 'me' | 'them'>(''); const [span, setSpan] = useState<0 | 7 | 30 | 365>(0); const [kind, setKind] = useState<'' | 'media' | 'file' | 'voice' | 'link'>('');
+  const filtered = !!(who || span || kind);
   useEffect(() => {
-    if (q.trim().length < 2) { setRes(null); return; }
+    if (q.trim().length < 2 && !filtered) { setRes(null); return; }
     const t = setTimeout(() => {
       const needle = q.trim().toLowerCase();
-      const local = convId ? (useChat.getState().msgs[convId] ?? []).filter(m => !m.deleted && m.kind !== 'viewonce' && m.kind !== 'snap' && (m.plain ?? m.text ?? '').toLowerCase().includes(needle)) : [];
-      chat.search(q.trim(), convId).then(r => { setErr(null); const seen = new Set(r.map(m => m.id)); setRes([...r, ...local.filter(m => !seen.has(m.id))].sort((a, b) => b.at - a.at)); })
+      const since = span ? Date.now() - span * 86400_000 : undefined;
+      const peer = conv && !conv.group ? conv.members[0]?.id : undefined;
+      const sender = who === 'me' ? 'me' : who === 'them' ? peer : undefined;
+      const local = convId && !kind ? (useChat.getState().msgs[convId] ?? []).filter(m => !m.deleted && m.kind !== 'viewonce' && m.kind !== 'snap' && (!needle || (m.plain ?? m.text ?? '').toLowerCase().includes(needle))
+        && (!since || m.at >= since) && (!who || (who === 'me') === (m.from === 'me'))) : [];
+      chat.search(q.trim(), convId, { sender, since, type: kind || undefined }).then(r => { setErr(null); const seen = new Set(r.map(m => m.id)); setRes([...r, ...local.filter(m => !seen.has(m.id))].sort((a, b) => b.at - a.at)); })
         .catch(e => { setRes(local); setErr(local.length ? null : (e?.message ?? 'Search failed')); });
     }, 300);
     return () => clearTimeout(t);
-  }, [q, convId]);
+  }, [q, convId, who, span, kind]);
   return (
     <CScreen>
       <CHeader title={conv ? `Search in ${conv.title}` : 'Find Anything'} sub={conv ? 'Only this chat' : 'Search your messages'} />
       <CInput placeholder={conv ? 'Search this chat' : 'Search messages'} value={q} onChangeText={setQ} autoFocus accessibilityLabel={conv ? 'Search this chat' : 'Search messages'} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }} contentContainerStyle={{ gap: 6 }}>
+        {(conv && !conv.group ? [['', 'Anyone'], ['me', 'Me'], ['them', conv.title]] : [['', 'Anyone'], ['me', 'Me']]).map(([k, l]) => <CChip key={'w' + k} label={l} active={who === k} onPress={() => setWho(k as any)} />)}
+        {([[0, 'Any time'], [7, '7 days'], [30, '30 days'], [365, 'This year']] as const).map(([k, l]) => <CChip key={'s' + k} label={l} active={span === k} onPress={() => setSpan(k)} />)}
+        {([['', 'All'], ['media', 'Photos & videos'], ['file', 'Files'], ['voice', 'Voice'], ['link', 'Links']] as const).map(([k, l]) => <CChip key={'k' + k} label={l} active={kind === k} onPress={() => setKind(k)} />)}
+      </ScrollView>
       {err ? <Text style={[ct.small, { color: CC.coral }]} accessibilityRole="alert">{err}</Text> : null}
       {res?.map(m => { const c = st.convs.find(x => x.id === m.convId); return <CRow key={m.id} icon="chats" title={m.plain ?? m.text} sub={`${conv ? (m.from === 'me' ? 'You' : 'Them') : c?.title ?? 'Chat'} · ${when(m.at)}`} onPress={() => navigation.navigate('ChatRoom', { id: m.convId })} />; })}
-      {res && !res.length ? <Text style={ct.small}>No messages match “{q}”.</Text> : null}
+      {res && !res.length ? <Text style={ct.small}>{q.trim() ? `No messages match “${q.trim()}”.` : 'No messages match these filters.'}</Text> : null}
+      {kind && kind !== 'link' ? <Text style={[ct.small, { marginTop: 6 }]}>End-to-end encrypted messages are searched only by text, on this phone.</Text> : null}
     </CScreen>
   );
 }
