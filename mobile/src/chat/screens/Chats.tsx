@@ -57,16 +57,16 @@ export function SignInNeeded({ navigation }: any) {
   );
 }
 
-const FOLDERS = [['all', 'All'], ['friends', 'Friends'], ['family', 'Family'], ['work', 'Work'], ['groups', 'Groups'], ['requests', 'Requests']] as const;
+const FOLDERS = [['all', 'All'], ['unread', 'Unread'], ['pinnedf', 'Pinned'], ['mutedf', 'Muted'], ['friends', 'Friends'], ['family', 'Family'], ['work', 'Work'], ['groups', 'Groups'], ['requests', 'Requests']] as const;  // CAT10K M016 unread/favourite/muted filters
 export function ChatList({ navigation }: any) {
-  const st = useChat(); const tr = useT(); const [f, setF] = useState<string>('all'); const myLists = useChatLists(x => x.lists); const [addingList, setAddingList] = useState<string | null>(null); useEffect(() => { useChatLists.getState().load(); }, []); const prefs = useChatPrefs(); const [showArch, setShowArch] = useState(false);
+  const st = useChat(); const tr = useT(); const [f, setF] = useState<string>('all'); const [sortBy, setSortBy] = useState<'recent' | 'unread' | 'name'>('recent'); const myLists = useChatLists(x => x.lists); const [addingList, setAddingList] = useState<string | null>(null); useEffect(() => { useChatLists.getState().load(); }, []); const prefs = useChatPrefs(); const [showArch, setShowArch] = useState(false);
   const vaultIds = useVaultIds(); const vaultOn = useFeature('hiddenVault'); const [menu, setMenu] = useState<Conv | null>(null); const { toast: vToast, show: vShow } = useCToast();
   // one-time migration: chats archived locally (old useChatPrefs) move to the server-side archive
   useEffect(() => { if (!online() || !prefs.archived.length || !st.convs.length) return; const ids = prefs.archived.filter(id => st.convs.some(c => c.id === id && !c.archived)); useChatPrefs.setState({ archived: [] }); ids.forEach(id => chat.archive(id, true).catch(() => {})); }, [st.convs.length]);
   if (!online()) return <SignInNeeded navigation={navigation} />;
   const archived = st.convs.filter(c => c.archived && !vaultIds.includes(c.id));
-  const list = st.convs.filter(c => !vaultIds.includes(c.id)).filter(c => (showArch ? !!c.archived : !c.archived) && (f === 'requests' ? c.request : !c.request) && (showArch || f === 'all' || f === 'requests' || c.folder === f || (f === 'groups' && c.group)))
-    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (b.last?.at ?? 0) - (a.last?.at ?? 0));
+  const list = st.convs.filter(c => !vaultIds.includes(c.id)).filter(c => (showArch ? !!c.archived : !c.archived) && (f === 'requests' ? c.request : !c.request) && (showArch || f === 'all' || f === 'requests' || c.folder === f || (f === 'groups' && c.group) || (f === 'unread' && c.unread > 0) || (f === 'pinnedf' && c.pinned) || (f === 'mutedf' && c.muted)))
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (sortBy === 'name' ? a.title.localeCompare(b.title) : sortBy === 'unread' ? b.unread - a.unread || (b.last?.at ?? 0) - (a.last?.at ?? 0) : (b.last?.at ?? 0) - (a.last?.at ?? 0)));
   const reqs = st.convs.filter(c => c.request).length;
   return (
     <View style={{ flex: 1 }}>
@@ -96,6 +96,7 @@ export function ChatList({ navigation }: any) {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: 12 }}>
           {FOLDERS.map(([k, l]) => <CChip key={k} label={tr(`chat.folder.${k}`, l)} icon={k === 'requests' ? 'shield' : 'folder'} active={f === k} count={k === 'requests' ? reqs : undefined} onPress={() => setF(k)} />)}
           {myLists.map(l => <CChip key={l.id} label={l.name} icon="folder" active={f === l.id} onPress={() => setF(l.id)} />)}
+          <CChip icon="switch" label={`Sort: ${sortBy === 'recent' ? 'recent' : sortBy === 'unread' ? 'unread first' : 'A–Z'}`} onPress={() => setSortBy(sortBy === 'recent' ? 'unread' : sortBy === 'unread' ? 'name' : 'recent')} />
           {addingList !== null ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 140 }}><CInput placeholder="List name" value={addingList} onChangeText={setAddingList} maxLength={24} autoFocus /></View>
             <CChip label="Add" onPress={() => { const n = addingList.trim(); if (!n) return setAddingList(null); useChatLists.getState().add(n).then(() => setAddingList(null)).catch(e => vShow(e.message)); }} /></View>
             : <CChip icon="plus" label="New list" onPress={() => setAddingList('')} />}
@@ -241,6 +242,7 @@ export function ChatRoom({ navigation, route }: any) {
         <View style={s.sheet}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }}>{quickReactions(recentR).map(r => <Pressable key={r} onPress={() => { useRecentReactions.getState().use(r); run(() => chat.msgAction(id, sel.id, 'react', { moji: r })); setSel(null); }} accessibilityLabel={`React ${r}`}><BubbleMoji id={r} size={40} /></Pressable>)}<Pressable onPress={() => { setLib(sel); setSel(null); }} accessibilityLabel="More reactions" style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="plus" size={20} color={CC.teal} /></Pressable></View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {sel.reactions?.length ? <CChip icon="heart" label={`Reactions (${sel.reactions.length})`} onPress={() => { const who = sel.reactions.map(r => r.by === 'me' ? 'You' : r.by === 'someone' ? 'Someone' : c.members.find(mm => mm.id === r.by)?.name ?? 'Someone'); show(who.join(', ')); setSel(null); }} /> : null}{/* CAT10K M020 reaction summary (respects private reactions) */}
             <CChip icon="reply" label="Reply" onPress={() => { setReply(sel); setSel(null); }} />
             <CChip icon="star" label={sel.starred ? 'Unstar' : 'Star'} onPress={() => { run(() => chat.msgAction(id, sel.id, 'star')); setSel(null); }} />
             <CChip icon="pin" label={sel.pinned ? 'Unpin' : 'Pin'} onPress={() => { run(() => chat.msgAction(id, sel.id, 'pin')); setSel(null); }} />
@@ -321,7 +323,7 @@ export function ChatRoom({ navigation, route }: any) {
           </View>) : null}
         <View style={s.composer}>
           <Pressable onPress={() => setAttach(!attach)} style={s.round} accessibilityLabel="Attach"><ChatIcon name="plus" size={20} color={CC.ink} /></Pressable>
-          {mode !== 'poll' ? <TextInput value={txt} onChangeText={onType} placeholder={voice.on ? 'Recording… release to send' : e2eeOn && c.e2ee && !c.group ? 'Encrypted message' : c.request && msgs.some(m => m.from === 'me') ? 'Waiting for them to accept…' : 'Message'} placeholderTextColor="#94A9AD" style={[s.input, { fontSize: 15 * fs }]} multiline={!hp.enterToSend} returnKeyType={hp.enterToSend ? 'send' : 'default'} blurOnSubmit={false} onSubmitEditing={hp.enterToSend ? () => { if (txt.trim()) send(); } : undefined} accessibilityLabel="Message" /> : <View style={{ flex: 1 }} />}
+          {txt.length > 3500 ? <Text style={{ position: 'absolute', right: 70, top: -18, fontSize: 11, fontWeight: '700', color: txt.length > 4000 ? CC.coral : CC.inkSoft }} accessibilityLiveRegion="polite">{4000 - txt.length} left</Text> : null}{/* CAT10K M017 character count near the 4000 limit */}{mode !== 'poll' ? <TextInput value={txt} onChangeText={onType} placeholder={voice.on ? 'Recording… release to send' : e2eeOn && c.e2ee && !c.group ? 'Encrypted message' : c.request && msgs.some(m => m.from === 'me') ? 'Waiting for them to accept…' : 'Message'} placeholderTextColor="#94A9AD" style={[s.input, { fontSize: 15 * fs }]} multiline={!hp.enterToSend} returnKeyType={hp.enterToSend ? 'send' : 'default'} blurOnSubmit={false} onSubmitEditing={hp.enterToSend ? () => { if (txt.trim()) send(); } : undefined} accessibilityLabel="Message" /> : <View style={{ flex: 1 }} />}
           {copyOn && !txt ? <Pressable onPress={() => Clipboard.getStringAsync().then(t => t && setTxt(t.slice(0, 4000)))} style={s.round} accessibilityLabel="Paste"><ChatIcon name="clip" size={18} color={CC.ink} /></Pressable> : null}
           {polishOn && txt.trim().length > 3 ? <Pressable onPress={() => { const p = polish(txt); if (!p.changes) show('Looks good already'); else { setTxt(p.text); show(`Polished · ${p.changes} fix${p.changes > 1 ? 'es' : ''}`); } }} style={s.round} accessibilityLabel="Quick Polish"><ChatIcon name="spark" size={18} color={CC.teal} /></Pressable> : null}
           <Pressable onPress={txt.trim() || mode === 'poll' || !voiceOn ? send : () => show('Hold to record a voice note')} onLongPress={!txt.trim() && mode !== 'poll' && voiceOn && Platform.OS !== 'web' ? voice.start : undefined} onPressOut={() => voice.on && voice.stop(true)} delayLongPress={250} accessibilityLabel={txt.trim() ? 'Send' : 'Send or hold for voice note'} accessibilityRole="button"><LinearGradient colors={voice.on ? ['#E5484D', '#E5484D'] as any : theme} style={s.send}><ChatIcon name={txt.trim() || mode === 'poll' ? 'send' : 'mic'} size={20} color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient></Pressable>
