@@ -58,8 +58,9 @@ def start_loops(stop):
     jobs.start("storage", storage_loop, stop, leader=False)  # per host: one sweeper per media volume (file lock); idle in local mode
     for name, fn in (("purge", purge_loop), ("addons", addons_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
-                     ("retention", retention_loop), ("postexpiry", expiry_loop)):
+                     ("retention", retention_loop)):
         jobs.start(name, fn, stop)
+    jobs.start("postexpiry", expiry_loop, stop)  # own line so parallel PRs adding loops never collide in the tuple above
 
 @asynccontextmanager
 async def lifespan(_app):
