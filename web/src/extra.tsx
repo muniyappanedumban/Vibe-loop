@@ -91,13 +91,15 @@ export function Compose() {
 
 // ---------- 3. ZoneLock + extra targeting (fields the server validates in #309 / #384) ----------
 export type ExtraTargeting = { states: string; pins: string; excludeStates: string; excludePins: string; strict: boolean;
-  langs: string; cities: string; appMin: string; appMax: string; days: string[]; from: string; to: string };
+  langs: string; cities: string; appMin: string; appMax: string; days: string[]; from: string; to: string;
+  radius: { lat: number; lng: number; km: number; label: string } | null };
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 export const emptyExtra = (t?: Record<string, unknown>): ExtraTargeting => {
   const z = (t?.zone ?? {}) as Record<string, unknown>; const h = (t?.hours ?? {}) as Record<string, unknown>; const v = (t?.appVersion ?? {}) as Record<string, string>;
   const j = (x: unknown) => Array.isArray(x) ? x.join(', ') : '';
   return { states: j(z.states), pins: j(z.pins), excludeStates: j(z.excludeStates), excludePins: j(z.excludePins), strict: z.strict !== false,
-    langs: j(t?.langs), cities: j(t?.cities), appMin: v.min ?? '', appMax: v.max ?? '', days: (h.days as string[]) ?? [], from: String(h.from ?? ''), to: String(h.to ?? '') };
+    langs: j(t?.langs), cities: j(t?.cities), appMin: v.min ?? '', appMax: v.max ?? '', days: (h.days as string[]) ?? [], from: String(h.from ?? ''), to: String(h.to ?? ''),
+    radius: (t?.radius as ExtraTargeting['radius']) ?? null };
 };
 /** Only the keys the advertiser actually filled in, so an empty editor never narrows a campaign. */
 export function extraToTargeting(x: ExtraTargeting): Record<string, unknown> {
@@ -107,6 +109,7 @@ export function extraToTargeting(x: ExtraTargeting): Record<string, unknown> {
   if (l(x.langs).length) out.langs = l(x.langs).map(s => s.toLowerCase());
   if (l(x.cities).length) out.cities = l(x.cities);
   if (x.appMin || x.appMax) out.appVersion = { ...(x.appMin ? { min: x.appMin } : {}), ...(x.appMax ? { max: x.appMax } : {}) };
+  if (x.radius) out.radius = x.radius;
   if (x.from && x.to) out.hours = { ...(x.days.length ? { days: x.days } : {}), from: x.from, to: x.to };
   return out;
 }
@@ -122,6 +125,7 @@ export function TargetingExtra({ x, set }: { x: ExtraTargeting; set: (x: ExtraTa
         <Field label="Never these PIN codes"><input value={x.excludePins} onChange={e => f('excludePins', e.target.value)} inputMode="numeric" /></Field>
       </div>
       <PlaceFinder onAdd={(kind, val, exclude) => { const k = kind === 'state' ? (exclude ? 'excludeStates' : 'states') : (exclude ? 'excludePins' : 'pins'); const cur = x[k].split(',').map(v => v.trim()).filter(Boolean); if (!cur.includes(val)) f(k, [...cur, val].join(', ')); }} />
+      <RadiusPicker r={x.radius} set={r => f('radius', r)} />
       <label className="check"><input type="checkbox" checked={x.strict} onChange={e => f('strict', e.target.checked)} /> Strict: never show the ad to people whose location isn't known</label>
       <div className="grid2">
         <Field label="App languages" hint="Codes like ta, hi, en"><input value={x.langs} onChange={e => f('langs', e.target.value)} /></Field>
@@ -239,6 +243,27 @@ export function HushLanding() {
 
 /** Vibe Reach §10 text zone helper (no map key): pick a state from the India list, or look up a PIN to confirm its
  *  district + state before adding it. Uses the existing /geo API; adds to the same include/exclude fields above. */
+/** Owner 28 Nov: "set location and radius". A centre point (search or this device) + km. People only see it when their
+ *  app shares a coarse (~1 km) location for that request; the point is never stored for them. Admin sets the km range or turns it off. */
+function RadiusPicker({ r, set }: { r: ExtraTargeting['radius']; set: (r: ExtraTargeting['radius']) => void }) {
+  const [q, setQ] = useState(''); const [hits, setHits] = useState<{ name: string; address: string; lat: number; lng: number }[]>([]); const [err, setErr] = useState('');
+  const search = () => { setErr(''); api<{ items: { name: string; address: string; lat: number; lng: number }[] }>(`/places/search?q=${encodeURIComponent(q.trim())}`)
+    .then(d => { setHits(d.items.slice(0, 6)); if (!d.items.length) setErr('No places found'); }).catch(e => setErr((e as Error).message)); };
+  const here = () => navigator.geolocation?.getCurrentPosition(p => set({ lat: +p.coords.latitude.toFixed(4), lng: +p.coords.longitude.toFixed(4), km: r?.km ?? 10, label: 'Around my location' }), () => setErr('Location permission was refused'));
+  return (
+    <fieldset className="field"><legend className="field__label">Area around a place (radius)</legend>
+      {r ? <p className="small">Within <b>{r.km} km</b> of <b>{r.label || `${r.lat}, ${r.lng}`}</b> <button type="button" className="btn btn--link" onClick={() => set(null)}>Remove</button></p> : <p className="muted small">Optional. Leave empty to use states / PIN codes only.</p>}
+      <div className="row"><input placeholder="Search a place — shop, area, town" value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (q.trim().length >= 2) search(); } }} />
+        <button type="button" className="btn" disabled={q.trim().length < 2} onClick={search}>Search</button>
+        <button type="button" className="btn btn--link" onClick={here}>Use my location</button></div>
+      {hits.length > 0 && <ul className="thumbs">{hits.map(h => <li key={`${h.lat},${h.lng}`}><span>{h.name}<span className="muted small"> {h.address}</span></span>
+        <button type="button" className="btn btn--link" onClick={() => { set({ lat: +h.lat.toFixed(4), lng: +h.lng.toFixed(4), km: r?.km ?? 10, label: h.name.slice(0, 80) }); setHits([]); }}>Use</button></li>)}</ul>}
+      {r && <Field label={`Radius: ${r.km} km`}><input type="range" min={1} max={100} step={1} value={r.km} onChange={e => set({ ...r, km: +e.target.value })} /></Field>}
+      {err && <p className="muted small" role="status">{err}</p>}
+    </fieldset>
+  );
+}
+
 function PlaceFinder({ onAdd }: { onAdd: (kind: 'state' | 'pin', value: string, exclude: boolean) => void }) {
   const st = useLoad(() => api<{ code: string; name: string }[]>('/geo/states').catch(() => []), []);
   const [pin, setPin] = useState(''); const [hit, setHit] = useState<{ pin: string; district: string | null; state: { name: string } | null } | null>(null); const [err, setErr] = useState<string | null>(null);

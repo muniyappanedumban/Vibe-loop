@@ -36,9 +36,12 @@ router = APIRouter()
 MOD = perm("moderation")
 DAY = 86_400_000
 LEAD_DAYS = 90
-FORMATS = ("image", "video", "carousel", "blink", "flick", "click_to_chat", "lead_form")
+FORMATS = ("image", "video", "carousel", "blink", "flick", "click_to_chat", "lead_form", "audio", "text")
 FORMAT_PLACEMENTS = {"image": ("feed", "explore"), "video": ("feed", "explore", "flicks"), "carousel": ("feed", "explore"), "blink": ("blinks",),
-                     "flick": ("flicks",), "click_to_chat": ("feed", "explore"), "lead_form": ("feed", "explore")}
+                     "flick": ("flicks",), "click_to_chat": ("feed", "explore"), "lead_form": ("feed", "explore"),
+                     "audio": ("feed", "explore"), "text": ("feed", "explore")}
+# Owner 28 Nov: audio ads (one sound ≤60 s + optional cover photo) and text ads in professional templates (no media).
+TEXT_STYLES = ("classic", "bold", "spotlight", "minimal", "announcement", "offer", "hiring", "event")
 CTAS = ("Learn more", "Shop now", "Sign up", "Book now", "Contact us", "Message us", "Download", "Get offer", "Apply now", "Watch more")
 LEAD_FIELDS = ("name", "phone", "email", "city")
 SAFETY_DEFAULTS = {"blockedTerms": ["guaranteed returns", "miracle cure", "100% cure", "get rich quick", "fairness cream", "lose 10 kg in"],
@@ -110,20 +113,26 @@ def media_url(mf: M.MediaFile) -> str: return f"/media/{mf.id}.{EXT.get(mf.mime,
 
 def validate(db: Session, owner_id: str, fmt: str, media: list[dict], b) -> None:
     n = len(media)
-    want = {"image": (1, 1), "video": (1, 1), "carousel": (2, 10), "blink": (1, 1), "flick": (1, 1), "click_to_chat": (1, 1), "lead_form": (1, 1)}[fmt]
+    want = {"image": (1, 1), "video": (1, 1), "carousel": (2, 10), "blink": (1, 1), "flick": (1, 1), "click_to_chat": (1, 1), "lead_form": (1, 1), "audio": (1, 2), "text": (0, 0)}[fmt]
     if not want[0] <= n <= want[1]: raise HTTPException(400, f"A {fmt.replace('_', ' ')} ad needs {want[0]}{'' if want[0] == want[1] else f'–{want[1]}'} media item(s)")
     for m in media:
         mf = db.get(M.MediaFile, m.get("mediaId") or "")
         if not mf or mf.owner_id != owner_id: raise HTTPException(400, "Use photos or videos you uploaded")
         if mf.scan_status == "blocked": raise HTTPException(400, "One of the files was blocked by the safety check")
         if fmt in ("image", "lead_form") and mf.kind != "image": raise HTTPException(400, "This format needs a photo")
-        if fmt in ("video", "flick") and mf.kind != "video": raise HTTPException(400, "This format needs a video")
         d = mf.duration_sec
+        if fmt in ("video", "flick") and mf.kind != "video": raise HTTPException(400, "This format needs a video")
+        if fmt == "audio" and mf.kind not in ("audio", "image"): raise HTTPException(400, "Audio ads take one sound and an optional cover photo")
+        if fmt == "audio" and mf.kind == "audio" and d and d > 60: raise HTTPException(400, "Audio ads can be at most 60 seconds")
         if fmt == "video" and d and d > 60: raise HTTPException(400, "Video ads can be at most 60 seconds")
         if fmt == "flick" and d and not 5 <= d <= 60: raise HTTPException(400, "Flick ads are 5–60 seconds")
         if fmt == "blink" and mf.kind == "video" and d and d > 15: raise HTTPException(400, "Blink ads are at most 15 seconds")
         if m.get("url") and not str(m["url"]).startswith("https://"): raise HTTPException(400, "Card links must be https://")
     if b.url and not b.url.startswith("https://"): raise HTTPException(400, "Landing page must be https://")
+    if fmt == "audio" and sum(1 for m in media if (db.get(M.MediaFile, m.get("mediaId") or "") or M.MediaFile()).kind == "audio") != 1: raise HTTPException(400, "Audio ads need exactly one sound")
+    if fmt == "text":
+        if len(b.title.strip()) < 3 or len(b.body.strip()) < 10: raise HTTPException(400, "Text ads need a headline and at least a sentence")
+        if (b.style or "classic") not in TEXT_STYLES: raise HTTPException(400, f"Text styles: {', '.join(TEXT_STYLES)}")
     if fmt == "click_to_chat" and b.cta != "Message us": raise HTTPException(400, "Click-to-chat ads use the 'Message us' button")
     if fmt == "lead_form":
         lf = b.leadForm or {}
@@ -141,7 +150,7 @@ def cr_json(db: Session, cr: AdCreative, full: bool = True) -> dict:
         if mf: items.append({"mediaId": mf.id, "url": media_url(mf), "kind": mf.kind, "durationSec": mf.duration_sec, "headline": m.get("headline"), "link": m.get("url")})
     d = {"id": cr.id, "campaignId": cr.campaign_id, "format": cr.format, "title": cr.title, "body": cr.body, "cta": cr.cta, "url": cr.url, "media": items,
          "leadForm": {k: v for k, v in (cr.lead_form or {}).items() if k in ("fields", "privacyUrl", "thankYou")} or None,
-         "placements": list(FORMAT_PLACEMENTS[cr.format])}
+         "placements": list(FORMAT_PLACEMENTS[cr.format]), "style": (cr.lead_form or {}).get("style") if cr.format == "text" else None}
     if full: d.update({"status": cr.status, "safety": cr.safety, "reviewNote": cr.review_note, "reviewedBy": cr.reviewed_by, "at": cr.at})
     return d
 
@@ -170,6 +179,7 @@ class CreativeIn(BaseModel):
     url: str = Field(default="", max_length=300)
     media: list[dict] = Field(default_factory=list, max_length=10)
     leadForm: dict | None = None
+    style: str | None = Field(default=None, max_length=20)  # text ads: one of TEXT_STYLES
 
 def _own(db: Session, u: M.User, cid: str):
     from .routes_advertisers import owned_campaign
@@ -187,7 +197,7 @@ def _apply(db: Session, a: A.Advertiser, c: A.Campaign, cr: AdCreative, b: Creat
     bad = [p for p in (c.placements or []) if p not in FORMAT_PLACEMENTS[b.format]]
     if len(bad) == len(c.placements or []): raise HTTPException(400, f"A {b.format.replace('_', ' ')} ad runs in {', '.join(FORMAT_PLACEMENTS[b.format])} — add one of those placements to the campaign")
     cr.format, cr.title, cr.body, cr.cta, cr.url, cr.media = b.format, b.title.strip(), b.body.strip(), b.cta, b.url.strip(), media
-    cr.lead_form = {k: v for k, v in (b.leadForm or {}).items() if k in ("fields", "privacyUrl", "thankYou")} if b.format == "lead_form" else {}
+    cr.lead_form = {k: v for k, v in (b.leadForm or {}).items() if k in ("fields", "privacyUrl", "thankYou")} if b.format == "lead_form" else ({"style": b.style or "classic"} if b.format == "text" else {})  # text ads keep their template here
     cr.status, cr.review_note = "draft", ""
     cr.safety = {"flags": check(db, cr, c), "checkedAt": M.now_ms()}
 

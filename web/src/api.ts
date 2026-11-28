@@ -71,7 +71,9 @@ export interface Billing { gstin?: string; stateCode?: string; spendLimitMonth?:
 export interface Lead { id: string; campaignId: string; creativeId: string; fields: Record<string, string>; at: number }
 
 export const CATEGORIES = ['retail', 'food', 'education', 'entertainment', 'tech', 'services', 'travel', 'beauty', 'fitness', 'local', 'other'] as const;
-export const FORMATS = ['image', 'video', 'carousel', 'blink', 'flick', 'click_to_chat', 'lead_form'] as const;
+export const FORMATS = ['image', 'video', 'carousel', 'blink', 'flick', 'click_to_chat', 'lead_form', 'audio', 'text'] as const;
+/** Text-ad templates (server TEXT_STYLES). */
+export const TEXT_STYLES = ['classic', 'bold', 'spotlight', 'minimal', 'announcement', 'offer', 'hiring', 'event'] as const;
 export const CTAS = ['Learn more', 'Shop now', 'Sign up', 'Book now', 'Contact us', 'Message us', 'Download', 'Get offer', 'Apply now', 'Watch more'] as const;
 export const OBJECTIVES = ['reach', 'engagement', 'profile_visits', 'clicks', 'app_installs'] as const;  // app_installs needs #311 on the server
 export const PLACEMENTS = ['feed', 'explore', 'flicks', 'blinks'] as const;  // Glow

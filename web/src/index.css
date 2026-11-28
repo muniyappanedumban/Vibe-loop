@@ -68,3 +68,9 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
 .auth--hush { background: linear-gradient(160deg, #0d3b3f, #0d795c); }
 .list { padding-left: 1.2rem; display: grid; gap: 6px; }
 .stack { display: grid; gap: 16px; }
+/* text-ad templates (vlq #346) */
+.textad{border-radius:14px;padding:16px;border:1px solid var(--line,#ddd);display:grid;gap:8px;max-width:420px}
+.textad b{font-size:18px}.textad p{margin:0}
+.textad--bold{background:#111;color:#fff}.textad--spotlight{background:linear-gradient(135deg,#6d28d9,#db2777);color:#fff}
+.textad--minimal{border-style:dashed}.textad--announcement{border-left:6px solid #2563eb}.textad--offer{background:#fef3c7;border-color:#f59e0b}
+.textad--hiring{border-left:6px solid #059669}.textad--event{background:#eef2ff;border-color:#6366f1}
