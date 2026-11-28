@@ -42,11 +42,16 @@ def other_capabilities() -> list[dict]:
 def overview(a: M.User = Depends(READ), db: Session = Depends(get_db)):
     from .routes_integrations import SPEC, public_view
     plugs = {}
+    caps = C.capabilities(db); cu = C.custom(db)["plugs"]
     for name in SPEC:
         v = public_view(db, name)
         plugs[name] = {"configured": bool(v.get("configured")), "mode": v.get("mode"), "policy": C.policy(db, name), "usage": C.usage(name),
-                       "capabilities": [c for c, ps in C.CAPABILITIES.items() if name in ps]}
-    return {"global": C.global_state(db), "routes": C.routes(db), "capabilities": C.CAPABILITIES, "plugs": plugs, "other": other_capabilities()}
+                       "capabilities": [c for c, ps in caps.items() if name in ps], "custom": False}
+    for name, p in cu.items():
+        plugs[name] = {"configured": True, "mode": None, "policy": C.policy(db, name), "usage": C.usage(name), "capabilities": [p["capability"]], "custom": True,
+                       "label": p["label"], "baseUrl": p["baseUrl"], "apiKey": p.get("apiKeyMasked"), "costPerCallPaise": p.get("costPerCallPaise", 0),
+                       "status": "registered, not wired — no app code calls this provider yet"}
+    return {"global": C.global_state(db), "routes": C.routes(db), "capabilities": caps, "plugs": plugs, "other": other_capabilities()}
 
 class PolicyIn(BaseModel):
     enabled: bool | None = None; timeoutSec: int | None = Field(default=None, ge=1, le=120); retries: int | None = Field(default=None, ge=0, le=5)
@@ -57,8 +62,7 @@ class PolicyIn(BaseModel):
 
 @router.put("/admin/connect/plugs/{plug}")
 def put_policy(plug: str, b: PolicyIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
-    from .routes_integrations import SPEC
-    if plug not in SPEC: raise HTTPException(404, "Unknown provider")
+    if plug not in C.all_plugs(db): raise HTTPException(404, "Unknown provider")
     before = C.policy(db, plug); after = {**before, **b.model_dump(exclude_none=True, exclude={"reason"})}
     if after["dailySpendCapPaise"] and after["monthlySpendCapPaise"] and after["dailySpendCapPaise"] > after["monthlySpendCapPaise"]:
         raise HTTPException(400, "Daily spend cap can't be above the monthly cap")
@@ -74,9 +78,10 @@ class RoutesIn(BaseModel):
 def put_routes(b: RoutesIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     cur = C.routes(db)
     for cap, r in b.routes.items():
-        if cap not in C.CAPABILITIES: raise HTTPException(400, f"Unknown capability {cap}")
+        caps = C.capabilities(db)
+        if cap not in caps: raise HTTPException(400, f"Unknown capability {cap}")
         p, f = r.get("primary"), r.get("fallback")
-        if p not in C.CAPABILITIES[cap] or (f is not None and f not in C.CAPABILITIES[cap]): raise HTTPException(400, f"{cap}: choose from {C.CAPABILITIES[cap]}")
+        if p not in caps[cap] or (f is not None and f not in caps[cap]): raise HTTPException(400, f"{cap}: choose from {caps[cap]}")
         if p == f: raise HTTPException(400, f"{cap}: fallback must differ from primary")
         cur[cap] = {"primary": p, "fallback": f}
     _save(db, "routes", cur); audit(db, a.handle, "connect.routes", f"{b.routes} · {b.reason[:120]}"); db.commit()
@@ -89,3 +94,59 @@ def emergency(b: EmergencyIn, a: M.User = Depends(WRITE), db: Session = Depends(
     _save(db, "global", {"emergencyOff": b.on, "reason": b.reason, "by": a.handle, "at": M.now_ms()})
     audit(db, a.handle, "connect.emergency_" + ("on" if b.on else "off"), b.reason[:200]); db.commit()
     return overview(a, db)
+
+
+# ---------- EM-10-021 add / remove a provider ----------
+import re as _re
+class ProviderIn(BaseModel):
+    name: str = Field(pattern=r"^[a-z][a-zA-Z0-9]{2,30}$"); label: str = Field(min_length=2, max_length=60)
+    capability: str = Field(pattern=r"^[a-z][a-z_]{1,30}$"); baseUrl: str = Field(pattern=r"^https://[^\s<>\"']{4,200}$")
+    apiKey: str | None = Field(default=None, max_length=400); costPerCallPaise: int = Field(default=0, ge=0, le=10_000_000)
+    reason: str = Field(min_length=3, max_length=300)
+
+@router.post("/admin/connect/providers")
+def add_provider(b: ProviderIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    from .routes_integrations import SPEC
+    from . import crypto_store as K
+    from .kvutil import kv_lock
+    if b.name in SPEC: raise HTTPException(409, "That's a built-in provider")
+    row = kv_lock(db, C.NS, "custom", {"plugs": {}, "capabilities": {}})
+    v = {"plugs": dict((row.value or {}).get("plugs") or {}), "capabilities": dict((row.value or {}).get("capabilities") or {})}
+    if b.name in v["plugs"]: raise HTTPException(409, "A provider with that name exists — remove it first")
+    if len(v["plugs"]) >= 50: raise HTTPException(400, "Up to 50 added providers")
+    if b.capability not in C.CAPABILITIES and b.capability not in v["capabilities"]: v["capabilities"][b.capability] = {"by": a.handle, "at": M.now_ms()}
+    v["plugs"][b.name] = {"label": b.label.strip(), "capability": b.capability, "baseUrl": b.baseUrl, "costPerCallPaise": b.costPerCallPaise,
+                          "apiKey": K.encrypt(b.apiKey) if b.apiKey else None, "apiKeyMasked": K.mask(b.apiKey) if b.apiKey else None, "by": a.handle, "at": M.now_ms()}
+    row.value = v
+    audit(db, a.handle, "connect.provider_add", f"{b.name} ({b.capability}) · {b.reason[:120]}"); db.commit()   # never the key
+    return overview(a, db)
+
+@router.delete("/admin/connect/providers/{name}")
+def remove_provider(name: str, reason: str, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    from .kvutil import kv_lock
+    row = kv_lock(db, C.NS, "custom", {"plugs": {}, "capabilities": {}})
+    v = {"plugs": dict((row.value or {}).get("plugs") or {}), "capabilities": dict((row.value or {}).get("capabilities") or {})}
+    if name not in v["plugs"]: raise HTTPException(404, "Not an added provider (built-in ones can only be switched off)")
+    rt = C._kv(db, "routes")
+    if any((r or {}).get("primary") == name or (r or {}).get("fallback") == name for r in rt.values()): raise HTTPException(409, "Change the routing away from it first")
+    cap = v["plugs"].pop(name)["capability"]
+    if cap in v["capabilities"] and not any(p["capability"] == cap for p in v["plugs"].values()): v["capabilities"].pop(cap)
+    row.value = v
+    audit(db, a.handle, "connect.provider_remove", f"{name} · {reason[:120]}"); db.commit()
+    return overview(a, db)
+
+
+# ---------- EM-22-018 AI usage and cost ----------
+@router.get("/admin/connect/ai-usage")
+def ai_usage(a: M.User = Depends(READ), db: Session = Depends(get_db)):
+    """Today's calls / failures / spend and this month's spend for every plug serving the "ai" capability, against its caps.
+    Spend is what callers record per call (cost_paise); a provider with no recorded calls shows zero, not an estimate."""
+    out = []
+    for name in C.capabilities(db).get("ai", []):
+        u, p = C.usage(name), C.policy(db, name)
+        out.append({"plug": name, "enabled": p["enabled"], "today": {"calls": u["calls"], "failures": u["failures"], "spendPaise": u["spendPaise"]},
+                    "monthSpendPaise": u["monthSpendPaise"], "dailySpendCapPaise": p["dailySpendCapPaise"], "monthlySpendCapPaise": p["monthlySpendCapPaise"],
+                    "monthCapUsed": round(u["monthSpendPaise"] / p["monthlySpendCapPaise"], 4) if p["monthlySpendCapPaise"] else None,
+                    "p95Ms": u["p95Ms"], "scope": u.get("scope")})
+    return {"day": C._day(), "month": C._month(), "items": out, "totalMonthSpendPaise": sum(x["monthSpendPaise"] for x in out),
+            "note": "No paid AI provider is enabled until the owner approves one; the help assistant works without it."}

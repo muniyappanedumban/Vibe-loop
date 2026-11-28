@@ -37,13 +37,34 @@ def _month(t: float | None = None) -> str: return datetime.fromtimestamp(t or ti
 def _kv(db: Session, key: str) -> dict:
     r = db.get(M.KV, (NS, key)); return dict(r.value) if r else {}
 
+# ---------- EM-10-021 admin-added providers ----------
+# Staff can register a provider type the code doesn't ship (e.g. text-to-speech, translation, a second AI vendor): a new
+# capability and/or a plug with a label, base URL, optional encrypted API key and a per-call cost. It gets the same policy,
+# routing, quotas, spend caps, emergency off and monitoring as built-in plugs. Honest status: nothing in the app calls a
+# custom plug until code for it is written — the overview says "registered, not wired" so no one mistakes it for live.
+def custom(db: Session) -> dict:
+    v = _kv(db, "custom"); return {"plugs": dict(v.get("plugs") or {}), "capabilities": dict(v.get("capabilities") or {})}
+
+def capabilities(db: Session) -> dict:
+    """Built-in CAPABILITIES plus admin-added ones; admin-added plugs append to their capability."""
+    out = {k: list(v) for k, v in CAPABILITIES.items()}
+    cu = custom(db)
+    for cap in cu["capabilities"]: out.setdefault(cap, [])
+    for name, p in cu["plugs"].items():
+        if name not in out.setdefault(p["capability"], []): out[p["capability"]].append(name)
+    return out
+
+def all_plugs(db: Session) -> list[str]:
+    from .routes_integrations import SPEC
+    return list(SPEC) + list(custom(db)["plugs"])
+
 def policy(db: Session, plug: str) -> dict: return {**DEFAULT, **_kv(db, plug)}
 def routes(db: Session) -> dict:
     saved = _kv(db, "routes")
     out = {}
-    for cap, plugs in CAPABILITIES.items():
+    for cap, plugs in capabilities(db).items():
         sv = saved.get(cap) or {}
-        out[cap] = {"primary": sv.get("primary", plugs[0]), "fallback": sv["fallback"] if "fallback" in sv else (plugs[1] if len(plugs) > 1 else None)}
+        out[cap] = {"primary": sv.get("primary", plugs[0] if plugs else None), "fallback": sv["fallback"] if "fallback" in sv else (plugs[1] if len(plugs) > 1 else None)}
     return out
 def global_state(db: Session) -> dict: return {"emergencyOff": False, "reason": "", **_kv(db, "global")}
 
