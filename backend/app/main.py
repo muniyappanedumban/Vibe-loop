@@ -52,7 +52,6 @@ def start_loops(stop):
     from .routes_recon import recon_loop          # nightly reconciliation, deferral, settlements, campaigns
     from .alert_sink import alert_loop            # ENT-09: alert rules → webhook
     from .routes_retention import retention_loop  # ENT-12: scheduled retention purge (policy.scheduled)
-    from .loop_release import expiry_loop         # PRD-181: Drops with an expiry date hide themselves
     jobs.start("render", render_loop, stop, leader=False)  # renders claim jobs with SKIP LOCKED: parallel across processes is fine
     from .storage import storage_loop             # MEDIA_BACKEND=s3: copy local media to the bucket, retry erasure deletes
     jobs.start("storage", storage_loop, stop, leader=False)  # per host: one sweeper per media volume (file lock); idle in local mode
@@ -60,7 +59,7 @@ def start_loops(stop):
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
                      ("retention", retention_loop)):
         jobs.start(name, fn, stop)
-    jobs.start("postexpiry", expiry_loop, stop)  # own line so parallel PRs adding loops never collide in the tuple above
+    from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
 @asynccontextmanager
 async def lifespan(_app):
