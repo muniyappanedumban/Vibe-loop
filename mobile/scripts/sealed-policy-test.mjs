@@ -9,3 +9,8 @@ assert.match(sealedBlock({ sealedOn: true, scheduled: false, supported: false, r
 assert.match(sealedBlock({ sealedOn: true, scheduled: false, supported: true, ready: false }), /not sent/);           // (b) not ready → not sent
 assert.equal(sealedBlock({ sealedOn: true, scheduled: false, supported: true, ready: true }), null);                 // seal and send
 console.log('ok sealed policy: 5 cases');
+// files / voice / polls / cards go through chat.send, which can't seal: refused while Sealed is on, allowed when off
+const { unsealedSendBlock, NOT_SEALED_YET } = m.exports;
+assert.equal(unsealedSendBlock(true), NOT_SEALED_YET); assert.match(NOT_SEALED_YET, /Only text is sealed/);
+assert.equal(unsealedSendBlock(false), null);
+console.log('ok sealed policy: non-text refused while Sealed is on');

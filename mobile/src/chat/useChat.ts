@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { call, online, useSession, ApiError } from '../lib/api';
 import { enqueue, isNetworkError, onSent, useOutbox } from '../lib/outbox';
 import { UploadFile } from '../lib/uploads';
-import { feature } from '../lib/config';
+import { feature, useConfig } from '../lib/config';
 import { onEvent, rtSend } from '../lib/realtime';
 import { encryptFor, decrypt, Enc } from './e2ee';
 import { lexText } from '../lib/lexicon';
@@ -103,6 +103,8 @@ export const chat = {
   async openSnap(convId: string, id: string) { const r = await wrap(call<any>('POST', `/messages/${id}/open`)); await chat.openConv(convId); return r as { message: Msg; mediaUrl: string }; },
   /** Send now if possible; otherwise queue in the outbox (shows as pending, sends automatically later). */
   async send(convId: string, body: { text: string; kind?: string; replyTo?: string; poll?: { q: string; options: string[] }; viewOnce?: boolean; sendAt?: number; durationSec?: number; enc?: any }, file?: UploadFile) {
+    // Sealed on: this path can't seal (only sendText → sealMessage can), so refuse rather than send unencrypted.
+    { const { unsealedSendBlock } = require('./sealed/policy'); const b = unsealedSendBlock((useConfig.getState().cfg.features as any)?.sealed === true); if (b) { set({ error: b }); throw new Error(b); } }
     const id = 'm_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
     const full = { ...body, id };
     if (!file) {

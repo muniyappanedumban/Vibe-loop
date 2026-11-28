@@ -8,3 +8,8 @@ export function sealedBlock(g: Gate): string | null {
   if (!g.ready) return "Sealed isn't ready on this device — message not sent";
   return null;
 }
+
+/** Everything that isn't a sealed text (files, photos, voice notes, polls, cards, timers…) goes through chat.send, which
+ *  would be unsealed. While Sealed is on, those are refused with this message instead of going out quietly. */
+export const NOT_SEALED_YET = "Only text is sealed for now — this wasn't sent";
+export function unsealedSendBlock(sealedOn: boolean): string | null { return sealedOn ? NOT_SEALED_YET : null; }
