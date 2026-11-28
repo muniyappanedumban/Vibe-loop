@@ -1,4 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Logo } from './brand';
+import { LookPicker } from './looks';
 import {
   api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, OBJECTIVES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
   type Advertiser, type Billing, type Campaign, type Creative, type Invoice, type Lead, type Report,
@@ -9,39 +11,70 @@ import { go } from './router';
 
 const SUPPORT = 'support@dendo.store';
 
-// ================= sign in (shared VibeLoop identity) =================
+// ================= sign in (shared VibeLoop identity: account · one-time code · Google) =================
+type SignInRes = { token?: string; mfaRequired?: boolean; mfaTicket?: string };
+declare global { interface Window { google?: any } }   // Google Identity Services, loaded only when the admin switched Google sign-in on
+
 export function SignIn() {
+  const [tab, setTab] = useState<'account' | 'otp' | 'google'>('account');
   const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
+  const [ident, setIdent] = useState(''); const [otp, setOtp] = useState(''); const [sent, setSent] = useState(false);
   const [ticket, setTicket] = useState<string | null>(null); const [code, setCode] = useState('');
+  const [g, setG] = useState<{ enabled: boolean; clientId: string | null } | null>(null); const [gNote, setGNote] = useState<string | null>(null);
   const a = useAction();
+  const done = (r: SignInRes) => { if (r.mfaRequired && r.mfaTicket) setTicket(r.mfaTicket); else if (r.token) setToken(r.token); };
+  useEffect(() => { api<{ enabled: boolean; clientId: string | null }>('/auth/google/config').then(setG).catch(() => setG({ enabled: false, clientId: null })); }, []);
+  useEffect(() => {   // render the official Google button only on the Google tab, only when switched on
+    if (tab !== 'google' || !g?.enabled || !g.clientId) return;
+    const mount = () => {
+      const el = document.getElementById('g-btn'); if (!el || !window.google?.accounts?.id) return;
+      window.google.accounts.id.initialize({ client_id: g.clientId, callback: (resp: { credential: string }) => a.run(async () => {
+        try { done(await api<SignInRes>('/auth/google', { method: 'POST', body: { idToken: resp.credential } })); }
+        catch (e) { if (e instanceof ApiError && e.status === 404) { setGNote('No VibeLoop account uses this Google email yet. Create one in Glow on the web first, then sign in here.'); return; } throw e; }
+      }) });
+      window.google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', width: 300 });
+    };
+    if (window.google?.accounts?.id) { mount(); return; }
+    const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = mount; document.head.appendChild(s);
+  }, [tab, g]);  // eslint-disable-line react-hooks/exhaustive-deps
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     a.run(async () => {
-      if (ticket) {
-        const r = await api<{ token: string }>('/auth/mfa/verify', { method: 'POST', body: { ticket, code: code.trim() } });
-        setToken(r.token); return;
-      }
-      const r = await api<{ token?: string; mfaRequired?: boolean; mfaTicket?: string }>('/auth/login', { method: 'POST', body: { email, password } });
-      if (r.mfaRequired && r.mfaTicket) setTicket(r.mfaTicket); else if (r.token) setToken(r.token);
+      if (ticket) { done(await api<SignInRes>('/auth/mfa/verify', { method: 'POST', body: { ticket, code: code.trim() } })); return; }
+      if (tab === 'account') { done(await api<SignInRes>('/auth/login', { method: 'POST', body: { email, password } })); return; }
+      if (tab === 'otp' && !sent) { await api('/auth/otp/request', { method: 'POST', body: { identifier: ident.trim() } }); setSent(true); return; }
+      if (tab === 'otp') done(await api<SignInRes>('/auth/otp/verify', { method: 'POST', body: { identifier: ident.trim(), code: otp.trim() } }));
     });
   };
+  const tabs: [typeof tab, string][] = [['account', 'VibeLoop account'], ['otp', 'One-time code'], ...(g?.enabled ? [['google', 'Google'] as [typeof tab, string]] : [])];
   return (
     <main className="auth" id="main">
-      <form className="card auth__card" onSubmit={submit} aria-labelledby="auth-h">
-        <p className="brand">Glow <b>Adworks</b></p>
+      <div className="auth__glow" aria-hidden /><LookPicker />
+      <form className="card auth__card rise" onSubmit={submit} aria-labelledby="auth-h">
+        <p className="brand brand--lg"><Logo size={36} /> <span>Glow <b>Adworks</b></span></p>
         <h1 id="auth-h">{ticket ? 'Enter your 2-step code' : 'Sign in to advertise on Glow'}</h1>
-        <p className="muted">Use your VibeLoop account. There is no separate advertiser password.</p>
+        <p className="muted">One VibeLoop account for everything. There is no separate advertiser password.</p>
+        {!ticket && <div className="tabs" role="tablist" aria-label="How to sign in">{tabs.map(([k, label]) =>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' tab--on' : '')} onClick={() => { setTab(k); a.setErr(null); setGNote(null); }}>{label}</button>)}</div>}
         {ticket ? (
           <Field label="6-digit code or backup code"><input value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" required autoFocus /></Field>
-        ) : (<>
+        ) : tab === 'account' ? (<>
           <Field label="Email or @handle"><input value={email} onChange={e => setEmail(e.target.value)} autoComplete="username" required autoFocus /></Field>
           <Field label="Password"><input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required /></Field>
-        </>)}
+        </>) : tab === 'otp' ? (<>
+          <Field label="Mobile number (+91) or email" hint="We send a 6-digit code. Indian mobile numbers only."><input value={ident} onChange={e => { setIdent(e.target.value); setSent(false); }} autoComplete="username" inputMode="email" required autoFocus /></Field>
+          {sent && <Field label="6-digit code" hint="Didn't get it? Wait a moment, then send again."><input value={otp} onChange={e => setOtp(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus /></Field>}
+        </>) : (
+          <div className="gbox">{g?.clientId ? <div id="g-btn" /> : <p className="muted">Google sign-in isn't available right now.</p>}
+            {gNote && <p className="notice small">{gNote} <a href={`${WEB_APP_URL}?space=glow`}>Open Glow on the web</a></p>}</div>
+        )}
         <FormError err={a.err} />
-        <button className="btn btn--primary btn--block" disabled={a.busy}>{a.busy ? 'Signing in…' : ticket ? 'Verify' : 'Sign in'}</button>
+        {tab !== 'google' || ticket ? <button className="btn btn--primary btn--block" disabled={a.busy}>{a.busy ? 'Please wait…' : ticket ? 'Verify' : tab === 'otp' && !sent ? 'Send code' : 'Sign in'}</button> : null}
         {ticket && <button type="button" className="btn btn--link" onClick={() => { setTicket(null); setCode(''); }}>Start again</button>}
+        {tab === 'otp' && sent && !ticket && <button type="button" className="btn btn--link" onClick={() => { setSent(false); setOtp(''); }}>Send a new code</button>}
         <p className="muted small">New to VibeLoop, or forgot your password? <a href={`${WEB_APP_URL}?space=glow`}>Open Glow on the web</a> to create an account or reset it, then come back here.
-          Hush stays ad-free — advertising runs on Glow only.</p>
+          Ads never appear inside private chats or calls; Hush placements run only where VibeLoop admins switch them on.</p>
       </form>
     </main>
   );

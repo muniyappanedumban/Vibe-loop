@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Brand } from './brand';
+import { LookPicker } from './looks';
 import { api, getToken, setToken, type Advertiser } from './api';
 import { useRoute } from './router';
 import { Audiences, CreateHub, LeadForms } from './reach';
@@ -64,7 +66,7 @@ function Workspace() {
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
         <button className="btn btn--icon menu-btn" aria-expanded={menu} aria-controls="nav" onClick={() => setMenu(!menu)} aria-label="Menu">☰</button>
-        <span className="brand">Glow <b>Adworks</b></span>
+        <Brand /><LookPicker />
         <span className="grow" />
         {acc.data && <span className="muted small biz">{acc.data.businessName}</span>}
         {me.data && <AccountSwitcher current={me.data.handle} />}
