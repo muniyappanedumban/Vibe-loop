@@ -350,11 +350,13 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
     : parseSticker(msg.text) ? <BubbleMoji id={parseSticker(msg.text)!.id} size={84} />
     : parseToken(msg.text) ? <TokenCard tk={parseToken(msg.text)!} me={me} onOpenId={onId} />
     : <RichText text={msg.text} me={me} onMention={onId} scale={fs} />;
+  const ownControls = !!msg.poll || msg.kind === 'snap' || !!parseToken(msg.text);
   const reacts = msg.reactions.reduce<Record<number, number>>((a, r) => ((a[r.moji] = (a[r.moji] || 0) + 1), a), {});
   return (
     <View style={{ alignItems: me ? 'flex-end' : 'flex-start', marginBottom: Object.keys(reacts).length ? 18 : 8 }}>
       {name ? <Text style={[ct.small, { marginLeft: 8, marginBottom: 2 }]}>{name}</Text> : null}
-      <Pressable accessibilityRole="button" onLongPress={onLong} onPress={onLong} delayLongPress={300} accessibilityHint="Opens message actions" style={{ maxWidth: '82%' }}>
+      {/* a poll, Zap or token card has its own buttons: the bubble isn't a button then (no nested controls); long-press still opens actions */}
+      <Pressable accessible={!ownControls} accessibilityRole={ownControls ? undefined : 'button'} onLongPress={onLong} onPress={ownControls ? undefined : onLong} delayLongPress={300} accessibilityHint={ownControls ? undefined : 'Opens message actions'} style={{ maxWidth: '82%' }}>
         {me ? <LinearGradient colors={theme} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.bub, { borderBottomRightRadius: 6 }]}>{msg.replyTo ? <View style={[s.quote, { borderLeftColor: '#fff', backgroundColor: 'rgba(255,255,255,.15)' }]}><Text style={{ color: '#fff', fontSize: 12 }} numberOfLines={2}>{msg.replyTo.text}</Text></View> : null}{body}</LinearGradient>
           : <View style={[s.bub, s.them]}>{msg.replyTo ? <View style={s.quote}><Text style={{ fontSize: 12, color: CC.inkSoft }} numberOfLines={2}>{msg.replyTo.text}</Text></View> : null}{body}</View>}
         {Object.keys(reacts).length ? <View style={[s.reacts, me ? { right: 8 } : { left: 8 }]}>{Object.entries(reacts).map(([k, n]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center' }}><BubbleMoji id={Number(k)} size={20} />{n > 1 ? <Text style={{ fontSize: 10, fontWeight: '700' }}>{n}</Text> : null}</View>)}</View> : null}
