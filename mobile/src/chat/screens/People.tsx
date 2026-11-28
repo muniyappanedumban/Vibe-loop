@@ -11,7 +11,7 @@ import { useChat, chat, Status, Town } from '../useChat';
 import { useSession, online, call } from '../../lib/api';
 import { useT, useFeature, useLimit } from '../../lib/config';
 import { useOutbox } from '../../lib/outbox';
-import { profileLink } from '../../lib/links';
+import { profileLink, siteBase } from '../../lib/links';
 import { OfflineNote } from '../OfflineNote';
 import { PickedMedia, MoodThumb, MoodVideo, absUrl } from '../media';
 import { MediaTray } from '../../components/MediaTray';
@@ -84,8 +84,11 @@ export function MyCode({ navigation }: any) {
 /** Scan someone's ID Card QR (their public profile link …/@handle) → Start a Hush with that exact @ID prefilled.
  *  Camera only while this panel is open; nothing is uploaded. Codes that aren't VibeLoop profile links are ignored. */
 export function handleFromCode(data: string): string | null {
-  const m = /\/@([A-Za-z0-9._]{2,30})(?:[/?#]|$)/.exec(String(data).trim());
-  return m ? '@' + decodeURIComponent(m[1]) : null;
+  // Only our own profile links (the configured public site, same as profileLink) — not any domain's /@name.
+  const raw = String(data).trim(); const base = siteBase().replace(/\/+$/, '');
+  if (!raw.toLowerCase().startsWith(base.toLowerCase() + '/@')) return null;
+  const m = /^([a-z0-9._]{3,20})(?:[/?#]|$)/i.exec(raw.slice(base.length + 2));  // server HANDLE_RE: [a-z0-9._]{3,20}
+  return m ? '@' + m[1].toLowerCase() : null;
 }
 function ScanMe({ onHandle }: { onHandle: (h: string) => void }) {
   const Cam = Platform.OS === 'web' ? null : require('expo-camera');

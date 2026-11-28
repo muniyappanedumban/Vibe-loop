@@ -87,8 +87,24 @@ def device_of(req: Request) -> tuple[str, str]:
     if not did: did = "ua-" + hashlib.sha256(name.encode()).hexdigest()[:24]
     return did, name
 
+def device_account_gate(db: Session, u: M.User, req: Request):
+    """Server side of the multi-account switch (features.multiAccount, limits.maxAccounts capped at 5 per device).
+    Counts OTHER users with live sessions on the same app-sent x-device-id. Only when the app sends a device id
+    (a UA-hash fallback is shared by unrelated browsers). The device id is client-supplied, so this is a limit for
+    honest clients, not a security boundary."""
+    did = (req.headers.get("x-device-id") or "").strip()[:64]
+    if not did: return
+    from . import config_resolver as R
+    cfg = R.resolve(db, u); feats = cfg.get("features") or {}; lim = cfg.get("limits") or {}
+    cap = 1 if feats.get("multiAccount") is False else max(1, min(5, int(lim.get("maxAccounts") or 5)))
+    others = db.scalar(select(func.count(func.distinct(M.AuthSession.user_id))).where(
+        M.AuthSession.device_id == did, M.AuthSession.revoked_at.is_(None), M.AuthSession.user_id != u.id)) or 0
+    if others >= cap:
+        raise HTTPException(409, "Multiple accounts are switched off on this app" if cap == 1 else f"This device already has {cap} accounts signed in. Sign one out first.")
+
 def start_session(db: Session, u: M.User, req: Request, how: str) -> str:
     """Create the session row, log the sign-in, alert on a new device. Returns the access token. Caller commits."""
+    device_account_gate(db, u, req)
     did, name = device_of(req); ip = client_ip(req)
     seen = db.scalar(select(func.count()).select_from(M.AuthSession).where(M.AuthSession.user_id == u.id, M.AuthSession.device_id == did))
     first_ever = not db.scalar(select(func.count()).select_from(M.AuthSession).where(M.AuthSession.user_id == u.id))
