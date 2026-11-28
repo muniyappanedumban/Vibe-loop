@@ -18,5 +18,8 @@ def test_delivery_report_counts_skips(client, admin, monkeypatch):
     client.post(f"/admin/campaigns/{c['id']}/approve", headers=other)
     r = client.get(f"/admin/campaigns/{c['id']}/delivery", headers=admin).json()
     assert r["inApp"]["created"] == r["targeted"] and r["push"]["peopleWithDevice"] == 1
-    assert r["push"]["skipReasons"].get("no_device", 0) >= 1 and r["push"]["accepted"] == 0
+    # Only marketing-consented people are targeted (#306); here that's u4, whose FCM token can't be sent to yet.
+    reasons = r["push"]["skipReasons"]
+    assert reasons.get("FCM sending not configured — use Expo tokens", 0) >= 1 and r["push"]["accepted"] == 0
+    assert sum(reasons.values()) >= 1 and (r["targeted"] == 1 or reasons.get("no_device", 0) >= 1)
     assert "FCM" in " ".join(r["push"]["skipReasons"])     # the one device is FCM: skipped, not 'delivered'

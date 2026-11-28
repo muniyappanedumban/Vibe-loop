@@ -1,3 +1,4 @@
+import { useBlueprint, BlueprintScreen } from './Blueprint';
 // Wraps every stack screen: if the server config turns a screen off for this user's region/slab, show an honest notice.
 import React from 'react';
 import { View, Text } from 'react-native';
@@ -8,6 +9,8 @@ import { C, T } from '../theme/tokens';
 export function gate(key: string, Comp: React.ComponentType<any>) {
   const Gated = (props: any) => {
     const on = useConfig(s => s.cfg.screens[key] !== false); const where = useConfig(s => s.cfg.resolvedFor);
+    const bp = useBlueprint(key);  // EM-03 Blueprint: a published server layout replaces the built-in UI
+    if (on && bp) return <BlueprintScreen layout={bp} navigation={props.navigation} />;
     if (on) return <Comp {...props} />;
     return (
       <Screen>

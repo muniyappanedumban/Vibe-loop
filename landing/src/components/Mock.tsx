@@ -35,7 +35,7 @@ function Body({ kind }: { kind: MockKind }) {
     case 'loops':
       return (
         <>
-          <div className="mk-head"><Icon name="loops" size={18} /><b>Loop Lab</b></div>
+          <div className="mk-head"><Icon name="loops" size={18} /><b>Looplab</b></div>
           <div className="mk-chips"><span className="mk-chip is-on">Testing</span><span className="mk-chip">Released</span><span className="mk-chip">Archived</span></div>
           {[0.78, 0.62, 0.9].map((v, i) => (
             <div key={i} className="mk-card"><span className="mk-thumb" style={{ background: ['#5b4cf5', '#2bd9a8', '#0f5f6e'][i] }} /><div className="mk-col"><Bar w={70} tone="strong" /><Bar w={50} /></div><span className="mk-ring" style={{ ['--v' as string]: v }} /></div>
@@ -45,11 +45,11 @@ function Body({ kind }: { kind: MockKind }) {
     case 'personas':
       return (
         <>
-          <div className="mk-head"><Icon name="persona" size={18} /><b>Personas</b></div>
+          <div className="mk-head"><Icon name="persona" size={18} /><b>Facets</b></div>
           {[['globe', 'Public face', true], ['wellbeing', 'Inner circle', true], ['store', 'Work face', false]].map(([ic, t, on]) => (
             <div key={String(t)} className="mk-card"><span className="mk-ic"><Icon name={String(ic)} size={16} /></span><div className="mk-col"><b className="mk-t">{String(t)}</b><Bar w={70} /></div><Toggle on={Boolean(on)} /></div>
           ))}
-          <div className="mk-btn">Save Personas</div>
+          <div className="mk-btn">Save Facets</div>
         </>
       );
     case 'privacy':
@@ -81,7 +81,7 @@ function Body({ kind }: { kind: MockKind }) {
     case 'dial':
       return (
         <>
-          <div className="mk-head"><Icon name="dial" size={18} /><b>Feed Dial</b></div>
+          <div className="mk-head"><Icon name="dial" size={18} /><b>Streamdial</b></div>
           {['Friends', 'Creators', 'Nearby', 'Fresh'].map((t, i) => (
             <div key={t} className="mk-card mk-card--stack"><b className="mk-t">{t}</b><span className="mk-slider"><span style={{ width: `${[80, 55, 35, 65][i]}%` }} /></span></div>
           ))}
