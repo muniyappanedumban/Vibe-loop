@@ -6,16 +6,16 @@ import { KIT } from '../App';
 import { useApi } from '../api';
 
 type Row = { system: 'adworks' | 'promotion' | 'notify'; id: string; name: string; brand: string; status: string; impressions?: number; uniqueReach?: number;
-  clicks?: number; ctr?: number | null; revenue: number | null; dismissals?: number; skips?: number; targeted?: number; label?: string; channel?: string };
+  clicks?: number; ctr?: number | null; revenue: number | null; dismissals?: number; skips?: number; watchSec?: number; targeted?: number; label?: string; channel?: string };
 type Overview = { days: number; definitions: Record<string, string>; totals: { adRevenue: number; adImpressions: number; adClicks: number; adCtr: number | null;
   promoImpressions: number; promoClicks: number; running: number; awaitingReview: number }; adworks: Row[]; promotions: Row[]; notifications: Row[] };
 const inr = (p?: number | null) => p == null ? '—' : `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const n = (x?: number | null) => x == null ? '—' : x.toLocaleString('en-IN');
 const pct = (x?: number | null) => x == null ? '—' : `${(x * 100).toFixed(2)}%`;
 const toCsv = (rows: Row[]) => {
-  const cols = ['system', 'id', 'name', 'brand', 'status', 'impressions', 'uniqueReach', 'clicks', 'ctr', 'revenue_paise', 'dismissals', 'skips', 'targeted'];
+  const cols = ['system', 'id', 'name', 'brand', 'status', 'impressions', 'uniqueReach', 'clicks', 'ctr', 'revenue_paise', 'dismissals', 'skips', 'watch_sec', 'targeted'];
   const esc = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\n]|^[=+\-@]/.test(s) ? `"${s.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : s; };
-  return [cols.join(','), ...rows.map(r => [r.system, r.id, r.name, r.brand, r.status, r.impressions, r.uniqueReach, r.clicks, r.ctr, r.revenue, r.dismissals, r.skips, r.targeted].map(esc).join(','))].join('\n');
+  return [cols.join(','), ...rows.map(r => [r.system, r.id, r.name, r.brand, r.status, r.impressions, r.uniqueReach, r.clicks, r.ctr, r.revenue, r.dismissals, r.skips, r.watchSec, r.targeted].map(esc).join(','))].join('\n');
 };
 
 export function ReachOverview() {
@@ -43,13 +43,13 @@ export function ReachOverview() {
         <input aria-label="Search campaigns" placeholder="Search name or brand" value={q} onChange={e => setQ(e.target.value)} />
         <button className="btn sm ghost" onClick={download}>Export CSV</button></div>}>
         {rows.length ? <div className="table-wrap"><table>
-          <thead><tr><th scope="col">Campaign</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Impr.</th><th scope="col">Unique reach</th><th scope="col">Clicks</th><th scope="col">CTR</th><th scope="col">Dismiss / skip</th><th scope="col">Revenue</th></tr></thead>
+          <thead><tr><th scope="col">Campaign</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Impr.</th><th scope="col">Unique reach</th><th scope="col">Clicks</th><th scope="col">CTR</th><th scope="col">Dismiss / skip</th><th scope="col">Watch time</th><th scope="col">Revenue</th></tr></thead>
           <tbody>{rows.map(r => <tr key={r.system + r.id}>
             <td><b>{r.name}</b><div className="muted small">{r.brand}{r.label ? ` · ${r.label}` : ''}</div></td>
             <td>{r.system === 'adworks' ? 'Paid ad' : r.system === 'promotion' ? `Promotion${r.channel === 'inapp' ? ' (in-app)' : ''}` : 'Notification'}</td>
             <td><Pill tone={["active", "approved", "live", "sent", "sending"].includes(r.status) ? "green" : ["pending", "in_review", "paused", "on_hold", "scheduled"].includes(r.status) ? "amber" : "gray"}>{r.status}</Pill></td>
             <td>{r.system === 'notify' ? `${n(r.targeted)} targeted` : n(r.impressions)}</td><td>{n(r.uniqueReach)}</td><td>{n(r.clicks)}</td><td>{pct(r.ctr)}</td>
-            <td>{r.system === 'promotion' ? `${n(r.dismissals)} / ${n(r.skips)}` : '—'}</td><td>{inr(r.revenue)}</td></tr>)}</tbody>
+            <td>{r.system === 'promotion' ? `${n(r.dismissals)} / ${n(r.skips)}` : '—'}</td><td>{r.watchSec ? `${Math.floor(r.watchSec / 60)}m ${r.watchSec % 60}s` : '—'}</td><td>{inr(r.revenue)}</td></tr>)}</tbody>
         </table></div> : <p className="muted small">No campaigns match.</p>}
       </Card>
       <Card title="How these numbers are counted">

@@ -28,6 +28,7 @@ DEFINITIONS = {
     "clicks": "Adworks: once per viewer per campaign per day. Promotions: click events from a device the item was served to.",
     "ctr": "clicks ÷ impressions in the same window (null when there were no impressions).",
     "revenue": "Adworks spend recognised from valid delivery in paise, GST-inclusive, before refunds; promotions and notifications earn nothing (null).",
+    "watchSec": "Video promotions: seconds watched, counted in 5-second steps while the video is on screen (lower bound; capped per person per day).",
     "window": "Event times in the chosen window; campaign status is the current status.",
 }
 
@@ -61,7 +62,7 @@ def overview(days: int = Query(default=30, ge=1, le=366), a: M.User = Depends(pe
         shown = render or serve
         promos.append({"system": "promotion", "id": p.id, "name": p.title, "brand": brands.get(p.brand_id, ""), "status": p.status, "channel": p.channel,
                        "label": p.klass, "impressions": shown, "uniqueReach": reach or pe.get((p.id, "serve"), (0, 0))[1], "clicks": clk, "ctr": _ctr(clk, shown),
-                       "dismissals": pe.get((p.id, "dismiss"), (0, 0))[0], "skips": pe.get((p.id, "skip"), (0, 0))[0], "revenue": None})
+                       "dismissals": pe.get((p.id, "dismiss"), (0, 0))[0], "watchSec": pe.get((p.id, "w5"), (0, 0))[0] * 5, "skips": pe.get((p.id, "skip"), (0, 0))[0], "revenue": None})
     # ---- notification campaigns ----
     notes = [{"system": "notify", "id": n.id, "name": n.title, "brand": "VibeLoop", "status": n.status, "targeted": n.targeted, "push": n.push,
               "sentAt": n.sent_at, "revenue": None} for n in db.scalars(select(Notify).order_by(Notify.at.desc()).limit(200))]
