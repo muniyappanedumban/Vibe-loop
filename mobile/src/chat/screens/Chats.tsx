@@ -121,7 +121,7 @@ function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void;
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
           <Text style={ct.h3} numberOfLines={1}>{c.title}</Text>
-          {c.pinned ? <ChatIcon name="pin" size={13} color={CC.teal} /> : null}{c.locked ? <ChatIcon name="lock" size={13} color={CC.ink} /> : null}{c.muted ? <ChatIcon name="mute" size={13} color={CC.inkSoft} /> : null}{c.fadeSec ? <ChatIcon name="fade" size={13} color={CC.aqua} /> : null}
+          {c.pinned ? <Mo motionKey="hush.pin_chat" as="spin"><ChatIcon name="pin" size={13} color={CC.teal} /></Mo> : null}{c.locked ? <ChatIcon name="lock" size={13} color={CC.ink} /> : null}{c.muted ? <Mo motionKey="hush.mute" as="swing"><ChatIcon name="mute" size={13} color={CC.inkSoft} /></Mo> : null}{c.fadeSec ? <ChatIcon name="fade" size={13} color={CC.aqua} /> : null}
         </View>
         <Text style={ct.small} numberOfLines={1}>{c.locked ? 'Locked chat' : c.request ? 'Message request · tap to review' : c.last ? `${c.last.from === 'me' ? 'You: ' : ''}${parseToken(c.last.text || '') ? 'Sent a card' : /^\[\[(v|b):/.test(c.last.text || '') ? 'Sent a sticker' : c.last.text || 'Shared a post'}` : 'Say hi'}</Text>
       </View>
@@ -307,7 +307,7 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}><ChatIcon name="poll" size={16} color={me ? '#fff' : CC.teal} /><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.poll.q}</Text></View>
         {msg.poll.options.map((o, i) => { const tot = msg.poll!.options.reduce((a, x) => a + x.votes, 0) || 1; return (
           <Pressable key={i} onPress={() => onVote(i)} style={s.pollOpt} accessibilityLabel={`Vote ${o.text}`}>
-            <View style={[s.pollFill, { width: `${(o.votes / tot) * 100}%` }]} />
+            <Mo motionKey="hush.poll_in_chat" as="slide" key={o.votes} style={[s.pollFill, { width: `${(o.votes / tot) * 100}%` }]}><View /></Mo>
             <Text style={{ fontWeight: '700', flex: 1, color: CC.ink }}>{msg.poll!.myVote === i ? '✓ ' : ''}{o.text}</Text><Text style={{ fontWeight: '700', color: CC.ink }}>{o.votes}</Text>
           </Pressable>); })}
       </View>)
@@ -325,11 +325,11 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
         <Text style={{ color: me ? CC.sun : CC.teal, fontWeight: '700', marginTop: 4, fontSize: 12 }}>Open LifeReel →</Text>
       </Pressable>)
     : msg.kind === 'contact' && msg.ref ? (
-      <Pressable onPress={() => chat.newConv([msg.ref!.id]).catch(() => {})} accessibilityRole="button" accessibilityLabel={`Contact ${msg.ref!.name}. Tap to message`} style={{ width: 220, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <Mo motionKey="hush.contact_card" as="slide"><Pressable onPress={() => chat.newConv([msg.ref!.id]).catch(() => {})} accessibilityRole="button" accessibilityLabel={`Contact ${msg.ref!.name}. Tap to message`} style={{ width: 220, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <CAvatar name={msg.ref.name ?? ''} size={40} />
         <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }} numberOfLines={1}>{msg.ref.name}</Text>
           <Text style={{ color: me ? 'rgba(255,255,255,.85)' : CC.inkSoft, fontSize: 12 }} numberOfLines={1}>@{String(msg.ref.handle).replace(/^@/, '')} · Message</Text></View>
-      </Pressable>)
+      </Pressable></Mo>)
     : (msg.kind === 'post' || msg.kind === 'draft') && msg.ref ? (
       <Pressable onPress={onRef} style={{ width: 220 }}>
         <LinearGradient colors={[hue(msg.ref.hue, 75, 60), hue(msg.ref.hue + 40, 75, 40)]} style={{ height: 110, borderRadius: 14, padding: 10, justifyContent: 'flex-end' }}>
