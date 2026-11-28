@@ -93,7 +93,9 @@ export function Business({ navigation }: any) {
 
 // ---------------- campaign wizard ----------------
 const OBJECTIVES: [string, string, string][] = [['reach', 'Reach', 'Show it to as many people as possible'], ['engagement', 'Engagement', 'Reactions, comments and shares'], ['profile_visits', 'Profile visits', 'Send people to your profile'], ['clicks', 'Website clicks', 'Send people to your link']];
-const PLACES: [string, string][] = [['feed', 'Glow stream'], ['explore', 'Roam'], ['flicks', 'Between Flicks'], ['blinks', 'Between Blinks']];
+const PLACES: [string, string][] = [['feed', 'Glow stream'], ['explore', 'Roam'], ['flicks', 'Between Flicks'], ['blinks', 'Between Blinks'],
+  // Hush placements (owner decision 28 Nov: allowed, each switched on and priced by VibeLoop admins; never inside chats or calls)
+  ['hush_inbox', 'Hush chat list'], ['hush_moods', 'Hush Moods'], ['hush_channels', 'Hush Channels discovery'], ['hush_directory', 'Hush business directory']];
 const INTERESTS = ['Food', 'Travel', 'Comedy', 'Music', 'Art', 'Finance', 'Tech', 'Sports', 'Fitness', 'Fashion', 'Gaming', 'Movies', 'Books', 'Education', 'Nature', 'Life'];
 export function BusinessCampaignNew({ navigation, route }: any) {
   const { toast, show } = useToast(); const [step, setStep] = useState(0); const [busy, setBusy] = useState(false);
@@ -103,8 +105,13 @@ export function BusinessCampaignNew({ navigation, route }: any) {
   // A01: several brands under one business (#490); 404 on older servers → no brand step
   const brands = useLoad<any[]>('/business/brands'); const myBrands = (Array.isArray(brands.d) ? brands.d : []).filter((b: any) => b.status === 'active'); const [brandId, setBrandId] = useState<string | null>(null);
   const acct = useLoad<any>('/business/account'); const mine = useLoad<any>('/users/me/posts');
-  const allowed: string[] = acct.d?.policy?.placements ?? ['feed', 'explore']; const minBudget = (acct.d?.policy?.minBudget ?? 50000) / 100;
+  const book = useLoad<any>('/pricing');
+  // Hush placements: open only when the admin switch is on AND its price SKU is live in /pricing (ads.hush_<n>_placement_rate)
+  const hushSku = (k: string) => (book.d?.items ?? []).find((i: any) => i.code === `ads.${k}_placement_rate` && i.price > 0);
+  const allowed: string[] = (acct.d?.policy?.placements ?? ['feed', 'explore']).filter((k: string) => !k.startsWith('hush_') || !!hushSku(k)); const minBudget = (acct.d?.policy?.minBudget ?? 50000) / 100;
   const [interests, setInterests] = useState<string[]>([]); const [adultsOnly, setAdultsOnly] = useState(false);
+  // admin price per placement when the server sends one (policy.placementPrices: { place: { cpm|perDay paise } })
+  const priceOf = (k: string): string | undefined => { const h = k.startsWith('hush_') ? hushSku(k) : null; if (h) return `${h.slab ? 'from ' : ''}₹${(h.price / 100).toLocaleString('en-IN')} placement rate`; const p = acct.d?.policy?.placementPrices?.[k]; if (!p) return undefined; const v = p.cpm ?? p.perDay; return v ? `₹${(v / 100).toLocaleString('en-IN')} ${p.cpm ? 'per 1,000 views' : 'per day'}` : undefined; };
   const [places, setPlaces] = useState<string[]>(['feed']); const [budget, setBudget] = useState('500'); const [daily, setDaily] = useState(''); const [days, setDays] = useState(7);
   const [title, setTitle] = useState(''); const [body, setBody] = useState(''); const [cta, setCta] = useState('Learn more'); const [url, setUrl] = useState(''); const tray = useMediaTray(1);
   const STEPS = ['Objective', 'Audience', 'Placements', 'Budget', 'Creative', 'Review'];
@@ -151,9 +158,9 @@ export function BusinessCampaignNew({ navigation, route }: any) {
         <Card style={{ marginTop: S.md }}><Row icon="shield" title="Adults only (18+)" sub="Required for restricted categories" right={<Toggle value={adultsOnly} onChange={setAdultsOnly} label="Adults only" />} /></Card>
       </>) : step === 2 ? (<>
         {PLACES.map(([k, t]) => allowed.includes(k)
-          ? <Card key={k} style={{ marginBottom: 8, borderColor: places.includes(k) ? C.violet : C.line }} onPress={() => toggle(places, setPlaces, k)}><Row icon={places.includes(k) ? 'check' : 'image'} title={t} /></Card>
-          : <Card key={k} style={{ marginBottom: 8, opacity: 0.5 }}><Row icon="lock" title={t} sub="Not open to advertisers yet" /></Card>)}
-        <Text style={T.small}>Hush (chats, calls, Moods, Hoods) never shows ads.</Text>
+          ? <Card key={k} style={{ marginBottom: 8, borderColor: places.includes(k) ? C.violet : C.line }} onPress={() => toggle(places, setPlaces, k)}><Row icon={places.includes(k) ? 'check' : 'image'} title={t} sub={priceOf(k)} /></Card>
+          : <Card key={k} style={{ marginBottom: 8, opacity: 0.5 }}><Row icon="lock" title={t} sub={k.startsWith('hush_') ? 'Turned off by VibeLoop' : 'Not open to advertisers yet'} /></Card>)}
+        <Text style={T.small}>Ads never appear inside Hush chats, calls, locked chats, payments, security or support screens.</Text>
       </>) : step === 3 ? (<>
         <Field label={`Total budget (₹, minimum ₹${minBudget.toLocaleString('en-IN')})`} value={budget} onChangeText={v => setBudget(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
         <Field label="Daily cap (₹, optional)" value={daily} onChangeText={v => setDaily(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />

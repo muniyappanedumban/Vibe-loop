@@ -50,6 +50,7 @@ export function ContentHub({ navigation, route }: any) {
       <Header title="Help & Support" sub="Help Hub, rules, privacy, guides, support & updates" />
       <HelpCentreTop module={module} navigation={navigation} />
       {err ? <NotReady always feature="Content Hub" why={err} /> : null}
+      <Card style={{ marginBottom: 12 }} onPress={() => navigation.navigate('ServiceStatus')}><Row icon="bolt" title="Service status" sub="Is something down right now? Check here first" /></Card>
       <Card style={{ marginBottom: 12, borderColor: C.danger }} onPress={() => navigation.navigate('PageView', { slug: 'sos-lane' })}>
         <Row icon="shield" tint={C.danger} title="SOS Lane" sub="In danger? Call 112 · Cyber crime 1930 · Women helpline 181" />
       </Card>
@@ -201,6 +202,7 @@ export function CreatorProfile({ navigation, route }: any) {
         {srv?.locked ? <Text style={T.small}>This profile is private — follow to see their Drops.</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{posts.map((p, gi) => <Rise motionKey="glow.grid_load" index={gi} key={p.id} style={{ width: '32%' }}>{p.pinned ? <Drop motionKey="glow.pinned_post" style={{ position: 'absolute', top: 4, left: 4, zIndex: 2 }}><Text accessibilityLabel="Pinned">📌</Text></Drop> : null}<Pressable style={{ width: '100%' }} onPress={() => navigation.navigate('Comments', { id: p.id })}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable></Rise>)}</View>
       </Section>
+      <ShopShelf creatorId={id} navigation={navigation} />
       {f.vouches !== false ? <Section title={`Vouches · ${v.count}`}>
         {v.items.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '700' }}>{'★'.repeat(x.rating)}{'☆'.repeat(5 - x.rating)} · {x.by?.handle ?? ''}</Text><Text style={{ marginTop: 4 }}>{x.text}</Text><Text style={[T.small, { marginTop: 4 }]}>{x.context === 'collab' ? 'Collab' : 'Creator'} · {ago(x.at)}</Text></Card>)}
         {online() ? <Card><Text style={T.tiny}>VOUCH FOR {c.name.split(' ')[0].toUpperCase()}</Text>
@@ -343,4 +345,24 @@ function ArticleBody({ body, media }: { body: string; media?: { url: string; alt
     {at(0).map((m, i) => show(m, `m0-${i}`))}
     {paras.map((p, i) => <View key={i}><Text style={{ lineHeight: 22, color: C.ink, marginTop: i ? 10 : 0 }}>{p}</Text>{at(i + 1).map((m, j) => show(m, `m${i + 1}-${j}`))}</View>)}
   </View>);
+}
+
+/** Shop Shelf (SOC-124): the creator's active products on their profile (GET /store?creator=, vibeloop3's store). Hidden
+ *  when there are none or the store is switched off. Tapping opens the product (purchase happens there, server-verified). */
+function ShopShelf({ creatorId, navigation }: { creatorId: string; navigation: any }) {
+  const [items, setItems] = useState<any[]>([]);
+  useEffect(() => { if (online() && creatorId) call<any[]>('GET', `/store?creator=${encodeURIComponent(creatorId)}&limit=12`).then(r => setItems((r ?? []).filter(p => p.active !== false))).catch(() => setItems([])); }, [creatorId]);
+  if (!items.length) return null;
+  return (
+    <Section title={`Shop · ${items.length}`}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+        {items.map(p => <Pressable key={p.id} onPress={() => navigation.navigate('ProductView', { id: p.id, product: p })} accessibilityRole="button" accessibilityLabel={`${p.title}, ${p.price}`}
+          style={{ width: 150 }}><Card style={{ padding: 10 }}>
+            <Text style={T.h3} numberOfLines={2}>{p.title}</Text>
+            <Text style={[T.small, { marginTop: 4 }]}>{p.price}{p.stock === 0 ? ' · sold out' : ''}</Text>
+            {p.owned ? <Tag label="YOURS" /> : null}{p.demo ? <Tag label="DEMO" /> : null}
+          </Card></Pressable>)}
+      </ScrollView>
+    </Section>
+  );
 }
