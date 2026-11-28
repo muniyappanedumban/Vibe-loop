@@ -148,3 +148,18 @@ def test_monthly_tax_invoice_numbering_journal_and_credit_note(client, admin, ri
     b = J.balances(db, include_test=True)
     assert b.get("tax_payable", 0) == 0 and J.trial_balance(db, include_test=True)["balanced"]
     db.close()
+
+
+def test_budget_range_is_admin_controlled(client, admin, riya):
+    """Owner decision 28 Nov (P-07): advertisers pick their own budget inside the admin's min–max; outside → 400."""
+    setup(client, admin); advertiser(client, admin, riya)
+    assert client.put("/admin/ads/policy", json={"minBudget": 50000, "maxBudget": 100000}, headers=admin).status_code == 200   # e.g. ₹500–₹1,000
+    assert client.put("/admin/ads/policy", json={"maxBudget": 10000}, headers=admin).status_code == 400      # below the minimum
+    assert client.put("/admin/ads/policy", json={"maxBudget": "lots"}, headers=admin).status_code == 400
+    pid = client.post("/posts", json={"kind": "thought", "text": "range"}, headers=riya).json()["id"]
+    now = M.now_ms()
+    mk = lambda amt: client.post("/business/campaigns", json={"name": "Range", "postId": pid, "budget": amt, "startAt": now - 1000, "endAt": now + DAY}, headers=riya)
+    assert mk(40000).status_code == 400 and mk(100001).status_code == 400
+    assert mk(50000).status_code == 200 and mk(75000).status_code == 200 and mk(100000).status_code == 200
+    client.put("/admin/ads/policy", json={"maxBudget": None}, headers=admin)
+    assert mk(500000).status_code == 200                                                                  # no upper limit set

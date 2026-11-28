@@ -37,7 +37,9 @@ HOUR = 3_600_000
 CATEGORIES = ("retail", "food", "education", "entertainment", "tech", "services", "travel", "beauty", "fitness", "local", "other")
 RESTRICTED = ("alcohol", "gambling", "dating", "finance_risky")  # always adults-only; staff decide case by case
 from .ads_auction import AD_RATE_DEFAULTS  # pricing spec §7: one rate card; admin can change it in Ads policy
-POLICY_DEFAULTS = {"maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, **AD_RATE_DEFAULTS,
+# Owner decision 28 Nov (P-07): advertisers set their own budget inside the admin range minBudget..maxBudget.
+# maxBudget None = the admin has not set an upper limit yet (no number is invented here).
+POLICY_DEFAULTS = {"maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, **AD_RATE_DEFAULTS, "maxBudget": None,
                    "placements": ["feed", "explore"], "requireVerified": True}
 
 
@@ -112,7 +114,7 @@ def get_account(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     a = my_adv(db, u)
     hist = db.scalars(select(A.AdWalletEntry).where(A.AdWalletEntry.advertiser_id == a.id).order_by(A.AdWalletEntry.at.desc()).limit(50))
     return {**adv_json(a, db), "walletHistory": [{"kind": e.kind, "amount": e.amount, "campaignId": e.campaign_id, "orderId": e.order_id, "note": e.note, "at": e.at} for e in hist],
-            "policy": {k: policy(db)[k] for k in ("minBudget", "minTopup", "cpmRate", "placements")}}
+            "policy": {k: policy(db)[k] for k in ("minBudget", "maxBudget", "minTopup", "cpmRate", "placements")}}
 
 class TopupIn(BaseModel): amount: int = Field(ge=100, le=100_000_000); provider: Literal["razorpay", "cashfree"] = "razorpay"
 
@@ -150,6 +152,7 @@ class CampaignIn(BaseModel):
 def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     pol = policy(db)
     if b.budget < pol["minBudget"]: raise HTTPException(400, f"Minimum budget is ₹{pol['minBudget'] / 100:g}")
+    if pol.get("maxBudget") is not None and b.budget > pol["maxBudget"]: raise HTTPException(400, f"Maximum budget is ₹{pol['maxBudget'] / 100:g}")
     if b.endAt <= b.startAt: raise HTTPException(400, "End must be after start")
     if b.endAt - b.startAt > 90 * DAY: raise HTTPException(400, "Campaigns run at most 90 days")
     if b.dailyCap is not None and b.dailyCap > b.budget: raise HTTPException(400, "Daily cap can't exceed the budget")
@@ -388,10 +391,13 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
             if not isinstance(v, list) or not v or any(x not in ("feed", "explore", "flicks", "blinks") for x in v): raise HTTPException(400, "placements: feed, explore, flicks, blinks only (never Hush, calls or Vault)")
         elif k in ("ctrPrior", "viewPrior"):
             pass
+        elif k == "maxBudget":
+            if v is not None and (not isinstance(v, int) or isinstance(v, bool) or not 100 <= v <= 1_000_000_000): raise HTTPException(400, "maxBudget must be empty or 100–1000000000 paise")
         elif k == "requireVerified":
             if not isinstance(v, bool): raise HTTPException(400, "requireVerified must be true/false")
         else: raise HTTPException(400, f"Unknown setting: {k}")
         p[k] = v
+    if p.get("maxBudget") is not None and p["maxBudget"] < p["minBudget"]: raise HTTPException(400, "maxBudget can't be below minBudget")
     db.merge(M.KV(ns="ads", key="policy", value=p)); audit(db, a.handle, "ads.policy", str(p)); db.commit(); return p
 
 @router.get("/admin/advertisers")
