@@ -9,6 +9,7 @@ import { call, online } from '../lib/api';
 import { useVoiceRecorder } from '../chat/VoiceNote';
 import { uploadMedia } from '../lib/uploads';
 import { feature } from '../lib/config';
+import { ReadAloud } from '../components/ReadTranslate';
 
 type Msg = { from: 'me' | 'saathi'; text: string; label?: string; articles?: { slug: string; title: string }[]; actions?: { label: string; route: string }[]; offerHandover?: boolean };
 const LANGS: [string, string][] = [['en', 'English'], ['hi', 'हिन्दी'], ['ta', 'தமிழ்']];
@@ -40,6 +41,7 @@ export function Saathi({ navigation, route }: any) {
         {msgs.map((m, i) => <Card key={i} style={{ marginBottom: 6, alignSelf: m.from === 'me' ? 'flex-end' : 'flex-start', maxWidth: '88%', backgroundColor: m.from === 'me' ? C.violetSoft : C.surface }}>
           {m.from === 'saathi' ? <Text style={[T.tiny, { marginBottom: 4 }]}>{(m.label ?? 'Automated help').toUpperCase()}</Text> : null}
           <Text style={T.body}>{m.text}</Text>
+          {m.from === 'saathi' ? <ReadAloud text={m.text} lang={lang} /> : null}
           {(m.articles ?? []).map(a => <Btn key={a.slug} small kind="ghost" title={a.title} onPress={() => navigation.navigate('HelpArticle', { slug: a.slug })} />)}
           {(m.actions ?? []).map(a => <Btn key={a.route} small kind="ghost" title={a.label} onPress={() => { try { navigation.navigate(a.route); } catch {} }} />)}
           {m.offerHandover ? <Btn small title="Talk to our team" style={{ marginTop: 6 }} onPress={handover} /> : null}
