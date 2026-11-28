@@ -142,7 +142,7 @@ def page(req: Request, title: str, desc: str, body: str, path: str = "/", index:
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc[:200])}"><meta name="twitter:image" content="{E(img)}">
 <style>{CSS}</style>{_ld(org)}{''.join(_ld(x) for x in (ld or []))}</head><body>"""
     st = site(req); on = st["sections"]; b = E(c["base"]); bare = not st["enabled"]
-    links = "".join(f'<a href="{b}/{k}">{E(k.title())}</a>' for k in ("glow", "hush", "features", "safety", "help") if on[k]) if not bare else ""
+    links = "".join(f'<a href="{b}/{k}">{E(k.title())}</a>' for k in ("explore", "local", "creators", "glow", "hush", "features", "safety", "help") if on[k]) if not bare else ""
     srch = (f'<form action="{b}/search" role="search"><input name="q" type="search" placeholder="Search creators and Drops" aria-label="Search VibeLoop"></form>'
             if on["search"] and not bare else "")
     nav = f"""<a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="{b}/" aria-label="VibeLoop home">vibe<b>loop</b></a>{f'<nav aria-label="Main">{links}</nav>' if links else ''}
@@ -174,7 +174,10 @@ summary{{font-weight:700;cursor:pointer}}.av{{width:72px;height:72px;border-radi
 .tags a{{margin-right:8px;text-decoration:none;color:{GLOW};font-weight:600}}.acts{{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}}
 .btn{{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:999px;border:1px solid #E2E6F0;background:#fff;color:{NAVY};font-weight:700;text-decoration:none;font-size:15px}}
 .btn.pri{{background:{NAVY};color:#fff;border-color:{NAVY}}}.copy{{width:100%;padding:10px 14px;border-radius:12px;border:1px solid #E2E6F0;font:inherit;color:#0E1838;background:{BG}}}
-.small{{font-size:14px}}.stats{{display:flex;gap:18px;flex-wrap:wrap;color:#69718C;font-size:15px}}.rel{{max-width:720px;margin:20px auto}}.rel .card{{text-decoration:none;color:#0E1838}}.rel .card p{{margin:.3em 0}}@media (max-width:640px){{.top{{position:static}}form input{{min-width:0;width:100%}}form{{width:100%}}.hero{{padding:28px 18px}}}}
+.small{{font-size:14px}}.hero.slim{{padding:28px 22px}}.shelf h2 a{{text-decoration:none;color:#0E1838}}
+.row-scroll{{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,260px);gap:14px;align-items:start;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}}
+.row-scroll>*{{scroll-snap-align:start}}.tile{{text-decoration:none;color:#0E1838}}.tile p{{margin:.4em 0}}.vid{{display:flex;align-items:center;justify-content:center;height:140px;border-radius:14px;background:#0E1838;color:#fff;font-size:30px}}
+.chips{{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}}.chip{{padding:6px 14px;border-radius:999px;background:#fff;border:1px solid #E2E6F0;text-decoration:none;font-weight:600}}.chip.on{{background:{NAVY};color:#fff}}.stats{{display:flex;gap:18px;flex-wrap:wrap;color:#69718C;font-size:15px}}.rel{{max-width:720px;margin:20px auto}}.rel .card{{text-decoration:none;color:#0E1838}}.rel .card p{{margin:.3em 0}}@media (max-width:640px){{.top{{position:static}}form input{{min-width:0;width:100%}}form{{width:100%}}.hero{{padding:28px 18px}}}}
 @media (prefers-reduced-motion:no-preference){{.card{{transition:transform .2s}}.card:hover{{transform:translateY(-2px)}}}}"""
 
 
@@ -416,6 +419,74 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
                 og_image=p.media_url if p.media_url and p.media_kind != "video" else None)
 
 
+# ---------------------------------------------------------------- V2 discovery (Explore / Local / Creators). Each is an admin
+# section switch, OFF by default. Only real public Drops of visible authors; no counts are invented, nothing autoplays.
+def _public_drops(db: Session, limit: int = 300, **where) -> list:
+    q = select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
+    for k, v in where.items(): q = q.where(getattr(M.Post, k) == v)
+    rows = db.scalars(q.order_by(M.Post.at.desc()).limit(limit)).all()
+    us = {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in rows} or {""})))}
+    return [(p, us[p.author_id]) for p in rows if _visible_user(us.get(p.author_id))]
+
+
+def _card(req: Request, p: M.Post, u: M.User) -> str:
+    b = E(cfg(req)["base"]); img = p.media_url and p.media_kind != "video"
+    return (f'<a class="card post tile" href="{b}/p/{E(p.id)}">' + (f'<img src="{E(p.media_url)}" alt="" loading="lazy" width="320" height="320">' if img else
+            '<span class="vid" aria-label="Video">▶</span>' if p.media_url else "") +
+            f'<p>{E((p.text or "Drop")[:110])}</p><span class="muted small">{E(u.name)} · {E(p.interest or "")}</span></a>')
+
+
+def _shelves(req: Request, groups: dict, base: str, key: str, empty: str) -> str:
+    if not groups: return f"<section class='card empty'><p>{E(empty)}</p></section>"
+    b = E(cfg(req)["base"])
+    return "".join(f'<section class="shelf"><h2><a href="{b}/{base}?{key}={E(k)}">{E(k)}</a></h2><div class="row-scroll">' + "".join(_card(req, p, u) for p, u in v[:8]) + "</div></section>"
+                   for k, v in groups.items())
+
+
+@router.get("/explore", response_class=HTMLResponse)
+def explore(req: Request, topic: str = Query("", max_length=30), mood: str = Query("", max_length=30), db: Session = Depends(get_db)):
+    st = site(req); b = E(cfg(req)["base"])
+    if mood and not st["sections"]["mood"]: mood = ""
+    rows = _public_drops(db, **({"interest": topic} if topic else {}), **({"mood": mood} if mood else {}))
+    moods = sorted({p.mood for p, _ in _public_drops(db, 300) if p.mood}) if st["sections"]["mood"] else []
+    chips = ("<nav class='chips' aria-label='Choose a mood'>" + "".join(f'<a class="chip{" on" if m == mood else ""}" href="{b}/explore?mood={E(m)}">{E(m)}</a>' for m in moods)
+             + (f'<a class="chip" href="{b}/explore">Clear</a>' if mood or topic else "") + "</nav>") if moods else ""
+    if topic or mood:
+        body = f"<h1>{E(topic or mood)}</h1>{chips}<div class='grid'>" + ("".join(_card(req, p, u) for p, u in rows[:48]) or "<p class='muted'>No public Drops here yet.</p>") + "</div>"
+    else:
+        groups: dict = {}
+        for p, u in rows: groups.setdefault(p.interest or "More", []).append((p, u))
+        body = f"<section class='hero slim'><h1>Explore</h1><p>Public Drops from VibeLoop creators, grouped by topic. Watch here, no app needed.</p></section>{chips}" + \
+               _shelves(req, groups, "explore", "topic", "No public Drops yet.")
+    return page(req, f"Explore{(' · ' + (topic or mood)) if topic or mood else ''} · VibeLoop", "Explore public VibeLoop Drops by topic and mood.", body, "/explore", index=not (topic or mood))
+
+
+@router.get("/local", response_class=HTMLResponse)
+def local(req: Request, city: str = Query("", max_length=80), db: Session = Depends(get_db)):
+    rows = [(p, u) for p, u in _public_drops(db) if (u.city or "").strip()]
+    if city: rows = [(p, u) for p, u in rows if u.city.strip().lower() == city.strip().lower()]
+    groups: dict = {}
+    for p, u in rows: groups.setdefault(u.city.strip(), []).append((p, u))
+    if city:
+        body = f"<h1>{E(city)}</h1><div class='grid'>" + ("".join(_card(req, p, u) for p, u in rows[:48]) or "<p class='muted'>No public Drops from here yet.</p>") + "</div>"
+    else:
+        body = "<section class='hero slim'><h1>Local</h1><p>Public Drops by city, from the city each creator lists on their profile. We never use your location to show this page.</p></section>" + \
+               _shelves(req, groups, "local", "city", "No city shelves yet.")
+    return page(req, f"Local{(' · ' + city) if city else ''} · VibeLoop", "Public VibeLoop Drops by city.", body, "/local", index=not city)
+
+
+@router.get("/creators", response_class=HTMLResponse)
+def creators(req: Request, db: Session = Depends(get_db)):
+    c = cfg(req); b = E(c["base"]); st = site(req)
+    cand = [u for u in db.scalars(select(M.User).where(M.User.suspended == False).limit(2000)) if indexable_user(u)]  # noqa: E712  only opted-in public creators
+    fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([u.id for u in cand] or [""])).group_by(M.Edge.target)).all())
+    cand.sort(key=lambda u: fol.get(u.id, 0), reverse=True)
+    cards = "".join(f'<a class="card by" href="{b}/@{E(u.handle.lstrip("@"))}">{_avatar(c, u)}<div><b>{E(u.name)}</b><br><span class="muted">{E(u.handle)}'
+                    + (f" · {fol.get(u.id, 0):,} followers" if st["show"]["counts"] else "") + f'</span><p class="small">{E((u.bio or "")[:90])}</p></div></a>' for u in cand[:60])
+    body = "<section class='hero slim'><h1>Creators</h1><p>Public VibeLoop creators who chose to be listed.</p></section><div class='grid'>" + (cards or "<p class='muted'>No listed creators yet.</p>") + "</div>"
+    return page(req, "Creators on VibeLoop", "Public VibeLoop creators.", body, "/creators")
+
+
 def _rank(q: str, u: M.User, followers: int) -> tuple:
     h, n = u.handle.lstrip("@").lower(), (u.name or "").lower()
     return (h == q, h.startswith(q), n.startswith(q), bool(u.verified), followers)
@@ -465,7 +536,7 @@ def robots(req: Request):
 @router.get("/sitemap.xml")
 def sitemap(req: Request, db: Session = Depends(get_db)):
     c = cfg(req); on = site(req)["sections"]   # switched-off sections are left out
-    urls = [(c["base"] + p, None, "weekly") for p in ("/", "/glow", "/hush", "/features", "/safety", "/about", "/help", "/blog", "/delete-account") if on.get(section_of(p) or "", True)]
+    urls = [(c["base"] + p, None, "weekly") for p in ("/", "/explore", "/local", "/creators", "/glow", "/hush", "/features", "/safety", "/about", "/help", "/blog", "/delete-account") if on.get(section_of(p) or "", True)]
     if c["index"]:
         for p in _pages(db, ("faq", "guide", "blog", "news", "page")):
             base = "blog" if p.kind in ("blog", "news") else "legal" if p.kind == "page" else "help"

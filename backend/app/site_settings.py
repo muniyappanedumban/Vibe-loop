@@ -25,11 +25,14 @@ from .perms import perm
 
 router = APIRouter()
 CFG = perm("config")
-SECTIONS = ("glow", "hush", "features", "safety", "about", "help", "blog", "legal", "search", "profiles", "posts")
+SECTIONS = ("glow", "hush", "features", "safety", "about", "help", "blog", "legal", "search", "profiles", "posts",
+            "explore", "local", "creators", "mood")
+# V2 spec 0.3: new optional features start OFF until the owner switches them on (glow.discovery, glow.local, creators, glow.discovery.mood)
+NEW_OFF = ("explore", "local", "creators", "mood")
 SHOW = ("counts", "video", "related", "share", "report", "appPrompt")
 DEFAULT_MESSAGE = "The VibeLoop website is switched off for maintenance. Please check back soon."
 DEFAULTS = {"enabled": True, "keepLegal": True, "message": DEFAULT_MESSAGE,
-            "sections": {k: True for k in SECTIONS}, "show": {k: True for k in SHOW}}
+            "sections": {k: k not in NEW_OFF for k in SECTIONS}, "show": {k: True for k in SHOW}}
 HISTORY = 10
 
 
@@ -37,7 +40,7 @@ def _merge(v: dict | None) -> dict:
     v = v or {}
     return {"enabled": bool(v.get("enabled", True)), "keepLegal": bool(v.get("keepLegal", True)),
             "message": str(v.get("message") or DEFAULT_MESSAGE)[:300],
-            "sections": {k: bool((v.get("sections") or {}).get(k, True)) for k in SECTIONS},
+            "sections": {k: bool((v.get("sections") or {}).get(k, k not in NEW_OFF)) for k in SECTIONS},
             "show": {k: bool((v.get("show") or {}).get(k, True)) for k in SHOW}}
 
 

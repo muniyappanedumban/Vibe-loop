@@ -56,3 +56,18 @@ def test_validation_perms_audit_and_rollback(client, admin, riya):
     assert v["enabled"] is True and client.get("/_site/").status_code == 200
     log = client.get("/admin/audit", headers=admin)
     assert log.status_code != 200 or "site.settings" in log.text
+
+
+def test_v2_discovery_pages_start_off_then_admin_turns_on(client, admin, riya):
+    client.put("/me/seo", headers=riya, json={"indexProfile": True})
+    client.post("/posts", headers=riya, json={"kind": "thought", "text": "public chai explore"})
+    for path in ("/_site/explore", "/_site/local", "/_site/creators"):
+        assert client.get(path).status_code == 404, path                           # new features default OFF (V2 §0.3)
+    assert "/explore" not in client.get("/_site/").text
+    put(client, admin, sections={"explore": True, "local": True, "creators": True, "mood": True})
+    h = client.get("/_site/explore").text
+    assert "public chai explore" in h and "Choose a mood" in h and "/explore" in client.get("/_site/").text
+    assert client.get("/_site/local").status_code == 200
+    assert "/@riya.makes" in client.get("/_site/creators").text
+    put(client, admin, sections={"mood": False})
+    assert "Choose a mood" not in client.get("/_site/explore").text
