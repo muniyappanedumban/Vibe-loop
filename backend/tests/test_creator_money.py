@@ -99,3 +99,54 @@ def test_loop_support_and_experiment_jar(client, admin, riya):
     pay(client.post("/money/tips", json={"to": "usr_riya", "amount": 5000}, headers=fan).json()["orderId"])  # general tip: not for the experiment
     got = client.get("/creators/usr_riya/tip-jar", headers=other).json()["jar"]
     assert got["raised"] == 3000 and got["percent"] == 30
+
+
+def test_collaborator_split_ledger_and_refund(client, admin, riya):
+    from app.db import SessionLocal
+    from app import models as M, ledger as L
+    from tests.test_ledger import money_on, _pay
+    money_on(client, admin); client.post("/admin/commission/defaults", headers=admin)
+    from tests.test_shoptags import _file
+    r = client.post("/store/products", headers=riya, json={"title": "Preset pack", "price": 10000, "mediaUrl": _file()}); assert r.status_code == 200, r.text; p = r.json()
+    u4 = login(client, "u4@demo.vibeloop.app")
+    assert client.put(f"/me/store/products/{p['id']}/split", json=[{"userId": "u4", "bps": 9500}], headers=riya).status_code == 422
+    assert client.put(f"/me/store/products/{p['id']}/split", json=[{"userId": "usr_riya", "bps": 1000}], headers=riya).status_code == 400
+    client.put(f"/me/store/products/{p['id']}/split", json=[{"userId": "u4", "bps": 2500}], headers=riya)
+    def sale():
+        with SessionLocal() as db:
+            o = M.Order(id=M.nid("ord"), user_id="u5", kind="product", ref_id=p["id"], creator_id="usr_riya", amount=10000, provider="razorpay"); db.add(o); db.commit(); return o.id
+    first = sale(); _pay(first)   # not accepted yet: creator keeps all
+    with SessionLocal() as db: assert db.query(L.LedgerEntry).filter_by(order_id=first, creator_id="u4").count() == 0
+    assert client.post(f"/store/products/{p['id']}/split/accept", headers=u4).json()["accepted"]
+    assert client.get(f"/store/products/{p['id']}/split", headers=riya).json()["creatorKeepsBps"] == 7500
+    oid = sale(); _pay(oid)
+    with SessionLocal() as db:
+        rows = {(e.creator_id, e.kind): e.net for e in db.query(L.LedgerEntry).filter_by(order_id=oid, account="creator")}
+    share = sum(rows.values())
+    assert rows[("u4", "digital")] == share * 2500 // 10000 and rows[("usr_riya", "digital")] == share - rows[("u4", "digital")]
+    r = client.post("/admin/money/refunds", json={"orderId": oid, "amount": 10000}, headers=admin).json()
+    client.put(f"/admin/money/refunds/{r['id']}", json={"status": "processed", "providerRef": "rf_split"}, headers=admin)
+    with SessionLocal() as db:
+        net = {}
+        for e in db.query(L.LedgerEntry).filter_by(order_id=oid, account="creator"): net[e.creator_id] = net.get(e.creator_id, 0) + e.net
+    assert net == {"usr_riya": 0, "u4": 0}
+    run = client.post("/admin/money/reconcile", headers=admin).json()
+    assert not [i for i in run["issues"] if i.get("severity") == "error"], run["issues"]
+
+
+def test_loop_metrics(client, admin, riya):
+    from app.db import SessionLocal
+    from app import models as M
+    import datetime as dt
+    on(client, admin); adult("usr_riya")
+    base = client.get("/me/earn/loop-metrics", headers=riya).json()
+    with SessionLocal() as db:
+        for i, st in enumerate(("released", "released", "archived", "testing")):
+            db.add(M.Loop(id=f"lm{i}", owner_id="usr_riya", title="t", template="x", status=st))
+        db.commit()
+    fan = login(client, "u4@demo.vibeloop.app")
+    pay(client.post("/money/tips", json={"to": "usr_riya", "amount": 5000}, headers=fan).json()["orderId"])
+    client.post("/me/earn/costs", json={"month": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m"), "amount": 3000}, headers=riya)
+    r = client.get("/me/earn/loop-metrics", headers=riya).json()
+    assert r["loops"]["released"] == base["loops"]["released"] + 2 and r["loops"]["finished"] == base["loops"]["finished"] + 3
+    assert r["verifiedRelationships"] >= 1 and r["costPerVerifiedRelationship"] == 3000 // r["verifiedRelationships"]
