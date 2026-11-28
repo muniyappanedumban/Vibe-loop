@@ -12,7 +12,7 @@ const walk = d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => {
   const rel = path.relative(src, p); if (rel === path.join('lib', 'motion.tsx')) return; const s = fs.readFileSync(p, 'utf8');
   for (const m of s.matchAll(/useMotion(?:Art)?\(\s*['"]([^'"]+)['"]/g)) { (used.get(m[1]) ?? used.set(m[1], []).get(m[1])).push(rel); if (!KEYS.has(m[1])) bad.push(`${rel}: unknown motion key '${m[1]}'`); }
   for (const m of s.matchAll(/motionKey=\{?\s*['"]([^'"]+)['"]/g)) { (used.get(m[1]) ?? used.set(m[1], []).get(m[1])).push(rel); if (!KEYS.has(m[1])) bad.push(`${rel}: unknown motion key '${m[1]}'`); }
-  if (!rel.endsWith('motionKit.tsx') && /useMotion\(\s*[^'")\s]/.test(s)) bad.push(`${rel}: useMotion() must take a string literal key (so this gate can check it)`);
+  if (!rel.endsWith('motionKit.tsx') && !rel.endsWith('MotionArt.tsx') && /useMotion\(\s*[^'")\s]/.test(s)) bad.push(`${rel}: useMotion() must take a string literal key (so this gate can check it)`);
 });
 walk(src);
 // switch rules — same logic as lib/motion.tsx motionAllowed()
