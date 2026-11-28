@@ -72,6 +72,32 @@ export function Onboard({ done }: { done: () => void }) {
   );
 }
 
+type Brand = { id: string; name: string; verified?: boolean; status: string; website?: string };
+/** Vibe Reach A01 (#490): several brands under one business. Hidden on servers without /business/brands. */
+function Brands() {
+  const q = useLoad(() => api<Brand[]>('/business/brands').catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null as unknown as Brand[]; throw e; }), []);
+  const a = useAction(); const [name, setName] = useState(''); const [edit, setEdit] = useState<{ id: string; name: string } | null>(null);
+  if (q.data === null && !q.loading) return null;
+  return (
+    <div className="card">
+      <h2 style={{ marginTop: 0 }}>Brands</h2>
+      <p className="muted small">Run ads under different brand names from this business. “Verified by VibeLoop” appears only after VibeLoop checks a brand — it can't be bought.</p>
+      <Gate q={q}>{rows => <>{rows.length ? <ul className="list">{rows.map(b => <li key={b.id}>
+        {edit?.id === b.id ? <span className="row"><input value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} aria-label="Brand name" maxLength={120} />
+          <button className="btn" disabled={a.busy || edit.name.trim().length < 2} onClick={() => a.run(async () => { await api(`/business/brands/${b.id}`, { method: 'PUT', body: { name: edit.name.trim(), website: b.website ?? '' } }); setEdit(null); q.reload(); })}>Save</button>
+          <button className="btn btn--link" onClick={() => setEdit(null)}>Cancel</button></span>
+          : <><b>{b.name}</b> {b.verified ? <span className="pill pill--ok">verified by VibeLoop</span> : null} <Status s={b.status} />
+            {b.status !== 'archived' && <> <button className="btn btn--link" onClick={() => setEdit({ id: b.id, name: b.name })}>Rename</button>
+              <button className="btn btn--link" disabled={a.busy} onClick={() => { if (window.confirm(`Archive brand “${b.name}”? Running campaigns keep their records.`)) a.run(async () => { await api(`/business/brands/${b.id}/archive`, { method: 'POST' }); q.reload(); }); }}>Archive</button></>}</>}
+      </li>)}</ul> : <p className="small">No extra brands yet — ads show your business name.</p>}</>}</Gate>
+      <form className="row" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/business/brands', { method: 'POST', body: { name: name.trim() } }); setName(''); q.reload(); }); }}>
+        <input value={name} onChange={e => setName(e.target.value)} placeholder="New brand name" aria-label="New brand name" minLength={2} maxLength={120} required />
+        <button className="btn" disabled={a.busy}>Add brand</button></form>
+      <FormError err={a.err} />
+    </div>
+  );
+}
+
 export function Profile({ adv }: { adv: Advertiser }) {
   return (
     <section className="page">
@@ -84,6 +110,7 @@ export function Profile({ adv }: { adv: Advertiser }) {
         </dl>
         {adv.status !== 'verified' && <p className="muted small">Verification is done by VibeLoop staff. To change details or ask about the review, email <a href={`mailto:${SUPPORT}`}>{SUPPORT}</a>.</p>}
       </div>
+      <Brands />
     </section>
   );
 }
@@ -144,7 +171,7 @@ export function Campaigns() {
 }
 
 type Draft = { name: string; type: string; objective: string; postId: string; url: string; pricing: string; budget: string; dailyCap: string; start: string; end: string;
-  countries: string; interests: string; adultsOnly: boolean; placements: string[]; extra: ExtraTargeting; androidUrl: string; iosUrl: string };
+  countries: string; interests: string; adultsOnly: boolean; placements: string[]; extra: ExtraTargeting; androidUrl: string; iosUrl: string; brandId: string };
 const toDraft = (c?: Campaign): Draft => {
   const now = Date.now() + 3600_000;
   const qs = new URLSearchParams(location.hash.split('?')[1] ?? '');
@@ -153,7 +180,7 @@ const toDraft = (c?: Campaign): Draft => {
     start: toIstInput(c?.startAt ?? now), end: toIstInput(c?.endAt ?? now + 7 * 86_400_000),
     countries: ((c?.targeting?.countries as string[]) ?? ['IN']).join(', '), interests: ((c?.targeting?.interests as string[]) ?? []).join(', '),
     adultsOnly: Boolean(c?.targeting?.adultsOnly), placements: c?.placements ?? ['feed'], extra: emptyExtra(c?.targeting),
-    androidUrl: String(c?.creative?.androidUrl ?? ''), iosUrl: String(c?.creative?.iosUrl ?? '') };
+    androidUrl: String(c?.creative?.androidUrl ?? ''), iosUrl: String(c?.creative?.iosUrl ?? ''), brandId: String(c?.creative?.brandId ?? '') };
 };
 const STEPS = ['Objective', 'Audience', 'Budget & schedule', 'Review'] as const;
 
@@ -167,12 +194,13 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
   // HGV2-25 (#313) helpers — optional: older servers answer 404 and the wizard works without them
   const tpl = useLoad(() => api<{ templates: { objective: string; name: string; pricing: string; placements: string[]; targeting: Record<string, unknown> }[] }>('/business/campaigns/templates').catch(() => ({ templates: [] })), []);
   const aud = useLoad(() => api<{ id: string; name: string; targeting: Record<string, unknown> }[]>('/business/audiences').catch(() => []), []);
+  const brands = useLoad(() => api<Brand[]>('/business/brands').then(r => r.filter(b => b.status !== 'archived')).catch(() => [] as Brand[]), []);  // Vibe Reach A01 (#490)
   const [est, setEst] = useState<{ estimate: number | null; atLeast: string | null; note: string } | null>(null);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD({ ...d, [k]: v });
   const list = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean);
   const budget = Math.round(Number(d.budget) * 100), cap = d.dailyCap ? Math.round(Number(d.dailyCap) * 100) : null;
   const body = () => ({ name: d.name.trim(), type: d.type, objective: d.objective, postId: d.type === 'sponsored_post' ? d.postId.trim() || null : null,
-    creative: { ...(d.url ? { url: d.url.trim() } : {}), ...(d.objective === 'app_installs' ? { ...(d.androidUrl ? { androidUrl: d.androidUrl.trim() } : {}), ...(d.iosUrl ? { iosUrl: d.iosUrl.trim() } : {}) } : {}) }, pricing: d.pricing, budget, dailyCap: cap, startAt: fromIstInput(d.start), endAt: fromIstInput(d.end),
+    creative: { ...(d.url ? { url: d.url.trim() } : {}), ...(d.brandId ? { brandId: d.brandId } : {}), ...(d.objective === 'app_installs' ? { ...(d.androidUrl ? { androidUrl: d.androidUrl.trim() } : {}), ...(d.iosUrl ? { iosUrl: d.iosUrl.trim() } : {}) } : {}) }, pricing: d.pricing, budget, dailyCap: cap, startAt: fromIstInput(d.start), endAt: fromIstInput(d.end),
     targeting: { countries: list(d.countries).map(x => x.toUpperCase()), interests: list(d.interests), adultsOnly: d.adultsOnly, ...extraToTargeting(d.extra) }, placements: d.placements });
   const save = () => a.run(async () => {
     // Vibe Reach §06: a material change to a campaign that was reviewed goes back to review; show the money difference first
@@ -192,6 +220,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
       <form className="card" onSubmit={e => { e.preventDefault(); if (step < STEPS.length - 1) nextStep(); else save(); }}>
         {step === 0 && <>
           {!existing && tpl.data?.templates.length ? <div className="row" style={{ marginBottom: 12 }}>{tpl.data.templates.map(t => <button type="button" key={t.objective} className="btn" onClick={() => setD({ ...d, objective: t.objective, pricing: t.pricing, placements: t.placements, countries: ((t.targeting.countries as string[]) ?? ['IN']).join(', ') })}>{t.name}</button>)}</div> : null}
+          {brands.data?.length ? <Field label="Brand" hint="Shown as the advertiser on the ad. Leave as your business if unsure."><select value={d.brandId} onChange={e => set('brandId', e.target.value)}><option value="">{adv.businessName}</option>{brands.data.map(b => <option key={b.id} value={b.id}>{b.name}{b.verified ? ' ✓' : ''}</option>)}</select></Field> : null}
           <Field label="Campaign name *"><input value={d.name} onChange={e => set('name', e.target.value)} required minLength={2} maxLength={120} /></Field>
           <Field label="What are you promoting?"><select value={d.type} onChange={e => set('type', e.target.value)}><option value="profile_promotion">Your Glow profile</option><option value="sponsored_post">One of your Glow posts</option></select></Field>
           {d.type === 'sponsored_post' && <Field label="Post ID *" hint="Open the post in Glow → Share → Copy ID. It must be your own visible post."><input value={d.postId} onChange={e => set('postId', e.target.value)} required maxLength={40} /></Field>}
