@@ -34,7 +34,8 @@ try {
       await pg.waitForTimeout(400);
       const r = await new AxeBuilder({ page: pg }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
       scanned++; perScreen[s.name] = r.violations.map(v => v.id);
-      for (const v of r.violations) { const e = byRule[v.id] ??= { impact: v.impact, help: v.help, screens: new Set(), nodes: 0 }; e.screens.add(s.name); e.nodes += v.nodes.length; }
+      for (const v of r.violations) for (const n of v.nodes.slice(0, 3)) n.html += ' ⟶ text: ' + await pg.evaluate(sel => (document.querySelector(sel)?.textContent || '').slice(0, 80), n.target[0]).catch(() => '?');
+      for (const v of r.violations) { const e = byRule[v.id] ??= { impact: v.impact, help: v.help, screens: new Set(), nodes: 0 }; e.screens.add(s.name); e.nodes += v.nodes.length; (e.samples ??= []).length < 40 && e.samples.push(...v.nodes.slice(0, 3).map(n => ({ screen: s.name, html: n.html.slice(0, Number(process.env.HTML_LEN || 200)), why: (n.failureSummary || '').split('\n').slice(1, 2).join('').trim().slice(0, 140) }))); }
     } catch (e) { perScreen[s.name] = [`could not open: ${e.message.split('\n')[0].slice(0, 80)}`]; }
   }
 } finally { await b.close(); srv.close(); }

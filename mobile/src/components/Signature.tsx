@@ -68,7 +68,7 @@ export function MoodAvatar({ userId, name, hue, size = 36, uri }: { userId?: str
   useEffect(() => { if (on) load(); }, [on]);
   const color = on ? ringColor(ring) : null;
   if (!color) return <Avatar name={name} hue={hue} size={size} uri={uri} />;
-  return <View style={{ padding: 2, borderRadius: size, borderWidth: 2.5, borderColor: color }} accessibilityLabel={`${name} has a live Mood`}><Avatar name={name} hue={hue} size={size - 9} uri={uri} /></View>;
+  return <View style={{ padding: 2, borderRadius: size, borderWidth: 2.5, borderColor: color }} accessibilityRole="image" accessibilityLabel={`${name} has a live Mood`}><Avatar name={name} hue={hue} size={size - 9} uri={uri} /></View>;
 }
 
 // ---------- Echo ----------
