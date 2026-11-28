@@ -1,0 +1,94 @@
+"""Business-account enquiry form (EM-15-011). Anyone signed in can send a verified organisation an enquiry from its public
+company page; the workspace owner/admins see an inbox and mark each one replied or closed. Contact details are shared only
+if the sender ticks shareContact. Enquiries are form data: kept 90 days (owner decision on form retention), pruned lazily.
+State: kv ns "org_enquiry", key "<orgId>:<enquiryId>".
+
+  POST /companies/{oid}/enquiries   {subject, message, topic, shareContact}
+  GET  /org/enquiries?status=       inbox (owner/admin)
+  POST /org/enquiries/{eid}         {status: open|replied|closed}
+"""
+import secrets
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .security import current_user, audit
+from .ratelimit import enforce, client_ip
+
+router = APIRouter()
+NS = "org_enquiry"
+KEEP_MS = 90 * 86_400_000
+PER_SENDER_OPEN = 3   # open enquiries one person may have with one organisation
+
+
+class EnquiryIn(BaseModel):
+    subject: str = Field(min_length=3, max_length=120); message: str = Field(min_length=10, max_length=3000)
+    topic: str = Field(default="general", pattern="^(general|sales|partnership|support|careers|press)$"); shareContact: bool = False
+
+class StatusIn(BaseModel): status: str = Field(pattern="^(open|replied|closed)$")
+
+
+def _rows(db: Session, oid: str):
+    return db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"{oid}:%"))).all()
+
+def prune(db: Session, oid: str | None = None) -> int:
+    q = select(M.KV).where(M.KV.ns == NS) if oid is None else select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"{oid}:%"))
+    old = [r for r in db.scalars(q) if (r.value or {}).get("at", 0) < M.now_ms() - KEEP_MS]
+    for r in old: db.delete(r)
+    return len(old)
+
+
+@router.post("/companies/{oid}/enquiries")
+def send(oid: str, b: EnquiryIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from . import models_ads as A
+    from .routes_org import _org
+    from .routes_feed import blocked_ids
+    enforce("appeal", "enquiry:" + u.id, client_ip(req))
+    adv = db.get(A.Advertiser, oid); org = _org(db, oid) if adv else None
+    if not adv or org["verification"].get("status") != "verified" or adv.status == "suspended": raise HTTPException(404, "Company not found")
+    if u.suspended: raise HTTPException(403, "Not available while the account is restricted")
+    staff = [adv.owner_id, *org["members"]]
+    if adv.owner_id == u.id or u.id in org["members"]: raise HTTPException(400, "You're part of this organisation")
+    if adv.owner_id in blocked_ids(db, u): raise HTTPException(404, "Company not found")
+    mine = [r for r in _rows(db, oid) if (r.value or {}).get("from") == u.id and r.value.get("status") == "open"]
+    if len(mine) >= PER_SENDER_OPEN: raise HTTPException(429, "You already have open enquiries with this organisation — wait for a reply")
+    eid = "enq_" + secrets.token_hex(5)
+    val = {"id": eid, "orgId": oid, "from": u.id, "subject": " ".join(b.subject.split()), "message": b.message.strip(), "topic": b.topic,
+           "shareContact": b.shareContact, "status": "open", "at": M.now_ms(), "updatedAt": None, "updatedBy": None}
+    db.add(M.KV(ns=NS, key=f"{oid}:{eid}", value=val))
+    managers = [adv.owner_id, *[k for k, v in org["members"].items() if v.get("role") == "admin"]]
+    for uid in managers:
+        db.add(M.Notice(user_id=uid, kind="system", title=f"New enquiry: {val['subject'][:80]}", body=f"From {u.name} · {b.topic}", route="OrgEnquiries", params={"enquiryId": eid}))
+    audit(db, u.handle, "company.enquiry", f"{oid} {eid} {b.topic}"); db.commit()
+    return {"id": eid, "status": "open"}
+
+
+def _view(db: Session, v: dict) -> dict:
+    s = db.get(M.User, v["from"])
+    sender = {"handle": s.handle if s else None, "name": s.name if s else None}
+    if v.get("shareContact") and s: sender["email"] = s.email
+    return {**{k: v[k] for k in ("id", "subject", "message", "topic", "status", "at", "updatedAt")}, "from": sender}
+
+
+@router.get("/org/enquiries")
+def inbox(status: str = "open", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_org import my_org, _need
+    adv, _, role = my_org(db, u); _need(role)
+    if prune(db, adv.id): db.commit()
+    items = [r.value for r in _rows(db, adv.id) if status == "all" or (r.value or {}).get("status") == status]
+    return {"items": [_view(db, v) for v in sorted(items, key=lambda x: -x["at"])]}
+
+
+@router.post("/org/enquiries/{eid}")
+def set_status(eid: str, b: StatusIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_org import my_org, _need
+    adv, _, role = my_org(db, u); _need(role)
+    r = db.get(M.KV, (NS, f"{adv.id}:{eid}"), with_for_update=True)
+    if not r: raise HTTPException(404, "No such enquiry")
+    r.value = {**r.value, "status": b.status, "updatedAt": M.now_ms(), "updatedBy": u.handle}
+    if b.status == "replied":
+        db.add(M.Notice(user_id=r.value["from"], kind="system", title=f"{adv.business_name} replied to your enquiry", body=r.value["subject"][:120]))
+    audit(db, u.handle, "org.enquiry_status", f"{eid} {b.status}"); db.commit()
+    return _view(db, r.value)
