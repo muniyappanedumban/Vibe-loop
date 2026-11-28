@@ -49,3 +49,26 @@ def test_verification_desk(client, riya, admin):
     assert client.post(f"/admin/pro-verifications/{me(client, riya)['id']}", headers=admin, json={"decision": "verified", "note": "again"}).status_code == 404
     client.delete("/me/pro-profile", headers=riya)
     assert client.get("/me/pro-profile", headers=riya).json()["exists"] is False
+
+
+def test_publication_approval(client, riya, admin):
+    from tests.test_trust_safety import cfg
+    cfg(client, admin, {"safety": {"proPublishApproval": True}})
+    client.put("/me/pro-profile", headers=riya, json=BODY)
+    h = me(client, riya)["handle"]; other = login(client, "u1@demo.vibeloop.app")
+    assert client.get(f"/users/{h}/pro-profile", headers=other).status_code == 404          # pending: hidden from others
+    assert client.get(f"/users/{h}/pro-profile", headers=riya).status_code == 200          # owner still sees it
+    q = client.get("/admin/pro-publications", headers=admin).json()["items"]; uid = me(client, riya)["id"]
+    assert any(x["userId"] == uid for x in q)
+    assert client.get("/admin/pro-publications", headers=other).status_code in (401, 403)
+    r = client.post(f"/admin/pro-publications/{uid}", headers=admin, json={"decision": "published", "note": "looks fine"}); assert r.status_code == 200
+    assert client.get(f"/users/{h}/pro-profile", headers=other).status_code == 200
+    assert client.post(f"/admin/pro-publications/{uid}", headers=admin, json={"decision": "published", "note": "again"}).status_code == 409
+
+
+def test_regional_availability(client, riya, admin):
+    from tests.test_trust_safety import cfg
+    cfg(client, admin, {"access": {"proProfiles": False}})
+    r = client.put("/me/pro-profile", headers=riya, json=BODY); assert r.status_code == 403
+    cfg(client, admin, {"access": {"proProfiles": True}})
+    assert client.put("/me/pro-profile", headers=riya, json=BODY).status_code == 200

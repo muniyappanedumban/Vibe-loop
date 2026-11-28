@@ -47,6 +47,14 @@ class ProIn(BaseModel):
     visibility: str = Field(default="public", pattern="^(public|connections|private)$")
 
 
+def _ua(db: Session, path: str, u: M.User | None = None):
+    from .user_app import setting
+    return setting(db, path, u)
+
+def _available(db: Session, u: M.User) -> bool:
+    """Regional availability: access.proProfiles resolved for this user's state/zone (admin sets it per region)."""
+    return bool(_ua(db, "access.proProfiles", u))
+
 def _adult(u: M.User) -> bool:
     from .routes_trust import is_teen
     return not is_teen(u)
@@ -78,6 +86,7 @@ def my_profile(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 def put_profile(b: ProIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not _adult(u): raise HTTPException(403, "Professional profiles are for adults (18+)")
     if u.suspended: raise HTTPException(403, "Not available while the account is restricted")
+    if not _available(db, u): raise HTTPException(403, "Professional profiles aren't available in your area yet")
     skills = []
     for s in b.skills:
         s = " ".join(s.split())[:40]
@@ -93,7 +102,9 @@ def put_profile(b: ProIn, u: M.User = Depends(current_user), db: Session = Depen
     val = {**b.model_dump(), "skills": skills, "updatedAt": M.now_ms()}
     from .kvutil import kv_lock
     r = kv_lock(db, NS, u.id, {"createdAt": M.now_ms()})   # race-safe: parallel first saves can't collide on the key
-    r.value = {**val, "createdAt": (r.value or {}).get("createdAt") or M.now_ms()}
+    # Publication approval (admin switch): every save goes back to staff review before others can see it.
+    pub = "pending" if _ua(db, "safety.proPublishApproval") else "published"
+    r.value = {**val, "publication": pub, "createdAt": (r.value or {}).get("createdAt") or M.now_ms()}
     audit(db, u.handle, "pro_profile.save", f"skills={len(skills)} exp={len(b.experience)} optIn={b.jobApplicationsOptIn} vis={b.visibility}"); db.commit()
     return my_profile(u, db)
 
@@ -116,6 +127,7 @@ def view_profile(handle: str, u: M.User = Depends(current_user), db: Session = D
     p = get(db, t.id)
     if not p: raise nf
     if t.id != u.id:
+        if p.get("publication", "published") != "published": raise nf   # waiting for (or refused) staff approval
         vis = p.get("visibility", "public")
         if vis == "private": raise nf
         if vis == "connections":
@@ -172,3 +184,30 @@ def admin_decide(uid: str, b: DecideIn, a: M.User = Depends(perm("moderation")),
     t = db.get(M.User, uid)
     audit(db, a.handle, "admin.pro_verify", f"{t.handle if t else uid} {b.decision} · {b.note[:120]}"); db.commit()
     return {"userId": uid, "status": b.decision}
+
+
+@router.get("/admin/pro-publications")
+def pub_queue(a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
+    rows = db.scalars(select(M.KV).where(M.KV.ns == NS)).all()
+    out = []
+    for r in rows:
+        v = r.value or {}
+        if v.get("publication") == "pending":
+            t = db.get(M.User, r.key)
+            out.append({"userId": r.key, "handle": t.handle if t else None, "headline": v.get("headline"), "updatedAt": v.get("updatedAt")})
+    return {"items": sorted(out, key=lambda x: x.get("updatedAt") or 0)}
+
+
+class PubIn(BaseModel):
+    decision: str = Field(pattern="^(published|rejected)$"); note: str = Field(min_length=3, max_length=300)
+
+
+@router.post("/admin/pro-publications/{uid}")
+def pub_decide(uid: str, b: PubIn, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
+    from .kvutil import kv_lock
+    if not db.get(M.KV, (NS, uid)): raise HTTPException(404, "No professional profile")
+    r = kv_lock(db, NS, uid)
+    if (r.value or {}).get("publication") != "pending": raise HTTPException(409, "Not waiting for approval")
+    r.value = {**r.value, "publication": b.decision, "publicationNote": b.note, "publicationBy": a.handle, "publicationAt": M.now_ms()}
+    audit(db, a.handle, "pro_profile.publication", f"{uid} {b.decision} · {b.note}"); db.commit()
+    return {"userId": uid, "publication": b.decision}
