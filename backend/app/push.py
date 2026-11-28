@@ -81,6 +81,8 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             if not feature(db, u, "push"): return
             if module == "social" and prof(u)["focus_social_muted"]: return  # Focus Switch
             if in_quiet_hours(u.settings or {}): return
+            from . import focus_modes as FM  # CAT10K M025: active focus mode holds back pushes except allowed people/chats
+            if not FM.gate(db, u, module, data): db.commit(); return
             if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return   # per-category switch
             if module != "social":
                 gate = hush_gate(db, u, kind, data)
