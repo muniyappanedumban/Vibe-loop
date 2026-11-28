@@ -3,10 +3,10 @@ import { api, getToken, setToken, type Advertiser } from './api';
 import { useRoute } from './router';
 import { ErrorBox, Loading, useLoad } from './ui';
 import {
-  BillingPage, CampaignDetail, CampaignEdit, CampaignWizard, Campaigns, Dashboard, InvoiceDetail, Invoices, Leads, Onboard, PaymentResult, Profile, Settings, SignIn, Support, isNoAccount,
+  BillingPage, CampaignDetail, CampaignEdit, CampaignWizard, Campaigns, Dashboard, InvoiceDetail, Invoices, Leads, Library, Onboard, PaymentResult, Profile, Settings, SignIn, Support, isNoAccount,
 } from './pages';
 
-const NAV = [['/', 'Dashboard'], ['/campaigns', 'Campaigns'], ['/leads', 'Leads'], ['/billing', 'Billing'], ['/invoices', 'Invoices'], ['/profile', 'Business'], ['/settings', 'Settings'], ['/support', 'Help']] as const;
+const NAV = [['/', 'Dashboard'], ['/campaigns', 'Campaigns'], ['/leads', 'Leads'], ['/library', 'Library'], ['/billing', 'Billing'], ['/invoices', 'Invoices'], ['/profile', 'Business'], ['/settings', 'Settings'], ['/support', 'Help']] as const;
 
 export default function App() {
   const [tok, setTok] = useState(getToken);
@@ -32,6 +32,7 @@ function Workspace() {
     else if (seg[0] === 'campaigns' && seg[1]) body = <CampaignDetail id={seg[1]} />;
     else if (seg[0] === 'campaigns') body = <Campaigns />;
     else if (seg[0] === 'leads') body = <Leads />;
+    else if (seg[0] === 'library') body = <Library />;
     else if (seg[0] === 'billing' && seg[1] === 'result') body = <PaymentResult adv={adv} refresh={acc.reload} />;
     else if (seg[0] === 'billing') body = <BillingPage adv={adv} refresh={acc.reload} />;
     else if (seg[0] === 'invoices' && seg[1]) body = <InvoiceDetail id={seg[1]} />;
