@@ -16,8 +16,8 @@ export interface SearchResult { users: ApiUser[]; posts: { id: string; text: str
 export type KV<T = Record<string, unknown>> = Record<string, T>;
 
 export class ApiError extends Error {
-  status: number;
-  constructor(message: string, status: number) { super(message); this.status = status; }
+  status: number; retryAfter: number | null;
+  constructor(message: string, status: number, retryAfter: number | null = null) { super(message); this.status = status; this.retryAfter = retryAfter; }
 }
 
 export const getToken = () => { try { return sessionStorage.getItem(KEY); } catch { return null; } };
@@ -64,7 +64,8 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     }
     const msg = typeof d === 'string' ? d : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg ?? JSON.stringify(x)).join('; ') : `Request failed (${res.status})`;
     if (res.status === 401 && tok) setSession(null);
-    throw new ApiError(msg, res.status);
+    const ra = Number(res.headers.get('Retry-After'));
+    throw new ApiError(msg, res.status, Number.isFinite(ra) && ra > 0 ? ra : null);
   }
   // Maker-checker: money actions above a threshold come back 202 {approvalRequired, request}. Surface it as a clear,
   // non-success outcome so no screen says "Done" for something that still needs a second approver.
@@ -82,6 +83,17 @@ export const STAFF = ['owner', 'super_admin', 'ops_admin', 'moderator', 'securit
 /** Password sign-in. Returns { mfaTicket } when the account has two-factor on; finish with loginMfa. */
 export async function login(email: string, password: string): Promise<{ mfaTicket?: string }> {
   const r = await api<{ token?: string; user?: ApiUser; mfaRequired?: boolean; mfaTicket?: string }>('/auth/login', { method: 'POST', body: { email, password } });
+  if (r.mfaRequired && r.mfaTicket) return { mfaTicket: r.mfaTicket };
+  if (!STAFF.includes(r.user!.role)) throw new ApiError('This account is not staff.', 403);
+  setSession(r.token!, r.user!);
+  return {};
+}
+/** #352: when password sign-in is paused (429, account under password guessing), staff sign in with an emailed code. */
+export async function requestCode(email: string) {
+  await api('/auth/otp/request', { method: 'POST', body: { identifier: email } });
+}
+export async function loginWithCode(email: string, code: string): Promise<{ mfaTicket?: string }> {
+  const r = await api<{ token?: string; user?: ApiUser; mfaRequired?: boolean; mfaTicket?: string }>('/auth/otp/verify', { method: 'POST', body: { identifier: email, code: code.trim() } });
   if (r.mfaRequired && r.mfaTicket) return { mfaTicket: r.mfaTicket };
   if (!STAFF.includes(r.user!.role)) throw new ApiError('This account is not staff.', 403);
   setSession(r.token!, r.user!);
