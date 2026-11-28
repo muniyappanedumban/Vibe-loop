@@ -158,7 +158,7 @@ export function Dashboard({ adv }: { adv: Advertiser }) {
   return (
     <section className="page">
       <div className="hero rise">
-        <p className="help__eyebrow">Ads Manager</p>
+        <p className="help__eyebrow">Adforge · VibeLoop Ads Manager</p>
         <h1>{adv.businessName}</h1>
         <p className="help__lead">Reach people on Glow near you — pay only for what's delivered, within your budget.</p>
         <div className="hero__tiles">

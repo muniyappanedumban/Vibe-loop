@@ -62,7 +62,7 @@ export function HelpCenter() {
   return (
     <section className="page help">
       <div className="help__hero">
-        <p className="help__eyebrow">Ads Manager · Help</p>
+        <p className="help__eyebrow">Adforge · Help</p>
         <h1>Run ads that people actually want to see.</h1>
         <p className="help__lead">Short, honest guides: what to do, what to avoid, how to get leads and how delivery works.</p>
         <div className="row help__actions">

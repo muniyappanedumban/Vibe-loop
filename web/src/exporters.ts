@@ -43,7 +43,7 @@ export function printPdf(title: string, rows: Row[], note = '') {
   const w = window.open('', '_blank'); if (!w) return false; w.opener = null;
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font:12px system-ui,sans-serif;margin:24px;color:#111}h1{font-size:18px;margin:0 0 4px}p{color:#555;margin:0 0 12px}
 table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:4px 6px;text-align:left}th{background:#f1effc}tr{break-inside:avoid}</style></head><body>
-<h1>${esc(title)}</h1><p>VibeLoop Ads Manager · ${esc(new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))} IST${note ? ' · ' + esc(note) : ''}</p>
+<h1>${esc(title)}</h1><p>Adforge · VibeLoop Ads Manager · ${esc(new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))} IST${note ? ' · ' + esc(note) : ''}</p>
 <table><thead><tr>${keys.map(k => `<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${keys.map(k => `<td>${esc(r[k] == null ? '' : String(r[k]))}</td>`).join('')}</tr>`).join('')}</tbody></table>
 <script>window.onload=()=>{window.print()}</script></body></html>`);
   w.document.close(); return true;
