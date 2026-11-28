@@ -58,7 +58,7 @@ export function Profile({ navigation }: any) {
   useFocusEffect(React.useCallback(() => { loadHl(); }, [loadHl]));  // refresh after saving a highlight elsewhere
   return (
     <Screen pad={false}>
-      <ProfileHero tag="CREATOR"
+      <ProfileHero tag="CREATOR" onStat={k => navigation.navigate('FollowList', { uid: useSess.getState().activeId, tab: k === 'following' ? 'following' : 'followers', name: 'You' })}
         user={{ name: prof?.name ?? acct?.name ?? st.user.name, handle: prof?.handle ?? acct?.handle ?? st.user.handle, hue: acct?.hue ?? 280, avatar: prof?.avatar_social ?? srv?.user?.avatar, cover: prof?.cover ?? srv?.user?.cover,
           profileVideo: prof?.profile_video ?? srv?.user?.profileVideo, pronouns: prof?.pronouns, posts: dropCount, followers: srv?.user?.followers ?? 0, following: srv?.user?.following ?? so.following.length }}
         top={<><IconBtn dark name="search" label="Search" onPress={() => navigation.navigate('Search')} /><IconBtn dark name="gear" label="Settings" onPress={() => navigation.navigate('SettingsHub')} /></>} />

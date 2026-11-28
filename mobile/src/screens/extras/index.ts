@@ -36,3 +36,9 @@ Object.assign(ADDON_SCREENS, { GroupInfo });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+// Followers / Following lists (EM-17-086/087)
+import { FollowList } from '../FollowList';
+Object.assign(ADDON_SCREENS, { FollowList });
+// Muted, hidden, restricted & blocked in one place (EM-17-039/040)
+import { MutedAndBlocked } from '../MutedAndBlocked';
+Object.assign(ADDON_SCREENS, { MutedAndBlocked });
