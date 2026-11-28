@@ -237,7 +237,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           <Field label="Interests (max 10)" hint="Matches interests people chose themselves. Messages, moods, health and other sensitive data are never used."><input value={d.interests} onChange={e => set('interests', e.target.value)} /></Field>
           <label className="check"><input type="checkbox" checked={d.adultsOnly} onChange={e => set('adultsOnly', e.target.checked)} /> Adults (18+) only</label>
           {/* Hush placements are listed only when VibeLoop has switched at least one on (approved Hush ad-free policy otherwise) */}
-          {([['Glow', PLACEMENTS.map(p => [p, p] as const)], ...(HUSH_PLACEMENTS.some(([p]) => (adv.policy?.placements ?? []).includes(p)) ? [['Hush', HUSH_PLACEMENTS]] : [])] as const).map(([app, opts]) => (
+          {(([['Glow', PLACEMENTS.map(p => [p, p])]] as [string, (readonly [string, string])[]][]).concat(HUSH_PLACEMENTS.some(([p]) => (adv.policy?.placements ?? []).includes(p)) ? [['Hush', HUSH_PLACEMENTS.map(x => [x[0], x[1]] as const)]] : [])).map(([app, opts]) => (
             <fieldset key={app} className="field"><legend className="field__label">{app} placements</legend>
               {opts.map(([p, label]) => { const on = (adv.policy?.placements ?? ['feed', 'explore']).includes(p);  // admin policy decides what's offered
                 return <label key={p} className="check" style={on ? undefined : { opacity: 0.6 }}><input type="checkbox" disabled={!on} checked={on && d.placements.includes(p)} onChange={e => set('placements', e.target.checked ? [...d.placements, p] : d.placements.filter(x => x !== p))} /> {label}{on ? '' : ' — Turned off by VibeLoop'}</label>; })}
