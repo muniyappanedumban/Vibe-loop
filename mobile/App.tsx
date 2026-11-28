@@ -1,3 +1,4 @@
+import { GroupInvites } from './src/chat/screens/GroupInvites';
 import React, { useEffect, useState } from 'react';
 import { useBackNav } from './src/lib/backNav';
 import { reduceMotion } from './src/lib/motion';
@@ -81,6 +82,7 @@ import { Drafts } from './src/screens/Drafts';
 import { Wellbeing, BlinkArchive, Highlights, CreatorInsights, PrivacyDashboard, Copyright, CopyrightReport } from './src/screens/Insights';
 import { Nearby } from './src/screens/Nearby';
 import { Orbit } from './src/screens/Orbit';
+import { LeadFormFill } from './src/screens/LeadFormFill';
 import { BlinkStickersEdit } from './src/components/BlinkStickers';
 
 const Stack = createNativeStackNavigator();
@@ -99,6 +101,7 @@ const STACK: Record<string, React.ComponentType<any>> = {
   HushSettings: needs('hushSettings', Hush.HushSettings), HushProfile: needs('hushSettings', Hush.HushProfile), HushPrivacy: needs('hushSettings', Hush.HushPrivacy), HushBlocked: needs('hushSettings', Hush.HushBlocked), HushNotifications: needs('hushSettings', Hush.HushNotifications), HushChats: needs('hushSettings', Hush.HushChats), HushArchive: needs('hushSettings', Hush.HushArchive), HushCalls: needs('hushSettings', Hush.HushCalls), HushSecurity: needs('hushSettings', Hush.HushSecurity), HushStorage: needs('hushSettings', Hush.HushStorage), HushAbout: needs('hushSettings', Hush.HushAbout), HushVault, BlinkChain, WatchParty, Personas, Drafts,
   SecurityCenter, TwoFactor, Devices, AccountActivity, DeleteAccount, MyData, AccountStanding, GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival, ...ADDON_SCREENS,
   Notifications, Settings, Sparks, NewPost, Search, PostDetail, Scheduled, EditPost, LifeReel, PayoutDetails, AdPreferences, Business, BusinessCampaignNew, BusinessCampaign, BusinessBilling, BusinessLeads, BoostCreate, Boosts, BoostDetail, GuardianConsent, Nominee, Emoji, Growth, Trust, SettingsHub,
+  LeadFormFill: needs('leadForms', LeadFormFill), GroupInvites: needs('leadForms', GroupInvites),
   Wellbeing, BlinkArchive, Highlights, CreatorInsights, PrivacyDashboard, Copyright, CopyrightReport, Nearby, Orbit, BlinkStickersEdit,
   // Creator Studio & classic screens — restored; each can be switched off in Admin → Screen Switches.
   CreatorHub, Loops: LoopsScreen, NewLoop, LoopDetail, FanReact, Archive, CreateHub, Copilot, Editor, Audio, Library, Memory, ReleaseGate, Earnings, Payout, Features, Learn, IconKit: IconKitScreen, Live, Vault,
@@ -128,11 +131,13 @@ startGroupCalls(navRef as any);
 import('./src/lib/push').then(m => m.startPushAuto(navRef as any)).catch(() => {});   // push: auto re-register + tap-to-open
 const GATED = Object.fromEntries(Object.entries(STACK).map(([k, Comp]) => [k, gate(k, Comp)]));
 
+/** Web /app/?s=<Tab>: the tab navigators remount when config arrives (key = tab list), which dropped a deep-linked tab back to the first one. */
+const deepTab = (items: { key: string }[]) => { const w = qs()?.get('s'); return w && items.some(i => i.key === w) ? w : undefined; };
 function SocialTabs() {
   const cfg = useConfig(s => s.cfg); const items = navItems(cfg, 'social').filter(i => SOCIAL_TABS[i.key]);
   return (
     <View style={{ flex: 1 }}>
-      <SocialTab.Navigator key={items.map(i => i.key).join()} tabBar={p => <TabBar {...p} />} screenOptions={{ headerShown: false, animation: reduceMotion() ? 'none' : 'shift', sceneStyle: { backgroundColor: C.bg } } as any}>
+      <SocialTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items)} tabBar={p => <TabBar {...p} />} screenOptions={{ headerShown: false, animation: reduceMotion() ? 'none' : 'shift', sceneStyle: { backgroundColor: C.bg } } as any}>
         {items.map(i => <SocialTab.Screen key={i.key} name={i.key} component={SOCIAL_TABS[i.key]} />)}
       </SocialTab.Navigator>
       {cfg.modules.chat && cfg.features.chatBubble !== false ? <ChatBubble /> : null}
@@ -146,7 +151,7 @@ function ChatTabs() {
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   if (lockOn && !unlocked) return <LockGate title="Hush" onOpen={() => setUnlocked(true)} />;  // Hush app-level chat lock
   return (
-    <ChatTab.Navigator key={items.map(i => i.key).join()} tabBar={p => <ChatTabBar {...p} />} screenOptions={{ headerShown: false, animation: reduceMotion() ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
+    <ChatTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items)} tabBar={p => <ChatTabBar {...p} />} screenOptions={{ headerShown: false, animation: reduceMotion() ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
       {items.map(i => <ChatTab.Screen key={i.key} name={i.key} component={CHAT_TABS[i.key]} />)}
     </ChatTab.Navigator>
   );
