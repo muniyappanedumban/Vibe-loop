@@ -8,7 +8,7 @@ import { View, Text, Pressable, Linking, StyleSheet, Image } from 'react-native'
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, Segmented, StatStrip, Tag, useToast, LoadError } from '../components/UI';
 import { Icon } from '../components/Icon';
-import { SkeletonCard, FadeInUp } from '../lib/motion';
+import { SkeletonCard, FadeInUp, Pulse, useMotion } from '../lib/motion';
 import { MediaTray } from '../components/MediaTray';
 import { useMediaTray } from '../lib/media';
 import { call, online, useSession } from '../lib/api';
@@ -18,7 +18,10 @@ const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { day: 
 const CATS = ['retail', 'food', 'education', 'entertainment', 'tech', 'services', 'travel', 'beauty', 'fitness', 'local', 'other'];
 const STATUS: Record<string, [string, string]> = { draft: [C.inkSoft, C.track], pending: [C.warn, C.warnSoft], changes: [C.warn, C.warnSoft], approved: [C.money, C.moneySoft], active: [C.money, C.moneySoft],
   paused: [C.inkSoft, C.track], rejected: [C.danger, C.dangerSoft], cancelled: [C.inkSoft, C.track], completed: [C.violet, C.violetSoft], verified: [C.money, C.moneySoft], suspended: [C.danger, C.dangerSoft] };
-const Pill = ({ s }: { s: string }) => { const [c, bg] = STATUS[s] ?? [C.inkSoft, C.track]; return <Tag label={s.toUpperCase()} color={c} bg={bg} />; };
+const Pill = ({ s }: { s: string }) => {  // motion: glow.campaign_live (status dot pulses)
+  const [c, bg] = STATUS[s] ?? [C.inkSoft, C.track]; const live = useMotion('glow.campaign_live') && s === 'active';
+  const tag = <Tag label={s.toUpperCase()} color={c} bg={bg} />; return live ? <Pulse>{tag}</Pulse> : tag;
+};
 /** Staging runs on test-mode payments: always say so next to money. */
 export function SandboxBadge() { const api = useSession(x => x.apiUrl); return /staging|localhost|127\.0\.0\.1/.test(api) ? <Tag label="SANDBOX · TEST MONEY" color={C.warn} bg={C.warnSoft} /> : null; }
 

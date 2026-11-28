@@ -10,6 +10,16 @@ import { Card, Btn, Tag } from './UI';
 import { Icon } from './Icon';
 import { call, online, useSession } from '../lib/api';
 import { useMoney } from '../screens/Money2';
+import { Animated as MAnim } from 'react-native';
+import { FadeInUp, useMotion } from '../lib/motion';
+// motion: glow.sponsored_label (quiet fade-in), glow.ad_card_cta (arrow nudges once)
+function Nudge({ children }: { children: React.ReactNode }) {
+  const x = React.useRef(new MAnim.Value(0)).current;
+  React.useEffect(() => { MAnim.sequence([MAnim.delay(600), MAnim.timing(x, { toValue: 4, duration: 160, useNativeDriver: true }), MAnim.timing(x, { toValue: 0, duration: 160, useNativeDriver: true })]).start(); }, [x]);
+  return <MAnim.View style={{ transform: [{ translateX: x }] }}>{children}</MAnim.View>;
+}
+const Cta = ({ children }: { children: React.ReactNode }) => useMotion('glow.ad_card_cta') ? <Nudge>{children}</Nudge> : <>{children}</>;
+const Label = ({ children }: { children: React.ReactNode }) => useMotion('glow.sponsored_label') ? <FadeInUp distance={4}>{children}</FadeInUp> : <>{children}</>;
 
 export type Place = 'feed' | 'explore' | 'flicks' | 'blinks';
 type Ad = { campaignId?: string; id?: string; label: string; sponsor: string; title?: string; body?: string; cta?: string; url?: string; mediaUrl?: string; token?: string; type?: string };
@@ -77,7 +87,7 @@ export function SponsoredCard({ place }: { place: 'feed' | 'explore' }) {
     <Card style={{ marginBottom: 16, padding: 0 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 }}>
         <View style={st.logo}><Icon name="shop" size={16} color={C.violet} /></View>
-        <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{ad.sponsor || 'Sponsored'}</Text><Tag label={(ad.label || 'Sponsored').toUpperCase()} color={C.inkSoft} bg={C.track} /></View>
+        <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{ad.sponsor || 'Sponsored'}</Text><Label><Tag label={(ad.label || 'Sponsored').toUpperCase()} color={C.inkSoft} bg={C.track} /></Label></View>
         <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="trigger" state={menu} />
       </View>
       <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="panel" state={menu} />
@@ -85,7 +95,7 @@ export function SponsoredCard({ place }: { place: 'feed' | 'explore' }) {
       <View style={{ padding: 12 }}>
         {ad.title ? <Text style={T.h3}>{ad.title}</Text> : null}
         {ad.body ? <Text style={[T.small, { marginTop: 4 }]}>{ad.body}</Text> : null}
-        {ad.url ? <Btn small kind="ink" title={ad.cta || 'Learn more'} icon="link" style={{ marginTop: 10 }} onPress={() => { event(ad, 'click'); Linking.openURL(ad.url!).catch(() => {}); }} /> : null}
+        {ad.url ? <Cta><Btn small kind="ink" title={ad.cta || 'Learn more'} icon="link" style={{ marginTop: 10 }} onPress={() => { event(ad, 'click'); Linking.openURL(ad.url!).catch(() => {}); }} /></Cta> : null}
       </View>
     </Card>
   );

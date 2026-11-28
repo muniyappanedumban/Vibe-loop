@@ -536,3 +536,19 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
 .login-form { flex-direction: column; }
 .login-art { background: linear-gradient(160deg, #1B2A7A 0%, #111A55 55%, #0E1838 100%); }
 .login-art .eyebrow { color: #F7A8C9; }
+
+/* ---- Motion & Graphics (owner-approved catalogue, area "Admin panel (web)"); each place gated by body[data-m_*] (motion.ts) ---- */
+@keyframes vl-shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
+@keyframes vl-slide-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes vl-pop{0%{transform:scale(.92);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes vl-zoom{from{transform:scale(.96)}to{transform:scale(1)}}
+@keyframes vl-spin-back{from{transform:rotate(0)}to{transform:rotate(-360deg)}}
+body[data-m_error_field="on"] .errbox,body[data-m_error_field="on"] [aria-invalid="true"]{animation:vl-shake .35s ease-in-out}
+body[data-m_approval_queue="on"] table tbody tr{animation:vl-slide-in .28s ease-out both}
+body[data-m_save="on"] .btn.saved::after{content:" ✓";display:inline-block;animation:vl-pop .3s ease-out}
+body[data-m_publish="on"] .published{animation:vl-pop .35s cubic-bezier(.2,1.4,.4,1)}
+body[data-m_preview_frame="on"] .phone,body[data-m_preview_frame="on"] .preview-frame{animation:vl-zoom .3s ease-out}
+body[data-m_dashboard_numbers="on"] .kpi .num,body[data-m_dashboard_numbers="on"] .stat .num{animation:vl-slide-in .5s ease-out both}
+body[data-m_rollback="on"] .rolled-back .icon{animation:vl-spin-back .6s ease-in-out}
+body[data-m_upload_artwork="on"] progress{transition:width .3s ease}
+@media (prefers-reduced-motion:reduce){body [class],body [aria-invalid]{animation:none!important;transition:none!important}}
