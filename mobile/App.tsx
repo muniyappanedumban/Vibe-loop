@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useBackNav } from './src/lib/backNav';
 import { reduceMotion } from './src/lib/motion';
 import { Platform, View, AppState, Text, Pressable } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -154,6 +155,7 @@ function ChatTabs() {
 const qs = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null);
 
 export default function App() {
+  useBackNav(navRef);  // EM-05-016 admin-configured back on the home screens
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const wait = (p: any) => (p.hasHydrated() ? Promise.resolve() : new Promise<void>(r => p.onFinishHydration(() => r())));

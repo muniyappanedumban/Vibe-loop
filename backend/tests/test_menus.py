@@ -34,3 +34,11 @@ def test_layer_cant_hide_settings_and_lang_labels(client, admin):
     prof = {i["key"]: i for i in cfg["menus"]["profile"]}
     assert prof["keepers"]["label"] == "சேமித்தவை" and prof["hush"]["action"] == "openHush" and len(prof) == 16 and prof["settings"]["enabled"] is True
     assert {i["key"]: i for i in cfg["menus"]["quick"]}["live"]["enabled"] is False
+
+
+def test_back_navigation_config(client, admin):
+    assert client.get("/app-config").json()["menus"]["back"] == {"home": "confirm", "hush": "glow"}
+    for bad in ({"home": "fly"}, {"hush": "exit"}, {"other": 1}):
+        assert client.put("/admin/config/base", headers=admin, json={"menus": {"back": bad}}).status_code == 400, bad
+    assert client.put("/admin/config/base", headers=admin, json={"menus": {"back": {"home": "firstTab"}}}).status_code == 200
+    assert client.get("/app-config").json()["menus"]["back"]["home"] == "firstTab"

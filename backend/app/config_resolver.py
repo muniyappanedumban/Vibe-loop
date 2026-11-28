@@ -46,6 +46,7 @@ BASE_MENUS = {
     "floating": {"enabled": False, "label": "Create", "icon": "plus", "route": "CreateHub"},
     "allowedDomains": [],
 }
+BASE_MENUS["back"] = {"home": "confirm", "hush": "glow"}  # EM-05-016: ask before leaving; Hush home → back to Glow first
 BASE = {
     "menus": BASE_MENUS,
     "modules": {"social": True, "chat": True},
@@ -372,11 +373,22 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
             return "menus.profile must keep an enabled Control Room (SettingsHub) item, so nobody is locked out of their settings"
     return None
 
+BACK_HOME = ("exit", "confirm", "firstTab")  # EM-05-016: Android back on a module's home screen
+BACK_HUSH = ("stay", "glow")                  # back on the Hush home: leave the app as usual, or switch to Glow first
+
+def validate_back(b) -> str | None:
+    if b is None: return None
+    if not isinstance(b, dict) or set(b) - {"home", "hush"}: return "menus.back has home and hush"
+    if "home" in b and b["home"] not in BACK_HOME: return f"menus.back.home is one of {', '.join(BACK_HOME)}"
+    if "hush" in b and b["hush"] not in BACK_HUSH: return f"menus.back.hush is one of {', '.join(BACK_HUSH)}"
+    return None
+
 def validate_menus(m) -> str | None:
     """EM-05-017/018/019: menus can be reordered, renamed, hidden and pointed elsewhere, but only at in-app routes or https
     links on allowed domains; labels 1–30; ≤ 12 items per menu; Settings stays reachable from the profile menu."""
     if m is None: return None
-    if set(m) - set(MENU_LISTS) - {"floating", "allowedDomains"}: return f"menus has {', '.join(MENU_LISTS)}, floating, allowedDomains"
+    if set(m) - set(MENU_LISTS) - {"floating", "allowedDomains", "back"}: return f"menus has {', '.join(MENU_LISTS)}, floating, allowedDomains, back"
+    if err := validate_back(m.get("back")): return err
     doms = m.get("allowedDomains", [])
     if not isinstance(doms, list) or len(doms) > 30 or any(not isinstance(d, str) or not re.match(r"^([a-z0-9-]+\.)+[a-z]{2,}$", d) for d in doms):
         return "menus.allowedDomains: up to 30 domain names like example.org"
