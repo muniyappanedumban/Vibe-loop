@@ -13,6 +13,7 @@ def test_overview_and_telemetry(client, admin, riya):
     assert client.get("/admin/pulse/overview", headers=riya).status_code == 403
     r = client.get("/admin/pulse/overview?days=7", headers=admin).json()
     assert set(r) >= {"people", "modules", "content", "messaging", "calls", "support", "push", "money", "storage", "database", "app"}
+    assert r["money"]["serviceOrders"] == 0 and r["money"]["serviceRevenueByDay"] == {}
     assert r["app"]["sessions"] == 2 and r["app"]["crashFreeShare"] == 0.5 and r["app"]["versions"][0] == {"platform": "android", "version": "2.4.1", "sessions": 2}
     assert r["modules"]["switchesToHush"] == 1 and r["app"]["playbackStartMsAvg"] == 800 and r["database"]["probeMs"] is not None
     with SessionLocal() as db:

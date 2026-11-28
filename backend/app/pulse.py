@@ -8,7 +8,7 @@
     calls        setup success rate, median time to answer
     support      tickets opened, first staff response p50, resolution p50 (Speak Up history)
     push         sent / failed / skipped, success rate
-    money        subscription revenue per day (paid, live-mode orders)
+    money        subscription and service (price book) revenue per day (paid, live-mode orders)
     storage      media bytes stored, by kind
     database     connections in use, a timed probe query
     app          sessions, version adoption, crash-free sessions, playback start time / rebuffers (telemetry)
@@ -119,6 +119,9 @@ def overview(days: int = Query(7, ge=1, le=90), a: M.User = Depends(ANA), db: Se
     subs = db.execute(select(M.Order.paid_at, M.Order.amount).where(M.Order.kind == "subscription", M.Order.status == "paid", M.Order.test_mode.is_(False), M.Order.paid_at >= since)).all()
     rev: dict = {}
     for p_at, amt in subs: rev[_day(p_at)] = rev.get(_day(p_at), 0) + amt
+    svc = db.execute(select(M.Order.paid_at, M.Order.amount).where(M.Order.kind == "service", M.Order.status == "paid", M.Order.test_mode.is_(False), M.Order.paid_at >= since)).all()
+    srev: dict = {}  # EM-22-027: professional/V2 services paid through the price book (kind "service")
+    for p_at, amt in svc: srev[_day(p_at)] = srev.get(_day(p_at), 0) + amt
     storage = {"bytes": int(db.scalar(select(func.coalesce(func.sum(M.MediaFile.size), 0))) or 0),
                "byKind": {k: int(v) for k, v in db.execute(select(M.MediaFile.kind, func.coalesce(func.sum(M.MediaFile.size), 0)).group_by(M.MediaFile.kind)).all()}}
     t0 = time.perf_counter(); db.execute(text("SELECT 1")); probe = round((time.perf_counter() - t0) * 1000, 2)
@@ -130,5 +133,5 @@ def overview(days: int = Query(7, ge=1, le=90), a: M.User = Depends(ANA), db: Se
                               key=lambda x: -x["sessions"]),
            "playbackStartMsAvg": round(ev.get("startupMsTotal", 0) / plays) if plays else None, "rebuffersPerPlay": round(ev.get("rebuffers", 0) / plays, 3) if plays else None}
     return {"days": days, "people": people, "modules": modules, "content": content, "messaging": messaging, "calls": calls, "support": support, "push": push,
-            "money": {"subscriptionRevenueByDay": dict(sorted(rev.items()))}, "storage": storage, "database": {"probeMs": probe, "connections": conns}, "app": app,
+            "money": {"subscriptionRevenueByDay": dict(sorted(rev.items())), "serviceRevenueByDay": dict(sorted(srev.items())), "serviceOrders": len(svc)}, "storage": storage, "database": {"probeMs": probe, "connections": conns}, "app": app,
             "notes": {"privacy": f"Counts only; groups under {K_MIN} people are folded.", "notMeasuredHere": "Host CPU/memory/disk and AI costs come from CloudWatch / the AI provider when configured."}}
