@@ -611,7 +611,7 @@ EM-13-081,13 GLOW – COMPLETE SOCIAL MEDIA FEATURES,Glow Live,Comment filters.,
 EM-13-082,13 GLOW – COMPLETE SOCIAL MEDIA FEATURES,Glow Live,Live reporting.,PARTIAL,POST /reports,backend/app/main.py:530 — generic reports; no live target,Add live report target + fast queue,S
 EM-13-083,13 GLOW – COMPLETE SOCIAL MEDIA FEATURES,Glow Live,Scheduled live events.,PARTIAL,Live Lane countdown (demo LIVES),mobile/src/screens/LiveLane.tsx:30 — upcoming lives from demo seed store,Backend for scheduled lives,M
 EM-13-084,13 GLOW – COMPLETE SOCIAL MEDIA FEATURES,Glow Live,Live event reminders.,PARTIAL,remind edge,backend/app/main.py:516 — remind edge kind; reminder push for live not wired,Push reminder at live start,S
-EM-13-085,13 GLOW – COMPLETE SOCIAL MEDIA FEATURES,Glow Live,Live replay.,MISSING,,no live recording,Live replay (VOD),M
+EM-13-085,13 GLOW – COMPLETE SOCIAL MEDIA FEATURES,Glow Live,Live replay.,IN_PR,,"in open PR #284 (485b598, host posts own recording as a Flick); was MISSING (no live recording)",Live replay (VOD),M
 EM-13-086,13 GLOW – COMPLETE SOCIAL MEDIA FEATURES,Glow Live,Live analytics.,MISSING,,no live analytics,Live analytics,M
 EM-13-087,13 GLOW – COMPLETE SOCIAL MEDIA FEATURES,Glow Live,Emergency stream termination.,MISSING,,no live; Switchboard kill switches only feature-level,Admin emergency end-stream in Mission Control,M
 EM-13-088,13 GLOW – COMPLETE SOCIAL MEDIA FEATURES,Glow Explore,User discovery.,EXISTING,Drift + /search/v2 people,backend/app/routes_search2.py:145 — typo-tolerant people search; mobile/src/screens/Discover.tsx,,-
