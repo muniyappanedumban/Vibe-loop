@@ -172,3 +172,12 @@ def test_graduated_slab_simulator(client, admin, riya):
 def test_percentage_fees_default_off():
     from app import routes_money as RM, config_resolver as R, config as C
     assert RM.DEFAULT_SETTINGS["feePercent"] == 0 and R.BASE["fees"]["platformFee"] == 0 and C.PLATFORM_FEE == 0
+
+
+def test_staff_cannot_publish_own_drafts(client, admin):
+    from tests.test_admin_roles import as_role
+    h = as_role(client, "finance_approver")
+    assert client.put("/admin/prices/jobs.freelance_requirement_posting", json={"price": 600}, headers=h).status_code == 200
+    r = client.post("/admin/prices/publish", json={"note": "self"}, headers=h)
+    assert r.status_code == 409 and "Someone else" in r.json()["detail"]
+    client.delete("/admin/prices/jobs.freelance_requirement_posting/draft", headers=admin)

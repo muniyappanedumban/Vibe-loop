@@ -372,6 +372,11 @@ def publish(b: PublishIn, a: M.User = Depends(perm("pricing.approve")), db: Sess
     if not drafts: raise HTTPException(409, "No drafts to publish")
     from . import makerchecker as MC  # a price change is a policy change: second person when maker-checker is on
     for i in drafts: check_live(i.section, i.code, i.draft.get("price", i.price), i.draft.get("active", i.active))
+    # Four eyes even with the maker-checker switch off: staff can't publish their own drafts. The owner may
+    # (single-owner bootstrap) and it is audited as self-approved.
+    own = [i.code for i in drafts if i.draft_by == a.handle]
+    if own and a.role != "owner": raise HTTPException(409, f"Someone else must publish your own drafts: {', '.join(own[:5])}")
+    if own: audit(db, a.handle, "price.self_approved", ",".join(own)[:300])
     if (g := MC.gate(db, a, "policy", "prices.publish", b.model_dump(), 0, f"publish {len(drafts)} price changes: {b.note}"[:300])): return g
     for i in drafts:
         for k in ("price", "active", "name"):
