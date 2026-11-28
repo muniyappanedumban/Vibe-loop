@@ -86,3 +86,7 @@ Object.assign(ADDON_SCREENS, { FollowList });
 // Muted, hidden, restricted & blocked in one place (EM-17-039/040)
 import { MutedAndBlocked } from '../MutedAndBlocked';
 Object.assign(ADDON_SCREENS, { MutedAndBlocked });
+// Safe search (EM-13-098)
+import { SafeSearch } from '../SafeSearch';
+Object.assign(ADDON_SCREENS, { SafeSearch });
+ADDON_ENTRIES.push({ route: 'SafeSearch', title: 'Safe search', sub: 'Keep sensitive content out of search', icon: 'shield', module: 'glow', flag: 'glow.safeSearch' });
