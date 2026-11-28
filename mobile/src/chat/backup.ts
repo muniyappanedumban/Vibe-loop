@@ -28,28 +28,32 @@ function hmac(key: Uint8Array, msg: Uint8Array): Uint8Array {
   return nacl.hash(outer);
 }
 /** PBKDF2-HMAC-SHA512, first 32 bytes (one block is enough for a 32-byte key). */
-export function deriveKey(pass: string, salt: Uint8Array, rounds = ROUNDS): Uint8Array {
+/** Yields to the UI every few thousand rounds so the screen stays responsive (no worker threads in this RN build). */
+export async function deriveKey(pass: string, salt: Uint8Array, rounds = ROUNDS): Promise<Uint8Array> {
   const p = decodeUTF8(pass); const s1 = new Uint8Array(salt.length + 4); s1.set(salt); s1[salt.length + 3] = 1;
   let u = hmac(p, s1); const t = u.slice();
-  for (let i = 1; i < rounds; i++) { u = hmac(p, u); for (let j = 0; j < t.length; j++) t[j] ^= u[j]; }
+  for (let i = 1; i < rounds; i++) {
+    u = hmac(p, u); for (let j = 0; j < t.length; j++) t[j] ^= u[j];
+    if (i % 4000 === 0) await new Promise(r => setTimeout(r, 0));
+  }
   return t.slice(0, 32);
 }
 
 export type BackupConv = { id: string; title: string; group: boolean; messages: { from: string; at: number; kind: string; text: string }[] };
 export type Backup = { app: 'vibeloop-hush'; v: 1; madeAt: number; convs: BackupConv[] };
 
-export function lock(data: Backup, pass: string): string {
+export async function lock(data: Backup, pass: string): Promise<string> {
   if (pass.length < MIN_PASS) throw new Error(`Use a passphrase of at least ${MIN_PASS} characters`);
-  const salt = nacl.randomBytes(16), nonce = nacl.randomBytes(24), key = deriveKey(pass, salt);
+  const salt = nacl.randomBytes(16), nonce = nacl.randomBytes(24), key = await deriveKey(pass, salt);
   const box = nacl.secretbox(decodeUTF8(JSON.stringify(data)), nonce, key);
   return JSON.stringify({ format: 'vibeloop-hush-backup', v: 1, kdf: { alg: 'pbkdf2-sha512', rounds: ROUNDS, salt: encodeBase64(salt) }, nonce: encodeBase64(nonce), box: encodeBase64(box) });
 }
-export function unlock(file: string, pass: string): Backup {
+export async function unlock(file: string, pass: string): Promise<Backup> {
   let f: any; try { f = JSON.parse(file); } catch { throw new Error('This is not a Hush backup file'); }
   if (f?.format !== 'vibeloop-hush-backup' || f.v !== 1) throw new Error('This is not a Hush backup file');
   const rounds = Number(f.kdf?.rounds);
   if (f.kdf?.alg !== 'pbkdf2-sha512' || !Number.isInteger(rounds) || rounds < MIN_ROUNDS || rounds > MAX_ROUNDS) throw new Error('This backup file uses settings this app won\'t open');
-  const key = deriveKey(pass, decodeBase64(f.kdf.salt), rounds);
+  const key = await deriveKey(pass, decodeBase64(f.kdf.salt), rounds);
   const open = nacl.secretbox.open(decodeBase64(f.box), decodeBase64(f.nonce), key);
   if (!open) throw new Error('Wrong passphrase, or the file was changed');
   return JSON.parse(encodeUTF8(open));
@@ -63,15 +67,15 @@ export async function collect(convs: Conv[], onProgress?: (done: number, total: 
   const out: BackupConv[] = [];
   for (let i = 0; i < convs.length; i++) {
     const c: any = convs[i]; onProgress?.(i, convs.length);
-    // Every message, not just the newest page: walk back with before=<oldest at>. Messages sharing a millisecond at a
-    // page edge are caught by asking for oldest+1 and dropping ids we already have; stop when a page adds nothing.
-    const seen = new Set<string>(); let msgs: any[] = []; let before: number | undefined; let failed = false;
-    for (let guard = 0; guard < 2000; guard++) {
+    // Every message, not just the newest page: walk back with before=<oldest at>&beforeId=<its id> (exact paging, even
+    // when many messages share one millisecond). Stop on a short page or one that adds nothing new.
+    const seen = new Set<string>(); let msgs: any[] = []; let cur: { at: number; id: string } | undefined; let failed = false;
+    for (let guard = 0; guard < 5000; guard++) {
       let page: any[];
-      try { page = await get(`/conv/${c.id}/messages?limit=100${before !== undefined ? `&before=${before}` : ''}`); } catch { failed = true; break; }
+      try { page = await get(`/conv/${c.id}/messages?limit=100${cur ? `&before=${cur.at}&beforeId=${encodeURIComponent(cur.id)}` : ''}`); } catch { failed = true; break; }
       const fresh = page.filter(m => !seen.has(m.id)); fresh.forEach(m => seen.add(m.id));
       if (!fresh.length) break;
-      msgs = [...fresh, ...msgs]; before = Math.min(...page.map(m => m.at)) + 1;
+      msgs = [...fresh, ...msgs]; cur = { at: page[0].at, id: page[0].id };   // page is oldest-first
       if (page.length < 100) break;
     }
     if (failed && !msgs.length) continue;

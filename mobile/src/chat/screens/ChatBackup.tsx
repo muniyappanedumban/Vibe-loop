@@ -36,8 +36,8 @@ export function ChatBackup({ navigation }: any) {
     try {
       setBusy('Reading your chats…');
       const data = await collect(convs, (d, t) => setBusy(`Reading chats ${d}/${t}…`));
-      setBusy('Locking the file…'); await new Promise(r => setTimeout(r, 30));
-      const text = lock(data, p1);
+      setBusy('Locking the file… (a few seconds)');
+      const text = await lock(data, p1);
       setBusy('Choose where to save it…');
       const dir = await Directory.pickDirectoryAsync();
       const f = dir.createFile(`hush-backup-${new Date().toISOString().slice(0, 10)}.vlbackup`, 'application/octet-stream'); f.write(text);
@@ -47,7 +47,7 @@ export function ChatBackup({ navigation }: any) {
   };
   const open = async () => {
     const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, type: '*/*' }); if (r.canceled) return;
-    try { setBusy('Unlocking…'); await new Promise(x => setTimeout(x, 30)); const txt = await new File(r.assets[0].uri).text(); setOpened(unlock(txt, openPass)); setOpenPass(''); }
+    try { setBusy('Unlocking…'); await new Promise(x => setTimeout(x, 30)); const txt = await new File(r.assets[0].uri).text(); setOpened(await unlock(txt, openPass)); setOpenPass(''); }
     catch (e: any) { show(e?.message ?? 'Could not open the backup', true); } finally { setBusy(null); }
   };
   const conv = opened?.convs.find(c => c.id === view);

@@ -11,20 +11,22 @@ const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.Co
 const mod = { exports: {} }; new Function('require', 'module', 'exports', js)(n => ({ tweetnacl: nacl, 'tweetnacl-util': util, '../lib/api': { call: async () => [] }, './e2ee': { decrypt: async () => null } })[n] ?? req(n), mod, mod.exports);
 const B = mod.exports;
 
-// 1) paging: 250 messages, 3 of them sharing the ms at the first page edge
-const all = Array.from({ length: 250 }, (_, i) => ({ id: 'm' + i, at: 1000 + i - (i >= 148 && i <= 150 ? i - 148 : 0), from: 'me', kind: 'text', text: 't' + i }));
-const get = async p => { const u = new URL('http://x' + p); const before = u.searchParams.get('before'); const lim = Number(u.searchParams.get('limit'));
-  const rows = all.filter(m => before == null || m.at < Number(before)).sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : -1)).slice(0, lim); return rows.reverse(); };
+// 1) paging: 450 messages; 250 of them share ONE millisecond (more than a page), mimicking the server's (at, id) order
+const all = Array.from({ length: 450 }, (_, i) => ({ id: 'm' + String(i).padStart(4, '0'), at: i < 100 ? 1000 + i : i < 350 ? 5000 : 6000 + i, from: 'me', kind: 'text', text: 't' + i }));
+const get = async p => { const u = new URL('http://x' + p); const before = u.searchParams.get('before'); const bid = u.searchParams.get('beforeId'); const lim = Number(u.searchParams.get('limit'));
+  const rows = all.filter(m => before == null || m.at < Number(before) || (bid && m.at === Number(before) && m.id < bid)).sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : -1)).slice(0, lim); return rows.reverse(); };
 const b = await B.collect([{ id: 'c1', title: 'Riya', group: false, members: [{ id: 'u', name: 'Riya' }] }], undefined, get);
-assert.equal(b.convs[0].messages.length, 250, 'all 250 messages collected'); console.log('ok paging: 250/250');
+assert.equal(b.convs[0].messages.length, 450, 'all 450 messages collected'); console.log('ok paging: 450/450 incl. 250 in one millisecond');
 
 // 2) KDF strength + parity with Node
 assert.ok(B.ROUNDS >= 210000); const salt = Buffer.from('0123456789abcdef');
-assert.equal(Buffer.from(B.deriveKey('correct horse battery', new Uint8Array(salt), 1000)).toString('hex'), crypto.pbkdf2Sync('correct horse battery', salt, 1000, 32, 'sha512').toString('hex'));
-assert.throws(() => B.lock({ app: 'vibeloop-hush', v: 1, madeAt: 1, convs: [] }, 'short'), /at least 10/); console.log('ok kdf: pbkdf2-sha512', B.ROUNDS, '+ 10-char minimum');
+assert.equal(Buffer.from(await B.deriveKey('correct horse battery', new Uint8Array(salt), 1000)).toString('hex'), crypto.pbkdf2Sync('correct horse battery', salt, 1000, 32, 'sha512').toString('hex'));
+await assert.rejects(B.lock({ app: 'vibeloop-hush', v: 1, madeAt: 1, convs: [] }, 'short'), /at least 10/); console.log('ok kdf: pbkdf2-sha512', B.ROUNDS, '+ 10-char minimum');
 
 // 3) rounds bounds checked before deriving
 const bad = JSON.stringify({ format: 'vibeloop-hush-backup', v: 1, kdf: { alg: 'pbkdf2-sha512', rounds: 1e12, salt: 'AAAAAAAAAAAAAAAAAAAAAA==' }, nonce: 'A'.repeat(32), box: 'AA==' });
-const t0 = Date.now(); assert.throws(() => B.unlock(bad, 'whatever-long'), /won't open/); assert.ok(Date.now() - t0 < 100, 'refused instantly');
-assert.throws(() => B.unlock(bad.replace('1000000000000', '5'), 'whatever-long'), /won't open/); console.log('ok bounds: crafted round counts refused instantly');
-const f = B.lock({ app: 'vibeloop-hush', v: 1, madeAt: 1, convs: [] }, 'a long passphrase'); assert.equal(B.unlock(f, 'a long passphrase').app, 'vibeloop-hush'); console.log('ok round trip');
+const t0 = Date.now(); await assert.rejects(B.unlock(bad, 'whatever-long'), /won't open/); assert.ok(Date.now() - t0 < 100, 'refused instantly');
+await assert.rejects(B.unlock(bad.replace('1000000000000', '5'), 'whatever-long'), /won't open/); console.log('ok bounds: crafted round counts refused instantly');
+// 4) the KDF yields: a timer set before locking fires before the lock finishes (UI thread isn't frozen)
+let ticked = false; setTimeout(() => { ticked = true; }, 0); const pf = B.lock({ app: 'vibeloop-hush', v: 1, madeAt: 1, convs: [] }, 'a long passphrase'); await pf; assert.ok(ticked, 'event loop ran during KDF'); console.log('ok kdf yields to the UI');
+const f = await B.lock({ app: 'vibeloop-hush', v: 1, madeAt: 1, convs: [] }, 'a long passphrase'); assert.equal((await B.unlock(f, 'a long passphrase')).app, 'vibeloop-hush'); console.log('ok round trip');

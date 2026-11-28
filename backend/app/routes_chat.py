@@ -167,12 +167,14 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
     return conv_json(db, c, u)
 
 @router.get("/conv/{cid}/messages")
-def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """Newest `limit` (≤100) messages, oldest first. Page back with before=<at of the oldest message you have>."""
+def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = None, beforeId: str | None = Query(default=None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Newest `limit` (≤100) messages, oldest first. Page back with before=<at of the oldest message you have>; add
+    beforeId=<its id> to page exactly (messages sharing that millisecond are split by id, matching the sort order)."""
     c = get_conv(db, cid, u); limit = min(limit, 100); now = M.now_ms()
     q = select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, or_(M.ChatMsg.expires_at == None, M.ChatMsg.expires_at > now),  # noqa: E711
                                 or_(M.ChatMsg.send_at == None, M.ChatMsg.send_at <= now, M.ChatMsg.sender == u.id))  # noqa: E711
-    if before is not None: q = q.where(M.ChatMsg.at < before)
+    if before is not None:
+        q = q.where(or_(M.ChatMsg.at < before, and_(M.ChatMsg.at == before, M.ChatMsg.id < beforeId))) if beforeId else q.where(M.ChatMsg.at < before)
     msgs = list(reversed(db.scalars(q.order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(limit)).all()))
     hidden = set(((c.state or {}).get(u.id) or {}).get("hidden") or [])  # V7: "Delete for me"
     if hidden: msgs = [m for m in msgs if m.id not in hidden]
