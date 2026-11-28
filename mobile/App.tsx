@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { isDark } from './src/theme/appearance';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, createNavigationContainerRef, DefaultTheme } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { C } from './src/theme/tokens';
@@ -85,7 +86,13 @@ const SocialTab = createBottomTabNavigator();
 const ChatTab = createBottomTabNavigator();
 export const navRef = createNavigationContainerRef<any>();
 // Promotion Centre hosts need the current screen (never interrupt calls/sign-in/payments) and the Glow/Hush module.
-const trackRoute = () => { const r = navRef.getCurrentRoute(); useRoute.setState({ name: r?.name ?? null, module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
+const trackRoute = () => { const r = navRef.getCurrentRoute(); useRoute.setState({ name: r?.name ?? null, module: useSession.getState().module === 'chat' ? 'chat' : 'social' });
+  if (r?.name && (SOCIAL_TABS[r.name] || CHAT_TABS[r.name])) AsyncStorage.setItem('vibeloop.lastTab', (SOCIAL_TABS[r.name] ? 'Main|' : 'ChatMain|') + r.name).catch(() => {}); };  // CAT10K M092.A04
+/** CAT10K M092.A04 restore last tab: reopening the app returns to the tab you were on (unless a link opened something else). */
+const restoreLastTab = () => {
+  if (!require('./src/lib/catalog10k').catalogOn(require('./src/lib/catalog10k').itemId(92, 4, 1), 'glow')) return;
+  AsyncStorage.getItem('vibeloop.lastTab').then(v => { const [stack, tab] = (v ?? '').split('|'); if (stack && tab && navRef.isReady() && (SOCIAL_TABS[tab] || CHAT_TABS[tab])) navRef.navigate(stack, { screen: tab }); }).catch(() => {});
+};
 setNavigator((route, params) => { try { (navRef as any).navigate(route, params); } catch {} });
 useSession.subscribe(s => useRoute.setState({ module: s.module === 'chat' ? 'chat' : 'social' }));
 
@@ -171,7 +178,8 @@ export default function App() {
   const root = chatRoot ? 'ChatMain' : 'Main';
   const initial = target === 'Onboarding' || target === 'SignIn' ? target : !target && mode === 'none' ? 'Onboarding' : root;
   const onReady = () => {
-    if (!target || target === 'Onboarding' || target === 'SignIn') return;
+    if (!target) { if (useSession.getState().mode === 'online') restoreLastTab(); return; }
+    if (target === 'Onboarding' || target === 'SignIn') return;
     const params: any = {}; q?.forEach((v, k) => { if (k !== 's' && k !== 'm') params[k] = v; });
     if (SOCIAL_TABS[target]) navRef.navigate('Main', { screen: target });
     else if (CHAT_TABS[target]) navRef.navigate('ChatMain', { screen: target });

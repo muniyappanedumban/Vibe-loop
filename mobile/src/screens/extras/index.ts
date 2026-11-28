@@ -59,3 +59,6 @@ ADDON_ENTRIES.push({ route: 'Balance', title: 'Balance', sub: 'Focus streak, wee
 import { Flashcards } from '../Flashcards';
 Object.assign(ADDON_SCREENS, { Flashcards });
 ADDON_ENTRIES.push({ route: 'Flashcards', title: 'Flashcards', sub: 'Spaced revision with a daily reminder', icon: 'spark', module: 'glow' } as any);
+import { QuickNotes } from '../QuickNotes';
+Object.assign(ADDON_SCREENS, { QuickNotes });
+ADDON_ENTRIES.push({ route: 'QuickNotes', title: 'Quick notes', sub: 'Private notes with reminders', icon: 'spark', module: 'glow' } as any);

@@ -34,7 +34,7 @@ quietHours, Night Owl). Skipped because others own them: vibeloop5 #266–#270 (
 (vibeloop3 #257/#423), content-prefs app UI (#312/#316), help screens (#345/#348).
 
 Next batches (MISSING, user-facing, no paid provider): feed density/preferred media (M098), revision reminder & flashcards (M084),
-favourite chat & quick note (M094), restore last tab (M092.A04), 
+
 
 Batch 6 (M082 Feedback — idea board):
 - A01 in-app suggestion · A02 feature-request vote · A05 status · A06 idea board · A07 follow-up (author notified of status) · A08 privacy (first name only) · A09 history (`/me/ideas`)
@@ -51,3 +51,7 @@ Batch 8 (M084 Study tools):
 Batch 9:
 - M100.A01 Important digest — the stored `digest: daily` preference now sends ONE evening notice (20:00 local) summing up unread activity; nothing when nothing is unread; background loop "digest"; preview `/me/digest/preview`
 - M093.A07 Voice speed (Read aloud in chats) · M093.A06 Caption background (as posted / solid / see-through / none) — `/me/a11y-prefs`, applied in Chats and VideoClip captions
+
+Batch 10:
+- M094.A02 Quick note (also EM-14-004 Vibe Note reminders) — private notes, pin, search, reminder notice when due (loop "notes"); app `QuickNotes`
+- M092.A04 Restore last tab — reopening the app returns to the tab you were on (not when a link opened something else)
