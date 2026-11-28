@@ -83,7 +83,7 @@ function WatchPartyScreen({ navigation, route }: any) {
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>{bursts.map((b, n) => <View key={b.k} style={{ position: 'absolute', right: 24 + (n % 3) * 26, bottom: 60 + n * 40 }}><VibeMoji id={b.moji} size={44} /></View>)}</View>
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingBottom: ins.bottom + 16, paddingTop: 12 }}>
-        {PARTY_MOJI.map(m => <Pressable key={m} onPress={() => { burst(m); rtSend({ type: 'party.react', convId, moji: m }); }} accessibilityLabel={`React ${m}`}><VibeMoji id={m} size={40} /></Pressable>)}
+        {PARTY_MOJI.map(m => <Pressable accessibilityRole="button" key={m} onPress={() => { burst(m); rtSend({ type: 'party.react', convId, moji: m }); }} accessibilityLabel={`React ${m}`}><VibeMoji id={m} size={40} /></Pressable>)}
       </View>
       {toast}
     </View>

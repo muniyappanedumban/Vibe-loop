@@ -23,7 +23,7 @@ export function ProductTags({ postId, count, navigation }: { postId: string; cou
     <View style={{ marginHorizontal: 12, marginTop: 8 }}>
       <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={`Shop ${count} tagged product${count === 1 ? '' : 's'}`}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: '#E5F6EE' }}>
-        <Icon name="shop" size={13} color="#12A27C" /><Text style={{ color: '#0E7A4F', fontWeight: '700', fontSize: 12 }}>Shop · {count}</Text>
+        <Icon name="shop" size={13} color="#0D795C" /><Text style={{ color: '#0E7A4F', fontWeight: '700', fontSize: 12 }}>Shop · {count}</Text>
       </Pressable>
       {open ? (items === null ? <ActivityIndicator color={C.violet} style={{ marginTop: 6 }} /> : (
         <View style={{ gap: 6, marginTop: 6 }}>
