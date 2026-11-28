@@ -57,7 +57,7 @@ export function SignIn() {
       <div className="auth__glow" aria-hidden /><LookPicker />
       <form className="card auth__card rise" onSubmit={submit} aria-labelledby="auth-h">
         <p className="brand brand--lg"><Logo size={36} /> <span>VibeLoop <b>Adforge</b></span></p>
-        <h1 id="auth-h">{ticket ? 'Enter your 2-step code' : 'Sign in to advertise on Glow'}</h1>
+        <h1 id="auth-h"><svg className="signin-lock" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><path className="shackle" d="M10 14v-4a6 6 0 0 1 12 0v4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/><rect x="7" y="14" width="18" height="13" rx="3" fill="currentColor" opacity=".85"/></svg>{ticket ? 'Enter your 2-step code' : 'Sign in to advertise on Glow'}</h1>
         <p className="muted">One VibeLoop account for everything. There is no separate advertiser password.</p>
         {!ticket && <div className="tabs" role="tablist" aria-label="How to sign in">{tabs.map(([k, label]) =>
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' tab--on' : '')} onClick={() => { setTab(k); a.setErr(null); setGNote(null); }}>{label}</button>)}</div>}

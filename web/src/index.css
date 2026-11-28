@@ -157,3 +157,19 @@ details.more{margin:6px 0 14px}details.more>summary{cursor:pointer;font-weight:6
 .caphelp{margin:-6px 0 12px}.caphelp .row{gap:12px;flex-wrap:wrap;align-items:center}.warn{color:var(--warn)}
 .ideas{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:8px}.ideas li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:10px}
 .ideas p{margin:2px 0 0}
+/* ---- motion plan 266 · web keys (each scoped to its html class; motion.ts removes the class when admin/visitor turns it off) ---- */
+.m-both-hero .hero__tile{animation:floatIn .5s cubic-bezier(.2,.8,.2,1) both}
+.m-both-hero .hero__tile:nth-child(2){animation-delay:.06s}.m-both-hero .hero__tile:nth-child(3){animation-delay:.12s}.m-both-hero .hero__tile:nth-child(4){animation-delay:.18s}
+@keyframes floatIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.m-both-campaign-wizard-steps .steps li.on button{box-shadow:0 0 0 0 color-mix(in srgb,var(--brand) 50%,transparent);animation:stepGlow 1.6s ease-out 1}
+.m-both-campaign-wizard-steps .steps li.done button{animation:stepDone .35s ease-out}
+@keyframes stepGlow{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--brand) 55%,transparent)}100%{box-shadow:0 0 0 12px transparent}}
+@keyframes stepDone{0%{transform:scale(.9)}60%{transform:scale(1.06)}100%{transform:none}}
+.m-both-plan-cards .card,.m-both-plan-cards .stat,.m-both-plan-cards .size{transition:transform .18s ease,box-shadow .18s ease}
+.m-both-plan-cards .cards .card:hover,.m-both-plan-cards .stat:hover,.m-both-plan-cards .size:hover{transform:translateY(-3px);box-shadow:0 12px 26px rgba(0,0,0,.10)}
+.signin-lock{display:inline-block;vertical-align:-3px;margin-right:6px}
+.m-both-sign-in .signin-lock .shackle{transform-origin:16px 11px;animation:lockOpen .9s .3s cubic-bezier(.3,1.4,.5,1) both}
+@keyframes lockOpen{0%{transform:none}60%{transform:translateY(-3px) rotate(-18deg)}100%{transform:translateY(-2px) rotate(-14deg)}}
+.typing{display:inline-flex;gap:3px;margin-left:6px;vertical-align:middle}.typing i{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.4}
+.m-both-help-search-public .typing i{animation:dot 1s infinite}.m-both-help-search-public .typing i:nth-child(2){animation-delay:.15s}.m-both-help-search-public .typing i:nth-child(3){animation-delay:.3s}
+@keyframes dot{0%,100%{opacity:.3;transform:none}50%{opacity:1;transform:translateY(-3px)}}

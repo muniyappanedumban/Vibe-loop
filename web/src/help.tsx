@@ -66,7 +66,7 @@ export function HelpCenter() {
         <h1>Run ads that people actually want to see.</h1>
         <p className="help__lead">Short, honest guides: what to do, what to avoid, how to get leads and how delivery works.</p>
         <div className="row help__actions">
-          <input className="help__search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search help — e.g. refund, PIN code, leads" aria-label="Search help" />
+          {q.trim() && <span className="typing" aria-hidden="true"><i /><i /><i /></span>}<input className="help__search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search help — e.g. refund, PIN code, leads" aria-label="Search help" />
           <button type="button" className="btn btn--primary" onClick={() => { document.querySelectorAll('.help details').forEach(d => d.setAttribute('open', '')); window.print(); }}>Download guide (PDF)</button>
         </div>
         <nav className="help__toc" aria-label="On this page"><a href="#/support" onClick={e => { e.preventDefault(); document.getElementById('h-do')?.scrollIntoView({ behavior: 'smooth' }); }}>Do &amp; don't</a>
