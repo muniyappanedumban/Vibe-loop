@@ -2,6 +2,24 @@
 
 Each session appends: changed files/PRs, tests, migrations, flags, known issues, next task. Newest first.
 
+## 2026-11-28 (day) — vibeloop1 (coordinator)
+
+- Owner directives: "complete execution across VibeLoop 1–6" (summary .coord/OWNER_DIRECTIVE_COMPLETE_EXECUTION_2026-11-28.md):
+  no merging PRs, no deploy, batch pushes, old pending work first, one checklist. Owner OK'd: closing #327/#337/#375
+  (already on develop), each session merging develop into its own branches, colour studio + shareable themes (#423).
+- Merge guide for the owner: .coord/MERGE_ORDER.md (stacks, 19 migration PRs in token order, independent PRs). Develop
+  migration head is still d2a4b6c8e0f1. Fixed a real id clash: Blueprint migration is now bbce524573b6.
+- Built today (all open PRs, focused tests on a private Postgres):
+  Glow Live #284 — reactions, replay, questions, votes, audio rooms, Live Shield, guests, moderators, analytics, shared
+  room_token(sources) used by vibeloop6's group calls #470. Blueprint #304 — 41 components, screen settings, testers,
+  last-known-good, emergency rollback, export/import, admin phone preview. Resilience #326 — safe retries with backoff.
+  Tests/QA — #406 app unit tests, #407 language packs, #415 DR drill (1M posts: restore 12.9 s), #416 feature test
+  matrix (672/680 calls tested), #425 untested routes + tier-cap and Loop-clone bug fixes, #445 every screen with the
+  server down/slow (0 problems; Cashout ₹0 bug fixed), #394 placeholder scan + unused routes, #387 a11y (200/242 clean),
+  #411 CI + Caddy for the advertiser portal.
+- Open for the owner: GitHub Actions billing (nothing can merge on green); self-hosted voice/translation #453–#455
+  (server RAM); brand colour shades (A11Y-2); a multi-language word filter; AWS connector on the wrong account.
+
 ## 2026-11-28 (early) — vibeloop1
 - CI still billing-blocked (every job fails in 2-3 s). Nothing merged since #265. I hold the migration token for #269 -> #284.
 - New PRs: #325 config history + rollback; #326 circuit breakers + dead-letter queue (migration c8e0a2b4d6f9, end of line);
