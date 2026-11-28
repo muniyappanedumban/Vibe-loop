@@ -9,6 +9,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Image, Linking, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { C, S, T } from '../theme/tokens';
+import { CC } from '../chat/theme';   // Hush rows use the Hush palette
 import { Card, Btn, Tag } from './UI';
 import { Icon } from './Icon';
 import { call, online, useSession } from '../lib/api';
@@ -131,7 +132,7 @@ export function HushSponsoredRow({ place }: { place: HushPlace }) {
   return (
     <View style={hst.wrap} accessibilityLabel={`Sponsored by ${ad.sponsor || 'an advertiser'}`}>
       <View style={hst.row}>
-        {img ? <Image source={{ uri: img }} style={hst.thumb} accessibilityIgnoresInvertColors /> : <View style={[hst.thumb, hst.blank]}><Icon name="shop" size={18} color={C.inkSoft} /></View>}
+        {img ? <Image source={{ uri: img }} style={hst.thumb} accessibilityIgnoresInvertColors /> : <View style={[hst.thumb, hst.blank]}><Icon name="shop" size={18} color={CC.inkSoft} /></View>}
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={hst.label}>{(ad.label || 'Sponsored').toUpperCase()} · {ad.sponsor || 'Advertiser'}</Text>
           {ad.title ? <Text style={hst.title} numberOfLines={1}>{ad.title}</Text> : null}
@@ -145,10 +146,10 @@ export function HushSponsoredRow({ place }: { place: HushPlace }) {
   );
 }
 const hst = StyleSheet.create({
-  wrap: { borderWidth: 1, borderColor: C.line, borderRadius: 14, marginVertical: 6, overflow: 'hidden', backgroundColor: C.surface },
+  wrap: { borderWidth: 1, borderColor: CC.line, borderRadius: 14, marginVertical: 6, overflow: 'hidden', backgroundColor: CC.surface },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 },
-  thumb: { width: 44, height: 44, borderRadius: 10 }, blank: { backgroundColor: C.track, alignItems: 'center', justifyContent: 'center' },
-  label: { fontSize: 11, fontWeight: '700', letterSpacing: 0.4, color: C.inkSoft }, title: { fontWeight: '700', color: C.ink }, body: { fontSize: 13, color: C.inkSoft },
-  cta: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: C.line }, ctaT: { fontWeight: '700', color: C.ink, fontSize: 13 },
+  thumb: { width: 44, height: 44, borderRadius: 10 }, blank: { backgroundColor: CC.bg, alignItems: 'center', justifyContent: 'center' },
+  label: { fontSize: 11, fontWeight: '700', letterSpacing: 0.4, color: CC.inkSoft }, title: { fontWeight: '700', color: CC.ink }, body: { fontSize: 13, color: CC.inkSoft },
+  cta: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: CC.line }, ctaT: { fontWeight: '700', color: CC.ink, fontSize: 13 },
 });
 
