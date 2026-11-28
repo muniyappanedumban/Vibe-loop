@@ -168,6 +168,7 @@ export function SettingsHub({ navigation }: any) {
         <Row icon="smile" tint={C.tangerine} title="VibeMoji & Reaction Pack" sub="1000 original emoji" onPress={() => navigation.navigate('Emoji')} />
       </Card>
       <Card style={{ marginTop: 12 }}>
+        <Row icon="lock" tint={C.violet} title="What uses your data" sub="Optional features and whether their data stays on this phone" onPress={() => navigation.navigate('DataUse')} />
         <Row icon="eye" tint={C.violet} title="Privacy dashboard" sub="What we hold about you, devices, who saw your Blinks" onPress={() => navigation.navigate('PrivacyDashboard')} />
         <Row icon="clock" tint="#14B88D" title="Wellbeing" sub="Daily limit, break reminders, bedtime, quiet mode" onPress={() => navigation.navigate('Wellbeing')} />
         <Row icon="chart" tint={C.pink} title="Creator insights" sub="Views, engagement, followers, earnings" onPress={() => navigation.navigate('CreatorInsights')} />
