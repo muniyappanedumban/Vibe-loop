@@ -6,13 +6,13 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleProp, ViewStyle } from 'react-native';
 import { useMotion, FadeInUp, PopIn, Pulse } from '../lib/motion';
 
-type Kind = 'rise' | 'pop' | 'pulse' | 'swing' | 'bounce' | 'spin' | 'fade' | 'shake' | 'slide';
+type Kind = 'rise' | 'pop' | 'pulse' | 'swing' | 'bounce' | 'spin' | 'fade' | 'shake' | 'slide' | 'sweep';
 const ND = true;
 
-function Once({ kind, children, style, loop }: { kind: 'swing' | 'bounce' | 'spin' | 'fade' | 'shake' | 'slide'; children: React.ReactNode; style?: StyleProp<ViewStyle>; loop?: boolean }) {
+function Once({ kind, children, style, loop }: { kind: 'swing' | 'bounce' | 'spin' | 'fade' | 'shake' | 'slide' | 'sweep'; children: React.ReactNode; style?: StyleProp<ViewStyle>; loop?: boolean }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    const t = Animated.timing(v, { toValue: 1, duration: kind === 'spin' ? 700 : kind === 'fade' ? 260 : 600, easing: kind === 'bounce' ? Easing.bounce : Easing.out(Easing.cubic), useNativeDriver: ND });
+    const t = Animated.timing(v, { toValue: 1, duration: kind === 'sweep' ? 1600 : kind === 'spin' ? 700 : kind === 'fade' ? 260 : 600, easing: kind === 'bounce' ? Easing.bounce : Easing.out(Easing.cubic), useNativeDriver: ND });
     const a = loop ? Animated.loop(Animated.sequence([t, Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: ND }), Animated.delay(900)])) : t;
     a.start(); return () => a.stop();
   }, []);
@@ -20,6 +20,7 @@ function Once({ kind, children, style, loop }: { kind: 'swing' | 'bounce' | 'spi
     : kind === 'shake' ? [{ translateX: v.interpolate({ inputRange: [0, .2, .4, .6, .8, 1], outputRange: [0, -6, 6, -4, 4, 0] }) }]
     : kind === 'bounce' ? [{ translateY: v.interpolate({ inputRange: [0, .5, 1], outputRange: [0, -6, 0] }) }]
     : kind === 'spin' ? [{ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }]
+    : kind === 'sweep' ? [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, 250] }) }]
     : kind === 'slide' ? [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] : [];
   return <Animated.View style={[style, { opacity: kind === 'fade' || kind === 'slide' ? v : 1, transform: tr as any }]}>{children}</Animated.View>;
 }

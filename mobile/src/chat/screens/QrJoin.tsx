@@ -5,6 +5,7 @@ import { View, Text, Platform } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CInput, CToggle, useCToast, ct } from '../ui';
 import { call, online } from '../../lib/api';
 import { chat } from '../useChat';
+import { Mo } from '../hush-motionKit';
 
 const tokenOf = (s: string) => { const m = s.trim().match(/(?:vibeloop:\/\/qr\/|\/qr\/)?([A-Za-z0-9_-]{10,64})$/); return m ? m[1] : null; };
 type Preview = { kind: 'join' | 'request'; target: { kind: 'town' | 'group'; id: string; name: string; rules?: boolean; members?: number; purpose?: string }; alreadyMember: boolean; expiresAt: number };
@@ -30,6 +31,7 @@ export function QrJoin({ navigation, route }: any) {
       {!tok ? <>
         {Cam && perm?.granted ? <View style={{ height: 280, borderRadius: 18, overflow: 'hidden', marginBottom: 12 }}>
           <Cam.CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={({ data }: any) => { const t = tokenOf(String(data)); if (t) setTok(t); }} />
+          <Mo motionKey="hush.scanner" as="sweep" loop style={{ position: 'absolute', left: 16, right: 16, top: 12, height: 2 }}><View style={{ height: 2, backgroundColor: '#2BD9A8', opacity: 0.9 }} /></Mo>
         </View> : Cam ? <CBtn title="Allow the camera to scan" icon="camera" onPress={() => ask()} /> : null}
         <CInput label="Or paste the invite link" value={raw} onChangeText={setRaw} autoCapitalize="none" placeholder="vibeloop://qr/…" />
         <CBtn title="Open" disabled={!tokenOf(raw)} onPress={() => setTok(tokenOf(raw))} />
