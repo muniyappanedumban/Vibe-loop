@@ -289,6 +289,15 @@ CSS += """body{background:var(--bg);color:var(--ink);font-family:ui-sans-serif,-
 .stage{border-radius:20px;box-shadow:0 30px 80px -40px rgb(91 76 245/.6)}.descbox{background:#EFEDF8;border-radius:18px}
 footer{border-top:1px solid #E3E0EF;margin-top:32px}
 @media (max-width:520px){.night{border-radius:0;margin:0 0 16px}}
+.shorts{margin:28px 0}.shorts h2{display:flex;align-items:center;gap:10px;font-size:22px}.lime-dot{width:12px;height:12px;border-radius:50%;background:#D4FF3F;box-shadow:0 0 0 4px rgb(212 255 63/.25)}
+.srow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(160px,200px);gap:14px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}.srow.wrapg{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));overflow:visible}
+.short{display:block;text-decoration:none;color:var(--ink);scroll-snap-align:start}.sth{position:relative;aspect-ratio:9/16;border-radius:18px;overflow:hidden;background:#0B0A14}.sth video{width:100%;height:100%;object-fit:cover;pointer-events:none}
+.short .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:8px 0 2px;font-size:15px}.short:hover .sth{box-shadow:0 18px 40px -18px rgb(91 76 245/.55)}
+.chead{margin:0 0 18px}.chead .cover{height:clamp(110px,18vw,210px);border-radius:22px}.cbar{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin:18px 4px 6px}
+.cbar .av{width:clamp(72px,10vw,128px);height:clamp(72px,10vw,128px);font-size:clamp(28px,4vw,48px);flex:none}.cmeta{flex:1;min-width:220px}.cmeta h1{margin:0;font-size:clamp(24px,3vw,36px)}.cmeta p{margin:4px 0}.cbio{color:var(--ink);max-width:640px}
+.ctabs{display:flex;flex-wrap:nowrap;gap:4px;border-bottom:1px solid #E3E0EF;overflow-x:auto;margin-top:12px}.ctab{padding:12px 16px;font-weight:700;text-decoration:none;color:#5D5A72;border-bottom:3px solid transparent;white-space:nowrap}
+.ctab.on{color:var(--ink);border-bottom-color:var(--b)}.ctab:hover{color:var(--ink)}.about{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px}
+@media (max-width:860px){.about{grid-template-columns:minmax(0,1fr)}}@media (max-width:520px){.chead .cover{border-radius:0}.cbar,.ctabs{margin-left:12px;margin-right:12px}}
 @media (prefers-reduced-motion:no-preference){.hero:before,.night:before{animation:vlDrift 18s ease-in-out infinite alternate}
 main>*{animation:vlRise .45s cubic-bezier(.2,.8,.2,1) both}.vgrid .tile{animation:vlRise .5s cubic-bezier(.2,.8,.2,1) both}
 .vgrid .tile:nth-child(2){animation-delay:.04s}.vgrid .tile:nth-child(3){animation-delay:.08s}.vgrid .tile:nth-child(4){animation-delay:.12s}.vgrid .tile:nth-child(n+5){animation-delay:.16s}
@@ -336,8 +345,15 @@ def home(req: Request, topic: str = Query("", max_length=30), db: Session = Depe
         topics = sorted({p.interest for p, _ in allp if p.interest})
         rows = [(p, u) for p, u in allp if not topic or p.interest == topic]
         chips = "".join(f'<a class="chip{" on" if (t == topic or (not t and not topic)) else ""}" href="{bb}/{("?topic=" + E(t)) if t else ""}">{E(t or "All")}</a>' for t in ["", *topics])
-        grid = "".join(_card(req, p, u) for p, u in rows[:48]) or "<p class='muted'>No public Drops yet.</p>"
-        return page(req, "VibeLoop: watch public Drops from Indian creators", DESC, f"{_home_band(req)}<nav class='chips sticky' aria-label='Topics'>{chips}</nav><div class='vgrid'>{grid}</div>", "/", index=not topic)
+        dur = _durations(db, [p for p, _ in rows])
+        shorts = [(p, u) for p, u in rows if _is_short(p, dur)] if site(req)["sections"]["shorts"] else []
+        main_rows = [(p, u) for p, u in rows if (p, u) not in shorts]
+        grid = "".join(_card(req, p, u, dur=dur.get(p.id)) for p, u in main_rows[:48]) or "<p class='muted'>No public Drops yet.</p>"
+        shelf = (f"<section class='shorts' aria-label='Shorts'><h2><span class='lime-dot'></span>Shorts</h2><div class='srow'>" + "".join(_short_tile(req, p, u) for p, u in shorts[:12]) + "</div></section>") if shorts else ""
+        half = 6  # shelf sits after the first two rows, like a break in the grid
+        g1 = "".join(_card(req, p, u, dur=dur.get(p.id)) for p, u in main_rows[:half]); g2 = "".join(_card(req, p, u, dur=dur.get(p.id)) for p, u in main_rows[half:48])
+        body = f"{_home_band(req)}<nav class='chips sticky' aria-label='Topics'>{chips}</nav>" + (f"<div class='vgrid'>{g1}</div>{shelf}<div class='vgrid'>{g2}</div>" if shelf else f"<div class='vgrid'>{grid}</div>")
+        return page(req, "VibeLoop: watch public Drops from Indian creators", DESC, body, "/", index=not topic)
     c = cfg(req)
     cards = "".join(f'<article class="card"><span class="pill {m}">{E(m.title())}</span><h3>{E(n)}</h3><p>{E(d)}</p></article>' for n, m, d in FEATURES)
     faq = "".join(f"<details><summary>{E(q)}</summary><p>{E(a)}</p></details>" for q, a in FAQ)
@@ -511,9 +527,16 @@ def profile(handle: str, req: Request, db: Session = Depends(get_db)):
     posts = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
                        .order_by(M.Post.at.desc()).limit(24)).all()
     followers = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == u.id)) or 0
-    tab = req.query_params.get("tab", "all")
-    shown = [p for p in posts if p.media_kind == "video"] if tab == "videos" else posts
-    grid = "".join(_card(req, p, u) for p in shown)
+    tab = req.query_params.get("tab", "home")
+    if tab not in ("home", "videos", "shorts", "posts", "about"): tab = "home"
+    dur = _durations(db, posts); st0 = site(req)
+    shorts_on = st0["sections"]["shorts"]
+    vids = [p for p in posts if p.media_kind == "video" and not (shorts_on and _is_short(p, dur))]
+    shorts = [p for p in posts if shorts_on and _is_short(p, dur)]
+    others = [p for p in posts if p.media_kind != "video"]
+    pick = {"home": posts, "videos": vids, "shorts": shorts, "posts": others}.get(tab, [])
+    grid = ("".join(_short_tile(req, p, u) for p in pick) if tab == "shorts" else "".join(_card(req, p, u, dur=dur.get(p.id)) for p in pick))
+    n_drops = db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == u.id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")) or 0  # noqa: E712
     h = u.handle.lstrip("@")
     ld = [{"@context": "https://schema.org", "@type": "ProfilePage", "dateModified": datetime.now(timezone.utc).isoformat(),
            "mainEntity": {"@type": "Person", "name": u.name, "alternateName": u.handle, "description": (u.bio or "")[:300], "identifier": u.id,
@@ -522,12 +545,26 @@ def profile(handle: str, req: Request, db: Session = Depends(get_db)):
     st = site(req); b = E(c["base"])
     # "✓" removed: users.verified only means the email was confirmed, not identity verification (spec §5: badge only if genuinely verified)
     cover = f'<div class="cover" style="background-image:url({E(_m(u.cover))})"></div>' if u.cover else '<div class="cover plain"></div>'
-    tabs = "".join(f'<a class="chip{" on" if tab == k else ""}" href="{b}/@{E(u.handle.lstrip("@"))}?tab={k}">{l}</a>' for k, l in (("all", "All Drops"), ("videos", "Videos")))
-    drops = (f'<nav class="chips" aria-label="Drops filter">{tabs}</nav><div class="vgrid">{grid or "<p class=muted>Nothing here yet.</p>"}</div>') if st["sections"]["posts"] else ""
+    hb = E(u.handle.lstrip("@"))
+    tl = [("home", "Home"), ("videos", "Videos"), *([("shorts", "Shorts")] if shorts_on else []), ("posts", "Posts"), ("about", "About")]
+    tabs = "".join(f'<a class="ctab{" on" if tab == k else ""}" href="{b}/@{hb}?tab={k}"{" aria-current=page" if tab == k else ""}>{l}</a>' for k, l in tl)
+    joined = datetime.fromtimestamp((u.created_at or 0) / 1000, timezone.utc).strftime("%d %b %Y") if u.created_at else ""
+    safe_links = [l for l in (u.links or []) if isinstance(l, str) and re.match(r"^https?://[^\s<>\"]{3,200}$", l)][:5]
+    stats = " · ".join(x for x in [E(u.handle), f"{followers:,} follower{'' if followers == 1 else 's'}" if st["show"]["counts"] else "",
+                                    f"{n_drops:,} Drop{'' if n_drops == 1 else 's'}" if st["show"]["counts"] else ""] if x)
     url = f"{c['base']}/@{u.handle.lstrip('@')}"
-    body = f"""<section class="card prof">{cover}<div class="by">{_avatar(c, u)}<div><h1 style="margin:0">{E(u.name)}</h1>
-<p class="muted" style="margin:0">{E(u.handle)}{f" · {followers:,} follower{"" if followers == 1 else "s"}" if st["show"]["counts"] else ""}</p></div></div><p>{E((u.bio or '')[:300])}</p>
-{_share(req, url, f"{u.name} on VibeLoop", "Link to this profile")}{_report(req, "profile " + u.handle)}</section>{drops}"""
+    follow = (f'<a class="btn pri" href="{E(c["play"])}" rel="noopener">Follow in the app</a>' if c["play"] else '<span class="btn ghost" title="Following needs the VibeLoop app">Follow in the app</span>') if st["show"]["appPrompt"] else ""
+    head = f"""<section class="chead">{cover}<div class="cbar">{_avatar(c, u)}<div class="cmeta"><h1>{E(u.name)}</h1><p class="muted">{stats}</p>
+<p class="cbio">{E((u.bio or '')[:160])}</p></div><div class="cact">{follow}</div></div><nav class="ctabs" aria-label="Channel">{tabs}</nav></section>"""
+    if tab == "about":
+        links = "".join(f'<li><a href="{E(l)}" rel="nofollow ugc noopener" target="_blank">{E(re.sub(r"^https?://(www\.)?", "", l)[:60])}</a></li>' for l in safe_links)
+        content = (f'<div class="about"><article class="card"><h2>About</h2><p>{E(u.bio or "No bio yet.")}</p>{f"<h3>Links</h3><ul>{links}</ul>" if links else ""}</article>'
+                   f'<aside class="card"><h2>Stats</h2><p>Joined {E(joined)}</p>{f"<p>{followers:,} follower{'' if followers == 1 else 's'}</p><p>{n_drops:,} public Drop{'' if n_drops == 1 else 's'}</p>" if st["show"]["counts"] else ""}'
+                   f'{_share(req, url, f"{u.name} on VibeLoop", "Link to this channel")}{_report(req, "profile " + u.handle)}</aside></div>')
+    else:
+        empty = {"home": "No public Drops yet.", "videos": "No videos yet.", "shorts": "No Shorts yet.", "posts": "No photo or text Drops yet."}[tab]
+        content = (f'<div class="{"srow wrapg" if tab == "shorts" else "vgrid"}">{grid}</div>' if grid else f"<p class='muted'>{empty}</p>") if st["sections"]["posts"] else ""
+    body = head + content
     return page(req, f"{u.name} ({u.handle}) · VibeLoop", (u.bio or f"{u.name} on VibeLoop")[:200], body, f"/@{h}", index=idx, ld=ld, og_image=_m(u.avatar_social))
 
 
@@ -638,6 +675,32 @@ def _public_drops(db: Session, limit: int = 300, **where) -> list:
     return [(p, us[p.author_id]) for p in rows if indexable_user(us.get(p.author_id))]
 
 
+def _durations(db: Session, posts) -> dict:
+    """{post_id: seconds} for video Drops, from the upload's MediaFile.duration_sec (measured at upload). Unknown = absent."""
+    ids = {}
+    for p in posts:
+        m = re.match(r"^/media/([A-Za-z0-9]{1,40})\.", p.media_url or "") if p.media_kind == "video" else None
+        if m: ids[m.group(1)] = p.id
+    if not ids: return {}
+    return {ids[f.id]: f.duration_sec for f in db.scalars(select(M.MediaFile).where(M.MediaFile.id.in_(list(ids)))) if f.duration_sec}
+
+
+def _is_short(p: M.Post, dur: dict) -> bool:
+    d = dur.get(p.id); return bool(p.media_kind == "video" and d and d <= SS.SHORT_MAX_SEC)
+
+
+def _clock(sec: float | None) -> str:
+    if not sec: return ""
+    t = int(round(sec)); h, m, s_ = t // 3600, t % 3600 // 60, t % 60
+    return f"{h}:{m:02d}:{s_:02d}" if h else f"{m}:{s_:02d}"
+
+
+def _short_tile(req: Request, p: M.Post, u: M.User) -> str:
+    b = E(cfg(req)["base"])
+    inner = (f'<video src="{E(_m(p.media_url))}#t=0.5" preload="metadata" muted playsinline tabindex="-1" aria-hidden="true"></video>' if p.media_url else "")
+    return f'<a class="short" href="{b}/p/{E(p.id)}"><div class="sth">{inner}<span class="badge">Short</span></div><b class="t">{E((p.text or "Short")[:70])}</b><span class="muted small">{E(u.name)}</span></a>'
+
+
 def _ago(ms: int) -> str:
     d = max(0, int(datetime.now(timezone.utc).timestamp() * 1000) - ms) // 1000
     for n, w in ((31536000, "year"), (2592000, "month"), (604800, "week"), (86400, "day"), (3600, "hour"), (60, "minute")):
@@ -645,18 +708,18 @@ def _ago(ms: int) -> str:
     return "just now"
 
 
-def _thumb(p: M.Post, big: bool = False) -> str:
+def _thumb(p: M.Post, big: bool = False, dur: float | None = None) -> str:
     """16:9 frame. Photo → image; video → first frame (preload=metadata, muted, no controls, never plays here); text → colour card."""
     if p.media_url and p.media_kind != "video":
         return f'<div class="th"><img src="{E(_m(p.media_url))}" alt="" loading="lazy"></div>'
     if p.media_url:
-        return f'<div class="th"><video src="{E(_m(p.media_url))}#t=0.5" preload="metadata" muted playsinline tabindex="-1" aria-hidden="true"></video><span class="badge">▶ Video</span></div>'
+        return f'<div class="th"><video src="{E(_m(p.media_url))}#t=0.5" preload="metadata" muted playsinline tabindex="-1" aria-hidden="true"></video><span class="badge">{_clock(dur) or "▶ Video"}</span></div>'
     return f'<div class="th txt" style="background:linear-gradient(135deg,hsl({int(p.hue or 200)},60%,32%),hsl({(int(p.hue or 200) + 40) % 360},65%,45%))"><span>{E((p.text or "")[:90])}</span></div>'
 
 
-def _card(req: Request, p: M.Post, u: M.User, compact: bool = False) -> str:
+def _card(req: Request, p: M.Post, u: M.User, compact: bool = False, dur: float | None = None) -> str:
     b = E(cfg(req)["base"]); c = cfg(req)
-    return (f'<a class="tile{" compact" if compact else ""}" href="{b}/p/{E(p.id)}">{_thumb(p)}<div class="meta">{"" if compact else _avatar(c, u)}'
+    return (f'<a class="tile{" compact" if compact else ""}" href="{b}/p/{E(p.id)}">{_thumb(p, dur=dur)}<div class="meta">{"" if compact else _avatar(c, u)}'
             f'<div><b class="t">{E((p.text or "Drop")[:100])}</b><span class="muted small">{E(u.name)}</span><span class="muted small">{E(p.interest or "")} · {_ago(p.at)}</span></div></div></a>')
 
 

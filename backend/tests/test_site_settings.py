@@ -84,15 +84,18 @@ def test_profile_and_search_redesign(client, admin, riya):
     client.put("/me/seo", headers=riya, json={"indexProfile": True})
     client.post("/posts", headers=riya, json={"kind": "thought", "text": "masala chai notes"})
     h = client.get("/_site/@riya.makes").text
-    assert "Link to this profile" in h and "Report profile" in h and "All Drops" in h and "masala chai notes" in h and " ✓" not in h
+    assert "masala chai notes" in h and ">Videos<" in h and ">About<" in h and ">Shorts<" not in h and " ✓" not in h   # Shorts tab only when switched on
     assert "masala chai notes" not in client.get("/_site/@riya.makes?tab=videos").text
+    assert "masala chai notes" in client.get("/_site/@riya.makes?tab=posts").text
+    a = client.get("/_site/@riya.makes?tab=about").text
+    assert "Link to this channel" in a and "Report profile" in a and "Joined" in a
     s = client.get("/_site/search?q=chai&tab=drops&sort=latest").text
     assert "masala chai notes" in s and "<h2>Creators</h2>" not in s and 'value="chai"' in s
     assert client.get("/_site/search?q=chai&tab=bogus").status_code == 422
     assert "at least 2 letters" in client.get("/_site/search").text
     put(client, admin, show={"share": False, "report": False})
-    h = client.get("/_site/@riya.makes").text
-    assert "Link to this profile" not in h and "Report profile" not in h
+    h = client.get("/_site/@riya.makes?tab=about").text
+    assert "Link to this channel" not in h and "Report profile" not in h
 
 
 def test_discovery_shelves_only_show_opted_in_creators(client, admin, riya):
@@ -148,3 +151,23 @@ def test_media_links_point_at_the_api_when_site_has_its_own_host(client, riya, m
     h = client.get(f"/_site/p/{p['id']}").text
     assert 'src="https://api-staging.example/media/abc.jpg"' in h and 'href="https://site-staging.example/@riya.makes"' in h
     assert "noindex" in h                                                                          # staging stays noindex
+
+
+def test_shorts_split_by_measured_length(client, admin, riya):
+    from app.db import SessionLocal
+    from app import models as M
+    client.put("/me/seo", headers=riya, json={"indexProfile": True})
+    ids = []
+    for text, sec in (("quick short clip", 20), ("long cooking video", 600)):
+        p = client.post("/posts", headers=riya, json={"kind": "thought", "text": text}).json(); ids.append(p["id"])
+        db = SessionLocal(); mid = "m" + p["id"][-10:]
+        db.add(M.MediaFile(id=mid, owner_id="usr_riya", mime="video/mp4", size=1, kind="video", duration_sec=sec))
+        x = db.get(M.Post, p["id"]); x.media_url = f"/media/{mid}.mp4"; x.media_kind = "video"; db.commit(); db.close()
+    put(client, admin, sections={"explore": True})
+    h = client.get("/_site/").text
+    assert "10:00" in h and "aria-label='Shorts'" not in h                                       # Shorts shelf starts OFF
+    put(client, admin, sections={"shorts": True})
+    h = client.get("/_site/").text
+    assert "aria-label='Shorts'" in h and "quick short clip" in h
+    s = client.get("/_site/@riya.makes?tab=shorts").text; v = client.get("/_site/@riya.makes?tab=videos").text
+    assert "quick short clip" in s and "long cooking video" not in s and "long cooking video" in v and "quick short clip" not in v

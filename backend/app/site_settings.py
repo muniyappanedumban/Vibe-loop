@@ -26,9 +26,10 @@ from .perms import perm
 router = APIRouter()
 CFG = perm("config")
 SECTIONS = ("glow", "hush", "features", "safety", "about", "help", "blog", "legal", "search", "profiles", "posts",
-            "explore", "local", "creators", "mood")
+            "explore", "local", "creators", "mood", "shorts")
 # V2 spec 0.3: new optional features start OFF until the owner switches them on (glow.discovery, glow.local, creators, glow.discovery.mood)
-NEW_OFF = ("explore", "local", "creators", "mood")
+NEW_OFF = ("explore", "local", "creators", "mood", "shorts")
+SHORT_MAX_SEC = 60  # a video this long or shorter is a Short (Flick); longer = Video. Unknown length = Video.
 SHOW = ("counts", "video", "related", "share", "report", "appPrompt", "helpRules", "webViews")
 NEW_SHOW_OFF = ("helpRules", "webViews")
 # Site designs (owner 28 Nov: "10 to 50 designs, admin chooses"). Colour sets only; layout and motion stay the same.
