@@ -138,7 +138,7 @@ export function useMotionArt(key: string): { url: string; alt: string } | null {
 // ---------------- Place effects (vibeloop4 lane, vlq #360) ----------------
 // One small effect wrapper for one-shot / looping place motions. The caller passes `on` from a LITERAL
 // useMotion('<key>') so the key checker sees every key. `trigger` replays one-shot effects when it changes.
-export type FxKind = 'pop' | 'rise' | 'drop' | 'wobble' | 'sway' | 'nudge' | 'spin' | 'float' | 'stamp' | 'slide' | 'shimmer' | 'fan';
+export type FxKind = 'pop' | 'rise' | 'drop' | 'wobble' | 'sway' | 'nudge' | 'spin' | 'float' | 'stamp' | 'slide' | 'shimmer' | 'fan' | 'shrink';
 export function Fx({ on, kind, trigger, loop, children, style, pointerEvents }: { on: boolean; kind: FxKind; trigger?: unknown; loop?: boolean; children: React.ReactNode; style?: StyleProp<ViewStyle>; pointerEvents?: 'auto' | 'none' | 'box-none' | 'box-only' }) {
   const v = useRef(new Animated.Value(on ? 0 : 1)).current;
   const looping = loop ?? (kind === 'sway' || kind === 'float' || kind === 'nudge');
@@ -165,6 +165,7 @@ export function Fx({ on, kind, trigger, loop, children, style, pointerEvents }: 
     case 'spin': t.push({ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-180deg', '0deg'] }) }); break;
     case 'fan': t.push({ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }); opacity = v; break;
     case 'shimmer': opacity = v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.45, 1] }); break;
+    case 'shrink': t.push({ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.35] }) }); opacity = v.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }); break;
   }
   return <Animated.View pointerEvents={pointerEvents} style={[style, { opacity, transform: t }]}>{children}</Animated.View>;
 }

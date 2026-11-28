@@ -405,7 +405,7 @@ export function Motion({ navigation }: any) {
 
 export const Sparks = withParams(SparksScreen, [], 'Blink', () => useSocial.getState().sparks.length > 0);
 function SparksScreen({ navigation, route }: any) {
-  const moOpenB = useMotion('glow.open_blink'); const moNextB = useMotion('glow.next_blink'); const moClose = useMotion('glow.close_friends_tag'); const moQR = useMotion('glow.quick_reactions'); const moBPoll = useMotion('glow.blink_poll'); const moViewers = useMotion('glow.viewers_list'); const moProg = useMotion('glow.progress_bars'); const [viewers, setViewers] = useState<any[] | null>(null); const viewersOn = useFeature('storyViewers'); const moReply = useMotion('glow.reply_bar');
+  const moOpenB = useMotion('glow.open_blink'); const moNextB = useMotion('glow.next_blink'); const moClose = useMotion('glow.close_friends_tag'); const moQR = useMotion('glow.quick_reactions'); const moBPoll = useMotion('glow.blink_poll'); const moViewers = useMotion('glow.viewers_list'); const moProg = useMotion('glow.progress_bars'); const moCloseB = useMotion('glow.close_blink'); const [closing, setClosing] = useState(false); const [viewers, setViewers] = useState<any[] | null>(null); const viewersOn = useFeature('storyViewers'); const moReply = useMotion('glow.reply_bar');
   const st = useSocial(); const ins = useSafeAreaInsets();
   const [i, setI] = useState(Number(route?.params?.start ?? 0)); const [prog, setProg] = useState(0); const [sent, setSent] = useState<number | null>(null); const [sentMsg, setSentMsg] = useState<string | null>(null); const [held, setHeld] = useState(false); const chainsOn = useFeature('blinkChains');
   const sp = st.sparks[i]; const c = sp ? creator(sp.by) : null;
@@ -413,7 +413,7 @@ function SparksScreen({ navigation, route }: any) {
   useEffect(() => { if (!sp || held) return; const t = setInterval(() => setProg(p => p + 0.02), 100); return () => clearInterval(t); }, [i, held]);  // hold anywhere to pause
   // #74: one sponsored page after the 3rd Blink (Glow only), auto-continues after 6 s or on tap
   const blinkAd = useAd('blinks'); const [adOn, setAdOn] = useState(false); const adShown = useRef(false); const { height: winH } = useWindowDimensions();
-  const advance = () => { if (blinkAd && !adShown.current && i === 2 && st.sparks.length > 3) { adShown.current = true; setAdOn(true); return; } if (i < st.sparks.length - 1) setI(i + 1); else navigation.goBack(); };
+  const advance = () => { if (blinkAd && !adShown.current && i === 2 && st.sparks.length > 3) { adShown.current = true; setAdOn(true); return; } if (i < st.sparks.length - 1) setI(i + 1); else if (moCloseB) { setClosing(true); setTimeout(() => navigation.goBack(), 260); } else navigation.goBack(); };
   useEffect(() => { if (!adOn) return; const t = setTimeout(() => { setAdOn(false); setI(x => x + 1); }, 6000); return () => clearTimeout(t); }, [adOn]);
   useEffect(() => { if (prog >= 1) advance(); }, [prog]);
   if (adOn && blinkAd) return (
@@ -425,6 +425,7 @@ function SparksScreen({ navigation, route }: any) {
   const vote = st.votes[sp.id];
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
+      <Fx on={closing} kind="shrink" trigger={closing} style={{ flex: 1 }}>
       <Fx on={moOpenB || moNextB} kind={i === 0 ? 'pop' : 'slide'} trigger={sp.id} style={StyleSheet.absoluteFill}>{isAudioUrl(sp.mediaUrl) ? <View style={{ flex: 1, backgroundColor: `hsl(${sp.hue}, 55%, 32%)`, alignItems: 'center', justifyContent: 'center', padding: 30 }} accessibilityLabel="Voice Blink"><Icon name="music" size={56} color="#fff" /><View style={{ width: '90%', marginTop: 20 }}><VoicePlayer uri={mediaUri(sp.mediaUrl)!} me /></View></View> : isVideoUrl(sp.mediaUrl) ? <VideoClip key={sp.id} uri={mediaUri(sp.mediaUrl)!} lens={sp.lens} city={sp.place} h={2000} /> : <Media uri={mediaUri(sp.mediaUrl)} hue={sp.hue} lens={sp.lens} city={sp.place} h={2000} />}</Fx>
       <Pressable style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250} onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; x < 120 ? setI(Math.max(0, i - 1)) : advance(); }} />
       <View style={{ position: 'absolute', top: ins.top + 8, left: 12, right: 12 }} pointerEvents="box-none">
@@ -466,6 +467,7 @@ function SparksScreen({ navigation, route }: any) {
       {sentMsg ? <Text style={[s.sentT, { bottom: ins.bottom + 196 }]}>{sentMsg}</Text> : null}
       {sent ? <Text style={[s.sentT, { bottom: ins.bottom + 84 }]}>Reaction sent to {c.name.split(' ')[0]}</Text> : null}
       {online() && sp.by !== 'me' && !sent ? <Pressable onPress={() => chat.newConv([sp.by]).then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(() => {})} style={[s.replyChat, { bottom: ins.bottom + 84 }]} accessibilityRole="button"><Fx on={moReply} kind="rise" trigger={sp.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="chat" size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>Reply in Chat</Text></Fx></Pressable> : null}
+      </Fx>
     </View>
   );
 }
