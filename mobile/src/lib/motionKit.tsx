@@ -134,3 +134,11 @@ export function PriceChange({ motionKey, oldText, newText, style }: { motionKey:
     </View>
   );
 }
+
+/** Slow settle (cover photo): a gentle 1.08 → 1 zoom on open — the "parallax" place without a scroll listener. Default OFF in the plan. */
+export function Settle({ motionKey, children, style }: Base) {
+  const on = useMotion(motionKey); const v = useRef(new Animated.Value(on ? 0 : 1)).current;
+  useEffect(() => { if (on) Animated.timing(v, { toValue: 1, duration: 1400, easing: Easing.out(Easing.quad), useNativeDriver: ND }).start(); }, [on]);  // eslint-disable-line react-hooks/exhaustive-deps
+  if (!on) return <View style={style}>{children}</View>;
+  return <Animated.View style={[style, { transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1.08, 1] }) }] }]}>{children}</Animated.View>;
+}

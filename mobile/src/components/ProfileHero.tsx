@@ -1,6 +1,6 @@
 // V7 profile header shared by your own profile and other people's: cover (profile video › cover photo › Glow gradient),
 // avatar, name + handle, a StatStrip (Drops · Followers · Following) and, on other people, mutuals.
-import { RipplePress, Shine } from '../lib/motionKit';
+import { RipplePress, Shine, Settle, Drop } from '../lib/motionKit';
 import React from 'react';
 import { View, Text, Image, Pressable, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -27,7 +27,7 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar }: { u
   return (
     <View>
       <View style={st.cover} accessibilityLabel={video ? 'Profile video' : cover ? 'Cover photo' : undefined}>
-        {video ? <CoverVideo uri={video} /> : cover ? <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <LinearGradient colors={VIVID as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
+        {video ? <CoverVideo uri={video} /> : cover ? <Settle motionKey="glow.cover_photo" style={StyleSheet.absoluteFill}><Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" /></Settle> : <LinearGradient colors={VIVID as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
         <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)']} style={[StyleSheet.absoluteFill, { height: 80 }]} pointerEvents="none" />
         {video ? <View style={st.vBadge}><Text style={st.vBadgeT}>▶ Profile video</Text></View> : null}
         <View style={st.topRow}>{top}</View>
@@ -44,6 +44,7 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar }: { u
             <Text style={[T.small, { flex: 1 }]} numberOfLines={2}>{[mutualLine, user.mutualFriends ? `${user.mutualFriends} mutual friend${user.mutualFriends === 1 ? '' : 's'} in Hush` : null].filter(Boolean).join(' · ')}</Text>
           </Pressable>) : null}
         <View style={{ marginTop: S.md }}>
+          {(() => { const f = user.followers ?? 0; const m = [1000000, 100000, 10000, 1000].find(x => f >= x && f < x * 1.1); return m ? <Drop motionKey="glow.milestone" style={{ marginBottom: 8 }}><Text style={T.small}>🏆 {m >= 1000000 ? `${m / 1000000}M` : `${m / 1000}K`} followers</Text></Drop> : null; })()}
           <StatStrip motionKey="glow.stats" items={[{ label: 'Drops', value: fmt(user.posts ?? 0) }, { label: 'Followers', value: fmt(user.followers ?? 0) }, { label: 'Following', value: fmt(user.following ?? 0) }]} />
           {onStat ? <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
             <View style={{ flex: 1 }} />
