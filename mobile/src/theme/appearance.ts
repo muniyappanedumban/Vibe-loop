@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { C, T } from './tokens';
 import { CC } from '../chat/theme';
 
-export type AppearanceMode = 'light' | 'dark' | 'system';
+export type AppearanceMode = 'light' | 'dark' | 'system' | 'schedule';
 export type Mod = 'social' | 'chat';
 export type KeyboardLook = 'auto' | 'light' | 'dark';
 // APPEAR-2: Glow (social) and Hush (chat) each have their own mode — e.g. Glow light + Hush dark. The admin decides which
@@ -15,14 +15,22 @@ const KEY = 'vl.appearance';                 // legacy single choice (#161) — 
 const KEYS: Record<Mod, string> = { social: 'vl.appearance.social', chat: 'vl.appearance.chat' };
 const DEF_KEY = 'vl.appearance.defaults';    // last admin defaults seen, so first boot after sign-in respects them
 const KB_KEY = 'vl.keyboard';
-const ok = (v: any): v is AppearanceMode => v === 'light' || v === 'dark' || v === 'system';
+const AMO_KEY = 'vl.amoled';                // pure-black dark (OLED)
+const SCH_KEY = 'vl.appearance.schedule';   // admin's dark-hours window, cached
+const ok = (v: any): v is AppearanceMode => v === 'light' || v === 'dark' || v === 'system' || v === 'schedule';
 let cur: Record<Mod, AppearanceMode> = { social: 'light', chat: 'light' };
 let chosen: Record<Mod, boolean> = { social: false, chat: false };
 let kb: KeyboardLook = 'auto';
+let amoled = false; let amoledAllowed = true;
+let sched = { from: '19:00', to: '07:00' };
+const mins = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+/** Inside the dark-hours window right now (phone time)? Handles windows that cross midnight. */
+export function inDarkHours(d = new Date()) { const n = d.getHours() * 60 + d.getMinutes(), f = mins(sched.from), t = mins(sched.to); return f < t ? n >= f && n < t : n >= f || n < t; }
 
 export async function loadAppearance(): Promise<Record<Mod, AppearanceMode>> {
   try {
-    const [legacy, so, ch, defs, k] = await Promise.all([KEY, KEYS.social, KEYS.chat, DEF_KEY, KB_KEY].map(x => AsyncStorage.getItem(x)));
+    const [legacy, so, ch, defs, k, amo, sc] = await Promise.all([KEY, KEYS.social, KEYS.chat, DEF_KEY, KB_KEY, AMO_KEY, SCH_KEY].map(x => AsyncStorage.getItem(x)));
+    amoled = amo === '1'; if (sc) { const v = JSON.parse(sc); if (v?.from && v?.to) sched = v; if (v?.amoledAllowed === false) amoledAllowed = false; }
     const d = defs ? JSON.parse(defs) : {};
     for (const [m, v] of [['social', so], ['chat', ch]] as [Mod, string | null][]) {
       const pick = ok(v) ? v : ok(legacy) ? legacy : ok(d[m]) ? d[m] : (m === 'chat' ? 'system' : 'light');
@@ -34,16 +42,18 @@ export async function loadAppearance(): Promise<Record<Mod, AppearanceMode>> {
 }
 export const appearanceMode = (m: Mod = 'social') => cur[m];
 export const appearanceModes = () => ({ ...cur });
-export const isDark = (m: AppearanceMode | Mod = 'social') => { const v = ok(m) ? m : cur[m]; return v === 'dark' || (v === 'system' && Appearance.getColorScheme() === 'dark'); };
+export const isDark = (m: AppearanceMode | Mod = 'social') => { const v = ok(m) ? m : cur[m]; return v === 'dark' || (v === 'system' && Appearance.getColorScheme() === 'dark') || (v === 'schedule' && inDarkHours()); };
+export const amoledOn = () => amoled && amoledAllowed;
+export async function setAmoled(v: boolean) { amoled = v; await AsyncStorage.setItem(AMO_KEY, v ? '1' : '0'); try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} } }
 /** iOS keyboard look for a module's text fields (Android always follows the system keyboard). */
 export const keyboardLook = (m: Mod): 'light' | 'dark' | 'default' => kb === 'auto' ? (isDark(m) ? 'dark' : 'light') : kb;
 export const keyboardChoice = () => kb;
 export async function setKeyboardLook(v: KeyboardLook) { kb = v; await AsyncStorage.setItem(KB_KEY, v); }
 
 /** Called after /app-config loads: remember the admin defaults; if the user never chose and they changed, apply on next start. */
-export async function syncAppearanceDefaults(a?: { defaults?: Partial<Record<Mod, AppearanceMode>>; modes?: Partial<Record<Mod, AppearanceMode[]>> }) {
+export async function syncAppearanceDefaults(a?: { defaults?: Partial<Record<Mod, AppearanceMode>>; modes?: Partial<Record<Mod, AppearanceMode[]>>; schedule?: { from: string; to: string }; amoled?: { enabled: boolean } }) {
   if (!a) return;
-  try { await AsyncStorage.setItem(DEF_KEY, JSON.stringify(a.defaults ?? {})); } catch {}
+  try { await AsyncStorage.setItem(DEF_KEY, JSON.stringify(a.defaults ?? {})); await AsyncStorage.setItem(SCH_KEY, JSON.stringify({ ...(a.schedule ?? sched), amoledAllowed: a.amoled?.enabled !== false })); } catch {}
   for (const m of ['social', 'chat'] as Mod[]) {   // a mode the admin no longer allows falls back to the default
     const allowed = a.modes?.[m]; if (allowed && !allowed.includes(cur[m]) && chosen[m]) { chosen[m] = false; try { await AsyncStorage.removeItem(KEYS[m]); } catch {} }
   }
@@ -63,11 +73,13 @@ function applyGlowDark() {
   // T (typography) captured C.ink / C.inkSoft when tokens.ts loaded, before this ran: refresh its colours.
   for (const k of ['h1', 'h2', 'h3', 'body'] as const) (T[k] as any).color = C.ink;
   for (const k of ['small', 'tiny'] as const) (T[k] as any).color = C.inkSoft;
+  if (amoledOn()) Object.assign(C, { bg: '#000000', surface: '#0B0B0F', line: '#1C1C24', track: '#15151C' });
 }
 function applyHushDark() {
   Object.assign(CC, { teal: '#5FA8E8', aqua: '#3FC1C9' });
   Object.assign(CC, { bg: '#0A1418', surface: '#13222A', ink: '#E8F1F3', ink2: '#D2E0E3', inkSoft: '#93A6AD', line: '#25363D', track: '#1E2E34',
     tealSoft: '#16283A', aquaSoft: '#0F2E31', coralSoft: '#3A2219', sunSoft: '#0F2F2C', moneySoft: '#113322', money: '#3CCB86', them: '#1B2C33', me: '#E8F1F3' });
+  if (amoledOn()) Object.assign(CC, { bg: '#000000', surface: '#0A0D0E', line: '#1A2226', track: '#121A1D', them: '#11191C' });
 }
 
 /** Save the choice (one module, or both) and reload once so every screen is rebuilt with it. */

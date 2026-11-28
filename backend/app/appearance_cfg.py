@@ -9,13 +9,15 @@ Every layer (base / country / zone / slab) may override; a language layer may no
 """
 import re
 
-MODES = ("light", "dark", "system")
+MODES = ("light", "dark", "system", "schedule")  # schedule = dark between schedule.from and schedule.to (phone time)
 KINDS = ("plain", "color", "gradient", "photo", "personal", "dark", "filter")
 HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 MEDIA = re.compile(r"^/media/[A-Za-z0-9_-]{4,40}\.[a-z0-9]{2,5}$")
 
 DEFAULT = {
     "modes": {"social": list(MODES), "chat": list(MODES)},
+    "amoled": {"enabled": True},                      # pure-black dark variant (saves battery on OLED screens)
+    "schedule": {"from": "19:00", "to": "07:00"},     # when "schedule" mode turns dark
     "split": True,
     "defaults": {"social": "light", "chat": "system"},
     "wallpapers": {
@@ -51,14 +53,19 @@ def _preset_err(p) -> str | None:
 def validate(override: dict) -> str | None:
     a = override.get("appearance")
     if a is None: return None
-    if set(a) - {"modes", "split", "defaults", "wallpapers", "keyboard"}: return "appearance has modes, split, defaults, wallpapers, keyboard"
+    if set(a) - {"modes", "split", "defaults", "wallpapers", "keyboard", "amoled", "schedule"}: return "appearance has modes, split, defaults, wallpapers, keyboard, amoled, schedule"
+    am = a.get("amoled", {})
+    if set(am) - {"enabled"} or any(not isinstance(v, bool) for v in am.values()): return "appearance.amoled has enabled (true/false)"
+    sc = a.get("schedule", {})
+    if set(sc) - {"from", "to"} or any(not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(v)) for v in sc.values()): return "appearance.schedule has from/to as HH:MM"
+    if sc.get("from") and sc.get("from") == sc.get("to"): return "appearance.schedule from and to must differ"
     modes = a.get("modes", {})
     if set(modes) - {"social", "chat"}: return "appearance.modes has social and chat"
     for m, v in modes.items():
-        if not isinstance(v, list) or not v or any(x not in MODES for x in v) or len(set(v)) != len(v): return f"appearance.modes.{m}: a non-empty list of light / dark / system"
+        if not isinstance(v, list) or not v or any(x not in MODES for x in v) or len(set(v)) != len(v): return f"appearance.modes.{m}: a non-empty list of light / dark / system / schedule"
     if "split" in a and not isinstance(a["split"], bool): return "appearance.split must be true/false"
     d = a.get("defaults", {})
-    if set(d) - {"social", "chat"} or any(v not in MODES for v in d.values()): return "appearance.defaults: social/chat → light / dark / system"
+    if set(d) - {"social", "chat"} or any(v not in MODES for v in d.values()): return "appearance.defaults: social/chat → light / dark / system / schedule"
     for m, v in d.items():
         if m in modes and v not in modes[m]: return f"appearance.defaults.{m} must be one of the allowed modes"
     w = a.get("wallpapers", {})

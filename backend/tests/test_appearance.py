@@ -4,11 +4,12 @@ from tests.test_v4 import upload, PNG
 
 def test_defaults_and_admin_layer(client, admin):
     a = client.get("/app-config").json()["appearance"]
-    assert a["split"] and a["defaults"] == {"social": "light", "chat": "system"} and set(a["modes"]["chat"]) == {"light", "dark", "system"}
+    assert a["split"] and a["defaults"] == {"social": "light", "chat": "system"} and set(a["modes"]["chat"]) == {"light", "dark", "system", "schedule"} and a["amoled"]["enabled"] and a["schedule"] == {"from": "19:00", "to": "07:00"}
     bad = [{"appearance": {"modes": {"chat": ["sepia"]}}}, {"appearance": {"defaults": {"chat": "dark"}, "modes": {"chat": ["light"]}}},
            {"appearance": {"wallpapers": {"presets": [{"id": "x1", "name": "X", "kind": "gradient", "colors": ["#fff"]}]}}},
            {"appearance": {"wallpapers": {"presets": [{"id": "f1", "name": "F", "kind": "filter", "image": "/media/abcd1234.jpg", "tint": "#000000", "tintOpacity": 2}]}}},
-           {"appearance": {"bogus": 1}}]
+           {"appearance": {"bogus": 1}}, {"appearance": {"schedule": {"from": "25:00"}}}, {"appearance": {"schedule": {"from": "07:00", "to": "07:00"}}},
+           {"appearance": {"amoled": {"enabled": "yes"}}}]
     for b in bad: assert client.put("/admin/config/base", json=b, headers=admin).status_code == 400, b
     ok = client.put("/admin/config/base", headers=admin, json={"appearance": {"defaults": {"chat": "dark"}, "wallpapers": {"kinds": {"personal": False}}}})
     assert ok.status_code == 200, ok.text

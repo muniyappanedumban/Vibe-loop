@@ -19,7 +19,8 @@ export type AppConfig = {
   languages: { default: string; available: string[]; strings: Record<string, string> }; theme?: import('../theme/applyTheme').Theme; banner: { id: string; text: string; tone?: string; suggestLang?: string } | string | null;
 };
 export type Wallpaper = { id: string; name: string; kind: 'plain' | 'color' | 'gradient' | 'photo' | 'dark' | 'filter'; color?: string; colors?: string[]; image?: string; tint?: string; tintOpacity?: number };
-export type AppearanceCfg = { modes: Record<'social' | 'chat', ('light' | 'dark' | 'system')[]>; split: boolean; defaults: Record<'social' | 'chat', 'light' | 'dark' | 'system'>;
+export type AppearanceCfg = { modes: Record<'social' | 'chat', ('light' | 'dark' | 'system' | 'schedule')[]>; split: boolean; defaults: Record<'social' | 'chat', 'light' | 'dark' | 'system' | 'schedule'>;
+  amoled?: { enabled: boolean }; schedule?: { from: string; to: string };
   wallpapers: { enabled: boolean; kinds: Record<string, boolean>; presets: Wallpaper[] }; keyboard: { enabled: boolean } };
 export type Aud3 = 'everyone' | 'friends' | 'nobody';
 export type UserAppDefaults = {

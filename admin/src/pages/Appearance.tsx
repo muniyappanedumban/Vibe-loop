@@ -5,11 +5,12 @@ import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 
-type Mode = 'light' | 'dark' | 'system';
+type Mode = 'light' | 'dark' | 'system' | 'schedule';
 type Preset = { id: string; name: string; kind: string; color?: string; colors?: string[]; image?: string; tint?: string; tintOpacity?: number };
 type Ap = { modes?: Partial<Record<'social' | 'chat', Mode[]>>; split?: boolean; defaults?: Partial<Record<'social' | 'chat', Mode>>;
-  wallpapers?: { enabled?: boolean; kinds?: Record<string, boolean>; presets?: Preset[] }; keyboard?: { enabled?: boolean } };
-const MODES: Mode[] = ['light', 'dark', 'system'];
+  wallpapers?: { enabled?: boolean; kinds?: Record<string, boolean>; presets?: Preset[] }; keyboard?: { enabled?: boolean };
+  amoled?: { enabled?: boolean }; schedule?: { from?: string; to?: string } };
+const MODES: Mode[] = ['light', 'dark', 'system', 'schedule'];
 const KINDS = ['plain', 'color', 'gradient', 'photo', 'personal', 'dark', 'filter'];
 const MOD = { social: 'Glow', chat: 'Hush' } as const;
 
@@ -53,6 +54,9 @@ export function AppearancePage() {
               {(val('modes')?.[mod] ?? MODES).map(m => <option key={m}>{m}</option>)}</select>
           </div>))}
         <label><input type="checkbox" checked={val('split') !== false} onChange={e => setAp({ ...ap, split: e.target.checked })} /> Let people use different looks for Glow and Hush (e.g. Glow light, Hush dark)</label><br />
+        <label><input type="checkbox" checked={val('amoled')?.enabled !== false} onChange={e => setAp({ ...ap, amoled: { enabled: e.target.checked } })} /> Offer pure-black (AMOLED) dark</label><br />
+        <span className="small">Night schedule (mode "schedule", phone time): dark from <input type="time" value={val('schedule')?.from ?? '19:00'} onChange={e => setAp({ ...ap, schedule: { ...(val('schedule') ?? {}), from: e.target.value } })} />
+          {' '}to <input type="time" value={val('schedule')?.to ?? '07:00'} onChange={e => setAp({ ...ap, schedule: { ...(val('schedule') ?? {}), to: e.target.value } })} /></span><br />
         <label><input type="checkbox" checked={val('keyboard')?.enabled !== false} onChange={e => setAp({ ...ap, keyboard: { enabled: e.target.checked } })} /> Offer a keyboard look choice (iOS; Android follows the phone)</label>
       </Card>
       <Card title="Hush chat wallpapers">
