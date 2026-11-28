@@ -154,9 +154,15 @@ def create_tier(b: TierIn, u: M.User = Depends(current_user), db: Session = Depe
 def edit_tier(tid: str, b: TierIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t = db.get(E.MembershipTier, tid)
     if not t or t.creator_id != u.id: raise HTTPException(404, "Tier not found")
+    s = earn_settings(db)
+    if not s["memberships"]: raise HTTPException(403, "Memberships are turned off")
+    if not can_earn(db, u, "memberships"): raise HTTPException(403, "Apply for memberships in VibeLoop Earn first")
+    if b.active and not t.active and (db.scalar(select(func.count()).select_from(E.MembershipTier).where(E.MembershipTier.creator_id == u.id, E.MembershipTier.active == True)) or 0) >= s["maxTiersPerCreator"]:  # noqa: E712
+        raise HTTPException(409, f"At most {s['maxTiersPerCreator']} active tiers")   # re-activating can't get round the cap
+    before = f"{t.name} {t.price} {'on' if t.active else 'off'}"
     t.name, t.perks, t.active = b.name.strip(), [p.strip()[:80] for p in b.perks if p.strip()], b.active
     t.price = b.price  # existing members keep paying what they joined at until they renew
-    db.commit(); return tier_json(t)
+    audit(db, u.handle, "tier.edit", f"{t.id}: {before} -> {t.name} {t.price} {'on' if t.active else 'off'}"); db.commit(); return tier_json(t)
 
 @router.get("/creators/{cid}/tiers")
 def creator_tiers(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
