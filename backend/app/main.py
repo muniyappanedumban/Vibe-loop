@@ -799,3 +799,4 @@ from . import routes_post_kinds; app.include_router(routes_post_kinds.router)  #
 from . import onboarding_art; app.include_router(onboarding_art.router)  # EM-04-028 onboarding illustrations
 from . import voice_consent; app.include_router(voice_consent.router)  # EM-09-048 Saathi voice consent (features.saathiVoice; no voice processing)
 from . import routes_loop_extras; app.include_router(routes_loop_extras.router)  # Creator PRD Loop extras: Q&A, notes, exit, thanks, report, heatmap, join requests (features.loopExtras)
+from . import routes_my_orders; app.include_router(routes_my_orders.router)  # EM-17-110/111/113 my payments: history, status, receipt, safe retry

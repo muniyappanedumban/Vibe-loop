@@ -2,6 +2,7 @@
 // campaign wizard (objective → audience → placements → budget & schedule → creative → review), campaign reports with
 // pause/resume/cancel, billing (GST details, spend limit, auto-recharge), invoices and leads. Ads only ever run in Glow.
 // Amounts from the API are paise; the UI shows rupees. Staging is sandbox money: a SANDBOX badge is always visible there.
+import { openPaymentResult } from './Payments';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -34,7 +35,7 @@ export function Business({ navigation }: any) {
   const [topup, setTopup] = useState('500');
   const create = async () => { setBusy(true); try { await call('POST', '/business/account', f); show('Business created — we’ll verify it shortly'); acc.reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const addFunds = async () => { const amt = Math.round(Number(topup) * 100); if (!amt) return; setBusy(true);
-    try { const r = await call<any>('POST', '/business/wallet/topup', { amount: amt }); if (r.payUrl) Linking.openURL(r.payUrl).catch(() => {}); show(r.testMode ? 'Test payment opened — the wallet updates when it’s paid' : 'Payment opened'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+    try { const r = await call<any>('POST', '/business/wallet/topup', { amount: amt }); if (r.payUrl) Linking.openURL(r.payUrl).catch(() => {}); if (r.orderId) openPaymentResult(r.orderId); show(r.testMode ? 'Test payment opened — the wallet updates when it’s paid' : 'Payment opened'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   if (!online()) return <Screen><Header title="Ads Manager" /><Card><Text style={T.small}>Sign in to manage ads.</Text></Card></Screen>;
   if (acc.err?.status === 403) return <Screen><Header title="Ads Manager" /><Card><Text style={T.small}>Ads Manager is switched off right now.</Text></Card></Screen>;
   if (acc.err?.status === 404) return (
