@@ -747,6 +747,7 @@ from . import routes_hiring; app.include_router(routes_hiring.router)  # HGV2-19
 from . import routes_meetings; app.include_router(routes_meetings.router)  # HGV2-21 official meetings + interviews
 from . import routes_services; app.include_router(routes_services.router)  # EM-21-013 professional service offerings → meeting bookings
 from . import routes_company_enquiry; app.include_router(routes_company_enquiry.router)  # EM-15-011 business enquiry form
+from . import routes_directory; app.include_router(routes_directory.router)  # EM-11-017 regional business directory
 from . import routes_pro_hub; app.include_router(routes_pro_hub.router)  # EM-15-001 professional hub
 from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped QR invite tokens (features.qrTokens)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)

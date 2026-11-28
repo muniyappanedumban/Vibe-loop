@@ -107,6 +107,7 @@ def _check(b: JobIn):
     if b.expMax is not None and b.expMax < b.expMin: raise HTTPException(400, "Maximum experience is below the minimum")
     if CANDIDATE_FEE.search(b.title + " " + b.description): raise HTTPException(400, "Jobs can't ask candidates to pay — remove any fee or deposit")
     if b.workMode != "remote" and not b.location.strip(): raise HTTPException(400, "Add the work location")
+    b.state = state_code(b.state)
     if b.jobType in ("internship", "contract") and not b.durationMonths: raise HTTPException(400, "Add the duration in months for internships and contracts")
 
 @router.post("/hiring/jobs")
@@ -166,11 +167,32 @@ def list_jobs(q: str = Query("", max_length=80), category: str | None = None, st
     s = select(H.Job).where(H.Job.status == "open", H.Job.platform.in_(("glow", "both")), H.Job.deadline_at > M.now_ms())
     if q.strip(): s = s.where(or_(H.Job.title.ilike(f"%{q.strip()}%"), H.Job.description.ilike(f"%{q.strip()}%")))
     if category: s = s.where(H.Job.category == category)
-    if state: s = s.where(H.Job.state == state)
+    if state: s = s.where(H.Job.state == state_code(state))
     if mode: s = s.where(H.Job.work_mode == mode)
     if type: s = s.where(H.Job.job_type == type)
     rows = db.scalars(s.order_by(H.Job.at.desc()).offset(offset).limit(limit)).all()
     return {"items": [job_json(j, db) for j in rows], "offset": offset, "limit": limit}
+
+def state_code(v: str) -> str:
+    """Job/company region as the 2-letter state/UT code (accepts the code or the full name). Empty stays empty."""
+    from .geo_india import STATES
+    v = (v or "").strip()
+    if not v: return ""
+    for code, name, *_ in STATES:
+        if v.upper() == code or v.lower() == name.lower(): return code
+    raise HTTPException(400, "Unknown state — use a state/UT code like TN or its full name")
+
+@router.get("/hiring/jobs/local")
+def local_jobs(limit: int = Query(30, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """EM-11-012 local job opportunities: open jobs in your home state (profile region), on-site/hybrid first, then remote
+    jobs open to anyone. No region set → ask for one; we never infer it from device location."""
+    _on(db)
+    st = (u.state or "").upper()
+    if not st: return {"needsRegion": True, "state": None, "items": []}
+    base = select(H.Job).where(H.Job.status == "open", H.Job.platform.in_(("glow", "both")), H.Job.deadline_at > M.now_ms())
+    near = db.scalars(base.where(H.Job.state == st, H.Job.work_mode != "remote").order_by(H.Job.at.desc()).limit(limit)).all()
+    remote = db.scalars(base.where(H.Job.work_mode == "remote").order_by(H.Job.at.desc()).limit(max(0, limit - len(near)))).all()
+    return {"needsRegion": False, "state": st, "items": [{**job_json(j, db), "local": j in near} for j in [*near, *remote]]}
 
 @router.get("/hiring/jobs/{jid}")
 def get_job(jid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
