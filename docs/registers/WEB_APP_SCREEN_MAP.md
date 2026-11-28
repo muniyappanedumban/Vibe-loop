@@ -151,7 +151,7 @@ Screens checked: 139 (all stack screens + 10 tabs). Crashes: 0. Blank: 0.
 | Gap | Status |
 |---|---|
 | `/app/?s=Explore` (and every Glow tab) fell back to Home: tab navigators remount when config loads | FIXED in this PR (deepTab) |
-| LiveCamera (Moments camera) is native-only on web ("Camera works in the mobile app") | OPEN → vibeloop2 Moments lane #335 (getUserMedia capture) |
+| LiveCamera (Moments camera) is native-only on web ("Camera works in the mobile app") | IN PROGRESS: vibeloop2 task/moments-vibeloop2 adds webCamera.tsx (getUserMedia → canvas JPEG, same snap path); needs https; not yet browser-tested |
 | Copilot, Editor, Live, ProductView show "Not available here" | expected: admin switches off for IN-SOUTH/starter in the seed |
 | PageView needs a slug param | expected |
 Whole-site ON/OFF for /app/ = vibeloop1 task/310 (not duplicated here).
