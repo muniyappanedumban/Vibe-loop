@@ -248,9 +248,13 @@ def _state(db: Session, ns: str, lid: str) -> M.KV:
 def _live_only(v: M.LiveEvent):
     if v.status != "live": raise HTTPException(410, "This live has ended")
 
-def _q_out(items: list, uid: str) -> list:
-    rows = [{"id": q["id"], "text": q["text"], "by": q["by"], "votes": len(q["up"]), "mine": q["by"] == uid, "upvoted": uid in q["up"],
-             "answered": q["answered"], "at": q["at"]} for q in items if not q.get("hidden")]
+def _q_out(items: list, uid: str, db: Session | None = None) -> list:
+    """No raw user ids go out: each question carries the asker's public handle/name (or nothing if they're gone)."""
+    shown = [q for q in items if not q.get("hidden")]
+    people = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({q["by"] for q in shown} or {""})))} if db is not None else {}
+    who = lambda i: ({"handle": people[i].handle, "name": people[i].name} if i in people else None)
+    rows = [{"id": q["id"], "text": q["text"], "author": who(q["by"]), "votes": len(q["up"]), "mine": q["by"] == uid, "upvoted": uid in q["up"],
+             "answered": q["answered"], "at": q["at"]} for q in shown]
     return sorted(rows, key=lambda q: (q["answered"], -q["votes"], q["at"]))
 
 class QuestionIn(BaseModel): text: str = Field(min_length=3, max_length=200)
@@ -264,12 +268,12 @@ def ask(lid: str, b: QuestionIn, u: M.User = Depends(current_user), db: Session 
     row = _state(db, "live_q", lid); items = list((row.value or {}).get("items", []))
     if len(items) >= Q_MAX: raise HTTPException(409, "This live has all the questions it can take")
     items.append({"id": nid("lq"), "text": b.text.strip(), "by": u.id, "up": [], "answered": False, "at": now_ms()})
-    row.value = {"items": items}; db.commit(); return _q_out(items, u.id)
+    row.value = {"items": items}; db.commit(); return _q_out(items, u.id, db)
 
 @router.get("/live/{lid}/questions")
 def questions(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     v = _get(db, lid); _may_watch(db, v, u)
-    row = db.get(M.KV, ("live_q", lid)); return _q_out(((row.value or {}).get("items", []) if row else []), u.id)
+    row = db.get(M.KV, ("live_q", lid)); return _q_out(((row.value or {}).get("items", []) if row else []), u.id, db)
 
 def _q_edit(db: Session, lid: str, qid: str, fn):
     row = _state(db, "live_q", lid); items = [dict(q) for q in (row.value or {}).get("items", [])]
@@ -283,7 +287,7 @@ def upvote(lid: str, qid: str, u: M.User = Depends(current_user), db: Session = 
     def f(q):
         if q["by"] == u.id: raise HTTPException(400, "You can't upvote your own question")
         q["up"] = [x for x in q["up"] if x != u.id] if u.id in q["up"] else q["up"] + [u.id]   # tap again to undo
-    return _q_out(_q_edit(db, lid, qid, f), u.id)
+    return _q_out(_q_edit(db, lid, qid, f), u.id, db)
 
 class QMarkIn(BaseModel): action: Literal["answered", "hide"]
 
@@ -294,7 +298,7 @@ def mark_question(lid: str, qid: str, b: QMarkIn, u: M.User = Depends(current_us
     def f(q):
         if b.action == "answered": q["answered"] = True
         else: q["hidden"] = True
-    return _q_out(_q_edit(db, lid, qid, f), u.id)
+    return _q_out(_q_edit(db, lid, qid, f), u.id, db)
 
 class VoteOpenIn(BaseModel):
     question: str = Field(min_length=3, max_length=120); options: list[str] = Field(min_length=2, max_length=4)

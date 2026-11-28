@@ -129,6 +129,8 @@ def test_live_questions_and_vote(client, admin, riya, monkeypatch):
     vt2 = client.post(f"/live/{lid}/vote", json={"question": "Again?", "options": ["Yes", "No"]}, headers=riya).json()
     assert client.post(f"/live/{lid}/vote/{vt['id']}", json={"option": 0}, headers=b).status_code == 404     # old vote replaced
     assert client.get(f"/live/{lid}/vote", headers=b).json()["vote"]["id"] == vt2["id"]
+    qs = client.get(f"/live/{lid}/questions", headers=b).json()
+    assert qs and all("by" not in q and q["author"]["handle"] in ("@usr_lq_a", "@usr_lq_b") for q in qs)   # no raw user ids
 
 
 def test_audio_room(client, admin, riya, monkeypatch):
