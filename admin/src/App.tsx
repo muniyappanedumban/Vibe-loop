@@ -34,6 +34,7 @@ import { Icon, Logo } from './icons';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS, vibemojiSvg } from './vibemoji';
 import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
+import { NAV_GROUPS, HELP, groupOf, loadFavs, saveFavs } from './nav';
 import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, requestCode, loginWithCode } from './api';
 import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import { BiPage } from './pages/BiPage';
@@ -139,7 +140,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['emoji', 'VibeMoji Vault'],
   ['features', 'Trendcheck'],
   ['search', 'Seek'],
-  ['learn', 'Levelup'],
+  ['learn', 'Admin Academy'],
 ] as const;
 /** Permission each admin page needs (read). Pages not listed are open to every staff role. Mirrors the server's perm() checks. */
 const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
@@ -233,7 +234,6 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
 };
 type MyPerms = { role: string; perms: string[]; granular: boolean };
 const PermCtx = createContext<MyPerms | null>(null);
-const NAV_HEADINGS: Partial<Record<string, string>> = { navigation: 'App control', otp: 'Identity & chat', realtime: 'Live & reach', finance: 'Money & growth', promos: 'Brand & community', pages: 'Content & trust', settings: 'Platform' };
 type Slug = typeof PAGES[number][0];
 
 const money = (n: number) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -2626,8 +2626,34 @@ GUIDES.push(
     <>Keep <code>features.push</code> on in Feature Dials. FCM tokens are stored but not sent to yet — use Expo tokens.</>,
     <>In Push Center enter a member’s user id and press <b>Send test</b>; the result and any Expo error appear in Recent sends.</>] },
 );
+/** §05 sidebar: group headers in spec order, a filter box and starred favourites (kept on this browser). */
+function SideNav({ pages, slug, badge }: { pages: (readonly [string, string])[]; slug: string; badge: Partial<Record<string, number>> }) {
+  const [f, setF] = useState(''); const [favs, setFavs] = useState<string[]>(loadFavs);
+  const toggle = (k: string) => { const n = favs.includes(k) ? favs.filter(x => x !== k) : [...favs, k]; setFavs(n); saveFavs(n); };
+  const ql = f.trim().toLowerCase();
+  const shown = pages.filter(([k, l]) => !ql || l.toLowerCase().includes(ql) || k.includes(ql) || (HELP[k] ?? '').toLowerCase().includes(ql));
+  const link = ([k, l]: readonly [string, string]) => <span key={k} className="navrow"><a href={'#/' + k} aria-current={k === slug ? 'page' : undefined} className={k === slug ? 'on' : ''}><Icon name={k} /><span>{l}</span>{!!badge[k] && <em>{badge[k]}</em>}</a>
+    <button className="star" onClick={() => toggle(k)} aria-label={(favs.includes(k) ? 'Unstar ' : 'Star ') + l} aria-pressed={favs.includes(k)}>{favs.includes(k) ? '★' : '☆'}</button></span>;
+  const fav = shown.filter(([k]) => favs.includes(k));
+  return <nav>
+    <input className="navfilter" aria-label="Filter admin pages" placeholder="Find a page…" value={f} onChange={e => setF(e.target.value)} />
+    {fav.length ? <><h6 className="navh">Favourites</h6>{fav.map(link)}</> : null}
+    {[...NAV_GROUPS, 'Other' as const].map(g => { const items = shown.filter(([k]) => groupOf(k) === g); return items.length ? <Fragment key={g}><h6 className="navh">{g}</h6>{items.map(link)}</Fragment> : null; })}
+  </nav>;
+}
+
 function LearnPage() {
+  const { sub, q } = useContext(RouteCtx); const [qq, setQq] = useState(q);
+  const label = (k: string) => PAGES.find(p => p[0] === k)?.[1] ?? k;
+  const hits = (qq.trim() ? Object.entries(HELP).filter(([k, t]) => (label(k) + ' ' + t + ' ' + groupOf(k)).toLowerCase().includes(qq.trim().toLowerCase())) : []);
+  if (sub && PAGES.some(p => p[0] === sub)) return <Card title={`Help · ${label(sub)}`} extra={<Pill tone="violet">{groupOf(sub)}</Pill>}>
+    <p>{HELP[sub] ?? 'No guide written for this page yet.'}</p>
+    <p className="small muted">Safe steps: every change asks for a reason and is recorded in the Paper Trail. Zone, tier and language layers can override base values; use Preview Room to check what a user sees.</p>
+    <div className="row mt" style={{ gap: 8 }}><a className="btn sm prism" href={'#/' + sub}>Open {label(sub)} →</a><a className="btn sm ghost" href="#/learn">All guides</a></div></Card>;
   return <>
+    <Card title="Search the guides"><form onSubmit={e => { e.preventDefault(); location.hash = '#/learn?q=' + encodeURIComponent(qq.trim()); }}><input aria-label="Search guides" value={qq} onChange={e => setQq(e.target.value)} placeholder="e.g. refunds, zones, push" /></form>
+      {qq.trim() ? hits.length ? <ul className="small mt">{hits.map(([k, t]) => <li key={k}><a href={'#/learn/' + k}><b>{label(k)}</b></a> · {groupOf(k)} — {t}</li>)}</ul> : <p className="muted mt">No guide matches.</p> : null}</Card>
+    <div className="grid g2">{NAV_GROUPS.map(g => { const ks = PAGES.filter(p => groupOf(p[0]) === g); return ks.length ? <Card key={g} title={g}><ul className="small">{ks.map(([k, l]) => <li key={k}><a href={'#/learn/' + k}>{l}</a> — {HELP[k] ?? ''}</li>)}</ul></Card> : null; })}</div>
     <Card className="learnhero"><span className="eyebrow">Staff guides</span><h2>How VibeLoop admin works</h2><p className="muted">Short how-tos for the jobs staff do most. Each one links to the page where you do it.</p></Card>
     <div className="grid g2">{GUIDES.map(g => <Card key={g.t} title={g.t} extra={<Icon name={g.icon} />}><ol className="steps">{g.steps.map((s, i) => <li key={i}>{s}</li>)}</ol><a className="btn sm ghost mt" href={g.href}>{g.link} →</a></Card>)}</div>
   </>;
@@ -2805,14 +2831,14 @@ function Console() {
       <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
       <aside className="side" aria-label="Admin navigation">
         <div className="brand"><Logo /><div><b>VibeLoop</b><small>Admin</small></div></div>
-        <nav>{pages.map(([k, l]) => <Fragment key={k}>{NAV_HEADINGS[k] && <h6 className="navh">{NAV_HEADINGS[k]}</h6>}<a href={'#/' + k} aria-current={k === slug ? 'page' : undefined} className={k === slug ? 'on' : ''}><Icon name={k} /><span>{l}</span>{!!badge[k] && <em>{badge[k]}</em>}</a></Fragment>)}</nav>
+        <SideNav pages={pages} slug={slug} badge={badge} />
         <div className="me"><span className="av sm">{(me?.name ?? 'A')[0]}</span><div><b>{me?.email ?? 'staff'}</b><small>{me?.handle ?? ''} · {cap((me?.role ?? 'owner').replace('_', ' '))}</small></div></div>
         <p className="madeby side-madeby">{MADE_BY.product}<br />{MADE_BY.crafted}</p>
       </aside>
       <main id="main-content" tabIndex={-1}>
         <header className="top">
           <button className="iconbtn menubtn" onClick={() => setNavOpen(o => !o)} aria-label="Open menu" aria-expanded={navOpen}><Icon name="menu" size={18} /></button>
-          <div className="toptitle"><small className="crumb">Admin / {title}</small><h1>{title}</h1></div>
+          <div className="toptitle"><small className="crumb"><a href="#/dashboard">Admin</a> / {groupOf(slug)} / {title}</small><h1>{title} {slug !== 'learn' ? <a className="small helplink" href={'#/learn/' + slug} title={HELP[slug] ?? 'Help for this page'} aria-label={`Help for ${title}`}>? Help</a> : null}</h1></div>
           <div className="row topactions"><form className="search topsearch" onSubmit={e => { e.preventDefault(); location.hash = '#/search?q=' + encodeURIComponent(tq.trim()); }}><Icon name="search" size={16} /><input value={tq} onChange={e => setTq(e.target.value)} placeholder="Search everything…" aria-label="Global search" /></form>
             <span className={'env ' + (health.data?.ok ? 'live' : health.error ? 'down' : '')} title={API_URL}>{health.data?.ok ? `Live API · v${health.data.version}` : health.error ? 'API unreachable' : 'Connecting…'}</span>
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
