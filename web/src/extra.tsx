@@ -212,21 +212,25 @@ export function Preview({ id }: { id: string }) {
   );
 }
 
-// ---------- 7. Hush business landing: no ads, ever — only Hush's own business tools ----------
+// ---------- 7. Hush business landing (owner decision 28 Nov: Hush ads allowed, every placement admin-controlled) ----------
+// The same workspace serves both sides. Hush ad placements show only when VibeLoop has switched them on, and never inside
+// a conversation, call, Vault, payment, security or support screen; Hush ads never use message content or contacts.
 export function HushLanding() {
   const app = (s: string) => `${WEB_APP_URL}?space=hush&s=${s}`;
+  const pol = useLoad(() => optional(api<{ placements?: string[] }>('/business/account').then(a => (a as { policy?: { placements?: string[] } }).policy ?? {})), []);
+  const hushOn = (pol.data?.placements ?? []).some(p => p.startsWith('hush'));
   return (
     <main className="auth auth--hush" id="main">
       <div className="card auth__card">
         <p className="brand">Hush <b>for business</b></p>
-        <h1>Talk to your customers privately</h1>
-        <p>Hush is VibeLoop's private side. <b>There are no ads in Hush, chats or calls, and you can't buy them.</b> Businesses reach people on Hush only when those people choose to.</p>
+        <h1>Reach people on Hush, respectfully</h1>
+        <p>Hush is VibeLoop's private side. Sponsored posts can appear in a few Hush places, such as the chat list, between Moods and in Channels, <b>only where VibeLoop has switched them on</b>. Ads never appear inside a conversation or a call, and they never use what people write, who they talk to, or their contacts.</p>
         <ul className="list">
+          <li><a href="#/campaigns/new">Create a campaign</a> and choose Hush placements in the placement step{pol.data && !hushOn ? ' (Hush placements are switched off right now)' : ''}.</li>
           <li><a href={app('Channels')}>Broadcast channels</a>: people subscribe to your updates and can leave any time.</li>
           <li><a href={app('Chats')}>Message requests</a>: customers start the chat; you reply from your business account.</li>
-          <li><a href={`${WEB_APP_URL}?space=glow`}>Your Glow profile</a>: a free public page people can find.</li>
         </ul>
-        <p className="muted small">Want paid reach? That happens on Glow only, with the Sponsored label. <a href="#/">Open Glow Adworks</a></p>
+        <p className="muted small">Every ad is labelled Sponsored with your business name, and people can hide or report it. Ads go to adults only. <a href="#/">Open Adworks</a></p>
       </div>
     </main>
   );
