@@ -67,6 +67,7 @@ export function SparkRow({ navigation }: any) {
 
 const WHY_ICON: Record<string, any> = { boost: 'bolt', relationship: 'users', interaction: 'chat', category: 'hash', engagement: 'heart', recency: 'clock', completion: 'play', popular: 'flame' };  // codes from GET /posts/{id}/why
 export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
+  const moMoreCap = useMotion('glow.caption_more'); const moCrown = useMotion('glow.poll_winner'); const [capOpen, setCapOpen] = useState(false);
   const tight = useWindowDimensions().width < 360; // 320–359dp phones: tighter action row so Save never spills off the card
   const st = useSocial(); const c = creator(p.by); const mine = st.myReacts[p.id]; const [pick, setPick] = useState(false); const [cm, setCm] = useState('');
   const lastTap = React.useRef(0); const [burst, setBurst] = useState(false); const [lib, setLib] = useState(false); const [hop, setHop] = useState<string | null>(null);
@@ -177,6 +178,7 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
             <Pressable key={i} onPress={() => vote(i)} disabled={voting !== null} accessibilityState={{ busy: voting === i, disabled: voting !== null }} style={{ opacity: voting !== null && voting !== i ? 0.6 : 1, height: 38, borderRadius: 10, marginTop: 5, overflow: 'hidden', backgroundColor: C.surface, justifyContent: 'center', paddingHorizontal: 10 }} accessibilityLabel={`Vote ${o.text}`}>
               <PollBar pct={((o.votes || 0) / tot) * 100} />
               <Text style={{ fontWeight: '700' }}>{voting === i ? '… ' : (p as any).poll.myVote === i ? '✓ ' : ''}{o.text} · {o.votes || 0}</Text>
+              {(p as any).poll.myVote != null && (o.votes || 0) > 0 && (o.votes || 0) === Math.max(...(p as any).poll.options.map((x: any) => x.votes || 0)) ? <Fx on={moCrown} kind="drop" trigger={(p as any).poll.myVote}><Text accessibilityLabel="Leading">👑</Text></Fx> : null}
             </Pressable>); })}
         </View>) : null}
       {pick ? (
@@ -188,7 +190,8 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
       ) : null}
       {hop ? <Text style={{ paddingHorizontal: 14, paddingTop: 6, color: '#12A27C', fontWeight: '700' }}>Hop Share · {hop}</Text> : null}
       {oops ? <Text style={{ paddingHorizontal: 14, paddingTop: 6, color: C.danger, fontWeight: '700' }} accessibilityLiveRegion="polite">{oops}</Text> : null}
-      {p.kind !== 'thought' ? <Text style={{ paddingHorizontal: 14, paddingTop: 8, lineHeight: 20 }}><Text style={{ fontWeight: '700' }}>{c.handle}{p.collab ? ` × ${p.collab}` : ''} </Text>{p.text}</Text> : null}
+      {p.kind !== 'thought' ? <Fx on={moMoreCap && capOpen} kind="rise" trigger={capOpen}><Text numberOfLines={capOpen || p.text.length <= 180 ? undefined : 3} style={{ paddingHorizontal: 14, paddingTop: 8, lineHeight: 20 }}><Text style={{ fontWeight: '700' }}>{c.handle}{p.collab ? ` × ${p.collab}` : ''} </Text>{p.text}</Text>
+        {!capOpen && p.text.length > 180 ? <Pressable onPress={() => setCapOpen(true)} accessibilityRole="button" hitSlop={8}><Text style={{ paddingHorizontal: 14, color: C.inkSoft, fontWeight: '700' }}>more</Text></Pressable> : null}</Fx> : null}
       {p.sound || (p.lat != null && p.lng != null) || p.audience === 'circle' ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 14, paddingTop: 8 }}>
           {p.sound ? <Tag label={`SOUND · ${p.sound}`} color={C.pink} bg={C.pinkSoft} /> : null}
@@ -214,6 +217,11 @@ const FEEDS = ['For You', 'Circle', 'Trending', 'Fresh', 'Mood', 'Interests'] as
 const MOODS = ['Funny', 'Inspiring', 'Relaxing', 'Emotional', 'Happy'];
 const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 export function Home({ navigation }: any) {
+  const moTop = useMotion('glow.scroll_to_top'); const moPill = useMotion('glow.new_posts_pill');
+  const scrollRef = React.useRef<any>(null); const [far, setFar] = useState(false); const lastY = React.useRef(0);
+  const firstId = useSocial(x => x.posts[0]?.id); const seenFirst = React.useRef<string | undefined>(undefined); const [fresh, setFresh] = useState(0);
+  useEffect(() => { if (!firstId) return; if (seenFirst.current && firstId !== seenFirst.current && lastY.current > 400) setFresh(n => n + 1); else if (lastY.current <= 400) seenFirst.current = firstId; }, [firstId]);
+  const toTop = () => { scrollRef.current?.scrollTo?.({ y: 0, animated: true }); setFresh(0); seenFirst.current = firstId; };
   useLiveSync();
   const st = useSocial(); const tr = useT();
   const [feed, setFeed] = useState<(typeof FEEDS)[number]>('For You');
@@ -243,6 +251,7 @@ export function Home({ navigation }: any) {
   // Infinite scroll + view pings: the Screen reports scroll position; cards report their position via onLayout.
   const boxes = React.useRef<Record<string, { y: number; h: number }>>({}); const seen = React.useRef<Set<string>>(new Set());
   const onScrollY = (y: number, vh: number) => {
+    lastY.current = y; const f = y > 1500; if (f !== far) setFar(f);
     const now = new Set<string>();
     for (const [id, b] of Object.entries(boxes.current)) { const top = Math.max(b.y, y), bot = Math.min(b.y + b.h, y + vh); if (bot - top >= Math.min(b.h, vh) * 0.5) now.add(id); }
     for (const id of now) if (!seen.current.has(id)) viewStart(id, 'feed');
@@ -266,8 +275,8 @@ export function Home({ navigation }: any) {
   const me = useSession(x => x.accounts.find(a => a.id === x.activeId)); const unread = useStore(x => x.notices.filter(n => !n.read).length);
   const [week, setWeek] = useState<any>(null);  // real numbers only: /me/creator/analytics (hidden when offline or unavailable)
   useEffect(() => { if (online()) apiCall<any>('GET', '/me/creator/analytics?days=7').then(setWeek).catch(() => setWeek(null)); }, []);
-  return (
-    <Screen onEndReached={endReached} onScrollY={onScrollY}>
+  return (<View style={{ flex: 1 }}>
+    <Screen onEndReached={endReached} onScrollY={onScrollY} scrollRef={scrollRef}>
       <MotionArt slot="admin.festival_header" motionKey="admin.festival_header" kind="float" style={{ width: '100%', height: 64, marginBottom: 6 }} />
       {/* v7 Glow home: one floating top card (Me · Glow⇄Hush · Search · Pings) — Hush is reached through the switch only */}
       <View style={[s.topCard, shadow]}>
@@ -303,6 +312,9 @@ export function Home({ navigation }: any) {
       {live && srv.next !== null ? (srv.loading ? <Text style={[T.small, { textAlign: 'center', marginVertical: 16 }]}>Loading more…</Text> : <View style={{ height: 24 }} />)
         : !live && online() && more !== null ? <Btn small kind="ghost" title={more === -1 ? 'Loading…' : 'Load older Drops'} icon="clock" disabled={more === -1} onPress={loadMore} style={{ marginTop: 8 }} /> : null}
     </Screen>
+      {fresh > 0 ? <Fx on={moPill} kind="drop" trigger={fresh} style={{ position: 'absolute', top: 100, alignSelf: 'center' }}><Pressable onPress={toTop} accessibilityRole="button" style={{ backgroundColor: C.violet, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 }}><Text style={{ color: '#fff', fontWeight: '800' }}>↑ {fresh} new</Text></Pressable></Fx> : null}
+      {far ? <Fx on={moTop} kind="rise" trigger={far} style={{ position: 'absolute', right: 20, bottom: 120 }}><Pressable onPress={toTop} accessibilityRole="button" accessibilityLabel="Back to top" style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.line }}><Text style={{ fontSize: 20 }}>🚀</Text></Pressable></Fx> : null}
+    </View>
   );
 }
 
