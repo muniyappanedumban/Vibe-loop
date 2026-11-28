@@ -2,11 +2,19 @@
 // signed-in server (scrubbed there; no auth needed, rate-limited per IP). Chains React Native's default handler so the
 // red box / native crash behaviour is unchanged. Imported once from index.ts, before the app loads.
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSession, APP_VERSION } from './api';
+
+// CAT10K M092.A01 crash report consent: the person can turn crash reports off (Settings → Recovery & diagnostics).
+export const CRASH_KEY = 'vibeloop.crashReports';
+let crashOff = false;
+AsyncStorage.getItem(CRASH_KEY).then(v => { crashOff = v === 'off'; }).catch(() => {});
+export const setCrashReports = (on: boolean) => { crashOff = !on; AsyncStorage.setItem(CRASH_KEY, on ? 'on' : 'off').catch(() => {}); };
+export const crashReportsOn = () => !crashOff;
 
 let sending = 0;
 export function report(e: unknown, fatal = false, route?: string) {
-  if (sending > 5) return;                                      // never loop on a crash inside the reporter
+  if (sending > 5 || crashOff) return;                                      // never loop on a crash inside the reporter
   const err = e instanceof Error ? e : new Error(String(e));
   const { apiUrl } = useSession.getState(); if (!apiUrl) return;
   sending++;

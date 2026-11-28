@@ -41,3 +41,6 @@ Object.assign(ADDON_SCREENS, { QrJoin });
 import { CreatorSafety } from '../CreatorSafety';
 Object.assign(ADDON_SCREENS, { CreatorSafety });
 ADDON_ENTRIES.push({ route: 'CreatorSafety', title: 'Creator safety', sub: 'Mentions, slow mode, word filter, safety digest', icon: 'user', module: 'glow' } as any);
+import { Diagnostics } from '../Diagnostics';
+Object.assign(ADDON_SCREENS, { Diagnostics });
+ADDON_ENTRIES.push({ route: 'Diagnostics', title: 'Recovery & diagnostics', sub: 'Crash reports, last sync, troubleshooting', icon: 'user', module: 'glow' } as any);

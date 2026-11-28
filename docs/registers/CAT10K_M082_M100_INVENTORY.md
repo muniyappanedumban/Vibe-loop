@@ -12,12 +12,18 @@ Built in this branch (batch 1, M099 Creator safety — behind `catalog10k.requir
 - M099.A10 Safety digest — `GET /me/safety-digest` (held comments, blocked, restricted, reports filed, last 7 days)
 - App: `CreatorSafety` screen (rows hidden when switched off)
 
+Batch 2 (M092 Recovery, app side; client reads `catalog.off` through `mobile/src/lib/catalog10k.ts`):
+- M092.A01 Crash report consent — crash reporter now honours a device switch (was always on)
+- M092.A09 Last successful sync — shown to the person
+- M092.A10 Troubleshooting bundle — app version, platform, server, last sync, push test; share with support
+- App: `Diagnostics` screen
+
 Known overlaps to resolve rather than rebuild: M086.A03 notification pause has three mechanisms (wellbeing quietMode, push
 quietHours, Night Owl). Skipped because others own them: vibeloop5 #266–#270 (curated-100 batch 1), theme/appearance
 (vibeloop3 #257/#423), content-prefs app UI (#312/#316), help screens (#345/#348).
 
-Next batches (MISSING, user-facing, no paid provider): crash-report consent (M092.A01), Hood save/tags/new-member guide/
+Next batches (MISSING, user-facing, no paid provider): Hood save/tags/new-member guide/
 language filter (M083), autoplay/feed density/preferred media (M098), time format & clipboard timeout (M097), reset
 notifications & important digest (M100), mindful pause & focus streak (M086), revision reminder & flashcards (M084),
-favourite chat & quick note (M094), restore last tab & troubleshooting bundle (M092), idea board + feature-request vote (M082),
+favourite chat & quick note (M094), restore last tab (M092.A04), idea board + feature-request vote (M082),
 voice speed & caption background (M093).
