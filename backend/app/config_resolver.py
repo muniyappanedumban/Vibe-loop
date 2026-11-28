@@ -75,6 +75,7 @@ BASE["features"]["chatBackup"] = False  # EM-12-060: passphrase-locked backup fi
 BASE["features"]["autoCaptions"] = False  # #98: off until CPU on the staging box is measured
 BASE["features"]["cutroomMix"] = False  # #299 Cutroom music + voice-over mixing (render worker) — off until CPU on staging is measured
 BASE["features"]["leadForms"] = False  # HGV2-13 lead forms (routes_leadforms.py) — off until the app builder ships
+BASE["features"]["sealed"] = False  # #54 Sealed E2EE key directory (routes_sealed.py) — off until the client library ships and is reviewed
 BASE["features"]["qrTokens"] = False  # HGV2-09 scoped QR invite tokens (routes_qr.py) — off until the app scanner ships
 from . import user_app as _UA  # User App Settings: limits/defaults/access defaults come from one schema
 
