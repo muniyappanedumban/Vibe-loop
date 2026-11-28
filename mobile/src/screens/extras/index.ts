@@ -96,3 +96,7 @@ ADDON_ENTRIES.push({ route: 'SafeSearch', title: 'Safe search', sub: 'Keep sensi
 // Duets (EM-13-052, API dendo-01 task/duet-dendo-01)
 import { Duet, DuetSettings } from '../Duet';
 Object.assign(ADDON_SCREENS, { Duet, DuetSettings });
+
+// Recall — recently viewed (EM-14-009)
+import { Recall } from '../Recall';
+Object.assign(ADDON_SCREENS, { Recall });
