@@ -10,11 +10,11 @@ Source rows: .coord/OWNER_SPEC_V2_FEATURE_REGISTRY.md (owner's verbatim F-table,
 | F005 | glow.spaces | Towns/Hoods communities (`features.towns`) | MAPPED (reuse key) |
 | F006 | glow.pulse | creator Pulse analytics exist (pulse.py) — a discovery "pulse" is undefined | NEEDS OWNER TEXT |
 | F007 | glow.passport | Creator Passport (vlq #331, vibeloop3) — own switch there, OFF | IN PROGRESS elsewhere |
-| F008 | glow.questions | none (Q&A stickers on Blinks only) | NEEDS OWNER TEXT |
+| F008 | glow.questions | `features.communityQuestions` (OFF) · /asks kind=question, votes, video answers, quotas, admin hide · migration e7f9b1d3c5a8 | BUILT |
 | F009 | glow.moments | Hush Moments (vlq #335, vibeloop2) is Hush; a Glow "moments" surface is undefined | NEEDS OWNER TEXT |
 | F010 | glow.digest | none (email/push digests not built) | NEEDS OWNER TEXT |
 | F011 | glow.skills | professional profiles (#277) — "skills" discovery undefined | NEEDS OWNER TEXT |
-| F012 | glow.requests | none (follow/friend requests are a different thing) | NEEDS OWNER TEXT |
+| F012 | glow.requests | `features.creatorRequests` (OFF) · /asks kind=request to a creator, one vote each, creator answers with a Drop · same table | BUILT |
 | F013 | glow.focus | `features.focusViewing` (OFF) · viewer Focus toggle (Drift, Drop page) hides admin-listed panels: counts, sound, products, reaction strip, optional sponsored | BUILT |
 | F014 | glow.premiere | none (scheduled posts exist; a premiere/watch-together launch is undefined) | NEEDS OWNER TEXT |
 | F015 | glow.reset | `features.discoveryReset` (OFF, shortcut only) · POST /me/discovery/reset {history|interests|notInterested|all} · statutory DELETE /me/recommendation-history always on | BUILT |

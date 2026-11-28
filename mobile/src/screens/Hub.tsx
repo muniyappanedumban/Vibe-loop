@@ -1,5 +1,6 @@
 // Content hub (admin-managed CMS): Help Hub, House Rules, Privacy Promise, Data Receipt, Our Story, SOS Lane, Hit Us Up,
 // Glow/Hush Guide, Get the Apps, The Loopdown / Hush Notes (blog), Fresh Wire (news). Plus Speak Up, Vouches, Real Talk.
+import { useAsksOn } from './Asks';
 import React, { useEffect, useState } from 'react';
 import { GrievanceOfficerCard } from './Dpdp';
 import { MadeBy } from '../components/MadeBy';
@@ -147,7 +148,7 @@ export function CreatorProfile({ navigation, route }: any) {
   const inWork = !!work?.ids.includes(id);
   const toggleWork = () => { if (!work) return; const ids = inWork ? work.ids.filter(x => x !== id) : [...work.ids, id];
     call<any>('PUT', '/me/personas', { close: work.all.close, work: work.all.work, workIds: ids }).then(r => { setWork({ ids: r.workIds, all: r }); show(inWork ? 'They now see your public face' : work.all.work ? 'They now see your work face' : 'Added — set up your work face in Personas'); }).catch(e => show(e.message, 'err')); };
-  const [more, setMore] = useState(false); const [blockSure, setBlockSure] = useState(false); const [restricted, setRestricted] = useState(false);
+  const [more, setMore] = useState(false); const asksOn = useAsksOn(); const [blockSure, setBlockSure] = useState(false); const [restricted, setRestricted] = useState(false);
   useEffect(() => { setRestricted(!!srv?.user?.restricted); }, [srv?.user?.restricted]);
   const fl0 = followLabel(so, id); const fl = fl0 === 'Follow' && srv?.user?.followState === 'requested' ? 'Requested' : fl0; const following = fl !== 'Follow';
   return (
@@ -163,6 +164,7 @@ export function CreatorProfile({ navigation, route }: any) {
         <Row icon="flag" tint={C.danger} title="Report" sub="Harassment, impersonation, spam" onPress={() => { setMore(false); navigation.navigate('SpeakUp', { target: { type: 'user', id } }); }} />
       </Card> : null}
       {shown.bio ? <Text style={{ lineHeight: 20, marginTop: S.md }}>{shown.bio}</Text> : null}
+      {asksOn.request || asksOn.question ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>{asksOn.request ? <Btn small kind="ghost" title="Request a video" icon="plus" onPress={() => navigation.navigate('Asks', { kind: 'request', creatorId: id, creatorName: shown.name })} /> : null}{asksOn.question ? <Btn small kind="ghost" title="Questions" icon="chat" onPress={() => navigation.navigate('Asks', { kind: 'question', creatorId: id, creatorName: shown.name })} /> : null}</View> : null}
       {v.count ? <Text style={[T.small, { marginTop: 4 }]}>Vouched {Number(v.avg).toFixed(1)}★ by {v.count}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
         <Btn small title={fl} kind={following ? 'ghost' : 'prism'} style={{ flex: 1 }} onPress={() => so.follow(id)} />

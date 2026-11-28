@@ -9,7 +9,7 @@ import { useConfig } from '../lib/config';
 import { PostCard } from './Social';
 
 type Opts = { timebox: { durations: number[]; customMaxMin: number } | null; reset: string[] | null; mood?: boolean };
-export const useDiscoveryFlag = (k: 'timeBox' | 'discoveryReset' | 'moodDiscovery') => useConfig(s => s.cfg.features[k] === true);
+export const useDiscoveryFlag = (k: 'timeBox' | 'discoveryReset' | 'moodDiscovery' | 'communityQuestions' | 'creatorRequests') => useConfig(s => s.cfg.features[k] === true);
 
 export function TimeBox({ navigation }: any) {
   const [o, setO] = useState<Opts | null>(null); const [min, setMin] = useState<number | null>(null);
