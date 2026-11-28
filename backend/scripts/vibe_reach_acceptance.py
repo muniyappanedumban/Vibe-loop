@@ -33,7 +33,7 @@ TESTS = {
     "A13": ("Admin switch enforced API/client, audited", "vibeloop6", "test_a13_admin_switch_enforced_and_audited"),
     "A14": ("(§24 A14)", "vibeloop4", "vibeloop4's tests"),
     "A15": ("Payment failure/retry recovery, no raw card data", "vibeloop6", "test_a15_payment_failure_recovery_no_card_data"),
-    "A16": ("Professional jobs/meetings: verified roles, no interview fee", "NOT RUN", "jobs/meetings module isn't in the code yet (price book lists job prices only)"),
+    "A16": ("Jobs/meetings: verified roles, no candidate interview fee, consented routing", "vibeloop6", "test_a16_jobs_meetings_verified_roles_no_interview_fee_consent"),
     "A17": ("Devices, browsers, a11y, translations, slow network", "NOT RUN", "needs real Android/iOS devices and browsers; no device lab in this local run"),
     "A18": ("Regression: feed, Hush messaging, privacy, admin, payments", "vibeloop6", "SUITE"),
     "A19": ("Synthetic load on ad serving (local, small)", "vibeloop6", "test_a19_synthetic_load"),

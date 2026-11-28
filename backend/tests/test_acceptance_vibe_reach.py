@@ -209,8 +209,8 @@ def test_a01_onboard_and_draft(client, admin, riya):
     c = campaign(client, riya, post(client, riya)); assert c["status"] == "draft"                        # draft, same API for app and web
     web = login(client, "riya@vibeloop.app")                                                             # a second client (web session)
     assert c["id"] in [x["id"] for x in client.get("/business/campaigns", headers=web).json()]
-    print("A01 PARTIAL: onboarding + draft pass on mobile/web API; advertiser-side 'switch authorized brands' has no endpoint "
-          "(brands.py is staff-only /admin/brands) — gap for the Vibe Reach owners")
+    print("A01 PARTIAL: onboarding + draft pass on mobile/web API; switching between business ACCOUNTS is #481; several authorized "
+          "brands under ONE advertiser has no endpoint (brands.py is staff-only) — gap, taken by vibeloop1")
 
 
 # ---------- A13 admin switch enforced + audited ----------
@@ -299,3 +299,23 @@ def test_a05b_hush_switch_on_only_allowed_surfaces_adults_labelled(client, admin
     assert not any(k in json.dumps(rep) for k in ("conv", "message", "cv_"))                            # no chat data in ad analytics
     client.put("/admin/ads/policy", json={"hushAds": False}, headers=admin)                              # master off wins
     assert (client.get("/ads/slot?place=hush_inbox", headers=v).json()["ad"] or {}).get("campaignId") is None
+
+
+# ---------- A16 professional jobs / meetings ----------
+def test_a16_jobs_meetings_verified_roles_no_interview_fee_consent(client, admin, riya):
+    need("routes_hiring"); need("routes_meetings")
+    from tests.test_hiring import JOB, verified_employer, candidate, live_job
+    assert client.post("/hiring/jobs", headers=riya, json=JOB).status_code == 403                        # unverified poster refused
+    verified_employer(client, admin, riya)
+    assert client.post("/hiring/jobs", headers=riya, json={**JOB, "description": JOB["description"] + " Pay a registration fee of 500."}).status_code == 400  # no candidate fees
+    j = live_job(client, admin, riya)                                                                    # pending_review → approved by staff → open
+    no = candidate(client, "u2@demo.vibeloop.app", opt=False)
+    assert client.post(f"/hiring/jobs/{j['id']}/apply", headers=no, json={"answers": ["1"], "consent": True}).status_code == 403   # not opted in
+    u1 = candidate(client)
+    assert client.post(f"/hiring/jobs/{j['id']}/apply", headers=u1, json={"answers": ["3"], "consent": False}).status_code == 400  # consent required
+    a = client.post(f"/hiring/jobs/{j['id']}/apply", headers=u1, json={"answers": ["3"], "consent": True}).json()
+    body = {"kind": "interview", "title": "Interview", "startsAt": M.now_ms() + 86_400_000, "mode": "video", "place": "https://meet.example/i", "applicationId": a["id"]}
+    assert client.post("/meetings", headers=riya, json=body).status_code == 409                          # interview only after shortlist
+    client.post(f"/hiring/applications/{a['id']}/status", headers=riya, json={"status": "shortlisted"})
+    assert client.post("/meetings", headers=riya, json={**body, "feeInr": 500}).status_code in (400, 409)  # no interview fee, ever
+    assert client.post("/meetings", headers=riya, json=body).status_code == 200
