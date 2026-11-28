@@ -190,6 +190,7 @@ export function HushNotifications() {
         {fCalls ? N('calls', 'phone', 'Calls', 'Voice & face calls') : null}
         {N('moods', 'vibes', 'Moods', 'When your Squad drops a Mood')}
         {N('previews', 'eye', 'Message previews', 'Show text in the banner')}
+        {N('senders', 'user', 'Show who wrote', 'Off: banners say only “VibeLoop · New message”')}
       </CCard>
       {fPush ? <><Sec t="PUSH ON THIS ACCOUNT · GLOW + HUSH" /><PushPrefsCard /></> : null}
       <Sec t="QUIET HOURS" />

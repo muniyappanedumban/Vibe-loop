@@ -19,7 +19,7 @@ FADES = (None, 3600, 86400, 604800)
 BUBBLES = ("aqua", "ink", "sunset", "night", "lime", "grape")
 HUSH_DEFAULTS = {
     "typingVisible": True, "photoVisibility": "everyone", "whoCanCall": "friends", "callDataSaver": False,
-    "notif": {"messages": True, "groups": True, "calls": True, "moods": True, "previews": True},
+    "notif": {"messages": True, "groups": True, "calls": True, "moods": True, "previews": True, "senders": True},
     "defaultFadeSec": None, "bubbleTheme": "aqua", "fontSize": "m", "enterToSend": False,
     "autoDownload": {"wifi": True, "cellular": False}, "chatLock": False,
 }
@@ -42,6 +42,7 @@ def payload(db: Session, u: M.User) -> dict:
 
 class NotifIn(BaseModel):
     messages: bool | None = None; groups: bool | None = None; calls: bool | None = None; moods: bool | None = None; previews: bool | None = None
+    senders: bool | None = None  # curated #035: off = lock-screen banners hide who wrote and which chat
 class AutoDlIn(BaseModel): wifi: bool | None = None; cellular: bool | None = None
 class QuietIn(BaseModel):
     on: bool | None = None; from_: int | None = Field(default=None, alias="from", ge=0, le=23); to: int | None = Field(default=None, ge=0, le=23)

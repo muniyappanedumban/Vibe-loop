@@ -47,13 +47,14 @@ def in_quiet_hours(settings: dict, now: datetime | None = None) -> bool:
 
 def hush_gate(db, u: M.User, kind: str, data: dict):
     """Hush Control Room notification toggles. False = drop; "nopreview" = send with a generic body."""
-    n = {"messages": True, "groups": True, "calls": True, "moods": True, "previews": True, **(((u.settings or {}).get("hush") or {}).get("notif") or {})}
+    n = {"messages": True, "groups": True, "calls": True, "moods": True, "previews": True, "senders": True, **(((u.settings or {}).get("hush") or {}).get("notif") or {})}
     params = (data or {}).get("params") or {}
     if kind in ("message", "mention") or (kind == "addon" and params.get("convId")):
         # chat-scoped add-on pushes (Hush add-ons carry params.convId) follow the same switches as messages
         cid = params.get("convId") if kind == "addon" else params.get("id")
         c = db.get(M.Conv, cid) if cid else None
         if not n["groups" if c is not None and c.group else "messages"]: return False
+        if not n["senders"]: return "private"  # curated #035: hide sender + chat name as well as the text
         return True if n["previews"] else "nopreview"
     if kind in ("call", "call_invite") and not n["calls"]: return False
     if kind == "mood" and not n["moods"]: return False
@@ -85,9 +86,9 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             if module != "social":
                 gate = hush_gate(db, u, kind, data)
                 if gate is False: return
-                if gate == "nopreview":
+                if gate in ("nopreview", "private"):
                     body = "New message"
-                    if kind == "addon": title = "VibeLoop"  # add-on titles carry chat content (names, places, items)
+                    if kind == "addon" or gate == "private": title = "VibeLoop"  # add-on titles carry chat content; "private" hides the sender/chat too
         expo = [t for t in toks if t.provider == "expo"]
         for t in toks:
             if t.provider != "expo": db.add(M.PushSend(user_id=uid, kind=kind, provider=t.provider, status="skipped", error="FCM sending not configured — use Expo tokens"))
