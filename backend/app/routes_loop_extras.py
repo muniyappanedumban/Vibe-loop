@@ -254,21 +254,7 @@ def decide(lid: str, uid: str, b: dict = Body(...), u: M.User = Depends(current_
 
 
 # ================= part 2 (PRD-008 / 014 / 022 / 027 / 034) =================
-SCRIPTS = (("ta", 0x0B80, 0x0BFF), ("hi", 0x0900, 0x097F), ("bn", 0x0980, 0x09FF), ("te", 0x0C00, 0x0C7F), ("kn", 0x0C80, 0x0CFF),
-           ("ml", 0x0D00, 0x0D7F), ("gu", 0x0A80, 0x0AFF), ("pa", 0x0A00, 0x0A7F), ("or", 0x0B00, 0x0B7F), ("ur", 0x0600, 0x06FF))
-
-
-def script_lang(t: str) -> str:
-    """Which writing system a reaction is in (rule-based, no AI): the most common Indic/Arabic script, else latin / none.
-    hi covers every Devanagari language (mr, ne, …) and ur every Arabic-script one — labelled as scripts, not exact languages."""
-    n = {}
-    for ch in t or "":
-        o = ord(ch)
-        for k, a, b in SCRIPTS:
-            if a <= o <= b: n[k] = n.get(k, 0) + 1; break
-        else:
-            if ch.isascii() and ch.isalpha(): n["latin"] = n.get("latin", 0) + 1
-    return max(n, key=n.get) if n else "none"
+from .text_script import script_lang  # noqa: E402,F401  (shared with creator tools)
 
 
 def _names(l): return {m["id"]: m.get("name") for m in (l.members or [])}
