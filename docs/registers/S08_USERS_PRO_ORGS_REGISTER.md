@@ -27,3 +27,6 @@ helper, per-key module + live status on GET /admin/retention/policy, and the adm
 - vibeloop3 (#314): 18+ on paid quote/confirm; `refund_unreviewed` via maker-checker, idempotent.
 - vibeloop2 (#302): temp groups purge after `days(db, "tempGroupsDays")` once #492 is in.
 - vibeloop1 (#269): purge reads days(db, "leadFormsDays") from form close, scheduled in jobs.py; per-user form + per-form response caps.
+- Progress (vibeloop4): ₹49 review + auto-refund DONE on task/org-verify-fee-vibeloop4 (#493 + #292; switch fees.companyReviewFee;
+  refund on withdrawn / 14-day expiry / staff-unable). Hiring + meetings read days() with 180/365 fallback (task/170-hiring-dendo-01).
+  #277 publication approval + region switch and #292 limits.orgDefaultSeats: follow-ups after wave 1.
