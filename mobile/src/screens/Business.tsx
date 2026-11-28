@@ -106,7 +106,7 @@ export function BusinessCampaignNew({ navigation }: any) {
   const allowed: string[] = (acct.d?.policy?.placements ?? ['feed', 'explore']).filter((k: string) => !k.startsWith('hush_') || !!hushSku(k)); const minBudget = (acct.d?.policy?.minBudget ?? 50000) / 100;
   const [interests, setInterests] = useState<string[]>([]); const [adultsOnly, setAdultsOnly] = useState(false);
   // admin price per placement when the server sends one (policy.placementPrices: { place: { cpm|perDay paise } })
-  const priceOf = (k: string): string | undefined => { const h = k.startsWith('hush_') ? hushSku(k) : null; if (h) return `₹${(h.price / 100).toLocaleString('en-IN')} placement rate`; const p = acct.d?.policy?.placementPrices?.[k]; if (!p) return undefined; const v = p.cpm ?? p.perDay; return v ? `₹${(v / 100).toLocaleString('en-IN')} ${p.cpm ? 'per 1,000 views' : 'per day'}` : undefined; };
+  const priceOf = (k: string): string | undefined => { const h = k.startsWith('hush_') ? hushSku(k) : null; if (h) return `${h.slab ? 'from ' : ''}₹${(h.price / 100).toLocaleString('en-IN')} placement rate`; const p = acct.d?.policy?.placementPrices?.[k]; if (!p) return undefined; const v = p.cpm ?? p.perDay; return v ? `₹${(v / 100).toLocaleString('en-IN')} ${p.cpm ? 'per 1,000 views' : 'per day'}` : undefined; };
   const [places, setPlaces] = useState<string[]>(['feed']); const [budget, setBudget] = useState('500'); const [daily, setDaily] = useState(''); const [days, setDays] = useState(7);
   const [title, setTitle] = useState(''); const [body, setBody] = useState(''); const [cta, setCta] = useState('Learn more'); const [url, setUrl] = useState(''); const tray = useMediaTray(1);
   const STEPS = ['Objective', 'Audience', 'Placements', 'Budget', 'Creative', 'Review'];
