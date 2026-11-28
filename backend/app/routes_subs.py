@@ -19,6 +19,8 @@ from .security import current_user, audit
 from .perms import perm
 
 router = APIRouter()
+from . import plan_extras as _PX  # noqa: E402  #175 plan module/type, team seats, admin-enabled trials
+router.include_router(_PX.router)
 log = logging.getLogger("vibeloop.subs")
 FIN = perm("finance")
 DAY = 86_400_000
@@ -158,7 +160,13 @@ def my_subscription(u: M.User = Depends(current_user), db: Session = Depends(get
 def my_entitlements(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = current_sub(db, u.id)
     if s: advance(db, s); db.commit()
-    s = current_sub(db, u.id); p = db.get(M.Plan, s.plan_id) if s else None
+    s = current_sub(db, u.id)
+    if not s:  # #175 team seats: someone else's plan may cover this account
+        from .plan_extras import seat_sub
+        if (ss := seat_sub(db, u.id)):
+            p = db.get(M.Plan, ss.plan_id)
+            return {"plan": p.id if p else None, "perks": p.perks if p else [], "status": ss.status, "via": "seat"}
+    p = db.get(M.Plan, s.plan_id) if s else None
     return {"plan": p.id if p and entitled(s) else None, "perks": (p.perks if p else []) if entitled(s) else [], "status": s.status if s else "none"}
 
 def _mine(db: Session, u: M.User) -> M.Subscription:

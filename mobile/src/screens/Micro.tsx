@@ -8,6 +8,7 @@ import { ReactionSheet } from '../components/ReactionSheet';
 import { useFeature } from '../lib/config';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Avatar, useToast, Tag, LoadState } from '../components/UI';
+import { useSession } from '../lib/api';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { Media } from '../components/Lens';
@@ -121,13 +122,23 @@ export function SaveStack({ navigation, route }: any) {
   const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [err, setErr] = useState('');
   const load = () => { if (!online()) { setPhase('offline'); return; } if (!cols.length) setPhase('loading'); call<any[]>('GET', '/collections').then(r => { setCols(r); setPhase('ok'); }).catch(e => { setErr(e?.message || 'Could not load your stacks'); setPhase('err'); }); };
   useEffect(load, []);
+  // EM-14-013 Together: share a stack with friends (they can add and remove Drops)
+  const [shareFor, setShareFor] = useState<string | null>(null); const [friends, setFriends] = useState<any[]>([]);
+  const openShare = (id: string) => { setShareFor(shareFor === id ? null : id); if (!friends.length) call<any[]>('GET', '/friends').then(r => setFriends((r as any).friends ?? r)).catch(() => {}); };
+  const share = (cid: string, uid: string) => call('POST', `/collections/${cid}/members`, { userId: uid }).then(() => { show('Shared'); load(); }).catch(e => show(e.message, 'err'));
+  const unshare = (cid: string, uid: string) => call('DELETE', `/collections/${cid}/members/${uid}`).then(() => load()).catch(e => show(e.message, 'err'));
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Save Stack" sub={add ? 'Pick a stack for this Drop' : 'Your collections'} />
       <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field placeholder="New stack name (e.g. Food spots)" value={name} onChangeText={setName} maxLength={40} /></View><Btn small title="Create" style={{ marginTop: 6 }} onPress={() => name.trim() && call('POST', '/collections', { name: name.trim() }).then(() => { setName(''); load(); }).catch(e => show(e.message, 'err'))} /></View>
       {cols.map(c => (
         <Card key={c.id} style={{ marginBottom: 10 }} onPress={add ? () => call('POST', `/collections/${c.id}/items`, { postId: add }).then(() => { show(`Saved to ${c.name}`); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err')) : undefined}>
-          <Row icon="bookmark" title={c.name} sub={`${c.count ?? (c.items?.length ?? 0)} saved`} right={add ? <Tag label="ADD HERE" /> : undefined} />
+          <Row icon="bookmark" title={c.name} sub={`${c.count ?? (c.items?.length ?? 0)} saved${c.mine === false ? ` · shared by ${c.owner?.name ?? 'a friend'}` : c.shared ? ` · with ${c.members.map((m: any) => m.name.split(' ')[0]).join(', ')}` : ''}`} right={add ? <Tag label="ADD HERE" /> : undefined} />
+          {!add && c.mine !== false ? <Btn small kind="ghost" title={shareFor === c.id ? 'Done' : 'Share with friends'} onPress={() => openShare(c.id)} /> : null}
+          {!add && c.mine === false ? <Btn small kind="ghost" title="Leave" onPress={() => call('DELETE', `/collections/${c.id}/members/${useSession.getState().activeId}`).then(() => { show('Left the stack'); load(); }).catch(e => show(e.message, 'err'))} /> : null}
+          {shareFor === c.id ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+            {friends.slice(0, 30).map((f: any) => { const on = (c.members ?? []).some((m: any) => m.id === f.id); return <Chip key={f.id} label={f.name} active={on} onPress={() => (on ? unshare(c.id, f.id) : share(c.id, f.id))} />; })}
+          </View> : null}
         </Card>))}
       <LoadState offline={phase === 'offline'} loading={phase === 'loading' && !cols.length} err={phase === 'err' ? err : null} onRetry={load} empty={phase === 'ok' && !cols.length ? 'No stacks yet — create one above.' : null} />
     </Screen>{toast}</View>

@@ -4,8 +4,13 @@ import { KycDesk } from './pages/KycDesk';
 import { Approvals } from './pages/Approvals';
 import { TxMonitor } from './pages/TxMonitor';
 import { Retention } from './pages/Retention';
+import { StepUpSheet } from './StepUp';
 import { PromotionCentre } from './pages/PromotionCentre';
+import { HelpCentre } from './pages/HelpCentre';
+import { SupportDesk } from './pages/SupportDesk';
+import { CompliancePage, PulsePage, CreatorDeskPage, HoodDeskPage } from './pages/OpsCentre';
 import { MediaPresets } from './pages/MediaPresets';
+import { Catalog10k } from './pages/Catalog10k';
 import { Campaigns } from './pages/Campaigns';
 import { GrievanceDesk } from './pages/GrievanceDesk';
 import { GeoIndia } from './pages/GeoIndia';
@@ -16,6 +21,7 @@ import { FeedSearch } from './pages/FeedSearch';
 import { RightsRegistry } from './pages/RightsRegistry';
 import { UploadRights } from './pages/UploadRights';
 import { AdsDesk } from './pages/AdsDesk';
+import { ReachOverview } from './pages/ReachOverview';
 import { BoostsDesk } from './pages/BoostsDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
 import { AllKeys } from './pages/AllKeys';
@@ -28,10 +34,11 @@ import { Icon, Logo } from './icons';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS, vibemojiSvg } from './vibemoji';
 import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
-import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile } from './api';
+import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, requestCode, loginWithCode } from './api';
 import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import { BiPage } from './pages/BiPage';
 import { SoundsPage } from './pages/Sounds';
+import { OnboardingArtPage } from './pages/OnboardingArt';
 import { EarnBooksPage } from './pages/EarnBooks';
 import { ChannelsPage } from './pages/Channels';
 import { LocationPage } from './pages/Location';
@@ -41,28 +48,188 @@ import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnn
 /* Demo-only state (abuse rules / flagged accounts) — everything else comes from the API. */
 const Ctx = createContext<{ s: State; dispatch: Dispatch<Action> }>(null!);
 
-export const PAGES = [
-  ['dashboard', 'Mission Control'], ['users', 'Members'], ['moderation', 'Mod Queue'], ['payouts', 'Cashouts'],
-  ['health', 'Vitals'], ['costs', 'Burn Rate'], ['flags', 'Switchboard'], ['audit', 'Paper Trail'],
-  ['privacy', 'Privacy Desk'], ['retention', 'Retention'], ['abuse', 'Spam Shield'], ['appeals', 'Appeals'], ['scan', 'Scan Queue'], ['incidents', 'Incidents'], ['extras', 'Extras'], ['revenue', 'Revenue Pulse'], ['analytics', 'Pulse Analytics'], ['bi', 'Business Intel'], ['trends', 'Regional Trends'], ['feedsearch', 'Feed & Search'], ['sounds', 'Sound Library'], ['location', 'Maps & Location'], ['announcements', 'Megaphone'], ['campaigns', 'Campaigns'], ['roles', 'Role Matrix'],
-  ['navigation', 'Nav Builder'], ['themes', 'Theme Studio'], ['presets', 'Filter Presets'], ['userapp', 'User App Settings'], ['switches', 'All Switches'], ['screens', 'Screen Switches'], ['limits', 'Feature Dials'], ['zones', 'Zones'], ['geo', 'India Locations'], ['slabs', 'Tiers'], ['languages', 'Lingo'], ['i18n', 'Translations'], ['preview', 'Preview Room'],
-  ['otp', 'Login Watch'], ['identity', 'ID Desk'], ['chat', 'Hush & Hoods'], ['channels', 'Channels'],
-  ['realtime', 'Realtime Monitor'], ['render', 'Render Queue'], ['calls', 'Call Log'], ['push', 'Push Center'], ['e2ee', 'E2EE & Keys'],
-  ['finance', 'Finance Centre'], ['sparkboost', 'Spark Boost'], ['adsdesk', 'Ads Desk'], ['promocentre', 'Promotion Centre'], ['approvals', 'Approvals'], ['txmon', 'Tx Monitor'], ['kyc', 'KYC Desk'], ['cashflow', 'Cashflow'], ['refunds', 'Refund Desk'], ['recon', 'Reconcile'], ['earn', 'Earn & Books'], ['money', 'Money switches'], ['paymethods', 'Payment Methods'], ['plans', 'Backstage Pass'], ['countries', 'Country pricing'], ['boosts', 'Boosts'], ['stash', 'Stash'], ['plugs', 'Plugs'], ['allkeys', 'All Keys'],
-  ['promos', 'Promos'], ['uploads', 'Uploads'],
-  ['pages', 'Page Studio'], ['blog', 'The Loopdown / Fresh Wire'], ['reviews', 'Reviews Desk'], ['speakup', 'Speak Up Desk'], ['grievance', 'Grievance Desk'], ['copyright', 'Copyright Desk'], ['rights', 'Rights Registry'], ['uploadrights', 'Upload Rights'], ['stickers', 'Sticker Watch'],
-  ['settings', 'Cockpit'], ['emoji', 'VibeMoji Vault'], ['features', 'Trendcheck'], ['search', 'Seek'], ['learn', 'Levelup'],
+export const PAGES = [  // one page per line: new pages are new lines, so parallel PRs merge cleanly
+  ['dashboard', 'Mission Control'],
+  ['users', 'Members'],
+  ['moderation', 'Mod Queue'],
+  ['payouts', 'Cashouts'],
+  ['health', 'Vitals'],
+  ['costs', 'Burn Rate'],
+  ['flags', 'Switchboard'],
+  ['audit', 'Paper Trail'],
+  ['privacy', 'Privacy Desk'],
+  ['retention', 'Retention'],
+  ['abuse', 'Spam Shield'],
+  ['appeals', 'Appeals'],
+  ['scan', 'Scan Queue'],
+  ['incidents', 'Incidents'],
+  ['extras', 'Extras'],
+  ['revenue', 'Revenue Pulse'],
+  ['analytics', 'Pulse Analytics'],
+  ['bi', 'Business Intel'],
+  ['trends', 'Regional Trends'],
+  ['feedsearch', 'Feed & Search'],
+  ['sounds', 'Sound Library'],
+  ['obart', 'Onboarding Art'],
+  ['location', 'Maps & Location'],
+  ['announcements', 'Megaphone'],
+  ['campaigns', 'Campaigns'],
+  ['roles', 'Role Matrix'],
+  ['navigation', 'Nav Builder'],
+  ['themes', 'Theme Studio'],
+  ['presets', 'Filter Presets'],
+  ['catalog10k', 'Feature Catalogue (10k)'],
+  ['userapp', 'User App Settings'],
+  ['switches', 'All Switches'],
+  ['screens', 'Screen Switches'],
+  ['limits', 'Feature Dials'],
+  ['zones', 'Zones'],
+  ['geo', 'India Locations'],
+  ['slabs', 'Tiers'],
+  ['languages', 'Lingo'],
+  ['i18n', 'Translations'],
+  ['preview', 'Preview Room'],
+  ['otp', 'Login Watch'],
+  ['identity', 'ID Desk'],
+  ['chat', 'Hush & Hoods'],
+  ['channels', 'Channels'],
+  ['realtime', 'Realtime Monitor'],
+  ['render', 'Render Queue'],
+  ['calls', 'Call Log'],
+  ['push', 'Push Center'],
+  ['e2ee', 'E2EE & Keys'],
+  ['finance', 'Finance Centre'],
+  ['sparkboost', 'Spark Boost'],
+  ['adsdesk', 'Ads Desk'],
+  ['reach', 'Vibe Reach'],
+  ['promocentre', 'Promotion Centre'],
+  ['approvals', 'Approvals'],
+  ['txmon', 'Tx Monitor'],
+  ['kyc', 'KYC Desk'],
+  ['cashflow', 'Cashflow'],
+  ['refunds', 'Refund Desk'],
+  ['recon', 'Reconcile'],
+  ['earn', 'Earn & Books'],
+  ['money', 'Money switches'],
+  ['paymethods', 'Payment Methods'],
+  ['plans', 'Backstage Pass'],
+  ['countries', 'Country pricing'],
+  ['boosts', 'Boosts'],
+  ['stash', 'Stash'],
+  ['plugs', 'Plugs'],
+  ['allkeys', 'All Keys'],
+  ['promos', 'Promos'],
+  ['uploads', 'Uploads'],
+  ['pages', 'Page Studio'],
+  ['blog', 'The Loopdown / Fresh Wire'],
+  ['reviews', 'Reviews Desk'],
+  ['speakup', 'Speak Up Desk'],
+  ['grievance', 'Grievance Desk'],
+  ['helpcentre', 'Help Centre'],
+  ['supportdesk', 'Vibe Desk'],
+  ['compliance', 'Compliance'],
+  ['pulse', 'Vibe Pulse'],
+  ['creators', 'Creator Desk'],
+  ['hooddesk', 'Hood Desk'],
+  ['copyright', 'Copyright Desk'],
+  ['rights', 'Rights Registry'],
+  ['uploadrights', 'Upload Rights'],
+  ['stickers', 'Sticker Watch'],
+  ['settings', 'Cockpit'],
+  ['emoji', 'VibeMoji Vault'],
+  ['features', 'Trendcheck'],
+  ['search', 'Seek'],
+  ['learn', 'Levelup'],
 ] as const;
 /** Permission each admin page needs (read). Pages not listed are open to every staff role. Mirrors the server's perm() checks. */
-const PAGE_PERM: Partial<Record<string, string>> = {
-  users: 'users.read', moderation: 'moderation.read', payouts: 'finance.read', kyc: 'finance.read', approvals: 'finance.read', txmon: 'finance.read', adsdesk: 'finance.read', sparkboost: 'marketing.read', flags: 'config.read', audit: 'audit.read', privacy: 'privacy.read', retention: 'privacy.read',
-  abuse: 'security.read', appeals: 'moderation.read', scan: 'moderation.read', incidents: 'moderation.read', extras: 'moderation.read', revenue: 'finance.read',
-  announcements: 'content.read', promocentre: 'marketing.read', campaigns: 'marketing.read', roles: 'roles.read', navigation: 'config.read', themes: 'config.read', presets: 'config.read', userapp: 'config.read', switches: 'config.read',
-  screens: 'config.read', limits: 'config.read', zones: 'config.read', geo: 'config.read', slabs: 'config.read', languages: 'config.read', i18n: 'config.read', preview: 'config.read',
-  otp: 'security.read', identity: 'security.read', chat: 'security.read', realtime: 'ops.read', render: 'ops.read', calls: 'ops.read', push: 'ops.read', e2ee: 'security.read',
-  finance: 'finance.read', cashflow: 'finance.read', refunds: 'finance.read', recon: 'finance.read', earn: 'finance.read', channels: 'moderation.read', analytics: 'analytics.read', bi: 'analytics.read', trends: 'analytics.read', feedsearch: 'config.read', sounds: 'content.read', location: 'privacy.read', copyright: 'moderation.read', rights: 'rights.read', uploadrights: 'rights.read', stickers: 'moderation.read', money: 'finance.read', paymethods: 'finance.read', plans: 'finance.read', countries: 'finance.read', boosts: 'marketing.read', stash: 'finance.read', plugs: 'config.read', allkeys: 'config.read',
-  promos: 'marketing.read', uploads: 'ops.read', pages: 'content.read', blog: 'content.read', reviews: 'support.read', speakup: 'support.read', grievance: 'support.read',
-  settings: 'config.read', emoji: 'config.read', search: 'users.read', health: 'ops.read', costs: 'finance.read',
+const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
+  users: 'users.read',
+  moderation: 'moderation.read',
+  payouts: 'finance.read',
+  kyc: 'finance.read',
+  approvals: 'finance.read',
+  txmon: 'finance.read',
+  adsdesk: 'finance.read',
+  reach: 'marketing.read',
+  sparkboost: 'marketing.read',
+  flags: 'config.read',
+  audit: 'audit.read',
+  privacy: 'privacy.read',
+  retention: 'privacy.read',
+  abuse: 'security.read',
+  appeals: 'moderation.read',
+  scan: 'moderation.read',
+  incidents: 'moderation.read',
+  extras: 'moderation.read',
+  revenue: 'finance.read',
+  announcements: 'content.read',
+  promocentre: 'marketing.read',
+  campaigns: 'marketing.read',
+  roles: 'roles.read',
+  navigation: 'config.read',
+  themes: 'config.read',
+  presets: 'config.read',
+  userapp: 'config.read',
+  switches: 'config.read',
+  screens: 'config.read',
+  limits: 'config.read',
+  zones: 'config.read',
+  geo: 'config.read',
+  slabs: 'config.read',
+  languages: 'config.read',
+  i18n: 'config.read',
+  preview: 'config.read',
+  otp: 'security.read',
+  identity: 'security.read',
+  chat: 'security.read',
+  realtime: 'ops.read',
+  render: 'ops.read',
+  calls: 'ops.read',
+  push: 'ops.read',
+  e2ee: 'security.read',
+  finance: 'finance.read',
+  cashflow: 'finance.read',
+  refunds: 'finance.read',
+  recon: 'finance.read',
+  earn: 'finance.read',
+  channels: 'moderation.read',
+  analytics: 'analytics.read',
+  bi: 'analytics.read',
+  trends: 'analytics.read',
+  feedsearch: 'config.read',
+  sounds: 'content.read',
+  obart: 'content.read',
+  location: 'privacy.read',
+  copyright: 'moderation.read',
+  rights: 'rights.read',
+  uploadrights: 'rights.read',
+  stickers: 'moderation.read',
+  money: 'finance.read',
+  paymethods: 'finance.read',
+  plans: 'finance.read',
+  countries: 'finance.read',
+  boosts: 'marketing.read',
+  stash: 'finance.read',
+  plugs: 'config.read',
+  allkeys: 'config.read',
+  promos: 'marketing.read',
+  uploads: 'ops.read',
+  pages: 'content.read',
+  blog: 'content.read',
+  reviews: 'support.read',
+  speakup: 'support.read',
+  grievance: 'support.read',
+  helpcentre: 'content.read',
+  supportdesk: 'support.read',
+  compliance: 'privacy.read',
+  pulse: 'analytics.read',
+  creators: 'users.read',
+  hooddesk: 'moderation.read',
+  settings: 'config.read',
+  emoji: 'config.read',
+  search: 'users.read',
+  health: 'ops.read',
+  costs: 'finance.read',
 };
 type MyPerms = { role: string; perms: string[]; granular: boolean };
 const PermCtx = createContext<MyPerms | null>(null);
@@ -164,20 +331,36 @@ function Login() {
   const [email, setEmail] = useState(''); const [pw, setPw] = useState('');
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [ticket, setTicket] = useState(''); const [code, setCode] = useState('');
+  // #352: password sign-in paused for this account/network → offer an emailed code (never retry automatically)
+  const [paused, setPaused] = useState<number | null>(null); const [viaCode, setViaCode] = useState(false); const [otp, setOtp] = useState('');
+  const mins = paused ? Math.ceil(paused / 60) : 0;
   return <div className="login">
     <div className="login-art"><div className="brand"><Logo /><div><b>VibeLoop</b><small>Admin</small></div></div>
       <div><span className="eyebrow">Staff console</span><h2>Keep the Loop safe, fair and fun.</h2><p>Moderation, payouts, flags and platform settings — every action is written to the append-only audit log.</p></div><span /></div>
     <div className="login-form"><form onSubmit={async e => {
       e.preventDefault(); setBusy(true); setErr(null);
-      try { if (ticket) await loginMfa(ticket, code); else { const r = await login(email.trim(), pw); if (r.mfaTicket) { setTicket(r.mfaTicket); setCode(''); } } }
-      catch (x) { setErr((x as Error).message); if ((x as ApiError).status === 401 && ticket) setTicket(''); } finally { setBusy(false); }
+      try {
+        if (ticket) await loginMfa(ticket, code);
+        else { const r = viaCode ? await loginWithCode(email.trim(), otp) : await login(email.trim(), pw); if (r.mfaTicket) { setTicket(r.mfaTicket); setCode(''); } }
+      }
+      catch (x) {
+        const e2 = x as ApiError; setErr(e2.message);
+        if (e2.status === 429 && !viaCode && !ticket) setPaused(e2.retryAfter ?? 900);
+        if (e2.status === 401 && ticket) setTicket('');
+      } finally { setBusy(false); }
     }}>
       <h1>Sign in</h1><p className="muted">Staff accounts only — owner, admins, moderators, support and analysts.</p>
       <label className="lbl" htmlFor="em">Email</label><input id="em" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@vibeloop.app" />
       <label className="lbl" htmlFor="pw">Password</label><input id="pw" type="password" autoComplete="current-password" value={pw} onChange={e => setPw(e.target.value)} placeholder="••••••••" />
       {ticket && <><label className="lbl" htmlFor="mfa">Two-factor code</label><input id="mfa" autoFocus autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value)} placeholder="123456 or recovery code" /></>}
       {err && <div className="errbox" role="alert">{err}</div>}
-      <button className="btn prism" disabled={busy || !email || !pw || (!!ticket && code.trim().length < 6)}>{busy ? 'Signing in…' : ticket ? 'Verify' : 'Sign in'}</button>
+      {paused && !viaCode && !ticket && <div className="note" role="status">Password sign-in is paused for about {mins} minute{mins === 1 ? '' : 's'} to protect this account.
+        <button type="button" className="btn sm ghost" disabled={busy || !email.trim()} onClick={async () => {
+          setBusy(true); setErr(null);
+          try { await requestCode(email.trim()); setViaCode(true); setOtp(''); } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
+        }}>Email me a sign-in code</button></div>}
+      {viaCode && !ticket && <><label className="lbl" htmlFor="otp">Code from your email</label><input id="otp" autoFocus inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={e => setOtp(e.target.value)} placeholder="123456" /></>}
+      <button className="btn prism" disabled={busy || !email || (viaCode ? otp.trim().length < 6 : !pw) || (!!ticket && code.trim().length < 6)}>{busy ? 'Signing in…' : ticket || viaCode ? 'Verify' : 'Sign in'}</button>
       <p className="note">API: <code>{API_URL}</code> · session token is kept in this tab only.</p>
     </form><p className="madeby">{MADE_BY.product} · {MADE_BY.crafted}</p></div>
   </div>;
@@ -1393,6 +1576,12 @@ function LanguagesPage() {
   }}</Gate>;
 }
 
+const PREVIEW_DEVICES = [  // CSS px of common Indian phones, shown at half size
+  { key: 'small', label: 'Small (320×568)', w: 160, h: 284 },
+  { key: 'regular', label: 'Regular (360×780)', w: 180, h: 390 },
+  { key: 'large', label: 'Large (412×915)', w: 206, h: 458 },
+  { key: 'tablet', label: 'Tablet (768×1024)', w: 384, h: 512 },
+];
 function PreviewPage() {
   useContext(RouteCtx);
   const country = (hp('country') || 'IN').toUpperCase(); const lang = hp('lang') || 'en'; const slab = hp('slab') || '';
@@ -1400,6 +1589,7 @@ function PreviewPage() {
   useEffect(() => setCc(country), [country]);
   const lg = useApi<Langs>('/admin/languages'); const sl = useApi<Slab[]>('/admin/slabs');
   const p = useApi<J>(`/admin/config/preview?country=${country}&lang=${lang}${slab ? '&slab=' + slab : ''}`);
+  const dev = PREVIEW_DEVICES.find(d => d.key === (hp('device') || 'regular')) ?? PREVIEW_DEVICES[1];  // EM-04-039: several phone sizes
   return <Gate rs={[lg, sl, p]}>{() => {
     const c = p.data;
     const off = (o: Record<string, boolean>) => Object.keys(o).filter(k => o[k] === false);
@@ -1409,14 +1599,15 @@ function PreviewPage() {
         <div className="row">
           <form className="row" onSubmit={ev => { ev.preventDefault(); if (/^[A-Z]{2}$/.test(cc)) setHp('country', cc); }}><span className="small muted">Country</span><input className="cc" aria-label="Country" maxLength={2} value={cc} onChange={ev => setCc(ev.target.value.toUpperCase())} /><button className="btn sm ghost">Apply</button></form>
           <span className="small muted">Slab</span><select aria-label="Slab" value={slab} onChange={ev => setHp('slab', ev.target.value || null)}><option value="">auto (new user → {sl.data![0]?.key})</option>{sl.data!.map(s => <option key={s.key} value={s.key}>{s.name}</option>)}</select>
+          <span className="small muted">Device</span><select aria-label="Device size" value={dev.key} onChange={ev => setHp('device', ev.target.value)}>{PREVIEW_DEVICES.map(d => <option key={d.key} value={d.key}>{d.label}</option>)}</select>
           <span className="small muted">Language</span><select aria-label="Language" value={lang} onChange={ev => setHp('lang', ev.target.value)}>{lg.data!.available.map(l => <option key={l} value={l}>{l} · {LANG_NAMES[l] ?? l}</option>)}</select>
         </div>
         <div className="row mt">Resolved for {Object.entries(c.resolvedFor as Record<string, string>).map(([k, v]) => <Pill key={k} tone="gray">{k}: {v}</Pill>)}
           <span className="small muted">Layers applied: base → country:{c.resolvedFor.country} → zone:{c.resolvedFor.zone} → slab:{c.resolvedFor.slab} → lang:{c.resolvedFor.lang} (where they exist)</span></div>
       </Card>
       <div className="grid g1-2">
-        <div className="phones">{MODS.map(m => <div key={m} className="phone"><div className="notch" />
-          <div className="phone-scr"><small>{cap(m)} module</small><b>{c.nav[m].find((x: J) => x.enabled !== false)?.label ?? '—'}</b>{c.banner && <div className="pbanner">{c.banner.text}</div>}{c.modules[m] === false && <div className="phone-off">Module turned off</div>}</div>
+        <div className="phones">{MODS.map(m => <div key={m} className="phone" style={{ width: dev.w + 20 }}><div className="notch" />
+          <div className="phone-scr" style={{ height: dev.h, fontSize: dev.w < 340 ? 13 : 15 }} title={`${dev.label}: ${dev.w}×${dev.h} (scaled ½)`}><small>{cap(m)} module</small><b>{c.nav[m].find((x: J) => x.enabled !== false)?.label ?? '—'}</b>{c.banner && <div className="pbanner">{c.banner.text}</div>}{c.modules[m] === false && <div className="phone-off">Module turned off</div>}</div>
           <TabBar items={c.modules[m] === false ? [] : c.nav[m]} /></div>)}</div>
         <div className="grid">
           <Card title="Turned off here" extra={<Pill tone="red">{screensOff.length + off(c.features).length + off(c.modules).length}</Pill>}>
@@ -1974,6 +2165,26 @@ function MemberSecurity({ id }: { id: string }) {
     </>}
   </>;
 }
+type ModeInfo = { mode: 'general' | 'professional' | 'organisation'; platform: string | null; context: string; changedAt: number | null };
+const MODE_LABEL: Record<string, string> = { general: 'General', professional: 'Professional', organisation: 'Organisation' };
+/** #152 account mode (security perm): staff can only move an account DOWN, with a reason the member is told. */
+function MemberAccountMode({ id }: { id: string }) {
+  const r = useApi<ModeInfo>(`/admin/users/${encodeURIComponent(id)}/account-mode`); const { run, busy } = useAct(); const s = r.data;
+  const lower = s ? (['general', 'professional'] as const).filter(m => ['general', 'professional', 'organisation'].indexOf(m) < ['general', 'professional', 'organisation'].indexOf(s.mode)) : [];
+  const down = (mode: string) => { const reason = prompt(`Move to ${MODE_LABEL[mode]}? The member is notified with this reason (at least 5 characters).`);
+    if (reason && reason.trim().length >= 5) run(() => api(`/admin/users/${encodeURIComponent(id)}/account-mode`, { method: 'POST', body: { mode, reason: reason.trim() } }), `Moved to ${MODE_LABEL[mode]}`, r.reload); };
+  if (r.error?.startsWith('Requires permission')) return null;  // only security staff see this section
+  return <>
+    <h6 className="dsec">Account mode</h6>
+    {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !s ? <p className="loading">Loading…</p> : <>
+      <div className="kv"><span>Mode</span><span><Pill tone={s.mode === 'general' ? 'gray' : 'violet'}>{MODE_LABEL[s.mode]}</Pill></span>
+        <span>Platform</span><span>{s.platform ?? 'not chosen'}</span><span>Using as</span><span>{s.context}</span>
+        <span>Changed</span><span>{s.changedAt ? ago(s.changedAt) : '—'}</span></div>
+      {lower.length > 0 && <div className="row mt">{lower.map(m => <button key={m} className="btn sm danger" disabled={busy} onClick={() => down(m)}>Move to {MODE_LABEL[m]}</button>)}</div>}
+      <p className="note">Staff can only lower an account (e.g. misuse of professional tools); upgrades are the member's own choice.</p>
+    </>}
+  </>;
+}
 function MemberDrawer({ id, close }: { id: string; close: () => void }) {
   const r = useApi<Member>('/admin/users/' + encodeURIComponent(id));
   useEffect(() => { const f = (e: KeyboardEvent) => e.key === 'Escape' && close(); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, [close]);
@@ -1997,6 +2208,7 @@ function MemberDrawer({ id, close }: { id: string; close: () => void }) {
         <span>Links</span><span>{m.links.length ? m.links.map(l => <a key={l} className="link" href={l} target="_blank" rel="noreferrer">{l}</a>) : '—'}</span>
         <span>Joined</span><span>{when(m.createdAt)}</span><span>User id</span><code>{m.id}</code></div>
       <MemberSecurity id={m.id} />
+      <MemberAccountMode id={m.id} />
     </>}
   </aside></div>;
 }
@@ -2463,10 +2675,99 @@ function Tabs<T extends string>({ v, set, opts }: { v: T; set: (t: T) => void; o
   return <div className="tabs">{opts.map(([k, l]) => <button key={k} className={v === k ? 'on' : ''} onClick={() => set(k)}>{l}</button>)}</div>;
 }
 
-const VIEWS: Record<Slug, () => ReactNode> = { feedsearch: FeedSearch, promocentre: PromotionCentre, sparkboost: BoostsDesk, adsdesk: AdsDesk, approvals: Approvals, txmon: TxMonitor, kyc: KycDesk, dashboard: Dashboard, users: Users, moderation: Moderation, payouts: Payouts, health: VitalsPage, costs: Costs, flags: Flags, audit: Audit, privacy: Privacy, retention: Retention, presets: MediaPresets, abuse: Abuse, appeals: Appeals, scan: ScanQueue, incidents: Incidents, extras: Extras, revenue: Revenue, announcements: Announcements, campaigns: Campaigns, grievance: GrievanceDesk, geo: GeoIndia, paymethods: PayMethods, i18n: Translations, trends: RegionalTrends, rights: RightsRegistry, uploadrights: UploadRights, roles: Roles, settings: SettingsPage, emoji: Emoji, features: Features, search: GlobalSearch,
-  navigation: NavigationPage, userapp: UserAppSettingsPage, switches: AllSwitchesPage, bi: BiPage, sounds: SoundsPage, earn: EarnBooksPage, channels: ChannelsPage, location: LocationPage, themes: ThemesPage, screens: ScreensPage, limits: LimitsPage, zones: ZonesPage, slabs: SlabsPage, languages: LanguagesPage, preview: PreviewPage, otp: OtpPage, identity: IdentityPage, chat: ChatPage, learn: LearnPage, realtime: RealtimePage, finance: FinancePage, render: RenderPage, refunds: RefundsPage, recon: ReconPage, analytics: AnalyticsPage, copyright: CopyrightPage, stickers: StickersPage, calls: CallsPage, push: PushPage, e2ee: E2eePage,
-  cashflow: CashFlowPage, money: MoneyPage, plans: PlansPage, countries: CountriesPage, boosts: BoostsPage, stash: StashPage, plugs: PlugsPage, allkeys: AllKeys, promos: PromosPage, uploads: UploadsPage,
-  pages: PagesPage, blog: BlogPage, reviews: ReviewsPage, speakup: SpeakUpPage };
+const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): add yours as a new line
+  abuse: Abuse,
+  adsdesk: AdsDesk,
+  reach: ReachOverview,
+  allkeys: AllKeys,
+  analytics: AnalyticsPage,
+  announcements: Announcements,
+  appeals: Appeals,
+  approvals: Approvals,
+  audit: Audit,
+  bi: BiPage,
+  blog: BlogPage,
+  boosts: BoostsPage,
+  calls: CallsPage,
+  campaigns: Campaigns,
+  cashflow: CashFlowPage,
+  channels: ChannelsPage,
+  chat: ChatPage,
+  copyright: CopyrightPage,
+  costs: Costs,
+  countries: CountriesPage,
+  dashboard: Dashboard,
+  e2ee: E2eePage,
+  earn: EarnBooksPage,
+  emoji: Emoji,
+  extras: Extras,
+  features: Features,
+  feedsearch: FeedSearch,
+  finance: FinancePage,
+  flags: Flags,
+  geo: GeoIndia,
+  grievance: GrievanceDesk,
+  helpcentre: HelpCentre,
+  supportdesk: SupportDesk,
+  compliance: CompliancePage,
+  creators: CreatorDeskPage,
+  hooddesk: HoodDeskPage,
+  pulse: PulsePage,
+  health: VitalsPage,
+  i18n: Translations,
+  identity: IdentityPage,
+  incidents: Incidents,
+  kyc: KycDesk,
+  languages: LanguagesPage,
+  learn: LearnPage,
+  limits: LimitsPage,
+  location: LocationPage,
+  moderation: Moderation,
+  money: MoneyPage,
+  navigation: NavigationPage,
+  otp: OtpPage,
+  pages: PagesPage,
+  paymethods: PayMethods,
+  payouts: Payouts,
+  plans: PlansPage,
+  plugs: PlugsPage,
+  presets: MediaPresets,
+  catalog10k: Catalog10k,
+  preview: PreviewPage,
+  privacy: Privacy,
+  promocentre: PromotionCentre,
+  promos: PromosPage,
+  push: PushPage,
+  realtime: RealtimePage,
+  recon: ReconPage,
+  refunds: RefundsPage,
+  render: RenderPage,
+  retention: Retention,
+  revenue: Revenue,
+  reviews: ReviewsPage,
+  rights: RightsRegistry,
+  roles: Roles,
+  scan: ScanQueue,
+  screens: ScreensPage,
+  search: GlobalSearch,
+  settings: SettingsPage,
+  slabs: SlabsPage,
+  sounds: SoundsPage,
+  obart: OnboardingArtPage,
+  sparkboost: BoostsDesk,
+  speakup: SpeakUpPage,
+  stash: StashPage,
+  stickers: StickersPage,
+  switches: AllSwitchesPage,
+  themes: ThemesPage,
+  trends: RegionalTrends,
+  txmon: TxMonitor,
+  uploadrights: UploadRights,
+  uploads: UploadsPage,
+  userapp: UserAppSettingsPage,
+  users: Users,
+  zones: ZonesPage,
+};
 
 function useAuth() {
   const [tok, setTok] = useState(getToken);
@@ -2475,7 +2776,7 @@ function useAuth() {
 }
 export default function App() {
   const tok = useAuth();
-  return tok ? <Console /> : <Login />;
+  return tok ? <><Console /><StepUpSheet /></> : <Login />;
 }
 function Console() {
   const [s, dispatch] = useReducer(reducer, initialState);

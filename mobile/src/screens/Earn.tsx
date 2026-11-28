@@ -72,6 +72,7 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
       <Text style={[T.small, { marginTop: 8 }]}>New earnings stay pending for {bal.holdDays} days (refund window), then become available. Minimum cash-out {paise(bal.minPayout)}.</Text>
       <Btn title={bal.canRequestPayout ? 'Request payout' : `Cash-out opens at ${paise(bal.minPayout)}`} icon="cash" kind="ink" disabled={!bal.canRequestPayout}
         style={{ marginTop: S.md }} onPress={() => navigation.navigate('Payout')} />
+      <LoopMetrics />
       <Section title="By stream">
         <Card>{kinds.length ? kinds.map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: v < 0 ? C.danger : C.money }}>{paise(v)}</Text>} />)
           : <Text style={T.small}>No earnings yet. Props, gifts, memberships and Kiosk sales show up here once someone pays.</Text>}</Card>
@@ -155,5 +156,23 @@ function StatementView() {
         <Text style={[T.small, { marginTop: 8 }]}>{s.lines.length} line{s.lines.length === 1 ? '' : 's'} · {s.note}</Text>
       </>) : null}
     </View>
+  );
+}
+
+/** PRD-187/189: real Loop numbers from GET /me/earn/loop-metrics. "—" means not enough data yet; nothing is estimated. */
+function LoopMetrics() {
+  const [m, setM] = useState<any>(null);
+  useEffect(() => { call<any>('GET', '/me/earn/loop-metrics').then(setM).catch(() => setM(null)); }, []);
+  if (!m) return null;
+  const pct = (x: number | null) => (x == null ? '—' : `${Math.round(x * 100)}%`);
+  return (
+    <Section title="Loops & supporters">
+      <StatStrip items={[{ label: 'Testing', value: String(m.loops.testing) }, { label: 'Finished', value: String(m.loops.finished) }, { label: 'Released', value: String(m.loops.released) }, { label: 'Release rate', value: pct(m.conversionRate) }]} />
+      <Card style={{ marginTop: 8 }}>
+        <Row icon="users" title="Paying supporters" sub="People who have paid you at least once" right={<Text style={{ fontWeight: '700' }}>{m.verifiedRelationships}</Text>} />
+        <Row icon="cash" title="Cost per paying supporter" sub={m.costLogged ? 'From the costs you logged' : 'Log your costs to see this'} right={<Text style={{ fontWeight: '700' }}>{m.costPerVerifiedRelationship == null ? '—' : `₹${(m.costPerVerifiedRelationship / 100).toLocaleString('en-IN')}`}</Text>} />
+        <Text style={[T.small, { marginTop: 6 }]}>“—” means not enough data yet. Nothing here is estimated.</Text>
+      </Card>
+    </Section>
   );
 }

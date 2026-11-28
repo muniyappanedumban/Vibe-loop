@@ -121,6 +121,7 @@ def search_v3(req: Request, q: str = Query(..., min_length=1, max_length=60), ty
     from .ratelimit import enforce_write, client_ip
     enforce_write("search", u.id, client_ip(req))
     out = run(db, u, q, type, module, limit)
+    from .safe_search import apply as _safe; out = _safe(db, u, out)  # EM-13-098
     if save and not out.get("restricted"):
         from .routes_search2 import save_history
         save_history(db, u, out["normalized"], module); db.commit()

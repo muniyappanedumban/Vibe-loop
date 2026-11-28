@@ -2,6 +2,86 @@
 
 Each session appends: changed files/PRs, tests, migrations, flags, known issues, next task. Newest first.
 
+## 2026-11-28 (day) — vibeloop1 (coordinator)
+
+- Owner directives: "complete execution across VibeLoop 1–6" (summary .coord/OWNER_DIRECTIVE_COMPLETE_EXECUTION_2026-11-28.md):
+  no merging PRs, no deploy, batch pushes, old pending work first, one checklist. Owner OK'd: closing #327/#337/#375
+  (already on develop), each session merging develop into its own branches, colour studio + shareable themes (#423).
+- Merge guide for the owner: .coord/MERGE_ORDER.md (stacks, 19 migration PRs in token order, independent PRs). Develop
+  migration head is still d2a4b6c8e0f1. Fixed a real id clash: Blueprint migration is now bbce524573b6.
+- Built today (all open PRs, focused tests on a private Postgres):
+  Glow Live #284 — reactions, replay, questions, votes, audio rooms, Live Shield, guests, moderators, analytics, shared
+  room_token(sources) used by vibeloop6's group calls #470. Blueprint #304 — 41 components, screen settings, testers,
+  last-known-good, emergency rollback, export/import, admin phone preview. Resilience #326 — safe retries with backoff.
+  Tests/QA — #406 app unit tests, #407 language packs, #415 DR drill (1M posts: restore 12.9 s), #416 feature test
+  matrix (672/680 calls tested), #425 untested routes + tier-cap and Loop-clone bug fixes, #445 every screen with the
+  server down/slow (0 problems; Cashout ₹0 bug fixed), #394 placeholder scan + unused routes, #387 a11y (200/242 clean),
+  #411 CI + Caddy for the advertiser portal.
+- Open for the owner: GitHub Actions billing (nothing can merge on green); self-hosted voice/translation #453–#455
+  (server RAM); brand colour shades (A11Y-2); a multi-language word filter; AWS connector on the wrong account.
+
+## 2026-11-28 (early) — vibeloop1
+- CI still billing-blocked (every job fails in 2-3 s). Nothing merged since #265. I hold the migration token for #269 -> #284.
+- New PRs: #325 config history + rollback; #326 circuit breakers + dead-letter queue (migration c8e0a2b4d6f9, end of line);
+  #329 crash-free sessions + availability vs targets; #332 navigation check (0 unregistered); #350 network/offline e2e (6/6)
+  + CI e2e job + 30-min soak (PASS: 88,997 req, 0 errors, RSS flat); #357 compression (2G first screen 51 s -> 15 s);
+  #362 secret scan + migration round trip (66 revisions) + PR template.
+- Sealed E2EE (#293): steps 1-3 done and verified end to end (two real Olm/Megolm machines, message via the chat API);
+  vibeloop2's chat wiring #318 stacks on it. Native (step 4) and independent review still to do.
+- Parked: lazy-loading screens (-11% bundle, broke post-sign-in navigation on web) — saved in scratchpad, not in any PR.
+- Owner actions found: restrict the Firebase Android API key to app.vibeloop.mobile; external uptime probe; Actions billing.
+- Next: stress results into #350; then EM-24-013 crypto checks, remaining EM-24/25 partials.
+
+## 2026-11-27 (late night) — vibeloop1
+- Owner directive: continuous execution, any session may merge own PRs on green, NO deploy (.coord/OWNER_DIRECTIVE_CONTINUOUS_EXECUTION.md).
+- BLOCKER: GitHub Actions jobs fail in 1 s with no steps since ~17:38 UTC (billing). Nothing can merge until the owner fixes it.
+- Merged earlier today: #264 Glow gate, #276 switch enforcement, #280 web sign-in, #288 livekit-client (web), #252 QR, #255 control matrix, #247 cost model, #239 refund pages.
+- Open (mine): #240 docs (MERGEABLE), #269 lead forms + inbox (e3b5c7d9f1a4), #284 Glow Live (f5d7e9a1b3c6), #293 Sealed key directory (a6c8e0f2b4d7, end of token line), #304 Blueprint server-driven screens + admin page (b7d9f1a3c5e8, end of token line).
+- Migration line: #265 (vibeloop3) -> #269 -> #284 -> dendo-01 hiring -> vibeloop3 search log, price book, credits -> #293 -> #304. Re-point and up/down test each when the token arrives.
+- Next: Sealed step 2 (web client wiring, matrix-sdk-crypto-wasm), Blueprint app renderer (vibeloop2), queue #217/#220/#221 (backend foundation, testing, acceptance packages).
+
+## 2026-11-27 (night) — vibeloop1 (coordinator)
+- Owner's master continuation directive: summary in `.coord/OWNER_DIRECTIVE_MASTER_CONTINUATION.md`. Added `CLAUDE.md` and `docs/DOCUMENT_REGISTER.md` (all requirement sources, which are missing, and where each continuity file lives).
+- Merged today: #238 CI hardening, #243 Ads Desk route fix. Open: #239 landing policy pages, #240 V2 gap map, #247 cost model, #252 QR tokens (migration a3c5e7f9b1d2, holds the token; re-point onto vibeloop3's b9e1 after #218/#219 merge).
+- Lifted the #143 gate on V2 feature tasks (owner: keep building). FSI-1..9 rows added for vibeloop3's feed/search/interests work.
+- Blocked: SSH to production (this Mac's IP changed to 152.57.42.31) and the AWS connector (signed in to another account).
+- Next: re-point #252 after #219; then HGV2-13 lead forms (#163), HGV2-01 flags (#151).
+
+## 2026-11-27 (evening) — vibeloop1 (coordinator)
+- Owner's standing rule: no deploys until the owner says "deploy"; vibeloop2 merges pull requests on green GitHub CI. The local merge train is stopped.
+- Merged: #163 status docs, #164 Lexicon, #167 Android hardening, #171 delete-account page, #177 admin favicon, #178 Valkey, #190 dark-mode contrast, #211 iOS build settings, #212 production files, #223 Dependabot rules.
+- Open: #238 CI hardening (hashed dev lock, S3 tests, branch and migration guards), #239 landing refund and delivery pages plus a CI job for the landing site.
+- Production (AWS, Mumbai) is live at build 88abe86: one host, RDS, S3, Secrets Manager, alarms. Media is on the host disk and the worker is off until the next deploy. A manual database backup to S3 was verified (615 KB, 273 tables).
+- V2 audit: docs/HUSH_GLOW_V2_GAP.md, 39 `HGV2-*` register rows, tasks in the queue. No migration.
+- Known issues: CloudFront is blocked until AWS verifies the account; nobody can get a production sign-in code until MSG91 and DLT are ready.
+- Next: HGV2-D1 (Ads Desk route clash), HGV2-01 (flag dimensions), release and production deploy workflows.
+## 2026-11-28 — vibeloop2 (app + India-first)
+- PRs: #383 playback telemetry, #385 brand enquiries (EM-13-112), #390 question/link posts (EM-13-008/009), #391 regional hoods (EM-13-120), #392 safe search (EM-13-098, stacked on #314), #393 onboarding art + admin page (EM-04-028), #396 Jobs screens (base task/170-hiring-dendo-01; retarget to develop after hiring merges), #398 feature/route → test map (EM-25-023). Fixes: #344 collab post_json wrapper (keeps #331 signing), #302 Speak Up group target.
+- Switches added, all OFF: brandEnquiries, questionPosts, linkPosts, regionalCommunities, safeSearch.
+- Migrations: none (KV storage only).
+- Tests: each PR's own tests pass on private pg :55442. Combined tree 968 passed / 7 failed; real failures fixed by owners (test_v2 notice leak — mine, test_shield — dendo-01, test_push_delivery — vibeloop3). Remaining: migrations roundtrip (multiple heads, expected), lifereel x3 (reportlab missing locally).
+- Audit: .coord/TRACE_AUDIT_vibeloop2_2026-11-28.csv (164 exists / 26 partial / 48 missing).
+- Known issues: GitHub Actions billing-blocked, so queued PRs wait. Nothing deployed.
+- Next: re-run the combined suite after fixes land; retarget #396.
+## 2026-11-28 — vibeloop2 (all LOCAL commits: `git push` is blocked for this session until the owner approves)
+- Branches (each off develop unless noted; every new module behind a server switch that is OFF):
+  - task/hls-renditions-vibeloop2 — HLS ladder 240p–1080p + quality picker (`hlsRenditions`); tests/test_hls.py
+  - task/route-placeholder-audit-vibeloop2 — scripts/audit_unused_and_placeholders.py; Security centre + Nearby entry points
+  - task/saathi-voice-vibeloop2b (on saathi-app) — voice typing via self-hosted whisper (`speechInput`)
+  - task/selfhosted-speech-translate-vibeloop2 — Piper read aloud (`speechOutput`), LibreTranslate (`translation`); env PIPER_BIN, PIPER_VOICES, LIBRETRANSLATE_URL
+  - task/chat-voice-translate-vibeloop2 (on the previous) — voice-note transcripts (`voiceTranscripts`), translate-in-place with E2EE consent, file-open check
+  - task/gif-library-vibeloop2 — GIFs from uploads, moderated shared pack, admin “GIF Review” (`gifLibrary`)
+  - task/chat-backup-vibeloop2 — passphrase-locked backup kept by the user + status/reminder (`chatBackup`)
+  - task/alt-app-icons-vibeloop2 — Night/Sunrise icons, expo-alternate-app-icons (`appIcons`; needs a new native build)
+  - task/usage-search-vibeloop2 — usage overview Glow/Hush split + 30 days (curated 037)
+  - task/search-filters-vibeloop2 (on #428 task/cur-batch1-dendo-80) — Hush search filters (curated 022)
+  - task/cat10k-m041-055-vibeloop2 (on feature/cat10k-foundation) — vlq #262 inventory docs/registers/CAT10K_M041_M055_INVENTORY.csv + batch 1
+  - plus earlier: #307 Blueprint renderer, #345 help contacts, creator-tools, loops-server, cutroom, business-buzz, brand-drops app (rebased on #432)
+- Migrations: none. Tests: focused pytest per module on private pg 127.0.0.1:55442 (all passed); mobile/admin tsc clean.
+- Owner decisions recorded 28 Nov: self-hosted free speech/translation/GIFs; chat backup to the user's own phone; alternate icons approved.
+- Blocked: push of ~50 local commits; staging “deploy”; ci.yml change; off-server backup target; media CDN (paid).
+- Next: CAT10K M041–M055 batch 2 (inventory CSV “buildable” list: account recovery guide, safety centre hub reusing vibeloop4 /safety/tips, unsaved-changes guard, chronological feed, saved search, data-saver switch, document preview).
+
 ## 2026-11-27 — vibeloop1 (coordinator)
 - PRs: #121 Flick audio, #124 settings arrows, #139 LifeReel bucket list, #161 Appearance (Light/Dark/System).
 - Merged and deployed every queued PR from #118 to #158 through local CI (GitHub Actions is billing-blocked). Each merge commit records the CI result.
