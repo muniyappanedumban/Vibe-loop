@@ -94,7 +94,7 @@ config,features.blinkStickers,features,both,true,"base,country,zone,tier,languag
 config,features.wellbeing,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
 config,features.copyrightFlow,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
 config,features.commentsV2,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
-config,features.notInterested,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.notInterested,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
 config,features.watchEvents,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
 config,features.drafts,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
 config,features.audioPosts,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
@@ -105,6 +105,7 @@ config,features.groupCalls,features,both,true,"base,country,zone,tier,language",
 config,features.onboardingV2,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
 config,features.rtlLayout,features,both,false,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
 config,features.autoCaptions,features,both,false,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.qrTokens,features,both,false,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
 config,limits.maxAccounts,limits,both,5,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
 config,limits.maxGroupSize,limits,both,50,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
 config,limits.statusHours,limits,both,24,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
@@ -331,6 +332,7 @@ config,access.minAppVersion,access,both,"""0.0.0""","base,country,zone,tier,lang
 config,access.forceUpdate,access,both,false,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
 config,auth.requirePhone,auth,both,false,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
 config,security.twoFactor,security,both,true,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,security.stepUp,security,both,false,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
 config,security.newDeviceAlerts,security,both,true,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
 config,security.staffMfaRequired,security,both,false,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
 config,security.granularRoles,security,both,true,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
@@ -394,6 +396,7 @@ user_app_setting,access.signupOpen,access,global,true,"base,country,zone,tier,la
 user_app_setting,auth.requirePhone,auth,global,false,"base,country,zone,tier,language",yes,User App Settings,yes
 user_app_setting,limits.otpResendSec,limits,global,0,"base,country,zone,tier,language",yes,User App Settings,yes
 user_app_setting,security.twoFactor,security,global,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,security.stepUp,security,global,false,"base,country,zone,tier,language",yes,User App Settings,yes
 user_app_setting,security.newDeviceAlerts,security,global,true,"base,country,zone,tier,language",yes,User App Settings,yes
 user_app_setting,security.staffMfaRequired,security,global,false,"base,country,zone,tier,language",yes,User App Settings,yes
 user_app_setting,security.granularRoles,security,global,true,"base,country,zone,tier,language",yes,User App Settings,yes
@@ -604,6 +607,7 @@ admin_page,revenue,page,,Revenue Pulse,,RBAC (perms.py),Revenue Pulse,writes aud
 admin_page,analytics,page,,Pulse Analytics,,RBAC (perms.py),Pulse Analytics,writes audited
 admin_page,bi,page,,Business Intel,,RBAC (perms.py),Business Intel,writes audited
 admin_page,trends,page,,Regional Trends,,RBAC (perms.py),Regional Trends,writes audited
+admin_page,feedsearch,page,,Feed & Search,,RBAC (perms.py),Feed & Search,writes audited
 admin_page,sounds,page,,Sound Library,,RBAC (perms.py),Sound Library,writes audited
 admin_page,location,page,,Maps & Location,,RBAC (perms.py),Maps & Location,writes audited
 admin_page,announcements,page,,Megaphone,,RBAC (perms.py),Megaphone,writes audited
@@ -634,6 +638,7 @@ admin_page,e2ee,page,,E2EE & Keys,,RBAC (perms.py),E2EE & Keys,writes audited
 admin_page,finance,page,,Finance Centre,,RBAC (perms.py),Finance Centre,writes audited
 admin_page,sparkboost,page,,Spark Boost,,RBAC (perms.py),Spark Boost,writes audited
 admin_page,adsdesk,page,,Ads Desk,,RBAC (perms.py),Ads Desk,writes audited
+admin_page,promocentre,page,,Promotion Centre,,RBAC (perms.py),Promotion Centre,writes audited
 admin_page,approvals,page,,Approvals,,RBAC (perms.py),Approvals,writes audited
 admin_page,txmon,page,,Tx Monitor,,RBAC (perms.py),Tx Monitor,writes audited
 admin_page,kyc,page,,KYC Desk,,RBAC (perms.py),KYC Desk,writes audited
@@ -648,6 +653,7 @@ admin_page,countries,page,,Country pricing,,RBAC (perms.py),Country pricing,writ
 admin_page,boosts,page,,Boosts,,RBAC (perms.py),Boosts,writes audited
 admin_page,stash,page,,Stash,,RBAC (perms.py),Stash,writes audited
 admin_page,plugs,page,,Plugs,,RBAC (perms.py),Plugs,writes audited
+admin_page,allkeys,page,,All Keys,,RBAC (perms.py),All Keys,writes audited
 admin_page,promos,page,,Promos,,RBAC (perms.py),Promos,writes audited
 admin_page,uploads,page,,Uploads,,RBAC (perms.py),Uploads,writes audited
 admin_page,pages,page,,Page Studio,,RBAC (perms.py),Page Studio,writes audited
@@ -655,6 +661,8 @@ admin_page,blog,page,,The Loopdown / Fresh Wire,,RBAC (perms.py),The Loopdown / 
 admin_page,reviews,page,,Reviews Desk,,RBAC (perms.py),Reviews Desk,writes audited
 admin_page,speakup,page,,Speak Up Desk,,RBAC (perms.py),Speak Up Desk,writes audited
 admin_page,grievance,page,,Grievance Desk,,RBAC (perms.py),Grievance Desk,writes audited
+admin_page,helpcentre,page,,Help Centre,,RBAC (perms.py),Help Centre,writes audited
+admin_page,supportdesk,page,,Vibe Desk,,RBAC (perms.py),Vibe Desk,writes audited
 admin_page,copyright,page,,Copyright Desk,,RBAC (perms.py),Copyright Desk,writes audited
 admin_page,rights,page,,Rights Registry,,RBAC (perms.py),Rights Registry,writes audited
 admin_page,uploadrights,page,,Upload Rights,,RBAC (perms.py),Upload Rights,writes audited
