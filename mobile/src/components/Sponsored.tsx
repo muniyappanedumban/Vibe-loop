@@ -18,7 +18,7 @@ const HIDDEN_KEY = 'vibeloop-hidden-ads';
 let hidden: Set<string> | null = null;
 const loadHidden = async () => { if (hidden) return hidden; try { hidden = new Set(JSON.parse((await AsyncStorage.getItem(HIDDEN_KEY)) || '[]')); } catch { hidden = new Set(); } return hidden; };
 const abs = (u?: string) => (!u ? null : u.startsWith('/') ? useSession.getState().apiUrl + u : u);
-const event = (ad: Ad, type: 'impression' | 'view' | 'click') => { if (ad.campaignId) call('POST', `/ads/campaigns/${ad.campaignId}/event`, { type, session: SESSION, token: ad.token ?? '' }).catch(() => {}); };
+const event = (ad: Ad, type: 'impression' | 'view' | 'click' | 'skip') => { if (ad.campaignId) call('POST', `/ads/campaigns/${ad.campaignId}/event`, { type, session: SESSION, token: ad.token ?? '' }).catch(() => {}); };
 
 /** Fetches one ad for a placement. null while loading / when there's none / in Hush / when ads are off. */
 export function useAd(place: Place) {
@@ -94,6 +94,8 @@ export function SponsoredCard({ place }: { place: 'feed' | 'explore' }) {
 /** Full-screen sponsored page between Flicks or Blinks. `ad` comes from useAd(place) in the parent so it can decide where to insert it. */
 export function SponsoredPage({ ad, place, height, onHide }: { ad: Ad; place: 'flicks' | 'blinks'; height: number; onHide: () => void }) {
   useAdEvents(ad); const img = abs(ad.mediaUrl);
+  // EM-16-014: swiping past a full-screen ad within 2 s counts as a skip (reported, never charged)
+  useEffect(() => { const at = Date.now(); return () => { if (Date.now() - at < 2000) event(ad, 'skip'); }; }, [ad]);
   return (
     <View style={{ height, backgroundColor: '#0B1022', justifyContent: 'flex-end' }}>
       {img ? <Image source={{ uri: img }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
