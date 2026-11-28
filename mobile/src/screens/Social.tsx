@@ -67,7 +67,7 @@ export function SparkRow({ navigation }: any) {
 
 const WHY_ICON: Record<string, any> = { boost: 'bolt', relationship: 'users', interaction: 'chat', category: 'hash', engagement: 'heart', recency: 'clock', completion: 'play', popular: 'flame' };  // codes from GET /posts/{id}/why
 export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
-  const moMoreCap = useMotion('glow.caption_more'); const moCrown = useMotion('glow.poll_winner'); const [capOpen, setCapOpen] = useState(false);
+  const moMoreCap = useMotion('glow.caption_more'); const moTag = useMotion('glow.hashtag_tap'); const moMen = useMotion('glow.mention_tap'); const [tapped, setTapped] = useState<string | null>(null); const moCrown = useMotion('glow.poll_winner'); const [capOpen, setCapOpen] = useState(false);
   const tight = useWindowDimensions().width < 360; // 320–359dp phones: tighter action row so Save never spills off the card
   const st = useSocial(); const c = creator(p.by); const mine = st.myReacts[p.id]; const [pick, setPick] = useState(false); const [cm, setCm] = useState('');
   const lastTap = React.useRef(0); const [burst, setBurst] = useState(false); const [lib, setLib] = useState(false); const [hop, setHop] = useState<string | null>(null);
@@ -191,6 +191,11 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
       {hop ? <Text style={{ paddingHorizontal: 14, paddingTop: 6, color: '#12A27C', fontWeight: '700' }}>Hop Share · {hop}</Text> : null}
       {oops ? <Text style={{ paddingHorizontal: 14, paddingTop: 6, color: C.danger, fontWeight: '700' }} accessibilityLiveRegion="polite">{oops}</Text> : null}
       {p.kind !== 'thought' ? <Fx on={moMoreCap && capOpen} kind="rise" trigger={capOpen}><Text numberOfLines={capOpen || p.text.length <= 180 ? undefined : 3} style={{ paddingHorizontal: 14, paddingTop: 8, lineHeight: 20 }}><Text style={{ fontWeight: '700' }}>{c.handle}{p.collab ? ` × ${p.collab}` : ''} </Text>{p.text}</Text>
+        {(() => { const tags = Array.from(new Set([...(p.tags ?? []).map(t => '#' + t.replace(/^#/, '')), ...((p.text.match(/(^|\s)([#@][\p{L}\p{N}_.]{2,30})/gu) ?? []).map(x => x.trim()))])).slice(0, 6);
+          if (!tags.length) return null;
+          const go = (t: string) => { setTapped(t); setTimeout(() => navigation.navigate('Search', { q: t }), 220); };
+          return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 14, paddingTop: 6 }}>{tags.map(t => <Fx key={t} on={(t.startsWith('@') ? moMen : moTag) && tapped === t} kind="pop" trigger={tapped}>
+            <Pressable onPress={() => go(t)} accessibilityRole="link" accessibilityLabel={t.startsWith('@') ? `Open ${t}` : `Search ${t}`} hitSlop={6}><Text style={{ color: C.violet, fontWeight: '700', textDecorationLine: t.startsWith('@') && tapped === t ? 'underline' : 'none' }}>{t}</Text></Pressable></Fx>)}</View>; })()}
         {!capOpen && p.text.length > 180 ? <Pressable onPress={() => setCapOpen(true)} accessibilityRole="button" hitSlop={8}><Text style={{ paddingHorizontal: 14, color: C.inkSoft, fontWeight: '700' }}>more</Text></Pressable> : null}</Fx> : null}
       {p.sound || (p.lat != null && p.lng != null) || p.audience === 'circle' ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 14, paddingTop: 8 }}>
@@ -320,7 +325,7 @@ export function Home({ navigation }: any) {
 
 export function Motion({ navigation }: any) {
   const moLikeF = useMotion('glow.like_on_flick'); const moFollowF = useMotion('glow.follow_from_flick'); const moSoundT = useMotion('glow.sound_tag'); const moLoadF = useMotion('glow.loading_flick'); const moShareSent = useMotion('glow.share_sent');
-  const [sent, setSent] = useState<string | null>(null);
+  const [sent, setSent] = useState<string | null>(null); const [pausedId, setPausedId] = useState<string | null>(null); const moPause = useMotion('glow.pause');
   useLiveSync();
   const tr = useT();
   const { height, width } = useWindowDimensions(); const ins = useSafeAreaInsets(); const short = height < 760; const partyOn = useFeature('watchParty');
@@ -363,9 +368,10 @@ export function Motion({ navigation }: any) {
         onEndReached={() => { if (srv.next && !srv.loading) load(srv.next); }} onEndReachedThreshold={2}
         ListEmptyComponent={<View style={{ height, alignItems: 'center', justifyContent: 'center', padding: 30 }}>{srv.loading ? <Fx on={moLoadF} kind="spin" loop style={{ marginBottom: 14 }}><Icon name="motion" size={36} color="#fff" /></Fx> : null}<Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{srv.loading ? 'Loading Flicks…' : 'No Flicks yet — be the first to post a video.'}</Text></View>}
         renderItem={({ item: p0 }: { item: any }) => { if (p0.__ad) return <SponsoredPage ad={p0.__ad} place="flicks" height={height} onHide={() => setAdGone(true)} />; const p = p0 as Post; const c = creator(p.by); const mine = st.myReacts[p.id]; return (
-          <Pressable onPress={() => { st.react(p.id, 'heart'); setBurst(p.id); setTimeout(() => setBurst(null), 700); }} style={{ width, height }}>
-            {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={p.lens} h={height} sound active={activeId === p.id && focused} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
+          <Pressable onPress={() => { st.react(p.id, 'heart'); setBurst(p.id); setTimeout(() => setBurst(null), 700); }} onLongPress={() => setPausedId(x => (x === p.id ? null : p.id))} delayLongPress={350} accessibilityHint="Tap to react, hold to pause or play" style={{ width, height }}>
+            {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={p.lens} h={height} sound active={activeId === p.id && focused && pausedId !== p.id} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
             <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFill} />
+            {pausedId === p.id ? <Fx on={moPause} kind="pop" trigger={pausedId} pointerEvents="none" style={{ position: 'absolute', top: height / 2 - 40, alignSelf: 'center' }}><View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' }}><Icon name="play" size={40} color="#fff" /></View></Fx> : null}
             {burst === p.id ? <Fx on={moLikeF} kind="rise" trigger={burst} style={s.burst} pointerEvents="none"><BurstHeart style={null} size={120} /></Fx> : null}
             {sent === p.id ? <Fx on={moShareSent} kind="slide" trigger={sent} pointerEvents="none" style={{ position: 'absolute', right: 80, bottom: 260 }}><Icon name="send" size={34} color="#fff" /></Fx> : null}
             <View pointerEvents="box-none" style={[s.reelTop, { top: ins.top + 10 }]}><Text style={s.reelTitle}>{tr('nav.Motion', 'Flicks')}</Text><View style={{ flex: 1 }} />
