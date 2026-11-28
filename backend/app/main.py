@@ -40,6 +40,9 @@ def text_field(v, what: str, max_len: int, required: bool = False) -> str:
 
 from contextlib import asynccontextmanager
 
+def _leads_loop():
+    from .lead_billing import leads_loop; return leads_loop  # #347: lead-form retention purge (hourly)
+
 def start_loops(stop):
     """Background loops (ENT-05). Each runs once across all processes (jobs.start takes a per-loop leader lock)."""
     from . import jobs
@@ -57,7 +60,7 @@ def start_loops(stop):
     jobs.start("storage", storage_loop, stop, leader=False)  # per host: one sweeper per media volume (file lock); idle in local mode
     for name, fn in (("purge", purge_loop), ("addons", addons_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
-                     ("retention", retention_loop)):
+                     ("retention", retention_loop), ("leadforms", _leads_loop())):
         jobs.start(name, fn, stop)
 
 @asynccontextmanager
@@ -752,4 +755,5 @@ from . import routes_account_mode; app.include_router(routes_account_mode.router
 from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped QR invite tokens (features.qrTokens)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
 from . import routes_leadforms; app.include_router(routes_leadforms.router)  # HGV2-13 lead forms (features.leadForms)
+from . import lead_billing as _lead_billing; app.include_router(_lead_billing.router)  # #347 lead billing, join caps, limits
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage

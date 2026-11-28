@@ -1,0 +1,122 @@
+"""#347 lead billing: pay per valid lead from the wallet (off by default), no overspend, dispute refund, Glow+Hush notices,
+xlsx/pdf export, consented join with admin cap, form/response caps, retention counted from close."""
+import io, zipfile
+from app import models as M, models_ads as A
+from app.db import SessionLocal
+from app.routes_leadforms import LeadResponse
+from tests.test_lead_forms import FORM, person, setup
+
+WHY = {"reason": "owner approved lead pricing test"}
+RIYA = "usr_riya"
+
+
+def advertiser(balance: int, status="verified") -> str:
+    with SessionLocal() as db:
+        a = A.Advertiser(owner_id=RIYA, business_name="Riya's Chai", email="b@t.example", category="food", status=status); db.add(a); db.flush()
+        if balance: db.add(A.AdWalletEntry(advertiser_id=a.id, kind="topup", amount=balance, idem=f"t:{a.id}"))
+        db.commit(); return a.id
+
+def wallet(aid: str) -> int:
+    from app.routes_advertisers import wallet as w
+    with SessionLocal() as db: return w(db, aid)
+
+def billing(client, admin, on=True, price=500):
+    r = client.put("/admin/leads/settings", headers=admin, json={"billing": {"enabled": on, "pricePaise": price}, **WHY}); assert r.status_code == 200, r.text
+    return r.json()
+
+def answer(client, code, i, **kw):
+    return client.post(f"/f/{code}", json={"values": {"name": f"N{i}", "phone": f"98765{i:05d}", "guests": "4"}, "consent": True, **kw})
+
+
+def test_billing_off_by_default_no_charge(client, admin, riya):
+    aid = advertiser(1000); f, code = setup(client, admin, riya)
+    s = client.get("/admin/leads/settings", headers=admin).json(); assert s["billing"]["enabled"] is False and s["billingLive"] is False
+    assert answer(client, code["web"], 1).json()["submitted"] and wallet(aid) == 1000
+
+
+def test_pay_per_valid_lead_once_and_no_overspend(client, admin, riya):
+    aid = advertiser(1000); f, code = setup(client, admin, riya); billing(client, admin)
+    assert answer(client, code["web"], 1).json()["submitted"] and wallet(aid) == 500
+    assert answer(client, code["qr"], 1).json()["duplicate"] is True and wallet(aid) == 500      # duplicate: never billed
+    assert answer(client, code["web"], 2).json()["submitted"] and wallet(aid) == 0
+    r = answer(client, code["web"], 3); assert r.status_code == 409                                 # empty wallet: form pauses
+    with SessionLocal() as db: assert db.query(LeadResponse).filter(LeadResponse.form_id == f["id"]).count() == 2
+
+
+def test_price_must_be_in_approved_range_and_set(client, admin):
+    for bad in (50, 1000, "5", True):
+        assert client.put("/admin/leads/settings", headers=admin, json={"billing": {"pricePaise": bad}, **WHY}).status_code == 422
+    assert client.put("/admin/leads/settings", headers=admin, json={"billing": {"enabled": True}, **WHY}).status_code == 409   # no price yet
+    assert client.put("/admin/leads/settings", headers=admin, json={"billing": {"enabled": True}}).status_code == 422         # reason
+
+
+def test_unverified_or_missing_advertiser_pauses_form(client, admin, riya):
+    f, code = setup(client, admin, riya); billing(client, admin)
+    assert answer(client, code["web"], 1).status_code == 409                                       # no advertiser account
+    advertiser(5000, status="pending")
+    assert answer(client, code["web"], 2).status_code == 409
+
+
+def test_dispute_invalid_refunds_valid_restores(client, admin, riya):
+    aid = advertiser(1000); f, code = setup(client, admin, riya); billing(client, admin)
+    r1 = answer(client, code["web"], 1).json()["id"]; r2 = answer(client, code["web"], 2).json()["id"]; assert wallet(aid) == 0
+    for rid in (r1, r2): client.post(f"/lead-forms/{f['id']}/responses/{rid}/dispute", json={"reason": "fake number"}, headers=riya)
+    x = client.post(f"/admin/leads/responses/{r1}/resolve", headers=admin, json={"decision": "invalid", **WHY}).json()
+    assert x["status"] == "invalid" and x["refundedPaise"] == 500 and wallet(aid) == 500
+    assert client.post(f"/admin/leads/responses/{r1}/resolve", headers=admin, json={"decision": "invalid", **WHY}).status_code == 404  # not twice
+    assert client.post(f"/admin/leads/responses/{r2}/resolve", headers=admin, json={"decision": "valid", **WHY}).json() == {"id": r2, "status": "new", "refundedPaise": 0}
+    assert wallet(aid) == 500
+
+
+def test_owner_notified_in_glow_and_hush_without_answers(client, admin, riya):
+    f, code = setup(client, admin, riya); answer(client, code["web"], 7)
+    with SessionLocal() as db:
+        ns = db.query(M.Notice).filter(M.Notice.user_id == RIYA, M.Notice.title == "New lead").all()
+    assert {n.module for n in ns} == {"social", "chat"} and all("98765" not in (n.body or "") for n in ns)
+
+
+def test_xlsx_and_pdf_exports(client, admin, riya):
+    f, code = setup(client, admin, riya); answer(client, code["web"], 1); client.post(f"/f/{code['web']}", json={"values": {"name": "=HYPERLINK(1)", "phone": "9000000001", "guests": "2"}, "consent": True})
+    x = client.get(f"/lead-forms/{f['id']}/export.xlsx", headers=riya); assert x.status_code == 200
+    z = zipfile.ZipFile(io.BytesIO(x.content)); sheet = z.read("xl/worksheets/sheet1.xml").decode()
+    assert "received_ist" in sheet and "N1" in sheet and "'=HYPERLINK(1)" in sheet             # formula guard kept
+    p = client.get(f"/lead-forms/{f['id']}/export.pdf", headers=riya); assert p.status_code == 200 and p.content[:5] == b"%PDF-"
+    assert client.get(f"/lead-forms/{f['id']}/export.xlsx", headers=person("usr_lf_x")).status_code == 404
+
+
+def test_consented_join_hush_group_with_cap(client, admin, riya):
+    with SessionLocal() as db:
+        c = M.Conv(title="Chai lovers", group=True, members=[RIYA], created_by=RIYA, state={RIYA: {}}); db.add(c); db.commit(); gid = c.id
+    assert client.post("/lead-forms", json={**FORM, "name": "Other group", "join": {"kind": "group", "refId": "nope"}}, headers=riya).status_code in (403, 404)
+    f, code = setup(client, admin, riya, join={"kind": "group", "refId": gid})
+    a, b, c3 = person("usr_lj_a"), person("usr_lj_b"), person("usr_lj_c")
+    assert "joined" not in answer(client, code["web"], 1, join=False).json()["receipt"]             # box not ticked
+    assert client.post(f"/f/{code['web']}", json={"values": {"name": "A", "phone": "9111111111", "guests": "1"}, "consent": True, "join": True}, headers=a).json()["receipt"]["joined"] == "joined"
+    client.put("/admin/leads/settings", headers=admin, json={"joinCaps": {"group": 2}, **WHY})
+    assert client.post(f"/f/{code['web']}", json={"values": {"name": "B", "phone": "9222222222", "guests": "1"}, "consent": True, "join": True}, headers=b).json()["receipt"]["joined"] == "full"
+    with SessionLocal() as db: assert db.get(M.Conv, gid).members == [RIYA, "usr_lj_a"]
+
+
+def test_consented_join_town_respects_ban(client, admin, riya):
+    ban_h = person("usr_lj_ban"); t_h = person("usr_lj_t")
+    with SessionLocal() as db:
+        t = M.Town(id=M.nid("t"), name="Chai Town", about="x", hue=1, open=True, owner_id=RIYA); db.add(t); db.flush()
+        db.add(M.TownMember(town_id=t.id, user_id=RIYA, role="owner")); db.add(M.TownBan(town_id=t.id, user_id="usr_lj_ban", by=RIYA)); db.commit(); tid = t.id
+    f, code = setup(client, admin, riya, join={"kind": "town", "refId": tid})
+    ok = client.post(f"/f/{code['web']}", json={"values": {"name": "A", "phone": "9333333333", "guests": "1"}, "consent": True, "join": True}, headers=t_h)
+    assert ok.json()["receipt"]["joined"] == "joined"
+    bn = client.post(f"/f/{code['web']}", json={"values": {"name": "B", "phone": "9444444444", "guests": "1"}, "consent": True, "join": True}, headers=ban_h)
+    assert bn.json()["receipt"]["joined"] == "blocked"
+
+
+def test_form_and_response_caps(client, admin, riya):
+    f, code = setup(client, admin, riya)
+    client.put("/admin/leads/settings", headers=admin, json={"maxFormsPerOwner": 1, "maxResponsesPerForm": 1, **WHY})
+    assert client.post("/lead-forms", json={**FORM, "name": "Second form"}, headers=riya).status_code == 409
+    assert answer(client, code["web"], 1).json()["submitted"] and answer(client, code["web"], 2).status_code == 409
+
+
+def test_close_sets_retention_from_close(client, admin, riya):
+    f, code = setup(client, admin, riya, retentionDays=7); rid = answer(client, code["web"], 1).json()["id"]
+    client.post(f"/lead-forms/{f['id']}/close", headers=riya)
+    with SessionLocal() as db: r = db.get(LeadResponse, rid); assert r.purge_at - M.now_ms() > 80 * 86_400_000   # 90 days from close
