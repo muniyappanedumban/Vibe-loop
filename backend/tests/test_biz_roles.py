@@ -1,0 +1,69 @@
+"""Vibe Reach §03 / §21 / A14: advertiser team roles on every /business/* request, tenant isolation, no privilege
+escalation, step-up for money changes."""
+from app import models as M
+from tests.conftest import login
+from tests.test_org import biz, LEGAL, me
+from tests.test_trust_safety import cfg
+from tests.test_stepup import stale
+
+def team(client, admin, riya, role, email="u1@demo.vibeloop.app"):
+    biz(client, admin, riya); client.put("/org/legal", headers=riya, json=LEGAL)
+    h = login(client, email)
+    o = client.post("/org/members", headers=riya, json={"handle": me(client, h)["handle"], "role": role}).json()
+    client.post(f"/org/invites/{o['orgId']}/accept", headers=h)
+    return h, o["orgId"]
+
+def campaign(client, h, owner=None):
+    pid = client.post("/posts", json={"kind": "thought", "text": "ad"}, headers=owner or h).json()["id"]   # the brand's own post
+    now = M.now_ms()
+    return client.post("/business/campaigns", json={"name": "Chai", "postId": pid, "budget": 60000, "startAt": now + 1000, "endAt": now + 86_400_000}, headers=h)
+
+def test_creative_editor_and_read_only(client, admin, riya):
+    ed, _ = team(client, admin, riya, "creative_editor")
+    c = campaign(client, riya).json()
+    assert client.get("/business/campaigns", headers=ed).status_code == 200                       # sees the brand's campaigns
+    assert campaign(client, ed, owner=riya).status_code == 403                                               # can't create campaigns
+    assert client.post(f"/business/campaigns/{c['id']}/pause", headers=ed).status_code == 403
+    assert client.post("/business/wallet/topup", headers=ed, json={"amount": 100000}).status_code == 403   # no money
+    assert client.get("/business/billing", headers=ed).status_code == 403
+    assert client.get(f"/business/campaigns/{c['id']}/creatives", headers=ed).status_code == 200
+
+def test_campaign_manager_and_billing_manager(client, admin, riya):
+    cm, oid = team(client, admin, riya, "campaign_manager")
+    assert campaign(client, cm, owner=riya).status_code == 200
+    assert client.get("/business/billing", headers=cm).status_code == 403
+    bm = login(client, "u2@demo.vibeloop.app")
+    client.post("/org/members", headers=riya, json={"handle": me(client, bm)["handle"], "role": "billing_manager"})
+    client.post(f"/org/invites/{oid}/accept", headers=bm)
+    assert client.get("/business/billing", headers=bm).status_code == 200
+    assert campaign(client, bm, owner=riya).status_code == 403
+
+def test_no_privilege_escalation_and_tenant_isolation(client, admin, riya):
+    ro, oid = team(client, admin, riya, "read_only")
+    assert client.put(f"/org/members/{me(client, ro)['id']}", headers=ro, json={"role": "admin"}).status_code == 403   # can't promote self
+    assert client.post("/org/members", headers=ro, json={"handle": "@someone", "role": "admin"}).status_code == 403
+    c = campaign(client, riya).json()
+    outsider = login(client, "u3@demo.vibeloop.app")                                           # no workspace at all
+    assert client.get("/business/campaigns", headers=outsider).status_code == 404
+    assert client.get(f"/business/campaigns/{c['id']}/report", headers=outsider).status_code == 404   # other brand's id → nothing
+    assert client.post(f"/business/campaigns/{c['id']}/cancel", headers=outsider).status_code == 404
+
+def test_money_needs_step_up(client, admin, riya):
+    bm, _ = team(client, admin, riya, "billing_manager")
+    cfg(client, admin, {"security": {"stepUp": True}})
+    r = client.post("/business/wallet/topup", headers=stale(bm), json={"amount": 100000})
+    assert r.status_code == 401 and r.json()["detail"]["scope"] == "payment"
+    assert client.post("/business/wallet/topup", headers=bm, json={"amount": 100000}).status_code != 401   # fresh sign-in passes the check
+
+def test_explicit_helper(client, admin, riya):
+    from app.db import SessionLocal
+    from app.biz_access import biz_can, require_biz
+    lo, oid = team(client, admin, riya, "lead_operator"); ro = login(client, "u2@demo.vibeloop.app")
+    client.post("/org/members", headers=riya, json={"handle": me(client, ro)["handle"], "role": "read_only"}); client.post(f"/org/invites/{oid}/accept", headers=ro)
+    with SessionLocal() as db:
+        U = lambda h: db.get(M.User, me(client, h)["id"])
+        assert biz_can(db, U(lo), oid, "leads.export") and not biz_can(db, U(ro), oid, "leads.export") and biz_can(db, U(riya), oid, "leads.export")
+        assert not biz_can(db, U(lo), "adv_other", "leads.export")
+        import pytest
+        with pytest.raises(Exception) as e: require_biz(db, U(ro), oid, "leads.export")
+        assert getattr(e.value, "status_code", 0) == 403
