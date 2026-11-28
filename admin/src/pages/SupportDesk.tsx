@@ -1,0 +1,120 @@
+/* EM-07 Vibe Desk (support perm): support-ticket queue by department, conversation with internal notes, canned replies
+   in the user's language, status / priority / department, merge and link, departments + routing rules, and reports
+   (per agent, CSAT, low ratings, pending by department). Backed by /admin/support/* (support_desk.py). */
+import { useState } from 'react';
+import { KIT } from '../App';
+import { api, useApi } from '../api';
+
+type Row = { id: string; ticket: string; status: string; priority: string; category: string; module: string | null; subject: string | null;
+  department: string | null; assignee: string | null; possibleDuplicateOf: string | null; updatedAt: number };
+type Msg = { at: number; from: string; by: string | null; text: string; internal?: boolean };
+type Ticket = Row & { details: string; conversation: Msg[]; related: string[]; mergedInto: string | null; rating: { stars: number; note: string } | null };
+type Dept = { id: string; name: string };
+type Rule = { department: string; category?: string | null; module?: string | null; keyword?: string | null };
+type Report = { tickets: number; pendingByDepartment: Record<string, number>; csat: { ratings: number; average: number | null; distribution: Record<string, number> };
+  lowRatings: { id: string; ticket: string; stars: number; note: string; subject: string | null }[];
+  agents: { agent: string; tickets: number; resolved: number; avgFirstResponseMs: number | null; avgResolutionMs: number | null; avgRating: number | null }[] };
+const STATUSES = ['open', 'assigned', 'reviewing', 'waiting', 'internal', 'escalated', 'actioned', 'closed', 'reopened'];
+const hrs = (ms: number | null) => ms == null ? '—' : `${Math.round(ms / 360000) / 10} h`;
+const when = (t: number) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+export function SupportDesk() {
+  const { Card } = KIT;
+  const [tab, setTab] = useState<'queue' | 'setup' | 'reports'>('queue'); const [msg, setMsg] = useState<string | null>(null);
+  const go = async (fn: () => Promise<unknown>, ok: string, after?: () => void) => { try { await fn(); setMsg(ok); after?.(); } catch (e) { setMsg((e as Error).message); } };
+  return <div className="grid">
+    <Card title="Vibe Desk" extra={<div className="row">{(['queue', 'setup', 'reports'] as const).map(t =>
+      <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} onClick={() => setTab(t)}>{{ queue: 'Tickets', setup: 'Departments & routing', reports: 'Reports' }[t]}</button>)}</div>}>
+      <p className="note">Support tickets share one system with Speak Up. A ticket holds only what the person sent — never their chats.</p>
+      {msg && <p className="small" role="status">{msg}</p>}
+    </Card>
+    {tab === 'queue' && <Queue go={go} />}{tab === 'setup' && <Setup go={go} />}{tab === 'reports' && <Reports />}
+  </div>;
+}
+type Go = (fn: () => Promise<unknown>, ok: string, after?: () => void) => Promise<void>;
+
+function Queue({ go }: { go: Go }) {
+  const { Card, Gate, Pill } = KIT;
+  const [dept, setDept] = useState(''); const [status, setStatus] = useState(''); const [open, setOpen] = useState<string | null>(null);
+  const depts = useApi<Dept[]>('/admin/support/departments');
+  const q = useApi<Row[]>(`/admin/support/queue?${dept ? `department=${dept}&` : ''}${status ? `status=${status}` : ''}`);
+  return <>
+    <Card title="Queue" extra={<div className="row">
+      <select value={dept} onChange={e => setDept(e.target.value)}><option value="">All departments</option>{depts.data?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+      <select value={status} onChange={e => setStatus(e.target.value)}><option value="">All open</option>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></div>}>
+      <Gate rs={[q]}>{() => q.data!.length === 0 ? <p className="muted">No tickets.</p> : <table className="tbl"><thead><tr><th>Ticket</th><th>Subject</th><th>Dept</th><th>Status</th><th>Assignee</th></tr></thead><tbody>
+        {q.data!.map(t => <tr key={t.id} onClick={() => setOpen(t.id)} style={{ cursor: 'pointer' }}>
+          <td>{t.ticket}<div className="muted small">{t.module} · {t.category}</div></td>
+          <td>{t.subject}{t.possibleDuplicateOf && <div><Pill tone="amber">maybe duplicate of {t.possibleDuplicateOf}</Pill></div>}</td>
+          <td>{t.department ?? '—'}</td><td><Pill tone={t.priority === 'high' || t.priority === 'urgent' ? 'red' : 'gray'}>{t.status}</Pill></td><td>{t.assignee ?? '—'}</td></tr>)}
+      </tbody></table>}</Gate>
+    </Card>
+    {open && <TicketView id={open} depts={depts.data ?? []} go={go} reload={q.reload} />}
+  </>;
+}
+
+function TicketView({ id, depts, go, reload }: { id: string; depts: Dept[]; go: Go; reload: () => void }) {
+  const { Card, Gate } = KIT;
+  const full = useApi<Ticket>(`/admin/support/tickets/${id}/view`);
+  const canned = useApi<{ id: string; title: string; texts?: Record<string, string> }[]>('/admin/speakup/canned');
+  const [text, setText] = useState(''); const [internal, setInternal] = useState(false); const [wait, setWait] = useState(false);
+  const [cid, setCid] = useState(''); const [lang, setLang] = useState('en'); const [into, setInto] = useState('');
+  const after = () => { full.reload(); reload(); };
+  const reply = () => go(() => api(`/admin/support/tickets/${id}/reply`, { method: 'POST', body: cid ? { cannedId: cid, lang, internal, waitForUser: wait } : { text, internal, waitForUser: wait } }),
+    internal ? 'Note added' : 'Reply sent', () => { setText(''); setCid(''); after(); });
+  const set = (body: object) => go(() => api(`/admin/support/tickets/${id}/set`, { method: 'POST', body }), 'Saved', after);
+  return <Gate rs={[full]}>{() => { const x = full.data!; return <Card title={`${x.ticket} · ${x.subject ?? ''}`}>
+    <p>{x.details}</p>
+    {x.mergedInto && <p className="note">Merged into {x.mergedInto}.</p>}
+    {x.rating && <p className="note">Rated {x.rating.stars}/5{x.rating.note ? ` — “${x.rating.note}”` : ''}</p>}
+    <div className="row wrap">
+      <select value={x.status} onChange={e => set({ status: e.target.value })}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select>
+      <select value={x.priority} onChange={e => set({ priority: e.target.value })}>{['urgent', 'high', 'normal'].map(s => <option key={s}>{s}</option>)}</select>
+      <select value={x.department ?? ''} onChange={e => set({ department: e.target.value })}><option value="">No department</option>{depts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+    </div>
+    <h6 className="dsec">Conversation</h6>
+    {x.conversation.length === 0 ? <p className="muted small">No messages yet.</p> : x.conversation.map((m, i) =>
+      <div key={i} className={m.internal ? 'note' : ''}><b className="small">{m.from === 'user' ? 'Member' : m.by ?? 'Staff'}{m.internal ? ' · internal' : ''}</b> <span className="muted small">{when(m.at)}</span><div>{m.text}</div></div>)}
+    <div className="row wrap mt">
+      <select value={cid} onChange={e => setCid(e.target.value)}><option value="">Write a reply…</option>{canned.data?.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
+      {cid && <select value={lang} onChange={e => setLang(e.target.value)}>{['en', ...Object.keys(canned.data?.find(c => c.id === cid)?.texts ?? {})].map(l => <option key={l}>{l}</option>)}</select>}
+      {!cid && <textarea value={text} onChange={e => setText(e.target.value)} rows={3} style={{ minWidth: 320 }} />}
+      <label className="row"><input type="checkbox" checked={internal} onChange={e => setInternal(e.target.checked)} />Internal note</label>
+      <label className="row"><input type="checkbox" checked={wait} disabled={internal} onChange={e => setWait(e.target.checked)} />Wait for member</label>
+      <button className="btn prism" disabled={!cid && !text.trim()} onClick={reply}>{internal ? 'Add note' : 'Send'}</button>
+    </div>
+    <div className="row wrap mt"><input placeholder="Other ticket id" value={into} onChange={e => setInto(e.target.value)} />
+      <button className="btn sm ghost" disabled={!into} onClick={() => go(() => api(`/admin/support/tickets/${id}/merge`, { method: 'POST', body: { into } }), 'Merged', after)}>Merge into it</button>
+      <button className="btn sm ghost" disabled={!into} onClick={() => go(() => api(`/admin/support/tickets/${id}/link`, { method: 'POST', body: { other: into } }), 'Linked', after)}>Link as related</button>
+      {x.related.length > 0 && <span className="muted small">Related: {x.related.join(', ')}</span>}</div>
+  </Card>; }}</Gate>;
+}
+
+function Setup({ go }: { go: Go }) {
+  const { Card, Gate } = KIT;
+  const d = useApi<Dept[]>('/admin/support/departments'); const r = useApi<Rule[]>('/admin/support/routing');
+  const [dText, setD] = useState<string | null>(null); const [rText, setR] = useState<string | null>(null);
+  return <Gate rs={[d, r]}>{() => <>
+    <Card title="Departments"><p className="note">One per line: <code>id, Name</code></p>
+      <textarea rows={6} style={{ width: '100%' }} value={dText ?? d.data!.map(x => `${x.id}, ${x.name}`).join('\n')} onChange={e => setD(e.target.value)} />
+      <button className="btn prism" onClick={() => go(() => api('/admin/support/departments', { method: 'PUT', body: (dText ?? '').split('\n').filter(l => l.trim()).map(l => { const [id, ...n] = l.split(','); return { id: id.trim(), name: n.join(',').trim() }; }) }), 'Departments saved', () => { setD(null); d.reload(); })}>Save</button></Card>
+    <Card title="Routing rules"><p className="note">First match wins. One per line: <code>department, category?, module?, keyword?</code> (leave a part empty to match anything)</p>
+      <textarea rows={6} style={{ width: '100%' }} value={rText ?? r.data!.map(x => [x.department, x.category ?? '', x.module ?? '', x.keyword ?? ''].join(', ')).join('\n')} onChange={e => setR(e.target.value)} />
+      <button className="btn prism" onClick={() => go(() => api('/admin/support/routing', { method: 'PUT', body: (rText ?? '').split('\n').filter(l => l.trim()).map(l => { const [department, category, module, keyword] = l.split(',').map(s => s.trim()); return { department, category: category || null, module: module || null, keyword: keyword || null }; }) }), 'Rules saved', () => { setR(null); r.reload(); })}>Save</button></Card>
+  </>}</Gate>;
+}
+
+function Reports() {
+  const { Card, Gate, Kpi } = KIT;
+  const [days, setDays] = useState(30); const r = useApi<Report>(`/admin/support/reports?days=${days}`);
+  return <Gate rs={[r]}>{() => { const x = r.data!; return <>
+    <Card title="Overview" extra={<select value={days} onChange={e => setDays(+e.target.value)}>{[7, 30, 90].map(d => <option key={d} value={d}>Last {d} days</option>)}</select>}>
+      <div className="kpis"><Kpi label="Tickets" value={String(x.tickets)} /><Kpi label="Satisfaction" value={x.csat.average == null ? '—' : `${x.csat.average}/5`} sub={`${x.csat.ratings} ratings`} />
+        {Object.entries(x.pendingByDepartment).map(([k, n]) => <Kpi key={k} label={`Pending · ${k}`} value={String(n)} />)}</div>
+      <p className="small muted">Ratings: {Object.entries(x.csat.distribution).map(([s, n]) => `${s}★ ${n}`).join(' · ')}</p></Card>
+    <Card title="Agents"><table className="tbl"><thead><tr><th>Agent</th><th>Tickets</th><th>Resolved</th><th>First response</th><th>Resolution</th><th>Rating</th></tr></thead><tbody>
+      {x.agents.map(g => <tr key={g.agent}><td>{g.agent}</td><td>{g.tickets}</td><td>{g.resolved}</td><td>{hrs(g.avgFirstResponseMs)}</td><td>{hrs(g.avgResolutionMs)}</td><td>{g.avgRating ?? '—'}</td></tr>)}
+    </tbody></table></Card>
+    <Card title="Low ratings (1–2★)">{x.lowRatings.length === 0 ? <p className="muted">None.</p> : <ul>{x.lowRatings.map(l => <li key={l.id}>{l.ticket} · {l.stars}★ · {l.subject}{l.note ? ` — “${l.note}”` : ''}</li>)}</ul>}</Card>
+  </>; }}</Gate>;
+}
