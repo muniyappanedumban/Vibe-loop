@@ -36,3 +36,19 @@ def test_section14_roles(client, admin):
     with SessionLocal() as db: db.get(M.User, client.get("/me", headers=h).json()["id"]).role = "campaign_reviewer"; db.commit()
     assert client.get("/admin/money/settings", headers=h).status_code == 403                     # no finance
     assert client.post("/admin/campaigns/nope/review", headers=h, json={"action": "approve"}).status_code in (404, 422)   # allowed to try a review
+
+def test_finance_roles_and_money_step_up(client, admin):
+    from app.perms import DEFAULT_MATRIX, expand_actions
+    from tests.test_stepup import stale
+    from tests.test_trust_safety import cfg
+    g = {r: expand_actions(set(DEFAULT_MATRIX[r])) for r in ("finance_viewer", "pricing_editor", "finance_approver", "refund_operator", "payout_approver", "ads_operator")}
+    assert all(p.endswith(".read") for p in g["finance_viewer"])
+    assert "pricing.write" in g["pricing_editor"] and "pricing.approve" not in g["pricing_editor"]
+    assert {"pricing.approve", "refunds.approve", "payouts.approve"} <= g["finance_approver"]
+    assert "refunds.write" in g["refund_operator"] and "refunds.approve" not in g["refund_operator"]
+    assert "payouts.approve" in g["payout_approver"] and not any(p.startswith("pricing.") for p in g["payout_approver"])
+    assert "marketing.write" in g["ads_operator"] and "marketing.approve" not in g["ads_operator"] and not any(p.startswith("finance.") for p in g["ads_operator"])
+    cfg(client, admin, {"security": {"stepUp": True}})
+    r = client.put("/admin/money/settings", headers=stale(admin), json={"money": True})        # money change, old sign-in
+    assert r.status_code == 401 and r.json()["detail"]["scope"] == "payment"
+    assert client.get("/admin/money/settings", headers=stale(admin)).status_code == 200          # reading is fine
