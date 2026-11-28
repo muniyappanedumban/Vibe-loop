@@ -2,7 +2,7 @@
 // no extra native module). Every helper respects the system "Reduce Motion" setting: when it is on, things appear
 // instantly and nothing bounces, pulses or shimmers.
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, PressableProps, Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Image, Pressable, PressableProps, Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
 import { C } from '../theme/tokens';
 
 let reduce = false; const subs = new Set<(v: boolean) => void>();
@@ -81,7 +81,7 @@ export function PopIn({ on = true, children, style }: { on?: boolean; children: 
 
 /** One-off celebration: emoji burst that rises and fades (first Drop, streaks, milestones). */
 export function Celebrate({ show, emoji = ['✨', '🎉', '🔥', '💫', '🥳'], onDone }: { show: boolean; emoji?: string[]; onDone?: () => void }) {
-  const rm = useReduceMotion(); const parts = useRef(Array.from({ length: 10 }, () => new Animated.Value(0))).current;
+  const rm = useReduceMotion(); const shapeArt = useMotionArt('admin.confetti_shapes'); const shapeOn = useMotion('admin.confetti_shapes'); const shape = shapeOn ? shapeArt : null; const parts = useRef(Array.from({ length: 10 }, () => new Animated.Value(0))).current;
   useEffect(() => {
     if (!show) return;
     if (rm) { const t = setTimeout(() => onDone?.(), 600); return () => clearTimeout(t); }
@@ -94,7 +94,7 @@ export function Celebrate({ show, emoji = ['✨', '🎉', '🔥', '💫', '🥳'
       {rm ? <Text style={{ fontSize: 48 }}>{emoji[0]}</Text> : parts.map((p, i) => {
         const x = (i - 4.5) * 22; return (
           <Animated.Text key={i} style={{ position: 'absolute', fontSize: 30, opacity: p.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1, 0] }),
-            transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, x * 1.6] }) }, { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [20, -160 - (i % 3) * 40] }) }, { scale: p.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0.4, 1.2, 0.9] }) }] }}>{emoji[i % emoji.length]}</Animated.Text>); })}
+            transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, x * 1.6] }) }, { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [20, -160 - (i % 3) * 40] }) }, { scale: p.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0.4, 1.2, 0.9] }) }] }}>{shape ? <Image source={{ uri: artUri(shape.url) }} style={{ width: 28, height: 28 }} /> : emoji[i % emoji.length]}</Animated.Text>); })}
     </View>
   );
 }
@@ -133,4 +133,9 @@ export function useMotionArt(key: string): { url: string; alt: string } | null {
     return () => { aSubs.delete(f); };
   }, []);
   return assets?.[key] ?? null;
+}
+
+export function artUri(url: string): string {
+  if (/^https?:/.test(url)) return url;
+  const { useSession } = require('./api'); return useSession.getState().apiUrl.replace(/\/+$/, '') + url;
 }
