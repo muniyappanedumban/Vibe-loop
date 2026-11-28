@@ -45,7 +45,7 @@ export function IconBtn({ name, onPress, label, dark, badge, size = 44 }: { name
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(255,255,255,0.12)' : C.surface, borderWidth: dark ? 0 : 1, borderColor: C.line, opacity: pressed ? 0.7 : 1 }]}>
       <Icon name={name} size={20} color={dark ? '#fff' : C.ink} />
-      {badge ? <View style={st.badge}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{badge}</Text></View> : null}
+      {badge ? <View style={st.badge}><Text maxFontSizeMultiplier={1.4} style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{badge}</Text></View> : null}
     </Pressable>
   );
 }
@@ -61,7 +61,7 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
   const content = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: h, paddingHorizontal: small ? 14 : 20 }}>
       {icon ? <Icon name={icon} size={small ? 16 : 19} color={fg} /> : null}
-      <Text style={{ color: fg, fontWeight: '700', fontSize: small ? 14 : 16, letterSpacing: 0 }}><Lx s={title} /></Text>
+      <Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontWeight: '700', fontSize: small ? 14 : 16, letterSpacing: 0 }}><Lx s={title} /></Text>
     </View>
   );
   const bg = kind === 'ink' ? C.night : kind === 'ghost' ? C.surface : kind === 'lime' ? C.lime : kind === 'danger' ? C.danger : undefined;
@@ -76,13 +76,13 @@ export function Chip({ label, active, onPress, color = C.violet, icon }: { label
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[st.chip, active && { backgroundColor: C.pink, borderColor: C.pink }]}>
       {icon ? <Icon name={icon} size={14} color={active ? '#fff' : color} /> : null}
-      <Text style={{ fontSize: 14, fontWeight: active ? '700' : '500', color: active ? '#fff' : C.ink }}><Lx s={label} /></Text>
+      <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 14, fontWeight: active ? '700' : '500', color: active ? '#fff' : C.ink }}><Lx s={label} /></Text>
     </Pressable>
   );
 }
 
 export function Tag({ label, color = C.violet, bg = C.violetSoft }: { label: string; color?: string; bg?: string }) {
-  return <View style={{ alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 4, borderRadius: R.pill, backgroundColor: bg }}><Text style={{ fontSize: 11, fontWeight: '700', color, letterSpacing: 0.2 }}>{label}</Text></View>;
+  return <View style={{ alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 4, borderRadius: R.pill, backgroundColor: bg }}><Text maxFontSizeMultiplier={1.4} style={{ fontSize: 11, fontWeight: '700', color, letterSpacing: 0.2 }}>{label}</Text></View>;
 }
 export const DemoTag = () => <Tag label="DEMO DATA" color={C.inkSoft} bg="#ECE9F5" />;
 export const SyntheticTag = () => <Tag label="AI-GENERATED" color={C.pink} bg={C.pinkSoft} />;

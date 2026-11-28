@@ -40,7 +40,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           return (
             <Pressable key={r.key} onPress={go} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={m.label} style={[s.item, compact && s.itemC, focused && s.itemOn, focused && compact && s.itemOnC]}>
               <Icon name={m.icon} size={21} color={focused ? C.ink : 'rgba(255,255,255,0.62)'} />
-              {focused ? <Text style={[s.lbl, compact && s.lblC]} numberOfLines={1}>{m.label}</Text> : null}
+              {focused ? <Text maxFontSizeMultiplier={1.3} style={[s.lbl, compact && s.lblC]} numberOfLines={1}>{m.label}</Text> : null}
             </Pressable>
           );
         })}
