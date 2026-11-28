@@ -270,3 +270,32 @@ def test_a20_no_unapproved_deploy_or_cost():
         assert BASE["features"].get(f) in (False, None), f                                               # new live features ship off
     trig = _re.search(r"^on:(.*?)^\S", ci, _re.M | _re.S).group(1).strip().replace("\n", " ")
     print(f"A20 evidence: deploy-staging manual + DEPLOY confirm; CI triggers: {trig[:120]}")
+
+
+def test_a05b_hush_switch_on_only_allowed_surfaces_adults_labelled(client, admin, riya):
+    """With the master + one placement switch on: that Hush surface serves a labelled paid ad to a known adult only;
+    other Hush placements and every forbidden surface still serve nothing; per-placement report has no chat data."""
+    pol = client.get("/admin/ads/policy", headers=admin).json()
+    if "hushAds" not in pol: pytest.skip("NOT RUN: Hush placement switches (#487) not in this checkout")
+    on(client, admin, cpmRate=20000, maxPerUserDay=10, hushAds=True, hushPlacements={"hush_inbox": True})
+    business(client, admin, riya); fund(client, riya, 200000)
+    c = campaign(client, riya, post(client, riya), placements=["hush_inbox"])
+    assert client.post("/business/campaigns", headers=riya, json={"name": "Moods off", "postId": post(client, riya), "budget": 100000, "startAt": M.now_ms(),
+                                                                  "endAt": M.now_ms() + 86_400_000, "placements": ["hush_moods"]}).status_code == 400  # switch off → can't buy
+    client.post(f"/business/campaigns/{c['id']}/submit", headers=riya); client.post(f"/admin/campaigns/{c['id']}/review", json={"action": "approve"}, headers=admin)
+    v = login(client, "u4@demo.vibeloop.app"); profile("u4", birthDate="1995-01-01", teen=False, country="IN")
+    ad = client.get("/ads/slot?place=hush_inbox", headers=v).json()["ad"]
+    assert ad and ad["campaignId"] == c["id"] and ad["label"] == "Sponsored"
+    for place in ("hush_moods", "hush_channels", "hush_directory", "chat_list"):
+        assert (client.get(f"/ads/slot?place={place}", headers=v).json()["ad"] or {}).get("campaignId") is None, place
+    for place in HUSH_FORBIDDEN: assert client.get(f"/ads/slot?place={place}", headers=v).status_code == 422, place
+    teen = login(client, "u5@demo.vibeloop.app"); profile("u5", teen=True, birthDate="2012-01-01")
+    assert (client.get("/ads/slot?place=hush_inbox", headers=teen).json()["ad"] or {}).get("campaignId") is None
+    profile("u5", teen=False, birthDate=None)                                                           # unknown age → nothing
+    assert (client.get("/ads/slot?place=hush_inbox", headers=teen).json()["ad"] or {}).get("campaignId") is None
+    client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "impression", "token": ad["token"]}, headers=v)
+    rep = client.get(f"/business/campaigns/{c['id']}/placements", headers=riya).json()["placements"]
+    assert rep[0]["placement"] == "hush_inbox" and rep[0]["impressions"] == 1
+    assert not any(k in json.dumps(rep) for k in ("conv", "message", "cv_"))                            # no chat data in ad analytics
+    client.put("/admin/ads/policy", json={"hushAds": False}, headers=admin)                              # master off wins
+    assert (client.get("/ads/slot?place=hush_inbox", headers=v).json()["ad"] or {}).get("campaignId") is None

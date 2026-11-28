@@ -22,6 +22,7 @@ TESTS = {
     "A03": ("Quote tamper / expiry + sandbox payment verify", "vibeloop6", "test_a03_quote_tamper_expiry_and_sandbox_verify"),
     "A04": ("(§24 A04)", "vibeloop3", "unit tests in vibeloop3's PRs"),
     "A05": ("Hush ads: off by default, forbidden surfaces refused (owner decision 28 Nov)", "vibeloop6", "test_a05_hush_ads_off_by_default_and_forbidden_surfaces_refused"),
+    "A05b": ("Hush switch on: allowed surface only, adults only, labelled, no chat data in reports", "vibeloop6", "test_a05b_hush_switch_on_only_allowed_surfaces_adults_labelled"),
     "A06": ("Strict ZoneLock fails closed", "vibeloop6", "test_a06_strict_zonelock_fail_closed"),
     "A07": ("Minor / sensitive targeting rejected", "vibeloop6", "test_a07_minor_and_sensitive_targeting_rejected"),
     "A08": ("(§24 A08)", "vibeloop3", "unit tests in vibeloop3's PRs"),
@@ -67,7 +68,7 @@ def run_one(name: str) -> dict:
         if s is not None: res, ev = "NOT RUN", s.get("message", "skipped")
         elif f is not None or e is not None: res, ev = "FAIL", (f if f is not None else e).get("message", "")[:400]
         else:
-            part = re.findall(r"A\d\d PARTIAL: .*", p.stdout); m = re.findall(r"A\d\d evidence: .*", p.stdout)
+            part = re.findall(r"A\d\d\w? PARTIAL: .*", p.stdout); m = re.findall(r"A\d\d evidence: .*", p.stdout)
             res, ev = ("PARTIAL", part[-1]) if part else ("PASS", m[-1] if m else "all assertions passed")
     except (ET.ParseError, FileNotFoundError, AttributeError): pass
     return {"cmd": " ".join(["python", "-m", "pytest", "-q", f"{FILE}::{name}"]), "result": res, "evidence": ev.replace("|", "\\|").replace("\n", " "), "secs": round(dur, 1)}
