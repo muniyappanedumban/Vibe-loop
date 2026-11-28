@@ -1543,6 +1543,12 @@ function LanguagesPage() {
   }}</Gate>;
 }
 
+const PREVIEW_DEVICES = [  // CSS px of common Indian phones, shown at half size
+  { key: 'small', label: 'Small (320×568)', w: 160, h: 284 },
+  { key: 'regular', label: 'Regular (360×780)', w: 180, h: 390 },
+  { key: 'large', label: 'Large (412×915)', w: 206, h: 458 },
+  { key: 'tablet', label: 'Tablet (768×1024)', w: 384, h: 512 },
+];
 function PreviewPage() {
   useContext(RouteCtx);
   const country = (hp('country') || 'IN').toUpperCase(); const lang = hp('lang') || 'en'; const slab = hp('slab') || '';
@@ -1550,6 +1556,7 @@ function PreviewPage() {
   useEffect(() => setCc(country), [country]);
   const lg = useApi<Langs>('/admin/languages'); const sl = useApi<Slab[]>('/admin/slabs');
   const p = useApi<J>(`/admin/config/preview?country=${country}&lang=${lang}${slab ? '&slab=' + slab : ''}`);
+  const dev = PREVIEW_DEVICES.find(d => d.key === (hp('device') || 'regular')) ?? PREVIEW_DEVICES[1];  // EM-04-039: several phone sizes
   return <Gate rs={[lg, sl, p]}>{() => {
     const c = p.data;
     const off = (o: Record<string, boolean>) => Object.keys(o).filter(k => o[k] === false);
@@ -1559,14 +1566,15 @@ function PreviewPage() {
         <div className="row">
           <form className="row" onSubmit={ev => { ev.preventDefault(); if (/^[A-Z]{2}$/.test(cc)) setHp('country', cc); }}><span className="small muted">Country</span><input className="cc" aria-label="Country" maxLength={2} value={cc} onChange={ev => setCc(ev.target.value.toUpperCase())} /><button className="btn sm ghost">Apply</button></form>
           <span className="small muted">Slab</span><select aria-label="Slab" value={slab} onChange={ev => setHp('slab', ev.target.value || null)}><option value="">auto (new user → {sl.data![0]?.key})</option>{sl.data!.map(s => <option key={s.key} value={s.key}>{s.name}</option>)}</select>
+          <span className="small muted">Device</span><select aria-label="Device size" value={dev.key} onChange={ev => setHp('device', ev.target.value)}>{PREVIEW_DEVICES.map(d => <option key={d.key} value={d.key}>{d.label}</option>)}</select>
           <span className="small muted">Language</span><select aria-label="Language" value={lang} onChange={ev => setHp('lang', ev.target.value)}>{lg.data!.available.map(l => <option key={l} value={l}>{l} · {LANG_NAMES[l] ?? l}</option>)}</select>
         </div>
         <div className="row mt">Resolved for {Object.entries(c.resolvedFor as Record<string, string>).map(([k, v]) => <Pill key={k} tone="gray">{k}: {v}</Pill>)}
           <span className="small muted">Layers applied: base → country:{c.resolvedFor.country} → zone:{c.resolvedFor.zone} → slab:{c.resolvedFor.slab} → lang:{c.resolvedFor.lang} (where they exist)</span></div>
       </Card>
       <div className="grid g1-2">
-        <div className="phones">{MODS.map(m => <div key={m} className="phone"><div className="notch" />
-          <div className="phone-scr"><small>{cap(m)} module</small><b>{c.nav[m].find((x: J) => x.enabled !== false)?.label ?? '—'}</b>{c.banner && <div className="pbanner">{c.banner.text}</div>}{c.modules[m] === false && <div className="phone-off">Module turned off</div>}</div>
+        <div className="phones">{MODS.map(m => <div key={m} className="phone" style={{ width: dev.w + 20 }}><div className="notch" />
+          <div className="phone-scr" style={{ height: dev.h, fontSize: dev.w < 340 ? 13 : 15 }} title={`${dev.label}: ${dev.w}×${dev.h} (scaled ½)`}><small>{cap(m)} module</small><b>{c.nav[m].find((x: J) => x.enabled !== false)?.label ?? '—'}</b>{c.banner && <div className="pbanner">{c.banner.text}</div>}{c.modules[m] === false && <div className="phone-off">Module turned off</div>}</div>
           <TabBar items={c.modules[m] === false ? [] : c.nav[m]} /></div>)}</div>
         <div className="grid">
           <Card title="Turned off here" extra={<Pill tone="red">{screensOff.length + off(c.features).length + off(c.modules).length}</Pill>}>
