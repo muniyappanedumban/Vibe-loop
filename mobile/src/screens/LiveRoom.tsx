@@ -65,7 +65,17 @@ export function LiveRoom({ navigation, route }: any) {
     return () => { alive = false; clearInterval(poll); clearInterval(peak); try { roomRef.current?.disconnect(); } catch {} };
   }, [id]);
   const send = () => { const t = txt.trim(); if (!t) return; setTxt(''); call('POST', `/live/${id}/comments`, { text: t }).catch(e => show(e.message, 'err')); };
-  const end = () => call('POST', `/live/${id}/end`).then(() => { show('Live ended'); navigation.goBack(); }).catch(e => show(e.message, 'err'));
+  const [ended, setEnded] = useState(false); const [rp, setRp] = useState<string | null>(null);
+  const end = () => call('POST', `/live/${id}/end`).then(() => { show('Live ended'); setEnded(true); }).catch(e => show(e.message, 'err'));
+  const replay = async () => {
+    try {
+      const { pickMedia } = require('../lib/media'); const { uploadMedia } = require('../lib/uploads');
+      const m = await pickMedia('gallery', 'videos'); if (!m) return;
+      setRp('Uploading…'); const up = await uploadMedia(m.uri, m.mime, m.name, (p: number) => setRp(`Uploading ${Math.round(p * 100)}%`));
+      const r = await call<{ postId: string | null }>('POST', `/live/${id}/replay`, { mediaUrl: up.url }); setRp(null); show('Replay posted as a Flick');
+      if (r?.postId) navigation.navigate('PostDetail', { id: r.postId });
+    } catch (e: any) { setRp(null); show(e?.status === 400 ? 'Pick your own recording of this live' : e.message, 'err'); }
+  };
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={v?.title ?? 'Live'} sub={v?.host ? `${v.host.name} · LIVE` : 'LIVE'} />
@@ -77,14 +87,17 @@ export function LiveRoom({ navigation, route }: any) {
         <LiveExtras id={id} host={!!mine} show={show} />
         <Card style={{ maxHeight: 260, marginBottom: 8 }}><ScrollView>{msgs.length ? msgs.map(m => <Text key={m.id} style={[T.small, { marginBottom: 4 }]}><Text style={{ fontWeight: '700', color: C.ink }}>@{m.by.replace(/^@/, '')}</Text> {m.text}</Text>) : <Text style={T.small}>No comments yet.</Text>}</ScrollView></Card>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={{ flex: 1 }}><Field value={txt} onChangeText={setTxt} placeholder="Say something nice" maxLength={300} /></View><Btn small title="Send" onPress={send} /></View>
-        {mine ? <Btn kind="ghost" title="End live" style={{ marginTop: S.md }} onPress={end} /> : null}
+        {mine && !ended ? <Btn kind="ghost" title="End live" style={{ marginTop: S.md }} onPress={end} /> : null}
+        {mine && ended ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>Post a replay?</Text>
+          <Text style={[T.small, { marginVertical: 6 }]}>VibeLoop doesn't record lives. If you saved your own recording, you can post it as a Flick.</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={rp ?? 'Pick recording'} disabled={!!rp} onPress={replay} /><Btn small kind="ghost" title="Done" onPress={() => navigation.goBack()} /></View></Card> : null}
       </>}
     </Screen>{toast}</View>
   );
 }
 
 const REACTS: [string, string][] = [['heart', '❤️'], ['fire', '🔥'], ['laugh', '😂'], ['clap', '👏'], ['wow', '😮']];
-type Q = { id: string; text: string; by: string; votes: number; mine: boolean; upvoted: boolean; answered: boolean; at: number };
+type Q = { id: string; text: string; author: { handle: string; name: string } | null; votes: number; mine: boolean; upvoted: boolean; answered: boolean; at: number };
 type Vote = { id: string; question: string; options: { text: string; votes: number }[]; open: boolean; myChoice: number | null; total: number } | null;
 
 /** Reactions, Live Questions and Live Vote (vibeloop1 #284). Each part hides itself if the server doesn't have it. */
@@ -121,7 +134,7 @@ function LiveExtras({ id, host, show }: { id: string; host: boolean; show: (m: s
     {qs ? <Card style={{ marginBottom: 8 }}>
       <Text style={[T.h3, { marginBottom: 6 }]}>Questions</Text>
       {qs.length ? qs.map(x => <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6, opacity: x.answered ? 0.55 : 1 }}>
-        <View style={{ flex: 1 }}><Text style={T.body}>{x.text}</Text><Text style={T.small}>{x.mine ? 'You' : 'A viewer'} · {x.votes} up{x.answered ? ' · answered' : ''}</Text></View>
+        <View style={{ flex: 1 }}><Text style={T.body}>{x.text}</Text><Text style={T.small}>{x.mine ? 'You' : x.author ? `@${x.author.handle.replace(/^@/, '')}` : 'A viewer'} · {x.votes} up{x.answered ? ' · answered' : ''}</Text></View>
         {!x.mine && !x.answered ? <Chip label={x.upvoted ? '▲ Upvoted' : '▲ Upvote'} active={x.upvoted} onPress={() => act(`questions/${x.id}/upvote`)} /> : null}
         {host && !x.answered ? <><Chip label="Answered" onPress={() => act(`questions/${x.id}`, { action: 'answered' })} /><Chip label="Hide" onPress={() => act(`questions/${x.id}`, { action: 'hide' })} /></> : null}
       </View>) : <Text style={T.small}>No questions yet.</Text>}
