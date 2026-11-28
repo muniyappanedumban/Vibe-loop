@@ -1,9 +1,9 @@
 // CAT10K M098.A06 autoplay · M098.A10 preference export · M100.A09 reset notifications (vibeloop4).
 import React, { useEffect, useState } from 'react';
-import { Text, Share } from 'react-native';
+import { Text, Share, View } from 'react-native';
 import { T } from '../theme/tokens';
-import { Screen, Header, Card, Segmented, Btn, useToast } from '../components/UI';
-import { call } from '../lib/api';
+import { Screen, Header, Card, Segmented, Btn, Chip, useToast } from '../components/UI';
+import { call, useSession } from '../lib/api';
 import { useMediaPrefs, loadMediaPrefs, setAutoplay } from '../lib/mediaPrefs';
 import { useCatalogOn, itemId } from '../lib/catalog10k';
 import { formatPrefs, saveFormatPrefs, loadFormatPrefs } from '../lib/formatPrefs';
@@ -17,6 +17,10 @@ export function MediaPrefs() {
   const vrOn = useCatalogOn(itemId(93, 7, 2), 'hush'); const cbgOn = useCatalogOn(itemId(93, 6, 2), 'glow');
   const setA = (b: any) => saveA11yPrefs(b).then(() => show('Saved')).catch((e: any) => show(e.message, 'err'));
   const [dg, setDg] = useState<any>(null); const dgOn = useCatalogOn(itemId(100, 1, 2), 'glow'); useEffect(() => { if (dgOn) call<any>('GET', '/me/digest/preview').then(setDg).catch(() => {}); }, [dgOn]);
+  const meOn = useCatalogOn(itemId(95, 4, 1), 'glow'); const [kinds, setKinds] = useState<string[]>(['image', 'video']); const [mx, setMx] = useState<any>(null);
+  const loadMx = (k = kinds) => { if (!k.length) { setMx(null); return; } call<any>('GET', `/me/export/media?kinds=${k.join(',')}`).then(setMx).catch((e: any) => show(e.message, 'err')); };
+  useEffect(() => { if (meOn) loadMx(); }, [meOn]);
+  const flipKind = (k: string) => { const n = kinds.includes(k) ? kinds.filter(x => x !== k) : [...kinds, k]; setKinds(n); loadMx(n); };
   const tfOn = useCatalogOn(itemId(97, 5, 2), 'glow'); const cbOn = useCatalogOn(itemId(97, 9, 2), 'glow');
   const setF = (b: any) => { setFp({ ...fp, ...b }); saveFormatPrefs(b).then(() => show('Saved')).catch((e: any) => show(e.message, 'err')); };
   const apOn = useCatalogOn(itemId(98, 6, 2), 'glow'); const exOn = useCatalogOn(itemId(98, 10, 1), 'glow'); const rsOn = useCatalogOn(itemId(100, 9, 1), 'glow');
@@ -34,6 +38,11 @@ export function MediaPrefs() {
       <Segmented options={[{ key: 'style', label: 'As posted' }, { key: 'solid', label: 'Solid' }, { key: 'translucent', label: 'See-through' }, { key: 'none', label: 'None' }]} value={a11y.captionBg} onChange={(v: any) => setA({ captionBg: v })} /></Card> : null}
     {dg ? <Card style={{ marginBottom: 10 }}><Text style={T.h3}>Daily digest</Text>
       <Text style={T.small}>{dg.on ? `One summary at ${dg.hourLocal}:00 of what you haven't seen. Tonight: ${dg.text}` : 'Turn on "Daily digest" in Wellbeing to get one evening summary instead of many pings.'}</Text></Card> : null}
+    {meOn ? <Card style={{ marginBottom: 10 }}><Text style={T.h3}>Download my media</Text><Text style={T.small}>Choose what to include. Snaps are never included.</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{[['image', 'Photos'], ['video', 'Videos'], ['audio', 'Voice & audio'], ['file', 'Files']].map(([k, l]) =>
+        <Chip key={k} label={l} active={kinds.includes(k)} onPress={() => flipKind(k)} />)}</View>
+      {mx ? <Text style={T.small}>{mx.count} files · {(mx.totalBytes / 1048576).toFixed(1)} MB</Text> : null}
+      <Btn small title="Share download list" disabled={!mx?.count} onPress={() => Share.share({ message: mx.items.map((i: any) => useSession.getState().apiUrl + i.url).join('\n') })} style={{ marginTop: 6 }} /></Card> : null}
     {exOn ? <Card style={{ marginBottom: 10 }}><Text style={T.h3}>Export my preferences</Text><Text style={T.small}>Notifications, privacy, wellbeing, content preferences and consents in one file.</Text>
       <Btn small title="Export" disabled={busy} onPress={() => { setBusy(true); call<any>('GET', '/me/preferences/export').then(r => Share.share({ message: JSON.stringify(r, null, 2) })).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); }} /></Card> : null}
     {rsOn ? <Card><Text style={T.h3}>Reset notifications</Text><Text style={T.small}>Turns every notification type back on and clears quiet hours.</Text>

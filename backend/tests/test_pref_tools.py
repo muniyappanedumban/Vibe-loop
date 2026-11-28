@@ -30,3 +30,12 @@ def test_a11y_prefs(client, riya):
     assert r["voiceRate"] == 1.25 and r["captionBg"] == "solid"
     assert client.put("/me/a11y-prefs", headers=riya, json={"voiceRate": 3}).status_code == 422
     assert client.get("/me/preferences/export", headers=riya).json()["accessibility"]["captionBg"] == "solid"
+
+def test_media_export_selection(client, riya):
+    from tests.test_v4 import upload, PNG
+    a = upload(client, riya, "a.png", PNG)["url"]
+    r = client.get("/me/export/media?kinds=image", headers=riya).json()
+    assert r["count"] >= 1 and a.split("/")[-1].split(".")[0] in str(r["items"]) and r["totalBytes"] > 0
+    assert client.get("/me/export/media?kinds=video", headers=riya).json()["items"] == [] or all(i["kind"] == "video" for i in client.get("/me/export/media?kinds=video", headers=riya).json()["items"])
+    assert client.get("/me/export/media?kinds=nope", headers=riya).status_code == 400
+    assert client.get(r["items"][0]["url"], headers=riya).status_code == 200

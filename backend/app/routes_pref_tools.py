@@ -17,7 +17,7 @@ from .security import current_user, audit
 from . import catalog10k as K
 
 router = APIRouter()
-ITEM = {"voice": K.item_id(93, 7, 2), "caption": K.item_id(93, 6, 2), "time": K.item_id(97, 5, 2), "clipboard": K.item_id(97, 9, 2), "autoplay": K.item_id(98, 6, 2), "export": K.item_id(98, 10, 1), "reset": K.item_id(100, 9, 1)}
+ITEM = {"mediaExport": K.item_id(95, 4, 1), "voice": K.item_id(93, 7, 2), "caption": K.item_id(93, 6, 2), "time": K.item_id(97, 5, 2), "clipboard": K.item_id(97, 9, 2), "autoplay": K.item_id(98, 6, 2), "export": K.item_id(98, 10, 1), "reset": K.item_id(100, 9, 1)}
 MEDIA_DEFAULT = {"autoplay": "wifi"}
 
 
@@ -105,3 +105,24 @@ def put_a11y(b: A11yIn, u: M.User = Depends(current_user), db: Session = Depends
     if b.captionBg is not None: K.require_on(db, ITEM["caption"], "glow")
     u.settings = {**(u.settings or {}), "a11y": {**a11y(u), **b.model_dump(exclude_none=True)}}
     db.commit(); return get_a11y(u, db)
+
+
+# ---------- M095.A04 media export selection ----------
+@router.get("/me/export/media")
+def export_media(kinds: str = "image,video,audio,file", fromMs: int | None = None, toMs: int | None = None,
+                 u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Pick which of your own uploads to download: by kind and date range. Snap (view-once) media is never listed.
+    Returns links you can open while signed in, with the total size, so you can export in parts."""
+    K.require_on(db, ITEM["mediaExport"], "glow")
+    from .routes_uploads import ALLOWED
+    want = {k.strip() for k in kinds.split(",") if k.strip() in ("image", "video", "audio", "file")}
+    if not want: from fastapi import HTTPException; raise HTTPException(400, "Choose image, video, audio or file")
+    ext_of = {}
+    for ext, (_, mime, _sig) in ALLOWED.items(): ext_of.setdefault(mime, ext)
+    q = select(M.MediaFile).where(M.MediaFile.owner_id == u.id, M.MediaFile.kind.in_(want), M.MediaFile.view_once == False)  # noqa: E712
+    if fromMs: q = q.where(M.MediaFile.at >= fromMs)
+    if toMs: q = q.where(M.MediaFile.at <= toMs)
+    rows = db.scalars(q.order_by(M.MediaFile.at.desc()).limit(5000)).all()
+    items = [{"url": f"/media/{m.id}.{ext_of.get(m.mime, 'bin')}", "kind": m.kind, "size": m.size, "at": m.at, "name": m.name} for m in rows]
+    audit(db, u.handle, "export.media_list", f"{','.join(sorted(want))} {len(items)}"); db.commit()
+    return {"count": len(items), "totalBytes": sum(i["size"] for i in items), "items": items, "truncated": len(rows) == 5000}
