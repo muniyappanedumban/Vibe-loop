@@ -10,7 +10,7 @@ import { NAV } from '../theme/applyTheme';
 import { FloatDock } from '../components/FloatDock';
 
 const ICONS: Record<string, { icon: IconName; label: string }> = {
-  Home: { icon: 'home', label: 'Hub' }, Explore: { icon: 'compass', label: 'Drift' }, Create: { icon: 'plus', label: 'Make' },
+  Home: { icon: 'home', label: 'Hub' }, Explore: { icon: 'compass', label: 'Roam' }, Create: { icon: 'plus', label: 'Make' },
   Motion: { icon: 'motion', label: 'Flicks' }, Profile: { icon: 'user', label: 'Me' },
 };
 
