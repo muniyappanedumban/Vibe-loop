@@ -15,6 +15,8 @@ def fake_provider(monkeypatch):
 def setup(c, admin):
     c.put("/admin/money/settings", json={"money": True, "subscriptions": True}, headers=admin)
     c.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "w"}}, headers=admin)
+    from tests.conftest import plans_on
+    plans_on(c, admin)
 
 def buy(plan="plan_backstage", user="usr_riya"):
     db = SessionLocal(); o = M.Order(id=M.nid("ord"), user_id=user, kind="subscription", ref_id=plan, amount=9900, provider="razorpay", test_mode=True)
