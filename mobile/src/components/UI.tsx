@@ -184,7 +184,7 @@ export function Field(p: TextInputProps & { label?: string }) {
   return (
     <View style={{ marginBottom: S.md }}>
       {p.label ? <Text style={[T.tiny, { marginBottom: 6 }]}>{p.label.toUpperCase()}</Text> : null}
-      <TextInput placeholderTextColor="#A6A2BC" {...p} style={[st.input, p.multiline && { height: 96, textAlignVertical: 'top', paddingTop: 14 }, p.style as any]} />
+      <TextInput placeholderTextColor="#A6A2BC" accessibilityLabel={p.label ?? p.placeholder} {...p} style={[st.input, p.multiline && { height: 96, textAlignVertical: 'top', paddingTop: 14 }, p.style as any]} />
     </View>
   );
 }

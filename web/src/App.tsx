@@ -1,0 +1,81 @@
+import { useEffect, useState } from 'react';
+import { api, getToken, setToken, type Advertiser } from './api';
+import { useRoute } from './router';
+import { Audiences, CreateHub, LeadForms } from './reach';
+import { ErrorBox, Loading, useLoad } from './ui';
+import { AccountSwitcher, Analytics, Compose, HushLanding, Installs, OrgPage, Preview, forgetCurrent, rememberCurrent } from './extra';
+import {
+  BillingPage, CampaignDetail, CampaignDuplicate, CampaignEdit, CampaignWizard, Campaigns, Dashboard, InvoiceDetail, Invoices, Leads, Library, Onboard, PaymentResult, Profile, Settings, SignIn, Support, isNoAccount,
+} from './pages';
+
+// Vibe Reach spec §05 navigation (owner 28 Nov); secondary pages are linked under 'More'.
+const NAV = [['/', 'Overview'], ['/campaigns', 'Campaigns'], ['/create', 'Create'], ['/library', 'Creatives'], ['/audiences', 'Audiences'], ['/leads', 'Leads'], ['/analytics', 'Reports'], ['/billing', 'Billing'], ['/team', 'Team'], ['/settings', 'Settings'], ['/support', 'Support']] as const;
+const MORE = [['/forms', 'Lead forms'], ['/installs', 'App installs'], ['/compose', 'Post to Glow'], ['/invoices', 'Invoices'], ['/profile', 'Business profile']] as const;
+
+export default function App() {
+  const [tok, setTok] = useState(getToken);
+  useEffect(() => { const f = () => setTok(getToken()); addEventListener('vl-auth', f); return () => removeEventListener('vl-auth', f); }, []);
+  const route = useRoute();
+  if (route.startsWith('/hush')) return <HushLanding />;   // separate Hush business landing (no ads)
+  return tok ? <Workspace key={tok} /> : <SignIn />;
+}
+
+function Workspace() {
+  const route = useRoute();
+  const acc = useLoad(() => api<Advertiser>('/business/account'), []);
+  const [menu, setMenu] = useState(false);
+  const signOut = () => { forgetCurrent(); api('/auth/logout', { method: 'POST' }).catch(() => undefined).finally(() => setToken(null)); };
+  const me = useLoad(() => api<{ handle: string; name: string }>('/me').then(u => { rememberCurrent(u.handle, u.name); return u; }), []);
+  const seg = route.split('/').filter(Boolean);
+
+  let body;
+  if (acc.error && isNoAccount(acc.error)) body = <Onboard done={acc.reload} />;
+  else if (acc.error) body = <ErrorBox error={acc.error} retry={acc.reload} />;
+  else if (!acc.data) body = <Loading />;
+  else {
+    const adv = acc.data;
+    if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'preview') body = <Preview id={seg[1]} />;
+    else if (seg[0] === 'compose') body = <Compose />;
+    else if (seg[0] === 'create') body = <CreateHub adv={adv} />;
+    else if (seg[0] === 'audiences') body = <Audiences />;
+    else if (seg[0] === 'forms') body = <LeadForms />;
+    else if (seg[0] === 'analytics') body = <Analytics />;
+    else if (seg[0] === 'installs') body = <Installs />;
+    else if (seg[0] === 'team') body = <OrgPage />;
+    else if (seg[0] === 'campaigns' && seg[1] === 'new') body = <CampaignWizard adv={adv} />;
+    else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'edit') body = <CampaignEdit id={seg[1]} adv={adv} />;
+    else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'duplicate') body = <CampaignDuplicate id={seg[1]} adv={adv} />;
+    else if (seg[0] === 'campaigns' && seg[1]) body = <CampaignDetail id={seg[1]} />;
+    else if (seg[0] === 'campaigns') body = <Campaigns />;
+    else if (seg[0] === 'leads') body = <Leads />;
+    else if (seg[0] === 'library') body = <Library />;
+    else if (seg[0] === 'billing' && seg[1] === 'result') body = <PaymentResult adv={adv} refresh={acc.reload} />;
+    else if (seg[0] === 'billing') body = <BillingPage adv={adv} refresh={acc.reload} />;
+    else if (seg[0] === 'invoices' && seg[1]) body = <InvoiceDetail id={seg[1]} />;
+    else if (seg[0] === 'invoices') body = <Invoices />;
+    else if (seg[0] === 'profile') body = <Profile adv={adv} />;
+    else if (seg[0] === 'settings') body = <Settings signOut={signOut} />;
+    else if (seg[0] === 'support') body = <Support />;
+    else body = <Dashboard adv={adv} />;
+  }
+  const active = '/' + (seg[0] ?? '');
+  return (
+    <div className="shell">
+      <a className="skip" href="#main">Skip to content</a>
+      <header className="top">
+        <button className="btn btn--icon menu-btn" aria-expanded={menu} aria-controls="nav" onClick={() => setMenu(!menu)} aria-label="Menu">☰</button>
+        <span className="brand">Glow <b>Adworks</b></span>
+        <span className="grow" />
+        {acc.data && <span className="muted small biz">{acc.data.businessName}</span>}
+        {me.data && <AccountSwitcher current={me.data.handle} />}
+        <button className="btn btn--link" onClick={signOut}>Sign out</button>
+      </header>
+      <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Adworks">
+        {NAV.map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
+        <span className="muted small" style={{ padding: '12px 12px 2px' }}>More</span>
+        {MORE.map(([p, l]) => <a key={p} href={`#${p}`} className="small" aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
+      </nav>
+      <main id="main" tabIndex={-1}>{body}</main>
+    </div>
+  );
+}

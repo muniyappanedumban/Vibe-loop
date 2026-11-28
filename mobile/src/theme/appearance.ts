@@ -43,3 +43,38 @@ export async function setAppearance(m: AppearanceMode) {
   if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; }
   try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} }
 }
+
+// ---- Accessibility: text size + high contrast (EM-18-022 / EM-18-024). Same pattern as Dark: applied before the app
+// modules load (index.ts), saved on the device, changing one reloads the app once. System font scaling still applies
+// on top (React Native Text honours the OS setting); this is an extra in-app step for people who want bigger text.
+export type TextSize = 's' | 'm' | 'l' | 'xl';
+export type A11y = { text: TextSize; contrast: boolean };
+const A11Y_KEY = 'vl.a11y';
+let a11y: A11y = { text: 'm', contrast: false };
+const SCALE: Record<TextSize, number> = { s: 0.9, m: 1, l: 1.15, xl: 1.3 };
+
+export async function loadA11y(): Promise<A11y> {
+  try { const v = JSON.parse((await AsyncStorage.getItem(A11Y_KEY)) || 'null'); if (v && SCALE[v.text as TextSize]) a11y = { text: v.text, contrast: !!v.contrast }; } catch {}
+  return a11y;
+}
+export const a11yPrefs = () => a11y;
+
+export function applyA11y(a: A11y = a11y) {
+  const f = SCALE[a.text] ?? 1;
+  if (f !== 1) for (const k of Object.keys(T) as (keyof typeof T)[]) { const t = T[k] as any; t.fontSize = Math.round(t.fontSize * f); if (t.lineHeight) t.lineHeight = Math.round(t.lineHeight * f); }
+  if (a.contrast) {
+    const dark = isDark();
+    // Stronger text and borders: secondary text becomes near-primary, lines become visible, brand text darkens/lightens.
+    Object.assign(C, dark ? { ink: '#FFFFFF', ink2: '#F2F4FA', inkSoft: '#D8DDEB', line: '#7A86A8' } : { ink: '#000000', ink2: '#111111', inkSoft: '#2B2B33', line: '#5B5B66', violet: '#3B2BB5' });
+    Object.assign(CC, dark ? { ink: '#FFFFFF', inkSoft: '#D6E2E6', line: '#7C9097' } : { ink: '#000000', inkSoft: '#25333A', line: '#55666D', teal: '#0D2747' });
+    for (const k of ['h1', 'h2', 'h3', 'body'] as const) (T[k] as any).color = C.ink;
+    for (const k of ['small', 'tiny'] as const) (T[k] as any).color = C.inkSoft;
+  }
+}
+
+export async function setA11y(next: A11y) {
+  if (next.text === a11y.text && next.contrast === a11y.contrast) return; a11y = next;
+  await AsyncStorage.setItem(A11Y_KEY, JSON.stringify(next));
+  if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; }
+  try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} }
+}
