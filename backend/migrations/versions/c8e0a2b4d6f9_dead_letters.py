@@ -1,14 +1,14 @@
 """EM-21-031 dead_letters (failed work kept for retry with backoff)
 
 Revision ID: c8e0a2b4d6f9
-Revises: d2a4b6c8e0f1   (re-point onto the head when this PR gets the migration token)   (re-point onto the head when this PR gets the migration token)
+Revises: bbce524573b6   (re-point onto the head when this PR gets the migration token)   (re-point onto the head when this PR gets the migration token)
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
 revision: str = 'c8e0a2b4d6f9'
-down_revision: Union[str, Sequence[str], None] = 'd2a4b6c8e0f1'
+down_revision: Union[str, Sequence[str], None] = 'bbce524573b6'
 branch_labels = None
 depends_on = None
 

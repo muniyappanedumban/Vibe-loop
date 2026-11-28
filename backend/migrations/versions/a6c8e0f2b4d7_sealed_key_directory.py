@@ -1,14 +1,14 @@
 """#54 Sealed key directory: sealed_devices, sealed_otks, sealed_to_device, sealed_device_changes
 
 Revision ID: a6c8e0f2b4d7
-Revises: d2a4b6c8e0f1   (re-point onto the head when this PR gets the migration token)
+Revises: f5d7e9a1b3c6   (re-point onto the head when this PR gets the migration token)
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
 revision: str = 'a6c8e0f2b4d7'
-down_revision: Union[str, Sequence[str], None] = 'd2a4b6c8e0f1'
+down_revision: Union[str, Sequence[str], None] = 'f5d7e9a1b3c6'
 branch_labels = None
 depends_on = None
 
