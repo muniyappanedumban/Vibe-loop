@@ -133,6 +133,7 @@ function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void;
 }
 
 export function ChatRoom({ navigation, route }: any) {
+  const infoOn = useFlag('messageInfo'); const [info, setInfo] = useState<any>(null);   // vlq #369: who got / read my message
   const id = route?.params?.id; const st = useChat(); const c = st.convs.find(x => x.id === id); const outbox = useOutbox(s => s.items); const netOn = useOutbox(s => s.online);
   const msgs = [...(st.msgs[id] ?? []), ...chat.pendingFor(id)]; void outbox;
   const [hideSure, setHideSure] = useState(false);
@@ -234,7 +235,8 @@ export function ChatRoom({ navigation, route }: any) {
             <CChip icon="forward" label="Forward" onPress={() => { setFwd(sel); setSel(null); }} />
             {copyOn && !sel.deleted ? <CChip icon="share" label="Copy" onPress={() => { Clipboard.setStringAsync(sel.text).then(() => show('Copied')); setSel(null); }} /> : null}
             {phraseOn && sel.kind === 'text' ? <CChip icon="globe" label="Phrasebook" onPress={() => { const hi = phrasebook(sel.text, 'hi'), ta = phrasebook(sel.text, 'ta'), en = phrasebook(sel.text, 'en'); setTr({ text: sel.text, out: [hi && `हिन्दी: ${hi}`, ta && `தமிழ்: ${ta}`, en && `English: ${en}`].filter(Boolean).join('\n') || null }); setSel(null); }} /> : null}
-            <CChip icon="clock" label="Info" onPress={() => { show(`${sel.from === 'me' ? 'Sent' : 'Received'} ${new Date(sel.at).toLocaleString('en-IN')}${sel.edited ? ' · edited' : ''}${sel.expiresAt ? ' · fades' : ''}`); setSel(null); }} />
+            <CChip icon="clock" label="Info" onPress={() => { const base = `${sel.from === 'me' ? 'Sent' : 'Received'} ${new Date(sel.at).toLocaleString('en-IN')}${sel.edited ? ' · edited' : ''}${sel.expiresAt ? ' · fades' : ''}`;
+              if (sel.from === 'me' && infoOn) { const { call } = require('../../lib/api'); call('GET', `/messages/${sel.id}/info`).then((d: any) => setInfo({ base, ...d })).catch(() => show(base)); } else show(base); setSel(null); }} />
             {sel.from === 'me' && sel.kind === 'text' && !sel.deleted ? <CChip icon="edit" label={`Edit (${editMin} min)`} onPress={() => { setEditing(sel); setTxt(sel.text); setSel(null); }} /> : null}
             {sel.from === 'me' && !sel.deleted ? <CChip icon="undo" label={`Delete for everyone (${undoMin} min)`} onPress={() => { run(() => chat.undo(id, sel.id), 'Message unsent'); setSel(null); }} /> : null}
             <CChip icon="close" label={hideSure ? 'Tap again: delete for me' : 'Delete for me'} onPress={() => { if (!hideSure) return setHideSure(true); run(() => chat.hideForMe(id, sel.id), 'Deleted for you'); setHideSure(false); setSel(null); }} />
@@ -284,7 +286,11 @@ export function ChatRoom({ navigation, route }: any) {
           <Pressable onPress={txt.trim() || mode === 'poll' || !voiceOn ? send : () => show('Hold to record a voice note')} onLongPress={!txt.trim() && mode !== 'poll' && voiceOn && Platform.OS !== 'web' ? voice.start : undefined} onPressOut={() => voice.on && voice.stop(true)} delayLongPress={250} accessibilityLabel={txt.trim() ? 'Send' : 'Send or hold for voice note'} accessibilityRole="button"><LinearGradient colors={voice.on ? ['#E5484D', '#E5484D'] as any : theme} style={s.send}><ChatIcon name={txt.trim() || mode === 'poll' ? 'send' : 'mic'} size={20} color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient></Pressable>
         </View>
       </View>
-      {toast}{viewer.viewer}
+      {info ? <View style={{ position: 'absolute', left: 16, right: 16, bottom: 110 }}><CCard>
+        <Text style={ct.h3}>Message info</Text><Text style={ct.small}>{info.base}</Text>
+        <Text style={[ct.small, { marginTop: 6 }]}>{info.youSeeRead ? `Read by ${info.readCount} of ${info.members}` : 'Read receipts are off for you'} · delivered to {info.deliveredCount}</Text>
+        {(info.items ?? []).slice(0, 30).map((x: any) => <Text key={x.userId} style={[ct.small, { marginTop: 4 }]}>{x.name} · {x.readAt ? `read ${new Date(x.readAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : x.deliveredAt ? 'delivered' : 'sent'}</Text>)}
+        <CBtn small title="Close" onPress={() => setInfo(null)} style={{ marginTop: 8 }} /></CCard></View> : null}{toast}{viewer.viewer}
     </KeyboardAvoidingView>
   );
 }
