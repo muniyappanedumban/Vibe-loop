@@ -21,3 +21,15 @@ def test_services_and_booking(client, riya):
     m = client.post(f"/meetings/{b['meetingId']}/respond", headers=riya, json={"response": "accept"}).json()
     assert m["status"] == "confirmed" and m["durationMin"] == 30
     assert client.post(f"/users/{h}/services/{free['id']}/book", headers=riya, json={"startsAt": when}).status_code == 404   # can't book yourself
+
+def test_price_inside_admin_range(client, riya, monkeypatch):
+    """Owner decision P-07: the admin sets a range per category; prices outside it are refused, free is always fine."""
+    from app import routes_services as RS
+    monkeypatch.setattr(RS, "price_range", lambda db, c: {"min": 50_000, "max": 100_000} if c == "coaching" else None)
+    with SessionLocal() as db: db.add(M.KV(ns="pro_verify", key=me(client, riya)["id"], value={"status": "verified"})); db.commit()
+    ok = {"title": "Career coaching", "durationMin": 30, "category": "coaching"}
+    assert client.put("/me/services", headers=riya, json=[{**ok, "pricePaise": 40_000}]).status_code == 400   # below ₹500
+    assert client.put("/me/services", headers=riya, json=[{**ok, "pricePaise": 120_000}]).status_code == 400  # above ₹1,000
+    r = client.put("/me/services", headers=riya, json=[{**ok, "pricePaise": 75_000}]).json()
+    assert r["items"][0]["pricePaise"] == 75_000 and r["ranges"]["coaching"] == {"min": 50_000, "max": 100_000}
+    assert client.put("/me/services", headers=riya, json=[{**ok, "pricePaise": 0}]).status_code == 200      # free always allowed

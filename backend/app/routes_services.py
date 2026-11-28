@@ -24,6 +24,14 @@ class ServiceIn(BaseModel):
     id: str | None = Field(default=None, max_length=20); title: str = Field(min_length=3, max_length=100); description: str = Field(default="", max_length=2000)
     durationMin: int = Field(default=30, ge=10, le=480); pricePaise: int = Field(default=0, ge=0, le=10_000_000)
     mode: str = Field(default="video", pattern="^(video|in_person|phone)$"); active: bool = True
+    category: str = Field(default="general", pattern=r"^[a-z][a-z0-9_]{1,30}$")   # owner decision P-07: admin price range per category
+
+def price_range(db: Session, category: str) -> dict | None:
+    """Admin-set allowed range for this category from the ONE price book (#318 range slabs). None = no range set (yet)."""
+    try:
+        from .price_book import range_of
+        return range_of(db, f"service_range.{category}")
+    except ImportError: return None
 
 def _verified_provider(db: Session, u: M.User) -> bool:
     from .routes_hiring import poster_org
@@ -35,12 +43,18 @@ def _list(db: Session, uid: str) -> list[dict]:
 
 @router.get("/me/services")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return {"eligible": _verified_provider(db, u), "items": _list(db, u.id)}
+    items = _list(db, u.id)
+    cats = sorted({i.get("category", "general") for i in items} | {"general"})
+    return {"eligible": _verified_provider(db, u), "items": items, "ranges": {c: price_range(db, c) for c in cats}}
 
 @router.put("/me/services")
 def put_mine(items: list[ServiceIn], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not _verified_provider(db, u): raise HTTPException(403, "Offering services needs a verified professional profile or organisation")
     if len(items) > 20: raise HTTPException(400, "Up to 20 services")
+    for i in items:                     # P-07: free services are always allowed; paid prices must sit inside the admin range
+        r = price_range(db, i.category) if i.pricePaise else None
+        if r and not (r["min"] <= i.pricePaise <= r["max"]):
+            raise HTTPException(400, f"'{i.title}': price must be between ₹{r['min'] // 100:,} and ₹{r['max'] // 100:,} for this category")
     out = [{**i.model_dump(), "id": i.id or "svc_" + secrets.token_hex(4)} for i in items]
     from .kvutil import kv_put
     kv_put(db, NS, u.id, {"items": out})   # race-safe
