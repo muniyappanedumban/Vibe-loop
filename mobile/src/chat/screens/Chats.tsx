@@ -498,11 +498,26 @@ export function ChatSearch({ navigation, route }: any) {
   );
 }
 export function Starred({ navigation }: any) {
-  const st = useChat(); const [all, setAll] = useState<Msg[]>([]);
-  useEffect(() => { chat.ensure().then(() => Promise.all(useChat.getState().convs.map(c => chat.openConv(c.id).catch(() => {}))).then(() => setAll(Object.values(useChat.getState().msgs).flat().filter(m => m.starred)))); }, []);
+  const st = useChat(); const [all, setAll] = useState<Msg[]>([]); const [label, setLabel] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null); const [draft, setDraft] = useState(''); const { toast, show } = useCToast();
+  const reload = () => setAll(Object.values(useChat.getState().msgs).flat().filter(m => m.starred));
+  useEffect(() => { chat.ensure().then(() => Promise.all(useChat.getState().convs.map(c => chat.openConv(c.id).catch(() => {}))).then(reload)); }, []);
+  const labels = [...new Set(all.map(m => m.starLabel).filter(Boolean) as string[])].sort();
+  const shown = label ? all.filter(m => m.starLabel === label) : all;
+  const save = (m: Msg) => call<Msg>('PUT', `/messages/${m.id}/star-label`, { label: draft.trim() || null })  // curated #025: private label
+    .then(r => { setAll(xs => xs.map(x => (x.id === m.id ? { ...x, starLabel: r.starLabel } : x))); setEditing(null); }).catch(e => show(e.message, true));
   return (
     <CScreen><CHeader title="Star Box" sub={`${all.length} saved messages`} />
-      {all.map(m => <CRow key={m.id} icon="star" tint="#C98A00" title={m.text} sub={`${st.convs.find(c => c.id === m.convId)?.title ?? ''} · ${when(m.at)}`} onPress={() => navigation.navigate('ChatRoom', { id: m.convId })} />)}
+      {toast}
+      {labels.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+        <CChip label="All" active={!label} onPress={() => setLabel(null)} />{labels.map(l => <CChip key={l} label={l} active={label === l} onPress={() => setLabel(l)} />)}</View> : null}
+      {shown.map(m => <View key={m.id}>
+        <CRow icon="star" title={m.plain ?? m.text} sub={`${m.starLabel ? `${m.starLabel} · ` : ''}${st.convs.find(c => c.id === m.convId)?.title ?? ''} · ${when(m.at)}`} onPress={() => navigation.navigate('ChatRoom', { id: m.convId })}
+          right={<Text onPress={() => { setEditing(m.id); setDraft(m.starLabel ?? ''); }} accessibilityRole="button" accessibilityLabel="Label this message" style={{ color: CC.teal, fontWeight: '700', padding: 6 }}>Label</Text>} />
+        {editing === m.id ? <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginBottom: 6 }}>
+          <View style={{ flex: 1 }}><CInput placeholder="e.g. Recipes, Work, Travel" value={draft} onChangeText={setDraft} maxLength={24} autoFocus /></View>
+          <CChip label="Save" onPress={() => save(m)} /><CChip label="Cancel" onPress={() => setEditing(null)} /></View> : null}
+      </View>)}
       {!all.length ? <Text style={ct.small}>Long-press a message and choose Star.</Text> : null}
     </CScreen>
   );

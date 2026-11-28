@@ -81,7 +81,7 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None) -
             from .receipts import statuses
             status = statuses(db, [m], me, c).get(m.id)
     return {"id": m.id, "convId": m.conv_id, "from": me_id(m.sender, me), "kind": m.kind, "text": text, "replyTo": rep,
-            "reactions": [{"moji": r["moji"], "by": me_id(r["by"], me)} for r in (m.reactions or [])], "starred": me.id in (m.starred_by or []),
+            "reactions": [{"moji": r["moji"], "by": me_id(r["by"], me)} for r in (m.reactions or [])], "starred": me.id in (m.starred_by or []), "starLabel": (((me.settings or {}).get("starLabels") or {}).get(m.id)) if me.id in (m.starred_by or []) else None,
             "pinned": m.pinned, "edited": m.edited, "deleted": m.deleted, "at": m.at, "expiresAt": m.expires_at, "sendAt": m.send_at,
             "poll": poll, "ref": None if m.deleted else m.ref, "opened": opened, "attachment": att,
             "enc": None if m.deleted else m.enc, "status": (status or None) if mine else None,
@@ -394,6 +394,19 @@ def react(mid: str, b: ReactIn, u: M.User = Depends(current_user), db: Session =
 def star(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     m, _ = get_msg(db, mid, u); s = list(m.starred_by or [])
     m.starred_by = [x for x in s if x != u.id] if u.id in s else s + [u.id]; db.commit(); return msg_json(db, m, u)
+
+class StarLabelIn(BaseModel): label: str | None = Field(default=None, max_length=24)
+
+@router.put("/messages/{mid}/star-label")
+def star_label(mid: str, b: StarLabelIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Curated #025: your own label on a starred message (e.g. 'Recipes', 'Work'). Private to you; ≤ 1000 labelled."""
+    m, _ = get_msg(db, mid, u)
+    if u.id not in (m.starred_by or []): raise HTTPException(409, "Star the message first")
+    st = dict(u.settings or {}); labels = dict(st.get("starLabels") or {}); lab = " ".join((b.label or "").split())
+    if lab: labels[m.id] = lab
+    else: labels.pop(m.id, None)
+    if len(labels) > 1000: raise HTTPException(400, "Up to 1000 labelled messages")
+    st["starLabels"] = labels; u.settings = st; db.commit(); return msg_json(db, m, u)
 
 @router.post("/messages/{mid}/pin")
 def pin(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
