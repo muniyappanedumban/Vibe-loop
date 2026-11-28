@@ -55,8 +55,9 @@ export function LiveRoom({ navigation, route }: any) {
         const room = new L.Room(); roomRef.current = room;
         room.on(L.RoomEvent.TrackSubscribed, (track: any) => { if (box.current && track.kind !== 'data') box.current.appendChild(track.attach()); });
         await room.connect(j.url, j.token);
-        if (route?.params?.live && j.mode === 'audio') await room.localParticipant.setMicrophoneEnabled(true);
-        else if (route?.params?.live) { await room.localParticipant.enableCameraAndMicrophone(); const t = room.localParticipant.getTrackPublications?.()[0]?.track; if (t && box.current) box.current.appendChild(t.attach()); }
+        const pub = route?.params?.live || (j as any).guest;
+        if (pub && j.mode === 'audio') await room.localParticipant.setMicrophoneEnabled(true);
+        else if (pub) { await room.localParticipant.enableCameraAndMicrophone(); const t = room.localParticipant.getTrackPublications?.()[0]?.track; if (t && box.current) box.current.appendChild(t.attach()); }
         setMedia('on');
       } catch (e: any) { setErr(e?.status === 410 ? 'This live has ended.' : e?.message ?? 'Could not join'); }
     })();
@@ -85,6 +86,8 @@ export function LiveRoom({ navigation, route }: any) {
           {media !== 'on' ? <Text style={{ color: '#fff', textAlign: 'center', padding: 20 }}>{media === 'connecting' ? 'Connecting…' : media === 'unsupported' ? 'Video for lives isn\'t in this app build yet — comments work. (Needs the media client; the live is real on the server.)' : 'Loading…'}</Text> : null}
         </View>}
         <LiveExtras id={id} host={!!mine} show={show} />
+        {mine && !ended ? <LiveShield id={id} show={show} /> : null}
+        {(v as any)?.guest ? <Text style={[T.small, { marginBottom: 8 }]}>You're a guest on this live — your camera and mic are on.</Text> : null}
         <Card style={{ maxHeight: 260, marginBottom: 8 }}><ScrollView>{msgs.length ? msgs.map(m => <Text key={m.id} style={[T.small, { marginBottom: 4 }]}><Text style={{ fontWeight: '700', color: C.ink }}>@{m.by.replace(/^@/, '')}</Text> {m.text}</Text>) : <Text style={T.small}>No comments yet.</Text>}</ScrollView></Card>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={{ flex: 1 }}><Field value={txt} onChangeText={setTxt} placeholder="Say something nice" maxLength={300} /></View><Btn small title="Send" onPress={send} /></View>
         {mine && !ended ? <Btn kind="ghost" title="End live" style={{ marginTop: S.md }} onPress={end} /> : null}
@@ -141,4 +144,34 @@ function LiveExtras({ id, host, show }: { id: string; host: boolean; show: (m: s
       {!host ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 4 }}><View style={{ flex: 1 }}><Field value={q} onChangeText={setQ} placeholder="Ask the host a question" maxLength={200} /></View><Btn small title="Ask" onPress={ask} /></View> : null}
     </Card> : null}
   </>);
+}
+
+/** Host controls (SOC-100 Live Shield + guests, vibeloop1 #284): remove/let back viewers, up to 3 guests, word filter. */
+function LiveShield({ id, show }: { id: string; show: (m: string, k?: any) => void }) {
+  const [sh, setSh] = useState<{ removed: string[]; guests: string[]; words: string[] } | null>(null);
+  const [h, setH] = useState(''); const [w, setW] = useState('');
+  const load = () => call<any>('GET', `/live/${id}/shield`).then(setSh).catch(() => setSh(null));
+  useEffect(() => { load(); }, [id]);
+  const handle = () => h.trim().replace(/^@/, '');
+  const act = (path: string, body: any, ok: string) => call('POST', `/live/${id}/${path}`, body).then(() => { show(ok); setH(''); load(); }).catch(e => show(e.message, 'err'));
+  const saveWords = (words: string[]) => call('PUT', `/live/${id}/filter`, { words }).then(() => { setW(''); load(); }).catch(e => show(e.message, 'err'));
+  if (!sh) return null;
+  return (
+    <Card style={{ marginBottom: 8 }}>
+      <Text style={[T.h3, { marginBottom: 6 }]}>Host controls</Text>
+      <Field value={h} onChangeText={setH} placeholder="@handle" maxLength={40} autoCapitalize="none" />
+      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+        <Btn small kind="danger" title="Remove viewer" disabled={!handle()} onPress={() => act('remove', { handle: handle() }, 'Removed from this live')} />
+        <Btn small kind="ghost" title="Invite as guest" disabled={!handle() || sh.guests.length >= 3} onPress={() => act('guests', { handle: handle(), on: true }, 'Guest invited')} />
+      </View>
+      {sh.guests.length ? <Text style={[T.small, { marginTop: 8 }]}>Guests ({sh.guests.length}/3)</Text> : null}
+      {sh.guests.map(g => <Row key={g} icon="user" title={`@${g.replace(/^@/, '')}`} right={<Chip label="Remove guest" onPress={() => act('guests', { handle: g, on: false }, 'Guest removed')} />} />)}
+      {sh.removed.length ? <Text style={[T.small, { marginTop: 8 }]}>Removed</Text> : null}
+      {sh.removed.map(r => <Row key={r} icon="close" title={`@${r.replace(/^@/, '')}`} right={<Chip label="Let back in" onPress={() => act('unremove', { handle: r }, 'Let back in')} />} />)}
+      <Text style={[T.small, { marginTop: 8 }]}>Blocked words in comments</Text>
+      <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: 4 }}>{sh.words.map(x => <Chip key={x} label={`${x} ✕`} onPress={() => saveWords(sh.words.filter(y => y !== x))} />)}</View>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={{ flex: 1 }}><Field value={w} onChangeText={setW} placeholder="Add a word" maxLength={30} /></View>
+        <Btn small title="Add" disabled={!w.trim()} onPress={() => saveWords([...sh.words, w.trim()])} /></View>
+    </Card>
+  );
 }
