@@ -209,8 +209,19 @@ def test_a01_onboard_and_draft(client, admin, riya):
     c = campaign(client, riya, post(client, riya)); assert c["status"] == "draft"                        # draft, same API for app and web
     web = login(client, "riya@vibeloop.app")                                                             # a second client (web session)
     assert c["id"] in [x["id"] for x in client.get("/business/campaigns", headers=web).json()]
-    print("A01 PARTIAL: onboarding + draft pass on mobile/web API; switching between business ACCOUNTS is #481; several authorized "
-          "brands under ONE advertiser has no endpoint (brands.py is staff-only) — gap, taken by vibeloop1")
+    try: import app.business_brands  # noqa: F401
+    except ImportError:
+        print("A01 PARTIAL: onboarding + draft pass; several brands under ONE advertiser not in this checkout (#490)"); return
+    b1 = client.post("/business/brands", headers=riya, json={"name": "Riya Tailoring"}).json()
+    b2 = client.post("/business/brands", headers=riya, json={"name": "Riya Boutique"}).json()
+    assert {b1["id"], b2["id"]} <= {x["id"] for x in client.get("/business/brands", headers=web).json()}  # same brands on both clients
+    d = campaign(client, riya, post(client, riya), creative={"brandId": b2["id"]}); assert d["status"] == "draft"   # switch brand per campaign
+    other = login(client, "u4@demo.vibeloop.app")
+    client.post("/business/account", json={"businessName": "Other shop", "email": "o@x.example", "category": "food"}, headers=other)
+    now = M.now_ms()
+    r = client.post("/business/campaigns", headers=other, json={"name": "Borrow", "postId": post(client, other), "budget": 100000, "startAt": now, "endAt": now + 86_400_000, "creative": {"brandId": b1["id"]}})
+    assert r.status_code in (400, 403, 404)                                                              # can't use someone else's brand
+    print("A01 evidence: onboarding, 2 brands under one advertiser visible on both clients, draft per brand, other advertisers can't borrow a brand")
 
 
 # ---------- A13 admin switch enforced + audited ----------
@@ -296,7 +307,7 @@ def test_a05b_hush_switch_on_only_allowed_surfaces_adults_labelled(client, admin
     other Hush placements and every forbidden surface still serve nothing; per-placement report has no chat data."""
     pol = client.get("/admin/ads/policy", headers=admin).json()
     if "hushAds" not in pol: pytest.skip("NOT RUN: Hush placement switches (#487) not in this checkout")
-    on(client, admin, cpmRate=20000, maxPerUserDay=10, hushAds=True, hushPlacements={"hush_inbox": True})
+    on(client, admin, cpmRate=20000, maxPerUserDay=10, hushAds=True, hushPlacements={"hush_inbox": True}, reason="A05b acceptance test (throwaway DB)")
     business(client, admin, riya); fund(client, riya, 200000)
     c = campaign(client, riya, post(client, riya), placements=["hush_inbox"])
     assert client.post("/business/campaigns", headers=riya, json={"name": "Moods off", "postId": post(client, riya), "budget": 100000, "startAt": M.now_ms(),
@@ -316,7 +327,7 @@ def test_a05b_hush_switch_on_only_allowed_surfaces_adults_labelled(client, admin
     rep = client.get(f"/business/campaigns/{c['id']}/placements", headers=riya).json()["placements"]
     assert rep[0]["placement"] == "hush_inbox" and rep[0]["impressions"] == 1
     assert not any(k in json.dumps(rep) for k in ("conv", "message", "cv_"))                            # no chat data in ad analytics
-    client.put("/admin/ads/policy", json={"hushAds": False}, headers=admin)                              # master off wins
+    client.put("/admin/ads/policy", json={"hushAds": False, "reason": "A05b: master off check"}, headers=admin)                              # master off wins
     assert (client.get("/ads/slot?place=hush_inbox", headers=v).json()["ad"] or {}).get("campaignId") is None
 
 
