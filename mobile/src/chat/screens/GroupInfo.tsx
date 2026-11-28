@@ -2,6 +2,7 @@
 // GET/PATCH /conv/{cid}/group, POST/DELETE /conv/{cid}/members, POST /conv/{cid}/leave, PUT /conv/{cid}/admins/{uid},
 // POST /conv/{cid}/owner, PUT /conv/{cid}/community. The server enforces every rule; buttons only show what your role allows.
 import React, { useEffect, useState } from 'react';
+import { GroupExtrasCard } from '../cat10kCards';  // CAT10K M029/M030 extras
 import { View, Text } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CRow, CInput, CToggle, CAvatar, useCToast, ct } from '../ui';
 import { call, online } from '../../lib/api';
@@ -46,6 +47,7 @@ export function GroupInfo({ navigation, route }: any) {
             </View>} />); })}
       </CCard>
       {admin ? <GroupQrPanel cid={id} /> : null}
+      <GroupExtrasCard cid={id} members={g.members.filter(m => g.roles[m.id] === 'member')} admin={admin} show={show} />
       {admin ? <CCard style={{ marginBottom: 10 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>Linked community</Text>
         <Text style={[ct.small, { marginBottom: 6 }]}>Linking shows the community from this group. Joining the community never adds anyone to this chat.</Text>

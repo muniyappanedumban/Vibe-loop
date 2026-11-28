@@ -4,7 +4,7 @@
 import React, { useCallback, useState } from 'react';
 import { Text } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { CCard, CRow, CToggle, CChip, ct } from './ui';
+import { CCard, CRow, CToggle, CChip, CInput, ct } from './ui';
 import { call, online } from '../lib/api';
 import { itemId, useCatalogOn } from '../lib/catalog10k';
 
@@ -85,4 +85,29 @@ export function ChatExceptions({ convId, group, peerId, show }: { convId: string
     {row(typingOn, p, '/me/privacy/exceptions', 'typingOffChats', convId, "Don't show when I'm typing here", reloadP)}
     {row(rrOn, p, '/me/privacy/exceptions', 'receiptsOffChats', convId, 'No read receipts in this chat', reloadP)}
   </>;
+}
+
+/** Group extras inside GroupInfo (admins): blocked words, plus per-member label / mute / restriction. Invites stay in GroupQrPanel. */
+export function GroupExtrasCard({ cid, members, admin, show }: { cid: string; members: { id: string; name: string }[]; admin: boolean; show: (m: string, e?: boolean) => void }) {
+  const kwOn = useCatalogOn(itemId(30, 2, 1), 'hush'), muteOn = useCatalogOn(itemId(30, 4, 1), 'hush'), labelOn = useCatalogOn(itemId(29, 4, 1), 'hush');
+  const [x, reload] = useGet<any>(`/conv/${cid}/group/extras`, admin && (kwOn || muteOn || labelOn)); const [kw, setKw] = useState<string | null>(null);
+  if (!admin || !x) return null;
+  const run = (p: Promise<any>, ok: string) => p.then(() => { reload(); show(ok); }).catch(e => show(e.message, true));
+  const now = Date.now();
+  return (
+    <CCard style={{ marginBottom: 10 }}>
+      <Text style={[ct.h3, { marginBottom: 6 }]}>Moderation</Text>
+      {kwOn ? <>
+        <Text style={ct.small}>Blocked words (comma separated) — messages with them are refused. Doesn't apply to encrypted chats.</Text>
+        <CInput label="Blocked words" value={kw ?? (x.keywords || []).join(', ')} onChangeText={setKw} />
+        <CChip label="Save words" onPress={() => run(call('PUT', `/conv/${cid}/group/keywords`, { keywords: (kw ?? '').split(',').map(s => s.trim()).filter(Boolean) }), 'Saved')} />
+      </> : null}
+      {members.map(m => {
+        const muted = (x.muted?.[m.id] ?? 0) > now;
+        return <CRow key={m.id} title={m.name} sub={[x.labels?.[m.id], muted ? 'muted' : null].filter(Boolean).join(' · ') || undefined} right={<>
+          {muteOn ? <CChip label={muted ? 'Unmute' : 'Mute 1h'} onPress={() => run(call('PUT', `/conv/${cid}/group/members/${m.id}`, { muteMin: muted ? 0 : 60 }), muted ? 'Unmuted' : 'Muted for 1 hour')} /> : null}
+        </>} />;
+      })}
+    </CCard>
+  );
 }

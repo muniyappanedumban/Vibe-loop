@@ -114,3 +114,86 @@ export function Notes() {
     </View>
   );
 }
+
+type Ev = { id: string; owner?: string; kind: string; title: string; at: number; location: string | null; countdownMs: number | null; myRsvp?: string };
+export function Calendar() {
+  const [d, err, reload] = useLoad<{ items: Ev[] }>('/me/planner/events'); const { toast, show } = useToast();
+  const [title, setTitle] = useState(''); const [date, setDate] = useState(''); const [time, setTime] = useState('10:00'); const [kind, setKind] = useState<'event' | 'birthday' | 'anniversary'>('event');
+  const bdayOn = useCatalogOn(itemId(35, 3, 1), 'hush'), annOn = useCatalogOn(itemId(35, 4, 1), 'hush'), alertOn = useCatalogOn(itemId(35, 9, 1), 'hush');
+  const add = async () => {
+    const at = new Date(`${date}T${time || '00:00'}:00`).getTime();
+    if (!isFinite(at)) { show('Date must look like 2026-12-25', 'err'); return; }
+    try { await call('POST', '/me/planner/events', { title, at, kind, ...(alertOn && kind === 'event' ? { alertMin: 30 } : {}) }); setTitle(''); setDate(''); reload(); show('Added'); } catch (e: any) { show(e.message, 'err'); }
+  };
+  const rsvp = async (e: Ev, answer: string) => { try { await call('POST', `/me/planner/events/${e.owner}/${e.id}/rsvp`, { answer }); reload(); } catch (x: any) { show(x.message, 'err'); } };
+  const del = async (e: Ev) => { try { await call('DELETE', `/me/planner/events/${e.id}`); reload(); } catch (x: any) { show(x.message, 'err'); } };
+  return (
+    <View style={{ flex: 1 }}>
+      <Screen>
+        <Header title="Calendar" sub="Plans, birthdays and countdowns" />
+        <Card>
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            <Chip label="Event" active={kind === 'event'} onPress={() => setKind('event')} />
+            {bdayOn ? <Chip label="Birthday" active={kind === 'birthday'} onPress={() => setKind('birthday')} /> : null}
+            {annOn ? <Chip label="Anniversary" active={kind === 'anniversary'} onPress={() => setKind('anniversary')} /> : null}
+          </View>
+          <Field label="Title" value={title} onChangeText={setTitle} placeholder="Chai with Asha" />
+          <Field label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} placeholder="2026-12-25" />
+          {kind === 'event' ? <Field label="Time (HH:MM)" value={time} onChangeText={setTime} placeholder="10:00" /> : null}
+          <Btn title="Add" disabled={!title.trim() || !date} onPress={add} />
+          {alertOn && kind === 'event' ? <Text style={[T.small, { marginTop: 6 }]}>You'll get a reminder 30 minutes before.</Text> : null}
+        </Card>
+        {!d ? (err ? <LoadError msg={err} onRetry={reload} /> : <ActivityIndicator color={C.violet} />) : !d.items.length ? <Text style={[T.small, { marginTop: 12 }]}>Nothing planned yet.</Text> : (
+          <Card style={{ marginTop: 12 }}>{d.items.map(e => (
+            <View key={e.id}>
+              <Row icon={e.kind === 'event' ? 'clock' : 'spark'} title={e.title}
+                sub={[new Date(e.at).toLocaleString('en-IN', e.kind === 'event' ? { dateStyle: 'medium', timeStyle: 'short' } : { day: 'numeric', month: 'long' }), e.kind !== 'event' ? 'every year' : null, e.location, e.countdownMs ? `in ${Math.ceil(e.countdownMs / 86400000)} days` : null, e.owner ? `invited · ${e.myRsvp ?? 'no answer yet'}` : null].filter(Boolean).join(' · ')}
+                onPress={e.owner ? undefined : () => del(e)} />
+              {e.owner ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>{['yes', 'maybe', 'no'].map(a => <Chip key={a} label={a} active={e.myRsvp === a} onPress={() => rsvp(e, a)} />)}</View> : null}
+            </View>))}<Text style={[T.small, { marginTop: 6 }]}>Tap your own event to remove it.</Text></Card>)}
+      </Screen>
+      {toast}
+    </View>
+  );
+}
+
+const TIMERS: [string, string, number][] = [['focus', 'Focus', 25], ['study', 'Study', 50], ['break', 'Break', 5]];
+export function Timers() {
+  const [h, err, reload] = useLoad<{ items: { id: string; kind: string; minutes: number; startedAt: number }[]; goal: { dailyMin: number } | null }>('/me/planner/timers');
+  const [w, , reloadW] = useLoad<{ days: Record<string, number>; totalMin: number; goalMin: number; daysMetGoal: number }>('/me/planner/weekly');
+  const [run, setRun] = useState<{ kind: string; mins: number; start: number } | null>(null); const [, tick] = useState(0); const { toast, show } = useToast();
+  React.useEffect(() => { if (!run) return; const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t); }, [run]);
+  const left = run ? Math.max(0, run.mins * 60000 - (Date.now() - run.start)) : 0;
+  const finish = async () => {
+    if (!run) return; const mins = Math.max(1, Math.round((Date.now() - run.start) / 60000)); setRun(null);
+    try { await call('POST', '/me/planner/timers', { kind: run.kind, minutes: Math.min(mins, run.mins), startedAt: run.start }); show(`Logged ${Math.min(mins, run.mins)} min`); reload(); reloadW(); } catch (e: any) { show(e.message, 'err'); }
+  };
+  React.useEffect(() => { if (run && left === 0) finish(); });  // auto-log when the time is up
+  const setGoal = async (m: number) => { try { await call('PUT', '/me/planner/goal', { dailyMin: m, tzOffsetMin: -new Date().getTimezoneOffset() }); reload(); reloadW(); } catch (e: any) { show(e.message, 'err'); } };
+  const goalOn = useCatalogOn(itemId(38, 9, 1), 'hush'), weeklyOn = useCatalogOn(itemId(38, 10, 1), 'hush');
+  return (
+    <View style={{ flex: 1 }}>
+      <Screen>
+        <Header title="Timers" sub="Focus, study and break sessions" />
+        <Card>
+          {run ? (<>
+            <Text style={[T.h1, { textAlign: 'center' }]}>{String(Math.floor(left / 60000)).padStart(2, '0')}:{String(Math.floor(left / 1000) % 60).padStart(2, '0')}</Text>
+            <Btn title="Stop and save" onPress={finish} />
+          </>) : (
+            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{TIMERS.map(([k, l, m]) => <Chip key={k} label={`${l} · ${m} min`} onPress={() => setRun({ kind: k, mins: m, start: Date.now() })} />)}</View>)}
+        </Card>
+        {weeklyOn && w ? <Card style={{ marginTop: 12 }}>
+          <Text style={T.h3}>This week · {w.totalMin} min</Text>
+          <Text style={T.small}>{Object.entries(w.days).map(([d, m]) => `${d.slice(5)} ${m}m`).join('  ')}</Text>
+          {w.goalMin ? <Text style={[T.small, { marginTop: 4 }]}>Goal met on {w.daysMetGoal} of 7 days</Text> : null}
+        </Card> : null}
+        {goalOn && h ? <Card style={{ marginTop: 12 }}>
+          <Text style={T.h3}>Daily goal</Text>
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>{[0, 30, 60, 120].map(m => <Chip key={m} label={m ? `${m} min` : 'None'} active={(h.goal?.dailyMin ?? 0) === m} onPress={() => setGoal(m)} />)}</View>
+        </Card> : null}
+        {!h ? (err ? <LoadError msg={err} onRetry={reload} /> : null) : h.items.length ? <Card style={{ marginTop: 12 }}>{h.items.slice(0, 10).map(s => <Row key={s.id} icon="clock" title={`${s.kind} · ${s.minutes} min`} sub={new Date(s.startedAt).toLocaleString('en-IN')} />)}</Card> : null}
+      </Screen>
+      {toast}
+    </View>
+  );
+}
