@@ -10,6 +10,10 @@ own billing unit (per impression / click / view). The price is sealed into a sig
 endpoint charges exactly the cleared price and clients can't change it.
 
 Placements: feed, explore, flicks (between short videos), blinks (between stories). Never Hush, calls or Vault."""
+# Owner pricing spec 28 Nov 2026 §7, proposed sandbox rate card (not approved live tariffs): CPM ₹20 per 1,000 valid
+# impressions, minimum budget ₹50. Same values as the price book's proposed "ads.*" SKUs (#318): one rate card.
+AD_RATE_DEFAULTS = {"cpmRate": 2000, "minBudget": 5000, "minTopup": 5000}  # paise
+_RATE = AD_RATE_DEFAULTS
 import base64, hashlib, hmac, json, math
 from sqlalchemy import String, Integer, BigInteger, select, func
 from sqlalchemy.orm import Mapped, mapped_column, Session
@@ -19,7 +23,8 @@ from .config import JWT_SECRET
 
 PLACEMENTS = ("feed", "explore", "flicks", "blinks")
 BID_TYPES = ("cpm", "cpc", "cpv")
-AUCTION_DEFAULTS = {"floorCpm": 5000, "ctrPrior": 0.01, "viewPrior": 0.3, "priorWeight": 200, "defaultFreqCapPerDay": 3, "tokenTtlSec": 3600}
+AUCTION_DEFAULTS = {"floorCpm": AD_RATE_DEFAULTS["cpmRate"],  # floor = the §7 proposed CPM, never above the rate card
+                     "ctrPrior": 0.01, "viewPrior": 0.3, "priorWeight": 200, "defaultFreqCapPerDay": 3, "tokenTtlSec": 3600}
 
 
 class AdBid(Base):
@@ -36,7 +41,7 @@ def settings(policy: dict) -> dict: return {**AUCTION_DEFAULTS, **{k: policy[k] 
 
 def bid_of(db: Session, c) -> AdBid:
     b = db.get(AdBid, c.id)
-    return b or AdBid(campaign_id=c.id, bid_type="cpm", max_bid=c.cpm_rate or 15000, pacing="even")  # legacy campaigns: CPM at the approved rate
+    return b or AdBid(campaign_id=c.id, bid_type="cpm", max_bid=c.cpm_rate or _RATE["cpmRate"], pacing="even")  # legacy campaigns: CPM at the price locked at approval, else the §7 default
 
 def rates(db: Session, cid: str, cfg: dict) -> tuple[float, float]:
     from . import models_ads as A

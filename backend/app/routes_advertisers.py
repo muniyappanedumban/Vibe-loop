@@ -36,7 +36,8 @@ DAY = 86_400_000
 HOUR = 3_600_000
 CATEGORIES = ("retail", "food", "education", "entertainment", "tech", "services", "travel", "beauty", "fitness", "local", "other")
 RESTRICTED = ("alcohol", "gambling", "dating", "finance_risky")  # always adults-only; staff decide case by case
-POLICY_DEFAULTS = {"maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
+from .ads_auction import AD_RATE_DEFAULTS  # pricing spec §7: one rate card; admin can change it in Ads policy
+POLICY_DEFAULTS = {"maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, **AD_RATE_DEFAULTS,
                    "placements": ["feed", "explore"], "requireVerified": True}
 
 

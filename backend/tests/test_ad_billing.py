@@ -10,6 +10,8 @@ from tests.conftest import login
 
 DAY = 86_400_000
 PREV = "2026-10"   # a month that has ended
+from app.ads_auction import AD_RATE_DEFAULTS
+FLOOR = AD_RATE_DEFAULTS["cpmRate"] // 1000  # paise per impression at the floor CPM (pricing spec §7: ₹20 / 1,000)
 
 
 @pytest.fixture(autouse=True)
@@ -56,11 +58,11 @@ def test_billing_profile_gstin_and_spend_limit(client, admin, riya):
     setup(client, admin)
     a = advertiser(client, admin, riya)
     assert client.put("/business/billing", json={"gstin": "BAD"}, headers=riya).status_code == 400
-    b = client.put("/business/billing", json={"gstin": "29abcde1234f1z5", "spendLimitMonth": 5}, headers=riya).json()
-    assert b["gstin"] == "29ABCDE1234F1Z5" and b["stateCode"] == "29" and b["limitLeft"] == 5
+    b = client.put("/business/billing", json={"gstin": "29abcde1234f1z5", "spendLimitMonth": FLOOR}, headers=riya).json()
+    assert b["gstin"] == "29ABCDE1234F1Z5" and b["stateCode"] == "29" and b["limitLeft"] == FLOOR
     cp = campaign(client, admin, riya)   # ₹300 CPM bid
     r = impressions(client, cp["id"], 2)
-    assert r[0]["counted"] and r[0]["cost"] == 5  # sole bidder pays the floor (₹50 CPM)
+    assert r[0]["counted"] and r[0]["cost"] == FLOOR  # sole bidder pays the floor (the §7 proposed CPM)
     assert r[1] is None  # monthly spend limit reached → not eligible any more (campaign stays active)
     db = SessionLocal(); assert db.get(A.Campaign, cp["id"]).status == "active"; db.close()
     client.put("/business/billing", json={"gstin": "29ABCDE1234F1Z5", "spendLimitMonth": None}, headers=riya)
@@ -88,7 +90,7 @@ def test_credit_line_lets_agency_spend_below_zero_with_maker_checker(client, adm
     assert client.post(f"/business/campaigns/{cp['id']}/submit", headers=riya).status_code == 200
     client.post(f"/admin/campaigns/{cp['id']}/review", json={"action": "approve"}, headers=admin)
     assert impressions(client, cp["id"], 1)[0]["counted"]
-    assert client.get("/business/billing", headers=riya).json()["wallet"] == -5  # owed on credit terms
+    assert client.get("/business/billing", headers=riya).json()["wallet"] == -FLOOR  # owed on credit terms
 
 
 def test_low_balance_alert_and_recharge_link(client, admin, riya):
