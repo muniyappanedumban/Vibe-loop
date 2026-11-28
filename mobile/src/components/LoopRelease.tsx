@@ -6,6 +6,7 @@ import { T, S } from '../theme/tokens';
 import { Card, Chip, Section } from './UI';
 import { call } from '../lib/api';
 import { useStore } from '../store/useStore';
+import { useLimit } from '../lib/config';
 
 /** LoopDetail: notes written from this Loop's real reactions (counts and words, no AI). */
 export function ReleaseNotes({ loopId }: { loopId: string }) {
@@ -34,13 +35,15 @@ export function FromYourLoop({ postId }: { postId: string }) {
   </Card></Section>;
 }
 
-const OPTS: [string, number | null][] = [['Never', null], ['1 hour', 3600e3], ['24 hours', 86400e3], ['7 days', 7 * 86400e3], ['30 days', 30 * 86400e3], ['1 year', 365 * 86400e3 - 60e3]];
+const OPTS: [string, number | null][] = [['Never', null], ['10 min', 600e3], ['1 hour', 3600e3], ['24 hours', 86400e3], ['7 days', 7 * 86400e3], ['30 days', 30 * 86400e3], ['1 year', 365 * 86400e3 - 60e3]];
 /** Drop expiry: the Drop hides itself at that time (10 min – 1 year). */
 export function DropExpiry({ postId, initial }: { postId: string; initial?: number | null }) {
   const [at, setAt] = useState<number | null>(initial ?? null); const [msg, setMsg] = useState<string | null>(null);
+  // admin window (limits.postExpiryMinMin / limits.postExpiryMaxDays, vibeloop3) — only offer choices inside it
+  const minMs = useLimit('postExpiryMinMin', 10) * 60e3; const maxMs = useLimit('postExpiryMaxDays', 365) * 86400e3;
   const pick = (ms: number | null) => { const t = ms == null ? null : Date.now() + ms;
     call<any>('PUT', `/posts/${postId}/expiry`, { at: t }).then(r => { setAt(r.expiresAt); setMsg(r.expiresAt ? `Hides on ${new Date(r.expiresAt).toLocaleString()}` : 'Stays up'); }).catch(e => setMsg(e.message)); };
   return <Section title="Expires"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
-    {OPTS.map(([l, ms]) => <Chip key={l} label={l} active={ms == null ? at == null : false} onPress={() => pick(ms)} />)}</View>
+    {OPTS.filter(([, ms]) => ms == null || (ms >= minMs && ms <= maxMs)).map(([l, ms]) => <Chip key={l} label={l} active={ms == null ? at == null : false} onPress={() => pick(ms)} />)}</View>
     {msg || at ? <Text style={[T.small, { marginTop: 6 }]}>{msg ?? `Hides on ${new Date(at!).toLocaleString()}`}</Text> : null}</Section>;
 }
