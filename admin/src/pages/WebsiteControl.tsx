@@ -12,7 +12,7 @@ const SECTION_LABEL: Record<string, string> = { glow: 'Glow page', hush: 'Hush p
   blog: 'Blog', legal: 'Privacy, Terms & Delete account', search: 'Search', profiles: 'Creator profiles (/@handle)', posts: 'Drops (/p/…)',
   explore: 'Explore — topic shelves (new, starts off)', local: 'Local — city shelves (new, starts off)', creators: 'Creators list (new, starts off)', mood: 'Mood chips on Explore (new, starts off)' };
 const SHOW_LABEL: Record<string, string> = { counts: 'Reaction, comment & follower counts', video: 'Play videos on the web', related: '“More from” related Drops',
-  share: 'Share buttons + copy link', report: 'Report link', appPrompt: 'Get-the-app prompt', helpRules: 'Help: posting do & don’t + sizes (new, starts off)' };
+  share: 'Share buttons + copy link', report: 'Report link', appPrompt: 'Get-the-app prompt', helpRules: 'Help: posting do & don’t + sizes (new, starts off)', webViews: 'Count website visits in Drop views (one counter with the app; new, starts off)' };
 const when = (t: number) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export function WebsiteControl() {

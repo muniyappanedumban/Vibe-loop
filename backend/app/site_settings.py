@@ -29,8 +29,8 @@ SECTIONS = ("glow", "hush", "features", "safety", "about", "help", "blog", "lega
             "explore", "local", "creators", "mood")
 # V2 spec 0.3: new optional features start OFF until the owner switches them on (glow.discovery, glow.local, creators, glow.discovery.mood)
 NEW_OFF = ("explore", "local", "creators", "mood")
-SHOW = ("counts", "video", "related", "share", "report", "appPrompt", "helpRules")
-NEW_SHOW_OFF = ("helpRules",)
+SHOW = ("counts", "video", "related", "share", "report", "appPrompt", "helpRules", "webViews")
+NEW_SHOW_OFF = ("helpRules", "webViews")
 # Site designs (owner 28 Nov: "10 to 50 designs, admin chooses"). Colour sets only; layout and motion stay the same.
 # loop = the landing site's palette (www-staging…: violet #5B4CF5, ink #0D0B1A, lilac background #F6F5FB).
 THEMES = {

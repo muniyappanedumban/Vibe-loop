@@ -119,3 +119,18 @@ def test_designs_and_help_rules(client, admin):
     put(client, admin, show={"helpRules": True})
     h = client.get("/_site/help").text
     assert "Posting on VibeLoop: do and don't" in h and "9:16" in h and "50 MB" in h
+
+
+def test_web_views_join_the_app_counter_once_per_visitor_per_day(client, admin, riya):
+    p = client.post("/posts", headers=riya, json={"kind": "thought", "text": "counted on the web"}).json()
+    ua = {"User-Agent": "Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile"}
+    client.get(f"/_site/p/{p['id']}", headers=ua)
+    assert client.get(f"/posts/{p['id']}/web-views", headers=riya).json()["webViews"] == 0       # switch starts OFF
+    put(client, admin, show={"webViews": True})
+    for _ in range(3): client.get(f"/_site/p/{p['id']}", headers=ua)                               # same visitor → once
+    client.get(f"/_site/p/{p['id']}", headers={"User-Agent": "Googlebot/2.1"})                    # bots never count
+    client.get(f"/_site/p/{p['id']}", headers={"User-Agent": "WhatsApp/2.23"})                    # link previews never count
+    v = client.get(f"/posts/{p['id']}/web-views", headers=riya).json()
+    assert v["webViews"] == 1 and v["views"] >= 1
+    assert client.get(f"/posts/{p['id']}/web-views", headers=admin).status_code == 404            # only the creator
+    assert "1 view" in client.get(f"/_site/p/{p['id']}", headers=ua).text

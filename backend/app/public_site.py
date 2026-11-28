@@ -516,6 +516,7 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
     if sh["appPrompt"]:
         app = (f'<p class="muted">Want to react or comment? <a href="{E(c["play"])}" rel="noopener">Get VibeLoop on Google Play</a>. You can keep watching here without it.</p>'
                if c["play"] else '<p class="muted">React and comment in the VibeLoop app. You can keep watching here without it.</p>')
+    _web_view(req, db, p)
     followers = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == u.id)) or 0
     rel = ""
     if sh["related"]:
@@ -531,13 +532,50 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
     else: player = f'<div class="stage"><img src="{E(p.media_url)}" alt="{E((p.text or "Drop by " + u.name)[:100])}"></div>'
     fl = f' · {followers:,} follower{"" if followers == 1 else "s"}' if sh["counts"] else ""
     follow = (f'<a class="btn pri" href="{E(c["play"])}" rel="noopener">Follow in the app</a>' if c["play"] else '<span class="btn ghost" title="Following needs the VibeLoop app">Follow in the app</span>') if sh["appPrompt"] else ""
-    desc = f"""<div class="descbox"><b>{f"{reacts:,} reactions · {comments:,} comments · " if sh["counts"] else ""}<time datetime="{when.isoformat()}">{when.strftime('%d %b %Y')}</time></b>
+    desc = f"""<div class="descbox"><b>{f"{p.views:,} view{'' if p.views == 1 else 's'} · {reacts:,} reactions · {comments:,} comments · " if sh["counts"] else ""}<time datetime="{when.isoformat()}">{when.strftime('%d %b %Y')}</time></b>
 <p>{E(p.text or '')}</p><p class="tags">{tags}</p>{f'<p class="muted small">{E(p.interest)}{" · " + E(p.mood) if p.mood else ""}</p>' if p.interest else ''}</div>"""
     body = f"""<div class="watch{'' if rel else ' solo'}"><article class="main-col">{player}<h1 class="wt">{E((p.text or ('A Drop by ' + u.name))[:140])}</h1>
 <div class="chan">{who}{_avatar(c, u)}{whoend}<div>{who}<b>{E(u.name)}</b>{whoend}<br><span class="muted small">{E(u.handle)}{fl}</span></div>{follow}</div>
 {share}{desc}{report}</article>{rel}</div>"""
     return page(req, f"{(p.text or 'Drop')[:60]} · {u.name} on VibeLoop", (p.text or f"A Drop by {u.name}")[:200], body, f"/p/{p.id}", index=indexable_user(u), ld=ld,
                 og_image=p.media_url if p.media_url and p.media_kind != "video" else None)
+
+
+# ---------------------------------------------------------------- web views (one account, one counter)
+BOT_RE = re.compile(r"bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|curl|wget|python|headless", re.I)
+
+
+def _web_view(req: Request, db: Session, p: M.Post):
+    """A visit to /p/<id> on the website adds to the SAME Post.views counter the app uses (Glow insights, ranking, admin
+    analytics), so a creator's reach is one number across app and web. Admin switch show.webViews (default OFF).
+    Once per visitor per Drop per UTC day; visitor = salted hash of IP + browser, kept only in the short-lived cache,
+    never stored. Bots and link-preview fetchers never count. Page caches can only undercount, never inflate."""
+    if not site(req)["show"]["webViews"]: return
+    ua = req.headers.get("user-agent", "")
+    if not ua or BOT_RE.search(ua): return
+    import hashlib
+    from .config import JWT_SECRET
+    from .cache import cache
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    ip = (req.headers.get("x-forwarded-for", "").split(",")[0].strip() or (req.client.host if req.client else ""))
+    vh = hashlib.sha256(f"{JWT_SECRET}|{day}|{ip}|{ua}".encode()).hexdigest()[:20]
+    first = []
+    cache.get_or_set(f"wv:{day}:{p.id}:{vh}", 86400, lambda: first.append(1) or 1)
+    if not first: return
+    from sqlalchemy import update
+    db.execute(update(M.Post).where(M.Post.id == p.id).values(views=M.Post.views + 1))
+    r = db.get(M.KV, ("webviews", p.id)); v = dict(r.value) if r else {"total": 0, "days": {}}
+    v["total"] = v.get("total", 0) + 1; d = dict(v.get("days") or {}); d[day] = d.get(day, 0) + 1
+    v["days"] = dict(sorted(d.items())[-30:]); db.merge(M.KV(ns="webviews", key=p.id, value=v)); db.commit(); db.refresh(p)
+
+
+@me_router.get("/posts/{pid}/web-views")
+def post_web_views(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Creator's own split: how many of the Drop's views came from the website (last 30 days by day)."""
+    p = db.get(M.Post, pid)
+    if not p or p.author_id != u.id: raise HTTPException(404, "Not found")
+    r = db.get(M.KV, ("webviews", pid)); v = r.value if r else {"total": 0, "days": {}}
+    return {"postId": pid, "views": p.views, "webViews": v.get("total", 0), "appViews": max(0, p.views - v.get("total", 0)), "webByDay": v.get("days", {})}
 
 
 # ---------------------------------------------------------------- V2 discovery (Explore / Local / Creators). Each is an admin
