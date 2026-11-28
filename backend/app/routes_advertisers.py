@@ -615,6 +615,12 @@ def hide_ad(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     if not db.get(A.Campaign, cid): raise HTTPException(404, "Ad not found")
     soc = dict(u.social or {}); ap = dict(soc.get("adPrefs") or {})
     ap["hidden"] = [x for x in (ap.get("hidden") or []) if x != cid][-499:] + [cid]; soc["adPrefs"] = ap; u.social = soc
+    # §16 dismiss metric: counted once per person per campaign, only after a real impression; never charged
+    seen = db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == cid, A.AdEvent.user_id == u.id, A.AdEvent.kind == "impression"))
+    if seen and not db.scalar(select(A.AdEvent.id).where(A.AdEvent.dedupe == f"x:{cid}:{u.id}")):
+        try:
+            with db.begin_nested(): db.add(A.AdEvent(campaign_id=cid, user_id=u.id, kind="dismiss", dedupe=f"x:{cid}:{u.id}", cost=0, day=day(M.now_ms()))); db.flush()
+        except IntegrityError: pass
     db.commit(); return {"ok": True, "hidden": len(ap["hidden"])}
 
 @router.delete("/ads/{cid}/hide")

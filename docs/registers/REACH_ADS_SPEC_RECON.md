@@ -29,12 +29,12 @@ Acceptance tests A04 / A05 / A08 / A09: `backend/tests/test_reach_acceptance.py`
 | 16 | Invalid traffic recorded (no token, expired, other user's token, no impression, duplicate, session cap, inactive) | VERIFIED + A09 | campaign_reports.record_invalid; reports show invalid counts (#290) |
 | 16 | N/A on zero denominator (CTR etc.) | VERIFIED | ctr null when 0 impressions; reports return None |
 | 16 | Reach (unique people) | IN PR | #290 reports, creator reach #351 |
-| 16 | Skip / dismiss | IN PR · PARTIAL | skip event: vibeloop5 PR on #313; "Hide this ad" saved server-side (#273) — not yet a report metric |
+| 16 | Skip / dismiss | IN PR | skip event: vibeloop5 PR on #313; dismiss = "Hide this ad" after a real impression, once per person, never charged → report dismisses + dismissRate (#487) |
 | 17 | Admin control matrix generated from code | IN PR | vibeloop5 #419 |
 | 17 | Hush hard-deny, even for admin flags / slabs / policy | VERIFIED + A05 | chat_list → null; Hush places → 422; policy with chat_list → 400; campaign placements Literal excludes Hush |
 | 17 | Staff permissions on every admin ads route | VERIFIED | perms MOD/FIN; test_admin_authz |
 | 17 | Emergency stop across ads + promos + campaign sends | IN PR | #412 |
 
 ## Next (vibeloop3)
-1. Dismiss as a report metric (reuse #273's server "hide" record) — after #313 merges.
+1. ~~Dismiss metric~~ — done in #487.
 2. Lifecycle states quoted / payment_pending / reserved / archived — when the migration token reaches vibeloop3.

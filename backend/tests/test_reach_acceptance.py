@@ -132,7 +132,7 @@ def test_a09_dedupe_and_invalid_traffic(client, admin, riya):
     assert ev(fan, stale)["counted"] is False                                   # expired delivery token
     with SessionLocal() as db:
         assert db.query(A.AdEvent).filter_by(campaign_id=c["id"], kind="impression").count() == 1
-    spent = _money(c["id"])[0]; assert spent == sum(1 for _ in [0]) * spent       # only the one valid impression was billed
+    with SessionLocal() as db: assert db.query(A.AdEvent).filter(A.AdEvent.campaign_id == c["id"], A.AdEvent.cost > 0).count() <= 1   # only the one valid impression can bill
 
 
 def test_a13_money_ads_switch_blocks_advertiser_writes(client, admin, riya):
@@ -163,3 +163,16 @@ def test_ads_master_switch_needs_reason_and_audits_old_new(client, admin):
     with SessionLocal() as db:
         a = db.query(M.Audit).filter_by(action="money.settings").order_by(M.Audit.id.desc()).offset(1).first()
         assert "launch pilot" in a.detail and "ads: False → True" in a.detail
+
+
+def test_dismiss_is_a_metric_once_per_person_after_an_impression(client, admin, riya):
+    from app import campaign_reports as CR
+    c = live(client, admin, riya); fan = login(client, "u4@demo.vibeloop.app")
+    client.post(f"/ads/{c['id']}/hide", headers=fan)                                   # no impression yet → not counted
+    client.delete(f"/ads/{c['id']}/hide", headers=fan)
+    ad = client.get("/ads/slot?place=feed", headers=fan).json()["ad"]
+    client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "impression", "token": ad["token"]}, headers=fan)
+    client.post(f"/ads/{c['id']}/hide", headers=fan); client.delete(f"/ads/{c['id']}/hide", headers=fan); client.post(f"/ads/{c['id']}/hide", headers=fan)
+    with SessionLocal() as db: r = CR.extended(db, db.get(A.Campaign, c["id"]))
+    assert r["dismisses"] == 1 and r["dismissRate"] == 1.0
+    with SessionLocal() as db: assert all(e.cost == 0 for e in db.query(A.AdEvent).filter_by(campaign_id=c["id"], kind="dismiss"))  # never charged
