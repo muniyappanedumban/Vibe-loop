@@ -1,0 +1,33 @@
+// EM-13-008 Question posts / EM-13-009 Link posts: how they look in the feed. Links are never fetched by the server;
+// we show the domain and open the page outside VibeLoop after a clear label.
+import React from 'react';
+import { View, Text, Pressable, Linking } from 'react-native';
+import { C, T } from '../theme/tokens';
+import { Icon } from './Icon';
+
+export function QuestionCard({ p, onAnswer }: { p: any; onAnswer?: () => void }) {
+  return (
+    <View style={{ backgroundColor: p.bg ?? C.violet, borderRadius: 22, padding: 20, minHeight: 180, justifyContent: 'center' }}>
+      <Text style={{ color: 'rgba(255,255,255,.85)', fontWeight: '800', fontSize: 12, letterSpacing: 1 }}>QUESTION</Text>
+      <Text style={{ color: '#fff', fontWeight: '800', fontSize: 22, marginVertical: 10 }}>{p.text}</Text>
+      <Pressable onPress={onAnswer} accessibilityRole="button" accessibilityLabel="Answer this question" style={{ alignSelf: 'flex-start', backgroundColor: '#fff', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 8 }}>
+        <Text style={{ color: C.violet, fontWeight: '800' }}>Answer{p.commentCount ? ` · ${p.commentCount}` : ''}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+export function LinkCard({ p }: { p: any }) {
+  const l = p.canvas?.link; if (!l?.url) return null;
+  return (
+    <View>
+      {p.text ? <Text style={[T.body, { marginBottom: 8 }]}>{p.text}</Text> : null}
+      <Pressable onPress={() => Linking.openURL(l.url)} accessibilityRole="link" accessibilityLabel={`Open ${l.domain} outside VibeLoop`}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: 14 }}>
+        <Icon name="link" size={22} color={C.violet} />
+        <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{l.domain}</Text><Text style={T.small} numberOfLines={1}>{l.url}</Text></View>
+        <Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>Opens outside ↗</Text>
+      </Pressable>
+    </View>
+  );
+}

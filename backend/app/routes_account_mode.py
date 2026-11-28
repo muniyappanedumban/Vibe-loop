@@ -123,9 +123,8 @@ def put_mode(b: ModeIn, req: Request, authorization: str = Header(default=""), u
         changes.append("notifications")
     if not changes: return view(db, u)
     new["changedAt"] = M.now_ms()
-    r = _row(db, u.id)
-    if r: r.value = new
-    else: db.add(M.KV(ns=NS, key=u.id, value=new))
+    from .kvutil import kv_put
+    kv_put(db, NS, u.id, new)   # race-safe: parallel first-time saves can't collide on the key
     if any(c.startswith("mode") for c in changes):
         from .routes_security import event
         event(db, u, "account_mode", "; ".join(c for c in changes if c.startswith("mode")), client_ip(req))
@@ -154,9 +153,8 @@ def admin_set(uid: str, b: AdminModeIn, a: M.User = Depends(perm("security")), d
     cur = state(db, u)
     if RANK[b.mode] >= RANK[cur["mode"]]: raise HTTPException(400, "Staff can only move an account to a lower mode")
     new = {**cur, "mode": b.mode, "context": "personal" if b.mode == "general" else cur["context"], "changedAt": M.now_ms()}
-    r = _row(db, uid)
-    if r: r.value = new
-    else: db.add(M.KV(ns=NS, key=uid, value=new))
+    from .kvutil import kv_put
+    kv_put(db, NS, uid, new)
     db.add(M.Notice(user_id=uid, kind="system", title="Your account type changed", body=f"The VibeLoop team moved your account to {b.mode}. Reason: {b.reason}"))
     audit(db, a.handle, "admin.account_mode", f"{u.handle} {cur['mode']}→{b.mode} · {b.reason[:120]}"); db.commit()
     return admin_get(uid, a, db)

@@ -9,11 +9,11 @@ import { HELP_FAQ, HOME_FAQ } from '../content/faq';
 const H2 = ({ id, children }: { id: string; children: React.ReactNode }) => <h2 id={id} style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginBottom: 'var(--s-6)' }}>{children}</h2>;
 
 const SAFETY_GROUPS = [
-  { icon: 'lock', title: 'Privacy controls', items: ['Private profile with follow requests', 'Choose who can message you', 'Show or hide your last-seen', 'Read receipts and typing on or off', 'Personas: different profile details for different audiences', 'Close-circle audiences for Blinks', 'Teen Space: stricter defaults for under-18 accounts'] },
-  { icon: 'flag', title: 'Blocking & reporting', items: ['Block any account — they\'re removed from your feed and search results', 'Report posts, comments, profiles and Hoods', 'Message requests keep strangers out of your inbox', 'Comment Guard: hide comments containing words you choose', 'Copyright reports for content that uses your work', 'Reports go to a moderation team with review tools'] },
+  { icon: 'lock', title: 'Privacy controls', items: ['Private profile with Knocks (follow requests)', 'Choose who can message you', 'Show or hide your last-seen', 'Read receipts and typing on or off', 'Facets: different profile details for different audiences', 'Close-circle audiences for Blinks', 'Teen Space: stricter defaults for under-18 accounts', 'Guardian consent for younger users'] },
+  { icon: 'flag', title: 'Blocking & reporting', items: ['Block any account — they\'re removed from your Stream and search results', 'Report posts, comments, profiles and Hoods', 'Message requests keep strangers out of your inbox', 'Comment Guard: hide comments containing words you choose', 'Copyright reports for content that uses your work', 'Reports go to a moderation team with review tools'] },
   { icon: 'wellbeing', title: 'Wellbeing', items: ['See your daily time in the app', 'Daily time limit', 'Take-a-break reminders', 'Bedtime window', 'Quiet mode and a once-a-day digest'] },
-  { icon: 'shield', title: 'Account security', items: ['Two-step sign-in', 'See and sign out your devices', 'Account activity log', 'Account standing: see if anything is affecting your account'] },
-  { icon: 'download', title: 'Your data', items: ['Privacy dashboard showing what we hold about you', 'Download a copy of your data as a file (media files aren\'t included yet)', 'Delete your account, with a grace period to change your mind'] },
+  { icon: 'shield', title: 'Account security', items: ['Sign in with a one-time code to your phone or email — no password needed', 'Sign in on a new device with a rotating device code, or approve it from a device you trust', 'Two-step sign-in', 'Devices: see and sign out where you\'re signed in', 'Footprint: your account activity log', 'Standing: see if anything is affecting your account', 'New-device alerts'] },
+  { icon: 'download', title: 'Your data', items: ['Glassview privacy dashboard showing what we hold about you', 'Download a copy of your data as a file (media files aren\'t included yet)', 'Delete your account, with a grace period to change your mind', 'Your consent records, kept and viewable'] },
   { icon: 'pin', title: 'Location', items: ['No live location sharing', 'A place is only attached when you choose to tag one'] },
 ];
 
@@ -53,8 +53,8 @@ export function Safety() {
             { file: 'security', title: 'Login & security', tag: 'Protected', icon: 'lock', caption: 'Devices, activity and standing.', to: '/privacy' },
             { file: 'two-factor', title: 'Two-step sign-in', tag: '2FA', icon: 'lock', caption: 'A code on every new sign-in.', to: '/safety#controls' },
             { file: 'sos-lane', title: 'SOS Lane', tag: 'One tap', icon: 'alert', caption: 'Helplines 112, 1930 and 181.', to: '/help' },
-            { file: 'hush-privacy', title: 'Hush privacy', tag: 'Ghost hours', icon: 'hush', caption: 'Control DMs and last seen.', to: '/features/hush' },
-            { file: 'hidden-vault', title: 'Hidden Vault', tag: 'PIN-locked', icon: 'vault', caption: 'Private chats, out of sight.', to: '/features/vault' },
+            { file: 'hush-privacy', title: 'Hush privacy', tag: 'Ghost hours', icon: 'hush', caption: 'Control Whispers and last seen.', to: '/features/hush' },
+            { file: 'hidden-vault', title: 'Hideaway', tag: 'PIN-locked', icon: 'vault', caption: 'Private chats, out of sight.', to: '/features/vault' },
             { file: 'wellbeing', title: 'Wellbeing', tag: 'Your time', icon: 'wellbeing', caption: 'Limits, breaks and bedtime.', to: '/features/wellbeing' },
             { file: 'notifications', title: 'Notifications', tag: 'Quiet hours', icon: 'bell', caption: 'Only the pings you want.', to: '/features/wellbeing' },
           ]} />
@@ -76,7 +76,7 @@ export function Safety() {
             <div><dt>Cyber crime helpline</dt><dd>Call <a href="tel:1930">1930</a></dd></div>
             <div><dt>Women helpline</dt><dd>Call <a href="tel:181">181</a></dd></div>
           </dl>
-          <p className="muted">Inside the app, SOS Lane and Speak Up are in Help & Support.</p>
+          <p className="muted">Inside the app, SOS Lane and Voiceup are in Help & Support.</p>
         </div>
       </section>
       <CtaBand title="Questions about safety?" body="Tell us what you're worried about, or report a problem." primary={{ to: '/contact?topic=safety', label: 'Contact us', id: 'safety_contact' }} secondary={{ to: '/privacy', label: 'Privacy', id: 'safety_privacy' }} />
@@ -266,17 +266,17 @@ export function Help() {
           <div className="grid grid--3">
             {[
               ['/features/hush', 'hush', 'Messages & calls', 'Message requests, voice notes, calls and chat privacy.'],
-              ['/features/glow', 'glow', 'Posting & discovery', 'Drops, Drift, comments and who can see your posts.'],
+              ['/features/glow', 'glow', 'Posting & discovery', 'Drops, Roam, comments and who can see your posts.'],
               ['/safety', 'shield', 'Safety & privacy', 'Blocking, reporting, privacy settings and your data.'],
               ['/features/wellbeing', 'wellbeing', 'Wellbeing', 'Limits, breaks, bedtime and quiet mode.'],
-              ['/creators', 'creator', 'Creators', 'Loop Lab, creator profiles, collabs, vouches and insights.'],
+              ['/creators', 'creator', 'Creators', 'Looplab, creator profiles, collabs, vouches and insights.'],
               ['/features/hoods', 'hoods', 'Communities', 'Creating, joining and moderating Hoods.'],
-              ['/features/blinks', 'blinks', 'Blinks & Moods', 'Disappearing moments, close-circle audiences, highlights and Squad updates.'],
-              ['/features/vibe-studio', 'studio', 'Creating posts', 'Vibe Studio, Vibe Lenses, captions, #tags, @mentions and drafts.'],
-              ['/features/personas', 'persona', 'Personas & profile', 'Public, inner-circle and work faces, private profile and follow requests.'],
+              ['/features/blinks', 'blinks', 'Blinks & Moods', 'Disappearing moments, close-circle audiences, Glints and Squad updates.'],
+              ['/features/vibe-studio', 'studio', 'Creating posts', 'Vibeworks, Vibe Lenses, captions, #tags, @mentions and drafts.'],
+              ['/features/personas', 'persona', 'Facets & profile', 'Public, inner-circle and work faces, private profile and Knocks (follow requests).'],
               ['/features/vault', 'vault', 'Vault', 'Your private keep inside Hush — only you can see it.'],
               ['/features/echo', 'echo', 'Echo voice reactions', 'React to a Drop with a 10-second voice clip.'],
-              ['/features/feed-dial', 'dial', 'Feed Dial', 'Turn parts of your Glow feed up or down.'],
+              ['/features/feed-dial', 'dial', 'Streamdial', 'Turn parts of your Glow Stream up or down.'],
               ['/safety#controls', 'lock', 'Account & security', 'Two-step sign-in, your devices, account activity and account standing.'],
               ['/privacy', 'download', 'Your data', 'Download your data, delete your account and how we handle information.'],
               ['/products', 'store', 'Other Dendo apps', 'Help with Dendo food delivery, Nxa Ride and the partner apps.'],
