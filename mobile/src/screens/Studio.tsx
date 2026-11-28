@@ -44,7 +44,7 @@ const LOOKS = [
   { key: 'festreel', name: 'Festival reel', lens: 'festival', speed: 1.5, maxSec: 15, hint: 'festive glow, 1.5×, 15 s' },
 ];
 export function NewPost({ navigation, route }: any) {
-  const moMenu = useMotion('glow.create_menu'); const moDraft = useMotion('glow.draft_saved'); const moSched = useMotion('glow.schedule_post'); const moUp = useMotion('glow.upload_progress');
+  const moMenu = useMotion('glow.create_menu'); const moDraft = useMotion('glow.draft_saved'); const moSched = useMotion('glow.schedule_post'); const moUp = useMotion('glow.upload_progress'); const moLens = useMotion('glow.lens_pick');
   const pubFx = useMotion('glow.publish');
   const soundPick = useSoundPick(st => st.pick); const soundsOn = useFeature('sounds'); const [shopTags, setShopTags] = useState<string[]>([]);
   const so = useSocial(); const isOnline = online();
@@ -241,7 +241,7 @@ export function NewPost({ navigation, route }: any) {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
             {lenses.map(l => (
               <Pressable key={l.key} onPress={() => setLens(l.key)} style={{ alignItems: 'center', width: 70 }} accessibilityRole="button" accessibilityLabel={`Lens ${l.name}`} accessibilityState={{ selected: lens === l.key }}>
-                <View style={[s.lensThumb, lens === l.key && { borderColor: C.violet }]}><Media uri={local?.uri} hue={hue} lens={l.key} city="CITY" h={80} radius={14} /></View>
+                <Fx on={moLens && lens === l.key} kind="pop" trigger={lens}><View style={[s.lensThumb, lens === l.key && { borderColor: C.violet }]}><Media uri={local?.uri} hue={hue} lens={l.key} city="CITY" h={80} radius={14} /></View></Fx>
                 <Text style={[T.small, { fontSize: 10, marginTop: 4, color: lens === l.key ? C.violet : C.inkSoft }]} numberOfLines={1}>{l.name}</Text>
               </Pressable>))}
           </ScrollView>

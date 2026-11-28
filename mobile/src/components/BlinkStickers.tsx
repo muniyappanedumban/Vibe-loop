@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { withParams } from './RouteGuard';
 import { View, Text, Pressable, TextInput, StyleSheet, Linking } from 'react-native';
 import { C, S, T } from '../theme/tokens';
+import { Fx, useMotion } from '../lib/motion';
 import { Screen, Header, Card, Btn, Field, Chip, Row, useToast } from './UI';
 import { call, online } from '../lib/api';
 import { ago } from '../lib/util';
@@ -12,6 +13,7 @@ type Sticker = { id: string; kind: 'quiz' | 'slider' | 'question' | 'countdown' 
 const left = (ms: number) => { const s = Math.max(0, Math.floor((ms - Date.now()) / 1000)); const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${s % 60}s`; };
 
 export function BlinkStickers({ sparkId, mine }: { sparkId: string; mine: boolean }) {
+  const moStk = useMotion('glow.blink_sticker');
   const [items, setItems] = useState<Sticker[]>([]); const [err, setErr] = useState('');
   useEffect(() => { setItems([]); if (!online()) return; call<Sticker[]>('GET', `/sparks/${sparkId}/stickers`).then(setItems).catch(() => setItems([])); }, [sparkId]);
   const answer = async (s: Sticker, body: any) => {
@@ -20,14 +22,14 @@ export function BlinkStickers({ sparkId, mine }: { sparkId: string; mine: boolea
   if (!items.length) return null;
   return (
     <View style={{ gap: 10, marginTop: 14 }}>
-      {items.map(s => <StickerCard key={s.id} s={s} mine={mine} onAnswer={b => answer(s, b)} />)}
+      {items.map(s => <Fx key={s.id} on={moStk} kind="wobble"><StickerCard s={s} mine={mine} onAnswer={b => answer(s, b)} /></Fx>)}
       {err ? <Text style={st.err}>{err}</Text> : null}
     </View>
   );
 }
 
 function StickerCard({ s, mine, onAnswer }: { s: Sticker; mine: boolean; onAnswer: (b: any) => void }) {
-  const [text, setText] = useState(''); const [val, setVal] = useState(50); const [, tick] = useState(0);
+  const [text, setText] = useState(''); const [val, setVal] = useState(50); const [n, tick] = useState(0); const moCount = useMotion('glow.blink_countdown');
   useEffect(() => { if (s.kind !== 'countdown') return; const t = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(t); }, [s.kind]);
   const can = !mine && !s.answered;
   if (s.kind === 'mention') return (
@@ -85,7 +87,7 @@ function StickerCard({ s, mine, onAnswer }: { s: Sticker; mine: boolean; onAnswe
     return (
       <View style={st.card}>
         <Text style={st.q}>{s.config.prompt}</Text>
-        <Text style={[T.h2, { textAlign: 'center' }]}>{left(s.config.endsAt)}</Text>
+        <Fx on={moCount} kind="pop" trigger={n}><Text style={[T.h2, { textAlign: 'center' }]}>{left(s.config.endsAt)}</Text></Fx>
         {can ? <Btn small kind="ghost" title="Remind me" onPress={() => onAnswer({})} /> : <Text style={st.meta}>{s.reminders ?? 0} reminder{s.reminders === 1 ? '' : 's'}{s.answered ? ' · you\'re in' : ''}</Text>}
       </View>
     );
