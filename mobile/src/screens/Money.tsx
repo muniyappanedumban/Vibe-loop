@@ -40,7 +40,7 @@ function SignButton({ title, onSigned, disabled }: { title: string; onSigned: ()
 }
 
 export function Profile({ navigation }: any) {
-  const st = useStore(); const so = useSocial(); const moneyOn = useMoney(); const prof = useChat(s => s.profile); const base = useSess(s => s.apiUrl); const screensCfg = useConfig(s => s.cfg.screens); const scr = (k: string) => screensCfg[k] !== false; const feats = useConfig(s => s.cfg.features);
+  const st = useStore(); const so = useSocial(); const moneyOn = useMoney(); const adsOn = useMoney('ads'); const prof = useChat(s => s.profile); const base = useSess(s => s.apiUrl); const screensCfg = useConfig(s => s.cfg.screens); const scr = (k: string) => screensCfg[k] !== false; const feats = useConfig(s => s.cfg.features);
   const released = st.loops.filter(l => l.status === 'released').length; const personasOn = useFeature('personas'); const reelOn = useFeature('lifeReel');
   // Signed in: the Drops grid + counts come from the server (/users/me/posts), not the local feed cache.
   const [srv, setSrv] = useState<{ items: any[]; user: any } | null>(null);
@@ -71,6 +71,7 @@ export function Profile({ navigation }: any) {
           <Btn small title="Edit profile" kind="ink" style={{ flex: 1 }} onPress={() => navigation.navigate('EditProfile')} />
           {personasOn && online() ? <IconBtn name="users" label="Personas" onPress={() => navigation.navigate('Personas')} /> : null}
           {reelOn && online() ? <IconBtn name="spark" label="LifeReel" onPress={() => navigation.navigate('LifeReel')} /> : null}
+          {adsOn && online() ? <IconBtn name="chart" label="Promote my profile" onPress={() => navigation.navigate('BusinessCampaignNew', { kind: 'profile_promotion' })} /> : null}
           <Btn small title="New Drop" icon="plus" style={{ flex: 1 }} onPress={() => navigation.navigate('NewPost')} />
         </View>
         <GetStartedCard navigation={navigation} />
