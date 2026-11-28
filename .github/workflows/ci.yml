@@ -95,6 +95,7 @@ jobs:
         with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
       - run: npm ci
       - run: npx tsc --noEmit
+      - run: node scripts/check-nav.mjs   # EM-24-007: every navigate() target and listed screen is registered
 
   landing:
     name: Landing checks
