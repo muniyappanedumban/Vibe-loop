@@ -57,7 +57,9 @@ def inr(amount: int, currency: str = "INR") -> dict:
 
 def plan_json(db, p: M.Plan, country: str) -> dict:
     from .plan_extras import meta
-    return {"id": p.id, "name": p.name, "perks": p.perks or [], "period": p.period, "price": price_for(db, p.prices or {}, country), "demo": p.demo, **meta(db, p.id)}
+    from .routes_subs import plan_features
+    return {"id": p.id, "name": p.name, "perks": p.perks or [], "period": p.period, "price": price_for(db, p.prices or {}, country), "demo": p.demo, **meta(db, p.id),
+            "autoRenew": False, "features": plan_features(db, p.id)}
 
 def order_json(o: M.Order) -> dict:
     return {"id": o.id, "kind": o.kind, "refId": o.ref_id, "creatorId": o.creator_id, "amount": o.amount, "currency": o.currency, "provider": o.provider,
@@ -270,14 +272,21 @@ def put_settings(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = 
 
 class PlanIn(BaseModel):
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); name: str = Field(min_length=1, max_length=80)
-    perks: list[str] = Field(default_factory=list, max_length=10); period: Literal["month", "year"] = "month"
+    perks: list[str] = Field(default_factory=list, max_length=10)
+    # month | year | week | once | "<N>d" (1–1095 days: 1d 7d 15d 30d 90d 180d 365d or custom) — India pricing spec §3
+    period: str = Field(default="month", pattern=r"^(month|year|week|once|[1-9]\d{0,3}d)$")
     prices: dict[str, int] = Field(default_factory=dict); active: bool = True; sort: int = 0
-def admin_plan_json(p: M.Plan) -> dict:
-    return {"id": p.id, "name": p.name, "perks": p.perks, "period": p.period, "prices": p.prices, "active": p.active, "demo": p.demo, "sort": p.sort}
+    trialDays: int = Field(default=0, ge=0, le=30)   # 0 = no free trial
+    features: list[str] = Field(default_factory=list, max_length=20)   # what this plan unlocks (vlq #336); nothing by default
+def admin_plan_json(p: M.Plan, db: Session) -> dict:
+    from .routes_subs import plan_features
+    from .plan_extras import meta
+    td = meta(db, p.id)["trialDays"]   # one trial setting: plan_extras (#175) meta
+    return {"features": plan_features(db, p.id), "id": p.id, "name": p.name, "perks": p.perks, "period": p.period, "prices": p.prices, "active": p.active, "demo": p.demo, "sort": p.sort, "trialDays": td}
 
 @router.get("/admin/money/plans")
 def admin_plans(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    return [admin_plan_json(p) for p in db.scalars(select(M.Plan).order_by(M.Plan.sort, M.Plan.at))]
+    return [admin_plan_json(p, db) for p in db.scalars(select(M.Plan).order_by(M.Plan.sort, M.Plan.at))]
 
 @router.put("/admin/money/plans")
 def put_plans(items: list[PlanIn] = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -288,10 +297,17 @@ def put_plans(items: list[PlanIn] = Body(...), a: M.User = Depends(STAFF), db: S
             if c not in cs: raise HTTPException(400, f"{it.name}: add {c} to country pricing first")
             if amt < 0 or amt > 100_000_000: raise HTTPException(400, f"{it.name}: price for {c} is out of range")
         if any(not x.strip() or len(x) > 100 for x in it.perks): raise HTTPException(400, "Perks are 1–100 characters")
+        if it.period.endswith("d") and int(it.period[:-1]) > 1095: raise HTTPException(400, f"{it.name}: custom duration is 1–1095 days")
         p = db.get(M.Plan, it.id) if it.id else None
         if not p: p = M.Plan(id=it.id or M.nid("plan")); db.add(p)
         p.name, p.perks, p.period, p.prices, p.active, p.sort = it.name.strip(), [x.strip() for x in it.perks], it.period, it.prices, it.active, it.sort
         keep.add(p.id)
+        from .plan_extras import meta as _pm   # trials live in plan_extras meta (#175); no second store
+        db.merge(M.KV(ns="plans", key=f"meta:{p.id}", value={**_pm(db, p.id), "trialDays": it.trialDays}))
+        from .routes_subs import FEATURE_KEYS
+        bad = [f for f in it.features if f not in FEATURE_KEYS]
+        if bad: raise HTTPException(400, f"{it.name}: unknown feature {bad[0]}")
+        db.merge(M.KV(ns="plan_features", key=p.id, value={"keys": sorted(set(it.features))}))
     db.flush()
     for p in db.scalars(select(M.Plan)):
         if p.id not in keep: p.active = False
