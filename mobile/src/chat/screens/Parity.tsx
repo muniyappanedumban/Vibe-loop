@@ -173,7 +173,7 @@ export function LiveCamera({ navigation, route }: any) {
   const send = async () => {
     if (!shot) return; setBusy(true);
     try {
-      if (convId) { await chat.send(convId, { text: 'Zap', kind: feature('snaps') ? 'snap' : 'file' }, { uri: shot, name: `snap-${Date.now()}.jpg`, mime: 'image/jpeg', size: 1 }); show('Zap sent — opens once'); setTimeout(() => navigation.goBack(), 600); }
+      if (convId) { await chat.send(convId, { text: 'Zap', kind: feature('snaps') ? 'snap' : 'file' }, { uri: shot, name: `snap-${Date.now()}.jpg`, mime: 'image/jpeg', size: 0 }); show('Zap sent — opens once'); setTimeout(() => navigation.goBack(), 600); }
       else navigation.navigate('NewPost', { mode: 'post', uri: shot, lens });
     } catch (e: any) { show(e?.message ?? 'Failed', true); } finally { setBusy(false); }
   };
