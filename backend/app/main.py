@@ -754,3 +754,4 @@ from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: o
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
 from . import glow_discovery; app.include_router(glow_discovery.router)  # V2 F002 TimeBox + F015 Discovery Reset (vlq #349)
 from . import glow_asks; app.include_router(glow_asks.router)  # V2 F008 Community Questions + F012 Creator Requests (vlq #349)
+from . import glow_trails; app.include_router(glow_trails.router)  # V2 F003 LoopTrail + F011 Skill Journey (vlq #349)

@@ -5,7 +5,7 @@ Source rows: .coord/OWNER_SPEC_V2_FEATURE_REGISTRY.md (owner's verbatim F-table,
 |---|---|---|---|
 | F001 | glow.discovery.mood | `features.moodDiscovery` (OFF) · GET /discovery/moods, /discovery/mood?key= finite list · app Mood screen · admin mood labels/categories/weights | BUILT |
 | F002 | glow.discovery.timebox | `features.timeBox` (OFF) · GET /discovery/timebox finite list · app TimeBox screen · admin Glow Discovery | BUILT |
-| F003 | glow.trails | none (routes_micro "trail" is unrelated) | NEEDS OWNER TEXT |
+| F003 | glow.trails | `features.loopTrails` (OFF) · /trails kind=trail: ordered own Drops, resume, completion rule (all/percent) · app Trails/TrailView/TrailNew | BUILT |
 | F004 | glow.local | Places + Nearby (`features.places`, routes_places.py, Nearby.tsx) | MAPPED (reuse key) |
 | F005 | glow.spaces | Towns/Hoods communities (`features.towns`) | MAPPED (reuse key) |
 | F006 | glow.pulse | creator Pulse analytics exist (pulse.py) — a discovery "pulse" is undefined | NEEDS OWNER TEXT |
@@ -13,7 +13,7 @@ Source rows: .coord/OWNER_SPEC_V2_FEATURE_REGISTRY.md (owner's verbatim F-table,
 | F008 | glow.questions | `features.communityQuestions` (OFF) · /asks kind=question, votes, video answers, quotas, admin hide · migration e7f9b1d3c5a8 | BUILT |
 | F009 | glow.moments | Hush Moments (vlq #335, vibeloop2) is Hush; a Glow "moments" surface is undefined | NEEDS OWNER TEXT |
 | F010 | glow.digest | none (email/push digests not built) | NEEDS OWNER TEXT |
-| F011 | glow.skills | professional profiles (#277) — "skills" discovery undefined | NEEDS OWNER TEXT |
+| F011 | glow.skills | `features.skillJourney` (OFF) · same model kind=skill, admin categories, 'progress only — not a certificate' | BUILT |
 | F012 | glow.requests | `features.creatorRequests` (OFF) · /asks kind=request to a creator, one vote each, creator answers with a Drop · same table | BUILT |
 | F013 | glow.focus | `features.focusViewing` (OFF) · viewer Focus toggle (Drift, Drop page) hides admin-listed panels: counts, sound, products, reaction strip, optional sponsored | BUILT |
 | F014 | glow.premiere | none (scheduled posts exist; a premiere/watch-together launch is undefined) | NEEDS OWNER TEXT |
