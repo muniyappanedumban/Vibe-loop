@@ -33,3 +33,4 @@ def test_price_inside_admin_range(client, riya, monkeypatch):
     r = client.put("/me/services", headers=riya, json=[{**ok, "pricePaise": 75_000}]).json()
     assert r["items"][0]["pricePaise"] == 75_000 and r["ranges"]["coaching"] == {"min": 50_000, "max": 100_000}
     assert client.put("/me/services", headers=riya, json=[{**ok, "pricePaise": 0}]).status_code == 200      # free always allowed
+    assert client.put("/me/services", headers=riya, json=[{**ok, "category": "legal", "pricePaise": 75_000}]).status_code == 409   # no range set → fail closed

@@ -277,7 +277,8 @@ export function ProServices() {
       <Field label="Minutes" value={String(s.durationMin)} onChangeText={v => upd(i, 'durationMin', v)} keyboardType="number-pad" />
       <Field label="Category (e.g. coaching, design, legal)" value={s.category ?? 'general'} onChangeText={v => upd(i, 'category', v.toLowerCase().replace(/[^a-z0-9_]/g, '_'))} autoCapitalize="none" />
       <Field label="Price ₹ (0 = free; paid bookings open with checkout)" value={String(s.priceInr ?? s.pricePaise / 100)} onChangeText={v => upd(i, 'priceInr', v)} keyboardType="decimal-pad" />
-      {(() => { const r = data.ranges?.[s.category ?? 'general']; return r ? <Text style={T.small}>Allowed ₹{(r.min / 100).toLocaleString('en-IN')}–₹{(r.max / 100).toLocaleString('en-IN')} for this category</Text> : null; })()}
+      {(() => { const r = data.ranges?.[s.category ?? 'general']; return r ? <Text style={T.small}>Allowed ₹{(r.min / 100).toLocaleString('en-IN')}–₹{(r.max / 100).toLocaleString('en-IN')} for this category</Text>
+        : Number(s.priceInr ?? s.pricePaise / 100) > 0 ? <Text style={T.small}>No price range is set for this category yet, so it can only be offered free for now.</Text> : null; })()}
       <Toggle label="Bookable" value={s.active} onChange={v => upd(i, 'active', v)} />
     </Card>)}
     <Btn kind="ghost" small title="Add a service" disabled={items.length >= 20} onPress={() => setItems([...items, { title: '', description: '', durationMin: 30, pricePaise: 0, mode: 'video', active: true }])} />

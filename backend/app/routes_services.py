@@ -26,12 +26,14 @@ class ServiceIn(BaseModel):
     mode: str = Field(default="video", pattern="^(video|in_person|phone)$"); active: bool = True
     category: str = Field(default="general", pattern=r"^[a-z][a-z0-9_]{1,30}$")   # owner decision P-07: admin price range per category
 
-def price_range(db: Session, category: str) -> dict | None:
-    """Admin-set allowed range for this category from the ONE price book (#318 range slabs). None = no range set (yet)."""
-    try:
-        from .price_book import range_of
-        return range_of(db, f"service_range.{category}")
-    except ImportError: return None
+NO_BOOK = object()
+
+def price_range(db: Session, category: str):
+    """Admin-set allowed range for this category from the ONE price book (#318 range slabs): {min, max}, None when no range
+    is set (paid prices then fail closed), or NO_BOOK on a server without the range helper (nothing to check against)."""
+    try: from .price_book import range_of
+    except ImportError: return NO_BOOK
+    return range_of(db, f"service_range.{category}")
 
 def _verified_provider(db: Session, u: M.User) -> bool:
     from .routes_hiring import poster_org
@@ -45,15 +47,18 @@ def _list(db: Session, uid: str) -> list[dict]:
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     items = _list(db, u.id)
     cats = sorted({i.get("category", "general") for i in items} | {"general"})
-    return {"eligible": _verified_provider(db, u), "items": items, "ranges": {c: price_range(db, c) for c in cats}}
+    return {"eligible": _verified_provider(db, u), "items": items, "ranges": {c: (None if (r := price_range(db, c)) is NO_BOOK else r) for c in cats}}
 
 @router.put("/me/services")
 def put_mine(items: list[ServiceIn], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not _verified_provider(db, u): raise HTTPException(403, "Offering services needs a verified professional profile or organisation")
     if len(items) > 20: raise HTTPException(400, "Up to 20 services")
     for i in items:                     # P-07: free services are always allowed; paid prices must sit inside the admin range
-        r = price_range(db, i.category) if i.pricePaise else None
-        if r and not (r["min"] <= i.pricePaise <= r["max"]):
+        if not i.pricePaise: continue
+        r = price_range(db, i.category)
+        if r is NO_BOOK: continue
+        if r is None: raise HTTPException(409, f"'{i.title}': paid prices open once VibeLoop sets the price range for '{i.category}' — offer it free for now")
+        if not (r["min"] <= i.pricePaise <= r["max"]):
             raise HTTPException(400, f"'{i.title}': price must be between ₹{r['min'] // 100:,} and ₹{r['max'] // 100:,} for this category")
     out = [{**i.model_dump(), "id": i.id or "svc_" + secrets.token_hex(4)} for i in items]
     from .kvutil import kv_put
