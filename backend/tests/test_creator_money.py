@@ -26,3 +26,25 @@ def test_jar_pause_policy_fans_forecast(client, admin, riya):
     assert len(fc["history"]) == 6 and "estimate" in fc["next"]
     assert client.delete("/me/tip-jar", headers=riya).json()["ok"]
     assert client.get("/creators/usr_riya/tip-jar", headers=fan).json()["jar"] is None
+
+
+def test_costs_merch_credits(client, admin, riya):
+    on(client, admin); adult("usr_riya")
+    fan = login(client, "u4@demo.vibeloop.app")
+    pay(client.post("/money/tips", json={"to": "usr_riya", "amount": 7000}, headers=fan).json()["orderId"])
+    import datetime as dt
+    m = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m")
+    r = client.post("/me/earn/costs", json={"month": m, "amount": 2500, "note": "mic"}, headers=riya).json()
+    assert r["revenue"] == 7000 and r["costs"] == 2500 and r["net"] == 4500
+    assert client.get("/me/earn/costs?month=2026-13", headers=riya).status_code == 400
+    assert client.put("/me/merch-links", json=[{"title": "Tee", "url": "http://x.in"}], headers=riya).status_code == 400
+    client.put("/me/merch-links", json=[{"title": "Tee", "url": "https://shop.example.in/tee"}], headers=riya)
+    assert client.post("/creators/usr_riya/merch/0/click", headers=fan).json()["url"].startswith("https://")
+    assert "clicks" not in client.get("/creators/usr_riya/merch", headers=fan).json()[0]
+    assert client.get("/creators/usr_riya/merch", headers=riya).json()[0]["clicks"] == 1
+    other = login(client, "u5@demo.vibeloop.app")
+    assert client.put("/creators/usr_riya/credits/me", json={"name": "X"}, headers=other).status_code == 403
+    client.put("/creators/usr_riya/credits/me", json={"name": "Asha K"}, headers=fan)
+    assert client.get("/creators/usr_riya/credits", headers=other).json()["names"] == ["Asha K"]
+    client.put("/creators/usr_riya/credits/me", json={"show": False}, headers=fan)
+    assert client.get("/creators/usr_riya/credits", headers=other).json()["names"] == []
