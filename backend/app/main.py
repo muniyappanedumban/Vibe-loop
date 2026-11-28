@@ -126,6 +126,7 @@ from . import storage_tools; app.include_router(storage_tools.router)  # CAT10K 
 from . import notif_rules; app.include_router(notif_rules.router)  # CAT10K M024 notification rules
 from . import privacy_rules; app.include_router(privacy_rules.router)  # CAT10K M026 privacy exceptions
 from . import group_tools; app.include_router(group_tools.router)  # CAT10K M029 groups + M030 moderation
+from . import private_chats; app.include_router(private_chats.router)  # CAT10K M028 private chats
 from . import routes_money, routes_store, routes_ads, routes_integrations
 for _r in (routes_money, routes_store, routes_ads, routes_integrations): app.include_router(_r.router)
 from . import routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed
