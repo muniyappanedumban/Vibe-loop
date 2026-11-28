@@ -198,3 +198,75 @@ def test_a05_hush_ads_off_by_default_and_forbidden_surfaces_refused(client, admi
         r = client.post("/business/campaigns", headers=riya, json={"name": "Hush try", "postId": post(client, riya), "budget": 100000,
                                                                    "startAt": now - 1000, "endAt": now + 86_400_000, "placements": [place]})
         assert r.status_code in (400, 422), (place, r.status_code)
+
+
+# ---------- A01 onboarding + draft (brand switching: gap) ----------
+def test_a01_onboard_and_draft(client, admin, riya):
+    on(client, admin)
+    a = client.post("/business/account", json={"businessName": "Riya Tailoring", "email": "riya@tailor.example", "category": "services"}, headers=riya)
+    assert a.status_code == 200 and a.json()["status"] == "pending"                                     # individual / vendor onboarding
+    client.post(f"/admin/advertisers/{a.json()['id']}/verify", json={"status": "verified"}, headers=admin)
+    c = campaign(client, riya, post(client, riya)); assert c["status"] == "draft"                        # draft, same API for app and web
+    web = login(client, "riya@vibeloop.app")                                                             # a second client (web session)
+    assert c["id"] in [x["id"] for x in client.get("/business/campaigns", headers=web).json()]
+    print("A01 PARTIAL: onboarding + draft pass on mobile/web API; advertiser-side 'switch authorized brands' has no endpoint "
+          "(brands.py is staff-only /admin/brands) — gap for the Vibe Reach owners")
+
+
+# ---------- A13 admin switch enforced + audited ----------
+def test_a13_admin_switch_enforced_and_audited(client, admin, riya):
+    c = live(client, admin, riya)
+    v = login(client, "u4@demo.vibeloop.app")
+    assert (client.get("/ads/slot?place=feed", headers=v).json()["ad"] or {}).get("campaignId") == c["id"]
+    assert client.put("/admin/money/settings", json={"ads": False}, headers=admin).status_code == 200    # kill switch
+    r = client.get("/ads/slot?place=feed", headers=v)
+    assert r.status_code == 403 or not (r.json().get("ad") or {}).get("campaignId")                        # API stops serving
+    now = M.now_ms()
+    d = client.post("/business/campaigns", headers=riya, json={"name": "After the switch", "postId": post(client, riya), "budget": 100000,
+                                                               "startAt": now, "endAt": now + 86_400_000})
+    sub = client.post(f"/business/campaigns/{d.json()['id']}/submit", headers=riya).status_code if d.status_code == 200 else d.status_code
+    blocked_new = sub in (403, 404, 409)
+    cfg = client.get("/app-config", headers=v).json()
+    assert cfg["features"].get("ads") is False                                                           # the client sees the same switch
+    with SessionLocal() as db:
+        from sqlalchemy import select
+        a = db.scalars(select(M.Audit).where(M.Audit.action == "money.settings").order_by(M.Audit.id.desc())).first()
+        assert a and a.actor and '"ads": false' in a.detail                                              # actor recorded
+    client.put("/admin/money/settings", json={"ads": True}, headers=admin)
+    assert blocked_new, f"with ads switched off a new campaign could still be submitted for review (HTTP {sub})"
+    print("A13 PARTIAL: switch enforced at API + client config and audited with actor; no free-text 'reason' on money/settings; "
+          "price-book version/rollback covered by tests/test_price_book.py::test_drafts_publish_versions_rollback")
+
+
+# ---------- A15 payment failure / cancel recovery, no raw card data ----------
+def test_a15_payment_failure_recovery_no_card_data(client, riya, sandbox):
+    need("price_book")
+    q = client.post("/pricing/quote", headers=riya, json={"items": [{"code": "credit_packs.basic_package"}]}).json()
+    r = client.post(f"/pricing/quotes/{q['id']}/confirm", headers=riya, json={}).json()
+    client.post(r["payUrl"][r["payUrl"].index("/sandbox/"):], data={"result": "failed"})               # payment fails
+    assert client.get(f"/me/service-orders/{r['orderId']}/receipt", headers=riya).status_code == 409    # nothing granted
+    q2 = client.post("/pricing/quote", headers=riya, json={"items": [{"code": "credit_packs.basic_package"}]}).json()
+    r2 = client.post(f"/pricing/quotes/{q2['id']}/confirm", headers=riya, json={}).json()                # retry works
+    client.post(r2["payUrl"][r2["payUrl"].index("/sandbox/"):], data={"result": "paid"})
+    assert client.get(f"/me/service-orders/{r2['orderId']}/receipt", headers=riya).status_code == 200
+    cols = {c.name for c in M.Order.__table__.columns}
+    assert not cols & {"card_number", "cardnumber", "pan", "cvv", "expiry", "card"}                       # no raw card data stored
+    print("A15 PARTIAL: failure + retry pass in sandbox, no card columns; refund covered by test_adworks (campaign refund) "
+          "and routes_recon; chargeback flow not found in code")
+
+
+# ---------- A20 no unapproved cost / deploy / live activation ----------
+def test_a20_no_unapproved_deploy_or_cost():
+    import pathlib, re as _re
+    root = pathlib.Path(__file__).resolve().parents[2] / ".github/workflows"
+    dep = (root / "deploy-staging.yml").read_text()
+    on_block = dep.split("\njobs:")[0]
+    assert "workflow_dispatch" in on_block and not _re.search(r"^\s*(push|pull_request|schedule):", on_block, _re.M)   # manual only
+    assert "inputs.confirm == 'DEPLOY'" in dep                                                           # typed confirmation
+    ci = (root / "ci.yml").read_text()
+    assert not _re.search(r"ssh|aws |terraform|eas build|deploy", ci.split("\njobs:")[1], _re.I)          # CI never deploys or builds paid artefacts
+    from app.config_resolver import BASE
+    for f in ("sealed", "groupCallRooms", "autoCaptions", "cutroomMix"):
+        assert BASE["features"].get(f) in (False, None), f                                               # new live features ship off
+    trig = _re.search(r"^on:(.*?)^\S", ci, _re.M | _re.S).group(1).strip().replace("\n", " ")
+    print(f"A20 evidence: deploy-staging manual + DEPLOY confirm; CI triggers: {trig[:120]}")
