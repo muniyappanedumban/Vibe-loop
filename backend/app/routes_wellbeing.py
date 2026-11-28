@@ -45,6 +45,7 @@ class PrefsIn(BaseModel):
 
 class UsageIn(BaseModel):
     minutes: int = Field(ge=1, le=60)  # report in small increments (the app sends every few minutes)
+    module: str | None = Field(default=None, pattern="^(glow|hush)$")  # curated 037: Glow vs Hush split (older apps omit it)
 
 
 def prefs_of(db: Session, uid: str) -> dict:
@@ -78,6 +79,11 @@ def report_usage(b: UsageIn, u: M.User = Depends(current_user), db: Session = De
     p = prefs_of(db, u.id); day = local_now(p).strftime("%Y-%m-%d")
     db.execute(pg_insert(UsageDay).values(user_id=u.id, day=day, minutes=b.minutes)
                .on_conflict_do_update(index_elements=["user_id", "day"], set_={"minutes": func.least(UsageDay.minutes + b.minutes, 1440)}))
+    if b.module:   # per-app split lives in kv (no migration); the day total above stays the source of truth
+        row = db.get(M.KV, ("usage_split", f"{u.id}:{day}")); v = dict(row.value) if row else {}
+        v[b.module] = min(1440, int(v.get(b.module, 0)) + b.minutes)
+        if row: row.value = v
+        else: db.add(M.KV(ns="usage_split", key=f"{u.id}:{day}", value=v))
     db.commit()
     return status(days=7, u=u, db=db)
 
@@ -93,7 +99,11 @@ def status(days: int = Query(7, ge=1, le=30), u: M.User = Depends(current_user),
     if limit and t >= limit: nudges.append(f"You've reached your {limit}-minute limit for today.")
     elif limit and t >= limit * 0.9: nudges.append(f"{limit - t} minutes left of today's limit.")
     if bed: nudges.append("It's your bedtime. Notifications are quiet until morning.")
-    week = [{"day": (d := (now - dt.timedelta(days=i)).strftime("%Y-%m-%d")), "minutes": used.get(d, 0)} for i in range(days - 1, -1, -1)]
+    keys = [(now - dt.timedelta(days=i)).strftime("%Y-%m-%d") for i in range(days - 1, -1, -1)]
+    split = {r.key.split(":", 1)[1]: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "usage_split", M.KV.key.in_([f"{u.id}:{d}" for d in keys])))}
+    week = [{"day": d, "minutes": used.get(d, 0), "glow": (split.get(d) or {}).get("glow", 0), "hush": (split.get(d) or {}).get("hush", 0)} for d in keys]
     return {"today": today, "minutesToday": t, "dailyLimitMin": limit, "limitReached": bool(limit) and t >= limit,
             "bedtimeNow": bed, "quietNow": bool(p["quietMode"]) or bed, "breakReminderMin": p["breakReminderMin"],
-            "digest": p["digest"], "days": week, "averageMin": round(sum(x["minutes"] for x in week) / len(week)), "nudges": nudges}
+            "digest": p["digest"], "days": week, "averageMin": round(sum(x["minutes"] for x in week) / len(week)), "nudges": nudges,
+            "split": {"glow": sum(x["glow"] for x in week), "hush": sum(x["hush"] for x in week)},
+            "busiestDay": max(week, key=lambda x: x["minutes"])["day"] if any(x["minutes"] for x in week) else None}
