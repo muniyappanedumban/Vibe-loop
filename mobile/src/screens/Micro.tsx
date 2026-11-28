@@ -3,11 +3,13 @@ import { postLink } from '../lib/links';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Share, FlatList, Image } from 'react-native';
 import { pickMedia } from '../lib/media';
-import { uploadMedia } from '../lib/uploads';
+import { uploadMedia, isVideoUrl } from '../lib/uploads';
+import { VideoClip } from '../components/VideoClip';
 import { ReactionSheet } from '../components/ReactionSheet';
 import { useFeature } from '../lib/config';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Avatar, useToast, Tag, LoadState } from '../components/UI';
+import { useSession } from '../lib/api';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { Media } from '../components/Lens';
@@ -41,7 +43,7 @@ export function Comments({ route }: any) {
   };
   const pickPhoto = async () => {
     try {
-      const a = await pickMedia('gallery', 'images'); if (!a) return;
+      const a = await pickMedia('gallery', 'all'); if (!a) return;  // photo or short video reply (EM-13-053)
       setBusyPhoto(true); const up = await uploadMedia(a.uri, a.mime, a.name); await sendRich({ mediaUrl: up.url });
     } catch (e: any) { show(e.message, 'err'); } finally { setBusyPhoto(false); }
   };
@@ -68,7 +70,8 @@ export function Comments({ route }: any) {
         {child && byId(c.replyTo) ? <Text style={[T.small, { color: C.violet }]} numberOfLines={1}>↳ {(byId(c.replyTo)!.user ?? creator(byId(c.replyTo)!.by))?.handle ?? ''}</Text> : null}
         {stk ? <VibeMoji id={stk.id} size={44} /> : c.text ? <Text style={{ marginTop: 2, lineHeight: 20 }}>{c.text}</Text> : null}
         {c.moji ? <View style={{ marginTop: 4 }}><VibeMoji id={c.moji} size={56} /></View> : null}
-        {c.mediaUrl ? <Image source={{ uri: mediaUri(c.mediaUrl)! }} style={{ width: 180, height: 180, borderRadius: 14, marginTop: 6, backgroundColor: C.line }} accessibilityLabel="Photo reply" /> : null}
+        {c.mediaUrl ? (isVideoUrl(c.mediaUrl) ? <View style={{ width: 200, marginTop: 6, borderRadius: 14, overflow: 'hidden' }} accessibilityLabel="Video reply"><VideoClip uri={mediaUri(c.mediaUrl)!} h={260} /></View>
+          : <Image source={{ uri: mediaUri(c.mediaUrl)! }} style={{ width: 180, height: 180, borderRadius: 14, marginTop: 6, backgroundColor: C.line }} accessibilityLabel="Photo reply" />) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 4 }}>
           <Pressable onPress={() => act(() => call('POST', `/comments/${c.id}/like`))} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityState={{ selected: !!c.liked }} accessibilityLabel="Glow comment"><Text style={[T.small, c.liked && { color: C.violet }]}>♥ {c.likes || ''}</Text></Pressable>
           <Pressable onPress={() => { setEditing(null); setReplyTo(c); }} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel="Reply"><Text style={T.small}>Reply</Text></Pressable>
@@ -92,7 +95,7 @@ export function Comments({ route }: any) {
         <Pressable onPress={reset} accessibilityLabel="Cancel"><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View> : null}
       <SuggestBar text={txt} kind="vibe" onPick={m => send(stickerToken('vibe', m))} />
       {richOn && !editing ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
-        <Chip icon="image" label={busyPhoto ? 'Uploading…' : 'Photo'} onPress={busyPhoto ? undefined : pickPhoto} />
+        <Chip icon="image" label={busyPhoto ? 'Uploading…' : 'Photo / video'} onPress={busyPhoto ? undefined : pickPhoto} />
         <Chip icon="smile" label="VibeMoji" onPress={() => setMojiOpen(true)} />
       </View> : null}
       <ReactionSheet kind="vibe" open={mojiOpen} onClose={() => setMojiOpen(false)} onPick={m => { setMojiOpen(false); sendRich({ moji: m }); }} />
@@ -121,13 +124,23 @@ export function SaveStack({ navigation, route }: any) {
   const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [err, setErr] = useState('');
   const load = () => { if (!online()) { setPhase('offline'); return; } if (!cols.length) setPhase('loading'); call<any[]>('GET', '/collections').then(r => { setCols(r); setPhase('ok'); }).catch(e => { setErr(e?.message || 'Could not load your stacks'); setPhase('err'); }); };
   useEffect(load, []);
+  // EM-14-013 Together: share a stack with friends (they can add and remove Drops)
+  const [shareFor, setShareFor] = useState<string | null>(null); const [friends, setFriends] = useState<any[]>([]);
+  const openShare = (id: string) => { setShareFor(shareFor === id ? null : id); if (!friends.length) call<any[]>('GET', '/friends').then(r => setFriends((r as any).friends ?? r)).catch(() => {}); };
+  const share = (cid: string, uid: string) => call('POST', `/collections/${cid}/members`, { userId: uid }).then(() => { show('Shared'); load(); }).catch(e => show(e.message, 'err'));
+  const unshare = (cid: string, uid: string) => call('DELETE', `/collections/${cid}/members/${uid}`).then(() => load()).catch(e => show(e.message, 'err'));
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Save Stack" sub={add ? 'Pick a stack for this Drop' : 'Your collections'} />
       <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field placeholder="New stack name (e.g. Food spots)" value={name} onChangeText={setName} maxLength={40} /></View><Btn small title="Create" style={{ marginTop: 6 }} onPress={() => name.trim() && call('POST', '/collections', { name: name.trim() }).then(() => { setName(''); load(); }).catch(e => show(e.message, 'err'))} /></View>
       {cols.map(c => (
         <Card key={c.id} style={{ marginBottom: 10 }} onPress={add ? () => call('POST', `/collections/${c.id}/items`, { postId: add }).then(() => { show(`Saved to ${c.name}`); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err')) : undefined}>
-          <Row icon="bookmark" title={c.name} sub={`${c.count ?? (c.items?.length ?? 0)} saved`} right={add ? <Tag label="ADD HERE" /> : undefined} />
+          <Row icon="bookmark" title={c.name} sub={`${c.count ?? (c.items?.length ?? 0)} saved${c.mine === false ? ` · shared by ${c.owner?.name ?? 'a friend'}` : c.shared ? ` · with ${c.members.map((m: any) => m.name.split(' ')[0]).join(', ')}` : ''}`} right={add ? <Tag label="ADD HERE" /> : undefined} />
+          {!add && c.mine !== false ? <Btn small kind="ghost" title={shareFor === c.id ? 'Done' : 'Share with friends'} onPress={() => openShare(c.id)} /> : null}
+          {!add && c.mine === false ? <Btn small kind="ghost" title="Leave" onPress={() => call('DELETE', `/collections/${c.id}/members/${useSession.getState().activeId}`).then(() => { show('Left the stack'); load(); }).catch(e => show(e.message, 'err'))} /> : null}
+          {shareFor === c.id ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+            {friends.slice(0, 30).map((f: any) => { const on = (c.members ?? []).some((m: any) => m.id === f.id); return <Chip key={f.id} label={f.name} active={on} onPress={() => (on ? unshare(c.id, f.id) : share(c.id, f.id))} />; })}
+          </View> : null}
         </Card>))}
       <LoadState offline={phase === 'offline'} loading={phase === 'loading' && !cols.length} err={phase === 'err' ? err : null} onRetry={load} empty={phase === 'ok' && !cols.length ? 'No stacks yet — create one above.' : null} />
     </Screen>{toast}</View>

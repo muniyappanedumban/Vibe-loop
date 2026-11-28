@@ -71,6 +71,8 @@ jobs:
           docker exec "$cid" psql -U vibeloop -d vibeloop_test -c "ALTER SYSTEM SET max_locks_per_transaction = 512"
           docker restart "$cid"
           for i in $(seq 1 30); do docker exec "$cid" pg_isready -U vibeloop && break; sleep 1; done
+      - name: No placeholders in shipped code (EM-23-021)
+        run: python scripts/check_placeholders.py ..
       - run: alembic upgrade head
       - run: python -m pytest -q -n 4 --durations=15 --timeout=120   # 4 parallel workers (own DB each); slowest 15; any test stuck >2 min fails
 
@@ -85,6 +87,19 @@ jobs:
       - run: npm ci
       - run: npm run build
 
+  web:
+    name: Web build
+    runs-on: ubuntu-latest
+    if: ${{ hashFiles('web/package.json') != '' }}
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+        env: { VITE_API_URL: "https://api-staging.vibeloop.dendoadd.in" }
+
   mobile:
     name: Mobile type check
     runs-on: ubuntu-latest
@@ -96,6 +111,7 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: node scripts/e2ee-check.mjs   # EM-24-013: properties of the Hush 1:1 encryption (open/reject/nonce/trusted keys)
+      - run: node scripts/check-nav.mjs   # EM-24-007: every navigate() target and listed screen is registered
 
   landing:
     name: Landing checks
@@ -112,3 +128,43 @@ jobs:
       - run: npm test
       - run: npm run build          # also prerenders every route in routes.json
       - run: npm run test:server
+
+  e2e:
+    name: End-to-end (web build + API)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: vibeloop, POSTGRES_PASSWORD: vibeloop, POSTGRES_DB: vibeloop_e2e }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U vibeloop" --health-interval 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://vibeloop:vibeloop@localhost:5432/vibeloop_e2e
+      API_URL: http://127.0.0.1:8000
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.lock }
+      - run: pip install --require-hashes -r backend/requirements.lock
+      # EM-24-005: real API in dev mode (demo sign-in codes, demo seed), background loops off
+      - name: Start API
+        working-directory: backend
+        run: |
+          alembic upgrade head && python -c "from app import seed; seed.run()"
+          ENV=dev DEMO_OTP=1 WORKER_MODE=off nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > ../api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/health && break; sleep 1; done
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: "mobile/package-lock.json" }
+      - run: npm ci
+        working-directory: mobile
+      - run: npm ci
+        working-directory: admin          # Playwright lives in the admin package
+      - name: Build the web app against the local API
+        working-directory: mobile
+        run: EXPO_PUBLIC_API_URL=$API_URL npx expo export --platform web --output-dir dist
+      - name: Slow-network + offline journeys
+        run: node scripts/e2e-network.mjs
+      - name: API log on failure
+        if: failure()
+        run: tail -100 api.log

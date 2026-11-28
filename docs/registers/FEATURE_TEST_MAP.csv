@@ -1,0 +1,79 @@
+switch,default,status,tests
+ads,off,tested,test_ad_billing.py test_ad_creatives.py test_ad_measure.py test_ads_auction.py test_adworks.py test_finance_dash.py test_journal.py test_spark_boost.py test_v3.py
+appLinks,on,untested,
+audioPosts,on,tested,test_sounds.py
+autoCaptions,off,untested,
+blinkChains,on,untested,
+blinkStickers,on,untested,
+blog,on,untested,
+calls,on,tested,test_hush_settings.py test_payouts_kyc.py test_refund_rail.py test_social_notify.py test_v6.py
+callsV2,on,untested,
+canvasPosts,on,untested,
+chatBubble,off,untested,
+chatLock,on,untested,
+chatMedia,on,untested,
+commentsV2,on,tested,test_flags_v2.py
+copyrightFlow,on,untested,
+darkroom,on,untested,
+demoMode,on,tested,test_v6.py
+draftBridge,on,untested,
+drafts,on,untested,
+dswitch,on,untested,
+e2ee,on,tested,test_v6.py
+echoes,on,untested,
+fadeChat,on,tested,test_v2.py
+feedDial,on,tested,test_onboarding_v2.py test_social2.py test_why.py
+focusSwitch,on,untested,
+followRequests,on,tested,test_v6.py
+groupCalls,on,tested,test_group_calls.py
+hiddenVault,on,untested,
+highlights,on,tested,test_flags_v2.py
+hoodWatch,on,tested,test_qr_tokens.py
+hushSettings,on,tested,test_hush_settings.py
+live,on,tested,test_addons_b10.py test_promotions.py
+liveCamera,on,tested,test_v6.py
+money,off,tested,test_ad_billing.py test_ad_creatives.py test_ad_measure.py test_ads_auction.py test_adworks.py test_books.py test_earn.py test_finance_dash.py test_flags_v2.py test_gst.py test_journal.py test_ledger.py test_makerchecker.py test_pay_methods.py test_payouts_kyc.py test_refund_rail.py test_risk.py test_sandbox.py test_settlements.py test_shoptags.py test_social_notify.py test_spark_boost.py test_store_access.py test_subs_lifecycle.py test_v3.py
+moodCircle,on,untested,
+moodMedia,on,untested,
+moodRing,on,untested,
+news,on,untested,
+notInterested,on,tested,test_v2.py
+onboardingV2,on,untested,
+orbit,off,tested,test_orbit.py
+paidLoops,on,untested,
+payouts,on,tested,test_hardening.py test_v2.py
+personas,on,untested,
+places,on,tested,test_lifereel.py test_onboarding_v2.py test_places.py test_v3.py
+platformFees,off,tested,test_books.py test_earn.py test_finance_dash.py test_gst.py test_journal.py test_ledger.py test_makerchecker.py test_refund_rail.py test_risk.py test_sandbox.py test_settlements.py test_v3.py
+polls,on,tested,test_v2.py
+post2chat,on,tested,test_v2.py
+productReviews,on,untested,
+promos,on,tested,test_v4.py
+push,on,tested,test_account_mode.py test_v6.py test_vitals.py
+qrTokens,off,tested,test_qr_tokens.py
+readReceipts,on,tested,test_v6.py
+realtime,on,tested,test_v6.py
+reviews,on,untested,
+richReplies,on,untested,
+rtlLayout,off,untested,
+searchV2,on,tested,test_flags_v2.py
+sendLater,on,tested,test_v2.py
+showNotReady,off,untested,
+snaps,on,tested,test_v6.py
+sounds,on,tested,test_regional_trends.py test_sounds.py
+speakUp,on,untested,
+statuses,on,untested,
+store,off,tested,test_books.py test_hardening.py test_ledger.py test_shoptags.py test_store_access.py test_v3.py
+storyViewers,on,tested,test_v6.py
+subscriptions,off,tested,test_deferral.py test_finance_dash.py test_journal.py test_ledger.py test_sandbox.py test_subs_lifecycle.py test_v3.py
+swipeWorlds,on,untested,
+tips,off,tested,test_books.py test_earn.py test_finance_dash.py test_gst.py test_journal.py test_ledger.py test_makerchecker.py test_pay_methods.py test_refund_rail.py test_risk.py test_sandbox.py test_settlements.py test_v3.py
+towns,on,tested,test_v2.py
+typing,on,tested,test_hush_enforce.py test_v6.py
+videoRender,on,untested,
+viewOnce,on,tested,test_peekvault.py test_v2.py test_v6.py test_viewonce_race.py
+voiceNotes,on,tested,test_v6.py
+vouches,on,untested,
+watchEvents,on,tested,test_signals.py
+watchParty,on,untested,
+wellbeing,on,tested,test_flags_v2.py

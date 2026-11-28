@@ -17,6 +17,8 @@ from .security import audit
 from .perms import perm
 
 router = APIRouter()
+from . import refund_requests as _RR  # noqa: E402  EM-17-114/115 refund requests from the payer
+router.include_router(_RR.router)
 FIN = perm("finance")
 STALE_MS = 24 * 3_600_000
 LIVE = ("requested", "processing", "processed")  # refunds that hold back part of the order amount
