@@ -26,14 +26,15 @@ SPEC = {"razorpay": (["mode", "keyId"], ["keySecret", "webhookSecret"], ["keyId"
         "payu": (["mode", "merchantKey"], ["salt", "webhookSecret"], ["merchantKey", "salt"]),
         "jioTrueConnect": (["mode", "entityId", "senderId", "templateId", "apiUrl", "enabled"], ["apiKey"], ["apiKey", "entityId", "senderId"]),
         "smtp": (["host", "port", "username", "fromEmail", "fromName", "tls", "enabled"], ["password"], ["host", "fromEmail"]),
-        "ai": (["provider", "model", "enabled"], ["apiKey"], ["apiKey"])}  # content-safety scanner webhook (see routes_trust.scan_media)  # Expo push works without a token; the access token is optional
+        "ai": (["provider", "model", "enabled"], ["apiKey"], ["apiKey"]),
+        "livekit": (["url", "apiKey"], ["apiSecret"], ["url", "apiKey", "apiSecret"])}  # #97 Glow Live media server (self-hosted SFU)  # content-safety scanner webhook (see routes_trust.scan_media)  # Expo push works without a token; the access token is optional
 DEFAULTS = {"razorpay": {"mode": "test", "keyId": ""}, "cashfree": {"mode": "test", "appId": ""},
             "msg91": {"mode": "test", "emailTemplateId": "", "emailSender": "", "emailFromName": "VibeLoop", "smsTemplateId": "", "dltTemplateId": "", "templateId": "", "sender": "", "enabled": False}, "maps": {"mode": "test", "provider": "google"},
             "turn": {"urls": "", "username": ""}, "expo": {}, "scanner": {"url": "", "enabled": False},
             "razorpayx": {"mode": "test", "keyId": "", "accountNumber": ""}, "cashfreePayouts": {"mode": "test", "clientId": ""},
             "payu": {"mode": "test", "merchantKey": ""}, "jioTrueConnect": {"mode": "test", "entityId": "", "senderId": "", "templateId": "", "apiUrl": "", "enabled": False},
             "smtp": {"host": "", "port": "587", "username": "", "fromEmail": "", "fromName": "VibeLoop", "tls": True, "enabled": False},
-            "ai": {"provider": "anthropic", "model": "", "enabled": False}}
+            "ai": {"provider": "anthropic", "model": "", "enabled": False}, "livekit": {"url": "", "apiKey": ""}}
 
 def _raw(db: Session, name: str) -> dict:
     r = db.get(M.KV, ("integrations", name)); return dict(r.value) if r else dict(DEFAULTS[name])
