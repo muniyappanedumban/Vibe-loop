@@ -49,3 +49,6 @@ Object.assign(ADDON_SCREENS, { QrJoin });
 // Take a break — temporary deactivation (EM-17-044)
 import { DeactivateAccount } from '../Privacy';
 Object.assign(ADDON_SCREENS, { DeactivateAccount });
+// Helpdesk article (EM-08, #343)
+import { HelpArticle } from '../Hub';
+Object.assign(ADDON_SCREENS, { HelpArticle });

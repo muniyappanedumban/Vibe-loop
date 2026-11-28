@@ -13,10 +13,11 @@ import { useConfig } from '../lib/config';
 import { creator, useSocial, followLabel } from '../store/useSocial';
 import { isVideoUrl, posterOf } from '../lib/uploads';
 import { Media } from '../components/Lens';
+import { VideoClip } from '../components/VideoClip';
 import { mediaUri } from './Studio';
 import { ago } from '../lib/util';
 import { switchModule } from '../components/ModuleSwitch';
-import { chat } from '../chat/useChat';
+import { chat, useChat } from '../chat/useChat';
 import { checkout, openPurchase } from './Money2';
 
 type Page = { slug: string; module: string; kind: string; title: string; summary?: string; body?: string; coverUrl?: string | null; items?: any[]; updatedAt?: number; version?: number };
@@ -44,6 +45,7 @@ export function ContentHub({ navigation, route }: any) {
   return (
     <Screen>
       <Header title="Help & Support" sub="Help Hub, rules, privacy, guides, support & updates" />
+      <HelpCentreTop module={module} navigation={navigation} />
       {err ? <NotReady always feature="Content Hub" why={err} /> : null}
       <Card style={{ marginBottom: 12, borderColor: C.danger }} onPress={() => navigation.navigate('PageView', { slug: 'sos-lane' })}>
         <Row icon="shield" tint={C.danger} title="SOS Lane" sub="In danger? Call 112 · Cyber crime 1930 · Women helpline 181" />
@@ -108,6 +110,7 @@ export function SpeakUp({ route }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Speak Up" sub="Reports are private. A person on our team reviews them." />
+      <AvailabilityBadge />
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}><Chip label="New report" active={tab === 'new'} onPress={() => setTab('new')} /><Chip label="My tickets" active={tab === 'mine'} onPress={() => setTab('mine')} /></View>
       {tab === 'new' ? (<>
         <Text style={T.tiny}>WHAT'S HAPPENING</Text>
@@ -233,4 +236,99 @@ export function ProductView({ navigation, route }: any) {
       </Section> : null}
     </Screen>{toast}</View>
   );
+}
+
+
+// ---------------- Helpdesk (EM-06 / EM-08, vibeloop3's #343): search, categories, availability, articles + votes ----------------
+type HelpItem = { slug: string; title: string; summary?: string; category?: string; helpful?: number; unhelpful?: number };
+type Avail = { status: 'available' | 'limited' | 'closed' | 'holiday' | 'temporarily_closed'; opens?: string; closes?: string; nextOpen?: string | number; ai?: boolean; emergency?: boolean; estimatedResponseHours?: number; message?: string };
+const AVAIL_TEXT: Record<string, string> = { available: 'Support is available now', limited: 'Limited support right now', closed: 'Support is closed now', holiday: 'Holiday support schedule', temporarily_closed: 'Support is temporarily closed' };
+
+export function AvailabilityBadge({ department }: { department?: string }) {
+  const [a, setA] = useState<Avail | null>(null);
+  useEffect(() => { call<Avail>('GET', `/support/availability${department ? `?department=${department}` : ''}`).then(setA).catch(() => setA(null)); }, [department]);
+  if (!a) return null;
+  const on = a.status === 'available';
+  return (
+    <Card style={{ marginBottom: 12, borderColor: on ? C.mint : C.line }}>
+      <Text style={[T.h3, { color: on ? C.ink : C.ink }]}>{on ? '● ' : '○ '}{AVAIL_TEXT[a.status] ?? a.status}</Text>
+      <Text style={T.small}>{[a.opens && a.closes ? `Hours ${a.opens}–${a.closes} IST` : '', a.nextOpen && !on ? `Opens ${typeof a.nextOpen === 'number' ? new Date(a.nextOpen).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: 'numeric', minute: '2-digit' }) : a.nextOpen}` : '', a.estimatedResponseHours ? `Usual reply within ${a.estimatedResponseHours} h` : '', a.message ?? ''].filter(Boolean).join(' · ') || 'You can leave a ticket any time — we reply in order.'}</Text>
+    </Card>
+  );
+}
+
+// Verified support channels (#343); ?state= uses the state's own channels where an admin set them. Works signed out.
+const CH_LABEL: Record<string, string> = { hush: 'Hush', glow: 'Glow', professional: 'Professional', grievance: 'Grievance', general: 'General', privacy: 'Privacy', business: 'Business', messaging_calls: 'Messages & calls', account_privacy: 'Account privacy', content_creator: 'Creators', moderation: 'Moderation', website: 'Website' };
+function SupportContacts({ module }: { module: 'glow' | 'hush' }) {
+  const state = useChat(s => (s.profile as any)?.state) as string | undefined;
+  const [ch, setCh] = useState<Record<string, { email?: string; phone?: string; url?: string; hours?: string }> | null>(null);
+  useEffect(() => { call<any>('GET', `/support/contacts?module=${module}${state ? `&state=${encodeURIComponent(state)}` : ''}`).then(r => setCh(r.channels ?? {})).catch(() => setCh(null)); }, [module, state]);
+  const keys = Object.keys(ch ?? {});
+  if (!keys.length) return null;
+  return <Section title="Contact us"><Card>{keys.map(k => { const c = ch![k]; const open = c.email ? `mailto:${c.email}` : c.phone ? `tel:${c.phone.replace(/\s/g, '')}` : c.url;
+    return <Row key={k} icon="send" title={CH_LABEL[k] ?? k} sub={[c.email, c.phone, c.hours].filter(Boolean).join(' · ')} onPress={open ? () => Linking.openURL(open).catch(() => {}) : undefined} />; })}</Card></Section>;
+}
+
+function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; navigation: any }) {
+  const [home, setHome] = useState<{ welcome?: string; categories: { id: string; name: string; articles: HelpItem[] }[]; popular: HelpItem[] } | null>(null);
+  const [q, setQ] = useState(''); const [res, setRes] = useState<{ items: HelpItem[]; contactSupport: boolean } | null>(null); const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => { call<any>('GET', `/support/help/home?module=${module}`).then(setHome).catch(() => setHome(null)); }, [module]);
+  useEffect(() => { const k = q.trim(); if (k.length < 2) { setRes(null); return; } const t = setTimeout(() => call<any>('GET', `/support/help/search?q=${encodeURIComponent(k)}`).then(setRes).catch(() => setRes(null)), 300); return () => clearTimeout(t); }, [q]);
+  if (!home) return null;  // older server: the Content Hub pages below still work
+  const go = (slug: string) => navigation.navigate('HelpArticle', { slug });
+  return (
+    <View>
+      {home.welcome ? <Text style={[T.small, { marginBottom: 8 }]}>{home.welcome}</Text> : null}
+      <Field value={q} onChangeText={setQ} placeholder="Search help (e.g. reset password, refund)" />
+      {res ? <Card style={{ marginBottom: 12 }}>{res.items.length ? res.items.map(i => <Row key={i.slug} icon="book" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)
+        : <Text style={T.small}>No articles matched.</Text>}
+        {res.contactSupport ? <Btn small kind="ghost" icon="flag" title="Contact support" onPress={() => navigation.navigate('SpeakUp')} style={{ marginTop: 8 }} /> : null}</Card> : null}
+      <AvailabilityBadge />
+      <SupportContacts module={module} />
+      {home.popular?.length ? <Section title="Popular"><Card>{home.popular.slice(0, 6).map(i => <Row key={i.slug} icon="spark" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)}</Card></Section> : null}
+      {home.categories?.length ? <Section title="Topics"><Card>{home.categories.map(c => <View key={c.id}>
+        <Row icon="book" title={c.name} sub={`${c.articles.length} article${c.articles.length === 1 ? '' : 's'}`} onPress={() => setOpen(open === c.id ? null : c.id)} />
+        {open === c.id ? c.articles.map(a => <Row key={a.slug} title={`   ${a.title}`} onPress={() => go(a.slug)} />) : null}
+      </View>)}</Card></Section> : null}
+    </View>
+  );
+}
+
+export function HelpArticle({ navigation, route }: any) {
+  const slug = route?.params?.slug; const { toast, show } = useToast(); const [a, setA] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [voted, setVoted] = useState<boolean | null>(null);
+  const load = () => call<any>('GET', `/support/help/${encodeURIComponent(slug)}`).then(setA).catch(e => setErr(e.message));
+  useEffect(() => { load(); }, [slug]);
+  const vote = (helpful: boolean) => { if (!online()) return show('Sign in to vote', 'err'); call('POST', `/support/help/${encodeURIComponent(slug)}/vote`, { helpful }).then(() => { setVoted(helpful); show('Thanks for the feedback'); }).catch(e => show(e.message, 'err')); };
+  return (
+    <View style={{ flex: 1 }}><Screen>
+      <Header title={a?.title ?? 'Help'} sub={a?.category ?? ''} />
+      {err ? <LoadState err={err} onRetry={load} /> : !a ? <LoadState loading /> : <>
+        <Card style={{ marginBottom: 12 }}><ArticleBody body={a.body ?? a.summary ?? ''} media={a.media} />
+          {(a.steps ?? []).map((st: any, i: number) => <Text key={i} style={[T.body, { marginTop: 6 }]}>{i + 1}. {typeof st === 'string' ? st : st.text}</Text>)}</Card>
+        {(a.actions ?? []).length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{a.actions.map((x: any) => <Btn key={x.route} small title={x.label} onPress={() => { try { navigation.navigate(x.route); } catch {} }} />)}</View> : null}
+        <Card style={{ marginBottom: 12 }}><Text style={T.h3}>Was this helpful?</Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Chip label="👍 Yes" active={voted === true} onPress={() => vote(true)} /><Chip label="👎 No" active={voted === false} onPress={() => vote(false)} /></View>
+          {voted === false ? <Btn small kind="ghost" icon="flag" title="Contact support" style={{ marginTop: 8 }} onPress={() => navigation.navigate('SpeakUp')} /> : null}</Card>
+        {(a.related ?? []).length ? <Section title="Related"><Card>{a.related.map((r: any) => <Row key={r.slug} icon="book" title={r.title} onPress={() => navigation.push('HelpArticle', { slug: r.slug })} />)}</Card></Section> : null}
+      </>}
+    </Screen>{toast}</View>
+  );
+}
+
+/** EM-08-005 inline help media (vibeloop3 #343: media[{url, alt, caption, afterParagraph}]). Paragraphs are split on
+ *  blank lines; each item renders after paragraph N (0 = before the first). Videos open the in-app player. */
+function ArticleBody({ body, media }: { body: string; media?: { url: string; alt: string; caption?: string; afterParagraph?: number }[] }) {
+  const paras = String(body).split(/\n\s*\n/); const items = Array.isArray(media) ? media : [];
+  const at = (n: number) => items.filter(m => Math.max(0, Math.min(paras.length, Number(m.afterParagraph) || 0)) === n);
+  const show = (m: { url: string; alt: string; caption?: string }, k: string) => {
+    const uri = mediaUri(m.url) ?? m.url;
+    return (<View key={k} style={{ marginVertical: 8 }}>
+      {isVideoUrl(m.url) ? <View accessible accessibilityLabel={m.alt}><VideoClip uri={uri} h={200} autoPlay={false} muted={false} sound /></View> : <Image source={{ uri }} style={{ width: '100%', height: 200, borderRadius: 12 }} resizeMode="cover" accessible accessibilityLabel={m.alt} />}
+      {m.caption ? <Text style={[T.small, { marginTop: 4 }]}>{m.caption}</Text> : null}
+    </View>);
+  };
+  return (<View>
+    {at(0).map((m, i) => show(m, `m0-${i}`))}
+    {paras.map((p, i) => <View key={i}><Text style={{ lineHeight: 22, color: C.ink, marginTop: i ? 10 : 0 }}>{p}</Text>{at(i + 1).map((m, j) => show(m, `m${i + 1}-${j}`))}</View>)}
+  </View>);
 }
