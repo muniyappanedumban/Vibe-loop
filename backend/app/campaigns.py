@@ -77,6 +77,8 @@ def send(db: Session, c: Campaign) -> int:
     return len(ids)
 
 def send_due(db: Session) -> int:
+    from .reach_stop import stopped
+    if stopped(db): return 0  # Reach emergency stop holds scheduled sends
     n = 0
     for c in db.scalars(select(Campaign).where(Campaign.status == "scheduled", (Campaign.send_at == None) | (Campaign.send_at <= M.now_ms())).with_for_update(skip_locked=True)).all():  # noqa: E711
         send(db, c); n += 1
@@ -116,7 +118,8 @@ def approve(cid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
     if c.created_by == a.id: raise HTTPException(403, "Another marketing staff member must approve your campaign")
     c.status, c.approved_by = "scheduled", a.handle
     audit(db, a.handle, "campaign.approve", f"{c.id} by {c.created_handle}")
-    if not c.send_at or c.send_at <= M.now_ms(): send(db, c)
+    from .reach_stop import stopped
+    if (not c.send_at or c.send_at <= M.now_ms()) and not stopped(db): send(db, c)  # held during a Reach stop; sends on resume
     db.commit(); return cj(db, c, a)
 
 @router.post("/admin/campaigns/{cid}/cancel")
