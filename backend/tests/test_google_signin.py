@@ -69,3 +69,9 @@ def test_the_limit_is_per_connection_not_one_for_everybody(client, admin, monkey
     keys = []; monkeypatch.setattr(ratelimit, "enforce", lambda bucket, *k: keys.append((bucket, k)))
     monkeypatch.setattr("app.routes_integrations.get_config", lambda db, k: {"enabled": True, "clientIds": "c"})
     client.post("/auth/google", json={"idToken": "x" * 30}); assert len(keys) == 1 and keys[0][0] == "login" and len(keys[0][1]) == 1 and keys[0][1][0] != "google"
+
+
+def test_public_config(client, admin):
+    assert client.get("/auth/google/config").json() == {"enabled": False, "clientId": None}
+    on(client, admin)
+    assert client.get("/auth/google/config").json() == {"enabled": True, "clientId": CID}
