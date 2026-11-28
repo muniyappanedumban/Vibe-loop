@@ -37,7 +37,7 @@ export function VitalsPage() {
   if (!v) return <Card title="Vitals"><p className="muted">Measuring…</p></Card>;
   const pct = v.media.totalBytes ? Math.round((v.media.usedBytes ?? 0) / v.media.totalBytes * 100) : null;
   return <>
-    <p className="note">Measured {new Date(v.at).toLocaleTimeString()} on API process {v.api.pid} ({v.env}) in {v.probeMs} ms. <button className="btn sm ghost" onClick={r.reload}>Refresh</button></p>
+    <p className="note">Measured {new Date(v.at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })} on API process {v.api.pid} ({v.env}) in {v.probeMs} ms. <button className="btn sm ghost" onClick={r.reload}>Refresh</button></p>
     <div className="grid g3">
       {svc('VibeLoop API', { ok: v.api.ok }, [['Version', v.api.version], ['Process uptime', dur(v.api.uptimeSec)]])}
       {svc('Database', v.db, [['Round trip', v.db.ms != null ? v.db.ms + ' ms' : '—'], ['Size', bytes(v.db.sizeBytes)], ['Connections', String(v.db.connections ?? '—')], ['Migration', v.db.revision ?? '—']])}
@@ -58,7 +58,7 @@ export function VitalsPage() {
     </Card>}
     {o.data && <Card title={`Recent errors (${o.data.errors.length})`}>
       {!o.data.errors.length ? <p className="muted">No errors recorded.</p> : <table><thead><tr><th>When</th><th>Where</th><th>Message</th></tr></thead><tbody>
-        {o.data.errors.slice(0, 30).map((e, i) => <tr key={i}><td className="small">{new Date(e.at).toLocaleString()}</td>
+        {o.data.errors.slice(0, 30).map((e, i) => <tr key={i}><td className="small">{new Date(e.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td>
           <td className="small"><Pill tone={e.source === 'api' ? 'red' : 'amber'}>{e.source}</Pill> {e.path ?? e.route ?? ''} {e.platform ?? ''}</td>
           <td className="small"><details><summary>{e.message}</summary><pre style={{ whiteSpace: 'pre-wrap', fontSize: 11 }}>{e.stack}</pre></details></td></tr>)}
       </tbody></table>}

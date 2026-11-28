@@ -9,7 +9,7 @@ import { KIT } from '../App';
 import { api, useApi, API_URL, getToken } from '../api';
 
 const paise = (n: number) => '₹' + (n / 100).toLocaleString('en-IN', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 });
-const when = (t: number) => new Date(t).toLocaleString();
+const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
 type Creator = { creatorId: string; handle: string; status: string; features: Record<string, boolean>; note: string; reviewedBy: string | null; at: number;
   followers: number; adult: boolean; twoFactor: boolean; accountAgeDays: number | null };
 type Liab = { currency: string; total: number; creators: { creatorId: string; handle: string; available: number; pending: number; held: number; payoutRequested: number; owed: number; paidToDate: number; onHold: boolean }[] };

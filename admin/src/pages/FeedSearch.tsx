@@ -16,7 +16,7 @@ const WEIGHT_HELP: Record<string, string> = { recency: 'Fresh posts', relationsh
 const NUM_HELP: Record<string, string> = { activityDays: 'Activity window (days of history used)', seenDays: 'Treat as already seen for (days)', seenPenalty: 'How much seen posts sink (0–1)',
   coldStartViews: 'New-user threshold (views)', discoveryShare: 'Page share for people you don’t follow (0–0.8)', halfLifeHours: 'Freshness half-life (hours)',
   maxPerAuthorPerPage: 'Max posts per author per page', maxSameCategoryRun: 'Max same-topic run', pageSize: 'Page size', windowDays: 'Candidate window (days)' };
-const when = (t: number) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export function FeedSearch() {
   const { Card, Pill } = KIT;

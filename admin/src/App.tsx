@@ -221,7 +221,7 @@ type Slug = typeof PAGES[number][0];
 
 const money = (n: number) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-const when = (t: string | number) => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) + ' UTC';
+const when = (t: string | number) => new Date(t).toLocaleString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + ' IST';
 const cap = (r: string) => r.charAt(0).toUpperCase() + r.slice(1);
 
 type Route = { slug: Slug; sub: string; q: string };
@@ -665,7 +665,7 @@ function ScheduledPostsCard() {
       <div className="row" style={{ gap: 8, marginBottom: 8 }}>{r.data.enabled ? <Pill tone="mint">scheduling on</Pill> : <Pill tone="gray">scheduling off</Pill>}<small>up to {r.data.maxDays} days ahead · max {r.data.maxPhotos} photos per post</small></div>
       {r.data.items.length === 0 ? <p className="muted">Nothing scheduled right now.</p> :
       <table><thead><tr><th>Goes live</th><th>Author</th><th>Caption</th><th>Photos</th></tr></thead><tbody>
-        {r.data.items.map(x => <tr key={x.id}><td className="mono">{new Date(x.publishAt).toLocaleString()}</td><td>{x.author}</td><td>{x.text}</td><td className="num">{x.photos}</td></tr>)}
+        {r.data.items.map(x => <tr key={x.id}><td className="mono">{new Date(x.publishAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td><td>{x.author}</td><td>{x.text}</td><td className="num">{x.photos}</td></tr>)}
       </tbody></table>}
     </>}
   </Card>;
@@ -2360,7 +2360,7 @@ function RenderPage() {
       <Card title="Jobs" extra={<div className="row"><select value={status} onChange={e => setStatus(e.target.value)}>{['', 'queued', 'running', 'done', 'failed', 'skipped', 'dropped'].map(x => <option key={x} value={x}>{x || 'All'}</option>)}</select><LivePill /><button className="btn sm ghost" onClick={r.reload}>Refresh</button></div>}>
         {d.items.length ? <table><thead><tr><th>Post</th><th>Status</th><th>Tries</th><th>Result</th><th>Updated</th><th /></tr></thead><tbody>
           {d.items.map(j => <tr key={j.postId}><td><code>{j.postId}</code></td><td><b>{j.status}</b></td><td>{j.attempts}</td>
-            <td className="muted">{j.error ?? (j.out ? `${j.durationSec ? j.durationSec.toFixed(1) + ' s · ' : ''}${j.out}` : '—')}</td><td>{new Date(j.at).toLocaleString()}</td>
+            <td className="muted">{j.error ?? (j.out ? `${j.durationSec ? j.durationSec.toFixed(1) + ' s · ' : ''}${j.out}` : '—')}</td><td>{new Date(j.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td>
             <td className="r">{['failed', 'skipped', 'done'].includes(j.status) && <button disabled={busy} className="btn sm ghost" onClick={() => run(() => api(`/admin/render/${j.postId}/retry`, { method: 'POST' }), 'Queued again', r.reload)}>Retry</button>}</td></tr>)}
         </tbody></table> : <p className="empty">No render jobs yet — they appear when someone posts a video Drop.</p>}
       </Card>

@@ -7,7 +7,7 @@ import { api, useApi } from '../api';
 
 const inr = (p?: number | null) => (p == null ? '—' : `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`);
 const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-const day = (t?: number | null) => (t ? new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: '2-digit' }) : '—');
+const day = (t?: number | null) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short', year: '2-digit' }) : '—');
 type Flows = { billings: number; refunds: number; netBillings: number; settled: number; gatewayFees: number; gatewayFeeTax: number; effectiveMdrBps: number | null; recognisedAfterFees?: number };
 type Position = { from: string; to: string; period: Flows; months: ({ month: string } & Flows)[]; trialBalanced: boolean };
 type Deferred = { balance: number; enabled: boolean; releasedByMonth: { month: string; released: number }[]; schedules: { orderId: string; amount: number; unreleased: number; startAt: number; endAt: number; releasedTo: number | null }[] };

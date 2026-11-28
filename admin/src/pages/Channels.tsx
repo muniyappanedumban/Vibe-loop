@@ -25,7 +25,7 @@ export function ChannelsPage() {
     <Gate rs={[r]}>{() => <table><thead><tr><th>Channel</th><th>Owner</th><th>Visibility</th><th className="r">Subscribers</th><th className="r">Updates</th><th>Last update</th><th>Status</th><th /></tr></thead><tbody>
       {r.data!.map(c => <tr key={c.id}><td><b>{c.name}</b>{c.about && <small className="muted"> · {c.about.slice(0, 60)}</small>}</td>
         <td className="mono">{c.owner?.handle ?? '—'}</td><td>{c.public ? <Pill tone="violet">public</Pill> : <Pill tone="gray">private</Pill>}</td>
-        <td className="r num">{c.subscribers}</td><td className="r num">{c.posts}</td><td className="muted">{c.lastPostAt ? new Date(c.lastPostAt).toLocaleString() : '—'}</td>
+        <td className="r num">{c.subscribers}</td><td className="r num">{c.posts}</td><td className="muted">{c.lastPostAt ? new Date(c.lastPostAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'}</td>
         <td>{c.suspended ? <Pill tone="red">suspended</Pill> : <Pill tone="mint">live</Pill>}</td>
         <td className="r"><button className={'btn sm ' + (c.suspended ? 'ghost' : 'danger')} disabled={!!busy} onClick={() => flip(c)}>{c.suspended ? 'Restore' : 'Suspend'}</button></td></tr>)}
       {!r.data!.length && <tr><td colSpan={8} className="empty">No channels{q ? ' match' : ' yet'}.</td></tr>}
