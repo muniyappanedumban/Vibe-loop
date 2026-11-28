@@ -7,7 +7,7 @@ const ST = ['open', 'planned', 'in_progress', 'done', 'declined'] as const;
 export function IdeasDesk() {
   const { Card, Pill } = KIT;
   const [sort, setSort] = useState<'top' | 'new'>('top');
-  const list = useApi<{ items: any[] }>(`/ideas?sort=${sort}&limit=100`); const [note, setNote] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<string | null>(null);
+  const list = useApi<{ items: any[] }>(`/admin/ideas?sort=${sort}`); const [note, setNote] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<string | null>(null);
   const act = async (p: string, body: object) => { try { await api(p, { method: 'POST', body }); setMsg('Saved'); list.reload(); } catch (e) { setMsg((e as Error).message); } };
   return <Card title="User ideas" extra={<div className="row">{(['top', 'new'] as const).map(s => <button key={s} className={'btn sm ' + (sort === s ? 'prism' : 'ghost')} onClick={() => setSort(s)}>{s}</button>)}</div>}>
     {msg ? <p className="small">{msg}</p> : null}
@@ -15,7 +15,7 @@ export function IdeasDesk() {
       <table><thead><tr><th>Votes</th><th>Idea</th><th>Status</th><th>Set status</th><th>Merge into</th></tr></thead><tbody>
         {list.data.items.map(i => <tr key={i.id}>
           <td><b>{i.votes}</b></td>
-          <td><b>{i.title}</b><div className="small muted" style={{ maxWidth: 420 }}>{i.body}</div><div className="small muted">{i.module} · by {i.author}</div></td>
+          <td><b>{i.title}</b><div className="small muted" style={{ maxWidth: 420 }}>{i.body}</div><div className="small muted">{i.module} · by {i.author} {i.authorHandle}</div>{i.screenshot ? <a className="small" href={i.screenshot.url} target="_blank" rel="noreferrer">Screenshot (shared with consent)</a> : null}</td>
           <td><Pill tone={i.status === 'done' ? 'green' : i.status === 'declined' ? 'red' : 'amber'}>{i.status}</Pill>{i.note ? <div className="small muted">{i.note}</div> : null}</td>
           <td><div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
             <input aria-label="Note to the author" placeholder="Note to author" value={note[i.id] ?? ''} onChange={e => setNote(n => ({ ...n, [i.id]: e.target.value }))} style={{ minWidth: 160 }} />

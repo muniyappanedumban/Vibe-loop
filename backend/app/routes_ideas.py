@@ -4,6 +4,7 @@
   POST /ideas/{id}/vote           toggle my vote (one per person)                   (A02 feature request vote)
   GET  /me/ideas                  ideas I posted, with status                       (A09 feedback history, A05 status)
   POST /admin/ideas/{id}/status   {status: open|planned|in_progress|done|declined, note}   staff (perm "support")
+  GET  /admin/ideas               staff list incl. consented screenshots (A04 screenshot consent)
   POST /admin/ideas/{id}/merge    {into}                                            staff: duplicate ideas → votes merge
 The author is shown as a first name only (A08 feedback privacy); staff see the handle. Authors get a notice on status
 changes (A07 follow-up). No migration: kv ns "idea" (key = idea id), votes inside the idea record (voter ids, capped).
@@ -23,7 +24,7 @@ from . import catalog10k as K
 router = APIRouter()
 NS = "idea"
 STAFF = perm("support")
-ITEM = {"suggest": K.item_id(82, 1, 1), "vote": K.item_id(82, 2, 1), "board": K.item_id(82, 6, 1), "status": K.item_id(82, 5, 1)}
+ITEM = {"screenshot": K.item_id(82, 4, 1), "suggest": K.item_id(82, 1, 1), "vote": K.item_id(82, 2, 1), "board": K.item_id(82, 6, 1), "status": K.item_id(82, 5, 1)}
 STATUSES = ("open", "planned", "in_progress", "done", "declined", "merged")
 
 
@@ -34,12 +35,15 @@ def _pub(db: Session, v: dict, u: M.User, staff=False) -> dict:
     out = {k: v.get(k) for k in ("id", "title", "body", "module", "status", "note", "at", "mergedInto")}
     out.update(votes=len(v.get("voters", [])), voted=u.id in v.get("voters", []), mine=v["by"] == u.id,
                author=(a.name.split(" ")[0] if a else "Someone"))
-    if staff: out["authorHandle"] = a.handle if a else None
+    if staff: out["authorHandle"] = a.handle if a else None; out["screenshot"] = v.get("screenshot")   # staff only, never public
+    elif v["by"] == u.id: out["hasScreenshot"] = bool(v.get("screenshot"))
     return out
 
 
 class IdeaIn(BaseModel):
     title: str = Field(min_length=5, max_length=120); body: str = Field(default="", max_length=2000); module: Literal["hush", "glow", "both"] = "both"
+    screenshotUrl: str | None = Field(default=None, max_length=200)   # A04: own private upload, staff-only
+    screenshotConsent: bool = False                                    # must be true to attach — it may show personal content
 
 @router.post("/ideas")
 def add(b: IdeaIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -47,9 +51,16 @@ def add(b: IdeaIn, u: M.User = Depends(current_user), db: Session = Depends(get_
     from .ratelimit import enforce
     enforce("appeal", "idea:" + u.id)
     if u.suspended: raise HTTPException(403, "Not available while the account is restricted")
+    shot = None
+    if b.screenshotUrl:
+        K.require_on(db, ITEM["screenshot"], _app(b.module))
+        if not b.screenshotConsent: raise HTTPException(400, "Tick the box to agree that our team can see this screenshot")
+        mf = db.get(M.MediaFile, b.screenshotUrl.split("/")[-1].split(".")[0]) if b.screenshotUrl.startswith("/media/") else None
+        if not mf or mf.owner_id != u.id or mf.kind != "image": raise HTTPException(400, "Attach a screenshot you uploaded")
+        shot = {"url": b.screenshotUrl, "consentAt": M.now_ms()}
     iid = "idea_" + secrets.token_hex(5)
     v = {"id": iid, "by": u.id, "title": " ".join(b.title.split()), "body": b.body.strip(), "module": b.module, "status": "open", "note": "",
-         "at": M.now_ms(), "voters": [u.id]}
+         "at": M.now_ms(), "voters": [u.id], "screenshot": shot}
     db.add(M.KV(ns=NS, key=iid, value=v)); audit(db, u.handle, "idea.add", iid); db.commit()
     return _pub(db, v, u)
 
@@ -93,6 +104,11 @@ def set_status(iid: str, b: StatusIn, a: M.User = Depends(STAFF), db: Session = 
     return _pub(db, r.value, a, staff=True)
 
 class MergeIn(BaseModel): into: str = Field(min_length=3, max_length=40)
+
+@router.get("/admin/ideas")
+def admin_list(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    rows = sorted((r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS))), key=lambda v: (-len(v.get("voters", [])), -v["at"]))
+    return {"items": [_pub(db, v, a, staff=True) for v in rows[:300]]}
 
 @router.post("/admin/ideas/{iid}/merge")
 def merge(iid: str, b: MergeIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):

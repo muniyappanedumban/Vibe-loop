@@ -46,6 +46,11 @@ def send_digests(db: Session, now_ms: int | None = None) -> int:
         day = local.strftime("%Y-%m-%d")
         if local.hour != HOUR or p.get("digestLast") == day: continue
         n, text = summary(db, row.user_id, now_ms)
+        if K.enabled(K.state(db), K.item_id(83, 8, 1), "hush"):      # CAT10K M083.A08: fold Hood activity into the same evening notice
+            from .routes_hood_discovery import hood_activity
+            u = db.get(M.User, row.user_id); hoods = hood_activity(db, u, now_ms - 86_400_000) if u else []
+            if hoods:
+                n += len(hoods); text = ", ".join(x for x in (text, f"activity in {len(hoods)} Hood{'s' if len(hoods) != 1 else ''} ({hoods[0]['name']}…)") if x)
         row.prefs = {**p, "digestLast": day}
         if n:
             db.add(M.Notice(user_id=row.user_id, kind="digest", title=f"Today: {n} thing{'s' if n != 1 else ''} you haven't seen", body=text, route="Notifications", params={}))

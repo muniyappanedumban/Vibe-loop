@@ -12,6 +12,8 @@ const LANG: Record<string, string> = { en: 'English', hi: 'हिन्दी', 
 export function HoodDiscover({ navigation }: any) {
   const tagsOn = useCatalogOn(itemId(83, 2, 1), 'hush'); const langOn = useCatalogOn(itemId(83, 7, 1), 'hush'); const saveOn = useCatalogOn(itemId(83, 9, 1), 'hush');
   const [tab, setTab] = useState<'all' | 'saved'>('all'); const [q, setQ] = useState(''); const [tag, setTag] = useState<string | null>(null); const [lang, setLang] = useState<string | null>(null);
+  const digestOn = useCatalogOn(itemId(83, 8, 1), 'hush'); const [act, setAct] = useState<any[]>([]);
+  useEffect(() => { if (digestOn) call<any>('GET', '/me/hood-digest?days=7').then(r => setAct(r.items)).catch(() => {}); }, [digestOn]);
   const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const [tags, setTags] = useState<any[]>([]);
   const load = () => { setErr(null);
     if (tab === 'saved') { call<any>('GET', '/me/saved-hoods').then(r => setRows(r.items)).catch(e => setErr(e.message)); return; }
@@ -23,6 +25,8 @@ export function HoodDiscover({ navigation }: any) {
   return <Screen>
     <Header title="Find Hoods" sub="Communities by topic and language" />
     {saveOn ? <Segmented options={[{ key: 'all', label: 'Discover' }, { key: 'saved', label: 'Saved' }]} value={tab} onChange={setTab as any} /> : null}
+    {act.length ? <Card style={{ marginVertical: 8 }}><Text style={T.h3}>This week in your Hoods</Text>
+      {act.slice(0, 5).map(a => <Text key={a.id} style={T.small} onPress={() => navigation.navigate('TownRoom', { id: a.id })}>{a.name}: {a.messages} messages{a.boardPosts ? `, ${a.boardPosts} board posts` : ''}{a.newMembers ? `, ${a.newMembers} new members` : ''}</Text>)}</Card> : null}
     {tab === 'all' ? <>
       <Field placeholder="Search Hoods" value={q} onChangeText={setQ} onEndEditing={load} returnKeyType="search" />
       {tagsOn && tags.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false}><View style={{ flexDirection: 'row', gap: 6, marginVertical: 6 }}>

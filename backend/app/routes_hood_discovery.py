@@ -6,6 +6,7 @@ kv "hood_saved"/<user id> = {ids: [...]}. Region tagging is vibeloop2's #391 (kv
   GET  /towns/{tid}/welcome     new-member guide (members only)                                    (A05)
   GET  /me/saved-hoods · POST/DELETE /me/saved-hoods/{tid}                                         (A09 save community)
   GET  /towns/tags              tags in use with counts (for filter chips)
+  GET  /me/hood-digest?days=7   activity in Hoods you're in or saved: new messages, board posts, new members   (A08)
 Each behind its catalogue switch (Hush app): catalog10k.require_on.
 """
 import re
@@ -20,7 +21,7 @@ from . import catalog10k as K
 
 router = APIRouter()
 META, SAVED = "town_meta", "hood_saved"
-ITEM = {"tags": K.item_id(83, 2, 1), "directory": K.item_id(83, 3, 1), "guide": K.item_id(83, 5, 1), "language": K.item_id(83, 7, 1), "save": K.item_id(83, 9, 1)}
+ITEM = {"digest": K.item_id(83, 8, 1), "tags": K.item_id(83, 2, 1), "directory": K.item_id(83, 3, 1), "guide": K.item_id(83, 5, 1), "language": K.item_id(83, 7, 1), "save": K.item_id(83, 9, 1)}
 LANGS = ("en", "hi", "ta", "te", "kn", "ml", "bn", "mr", "gu", "pa", "or", "as", "ur", "kok", "ne", "sa", "sd", "ks", "mni", "brx", "doi", "mai", "sat")
 TAG = re.compile(r"^[a-z0-9][a-z0-9 -]{1,23}$")
 
@@ -120,3 +121,25 @@ def unsave(tid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     from .kvutil import kv_lock
     r = kv_lock(db, SAVED, u.id, {"ids": []}); r.value = {"ids": [x for x in (r.value or {}).get("ids", []) if x != tid]}; db.commit()
     return {"saved": False}
+
+
+def hood_activity(db: Session, u: M.User, since: int) -> list[dict]:
+    """Per Hood you belong to or saved: new messages (not yours), board posts and new members since `since`."""
+    from sqlalchemy import func
+    mine = set(db.scalars(select(M.TownMember.town_id).where(M.TownMember.user_id == u.id))) | set(_saved(db, u.id))
+    out = []
+    for t in db.scalars(select(M.Town).where(M.Town.id.in_(mine), M.Town.suspended == False)):  # noqa: E712
+        chans = select(M.TownChannel.id).where(M.TownChannel.town_id == t.id)
+        member = db.get(M.TownMember, (t.id, u.id)) is not None
+        msgs = db.scalar(select(func.count()).select_from(M.TownMessage).where(M.TownMessage.channel_id.in_(chans), M.TownMessage.at > since,
+                                                                               M.TownMessage.sender != u.id)) or 0 if (member or t.open) else 0
+        board = db.scalar(select(func.count()).select_from(M.TownBoard).where(M.TownBoard.town_id == t.id, M.TownBoard.at > since)) or 0
+        joined = db.scalar(select(func.count()).select_from(M.TownMember).where(M.TownMember.town_id == t.id, M.TownMember.at > since, M.TownMember.user_id != u.id)) or 0
+        if msgs or board or joined: out.append({"id": t.id, "name": t.name, "messages": msgs, "boardPosts": board, "newMembers": joined})
+    return sorted(out, key=lambda x: -(x["messages"] + 5 * x["boardPosts"]))
+
+@router.get("/me/hood-digest")
+def hood_digest(days: int = Query(7, ge=1, le=30), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    K.require_on(db, ITEM["digest"], "hush")
+    items = hood_activity(db, u, M.now_ms() - days * 86_400_000)
+    return {"days": days, "items": items[:30], "hoodsWithActivity": len(items)}

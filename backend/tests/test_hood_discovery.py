@@ -27,3 +27,13 @@ def test_switches(client, riya):
     switch("M083.A09", False); assert client.get("/me/saved-hoods", headers=riya).status_code == 403; switch("M083.A09", True)
     switch("M083", False); assert client.get("/towns/discover", headers=riya).status_code == 403; switch("M083", True)
     assert client.get("/towns/discover", headers=riya).status_code == 200
+
+def test_hood_digest(client, riya):
+    t = client.post("/towns", headers=riya, json={"name": "Tamil Readers", "about": "books"}).json()
+    a1 = u(client, "u1"); client.post(f"/towns/{t['id']}/join", headers=a1, json={"acceptRules": True})
+    from app import models as M
+    with SessionLocal() as db:
+        ch = db.query(M.TownChannel).filter(M.TownChannel.town_id == t["id"]).first()
+        db.add(M.TownMessage(channel_id=ch.id, sender=client.get("/me", headers=a1).json()["id"], text="hello")); db.commit()
+    d = client.get("/me/hood-digest?days=1", headers=riya).json()
+    row = next(x for x in d["items"] if x["id"] == t["id"]); assert row["messages"] == 1 and row["newMembers"] == 1
