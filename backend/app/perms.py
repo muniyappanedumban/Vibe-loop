@@ -13,10 +13,10 @@ from .security import current_user
 # EM-19: platform/Hush/Glow/regional admins, support manager vs agent, ads/brand/verification/creator managers, config,
 # devops and compliance roles. Module (Hush/Glow) and zone scope live in staff_security (kv ns "staff_scope").
 NEW_ROLES = ("custom", "hush_admin", "glow_admin", "regional_admin", "support_manager", "ads_manager", "brand_manager", "verification_manager",
-             "creator_manager", "config_manager", "devops_admin", "compliance_officer")
+             "creator_manager", "config_manager", "devops_admin", "compliance_officer", "translator", "campaign_reviewer", "read_only")
 STAFF_ROLES = ("owner", "super_admin", "ops_admin", "moderator", "security_admin", "finance_admin", "marketing_admin", "analyst", "support", "rights_reviewer", "auditor", "admin") + NEW_ROLES
 EDITABLE_ROLES = ("super_admin", "ops_admin", "moderator", "security_admin", "finance_admin", "marketing_admin", "analyst", "support", "rights_reviewer", "auditor") + NEW_ROLES
-ROLE_LABELS = {"super_admin": "Platform Admin", "support": "Support Agent", "support_manager": "Support Manager"}
+ROLE_LABELS = {"super_admin": "Platform Admin", "support": "Support Agent", "support_manager": "Support Manager", "read_only": "Read-only", "campaign_reviewer": "Campaign Reviewer"}
 LEGACY = {"admin": "super_admin"}  # pre-matrix role name keeps working with super_admin grants
 
 AREAS = {
@@ -26,6 +26,7 @@ AREAS = {
     "config": "Switches, app settings, zones, languages, integrations", "security": "Sessions, 2FA, abuse, E2EE",
     "privacy": "Privacy requests, retention", "ops": "Realtime, calls, push, uploads, health", "audit": "Paper trail",
     "analytics": "Dashboards and stats", "roles": "See the role matrix", "rights": "Media rights registry, licences, upload rights review",
+    "languages": "Translations and language packs", "adreview": "Review ad campaigns and creatives (approve / reject / remove)",
 }
 READ_ONLY = {"audit", "analytics", "roles"}
 PERMISSIONS = [f"{a}.{x}" for a in AREAS for x in (("read",) if a in READ_ONLY else ("read", "write"))]
@@ -49,8 +50,8 @@ OWNER_ONLY = "roles.manage"
 def _rw(*areas): return [f"{a}.{x}" for a in areas for x in (("read",) if a in READ_ONLY else ("read", "write"))]
 DEFAULT_MATRIX: dict[str, list[str]] = {
     "super_admin": list(PERMISSIONS),
-    "ops_admin": _rw("config", "ops", "content") + ["users.read", "moderation.read", "support.read", "analytics.read", "audit.read"],
-    "moderator": _rw("moderation") + ["users.read", "content.read", "support.read"],
+    "ops_admin": _rw("config", "ops", "content", "languages") + ["users.read", "moderation.read", "support.read", "analytics.read", "audit.read"],
+    "moderator": _rw("moderation", "adreview") + ["users.read", "content.read", "support.read"],
     "security_admin": _rw("security", "privacy", "users") + ["moderation.read", "ops.read", "audit.read"],
     "finance_admin": _rw("finance") + ["users.read", "analytics.read", "audit.read", "marketing.read"],
     "marketing_admin": _rw("marketing", "content") + ["analytics.read", "users.read"],
@@ -64,13 +65,17 @@ DEFAULT_MATRIX: dict[str, list[str]] = {
     "glow_admin": _rw("moderation", "content", "support") + ["users.read", "marketing.read", "analytics.read", "audit.read"],
     "regional_admin": _rw("moderation", "support", "content") + ["users.read", "analytics.read"],
     "support_manager": _rw("support", "users") + ["moderation.read", "privacy.read", "content.read", "analytics.read", "audit.read"],
-    "ads_manager": _rw("marketing") + ["finance.read", "analytics.read", "users.read", "content.read"],
+    "ads_manager": _rw("marketing", "adreview") + ["finance.read", "analytics.read", "users.read", "content.read"],
     "brand_manager": ["marketing.read", "marketing.write", "content.read", "analytics.read"],
     "verification_manager": _rw("users") + ["finance.read", "moderation.read", "audit.read"],
     "creator_manager": _rw("content", "rights") + ["users.read", "finance.read", "analytics.read"],
-    "config_manager": _rw("config") + ["ops.read", "audit.read"],
+    "config_manager": _rw("config", "languages") + ["ops.read", "audit.read"],
     "devops_admin": _rw("ops") + ["config.read", "security.read", "audit.read", "analytics.read"],
     "compliance_officer": _rw("privacy") + ["audit.read", "users.read", "security.read", "finance.read", "moderation.read"],
+    # India-only admin spec §14 (vibeloop6 request): translator, campaign reviewer, read-only
+    "translator": _rw("languages") + ["content.read"],
+    "campaign_reviewer": _rw("adreview") + ["marketing.read", "analytics.read"],   # reviews only — no marketing.write (policy) or finance (spend)
+    "read_only": [p for p in PERMISSIONS if p.endswith(".read") and p.split(".")[0] not in ("audit", "security", "finance")],
 }
 
 def granular_on(db: Session, u) -> bool:

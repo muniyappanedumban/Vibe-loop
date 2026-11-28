@@ -24,3 +24,15 @@ def test_limited_role_blocks_delete_and_export(client, admin):
     assert client.get("/admin/privacy/users/usr_riya/export", headers=h).status_code == 403
     assert client.put("/admin/roles/security_admin", headers=admin, json={"perms": base + ["privacy.export"]}).status_code == 200
     assert client.get("/admin/privacy/users/usr_riya/export", headers=h).status_code != 403
+
+def test_section14_roles(client, admin):
+    """translator manages language packs only; campaign_reviewer reviews only; read_only reads but not audit/security/finance."""
+    from app.perms import DEFAULT_MATRIX, expand_actions
+    t, cr, ro = (expand_actions(set(DEFAULT_MATRIX[r])) for r in ("translator", "campaign_reviewer", "read_only"))
+    assert "languages.write" in t and not any(p.startswith(("config.", "finance.", "users.")) for p in t)
+    assert "adreview.write" in cr and "marketing.write" not in cr and not any(p.startswith("finance.") for p in cr)
+    assert all(p.endswith(".read") for p in ro) and not any(p.split(".")[0] in ("audit", "security", "finance") for p in ro)
+    h = login(client, "u3@demo.vibeloop.app")
+    with SessionLocal() as db: db.get(M.User, client.get("/me", headers=h).json()["id"]).role = "campaign_reviewer"; db.commit()
+    assert client.get("/admin/money/settings", headers=h).status_code == 403                     # no finance
+    assert client.post("/admin/campaigns/nope/review", headers=h, json={"action": "approve"}).status_code in (404, 422)   # allowed to try a review
