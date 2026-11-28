@@ -1,5 +1,6 @@
 {$API_HOST} {
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	encode zstd gzip   # PERF-1: JSON responses compressed (often 5-10x smaller)
 	reverse_proxy api:8000
 }
 
@@ -8,6 +9,7 @@
 	header X-Frame-Options DENY
 	header X-Content-Type-Options nosniff
 	header Referrer-Policy strict-origin-when-cross-origin
+	encode zstd gzip   # PERF-1: the web app bundle (~2.4 MB) goes out as ~0.6 MB
 	# User app (web build) for testers: https://ADMIN_HOST/app/ — files from deploy/staging/web-app (publish-web-app.sh)
 	redir /app /app/
 	handle_path /app/* {
@@ -15,6 +17,8 @@
 		header X-Robots-Tag "noindex, nofollow"
 		@shell path / /index.html
 		header @shell Cache-Control "no-store"
+		@hashed path /_expo/static/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"   # file names change on every build
 		root * /srv/app
 		try_files {path} /index.html
 		file_server
