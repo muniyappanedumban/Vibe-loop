@@ -98,6 +98,11 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             if module == "social" and prof(u)["focus_social_muted"]: return  # Focus Switch
             if in_quiet_hours(u.settings or {}): return
             if ((u.settings or {}).get("pushPausedUntil") or 0) > M.now_ms(): return  # curated #038: one-tap pause
+            budget = ((u.settings or {}).get("push") or {}).get("budgetPerHour")  # proposal P10: you set the ceiling; calls + account alerts are exempt
+            if budget and CATEGORY.get(kind, "account") not in ("calls", "account"):
+                ntok = max(1, sum(1 for t in toks if t.provider == "expo"))
+                sent = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == uid, M.PushSend.status == "sent", M.PushSend.at > M.now_ms() - 3_600_000)) or 0
+                if sent >= int(budget) * ntok: return  # still in the in-app notifications list
             if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return   # per-category switch
             if module != "social":
                 gate = hush_gate(db, u, kind, data)
@@ -160,10 +165,11 @@ def _receipts(items: list, hdr: dict):
 class PushPrefs(BaseModel):
     messages: bool | None = None; calls: bool | None = None; social: bool | None = None
     money: bool | None = None; location: bool | None = None; account: bool | None = None
+    budgetPerHour: int | None = Field(default=None, ge=0, le=60)  # P10: 0 = no limit
 @router.get("/me/push-prefs")
 def get_push_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = ((u.settings or {}).get("push") or {})
-    return {"categories": {c: p.get(c) is not False for c in CATEGORIES},
+    return {"categories": {c: p.get(c) is not False for c in CATEGORIES}, "budgetPerHour": p.get("budgetPerHour"),
             "devices": db.scalar(select(func.count()).select_from(M.PushToken).where(M.PushToken.user_id == u.id)) or 0,
             "quietHours": (u.settings or {}).get("quietHours") or {"on": False},
             "pausedUntil": p_until if (p_until := (u.settings or {}).get("pushPausedUntil") or 0) > M.now_ms() else None}
@@ -178,7 +184,7 @@ def pause_push(b: PauseIn, u: M.User = Depends(current_user), db: Session = Depe
 @router.put("/me/push-prefs")
 def put_push_prefs(b: PushPrefs, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = dict(u.settings or {}); p = dict(s.get("push") or {})
-    for c, v in b.model_dump(exclude_none=True).items(): p[c] = bool(v)
+    for c, v in b.model_dump(exclude_none=True).items(): p[c] = (int(v) or None) if c == "budgetPerHour" else bool(v)
     s["push"] = p; u.settings = s; db.commit(); return get_push_prefs(u, db)
 
 class TokenIn(BaseModel):

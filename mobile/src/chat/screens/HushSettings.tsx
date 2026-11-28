@@ -412,8 +412,9 @@ export function HushAbout({ navigation, route }: any) {
 
 /** Curated #038: pause every notification until a clear end time (security alerts still come through). */
 function PausePings() {
-  const [until, setUntil] = useState<number | null>(null); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { call<{ pausedUntil: number | null }>('GET', '/me/push-prefs').then(r => setUntil(r.pausedUntil ?? null)).catch(() => {}); }, []);
+  const [until, setUntil] = useState<number | null>(null); const [err, setErr] = useState<string | null>(null); const [budget, setBudget] = useState<number | null>(null);
+  useEffect(() => { call<{ pausedUntil: number | null; budgetPerHour?: number | null }>('GET', '/me/push-prefs').then(r => { setUntil(r.pausedUntil ?? null); setBudget(r.budgetPerHour ?? null); }).catch(() => {}); }, []);
+  const setB = (n: number) => call<{ budgetPerHour: number | null }>('PUT', '/me/push-prefs', { budgetPerHour: n }).then(r => setBudget(r.budgetPerHour ?? null)).catch(e => setErr(e.message));
   const set = (minutes?: number) => call<{ pausedUntil: number | null }>('PUT', '/me/push-pause', minutes ? { minutes } : {}).then(r => { setUntil(r.pausedUntil); setErr(null); }).catch(e => setErr(e.message));
   const live = until && until > Date.now();
   return (
@@ -422,6 +423,9 @@ function PausePings() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
         {live ? <CChip icon="bell" label="Resume now" onPress={() => set()} /> : ([[30, '30 min'], [60, '1 hour'], [480, '8 hours'], [1440, '1 day']] as const).map(([m, l]) => <CChip key={m} icon="mute" label={`Pause ${l}`} onPress={() => set(m)} />)}
       </View>
+      <Text style={[ct.small, { marginTop: 10 }]}>Most notifications per hour (calls and account alerts always come through; the rest wait in the app)</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>{([[0, 'No limit'], [5, '5'], [10, '10'], [20, '20']] as const).map(([n, l]) =>
+        <CChip key={n} label={l} active={(budget ?? 0) === n} onPress={() => setB(n)} />)}</View>
       {err ? <Text style={[ct.small, { color: CC.coral }]} accessibilityRole="alert">{err}</Text> : null}
     </View>
   );
