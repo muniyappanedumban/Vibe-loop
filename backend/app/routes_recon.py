@@ -38,7 +38,7 @@ class RefundIn(BaseModel):
     reason: str = Field(default="", max_length=200)
 
 @router.post("/admin/money/refunds")
-def create_refund(b: RefundIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session = Depends(get_db)):
     o = db.get(M.Order, b.orderId)
     if not o: raise HTTPException(404, "Order not found")
     if o.status != "paid": raise HTTPException(409, f"Only paid orders can be refunded (status: {o.status})")
@@ -75,7 +75,7 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
     return o
 
 @router.put("/admin/money/refunds/{rid}")
-def update_refund(rid: str, b: RefundUpdate, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def update_refund(rid: str, b: RefundUpdate, a: M.User = Depends(perm("refunds.approve")), db: Session = Depends(get_db)):
     """Manual settlement (refund done in the provider dashboard). Provider-sent refunds settle via webhook or sync."""
     r = db.get(R.Refund, rid)
     if not r: raise HTTPException(404, "Refund not found")
@@ -85,7 +85,7 @@ def update_refund(rid: str, b: RefundUpdate, a: M.User = Depends(FIN), db: Sessi
     return {**refund_json(r), "orderStatus": o.status if o else None}
 
 @router.post("/admin/money/refunds/{rid}/send")
-def send_refund(rid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def send_refund(rid: str, a: M.User = Depends(perm("refunds.approve")), db: Session = Depends(get_db)):
     """Send a requested refund through the order's provider (Razorpay/Cashfree; test mode on staging). The refund
     becomes `processing` and settles from the provider's refund webhook (or the scheduled sync)."""
     from .routes_integrations import get_config
@@ -138,7 +138,7 @@ def sync_processing(db: Session) -> dict:
     db.flush(); return done
 
 @router.get("/admin/money/refunds")
-def list_refunds(status: str | None = None, orderId: str | None = None, limit: int = 100, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def list_refunds(status: str | None = None, orderId: str | None = None, limit: int = 100, a: M.User = Depends(perm("refunds")), db: Session = Depends(get_db)):
     q = select(R.Refund).order_by(R.Refund.at.desc()).limit(max(1, min(limit, 500)))
     if status: q = q.where(R.Refund.status == status)
     if orderId: q = q.where(R.Refund.order_id == orderId)
@@ -310,7 +310,7 @@ def run_now(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     audit(db, a.handle, "recon.run_now", r["id"]); db.commit(); return r
 
 @router.post("/admin/money/refunds/sync")
-def sync_now(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def sync_now(a: M.User = Depends(perm("refunds")), db: Session = Depends(get_db)):
     r = sync_processing(db); audit(db, a.handle, "refund.sync", str(r)); db.commit(); return r
 
 

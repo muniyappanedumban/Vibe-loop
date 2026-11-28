@@ -65,7 +65,7 @@ PUBLIC_API_URL = os.environ.get("PUBLIC_API_URL", "").rstrip("/")
 ACCESS_TTL_MIN = max(5, min(int(os.environ.get("ACCESS_TTL_MIN", "720")), 1440))
 JWT_LEEWAY_SEC = int(os.environ.get("JWT_LEEWAY_SEC", "30"))
 APPROVAL_TTL_SEC = 300
-PLATFORM_FEE = float(os.environ.get("PLATFORM_FEE", "0.08"))
+PLATFORM_FEE = float(os.environ.get("PLATFORM_FEE", "0"))
 CORS_ORIGINS = [o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(",") if o.strip()]
 
 # Database pool (per API process). Total connections ≈ replicas × workers × (POOL_SIZE + MAX_OVERFLOW) — keep below Postgres max_connections / PgBouncer.

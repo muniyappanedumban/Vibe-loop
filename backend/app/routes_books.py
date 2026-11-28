@@ -41,7 +41,7 @@ class PaidIn(BaseModel):
     reference: str = Field(min_length=3, max_length=80)  # bank UTR / provider transfer id
 
 @router.post("/admin/payouts/{pid}/paid")
-def mark_paid(pid: str, b: PaidIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def mark_paid(pid: str, b: PaidIn, a: M.User = Depends(perm("payouts.approve")), db: Session = Depends(get_db)):
     """After an approved payout has actually been sent, record the transfer reference; the ledger row becomes paid."""
     p = db.get(M.Payout, pid)
     if not p: raise HTTPException(404, "Payout not found")
@@ -59,7 +59,7 @@ class FailedIn(BaseModel):
     reason: str = Field(min_length=3, max_length=150)
 
 @router.post("/admin/payouts/{pid}/failed")
-def mark_failed(pid: str, b: FailedIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def mark_failed(pid: str, b: FailedIn, a: M.User = Depends(perm("payouts")), db: Session = Depends(get_db)):
     """The transfer bounced: amount returns to the creator's available balance."""
     p = db.get(M.Payout, pid)
     if not p: raise HTTPException(404, "Payout not found")

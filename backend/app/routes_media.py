@@ -102,7 +102,9 @@ def _viewer_id(db: Session, authorization: str) -> str | None:
 def signed_ok(m: M.MediaFile, name: str, exp: int | None, sig: str | None) -> bool:
     """A live attachment signature — or, for view-once media, a live snap signature."""
     if not (exp and sig and exp >= time.time()): return False
-    return _eq(sig, _media_sig(name, exp)) or (m.view_once and _eq(sig, _snap_sig(name, exp)))
+    if _eq(sig, _media_sig(name, exp)) or (m.view_once and _eq(sig, _snap_sig(name, exp))): return True
+    from .media_rights import dl_sig  # §5 download links (own namespace, 5 min); never for view-once media
+    return not m.view_once and _eq(sig, dl_sig(name, exp))
 
 def can_read_private(db: Session, m: M.MediaFile, name: str, authorization: str, exp: int | None, sig: str | None) -> bool:
     if signed_ok(m, name, exp, sig): return True

@@ -21,10 +21,12 @@ from . import routes_txmon as _TX  # noqa: E402  ADMIN-3 transaction monitor
 router.include_router(_TX.router)
 from . import pay_methods as _PM  # noqa: E402  ADMIN-4 payment methods
 router.include_router(_PM.router)
+from . import price_book as _PB  # noqa: E402  HGV2-07 price book, quotes, service orders
+router.include_router(_PB.router)
 from .perms import perm
 STAFF = perm("finance")
 FLAGS = ["money", "subscriptions", "store", "tips", "ads", "platformFees"]
-DEFAULT_SETTINGS = {**{k: False for k in FLAGS}, "feePercent": 8.0, "minPayout": 50000, "currency": "INR", "holdDays": 7}
+DEFAULT_SETTINGS = {**{k: False for k in FLAGS}, "feePercent": 0.0, "minPayout": 50000, "currency": "INR", "holdDays": 7}  # §13: percentage fees off until approved
 DEFAULT_COUNTRIES = {"IN": {"currency": "INR", "symbol": "₹"}, "US": {"currency": "USD", "symbol": "$"}, "GB": {"currency": "GBP", "symbol": "£"}, "AE": {"currency": "AED", "symbol": "AED "}}
 NOT_CONFIGURED = "Payments not configured by admin"
 MONTH_MS = 30 * 86_400_000
@@ -104,6 +106,8 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
     from . import ledger  # authoritative creator/platform ledger; commission from versioned rules (falls back to feePercent)
     sp = ledger.record_paid_order(db, o)
     if sp and o.creator_id and o.kind != "subscription": o.fee = sp["commission"]
+    if o.kind == "service":
+        from .price_book import on_paid; on_paid(db, o)  # HGV2-07: order lines paid (services activate from here, never from the client)
     if o.kind in ("gift", "membership"):
         from .routes_earn import on_earn_paid; on_earn_paid(db, o)  # gift delivered / membership started or extended
     audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} fee {o.fee}")

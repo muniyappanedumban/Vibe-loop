@@ -146,7 +146,7 @@ def settle(db: Session, payout_id: str, status: str, ref: str | None, by: str, r
 class SendIn(BaseModel): provider: Literal["razorpayx", "cashfreePayouts", "sandbox"]
 
 @router.post("/admin/payouts/{pid}/send")
-def send_payout(pid: str, b: SendIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def send_payout(pid: str, b: SendIn, a: M.User = Depends(perm("payouts.approve")), db: Session = Depends(get_db)):
     from .routes_integrations import get_config
     from .providers import razorpayx, cashfree_payouts
     from .providers.common import ProviderError
@@ -181,7 +181,7 @@ def send_payout(pid: str, b: SendIn, a: M.User = Depends(FIN), db: Session = Dep
     return {"id": p.id, "status": p.status, "provider": b.provider, "ref": res.get("ref")}
 
 @router.get("/admin/payouts/{pid}/transfer")
-def transfer(pid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def transfer(pid: str, a: M.User = Depends(perm("payouts")), db: Session = Depends(get_db)):
     t = db.get(PayoutTransfer, pid)
     if not t: raise HTTPException(404, "Not sent through a provider")
     return {"payoutId": t.payout_id, "provider": t.provider, "ref": t.ref, "status": t.status, "error": t.error, "sentBy": t.sent_by, "at": t.at, "settledAt": t.settled_at}
