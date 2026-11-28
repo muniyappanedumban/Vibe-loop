@@ -108,26 +108,14 @@ def test_discovery_shelves_only_show_opted_in_creators(client, admin, riya):
     assert "quiet local drop" in client.get("/_site/local").text and "quiet local drop" in client.get("/_site/explore").text
 
 
-def test_motion_manager_100_places_off_by_default_admin_controls(client, admin, riya):
-    from app import motion as MO
-    v = client.get("/admin/motion", headers=admin).json()
-    assert len(v["places"]) == 100 and v["enabled"] is False and not any(v["items"].values())
+def test_designs_and_help_rules(client, admin):
+    v = client.get("/admin/site/settings", headers=admin).json()
+    assert v["theme"] == "loop" and len(v["themes"]) >= 12
     h = client.get("/_site/").text
-    assert "@keyframes mv" not in h and "mvFlow" not in h                                   # nothing sent while off
-    assert client.put("/admin/motion", headers=riya, json={"enabled": True}).status_code == 403
-    assert client.put("/admin/motion", headers=admin, json={"items": {"nope": True}}).status_code == 400
-    assert client.put("/admin/motion", headers=admin, json={"graphics": {"homeBanner": "https://evil.example/x.png"}}).status_code == 400
-    assert client.put("/admin/motion", headers=admin, json={"graphics": {"homeBanner": "/media/x.svg"}}).status_code == 400
-    client.put("/admin/motion", headers=admin, json={"items": {"shell.logoFlow": True, "site.selection": True}})
-    assert "mvFlow" not in client.get("/_site/").text                                       # master still off
-    client.put("/admin/motion", headers=admin, json={"enabled": True})
-    h = client.get("/_site/").text
-    assert "animation:mvFlow" in h and "prefers-reduced-motion:no-preference" in h and "::selection" in h
-    assert "mvSpin 18s" not in h                                                            # other places stay off
-    client.put("/admin/motion", headers=admin, json={"groups": {"Hush": True}})
-    assert "mvSpin 18s" in client.get("/_site/hush").text and 'class="pg-hush"' in client.get("/_site/hush").text
-    client.put("/admin/motion", headers=admin, json={"graphics": {"notFoundArt": "/media/abc123.png"}})
-    assert 'src="/media/abc123.png"' in client.get("/_site/p/nope").text
-    client.put("/admin/motion", headers=admin, json={"enabled": False})
-    assert "/media/abc123.png" not in client.get("/_site/p/nope").text and "mvFlow" not in client.get("/_site/").text
-    assert client.post("/admin/motion/rollback", headers=admin).json()["enabled"] is True
+    assert "--b:#5B4CF5" in h and "var(--b)" in h and "#1B2A7A" not in h.split("</style>")[0].split(":root")[1][:60]
+    assert client.put("/admin/site/settings", headers=admin, json={"theme": "nope"}).status_code == 400
+    put(client, admin, theme="saffron"); assert "--b:#B45309" in client.get("/_site/").text
+    assert "do and don't" not in client.get("/_site/help").text                              # starts off
+    put(client, admin, show={"helpRules": True})
+    h = client.get("/_site/help").text
+    assert "Posting on VibeLoop: do and don't" in h and "9:16" in h and "50 MB" in h

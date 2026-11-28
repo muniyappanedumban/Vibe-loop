@@ -7,12 +7,12 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 
 type S = { enabled: boolean; keepLegal: boolean; message: string; sections: Record<string, boolean>; show: Record<string, boolean>;
-  sectionKeys: string[]; showKeys: string[]; history: { at: number; by: string; enabled: boolean }[] };
+  sectionKeys: string[]; showKeys: string[]; theme: string; themes: { key: string; name: string; brand: string; accent: string; bg: string }[]; history: { at: number; by: string; enabled: boolean }[] };
 const SECTION_LABEL: Record<string, string> = { glow: 'Glow page', hush: 'Hush page', features: 'Features', safety: 'Safety', about: 'About', help: 'Help centre',
   blog: 'Blog', legal: 'Privacy, Terms & Delete account', search: 'Search', profiles: 'Creator profiles (/@handle)', posts: 'Drops (/p/…)',
   explore: 'Explore — topic shelves (new, starts off)', local: 'Local — city shelves (new, starts off)', creators: 'Creators list (new, starts off)', mood: 'Mood chips on Explore (new, starts off)' };
 const SHOW_LABEL: Record<string, string> = { counts: 'Reaction, comment & follower counts', video: 'Play videos on the web', related: '“More from” related Drops',
-  share: 'Share buttons + copy link', report: 'Report link', appPrompt: 'Get-the-app prompt' };
+  share: 'Share buttons + copy link', report: 'Report link', appPrompt: 'Get-the-app prompt', helpRules: 'Help: posting do & don’t + sizes (new, starts off)' };
 const when = (t: number) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export function WebsiteControl() {
@@ -34,6 +34,11 @@ export function WebsiteControl() {
       <label className="small">Maintenance message
         <textarea maxLength={300} rows={2} defaultValue={d.message} style={{ width: '100%' }}
           onBlur={e => e.target.value.trim() && e.target.value.trim() !== d.message && put({ message: e.target.value.trim() })} /></label>
+    </Card>
+    <Card title={`Design · ${d.themes.find(t => t.key === d.theme)?.name ?? ''}`}>
+      <p className="note">Pick the website’s colour design. Layout and motion stay the same; the change is live within 5 minutes.</p>
+      <div className="row wrap">{d.themes.map(t => <button key={t.key} className={'btn sm ' + (t.key === d.theme ? 'prism' : 'ghost')} onClick={() => put({ theme: t.key } as Partial<S>, `Design: ${t.name}`)}
+        title={t.name} aria-pressed={t.key === d.theme}><span style={{ display: 'inline-block', width: 14, height: 14, borderRadius: 7, background: `linear-gradient(135deg,${t.brand},${t.accent})`, marginRight: 6, verticalAlign: 'middle' }} />{t.name}</button>)}</div>
     </Card>
     <Card title="Sections" extra={!d.enabled && <Pill tone="gray">Website is off</Pill>}>
       <p className="note">A section that is off answers “not available” and disappears from the menu, footer, search box and sitemap.</p>

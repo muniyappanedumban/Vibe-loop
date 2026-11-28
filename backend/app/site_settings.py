@@ -29,10 +29,27 @@ SECTIONS = ("glow", "hush", "features", "safety", "about", "help", "blog", "lega
             "explore", "local", "creators", "mood")
 # V2 spec 0.3: new optional features start OFF until the owner switches them on (glow.discovery, glow.local, creators, glow.discovery.mood)
 NEW_OFF = ("explore", "local", "creators", "mood")
-SHOW = ("counts", "video", "related", "share", "report", "appPrompt")
+SHOW = ("counts", "video", "related", "share", "report", "appPrompt", "helpRules")
+NEW_SHOW_OFF = ("helpRules",)
+# Site designs (owner 28 Nov: "10 to 50 designs, admin chooses"). Colour sets only; layout and motion stay the same.
+# loop = the landing site's palette (www-staging…: violet #5B4CF5, ink #0D0B1A, lilac background #F6F5FB).
+THEMES = {
+    "loop": ("Loop violet (matches the landing site)", "#5B4CF5", "#D946A8", "#F6F5FB", "#0D0B1A"),
+    "classic": ("Classic navy and pink", "#1B2A7A", "#C13CA8", "#F3F4F8", "#0E1838"),
+    "mint": ("Mint and violet", "#0F766E", "#5B4CF5", "#F2FBF8", "#0B1F1C"),
+    "saffron": ("Saffron", "#B45309", "#5B4CF5", "#FFF8EE", "#1F1305"),
+    "monsoon": ("Monsoon blue", "#1D4ED8", "#0EA5E9", "#F1F6FD", "#0B1530"),
+    "lotus": ("Lotus pink", "#BE185D", "#7C3AED", "#FDF2F8", "#2A0A1A"),
+    "forest": ("Western Ghats green", "#166534", "#CA8A04", "#F3F8F1", "#0C1F12"),
+    "ink": ("Ink and violet", "#111827", "#5B4CF5", "#F5F5F7", "#111827"),
+    "sunset": ("Marina sunset", "#C2410C", "#DB2777", "#FFF4EE", "#24100A"),
+    "lagoon": ("Lagoon teal", "#0E7490", "#14B8A6", "#EFFAFB", "#062A33"),
+    "grape": ("Grape and gold", "#6D28D9", "#D97706", "#F7F4FD", "#1A0B35"),
+    "kolam": ("Kolam red and gold", "#B91C1C", "#CA8A04", "#FFF7F2", "#250808"),
+}
 DEFAULT_MESSAGE = "The VibeLoop website is switched off for maintenance. Please check back soon."
-DEFAULTS = {"enabled": True, "keepLegal": True, "message": DEFAULT_MESSAGE,
-            "sections": {k: k not in NEW_OFF for k in SECTIONS}, "show": {k: True for k in SHOW}}
+DEFAULTS = {"enabled": True, "keepLegal": True, "message": DEFAULT_MESSAGE, "theme": "loop",
+            "sections": {k: k not in NEW_OFF for k in SECTIONS}, "show": {k: k not in NEW_SHOW_OFF for k in SHOW}}
 HISTORY = 10
 
 
@@ -41,7 +58,8 @@ def _merge(v: dict | None) -> dict:
     return {"enabled": bool(v.get("enabled", True)), "keepLegal": bool(v.get("keepLegal", True)),
             "message": str(v.get("message") or DEFAULT_MESSAGE)[:300],
             "sections": {k: bool((v.get("sections") or {}).get(k, k not in NEW_OFF)) for k in SECTIONS},
-            "show": {k: bool((v.get("show") or {}).get(k, True)) for k in SHOW}}
+            "theme": v.get("theme") if v.get("theme") in THEMES else "loop",
+            "show": {k: bool((v.get("show") or {}).get(k, k not in NEW_SHOW_OFF)) for k in SHOW}}
 
 
 def settings(db: Session) -> dict:
@@ -62,6 +80,7 @@ def _save(db: Session, new: dict, who: str, action: str, detail: str):
 
 def _view(db: Session) -> dict:
     return {**settings(db), "sectionKeys": list(SECTIONS), "showKeys": list(SHOW),
+            "themes": [{"key": k, "name": t[0], "brand": t[1], "accent": t[2], "bg": t[3]} for k, t in THEMES.items()],
             "history": [{"at": h["at"], "by": h["by"], "enabled": h["value"].get("enabled", True)} for h in _history(db)]}
 
 
@@ -75,6 +94,9 @@ def put_settings(b: dict, a: M.User = Depends(CFG), db: Session = Depends(get_db
     for k, v in b.items():
         if k in ("enabled", "keepLegal"):
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
+            s[k] = v
+        elif k == "theme":
+            if v not in THEMES: raise HTTPException(400, f"theme is one of {', '.join(THEMES)}")
             s[k] = v
         elif k == "message":
             if not isinstance(v, str) or not 1 <= len(v.strip()) <= 300: raise HTTPException(400, "message is 1–300 characters")

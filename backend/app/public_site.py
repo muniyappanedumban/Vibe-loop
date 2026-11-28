@@ -55,7 +55,7 @@ class GateRoute(APIRoute):
             from .db import SessionLocal
             db = SessionLocal()
             try:
-                s = SS.settings(db); req.state.motion = MO.settings(db)
+                s = SS.settings(db)
                 # One switch (vibeloop1 #351): the product feature key is the master, the Website section is only the web
                 # surface. glow.discovery.mood → features.moodDiscovery, glow.local → features.places. Key absent = OFF.
                 try:
@@ -78,8 +78,6 @@ class GateRoute(APIRoute):
 router = APIRouter(prefix="/_site", include_in_schema=False, route_class=GateRoute)
 me_router = APIRouter()
 me_router.include_router(SS.router)  # /admin/site/* (Mission Control → Website)
-from . import motion as MO
-me_router.include_router(MO.router)  # /admin/motion (Motion & Graphics Manager)
 E = lambda s: html.escape(str(s if s is not None else ""), quote=True)
 NAVY, GLOW, TEAL, GREEN, BG = "#1B2A7A", "#C13CA8", "#0E8C8C", "#0E7A4F", "#F3F4F8"
 CREDIT = "A product of Dendo · Crafted in Dharmapuri, Tamil Nadu"
@@ -149,11 +147,19 @@ def _report(req: Request, what: str) -> str:
             f'{E("Report " + what)}">email support</a> with this link.</p>')
 
 
-def mo(req: Request) -> dict:
-    return getattr(req.state, "motion", None) or MO._merge(None)
+def _tv(css: str) -> str:
+    """Colours → theme variables, so every admin design (site_settings.THEMES) recolours the whole site and the motion places."""
+    for hexv, var in ((NAVY, "var(--b)"), (GLOW, "var(--a)"), (BG, "var(--bg)"), ("#F7F8FB", "var(--bg)"), ("#0E1838", "var(--ink)"), ("#69718C", "var(--mut)")):
+        css = css.replace(hexv, var)
+    return css
 
 
-def gfx(req: Request, slot: str, alt: str = "") -> str: return MO.graphic(mo(req), slot, cfg(req)["base"], alt)
+def _theme(st: dict) -> str:
+    _, b, a, bg, ink = SS.THEMES[st.get("theme", "loop")]
+    return f":root{{--b:{b};--a:{a};--bg:{bg};--ink:{ink};--mut:#6B6880}}"
+
+
+def gfx(req: Request, slot: str, alt: str = "") -> str: return ""  # graphic slots come from the owner-approved motion system (vibeloop3 motionAssets)
 
 
 def site(req: Request) -> dict:
@@ -165,6 +171,7 @@ def page(req: Request, title: str, desc: str, body: str, path: str = "/", index:
     img = og_image or (c["base"] + "/og.png")
     org = {"@context": "https://schema.org", "@type": "Organization", "@id": c["base"] + "/#dendo", "name": "Dendo", "brand": "VibeLoop", "url": c["base"] + "/",
            "logo": c["base"] + "/og.png", "address": {"@type": "PostalAddress", "addressLocality": "Dharmapuri", "addressRegion": "Tamil Nadu", "addressCountry": "IN"}}
+    st = site(req)
     head = f"""<!doctype html><html lang="en-IN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{E(title)}</title><meta name="description" content="{E(desc[:300])}">
@@ -174,7 +181,7 @@ def page(req: Request, title: str, desc: str, body: str, path: str = "/", index:
 <meta property="og:type" content="website"><meta property="og:site_name" content="VibeLoop"><meta property="og:title" content="{E(title)}">
 <meta property="og:description" content="{E(desc[:300])}"><meta property="og:url" content="{E(url)}"><meta property="og:image" content="{E(img)}"><meta property="og:locale" content="en_IN">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc[:200])}"><meta name="twitter:image" content="{E(img)}">
-<style>{CSS}{MO.css(mo(req))}</style>{_ld(org)}{''.join(_ld(x) for x in (ld or []))}</head><body class="pg-{E((path.strip('/').split('/')[0] or 'home').lstrip('@') if not path.startswith('/@') else 'profile')}">"""
+<style>{_theme(st)}{CSS_T}</style>{_ld(org)}{''.join(_ld(x) for x in (ld or []))}</head><body class="pg-{E((path.strip('/').split('/')[0] or 'home').lstrip('@') if not path.startswith('/@') else 'profile')}">"""
     st = site(req); on = st["sections"]; b = E(c["base"]); bare = not st["enabled"]
     here = path.split("?")[0]
     RAIL = [("", "/", "⌂", "Home"), ("explore", "/explore", "◎", "Explore"), ("local", "/local", "⌖", "Local"), ("creators", "/creators", "☺", "Creators"),
@@ -219,7 +226,12 @@ summary{{font-weight:700;cursor:pointer}}.av{{width:72px;height:72px;border-radi
 .row-scroll>*{{scroll-snap-align:start}}.tile{{text-decoration:none;color:#0E1838}}.tile p{{margin:.4em 0}}.vid{{display:flex;align-items:center;justify-content:center;height:140px;border-radius:14px;background:#0E1838;color:#fff;font-size:30px}}
 .chips{{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}}.chip{{padding:6px 14px;border-radius:999px;background:#fff;border:1px solid #E2E6F0;text-decoration:none;font-weight:600}}.chip.on{{background:{NAVY};color:#fff}}.stats{{display:flex;gap:18px;flex-wrap:wrap;color:#69718C;font-size:15px}}.rel{{max-width:720px;margin:20px auto}}.rel .card{{text-decoration:none;color:#0E1838}}.rel .card p{{margin:.3em 0}}@media (max-width:640px){{.top{{position:static}}form input{{min-width:0;width:100%}}form{{width:100%}}.hero{{padding:28px 18px}}}}
 @media (prefers-reduced-motion:no-preference){{.card{{transition:transform .2s}}.card:hover{{transform:translateY(-2px)}}}}
-body{{background:#F7F8FB}}.top{{position:sticky;top:0;z-index:5;display:flex;flex-wrap:nowrap;gap:16px;align-items:center;justify-content:space-between;padding:10px 20px;background:#fff;box-shadow:0 1px 0 #E6E9F2}}
+body{{background:#F7F8FB}}h1,h2{{font-weight:850;letter-spacing:-.02em}}.hero{{background:radial-gradient(120% 140% at 0% 0%,{NAVY} 0%,#0D0B1A 62%)!important;border-radius:28px}}
+.hero h1{{font-size:clamp(34px,6vw,60px)}}.btn.pri,.chip.on{{box-shadow:0 8px 22px -10px {NAVY}}}.brand{{letter-spacing:-.02em}}
+.rules{{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin:8px 0 24px}}.rules .card h2{{display:flex;gap:10px;align-items:center;font-size:20px}}
+.rules ul{{margin:0;padding:0;list-style:none}}.rules li{{display:grid;grid-template-columns:26px 1fr;gap:8px;padding:9px 0;border-top:1px solid #EEECF6}}.rules li:first-child{{border-top:0}}
+.do li:before{{content:'✓';color:#0E8C5A;font-weight:900}}.dont li:before{{content:'✕';color:#C0352B;font-weight:900}}.do{{border-top:5px solid #0E8C5A}}.dont{{border-top:5px solid #C0352B}}
+.sizes{{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:8px 0 24px}}.sizes .card{{text-align:center}}.frame{{margin:0 auto 10px;border:3px solid {NAVY};border-radius:8px;background:linear-gradient(135deg,{BG},#fff)}}.top{{position:sticky;top:0;z-index:5;display:flex;flex-wrap:nowrap;gap:16px;align-items:center;justify-content:space-between;padding:10px 20px;background:#fff;box-shadow:0 1px 0 #E6E9F2}}
 .q{{flex:1;max-width:640px;display:flex;margin:0 auto}}.q input{{flex:1;min-width:0;border-radius:999px 0 0 999px;border:1px solid #D9DDEA;padding:10px 18px;font:inherit;background:#fff}}
 .q button{{border:1px solid #D9DDEA;border-left:0;border-radius:0 999px 999px 0;background:#F1F3F9;padding:0 20px;font-size:18px;cursor:pointer;color:{NAVY}}}.get{{white-space:nowrap}}
 .shell{{display:grid;grid-template-columns:220px minmax(0,1fr);max-width:1720px;margin:0 auto}}.shell.norail{{grid-template-columns:minmax(0,1fr)}}main{{max-width:none;margin:0;padding:20px 24px;min-width:0}}
@@ -245,6 +257,8 @@ body{{background:#F7F8FB}}.top{{position:sticky;top:0;z-index:5;display:flex;fle
 main{{padding:12px}}.top{{padding:8px 12px;gap:10px}}.q button{{padding:0 14px}}.get{{padding:8px 12px;font-size:14px}}.vgrid{{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:22px 14px}}.chips.sticky{{top:105px}}}}
 @media (max-width:520px){{.brand{{font-size:19px}}.get{{display:none}}.vgrid{{grid-template-columns:minmax(0,1fr)}}main{{padding:10px 0}}main>*:not(.vgrid):not(.watch){{margin-left:12px;margin-right:12px}}.vgrid .th{{border-radius:0}}.vgrid .meta{{padding:0 12px}}
 .main-col>*:not(.stage){{margin-left:12px;margin-right:12px}}.stage{{border-radius:0}}.upnext{{padding:0 12px}}.main-col .copy{{width:calc(100% - 24px)}}}}"""
+
+CSS_T = _tv(CSS)
 
 
 def _visible_user(u: M.User | None) -> bool:
@@ -399,7 +413,30 @@ def _one(req: Request, db: Session, slug: str, kinds: tuple, base: str):
 
 
 @router.get("/help", response_class=HTMLResponse)
-def help_list(req: Request, db: Session = Depends(get_db)): return _list(req, db, ("faq", "guide"), "help", "Help centre")
+def help_list(req: Request, db: Session = Depends(get_db)):
+    r = _list(req, db, ("faq", "guide"), "help", "Help centre")
+    if not site(req)["show"]["helpRules"]: return r
+    body = r.body.decode().replace("<h1>Help centre</h1>", "<h1>Help centre</h1>" + HELP_RULES, 1)
+    return HTMLResponse(body, status_code=r.status_code, headers={k: v for k, v in r.headers.items() if k.lower() != "content-length"})
+
+
+# Built-in "Do and don't" guide for posting (Mission Control → Website → show.helpRules, off by default). Only states what the
+# app really does: crop presets 16:9 / 9:16 / 1:1 / 4:5 exist in the editor; uploads are photos ≤ 5 MB and videos ≤ 50 MB.
+_DO = ["Post photos and videos you made, or that you have permission to use.", "Write a caption that says what the Drop really is, then add a few topic tags.",
+       "Pick a thumbnail that shows what is actually in the video.", "Choose the right topic so your Drop lands on the right Explore shelf.",
+       "Crop in the editor before posting: 16:9 for watch videos, 9:16 for Flicks, 1:1 or 4:5 for photos.", "Keep text on images short and large enough to read on a phone.",
+       "Say clearly when a Drop is paid or sponsored (for example “Paid partnership”).", "Use Report on anything harmful. It is private and reviewed by people."]
+_DONT = ["Don't use a thumbnail or caption that tricks people into tapping.", "Don't upload someone else's video, music or photos without the rights.",
+         "Don't post phone numbers, addresses, Aadhaar or other private details — yours or anyone's.", "Don't hide ads: undisclosed paid promotion will be removed.",
+         "Don't buy followers, reactions or views. Fake activity is removed and can cost your account.", "Don't share screenshots of Hush chats publicly without everyone's consent.",
+         "Don't harass, threaten or target anyone, and never post private images of others.", "Don't post content that puts children at risk. It is reported to the authorities."]
+_SIZES = [("16:9", "Watch videos", 160, 90), ("9:16", "Flicks", 72, 128), ("1:1", "Square photos", 110, 110), ("4:5", "Portrait photos", 96, 120)]
+HELP_RULES = ("<section aria-label='Posting do and don\'t'><h2>Posting on VibeLoop: do and don't</h2><div class='rules'>"
+              "<article class='card do'><h2>✓ Do</h2><ul>" + "".join(f"<li>{E(x)}</li>" for x in _DO) + "</ul></article>"
+              "<article class='card dont'><h2>✕ Don't</h2><ul>" + "".join(f"<li>{E(x)}</li>" for x in _DONT) + "</ul></article></div>"
+              "<h2>Sizes that look right</h2><div class='sizes'>" + "".join(
+                  f"<div class='card'><div class='frame' style='width:{w}px;height:{h}px'></div><b>{r}</b><br><span class='muted small'>{E(l)}</span></div>" for r, l, w, h in _SIZES) +
+              "</div><p class='muted small'>Photos up to 5 MB (JPEG, PNG, WebP, GIF). Videos up to 50 MB (MP4, MOV, WebM).</p></section>")
 
 
 @router.get("/help/{slug}", response_class=HTMLResponse)
@@ -437,7 +474,7 @@ def profile(handle: str, req: Request, db: Session = Depends(get_db)):
                           **({"image": u.avatar_social} if u.avatar_social else {})}}]
     st = site(req); b = E(c["base"])
     # "✓" removed: users.verified only means the email was confirmed, not identity verification (spec §5: badge only if genuinely verified)
-    cover = f'<div class="cover" style="background-image:url({E(u.cover)})"></div>' if u.cover else (f'<div class="cover" style="background-image:url({E(mo(req)["graphics"]["profileCover"])})"></div>' if mo(req)["enabled"] and mo(req)["graphics"]["profileCover"] else '<div class="cover plain"></div>')
+    cover = f'<div class="cover" style="background-image:url({E(u.cover)})"></div>' if u.cover else '<div class="cover plain"></div>'
     tabs = "".join(f'<a class="chip{" on" if tab == k else ""}" href="{b}/@{E(u.handle.lstrip("@"))}?tab={k}">{l}</a>' for k, l in (("all", "All Drops"), ("videos", "Videos")))
     drops = (f'<nav class="chips" aria-label="Drops filter">{tabs}</nav><div class="vgrid">{grid or "<p class=muted>Nothing here yet.</p>"}</div>') if st["sections"]["posts"] else ""
     url = f"{c['base']}/@{u.handle.lstrip('@')}"

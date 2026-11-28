@@ -7,7 +7,6 @@ import { Retention } from './pages/Retention';
 import { StepUpSheet } from './StepUp';
 import { PromotionCentre } from './pages/PromotionCentre';
 import { WebsiteControl } from './pages/WebsiteControl';
-import { MotionManager } from './pages/MotionManager';
 import { HelpCentre } from './pages/HelpCentre';
 import { SupportDesk } from './pages/SupportDesk';
 import { MediaPresets } from './pages/MediaPresets';
@@ -118,7 +117,6 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['promos', 'Promos'],
   ['uploads', 'Uploads'],
   ['website', 'Website'],
-  ['motion', 'Motion & Graphics'],
   ['pages', 'Page Studio'],
   ['blog', 'The Loopdown / Fresh Wire'],
   ['reviews', 'Reviews Desk'],
@@ -159,7 +157,6 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   announcements: 'content.read',
   promocentre: 'marketing.read',
   website: 'config.read',
-  motion: 'config.read',
   campaigns: 'marketing.read',
   roles: 'roles.read',
   navigation: 'config.read',
@@ -2678,7 +2675,6 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   privacy: Privacy,
   promocentre: PromotionCentre,
   website: WebsiteControl,
-  motion: MotionManager,
   promos: PromosPage,
   push: PushPage,
   realtime: RealtimePage,
