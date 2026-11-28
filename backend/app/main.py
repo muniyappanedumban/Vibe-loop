@@ -550,7 +550,11 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     if media_url is not None:
         if not isinstance(media_url, str) or not re.match(r'^/media/[\w.-]+$', media_url): raise HTTPException(400, "Invalid mediaUrl")
         mf = db.get(M.MediaFile, media_url.split("/")[-1].split(".")[0])
-        if not mf or mf.owner_id != u.id or mf.kind != "image": raise HTTPException(400, "Upload the photo first")
+        if not mf or mf.owner_id != u.id or mf.kind not in ("image", "video"): raise HTTPException(400, "Upload the photo or video first")
+        if mf.kind == "video":  # EM-13-053 video replies: short clips only (admin limit, default 30 s)
+            from .user_app import setting as _ua
+            mx = _ua(db, "limits.commentVideoMaxSec", u) or 30
+            if mf.duration_sec and mf.duration_sec > mx + 0.5: raise HTTPException(400, f"Video replies can be up to {mx} seconds")
     text = text_field(b.get("text") or "", "Comment", 1000) if (b.get("text") or media_url or moji) else None
     if not text and not media_url and not moji: raise HTTPException(400, "Invalid")
     text = text or ""
