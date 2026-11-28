@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { ChatExceptions } from '../cat10kCards';  // CAT10K M024/M026 per-chat rows
 import { FadeInUp } from '../../lib/motion';
 import { lexText } from '../../lib/lexicon';
 import { View, Text, Pressable, ScrollView, TextInput, StyleSheet, Platform, KeyboardAvoidingView, Keyboard, ActivityIndicator } from 'react-native';
@@ -378,6 +379,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
       <CRow icon="pin" title="Pin chat" right={<CToggle value={c.pinned} onChange={v => patch({ pinned: v })} label="Pin chat" />} />
       <CRow icon="mute" title="Silent Vibe (mute)" right={<CToggle value={c.muted} onChange={v => patch({ muted: v })} label="Mute" />} />
       <CRow icon="lock" title="Vibe Lock" sub="Needs device authentication to open" right={<CToggle value={c.locked} onChange={v => patch({ locked: v })} label="Lock chat" />} />
+      <ChatExceptions convId={c.id} group={!!c.group} peerId={(c.members as any)[0]?.id} show={show} />
       <Text style={[ct.tiny, { marginTop: 8 }]}>FADE CHAT (DISAPPEARING)</Text>
       <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: 8 }}>{[[null, 'Off'], [3600, '1 hour'], [86400, '24 hours'], [604800, '7 days']].map(([v, l]) => <CChip key={String(v)} label={l as string} icon="fade" active={c.fadeSec === v} onPress={() => patch({ fadeSec: v }, 'Fade timer updated')} />)}</View>
       <Text style={ct.tiny}>FOLDER</Text>
