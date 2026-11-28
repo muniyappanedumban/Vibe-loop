@@ -1,0 +1,63 @@
+"""Speak instead of type (EM-09-003, EM-10-003): self-hosted speech-to-text with the same whisper.cpp the captions use.
+
+POST /speech/transcribe {url, lang?}: the caller's own short voice clip (an upload from /uploads, ≤ 60 s) → {text}.
+Nothing leaves the server, and the clip is deleted as soon as it is read (file and row), so a spoken question isn't
+kept as media. Switch: features.speechInput (off by default). Without whisper/ffmpeg it answers 503 with a plain message
+and the app keeps the keyboard.
+"""
+import json, os, secrets, subprocess
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from . import models as M, captions
+from .config_resolver import BASE
+from .db import get_db
+from .security import current_user
+
+BASE["features"]["speechInput"] = False
+router = APIRouter(tags=["speech"])
+MAX_SEC = 60
+
+class SpeechIn(BaseModel):
+    url: str = Field(max_length=300)
+    lang: str = Field(default="auto", pattern=r"^(auto|en|hi|ta|te|kn|ml|mr|bn|gu|pa|ur|or)$")
+
+def _drop(db: Session, m: M.MediaFile, path: str | None):
+    from .render import release, media_dir
+    release(path)
+    for f in os.listdir(media_dir()):
+        if f.startswith(m.id + "."):
+            try: os.remove(os.path.join(media_dir(), f))
+            except OSError: pass
+    try:
+        from . import storage
+        if storage.is_s3(): storage.delete(f"{m.id}.{(m.mime or '').split('/')[-1]}")
+    except Exception: pass
+    db.delete(m); db.commit()
+
+@router.post("/speech/transcribe")
+def transcribe(b: SpeechIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    from .render import FFMPEG, path_of, media_dir
+    if not feature(db, u, "speechInput"): raise HTTPException(404, "Not available")
+    mid = b.url.split("/")[-1].split("?")[0].split(".")[0]
+    m = db.get(M.MediaFile, mid) if mid.isalnum() else None
+    if not m or m.owner_id != u.id or m.kind not in ("audio", "video"): raise HTTPException(404, "Voice clip not found")
+    if m.duration_sec and m.duration_sec > MAX_SEC: raise HTTPException(400, f"Keep it under {MAX_SEC} seconds")
+    if not (FFMPEG and captions.capable()): raise HTTPException(503, "Voice typing isn't available on this server yet — please type instead.")
+    src = path_of(b.url); base = os.path.join(media_dir(), f"stt-{secrets.token_hex(6)}"); wav = base + ".wav"
+    try:
+        if not src: raise HTTPException(404, "Voice clip not found")
+        subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", src, "-t", str(MAX_SEC), "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", wav], check=True, timeout=60, capture_output=True)
+        subprocess.run([captions.whisper_bin(), "-m", captions.whisper_model(), "-f", wav, "-oj", "-of", base, "-l", b.lang, "-t", str(captions.THREADS), "-np"],
+                       check=True, timeout=120, capture_output=True)
+        with open(base + ".json", encoding="utf-8") as fh: segs = captions.parse_whisper_json(json.load(fh))
+    except subprocess.TimeoutExpired: raise HTTPException(503, "That took too long — please type instead.")
+    except subprocess.CalledProcessError: raise HTTPException(422, "Couldn't hear that clearly — try again or type.")
+    finally:
+        for f in (wav, base + ".json"):
+            try: os.remove(f)
+            except FileNotFoundError: pass
+        _drop(db, m, src)
+    text = " ".join(s["text"] for s in segs).strip()
+    return {"text": text[:500]}
