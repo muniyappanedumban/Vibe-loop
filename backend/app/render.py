@@ -146,6 +146,10 @@ def process(db: Session, job_row: M.KV) -> str:
     from . import storage
     for url_, mime in ((vid_url, "video/mp4"), (poster_url, "image/jpeg")):   # s3 mode: rows are committed, now the bucket
         name = url_.split("/")[-1]; storage.commit(os.path.join(media_dir(), name), name, mime)
+    try:
+        from . import hls
+        hls.queue_after_render(db, db.get(M.User, p.author_id), vid_url)   # features.hlsRenditions: adaptive ladder for the rendered file
+    except Exception as e: log.warning("hls queue failed for %s: %s", p.id, e)
     return status
 
 def take_job(db: Session) -> M.KV | None:

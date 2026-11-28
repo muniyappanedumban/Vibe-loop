@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useFlickMuted, ensurePlaybackMode } from '../lib/sound';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { LensOverlay } from './Lens';
+import { useStream, useQuality } from '../lib/stream';
 
 export type Caption = { text: string; align: 'left' | 'center' | 'right'; at: number; style: 'pop' | 'clean' | 'neon' };
 export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[] };
@@ -25,7 +26,10 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
   useEffect(() => { const sub = AppState.addEventListener('change', st => setFg(st === 'active')); return () => sub.remove(); }, []);
   const playing = autoPlay && active && fg;
   const e: VideoEdit = { trimStart: 0, trimEnd: 0, speed: 1, ...(edit ?? {}), captions: Array.isArray(edit?.captions) ? edit!.captions : [] };   // render worker writes partial edit {render:'queued'}
+  const stream = useStream(uri); const [quality, setQuality] = useQuality();
   const player = useVideoPlayer(uri, p => { p.loop = true; p.muted = muted; p.playbackRate = e.speed || 1; if (e.trimStart) p.currentTime = e.trimStart; if (playing) p.play(); });
+  // Switch to the HLS stream (or another rung) once known, keeping the play position.
+  useEffect(() => { if (stream.src === uri && !stream.renditions.length) return; try { const at = player.currentTime ?? 0; player.replace(stream.src); player.currentTime = at; if (playing) player.play(); } catch {} }, [stream.src]);
   const [t, setT] = useState(e.trimStart || 0);
   // Web: expo-video's play() inside the setup runs before the <video> element mounts (no-op) → start it after mount.
   // Also the single place that applies mute changes and pauses on scroll-away / app background (no audio overlap or leak).
@@ -61,6 +65,9 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
       <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />
       <LensOverlay lens={lens} city={city} />
       {cap ? <CaptionView c={cap} /> : null}
+      {sound && stream.renditions.length ? <Pressable onPress={() => { const opts = ['auto', ...stream.renditions]; setQuality(opts[(opts.indexOf(quality) + 1) % opts.length]); }} hitSlop={12} accessibilityRole="button"
+        accessibilityLabel={`Video quality: ${quality === 'auto' ? 'automatic' : quality}. Tap to change`} style={[s.snd, { top: 108, width: undefined, paddingHorizontal: 10 }]}>
+        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{quality === 'auto' ? 'Auto' : quality}</Text></Pressable> : null}
       {sound ? <Pressable onPress={() => setPrefMuted(!muted)} hitSlop={12} accessibilityRole="button" accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'} accessibilityState={{ checked: !muted }} style={s.snd}>
         <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />{muted ? <Path d="m16 9.5 5 5m0-5-5 5" /> : <Path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}</Svg></Pressable> : null}
     </View>
