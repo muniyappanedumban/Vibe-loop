@@ -5,7 +5,7 @@ VERIFIED / IMPLEMENTED_NOT_VERIFIED / PARTIAL / MISSING / UNKNOWN. How ads sit n
 the auction maths is in `docs/15_ADS_AND_SPARK_BOOST_INTERACTION.md`; ledger postings in
 `docs/16_LEDGER_SPINE_ACCOUNTING.md`; commissions in `docs/17_COMMISSION_ENGINE.md`. Not repeated here.
 
-**Headline:** the advertiser **API** is broad; there is **no advertiser UI** anywhere. No file in `mobile/`,
+**Headline (updated 28 Nov):** the advertiser web portal now exists — `web/` (Glow Adworks, PR #409 + #481 + Vibe Reach §05 nav). Earlier note: the advertiser **API** was broad with **no advertiser UI**. No file in `mobile/`,
 `admin/src/` or `landing/src/` calls `/business/*` (grep), there is no `AdsManager*` page in `admin/src/pages/`, and
 no `Business` screen in `mobile/src/screens/`, although campaign review notices point to `route="Business"`
 (`routes_advertisers.py` `review()`).
@@ -86,3 +86,25 @@ and `GET /admin/ads/auction/preview` (`routes_advertisers.py` lines 364–480).
 | Live payment provider for wallet top-up | UNKNOWN |
 | Spark Boost (one-tap boost own Blink) | MISSING (doc 15 §6) |
 | Tests and staging proof for any step above | UNKNOWN; see `docs/28_TEST_STRATEGY_AND_RESULTS.md` |
+
+
+## Web portal (Vibe Reach spec §05/§06, 28 Nov 2026)
+Served at `/ads/` (Caddy, #411). Sign-in = shared VibeLoop identity (+2FA). Hush landing (`#/hush`): business tools; Hush ad
+placements follow the owner's 28 Nov decision (admin switches, default OFF). Nav: Overview · Campaigns · Create · Creatives · Audiences · Leads · Reports · Billing · Team ·
+Settings · Support; More: Lead forms · App installs · Post to Glow · Invoices · Business profile.
+
+| Screen | Status | Source |
+|---|---|---|
+| Sign-in, onboarding, business profile, verification state | VERIFIED (E2E) | #409 |
+| Account switch, team/org | IN PR | #481 |
+| Create hub (ad / organic post / installs / lead form) | IN PR | this PR |
+| Wizard Quick + Advanced, templates, saved audiences, estimate, duplicate, price-difference confirm on edits | IN PR | #409, this PR (#313 endpoints) |
+| Targeting: countries, interests, 18+, placements (Glow + Hush groups, disabled unless admin policy allows), langs, cities, app version, hours, ZoneLock text selector + PIN lookup | IN PR | #409, #481, this PR |
+| Preview (feed / Flick / Blink) | IN PR | #481 |
+| Campaign detail: live controls, moderation status/resubmit, stats, by-day CSV, full report CSV, history | VERIFIED (E2E) / IN PR | #409 (#290/#313) |
+| Creatives library + copy | IN PR | #409 (#313) |
+| Audiences page | IN PR | this PR (#313) |
+| Leads (ad lead forms) + OneForm lead forms: builder, web link, inbox triage, CSV | VERIFIED / IN PR | #409, this PR (#269) |
+| Reports (cross-campaign analytics + export), installs | IN PR | #481 (#290/#311) |
+| Billing: wallet top-up (sandbox), payment result (server-verified), refunds, invoices | VERIFIED (E2E) / IN PR | #409 (#340) |
+| Map radius/polygon | BLOCKED — no licence-free tile source approved; text selector instead | — |
