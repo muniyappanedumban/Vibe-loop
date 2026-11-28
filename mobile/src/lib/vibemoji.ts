@@ -59,7 +59,7 @@ const ACCS = [
   `<path d="M39 3c2 3 4 4 4 7a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 2 1 2s0-3 1-5z" fill="#FF8A3D"/>`,
   `<circle cx="40" cy="9" r="4" fill="${W}" stroke="${K}" stroke-width="1.4"/><path d="M40 7v2.5l1.5 1" stroke="${K}" stroke-width="1.2" stroke-linecap="round"/>`,
 ];
-const CATS = ['Joy', 'Love', 'Chill', 'Wow', 'Feels', 'Fierce', 'Silly', 'Hype', 'Calm', 'Party'];
+const CATS = ['Joy', 'Love', 'Chill', 'Wow', 'Feels', 'Fierce', 'Silly', 'Hype', 'Calm', 'Party', 'Cool', 'Dreamy'];  // 12 sections (display only; reactions store ids)
 const ADJ = ['Sunny', 'Velvet', 'Cosmic', 'Minty', 'Electric', 'Cozy', 'Neon', 'Misty', 'Brave', 'Fizzy', 'Lucky', 'Gentle', 'Wild', 'Dreamy', 'Zesty', 'Chill', 'Bouncy', 'Glowy', 'Sleepy', 'Spicy', 'Breezy', 'Sparkly', 'Mellow', 'Jolly', 'Starry'];
 const NOUN2 = ['Fizz', 'Glimmer', 'Doodle', 'Sprout', 'Twinkle', 'Nugget', 'Pixel', 'Quokka', 'Ember', 'Marble', 'Tango', 'Ziggy', 'Pudding', 'Breeze', 'Kiwi', 'Lumen', 'Pogo', 'Rumble', 'Sherbet', 'Yonder'];
 const NOUN = ['Beam', 'Bloop', 'Pip', 'Nova', 'Puff', 'Zing', 'Mochi', 'Drift', 'Twirl', 'Bolt', 'Pebble', 'Ripple', 'Comet', 'Bubble', 'Spark', 'Echo', 'Petal', 'Wisp', 'Jelly', 'Orbit'];
@@ -72,7 +72,7 @@ export const VIBEMOJI: VibeMojiDef[] = (() => {
     const d = { shape: h % SHAPES.length, pal: (h >>> 3) % PALS.length, eyes: (h >>> 8) % EYES.length, mouth: (h >>> 13) % MOUTHS.length, acc: (h >>> 18) % ACCS.length };
     const key = `${d.shape}.${d.pal}.${d.eyes}.${d.mouth}.${d.acc}`; if (seen.has(key)) continue; seen.add(key);
     const i = out.length;
-    out.push({ id: i + 1, name: `${ADJ[i % 25]} ${[...NOUN, ...NOUN2][Math.floor(i / 25)]}`, category: CATS[(d.mouth + d.eyes) % CATS.length], ...d });
+    out.push({ id: i + 1, name: `${ADJ[i % 25]} ${[...NOUN, ...NOUN2][Math.floor(i / 25)]}`, category: CATS[(d.eyes * MOUTHS.length + d.mouth + d.acc) % CATS.length], ...d });
   }
   return out;
 })();

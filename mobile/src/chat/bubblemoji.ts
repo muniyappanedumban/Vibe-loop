@@ -38,7 +38,7 @@ const ACCS = [
   `<path d="M42 7.5c-1.2-1.6-3.6-.8-3.6 1.1 0 1.8 3.6 4 3.6 4s3.6-2.2 3.6-4c0-1.9-2.4-2.7-3.6-1.1z" fill="#FF5A8A"/>`,
   `<path d="m38 7 3 3 6-6" stroke="#00B39B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
 ];
-const CATS = ['Chatty', 'Cheer', 'Calm', 'Curious', 'Cozy', 'Cheeky'];
+const CATS = ['Chatty', 'Cheer', 'Calm', 'Curious', 'Cozy', 'Cheeky', 'Sleepy', 'Shy', 'Proud', 'Blue', 'Silly', 'Hype'];  // 12 sections (display only)
 const A = ['Tidal', 'Pebbleo', 'Lagoon', 'Mango', 'Coral', 'Airy', 'Hushy', 'Zippy', 'Comfy', 'Sunlit', 'Foggy', 'Snappy', 'Lofi', 'Beamy', 'Fluffy', 'Spearmint', 'Dozy', 'Perky', 'Wavy', 'Chirpy', 'Toasty', 'Swirly', 'Snoozy', 'Peppy', 'Silky'];
 const N = ['Blurb', 'Chirp', 'Murmur', 'Quip', 'Hum', 'Ping', 'Natter', 'Whisper', 'Reverb', 'Gab', 'Buzz', 'Yap', 'Coo', 'Holler', 'Jest', 'Mumble', 'Banter', 'Toot', 'Peep', 'Grumble', 'Chatter', 'Babble', 'Whoop', 'Giggle', 'Drone', 'Squeak', 'Jabber', 'Purr', 'Riff', 'Rustle', 'Prattle', 'Chime', 'Bloopo', 'Warble', 'Gush', 'Hoot', 'Tattle', 'Ditty', 'Zest', 'Tweet'];
 const mix = (k: number) => { let h = (k + 7) * 2246822519; h ^= h >>> 15; h = Math.imul(h, 3266489917); h ^= h >>> 13; return h >>> 0; };
@@ -47,7 +47,7 @@ export const BUBBLEMOJI: BubbleDef[] = (() => {
   for (let k = 0; out.length < 1000; k++) {
     const h = mix(k); const d = { body: h % 4, pal: (h >>> 3) % 12, eyes: (h >>> 8) % 8, mouth: (h >>> 12) % 8, acc: (h >>> 16) % 8 };
     const key = `${d.body}.${d.pal}.${d.eyes}.${d.mouth}.${d.acc}`; if (seen.has(key)) continue; seen.add(key);
-    const i = out.length; out.push({ id: i + 1, name: `${A[i % 25]} ${N[Math.floor(i / 25)]}`, category: CATS[(d.eyes + d.mouth) % 6], ...d });
+    const i = out.length; out.push({ id: i + 1, name: `${A[i % 25]} ${N[Math.floor(i / 25)]}`, category: CATS[(d.eyes * 8 + d.mouth + d.acc) % CATS.length], ...d });
   }
   return out;
 })();
