@@ -214,3 +214,39 @@ def credit_optin(cid: str, b: CreditIn, u: M.User = Depends(current_user), db: S
 @router.get("/creators/{cid}/credits")
 def credits(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _creator(db, cid); return {"names": sorted((_get(db, f"credits:{cid}") or {}).values(), key=str.lower)}
+
+
+# ---------- part 3: exclusive Loop for top supporters (PRD-162) ----------
+class TopIn(BaseModel):
+    top: int = Field(ge=1, le=50)
+
+
+@router.post("/me/loops/{lid}/invite-top-supporters")
+def invite_top(lid: str, b: TopIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Invite (never auto-add) the creator's top paying supporters. Each one joins only by accepting; invites last 7 days."""
+    lp = db.get(M.Loop, lid)
+    if not lp or lp.owner_id != u.id: raise HTTPException(404, "Loop not found")
+    room = max(0, lp.size_limit - len(lp.members or []))
+    if not room: raise HTTPException(409, "This Loop is full")
+    inside = {m["id"] for m in lp.members or []}
+    inv = {k: v for k, v in (_get(db, f"loopinv:{lid}") or {}).items() if v > M.now_ms()}
+    top = [f for f in fans(u, db) if f["userId"] not in inside and f["userId"] not in inv][:min(b.top, room)]
+    until = M.now_ms() + 7 * 86_400_000
+    for f in top:
+        inv[f["userId"]] = until
+        db.add(M.Notice(user_id=f["userId"], kind="system", title=f"{u.name or u.handle} invited you to a supporters-only Loop",
+                        body=lp.title[:120], route="LoopDetail", params={"loop": lp.id, "supporterInvite": True}))
+    _put(db, f"loopinv:{lid}", inv); audit(db, u.id, "loop.invite_top", f"{lp.id} n={len(top)}"); db.commit()
+    return {"invited": len(top), "pending": len(inv), "expiresAt": until}
+
+
+@router.post("/loops/{lid}/accept-supporter-invite")
+def accept_invite(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    lp = db.get(M.Loop, lid, with_for_update=True)
+    inv = _get(db, f"loopinv:{lid}") or {}
+    if not lp or inv.get(u.id, 0) < M.now_ms(): raise HTTPException(404, "No open invite")
+    if u.id not in {m["id"] for m in lp.members or []}:
+        if len(lp.members or []) >= lp.size_limit: raise HTTPException(409, "This Loop is full")
+        lp.members = [*(lp.members or []), {"id": u.id, "name": u.name or u.handle, "hue": 200, "joinedAt": M.now_ms(), "via": "supporter"}]
+    inv.pop(u.id, None); _put(db, f"loopinv:{lid}", inv); db.commit()
+    return {"joined": True, "members": len(lp.members)}

@@ -48,3 +48,19 @@ def test_costs_merch_credits(client, admin, riya):
     assert client.get("/creators/usr_riya/credits", headers=other).json()["names"] == ["Asha K"]
     client.put("/creators/usr_riya/credits/me", json={"show": False}, headers=fan)
     assert client.get("/creators/usr_riya/credits", headers=other).json()["names"] == []
+
+
+def test_top_supporters_invite(client, admin, riya):
+    from app.db import SessionLocal
+    from app import models as M
+    on(client, admin); adult("usr_riya")
+    fan = login(client, "u4@demo.vibeloop.app"); other = login(client, "u5@demo.vibeloop.app")
+    pay(client.post("/money/tips", json={"to": "usr_riya", "amount": 9000}, headers=fan).json()["orderId"])
+    with SessionLocal() as db: db.add(M.Loop(id="lsup", owner_id="usr_riya", title="Supporters cut", template="Comedy short", size_limit=8, members=[])); db.commit()
+    assert client.post("/me/loops/lsup/invite-top-supporters", json={"top": 5}, headers=fan).status_code == 404   # not the owner
+    assert client.post("/me/loops/lsup/invite-top-supporters", json={"top": 5}, headers=riya).json()["invited"] == 1
+    assert client.post("/me/loops/lsup/invite-top-supporters", json={"top": 5}, headers=riya).json()["invited"] == 0  # no repeat
+    with SessionLocal() as db: assert db.get(M.Loop, "lsup").members == []    # invited, not added
+    assert client.post("/loops/lsup/accept-supporter-invite", headers=other).status_code == 404
+    assert client.post("/loops/lsup/accept-supporter-invite", headers=fan).json()["members"] == 1
+    assert client.post("/loops/lsup/accept-supporter-invite", headers=fan).status_code == 404   # used up
