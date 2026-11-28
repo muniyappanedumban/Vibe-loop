@@ -73,7 +73,7 @@ export interface Lead { id: string; campaignId: string; creativeId: string; fiel
 export const CATEGORIES = ['retail', 'food', 'education', 'entertainment', 'tech', 'services', 'travel', 'beauty', 'fitness', 'local', 'other'] as const;
 export const FORMATS = ['image', 'video', 'carousel', 'blink', 'flick', 'click_to_chat', 'lead_form'] as const;
 export const CTAS = ['Learn more', 'Shop now', 'Sign up', 'Book now', 'Contact us', 'Message us', 'Download', 'Get offer', 'Apply now', 'Watch more'] as const;
-export const OBJECTIVES = ['reach', 'engagement', 'profile_visits', 'clicks'] as const;
+export const OBJECTIVES = ['reach', 'engagement', 'profile_visits', 'clicks', 'app_installs'] as const;  // app_installs needs #311 on the server
 export const PLACEMENTS = ['feed', 'explore', 'flicks', 'blinks'] as const;  // Glow only — Hush, chats and calls never carry ads (server-enforced)
 
 // ---------- formatting: INR from integer paise, dates in IST ----------
