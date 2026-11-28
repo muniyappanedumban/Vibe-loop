@@ -1,0 +1,251 @@
+"""Loop extras (Creator PRD, vlq #224): features on top of the existing server Loops (models.Loop, main.py /loops).
+Switch features.loopExtras (OFF by default). No migration: everything lives in KV ns "loopx", keyed per Loop.
+
+  PRD-019 private Q&A on a draft
+    POST /loops/{id}/questions {version, text}        a member asks (max 20 open per member per Loop)
+    GET  /loops/{id}/questions                         owner: all · member: their own + answered ones (asker hidden)
+    POST /loops/{id}/questions/{qid}/answer {text}     owner
+  PRD-028 a member's private note on a draft (only that member can ever read it; the owner never sees it)
+    GET/PUT /loops/{id}/my-note {text}
+  PRD-033 exit interview: a member leaves, optionally saying why
+    POST /loops/{id}/leave {reason, note}              reason ∈ EXIT_REASONS; the owner sees only counts + notes, no names
+    GET  /loops/{id}/exits                             owner
+  PRD-032 thank specific fans later
+    POST /loops/{id}/thanks {memberIds, message}       owner → a notice to each current member named (≤ 50 a day)
+  PRD-012 private insights report        GET /loops/{id}/report[?format=csv]   owner
+  PRD-021 member activity heatmap        GET /loops/{id}/heatmap               owner; reactions by IST weekday × hour
+  PRD-036 request to join themed Loops
+    PUT  /loops/{id}/join {open, theme}                owner opens/closes requests
+    GET  /loops-open?theme=                            open Loops with room left (title, theme, owner handle)
+    POST /loops/{id}/join-requests {note}              one pending request per person; not blocked users, not teens
+    GET  /loops/{id}/join-requests                     owner
+    POST /loops/{id}/join-requests/{uid} {approve}     owner; approving adds the member if the Loop has room"""
+import csv, io, time
+from fastapi import APIRouter, Depends, HTTPException, Body, Query
+from fastapi.responses import PlainTextResponse
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from .config_resolver import BASE
+from .db import get_db
+from . import models as M
+from .security import current_user, audit
+
+BASE["features"].setdefault("loopExtras", False)
+router = APIRouter()
+EXIT_REASONS = ("too_many", "not_relevant", "no_time", "privacy", "other")
+IST = 19800
+
+
+def _gate(db, u):
+    from .realtime import feature
+    if not feature(db, u, "loopExtras"): raise HTTPException(404, "Not available")
+
+
+def _kv(db, kind, lid, default):
+    r = db.get(M.KV, ("loopx", f"{kind}:{lid}"))
+    return r.value if r and r.value is not None else default
+
+
+def _put(db, kind, lid, value):
+    r = db.get(M.KV, ("loopx", f"{kind}:{lid}"))
+    if r: r.value = value
+    else: db.add(M.KV(ns="loopx", key=f"{kind}:{lid}", value=value))
+    db.flush()
+
+
+def _loop(db, lid) -> M.Loop:
+    l = db.get(M.Loop, lid)
+    if not l: raise HTTPException(404, "Loop not found")
+    return l
+
+
+def _members(l): return [m["id"] for m in (l.members or [])]
+
+
+def _owner(db, u, lid):
+    _gate(db, u); l = _loop(db, lid)
+    if l.owner_id != u.id: raise HTTPException(404, "Loop not found")
+    return l
+
+
+def _member(db, u, lid):
+    _gate(db, u); l = _loop(db, lid)
+    if u.id not in _members(l): raise HTTPException(403, "Only Loop members can do this")
+    return l
+
+
+def _clean(t, lo, hi, what):
+    t = (t or "").strip()
+    if not lo <= len(t) <= hi: raise HTTPException(400, f"{what} must be {lo}–{hi} characters")
+    return t
+
+
+def _notice(db, uid, title, body, lid):
+    db.add(M.Notice(user_id=uid, kind="loop", title=title, body=body, route="LoopDetail", params={"id": lid}))
+
+
+# ---- PRD-019 private Q&A ----
+@router.post("/loops/{lid}/questions")
+def ask(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    l = _member(db, u, lid); qs = _kv(db, "qa", lid, {"items": []})["items"]
+    v = str(b.get("version") or "A")
+    if v not in [d.get("version") for d in l.drafts]: raise HTTPException(400, "Unknown version")
+    if sum(1 for q in qs if q["by"] == u.id and not q.get("answer")) >= 20: raise HTTPException(429, "You have 20 open questions on this Loop")
+    q = {"id": M.nid("lq"), "by": u.id, "version": v, "text": _clean(b.get("text"), 3, 500, "Question"), "at": M.now_ms(), "answer": None}
+    _put(db, "qa", lid, {"items": [*qs, q][-500:]})
+    if not l.silent: _notice(db, l.owner_id, "New question on your Loop", q["text"][:120], lid)
+    db.commit(); return q
+
+
+@router.get("/loops/{lid}/questions")
+def questions(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); l = _loop(db, lid); qs = _kv(db, "qa", lid, {"items": []})["items"]
+    if l.owner_id == u.id: return {"items": qs}
+    if u.id not in _members(l): raise HTTPException(404, "Loop not found")
+    return {"items": [{**q, "by": "me" if q["by"] == u.id else None} for q in qs if q["by"] == u.id or q.get("answer")]}
+
+
+@router.post("/loops/{lid}/questions/{qid}/answer")
+def answer(lid: str, qid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    l = _owner(db, u, lid); data = _kv(db, "qa", lid, {"items": []}); qs = [dict(q) for q in data["items"]]
+    q = next((q for q in qs if q["id"] == qid), None)
+    if not q: raise HTTPException(404, "Question not found")
+    q["answer"] = _clean(b.get("text"), 1, 1000, "Answer"); q["answeredAt"] = M.now_ms()
+    _put(db, "qa", lid, {"items": qs})
+    if q["by"] in _members(l): _notice(db, q["by"], "The creator answered your question", q["answer"][:120], lid)
+    db.commit(); return q
+
+
+# ---- PRD-028 private member note ----
+@router.get("/loops/{lid}/my-note")
+def my_note(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _member(db, u, lid); return _kv(db, "note", f"{lid}:{u.id}", {"text": "", "at": None})
+
+
+@router.put("/loops/{lid}/my-note")
+def put_note(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _member(db, u, lid); t = (b.get("text") or "").strip()[:2000]
+    v = {"text": t, "at": M.now_ms()}; _put(db, "note", f"{lid}:{u.id}", v); db.commit(); return v
+
+
+# ---- PRD-033 exit interview ----
+@router.post("/loops/{lid}/leave")
+def leave(lid: str, b: dict = Body(default={}), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    l = _member(db, u, lid)
+    if l.owner_id == u.id: raise HTTPException(400, "The creator can't leave their own Loop")
+    reason = b.get("reason")
+    if reason is not None and reason not in EXIT_REASONS: raise HTTPException(400, "Unknown reason")
+    l.members = [m for m in l.members if m["id"] != u.id]
+    if reason:
+        ex = _kv(db, "exits", lid, {"items": []})["items"]
+        _put(db, "exits", lid, {"items": [*ex, {"reason": reason, "note": (b.get("note") or "").strip()[:300], "at": M.now_ms()}][-500:]})
+    audit(db, u.handle, "loop.leave", lid); db.commit(); return {"ok": True}
+
+
+@router.get("/loops/{lid}/exits")
+def exits(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _owner(db, u, lid); ex = _kv(db, "exits", lid, {"items": []})["items"]
+    return {"counts": {r: sum(1 for e in ex if e["reason"] == r) for r in EXIT_REASONS}, "notes": [e["note"] for e in ex if e["note"]][-50:]}
+
+
+# ---- PRD-032 thank fans ----
+@router.post("/loops/{lid}/thanks")
+def thanks(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    l = _owner(db, u, lid); msg = _clean(b.get("message"), 2, 300, "Message")
+    ids = [i for i in dict.fromkeys(b.get("memberIds") or []) if i in _members(l) and i != u.id]
+    if not ids: raise HTTPException(400, "Pick at least one current member")
+    day = time.strftime("%Y%m%d", time.gmtime(time.time() + IST)); cnt = _kv(db, "thanks", f"{u.id}:{day}", {"n": 0})
+    if cnt["n"] + len(ids) > 50: raise HTTPException(429, "You can thank up to 50 people a day")
+    for i in ids: _notice(db, i, f"{u.name or u.handle} thanked you", msg, lid)
+    _put(db, "thanks", f"{u.id}:{day}", {"n": cnt["n"] + len(ids)}); audit(db, u.handle, "loop.thanks", f"{lid} {len(ids)}"); db.commit()
+    return {"sent": len(ids)}
+
+
+# ---- PRD-012 report / PRD-021 heatmap ----
+def _reactions(db, lid): return db.scalars(select(M.Reaction).where(M.Reaction.loop_id == lid)).all()
+
+
+@router.get("/loops/{lid}/report")
+def report(lid: str, format: str = Query("json", pattern="^(json|csv)$"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    l = _owner(db, u, lid); rs = _reactions(db, lid)
+    from .score import loop_score
+    by = {}
+    for r in rs: by.setdefault(r.version, {}).setdefault(r.kind, 0); by[r.version][r.kind] += 1
+    out = {"loop": {"id": l.id, "title": l.title, "status": l.status, "members": len(l.members or [])},
+           "score": loop_score(l, rs), "versions": {d.get("version"): {"title": d.get("title"), "reactions": by.get(d.get("version"), {}),
+                                                                      "score": loop_score(l, rs, d.get("version"))} for d in l.drafts},
+           "comments": [{"version": r.version, "kind": r.kind, "text": r.text} for r in rs if r.text][:200],
+           "questions": len(_kv(db, "qa", lid, {"items": []})["items"]), "exits": exits(lid, u, db)["counts"]}
+    if format == "json": return out
+    s = io.StringIO(); w = csv.writer(s); w.writerow(["version", "kind", "count"])
+    for v, ks in by.items():
+        for k, n in ks.items(): w.writerow([v, k, n])
+    return PlainTextResponse(s.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="loop-{l.id}.csv"'})
+
+
+@router.get("/loops/{lid}/heatmap")
+def heatmap(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _owner(db, u, lid); grid = [[0] * 24 for _ in range(7)]
+    for r in _reactions(db, lid):
+        t = time.gmtime(r.at / 1000 + IST); grid[t.tm_wday][t.tm_hour] += 1
+    return {"timezone": "Asia/Kolkata", "days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], "grid": grid}
+
+
+# ---- PRD-036 request to join ----
+@router.put("/loops/{lid}/join")
+def set_join(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _owner(db, u, lid); cur = _kv(db, "join", lid, {"open": False, "theme": "", "requests": []})
+    cur = {**cur, "open": bool(b.get("open")), "theme": (b.get("theme") or "").strip()[:40]}
+    _put(db, "join", lid, cur); db.commit(); return {"open": cur["open"], "theme": cur["theme"]}
+
+
+@router.get("/loops-open")  # not /loops/open: main.py's /loops/{loop_id} would catch it
+def open_loops(theme: str = Query("", max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); out = []
+    for r in db.scalars(select(M.KV).where(M.KV.ns == "loopx", M.KV.key.like("join:%"))):
+        v = r.value or {}
+        if not v.get("open") or (theme and theme.lower() not in v.get("theme", "").lower()): continue
+        l = db.get(M.Loop, r.key[5:])
+        if not l or l.status != "testing" or len(l.members or []) >= l.size_limit: continue
+        o = db.get(M.User, l.owner_id)
+        out.append({"id": l.id, "title": l.title, "theme": v.get("theme"), "owner": o.handle if o else None, "room": l.size_limit - len(l.members or [])})
+    return {"items": out[:100]}
+
+
+@router.post("/loops/{lid}/join-requests")
+def request_join(lid: str, b: dict = Body(default={}), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); l = _loop(db, lid); cur = _kv(db, "join", lid, {"open": False, "theme": "", "requests": []})
+    if not cur.get("open") or l.status != "testing": raise HTTPException(409, "This Loop isn't taking requests")
+    if u.id == l.owner_id or u.id in _members(l): raise HTTPException(409, "You're already in this Loop")
+    from .routes_trust import is_teen
+    if is_teen(u): raise HTTPException(403, "Not available for teen accounts")
+    from .v2common import blocked_between
+    if blocked_between(db, u.id, l.owner_id): raise HTTPException(404, "Loop not found")
+    if any(r["uid"] == u.id and r["status"] == "pending" for r in cur["requests"]): raise HTTPException(409, "You already asked to join")
+    cur = {**cur, "requests": [*cur["requests"], {"uid": u.id, "note": (b.get("note") or "").strip()[:200], "status": "pending", "at": M.now_ms()}][-300:]}
+    _put(db, "join", lid, cur); _notice(db, l.owner_id, "Someone asked to join your Loop", f"@{u.handle}", lid); db.commit()
+    return {"status": "pending"}
+
+
+@router.get("/loops/{lid}/join-requests")
+def join_requests(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _owner(db, u, lid); cur = _kv(db, "join", lid, {"requests": []}); out = []
+    for r in cur.get("requests", []):
+        x = db.get(M.User, r["uid"]); out.append({**r, "handle": x.handle if x else None, "name": x.name if x else None})
+    return {"items": out}
+
+
+@router.post("/loops/{lid}/join-requests/{uid}")
+def decide(lid: str, uid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    l = _owner(db, u, lid); cur = _kv(db, "join", lid, {"open": False, "theme": "", "requests": []})
+    reqs = [dict(r) for r in cur["requests"]]; r = next((r for r in reqs if r["uid"] == uid and r["status"] == "pending"), None)
+    if not r: raise HTTPException(404, "No pending request")
+    ok = bool(b.get("approve"))
+    if ok:
+        if len(l.members or []) >= l.size_limit: raise HTTPException(409, "This Loop is full")
+        x = db.get(M.User, uid)
+        if not x: raise HTTPException(404, "User not found")
+        l.members = [*(l.members or []), {"id": x.id, "name": x.name, "hue": x.hue, "joinedAt": M.now_ms()}]
+    r["status"] = "approved" if ok else "declined"; _put(db, "join", lid, {**cur, "requests": reqs})
+    _notice(db, uid, "You're in the Loop" if ok else "Your request to join wasn't accepted", l.title if ok else "", lid)
+    audit(db, u.handle, "loop.join." + r["status"], f"{lid} {uid}"); db.commit(); return {"status": r["status"]}

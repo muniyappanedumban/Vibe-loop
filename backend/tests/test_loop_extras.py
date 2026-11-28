@@ -1,0 +1,59 @@
+from app.config_resolver import BASE
+from tests.conftest import login
+
+D = {"title": "T", "hook": "h", "caption": "", "hue": 1, "durationSec": 30, "synthetic": False}
+
+
+def _loop(client, riya):
+    return client.post("/loops", headers=riya, json={"title": "Extras loop", "template": "Comedy short", "draft": D}).json()
+
+
+def test_switch_off_by_default(client, riya):
+    assert BASE["features"]["loopExtras"] is False
+    l = _loop(client, riya)
+    assert client.get(f"/loops/{l['id']}/heatmap", headers=riya).status_code == 404
+    assert client.get("/loops-open", headers=riya).status_code == 404
+
+
+def test_loop_extras_flow(client, riya, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "loopExtras", True)
+    l = _loop(client, riya); lid = l["id"]; m0 = l["members"][0]["id"]
+    fan = login(client, "fan0@demo.vibeloop.app"); fan1 = login(client, "fan1@demo.vibeloop.app")
+    assert m0 == "m0"
+    # Q&A: member asks, owner answers, other members see only answered ones and never the asker
+    q = client.post(f"/loops/{lid}/questions", headers=fan, json={"version": "A", "text": "Is the ending final?"}).json()
+    assert client.post(f"/loops/{lid}/questions", headers=fan, json={"version": "Z", "text": "???"}).status_code == 400
+    assert client.get(f"/loops/{lid}/questions", headers=fan1).json()["items"] == []
+    assert client.post(f"/loops/{lid}/questions/{q['id']}/answer", headers=fan, json={"text": "x"}).status_code == 404
+    client.post(f"/loops/{lid}/questions/{q['id']}/answer", headers=riya, json={"text": "Not yet"})
+    seen = client.get(f"/loops/{lid}/questions", headers=fan1).json()["items"]
+    assert seen[0]["answer"] == "Not yet" and seen[0]["by"] is None
+    # private note: only the member
+    client.put(f"/loops/{lid}/my-note", headers=fan, json={"text": "loved the hook"})
+    assert client.get(f"/loops/{lid}/my-note", headers=fan).json()["text"] == "loved the hook"
+    assert client.get(f"/loops/{lid}/my-note", headers=fan1).json()["text"] == ""
+    assert client.get(f"/loops/{lid}/my-note", headers=riya).status_code == 403  # owner is not a member: can't read anyone's
+    # reactions → report + heatmap
+    client.post(f"/loops/{lid}/reactions", headers=fan, json={"version": "A", "kind": "share", "text": "great"})
+    rep = client.get(f"/loops/{lid}/report", headers=riya).json()
+    assert rep["versions"]["A"]["reactions"] == {"share": 1} and rep["comments"][0]["text"] == "great"
+    assert "version,kind,count" in client.get(f"/loops/{lid}/report?format=csv", headers=riya).text
+    assert sum(map(sum, client.get(f"/loops/{lid}/heatmap", headers=riya).json()["grid"])) == 1
+    assert client.get(f"/loops/{lid}/report", headers=fan).status_code == 404
+    # thanks
+    assert client.post(f"/loops/{lid}/thanks", headers=riya, json={"memberIds": ["m0", "nobody"], "message": "Thank you!"}).json() == {"sent": 1}
+    # leave with exit reason: owner sees counts, no names
+    assert client.post(f"/loops/{lid}/leave", headers=fan, json={"reason": "bogus"}).status_code == 400
+    assert client.post(f"/loops/{lid}/leave", headers=fan, json={"reason": "no_time", "note": "busy month"}).json() == {"ok": True}
+    ex = client.get(f"/loops/{lid}/exits", headers=riya).json()
+    assert ex["counts"]["no_time"] == 1 and ex["notes"] == ["busy month"]
+    assert "m0" not in [m["id"] for m in client.get(f"/loops/{lid}", headers=riya).json()["members"]]
+    # join requests
+    assert client.post(f"/loops/{lid}/join-requests", headers=fan, json={}).status_code == 409  # closed
+    client.put(f"/loops/{lid}/join", headers=riya, json={"open": True, "theme": "comedy"})
+    assert any(x["id"] == lid for x in client.get("/loops-open?theme=com", headers=fan).json()["items"])
+    assert client.post(f"/loops/{lid}/join-requests", headers=fan, json={"note": "back again"}).json() == {"status": "pending"}
+    assert client.post(f"/loops/{lid}/join-requests", headers=fan, json={}).status_code == 409
+    assert client.get(f"/loops/{lid}/join-requests", headers=riya).json()["items"][0]["status"] == "pending"
+    assert client.post(f"/loops/{lid}/join-requests/m0", headers=riya, json={"approve": True}).json() == {"status": "approved"}
+    assert "m0" in [m["id"] for m in client.get(f"/loops/{lid}", headers=riya).json()["members"]]
