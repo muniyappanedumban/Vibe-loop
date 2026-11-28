@@ -8,16 +8,16 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
 
-type Live = { id: string; title: string; hostId: string; host?: { handle: string; name: string }; status: string; audience: string; startedAt: number; peakViewers?: number; url?: string; token?: string };
+type Live = { id: string; title: string; mode?: 'video' | 'audio'; hostId: string; host?: { handle: string; name: string }; status: string; audience: string; startedAt: number; peakViewers?: number; url?: string; token?: string };
 const lk = () => { try { return require('livekit-client'); } catch { return null; } };
 
 /** Live now (GET /live) + Go live (POST /live). Shown at the top of Live Lane. */
 export function LiveNow({ navigation }: any) {
-  const [rows, setRows] = useState<Live[] | null>(null); const [err, setErr] = useState<string | null>(null); const [title, setTitle] = useState(''); const [aud, setAud] = useState<'everyone' | 'followers'>('everyone');
+  const [rows, setRows] = useState<Live[] | null>(null); const [err, setErr] = useState<string | null>(null); const [title, setTitle] = useState(''); const [aud, setAud] = useState<'everyone' | 'followers'>('everyone'); const [mode, setMode] = useState<'video' | 'audio'>('video');
   const { toast, show } = useToast();
   const load = () => { if (!online()) return setErr('Sign in to see who is live.'); call<Live[]>('GET', '/live').then(r => { setRows(r); setErr(null); }).catch(e => setErr(e.status === 403 || e.status === 404 ? 'Live is switched off right now.' : e.message)); };
   useEffect(load, []);
-  const start = () => call<Live>('POST', '/live', { title: title.trim(), audience: aud }).then(v => navigation.navigate('LiveRoom', { id: v.id, live: v })).catch(e => show(e.message, 'err'));
+  const start = () => call<Live>('POST', '/live', { title: title.trim(), audience: aud, mode }).then(v => navigation.navigate('LiveRoom', { id: v.id, live: v })).catch(e => show(e.message, 'err'));
   if (err) return <Card style={{ marginBottom: 10 }}><Text style={T.small}>{err}</Text></Card>;
   return (
     <View>
@@ -25,10 +25,11 @@ export function LiveNow({ navigation }: any) {
         <Text style={[T.h3, { marginBottom: 6 }]}>Go live</Text>
         <Field value={title} onChangeText={setTitle} placeholder="What's your live about?" maxLength={120} />
         <View style={{ flexDirection: 'row', gap: 8, marginVertical: 8 }}>{(['everyone', 'followers'] as const).map(a => <Chip key={a} label={a === 'everyone' ? 'Everyone' : 'Followers'} active={aud === a} onPress={() => setAud(a)} />)}</View>
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>{(['video', 'audio'] as const).map(m => <Chip key={m} label={m === 'video' ? 'Video' : 'Audio room'} active={mode === m} onPress={() => setMode(m)} />)}</View>
         <Btn title="Start live" icon="live" disabled={title.trim().length < 3} onPress={start} />
       </Card>
       {rows?.length ? rows.map(v => <Card key={v.id} style={{ marginBottom: 8 }} onPress={() => navigation.navigate('LiveRoom', { id: v.id })}>
-        <Row icon="live" title={v.title} sub={`${v.host?.name ?? 'Live'} · LIVE${v.peakViewers ? ` · ${v.peakViewers} watching at peak` : ''}`} /></Card>)
+        <Row icon="live" title={v.title} sub={`${v.host?.name ?? 'Live'} · ${v.mode === 'audio' ? 'AUDIO' : 'LIVE'}${v.peakViewers ? ` · ${v.peakViewers} watching at peak` : ''}`} /></Card>)
         : rows ? <Text style={[T.small, { marginBottom: 10 }]}>Nobody is live right now.</Text> : null}
       {toast}
     </View>
@@ -54,7 +55,8 @@ export function LiveRoom({ navigation, route }: any) {
         const room = new L.Room(); roomRef.current = room;
         room.on(L.RoomEvent.TrackSubscribed, (track: any) => { if (box.current && track.kind !== 'data') box.current.appendChild(track.attach()); });
         await room.connect(j.url, j.token);
-        if (route?.params?.live) { await room.localParticipant.enableCameraAndMicrophone(); const t = room.localParticipant.getTrackPublications?.()[0]?.track; if (t && box.current) box.current.appendChild(t.attach()); }
+        if (route?.params?.live && j.mode === 'audio') await room.localParticipant.setMicrophoneEnabled(true);
+        else if (route?.params?.live) { await room.localParticipant.enableCameraAndMicrophone(); const t = room.localParticipant.getTrackPublications?.()[0]?.track; if (t && box.current) box.current.appendChild(t.attach()); }
         setMedia('on');
       } catch (e: any) { setErr(e?.status === 410 ? 'This live has ended.' : e?.message ?? 'Could not join'); }
     })();
@@ -68,14 +70,62 @@ export function LiveRoom({ navigation, route }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={v?.title ?? 'Live'} sub={v?.host ? `${v.host.name} · LIVE` : 'LIVE'} />
       {err ? <Card><Text style={T.small}>{err}</Text></Card> : <>
-        <View style={{ height: 260, borderRadius: 18, backgroundColor: '#111', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginBottom: 10 }}>
+        {v?.mode === 'audio' ? <Card style={{ marginBottom: 10, alignItems: 'center', paddingVertical: 30 }}><Text style={T.h3}>Audio room</Text><Text style={T.small}>{media === 'on' ? 'Listening live' : media === 'connecting' ? 'Connecting…' : 'Audio for lives isn\'t in this app build yet — comments work.'}</Text>{Platform.OS === 'web' ? <View ref={box} style={{ height: 0, overflow: 'hidden' }} /> : null}</Card> : <View style={{ height: 260, borderRadius: 18, backgroundColor: '#111', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginBottom: 10 }}>
           {Platform.OS === 'web' ? <View ref={box} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} /> : null}
           {media !== 'on' ? <Text style={{ color: '#fff', textAlign: 'center', padding: 20 }}>{media === 'connecting' ? 'Connecting…' : media === 'unsupported' ? 'Video for lives isn\'t in this app build yet — comments work. (Needs the media client; the live is real on the server.)' : 'Loading…'}</Text> : null}
-        </View>
+        </View>}
+        <LiveExtras id={id} host={!!mine} show={show} />
         <Card style={{ maxHeight: 260, marginBottom: 8 }}><ScrollView>{msgs.length ? msgs.map(m => <Text key={m.id} style={[T.small, { marginBottom: 4 }]}><Text style={{ fontWeight: '700', color: C.ink }}>@{m.by.replace(/^@/, '')}</Text> {m.text}</Text>) : <Text style={T.small}>No comments yet.</Text>}</ScrollView></Card>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={{ flex: 1 }}><Field value={txt} onChangeText={setTxt} placeholder="Say something nice" maxLength={300} /></View><Btn small title="Send" onPress={send} /></View>
         {mine ? <Btn kind="ghost" title="End live" style={{ marginTop: S.md }} onPress={end} /> : null}
       </>}
     </Screen>{toast}</View>
   );
+}
+
+const REACTS: [string, string][] = [['heart', '❤️'], ['fire', '🔥'], ['laugh', '😂'], ['clap', '👏'], ['wow', '😮']];
+type Q = { id: string; text: string; by: string; votes: number; mine: boolean; upvoted: boolean; answered: boolean; at: number };
+type Vote = { id: string; question: string; options: { text: string; votes: number }[]; open: boolean; myChoice: number | null; total: number } | null;
+
+/** Reactions, Live Questions and Live Vote (vibeloop1 #284). Each part hides itself if the server doesn't have it. */
+function LiveExtras({ id, host, show }: { id: string; host: boolean; show: (m: string, k?: any) => void }) {
+  const [tot, setTot] = useState<Record<string, number> | null>(null); const [qs, setQs] = useState<Q[] | null>(null); const [vote, setVote] = useState<Vote | undefined>(undefined);
+  const [q, setQ] = useState(''); const [vq, setVq] = useState(''); const [opts, setOpts] = useState(['', '']);
+  const load = () => {
+    call<any>('GET', `/live/${id}/reactions`).then(r => setTot(r?.totals ?? r)).catch(() => setTot(null));
+    call<Q[]>('GET', `/live/${id}/questions`).then(setQs).catch(() => setQs(null));
+    call<{ vote: Vote }>('GET', `/live/${id}/vote`).then(r => setVote(r.vote)).catch(() => setVote(undefined));
+  };
+  useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [id]);
+  const err = (e: any) => show(e?.status === 429 ? 'Slow down a little' : e.message, 'err');
+  const react = (k: string) => call<any>('POST', `/live/${id}/reactions`, { key: k }).then(r => setTot(r?.totals ?? r)).catch(err);
+  const ask = () => { const t = q.trim(); if (t.length < 3) return; call<Q[]>('POST', `/live/${id}/questions`, { text: t }).then(r => { setQ(''); setQs(r); }).catch(err); };
+  const act = (path: string, body?: any) => call('POST', `/live/${id}/${path}`, body).then(load).catch(err);
+  const startVote = () => { const o = opts.map(x => x.trim()).filter(Boolean); if (vq.trim().length < 3 || o.length < 2) return show('Add a question and at least 2 options', 'err'); act('vote', { question: vq.trim(), options: o }); setVq(''); setOpts(['', '']); };
+  return (<>
+    {tot ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>{REACTS.map(([k, e]) => <Chip key={k} label={`${e} ${tot[k] ?? 0}`} onPress={() => react(k)} />)}</View> : null}
+    {vote !== undefined ? <Card style={{ marginBottom: 8 }}>
+      <Text style={[T.h3, { marginBottom: 6 }]}>Live vote</Text>
+      {vote ? <>
+        <Text style={[T.body, { marginBottom: 6 }]}>{vote.question}</Text>
+        {vote.options.map((o, i) => <Row key={i} icon={vote.myChoice === i ? 'check' : 'chart'} title={o.text} sub={vote.myChoice != null || !vote.open || host ? `${o.votes} vote${o.votes === 1 ? '' : 's'}${vote.total ? ` · ${Math.round(o.votes * 100 / vote.total)}%` : ''}` : 'Tap to vote'}
+          onPress={vote.open && vote.myChoice == null && !host ? () => act(`vote/${vote.id}`, { option: i }) : undefined} />)}
+        {host && vote.open ? <Btn small kind="ghost" title="Close vote" onPress={() => act(`vote/${vote.id}/close`)} /> : !vote.open ? <Text style={T.small}>Voting closed</Text> : null}
+      </> : !host ? <Text style={T.small}>No vote running.</Text> : null}
+      {host ? <View style={{ marginTop: 8 }}>
+        <Field value={vq} onChangeText={setVq} placeholder="Ask your viewers…" maxLength={120} />
+        {opts.map((o, i) => <Field key={i} value={o} onChangeText={t => setOpts(x => x.map((y, j) => (j === i ? t : y)))} placeholder={`Option ${i + 1}`} maxLength={60} />)}
+        <View style={{ flexDirection: 'row', gap: 8 }}>{opts.length < 4 ? <Btn small kind="ghost" title="Add option" onPress={() => setOpts(x => [...x, ''])} /> : null}<Btn small title={vote ? 'Replace vote' : 'Start vote'} onPress={startVote} /></View>
+      </View> : null}
+    </Card> : null}
+    {qs ? <Card style={{ marginBottom: 8 }}>
+      <Text style={[T.h3, { marginBottom: 6 }]}>Questions</Text>
+      {qs.length ? qs.map(x => <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6, opacity: x.answered ? 0.55 : 1 }}>
+        <View style={{ flex: 1 }}><Text style={T.body}>{x.text}</Text><Text style={T.small}>@{String(x.by).replace(/^@/, '')} · {x.votes} up{x.answered ? ' · answered' : ''}</Text></View>
+        {!x.mine && !x.answered ? <Chip label={x.upvoted ? '▲ Upvoted' : '▲ Upvote'} active={x.upvoted} onPress={() => act(`questions/${x.id}/upvote`)} /> : null}
+        {host && !x.answered ? <><Chip label="Answered" onPress={() => act(`questions/${x.id}`, { action: 'answered' })} /><Chip label="Hide" onPress={() => act(`questions/${x.id}`, { action: 'hide' })} /></> : null}
+      </View>) : <Text style={T.small}>No questions yet.</Text>}
+      {!host ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 4 }}><View style={{ flex: 1 }}><Field value={q} onChangeText={setQ} placeholder="Ask the host a question" maxLength={200} /></View><Btn small title="Ask" onPress={ask} /></View> : null}
+    </Card> : null}
+  </>);
 }
