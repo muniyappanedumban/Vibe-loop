@@ -1,3 +1,4 @@
+import { AppIconPicker } from '../components/AppIconPicker';
 import { useLiveSync } from '../lib/sync';
 import React, { useEffect, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
@@ -119,6 +120,7 @@ export function Settings({ route, navigation }: any) {
         {show_('notifications') ? <Section title="Push notifications">
           <PushPrefsCard />
         </Section> : null}
+        {show_('account') ? <AppIconPicker /> : null}
         {show_('creation') ? <Section title="Creation & costs">
           <Card>
             <Row icon="spark" title="AI features" sub={`Monthly cap ₹${s.aiMonthlyCap} · not enforced yet`} right={<Toggle value={s.aiEnabled} onChange={v => set('aiEnabled', v)} label="AI features" />} />
