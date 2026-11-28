@@ -1,3 +1,4 @@
+import { LaunchSplash, splashFor } from './src/components/LaunchSplash';
 import React, { useEffect, useState } from 'react';
 import { useBackNav } from './src/lib/backNav';
 import { reduceMotion } from './src/lib/motion';
@@ -47,6 +48,7 @@ import { SecurityCenter, TwoFactor, Devices, AccountActivity } from './src/scree
 import { DeleteAccount, MyData, AccountStanding } from './src/screens/Privacy';
 import { GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival } from './src/screens/Addons';
 import { ADDON_SCREENS } from './src/screens/extras/index';
+import { MenuHost } from './src/components/MenuHost';
 import { AppErrorBoundary, SlowNetworkPill, UpdateNote } from './src/components/SystemStates';
 import { StepUpHost } from './src/components/StepUpHost';
 import { Home, Motion, Sparks, NewPost } from './src/screens/Social';
@@ -158,8 +160,8 @@ function ChatTabs() {
 const qs = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null);
 
 export default function App() {
+  const [ready, setReady] = useState(false); const [splashDone, setSplashDone] = useState(false);
   useBackNav(navRef);  // EM-05-016 admin-configured back on the home screens
-  const [ready, setReady] = useState(false);
   useEffect(() => {
     const wait = (p: any) => (p.hasHydrated() ? Promise.resolve() : new Promise<void>(r => p.onFinishHydration(() => r())));
     Promise.all([wait(useStore.persist), wait(useSession.persist), wait(useConfig.persist), loadToken()]).then(() => {
@@ -173,7 +175,8 @@ export default function App() {
     return () => { sub.remove(); clearInterval(pulse); };
   }, []);
   const mode = useSession(s => s.mode); const module = useSession(s => s.module); const modules = useConfig(s => s.cfg.modules);
-  if (!ready) return <View style={{ flex: 1, backgroundColor: C.ink }} />;
+  useEffect(() => { if (ready && !splashDone) { const t = setTimeout(() => setSplashDone(true), splashFor(module) ? 1200 : 0); return () => clearTimeout(t); } }, [ready]);
+  if (!ready || !splashDone) return <LaunchSplash module={module} onDone={ready ? () => setSplashDone(true) : undefined} />;
   const q = qs(); const target = q?.get('s');
   const chatRoot = module === 'chat' && modules.chat !== false && mode === 'online';
   const root = chatRoot ? 'ChatMain' : 'Main';
@@ -205,6 +208,7 @@ export default function App() {
       <InAppHost />
       <PromoInterstitial />
       <StepUpHost />
+      <MenuHost navigate={r => { try { (navRef as any).navigate(r); } catch {} }} />
       <SlowNetworkPill />
       <UpdateNote />
       <GateOverlay />

@@ -1,6 +1,7 @@
 // Hush broadcast channels (vlq #75): one-to-many updates. Owner posts; subscribers read, react and can mute.
 // API: /channels (discover/create), /channels/mine, /channels/{id}(/subscribe|/mute|/posts|/posts/{pid}/react). Switch: features.broadcastChannels.
 import React, { useCallback, useEffect, useState } from 'react';
+import { HushSponsoredRow } from '../../components/Sponsored';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
@@ -48,7 +49,7 @@ export function Channels({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CTop title="Channels" right={<CIconBtn name="plus" label="Start a channel" onPress={() => setCreating(!creating)} />} />
-      <Text style={[ct.small, { marginBottom: 10 }]}>One-to-many updates. Only the owner posts; subscribers read and react. No ads, ever.</Text>
+      <Text style={[ct.small, { marginBottom: 10 }]}>One-to-many updates. Only the owner posts; subscribers read and react. Channel posts never carry ads.</Text>
       {creating ? (
         <CCard style={{ marginBottom: 12 }}>
           <CInput label="Channel name" placeholder="e.g. Chai comedy updates" value={name} onChangeText={setName} maxLength={60} />
@@ -63,6 +64,7 @@ export function Channels({ navigation }: any) {
       {mine?.subscribed.length ? <><Text style={[ct.tiny, { marginVertical: 8 }]}>SUBSCRIBED</Text>{mine.subscribed.map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })} />)}</> : null}
       <Text style={[ct.tiny, { marginVertical: 8 }]}>DISCOVER</Text>
       <CInput placeholder="Search channels" value={q} onChangeText={setQ} />
+      <HushSponsoredRow place="hush_channels" />
       {found.filter(c => !c.subscribed).map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })}
         right={<CBtn small title="Subscribe" onPress={async () => { try { await call('POST', `/channels/${c.id}/subscribe`); show(`Subscribed to ${c.name}`); load(); } catch (e: any) { show(e?.message ?? 'Failed', true); } }} />} />)}
       {mine && !found.filter(c => !c.subscribed).length ? <Text style={ct.small}>{q.trim() ? 'No channels match.' : 'Nothing new to discover yet.'}</Text> : null}

@@ -27,6 +27,7 @@ export function VitalsPage() {
   const { Card, Pill } = KIT;
   const r = useApi<V>('/admin/vitals'); const v = r.data;
   const o = useApi<Obs>('/admin/observability');
+  const cs = useApi<{ hits: number; misses: number; errors: number; hitRate: number | null }>('/admin/cache/stats');  // CAT10K M079
   const tone = (ok: boolean | null | undefined) => ok === true ? 'mint' : ok === false ? 'red' : 'gray';
   const word = (p: Probe) => p.ok === true ? 'ok' : p.ok === false ? (p.error ?? p.status ?? 'failing') : (p.status ?? 'n/a');
   const svc = (name: string, p: Probe, rows: [string, string][]) => <Card key={name} className="svc">
@@ -37,6 +38,7 @@ export function VitalsPage() {
   if (!v) return <Card title="Vitals"><p className="muted">Measuring…</p></Card>;
   const pct = v.media.totalBytes ? Math.round((v.media.usedBytes ?? 0) / v.media.totalBytes * 100) : null;
   return <>
+    {cs.data ? <Card title="Response cache"><p className="small">Hit rate {cs.data.hitRate == null ? '—' : `${(cs.data.hitRate * 100).toFixed(1)}%`} · {cs.data.hits.toLocaleString()} hits · {cs.data.misses.toLocaleString()} misses · {cs.data.errors} errors <span className="muted">(since this server started)</span></p></Card> : null}
     <p className="note">Measured {new Date(v.at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })} on API process {v.api.pid} ({v.env}) in {v.probeMs} ms. <button className="btn sm ghost" onClick={r.reload}>Refresh</button></p>
     <div className="grid g3">
       {svc('VibeLoop API', { ok: v.api.ok }, [['Version', v.api.version], ['Process uptime', dur(v.api.uptimeSec)]])}
