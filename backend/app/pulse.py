@@ -135,3 +135,58 @@ def overview(days: int = Query(7, ge=1, le=90), a: M.User = Depends(ANA), db: Se
     return {"days": days, "people": people, "modules": modules, "content": content, "messaging": messaging, "calls": calls, "support": support, "push": push,
             "money": {"subscriptionRevenueByDay": dict(sorted(rev.items())), "serviceRevenueByDay": dict(sorted(srev.items())), "serviceOrders": len(svc)}, "storage": storage, "database": {"probeMs": probe, "connections": conns}, "app": app,
             "notes": {"privacy": f"Counts only; groups under {K_MIN} people are folded.", "notMeasuredHere": "Host CPU/memory/disk and AI costs come from CloudWatch / the AI provider when configured."}}
+
+
+
+# ---------- EM-22-017 API usage (this process since start; per route template) ----------
+import threading as _th
+_API: dict = {}; _API_LOCK = _th.Lock(); _API_SINCE = M.now_ms()
+
+
+def record_api(method: str, route: str, status: int, ms: float):
+    k = f"{method} {route}"
+    with _API_LOCK:
+        a = _API.get(k)
+        if a is None:
+            if len(_API) >= 2000: return  # bounded
+            a = _API[k] = {"n": 0, "err4": 0, "err5": 0, "msTotal": 0.0, "msMax": 0.0}
+        a["n"] += 1; a["msTotal"] += ms; a["msMax"] = max(a["msMax"], ms)
+        if 400 <= status < 500: a["err4"] += 1
+        elif status >= 500: a["err5"] += 1
+
+
+@router.get("/admin/pulse/api-usage")
+def api_usage(limit: int = Query(50, ge=1, le=500), a: M.User = Depends(ANA)):
+    with _API_LOCK: rows = [{"route": k, "calls": v["n"], "clientErrors": v["err4"], "serverErrors": v["err5"],
+                              "avgMs": round(v["msTotal"] / v["n"], 1), "maxMs": round(v["msMax"], 1)} for k, v in _API.items()]
+    rows.sort(key=lambda r: -r["calls"])
+    return {"since": _API_SINCE, "scope": "this API process since it started (each process counts its own)", "routes": rows[:limit],
+            "totals": {"calls": sum(r["calls"] for r in rows), "serverErrors": sum(r["serverErrors"] for r in rows)}}
+
+
+# ---------- EM-22-029 user retention cohorts (D1 / D7 / D30) ----------
+@router.get("/admin/pulse/retention")
+def retention(weeks: int = Query(8, ge=1, le=26), a: M.User = Depends(ANA), db: Session = Depends(get_db)):
+    """Signup cohorts by week; share of each cohort active on day 1, 7 and 30 after signing up (IST days, from active_days).
+    Cohorts under K_MIN people are reported as too small (privacy)."""
+    from . import activity as AC
+    since = M.now_ms() - weeks * 7 * DAY
+    users = db.execute(select(M.User.id, M.User.created_at).where(M.User.created_at >= since, M.User.role == "user")).all()
+    if not users: return {"cohorts": []}
+    days = {}
+    for uid, d in db.execute(select(AC.ActiveDay.user_id, AC.ActiveDay.day).where(AC.ActiveDay.user_id.in_([u for u, _ in users]))).all():
+        days.setdefault(uid, set()).add(d)
+    t = AC.today(); groups: dict = {}
+    for uid, at in users:
+        d0 = AC.today(at); wk = dt.date.fromisoformat(d0).isocalendar(); key = f"{wk[0]}-W{wk[1]:02d}"
+        g = groups.setdefault(key, {"size": 0, "d1": [0, 0], "d7": [0, 0], "d30": [0, 0]})
+        g["size"] += 1
+        for n, k in ((1, "d1"), (7, "d7"), (30, "d30")):
+            target = AC.day_add(d0, n)
+            if target <= t: g[k][1] += 1; g[k][0] += target in days.get(uid, set())
+    out = []
+    for key in sorted(groups):
+        g = groups[key]
+        if g["size"] < K_MIN: out.append({"week": key, "size": "fewer than %d" % K_MIN}); continue
+        out.append({"week": key, "size": g["size"], **{k: (round(g[k][0] / g[k][1], 3) if g[k][1] else None) for k in ("d1", "d7", "d30")}})
+    return {"cohorts": out, "note": "share of people from each signup week who used the app on that day after signing up; None = not reached yet"}

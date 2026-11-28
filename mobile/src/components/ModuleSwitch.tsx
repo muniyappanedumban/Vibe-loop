@@ -19,6 +19,7 @@ const CHAT_STACK = new Set(['ChatRoom', 'ChatMedia', 'NewChat', 'ChatSearch', 'S
 export const ROUTE_ALIAS: Record<string, string> = { ChatThread: 'ChatRoom' };
 const TAB_NAMES = new Set(['Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe', 'Home', 'Explore', 'Create', 'Motion', 'Profile']);
 export function switchModule(nav0: any, m: 'social' | 'chat', then?: { screen: string; params?: any }) {
+  try { if (useSession.getState().module !== m) require('../lib/telemetry').trackModuleSwitch(m); } catch {}
   // Always act on the ROOT stack: tab screens hand us their tab navigator, whose reset() can't reach Main/ChatMain.
   let nav = nav0; try { while (nav?.getParent?.()) nav = nav.getParent(); } catch {}
   try { const st = nav.getState?.(); const top = st?.routes?.[st.index ?? 0]; const from = useSession.getState().module;

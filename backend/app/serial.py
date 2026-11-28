@@ -4,8 +4,8 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .score import loop_score
 
-def loop_json(db: Session, l: M.Loop) -> dict:
-    rs = db.scalars(select(M.Reaction).where(M.Reaction.loop_id == l.id).order_by(M.Reaction.at)).all()
+def loop_json(db: Session, l: M.Loop, rs: list | None = None) -> dict:
+    if rs is None: rs = db.scalars(select(M.Reaction).where(M.Reaction.loop_id == l.id).order_by(M.Reaction.at)).all()
     return {"id": l.id, "title": l.title, "template": l.template, "sizeLimit": l.size_limit, "minScore": l.min_score, "windowHours": l.window_hours,
             "members": l.members, "drafts": l.drafts, "status": l.status, "openedAt": l.opened_at, "invite": l.invite, "notes": l.notes,
             "silent": l.silent, "paidOnly": l.paid_only, "dna": l.dna, "failReason": l.fail_reason, "demo": l.demo, "score": loop_score(l, rs),
@@ -54,9 +54,9 @@ def creator_json(u: M.User, followers: int) -> dict:
             "avatar": avatar_for(u, "social"), "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u), "pronouns": u.pronouns or "", "cover": u.cover,
             "tagline": (u.profile or {}).get("tagline") or "", "links": u.links or []}
 
-def chat_json(db: Session, c: M.Chat, me: M.User) -> dict:
+def chat_json(db: Session, c: M.Chat, me: M.User, msgs: list | None = None) -> dict:
     st = (c.state or {}).get(me.id, {})
-    msgs = list(reversed(db.scalars(select(M.Message).where(M.Message.chat_id == c.id).order_by(M.Message.at.desc()).limit(100)).all()))  # newest 100
+    if msgs is None: msgs = list(reversed(db.scalars(select(M.Message).where(M.Message.chat_id == c.id).order_by(M.Message.at.desc()).limit(100)).all()))  # newest 100
     return {"id": c.id, "title": c.title, "group": c.group, "members": [m for m in c.members if m != me.id], "pinned": st.get("pinned", False), "muted": st.get("muted", False),
             "request": st.get("request", False), "msgs": [{"id": m.id, "from": me_id(m.sender, me), "text": m.text, "at": m.at, "react": m.react} for m in msgs]}
 

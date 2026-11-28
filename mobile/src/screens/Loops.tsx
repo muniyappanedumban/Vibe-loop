@@ -1,3 +1,4 @@
+import { ReleaseNotes } from '../components/LoopRelease';
 import React, { useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useWindowDimensions } from 'react-native';
@@ -53,11 +54,11 @@ export function LoopsScreen({ navigation }: any) {
   );
 }
 
-const TEMPLATES = ['Comedy short', 'Educational', 'Series episode', 'Lifestyle', 'Podcast clip', 'Festival special'];
+const TEMPLATES = ['Comedy short', 'Educational', 'Series episode', 'Lifestyle', 'Podcast clip', 'Festival special', 'Cinema', 'Shorts'];
 export function NewLoop({ navigation, route }: any) {
   const create = useStore(s => s.createLoop);
   const [title, setTitle] = useState('');
-  const [tpl, setTpl] = useState(TEMPLATES[0]);
+  const [tpl, setTpl] = useState(() => (TEMPLATES.includes(route?.params?.template) ? route.params.template : TEMPLATES[0]));  // PRD-084: Create → Style presets
   const [size, setSize] = useState(20);
   const [min, setMin] = useState(70);
   const [hook, setHook] = useState('');
@@ -135,6 +136,7 @@ export function LoopDetail({ navigation, route }: any) {
             <View style={s.pill}><Icon name="star" size={14} color={C.lime} /><Text style={s.pillT}>Health {h ?? '—'}</Text></View>
           </View>
         </LinearGradient>
+        <ReleaseNotes loopId={l.id} />
 
         {l.drafts.length > 1 ? (
           <View style={{ flexDirection: 'row', gap: 10, marginTop: S.lg }}>

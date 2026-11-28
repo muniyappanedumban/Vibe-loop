@@ -1,0 +1,171 @@
+VIBELOOP — ADVERTISEMENT CONTROL MATRIX (EM-26-017)
+Generated from code by scripts/gen_ad_control_matrix.py — do not edit by hand.
+
+BINDING RULES (enforced in code, see module docstrings)
+  - Hush, chats, calls and private messages never carry ads: Adworks placements are Glow surfaces only (blinks, explore, feed, flicks); promotions never serve commercial items in Hush.
+  - Teens: no business account, no personalised ads, no adults-only/restricted categories, no lead forms, no full-screen promotions.
+  - Restricted ad categories are always adults-only: alcohol, gambling, dating, finance_risky.
+  - Targeting never uses messages, moods, health or other sensitive traits; reach/leads/installs are never guaranteed.
+  - Paid activation only after verified provider webhook + staff review; admins cannot edit balances (reversing entries, maker-checker).
+
+1. MASTER SWITCHES (config layers base→country→zone→tier→language; Admin › Switchboard / Money)
+  features.money          default=false server-enforced: routes_money.gate() (money)
+  features.subscriptions  default=false server-enforced: routes_money.gate() (money AND subscriptions)
+  features.store          default=false server-enforced: routes_money.gate() (money AND store)
+  features.tips           default=false server-enforced: routes_money.gate() (money AND tips)
+  features.ads            default=false server-enforced: routes_money.gate() (money AND ads)
+  features.platformFees   default=false server-enforced: routes_money.gate() (money AND platformFees)
+
+2. ADWORKS (paid business ads) — Admin › Ads Desk / Campaigns; KV ads/policy (PUT /admin/ads/policy)
+  policy.maxPerUserDay    default=6
+  policy.maxPerSession    default=3
+  policy.minSpacing       default=6
+  policy.cpmRate          default=15000
+  policy.minBudget        default=50000
+  policy.minTopup         default=50000
+  policy.placements       default=['feed', 'explore']
+  policy.requireVerified  default=True
+  formats → placements:
+    image          feed, explore
+    video          feed, explore, flicks
+    carousel       feed, explore
+    blink          blinks
+    flick          flicks
+    click_to_chat  feed, explore
+    lead_form      feed, explore
+  brand-safety defaults (PUT /admin/ads/brand-safety):
+    blockedTerms   ['guaranteed returns', 'miracle cure', '100% cure', 'get rich quick', 'fairness cream', 'lose 10 kg in']
+    reviewTerms    ['free', 'limited time', 'only today', 'cure', 'investment', 'loan']
+    blockedDomains []
+    maxCapsRatio   0.6
+
+3. PROMOTION CENTRE (owned + partner brands) — Admin › Promotion Centre; KV promotions/settings
+  enabled          default=True
+  killedAt         default=None
+  nonSkippable     default=False
+  maxNonSkipSec    default=6
+  nonSkipDailyCap  default=2
+  formats          default={'image': True, 'video': True, 'banner': True, 'card': True, 'text': True, 'fullscreen': True, 'toast': True, 'popup': True, 'carousel': True, 'blink': True, 'flick': True, 'click_to_chat': True, 'lead_form': True}
+  states: draft · in_review · changes_requested · approved · scheduled · live · paused · on_hold · completed · rejected · stopped · archived
+  label ladder (serving order): essential > official > internal > external > commercial; labels: essential→From VibeLoop, official→From VibeLoop, internal→From VibeLoop, external→Partner, commercial→Sponsored
+  surfaces: home, explore, launch, feed, flicks, blinks, web · card formats: image, video, banner, card, text, fullscreen · in-app formats: toast_top, toast_bottom, banner, card, popup, fullscreen
+  ZoneLock: listed country/state/PIN must match when known; zone.strict → unknown location is never served; excludes always apply.
+
+4. API ROUTES AND THE PERMISSION EACH NEEDS (server-enforced; 'area' = area.read on GET, area.write otherwise)
+  GET    /admin/ads                                                 marketing
+  PUT    /admin/ads                                                 marketing
+  GET    /admin/ads/auction/preview                                 moderation
+  GET    /admin/ads/brand-safety                                    moderation
+  PUT    /admin/ads/brand-safety                                    moderation
+  GET    /admin/ads/creatives                                       moderation
+  POST   /admin/ads/creatives/{crid}/review                         moderation
+  GET    /admin/ads/invoices                                        finance
+  POST   /admin/ads/invoices/run                                    finance
+  GET    /admin/ads/invoices/{iid}                                  finance
+  GET    /admin/ads/policy                                          finance
+  PUT    /admin/ads/policy                                          finance
+  GET    /admin/ads/slabs                                           marketing
+  PUT    /admin/ads/slabs                                           marketing
+  GET    /admin/advertisers                                         finance
+  PUT    /admin/advertisers/{aid}/credit                            finance
+  GET    /admin/advertisers/{aid}/invoice                           finance
+  POST   /admin/advertisers/{aid}/verify                            finance
+  GET    /admin/announcements                                       content
+  POST   /admin/announcements                                       content
+  POST   /admin/announcements/gated                                 any staff + finer check in handler
+  GET    /admin/announcements/rules                                 any staff + finer check in handler
+  GET    /admin/announcements/{aid}/acks                            any staff + finer check in handler
+  PUT    /admin/announcements/{aid}/rules                           any staff + finer check in handler
+  GET    /admin/brands                                              marketing
+  POST   /admin/brands                                              marketing
+  PUT    /admin/brands/{bid}                                        marketing
+  PUT    /admin/brands/{bid}/admins                                 marketing
+  POST   /admin/brands/{bid}/{action}                               marketing
+  GET    /admin/campaigns                                           marketing
+  POST   /admin/campaigns                                           marketing
+  POST   /admin/campaigns/preview                                   marketing
+  POST   /admin/campaigns/{cid}/approve                             marketing
+  POST   /admin/campaigns/{cid}/cancel                              marketing
+  POST   /admin/campaigns/{cid}/refund                              finance
+  GET    /admin/campaigns/{cid}/report                              moderation
+  POST   /admin/campaigns/{cid}/review                              moderation
+  GET    /admin/gst/report                                          finance
+  GET    /admin/gst/report.csv                                      finance
+  GET    /admin/gst/settings                                        finance
+  PUT    /admin/gst/settings                                        finance
+  GET    /admin/promos                                              marketing
+  POST   /admin/promos                                              marketing
+  GET    /admin/promos/preview                                      marketing
+  DELETE /admin/promos/{pid}                                        marketing
+  PATCH  /admin/promos/{pid}                                        marketing
+  GET    /admin/promotions                                          marketing
+  POST   /admin/promotions                                          marketing
+  POST   /admin/promotions/kill                                     any staff + finer check in handler
+  GET    /admin/promotions/settings                                 marketing
+  PUT    /admin/promotions/settings                                 marketing
+  POST   /admin/promotions/unkill                                   marketing
+  PUT    /admin/promotions/{pid}                                    marketing
+  GET    /admin/promotions/{pid}/reach                              marketing
+  POST   /admin/promotions/{pid}/rollback                           marketing
+  GET    /admin/promotions/{pid}/versions                           marketing
+  POST   /admin/promotions/{pid}/{action}                           marketing
+  POST   /ads/app-events                                            signed-in user
+  POST   /ads/campaigns/{cid}/event                                 signed-in user
+  GET    /ads/campaigns/{cid}/landing                               signed-in user
+  POST   /ads/creatives/{crid}/chat                                 signed-in user
+  POST   /ads/creatives/{crid}/lead                                 signed-in user
+  GET    /ads/library                                               signed-in user
+  GET    /ads/slot                                                  signed-in user
+  DELETE /ads/{cid}/hide                                            signed-in user
+  POST   /ads/{cid}/hide                                            signed-in user
+  GET    /announcements/pending                                     signed-in user
+  POST   /announcements/{aid}/ack                                   signed-in user
+  GET    /brands/{bid}                                              public
+  GET    /business/account                                          signed-in user
+  POST   /business/account                                          signed-in user
+  GET    /business/billing                                          signed-in user
+  PUT    /business/billing                                          signed-in user
+  POST   /business/billing/recharge                                 signed-in user
+  GET    /business/campaigns                                        signed-in user
+  POST   /business/campaigns                                        signed-in user
+  PUT    /business/campaigns/{cid}                                  signed-in user
+  GET    /business/campaigns/{cid}/audience                         signed-in user
+  GET    /business/campaigns/{cid}/bid                              signed-in user
+  PUT    /business/campaigns/{cid}/bid                              signed-in user
+  GET    /business/campaigns/{cid}/creatives                        signed-in user
+  POST   /business/campaigns/{cid}/creatives                        signed-in user
+  GET    /business/campaigns/{cid}/measurement                      signed-in user
+  GET    /business/campaigns/{cid}/report                           signed-in user
+  POST   /business/campaigns/{cid}/{action}                         signed-in user
+  DELETE /business/creatives/{crid}                                 signed-in user
+  PUT    /business/creatives/{crid}                                 signed-in user
+  POST   /business/creatives/{crid}/submit                          signed-in user
+  GET    /business/experiments                                      signed-in user
+  POST   /business/experiments                                      signed-in user
+  POST   /business/experiments/{xid}/end                            signed-in user
+  GET    /business/invoices                                         signed-in user
+  GET    /business/invoices/{iid}                                   signed-in user
+  GET    /business/leads                                            signed-in user
+  GET    /business/measure                                          signed-in user
+  POST   /business/measure/keys                                     signed-in user
+  POST   /business/wallet/topup                                     signed-in user
+  GET    /inapp/messages                                            signed-in user
+  GET    /me/ad-preferences                                         signed-in user
+  PUT    /me/ad-preferences                                         signed-in user
+  GET    /promos                                                    public
+  POST   /promos/events                                             signed-in user
+  GET    /promos/slot                                               signed-in user
+
+5. STAFF ROLES HOLDING AD-RELATED PERMISSIONS (perms.py; owner always has all; MFA required for staff)
+  analyst                finance.read, moderation.read
+  auditor                finance.read, marketing.read, moderation.read
+  finance_admin          finance.read, finance.write, marketing.read
+  marketing_admin        marketing.read, marketing.write
+  moderator              moderation.read, moderation.write
+  ops_admin              moderation.read
+  rights_reviewer        moderation.read
+  security_admin         moderation.read
+  super_admin            finance.read, finance.write, marketing.read, marketing.write, moderation.read, moderation.write
+  support                moderation.read
+
+103 ad-related routes. Owner decisions still open: non-skippable cap values (EM-16-015), store/legal review of paid features.
