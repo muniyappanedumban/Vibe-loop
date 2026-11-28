@@ -98,3 +98,39 @@ export function Celebrate({ show, emoji = ['✨', '🎉', '🔥', '💫', '🥳'
     </View>
   );
 }
+
+// ---------------- 266-place switches (owner approved 28 Nov 2026; .coord/MOTION_CATALOGUE_266.json) ----------------
+// Every animated place asks useMotion('<key>'). It is false when: the admin master switch is off
+// (Theme Studio → theme.<social|chat>.motion.enabled), the place's area or the place itself is switched off
+// (config `motion`), or the phone's Reduce Motion is on. Unknown keys are off (typos never animate).
+import CATALOGUE from './motionCatalogue.json';
+import { useConfig } from './config';
+type Row = { key: string; area: string; default: boolean; upload: boolean; heavy: boolean };
+const ROWS: Record<string, Row> = Object.fromEntries((CATALOGUE as Row[]).map(r => [r.key, r]));
+export function motionAllowed(cfg: any, key: string, reduced: boolean): boolean {
+  const r = ROWS[key]; if (!r || reduced) return false;
+  const mod = key.startsWith('hush.') ? 'chat' : 'social';
+  if (cfg?.theme?.[mod]?.motion?.enabled === false) return false;
+  const m = cfg?.motion ?? {};
+  if (m.areas?.[r.area] === false) return false;
+  const p = m.places?.[key];
+  return typeof p === 'boolean' ? p : r.default;
+}
+export function useMotion(key: string): boolean {
+  const rm = useReduceMotion(); const cfg = useConfig(s => s.cfg);
+  return motionAllowed(cfg, key, rm);
+}
+/** Admin artwork for a slot (GET /motion/assets, cached for the session). null → use the built-in art. */
+let assets: Record<string, { url: string; alt: string }> | null = null; let loading: Promise<void> | null = null; const aSubs = new Set<() => void>();
+export function useMotionArt(key: string): { url: string; alt: string } | null {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const f = () => tick(x => x + 1); aSubs.add(f);
+    if (!assets && !loading) {
+      const { call } = require('./api');
+      loading = call('GET', '/motion/assets').then((a: any) => { assets = a ?? {}; }).catch(() => { assets = {}; }).finally(() => aSubs.forEach(g => g()));
+    }
+    return () => { aSubs.delete(f); };
+  }, []);
+  return assets?.[key] ?? null;
+}
