@@ -11,6 +11,11 @@ F006 glow.pulse → features.loopPulse (OFF by default)
   GET /discovery/pulse?state=TN        public Drops by authors in that state (default: mine), ranked by DISTINCT valid
                                        commenters in the window; held comments, the author's own, and accounts newer than
                                        N days don't count; below minCommenters a Drop isn't shown (no fake activity).
+F009 glow.moments → features.momentCards (OFF by default)
+  POST /posts/{id}/moment {startSec, endSec?}   a Moment Card: a timestamp link to a public video Drop (anyone), or an
+                                                excerpt start–end (only the Drop's author when authorOnlyExcerpts, ≤ maxExcerptSec).
+                                                Nothing is copied: the card plays the original from startSec. OFF → no new cards;
+                                                links already shared keep working (they're just ?t= on the original).
 F013 glow.focus → features.focusViewing (OFF by default)
   The viewer's own "Focus" toggle hides the optional panels the admin lists (counts, sound chip, product tags, reaction
   strip; "sponsored" only if the admin adds it). GET /discovery/options returns {focus: [panels]} when ON.
@@ -38,7 +43,7 @@ MOODS = [{"key": k, "label": k, "emoji": e, "category": c, "weight": w, "on": Tr
          [("Happy", "😊", "feel", 50), ("Funny", "😂", "feel", 45), ("Inspiring", "✨", "grow", 40), ("Relaxing", "🌿", "calm", 35), ("Emotional", "💗", "feel", 30)]]
 PULSE_DEFAULTS = {"windowHours": 48, "minCommenters": 3, "maxItems": 20, "excludeHeld": True, "excludeNewAccountsDays": 3}
 FOCUS_PANELS = ("counts", "sound", "products", "reactionsStrip", "sponsored")
-DEFAULTS = {"pulse": PULSE_DEFAULTS, "focus": {"panels": ["counts", "sound", "products", "reactionsStrip"]}, "mood": {"moods": MOODS, "maxItems": 40},
+DEFAULTS = {"moments": {"maxExcerptSec": 30, "authorOnlyExcerpts": True}, "pulse": PULSE_DEFAULTS, "focus": {"panels": ["counts", "sound", "products", "reactionsStrip"]}, "mood": {"moods": MOODS, "maxItems": 40},
             "timebox": {"durations": [5, 10, 20], "customMaxMin": 60, "maxItems": 30, "photoSec": 8},
             "reset": {"scopes": list(SCOPES)}}
 WINDOW_DAYS = 14
@@ -99,6 +104,27 @@ def pulse(state: str | None = Query(None, pattern=r"^[A-Za-z]{2,3}$"), u: M.User
     items = posts_json(db, posts, u)
     for it in items: it["pulse"] = {"commenters": n.get(it["id"], 0)}
     return {"state": st, "windowHours": cfg["windowHours"], "finite": True, "items": items}
+
+class MomentIn(BaseModel):
+    startSec: float; endSec: float | None = None
+
+@router.post("/posts/{pid}/moment")
+def moment(pid: str, b: MomentIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u, "momentCards"); cfg = settings(db)["moments"]
+    from .routes_feed import can_see
+    p = db.get(M.Post, pid)
+    if not p or p.hidden or p.audience != "public" or not can_see(db, p, u): raise HTTPException(404, "Drop not found")
+    if p.media_kind != "video": raise HTTPException(400, "Moment Cards are for video Drops")
+    mf = db.get(M.MediaFile, (p.media_url or "").split("/")[-1].split(".")[0]); dur = float(mf.duration_sec) if mf and mf.duration_sec else None
+    if b.startSec < 0 or (dur and b.startSec >= dur): raise HTTPException(400, "Start is outside the video")
+    out = {"postId": p.id, "startSec": round(b.startSec, 1), "endSec": None, "kind": "timestamp"}
+    if b.endSec is not None:
+        if cfg["authorOnlyExcerpts"] and p.author_id != u.id: raise HTTPException(403, "Only the creator can make excerpts — share a timestamp instead")
+        if not 0 < b.endSec - b.startSec <= cfg["maxExcerptSec"] or (dur and b.endSec > dur + 0.5): raise HTTPException(400, f"Excerpts are up to {cfg['maxExcerptSec']} seconds inside the video")
+        out.update(endSec=round(b.endSec, 1), kind="excerpt")
+    q = f"t={out['startSec']:g}" + (f"&end={out['endSec']:g}" if out["endSec"] else "")
+    out["appLink"] = f"vibeloop://open/PostDetail?id={p.id}&{q}"; out["webPath"] = f"/p/{p.id}?{q}"
+    audit(db, u.handle, "moment.card", f"{p.id} {q}"); db.commit(); return out
 
 @router.get("/discovery/options")
 def options(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -161,6 +187,10 @@ def admin_put(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Dep
         if not (isinstance(t["durations"], list) and 1 <= len(t["durations"]) <= 6 and all(isinstance(x, int) and 1 <= x <= 240 for x in t["durations"])): raise HTTPException(400, "durations: 1–6 whole minutes, 1–240")
         if not (1 <= int(t["customMaxMin"]) <= 240 and 1 <= int(t["maxItems"]) <= 200 and 1 <= int(t["photoSec"]) <= 60): raise HTTPException(400, "customMaxMin 1–240, maxItems 1–200, photoSec 1–60")
         cur["timebox"] = t
+    if "moments" in b:
+        mo = {**cur["moments"], **b["moments"]}
+        if not isinstance(mo["maxExcerptSec"], int) or not 3 <= mo["maxExcerptSec"] <= 120 or not isinstance(mo["authorOnlyExcerpts"], bool): raise HTTPException(400, "moments: maxExcerptSec 3–120, authorOnlyExcerpts true/false")
+        cur["moments"] = mo
     if "pulse" in b:
         pu = {**cur["pulse"], **b["pulse"]}
         rng = {"windowHours": (1, 720), "minCommenters": (1, 1000), "maxItems": (1, 100), "excludeNewAccountsDays": (0, 365)}

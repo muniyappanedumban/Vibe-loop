@@ -11,7 +11,7 @@ Source rows: .coord/OWNER_SPEC_V2_FEATURE_REGISTRY.md (owner's verbatim F-table,
 | F006 | glow.pulse | `features.loopPulse` (OFF) · GET /discovery/pulse?state= ranked by distinct valid commenters in window; held/own/new-account comments excluded; minCommenters floor · app Pulse | BUILT |
 | F007 | glow.passport | Creator Passport (vlq #331, vibeloop3) — own switch there, OFF | IN PROGRESS elsewhere |
 | F008 | glow.questions | `features.communityQuestions` (OFF) · /asks kind=question, votes, video answers, quotas, admin hide · migration e7f9b1d3c5a8 | BUILT |
-| F009 | glow.moments | Hush Moments (vlq #335, vibeloop2) is Hush; a Glow "moments" surface is undefined | NEEDS OWNER TEXT |
+| F009 | glow.moments | `features.momentCards` (OFF) · POST /posts/{id}/moment: timestamp link (anyone) or excerpt (author only, ≤ admin max s); nothing copied, plays the original from ?t= · Drop page share card | BUILT |
 | F010 | glow.digest | none (email/push digests not built) | NEEDS OWNER TEXT |
 | F011 | glow.skills | `features.skillJourney` (OFF) · same model kind=skill, admin categories, 'progress only — not a certificate' | BUILT |
 | F012 | glow.requests | `features.creatorRequests` (OFF) · /asks kind=request to a creator, one vote each, creator answers with a Drop · same table | BUILT |

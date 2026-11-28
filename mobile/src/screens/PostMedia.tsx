@@ -18,6 +18,8 @@ import { useSocial, Post } from '../store/useSocial';
 import { mediaUri } from './Studio';
 import { PostCard } from './Social';
 import { useFocusView } from '../lib/focusView';
+import { useConfig } from '../lib/config';
+import { Share } from 'react-native';
 
 export type MediaItem = { url: string; kind: 'image' | 'video' };
 
@@ -48,6 +50,8 @@ export const PostDetail = withParams(PostDetailScreen, ['id'], 'Post');
 function PostDetailScreen({ navigation, route }: any) {
   const id: string = route?.params?.id ?? '';
   const [p, setP] = useState<Post | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(true);
+  const mt = { t: route?.params?.t != null ? Number(route.params.t) : null, end: route?.params?.end != null ? Number(route.params.end) : null };
+  const momentsOn = useConfig(s => s.cfg.features.momentCards === true); const [mFrom, setMFrom] = useState(String(mt.t ?? 0)); const [mTo, setMTo] = useState('');
   const focus = useFocusView(); useEffect(() => { focus.load(); }, []);
   const load = useCallback(() => { setBusy(true); setErr(null); call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(setP).catch(e => setErr(e.message ?? 'Could not load this post')).finally(() => setBusy(false)); }, [id]);
   useEffect(load, [load]);
@@ -58,7 +62,10 @@ function PostDetailScreen({ navigation, route }: any) {
         err ? <Card><Text style={T.body}>{err}</Text><Btn small title="Try again" onPress={load} style={{ marginTop: 12 }} /></Card> :
         p ? (<>
           {p.scheduled ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '700' }}>Scheduled for {fmt(p.publishAt!)}</Text><Text style={T.small}>Only you can see this until then.</Text></Card> : null}
-          <PostCard p={p} navigation={navigation} />
+          <PostCard p={mt.t != null && (p as any).mediaKind === 'video' ? { ...p, edit: { ...((p as any).edit ?? {}), trimStart: mt.t, trimEnd: mt.end ?? 0 } } as any : p} navigation={navigation} />
+          {momentsOn && (p as any).mediaKind === 'video' ? <Card style={{ marginTop: 10 }}><Text style={T.h3}>Moment Card</Text><Text style={T.small}>Share this Drop from a point in time{p.by === 'me' ? ', or an excerpt' : ''}.</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Field label="From (sec)" value={mFrom} onChangeText={setMFrom} keyboardType="numeric" style={{ flex: 1 }} />{p.by === 'me' ? <Field label="To (sec, optional)" value={mTo} onChangeText={setMTo} keyboardType="numeric" style={{ flex: 1 }} /> : null}</View>
+            <Btn small title="Share moment" onPress={() => call<any>('POST', `/posts/${p.id}/moment`, { startSec: Number(mFrom) || 0, ...(mTo ? { endSec: Number(mTo) } : {}) }).then(r => Share.share({ message: `${p.text ? p.text + ' — ' : ''}${r.appLink}` })).catch(e => setErr(e.message))} /></Card> : null}
         </>) : null}
     </Screen>
   );

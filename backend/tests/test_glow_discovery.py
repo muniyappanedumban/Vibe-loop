@@ -74,3 +74,17 @@ def test_loop_pulse_counts_distinct_valid_commenters(client, admin, riya):
     client.put("/admin/glow/discovery", json={"pulse": {"minCommenters": 4}}, headers=admin)
     assert all(x["id"] != pid for x in client.get("/discovery/pulse?state=TN", headers=riya).json()["items"])
     assert client.put("/admin/glow/discovery", json={"pulse": {"windowHours": 0}}, headers=admin).status_code == 400
+
+def test_moment_cards(client, admin, riya):
+    from app.db import SessionLocal as SL
+    db = SL(); mid = M.nid("v").replace("_", ""); db.add(M.MediaFile(id=mid, owner_id="usr_riya", mime="video/mp4", size=10, kind="video", duration_sec=60)); db.commit(); db.close()
+    pid = client.post("/posts", json={"kind": "motion", "text": "Dosa flip", "mediaUrl": f"/media/{mid}.mp4"}, headers=riya).json()["id"]
+    db = SL(); p = db.get(M.Post, pid); p.media_kind = "video"; p.media_url = f"/media/{mid}.mp4"; db.commit(); db.close()
+    assert client.post(f"/posts/{pid}/moment", json={"startSec": 12}, headers=riya).status_code == 403
+    _cfg(client, admin, momentCards=True)
+    u5 = login(client, "u5@demo.vibeloop.app")
+    r = client.post(f"/posts/{pid}/moment", json={"startSec": 12}, headers=u5).json(); assert r["kind"] == "timestamp" and r["webPath"] == f"/p/{pid}?t=12"
+    assert client.post(f"/posts/{pid}/moment", json={"startSec": 12, "endSec": 20}, headers=u5).status_code == 403     # only the creator excerpts
+    assert client.post(f"/posts/{pid}/moment", json={"startSec": 12, "endSec": 50}, headers=riya).status_code == 400   # > 30 s
+    assert client.post(f"/posts/{pid}/moment", json={"startSec": 12, "endSec": 20}, headers=riya).json()["kind"] == "excerpt"
+    assert client.post(f"/posts/{pid}/moment", json={"startSec": 90}, headers=u5).status_code == 400
