@@ -79,10 +79,13 @@ Batch 16:
 Batch 17:
 - M087.A03 Confetti toggle — a short, motion-safe burst when you finish all due flashcards; on/off in Media & preferences (`/me/a11y-prefs` confetti); never shown with Reduce Motion
 
+Batch 18:
+- M095.A08 Backup reminder — monthly / every 3 months a notice to download your data (runs in the digest loop); setting in Media & preferences
+
 ## Still open in M082–M100 (nothing dropped — each is either queued here or owned elsewhere)
 Queued (no paid provider needed): M087.A04 haptic feedback · M087.A05 daily theme tip · M091.A02 optional cloud sync (appearance) ·
-M095.A07 sync preference · M095.A08 backup reminder ·
-M098.A04 preferred media.
+M095.A07 sync preference (every preference is already server-synced per account — a per-device opt-out only if asked) ·
+M098.A04 preferred media (a ranking signal → feed/ranking owners, FSI-4) · M087.A05 daily theme tip + M091.A02 appearance cloud sync (wait for user theming #423, vibeloop3).
 Already exists (no build): M094.A09 favourite chat = chat pin (`conv.state.pinned`).
 Owned by vibeloop5 (EM-18/EM-14, agreed 28 Nov): data saver / "Vibe Lite" mode — reuses `/me/media-prefs`.
 Owned by other open PRs (do not duplicate): M094.A03 quick photo + A04 quick voice built in Vibe Tap (#338, vibeloop2); A05 quick receipt has no target screen yet; QuickNotes tap added once this branch merges · M087.A06 wallpapers (#423) · M087.A08 seasonal icons (#360) · M093.A09/A10 contrast +

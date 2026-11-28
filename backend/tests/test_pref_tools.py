@@ -44,3 +44,15 @@ def test_media_export_selection(client, riya):
 def test_density(client, riya):
     assert client.put("/me/media-prefs", headers=riya, json={"density": "compact"}).json()["density"] == "compact"
     assert client.put("/me/media-prefs", headers=riya, json={"density": "tiny"}).status_code == 422
+
+def test_backup_reminder(client, riya):
+    from app import models as M
+    from app.db import SessionLocal
+    from app.routes_pref_tools import backup_reminders
+    assert client.put("/me/backup-reminder", headers=riya, json={"every": "monthly"}).json()["every"] == "monthly"
+    uid = client.get("/me", headers=riya).json()["id"]
+    with SessionLocal() as db:
+        assert backup_reminders(db, M.now_ms() + 86_400_000) == 0                       # not due yet
+        assert backup_reminders(db, M.now_ms() + 31 * 86_400_000) == 1
+        assert backup_reminders(db, M.now_ms() + 32 * 86_400_000) == 0                  # once per period
+        assert db.query(M.Notice).filter(M.Notice.user_id == uid, M.Notice.title == "Time to back up your data").count() == 1

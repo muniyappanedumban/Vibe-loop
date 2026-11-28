@@ -17,7 +17,7 @@ from .security import current_user, audit
 from . import catalog10k as K
 
 router = APIRouter()
-ITEM = {"confetti": K.item_id(87, 3, 1), "density": K.item_id(98, 7, 2), "mediaExport": K.item_id(95, 4, 1), "voice": K.item_id(93, 7, 2), "caption": K.item_id(93, 6, 2), "time": K.item_id(97, 5, 2), "clipboard": K.item_id(97, 9, 2), "autoplay": K.item_id(98, 6, 2), "export": K.item_id(98, 10, 1), "reset": K.item_id(100, 9, 1)}
+ITEM = {"backupRem": K.item_id(95, 8, 1), "confetti": K.item_id(87, 3, 1), "density": K.item_id(98, 7, 2), "mediaExport": K.item_id(95, 4, 1), "voice": K.item_id(93, 7, 2), "caption": K.item_id(93, 6, 2), "time": K.item_id(97, 5, 2), "clipboard": K.item_id(97, 9, 2), "autoplay": K.item_id(98, 6, 2), "export": K.item_id(98, 10, 1), "reset": K.item_id(100, 9, 1)}
 MEDIA_DEFAULT = {"autoplay": "wifi", "density": "comfortable"}
 
 
@@ -129,3 +129,30 @@ def export_media(kinds: str = "image,video,audio,file", fromMs: int | None = Non
     items = [{"url": f"/media/{m.id}.{ext_of.get(m.mime, 'bin')}", "kind": m.kind, "size": m.size, "at": m.at, "name": m.name} for m in rows]
     audit(db, u.handle, "export.media_list", f"{','.join(sorted(want))} {len(items)}"); db.commit()
     return {"count": len(items), "totalBytes": sum(i["size"] for i in items), "items": items, "truncated": len(rows) == 5000}
+
+
+# ---------- M095.A08 backup reminder ----------
+EVERY = {"off": 0, "monthly": 30, "quarterly": 90}
+class BackupRemIn(BaseModel): every: Literal["off", "monthly", "quarterly"]
+
+@router.get("/me/backup-reminder")
+def get_backup_rem(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    v = (u.settings or {}).get("backupReminder") or {}
+    return {"every": v.get("every", "off"), "lastReminded": v.get("last"), "available": K.enabled(K.state(db), ITEM["backupRem"], "glow")}
+
+@router.put("/me/backup-reminder")
+def put_backup_rem(b: BackupRemIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    K.require_on(db, ITEM["backupRem"], "glow")
+    u.settings = {**(u.settings or {}), "backupReminder": {"every": b.every, "last": M.now_ms() if b.every != "off" else None}}
+    db.commit(); return get_backup_rem(u, db)
+
+def backup_reminders(db: Session, now_ms: int | None = None) -> int:
+    """A notice when it's time to download your data (Privacy → Download my data); runs from the digest loop."""
+    if not K.enabled(K.state(db), ITEM["backupRem"], "glow"): return 0
+    now_ms = now_ms or M.now_ms(); n = 0
+    for u in db.scalars(select(M.User).where(M.User.settings["backupReminder"]["every"].as_string().in_(("monthly", "quarterly")))):
+        v = dict((u.settings or {}).get("backupReminder") or {}); days = EVERY.get(v.get("every"), 0)
+        if days and now_ms - int(v.get("last") or 0) >= days * 86_400_000:
+            db.add(M.Notice(user_id=u.id, kind="system", title="Time to back up your data", body="Download a copy of your VibeLoop data from Privacy → Download my data.", route="Privacy", params={}))
+            u.settings = {**(u.settings or {}), "backupReminder": {**v, "last": now_ms}}; n += 1
+    db.commit(); return n

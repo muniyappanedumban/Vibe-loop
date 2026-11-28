@@ -14,7 +14,8 @@ export function MediaPrefs() {
   useEffect(loadMediaPrefs, []);
   const [fp, setFp] = useState(formatPrefs()); useEffect(() => { loadFormatPrefs(); const t = setTimeout(() => setFp(formatPrefs()), 800); return () => clearTimeout(t); }, []);
   const a11y = useA11yPrefs(); useEffect(() => { loadA11yPrefs(); }, []);
-  const cfOn = useCatalogOn(itemId(87, 3, 1), 'glow');
+  const cfOn = useCatalogOn(itemId(87, 3, 1), 'glow'); const brOn = useCatalogOn(itemId(95, 8, 1), 'glow'); const [br, setBr] = useState<string>('off');
+  useEffect(() => { if (brOn) call<any>('GET', '/me/backup-reminder').then(r => setBr(r.every)).catch(() => {}); }, [brOn]);
   const vrOn = useCatalogOn(itemId(93, 7, 2), 'hush'); const cbgOn = useCatalogOn(itemId(93, 6, 2), 'glow');
   const setA = (b: any) => saveA11yPrefs(b).then(() => show('Saved')).catch((e: any) => show(e.message, 'err'));
   const [dg, setDg] = useState<any>(null); const dgOn = useCatalogOn(itemId(100, 1, 2), 'glow'); useEffect(() => { if (dgOn) call<any>('GET', '/me/digest/preview').then(setDg).catch(() => {}); }, [dgOn]);
@@ -33,6 +34,8 @@ export function MediaPrefs() {
       <Segmented options={[{ key: 'auto', label: 'Automatic' }, { key: '12h', label: '12-hour' }, { key: '24h', label: '24-hour' }]} value={fp.timeFormat} onChange={(v: any) => setF({ timeFormat: v })} /></Card> : null}
     {cbOn ? <Card style={{ marginBottom: 10 }}><Text style={T.h3}>Clear copied codes</Text><Text style={T.small}>Recovery codes and UPI ids you copy are cleared from the clipboard after:</Text>
       <Segmented options={[{ key: '0', label: 'Never' }, { key: '30', label: '30 s' }, { key: '60', label: '1 min' }, { key: '120', label: '2 min' }]} value={String(fp.clipboardClearSec)} onChange={(v: any) => setF({ clipboardClearSec: Number(v) })} /></Card> : null}
+    {brOn ? <Card style={{ marginBottom: 10 }}><Text style={T.h3}>Back-up reminder</Text><Text style={T.small}>We'll remind you to download a copy of your data.</Text>
+      <Segmented options={[{ key: 'off', label: 'Off' }, { key: 'monthly', label: 'Monthly' }, { key: 'quarterly', label: 'Every 3 months' }]} value={br} onChange={(v: any) => call('PUT', '/me/backup-reminder', { every: v }).then(() => { setBr(v); show('Saved'); }).catch((e: any) => show(e.message, 'err'))} /></Card> : null}
     {cfOn ? <Card style={{ marginBottom: 10 }}><Toggle label="Confetti for milestones" value={a11y.confetti} onChange={v => setA({ confetti: v })} /><Text style={T.small}>Never shown when Reduce Motion is on.</Text></Card> : null}
     {vrOn ? <Card style={{ marginBottom: 10 }}><Text style={T.h3}>Read-aloud speed</Text>
       <Segmented options={[{ key: '0.75', label: 'Slow' }, { key: '1', label: 'Normal' }, { key: '1.25', label: 'Fast' }, { key: '1.5', label: 'Faster' }]} value={String(a11y.voiceRate)} onChange={(v: any) => setA({ voiceRate: Number(v) })} /></Card> : null}

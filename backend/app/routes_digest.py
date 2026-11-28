@@ -61,6 +61,8 @@ def digest_loop(stop, every_sec: float = 600):
     import logging
     while not stop.wait(every_sec):
         db = SessionLocal()
-        try: send_digests(db)
+        try:
+            send_digests(db)
+            from .routes_pref_tools import backup_reminders; backup_reminders(db)   # CAT10K M095.A08
         except Exception: logging.getLogger("vibeloop").exception("digest failed"); db.rollback()
         finally: db.close()
