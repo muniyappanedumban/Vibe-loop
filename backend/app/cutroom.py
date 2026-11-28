@@ -32,8 +32,40 @@ class AudioIn(BaseModel):
     """Music or a recorded voice-over laid over the joined video (your own audio upload). keepOriginal mixes it with the clips' sound."""
     mediaUrl: str = Field(pattern=r"^/media/[\w.-]+$"); volume: float = Field(default=0.8, ge=0.05, le=1.5); keepOriginal: bool = True
 
+class MusicIn(BaseModel):
+    """#299 mixing: a library sound (rights-cleared only) or one of your own sounds/uploads, from startSec, at volume."""
+    soundId: str | None = Field(default=None, max_length=40); mediaUrl: str | None = Field(default=None, pattern=r"^/media/[\w.-]+$")
+    volume: float = Field(default=0.5, ge=0.05, le=1.5); startSec: float = Field(default=0, ge=0, le=600)
+
+class VoiceIn(BaseModel):
+    mediaUrl: str = Field(pattern=r"^/media/[\w.-]+$"); volume: float = Field(default=1.0, ge=0.05, le=2.0)
+
 class JobIn(BaseModel):
     clips: list[ClipIn] = Field(min_length=2, max_length=10); speed: float = Field(default=1.0, ge=0.5, le=2.0); audio: AudioIn | None = None
+    # #299 music + voice-over mixing (admin switch features.cutroomMix, off by default). Separate tracks; music ducks under
+    # the voice; the final mix is loudness-normalised (EBU R128, -14 LUFS, -1.5 dBTP). keepOriginal keeps the clips' sound.
+    music: MusicIn | None = None; voiceOver: VoiceIn | None = None; keepOriginal: bool = True; duck: bool = True
+
+
+def _own_audio(db: Session, u: M.User, url: str) -> M.MediaFile:
+    af = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
+    if not af or af.owner_id != u.id or not ((af.mime or "").startswith("audio/") or af.kind == "audio"): raise HTTPException(400, "Use your own uploaded audio")
+    if af.scan_status == "blocked": raise HTTPException(400, "This file can't be used")
+    return af
+
+
+def music_url(db: Session, u: M.User, m: MusicIn) -> str:
+    """Library sounds only when rights-cleared (rights registry, routes_sounds.rights_ok) and active; otherwise your own audio."""
+    if bool(m.soundId) == bool(m.mediaUrl): raise HTTPException(400, "Pick a sound or your own audio for music")
+    if m.mediaUrl: _own_audio(db, u, m.mediaUrl); return m.mediaUrl
+    from sqlalchemy import select
+    from .models_sounds import Sound
+    from .routes_sounds import rights_ok
+    s = db.get(Sound, m.soundId)
+    if not s or s.status != "active": raise HTTPException(400, "That sound isn't available")
+    if s.source == "library" and not db.scalar(select(Sound.id).where(Sound.id == s.id, rights_ok(db))): raise HTTPException(400, "That sound isn't cleared for use yet")
+    if s.source != "library" and s.created_by != u.id: raise HTTPException(400, "Only library sounds or your own sounds can be mixed in")
+    return s.url
 
 
 def _job(db: Session, jid: str) -> M.KV | None: return db.get(M.KV, (NS, jid))
@@ -56,8 +88,16 @@ def create(b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(ge
         af = db.get(M.MediaFile, b.audio.mediaUrl.split("/")[-1].split(".")[0])
         if not af or af.owner_id != u.id or not ((af.mime or "").startswith("audio/") or af.kind == "audio"): raise HTTPException(400, "Use your own uploaded audio for music or voice-over")
     if total > MAX_TOTAL_SEC: raise HTTPException(400, f"Joined video would be {round(total)} s — keep it under {MAX_TOTAL_SEC} s")
+    mix = None
+    if b.music or b.voiceOver:
+        if not feature(db, u, "cutroomMix"): raise HTTPException(403, "Music and voice-over mixing is switched off")
+        if b.audio: raise HTTPException(400, "Use either audio or music/voiceOver, not both")
+        if b.voiceOver: _own_audio(db, u, b.voiceOver.mediaUrl)
+        mix = {"music": {"url": music_url(db, u, b.music), "volume": b.music.volume, "startSec": b.music.startSec, "soundId": b.music.soundId} if b.music else None,
+               "voice": {"url": b.voiceOver.mediaUrl, "volume": b.voiceOver.volume} if b.voiceOver else None,
+               "keepOriginal": b.keepOriginal, "duck": b.duck}
     jid = M.nid("cut")
-    db.add(M.KV(ns=NS, key=jid, value={"owner": u.id, "status": "queued", "clips": [c.model_dump() for c in b.clips], "speed": b.speed, "audio": b.audio.model_dump() if b.audio else None, "at": M.now_ms()}))
+    db.add(M.KV(ns=NS, key=jid, value={"owner": u.id, "status": "queued", "clips": [c.model_dump() for c in b.clips], "speed": b.speed, "audio": b.audio.model_dump() if b.audio else None, "mix": mix, "at": M.now_ms()}))
     db.commit()
     threading.Thread(target=_run, args=(jid,), daemon=True).start()
     return {"id": jid, "status": "queued"}
@@ -80,12 +120,39 @@ def _set(jid: str, **kv):
     finally: db.close()
 
 
-def build_cmd(inputs: list[tuple[str, float, float | None, bool]], out: str, speed: float, audio: tuple[str, float, bool] | None = None) -> list[str]:
+LOUDNORM = "loudnorm=I=-14:TP=-1.5:LRA=11"  # #299: one consistent level for every mixed export
+
+
+def mix_graph(base: str, k: int, music: tuple[float, float] | None, voice: float | None, keep: bool, duck: bool) -> tuple[list[str], str]:
+    """Filter parts that lay music (input k) and/or voice-over (next input) over `base`, then loudness-normalise.
+    music = (volume, startSec); voice = volume. Returns (parts, output label)."""
+    parts, tracks, i = [], [], k
+    fmt = "aresample=44100,aformat=channel_layouts=stereo"
+    mu = vo = None
+    if music:
+        parts.append(f"[{i}:a]atrim=start={music[1]},asetpts=PTS-STARTPTS,volume={music[0]},{fmt}[mu]"); mu = "[mu]"; i += 1
+    if voice is not None:
+        parts.append(f"[{i}:a]volume={voice},{fmt}[vo]"); vo = "[vo]"
+    if mu and vo and duck:  # music dips while the voice speaks
+        parts.append("[vo]asplit=2[vo1][vosc]"); parts.append("[mu][vosc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[mud]")
+        mu, vo = "[mud]", "[vo1]"
+    if keep: tracks.append(base)
+    tracks += [t for t in (mu, vo) if t]
+    if len(tracks) == 1: parts.append(f"{tracks[0]}{LOUDNORM}[mixo]")
+    else: parts.append(f"{''.join(tracks)}amix=inputs={len(tracks)}:duration=first:dropout_transition=0,{LOUDNORM}[mixo]")
+    return parts, "[mixo]"
+
+
+def build_cmd(inputs: list[tuple[str, float, float | None, bool]], out: str, speed: float, audio: tuple[str, float, bool] | None = None,
+              mix: dict | None = None) -> list[str]:
     """inputs: (path, start, end, has_audio). One filter graph: trim each clip, normalise video + audio, concat, speed."""
     from .render import FFMPEG, atempo
     cmd = [FFMPEG, "-y", "-hide_banner", "-loglevel", "error"]
     for p, _, _, _ in inputs: cmd += ["-i", p]
     if audio: cmd += ["-i", audio[0]]
+    if mix:
+        for t in (mix.get("music"), mix.get("voice")):
+            if t: cmd += ["-i", t["path"]]
     parts, labels = [], []
     for i, (_, s, e, aud) in enumerate(inputs):
         trim = f"trim=start={s}" + (f":end={e}" if e else "")
@@ -103,6 +170,11 @@ def build_cmd(inputs: list[tuple[str, float, float | None, bool]], out: str, spe
         k = len(inputs); parts.append(f"[{k}:a]volume={audio[1]},aresample=44100,aformat=channel_layouts=stereo[mu]")
         if audio[2]: parts.append(f"{aout}[mu]amix=inputs=2:duration=first:dropout_transition=0[mx]"); aout = "[mx]"
         else: aout = "[mu]"
+    if mix:
+        if not mix.get("keepOriginal") and not mix.get("music") and not mix.get("voice"): raise ValueError("nothing to mix")
+        mp, aout = mix_graph(aout, len(inputs), (mix["music"]["volume"], mix["music"]["startSec"]) if mix.get("music") else None,
+                             mix["voice"]["volume"] if mix.get("voice") else None, bool(mix.get("keepOriginal", True)), bool(mix.get("duck", True)))
+        parts += mp
     cmd += ["-filter_complex", ";".join(parts), "-map", vout, "-map", aout, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
             "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-shortest", out]
     return cmd
@@ -131,7 +203,22 @@ def _run(jid: str):
                 ap = render.path_of(v["audio"]["mediaUrl"])
                 if not ap: raise RuntimeError("The music file is missing")
                 paths.append(ap); au = (ap, float(v["audio"].get("volume") or 0.8), bool(v["audio"].get("keepOriginal", True)))
-            render.run(build_cmd(ins, tmp, float(v.get("speed") or 1.0), au))
+            mx = None
+            if v.get("mix"):
+                mx = dict(v["mix"])
+                for key in ("music", "voice"):
+                    if mx.get(key):
+                        mp = render.path_of(mx[key]["url"])
+                        if not mp: raise RuntimeError(f"The {key} file is missing")
+                        paths.append(mp); mx[key] = {**mx[key], "path": mp}
+            render.run(build_cmd(ins, tmp, float(v.get("speed") or 1.0), au, mx))
+            if mx and mx.get("music") and mx["music"].get("soundId"):
+                db = SessionLocal()
+                try:
+                    from .models_sounds import Sound
+                    snd = db.get(Sound, mx["music"]["soundId"])
+                    if snd: snd.uses = (snd.uses or 0) + 1; db.commit()
+                finally: db.close()
             db = SessionLocal()
             try:
                 mf, url = render._new_media(db, v["owner"], tmp, "video", "video/mp4", "mp4", None); tmp = None
