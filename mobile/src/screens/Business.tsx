@@ -2,6 +2,7 @@
 // campaign wizard (objective → audience → placements → budget & schedule → creative → review), campaign reports with
 // pause/resume/cancel, billing (GST details, spend limit, auto-recharge), invoices and leads. Ads only ever run in Glow.
 // Amounts from the API are paise; the UI shows rupees. Staging is sandbox money: a SANDBOX badge is always visible there.
+import { AdLocation, AdWhere, emptyWhere, whereToTargeting } from '../components/AdLocation';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -99,7 +100,7 @@ export function BusinessCampaignNew({ navigation }: any) {
   const [kind, setKind] = useState<'sponsored_post' | 'profile_promotion'>('sponsored_post'); const [postId, setPostId] = useState<string | null>(null);
   const acct = useLoad<any>('/business/account'); const mine = useLoad<any>('/users/me/posts');
   const allowed: string[] = acct.d?.policy?.placements ?? ['feed', 'explore']; const minBudget = (acct.d?.policy?.minBudget ?? 50000) / 100;
-  const [interests, setInterests] = useState<string[]>([]); const [adultsOnly, setAdultsOnly] = useState(false);
+  const [interests, setInterests] = useState<string[]>([]); const [where, setWhere] = useState<AdWhere>(emptyWhere()); const [adultsOnly, setAdultsOnly] = useState(false);
   const [places, setPlaces] = useState<string[]>(['feed']); const [budget, setBudget] = useState('500'); const [daily, setDaily] = useState(''); const [days, setDays] = useState(7);
   const [title, setTitle] = useState(''); const [body, setBody] = useState(''); const [cta, setCta] = useState('Learn more'); const [url, setUrl] = useState(''); const tray = useMediaTray(1);
   const STEPS = ['Objective', 'Audience', 'Placements', 'Budget', 'Creative', 'Review'];
@@ -110,7 +111,7 @@ export function BusinessCampaignNew({ navigation }: any) {
       let mediaUrl: string | undefined; if (tray.items.length) mediaUrl = (await tray.uploadAll())[0];
       const now = Date.now(); const start = now + 5 * 60_000;
       const c = await call<any>('POST', '/business/campaigns', { name: name.trim(), objective, type: kind, ...(kind === 'sponsored_post' ? { postId } : {}), pricing: 'cpm', budget: Math.round(Number(budget) * 100), dailyCap: daily ? Math.round(Number(daily) * 100) : null,
-        startAt: start, endAt: start + days * 86_400_000, placements: places, targeting: { interests, adultsOnly }, creative: { title: title.trim(), body: body.trim(), cta: cta.trim() || 'Learn more', ...(url ? { url } : {}), ...(mediaUrl ? { mediaUrl } : {}) } });
+        startAt: start, endAt: start + days * 86_400_000, placements: places, targeting: { interests, adultsOnly, ...whereToTargeting(where) }, creative: { title: title.trim(), body: body.trim(), cta: cta.trim() || 'Learn more', ...(url ? { url } : {}), ...(mediaUrl ? { mediaUrl } : {}) } });
       if (submit) { try { await call('POST', `/business/campaigns/${c.id}/submit`); show('Submitted for review'); } catch (e: any) { show(`Saved as draft — ${e.message}`, 'err'); } }
       else show('Saved as a draft');
       setTimeout(() => navigation.replace('BusinessCampaign', { id: c.id }), 700);
@@ -133,9 +134,10 @@ export function BusinessCampaignNew({ navigation }: any) {
         </>) : null}
         {OBJECTIVES.map(([k, t, d]) => <Card key={k} style={{ marginBottom: 8, borderColor: objective === k ? C.violet : C.line }} onPress={() => setObjective(k)}><Row icon={objective === k ? 'check' : 'bolt'} title={t} sub={d} /></Card>)}
       </>) : step === 1 ? (<>
-        <Text style={T.small}>Targeting is privacy-safe: only the interests people chose and an adults-only switch. Never messages, Moods, health or location history.</Text>
+        <Text style={T.small}>Targeting is privacy-safe: only the interests people chose and an adults-only switch. Never messages, Moods, health or location history; location targeting uses approximate areas only.</Text>
         <Text style={[T.tiny, { marginTop: 12, marginBottom: 8 }]}>INTERESTS (OPTIONAL, UP TO 10)</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{INTERESTS.map(i => <Chip key={i} label={i} active={interests.includes(i)} onPress={() => interests.length < 10 || interests.includes(i) ? toggle(interests, setInterests, i) : null} />)}</View>
+        <View style={{ marginTop: 14 }}><AdLocation w={where} set={setWhere} /></View>
         <Card style={{ marginTop: S.md }}><Row icon="shield" title="Adults only (18+)" sub="Required for restricted categories" right={<Toggle value={adultsOnly} onChange={setAdultsOnly} label="Adults only" />} /></Card>
       </>) : step === 2 ? (<>
         {PLACES.map(([k, t]) => allowed.includes(k)
