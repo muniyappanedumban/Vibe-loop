@@ -22,9 +22,7 @@ def test_future_entry_inactive():
     now = int(time.time() * 1000)
     assert TS.active([_e(startAt=now + 10_000, endAt=now + 20_000)], "IN-SOUTH") == []
 
-def test_contrast_report_and_appearance(client, admin):
+def test_contrast_report_and_surface_rule(client, admin):
     r = client.get("/admin/theme/contrast", headers=admin).json()["report"]
     assert all(p["pass"] for p in r["social"] if p["enforced"])
-    assert client.put("/admin/config/base", headers=admin, json={"theme": {"social": {"appearance": "dark"}}}).status_code == 200
-    assert client.put("/admin/config/base", headers=admin, json={"theme": {"social": {"appearance": "neon"}}}).status_code == 422
     assert client.put("/admin/config/base", headers=admin, json={"theme": {"chat": {"surface": "#000000", "ink": "#111111", "bg": "#FFFFFF"}}}).status_code == 422

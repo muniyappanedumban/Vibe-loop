@@ -63,7 +63,7 @@ THEME_PRESETS = {
 THEME_DEFAULT = {"social": "studio", "chat": "mono"}
 BASE["theme"] = {m: {"preset": THEME_DEFAULT[m], **THEME_PRESETS[m][THEME_DEFAULT[m]]} for m in ("social", "chat")}
 NAV_STYLES = {"social": {"pill", "dock"}, "chat": {"dock", "pill"}}
-THEME_ENUMS = {"radius": {"sharp", "soft", "round"}, "density": {"compact", "comfy"}, "appearance": {"light", "dark", "system"}}  # §06 appearance: app follows OS when "system"
+THEME_ENUMS = {"radius": {"sharp", "soft", "round"}, "density": {"compact", "comfy"}}
 COLOR_KEYS = {"social": ["primary", "secondary", "tertiary", "accent", "bg", "surface", "ink"], "chat": ["primary", "secondary", "accent", "bg", "surface", "ink"]}
 HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 

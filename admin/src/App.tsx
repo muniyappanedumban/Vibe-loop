@@ -1355,7 +1355,7 @@ function ThemeModule({ e, mod, presets }: { e: LE; mod: typeof MODS[number]; pre
           <span>{k}</span><input className="hex mono" disabled={dis} aria-label={`${mod} ${k} hex`} data-hex={`${mod}-${k}`} value={v} maxLength={7} onChange={ev => set(k, ev.target.value)} /></label>; })}</div>
         <div className={'contrast ' + (ratio >= 4.5 ? 'ok' : 'low')}>Text contrast ink on bg: <b>{ratio ? ratio.toFixed(2) : '—'}:1</b> {ratio >= 4.5 ? '· passes WCAG AA' : '· below 4.5:1 — the server will reject this'}</div>
         <div className="selects">
-          {([['navStyle', mod === 'social' ? ['pill', 'dock'] : ['dock', 'pill']], ['radius', ['sharp', 'soft', 'round']], ['density', ['compact', 'comfy']], ['appearance', ['system', 'light', 'dark']]] as [string, string[]][]).map(([k, opts]) =>
+          {([['navStyle', mod === 'social' ? ['pill', 'dock'] : ['dock', 'pill']], ['radius', ['sharp', 'soft', 'round']], ['density', ['compact', 'comfy']]] as [string, string[]][]).map(([k, opts]) =>
             <label key={k}><span className="small muted">{k}</span><select disabled={dis} aria-label={`${mod} ${k}`} value={eff[k]} onChange={ev => set(k, ev.target.value)}>{opts.map(o => <option key={o}>{o}</option>)}</select></label>)}
         </div>
       </div>
