@@ -147,7 +147,7 @@ export function CreatorProfile({ navigation, route }: any) {
   const inWork = !!work?.ids.includes(id);
   const toggleWork = () => { if (!work) return; const ids = inWork ? work.ids.filter(x => x !== id) : [...work.ids, id];
     call<any>('PUT', '/me/personas', { close: work.all.close, work: work.all.work, workIds: ids }).then(r => { setWork({ ids: r.workIds, all: r }); show(inWork ? 'They now see your public face' : work.all.work ? 'They now see your work face' : 'Added — set up your work face in Personas'); }).catch(e => show(e.message, 'err')); };
-  const [more, setMore] = useState(false); const [blockSure, setBlockSure] = useState(false); const [restricted, setRestricted] = useState(false);
+  const [more, setMore] = useState(false); const [dmGate, setDmGate] = useState<null | 'ask' | 'sent'>(null); const [blockSure, setBlockSure] = useState(false); const [restricted, setRestricted] = useState(false);
   useEffect(() => { setRestricted(!!srv?.user?.restricted); }, [srv?.user?.restricted]);
   const fl0 = followLabel(so, id); const fl = fl0 === 'Follow' && srv?.user?.followState === 'requested' ? 'Requested' : fl0; const following = fl !== 'Follow';
   return (
@@ -166,7 +166,9 @@ export function CreatorProfile({ navigation, route }: any) {
       {v.count ? <Text style={[T.small, { marginTop: 4 }]}>Vouched {Number(v.avg).toFixed(1)}★ by {v.count}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
         <Btn small title={fl} kind={following ? 'ghost' : 'prism'} style={{ flex: 1 }} onPress={() => so.follow(id)} />
-        {online() ? <Btn small kind="ink" title="Message" icon="chat" style={{ flex: 1 }} onPress={() => chat.newConv([id]).then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(e => show(e.message, 'err'))} /> : null}
+        {online() ? <Btn small kind="ink" title={dmGate === 'sent' ? 'Friend request sent' : dmGate === 'ask' ? 'Send friend request' : 'Message'} icon={dmGate ? 'user' : 'chat'} disabled={dmGate === 'sent'} style={{ flex: 1 }}
+          onPress={() => dmGate === 'ask' ? chat.friendRequest(c.handle).then(() => { setDmGate('sent'); show('Friend request sent — you can chat once they accept'); }).catch(e => show(e.message, 'err'))
+            : chat.newConv([id]).then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(e => { if (e.status === 403 && /friends/i.test(e.message ?? '')) { setDmGate('ask'); show(e.message); } else show(e.message, 'err'); })} /> : null}
       </View>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
         {f.money && f.tips ? <Btn small kind="ghost" title="Send Props" icon="star" style={{ flex: 1 }} onPress={() => navigation.navigate('Props', { to: id })} /> : null}
