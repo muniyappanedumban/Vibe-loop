@@ -5,6 +5,7 @@ import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
+import { useFeature } from '../lib/config';
 import { pickMany } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 
@@ -13,6 +14,9 @@ type Clip = { uri: string; mime: string; name: string; dur: number; start: strin
 export function JoinClips({ navigation }: any) {
   const { toast, show } = useToast(); const [clips, setClips] = useState<Clip[]>([]); const [speed, setSpeed] = useState(1); const [phase, setPhase] = useState<'pick' | 'working' | 'done'>('pick');
   const [vo, setVo] = useState<{ uri: string; url?: string } | null>(null); const [keepOrig, setKeepOrig] = useState(true);
+  // #299 music mix (admin switch cutroomMix): pick a cleared library sound; music ducks under your voice, mix is loudness-normalised.
+  const mixOn = useFeature('cutroomMix'); const [sounds, setSounds] = useState<{ id: string; title: string; artist: string }[] | null>(null); const [music, setMusic] = useState<{ id: string; title: string } | null>(null);
+  const loadSounds = () => call<any>('GET', '/sounds').then(r => setSounds(r.items)).catch(e => show(e.message, 'err'));
   const { useVoiceRecorder } = require('../chat/VoiceNote'); const rec = useVoiceRecorder((f: { uri: string }) => setVo({ uri: f.uri }), (m: string) => show(m, 'err'));
   const [out, setOut] = useState<{ mediaUrl: string; durationSec?: number } | null>(null); const [caption, setCaption] = useState(''); const [note, setNote] = useState('');
   const add = async () => {
@@ -30,7 +34,8 @@ export function JoinClips({ navigation }: any) {
       let audio: any = undefined;
       if (vo) { const url = vo.url ?? (await uploadMedia(vo.uri, 'audio/mp4', 'voiceover.m4a')).url; setVo({ ...vo, url }); audio = { mediaUrl: url, volume: 1, keepOriginal: keepOrig }; }
       setNote('Joining on the server…');
-      const j = await call<any>('POST', '/cutroom/jobs', { speed, ...(audio ? { audio } : {}), clips: ups.map(c => ({ mediaUrl: c.url, start: Number(c.start) || 0, ...(Number(c.end) > 0 ? { end: Number(c.end) } : {}) })) });
+      const mix = mixOn && (music || vo) ? { ...(music ? { music: { soundId: music.id, volume: 0.5 } } : {}), ...(audio ? { voiceOver: { mediaUrl: audio.mediaUrl, volume: 1 } } : {}), keepOriginal: keepOrig, duck: true } : null;
+      const j = await call<any>('POST', '/cutroom/jobs', { speed, ...(mix ? mix : audio ? { audio } : {}), clips: ups.map(c => ({ mediaUrl: c.url, start: Number(c.start) || 0, ...(Number(c.end) > 0 ? { end: Number(c.end) } : {}) })) });
       for (let i = 0; i < 240; i++) {
         await new Promise(r => setTimeout(r, 1500));
         const s = await call<any>('GET', `/cutroom/jobs/${j.id}`);
@@ -70,6 +75,12 @@ export function JoinClips({ navigation }: any) {
             {vo ? <Btn small kind="ghost" title="Remove" onPress={() => setVo(null)} /> : null}
           </View>
         </Card>
+        {mixOn ? <Card style={{ marginBottom: S.md }}>
+          <Text style={T.h3}>Music (optional)</Text>
+          <Text style={[T.small, { marginBottom: 6 }]}>{music ? `${music.title} — it softens while you speak.` : 'Only sounds cleared for use are listed.'}</Text>
+          {music ? <Btn small kind="ghost" title="Remove music" onPress={() => setMusic(null)} /> : !sounds ? <Btn small kind="ghost" icon="music" title="Choose music" onPress={loadSounds} /> :
+            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{sounds.slice(0, 20).map(x => <Chip key={x.id} label={x.title} onPress={() => setMusic({ id: x.id, title: x.title })} />)}{!sounds.length ? <Text style={T.small}>No sounds yet.</Text> : null}</View>}
+        </Card> : null}
         <Btn title={phase === 'working' ? note : `Join ${clips.length} clips`} icon="film" disabled={phase === 'working' || clips.length < 2} onPress={join} />
         <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>Up to 10 clips and 3 minutes in total. Clips are fitted to a 9:16 frame; clips without sound get silence.</Text>
       </>}
