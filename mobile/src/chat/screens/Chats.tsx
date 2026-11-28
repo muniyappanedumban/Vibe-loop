@@ -372,7 +372,7 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
     : msg.kind === 'snap' ? (
       <Pressable onPress={me ? undefined : onSnap} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityLabel="Open Zap"><View style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: msg.opened ? 'transparent' : (me ? '#fff' : '#E5484D'), borderWidth: 2, borderColor: me ? '#fff' : '#E5484D' }} /><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.pending ? 'Snap · sending' : msg.opened ? 'Snap opened' : me ? 'Snap delivered' : 'Tap to view Snap'}</Text></Pressable>)
     : msg.kind === 'call' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>📞 {msg.text}</Text>
-    : msg.enc ? <View><Text style={{ fontSize: 10, fontWeight: '700', color: me ? 'rgba(255,255,255,.8)' : CC.teal }}>🔒 END-TO-END</Text><RichText text={msg.plain ?? 'Decrypting…'} me={me} onMention={onId} scale={fs} /></View>
+    : msg.enc ? <View><Text style={{ fontSize: 10, fontWeight: '700', color: me ? 'rgba(255,255,255,.8)' : CC.teal }}>🔒 END-TO-END{(msg as any).unverified ? ' · ⚠️ unverified device' : ''}</Text><RichText text={msg.plain ?? 'Decrypting…'} me={me} onMention={onId} scale={fs} /></View>
     : msg.kind === 'ping' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.text}</Text>
     : parseSticker(msg.text) ? <BubbleMoji id={parseSticker(msg.text)!.id} size={84} />
     : parseToken(msg.text) ? <TokenCard tk={parseToken(msg.text)!} me={me} onOpenId={onId} />

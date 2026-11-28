@@ -7,7 +7,7 @@ import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { call, useSession, online } from '../../lib/api';
 import { onEvent, rtSend, useRealtime, connectRealtime } from '../../lib/realtime';
-import { useFeature, feature } from '../../lib/config';
+import { useFeature, feature, useConfig } from '../../lib/config';
 import { chat } from '../useChat';
 import { useHushPrefs } from '../hushPrefs';
 import { LENSES, LensOverlay } from '../../components/Lens';
@@ -247,7 +247,7 @@ export function SparkExtras({ id, mine, bottom, onSent }: { id: string; mine: bo
   return (
     <View style={{ position: 'absolute', left: 16, right: 16, bottom, flexDirection: 'row', gap: 8, alignItems: 'center' }}>
       <TextInput value={txt} onChangeText={setTxt} placeholder="Reply privately…" placeholderTextColor="rgba(255,255,255,.7)" style={{ flex: 1, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.7)', color: '#fff', paddingHorizontal: 16, fontWeight: '700' }} accessibilityLabel="Reply to story" />
-      {txt.trim() ? <Pressable onPress={() => call('POST', `/sparks/${id}/reply`, { text: txt.trim() }).then(() => { setTxt(''); onSent?.('Reply sent to Hush'); }).catch(e => onSent?.(e.message))} accessibilityLabel="Send reply" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="send" size={20} color="#0B1F24" /></Pressable> : null}
+      {txt.trim() ? <Pressable onPress={() => ((useConfig.getState().cfg.features as any)?.sealed === true ? Promise.reject(new Error(require('../sealed/policy').NOT_SEALED_YET)) : call('POST', `/sparks/${id}/reply`, { text: txt.trim() })).then(() => { setTxt(''); onSent?.('Reply sent to Hush'); }).catch(e => onSent?.(e.message))} accessibilityLabel="Send reply" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="send" size={20} color="#0B1F24" /></Pressable> : null}
     </View>);
 }
 

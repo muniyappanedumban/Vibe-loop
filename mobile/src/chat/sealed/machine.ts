@@ -10,6 +10,8 @@ type Sdk = typeof import('@matrix-org/matrix-sdk-crypto-wasm');
 let sdk: Sdk | null = null;
 let machine: any = null;
 let since = '';   // opaque server cursor (to-device id + device-list change id)
+let sinceKey = '';  // review #318: kept across reloads (per account + device) so a reload doesn't replay or miss to-device messages
+const ls = () => (typeof globalThis !== 'undefined' ? (globalThis as any).localStorage : undefined);
 
 /** The device id is this sign-in's session id (the `sid` claim), so revoking a session removes its keys server-side. */
 export function deviceIdFromToken(token: string): string | null {
@@ -29,6 +31,7 @@ export async function startSealed(userId: string, token: string): Promise<boolea
   await sdk.initAsync();
   // One IndexedDB store per account + device; keys never leave the browser except public halves.
   machine = await sdk.OlmMachine.initialize(new sdk.UserId(userId), new sdk.DeviceId(deviceId), `vl-sealed-${userId}-${deviceId}`);
+  sinceKey = `vl-sealed-since-${userId}-${deviceId}`; try { since = ls()?.getItem(sinceKey) ?? ''; } catch { since = ''; }
   await pump();
   return true;
 }
@@ -57,7 +60,7 @@ export async function syncSealed(): Promise<void> {
   const s = await call<{ next: string; to_device: unknown[]; device_lists: { changed: string[] }; one_time_key_counts: Record<string, number> }>('GET', `/e2ee/sync?since=${encodeURIComponent(since)}`);
   const changed = s.device_lists.changed.map(u => new sdk!.UserId(u));
   await machine.receiveSyncChanges(JSON.stringify(s.to_device), new sdk.DeviceLists(changed, []), new Map(Object.entries(s.one_time_key_counts)), new Set());
-  since = s.next;
+  since = s.next; try { if (sinceKey) ls()?.setItem(sinceKey, since); } catch {}
   await pump();
 }
 
