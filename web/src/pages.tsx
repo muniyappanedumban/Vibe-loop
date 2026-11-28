@@ -157,8 +157,13 @@ const toDraft = (c?: Campaign): Draft => {
 };
 const STEPS = ['Objective', 'Audience', 'Budget & schedule', 'Review'] as const;
 
-export function CampaignWizard({ existing, adv }: { existing?: Campaign; adv: Advertiser }) {
-  const [d, setD] = useState<Draft>(() => toDraft(existing)); const [step, setStep] = useState(0); const a = useAction();
+export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign; adv: Advertiser; copyOf?: Campaign }) {
+  const [d, setD] = useState<Draft>(() => { const x = toDraft(existing ?? copyOf); return copyOf ? { ...x, name: `${copyOf.name} (copy)`.slice(0, 120) } : x; });
+  const [step, setStep] = useState(0); const a = useAction();
+  // Vibe Reach §06: Quick = objective → budget → review (audience defaults: India, 18+ off, feed); Advanced = every step
+  const [mode, setMode] = useState<'quick' | 'advanced'>(existing || copyOf ? 'advanced' : 'quick');
+  const order = mode === 'quick' ? [0, 2, 3] : [0, 1, 2, 3];
+  const nextStep = () => setStep(order[Math.min(order.indexOf(step) + 1, order.length - 1)]);
   // HGV2-25 (#313) helpers — optional: older servers answer 404 and the wizard works without them
   const tpl = useLoad(() => api<{ templates: { objective: string; name: string; pricing: string; placements: string[]; targeting: Record<string, unknown> }[] }>('/business/campaigns/templates').catch(() => ({ templates: [] })), []);
   const aud = useLoad(() => api<{ id: string; name: string; targeting: Record<string, unknown> }[]>('/business/audiences').catch(() => []), []);
@@ -170,6 +175,11 @@ export function CampaignWizard({ existing, adv }: { existing?: Campaign; adv: Ad
     creative: { ...(d.url ? { url: d.url.trim() } : {}), ...(d.objective === 'app_installs' ? { ...(d.androidUrl ? { androidUrl: d.androidUrl.trim() } : {}), ...(d.iosUrl ? { iosUrl: d.iosUrl.trim() } : {}) } : {}) }, pricing: d.pricing, budget, dailyCap: cap, startAt: fromIstInput(d.start), endAt: fromIstInput(d.end),
     targeting: { countries: list(d.countries).map(x => x.toUpperCase()), interests: list(d.interests), adultsOnly: d.adultsOnly, ...extraToTargeting(d.extra) }, placements: d.placements });
   const save = () => a.run(async () => {
+    // Vibe Reach §06: a material change to a campaign that was reviewed goes back to review; show the money difference first
+    if (existing && (budget !== existing.budget || (cap ?? null) !== (existing.dailyCap ?? null))) {
+      const diff = budget - existing.budget;
+      if (!window.confirm(`Budget ${rupees(existing.budget)} → ${rupees(budget)} (${diff >= 0 ? '+' : '−'}${rupees(Math.abs(diff))})${(cap ?? null) !== (existing.dailyCap ?? null) ? `, daily cap ${rupees(existing.dailyCap)} → ${rupees(cap)}` : ''}.\n\nNothing is charged now. When you resubmit, the new budget must be available in your wallet, and you're only charged for real delivery. Continue?`)) return;
+    }
     const c = existing ? await api<Campaign>(`/business/campaigns/${existing.id}`, { method: 'PUT', body: body() }) : await api<Campaign>('/business/campaigns', { method: 'POST', body: body() });
     go(`/campaigns/${c.id}`);
   });
@@ -177,8 +187,9 @@ export function CampaignWizard({ existing, adv }: { existing?: Campaign; adv: Ad
   return (
     <section className="page narrow">
       <h1>{existing ? `Edit “${existing.name}”` : 'New campaign'}</h1>
-      <ol className="steps" aria-label="Steps">{STEPS.map((s, i) => <li key={s} aria-current={i === step ? 'step' : undefined} className={i === step ? 'on' : i < step ? 'done' : ''}><button type="button" onClick={() => setStep(i)}>{i + 1}. {s}</button></li>)}</ol>
-      <form className="card" onSubmit={e => { e.preventDefault(); if (step < STEPS.length - 1) setStep(step + 1); else save(); }}>
+      {!existing && <div className="tabs" role="tablist" aria-label="Setup mode">{(['quick', 'advanced'] as const).map(m => <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => { setMode(m); if (m === 'quick' && step === 1) setStep(2); }}>{m === 'quick' ? 'Quick setup' : 'Advanced'}</button>)}</div>}
+      <ol className="steps" aria-label="Steps">{STEPS.map((s, i) => !order.includes(i) ? null : <li key={s} aria-current={i === step ? 'step' : undefined} className={i === step ? 'on' : i < step ? 'done' : ''}><button type="button" onClick={() => setStep(i)}>{i + 1}. {s}</button></li>)}</ol>
+      <form className="card" onSubmit={e => { e.preventDefault(); if (step < STEPS.length - 1) nextStep(); else save(); }}>
         {step === 0 && <>
           {!existing && tpl.data?.templates.length ? <div className="row" style={{ marginBottom: 12 }}>{tpl.data.templates.map(t => <button type="button" key={t.objective} className="btn" onClick={() => setD({ ...d, objective: t.objective, pricing: t.pricing, placements: t.placements, countries: ((t.targeting.countries as string[]) ?? ['IN']).join(', ') })}>{t.name}</button>)}</div> : null}
           <Field label="Campaign name *"><input value={d.name} onChange={e => set('name', e.target.value)} required minLength={2} maxLength={120} /></Field>
@@ -229,7 +240,7 @@ export function CampaignWizard({ existing, adv }: { existing?: Campaign; adv: Ad
         </div>}
         <FormError err={a.err} />
         <div className="row">
-          {step > 0 && <button type="button" className="btn" onClick={() => setStep(step - 1)}>Back</button>}
+          {step > 0 && <button type="button" className="btn" onClick={() => setStep(order[Math.max(order.indexOf(step) - 1, 0)])}>Back</button>}
           <span className="grow" />
           <button type="button" className="btn btn--link" onClick={() => go(existing ? `/campaigns/${existing.id}` : '/campaigns')}>Cancel</button>
           <button className="btn btn--primary" disabled={a.busy}>{step < STEPS.length - 1 ? 'Next' : a.busy ? 'Saving…' : existing ? 'Save changes' : 'Save draft'}</button>
@@ -237,6 +248,12 @@ export function CampaignWizard({ existing, adv }: { existing?: Campaign; adv: Ad
       </form>
     </section>
   );
+}
+
+/** Vibe Reach §06 duplicate: a new draft with the same settings (creatives are copied from the library separately). */
+export function CampaignDuplicate({ id, adv }: { id: string; adv: Advertiser }) {
+  const q = useLoad(() => api<Report>(`/business/campaigns/${id}/report`), [id]);
+  return <Gate q={q}>{c => <CampaignWizard adv={adv} copyOf={c} />}</Gate>;
 }
 
 export function CampaignEdit({ id, adv }: { id: string; adv: Advertiser }) {
@@ -255,6 +272,7 @@ export function CampaignDetail({ id }: { id: string }) {
         <p><a href="#/campaigns">← Campaigns</a> · <a href={`#/campaigns/${c.id}/preview`}>Full-screen preview</a></p>
         <div className="page__head"><h1>{c.name} <Status s={c.status} /></h1>
           <div className="row">
+            <button className="btn" onClick={() => go(`/campaigns/${id}/duplicate`)}>Duplicate</button>
             {['draft', 'changes', 'rejected'].includes(c.status) && <><button className="btn" onClick={() => go(`/campaigns/${id}/edit`)}>Edit</button><button className="btn btn--primary" disabled={a.busy} onClick={() => act('submit')}>Submit for review</button></>}
             {['approved', 'active'].includes(c.status) && <button className="btn" disabled={a.busy} onClick={() => act('pause')}>Pause</button>}
             {c.status === 'paused' && <button className="btn btn--primary" disabled={a.busy} onClick={() => act('resume')}>Resume</button>}

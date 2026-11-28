@@ -73,3 +73,14 @@ The Maps API key never reaches the app. All Google calls go through `/places/*` 
   used instead.
 - Per-market radius defaults and maximums: limits support per-country config layers, but only IN is configured.
 - Privacy/legal sign-off before turning on `features.orbit` beyond staging.
+
+## Advertising location (Vibe Reach spec §10, 28 Nov)
+- **No map provider and no map key.** The Ads Manager uses a text selector: states/UTs from `/geo/states`, PIN lookup via
+  `/geo/pin/{pin}` (district + state confirmed before adding), include/exclude lists (`web/src/extra.tsx` TargetingExtra +
+  PlaceFinder). A drawn radius/polygon map is BLOCKED until a licence-free tile source is approved by the owner.
+- **Hierarchy enforced** (ZoneLock, `ad_zones.py`, PR #309): country → state → PIN; exclusions always win.
+- **Fail closed:** strict is the default for paid campaigns — a viewer whose location is unknown never sees a zone-locked ad.
+- **Evidence label:** the location is the viewer's self-declared account state/PIN, not GPS; advertisers are told so.
+- **Recheck at delivery:** the zone is checked when the slot is filled; the event token is short-lived.
+- **Advertisers never see** exact locations or coordinates — only counts, folded below 100.
+- **Hush:** never used for ad targeting (no ads in Hush at all).

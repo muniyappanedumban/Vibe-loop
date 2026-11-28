@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { api, getToken, setToken, type Advertiser } from './api';
 import { useRoute } from './router';
+import { Audiences, CreateHub, LeadForms } from './reach';
 import { ErrorBox, Loading, useLoad } from './ui';
 import { AccountSwitcher, Analytics, Compose, HushLanding, Installs, OrgPage, Preview, forgetCurrent, rememberCurrent } from './extra';
 import {
-  BillingPage, CampaignDetail, CampaignEdit, CampaignWizard, Campaigns, Dashboard, InvoiceDetail, Invoices, Leads, Library, Onboard, PaymentResult, Profile, Settings, SignIn, Support, isNoAccount,
+  BillingPage, CampaignDetail, CampaignDuplicate, CampaignEdit, CampaignWizard, Campaigns, Dashboard, InvoiceDetail, Invoices, Leads, Library, Onboard, PaymentResult, Profile, Settings, SignIn, Support, isNoAccount,
 } from './pages';
 
-const NAV = [['/', 'Dashboard'], ['/campaigns', 'Campaigns'], ['/compose', 'Post to Glow'], ['/analytics', 'Analytics'], ['/installs', 'App installs'], ['/leads', 'Leads'], ['/library', 'Library'], ['/billing', 'Billing'], ['/invoices', 'Invoices'], ['/profile', 'Business'], ['/team', 'Team'], ['/settings', 'Settings'], ['/support', 'Help']] as const;
+// Vibe Reach spec §05 navigation (owner 28 Nov); secondary pages are linked under 'More'.
+const NAV = [['/', 'Overview'], ['/campaigns', 'Campaigns'], ['/create', 'Create'], ['/library', 'Creatives'], ['/audiences', 'Audiences'], ['/leads', 'Leads'], ['/analytics', 'Reports'], ['/billing', 'Billing'], ['/team', 'Team'], ['/settings', 'Settings'], ['/support', 'Support']] as const;
+const MORE = [['/forms', 'Lead forms'], ['/installs', 'App installs'], ['/compose', 'Post to Glow'], ['/invoices', 'Invoices'], ['/profile', 'Business profile']] as const;
 
 export default function App() {
   const [tok, setTok] = useState(getToken);
@@ -33,11 +36,15 @@ function Workspace() {
     const adv = acc.data;
     if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'preview') body = <Preview id={seg[1]} />;
     else if (seg[0] === 'compose') body = <Compose />;
+    else if (seg[0] === 'create') body = <CreateHub adv={adv} />;
+    else if (seg[0] === 'audiences') body = <Audiences />;
+    else if (seg[0] === 'forms') body = <LeadForms />;
     else if (seg[0] === 'analytics') body = <Analytics />;
     else if (seg[0] === 'installs') body = <Installs />;
     else if (seg[0] === 'team') body = <OrgPage />;
     else if (seg[0] === 'campaigns' && seg[1] === 'new') body = <CampaignWizard adv={adv} />;
     else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'edit') body = <CampaignEdit id={seg[1]} adv={adv} />;
+    else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'duplicate') body = <CampaignDuplicate id={seg[1]} adv={adv} />;
     else if (seg[0] === 'campaigns' && seg[1]) body = <CampaignDetail id={seg[1]} />;
     else if (seg[0] === 'campaigns') body = <Campaigns />;
     else if (seg[0] === 'leads') body = <Leads />;
@@ -65,6 +72,8 @@ function Workspace() {
       </header>
       <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Adworks">
         {NAV.map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
+        <span className="muted small" style={{ padding: '12px 12px 2px' }}>More</span>
+        {MORE.map(([p, l]) => <a key={p} href={`#${p}`} className="small" aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
       </nav>
       <main id="main" tabIndex={-1}>{body}</main>
     </div>
