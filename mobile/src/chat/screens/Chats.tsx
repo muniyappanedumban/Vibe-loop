@@ -38,6 +38,8 @@ import { useVault, useVaultIds } from '../vault';
 import { pickMany } from '../../lib/media';
 import { ChatMediaBubble, isMediaAtt, mediaKind, useMediaViewer } from '../media';
 import { useNetInfo } from '@react-native-community/netinfo';
+import { Wallpaper, WallpaperPicker } from '../Wallpaper';
+import { keyboardLook } from '../../theme/appearance';
 import { useHushPrefs, FONT_SCALE } from '../hushPrefs';
 
 export function SignInNeeded({ navigation }: any) {
@@ -196,6 +198,7 @@ export function ChatRoom({ navigation, route }: any) {
             {c.group ? <CIconBtn name="friends" label="Group info" onPress={() => navigation.navigate('GroupInfo', { id })} /> : null}
             <CIconBtn name="more" label="Chat settings" onPress={() => setSettings(!settings)} /></View>} />
       </View>
+      <View style={{ flex: 1 }}><Wallpaper value={c.wallpaper} url={c.wallpaperUrl} />
       <ScrollView ref={scroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })} contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 18, paddingBottom: 24 }}>
         {settings ? <ConvSettings c={c} onDone={() => setSettings(false)} show={show} /> : null}
         {gcall && groupCallsOn ? <Pressable onPress={() => navigation.navigate('GroupCall', { convId: id, callId: gcall.callId, media: gcall.media, title: c.title })} accessibilityRole="button" accessibilityLabel="Join the group call"
@@ -221,7 +224,7 @@ export function ChatRoom({ navigation, route }: any) {
           onRef={() => m.ref && switchModule(navigation, 'social', m.ref.type === 'loop' ? { screen: 'LoopDetail', params: { id: m.ref.id } } : m.ref.type === 'lifereel' ? { screen: 'LifeReel', params: { id: m.ref.id } } : { screen: 'Main' })}
           onId={(h: string) => chat.lookup(h).then(u => chat.newConv([u.id])).then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(e => show(e.message, true))} />)}
         {!msgs.length ? <Text style={[ct.small, { textAlign: 'center', marginTop: 30 }]}>No messages yet — say hi.</Text> : null}
-      </ScrollView>
+      </ScrollView></View>
       {sel ? (
         <View style={s.sheet}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }}>{CHAT_REACTIONS.map(r => <Pressable key={r} onPress={() => { run(() => chat.msgAction(id, sel.id, 'react', { moji: r })); setSel(null); }} accessibilityLabel={`React ${r}`}><BubbleMoji id={r} size={40} /></Pressable>)}<Pressable onPress={() => { setLib(sel); setSel(null); }} accessibilityLabel="More reactions" style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="plus" size={20} color={CC.teal} /></Pressable></View>
@@ -276,7 +279,7 @@ export function ChatRoom({ navigation, route }: any) {
           </View>) : null}
         <View style={s.composer}>
           <Pressable onPress={() => setAttach(!attach)} style={s.round} accessibilityLabel="Attach"><ChatIcon name="plus" size={20} color={CC.ink} /></Pressable>
-          {mode !== 'poll' ? <TextInput value={txt} onChangeText={onType} placeholder={voice.on ? 'Recording… release to send' : e2eeOn && c.e2ee && !c.group ? 'Encrypted message' : c.request && msgs.some(m => m.from === 'me') ? 'Waiting for them to accept…' : 'Message'} placeholderTextColor="#94A9AD" style={[s.input, { fontSize: 15 * fs }]} multiline={!hp.enterToSend} returnKeyType={hp.enterToSend ? 'send' : 'default'} blurOnSubmit={false} onSubmitEditing={hp.enterToSend ? () => { if (txt.trim()) send(); } : undefined} accessibilityLabel="Message" /> : <View style={{ flex: 1 }} />}
+          {mode !== 'poll' ? <TextInput value={txt} onChangeText={onType} placeholder={voice.on ? 'Recording… release to send' : e2eeOn && c.e2ee && !c.group ? 'Encrypted message' : c.request && msgs.some(m => m.from === 'me') ? 'Waiting for them to accept…' : 'Message'} placeholderTextColor="#94A9AD" keyboardAppearance={keyboardLook('chat')} style={[s.input, { fontSize: 15 * fs }]} multiline={!hp.enterToSend} returnKeyType={hp.enterToSend ? 'send' : 'default'} blurOnSubmit={false} onSubmitEditing={hp.enterToSend ? () => { if (txt.trim()) send(); } : undefined} accessibilityLabel="Message" /> : <View style={{ flex: 1 }} />}
           {copyOn && !txt ? <Pressable onPress={() => Clipboard.getStringAsync().then(t => t && setTxt(t.slice(0, 4000)))} style={s.round} accessibilityLabel="Paste"><ChatIcon name="clip" size={18} color={CC.ink} /></Pressable> : null}
           {polishOn && txt.trim().length > 3 ? <Pressable onPress={() => { const p = polish(txt); if (!p.changes) show('Looks good already'); else { setTxt(p.text); show(`Polished · ${p.changes} fix${p.changes > 1 ? 'es' : ''}`); } }} style={s.round} accessibilityLabel="Quick Polish"><ChatIcon name="spark" size={18} color={CC.teal} /></Pressable> : null}
           <Pressable onPress={txt.trim() || mode === 'poll' || !voiceOn ? send : () => show('Hold to record a voice note')} onLongPress={!txt.trim() && mode !== 'poll' && voiceOn && Platform.OS !== 'web' ? voice.start : undefined} onPressOut={() => voice.on && voice.stop(true)} delayLongPress={250} accessibilityLabel={txt.trim() ? 'Send' : 'Send or hold for voice note'} accessibilityRole="button"><LinearGradient colors={voice.on ? ['#E5484D', '#E5484D'] as any : theme} style={s.send}><ChatIcon name={txt.trim() || mode === 'poll' ? 'send' : 'mic'} size={20} color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient></Pressable>
@@ -384,6 +387,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
       <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: 8 }}>{[[null, 'None'], ['friends', 'Friends'], ['family', 'Family'], ['work', 'Work']].map(([v, l]) => <CChip key={String(v)} label={l as string} icon="folder" active={c.folder === v} onPress={() => patch({ folder: v })} />)}</View>
       <Text style={ct.tiny}>CHAT CANVAS (BUBBLE THEME)</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginVertical: 8 }}>{Object.entries(BUBBLE_THEMES).map(([k, g]) => <Pressable key={k} onPress={() => patch({ theme: k })} accessibilityLabel={`Theme ${k}`}><LinearGradient colors={g} style={{ width: 40, height: 40, borderRadius: 12, borderWidth: (c.theme ?? 'aqua') === k ? 3 : 0, borderColor: CC.sun }} /></Pressable>)}</View>
+      <WallpaperPicker c={c} patch={patch} show={show} />
       <Text style={[ct.tiny, { marginTop: 8 }]}>MORE</Text>
       <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: 8 }}>
         <CChip icon="share" label="Export chat" onPress={() => { const ms = useChat.getState().msgs[c.id] ?? []; Share.share({ message: ms.map(m => `[${new Date(m.at).toLocaleString('en-IN')}] ${m.from === 'me' ? 'Me' : c.members.find(x => x.id === m.from)?.name ?? m.from}: ${m.text}`).join('\n') }).catch(() => {}); }} />

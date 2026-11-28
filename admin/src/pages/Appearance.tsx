@@ -1,0 +1,68 @@
+/* APPEAR-2 Appearance control: which light/dark/system modes Glow and Hush offer, whether they may differ,
+   defaults, Hush chat wallpapers (kinds + curated presets) and the keyboard-look option — per config layer.
+   Reads GET /admin/config/layers, writes PUT /admin/config/{layer} with the layer's other keys kept. */
+import { useEffect, useState } from 'react';
+import { KIT } from '../App';
+import { api, useApi } from '../api';
+
+type Mode = 'light' | 'dark' | 'system';
+type Preset = { id: string; name: string; kind: string; color?: string; colors?: string[]; image?: string; tint?: string; tintOpacity?: number };
+type Ap = { modes?: Partial<Record<'social' | 'chat', Mode[]>>; split?: boolean; defaults?: Partial<Record<'social' | 'chat', Mode>>;
+  wallpapers?: { enabled?: boolean; kinds?: Record<string, boolean>; presets?: Preset[] }; keyboard?: { enabled?: boolean } };
+const MODES: Mode[] = ['light', 'dark', 'system'];
+const KINDS = ['plain', 'color', 'gradient', 'photo', 'personal', 'dark', 'filter'];
+const MOD = { social: 'Glow', chat: 'Hush' } as const;
+
+export function AppearancePage() {
+  const { Card } = KIT;
+  const layers = useApi<{ layers: Record<string, any> }>('/admin/config/layers');
+  const eff = useApi<{ appearance: Ap }>('/admin/config/preview');
+  const [layer, setLayer] = useState('base');
+  const [ap, setAp] = useState<Ap>({}); const [json, setJson] = useState(''); const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => { const a = layers.data?.layers?.[layer]?.appearance ?? {}; setAp(a); setJson(JSON.stringify(a.wallpapers?.presets ?? eff.data?.appearance?.wallpapers?.presets ?? [], null, 2)); }, [layers.data, layer, eff.data]);
+  const base = eff.data?.appearance ?? {};
+  const val = <K extends keyof Ap>(k: K): Ap[K] => (ap[k] ?? (base as any)[k]);
+  const save = async () => {
+    try {
+      let presets: Preset[] | undefined; try { presets = JSON.parse(json); } catch { setMsg('Presets must be valid JSON'); return; }
+      const next = { ...ap, wallpapers: { ...(ap.wallpapers ?? {}), presets } };
+      await api(`/admin/config/${encodeURIComponent(layer)}`, { method: 'PUT', body: { ...(layers.data?.layers?.[layer] ?? {}), appearance: next } });
+      layers.reload(); eff.reload(); setMsg('Saved — apps pick it up on their next config refresh');
+    } catch (e) { setMsg((e as Error).message); }
+  };
+  const toggleMode = (mod: 'social' | 'chat', m: Mode) => {
+    const cur = val('modes')?.[mod] ?? MODES; const n = cur.includes(m) ? cur.filter(x => x !== m) : [...cur, m];
+    if (!n.length) return; setAp({ ...ap, modes: { ...(val('modes') ?? {}), [mod]: MODES.filter(x => n.includes(x)) } });
+  };
+  if (!layers.data) return <Card title="Appearance"><p className="muted">{layers.error ?? 'Loading…'}</p></Card>;
+  const w = val('wallpapers') ?? {};
+  return (
+    <div className="grid">
+      <Card title="Appearance — layer">
+        <select value={layer} onChange={e => setLayer(e.target.value)}>{Object.keys(layers.data.layers).filter(k => !k.startsWith('lang:')).map(k => <option key={k}>{k}</option>)}</select>
+        <p className="muted small">Country / zone / tier layers override base. Language layers can't change appearance.</p>
+        {msg ? <p className="small">{msg}</p> : null}
+      </Card>
+      <Card title="Light / dark / system">
+        {(['social', 'chat'] as const).map(mod => (
+          <div key={mod} style={{ marginBottom: 10 }}>
+            <b>{MOD[mod]}</b>{' '}
+            {MODES.map(m => <label key={m} style={{ marginRight: 12 }}><input type="checkbox" checked={(val('modes')?.[mod] ?? MODES).includes(m)} onChange={() => toggleMode(mod, m)} /> {m}</label>)}
+            {' '}default:{' '}
+            <select value={val('defaults')?.[mod] ?? (mod === 'chat' ? 'system' : 'light')} onChange={e => setAp({ ...ap, defaults: { ...(val('defaults') ?? {}), [mod]: e.target.value as Mode } })}>
+              {(val('modes')?.[mod] ?? MODES).map(m => <option key={m}>{m}</option>)}</select>
+          </div>))}
+        <label><input type="checkbox" checked={val('split') !== false} onChange={e => setAp({ ...ap, split: e.target.checked })} /> Let people use different looks for Glow and Hush (e.g. Glow light, Hush dark)</label><br />
+        <label><input type="checkbox" checked={val('keyboard')?.enabled !== false} onChange={e => setAp({ ...ap, keyboard: { enabled: e.target.checked } })} /> Offer a keyboard look choice (iOS; Android follows the phone)</label>
+      </Card>
+      <Card title="Hush chat wallpapers">
+        <label><input type="checkbox" checked={w.enabled !== false} onChange={e => setAp({ ...ap, wallpapers: { ...(ap.wallpapers ?? {}), enabled: e.target.checked } })} /> Wallpapers on</label>
+        <div style={{ margin: '8px 0' }}>{KINDS.map(k => <label key={k} style={{ marginRight: 12 }}><input type="checkbox" checked={w.kinds?.[k] !== false}
+          onChange={e => setAp({ ...ap, wallpapers: { ...(ap.wallpapers ?? {}), kinds: { ...(w.kinds ?? {}), [k]: e.target.checked } } })} /> {k}</label>)}</div>
+        <p className="muted small">Presets (JSON, up to 40): kinds plain · color/dark {'{color}'} · gradient {'{colors:[2–3]}'} · photo {'{image:/media/…}'} · filter {'{image, tint, tintOpacity 0.05–0.8}'}. Upload images in Media first.</p>
+        <textarea value={json} onChange={e => setJson(e.target.value)} rows={12} style={{ width: '100%', fontFamily: 'monospace' }} />
+      </Card>
+      <div><button className="btn" onClick={save}>Save {layer}</button></div>
+    </div>
+  );
+}

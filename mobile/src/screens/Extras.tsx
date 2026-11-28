@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
-import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput } from 'react-native';
+import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, NotReady, useToast, Field, Bar, Segmented } from '../components/UI';
-import { appearanceMode, setAppearance, AppearanceMode } from '../theme/appearance';
+import { appearanceModes, setAppearance, keyboardChoice, setKeyboardLook } from '../theme/appearance';
+import { useConfig } from '../lib/config';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS } from '../lib/vibemoji';
@@ -124,14 +125,37 @@ const SET_SECTIONS = [
   { key: 'monetisation', t: 'Monetisation', d: 'Payout minimum, currency', icon: 'wallet' },
   { key: 'audit', t: 'Audit trail', d: 'Everything you did on this device', icon: 'shield' },
 ];
+const LOOKS = [
+  { key: 'light', label: 'Both light', v: { social: 'light', chat: 'light' } },
+  { key: 'dark', label: 'Both dark', v: { social: 'dark', chat: 'dark' } },
+  { key: 'mix', label: 'Glow light · Hush dark', v: { social: 'light', chat: 'dark' } },
+  { key: 'system', label: 'Follow phone', v: { social: 'system', chat: 'system' } },
+] as const;
 function AppearanceCard() {
-  const [m, setM] = useState<AppearanceMode>(appearanceMode());
+  const a = useConfig(s => s.cfg.appearance);
+  const [m, setM] = useState(appearanceModes());
+  const [kb, setKb] = useState(keyboardChoice());
+  const allowed = (mod: 'social' | 'chat') => a?.modes?.[mod] ?? ['light', 'dark', 'system'];
+  const fits = (v: { social: string; chat: string }) => allowed('social').includes(v.social as any) && allowed('chat').includes(v.chat as any) && (a?.split !== false || v.social === v.chat);
+  const looks = LOOKS.filter(l => fits(l.v));
+  const cur = LOOKS.find(l => l.v.social === m.social && l.v.chat === m.chat)?.key ?? 'custom';
+  const pick = (v: any) => { setM({ ...m, ...v }); setAppearance(v); };
+  const one = (mod: 'social' | 'chat') => <Segmented options={allowed(mod).map(k => ({ key: k, label: k[0].toUpperCase() + k.slice(1) }))} value={m[mod]} onChange={(v: string) => pick({ [mod]: v })} />;
   return (
     <Card style={{ marginBottom: 12 }}>
       <Text style={T.h3}>Appearance</Text>
-      <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>Light, Dark or follow your phone. The app restarts once to apply it.</Text>
-      <Segmented options={[{ key: 'light', label: 'Light' }, { key: 'dark', label: 'Dark' }, { key: 'system', label: 'System' }]} value={m}
-        onChange={(v: string) => { setM(v as AppearanceMode); setAppearance(v as AppearanceMode); }} />
+      <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>Glow and Hush can each be light, dark or follow your phone. The app restarts once to apply it.</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {looks.map(l => <Chip key={l.key} label={l.label} active={cur === l.key} onPress={() => pick(l.v)} />)}
+      </View>
+      {a?.split !== false ? <>
+        <Text style={[T.small, { marginTop: 12, marginBottom: 6 }]}>Glow</Text>{one('social')}
+        <Text style={[T.small, { marginTop: 10, marginBottom: 6 }]}>Hush</Text>{one('chat')}
+      </> : null}
+      {a?.keyboard?.enabled !== false && Platform.OS === 'ios' ? <>
+        <Text style={[T.small, { marginTop: 12, marginBottom: 6 }]}>Keyboard</Text>
+        <Segmented options={[{ key: 'auto', label: 'Match app' }, { key: 'light', label: 'Light' }, { key: 'dark', label: 'Dark' }]} value={kb} onChange={(v: string) => { setKb(v as any); setKeyboardLook(v as any); }} />
+      </> : null}
     </Card>
   );
 }

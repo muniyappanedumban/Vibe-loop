@@ -88,6 +88,12 @@ def peek_rules(m: M.ChatMsg) -> tuple[int, int | None]:
     r = m.ref if isinstance(m.ref, dict) and m.ref.get("type") == "peek" else {}
     return (int(r.get("limit") or 1), r.get("until"))
 
+def _wall_url(w: str | None) -> str | None:
+    """Personal wallpaper photos stay private: the owner gets a short-lived signed link (APPEAR-2)."""
+    if not w or not w.startswith("personal:"): return None
+    from .routes_media import signed_attachment
+    return (signed_attachment({"url": w.split(":", 1)[1]}) or {}).get("url")
+
 def conv_json(db: Session, c: M.Conv, me: M.User) -> dict:
     st = my_state(c, me.id)
     others = [x for x in (db.get(M.User, i) for i in c.members if i != me.id) if x]  # identity map: primed in one query by list_convs
@@ -95,7 +101,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User) -> dict:
     lt = None
     if last: lt = {"text": "" if last.deleted or last.kind in ("viewonce", "snap") or last.enc else (last.text or (last.poll or {}).get("q", "")), "at": last.at, "from": me_id(last.sender, me)}
     title = c.title if c.group else (others[0].name if others else c.title)
-    return {"id": c.id, "title": title, "group": c.group, "members": [user_json(x) for x in others], "folder": st.get("folder"),
+    return {"id": c.id, "title": title, "group": c.group, "members": [user_json(x) for x in others], "folder": st.get("folder"), "wallpaper": st.get("wallpaper"), "wallpaperUrl": _wall_url(st.get("wallpaper")),
             "muted": bool(st.get("muted")), "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
             "fadeSec": c.fade_sec, "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
             "unread": unread_count(db, c, me), "last": lt, "e2ee": conv_e2ee(db, c), "archived": bool(st.get("archived"))}
@@ -150,6 +156,7 @@ def create_conv(b: ConvIn, u: M.User = Depends(write_limit("conv_create")), db: 
 class ConvPatch(BaseModel):
     folder: Literal["friends", "family", "work", "groups"] | None = None; muted: bool | None = None; pinned: bool | None = None
     locked: bool | None = None; theme: str | None = Field(default=None, max_length=30); fadeSec: int | None = None; accept: bool | None = None
+    wallpaper: str | None = Field(default=None, max_length=120)  # APPEAR-2: none | preset:<id> | color:#RRGGBB | personal:/media/… (only you see it)
 @router.patch("/conv/{cid}")
 def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u); d = b.model_dump(exclude_unset=True)
@@ -159,7 +166,15 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
         if d["fadeSec"] not in FADES: raise HTTPException(400, "fadeSec must be null, 3600, 86400 or 604800")
         c.fade_sec = d.pop("fadeSec")
     if d.pop("accept", None): set_state(c, u.id, request=False)
-    upd = {k: v for k, v in d.items() if k in ("folder", "theme") or v is not None}
+    if "wallpaper" in d:
+        from . import appearance_cfg as AP, config_resolver as R
+        w = d["wallpaper"]; own = False
+        if w and w.startswith("personal:"):
+            f = db.get(M.MediaFile, w.split("/")[-1].split(".")[0])
+            own = bool(f and f.owner_id == u.id and f.kind == "image" and f.scan_status == "clean")
+        if err := AP.wallpaper_ok(R.resolve(db, u), w, own): raise HTTPException(400, err)
+        if w == "none": d["wallpaper"] = None
+    upd = {k: v for k, v in d.items() if k in ("folder", "theme", "wallpaper") or v is not None}
     if upd: set_state(c, u.id, **upd)
     db.commit()
     from .realtime import publish
