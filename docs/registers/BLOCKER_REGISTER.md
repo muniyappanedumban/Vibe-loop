@@ -1,0 +1,17 @@
+# Blocker register — India-only Master Admin Control (§15) · aggregated by vibeloop6 (vlq #317)
+Every row is something that stops a requirement being done or verified. Owners add rows via PR; vibeloop6 keeps it in one place.
+Status: OPEN · WAITING-OWNER · WAITING-PR · RESOLVED.
+
+| ID | Area | Blocker | Impact | Owner of fix | Exact next action | Cost | Status |
+|---|---|---|---|---|---|---|---|
+| B-GH-1 | GitHub | Actions jobs fail with 0 steps (account billing / spending limit) | No CI on any PR; branch protection blocks normal merges | Owner | Restore Actions billing, or keep merging via locally verified integration branches (owner's current choice) | Owner decides | WAITING-OWNER |
+| B-DEP-1 | Staging | Staging still runs `a38075b`; deploy of the verified integration SHA is done by vibeloop1 (owner's call) | Staging lacks wave-1 work | vibeloop1 | pg_dump → deploy integration SHA → smoke; vibeloop6 then runs §24 harness + smoke against staging URLs | none (existing host, SSH) | WAITING-PR |
+| B-APK-1 | Android | Signed staging APK needs the keystore password typed in a terminal (`deploy/staging/build-apk-local.sh`) | Without it only a `--test-key` APK (can't update an installed CI build) | Owner | Run the script and type the password, or approve a test-key build | none (local build) | WAITING-OWNER |
+| B-PROD-1 | Production | One-time prod deploy needs: merged + verified develop, prod SSH allow-list for the deploying Mac, AWS access for an RDS snapshot | No prod deploy possible yet | Owner + vibeloop1 | Owner grants vibeloop1 prod SSH + AWS; vibeloop1 snapshots RDS, records image tag, deploys | none | WAITING-OWNER |
+| B-AWS-1 | AWS connector | The AWS MCP connector here asks for a new sign-in | No read-only AWS checks from vibeloop6 | Owner | Re-authorise the AWS connector in claude.ai settings | none | WAITING-OWNER |
+| B-14-1 | §14 Support | Existing staging DB still shows the seed placeholder support email on Hit Us Up (fixed only for new installs, no live data migration) | Users on staging see a placeholder contact | Owner / any admin | Admin → Content → Hit Us Up → set Email to support@dendo.store (one edit, audited) | none | OPEN |
+| B-14-2 | §14 Roles | No `translator`, narrow `campaign_reviewer` or limited `read_only` staff roles; `perms.py` is held by dendo-01 (#215) | Spec §14 roles incomplete | dendo-01 | Add the three roles (+ a `languages.*` permission area) in #215 | none | WAITING-PR |
+| B-CALL-1 | Group calls > 6 | Native apps need `@livekit/react-native` (conflicts with `react-native-webrtc`), new dev build + device tests; LiveKit server set up at deploy | Big calls work on web only | vibeloop6 after owner OK | Owner approves the native dependency + a device test window | none (self-hosted) | WAITING-OWNER |
+| B-AI-1 | AI / translation | Paid OpenAI + Google Translate accounts not confirmed in vibeloop1's session; adapters must ship off | No AI features live | Owner | Confirm in vibeloop1's session | paid (owner) | WAITING-OWNER |
+| B-HUSH-ADS | Hush ads | Owner instructions conflict: "Hush ads allowed, admin-controlled" (relayed) vs "preserve the approved HUSH ad-free policy" (direct) | Hush ad switches stay OFF everywhere until settled | Owner | State one policy | none | WAITING-OWNER |
+| B-DEV-1 | Device tests | No Android device/emulator test run recorded for the staging APK; §24 A17 NOT RUN | Device behaviour unverified | Owner / tester | Install the staging APK on a phone and run the smoke list | none | OPEN |
