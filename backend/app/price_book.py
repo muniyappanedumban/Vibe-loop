@@ -70,7 +70,9 @@ SEED: list[tuple[str, str, str, int, bool]] = [
         ("CPM per 1,000 valid impressions", 20), ("CPC per valid click", 2), ("CPV per qualified view", 1),
         ("CPI per attributed valid install", 5), ("CPA per approved conversion", 10), ("Fixed placement per day", 99)]],
     # Owner request 28 Nov (#348): campaign platform fee + ad-setup persons (agencies/teams). Amounts not approved → 0, OFF.
-    *[("ads", _A, n, 0, False) for n in ("Campaign platform fee", "Agency seat setup", "Agency managed campaign fee")],
+    *[("ads", _A, n, 0, False) for n in ("Campaign platform fee", "Agency seat setup", "Agency managed campaign fee",
+        # setup-service catalogue (Enterprise Ads gap 3): done-for-you help, priced per job; proposed/off
+        "Assisted campaign setup", "Creative design service", "Ads consulting session")],
     # Verification badge reviews, one per badge type (badges.py). Not the ₹49 company review, which stays as is.
     *[("badges", _A, f"{n} badge review", 0, False) for n in ("Creator", "Business", "Professional", "Organisation", "Public figure")],
     # Hush placements (owner decision 28 Nov): each its own admin price; amount not set → 0 placeholder, OFF; the

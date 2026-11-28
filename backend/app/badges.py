@@ -10,6 +10,7 @@ no amount yet). The ₹49 company verification review (#292) is separate and unc
   GET  /me/badges                            my requests + awarded badges
   Admin (perm "users"): GET /admin/badges/types, PUT /admin/badges/types/{type}, GET /admin/badges/requests,
   POST /admin/badges/requests/{type}/{uid} {decision: approve|reject|unable, reason}
+  POST /admin/badges/{type}/{uid}/revoke {reason}   removes an awarded badge (audited, user notified, appealable via Speak Up)
 Rules: payment never buys approval (approve/reject are staff decisions; "unable" refunds); verified tick only from
 an approved request (users.badge stays the public 'verified' flag; the typed badge is in profile.badges)."""
 from fastapi import APIRouter, Depends, HTTPException
@@ -136,3 +137,21 @@ def decide(t: str, uid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Sessio
         db.add(M.Notice(user_id=u.id, kind="system", title=f"{types(db)[t]['label']} badge {'approved' if b.decision == 'approve' else 'not approved'}", body=b.reason[:200], route="Badges"))
     audit(db, a.handle, f"badge.{b.decision}", f"{k} {b.reason}"[:300]); db.commit()
     return {"type": t, "user": uid, "status": cur["status"]}
+
+
+class RevokeIn(BaseModel): reason: str = Field(min_length=5, max_length=300)
+
+@router.post("/admin/badges/{t}/{uid}/revoke")
+def revoke(t: str, uid: str, b: RevokeIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    _type(db, t, need_on=False); u = db.get(M.User, uid)
+    if not u: raise HTTPException(404, "User not found")
+    if u.id == a.id: raise HTTPException(409, "You can't revoke your own badge")
+    p = dict(u.profile or {}); have = list(p.get("badges") or [])
+    if t not in have: raise HTTPException(409, "This user doesn't have that badge")
+    p["badges"] = [x for x in have if x != t]; u.profile = p
+    if not p["badges"]: u.badge = False   # verified tick only while at least one approved badge remains
+    k = f"{uid}:{t}"; cur = _kv(db, "badgeReq", k, {})
+    cur.update(status="revoked", reason=b.reason, by=a.handle, decidedAt=M.now_ms()); db.merge(M.KV(ns="badgeReq", key=k, value=cur))
+    db.add(M.Notice(user_id=u.id, kind="system", title=f"{types(db)[t]['label']} badge removed", body=f"{b.reason[:160]} — you can appeal in Speak Up.", route="SpeakUp"))
+    audit(db, a.handle, "badge.revoke", f"{k} {b.reason}"[:300]); db.commit()
+    return {"type": t, "user": uid, "status": "revoked"}
