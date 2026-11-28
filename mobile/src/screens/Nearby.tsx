@@ -1,6 +1,7 @@
 // Nearby (Resonance Radius, v7 Google Maps): opt-in discovery of PUBLIC posts tagged near you.
 // Location is read only after the user taps "Show what's near me", rounded to ~1 km, and never stored; results show whole-km
 // distances only (the server strips coordinates). No people are listed — only public posts with a place.
+import { Drop } from '../lib/motionKit';
 import React, { useRef, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import * as Location from 'expo-location';
@@ -48,7 +49,7 @@ export function Nearby({ navigation }: any) {
         <Card>
           <Text style={T.h3}>See what’s happening around you</Text>
           <Text style={[T.small, { marginTop: S.xs }]}>We use your approximate area (about 1 km) only while this screen is open. Nothing is saved, and nobody can see where you are.</Text>
-          <Btn title={busy ? 'Locating…' : 'Show what’s near me'} icon="pin" onPress={start} disabled={busy} style={{ marginTop: S.md }} />
+          <Drop motionKey="glow.nearby" style={{ marginTop: S.md }}><Btn title={busy ? 'Locating…' : 'Show what’s near me'} icon="pin" onPress={start} disabled={busy} /></Drop>
         </Card>) : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>
           {RADII.map(r => <Chip key={r} label={`${r} km`} active={radius === r} onPress={() => pickRadius(r)} />)}

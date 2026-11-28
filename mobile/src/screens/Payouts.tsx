@@ -1,4 +1,5 @@
 // Creator-studio money screens (Go-Live Gate, Bag Check, Cashout) — restored; shown only when admin keeps their screens ON.
+import { FlipIn, Slide, Drop } from '../lib/motionKit';
 import React, { useEffect, useState } from 'react';
 import { KycStatusCard } from './PayoutDetails';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
@@ -97,7 +98,8 @@ export function Earnings({ navigation }: any) {
       <KycStatusCard navigation={navigation} />
       <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.bal}>
         <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '700' }}>Available balance</Text>
-        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 40, letterSpacing: -1.5 }}>{money(balanceOf(st))}</Text>
+        {st.txns[0]?.kind === 'tip' && Date.now() - st.txns[0].at < 120000 ? <Drop motionKey="glow.tip_received"><Text style={{ color: '#fff', fontWeight: '800' }}>🪙 Props just arrived</Text></Drop> : null}
+        <FlipIn motionKey="glow.earnings"><Text style={{ color: '#fff', fontWeight: '700', fontSize: 40, letterSpacing: -1.5 }}>{money(balanceOf(st))}</Text></FlipIn>
         <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '600', marginTop: 4 }}>Gross {money(gross)} · platform fee {money(fees)} ({Math.round(PLATFORM_FEE * 100)}%)</Text>
         <Svg width="100%" height={70} viewBox="0 0 280 70" style={{ marginTop: 12 }}>
           {days.map((d, i) => <Rect key={i} x={i * 40 + 6} y={66 - (d / mx) * 60} width={26} height={Math.max(4, (d / mx) * 60)} rx={8} fill={i === 6 ? '#2FB67C' : 'rgba(255,255,255,0.35)'} />)}
@@ -112,7 +114,7 @@ export function Earnings({ navigation }: any) {
         {st.txns.map(t => <Row key={t.id} icon="cash" tint="#12A27C" title={`${t.from} · ${t.kind.replace('_', ' ')}`} sub={`${ago(t.at)} · fee ${money(t.fee)}`} right={<Text style={{ fontWeight: '700', color: '#12A27C' }}>+{money(t.gross - t.fee)}</Text>} />)}
       </Section>
       <Section title="Payout requests">
-        {st.payouts.length ? st.payouts.map(p => <Row key={p.id} icon="send" title={money(p.amount)} sub={`${p.status.replace('_', ' ')} · ${ago(p.at)}`} />) : <Text style={T.small}>No payouts yet.</Text>}
+        {st.payouts.length ? st.payouts.map(p => p.status === 'paid' ? <Slide key={p.id} motionKey="both.payout_sent"><Row icon="send" title={`${money(p.amount)} → bank`} sub={`paid · ${ago(p.at)}`} /></Slide> : <Row key={p.id} icon="send" title={money(p.amount)} sub={`${p.status.replace('_', ' ')} · ${ago(p.at)}`} />) : <Text style={T.small}>No payouts yet.</Text>}
       </Section>
     </Screen>
   );
