@@ -29,7 +29,21 @@ AREAS = {
 }
 READ_ONLY = {"audit", "analytics", "roles"}
 PERMISSIONS = [f"{a}.{x}" for a in AREAS for x in (("read",) if a in READ_ONLY else ("read", "write"))]
-ALL = set(PERMISSIONS)
+# EM-19-024 action-level permissions: delete / approve / export can be granted or withheld separately from area write.
+# Backward compatible: a role that holds <area>.write and lists no action for that area (and no "<area>.limited" marker)
+# keeps every action, exactly as before. Listing any action — or the marker — makes that area's actions explicit.
+ACTIONS = ("delete", "approve", "export")
+ACTION_PERMS = [f"{a}.{x}" for a in AREAS if a not in READ_ONLY for x in ACTIONS]
+LIMITED = [f"{a}.limited" for a in AREAS if a not in READ_ONLY]
+ALL = set(PERMISSIONS) | set(ACTION_PERMS) | set(LIMITED)
+
+def expand_actions(grants: set[str]) -> set[str]:
+    out = set(grants)
+    for a in AREAS:
+        if a in READ_ONLY or f"{a}.write" not in grants: continue
+        explicit = f"{a}.limited" in grants or any(f"{a}.{x}" in grants for x in ACTIONS)
+        if not explicit: out |= {f"{a}.{x}" for x in ACTIONS}
+    return {g for g in out if not g.endswith(".limited")}
 OWNER_ONLY = "roles.manage"
 
 def _rw(*areas): return [f"{a}.{x}" for a in areas for x in (("read",) if a in READ_ONLY else ("read", "write"))]
@@ -65,16 +79,16 @@ def granular_on(db: Session, u) -> bool:
 
 def role_perms(db: Session, role: str) -> set[str]:
     role = LEGACY.get(role, role)
-    if role == "owner": return ALL | {OWNER_ONLY}
+    if role == "owner": return (ALL - set(LIMITED)) | {OWNER_ONLY}
     if role not in EDITABLE_ROLES: return set()
     row = db.get(M.StaffRole, role)
-    return set(row.perms if row else DEFAULT_MATRIX[role]) & ALL
+    return expand_actions(set(row.perms if row else DEFAULT_MATRIX[role]) & ALL)
 
 def user_perms(db: Session, u) -> set[str]:
-    if u.role == "owner": return ALL | {OWNER_ONLY}
+    if u.role == "owner": return (ALL - set(LIMITED)) | {OWNER_ONLY}
     if u.role not in STAFF_ROLES or not granular_on(db, u): return set()
     from .staff_security import break_glass_active
-    if break_glass_active(db, u): return set(PERMISSIONS)   # time-boxed emergency access (audited, owner notified)
+    if break_glass_active(db, u): return set(PERMISSIONS) | set(ACTION_PERMS)   # time-boxed emergency access (audited, owner notified)
     if u.role == "custom": return custom_perms(db, u.id)
     return role_perms(db, u.role)
 
@@ -90,12 +104,23 @@ PERMISSION_GROUPS = {              # named bundles the owner composes custom rol
 def custom_perms(db: Session, uid: str) -> set[str]:
     a = db.get(M.KV, (CUSTOM_NS, f"user:{uid}"))
     d = db.get(M.KV, (CUSTOM_NS, f"def:{(a.value or {}).get('name')}")) if a else None
-    return set((d.value or {}).get("perms", [])) & ALL if d else set()
+    return expand_actions(set((d.value or {}).get("perms", [])) & ALL) if d else set()
+
+def action_of(request: Request) -> str | None:
+    """EM-19-024: which action an admin request is, applied centrally so every route gets it without per-route edits:
+    DELETE → delete; …/approve, …/decide, …/review → approve; any path segment containing "export" → export."""
+    path = request.url.path.rstrip("/")
+    if request.method == "DELETE": return "delete"
+    last = path.rsplit("/", 1)[-1]
+    if request.method in ("POST", "PUT") and last in ("approve", "decide", "review", "verify"): return "approve"
+    if "export" in path: return "export"
+    return None
 
 def is_staff(u) -> bool: return bool(u) and u.role in STAFF_ROLES
 
 def perm(key: str | None = None):
-    """Dependency. key=None: any staff role. 'area': read on GET/HEAD else write. 'area.read'/'area.write': exact."""
+    """Dependency. key=None: any staff role. 'area': read on GET/HEAD else write. 'area.read'/'area.write': exact.
+    'area.delete' / 'area.approve' / 'area.export': action-level (EM-19-024; implied by area.write unless the role limits it)."""
     def dep(request: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)) -> M.User:
         if u.role not in STAFF_ROLES and u.role != "owner": raise HTTPException(403, "Staff only")
         from .user_app import setting
@@ -107,6 +132,10 @@ def perm(key: str | None = None):
         if not granular_on(db, u): raise HTTPException(403, "Staff roles are switched off — owner only")
         if key is None: return u
         need = key if "." in key else f"{key}.{'read' if request.method in ('GET', 'HEAD') else 'write'}"
-        if need not in user_perms(db, u): raise HTTPException(403, f"Requires permission: {need}")
+        mine = user_perms(db, u)
+        if need not in mine: raise HTTPException(403, f"Requires permission: {need}")
+        act = action_of(request) if need.endswith((".write", ".read")) else None
+        if act and f"{need.split('.')[0]}.{act}" in ALL and f"{need.split('.')[0]}.{act}" not in mine:
+            raise HTTPException(403, f"Requires permission: {need.split('.')[0]}.{act}")
         return u
     return dep

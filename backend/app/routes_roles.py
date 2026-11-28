@@ -5,7 +5,8 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
 from .security import audit
-from .perms import perm, user_perms, role_perms, granular_on, AREAS, PERMISSIONS, EDITABLE_ROLES, DEFAULT_MATRIX, OWNER_ONLY
+from .perms import perm, user_perms, role_perms, granular_on, AREAS, PERMISSIONS, EDITABLE_ROLES, DEFAULT_MATRIX, OWNER_ONLY, ACTION_PERMS, LIMITED, ACTIONS
+GRANTABLE = set(PERMISSIONS) | set(ACTION_PERMS) | set(LIMITED)
 
 router = APIRouter()
 
@@ -21,16 +22,17 @@ def my_perms(u: M.User = Depends(perm()), db: Session = Depends(get_db)):
 def matrix(u: M.User = Depends(perm("roles.read")), db: Session = Depends(get_db)):
     rows = {r.role: r for r in db.query(M.StaffRole).all()}
     return {"areas": [{"key": k, "label": v} for k, v in AREAS.items()], "permissions": PERMISSIONS, "roles": list(EDITABLE_ROLES),
+            "actions": {"list": list(ACTIONS), "permissions": ACTION_PERMS, "note": "Implied by <area>.write unless the role lists an action for that area or <area>.limited"},
             "matrix": {r: sorted(role_perms(db, r)) for r in EDITABLE_ROLES},
             "custom": {r: {"by": x.updated_by, "at": x.updated_at} for r, x in rows.items()},
             "editable": u.role == "owner", "granular": granular_on(db, u)}
 
-class RolePerms(BaseModel): perms: list[str] = Field(max_length=len(PERMISSIONS))
+class RolePerms(BaseModel): perms: list[str] = Field(max_length=len(GRANTABLE))
 
 @router.put("/admin/roles/{role}")
 def set_role(role: str, b: RolePerms, u: M.User = Depends(owner_only), db: Session = Depends(get_db)):
     if role not in EDITABLE_ROLES: raise HTTPException(400, "Unknown or locked role")
-    bad = [p for p in b.perms if p not in PERMISSIONS]
+    bad = [p for p in b.perms if p not in GRANTABLE]
     if bad: raise HTTPException(400, f"Unknown permission: {bad[0]}")
     perms = sorted(set(b.perms))
     row = db.get(M.StaffRole, role)
@@ -65,12 +67,12 @@ def custom_roles(u: M.User = Depends(perm("roles.read")), db: Session = Depends(
 
 class CustomRoleIn(BaseModel):
     label: str = Field(min_length=2, max_length=60); groups: list[str] = Field(default_factory=list, max_length=20)
-    perms: list[str] = Field(default_factory=list, max_length=len(PERMISSIONS))
+    perms: list[str] = Field(default_factory=list, max_length=len(GRANTABLE))
 
 @router.put("/admin/custom-roles/{name}")
 def put_custom_role(name: str, b: CustomRoleIn, u: M.User = Depends(owner_only), db: Session = Depends(get_db)):
     if not _re.fullmatch(r"[a-z][a-z0-9_]{2,30}", name): raise HTTPException(400, "Role name: lowercase letters, digits and _ (3–31)")
-    bad = [g for g in b.groups if g not in PERMISSION_GROUPS] + [p for p in b.perms if p not in PERMISSIONS]
+    bad = [g for g in b.groups if g not in PERMISSION_GROUPS] + [p for p in b.perms if p not in GRANTABLE]
     if bad: raise HTTPException(400, f"Unknown group or permission: {bad[0]}")
     perms = sorted({p for g in b.groups for p in PERMISSION_GROUPS[g]} | set(b.perms))
     if not perms: raise HTTPException(400, "A role needs at least one permission")
