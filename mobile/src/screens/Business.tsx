@@ -100,10 +100,13 @@ export function BusinessCampaignNew({ navigation }: any) {
   const [name, setName] = useState(''); const [objective, setObjective] = useState('reach');
   const [kind, setKind] = useState<'sponsored_post' | 'profile_promotion'>('sponsored_post'); const [postId, setPostId] = useState<string | null>(null);
   const acct = useLoad<any>('/business/account'); const mine = useLoad<any>('/users/me/posts');
-  const allowed: string[] = acct.d?.policy?.placements ?? ['feed', 'explore']; const minBudget = (acct.d?.policy?.minBudget ?? 50000) / 100;
+  const book = useLoad<any>('/pricing');
+  // Hush placements: open only when the admin switch is on AND its price SKU is live in /pricing (ads.hush_<n>_placement_rate)
+  const hushSku = (k: string) => (book.d?.items ?? []).find((i: any) => i.code === `ads.${k}_placement_rate` && i.price > 0);
+  const allowed: string[] = (acct.d?.policy?.placements ?? ['feed', 'explore']).filter((k: string) => !k.startsWith('hush_') || !!hushSku(k)); const minBudget = (acct.d?.policy?.minBudget ?? 50000) / 100;
   const [interests, setInterests] = useState<string[]>([]); const [adultsOnly, setAdultsOnly] = useState(false);
   // admin price per placement when the server sends one (policy.placementPrices: { place: { cpm|perDay paise } })
-  const priceOf = (k: string): string | undefined => { const p = acct.d?.policy?.placementPrices?.[k]; if (!p) return undefined; const v = p.cpm ?? p.perDay; return v ? `₹${(v / 100).toLocaleString('en-IN')} ${p.cpm ? 'per 1,000 views' : 'per day'}` : undefined; };
+  const priceOf = (k: string): string | undefined => { const h = k.startsWith('hush_') ? hushSku(k) : null; if (h) return `₹${(h.price / 100).toLocaleString('en-IN')} placement rate`; const p = acct.d?.policy?.placementPrices?.[k]; if (!p) return undefined; const v = p.cpm ?? p.perDay; return v ? `₹${(v / 100).toLocaleString('en-IN')} ${p.cpm ? 'per 1,000 views' : 'per day'}` : undefined; };
   const [places, setPlaces] = useState<string[]>(['feed']); const [budget, setBudget] = useState('500'); const [daily, setDaily] = useState(''); const [days, setDays] = useState(7);
   const [title, setTitle] = useState(''); const [body, setBody] = useState(''); const [cta, setCta] = useState('Learn more'); const [url, setUrl] = useState(''); const tray = useMediaTray(1);
   const STEPS = ['Objective', 'Audience', 'Placements', 'Budget', 'Creative', 'Review'];
