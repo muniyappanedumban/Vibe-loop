@@ -61,3 +61,43 @@ def transcribe(b: SpeechIn, u: M.User = Depends(current_user), db: Session = Dep
         _drop(db, m, src)
     text = " ".join(s["text"] for s in segs).strip()
     return {"text": text[:500]}
+
+
+# ---------- voice-message transcripts (curated 046/074) ----------
+BASE["features"]["voiceTranscripts"] = False
+
+def confidence(data: dict) -> float | None:
+    """Mean token probability from whisper.cpp full JSON (-ojf); None when the build doesn't report it."""
+    ps = [t.get("p") for seg in data.get("transcription") or [] for t in seg.get("tokens") or [] if isinstance(t.get("p"), (int, float)) and not str(t.get("text", "")).startswith("[_")]
+    return round(sum(ps) / len(ps), 2) if ps else None
+
+@router.post("/messages/{mid}/transcript")
+def transcript(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Someone in the chat asks for the text of a voice note. Opt-in per tap; the result is kept for the chat (same text
+    for everyone in it) and never shown once the message is deleted. Confidence is shown so nobody mistakes a guess for a quote."""
+    from .realtime import feature
+    from .render import FFMPEG, path_of, release, media_dir
+    from .routes_chat import get_conv
+    if not feature(db, u, "voiceTranscripts"): raise HTTPException(404, "Not available")
+    m = db.get(M.ChatMsg, mid)
+    if not m or m.deleted or m.kind != "voice" or not m.attachment: raise HTTPException(404, "Voice message not found")
+    get_conv(db, m.conv_id, u)   # 404 unless you're in this chat
+    row = db.get(M.KV, ("transcript", mid))
+    if row: return row.value
+    if not (FFMPEG and captions.capable()): raise HTTPException(503, "Transcripts aren't available on this server yet.")
+    src = path_of(m.attachment.get("url", "")); base = os.path.join(media_dir(), f"vt-{secrets.token_hex(6)}"); wav = base + ".wav"
+    try:
+        if not src: raise HTTPException(404, "Voice file is missing")
+        subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", src, "-t", "300", "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", wav], check=True, timeout=60, capture_output=True)
+        subprocess.run([captions.whisper_bin(), "-m", captions.whisper_model(), "-f", wav, "-ojf", "-of", base, "-l", "auto", "-t", str(captions.THREADS), "-np"], check=True, timeout=300, capture_output=True)
+        with open(base + ".json", encoding="utf-8") as fh: data = json.load(fh)
+    except subprocess.TimeoutExpired: raise HTTPException(503, "That voice note is too long to transcribe right now.")
+    except subprocess.CalledProcessError: raise HTTPException(422, "Couldn't make a transcript of this voice note.")
+    finally:
+        for f in (wav, base + ".json"):
+            try: os.remove(f)
+            except FileNotFoundError: pass
+        release(src)
+    text = " ".join(s["text"] for s in captions.parse_whisper_json(data)).strip()
+    out = {"text": text or "", "confidence": confidence(data), "lang": (data.get("result") or {}).get("language"), "machine": True}
+    db.merge(M.KV(ns="transcript", key=mid, value=out)); db.commit(); return out

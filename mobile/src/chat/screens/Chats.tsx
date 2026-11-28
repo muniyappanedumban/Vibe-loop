@@ -34,6 +34,7 @@ import { online, call } from '../../lib/api';
 import { useRealtime, typingIn } from '../../lib/realtime';
 import { watchConv } from '../useChat';
 import { useVoiceRecorder, VoicePlayer } from '../VoiceNote';
+import { VoiceTranscript, MsgTranslate, openChatFile } from '../MsgExtras';
 import { useVault, useVaultIds } from '../vault';
 import { pickMany } from '../../lib/media';
 import { ChatMediaBubble, isMediaAtt, mediaKind, useMediaViewer } from '../media';
@@ -336,20 +337,20 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
       </Pressable>)
     : msg.kind === 'file' && msg.attachment && isMediaAtt(msg.attachment) ? <ChatMediaBubble att={msg.attachment} caption={msg.text && msg.text !== msg.attachment.name ? msg.text : undefined} me={me} pending={msg.pending} progress={msg.progress} failed={msg.failed} onOpen={onMedia} hold={hold} onLoad={onLoadMedia} />
     : msg.kind === 'file' ? (
-      <Pressable onPress={() => msg.attachment?.url && !msg.pending && Linking.openURL(msg.attachment.url.startsWith('/') ? useSession.getState().apiUrl + msg.attachment.url : msg.attachment.url)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 200 }} accessibilityRole="button">
+      <Pressable onPress={() => msg.attachment?.url && !msg.pending && openChatFile(msg.attachment as any, me)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 200 }} accessibilityRole="button">
         <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="clip" size={20} color={me ? '#fff' : CC.teal} /></View>
         <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }} numberOfLines={1}>{msg.attachment?.name ?? msg.text}</Text><Text style={{ fontSize: 11, color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft }}>{msg.attachment ? `${((msg.attachment.size ?? 0) / 1048576).toFixed(1)} MB` : ''}{msg.pending ? ' · uploading' : ' · tap to open'}</Text></View>
       </Pressable>)
-    : msg.kind === 'voice' && msg.attachment?.url && !msg.pending ? <VoicePlayer uri={msg.attachment.url.startsWith('/') ? useSession.getState().apiUrl + msg.attachment.url : msg.attachment.url} me={me} durationSec={msg.durationSec ?? undefined} />
+    : msg.kind === 'voice' && msg.attachment?.url && !msg.pending ? <View><VoicePlayer uri={msg.attachment.url.startsWith('/') ? useSession.getState().apiUrl + msg.attachment.url : msg.attachment.url} me={me} durationSec={msg.durationSec ?? undefined} /><VoiceTranscript msgId={msg.id} me={me} /></View>
     : msg.kind === 'voice' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>🎙 Voice note{msg.pending ? ' · sending when online' : ''}</Text>
     : msg.kind === 'snap' ? (
       <Pressable onPress={me ? undefined : onSnap} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityLabel="Open Zap"><View style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: msg.opened ? 'transparent' : (me ? '#fff' : '#E5484D'), borderWidth: 2, borderColor: me ? '#fff' : '#E5484D' }} /><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.pending ? 'Snap · sending' : msg.opened ? 'Snap opened' : me ? 'Snap delivered' : 'Tap to view Snap'}</Text></Pressable>)
     : msg.kind === 'call' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>📞 {msg.text}</Text>
-    : msg.enc ? <View><Text style={{ fontSize: 10, fontWeight: '700', color: me ? 'rgba(255,255,255,.8)' : CC.teal }}>🔒 END-TO-END</Text><RichText text={msg.plain ?? 'Decrypting…'} me={me} onMention={onId} scale={fs} /></View>
+    : msg.enc ? <View><Text style={{ fontSize: 10, fontWeight: '700', color: me ? 'rgba(255,255,255,.8)' : CC.teal }}>🔒 END-TO-END</Text><RichText text={msg.plain ?? 'Decrypting…'} me={me} onMention={onId} scale={fs} />{!me && msg.plain ? <MsgTranslate text={msg.plain} e2ee /> : null}</View>
     : msg.kind === 'ping' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.text}</Text>
     : parseSticker(msg.text) ? <BubbleMoji id={parseSticker(msg.text)!.id} size={84} />
     : parseToken(msg.text) ? <TokenCard tk={parseToken(msg.text)!} me={me} onOpenId={onId} />
-    : <RichText text={msg.text} me={me} onMention={onId} scale={fs} />;
+    : <View><RichText text={msg.text} me={me} onMention={onId} scale={fs} />{!me && msg.kind === 'text' ? <MsgTranslate text={msg.text} /> : null}</View>;
   const reacts = msg.reactions.reduce<Record<number, number>>((a, r) => ((a[r.moji] = (a[r.moji] || 0) + 1), a), {});
   return (
     <View style={{ alignItems: me ? 'flex-end' : 'flex-start', marginBottom: Object.keys(reacts).length ? 18 : 8 }}>
