@@ -11,7 +11,7 @@ def _file(owner="usr_riya"):
 
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 def money_on(c, admin, **flags):
-    body = {"money": True, "subscriptions": True, "store": True, "tips": True, "ads": True, "platformFees": True, **flags}
+    body = {"money": True, "subscriptions": True, "store": True, "tips": True, "ads": True, "platformFees": True, "reason": "test setup", **flags}
     r = c.put("/admin/money/settings", json=body, headers=admin); assert r.status_code == 200, r.text; return r.json()
 
 def test_gating_403_when_off(client, riya):

@@ -53,7 +53,7 @@ def seed(a: M.User = Depends(OWNER), db: Session = Depends(get_db)):
     made = {}
     # switches
     from .routes_money import put_settings  # same path as Admin → Money (also mirrors the feature switches into app config)
-    put_settings({**{k: True for k in ("money", "subscriptions", "store", "tips", "ads", "platformFees")}, "holdDays": 0}, a, db)
+    put_settings({**{k: True for k in ("money", "subscriptions", "store", "tips", "ads", "platformFees")}, "holdDays": 0, "reason": "demo sandbox seed (owner)"}, a, db)
     # commission defaults
     for product, bps in L.BRIEF_DEFAULTS.items():
         if not db.scalar(L.active_rules(db).where(L.CommissionRule.scope == "product", L.CommissionRule.product == product)):

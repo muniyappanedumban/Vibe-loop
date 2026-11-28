@@ -139,7 +139,7 @@ def test_a13_money_ads_switch_blocks_advertiser_writes(client, admin, riya):
     from tests.test_adworks import campaign, post
     c = live(client, admin, riya)
     client.post(f"/business/campaigns/{c['id']}/pause", headers=riya)
-    client.put("/admin/money/settings", json={"ads": False}, headers=admin)
+    client.put("/admin/money/settings", json={"ads": False, "reason": "test setup"}, headers=admin)
     now = M.now_ms()
     body = {"name": "Off", "postId": post(client, riya), "budget": 100000, "startAt": now, "endAt": now + 86_400_000}
     assert client.post("/business/campaigns", json=body, headers=riya).status_code == 403
@@ -154,3 +154,12 @@ def test_hush_switch_changes_need_a_reason_and_are_audited(client, admin):
     with SessionLocal() as db:
         a = db.query(M.Audit).filter_by(action="ads.policy").order_by(M.Audit.id.desc()).first()
         assert "pilot week" in a.detail and "hushAds: False → True" in a.detail
+
+
+def test_ads_master_switch_needs_reason_and_audits_old_new(client, admin):
+    assert client.put("/admin/money/settings", json={"ads": True}, headers=admin).status_code == 400
+    assert client.put("/admin/money/settings", json={"ads": True, "reason": "launch pilot"}, headers=admin).status_code == 200
+    assert client.put("/admin/money/settings", json={"ads": True}, headers=admin).status_code == 200      # no change → no reason needed
+    with SessionLocal() as db:
+        a = db.query(M.Audit).filter_by(action="money.settings").order_by(M.Audit.id.desc()).offset(1).first()
+        assert "launch pilot" in a.detail and "ads: False → True" in a.detail

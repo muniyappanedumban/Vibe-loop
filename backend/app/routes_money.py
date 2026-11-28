@@ -215,7 +215,9 @@ def get_settings(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): ret
 
 @router.put("/admin/money/settings")
 def put_settings(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    s = settings(db)
+    s = settings(db); b = dict(b); reason = str(b.pop("reason", "") or "").strip()[:300]
+    changes = {k: (s.get(k), v) for k, v in b.items() if s.get(k) != v}
+    if "ads" in changes and len(reason) < 5: raise HTTPException(400, "Turning ads on or off needs a reason (≥ 5 characters)")  # A13 master kill switch
     for k, v in b.items():
         if k in FLAGS:
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
@@ -237,7 +239,7 @@ def put_settings(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = 
     if err := R.validate_layer("base", base, layers): raise HTTPException(400, err)
     db.merge(M.KV(ns="config", key="base", value=base))
     from .routes_config import bump
-    v = bump(db); audit(db, a.handle, "money.settings", f"{json.dumps({k: s[k] for k in FLAGS})} fee {s['feePercent']}% v{v}"); db.commit()
+    v = bump(db); audit(db, a.handle, "money.settings", (f"{reason} · " if reason else "") + "; ".join(f"{k}: {o} → {n}" for k, (o, n) in changes.items()) + f" · v{v}"); db.commit()
     return {**s, "configVersion": v}
 
 class PlanIn(BaseModel):
