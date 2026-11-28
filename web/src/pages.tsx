@@ -411,13 +411,27 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
 /** Shown after returning from the provider. It never trusts the redirect: it re-reads the wallet from the server. */
 export function PaymentResult({ refresh, adv }: { refresh: () => void; adv: Advertiser }) {
   const order = new URLSearchParams(location.hash.split('?')[1] ?? '').get('order') ?? (() => { try { return sessionStorage.getItem('vibeloop.adworks.pendingOrder'); } catch { return null; } })();
+  // Server-side order status (GET /me/orders/{id}, PR for vlq #249). Older servers answer 404 → fall back to the wallet entry.
+  const q = useLoad(() => order ? api<{ status: string; amount: number; canRetry: boolean }>(`/me/orders/${encodeURIComponent(order)}`).catch(() => null) : Promise.resolve(null), [order]);
+  const retry = useAction();
   const credited = adv.walletHistory?.some(e => e.orderId === order && e.kind === 'topup');
+  const status = credited ? 'paid' : q.data?.status ?? 'pending';
+  const again = () => { refresh(); q.reload(); };
+  const reopen = () => retry.run(async () => {
+    const r = await api<{ payUrl: string }>(`/me/orders/${encodeURIComponent(order ?? '')}/retry`, { method: 'POST' });
+    const w = window.open(r.payUrl, '_blank'); if (w) w.opener = null; else window.location.assign(r.payUrl);
+  });
   return (
     <section className="page narrow">
       <div className="card" role="status" aria-live="polite">
-        {credited ? <><h1>Payment confirmed</h1><p>{rupees(adv.walletHistory?.find(e => e.orderId === order)?.amount)} was added to your ad wallet.</p></>
-          : <><h1>Waiting for confirmation</h1><p>We add funds only after the payment provider confirms it to our server. This usually takes a few seconds. If you cancelled or the payment failed, nothing was charged — you can try again.</p>
-            <div className="row"><button className="btn btn--primary" onClick={refresh}>Check again</button><button className="btn" onClick={() => go('/billing')}>Back to billing</button></div></>}
+        {status === 'paid' ? <><h1>Payment confirmed</h1><p>{rupees(adv.walletHistory?.find(e => e.orderId === order)?.amount ?? q.data?.amount)} {credited ? 'was added to your ad wallet.' : 'is confirmed; your wallet updates in a moment.'}</p>
+            {!credited && <button className="btn" onClick={again}>Refresh wallet</button>}</>
+          : status === 'failed' || status === 'expired' || status === 'cancelled' ? <><h1>Payment {status === 'failed' ? 'failed' : status}</h1><p>Nothing was charged for this attempt. If money left your account, your bank returns it automatically — or contact support with the reference below.</p>
+            <div className="row"><button className="btn btn--primary" onClick={() => go('/billing')}>Try again</button></div></>
+          : <><h1>Waiting for confirmation</h1><p>We add funds only after the payment provider confirms it to our server. This usually takes a few seconds. If you closed the payment page you can reopen it — you won’t be charged twice.</p>
+            <div className="row"><button className="btn btn--primary" onClick={again}>Check again</button>
+              {q.data?.canRetry && <button className="btn" disabled={retry.busy} onClick={reopen}>Open payment again</button>}
+              <button className="btn" onClick={() => go('/billing')}>Back to billing</button></div><FormError err={retry.err} /></>}
         {order && <p className="muted small">Order reference: <code>{order}</code>. Questions? <a href={`mailto:${SUPPORT}?subject=${encodeURIComponent(`Ad wallet payment ${order}`)}`}>{SUPPORT}</a></p>}
       </div>
     </section>
