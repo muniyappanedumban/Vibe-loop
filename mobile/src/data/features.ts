@@ -8,12 +8,12 @@ export type FeatureSection = { key: string; title: string; sub: string; icon: Ic
 const RAW: [string, string, IconName, string, string[]][] = [
   ['home', 'Loop Home', 'home', '#6C3BFF', [
     'Loop Flow|Main personalized social feed|home|Explore', 'For You Vibes|Discover recommended content|spark|Explore', 'My Circle|Posts from accounts you follow|users|Explore',
-    'Near Me Buzz|Public posts from nearby areas|pin|', 'Loop Trending|Popular public content|flame|Explore', 'Fresh Drops|Recently published posts|clock|Explore',
+    'Near Me Buzz|Public posts from nearby areas|pin|Nearby', 'Loop Trending|Popular public content|flame|Explore', 'Fresh Drops|Recently published posts|clock|Explore',
     'Interest Zone|Content grouped by interests|hash|Explore', 'World Window|Explore content from other regions|globe|', 'Mood Feed|Funny, inspiring, relaxing or emotional picks|smile|Explore', 'My Vault|Saved posts and collections|bookmark|Vault']],
   ['moments', 'Vibe Moments', 'image', '#FF3D9A', [
     'Moment Drop|Upload single or multiple photos|image|NewPost', 'Swipe Story|Photo carousel posts|layers|NewPost', 'Thought Drop|Text-only social posts|text|NewPost',
     'Vibe Canvas|Backgrounds, fonts and stickers for text posts|palette|NewPost', 'Frame Magic|Photo frames and layouts|library|StudioFx', 'Mood Tags|Add emotional or activity tags|smile|NewPost',
-    'Place Pin|Tag a location|pin|NewPost', 'Together Post|Collaborative posts|users|', 'Sound Moments|Add licensed music where available|music|', 'Memory Return|Reshare past moments|undo|']],
+    'Place Pin|Tag a location|pin|NewPost', 'Together Post|Collaborative posts|users|', 'Sound Moments|Add licensed music where available|music|', 'Memory Return|Reshare past moments|undo|ThrowbackThursday']],
   ['motion', 'Vibe Motion', 'film', '#FF8A3D', [
     'Motion Drops|Vertical short videos|film|Motion', 'Quick Cut|Fast video trimming and editing|scissors|Editor', 'Cinema Vibe|Cinematic editing presets|spark|Create',
     'Loop Magic|Seamless looping videos|loops|StudioFx', 'Duo Motion|Side-by-side reaction videos|layers|', 'Voice Drop|Voiceover-based videos|mic|Audio',
@@ -31,7 +31,7 @@ const RAW: [string, string, IconName, string, string[]][] = [
     'Link Shelf|Multiple profile links|link|EditProfile', 'Profile Mood|Temporary status or mood|smile|Profile', 'Cover Space|Profile banner|image|Profile',
     'Creator Pulse|Creator profile insights|chart|Growth', 'Creator Badge|Verified or earned creator labels|star|', 'Content Shelf|Organize posts and videos|library|Library', 'Private Space|Private profile controls|lock|Trust']],
   ['creator', 'Creator Studio', 'wand', '#6C3BFF', [
-    'Creator Lab|Unified creator dashboard|home|Home', 'Hook Forge|Engaging hooks from your own winners|bolt|Copilot', 'Poster Craft|Create social graphics|palette|',
+    'Creator Lab|Unified creator dashboard|home|Home', 'Hook Forge|Engaging hooks from your own winners|bolt|Copilot', 'Poster Craft|Create social graphics|palette|PosterMaker',
     'Image Motion|Turn still images into motion|film|StudioFx', 'Voice Craft|Multilingual voiceovers|mic|Audio', 'Language Flip|Translate into Indian languages|globe|Audio',
     'Reel Factory|Produce short-form videos|film|Editor', 'Creator Calendar|Schedule content|calendar|', 'Growth Pulse|Reach and engagement analytics|chart|Growth', 'Content Battle|Compare creative variations (A/B Loops)|layers|Loops']],
   ['local', 'Loop Local', 'pin', '#FF3D9A', [
@@ -57,7 +57,7 @@ const RAW: [string, string, IconName, string, string[]][] = [
   ['business', 'Loop Business', 'shop', '#FF8A3D', [
     'Brand Space|Business profile pages|shop|', 'Brand Drops|Product and service announcements|send|', 'Showcase Motion|Short product videos|film|',
     'Shop Shelf|Product catalogs with supported links|shop|Stash', 'Local Business Buzz|Discover nearby businesses|pin|', 'Business Talk|Customer enquiries|chat|',
-    'Loop Boost|Sponsored post campaigns (labelled)|bolt|', 'Business Pulse|Business performance insights|chart|', 'Creator Connect|Brand × creator collaborations|users|', 'Campaign Planner|Marketing campaign scheduling|calendar|']],
+    'Loop Boost|Sponsored post campaigns (labelled)|bolt|Boosts', 'Business Pulse|Business performance insights|chart|', 'Creator Connect|Brand × creator collaborations|users|', 'Campaign Planner|Marketing campaign scheduling|calendar|']],
   ['trust', 'Loop Trust', 'shield', '#0E1838', [
     'Privacy Lock|Account visibility settings|lock|Trust', 'Block Shield|Block unwanted accounts|close|Trust', 'Quiet Restrict|Restrict unwanted interactions|eye|Trust',
     'Report Hub|Report harmful content|flag|Trust', 'Comment Guard|Comment filtering and moderation|shield|Trust', 'Teen Space|Age-appropriate protections|user|Trust',

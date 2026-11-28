@@ -815,6 +815,7 @@ from . import routes_pro_profile; app.include_router(routes_pro_profile.router) 
 from . import routes_org; app.include_router(routes_org.router)  # HGV2-04 organisation workspace on the business account
 from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped QR invite tokens (features.qrTokens)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
+from . import routes_admin_extras; app.include_router(routes_admin_extras.router)  # CAT10K admin: audit/roles CSV, warn user, cache stats
 from . import routes_transfers; app.include_router(routes_transfers.router)  # HGV2-16 folder transfers + per-account caps/quota
 from . import staff_security; app.include_router(staff_security.router)  # EM-19 staff scope, session lifetime, IP allow-list, break-glass
 from . import refresh_tokens; app.include_router(refresh_tokens.router)  # EM-20-006 refresh-token rotation + reuse detection
