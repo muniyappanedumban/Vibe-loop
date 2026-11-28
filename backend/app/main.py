@@ -819,3 +819,4 @@ from . import routes_loop_extras; app.include_router(routes_loop_extras.router) 
 from . import routes_my_orders; app.include_router(routes_my_orders.router)  # EM-17-110/111/113 my payments: history, status, receipt, safe retry
 from . import routes_reach_overview; app.include_router(routes_reach_overview.router)  # EM-16-001 Vibe Reach overview (read-only over Adworks + promotions + notify)
 from . import safe_search; app.include_router(safe_search.router)  # EM-13-098 safe search (features.safeSearch, off by default)
+from . import glow_library; app.include_router(glow_library.router)  # V2 F021 Library: history, saved (features.library, vlq #371)

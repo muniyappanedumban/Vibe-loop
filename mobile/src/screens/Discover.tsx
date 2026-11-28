@@ -11,6 +11,7 @@ import { Screen, Chip } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { Media } from '../components/Lens';
 import { mediaUri } from './Studio';
+import { useLibraryOn } from './GlowLibrary';
 import { useSocial } from '../store/useSocial';
 import { useT } from '../lib/config';
 import { PromoSlot } from '../components/PromoSlot';
@@ -26,9 +27,11 @@ export function Explore({ navigation }: any) {
   const hot = (reg?.tags ?? []).map(t => (t.key.startsWith('#') ? t.key : '#' + t.key).toLowerCase());
   const chips = hot.length ? [...hot, ...tags.filter(t => !hot.includes(t))].slice(0, 12) : tags;
   const grid = so.posts.filter(p => !so.blocked.includes(p.by) && p.kind !== 'thought' && (!tag || (p.tags ?? []).includes(tag) || '#' + p.interest.toLowerCase() === tag));
+  const libOn = useLibraryOn();
   return (
     <Screen>
       <Text style={[T.h1, { marginBottom: S.md }]}>{tr('nav.Explore', 'Drift')}</Text>
+      {libOn ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}><Chip label="📚 Library" onPress={() => navigation.navigate('MyLibrary')} /></View> : null}
       <Pressable onPress={() => navigation.navigate('Search')} style={s.search} accessibilityRole="search"><Icon name="search" size={18} color={C.inkSoft} /><Text style={{ color: C.inkSoft, fontWeight: '600' }}>Seek people, Drops, #tags, Hoods…</Text></Pressable>
       {hot.length ? <Text style={[T.tiny, { marginBottom: 6 }]}>{reg?.state ? `TRENDING IN ${(stateName(reg.state) ?? reg.state).toUpperCase()}` : 'TRENDING NEAR YOU'}</Text> : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: S.md }}>
