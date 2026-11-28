@@ -811,6 +811,7 @@ from . import studio_fx; app.include_router(studio_fx.router)  # Studio FFmpeg e
 from . import routes_em12; app.include_router(routes_em12.router)  # EM-12 Hush gaps: live @ID check, Vibe reactions
 from . import routes_creator_tools; app.include_router(routes_creator_tools.router)  # Creator PRD tools without AI (features.creatorTools)
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
+from . import sound_clip; app.include_router(sound_clip.router)  # vlq #367 Soundlab: crop songs, video to audio (features.soundClips)
 from . import routes_brand_enquiry; app.include_router(routes_brand_enquiry.router)  # EM-13-112 brand enquiry forms ("Work with me")
 from . import routes_post_kinds; app.include_router(routes_post_kinds.router)  # EM-13-008/009 question + link posts (features.questionPosts / linkPosts, off by default)
 from . import onboarding_art; app.include_router(onboarding_art.router)  # EM-04-028 onboarding illustrations
