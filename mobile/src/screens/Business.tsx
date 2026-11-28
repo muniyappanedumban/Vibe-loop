@@ -64,7 +64,7 @@ export function Business({ navigation }: any) {
         <Card>
           <Row icon="shop" title={a.businessName} sub={a.status === 'verified' ? 'Verified advertiser' : a.status === 'pending' ? 'Verification in progress — you can draft campaigns now' : (a.reviewNote || 'Contact support')} right={<Pill s={a.status} />} />
         </Card>
-        <StatStrip style={{ marginTop: S.md }} items={[{ label: 'Ad wallet', value: inr(a.wallet), money: true }, { label: 'Campaigns', value: String(cs.length) }, { label: 'Live', value: String(cs.filter(c => c.status === 'active').length) }]} />
+        <StatStrip motionKey="glow.ads_manager_kpis" style={{ marginTop: S.md }} items={[{ label: 'Ad wallet', value: inr(a.wallet), money: true }, { label: 'Campaigns', value: String(cs.length) }, { label: 'Live', value: String(cs.filter(c => c.status === 'active').length) }]} />
         <Card style={{ marginTop: S.md }}>
           <Text style={T.h3}>Add funds</Text>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', marginTop: 8 }}>
