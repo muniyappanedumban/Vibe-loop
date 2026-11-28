@@ -2,6 +2,7 @@
 // Rules: the person who JOINS sends an offer to everyone already in the call (no offer glare); ICE that arrives before
 // the remote description is queued. Route params: { convId, media, title } to start, or { callId, convId, media, title,
 // ring: true } from an incoming ring (shows Join / Not now first).
+import { Mo } from '../hush-motionKit';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Platform, StyleSheet, ScrollView, TextInput } from 'react-native';
 import { CAvatar } from '../ui';
@@ -140,7 +141,7 @@ export function GroupCall({ navigation, route }: any) {
           <Btn icon="close" label="Not now" onPress={() => navigation.goBack()} bg="#E5484D" />
         </> : <>
           <Btn on={muted} icon="mute" label={muted ? 'Unmute' : 'Mute'} onPress={toggleMute} />
-          <Btn on={hand} icon="wave" label={hand ? 'Lower hand' : 'Raise hand'} onPress={raise} />
+          {hand ? <Mo motionKey="hush.raise_hand" as="swing" key="h1"><Btn on={hand} icon="wave" label={hand ? 'Lower hand' : 'Raise hand'} onPress={raise} /></Mo> : <Btn on={hand} icon="wave" label={hand ? 'Lower hand' : 'Raise hand'} onPress={raise} />}
           <Btn on={chatOpen} icon="chats" label="Call chat" onPress={() => setChatOpen(!chatOpen)} />
           {media === 'video' ? <Btn on={camOff} icon={camOff ? 'eye' : 'video'} label={camOff ? 'Turn camera on' : 'Turn camera off'} onPress={toggleCam} /> : null}
           <Btn icon="close" label="Leave call" onPress={() => leave()} bg="#E5484D" />

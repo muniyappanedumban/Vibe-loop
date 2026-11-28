@@ -365,7 +365,7 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
       </Pressable></Mo>
       <View style={{ flexDirection: 'row', gap: 4, marginTop: 2, alignItems: 'center' }}>
         {msg.starred ? <Mo motionKey="hush.star_message" as="pop"><ChatIcon name="star" size={11} color={CC.sun} /></Mo> : null}{msg.pinned ? <ChatIcon name="pin" size={11} color={CC.teal} /> : null}{msg.expiresAt ? <ChatIcon name="fade" size={11} color={CC.aqua} /> : null}
-        <Text style={[ct.small, { fontSize: 10 }]}>{msg.pending ? 'Pending · sends when online' : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : when(msg.at)}{msg.edited ? ' · edited' : ''}</Text>{me && msg.status ? <Mo motionKey="hush.delivered_read" as="pop" key={msg.status}><Text accessibilityLabel={`Message ${msg.status}`} style={{ fontSize: 11, fontWeight: '700', color: msg.status === 'read' ? '#2B8CFF' : CC.inkSoft }}>{msg.status === 'sent' ? '✓' : '✓✓'}</Text></Mo> : null}
+        <Text style={[ct.small, { fontSize: 10 }]}>{msg.pending ? 'Pending · sends when online' : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : when(msg.at)}</Text>{msg.edited ? <Mo motionKey="hush.edit_message" as="fade"><Text style={[ct.small, { fontSize: 10 }]}> · edited</Text></Mo> : null}{me && msg.status ? <Mo motionKey="hush.delivered_read" as="pop" key={msg.status}><Text accessibilityLabel={`Message ${msg.status}`} style={{ fontSize: 11, fontWeight: '700', color: msg.status === 'read' ? '#2B8CFF' : CC.inkSoft }}>{msg.status === 'sent' ? '✓' : '✓✓'}</Text></Mo> : null}
       </View>
     </View>
   );

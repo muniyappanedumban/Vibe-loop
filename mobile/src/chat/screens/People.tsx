@@ -234,7 +234,7 @@ export function Towns({ navigation }: any) {
             <CBtn small title={t.approval ? 'I accept · request to join' : 'I accept · join'} style={{ marginTop: 10 }} onPress={() => { setRulesFor(null); chat.joinTown(t.id, code[t.id], true).then((r: any) => show(r?.requested ? `Request sent to ${t.name}'s moderators` : `Joined ${t.name}`)).catch(e => show(e.message, true)); }} />
           </View> : null}
           {t.requested ? <Text style={[ct.small, { marginTop: 10 }]}>Request sent · waiting for a moderator</Text>
-          : t.open ? <CBtn small title={t.approval ? 'Request to join' : 'Join'} icon="plus" style={{ marginTop: 10 }} onPress={() => t.rules ? setRulesFor(t.id) : chat.joinTown(t.id).then((r: any) => show(r?.requested ? `Request sent to ${t.name}'s moderators` : `Joined ${t.name}`)).catch(e => show(e.message, true))} />
+          : t.open ? <Mo motionKey="hush.join_group" as="pop"><CBtn small title={t.approval ? 'Request to join' : 'Join'} icon="plus" style={{ marginTop: 10 }} onPress={() => t.rules ? setRulesFor(t.id) : chat.joinTown(t.id).then((r: any) => show(r?.requested ? `Request sent to ${t.name}'s moderators` : `Joined ${t.name}`)).catch(e => show(e.message, true))} /></Mo>
             : <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}><View style={{ flex: 1 }}><CInput placeholder="Invite code" value={code[t.id] ?? ''} onChangeText={v => setCode({ ...code, [t.id]: v })} autoCapitalize="characters" /></View><CBtn small title="Join" onPress={() => chat.joinTown(t.id, code[t.id]).then(() => show('Joined')).catch(e => show(e.message, true))} style={{ height: 50 }} /></View>}
         </CCard></Mo>))}
     </CScreen>{toast}</View>
