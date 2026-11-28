@@ -132,6 +132,7 @@ from . import focus_modes; app.include_router(focus_modes.router)  # CAT10K M025
 from . import planner; app.include_router(planner.router)  # CAT10K M035 calendar, M036 tasks, M038 timers
 from . import notes as _notes; app.include_router(_notes.router)  # CAT10K M037 notes
 from . import storage_tools; app.include_router(storage_tools.router)  # CAT10K M023 storage tools
+from . import notif_rules; app.include_router(notif_rules.router)  # CAT10K M024 notification rules
 from . import routes_money, routes_store, routes_ads, routes_integrations
 for _r in (routes_money, routes_store, routes_ads, routes_integrations): app.include_router(_r.router)
 from . import routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed
