@@ -70,3 +70,7 @@ ADDON_ENTRIES.push({ route: 'AskOrShare', title: 'Ask or share a link', sub: 'Qu
 import { RegionalHoods } from '../../chat/screens/RegionalHoods';
 Object.assign(ADDON_SCREENS, { RegionalHoods });
 ADDON_ENTRIES.push({ route: 'RegionalHoods', title: 'Hoods near you', sub: 'Communities in your state or district', icon: 'towns', module: 'hush', flag: 'hush.regionalHoods' });
+// Hush chat backup to your own phone/drive, passphrase-locked (EM-12-060)
+import { ChatBackup } from '../../chat/screens/ChatBackup';
+Object.assign(ADDON_SCREENS, { ChatBackup });
+ADDON_ENTRIES.push({ route: 'ChatBackup', title: 'Back up chats', sub: 'A passphrase-locked file you keep', icon: 'lock', module: 'hush', flag: 'hush.chatBackup' });
