@@ -146,7 +146,7 @@ def comment(lid: str, b: CommentIn, u: M.User = Depends(write_limit("comment")),
     low = b.text.lower()
     if u.id != v.author_id and any(w in low for w in _mod(db, v.id).get("words", [])): raise HTTPException(400, "This comment uses a word the host has filtered")
     c = LiveComment(live_id=v.id, user_id=u.id, text=b.text.strip()); db.add(c); db.commit()
-    return {"id": c.id, "text": c.text, "by": u.handle, "at": c.at}
+    return {"id": c.id, "text": c.text, "by": u.handle, "at": c.at, "mine": True}
 
 @router.get("/live/{lid}/comments")
 def comments(lid: str, after: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -154,7 +154,7 @@ def comments(lid: str, after: int = Query(0, ge=0), u: M.User = Depends(current_
     rows = db.execute(select(LiveComment, M.User.handle).join(M.User, M.User.id == LiveComment.user_id)
                       .where(LiveComment.live_id == v.id, LiveComment.at > after).order_by(LiveComment.at).limit(200)).all()
     from .v2common import blocked_between
-    return [{"id": c.id, "text": c.text, "by": h, "at": c.at} for c, h in rows if not blocked_between(db, u.id, c.user_id)]
+    return [{"id": c.id, "text": c.text, "by": h, "at": c.at, "mine": c.user_id == u.id} for c, h in rows if not blocked_between(db, u.id, c.user_id)]
 
 def _finish(db: Session, v: M.LiveEvent, status: str) -> bool:
     v.status = status; v.ended_at = now_ms()

@@ -191,6 +191,10 @@ def test_live_moderators_and_analytics(client, admin, riya, monkeypatch):
     client.post(f"/live/{lid}/mods", json={"handle": "@usr_lm_m2"}, headers=riya)
     assert client.post(f"/live/{lid}/mods", json={"handle": "@usr_lm_v"}, headers=mod).status_code == 403   # mods can't assign
     c = client.post(f"/live/{lid}/comments", json={"text": "hello all"}, headers=v).json()
+    mine = [x["mine"] for x in client.get(f"/live/{lid}/comments", headers=v).json()]; assert mine == [True]
+    assert [x["mine"] for x in client.get(f"/live/{lid}/comments", headers=mod).json()] == [False]
+    c2 = client.post(f"/live/{lid}/comments", json={"text": "oops typo"}, headers=v).json()
+    assert client.delete(f"/live/{lid}/comments/{c2['id']}", headers=v).json() == {"ok": True}           # writer deletes own
     q = client.post(f"/live/{lid}/questions", json={"text": "Mod can hide?"}, headers=v).json()[0]["id"]
     client.post(f"/live/{lid}/reactions", json={"key": "fire"}, headers=v)
     assert client.post(f"/live/{lid}/questions/{q}", json={"action": "answered"}, headers=mod).status_code == 200
