@@ -22,7 +22,8 @@ from .security import audit, current_user
 
 router = APIRouter()
 DAY = 86_400_000
-DEFAULTS = {"enabled": True, "minAccountDays": 30, "minFollowers": 100, "minPosts": 5, "maxCopyrightStrikes": 0, "requireVerifiedEmailOrPhone": True}
+# Off until the owner approves thresholds (the numbers below are proposals); off = existing rule: not a teen, not suspended.
+DEFAULTS = {"enabled": False, "minAccountDays": 30, "minFollowers": 100, "minPosts": 5, "maxCopyrightStrikes": 0, "requireVerifiedEmailOrPhone": True}
 
 
 def criteria(db: Session) -> dict:
@@ -57,7 +58,7 @@ def check(db: Session, u: M.User) -> dict:
     if c["requireVerifiedEmailOrPhone"]:
         v = bool(getattr(u, "email_verified", False) or getattr(u, "phone_verified", False))
         rules.append({"id": "verified_contact", "ok": v, "need": "verified email or phone", "have": "verified" if v else "not verified", "fix": "Verify your email or phone in Settings."})
-    ok = all(r["ok"] for r in rules) if c["enabled"] else adult and not u.suspended
+    ok = all(r["ok"] for r in rules) if c["enabled"] else (not prof.get("teen") and not u.suspended)
     return {"eligible": ok, "rulesOn": c["enabled"], "rules": rules,
             "note": "Criteria are the same for everyone and can't be bought. Payouts also need identity (KYC) verification."}
 

@@ -46,6 +46,9 @@ class ApplyIn(BaseModel):
 @router.post("/me/earn/apply")
 def apply(b: ApplyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if (u.profile or {}).get("teen"): raise HTTPException(403, "Monetization is for adults")
+    from .monetize_eligibility import check as eligibility  # EM-13-115: admin-set criteria, each failing rule named
+    el = eligibility(db, u)
+    if not el["eligible"]: raise HTTPException(403, {"code": "not_eligible", "message": "You don't meet the earning criteria yet", "rules": [r for r in el["rules"] if not r["ok"]]})
     m = db.get(E.CreatorMonetization, u.id)
     if m and m.status == "suspended": raise HTTPException(403, "Monetization is suspended for your account")
     if not m: m = E.CreatorMonetization(creator_id=u.id); db.add(m)

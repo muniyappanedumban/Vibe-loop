@@ -17,7 +17,7 @@ def test_rules_and_admin_criteria(client, admin, riya):
     assert ids["adult"]["ok"] and all("fix" in x and "need" in x for x in r["rules"])
     # staff lower the bar to zero → eligible; reason required; audited
     assert client.put("/admin/monetization/eligibility", json={"minAccountDays": 0, "minFollowers": 0, "minPosts": 0, "maxCopyrightStrikes": 0}, headers=admin).status_code == 422
-    body = {"minAccountDays": 0, "minFollowers": 0, "minPosts": 0, "maxCopyrightStrikes": 0, "reason": "launch criteria"}
+    body = {"enabled": True, "minAccountDays": 0, "minFollowers": 0, "minPosts": 0, "maxCopyrightStrikes": 0, "reason": "launch criteria"}
     assert client.put("/admin/monetization/eligibility", json=body, headers=admin).json()["adultOnly"] is True
     assert client.get("/me/monetization/eligibility", headers=riya).json()["eligible"] is True
     # raise followers far above → not eligible, with the failing rule named
@@ -36,3 +36,12 @@ def test_teen_never_eligible_even_with_rules_off(client, admin, riya):
 def test_admin_needs_finance(client, riya):
     assert client.get("/admin/monetization/eligibility", headers=riya).status_code == 403
     assert client.get("/me/monetization/eligibility").status_code == 401
+
+
+def test_earn_apply_gated_by_criteria(client, admin, riya):
+    set_user(client, riya, birthDate="1995-01-01", teen=False)
+    x = client.put("/admin/monetization/eligibility", json={"enabled": True, "minAccountDays": 0, "minFollowers": 1_000_000, "minPosts": 0, "maxCopyrightStrikes": 0, "reason": "test"}, headers=admin); assert x.status_code == 200, x.text
+    r = client.post("/me/earn/apply", json={"features": ["gifts"]}, headers=riya)
+    assert r.status_code == 403 and r.json()["detail"]["code"] == "not_eligible" and r.json()["detail"]["rules"][0]["id"] == "followers"
+    client.put("/admin/monetization/eligibility", json={"enabled": False, "minAccountDays": 0, "minFollowers": 0, "minPosts": 0, "maxCopyrightStrikes": 0, "reason": "test"}, headers=admin)
+    assert client.post("/me/earn/apply", json={"features": ["gifts"]}, headers=riya).status_code == 200
