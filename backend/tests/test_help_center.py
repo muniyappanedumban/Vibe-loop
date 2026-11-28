@@ -60,6 +60,10 @@ def test_typed_contacts(client, admin):
                                                               "business": {"email": "biz@example.org", "verified": False}})
     ch = client.get("/support/contacts?module=glow").json()["channels"]
     assert ch == {"privacy": {"email": "privacy@example.org"}}
+    client.put("/admin/support/contacts?state=TN", headers=admin, json={"privacy": {"email": "tn-privacy@example.org", "verified": True}})
+    assert client.get("/support/contacts?module=glow&state=tn").json()["channels"]["privacy"]["email"] == "tn-privacy@example.org"
+    assert client.get("/support/contacts?module=glow&state=KA").json()["channels"]["privacy"]["email"] == "privacy@example.org"
+    assert client.get("/admin/support/contacts?state=TN", headers=admin).json()["state"] == "TN"
 
 
 def test_article_media(client, admin):
