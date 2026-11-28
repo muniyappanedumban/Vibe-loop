@@ -83,7 +83,9 @@ async def lifespan(_app):
     if t.is_alive(): _lg.getLogger("vibeloop").warning("shutdown: push queue not drained within 10 s — remaining sends dropped")
     dispose_engines()
 from .config import api_docs_settings, IS_PROD as _IS_PROD
-app = FastAPI(title="VibeLoop API", version="1.0.0", lifespan=lifespan, **api_docs_settings(_IS_PROD))  # DP-04: no public docs in prod
+from fastapi import Depends as _Dep  # noqa: E402
+from .stepup import admin_delete_guard as _del_guard  # noqa: E402  EM-02-032 step-up before any admin permanent delete
+app = FastAPI(title="VibeLoop API", version="1.0.0", lifespan=lifespan, dependencies=[_Dep(_del_guard)], **api_docs_settings(_IS_PROD))  # DP-04: no public docs in prod
 
 from sqlalchemy.exc import TimeoutError as _PoolTimeout  # noqa: E402
 @app.exception_handler(_PoolTimeout)
