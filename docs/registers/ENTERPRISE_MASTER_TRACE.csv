@@ -300,7 +300,7 @@ EM-08-001,08 FAQ & KNOWLEDGE BASE – VIBE GUIDE,,Create a centralized multiling
 EM-08-002,08 FAQ & KNOWLEDGE BASE – VIBE GUIDE,,Create FAQ categories.,PARTIAL,kind=faq pages,backend/app/routes_pages.py:17,FAQ categories,S
 EM-08-003,08 FAQ & KNOWLEDGE BASE – VIBE GUIDE,,Add questions and answers.,EXISTING,faq items,backend/app/routes_pages.py:90; admin/src/App.tsx:2685,,-
 EM-08-004,08 FAQ & KNOWLEDGE BASE – VIBE GUIDE,,Edit and reorder FAQs.,PARTIAL,edit items,backend/app/routes_pages.py:140,Reorder UI,S
-EM-08-005,08 FAQ & KNOWLEDGE BASE – VIBE GUIDE,,Add images and videos.,MISSING,,"searched help/support/FAQ/Hub/SpeakUp in backend/app, mobile/src, admin/src — nothing",Media in articles (text-only by design backend/app/routes_pages.py:30),M
+EM-08-005,08 FAQ & KNOWLEDGE BASE – VIBE GUIDE,,Add images and videos.,IN_PR,,"in open PR #343 + #345; was MISSING (searched help/support/FAQ/Hub/SpeakUp in backend/app, mobile/src, admin/src — nothing)",Media in articles (text-only by design backend/app/routes_pages.py:30),M
 EM-08-006,08 FAQ & KNOWLEDGE BASE – VIBE GUIDE,,Add step-by-step instructions.,PARTIAL,kind=guide markdown,backend/app/routes_pages.py:17,,S
 EM-08-007,08 FAQ & KNOWLEDGE BASE – VIBE GUIDE,,Add related help articles.,MISSING,,"searched help/support/FAQ/Hub/SpeakUp in backend/app, mobile/src, admin/src — nothing",Related articles,S
 EM-08-008,08 FAQ & KNOWLEDGE BASE – VIBE GUIDE,,Configure module-specific FAQs.,EXISTING,module field,backend/app/routes_pages.py:64,,-
@@ -1077,7 +1077,7 @@ EM-22-023,22 MONITORING & ANALYTICS – VIBE PULSE CENTER,,API errors.,EXISTING,
 EM-22-024,22 MONITORING & ANALYTICS – VIBE PULSE CENTER,,Notification delivery.,MISSING,,docs/OWNER_REQUESTS_TRACKER.md:26 — push delivery verified manually; no metric,Push send/receipt success metrics,S
 EM-22-025,22 MONITORING & ANALYTICS – VIBE PULSE CENTER,,Advertisement performance.,EXISTING,Ads Desk impressions/clicks/CTR,"admin/src/pages/AdsDesk.tsx:51 — per-campaign imp, clicks, CTR",,-
 EM-22-026,22 MONITORING & ANALYTICS – VIBE PULSE CENTER,,Subscription revenue.,PARTIAL,Revenue Pulse,admin/src/App.tsx:593 — Revenue page; subscription revenue split not confirmed,Explicit subscription revenue series,S
-EM-22-027,22 MONITORING & ANALYTICS – VIBE PULSE CENTER,,Professional services revenue.,MISSING,,no professional services revenue concept found,Define professional services revenue stream (owner) + report,M
+EM-22-027,22 MONITORING & ANALYTICS – VIBE PULSE CENTER,,Professional services revenue.,IN_PR,,in open PR #381; was MISSING (no professional services revenue concept found),Define professional services revenue stream (owner) + report,M
 EM-22-028,22 MONITORING & ANALYTICS – VIBE PULSE CENTER,,Regional usage.,PARTIAL,Regional Trends / BI by_country,backend/app/routes_bi.py:37 — signups by country; admin/src/App.tsx:13 RegionalTrends,Active usage by state/region,S
 EM-22-029,22 MONITORING & ANALYTICS – VIBE PULSE CENTER,,User retention.,PARTIAL,BI stickiness,admin/src/pages/BiPage.tsx:38 — DAU/MAU stickiness only (Retention page is data retention),Cohort retention D1/D7/D30,M
 EM-22-030,22 MONITORING & ANALYTICS – VIBE PULSE CENTER,,Application version adoption.,MISSING,,mobile/src/lib/api.ts:68 sends x-app-version but no adoption report,Aggregate x-app-version into version adoption chart,S
