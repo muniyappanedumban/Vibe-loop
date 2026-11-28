@@ -40,12 +40,24 @@ def test_public_pricing_shows_only_approved(client):
     assert not out, "GET /pricing shows unapproved prices: " + ", ".join(out)
 
 
-def test_no_hush_ad_sku_and_no_candidate_fee(client):
+def test_hush_ad_skus_off_and_placement_limited_and_no_candidate_fee(client):
+    """Owner 28 Nov: Hush ads are admin-controlled incl. admin-set pricing. So a Hush ad SKU MAY exist, but only as a
+    proposed/OFF line until the admin activates it, and only for hush_inbox / hush_moods / hush_channels / hush_directory —
+    never chats, calls, Vault, payments, security or support. Candidate fee is always ₹0."""
     PB = _book()
+    ALLOWED = {"hush_inbox", "hush_moods", "hush_channels", "hush_directory"}
+    FORBIDDEN = ("chat", "thread", "conversation", "call", "vault", "locked", "payment", "security", "support", "signin", "sign_in")
     with SessionLocal() as db:
         PB.ensure(db); db.commit()
-        codes = [i.code.lower() for i in db.query(PB.PriceItem)]
-    assert not [c for c in codes if "hush" in c and ("ad" in c.split("_") or "sponsor" in c or "promot" in c)], "Hush ad SKU found"
+        items = list(db.query(PB.PriceItem))
+    # a Hush AD sku = an ads-section line (or a sponsor/promotion line) that mentions Hush; Hush lead forms (consented) aren't ads
+    hush_ads = [i for i in items if "hush" in i.code.lower() and (i.section in ("ads", "hush_ads") or any(w in i.code.lower() for w in ("sponsor", "promot")))]
+    for i in hush_ads:
+        assert not i.active, f"{i.code} is live — Hush ad SKUs ship OFF (admin activates)"
+        place = ((getattr(PB, "META", {}).get(i.section) or {}).get("placement") or "")
+        assert not any(w in i.code.lower() for w in FORBIDDEN), f"{i.code}: Hush ads never in chats/calls/Vault/payments/security/support"
+        if place: assert place in ALLOWED, f"{i.code}: placement {place} not allowed"
+    codes = [i.code.lower() for i in items]
     assert not [c for c in codes if "candidate" in c or "application_fee" in c or "interview_fee" in c], "candidate fee SKU found"
 
 
