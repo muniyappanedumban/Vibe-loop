@@ -1,6 +1,6 @@
 """Brand Drops (Social roadmap SOC-122): product / service launches posted by a brand on the brand page and a Glow rail.
 Always labelled as brand content; never shown in Hush. Marketing staff; when a brand has assigned admins, only they (or the
-owner) post for it — same rule as promotions. Stored in KV ns "branddrops" (one list per brand, ≤200), no new tables.
+owner) post for it — same rule as promotions. Public reads need features.brandDrops (off by default); admins can prepare drops before it's on. Stored in KV ns "branddrops" (one list per brand, ≤200), no new tables.
 
   POST /admin/brands/{bid}/drops            {title, body, mediaUrl?, link?, launchAt?}  → scheduled (launchAt future) or live
   PUT  /admin/brands/{bid}/drops/{did}      edit (not once archived)
@@ -59,6 +59,11 @@ def _media_ok(db: Session, url: str | None):
     f.public = True
 
 
+def _on(db: Session) -> bool:
+    from . import config_resolver as R
+    return bool(R.resolve(db, None)["features"].get("brandDrops"))
+
+
 def _out(d: dict, b: Brand, now: int) -> dict:
     return {**{k: d.get(k) for k in ("id", "title", "body", "mediaUrl", "link", "launchAt")}, "state": _state(d, now), "label": "Brand drop",
             "brand": {"id": b.id, "name": b.name, "logoUrl": b.logo_url, "verified": b.verified}}
@@ -104,11 +109,13 @@ def admin_list(bid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db)
 def public_list(bid: str, db: Session = Depends(get_db)):
     b = db.get(Brand, bid)
     if not b or b.status != "active": raise HTTPException(404, "Brand not found")
+    if not _on(db): return []
     now = M.now_ms(); return [_out(d, b, now) for d in _list(db, bid) if _state(d, now) == "live"]
 
 
 @router.get("/glow/brand-drops")
 def rail(limit: int = Query(20, ge=1, le=50), db: Session = Depends(get_db)):
+    if not _on(db): return []
     now = M.now_ms(); out = []
     brands = {b.id: b for b in db.scalars(select(Brand).where(Brand.status == "active"))}
     for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.in_(list(brands) or [""]))):

@@ -11,6 +11,8 @@ def test_brand_drops(client, admin, riya):
     live = client.post(f"/admin/brands/{b['id']}/drops", json={"title": "Festive kit is here", "mediaUrl": img, "link": "https://dendo.store/kit"}, headers=admin).json()
     later = client.post(f"/admin/brands/{b['id']}/drops", json={"title": "Coming soon", "launchAt": M.now_ms() + 86_400_000}, headers=admin).json()
     assert live["state"] == "live" and later["state"] == "scheduled" and live["label"] == "Brand drop"
+    assert client.get(f"/brands/{b['id']}/drops").json() == []            # features.brandDrops is off by default
+    client.put("/admin/config/base", json={"features": {"brandDrops": True}}, headers=admin)
     pub = client.get(f"/brands/{b['id']}/drops").json(); assert [d["id"] for d in pub] == [live["id"]]
     assert client.get("/glow/brand-drops").json()[0]["brand"]["name"] == "Dendo Store"
     client.put(f"/admin/brands/{b['id']}/drops/{live['id']}", json={"title": "Festive kit — now live"}, headers=admin)
