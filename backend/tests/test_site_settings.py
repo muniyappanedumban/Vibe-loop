@@ -135,3 +135,16 @@ def test_web_views_join_the_app_counter_once_per_visitor_per_day(client, admin, 
     assert v["webViews"] == 1 and v["views"] >= 1 and v["enabled"] is True
     assert client.get(f"/posts/{p['id']}/web-views", headers=admin).status_code == 404            # only the creator
     assert "1 view" in client.get(f"/_site/p/{p['id']}", headers=ua).text
+
+
+def test_media_links_point_at_the_api_when_site_has_its_own_host(client, riya, monkeypatch):
+    import app.config as C
+    monkeypatch.setattr(C, "PUBLIC_API_URL", "https://api-staging.example")
+    monkeypatch.setenv("SITE_URL", "https://site-staging.example")
+    from app.db import SessionLocal
+    from app import models as M
+    p = client.post("/posts", headers=riya, json={"kind": "thought", "text": "with photo"}).json()
+    db = SessionLocal(); x = db.get(M.Post, p["id"]); x.media_url = "/media/abc.jpg"; x.media_kind = "image"; db.commit(); db.close()
+    h = client.get(f"/_site/p/{p['id']}").text
+    assert 'src="https://api-staging.example/media/abc.jpg"' in h and 'href="https://site-staging.example/@riya.makes"' in h
+    assert "noindex" in h                                                                          # staging stays noindex

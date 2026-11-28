@@ -128,6 +128,13 @@ def cfg(req: Request) -> dict:
             "play": os.environ.get("PLAY_URL", "")}
 
 
+def _m(url: str | None) -> str:
+    """Uploaded media lives on the API (/media/…). When the site is served on its own host (SITE_URL, e.g.
+    site-staging…, where Caddy rewrites everything to /_site), relative /media links would 404 — prefix PUBLIC_API_URL."""
+    from .config import PUBLIC_API_URL
+    return (PUBLIC_API_URL + url) if url and url.startswith("/") and PUBLIC_API_URL else (url or "")
+
+
 def _ld(obj) -> str: return f'<script type="application/ld+json">{json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")}</script>'
 
 
@@ -306,7 +313,7 @@ def _post_ok(p: M.Post | None) -> bool: return bool(p and not p.hidden and p.pub
 
 
 def _avatar(c: dict, u: M.User) -> str:
-    if u.avatar_social: return f'<img class="av" src="{E(u.avatar_social)}" alt="{E(u.name)}" width="72" height="72" loading="lazy">'
+    if u.avatar_social: return f'<img class="av" src="{E(_m(u.avatar_social))}" alt="{E(u.name)}" width="72" height="72" loading="lazy">'
     return f'<div class="av" style="background:hsl({int(u.hue or 260)},60%,45%)" aria-hidden="true">{E((u.name or "?")[:1].upper())}</div>'
 
 
@@ -511,17 +518,17 @@ def profile(handle: str, req: Request, db: Session = Depends(get_db)):
     ld = [{"@context": "https://schema.org", "@type": "ProfilePage", "dateModified": datetime.now(timezone.utc).isoformat(),
            "mainEntity": {"@type": "Person", "name": u.name, "alternateName": u.handle, "description": (u.bio or "")[:300], "identifier": u.id,
                           "interactionStatistic": {"@type": "InteractionCounter", "interactionType": "https://schema.org/FollowAction", "userInteractionCount": followers},
-                          **({"image": u.avatar_social} if u.avatar_social else {})}}]
+                          **({"image": _m(u.avatar_social)} if u.avatar_social else {})}}]
     st = site(req); b = E(c["base"])
     # "✓" removed: users.verified only means the email was confirmed, not identity verification (spec §5: badge only if genuinely verified)
-    cover = f'<div class="cover" style="background-image:url({E(u.cover)})"></div>' if u.cover else '<div class="cover plain"></div>'
+    cover = f'<div class="cover" style="background-image:url({E(_m(u.cover))})"></div>' if u.cover else '<div class="cover plain"></div>'
     tabs = "".join(f'<a class="chip{" on" if tab == k else ""}" href="{b}/@{E(u.handle.lstrip("@"))}?tab={k}">{l}</a>' for k, l in (("all", "All Drops"), ("videos", "Videos")))
     drops = (f'<nav class="chips" aria-label="Drops filter">{tabs}</nav><div class="vgrid">{grid or "<p class=muted>Nothing here yet.</p>"}</div>') if st["sections"]["posts"] else ""
     url = f"{c['base']}/@{u.handle.lstrip('@')}"
     body = f"""<section class="card prof">{cover}<div class="by">{_avatar(c, u)}<div><h1 style="margin:0">{E(u.name)}</h1>
 <p class="muted" style="margin:0">{E(u.handle)}{f" · {followers:,} follower{"" if followers == 1 else "s"}" if st["show"]["counts"] else ""}</p></div></div><p>{E((u.bio or '')[:300])}</p>
 {_share(req, url, f"{u.name} on VibeLoop", "Link to this profile")}{_report(req, "profile " + u.handle)}</section>{drops}"""
-    return page(req, f"{u.name} ({u.handle}) · VibeLoop", (u.bio or f"{u.name} on VibeLoop")[:200], body, f"/@{h}", index=idx, ld=ld, og_image=u.avatar_social)
+    return page(req, f"{u.name} ({u.handle}) · VibeLoop", (u.bio or f"{u.name} on VibeLoop")[:200], body, f"/@{h}", index=idx, ld=ld, og_image=_m(u.avatar_social))
 
 
 @router.get("/p/{pid}", response_class=HTMLResponse)
@@ -533,13 +540,13 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
     c = cfg(req); reacts = db.scalar(select(func.count()).select_from(M.PostReaction).where(M.PostReaction.post_id == p.id)) or 0
     comments = db.scalar(select(func.count()).select_from(M.Comment).where(M.Comment.post_id == p.id, M.Comment.held == False)) or 0  # noqa: E712
     when = datetime.fromtimestamp(p.at / 1000, timezone.utc)
-    media = (f'<img src="{E(p.media_url)}" alt="{E((p.text or "Drop by " + u.name)[:100])}" width="720" height="720">' if p.media_url and p.media_kind != "video"
-             else f'<video src="{E(p.media_url)}" controls preload="none" style="width:100%;border-radius:14px"></video>' if p.media_url else "")
+    media = (f'<img src="{E(_m(p.media_url))}" alt="{E((p.text or "Drop by " + u.name)[:100])}" width="720" height="720">' if p.media_url and p.media_kind != "video"
+             else f'<video src="{E(_m(p.media_url))}" controls preload="none" style="width:100%;border-radius:14px"></video>' if p.media_url else "")
     ld = [{"@context": "https://schema.org", "@type": "SocialMediaPosting", "headline": (p.text or "Drop")[:110], "articleBody": p.text or "", "datePublished": when.isoformat(),
            "author": {"@type": "Person", "name": u.name, "alternateName": u.handle, **({"url": f"{c['base']}/@{u.handle.lstrip('@')}"} if site(req)["sections"]["profiles"] else {})},
            "interactionStatistic": [{"@type": "InteractionCounter", "interactionType": "https://schema.org/LikeAction", "userInteractionCount": reacts},
                                     {"@type": "InteractionCounter", "interactionType": "https://schema.org/CommentAction", "userInteractionCount": comments}],
-           **({"image": p.media_url} if p.media_url and p.media_kind != "video" else {}), **({"keywords": ", ".join(p.tags)} if p.tags else {})}]
+           **({"image": _m(p.media_url)} if p.media_url and p.media_kind != "video" else {}), **({"keywords": ", ".join(p.tags)} if p.tags else {})}]
     st = site(req); sh = st["show"]; on = st["sections"]; b = E(c["base"]); h = E(u.handle.lstrip("@"))
     url = f"{c['base']}/p/{p.id}"
     if p.media_url and p.media_kind == "video" and not sh["video"]:
@@ -569,7 +576,7 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
     if not p.media_url: player = f'<div class="stage txt">{_thumb(p)}</div>'
     elif p.media_kind == "video" and sh["video"]: player = f'<div class="stage">{media}</div>'
     elif p.media_kind == "video": player = '<div class="stage off"><p>This video plays in the VibeLoop app.</p></div>'
-    else: player = f'<div class="stage"><img src="{E(p.media_url)}" alt="{E((p.text or "Drop by " + u.name)[:100])}"></div>'
+    else: player = f'<div class="stage"><img src="{E(_m(p.media_url))}" alt="{E((p.text or "Drop by " + u.name)[:100])}"></div>'
     fl = f' · {followers:,} follower{"" if followers == 1 else "s"}' if sh["counts"] else ""
     follow = (f'<a class="btn pri" href="{E(c["play"])}" rel="noopener">Follow in the app</a>' if c["play"] else '<span class="btn ghost" title="Following needs the VibeLoop app">Follow in the app</span>') if sh["appPrompt"] else ""
     desc = f"""<div class="descbox"><b>{f"{p.views:,} view{'' if p.views == 1 else 's'} · {reacts:,} reactions · {comments:,} comments · " if sh["counts"] else ""}<time datetime="{when.isoformat()}">{when.strftime('%d %b %Y')}</time></b>
@@ -578,7 +585,7 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
 <div class="chan">{who}{_avatar(c, u)}{whoend}<div>{who}<b>{E(u.name)}</b>{whoend}<br><span class="muted small">{E(u.handle)}{fl}</span></div>{follow}</div>
 {share}{desc}{report}</article>{rel}</div>"""
     return page(req, f"{(p.text or 'Drop')[:60]} · {u.name} on VibeLoop", (p.text or f"A Drop by {u.name}")[:200], body, f"/p/{p.id}", index=indexable_user(u), ld=ld,
-                og_image=p.media_url if p.media_url and p.media_kind != "video" else None)
+                og_image=_m(p.media_url) if p.media_url and p.media_kind != "video" else None)
 
 
 # ---------------------------------------------------------------- web views (one account, one counter)
@@ -641,9 +648,9 @@ def _ago(ms: int) -> str:
 def _thumb(p: M.Post, big: bool = False) -> str:
     """16:9 frame. Photo → image; video → first frame (preload=metadata, muted, no controls, never plays here); text → colour card."""
     if p.media_url and p.media_kind != "video":
-        return f'<div class="th"><img src="{E(p.media_url)}" alt="" loading="lazy"></div>'
+        return f'<div class="th"><img src="{E(_m(p.media_url))}" alt="" loading="lazy"></div>'
     if p.media_url:
-        return f'<div class="th"><video src="{E(p.media_url)}#t=0.5" preload="metadata" muted playsinline tabindex="-1" aria-hidden="true"></video><span class="badge">▶ Video</span></div>'
+        return f'<div class="th"><video src="{E(_m(p.media_url))}#t=0.5" preload="metadata" muted playsinline tabindex="-1" aria-hidden="true"></video><span class="badge">▶ Video</span></div>'
     return f'<div class="th txt" style="background:linear-gradient(135deg,hsl({int(p.hue or 200)},60%,32%),hsl({(int(p.hue or 200) + 40) % 360},65%,45%))"><span>{E((p.text or "")[:90])}</span></div>'
 
 
