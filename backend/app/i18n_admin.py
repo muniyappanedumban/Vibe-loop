@@ -14,7 +14,7 @@ languages.meta = {code: {coverage, source, reviewed, updatedAt}} for every offer
   POST /admin/i18n/{lang}/import         {csv} key,text[,…] — all-or-nothing (audited)
   PUT  /admin/i18n/keys                  {key: english}  register app keys (null removes a registered key)
 All config perm; every write audited and bumps the config version (apps refetch on ETag)."""
-import csv, io, json, pathlib, re
+import csv, io, json, pathlib, re, time
 from fastapi import APIRouter, Depends, HTTPException, Body
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
@@ -202,6 +202,7 @@ def import_csv(lang: str, b: ImportIn, a: M.User = Depends(CFG), db: Session = D
 
 class MetaIn(BaseModel):
     source: str | None = Field(default=None, pattern="^(machine|native)$"); reviewed: bool | None = None
+    reviewer: str | None = Field(default=None, min_length=2, max_length=80); native: bool | None = None  # §13: no "reviewed" without a named native reviewer
 
 @router.put("/admin/i18n/{lang}/meta")
 def put_meta(lang: str, b: MetaIn, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
@@ -209,6 +210,11 @@ def put_meta(lang: str, b: MetaIn, a: M.User = Depends(CFG), db: Session = Depen
     if lang == "en": raise HTTPException(400, "English is the source language")
     m = _kv(db, f"meta:{lang}")
     if b.source is not None: m["source"] = b.source
+    if b.reviewed is True:
+        if not (b.reviewer or "").strip() or b.native is not True: raise HTTPException(400, "Marking a language reviewed needs the native reviewer's name and native: true")
+        m.update(reviewer=b.reviewer.strip(), reviewedAt=int(time.time() * 1000), reviewedBy=a.handle)
+    if b.reviewed is False:
+        for k in ("reviewer", "reviewedAt", "reviewedBy"): m.pop(k, None)
     if b.reviewed is not None: m["reviewed"] = b.reviewed
     db.merge(M.KV(ns="i18n", key=f"meta:{lang}", value=m))
     from .routes_config import bump
