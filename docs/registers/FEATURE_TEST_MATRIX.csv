@@ -1,5 +1,5 @@
 app,screen_file,apis,apis_tested,coverage,ui_checks,untested_apis
-admin,admin/src/App.tsx,110,108,98%,admin build (CI),DELETE /admin/addons/spark/{day} POST /admin/users/{uid}/sessions/revoke
+admin,admin/src/App.tsx,110,109,99%,admin build (CI),DELETE /admin/addons/spark/{day}
 admin,admin/src/api.ts,4,4,100%,admin build (CI),
 admin,admin/src/pages/AdsDesk.tsx,4,4,100%,admin build (CI),
 admin,admin/src/pages/Approvals.tsx,1,1,100%,admin build (CI),

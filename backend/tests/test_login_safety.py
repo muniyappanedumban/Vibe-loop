@@ -113,3 +113,13 @@ def test_2fa_new_codes_and_disable(client):
     st = client.get("/me/2fa", headers=H(tok)).json(); assert st["enabled"] is False and st["recoveryCodesLeft"] == 0
     assert "token" in otp_login(client, "@riya.makes", "dev-t").json()        # no second factor asked any more
     assert client.post("/me/2fa/recovery-codes", headers=H(tok), json={"code": new[1]}).status_code == 400
+
+
+def test_staff_sign_out_all_devices(client, admin):
+    """Staff "sign out everywhere" ends every session of that user at once; ordinary users can't call it."""
+    a = otp_login(client, "@riya.makes", "dev-x").json(); b = otp_login(client, "@riya.makes", "dev-y").json()
+    uid = a["user"]["id"]
+    assert client.post(f"/admin/users/{uid}/sessions/revoke", headers=H(b["token"])).status_code in (401, 403)
+    assert client.post("/admin/users/usr_nobody_here/sessions/revoke", headers=admin).status_code == 404
+    assert client.post(f"/admin/users/{uid}/sessions/revoke", headers=admin).json() == {"ok": True}
+    for t in (a["token"], b["token"]): assert client.get("/me/2fa", headers=H(t)).status_code == 401
