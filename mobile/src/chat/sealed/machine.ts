@@ -143,6 +143,16 @@ export async function sealMessage(convId: string, memberIds: string[], text: str
 }
 
 /** Decrypt a received v3 message. Returns null (shown as "Waiting for this message's key") when the key hasn't arrived yet. */
+/** Like openMessage, plus whether the sending device is one this user hasn't approved yet (review LOW): the chat shows
+ *  an "unverified device" mark on those messages. */
+export async function openMessageInfo(convId: string, msg: Parameters<typeof openMessage>[1]): Promise<{ text: string; unverified: boolean } | null> {
+  const text = await openMessage(convId, msg); if (text == null || !machine || !sdk) return null;
+  const last = lastSenderDevice.get(msg.id);
+  const dev = last ? await machine.getDevice(new sdk.UserId(MX(msg.senderId)), new sdk.DeviceId(last)) : null;
+  return { text, unverified: !dev || dev.localTrustState !== sdk.LocalTrust.Verified };
+}
+const lastSenderDevice = new Map<string, string>();
+
 export async function openMessage(convId: string, msg: { id: string; senderId: string; at: number; enc: { v: number; megolm: Record<string, unknown> } }): Promise<string | null> {
   if (!machine || !sdk || msg.enc?.v !== 3) return null;
   await syncSealed();
@@ -155,6 +165,7 @@ export async function openMessage(convId: string, msg: { id: string; senderId: s
     let dev = await machine.getDevice(new sdk.UserId(MX(msg.senderId)), devId);
     if (!dev) { await machine.updateTrackedUsers([new sdk.UserId(MX(msg.senderId))]); await pump(); dev = await machine.getDevice(new sdk.UserId(MX(msg.senderId)), devId); }
     if (!dev || dev.isBlacklisted() || dev.curve25519Key?.toBase64?.() !== d.senderCurve25519Key) return null;
+    lastSenderDevice.set(msg.id, devId.toString());
     const body = JSON.parse(d.event)?.content?.body;
     return typeof body === 'string' ? body : null;
   } catch { return null; }
