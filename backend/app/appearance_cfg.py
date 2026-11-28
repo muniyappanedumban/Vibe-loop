@@ -32,6 +32,8 @@ DEFAULT = {
         ],
     },
     "keyboard": {"enabled": True},
+    "colorStudio": {"enabled": False},                          # APPEAR-3: people pick their own colours (WCAG AA enforced)
+    "sharedThemes": {"enabled": False, "maxPublished": 10},     # APPEAR-3: share / import themes by code, report → staff hide
 }
 
 
@@ -53,7 +55,12 @@ def _preset_err(p) -> str | None:
 def validate(override: dict) -> str | None:
     a = override.get("appearance")
     if a is None: return None
-    if set(a) - {"modes", "split", "defaults", "wallpapers", "keyboard", "amoled", "schedule"}: return "appearance has modes, split, defaults, wallpapers, keyboard, amoled, schedule"
+    if set(a) - {"modes", "split", "defaults", "wallpapers", "keyboard", "amoled", "schedule", "colorStudio", "sharedThemes"}: return "appearance has modes, split, defaults, wallpapers, keyboard, amoled, schedule, colorStudio, sharedThemes"
+    cs = a.get("colorStudio", {})
+    if set(cs) - {"enabled"} or any(not isinstance(v, bool) for v in cs.values()): return "appearance.colorStudio has enabled (true/false)"
+    sh = a.get("sharedThemes", {})
+    if set(sh) - {"enabled", "maxPublished"} or ("enabled" in sh and not isinstance(sh["enabled"], bool)) or ("maxPublished" in sh and not (isinstance(sh["maxPublished"], int) and not isinstance(sh["maxPublished"], bool) and 0 <= sh["maxPublished"] <= 100)):
+        return "appearance.sharedThemes has enabled (true/false) and maxPublished (0–100)"
     am = a.get("amoled", {})
     if set(am) - {"enabled"} or any(not isinstance(v, bool) for v in am.values()): return "appearance.amoled has enabled (true/false)"
     sc = a.get("schedule", {})

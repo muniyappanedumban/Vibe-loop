@@ -8,6 +8,7 @@ import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, No
 import { appearanceModes, setAppearance, keyboardChoice, setKeyboardLook, amoledOn, setAmoled, resetAppearance } from '../theme/appearance';
 import { useConfig } from '../lib/config';
 import { HomeWallpaperPicker } from '../chat/Wallpaper';
+import { ThemeStudio } from './ThemeStudio';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS } from '../lib/vibemoji';
@@ -162,6 +163,7 @@ function AppearanceCard() {
       </> : null}
       <Text style={[T.small, { marginTop: 12 }]}>Glow home background</Text>
       <HomeWallpaperPicker />
+      <ThemeStudio />
       <Btn small kind="ghost" title="Reset looks to default" style={{ marginTop: 12 }} onPress={() => resetAppearance()} />
     </Card>
   );

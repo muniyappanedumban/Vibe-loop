@@ -9,7 +9,8 @@ type Mode = 'light' | 'dark' | 'system' | 'schedule';
 type Preset = { id: string; name: string; kind: string; color?: string; colors?: string[]; image?: string; tint?: string; tintOpacity?: number };
 type Ap = { modes?: Partial<Record<'social' | 'chat', Mode[]>>; split?: boolean; defaults?: Partial<Record<'social' | 'chat', Mode>>;
   wallpapers?: { enabled?: boolean; kinds?: Record<string, boolean>; presets?: Preset[] }; keyboard?: { enabled?: boolean };
-  amoled?: { enabled?: boolean }; schedule?: { from?: string; to?: string } };
+  amoled?: { enabled?: boolean }; schedule?: { from?: string; to?: string };
+  colorStudio?: { enabled?: boolean }; sharedThemes?: { enabled?: boolean; maxPublished?: number } };
 const MODES: Mode[] = ['light', 'dark', 'system', 'schedule'];
 const KINDS = ['plain', 'color', 'gradient', 'photo', 'personal', 'dark', 'filter'];
 const MOD = { social: 'Glow', chat: 'Hush' } as const;
@@ -57,6 +58,9 @@ export function AppearancePage() {
         <label><input type="checkbox" checked={val('amoled')?.enabled !== false} onChange={e => setAp({ ...ap, amoled: { enabled: e.target.checked } })} /> Offer pure-black (AMOLED) dark</label><br />
         <span className="small">Night schedule (mode "schedule", phone time): dark from <input type="time" value={val('schedule')?.from ?? '19:00'} onChange={e => setAp({ ...ap, schedule: { ...(val('schedule') ?? {}), from: e.target.value } })} />
           {' '}to <input type="time" value={val('schedule')?.to ?? '07:00'} onChange={e => setAp({ ...ap, schedule: { ...(val('schedule') ?? {}), to: e.target.value } })} /></span><br />
+        <label><input type="checkbox" checked={!!val('colorStudio')?.enabled} onChange={e => setAp({ ...ap, colorStudio: { enabled: e.target.checked } })} /> Personal colour studio (people pick their own Glow/Hush colours; WCAG AA enforced)</label><br />
+        <label><input type="checkbox" checked={!!val('sharedThemes')?.enabled} onChange={e => setAp({ ...ap, sharedThemes: { ...(val('sharedThemes') ?? {}), enabled: e.target.checked } })} /> Shareable themes (share/import by code; reports go to Speak Up)</label>{' '}
+        max per person <input type="number" min={0} max={100} value={val('sharedThemes')?.maxPublished ?? 10} style={{ width: 60 }} onChange={e => setAp({ ...ap, sharedThemes: { ...(val('sharedThemes') ?? {}), maxPublished: Number(e.target.value) } })} /><br />
         <label><input type="checkbox" checked={val('keyboard')?.enabled !== false} onChange={e => setAp({ ...ap, keyboard: { enabled: e.target.checked } })} /> Offer a keyboard look choice (iOS; Android follows the phone)</label>
       </Card>
       <Card title="Hush chat wallpapers">
@@ -67,6 +71,23 @@ export function AppearancePage() {
         <textarea value={json} onChange={e => setJson(e.target.value)} rows={12} style={{ width: '100%', fontFamily: 'monospace' }} />
       </Card>
       <div><button className="btn" onClick={save}>Save {layer}</button></div>
+      <ReportedThemes />
     </div>
+  );
+}
+
+function ReportedThemes() {
+  const { Card } = KIT;
+  const r = useApi<{ code: string; name: string; module: string; reports: number; hidden: boolean; owner: string }[]>('/admin/themes?reported=true');
+  const act = async (code: string, action: 'hide' | 'unhide') => { await api(`/admin/themes/${code}/${action}`, { method: 'POST' }); r.reload(); };
+  return (
+    <Card title="Reported shared themes">
+      {!r.data ? <p className="muted">{r.error ?? 'Loading…'}</p> : !r.data.length ? <p className="muted">No reports.</p> : (
+        <table><thead><tr><th>Code</th><th>Name</th><th>App</th><th>Reports</th><th>Owner</th><th></th></tr></thead><tbody>
+          {r.data.map(t => <tr key={t.code}><td>{t.code}</td><td>{t.name}</td><td>{t.module}</td><td>{t.reports}</td><td>{t.owner}</td>
+            <td><button className="btn" onClick={() => act(t.code, t.hidden ? 'unhide' : 'hide')}>{t.hidden ? 'Unhide' : 'Hide everywhere'}</button></td></tr>)}
+        </tbody></table>)}
+      <p className="muted small">Each report is also a Speak Up ticket (target: theme). Hide/unhide is audited.</p>
+    </Card>
   );
 }

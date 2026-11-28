@@ -31,7 +31,7 @@ Status: **EXISTS** on develop · **IN_PR** written, open PR · **PARTIAL** · **
 | Per-app font scale | IN_PR | #333 text size — global |
 | Per-app motion | DUP | Reduce Motion is OS/app-wide by design (accessibility) |
 | Pairing favorites / reset | MISSING | low value — skip unless asked |
-| **M005 Color studio** (Primary … Error) | EXISTS (admin) | Theme Studio colour keys + WCAG check; #360 adds border/button; per-user colour studio MISSING (owner decision: user-defined colours vs brand) |
+| **M005 Color studio** (Primary … Error) | EXISTS (admin) | Theme Studio colour keys + WCAG check; #360 adds border/button; per-user colour studio IN_PR #423 (vlq #296): bg/cards/text/buttons/highlights per app, WCAG AA refused or auto-fixed, switch off by default |
 | **M006 Wallpaper studio** | | |
 | Chat wallpaper, Gradient, Solid color, Photo | IN_PR | #423 |
 | Group / Contact wallpaper | DUP | groups and DMs are chats → per-chat wallpaper (#423) |
@@ -47,12 +47,11 @@ Status: **EXISTS** on develop · **IN_PR** written, open PR · **PARTIAL** · **
 | Key shape, Key border, Key size, Keyboard height, Number row, One-handed layout, Haptic setting | N-A | the system keyboard (Gboard / iOS) owns these; VibeLoop does not ship an input method |
 | Toolbar | EXISTS | composer toolbar (emoji, attach, voice) in Hush |
 | **M010 Theme library** | | |
-| Browse / Preview / Favorite / Collections / Search / Tags | PARTIAL | admin presets are the library (themes + wallpapers); a user-facing browse screen with favourites is MISSING |
-| Creator profile, Import, Export, Report theme | MISSING | user-made shareable themes need moderation + abuse review → owner decision before building |
+| Browse / Preview / Favorite / Collections / Search / Tags | PARTIAL | admin presets are the library; share-by-code with preview IN_PR #423; public browse/search/favourites MISSING (needs discovery + moderation scale — later) |
+| Creator profile, Import, Export, Report theme | IN_PR (Import/Export/Report) · MISSING (Creator profile) | #423 (vlq #296): publish → code, import with preview, report → Speak Up ticket, staff hide everywhere, per-person limit, erased with the account |
 
 ## Build next (vibeloop3, small, real behaviour only)
 1. ~~Theme reset~~ and 2. ~~Glow home wallpaper~~ — done in #423.
 3. Theme preview before applying (M004 a4) in Appearance.
 
-## Needs an owner decision
-- Per-user colour studio (M005) and user-made shareable themes (M010 creator/import/export/report).
+## Owner decision (28 Nov, via vibeloop1): yes to the colour studio and shareable themes — built in #423 (vlq #296).

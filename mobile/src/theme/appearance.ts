@@ -15,13 +15,16 @@ const KEY = 'vl.appearance';                 // legacy single choice (#161) — 
 const KEYS: Record<Mod, string> = { social: 'vl.appearance.social', chat: 'vl.appearance.chat' };
 const DEF_KEY = 'vl.appearance.defaults';    // last admin defaults seen, so first boot after sign-in respects them
 const KB_KEY = 'vl.keyboard';
-const AMO_KEY = 'vl.amoled';                // pure-black dark (OLED)
+const AMO_KEY = 'vl.amoled';
+const MYC_KEY = 'vl.mycolors';             // APPEAR-3 personal colours {glow?, hush?} (server-checked for contrast)                // pure-black dark (OLED)
 const SCH_KEY = 'vl.appearance.schedule';   // admin's dark-hours window, cached
 const ok = (v: any): v is AppearanceMode => v === 'light' || v === 'dark' || v === 'system' || v === 'schedule';
 let cur: Record<Mod, AppearanceMode> = { social: 'light', chat: 'light' };
 let chosen: Record<Mod, boolean> = { social: false, chat: false };
 let kb: KeyboardLook = 'auto';
 let amoled = false; let amoledAllowed = true;
+type Pal = { bg: string; surface: string; ink: string; primary: string; accent: string };
+let mine: { glow?: Pal; hush?: Pal } = {};
 let sched = { from: '19:00', to: '07:00' };
 const mins = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 /** Inside the dark-hours window right now (phone time)? Handles windows that cross midnight. */
@@ -30,7 +33,7 @@ export function inDarkHours(d = new Date()) { const n = d.getHours() * 60 + d.ge
 export async function loadAppearance(): Promise<Record<Mod, AppearanceMode>> {
   try {
     const [legacy, so, ch, defs, k, amo, sc] = await Promise.all([KEY, KEYS.social, KEYS.chat, DEF_KEY, KB_KEY, AMO_KEY, SCH_KEY].map(x => AsyncStorage.getItem(x)));
-    amoled = amo === '1'; if (sc) { const v = JSON.parse(sc); if (v?.from && v?.to) sched = v; if (v?.amoledAllowed === false) amoledAllowed = false; }
+    amoled = amo === '1'; try { mine = JSON.parse((await AsyncStorage.getItem(MYC_KEY)) || '{}') || {}; } catch {} if (sc) { const v = JSON.parse(sc); if (v?.from && v?.to) sched = v; if (v?.amoledAllowed === false) amoledAllowed = false; }
     const d = defs ? JSON.parse(defs) : {};
     for (const [m, v] of [['social', so], ['chat', ch]] as [Mod, string | null][]) {
       const pick = ok(v) ? v : ok(legacy) ? legacy : ok(d[m]) ? d[m] : (m === 'chat' ? 'system' : 'light');
@@ -63,7 +66,21 @@ export async function syncAppearanceDefaults(a?: { defaults?: Partial<Record<Mod
 export function applyAppearance(_m?: unknown) {
   if (isDark('social')) applyGlowDark();
   if (isDark('chat')) applyHushDark();
+  const g = mine.glow, h = mine.hush;   // personal colours win over light/dark (already WCAG-checked by the server)
+  if (g) { Object.assign(C, { bg: g.bg, surface: g.surface, ink: g.ink, ink2: g.ink, violet: g.primary, pink: g.accent });
+    for (const k of ['h1', 'h2', 'h3', 'body'] as const) (T[k] as any).color = C.ink; }
+  if (h) Object.assign(CC, { bg: h.bg, surface: h.surface, ink: h.ink, ink2: h.ink, teal: h.primary, aqua: h.accent });
 }
+/** After /app-config: fetch my colours (only when the admin has the colour studio on) and keep them for the next start. */
+export async function syncMyColors(enabled?: boolean) {
+  try {
+    if (!enabled) { await AsyncStorage.removeItem(MYC_KEY); return; }
+    const { call, online } = require('../lib/api'); if (!online()) return;
+    const r = await call('GET', '/me/theme-colors'); await AsyncStorage.setItem(MYC_KEY, JSON.stringify(r?.colors ?? {}));
+  } catch {}
+}
+export const myColors = () => mine;
+export function restartToApply() { if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; } try { const U = require('expo-updates'); U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} } }
 function applyGlowDark() {
   Object.assign(C, { bg: '#0B1020', surface: '#161C2F', ink: '#EEF1FA', ink2: '#D9DEEC', inkSoft: '#9AA3BD', line: '#28304A', track: '#232A40',
     violetSoft: '#1F2552', pinkSoft: '#232750', mintSoft: '#123A2E', dangerSoft: '#3D1B22', moneySoft: '#113322', warnSoft: '#3A2E10', money: '#3CCB86', warn: '#F2C14E', white: '#FFFFFF' });
@@ -85,7 +102,8 @@ function applyHushDark() {
 /** CAT10K theme reset: forget my choices (modes, AMOLED, keyboard) so the admin defaults apply, and clear chat wallpapers/bubbles. */
 export async function resetAppearance() {
   try { const { call, online } = require('../lib/api'); if (online()) await call('POST', '/me/appearance/reset'); } catch {}
-  await AsyncStorage.multiRemove([KEY, KEYS.social, KEYS.chat, KB_KEY, AMO_KEY, 'vl.glow.homeWallpaper']);
+  await AsyncStorage.multiRemove([KEY, KEYS.social, KEYS.chat, KB_KEY, AMO_KEY, 'vl.glow.homeWallpaper', MYC_KEY]);
+  try { const { call, online } = require('../lib/api'); if (online()) { await call('DELETE', '/me/theme-colors?module=glow'); await call('DELETE', '/me/theme-colors?module=hush'); } } catch {}
   if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; }
   try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} }
 }

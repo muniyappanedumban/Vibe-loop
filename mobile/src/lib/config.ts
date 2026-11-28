@@ -21,6 +21,7 @@ export type AppConfig = {
 export type Wallpaper = { id: string; name: string; kind: 'plain' | 'color' | 'gradient' | 'photo' | 'dark' | 'filter'; color?: string; colors?: string[]; image?: string; tint?: string; tintOpacity?: number };
 export type AppearanceCfg = { modes: Record<'social' | 'chat', ('light' | 'dark' | 'system' | 'schedule')[]>; split: boolean; defaults: Record<'social' | 'chat', 'light' | 'dark' | 'system' | 'schedule'>;
   amoled?: { enabled: boolean }; schedule?: { from: string; to: string };
+  colorStudio?: { enabled: boolean }; sharedThemes?: { enabled: boolean; maxPublished: number };
   wallpapers: { enabled: boolean; kinds: Record<string, boolean>; presets: Wallpaper[] }; keyboard: { enabled: boolean } };
 export type Aud3 = 'everyone' | 'friends' | 'nobody';
 export type UserAppDefaults = {
@@ -62,7 +63,7 @@ export async function loadConfig() {
     // Signed in: the profile's language is the source of truth (Region & Lingo PATCHes it), so don't send the cached
     // one — a ?lang= query overrides the profile on the server, which kept a newly picked language from ever applying.
     const signedIn = (() => { try { return require('./api').online(); } catch { return false; } })();
-    const cfg = await call<AppConfig>('GET', signedIn ? '/app-config' : `/app-config?lang=${lang}`); useConfig.setState({ cfg: { ...DEFAULT_CONFIG, ...cfg }, loadedAt: Date.now(), error: null }); require('./rtl').syncRtl(cfg.resolvedFor?.lang ?? 'en', (cfg.features as any)?.rtlLayout === true).catch(() => {}); await syncTheme(cfg.theme); require('../theme/appearance').syncAppearanceDefaults(cfg.appearance).catch(() => {}); }
+    const cfg = await call<AppConfig>('GET', signedIn ? '/app-config' : `/app-config?lang=${lang}`); useConfig.setState({ cfg: { ...DEFAULT_CONFIG, ...cfg }, loadedAt: Date.now(), error: null }); require('./rtl').syncRtl(cfg.resolvedFor?.lang ?? 'en', (cfg.features as any)?.rtlLayout === true).catch(() => {}); await syncTheme(cfg.theme); require('../theme/appearance').syncAppearanceDefaults(cfg.appearance).catch(() => {}); require('../theme/appearance').syncMyColors(cfg.appearance?.colorStudio?.enabled).catch(() => {}); }
   catch (e: any) { useConfig.setState({ error: e.message }); }
 }
 /** Translate a UI string from the server-provided language pack, falling back to the English text. */
