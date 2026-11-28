@@ -124,7 +124,7 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
     <Card style={{ marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Icon name="eye" size={18} color={C.inkSoft} />
       <Text style={[T.small, { flex: 1 }]}>{(gone.reason as string) === 'archived' ? 'Archived — only you can see it now (Me → Archive).' : (gone.reason as string) === 'muted' ? `${c.name} is muted for 7 days.` : gone.reason === 'author' ? `You'll see less from ${c.name}.` : 'Got it — you\'ll see fewer posts like this.'}</Text>
-      <Pressable onPress={() => ((gone.reason as string) === 'archived' ? apiCall('POST', `/posts/${p.id}/unarchive`) : (gone.reason as string) === 'muted' ? apiCall('DELETE', `/me/content-prefs/${gone.target}`) : apiCall('DELETE', `/me/not-interested/${gone.reason}/${encodeURIComponent(gone.target)}`)).then(() => setGone(null)).catch(() => setGone(null))} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>Undo</Text></Pressable>
+      <Pressable onPress={() => (useFlash.setState({ cur: null }), (gone.reason as string) === 'archived' ? apiCall('POST', `/posts/${p.id}/unarchive`) : (gone.reason as string) === 'muted' ? apiCall('DELETE', `/me/content-prefs/${gone.target}`) : apiCall('DELETE', `/me/not-interested/${gone.reason}/${encodeURIComponent(gone.target)}`)).then(() => setGone(null)).catch(() => setGone(null))} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>Undo</Text></Pressable>
     </Card>);
   return (
     <Card style={{ padding: 0, overflow: 'hidden', marginBottom: 16 }}>
