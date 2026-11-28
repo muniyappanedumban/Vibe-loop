@@ -112,6 +112,24 @@ export function CallScreen({ navigation, route }: any) {
   useEffect(() => { if (rt === 'live' && stateRef.current === 'reconnecting') restart(); }, [rt]);
   const live = state === 'connected' || state === 'reconnecting';
   useEffect(() => { if (!live) return; const t = setInterval(() => setSecs(x => x + 1), 1000); return () => clearInterval(t); }, [live]);
+  // EM-12-047 network quality from WebRTC stats: round-trip time + packet loss over the last few seconds.
+  const [quality, setQuality] = useState<'good' | 'fair' | 'poor' | null>(null); const lastLoss = useRef<{ lost: number; got: number } | null>(null);
+  useEffect(() => {
+    if (!live) { setQuality(null); return; }
+    const t = setInterval(async () => {
+      try {
+        const st = await pc.current?.getStats?.(); if (!st) return; let rtt: number | null = null; let lost = 0, got = 0;
+        st.forEach((r: any) => {
+          if (r.type === 'candidate-pair' && (r.nominated || r.state === 'succeeded') && typeof r.currentRoundTripTime === 'number') rtt = r.currentRoundTripTime;
+          if (r.type === 'inbound-rtp' && !r.isRemote) { lost += r.packetsLost ?? 0; got += r.packetsReceived ?? 0; }
+        });
+        const prev = lastLoss.current; lastLoss.current = { lost, got };
+        const dl = prev ? Math.max(0, lost - prev.lost) : 0, dg = prev ? Math.max(0, got - prev.got) : 0; const loss = dl + dg ? dl / (dl + dg) : 0;
+        setQuality((rtt ?? 0) > 0.6 || loss > 0.08 ? 'poor' : (rtt ?? 0) > 0.3 || loss > 0.03 ? 'fair' : 'good');
+      } catch { /* stats unavailable on this platform */ }
+    }, 3000);
+    return () => clearInterval(t);
+  }, [live]);
   const toggleMute = () => { stream.current?.getAudioTracks().forEach((t: any) => (t.enabled = muted)); setMuted(!muted); if (v2) tell({ muted: !muted }); };
   const toggleCam = () => { stream.current?.getVideoTracks().forEach((t: any) => (t.enabled = camOff)); setCamOff(!camOff); if (v2) tell({ camOff: !camOff }); };
   const toggleSpeaker = () => { routeAudio(!speaker); setSpeaker(!speaker); };
@@ -120,7 +138,7 @@ export function CallScreen({ navigation, route }: any) {
   const first = (who?.name ?? 'Friend').split(' ')[0];
   const notes = live && v2 ? [peerSt.reconnecting && `${first}'s connection dropped — reconnecting`, peerSt.muted && `${first} is muted`, media === 'video' && peerSt.camOff && `${first} turned their camera off`].filter(Boolean) as string[] : [];
   const Btn = ({ on, icon, label: l, onPress }: { on?: boolean; icon: any; label: string; onPress: () => void }) => (
-    <Pressable accessibilityRole="button" onPress={onPress} style={[cs.btn, { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={l} accessibilityState={{ selected: !!on }}><ChatIcon name={icon} size={28} color={on ? '#0B1F24' : '#fff'} /></Pressable>
+    <Pressable onPress={onPress} style={[cs.btn, { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={l} accessibilityState={{ selected: !!on }}><ChatIcon name={icon} size={28} color={on ? '#0B1F24' : '#fff'} /></Pressable>
   );
   return (
     <View style={{ flex: 1, backgroundColor: '#0B1F24' }}>
@@ -130,17 +148,18 @@ export function CallScreen({ navigation, route }: any) {
         <CAvatar name={who?.name ?? 'Friend'} h={who?.hue ?? 190} size={110} />
         <Text style={{ color: '#fff', fontSize: 26, fontWeight: '700' }}>{who?.name ?? 'Friend'}</Text>
         <Text style={{ color: state === 'reconnecting' ? '#FFD580' : 'rgba(255,255,255,.75)', fontWeight: '700' }} accessibilityLiveRegion="polite">{media === 'video' ? 'Face Call' : 'Voice Call'} · {label}</Text>
+        {quality ? <Text accessibilityLiveRegion="polite" style={{ color: quality === 'good' ? '#9EF0C4' : quality === 'fair' ? '#FFD580' : '#FFB4B4', fontSize: 13, fontWeight: '700' }}>{quality === 'good' ? '▮▮▮ Good connection' : quality === 'fair' ? '▮▮▯ Fair connection' : '▮▯▯ Weak connection — video may freeze'}</Text> : null}
         {notes.map(n => <Text key={n} style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '600', backgroundColor: 'rgba(255,255,255,.12)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, overflow: 'hidden' }}>{n}</Text>)}
         {err ? <Text style={{ color: '#FFB4B4', fontWeight: '700', textAlign: 'center', paddingHorizontal: 30 }}>{err}</Text> : null}
         {Platform.OS === 'web' && media === 'video' ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12 }}>Video preview shows in the mobile app</Text> : null}
       </View>
       <View style={{ position: 'absolute', bottom: 60, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 18, paddingHorizontal: 16 }}>
-        {state === 'incoming' ? <Pressable accessibilityRole="button" onPress={answer} style={[cs.btn, { backgroundColor: '#1DB954' }]} accessibilityLabel="Answer"><ChatIcon name="phone" size={30} color="#fff" /></Pressable> : null}
+        {state === 'incoming' ? <Pressable onPress={answer} style={[cs.btn, { backgroundColor: '#1DB954' }]} accessibilityLabel="Answer"><ChatIcon name="phone" size={30} color="#fff" /></Pressable> : null}
         {live ? <Btn on={muted} icon="mute" label={muted ? 'Unmute' : 'Mute'} onPress={toggleMute} /> : null}
         {live && v2 && Platform.OS !== 'web' ? <Btn on={speaker} icon="speaker" label={speaker ? 'Use earpiece' : 'Use speaker'} onPress={toggleSpeaker} /> : null}
         {live && media === 'video' ? <Btn on={camOff} icon={camOff ? 'eye' : 'video'} label={camOff ? 'Turn camera on' : 'Turn camera off'} onPress={toggleCam} /> : null}
         {live && media === 'video' && Platform.OS !== 'web' ? <Btn icon="switch" label="Switch camera" onPress={() => stream.current?.getVideoTracks().forEach((t: any) => t._switchCamera?.())} /> : null}
-        {state !== 'ended' ? <Pressable accessibilityRole="button" onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? 'Decline' : 'End call'}><ChatIcon name="close" size={30} color="#fff" /></Pressable> : null}
+        {state !== 'ended' ? <Pressable onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? 'Decline' : 'End call'}><ChatIcon name="close" size={30} color="#fff" /></Pressable> : null}
       </View>
     </View>
   );
@@ -169,6 +188,9 @@ export function LiveCamera({ navigation, route }: any) {
   const ref = useRef<any>(null);
   if (!Cam) return <CScreen><CHeader title="Live Lens" /><CNotReady what="Camera works in the mobile app" why="Open VibeLoop on Android or iOS to use the live camera with lenses and send Zaps." /></CScreen>;
   if (!perm?.granted) return <CScreen><CHeader title="Live Lens" /><CCard style={{ alignItems: 'center', gap: 12, paddingVertical: 30 }}><ChatIcon name="camera" size={48} color={CC.teal} /><Text style={ct.h3}>Allow the camera</Text><CBtn title="Allow camera" onPress={ask} /></CCard></CScreen>;
+  // EM-13-036 countdown timer: off / 3 s / 10 s before the photo is taken (hands-free shots)
+  const [timer, setTimer] = useState<0 | 3 | 10>(0); const [count, setCount] = useState(0);
+  const shoot = () => { if (!timer) return snap(); let n = timer; setCount(n); const t = setInterval(() => { n -= 1; setCount(n); if (n <= 0) { clearInterval(t); snap(); } }, 1000); };
   const snap = async () => { try { const p = await ref.current?.takePictureAsync({ quality: 0.8 }); if (p?.uri) setShot(p.uri); } catch (e: any) { show(e?.message ?? 'Could not take photo', true); } };
   const send = async () => {
     if (!shot) return; setBusy(true);
@@ -182,17 +204,19 @@ export function LiveCamera({ navigation, route }: any) {
       {shot ? <Image source={{ uri: shot }} style={StyleSheet.absoluteFill} /> : <Cam.CameraView ref={ref} style={StyleSheet.absoluteFill} facing={facing} />}
       <View style={StyleSheet.absoluteFill} pointerEvents="none"><LensOverlay lens={lens} /></View>
       <View style={{ position: 'absolute', top: 50, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Pressable accessibilityRole="button" onPress={() => navigation.goBack()} accessibilityLabel="Close" style={lc.round}><ChatIcon name="close" size={22} color="#fff" /></Pressable>
+        <Pressable onPress={() => navigation.goBack()} accessibilityLabel="Close" style={lc.round}><ChatIcon name="close" size={22} color="#fff" /></Pressable>
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{convId ? `Zap to ${route?.params?.title ?? 'chat'}` : 'Live Lens'}</Text>
-        <Pressable accessibilityRole="button" onPress={() => setFacing(f => (f === 'front' ? 'back' : 'front'))} accessibilityLabel="Flip camera" style={lc.round}><ChatIcon name="switch" size={22} color="#fff" /></Pressable>
+        <Pressable onPress={() => setFacing(f => (f === 'front' ? 'back' : 'front'))} accessibilityLabel="Flip camera" style={lc.round}><ChatIcon name="switch" size={22} color="#fff" /></Pressable>
       </View>
       <View style={{ position: 'absolute', bottom: 36, left: 0, right: 0 }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, marginBottom: 18 }}>
           {LENSES.map(l => <Pressable key={l.key} onPress={() => setLens(l.key)} style={[lc.lens, lens === l.key && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{(l as any).name ?? l.key}</Text></Pressable>)}
         </ScrollView>
+        {count > 0 ? <Text style={{ color: '#fff', fontSize: 72, fontWeight: '900', textAlign: 'center', marginBottom: 12 }} accessibilityLiveRegion="polite">{count}</Text> : null}
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 30 }}>
           {shot ? <><CBtn title="Retake" kind="ghost" onPress={() => setShot(null)} /><CBtn title={busy ? 'Sending…' : convId ? 'Send Zap' : 'Use for a Drop'} onPress={send} /></>
-            : <Pressable accessibilityRole="button" onPress={snap} accessibilityLabel="Take photo" style={lc.shutter} />}
+            : <><Pressable onPress={() => setTimer(t => (t === 0 ? 3 : t === 3 ? 10 : 0))} accessibilityRole="button" accessibilityLabel={`Timer ${timer ? timer + ' seconds' : 'off'}`} style={lc.round}><Text style={{ color: '#fff', fontWeight: '800' }}>{timer ? `${timer}s` : 'Off'}</Text></Pressable>
+              <Pressable onPress={shoot} disabled={count > 0} accessibilityRole="button" accessibilityLabel="Take photo" style={lc.shutter} /></>}
         </View>
         <Text style={{ color: 'rgba(255,255,255,.7)', textAlign: 'center', fontSize: 11, marginTop: 10 }}>Lenses are colour & frame overlays. Face-tracking AR masks are planned (needs an on-device face model).</Text>
       </View>
@@ -241,13 +265,13 @@ export function SparkExtras({ id, mine, bottom, onSent }: { id: string; mine: bo
   if (!on || !online()) return null;
   if (mine) return (
     <View style={{ position: 'absolute', left: 16, right: 16, bottom }}>
-      <Pressable accessibilityRole="button" onPress={() => setOpen(!open)} accessibilityLabel="Seen by" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>Seen by {viewers?.length ?? 0}</Text></Pressable>
+      <Pressable onPress={() => setOpen(!open)} accessibilityLabel="Seen by" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>Seen by {viewers?.length ?? 0}</Text></Pressable>
       {open ? <View style={{ backgroundColor: 'rgba(0,0,0,.7)', borderRadius: 16, padding: 12, marginTop: 8, maxHeight: 260 }}>{(viewers ?? []).map(v => <Text key={v.user?.id} style={{ color: '#fff', fontWeight: '700', paddingVertical: 4 }}>{v.user?.name} · {when(v.viewedAt)}</Text>)}{!viewers?.length ? <Text style={{ color: '#fff' }}>No views yet</Text> : null}</View> : null}
     </View>);
   return (
     <View style={{ position: 'absolute', left: 16, right: 16, bottom, flexDirection: 'row', gap: 8, alignItems: 'center' }}>
       <TextInput value={txt} onChangeText={setTxt} placeholder="Reply privately…" placeholderTextColor="rgba(255,255,255,.7)" style={{ flex: 1, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.7)', color: '#fff', paddingHorizontal: 16, fontWeight: '700' }} accessibilityLabel="Reply to story" />
-      {txt.trim() ? <Pressable accessibilityRole="button" onPress={() => call('POST', `/sparks/${id}/reply`, { text: txt.trim() }).then(() => { setTxt(''); onSent?.('Reply sent to Hush'); }).catch(e => onSent?.(e.message))} accessibilityLabel="Send reply" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="send" size={20} color="#0B1F24" /></Pressable> : null}
+      {txt.trim() ? <Pressable onPress={() => call('POST', `/sparks/${id}/reply`, { text: txt.trim() }).then(() => { setTxt(''); onSent?.('Reply sent to Hush'); }).catch(e => onSent?.(e.message))} accessibilityLabel="Send reply" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="send" size={20} color="#0B1F24" /></Pressable> : null}
     </View>);
 }
 

@@ -45,7 +45,7 @@ export function CreateHub({ navigation }: any) {
       </Section>
       <Section title="Style presets">
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {['Cinema', 'Shorts', 'Comedy', 'Educational', 'Podcast', 'Series'].map((p, i) => <Chip key={p} label={p} icon="spark" active={i === 2} />)}
+          {([['Cinema', 'Cinema'], ['Shorts', 'Shorts'], ['Comedy', 'Comedy short'], ['Educational', 'Educational'], ['Podcast', 'Podcast clip'], ['Series', 'Series episode']] as const).map(([p, tpl]) => <Chip key={p} label={p} icon="spark" onPress={() => navigation.navigate('NewLoop', { template: tpl })} />)}
         </ScrollView>
       </Section>
     </Screen>

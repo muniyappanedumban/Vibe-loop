@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, NotReady, useToast, Field, Bar, Segmented } from '../components/UI';
-import { appearanceMode, setAppearance, AppearanceMode } from '../theme/appearance';
+import { a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode } from '../theme/appearance';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS } from '../lib/vibemoji';
@@ -135,12 +135,27 @@ function AppearanceCard() {
     </Card>
   );
 }
+/** EM-18-022 / 024: bigger text and high contrast (applied at start-up like Dark; the app restarts once). */
+function AccessibilityCard() {
+  const [a, setA] = useState(a11yPrefs());
+  const save = (n: typeof a) => { setA(n); setA11y(n); };
+  return (
+    <Card style={{ marginBottom: 12 }}>
+      <Text style={T.h3}>Text and contrast</Text>
+      <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>Your phone's text size still applies; this adds a step on top. The app restarts once to apply it.</Text>
+      <Segmented options={[{ key: 's', label: 'Small' }, { key: 'm', label: 'Default' }, { key: 'l', label: 'Large' }, { key: 'xl', label: 'Largest' }]} value={a.text}
+        onChange={(v: string) => save({ ...a, text: v as any })} />
+      <View style={{ marginTop: 10 }}><Toggle label="High contrast — darker text and clearer borders" value={a.contrast} onChange={v => save({ ...a, contrast: v })} /></View>
+    </Card>
+  );
+}
 export function SettingsHub({ navigation }: any) {
   return (
     <Screen>
       <SyncCard navigation={navigation} />
       <Header title="Control Room" sub="Everything, in one place" />
       <AppearanceCard />
+      <AccessibilityCard />
       <Card>{SET_SECTIONS.map(x => <Row key={x.key} icon={x.icon as any} title={x.t} sub={x.d} onPress={() => navigation.navigate('Settings', { section: x.key })} />)}</Card>
       <Card style={{ marginTop: 12 }}>
         <Row icon="bulb" tint={C.violet} title="Help & Support" sub="Help Hub, House Rules, Privacy Promise, SOS Lane, Hit Us Up" onPress={() => navigation.navigate('ContentHub')} />
@@ -162,8 +177,13 @@ export function SettingsHub({ navigation }: any) {
       <Card style={{ marginTop: 12 }}>
         <Row icon="bolt" tint={C.violet} title="My Boosts" sub="Boosted Drops & Blinks · paid vs organic reach" onPress={() => navigation.navigate('Boosts')} />
         <Row icon="chart" tint={C.violet} title="Ads Manager" sub="Promote your business on Glow" onPress={() => navigation.navigate('Business')} />
+        <Row icon="user" tint={C.violet} title="Account mode" sub="General, Professional or Organisation" onPress={() => navigation.navigate('AccountMode')} />
         <Row icon="spark" tint={C.violet} title="Stream preferences" sub="Interests, dial, hidden posts, search history" onPress={() => navigation.navigate('FeedPrefs')} />
         <Row icon="shop" tint={C.violet} title="Ad preferences" sub="Personalised ads, hide & report" onPress={() => navigation.navigate('AdPreferences')} />
+        <Row icon="eye" tint={C.violet} title="Archive" sub="Drops only you can see" onPress={() => navigation.navigate('PostArchive')} />
+        <Row icon="shield" tint={C.violet} title="Privacy & safety checkup" sub="Quick checks for Glow and Hush, one tap to fix" onPress={() => navigation.navigate('PrivacyCheckup')} />
+        <Row icon="clock" tint={C.violet} title="Recall" sub="Drops you viewed recently" onPress={() => navigation.navigate('Recall')} />
+        <Row icon="users" tint={C.violet} title="Collab requests" sub="Drops you were tagged on as a collaborator" onPress={() => navigation.navigate('CollabRequests')} />
         <Row icon="loops" tint={C.violet} title="About VibeLoop" sub="Version, who makes it" onPress={() => navigation.navigate('HushAbout', { module: 'glow' })} />
       </Card>
       <MadeBy style={{ marginTop: 8 }} />

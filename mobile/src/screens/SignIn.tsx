@@ -25,7 +25,10 @@ export const handleProblem = (h: string) => {
 export default function SignIn({ navigation, route }: any) {
   const sess = useSession(); const adding = !!route?.params?.add;
   const [tab, setTab] = useState<'in' | 'up'>('in'); const [step, setStep] = useState<'id' | 'code' | 'mfa' | 'verify2' | 'device'>('id'); const [mfaTicket, setMfaTicket] = useState(''); const [mfaCode, setMfaCode] = useState('');
+  const [avail, setAvail] = useState<{ h: string; available: boolean; reason: string | null } | null>(null);
   const [ident, setIdent] = useState(''); const [handle, setHandle] = useState(''); const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [dob, setDob] = useState(''); const [phone, setPhone] = useState('');
+  // EM-17-008: ask the server whether the @ID is free (debounced; format errors are caught locally first)
+  useEffect(() => { const h = handle.replace(/^@/, ''); if (!h || handleProblem(handle)) return; const t = setTimeout(() => call<any>('GET', `/handles/check?h=${encodeURIComponent(h)}`).then(r => setAvail({ h: handle, ...r })).catch(() => setAvail(null)), 400); return () => clearTimeout(t); }, [handle]);
   // #137 sign-up verifies both: separate codes, tickets and resend timers for email and SMS
   // device sign-in: code from a signed-in device, or approve there (no SMS/email)
   const [dMode, setDMode] = useState<'code' | 'approve'>('code'); const [dHandle, setDHandle] = useState(''); const [dCode, setDCode] = useState(''); const [approve, setApprove] = useState<{ requestId: string; secret: string; until: number; state: string } | null>(null);
@@ -146,7 +149,7 @@ export default function SignIn({ navigation, route }: any) {
             <Field label="Phone number, email or @ID" value={ident} onChangeText={setIdent} autoCapitalize="none" autoCorrect={false} placeholder="98765 43210 or you@example.com" autoComplete="username" />
           ) : (<>
             <Field label="Your @ID (public username)" value={handle} onChangeText={t => setHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@yourname" />
-            <Text style={[T.small, { marginTop: -6, marginBottom: 10, color: handle && handleProblem(handle) ? C.danger : C.inkSoft }]}>{handle ? handleProblem(handle) ?? `✓ dendo.one/@${handle.replace(/^@/, '')} looks good` : 'Your @ID is public. Your sign-in stays private.'}</Text>
+            <Text style={[T.small, { marginTop: -6, marginBottom: 10, color: handle && (handleProblem(handle) || avail?.available === false) ? C.danger : C.inkSoft }]} accessibilityLiveRegion="polite">{handle ? handleProblem(handle) ?? (avail?.h === handle ? (avail.available ? `✓ @${handle.replace(/^@/, '')} is free` : avail.reason) : `dendo.one/@${handle.replace(/^@/, '')} — we'll confirm it's free when you sign up`) : 'Your @ID is public. Your sign-in stays private.'}</Text>
             <Field label="Display name" value={name} onChangeText={setName} placeholder="Riya Kapoor" />
             {ageGate ? <Field label={`Date of birth (YYYY-MM-DD) — you must be ${safety?.minAge ?? 13}+`} value={dob} onChangeText={t => setDob(t.replace(/[^0-9-]/g, '').slice(0, 10))} keyboardType="numbers-and-punctuation" placeholder="2004-08-21" /> : null}
             <Field label="Email (for codes & recovery — never shown)" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="you@example.com" />
@@ -213,6 +216,7 @@ export default function SignIn({ navigation, route }: any) {
           </View>
           <Text style={[T.small, { marginTop: 10 }]}>Codes expire in 5 minutes and lock after 5 wrong tries.</Text>
           <Pressable onPress={() => navigation.navigate('AccountRecovery')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: C.violet, fontWeight: '700' }}>Lost access to your email?</Text></Pressable>
+          <Pressable onPress={() => navigation.navigate('ContentHub')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: C.violet, fontWeight: '700' }}>Need help? Help centre</Text></Pressable>
         </>)}
         {/* The API server is a developer setting: release builds always talk to the build-time server (no phishing via a swapped URL). */}
         {__DEV__ ? <Pressable onPress={() => setShowUrl(!showUrl)} style={{ marginTop: 18, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }} hitSlop={8} accessibilityRole="button" accessibilityState={{ expanded: showUrl }}><Icon name="globe" size={16} color={C.inkSoft} /><Text style={T.small}>Server: {url}</Text></Pressable> : null}

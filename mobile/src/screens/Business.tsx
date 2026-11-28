@@ -2,8 +2,9 @@
 // campaign wizard (objective → audience → placements → budget & schedule → creative → review), campaign reports with
 // pause/resume/cancel, billing (GST details, spend limit, auto-recharge), invoices and leads. Ads only ever run in Glow.
 // Amounts from the API are paise; the UI shows rupees. Staging is sandbox money: a SANDBOX badge is always visible there.
+import { openPaymentResult } from './Payments';
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, Linking, StyleSheet } from 'react-native';
+import { View, Text, Pressable, Linking, StyleSheet, Image } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, Segmented, StatStrip, Tag, useToast, LoadError } from '../components/UI';
 import { Icon } from '../components/Icon';
@@ -34,7 +35,7 @@ export function Business({ navigation }: any) {
   const [topup, setTopup] = useState('500');
   const create = async () => { setBusy(true); try { await call('POST', '/business/account', f); show('Business created — we’ll verify it shortly'); acc.reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const addFunds = async () => { const amt = Math.round(Number(topup) * 100); if (!amt) return; setBusy(true);
-    try { const r = await call<any>('POST', '/business/wallet/topup', { amount: amt }); if (r.payUrl) Linking.openURL(r.payUrl).catch(() => {}); show(r.testMode ? 'Test payment opened — the wallet updates when it’s paid' : 'Payment opened'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+    try { const r = await call<any>('POST', '/business/wallet/topup', { amount: amt }); if (r.payUrl) Linking.openURL(r.payUrl).catch(() => {}); if (r.orderId) openPaymentResult(r.orderId); show(r.testMode ? 'Test payment opened — the wallet updates when it’s paid' : 'Payment opened'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   if (!online()) return <Screen><Header title="Ads Manager" /><Card><Text style={T.small}>Sign in to manage ads.</Text></Card></Screen>;
   if (acc.err?.status === 403) return <Screen><Header title="Ads Manager" /><Card><Text style={T.small}>Ads Manager is switched off right now.</Text></Card></Screen>;
   if (acc.err?.status === 404) return (
@@ -91,15 +92,25 @@ export function Business({ navigation }: any) {
 
 // ---------------- campaign wizard ----------------
 const OBJECTIVES: [string, string, string][] = [['reach', 'Reach', 'Show it to as many people as possible'], ['engagement', 'Engagement', 'Reactions, comments and shares'], ['profile_visits', 'Profile visits', 'Send people to your profile'], ['clicks', 'Website clicks', 'Send people to your link']];
-const PLACES: [string, string][] = [['feed', 'Glow stream'], ['explore', 'Roam'], ['flicks', 'Between Flicks'], ['blinks', 'Between Blinks']];
+const PLACES: [string, string][] = [['feed', 'Glow stream'], ['explore', 'Roam'], ['flicks', 'Between Flicks'], ['blinks', 'Between Blinks'],
+  // Hush placements (owner decision 28 Nov: allowed, each switched on and priced by VibeLoop admins; never inside chats or calls)
+  ['hush_inbox', 'Hush chat list'], ['hush_moods', 'Hush Moods'], ['hush_channels', 'Hush Channels discovery'], ['hush_directory', 'Hush business directory']];
 const INTERESTS = ['Food', 'Travel', 'Comedy', 'Music', 'Art', 'Finance', 'Tech', 'Sports', 'Fitness', 'Fashion', 'Gaming', 'Movies', 'Books', 'Education', 'Nature', 'Life'];
-export function BusinessCampaignNew({ navigation }: any) {
+export function BusinessCampaignNew({ navigation, route }: any) {
   const { toast, show } = useToast(); const [step, setStep] = useState(0); const [busy, setBusy] = useState(false);
   const [name, setName] = useState(''); const [objective, setObjective] = useState('reach');
-  const [kind, setKind] = useState<'sponsored_post' | 'profile_promotion'>('sponsored_post'); const [postId, setPostId] = useState<string | null>(null);
+  const pre = route?.params ?? {};   // 'Advertise this Drop' / 'Promote my profile' open the wizard pre-filled
+  const [kind, setKind] = useState<'sponsored_post' | 'profile_promotion'>(pre.kind === 'profile_promotion' ? 'profile_promotion' : 'sponsored_post'); const [postId, setPostId] = useState<string | null>(pre.postId ?? null);
+  // A01: several brands under one business (#490); 404 on older servers → no brand step
+  const brands = useLoad<any[]>('/business/brands'); const myBrands = (Array.isArray(brands.d) ? brands.d : []).filter((b: any) => b.status === 'active'); const [brandId, setBrandId] = useState<string | null>(null);
   const acct = useLoad<any>('/business/account'); const mine = useLoad<any>('/users/me/posts');
-  const allowed: string[] = acct.d?.policy?.placements ?? ['feed', 'explore']; const minBudget = (acct.d?.policy?.minBudget ?? 50000) / 100;
+  const book = useLoad<any>('/pricing');
+  // Hush placements: open only when the admin switch is on AND its price SKU is live in /pricing (ads.hush_<n>_placement_rate)
+  const hushSku = (k: string) => (book.d?.items ?? []).find((i: any) => i.code === `ads.${k}_placement_rate` && i.price > 0);
+  const allowed: string[] = (acct.d?.policy?.placements ?? ['feed', 'explore']).filter((k: string) => !k.startsWith('hush_') || !!hushSku(k)); const minBudget = (acct.d?.policy?.minBudget ?? 50000) / 100;
   const [interests, setInterests] = useState<string[]>([]); const [adultsOnly, setAdultsOnly] = useState(false);
+  // admin price per placement when the server sends one (policy.placementPrices: { place: { cpm|perDay paise } })
+  const priceOf = (k: string): string | undefined => { const h = k.startsWith('hush_') ? hushSku(k) : null; if (h) return `${h.slab ? 'from ' : ''}₹${(h.price / 100).toLocaleString('en-IN')} placement rate`; const p = acct.d?.policy?.placementPrices?.[k]; if (!p) return undefined; const v = p.cpm ?? p.perDay; return v ? `₹${(v / 100).toLocaleString('en-IN')} ${p.cpm ? 'per 1,000 views' : 'per day'}` : undefined; };
   const [places, setPlaces] = useState<string[]>(['feed']); const [budget, setBudget] = useState('500'); const [daily, setDaily] = useState(''); const [days, setDays] = useState(7);
   const [title, setTitle] = useState(''); const [body, setBody] = useState(''); const [cta, setCta] = useState('Learn more'); const [url, setUrl] = useState(''); const tray = useMediaTray(1);
   const STEPS = ['Objective', 'Audience', 'Placements', 'Budget', 'Creative', 'Review'];
@@ -110,7 +121,7 @@ export function BusinessCampaignNew({ navigation }: any) {
       let mediaUrl: string | undefined; if (tray.items.length) mediaUrl = (await tray.uploadAll())[0];
       const now = Date.now(); const start = now + 5 * 60_000;
       const c = await call<any>('POST', '/business/campaigns', { name: name.trim(), objective, type: kind, ...(kind === 'sponsored_post' ? { postId } : {}), pricing: 'cpm', budget: Math.round(Number(budget) * 100), dailyCap: daily ? Math.round(Number(daily) * 100) : null,
-        startAt: start, endAt: start + days * 86_400_000, placements: places, targeting: { interests, adultsOnly }, creative: { title: title.trim(), body: body.trim(), cta: cta.trim() || 'Learn more', ...(url ? { url } : {}), ...(mediaUrl ? { mediaUrl } : {}) } });
+        startAt: start, endAt: start + days * 86_400_000, placements: places, targeting: { interests, adultsOnly }, creative: { title: title.trim(), body: body.trim(), cta: cta.trim() || 'Learn more', ...(url ? { url } : {}), ...(mediaUrl ? { mediaUrl } : {}), ...(brandId ? { brandId } : {}) } });
       if (submit) { try { await call('POST', `/business/campaigns/${c.id}/submit`); show('Submitted for review'); } catch (e: any) { show(`Saved as draft — ${e.message}`, 'err'); } }
       else show('Saved as a draft');
       setTimeout(() => navigation.replace('BusinessCampaign', { id: c.id }), 700);
@@ -124,6 +135,13 @@ export function BusinessCampaignNew({ navigation }: any) {
       <View style={{ flexDirection: 'row', gap: 4, marginBottom: S.md }}>{STEPS.map((_, k) => <View key={k} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: k <= step ? C.violet : C.line }} />)}</View>
       {step === 0 ? (<>
         <Field label="Campaign name" value={name} onChangeText={setName} maxLength={120} placeholder="Diwali sale · Coimbatore" />
+        {myBrands.length ? (<>
+          <Text style={[T.tiny, { marginBottom: 8 }]}>WHICH BRAND IS THIS FOR?</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+            <Chip label={acct.d?.businessName ?? 'My business'} active={!brandId} onPress={() => setBrandId(null)} />
+            {myBrands.map((b: any) => <Chip key={b.id} label={b.verified ? `${b.name} ✓` : b.name} active={brandId === b.id} onPress={() => setBrandId(b.id)} />)}
+          </View>
+        </>) : null}
         <Segmented options={[{ key: 'sponsored_post', label: 'Boost a Drop' }, { key: 'profile_promotion', label: 'Promote my profile' }]} value={kind} onChange={setKind} style={{ marginBottom: 12 }} />
         {kind === 'sponsored_post' ? (<>
           <Text style={[T.tiny, { marginBottom: 8 }]}>PICK THE DROP TO BOOST</Text>
@@ -139,9 +157,9 @@ export function BusinessCampaignNew({ navigation }: any) {
         <Card style={{ marginTop: S.md }}><Row icon="shield" title="Adults only (18+)" sub="Required for restricted categories" right={<Toggle value={adultsOnly} onChange={setAdultsOnly} label="Adults only" />} /></Card>
       </>) : step === 2 ? (<>
         {PLACES.map(([k, t]) => allowed.includes(k)
-          ? <Card key={k} style={{ marginBottom: 8, borderColor: places.includes(k) ? C.violet : C.line }} onPress={() => toggle(places, setPlaces, k)}><Row icon={places.includes(k) ? 'check' : 'image'} title={t} /></Card>
-          : <Card key={k} style={{ marginBottom: 8, opacity: 0.5 }}><Row icon="lock" title={t} sub="Not open to advertisers yet" /></Card>)}
-        <Text style={T.small}>Hush (chats, calls, Moods, Hoods) never shows ads.</Text>
+          ? <Card key={k} style={{ marginBottom: 8, borderColor: places.includes(k) ? C.violet : C.line }} onPress={() => toggle(places, setPlaces, k)}><Row icon={places.includes(k) ? 'check' : 'image'} title={t} sub={priceOf(k)} /></Card>
+          : <Card key={k} style={{ marginBottom: 8, opacity: 0.5 }}><Row icon="lock" title={t} sub={k.startsWith('hush_') ? 'Turned off by VibeLoop' : 'Not open to advertisers yet'} /></Card>)}
+        <Text style={T.small}>Ads never appear inside Hush chats, calls, locked chats, payments, security or support screens.</Text>
       </>) : step === 3 ? (<>
         <Field label={`Total budget (₹, minimum ₹${minBudget.toLocaleString('en-IN')})`} value={budget} onChangeText={v => setBudget(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
         <Field label="Daily cap (₹, optional)" value={daily} onChangeText={v => setDaily(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
@@ -173,6 +191,24 @@ export function BusinessCampaignNew({ navigation }: any) {
 }
 
 // ---------------- campaign detail / report ----------------
+/** How the ad looks to people: Sponsored label + business/brand name + the creative (Vibe Reach §04 preview). */
+function AdPreview({ c }: { c: any }) {
+  const cr = c?.creative ?? {}; const m = String(cr.mediaUrl ?? ''); const img = !m ? null : m.startsWith('/') ? useSession.getState().apiUrl + m : m;
+  return (
+    <Card style={{ marginTop: 12, padding: 0 }}>
+      <Text style={[T.tiny, { padding: 12, paddingBottom: 4 }]}>PREVIEW · HOW PEOPLE SEE IT</Text>
+      <View style={{ paddingHorizontal: 12, paddingBottom: 8 }}><Tag label="SPONSORED" /></View>
+      {img ? <Image source={{ uri: img }} style={{ width: '100%', height: 180 }} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
+      <View style={{ padding: 12, gap: 4 }}>
+        {cr.title ? <Text style={T.h3}>{cr.title}</Text> : <Text style={T.small}>{c?.type === 'sponsored_post' ? 'Your Drop is shown as it is, with the Sponsored label.' : 'Your profile card, with the Sponsored label.'}</Text>}
+        {cr.body ? <Text style={T.small}>{cr.body}</Text> : null}
+        {cr.url ? <Btn small kind="ink" title={cr.cta || 'Learn more'} icon="link" style={{ alignSelf: 'flex-start', marginTop: 6 }} onPress={() => {}} /> : null}
+        <Text style={[T.small, { marginTop: 4 }]}>Shown in: {(c?.placements ?? []).join(', ') || '—'}</Text>
+      </View>
+    </Card>
+  );
+}
+
 export function BusinessCampaign({ route }: any) {
   const id = route?.params?.id; const r = useLoad<any>(`/business/campaigns/${id}/report`); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const act = async (a: 'submit' | 'pause' | 'resume' | 'cancel') => { setBusy(true); try { await call('POST', `/business/campaigns/${id}/${a}`); show(a === 'submit' ? 'Submitted for review' : a === 'pause' ? 'Paused' : a === 'resume' ? 'Resumed' : 'Cancelled'); r.reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -184,6 +220,7 @@ export function BusinessCampaign({ route }: any) {
         {c.reviewNote ? <Card style={{ marginBottom: S.md }}><Row icon="flag" title="Review note" sub={c.reviewNote} /></Card> : null}
         <StatStrip items={[{ label: 'Spent', value: inr(c.spent), money: true }, { label: 'Impressions', value: String(c.impressions ?? 0) }, { label: 'Clicks', value: String(c.clicks ?? 0) }]} />
         <StatStrip style={{ marginTop: 8 }} items={[{ label: 'Reach', value: String(c.reach ?? 0) }, { label: 'CTR', value: c.ctr != null ? `${(c.ctr * 100).toFixed(2)}%` : '—' }, { label: 'Left', value: inr(c.remaining), money: true }]} />
+        <AdPreview c={c} />
         <Card style={{ marginTop: S.md }}>
           <Text style={T.h3}>By day</Text>
           {c.byDay?.length ? <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 110, marginTop: 10 }}>{c.byDay.slice(-14).map((d: any) => (

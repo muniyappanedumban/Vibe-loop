@@ -7,7 +7,7 @@ import { Screen, Header, Card, Btn, Field, Chip, Row, useToast } from './UI';
 import { call, online } from '../lib/api';
 import { ago } from '../lib/util';
 
-type Sticker = { id: string; kind: 'quiz' | 'slider' | 'question' | 'countdown' | 'link'; config: any; answered: boolean; mine: any; responses: number; counts?: number[] | null; average?: number | null; reminders?: number };
+type Sticker = { id: string; kind: 'quiz' | 'slider' | 'question' | 'countdown' | 'link' | 'mention'; config: any; answered: boolean; mine: any; responses: number; counts?: number[] | null; average?: number | null; reminders?: number };
 
 const left = (ms: number) => { const s = Math.max(0, Math.floor((ms - Date.now()) / 1000)); const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${s % 60}s`; };
 
@@ -30,6 +30,11 @@ function StickerCard({ s, mine, onAnswer }: { s: Sticker; mine: boolean; onAnswe
   const [text, setText] = useState(''); const [val, setVal] = useState(50); const [, tick] = useState(0);
   useEffect(() => { if (s.kind !== 'countdown') return; const t = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(t); }, [s.kind]);
   const can = !mine && !s.answered;
+  if (s.kind === 'mention') return (
+    <Pressable onPress={() => { try { require('../../App').navRef?.navigate?.('CreatorProfile', { id: s.config.userId }); } catch {} }} accessibilityRole="button" accessibilityLabel={`Mentioned ${s.config.name}`}
+      style={{ alignSelf: 'center', backgroundColor: 'rgba(255,255,255,.92)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginVertical: 4 }}>
+      <Text style={{ fontWeight: '800', color: '#111' }}>@{String(s.config.handle ?? '').replace(/^@/, '')}</Text>
+    </Pressable>);
   if (s.kind === 'quiz') {
     const total = (s.counts ?? []).reduce((a, b) => a + b, 0);
     return (
@@ -93,7 +98,7 @@ function StickerCard({ s, mine, onAnswer }: { s: Sticker; mine: boolean; onAnswe
 }
 
 // Editor: add stickers to one of your live Blinks, see responses.
-const KINDS = ['quiz', 'slider', 'question', 'countdown', 'link'] as const;
+const KINDS = ['quiz', 'slider', 'question', 'countdown', 'link', 'mention'] as const;
 export const BlinkStickersEdit = withParams(BlinkStickersEditScreen, ['id'], 'Blink');
 function BlinkStickersEditScreen({ route }: any) {
   const id: string = route?.params?.id; const { toast, show } = useToast();
@@ -109,6 +114,7 @@ function BlinkStickersEditScreen({ route }: any) {
     if (kind === 'slider') body.emoji = emoji;
     if (kind === 'countdown') body.endsAt = Date.now() + hours * 3_600_000;
     if (kind === 'link') Object.assign(body, { url, label });
+    if (kind === 'mention') body.handle = label.trim();
     try { await call('POST', `/sparks/${id}/stickers`, body); setPrompt(''); setOpts(['', '']); load(); show('Sticker added'); } catch (e: any) { show(e.message, 'err'); }
   };
   const showResp = (sid: string) => call<any[]>('GET', `/stickers/${sid}/responses`).then(r => setResp(x => ({ ...x, [sid]: r }))).catch(e => show(e.message, 'err'));
@@ -125,7 +131,8 @@ function BlinkStickersEditScreen({ route }: any) {
       {!err && items.length < 3 ? (
         <Card>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{KINDS.map(k => <Chip key={k} label={k} active={kind === k} onPress={() => setKind(k)} />)}</View>
-          {kind !== 'link' ? <Field label="Question / title" value={prompt} onChangeText={setPrompt} maxLength={120} /> : null}
+          {kind === 'mention' ? <Field label="Mention @ID" value={label} onChangeText={setLabel} autoCapitalize="none" placeholder="@friend" maxLength={40} /> : null}
+          {kind !== 'link' && kind !== 'mention' ? <Field label="Question / title" value={prompt} onChangeText={setPrompt} maxLength={120} /> : null}
           {kind === 'quiz' ? (<>
             {opts.map((o, i) => (
               <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

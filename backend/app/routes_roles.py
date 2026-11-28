@@ -5,9 +5,11 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
 from .security import audit
-from .perms import perm, user_perms, role_perms, granular_on, AREAS, PERMISSIONS, EDITABLE_ROLES, DEFAULT_MATRIX, OWNER_ONLY
+from .perms import perm, user_perms, role_perms, granular_on, AREAS, PERMISSIONS, EDITABLE_ROLES, DEFAULT_MATRIX, OWNER_ONLY, ACTION_PERMS, LIMITED, ACTIONS
+GRANTABLE = set(PERMISSIONS) | set(ACTION_PERMS) | set(LIMITED)
 
 router = APIRouter()
+from .stepup import require_step_up as _stepup   # EM-19-031: re-confirm identity before role / scope / break-glass changes
 
 def owner_only(u: M.User = Depends(perm())) -> M.User:
     if u.role != "owner": raise HTTPException(403, f"Requires permission: {OWNER_ONLY}")
@@ -21,16 +23,17 @@ def my_perms(u: M.User = Depends(perm()), db: Session = Depends(get_db)):
 def matrix(u: M.User = Depends(perm("roles.read")), db: Session = Depends(get_db)):
     rows = {r.role: r for r in db.query(M.StaffRole).all()}
     return {"areas": [{"key": k, "label": v} for k, v in AREAS.items()], "permissions": PERMISSIONS, "roles": list(EDITABLE_ROLES),
+            "actions": {"list": list(ACTIONS), "permissions": ACTION_PERMS, "note": "Implied by <area>.write unless the role lists an action for that area or <area>.limited"},
             "matrix": {r: sorted(role_perms(db, r)) for r in EDITABLE_ROLES},
             "custom": {r: {"by": x.updated_by, "at": x.updated_at} for r, x in rows.items()},
             "editable": u.role == "owner", "granular": granular_on(db, u)}
 
-class RolePerms(BaseModel): perms: list[str] = Field(max_length=len(PERMISSIONS))
+class RolePerms(BaseModel): perms: list[str] = Field(max_length=len(GRANTABLE))
 
 @router.put("/admin/roles/{role}")
-def set_role(role: str, b: RolePerms, u: M.User = Depends(owner_only), db: Session = Depends(get_db)):
+def set_role(role: str, b: RolePerms, u: M.User = Depends(owner_only), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
     if role not in EDITABLE_ROLES: raise HTTPException(400, "Unknown or locked role")
-    bad = [p for p in b.perms if p not in PERMISSIONS]
+    bad = [p for p in b.perms if p not in GRANTABLE]
     if bad: raise HTTPException(400, f"Unknown permission: {bad[0]}")
     perms = sorted(set(b.perms))
     row = db.get(M.StaffRole, role)
@@ -40,8 +43,65 @@ def set_role(role: str, b: RolePerms, u: M.User = Depends(owner_only), db: Sessi
     return {"role": role, "perms": perms}
 
 @router.post("/admin/roles/{role}/reset")
-def reset_role(role: str, u: M.User = Depends(owner_only), db: Session = Depends(get_db)):
+def reset_role(role: str, u: M.User = Depends(owner_only), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
     if role not in EDITABLE_ROLES: raise HTTPException(400, "Unknown or locked role")
     if row := db.get(M.StaffRole, role): db.delete(row)
     audit(db, u.handle, "roles.reset", role); db.commit()
     return {"role": role, "perms": sorted(DEFAULT_MATRIX[role])}
+
+
+# ---------- EM-19-020/021 custom roles + permission groups (owner only) ----------
+import re as _re
+from .perms import PERMISSION_GROUPS, CUSTOM_NS
+
+@router.get("/admin/permission-groups")
+def permission_groups(u: M.User = Depends(perm("roles.read"))):
+    return {"groups": {k: sorted(v) for k, v in PERMISSION_GROUPS.items()}}
+
+@router.get("/admin/custom-roles")
+def custom_roles(u: M.User = Depends(perm("roles.read")), db: Session = Depends(get_db)):
+    from sqlalchemy import select
+    defs = {r.key[4:]: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == CUSTOM_NS, M.KV.key.like("def:%")))}
+    holders = {}
+    for r in db.scalars(select(M.KV).where(M.KV.ns == CUSTOM_NS, M.KV.key.like("user:%"))): holders.setdefault((r.value or {}).get("name"), []).append(r.key[5:])
+    return {"roles": {n: {**v, "holders": holders.get(n, [])} for n, v in defs.items()}}
+
+class CustomRoleIn(BaseModel):
+    label: str = Field(min_length=2, max_length=60); groups: list[str] = Field(default_factory=list, max_length=20)
+    perms: list[str] = Field(default_factory=list, max_length=len(GRANTABLE))
+
+@router.put("/admin/custom-roles/{name}")
+def put_custom_role(name: str, b: CustomRoleIn, u: M.User = Depends(owner_only), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
+    if not _re.fullmatch(r"[a-z][a-z0-9_]{2,30}", name): raise HTTPException(400, "Role name: lowercase letters, digits and _ (3–31)")
+    bad = [g for g in b.groups if g not in PERMISSION_GROUPS] + [p for p in b.perms if p not in GRANTABLE]
+    if bad: raise HTTPException(400, f"Unknown group or permission: {bad[0]}")
+    perms = sorted({p for g in b.groups for p in PERMISSION_GROUPS[g]} | set(b.perms))
+    if not perms: raise HTTPException(400, "A role needs at least one permission")
+    val = {"label": b.label, "groups": b.groups, "perms": perms, "by": u.handle, "at": M.now_ms()}
+    from .kvutil import kv_put
+    kv_put(db, CUSTOM_NS, f"def:{name}", val)
+    audit(db, u.handle, "roles.custom_set", f"{name}={','.join(perms)}"); db.commit()
+    return {"name": name, **val}
+
+@router.delete("/admin/custom-roles/{name}")
+def delete_custom_role(name: str, u: M.User = Depends(owner_only), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
+    from sqlalchemy import select
+    if any((r.value or {}).get("name") == name for r in db.scalars(select(M.KV).where(M.KV.ns == CUSTOM_NS, M.KV.key.like("user:%")))):
+        raise HTTPException(409, "Someone still holds this role — reassign them first")
+    row = db.get(M.KV, (CUSTOM_NS, f"def:{name}"))
+    if not row: raise HTTPException(404, "No such role")
+    db.delete(row); audit(db, u.handle, "roles.custom_delete", name); db.commit()
+    return {"deleted": name}
+
+class AssignIn(BaseModel): name: str = Field(min_length=3, max_length=31)
+
+@router.post("/admin/users/{uid}/custom-role")
+def assign_custom_role(uid: str, b: AssignIn, u: M.User = Depends(owner_only), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
+    t = db.get(M.User, uid)
+    if not t or t.role == "owner" or t.id == u.id: raise HTTPException(404, "User not found")
+    if not db.get(M.KV, (CUSTOM_NS, f"def:{b.name}")): raise HTTPException(404, "No such role")
+    t.role = "custom"
+    from .kvutil import kv_put
+    kv_put(db, CUSTOM_NS, f"user:{uid}", {"name": b.name})
+    audit(db, u.handle, "roles.custom_assign", f"{t.handle} → {b.name}"); db.commit()
+    return {"userId": uid, "role": "custom", "customRole": b.name}

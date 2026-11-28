@@ -1,6 +1,6 @@
 # Production readiness gates
 
-Status as of 27 Nov 2026, develop @ 0fdd767
+Status as of 27 Nov 2026, develop @ 0fdd767. **G4 and G7 were updated at e9367c8** (vibeloop1): iOS is in scope and the production environment now exists.
 
 This page holds the gates G0–G9, exactly as the owner named them. **No gate passes automatically.** A gate passes only
 when its evidence is linked here and its approver has signed the row (name, date, and a link to the evidence). Gates are
@@ -34,10 +34,10 @@ signed in order: G8 (the owner's authorisation) can't be signed while any earlie
 | G1 | P0/S0 issues resolved, core user journeys pass | PARTIALLY COMPLETE | dendo-ea (validation) + Owner | — |
 | G2 | All launch-scope PRs merged and staging deployed | PARTIALLY COMPLETE | vibeloop1 (merge/deploy) + Owner (scope) | — |
 | G3 | Android real-device acceptance passed | MISSING | Owner (named human tester) + vibeloop2 | — |
-| G4 | iOS acceptance passed, if iOS is in this release | NOT APPLICABLE (iOS parked) | Owner (confirms iOS is out of this release) | — |
+| G4 | iOS acceptance passed, if iOS is in this release | MISSING (build settings merged, TestFlight build on hold) | Owner + vibeloop1 (build) + vibeloop2 (acceptance) | — |
 | G5 | Web/admin acceptance passed | PARTIALLY COMPLETE | vibeloop2 + Owner | — |
 | G6 | Security, privacy, legal and payment reviews signed off | MISSING | Owner + counsel + independent security reviewer; payments: vibeloop3 + Owner | — |
-| G7 | Production infrastructure, backup/restore, monitoring and rollback verified | BLOCKED (no production environment, vlq #4) | vibeloop1 + Owner | — |
+| G7 | Production infrastructure, backup/restore, monitoring and rollback verified | PARTIALLY COMPLETE (environment live; drills not run) | vibeloop1 + Owner | — |
 | G8 | Owner authorises production rollout | MISSING | **Owner only** | — |
 | G9 | Staged rollout monitored, rollback criteria and incident owner active | MISSING | Owner (release owner) + named on-call incident owner | — |
 
@@ -143,16 +143,14 @@ Counts: VERIFIED COMPLETE 0 · PARTIALLY COMPLETE 4 · MISSING 4 · BROKEN 0 · 
 
 ## G4. iOS acceptance passed, if iOS is in this release
 
-- **Status:** NOT APPLICABLE. **iOS is parked.**
-  - [31_DECISIONS_ASSUMPTIONS_BLOCKERS.md](31_DECISIONS_ASSUMPTIONS_BLOCKERS.md): the 25 Nov decision puts app stores out of scope until the owner authorises them, and the blockers list includes Apple Developer + App Store Connect.
-  - [28](28_TEST_STRATEGY_AND_RESULTS.md): "No iOS testing. iOS is parked."
-  - [26 §4](26_SECURITY_PRIVACY_COMPLIANCE.md): "Apple App Store: parked".
-  - [01](01_FEATURE_GAP_REGISTER.md) B-12 (vlq #42).
-- **Evidence present:** none needed while iOS is out of scope.
-- **What's missing:** the owner's written confirmation that iOS is not in this release.
+- **Status:** MISSING. iOS is in scope since 27 Nov: the owner supplied the Apple Developer account and App Store Connect app.
+- **Evidence present:**
+  - Build settings merged in #211: `mobile/eas.json` (staging and production profiles), bundle id `app.vibeloop.mobile`, Face ID usage text, `deploy/ios/build-testflight.sh`, [IOS_RELEASE.md](IOS_RELEASE.md).
+  - Readiness review: [IOS_READINESS_AND_ACCEPTANCE.md](IOS_READINESS_AND_ACCEPTANCE.md).
+- **What's missing:** a TestFlight build (on hold until the owner says go), the Apple export-compliance (encryption) answer, and an acceptance run on a real iPhone equal to G3.
 - **Approver:** Owner.
-- **Blocking items:** if the owner puts iOS in scope, this gate becomes MISSING. It would then need an Apple Developer account, TestFlight builds and an iOS acceptance run equivalent to G3.
-- **Sign-off:** ☐ Owner confirms "iOS not in this release". Name: ____ Date: ____
+- **Blocking items:** the owner's go-ahead for the TestFlight build; a named tester with an iPhone.
+- **Sign-off:** ☐ Name: ____ Date: ____ Evidence link: ____
 
 ## G5. Web/admin acceptance passed
 
@@ -213,32 +211,27 @@ Counts: VERIFIED COMPLETE 0 · PARTIALLY COMPLETE 4 · MISSING 4 · BROKEN 0 · 
 
 ## G7. Production infrastructure, backup/restore, monitoring and rollback verified
 
-- **Status:** BLOCKED. There is no production environment (vlq #4, [01](01_FEATURE_GAP_REGISTER.md) B-11), and the owner has to provision the AWS account/VPC and IAM.
-- **Evidence present** (staging and design only):
-  - DB restore drills: staging on 26 Nov (RUNBOOK §4) and a local copy on 27 Nov (RELIABILITY §6).
-  - Nightly and pre-deploy dumps with `.sha256`, kept 14 days (`deploy/staging/backup.sh`).
-  - Alert rules in Admin → Vitals (`observability.alerts`, `test_observability.py::test_metrics_and_alert_rules`).
+- **Status:** PARTIALLY COMPLETE. The production environment was created on 27 Nov (AWS Mumbai, the owner's "Option A"). The drills below have not been run, so the gate stays open.
+- **Evidence present:**
+  - One host running the API, web, proxy, cache, TURN and backup containers from `deploy/production/docker-compose.yml`; a managed Postgres 16 database (encrypted, 7-day automated backups with point-in-time restore, deletion protection); media and backup buckets; application secrets in AWS Secrets Manager; an instance role with no keys on disk. All of it is created by `deploy/production/provision_aws.py` and described in `deploy/production/README.md`.
+  - `https://api.vibeloop.dendoadd.in/health` answers `ok`; `/docs` answers 404; `ENV=prod`; demo OTP off (checked 27 Nov).
+  - Database backup to S3 with a checksum: manual run on 27 Nov 13:23 UTC, 615,421 bytes, 273 tables listed by `pg_restore -l`. The first automatic dump (822 bytes) ran before the tables existed.
+  - Five CloudWatch alarms that email the owner; the subscription is confirmed.
   - The prod config guard: `ENV=prod` refuses to start without secrets (`test_hardening.py::test_prod_refuses_to_start_without_secrets`, `test_production_config_guard`).
-  - Production-shaped manifests: `deploy/docker-compose.prod.yml`, `deploy/k8s/*`.
-  - HSTS in `deploy/staging/Caddyfile`.
-  - Rollback steps and triggers ([30](30_DEPLOYMENT_ROLLBACK_PLAN.md)).
+  - Staging restore drill on 26 Nov (RUNBOOK §4) and a local one on 27 Nov (RELIABILITY §6). Rollback steps and triggers ([30](30_DEPLOYMENT_ROLLBACK_PLAN.md)).
 - **What's missing:**
-  - The production stack itself.
-  - Off-box backups and media backup (R-ENT-02).
-  - A secrets manager with an off-host copy of `MASTER_KEY` (R-ENT-05).
-  - Managed Postgres with PITR and media object storage ([SCALING.md §4](SCALING.md)).
-  - Paging and an external uptime probe (R-14).
+  - Media on S3 and CloudFront. Media is on the host disk today through a temporary override. S3 needs the storage work in vlq #139; CloudFront needs AWS to verify the account (owner opens a support case).
+  - The background worker. It is off until the next deploy, so scheduled jobs do not run in production yet.
+  - A production restore drill, a rollback drill and an alert-delivery test, each recorded with times.
+  - A production deploy workflow behind an approval step (`docs/process/GIT_AND_CICD.md` step 6). The first deploy was done by hand.
+  - An external uptime probe and a named human on call (R-14). Alarms go to email only.
   - 180-day log retention in India (CERT-In).
-  - Background jobs move to a single leader-locked worker (R-ENT-09).
-  - Image promotion by digest and IaC (audit 7.3, 7.5).
-  - A rollback drilled on staging (RELIABILITY §4 "not drilled").
-  - A production restore drill.
   - Production RPO, RTO and SLOs (all PROPOSED).
+  - SMS sign-in codes: MSG91 keys and DLT approval. Without them no member can sign in.
 - **Approver:** vibeloop1 (builds and verifies) and Owner.
 - **Blocking items:**
-  1. Owner: AWS production account, S3, IAM, DNS and TLS hostnames.
-  2. **FIXED (doc):** [PRODUCTION_KEYS.md](PRODUCTION_KEYS.md) §2 says `ENV` = `production`, but `backend/app/config.py:8` accepts only `dev` or `prod` and raises `RuntimeError` for anything else. **Fixed in this same PR** (PRODUCTION_KEYS §2 now says `prod`). The deploy manifests already use `prod`.
-  3. Run a restore drill, a rollback drill and an alert-delivery test on the production stack, each recorded with times.
+  1. Owner: say "deploy" for the next production build; AWS support case for CloudFront; MSG91 and DLT.
+  2. vibeloop1: run and record the restore drill, the rollback drill and the alert-delivery test; write the deploy workflow.
 - **Sign-off:** ☐ Name: ____ Date: ____ Evidence link: ____
 
 ## G8. Owner authorises production rollout
@@ -274,8 +267,8 @@ Counts: VERIFIED COMPLETE 0 · PARTIALLY COMPLETE 4 · MISSING 4 · BROKEN 0 · 
 
 ## Top blockers (in order)
 
-1. **No production environment** (vlq #4): Owner, AWS. This blocks G7, and through it G8 and G9.
-2. **GitHub Actions billing** (R-15): Owner. CI, signed APKs and deploys are all manual, which slows G2, G3 and G7.
+1. **Production drills not run** (G7): the environment exists since 27 Nov, but the restore drill, rollback drill and alert test are not recorded, media is not on S3 and the worker is off. vibeloop1, after the owner says "deploy".
+2. ~~GitHub Actions billing~~ **resolved 27 Nov**: CI runs on every pull request and the three checks are required on `develop` and `main`.
 3. **No off-box backups or secrets backup** (R-ENT-02, R-ENT-05): Owner → vibeloop1. This is S0 data-loss risk (G1, G7).
 4. **No paging and no human on-call** (R-14): Owner + vibeloop1 (G1, G7, G9).
 5. **No real-device Android acceptance** (29 P1). The APK is stale and the TURN ports are closed (R-02): Owner + vibeloop2 (G3).

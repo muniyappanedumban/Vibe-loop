@@ -1,0 +1,100 @@
+Hush and Glow themes|System default;Light mode;Dark mode;AMOLED mode;Plain mode;Adaptive mode;Both light;Both dark;Hush dark Glow light;Hush light Glow dark
+Hush appearance|Background palette;Accent palette;Typography;Icon style;Navigation style;Message surfaces;Wallpaper;Layout density;Motion setting;Theme reset
+Glow appearance|Background palette;Accent palette;Typography;Icon style;Navigation style;Message surfaces;Wallpaper;Layout density;Motion setting;Theme reset
+Mixed themes|Cross-app pairing;Shared accent;Separate wallpapers;Theme preview;Per-app schedule;Per-app contrast;Per-app font scale;Per-app motion;Pairing favorites;Pairing reset
+Color studio|Primary color;Secondary color;Accent color;Surface color;Text color;Muted text;Border color;Success color;Warning color;Error color
+Wallpaper studio|Home wallpaper;Chat wallpaper;Profile cover;Group wallpaper;Contact wallpaper;Gradient;Solid color;Photo;Pattern;Seasonal
+Chat design|Sent bubble;Received bubble;Reply bubble;Quoted message;System notice;Reaction chip;Attachment card;Voice card;Link preview;Date separator
+Typography|Message font;Name font;Timestamp font;Caption font;Code font;Font size;Font weight;Line spacing;Letter spacing;Text scaling
+Keyboard|Keyboard color;Background;Key shape;Key border;Key size;Keyboard height;Toolbar;Number row;One-handed layout;Haptic setting
+Theme library|Browse themes;Preview theme;Favorite theme;Collections;Theme search;Theme tags;Creator profile;Import theme;Export theme;Report theme
+Accessibility|High contrast;Reduced motion;Large touch targets;Screen reader labels;Text scaling;Color vision palette;Focus indicators;Captions;Voice navigation;Simplified layout
+Navigation|Bottom navigation;Top navigation;Tab order;Shortcut bar;Sidebar;Home widgets;Quick actions;Compact layout;Comfortable layout;Navigation reset
+Home screen|Card order;Pinned shortcuts;Recent activity;Suggested actions;Greeting style;Home background;Quick status;Widget visibility;Empty state tips;Layout preset
+Profile|Photo frame;Profile cover;Status message;Bio layout;Accent color;Badges;Profile links;QR code;Profile preview;Profile privacy
+Contacts|Color label;Contact wallpaper;Ringtone;Vibration;Contact note;Favorite contact;Nickname;Contact shortcut;Reminder;Contact theme
+Chat organization|Folders;Pinned chats;Archived chats;Unread filter;Favorite filter;Muted filter;Labels;Sort order;Chat search;Folder shortcuts
+Composition|Draft autosave;Quick reply;Message templates;Send later;Schedule message;Spell check;Grammar hint;Character count;Emoji suggestions;Draft recovery
+Message actions|Edit;Delete;Copy;Forward;Quote reply;Bookmark;Pin;Translate;Share as image;Report
+Search|Search phrase;Search sender;Search date;Search attachment;Search link;Current chat search;Global chat search;Recent searches;Saved searches;Search filters
+Reactions|Quick reactions;Custom set;Reaction order;Skin tone preference;Reaction summary;Reaction alerts;Reaction privacy;Animation toggle;Favorites;Reset
+Voice messages|Recording shortcut;Waveform;Playback speed;Transcription;Noise reduction;Recording timer;Voice draft;Auto-play;Download preference;Captions
+Media sharing|Photo quality;Video quality;Document preview;Audio preview;Album sharing;Media captions;Photo crop;Photo markup;Media favorites;Shared gallery
+Storage|Auto-download photos;Auto-download videos;Wi-Fi downloads;Storage summary;Large file finder;Duplicate finder;Cache cleanup;Download queue;Save location;Storage warning
+Notifications|Categories;Quiet hours;Priority contacts;Group alerts;Mention-only alerts;Preview privacy;History;Sound selection;Vibration pattern;Digest summary
+Focus modes|Work;Study;Sleep;Travel;Driving;Meeting;Gaming;Family time;Custom focus;Focus schedule
+Privacy|Online visibility;Last seen;Read receipts;Typing indicator;Profile visibility;Unknown sender filter;Group invite control;Link preview privacy;Data download;Privacy overview
+Security|App PIN;Biometric lock;Two-step verification;Device sessions;Login alerts;Recovery options;Security activity;Trusted devices;Passkey readiness;Security checkup
+Private chats|Lock chat;Private folder;Hidden entry;Unlock timeout;Biometric unlock;Private notification;Lock screen privacy;Recovery code;Private search;Lock audit
+Groups|Description;Wallpaper;Roles;Member labels;Announcements;Polls;Events;Files;Invite expiry;Join approval
+Moderation|Slow mode;Keyword filter;Report queue;Member mute;Temporary restriction;Moderator notes;Rule reminders;Spam detection;Appeal workflow;Moderation log
+Channels|Channel profile;Welcome message;Post scheduling;Post pinning;Poll post;Post reactions;Subscriber categories;Analytics;Post preview;Channel report
+Stories|Text status;Photo status;Video status;Audience selector;Status reactions;Status reply;Archive;Privacy;Mute;Reminder
+Calls|Incoming call theme;Outgoing call theme;Call history filter;Call reminder;Audio output;Quality indicator;Noise suppression;Call captions;Mute shortcut;Call privacy
+Video calls|Background blur;Virtual background;Camera preview;Low bandwidth mode;Picture-in-picture;Captions;Camera effects;Screen layout;Participant pinning;Quality report
+Calendar|Personal event;Group event;Birthday reminder;Anniversary reminder;Countdown;RSVP;Location note;Calendar view;Event alert;Event export
+Tasks|Personal task;Shared task;Due date;Priority label;Recurring task;Checklist template;Reminder;Completion note;Task search;Task archive
+Notes|Quick note;Private note;Shared note;Saved link;Bookmark folder;Tags;Search;Pinned note;Export;Reminder
+Timers|Focus timer;Study timer;Break timer;Custom interval;Session history;Focus reminder;Ambient sound;Timer shortcut;Focus goal;Weekly summary
+AI assistance|Conversation summary;Suggested reply;Writing polish;Tone adjustment;Translation;Reminder extraction;Action item extraction;Voice transcription;Document summary;Smart search
+Languages|App language;Chat translation;Incoming translation;Outgoing translation;Language pair;Keep original;Translation history;Phrase favorites;Language detection;Translation feedback
+Payments|Payment status;Receipt download;Receipt sharing;Transaction search;Refund tracker;Payment reminder;Invoice view;Support shortcut;Payment notification;History filter
+Subscriptions|Plan overview;Renewal reminder;Subscription history;Entitlements;Plan comparison;Trial reminder;Billing date;Cancellation guidance;Invoice history;Plan support
+Safety|Suspicious link warning;Spam report;Block shortcut;Report user;Report content;Safety tips;Account recovery guide;Impersonation report;Evidence capture;Safety center
+Backups|Settings backup;Chat backup reminder;Backup status;Backup schedule;Encryption status;Restore preview;Personal data export;Retention view;Destination status;Restore checklist
+Offline|Offline draft;Connection indicator;Retry queue;Low data mode;Wi-Fi preference;Upload pause;Download pause;Network warning;Offline notes;Sync status
+Performance|Low battery mode;Reduce animations;Background refresh;Media autoplay;Data saver;Startup diagnostics;Cache status;Performance summary;Battery hint;Lightweight mode
+Discovery|Global search;People discovery;Group discovery;Topic discovery;Saved search;Recent search;Suggestions;Search filters;History control;Discovery preferences
+Feed|Topic selection;Mute topic;Hide recommendation;Why shown;Recommendation reset;Chronological feed;Saved items;Content preference;Sensitive content;Feed density
+Creator tools|Creator profile;Post draft;Post scheduler;Content preview;Audience selector;Comment controls;Creator analytics;Pinned post;Creator links;Content archive
+Image tools|Crop;Rotate;Annotation;Filters;Blur region;Text overlay;Sticker overlay;Compression;Alt text;Preview
+Video tools|Trim;Thumbnail;Playback speed;Caption toggle;Quality;Mute preview;Upload progress;Description;Privacy;Download setting
+Files|Document preview;Rename;Favorite;Folder;Search;File size;Download status;Share permission;Expiry reminder;Recent files
+Emoji and stickers|Emoji favorites;Sticker favorites;Sticker packs;Recent stickers;Sticker search;Custom upload;Preview;Pack mute;Report;Privacy
+Onboarding|Welcome checklist;Feature tour;Skip tutorial;Replay tutorial;Contextual tips;Help search;FAQ shortcut;Problem report;Feedback prompt;Getting started progress
+Settings UX|Settings search;Favorite settings;Recent settings;Categories;Reset;Export;Import;Change confirmation;Unsaved warning;Accessibility
+Admin feature flags|Global switch;Hush switch;Glow switch;Per-user switch;Per-group switch;Percentage rollout;App-version targeting;Region targeting;Scheduled activation;Emergency disable
+Admin themes|Create theme;Edit theme;Preview theme;Publish theme;Unpublish theme;Approval;Versioning;Rollback;Archive;Usage report
+Admin user controls|User entitlements;Theme override;Settings reset;Rollout cohort;Access expiry;Restriction reason;Audit trail;Support view;Preference export;Control history
+Admin moderation|Report inbox;Assignment;Labels;Escalation;Temporary hide;User warning;Appeal review;Moderator permissions;Action audit;Analytics
+Admin analytics|Feature adoption;Theme adoption;Daily active usage;Settings usage;Error rate;Crash trend;Performance trend;Notification engagement;Search usage;Analytics export
+Admin operations|Service status;Feature health;Job status;Queue overview;Configuration history;Deployment notes;Incident banner;Maintenance notice;Support escalation;Operations checklist
+Admin permissions|Role templates;Permission matrix;Admin invitation;Admin removal;Sensitive approval;Two-person approval;Session expiry;Activity log;Access review;Permission export
+Remote configuration|Theme config;Text config;Navigation config;Remote limits;Remote defaults;Config validation;Config preview;Config version;Config rollback;Config audit
+Admin announcements|Draft;Schedule;Audience targeting;Preview;Test send;Delivery summary;Frequency cap;Quiet-hour respect;Archive;Rollback
+Admin support|Issue lookup;Diagnostic bundle;Support notes;Ticket link;Known issue banner;Feature status;Safe settings reset;Support history;Escalation routing;Resolution template
+Release management|Release checklist;Version compatibility;Rollout gate;Staged rollout;Release notes;Rollback readiness;Migration status;Health gate;Release approval;Release audit
+Privacy governance|Retention setting;Export queue;Deletion queue;Consent record;Policy version;Sensitive field masking;Access reason;Privacy audit;Processing notice;Compliance checklist
+Admin billing|Plan mapping;Entitlement toggle;Trial settings;Renewal notice;Receipt template;Refund workflow;Provider status;Billing audit;Pricing config;Billing support
+Admin content|Category toggle;Sensitive content rules;Keyword policy;Link policy;Upload limits;File allowlist;Media size limit;Appeal;Policy version;Content audit
+Experiments|Experiment draft;Audience;Variant assignment;Stop experiment;Results;Guardrail;Approval;Archive;Export;Audit
+Localization|Language enablement;Translation review;Locale fallback;Date format;Number format;RTL preview;Localized announcement;Missing translation report;Locale rollout;Audit
+Accessibility admin|Contrast audit;Keyboard navigation audit;Screen reader audit;Reduced motion default;Issue queue;Release gate;Text scaling test;Caption policy;Report;Exception log
+Reliability admin|Health monitor;Backup monitor;Restore drill tracker;Migration registry;Incident timeline;Error budget;Dependency status;Queue lag;Storage alert;Recovery checklist
+Security admin|Login anomaly;Session revocation;Admin MFA;Secret rotation reminder;Access review reminder;Security export;Rate limit;Abuse threshold;Security notice;Security audit
+Automation admin|Scheduled announcement;Scheduled theme;Scheduled cleanup;Recurring report;Reminder automation;Approval automation;Auto-expire config;Auto-disable rollout;Task assignment;Automation history
+Feature catalog admin|Feature registry;Feature owner;Description;Dependency;Risk label;Maturity status;Test status;Rollout status;Usage status;Retirement plan
+Help center admin|Article editor;FAQ category;Release guide;Troubleshooting guide;Search synonym;Article preview;Publish;Version;Feedback review;Help analytics
+Audit and compliance|Admin action log;User data access log;Config diff;Approval history;Retention report;Export report;Deletion report;Policy acknowledgement;Audit export;Integrity check
+Cost controls|API usage;Storage usage;Notification cost;Media bandwidth;Background jobs;Cache hit rate;Feature cost estimate;Budget alert;Usage cap warning;Cost export
+Integration controls|Enable integration;Integration health;Webhook status;Provider config;Scope review;Usage;Error log;Disable integration;Integration test;Audit
+Rollout recovery|Canary rollout;Gradual rollout;Cohort rollback;Global rollback;Config snapshot;Restore snapshot;Maintenance mode;Read-only mode;Incident communication;Recovery verification
+Feedback|In-app suggestion;Feature request vote;Feedback category;Screenshot consent;Feedback status;Idea board;Follow-up;Feedback privacy;Feedback history;Analytics
+Community discovery|Interest groups;Topic tags;Directory;Recommendations;New member guide;Rules preview;Language filter;Activity digest;Save community;Report community
+Study tools|Study room;Study reminder;Shared checklist;Flashcard note;Study timer;Study poll;Resource bookmark;Progress;Revision reminder;Study focus
+Travel tools|Trip checklist;Time zone;Travel status;Location share consent;Temporary location share;Saved place note;Travel group plan;Arrival reminder;Local time;Location history control
+Digital wellbeing|Screen time;Break reminder;Notification pause;Focus streak;Usage goal;Bedtime schedule;Mindful pause;Balance report;Wellbeing preference;Reminder opt-out
+Delight features|Greeting variation;Success animation;Confetti toggle;Haptic feedback;Daily theme tip;Wallpaper suggestion;Profile color suggestion;Seasonal icon;Empty state;Celebration badge
+Developer tools|Feature component template;Theme token validator;Feature flag client;Mock admin config;Local fixture switch;Test data reset;Accessibility lint;Unused token report;Dependency audit;Release checklist
+API utilities|Health endpoint;Feature config endpoint;User preference endpoint;Theme catalog endpoint;Preference sync;Admin audit endpoint;Rate limit headers;Pagination helper;Idempotency support;Error catalog
+Data migrations|Preference schema version;Theme schema version;Migration dry run;Migration status;Rollback metadata;Validation report;Duplicate cleanup;Invalid theme fallback;Default repair;Migration audit
+Privacy-first personalization|Local-only theme;Optional cloud sync;Explicit consent;Personalization pause;Reset personalization;Export personalization;Delete personalization;Private recommendations;No-tracking appearance;Consent history
+Recovery|Crash report consent;Retry action;Recover draft;Restore last tab;Safe mode;Config fallback;Offline fallback;Session recovery;Last successful sync;Troubleshooting bundle
+Accessibility micro-features|Focus ring;Focus order preview;Button label hints;Form error summary;Tap target preview;Caption background;Voice speed;Reduced flashing;Contrast preview;Accessible preset
+Quick shortcuts|One-tap status;Quick note;Quick photo;Quick voice;Quick receipt;Quick privacy toggle;Quick focus toggle;Quick theme toggle;Favorite chat;Support shortcut
+Personal data|Profile export;Chat export;Preference export;Media export selection;Deletion request;Retention preference;Sync preference;Backup reminder;Device review;Access history
+Premium entitlements|Premium badge;Feature lock explanation;Theme preview;Trial eligibility;Entitlement refresh;Restore purchase;Plan benefits;Upgrade reminder preference;Premium favorites;Entitlement support
+Everyday utilities|Copy profile link;Copy group link;QR scan shortcut;Date format;Time format;Number format;Default share target;Recent share targets;Clipboard timeout;Quick app restart
+Content preferences|Hide topic;Mute keyword;Preferred language;Preferred media;Sensitive media blur;Autoplay;Feed density;Content reset;Preference explanation;Preference export
+Creator safety|Comment filter;Mention permission;Follower request control;Creator block list;Community report;Moderator contact;Post audience preview;Comment slow mode;Safety tips;Safety digest
+Notification intelligence|Important digest;Group digest;Muted chat summary;Delivery summary;Grouping rule;Priority schedule;Repeated alert suppression;Test preview;Reset notifications;Delivery diagnostics
