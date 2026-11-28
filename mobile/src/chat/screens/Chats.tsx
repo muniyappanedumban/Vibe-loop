@@ -92,10 +92,10 @@ export function ChatList({ navigation }: any) {
             </ScrollView>);
         })()}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: 12 }}>
-          {FOLDERS.map(([k, l]) => <CChip key={k} label={tr(`chat.folder.${k}`, l)} icon={k === 'requests' ? 'shield' : 'folder'} active={f === k} count={k === 'requests' ? reqs : undefined} onPress={() => setF(k)} />)}
+          {FOLDERS.map(([k, l]) => f === k ? <Mo key={k} motionKey="hush.folders_tabs" as="pop"><CChip label={tr(`chat.folder.${k}`, l)} icon={k === 'requests' ? 'shield' : 'folder'} active={f === k} count={k === 'requests' ? reqs : undefined} onPress={() => setF(k)} /></Mo> : <CChip key={k} label={tr(`chat.folder.${k}`, l)} icon={k === 'requests' ? 'shield' : 'folder'} active={f === k} count={k === 'requests' ? reqs : undefined} onPress={() => setF(k)} />)}
         </ScrollView>
         {st.error ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}><Text style={[ct.small, { color: CC.coral, flex: 1 }]}>{st.error}</Text><CBtn small title="Retry" onPress={() => chat.loadAll().catch((e: any) => useChat.setState({ error: e?.message ?? 'Couldn’t load chats' }))} /></View> : null}
-        {archived.length || showArch ? <CCard onPress={() => setShowArch(!showArch)} style={{ marginBottom: 8, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}><ChatIcon name="folder" size={18} color={CC.teal} /><Text style={[ct.h3, { flex: 1 }]}>{showArch ? '← Back to chats' : `Archived (${archived.length})`}</Text></CCard> : null}
+        {archived.length || showArch ? <Mo motionKey="hush.archive" as="slide" key={showArch ? 'a1' : 'a0'}><CCard onPress={() => setShowArch(!showArch)} style={{ marginBottom: 8, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}><ChatIcon name="folder" size={18} color={CC.teal} /><Text style={[ct.h3, { flex: 1 }]}>{showArch ? '← Back to chats' : `Archived (${archived.length})`}</Text></CCard></Mo> : null}
         {list.map((c, i) => <Mo motionKey="hush.chats_list" as="rise" key={c.id} index={i}><ConvRow c={c} marked={prefs.unread.includes(c.id)} onLong={() => (vaultOn ? setMenu(c) : chat.archive(c.id, !c.archived).catch(() => {}))} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} /></Mo>)}
         {!st.ready && !st.error ? <ActivityIndicator color={CC.teal} style={{ marginVertical: 24 }} accessibilityLabel="Loading chats" /> : null}
         {!list.length && st.ready && !(st.error && !st.convs.length) ? <CCard style={{ alignItems: 'center', gap: 6 }}><BubbleMoji id={120} size={56} /><Text style={ct.h3}>{f === 'requests' ? 'No message requests' : 'No chats here yet'}</Text><Text style={ct.small}>Find friends by their exact @ID.</Text></CCard> : null}
@@ -463,7 +463,7 @@ export function ChatSearch({ navigation }: any) {
     <CScreen>
       <CHeader title="Find Anything" sub="Search your messages" />
       <CInput placeholder="Search messages" value={q} onChangeText={setQ} autoFocus />
-      {res?.map(m => { const c = st.convs.find(x => x.id === m.convId); return <CRow key={m.id} icon="chats" title={m.text} sub={`${c?.title ?? 'Chat'} · ${when(m.at)}`} onPress={() => navigation.navigate('ChatRoom', { id: m.convId })} />; })}
+      {res?.map((m, mi) => { const c = st.convs.find(x => x.id === m.convId); return <Mo key={m.id} motionKey="hush.search_chats" as="rise" index={mi}><CRow icon="chats" title={m.text} sub={`${c?.title ?? 'Chat'} · ${when(m.at)}`} onPress={() => navigation.navigate('ChatRoom', { id: m.convId })} /></Mo>; })}
       {res && !res.length ? <Text style={ct.small}>No messages match “{q}”.</Text> : null}
     </CScreen>
   );
