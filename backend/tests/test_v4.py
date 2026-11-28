@@ -52,8 +52,8 @@ def test_sha_mismatch_and_limits(client, riya):
     r = client.post("/uploads", headers=riya, json={"filename": "a.txt", "size": len(data), "sha256": "0" * 64}).json()
     client.put(f"/uploads/{r['uploadId']}/chunk?offset=0", headers=riya, content=data)
     assert client.post(f"/uploads/{r['uploadId']}/complete", headers=riya).status_code == 400
-    assert client.post("/uploads", headers=riya, json={"filename": "big.mp4", "size": 1024 ** 3 + 1}).status_code == 413
-    assert client.post("/uploads", headers=riya, json={"filename": "big.mp4", "size": 1024 ** 3}).status_code == 200  # exactly 1 GB ok
+    assert client.post("/uploads", headers=riya, json={"filename": "big.mp4", "size": 1_000_000_001}).status_code == 413   # 1 GB is decimal (V2 spec)
+    assert client.post("/uploads", headers=riya, json={"filename": "big.mp4", "size": 1_000_000_000}).status_code == 200  # exactly 1 GB ok
     assert client.post("/uploads", headers=riya, json={"filename": "setup.exe", "size": 100}).status_code == 415
     assert client.post("/uploads", headers=riya, json={"filename": "run.sh", "size": 100}).status_code == 415
 
