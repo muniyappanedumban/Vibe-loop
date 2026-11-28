@@ -14,7 +14,7 @@ from datetime import date
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func, or_, and_
+from sqlalchemy import update, select, func, or_, and_
 from sqlalchemy.orm import Session
 from .db import get_db, SessionLocal
 from . import models as M
@@ -165,6 +165,7 @@ def purge_user(db: Session, u: M.User, by: str):
     gk = db.get(M.KV, ("guardian", uid))  # guardian consent record holds the guardian's name + email
     if gk: db.delete(gk)
     for p in db.scalars(select(M.Post).where(M.Post.author_id == uid)): p.hidden = True; p.text = ""; p.media_url = None
+    db.execute(update(M.ChatMsg).where(M.ChatMsg.sender == uid, M.ChatMsg.meta.is_not(None)).values(meta=None))  # P18: earlier versions of their edits go too
     names = []
     for mf in db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == uid)):
         names.append(media_name(mf)); mf.scan_status = "blocked"; mf.scan_note = "owner deleted"

@@ -319,6 +319,8 @@ class ChatMsg(Base):
     opened_by: Mapped[list] = mapped_column(JSON, default=list)
     attachment: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # v4 kind=file {url,name,size,mime,kind}
     enc: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # v6 E2EE {v,nonce,box,senderKey} — opaque, never logged
+    # Curated P02/P18: {"fwd": n (count only, ≤5 — never who/where from), "hist": [{"t", "at"} ≤5 previous texts]}. Never set for enc.
+    meta: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     __table_args__ = (Index("ix_chat_messages_conv_at", "conv_id", "at"),)
 
 class Status(Base):

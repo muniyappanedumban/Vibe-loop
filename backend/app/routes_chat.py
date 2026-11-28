@@ -78,7 +78,8 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None) -
             status = statuses(db, [m], me, c).get(m.id)
     return {"id": m.id, "convId": m.conv_id, "from": me_id(m.sender, me), "kind": m.kind, "text": text, "replyTo": rep,
             "reactions": [{"moji": r["moji"], "by": me_id(r["by"], me)} for r in (m.reactions or [])], "starred": me.id in (m.starred_by or []),
-            "pinned": m.pinned, "edited": m.edited, "deleted": m.deleted, "at": m.at, "expiresAt": m.expires_at, "sendAt": m.send_at,
+            "pinned": m.pinned, "edited": m.edited, "forwarded": bool((m.meta or {}).get("fwd")), "forwardedMany": ((m.meta or {}).get("fwd") or 0) >= 5,
+            "editCount": len((m.meta or {}).get("hist") or []), "deleted": m.deleted, "at": m.at, "expiresAt": m.expires_at, "sendAt": m.send_at,
             "poll": poll, "ref": None if m.deleted else m.ref, "opened": opened, "attachment": att,
             "enc": None if m.deleted else m.enc, "status": (status or None) if mine else None,
             **({"viewsLeft": max(0, limit - seen), "viewUntil": until} if m.kind == "viewonce" and not mine else {}),
@@ -362,7 +363,8 @@ def edit_msg(mid: str, b: EditIn, u: M.User = Depends(current_user), db: Session
     if m.deleted or m.kind not in ("text",) or m.enc: raise HTTPException(409, "This message can't be edited")
     from .user_app import setting as ua_setting
     if M.now_ms() - m.at > (w := ua_setting(db, "limits.editWindowMin", u)) * 60_000: raise HTTPException(409, f"Edit window ({w} min) has passed")
-    m.text, m.edited = b.text.strip(), True; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
+    meta = dict(m.meta or {}); meta["hist"] = ((meta.get("hist") or []) + [{"t": m.text[:4000], "at": M.now_ms()}])[-5:]  # P18: last 5 versions
+    m.meta = meta; m.text, m.edited = b.text.strip(), True; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
 
 @router.delete("/messages/{mid}")
 def delete_msg(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -370,7 +372,7 @@ def delete_msg(mid: str, u: M.User = Depends(current_user), db: Session = Depend
     if m.sender != u.id: raise HTTPException(403, "You can only unsend your own messages")
     from .user_app import setting as ua_setting
     if M.now_ms() - m.at > (w := ua_setting(db, "limits.undoWindowMin", u)) * 60_000: raise HTTPException(409, f"Undo window ({w} min) has passed")
-    m.deleted, m.text, m.poll, m.ref, m.enc = True, "", None, None, None; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
+    m.deleted, m.text, m.poll, m.ref, m.enc, m.meta = True, "", None, None, None, None; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
 
 class ReactIn(BaseModel): moji: int = Field(ge=0, le=10000)
 @router.post("/messages/{mid}/react")
@@ -402,7 +404,15 @@ def forward(mid: str, b: ForwardIn, u: M.User = Depends(current_user), db: Sessi
     else:
         n = add_message(db, c, u, m.kind, m.text, ref=m.ref, attachment=m.attachment)
         if m.attachment and (url := m.attachment.get("url", "")).startswith("/media/"): grant_media(db, url.split("/")[-1].split(".")[0], c.id)
+    n.meta = {"fwd": min(5, ((m.meta or {}).get("fwd") or 0) + 1)}  # P02: a count only — never the original sender or chat
     db.commit(); publish_msg(db, c, n); return msg_json(db, n, u)
+
+@router.get("/messages/{mid}/edits")
+def edit_history(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """P18: earlier versions of an edited message — conversation members only (same check as reading it)."""
+    m, _ = get_msg(db, mid, u)
+    if m.enc or m.deleted: return {"versions": []}
+    return {"versions": [{"text": h.get("t", ""), "at": h.get("at")} for h in (m.meta or {}).get("hist") or []], "current": m.text}
 
 class VoteIn(BaseModel): option: int = Field(ge=0, le=9)
 @router.post("/messages/{mid}/vote")

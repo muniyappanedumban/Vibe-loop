@@ -232,6 +232,7 @@ export function ChatRoom({ navigation, route }: any) {
             <CChip icon="forward" label="Forward" onPress={() => { setFwd(sel); setSel(null); }} />
             {copyOn && !sel.deleted ? <CChip icon="share" label="Copy" onPress={() => { Clipboard.setStringAsync(sel.text).then(() => show('Copied')); setSel(null); }} /> : null}
             {phraseOn && sel.kind === 'text' ? <CChip icon="globe" label="Phrasebook" onPress={() => { const hi = phrasebook(sel.text, 'hi'), ta = phrasebook(sel.text, 'ta'), en = phrasebook(sel.text, 'en'); setTr({ text: sel.text, out: [hi && `हिन्दी: ${hi}`, ta && `தமிழ்: ${ta}`, en && `English: ${en}`].filter(Boolean).join('\n') || null }); setSel(null); }} /> : null}
+            {sel.editCount ? <CChip icon="edit" label={`Edit history (${sel.editCount})`} onPress={() => { const m = sel; setSel(null); call<{ versions: { text: string; at: number }[] }>('GET', `/messages/${m.id}/edits`).then(r => show(r.versions.length ? r.versions.map(v => `${new Date(v.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}: ${v.text}`).join('\n') : 'No earlier versions')).catch(e => show(e.message, true)); }} /> : null}
             <CChip icon="clock" label="Info" onPress={() => { show(`${sel.from === 'me' ? 'Sent' : 'Received'} ${new Date(sel.at).toLocaleString('en-IN')}${sel.edited ? ' · edited' : ''}${sel.expiresAt ? ' · fades' : ''}`); setSel(null); }} />
             {sel.from === 'me' && sel.kind === 'text' && !sel.deleted ? <CChip icon="edit" label={`Edit (${editMin} min)`} onPress={() => { setEditing(sel); setTxt(sel.text); setSel(null); }} /> : null}
             {sel.from === 'me' && !sel.deleted ? <CChip icon="undo" label={`Delete for everyone (${undoMin} min)`} onPress={() => { run(() => chat.undo(id, sel.id), 'Message unsent'); setSel(null); }} /> : null}
@@ -349,7 +350,7 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
     : msg.kind === 'ping' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.text}</Text>
     : parseSticker(msg.text) ? <BubbleMoji id={parseSticker(msg.text)!.id} size={84} />
     : parseToken(msg.text) ? <TokenCard tk={parseToken(msg.text)!} me={me} onOpenId={onId} />
-    : <RichText text={msg.text} me={me} onMention={onId} scale={fs} />;
+    : <View>{msg.forwarded ? <Text style={{ fontSize: 11, fontStyle: 'italic', color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft, marginBottom: 2 }}>{msg.forwardedMany ? 'Forwarded many times' : 'Forwarded'}</Text> : null}<RichText text={msg.text} me={me} onMention={onId} scale={fs} /></View>;  // P02
   const reacts = msg.reactions.reduce<Record<number, number>>((a, r) => ((a[r.moji] = (a[r.moji] || 0) + 1), a), {});
   return (
     <View style={{ alignItems: me ? 'flex-end' : 'flex-start', marginBottom: Object.keys(reacts).length ? 18 : 8 }}>
