@@ -40,3 +40,6 @@ Object.assign(ADDON_SCREENS, { QrJoin });
 // Cutroom · Join clips (#49)
 import { JoinClips } from '../JoinClips';
 Object.assign(ADDON_SCREENS, { JoinClips });
+// Studio effects (server FFmpeg; Creator PRD video tools)
+import { StudioFx } from '../StudioFx';
+Object.assign(ADDON_SCREENS, { StudioFx });
