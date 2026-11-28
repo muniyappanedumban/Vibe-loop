@@ -369,6 +369,12 @@ export function CampaignDetail({ id }: { id: string }) {
           <button className="btn" onClick={() => download(`/business/campaigns/${c.id}/report.csv`, `campaign-${c.id}-report.csv`).catch(() => undefined)}>Full report CSV</button>
           <button className="btn" onClick={() => saveBlob(new Blob([toCsv(c.byDay.map(r => ({ ...r, spend_inr: (r.spend / 100).toFixed(2), spend: undefined })))], { type: 'text/csv' }), `campaign-${c.id}-daily.csv`)}>Export CSV</button>
         </>) : <Empty title="No delivery yet">Numbers appear once the campaign is approved and starts showing.</Empty>}
+        {(c as any).devices && <div className="card card--flat"><h3>Reached people by device</h3><div className="stats">
+          {(['android', 'ios', 'web', 'unknown'] as const).map(k => <Stat key={k} label={{ android: 'Android', ios: 'iPhone', web: 'Web', unknown: 'Unknown' }[k]} value={num((c as any).devices[k] ?? 0)} />)}</div>
+          <p className="muted small">{(c as any).devicesNote}</p></div>}
+        {(c as any).conversions && Object.keys((c as any).conversions).length > 0 && <div className="card card--flat"><h3>Measured results</h3><div className="stats">
+          {Object.entries((c as any).conversions as Record<string, number>).map(([k, v]) => <Stat key={k} label={k.replace('_', ' ')} value={num(v)} />)}</div>
+          <p className="muted small">{(c as any).conversionsNote}</p></div>}
         <p className="muted small">{c.metricsNote}</p>
         <Creatives campaign={c} />
         <Versions id={c.id} />

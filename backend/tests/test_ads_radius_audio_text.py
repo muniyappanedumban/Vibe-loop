@@ -68,3 +68,18 @@ def test_polygon_area(client, admin, riya):
     go_live(client, admin, riya, cp); v = login(client, "u5@demo.vibeloop.app")
     assert client.get("/ads/slot?place=feed&lat=11.02&lng=76.96", headers=v).json()["ad"]["campaignId"] == cp["id"]
     assert client.get("/ads/slot?place=feed&lat=12.97&lng=77.59", headers=v).json()["ad"] is None              # Bengaluru, outside
+
+def test_why_this_ad_and_measured_device_reach(client, admin, riya):
+    from app.db import SessionLocal as SL
+    from app import models as M2
+    cp, r = _live(client, admin, riya, {"radius": CBE, "adultsOnly": True}); assert r.status_code == 200, r.text
+    db = SL(); x = db.query(M2.User).filter(M2.User.email == "u5@demo.vibeloop.app").one(); x.profile = {**(x.profile or {}), "birthDate": "1995-01-01"}; db.commit(); db.close()
+    go_live(client, admin, riya, cp); v = login(client, "u5@demo.vibeloop.app")
+    client.post("/push/token", headers=v, json={"token": "ExponentPushToken[why12345]", "platform": "android"})
+    ad = client.get("/ads/slot?place=feed&lat=11.02&lng=76.96", headers=v).json()["ad"]; assert ad
+    client.post(f"/ads/campaigns/{cp['id']}/event", json={"kind": "impression", "token": ad.get("token"), "session": "s1"}, headers=v)
+    w = client.get(f"/ads/{cp['id']}/why", headers=v).json()
+    codes = [x["code"] for x in w["reasons"]]; assert "area" in codes and "adult" in codes and "messages" in w["never"]
+    rep = client.get(f"/business/campaigns/{cp['id']}/report", headers=riya).json()
+    assert rep["devices"]["android"] + rep["devices"]["unknown"] == rep["reach"] and rep["devices"]["ios"] == 0
+    assert client.get("/ads/nope/why", headers=v).status_code == 404

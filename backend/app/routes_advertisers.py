@@ -263,8 +263,41 @@ def report(db: Session, c: A.Campaign) -> dict:
     for d, k, n, cost in by_day:
         x = days.setdefault(d, {"day": d, "impressions": 0, "clicks": 0, "spend": 0}); x["impressions" if k == "impression" else "clicks"] += n; x["spend"] += int(cost)
     refunded = int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.campaign_id == c.id, A.AdWalletEntry.kind == "refund")) or 0)
+    # owner 28 Nov "installed device" reach — measured only: reached people grouped by the platform of the app they have
+    # registered (push token). People with no registered device are counted as "unknown", never guessed.
+    reached = select(func.distinct(A.AdEvent.user_id)).where(A.AdEvent.campaign_id == c.id, A.AdEvent.kind == "impression").scalar_subquery()
+    plat = dict(db.execute(select(M.PushToken.platform, func.count(func.distinct(M.PushToken.user_id))).where(M.PushToken.user_id.in_(reached)).group_by(M.PushToken.platform)).all())
+    devices = {"android": int(plat.get("android", 0)), "ios": int(plat.get("ios", 0)), "web": int(plat.get("web", 0))}
+    devices["unknown"] = max(0, reach - sum(devices.values()))
+    from .routes_ad_measure import AdConversion
+    conv = dict(db.execute(select(AdConversion.event, func.count()).where(AdConversion.campaign_id == c.id, AdConversion.attribution != "none").group_by(AdConversion.event)).all())
     return {**cmp_json(c), "reach": reach, "reachNote": "Unique signed-in viewers (deduplicated).", "refunded": refunded, "byDay": list(days.values()),
+            "devices": devices, "devicesNote": "Reached people by the app they installed (Android / iPhone / web). Unknown = no registered device; never estimated.",
+            "conversions": {k: int(v) for k, v in conv.items()}, "conversionsNote": "Only events your app or site sent and that matched a view or click of this campaign.",
             "metricsNote": "Impressions count once per viewer per hour; clicks once per viewer per day. No other conversions are measured."}
+
+@router.get("/ads/{cid}/why")
+def why_this_ad(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """'Why am I seeing this ad?' — only TRUE reasons, computed from this campaign's targeting and this viewer, never other people's
+    data and never the advertiser's full audience. Each line is something the viewer can change in Ad preferences."""
+    from .routes_money import country_of
+    c = db.get(A.Campaign, cid)
+    if not c: raise HTTPException(404, "Ad not found")
+    a = db.get(A.Advertiser, c.advertiser_id); t = c.targeting or {}; out: list[dict] = []
+    if t.get("interests"):
+        mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])}
+        hit = [x for x in t["interests"] if str(x).lower() in mine]
+        if hit: out.append({"code": "interest", "text": f"You chose {', '.join(hit[:3])} as an interest", "fix": "Ad preferences → interests"})
+    if t.get("countries") and country_of(u) in [x.upper() for x in t["countries"]]: out.append({"code": "country", "text": "The business is showing this in your country"})
+    z = t.get("zone") or {}
+    if z.get("states") and (u.state or "").upper() in [x.upper() for x in z["states"]]: out.append({"code": "state", "text": "You're in a state this business chose", "fix": "Profile → state"})
+    if z.get("pins"): out.append({"code": "pin", "text": "This business chose some PIN code areas"})
+    if t.get("radius") or t.get("polygon"): out.append({"code": "area", "text": "You were near the area this business chose (approximate location, not your address)", "fix": "Phone settings → location for VibeLoop"})
+    if t.get("adultsOnly"): out.append({"code": "adult", "text": "This ad is for adults only"})
+    if not out: out.append({"code": "general", "text": "It's shown to a broad audience — not based on your activity"})
+    from .ads_auction import personalized
+    return {"advertiser": a.business_name if a else "", "reasons": out, "personalized": bool(personalized(u)),
+            "never": "We never use your messages, chats, health, religion or other sensitive details for ads.", "controls": "Hide this ad · Report · Ad preferences"}
 
 @router.get("/business/campaigns/{cid}/report")
 def my_report(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
