@@ -50,7 +50,7 @@ META = {
     "orbit": ("glow", "vibeloop4", "normal", ["places"]), "qrTokens": ("core", "vibeloop4", "normal", []),
     # V2 Glow discovery (#349, vibeloop5) — owner names in ALIASES point here; listed once their module adds them to BASE
     **{k: ("glow", "vibeloop5", "normal", []) for k in ("timeBox", "discoveryReset", "moodDiscovery", "loopTrails", "loopPulse", "communityQuestions",
-                                                         "momentCards", "dailyDigest", "skillJourney", "creatorRequests", "focusViewing", "communityPremiere")},
+                                                         "momentCards", "dailyDigest", "skillJourney", "creatorRequests", "focusViewing", "communityPremiere", "library")},
 }
 STATES = ("draft", "review", "published", "paused", "archived")
 HOLD_KINDS = ("emergency", "safety", "legal", "parent")  # V2 §0.5: emergency deny first, then legal/entitlement
@@ -70,7 +70,8 @@ ALIASES = {"glow.video.live": "live", "glow.follow": "followRequests", "hush.vau
            "glow.discovery.mood": "moodDiscovery", "glow.discovery.timebox": "timeBox", "glow.trails": "loopTrails",
            "glow.local": "places", "glow.spaces": "towns", "glow.pulse": "loopPulse", "glow.questions": "communityQuestions",
            "glow.moments": "momentCards", "glow.digest": "dailyDigest", "glow.skills": "skillJourney", "glow.requests": "creatorRequests",
-           "glow.focus": "focusViewing", "glow.premiere": "communityPremiere", "glow.reset": "discoveryReset"}
+           "glow.focus": "focusViewing", "glow.premiere": "communityPremiere", "glow.reset": "discoveryReset",
+           "glow.library": "library"}  # F021 (vibeloop5 #371)
 V2_KEYS = [k for k in V2.values() if k not in ALIASES]
 
 def parents(key: str) -> list[str]:
