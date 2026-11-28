@@ -575,7 +575,8 @@ def post_web_views(pid: str, u: M.User = Depends(current_user), db: Session = De
     p = db.get(M.Post, pid)
     if not p or p.author_id != u.id: raise HTTPException(404, "Not found")
     r = db.get(M.KV, ("webviews", pid)); v = r.value if r else {"total": 0, "days": {}}
-    return {"postId": pid, "views": p.views, "webViews": v.get("total", 0), "appViews": max(0, p.views - v.get("total", 0)), "webByDay": v.get("days", {})}
+    from .site_settings import settings as _ss
+    return {"postId": pid, "enabled": _ss(db)["show"]["webViews"], "views": p.views, "webViews": v.get("total", 0), "appViews": max(0, p.views - v.get("total", 0)), "webByDay": v.get("days", {})}
 
 
 # ---------------------------------------------------------------- V2 discovery (Explore / Local / Creators). Each is an admin
