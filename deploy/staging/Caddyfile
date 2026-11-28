@@ -42,3 +42,12 @@
 	}
 	reverse_proxy web:8080
 }
+
+# Public member site on its own staging subdomain (owner approved 29 Nov). Serves the API public pages (/_site) at the root.
+site-staging.vibeloop.dendoadd.in {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	header X-Robots-Tag "noindex, nofollow"
+	rewrite * /_site{uri}
+	reverse_proxy api:8000
+}
