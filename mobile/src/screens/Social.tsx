@@ -341,7 +341,7 @@ export function Motion({ navigation }: any) {
   const withAd: any[] = flickAd && !adGone && reels.length >= 3 ? [...reels.slice(0, 3), { id: `ad-${flickAd.campaignId ?? flickAd.id}`, __ad: flickAd }, ...reels.slice(3)] : reels;
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <FlatList data={withAd} keyExtractor={(p: any) => p.id} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"
+      <FlatList data={withAd} keyExtractor={(p: any) => p.id} refreshing={srv.loading && !srv.items.length} onRefresh={() => load(null)} progressViewOffset={60} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"
         onViewableItemsChanged={onView} viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
         onEndReached={() => { if (srv.next && !srv.loading) load(srv.next); }} onEndReachedThreshold={2}
         ListEmptyComponent={<View style={{ height, alignItems: 'center', justifyContent: 'center', padding: 30 }}><Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{srv.loading ? 'Loading Flicks…' : 'No Flicks yet — be the first to post a video.'}</Text></View>}

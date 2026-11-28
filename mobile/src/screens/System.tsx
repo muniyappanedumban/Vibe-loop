@@ -99,7 +99,7 @@ export function Settings({ route, navigation }: any) {
   };
   return (
     <View style={{ flex: 1 }}>
-      <Screen>
+      <Screen onRefresh={() => import('../lib/sync').then(m => m.bootstrap()).catch(() => {})}>
         <Header title={sec ? ({ account: "Account & security", privacy: "Privacy & data", notifications: "Notifications", creation: "Creation & costs", monetisation: "Monetisation", audit: "Audit trail" } as any)[sec] : "Control Room"} sub={sec ? "Control Room" : undefined} />
         {show_('account') ? <Section title="Account & security">
           <Card>
