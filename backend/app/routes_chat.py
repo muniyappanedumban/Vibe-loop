@@ -303,7 +303,11 @@ class MsgIn(BaseModel):
     viewLimit: Literal[1, 3] = 1; viewForSec: int | None = Field(default=None, ge=60, le=7 * 86400)
 @router.post("/conv/{cid}/messages")
 def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
-    c = get_conv(db, cid, u)
+    return send_into(db, get_conv(db, cid, u), b, u)
+
+def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = None):
+    """The one message-send path (all checks: privacy/blocks, trust, group tools, feature switches, attachment owner/size/type).
+    `ref` lets callers such as Blink replies (routes_v6.reply_spark) attach context; it never overrides a contact/peek ref."""
     if b.id and (ex := db.get(M.ChatMsg, b.id)):  # v4 idempotent re-send from the offline outbox
         if ex.sender != u.id or ex.conv_id != c.id: raise HTTPException(409, "Message id exists")
         return msg_json(db, ex, u)
@@ -362,6 +366,7 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
         if not r or r.conv_id != c.id: raise HTTPException(400, "Reply target not in this chat")
     extra = {"id": b.id} if b.id else {}
     if enc: text = "[encrypted]"
+    if ref and "ref" not in extra_kw: extra_kw["ref"] = ref
     m = add_message(db, c, u, kind, text, reply_to=b.replyTo, poll=poll, send_at=b.sendAt, attachment=att, **extra, **extra_kw)
     db.commit(); publish_msg(db, c, m); return msg_json(db, m, u)
 
