@@ -82,6 +82,14 @@ function applyHushDark() {
   if (amoledOn()) Object.assign(CC, { bg: '#000000', surface: '#0A0D0E', line: '#1A2226', track: '#121A1D', them: '#11191C' });
 }
 
+/** CAT10K theme reset: forget my choices (modes, AMOLED, keyboard) so the admin defaults apply, and clear chat wallpapers/bubbles. */
+export async function resetAppearance() {
+  try { const { call, online } = require('../lib/api'); if (online()) await call('POST', '/me/appearance/reset'); } catch {}
+  await AsyncStorage.multiRemove([KEY, KEYS.social, KEYS.chat, KB_KEY, AMO_KEY, 'vl.glow.homeWallpaper']);
+  if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; }
+  try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} }
+}
+
 /** Save the choice (one module, or both) and reload once so every screen is rebuilt with it. */
 export async function setAppearance(m: AppearanceMode | Partial<Record<Mod, AppearanceMode>>) {
   const next = ok(m) ? { social: m, chat: m } : { ...cur, ...m };

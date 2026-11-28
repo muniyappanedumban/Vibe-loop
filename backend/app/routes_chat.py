@@ -157,6 +157,15 @@ class ConvPatch(BaseModel):
     folder: Literal["friends", "family", "work", "groups"] | None = None; muted: bool | None = None; pinned: bool | None = None
     locked: bool | None = None; theme: str | None = Field(default=None, max_length=30); fadeSec: int | None = None; accept: bool | None = None
     wallpaper: str | None = Field(default=None, max_length=120)  # APPEAR-2: none | preset:<id> | color:#RRGGBB | personal:/media/… (only you see it)
+@router.post("/me/appearance/reset")
+def reset_chat_looks(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """CAT10K M002 theme reset: clear my wallpaper and bubble theme in every chat (only my view changes)."""
+    n = 0
+    for c in db.scalars(select(M.Conv).where(M.has_member(M.Conv.members, u.id))).all():
+        st = (c.state or {}).get(u.id) or {}
+        if st.get("wallpaper") or st.get("theme"): set_state(c, u.id, wallpaper=None, theme=None); n += 1
+    db.commit(); return {"reset": n}
+
 @router.patch("/conv/{cid}")
 def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u); d = b.model_dump(exclude_unset=True)

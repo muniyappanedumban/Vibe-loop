@@ -33,3 +33,11 @@ def test_chat_wallpaper(client, admin, riya):
     assert client.patch(f"/conv/{cid}", headers=riya, json={"wallpaper": "none"}).json()["wallpaper"] is None
     client.put("/admin/config/base", headers=admin, json={"appearance": {"wallpapers": {"enabled": False}}})
     assert client.patch(f"/conv/{cid}", headers=riya, json={"wallpaper": "preset:lagoon"}).status_code == 400
+
+
+def test_reset_chat_looks(client, riya):
+    cid = client.post("/conv", headers=riya, json={"members": ["u4"]}).json()["id"]
+    client.patch(f"/conv/{cid}", headers=riya, json={"wallpaper": "preset:lagoon", "theme": "grape"})
+    assert client.post("/me/appearance/reset", headers=riya).json()["reset"] == 1
+    c = client.patch(f"/conv/{cid}", headers=riya, json={}).json()
+    assert c["wallpaper"] is None and c.get("theme") is None

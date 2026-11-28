@@ -21,7 +21,7 @@ Status: **EXISTS** on develop · **IN_PR** written, open PR · **PARTIAL** · **
 | Wallpaper | IN_PR (Hush) · MISSING (Glow) | #423 chat wallpapers; Glow has no chat surface to put one on — Glow "home background" is M006 Home wallpaper |
 | Layout density | EXISTS | theme density in Theme Studio |
 | Motion setting | EXISTS | Reduce Motion (EM-18-025) |
-| Theme reset | PARTIAL | user: pick System again; no one-tap reset of wallpaper+bubbles — small, next |
+| Theme reset | IN_PR | #423: Appearance → Reset looks to default (modes, AMOLED, keyboard, Glow home background, every chat's wallpaper + bubble) |
 | **M004 Mixed themes** | | |
 | Cross-app pairing, Separate wallpapers | IN_PR | #423 split modes; wallpapers are Hush-only |
 | Shared accent | EXISTS | admin theme layers |
@@ -35,7 +35,7 @@ Status: **EXISTS** on develop · **IN_PR** written, open PR · **PARTIAL** · **
 | **M006 Wallpaper studio** | | |
 | Chat wallpaper, Gradient, Solid color, Photo | IN_PR | #423 |
 | Group / Contact wallpaper | DUP | groups and DMs are chats → per-chat wallpaper (#423) |
-| Home wallpaper | MISSING | Glow home background — candidate |
+| Home wallpaper | IN_PR | #423: Glow home background (presets, colours, own photo kept on the device) |
 | Profile cover | EXISTS | profile cover photo (Cover Space) |
 | Pattern / Seasonal | PARTIAL | admin presets can be pattern images; seasonal = #360 scheduled festival themes |
 | **M007 Chat design** | | |
@@ -51,8 +51,7 @@ Status: **EXISTS** on develop · **IN_PR** written, open PR · **PARTIAL** · **
 | Creator profile, Import, Export, Report theme | MISSING | user-made shareable themes need moderation + abuse review → owner decision before building |
 
 ## Build next (vibeloop3, small, real behaviour only)
-1. Theme reset (M002/M003 a10): one tap resets the module's mode, wallpapers and bubble themes to admin defaults.
-2. Glow home wallpaper (M006 a1): reuse #423 presets on the Glow home background, per user.
+1. ~~Theme reset~~ and 2. ~~Glow home wallpaper~~ — done in #423.
 3. Theme preview before applying (M004 a4) in Appearance.
 
 ## Needs an owner decision

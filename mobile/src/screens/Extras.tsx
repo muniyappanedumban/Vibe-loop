@@ -5,8 +5,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, NotReady, useToast, Field, Bar, Segmented } from '../components/UI';
-import { appearanceModes, setAppearance, keyboardChoice, setKeyboardLook, amoledOn, setAmoled } from '../theme/appearance';
+import { appearanceModes, setAppearance, keyboardChoice, setKeyboardLook, amoledOn, setAmoled, resetAppearance } from '../theme/appearance';
 import { useConfig } from '../lib/config';
+import { HomeWallpaperPicker } from '../chat/Wallpaper';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS } from '../lib/vibemoji';
@@ -159,6 +160,9 @@ function AppearanceCard() {
         <Text style={[T.small, { marginTop: 12, marginBottom: 6 }]}>Keyboard</Text>
         <Segmented options={[{ key: 'auto', label: 'Match app' }, { key: 'light', label: 'Light' }, { key: 'dark', label: 'Dark' }]} value={kb} onChange={(v: string) => { setKb(v as any); setKeyboardLook(v as any); }} />
       </> : null}
+      <Text style={[T.small, { marginTop: 12 }]}>Glow home background</Text>
+      <HomeWallpaperPicker />
+      <Btn small kind="ghost" title="Reset looks to default" style={{ marginTop: 12 }} onPress={() => resetAppearance()} />
     </Card>
   );
 }

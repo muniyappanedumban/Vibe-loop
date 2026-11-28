@@ -45,6 +45,24 @@ function Swatch({ value, active, label, onPress }: { value: string; active: bool
 
 const COLORS = ['#EAF4F4', '#FFF4E0', '#F3E8FF', '#E3F2FD', '#1B2C33'];
 
+/** Settings → Appearance → Glow home background: presets + colours + a photo kept on this device. */
+export function HomeWallpaperPicker() {
+  const w = useConfig(s => s.cfg.appearance?.wallpapers);
+  const { useHomeWallpaper } = require('../theme/homeWallpaper');
+  const cur: string = useHomeWallpaper((x: any) => x.value); const set: (v: string) => void = useHomeWallpaper((x: any) => x.set);
+  if (w && w.enabled === false) return null;
+  const allow = (k: string) => (w?.kinds ?? {})[k] !== false;
+  const photo = async () => { try { const [f] = await pickMany('gallery', { allow: 'images', max: 1 }); if (f) set(`personal:${f.uri}`); } catch {} };
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>
+      <Swatch value="none" label="none" active={cur === 'none'} onPress={() => set('none')} />
+      {(w?.presets ?? []).filter(p => allow(p.kind)).map(p => <Swatch key={p.id} value={`preset:${p.id}`} label={p.name} active={cur === `preset:${p.id}`} onPress={() => set(`preset:${p.id}`)} />)}
+      {allow('color') ? COLORS.map(col => <Swatch key={col} value={`color:${col}`} label={col} active={cur === `color:${col}`} onPress={() => set(`color:${col}`)} />) : null}
+      {allow('personal') ? <Pressable onPress={photo} accessibilityRole="button" accessibilityLabel="Use my own photo"
+        style={{ width: 48, height: 64, borderRadius: 12, borderWidth: cur.startsWith('personal:') ? 3 : 1, borderColor: cur.startsWith('personal:') ? CC.sun : CC.line, alignItems: 'center', justifyContent: 'center' }}><Text style={ct.tiny}>My photo</Text></Pressable> : null}
+    </View>);
+}
+
 /** Chat settings → Wallpaper. Shows only the kinds the admin allows. */
 export function WallpaperPicker({ c, patch, show }: { c: Conv; patch: (b: any, ok?: string) => Promise<any>; show: (m: string, e?: boolean) => void }) {
   const w = useConfig(s => s.cfg.appearance?.wallpapers);
