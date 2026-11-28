@@ -1,5 +1,5 @@
 // Motion plan 266 · Hush lanes (vibeloop5). One gated wrapper so every animated place names its exact catalogue key:
-//   <Mo k="hush.send_message" as="pop">…</Mo>
+//   <Mo motionKey="hush.send_message" as="pop">…</Mo>
 // useMotion(k) is false when the admin switched the place/area/master off or the phone has Reduce Motion on —
 // then children render plain, with no animation. Built on the kit in lib/motion (no new dependency).
 import React, { useEffect, useRef } from 'react';
@@ -24,11 +24,12 @@ function Once({ kind, children, style, loop }: { kind: 'swing' | 'bounce' | 'spi
   return <Animated.View style={[style, { opacity: kind === 'fade' || kind === 'slide' ? v : 1, transform: tr as any }]}>{children}</Animated.View>;
 }
 
-export function Mo({ k, as, children, style, index = 0, on = true, loop }: { k: string; as: Kind; children: React.ReactNode; style?: StyleProp<ViewStyle>; index?: number; on?: boolean; loop?: boolean }) {
+export function Mo({ motionKey: k, as, children, style, index = 0, on = true, loop }: { motionKey: string; as: Kind; children: React.ReactNode; style?: StyleProp<ViewStyle>; index?: number; on?: boolean; loop?: boolean }) {
   const ok = useMotion(k);
-  if (!ok) return style ? <Animated.View style={style}>{children}</Animated.View> : <>{children}</>;
+  // not allowed, or this instance shouldn't animate (e.g. an old message): plain render. Never pass on=false to PopIn (it parks at 0.6 scale).
+  if (!ok || (!on && as !== 'pulse')) return style ? <Animated.View style={style}>{children}</Animated.View> : <>{children}</>;
   if (as === 'rise') return <FadeInUp index={index} style={style}>{children}</FadeInUp>;
-  if (as === 'pop') return <PopIn on={on} style={style}>{children}</PopIn>;
+  if (as === 'pop') return <PopIn style={style}>{children}</PopIn>;
   if (as === 'pulse') return <Pulse active={on} style={style}>{children}</Pulse>;
   return <Once kind={as} style={style} loop={loop}>{children}</Once>;
 }

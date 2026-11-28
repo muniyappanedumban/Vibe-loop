@@ -1,4 +1,4 @@
-import { Mo } from '../HushMotion';
+import { Mo } from '../hush-motionKit';
 import { useVoiceRecorder, VoicePlayer } from '../VoiceNote';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, Share } from 'react-native';
@@ -37,7 +37,7 @@ export function Friends({ navigation }: any) {
         </ScrollView></>) : null}
       {st.incoming.length ? (<><Text style={[ct.tiny, { marginBottom: 8 }]}>REQUESTS · {st.incoming.length}</Text>
         {st.incoming.map(r => (
-          <Mo key={r.id} k="hush.friend_request" as="slide"><CCard style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Mo key={r.id} motionKey="hush.friend_request" as="slide"><CCard style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <CAvatar name={r.from.name} h={r.from.hue} /><View style={{ flex: 1 }}><Text style={ct.h3}>{r.from.name}</Text><Text style={ct.small}>{r.from.handle} · {when(r.at)}</Text></View>
             <CBtn small title="Accept" onPress={() => run(chat.answer(r.id, true), `You and ${r.from.name} are friends`)} />
             <CIconBtn name="close" label="Decline" onPress={() => run(chat.answer(r.id, false), 'Declined')} />
@@ -45,7 +45,7 @@ export function Friends({ navigation }: any) {
       {st.outgoing.length ? <Text style={[ct.small, { marginVertical: 6 }]}>Waiting on: {st.outgoing.map(o => o.to.handle).join(', ')}</Text> : null}
       <Text style={[ct.tiny, { marginVertical: 8 }]}>ALL FRIENDS · {st.friends.length}</Text>
       {st.friends.map((f, fi) => (
-        <Mo key={f.id} k="hush.squad_list" as="rise" index={fi}><CCard style={{ marginBottom: 8, padding: 10 }}>
+        <Mo key={f.id} motionKey="hush.squad_list" as="rise" index={fi}><CCard style={{ marginBottom: 8, padding: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <CAvatar name={f.name} h={f.hue} size={46} uri={f.avatar} online={!!f.lastSeen && Date.now() - f.lastSeen < 120_000} />
             <View style={{ flex: 1 }}><Text style={ct.h3}>{f.name}{f.flame ? ` · streak ${f.flame}d` : ''} {f.close ? '· Inner Circle' : ''}</Text><Text style={ct.small} numberOfLines={1}>{f.moodDrop?.text ? `Mood: ${f.moodDrop.text} · ` : ''}{f.handle}{f.bio ? ` · ${f.bio}` : ''}</Text></View>
@@ -111,7 +111,7 @@ function StatusTile({ v, onPress }: { v: Status; onPress?: () => void }) {
   return (
     // A Mood still in the outbox isn't tappable (nothing to open yet); its banner says it's sending or failed.
     <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={v.pending ? (v.failed ? 'Mood failed to send' : 'Mood sending when online') : undefined} style={{ width: '48%' }}>
-      <Mo k="hush.moods_ring" as="pulse" on={!(v as any).seen && typeof v.by !== 'string'}>      <View style={[s.tile, { backgroundColor: v.bg ?? CC.teal }]}>
+      <Mo motionKey="hush.moods_ring" as="pulse" on={!(v as any).seen && typeof v.by !== 'string'}>      <View style={[s.tile, { backgroundColor: v.bg ?? CC.teal }]}>
         {v.media ? <MoodThumb uri={v.media.url} kind={v.media.kind} /> : null}
         {v.pending ? <View style={{ position: 'absolute', top: 10, left: 10, right: 10, backgroundColor: 'rgba(0,0,0,.55)', borderRadius: 10, padding: 6 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }}>{v.failed ? `Failed · ${v.failed}` : v.progress ? `Uploading ${Math.round(v.progress * 100)}%` : 'Waiting to post…'}</Text></View> : null}
         {v.media ? (v.text ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13, position: 'absolute', left: 10, right: 10, bottom: 40, textShadowColor: '#000', textShadowRadius: 6 }} numberOfLines={2}>{v.text}</Text> : null) : v.kind === 'mood' && v.moji ? <BubbleMoji id={v.moji} size={70} /> : <Text style={{ color: '#fff', fontWeight: '700', fontSize: 17 }} numberOfLines={5}>{v.text}</Text>}
@@ -216,7 +216,7 @@ export function Towns({ navigation }: any) {
       <OfflineNote what="Hoods" />
       <Text style={[ct.tiny, { marginBottom: 8 }]}>YOUR HOODS · {mine.length}</Text>
       {mine.map((t, ti) => (
-        <Mo key={t.id} k="hush.hoods_groups" as="rise" index={ti}><CCard onPress={() => navigation.navigate('TownRoom', { id: t.id })} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Mo key={t.id} motionKey="hush.hoods_groups" as="rise" index={ti}><CCard onPress={() => navigation.navigate('TownRoom', { id: t.id })} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <LinearGradient colors={[hue(t.hue, 70, 55), hue(t.hue + 50, 70, 40)]} style={s.townIcon}><ChatIcon name="towns" color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient>
           <View style={{ flex: 1 }}><Text style={ct.h3}>{t.name}</Text><Text style={ct.small}>{t.open ? 'Open Hood' : 'Secret Hood'} · {t.members} members · {t.role}</Text></View>
           {t.role === 'owner' ? <ChatIcon name="crown" size={18} color="#C98A00" /> : null}
@@ -224,7 +224,7 @@ export function Towns({ navigation }: any) {
       <Text style={[ct.tiny, { marginVertical: 8 }]}>DISCOVER</Text>
       {!discover.length ? <Text style={ct.small}>{hoodsNetOn ? 'No new Hoods to discover right now.' : 'Discover loads when you’re back online.'}</Text> : null}
       {discover.map((t, ti) => (
-        <Mo key={t.id} k="hush.hoods_groups" as="rise" index={ti}><CCard style={{ marginBottom: 8 }}>
+        <Mo key={t.id} motionKey="hush.hoods_groups" as="rise" index={ti}><CCard style={{ marginBottom: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <LinearGradient colors={[hue(t.hue, 70, 55), hue(t.hue + 50, 70, 40)]} style={s.townIcon}><ChatIcon name={t.open ? 'towns' : 'lock'} color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient>
             <View style={{ flex: 1 }}><Text style={ct.h3}>{t.name}</Text><Text style={ct.small}>{t.about || (t.open ? 'Open Hood' : 'Invite only')} · {t.members} members</Text></View>

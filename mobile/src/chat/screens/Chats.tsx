@@ -1,4 +1,4 @@
-import { Mo } from '../HushMotion';
+import { Mo } from '../hush-motionKit';
 import React, { useEffect, useRef, useState } from 'react';
 import { FadeInUp } from '../../lib/motion';
 import { lexText } from '../../lib/lexicon';
@@ -96,7 +96,7 @@ export function ChatList({ navigation }: any) {
         </ScrollView>
         {st.error ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}><Text style={[ct.small, { color: CC.coral, flex: 1 }]}>{st.error}</Text><CBtn small title="Retry" onPress={() => chat.loadAll().catch((e: any) => useChat.setState({ error: e?.message ?? 'Couldn’t load chats' }))} /></View> : null}
         {archived.length || showArch ? <CCard onPress={() => setShowArch(!showArch)} style={{ marginBottom: 8, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}><ChatIcon name="folder" size={18} color={CC.teal} /><Text style={[ct.h3, { flex: 1 }]}>{showArch ? '← Back to chats' : `Archived (${archived.length})`}</Text></CCard> : null}
-        {list.map((c, i) => <Mo k="hush.chats_list" as="rise" key={c.id} index={i}><ConvRow c={c} marked={prefs.unread.includes(c.id)} onLong={() => (vaultOn ? setMenu(c) : chat.archive(c.id, !c.archived).catch(() => {}))} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} /></Mo>)}
+        {list.map((c, i) => <Mo motionKey="hush.chats_list" as="rise" key={c.id} index={i}><ConvRow c={c} marked={prefs.unread.includes(c.id)} onLong={() => (vaultOn ? setMenu(c) : chat.archive(c.id, !c.archived).catch(() => {}))} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} /></Mo>)}
         {!st.ready && !st.error ? <ActivityIndicator color={CC.teal} style={{ marginVertical: 24 }} accessibilityLabel="Loading chats" /> : null}
         {!list.length && st.ready && !(st.error && !st.convs.length) ? <CCard style={{ alignItems: 'center', gap: 6 }}><BubbleMoji id={120} size={56} /><Text style={ct.h3}>{f === 'requests' ? 'No message requests' : 'No chats here yet'}</Text><Text style={ct.small}>Find friends by their exact @ID.</Text></CCard> : null}
         <LiveFooter />
@@ -127,7 +127,7 @@ function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void;
       </View>
       <View style={{ alignItems: 'flex-end', gap: 4 }}>
         <Text style={[ct.small, { fontSize: 11 }]}>{c.last ? when(c.last.at) : ''}</Text>
-        {c.unread || marked ? <Mo k="hush.unread_badge" as="pop" key={`u${c.unread}`}><View style={s.unread}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }}>{c.unread || '•'}</Text></View></Mo> : null}
+        {c.unread || marked ? <Mo motionKey="hush.unread_badge" as="pop" key={`u${c.unread}`}><View style={s.unread}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }}>{c.unread || '•'}</Text></View></Mo> : null}
       </View>
     </CCard></Pressable>
   );
@@ -208,7 +208,7 @@ export function ChatRoom({ navigation, route }: any) {
           <Text style={{ fontWeight: '700', color: CC.teal }}>Join</Text>
         </Pressable> : null}
         {c.request ? (
-          <Mo k="hush.requests" as="rise"><CCard style={{ marginBottom: 12, borderColor: CC.sun }}>
+          <Mo motionKey="hush.requests" as="rise"><CCard style={{ marginBottom: 12, borderColor: CC.sun }}>
             <Text style={ct.h3}>Request Gate</Text><Text style={[ct.small, { marginVertical: 6 }]}>{c.title} isn't your friend yet. They can't see if you've read this.</Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <CBtn small title="Accept" kind="ink" style={{ flex: 1 }} onPress={() => run(() => chat.patchConv(id, { accept: true }), 'Accepted')} />
@@ -223,7 +223,7 @@ export function ChatRoom({ navigation, route }: any) {
           onSnap={() => run(async () => { const r = await chat.openSnap(id, m.id); navigation.navigate('SnapView', { url: r.mediaUrl, kind: r.message?.attachment?.kind ?? m.attachment?.kind, msgId: m.id }); })}
           onRef={() => m.ref && switchModule(navigation, 'social', m.ref.type === 'loop' ? { screen: 'LoopDetail', params: { id: m.ref.id } } : m.ref.type === 'lifereel' ? { screen: 'LifeReel', params: { id: m.ref.id } } : { screen: 'Main' })}
           onId={(h: string) => chat.lookup(h).then(u => chat.newConv([u.id])).then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(e => show(e.message, true))} />)}
-        {typingNow ? <View style={{ alignSelf: 'flex-start', flexDirection: 'row', gap: 4, backgroundColor: CC.surface, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 8 }} accessibilityLabel="Typing">{[0, 1, 2].map(i => <Mo key={i} k="hush.typing" as="bounce" loop><View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: CC.inkSoft, marginTop: i * 0 }} /></Mo>)}</View> : null}
+        {typingNow ? <View style={{ alignSelf: 'flex-start', flexDirection: 'row', gap: 4, backgroundColor: CC.surface, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 8 }} accessibilityLabel="Typing">{[0, 1, 2].map(i => <Mo key={i} motionKey="hush.typing" as="bounce" loop><View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: CC.inkSoft, marginTop: i * 0 }} /></Mo>)}</View> : null}
         {!msgs.length ? <Text style={[ct.small, { textAlign: 'center', marginTop: 30 }]}>No messages yet — say hi.</Text> : null}
       </ScrollView>
       {sel ? (
@@ -358,14 +358,14 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
   return (
     <View style={{ alignItems: me ? 'flex-end' : 'flex-start', marginBottom: Object.keys(reacts).length ? 18 : 8 }}>
       {name ? <Text style={[ct.small, { marginLeft: 8, marginBottom: 2 }]}>{name}</Text> : null}
-      <Mo k="hush.send_message" as="pop" on={!!me && Date.now() - msg.at < 4000} style={{ maxWidth: '82%' }}><Pressable onLongPress={onLong} onPress={onLong} delayLongPress={300} accessibilityLabel="Message actions">
+      <Mo motionKey="hush.send_message" as="pop" on={!!me && Date.now() - msg.at < 4000} style={{ maxWidth: '82%' }}><Pressable onLongPress={onLong} onPress={onLong} delayLongPress={300} accessibilityLabel="Message actions">
         {me ? <LinearGradient colors={theme} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.bub, { borderBottomRightRadius: 6 }]}>{msg.replyTo ? <View style={[s.quote, { borderLeftColor: '#fff', backgroundColor: 'rgba(255,255,255,.15)' }]}><Text style={{ color: '#fff', fontSize: 12 }} numberOfLines={2}>{msg.replyTo.text}</Text></View> : null}{body}</LinearGradient>
           : <View style={[s.bub, s.them]}>{msg.replyTo ? <View style={s.quote}><Text style={{ fontSize: 12, color: CC.inkSoft }} numberOfLines={2}>{msg.replyTo.text}</Text></View> : null}{body}</View>}
-        {Object.keys(reacts).length ? <Mo k="hush.reactions" as="pop" key={Object.keys(reacts).join()} style={[s.reacts, me ? { right: 8 } : { left: 8 }]}><View style={{ flexDirection: 'row' }}>{Object.entries(reacts).map(([k, n]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center' }}><BubbleMoji id={Number(k)} size={20} />{n > 1 ? <Text style={{ fontSize: 10, fontWeight: '700' }}>{n}</Text> : null}</View>)}</View></Mo> : null}
+        {Object.keys(reacts).length ? <Mo motionKey="hush.reactions" as="pop" key={Object.keys(reacts).join()} style={[s.reacts, me ? { right: 8 } : { left: 8 }]}><View style={{ flexDirection: 'row' }}>{Object.entries(reacts).map(([k, n]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center' }}><BubbleMoji id={Number(k)} size={20} />{n > 1 ? <Text style={{ fontSize: 10, fontWeight: '700' }}>{n}</Text> : null}</View>)}</View></Mo> : null}
       </Pressable></Mo>
       <View style={{ flexDirection: 'row', gap: 4, marginTop: 2, alignItems: 'center' }}>
-        {msg.starred ? <Mo k="hush.star_message" as="pop"><ChatIcon name="star" size={11} color={CC.sun} /></Mo> : null}{msg.pinned ? <ChatIcon name="pin" size={11} color={CC.teal} /> : null}{msg.expiresAt ? <ChatIcon name="fade" size={11} color={CC.aqua} /> : null}
-        <Text style={[ct.small, { fontSize: 10 }]}>{msg.pending ? 'Pending · sends when online' : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : when(msg.at)}{msg.edited ? ' · edited' : ''}</Text>{me && msg.status ? <Mo k="hush.delivered_read" as="pop" key={msg.status}><Text accessibilityLabel={`Message ${msg.status}`} style={{ fontSize: 11, fontWeight: '700', color: msg.status === 'read' ? '#2B8CFF' : CC.inkSoft }}>{msg.status === 'sent' ? '✓' : '✓✓'}</Text></Mo> : null}
+        {msg.starred ? <Mo motionKey="hush.star_message" as="pop"><ChatIcon name="star" size={11} color={CC.sun} /></Mo> : null}{msg.pinned ? <ChatIcon name="pin" size={11} color={CC.teal} /> : null}{msg.expiresAt ? <ChatIcon name="fade" size={11} color={CC.aqua} /> : null}
+        <Text style={[ct.small, { fontSize: 10 }]}>{msg.pending ? 'Pending · sends when online' : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : when(msg.at)}{msg.edited ? ' · edited' : ''}</Text>{me && msg.status ? <Mo motionKey="hush.delivered_read" as="pop" key={msg.status}><Text accessibilityLabel={`Message ${msg.status}`} style={{ fontSize: 11, fontWeight: '700', color: msg.status === 'read' ? '#2B8CFF' : CC.inkSoft }}>{msg.status === 'sent' ? '✓' : '✓✓'}</Text></Mo> : null}
       </View>
     </View>
   );
