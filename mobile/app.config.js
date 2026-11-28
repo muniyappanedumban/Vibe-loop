@@ -28,7 +28,10 @@ module.exports = ({ config }) => ({
   ios: {
     ...config.ios,
     bundleIdentifier: config.ios.bundleIdentifier,
-    infoPlist: { ...(config.ios.infoPlist || {}), ...(IS_STAGING ? { CFBundleDisplayName: 'VibeLoop β' } : {}) },
+    infoPlist: { ...(config.ios.infoPlist || {}), ...(IS_STAGING ? { CFBundleDisplayName: 'VibeLoop β' } : {}),
+      // iPhone stays portrait; iPad rotates (app.json orientation is "default" so tablets/TV can use landscape)
+      UISupportedInterfaceOrientations: ['UIInterfaceOrientationPortrait'],
+      'UISupportedInterfaceOrientations~ipad': ['UIInterfaceOrientationPortrait', 'UIInterfaceOrientationPortraitUpsideDown', 'UIInterfaceOrientationLandscapeLeft', 'UIInterfaceOrientationLandscapeRight'] },
     ...(IOS_GOOGLE ? { googleServicesFile: IOS_GOOGLE } : {}),
   },
   plugins: [...plugins(config), './plugins/withReleaseSigning', './plugins/withAndroidTV'],

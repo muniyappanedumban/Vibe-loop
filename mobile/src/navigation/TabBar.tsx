@@ -8,6 +8,7 @@ import { C, PRISM, VIVID } from '../theme/tokens';
 import { useConfig } from '../lib/config';
 import { NAV } from '../theme/applyTheme';
 import { FloatDock } from '../components/FloatDock';
+import { FocusPressable } from '../lib/motion';
 
 const ICONS: Record<string, { icon: IconName; label: string }> = {
   Home: { icon: 'home', label: 'Hub' }, Explore: { icon: 'compass', label: 'Drift' }, Create: { icon: 'plus', label: 'Make' },
@@ -33,15 +34,15 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           const focused = state.index === i; const base = ICONS[r.name] ?? { icon: 'home' as IconName, label: r.name }; const m = { icon: base.icon, label: strings[`nav.${r.name}`] ?? cfgNav.find(x => x.key === r.name)?.label ?? base.label };
           const go = () => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!focused && !e.defaultPrevented) navigation.navigate(r.name); };
           if (r.name === 'Create') return (
-            <Pressable key={r.key} onPress={go} accessibilityRole="button" accessibilityLabel="Create" style={[s.orbWrap, compact && s.orbWrapC]}>
+            <FocusPressable key={r.key} onPress={go} accessibilityRole="button" accessibilityLabel="Create" style={[s.orbWrap, compact && s.orbWrapC]}>
               <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.orb, compact && s.orbC]}><Icon name="plus" size={26} color="#fff" stroke={2.6} /></LinearGradient>
-            </Pressable>
+            </FocusPressable>
           );
           return (
-            <Pressable key={r.key} onPress={go} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={m.label} style={[s.item, compact && s.itemC, focused && s.itemOn, focused && compact && s.itemOnC]}>
+            <FocusPressable key={r.key} onPress={go} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={m.label} style={[s.item, compact && s.itemC, focused && s.itemOn, focused && compact && s.itemOnC]}>
               <Icon name={m.icon} size={21} color={focused ? C.ink : 'rgba(255,255,255,0.62)'} />
               {focused ? <Text style={[s.lbl, compact && s.lblC]} numberOfLines={1}>{m.label}</Text> : null}
-            </Pressable>
+            </FocusPressable>
           );
         })}
       </View>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { PressScale, CountUp } from '../lib/motion';
+import { PressScale, CountUp, useFocusRing } from '../lib/motion';
 import { isRtl } from '../lib/rtl';
 import { View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Platform, Image, KeyboardAvoidingView, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -75,10 +75,12 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
 }
 
 export function Chip({ label, active, onPress, color = C.violet, icon }: { label: string; active?: boolean; onPress?: () => void; color?: string; icon?: IconName }) {
+  const f = useFocusRing();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[st.chip, active && { backgroundColor: C.pink, borderColor: C.pink }]}>
+    <Pressable {...f.props()} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[st.chip, active && { backgroundColor: C.pink, borderColor: C.pink }]}>
       {icon ? <Icon name={icon} size={14} color={active ? '#fff' : color} /> : null}
       <Text style={{ fontSize: 14, fontWeight: active ? '700' : '500', color: active ? '#fff' : C.ink }}><Lx s={label} /></Text>
+      {f.ring({ borderRadius: 999 })}
     </Pressable>
   );
 }
@@ -198,7 +200,8 @@ export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { ico
       {right ?? (onPress ? <Icon name="chevron" size={18} color={C.inkSoft} /> : null)}
   </>);
   // Rows without an action are plain Views, so controls inside them (toggles, chips) stay interactive on every platform.
-  return onPress ? <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [st.row, pressed && { opacity: 0.7 }]}>{inner}</Pressable> : <View style={st.row}>{inner}</View>;
+  const f = useFocusRing();
+  return onPress ? <Pressable {...f.props()} onPress={onPress} accessibilityRole="button" style={({ pressed }) => [st.row, pressed && { opacity: 0.7 }]}>{inner}{f.ring({ borderRadius: 10 })}</Pressable> : <View style={st.row}>{inner}</View>;
 }
 
 export function Toast({ msg, kind = 'ok' }: { msg: string | null; kind?: 'ok' | 'err' }) {

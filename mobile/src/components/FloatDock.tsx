@@ -3,6 +3,7 @@
 import React from 'react';
 import { PopIn } from '../lib/motion';
 import { View, Text, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
+import { FocusPressable } from '../lib/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export type DockItem = { key: string; label: string; focused: boolean; onPress: () => void; icon: (color: string, size: number) => React.ReactNode; badge?: number };
@@ -14,7 +15,7 @@ export function FloatDock({ items, primary, ink, muted, canvas, surface = '#FFFF
     <View pointerEvents="box-none" style={[st.wrap, { bottom: Math.max(ins.bottom, 10) }]}>
       <View style={[st.bar, { backgroundColor: surface }]}>
         {items.map(it => (
-          <Pressable key={it.key} onPress={it.onPress} accessibilityRole="tab" accessibilityState={{ selected: it.focused }} accessibilityLabel={it.label} style={st.item}>
+          <FocusPressable radius={16} key={it.key} onPress={it.onPress} accessibilityRole="tab" accessibilityState={{ selected: it.focused }} accessibilityLabel={it.label} style={st.item}>
             {it.focused ? (
               <PopIn style={[st.lift, { width: lift, height: lift, borderRadius: lift / 2, top: -lift / 2 - 6, backgroundColor: surface, borderColor: canvas }]}>
                 {it.icon(primary, small ? 22 : 24)}
@@ -22,7 +23,7 @@ export function FloatDock({ items, primary, ink, muted, canvas, surface = '#FFFF
             ) : <View style={st.iconBox}>{it.icon(muted, small ? 21 : 23)}</View>}
             {it.badge ? <View style={[st.badge, { backgroundColor: badgeColor, top: it.focused ? -lift / 2 - 4 : 0 }]}><Text style={st.badgeT}>{it.badge > 99 ? '99+' : it.badge}</Text></View> : null}
             <Text numberOfLines={1} style={[st.lbl, { color: it.focused ? primary : muted, fontWeight: it.focused ? '700' : '500', marginTop: it.focused ? lift / 2 - 10 : 4, fontSize: small ? 11 : 12 }]}>{it.label}</Text>
-          </Pressable>
+          </FocusPressable>
         ))}
       </View>
     </View>

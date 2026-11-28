@@ -2,7 +2,7 @@
 // no extra native module). Every helper respects the system "Reduce Motion" setting: when it is on, things appear
 // instantly and nothing bounces, pulses or shimmers.
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, PressableProps, Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Pressable, PressableProps, Text, TextStyle, View, ViewStyle, StyleProp, StyleSheet } from 'react-native';
 import { C } from '../theme/tokens';
 
 let reduce = false; const subs = new Set<(v: boolean) => void>();
@@ -20,13 +20,29 @@ const ND = true;  // native driver for transform / opacity
  *  (flex, margins, width) behave exactly like a plain Pressable. */
 const APressable = Animated.createAnimatedComponent(Pressable);
 export function PressScale({ children, style, scaleTo = 0.96, ...p }: Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle>; scaleTo?: number; children?: React.ReactNode }) {
-  const s = useRef(new Animated.Value(1)).current; const rm = useReduceMotion();
+  const s = useRef(new Animated.Value(1)).current; const rm = useReduceMotion(); const f = useFocusRing();
   const to = (v: number) => { if (rm) return; Animated.spring(s, { toValue: v, useNativeDriver: ND, speed: 40, bounciness: v === 1 ? 8 : 0 }).start(); };
   return (
-    <APressable {...p} onPressIn={(e: any) => { to(scaleTo); p.onPressIn?.(e); }} onPressOut={(e: any) => { to(1); p.onPressOut?.(e); }} style={[style as any, { transform: [{ scale: s }] }]}>
-      {children}
+    <APressable {...p} {...f.props(p)} onPressIn={(e: any) => { to(scaleTo); p.onPressIn?.(e); }} onPressOut={(e: any) => { to(1); p.onPressOut?.(e); }} style={[style as any, { transform: [{ scale: s }] }]}>
+      {children}{f.ring(style)}
     </APressable>
   );
+}
+
+/** TV remote (D-pad) and desktop keyboard focus: a visible ring on whatever has focus. Touch never shows it.
+ *  Use on any Pressable: <Pressable {...f.props(props)}>…{f.ring(style)}</Pressable>. */
+export function useFocusRing() {
+  const [on, setOn] = useState(false);
+  return {
+    focused: on,
+    props: (p: { onFocus?: any; onBlur?: any } = {}) => ({
+      focusable: true,
+      onFocus: (e: any) => { setOn(true); p.onFocus?.(e); },
+      onBlur: (e: any) => { setOn(false); p.onBlur?.(e); },
+    }),
+    ring: (style?: StyleProp<ViewStyle>) => on ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 3, borderColor: C.violet,
+      borderRadius: ((StyleSheet.flatten(style as any) || {}) as ViewStyle).borderRadius ?? 12 }]} /> : null,
+  };
 }
 
 /** Mount animation: fade + rise. `index` staggers list items (capped so long lists don't wait). */
@@ -97,4 +113,10 @@ export function Celebrate({ show, emoji = ['✨', '🎉', '🔥', '💫', '🥳'
             transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, x * 1.6] }) }, { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [20, -160 - (i % 3) * 40] }) }, { scale: p.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0.4, 1.2, 0.9] }) }] }}>{emoji[i % emoji.length]}</Animated.Text>); })}
     </View>
   );
+}
+
+/** Plain Pressable with the TV/keyboard focus ring (tab bars, list rows). `radius` shapes the ring. */
+export function FocusPressable({ children, radius = 12, ...p }: PressableProps & { radius?: number; children?: React.ReactNode }) {
+  const f = useFocusRing();
+  return <Pressable {...p} {...f.props(p)}>{children as any}{f.ring({ borderRadius: radius })}</Pressable>;
 }

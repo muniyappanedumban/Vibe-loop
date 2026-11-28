@@ -40,6 +40,8 @@ import { Learn } from './src/screens/LevelUp';
 import { IconKitScreen } from './src/screens/IconKitScreen';
 import { Live } from './src/screens/LiveLane';
 import { Vault } from './src/screens/Keepers';
+import { ChatListOrSplit } from './src/chat/ChatSplit';
+import { installShortcuts } from './src/lib/keyboard';
 import { Explore } from './src/screens/Discover';
 import { Notifications, Settings } from './src/screens/System';
 import { SecurityCenter, TwoFactor, Devices, AccountActivity } from './src/screens/Security';
@@ -90,7 +92,7 @@ setNavigator((route, params) => { try { (navRef as any).navigate(route, params);
 useSession.subscribe(s => useRoute.setState({ module: s.module === 'chat' ? 'chat' : 'social' }));
 
 const SOCIAL_TABS: Record<string, React.ComponentType<any>> = { Home, Explore, Create: NewPost, Motion, Profile };
-const CHAT_TABS: Record<string, React.ComponentType<any>> = { Chats: ChatList, Friends, Vibes, Towns, ChatMe };
+const CHAT_TABS: Record<string, React.ComponentType<any>> = { Chats: ChatListOrSplit, Friends, Vibes, Towns, ChatMe };
 // Stack screens: every one is wrapped by gate(key) so the server config can switch it off per country/zone/slab.
 const STACK: Record<string, React.ComponentType<any>> = {
   HushSettings: needs('hushSettings', Hush.HushSettings), HushProfile: needs('hushSettings', Hush.HushProfile), HushPrivacy: needs('hushSettings', Hush.HushPrivacy), HushBlocked: needs('hushSettings', Hush.HushBlocked), HushNotifications: needs('hushSettings', Hush.HushNotifications), HushChats: needs('hushSettings', Hush.HushChats), HushArchive: needs('hushSettings', Hush.HushArchive), HushCalls: needs('hushSettings', Hush.HushCalls), HushSecurity: needs('hushSettings', Hush.HushSecurity), HushStorage: needs('hushSettings', Hush.HushStorage), HushAbout: needs('hushSettings', Hush.HushAbout), HushVault, BlinkChain, WatchParty, Personas, Drafts,
@@ -162,7 +164,9 @@ export default function App() {
     startUsageReporter();  // wellbeing minutes (admin switch: features.wellbeing)
     const sub = AppState.addEventListener('change', s => { if (s === 'active') { loadConfig(); refresh(); } });
     const pulse = setInterval(() => { if (online()) chat.pulse().catch(() => {}); }, 15000);
-    return () => { sub.remove(); clearInterval(pulse); };
+    const keys = installShortcuts(navRef as any, () => { const m = useSession.getState().module === 'chat' ? 'chat' : 'social'; const cfg = useConfig.getState().cfg;
+      return { module: m, keys: navItems(cfg, m).map(i => i.key).filter(k => (m === 'chat' ? CHAT_TABS : SOCIAL_TABS)[k]) }; });  // desktop web shortcuts
+    return () => { sub.remove(); clearInterval(pulse); keys(); };
   }, []);
   const mode = useSession(s => s.mode); const module = useSession(s => s.module); const modules = useConfig(s => s.cfg.modules);
   if (!ready) return <View style={{ flex: 1, backgroundColor: C.ink }} />;

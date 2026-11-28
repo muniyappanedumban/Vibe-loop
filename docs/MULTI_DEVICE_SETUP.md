@@ -23,6 +23,17 @@ One codebase, one account, many devices. Nothing here needs a store listing or a
 - Leave Android TV out: `ANDROID_TV=0` when running prebuild.
 - Web/desktop: `cd mobile && npx expo export -p web` (use `EXPO_BASE_URL=/app` for staging).
 
-## Not done here (honest list)
-- tvOS target, landscape layouts for TV and tablet, and D-pad focus order on every screen (only the shared layout is done).
-- Desktop installers (Electron/Mac app) are not planned. Desktop means the browser/PWA.
+## TV / tablet / desktop pass (vibeloop2, task/tv-tablet-vibeloop2)
+- Orientation: app.json is no longer portrait-locked. Android `MainActivity` locks PHONES (smallest width < 600 dp, not a TV) to
+  portrait at start; tablets and TVs follow the device, so TV runs landscape. iPhone stays portrait, iPad rotates (Info.plist).
+  Checked with `expo prebuild`: the Kotlin hook and `screenOrientation="unspecified"` are generated.
+- D-pad / keyboard focus: buttons, cards, rows, chips and both tab bars are focusable with a visible ring (`useFocusRing`,
+  `FocusPressable` in lib/motion.tsx). Touch never shows the ring. Back uses the system Back key (TV remote).
+- Two-pane Hush: on wide tablets/TV/desktop (`twoPane`, ≥ 900 px) the Hush chat list and the open chat sit side by side.
+- Desktop web shortcuts (lib/keyboard.ts): Esc back · / search · Alt+1..9 switch tabs. Ignored while typing.
+
+## Not done (honest list)
+- NOT TESTED on a real TV, tablet or TV emulator yet — needs a new APK build plus an Android TV AVD.
+- Per-screen D-pad focus ORDER (e.g. feed rows, reels) is the platform default; no custom nextFocus wiring yet.
+- Landscape-specific layouts beyond the centred column and the Hush two-pane: Glow feed/reels grids still one column.
+- tvOS target. Desktop installers (Electron/Mac app) are not planned. Desktop means the browser/PWA.
