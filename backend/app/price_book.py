@@ -69,6 +69,9 @@ SEED: list[tuple[str, str, str, int, bool]] = [
     *[("ads", _A, n, r, False) for n, r in [("Campaign setup", 5), ("Optional creative review", 0), ("Minimum campaign budget", 50),
         ("CPM per 1,000 valid impressions", 20), ("CPC per valid click", 2), ("CPV per qualified view", 1),
         ("CPI per attributed valid install", 5), ("CPA per approved conversion", 10), ("Fixed placement per day", 99)]],
+    # Hush placements (owner decision 28 Nov): each its own admin price; amount not set → 0 placeholder, OFF; the
+    # placement switches themselves live in ads policy (hushAds / hushPlacements, default off).
+    *[("ads", _A, f"Hush {n} placement rate", 0, False) for n in ("inbox", "moods", "channels", "directory")],
     *[("credit_packs", _A, f"{n} package", r, False) for n, r in [("Mini", 10), ("Basic", 25), ("Standard", 50), ("Professional", 100), ("Business", 250),
         ("Corporate", 500), ("Enterprise", 1000)]],
 ]
@@ -119,6 +122,8 @@ META: dict[str, dict] = {
     **{k: {**_SVC, "module": "reach", "unit": "package", "payer": "advertiser", "feeType": "historical", "entitlement": "none",
            "refundPolicy": "not_sold"} for k in HISTORICAL},
 }
+
+HUSH_PLACEMENT_SKU = {f"hush_{n}": f"ads.hush_{n}_placement_rate" for n in ("inbox", "moods", "channels", "directory")}
 
 def status_of(section: str) -> str: return "historical" if section in HISTORICAL else "proposed" if section in PROPOSED else "approved"
 
@@ -210,6 +215,49 @@ def _item(db: Session, code: str) -> PriceItem:
     if not i: raise HTTPException(404, "Unknown price item")
     return i
 
+
+# ---------------- user-set price ranges (owner decision P-07) ----------------
+# ₹1–₹9 is the PLATFORM fee only. For prices users set themselves (professional services, creator items) the admin
+# sets an allowed min–max per category; the user picks inside it; the server refuses anything outside. One store
+# (KV ns priceRanges), maker-checker "policy", audited. Categories without a range fail closed.
+CAT_RE = r"^[a-z][a-z0-9_.]{1,39}$"
+
+def ranges(db: Session) -> dict:
+    return {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "priceRanges"))}
+
+def range_of(db: Session, category: str) -> dict | None:
+    """{"min": paise, "max": paise} or None when the admin hasn't set one. Keys e.g. "service_range.coaching"."""
+    r = db.get(M.KV, ("priceRanges", category))
+    return {"min": int(r.value["min"]), "max": int(r.value["max"])} if r else None
+
+def check_range(db: Session, category: str, amount: int) -> None:
+    """Call before saving any user-set price. Raises 409 when no range is set or the amount is outside it."""
+    r = db.get(M.KV, ("priceRanges", category))
+    if not r: raise HTTPException(409, f"No allowed price range is set for {category} yet")
+    lo, hi = int(r.value["min"]), int(r.value["max"])
+    if not lo <= int(amount) <= hi: raise HTTPException(400, f"Price must be between ₹{lo / 100:,.0f} and ₹{hi / 100:,.0f}")
+
+class RangeIn(BaseModel):
+    min: int = Field(ge=100, le=100_000_000); max: int = Field(ge=100, le=100_000_000); note: str = Field(default="", max_length=200)
+
+@router.get("/pricing/ranges")
+def public_ranges(db: Session = Depends(get_db)):
+    """What users may charge, per category (the app shows the allowed band)."""
+    return {"currency": "INR", "ranges": {k: {"min": v["min"], "max": v["max"]} for k, v in ranges(db).items()}}
+
+@router.get("/admin/prices/ranges")
+def admin_ranges(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return ranges(db)
+
+@router.put("/admin/prices/ranges/{category}")
+def put_range(category: str, b: RangeIn, a: M.User = Depends(perm("pricing.approve")), db: Session = Depends(get_db)):
+    if not re.match(CAT_RE, category): raise HTTPException(400, "Category: lowercase letters, digits, _ or .")
+    if b.min > b.max: raise HTTPException(400, "min must be ≤ max")
+    from . import makerchecker as MC
+    if (g := MC.gate(db, a, "policy", "prices.range", {"category": category, **b.model_dump()}, 0, f"price range {category} ₹{b.min / 100:g}–₹{b.max / 100:g}: {b.note}"[:300])): return g
+    old = db.get(M.KV, ("priceRanges", category))
+    db.merge(M.KV(ns="priceRanges", key=category, value={"min": b.min, "max": b.max, "by": a.handle, "at": M.now_ms()}))
+    audit(db, a.handle, "price.range", f"{category} {old.value if old else None} -> {b.min}-{b.max} {b.note}"[:300]); db.commit()
+    return {"category": category, "min": b.min, "max": b.max}
 
 # ---------------- users ----------------
 @router.get("/pricing")
@@ -415,4 +463,5 @@ def _register():
     from . import makerchecker as MC
     MC.register("prices.publish")(lambda db, p, ap: publish(PublishIn(**p), ap, db))
     MC.register("prices.rollback")(lambda db, p, ap: rollback(RollbackIn(**p), ap, db))
+    MC.register("prices.range")(lambda db, p, ap: put_range(p["category"], RangeIn(**{k: v for k, v in p.items() if k != "category"}), ap, db))
 _register()

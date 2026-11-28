@@ -152,7 +152,7 @@ def test_old_book_reconciled_forward_only(client):
 
 def test_ad_rate_card_proposed_off_and_one_cpl():
     ads = [x for x in PB.SEED if x[0] == "ads"]
-    assert len(ads) == 9 and PB.status_of("ads") == "proposed"
+    assert len(ads) == 13 and PB.status_of("ads") == "proposed"  # 9 Glow rate card + 4 Hush placements
     assert not any("lead" in n.lower() for _, _, n, *_ in ads) and PB.ADS_CPL == "leads.valid_lead_response"
 
 
@@ -181,3 +181,27 @@ def test_staff_cannot_publish_own_drafts(client, admin):
     r = client.post("/admin/prices/publish", json={"note": "self"}, headers=h)
     assert r.status_code == 409 and "Someone else" in r.json()["detail"]
     client.delete("/admin/prices/jobs.freelance_requirement_posting/draft", headers=admin)
+
+
+def test_user_price_ranges(client, admin, riya):
+    from fastapi import HTTPException
+    import pytest
+    db = SessionLocal()
+    with pytest.raises(HTTPException) as e: PB.check_range(db, "pro.consultation", 60000)
+    assert e.value.status_code == 409  # fail closed until set
+    db.close()
+    assert client.put("/admin/prices/ranges/pro.consultation", json={"min": 50000, "max": 100000}, headers=riya).status_code == 403
+    assert client.put("/admin/prices/ranges/pro.consultation", json={"min": 200000, "max": 100000}, headers=admin).status_code == 400
+    assert client.put("/admin/prices/ranges/pro.consultation", json={"min": 50000, "max": 100000, "note": "owner example"}, headers=admin).json()["max"] == 100000
+    db = SessionLocal()
+    PB.check_range(db, "pro.consultation", 75000)
+    for bad in (49999, 100001):
+        with pytest.raises(HTTPException) as e: PB.check_range(db, "pro.consultation", bad)
+        assert e.value.status_code == 400
+    db.close()
+    assert client.get("/pricing/ranges").json()["ranges"]["pro.consultation"] == {"min": 50000, "max": 100000}
+
+
+def test_hush_placement_prices_off():
+    names = [PB.code_of(s, n) for s, _, n, *_ in PB.SEED if s == "ads"]
+    assert set(PB.HUSH_PLACEMENT_SKU.values()) <= set(names) and PB.status_of("ads") == "proposed"
