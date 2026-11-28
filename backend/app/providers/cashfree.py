@@ -39,6 +39,14 @@ def paid_reference(event: dict) -> str | None:
     return None
 
 
+def link_paid(cfg: dict, link_id: str) -> int:
+    """Paise Cashfree says were paid on this link (0 = not paid). Raises ProviderError if unreachable."""
+    try: r = httpx.get(f"{base(cfg)}/links/{link_id}", headers=headers(cfg), timeout=TIMEOUT)
+    except httpx.HTTPError as e: raise ProviderError(f"Cashfree unreachable ({type(e).__name__})")
+    if r.status_code >= 300: raise ProviderError(f"Cashfree couldn't find the link — {err_text(r)}")
+    j = r.json(); return round(float(j.get("link_amount_paid") or 0) * 100) if j.get("link_status") == "PAID" else 0
+
+
 # ---------- refunds ----------
 def _order_of_link(cfg: dict, link_id: str) -> str:
     try: r = httpx.get(f"{base(cfg)}/links/{link_id}/orders", headers=headers(cfg), timeout=TIMEOUT)
