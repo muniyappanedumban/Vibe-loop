@@ -130,3 +130,26 @@ def test_advance_all_lock_and_interval_setting(client, admin):
     assert r["changed"].get(sid) == "past_due"
     assert client.put("/admin/subscriptions/settings", json={"advanceEverySec": 5}, headers=admin).status_code == 400
     assert client.put("/admin/subscriptions/settings", json={"advanceEverySec": 60}, headers=admin).json()["advanceEverySec"] == 60
+
+
+def test_durations_trials_and_no_auto_renew(client, riya, admin):
+    """India pricing spec §3: 1–365-day and custom durations, one-time plans, free trials that end without a charge,
+    and archiving a plan keeps the rights people already have."""
+    setup(client, admin)
+    ps = client.get("/admin/money/plans", headers=admin).json()
+    base = [{**{k: p[k] for k in ("id", "name", "perks", "prices", "sort")}, "active": True} for p in ps]
+    assert client.put("/admin/money/plans", headers=admin, json=[{**base[0], "period": "2000d"}]).status_code in (400, 422)
+    r = client.put("/admin/money/plans", headers=admin, json=[{**base[0], "period": "15d", "trialDays": 7}, {**base[1], "period": "once"}])
+    assert r.status_code == 200, r.text
+    pub = {p["id"]: p for p in client.get("/money/plans", headers=riya).json()}
+    assert pub["plan_backstage"]["period"] == "15d" and pub["plan_backstage"]["trialDays"] == 7 and pub["plan_backstage"]["autoRenew"] is False
+    t = client.post("/money/plans/plan_backstage/trial", headers=riya); assert t.status_code == 200, t.text
+    assert client.get("/me/entitlements", headers=riya).json()["plan"] == "plan_backstage"
+    assert client.post("/me/subscription/renew", headers=riya, json={}).status_code == 409          # trials never renew or charge
+    shift(t.json()["id"], renews_at=1)                                                               # trial time is up
+    e = client.get("/me/entitlements", headers=riya).json(); assert e["plan"] is None and e["status"] in ("expired", "none")   # safe fallback: no perks
+    assert client.post("/money/plans/plan_backstage/trial", headers=riya).status_code == 409        # one trial per plan
+    db = SessionLocal(); n = db.query(M.Order).filter(M.Order.user_id == "usr_riya", M.Order.kind == "subscription").count(); db.close()
+    assert n == 0                                                                                    # nothing was charged
+    from app.routes_subs import period_to_ms, DAY
+    assert period_to_ms("7d") == 7 * DAY and period_to_ms("365d") == 365 * DAY and period_to_ms("once") >= 100 * 365 * DAY

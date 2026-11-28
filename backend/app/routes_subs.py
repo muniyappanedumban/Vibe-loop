@@ -22,7 +22,18 @@ router = APIRouter()
 log = logging.getLogger("vibeloop.subs")
 FIN = perm("finance")
 DAY = 86_400_000
-PERIOD_MS = {"month": 30 * DAY, "year": 365 * DAY, "week": 7 * DAY}
+PERIOD_MS = {"month": 30 * DAY, "year": 365 * DAY, "week": 7 * DAY, "once": 36_500 * DAY}
+# India pricing spec §3 (vlq #319): plans run 1/7/15/30/90/180/365 days or a custom number of days ("Nd", 1–1095), or
+# "once" (a one-time purchase: no renewal, no expiry). Nothing ever renews by itself; the person pays each renewal.
+import re as _re
+PERIOD_RE = _re.compile(r"^(month|year|week|once|([1-9]\d{0,3})d)$")
+
+def period_to_ms(period: str | None) -> int:
+    p = period or "month"
+    if p in PERIOD_MS: return PERIOD_MS[p]
+    m = PERIOD_RE.match(p)
+    if m and m.group(2) and 1 <= int(m.group(2)) <= 1095: return int(m.group(2)) * DAY
+    return 30 * DAY
 SUB_DEFAULTS = {"graceDays": 3, "renewalNoticeDays": 3, "allowPlanChange": True, "advanceEverySec": 300}
 ADVANCE_LOCK = 0x5B5C0050  # pg advisory lock id: one worker advances subscriptions at a time
 
@@ -65,7 +76,9 @@ def notify(db: Session, s: M.Subscription, title: str, body: str = ""):
 
 def period_ms(db: Session, plan_id: str) -> int:
     p = db.get(M.Plan, plan_id)
-    return PERIOD_MS.get((p.period if p else "month") or "month", 30 * DAY)
+    return period_to_ms(p.period if p else "month")
+
+TRIAL = "trial"   # Subscription.order_id for a free trial (no order, never charged)
 
 def fmt(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).strftime("%d %b %Y")
 
@@ -73,6 +86,10 @@ def fmt(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone
 def advance(db: Session, s: M.Subscription, now: int | None = None) -> M.Subscription:
     """Apply time-based transitions. Idempotent; safe to call on every read."""
     now = now or M.now_ms(); cfg = sub_settings(db); lc = life(db, s)
+    if s.status == "active" and s.order_id == TRIAL and now >= s.renews_at:
+        # a free trial simply ends: no charge, no grace, no automatic paid plan
+        s.status = "expired"; event(db, s, "trial_ended", "free trial ended — nothing was charged")
+        notify(db, s, "Your free trial has ended", "Nothing was charged. Pick a plan any time to continue."); db.flush(); return s
     if s.status == "active":
         if now >= s.renews_at:
             if lc.cancel_at_period_end:
@@ -201,6 +218,9 @@ def renew(b: RenewIn, u: M.User = Depends(current_user), db: Session = Depends(g
     from .routes_money import gate, price_for, country_of, create_order
     gate(db, u, "subscriptions")
     s = _mine(db, u); lc = life(db, s); cfg = sub_settings(db)
+    if s.order_id == TRIAL: raise HTTPException(409, "This is a free trial — it ends by itself; pick a plan to buy instead")
+    cur = db.get(M.Plan, s.plan_id)
+    if cur and cur.period == "once" and not lc.pending_plan_id: raise HTTPException(409, "One-time plans don't renew")
     if s.status == "active" and M.now_ms() < s.renews_at - cfg["renewalNoticeDays"] * DAY: raise HTTPException(409, f"Renewal opens {fmt(s.renews_at - cfg['renewalNoticeDays'] * DAY)}")
     if lc.cancel_at_period_end: raise HTTPException(409, "Resume the subscription first")
     if lc.renewal_order_id and (o := db.get(M.Order, lc.renewal_order_id)) and o.status == "created" and o.pay_url:
@@ -279,4 +299,29 @@ def admin_action(sid: str, b: AdminActIn, a: M.User = Depends(FIN), db: Session 
         s.status = "active"
     event(db, s, f"admin_{b.action}", f"{b.days}d {b.reason}" if b.action == "extend" else b.reason, a.handle)
     audit(db, a.handle, f"subscription.{b.action}", f"{sid} {b.reason}"); db.commit()
+    return sub_json(db, s)
+
+
+# ---------------- free trials (India pricing spec §3) ----------------
+def trial_days(db: Session, plan_id: str) -> int:
+    r = db.get(M.KV, ("plan_trial", plan_id)); return int((r.value or {}).get("days", 0)) if r else 0
+
+@router.post("/money/plans/{pid}/trial")
+def start_trial(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """One free trial per person per plan, only on plans an admin gave trial days, adults only (paid features are 18+).
+    No payment method is taken and nothing renews: the trial ends by itself."""
+    from .routes_money import gate
+    gate(db, u, "subscriptions")
+    p = db.get(M.Plan, pid[:40])
+    if not p or not p.active: raise HTTPException(404, "Plan not found")
+    days = trial_days(db, p.id)
+    if not days: raise HTTPException(409, "This plan has no free trial")
+    from .routes_trust import is_teen
+    if is_teen(u): raise HTTPException(403, "Plans are for people 18 and over")   # same rule as professional accounts
+    if current_sub(db, u.id): raise HTTPException(409, "You already have a plan")
+    if db.get(M.KV, ("trial_used", f"{u.id}:{p.id}")): raise HTTPException(409, "You've already used the free trial for this plan")
+    now = M.now_ms()
+    s = M.Subscription(user_id=u.id, plan_id=p.id, status="active", renews_at=now + days * DAY, order_id=TRIAL); db.add(s); db.flush()
+    db.add(M.KV(ns="trial_used", key=f"{u.id}:{p.id}", value={"at": now, "sub": s.id}))
+    event(db, s, "trial_started", f"{days} days, ends {fmt(s.renews_at)}", u.handle); db.commit()
     return sub_json(db, s)
