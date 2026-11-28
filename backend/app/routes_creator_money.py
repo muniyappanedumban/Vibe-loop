@@ -7,6 +7,7 @@
 - PRD-154 earnings forecast from the creator's own history (labelled as an estimate)
 """
 import datetime as dt
+import re
 import time
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -130,3 +131,86 @@ def forecast(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     lo, hi = min(last3), max(last3)
     return {"history": hist, "next": {"month": cur.strftime("%Y-%m"), "estimate": avg, "low": lo, "high": hi},
             "basis": "average of your last 3 full months; an estimate, not a promise"}
+
+
+# ---------- part 2: costs vs revenue (PRD-155), merch links (PRD-148), name in credits (PRD-164) ----------
+class CostIn(BaseModel):
+    month: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$"); amount: int = Field(ge=0, le=100_000_000); note: str = Field(default="", max_length=120)
+
+
+def _month_bounds(m: str) -> tuple[int, int]:
+    y, mo = int(m[:4]), int(m[5:]); a = dt.datetime(y, mo, 1, tzinfo=dt.timezone.utc)
+    b = dt.datetime(y + (mo == 12), mo % 12 + 1, 1, tzinfo=dt.timezone.utc)
+    return int(a.timestamp() * 1000), int(b.timestamp() * 1000)
+
+
+@router.post("/me/earn/costs")
+def add_cost(b: CostIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    rows = _get(db, f"costs:{u.id}") or []
+    if len(rows) >= 500: raise HTTPException(400, "Too many cost entries")
+    rows.append({"month": b.month, "amount": b.amount, "note": b.note.strip(), "at": int(time.time() * 1000)})
+    _put(db, f"costs:{u.id}", rows); db.commit()
+    return costs(b.month, u, db)
+
+
+@router.get("/me/earn/costs")
+def costs(month: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month or ""): raise HTTPException(400, "month must be YYYY-MM")
+    a, b = _month_bounds(month)
+    rev = int(db.scalar(select(func.coalesce(func.sum(M.Order.amount), 0)).where(
+        M.Order.creator_id == u.id, M.Order.status.in_(PAID), M.Order.paid_at >= a, M.Order.paid_at < b)) or 0)
+    items = [r for r in (_get(db, f"costs:{u.id}") or []) if r["month"] == month]
+    spent = sum(r["amount"] for r in items)
+    return {"month": month, "revenue": rev, "costs": spent, "net": rev - spent, "items": items,
+            "note": "revenue is gross paid orders before platform fees"}
+
+
+class LinkIn(BaseModel):
+    title: str = Field(min_length=1, max_length=60); url: str = Field(max_length=300)
+
+
+@router.put("/me/merch-links")
+def set_links(links: list[LinkIn], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if len(links) > 10: raise HTTPException(400, "Up to 10 links")
+    for x in links:
+        if not re.match(r"^https://[^\s/]+\.[^\s]+$", x.url): raise HTTPException(400, "Links must start with https://")
+    old = {l["url"]: l.get("clicks", 0) for l in (_get(db, f"merch:{u.id}") or [])}
+    _put(db, f"merch:{u.id}", [{"title": x.title, "url": x.url, "clicks": old.get(x.url, 0)} for x in links])
+    audit(db, u.id, "merch.set", f"n={len(links)}"); db.commit()
+    return _get(db, f"merch:{u.id}")
+
+
+@router.get("/creators/{cid}/merch")
+def get_links(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _creator(db, cid); ls = _get(db, f"merch:{cid}") or []
+    return [{"i": i, "title": l["title"], "url": l["url"], **({"clicks": l["clicks"]} if u.id == cid else {})} for i, l in enumerate(ls)]
+
+
+@router.post("/creators/{cid}/merch/{i}/click")
+def click_link(cid: str, i: int, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    r = db.get(M.KV, (NS, f"merch:{cid}"), with_for_update=True)
+    ls = list(r.value) if r else []
+    if not 0 <= i < len(ls): raise HTTPException(404, "Link not found")
+    if u.id != cid: ls[i] = {**ls[i], "clicks": ls[i].get("clicks", 0) + 1}; r.value = ls; db.commit()
+    return {"url": ls[i]["url"]}
+
+
+class CreditIn(BaseModel):
+    name: str = Field(default="", max_length=40); show: bool = True
+
+
+@router.put("/creators/{cid}/credits/me")
+def credit_optin(cid: str, b: CreditIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _creator(db, cid)
+    if not db.scalar(select(func.count()).select_from(M.Order).where(M.Order.creator_id == cid, M.Order.user_id == u.id, M.Order.status.in_(PAID))):
+        raise HTTPException(403, "Only supporters who have paid can be named in credits")
+    names = _get(db, f"credits:{cid}") or {}
+    if b.show: names[u.id] = (b.name.strip() or u.handle or "Supporter")[:40]
+    else: names.pop(u.id, None)
+    _put(db, f"credits:{cid}", names); db.commit()
+    return {"shown": b.show}
+
+
+@router.get("/creators/{cid}/credits")
+def credits(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _creator(db, cid); return {"names": sorted((_get(db, f"credits:{cid}") or {}).values(), key=str.lower)}
