@@ -20,7 +20,7 @@ export async function openIncoming(url: string | null | undefined, nav: (route: 
   try {
     const { call } = require('./api');
     const r = await call('GET', `/links/resolve?url=${encodeURIComponent(url)}`);
-    if (r?.route) { nav(r.route, r.params); return true; }
+    if (r?.route === 'PostDetail' || r?.route === 'CreatorProfile') { nav(r.route, r.params); return true; }  // only these two, whatever the server says
   } catch {}
   return false;
 }

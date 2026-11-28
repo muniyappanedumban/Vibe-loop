@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
-from .public_site import cfg, _post_ok, _visible_user
+from .public_site import _post_ok, _visible_user
 
 router = APIRouter(tags=["share"])
 site_router = APIRouter(prefix="/_site", include_in_schema=False)  # beside public_site's assetlinks.json
@@ -24,12 +24,20 @@ ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 HANDLE_RE = re.compile(r"^[A-Za-z0-9._]{1,40}$")
 
 
-def allowed_hosts(req: Request) -> set[str]:
-    hs = {urlparse(cfg(req)["base"]).hostname or ""}
+def site_base() -> str:
+    """The public site origin for share links: SITE_URL only. Never the request's Host header (a spoofed Host would
+    otherwise mint and accept links on any domain). Local dev (ENV=dev) falls back to this API's /_site."""
+    base = os.environ.get("SITE_URL", "").strip().rstrip("/")
+    if base.startswith("https://"): return base
+    if os.environ.get("ENV", "dev") == "dev": return base or "http://localhost:8000/_site"
+    raise HTTPException(503, "Public site not configured")
+
+def allowed_hosts() -> set[str]:
+    hs = {urlparse(site_base()).hostname or ""}
     hs |= {h.strip().lower() for h in os.environ.get("SHARE_HOSTS", "").split(",") if h.strip()}
     return {h for h in hs if h}
 
-def _base_path(req: Request) -> str: return urlparse(cfg(req)["base"]).path.rstrip("/")
+def _base_path() -> str: return urlparse(site_base()).path.rstrip("/")
 
 
 class ShareIn(BaseModel):
@@ -39,7 +47,7 @@ class ShareIn(BaseModel):
 
 @router.post("/share")
 def share(b: ShareIn, req: Request, db: Session = Depends(get_db)):
-    base = cfg(req)["base"]
+    base = site_base()
     if b.kind == "post":
         p = db.get(M.Post, b.id); u = db.get(M.User, p.author_id) if p else None
         if not (_post_ok(p) and _visible_user(u)): raise HTTPException(403, "Only public Drops can be shared as a link")
@@ -53,11 +61,14 @@ def _nf(): raise HTTPException(404, "Link not found")
 
 @router.get("/links/resolve")
 def resolve(req: Request, url: str = Query(..., max_length=500), db: Session = Depends(get_db)):
+    from .ratelimit import limiter
+    from .ratelimit import client_ip
+    if limiter.hit(f"linkres:ip:{client_ip(req)}", 120, 600): raise HTTPException(429, "Too many link lookups")  # handle enumeration
     u = urlparse(url.strip())
     if u.scheme == "vibeloop":  # app scheme: vibeloop://p/<id>, vibeloop://@handle (vibeloop://open/<Route> stays app-side)
         path = "/" + (u.netloc + u.path).lstrip("/")
-    elif u.scheme == "https" and (u.hostname or "").lower() in allowed_hosts(req):
-        path = u.path; bp = _base_path(req)
+    elif u.scheme == "https" and (u.hostname or "").lower() in allowed_hosts():
+        path = u.path; bp = _base_path()
         if bp and path.startswith(bp + "/"): path = path[len(bp):]
     else: _nf()
     if m := re.fullmatch(r"/p/([^/]+)/?", path):

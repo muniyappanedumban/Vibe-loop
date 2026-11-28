@@ -54,3 +54,23 @@ def test_aasa_empty_unless_configured(client, monkeypatch):
     monkeypatch.setenv("IOS_APP_IDS", "ABCDE12345.app.vibeloop.mobile")
     d = client.get("/_site/.well-known/apple-app-site-association").json()["applinks"]["details"][0]
     assert d["appIDs"] == ["ABCDE12345.app.vibeloop.mobile"]
+
+
+def test_spoofed_host_header_never_used(client, riya, monkeypatch):
+    """Security review (vibeloop6): links come from SITE_URL only, never from the request's Host header."""
+    pid = _public_post(client, riya)
+    monkeypatch.delenv("SITE_URL", raising=False); monkeypatch.setenv("ENV", "staging")
+    assert client.post("/share", json={"kind": "post", "id": pid}, headers={"Host": "evil.example"}).status_code == 503
+    assert client.get("/links/resolve", params={"url": f"https://evil.example/p/{pid}"}, headers={"Host": "evil.example"}).status_code == 503
+    _site(monkeypatch)
+    r = client.post("/share", json={"kind": "post", "id": pid}, headers={"Host": "evil.example"}).json()
+    assert r["url"] == f"{SITE}/p/{pid}"
+    assert client.get("/links/resolve", params={"url": f"https://evil.example/p/{pid}"}, headers={"Host": "evil.example"}).status_code == 404
+    monkeypatch.setenv("SITE_URL", "http://insecure.example")   # a non-https SITE_URL is refused outside dev
+    assert client.post("/share", json={"kind": "post", "id": pid}).status_code == 503
+
+
+def test_resolve_is_rate_limited(client, monkeypatch):
+    _site(monkeypatch)
+    codes = [client.get("/links/resolve", params={"url": f"{SITE}/@nobody{i}"}).status_code for i in range(125)]
+    assert codes[0] == 404 and codes[-1] == 429
