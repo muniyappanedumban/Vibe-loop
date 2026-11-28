@@ -14,6 +14,8 @@ Switch features.loopExtras (OFF by default). No migration: everything lives in K
     POST /loops/{id}/thanks {memberIds, message}       owner → a notice to each current member named (≤ 50 a day)
   PRD-012 private insights report        GET /loops/{id}/report[?format=csv]   owner
   PRD-021 member activity heatmap        GET /loops/{id}/heatmap               owner; reactions by IST weekday × hour
+  PRD-008 persona cards (rules) · PRD-014 kudos (no money value) · PRD-022 resend improved version · PRD-027 highlights ·
+  PRD-034 reactions by writing system — see part 2 below.
   PRD-036 request to join themed Loops
     PUT  /loops/{id}/join {open, theme}                owner opens/closes requests
     GET  /loops-open?theme=                            open Loops with room left (title, theme, owner handle)
@@ -249,3 +251,98 @@ def decide(lid: str, uid: str, b: dict = Body(...), u: M.User = Depends(current_
     r["status"] = "approved" if ok else "declined"; _put(db, "join", lid, {**cur, "requests": reqs})
     _notice(db, uid, "You're in the Loop" if ok else "Your request to join wasn't accepted", l.title if ok else "", lid)
     audit(db, u.handle, "loop.join." + r["status"], f"{lid} {uid}"); db.commit(); return {"status": r["status"]}
+
+
+# ================= part 2 (PRD-008 / 014 / 022 / 027 / 034) =================
+SCRIPTS = (("ta", 0x0B80, 0x0BFF), ("hi", 0x0900, 0x097F), ("bn", 0x0980, 0x09FF), ("te", 0x0C00, 0x0C7F), ("kn", 0x0C80, 0x0CFF),
+           ("ml", 0x0D00, 0x0D7F), ("gu", 0x0A80, 0x0AFF), ("pa", 0x0A00, 0x0A7F), ("or", 0x0B00, 0x0B7F), ("ur", 0x0600, 0x06FF))
+
+
+def script_lang(t: str) -> str:
+    """Which writing system a reaction is in (rule-based, no AI): the most common Indic/Arabic script, else latin / none.
+    hi covers every Devanagari language (mr, ne, …) and ur every Arabic-script one — labelled as scripts, not exact languages."""
+    n = {}
+    for ch in t or "":
+        o = ord(ch)
+        for k, a, b in SCRIPTS:
+            if a <= o <= b: n[k] = n.get(k, 0) + 1; break
+        else:
+            if ch.isascii() and ch.isalpha(): n["latin"] = n.get("latin", 0) + 1
+    return max(n, key=n.get) if n else "none"
+
+
+def _names(l): return {m["id"]: m.get("name") for m in (l.members or [])}
+
+
+# PRD-008 fan persona cards — from what members actually did in this Loop (rules shown, not a model)
+@router.get("/loops/{lid}/personas")
+def personas(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    l = _owner(db, u, lid); rs = _reactions(db, lid); names = _names(l); out = []
+    for mid, name in names.items():
+        mine = [r for r in rs if r.member_id == mid]; kinds = {k: sum(1 for r in mine if r.kind == k) for k in ("share", "work", "forme", "skip")}
+        words = sum(len((r.text or "").split()) for r in mine)
+        if not mine: p, why = "Quiet", "hasn't reacted yet"
+        elif words >= 12 * len(mine): p, why = "Thoughtful critic", "writes detailed notes"
+        elif kinds["share"] + kinds["forme"] >= max(1, len(mine)) * 0.7: p, why = "Champion", "mostly shares or says it's for them"
+        elif kinds["skip"] >= len(mine) * 0.5: p, why = "Tough crowd", "skips half or more"
+        else: p, why = "Fixer", "asks for changes"
+        out.append({"memberId": mid, "name": name, "persona": p, "because": why, "reactions": len(mine), "kinds": kinds})
+    return {"items": out, "method": "rules on this Loop's reactions only"}
+
+
+# PRD-014 reward helpful feedback — kudos points, not money (no wallet, no payout)
+@router.post("/loops/{lid}/kudos")
+def kudos(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    l = _owner(db, u, lid); rid = str(b.get("reactionId") or "")
+    r = db.get(M.Reaction, rid)
+    if not r or r.loop_id != lid or r.member_id not in _members(l): raise HTTPException(404, "Reaction not found")
+    given = _kv(db, "kudos", lid, {"reactions": []})
+    if rid in given["reactions"]: raise HTTPException(409, "Already given")
+    _put(db, "kudos", lid, {"reactions": [*given["reactions"], rid][-1000:]})
+    tot = _kv(db, "kudosu", r.member_id, {"points": 0}); _put(db, "kudosu", r.member_id, {"points": tot["points"] + 1})
+    _notice(db, r.member_id, "Your feedback helped", f"{u.name or u.handle} gave you kudos for your note on “{l.title}”", lid)
+    db.commit(); return {"points": tot["points"] + 1}
+
+
+@router.get("/me/loop-kudos")
+def my_kudos(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u); return {"points": _kv(db, "kudosu", u.id, {"points": 0})["points"], "note": "Kudos are thanks from creators — they have no money value"}
+
+
+# PRD-022 one-click resend of an improved version: replace a version's draft, clear its reactions (kept in history), tell members
+@router.post("/loops/{lid}/resend")
+def resend(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    l = _owner(db, u, lid); v = str(b.get("version") or "")
+    if l.status != "testing": raise HTTPException(409, "Reopen the Loop for testing first")
+    if v not in [d.get("version") for d in l.drafts]: raise HTTPException(400, "Unknown version")
+    draft = b.get("draft") or {}
+    if not isinstance(draft, dict) or len(str(draft)) > 4000: raise HTTPException(400, "Draft too large")
+    old = [r for r in _reactions(db, lid) if r.version == v]
+    hist = _kv(db, "resends", lid, {"items": []})["items"]
+    hist = [*hist, {"version": v, "at": M.now_ms(), "note": (b.get("note") or "").strip()[:300],
+                    "previous": next((d for d in l.drafts if d.get("version") == v), {}),
+                    "reactions": [{"memberId": r.member_id, "kind": r.kind, "text": r.text, "at": r.at} for r in old]}][-50:]
+    _put(db, "resends", lid, {"items": hist})
+    for r in old: db.delete(r)
+    allowed = {k: draft[k] for k in ("title", "hook", "caption", "hue", "durationSec", "synthetic") if k in draft}
+    l.drafts = [({**d, **allowed} if d.get("version") == v else d) for d in l.drafts]
+    for mid in {r.member_id for r in old}: _notice(db, mid, f"Version {v} was improved", (b.get("note") or "Take another look")[:120], lid)
+    audit(db, u.handle, "loop.resend", f"{lid} {v}"); db.commit()
+    return {"version": v, "cleared": len(old), "round": sum(1 for h in hist if h["version"] == v) + 1}
+
+
+# PRD-027 private highlight reel of the best reactions (owner only; anonymous ones stay anonymous)
+@router.get("/loops/{lid}/highlights")
+def highlights(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    l = _owner(db, u, lid); names = _names(l); rank = {"forme": 3, "share": 2, "work": 1, "skip": 0}
+    rs = sorted([r for r in _reactions(db, lid) if (r.text or "").strip()], key=lambda r: (rank.get(r.kind, 0), len(r.text)), reverse=True)[:12]
+    return {"items": [{"version": r.version, "kind": r.kind, "text": r.text, "by": None if r.anonymous else names.get(r.member_id), "at": r.at} for r in rs]}
+
+
+# PRD-034 reactions in many languages inside one Loop: counts per script + filter
+@router.get("/loops/{lid}/languages")
+def languages(lid: str, lang: str = Query("", max_length=8), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _owner(db, u, lid); rs = [r for r in _reactions(db, lid) if (r.text or "").strip()]; counts = {}
+    for r in rs: k = script_lang(r.text); counts[k] = counts.get(k, 0) + 1
+    items = [{"version": r.version, "kind": r.kind, "text": r.text, "lang": script_lang(r.text)} for r in rs if not lang or script_lang(r.text) == lang]
+    return {"counts": counts, "items": items[:200], "method": "writing system of each note (no translation)"}

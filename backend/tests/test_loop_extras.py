@@ -57,3 +57,29 @@ def test_loop_extras_flow(client, riya, monkeypatch):
     assert client.get(f"/loops/{lid}/join-requests", headers=riya).json()["items"][0]["status"] == "pending"
     assert client.post(f"/loops/{lid}/join-requests/m0", headers=riya, json={"approve": True}).json() == {"status": "approved"}
     assert "m0" in [m["id"] for m in client.get(f"/loops/{lid}", headers=riya).json()["members"]]
+
+
+def test_loop_extras_part2(client, riya, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "loopExtras", True)
+    from app.routes_loop_extras import script_lang
+    assert script_lang("சூப்பர்!") == "ta" and script_lang("बहुत बढ़िया") == "hi" and script_lang("nice one") == "latin" and script_lang("🔥") == "none"
+    l = _loop(client, riya); lid = l["id"]
+    fan = login(client, "fan0@demo.vibeloop.app"); fan1 = login(client, "fan1@demo.vibeloop.app")
+    client.post(f"/loops/{lid}/reactions", headers=fan, json={"version": "A", "kind": "forme", "text": "சூப்பர் இது எனக்கு தான்"})
+    client.post(f"/loops/{lid}/reactions", headers=fan1, json={"version": "A", "kind": "skip", "text": "too slow", "anonymous": True})
+    lg = client.get(f"/loops/{lid}/languages", headers=riya).json()
+    assert lg["counts"] == {"ta": 1, "latin": 1} and len(client.get(f"/loops/{lid}/languages?lang=ta", headers=riya).json()["items"]) == 1
+    hl = client.get(f"/loops/{lid}/highlights", headers=riya).json()["items"]
+    assert hl[0]["kind"] == "forme" and hl[1]["by"] is None  # anonymous stays anonymous
+    ps = {p["memberId"]: p["persona"] for p in client.get(f"/loops/{lid}/personas", headers=riya).json()["items"]}
+    assert ps["m0"] == "Champion" and ps["m1"] == "Tough crowd" and ps["m2"] == "Quiet"
+    rid = client.get(f"/loops/{lid}", headers=riya).json()["reactions"][0]["id"]
+    assert client.post(f"/loops/{lid}/kudos", headers=riya, json={"reactionId": rid}).json()["points"] == 1
+    assert client.post(f"/loops/{lid}/kudos", headers=riya, json={"reactionId": rid}).status_code == 409
+    assert client.post(f"/loops/{lid}/kudos", headers=fan, json={"reactionId": rid}).status_code == 404
+    assert client.get("/me/loop-kudos", headers=fan).json()["points"] + client.get("/me/loop-kudos", headers=fan1).json()["points"] == 1
+    r = client.post(f"/loops/{lid}/resend", headers=riya, json={"version": "A", "note": "Tighter cut", "draft": {"hook": "new hook", "evil": 1}}).json()
+    assert r == {"version": "A", "cleared": 2, "round": 2}
+    d = client.get(f"/loops/{lid}", headers=riya).json()
+    assert d["drafts"][0]["hook"] == "new hook" and "evil" not in d["drafts"][0] and d["reactions"] == []
+    assert client.post(f"/loops/{lid}/reactions", headers=fan, json={"version": "A", "kind": "share"}).status_code == 200  # can react again
