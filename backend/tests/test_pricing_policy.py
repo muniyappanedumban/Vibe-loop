@@ -124,3 +124,22 @@ def test_service_price_within_admin_range(client, admin):
             assert e.value.status_code == 400
         PB.check_range(db, "qa_services", 75000)                              # inside: accepted
     assert client.get("/pricing/ranges").json()["ranges"]["qa_services"] == {"min": 50000, "max": 100000}
+
+
+def test_professional_service_price_end_to_end(client, admin, riya):
+    """P-07 end-to-end: a verified professional sets a paid service only inside the admin range for its category."""
+    from app import routes_services as RS
+    if not hasattr(RS, "price_range"): pytest.skip("NOT RUN: service price ranges (#450 / pro-screens) not in this checkout")
+    _book()
+    from app import models as M
+    uid = client.get("/me", headers=riya).json()["id"]
+    with SessionLocal() as db: db.merge(M.KV(ns="pro_verify", key=uid, value={"status": "verified"})); db.commit()
+    svc = lambda p: [{"title": "Coaching call", "description": "One hour", "durationMin": 60, "pricePaise": p, "mode": "video", "active": True, "category": "coaching"}]  # noqa: E731
+    assert client.put("/me/services", headers=riya, json=svc(0)).status_code == 200          # free is always allowed
+    assert client.put("/me/services", headers=riya, json=svc(75000)).status_code == 409      # no admin range yet → fail closed
+    r = client.put("/admin/prices/ranges/service_range.coaching", headers=admin, json={"min": 50000, "max": 100000, "note": "QA"})
+    if r.status_code == 202: pytest.skip("range awaits a second approver (maker-checker on)")
+    assert r.status_code == 200, r.text
+    assert client.put("/me/services", headers=riya, json=svc(40000)).status_code == 400
+    assert client.put("/me/services", headers=riya, json=svc(150000)).status_code == 400
+    assert client.put("/me/services", headers=riya, json=svc(75000)).status_code == 200
