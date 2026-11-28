@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
+import { SettingsFinder } from './SettingsFinder';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
@@ -140,6 +141,7 @@ export function SettingsHub({ navigation }: any) {
     <Screen>
       <SyncCard navigation={navigation} />
       <Header title="Control Room" sub="Everything, in one place" />
+      <SettingsFinder navigation={navigation} />
       <AppearanceCard />
       <Card>{SET_SECTIONS.map(x => <Row key={x.key} icon={x.icon as any} title={x.t} sub={x.d} onPress={() => navigation.navigate('Settings', { section: x.key })} />)}</Card>
       <Card style={{ marginTop: 12 }}>
