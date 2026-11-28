@@ -46,9 +46,15 @@ def test_finance_roles_and_money_step_up(client, admin):
     assert "pricing.write" in g["pricing_editor"] and "pricing.approve" not in g["pricing_editor"]
     assert {"pricing.approve", "refunds.approve", "payouts.approve"} <= g["finance_approver"]
     assert "refunds.write" in g["refund_operator"] and "refunds.approve" not in g["refund_operator"]
-    assert "payouts.approve" in g["payout_approver"] and not any(p.startswith("pricing.") for p in g["payout_approver"])
+    assert "payouts.approve" in g["payout_approver"] and not any(p.startswith("pricing.") and not p.endswith(".read") for p in g["payout_approver"])
     assert "marketing.write" in g["ads_operator"] and "marketing.approve" not in g["ads_operator"] and not any(p.startswith("finance.") for p in g["ads_operator"])
     cfg(client, admin, {"security": {"stepUp": True}})
     r = client.put("/admin/money/settings", headers=stale(admin), json={"money": True})        # money change, old sign-in
     assert r.status_code == 401 and r.json()["detail"]["scope"] == "payment"
     assert client.get("/admin/money/settings", headers=stale(admin)).status_code == 200          # reading is fine
+
+def test_finance_read_still_reads_split_money_areas():
+    from app.perms import DEFAULT_MATRIX, expand_actions
+    for role in ("analyst", "compliance_officer", "ads_manager"):
+        g = expand_actions(set(DEFAULT_MATRIX[role]))
+        assert {"pricing.read", "refunds.read", "payouts.read"} <= g and "payouts.write" not in g
