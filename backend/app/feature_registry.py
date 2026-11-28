@@ -48,10 +48,41 @@ META = {
     "commentsV2": ("glow", "vibeloop2", "normal", []), "echoes": ("glow", "vibeloop2", "normal", []),
     "autoCaptions": ("glow", "vibeloop6", "normal", ["videoRender"]), "cutroomMix": ("glow", "vibeloop6", "normal", ["videoRender"]),
     "orbit": ("glow", "vibeloop4", "normal", ["places"]), "qrTokens": ("core", "vibeloop4", "normal", []),
+    # V2 Glow discovery (#349, vibeloop5) — owner names in ALIASES point here; listed once their module adds them to BASE
+    **{k: ("glow", "vibeloop5", "normal", []) for k in ("timeBox", "discoveryReset", "moodDiscovery", "loopTrails", "loopPulse", "communityQuestions",
+                                                         "momentCards", "dailyDigest", "skillJourney", "creatorRequests", "focusViewing", "communityPremiere")},
 }
 STATES = ("draft", "review", "published", "paused", "archived")
-HOLD_KINDS = ("safety", "legal", "parent")
-KEY_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9]{1,39}$")
+HOLD_KINDS = ("emergency", "safety", "legal", "parent")  # V2 §0.5: emergency deny first, then legal/entitlement
+MODES = ("on", "off", "read_only", "maintenance")
+PLATFORMS = ("android", "ios", "web")
+# V2 §0.3 registry (owner 28 Nov, .coord/OWNER_SPEC_V2_FEATURE_REGISTRY.md): F001–F029. New features default OFF.
+# Keys that already exist as a working switch are ALIASES (one switch, two names) — "reuse existing equivalent keys".
+V2 = {"F001": "glow.discovery.mood", "F002": "glow.discovery.timebox", "F003": "glow.trails", "F004": "glow.local", "F005": "glow.spaces",
+      "F006": "glow.pulse", "F007": "glow.passport", "F008": "glow.questions", "F009": "glow.moments", "F010": "glow.digest",
+      "F011": "glow.skills", "F012": "glow.requests", "F013": "glow.focus", "F014": "glow.premiere", "F015": "glow.reset",
+      "F016": "hush.connect", "F017": "glow.video.long", "F018": "glow.video.short", "F019": "glow.video.live", "F020": "glow.audio",
+      "F021": "glow.library", "F022": "glow.download", "F023": "hush.work", "F024": "hush.vault", "F025": "glow.comments",
+      "F026": "glow.reactions", "F027": "glow.follow", "F028": "glow.embed", "F029": "glow.remix"}
+# The owner's dotted name → the ONE real switch (camelCase, like every other features.* key). Built by vibeloop5 (#349) or
+# already existing. A target that isn't on the server yet resolves OFF (fail closed) until its module ships.
+ALIASES = {"glow.video.live": "live", "glow.follow": "followRequests", "hush.vault": "hiddenVault",          # existing core switches
+           "glow.discovery.mood": "moodDiscovery", "glow.discovery.timebox": "timeBox", "glow.trails": "loopTrails",
+           "glow.local": "places", "glow.spaces": "towns", "glow.pulse": "loopPulse", "glow.questions": "communityQuestions",
+           "glow.moments": "momentCards", "glow.digest": "dailyDigest", "glow.skills": "skillJourney", "glow.requests": "creatorRequests",
+           "glow.focus": "focusViewing", "glow.premiere": "communityPremiere", "glow.reset": "discoveryReset"}
+V2_KEYS = [k for k in V2.values() if k not in ALIASES]
+
+def parents(key: str) -> list[str]:
+    """glow.discovery.mood → [glow.discovery] (registry keys only); the module switch is checked separately."""
+    bits = key.split("."); return [".".join(bits[:i]) for i in range(len(bits) - 1, 1, -1)]
+
+def module_of(key: str) -> str | None: return "social" if key.startswith("glow.") else "chat" if key.startswith("hush.") else None
+
+def version_lt(a: str, b: str) -> bool:
+    def t(v): return tuple(int(x) for x in (v or "0").split(".")[:3] if x.isdigit())
+    return t(a) < t(b)
+KEY_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9]{1,39}(\.[a-z][a-zA-Z0-9]{1,30}){0,3}$")
 MAX_HISTORY = 20
 
 
@@ -61,16 +92,22 @@ def registry() -> list[dict]:
     """Every feature key the app knows, typed. Default = BASE value; allowed scopes = the config layer kinds."""
     from .config_resolver import BASE
     out = []
+    for fid, k in V2.items():
+        if k in ALIASES: continue
+        out.append({"key": k, "module": "glow" if k.startswith("glow.") else "hush", "platform": "all", "owner": "", "default": False,
+                    "allowed": [True, False], "scopes": ["base", "country", "zone", "slab", "lang"], "dependsOn": parents(k),
+                    "sensitivity": "normal", "testId": fid, "aliasOf": None})
     for k in sorted(BASE["features"]):
         mod, owner, sens, deps = META.get(k, ("core", "", "normal", []))
         out.append({"key": k, "module": mod, "platform": "all", "owner": owner, "default": bool(BASE["features"][k]),
                     "allowed": [True] if k in PROTECTED else [True, False], "scopes": ["base", "country", "zone", "slab", "lang"],
-                    "dependsOn": deps, "sensitivity": sens, "testId": f"FR-{k}"})
+                    "dependsOn": deps, "sensitivity": sens, "testId": f"FR-{k}",
+                    "aliases": [a for a, t in ALIASES.items() if t == k]})
     return out
 
 def _known() -> set[str]:
     from .config_resolver import BASE
-    return set(BASE["features"])
+    return set(BASE["features"]) | set(V2_KEYS)
 
 def _kv(db: Session, key: str) -> dict:
     row = db.get(M.KV, ("appcfg", key)); return dict(row.value) if row and isinstance(row.value, dict) else {}
@@ -88,11 +125,27 @@ def in_cohort(salt: str, key: str, uid: str | None, pct: int) -> bool:
     if not uid or pct <= 0: return False
     return int(hashlib.sha256(f"{salt}:{key}:{uid}".encode()).hexdigest()[:8], 16) % 100 < pct
 
-def apply(features: dict, rolls: dict, hs: dict, uid: str | None) -> tuple[dict, dict]:
-    """Narrow resolved layer values. Returns (features, why) where why[key] says what changed it (for the inspector)."""
+def apply(features: dict, rolls: dict, hs: dict, uid: str | None, modes: dict | None = None, modules: dict | None = None,
+          client: dict | None = None) -> tuple[dict, dict]:
+    """Narrow resolved layer values. Returns (features, why) where why[key] says what changed it (for the inspector).
+    V2 §0.5 precedence, deny wins: emergency > legal/entitlement > master OFF (mode off / module off / parent off) >
+    platform & version > layers (zone > country > base). A child ON never bypasses a parent OFF; unknown V2 keys fail closed."""
     f, why = dict(features), {}
-    for k, h in hs.items():
+    for k in V2_KEYS: f.setdefault(k, False)          # fail closed: a new feature nobody switched on is OFF
+    for k in sorted(hs, key=lambda k: HOLD_KINDS.index(hs[k].get("kind")) if hs[k].get("kind") in HOLD_KINDS else 9):
+        h = hs[k]
         if k in f and k not in PROTECTED and f[k]: f[k] = False; why[k] = f"hold:{h.get('kind')}"
+    for k, md in (modes or {}).items():                # master switch: OFF; READ_ONLY / MAINTENANCE keep the key on (enforced per request)
+        if k not in f or k in PROTECTED or not f[k]: continue
+        if md.get("mode") == "off": f[k] = False; why[k] = "mode:off"; continue
+        c = client or {}
+        if md.get("platforms") and c.get("platform") and c["platform"] not in md["platforms"]: f[k] = False; why[k] = f"platform:{c['platform']}"
+        elif md.get("minAppVersion") and c.get("version") and version_lt(c["version"], md["minAppVersion"]): f[k] = False; why[k] = f"version<{md['minAppVersion']}"
+    for k in V2_KEYS:                                   # module OFF and parent OFF win over a child ON
+        if not f.get(k): continue
+        mod = module_of(k)
+        if mod and modules is not None and modules.get(mod) is False: f[k] = False; why[k] = f"module:{mod}:off"; continue
+        if any(p in f and not f[p] for p in parents(k)): f[k] = False; why[k] = "parent:" + next(p for p in parents(k) if p in f and not f[p])
     for k, r in rolls.items():
         if k in f and k not in PROTECTED and f[k] and r.get("state") in ("published", "paused") and not in_cohort(r["salt"], k, uid, int(r["pct"])):
             f[k] = False; why[k] = f"rollout:{r['pct']}%"
@@ -104,7 +157,12 @@ def apply(features: dict, rolls: dict, hs: dict, uid: str | None) -> tuple[dict,
     for k in PROTECTED:
         if k in f and not f[k]: why[k] = "protected (forced on)"
         if k in f: f[k] = True
+    for a, t in ALIASES.items(): f[a] = bool(f.get(t))  # one switch, two names
     return f, why
+
+def modes_out(modes: dict, f: dict) -> dict:
+    """Non-ON modes the app should honour (read-only / maintenance banners), for keys that are on."""
+    return {k: m["mode"] for k, m in (modes or {}).items() if m.get("mode") in ("read_only", "maintenance") and f.get(k)}
 
 
 # ---------------------------------------------------------------- admin API
@@ -128,14 +186,16 @@ def get_registry(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     return [{**e, "baseValue": base.get(e["key"]), "rollout": rs.get(e["key"]), "hold": hs.get(e["key"])} for e in registry()]
 
 @router.get("/admin/features/inspect")
-def inspect(uid: str | None = None, country: str | None = None, lang: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def inspect(uid: str | None = None, country: str | None = None, lang: str | None = None, platform: str | None = None, appVersion: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """Effective-config inspector: the value one viewer gets for each key and what decided it."""
     from . import config_resolver as R
     u = db.get(M.User, uid) if uid else None
     if uid and not u: raise HTTPException(404, "No such user")
     layered = R.resolve(db, u, country=country, lang=lang, narrow=False)
-    eff, why = apply(layered["features"], rollouts(db), holds(db), u.id if u else None)
-    return {"resolvedFor": layered["resolvedFor"], "features": {k: {"value": v, "layers": layered["features"][k], "decidedBy": why.get(k, "layers")} for k, v in eff.items()}}
+    eff, why = apply(layered["features"], rollouts(db), holds(db), u.id if u else None, modes(db), layered.get("modules") or {},
+                     {"platform": platform, "version": appVersion} if platform or appVersion else None)
+    return {"resolvedFor": layered["resolvedFor"], "features": {k: {"value": v, "layers": layered["features"].get(k), "decidedBy": why.get(k, "alias:" + ALIASES[k] if k in ALIASES else "layers" if k in layered["features"] else "default-off")}
+                         for k, v in eff.items()}, "modes": modes_out(modes(db), eff)}
 
 @router.put("/admin/features/rollouts/{key}")
 def draft(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -230,3 +290,28 @@ def drop_hold(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Ses
     if key not in hs: raise HTTPException(404, "No hold on this feature")
     hs.pop(key); _put(db, "featureHolds", hs); audit(db, a.id, "feature.hold.release", f"{key} ({reason})"); db.commit()
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- V2 §0.5 modes (ON / OFF / READ_ONLY / MAINTENANCE)
+def modes(db: Session) -> dict: return _kv(db, "featureModes")
+
+@router.get("/admin/features/modes")
+def get_modes(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return modes(db)
+
+@router.put("/admin/features/modes/{key}")
+def put_mode(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """mode on = the layers decide; off = master OFF everywhere; read_only = reads keep working, writes 423;
+    maintenance = the feature answers 503 with a notice. Optional platforms [android|ios|web] and minAppVersion."""
+    key = _key(key); reason = _reason(b); md = b.get("mode")
+    if md not in MODES: raise HTTPException(422, "mode must be on, off, read_only or maintenance")
+    if key in PROTECTED and md != "on": raise HTTPException(400, "This feature is protected and cannot be switched off or limited")
+    pl = b.get("platforms")
+    if pl is not None and (not isinstance(pl, list) or not pl or any(x not in PLATFORMS for x in pl)): raise HTTPException(422, "platforms: android, ios, web")
+    mv = b.get("minAppVersion")
+    if mv is not None and (not isinstance(mv, str) or not re.fullmatch(r"\d{1,3}(\.\d{1,3}){0,2}", mv)): raise HTTPException(422, "minAppVersion like 1.4.0")
+    ms = modes(db); prev = ms.get(key)
+    if md == "on" and not pl and not mv: ms.pop(key, None)
+    else: ms[key] = {"mode": md, **({"platforms": pl} if pl else {}), **({"minAppVersion": mv} if mv else {}), "reason": reason, "by": a.id, "at": _now(),
+                     "previous": {k: v for k, v in (prev or {}).items() if k != "previous"} or None}
+    _put(db, "featureModes", ms); audit(db, a.id, "feature.mode", f"{key} → {md} {pl or ''} {mv or ''} ({reason})"[:300]); db.commit()
+    return ms.get(key) or {"mode": "on"}

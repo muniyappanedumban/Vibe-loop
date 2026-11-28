@@ -22,7 +22,7 @@ def test_registry_is_typed_and_complete(client, admin):
     r = client.get("/admin/features/registry", headers=admin); assert r.status_code == 200
     rows = {e["key"]: e for e in r.json()}
     from app.config_resolver import BASE
-    assert set(rows) == set(BASE["features"])
+    assert set(rows) == set(BASE["features"]) | set(FR.V2_KEYS)
     for e in rows.values():
         assert {"key", "module", "platform", "owner", "default", "allowed", "scopes", "dependsOn", "sensitivity", "testId", "baseValue"} <= set(e)
     assert rows["e2ee"]["sensitivity"] == "protected" and rows["e2ee"]["allowed"] == [True]
@@ -127,3 +127,63 @@ def test_inspector_explains(client, admin):
     assert i["features"]["echoes"] == {"value": False, "layers": True, "decidedBy": "rollout:0%"}
     assert i["features"]["live"]["decidedBy"] == "layers"
     assert client.get("/admin/features/inspect?uid=nobody", headers=admin).status_code == 404
+
+
+# ---------------------------------------------------------------- V2 §0.5 precedence / modes (vlq #351)
+def test_v2_keys_registered_default_off_and_aliases(client, admin):
+    rows = {e["key"]: e for e in client.get("/admin/features/registry", headers=admin).json()}
+    assert rows["hush.connect"]["testId"] == "F016" and rows["hush.connect"]["default"] is False
+    assert "glow.video.live" not in rows and "glow.video.live" in rows["live"]["aliases"]          # reuse the existing switch
+    f = feats(client)
+    assert f["hush.connect"] is False and f["glow.remix"] is False and f["glow.trails"] is False    # new features OFF; trails' target not built yet
+    assert f["glow.spaces"] == f["towns"]                                                            # owner name → existing Towns switch
+    assert f["glow.video.live"] == f["live"] and f["hush.vault"] == f["hiddenVault"]
+
+
+def test_child_on_never_bypasses_module_off(client, admin):
+    client.put("/admin/config/base", headers=admin, json={"features": {"glow.remix": True, "hush.connect": True}})
+    f = feats(client); assert f["glow.remix"] is True and f["hush.connect"] is True
+    client.put("/admin/config/base", headers=admin, json={"features": {"glow.remix": True, "hush.connect": True}, "modules": {"chat": False}})  # PUT replaces the layer
+    f = feats(client); assert f["hush.connect"] is False and f["glow.remix"] is True
+    i = client.get("/admin/features/inspect", headers=admin).json()["features"]["hush.connect"]
+    assert i["decidedBy"] == "module:chat:off"
+
+
+def test_mode_off_beats_layers_and_emergency_hold_first(client, admin):
+    client.put("/admin/config/base", headers=admin, json={"features": {"glow.remix": True}})
+    assert client.put("/admin/features/modes/glow.remix", headers=admin, json={"mode": "off", **WHY}).status_code == 200
+    assert feats(client)["glow.remix"] is False
+    assert client.get("/admin/features/inspect", headers=admin).json()["features"]["glow.remix"]["decidedBy"] == "mode:off"
+    client.put("/admin/features/modes/glow.remix", headers=admin, json={"mode": "on", **WHY})
+    assert feats(client)["glow.remix"] is True
+    client.put("/admin/features/holds/glow.remix", headers=admin, json={"kind": "emergency", **WHY})
+    assert client.get("/admin/features/inspect", headers=admin).json()["features"]["glow.remix"]["decidedBy"] == "hold:emergency"
+
+
+def test_platform_and_version_gating(client, admin):
+    client.put("/admin/config/base", headers=admin, json={"features": {"glow.remix": True}})
+    client.put("/admin/features/modes/glow.remix", headers=admin, json={"mode": "on", "platforms": ["android"], "minAppVersion": "1.4.0", **WHY})
+    g = lambda **h: client.get("/app-config", headers=h).json()["features"]["glow.remix"]
+    assert g(**{"X-Platform": "android", "X-App-Version": "1.5.0"}) is True
+    assert g(**{"X-Platform": "ios", "X-App-Version": "1.5.0"}) is False
+    assert g(**{"X-Platform": "android", "X-App-Version": "1.3.9"}) is False
+    assert client.put("/admin/features/modes/glow.remix", headers=admin, json={"mode": "on", "platforms": ["tv"], **WHY}).status_code == 422
+
+
+def test_read_only_and_maintenance_enforced_on_routes(client, admin, riya):
+    assert client.get("/me/wellbeing", headers=riya).status_code == 200
+    client.put("/admin/features/modes/wellbeing", headers=admin, json={"mode": "read_only", **WHY})
+    assert client.get("/me/wellbeing", headers=riya).status_code == 200
+    assert client.get("/app-config", headers=riya).json()["featureModes"] == {"wellbeing": "read_only"}
+    client.put("/admin/features/modes/wellbeing", headers=admin, json={"mode": "maintenance", **WHY})
+    r = client.get("/me/wellbeing", headers=riya); assert r.status_code == 503 and r.headers["Retry-After"] == "300"
+    client.put("/admin/features/modes/wellbeing", headers=admin, json={"mode": "on", **WHY})
+    assert client.get("/me/wellbeing", headers=riya).status_code == 200 and client.get("/app-config").json()["featureModes"] == {}
+
+
+def test_modes_validation_and_protected(client, admin, riya):
+    assert client.put("/admin/features/modes/e2ee", headers=admin, json={"mode": "maintenance", **WHY}).status_code == 400
+    assert client.put("/admin/features/modes/glow.remix", headers=admin, json={"mode": "paused", **WHY}).status_code == 422
+    assert client.put("/admin/features/modes/glow.remix", headers=admin, json={"mode": "off"}).status_code == 422
+    assert client.put("/admin/features/modes/glow.nope", headers=admin, json={"mode": "off", **WHY}).status_code == 404
+    assert client.put("/admin/features/modes/glow.remix", headers=riya, json={"mode": "off", **WHY}).status_code == 403
