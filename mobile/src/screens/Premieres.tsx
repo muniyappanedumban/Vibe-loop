@@ -16,7 +16,7 @@ const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'A
 
 export function Premieres({ navigation }: any) {
   const [list, setList] = useState<Prem[] | null>(null); const [make, setMake] = useState(false); const { toast, show } = useToast();
-  const mine = useSocial(s => s.posts.filter(p => p.by === 'me' && (p as any).mediaKind === 'video')); const [pick, setPick] = useState<string | null>(null); const [inH, setInH] = useState(1);
+  const posts = useSocial(s => s.posts); const mine = React.useMemo(() => posts.filter(p => p.by === 'me' && (p as any).mediaKind === 'video'), [posts]); const [pick, setPick] = useState<string | null>(null); const [inH, setInH] = useState(1);
   const load = useCallback(() => { call<Prem[]>('GET', '/premieres').then(setList).catch(e => { setList([]); show(e.message, 'err'); }); }, []);
   useEffect(load, [load]);
   const create = () => call<Prem>('POST', '/premieres', { postId: pick, startAt: Date.now() + inH * 3_600_000, chat: true }).then(p => { setMake(false); navigation.navigate('PremiereView', { id: p.id }); }).catch(e => show(e.message, 'err'));

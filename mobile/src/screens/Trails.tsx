@@ -60,7 +60,7 @@ export function TrailView({ navigation, route }: any) {
 }
 
 export function TrailNew({ navigation, route }: any) {
-  const kind: 'trail' | 'skill' = route?.params?.kind ?? 'trail'; const mine = useSocial(s => s.posts.filter(p => p.by === 'me'));
+  const kind: 'trail' | 'skill' = route?.params?.kind ?? 'trail'; const posts = useSocial(s => s.posts); const mine = React.useMemo(() => posts.filter(p => p.by === 'me'), [posts]);
   const [title, setTitle] = useState(''); const [about, setAbout] = useState(''); const [cat, setCat] = useState(''); const [pick, setPick] = useState<string[]>([]);
   const [cats, setCats] = useState<string[]>(['Cooking', 'Coding', 'Music', 'Language', 'Fitness', 'Art', 'Finance', 'Photography']); const { toast, show } = useToast();
   const save = () => call<Trail>('POST', '/trails', { kind, title, about, category: cat, items: pick }).then(t => navigation.replace('TrailView', { id: t.id })).catch(e => {

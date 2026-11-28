@@ -16,7 +16,7 @@ export function Asks({ navigation, route }: any) {
   const on = useAsksOn(); const creatorId: string | undefined = route?.params?.creatorId; const creatorName: string | undefined = route?.params?.creatorName;
   const [kind, setKind] = useState<'question' | 'request'>(route?.params?.kind ?? (on.question ? 'question' : 'request'));
   const [items, setItems] = useState<Ask[] | null>(null); const [text, setText] = useState(''); const [answering, setAnswering] = useState<string | null>(null);
-  const { toast, show } = useToast(); const me = useSocial(s => s.posts.filter(p => p.by === 'me').slice(0, 12));
+  const { toast, show } = useToast(); const posts = useSocial(s => s.posts); const me = React.useMemo(() => posts.filter(p => p.by === 'me').slice(0, 12), [posts]);
   const load = useCallback(() => { setItems(null); call<Ask[]>('GET', `/asks?kind=${kind}${creatorId ? `&creatorId=${creatorId}` : ''}`).then(setItems).catch(e => { setItems([]); show(e.message, 'err'); }); }, [kind, creatorId]);
   useEffect(load, [load]);
   const submit = () => call<Ask>('POST', '/asks', { kind, creatorId, text }).then(() => { setText(''); show(kind === 'question' ? 'Question posted' : 'Request sent'); load(); }).catch(e => show(e.message, 'err'));
