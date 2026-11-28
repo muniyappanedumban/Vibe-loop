@@ -36,3 +36,7 @@ Object.assign(ADDON_SCREENS, { GroupInfo });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+// Hush chat backup to your own phone/drive, passphrase-locked (EM-12-060)
+import { ChatBackup } from '../../chat/screens/ChatBackup';
+Object.assign(ADDON_SCREENS, { ChatBackup });
+ADDON_ENTRIES.push({ route: 'ChatBackup', title: 'Back up chats', sub: 'A passphrase-locked file you keep', icon: 'lock', module: 'hush', flag: 'hush.chatBackup' });
