@@ -42,6 +42,33 @@ def screens():
     return comp, names
 
 
+def components():
+    """EM-23-009: UI components (any exported or local PascalCase function/const component in mobile/src and admin/src) defined
+    with the same name in more than one file of the same app, and identical component bodies (whitespace-normalised, ≥ 3
+    lines) in different files. Screens are reported separately above; this covers buttons, cards, rows, pickers, etc."""
+    import hashlib
+    decl = re.compile(r"^(?:export\s+)?(?:default\s+)?(?:function\s+([A-Z]\w*)\s*\(|const\s+([A-Z]\w*)\s*(?::[^=]+)?=\s*(?:React\.memo\()?\(?[^=]*=>)", re.M)
+    names, bodies = defaultdict(set), defaultdict(set)
+    for base in ("mobile/src", "admin/src"):
+        app_ = base.split("/")[0]
+        for dp, _, fs in os.walk(os.path.join(ROOT, base)):
+            if "node_modules" in dp: continue
+            for f in fs:
+                if not f.endswith(".tsx"): continue
+                p = os.path.join(dp, f); rel = os.path.relpath(p, ROOT); src = open(p, encoding="utf-8").read()
+                ms = list(decl.finditer(src))
+                for i, m in enumerate(ms):
+                    n = m.group(1) or m.group(2)
+                    if n.endswith(("Screen", "Page")): continue
+                    names[(app_, n)].add(rel)
+                    body = src[m.end():ms[i + 1].start() if i + 1 < len(ms) else len(src)]
+                    norm = re.sub(r"\s+", " ", body).strip()
+                    if body.count("\n") >= 3 and len(norm) > 120: bodies[hashlib.sha1(norm.encode()).hexdigest()].add(f"{rel}:{n}")
+    same_name = {k: sorted(v) for k, v in names.items() if len(v) > 1}
+    same_body = [sorted(v) for v in bodies.values() if len({x.split(":")[0] for x in v}) > 1]
+    return same_name, same_body
+
+
 def tables():
     """EM-23-007: pairs of tables that look like the same thing twice — singular/plural or prefixed names, or ≥ 80 % of the
     same columns (Jaccard, ignoring id/at/created/updated)."""
@@ -88,21 +115,28 @@ def main():
     comp, names = screens()
     hard_scr = {k: sorted(v) for k, v in comp.items() if len(v) > 1}
     dup_tables, dup_funcs = tables(), services()
+    comp_names, comp_bodies = components()
     soft_scr = {k: sorted(v) for k, v in names.items() if len(v) > 1}
     L = ["# Duplicate screens and APIs (generated)", "", "`backend/.venv/bin/python scripts/find_duplicates.py` — EM-23-005 / EM-23-006.", "",
          f"- Route-methods scanned: {len(seen)}", f"- **Hard API duplicates** (same method + path twice): {len(hard_api)}",
          f"- Soft API near-duplicates (slash/case/param name): {len(soft_api)}", f"- **Hard screen duplicates** (same component name in two files): {len(hard_scr)}",
          f"- Navigator route names registered twice: {len(soft_scr)}",
-         f"- Tables that look duplicated (EM-23-007): {len(dup_tables)}", f"- Identical function bodies in different modules (EM-23-008): {len(dup_funcs)}", ""]
+         f"- Tables that look duplicated (EM-23-007): {len(dup_tables)}", f"- Identical function bodies in different modules (EM-23-008): {len(dup_funcs)}",
+         f"- UI components with the same name in two files (EM-23-009): {len(comp_names)}", f"- Identical UI component bodies in two files (EM-23-009): {len(comp_bodies)}", ""]
     if hard_api: L += ["## Hard API duplicates", ""] + [f"- `{m} {p}` → {', '.join(v)}" for (m, p), v in sorted(hard_api.items())] + [""]
     if soft_api: L += ["## Soft API near-duplicates", ""] + [f"- `{m}` {' · '.join(v)}" for (m, _), v in sorted(soft_api.items())] + [""]
     if hard_scr: L += ["## Hard screen duplicates", ""] + [f"- {app}: `{n}` in {', '.join(v)}" for (app, n), v in sorted(hard_scr.items())] + [""]
     if soft_scr: L += ["## Navigator names registered twice", ""] + [f"- {app}: `{n}` in {', '.join(v)}" for (app, n), v in sorted(soft_scr.items())] + [""]
     if dup_tables: L += ["## Tables that look duplicated", "", "| A | B | shared columns | why |", "|---|---|---|---|"] + [f"| {a} | {b} | {j:.0%} | {w} |" for a, b, j, w in dup_tables] + [""]
     if dup_funcs: L += ["## Identical function bodies (candidates for one shared helper)", ""] + [f"- {' = '.join(v)}" for v in dup_funcs] + [""]
+    if comp_names: L += ["## UI components with the same name in two files", ""] + [f"- {app}: `{n}` in {', '.join(v)}" for (app, n), v in sorted(comp_names.items())] + [""]
+    if comp_bodies: L += ["## Identical UI component bodies (candidates for one shared component)", ""] + [f"- {' = '.join(v)}" for v in comp_bodies] + [""]
     os.makedirs(os.path.join(ROOT, "docs", "registers"), exist_ok=True)
-    open(os.path.join(ROOT, "docs", "registers", "DUPLICATES_REPORT.md"), "w").write("\n".join(L) + "\n")
-    print("\n".join(L[4:11]))
+    text = "\n".join(L) + "\n"
+    open(os.path.join(ROOT, "docs", "registers", "DUPLICATES_REPORT.md"), "w").write(text)
+    # EM-26-019 deliverable name: same content as plain text
+    open(os.path.join(ROOT, "docs", "registers", "DUPLICATE-FEATURE-REPORT.txt"), "w").write(re.sub(r"[`*]", "", text.replace("# Duplicate screens and APIs (generated)", "DUPLICATE FEATURE REPORT (generated)")))
+    print("\n".join(L[4:13]))
     return 1 if hard_api or hard_scr else 0
 
 
