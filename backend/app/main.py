@@ -835,3 +835,4 @@ from . import safe_search; app.include_router(safe_search.router)  # EM-13-098 s
 from . import routes_soc_originals; app.include_router(routes_soc_originals.router)  # SOC originals: Secret Cheer, First 100 Club, Color Day, 60-Second Fame (features.socOriginals)
 from . import monetize_eligibility; app.include_router(monetize_eligibility.router)  # EM-13-115 monetization eligibility criteria + self-check
 from . import routes_revenue; app.include_router(routes_revenue.router)  # Revenue Pulse monthly from real orders (owner 29 Nov)
+from . import routes_installs; app.include_router(routes_installs.router)  # admin installs & devices (owner 29 Nov)
