@@ -9,7 +9,7 @@ the room on the media server too). It extends the existing `live_events` table (
 - Media server keys live in Admin → Plugs → "livekit" (url, apiKey, apiSecret). Without them the API says so (503);
   it never pretends a broadcast is live.
 - Switch: the existing screens.Live (middleware, off by default) — no second switch.
-Not here yet: gifts during a live (reuse /earn/gifts/send), replay as a Flick (needs recording consent + egress)."""
+Replay: the host posts their own recording of an ended live as a Flick (no server recording). Not here yet: gifts during a live."""
 import time
 from typing import Literal
 import jwt
@@ -203,3 +203,29 @@ def reaction_totals(lid: str, u: M.User = Depends(current_user), db: Session = D
     v = _get(db, lid); _may_watch(db, v, u)
     row = db.get(M.KV, ("live_react", lid)); t = (row.value if row else None) or {}
     return {"totals": {k: int(t.get(k, 0)) for k in REACTIONS}}
+
+
+# ---------- EM-13-085 live replay ----------
+# The server does not record lives (no egress: viewers were never told a recording is made). The host may publish their
+# own recording of an ended live as a Flick: their uploaded video, through the normal Drop checks (length limit, lens,
+# restrictions, render). A live the moderators stopped can't get a replay. Followers-only lives replay to the circle.
+class ReplayIn(BaseModel): mediaUrl: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$")
+
+@router.post("/live/{lid}/replay")
+def publish_replay(lid: str, b: ReplayIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .main import PostIn, create_post
+    v = _get(db, lid)
+    if v.author_id != u.id: raise HTTPException(403, "Only the host can post a replay")
+    if v.status == "stopped": raise HTTPException(409, "This live was stopped by moderators, so it can't be replayed")
+    if v.status != "ended": raise HTTPException(409, "End the live first")
+    if (row := db.get(M.KV, ("live_replay", lid))): return {"postId": row.value["postId"]}
+    mf = db.get(M.MediaFile, b.mediaUrl.split("/")[-1].split(".")[0])
+    if not mf or mf.owner_id != u.id or mf.kind != "video": raise HTTPException(400, "Upload your recording of the live as a video first")
+    p = create_post(PostIn(kind="motion", text=f"Live replay · {v.title}", mediaUrl=b.mediaUrl, audience="public" if v.audience == "everyone" else "circle"), u, db)
+    db.add(M.KV(ns="live_replay", key=lid, value={"postId": p["id"]})); db.commit()
+    return {"postId": p["id"]}
+
+@router.get("/live/{lid}/replay")
+def get_replay(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    v = _get(db, lid); _may_watch(db, v, u)
+    row = db.get(M.KV, ("live_replay", lid)); return {"postId": row.value["postId"] if row else None}

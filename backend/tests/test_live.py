@@ -77,3 +77,23 @@ def test_live_reactions(client, admin, riya, monkeypatch):
     assert client.get(f"/live/{s['id']}/reactions", headers=riya).json()["totals"]["clap"] == codes.count(200)
     client.post(f"/live/{s['id']}/end", headers=riya)
     assert client.post(f"/live/{s['id']}/reactions", json={"key": "wow"}, headers=v).status_code == 410
+
+
+def test_live_replay(client, admin, riya, monkeypatch):
+    """EM-13-085: host publishes own recording of an ended live as a Flick; others, live, stopped and foreign media refused."""
+    on(client, admin); monkeypatch.setattr(L, "close_room", lambda cfg, room: True)
+    from app.ratelimit import limiter; limiter.reset()
+    s = client.post("/live", json={"title": "Replay test"}, headers=riya).json()
+    with SessionLocal() as db:
+        db.add_all([M.MediaFile(id="lvrep1", owner_id="usr_riya", mime="video/mp4", size=10, kind="video", duration_sec=20),
+                    M.MediaFile(id="lvrep2", owner_id="usr_admin" if db.get(M.User, "usr_admin") else "usr_riya", mime="image/jpeg", size=10, kind="image")]); db.commit()
+    url = "/media/lvrep1.mp4"
+    assert client.post(f"/live/{s['id']}/replay", json={"mediaUrl": url}, headers=riya).status_code == 409      # still live
+    client.post(f"/live/{s['id']}/end", headers=riya)
+    assert client.post(f"/live/{s['id']}/replay", json={"mediaUrl": url}, headers=person("usr_live_x")).status_code == 403
+    assert client.post(f"/live/{s['id']}/replay", json={"mediaUrl": "/media/lvrep2.jpg"}, headers=riya).status_code == 400
+    r = client.post(f"/live/{s['id']}/replay", json={"mediaUrl": url}, headers=riya); assert r.status_code == 200, r.text
+    pid = r.json()["postId"]
+    assert client.post(f"/live/{s['id']}/replay", json={"mediaUrl": url}, headers=riya).json()["postId"] == pid   # idempotent
+    with SessionLocal() as db: p = db.get(M.Post, pid); assert p.author_id == "usr_riya" and p.kind == "motion" and p.audience == "public"
+    assert client.get(f"/live/{s['id']}/replay", headers=person("usr_live_y")).json()["postId"] == pid
