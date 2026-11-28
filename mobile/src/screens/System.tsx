@@ -1,3 +1,4 @@
+import { useConfig } from '../lib/config';
 import { useLiveSync } from '../lib/sync';
 import React, { useEffect, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
@@ -105,6 +106,7 @@ export function Settings({ route, navigation }: any) {
             <Row icon="user" title="Nominee" sub="Someone who can act on your data if you can't" onPress={() => navigation.navigate('Nominee')} />
           </Card>
           <Card>
+            <DuetPermissionRow />
             <Text style={[T.tiny, { marginTop: 4 }]}>WHO CAN JOIN LOOPS</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{(['invite', 'request', 'anyone'] as const).map(v => <Chip key={v} label={v === 'invite' ? 'Invite only' : v === 'request' ? 'Request' : 'Anyone'} active={s.whoCanJoin === v} onPress={() => set('whoCanJoin', v)} />)}</View>
             <Text style={T.tiny}>DEFAULT VISIBILITY</Text>
@@ -156,4 +158,12 @@ export function Settings({ route, navigation }: any) {
       {toast}
     </View>
   );
+}
+
+/** EM-13-052: let others make side-by-side Duets with your video Drops (only shown while duets are switched on). */
+function DuetPermissionRow() {
+  const on = useConfig(st => (st.cfg.features as any)?.duets === true); const [allow, setAllow] = useState<boolean | null>(null);
+  useEffect(() => { if (on && online()) call<{ allow: boolean }>('GET', '/me/duet-permission').then(r => setAllow(r.allow)).catch(() => {}); }, [on]);
+  if (!on || allow === null) return null;
+  return <Row icon="film" title="Allow Duets" sub="People can post their video next to yours, with credit" right={<Toggle value={allow} label="Allow Duets" onChange={v => { setAllow(v); call('PUT', '/me/duet-permission', { allow: v }).catch(() => setAllow(!v)); }} />} />;
 }
