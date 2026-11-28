@@ -103,8 +103,14 @@ def build_duet_cmd(left: str, right: str, out: str, layout: str, audio_l: bool, 
     cmd += ["-shortest", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
     return cmd
 
-def poster_cmd(src: str, out: str) -> list[str]:
-    return [FFMPEG, "-y", "-v", "error", "-ss", "0.3", "-i", src, "-frames:v", "1", "-vf", "scale=720:-2", "-q:v", "4", out]
+def poster_cmd(src: str, out: str, at: float = 0.3) -> list[str]:
+    return [FFMPEG, "-y", "-v", "error", "-ss", f"{max(0.0, at):.3f}", "-i", src, "-frames:v", "1", "-vf", "scale=720:-2", "-q:v", "4", out]
+
+def cover_at(edit: dict) -> float:
+    """#366: the chosen cover frame (source seconds) mapped onto the rendered clip (after trim + speed); default 0.3 s."""
+    c = edit.get("coverAt")
+    if c is None: return 0.3
+    return max(0.0, (float(c) - float(edit.get("trimStart") or 0)) / float(edit.get("speed") or 1))
 
 def run(cmd: list[str]):
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_SEC)
@@ -147,7 +153,7 @@ def process(db: Session, job_row: M.KV) -> str:
             run(build_duet_cmd(other_path, src_path, tmp_vid, duet.get("layout", "side"), has_audio(other_path), has_audio(src_path)))
         else:
             run(build_cmd(src_path, tmp_vid, edit, has_audio(src_path)))
-        run(poster_cmd(tmp_vid, tmp_jpg))
+        run(poster_cmd(tmp_vid, tmp_jpg, 0.3 if duet else cover_at(p.edit or {})))
     except Exception as e:
         for f in (tmp_vid, tmp_jpg):
             try: os.remove(f)
