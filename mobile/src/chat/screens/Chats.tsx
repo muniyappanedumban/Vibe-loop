@@ -317,6 +317,7 @@ function Bubble({ m, me, theme, name, onReply, onLong, onVote, onOpen, onRef, on
     : msg.kind === 'poll' && msg.poll ? (
       <View style={{ minWidth: 220 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}><ChatIcon name="poll" size={16} color={me ? '#fff' : CC.teal} /><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.poll.q}</Text></View>
+        {msg.poll.options.length === 2 && /^yes$/i.test(msg.poll.options[0].text) && /^no$/i.test(msg.poll.options[1].text) ? <Mo motionKey="hush.decision_tap" as="pop"><Text style={[ct.small, { color: me ? '#fff' : CC.teal, marginBottom: 4 }]}>Decision Tap</Text></Mo> : null}
         {msg.poll.options.map((o, i) => { const tot = msg.poll!.options.reduce((a, x) => a + x.votes, 0) || 1; return (
           <Pressable key={i} onPress={() => onVote(i)} style={s.pollOpt} accessibilityLabel={`Vote ${o.text}`}>
             <Mo motionKey="hush.poll_in_chat" as="slide" key={o.votes} style={[s.pollFill, { width: `${(o.votes / tot) * 100}%` }]}><View /></Mo>

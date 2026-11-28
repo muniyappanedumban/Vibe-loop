@@ -59,10 +59,10 @@ export function TokenCard({ tk, me, onOpenId }: { tk: Token; me: boolean; onOpen
       <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: fg }}>Place Drop</Text><Text style={{ color: soft }} numberOfLines={1}>{tk.name || `${tk.lat}, ${tk.lng}`}</Text><Text style={{ color: me ? CC.sun : CC.teal, fontWeight: '700', fontSize: 12 }}>Open in maps →</Text></View>
     </Pressable>);
   return (
-    <Pressable onPress={() => onOpenId?.(tk.handle)} style={{ minWidth: 200, flexDirection: 'row', gap: 10, alignItems: 'center' }} accessibilityRole="button">
+    <Mo motionKey="hush.id_card" as="slide"><Pressable onPress={() => onOpenId?.(tk.handle)} style={{ minWidth: 200, flexDirection: 'row', gap: 10, alignItems: 'center' }} accessibilityRole="button">
       <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="qr" size={20} color={me ? '#fff' : CC.teal} /></View>
       <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: fg }}>{tk.name}</Text><Text style={{ color: soft }}>{tk.handle} · tap to say hi</Text></View>
-    </Pressable>);
+    </Pressable></Mo>);
 }
 
 // ---------- slash commands ----------
