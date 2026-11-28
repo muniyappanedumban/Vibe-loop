@@ -44,7 +44,7 @@ const LOOKS = [
   { key: 'festreel', name: 'Festival reel', lens: 'festival', speed: 1.5, maxSec: 15, hint: 'festive glow, 1.5×, 15 s' },
 ];
 export function NewPost({ navigation, route }: any) {
-  const moMenu = useMotion('glow.create_menu'); const moDraft = useMotion('glow.draft_saved'); const moSched = useMotion('glow.schedule_post'); const moUp = useMotion('glow.upload_progress'); const moLens = useMotion('glow.lens_pick'); const moPosted = useMotion('glow.blink_posted'); const [blinkPosted, setBlinkPosted] = useState(false);
+  const moMenu = useMotion('glow.create_menu'); const moDraft = useMotion('glow.draft_saved'); const moSched = useMotion('glow.schedule_post'); const moUp = useMotion('glow.upload_progress'); const moLens = useMotion('glow.lens_pick'); const moPosted = useMotion('glow.blink_posted'); const moTrim = useMotion('glow.trim_handles'); const [blinkPosted, setBlinkPosted] = useState(false);
   const pubFx = useMotion('glow.publish');
   const soundPick = useSoundPick(st => st.pick); const soundsOn = useFeature('sounds'); const [shopTags, setShopTags] = useState<string[]>([]);
   const so = useSocial(); const isOnline = online();
@@ -222,6 +222,12 @@ export function NewPost({ navigation, route }: any) {
                 }} />)}
               </View>
               <Text style={[T.small, { marginTop: 8 }]}>Trim {vEdit.trimStart.toFixed(1)}s → {(vEdit.trimEnd || local.duration || 0).toFixed(1)}s of {(local.duration ?? 0).toFixed(1)}s</Text>
+              {local.duration ? (() => { const D = local.duration || 1; const a = (vEdit.trimStart / D) * 100; const b = ((vEdit.trimEnd || D) / D) * 100; return (
+                <View style={{ height: 22, marginTop: 6, borderRadius: 8, backgroundColor: C.line, justifyContent: 'center' }} accessibilityLabel={`Kept part ${vEdit.trimStart.toFixed(1)} to ${(vEdit.trimEnd || D).toFixed(1)} seconds`}>
+                  <View style={{ position: 'absolute', left: `${a}%`, width: `${Math.max(2, b - a)}%`, top: 0, bottom: 0, borderRadius: 8, backgroundColor: C.violetSoft, borderWidth: 2, borderColor: C.violet }} />
+                  <Fx on={moTrim} kind="stamp" trigger={vEdit.trimStart} pointerEvents="none" style={{ position: 'absolute', left: `${a}%`, marginLeft: -4, width: 8, height: 26, borderRadius: 4, backgroundColor: C.violet }}><View /></Fx>
+                  <Fx on={moTrim} kind="stamp" trigger={vEdit.trimEnd} pointerEvents="none" style={{ position: 'absolute', left: `${b}%`, marginLeft: -4, width: 8, height: 26, borderRadius: 4, backgroundColor: C.violet }}><View /></Fx>
+                </View>); })() : null}
               <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
                 <Chip label="Start −1s" onPress={() => setVEdit(v => ({ ...v, trimStart: Math.max(0, v.trimStart - 1) }))} /><Chip label="Start +1s" onPress={() => setVEdit(v => ({ ...v, trimStart: Math.min(v.trimEnd - 1, v.trimStart + 1) }))} />
                 <Chip label="End −1s" onPress={() => setVEdit(v => ({ ...v, trimEnd: Math.max(v.trimStart + 1, v.trimEnd - 1) }))} /><Chip label="End +1s" onPress={() => setVEdit(v => ({ ...v, trimEnd: Math.min(local.duration || v.trimEnd + 1, v.trimEnd + 1) }))} />
