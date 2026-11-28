@@ -391,7 +391,9 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
       {addons?.tab !== false ? <CRow icon="board" title="Hush Tab" sub="Split costs · who owes what" onPress={() => nav.navigate('HushTab', { convId: c.id })} /> : null}
       {ADDON_ENTRIES.filter(e => e.needsConv && (addons as any)?.[e.flag.split('.')[1]] !== false).map(e => <CRow key={e.route} icon="spark" title={e.title} sub={e.sub} onPress={() => nav.navigate(e.route, { convId: c.id })} />)}
       <CRow icon="pin" title="Pin chat" right={<CToggle value={c.pinned} onChange={v => patch({ pinned: v })} label="Pin chat" />} />
-      <CRow icon="mute" title="Silent Vibe (mute)" right={<CToggle value={c.muted} onChange={v => patch({ muted: v })} label="Mute" />} />
+      <CRow icon="mute" title="Silent Vibe (mute)" sub={c.mutedUntil ? `Until ${new Date(c.mutedUntil).toLocaleString('en-IN', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : undefined} right={<CToggle value={c.muted} onChange={v => patch({ muted: v })} label="Mute" />} />
+      {!c.muted ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 }}>{([[60, '1 hour'], [480, '8 hours'], [1440, '1 day'], [10080, '1 week']] as const).map(([m, l]) =>
+        <CChip key={m} icon="mute" label={`Mute ${l}`} onPress={() => patch({ muteForMin: m })} />)}</View> : null}
       <CRow icon="lock" title="Vibe Lock" sub="Needs device authentication to open" right={<CToggle value={c.locked} onChange={v => patch({ locked: v })} label="Lock chat" />} />
       <Text style={[ct.tiny, { marginTop: 8 }]}>FADE CHAT (DISAPPEARING)</Text>
       <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: 8 }}>{[[null, 'Off'], [3600, '1 hour'], [86400, '24 hours'], [604800, '7 days']].map(([v, l]) => <CChip key={String(v)} label={l as string} icon="fade" active={c.fadeSec === v} onPress={() => patch({ fadeSec: v }, 'Fade timer updated')} />)}</View>

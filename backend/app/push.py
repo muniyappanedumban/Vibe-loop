@@ -82,6 +82,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             if not feature(db, u, "push"): return
             if module == "social" and prof(u)["focus_social_muted"]: return  # Focus Switch
             if in_quiet_hours(u.settings or {}): return
+            if ((u.settings or {}).get("pushPausedUntil") or 0) > M.now_ms(): return  # curated #038: one-tap pause
             if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return   # per-category switch
             if module != "social":
                 gate = hush_gate(db, u, kind, data)
@@ -149,7 +150,16 @@ def get_push_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_
     p = ((u.settings or {}).get("push") or {})
     return {"categories": {c: p.get(c) is not False for c in CATEGORIES},
             "devices": db.scalar(select(func.count()).select_from(M.PushToken).where(M.PushToken.user_id == u.id)) or 0,
-            "quietHours": (u.settings or {}).get("quietHours") or {"on": False}}
+            "quietHours": (u.settings or {}).get("quietHours") or {"on": False},
+            "pausedUntil": p_until if (p_until := (u.settings or {}).get("pushPausedUntil") or 0) > M.now_ms() else None}
+class PauseIn(BaseModel): minutes: int | None = Field(default=None, ge=1, le=7 * 24 * 60)  # None = resume now
+
+@router.put("/me/push-pause")
+def pause_push(b: PauseIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Curated #038: pause every non-urgent notification until a clear end time (security alerts still arrive)."""
+    s = dict(u.settings or {}); s["pushPausedUntil"] = M.now_ms() + b.minutes * 60_000 if b.minutes else None
+    u.settings = s; db.commit(); return {"pausedUntil": s["pushPausedUntil"]}
+
 @router.put("/me/push-prefs")
 def put_push_prefs(b: PushPrefs, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = dict(u.settings or {}); p = dict(s.get("push") or {})

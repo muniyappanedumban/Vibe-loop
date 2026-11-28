@@ -27,6 +27,10 @@ def get_conv(db: Session, cid: str, u: M.User) -> M.Conv:
 
 def my_state(c: M.Conv, uid: str) -> dict: return dict((c.state or {}).get(uid) or {})
 
+def is_muted(st: dict) -> bool:
+    """Muted for good, or until a time (curated #033: 'mute for 8 hours')."""
+    return bool(st.get("muted")) or (st.get("mutedUntil") or 0) > M.now_ms()
+
 def set_state(c: M.Conv, uid: str, **kv):
     st = {k: dict(v) for k, v in (c.state or {}).items()}; st[uid] = {**st.get(uid, {}), **kv}; c.state = st
 
@@ -96,7 +100,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User) -> dict:
     if last: lt = {"text": "" if last.deleted or last.kind in ("viewonce", "snap") or last.enc else (last.text or (last.poll or {}).get("q", "")), "at": last.at, "from": me_id(last.sender, me)}
     title = c.title if c.group else (others[0].name if others else c.title)
     return {"id": c.id, "title": title, "group": c.group, "members": [user_json(x) for x in others], "folder": st.get("folder"),
-            "muted": bool(st.get("muted")), "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
+            "muted": is_muted(st), "mutedUntil": st.get("mutedUntil") if is_muted(st) and not st.get("muted") else None, "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
             "fadeSec": c.fade_sec, "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
             "unread": unread_count(db, c, me), "last": lt, "e2ee": conv_e2ee(db, c), "archived": bool(st.get("archived"))}
 
@@ -149,6 +153,7 @@ def create_conv(b: ConvIn, u: M.User = Depends(write_limit("conv_create")), db: 
 
 class ConvPatch(BaseModel):
     folder: Literal["friends", "family", "work", "groups"] | None = None; muted: bool | None = None; pinned: bool | None = None
+    muteForMin: int | None = Field(default=None, ge=1, le=7 * 24 * 60)  # curated #033: mute until now + N minutes (≤ 7 days)
     locked: bool | None = None; theme: str | None = Field(default=None, max_length=30); fadeSec: int | None = None; accept: bool | None = None
 @router.patch("/conv/{cid}")
 def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -159,6 +164,8 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
         if d["fadeSec"] not in FADES: raise HTTPException(400, "fadeSec must be null, 3600, 86400 or 604800")
         c.fade_sec = d.pop("fadeSec")
     if d.pop("accept", None): set_state(c, u.id, request=False)
+    if (mins := d.pop("muteForMin", None)) is not None: set_state(c, u.id, muted=False, mutedUntil=M.now_ms() + mins * 60_000)
+    elif d.get("muted") is not None: set_state(c, u.id, mutedUntil=None)  # explicit mute / unmute replaces a timed mute
     upd = {k: v for k, v in d.items() if k in ("folder", "theme") or v is not None}
     if upd: set_state(c, u.id, **upd)
     db.commit()
@@ -236,7 +243,7 @@ def add_message(db: Session, c: M.Conv, u: M.User, kind: str, text: str, **kw) -
             if t != u.id: bump_flame(db, u.id, t)
     if not kw.get("send_at") and not c.group:
         for t in c.members:
-            if t != u.id and not my_state(c, t).get("muted"):
+            if t != u.id and not is_muted(my_state(c, t)):
                 body = {"viewonce": "View-once message", "snap": "Sent you a snap", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else (text or "New message")[:80])
                 if kw.get("enc"): body = "New message"  # E2EE: never put content in notices / pushes
                 chat_notice(db, t, "message", f"New message from {u.name}", body, "ChatThread", {"id": c.id})
@@ -245,7 +252,7 @@ def add_message(db: Session, c: M.Conv, u: M.User, kind: str, text: str, **kw) -
         handles = {"@" + h.lower() for h in _re.findall(r"@([a-z0-9._]{3,20})", text.lower())}
         if handles:
             for t in db.scalars(select(M.User).where(M.User.id.in_([i for i in c.members if i != u.id]), M.User.handle.in_(handles))):
-                if not my_state(c, t.id).get("muted"): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", text[:80], "ChatThread", {"id": c.id})
+                if not is_muted(my_state(c, t.id)): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", text[:80], "ChatThread", {"id": c.id})
     return m
 
 class PollIn(BaseModel): q: str = Field(min_length=1, max_length=200); options: list[str] = Field(min_length=2, max_length=6)

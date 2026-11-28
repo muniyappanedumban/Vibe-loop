@@ -189,6 +189,7 @@ export function HushNotifications() {
         {N('groups', 'friends', 'Groups & Hoods', 'Group chats and Town channels')}
         {fCalls ? N('calls', 'phone', 'Calls', 'Voice & face calls') : null}
         {N('moods', 'vibes', 'Moods', 'When your Squad drops a Mood')}
+        <PausePings />
         {N('previews', 'eye', 'Message previews', 'Show text in the banner')}
         {N('senders', 'user', 'Show who wrote', 'Off: banners say only “VibeLoop · New message”')}
       </CCard>
@@ -371,5 +372,22 @@ export function HushAbout({ navigation, route }: any) {
         <CRow icon="shield" title="Speak Up" sub="Report a problem" onPress={() => navigation.navigate('SpeakUp')} />
       </CCard>
     </CScreen>
+  );
+}
+
+/** Curated #038: pause every notification until a clear end time (security alerts still come through). */
+function PausePings() {
+  const [until, setUntil] = useState<number | null>(null); const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { call<{ pausedUntil: number | null }>('GET', '/me/push-prefs').then(r => setUntil(r.pausedUntil ?? null)).catch(() => {}); }, []);
+  const set = (minutes?: number) => call<{ pausedUntil: number | null }>('PUT', '/me/push-pause', minutes ? { minutes } : {}).then(r => { setUntil(r.pausedUntil); setErr(null); }).catch(e => setErr(e.message));
+  const live = until && until > Date.now();
+  return (
+    <View style={{ marginVertical: 6 }} accessibilityLiveRegion="polite">
+      <Text style={ct.small}>{live ? `Notifications paused until ${new Date(until!).toLocaleString('en-IN', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · security alerts still arrive` : 'Pause all notifications'}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+        {live ? <CChip icon="bell" label="Resume now" onPress={() => set()} /> : ([[30, '30 min'], [60, '1 hour'], [480, '8 hours'], [1440, '1 day']] as const).map(([m, l]) => <CChip key={m} icon="mute" label={`Pause ${l}`} onPress={() => set(m)} />)}
+      </View>
+      {err ? <Text style={[ct.small, { color: CC.coral }]} accessibilityRole="alert">{err}</Text> : null}
+    </View>
   );
 }
