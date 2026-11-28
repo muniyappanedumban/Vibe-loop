@@ -7,7 +7,7 @@ import {
 } from './api';
 import { Empty, Field, FormError, Gate, Stat, Status, useAction, useLoad } from './ui';
 import { HelpCenter } from './help';
-import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
+import { LocationPanel, RadiusPicker, TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go } from './router';
 
 const SUPPORT = 'support@dendo.store';
@@ -266,8 +266,11 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           <Field label="Campaign name *"><input value={d.name} onChange={e => set('name', e.target.value)} required minLength={2} maxLength={120} /></Field>
           <Field label="What are you promoting?"><select value={d.type} onChange={e => set('type', e.target.value)}><option value="profile_promotion">Your Glow profile</option><option value="sponsored_post">One of your Glow posts</option></select></Field>
           {d.type === 'sponsored_post' && <Field label="Post ID *" hint="Open the post in Glow → Share → Copy ID. It must be your own visible post."><input value={d.postId} onChange={e => set('postId', e.target.value)} required maxLength={40} /></Field>}
+          {mode === 'quick' && <div className="card card--flat"><LocationPanel x={d.extra} set={x => set('extra', x)} />{!d.extra.polygon && <RadiusPicker r={d.extra.radius} set={r => set('extra', { ...d.extra, radius: r })} />}</div>}
           <Field label="Objective"><select value={d.objective} onChange={e => set('objective', e.target.value)}>{OBJECTIVES.map(o => <option key={o} value={o}>{o.replace('_', ' ')}</option>)}</select></Field>
+          <details className="more" open={mode === 'advanced' || !!d.url}><summary>More options <span className="muted small">(optional)</span></summary>
           <Field label="Landing page (optional)" hint="https:// only; checked by review"><input type="url" value={d.url} onChange={e => set('url', e.target.value)} pattern="https://.*" /></Field>
+          </details>
           {d.objective === 'app_installs' && <div className="grid2">
             <Field label="Google Play link" hint="https://play.google.com/store/apps/details?id=…"><input type="url" value={d.androidUrl} onChange={e => set('androidUrl', e.target.value)} pattern="https://play\.google\.com/.*" /></Field>
             <Field label="App Store link" hint="https://apps.apple.com/…"><input type="url" value={d.iosUrl} onChange={e => set('iosUrl', e.target.value)} pattern="https://apps\.apple\.com/.*" /></Field>
@@ -293,13 +296,15 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           {est ? <p className="small" role="status">{est.estimate != null ? `About ${num(est.estimate)} accounts match today.` : est.atLeast ? `Fewer than ${est.atLeast.replace(/^fewer than /, '')} accounts match — too few to show.` : ''} <span className="muted">{est.note}</span></p> : null}
         </>}
         {step === 2 && <>
-          <Field label="Pricing"><select value={d.pricing} onChange={e => set('pricing', e.target.value)}><option value="cpm">Pay per 1,000 impressions (CPM)</option><option value="fixed">Fixed budget</option></select></Field>
           <Field label="Total budget (₹) *" hint={minBudget ? `Minimum ${rupees(minBudget)}` : undefined}><input type="number" min={1} step="0.01" value={d.budget} onChange={e => set('budget', e.target.value)} required /></Field>
+          <details className="more" open={mode === 'advanced'}><summary>More options <span className="muted small">(optional — pricing, daily cap, dates; sensible defaults are already set)</span></summary>
+          <Field label="Pricing"><select value={d.pricing} onChange={e => set('pricing', e.target.value)}><option value="cpm">Pay per 1,000 impressions (CPM)</option><option value="fixed">Fixed budget</option></select></Field>
           <Field label="Daily cap (₹, optional)"><input type="number" min={1} step="0.01" value={d.dailyCap} onChange={e => set('dailyCap', e.target.value)} /></Field>
           <div className="grid2">
             <Field label="Starts (IST)"><input type="datetime-local" value={d.start} onChange={e => set('start', e.target.value)} required /></Field>
             <Field label="Ends (IST)" hint="At most 90 days"><input type="datetime-local" value={d.end} onChange={e => set('end', e.target.value)} required /></Field>
           </div>
+          </details>
         </>}
         {step === 3 && <div>
           <h2>Review</h2>

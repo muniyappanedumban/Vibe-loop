@@ -149,3 +149,4 @@ body{background:var(--pattern),var(--bg);background-attachment:fixed}
 .hero__tile span{font-size:1.4rem}.hero__tile small{opacity:.75}
 .hero__tile:hover{transform:translateY(-2px);background:#ffffff1c}
 @media (prefers-reduced-motion:reduce){.hero__tile{transition:none}.hero__tile:hover{transform:none}}
+details.more{margin:6px 0 14px}details.more>summary{cursor:pointer;font-weight:600;padding:6px 0}

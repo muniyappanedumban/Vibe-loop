@@ -242,7 +242,7 @@ export function HushLanding() {
  *  district + state before adding it. Uses the existing /geo API; adds to the same include/exclude fields above. */
 /** Owner 28 Nov: "set location and radius". A centre point (search or this device) + km. People only see it when their
  *  app shares a coarse (~1 km) location for that request; the point is never stored for them. Admin sets the km range or turns it off. */
-function RadiusPicker({ r, set }: { r: ExtraTargeting['radius']; set: (r: ExtraTargeting['radius']) => void }) {
+export function RadiusPicker({ r, set }: { r: ExtraTargeting['radius']; set: (r: ExtraTargeting['radius']) => void }) {
   const [q, setQ] = useState(''); const [hits, setHits] = useState<{ name: string; address: string; lat: number; lng: number }[]>([]); const [err, setErr] = useState('');
   const search = () => { setErr(''); api<{ items: { name: string; address: string; lat: number; lng: number }[] }>(`/places/search?q=${encodeURIComponent(q.trim())}`)
     .then(d => { setHits(d.items.slice(0, 6)); if (!d.items.length) setErr('No places found'); }).catch(e => setErr((e as Error).message)); };
@@ -282,7 +282,7 @@ function PolygonPicker({ g, set }: { g: ExtraTargeting['polygon']; set: (g: Extr
 
 /** One search box for states, PIN codes and places (owner 28 Nov): pick one or several, include or exclude, shown as chips.
  *  Codes still go to the same zone fields (states / pins / excludeStates / excludePins), so nothing changes on the server. */
-function LocationPanel({ x, set }: { x: ExtraTargeting; set: (x: ExtraTargeting) => void }) {
+export function LocationPanel({ x, set }: { x: ExtraTargeting; set: (x: ExtraTargeting) => void }) {
   const st = useLoad(() => api<{ code: string; name: string }[]>('/geo/states').catch(() => []), []);
   const [q, setQ] = useState(''); const [pin, setPin] = useState<{ pin: string; district: string | null; state: { name: string } | null } | null>(null);
   const [places, setPlaces] = useState<{ name: string; address: string; lat: number; lng: number }[]>([]); const [multi, setMulti] = useState(true); const [busy, setBusy] = useState(false);
