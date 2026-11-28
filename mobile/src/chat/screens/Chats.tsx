@@ -28,6 +28,7 @@ import * as Location from 'expo-location';
 import { Share } from 'react-native';
 import { CScreen, CTop, CHeader, CIconBtn, CAvatar, CCard, CBtn, CChip, CRow, CInput, CNotReady, CToggle, useCToast, ct, when, hue } from '../ui';
 import { useChat, chat, Conv, Msg, Status } from '../useChat';
+import { BackupNudge } from './ChatBackup';
 import { useFeature, useT } from '../../lib/config';
 import { switchModule } from '../../components/ModuleSwitch';
 import { online, call } from '../../lib/api';
@@ -67,6 +68,7 @@ export function ChatList({ navigation }: any) {
     <View style={{ flex: 1 }}>
       <CScreen>
         <CTop title={tr('nav.Chats', 'Hush')} sub={(() => { const u = st.convs.filter(c => !c.archived && !vaultIds.includes(c.id) && c.unread > 0).length; const on = st.convs.filter(c => !c.group && c.members[0]?.lastSeen && Date.now() - c.members[0].lastSeen! < 120_000).length; return [u ? `${u} unread chat${u === 1 ? '' : 's'}` : 'All caught up', on ? `${on} online now` : null].filter(Boolean).join(' · '); })()} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} right={<View style={{ flexDirection: 'row', gap: 8 }}><CIconBtn name="search" label="Find messages" onPress={() => navigation.navigate('ChatSearch')} /><CIconBtn name="star" label="Starred" onPress={() => navigation.navigate('Starred')} /></View>} />
+        <BackupNudge navigation={navigation} />
         {/* Notes (vlq #119): one entry per person — their newest Mood; a text Mood shows as a little note bubble above the avatar */}
         {(() => {
           const meAcct = useSession.getState().accounts.find(a => a.id === useSession.getState().activeId); const seen = new Set<string>(); const people: Status[] = [];

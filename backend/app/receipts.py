@@ -19,7 +19,8 @@ def mark(db: Session, u: M.User, conv_id: str, up_to: str, kind: str) -> int:
     if kind == "read":
         from .routes_chat import set_state, my_state
         set_state(c, u.id, lastRead=max(now, my_state(c, u.id).get("lastRead", 0)))
-    record_read = kind == "read" and receipts_on(u)
+    from . import privacy_rules as PR  # CAT10K M026: read receipts off in chosen chats
+    record_read = kind == "read" and receipts_on(u) and not PR.receipts_off(db, u, c.id)
     rows = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender != u.id, M.ChatMsg.at <= m.at, M.ChatMsg.at <= now).order_by(M.ChatMsg.at, M.ChatMsg.id)).all()
     existing = {r.message_id: r for r in db.scalars(select(M.MessageReceipt).where(M.MessageReceipt.user_id == u.id, M.MessageReceipt.message_id.in_([x.id for x in rows])))} if rows else {}
     senders: dict[str, str] = {}
