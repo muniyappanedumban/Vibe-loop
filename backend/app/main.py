@@ -829,3 +829,4 @@ from . import routes_loop_extras; app.include_router(routes_loop_extras.router) 
 from . import routes_my_orders; app.include_router(routes_my_orders.router)  # EM-17-110/111/113 my payments: history, status, receipt, safe retry
 from . import routes_reach_overview; app.include_router(routes_reach_overview.router)  # EM-16-001 Vibe Reach overview (read-only over Adworks + promotions + notify)
 from . import safe_search; app.include_router(safe_search.router)  # EM-13-098 safe search (features.safeSearch, off by default)
+from . import routes_soc_originals; app.include_router(routes_soc_originals.router)  # SOC originals: Secret Cheer, First 100 Club, Color Day, 60-Second Fame (features.socOriginals)

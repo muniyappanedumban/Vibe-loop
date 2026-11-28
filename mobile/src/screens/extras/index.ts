@@ -108,3 +108,6 @@ Object.assign(ADDON_SCREENS, { CollabRequests });
 import { CallLinks, CallLinkOpen } from '../../chat/screens/CallLinks';
 Object.assign(ADDON_SCREENS, { CallLinks, CallLinkOpen });
 ADDON_ENTRIES.push({ route: 'CallLinks', title: 'Call links', sub: 'Let someone call you for a while', icon: 'link', module: 'hush', flag: 'hush.callLinks' });
+// Social roadmap originals (vlq #248): Secret Cheer, First 100 Club, Color Day, 60-Second Fame
+import { Cheers, First100, ColorDay, Fame } from '../SocOriginals';
+Object.assign(ADDON_SCREENS, { Cheers, First100, ColorDay, Fame });
