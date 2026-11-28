@@ -1,5 +1,6 @@
 // Hush "smart messages": rich text, special cards carried as text tokens (so every client & old build can show them),
 // slash commands, smart replies, quick replies, and local chat prefs (archive / mark unread).
+import { Mo } from './hush-motionKit';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking } from 'react-native';
 import { create } from 'zustand';
@@ -49,12 +50,12 @@ export function TokenCard({ tk, me, onOpenId }: { tk: Token; me: boolean; onOpen
   if (tk.t === 'mystery') return (
     <Pressable onPress={() => setOpen(true)} style={{ minWidth: 200 }} accessibilityRole="button" accessibilityLabel="Reveal Mystery Drop">
       <Text style={{ fontWeight: '700', color: fg }}>Mystery Drop</Text>
-      <Text style={{ color: open ? fg : soft, marginTop: 4, fontSize: 15 }}>{open ? tk.text : 'Tap to reveal'}</Text>
+      {open ? <Mo motionKey="hush.mystery_drop" as="shake"><Text style={{ color: fg, marginTop: 4, fontSize: 15 }}>{tk.text}</Text></Mo> : <Text style={{ color: soft, marginTop: 4, fontSize: 15 }}>Tap to reveal</Text>}
     </Pressable>);
-  if (tk.t === 'timer') return <View style={{ minWidth: 200 }}><Text style={{ fontWeight: '700', color: fg }}>Together Timer · {tk.label}</Text><View style={{ marginTop: 4 }}><Text style={{ color: fg }}><Countdown at={tk.at} /></Text></View><Text style={{ color: soft, fontSize: 11 }}>{new Date(tk.at).toLocaleString('en-IN')}</Text></View>;
+  if (tk.t === 'timer') return <Mo motionKey="hush.together_timer" as="pulse" style={{ minWidth: 200 }}><View><Text style={{ fontWeight: '700', color: fg }}>Together Timer · {tk.label}</Text><View style={{ marginTop: 4 }}><Text style={{ color: fg }}><Countdown at={tk.at} /></Text></View><Text style={{ color: soft, fontSize: 11 }}>{new Date(tk.at).toLocaleString('en-IN')}</Text></View></Mo>;
   if (tk.t === 'place') return (
     <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${tk.lat},${tk.lng}`)} style={{ minWidth: 200, flexDirection: 'row', gap: 10, alignItems: 'center' }} accessibilityRole="link">
-      <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="globe" size={20} color={me ? '#fff' : CC.teal} /></View>
+      <Mo motionKey="hush.location_message" as="bounce"><View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="globe" size={20} color={me ? '#fff' : CC.teal} /></View></Mo>
       <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: fg }}>Place Drop</Text><Text style={{ color: soft }} numberOfLines={1}>{tk.name || `${tk.lat}, ${tk.lng}`}</Text><Text style={{ color: me ? CC.sun : CC.teal, fontWeight: '700', fontSize: 12 }}>Open in maps →</Text></View>
     </Pressable>);
   return (
