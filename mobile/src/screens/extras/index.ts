@@ -36,3 +36,7 @@ Object.assign(ADDON_SCREENS, { GroupInfo });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+// Hush call links (EM-12-043, 1:1; group-call link is in Group info)
+import { CallLinks, CallLinkOpen } from '../../chat/screens/CallLinks';
+Object.assign(ADDON_SCREENS, { CallLinks, CallLinkOpen });
+ADDON_ENTRIES.push({ route: 'CallLinks', title: 'Call links', sub: 'Let someone call you for a while', icon: 'link', module: 'hush', flag: 'hush.callLinks' });

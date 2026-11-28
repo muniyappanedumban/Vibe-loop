@@ -747,3 +747,4 @@ from . import routes_device_login; app.include_router(routes_device_login.router
 from . import routes_account_mode; app.include_router(routes_account_mode.router)  # HGV2-02 general/professional/organisation + Hush/Glow + work switch
 from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped QR invite tokens (features.qrTokens)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
+from . import call_links; app.include_router(call_links.router)  # EM-12-043 Hush call links (features.callLinks)
