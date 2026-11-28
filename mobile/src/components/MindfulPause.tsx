@@ -10,7 +10,7 @@ let shown = false;
 export function MindfulPause() {
   const [open, setOpen] = useState(false); const [left, setLeft] = useState(5); const scale = useRef(new Animated.Value(0.7)).current;
   useEffect(() => {
-    if (shown || !catalogOn(itemId(86, 7, 2), 'glow')) return;
+    if (shown || !catalogOn(itemId(86, 7, 2), 'glow') || require('../lib/safeMode').inSafeMode()) return;
     call<any>('GET', '/me/wellbeing').then(p => { if (p?.mindfulPause && !shown) { shown = true; setOpen(true); } }).catch(() => {});
   }, []);
   useEffect(() => {

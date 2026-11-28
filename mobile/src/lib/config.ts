@@ -56,7 +56,7 @@ export async function loadConfig() {
     // Signed in: the profile's language is the source of truth (Region & Lingo PATCHes it), so don't send the cached
     // one — a ?lang= query overrides the profile on the server, which kept a newly picked language from ever applying.
     const signedIn = (() => { try { return require('./api').online(); } catch { return false; } })();
-    const cfg = await call<AppConfig>('GET', signedIn ? '/app-config' : `/app-config?lang=${lang}`); useConfig.setState({ cfg: { ...DEFAULT_CONFIG, ...cfg }, loadedAt: Date.now(), error: null }); require('./rtl').syncRtl(cfg.resolvedFor?.lang ?? 'en', (cfg.features as any)?.rtlLayout === true).catch(() => {}); await syncTheme(cfg.theme); }
+    const cfg = await call<AppConfig>('GET', signedIn ? '/app-config' : `/app-config?lang=${lang}`); useConfig.setState({ cfg: { ...DEFAULT_CONFIG, ...cfg }, loadedAt: Date.now(), error: null }); require('./rtl').syncRtl(cfg.resolvedFor?.lang ?? 'en', (cfg.features as any)?.rtlLayout === true).catch(() => {}); if (!require('./safeMode').inSafeMode()) await syncTheme(cfg.theme); }
   catch (e: any) { useConfig.setState({ error: e.message }); }
 }
 /** Translate a UI string from the server-provided language pack, falling back to the English text. */

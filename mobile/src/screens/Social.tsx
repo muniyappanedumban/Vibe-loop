@@ -41,6 +41,7 @@ import { EditedMedia } from '../components/EditedMedia';
 import { CanvasText } from '../components/CanvasText';
 import { Carousel } from './PostMedia';
 import { MindfulPause } from '../components/MindfulPause';
+import { SafeModeBanner } from '../components/SafeModeBanner';
 import { useMediaPrefs } from '../lib/mediaPrefs';
 import { catalogOn, itemId } from '../lib/catalog10k';
 
@@ -261,6 +262,7 @@ export function Home({ navigation }: any) {
   return (
     <Screen onEndReached={endReached} onScrollY={onScrollY}>
       <MindfulPause />
+      <SafeModeBanner />
       {/* v7 Glow home: one floating top card (Me · Glow⇄Hush · Search · Pings) — Hush is reached through the switch only */}
       <View style={[s.topCard, shadow]}>
         <Pressable onPress={() => navigation.navigate('Main', { screen: 'Profile' })} accessibilityRole="button" accessibilityLabel="Your profile"><Avatar name={me?.name ?? 'Me'} hue={me?.hue ?? 260} size={38} ring /></Pressable>

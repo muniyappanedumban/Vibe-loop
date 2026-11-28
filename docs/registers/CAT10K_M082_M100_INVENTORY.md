@@ -59,13 +59,17 @@ Batch 11:
 - M095.A04 Media export selection — `GET /me/export/media?kinds=&fromMs=&toMs=` lists your own uploads by kind/date with total size (snaps never listed); app card "Download my media"
 - M098.A07 Feed density — comfortable / compact (tighter Drop cards and action row on Glow Home)
 
+Batch 12:
+- M092.A05 Safe mode — two crashes in a row before 30 s of use → next launch skips the server theme and optional extras (mindful pause), with a banner to turn it off; a clean 30-second run resets it
+
 ## Still open in M082–M100 (nothing dropped — each is either queued here or owned elsewhere)
 Queued (no paid provider needed): M082.A04 screenshot consent · M083.A08 Hood activity digest · M087.A03 confetti toggle ·
 M087.A04 haptic feedback · M087.A05 daily theme tip · M089.A10 error catalog · M091.A02 optional cloud sync (appearance) ·
-M092.A05 safe mode · M093.A01 focus ring · M093.A04 form error summary · M094.A03/A04/A05 quick photo / voice / receipt
+M093.A01 focus ring · M093.A04 form error summary · M094.A03/A04/A05 quick photo / voice / receipt
 shortcuts · M095.A07 sync preference · M095.A08 backup reminder · M097.A07/A08 default + recent share targets ·
 M098.A04 preferred media.
 Already exists (no build): M094.A09 favourite chat = chat pin (`conv.state.pinned`).
+Owned by vibeloop5 (EM-18/EM-14, agreed 28 Nov): data saver / "Vibe Lite" mode — reuses `/me/media-prefs`.
 Owned by other open PRs (do not duplicate): M087.A06 wallpapers (#423) · M087.A08 seasonal icons (#360) · M093.A09/A10 contrast +
 accessible preset (#333) · M098.A05 sensitive-media blur (#392) · M099.A07 post audience preview (#365/#366) · M096 premium
 entitlements (needs subscription plans #317) · M088/M090 developer/ops tooling (N-A).

@@ -8,6 +8,7 @@ import { useSession, APP_VERSION } from './api';
 // CAT10K M092.A01 crash report consent: the person can turn crash reports off (Settings → Recovery & diagnostics).
 export const CRASH_KEY = 'vibeloop.crashReports';
 let crashOff = false;
+require('./safeMode').initSafeMode();
 AsyncStorage.getItem(CRASH_KEY).then(v => { crashOff = v === 'off'; }).catch(() => {});
 export const setCrashReports = (on: boolean) => { crashOff = !on; AsyncStorage.setItem(CRASH_KEY, on ? 'on' : 'off').catch(() => {}); };
 export const crashReportsOn = () => !crashOff;
@@ -27,7 +28,7 @@ export function report(e: unknown, fatal = false, route?: string) {
 const EU = (globalThis as any).ErrorUtils;
 if (EU?.getGlobalHandler) {
   const prev = EU.getGlobalHandler();
-  EU.setGlobalHandler((e: unknown, isFatal?: boolean) => { try { report(e, !!isFatal); } catch {} prev?.(e, isFatal); });
+  EU.setGlobalHandler((e: unknown, isFatal?: boolean) => { try { report(e, !!isFatal); if (isFatal) require('./safeMode').noteFatalCrash(); } catch {} prev?.(e, isFatal); });
 }
 const g = globalThis as any;
 if (typeof g.addEventListener === 'function') {               // web build
