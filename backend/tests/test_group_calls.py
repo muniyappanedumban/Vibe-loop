@@ -58,3 +58,19 @@ def test_full_call_and_switch_off(client, riya, admin):
         assert recv_until(r, "error")["code"] == "disabled"
     s = client.get("/admin/calls/group", headers=admin).json()
     assert s["started24h"] >= 1 and "participants" not in str(s)
+
+
+def test_hand_raise_and_call_chat(client, riya):
+    """HGV2-18: raised hand travels with status; in-call chat reaches participants only and isn't stored."""
+    a1, a4 = u(client, "u1"), u(client, "u4")
+    with _ws(client, riya) as r, _ws(client, a1) as w1, _ws(client, a4) as w4:
+        r.send_json({"type": "call.group.start", "convId": "cv_weekend", "media": "audio"}); cid = recv_until(r, "call.group.state")["callId"]
+        w1.send_json({"type": "call.group.join", "callId": cid}); recv_until(w1, "call.group.state")
+        w1.send_json({"type": "call.group.status", "callId": cid, "state": {"hand": True, "other": 1}})
+        st = recv_until(r, "call.group.status"); assert st["state"] == {"hand": True} and st["by"] == "u1"
+        w1.send_json({"type": "call.group.chat", "callId": cid, "text": "can you hear me?"})
+        assert recv_until(w1, "call.group.chat.sent")["text"] == "can you hear me?"
+        msg = recv_until(r, "call.group.chat"); assert msg["text"] == "can you hear me?" and msg["from"]["id"] == "u1"
+        w4.send_json({"type": "call.group.chat", "callId": cid, "text": "sneaky"})   # rung but not in the call
+        assert recv_until(w4, "error")["code"] == "bad_state"
+        for w in (w1, r): w.send_json({"type": "call.group.leave", "callId": cid}); recv_until(w, "call.group.left")

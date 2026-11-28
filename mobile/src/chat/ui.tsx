@@ -107,7 +107,7 @@ export function CInput(p: TextInputProps & { label?: string }) {
   return (
     <View style={{ marginBottom: 12 }}>
       {p.label ? <Text style={[ct.tiny, { marginBottom: 6 }]}>{p.label.toUpperCase()}</Text> : null}
-      <TextInput placeholderTextColor="#94A9AD" {...p} style={[s.input, p.multiline && { height: 90, paddingTop: 12, textAlignVertical: 'top' }, p.style as any]} />
+      <TextInput placeholderTextColor="#94A9AD" accessibilityLabel={p.label ?? p.placeholder} {...p} style={[s.input, p.multiline && { height: 90, paddingTop: 12, textAlignVertical: 'top' }, p.style as any]} />
     </View>
   );
 }

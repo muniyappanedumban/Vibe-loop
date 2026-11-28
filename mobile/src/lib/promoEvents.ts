@@ -3,7 +3,7 @@
 import { call, online } from './api';
 import { deviceId } from './device';
 
-export type PromoEvent = 'serve' | 'render' | 'view2s' | 'click' | 'skip' | 'complete' | 'close' | 'hide' | 'report' | 'dismiss';
+export type PromoEvent = 'serve' | 'render' | 'view2s' | 'w5' | 'click' | 'skip' | 'complete' | 'close' | 'hide' | 'report' | 'dismiss';
 let q: any[] = []; let timer: any = null; let dead = false;
 const uuid = () => 'ev_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 export async function track(promoId: string, version: number | undefined, type: PromoEvent, extra: Record<string, any> = {}) {

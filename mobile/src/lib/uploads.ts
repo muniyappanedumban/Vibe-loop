@@ -55,6 +55,8 @@ export async function uploadMedia(uri: string, mime: string, name: string, onPro
   return uploadResumable({ uri, name, mime, size }, {}, () => {}, onProgress);
 }
 export const isVideoUrl = (u?: string | null) => !!u && /\.(mp4|mov|webm|m4v)(\?|$)/i.test(u);
+/** EM-13-062 audio Blinks: voice clips are stored as m4a / aac / mp3 / ogg / wav uploads. */
+export const isAudioUrl = (u?: string | null) => !!u && /\.(m4a|aac|mp3|ogg|oga|wav|weba)(\?|$)/i.test(u);
 
 /** Poster frame made by the server's render worker (null until the video Drop is rendered). */
 export const posterOf = (p: { media?: { poster?: string }[] | null; edit?: any }): string | null => {

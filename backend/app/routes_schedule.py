@@ -7,6 +7,7 @@ background loop (every 30 s) and feed/profile reads publish due posts and notify
 """
 import logging, threading
 from fastapi import APIRouter, Depends, HTTPException
+from .routes_archive import ARCHIVED  # archived posts are not scheduled posts
 from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -67,7 +68,7 @@ def _go_live(db: Session, p: M.Post):
 def publish_due(db: Session) -> int:
     """Publish every scheduled post whose time has come. UPDATE … RETURNING makes it safe when the loop and a request race."""
     now = M.now_ms()
-    ids = db.scalars(update(M.Post).where(M.Post.publish_at.is_not(None), M.Post.publish_at <= now, M.Post.hidden == False)  # noqa: E712
+    ids = db.scalars(update(M.Post).where(M.Post.publish_at.is_not(None), M.Post.publish_at != ARCHIVED, M.Post.publish_at <= now, M.Post.hidden == False)  # noqa: E712
                      .values(publish_at=None).returning(M.Post.id)).all()
     if not ids: return 0
     for p in db.scalars(select(M.Post).where(M.Post.id.in_(ids))):
@@ -81,14 +82,14 @@ def schedule_loop(stop: threading.Event, every_sec: int = 30):
         try: publish_due(db)
         except Exception: log.exception("scheduled-post publish failed"); db.rollback()
         try:
-            from . import planner, notes; planner.remind_due(db); notes.remind_due(db)  # CAT10K M035/M036 task reminders + event alerts
+            from . import planner, notes, notif_rules; planner.remind_due(db); notes.remind_due(db); notif_rules.digest_due(db)  # CAT10K M035/M036 task reminders + event alerts
         except Exception: log.exception("planner reminders failed"); db.rollback()
         finally: db.close()
 
 
 def _mine(db: Session, pid: str, u: M.User) -> M.Post:
     p = db.get(M.Post, pid[:40])
-    if not p or p.author_id != u.id or p.hidden or p.publish_at is None: raise HTTPException(404, "Scheduled post not found")
+    if not p or p.author_id != u.id or p.hidden or p.publish_at is None or p.publish_at == ARCHIVED: raise HTTPException(404, "Scheduled post not found")
     return p
 
 
@@ -96,7 +97,7 @@ def _mine(db: Session, pid: str, u: M.User) -> M.Post:
 def list_scheduled(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .user_app import setting
     publish_due(db)
-    rows = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.hidden == False, M.Post.publish_at.is_not(None))  # noqa: E712
+    rows = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.hidden == False, M.Post.publish_at.is_not(None), M.Post.publish_at != ARCHIVED)  # noqa: E712
                       .order_by(M.Post.publish_at, M.Post.id).limit(100)).all()
     return {"items": posts_json(db, rows, u), "enabled": bool(setting(db, "defaults.glow.schedulePosts", u)),
             "maxDays": setting(db, "limits.scheduleMaxDays", u)}
@@ -128,7 +129,7 @@ def cancel_scheduled(pid: str, u: M.User = Depends(current_user), db: Session = 
 @router.get("/admin/scheduled-posts")
 def admin_scheduled(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from .user_app import setting
-    rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_not(None)).order_by(M.Post.publish_at).limit(100)).all()  # noqa: E712
+    rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_not(None), M.Post.publish_at != ARCHIVED).order_by(M.Post.publish_at).limit(100)).all()  # noqa: E712
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in rows}))).all()} if rows else {}
     return {"enabled": bool(setting(db, "defaults.glow.schedulePosts")), "maxDays": setting(db, "limits.scheduleMaxDays"),
             "maxPhotos": setting(db, "limits.maxPhotosPerPost"),
