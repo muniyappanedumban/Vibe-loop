@@ -33,7 +33,10 @@ export function AdsControls() {
         }} /></div>)}
       <h4 className="mt">Hush</h4>
       <div className="frow"><div className="grow"><b>All Hush ads</b><small>Master switch. When off, no Hush place shows ads whatever is set below.</small></div>
-        <Toggle danger disabled={busy} label="All Hush ads" on={!!p.hushAds} onClick={() => save({ hushAds: !p.hushAds }, 'Hush master switch')} /></div>
+        <Toggle danger disabled={busy} label="All Hush ads" on={!!p.hushAds} onClick={() => {
+          if (!p.hushAds && !window.confirm('Turn on Hush ads? They go live for known adults on the Hush places switched on below. Only do this after the Hush ads safety sign-off.')) return;
+          save({ hushAds: !p.hushAds }, 'Hush master switch');
+        }} /></div>
       {HUSH.map(([k, label]) => <div key={k} className="frow"><div className="grow"><b>{label}</b><small>{k}{!p.hushAds ? ' · inactive while the master switch is off' : ''}</small></div>
         <Toggle disabled={busy} label={`Hush ${label}`} on={hushOn(k)} onClick={() => save({ hushPlacements: { [k]: !hushOn(k) } }, `Hush ${label}`)} /></div>)}
       <p className="small mt">Never inside a chat, call, Vault, payment, security, support or sign-in screen. Hush ads go only to people known to be adults and never use what they write, who they talk to or their contacts. Every change is in the audit log.</p>
