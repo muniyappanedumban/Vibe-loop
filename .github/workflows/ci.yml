@@ -110,6 +110,7 @@ jobs:
         with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
       - run: npm ci
       - run: npx tsc --noEmit
+      - run: node scripts/e2ee-check.mjs   # EM-24-013: properties of the Hush 1:1 encryption (open/reject/nonce/trusted keys)
       - run: node scripts/check-nav.mjs   # EM-24-007: every navigate() target and listed screen is registered
 
   landing:
