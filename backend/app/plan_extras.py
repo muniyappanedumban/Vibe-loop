@@ -1,0 +1,121 @@
+"""#175 part 2 · Plan module and type, team seats, and trials that run only when an admin turns them on.
+
+Stored per plan in KV plans/meta:<planId> = {module: glow|hush|both, type, seats, trialDays}:
+  type   individual | creator | business | vendor | recruiter | community | professional (spec §9)
+  seats  how many other accounts the subscriber may add (team plans); 0 = just the subscriber
+  trialDays  0 = no trial (default). A trial is free and needs no payment details; it ends like any period and then
+         renews only if the person pays (no auto-renewal exists). One trial per person per plan, ever.
+Seats: the subscriber adds/removes accounts; seat holders get the plan's entitlements while the subscription is
+entitled (active or in grace). Seat lists live in KV plans/seats:<subId>.
+
+  GET  /money/plans            (existing) now includes module, type, seats, trialDays; ?module=glow|hush filters
+  POST /me/subscription/trial {planId}
+  GET  /me/subscription/seats, POST {userId}, DELETE /me/subscription/seats/{userId}
+  GET  /me/entitlements        (existing) also true for seat holders ("via": "seat")
+  GET/PUT /admin/money/plans/{id}/meta     finance perm, audited"""
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .security import audit, current_user
+from .perms import perm
+
+router = APIRouter()
+TYPES = ("individual", "creator", "business", "vendor", "recruiter", "community", "professional")
+DEFAULT = {"module": "both", "type": "individual", "seats": 0, "trialDays": 0}
+DAY = 86_400_000
+
+
+def meta(db: Session, plan_id: str) -> dict:
+    r = db.get(M.KV, ("plans", f"meta:{plan_id}")); return {**DEFAULT, **((r.value if r else None) or {})}
+
+def seats_of(db: Session, sub_id: str) -> list[str]:
+    r = db.get(M.KV, ("plans", f"seats:{sub_id}")); return list((r.value if r else None) or [])
+
+def seat_sub(db: Session, uid: str) -> M.Subscription | None:
+    """A subscription this person holds a seat on, if it is entitled now."""
+    from .routes_subs import entitled
+    for r in db.scalars(select(M.KV).where(M.KV.ns == "plans", M.KV.key.like("seats:%"))):
+        if uid in (r.value or []):
+            s = db.get(M.Subscription, r.key.split(":", 1)[1])
+            if s and entitled(s): return s
+    return None
+
+
+class MetaIn(BaseModel):
+    module: Literal["glow", "hush", "both"] = "both"; type: Literal[TYPES] = "individual"  # type: ignore[valid-type]
+    seats: int = Field(default=0, ge=0, le=500); trialDays: int = Field(default=0, ge=0, le=30)
+
+@router.get("/admin/money/plans/{pid}/meta")
+def get_meta(pid: str, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
+    if not db.get(M.Plan, pid): raise HTTPException(404, "Plan not found")
+    return meta(db, pid)
+
+@router.put("/admin/money/plans/{pid}/meta")
+def put_meta(pid: str, b: MetaIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
+    if not db.get(M.Plan, pid): raise HTTPException(404, "Plan not found")
+    db.merge(M.KV(ns="plans", key=f"meta:{pid}", value=b.model_dump()))
+    audit(db, a.handle, "plan.meta", f"{pid} {b.model_dump()}"); db.commit(); return meta(db, pid)
+
+
+class TrialIn(BaseModel): planId: str = Field(max_length=40)
+
+@router.post("/me/subscription/trial")
+def start_trial(b: TrialIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_money import gate
+    from .routes_subs import current_sub, event, sub_json, fmt
+    gate(db, u, "subscriptions")
+    p = db.get(M.Plan, b.planId)
+    if not p or not p.active: raise HTTPException(404, "Plan not found")
+    m = meta(db, p.id)
+    if not m["trialDays"]: raise HTTPException(409, "This plan has no trial")
+    if (u.profile or {}).get("teen"): raise HTTPException(403, "Trials aren't available on teen accounts")
+    if current_sub(db, u.id): raise HTTPException(409, "You already have a subscription")
+    key = ("plans", f"trialUsed:{u.id}:{p.id}")
+    if db.get(M.KV, key): raise HTTPException(409, "You've already had a trial of this plan")
+    now = M.now_ms()
+    s = M.Subscription(user_id=u.id, plan_id=p.id, status="active", renews_at=now + m["trialDays"] * DAY, order_id=f"trial:{p.id}")
+    db.add(s); db.flush(); db.merge(M.KV(ns=key[0], key=key[1], value={"at": now, "subId": s.id}))
+    event(db, s, "trial", f"{m['trialDays']} days free, ends {fmt(s.renews_at)}; renews only if you pay", u.handle)
+    audit(db, u.handle, "subscription.trial", f"{s.id} {p.id}"); db.commit()
+    return {**sub_json(db, s), "trial": True, "note": "Free trial. Nothing is charged automatically — renew by paying before it ends."}
+
+
+class SeatIn(BaseModel): userId: str = Field(max_length=40)
+
+def _owner_sub(db: Session, u: M.User) -> tuple[M.Subscription, dict]:
+    from .routes_subs import current_sub, entitled
+    s = current_sub(db, u.id)
+    if not s or not entitled(s): raise HTTPException(404, "No active subscription")
+    m = meta(db, s.plan_id)
+    if not m["seats"]: raise HTTPException(409, "This plan has no team seats")
+    return s, m
+
+@router.get("/me/subscription/seats")
+def list_seats(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    s, m = _owner_sub(db, u); ids = seats_of(db, s.id)
+    users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(ids or [""])))}
+    return {"seats": m["seats"], "used": len(ids), "members": [{"id": i, "handle": users[i].handle if i in users else None} for i in ids]}
+
+@router.post("/me/subscription/seats")
+def add_seat(b: SeatIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    s, m = _owner_sub(db, u); ids = seats_of(db, s.id)
+    t = db.get(M.User, b.userId)
+    if not t or t.suspended: raise HTTPException(404, "User not found")
+    if t.id == u.id: raise HTTPException(400, "You already have the plan")
+    if t.id in ids: return list_seats(u, db)
+    if len(ids) >= m["seats"]: raise HTTPException(409, f"All {m['seats']} seats are in use")
+    if seat_sub(db, t.id): raise HTTPException(409, "That account already has a seat on another plan")
+    db.merge(M.KV(ns="plans", key=f"seats:{s.id}", value=[*ids, t.id]))
+    db.add(M.Notice(user_id=t.id, kind="system", title="You were added to a plan", body=f"@{u.handle.lstrip('@')} gave you a seat on their plan.", route="Payments"))
+    audit(db, u.handle, "subscription.seat_add", f"{s.id} {t.id}"); db.commit(); return list_seats(u, db)
+
+@router.delete("/me/subscription/seats/{uid}")
+def remove_seat(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    s, _ = _owner_sub(db, u); ids = seats_of(db, s.id)
+    if uid not in ids: raise HTTPException(404, "Not on your plan")
+    db.merge(M.KV(ns="plans", key=f"seats:{s.id}", value=[i for i in ids if i != uid]))
+    audit(db, u.handle, "subscription.seat_remove", f"{s.id} {uid}"); db.commit(); return list_seats(u, db)

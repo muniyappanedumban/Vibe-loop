@@ -3,7 +3,7 @@ import pytest
 from app import seed
 from app import models as M
 from app.db import SessionLocal
-from app.perms import EDITABLE_ROLES, DEFAULT_MATRIX
+from app.perms import EDITABLE_ROLES, DEFAULT_MATRIX, expand_actions
 from tests.conftest import login
 
 def as_role(client, role):
@@ -21,7 +21,7 @@ def test_role_matrix_enforced(client, role):
     h = as_role(client, role)
     assert client.get("/admin/overview", headers=h).status_code == 200
     mine = client.get("/admin/me/permissions", headers=h).json()
-    assert mine["role"] == role and set(mine["perms"]) == set(DEFAULT_MATRIX[role])
+    assert mine["role"] == role and set(mine["perms"]) == expand_actions(set(DEFAULT_MATRIX[role]))
     for path, _, need in CHECKS:
         r = client.get(path, headers=h)
         assert (r.status_code == 200) == (need in DEFAULT_MATRIX[role]), (role, path, r.status_code, r.text)
