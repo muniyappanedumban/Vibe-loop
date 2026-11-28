@@ -2,7 +2,7 @@
 // GET/PATCH /conv/{cid}/group, POST/DELETE /conv/{cid}/members, POST /conv/{cid}/leave, PUT /conv/{cid}/admins/{uid},
 // POST /conv/{cid}/owner, PUT /conv/{cid}/community. The server enforces every rule; buttons only show what your role allows.
 import React, { useEffect, useState } from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, Share } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CRow, CInput, CToggle, CAvatar, useCToast, ct } from '../ui';
 import { call, online } from '../../lib/api';
 import { chat } from '../useChat';
@@ -10,7 +10,7 @@ import { GroupQrPanel } from './QrJoin';
 
 type Member = { id: string; name: string; handle: string; avatar?: string | null };
 type G = { id: string; title: string; members: Member[]; myRole: 'owner' | 'admin' | 'member'; roles: Record<string, string>; purpose: string; photo?: string | null;
-  onlyAdminsPost: boolean; approval: boolean; community: { id: string; name: string } | null };
+  onlyAdminsPost: boolean; approval: boolean; community: { id: string; name: string } | null; endsAt?: number | null; closed?: boolean };
 
 export function GroupInfo({ navigation, route }: any) {
   const id = route?.params?.id; const { toast, show } = useCToast();
@@ -46,6 +46,9 @@ export function GroupInfo({ navigation, route }: any) {
             </View>} />); })}
       </CCard>
       {admin ? <GroupQrPanel cid={id} /> : null}
+      {admin ? <AdmissionCodePanel cid={id} /> : null}
+      {!(g as any).parent ? <RoomsPanel cid={id} members={g.members} admin={admin} navigation={navigation} /> : null}
+      <CCard style={{ marginBottom: 10 }}><CRow icon="clock" title="Plans & events" sub="Make a plan, everyone answers Yes / Maybe / No" onPress={() => navigation.navigate('PlanBoard', { convId: id })} /></CCard>
       {admin ? <CCard style={{ marginBottom: 10 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>Linked community</Text>
         <Text style={[ct.small, { marginBottom: 6 }]}>Linking shows the community from this group. Joining the community never adds anyone to this chat.</Text>
@@ -57,7 +60,77 @@ export function GroupInfo({ navigation, route }: any) {
         <Text style={[ct.h3, { marginBottom: 6 }]}>Hand over the group</Text>
         {g.members.map(m => <CRow key={m.id} title={m.name} right={<CBtn small kind="ghost" title="Make owner" onPress={() => act(() => call('POST', `/conv/${id}/owner`, { uid: m.id }), `${m.name.split(' ')[0]} owns the group now`)} />} />)}
       </CCard> : null}
+      {g.closed ? <CCard style={{ marginBottom: 10 }}><Text style={ct.h3}>Wrapped up</Text><Text style={ct.small}>No new messages or members. The history stays readable.</Text>
+        {owner ? <CBtn small kind="ghost" title="Reopen" onPress={() => act(() => call('POST', `/conv/${id}/reopen`), 'Reopened')} /> : null}</CCard>
+        : admin ? <CCard style={{ marginBottom: 10 }}>
+        <Text style={[ct.h3, { marginBottom: 6 }]}>Wrap up</Text>
+        <Text style={[ct.small, { marginBottom: 6 }]}>{g.endsAt ? `Closes ${new Date(g.endsAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}. ` : ''}For trips, events and short projects: closing stops new messages and members and turns off invites.</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {[['1 day', 86_400_000], ['1 week', 7 * 86_400_000], ['1 month', 30 * 86_400_000]].map(([l, ms]) => <CBtn key={l as string} small kind="ghost" title={`Close in ${l}`} onPress={() => act(() => call('PUT', `/conv/${id}/wrapup`, { endsAt: Date.now() + (ms as number) }), 'End time set')} />)}
+          {g.endsAt ? <CBtn small kind="ghost" title="No end time" onPress={() => act(() => call('PUT', `/conv/${id}/wrapup`, { endsAt: null }))} /> : null}
+          <CBtn small kind="coral" title="Wrap up now" onPress={() => act(() => call('POST', `/conv/${id}/close`), 'Group wrapped up')} />
+        </View></CCard> : null}
+      <CCard style={{ marginBottom: 10 }}><CRow icon="phone" title="Call link" sub="Members tap it to start or join the group's call — only people in the group can get in"
+        onPress={() => Share.share({ message: `Join our call in ${g.title}: vibeloop://open/GroupCall?convId=${id}&media=video` }).catch(() => {})} /></CCard>
       <CBtn kind="coral" title="Leave group" disabled={busy} onPress={() => act(async () => { await call('POST', `/conv/${id}/leave`); navigation.navigate('ChatMain'); }, 'You left the group')} />
     </CScreen>{toast}</View>
+  );
+}
+
+/** Six-digit admission codes (HGV2-05 scope "group_admission"): admins make one to read out or text. */
+export function AdmissionCodePanel({ cid }: { cid: string }) {
+  const { toast, show } = useCToast(); const [code, setCode] = useState<{ code: string; expiresAt: number } | null>(null);
+  const make = () => call<any>('POST', '/codes', { scope: 'group_admission', targetId: cid, ttlMin: 1440, uses: 1 }).then(setCode).catch(e => show(e.message, true));
+  return (
+    <CCard style={{ marginBottom: 10 }}>
+      <Text style={[ct.h3, { marginBottom: 6 }]}>Admission code</Text>
+      <Text style={[ct.small, { marginBottom: 6 }]}>A one-time 6-digit code for one person, valid 24 hours. They open the join link and type the code.</Text>
+      {code ? <><Text style={{ fontSize: 30, fontWeight: '800', letterSpacing: 6, textAlign: 'center', marginVertical: 6 }} selectable>{code.code}</Text>
+        <Text style={ct.small} selectable>{`vibeloop://open/JoinCode?group=${cid}`}</Text></> : null}
+      <CBtn small title={code ? 'Make another' : 'Make a code'} onPress={make} />
+      {toast}
+    </CCard>
+  );
+}
+
+/** Enter a group admission code (link: vibeloop://open/JoinCode?group=<id>). */
+export function JoinCode({ navigation, route }: any) {
+  const { toast, show } = useCToast(); const [group, setGroup] = useState<string>(route?.params?.group ?? ''); const [code, setCode] = useState(''); const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try { const r = await call<any>('POST', '/codes/redeem', { scope: 'group_admission', targetId: group.trim(), code: code.trim() }); await chat.loadAll(); navigation.replace('ChatRoom', { id: r.grant.convId }); }
+    catch (e: any) { show(e.message, true); } finally { setBusy(false); }
+  };
+  return (
+    <View style={{ flex: 1 }}><CScreen>
+      <CHeader title="Join with a code" sub="Ask a group admin for a 6-digit code" />
+      {!route?.params?.group ? <CInput label="Group link or id" value={group} onChangeText={t => setGroup(t.replace(/.*group=/, ''))} autoCapitalize="none" /> : null}
+      <CInput label="6-digit code" value={code} onChangeText={t => setCode(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" />
+      <CBtn title={busy ? 'Checking…' : 'Join'} disabled={busy || code.length !== 6 || !group.trim()} onPress={go} />
+    </CScreen>{toast}</View>
+  );
+}
+
+/** Rooms inside a group (HGV2-11): list, open, and (admins) make a room from group members. */
+export function RoomsPanel({ cid, members, admin, navigation }: { cid: string; members: Member[]; admin: boolean; navigation: any }) {
+  const { toast, show } = useCToast(); const [rooms, setRooms] = useState<any[]>([]); const [title, setTitle] = useState(''); const [pick, setPick] = useState<string[]>([]); const [making, setMaking] = useState(false);
+  const load = () => call<any[]>('GET', `/conv/${cid}/rooms`).then(setRooms).catch(() => setRooms([]));
+  useEffect(() => { load(); }, [cid]);
+  const make = () => call<any>('POST', `/conv/${cid}/rooms`, { title: title.trim(), members: pick }).then(r => { setMaking(false); setTitle(''); setPick([]); chat.loadAll(); navigation.navigate('ChatRoom', { id: r.id }); }).catch(e => show(e.message, true));
+  const enter = (r: any) => (r.joined ? Promise.resolve() : call('POST', `/conv/${cid}/rooms/${r.id}/join`)).then(() => { chat.loadAll(); navigation.navigate('ChatRoom', { id: r.id }); }).catch(e => show(e.message, true));
+  if (!rooms.length && !admin) return null;
+  return (
+    <CCard style={{ marginBottom: 10 }}>
+      <Text style={[ct.h3, { marginBottom: 6 }]}>Rooms</Text>
+      {rooms.map(r => <CRow key={r.id} icon="chats" title={r.title} sub={`${r.members} members${r.joined ? '' : ' · not in it'}`} onPress={() => enter(r)} />)}
+      {!rooms.length ? <Text style={ct.small}>Split the group into smaller rooms — only group members can be in them.</Text> : null}
+      {admin && !making ? <CBtn small kind="ghost" icon="plus" title="New room" onPress={() => setMaking(true)} /> : null}
+      {making ? <View style={{ marginTop: 8 }}>
+        <CInput label="Room name" value={title} onChangeText={setTitle} maxLength={80} />
+        {members.map(m => <CToggle key={m.id} label={m.name} value={pick.includes(m.id)} onChange={v => setPick(p => v ? [...p, m.id] : p.filter(x => x !== m.id))} />)}
+        <CBtn small title="Make room" disabled={!title.trim()} onPress={make} />
+      </View> : null}
+      {toast}
+    </CCard>
   );
 }

@@ -26,7 +26,7 @@ export function Creators() {
           <p className="lead">VibeLoop gives creators a place to try ideas with a small group before publishing, a profile that shows their best work, and easy ways to collaborate with other creators.</p>
           <div className="btn-row">
             <CtaLink to="/signup?role=creator" id="creators_signup" variant="prism">Join as a creator</CtaLink>
-            <CtaLink to="/features/loops" id="creators_loops" variant="secondary">See Loop Lab</CtaLink>
+            <CtaLink to="/features/loops" id="creators_loops" variant="secondary">See Looplab</CtaLink>
           </div>
         </div>
         <div style={{ display: 'grid', justifyItems: 'center' }}>
@@ -37,11 +37,11 @@ export function Creators() {
         <div className="container">
           <H2 id="ct">Your creator toolkit</H2>
           <ItemGrid items={[
-            { icon: 'loops', title: 'Loop Lab', body: 'Share a draft with a few people you pick, read their reactions and a Loop Score, then release, rework or archive it.', to: '/features/loops' },
-            { icon: 'user', title: 'Profile that works for you', body: 'Your Drops, a cover image, pinned posts and Personas that show the right side of you to each audience.', to: '/features/personas' },
+            { icon: 'loops', title: 'Looplab', body: 'Share a draft with a few people you pick, read their reactions and a Loop Score, then release, rework or archive it.', to: '/features/loops' },
+            { icon: 'user', title: 'Profile that works for you', body: 'Your Drops, a cover image, pinned posts and Facets that show the right side of you to each audience.', to: '/features/personas' },
             { icon: 'people', title: 'Collabs and vouches', body: 'Tag collaborators on a Drop and collect vouches from people you\'ve worked with.', to: '/features/glow' },
-            { icon: 'studio', title: 'Vibe Studio', body: 'Camera, Vibe Lenses, captions with #tags and @mentions, and drafts to finish later.', to: '/features/vibe-studio' },
-            { icon: 'dial', title: 'Creator insights', body: 'See how your Drops and Loops are landing with your audience.', to: '/features/loops' },
+            { icon: 'studio', title: 'Vibeworks', body: 'Camera, Vibe Lenses, captions with #tags and @mentions, and drafts to finish later.', to: '/features/vibe-studio' },
+            { icon: 'dial', title: 'Statsight insights', body: 'See how your Drops and Loops are landing with your audience.', to: '/features/loops' },
             { icon: 'echo', title: 'Echo', body: 'Hear your audience — fans can react to your Drops with short voice clips.', to: '/features/echo' },
           ]} />
         </div>
@@ -52,7 +52,7 @@ export function Creators() {
           <ShotGallery items={[
             { file: 'create-studio', title: '1. Make it', tag: 'Vibe Lenses', icon: 'studio', caption: 'Shoot, add a lens, caption.', to: '/features/vibe-studio' },
             { file: 'new-loop', title: '2. Test it', tag: 'Loop Score', icon: 'loops', caption: 'A small group reacts first.', to: '/features/loops' },
-            { file: 'drift', title: '3. Get discovered', tag: 'Drift', icon: 'glow', caption: 'Released to Glow and Drift.', to: '/features/glow' },
+            { file: 'drift', title: '3. Get discovered', tag: 'Roam', icon: 'glow', caption: 'Released to Glow and Roam.', to: '/features/glow' },
             { file: 'vibemoji', title: '4. Feel the reaction', tag: '1,000 VibeMoji', icon: 'moods', caption: 'Reactions, emoji and Echoes.', to: '/features/echo' },
           ]} />
         </div>
@@ -61,20 +61,20 @@ export function Creators() {
       <section className="section section--alt" aria-labelledby="promise">
         <div className="container container--narrow stack">
           <H2 id="promise">Our promise to creators</H2>
-          <p className="muted">You own what you make. Your test audiences are yours to choose. And we will never sell you a promise of reach, followers or income — how a post does depends on your audience, not on a guarantee from us.</p>
+          <p className="muted">You own what you make. Your test audiences are yours to choose. And we will never sell you a promise of reach, Fans or income — how a post does depends on your audience, not on a guarantee from us.</p>
         </div>
       </section>
       <section className="section" aria-labelledby="cfaq">
         <div className="container container--narrow">
           <H2 id="cfaq">Creator questions</H2>
           <Faq items={[
-            { q: 'Do I need a special account to be a creator?', a: <p>No. Every VibeLoop account can post, use Loop Lab and collaborate.</p> },
+            { q: 'Do I need a special account to be a creator?', a: <p>No. Every VibeLoop account can post, use Looplab and collaborate.</p> },
             { q: 'Who sees a Loop I\'m testing?', a: <p>Only the people you invite. It isn't public until you release it.</p> },
-            { q: 'Can I keep my work life separate?', a: <p>Yes — use Personas to show a work face to people on your work list and a different face to everyone else.</p> },
+            { q: 'Can I keep my work life separate?', a: <p>Yes — use Facets to show a work face to people on your work list and a different face to everyone else.</p> },
           ]} />
         </div>
       </section>
-      <CtaBand title="Start making on VibeLoop." body="Create your account, then open Loop Lab." primary={{ to: '/signup?role=creator', label: 'Join as a creator', id: 'creators_cta' }} secondary={{ to: '/contact?topic=creators', label: 'Talk to us', id: 'creators_contact' }} />
+      <CtaBand title="Start making on VibeLoop." body="Create your account, then open Looplab." primary={{ to: '/signup?role=creator', label: 'Join as a creator', id: 'creators_cta' }} secondary={{ to: '/contact?topic=creators', label: 'Talk to us', id: 'creators_contact' }} />
     </>
   );
 }
@@ -101,12 +101,13 @@ export function Business() {
         <div className="container">
           <H2 id="bhow">How businesses use VibeLoop</H2>
           <ItemGrid items={[
-            { icon: 'glow', title: 'Show up in Glow', body: 'Post Drops about your products, services and moments so people can discover you in Drift.', to: '/features/glow' },
+            { icon: 'glow', title: 'Show up in Glow', body: 'Post Drops about your products, services and moments so people can discover you in Roam.', to: '/features/glow' },
             { icon: 'hoods', title: 'Build a Hood', body: 'Give regulars a community with topic rooms, a notice board for announcements and your own house rules.', to: '/features/hoods' },
             { icon: 'people', title: 'Work with creators', body: 'Collaborate with creators on Drops and Loops, with both names on the work.', to: '/creators' },
-            { icon: 'loops', title: 'Test before you launch', body: 'Use Loop Lab to get reactions from a small group before a campaign goes public.', to: '/features/loops' },
-            { icon: 'persona', title: 'Keep work and personal apart', body: 'Use Personas so customers see your work face and friends see the rest.', to: '/features/personas' },
-            { icon: 'megaphone', title: 'Reach more people', body: 'Ask our team about advertising on VibeLoop.', to: '/advertisers' },
+            { icon: 'loops', title: 'Test before you launch', body: 'Use Looplab to get reactions from a small group before a campaign goes public.', to: '/features/loops' },
+            { icon: 'persona', title: 'Keep work and personal apart', body: 'Use Facets so customers see your work face and friends see the rest.', to: '/features/personas' },
+            { icon: 'megaphone', title: 'Advertise with Adforge', body: 'Set up a business account in the app, fund an ad wallet and promote your Drops — with GST invoices and lead forms.', to: '/advertisers' },
+            { icon: 'spark', title: 'Festival posters', body: 'Make Diwali, Pongal, Onam or Eid offers and event invitations on your own photos with Festcraft.', to: '/features/festcraft' },
           ]} />
         </div>
       </section>
@@ -116,8 +117,8 @@ export function Business() {
           <ShotGallery items={[
             { file: 'new-hood', title: 'Start your Hood', tag: 'Community', icon: 'hoods', caption: 'Open or secret, your rules.', to: '/features/hoods' },
             { file: 'create-studio', title: 'Post your first Drop', tag: 'Drops', icon: 'studio', caption: 'Photos, videos and polls.', to: '/features/vibe-studio' },
-            { file: 'new-loop', title: 'Test a campaign', tag: 'Loop Lab', icon: 'loops', caption: 'Feedback before launch.', to: '/features/loops' },
-            { file: 'drift', title: 'Get discovered', tag: 'Drift', icon: 'glow', caption: 'Found through #tags and Hoods.', to: '/features/glow' },
+            { file: 'new-loop', title: 'Test a campaign', tag: 'Looplab', icon: 'loops', caption: 'Feedback before launch.', to: '/features/loops' },
+            { file: 'drift', title: 'Get discovered', tag: 'Roam', icon: 'glow', caption: 'Found through #tags and Hoods.', to: '/features/glow' },
           ]} />
         </div>
       </section>
@@ -146,7 +147,7 @@ export function Advertisers() {
       <section className="container page-hero">
         <span className="eyebrow"><Icon name="megaphone" size={16} /> Vibe Ads</span>
         <h1>Advertising that respects the people you reach.</h1>
-        <p className="lead">Vibe Ads is VibeLoop's advertising programme. Every campaign is planned with our team and reviewed before it runs, and it follows clear rules about where ads appear and who they reach.</p>
+        <p className="lead">Run ads yourself with <strong>Adforge</strong>, the VibeLoop Ads Manager inside the app: set up a business account, get verified, top up an ad wallet and launch campaigns — with clear rules about where ads appear and who they reach.</p>
         <div className="btn-row">
           <CtaLink to="/contact?topic=advertising" id="ads_contact" variant="prism">Talk to our ads team</CtaLink>
         </div>
@@ -156,7 +157,7 @@ export function Advertisers() {
           <H2 id="arules">Our advertising rules</H2>
           <div className="grid grid--2">
             {[
-              ['No ads in private spaces', 'No ads inside Hush conversations or calls, and none in Hidden Vault.'],
+              ['No ads in private spaces', 'No ads inside Hush conversations or calls, and none in Hideaway.'],
               ['No targeting of minors', 'Ads are never targeted at people under 18.'],
               ['No sensitive-category targeting', 'No targeting by health, religion, caste, sexuality, political views or other sensitive traits.'],
               ['Every campaign reviewed', 'Ads and creatives are reviewed before they run, and removed if they break the rules.'],
@@ -164,17 +165,17 @@ export function Advertisers() {
               ['Honest reporting', 'You pay only for what you approve, and reports are based on real delivery data.'],
             ].map(([h, p]) => <article key={h} className="card"><h3><Icon name="shield" size={18} /> {h}</h3><p>{p}</p></article>)}
           </div>
-          <p className="muted" style={{ marginTop: 'var(--s-5)' }}>Private spaces stay private: read about <Link to="/features/hush" className="inline-link">Hush</Link>, <Link to="/features/vault" className="inline-link">Hidden Vault</Link> and our <Link to="/safety" className="inline-link">safety controls</Link>. Running a local business? See <Link to="/business" className="inline-link">VibeLoop for business</Link>.</p>
+          <p className="muted" style={{ marginTop: 'var(--s-5)' }}>Private spaces stay private: read about <Link to="/features/hush" className="inline-link">Hush</Link>, <Link to="/features/vault" className="inline-link">Hideaway</Link> and our <Link to="/safety" className="inline-link">safety controls</Link>. Running a local business? See <Link to="/business" className="inline-link">VibeLoop for business</Link>.</p>
         </div>
       </section>
       <section className="section" aria-labelledby="ajourney">
         <div className="container">
           <H2 id="ajourney">How it works</H2>
           <ol className="steps steps--4">
-            <li><h3>Tell us your goals</h3><p>Who you want to reach and what you want them to do.</p></li>
-            <li><h3>Plan the campaign</h3><p>Creatives, audience within our rules, and budget.</p></li>
-            <li><h3>Review</h3><p>Our team checks the campaign before it runs.</p></li>
-            <li><h3>Run and measure</h3><p>See how it performs and adjust.</p></li>
+            <li><h3>Set up your business</h3><p>Create a business account in Adforge and start verification — you can draft campaigns while it's reviewed.</p></li>
+            <li><h3>Fund your ad wallet</h3><p>Add money once you're verified. Billing & invoices keeps your GST details, spend limit and tax invoices.</p></li>
+            <li><h3>Build a campaign</h3><p>Pick a Drop to promote, choose an objective and an audience within our rules — adults-only where required.</p></li>
+            <li><h3>Review, run, measure</h3><p>Campaigns are reviewed before they run. Track delivery and collect Leads from your lead forms.</p></li>
           </ol>
         </div>
       </section>
