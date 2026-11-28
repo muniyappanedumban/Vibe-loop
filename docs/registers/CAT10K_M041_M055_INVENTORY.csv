@@ -24,11 +24,11 @@ M043.A02,Spam report,EXISTS,develop admin Spam Shield admin/src/App.tsx:58; Spea
 M043.A03,Block shortcut,EXISTS,develop v2common.blocked_between; Chats.tsx block (grep 'block' mobile/src/chat/screens/Chats.tsx),,
 M043.A04,Report user,EXISTS,develop Speak Up categories admin/src/App.tsx:2973 incl harassment/scam,,
 M043.A05,Report content,EXISTS,develop Speak Up targetType/targetId admin/src/App.tsx:2966; report msg is OWNED dendo-80 #267,,
-M043.A06,Safety tips,PARTIAL,CreatorSafety tips on origin/task/cat10k-m082-100-vibeloop4 (781dc670); scam tips OWNED dendo-80 #282,general safety tips page (CMS Hub article or static list),XS
-M043.A07,Account recovery guide,PARTIAL,develop routes_recovery.py staff-assisted recovery; admin/src/App.tsx:3023,user-facing step-by-step recovery guide screen,XS
+M043.A06,Safety tips,BUILT (vibeloop2 local),SafetyCentre: plain safety tips,,XS
+M043.A07,Account recovery guide,BUILT (vibeloop2 local),SafetyCentre: account recovery steps + Start account recovery (existing /account-recovery),,XS
 M043.A08,Impersonation report,EXISTS,develop SU_CATS 'impersonation' admin/src/App.tsx:2973,,
 M043.A09,Evidence capture,EXISTS,develop ticket evidence admin/src/App.tsx:3049,,
-M043.A10,Safety center,PARTIAL,no SafetyCenter screen (grep safety.?center none); pieces: Security/Privacy/Hub,"hub screen linking block list, reports, tips, recovery",S
+M043.A10,Safety center,BUILT (vibeloop2 local),"SafetyCentre hub screen, Settings → Safety centre",,S
 M044.A01,Settings backup,MISSING,no settings backup grep hit; prefs export on origin/task/cat10k-m082-100-vibeloop4 62e96325,export/import settings JSON (server prefs already exist),S
 M044.A02,Chat backup reminder,PARTIAL,chat backup local task/chat-backup-vibeloop2 9b994587,periodic reminder on device when last backup >N days,XS
 M044.A03,Backup status,PARTIAL,local task/chat-backup-vibeloop2 9b994587,show last backup time/size in settings,XS
@@ -63,7 +63,7 @@ M047.A01,Global search,EXISTS,develop routes_search2.py + mobile/src/screens/Con
 M047.A02,People discovery,EXISTS,develop Connect.tsx:23 people search; GetStarted.tsx:3 follow people,,
 M047.A03,Group discovery,EXISTS(IN_PR),Hood directory origin/task/cat10k-m082-100-vibeloop4 HoodDiscover.tsx (9a744f44),,
 M047.A04,Topic discovery,EXISTS,develop Discover.tsx:23 tags; hashtags in search v2,,
-M047.A05,Saved search,MISSING,no saved_search grep,save a query + list (device store),S
+M047.A05,Saved search,BUILT (vibeloop2 local),"Search: save/unsave a query, Saved searches chips (device)",,S
 M047.A06,Recent search,EXISTS,develop Connect.tsx:26 /me/search-history,,
 M047.A07,Suggestions,EXISTS,develop flags_enforce.py:15 /search/suggest,,
 M047.A08,Search filters,PARTIAL,search v2 types (hashtags/Hoods/Loops/people) Connect.tsx,filter chips by type/date in Connect,S
@@ -74,7 +74,7 @@ M048.A02,Mute topic,EXISTS,develop FeedPrefs.tsx hidden topic /me/not-interested
 M048.A03,Hide recommendation,EXISTS,develop flags_enforce.py:37 /posts/{id}/not-interested,,
 M048.A04,Why shown,EXISTS,develop routes_ranking.py:156 /posts/{pid}/why,,
 M048.A05,Recommendation reset,EXISTS,develop routes_ranking.py:248 reset_recommendations,,
-M048.A06,Chronological feed,MISSING,no chronolog/latest feed mode grep (Micro.tsx sort is comments),'Latest' toggle on Stream ordering by created_at (ranking bypass),S
+M048.A06,Chronological feed,EXISTS,Fresh tab = newest first (routes_feed.py feed mode fresh; Social.tsx MODE Fresh),,S
 M048.A07,Saved items,EXISTS,develop screens/Keepers.tsx,,
 M048.A08,Content preference,EXISTS,develop FeedPrefs.tsx feed-dial; backend/app/content_prefs.py,,
 M048.A09,Sensitive content,PARTIAL,develop stepup.py:11 sensitive_content scope; no user blur toggle,user toggle to blur flagged posts,S
@@ -147,5 +147,5 @@ M055.A05,Reset,EXISTS(IN_PR),reset notifications origin/task/cat10k-m082-100-vib
 M055.A06,Export,EXISTS(IN_PR),preference export origin/task/cat10k-m082-100-vibeloop4 62e96325,,
 M055.A07,Import,MISSING,no import grep,import the exported prefs JSON,S
 M055.A08,Change confirmation,PARTIAL,useToast on saves (FeedPrefs.tsx),consistent 'Saved' toast across settings,XS
-M055.A09,Unsaved warning,MISSING,no beforeRemove in mobile,beforeRemove guard on EditProfile/forms,XS
+M055.A09,Unsaved warning,BUILT (vibeloop2 local),"lib/unsaved.ts beforeRemove guard, used on EditProfile",,XS
 M055.A10,Accessibility,PARTIAL,develop motion.tsx reduce motion; large-text OWNED dendo-80 #272; a11yPrefs vibeloop4,,

@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useCatalogOn, itemId } from '../lib/catalog10k';
 import React, { useEffect, useMemo, useState } from 'react';
 import { call, online } from '../lib/api';
 import { View, Text, Pressable, StyleSheet, TextInput, ScrollView } from 'react-native';
@@ -22,6 +24,10 @@ export function Search({ navigation, route }: any) {
   useEffect(() => { if (!online() || !k) { setSrv(null); return; } const t = setTimeout(() => call<any>('GET', `/search?q=${encodeURIComponent(k)}`).then(setSrv).catch(() => setSrv(null)), 250); return () => clearTimeout(t); }, [k]);
   // Search v2 (server): hashtags, Hoods, Loops, typo-tolerant people; private history + type-ahead suggestions.
   const [v2, setV2] = useState<{ people?: any[]; tags?: any[]; hoods?: any[]; loops?: any[]; fuzzy?: boolean } | null>(null);
+  // CAT10K M047.A05 saved searches: pinned on this phone (history stays server-side and private as before).
+  const savedOn = useCatalogOn(itemId(47, 5, 1), 'glow'); const [saved, setSaved] = useState<string[]>([]);
+  useEffect(() => { AsyncStorage.getItem('vl.savedSearches').then(v => v && setSaved(JSON.parse(v))).catch(() => {}); }, []);
+  const toggleSaved = (x: string) => { const t = x.trim(); if (!t) return; const n = saved.includes(t) ? saved.filter(y => y !== t) : [t, ...saved].slice(0, 20); setSaved(n); AsyncStorage.setItem('vl.savedSearches', JSON.stringify(n)).catch(() => {}); };
   const [hist, setHist] = useState<{ q: string }[]>([]); const [sugg, setSugg] = useState<any[]>([]);
   const loadHist = () => { if (online()) call<any[]>('GET', '/me/search-history').then(setHist).catch(() => {}); };
   useEffect(loadHist, []);
@@ -48,6 +54,10 @@ export function Search({ navigation, route }: any) {
       <Header title="Seek" sub={k ? `${count} results for “${q}”` : 'People, Drops, Hoods, messages, VibeMoji'} />
       <View style={s.searchBox}><Icon name="search" size={18} color={C.inkSoft} /><TextInput autoFocus value={q} onChangeText={setQ} onSubmitEditing={saveQ} returnKeyType="search" placeholder="Search VibeLoop" placeholderTextColor="#A6A2BC" style={{ flex: 1, fontSize: 16, fontWeight: '600', color: C.ink }} />{q ? <Pressable onPress={() => setQ('')}><Icon name="close" size={18} color={C.inkSoft} /></Pressable> : null}</View>
       {!k ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>{['chai', 'food', 'Mumbai', 'money', 'cricket', 'Sunny', 'Live'].map(x => <Chip key={x} label={x} icon="search" onPress={() => setQ(x)} />)}</View> : null}
+      {k && savedOn ? <Pressable onPress={() => toggleSaved(q)} accessibilityRole="button" style={{ marginTop: 8 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{saved.includes(q.trim()) ? '★ Saved search — tap to remove' : '☆ Save this search'}</Text></Pressable> : null}
+      {!k && savedOn && saved.length ? <Section title="Saved searches">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{saved.map(x => <Chip key={x} label={x} icon="star" onPress={() => setQ(x)} />)}</View>
+      </Section> : null}
       {!k && hist.length ? <Section title="Recent searches" action="Clear all" onAction={() => clearHist()}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{hist.map(h => <Chip key={h.q} label={h.q} icon="clock" onPress={() => setQ(h.q)} />)}</View>
       </Section> : null}

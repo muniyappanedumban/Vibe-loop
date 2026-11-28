@@ -36,3 +36,6 @@ Object.assign(ADDON_SCREENS, { GroupInfo });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+// Safety centre hub (CAT10K M043.A10, with recovery guide A07 and tips A06)
+import { SafetyCentre } from '../SafetyCentre';
+Object.assign(ADDON_SCREENS, { SafetyCentre });
