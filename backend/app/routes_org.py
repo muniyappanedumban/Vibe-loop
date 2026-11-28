@@ -49,9 +49,16 @@ def gstin_ok(g: str) -> bool:
 
 def _kv(db: Session, ns: str, key: str): return db.get(M.KV, (ns, key))
 
+def default_seats(db: Session) -> int:
+    """Seats a new organisation starts with: admin setting limits.orgDefaultSeats (falls back to DEFAULT_SEATS)."""
+    from .user_app import setting
+    try: v = int(setting(db, "limits.orgDefaultSeats") or DEFAULT_SEATS)
+    except Exception: v = DEFAULT_SEATS
+    return max(1, min(v, 10_000))
+
 def _org(db: Session, oid: str) -> dict:
     r = _kv(db, "org", oid)
-    return dict(r.value) if r else {"members": {}, "departments": [], "seats": DEFAULT_SEATS, "legal": {}, "verification": {"status": "none"}}
+    return dict(r.value) if r else {"members": {}, "departments": [], "seats": default_seats(db), "legal": {}, "verification": {"status": "none"}}
 
 def _save(db: Session, oid: str, val: dict):
     from .kvutil import kv_put
