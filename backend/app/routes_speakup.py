@@ -65,10 +65,17 @@ def sla(t: M.Ticket, now: int | None = None) -> dict:
 def overdue(t: M.Ticket, now: int) -> bool:
     s = sla(t, now); return t.status not in DONE and (s["ackOverdue"] or s["resolveOverdue"])
 
+def rating_of(t: M.Ticket) -> dict | None:
+    """EM-17-127: the reporter's latest rating after resolution. Stored as a history entry without "by"/"status", so it
+    never counts as a staff acknowledgement or a status change in the SLA timers."""
+    r = next((h for h in reversed(t.history or []) if "rating" in h), None)
+    return {"stars": r["rating"], "note": r.get("ratingNote", ""), "at": r["at"]} if r else None
+
 def ticket_json(db: Session, t: M.Ticket, admin: bool = False) -> dict:
     d = {"id": t.id, "ticket": t.code, "category": t.category, "targetType": t.target_type, "targetId": t.target_id, "details": t.details,
          "evidence": t.evidence or [], "priority": t.priority, "status": t.status, "at": t.at, "updatedAt": t.updated_at,
-         "updates": [{"at": h["at"], "status": h.get("status"), "message": h.get("public")} for h in (t.history or []) if h.get("public")], "sla": sla(t)}
+         "updates": [{"at": h["at"], "status": h.get("status"), "message": h.get("public")} for h in (t.history or []) if h.get("public")], "sla": sla(t),
+         "rating": rating_of(t)}
     if admin:
         r = db.get(M.User, t.reporter_id)
         d["reporter"] = {"id": r.id, "handle": r.handle, "name": r.name} if r else None
@@ -143,6 +150,17 @@ def grievance_officer(db: Session = Depends(get_db)):
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u)
     return [ticket_json(db, t) for t in db.scalars(select(M.Ticket).where(M.Ticket.reporter_id == u.id).order_by(M.Ticket.at.desc()).limit(100))]
+
+class RateIn(BaseModel):
+    stars: int = Field(ge=1, le=5); note: str = Field(default="", max_length=300)
+
+@router.post("/speakup/{tid}/rate")
+def rate(tid: str, b: RateIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    gate(db, u); t = db.get(M.Ticket, tid)
+    if not t or t.reporter_id != u.id: raise HTTPException(404, "Ticket not found")
+    if t.status not in DONE: raise HTTPException(409, "You can rate once the ticket is resolved")
+    t.history = [*(t.history or []), {"at": M.now_ms(), "rating": b.stars, "ratingNote": b.note.strip()}]
+    db.commit(); return ticket_json(db, t)
 
 # ---------- admin ----------
 @router.get("/admin/speakup")
