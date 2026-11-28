@@ -19,8 +19,13 @@ def rx(route):
     parts = [r"(?:\{[^}]*\}|[^/\"'\s{}]+)" if p.startswith("{") else re.escape(p) for p in route.strip("/").split("/")]
     return re.compile("/" + "/".join(parts) + r"(?![\w-])")
 
+# One route->test source of truth: vibeloop2's docs/registers/ROUTE_TEST_MAP.csv (#398, EM-25-023) when present; this
+# script only adds the per-screen view on top. Until that file exists, a local matcher is the fallback.
+ROUTE_MAP = ROOT / "docs/registers/ROUTE_TEST_MAP.csv"
+mapped = {(r["method"], r["path"]): r["status"] == "tested" for r in csv.DictReader(open(ROUTE_MAP))} if ROUTE_MAP.exists() else None
 seen = {}
-def tested(route):
+def tested(route, method=None):
+    if mapped is not None and (method, route) in mapped: return mapped[(method, route)]
     if route not in seen: seen[route] = bool(rx(route).search(tests))
     return seen[route]
 
@@ -33,7 +38,7 @@ rows = []
 for (app, f), apis in sorted(by.items()):
     name = pathlib.Path(f).stem
     if not apis: continue
-    t = sorted(a for a in apis if tested(a[1])); u = sorted(a for a in apis if not tested(a[1]))
+    t = sorted(a for a in apis if tested(a[1], a[0])); u = sorted(a for a in apis if not tested(a[1], a[0]))
     if app == "admin": ui = "admin build (CI)"
     elif name in nav: ui = "crawl + axe audit (all routes)"
     else: ui = "component (opened via its parent screen)"
@@ -45,4 +50,4 @@ with dst.open("w", newline="") as fh:
     w = csv.DictWriter(fh, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
 tot = sum(r["apis"] for r in rows); ok = sum(r["apis_tested"] for r in rows)
 full = sum(r["apis"] == r["apis_tested"] for r in rows)
-print(f"{len(rows)} screens; {ok}/{tot} screen->API calls have a backend test ({ok / tot:.0%}); {full} screens fully covered; {unmatched} dynamic calls not resolvable -> {dst.relative_to(ROOT)}")
+print(f"[route source: {'ROUTE_TEST_MAP.csv' if mapped is not None else 'local matcher'}] {len(rows)} screens; {ok}/{tot} screen->API calls have a backend test ({ok / tot:.0%}); {full} screens fully covered; {unmatched} dynamic calls not resolvable -> {dst.relative_to(ROOT)}")
