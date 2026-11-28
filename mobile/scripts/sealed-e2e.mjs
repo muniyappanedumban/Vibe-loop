@@ -59,6 +59,12 @@ const got = await sync(mb, B.tok, { since: 0 });                                
 const ev = { type: 'm.room.encrypted', event_id: '$t1', sender: mx(A.uid), origin_server_ts: Date.now(), room_id: room.toString(), content: JSON.parse(content) };
 const dec = await mb.decryptRoomEvent(JSON.stringify(ev), room, new sdk.DecryptionSettings(sdk.TrustRequirement.Untrusted));
 const body = JSON.parse(dec.event).content.body;
+// Review: the sender check the app uses — the room key's Olm sender key must match a device of the CLAIMED sender.
+await mb.updateTrackedUsers([new sdk.UserId(mx(A.uid))]); await pump(mb, B.tok);   // B learns A's devices (the app does this before checking)
+const senderOk = async (claimed, d) => { const dv = d.senderDevice && await mb.getDevice(new sdk.UserId(mx(claimed)), d.senderDevice); const k = dv?.curve25519Key?.toBase64?.() ?? dv?.curve25519Key; if (process.env.DEBUG) console.error({ dev: d.senderDevice?.toString(), k, s: d.senderCurve25519Key }); return !!dv && k === d.senderCurve25519Key; };
+const realSenderOk = await senderOk(A.uid, dec);
+const spoofEv = { ...ev, event_id: '$spoof', sender: mx(B.uid) };   // same ciphertext, pretending B wrote it
+let spoofRejected = true; try { spoofRejected = !(await senderOk(B.uid, await mb.decryptRoomEvent(JSON.stringify(spoofEv), room, new sdk.DecryptionSettings(sdk.TrustRequirement.Untrusted)))); } catch { spoofRejected = true; }
 const hidden = !content.includes('Vanakkam');
 // Step 3: the same through the real chat API (POST /conv/{id}/messages with `sealed`, then B reads it back).
 const c2 = await ma.encryptRoomEvent(room, 'm.room.message', JSON.stringify({ msgtype: 'm.text', body: 'Second sealed message' }));
@@ -68,6 +74,6 @@ const row = (Array.isArray(listed) ? listed : listed.messages).find(x => x.id ==
 const ev2 = { type: 'm.room.encrypted', event_id: '$' + row.id, sender: mx(A.uid), origin_server_ts: row.at, room_id: room.toString(), content: row.enc.megolm };
 const body2 = JSON.parse((await mb.decryptRoomEvent(JSON.stringify(ev2), room, new sdk.DecryptionSettings(sdk.TrustRequirement.Untrusted))).event).content.body;
 const serverSawText = JSON.stringify(row).includes('Second sealed');
-console.log(JSON.stringify({ withheldFromUntrusted, untrustedTypes, toDeviceReceived: got, decrypted: body, ciphertextHidesText: hidden, algorithm: JSON.parse(content).algorithm,
+console.log(JSON.stringify({ withheldFromUntrusted, untrustedTypes, realSenderOk, spoofRejected, toDeviceReceived: got, decrypted: body, ciphertextHidesText: hidden, algorithm: JSON.parse(content).algorithm,
   viaChatApi: body2, serverRowContainsText: serverSawText }));
-process.exit(withheldFromUntrusted && body === 'Vanakkam from Sealed' && hidden && body2 === 'Second sealed message' && !serverSawText ? 0 : 1);
+process.exit(withheldFromUntrusted && realSenderOk && spoofRejected && body === 'Vanakkam from Sealed' && hidden && body2 === 'Second sealed message' && !serverSawText ? 0 : 1);

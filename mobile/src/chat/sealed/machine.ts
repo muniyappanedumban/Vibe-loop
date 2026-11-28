@@ -95,6 +95,9 @@ export async function checkTrust(memberIds: string[]): Promise<PendingDevice[]> 
   const seen = seenUsers(); const firstTime: string[] = []; const pending: PendingDevice[] = [];
   for (const id of memberIds.map(MX)) {
     const devs = (await machine.getUserDevices(new sdk.UserId(id))).devices();
+    // Review LOW: "seen" also comes from the engine's own store (IndexedDB) — any device we ever trusted or blocked —
+    // so clearing only localStorage can't silently re-trust everyone.
+    if (devs.some((d: any) => d.localTrustState === sdk!.LocalTrust.Verified || d.isBlacklisted())) seen.add(id);
     for (const d of devs) {
       if (d.isBlacklisted() || d.localTrustState === sdk.LocalTrust.Verified) continue;
       if (!seen.has(id)) await d.setLocalTrust(sdk.LocalTrust.Verified);
@@ -111,6 +114,15 @@ export async function decideDevice(userId: string, deviceId: string, approve: bo
   if (!machine || !sdk) return;
   const d = await machine.getDevice(new sdk.UserId(userId), new sdk.DeviceId(deviceId));
   if (d) await d.setLocalTrust(approve ? sdk.LocalTrust.Verified : sdk.LocalTrust.BlackListed);
+}
+
+/** Review LOW: a short safety number per device for "compare with your friend in person" (ed25519 key, grouped). */
+export async function fingerprints(userId: string): Promise<{ deviceId: string; name?: string; trusted: boolean; code: string }[]> {
+  if (!machine || !sdk) return [];
+  const id = userId.startsWith('@') ? userId : MX(userId);
+  return (await machine.getUserDevices(new sdk.UserId(id))).devices().map((d: any) => ({
+    deviceId: d.deviceId.toString(), name: d.displayName, trusted: d.localTrustState === sdk!.LocalTrust.Verified,
+    code: (d.ed25519Key?.toBase64?.() ?? '').replace(/[^A-Za-z0-9]/g, '').slice(0, 24).match(/.{1,4}/g)?.join(' ') ?? '' }));
 }
 
 export class NewDeviceError extends Error { constructor(public devices: PendingDevice[]) { super('Someone in this chat has a new device. Check it before sending.'); } }
@@ -137,7 +149,12 @@ export async function openMessage(convId: string, msg: { id: string; senderId: s
   const ev = { type: 'm.room.encrypted', event_id: '$' + msg.id, sender: MX(msg.senderId), origin_server_ts: msg.at, room_id: roomOf(convId).toString(), content: msg.enc.megolm };
   try {
     const d = await machine.decryptRoomEvent(JSON.stringify(ev), roomOf(convId), new sdk.DecryptionSettings(sdk.TrustRequirement.Untrusted));
-    if (d.sender?.toString?.() !== MX(msg.senderId)) return null;   // review MEDIUM: the key's owner must be the claimed sender
+    // Review MEDIUM: d.sender just echoes what we passed in. Check the Olm key that actually sent the room key belongs to
+    // a known device of the claimed sender, so one member can't post messages "as" another.
+    const devId = d.senderDevice; if (!devId) return null;
+    let dev = await machine.getDevice(new sdk.UserId(MX(msg.senderId)), devId);
+    if (!dev) { await machine.updateTrackedUsers([new sdk.UserId(MX(msg.senderId))]); await pump(); dev = await machine.getDevice(new sdk.UserId(MX(msg.senderId)), devId); }
+    if (!dev || dev.isBlacklisted() || dev.curve25519Key?.toBase64?.() !== d.senderCurve25519Key) return null;
     const body = JSON.parse(d.event)?.content?.body;
     return typeof body === 'string' ? body : null;
   } catch { return null; }
