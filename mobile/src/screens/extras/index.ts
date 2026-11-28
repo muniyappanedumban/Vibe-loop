@@ -33,8 +33,8 @@ Object.assign(ADDON_SCREENS, { AccountMode });
 import { Purchases } from '../Money2';
 Object.assign(ADDON_SCREENS, { Purchases });
 // Hush group info (HGV2-08)
-import { GroupInfo } from '../../chat/screens/GroupInfo';
-Object.assign(ADDON_SCREENS, { GroupInfo });
+import { GroupInfo, JoinCode } from '../../chat/screens/GroupInfo';
+Object.assign(ADDON_SCREENS, { GroupInfo, JoinCode });
 
 // Glow Live room (ENT-6)
 import { LiveRoom } from '../LiveRoom';
