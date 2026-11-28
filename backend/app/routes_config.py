@@ -38,6 +38,8 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     cfg = {**cfg, "languages": {**(cfg.get("languages") or {}), "meta": I18Nx.all_meta(db)}}
     from . import promo_settings as PSx  # Promotion Centre: kill switch + format switches (contract §4)
     cfg = {**cfg, "promotions": PSx.public(db)}
+    from . import catalog10k as CATx  # CAT10K: server-side on/off for the 10,000-entry catalogue
+    cfg = {**cfg, "catalog": CATx.public(db)}
     cfg = {**cfg, "payments": {**(cfg.get("payments") or {}), "methods": PMx.public(db)}, "media": {**(cfg.get("media") or {}), "presets": MP.for_client(db, (cfg.get("resolvedFor") or {}).get("zone"), bool(u and (u.profile or {}).get("teen")))}}
     # Share links (#169): the public site's origin (SITE_URL, else this API's /_site). The app builds
     # {site}/p/<id> and {site}/@<handle> from it and never hardcodes a domain.
