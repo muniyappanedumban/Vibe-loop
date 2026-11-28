@@ -118,7 +118,13 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         db.commit(); publish([to], out); return None
     if t == "call.group.status":
         st = msg.get("state") if isinstance(msg.get("state"), dict) else {}
-        db.commit(); publish([i for i in ids if i != u.id], {"type": "call.group.status", "callId": c.id, "by": u.id, "state": {k: bool(st[k]) for k in ("muted", "camOff") if k in st}}); return None
+        db.commit(); publish([i for i in ids if i != u.id], {"type": "call.group.status", "callId": c.id, "by": u.id, "state": {k: bool(st[k]) for k in ("muted", "camOff", "hand") if k in st}}); return None
+    if t == "call.group.chat":  # HGV2-18 in-call chat: relayed to the people in the call only, never stored
+        text = str(msg.get("text", "")).strip()[:300]
+        if not text: return err("bad_request", "text required", t)
+        if u.id not in ids: return err("bad_state", "Join the call first", t)
+        db.commit(); publish([i for i in ids if i != u.id], {"type": "call.group.chat", "callId": c.id, "from": user_json(u), "text": text, "at": now_ms()})
+        return {"type": "call.group.chat.sent", "callId": c.id, "text": text}
     if t == "call.group.leave":
         _set(c, u.id, leftAt=now_ms()); ended = _end_if_empty(db, c); db.commit()
         publish([i for i in ids if i != u.id], {"type": "call.group.left", "callId": c.id, "userId": u.id})

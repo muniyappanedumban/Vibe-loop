@@ -106,7 +106,7 @@ def del_event(eid: str, u: M.User = Depends(current_user), db: Session = Depends
 def export_ics(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, "export")
     f = lambda ms: datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    esc = lambda s: (s or "").replace("\\", "\\\\").replace(",", "\\,").replace(";", "\;").replace("\n", "\\n")
+    esc = lambda s: (s or "").replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;").replace("\n", "\\n")
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//VibeLoop//Planner//EN"]
     for e in doc(db, u.id)["events"]:
         lines += ["BEGIN:VEVENT", f"UID:{e['id']}@vibeloop", f"DTSTART:{f(e['at'])}", f"SUMMARY:{esc(e['title'])}"]
