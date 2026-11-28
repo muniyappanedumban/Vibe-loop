@@ -3,6 +3,7 @@ import { openLink } from '../lib/guard';
 import { switchModule } from '../components/ModuleSwitch';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
+import { SettingsFinder } from './SettingsFinder';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
@@ -170,6 +171,7 @@ export function SettingsHub({ navigation }: any) {
     <Screen>
       <SyncCard navigation={navigation} />
       <Header title="Control Room" sub="Everything, in one place" />
+      <SettingsFinder navigation={navigation} />
       <QuickTapEditor />
       <AppearanceCard />
       <AccessibilityCard />
