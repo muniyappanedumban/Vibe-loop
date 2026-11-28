@@ -296,7 +296,7 @@ function Versions({ id }: { id: string }) {
 
 /** HGV2-25 (#313) creative library: every creative across your campaigns; copy one into another campaign (it's reviewed again). */
 export function Library() {
-  const q = useLoad(() => api<Creative[]>('/business/creatives').catch(e => { if (e instanceof ApiError && e.status === 404) return [] as Creative[]; throw e; }), []);
+  const q = useLoad(() => api<Creative[]>('/business/creatives').catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return [] as Creative[]; throw e; }), []);
   const cs = useLoad(() => api<Campaign[]>('/business/campaigns'), []);
   const a = useAction(); const [msg, setMsg] = useState<string | null>(null);
   return (
@@ -458,7 +458,7 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
  *  Hidden on servers without the endpoint. */
 const REASONS: [string, string][] = [['duplicate_charge', 'Charged twice'], ['accidental', 'Paid by mistake'], ['cancelled_service', 'Stopped advertising'], ['not_received', 'Money not added'], ['other', 'Something else']];
 function Refunds({ adv }: { adv: Advertiser }) {
-  const q = useLoad(() => api<unknown>('/me/refund-requests').then(r => (Array.isArray(r) ? r : (r as { requests?: unknown[] }).requests ?? []) as { id: string; ticket: string; orderId: string; orderAmount: number | null; reason: string; status: string; refund: { amount: number } | null }[]).catch(e => { if (e instanceof ApiError && e.status === 404) return null; throw e; }), []);
+  const q = useLoad(() => api<unknown>('/me/refund-requests').then(r => (Array.isArray(r) ? r : (r as { requests?: unknown[] }).requests ?? []) as { id: string; ticket: string; orderId: string; orderAmount: number | null; reason: string; status: string; refund: { amount: number } | null }[]).catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null; throw e; }), []);
   const [order, setOrder] = useState(''); const [reason, setReason] = useState('duplicate_charge'); const [note, setNote] = useState(''); const a = useAction();
   if (q.data === null && !q.loading && !q.error) return null;  // older server
   const topups = (adv.walletHistory ?? []).filter(e => e.kind === 'topup' && e.orderId);
