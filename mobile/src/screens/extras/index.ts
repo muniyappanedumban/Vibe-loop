@@ -42,6 +42,9 @@ Object.assign(ADDON_SCREENS, { LiveRoom });
 // Post archive (EM-13-022)
 import { PostArchive } from '../PostArchive';
 Object.assign(ADDON_SCREENS, { PostArchive });
+// Hush privacy checkup (EM-12-059)
+import { PrivacyCheckup } from '../../chat/screens/PrivacyCheckup';
+Object.assign(ADDON_SCREENS, { PrivacyCheckup });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
