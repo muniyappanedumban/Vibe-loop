@@ -126,6 +126,9 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
     on_disk = os.path.isfile(path)   # s3 mode: only files not yet copied to the bucket (or MEDIA_KEEP_LOCAL=1) are still here
     if not m or os.path.dirname(os.path.abspath(path)) != os.path.abspath(MEDIA_DIR) or not (on_disk or storage.is_s3()): raise HTTPException(404, "Not found")
     private = m.view_once or (not m.public and db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == m.id).limit(1)) is not None)
+    if not private:   # §4 (vlq #339): a UHD original kept back from a public Drop: signed download link or its owner only
+        from .media_variants import is_private_original
+        private = is_private_original(db, m.id)
     scanner = bool(exp and sig and exp >= time.time() and _eq(sig, _scan_sig(name, exp)))   # the Scanner plug's own link
     if private and not scanner and not can_read_private(db, m, name, authorization, exp, sig): raise HTTPException(404, "Not found")  # 404, not 403: don't confirm existence
     if m.scan_status != "clean" and not scanner:

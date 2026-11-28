@@ -181,6 +181,7 @@ def render_loop(stop: threading.Event, every_sec: float = 3.0):
         try:
             run_pending()
             from . import captions; captions.run_pending()  # #98 auto captions share the render worker
+            from . import media_variants; media_variants.run_pending()  # §4 watermark + UHD variants (vlq #339)
             ticks += 1
             if ticks % 100 == 0:
                 db = SessionLocal()

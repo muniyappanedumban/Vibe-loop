@@ -78,16 +78,21 @@ def download(pid: str, item: int = Query(0, ge=0, le=20), quality: str = Query("
     if item >= len(its): raise HTTPException(404, "No such media")
     m = its[item]; url = m.get("uhd") if quality == "uhd" else m.get("url")
     if quality == "uhd" and not url: raise HTTPException(409, "No high-resolution original exists for this media")
+    burned = False
+    if quality != "uhd" and not clean:
+        if m.get("wm"): url, burned = m["wm"], True            # free download = the burned-in watermark copy
     if not url or not str(url).startswith("/media/"): raise HTTPException(409, "This media can't be downloaded")
     for need, kind in ((clean, "clean"), (quality == "uhd", "uhd")):
         if need and not has(db, u, p, item, kind):
             raise HTTPException(402, {"message": "Unlock needed", "kind": kind, "sku": SKU[kind], "ref": f"{pid}:{item}"})
+    if clean and p.author_id != u.id and not m.get("wm"):   # never sell "watermark-free" before a watermarked copy exists
+        raise HTTPException(409, "This download is still being prepared — try again in a minute")
     name = url.split("/")[-1].split("?")[0]; exp = int(time.time()) + DL_TTL
     a = db.get(M.User, p.author_id)
-    wm = None if clean else WM.label(a.handle if a else "@creator", u.handle, f"{pid[-6:]}-{item}")
+    wm = None if clean or burned else WM.label(a.handle if a else "@creator", u.handle, f"{pid[-6:]}-{item}")
     audit(db, u.handle, "media.download", f"{pid}:{item} {quality} clean={int(clean)}"); db.commit()
     return {"url": f"/media/{name}?exp={exp}&sig={dl_sig(name, exp)}", "expiresIn": DL_TTL, "quality": quality,
-            "watermark": wm, "watermarkNote": WM.NOTE if wm else None, "burnedIn": False}
+            "watermark": wm, "watermarkNote": WM.NOTE if (wm or burned) else None, "burnedIn": burned}
 
 class DlSettings(BaseModel): downloads: bool
 
@@ -96,6 +101,8 @@ def settings(pid: str, b: DlSettings, u: M.User = Depends(current_user), db: Ses
     p = db.get(M.Post, pid)
     if not p or p.author_id != u.id: raise HTTPException(404, "Post not found")
     db.merge(M.KV(ns="mediadl", key=pid, value={"downloads": b.downloads})); audit(db, u.handle, "media.download_settings", f"{pid} {b.downloads}")
+    if b.downloads:
+        from . import media_variants as MV; MV.enqueue(db, p)   # §4: burned-in watermark copy + private UHD original
     db.commit(); return {"downloads": b.downloads}
 
 @router.get("/me/media-entitlements")
