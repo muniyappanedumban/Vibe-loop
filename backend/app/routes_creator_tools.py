@@ -606,3 +606,24 @@ def learnings(pid: str, u: M.User = Depends(current_user), db: Session = Depends
     if not l: return {"loopId": None}
     kinds = dict(db.execute(select(M.Reaction.kind, func.count()).where(M.Reaction.loop_id == lid).group_by(M.Reaction.kind)).all())
     return {"loopId": lid, "title": l.title, "status": l.status, "notes": l.notes[:20], "failReason": l.fail_reason, "reactions": kinds}
+
+
+# PRD-189 cost per verified relationship: your logged creation costs for a month (Earn → costs, vibeloop3 #405, KV
+# creator/costs:<uid>, rupees) ÷ fans who engaged with you that month at least 3 times (reactions + comments).
+#   GET /me/cost-per-relationship?month=YYYY-MM
+@router.get("/me/cost-per-relationship")
+def cost_per_relationship(month: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u)
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month or ""): raise HTTPException(400, "month must be YYYY-MM")
+    import calendar as _cal
+    y, mo = int(month[:4]), int(month[5:]); a = (_cal.timegm((y, mo, 1, 0, 0, 0)) - IST) * 1000
+    b = (_cal.timegm((y + (mo == 12), mo % 12 + 1, 1, 0, 0, 0)) - IST) * 1000
+    r = db.get(M.KV, ("creator", f"costs:{u.id}")); costs = sum(float(x.get("amount", 0)) for x in ((r.value if r else None) or []) if x.get("month") == month)
+    ids = [p.id for p in db.scalars(select(M.Post).where(M.Post.author_id == u.id))]
+    n = {}
+    if ids:
+        for uid, c in db.execute(select(M.PostReaction.user_id, func.count()).where(M.PostReaction.post_id.in_(ids), M.PostReaction.at >= a, M.PostReaction.at < b).group_by(M.PostReaction.user_id)).all(): n[uid] = n.get(uid, 0) + c
+        for uid, c in db.execute(select(M.Comment.by, func.count()).where(M.Comment.post_id.in_(ids), M.Comment.at >= a, M.Comment.at < b).group_by(M.Comment.by)).all(): n[uid] = n.get(uid, 0) + c
+    n.pop(u.id, None); rel = sum(1 for v in n.values() if v >= 3)
+    return {"month": month, "costs": costs, "relationships": rel, "costPerRelationship": round(costs / rel, 2) if rel else None,
+            "rule": "fans with ≥ 3 reactions/comments on your Drops that month; costs are what you logged in Earn → costs (IST month)"}

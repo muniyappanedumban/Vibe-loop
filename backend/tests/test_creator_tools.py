@@ -95,3 +95,18 @@ def test_creator_tools_batch3(client, riya, monkeypatch):
     assert client.put(f"/posts/{a}/learned-from", headers=riya, json={"loopId": "l1"}).json() == {"loopId": "l1"}
     ln = client.get(f"/posts/{a}/learnings", headers=riya).json(); assert ln["loopId"] == "l1" and ln["title"]
     assert client.get(f"/posts/{a}/learnings", headers=fan).status_code == 404
+
+
+def test_cost_per_relationship(client, riya, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "creatorTools", True)
+    import time
+    from app.db import SessionLocal
+    from app import models as M
+    m = time.strftime("%Y-%m", time.gmtime(time.time() + 19800))
+    db = SessionLocal(); db.merge(M.KV(ns="creator", key="costs:usr_riya", value=[{"month": m, "amount": 600, "note": "mic"}])); db.commit(); db.close()
+    fan = login(client, "fan6@demo.vibeloop.app")
+    pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "cost test"}).json()["id"]
+    for t in ("a", "b", "c"): client.post(f"/posts/{pid}/comments", headers=fan, json={"text": t})
+    r = client.get(f"/me/cost-per-relationship?month={m}", headers=riya).json()
+    assert r["costs"] == 600 and r["relationships"] >= 1 and r["costPerRelationship"] is not None
+    assert client.get("/me/cost-per-relationship?month=2026-13", headers=riya).status_code == 400
