@@ -300,6 +300,70 @@ def put_range(category: str, b: RangeIn, a: M.User = Depends(perm("pricing.appro
     audit(db, a.handle, "price.range", f"{category} {old.value if old else None} -> {b.min}-{b.max} {b.note}"[:300]); db.commit()
     return {"category": category, "min": b.min, "max": b.max}
 
+# ---------------- location + time price rules (owner 29 Nov: admin complete control, item 4) ----------------
+# Per SKU, in KV ns priceRules. A rule = {id, states:[TN…], zones:[IN-SOUTH…], startAt, endAt (ms, IST dates in the
+# admin UI), price (paise), note}. Add/delete apply instantly (owner) but every amount must still pass check_live
+# (approved ranges / owner-approved exact amounts) and every change is audited. At quote time the most specific
+# matching rule wins (state > zone > all-India), newest first on a tie; the price is frozen into the quote line, so
+# accepted quotes and orders never change.
+import uuid as _uuid
+
+def rules(db: Session, code: str) -> list[dict]:
+    r = db.get(M.KV, ("priceRules", code)); return list(r.value) if r else []
+
+def _where(db: Session, u: M.User) -> dict:
+    from . import config_resolver as R
+    st = ((u.profile or {}).get("state") or "").strip().upper()
+    try: zone = R.resolve(db, u).get("resolvedFor", {}).get("zone", "")
+    except Exception: zone = ""
+    return {"state": st, "zone": zone, "now": M.now_ms()}
+
+def rule_for(db: Session, code: str, where: dict) -> dict | None:
+    best = None; best_rank = -1
+    for r in rules(db, code):
+        if r.get("startAt") and where["now"] < r["startAt"]: continue
+        if r.get("endAt") and where["now"] >= r["endAt"]: continue
+        if r.get("states"):
+            if where["state"] not in r["states"]: continue
+            rank = 3
+        elif r.get("zones"):
+            if where["zone"] not in r["zones"]: continue
+            rank = 2
+        else: rank = 1
+        if rank > best_rank or (rank == best_rank and r.get("at", 0) > best.get("at", 0)): best, best_rank = r, rank
+    return best
+
+class RuleIn(BaseModel):
+    price: int = Field(ge=0, le=10_000_000); states: list[str] = Field(default_factory=list, max_length=40)
+    zones: list[str] = Field(default_factory=list, max_length=20); startAt: int | None = None; endAt: int | None = None
+    note: str = Field(default="", max_length=200)
+
+@router.get("/admin/prices/{code}/rules")
+def list_rules(code: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    _item(db, code); return rules(db, code)
+
+@router.post("/admin/prices/{code}/rules")
+def add_rule(code: str, b: RuleIn, a: M.User = Depends(perm("pricing.write")), db: Session = Depends(get_db)):
+    ensure(db); i = _item(db, code)
+    if b.states and b.zones: raise HTTPException(400, "Pick states or zones, not both")
+    if b.startAt and b.endAt and b.endAt <= b.startAt: raise HTTPException(400, "End must be after start")
+    if any(not re.fullmatch(r"[A-Z]{2}", s.strip().upper()) for s in b.states): raise HTTPException(400, "States are 2-letter codes like TN")
+    check_live(i.section, code, b.price, True)   # same owner-approved ranges as the base price; proposed/historical refused
+    rows = rules(db, code)
+    if len(rows) >= 50: raise HTTPException(409, "Up to 50 rules per price")
+    r = {"id": _uuid.uuid4().hex[:10], "price": b.price, "states": sorted({s.strip().upper() for s in b.states}), "zones": b.zones,
+         "startAt": b.startAt, "endAt": b.endAt, "note": b.note.strip(), "by": a.handle, "at": M.now_ms()}
+    db.merge(M.KV(ns="priceRules", key=code, value=[*rows, r]))
+    audit(db, a.handle, "price.rule_add", f"{code} {r['id']} ₹{b.price / 100:g} states={r['states']} zones={b.zones} {b.startAt}-{b.endAt} {b.note}"[:300]); db.commit()
+    return r
+
+@router.delete("/admin/prices/{code}/rules/{rid}")
+def delete_rule(code: str, rid: str, a: M.User = Depends(perm("pricing.write")), db: Session = Depends(get_db)):
+    rows = rules(db, code); keep = [r for r in rows if r["id"] != rid]
+    if len(keep) == len(rows): raise HTTPException(404, "Rule not found")
+    db.merge(M.KV(ns="priceRules", key=code, value=keep)); audit(db, a.handle, "price.rule_delete", f"{code} {rid}"); db.commit()
+    return {"deleted": rid}
+
 # ---------------- users ----------------
 @router.get("/pricing")
 def pricing(section: str | None = Query(None, max_length=20), db: Session = Depends(get_db)):
@@ -335,7 +399,12 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
         x = lines.setdefault(f"{i.code}|{ln.ref or ''}", {"code": i.code, "name": i.name, "unitPrice": i.price, "qty": 0, "refundable": i.refundable, **({"ref": ln.ref} if ln.ref else {})})
         x["qty"] = 1 if ln.ref else min(MAX_QTY, x["qty"] + ln.qty)  # one unlock per media item
     from .slabs import compute, SlabError
+    where = _where(db, u)
     for x in lines.values():
+        rule = rule_for(db, x["code"], where)
+        if rule:  # location/time rule wins over the base price and slab; frozen into the quote line
+            x["unitPrice"], x["amount"], x["rule"] = rule["price"], rule["price"] * x["qty"], {"id": rule["id"], "note": rule.get("note", "")}
+            continue
         sl = slab_of(db, x["code"])
         if sl:
             try: r = compute(sl, x["qty"])

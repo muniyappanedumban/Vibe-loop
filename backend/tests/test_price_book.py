@@ -225,3 +225,22 @@ def test_orders_are_inr_only(client, riya):
             assert e.value.status_code == 400
     finally:
         db.rollback(); db.close()
+
+
+def test_location_time_rules(client, admin, riya):
+    code = "jobs.part_time_job_posting"
+    db = SessionLocal(); u = db.get(M.User, "usr_riya"); u.profile = {**(u.profile or {}), "state": "TN"}; db.commit(); db.close()
+    base = client.post("/pricing/quote", headers=riya, json={"items": [{"code": code, "qty": 2}]}).json()["total"]
+    assert client.post(f"/admin/prices/{code}/rules", json={"price": 1500}, headers=admin).status_code == 409   # outside ₹1–₹9
+    assert client.post(f"/admin/prices/{code}/rules", json={"price": 300, "states": ["TN"], "zones": ["IN-SOUTH"]}, headers=admin).status_code == 400
+    assert client.post(f"/admin/prices/{code}/rules", json={"price": 300}, headers=riya).status_code == 403
+    allin = client.post(f"/admin/prices/{code}/rules", json={"price": 400, "note": "all India"}, headers=admin).json()
+    tn = client.post(f"/admin/prices/{code}/rules", json={"price": 300, "states": ["TN"], "note": "TN launch"}, headers=admin).json()
+    later = client.post(f"/admin/prices/{code}/rules", json={"price": 200, "states": ["TN"], "startAt": M.now_ms() + 86_400_000}, headers=admin).json()
+    q = client.post("/pricing/quote", headers=riya, json={"items": [{"code": code, "qty": 2}]}).json()
+    assert q["total"] == 600 and q["lines"][0]["rule"]["id"] == tn["id"]           # state beats all-India; future rule ignored
+    assert client.delete(f"/admin/prices/{code}/rules/{tn['id']}", headers=admin).status_code == 200
+    assert client.post("/pricing/quote", headers=riya, json={"items": [{"code": code, "qty": 2}]}).json()["total"] == 800   # instantly
+    db = SessionLocal(); stored = db.get(PB.ServiceQuote, q["id"]); assert stored.total == 600; db.close()   # accepted quote frozen
+    for r in (allin, later): client.delete(f"/admin/prices/{code}/rules/{r['id']}", headers=admin)
+    assert client.post("/pricing/quote", headers=riya, json={"items": [{"code": code, "qty": 2}]}).json()["total"] == base

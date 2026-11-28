@@ -101,6 +101,7 @@ export function PriceBook() {
           <button className="btn sm ghost" disabled={busy} onClick={() => run(() => api(`/admin/prices/${cur.code}`, { method: 'PUT', body: { active: !cur.active } }), cur.active ? 'Draft: switch off' : 'Draft: switch on')}>{cur.active ? 'Draft switch off' : 'Draft switch on'}</button>
           {cur.draft ? <button className="btn sm ghost" disabled={busy} onClick={() => run(() => api(`/admin/prices/${cur.code}/draft`, { method: 'DELETE' }), 'Draft dropped')}>Drop draft</button> : null}
         </div>
+        <PriceRules code={cur.code} />
         <h4 className="mt">Slab</h4>
         {slab ? <SlabEditor s={slab} set={setSlab} /> : <button className="btn sm ghost" onClick={() => setSlab(blank('graduated'))}>Add a slab</button>}
         {slab ? <div className="row mt">
@@ -123,6 +124,39 @@ export function PriceBook() {
             <td>{v.version !== book.data!.version ? <button className="btn sm ghost" disabled={busy} onClick={() => run(() => api('/admin/prices/rollback', { method: 'POST', body: { version: v.version } }), `Rolled back to v${v.version} (as a new version)`)}>Roll back to this</button> : 'current'}</td></tr>)}
         </tbody></table>
       </Card>
+    </div>
+  );
+}
+
+/* Location + time rules (owner 29 Nov): apply instantly, audited, same approved ranges; most specific wins
+   (state > zone > all-India), newest on a tie; quotes freeze the price. */
+function PriceRules({ code }: { code: string }) {
+  const rules = useApi<any[]>(`/admin/prices/${code}/rules`);
+  const [price, setPrice] = useState(''); const [states, setStates] = useState(''); const [zones, setZones] = useState('');
+  const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [note, setNote] = useState(''); const [msg, setMsg] = useState<string | null>(null);
+  const ist = (d: string) => d ? new Date(`${d}T00:00:00+05:30`).getTime() : null;
+  const list = (v: string) => v.split(',').map(x => x.trim()).filter(Boolean);
+  const add = async () => { setMsg(null); try { await api(`/admin/prices/${code}/rules`, { method: 'POST', body: { price: toP(price), states: list(states).map(x => x.toUpperCase()), zones: list(zones), startAt: ist(from), endAt: ist(to), note } }); setMsg('Rule added — live now'); setPrice(''); rules.reload(); } catch (e: any) { setMsg(e?.message ?? String(e)); } };
+  const del = async (id: string) => { setMsg(null); try { await api(`/admin/prices/${code}/rules/${id}`, { method: 'DELETE' }); setMsg('Rule removed — live now'); rules.reload(); } catch (e: any) { setMsg(e?.message ?? String(e)); } };
+  const when = (ms?: number | null) => ms ? new Date(ms).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—';
+  return (
+    <div className="mt">
+      <h4>Location & time rules</h4>
+      {msg ? <p className="small" role="status">{msg}</p> : null}
+      <table className="tbl small"><thead><tr><th>Price</th><th>Where</th><th>From</th><th>To</th><th>Note</th><th /></tr></thead><tbody>
+        {(rules.data ?? []).map(r => <tr key={r.id}><td>{rupee(r.price)}</td><td>{r.states?.length ? r.states.join(', ') : r.zones?.length ? r.zones.join(', ') : 'All India'}</td><td>{when(r.startAt)}</td><td>{when(r.endAt)}</td><td>{r.note}</td>
+          <td><button className="btn sm ghost" onClick={() => del(r.id)}>Delete</button></td></tr>)}
+        {(rules.data ?? []).length === 0 ? <tr><td colSpan={6} className="muted">No rules — everyone pays the base price.</td></tr> : null}
+      </tbody></table>
+      <div className="row mt" style={{ flexWrap: 'wrap', gap: 6 }}>
+        <label className="small">₹ <input type="number" min={0} step={0.01} value={price} onChange={e => setPrice(e.target.value)} style={{ width: 90 }} /></label>
+        <input placeholder="States (TN, KA) or blank" value={states} onChange={e => setStates(e.target.value)} aria-label="States" />
+        <input placeholder="or zones (IN-SOUTH)" value={zones} onChange={e => setZones(e.target.value)} aria-label="Zones" />
+        <label className="small">From (IST) <input type="date" value={from} onChange={e => setFrom(e.target.value)} /></label>
+        <label className="small">To <input type="date" value={to} onChange={e => setTo(e.target.value)} /></label>
+        <input placeholder="Note" value={note} onChange={e => setNote(e.target.value)} aria-label="Note" />
+        <button className="btn sm" disabled={!price} onClick={add}>Add rule</button>
+      </div>
     </div>
   );
 }
