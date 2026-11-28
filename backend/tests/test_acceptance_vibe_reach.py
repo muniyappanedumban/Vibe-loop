@@ -239,7 +239,7 @@ def test_a13_admin_switch_enforced_and_audited(client, admin, riya):
 
 
 # ---------- A15 payment failure / cancel recovery, no raw card data ----------
-def test_a15_payment_failure_recovery_no_card_data(client, riya, sandbox):
+def test_a15_payment_failure_recovery_no_card_data(client, admin, riya, sandbox):
     need("price_book")
     q = client.post("/pricing/quote", headers=riya, json={"items": [{"code": "credit_packs.basic_package"}]}).json()
     r = client.post(f"/pricing/quotes/{q['id']}/confirm", headers=riya, json={}).json()
@@ -251,8 +251,27 @@ def test_a15_payment_failure_recovery_no_card_data(client, riya, sandbox):
     assert client.get(f"/me/service-orders/{r2['orderId']}/receipt", headers=riya).status_code == 200
     cols = {c.name for c in M.Order.__table__.columns}
     assert not cols & {"card_number", "cardnumber", "pan", "cvv", "expiry", "card"}                       # no raw card data stored
-    print("A15 PARTIAL: failure + retry pass in sandbox, no card columns; refund covered by test_adworks (campaign refund) "
-          "and routes_recon; chargeback flow not found in code")
+    try: import app.disputes  # noqa: F401
+    except ImportError:
+        print("A15 PARTIAL: failure + retry pass in sandbox, no card columns; chargeback flow not in this checkout (#489)"); return
+    # chargeback: signed provider webhook → open (payout hold) → lost (ledger reversed); forged webhook refused; replay ignored
+    from tests.test_ledger import money_on, _order, _pay
+    from app import ledger as L
+    money_on(client, admin); client.post("/admin/commission/defaults", headers=admin)
+    client.put("/admin/integrations", json={"razorpay": {"keyId": "k", "keySecret": "s", "webhookSecret": "whsec_a15"}}, headers=admin)
+    oid = _order(amount=5000); _pay(oid)
+    def hook(body, secret=b"whsec_a15"):
+        raw = json.dumps(body).encode()
+        return client.post("/webhooks/razorpay", content=raw, headers={"X-Razorpay-Signature": hmac.new(secret, raw, hashlib.sha256).hexdigest()})
+    ev = lambda ph, n=0: {"event": f"payment.dispute.{ph}", "n": n, "payload": {"dispute": {"entity": {"id": "disp_a15", "amount": 5000}}, "payment": {"entity": {"notes": {"orderId": oid}}}}}  # noqa: E731
+    assert hook(ev("created"), b"forged").status_code == 401                                            # forged: refused
+    assert hook(ev("created")).json()["status"] == "open"
+    assert hook(ev("created")).json().get("duplicate") is True                                          # replay: ignored
+    assert hook(ev("lost", 1)).json()["status"] == "lost"
+    with SessionLocal() as db:
+        net = {a: sum(e.net for e in db.query(L.LedgerEntry).filter_by(order_id=oid, account=a)) for a in ("creator", "platform")}
+        assert net == {"creator": 0, "platform": 0} and db.get(M.Order, oid).status == "chargeback"     # lost → fully reversed
+    print("A15 evidence: sandbox fail→retry→paid; no card columns; chargeback via signed webhook open→lost reverses ledger; forged 401; replay ignored")
 
 
 # ---------- A20 no unapproved cost / deploy / live activation ----------
