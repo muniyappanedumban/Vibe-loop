@@ -50,23 +50,84 @@ SEED: list[tuple[str, str, str, int, bool]] = [
         ("Lead report export", 5)]],
     *[("installs", _I, f"Target {n} installations", r, False) for n, r in [("10", 5), ("50", 9), ("100", 19), ("500", 39), ("1,000", 69), ("5,000", 199), ("10,000", 349)]],
     ("verification", _C, "Company verification review", 49, True),
-    *[("company_jobs", _C, n, r, False) for n, r in [("Basic office job posting", 9), ("IT job posting", 19), ("Software developer recruitment", 19),
-        ("Internship recruitment", 5), ("Fresher recruitment", 9), ("Experienced professional recruitment", 19), ("Urgent hiring posting", 19),
-        ("Featured job posting", 19), ("Walk-in interview posting", 19), ("Remote job posting", 9), ("Location-based recruitment", 19),
-        ("Bulk recruitment campaign", 49), ("Campus recruitment campaign", 49), ("Recruitment lead campaign", 29), ("Job post renewal", 5)]],
-    *[("company_meetings", _C, n, r, False) for n, r in [("HR interview scheduling", 5), ("Technical interview scheduling", 9), ("Official office meeting", 9),
-        ("IT project meeting", 9), ("Business discussion", 9), ("Vendor meeting", 9), ("Client meeting", 19), ("Corporate meeting", 19),
-        ("Management meeting", 19), ("Panel interview", 19), ("Professional group meeting", 19), ("Bulk interview scheduling", 49),
-        ("Official meeting report", 5), ("Corporate meeting report", 9)]],
+    *[("company_jobs", _C, n, r, False) for n, r in [("Basic office job posting", 9), ("IT job posting", 9), ("Software developer recruitment", 9),
+        ("Internship recruitment", 9), ("Fresher recruitment", 9), ("Experienced professional recruitment", 9), ("Urgent hiring posting", 9),
+        ("Featured job posting", 9), ("Walk-in interview posting", 9), ("Remote job posting", 9), ("Location-based recruitment", 9),
+        ("Bulk recruitment campaign setup", 9), ("Campus recruitment campaign setup", 9), ("Recruitment lead campaign", 9), ("Job post renewal", 9)]],
+    *[("company_meetings", _C, n, r, False) for n, r in [("HR interview scheduling", 9), ("Technical interview scheduling", 9), ("Official office meeting", 9),
+        ("IT project meeting", 9), ("Business discussion", 9), ("Vendor meeting", 9), ("Client meeting", 9), ("Corporate meeting", 9),
+        ("Management meeting", 9), ("Panel interview", 9), ("Professional group meeting", 9), ("Bulk interview scheduling", 9),
+        ("Official meeting report", 9), ("Corporate meeting report", 9)]],
     *[("lead_packs", _A, f"{n} valid lead{'s' if n != '1' else ''}", r, False) for n, r in [("1", 1), ("10", 9), ("25", 19), ("50", 35), ("100", 69),
         ("250", 149), ("500", 249), ("1,000", 449), ("5,000", 1999), ("10,000", 3499)]],
     *[("company_installs", _C, f"Target {n} installations", r, False) for n, r in [("100", 19), ("500", 39), ("1,000", 69), ("5,000", 199), ("10,000", 349),
         ("25,000", 599), ("50,000", 999), ("100,000", 1999), ("500,000", 5999), ("1,000,000", 9999)]],
+    ("leads", _A, "Valid lead response", 1, False),  # = ads CPL (one SKU, §7)
+    # §7 ad rate card — PROPOSED, not market-validated, OFF. Glow + approved public web only; never Hush.
+    *[("ads", _A, n, r, False) for n, r in [("Campaign setup", 5), ("Optional creative review", 0), ("Minimum campaign budget", 50),
+        ("CPM per 1,000 valid impressions", 20), ("CPC per valid click", 2), ("CPV per qualified view", 1),
+        ("CPI per attributed valid install", 5), ("CPA per approved conversion", 10), ("Fixed placement per day", 99)]],
     *[("credit_packs", _A, f"{n} package", r, False) for n, r in [("Mini", 10), ("Basic", 25), ("Standard", 50), ("Professional", 100), ("Business", 250),
         ("Corporate", 500), ("Enterprise", 1000)]],
 ]
 SECTIONS = tuple(dict.fromkeys(s for s, *_ in SEED))
-NOTE = {"installs": "Target, not guaranteed", "company_installs": "Target, not guaranteed", "verification": "Refundable if not approved",
+
+# India pricing spec (28 Nov) — activation status. APPROVED amounts only: professional service fee ₹1–₹9, prepaid
+# credit packs ₹10–₹1,000, company review ₹49 (refundable if not performed). §12 historical V2 lines (install target
+# packages, lead bundles) are REFERENCE ONLY: seeded disabled and can never be activated. Proposed amounts (ad rate
+# card, plans) are disabled sandbox SKUs until the owner approves them.
+HISTORICAL = {"installs", "company_installs", "lead_packs"}
+PROPOSED = {"ads"}  # §7 ad rate card: disabled sandbox SKUs until the owner approves; CPL is leads.valid_lead_response
+ADS_CPL = "leads.valid_lead_response"
+RANGE = {"service": (100, 900), "pack": (1000, 100_000), "review": (4900, 4900)}
+
+
+def graduated(tiers: list[dict], qty: int) -> dict:
+    """§5 slab simulator. tiers: [{"from": 1, "to": 10, "unit": 500}, {"from": 11, "to": 50, "unit": 400}, {"from": 51, "unit": 300}]
+    (paise, inclusive bounds, last tier open). Rejects gaps/overlaps. Returns itemised lines + total; no auto discounts."""
+    if qty < 1: raise ValueError("qty must be ≥ 1")
+    exp = 1; lines = []; left = qty
+    for n, t in enumerate(tiers):
+        if t["from"] != exp: raise ValueError(f"tier {n + 1}: gap or overlap at {exp}")
+        hi = t.get("to")
+        if hi is None and n != len(tiers) - 1: raise ValueError("only the last tier may be open-ended")
+        if hi is not None and hi < t["from"]: raise ValueError(f"tier {n + 1}: to < from")
+        take = left if hi is None else min(left, hi - t["from"] + 1)
+        if take > 0: lines.append({"from": t["from"], "to": hi, "qty": take, "unit": t["unit"], "amount": take * t["unit"]}); left -= take
+        exp = (hi or 0) + 1
+    if left: raise ValueError("quantity exceeds the last tier")
+    return {"lines": lines, "total": sum(x["amount"] for x in lines)}
+_SVC = dict(payer="buyer", beneficiary="platform", unit="item", channel="app_web", taxClass="gst_inclusive_pending_ca_review",
+            refundPolicy="refund_if_not_delivered", entitlement="one_service", feeType="service")
+META: dict[str, dict] = {
+    "jobs": {**_SVC, "module": "work", "unit": "posting", "entitlement": "one_posting"},
+    "meetings": {**_SVC, "module": "work", "unit": "meeting", "entitlement": "one_meeting"},
+    "leads": {**_SVC, "module": "reach", "unit": "form_or_valid_response", "payer": "advertiser", "entitlement": "lead_tools",
+              "refundPolicy": "invalid_leads_reversed"},
+    "verification": {**_SVC, "module": "work", "unit": "review", "feeType": "review", "entitlement": "one_review",
+                     "refundPolicy": "refund_if_review_not_performed"},
+    "company_jobs": {**_SVC, "module": "work", "unit": "posting", "payer": "employer", "entitlement": "one_posting"},
+    "company_meetings": {**_SVC, "module": "work", "unit": "meeting", "payer": "employer", "entitlement": "one_meeting"},
+    "credit_packs": {**_SVC, "module": "wallet", "unit": "pack", "feeType": "pack", "entitlement": "service_credits",
+                     "refundPolicy": "unused_credits_refundable_no_cash_out"},
+    "ads": {**_SVC, "module": "reach", "unit": "per_rate_card_unit", "payer": "advertiser", "channel": "glow_and_approved_web",
+            "feeType": "ad_rate", "entitlement": "valid_delivery_only", "refundPolicy": "unspent_budget_refundable"},
+    **{k: {**_SVC, "module": "reach", "unit": "package", "payer": "advertiser", "feeType": "historical", "entitlement": "none",
+           "refundPolicy": "not_sold"} for k in HISTORICAL},
+}
+
+def status_of(section: str) -> str: return "historical" if section in HISTORICAL else "proposed" if section in PROPOSED else "approved"
+
+def check_live(section: str, code: str, price: int, active: bool):
+    """Refuse any state that would put an unapproved amount live."""
+    if not active: return
+    st = status_of(section)
+    if st != "approved": raise HTTPException(409, f"{code}: {st} line — reference only, cannot be activated")
+    lo, hi = RANGE[META[section]["feeType"]]
+    if not lo <= price <= hi: raise HTTPException(409, f"{code}: ₹{price / 100:g} is outside the approved range ₹{lo / 100:g}–₹{hi / 100:g}")
+NOTE = {"installs": "Historical reference only — not sold; installs are never guaranteed", "company_installs": "Historical reference only — not sold; installs are never guaranteed",
+        "lead_packs": "Historical reference only — leads are ₹1 per valid response from a prepaid budget",
+        "company_jobs": "Media budget, if any, is separate", "company_meetings": "Candidates never pay an interview fee", "verification": "Refundable if not approved",
         "credit_packs": "Prepaid service credits: non-transferable, no cash-out"}
 
 def code_of(section: str, name: str) -> str: return f"{section}.{re.sub(r'[^a-z0-9]+', '_', name.lower().replace(',', '')).strip('_')}"[:60]
@@ -111,17 +172,32 @@ def _snap(items) -> dict: return {i.code: {"price": i.price, "active": i.active,
 def ensure(db: Session) -> int:
     """Seed Appendix B once (as version 1); returns the current book version."""
     v = db.scalar(select(func.max(PriceBookVersion.version)))
-    if v: return v
+    if v: return _reconcile(db, v)
     items = []
     for n, (s, aud, name, rupees, ref) in enumerate(SEED):
         c = code_of(s, name)
-        if not db.get(PriceItem, c): items.append(PriceItem(code=c, section=s, audience=aud, name=name, price=rupees * 100, refundable=ref, active=True, order_no=n))
+        if not db.get(PriceItem, c): items.append(PriceItem(code=c, section=s, audience=aud, name=name, price=rupees * 100, refundable=ref, active=status_of(s) == "approved", order_no=n))
     db.add_all(items); db.flush()
     db.add(PriceBookVersion(version=1, snapshot=_snap(db.scalars(select(PriceItem))), note="Appendix B launch prices", by="system")); db.flush()
     return 1
 
+def _reconcile(db: Session, v: int) -> int:
+    """A book seeded before the India pricing spec: switch off historical lines, cap out-of-range live prices (new
+    version; accepted quotes/orders keep their own snapshot — never retroactive)."""
+    bad = [i for i in db.scalars(select(PriceItem).where(PriceItem.active.is_(True)))
+           if status_of(i.section) != "approved" or not RANGE[META[i.section]["feeType"]][0] <= i.price <= RANGE[META[i.section]["feeType"]][1]]
+    if not bad: return v
+    for i in bad:
+        if status_of(i.section) == "approved": i.price = max(RANGE[META[i.section]["feeType"]][0], min(i.price, RANGE[META[i.section]["feeType"]][1]))
+        else: i.active = False
+        i.updated_at = M.now_ms()
+    v += 1
+    db.add(PriceBookVersion(version=v, snapshot=_snap(db.scalars(select(PriceItem))), note="India pricing spec 28 Nov: historical lines off, approved ranges", by="system"))
+    db.flush(); return v
+
 def ij(i: PriceItem, admin: bool = False) -> dict:
-    d = {"code": i.code, "section": i.section, "audience": i.audience, "name": i.name, "price": i.price, "refundable": i.refundable, "note": NOTE.get(i.section)}
+    d = {"code": i.code, "section": i.section, "audience": i.audience, "name": i.name, "price": i.price, "refundable": i.refundable, "note": NOTE.get(i.section),
+         "status": status_of(i.section), **META.get(i.section, {})}
     if admin: d |= {"active": i.active, "draft": i.draft, "draftBy": i.draft_by or None, "updatedAt": i.updated_at}
     return d
 
@@ -251,6 +327,7 @@ def put_draft(code: str, b: DraftIn, a: M.User = Depends(perm("finance.write")),
     ensure(db); i = _item(db, code)
     d = {k: v for k, v in b.model_dump().items() if v is not None}
     if not d: raise HTTPException(400, "Nothing to change")
+    nd = {**(i.draft or {}), **d}; check_live(i.section, code, nd.get("price", i.price), nd.get("active", i.active))
     i.draft = {**(i.draft or {}), **d}; i.draft_by = a.handle; i.updated_at = M.now_ms()
     audit(db, a.handle, "price.draft", f"{code} {d}"[:300]); db.commit(); return ij(i, True)
 
@@ -258,6 +335,15 @@ def put_draft(code: str, b: DraftIn, a: M.User = Depends(perm("finance.write")),
 def drop_draft(code: str, a: M.User = Depends(perm("finance.write")), db: Session = Depends(get_db)):
     i = _item(db, code); i.draft, i.draft_by = None, ""
     audit(db, a.handle, "price.draft_drop", code); db.commit(); return ij(i, True)
+
+class SimIn(BaseModel):
+    tiers: list[dict] = Field(min_length=1, max_length=20); qty: int = Field(ge=1, le=1_000_000)
+
+@router.post("/admin/prices/simulate")
+def simulate(b: SimIn, a: M.User = Depends(FIN)):
+    """Quote simulator (preview only — nothing is saved or charged)."""
+    try: return graduated(b.tiers, b.qty)
+    except (ValueError, KeyError, TypeError) as e: raise HTTPException(400, str(e))
 
 class PublishIn(BaseModel): note: str = Field(default="", max_length=300)
 
@@ -272,6 +358,7 @@ def publish(b: PublishIn, a: M.User = Depends(perm("finance.write")), db: Sessio
     drafts = [i for i in drafts if i.draft]
     if not drafts: raise HTTPException(409, "No drafts to publish")
     from . import makerchecker as MC  # a price change is a policy change: second person when maker-checker is on
+    for i in drafts: check_live(i.section, i.code, i.draft.get("price", i.price), i.draft.get("active", i.active))
     if (g := MC.gate(db, a, "policy", "prices.publish", b.model_dump(), 0, f"publish {len(drafts)} price changes: {b.note}"[:300])): return g
     for i in drafts:
         for k in ("price", "active", "name"):
@@ -297,7 +384,10 @@ def rollback(b: RollbackIn, a: M.User = Depends(perm("finance.write")), db: Sess
     if (g := MC.gate(db, a, "policy", "prices.rollback", b.model_dump(), 0, f"roll prices back to v{b.version}")): return g
     for i in db.scalars(select(PriceItem)):
         s = x.snapshot.get(i.code)
-        if s: i.price, i.active, i.name = s["price"], s["active"], s["name"]
+        if s:
+            try: check_live(i.section, i.code, s["price"], s["active"])
+            except HTTPException: s = {**s, "active": False}  # never re-activate an unapproved line by rolling back
+            i.price, i.active, i.name = s["price"], s["active"], s["name"]
         else: i.active = False  # added after that version: switched off, not deleted
         i.draft, i.draft_by, i.updated_at = None, "", M.now_ms()
     v = _new_version(db, a, f"rollback to v{b.version}")

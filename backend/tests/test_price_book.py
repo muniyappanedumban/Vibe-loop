@@ -18,11 +18,12 @@ def _pay(client, r):
 def test_appendix_b_seeded_active(client, riya):
     r = client.get("/pricing").json()
     codes = {i["code"]: i for i in r["items"]}
-    assert len(codes) == len(PB.SEED) and r["gstInclusive"] and r["minDirect"] == 1000
+    live = [x for x in PB.SEED if PB.status_of(x[0]) == "approved"]
+    assert len(codes) == len(live) and r["gstInclusive"] and r["minDirect"] == 1000
     assert codes["jobs.individual_job_posting"]["price"] == 500
     assert codes["verification.company_verification_review"]["price"] == 4900 and codes["verification.company_verification_review"]["refundable"]
-    assert codes["company_installs.target_1000000_installations"]["price"] == 999900
-    assert codes["installs.target_10_installations"]["note"] == "Target, not guaranteed"
+    assert not any(c.split(".")[0] in PB.HISTORICAL for c in codes)  # §12 historical lines never sold
+    assert codes["leads.valid_lead_response"]["price"] == 100 and codes["company_jobs.bulk_recruitment_campaign_setup"]["price"] == 900
     assert [i["price"] for i in r["items"] if i["section"] == "credit_packs"] == [1000, 2500, 5000, 10000, 25000, 50000, 100000]
     assert client.get("/pricing?section=meetings").json()["items"][0]["section"] == "meetings"
 
@@ -119,3 +120,50 @@ def test_verification_fee_refunded_when_not_reviewed(client, riya, sandbox):
     rows = db.scalars(select(RR.Refund).where(RR.Refund.order_id == r["orderId"])).all()
     assert len(rows) == 1 and rows[0].status == "requested" and rows[0].requested_by == "system:price_book"
     db.close()
+
+
+def test_every_live_price_in_approved_range_and_tagged(client):
+    for i in client.get("/pricing").json()["items"]:
+        lo, hi = PB.RANGE[i["feeType"]]
+        assert lo <= i["price"] <= hi, i["code"]
+        assert all(i.get(k) for k in ("payer", "beneficiary", "unit", "module", "channel", "taxClass", "refundPolicy", "entitlement", "feeType", "status"))
+        assert i["status"] == "approved"
+
+
+def test_historical_and_out_of_range_refused(client, admin):
+    assert client.put("/admin/prices/lead_packs.10_valid_leads", json={"active": True}, headers=admin).status_code == 409
+    assert client.put("/admin/prices/installs.target_10_installations", json={"active": True}, headers=admin).status_code == 409
+    assert client.put("/admin/prices/jobs.individual_job_posting", json={"price": 1900}, headers=admin).status_code == 409
+    assert client.put("/admin/prices/credit_packs.mini_package", json={"price": 200000}, headers=admin).status_code == 409
+    assert client.put("/admin/prices/verification.company_verification_review", json={"price": 29900}, headers=admin).status_code == 409
+
+
+def test_old_book_reconciled_forward_only(client):
+    db = SessionLocal(); PB.ensure(db)
+    i = db.get(PB.PriceItem, "installs.target_100_installations"); i.active = True
+    j = db.get(PB.PriceItem, "company_jobs.it_job_posting"); j.price = 1900; db.commit()
+    v0 = db.scalar(PB.select(PB.func.max(PB.PriceBookVersion.version)))
+    v = PB.ensure(db); db.commit()
+    assert v == v0 + 1 and not db.get(PB.PriceItem, "installs.target_100_installations").active
+    assert db.get(PB.PriceItem, "company_jobs.it_job_posting").price == 900
+    assert PB.ensure(db) == v  # idempotent
+    db.close()
+
+
+def test_ad_rate_card_proposed_off_and_one_cpl():
+    ads = [x for x in PB.SEED if x[0] == "ads"]
+    assert len(ads) == 9 and PB.status_of("ads") == "proposed"
+    assert not any("lead" in n.lower() for _, _, n, *_ in ads) and PB.ADS_CPL == "leads.valid_lead_response"
+
+
+def test_ad_rate_card_cannot_go_live(client, admin):
+    assert "ads.cpc_per_valid_click" not in {i["code"] for i in client.get("/pricing").json()["items"]}
+    assert client.put("/admin/prices/ads.cpc_per_valid_click", json={"active": True}, headers=admin).status_code == 409
+
+
+def test_graduated_slab_simulator(client, admin, riya):
+    tiers = [{"from": 1, "to": 10, "unit": 500}, {"from": 11, "to": 50, "unit": 400}, {"from": 51, "unit": 300}]
+    r = client.post("/admin/prices/simulate", json={"tiers": tiers, "qty": 60}, headers=admin).json()
+    assert r["total"] == 24000 and [l["qty"] for l in r["lines"]] == [10, 40, 10]
+    assert client.post("/admin/prices/simulate", json={"tiers": [{"from": 1, "to": 10, "unit": 500}, {"from": 12, "unit": 400}], "qty": 5}, headers=admin).status_code == 400
+    assert client.post("/admin/prices/simulate", json={"tiers": tiers, "qty": 60}, headers=riya).status_code == 403
