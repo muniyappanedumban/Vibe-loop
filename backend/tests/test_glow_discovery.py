@@ -58,3 +58,19 @@ def test_focus_viewing_panels(client, admin, riya):
     assert client.put("/admin/glow/discovery", json={"focus": {"panels": ["comments"]}}, headers=admin).status_code == 400
     client.put("/admin/glow/discovery", json={"focus": {"panels": ["counts", "sponsored"]}}, headers=admin)
     assert client.get("/discovery/options", headers=riya).json()["focus"] == ["counts", "sponsored"]
+
+def test_loop_pulse_counts_distinct_valid_commenters(client, admin, riya):
+    from app.db import SessionLocal as SL
+    assert client.get("/discovery/pulse?state=TN", headers=riya).status_code == 403
+    _cfg(client, admin, loopPulse=True)
+    db = SL(); me = db.get(M.User, "usr_riya"); me.state = "TN"; [setattr(x, "created_at", 0) for x in db.query(M.User).all()]; db.commit(); db.close()
+    pid = client.post("/posts", json={"kind": "thought", "text": "Best filter coffee in Coimbatore?"}, headers=riya).json()["id"]
+    for e in ("u4", "u5", "u6"):
+        h = login(client, f"{e}@demo.vibeloop.app")
+        client.post(f"/posts/{pid}/comments", json={"text": "Annapoorna!"}, headers=h); client.post(f"/posts/{pid}/comments", json={"text": "again"}, headers=h)
+    client.put("/admin/glow/discovery", json={"pulse": {"minCommenters": 3}}, headers=admin)
+    r = client.get("/discovery/pulse?state=tn", headers=riya).json()
+    hit = [x for x in r["items"] if x["id"] == pid]; assert hit and hit[0]["pulse"]["commenters"] == 3
+    client.put("/admin/glow/discovery", json={"pulse": {"minCommenters": 4}}, headers=admin)
+    assert all(x["id"] != pid for x in client.get("/discovery/pulse?state=TN", headers=riya).json()["items"])
+    assert client.put("/admin/glow/discovery", json={"pulse": {"windowHours": 0}}, headers=admin).status_code == 400

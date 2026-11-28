@@ -7,6 +7,10 @@ F002 glow.discovery.timebox → features.timeBox (OFF by default)
 F001 glow.discovery.mood → features.moodDiscovery (OFF by default)
   GET /discovery/moods                 the admin's mood labels (on, ordered by weight); OFF → 403, the app shows normal Drift
   GET /discovery/mood?key=Happy        FINITE list (maxItems) of visible public posts tagged with that mood (post.mood or #tag)
+F006 glow.pulse → features.loopPulse (OFF by default)
+  GET /discovery/pulse?state=TN        public Drops by authors in that state (default: mine), ranked by DISTINCT valid
+                                       commenters in the window; held comments, the author's own, and accounts newer than
+                                       N days don't count; below minCommenters a Drop isn't shown (no fake activity).
 F013 glow.focus → features.focusViewing (OFF by default)
   The viewer's own "Focus" toggle hides the optional panels the admin lists (counts, sound chip, product tags, reaction
   strip; "sponsored" only if the admin adds it). GET /discovery/options returns {focus: [panels]} when ON.
@@ -32,8 +36,9 @@ STAFF = perm("config")
 SCOPES = ("history", "interests", "notInterested")
 MOODS = [{"key": k, "label": k, "emoji": e, "category": c, "weight": w, "on": True} for k, e, c, w in
          [("Happy", "😊", "feel", 50), ("Funny", "😂", "feel", 45), ("Inspiring", "✨", "grow", 40), ("Relaxing", "🌿", "calm", 35), ("Emotional", "💗", "feel", 30)]]
+PULSE_DEFAULTS = {"windowHours": 48, "minCommenters": 3, "maxItems": 20, "excludeHeld": True, "excludeNewAccountsDays": 3}
 FOCUS_PANELS = ("counts", "sound", "products", "reactionsStrip", "sponsored")
-DEFAULTS = {"focus": {"panels": ["counts", "sound", "products", "reactionsStrip"]}, "mood": {"moods": MOODS, "maxItems": 40},
+DEFAULTS = {"pulse": PULSE_DEFAULTS, "focus": {"panels": ["counts", "sound", "products", "reactionsStrip"]}, "mood": {"moods": MOODS, "maxItems": 40},
             "timebox": {"durations": [5, 10, 20], "customMaxMin": 60, "maxItems": 30, "photoSec": 8},
             "reset": {"scopes": list(SCOPES)}}
 WINDOW_DAYS = 14
@@ -75,6 +80,25 @@ def mood_list(key: str = Query(..., min_length=1, max_length=30), u: M.User = De
                        .order_by((M.Post.views + M.Post.shares * 5).desc(), M.Post.at.desc()).limit(300)).all()
     out = [p for p in cands if can_see(db, p, u)][: int(cfg["maxItems"])]
     return {"mood": {k2: m.get(k2) for k2 in ("key", "label", "emoji")}, "finite": True, "count": len(out), "items": posts_json(db, out, u)}
+
+@router.get("/discovery/pulse")
+def pulse(state: str | None = Query(None, pattern=r"^[A-Za-z]{2,3}$"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u, "loopPulse"); cfg = settings(db)["pulse"]; st = (state or u.state or "").upper()
+    if not st: raise HTTPException(400, "Pick a state")
+    from sqlalchemy import func, distinct
+    from .routes_feed import can_see
+    from .serial import posts_json
+    now = M.now_ms(); since = now - int(cfg["windowHours"]) * 3_600_000; young = now - int(cfg["excludeNewAccountsDays"]) * 86_400_000
+    C, P, U = M.Comment, M.Post, M.User
+    au = M.User.__table__.alias("au2")
+    q = (select(C.post_id, func.count(distinct(C.by)).label("n")).select_from(C).join(P, P.id == C.post_id).join(U, U.id == C.by).join(au, au.c.id == P.author_id)
+         .where(C.at >= since, C.by != P.author_id, P.hidden.is_(False), P.audience == "public", U.suspended.is_(False), U.created_at <= young, func.upper(au.c.state) == st))
+    if cfg["excludeHeld"]: q = q.where(C.held.is_(False))
+    rows = db.execute(q.group_by(C.post_id).having(func.count(distinct(C.by)) >= int(cfg["minCommenters"])).order_by(func.count(distinct(C.by)).desc()).limit(int(cfg["maxItems"]) * 2)).all()
+    n = dict(rows); posts = [p for p in (db.get(P, pid) for pid, _ in rows) if p and can_see(db, p, u)][: int(cfg["maxItems"])]
+    items = posts_json(db, posts, u)
+    for it in items: it["pulse"] = {"commenters": n.get(it["id"], 0)}
+    return {"state": st, "windowHours": cfg["windowHours"], "finite": True, "items": items}
 
 @router.get("/discovery/options")
 def options(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -137,6 +161,13 @@ def admin_put(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Dep
         if not (isinstance(t["durations"], list) and 1 <= len(t["durations"]) <= 6 and all(isinstance(x, int) and 1 <= x <= 240 for x in t["durations"])): raise HTTPException(400, "durations: 1–6 whole minutes, 1–240")
         if not (1 <= int(t["customMaxMin"]) <= 240 and 1 <= int(t["maxItems"]) <= 200 and 1 <= int(t["photoSec"]) <= 60): raise HTTPException(400, "customMaxMin 1–240, maxItems 1–200, photoSec 1–60")
         cur["timebox"] = t
+    if "pulse" in b:
+        pu = {**cur["pulse"], **b["pulse"]}
+        rng = {"windowHours": (1, 720), "minCommenters": (1, 1000), "maxItems": (1, 100), "excludeNewAccountsDays": (0, 365)}
+        for k, (lo, hi) in rng.items():
+            if not isinstance(pu[k], int) or not lo <= pu[k] <= hi: raise HTTPException(400, f"pulse.{k} must be {lo}–{hi}")
+        if not isinstance(pu["excludeHeld"], bool): raise HTTPException(400, "pulse.excludeHeld must be true/false")
+        cur["pulse"] = pu
     if "focus" in b:
         ps = (b["focus"] or {}).get("panels", [])
         if not isinstance(ps, list) or any(x not in FOCUS_PANELS for x in ps): raise HTTPException(400, f"panels: {', '.join(FOCUS_PANELS)}")

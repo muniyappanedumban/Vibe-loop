@@ -7,9 +7,10 @@ import { Screen, Header, Card, Btn, Chip, Row, useToast } from '../components/UI
 import { call } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { PostCard } from './Social';
+import { IN_STATES } from '../lib/india';
 
 type Opts = { timebox: { durations: number[]; customMaxMin: number } | null; reset: string[] | null; mood?: boolean };
-export const useDiscoveryFlag = (k: 'timeBox' | 'discoveryReset' | 'moodDiscovery' | 'communityQuestions' | 'creatorRequests') => useConfig(s => s.cfg.features[k] === true);
+export const useDiscoveryFlag = (k: 'timeBox' | 'discoveryReset' | 'moodDiscovery' | 'communityQuestions' | 'creatorRequests' | 'loopPulse') => useConfig(s => s.cfg.features[k] === true);
 
 export function TimeBox({ navigation }: any) {
   const [o, setO] = useState<Opts | null>(null); const [min, setMin] = useState<number | null>(null);
@@ -72,6 +73,20 @@ export function MoodDiscovery({ navigation, route }: any) {
           <Card style={{ alignItems: 'center', marginBottom: 40 }}><Text style={T.h3}>That's all for this mood</Text><Text style={[T.small, { textAlign: 'center', marginTop: 4 }]}>Pick another mood, or go back to Drift.</Text></Card>
         </>) : <Card><Text style={T.body}>No Drops with this mood yet.</Text></Card>) : <Text style={T.small}>Choose a mood above.</Text>}
       </>)}
+    </Screen>
+  );
+}
+
+/** F006 LoopPulse: regional discussions ranked by how many different real people are talking (never padded). */
+export function LoopPulse({ navigation }: any) {
+  const [st, setSt] = useState<string | null>(null); const [d, setD] = useState<{ state: string; windowHours: number; items: any[] } | null>(null); const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { setErr(null); call<any>('GET', `/discovery/pulse${st ? `?state=${st}` : ''}`).then(r => { setD(r); if (!st) setSt(r.state); }).catch(e => setErr(e.message)); }, [st]);
+  return (
+    <Screen>
+      <Header title="Pulse" sub={d ? `What ${IN_STATES.find(x => x.code === d.state)?.name ?? d.state} is talking about · last ${d.windowHours} h` : 'Regional discussions'} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} style={{ marginBottom: S.md, flexGrow: 0 }}>{IN_STATES.map(x => <Chip key={x.code} label={x.name} active={st === x.code} onPress={() => setSt(x.code)} />)}</ScrollView>
+      {err ? <Card><Text style={T.body}>{err}</Text></Card> : !d ? <Text style={T.small}>Loading…</Text> : !d.items.length ? <Card><Text style={T.body}>No busy discussions here right now.</Text></Card>
+        : d.items.map(p => <View key={p.id}><Text style={[T.tiny, { marginBottom: 4 }]}>{p.pulse?.commenters} PEOPLE TALKING</Text><PostCard p={p} navigation={navigation} /></View>)}
     </Screen>
   );
 }

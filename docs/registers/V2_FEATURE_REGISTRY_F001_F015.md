@@ -8,7 +8,7 @@ Source rows: .coord/OWNER_SPEC_V2_FEATURE_REGISTRY.md (owner's verbatim F-table,
 | F003 | glow.trails | `features.loopTrails` (OFF) · /trails kind=trail: ordered own Drops, resume, completion rule (all/percent) · app Trails/TrailView/TrailNew | BUILT |
 | F004 | glow.local | Places + Nearby (`features.places`, routes_places.py, Nearby.tsx) | MAPPED (reuse key) |
 | F005 | glow.spaces | Towns/Hoods communities (`features.towns`) | MAPPED (reuse key) |
-| F006 | glow.pulse | creator Pulse analytics exist (pulse.py) — a discovery "pulse" is undefined | NEEDS OWNER TEXT |
+| F006 | glow.pulse | `features.loopPulse` (OFF) · GET /discovery/pulse?state= ranked by distinct valid commenters in window; held/own/new-account comments excluded; minCommenters floor · app Pulse | BUILT |
 | F007 | glow.passport | Creator Passport (vlq #331, vibeloop3) — own switch there, OFF | IN PROGRESS elsewhere |
 | F008 | glow.questions | `features.communityQuestions` (OFF) · /asks kind=question, votes, video answers, quotas, admin hide · migration e7f9b1d3c5a8 | BUILT |
 | F009 | glow.moments | Hush Moments (vlq #335, vibeloop2) is Hush; a Glow "moments" surface is undefined | NEEDS OWNER TEXT |
