@@ -38,3 +38,18 @@ def test_staff_routes_answer(client, admin):
     acc = client.get("/admin/journal/accounts", headers=admin).json()
     assert acc and all({"account", "type", "partyAccount"} <= set(x) for x in acc)
     assert client.get("/admin/campaigns/nope/report", headers=admin).status_code == 404
+
+
+def test_addon_moderation_routes(client, admin, riya):
+    """Add-on staff actions: refused for ordinary users; for staff they answer and are audited."""
+    calls = [("delete", "/admin/addons/b10/relays/links/nope"), ("delete", "/admin/addons/b15/appreciations/nope"),
+             ("post", "/admin/addons/b4/meetups/nope/cancel"), ("post", "/admin/addons/b6/birthdays/remind"),
+             ("delete", "/admin/addons/spark/answers/nope")]
+    for m, p in calls: assert getattr(client, m)(p, headers=riya).status_code in (401, 403), p
+    for m, p in calls:
+        r = getattr(client, m)(p, headers=admin)
+        assert (r.status_code == 404) if "meetups" in p else (r.status_code == 200), (p, r.status_code)
+    assert isinstance(client.post("/admin/addons/b6/birthdays/remind", headers=admin).json()["sent"], int)
+    with SessionLocal() as db:
+        acts = {x.action for x in db.query(M.Audit).filter(M.Audit.action.like("addons.%"))}
+    assert {"addons.b10_relay_link_remove", "addons.b15.appreciation_remove", "addons.b6_bday_remind", "addons.spark_remove"} <= acts
