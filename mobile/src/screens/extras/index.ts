@@ -111,3 +111,6 @@ ADDON_ENTRIES.push({ route: 'CallLinks', title: 'Call links', sub: 'Let someone 
 // Social roadmap originals (vlq #248): Secret Cheer, First 100 Club, Color Day, 60-Second Fame
 import { Cheers, First100, ColorDay, Fame } from '../SocOriginals';
 Object.assign(ADDON_SCREENS, { Cheers, First100, ColorDay, Fame });
+// Service status (EM-17-128)
+import { ServiceStatus } from '../ServiceStatus';
+Object.assign(ADDON_SCREENS, { ServiceStatus });
