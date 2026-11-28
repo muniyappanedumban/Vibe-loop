@@ -3,7 +3,7 @@
 import React from 'react';
 import { isRtl, DIRECTIONAL } from '../lib/rtl';
 import Svg, { Path, Circle, Rect, G, Defs, LinearGradient, Stop } from 'react-native-svg';
-import { C, PRISM } from '../theme/tokens';
+import { C, PRISM, ICON } from '../theme/tokens';
 
 export type IconName =
   | 'home' | 'loops' | 'plus' | 'library' | 'user' | 'bell' | 'search' | 'back' | 'chevron'
@@ -86,7 +86,7 @@ const P: Record<IconName, (c: string) => React.ReactNode> = {
 const LINE_ONLY = new Set<IconName>(['check', 'back', 'chevron', 'undo', 'redo', 'link', 'fingerprint', 'trash', 'download', 'live', 'plus', 'close', 'pause', 'hash', 'chart', 'wave', 'wand', 'text', 'scissors', 'more', 'graph']);
 const isLight = (c: string) => /^#f|^#e|^white|^rgba\(255/i.test(c);
 
-export function Icon({ name, size = 22, color = C.ink, stroke = 2, duo = true }: { name: IconName; size?: number; color?: string; stroke?: number; duo?: boolean }) {
+export function Icon({ name, size = ICON.size, color = C.ink, stroke = 2, duo = true }: { name: IconName; size?: number; color?: string; stroke?: number; duo?: boolean }) {
   const gid = 'gi' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
   const fill = duo && !LINE_ONLY.has(name);
   // On dark surfaces (white strokes) the glow is a white haze; on light surfaces it is the brand prism.

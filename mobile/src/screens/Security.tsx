@@ -32,7 +32,7 @@ export function SecurityCenter({ navigation }: any) {
       <Header title="Login & security" sub="Keep your @ID yours" />
       <Card>
         {sec.twoFactor !== false || mfa?.enabled ? <Row icon="lock" title="Two-factor sign-in" sub={mfa ? (mfa.enabled ? `On · ${mfa.recoveryCodesLeft} recovery codes left` : 'Off · add an authenticator app') : '…'}
-          right={mfa ? <Tag label={mfa.enabled ? 'ON' : 'OFF'} color={mfa.enabled ? '#12A27C' : C.inkSoft} bg={mfa.enabled ? C.mintSoft : C.line} /> : undefined} onPress={() => navigation.navigate('TwoFactor')} /> : null}
+          right={mfa ? <Tag label={mfa.enabled ? 'ON' : 'OFF'} color={mfa.enabled ? '#0D795C' : C.inkSoft} bg={mfa.enabled ? C.mintSoft : C.line} /> : undefined} onPress={() => navigation.navigate('TwoFactor')} /> : null}
         {sec.sessionList !== false ? <Row icon="layers" title="Your devices" sub="See where you're signed in and sign devices out" onPress={() => navigation.navigate('Devices')} /> : null}
         <Row icon="clock" title="Account activity" sub="Sign-ins, new devices and security changes" onPress={() => navigation.navigate('AccountActivity')} />
         <Row icon="link" title="Sign-in email" sub="Change the email you sign in with (codes to old + new inbox)" onPress={() => navigation.navigate('ChangeEmail')} />
@@ -78,7 +78,7 @@ export function TwoFactor({ navigation }: any) {
             </View>
           </Card>
         ) : st.enabled ? (<>
-          <Card><Row icon="check" tint="#12A27C" title="Two-factor is on" sub={`${st.recoveryCodesLeft} of 10 recovery codes left`} /></Card>
+          <Card><Row icon="check" tint="#0D795C" title="Two-factor is on" sub={`${st.recoveryCodesLeft} of 10 recovery codes left`} /></Card>
           <Section title="Change it">
             <Card>
               <Field label="Current authenticator or recovery code" value={code} onChangeText={setCode} autoCapitalize="none" placeholder="123456" />
@@ -129,7 +129,7 @@ export function Devices({ navigation }: any) {
         <Header title="Your devices" sub="Where your @ID is signed in" />
         {!d ? <Loading err={err} retry={reload} /> : (<>
           <Card>
-            {d.items.map(s => <Row key={s.id} icon={s.current ? 'check' : 'layers'} tint={s.current ? '#12A27C' : C.violet} title={s.device} sub={`${s.current ? 'This device · ' : ''}active ${ago(s.lastSeen)} · signed in ${ago(s.createdAt)}${s.ip ? ' · ' + s.ip : ''}`}
+            {d.items.map(s => <Row key={s.id} icon={s.current ? 'check' : 'layers'} tint={s.current ? '#0D795C' : C.violet} title={s.device} sub={`${s.current ? 'This device · ' : ''}active ${ago(s.lastSeen)} · signed in ${ago(s.createdAt)}${s.ip ? ' · ' + s.ip : ''}`}
               right={<Btn small kind={s.current ? 'ghost' : 'danger'} title="Sign out" disabled={busy} onPress={() => out(s)} />} />)}
             {!d.items.length ? <Text style={T.small}>No active devices.</Text> : null}
           </Card>
@@ -145,7 +145,7 @@ export function Devices({ navigation }: any) {
 const EV: Record<string, { label: string; icon: any; tint: string }> = {
   sign_in: { label: 'Signed in', icon: 'user', tint: C.violet }, new_device: { label: 'New device', icon: 'flag', tint: C.tangerine },
   mfa_failed: { label: 'Wrong two-factor code', icon: 'flag', tint: C.danger }, recovery_code_used: { label: 'Recovery code used', icon: 'lock', tint: C.tangerine },
-  '2fa_on': { label: 'Two-factor turned on', icon: 'lock', tint: '#12A27C' }, '2fa_off': { label: 'Two-factor turned off', icon: 'lock', tint: C.danger },
+  '2fa_on': { label: 'Two-factor turned on', icon: 'lock', tint: '#0D795C' }, '2fa_off': { label: 'Two-factor turned off', icon: 'lock', tint: C.danger },
   '2fa_reset_by_staff': { label: 'Two-factor reset by support', icon: 'lock', tint: C.danger }, recovery_codes_new: { label: 'New recovery codes', icon: 'lock', tint: C.violet },
   session_revoked: { label: 'Device signed out', icon: 'layers', tint: C.inkSoft }, sessions_revoked: { label: 'Devices signed out', icon: 'layers', tint: C.inkSoft },
 };
