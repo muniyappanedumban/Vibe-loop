@@ -141,6 +141,7 @@ from . import routes_social2; app.include_router(routes_social2.router)
 from . import routes_signature; app.include_router(routes_signature.router)
 from . import routes_render; app.include_router(routes_render.router)  # video render queue  # Blink Chains, Canvas, Watch-party, Personas  # comments v2, Mood viewers, notices v2, Hood kick/ban
 from . import routes_creator_safety; app.include_router(routes_creator_safety.router)  # CAT10K M099 creator safety
+from . import routes_pref_tools; app.include_router(routes_pref_tools.router)  # CAT10K M098/M100 media prefs, preference export, reset notifications
 from .perms import perm, STAFF_ROLES, EDITABLE_ROLES
 STAFF = ("owner",)  # kept for old imports; admin routes use perm()
 

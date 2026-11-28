@@ -21,6 +21,7 @@ export async function bootstrap() {
     privacy: so.privacy ?? s.privacy, reactionPack: so.reactionPack ?? s.reactionPack, lessons: so.lessons ?? s.lessons, profileMood: so.profileMood ?? s.profileMood, bio: so.bio || s.bio,
   }));
   useSession.setState({ lastSync: Date.now(), error: null });
+  require('./mediaPrefs').loadMediaPrefs();   // CAT10K M098.A06 autoplay preference follows the account
   // Pending follow requests I sent (private accounts) → "Requested" state on follow buttons. 403 = feature off.
   call<any>('GET', '/follow/requests').then(r => useSocial.setState({ requested: (r.outgoing ?? []).map((x: any) => x.user?.id).filter(Boolean) })).catch(() => useSocial.setState({ requested: [] }));
 }

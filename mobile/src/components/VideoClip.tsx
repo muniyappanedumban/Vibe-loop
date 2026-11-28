@@ -1,5 +1,6 @@
 // Plays a posted/recorded clip with its non-destructive edit: trim window, speed and timed captions (Auto Words style).
 // The original file is never modified — the edit is metadata applied at playback (PRD: non-destructive edits).
+import { useAutoplayAllowed } from '../lib/mediaPrefs';
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, AppState } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -23,7 +24,9 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
   const muted = sound ? prefMuted : fixedMuted;
   const [fg, setFg] = useState(AppState.currentState !== 'background');
   useEffect(() => { const sub = AppState.addEventListener('change', st => setFg(st === 'active')); return () => sub.remove(); }, []);
-  const playing = autoPlay && active && fg;
+  const autoOk = useAutoplayAllowed();   // CAT10K M098.A06: Always / Wi-Fi only / Never — tap to play when autoplay is off
+  const [tapped, setTapped] = useState(false);
+  const playing = autoPlay && (autoOk || tapped) && active && fg;
   const e: VideoEdit = { trimStart: 0, trimEnd: 0, speed: 1, ...(edit ?? {}), captions: Array.isArray(edit?.captions) ? edit!.captions : [] };   // render worker writes partial edit {render:'queued'}
   const player = useVideoPlayer(uri, p => { p.loop = true; p.muted = muted; p.playbackRate = e.speed || 1; if (e.trimStart) p.currentTime = e.trimStart; if (playing) p.play(); });
   const [t, setT] = useState(e.trimStart || 0);
@@ -50,6 +53,8 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
       <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />
       <LensOverlay lens={lens} city={city} />
       {cap ? <CaptionView c={cap} /> : null}
+      {autoPlay && !autoOk && !tapped ? <Pressable onPress={() => setTapped(true)} accessibilityRole="button" accessibilityLabel="Play video" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.25)' }]}>
+        <Svg width={56} height={56} viewBox="0 0 24 24"><Path d="M8 5.5v13l10-6.5z" fill="#fff" /></Svg></Pressable> : null}
       {sound ? <Pressable onPress={() => setPrefMuted(!muted)} hitSlop={12} accessibilityRole="button" accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'} accessibilityState={{ checked: !muted }} style={s.snd}>
         <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />{muted ? <Path d="m16 9.5 5 5m0-5-5 5" /> : <Path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}</Svg></Pressable> : null}
     </View>

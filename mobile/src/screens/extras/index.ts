@@ -47,3 +47,6 @@ ADDON_ENTRIES.push({ route: 'Diagnostics', title: 'Recovery & diagnostics', sub:
 import { HoodDiscover } from '../../chat/screens/HoodDiscover';
 Object.assign(ADDON_SCREENS, { HoodDiscover });
 ADDON_ENTRIES.push({ route: 'HoodDiscover', title: 'Find Hoods', sub: 'Communities by topic and language, saved Hoods', icon: 'user', module: 'hush' } as any);
+import { MediaPrefs } from '../MediaPrefs';
+Object.assign(ADDON_SCREENS, { MediaPrefs });
+ADDON_ENTRIES.push({ route: 'MediaPrefs', title: 'Media & preferences', sub: 'Autoplay, export preferences, reset notifications', icon: 'user', module: 'glow' } as any);

@@ -1,0 +1,67 @@
+"""CAT10K preference tools (vibeloop4):
+  M098.A06 Autoplay                             GET/PUT /me/media-prefs {autoplay: always|wifi|never} (VideoClip honours it)
+  M098.A10 Preference export (also M095.A03, M091.A06)  GET /me/preferences/export — one JSON of every preference we keep
+  M100.A09 Reset notifications                  POST /me/notifications/reset — push categories, quiet hours and per-activity
+                                                switches back to defaults (other people's features keep their own keys)
+Stored in User.settings (media), existing stores are read, never copied. Each behind its catalogue switch.
+"""
+from typing import Literal
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .security import current_user, audit
+from . import catalog10k as K
+
+router = APIRouter()
+ITEM = {"autoplay": K.item_id(98, 6, 2), "export": K.item_id(98, 10, 1), "reset": K.item_id(100, 9, 1)}
+MEDIA_DEFAULT = {"autoplay": "wifi"}
+
+
+def media(u: M.User) -> dict: return {**MEDIA_DEFAULT, **((u.settings or {}).get("media") or {})}
+
+class MediaIn(BaseModel):
+    autoplay: Literal["always", "wifi", "never"] | None = None
+
+@router.get("/me/media-prefs")
+def get_media(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    st = K.state(db)
+    return {**media(u), "available": {"autoplay": K.enabled(st, ITEM["autoplay"], "glow")}}
+
+@router.put("/me/media-prefs")
+def put_media(b: MediaIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if b.autoplay is not None: K.require_on(db, ITEM["autoplay"], "glow")
+    u.settings = {**(u.settings or {}), "media": {**media(u), **b.model_dump(exclude_none=True)}}
+    db.commit(); return get_media(u, db)
+
+@router.get("/me/preferences/export")
+def export(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    K.require_on(db, ITEM["export"], "glow")
+    s = u.settings or {}
+    out = {"exportedAt": M.now_ms(), "account": {"handle": u.handle},
+           "notifications": {"push": s.get("push") or {}, "quietHours": s.get("quietHours") or {"on": False}, "activity": s.get("activity") or {}},
+           "media": media(u), "privacy": {k: v for k, v in ((u.social or {}).get("privacy") or {}).items()},
+           "appearance": {k: s[k] for k in ("theme", "language", "lang") if k in s}}
+    try:
+        from .routes_wellbeing import prefs_of; out["wellbeing"] = prefs_of(db, u.id)
+    except Exception: pass
+    try:
+        from .content_prefs import ContentPref
+        out["contentPreferences"] = [{"module": r.module, "kind": r.kind, "targetType": r.target_type, "target": r.target, "scope": r.scope}
+                                     for r in db.scalars(select(ContentPref).where(ContentPref.user_id == u.id))]
+    except Exception: out["contentPreferences"] = []
+    try:
+        from .consents import history; out["consentHistory"] = history(db, u.id)
+    except Exception: pass
+    audit(db, u.handle, "preferences.export", ""); db.commit()
+    return out
+
+@router.post("/me/notifications/reset")
+def reset_notifications(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    K.require_on(db, ITEM["reset"], "glow")
+    s = {k: v for k, v in (u.settings or {}).items() if k not in ("push", "quietHours", "activity")}
+    u.settings = s; audit(db, u.handle, "notifications.reset", ""); db.commit()
+    from .push import get_push_prefs
+    return get_push_prefs(u, db)
