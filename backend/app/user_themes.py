@@ -42,8 +42,14 @@ def _cfg(db: Session, u: M.User | None) -> dict:
     return (R.resolve(db, u) or {}).get("appearance") or DEFAULT
 
 
-def _gate(db: Session, u: M.User | None, key: str):
+# CAT10K entries these features belong to (catalog10k.item_id): M005 Color studio · A01; M010 Theme library · A01 browse,
+# A09 export (publish), A10 report. The catalogue switch is the admin's kill switch on top of the appearance config.
+CAT = {"colorStudio": "00401", "sharedThemes": "00901", "publish": "00981", "report": "00991"}
+
+def _gate(db: Session, u: M.User | None, key: str, app: str = "glow", cat: str | None = None):
     if not (_cfg(db, u).get(key) or {}).get("enabled"): raise HTTPException(403, "This feature is turned off")
+    from .catalog10k import require_on
+    require_on(db, CAT[cat or key], app)
 
 
 def _kv(db: Session, ns: str, key: str):
@@ -111,7 +117,7 @@ def my_colors(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.put("/me/theme-colors")
 def set_colors(b: MyColorsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _gate(db, u, "colorStudio")
+    _gate(db, u, "colorStudio", "hush" if b.module == "hush" else "glow")
     c, notes = check(b.colors.model_dump(), b.adjust)
     r = _kv(db, "usertheme", u.id); v = dict(r.value) if r else {}
     v[b.module] = c; _put(db, "usertheme", u.id, v); db.commit()
@@ -154,7 +160,7 @@ def _theme_json(t: dict, mine: bool = False) -> dict:
 
 @router.post("/me/themes")
 def publish(b: ThemeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _gate(db, u, "sharedThemes")
+    _gate(db, u, "sharedThemes", cat="publish")
     cfg = _cfg(db, u); limit = int((cfg.get("sharedThemes") or {}).get("maxPublished", 10))
     mine = list((_kv(db, "themesby", u.id).value if _kv(db, "themesby", u.id) else []) or [])
     if len(mine) >= limit: raise HTTPException(409, f"You can publish up to {limit} themes — delete one first")
@@ -195,6 +201,7 @@ class ReportIn(BaseModel):
 
 @router.post("/themes/{code}/report")
 def report(code: str, b: ReportIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .catalog10k import require_on; require_on(db, CAT["report"], "glow")
     r = _kv(db, "themes", code.upper()[:16])
     if not r: raise HTTPException(404, "Theme not found")
     from .routes_speakup import new_code

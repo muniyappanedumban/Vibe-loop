@@ -1,0 +1,143 @@
+"""Staff access controls (EM-19, vlq #215). Enforced on every admin API call through perms.perm().
+
+  * Session lifetime: a staff token older than security.staffSessionHours (default 12) must sign in again (owner included).
+  * Admin IP allow-list: security.adminIpAllow (comma-separated IPs / CIDRs; empty = any). The owner is never locked out —
+    the owner is exempt, so a bad list can always be fixed.
+  * Scope per staff member (kv ns "staff_scope", key = user id): {modules: [hush|glow], zones: [state codes]}. Module scope is
+    enforced from the admin path (routes tagged hush/glow below, plus ?module=); zone scope is exposed via staff_zones() for
+    region-aware routes and enforced when a request names ?zone= / ?state=. Unscoped staff see everything their role allows.
+  * Break-glass (emergency access): a security_admin with 2FA can grant themselves full staff permissions for ≤ 60 minutes
+    with a reason. The owner and every security admin are notified; it is audited and expires on its own; it can be ended early.
+  * Private content: no role, including break-glass, has a permission that reads end-to-end encrypted messages — the server
+    can't decrypt them. Staff reach user content only through reports and lawful requests (see test).
+
+  GET/PUT /admin/staff/{uid}/scope · POST /admin/break-glass {reason, minutes} · DELETE /admin/break-glass · GET /admin/break-glass
+"""
+import ipaddress, time
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .security import audit, decode_access
+from .perms import perm
+
+router = APIRouter()
+from .stepup import require_step_up as _stepup   # EM-19-031: re-confirm identity before role / scope / break-glass changes
+SCOPE_NS, BG_NS = "staff_scope", "breakglass"
+BG_MAX_MIN = 60
+HUSH_PATHS = ("/admin/chat", "/admin/conv", "/admin/calls", "/admin/e2ee", "/admin/hush", "/admin/channels", "/admin/towns", "/admin/moods")
+GLOW_PATHS = ("/admin/posts", "/admin/feed", "/admin/flicks", "/admin/blinks", "/admin/sparks", "/admin/glow", "/admin/sounds", "/admin/ranking", "/admin/trends")
+
+
+def _setting(db: Session, key: str):
+    from .user_app import setting
+    return setting(db, key)
+
+def scope(db: Session, uid: str) -> dict:
+    r = db.get(M.KV, (SCOPE_NS, uid)); v = dict(r.value) if r else {}
+    return {"modules": v.get("modules") or [], "zones": v.get("zones") or []}
+
+def staff_zones(db: Session, u: M.User) -> list[str] | None:
+    """Zones a staff member is limited to, or None for all."""
+    if u.role == "owner": return None
+    z = scope(db, u.id)["zones"]; return z or None
+
+def _module_of(path: str, query_module: str | None) -> str | None:
+    if query_module in ("hush", "glow"): return query_module
+    if path.startswith(HUSH_PATHS): return "hush"
+    if path.startswith(GLOW_PATHS): return "glow"
+    return None
+
+def _ip_ok(ip: str, allow: str) -> bool:
+    nets = [x.strip() for x in (allow or "").split(",") if x.strip()]
+    if not nets: return True
+    try: a = ipaddress.ip_address(ip)
+    except ValueError: return False
+    for n in nets:
+        try:
+            if a in ipaddress.ip_network(n, strict=False): return True
+        except ValueError: continue
+    return False
+
+def enforce_staff(db: Session, u: M.User, request: Request):
+    hours = int(_setting(db, "security.staffSessionHours") or 12)
+    try:
+        iat = int(decode_access(request.headers.get("authorization", "").split(" ", 1)[1]).get("iat", 0))
+        if time.time() - iat > hours * 3600: raise HTTPException(401, "Admin session expired — sign in again")
+    except HTTPException: raise
+    except Exception: pass
+    if u.role == "owner": return
+    from .ratelimit import client_ip
+    if not _ip_ok(client_ip(request), _setting(db, "security.adminIpAllow") or ""):
+        raise HTTPException(403, "The admin console isn't available from this network")
+    sc = scope(db, u.id)
+    mod = _module_of(request.url.path, request.query_params.get("module"))
+    if sc["modules"] and mod and mod not in sc["modules"]: raise HTTPException(403, f"Your admin access doesn't cover {mod.capitalize()}")
+    z = request.query_params.get("zone") or request.query_params.get("state")
+    if sc["zones"] and z and z not in sc["zones"]: raise HTTPException(403, f"Your admin access doesn't cover {z}")
+
+
+def break_glass_active(db: Session, u: M.User) -> bool:
+    r = db.get(M.KV, (BG_NS, u.id))
+    return bool(r and (r.value or {}).get("until", 0) > M.now_ms())
+
+
+# ---------- API ----------
+def _owner_or_security(u: M.User):
+    if u.role not in ("owner", "security_admin", "super_admin"): raise HTTPException(403, "Only the owner or a security admin can do that")
+
+class ScopeIn(BaseModel):
+    modules: list[str] = Field(default_factory=list, max_length=2); zones: list[str] = Field(default_factory=list, max_length=60)
+    reason: str = Field(min_length=3, max_length=300)
+
+@router.get("/admin/staff/{uid}/scope")
+def get_scope(uid: str, u: M.User = Depends(perm("security")), db: Session = Depends(get_db)):
+    _owner_or_security(u); return {"userId": uid, **scope(db, uid)}
+
+@router.put("/admin/staff/{uid}/scope")
+def put_scope(uid: str, b: ScopeIn, u: M.User = Depends(perm("security")), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
+    _owner_or_security(u)
+    from .perms import STAFF_ROLES
+    t = db.get(M.User, uid)
+    if not t or t.role not in STAFF_ROLES or t.role == "owner": raise HTTPException(404, "Staff member not found")
+    if any(m not in ("hush", "glow") for m in b.modules): raise HTTPException(400, "modules: hush and/or glow")
+    zones = sorted({z.strip().upper() for z in b.zones if z.strip()})
+    if any(len(z) > 12 for z in zones): raise HTTPException(400, "Zone codes are short (e.g. TN, KA)")
+    before = scope(db, uid); val = {"modules": sorted(set(b.modules)), "zones": zones}
+    from .kvutil import kv_put
+    kv_put(db, SCOPE_NS, uid, val)
+    audit(db, u.handle, "staff.scope", f"{t.handle} {before} → {val} · {b.reason[:120]}"); db.commit()
+    return {"userId": uid, **val}
+
+class BreakGlassIn(BaseModel): reason: str = Field(min_length=10, max_length=500); minutes: int = Field(default=30, ge=5, le=BG_MAX_MIN)
+
+@router.post("/admin/break-glass")
+def break_glass(b: BreakGlassIn, u: M.User = Depends(perm()), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
+    if u.role != "security_admin": raise HTTPException(403, "Emergency access is for security admins")
+    if not u.totp_secret: raise HTTPException(403, "Turn on two-factor sign-in first")
+    until = M.now_ms() + b.minutes * 60_000
+    val = {"until": until, "reason": b.reason, "at": M.now_ms()}
+    from .kvutil import kv_put
+    kv_put(db, BG_NS, u.id, val)
+    for w in db.scalars(select(M.User).where(M.User.role.in_(("owner", "security_admin")), M.User.id != u.id)):
+        db.add(M.Notice(user_id=w.id, kind="security", title=f"Emergency admin access used by {u.handle}", body=f"{b.minutes} min · {b.reason[:200]}"))
+    audit(db, u.handle, "staff.break_glass", f"{b.minutes}min · {b.reason[:200]}"); db.commit()
+    try:
+        from .push import queue
+        for w in db.scalars(select(M.User.id).where(M.User.role == "owner")): queue(w, "security", "Emergency admin access used", f"{u.handle}: {b.reason[:120]}", {}, force=True)
+    except Exception: pass
+    return {"active": True, "until": until}
+
+@router.get("/admin/break-glass")
+def break_glass_status(u: M.User = Depends(perm()), db: Session = Depends(get_db)):
+    r = db.get(M.KV, (BG_NS, u.id)); v = (r.value or {}) if r else {}
+    return {"active": v.get("until", 0) > M.now_ms(), "until": v.get("until"), "reason": v.get("reason")}
+
+@router.delete("/admin/break-glass")
+def end_break_glass(u: M.User = Depends(perm()), db: Session = Depends(get_db)):
+    r = db.get(M.KV, (BG_NS, u.id))
+    if r: r.value = {**(r.value or {}), "until": 0, "endedAt": M.now_ms()}
+    audit(db, u.handle, "staff.break_glass_end", ""); db.commit()
+    return {"active": False}

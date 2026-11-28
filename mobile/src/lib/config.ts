@@ -28,9 +28,9 @@ export type UserAppDefaults = {
   glow: { privateProfile: boolean; whoCanComment: 'everyone' | 'followers' | 'nobody'; lenses: string[]; feedTabs: string[]; reactions: string[]; hashtags: boolean; mentions: boolean; schedulePosts?: boolean };
   hush: { whoCanMessage: Aud3; readReceipts: boolean; lastSeen: Aud3; typing: boolean; fadeTimer: 'off' | '1h' | '24h' | '7d'; callTypes: ('audio' | 'video')[] };
 };
-export type UserAppAccess = { signupOpen: boolean; maintenance: boolean; maintenanceMessage: string; minAppVersion: string; forceUpdate: boolean };
+export type UserAppAccess = { signupOpen: boolean; maintenance: boolean; maintenanceMessage: string; minAppVersion: string; forceUpdate: boolean; latestAppVersion?: string; updateMessage?: string };
 /** Numeric keys in cfg.limits (all optional on the client; server defaults in backend/app/user_app.py). */
-export type LimitKey = 'maxAccounts' | 'maxGroupSize' | 'statusHours' | 'editWindowMin' | 'undoWindowMin' | 'blinkHours' | 'postVideoMaxSec' | 'blinkVideoMaxSec'
+export type LimitKey = 'postExpiryMinMin' | 'postExpiryMaxDays' | 'maxAccounts' | 'maxGroupSize' | 'statusHours' | 'editWindowMin' | 'undoWindowMin' | 'blinkHours' | 'postVideoMaxSec' | 'blinkVideoMaxSec'
   | 'maxPhotosPerPost' | 'uploadMaxMB' | 'fileMaxMB' | 'voiceNoteMaxSec' | 'chatVideoMaxSec' | 'otpResendSec' | 'autoHideReports' | 'scheduleMaxDays';
 const nav = (keys: [string, string, string][]) => keys.map(([key, label, icon], i) => ({ key, label, icon, enabled: true, order: i + 1 }));
 export const DEFAULT_CONFIG: AppConfig = {

@@ -54,3 +54,19 @@ def test_share_import_report_hide_and_erase(client, admin, riya):
     with SessionLocal() as db:
         user_themes.erase(db, "usr_riya"); db.commit()
         assert not db.get(M.KV, ("themes", code)) and not db.get(M.KV, ("usertheme", "usr_riya")) and not db.get(M.KV, ("themesby", "usr_riya"))
+
+
+def test_catalogue_switch_turns_appearance_features_off(client, admin, riya):
+    """CAT10K (#426): the catalogue entry for each appearance feature is an admin kill switch on top of its config."""
+    on(client, admin)
+    sw = lambda key, app, v: client.put("/admin/catalog10k/switch", headers=admin, json={"changes": [{"key": key, "app": app, "on": v}], "reason": "test"})
+    assert client.put("/me/theme-colors", headers=riya, json={"module": "glow", "colors": OK}).status_code == 200
+    assert sw("00401", "glow", False).status_code == 200
+    try:
+        assert client.put("/me/theme-colors", headers=riya, json={"module": "glow", "colors": OK}).status_code == 403
+        assert client.put("/me/theme-colors", headers=riya, json={"module": "hush", "colors": OK}).status_code == 200   # Hush separate
+        assert sw("M005", "global", False).status_code == 200     # whole Color studio module off
+        assert client.put("/me/theme-colors", headers=riya, json={"module": "hush", "colors": OK}).status_code == 403
+    finally:
+        sw("00401", "glow", None); sw("M005", "global", None)
+    assert client.put("/me/theme-colors", headers=riya, json={"module": "glow", "colors": OK}).status_code == 200

@@ -145,3 +145,50 @@ def clear_demo(a: M.User = Depends(CFG), db: Session = Depends(get_db)):
     used = select(GeoPin.district_id)
     d = db.execute(delete(GeoDistrict).where(GeoDistrict.demo == True, GeoDistrict.id.not_in(used))).rowcount  # noqa: E712
     audit(db, a.handle, "geo.demo.clear", f"pins {p} districts {d}"); db.commit(); return {"pincodes": p, "districts": d}
+
+
+# ---------------- EM-11: my home region + where a place sits in the zone hierarchy ----------------
+from .security import current_user  # noqa: E402
+
+class RegionIn(BaseModel):
+    state: str = Field(pattern=r"^[A-Za-z]{2,4}$"); district: str | None = Field(default=None, max_length=90)
+    pin: str | None = Field(default=None, pattern=r"^[1-9][0-9]{5}$")
+
+def chain(db: Session, country: str, state: str, district: str, pin: str) -> list[dict]:
+    """The zone a place falls in and its parents (most specific first), as config would resolve it."""
+    from . import config_resolver as R
+    zs = R.zones(db); out, k, seen = [], R.zone_for(country, zs, state, district, pin), set()
+    while k and k in zs and k not in seen:
+        seen.add(k); z = zs[k]; out.append({"key": k, "name": z.get("name", k), "level": z.get("level", "region")}); k = z.get("parent")
+    return out
+
+@router.get("/me/region")
+def my_region(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    p = u.profile or {}
+    return {"state": u.state or None, "district": p.get("district"), "pin": p.get("pin"), "manual": bool(p.get("regionManual")),
+            "zones": chain(db, (p.get("country") or "IN").upper(), u.state or "", p.get("district") or "", p.get("pin") or "")}
+
+@router.put("/me/region")
+def set_region(b: RegionIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Manual home region (EM-11-020): no GPS — the person picks state, optional district and PIN. Validated against the
+    location DB so a PIN can't contradict the state. Used for local content, support hours, config zones and ZoneLock."""
+    ensure_seed(db); st = b.state.upper()
+    if not db.get(GeoState, st): raise HTTPException(400, "Unknown state")
+    did = None
+    if b.district:
+        d = db.get(GeoDistrict, b.district) or db.get(GeoDistrict, f"{st}:{slug(b.district)}")
+        if not d or d.state_code != st: raise HTTPException(400, "That district isn't in the chosen state")
+        did = d.id
+    if b.pin:
+        pr = db.get(GeoPin, b.pin)
+        if not pr or pr.state_code != st: raise HTTPException(400, "That PIN code isn't in the chosen state")
+        if did and pr.district_id != did: raise HTTPException(400, "That PIN code isn't in the chosen district")
+        did = did or pr.district_id
+    u.state = st
+    u.profile = {**(u.profile or {}), "district": did, "pin": b.pin, "regionManual": True}
+    audit(db, u.handle, "me.region", f"{st} {did or '-'} {b.pin or '-'}"); db.commit()
+    return my_region(u, db)
+
+@router.get("/geo/zones-of")
+def zones_of(state: str = "", district: str = "", pin: str = "", country: str = "IN", db: Session = Depends(get_db)):
+    return chain(db, country.upper()[:2], state.upper()[:4], district[:90], pin[:6])

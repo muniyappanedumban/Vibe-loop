@@ -165,3 +165,13 @@ def test_loosening_a_safety_policy_needs_a_second_person(client, admin):
     for body in ({"enforce": False}, {"uploadReview": False}, {"platformCommercial": False}):  # media-rights policy: the same rule
         x = client.put("/admin/rights/settings", json=body, headers=admin)
         assert x.status_code == 202 and x.json()["request"]["action"] == "policy", body
+
+
+def test_announcement_district_pin(client, admin, riya):
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); u.state = "TN"; u.profile = {**(u.profile or {}), "district": "Coimbatore", "pin": "641001"}; db.commit()
+    near = gated(client, admin, segment={"districts": ["TN:Coimbatore"]})
+    far = gated(client, admin, segment={"pins": ["600001"]})
+    ids = pend(client, riya)
+    assert near in ids and far not in ids
+    assert client.post("/admin/announcements/gated", json={"title": "Bad", "body": "x", "segment": {"pins": ["12"]}}, headers=admin).status_code == 422

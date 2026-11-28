@@ -54,3 +54,21 @@ DAU/WAU/MAU and stickiness, retention cohorts (day or week), and the activation 
 - No client event pipeline (screen views, button taps, onboarding step drop-off) — MISSING. Onboarding v2 drop-off and conversion tracking need one.
 - No campaign / UTM attribution for installs — MISSING.
 - No data warehouse or export. Analytics queries run on the primary database: watch the load (see SCALING.md).
+
+## 7. Advertising events (Vibe Reach spec §16, 28 Nov) — what is counted, never invented
+Paid campaigns (Adworks, `POST /ads/campaigns/{id}/event`, needs the short-lived sealed delivery token from `/ads/slot`):
+
+| Event | Counted when | Dedupe | Charged | Denominator for rates |
+|---|---|---|---|---|
+| `impression` | the app drew the sponsored item | 1 per viewer per campaign per **hour**; per-session cap from ads policy | CPM campaigns, at the auction's cleared price | — |
+| `click` | tap on the CTA / item | 1 per viewer per campaign per **day**; needs an impression | CPC bids | CTR = clicks ÷ impressions |
+| `view` | ≥ 2 s on screen | 1 per viewer per day; needs an impression | CPV bids | — |
+| `complete` | video watched to the end | 1 per viewer per day; needs a counted view | never | completion rate = complete ÷ view |
+| `skip` | full-screen ad swiped away < 2 s (EM-16-014, PR #478) | 1 per viewer per day; needs an impression | never | skip rate = skip ÷ view |
+| `invalid` (server-side) | token missing/expired, no impression, duplicate, session cap, inactive | 1 row per reason per viewer per hour | never | shown as "invalid traffic" by reason |
+
+Unique reach = distinct signed-in viewers with ≥ 1 counted impression. Installs: store visit ≠ install ≠ first open (#311);
+only provider-verified installs are reported as installs. Promotions (owned brands) use `/promos/events`:
+serve (server), render, view2s, w5 (5 s of video, watch time — PR #421), click, skip, dismiss, hide, report, complete.
+Lead forms (#269): view → start → submit → valid/invalid/duplicate; each response keeps its placement code.
+Times: stored in UTC ms, shown in IST. Small groups (< 100) are folded or hidden in breakdowns and estimates.

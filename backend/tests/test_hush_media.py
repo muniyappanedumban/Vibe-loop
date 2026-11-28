@@ -48,3 +48,17 @@ def test_photo_and_video_moods(client, riya, admin):
     assert client.post("/status", headers=riya, json={"kind": "video", "attachment": {"url": long["url"]}}).status_code == 400
     set_features(client, admin, moodMedia=False)
     assert client.post("/status", headers=riya, json={"kind": "photo", "attachment": {"url": upload_png(client, riya)}}).status_code == 403
+
+
+def test_voice_mood(client, riya):
+    """EM-12-081: a voice Mood (≤60 s audio) is private media like photo/video Moods."""
+    import os
+    a = upload(client, riya, "mood.m4a", b"\x00\x00\x00\x18ftypM4A " + os.urandom(200), durationSec=12)
+    s = client.post("/status", headers=riya, json={"kind": "voice", "attachment": {"url": a["url"]}})
+    assert s.status_code == 200, s.text
+    long = upload(client, riya, "long.m4a", b"\x00\x00\x00\x18ftypM4A " + os.urandom(200), durationSec=90)
+    from app.db import SessionLocal
+    from app import models as M
+    db = SessionLocal(); db.get(M.MediaFile, long["url"].split("/")[-1].split(".")[0]).duration_sec = 90; db.commit(); db.close()  # the server probes real files
+    assert client.post("/status", headers=riya, json={"kind": "voice", "attachment": {"url": long["url"]}}).status_code == 400
+    assert client.post("/status", headers=riya, json={"kind": "voice", "attachment": {"url": upload_png(client, riya)}}).status_code == 400
