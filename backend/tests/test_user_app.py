@@ -19,7 +19,8 @@ def test_validation(client, admin):
     assert put(client, admin, "base", {"access": {"minAppVersion": "abc"}}).status_code == 400
     assert put(client, admin, "country:IN", {"limits": {"maxPhotosPerPost": 3}, "access": {"maintenanceMessage": "hi"}}).status_code == 200
     assert client.get("/app-config?country=IN").json()["limits"]["maxPhotosPerPost"] == 3
-    assert client.get("/app-config?country=US").json()["limits"]["maxPhotosPerPost"] == 10
+    assert client.get("/app-config?country=US").json()["limits"]["maxPhotosPerPost"] == 3   # India-only: every viewer resolves as IN
+    assert put(client, admin, "country:US", {"limits": {"maxPhotosPerPost": 4}}).status_code == 400   # no foreign country layers
     log = client.get("/admin/audit", headers=admin)
     if log.status_code == 200: assert "config.layer_put" in log.text
 
