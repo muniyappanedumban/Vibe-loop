@@ -13,6 +13,8 @@ from . import config_resolver as R
 
 router = APIRouter()
 from . import brands as _BRANDS  # noqa: E402  Promotion Centre brand directory
+from . import brand_drops as _DROPS  # noqa: E402  SOC-122 Brand Drops — mounted first: /admin/brands/{bid}/{action} would swallow /drops
+router.include_router(_DROPS.router)
 router.include_router(_BRANDS.router)
 from . import promo_settings as _PS, announce_rules as _AR  # noqa: E402  Promotion Centre: kill switch + announcement rules
 router.include_router(_PS.router); router.include_router(_AR.router)
