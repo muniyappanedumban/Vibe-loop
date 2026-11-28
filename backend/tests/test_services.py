@@ -7,7 +7,9 @@ from tests.conftest import login
 
 def me(c, h): return c.get("/me", headers=h).json()
 
-def test_services_and_booking(client, riya):
+def test_services_and_booking(client, riya, monkeypatch):
+    from app import routes_services as RS
+    monkeypatch.setattr(RS, "price_range", lambda db, c: {"min": 10_000, "max": 100_000})   # admin range for this test
     svc = [{"title": "Resume review", "description": "30 min call", "durationMin": 30, "pricePaise": 0}, {"title": "Mock interview", "durationMin": 60, "pricePaise": 49900}]
     assert client.put("/me/services", headers=riya, json=svc).status_code == 403          # not verified yet
     with SessionLocal() as db: db.add(M.KV(ns="pro_verify", key=me(client, riya)["id"], value={"status": "verified"})); db.commit()
@@ -34,3 +36,11 @@ def test_price_inside_admin_range(client, riya, monkeypatch):
     assert r["items"][0]["pricePaise"] == 75_000 and r["ranges"]["coaching"] == {"min": 50_000, "max": 100_000}
     assert client.put("/me/services", headers=riya, json=[{**ok, "pricePaise": 0}]).status_code == 200      # free always allowed
     assert client.put("/me/services", headers=riya, json=[{**ok, "category": "legal", "pricePaise": 75_000}]).status_code == 409   # no range set → fail closed
+
+
+def test_no_price_book_fails_closed(client, riya, monkeypatch):
+    from app import routes_services as RS
+    monkeypatch.setattr(RS, "price_range", lambda db, c: RS.NO_BOOK)                     # merged before the price book
+    with SessionLocal() as db: db.add(M.KV(ns="pro_verify", key=me(client, riya)["id"], value={"status": "verified"})); db.commit()
+    assert client.put("/me/services", headers=riya, json=[{"title": "Coaching", "pricePaise": 50_000}]).status_code == 409
+    assert client.put("/me/services", headers=riya, json=[{"title": "Coaching", "pricePaise": 0}]).status_code == 200

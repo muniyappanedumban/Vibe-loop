@@ -56,8 +56,7 @@ def put_mine(items: list[ServiceIn], u: M.User = Depends(current_user), db: Sess
     for i in items:                     # P-07: free services are always allowed; paid prices must sit inside the admin range
         if not i.pricePaise: continue
         r = price_range(db, i.category)
-        if r is NO_BOOK: continue
-        if r is None: raise HTTPException(409, f"'{i.title}': paid prices open once VibeLoop sets the price range for '{i.category}' — offer it free for now")
+        if r is None or r is NO_BOOK: raise HTTPException(409, f"'{i.title}': paid prices open once VibeLoop sets the price range for '{i.category}' — offer it free for now")
         if not (r["min"] <= i.pricePaise <= r["max"]):
             raise HTTPException(400, f"'{i.title}': price must be between ₹{r['min'] // 100:,} and ₹{r['max'] // 100:,} for this category")
     out = [{**i.model_dump(), "id": i.id or "svc_" + secrets.token_hex(4)} for i in items]
