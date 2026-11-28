@@ -64,3 +64,21 @@ def test_top_supporters_invite(client, admin, riya):
     assert client.post("/loops/lsup/accept-supporter-invite", headers=other).status_code == 404
     assert client.post("/loops/lsup/accept-supporter-invite", headers=fan).json()["members"] == 1
     assert client.post("/loops/lsup/accept-supporter-invite", headers=fan).status_code == 404   # used up
+
+
+def test_coaching_slots(client, admin, riya):
+    from app import models as M
+    on(client, admin); adult("usr_riya")
+    fan = login(client, "u4@demo.vibeloop.app"); other = login(client, "u5@demo.vibeloop.app")
+    t = M.now_ms() + 2 * 86_400_000
+    assert client.post("/me/coaching/slots", json={"startAt": M.now_ms() + 60_000, "minutes": 30, "price": 50000}, headers=riya).status_code == 400
+    s = client.post("/me/coaching/slots", json={"startAt": t, "minutes": 30, "price": 50000}, headers=riya).json()
+    assert client.post("/me/coaching/slots", json={"startAt": t + 10 * 60_000, "minutes": 30, "price": 50000}, headers=riya).status_code == 409
+    assert client.get("/creators/usr_riya/coaching", headers=fan).json()[0]["state"] == "open"
+    o = client.post(f"/creators/usr_riya/coaching/{s['id']}/book", json={}, headers=fan).json()
+    assert client.post(f"/creators/usr_riya/coaching/{s['id']}/book", json={}, headers=other).status_code == 409   # held
+    assert client.get("/creators/usr_riya/coaching", headers=other).json() == []
+    pay(o["orderId"])
+    mine = client.get("/creators/usr_riya/coaching", headers=riya).json()[0]
+    assert mine["state"] == "booked" and mine["bookedBy"] == "u4"
+    assert client.get("/me/earn/fans", headers=riya).json()[0]["lifetime"] == 50000

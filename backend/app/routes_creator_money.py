@@ -250,3 +250,68 @@ def accept_invite(lid: str, u: M.User = Depends(current_user), db: Session = Dep
         lp.members = [*(lp.members or []), {"id": u.id, "name": u.name or u.handle, "hue": 200, "joinedAt": M.now_ms(), "via": "supporter"}]
     inv.pop(u.id, None); _put(db, f"loopinv:{lid}", inv); db.commit()
     return {"joined": True, "members": len(lp.members)}
+
+
+# ---------- part 4: private coaching slot booking (PRD-150) ----------
+HOLD_MS = 30 * 60_000  # an unpaid booking holds the slot for 30 minutes
+
+
+class SlotIn(BaseModel):
+    startAt: int = Field(gt=0); minutes: int = Field(ge=15, le=180); price: int = Field(ge=100, le=10_000_000); title: str = Field(default="1:1 session", max_length=60)
+
+
+def _slot_state(db: Session, s: dict) -> str:
+    oid = s.get("orderId")
+    if not oid: return "open"
+    o = db.get(M.Order, oid)
+    if o and o.status == "paid": return "booked"
+    if o and o.status == "created" and s.get("heldAt", 0) + HOLD_MS > M.now_ms(): return "held"
+    return "open"
+
+
+@router.post("/me/coaching/slots")
+def add_slot(b: SlotIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if b.startAt < M.now_ms() + 3_600_000: raise HTTPException(400, "Slots must start at least 1 hour from now")
+    slots = _get(db, f"slots:{u.id}") or []
+    if len(slots) >= 100: raise HTTPException(400, "Up to 100 slots")
+    end = b.startAt + b.minutes * 60_000
+    if any(s["startAt"] < end and b.startAt < s["startAt"] + s["minutes"] * 60_000 for s in slots): raise HTTPException(409, "Overlaps another slot")
+    s = {"id": M.nid("slot"), **b.model_dump()}; _put(db, f"slots:{u.id}", [*slots, s]); db.commit()
+    return s
+
+
+@router.get("/creators/{cid}/coaching")
+def list_slots(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _creator(db, cid); now = M.now_ms(); out = []
+    for s in _get(db, f"slots:{cid}") or []:
+        if s["startAt"] < now: continue
+        st = _slot_state(db, s)
+        row = {k: s[k] for k in ("id", "startAt", "minutes", "price", "title")} | {"state": st}
+        if u.id == cid and st == "booked": row["bookedBy"] = db.get(M.Order, s["orderId"]).user_id
+        if st == "open" or u.id == cid or (s.get("by") == u.id): out.append(row)
+    return out
+
+
+class BookIn(BaseModel):
+    provider: str = Field(default="razorpay", pattern="^(razorpay|cashfree)$")
+
+
+@router.post("/creators/{cid}/coaching/{sid}/book")
+def book(cid: str, sid: str, b: BookIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_money import create_order, gate
+    gate(db, u, "tips"); c = _creator(db, cid)
+    if c.id == u.id: raise HTTPException(400, "You can't book yourself")
+    if paused(db, cid): raise HTTPException(409, "This creator has paused paid features")
+    r = db.get(M.KV, (NS, f"slots:{cid}"), with_for_update=True)
+    slots = list(r.value) if r else []
+    s = next((x for x in slots if x["id"] == sid), None)
+    if not s or s["startAt"] < M.now_ms(): raise HTTPException(404, "Slot not found")
+    if _slot_state(db, s) != "open": raise HTTPException(409, "This slot is taken")
+    res = create_order(db, u, kind="coaching", ref_id=sid, creator_id=cid, amount=s["price"], currency="INR", provider=b.provider,
+                       description=f"{s['title']} with {c.handle}", note=s["title"])
+    r = db.get(M.KV, (NS, f"slots:{cid}"), with_for_update=True, populate_existing=True)  # create_order committed: re-check under lock
+    slots = [dict(x) for x in r.value]; s = next(x for x in slots if x["id"] == sid)
+    if _slot_state(db, s) != "open":
+        db.get(M.Order, res["orderId"]).status = "cancelled"; db.commit(); raise HTTPException(409, "This slot was just taken")
+    s.update(orderId=res["orderId"], heldAt=M.now_ms(), by=u.id); r.value = slots; db.commit()
+    return res
