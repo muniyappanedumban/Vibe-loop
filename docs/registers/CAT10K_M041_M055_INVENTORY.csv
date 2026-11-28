@@ -66,7 +66,7 @@ M047.A04,Topic discovery,EXISTS,develop Discover.tsx:23 tags; hashtags in search
 M047.A05,Saved search,BUILT (vibeloop2 local),"Search: save/unsave a query, Saved searches chips (device)",,S
 M047.A06,Recent search,EXISTS,develop Connect.tsx:26 /me/search-history,,
 M047.A07,Suggestions,EXISTS,develop flags_enforce.py:15 /search/suggest,,
-M047.A08,Search filters,PARTIAL,search v2 types (hashtags/Hoods/Loops/people) Connect.tsx,filter chips by type/date in Connect,S
+M047.A08,Search filters,BUILT (vibeloop2 local),Connect search: All/People/Posts/Hashtags/Hoods/Loops chips,,S
 M047.A09,History control,EXISTS,develop Connect.tsx:37 delete search history; FeedPrefs,,
 M047.A10,Discovery preferences,EXISTS,"develop screens/FeedPrefs.tsx (interests, dial)",,
 M048.A01,Topic selection,EXISTS,develop FeedPrefs.tsx /me/interests,,
@@ -77,7 +77,7 @@ M048.A05,Recommendation reset,EXISTS,develop routes_ranking.py:248 reset_recomme
 M048.A06,Chronological feed,EXISTS,Fresh tab = newest first (routes_feed.py feed mode fresh; Social.tsx MODE Fresh),,S
 M048.A07,Saved items,EXISTS,develop screens/Keepers.tsx,,
 M048.A08,Content preference,EXISTS,develop FeedPrefs.tsx feed-dial; backend/app/content_prefs.py,,
-M048.A09,Sensitive content,PARTIAL,develop stepup.py:11 sensitive_content scope; no user blur toggle,user toggle to blur flagged posts,S
+M048.A09,Sensitive content,PARTIAL,develop stepup.py:11 sensitive_content scope; no user blur toggle,user toggle to blur flagged posts — needs a Post column (migration token) or owner OK to store in an existing JSON,S
 M048.A10,Feed density,EXISTS(IN_PR),origin/task/cat10k-m082-100-vibeloop4 57f3a7cd,,
 M049.A01,Creator profile,EXISTS,"develop screens/CreatorHub.tsx, EditProfile.tsx",,
 M049.A02,Post draft,EXISTS,"develop lib/drafts.ts, screens/Drafts.tsx, routes_drafts.py",,
@@ -86,9 +86,9 @@ M049.A04,Content preview,EXISTS,develop PostMedia.tsx / MediaEditor frame previe
 M049.A05,Audience selector,EXISTS,develop visibility in PostMedia; soft launch local task/creator-tools-vibeloop2 bc7a1a86,,
 M049.A06,Comment controls,EXISTS,develop lib/config.ts:21 whoCanComment; slow mode/word filter vibeloop4 781dc670,,
 M049.A07,Creator analytics,EXISTS,"develop screens/Insights.tsx, routes_insights.py",,
-M049.A08,Pinned post,PARTIAL?,searched pinPost/pinnedPost/pinned in screens: only Highlights/tags,pin one Drop to top of profile (needs field -> maybe JSON/KV),S
+M049.A08,Pinned post,PARTIAL?,searched pinPost/pinnedPost/pinned in screens: only Highlights/tags,pin one Drop to top of profile (needs field -> maybe JSON/KV) — needs a Post column (migration token) or owner OK to store in an existing JSON,S
 M049.A09,Creator links,PARTIAL?,no creatorLinks/link-in-bio hit,links list on profile (store in profile JSON if exists),S
-M049.A10,Content archive,PARTIAL?,archive grep only archive_check.py,hide-from-profile archive state,M
+M049.A10,Content archive,PARTIAL?,archive grep only archive_check.py,hide-from-profile archive state — needs a Post column (migration token) or owner OK to store in an existing JSON,M
 M050.A01,Crop,EXISTS,develop components/MediaEditor.tsx:1,,
 M050.A02,Rotate,EXISTS,develop MediaEditor.tsx:2,,
 M050.A03,Annotation,MISSING,no draw/annotate grep,freehand draw layer (Canvas/SVG) baked on upload,M
@@ -108,7 +108,7 @@ M051.A06,Mute preview,EXISTS,develop VideoClip.tsx:21 muted default,,
 M051.A07,Upload progress,EXISTS,develop components/MediaTray.tsx progress,,
 M051.A08,Description,EXISTS,develop post caption in PostMedia,,
 M051.A09,Privacy,EXISTS,develop post visibility + media_privacy.py,,
-M051.A10,Download setting,MISSING,no allowDownload grep,per-post 'allow download' flag,S
+M051.A10,Download setting,MISSING,no allowDownload grep,per-post 'allow download' flag — needs a Post column (migration token) or owner OK to store in an existing JSON,S
 M052.A01,Document preview,PARTIAL,develop Chats.tsx:8 DocumentPicker; ChatMedia.tsx:37 file rows,"needs a viewer package (expo-web-browser or a webview) — new dependency, not added; file-open check with type/size is on task/chat-voice-translate-vibeloop2",S
 M052.A02,Rename,MISSING,no hit,local display-name rename of received file,S
 M052.A03,Favorite,PARTIAL,starred messages develop; labels OWNED dendo-80 #277,,
