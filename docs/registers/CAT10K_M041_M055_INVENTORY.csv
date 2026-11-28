@@ -125,15 +125,15 @@ M053.A03,Sticker packs,EXISTS,develop Blink stickers routes_blink_stickers.py; G
 M053.A04,Recent stickers,BUILT (vibeloop2 local),"SuggestBar: last 12 stickers on this phone, shown when composer is empty",,XS
 M053.A05,Sticker search,EXISTS,ReactionSheet.tsx: “Search 1000 reactions” by name + category,,XS
 M053.A06,Custom upload,EXISTS(local),local task/gif-library-vibeloop2 049c2e0e own uploads,,
-M053.A07,Preview,PARTIAL?,SuggestBar shows stickers,long-press preview,XS
-M053.A08,Pack mute,MISSING,no hit,hide a pack from picker (device),XS
-M053.A09,Report,PARTIAL,GIF moderated pack local gif-library; Speak Up generic,report sticker -> Speak Up target,XS
-M053.A10,Privacy,MISSING?,searched sticker privacy none,who can see my uploaded stickers,S
+M053.A07,Preview,BUILT (vibeloop2 local),ReactionSheet: long-press preview (large + name),,XS
+M053.A08,Pack mute,BUILT (vibeloop2 local),ReactionSheet: Choose packs — hide categories on this phone,,XS
+M053.A09,Report,N-A,GIF moderated pack local gif-library; Speak Up generic,stickers are VibeLoop's own art; user-uploaded GIFs are reviewed before sharing (gif-library),XS
+M053.A10,Privacy,EXISTS(local),task/gif-library-vibeloop2: own GIFs private unless offered to the shared pack,,S
 M054.A01,Welcome checklist,EXISTS,develop screens/GetStarted.tsx:3,,
 M054.A02,Feature tour,BUILT (vibeloop2 local),"FeatureTour screen (5 cards, each opens the real screen), Settings → Quick tour",,S
 M054.A03,Skip tutorial,EXISTS,GetStarted already has “Skip for now” (verified GetStarted.tsx:135),,XS
 M054.A04,Replay tutorial,BUILT (vibeloop2 local),Settings → Replay getting started (GetStarted restarts from first step),,XS
-M054.A05,Contextual tips,MISSING,no hit,one-time tip bubbles stored in AsyncStorage,S
+M054.A05,Contextual tips,BUILT (vibeloop2 local),"components/Tip.tsx one-time hints (Glow search, Hush chat list)",,S
 M054.A06,Help search,EXISTS,develop backend/app/help_center.py:1 help search; Saathi local,,
 M054.A07,FAQ shortcut,EXISTS,develop screens/Hub.tsx help-hub,,
 M054.A08,Problem report,EXISTS(local),local task/saathi-voice-vibeloop2b be378ce5 Contact support; troubleshooting bundle vibeloop4 c195ba09,,
@@ -146,6 +146,6 @@ M055.A04,Categories,EXISTS,develop HushSettings.tsx / Me.tsx CRow sections,,
 M055.A05,Reset,EXISTS(IN_PR),reset notifications origin/task/cat10k-m082-100-vibeloop4 62e96325; full reset not found,reset-all-settings to defaults,S
 M055.A06,Export,EXISTS(IN_PR),preference export origin/task/cat10k-m082-100-vibeloop4 62e96325,,
 M055.A07,Import,MISSING,no import grep,import the exported prefs JSON,S
-M055.A08,Change confirmation,PARTIAL,useToast on saves (FeedPrefs.tsx),consistent 'Saved' toast across settings,XS
+M055.A08,Change confirmation,BUILT (vibeloop2 local),Push settings: Saved / Not saved — reason (was a silent rollback); Hush settings already toast,,XS
 M055.A09,Unsaved warning,BUILT (vibeloop2 local),"lib/unsaved.ts beforeRemove guard, used on EditProfile",,XS
 M055.A10,Accessibility,PARTIAL,develop motion.tsx reduce motion; large-text OWNED dendo-80 #272; a11yPrefs vibeloop4,,

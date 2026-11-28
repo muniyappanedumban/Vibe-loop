@@ -1,3 +1,4 @@
+import { Tip } from '../components/Tip';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCatalogOn, itemId } from '../lib/catalog10k';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -58,6 +59,7 @@ export function Search({ navigation, route }: any) {
       <View style={s.searchBox}><Icon name="search" size={18} color={C.inkSoft} /><TextInput autoFocus value={q} onChangeText={setQ} onSubmitEditing={saveQ} returnKeyType="search" placeholder="Search VibeLoop" placeholderTextColor="#A6A2BC" style={{ flex: 1, fontSize: 16, fontWeight: '600', color: C.ink }} />{q ? <Pressable onPress={() => setQ('')}><Icon name="close" size={18} color={C.inkSoft} /></Pressable> : null}</View>
       {!k ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>{['chai', 'food', 'Mumbai', 'money', 'cricket', 'Sunny', 'Live'].map(x => <Chip key={x} label={x} icon="search" onPress={() => setQ(x)} />)}</View> : null}
       {k && savedOn ? <Pressable onPress={() => toggleSaved(q)} accessibilityRole="button" style={{ marginTop: 8 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{saved.includes(q.trim()) ? '★ Saved search — tap to remove' : '☆ Save this search'}</Text></Pressable> : null}
+      {k ? <Tip id="search-save" text="Search for something often? Save it — saved searches show up here next time." /> : null}
       {k && filtOn ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }} contentContainerStyle={{ gap: 6 }}>{([['', 'All'], ['people', 'People'], ['posts', 'Posts'], ['tags', 'Hashtags'], ['hoods', 'Hoods'], ['loops', 'Loops']] as const).map(([kk, l]) => <Chip key={kk || 'all'} label={l} active={only === kk} onPress={() => setOnly(kk)} />)}</ScrollView> : null}
       {!k && savedOn && saved.length ? <Section title="Saved searches">
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{saved.map(x => <Chip key={x} label={x} icon="star" onPress={() => setQ(x)} />)}</View>

@@ -48,13 +48,18 @@ const PUSH_CATS: [string, any, string, string][] = [
 export function PushPrefsCard() {
   const [p, setP] = useState<{ categories: Record<string, boolean>; devices: number } | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (online()) call<any>('GET', '/me/push-prefs').then(setP).catch(e => setErr(e.status === 404 ? 'Push settings arrive with the next server update.' : e.message)); }, []);
-  const set = (k: string, v: boolean) => { if (!p) return; setP({ ...p, categories: { ...p.categories, [k]: v } }); call<any>('PUT', '/me/push-prefs', { [k]: v }).then(setP).catch(() => setP(p)); };
+  // CAT10K M055.A08 change confirmation: say "Saved" or why it didn't save (it used to roll back silently)
+  const [note, setNote] = useState<{ t: string; bad?: boolean } | null>(null);
+  useEffect(() => { if (!note) return; const h = setTimeout(() => setNote(null), 2500); return () => clearTimeout(h); }, [note]);
+  const set = (k: string, v: boolean) => { if (!p) return; setP({ ...p, categories: { ...p.categories, [k]: v } });
+    call<any>('PUT', '/me/push-prefs', { [k]: v }).then(r => { setP(r); setNote({ t: 'Saved' }); }).catch((e: any) => { setP(p); setNote({ t: `Not saved — ${e?.message ?? 'try again'}`, bad: true }); }); };
   if (!online()) return <Card><Text style={T.small}>Sign in to choose which push notifications you get.</Text></Card>;
   if (err) return <Card><Text style={T.small}>{err}</Text></Card>;
   if (!p) return <Card><Text style={T.small}>Loading…</Text></Card>;
   return (
     <Card>
       {PUSH_CATS.map(([k, icon, t, sub]) => <Row key={k} icon={icon} title={t} sub={sub} right={<Toggle value={p.categories[k] !== false} onChange={v => set(k, v)} label={t} />} />)}
+      {note ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 6, color: note.bad ? C.danger : C.ink, fontWeight: '700' }]}>{note.t}</Text> : null}
       <Text style={[T.small, { marginTop: 8 }]}>{p.devices ? `Sent to ${p.devices} device${p.devices === 1 ? '' : 's'} signed in to this account.` : 'No device has push turned on yet — allow notifications when the app asks.'}</Text>
     </Card>
   );
