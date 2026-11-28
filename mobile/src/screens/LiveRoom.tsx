@@ -121,7 +121,7 @@ function LiveExtras({ id, host, show }: { id: string; host: boolean; show: (m: s
     {qs ? <Card style={{ marginBottom: 8 }}>
       <Text style={[T.h3, { marginBottom: 6 }]}>Questions</Text>
       {qs.length ? qs.map(x => <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6, opacity: x.answered ? 0.55 : 1 }}>
-        <View style={{ flex: 1 }}><Text style={T.body}>{x.text}</Text><Text style={T.small}>@{String(x.by).replace(/^@/, '')} · {x.votes} up{x.answered ? ' · answered' : ''}</Text></View>
+        <View style={{ flex: 1 }}><Text style={T.body}>{x.text}</Text><Text style={T.small}>{x.mine ? 'You' : 'A viewer'} · {x.votes} up{x.answered ? ' · answered' : ''}</Text></View>
         {!x.mine && !x.answered ? <Chip label={x.upvoted ? '▲ Upvoted' : '▲ Upvote'} active={x.upvoted} onPress={() => act(`questions/${x.id}/upvote`)} /> : null}
         {host && !x.answered ? <><Chip label="Answered" onPress={() => act(`questions/${x.id}`, { action: 'answered' })} /><Chip label="Hide" onPress={() => act(`questions/${x.id}`, { action: 'hide' })} /></> : null}
       </View>) : <Text style={T.small}>No questions yet.</Text>}
