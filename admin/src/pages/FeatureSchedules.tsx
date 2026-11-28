@@ -22,7 +22,7 @@ export function FeatureSchedules() {
   return (
     <div className="grid">
       <Card title="Scheduled switches (India time)">
-        <p className="note">Turn a feature on or off between two times — for everyone, or only some zones. When the time ends the normal switch value returns. Emergency kill switches stay separate and instant.</p>
+        <p className="note">Turn a feature on or off between two times — for everyone, or only some zones. When the time ends the normal switch value returns. Emergency kill switches stay separate and instant. Prices that change by state, zone or date are set on the Price Book page (per-item rules), not here.</p>
         <table><thead><tr><th>Name</th><th>Feature</th><th>Set to</th><th>From (IST)</th><th>Until (IST)</th><th>Zones</th><th>Note</th><th /></tr></thead><tbody>
           {rows.map((r, i) => { const live = r.startAt <= now && now < (r.endAt ?? Infinity);
             return <tr key={i}><td><input value={r.key} onChange={e => up(i, { key: e.target.value.toLowerCase() })} style={{ width: 110 }} />{live ? <> <span className="pill mint">live</span></> : null}</td>
