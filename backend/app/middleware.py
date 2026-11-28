@@ -188,6 +188,10 @@ class RequestContextMiddleware:
         try: await self.app(scope, receive, send_wrapped)
         finally:
             VIEWER.reset(tv); MODULE.reset(tm)
+            try:  # EM-22-017: per-route usage for Vibe Pulse (route template, never ids or query strings)
+                from .pulse import record_api
+                r = scope.get("route"); record_api(scope.get("method", ""), getattr(r, "path", None) or "(unmatched)", status["code"], (time.perf_counter() - t0) * 1000)
+            except Exception: pass
             log.info(json.dumps({"rid": rid, "method": scope.get("method"), "path": scope["path"], "status": status["code"],
                                  "ms": round((time.perf_counter() - t0) * 1000, 1), "uid": (viewer or {}).get("id")}))
 
