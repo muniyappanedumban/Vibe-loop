@@ -92,14 +92,15 @@ export function Compose() {
 // ---------- 3. ZoneLock + extra targeting (fields the server validates in #309 / #384) ----------
 export type ExtraTargeting = { states: string; pins: string; excludeStates: string; excludePins: string; strict: boolean;
   langs: string; cities: string; appMin: string; appMax: string; days: string[]; from: string; to: string;
-  radius: { lat: number; lng: number; km: number; label: string } | null };
+  radius: { lat: number; lng: number; km: number; minKm?: number; label: string } | null;
+  polygon: { points: [number, number][]; label: string } | null };
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 export const emptyExtra = (t?: Record<string, unknown>): ExtraTargeting => {
   const z = (t?.zone ?? {}) as Record<string, unknown>; const h = (t?.hours ?? {}) as Record<string, unknown>; const v = (t?.appVersion ?? {}) as Record<string, string>;
   const j = (x: unknown) => Array.isArray(x) ? x.join(', ') : '';
   return { states: j(z.states), pins: j(z.pins), excludeStates: j(z.excludeStates), excludePins: j(z.excludePins), strict: z.strict !== false,
     langs: j(t?.langs), cities: j(t?.cities), appMin: v.min ?? '', appMax: v.max ?? '', days: (h.days as string[]) ?? [], from: String(h.from ?? ''), to: String(h.to ?? ''),
-    radius: (t?.radius as ExtraTargeting['radius']) ?? null };
+    radius: (t?.radius as ExtraTargeting['radius']) ?? null, polygon: (t?.polygon as ExtraTargeting['polygon']) ?? null };
 };
 /** Only the keys the advertiser actually filled in, so an empty editor never narrows a campaign. */
 export function extraToTargeting(x: ExtraTargeting): Record<string, unknown> {
@@ -110,6 +111,7 @@ export function extraToTargeting(x: ExtraTargeting): Record<string, unknown> {
   if (l(x.cities).length) out.cities = l(x.cities);
   if (x.appMin || x.appMax) out.appVersion = { ...(x.appMin ? { min: x.appMin } : {}), ...(x.appMax ? { max: x.appMax } : {}) };
   if (x.radius) out.radius = x.radius;
+  if (x.polygon) out.polygon = x.polygon;
   if (x.from && x.to) out.hours = { ...(x.days.length ? { days: x.days } : {}), from: x.from, to: x.to };
   return out;
 }
@@ -125,7 +127,8 @@ export function TargetingExtra({ x, set }: { x: ExtraTargeting; set: (x: ExtraTa
         <Field label="Never these PIN codes"><input value={x.excludePins} onChange={e => f('excludePins', e.target.value)} inputMode="numeric" /></Field>
       </div>
       <PlaceFinder onAdd={(kind, val, exclude) => { const k = kind === 'state' ? (exclude ? 'excludeStates' : 'states') : (exclude ? 'excludePins' : 'pins'); const cur = x[k].split(',').map(v => v.trim()).filter(Boolean); if (!cur.includes(val)) f(k, [...cur, val].join(', ')); }} />
-      <RadiusPicker r={x.radius} set={r => f('radius', r)} />
+      {!x.polygon && <RadiusPicker r={x.radius} set={r => f('radius', r)} />}
+      {!x.radius && <PolygonPicker g={x.polygon} set={g => f('polygon', g)} />}
       <label className="check"><input type="checkbox" checked={x.strict} onChange={e => f('strict', e.target.checked)} /> Strict: never show the ad to people whose location isn't known</label>
       <div className="grid2">
         <Field label="App languages" hint="Codes like ta, hi, en"><input value={x.langs} onChange={e => f('langs', e.target.value)} /></Field>
@@ -258,9 +261,25 @@ function RadiusPicker({ r, set }: { r: ExtraTargeting['radius']; set: (r: ExtraT
         <button type="button" className="btn btn--link" onClick={here}>Use my location</button></div>
       {hits.length > 0 && <ul className="thumbs">{hits.map(h => <li key={`${h.lat},${h.lng}`}><span>{h.name}<span className="muted small"> {h.address}</span></span>
         <button type="button" className="btn btn--link" onClick={() => { set({ lat: +h.lat.toFixed(4), lng: +h.lng.toFixed(4), km: r?.km ?? 10, label: h.name.slice(0, 80) }); setHits([]); }}>Use</button></li>)}</ul>}
-      {r && <Field label={`Radius: ${r.km} km`}><input type="range" min={1} max={100} step={1} value={r.km} onChange={e => set({ ...r, km: +e.target.value })} /></Field>}
+      {r && <Field label={`Radius: ${r.km} km`}><input type="range" min={1} max={100} step={1} value={r.km} onChange={e => set({ ...r, km: +e.target.value, minKm: Math.min(r.minKm ?? 0, +e.target.value - 1) })} /></Field>}
+      {r && <Field label={`Skip the centre: ${r.minKm ?? 0} km`} hint="A ring — e.g. 10–50 km reaches nearby towns but not the city itself. 0 = whole circle."><input type="range" min={0} max={Math.max(0, r.km - 1)} step={1} value={r.minKm ?? 0} onChange={e => set({ ...r, minKm: +e.target.value })} /></Field>}
       {err && <p className="muted small" role="status">{err}</p>}
     </fieldset>
+  );
+}
+
+/** Enterprise Ads §07: a drawn area as corner points (3–50), India only. People are matched on their coarse ~1 km point. */
+function PolygonPicker({ g, set }: { g: ExtraTargeting['polygon']; set: (g: ExtraTargeting['polygon']) => void }) {
+  const [txt, setTxt] = useState(g ? g.points.map(p => p.join(', ')).join('\n') : ''); const [label, setLabel] = useState(g?.label ?? ''); const [err, setErr] = useState('');
+  const apply = () => { const pts = txt.split('\n').map(l => l.split(',').map(v => parseFloat(v.trim()))).filter(p => p.length === 2 && p.every(Number.isFinite)) as [number, number][];
+    if (pts.length < 3 || pts.length > 50) return setErr('Add 3–50 corner points, one "lat, lng" per line'); setErr(''); set({ points: pts, label }); };
+  return (
+    <details className="field" open={!!g}><summary className="field__label">Or a map area (corner points)</summary>
+      {g && <p className="small">Area <b>{g.label || 'unnamed'}</b> with {g.points.length} corners <button type="button" className="btn btn--link" onClick={() => { set(null); setTxt(''); }}>Remove</button></p>}
+      <Field label="Name (optional)"><input value={label} onChange={e => setLabel(e.target.value)} maxLength={80} /></Field>
+      <Field label="Corners — one “lat, lng” per line" hint="Copy points from any map app, in order around the area."><textarea rows={4} value={txt} onChange={e => setTxt(e.target.value)} placeholder={'11.05, 76.90\n11.05, 77.05\n10.95, 77.05\n10.95, 76.90'} /></Field>
+      <button type="button" className="btn" onClick={apply}>Use this area</button>{err && <p className="muted small" role="status">{err}</p>}
+    </details>
   );
 }
 

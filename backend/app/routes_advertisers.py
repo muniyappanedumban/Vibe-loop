@@ -158,7 +158,25 @@ def check_radius(db: Session, r) -> dict:
     except Exception: raise HTTPException(400, "radius needs lat, lng and km")
     if not (6 <= lat <= 37.5 and 68 <= lng <= 97.5): raise HTTPException(400, "Radius targeting covers places in India only")
     if not (rp["minKm"] <= km <= rp["maxKm"]): raise HTTPException(400, f"Radius must be {rp['minKm']}–{rp['maxKm']} km")
-    return {"lat": round(lat, 4), "lng": round(lng, 4), "km": km, "label": str(r.get("label") or "")[:80]}
+    mn = float(r.get("minKm") or 0)
+    if not 0 <= mn < km: raise HTTPException(400, "Inner radius must be less than the outer radius")
+    return {"lat": round(lat, 4), "lng": round(lng, 4), "km": km, "minKm": mn, "label": str(r.get("label") or "")[:80]}
+
+def check_polygon(db: Session, g) -> dict:
+    """Enterprise Ads §07: a drawn area (3–50 points, India only). Matched against the viewer's coarse ~1 km point."""
+    if not radius_policy(db)["enabled"]: raise HTTPException(400, "Map-area targeting is turned off by VibeLoop")
+    try: pts = [(float(a), float(b)) for a, b in (g.get("points") or [])]
+    except Exception: raise HTTPException(400, "polygon.points must be [[lat, lng], …]")
+    if not 3 <= len(pts) <= 50: raise HTTPException(400, "A map area needs 3–50 points")
+    if any(not (6 <= la <= 37.5 and 68 <= lo <= 97.5) for la, lo in pts): raise HTTPException(400, "Map areas cover places in India only")
+    return {"points": [[round(a, 4), round(b, 4)] for a, b in pts], "label": str(g.get("label") or "")[:80]}
+
+def in_polygon(pt: tuple[float, float], pts: list) -> bool:
+    x, y, inside = pt[1], pt[0], False
+    for i in range(len(pts)):
+        (y1, x1), (y2, x2) = pts[i], pts[i - 1]
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1: inside = not inside
+    return inside
 
 def km_between(a: tuple[float, float], b: tuple[float, float]) -> float:
     import math
@@ -179,11 +197,13 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     cr = b.creative or {}
     if cr.get("url") and not str(cr["url"]).startswith("https://"): raise HTTPException(400, "Landing page must be https://")
     t = b.targeting or {}
-    bad = set(t) - {"countries", "interests", "adultsOnly", "category", "radius"}
+    bad = set(t) - {"countries", "interests", "adultsOnly", "category", "radius", "polygon"}
     if bad: raise HTTPException(400, f"Unsupported targeting: {', '.join(sorted(bad))} (only country, interests, adultsOnly)")
     if not isinstance(t.get("countries", []), list) or not isinstance(t.get("interests", []), list): raise HTTPException(400, "countries/interests must be lists")
     if len(t.get("interests", [])) > 10: raise HTTPException(400, "At most 10 interests")
     if "radius" in t: t["radius"] = check_radius(db, t["radius"])
+    if "polygon" in t: t["polygon"] = check_polygon(db, t["polygon"])
+    if "radius" in t and "polygon" in t: raise HTTPException(400, "Use a radius or a map area, not both")
 
 def owned_campaign(db: Session, u: M.User, cid: str) -> tuple[A.Advertiser, A.Campaign]:
     a = my_adv(db, u); c = db.get(A.Campaign, cid)
@@ -264,7 +284,10 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     if prof.get("teen") and t.get("category") in RESTRICTED: return False
     if t.get("countries") and country_of(u) not in [x.upper() for x in t["countries"]]: return False
     if (r := t.get("radius")):  # needs the viewer's coarse (~1 km) point, sent per request and never stored; no point → not shown
-        if not at or km_between(at, (r["lat"], r["lng"])) > r["km"]: return False
+        if not at: return False
+        d = km_between(at, (r["lat"], r["lng"]))
+        if d > r["km"] or d < float(r.get("minKm") or 0): return False   # ring (annulus) when minKm > 0
+    if (g := t.get("polygon")) and (not at or not in_polygon(at, g["points"])): return False
     if t.get("interests"):
         from .ads_auction import personalized
         if not personalized(u): return False  # interest-targeted campaigns never reach teens or people who opted out

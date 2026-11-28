@@ -44,3 +44,27 @@ def test_audio_and_text_formats(client, admin, riya):
     assert t.status_code == 200, t.text
     assert t.json()["style"] == "hiring" and t.json()["media"] == []
     assert client.post(base, json={"format": "text", "title": "Now hiring", "body": "Cooks wanted today please.", "media": [{"mediaId": upload(client, riya)}]}, headers=riya).status_code == 400
+
+def _live(client, admin, riya, targeting):
+    a, cp = setup(client, admin, riya)
+    body = {**{k: cp[k] for k in ("name", "type", "budget")}, "startAt": cp["startAt"], "endAt": cp["endAt"], "placements": ["feed"], "targeting": targeting}
+    r = client.put(f"/business/campaigns/{cp['id']}", json=body, headers=riya); return cp, r
+
+def test_annulus_ring(client, admin, riya):
+    cp, r = _live(client, admin, riya, {"radius": {**CBE, "km": 50, "minKm": 20}}); assert r.status_code == 200, r.text
+    go_live(client, admin, riya, cp); v = login(client, "u5@demo.vibeloop.app")
+    assert client.get("/ads/slot?place=feed&lat=11.02&lng=76.96", headers=v).json()["ad"] is None              # centre: inside the hole
+    assert client.get("/ads/slot?place=feed&lat=11.30&lng=76.96", headers=v).json()["ad"]["campaignId"] == cp["id"]  # ~31 km: in the ring
+
+def test_polygon_area(client, admin, riya):
+    a, cp = setup(client, admin, riya)
+    put = lambda t: client.put(f"/business/campaigns/{cp['id']}", json={**{k: cp[k] for k in ("name", "type", "budget")}, "startAt": cp["startAt"], "endAt": cp["endAt"],
+                                                                          "placements": ["feed"], "targeting": t}, headers=riya)
+    sq = [[10.9, 76.8], [10.9, 77.1], [11.2, 77.1], [11.2, 76.8]]
+    assert put({"polygon": {"points": [[11, 76], [11.1, 76]]}}).status_code == 400
+    assert put({"polygon": {"points": sq}, "radius": CBE}).status_code == 400
+    assert put({"polygon": {"points": [[51, 0], [51, 1], [52, 1]]}}).status_code == 400
+    r = put({"polygon": {"points": sq, "label": "CBE box"}}); assert r.status_code == 200, r.text
+    go_live(client, admin, riya, cp); v = login(client, "u5@demo.vibeloop.app")
+    assert client.get("/ads/slot?place=feed&lat=11.02&lng=76.96", headers=v).json()["ad"]["campaignId"] == cp["id"]
+    assert client.get("/ads/slot?place=feed&lat=12.97&lng=77.59", headers=v).json()["ad"] is None              # Bengaluru, outside
