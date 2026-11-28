@@ -12,7 +12,9 @@ def _file(owner="usr_riya"):
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 def money_on(c, admin, **flags):
     body = {"money": True, "subscriptions": True, "store": True, "tips": True, "ads": True, "platformFees": True, **flags}
-    r = c.put("/admin/money/settings", json=body, headers=admin); assert r.status_code == 200, r.text; return r.json()
+    r = c.put("/admin/money/settings", json=body, headers=admin); assert r.status_code == 200, r.text
+    from tests.conftest import plans_on
+    plans_on(c, admin); return r.json()
 
 def test_gating_403_when_off(client, riya):
     for m, path, body in [("get", "/money/plans", None), ("get", "/store", None), ("get", "/money/me", None), ("get", "/ads/slot?place=feed", None),
@@ -171,3 +173,10 @@ def test_genz_names_in_config(client):
     assert [i["key"] for i in c["nav"]["chat"]] == ["Chats", "Friends", "Vibes", "Towns", "ChatMe"]
     s = c["languages"]["strings"]; assert s["module.social"] == "Glow" and s["module.chat"] == "Hush" and s["name.store"] == "Kiosk"
     assert client.get("/app-config?lang=hi").json()["languages"]["strings"]["module.social"] == "ग्लो"
+
+
+def test_seeded_demo_plans_start_off(client, riya, admin):
+    """Pricing audit P-03: the ₹99/₹299 demo plans are seeded inactive, so nobody can buy them until an admin turns them on."""
+    assert {p["id"]: p["active"] for p in client.get("/admin/money/plans", headers=admin).json()} == {"plan_backstage": False, "plan_creator_pro": False}
+    client.put("/admin/money/settings", json={"money": True, "subscriptions": True}, headers=admin)
+    assert client.get("/money/plans", headers=riya).json() == []
