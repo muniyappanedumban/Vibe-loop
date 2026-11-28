@@ -175,3 +175,26 @@ def test_a19_synthetic_load(client, admin, riya):
         from app import models_ads as A
         cc = db.get(A.Campaign, c["id"]); assert cc.spent <= cc.budget                                   # serving load never overspends
     assert p95 < 2000
+
+
+# ---------- A05 Hush ads (owner decision 28 Nov: allowed, admin-controlled, OFF by default) ----------
+HUSH_ALLOWED = ("chat_list", "moods", "channels", "hush_directory")
+HUSH_FORBIDDEN = ("chat_thread", "conversation", "call", "vault", "locked_chat", "payments", "security", "support", "sign_in")
+
+def test_a05_hush_ads_off_by_default_and_forbidden_surfaces_refused(client, admin, riya):
+    """Until an admin turns a Hush placement on, no Hush surface serves an ad. Forbidden surfaces never do, even with
+    every switch on. Teens get nothing in Hush. (The switches themselves arrive with vibeloop3's Hush placements PR;
+    this test is extended then: switch on → allowed surface serves a labelled ad with hide/report, forbidden still refused.)"""
+    c = live(client, admin, riya)
+    v = login(client, "u4@demo.vibeloop.app"); profile("u4", birthDate="1995-01-01", teen=False, country="IN")
+    assert ((client.get("/ads/slot?place=feed", headers=v).json()["ad"]) or {}).get("campaignId") == c["id"]   # Glow serves
+    for place in HUSH_ALLOWED + HUSH_FORBIDDEN:
+        r = client.get(f"/ads/slot?place={place}", headers=v)
+        assert r.status_code in (200, 400, 404, 422), (place, r.status_code)
+        assert r.status_code != 200 or r.json().get("ad") is None, f"Hush surface {place!r} served an ad while Hush ads are off"
+    # advertisers can't buy a forbidden Hush surface
+    for place in HUSH_FORBIDDEN:
+        now = M.now_ms()
+        r = client.post("/business/campaigns", headers=riya, json={"name": "Hush try", "postId": post(client, riya), "budget": 100000,
+                                                                   "startAt": now - 1000, "endAt": now + 86_400_000, "placements": [place]})
+        assert r.status_code in (400, 422), (place, r.status_code)

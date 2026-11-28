@@ -21,7 +21,7 @@ TESTS = {
     "A02": ("Duplicate submit: one review, one charge", "vibeloop6", "test_a02_duplicate_submit"),
     "A03": ("Quote tamper / expiry + sandbox payment verify", "vibeloop6", "test_a03_quote_tamper_expiry_and_sandbox_verify"),
     "A04": ("(§24 A04)", "vibeloop3", "unit tests in vibeloop3's PRs"),
-    "A05": ("(§24 A05)", "vibeloop3", "unit tests in vibeloop3's PRs"),
+    "A05": ("Hush ads: off by default, forbidden surfaces refused (owner decision 28 Nov)", "vibeloop6", "test_a05_hush_ads_off_by_default_and_forbidden_surfaces_refused"),
     "A06": ("Strict ZoneLock fails closed", "vibeloop6", "test_a06_strict_zonelock_fail_closed"),
     "A07": ("Minor / sensitive targeting rejected", "vibeloop6", "test_a07_minor_and_sensitive_targeting_rejected"),
     "A08": ("(§24 A08)", "vibeloop3", "unit tests in vibeloop3's PRs"),
