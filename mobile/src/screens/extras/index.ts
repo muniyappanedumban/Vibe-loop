@@ -104,3 +104,7 @@ Object.assign(ADDON_SCREENS, { Recall });
 // Collab requests (EM-13-111)
 import { CollabRequests } from '../CollabRequests';
 Object.assign(ADDON_SCREENS, { CollabRequests });
+// Hush call links (EM-12-043, 1:1; group-call link is in Group info)
+import { CallLinks, CallLinkOpen } from '../../chat/screens/CallLinks';
+Object.assign(ADDON_SCREENS, { CallLinks, CallLinkOpen });
+ADDON_ENTRIES.push({ route: 'CallLinks', title: 'Call links', sub: 'Let someone call you for a while', icon: 'link', module: 'hush', flag: 'hush.callLinks' });
