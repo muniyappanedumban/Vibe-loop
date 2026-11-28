@@ -2,10 +2,11 @@
 // (sandbox unless the owner turns live payments on server-side) → orders → receipt / tax invoice. No prices in the app:
 // everything shown comes from GET /pricing and the quote. Refunds are shown per line from the server's status.
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, Linking, ActivityIndicator } from 'react-native';
+import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, useToast } from '../components/UI';
 import { call } from '../lib/api';
+import { PaySheet, type PayOrder } from '../components/PaySheet';
 
 type Item = { code: string; section: string; name: string; price: number; refundable: boolean; note?: string | null; slab?: any };
 type Book = { version: number; currency: string; gstInclusive: boolean; minDirect: number; items: Item[] };
@@ -25,6 +26,7 @@ export function ServiceShop({ navigation, route }: any) {
   const section = route?.params?.section as string | undefined;
   const [book, setBook] = useState<Book | null>(null); const [err, setErr] = useState<string | null>(null);
   const [qty, setQty] = useState<Record<string, number>>({}); const [q, setQ] = useState<Quote | null>(null); const [busy, setBusy] = useState(false);
+  const [payOrder, setPayOrder] = useState<PayOrder | null>(null);
   const { toast, show } = useToast();
   const load = () => { setErr(null); call<Book>('GET', `/pricing${section ? `?section=${encodeURIComponent(section)}` : ''}`).then(setBook).catch(e => setErr(e.message)); };
   useEffect(load, [section]);
@@ -38,8 +40,8 @@ export function ServiceShop({ navigation, route }: any) {
     if (!q) return; setBusy(true);
     try {
       const r = await call<any>('POST', `/pricing/quotes/${q.id}/confirm`, {});
-      if (r.payUrl) { show(r.testMode ? 'Opening TEST checkout — no real money moves' : 'Opening secure checkout…'); Linking.openURL(r.payUrl); }
-      navigation.navigate('ServiceOrders');
+      if (r.payUrl) setPayOrder({ payUrl: r.payUrl, orderId: r.orderId, testMode: r.testMode, amount: q.total });  // shared UPI-first checkout (#348)
+      else navigation.navigate('ServiceOrders');
     } catch (e: any) { show(e?.message ?? 'Could not start payment', 'err'); if (/expired|changed/i.test(e?.message ?? '')) setQ(null); }
     finally { setBusy(false); }
   };
@@ -66,7 +68,7 @@ export function ServiceShop({ navigation, route }: any) {
         <Btn title={busy ? 'Getting your total…' : 'See total'} disabled={!picked.length || busy} onPress={getQuote} style={{ marginTop: S.md }} />
         <Btn kind="ghost" title="My service orders" onPress={() => navigation.navigate('ServiceOrders')} style={{ marginTop: 8 }} />
       </>}
-  </Screen>{toast}</View>;
+  </Screen>{toast}<PaySheet order={payOrder} title="Pay for VibeLoop services" amount={payOrder?.amount} onClose={() => { setPayOrder(null); navigation.navigate('ServiceOrders'); }} /></View>;
 }
 
 function QuoteCard({ q, gstInclusive, busy, onPay, onBack }: { q: Quote; gstInclusive: boolean; busy: boolean; onPay: () => void; onBack: () => void }) {
