@@ -61,3 +61,14 @@ def test_admin_cannot_activate_out_of_range_price(client, admin):
         assert p.status_code in (400, 409, 422), f"₹19 active service fee was published (HTTP {p.status_code})"
     else:
         assert r.status_code in (400, 409, 422)
+
+
+def test_ads_rate_card_single_source():
+    """P-05: one ads rate card (§7 proposed CPM ₹20, min budget/top-up ₹50); the auction floor can't exceed it."""
+    from app import ads_auction as AU, routes_advertisers as RA
+    card = getattr(AU, "AD_RATE_DEFAULTS", None) or getattr(RA, "AD_RATE_DEFAULTS", None)
+    if card is None: pytest.skip("NOT RUN: single ads rate card (#320) not in this checkout")
+    assert card["cpmRate"] == 2000 and card["minBudget"] == 5000 and card["minTopup"] == 5000
+    pol = RA.POLICY_DEFAULTS
+    assert all(pol[k] == card[k] for k in ("cpmRate", "minBudget", "minTopup"))          # policy reads the card, no second copy
+    assert AU.AUCTION_DEFAULTS["floorCpm"] <= card["cpmRate"]                            # a floor above the CPM means no ad can win
