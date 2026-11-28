@@ -30,10 +30,18 @@ export function setSession(token: string | null, user?: ApiUser) {
   dispatchEvent(new Event('vl-auth'));
 }
 
-export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
+/** Step-up (HGV2-05, #281): a sensitive admin route answers 401 {detail: {code: "step_up_required", scope, methods}}.
+ *  The StepUp sheet registers a handler that asks the admin to confirm it's them and returns a short-lived token
+ *  (POST /me/step-up); the request is then retried once with X-Step-Up. Cancelling keeps the session signed in. */
+export type StepUpNeed = { scope: string; methods: string[]; message?: string };
+let stepUpHandler: ((n: StepUpNeed) => Promise<string | null>) | null = null;
+export const setStepUpHandler = (h: typeof stepUpHandler) => { stepUpHandler = h; };
+
+export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}, stepUp?: string): Promise<T> {
   const headers: Record<string, string> = {};
   const tok = getToken();
   if (tok) headers.Authorization = `Bearer ${tok}`;
+  if (stepUp) headers['X-Step-Up'] = stepUp;
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   let res: Response;
   try {
@@ -46,6 +54,14 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
   if (!res.ok) {
     const d = (data as { detail?: unknown } | null)?.detail;
+    const need = res.status === 401 && d && typeof d === 'object' && (d as { code?: string }).code === 'step_up_required' ? d as StepUpNeed : null;
+    if (need) {
+      if (!stepUp && stepUpHandler) {
+        const t = await stepUpHandler(need);
+        if (t) return api<T>(path, opts, t);
+      }
+      throw new ApiError(need.message ?? "Confirm it's you to continue", 401);  // not a sign-out
+    }
     const msg = typeof d === 'string' ? d : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg ?? JSON.stringify(x)).join('; ') : `Request failed (${res.status})`;
     if (res.status === 401 && tok) setSession(null);
     throw new ApiError(msg, res.status);
