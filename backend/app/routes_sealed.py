@@ -128,6 +128,7 @@ def query(b: QueryIn, u: M.User = Depends(current_user), db: Session = Depends(g
         q = select(SealedDevice).where(SealedDevice.user_id == uid)
         if devs: q = q.where(SealedDevice.device_id.in_(devs[:50]))
         out[m] = {d.device_id: d.keys for d in list(db.scalars(q)) if _live(db, uid, d.device_id)}
+    db.commit()   # review LOW: keep the forget_device cleanup _live() did
     return {"device_keys": out, "failures": {}}
 
 class ClaimIn(BaseModel): one_time_keys: dict[str, dict[str, str]] = Field(default_factory=dict)
