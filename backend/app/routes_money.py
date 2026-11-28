@@ -158,6 +158,27 @@ def _secret(db, name, *keys):
     cfg = get_config(db, name) or {}
     return next((cfg[k] for k in keys if cfg.get(k)), None)
 
+def provider_confirms(db: Session, o: M.Order) -> bool | None:
+    """Payments spec §4: before activating, ask the provider itself whether this order's link was paid in full.
+    True = confirmed, False = provider says not paid / short, None = provider unreachable (left unpaid; staff re-check later).
+    Sandbox links have no provider to ask."""
+    if not o.provider_ref or o.provider_ref.startswith("sbx_"): return True
+    if settings(db).get("providerRecheck") is False: return True
+    mod = {"razorpay": razorpay, "cashfree": cashfree}.get(o.provider)
+    try: paid = mod.link_paid(get_config(db, o.provider) or {}, o.provider_ref)
+    except (ProviderError, KeyError) as e: log.warning("provider re-check failed for %s: %s", o.id, e); return None
+    return paid >= o.amount
+
+
+def confirm_and_mark(db: Session, ref: str | None, provider: str) -> M.Order | None:
+    o = db.get(M.Order, ref) if ref else None
+    if o and o.provider == provider and o.status != "paid":
+        ok = provider_confirms(db, o)
+        if not ok:
+            audit(db, f"webhook:{provider}", "order.paid_unconfirmed", f"{o.id} provider={'unreachable' if ok is None else 'not paid'}"); return o
+    return mark_paid(db, ref, provider)
+
+
 WEBHOOK_TOLERANCE_SEC = 300  # Cashfree signs the timestamp; reject anything older/newer than 5 min (replay window)
 
 def first_time(db: Session, provider: str, event_id: str) -> bool:
@@ -185,7 +206,7 @@ async def wh_razorpay(req: Request, x_razorpay_signature: str | None = Header(de
     if (rev := razorpay.refund_event(ev)):
         from .routes_recon import on_refund_event
         r = on_refund_event(db, "razorpay", rev); db.commit(); return {"ok": True, "refund": r.id if r else None, "status": r.status if r else None}
-    o = mark_paid(db, razorpay.paid_reference(ev), "razorpay"); db.commit()
+    o = confirm_and_mark(db, razorpay.paid_reference(ev), "razorpay"); db.commit()
     return {"ok": True, "order": o.id if o else None, "status": o.status if o else None}
 
 @router.post("/webhooks/cashfree")
@@ -202,7 +223,7 @@ async def wh_cashfree(req: Request, x_webhook_signature: str | None = Header(def
     if (rev := cashfree.refund_event(ev)):
         from .routes_recon import on_refund_event
         r = on_refund_event(db, "cashfree", rev); db.commit(); return {"ok": True, "refund": r.id if r else None, "status": r.status if r else None}
-    o = mark_paid(db, cashfree.paid_reference(ev), "cashfree"); db.commit()
+    o = confirm_and_mark(db, cashfree.paid_reference(ev), "cashfree"); db.commit()
     return {"ok": True, "order": o.id if o else None, "status": o.status if o else None}
 
 def ad_revenue(db: Session) -> int:
@@ -301,3 +322,16 @@ def income(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
             "activeSubscriptions": db.scalar(select(func.count()).select_from(M.Subscription).where(M.Subscription.status == "active")) or 0,
             "adImpressions": db.scalar(select(func.coalesce(func.sum(M.Ad.impressions), 0))) or 0,
             "note": "Counts only orders confirmed by a signature-verified provider webhook. Ads = campaign spend recognised in the ledger (prepaid top-ups are not income until spent)."}
+
+
+@router.post("/admin/money/orders/{oid}/recheck")
+def recheck(oid: str, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
+    """Ask the provider again for an order a webhook could not confirm; marks it paid only if the provider says so."""
+    o = db.get(M.Order, oid)
+    if not o: raise HTTPException(404, "Order not found")
+    if o.status == "paid": return order_json(o)
+    ok = provider_confirms(db, o)
+    if ok is None: raise HTTPException(503, "Payment provider unreachable — try again")
+    if not ok: raise HTTPException(409, "The provider does not show this order as fully paid")
+    mark_paid(db, o.id, o.provider); audit(db, a.handle, "order.recheck_paid", o.id); db.commit()
+    return order_json(db.get(M.Order, oid))
