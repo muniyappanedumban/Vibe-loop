@@ -118,6 +118,7 @@ app.include_router(routes_security.router)
 app.include_router(routes_trust.router)
 app.include_router(routes_chat.router)
 app.include_router(routes_config.router)
+from . import routes_catalog10k; app.include_router(routes_catalog10k.router)  # CAT10K: 10,000-entry catalogue switches (entire/module/section/item x global/hush/glow)
 from . import routes_money, routes_store, routes_ads, routes_integrations
 for _r in (routes_money, routes_store, routes_ads, routes_integrations): app.include_router(_r.router)
 from . import routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed
