@@ -5,17 +5,18 @@ import { T } from '../theme/tokens';
 import { Screen, Header, Card, Field, Btn, Segmented, Toggle, useToast } from '../components/UI';
 import { call } from '../lib/api';
 import { FormErrors } from '../components/FormErrors';
+import { Confetti } from '../components/Confetti';
 
 export function Flashcards() {
   const { toast, show } = useToast();
   const [tab, setTab] = useState<'review' | 'add' | 'progress'>('review'); const [due, setDue] = useState<any[] | null>(null); const [flip, setFlip] = useState(false);
   const [front, setFront] = useState(''); const [back, setBack] = useState(''); const [subject, setSubject] = useState('');
-  const [formErr, setFormErr] = useState<any>(null);
+  const [formErr, setFormErr] = useState<any>(null); const [party, setParty] = useState(0);
   const [prog, setProg] = useState<any>(null); const [rem, setRem] = useState<any>(null);
   const load = () => { call<any>('GET', '/me/flashcards?due=true').then(r => setDue(r.items)).catch(e => show(e.message, 'err'));
     call<any>('GET', '/me/study-progress').then(setProg).catch(() => {}); call<any>('GET', '/me/study-reminder').then(setRem).catch(() => {}); };
   useEffect(load, []);
-  const grade = (result: string) => { const c = due![0]; setFlip(false); call('POST', `/me/flashcards/${c.id}/review`, { result }).then(load).catch(e => show(e.message, 'err')); };
+  const grade = (result: string) => { const c = due![0]; setFlip(false); const last = due!.length === 1; call('POST', `/me/flashcards/${c.id}/review`, { result }).then(() => { if (last && result !== 'again') setParty(Date.now()); load(); }).catch(e => show(e.message, 'err')); };
   const add = () => call('POST', '/me/flashcards', { front, back, subject: subject || 'General' }).then(() => { setFront(''); setBack(''); setFormErr(null); show('Card added'); load(); }).catch(e => setFormErr(e));
   const c = due?.[0];
   return <Screen>
@@ -41,6 +42,7 @@ export function Flashcards() {
         {rem.on ? <Segmented options={[{ key: '7', label: '7 am' }, { key: '13', label: '1 pm' }, { key: '19', label: '7 pm' }, { key: '21', label: '9 pm' }]} value={String(rem.hourLocal)}
           onChange={(v: any) => call<any>('PUT', '/me/study-reminder', { on: true, hourLocal: Number(v) }).then(setRem).catch(e => show(e.message, 'err'))} /> : null}</Card> : null}
     </> : null}
+    <Confetti fire={party} />
     {toast}
   </Screen>;
 }

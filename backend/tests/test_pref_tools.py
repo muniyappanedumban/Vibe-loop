@@ -26,7 +26,8 @@ def test_format_prefs(client, riya):
     assert client.get("/me/preferences/export", headers=riya).json()["format"]["timeFormat"] == "24h"
 
 def test_a11y_prefs(client, riya):
-    r = client.put("/me/a11y-prefs", headers=riya, json={"voiceRate": 1.25, "captionBg": "solid"}).json()
+    r = client.put("/me/a11y-prefs", headers=riya, json={"voiceRate": 1.25, "captionBg": "solid", "confetti": False}).json()
+    assert r["confetti"] is False
     assert r["voiceRate"] == 1.25 and r["captionBg"] == "solid"
     assert client.put("/me/a11y-prefs", headers=riya, json={"voiceRate": 3}).status_code == 422
     assert client.get("/me/preferences/export", headers=riya).json()["accessibility"]["captionBg"] == "solid"

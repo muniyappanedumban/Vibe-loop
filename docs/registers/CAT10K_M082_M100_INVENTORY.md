@@ -76,9 +76,11 @@ Batch 16:
 - M093.A01 Focus ring — clear keyboard focus outline on the web app (:focus-visible), switchable
 - M093.A04 Form error summary — `FormErrors` lists every server-side problem at the top (422 field list or message), announced to screen readers; used in Ideas and Flashcards forms
 
+Batch 17:
+- M087.A03 Confetti toggle — a short, motion-safe burst when you finish all due flashcards; on/off in Media & preferences (`/me/a11y-prefs` confetti); never shown with Reduce Motion
+
 ## Still open in M082–M100 (nothing dropped — each is either queued here or owned elsewhere)
-Queued (no paid provider needed): M087.A03 confetti toggle ·
-M087.A04 haptic feedback · M087.A05 daily theme tip · M091.A02 optional cloud sync (appearance) ·
+Queued (no paid provider needed): M087.A04 haptic feedback · M087.A05 daily theme tip · M091.A02 optional cloud sync (appearance) ·
 M095.A07 sync preference · M095.A08 backup reminder ·
 M098.A04 preferred media.
 Already exists (no build): M094.A09 favourite chat = chat pin (`conv.state.pinned`).

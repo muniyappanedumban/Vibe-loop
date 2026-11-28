@@ -17,7 +17,7 @@ from .security import current_user, audit
 from . import catalog10k as K
 
 router = APIRouter()
-ITEM = {"density": K.item_id(98, 7, 2), "mediaExport": K.item_id(95, 4, 1), "voice": K.item_id(93, 7, 2), "caption": K.item_id(93, 6, 2), "time": K.item_id(97, 5, 2), "clipboard": K.item_id(97, 9, 2), "autoplay": K.item_id(98, 6, 2), "export": K.item_id(98, 10, 1), "reset": K.item_id(100, 9, 1)}
+ITEM = {"confetti": K.item_id(87, 3, 1), "density": K.item_id(98, 7, 2), "mediaExport": K.item_id(95, 4, 1), "voice": K.item_id(93, 7, 2), "caption": K.item_id(93, 6, 2), "time": K.item_id(97, 5, 2), "clipboard": K.item_id(97, 9, 2), "autoplay": K.item_id(98, 6, 2), "export": K.item_id(98, 10, 1), "reset": K.item_id(100, 9, 1)}
 MEDIA_DEFAULT = {"autoplay": "wifi", "density": "comfortable"}
 
 
@@ -89,21 +89,23 @@ def put_format(b: FormatIn, u: M.User = Depends(current_user), db: Session = Dep
 
 
 # ---------- M093.A07 voice speed · M093.A06 caption background ----------
-A11Y_DEFAULT = {"voiceRate": 1.0, "captionBg": "style"}
+A11Y_DEFAULT = {"voiceRate": 1.0, "captionBg": "style", "confetti": True}
 def a11y(u: M.User) -> dict: return {**A11Y_DEFAULT, **((u.settings or {}).get("a11y") or {})}
 
 class A11yIn(BaseModel):
     voiceRate: Literal[0.75, 1.0, 1.25, 1.5] | None = None; captionBg: Literal["style", "solid", "translucent", "none"] | None = None
+    confetti: bool | None = None   # M087.A03 celebration confetti on/off
 
 @router.get("/me/a11y-prefs")
 def get_a11y(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     st = K.state(db)
-    return {**a11y(u), "available": {"voiceRate": K.enabled(st, ITEM["voice"], "hush"), "captionBg": K.enabled(st, ITEM["caption"], "glow")}}
+    return {**a11y(u), "available": {"voiceRate": K.enabled(st, ITEM["voice"], "hush"), "captionBg": K.enabled(st, ITEM["caption"], "glow"), "confetti": K.enabled(st, ITEM["confetti"], "glow")}}
 
 @router.put("/me/a11y-prefs")
 def put_a11y(b: A11yIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if b.voiceRate is not None: K.require_on(db, ITEM["voice"], "hush")
     if b.captionBg is not None: K.require_on(db, ITEM["caption"], "glow")
+    if b.confetti is not None: K.require_on(db, ITEM["confetti"], "glow")
     u.settings = {**(u.settings or {}), "a11y": {**a11y(u), **b.model_dump(exclude_none=True)}}
     db.commit(); return get_a11y(u, db)
 
