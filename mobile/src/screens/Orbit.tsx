@@ -2,6 +2,7 @@
 // Approximate (~1 km) by default; precise only if you pick it. No history is kept. Your position is sent while this
 // screen is open (and once when you start), so friends see "updated N min ago" instead of silent tracking.
 // Server: /orbit/* (features.orbit, off until the admin enables it). Also exports <OrbitActivePill/> for module headers.
+import { Mo } from '../chat/HushMotion';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -36,7 +37,7 @@ export function OrbitActivePill({ navigation }: { navigation: any }) {
   const end = Math.max(...s.shares.map(x => x.expiresAt));
   return <Pressable onPress={() => navigation.navigate('Orbit')} accessibilityRole="button" accessibilityLabel={`Sharing your location, ends in ${left(end)}. Open Orbit Map`}
     style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.mintSoft, borderRadius: R.pill, paddingHorizontal: 12, paddingVertical: 6 }}>
-    <Icon name="pin" size={14} color={C.ink} /><Text style={[T.tiny, { color: C.ink }]}>SHARING LOCATION · {left(end).toUpperCase()}</Text></Pressable>;
+    <Mo k="hush.live_pin" as="pulse"><Icon name="pin" size={14} color={C.ink} /></Mo><Text style={[T.tiny, { color: C.ink }]}>SHARING LOCATION · {left(end).toUpperCase()}</Text></Pressable>;
 }
 
 export function Orbit({ navigation }: any) {
@@ -98,7 +99,7 @@ export function Orbit({ navigation }: any) {
             <Text style={[T.small, { marginTop: 2 }]}>{mine.lastUpdate ? `Last sent ${ago(mine.lastUpdate)}` : 'Waiting for your first position'}</Text>
             {mine.shares.map(s => (
               <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginTop: S.md }}>
-                <Avatar name={s.viewer.name} hue={s.viewer.hue} uri={s.viewer.avatar ?? undefined} size={34} />
+                <Mo k="hush.share_timer" as="pulse"><Avatar name={s.viewer.name} hue={s.viewer.hue} uri={s.viewer.avatar ?? undefined} size={34} /></Mo>
                 <View style={{ flex: 1 }}><Text style={T.body}>{s.viewer.name}</Text><Text style={T.small}>{s.precision === 'precise' ? 'Precise' : 'Approximate'} · ends in {left(s.expiresAt)}</Text></View>
                 <Btn small kind="ghost" title="Stop" onPress={() => stop(s.id)} />
               </View>))}
@@ -126,7 +127,7 @@ export function Orbit({ navigation }: any) {
         {!st.withMe.length ? <Text style={T.small}>No one is sharing with you right now.</Text> : st.withMe.map(s => (
           <Card key={s.id} style={{ marginBottom: S.md }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginBottom: S.sm }}>
-              <Avatar name={s.owner.name} hue={s.owner.hue} uri={s.owner.avatar ?? undefined} size={36} />
+              <Mo k="hush.friend_arrives" as="pop"><Avatar name={s.owner.name} hue={s.owner.hue} uri={s.owner.avatar ?? undefined} size={36} /></Mo>
               <View style={{ flex: 1 }}><Text style={T.h3}>{s.owner.name}</Text>
                 <Text style={T.small}>{s.position ? `Updated ${ago(s.position.at)}` : st.enabled ? 'No position yet' : 'Paused'} · ends in {left(s.expiresAt)}</Text></View>
               {s.position?.stale ? <Tag label="OLD" color={C.inkSoft} bg={C.line} /> : <Tag label={s.precision === 'precise' ? 'PRECISE' : 'APPROX'} />}
