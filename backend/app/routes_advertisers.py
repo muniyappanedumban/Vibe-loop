@@ -26,6 +26,7 @@ from .security import current_user, audit
 from .perms import perm
 
 from . import ad_zones as ZN  # noqa: E402  #177 ZoneLock for paid campaigns
+from . import ad_targeting as AT  # noqa: E402  EM-16 extra targeting
 from . import campaign_reports as CR  # noqa: E402  #179 report extensions
 router = APIRouter()
 from . import app_installs as _AI  # noqa: E402  #178 app-install campaigns
@@ -166,8 +167,9 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     if cr.get("url") and not str(cr["url"]).startswith("https://"): raise HTTPException(400, "Landing page must be https://")
     from . import app_installs as AI; AI.validate(b.objective, cr)  # #178 store links
     t = b.targeting or {}
-    bad = set(t) - {"countries", "interests", "adultsOnly", "category", "zone"}
-    if bad: raise HTTPException(400, f"Unsupported targeting: {', '.join(sorted(bad))} (only country, zone, interests, adultsOnly)")
+    bad = set(t) - {"countries", "interests", "adultsOnly", "category", "zone", *AT.KEYS}
+    AT.clean(t)  # EM-16 language / city / app version / dayparting
+    if bad: raise HTTPException(400, f"Unsupported targeting: {', '.join(sorted(bad))} (country, zone, interests, adultsOnly, langs, cities, appVersion, hours)")
     ZN.clean(t)  # #177 ZoneLock: validated here, stored cleaned on create/edit
     if not isinstance(t.get("countries", []), list) or not isinstance(t.get("interests", []), list): raise HTTPException(400, "countries/interests must be lists")
     if len(t.get("interests", [])) > 10: raise HTTPException(400, "At most 10 interests")
@@ -263,6 +265,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int) -> boo
     if prof.get("teen") and t.get("category") in RESTRICTED: return False
     if t.get("countries") and country_of(u) not in [x.upper() for x in t["countries"]]: return False
     if not ZN.allowed(u, t): return False  # #177 ZoneLock (fail closed for paid campaigns)
+    if not AT.allowed(u, t, now, db.info.get("app_version")): return False  # EM-16 language / city / version / hours
     if t.get("interests"):
         from .ads_auction import personalized
         if not personalized(u): return False  # interest-targeted campaigns never reach teens or people who opted out
