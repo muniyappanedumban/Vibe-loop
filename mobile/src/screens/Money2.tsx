@@ -157,6 +157,7 @@ export function CashFlow({ navigation }: any) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {[['Props', inc.tips], ['Kiosk', inc.store], ['Passes', inc.subs], ['Fees', inc.fees], ['Net', inc.net]].map(([l, v]) => <Card key={l as string} style={{ width: '48%' }}><Text style={T.small}>{l as string}</Text><Text style={T.h1}>₹{(((v as number) ?? 0) / 100).toFixed(0)}</Text></Card>)}
       </View>
+      <Eligibility />
       <Card style={{ marginTop: 12 }}>
         {f.store ? <Row icon="shop" title={tr('name.store', 'Kiosk')} sub="Sell presets, zines, guides" onPress={() => navigation.navigate('Stash')} /> : null}
         {f.subscriptions ? <Row icon="star" title={tr('name.subscription', 'Backstage Pass')} sub="Plans & your subscription" onPress={() => navigation.navigate('BackstagePass')} /> : null}
@@ -169,3 +170,20 @@ export function CashFlow({ navigation }: any) {
 /** "Boosts" — sponsored slot, only when the admin enabled ads for this user's slab/zone. Always labelled. */
 // AdSlot moved to components/Sponsored.tsx (SponsoredCard / SponsoredPage): Glow-only, with Why this ad · Hide · Report.
 const s = StyleSheet.create({ plan: { borderRadius: 28, padding: 20, marginBottom: 12 } });
+
+/** EM-13-115: can I earn? Each rule with what's needed, what I have and how to fix it. Older servers: hidden. */
+function Eligibility() {
+  const [e, setE] = useState<{ eligible: boolean; rules: { id: string; ok: boolean; need: string; have: string; fix: string }[]; note: string } | null>(null);
+  useEffect(() => { if (online()) call<any>('GET', '/me/monetization/eligibility').then(setE).catch(() => setE(null)); }, []);
+  if (!e) return null;
+  return (
+    <Card style={{ marginTop: 12 }}>
+      <Text style={T.h3} accessibilityRole="header">{e.eligible ? 'You can earn on Glow' : 'Not eligible to earn yet'}</Text>
+      {e.rules.map(r => <View key={r.id} style={{ flexDirection: 'row', gap: 8, paddingVertical: 4 }} accessible accessibilityLabel={`${r.ok ? 'Done' : 'Missing'}: ${r.need}. You have ${r.have}.${r.ok ? '' : ' ' + r.fix}`}>
+        <Icon name={r.ok ? 'check' : 'close'} size={16} color={r.ok ? C.ink : C.danger} />
+        <View style={{ flex: 1 }}><Text style={T.body}>{r.need} · <Text style={T.small}>{r.have}</Text></Text>{r.ok ? null : <Text style={T.small}>{r.fix}</Text>}</View>
+      </View>)}
+      <Text style={[T.small, { marginTop: 6 }]}>{e.note}</Text>
+    </Card>
+  );
+}
