@@ -797,6 +797,7 @@ from . import routes_ledger; app.include_router(routes_ledger.router)  # commiss
 from . import routes_places; app.include_router(routes_places.router)  # Places: Google Maps search/preview, nearby (features.places)
 from . import hls; app.include_router(hls.router)  # HLS renditions (EM-18-020, features.hlsRenditions)
 from . import follow_lists; app.include_router(follow_lists.router)  # followers / following lists (EM-17-086/087)
+from . import gif_library; app.include_router(gif_library.router)  # GIFs from uploads only, shared pack is moderated (EM-12-017, features.gifLibrary)
 from . import routes_vitals; app.include_router(routes_vitals.router)  # Vitals: real system health for Admin → Vitals (ops.read)
 from . import public_site; app.include_router(public_site.router); app.include_router(public_site.me_router)  # public website (SEO/GEO) under /_site + /me/seo
 from . import routes_lifereel; app.include_router(routes_lifereel.router)  # LifeReel: personal history, PDF + share (features.lifeReel)
