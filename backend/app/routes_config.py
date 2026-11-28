@@ -146,6 +146,7 @@ def put_zones(z: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Dep
     import re as _re
     for k, v in z.items():
         if not isinstance(v, dict) or not isinstance(v.get("countries", []), list) or len(k) > 30: raise HTTPException(400, f"Zone {k} is invalid")
+        if set(v.get("countries", [])) - {"IN", "*"}: raise HTTPException(400, f"Zone {k}: VibeLoop is India-only — use states, districts or PIN codes, not other countries")
         # EM-11 hierarchy: level region|zone|city|town|local_area, parent zone, and states / districts / PIN codes it covers
         if v.get("level", "region") not in R.ZONE_LEVELS: raise HTTPException(400, f"Zone {k}: level is one of {', '.join(R.ZONE_LEVELS)}")
         if v.get("parent") and (v["parent"] not in z or v["parent"] == k): raise HTTPException(400, f"Zone {k}: parent must be another zone in this list")

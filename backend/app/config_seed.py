@@ -34,9 +34,6 @@ assert len(KEYS) == len(HI) == len(TA) == len(TE)
 
 LAYERS = {
     "base": {},
-    "country:US": {"features": {"paidLoops": False, "payouts": False}, "screens": {"Payout": False},
-                   "banner": {"id": "us-payouts", "text": "Payouts and paid Loops are not available in this country yet.", "tone": "info"},
-                   "theme": {"social": {"preset": "ocean"}, "chat": {"preset": "coral"}}},
     "zone:IN-SOUTH": {"banner": {"id": "try-tamil", "text": "VibeLoop is available in தமிழ் — switch language in Settings.", "tone": "suggest", "suggestLang": "ta"}},
     "slab:pro": {"limits": {"maxGroupSize": 200}, "fees": {"platformFee": 0.06}, "theme": {"chat": {"preset": "midnight"}}},
     "lang:hi": {"languages": {"strings": dict(zip(KEYS, HI))}},

@@ -29,11 +29,11 @@ IN_MOBILE = re.compile(r"^[6-9]\d{9}$")
 
 
 def normalize_phone(raw: str) -> str | None:
-    """'+91 98765-43210', '09876543210', '919876543210', '98765 43210' → '+919876543210'. Other countries need a '+'."""
+    """'+91 98765-43210', '09876543210', '919876543210', '98765 43210' → '+919876543210'. Indian (+91) mobiles only."""
     s = re.sub(r"[\s\-().]", "", raw or "")
     if s.startswith("+"):
         if s.startswith("+91"): return "+91" + s[3:] if IN_MOBILE.match(s[3:]) else None
-        return s if PHONE_E164.match(s) else None
+        return None   # India-only (owner 28 Nov 2026): Indian mobile numbers (+91) only
     if s.startswith("00"): return normalize_phone("+" + s[2:])
     if len(s) == 12 and s.startswith("91"): s = s[2:]
     elif len(s) == 11 and s.startswith("0"): s = s[1:]

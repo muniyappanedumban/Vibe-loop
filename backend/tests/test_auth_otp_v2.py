@@ -30,10 +30,14 @@ def finish(client, email, r):
 # ---------- detection / normalisation ----------
 @pytest.mark.parametrize("raw,out", [
     ("98765 43210", ("phone", "+919876543210")), ("+91 98765-43210", ("phone", "+919876543210")), ("09876543210", ("phone", "+919876543210")),
-    ("919876543210", ("phone", "+919876543210")), ("+44 7700 900123", ("phone", "+447700900123")), ("Neha@Example.COM", ("email", "neha@example.com")),
+    ("919876543210", ("phone", "+919876543210")), ("Neha@Example.COM", ("email", "neha@example.com")),
     ("@riya.makes", ("handle", "@riya.makes")), ("riya.makes", ("handle", "riya.makes"))])
 def test_detect(raw, out):
     assert AO.detect(raw) == out
+
+
+def test_india_only_numbers():
+    assert AO.normalize_phone("+44 7700 900123") is None and AO.normalize_phone("+1 415 555 0100") is None   # India-only (+91)
 
 
 @pytest.mark.parametrize("bad", ["12345", "5876543210", "+91 12345 67890", "0000000000"])
