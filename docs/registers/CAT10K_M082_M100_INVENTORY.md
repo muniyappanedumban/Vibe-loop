@@ -43,3 +43,7 @@ Batch 6 (M082 Feedback — idea board):
 Batch 7 (M086 Digital wellbeing, on top of routes_wellbeing):
 - A04 Focus streak (days in a row within your own limit) · A07 Mindful pause (5-second breathing moment on app open, skippable) · A08 Balance report (this week vs last week)
 - App: `Balance` screen + `MindfulPause` on Glow Home
+
+Batch 8 (M084 Study tools):
+- A04 Flashcard note (own cards, or made from a Study Note you can see) · A08 Progress (stages, mastered, reviews this week) · A09 Revision reminder (one notice a day at your hour when cards are due; background loop "study")
+- Spaced repetition (Leitner 1/2/4/8/16/32 days); app `Flashcards`

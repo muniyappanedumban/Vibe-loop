@@ -56,3 +56,6 @@ ADDON_ENTRIES.push({ route: 'IdeaBoard', title: 'Ideas', sub: 'Suggest features 
 import { Balance } from '../Balance';
 Object.assign(ADDON_SCREENS, { Balance });
 ADDON_ENTRIES.push({ route: 'Balance', title: 'Balance', sub: 'Focus streak, weekly balance, mindful pause', icon: 'spark', module: 'glow' } as any);
+import { Flashcards } from '../Flashcards';
+Object.assign(ADDON_SCREENS, { Flashcards });
+ADDON_ENTRIES.push({ route: 'Flashcards', title: 'Flashcards', sub: 'Spaced revision with a daily reminder', icon: 'spark', module: 'glow' } as any);
