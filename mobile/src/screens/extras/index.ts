@@ -36,3 +36,7 @@ Object.assign(ADDON_SCREENS, { GroupInfo });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+// Creator PRD tools without AI (vlq #225–#230)
+import { CreatorTools, RemovalRequests, ResearchNotes } from '../CreatorTools';
+Object.assign(ADDON_SCREENS, { CreatorTools, RemovalRequests, ResearchNotes });
+ADDON_ENTRIES.push({ route: 'CreatorTools', title: 'Creator tools', sub: 'Caption habits, best times, idea check, templates', icon: 'wand', module: 'glow', flag: 'glow.creatorTools' });
