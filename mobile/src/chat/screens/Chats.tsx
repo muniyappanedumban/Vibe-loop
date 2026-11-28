@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { scamTip } from '../scamTips';
 import { GroupWelcome } from './GroupInfo';
 import { useChatLists } from '../chatLists';
 import { useRecentReactions, quickReactions } from '../recentReactions';
@@ -148,7 +149,7 @@ export function ChatRoom({ navigation, route }: any) {
   useEffect(() => { const conv = st.convs.find(x => x.id === id); if (!conv?.group || !online()) return; let alive = true;
     const tick = () => call<any>('GET', `/calls/group/active?convId=${encodeURIComponent(id)}`).then(r => alive && setGcall(r.call ?? null)).catch(() => alive && setGcall(null));
     tick(); const t = setInterval(tick, 15000); return () => { alive = false; clearInterval(t); }; }, [id]);
-  const recentR = useRecentReactions(r => r.recent); const [txt, setTxt] = useState(''); const [reporting, setReporting] = useState<Msg | null>(null); const [remindFor, setRemindFor] = useState<Msg | null>(null); const remindOn = useConfig(x => (x.cfg as any).addons?.hush?.remindThem) !== false; const [reply, setReply] = useState<Msg | null>(null); const [sel, setSel] = useState<Msg | null>(null); const [editing, setEditing] = useState<Msg | null>(null);
+  const recentR = useRecentReactions(r => r.recent); const tipFor = msgs.find(m => m.from !== 'me' && !m.deleted && scamTip(m.plain ?? m.text))?.id; const [txt, setTxt] = useState(''); const [reporting, setReporting] = useState<Msg | null>(null); const [remindFor, setRemindFor] = useState<Msg | null>(null); const remindOn = useConfig(x => (x.cfg as any).addons?.hush?.remindThem) !== false; const [reply, setReply] = useState<Msg | null>(null); const [sel, setSel] = useState<Msg | null>(null); const [editing, setEditing] = useState<Msg | null>(null);
   const [attach, setAttach] = useState(false); const [pickContact, setPickContact] = useState(false); const [pollQ, setPollQ] = useState(''); const [pollO, setPollO] = useState('Yes,No'); const [mode, setMode] = useState<'text' | 'viewonce' | 'later' | 'poll'>('text'); const [peek, setPeek] = useState<'once' | 'three' | 'hour'>('once');
   const [unlocked, setUnlocked] = useState(false); const [lib, setLib] = useState<Msg | null>(null); const [showQuick, setShowQuick] = useState(false); const prefs = useChatPrefs(); const [tr, setTr] = useState<{ text: string; out: string | null } | null>(null);
   const copyOn = useFlag('chatCopy'); const chipsOn = useFlag('smartChips'); const slashOn = useFlag('slashCommands'); const polishOn = useFlag('quickPolish'); const phraseOn = useFlag('phrasebook');
@@ -226,12 +227,14 @@ export function ChatRoom({ navigation, route }: any) {
         {msgs.some(m => m.pinned) ? <View style={{ backgroundColor: CC.surface, borderRadius: 14, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: CC.line }}><Text style={ct.tiny}>PINNED</Text>{msgs.filter(m => m.pinned).slice(-3).map(m => <Text key={m.id} numberOfLines={1} style={{ fontWeight: '700', marginTop: 4 }}>• {parseToken(m.text) ? 'Special card' : m.text}</Text>)}</View> : null}
         {!netOn ? <View style={{ backgroundColor: CC.sunSoft, padding: 10, borderRadius: 12, marginBottom: 10 }}><Text style={{ fontWeight: '700', color: CC.ink }}>You're offline — reading saved chats. New messages send automatically when you're back.</Text></View> : null}
         {c.group ? <GroupWelcome id={id} pinned={msgs.filter(m => m.pinned).length} onOpenInfo={() => navigation.navigate('GroupInfo', { id })} /> : null}
-        {msgs.map(m =>  <Bubble key={m.id} m={m} me={m.from === 'me'} theme={theme} fs={fs} hold={m.from !== 'me' && !autoDl && !loadedMedia[m.id]} onLoadMedia={() => setLoadedMedia(x => ({ ...x, [m.id]: true }))} name={c.group && m.from !== 'me' ? nameOf(m.from) : undefined} onLong={() => setSel(m)}
+        {msgs.map(m => <React.Fragment key={m.id}>{(() => { const t = m.from !== 'me' && m.id === tipFor ? scamTip(m.plain ?? m.text) : null;  // curated #088: one tip per chat, on device
+          return t ? <View style={{ backgroundColor: CC.sunSoft, borderRadius: 12, padding: 10, marginBottom: 6 }} accessibilityRole="alert"><Text style={{ fontWeight: '700', color: CC.ink }}>Safety tip</Text><Text style={{ color: CC.ink, marginTop: 2 }}>{t.tip}</Text></View> : null; })()}
+          <Bubble m={m} me={m.from === 'me'} theme={theme} fs={fs} hold={m.from !== 'me' && !autoDl && !loadedMedia[m.id]} onLoadMedia={() => setLoadedMedia(x => ({ ...x, [m.id]: true }))} name={c.group && m.from !== 'me' ? nameOf(m.from) : undefined} onLong={() => setSel(m)}
           onVote={(i: number) => run(() => chat.msgAction(id, m.id, 'vote', { option: i }))} onOpen={() => run(async () => { const r = await chat.msgAction(id, m.id, 'open'); show(r?.text ? `"${r.text}" — ${r.viewsLeft ? `${r.viewsLeft} view${r.viewsLeft > 1 ? 's' : ''} left` : 'gone after this view'}` : 'Opened'); })}
           onMedia={() => m.attachment?.url && viewer.open({ uri: m.attachment.url, kind: mediaKind(m.attachment), caption: m.text || undefined })}
           onSnap={() => run(async () => { const r = await chat.openSnap(id, m.id); navigation.navigate('SnapView', { url: r.mediaUrl, kind: r.message?.attachment?.kind ?? m.attachment?.kind, msgId: m.id }); })}
           onRef={() => m.ref && switchModule(navigation, 'social', m.ref.type === 'loop' ? { screen: 'LoopDetail', params: { id: m.ref.id } } : m.ref.type === 'lifereel' ? { screen: 'LifeReel', params: { id: m.ref.id } } : { screen: 'Main' })}
-          onId={(h: string) => chat.lookup(h).then(u => chat.newConv([u.id])).then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(e => show(e.message, true))} />)}
+          onId={(h: string) => chat.lookup(h).then(u => chat.newConv([u.id])).then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(e => show(e.message, true))} /></React.Fragment>)}
         {!msgs.length ? <Text style={[ct.small, { textAlign: 'center', marginTop: 30 }]}>No messages yet — say hi.</Text> : null}
       </ScrollView>
       {sel ? (
