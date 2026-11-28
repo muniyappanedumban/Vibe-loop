@@ -34,6 +34,7 @@ from .perms import perm
 
 router = APIRouter()
 MOD = perm("moderation")
+REVIEW = perm("adreview")   # India-only §14: campaign reviewers review, nothing else
 DAY = 86_400_000
 LEAD_DAYS = 90
 FORMATS = ("image", "video", "carousel", "blink", "flick", "click_to_chat", "lead_form")
@@ -304,7 +305,7 @@ class ReviewIn(BaseModel):
     action: Literal["approve", "reject"]; note: str = Field(default="", max_length=300)
 
 @router.post("/admin/ads/creatives/{crid}/review")
-def review_creative(crid: str, b: ReviewIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+def review_creative(crid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
     cr = db.get(AdCreative, crid)
     if not cr: raise HTTPException(404, "Creative not found")
     if cr.status != "pending": raise HTTPException(409, f"Creative is {cr.status}")

@@ -35,6 +35,14 @@ def paid_reference(event: dict) -> str | None:
     return (order.get("notes") or {}).get("orderId") or order.get("receipt")
 
 
+def link_paid(cfg: dict, link_id: str) -> int:
+    """Paise the provider says were actually paid on this payment link (0 = not paid). Raises ProviderError if unreachable."""
+    try: r = httpx.get(f"{BASE}/payment_links/{link_id}", auth=(cfg["keyId"], cfg["keySecret"]), timeout=TIMEOUT)
+    except httpx.HTTPError as e: raise ProviderError(f"Razorpay unreachable ({type(e).__name__})")
+    if r.status_code >= 300: raise ProviderError(f"Razorpay couldn't find the payment link — {err_text(r)}")
+    j = r.json(); return int(j.get("amount_paid") or 0) if j.get("status") == "paid" else 0
+
+
 # ---------- refunds ----------
 def _payment_of_link(cfg: dict, link_id: str) -> str:
     """The captured payment id behind a payment link (refunds go against the payment, not the link)."""

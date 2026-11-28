@@ -26,13 +26,91 @@ Object.assign(ADDON_SCREENS, { DeviceCode, DeviceApprovals });
 import { FeedPrefs } from '../FeedPrefs';
 Object.assign(ADDON_SCREENS, { FeedPrefs });
 
+// Account mode (dendo-01 #254)
+import { AccountMode } from '../AccountMode';
+Object.assign(ADDON_SCREENS, { AccountMode });
 // Store: files you bought (#259)
-import { Purchases } from '../Money2';
-Object.assign(ADDON_SCREENS, { Purchases });
+import { Purchases, RefundRequests } from '../Money2';
+Object.assign(ADDON_SCREENS, { Purchases, RefundRequests });
 // Hush group info (HGV2-08)
-import { GroupInfo } from '../../chat/screens/GroupInfo';
-Object.assign(ADDON_SCREENS, { GroupInfo });
+import { GroupInfo, JoinCode } from '../../chat/screens/GroupInfo';
+Object.assign(ADDON_SCREENS, { GroupInfo, JoinCode });
 
+// Glow Live room (ENT-6)
+import { LiveRoom } from '../LiveRoom';
+Object.assign(ADDON_SCREENS, { LiveRoom });
+// Post archive (EM-13-022)
+import { PostArchive } from '../PostArchive';
+Object.assign(ADDON_SCREENS, { PostArchive });
+// Hush privacy checkup (EM-12-059)
+import { PrivacyCheckup } from '../../chat/screens/PrivacyCheckup';
+Object.assign(ADDON_SCREENS, { PrivacyCheckup });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+
+// Take a break — temporary deactivation (EM-17-044)
+import { DeactivateAccount } from '../Privacy';
+Object.assign(ADDON_SCREENS, { DeactivateAccount });
+// Helpdesk article (EM-08, #343)
+import { HelpArticle } from '../Hub';
+Object.assign(ADDON_SCREENS, { HelpArticle });
+// Cutroom · Join clips (#49)
+import { JoinClips } from '../JoinClips';
+Object.assign(ADDON_SCREENS, { JoinClips });
+// Studio effects (server FFmpeg; Creator PRD video tools)
+import { StudioFx } from '../StudioFx';
+Object.assign(ADDON_SCREENS, { StudioFx });
+// Brand enquiry forms (EM-13-112)
+import { WorkWithMe, BrandEnquiries } from '../BrandEnquiry';
+Object.assign(ADDON_SCREENS, { WorkWithMe, BrandEnquiries });
+ADDON_ENTRIES.push({ route: 'BrandEnquiries', title: 'Brand enquiries', sub: '“Work with me” requests from brands', icon: 'send', module: 'glow', flag: 'glow.brandEnquiries' });
+// Question + Link posts (EM-13-008 / EM-13-009)
+import { AskOrShare } from '../AskOrShare';
+Object.assign(ADDON_SCREENS, { AskOrShare });
+ADDON_ENTRIES.push({ route: 'AskOrShare', title: 'Ask or share a link', sub: 'Question posts and link posts', icon: 'bulb', module: 'glow', flag: 'glow.askOrShare' });
+// Regional Hoods (EM-13-120)
+import { RegionalHoods } from '../../chat/screens/RegionalHoods';
+Object.assign(ADDON_SCREENS, { RegionalHoods });
+ADDON_ENTRIES.push({ route: 'RegionalHoods', title: 'Hoods near you', sub: 'Communities in your state or district', icon: 'towns', module: 'hush', flag: 'hush.regionalHoods' });
+// Hush chat backup to your own phone/drive, passphrase-locked (EM-12-060)
+import { ChatBackup } from '../../chat/screens/ChatBackup';
+Object.assign(ADDON_SCREENS, { ChatBackup });
+ADDON_ENTRIES.push({ route: 'ChatBackup', title: 'Back up chats', sub: 'A passphrase-locked file you keep', icon: 'lock', module: 'hush', flag: 'hush.chatBackup' });
+// Creator PRD tools without AI (vlq #225–#230)
+import { CreatorTools, RemovalRequests, ResearchNotes } from '../CreatorTools';
+Object.assign(ADDON_SCREENS, { CreatorTools, RemovalRequests, ResearchNotes });
+ADDON_ENTRIES.push({ route: 'CreatorTools', title: 'Creator tools', sub: 'Caption habits, best times, idea check, templates', icon: 'wand', module: 'glow', flag: 'glow.creatorTools' });
+// Nearby public posts (EM-23-010 audit: the screen had no entry point). Server enforces features.places.
+ADDON_ENTRIES.push({ route: 'Nearby', title: 'Nearby', sub: 'Public posts tagged around you (opt-in)', icon: 'pin', module: 'glow', flag: 'glow.places' });
+// Followers / Following lists (EM-17-086/087)
+import { FollowList } from '../FollowList';
+Object.assign(ADDON_SCREENS, { FollowList });
+// Muted, hidden, restricted & blocked in one place (EM-17-039/040)
+import { MutedAndBlocked } from '../MutedAndBlocked';
+Object.assign(ADDON_SCREENS, { MutedAndBlocked });
+// Safe search (EM-13-098)
+import { SafeSearch } from '../SafeSearch';
+Object.assign(ADDON_SCREENS, { SafeSearch });
+ADDON_ENTRIES.push({ route: 'SafeSearch', title: 'Safe search', sub: 'Keep sensitive content out of search', icon: 'shield', module: 'glow', flag: 'glow.safeSearch' });
+// Duets (EM-13-052, API dendo-01 task/duet-dendo-01)
+import { Duet, DuetSettings } from '../Duet';
+Object.assign(ADDON_SCREENS, { Duet, DuetSettings });
+
+// Recall — recently viewed (EM-14-009)
+import { Recall } from '../Recall';
+Object.assign(ADDON_SCREENS, { Recall });
+
+// Collab requests (EM-13-111)
+import { CollabRequests } from '../CollabRequests';
+Object.assign(ADDON_SCREENS, { CollabRequests });
+// Hush call links (EM-12-043, 1:1; group-call link is in Group info)
+import { CallLinks, CallLinkOpen } from '../../chat/screens/CallLinks';
+Object.assign(ADDON_SCREENS, { CallLinks, CallLinkOpen });
+ADDON_ENTRIES.push({ route: 'CallLinks', title: 'Call links', sub: 'Let someone call you for a while', icon: 'link', module: 'hush', flag: 'hush.callLinks' });
+// Social roadmap originals (vlq #248): Secret Cheer, First 100 Club, Color Day, 60-Second Fame
+import { Cheers, First100, ColorDay, Fame } from '../SocOriginals';
+Object.assign(ADDON_SCREENS, { Cheers, First100, ColorDay, Fame });
+// Service status (EM-17-128)
+import { ServiceStatus } from '../ServiceStatus';
+Object.assign(ADDON_SCREENS, { ServiceStatus });
