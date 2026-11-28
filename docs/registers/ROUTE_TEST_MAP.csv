@@ -1,0 +1,1326 @@
+method,path,module,status,tests
+GET,/addons/b10/cards,addons.routes_addons_b10,tested,test_addons_b10.py
+POST,/addons/b10/cards,addons.routes_addons_b10,tested,test_addons_b10.py
+GET,/addons/b10/cards/friends,addons.routes_addons_b10,tested,test_addons_b10.py
+GET,/addons/b10/cards/shelf/{uid},addons.routes_addons_b10,tested,test_addons_b10.py
+DELETE,/addons/b10/cards/{cid},addons.routes_addons_b10,tested,test_addons_b10.py
+POST,/addons/b10/cards/{cid}/shelf,addons.routes_addons_b10,tested,test_addons_b10.py
+GET,/addons/b10/countdowns,addons.routes_addons_b10,tested,test_addons_b10.py
+POST,/addons/b10/countdowns,addons.routes_addons_b10,tested,test_addons_b10.py
+GET,/addons/b10/countdowns/u/{uid},addons.routes_addons_b10,tested,test_addons_b10.py
+DELETE,/addons/b10/countdowns/{cid},addons.routes_addons_b10,untested,
+POST,/addons/b10/countdowns/{cid}/subscribe,addons.routes_addons_b10,untested,
+GET,/addons/b10/nod,addons.routes_addons_b10,tested,test_addons_b10.py
+DELETE,/addons/b10/nod/area,addons.routes_addons_b10,tested,test_addons_b10.py
+PUT,/addons/b10/nod/area,addons.routes_addons_b10,tested,test_addons_b10.py
+DELETE,/addons/b10/nod/{uid},addons.routes_addons_b10,tested,test_addons_b10.py
+POST,/addons/b10/nod/{uid},addons.routes_addons_b10,tested,test_addons_b10.py
+GET,/addons/b10/polls,addons.routes_addons_b10,tested,test_addons_b10.py
+POST,/addons/b10/polls,addons.routes_addons_b10,tested,test_addons_b10.py
+GET,/addons/b10/polls/u/{uid},addons.routes_addons_b10,tested,test_addons_b10.py
+DELETE,/addons/b10/polls/{qid},addons.routes_addons_b10,untested,
+POST,/addons/b10/polls/{qid}/outcome,addons.routes_addons_b10,untested,
+DELETE,/addons/b10/polls/{qid}/vote,addons.routes_addons_b10,untested,
+POST,/addons/b10/polls/{qid}/vote,addons.routes_addons_b10,untested,
+GET,/addons/b10/relays,addons.routes_addons_b10,tested,test_addons_b10.py
+POST,/addons/b10/relays,addons.routes_addons_b10,tested,test_addons_b10.py
+DELETE,/addons/b10/relays/{rid},addons.routes_addons_b10,untested,
+GET,/addons/b10/relays/{rid},addons.routes_addons_b10,untested,
+POST,/addons/b10/relays/{rid}/close,addons.routes_addons_b10,untested,
+POST,/addons/b10/relays/{rid}/links,addons.routes_addons_b10,untested,
+GET,/addons/b10/sunrise,addons.routes_addons_b10,tested,test_addons_b10.py
+POST,/addons/b10/sunrise,addons.routes_addons_b10,tested,test_addons_b10.py
+GET,/addons/b10/sunrise/following,addons.routes_addons_b10,untested,
+GET,/addons/b10/sunrise/u/{uid},addons.routes_addons_b10,tested,test_addons_b10.py
+DELETE,/addons/b10/sunrise/{sid},addons.routes_addons_b10,untested,
+GET,/admin/addons/b10,addons.routes_addons_b10,tested,test_addons_b10.py
+DELETE,/admin/addons/b10/cards/{cid},addons.routes_addons_b10,untested,
+POST,/admin/addons/b10/countdowns/remind,addons.routes_addons_b10,tested,test_addons_b10.py
+DELETE,/admin/addons/b10/countdowns/{cid},addons.routes_addons_b10,untested,
+GET,/admin/addons/b10/polls,addons.routes_addons_b10,untested,
+DELETE,/admin/addons/b10/polls/{qid},addons.routes_addons_b10,untested,
+GET,/admin/addons/b10/relays,addons.routes_addons_b10,untested,
+DELETE,/admin/addons/b10/relays/links/{lid},addons.routes_addons_b10,untested,
+DELETE,/admin/addons/b10/relays/{rid},addons.routes_addons_b10,untested,
+DELETE,/admin/addons/b10/sunrise/{sid},addons.routes_addons_b10,untested,
+GET,/addons/b11/bucket,addons.routes_addons_b11,tested,test_addons_b11.py
+POST,/addons/b11/bucket,addons.routes_addons_b11,tested,test_addons_b11.py test_lifereel.py
+GET,/addons/b11/bucket/friends,addons.routes_addons_b11,tested,test_addons_b11.py
+GET,/addons/b11/bucket/user/{uid},addons.routes_addons_b11,tested,test_addons_b11.py
+DELETE,/addons/b11/bucket/{iid},addons.routes_addons_b11,untested,
+POST,/addons/b11/bucket/{iid}/done,addons.routes_addons_b11,untested,
+POST,/addons/b11/bucket/{iid}/metoo,addons.routes_addons_b11,untested,
+POST,/addons/b11/bucket/{iid}/reopen,addons.routes_addons_b11,untested,
+GET,/addons/b11/pins,addons.routes_addons_b11,tested,test_addons_b11.py
+POST,/addons/b11/pins,addons.routes_addons_b11,tested,test_addons_b11.py
+GET,/addons/b11/pins/saved,addons.routes_addons_b11,tested,test_addons_b11.py
+GET,/addons/b11/pins/top,addons.routes_addons_b11,tested,test_addons_b11.py
+DELETE,/addons/b11/pins/{pid},addons.routes_addons_b11,untested,
+POST,/addons/b11/pins/{pid}/save,addons.routes_addons_b11,untested,
+GET,/addons/b11/shoutouts,addons.routes_addons_b11,tested,test_addons_b11.py
+POST,/addons/b11/shoutouts,addons.routes_addons_b11,tested,test_addons_b11.py
+GET,/addons/b11/shoutouts/matches,addons.routes_addons_b11,tested,test_addons_b11.py
+POST,/addons/b11/shoutouts/{sid},addons.routes_addons_b11,untested,
+GET,/addons/b11/swap,addons.routes_addons_b11,tested,test_addons_b11.py
+POST,/addons/b11/swap/join,addons.routes_addons_b11,tested,test_addons_b11.py
+POST,/addons/b11/swap/leave,addons.routes_addons_b11,untested,
+POST,/addons/b11/swap/rec,addons.routes_addons_b11,tested,test_addons_b11.py
+GET,/addons/b11/throwback,addons.routes_addons_b11,tested,test_addons_b11.py
+GET,/addons/b11/throwback-posts,addons.routes_addons_b11,tested,test_addons_b11.py
+DELETE,/addons/b11/throwback/entries/{eid},addons.routes_addons_b11,untested,
+GET,/addons/b11/throwback/{prid},addons.routes_addons_b11,untested,
+POST,/addons/b11/throwback/{prid}/entry,addons.routes_addons_b11,untested,
+GET,/addons/b11/truths,addons.routes_addons_b11,tested,test_addons_b11.py
+POST,/addons/b11/truths,addons.routes_addons_b11,tested,test_addons_b11.py
+DELETE,/addons/b11/truths/{gid},addons.routes_addons_b11,untested,
+GET,/addons/b11/truths/{gid},addons.routes_addons_b11,untested,
+POST,/addons/b11/truths/{gid}/guess,addons.routes_addons_b11,untested,
+POST,/addons/b11/truths/{gid}/reveal,addons.routes_addons_b11,untested,
+GET,/admin/addons/b11,addons.routes_addons_b11,tested,test_addons_b11.py
+DELETE,/admin/addons/b11/bucket/{iid},addons.routes_addons_b11,untested,
+DELETE,/admin/addons/b11/pins/{pid},addons.routes_addons_b11,untested,
+GET,/admin/addons/b11/swap,addons.routes_addons_b11,untested,
+POST,/admin/addons/b11/swap/pair,addons.routes_addons_b11,tested,test_addons_b11.py
+GET,/admin/addons/b11/throwback,addons.routes_addons_b11,untested,
+POST,/admin/addons/b11/throwback,addons.routes_addons_b11,tested,test_addons_b11.py
+DELETE,/admin/addons/b11/throwback/entries/{eid},addons.routes_addons_b11,untested,
+DELETE,/admin/addons/b11/throwback/{prid},addons.routes_addons_b11,untested,
+DELETE,/admin/addons/b11/truths/{gid},addons.routes_addons_b11,untested,
+GET,/addons/b12/deals,addons.routes_addons_b12,tested,test_addons_b12.py
+POST,/addons/b12/deals,addons.routes_addons_b12,tested,test_addons_b12.py
+DELETE,/addons/b12/deals/{did},addons.routes_addons_b12,untested,
+POST,/addons/b12/deals/{did}/report,addons.routes_addons_b12,untested,
+POST,/addons/b12/deals/{did}/upvote,addons.routes_addons_b12,untested,
+GET,/addons/b12/doodles,addons.routes_addons_b12,tested,test_addons_b12.py
+POST,/addons/b12/doodles,addons.routes_addons_b12,tested,test_addons_b12.py
+DELETE,/addons/b12/doodles/{did},addons.routes_addons_b12,untested,
+POST,/addons/b12/doodles/{did}/like,addons.routes_addons_b12,untested,
+GET,/addons/b12/fits,addons.routes_addons_b12,tested,test_addons_b12.py
+POST,/addons/b12/fits,addons.routes_addons_b12,tested,test_addons_b12.py
+DELETE,/addons/b12/fits/{fid},addons.routes_addons_b12,untested,
+GET,/addons/b12/fits/{fid},addons.routes_addons_b12,untested,
+PUT,/addons/b12/fits/{fid}/rating,addons.routes_addons_b12,untested,
+GET,/addons/b12/milestones,addons.routes_addons_b12,tested,test_addons_b12.py
+GET,/addons/b12/milestones/{mid},addons.routes_addons_b12,untested,
+DELETE,/addons/b12/milestones/{mid}/congrats,addons.routes_addons_b12,untested,
+POST,/addons/b12/milestones/{mid}/congrats,addons.routes_addons_b12,untested,
+GET,/addons/b12/notes,addons.routes_addons_b12,tested,test_addons_b12.py
+POST,/addons/b12/notes,addons.routes_addons_b12,tested,test_addons_b12.py
+DELETE,/addons/b12/notes/{nid_},addons.routes_addons_b12,untested,
+GET,/addons/b12/notes/{nid_},addons.routes_addons_b12,untested,
+POST,/addons/b12/notes/{nid_}/save,addons.routes_addons_b12,untested,
+POST,/addons/b12/notes/{nid_}/upvote,addons.routes_addons_b12,untested,
+GET,/addons/b12/pets,addons.routes_addons_b12,tested,test_addons_b12.py
+POST,/addons/b12/pets,addons.routes_addons_b12,tested,test_addons_b12.py
+DELETE,/addons/b12/pets/{pid},addons.routes_addons_b12,untested,
+GET,/addons/b12/pets/{pid},addons.routes_addons_b12,untested,
+PUT,/addons/b12/pets/{pid},addons.routes_addons_b12,untested,
+POST,/addons/b12/pets/{pid}/follow,addons.routes_addons_b12,untested,
+POST,/addons/b12/pets/{pid}/like,addons.routes_addons_b12,untested,
+GET,/admin/addons/b12,addons.routes_addons_b12,tested,test_addons_b12.py
+GET,/admin/addons/b12/deals/reported,addons.routes_addons_b12,tested,test_addons_b12.py
+POST,/admin/addons/b12/deals/{did},addons.routes_addons_b12,untested,
+GET,/admin/addons/b12/doodle-words,addons.routes_addons_b12,untested,
+PUT,/admin/addons/b12/doodle-words,addons.routes_addons_b12,tested,test_addons_b12.py
+DELETE,/admin/addons/b12/doodle-words/{day},addons.routes_addons_b12,tested,test_addons_b12.py
+POST,/admin/addons/b12/milestones/scan,addons.routes_addons_b12,tested,test_addons_b12.py
+DELETE,/admin/addons/b12/{kind}/{oid},addons.routes_addons_b12,tested,test_addons_b12.py
+DELETE,/addons/b13/answers/{aid},addons.routes_addons_b13,untested,
+POST,/addons/b13/answers/{aid}/best,addons.routes_addons_b13,untested,
+POST,/addons/b13/answers/{aid}/upvote,addons.routes_addons_b13,untested,
+GET,/addons/b13/guides,addons.routes_addons_b13,tested,test_addons_b13.py
+POST,/addons/b13/guides,addons.routes_addons_b13,tested,test_addons_b13.py
+GET,/addons/b13/guides/gem-picks,addons.routes_addons_b13,tested,test_addons_b13.py
+DELETE,/addons/b13/guides/{gid},addons.routes_addons_b13,untested,
+GET,/addons/b13/guides/{gid},addons.routes_addons_b13,tested,test_addons_b13.py
+PUT,/addons/b13/guides/{gid},addons.routes_addons_b13,untested,
+POST,/addons/b13/guides/{gid}/follow,addons.routes_addons_b13,untested,
+GET,/addons/b13/lang,addons.routes_addons_b13,tested,test_addons_b13.py
+GET,/addons/b13/lang/matches,addons.routes_addons_b13,tested,test_addons_b13.py
+DELETE,/addons/b13/lang/profile,addons.routes_addons_b13,untested,
+PUT,/addons/b13/lang/profile,addons.routes_addons_b13,tested,test_addons_b13.py
+POST,/addons/b13/lang/requests,addons.routes_addons_b13,tested,test_addons_b13.py
+DELETE,/addons/b13/lang/requests/{rid},addons.routes_addons_b13,untested,
+POST,/addons/b13/lang/requests/{rid}/respond,addons.routes_addons_b13,untested,
+GET,/addons/b13/needs,addons.routes_addons_b13,tested,test_addons_b13.py
+POST,/addons/b13/needs,addons.routes_addons_b13,tested,test_addons_b13.py
+DELETE,/addons/b13/needs/{vid},addons.routes_addons_b13,tested,test_addons_b13.py
+GET,/addons/b13/needs/{vid},addons.routes_addons_b13,untested,
+DELETE,/addons/b13/needs/{vid}/signup,addons.routes_addons_b13,untested,
+POST,/addons/b13/needs/{vid}/signup,addons.routes_addons_b13,untested,
+POST,/addons/b13/needs/{vid}/status,addons.routes_addons_b13,untested,
+GET,/addons/b13/questions,addons.routes_addons_b13,tested,test_addons_b13.py
+POST,/addons/b13/questions,addons.routes_addons_b13,tested,test_addons_b13.py
+GET,/addons/b13/questions/leaders,addons.routes_addons_b13,tested,test_addons_b13.py
+DELETE,/addons/b13/questions/{qid},addons.routes_addons_b13,untested,
+GET,/addons/b13/questions/{qid},addons.routes_addons_b13,tested,test_addons_b13.py
+POST,/addons/b13/questions/{qid}/answer,addons.routes_addons_b13,untested,
+POST,/addons/b13/signups/{sid}/decide,addons.routes_addons_b13,untested,
+GET,/admin/addons/b13,addons.routes_addons_b13,tested,test_addons_b13.py
+DELETE,/admin/addons/b13/answers/{aid},addons.routes_addons_b13,untested,
+GET,/admin/addons/b13/guides,addons.routes_addons_b13,untested,
+DELETE,/admin/addons/b13/guides/{gid},addons.routes_addons_b13,untested,
+GET,/admin/addons/b13/lang,addons.routes_addons_b13,untested,
+DELETE,/admin/addons/b13/lang/{uid},addons.routes_addons_b13,untested,
+GET,/admin/addons/b13/needs,addons.routes_addons_b13,untested,
+DELETE,/admin/addons/b13/needs/{vid},addons.routes_addons_b13,untested,
+GET,/admin/addons/b13/questions,addons.routes_addons_b13,untested,
+DELETE,/admin/addons/b13/questions/{qid},addons.routes_addons_b13,untested,
+GET,/addons/b14/convs/{cid}/polls,addons.routes_addons_b14,tested,test_addons_b14.py
+POST,/addons/b14/convs/{cid}/polls,addons.routes_addons_b14,tested,test_addons_b14.py
+GET,/addons/b14/convs/{cid}/roles,addons.routes_addons_b14,tested,test_addons_b14.py
+DELETE,/addons/b14/convs/{cid}/roles/{uid},addons.routes_addons_b14,tested,test_addons_b14.py
+PUT,/addons/b14/convs/{cid}/roles/{uid},addons.routes_addons_b14,tested,test_addons_b14.py
+GET,/addons/b14/convs/{cid}/shop,addons.routes_addons_b14,tested,test_addons_b14.py
+POST,/addons/b14/convs/{cid}/shop,addons.routes_addons_b14,tested,test_addons_b14.py
+POST,/addons/b14/convs/{cid}/shop/clear,addons.routes_addons_b14,tested,test_addons_b14.py
+GET,/addons/b14/convs/{cid}/streak,addons.routes_addons_b14,tested,test_addons_b14.py
+GET,/addons/b14/convs/{cid}/voice-notes,addons.routes_addons_b14,tested,test_addons_b14.py
+DELETE,/addons/b14/messages/{mid}/voice-note,addons.routes_addons_b14,tested,test_addons_b14.py
+PUT,/addons/b14/messages/{mid}/voice-note,addons.routes_addons_b14,tested,test_addons_b14.py
+DELETE,/addons/b14/night-owl,addons.routes_addons_b14,tested,test_addons_b14.py
+GET,/addons/b14/night-owl,addons.routes_addons_b14,tested,test_addons_b14.py
+PUT,/addons/b14/night-owl,addons.routes_addons_b14,tested,test_addons_b14.py
+GET,/addons/b14/night-owl/digest,addons.routes_addons_b14,tested,test_addons_b14.py
+POST,/addons/b14/polls/{pid}/close,addons.routes_addons_b14,untested,
+POST,/addons/b14/polls/{pid}/vote,addons.routes_addons_b14,untested,
+DELETE,/addons/b14/shop/{sid},addons.routes_addons_b14,tested,test_addons_b14.py
+PATCH,/addons/b14/shop/{sid},addons.routes_addons_b14,tested,test_addons_b14.py
+GET,/addons/b14/streaks,addons.routes_addons_b14,tested,test_addons_b14.py
+GET,/admin/addons/b14,addons.routes_addons_b14,tested,test_addons_b14.py
+POST,/admin/addons/b14/sweep,addons.routes_addons_b14,tested,test_addons_b14.py
+GET,/addons/b15/cards,addons.routes_addons_b15,tested,test_addons_b15.py
+POST,/addons/b15/cards,addons.routes_addons_b15,tested,test_addons_b15.py
+DELETE,/addons/b15/cards/{card_id},addons.routes_addons_b15,untested,
+PATCH,/addons/b15/cards/{card_id},addons.routes_addons_b15,untested,
+GET,/addons/b15/convs/{cid}/cards,addons.routes_addons_b15,tested,test_addons_b15.py
+POST,/addons/b15/convs/{cid}/cards,addons.routes_addons_b15,tested,test_addons_b15.py
+DELETE,/addons/b15/convs/{cid}/cards/{card_id},addons.routes_addons_b15,untested,
+GET,/addons/b15/convs/{cid}/countdowns,addons.routes_addons_b15,tested,test_addons_b15.py
+POST,/addons/b15/convs/{cid}/countdowns,addons.routes_addons_b15,tested,test_addons_b15.py
+GET,/addons/b15/convs/{cid}/gratitude,addons.routes_addons_b15,tested,test_addons_b15.py
+POST,/addons/b15/convs/{cid}/gratitude,addons.routes_addons_b15,tested,test_addons_b15.py
+GET,/addons/b15/convs/{cid}/place-notes,addons.routes_addons_b15,tested,test_addons_b15.py
+POST,/addons/b15/convs/{cid}/place-notes,addons.routes_addons_b15,tested,test_addons_b15.py
+GET,/addons/b15/convs/{cid}/rules,addons.routes_addons_b15,tested,test_addons_b15.py
+PUT,/addons/b15/convs/{cid}/rules,addons.routes_addons_b15,tested,test_addons_b15.py
+POST,/addons/b15/convs/{cid}/rules/ack,addons.routes_addons_b15,tested,test_addons_b15.py
+POST,/addons/b15/convs/{cid}/rules/keepers,addons.routes_addons_b15,tested,test_addons_b15.py
+DELETE,/addons/b15/countdowns/{cd_id},addons.routes_addons_b15,untested,
+POST,/addons/b15/countdowns/{cd_id}/react,addons.routes_addons_b15,untested,
+DELETE,/addons/b15/place-notes/{note_id},addons.routes_addons_b15,untested,
+GET,/addons/b15/wake,addons.routes_addons_b15,tested,test_addons_b15.py
+POST,/addons/b15/wake,addons.routes_addons_b15,tested,test_addons_b15.py
+POST,/addons/b15/wake/{wid}/awake,addons.routes_addons_b15,untested,
+POST,/addons/b15/wake/{wid}/cancel,addons.routes_addons_b15,untested,
+GET,/admin/addons/b15,addons.routes_addons_b15,tested,test_addons_b15.py
+DELETE,/admin/addons/b15/appreciations/{ap_id},addons.routes_addons_b15,untested,
+GET,/admin/addons/b15/cards,addons.routes_addons_b15,tested,test_addons_b15.py
+DELETE,/admin/addons/b15/cards/{card_id},addons.routes_addons_b15,untested,
+DELETE,/admin/addons/b15/countdowns/{cd_id},addons.routes_addons_b15,tested,test_addons_b15.py
+DELETE,/admin/addons/b15/place-notes/{note_id},addons.routes_addons_b15,untested,
+GET,/addons/b16/convs/{cid}/lost,addons.routes_addons_b16,tested,test_addons_b16.py
+POST,/addons/b16/convs/{cid}/lost,addons.routes_addons_b16,tested,test_addons_b16.py
+GET,/addons/b16/convs/{cid}/night,addons.routes_addons_b16,tested,test_addons_b16.py
+POST,/addons/b16/convs/{cid}/night,addons.routes_addons_b16,tested,test_addons_b16.py
+GET,/addons/b16/convs/{cid}/packing,addons.routes_addons_b16,tested,test_addons_b16.py
+GET,/addons/b16/convs/{cid}/recipes,addons.routes_addons_b16,tested,test_addons_b16.py
+POST,/addons/b16/convs/{cid}/recipes,addons.routes_addons_b16,tested,test_addons_b16.py
+DELETE,/addons/b16/convs/{cid}/weather,addons.routes_addons_b16,tested,test_addons_b16.py
+GET,/addons/b16/convs/{cid}/weather,addons.routes_addons_b16,tested,test_addons_b16.py
+PUT,/addons/b16/convs/{cid}/weather,addons.routes_addons_b16,tested,test_addons_b16.py
+GET,/addons/b16/convs/{cid}/workouts,addons.routes_addons_b16,tested,test_addons_b16.py
+POST,/addons/b16/convs/{cid}/workouts,addons.routes_addons_b16,tested,test_addons_b16.py
+POST,/addons/b16/convs/{cid}/workouts/nudge,addons.routes_addons_b16,tested,test_addons_b16.py
+DELETE,/addons/b16/lost/{lid},addons.routes_addons_b16,untested,
+POST,/addons/b16/lost/{lid}/resolve,addons.routes_addons_b16,untested,
+POST,/addons/b16/lost/{lid}/seen,addons.routes_addons_b16,untested,
+GET,/addons/b16/packing/templates,addons.routes_addons_b16,tested,test_addons_b16.py
+POST,/addons/b16/packing/templates,addons.routes_addons_b16,tested,test_addons_b16.py
+DELETE,/addons/b16/packing/templates/{tid},addons.routes_addons_b16,untested,
+PUT,/addons/b16/packing/templates/{tid},addons.routes_addons_b16,untested,
+POST,/addons/b16/packing/templates/{tid}/use,addons.routes_addons_b16,untested,
+DELETE,/addons/b16/packing/{pid},addons.routes_addons_b16,untested,
+PATCH,/addons/b16/packing/{pid},addons.routes_addons_b16,untested,
+GET,/addons/b16/recipes/saved,addons.routes_addons_b16,tested,test_addons_b16.py
+DELETE,/addons/b16/recipes/{rid},addons.routes_addons_b16,untested,
+POST,/addons/b16/recipes/{rid}/save,addons.routes_addons_b16,untested,
+DELETE,/addons/b16/workouts/{wid},addons.routes_addons_b16,untested,
+GET,/admin/addons/b16,addons.routes_addons_b16,tested,test_addons_b16.py
+DELETE,/admin/addons/b16/lost/{lid},addons.routes_addons_b16,untested,
+GET,/admin/addons/b16/night-questions,addons.routes_addons_b16,untested,
+POST,/admin/addons/b16/night-questions,addons.routes_addons_b16,tested,test_addons_b16.py
+DELETE,/admin/addons/b16/night-questions/{qid},addons.routes_addons_b16,untested,
+DELETE,/admin/addons/b16/recipes/{rid},addons.routes_addons_b16,untested,
+GET,/addons/b17/anniversaries,addons.routes_addons_b17,tested,test_addons_b17.py
+GET,/addons/b17/convs/{cid}/anniversary,addons.routes_addons_b17,tested,test_addons_b17.py
+PUT,/addons/b17/convs/{cid}/anniversary/mute,addons.routes_addons_b17,tested,test_addons_b17.py
+GET,/addons/b17/convs/{cid}/pad,addons.routes_addons_b17,tested,test_addons_b17.py
+PUT,/addons/b17/convs/{cid}/pad,addons.routes_addons_b17,tested,test_addons_b17.py
+GET,/addons/b17/convs/{cid}/plan-polls,addons.routes_addons_b17,untested,
+POST,/addons/b17/convs/{cid}/plan-polls,addons.routes_addons_b17,untested,
+DELETE,/addons/b17/plan-polls/{pid},addons.routes_addons_b17,untested,
+POST,/addons/b17/plan-polls/{pid}/close,addons.routes_addons_b17,untested,
+PUT,/addons/b17/plan-polls/{pid}/ticks,addons.routes_addons_b17,untested,
+GET,/addons/b17/silent,addons.routes_addons_b17,tested,test_addons_b17.py
+POST,/addons/b17/silent,addons.routes_addons_b17,tested,test_addons_b17.py
+PUT,/addons/b17/silent/helpers,addons.routes_addons_b17,tested,test_addons_b17.py
+DELETE,/addons/b17/silent/{chk},addons.routes_addons_b17,untested,
+POST,/addons/b17/silent/{chk}/reply,addons.routes_addons_b17,untested,
+GET,/admin/addons/b17,addons.routes_addons_b17,tested,test_addons_b17.py
+POST,/admin/addons/b17/anniversaries/remind,addons.routes_addons_b17,tested,test_addons_b17.py
+GET,/admin/addons/b17/silent/stats,addons.routes_addons_b17,tested,test_addons_b17.py
+GET,/addons/b2/challenges,addons.routes_addons_b2,tested,test_addons_b2.py
+POST,/addons/b2/challenges/entries/{eid}/vote,addons.routes_addons_b2,untested,
+GET,/addons/b2/challenges/{cid},addons.routes_addons_b2,untested,
+POST,/addons/b2/challenges/{cid}/entry,addons.routes_addons_b2,untested,
+GET,/addons/b2/duels,addons.routes_addons_b2,tested,test_addons_b2.py
+POST,/addons/b2/duels,addons.routes_addons_b2,tested,test_addons_b2.py
+POST,/addons/b2/duels/takes/{tid}/back,addons.routes_addons_b2,tested,test_addons_b2.py
+DELETE,/addons/b2/duels/{did},addons.routes_addons_b2,untested,
+GET,/addons/b2/duels/{did},addons.routes_addons_b2,untested,
+POST,/addons/b2/duels/{did}/take,addons.routes_addons_b2,untested,
+GET,/addons/b2/garden,addons.routes_addons_b2,tested,test_addons_b2.py
+POST,/addons/b2/garden/freeze,addons.routes_addons_b2,tested,test_addons_b2.py
+GET,/addons/b2/gratitude,addons.routes_addons_b2,tested,test_addons_b2.py
+POST,/addons/b2/gratitude,addons.routes_addons_b2,tested,test_addons_b2.py
+GET,/addons/b2/gratitude/recap,addons.routes_addons_b2,tested,test_addons_b2.py
+DELETE,/addons/b2/gratitude/{nid_},addons.routes_addons_b2,untested,
+GET,/addons/b2/spotlight,addons.routes_addons_b2,tested,test_addons_b2.py
+GET,/addons/b2/vibe-posts,addons.routes_addons_b2,tested,test_addons_b2.py
+DELETE,/addons/b2/vibe/{pid},addons.routes_addons_b2,untested,
+GET,/addons/b2/vibe/{pid},addons.routes_addons_b2,tested,test_addons_b2.py
+PUT,/addons/b2/vibe/{pid},addons.routes_addons_b2,tested,test_addons_b2.py
+GET,/admin/addons/b2,addons.routes_addons_b2,tested,test_addons_b2.py
+GET,/admin/addons/b2/challenges,addons.routes_addons_b2,untested,
+POST,/admin/addons/b2/challenges,addons.routes_addons_b2,tested,test_addons_b2.py
+DELETE,/admin/addons/b2/challenges/entries/{eid},addons.routes_addons_b2,untested,
+DELETE,/admin/addons/b2/challenges/{cid},addons.routes_addons_b2,untested,
+DELETE,/admin/addons/b2/duels/{did},addons.routes_addons_b2,untested,
+GET,/admin/addons/b2/spotlight,addons.routes_addons_b2,untested,
+POST,/admin/addons/b2/spotlight,addons.routes_addons_b2,tested,test_addons_b2.py
+PUT,/admin/addons/b2/spotlight/order,addons.routes_addons_b2,tested,test_addons_b2.py
+DELETE,/admin/addons/b2/spotlight/{sid},addons.routes_addons_b2,untested,
+GET,/addons/b3/ask,addons.routes_addons_b3,tested,test_addons_b3.py
+GET,/addons/b3/ask/box/{ref},addons.routes_addons_b3,tested,test_addons_b3.py
+DELETE,/addons/b3/ask/q/{qid},addons.routes_addons_b3,untested,
+POST,/addons/b3/ask/q/{qid}/answer,addons.routes_addons_b3,untested,
+POST,/addons/b3/ask/{ref},addons.routes_addons_b3,tested,test_addons_b3.py
+GET,/addons/b3/goals,addons.routes_addons_b3,tested,test_addons_b3.py
+POST,/addons/b3/goals,addons.routes_addons_b3,tested,test_addons_b3.py
+DELETE,/addons/b3/goals/{gid},addons.routes_addons_b3,untested,
+POST,/addons/b3/goals/{gid}/cheer,addons.routes_addons_b3,untested,
+POST,/addons/b3/goals/{gid}/tick,addons.routes_addons_b3,untested,
+GET,/addons/b3/memories,addons.routes_addons_b3,tested,test_addons_b3.py
+POST,/addons/b3/memories,addons.routes_addons_b3,tested,test_addons_b3.py
+DELETE,/addons/b3/memories/{mid},addons.routes_addons_b3,untested,
+GET,/addons/b3/pulse,addons.routes_addons_b3,tested,test_addons_b3.py
+POST,/addons/b3/pulse,addons.routes_addons_b3,tested,test_addons_b3.py
+GET,/addons/b3/pulse/areas,addons.routes_addons_b3,tested,test_addons_b3.py
+DELETE,/addons/b3/pulse/{pid},addons.routes_addons_b3,untested,
+POST,/addons/b3/pulse/{pid}/report,addons.routes_addons_b3,untested,
+GET,/addons/b3/skills,addons.routes_addons_b3,tested,test_addons_b3.py
+POST,/addons/b3/skills,addons.routes_addons_b3,tested,test_addons_b3.py
+DELETE,/addons/b3/skills/{sid},addons.routes_addons_b3,untested,
+GET,/addons/b3/skills/{sid}/matches,addons.routes_addons_b3,untested,
+POST,/addons/b3/skills/{sid}/request,addons.routes_addons_b3,untested,
+GET,/addons/b3/swaps,addons.routes_addons_b3,tested,test_addons_b3.py
+POST,/addons/b3/swaps/{rid},addons.routes_addons_b3,untested,
+GET,/addons/b3/wishes,addons.routes_addons_b3,tested,test_addons_b3.py
+POST,/addons/b3/wishes,addons.routes_addons_b3,tested,test_addons_b3.py
+GET,/addons/b3/wishes/of/{ref},addons.routes_addons_b3,tested,test_addons_b3.py
+DELETE,/addons/b3/wishes/{wid},addons.routes_addons_b3,untested,
+DELETE,/addons/b3/wishes/{wid}/claim,addons.routes_addons_b3,untested,
+POST,/addons/b3/wishes/{wid}/claim,addons.routes_addons_b3,untested,
+GET,/admin/addons/b3,addons.routes_addons_b3,tested,test_addons_b3.py
+GET,/admin/addons/b3/ask,addons.routes_addons_b3,tested,test_addons_b3.py
+DELETE,/admin/addons/b3/ask/{qid},addons.routes_addons_b3,untested,
+GET,/admin/addons/b3/pulse/reports,addons.routes_addons_b3,tested,test_addons_b3.py
+POST,/admin/addons/b3/pulse/{pid},addons.routes_addons_b3,untested,
+GET,/addons/b4/books,addons.routes_addons_b4,tested,test_addons_b4.py
+POST,/addons/b4/books,addons.routes_addons_b4,tested,test_addons_b4.py
+GET,/addons/b4/books/feed,addons.routes_addons_b4,tested,test_addons_b4.py
+DELETE,/addons/b4/books/{bid},addons.routes_addons_b4,untested,
+PATCH,/addons/b4/books/{bid},addons.routes_addons_b4,untested,
+GET,/addons/b4/gems,addons.routes_addons_b4,tested,test_addons_b4.py
+POST,/addons/b4/gems,addons.routes_addons_b4,tested,test_addons_b13.py test_addons_b4.py
+DELETE,/addons/b4/gems/{gid},addons.routes_addons_b4,untested,
+POST,/addons/b4/gems/{gid}/upvote,addons.routes_addons_b4,untested,
+GET,/addons/b4/meetups,addons.routes_addons_b4,tested,test_addons_b4.py
+POST,/addons/b4/meetups,addons.routes_addons_b4,tested,test_addons_b4.py
+GET,/addons/b4/meetups/{mid},addons.routes_addons_b4,untested,
+POST,/addons/b4/meetups/{mid}/cancel,addons.routes_addons_b4,untested,
+DELETE,/addons/b4/meetups/{mid}/rsvp,addons.routes_addons_b4,untested,
+POST,/addons/b4/meetups/{mid}/rsvp,addons.routes_addons_b4,untested,
+GET,/addons/b4/mentors,addons.routes_addons_b4,tested,test_addons_b4.py
+POST,/addons/b4/mentors/profile,addons.routes_addons_b4,tested,test_addons_b4.py
+DELETE,/addons/b4/mentors/profile/{pid},addons.routes_addons_b4,untested,
+POST,/addons/b4/mentors/request,addons.routes_addons_b4,tested,test_addons_b4.py
+POST,/addons/b4/mentorships/{mid},addons.routes_addons_b4,untested,
+GET,/addons/b4/mentorships/{mid}/notes,addons.routes_addons_b4,untested,
+POST,/addons/b4/mentorships/{mid}/notes,addons.routes_addons_b4,untested,
+GET,/addons/b4/photo-prompt,addons.routes_addons_b4,tested,test_addons_b4.py
+POST,/addons/b4/photo-prompt/entries,addons.routes_addons_b4,tested,test_addons_b4.py
+DELETE,/addons/b4/photo-prompt/entries/{eid},addons.routes_addons_b4,untested,
+POST,/addons/b4/photo-prompt/entries/{eid}/vote,addons.routes_addons_b4,untested,
+GET,/addons/b4/recipes,addons.routes_addons_b4,tested,test_addons_b4.py
+POST,/addons/b4/recipes,addons.routes_addons_b4,tested,test_addons_b16.py test_addons_b4.py
+DELETE,/addons/b4/recipes/{rid},addons.routes_addons_b4,untested,
+GET,/addons/b4/recipes/{rid},addons.routes_addons_b4,untested,
+POST,/addons/b4/recipes/{rid}/cooked,addons.routes_addons_b4,untested,
+POST,/addons/b4/recipes/{rid}/save,addons.routes_addons_b4,untested,
+GET,/admin/addons/b4,addons.routes_addons_b4,tested,test_addons_b4.py
+DELETE,/admin/addons/b4/gems/{gid},addons.routes_addons_b4,untested,
+POST,/admin/addons/b4/meetups/{mid}/cancel,addons.routes_addons_b4,untested,
+GET,/admin/addons/b4/photo-prompt,addons.routes_addons_b4,untested,
+PUT,/admin/addons/b4/photo-prompt,addons.routes_addons_b4,tested,test_addons_b4.py
+DELETE,/admin/addons/b4/photo-prompt/entries/{eid},addons.routes_addons_b4,untested,
+GET,/addons/b5/canvas,addons.routes_addons_b5,tested,test_addons_b5.py
+POST,/addons/b5/canvas,addons.routes_addons_b5,tested,test_addons_b5.py
+DELETE,/addons/b5/canvas/{cid},addons.routes_addons_b5,untested,
+GET,/addons/b5/canvas/{cid},addons.routes_addons_b5,untested,
+POST,/addons/b5/canvas/{cid}/lock,addons.routes_addons_b5,untested,
+POST,/addons/b5/canvas/{cid}/tiles,addons.routes_addons_b5,untested,
+GET,/addons/b5/missions,addons.routes_addons_b5,tested,test_addons_b5.py
+POST,/addons/b5/missions,addons.routes_addons_b5,tested,test_addons_b5.py
+POST,/addons/b5/missions/claims/{cid},addons.routes_addons_b5,untested,
+GET,/addons/b5/missions/creator/{ref},addons.routes_addons_b5,tested,test_addons_b5.py
+POST,/addons/b5/missions/{mid}/claim,addons.routes_addons_b5,untested,
+POST,/addons/b5/missions/{mid}/close,addons.routes_addons_b5,untested,
+GET,/addons/b5/moodboards,addons.routes_addons_b5,tested,test_addons_b5.py
+POST,/addons/b5/moodboards,addons.routes_addons_b5,tested,test_addons_b5.py
+DELETE,/addons/b5/moodboards/{bid},addons.routes_addons_b5,untested,
+GET,/addons/b5/moodboards/{bid},addons.routes_addons_b5,untested,
+PATCH,/addons/b5/moodboards/{bid},addons.routes_addons_b5,untested,
+POST,/addons/b5/moodboards/{bid}/pins,addons.routes_addons_b5,untested,
+DELETE,/addons/b5/moodboards/{bid}/pins/{pid},addons.routes_addons_b5,untested,
+GET,/addons/b5/office,addons.routes_addons_b5,tested,test_addons_b5.py
+POST,/addons/b5/office,addons.routes_addons_b5,tested,test_addons_b5.py
+GET,/addons/b5/office/creator/{ref},addons.routes_addons_b5,tested,test_addons_b5.py
+POST,/addons/b5/office/{sid}/book,addons.routes_addons_b5,tested,test_addons_b5.py
+POST,/addons/b5/office/{sid}/cancel,addons.routes_addons_b5,tested,test_addons_b5.py
+POST,/addons/b5/office/{sid}/release,addons.routes_addons_b5,tested,test_addons_b5.py
+GET,/addons/b5/polls,addons.routes_addons_b5,tested,test_addons_b5.py
+POST,/addons/b5/polls,addons.routes_addons_b5,tested,test_addons_b5.py
+DELETE,/addons/b5/polls/{pid},addons.routes_addons_b5,untested,
+GET,/addons/b5/polls/{pid},addons.routes_addons_b5,untested,
+POST,/addons/b5/polls/{pid}/vote,addons.routes_addons_b5,untested,
+GET,/addons/b5/thanks,addons.routes_addons_b5,tested,test_addons_b5.py
+POST,/addons/b5/thanks,addons.routes_addons_b5,tested,test_addons_b5.py
+GET,/addons/b5/thanks/user/{ref},addons.routes_addons_b5,tested,test_addons_b5.py
+DELETE,/addons/b5/thanks/{tid},addons.routes_addons_b5,untested,
+POST,/addons/b5/thanks/{tid}/decide,addons.routes_addons_b5,untested,
+GET,/admin/addons/b5,addons.routes_addons_b5,tested,test_addons_b5.py
+GET,/admin/addons/b5/thanks,addons.routes_addons_b5,untested,
+DELETE,/admin/addons/b5/{kind}/{xid},addons.routes_addons_b5,untested,
+DELETE,/addons/b6/convs/{cid}/birthdays,addons.routes_addons_b6,untested,
+GET,/addons/b6/convs/{cid}/birthdays,addons.routes_addons_b6,tested,test_addons_b6.py
+PUT,/addons/b6/convs/{cid}/birthdays,addons.routes_addons_b6,tested,test_addons_b6.py
+GET,/addons/b6/convs/{cid}/checkins,addons.routes_addons_b6,tested,test_addons_b6.py
+POST,/addons/b6/convs/{cid}/checkins,addons.routes_addons_b6,tested,test_addons_b6.py
+GET,/addons/b6/convs/{cid}/dice,addons.routes_addons_b6,tested,test_addons_b6.py
+POST,/addons/b6/convs/{cid}/dice,addons.routes_addons_b6,tested,test_addons_b6.py
+GET,/addons/b6/convs/{cid}/gifts,addons.routes_addons_b6,tested,test_addons_b6.py
+POST,/addons/b6/convs/{cid}/gifts,addons.routes_addons_b6,tested,test_addons_b6.py
+GET,/addons/b6/convs/{cid}/plans,addons.routes_addons_b6,tested,test_addons_b6.py
+POST,/addons/b6/convs/{cid}/plans,addons.routes_addons_b6,tested,test_addons_b6.py
+GET,/addons/b6/convs/{cid}/rides,addons.routes_addons_b6,tested,test_addons_b6.py
+POST,/addons/b6/convs/{cid}/rides,addons.routes_addons_b6,tested,test_addons_b6.py
+POST,/addons/b6/dice/{did}/settle,addons.routes_addons_b6,untested,
+POST,/addons/b6/dice/{did}/vote,addons.routes_addons_b6,untested,
+POST,/addons/b6/gifts/{gid}/pledge,addons.routes_addons_b6,untested,
+POST,/addons/b6/gifts/{gid}/purchased,addons.routes_addons_b6,untested,
+DELETE,/addons/b6/plans/{pid},addons.routes_addons_b6,untested,
+POST,/addons/b6/plans/{pid}/rsvp,addons.routes_addons_b6,untested,
+POST,/addons/b6/rides/{rid},addons.routes_addons_b6,untested,
+GET,/admin/addons/b6,addons.routes_addons_b6,tested,test_addons_b6.py
+POST,/admin/addons/b6/birthdays/remind,addons.routes_addons_b6,untested,
+DELETE,/addons/b7/chores/{xid},addons.routes_addons_b7,untested,
+POST,/addons/b7/chores/{xid}/done,addons.routes_addons_b7,untested,
+GET,/addons/b7/convs/{cid}/chores,addons.routes_addons_b7,tested,test_addons_b7.py
+POST,/addons/b7/convs/{cid}/chores,addons.routes_addons_b7,tested,test_addons_b7.py
+GET,/addons/b7/convs/{cid}/lends,addons.routes_addons_b7,tested,test_addons_b7.py
+POST,/addons/b7/convs/{cid}/lends,addons.routes_addons_b7,tested,test_addons_b7.py
+GET,/addons/b7/convs/{cid}/santa,addons.routes_addons_b7,tested,test_addons_b7.py
+POST,/addons/b7/convs/{cid}/santa,addons.routes_addons_b7,tested,test_addons_b7.py
+GET,/addons/b7/convs/{cid}/trips,addons.routes_addons_b7,tested,test_addons_b7.py
+POST,/addons/b7/convs/{cid}/trips,addons.routes_addons_b7,tested,test_addons_b7.py
+GET,/addons/b7/convs/{cid}/watch,addons.routes_addons_b7,tested,test_addons_b7.py
+POST,/addons/b7/convs/{cid}/watch,addons.routes_addons_b7,tested,test_addons_b7.py
+GET,/addons/b7/habits,addons.routes_addons_b7,tested,test_addons_b7.py
+POST,/addons/b7/habits,addons.routes_addons_b7,tested,test_addons_b7.py
+DELETE,/addons/b7/habits/{hid},addons.routes_addons_b7,untested,
+POST,/addons/b7/habits/{hid}/accept,addons.routes_addons_b7,untested,
+POST,/addons/b7/habits/{hid}/checkin,addons.routes_addons_b7,untested,
+DELETE,/addons/b7/lends/{lid},addons.routes_addons_b7,untested,
+POST,/addons/b7/lends/{lid}/remind,addons.routes_addons_b7,untested,
+POST,/addons/b7/lends/{lid}/returned,addons.routes_addons_b7,untested,
+DELETE,/addons/b7/santa/{sid},addons.routes_addons_b7,untested,
+POST,/addons/b7/santa/{sid},addons.routes_addons_b7,untested,
+DELETE,/addons/b7/trips/{tid},addons.routes_addons_b7,untested,
+PATCH,/addons/b7/trips/{tid},addons.routes_addons_b7,untested,
+DELETE,/addons/b7/watch/{wid},addons.routes_addons_b7,untested,
+POST,/addons/b7/watch/{wid}/rate,addons.routes_addons_b7,untested,
+POST,/addons/b7/watch/{wid}/vote,addons.routes_addons_b7,untested,
+GET,/admin/addons/b7,addons.routes_addons_b7,tested,test_addons_b7.py
+DELETE,/admin/addons/b7/santa/{sid},addons.routes_addons_b7,untested,
+DELETE,/admin/addons/b7/trips/{tid},addons.routes_addons_b7,untested,
+GET,/addons/b8/away,addons.routes_addons_b8,tested,test_addons_b8.py
+PUT,/addons/b8/away,addons.routes_addons_b8,tested,test_addons_b8.py
+POST,/addons/b8/away/toggle,addons.routes_addons_b8,tested,test_addons_b8.py
+GET,/addons/b8/away/{uid},addons.routes_addons_b8,tested,test_addons_b8.py
+GET,/addons/b8/convs/{cid}/jar,addons.routes_addons_b8,tested,test_addons_b8.py
+POST,/addons/b8/convs/{cid}/jar,addons.routes_addons_b8,tested,test_addons_b8.py
+GET,/addons/b8/convs/{cid}/jar/candidates,addons.routes_addons_b8,tested,test_addons_b8.py
+GET,/addons/b8/convs/{cid}/notes,addons.routes_addons_b8,tested,test_addons_b8.py
+POST,/addons/b8/convs/{cid}/notes,addons.routes_addons_b8,tested,test_addons_b8.py
+DELETE,/addons/b8/emergency,addons.routes_addons_b8,untested,
+GET,/addons/b8/emergency,addons.routes_addons_b8,tested,test_addons_b8.py
+PUT,/addons/b8/emergency,addons.routes_addons_b8,tested,test_addons_b8.py
+GET,/addons/b8/emergency/{uid},addons.routes_addons_b8,tested,test_addons_b8.py
+DELETE,/addons/b8/jar/{jid},addons.routes_addons_b8,untested,
+GET,/addons/b8/kindness,addons.routes_addons_b8,tested,test_addons_b8.py
+POST,/addons/b8/kindness,addons.routes_addons_b8,tested,test_addons_b8.py
+GET,/addons/b8/kindness/{uid},addons.routes_addons_b8,tested,test_addons_b8.py
+DELETE,/addons/b8/notes/{nid_},addons.routes_addons_b8,untested,
+PATCH,/addons/b8/notes/{nid_},addons.routes_addons_b8,untested,
+GET,/addons/b8/reminders,addons.routes_addons_b8,tested,test_addons_b8.py
+POST,/addons/b8/reminders,addons.routes_addons_b8,tested,test_addons_b8.py
+POST,/addons/b8/reminders/{rid},addons.routes_addons_b8,untested,
+GET,/admin/addons/b8,addons.routes_addons_b8,tested,test_addons_b8.py
+DELETE,/admin/addons/b8/jar/{jid},addons.routes_addons_b8,untested,
+DELETE,/admin/addons/b8/kindness/{kid},addons.routes_addons_b8,untested,
+DELETE,/addons/b9/budget-spends/{sid},addons.routes_addons_b9,untested,
+DELETE,/addons/b9/budgets/{bid},addons.routes_addons_b9,untested,
+POST,/addons/b9/budgets/{bid}/spends,addons.routes_addons_b9,untested,
+GET,/addons/b9/confession-boxes/{bid},addons.routes_addons_b9,untested,
+POST,/addons/b9/confession-boxes/{bid}/close,addons.routes_addons_b9,untested,
+POST,/addons/b9/confession-boxes/{bid}/notes,addons.routes_addons_b9,untested,
+DELETE,/addons/b9/confessions/{fid},addons.routes_addons_b9,untested,
+POST,/addons/b9/confessions/{fid}/react,addons.routes_addons_b9,untested,
+GET,/addons/b9/convs/{cid}/budgets,addons.routes_addons_b9,tested,test_addons_b9.py
+POST,/addons/b9/convs/{cid}/budgets,addons.routes_addons_b9,tested,test_addons_b9.py
+GET,/addons/b9/convs/{cid}/confession-boxes,addons.routes_addons_b9,tested,test_addons_b9.py
+POST,/addons/b9/convs/{cid}/confession-boxes,addons.routes_addons_b9,tested,test_addons_b9.py
+GET,/addons/b9/convs/{cid}/pins,addons.routes_addons_b9,tested,test_addons_b9.py
+POST,/addons/b9/convs/{cid}/pins,addons.routes_addons_b9,tested,test_addons_b9.py
+GET,/addons/b9/convs/{cid}/shelf,addons.routes_addons_b9,tested,test_addons_b9.py
+POST,/addons/b9/convs/{cid}/shelf,addons.routes_addons_b9,tested,test_addons_b9.py
+GET,/addons/b9/convs/{cid}/sprints,addons.routes_addons_b9,tested,test_addons_b9.py
+POST,/addons/b9/convs/{cid}/sprints,addons.routes_addons_b9,tested,test_addons_b9.py
+DELETE,/addons/b9/convs/{cid}/timezones,addons.routes_addons_b9,untested,
+GET,/addons/b9/convs/{cid}/timezones,addons.routes_addons_b9,tested,test_addons_b9.py
+PUT,/addons/b9/convs/{cid}/timezones,addons.routes_addons_b9,tested,test_addons_b9.py
+DELETE,/addons/b9/pins/{pid},addons.routes_addons_b9,untested,
+POST,/addons/b9/pins/{pid}/vote,addons.routes_addons_b9,untested,
+DELETE,/addons/b9/shelf/{sid},addons.routes_addons_b9,untested,
+POST,/addons/b9/shelf/{sid}/read,addons.routes_addons_b9,untested,
+POST,/addons/b9/sprints/{sid},addons.routes_addons_b9,untested,
+GET,/admin/addons/b9,addons.routes_addons_b9,tested,test_addons_b9.py
+GET,/admin/addons/b9/confessions,addons.routes_addons_b9,tested,test_addons_b9.py
+DELETE,/admin/addons/b9/confessions/{fid},addons.routes_addons_b9,untested,
+GET,/admin/ops/alert-sink,alert_sink,tested,test_ent_ops.py
+PUT,/admin/ops/alert-sink,alert_sink,tested,test_ent_ops.py
+POST,/admin/ops/alert-sink/test,alert_sink,untested,
+GET,/metrics,alert_sink,tested,test_ent_ops.py
+POST,/admin/announcements/gated,announce_rules,tested,test_promo_center.py
+GET,/admin/announcements/rules,announce_rules,tested,test_promo_center.py
+GET,/admin/announcements/{aid}/acks,announce_rules,tested,test_promo_center.py
+PUT,/admin/announcements/{aid}/rules,announce_rules,tested,test_promo_center.py
+GET,/announcements/pending,announce_rules,tested,test_promo_center.py
+POST,/announcements/{aid}/ack,announce_rules,tested,test_promo_center.py
+POST,/auth/otp/resend,auth_otp,tested,test_auth_otp_v2.py
+POST,/auth/register/verify,auth_otp,tested,test_auth_otp_v2.py
+GET,/me/contact,auth_otp,tested,test_auth_otp_v2.py
+POST,/me/phone/confirm,auth_otp,tested,test_auth_otp_v2.py
+POST,/me/phone/start,auth_otp,tested,test_auth_otp_v2.py
+GET,/admin/brands,brands,tested,test_brands.py
+POST,/admin/brands,brands,tested,test_brands.py test_promotions.py
+PUT,/admin/brands/{bid},brands,tested,test_promotions.py
+PUT,/admin/brands/{bid}/admins,brands,tested,test_promotions.py
+POST,/admin/brands/{bid}/{action},brands,tested,test_promotions.py
+GET,/brands/{bid},brands,untested,
+GET,/admin/privacy/breaches,breaches,tested,test_ent_gov.py
+POST,/admin/privacy/breaches,breaches,tested,test_ent_gov.py
+PATCH,/admin/privacy/breaches/{iid},breaches,untested,
+POST,/admin/privacy/breaches/{iid}/notify-users,breaches,untested,
+GET,/admin/calls,calls,tested,test_v6.py
+GET,/calls,calls,tested,test_v6.py
+GET,/rtc/ice,calls,tested,test_v6.py
+GET,/admin/campaigns,campaigns,tested,test_adworks.py test_campaigns.py
+POST,/admin/campaigns,campaigns,tested,test_adworks.py test_campaigns.py
+POST,/admin/campaigns/preview,campaigns,tested,test_campaigns.py
+POST,/admin/campaigns/{cid}/approve,campaigns,untested,
+POST,/admin/campaigns/{cid}/cancel,campaigns,untested,
+GET,/posts/{pid}/captions,captions,tested,test_captions.py
+PUT,/posts/{pid}/captions,captions,tested,test_captions.py
+POST,/posts/{pid}/captions/auto,captions,tested,test_captions.py
+PUT,/admin/legal/versions,consents,tested,test_consents.py
+GET,/admin/privacy/consents,consents,tested,test_consents.py
+GET,/admin/privacy/consents/stats,consents,tested,test_consents.py
+GET,/legal/versions,consents,tested,test_consents.py
+GET,/me/consents,consents,tested,test_consents.py
+POST,/me/consents,consents,tested,test_consents.py
+DELETE,/me/content-prefs,content_prefs,tested,test_content_prefs.py
+GET,/me/content-prefs,content_prefs,tested,test_content_prefs.py
+POST,/me/content-prefs,content_prefs,tested,test_content_prefs.py test_fsi_evaluation.py
+DELETE,/me/content-prefs/{pid},content_prefs,untested,
+GET,/admin/finance/deferred,deferral,tested,test_deferral.py
+POST,/admin/finance/deferred/release,deferral,tested,test_deferral.py
+PUT,/admin/finance/deferred/settings,deferral,tested,test_deferral.py
+POST,/admin/demo/clear,demo_seed,tested,test_sandbox.py
+POST,/admin/demo/seed,demo_seed,tested,test_sandbox.py
+GET,/admin/demo/status,demo_seed,tested,test_sandbox.py
+POST,/admin/geo/demo/clear,geo_india,tested,test_geo_india.py
+POST,/admin/geo/import,geo_india,tested,test_geo_india.py
+GET,/admin/geo/summary,geo_india,tested,test_geo_india.py
+GET,/geo/pin/{pin},geo_india,tested,test_geo_india.py
+GET,/geo/states,geo_india,tested,test_geo_india.py
+GET,/geo/states/{code}/districts,geo_india,tested,test_geo_india.py
+GET,/admin/speakup/canned,grievance_desk,tested,test_grievance_desk.py
+PUT,/admin/speakup/canned,grievance_desk,tested,test_grievance_desk.py
+GET,/admin/speakup/queue,grievance_desk,tested,test_grievance_desk.py
+GET,/admin/speakup/report,grievance_desk,tested,test_grievance_desk.py
+POST,/admin/speakup/{tid}/assign,grievance_desk,untested,
+GET,/admin/calls/group,group_calls,tested,test_group_calls.py
+GET,/calls/group/active,group_calls,tested,test_group_calls.py
+GET,/admin/i18n,i18n_admin,tested,test_i18n_admin.py
+PUT,/admin/i18n/keys,i18n_admin,tested,test_i18n_admin.py
+GET,/admin/i18n/{lang},i18n_admin,tested,test_i18n_admin.py
+PUT,/admin/i18n/{lang},i18n_admin,tested,test_i18n_admin.py
+GET,/admin/i18n/{lang}/export.csv,i18n_admin,tested,test_i18n_admin.py
+POST,/admin/i18n/{lang}/import,i18n_admin,tested,test_i18n_admin.py
+PUT,/admin/i18n/{lang}/meta,i18n_admin,tested,test_i18n_admin.py
+GET,/admin/announcements,main,untested,
+POST,/admin/announcements,main,tested,test_hardening.py test_promo_center.py
+POST,/admin/approvals,main,tested,test_api.py test_books.py test_journal.py test_ledger_audit.py test_makerchecker.py test_payouts_kyc.py test_sandbox.py
+GET,/admin/audit,main,tested,test_api.py test_hardening.py test_user_app.py
+GET,/admin/kv/{ns},main,untested,
+PUT,/admin/kv/{ns}/{key},main,tested,test_admin_roles.py test_api.py test_v2.py
+GET,/admin/overview,main,tested,test_admin_roles.py test_hardening2.py
+GET,/admin/payouts,main,tested,test_admin_roles.py test_api.py test_sandbox.py test_staff_access.py
+POST,/admin/payouts/{pid}/decide,main,tested,test_api.py test_books.py test_payouts_kyc.py
+GET,/admin/privacy,main,untested,
+POST,/admin/privacy/{rid}/{action},main,tested,test_retention.py
+GET,/admin/reports,main,tested,test_admin_roles.py test_api.py
+PATCH,/admin/reports/{rid},main,tested,test_admin_roles.py test_api.py
+POST,/admin/retention/dry-run,main,untested,
+GET,/admin/search,main,tested,test_v4.py
+GET,/admin/users,main,tested,test_admin_roles.py
+PATCH,/admin/users/{uid},main,tested,test_admin_roles.py test_hardening.py test_stepup.py test_trust_safety.py
+POST,/approvals,main,tested,test_api.py test_books.py test_journal.py test_ledger_audit.py test_makerchecker.py test_payouts_kyc.py test_sandbox.py test_v2.py
+POST,/assets/{aid}/core,main,untested,
+POST,/assets/{aid}/versions,main,untested,
+POST,/auth/login,main,tested,test_alerts_export.py test_api.py test_places.py test_recovery.py test_v2.py
+POST,/auth/signup,main,tested,test_api.py test_post_media_schedule.py
+GET,/bootstrap,main,tested,test_api.py test_blink_tray_privacy.py test_glow_connect.py test_hardening.py test_observability.py test_post_media_schedule.py test_sec1_settings.py test_spark_boost.py test_v2.py test_v6.py
+PATCH,/chats/{cid},main,untested,
+POST,/chats/{cid}/messages,main,tested,test_api.py
+POST,/chats/{cid}/messages/{mid}/react,main,tested,test_hardening.py
+POST,/edges/{kind}/{target},main,tested,test_api.py test_glow_connect.py test_hush_settings.py test_profile_v7.py test_social_notify.py test_v2.py test_v6.py
+GET,/health,main,tested,test_api.py test_hardening.py test_v2.py test_v4.py
+GET,/health/live,main,tested,test_scale.py
+GET,/health/ready,main,tested,test_hardening.py test_scale.py
+PATCH,/insights/{iid},main,untested,
+POST,/loops,main,tested,test_api.py
+GET,/loops/{loop_id},main,untested,
+PATCH,/loops/{loop_id},main,untested,
+POST,/loops/{loop_id}/clone,main,untested,
+POST,/loops/{loop_id}/invite,main,untested,
+POST,/loops/{loop_id}/publish,main,tested,test_api.py
+POST,/loops/{loop_id}/reactions,main,untested,
+POST,/loops/{loop_id}/withdraw,main,untested,
+GET,/me,main,tested,test_account_mode.py test_device_login.py test_dpdp.py test_grievance_desk.py test_hardening.py test_hardening2.py test_load_shed.py test_login_safety.py test_recovery.py test_social2.py test_social_notify.py test_storage_s3.py test_trust_safety.py test_v2.py test_v4.py test_v6.py
+POST,/notices/read,main,tested,test_social2.py
+POST,/payouts,main,tested,test_api.py test_books.py test_journal.py test_ledger_audit.py test_makerchecker.py test_payouts_kyc.py test_sandbox.py test_v2.py
+POST,/posts,main,tested,test_ad_billing.py test_ad_measure.py test_ads_auction.py test_adworks.py test_alerts_export.py test_api.py test_backend_safety.py test_bi.py test_captions.py test_comment_previews.py test_copyright.py test_darkroom.py test_dpdp.py test_glow_connect.py test_hardening.py test_insights.py test_journal.py test_lifereel.py test_meme_canvas.py test_places.py test_post_edit.py test_post_media_schedule.py test_public_site.py test_purge_all.py test_render.py test_rich_moods.py test_risk.py test_search2.py test_search_fuzzy.py test_shoptags.py test_signals.py test_signature.py test_social2.py test_social_notify.py test_sounds.py test_trust_safety.py test_user_app.py test_v2.py test_v3.py test_v4.py test_v5.py test_v6.py
+DELETE,/posts/{pid},main,untested,
+POST,/posts/{pid}/comments,main,tested,test_api.py test_backend_safety.py test_comment_previews.py test_hardening.py test_rich_moods.py test_social2.py test_v4.py
+POST,/posts/{pid}/react,main,tested,test_api.py test_hardening.py test_post_media_schedule.py test_v3.py test_v4.py
+POST,/posts/{pid}/share,main,tested,test_hardening.py test_v4.py test_v6.py
+POST,/privacy/{kind},main,untested,
+POST,/reports,main,tested,test_admin_stickers.py test_hardening.py test_rich_moods.py test_user_app.py
+PUT,/settings,main,tested,test_dpdp.py test_hardening.py test_sec1_settings.py
+PUT,/social-prefs,main,untested,
+POST,/sparks/{sid}/vote,main,tested,test_api.py
+GET,/admin/approvals/requests,makerchecker,tested,test_makerchecker.py
+POST,/admin/approvals/requests/{rid}/approve,makerchecker,tested,test_ad_billing.py test_makerchecker.py test_promo_center.py
+POST,/admin/approvals/requests/{rid}/cancel,makerchecker,untested,
+POST,/admin/approvals/requests/{rid}/reject,makerchecker,tested,test_makerchecker.py
+GET,/admin/approvals/settings,makerchecker,tested,test_makerchecker.py
+PUT,/admin/approvals/settings,makerchecker,tested,test_ad_billing.py test_gst.py test_makerchecker.py test_promo_center.py
+GET,/admin/media/presets,media_presets,tested,test_media_presets.py
+PUT,/admin/media/presets,media_presets,tested,test_media_presets.py test_rights.py
+GET,/admin/observability,observability,tested,test_observability.py
+POST,/client-errors,observability,tested,test_observability.py
+GET,/admin/money/methods,pay_methods,tested,test_pay_methods.py
+PUT,/admin/money/methods,pay_methods,tested,test_pay_methods.py test_rights.py
+GET,/admin/kyc,payouts,untested,
+GET,/admin/kyc/settings,payouts,untested,
+PUT,/admin/kyc/settings,payouts,tested,test_payouts_kyc.py
+POST,/admin/kyc/{cid},payouts,tested,test_payouts_kyc.py test_sandbox.py
+POST,/admin/payouts/{pid}/send,payouts,untested,
+GET,/admin/payouts/{pid}/transfer,payouts,untested,
+GET,/me/kyc,payouts,tested,test_payouts_kyc.py
+PUT,/me/kyc,payouts,tested,test_payouts_kyc.py test_sandbox.py
+POST,/webhooks/cashfree-payouts,payouts,tested,test_payouts_kyc.py
+POST,/webhooks/razorpayx,payouts,tested,test_payouts_kyc.py
+POST,/admin/promotions/kill,promo_settings,tested,test_promo_center.py test_promotions.py test_spark_boost.py
+GET,/admin/promotions/settings,promo_settings,tested,test_promo_center.py
+PUT,/admin/promotions/settings,promo_settings,tested,test_ad_creatives.py test_promo_center.py test_promotions.py
+POST,/admin/promotions/unkill,promo_settings,tested,test_promo_center.py test_spark_boost.py
+GET,/admin/promotions,promotions,tested,test_promotions.py
+POST,/admin/promotions,promotions,tested,test_promotions.py
+PUT,/admin/promotions/{pid},promotions,tested,test_ad_creatives.py test_promo_center.py test_promotions.py
+GET,/admin/promotions/{pid}/reach,promotions,tested,test_promotions.py
+POST,/admin/promotions/{pid}/rollback,promotions,untested,
+GET,/admin/promotions/{pid}/versions,promotions,tested,test_promotions.py
+POST,/admin/promotions/{pid}/{action},promotions,tested,test_promotions.py
+GET,/inapp/messages,promotions,tested,test_promotions.py
+POST,/promos/events,promotions,tested,test_promotions.py
+GET,/promos/slot,promotions,tested,test_promotions.py
+GET,/_site,public_site,untested,
+GET,/_site/,public_site,untested,
+GET,/_site/.well-known/assetlinks.json,public_site,untested,
+GET,/_site/@{handle},public_site,untested,
+GET,/_site/about,public_site,untested,
+GET,/_site/blog,public_site,untested,
+GET,/_site/blog/{slug},public_site,untested,
+GET,/_site/delete-account,public_site,tested,test_public_site.py
+GET,/_site/features,public_site,untested,
+GET,/_site/glow,public_site,tested,test_public_site.py
+GET,/_site/help,public_site,tested,test_public_site.py
+GET,/_site/help/{slug},public_site,untested,
+GET,/_site/hush,public_site,untested,
+GET,/_site/legal/{slug},public_site,untested,
+GET,/_site/llms.txt,public_site,tested,test_public_site.py
+GET,/_site/manifest.webmanifest,public_site,untested,
+GET,/_site/og.png,public_site,untested,
+GET,/_site/p/{pid},public_site,untested,
+GET,/_site/robots.txt,public_site,tested,test_public_site.py
+GET,/_site/safety,public_site,untested,
+GET,/_site/search,public_site,tested,test_public_site.py
+GET,/_site/sitemap.xml,public_site,tested,test_public_site.py
+GET,/me/seo,public_site,untested,
+PUT,/me/seo,public_site,tested,test_public_site.py
+GET,/admin/push/stats,push,tested,test_v6.py
+POST,/admin/push/test,push,tested,test_v6.py
+GET,/me/push-prefs,push,tested,test_social_notify.py
+PUT,/me/push-prefs,push,tested,test_social_notify.py
+DELETE,/push/token,push,untested,
+POST,/push/token,push,tested,test_hush_enforce.py test_hush_settings.py test_social_notify.py test_v6.py
+GET,/admin/realtime,realtime,tested,test_v6.py
+GET,/admin/trends/curation,regional_trends,untested,
+PUT,/admin/trends/curation,regional_trends,tested,test_regional_trends.py
+GET,/admin/trends/regional,regional_trends,tested,test_regional_trends.py
+GET,/trends/regional,regional_trends,tested,test_regional_trends.py
+GET,/admin/rights/assets,rights,tested,test_rights.py
+POST,/admin/rights/assets,rights,tested,test_rights.py
+GET,/admin/rights/assets/{aid},rights,untested,
+PUT,/admin/rights/assets/{aid},rights,untested,
+POST,/admin/rights/assets/{aid}/approve,rights,untested,
+POST,/admin/rights/assets/{aid}/{action},rights,untested,
+POST,/admin/rights/backfill,rights,tested,test_rights.py
+GET,/admin/rights/check,rights,untested,
+PUT,/admin/rights/settings,rights,tested,test_media_presets.py test_promo_center.py test_rights_uploads.py
+GET,/admin/rights/declarations,rights_uploads,tested,test_rights_uploads.py
+POST,/admin/rights/declarations/{did}/{action},rights_uploads,tested,test_rights_uploads.py
+GET,/admin/rights/strikes,rights_uploads,tested,test_rights_uploads.py
+GET,/me/rights/declarations,rights_uploads,tested,test_rights_uploads.py
+POST,/me/rights/declarations/{did}/appeal,rights_uploads,tested,test_rights_uploads.py
+GET,/admin/users/{uid}/account-mode,routes_account_mode,tested,test_account_mode.py
+POST,/admin/users/{uid}/account-mode,routes_account_mode,tested,test_account_mode.py
+GET,/me/account-mode,routes_account_mode,tested,test_account_mode.py
+PUT,/me/account-mode,routes_account_mode,tested,test_account_mode.py
+GET,/admin/ads/invoices,routes_ad_billing,untested,
+POST,/admin/ads/invoices/run,routes_ad_billing,tested,test_ad_billing.py
+GET,/admin/ads/invoices/{iid},routes_ad_billing,untested,
+PUT,/admin/advertisers/{aid}/credit,routes_ad_billing,untested,
+GET,/admin/gst/report,routes_ad_billing,tested,test_gst.py
+GET,/admin/gst/report.csv,routes_ad_billing,tested,test_gst.py
+GET,/admin/gst/settings,routes_ad_billing,tested,test_gst.py
+PUT,/admin/gst/settings,routes_ad_billing,tested,test_ad_billing.py test_gst.py
+GET,/business/billing,routes_ad_billing,tested,test_ad_billing.py
+PUT,/business/billing,routes_ad_billing,tested,test_ad_billing.py
+POST,/business/billing/recharge,routes_ad_billing,tested,test_ad_billing.py
+GET,/business/invoices,routes_ad_billing,untested,
+GET,/business/invoices/{iid},routes_ad_billing,untested,
+GET,/admin/ads/brand-safety,routes_ad_creatives,untested,
+PUT,/admin/ads/brand-safety,routes_ad_creatives,tested,test_ad_creatives.py
+GET,/admin/ads/creatives,routes_ad_creatives,tested,test_ad_creatives.py
+POST,/admin/ads/creatives/{crid}/review,routes_ad_creatives,untested,
+POST,/ads/creatives/{crid}/chat,routes_ad_creatives,untested,
+POST,/ads/creatives/{crid}/lead,routes_ad_creatives,untested,
+GET,/business/campaigns/{cid}/creatives,routes_ad_creatives,untested,
+POST,/business/campaigns/{cid}/creatives,routes_ad_creatives,untested,
+DELETE,/business/creatives/{crid},routes_ad_creatives,untested,
+PUT,/business/creatives/{crid},routes_ad_creatives,untested,
+POST,/business/creatives/{crid}/submit,routes_ad_creatives,untested,
+GET,/business/leads,routes_ad_creatives,tested,test_ad_creatives.py
+POST,/ads/app-events,routes_ad_measure,tested,test_ad_measure.py
+GET,/ads/campaigns/{cid}/landing,routes_ad_measure,untested,
+GET,/ads/library,routes_ad_measure,tested,test_ad_measure.py
+GET,/business/campaigns/{cid}/audience,routes_ad_measure,untested,
+GET,/business/campaigns/{cid}/measurement,routes_ad_measure,untested,
+GET,/business/experiments,routes_ad_measure,tested,test_ad_measure.py
+POST,/business/experiments,routes_ad_measure,tested,test_ad_measure.py
+POST,/business/experiments/{xid}/end,routes_ad_measure,untested,
+GET,/business/measure,routes_ad_measure,untested,
+POST,/business/measure/keys,routes_ad_measure,tested,test_ad_measure.py
+POST,/measure/conversions,routes_ad_measure,tested,test_ad_measure.py
+GET,/measure/px.gif,routes_ad_measure,untested,
+GET,/addons/capsules,routes_addons,tested,test_addons.py
+POST,/addons/capsules,routes_addons,tested,test_addons.py
+DELETE,/addons/capsules/{cid},routes_addons,untested,
+GET,/addons/capsules/{cid},routes_addons,untested,
+GET,/addons/convs/{cid}/pacts,routes_addons,tested,test_addons.py
+POST,/addons/convs/{cid}/pacts,routes_addons,tested,test_addons.py
+GET,/addons/convs/{cid}/tabs,routes_addons,tested,test_addons.py
+POST,/addons/convs/{cid}/tabs,routes_addons,tested,test_addons.py
+GET,/addons/kudos,routes_addons,tested,test_addons.py
+POST,/addons/kudos,routes_addons,tested,test_addons.py
+DELETE,/addons/pacts/{pid},routes_addons,untested,
+PATCH,/addons/pacts/{pid},routes_addons,untested,
+GET,/addons/safe-arrival,routes_addons,tested,test_addons.py
+POST,/addons/safe-arrival,routes_addons,tested,test_addons.py
+POST,/addons/safe-arrival/{sid},routes_addons,untested,
+GET,/addons/spark,routes_addons,tested,test_addons.py
+POST,/addons/spark,routes_addons,tested,test_addons.py
+POST,/addons/spark/{aid}/cheer,routes_addons,untested,
+DELETE,/addons/tabs/{tid},routes_addons,untested,
+POST,/addons/tabs/{tid}/settle,routes_addons,untested,
+GET,/admin/addons,routes_addons,tested,test_addons.py
+GET,/admin/addons/spark,routes_addons,untested,
+PUT,/admin/addons/spark,routes_addons,tested,test_addons.py
+DELETE,/admin/addons/spark/answers/{aid},routes_addons,untested,
+DELETE,/admin/addons/spark/{day},routes_addons,untested,
+GET,/admin/ads,routes_ads,tested,test_staff_access.py
+PUT,/admin/ads,routes_ads,tested,test_staff_access.py
+GET,/admin/ads/slabs,routes_ads,untested,
+PUT,/admin/ads/slabs,routes_ads,tested,test_v3.py
+GET,/ads/slot,routes_ads,tested,test_ad_billing.py test_ad_creatives.py test_ad_hide.py test_ad_measure.py test_ads_auction.py test_adworks.py test_journal.py test_promo_center.py test_sandbox.py test_v3.py
+GET,/admin/ad-campaigns,routes_advertisers,tested,test_adworks.py
+GET,/admin/ads/auction/preview,routes_advertisers,tested,test_ads_auction.py
+GET,/admin/ads/policy,routes_advertisers,untested,
+PUT,/admin/ads/policy,routes_advertisers,tested,test_ad_billing.py test_ad_creatives.py test_ad_measure.py test_ads_auction.py test_adworks.py
+GET,/admin/advertisers,routes_advertisers,untested,
+GET,/admin/advertisers/{aid}/invoice,routes_advertisers,untested,
+POST,/admin/advertisers/{aid}/verify,routes_advertisers,untested,
+POST,/admin/campaigns/{cid}/refund,routes_advertisers,untested,
+GET,/admin/campaigns/{cid}/report,routes_advertisers,untested,
+POST,/admin/campaigns/{cid}/review,routes_advertisers,untested,
+POST,/ads/campaigns/{cid}/event,routes_advertisers,tested,test_ad_billing.py
+DELETE,/ads/{cid}/hide,routes_advertisers,untested,
+POST,/ads/{cid}/hide,routes_advertisers,tested,test_ad_hide.py
+GET,/business/account,routes_advertisers,tested,test_adworks.py
+POST,/business/account,routes_advertisers,tested,test_ad_billing.py test_ad_creatives.py test_ad_measure.py test_ads_auction.py test_adworks.py test_journal.py test_spark_boost.py
+GET,/business/campaigns,routes_advertisers,untested,
+POST,/business/campaigns,routes_advertisers,tested,test_ad_billing.py test_ad_creatives.py test_ad_measure.py test_ads_auction.py test_adworks.py test_journal.py
+PUT,/business/campaigns/{cid},routes_advertisers,untested,
+GET,/business/campaigns/{cid}/bid,routes_advertisers,untested,
+PUT,/business/campaigns/{cid}/bid,routes_advertisers,tested,test_ads_auction.py
+GET,/business/campaigns/{cid}/report,routes_advertisers,untested,
+POST,/business/campaigns/{cid}/{action},routes_advertisers,untested,
+POST,/business/wallet/topup,routes_advertisers,tested,test_ad_billing.py test_ad_creatives.py test_ad_measure.py test_ads_auction.py test_adworks.py test_journal.py test_spark_boost.py
+GET,/me/ad-preferences,routes_advertisers,tested,test_ad_hide.py test_ads_auction.py
+PUT,/me/ad-preferences,routes_advertisers,tested,test_ads_auction.py
+GET,/admin/analytics/active,routes_analytics,tested,test_analytics_highlights.py
+GET,/admin/analytics/funnel,routes_analytics,tested,test_analytics_highlights.py
+GET,/admin/analytics/retention,routes_analytics,tested,test_analytics_highlights.py
+GET,/admin/bi/overview,routes_bi,tested,test_bi.py
+GET,/admin/stickers,routes_blink_stickers,tested,test_admin_stickers.py test_flags_v2.py
+GET,/admin/stickers/{stid}/responses,routes_blink_stickers,tested,test_admin_stickers.py
+POST,/admin/stickers/{stid}/{action},routes_blink_stickers,tested,test_admin_stickers.py
+GET,/sparks/{sid}/stickers,routes_blink_stickers,tested,test_admin_stickers.py test_blink_stickers.py
+POST,/sparks/{sid}/stickers,routes_blink_stickers,tested,test_admin_stickers.py test_blink_stickers.py
+POST,/stickers/{stid}/answer,routes_blink_stickers,tested,test_admin_stickers.py
+GET,/stickers/{stid}/responses,routes_blink_stickers,untested,
+GET,/admin/books/liability,routes_books,tested,test_books.py
+GET,/admin/books/settlement,routes_books,tested,test_books.py
+GET,/admin/books/statements/{cid},routes_books,tested,test_books.py
+POST,/admin/payouts/{pid}/failed,routes_books,untested,
+POST,/admin/payouts/{pid}/paid,routes_books,untested,
+GET,/me/earnings/statement,routes_books,tested,test_books.py
+GET,/admin/channels,routes_channels,tested,test_channels.py
+POST,/admin/channels/{cid}/suspend,routes_channels,untested,
+GET,/channels,routes_channels,tested,test_channels.py
+POST,/channels,routes_channels,tested,test_channels.py
+GET,/channels/mine,routes_channels,tested,test_channels.py
+GET,/channels/{cid},routes_channels,tested,test_channels.py
+PATCH,/channels/{cid},routes_channels,untested,
+POST,/channels/{cid}/mute,routes_channels,untested,
+GET,/channels/{cid}/posts,routes_channels,untested,
+POST,/channels/{cid}/posts,routes_channels,untested,
+DELETE,/channels/{cid}/posts/{pid},routes_channels,untested,
+POST,/channels/{cid}/posts/{pid}/react,routes_channels,untested,
+DELETE,/channels/{cid}/subscribe,routes_channels,untested,
+POST,/channels/{cid}/subscribe,routes_channels,untested,
+POST,/bridge/share,routes_chat,tested,test_v2.py
+GET,/conv,routes_chat,tested,test_hush_enforce.py test_hush_settings.py test_user_app.py test_v2.py test_v6.py
+POST,/conv,routes_chat,tested,test_addons.py test_addons_b7.py test_groups.py test_hush_enforce.py test_trust_safety.py test_user_app.py test_v2.py test_v4.py
+PATCH,/conv/{cid},routes_chat,tested,test_hardening.py test_v2.py test_v6.py
+GET,/conv/{cid}/messages,routes_chat,tested,test_chat_v7.py test_hardening.py test_hush_media.py test_peekvault.py test_v2.py test_v4.py test_v6.py
+POST,/conv/{cid}/messages,routes_chat,tested,test_addons_b8.py test_chat_v7.py test_contact_card.py test_groups.py test_hardening.py test_hush_enforce.py test_hush_media.py test_peekvault.py test_trust_safety.py test_v2.py test_v4.py test_v6.py test_viewonce_race.py
+POST,/conv/{cid}/read,routes_chat,tested,test_v6.py
+DELETE,/messages/{mid},routes_chat,untested,
+PATCH,/messages/{mid},routes_chat,tested,test_hardening.py
+POST,/messages/{mid}/forward,routes_chat,tested,test_hardening.py test_v2.py
+POST,/messages/{mid}/open,routes_chat,untested,
+POST,/messages/{mid}/pin,routes_chat,tested,test_v2.py
+POST,/messages/{mid}/react,routes_chat,tested,test_v2.py
+POST,/messages/{mid}/screenshot,routes_chat,untested,
+POST,/messages/{mid}/star,routes_chat,tested,test_v2.py
+POST,/messages/{mid}/vote,routes_chat,untested,
+GET,/search/messages,routes_chat,tested,test_v2.py test_v6.py
+GET,/status,routes_chat,tested,test_content_prefs.py test_hush_enforce.py test_hush_media.py test_mood_expiry.py test_rich_moods.py test_v2.py
+POST,/status,routes_chat,tested,test_hush_enforce.py test_hush_media.py test_mood_expiry.py test_rich_moods.py test_social2.py test_v2.py
+DELETE,/status/{sid},routes_chat,untested,
+POST,/status/{sid}/reply,routes_chat,tested,test_v2.py
+GET,/towns,routes_chat,tested,test_v2.py
+POST,/towns,routes_chat,tested,test_groups.py test_qr_tokens.py test_rich_moods.py test_social2.py test_v2.py
+GET,/towns/{tid},routes_chat,tested,test_v2.py
+POST,/towns/{tid}/board,routes_chat,tested,test_v2.py
+POST,/towns/{tid}/channels,routes_chat,tested,test_v2.py
+GET,/towns/{tid}/channels/{cid}/messages,routes_chat,tested,test_v2.py
+POST,/towns/{tid}/channels/{cid}/messages,routes_chat,tested,test_v2.py
+POST,/towns/{tid}/invite,routes_chat,tested,test_v2.py
+POST,/towns/{tid}/join,routes_chat,tested,test_groups.py test_v2.py
+POST,/towns/{tid}/leave,routes_chat,tested,test_v2.py
+PATCH,/towns/{tid}/members/{uid},routes_chat,tested,test_v2.py
+GET,/conv/{cid}/media,routes_chat2,tested,test_chat_v7.py
+POST,/messages/{mid}/hide,routes_chat2,untested,
+GET,/admin/config/layers,routes_config,tested,test_onboarding_v2.py test_user_app.py test_v4.py test_v5.py
+GET,/admin/config/preview,routes_config,tested,test_v2.py
+DELETE,/admin/config/{layer_key},routes_config,tested,test_v2.py test_v5.py
+PUT,/admin/config/{layer_key},routes_config,tested,test_addons.py test_addons_b10.py test_addons_b11.py test_addons_b12.py test_addons_b13.py test_addons_b14.py test_addons_b15.py test_addons_b16.py test_addons_b17.py test_addons_b2.py test_addons_b3.py test_addons_b4.py test_addons_b5.py test_addons_b6.py test_addons_b7.py test_addons_b8.py test_addons_b9.py test_admin_roles.py test_channels.py test_demo_screens_off.py test_dpdp.py test_drafts.py test_flags_v2.py test_group_calls.py test_hardening2.py test_lifereel.py test_login_safety.py test_mood_expiry.py test_notice_dedup.py test_onboarding_v2.py test_orbit.py test_places.py test_post_media_schedule.py test_qr_tokens.py test_scale.py test_shoptags.py test_signals.py test_social2.py test_sounds.py test_trust_safety.py test_user_app.py test_v2.py test_v4.py test_v5.py test_v6.py
+GET,/admin/languages,routes_config,untested,
+PUT,/admin/languages,routes_config,tested,test_v2.py
+GET,/admin/slabs,routes_config,untested,
+PUT,/admin/slabs,routes_config,tested,test_v2.py
+GET,/admin/theme/presets,routes_config,tested,test_v2.py
+GET,/admin/zones,routes_config,untested,
+PUT,/admin/zones,routes_config,untested,
+GET,/app-config,routes_config,tested,test_demo_screens_off.py test_flags_v2.py test_hush_settings.py test_i18n_admin.py test_i18n_packs.py test_login_safety.py test_media_presets.py test_pay_methods.py test_promo_center.py test_scale.py test_share_links.py test_user_app.py test_v2.py test_v3.py test_v4.py test_v5.py test_v6.py
+GET,/admin/copyright,routes_copyright,tested,test_copyright.py
+POST,/admin/copyright/{nid}/decide,routes_copyright,untested,
+POST,/copyright/notices,routes_copyright,tested,test_copyright.py
+POST,/copyright/notices/{nid}/counter,routes_copyright,untested,
+GET,/me/copyright,routes_copyright,tested,test_copyright.py
+POST,/auth/device-approve,routes_device_login,tested,test_device_login.py
+POST,/auth/device-approve/poll,routes_device_login,tested,test_device_login.py
+POST,/auth/device-code,routes_device_login,tested,test_device_login.py
+GET,/me/device-approvals,routes_device_login,tested,test_device_login.py
+POST,/me/device-approvals/{rid},routes_device_login,untested,
+POST,/me/device-code,routes_device_login,tested,test_device_login.py
+GET,/me/drafts,routes_drafts,tested,test_drafts.py
+DELETE,/me/drafts/{did},routes_drafts,tested,test_drafts.py
+PUT,/me/drafts/{did},routes_drafts,tested,test_drafts.py
+GET,/admin/earn/creators,routes_earn,tested,test_earn.py
+POST,/admin/earn/creators/{cid},routes_earn,tested,test_earn.py
+GET,/admin/earn/gifts,routes_earn,untested,
+POST,/admin/earn/gifts,routes_earn,untested,
+POST,/admin/earn/gifts/defaults,routes_earn,tested,test_earn.py
+PUT,/admin/earn/gifts/{gid},routes_earn,untested,
+GET,/admin/earn/settings,routes_earn,untested,
+PUT,/admin/earn/settings,routes_earn,tested,test_earn.py
+GET,/creators/{cid}/tiers,routes_earn,tested,test_earn.py
+GET,/earn/gifts,routes_earn,tested,test_earn.py
+POST,/earn/gifts/send,routes_earn,tested,test_earn.py
+POST,/earn/memberships/join,routes_earn,tested,test_earn.py
+POST,/me/earn/apply,routes_earn,tested,test_earn.py
+GET,/me/earn/members,routes_earn,tested,test_earn.py
+GET,/me/earn/status,routes_earn,tested,test_earn.py
+GET,/me/earn/tiers,routes_earn,tested,test_earn.py
+POST,/me/earn/tiers,routes_earn,tested,test_earn.py
+PUT,/me/earn/tiers/{tid},routes_earn,untested,
+GET,/me/gifts,routes_earn,tested,test_earn.py
+GET,/me/memberships,routes_earn,tested,test_earn.py
+POST,/me/memberships/{mid}/cancel,routes_earn,untested,
+GET,/me/tips,routes_earn,tested,test_earn.py
+DELETE,/comments/{cid},routes_feed,tested,test_hardening.py
+POST,/comments/{cid}/like,routes_feed,tested,test_hardening.py test_social2.py test_social_notify.py
+GET,/feed,routes_feed,tested,test_backend_safety.py test_post_media_schedule.py test_signals.py test_social2.py test_trust_safety.py test_v2.py test_v4.py test_v6.py
+GET,/posts/{pid}/comments,routes_feed,tested,test_backend_safety.py test_hardening.py test_post_media_schedule.py test_rich_moods.py test_social2.py test_v4.py
+GET,/search,routes_feed,tested,test_flags_v2.py test_glow_connect.py test_post_media_schedule.py
+GET,/users/{uid}/posts,routes_feed,tested,test_glow_connect.py test_post_media_schedule.py test_profile_v7.py
+GET,/admin/finance/overview,routes_finance,tested,test_finance_centre.py test_staff_access.py
+GET,/admin/finance/position,routes_finance_dash,tested,test_deferral.py test_finance_dash.py
+POST,/admin/finance/settlements,routes_finance_dash,tested,test_finance_dash.py
+PUT,/conv/{cid}/admins/{uid},routes_groups,tested,test_groups.py
+PUT,/conv/{cid}/community,routes_groups,tested,test_groups.py
+GET,/conv/{cid}/group,routes_groups,tested,test_groups.py test_qr_groups.py
+PATCH,/conv/{cid}/group,routes_groups,tested,test_groups.py
+POST,/conv/{cid}/leave,routes_groups,tested,test_groups.py
+POST,/conv/{cid}/members,routes_groups,untested,
+DELETE,/conv/{cid}/members/{uid},routes_groups,tested,test_groups.py
+POST,/conv/{cid}/owner,routes_groups,tested,test_groups.py
+GET,/conv/{cid}/requests,routes_groups,tested,test_qr_groups.py
+POST,/conv/{cid}/requests/{uid},routes_groups,tested,test_qr_groups.py
+GET,/me/blinks/archive,routes_highlights,tested,test_analytics_highlights.py
+GET,/me/highlights,routes_highlights,tested,test_analytics_highlights.py
+POST,/me/highlights,routes_highlights,tested,test_analytics_highlights.py
+DELETE,/me/highlights/{hid},routes_highlights,untested,
+PATCH,/me/highlights/{hid},routes_highlights,untested,
+GET,/users/{uid}/highlights,routes_highlights,tested,test_analytics_highlights.py
+POST,/conv/{cid}/archive,routes_hush_settings,tested,test_hush_settings.py
+GET,/me/blocked,routes_hush_settings,tested,test_hush_settings.py
+GET,/me/hush-archive,routes_hush_settings,tested,test_hush_settings.py
+GET,/me/hush-export,routes_hush_settings,tested,test_hush_settings.py
+GET,/me/hush-settings,routes_hush_settings,tested,test_hush_settings.py
+PATCH,/me/hush-settings,routes_hush_settings,tested,test_hush_enforce.py test_hush_settings.py
+POST,/me/push-test,routes_hush_settings,tested,test_hush_settings.py
+GET,/admin/chat-stats,routes_identity,tested,test_v2.py
+GET,/admin/identity,routes_identity,tested,test_v2.py
+GET,/admin/otp,routes_identity,tested,test_v2.py
+GET,/admin/towns,routes_identity,untested,
+PATCH,/admin/towns/{tid},routes_identity,tested,test_v2.py
+POST,/auth/logout-all,routes_identity,tested,test_v2.py
+POST,/auth/otp/request,routes_identity,tested,test_auth_otp_v2.py test_login_safety.py test_trust_safety.py test_user_app.py test_v2.py
+POST,/auth/otp/verify,routes_identity,tested,test_auth_otp_v2.py test_login_safety.py test_trust_safety.py test_v2.py
+POST,/auth/register,routes_identity,tested,test_auth_otp_v2.py test_trust_safety.py test_user_app.py test_v2.py
+GET,/friends,routes_identity,tested,test_hush_settings.py test_v2.py test_v4.py
+POST,/friends/request,routes_identity,tested,test_hardening.py test_v2.py
+POST,/friends/requests/{rid}/{action},routes_identity,tested,test_v2.py
+DELETE,/friends/{uid},routes_identity,tested,test_orbit.py test_v2.py
+PATCH,/friends/{uid},routes_identity,tested,test_v2.py
+GET,/me/accounts-for-email,routes_identity,tested,test_v2.py
+POST,/me/handle,routes_identity,tested,test_v2.py
+GET,/me/profile,routes_identity,tested,test_v2.py test_v4.py
+PATCH,/me/profile,routes_identity,tested,test_profile_v7.py test_v2.py test_v3.py test_v4.py
+POST,/pings,routes_identity,tested,test_v2.py test_v4.py
+GET,/pulse,routes_identity,tested,test_v2.py
+GET,/users/lookup,routes_identity,tested,test_hush_settings.py test_v2.py
+GET,/me/creator/analytics,routes_insights,tested,test_insights.py
+GET,/me/privacy/dashboard,routes_insights,tested,test_insights.py
+GET,/admin/integrations,routes_integrations,tested,test_plugs_all_keys.py test_smtp_tls.py test_v3.py test_v6.py
+PUT,/admin/integrations,routes_integrations,tested,test_ad_billing.py test_ad_creatives.py test_ad_measure.py test_ads_auction.py test_adworks.py test_earn.py test_gst.py test_hardening.py test_journal.py test_keys.py test_ledger_audit.py test_pay_methods.py test_payouts_kyc.py test_places.py test_plugs_all_keys.py test_refund_rail.py test_settlements.py test_smtp_tls.py test_spark_boost.py test_store_access.py test_subs_lifecycle.py test_v3.py test_v6.py
+POST,/admin/integrations/{name}/test,routes_integrations,tested,test_plugs_all_keys.py test_smtp_tls.py test_v3.py test_v6.py
+GET,/admin/journal,routes_journal,tested,test_journal.py
+GET,/admin/journal/accounts,routes_journal,untested,
+POST,/admin/journal/backfill,routes_journal,tested,test_journal.py
+GET,/admin/journal/integrity,routes_journal,tested,test_journal.py test_sandbox.py
+GET,/admin/journal/trial-balance,routes_journal,tested,test_journal.py test_sandbox.py
+POST,/admin/journal/{eid}/reverse,routes_journal,untested,
+GET,/admin/keys,routes_keys,tested,test_keys.py
+POST,/admin/commission/defaults,routes_ledger,tested,test_earn.py test_ledger.py
+GET,/admin/commission/preview,routes_ledger,tested,test_ledger.py
+GET,/admin/commission/rules,routes_ledger,tested,test_ledger.py
+POST,/admin/commission/rules,routes_ledger,tested,test_ledger.py test_makerchecker.py
+POST,/admin/commission/rules/{rid}/end,routes_ledger,untested,
+GET,/admin/ledger,routes_ledger,tested,test_ledger.py
+POST,/admin/ledger/adjustments,routes_ledger,tested,test_api.py test_journal.py test_ledger.py test_makerchecker.py
+GET,/admin/ledger/creators/{cid},routes_ledger,tested,test_ledger.py test_ledger_audit.py test_makerchecker.py test_risk.py
+POST,/admin/ledger/holds,routes_ledger,tested,test_books.py test_ledger.py
+GET,/admin/ledger/summary,routes_ledger,tested,test_ledger.py
+GET,/me/earnings,routes_ledger,tested,test_books.py test_ledger.py test_payouts_kyc.py test_sandbox.py
+GET,/me/earnings/ledger,routes_ledger,tested,test_ledger.py
+GET,/lifereel/{sid},routes_lifereel,untested,
+GET,/me/lifereel,routes_lifereel,tested,test_lifereel.py
+GET,/me/lifereel.pdf,routes_lifereel,tested,test_lifereel.py
+POST,/me/lifereel/share,routes_lifereel,tested,test_lifereel.py
+GET,/me/lifereel/shares,routes_lifereel,tested,test_lifereel.py
+DELETE,/me/lifereel/shares/{sid},routes_lifereel,untested,
+POST,/me/lifereel/shares/{sid}/send,routes_lifereel,untested,
+POST,/media,routes_media,tested,test_ad_creatives.py test_hardening.py test_media_privacy.py test_post_media_schedule.py test_storage_s3.py test_support_help.py test_trust_safety.py test_v2.py test_v3.py test_v6.py
+GET,/media/{name},routes_media,tested,test_hardening.py test_storage_s3.py test_v6.py
+POST,/sparks,routes_media,tested,test_admin_stickers.py test_analytics_highlights.py test_blink_stickers.py test_glow_connect.py test_insights.py test_signature.py test_v2.py test_v4.py test_v6.py
+GET,/collections,routes_micro,tested,test_v4.py
+POST,/collections,routes_micro,tested,test_hardening.py test_v4.py
+POST,/collections/{cid}/items,routes_micro,untested,
+DELETE,/collections/{cid}/items/{pid},routes_micro,untested,
+GET,/me/likes,routes_micro,tested,test_v4.py
+POST,/posts/{pid}/pin,routes_micro,tested,test_v4.py
+POST,/posts/{pid}/vote,routes_micro,tested,test_v4.py
+GET,/users/{uid}/pinned,routes_micro,tested,test_hardening.py test_v4.py
+GET,/admin/money/country-pricing,routes_money,untested,
+PUT,/admin/money/country-pricing,routes_money,tested,test_v3.py
+GET,/admin/money/income,routes_money,tested,test_adworks.py test_v3.py
+GET,/admin/money/plans,routes_money,tested,test_v3.py
+PUT,/admin/money/plans,routes_money,tested,test_v3.py
+GET,/admin/money/settings,routes_money,untested,
+PUT,/admin/money/settings,routes_money,tested,test_ad_billing.py test_ad_creatives.py test_ad_measure.py test_ads_auction.py test_adworks.py test_books.py test_earn.py test_finance_dash.py test_gst.py test_hardening.py test_journal.py test_ledger.py test_ledger_audit.py test_makerchecker.py test_pay_methods.py test_payouts_kyc.py test_refund_rail.py test_risk.py test_sandbox.py test_settlements.py test_shoptags.py test_spark_boost.py test_store_access.py test_subs_lifecycle.py test_v3.py
+GET,/money/me,routes_money,tested,test_books.py test_v3.py
+GET,/money/plans,routes_money,tested,test_v3.py
+POST,/money/subscribe,routes_money,tested,test_v3.py
+POST,/money/tips,routes_money,tested,test_earn.py test_pay_methods.py test_sandbox.py test_v3.py
+POST,/webhooks/cashfree,routes_money,tested,test_hardening.py test_refund_rail.py test_v3.py
+POST,/webhooks/razorpay,routes_money,tested,test_hardening.py test_ledger_audit.py test_refund_rail.py test_v3.py
+GET,/me/interests,routes_onboarding,untested,
+PUT,/me/interests,routes_onboarding,tested,test_onboarding_v2.py
+POST,/me/privacy-preset,routes_onboarding,tested,test_onboarding_v2.py
+GET,/onboarding,routes_onboarding,tested,test_onboarding_v2.py
+POST,/onboarding/follow,routes_onboarding,tested,test_onboarding_v2.py
+POST,/onboarding/progress,routes_onboarding,tested,test_onboarding_v2.py
+POST,/onboarding/quiz,routes_onboarding,tested,test_onboarding_v2.py
+GET,/onboarding/suggestions,routes_onboarding,tested,test_onboarding_v2.py
+GET,/admin/orbit/stats,routes_orbit,tested,test_orbit.py
+PUT,/orbit/me/location,routes_orbit,tested,test_orbit.py
+DELETE,/orbit/shares,routes_orbit,tested,test_orbit.py
+POST,/orbit/shares,routes_orbit,tested,test_orbit.py
+DELETE,/orbit/shares/{sid},routes_orbit,untested,
+GET,/orbit/status,routes_orbit,tested,test_orbit.py
+GET,/admin/pages,routes_pages,tested,test_v5.py
+POST,/admin/pages,routes_pages,tested,test_grievance.py test_hardening.py test_support_help.py test_v5.py
+DELETE,/admin/pages/{slug},routes_pages,tested,test_v5.py
+GET,/admin/pages/{slug},routes_pages,tested,test_v5.py
+PATCH,/admin/pages/{slug},routes_pages,tested,test_hardening.py test_v5.py
+POST,/admin/pages/{slug}/publish,routes_pages,tested,test_grievance.py test_v5.py
+POST,/admin/pages/{slug}/restore,routes_pages,tested,test_v5.py
+GET,/pages,routes_pages,tested,test_v5.py
+GET,/pages/{slug},routes_pages,tested,test_hardening.py test_v5.py
+GET,/pages/{slug}/versions,routes_pages,tested,test_v5.py
+GET,/places/nearby,routes_places,tested,test_places.py
+GET,/places/preview,routes_places,tested,test_places.py
+GET,/places/reverse,routes_places,tested,test_places.py
+GET,/places/search,routes_places,tested,test_places.py
+PATCH,/posts/{pid},routes_posts_edit,untested,
+GET,/admin/users/{uid},routes_profile,tested,test_auth_otp_v2.py test_v4.py
+DELETE,/me/mood,routes_profile,untested,
+PUT,/me/mood,routes_profile,tested,test_v4.py
+GET,/admin/promos,routes_promos,tested,test_staff_access.py
+POST,/admin/promos,routes_promos,tested,test_v4.py
+GET,/admin/promos/preview,routes_promos,tested,test_v4.py
+DELETE,/admin/promos/{pid},routes_promos,untested,
+PATCH,/admin/promos/{pid},routes_promos,untested,
+GET,/promos,routes_promos,tested,test_promo_center.py test_v4.py
+GET,/qr,routes_qr,tested,test_qr_tokens.py
+POST,/qr,routes_qr,tested,test_qr_groups.py test_qr_tokens.py
+GET,/qr/scan/{tok},routes_qr,tested,test_qr_tokens.py
+POST,/qr/scan/{tok},routes_qr,tested,test_qr_tokens.py
+POST,/qr/{qid}/revoke,routes_qr,untested,
+POST,/qr/{qid}/rotate,routes_qr,untested,
+GET,/admin/ranking/config,routes_ranking,tested,test_modules_separation.py test_ranking.py
+PUT,/admin/ranking/config,routes_ranking,tested,test_modules_separation.py test_ranking.py test_ranking_v2.py
+GET,/admin/ranking/history,routes_ranking,tested,test_modules_separation.py test_ranking.py
+POST,/admin/ranking/rollback/{version},routes_ranking,tested,test_ranking.py
+GET,/feed/v2,routes_ranking,tested,test_content_prefs.py test_fsi_evaluation.py test_ranking.py test_ranking_v2.py test_spark_boost.py
+GET,/me/not-interested,routes_ranking,tested,test_ranking.py test_v2.py
+DELETE,/me/not-interested/{reason}/{target},routes_ranking,tested,test_ranking.py
+GET,/me/personalization,routes_ranking,tested,test_modules_separation.py
+PUT,/me/personalization,routes_ranking,tested,test_modules_separation.py
+DELETE,/me/recommendation-history,routes_ranking,tested,test_ranking_v2.py
+POST,/posts/{pid}/not-interested,routes_ranking,tested,test_content_prefs.py test_ranking.py
+GET,/posts/{pid}/why,routes_ranking,tested,test_ranking.py test_spark_boost.py test_why.py
+POST,/admin/money/recon/run-now,routes_recon,tested,test_refund_rail.py
+GET,/admin/money/recon/settings,routes_recon,untested,
+PUT,/admin/money/recon/settings,routes_recon,tested,test_refund_rail.py
+POST,/admin/money/reconcile,routes_recon,tested,test_recon.py
+GET,/admin/money/reconcile/runs,routes_recon,tested,test_recon.py test_refund_rail.py
+GET,/admin/money/reconcile/runs/{run_id},routes_recon,untested,
+POST,/admin/money/reconcile/settlement,routes_recon,tested,test_recon.py
+GET,/admin/money/refunds,routes_recon,tested,test_makerchecker.py test_recon.py
+POST,/admin/money/refunds,routes_recon,tested,test_books.py test_journal.py test_ledger.py test_ledger_audit.py test_makerchecker.py test_recon.py test_refund_rail.py test_sandbox.py
+POST,/admin/money/refunds/sync,routes_recon,tested,test_refund_rail.py
+PUT,/admin/money/refunds/{rid},routes_recon,untested,
+POST,/admin/money/refunds/{rid}/send,routes_recon,untested,
+POST,/account-recovery,routes_recovery,tested,test_recovery.py
+POST,/admin/users/{uid}/recover,routes_recovery,tested,test_recovery.py
+POST,/me/email/change/confirm,routes_recovery,tested,test_recovery.py
+POST,/me/email/change/start,routes_recovery,tested,test_recovery.py
+GET,/admin/render,routes_render,tested,test_render.py
+POST,/admin/render/{pid}/retry,routes_render,untested,
+GET,/posts/{pid}/render,routes_render,untested,
+GET,/admin/privacy/queue,routes_retention,tested,test_ent_gov.py
+GET,/admin/privacy/users/{uid}/export,routes_retention,tested,test_retention.py
+GET,/admin/retention/policy,routes_retention,tested,test_retention.py
+PUT,/admin/retention/policy,routes_retention,tested,test_ent_gov.py test_retention.py
+POST,/admin/retention/run,routes_retention,tested,test_retention.py
+GET,/admin/reviews,routes_reviews,tested,test_v5.py
+DELETE,/admin/reviews/{rid},routes_reviews,tested,test_v5.py
+PATCH,/admin/reviews/{rid},routes_reviews,tested,test_v5.py
+GET,/store/products/{pid}/reviews,routes_reviews,tested,test_v5.py
+POST,/store/products/{pid}/reviews,routes_reviews,tested,test_v5.py
+GET,/users/{uid}/vouches,routes_reviews,tested,test_v5.py
+POST,/vouches,routes_reviews,tested,test_v5.py
+GET,/admin/risk/flags,routes_risk,tested,test_risk.py
+POST,/admin/risk/flags/{fid}/resolve,routes_risk,untested,
+POST,/admin/risk/scan,routes_risk,tested,test_risk.py
+GET,/admin/risk/settings,routes_risk,untested,
+PUT,/admin/risk/settings,routes_risk,tested,test_risk.py
+GET,/admin/risk/summary,routes_risk,tested,test_risk.py
+GET,/admin/me/permissions,routes_roles,tested,test_admin_roles.py
+GET,/admin/roles,routes_roles,tested,test_admin_roles.py
+PUT,/admin/roles/{role},routes_roles,tested,test_admin_roles.py
+POST,/admin/roles/{role}/reset,routes_roles,tested,test_admin_roles.py
+GET,/admin/scheduled-posts,routes_schedule,tested,test_post_media_schedule.py
+GET,/posts/scheduled,routes_schedule,tested,test_post_media_schedule.py
+GET,/posts/{pid},routes_schedule,tested,test_comment_previews.py test_darkroom.py test_meme_canvas.py test_post_media_schedule.py
+POST,/posts/{pid}/publish-now,routes_schedule,tested,test_post_media_schedule.py
+DELETE,/posts/{pid}/schedule,routes_schedule,tested,test_post_media_schedule.py
+PATCH,/posts/{pid}/schedule,routes_schedule,tested,test_post_media_schedule.py
+DELETE,/me/search-history,routes_search2,tested,test_modules_separation.py test_search2.py
+GET,/me/search-history,routes_search2,tested,test_flags_v2.py test_modules_separation.py test_search2.py test_search_v3.py
+GET,/search/suggest,routes_search2,tested,test_modules_separation.py test_search2.py
+GET,/search/v2,routes_search2,tested,test_content_prefs.py test_dpdp.py test_flags_v2.py test_modules_separation.py test_search2.py test_search_fuzzy.py test_search_rank.py
+POST,/admin/users/{uid}/2fa-reset,routes_security,tested,test_login_safety.py
+GET,/admin/users/{uid}/security,routes_security,tested,test_login_safety.py
+POST,/admin/users/{uid}/sessions/revoke,routes_security,untested,
+POST,/auth/logout,routes_security,tested,test_login_safety.py
+POST,/auth/mfa/verify,routes_security,tested,test_alerts_export.py test_login_safety.py
+GET,/me/2fa,routes_security,tested,test_login_safety.py
+POST,/me/2fa/disable,routes_security,untested,
+POST,/me/2fa/enable,routes_security,tested,test_login_safety.py
+POST,/me/2fa/recovery-codes,routes_security,untested,
+POST,/me/2fa/setup,routes_security,tested,test_login_safety.py
+GET,/me/security-events,routes_security,tested,test_device_login.py test_login_safety.py
+GET,/me/sessions,routes_security,tested,test_login_safety.py
+POST,/me/sessions/revoke-others,routes_security,tested,test_login_safety.py
+DELETE,/me/sessions/{ses_id},routes_security,untested,
+GET,/posts/{pid}/products,routes_shoptags,untested,
+PUT,/posts/{pid}/products,routes_shoptags,untested,
+GET,/admin/signals/summary,routes_signals,tested,test_signals.py
+POST,/me/views,routes_signals,tested,test_signals.py
+POST,/posts/{pid}/view,routes_signals,tested,test_dpdp.py
+GET,/chains/{sid},routes_signature,untested,
+POST,/chains/{sid}/close,routes_signature,untested,
+GET,/conv/{cid}/party,routes_signature,tested,test_signature.py
+GET,/me/personas,routes_signature,untested,
+PUT,/me/personas,routes_signature,tested,test_signature.py
+PUT,/posts/{pid}/canvas,routes_signature,tested,test_darkroom.py test_meme_canvas.py test_signature.py
+GET,/users/{uid}/face,routes_signature,tested,test_signature.py
+PATCH,/comments/{cid},routes_social2,tested,test_social2.py
+POST,/comments/{cid}/pin,routes_social2,tested,test_social2.py
+DELETE,/echoes/{eid},routes_social2,untested,
+GET,/me/feed-dial,routes_social2,tested,test_social2.py test_spark_boost.py
+PUT,/me/feed-dial,routes_social2,tested,test_social2.py test_spark_boost.py test_why.py
+GET,/me/mood-mutes,routes_social2,tested,test_rich_moods.py
+DELETE,/me/mood-mutes/{uid},routes_social2,tested,test_rich_moods.py
+POST,/me/mood-mutes/{uid},routes_social2,tested,test_rich_moods.py
+GET,/moods/rings,routes_social2,tested,test_social2.py
+DELETE,/notices,routes_social2,tested,test_social2.py
+GET,/notices,routes_social2,tested,test_notice_dedup.py test_social2.py test_social_notify.py
+DELETE,/notices/{nid},routes_social2,tested,test_social2.py
+GET,/posts/{pid}/echoes,routes_social2,tested,test_social2.py
+POST,/posts/{pid}/echoes,routes_social2,tested,test_social2.py
+POST,/status/{sid}/view,routes_social2,untested,
+GET,/status/{sid}/viewers,routes_social2,untested,
+GET,/towns/{tid}/bans,routes_social2,untested,
+DELETE,/towns/{tid}/bans/{uid},routes_social2,untested,
+DELETE,/towns/{tid}/board/{bid},routes_social2,untested,
+GET,/towns/{tid}/members,routes_social2,untested,
+POST,/towns/{tid}/members/{uid}/ban,routes_social2,untested,
+POST,/towns/{tid}/members/{uid}/kick,routes_social2,untested,
+DELETE,/towns/{tid}/messages/{mid},routes_social2,untested,
+GET,/towns/{tid}/requests,routes_social2,untested,
+POST,/towns/{tid}/requests/{uid}/{decision},routes_social2,untested,
+PATCH,/towns/{tid}/settings,routes_social2,tested,test_qr_tokens.py
+GET,/admin/sounds,routes_sounds,tested,test_sounds.py
+POST,/admin/sounds,routes_sounds,tested,test_sounds.py
+PATCH,/admin/sounds/{sid},routes_sounds,untested,
+GET,/sounds,routes_sounds,tested,test_rights.py test_rights_uploads.py test_sounds.py
+POST,/sounds,routes_sounds,tested,test_rights_uploads.py test_sounds.py
+GET,/sounds/trending,routes_sounds,tested,test_sounds.py
+GET,/sounds/{sid},routes_sounds,tested,test_sounds.py
+GET,/admin/speakup,routes_speakup,tested,test_dpdp.py test_grievance.py test_recovery.py test_v5.py
+POST,/admin/speakup/legal-order,routes_speakup,tested,test_dpdp.py
+GET,/admin/speakup/{tid},routes_speakup,tested,test_grievance_desk.py
+PATCH,/admin/speakup/{tid},routes_speakup,tested,test_v5.py
+POST,/speakup,routes_speakup,tested,test_dpdp.py test_grievance.py test_grievance_desk.py test_hardening.py test_support_help.py test_v5.py
+GET,/speakup/grievance-officer,routes_speakup,tested,test_grievance.py
+GET,/speakup/mine,routes_speakup,tested,test_grievance.py test_v5.py
+GET,/admin/store,routes_store,untested,
+PATCH,/admin/store/products/{pid},routes_store,tested,test_v3.py
+GET,/me/purchases,routes_store,tested,test_store_access.py
+GET,/store,routes_store,tested,test_store_access.py test_v3.py
+POST,/store/orders,routes_store,tested,test_store_access.py test_v3.py test_v5.py
+POST,/store/products,routes_store,tested,test_hardening.py test_shoptags.py test_store_access.py test_v3.py
+PATCH,/store/products/{pid},routes_store,tested,test_store_access.py test_v3.py
+GET,/store/products/{pid}/access,routes_store,tested,test_store_access.py
+GET,/admin/subscriptions,routes_subs,tested,test_subs_lifecycle.py
+POST,/admin/subscriptions/run,routes_subs,tested,test_subs_lifecycle.py
+GET,/admin/subscriptions/settings,routes_subs,untested,
+PUT,/admin/subscriptions/settings,routes_subs,tested,test_subs_lifecycle.py
+POST,/admin/subscriptions/{sid}/action,routes_subs,tested,test_subs_lifecycle.py
+GET,/admin/subscriptions/{sid}/events,routes_subs,tested,test_subs_lifecycle.py
+GET,/me/entitlements,routes_subs,tested,test_subs_lifecycle.py
+GET,/me/subscription,routes_subs,tested,test_subs_lifecycle.py
+POST,/me/subscription/cancel,routes_subs,tested,test_subs_lifecycle.py
+POST,/me/subscription/change,routes_subs,tested,test_subs_lifecycle.py
+POST,/me/subscription/renew,routes_subs,tested,test_subs_lifecycle.py
+POST,/me/subscription/resume,routes_subs,tested,test_subs_lifecycle.py
+GET,/admin/appeals,routes_trust,tested,test_trust_safety.py
+POST,/admin/appeals/{aid}/decide,routes_trust,untested,
+GET,/admin/guardian-consent,routes_trust,tested,test_dpdp.py
+GET,/admin/hash-blocklist,routes_trust,untested,
+POST,/admin/hash-blocklist,routes_trust,tested,test_trust_safety.py
+DELETE,/admin/hash-blocklist/{h},routes_trust,tested,test_trust_safety.py
+GET,/admin/incidents,routes_trust,tested,test_trust_safety.py
+POST,/admin/incidents,routes_trust,tested,test_trust_safety.py
+PATCH,/admin/incidents/{iid},routes_trust,untested,
+POST,/admin/media/{mid}/rescan,routes_trust,untested,
+POST,/admin/media/{mid}/scan,routes_trust,untested,
+POST,/admin/privacy/purge-due,routes_trust,tested,test_trust_safety.py
+POST,/admin/privacy/purge-due/privacy,routes_trust,tested,test_retention.py
+GET,/admin/scan-queue,routes_trust,tested,test_storage_s3.py test_trust_safety.py
+GET,/admin/spam,routes_trust,tested,test_trust_safety.py
+POST,/admin/spam/{fid},routes_trust,untested,
+POST,/admin/users/{uid}/guardian-consent,routes_trust,tested,test_dpdp.py
+GET,/admin/users/{uid}/nominee,routes_trust,tested,test_dpdp.py
+POST,/appeals,routes_trust,tested,test_trust_safety.py
+POST,/me/delete,routes_trust,tested,test_trust_safety.py
+GET,/me/deletion,routes_trust,tested,test_trust_safety.py
+POST,/me/deletion/cancel,routes_trust,tested,test_trust_safety.py
+GET,/me/export,routes_trust,tested,test_alerts_export.py test_consents.py test_dpdp.py test_modules_separation.py test_stepup.py test_trust_safety.py
+GET,/me/guardian-consent,routes_trust,tested,test_dpdp.py
+POST,/me/guardian-consent,routes_trust,tested,test_dpdp.py
+POST,/me/guardian-consent/verify,routes_trust,tested,test_dpdp.py
+DELETE,/me/nominee,routes_trust,tested,test_dpdp.py
+GET,/me/nominee,routes_trust,tested,test_dpdp.py
+PUT,/me/nominee,routes_trust,tested,test_dpdp.py
+GET,/me/standing,routes_trust,tested,test_trust_safety.py
+GET,/admin/money/health,routes_txmon,tested,test_txmon.py
+GET,/admin/money/orders,routes_txmon,tested,test_rights.py test_txmon.py
+GET,/admin/money/orders.csv,routes_txmon,tested,test_txmon.py
+GET,/admin/uploads,routes_uploads,tested,test_v4.py
+POST,/uploads,routes_uploads,tested,test_archive_check.py test_backend_safety.py test_glow_connect.py test_hardening.py test_storage_s3.py test_user_app.py test_v4.py
+GET,/uploads/{sid},routes_uploads,tested,test_archive_check.py test_hardening.py test_scale.py test_v4.py
+PUT,/uploads/{sid}/chunk,routes_uploads,tested,test_archive_check.py test_backend_safety.py test_glow_connect.py test_hardening.py test_storage_s3.py test_v4.py
+POST,/uploads/{sid}/complete,routes_uploads,tested,test_archive_check.py test_backend_safety.py test_glow_connect.py test_hardening.py test_storage_s3.py test_v4.py
+GET,/admin/user-app/schema,routes_user_app,tested,test_user_app.py
+GET,/admin/e2ee,routes_v6,tested,test_v6.py
+GET,/follow/requests,routes_v6,tested,test_v6.py
+POST,/follow/requests/{rid}/{action},routes_v6,untested,
+PUT,/keys,routes_v6,tested,test_v6.py
+DELETE,/keys/{device_id},routes_v6,untested,
+POST,/sparks/{sid}/reply,routes_v6,untested,
+POST,/sparks/{sid}/view,routes_v6,tested,test_v6.py
+GET,/sparks/{sid}/viewers,routes_v6,untested,
+GET,/users/{uid}/keys,routes_v6,tested,test_v6.py
+GET,/admin/vitals,routes_vitals,tested,test_observability.py test_storage_s3.py test_vitals.py
+GET,/me/wellbeing,routes_wellbeing,tested,test_flags_v2.py test_wellbeing.py
+PUT,/me/wellbeing,routes_wellbeing,tested,test_wellbeing.py
+GET,/me/wellbeing/status,routes_wellbeing,untested,
+POST,/me/wellbeing/usage,routes_wellbeing,tested,test_dpdp.py test_wellbeing.py
+GET,/sandbox/pay/{oid},sandbox,untested,
+POST,/sandbox/pay/{oid},sandbox,untested,
+GET,/admin/search/restricted,search_v3,untested,
+PUT,/admin/search/restricted,search_v3,tested,test_search_v3.py
+GET,/admin/search/synonyms,search_v3,tested,test_search_v3.py
+PUT,/admin/search/synonyms,search_v3,tested,test_search_v3.py
+GET,/admin/search/test,search_v3,tested,test_search_v3.py
+GET,/search/v3,search_v3,tested,test_fsi_evaluation.py test_search_v3.py
+POST,/admin/finance/settlements/sync,settlements,tested,test_settlements.py
+GET,/admin/boosts,spark_boost,untested,
+POST,/admin/boosts/award,spark_boost,tested,test_spark_boost.py test_why.py
+GET,/admin/boosts/settings,spark_boost,untested,
+PUT,/admin/boosts/settings,spark_boost,tested,test_spark_boost.py test_why.py
+POST,/admin/boosts/{bid}/stop,spark_boost,untested,
+GET,/boosts,spark_boost,untested,
+POST,/boosts,spark_boost,tested,test_spark_boost.py
+GET,/boosts/quote,spark_boost,tested,test_spark_boost.py
+GET,/boosts/{bid},spark_boost,tested,test_spark_boost.py
+POST,/boosts/{bid}/stop,spark_boost,untested,
+GET,/codes,stepup,untested,
+POST,/codes,stepup,tested,test_stepup.py
+POST,/codes/redeem,stepup,tested,test_stepup.py
+DELETE,/codes/{cid},stepup,untested,
+POST,/me/step-up,stepup,tested,test_stepup.py
+POST,/me/step-up/code,stepup,tested,test_stepup.py
+GET,/admin/help/preview,support_help,tested,test_support_help.py
+GET,/admin/help/{slug}/rules,support_help,untested,
+PUT,/admin/help/{slug}/rules,support_help,tested,test_support_help.py
+GET,/admin/support/contacts,support_help,untested,
+PUT,/admin/support/contacts,support_help,tested,test_support_help.py
+GET,/support/contacts,support_help,tested,test_support_help.py
+GET,/support/help,support_help,tested,test_support_help.py
+GET,/support/help/{slug},support_help,tested,test_support_help.py
