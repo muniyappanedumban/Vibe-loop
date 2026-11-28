@@ -8,6 +8,7 @@ import { C, PRISM, VIVID } from '../theme/tokens';
 import { useConfig } from '../lib/config';
 import { NAV } from '../theme/applyTheme';
 import { FloatDock } from '../components/FloatDock';
+import { Pulse, useMotion } from '../lib/motion';
 
 const ICONS: Record<string, { icon: IconName; label: string }> = {
   Home: { icon: 'home', label: 'Hub' }, Explore: { icon: 'compass', label: 'Drift' }, Create: { icon: 'plus', label: 'Make' },
@@ -15,6 +16,7 @@ const ICONS: Record<string, { icon: IconName; label: string }> = {
 };
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {
+  const makePulse = useMotion('glow.make_button');  // glow.make_button: soft pulse on Make
   const ins = useSafeAreaInsets(); const { width } = useWindowDimensions(); const compact = width < 380; const strings = useConfig(s => s.cfg.languages.strings); const cfgNav = useConfig(s => s.cfg.nav.social);
   if (NAV.social === 'dock') return (
     <FloatDock primary={C.lime} ink={C.ink} muted={C.inkSoft} canvas={C.bg} surface={C.surface} items={state.routes.map((r, i) => {
@@ -22,7 +24,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
       const label = strings[`nav.${r.name}`] ?? cfgNav.find(x => x.key === r.name)?.label ?? base.label;
       const go = () => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!focused && !e.defaultPrevented) navigation.navigate(r.name); };
       return { key: r.key, label, focused, onPress: go, icon: (color: string, size: number) => r.name === 'Create' && !focused
-        ? <LinearGradient colors={VIVID as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size + 12, height: size + 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={size - 4} color="#fff" stroke={2.4} duo={false} /></LinearGradient>
+        ? <Pulse active={makePulse}><LinearGradient colors={VIVID as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size + 12, height: size + 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={size - 4} color="#fff" stroke={2.4} duo={false} /></LinearGradient></Pulse>
         : <Icon name={base.icon} size={size} color={color} duo={false} stroke={focused ? 2.2 : 1.9} /> };
     })} />
   );
@@ -34,7 +36,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           const go = () => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!focused && !e.defaultPrevented) navigation.navigate(r.name); };
           if (r.name === 'Create') return (
             <Pressable key={r.key} onPress={go} accessibilityRole="button" accessibilityLabel="Create" style={[s.orbWrap, compact && s.orbWrapC]}>
-              <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.orb, compact && s.orbC]}><Icon name="plus" size={26} color="#fff" stroke={2.6} /></LinearGradient>
+              <Pulse active={makePulse}><LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.orb, compact && s.orbC]}><Icon name="plus" size={26} color="#fff" stroke={2.6} /></LinearGradient></Pulse>
             </Pressable>
           );
           return (
