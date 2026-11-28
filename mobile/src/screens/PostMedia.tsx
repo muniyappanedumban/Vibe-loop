@@ -1,5 +1,6 @@
 // Multi-photo carousel (post card + detail), Post detail, and the Scheduled posts screen.
 import { StatusPanel } from '../components/SystemStates';
+import { DropExpiry, FromYourLoop } from '../components/LoopRelease';
 import React, { useCallback, useEffect, useState } from 'react';
 import { withParams } from '../components/RouteGuard';
 import { SkeletonCard } from '../lib/motion';
@@ -137,6 +138,8 @@ export function EditPost({ navigation, route }: any) {
           </Card> : null}
           <Field label="Caption" value={text} onChangeText={setText} multiline maxLength={2200} />
           {p.mediaKind === 'video' || p.kind === 'motion' ? <CaptionsCard postId={p.id} /> : null}
+          <DropExpiry postId={p.id} initial={(p as any).expiresAt} />
+          <FromYourLoop postId={p.id} />
           <Card style={{ marginTop: 4 }}>
             <Row icon="pin" title={place || 'Add location'} sub={place ? 'Tap to change or remove' : 'Optional'} onPress={() => setLocOpen(true)} />
           </Card>
