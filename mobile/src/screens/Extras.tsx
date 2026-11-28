@@ -1,3 +1,4 @@
+import { Fx, useMotion } from '../lib/motion';
 import React, { useMemo, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput } from 'react-native';
@@ -125,10 +126,10 @@ const SET_SECTIONS = [
   { key: 'audit', t: 'Audit trail', d: 'Everything you did on this device', icon: 'shield' },
 ];
 function AppearanceCard() {
-  const [m, setM] = useState<AppearanceMode>(appearanceMode());
+  const [m, setM] = useState<AppearanceMode>(appearanceMode()); const moTheme = useMotion('both.theme_toggle');
   return (
     <Card style={{ marginBottom: 12 }}>
-      <Text style={T.h3}>Appearance</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moTheme} kind="spin" trigger={m}><Text style={{ fontSize: 20 }} accessibilityElementsHidden importantForAccessibility="no">{m === 'dark' ? '🌙' : m === 'light' ? '☀️' : '🌗'}</Text></Fx><Text style={T.h3}>Appearance</Text></View>
       <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>Light, Dark or follow your phone. The app restarts once to apply it.</Text>
       <Segmented options={[{ key: 'light', label: 'Light' }, { key: 'dark', label: 'Dark' }, { key: 'system', label: 'System' }]} value={m}
         onChange={(v: string) => { setM(v as AppearanceMode); setAppearance(v as AppearanceMode); }} />

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useBackNav } from './src/lib/backNav';
 import { reduceMotion, Fx, useMotion } from './src/lib/motion';
-import { Platform, View, AppState, Text, Pressable } from 'react-native';
+import { PrivacyCover } from './src/chat/PrivacyCover';
+import { Platform, View, AppState, Text, Pressable, Image } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { isDark } from './src/theme/appearance';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -105,6 +106,15 @@ const STACK: Record<string, React.ComponentType<any>> = {
   Call: needs('calls', CallScreen), GroupCall: needs('groupCalls', GroupCall), CallLog: needs('calls', CallLog), LiveCamera: needs('liveCamera', LiveCamera), SnapView: needs('snaps', SnapView), FollowRequests: needs('followRequests', FollowRequests),
   ChatRoom, ChatMedia, NewChat, ShareToChat, ChatSearch, Starred, MyCode, StatusCompose, StatusView, CreateTown, TownRoom, Channels, Channel, ChangeHandle, ChatSecurity, LanguageRegion, BubbleMojiGallery, Accounts, Stash, BackstagePass, Props, CashFlow, Payments, PaymentResult, Outbox: OutboxScreen, EditProfile, Comments, LoveTrail, SaveStack, MoodDrop, ContentHub, PageView, Blog, SpeakUp, CreatorProfile, ChangeEmail, ProductView,
 };
+/** both.launch_logo: the app logo pops in over the first frame, then fades away (skipped when motion is off). */
+function LaunchLogo() {
+  const mo = useMotion('both.launch_logo'); const [show, setShow] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setShow(false), 1100); return () => clearTimeout(t); }, []);
+  if (!mo || !show) return null;
+  return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
+    <Fx on kind="pop"><Image source={require('./assets/icon.png')} style={{ width: 120, height: 120, borderRadius: 28 }} accessibilityLabel="VibeLoop" /></Fx>
+  </View>;
+}
 function GateOverlay() {
   const net = useGate(); const acc = useCfgGate(s => s.cfg.access);
   const moMaint = useMotion('both.maintenance_screen'); const moUpd = useMotion('both.update_required');
@@ -149,10 +159,12 @@ function ChatTabs() {
   const lockOn = useHushPrefs(s => s.prefs.chatLock); const [unlocked, setUnlocked] = useState(false);
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   if (lockOn && !unlocked) return <LockGate title="Hush" onOpen={() => setUnlocked(true)} />;  // Hush app-level chat lock
-  return (
+  return (<>
     <ChatTab.Navigator key={items.map(i => i.key).join()} tabBar={p => <ChatTabBar {...p} />} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
       {items.map(i => <ChatTab.Screen key={i.key} name={i.key} component={CHAT_TABS[i.key]} />)}
     </ChatTab.Navigator>
+    <PrivacyCover />
+  </>
   );
 }
 
@@ -209,6 +221,7 @@ export default function App() {
       <SlowNetworkPill />
       <UpdateNote />
       <GateOverlay />
+      <LaunchLogo />
     </SafeAreaProvider>
   );
 }
