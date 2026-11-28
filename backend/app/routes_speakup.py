@@ -21,7 +21,17 @@ from .perms import perm, STAFF_ROLES
 STAFF = perm("support")
 CATEGORIES = ("harassment", "violation", "complaint", "collab_dispute", "scam", "impersonation", "self_harm", "grievance", "intimate_imagery", "other")
 TARGETS = ("user", "post", "message", "product", "hood", "none")
-ADMIN_CATS = CATEGORIES + ("legal_order", "account_recovery") + ("account", "login", "payment", "ads_billing", "technical", "privacy_help", "feature_request", "feedback")  # + EM-07 support categories (support_desk.SUPPORT_CATS)  # legal_order: court / government takedown orders, filed by staff only
+# HGV2-31 (#182): modules register their own report targets (job, meeting, lead_form, room, transfer, …) so Speak Up
+# never needs editing per module. A target type is ≤ 10 chars (speakup_tickets.target_type).
+#   info(db, id)       → {"label", "userId", …} or None        what staff see; userId = whose content it is
+#   visible(db, u, id) → bool                                   the reporter may only report what they can see (IDOR)
+#   remove(db, id)     → str | None                             "remove_content" action; None = not removable here
+REPORT_TARGETS: dict = {}
+def register_target(kind: str, info, visible, remove=None):
+    assert 1 <= len(kind) <= 10 and kind not in TARGETS
+    REPORT_TARGETS[kind] = {"info": info, "visible": visible, "remove": remove}
+def target_types() -> tuple: return TARGETS + tuple(REPORT_TARGETS)
+ADMIN_CATS = CATEGORIES + ("legal_order", "account_recovery") + ("account", "login", "payment", "ads_billing", "technical", "privacy_help", "feature_request", "feedback") + ("refund",)  # + EM-07 support categories; refund: payer refund requests (refund_requests.py)
 STATUSES = ("open", "reviewing", "actioned", "closed", "assigned", "waiting", "internal", "escalated", "reopened")  # EM-07 adds the last five
 HIGH = {"harassment", "scam", "impersonation"}
 PRIORITY_RANK = {"urgent": 0, "high": 1, "normal": 2}
@@ -65,10 +75,17 @@ def sla(t: M.Ticket, now: int | None = None) -> dict:
 def overdue(t: M.Ticket, now: int) -> bool:
     s = sla(t, now); return t.status not in DONE and (s["ackOverdue"] or s["resolveOverdue"])
 
+def rating_of(t: M.Ticket) -> dict | None:
+    """EM-17-127: the reporter's latest rating after resolution. Stored as a history entry without "by"/"status", so it
+    never counts as a staff acknowledgement or a status change in the SLA timers."""
+    r = next((h for h in reversed(t.history or []) if "rating" in h), None)
+    return {"stars": r["rating"], "note": r.get("ratingNote", ""), "at": r["at"]} if r else None
+
 def ticket_json(db: Session, t: M.Ticket, admin: bool = False) -> dict:
     d = {"id": t.id, "ticket": t.code, "category": t.category, "targetType": t.target_type, "targetId": t.target_id, "details": t.details,
          "evidence": t.evidence or [], "priority": t.priority, "status": t.status, "at": t.at, "updatedAt": t.updated_at,
-         "updates": [{"at": h["at"], "status": h.get("status"), "message": h.get("public")} for h in (t.history or []) if h.get("public")], "sla": sla(t)}
+         "updates": [{"at": h["at"], "status": h.get("status"), "message": h.get("public")} for h in (t.history or []) if h.get("public")], "sla": sla(t),
+         "rating": rating_of(t)}
     if admin:
         r = db.get(M.User, t.reporter_id)
         d["reporter"] = {"id": r.id, "handle": r.handle, "name": r.name} if r else None
@@ -79,6 +96,7 @@ def target_info(db: Session, t: M.Ticket) -> dict | None:
     """Who/what the ticket points at, plus the user an action would hit."""
     if not t.target_id or t.target_type == "none": return None
     ty, tid = t.target_type, t.target_id
+    if ty in REPORT_TARGETS: return REPORT_TARGETS[ty]["info"](db, tid)
     if ty == "user":
         u = db.get(M.User, tid) or db.scalar(select(M.User).where(M.User.handle == "@" + tid.lstrip("@").lower()))
         return {"label": u.handle, "userId": u.id, "suspended": u.suspended} if u else None
@@ -93,7 +111,7 @@ def target_info(db: Session, t: M.Ticket) -> dict | None:
     return None
 
 class SpeakUpIn(BaseModel):
-    category: Literal[CATEGORIES]; targetType: Literal[TARGETS] = "none"  # type: ignore[valid-type]
+    category: Literal[CATEGORIES]; targetType: str = Field(default="none", max_length=10)  # one of target_types()
     targetId: str | None = Field(default=None, max_length=60); details: str = Field(min_length=1, max_length=2000)
     evidence: list[str] = Field(default_factory=list, max_length=10); urgent: bool = False
 
@@ -111,7 +129,9 @@ def speak_up(b: SpeakUpIn, u: M.User = Depends(write_limit("report")), db: Sessi
     import re
     if any(not re.match(r"^(/media/[\w.-]+|https://\S{1,290})$", e) for e in b.evidence): raise HTTPException(400, "Evidence must be uploaded media (/media/…) or https links")
     own_attachments(db, u, b.evidence)
+    if b.targetType not in target_types(): raise HTTPException(422, f"targetType is one of {', '.join(target_types())}")
     if b.targetType != "none" and not b.targetId: raise HTTPException(400, "targetId is required for this target type")
+    if (rt := REPORT_TARGETS.get(b.targetType)) and not rt["visible"](db, u, b.targetId): raise HTTPException(404, "Not found")  # module IDOR rule
     if b.targetType == "message":  # IDOR: you can only report messages from conversations you're in (else staff would see others' private chats)
         m = db.get(M.ChatMsg, b.targetId); c = db.get(M.Conv, m.conv_id) if m else None
         if not c or u.id not in (c.members or []): raise HTTPException(404, "Message not found")
@@ -143,6 +163,17 @@ def grievance_officer(db: Session = Depends(get_db)):
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u)
     return [ticket_json(db, t) for t in db.scalars(select(M.Ticket).where(M.Ticket.reporter_id == u.id).order_by(M.Ticket.at.desc()).limit(100))]
+
+class RateIn(BaseModel):
+    stars: int = Field(ge=1, le=5); note: str = Field(default="", max_length=300)
+
+@router.post("/speakup/{tid}/rate")
+def rate(tid: str, b: RateIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    gate(db, u); t = db.get(M.Ticket, tid)
+    if not t or t.reporter_id != u.id: raise HTTPException(404, "Ticket not found")
+    if t.status not in DONE: raise HTTPException(409, "You can rate once the ticket is resolved")
+    t.history = [*(t.history or []), {"at": M.now_ms(), "rating": b.stars, "ratingNote": b.note.strip()}]
+    db.commit(); return ticket_json(db, t)
 
 # ---------- admin ----------
 @router.get("/admin/speakup")
@@ -206,7 +237,10 @@ def do_action(db: Session, a: M.User, t: M.Ticket, action: str) -> str:
         elif ty == "message": m = db.get(M.ChatMsg, tid); m.deleted, m.text = True, ""
         elif ty == "product": db.get(M.Product, tid).active = False
         elif ty == "hood": db.get(M.Town, tid).suspended = True
-        else: raise HTTPException(400, "remove_content needs a post, message, product or hood target")
+        elif ty in REPORT_TARGETS and REPORT_TARGETS[ty]["remove"]:
+            if (r := REPORT_TARGETS[ty]["remove"](db, tid)) is None: raise HTTPException(404, f"{ty} not found")
+            return r
+        else: raise HTTPException(400, "remove_content needs a post, message, product, hood or a module target that supports removal")
         return f"removed {ty}:{tid}"
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "User not found")
