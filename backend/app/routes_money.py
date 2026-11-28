@@ -56,7 +56,8 @@ def inr(amount: int, currency: str = "INR") -> dict:
     return {"amount": amount, "currency": currency, "display": display(amount, sym)}
 
 def plan_json(db, p: M.Plan, country: str) -> dict:
-    return {"id": p.id, "name": p.name, "perks": p.perks or [], "period": p.period, "price": price_for(db, p.prices or {}, country), "demo": p.demo}
+    from .plan_extras import meta
+    return {"id": p.id, "name": p.name, "perks": p.perks or [], "period": p.period, "price": price_for(db, p.prices or {}, country), "demo": p.demo, **meta(db, p.id)}
 
 def order_json(o: M.Order) -> dict:
     return {"id": o.id, "kind": o.kind, "refId": o.ref_id, "creatorId": o.creator_id, "amount": o.amount, "currency": o.currency, "provider": o.provider,
@@ -111,9 +112,10 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
 
 # ---------- app endpoints ----------
 @router.get("/money/plans")
-def plans(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def plans(module: Literal["glow", "hush"] | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "subscriptions"); c = country_of(u)
-    return [plan_json(db, p, c) for p in db.scalars(select(M.Plan).where(M.Plan.active == True).order_by(M.Plan.sort, M.Plan.at))]  # noqa: E712
+    out = [plan_json(db, p, c) for p in db.scalars(select(M.Plan).where(M.Plan.active == True).order_by(M.Plan.sort, M.Plan.at))]  # noqa: E712
+    return [x for x in out if not module or x["module"] in (module, "both")]
 
 class SubscribeIn(BaseModel): planId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] = "razorpay"
 @router.post("/money/subscribe")
@@ -135,6 +137,8 @@ def tip(b: TipIn, u: M.User = Depends(current_user), db: Session = Depends(get_d
     if to.id == u.id: raise HTTPException(400, "You can't tip yourself")
     from . import monetize_eligibility as _ME  # EM-13-115: the recipient must be allowed to earn (teen / suspended → never; criteria when on)
     if not _ME.eligible(db, to): raise HTTPException(409, "This creator can't receive tips yet")
+    from .routes_creator_money import paused
+    if paused(db, to.id): raise HTTPException(409, "This creator has paused tips")
     return create_order(db, u, kind="tip", ref_id=to.id, creator_id=to.id, amount=b.amount, currency="INR", provider=b.provider, description=f"Props for {to.handle}", note=b.note)
 
 @router.get("/money/me")
@@ -160,6 +164,26 @@ def _secret(db, name, *keys):
     cfg = get_config(db, name) or {}
     return next((cfg[k] for k in keys if cfg.get(k)), None)
 
+def provider_confirms(db: Session, o: M.Order) -> bool | None:
+    """Payments spec §4: before activating, ask the provider itself whether this order's link was paid in full.
+    True = confirmed, False = provider says not paid / short, None = provider unreachable (left unpaid; staff re-check later).
+    Sandbox links have no provider to ask."""
+    if not o.provider_ref or o.provider_ref.startswith("sbx_"): return True
+    mod = {"razorpay": razorpay, "cashfree": cashfree}.get(o.provider)
+    try: paid = mod.link_paid(get_config(db, o.provider) or {}, o.provider_ref)
+    except (ProviderError, KeyError) as e: log.warning("provider re-check failed for %s: %s", o.id, e); return None
+    return paid >= o.amount
+
+
+def confirm_and_mark(db: Session, ref: str | None, provider: str) -> M.Order | None:
+    o = db.get(M.Order, ref) if ref else None
+    if o and o.provider == provider and o.status != "paid":
+        ok = provider_confirms(db, o)
+        if not ok:
+            audit(db, f"webhook:{provider}", "order.paid_unconfirmed", f"{o.id} provider={'unreachable' if ok is None else 'not paid'}"); return o
+    return mark_paid(db, ref, provider)
+
+
 WEBHOOK_TOLERANCE_SEC = 300  # Cashfree signs the timestamp; reject anything older/newer than 5 min (replay window)
 
 def first_time(db: Session, provider: str, event_id: str) -> bool:
@@ -184,10 +208,12 @@ async def wh_razorpay(req: Request, x_razorpay_signature: str | None = Header(de
     except ValueError: raise HTTPException(400, "Bad JSON")
     eid = "sha256:" + hashlib.sha256(body).hexdigest()  # the event-id header isn't signed; the body (with its event id + created_at) is
     if not first_time(db, "razorpay", eid): return {"ok": True, "duplicate": True}
+    from .disputes import from_webhook
+    if (d := from_webhook(db, "razorpay", ev)) is not None: db.commit(); return {"ok": True, "dispute": d.get("id"), "status": d.get("status")}
     if (rev := razorpay.refund_event(ev)):
         from .routes_recon import on_refund_event
         r = on_refund_event(db, "razorpay", rev); db.commit(); return {"ok": True, "refund": r.id if r else None, "status": r.status if r else None}
-    o = mark_paid(db, razorpay.paid_reference(ev), "razorpay"); db.commit()
+    o = confirm_and_mark(db, razorpay.paid_reference(ev), "razorpay"); db.commit()
     return {"ok": True, "order": o.id if o else None, "status": o.status if o else None}
 
 @router.post("/webhooks/cashfree")
@@ -201,10 +227,12 @@ async def wh_cashfree(req: Request, x_webhook_signature: str | None = Header(def
     except ValueError: raise HTTPException(400, "Bad JSON")
     eid = (req.headers.get("x-idempotency-key") or "")[:100] or "sha256:" + hashlib.sha256((x_webhook_timestamp or "").encode() + body).hexdigest()
     if not first_time(db, "cashfree", eid): return {"ok": True, "duplicate": True}
+    from .disputes import from_webhook
+    if (d := from_webhook(db, "cashfree", ev)) is not None: db.commit(); return {"ok": True, "dispute": d.get("id"), "status": d.get("status")}
     if (rev := cashfree.refund_event(ev)):
         from .routes_recon import on_refund_event
         r = on_refund_event(db, "cashfree", rev); db.commit(); return {"ok": True, "refund": r.id if r else None, "status": r.status if r else None}
-    o = mark_paid(db, cashfree.paid_reference(ev), "cashfree"); db.commit()
+    o = confirm_and_mark(db, cashfree.paid_reference(ev), "cashfree"); db.commit()
     return {"ok": True, "order": o.id if o else None, "status": o.status if o else None}
 
 def ad_revenue(db: Session) -> int:
@@ -303,3 +331,16 @@ def income(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
             "activeSubscriptions": db.scalar(select(func.count()).select_from(M.Subscription).where(M.Subscription.status == "active")) or 0,
             "adImpressions": db.scalar(select(func.coalesce(func.sum(M.Ad.impressions), 0))) or 0,
             "note": "Counts only orders confirmed by a signature-verified provider webhook. Ads = campaign spend recognised in the ledger (prepaid top-ups are not income until spent)."}
+
+
+@router.post("/admin/money/orders/{oid}/recheck")
+def recheck(oid: str, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
+    """Ask the provider again for an order a webhook could not confirm; marks it paid only if the provider says so."""
+    o = db.get(M.Order, oid)
+    if not o: raise HTTPException(404, "Order not found")
+    if o.status == "paid": return order_json(o)
+    ok = provider_confirms(db, o)
+    if ok is None: raise HTTPException(503, "Payment provider unreachable — try again")
+    if not ok: raise HTTPException(409, "The provider does not show this order as fully paid")
+    mark_paid(db, o.id, o.provider); audit(db, a.handle, "order.recheck_paid", o.id); db.commit()
+    return order_json(db.get(M.Order, oid))

@@ -27,7 +27,8 @@ CATEGORY = {"message": "messages", "mention": "social", "friend": "social", "pin
             "gift": "money", "earning": "money", "payment": "money", "subscription": "money", "business": "money", "tip": "money",
             "orbit": "location",
             "campaign": "social",  # ADMIN-7 marketing campaigns: off with the Social push switch
-            "copyright": "account", "approval": "account", "test": "account"}
+            "copyright": "account", "approval": "account", "test": "account",
+            "reminder": "account", "digest": "social"}  # CAT10K planner task reminders + event alerts
 CATEGORIES = ("messages", "calls", "social", "money", "location", "account")
 PUSH_KINDS = set(CATEGORY)
 RECEIPT_URL = "https://exp.host/--/api/v2/push/getReceipts"
@@ -80,8 +81,14 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             from .v2common import prof
             if not feature(db, u, "push"): return
             if module == "social" and prof(u)["focus_social_muted"]: return  # Focus Switch
-            if in_quiet_hours(u.settings or {}): return
+            from . import notif_rules as NR  # CAT10K M024: priority contacts, mention-only groups, sounds, Glow digest
+            vip = NR.is_priority(db, u, module, data)  # priority contacts break through quiet hours and focus modes
+            if not vip and in_quiet_hours(u.settings or {}): return
+            from . import focus_modes as FM  # CAT10K M025: active focus mode holds back pushes except allowed people/chats
+            if not vip and not FM.gate(db, u, module, data): db.commit(); return
             if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return   # per-category switch
+            if not NR.allow(db, u, kind, module, data): return
+            if not vip and NR.hold_for_digest(db, u, kind, module, title): return
             if module != "social":
                 gate = hush_gate(db, u, kind, data)
                 if gate is False: return
@@ -97,7 +104,10 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             hdr = {"Accept": "application/json", "Content-Type": "application/json"}
             if cfg.get("accessToken"): hdr["Authorization"] = f"Bearer {cfg['accessToken']}"
             cat = CATEGORY.get(kind, "account")
-            msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": data, "sound": "default", "channelId": cat,
+            from . import notif_rules as NR
+            snd, vib = NR.style(db, u, data) if not force else ("default", "default")
+            data = {**data, **({"vibration": vib} if vib != "default" else {}), **({"sound": snd} if snd not in ("default", "none") else {})}  # app plays its bundled tone
+            msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": data, "sound": None if snd == "none" else "default", "channelId": cat,
                      "priority": "high" if cat in ("messages", "calls") else "default"} for t in expo]
             try:
                 r = httpx.post(EXPO_URL, json=msgs, headers=hdr, timeout=10)

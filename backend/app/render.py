@@ -86,6 +86,23 @@ def build_cmd(src: str, out: str, edit: dict | None, audio: bool) -> list[str]:
     cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
     return cmd
 
+def build_duet_cmd(left: str, right: str, out: str, layout: str, audio_l: bool, audio_r: bool) -> list[str]:
+    """Duet (EM-13-052): original + new clip side by side (or stacked), each scaled to the same height/width, length of
+    the new clip; both audio tracks mixed when present."""
+    h = 640 if layout == "side" else 360
+    if layout == "side":
+        v = f"[0:v]scale=-2:{h},setsar=1[a];[1:v]scale=-2:{h},setsar=1[b];[a][b]hstack=inputs=2,scale='trunc(iw/2)*2':'trunc(ih/2)*2'[v]"
+    else:
+        v = f"[0:v]scale={h}:-2,setsar=1[a];[1:v]scale={h}:-2,setsar=1[b];[a][b]vstack=inputs=2,scale='trunc(iw/2)*2':'trunc(ih/2)*2'[v]"
+    tracks = [f"[{i}:a]" for i, ok in ((0, audio_l), (1, audio_r)) if ok]
+    fc = v + (f";{''.join(tracks)}amix=inputs={len(tracks)}:duration=shortest[aout]" if len(tracks) > 1 else "")
+    cmd = [FFMPEG, "-y", "-v", "error", "-i", left, "-i", right, "-filter_complex", fc, "-map", "[v]"]
+    if len(tracks) > 1: cmd += ["-map", "[aout]", "-c:a", "aac", "-b:a", "128k"]
+    elif tracks: cmd += ["-map", tracks[0][1:-1], "-c:a", "aac", "-b:a", "128k"]
+    else: cmd += ["-an"]
+    cmd += ["-shortest", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
+    return cmd
+
 def poster_cmd(src: str, out: str) -> list[str]:
     return [FFMPEG, "-y", "-v", "error", "-ss", "0.3", "-i", src, "-frames:v", "1", "-vf", "scale=720:-2", "-q:v", "4", out]
 
@@ -122,8 +139,14 @@ def process(db: Session, job_row: M.KV) -> str:
     src_mf = db.get(M.MediaFile, job["src"].split("/")[-1].split(".")[0])
     tmp_vid = os.path.join(media_dir(), f"render-{secrets.token_hex(6)}.mp4"); tmp_jpg = tmp_vid[:-4] + ".jpg"
     edit = {k: v for k, v in (p.edit or {}).items() if k in ("trimStart", "trimEnd", "speed", "captions")}
+    duet, other_path = job.get("duet"), None
     try:
-        run(build_cmd(src_path, tmp_vid, edit, has_audio(src_path)))
+        if duet:
+            other_path = path_of(duet.get("other") or "")
+            if not other_path: raise RuntimeError("The original video of this duet is missing")
+            run(build_duet_cmd(other_path, src_path, tmp_vid, duet.get("layout", "side"), has_audio(other_path), has_audio(src_path)))
+        else:
+            run(build_cmd(src_path, tmp_vid, edit, has_audio(src_path)))
         run(poster_cmd(tmp_vid, tmp_jpg))
     except Exception as e:
         for f in (tmp_vid, tmp_jpg):
@@ -134,6 +157,7 @@ def process(db: Session, job_row: M.KV) -> str:
         return finish("failed" if job["attempts"] >= MAX_ATTEMPTS else "queued", str(e)[:300])
     finally:
         release(src_path)   # s3 mode: drop the temp copy of the source
+        if other_path: release(other_path)
     vid_mf, vid_url = _new_media(db, p.author_id, tmp_vid, "video", "video/mp4", "mp4", src_mf)
     _, poster_url = _new_media(db, p.author_id, tmp_jpg, "image", "image/jpeg", "jpg", src_mf)
     p.media_url, p.media_kind = vid_url, "video"
@@ -141,11 +165,16 @@ def process(db: Session, job_row: M.KV) -> str:
     if media: media[0] = {**media[0], "url": vid_url, "kind": "video", "poster": poster_url}
     p.media = media
     # The edit is now baked into the file: playback must not trim or speed it up again; captions keep their (shifted) timings.
-    p.edit = {"trimStart": 0, "trimEnd": 0, "speed": 1, "captions": shift_captions(edit), "rendered": True, "source": job["src"], "poster": poster_url}
+    p.edit = {"trimStart": 0, "trimEnd": 0, "speed": 1, "captions": shift_captions(edit), "rendered": True, "source": job["src"], "poster": poster_url,
+              **{k: v for k, v in (p.edit or {}).items() if k.startswith("duet")}}
     status = finish("done", None, out=vid_url, poster=poster_url, durationSec=vid_mf.duration_sec)
     from . import storage
     for url_, mime in ((vid_url, "video/mp4"), (poster_url, "image/jpeg")):   # s3 mode: rows are committed, now the bucket
         name = url_.split("/")[-1]; storage.commit(os.path.join(media_dir(), name), name, mime)
+    try:
+        from . import hls
+        hls.queue_after_render(db, db.get(M.User, p.author_id), vid_url)   # features.hlsRenditions: adaptive ladder for the rendered file
+    except Exception as e: log.warning("hls queue failed for %s: %s", p.id, e)
     return status
 
 def take_job(db: Session) -> M.KV | None:
