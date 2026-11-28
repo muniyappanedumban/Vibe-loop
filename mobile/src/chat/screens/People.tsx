@@ -97,18 +97,19 @@ export function Vibes({ navigation }: any) {
       </CCard>
       <Text style={[ct.tiny, { marginBottom: 8 }]}>RECENT · {others.length}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {pend.map(v => <StatusTile key={v.id} v={v} onPress={() => {}} />)}
+        {pend.map(v => <StatusTile key={v.id} v={v} />)}
         {[...mine, ...others].map(v => <StatusTile key={v.id} v={v} onPress={() => navigation.navigate('StatusView', { id: v.id })} />)}
       </View>
       {!st.statuses.length ? <Text style={ct.small}>{netOn ? 'No Moods from your Squad right now.' : 'Moods from your Squad load when you’re back online.'}</Text> : null}
     </CScreen>
   );
 }
-function StatusTile({ v, onPress }: { v: Status; onPress: () => void }) {
+function StatusTile({ v, onPress }: { v: Status; onPress?: () => void }) {
   const by = typeof v.by === 'string' ? { name: 'You', hue: 180 } : v.by;
   const left = Math.max(0, Math.round((v.expiresAt - Date.now()) / 3600_000));
   return (
-    <Pressable onPress={onPress} style={{ width: '48%' }}>
+    // A Mood still in the outbox isn't tappable (nothing to open yet); its banner says it's sending or failed.
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={v.pending ? (v.failed ? 'Mood failed to send' : 'Mood sending when online') : undefined} style={{ width: '48%' }}>
       <View style={[s.tile, { backgroundColor: v.bg ?? CC.teal }]}>
         {v.media ? <MoodThumb uri={v.media.url} kind={v.media.kind} /> : null}
         {v.pending ? <View style={{ position: 'absolute', top: 10, left: 10, right: 10, backgroundColor: 'rgba(0,0,0,.55)', borderRadius: 10, padding: 6 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }}>{v.failed ? `Failed · ${v.failed}` : v.progress ? `Uploading ${Math.round(v.progress * 100)}%` : 'Waiting to post…'}</Text></View> : null}
