@@ -415,6 +415,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
   return (
     <CCard style={{ marginBottom: 12 }}>
       <CRow icon="folder" title="Media, files & links" sub="Everything shared in this chat" onPress={() => { onDone(); nav.navigate('ChatMedia', { id: c.id, title: c.title }); }} />
+      <CRow icon="poll" title="Decisions" sub="What this chat decided in polls" onPress={() => { onDone(); nav.navigate('ChatDecisions', { id: c.id, title: c.title }); }} />
       {addons?.pacts !== false ? <CRow icon="check" title="Pacts" sub="Shared checklists for this chat" onPress={() => nav.navigate('Pacts', { convId: c.id })} /> : null}
       {addons?.tab !== false ? <CRow icon="board" title="Hush Tab" sub="Split costs · who owes what" onPress={() => nav.navigate('HushTab', { convId: c.id })} /> : null}
       {ADDON_ENTRIES.filter(e => e.needsConv && (addons as any)?.[e.flag.split('.')[1]] !== false).map(e => <CRow key={e.route} icon="spark" title={e.title} sub={e.sub} onPress={() => nav.navigate(e.route, { convId: c.id })} />)}
@@ -520,6 +521,21 @@ export function ChatSearch({ navigation, route }: any) {
       {err ? <Text style={[ct.small, { color: CC.coral }]} accessibilityRole="alert">{err}</Text> : null}
       {res?.map(m => { const c = st.convs.find(x => x.id === m.convId); return <CRow key={m.id} icon="chats" title={m.plain ?? m.text} sub={`${conv ? (m.from === 'me' ? 'You' : 'Them') : c?.title ?? 'Chat'} · ${when(m.at)}`} onPress={() => navigation.navigate('ChatRoom', { id: m.convId })} />; })}
       {res && !res.length ? <Text style={ct.small}>No messages match “{q}”.</Text> : null}
+    </CScreen>
+  );
+}
+/** Proposal P07: every poll in this chat with its current leader, newest first; tap to jump back to the chat. */
+export function ChatDecisions({ navigation, route }: any) {
+  const id: string = route?.params?.id; const msgs = useChat(x => x.msgs[id] ?? []);
+  useEffect(() => { chat.openConv(id).catch(() => {}); }, [id]);
+  const polls = msgs.filter(m => m.kind === 'poll' && m.poll && !m.deleted).slice().reverse();
+  return (
+    <CScreen><CHeader title="Decisions" sub={route?.params?.title} />
+      {polls.length ? polls.map(m => { const opts = m.poll!.options; const total = opts.reduce((a, o) => a + o.votes, 0); const top = Math.max(...opts.map(o => o.votes));
+        const leaders = opts.filter(o => o.votes === top && top > 0).map(o => o.text);
+        return <CRow key={m.id} icon="poll" title={m.poll!.q} sub={`${leaders.length === 1 ? `Leading: ${leaders[0]}` : leaders.length ? `Tied: ${leaders.join(' / ')}` : 'No votes yet'} · ${total} vote${total === 1 ? '' : 's'} · ${when(m.at)}`}
+          onPress={() => navigation.navigate('ChatRoom', { id })} />; })
+        : <Text style={ct.small}>No polls in this chat yet. Use Decision Tap or the poll option when you write a message.</Text>}
     </CScreen>
   );
 }
