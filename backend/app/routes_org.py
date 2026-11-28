@@ -28,7 +28,7 @@ from .security import current_user, audit
 from .perms import perm
 
 router = APIRouter()
-ROLES = ("admin", "manager", "member", "viewer")   # the account owner is always "owner"
+ROLES = ("admin", "manager", "member", "viewer", "campaign_manager", "creative_editor", "analyst", "lead_operator", "billing_manager", "read_only")   # the account owner is always "owner"
 MANAGE = ("owner", "admin")
 DEFAULT_SEATS = 5
 CIN_RE = re.compile(r"^[LU]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}$")
@@ -150,7 +150,7 @@ def request_verify(b: VerifyIn, u: M.User = Depends(current_user), db: Session =
 
 
 class MemberIn(BaseModel):
-    handle: str = Field(min_length=2, max_length=60); role: str = Field(pattern="^(admin|manager|member|viewer)$"); department: str | None = Field(default=None, max_length=60)
+    handle: str = Field(min_length=2, max_length=60); role: str = Field(pattern="^(admin|manager|member|viewer|campaign_manager|creative_editor|analyst|lead_operator|billing_manager|read_only)$"); department: str | None = Field(default=None, max_length=60)
 
 @router.post("/org/members")
 def invite(b: MemberIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -195,7 +195,7 @@ def answer_invite(oid: str, action: str, u: M.User = Depends(current_user), db: 
     return {"orgId": oid, "status": action + "ed"}
 
 class MemberPatch(BaseModel):
-    role: str | None = Field(default=None, pattern="^(admin|manager|member|viewer)$"); department: str | None = Field(default=None, max_length=60)
+    role: str | None = Field(default=None, pattern="^(admin|manager|member|viewer|campaign_manager|creative_editor|analyst|lead_operator|billing_manager|read_only)$"); department: str | None = Field(default=None, max_length=60)
 
 @router.put("/org/members/{uid}")
 def patch_member(uid: str, b: MemberPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

@@ -92,6 +92,8 @@ async def _shed(_req, _exc):
     queueing until the 30 s request cap answers 504 — under overload, throughput then stays flat instead of collapsing."""
     from fastapi.responses import JSONResponse as _J
     return _J({"detail": "Busy right now — please try again in a moment"}, status_code=503, headers={"Retry-After": "2"})
+from .biz_access import BusinessAccessMiddleware  # noqa: E402
+app.add_middleware(BusinessAccessMiddleware)  # Vibe Reach §03: team roles on every /business/* request
 from .flags_enforce import FeatureGateMiddleware
 app.add_middleware(FeatureGateMiddleware)  # Switchboard v2: admin kill switches for newer modules
 from . import notice_grouping  # noqa: F401,E402  Quiet Stack: collapse repeat notifications (features.noticeGrouping)

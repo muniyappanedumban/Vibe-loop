@@ -92,9 +92,10 @@ class AdvIn(BaseModel):
     taxId: str = Field(default="", max_length=40); representative: str = Field(default="", max_length=120)
 
 def my_adv(db: Session, u: M.User) -> A.Advertiser:
-    a = db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == u.id))
-    if not a: raise HTTPException(404, "No business account — create one first")
-    return a
+    """The business this person may act for: the owner, or a workspace member whose role allows this request
+    (Vibe Reach §03 team roles — biz_access.RULES; step-up for money and exports)."""
+    from .biz_access import resolve
+    return resolve(db, u)
 
 @router.post("/business/account")
 def create_account(b: AdvIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
