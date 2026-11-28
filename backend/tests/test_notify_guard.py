@@ -31,3 +31,13 @@ def test_money_push_has_no_financial_detail(client, riya, expo):
     push._send(uid(client, riya), "payment", "₹4,900 received from Aanya", "Order ord_123 paid via UPI", {})
     m = [x for b in expo for x in b["json"]][-1]
     assert "₹" not in m["title"] + m["body"] and "Aanya" not in m["body"] and m["channelId"] == "money"
+
+def test_notification_types(client, riya, expo):
+    t = client.get("/me/notification-types", headers=riya).json()["categories"]
+    assert any(x["kind"] == "comment" and x["on"] for x in t["social"]) and any(x["kind"] == "call" and x["locked"] for x in t["calls"])
+    assert client.put("/me/notification-types", headers=riya, json={"types": {"call": False}}).status_code == 400   # essentials stay on
+    assert client.put("/me/notification-types", headers=riya, json={"types": {"nope": False}}).status_code == 400
+    client.put("/me/notification-types", headers=riya, json={"types": {"comment": False}})
+    client.post("/push/token", headers=riya, json={"token": "ExponentPushToken[riya]", "platform": "android"})
+    n = len(expo); push._send(uid(client, riya), "comment", "c", "b", {}); assert len(expo) == n        # comment pushes off
+    push._send(uid(client, riya), "follow", "f", "b", {}); assert len(expo) == n + 1                    # others still on

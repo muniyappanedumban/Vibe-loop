@@ -102,6 +102,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             from . import focus_modes as FM  # CAT10K M025: active focus mode holds back pushes except allowed people/chats
             if not FM.gate(db, u, module, data): db.commit(); return
             if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return   # per-category switch
+            if (((u.settings or {}).get("activity") or {}).get(kind)) is False: return                  # per-type switch (§22)
             if module != "social":
                 gate = hush_gate(db, u, kind, data)
                 if gate is False: return
@@ -170,6 +171,36 @@ def _receipts(items: list, hdr: dict):
 class PushPrefs(BaseModel):
     messages: bool | None = None; calls: bool | None = None; social: bool | None = None
     money: bool | None = None; location: bool | None = None; account: bool | None = None
+# ---------- HUSH & GLOW social spec §22 (vibeloop4): notification types + preferences ----------
+LABELS = {"comment": "Comments on your posts", "reaction": "Reactions", "mention": "Mentions", "follow": "New followers", "follow_request": "Follow requests",
+          "follow_accepted": "Accepted follow requests", "blink": "Blink replies", "post": "Posts from people you follow", "friend": "Friend requests",
+          "message": "Messages", "ping": "Pings", "town": "Hood activity", "status": "Moods", "call": "Calls", "group_call": "Group calls",
+          "gift": "Gifts", "tip": "Tips", "payment": "Payments", "subscription": "Subscriptions", "earning": "Earnings", "orbit": "Live location shares",
+          "reminder": "Reminders", "campaign": "News from VibeLoop"}
+ESSENTIAL = {"copyright", "approval", "test", "call", "payment"}   # security, legal and money confirmations can't be turned off
+
+@router.get("/me/notification-types")
+def notification_types(u: M.User = Depends(current_user)):
+    act = (u.settings or {}).get("activity") or {}; cats = ((u.settings or {}).get("push") or {})
+    out = {}
+    for kind, cat in CATEGORY.items():
+        if kind in ("test", "copyright", "approval", "like", "call_invite", "business"): continue
+        out.setdefault(cat, []).append({"kind": kind, "label": LABELS.get(kind, kind.replace("_", " ").title()), "on": act.get(kind) is not False,
+                                        "locked": kind in ESSENTIAL, "categoryOn": cats.get(cat) is not False})
+    return {"categories": out}
+
+class TypesIn(BaseModel): types: dict[str, bool]
+
+@router.put("/me/notification-types")
+def set_notification_types(b: TypesIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    bad = [k for k in b.types if k not in CATEGORY]
+    if bad: raise HTTPException(400, f"Unknown notification type: {bad[0]}")
+    locked = [k for k, v in b.types.items() if v is False and k in ESSENTIAL]
+    if locked: raise HTTPException(400, f"{LABELS.get(locked[0], locked[0])} can't be turned off")
+    act = dict((u.settings or {}).get("activity") or {}); act.update({k: bool(v) for k, v in b.types.items()})
+    u.settings = {**(u.settings or {}), "activity": act}; db.commit()
+    return notification_types(u)
+
 @router.get("/me/push-prefs")
 def get_push_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = ((u.settings or {}).get("push") or {})
