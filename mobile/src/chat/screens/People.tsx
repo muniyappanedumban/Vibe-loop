@@ -1,3 +1,4 @@
+import { Mo } from '../HushMotion';
 import { useVoiceRecorder, VoicePlayer } from '../VoiceNote';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, Share } from 'react-native';
@@ -36,15 +37,15 @@ export function Friends({ navigation }: any) {
         </ScrollView></>) : null}
       {st.incoming.length ? (<><Text style={[ct.tiny, { marginBottom: 8 }]}>REQUESTS · {st.incoming.length}</Text>
         {st.incoming.map(r => (
-          <CCard key={r.id} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Mo key={r.id} k="hush.friend_request" as="slide"><CCard style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <CAvatar name={r.from.name} h={r.from.hue} /><View style={{ flex: 1 }}><Text style={ct.h3}>{r.from.name}</Text><Text style={ct.small}>{r.from.handle} · {when(r.at)}</Text></View>
             <CBtn small title="Accept" onPress={() => run(chat.answer(r.id, true), `You and ${r.from.name} are friends`)} />
             <CIconBtn name="close" label="Decline" onPress={() => run(chat.answer(r.id, false), 'Declined')} />
-          </CCard>))}</>) : null}
+          </CCard></Mo>))}</>) : null}
       {st.outgoing.length ? <Text style={[ct.small, { marginVertical: 6 }]}>Waiting on: {st.outgoing.map(o => o.to.handle).join(', ')}</Text> : null}
       <Text style={[ct.tiny, { marginVertical: 8 }]}>ALL FRIENDS · {st.friends.length}</Text>
-      {st.friends.map(f => (
-        <CCard key={f.id} style={{ marginBottom: 8, padding: 10 }}>
+      {st.friends.map((f, fi) => (
+        <Mo key={f.id} k="hush.squad_list" as="rise" index={fi}><CCard style={{ marginBottom: 8, padding: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <CAvatar name={f.name} h={f.hue} size={46} uri={f.avatar} online={!!f.lastSeen && Date.now() - f.lastSeen < 120_000} />
             <View style={{ flex: 1 }}><Text style={ct.h3}>{f.name}{f.flame ? ` · streak ${f.flame}d` : ''} {f.close ? '· Inner Circle' : ''}</Text><Text style={ct.small} numberOfLines={1}>{f.moodDrop?.text ? `Mood: ${f.moodDrop.text} · ` : ''}{f.handle}{f.bio ? ` · ${f.bio}` : ''}</Text></View>
@@ -58,7 +59,7 @@ export function Friends({ navigation }: any) {
             <CChip label="Thanks" icon="heart" onPress={() => run(chat.ping(f.id, 233, 'thanks' as any), 'Thank You Tap sent')} />
             <CChip label="Celebrate" icon="spark" onPress={() => run(chat.ping(f.id, 42, 'celebrate' as any), 'Celebrate Tap sent')} />
           </View>
-        </CCard>))}
+        </CCard></Mo>))}
       {!st.friends.length ? <Text style={ct.small}>No friends yet — add someone by @ID.</Text> : null}
     </CScreen>{toast}</View>
   );
@@ -110,12 +111,12 @@ function StatusTile({ v, onPress }: { v: Status; onPress?: () => void }) {
   return (
     // A Mood still in the outbox isn't tappable (nothing to open yet); its banner says it's sending or failed.
     <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={v.pending ? (v.failed ? 'Mood failed to send' : 'Mood sending when online') : undefined} style={{ width: '48%' }}>
-      <View style={[s.tile, { backgroundColor: v.bg ?? CC.teal }]}>
+      <Mo k="hush.moods_ring" as="pulse" on={!(v as any).seen && typeof v.by !== 'string'}>      <View style={[s.tile, { backgroundColor: v.bg ?? CC.teal }]}>
         {v.media ? <MoodThumb uri={v.media.url} kind={v.media.kind} /> : null}
         {v.pending ? <View style={{ position: 'absolute', top: 10, left: 10, right: 10, backgroundColor: 'rgba(0,0,0,.55)', borderRadius: 10, padding: 6 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }}>{v.failed ? `Failed · ${v.failed}` : v.progress ? `Uploading ${Math.round(v.progress * 100)}%` : 'Waiting to post…'}</Text></View> : null}
         {v.media ? (v.text ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13, position: 'absolute', left: 10, right: 10, bottom: 40, textShadowColor: '#000', textShadowRadius: 6 }} numberOfLines={2}>{v.text}</Text> : null) : v.kind === 'mood' && v.moji ? <BubbleMoji id={v.moji} size={70} /> : <Text style={{ color: '#fff', fontWeight: '700', fontSize: 17 }} numberOfLines={5}>{v.text}</Text>}
         <View style={{ position: 'absolute', left: 10, bottom: 10, right: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }}><CAvatar name={by.name} h={by.hue} size={24} /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12, flex: 1 }} numberOfLines={1}>{by.name}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 10, fontWeight: '700' }}>{left}h · {v.audience}</Text></View>
-      </View>
+      </View></Mo>
     </Pressable>
   );
 }
@@ -214,16 +215,16 @@ export function Towns({ navigation }: any) {
       <CTop title={tr('nav.Towns', 'Hoods')} right={<View style={{ flexDirection: 'row', gap: 6 }}><CIconBtn name="speaker" label="Channels" onPress={() => navigation.navigate('Channels')} /><CIconBtn name="plus" label="Start a Hood" onPress={() => navigation.navigate('CreateTown')} /></View>} />
       <OfflineNote what="Hoods" />
       <Text style={[ct.tiny, { marginBottom: 8 }]}>YOUR HOODS · {mine.length}</Text>
-      {mine.map(t => (
-        <CCard key={t.id} onPress={() => navigation.navigate('TownRoom', { id: t.id })} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      {mine.map((t, ti) => (
+        <Mo key={t.id} k="hush.hoods_groups" as="rise" index={ti}><CCard onPress={() => navigation.navigate('TownRoom', { id: t.id })} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <LinearGradient colors={[hue(t.hue, 70, 55), hue(t.hue + 50, 70, 40)]} style={s.townIcon}><ChatIcon name="towns" color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient>
           <View style={{ flex: 1 }}><Text style={ct.h3}>{t.name}</Text><Text style={ct.small}>{t.open ? 'Open Hood' : 'Secret Hood'} · {t.members} members · {t.role}</Text></View>
           {t.role === 'owner' ? <ChatIcon name="crown" size={18} color="#C98A00" /> : null}
-        </CCard>))}
+        </CCard></Mo>))}
       <Text style={[ct.tiny, { marginVertical: 8 }]}>DISCOVER</Text>
       {!discover.length ? <Text style={ct.small}>{hoodsNetOn ? 'No new Hoods to discover right now.' : 'Discover loads when you’re back online.'}</Text> : null}
-      {discover.map(t => (
-        <CCard key={t.id} style={{ marginBottom: 8 }}>
+      {discover.map((t, ti) => (
+        <Mo key={t.id} k="hush.hoods_groups" as="rise" index={ti}><CCard style={{ marginBottom: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <LinearGradient colors={[hue(t.hue, 70, 55), hue(t.hue + 50, 70, 40)]} style={s.townIcon}><ChatIcon name={t.open ? 'towns' : 'lock'} color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient>
             <View style={{ flex: 1 }}><Text style={ct.h3}>{t.name}</Text><Text style={ct.small}>{t.about || (t.open ? 'Open Hood' : 'Invite only')} · {t.members} members</Text></View>
@@ -235,7 +236,7 @@ export function Towns({ navigation }: any) {
           {t.requested ? <Text style={[ct.small, { marginTop: 10 }]}>Request sent · waiting for a moderator</Text>
           : t.open ? <CBtn small title={t.approval ? 'Request to join' : 'Join'} icon="plus" style={{ marginTop: 10 }} onPress={() => t.rules ? setRulesFor(t.id) : chat.joinTown(t.id).then((r: any) => show(r?.requested ? `Request sent to ${t.name}'s moderators` : `Joined ${t.name}`)).catch(e => show(e.message, true))} />
             : <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}><View style={{ flex: 1 }}><CInput placeholder="Invite code" value={code[t.id] ?? ''} onChangeText={v => setCode({ ...code, [t.id]: v })} autoCapitalize="characters" /></View><CBtn small title="Join" onPress={() => chat.joinTown(t.id, code[t.id]).then(() => show('Joined')).catch(e => show(e.message, true))} style={{ height: 50 }} /></View>}
-        </CCard>))}
+        </CCard></Mo>))}
     </CScreen>{toast}</View>
   );
 }
