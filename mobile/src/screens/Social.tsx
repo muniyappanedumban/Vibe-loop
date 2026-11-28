@@ -6,7 +6,7 @@ import { withParams } from '../components/RouteGuard';
 import { BlinkStickers } from '../components/BlinkStickers';
 import React, { useEffect, useRef, useState } from 'react';
 import { BoostedTag } from './Boost';
-import { FadeInUp, SkeletonCard, Pulse, PopIn, useMotion } from '../lib/motion';
+import { FadeInUp, SkeletonCard, Pulse, PopIn, useMotion, Fx } from '../lib/motion';
 import { View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
 import { Animated } from 'react-native';
 import { FeedDial, MoodAvatar, CanvasAudio } from '../components/Signature';
@@ -306,6 +306,8 @@ export function Home({ navigation }: any) {
 }
 
 export function Motion({ navigation }: any) {
+  const moLikeF = useMotion('glow.like_on_flick'); const moFollowF = useMotion('glow.follow_from_flick'); const moSoundT = useMotion('glow.sound_tag'); const moLoadF = useMotion('glow.loading_flick'); const moShareSent = useMotion('glow.share_sent');
+  const [sent, setSent] = useState<string | null>(null);
   useLiveSync();
   const tr = useT();
   const { height, width } = useWindowDimensions(); const ins = useSafeAreaInsets(); const short = height < 760; const partyOn = useFeature('watchParty');
@@ -346,18 +348,19 @@ export function Motion({ navigation }: any) {
       <FlatList data={withAd} keyExtractor={(p: any) => p.id} refreshing={srv.loading && !srv.items.length} onRefresh={() => load(null)} progressViewOffset={60} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"
         onViewableItemsChanged={onView} viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
         onEndReached={() => { if (srv.next && !srv.loading) load(srv.next); }} onEndReachedThreshold={2}
-        ListEmptyComponent={<View style={{ height, alignItems: 'center', justifyContent: 'center', padding: 30 }}><Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{srv.loading ? 'Loading Flicks…' : 'No Flicks yet — be the first to post a video.'}</Text></View>}
+        ListEmptyComponent={<View style={{ height, alignItems: 'center', justifyContent: 'center', padding: 30 }}>{srv.loading ? <Fx on={moLoadF} kind="spin" loop style={{ marginBottom: 14 }}><Icon name="motion" size={36} color="#fff" /></Fx> : null}<Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{srv.loading ? 'Loading Flicks…' : 'No Flicks yet — be the first to post a video.'}</Text></View>}
         renderItem={({ item: p0 }: { item: any }) => { if (p0.__ad) return <SponsoredPage ad={p0.__ad} place="flicks" height={height} onHide={() => setAdGone(true)} />; const p = p0 as Post; const c = creator(p.by); const mine = st.myReacts[p.id]; return (
           <Pressable onPress={() => { st.react(p.id, 'heart'); setBurst(p.id); setTimeout(() => setBurst(null), 700); }} style={{ width, height }}>
             {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={p.lens} h={height} sound active={activeId === p.id && focused} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
             <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFill} />
-            {burst === p.id ? <BurstHeart style={s.burst} size={120} /> : null}
+            {burst === p.id ? <Fx on={moLikeF} kind="rise" trigger={burst} style={s.burst}><BurstHeart style={null} size={120} /></Fx> : null}
+            {sent === p.id ? <Fx on={moShareSent} kind="slide" trigger={sent} style={{ position: 'absolute', right: 80, bottom: 260 }}><Icon name="send" size={34} color="#fff" /></Fx> : null}
             <View pointerEvents="box-none" style={[s.reelTop, { top: ins.top + 10 }]}><Text style={s.reelTitle}>{tr('nav.Motion', 'Flicks')}</Text><View style={{ flex: 1 }} />
               {([['foryou', 'For you'], ['trending', 'Trending'], ['circle', 'Following'], ['fresh', 'Fresh']] as const).map(([k, l]) => <Pressable key={k} onPress={() => setFmode(k)} accessibilityRole="tab" accessibilityState={{ selected: fmode === k }} hitSlop={6} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
                 <Text style={{ color: fmode === k ? '#fff' : 'rgba(255,255,255,0.6)', fontWeight: fmode === k ? '800' : '600', fontSize: 13 }}>{l}</Text></Pressable>)}</View>
             <View style={[s.rail, { bottom: 188 }, short && { gap: 8 }]}>
               {[{ i: mine ? null : 'heart', moji: mine ? REACTIONS.find(r => r.key === mine)!.id : null, n: compact(Object.values(p.reactions).reduce((a, b) => a + b, 0)), on: () => st.react(p.id, 'heart'), l: 'React' },
-                { i: 'comment', n: String(p.comments.length), on: () => online() && navigation.navigate('Comments', { id: p.id }), l: 'Comments' }, { i: 'send', n: String(p.shares), on: () => { st.share(p.id); shareOutside(p); }, l: 'Share' },
+                { i: 'comment', n: String(p.comments.length), on: () => online() && navigation.navigate('Comments', { id: p.id }), l: 'Comments' }, { i: 'send', n: String(p.shares), on: () => { st.share(p.id); setSent(p.id); setTimeout(() => setSent(null), 900); shareOutside(p); }, l: 'Share' },
                 { i: 'bookmark', n: st.saved.includes(p.id) ? 'Saved' : 'Save', on: () => st.save(p.id), l: 'Save' },
                 ...(online() ? [{ i: 'chat', n: 'Talk', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }), l: 'Reel2Talk' }] : []),
                 ...(online() && partyOn && (p as any).mediaKind === 'video' ? [{ i: 'users', n: 'Party', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, party: true }), l: 'Watch together' }] : [])].map((b: any) => (
@@ -370,10 +373,10 @@ export function Motion({ navigation }: any) {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Avatar name={c.name} hue={c.hue} size={38} ring />
                 <Text style={{ color: '#fff', fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>{c.handle}</Text>
-                <Pressable onPress={() => st.follow(p.by)} style={s.followBtn}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{followLabel(st, p.by)}</Text></Pressable>
+                <Fx on={moFollowF} kind="pop" trigger={followLabel(st, p.by)}><Pressable onPress={() => st.follow(p.by)} style={s.followBtn}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{followLabel(st, p.by)}</Text></Pressable></Fx>
               </View>
               <Text style={{ color: '#fff', fontWeight: '600', marginTop: 10, fontSize: 15, lineHeight: 21 }}>{p.text}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}><Icon name="music" size={14} color="#fff" /><Text style={{ color: 'rgba(255,255,255,0.8)', fontWeight: '600', fontSize: 12 }}>Original audio · {c.name}</Text></View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}><Fx on={moSoundT && activeId === p.id} kind="nudge"><Icon name="music" size={14} color="#fff" /></Fx><Text style={{ color: 'rgba(255,255,255,0.8)', fontWeight: '600', fontSize: 12 }}>Original audio · {c.name}</Text></View>
             </View>
           </Pressable>); }} />
       <OfflinePill style={{ position: 'absolute', top: ins.top + 50, left: 20 }} />
@@ -508,7 +511,7 @@ function ReactPop({ liked, children }: { liked: boolean; children: React.ReactNo
 }
 /** glow.hide_post / glow.not_interested: the "you'll see less" note eases in where the card was. */
 function GoneFade({ reason, children }: { reason: string; children: React.ReactNode }) {
-  const on = useMotion(reason === 'archived' ? 'glow.hide_post' : 'glow.not_interested');
+  const onHide = useMotion('glow.hide_post'); const onNi = useMotion('glow.not_interested'); const on = reason === 'archived' ? onHide : onNi;
   return on ? <FadeInUp distance={8}>{children}</FadeInUp> : <>{children}</>;
 }
 /** glow.post_menu: the ⋯ menu eases in. */
