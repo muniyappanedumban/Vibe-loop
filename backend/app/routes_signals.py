@@ -101,3 +101,31 @@ def summary(days: int = Query(7, ge=1, le=90), _: M.User = Depends(perm("analyti
             "top": [{"postId": pid, "views": n, "avgWatchMs": int(avg or 0), "completionRate": round(c / n, 4) if n else 0.0,
                      "authorId": meta[pid].author_id if pid in meta else None,
                      "text": ((meta[pid].text or "")[:80] if pid in meta else "")} for pid, n, avg, c in top]}
+
+
+# EM-14-009 Recall: "recently viewed" — your own view history (post_views is already kept per viewer and day, and
+# already erased with your data / exported in /me/export). Each post is re-checked for visibility now, so a post that
+# was deleted, archived, made private or whose author blocked you disappears from the list. Clearing hides older entries.
+@router.get("/me/recently-viewed")
+def recently_viewed(limit: int = Query(40, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from sqlalchemy import select, func
+    from .routes_feed import can_see, blocked_ids
+    from .serial import posts_json
+    rows = db.execute(select(PostView.post_id, func.max(PostView.last_at).label("t")).where(PostView.viewer_id == u.id, PostView.last_at > int((u.settings or {}).get("recallClearedAt") or 0))
+                      .group_by(PostView.post_id).order_by(func.max(PostView.last_at).desc()).limit(limit * 2)).all()
+    blocked = blocked_ids(db, u); out = []
+    for pid, t in rows:
+        p = db.get(M.Post, pid)
+        if p and not p.hidden and p.author_id not in blocked and can_see(db, p, u): out.append((p, t))
+        if len(out) >= limit: break
+    items = posts_json(db, [p for p, _ in out], u)
+    for it, (_, t) in zip(items, out): it["viewedAt"] = t
+    return items
+
+
+@router.delete("/me/recently-viewed")
+def clear_recently_viewed(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Clears the list for you. The view rows themselves stay (creators' aggregate view counts depend on them); they're
+    erased with your account like everything else."""
+    st = dict(u.settings or {}); st["recallClearedAt"] = M.now_ms(); u.settings = st; db.commit()
+    return {"cleared": True}
