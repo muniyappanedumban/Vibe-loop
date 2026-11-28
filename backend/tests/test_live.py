@@ -145,3 +145,35 @@ def test_audio_room(client, admin, riya, monkeypatch):
     client.post(f"/live/{s['id']}/end", headers=riya)
     s2 = client.post("/live", json={"title": "Video one"}, headers=riya).json()
     assert s2["mode"] == "video" and "canPublishSources" not in jwt.decode(s2["token"], options={"verify_signature": False})["video"]
+
+
+def test_live_shield_and_guests(client, admin, riya, monkeypatch):
+    """SOC-100: host removes a viewer (can't rejoin/comment/react), word filter; SOC-092: up to 3 adult guests can publish."""
+    on(client, admin); monkeypatch.setattr(L, "close_room", lambda cfg, room: True)
+    dropped = []; monkeypatch.setattr(L, "remove_participant", lambda cfg, room, ident: dropped.append(ident) or True)
+    from app.ratelimit import limiter; limiter.reset()
+    lid = client.post("/live", json={"title": "Shield test"}, headers=riya).json()["id"]
+    a, b, kid = person("usr_ls_a"), person("usr_ls_b"), person("usr_ls_kid", teen=True)
+    tok = lambda h: jwt.decode(client.post(f"/live/{lid}/join", headers=h).json()["token"], options={"verify_signature": False})["video"]["canPublish"]
+    assert tok(a) is False
+    assert client.post(f"/live/{lid}/guests", json={"handle": "@usr_ls_a"}, headers=b).status_code == 403
+    assert client.post(f"/live/{lid}/guests", json={"handle": "@usr_ls_kid"}, headers=riya).status_code == 403
+    assert client.post(f"/live/{lid}/guests", json={"handle": "@usr_ls_a"}, headers=riya).json()["guests"] == ["@usr_ls_a"]
+    assert tok(a) is True
+    client.post(f"/live/{lid}/guests", json={"handle": "@usr_ls_a", "on": False}, headers=riya)
+    assert tok(a) is False and "usr_ls_a" in dropped
+    # word filter
+    client.put(f"/live/{lid}/filter", json={"words": ["Spoiler", " x "]}, headers=riya)
+    assert client.post(f"/live/{lid}/comments", json={"text": "big SPOILER ahead"}, headers=b).status_code == 400
+    assert client.post(f"/live/{lid}/comments", json={"text": "great live"}, headers=b).status_code == 200
+    # remove
+    sh = client.post(f"/live/{lid}/remove", json={"handle": "usr_ls_b"}, headers=riya).json(); assert sh["removed"] == ["@usr_ls_b"]
+    assert "usr_ls_b" in dropped
+    assert client.post(f"/live/{lid}/join", headers=b).status_code == 403
+    assert client.post(f"/live/{lid}/comments", json={"text": "back"}, headers=b).status_code == 403
+    assert client.post(f"/live/{lid}/reactions", json={"key": "heart"}, headers=b).status_code == 403
+    assert client.post(f"/live/{lid}/guests", json={"handle": "@usr_ls_b"}, headers=riya).status_code == 409
+    client.post(f"/live/{lid}/unremove", json={"handle": "@usr_ls_b"}, headers=riya)
+    assert client.post(f"/live/{lid}/join", headers=b).status_code == 200
+    assert client.get(f"/live/{lid}/shield", headers=riya).json()["words"] == ["spoiler"]
+    assert client.get(f"/live/{lid}/shield", headers=a).status_code == 403

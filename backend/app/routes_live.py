@@ -83,6 +83,10 @@ def _may_watch(db: Session, v: M.LiveEvent, u: M.User):
     if v.author_id != u.id and blocked_between(db, u.id, v.author_id): raise HTTPException(404, "Live not found")
     if v.audience == "followers" and v.author_id != u.id and not db.get(M.Edge, (u.id, "follow", v.author_id)):
         raise HTTPException(403, "This live is for followers")
+    if v.author_id != u.id and u.id in _mod(db, v.id).get("removed", []): raise HTTPException(403, "The host removed you from this live")
+
+def _mod(db: Session, lid: str) -> dict:
+    row = db.get(M.KV, ("live_mod", lid)); return dict(row.value or {}) if row else {}
 
 
 class StartIn(BaseModel):
@@ -119,7 +123,8 @@ def join(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     _on(db, u); v = _get(db, lid)
     if v.status != "live": raise HTTPException(410, "This live has ended")
     _may_watch(db, v, u); cfg = _server(db)
-    return {**_live_json(v, db.get(M.User, v.author_id)), "url": cfg["url"], "token": room_token(cfg, v.room, u.id, u.name, publish=(u.id == v.author_id))}
+    return {**_live_json(v, db.get(M.User, v.author_id)), "url": cfg["url"], "token": room_token(cfg, v.room, u.id, u.name, publish=(u.id == v.author_id or u.id in _mod(db, v.id).get("guests", []))),
+            "guest": u.id in _mod(db, v.id).get("guests", [])}
 
 @router.post("/live/{lid}/viewers")
 def report_viewers(lid: str, b: JoinIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -138,6 +143,8 @@ def comment(lid: str, b: CommentIn, u: M.User = Depends(write_limit("comment")),
     _may_watch(db, v, u)
     from .routes_trust import assert_not_restricted
     assert_not_restricted(u)
+    low = b.text.lower()
+    if u.id != v.author_id and any(w in low for w in _mod(db, v.id).get("words", [])): raise HTTPException(400, "This comment uses a word the host has filtered")
     c = LiveComment(live_id=v.id, user_id=u.id, text=b.text.strip()); db.add(c); db.commit()
     return {"id": c.id, "text": c.text, "by": u.handle, "at": c.at}
 
@@ -344,3 +351,89 @@ def close_vote(lid: str, vid: str, u: M.User = Depends(current_user), db: Sessio
 def current_vote(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     v = _get(db, lid); _may_watch(db, v, u)
     row = db.get(M.KV, ("live_vote", lid)); return {"vote": _vote_out((row.value or {}).get("current") if row else None, u.id)}
+
+
+# ---------- SOC-100 Live Shield + SOC-092 Live Together (guests) ----------
+# Host-only controls in one KV row per live: removed viewers (can't watch, comment, react or ask again), up to MAX_GUESTS
+# guests whose join token may publish (they re-join to go on stage), and a word filter on comments. The media server is
+# asked to drop a removed person / an ex-guest at once; if it doesn't answer they still lose access when their token ends.
+MAX_GUESTS, MAX_WORDS = 3, 50
+
+def remove_participant(cfg: dict, room: str, identity: str) -> bool:
+    import httpx
+    try:
+        r = httpx.post(f"{_http_base(cfg['url'])}/twirp/livekit.RoomService/RemoveParticipant", json={"room": room, "identity": identity}, timeout=5,
+                       headers={"Authorization": f"Bearer {room_token(cfg, room, 'vibeloop-api', 'VibeLoop', False, admin=True, ttl=60)}"})
+        return r.status_code < 300
+    except httpx.HTTPError:
+        return False
+
+def _host_live(db: Session, lid: str, u: M.User) -> M.LiveEvent:
+    v = _get(db, lid)
+    if v.author_id != u.id: raise HTTPException(403, "Only the host can do this")
+    if v.status != "live": raise HTTPException(410, "This live has ended")
+    return v
+
+def _person(db: Session, handle: str) -> M.User:
+    p = db.scalar(select(M.User).where(M.User.handle == "@" + handle.lstrip("@").lower()))
+    if not p: raise HTTPException(404, "No one with that @ID")
+    return p
+
+def _mod_out(db: Session, m: dict) -> dict:
+    ids = set(m.get("removed", [])) | set(m.get("guests", []))
+    people = {x.id: x.handle for x in db.scalars(select(M.User).where(M.User.id.in_(ids or {""})))}
+    return {"removed": [people[i] for i in m.get("removed", []) if i in people], "guests": [people[i] for i in m.get("guests", []) if i in people],
+            "words": m.get("words", [])}
+
+class HandleIn(BaseModel): handle: str = Field(min_length=2, max_length=40)
+
+@router.post("/live/{lid}/remove")
+def remove_viewer(lid: str, b: HandleIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    v = _host_live(db, lid, u); p = _person(db, b.handle)
+    if p.id == u.id: raise HTTPException(400, "You can't remove yourself")
+    row = _state(db, "live_mod", lid); m = dict(row.value or {})
+    m["removed"] = sorted(set(m.get("removed", [])) | {p.id}); m["guests"] = [g for g in m.get("guests", []) if g != p.id]
+    row.value = m; audit(db, u.handle, "live.remove", f"{lid}:{p.id}"); db.commit()
+    remove_participant(_server(db), v.room, p.id)
+    return _mod_out(db, m)
+
+@router.post("/live/{lid}/unremove")
+def unremove_viewer(lid: str, b: HandleIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _host_live(db, lid, u); p = _person(db, b.handle)
+    row = _state(db, "live_mod", lid); m = dict(row.value or {}); m["removed"] = [x for x in m.get("removed", []) if x != p.id]
+    row.value = m; db.commit(); return _mod_out(db, m)
+
+class GuestIn(HandleIn): on: bool = True
+
+@router.post("/live/{lid}/guests")
+def set_guest(lid: str, b: GuestIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    v = _host_live(db, lid, u); p = _person(db, b.handle)
+    if p.id == u.id: raise HTTPException(400, "You're already the host")
+    row = _state(db, "live_mod", lid); m = dict(row.value or {}); guests = list(m.get("guests", []))
+    if b.on:
+        if p.id in m.get("removed", []): raise HTTPException(409, "Let them back in first")
+        if (p.profile or {}).get("teen"): raise HTTPException(403, "Guests on a live must be adults")
+        from .v2common import blocked_between
+        if blocked_between(db, u.id, p.id): raise HTTPException(404, "No one with that @ID")
+        if p.id not in guests:
+            if len(guests) >= MAX_GUESTS: raise HTTPException(409, f"A live can have at most {MAX_GUESTS} guests")
+            guests.append(p.id)
+    else:
+        guests = [g for g in guests if g != p.id]
+    m["guests"] = guests; row.value = m; audit(db, u.handle, "live.guest.on" if b.on else "live.guest.off", f"{lid}:{p.id}"); db.commit()
+    if not b.on: remove_participant(_server(db), v.room, p.id)   # drops their publishing token; they can re-join as a viewer
+    return _mod_out(db, m)
+
+class WordsIn(BaseModel): words: list[str] = Field(max_length=MAX_WORDS)
+
+@router.put("/live/{lid}/filter")
+def set_filter(lid: str, b: WordsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _host_live(db, lid, u)
+    words = sorted({w.strip().lower() for w in b.words if 2 <= len(w.strip()) <= 40})
+    row = _state(db, "live_mod", lid); m = dict(row.value or {}); m["words"] = words; row.value = m; db.commit(); return _mod_out(db, m)
+
+@router.get("/live/{lid}/shield")
+def shield(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    v = _get(db, lid)
+    if v.author_id != u.id: raise HTTPException(403, "Only the host can see this")
+    return _mod_out(db, _mod(db, lid))
