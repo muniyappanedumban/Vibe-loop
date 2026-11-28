@@ -3,7 +3,7 @@
   GET  /loops/{id}/release-notes        PRD-173 notes written from the Loop's real reactions (no AI, nothing invented)
   PUT  /loops/{id}/public-post {postId} PRD-174 link the public Drop to the private Loop it came from (owner only)
   GET  /posts/{pid}/learnings           PRD-174 the author sees the Loop's score, notes and notes on why it shipped
-  PUT  /posts/{pid}/expiry {at|null}    PRD-181 a Drop hides itself at a set time (≥ 10 min, ≤ 1 year ahead)
+  PUT  /posts/{pid}/expiry {at|null}    PRD-181 a Drop hides itself at a set time (window = admin limits.postExpiryMinMin / postExpiryMaxDays, default 10 min – 365 days)
   expiry_loop                           hides due Drops every minute (author keeps them; they can unhide)
 PRD-184 (fan asks to remove content, with a reason) = Speak Up report on the post (target post) — already on develop.
 """
@@ -85,6 +85,14 @@ def learnings(pid: str, u: M.User = Depends(current_user), db: Session = Depends
             "releaseNotes": release_notes(lp.id, u, db)["notes"]}
 
 
+def expiry_window(db: Session, u: M.User) -> tuple[int, int]:
+    """Admin limits (config limits.postExpiryMinMin / postExpiryMaxDays, per layer), clamped to sane bounds."""
+    from . import config_resolver as R
+    lim = R.resolve(db, u).get("limits") or {}
+    lo = max(1, min(int(lim.get("postExpiryMinMin", 10) or 10), 1440))
+    hi = max(1, min(int(lim.get("postExpiryMaxDays", 365) or 365), 3650))
+    return lo, max(hi, 1)
+
 class ExpiryIn(BaseModel):
     at: int | None = None
 
@@ -92,7 +100,9 @@ class ExpiryIn(BaseModel):
 @router.put("/posts/{pid}/expiry")
 def set_expiry(pid: str, b: ExpiryIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = _own_post(db, u, pid); now = M.now_ms()
-    if b.at is not None and not (now + 10 * MIN <= b.at <= now + YEAR): raise HTTPException(400, "Pick a time between 10 minutes and 1 year from now")
+    lo_min, hi_days = expiry_window(db, u)
+    if b.at is not None and not (now + lo_min * MIN <= b.at <= now + hi_days * 86_400_000):
+        raise HTTPException(400, f"Pick a time between {lo_min} minutes and {hi_days} days from now")
     idx = dict(_kv(db, "postExpiry", "index") or {})
     if b.at is None: idx.pop(p.id, None)
     else: idx[p.id] = b.at
