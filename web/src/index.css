@@ -74,3 +74,15 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
 .textad--bold{background:#111;color:#fff}.textad--spotlight{background:linear-gradient(135deg,#6d28d9,#db2777);color:#fff}
 .textad--minimal{border-style:dashed}.textad--announcement{border-left:6px solid #2563eb}.textad--offer{background:#fef3c7;border-color:#f59e0b}
 .textad--hiring{border-left:6px solid #059669}.textad--event{background:#eef2ff;border-color:#6366f1}
+/* location panel (owner 28 Nov) */
+.loc__search{width:100%;font-size:16px;padding:12px 14px;border-radius:12px}
+.loc__hits{list-style:none;margin:6px 0 0;padding:4px;border:1px solid var(--line,#3334);border-radius:12px;display:grid;gap:2px;animation:locIn .16s ease-out}
+.loc__hits li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:8px}
+.loc__hits li:hover{background:color-mix(in srgb,currentColor 6%,transparent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 12px;border-radius:999px;background:color-mix(in srgb,#8b5cf6 22%,transparent);font-size:14px;animation:locIn .16s ease-out}
+.chip button{border:0;background:transparent;color:inherit;font-size:16px;cursor:pointer;padding:0 4px}
+.chip--no{background:color-mix(in srgb,#ef4444 20%,transparent)}
+.btn--sm{padding:4px 10px;font-size:13px}
+@keyframes locIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.loc__hits,.chip{animation:none}}
