@@ -40,6 +40,7 @@ import { EarnBooksPage } from './pages/EarnBooks';
 import { ChannelsPage } from './pages/Channels';
 import { LocationPage } from './pages/Location';
 import { VitalsPage } from './pages/Vitals';
+import { ChildSafety } from './pages/ChildSafety';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 
 /* Demo-only state (abuse rules / flagged accounts) — everything else comes from the API. */
@@ -60,6 +61,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['appeals', 'Appeals'],
   ['scan', 'Scan Queue'],
   ['incidents', 'Incidents'],
+  ['childsafety', 'Child safety'],
   ['extras', 'Extras'],
   ['revenue', 'Revenue Pulse'],
   ['analytics', 'Pulse Analytics'],
@@ -150,6 +152,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   appeals: 'moderation.read',
   scan: 'moderation.read',
   incidents: 'moderation.read',
+  childsafety: 'moderation.read',
   extras: 'moderation.read',
   revenue: 'finance.read',
   announcements: 'content.read',
@@ -2652,6 +2655,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   i18n: Translations,
   identity: IdentityPage,
   incidents: Incidents,
+  childsafety: ChildSafety,
   kyc: KycDesk,
   languages: LanguagesPage,
   learn: LearnPage,
