@@ -10,7 +10,10 @@ const bad = [];
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => {
   const p = path.join(d, e.name); if (e.isDirectory()) return walk(p); if (!/\.tsx?$/.test(e.name)) return;
   const rel = path.relative(root, p).split(path.sep).join('/'); if (rel === 'components/Sponsored.tsx') return;
-  const src = fs.readFileSync(p, 'utf8'); if (!/HushSponsoredRow|useAd\(\s*['"]hush_/.test(src)) return;
+  const src = fs.readFileSync(p, 'utf8');
+  // useAd(variable) could smuggle a Hush place past the literal check: outside Sponsored.tsx every useAd must take a string literal
+  for (const m of src.matchAll(/useAd\(\s*([^)'"\s][^)]*)\)/g)) bad.push(`${rel}: useAd(${m[1]}) must be called with a literal place`);
+  if (!/HushSponsoredRow|useAd\(\s*['"]hush_/.test(src)) return;
   if (!(rel in ALLOWED)) { bad.push(`${rel}: Hush ads aren't allowed in this file`); return; }
   // which exported function contains each use?
   const fns = [...src.matchAll(/export function (\w+)/g)].map(m => ({ name: m[1], at: m.index }));

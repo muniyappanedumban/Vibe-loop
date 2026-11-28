@@ -43,20 +43,21 @@ function useAdEvents(ad: Ad | null) {
   useEffect(() => { if (!ad || seen.current) return; seen.current = true; event(ad, 'impression'); const t = setTimeout(() => event(ad, 'view'), 2000); return () => clearTimeout(t); }, [ad]);
 }
 
-function AdMenu({ ad, place, onHide, dark, part = 'both', state }: { ad: Ad; place: Place; onHide: () => void; dark?: boolean; part?: 'both' | 'trigger' | 'panel'; state?: [('menu' | 'why' | null), (v: any) => void] }) {
+function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad; place: Place; onHide: () => void; dark?: boolean; pal?: { ink: string; inkSoft: string; line: string; bg: string }; part?: 'both' | 'trigger' | 'panel'; state?: [('menu' | 'why' | null), (v: any) => void] }) {
   const own = useState<'menu' | 'why' | null>(null); const [open, setOpen] = state ?? own; const [why, setWhy] = useState<string | null>(null); const [reported, setReported] = useState(false);
-  const fg = dark ? '#fff' : C.ink; const soft = dark ? 'rgba(255,255,255,.8)' : C.inkSoft;
+  const K = pal ?? C;   // Hush rows pass the Hush palette
+  const fg = dark ? '#fff' : K.ink; const soft = dark ? 'rgba(255,255,255,.8)' : K.inkSoft;
   const showWhy = () => { setOpen('why'); call<any>('GET', '/me/ad-preferences').then(p => setWhy(`${p.personalized ? 'Matched to the interests you picked.' : 'Not personalised — shown because of where it appears.'} It's a ${place === 'feed' ? 'feed' : place} placement paid for by ${ad.sponsor || 'an advertiser'}. ${p.explain}`)).catch(() => setWhy(`Paid for by ${ad.sponsor || 'an advertiser'}. Sponsored posts never use your messages or anything private.`)); };
   const hide = async () => { const h = await loadHidden(); h.add(ad.campaignId ?? ad.id ?? ''); AsyncStorage.setItem(HIDDEN_KEY, JSON.stringify([...h].slice(-500))).catch(() => {}); if (ad.campaignId) call('POST', `/ads/${ad.campaignId}/hide`).catch(() => {}); onHide(); };
   const report = () => { call('POST', '/reports', { target: `ad:${ad.campaignId ?? ad.id}`, reason: 'Reported from a sponsored post' }).catch(() => {}); setReported(true); };
   const trigger = <Pressable onPress={() => setOpen((o: any) => (o ? null : 'menu'))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Ad options"><Icon name="more" size={20} color={soft} /></Pressable>;
   if (part === 'trigger') return trigger;
   if (part === 'panel') return open ? (
-    <View style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.line, backgroundColor: C.bg }}>
-      {open === 'why' ? <Text style={[T.small, { color: C.ink, padding: 12 }]}>{why ?? 'Loading…'}</Text> : (<>
-        <Pressable onPress={showWhy} style={st.row} accessibilityRole="button"><Icon name="bulb" size={16} color={C.ink} /><Text style={[st.rowT, { color: C.ink }]}>Why this ad</Text></Pressable>
-        <Pressable onPress={hide} style={st.row} accessibilityRole="button"><Icon name="close" size={16} color={C.ink} /><Text style={[st.rowT, { color: C.ink }]}>Hide this ad</Text></Pressable>
-        <Pressable onPress={report} disabled={reported} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={C.ink} /><Text style={[st.rowT, { color: C.ink }]}>{reported ? 'Reported — thanks' : 'Report ad'}</Text></Pressable>
+    <View style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: K.line, backgroundColor: K.bg }}>
+      {open === 'why' ? <Text style={[T.small, { color: K.ink, padding: 12 }]}>{why ?? 'Loading…'}</Text> : (<>
+        <Pressable onPress={showWhy} style={st.row} accessibilityRole="button"><Icon name="bulb" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>Why this ad</Text></Pressable>
+        <Pressable onPress={hide} style={st.row} accessibilityRole="button"><Icon name="close" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>Hide this ad</Text></Pressable>
+        <Pressable onPress={report} disabled={reported} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>{reported ? 'Reported — thanks' : 'Report ad'}</Text></Pressable>
       </>)}
     </View>) : null;
   return (
@@ -125,9 +126,13 @@ const st = StyleSheet.create({
 
 /** A Hush sponsored row (chat list, Moods, Channels): compact, in the Hush look, always labelled Sponsored with the
  *  advertiser's name, and with the same Why this ad · Hide · Report menu. Renders nothing unless the server sent an ad. */
+/** Teens, or anyone whose age the app doesn't know yet, never see a Hush ad (client-side second layer). */
+function useTeenOrUnknown() { const { useChat } = require('../chat/useChat'); return useChat((s: any) => !s.profile || !!s.profile.teen); }
+
 export function HushSponsoredRow({ place }: { place: HushPlace }) {
   const ad0 = useAd(place); const [gone, setGone] = useState(false); const ad = gone ? null : ad0; useAdEvents(ad); const menu = useState<'menu' | 'why' | null>(null);
-  if (!ad) return null;
+  const teen = useTeenOrUnknown();
+  if (!ad || teen) return null;   // second layer only: the server refuses Hush ads to teens / unknown age
   const img = abs(ad.mediaUrl);
   return (
     <View style={hst.wrap} accessibilityLabel={`Sponsored by ${ad.sponsor || 'an advertiser'}`}>
@@ -139,9 +144,9 @@ export function HushSponsoredRow({ place }: { place: HushPlace }) {
           {ad.body ? <Text style={hst.body} numberOfLines={2}>{ad.body}</Text> : null}
         </View>
         {ad.url ? <Pressable onPress={() => { event(ad, 'click'); Linking.openURL(ad.url!).catch(() => {}); }} accessibilityRole="link" style={hst.cta}><Text style={hst.ctaT}>{ad.cta || 'Open'}</Text></Pressable> : null}
-        <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="trigger" state={menu} />
+        <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="trigger" state={menu} pal={CC} />
       </View>
-      <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="panel" state={menu} />
+      <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="panel" state={menu} pal={CC} />
     </View>
   );
 }
