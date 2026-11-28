@@ -31,3 +31,17 @@ def test_signout_everywhere_kills_refresh(client):
     with SessionLocal() as db:
         u = db.query(M.User).filter_by(email="admin@vibeloop.app").one(); u.token_version = (u.token_version or 0) + 1; db.commit()
     assert client.post("/auth/refresh", json={"refreshToken": s["refreshToken"]}).status_code == 401
+
+def test_racing_refreshes_get_the_same_pair(client):
+    s = signin(client); rt1 = s["refreshToken"]
+    a = client.post("/auth/refresh", json={"refreshToken": rt1}).json()
+    b = client.post("/auth/refresh", json={"refreshToken": rt1})                  # the second tab, a moment later
+    assert b.status_code == 200 and b.json()["refreshToken"] == a["refreshToken"]   # same new pair, no logout
+    assert client.post("/auth/refresh", json={"refreshToken": a["refreshToken"]}).status_code == 200
+
+def test_reuse_detected_after_many_rotations(client):
+    s = signin(client); first = s["refreshToken"]; cur = first
+    from app.ratelimit import limiter
+    for _ in range(15): limiter.reset(); cur = client.post("/auth/refresh", json={"refreshToken": cur}).json()["refreshToken"]   # spread over a month in real life
+    assert client.post("/auth/refresh", json={"refreshToken": first}).status_code == 401      # generation 1, 15 rotations ago
+    assert client.post("/auth/refresh", json={"refreshToken": cur}).status_code == 401        # family revoked
