@@ -19,7 +19,7 @@ from . import models as M
 
 PRODUCTS = ("tip", "membership", "gift", "digital", "subscription", "campaign", "any")
 SCOPES = ("global", "product", "creator", "campaign")
-ORDER_PRODUCT = {"tip": "tip", "product": "digital", "subscription": "subscription", "membership": "membership", "gift": "gift"}
+ORDER_PRODUCT = {"tip": "tip", "product": "digital", "coaching": "digital", "subscription": "subscription", "membership": "membership", "gift": "gift"}
 BRIEF_DEFAULTS = {"tip": 9000, "membership": 8500, "gift": 8000, "digital": 9000}  # creator share in basis points
 DAY = 86_400_000
 
@@ -124,6 +124,17 @@ def _add(db: Session, **kw) -> LedgerEntry | None:
 
 def held(db: Session, creator_id: str) -> bool: return db.get(PayoutHold, creator_id) is not None
 
+def collab_parts(db: Session, o: M.Order, creator_share: int) -> dict[str, int]:
+    """PRD-165: {collaborator: paise} for a Store product sale, from the split the creator set (KV creator/split:<creator>:<product>).
+    Shares are basis points of the creator's share; rounding stays with the creator."""
+    if o.kind != "product" or not o.creator_id: return {}
+    r = db.get(M.KV, ("creator", f"split:{o.creator_id}:{o.ref_id}"))
+    out: dict[str, int] = {}
+    for x in (r.value if r else []) or []:
+        if x.get("accepted") and x.get("userId") and x["userId"] != o.creator_id and 0 < int(x.get("bps", 0)) < 10000:
+            out[x["userId"]] = out.get(x["userId"], 0) + creator_share * int(x["bps"]) // 10000
+    return {k: v for k, v in out.items() if v > 0}
+
 def record_paid_order(db: Session, o: M.Order) -> dict | None:
     """Called when a provider webhook marks an order paid. Idempotent per order. Returns the split (or None for demo/test)."""
     if o.note.startswith("demo"): return None
@@ -132,12 +143,18 @@ def record_paid_order(db: Session, o: M.Order) -> dict | None:
     if o.creator_id and product != "subscription":
         sp = split(db, o.amount, product, o.creator_id, at=now)
         status = "held" if held(db, o.creator_id) else "pending"
+        collab = collab_parts(db, o, sp["creatorShare"])  # PRD-165: collaborators' agreed shares come out of the creator's share
+        main = sp["creatorShare"] - sum(collab.values())
         _add(db, account="creator", creator_id=o.creator_id, kind=product, order_id=o.id, gross=o.amount, commission=sp["commission"],
-             net=sp["creatorShare"], currency=o.currency, status=status, rule_id=sp["ruleId"], available_at=now + hold_days(db) * DAY,
+             net=main, currency=o.currency, status=status, rule_id=sp["ruleId"], available_at=now + hold_days(db) * DAY,
              idem=f"order:{o.id}:creator", note="test mode" if o.test_mode else "")
+        for uid, part in collab.items():
+            _add(db, account="creator", creator_id=uid, kind=product, order_id=o.id, gross=0, commission=0, net=part, currency=o.currency,
+                 status="held" if held(db, uid) else "pending", rule_id=sp["ruleId"], available_at=now + hold_days(db) * DAY,
+                 idem=f"order:{o.id}:creator:{uid}", note=f"collaborator share of {o.creator_id}" + (" · test mode" if o.test_mode else ""))
         _add(db, account="platform", creator_id=o.creator_id, kind=product, order_id=o.id, gross=o.amount, commission=sp["commission"],
              net=sp["commission"], currency=o.currency, status="booked", rule_id=sp["ruleId"], idem=f"order:{o.id}:platform", note="test mode" if o.test_mode else "")
-        from . import journal; journal.on_creator_sale(db, o, product, sp["creatorShare"], sp["commission"])
+        from . import journal; journal.on_creator_sale(db, o, product, sp["creatorShare"], sp["commission"], parts={o.creator_id: main, **collab} if collab else None)
         return sp
     _add(db, account="platform", creator_id=None, kind=product, order_id=o.id, gross=o.amount, commission=o.amount, net=o.amount, currency=o.currency,
          status="booked", idem=f"order:{o.id}:platform", note="test mode" if o.test_mode else "")
@@ -147,17 +164,20 @@ def record_paid_order(db: Session, o: M.Order) -> dict | None:
 def record_refund(db: Session, o: M.Order, refund_id: str, amount: int):
     """Reverse a refunded amount proportionally from the creator and platform entries of the order (idempotent per refund)."""
     entries = db.scalars(select(LedgerEntry).where(LedgerEntry.order_id == o.id, LedgerEntry.kind != "refund")).all()
-    creator_part = 0
+    parts: dict[str, int] = {}
     for e in entries:
-        if not e.gross: continue
+        collab = e.account == "creator" and e.creator_id != o.creator_id  # PRD-165 collaborator row (gross 0): refunded pro rata too
+        if not e.gross and not collab: continue
         share = lambda v: -(v * amount // o.amount)  # noqa: E731
-        _add(db, account=e.account, creator_id=e.creator_id, kind="refund", order_id=o.id, gross=-amount, commission=share(e.commission),
+        _add(db, account=e.account, creator_id=e.creator_id, kind="refund", order_id=o.id, gross=0 if collab else -amount, commission=share(e.commission),
              net=share(e.net), currency=e.currency, status="available" if e.account == "creator" else "booked", rule_id=e.rule_id,
-             idem=f"refund:{refund_id}:{e.account}", note=f"refund {refund_id}")
-        if e.account == "creator": creator_part = -share(e.net)
+             idem=f"refund:{refund_id}:{e.account}" + (f":{e.creator_id}" if collab else ""), note=f"refund {refund_id}")
+        if e.account == "creator": parts[e.creator_id] = parts.get(e.creator_id, 0) - share(e.net)
     if entries:
         from . import journal
-        journal.on_refund(db, o, refund_id, amount, creator_part, amount - creator_part, ORDER_PRODUCT.get(o.kind, o.kind))
+        creator_part = sum(parts.values())
+        journal.on_refund(db, o, refund_id, amount, creator_part, amount - creator_part, ORDER_PRODUCT.get(o.kind, o.kind),
+                          parts=parts if len(parts) > 1 else None)
 
 def adjust(db: Session, creator_id: str, amount: int, reason: str, key: str, by: str) -> LedgerEntry | None:
     """Manual creator balance correction by finance staff (positive credit or negative debit)."""

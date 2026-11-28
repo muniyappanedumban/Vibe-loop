@@ -17,11 +17,12 @@ Each row is one API call found in an app or admin screen file:
 
 Tables used only through helper functions are not followed, so treat the list as a minimum.
 
-## Result at generation (develop @ this PR)
+## Result at generation (develop, 28 Nov 2026)
 
-- **Calls:** 692 calls in 98 screen files, against 1,271 route-method pairs.
-- **Unmatched calls:** 7, and none is a dead call.
-  - `/promos/slot`, `/promos/events` and `/inapp/messages` (mobile) are served by **PR #219** (Promotion Centre), which is not merged yet. The app screens are ahead of that backend.
-  - `/admin/addons/b${n}` resolves to the literal routes `/admin/addons/b1…b12`.
-  - `/admin/approvals/requests/{id}/{action}` and `/messages/{id}/{action}` use a dynamic action segment. Each action is a real route.
-- **Routes no screen calls:** 619 route-method pairs. These include webhooks, the public website and SSR, health and metrics, sandbox tooling, versioned duplicates, and endpoints whose screens are still on the task list (vibeloop2/3 lanes). The next step (#196 follow-up) is to classify this list against vibeloop2's #143 requirements trace, so every endpoint is either used, intentionally server-only, or removed.
+- 953 calls from 115 screen files (was 692 / 98): the generator now also reads API paths handed to wrapper helpers
+  (`useLoad('/me/x')`, ternaries, helper arguments). Those rows are marked `found_by = literal`; a literal is kept only if it
+  matches a real route, so navigation names and asset paths are not counted.
+- 3 calls UNMATCHED (listed in the CSV): dynamic action segments; no dead calls.
+- 452 route-methods are not referenced by any screen (was 619): webhooks, public site/SSR, health/metrics, sandbox tools,
+  realtime-only paths and endpoints whose screens are still on the task list. vibeloop2's register
+  docs/registers/UNCALLED_ROUTES.csv classifies them.
