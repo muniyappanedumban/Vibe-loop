@@ -122,3 +122,30 @@ body{background:var(--pattern),var(--bg);background-attachment:fixed}
 .swatch,.tile{width:44px;height:44px;border-radius:12px;border:2px solid var(--line);cursor:pointer;padding:0}
 .swatch--on,.tile--on{border-color:var(--text);box-shadow:0 0 0 2px var(--surface) inset}
 .auth .look{position:absolute;top:16px;right:16px}
+/* ---- Help centre (owner 28 Nov). Night hero like the public site; prints to a clean PDF guide. ---- */
+.help__hero{position:relative;overflow:hidden;border-radius:24px;padding:32px 28px;margin:4px 0 20px;color:#f4f2ff;
+  background:radial-gradient(60% 80% at 85% 10%,color-mix(in srgb,var(--accent2) 45%,transparent),transparent 70%),radial-gradient(50% 70% at 10% 100%,color-mix(in srgb,var(--brand) 55%,transparent),transparent 70%),#0b0a14}
+.help__hero h1{font-size:clamp(1.6rem,1.2rem + 2vw,2.6rem);line-height:1.1;margin:.2rem 0 .5rem;max-width:22ch}
+.help__eyebrow{text-transform:uppercase;letter-spacing:.12em;font-size:.75rem;opacity:.8;margin:0}
+.help__lead{opacity:.85;max-width:56ch;margin:0 0 16px}
+.help__actions{gap:10px;flex-wrap:wrap}.help__search{flex:1;min-width:220px;background:#ffffff14;border-color:#ffffff33;color:#fff}
+.help__toc{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px}.help__toc a{color:#d4ff3f;text-decoration:none;font-weight:600}
+.help__sec{margin:22px 0}
+.help__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.help__card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;transition:transform .2s ease,box-shadow .2s ease}
+.help__card:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.08)}
+.help__card p{margin:.35rem 0 0;color:var(--muted)}
+.help__card--do{border-left:5px solid #2bd9a8}.help__card--dont{border-left:5px solid #e0344a}.help__card--step{border-left:5px solid var(--brand)}
+.help__faq{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:8px 0}
+.help__faq summary{cursor:pointer;font-weight:600}.help__faq p{margin:.5rem 0 0;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.help__card{transition:none}.help__card:hover{transform:none}}
+@media print{.top,.side,.look,.help__actions,.help__toc,.skip{display:none!important}.shell{display:block}main{padding:0}
+  .help__hero{background:#fff;color:#000;border:2px solid #000}.help__card,.help__faq{break-inside:avoid;box-shadow:none}body{background:#fff}}
+/* Overview hero (public-site style night band) */
+.hero{border-radius:24px;padding:28px;margin:4px 0 18px;color:#f4f2ff;background:radial-gradient(60% 90% at 90% 0%,color-mix(in srgb,var(--accent2) 40%,transparent),transparent 70%),radial-gradient(60% 80% at 0% 100%,color-mix(in srgb,var(--brand) 60%,transparent),transparent 70%),#0b0a14}
+.hero h1{font-size:clamp(1.5rem,1.1rem + 2vw,2.4rem);margin:.1rem 0 .4rem}
+.hero__tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}
+.hero__tile{display:grid;gap:2px;text-align:left;padding:14px;border-radius:16px;border:1px solid #ffffff26;background:#ffffff10;color:#fff;cursor:pointer;font:inherit;transition:transform .18s ease,background .18s ease}
+.hero__tile span{font-size:1.4rem}.hero__tile small{opacity:.75}
+.hero__tile:hover{transform:translateY(-2px);background:#ffffff1c}
+@media (prefers-reduced-motion:reduce){.hero__tile{transition:none}.hero__tile:hover{transform:none}}

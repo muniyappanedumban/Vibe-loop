@@ -6,6 +6,7 @@ import {
   type Advertiser, type Billing, type Campaign, type Creative, type Invoice, type Lead, type Report,
 } from './api';
 import { Empty, Field, FormError, Gate, Stat, Status, useAction, useLoad } from './ui';
+import { HelpCenter } from './help';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go } from './router';
 
@@ -153,7 +154,15 @@ export function Dashboard({ adv }: { adv: Advertiser }) {
   const q = useLoad(() => api<Campaign[]>('/business/campaigns'), []);
   return (
     <section className="page">
-      <div className="page__head"><h1>{adv.businessName}</h1><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></div>
+      <div className="hero rise">
+        <p className="help__eyebrow">Ads Manager</p>
+        <h1>{adv.businessName}</h1>
+        <p className="help__lead">Reach people on Glow near you — pay only for what's delivered, within your budget.</p>
+        <div className="hero__tiles">
+          {[['/campaigns/new', '🚀', 'New campaign', 'Quick setup in 3 steps'], ['/forms', '📝', 'Get leads', 'Forms, QR and group joins'], ['/analytics', '📊', 'Reports', 'Excel, PDF, CSV'], ['/support', '💡', 'Help', 'Do, don\'t, FAQ, guide']].map(([to, ic, t, d]) =>
+            <button key={to} type="button" className="hero__tile" onClick={() => go(to)}><span aria-hidden="true">{ic}</span><b>{t}</b><small>{d}</small></button>)}
+        </div>
+      </div>
       {adv.status !== 'verified' && <div className="notice">Your business is <b>{adv.status}</b>. You can draft campaigns now; adding funds and submitting wait for staff verification.</div>}
       <Gate q={q}>{cs => {
         const live = cs.filter(c => c.status === 'active' || c.status === 'approved');
@@ -657,19 +666,6 @@ export function Settings({ signOut }: { signOut: () => void }) {
   );
 }
 
-export function Support() {
-  return (
-    <section className="page narrow">
-      <h1>Help &amp; support</h1>
-      <div className="card">
-        <ul className="list">
-          <li><b>Payments, refunds, invoices:</b> email <a href={`mailto:${SUPPORT}?subject=Adworks%20billing`}>{SUPPORT}</a> with your order reference or invoice number. Unspent budget of a stopped campaign stays in your wallet; refunds of wallet balance follow the published refund terms.</li>
-          <li><b>Campaign review:</b> the reviewer note on the campaign tells you what to change; edit and submit again.</li>
-          <li><b>What we never do:</b> show ads in Hush, chats or calls; target by messages, health or other sensitive traits; target teens; sell personal data; guarantee reach, leads or installs.</li>
-        </ul>
-      </div>
-    </section>
-  );
-}
+export function Support() { return <HelpCenter />; }
 
 export const isNoAccount = (e: unknown) => e instanceof ApiError && e.status === 404;

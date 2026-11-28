@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 
 export const PALETTES: { key: string; name: string; brand: string; accent2: string }[] = [
+  { key: 'vibeloop', name: 'VibeLoop (site)', brand: '#5b4cf5', accent2: '#2bd9a8' },
   { key: 'glow', name: 'Glow violet', brand: '#7b3fe4', accent2: '#ff5aa5' }, { key: 'peacock', name: 'Peacock', brand: '#0f7c8c', accent2: '#2bb39a' },
   { key: 'saffron', name: 'Saffron', brand: '#c25a00', accent2: '#f2a81d' }, { key: 'indigo', name: 'Indigo night', brand: '#3f33c9', accent2: '#5b9bff' },
   { key: 'lotus', name: 'Lotus pink', brand: '#b0306f', accent2: '#ff8fb8' }, { key: 'neem', name: 'Neem green', brand: '#2e7d32', accent2: '#8bc34a' },
@@ -22,7 +23,7 @@ export const PATTERNS: { key: string; name: string; css: (a: string, b: string) 
   { key: 'stripes', name: 'Stripes', css: a => `repeating-linear-gradient(0deg, ${a}0d 0 10px, transparent 10px 20px)` },
   { key: 'paisley', name: 'Paisley glow', css: (a, b) => `radial-gradient(30% 40% at 10% 90%, ${b}20, transparent 70%), radial-gradient(25% 35% at 90% 10%, ${a}24, transparent 70%), radial-gradient(${a}18 1px, transparent 1.2px) 0 0/22px 22px` },
 ];
-export const LOOK_COUNT = PALETTES.length * PATTERNS.length;   // 100
+export const LOOK_COUNT = PALETTES.length * PATTERNS.length;   // 110 (VibeLoop site palette first = default)
 const KEY = 'adworks.look';
 
 export function applyLook(p: string, t: string) {
