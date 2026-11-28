@@ -9,6 +9,7 @@ import { PromotionCentre } from './pages/PromotionCentre';
 import { HelpCentre } from './pages/HelpCentre';
 import { SupportDesk } from './pages/SupportDesk';
 import { MediaPresets } from './pages/MediaPresets';
+import { Catalog10k } from './pages/Catalog10k';
 import { Campaigns } from './pages/Campaigns';
 import { GrievanceDesk } from './pages/GrievanceDesk';
 import { GeoIndia } from './pages/GeoIndia';
@@ -73,6 +74,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['navigation', 'Nav Builder'],
   ['themes', 'Theme Studio'],
   ['presets', 'Filter Presets'],
+  ['catalog10k', 'Feature Catalogue (10k)'],
   ['userapp', 'User App Settings'],
   ['switches', 'All Switches'],
   ['screens', 'Screen Switches'],
@@ -2665,6 +2667,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   plans: PlansPage,
   plugs: PlugsPage,
   presets: MediaPresets,
+  catalog10k: Catalog10k,
   preview: PreviewPage,
   privacy: Privacy,
   promocentre: PromotionCentre,
