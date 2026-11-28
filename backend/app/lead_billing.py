@@ -24,7 +24,8 @@ from .perms import perm
 from .security import audit
 
 router = APIRouter(tags=["lead-billing"])
-FIN, CFG = perm("finance"), perm("config")
+FIN = perm("finance")
+CFG = perm("config")
 DEFAULTS = {"billing": {"enabled": False, "pricePaise": None}, "joinCaps": {"group": 1000, "town": 1000},
             "maxFormsPerOwner": 20, "maxResponsesPerForm": 10000, "notify": True}
 PRICE_SKU = "leads.valid_lead_response"
