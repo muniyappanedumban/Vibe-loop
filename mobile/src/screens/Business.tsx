@@ -8,7 +8,7 @@ import { View, Text, Pressable, Linking, StyleSheet, Image } from 'react-native'
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, Segmented, StatStrip, Tag, useToast, LoadError } from '../components/UI';
 import { Icon } from '../components/Icon';
-import { SkeletonCard, FadeInUp, Pulse, useMotion } from '../lib/motion';
+import { SkeletonCard, FadeInUp, Pulse, useMotion, Celebrate } from '../lib/motion';
 import { MediaTray } from '../components/MediaTray';
 import { useMediaTray } from '../lib/media';
 import { call, online, useSession } from '../lib/api';
@@ -36,6 +36,9 @@ export function Business({ navigation }: any) {
   const acc = useLoad<any>('/business/account'); const list = useLoad<any>(acc.d ? '/business/campaigns' : null, [acc.d?.id]); const { toast, show } = useToast();
   const [f, setF] = useState<any>({ businessName: '', email: '', category: 'local', phone: '', website: '', taxId: '' }); const [busy, setBusy] = useState(false);
   const [topup, setTopup] = useState('500');
+  // motion glow.wallet_top_up: coins drop in when the VERIFIED balance goes up (the wallet is credited by the payment webhook, not on tap)
+  const coinsOn = useMotion('glow.wallet_top_up'); const lastWallet = React.useRef<number | null>(null); const [coins, setCoins] = useState(false);
+  useEffect(() => { const w = acc.d?.wallet; if (typeof w !== 'number') return; if (lastWallet.current !== null && w > lastWallet.current && coinsOn) setCoins(true); lastWallet.current = w; }, [acc.d?.wallet]);
   const create = async () => { setBusy(true); try { await call('POST', '/business/account', f); show('Business created — we’ll verify it shortly'); acc.reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const addFunds = async () => { const amt = Math.round(Number(topup) * 100); if (!amt) return; setBusy(true);
     try { const r = await call<any>('POST', '/business/wallet/topup', { amount: amt }); if (r.payUrl) Linking.openURL(r.payUrl).catch(() => {}); if (r.orderId) openPaymentResult(r.orderId); show(r.testMode ? 'Test payment opened — the wallet updates when it’s paid' : 'Payment opened'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -64,6 +67,7 @@ export function Business({ navigation }: any) {
         <Card>
           <Row icon="shop" title={a.businessName} sub={a.status === 'verified' ? 'Verified advertiser' : a.status === 'pending' ? 'Verification in progress — you can draft campaigns now' : (a.reviewNote || 'Contact support')} right={<Pill s={a.status} />} />
         </Card>
+        <Celebrate show={coins} emoji={['🪙', '💰', '🪙']} onDone={() => setCoins(false)} />
         <StatStrip motionKey="glow.ads_manager_kpis" style={{ marginTop: S.md }} items={[{ label: 'Ad wallet', value: inr(a.wallet), money: true }, { label: 'Campaigns', value: String(cs.length) }, { label: 'Live', value: String(cs.filter(c => c.status === 'active').length) }]} />
         <Card style={{ marginTop: S.md }}>
           <Text style={T.h3}>Add funds</Text>
