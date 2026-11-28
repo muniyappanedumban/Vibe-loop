@@ -35,6 +35,11 @@ def test_no_open_redirect(client, admin):
     assert client.post("/admin/promo-links", json={"brandId": bid, "url": "https://store.partner.example/a"}, headers=admin).status_code == 400
     assert client.post("/admin/promo-links", json={"brandId": bid, "url": "https://instagram.com/sweetsco/"}, headers=admin).status_code == 200
     assert client.post("/admin/promo-links", json={"brandId": bid, "url": "https://shop.sweets.example.in/p"}, headers=admin).status_code == 200
+    # a shared platform as the brand's website: exact profile URL only
+    b3 = brand(client, admin, website="https://instagram.com/sweetsco")
+    assert client.post("/admin/promo-links", json={"brandId": b3, "url": "https://instagram.com/someoneelse"}, headers=admin).status_code == 400
+    assert client.post("/admin/promo-links", json={"brandId": b3, "url": "https://www.instagram.com/sweetsco/x"}, headers=admin).status_code == 400
+    assert client.post("/admin/promo-links", json={"brandId": b3, "url": "https://instagram.com/sweetsco"}, headers=admin).status_code == 200
     # shorteners never, even as the brand's own website
     b2 = brand(client, admin, website="https://bit.ly")
     assert client.post("/admin/promo-links", json={"brandId": b2, "url": "https://bit.ly/abc"}, headers=admin).status_code == 400

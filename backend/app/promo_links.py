@@ -60,6 +60,14 @@ REDIRECTORS = {"bit.ly", "t.co", "tinyurl.com", "goo.gl", "linktr.ee", "lnkd.in"
                "rb.gy", "tiny.cc", "s.id", "bl.ink", "short.io", "lnk.to", "bio.link", "beacons.ai", "msha.ke", "l.instagram.com", "l.facebook.com", "lm.facebook.com"}
 
 
+# Shared platforms: many brands' "website" is a profile here. Only that exact URL is allowed, never the whole host.
+SHARED_PLATFORMS = {"instagram.com", "facebook.com", "youtube.com", "youtu.be", "x.com", "twitter.com", "linkedin.com", "wa.me", "whatsapp.com", "t.me",
+                    "sites.google.com", "wixsite.com", "blogspot.com", "medium.com", "github.io", "pinterest.com", "threads.net", "tiktok.com"}
+
+
+def _shared(h: str) -> bool: return any(h == r or h.endswith("." + r) for r in SHARED_PLATFORMS)
+
+
 def _redirector(h: str) -> bool: return any(h == r or h.endswith("." + r) for r in REDIRECTORS)
 
 
@@ -75,10 +83,10 @@ def allowed(b: Brand, url: str) -> bool:
     h = p.hostname.lower()
     if _redirector(h): return False
     w = urlsplit(str(b.website or ""))
-    if w.scheme == "https" and w.hostname and not _redirector(w.hostname.lower()):
+    if w.scheme == "https" and w.hostname and not _redirector(w.hostname.lower()) and not _shared(w.hostname.lower()):
         site = w.hostname.lower()
         if h == site or h.endswith("." + site): return True
-    return any(str(x).startswith("https://") and _norm(str(x)) == _norm(url) for x in (b.links or {}).values())
+    return any(str(x).startswith("https://") and _norm(str(x)) == _norm(url) for x in [b.website, *(b.links or {}).values()])
 
 
 def _with_utm(url: str, utm: dict) -> str:
