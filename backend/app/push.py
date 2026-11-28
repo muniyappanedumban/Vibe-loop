@@ -108,6 +108,8 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
                 if gate == "nopreview":
                     body = "New message"
                     if kind == "addon": title = "VibeLoop"  # add-on titles carry chat content (names, places, items)
+        # India pricing/payments §9: money pushes never show amounts or names on the lock screen — the in-app notice keeps the detail.
+        if CATEGORY.get(kind, "account") == "money": title, body = "VibeLoop", "You have a payment update — open the app to see it."
         # India-only admin spec §11 (vibeloop4): sandbox never sends; social/marketing pushes respect a daily cap.
         held = notify_hold(db, u, kind, force)
         if held:

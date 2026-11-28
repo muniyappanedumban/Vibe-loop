@@ -25,3 +25,9 @@ def test_daily_cap_on_social_only(client, admin, riya, expo):
     msgs = [x for b in expo for x in b["json"] if x.get("title") == "msg-m"]
     assert len(social_sent) == 2 and len(msgs) == 3
     with SessionLocal() as db: assert db.query(M.PushSend).filter_by(user_id=me, status="capped").count() == 2
+
+def test_money_push_has_no_financial_detail(client, riya, expo):
+    client.post("/push/token", headers=riya, json={"token": "ExponentPushToken[riya]", "platform": "android"})
+    push._send(uid(client, riya), "payment", "₹4,900 received from Aanya", "Order ord_123 paid via UPI", {})
+    m = [x for b in expo for x in b["json"]][-1]
+    assert "₹" not in m["title"] + m["body"] and "Aanya" not in m["body"] and m["channelId"] == "money"
