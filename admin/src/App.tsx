@@ -20,6 +20,7 @@ import { FeedSearch } from './pages/FeedSearch';
 import { RightsRegistry } from './pages/RightsRegistry';
 import { UploadRights } from './pages/UploadRights';
 import { AdsDesk } from './pages/AdsDesk';
+import { ReachOverview } from './pages/ReachOverview';
 import { BoostsDesk } from './pages/BoostsDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
 import { AllKeys } from './pages/AllKeys';
@@ -99,6 +100,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['finance', 'Finance Centre'],
   ['sparkboost', 'Spark Boost'],
   ['adsdesk', 'Ads Desk'],
+  ['reach', 'Vibe Reach'],
   ['promocentre', 'Promotion Centre'],
   ['approvals', 'Approvals'],
   ['txmon', 'Tx Monitor'],
@@ -143,6 +145,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   approvals: 'finance.read',
   txmon: 'finance.read',
   adsdesk: 'finance.read',
+  reach: 'marketing.read',
   sparkboost: 'marketing.read',
   flags: 'config.read',
   audit: 'audit.read',
@@ -2658,6 +2661,7 @@ function Tabs<T extends string>({ v, set, opts }: { v: T; set: (t: T) => void; o
 const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): add yours as a new line
   abuse: Abuse,
   adsdesk: AdsDesk,
+  reach: ReachOverview,
   allkeys: AllKeys,
   analytics: AnalyticsPage,
   announcements: Announcements,
