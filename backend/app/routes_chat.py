@@ -522,7 +522,7 @@ class StatusMediaIn(BaseModel): url: str = Field(pattern=r"^/media/[A-Za-z0-9]+\
 
 class StatusIn(BaseModel):
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$")
-    kind: Literal["text", "mood", "photo", "video"]; attachment: StatusMediaIn | None = None; text: str | None = Field(default=None, max_length=300); moji: int | None = Field(default=None, ge=0, le=10000)
+    kind: Literal["text", "mood", "photo", "video", "voice"]; attachment: StatusMediaIn | None = None; text: str | None = Field(default=None, max_length=300); moji: int | None = Field(default=None, ge=0, le=10000)
     bg: str | None = Field(default=None, max_length=20); audience: Literal["friends", "close", "public", "selected"] = "friends"
     audienceIds: list[str] = Field(default_factory=list, max_length=256); hideFrom: list[str] = Field(default_factory=list, max_length=256)  # Mood Circle
 @router.post("/status")
@@ -533,18 +533,21 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
     if b.kind == "text" and not (b.text or "").strip(): raise HTTPException(400, "Write something")
     if b.kind == "mood" and b.moji is None: raise HTTPException(400, "Pick a mood")
     media = None
-    if b.kind in ("photo", "video"):
+    if b.kind in ("photo", "video", "voice"):  # EM-12-081: voice Moods ride the same private-media path
         from .realtime import feature
         if not feature(db, u, "moodMedia"): raise HTTPException(403, "Not enabled")
         if not b.attachment: raise HTTPException(400, f"A {b.kind} Mood needs an attachment")
         mf = db.get(M.MediaFile, b.attachment.url.split("/")[-1].split(".")[0])
         if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the file first")
-        if mf.kind != ("image" if b.kind == "photo" else "video"): raise HTTPException(400, f"That upload isn't a {b.kind}")
+        if b.kind == "voice":
+            if not (mf.mime or "").startswith("audio/"): raise HTTPException(400, "A voice Mood must be audio")
+            if mf.duration_sec and mf.duration_sec > 60.5: raise HTTPException(400, "Voice Moods must be 60 seconds or shorter")
+        elif mf.kind != ("image" if b.kind == "photo" else "video"): raise HTTPException(400, f"That upload isn't a {b.kind}")
         if mf.kind == "video" and mf.duration_sec and mf.duration_sec > 60.5: raise HTTPException(400, "Mood videos must be 60 seconds or shorter")
         if mf.public: raise HTTPException(400, "That file is already public — upload it fresh for a Mood")
         vault_media(db, mf, u)  # private: served only via signed links handed to allowed viewers
         media = {"url": b.attachment.url, "kind": mf.kind, "mime": mf.mime, "size": mf.size, "durationSec": mf.duration_sec}
-    elif b.attachment: raise HTTPException(400, "Only photo/video Moods carry an attachment")
+    elif b.attachment: raise HTTPException(400, "Only photo, video and voice Moods carry an attachment")
     aud_ids, hide_ids = None, None
     if b.audience == "selected" or b.hideFrom:
         from .realtime import feature
