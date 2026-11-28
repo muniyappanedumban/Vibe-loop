@@ -10,6 +10,8 @@ from . import activity as A
 from .perms import perm
 
 router = APIRouter()
+from . import pulse as _PULSE  # noqa: E402  EM-22 Vibe Pulse overview + aggregate telemetry
+router.include_router(_PULSE.router)
 READ = perm("analytics.read")
 
 
