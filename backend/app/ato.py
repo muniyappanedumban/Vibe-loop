@@ -74,10 +74,9 @@ def _on(db: Session) -> bool:
 
 def blocked(db: Session, ident: str, ip: str) -> str | None:
     """Checked before the password is even compared."""
-    if not _on(db): return None
-    if _locked("ip:" + ip): return "ip"
-    if _locked("acct:" + ident): return "account"
-    return None
+    # Locks first (memory/Redis only): the switch is read only when a lock exists, so ordinary sign-ins don't resolve config.
+    why = "ip" if _locked("ip:" + ip) else "account" if _locked("acct:" + ident) else None
+    return why if why and _on(db) else None
 
 def failed(db: Session, ident: str, ip: str, users: list[M.User]):
     """Record a wrong password for `ident` (users = accounts behind that identifier, possibly none)."""
@@ -103,7 +102,7 @@ def failed(db: Session, ident: str, ip: str, users: list[M.User]):
 
 def succeeded(db: Session, u: M.User, ident: str, req) -> None:
     """After a correct password: flag a new-device sign-in that follows recent failures."""
-    if not _on(db) or _count("f:" + ident) < 3: return
+    if _count("f:" + ident) < 3 or not _on(db): return
     from .routes_security import device_of, event
     from sqlalchemy import select, func
     did, name = device_of(req)

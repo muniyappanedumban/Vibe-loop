@@ -4,8 +4,8 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .score import loop_score
 
-def loop_json(db: Session, l: M.Loop) -> dict:
-    rs = db.scalars(select(M.Reaction).where(M.Reaction.loop_id == l.id).order_by(M.Reaction.at)).all()
+def loop_json(db: Session, l: M.Loop, rs: list | None = None) -> dict:
+    if rs is None: rs = db.scalars(select(M.Reaction).where(M.Reaction.loop_id == l.id).order_by(M.Reaction.at)).all()
     return {"id": l.id, "title": l.title, "template": l.template, "sizeLimit": l.size_limit, "minScore": l.min_score, "windowHours": l.window_hours,
             "members": l.members, "drafts": l.drafts, "status": l.status, "openedAt": l.opened_at, "invite": l.invite, "notes": l.notes,
             "silent": l.silent, "paidOnly": l.paid_only, "dna": l.dna, "failReason": l.fail_reason, "demo": l.demo, "score": loop_score(l, rs),
@@ -30,6 +30,16 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
             "publishAt": p.publish_at, "scheduled": p.publish_at is not None, "pinned": bool(p.pinned_at), "commentCount": pre["ccount"].get(p.id, 0),
             "poll": ({"q": p.poll["q"], "options": [{"text": o["text"], "votes": o["votes"]} for o in p.poll["options"]], "myVote": (p.poll.get("voters") or {}).get(me.id)} if p.poll else None)}
 
+# EM-13-111: collab label shows only once the partner accepts (kept outside the dict above so other PRs' edits to it don't collide)
+_post_json_base = post_json
+def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> dict:
+    if pre is None: pre = preload_posts(db, [p])
+    d = _post_json_base(db, p, me, pre)
+    st = (pre.get("collab") or {}).get(p.id, "accepted")
+    if p.collab and st != "accepted" and p.author_id != me.id: d["collab"] = None
+    d["collabStatus"] = st if p.collab else None
+    return d
+
 def preload_posts(db: Session, posts: list) -> dict:
     """3 queries for any number of posts (reaction counts, inline comments via window function, comment totals) — no N+1."""
     ids = [p.id for p in posts]
@@ -43,6 +53,9 @@ def preload_posts(db: Session, posts: list) -> dict:
     for c in db.scalars(select(M.Comment).join(sub, sub.c.id == M.Comment.id).where(sub.c.rn <= POST_COMMENTS_INLINE).order_by(M.Comment.post_id, M.Comment.at, M.Comment.id)):
         out["comments"].setdefault(c.post_id, []).append(c)
     out["ccount"] = dict(db.execute(select(M.Comment.post_id, func.count()).where(*vis).group_by(M.Comment.post_id)).all())
+    # EM-13-111: collab tags need the partner's yes (KV "collab"/<post id>); posts from before this have no row = accepted
+    cids = [p.id for p in posts if p.collab]
+    out["collab"] = {r.key: (r.value or {}).get("status") for r in db.scalars(select(M.KV).where(M.KV.ns == "collab", M.KV.key.in_(cids)))} if cids else {}
     return out
 
 def posts_json(db: Session, posts: list, me: M.User) -> list[dict]:
@@ -53,9 +66,9 @@ def creator_json(u: M.User, followers: int) -> dict:
     return {"id": u.id, "name": u.name, "handle": u.handle, "hue": u.hue, "city": u.city, "badge": u.badge, "bio": u.bio, "followers": followers,
             "avatar": avatar_for(u, "social"), "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u), "pronouns": u.pronouns or "", "cover": u.cover}
 
-def chat_json(db: Session, c: M.Chat, me: M.User) -> dict:
+def chat_json(db: Session, c: M.Chat, me: M.User, msgs: list | None = None) -> dict:
     st = (c.state or {}).get(me.id, {})
-    msgs = list(reversed(db.scalars(select(M.Message).where(M.Message.chat_id == c.id).order_by(M.Message.at.desc()).limit(100)).all()))  # newest 100
+    if msgs is None: msgs = list(reversed(db.scalars(select(M.Message).where(M.Message.chat_id == c.id).order_by(M.Message.at.desc()).limit(100)).all()))  # newest 100
     return {"id": c.id, "title": c.title, "group": c.group, "members": [m for m in c.members if m != me.id], "pinned": st.get("pinned", False), "muted": st.get("muted", False),
             "request": st.get("request", False), "msgs": [{"id": m.id, "from": me_id(m.sender, me), "text": m.text, "at": m.at, "react": m.react} for m in msgs]}
 

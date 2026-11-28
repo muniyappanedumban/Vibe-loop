@@ -83,8 +83,11 @@ class RegisterIn(BaseModel):
     handle: str = Field(min_length=1, max_length=21); name: str = Field(min_length=1, max_length=60); email: str = Field(min_length=5, max_length=200)
     birthDate: str | None = Field(default=None, max_length=10)
     phone: str | None = Field(default=None, max_length=24)  # #137: with a phone, both email and phone must be verified before the account is active
+    bot: dict | None = None; website: str | None = Field(default=None, max_length=200)   # sign-up bot check (botcheck.py)
 @router.post("/auth/register")
 def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
+    from .botcheck import check as bot_check
+    bot_check(db, req, b.bot, b.website, b.email)
     from .v2common import kill_on
     if kill_on(db, "signups"): raise HTTPException(503, "Sign-ups are paused by the platform (kill switch)")
     from .user_app import setting as ua_setting
@@ -336,6 +339,9 @@ def admin_identity(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     return {"accountsPerEmail": [{"email": mask_email(e), "count": n} for e, n in per],
             "handleChanges": [{"id": h.id, "userId": h.user_id, "old": h.old, "new": h.new, "at": h.at} for h in hc],
             "reserved": sorted([k.key for k in db.scalars(select(M.KV).where(M.KV.ns == "reserved")) if (k.value or {}).get("on", True)])}
+
+from . import community_desk as _CMD  # noqa: E402  EM-02-020 Hood management (detail, rules, remove, transfer)
+router.include_router(_CMD.router)
 
 @router.get("/admin/towns")
 def admin_towns(limit: int = 100, offset: int = 0, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):

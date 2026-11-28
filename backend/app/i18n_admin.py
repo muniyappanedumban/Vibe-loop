@@ -26,7 +26,7 @@ from .security import audit
 from .perms import perm
 
 router = APIRouter()
-CFG = perm("config")
+CFG = perm("languages")   # India-only §14: translators manage language packs
 KEY = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
 SEED = json.loads((pathlib.Path(__file__).parent / "i18n_catalogue.json").read_text())
 STATUS = ("machine", "reviewed")

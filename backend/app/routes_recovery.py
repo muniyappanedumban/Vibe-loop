@@ -115,7 +115,11 @@ def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user)
     _event(db, u, "email_changed", f"{old.split('@')[-1]} → {u.email.split('@')[-1]}", req)
     db.add(M.Notice(user_id=u.id, kind="system", title="Your sign-in email changed", body="Every other device was signed out. Payouts pause for 72 hours as a safety check. If this wasn't you, open Speak Up → Account recovery now."))
     audit(db, u.handle, "account.email_changed", f"{old.split('@')[-1]} → {u.email.split('@')[-1]}"); db.commit()
-    return {"email": u.email, "token": make_access(u), "payoutsPausedUntil": payout_cooldown(db, u.id)}
+    from .routes_security import start_session
+    from .refresh_tokens import issue, sid_of
+    tok = start_session(db, u, req, "email change")              # a real session (listed in Devices) + refresh token, like every sign-in
+    rt = issue(db, u, sid_of(tok)); db.commit()
+    return {"email": u.email, "token": tok, "refreshToken": rt, "payoutsPausedUntil": payout_cooldown(db, u.id)}
 
 
 class RecoveryIn(BaseModel):

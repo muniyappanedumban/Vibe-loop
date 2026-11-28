@@ -11,10 +11,11 @@ import { ALL_FEATURES } from '../data/features';
 import { useSocial, creator, CREATORS, TRIBES, LIVES, compact } from '../store/useSocial';
 import { useStore } from '../store/useStore';
 import { ago } from '../lib/util';
+import { LiveNow } from './LiveRoom';
 
 // (Direct messages live in the Chat module — src/chat/screens. The old Social-side message screens were removed to avoid duplicates.)
 
-export function Live() {
+export function Live({ navigation }: any) {
   const st = useSocial();
   const left = (t: number) => { const m = Math.max(0, Math.round((t - Date.now()) / 60000)); return m > 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
   return (
@@ -25,7 +26,7 @@ export function Live() {
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 24, marginTop: 10, letterSpacing: -0.6 }}>Talk to your Circle in real time</Text>
         <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '600', marginTop: 6 }}>Live comments, hearts, Q&A and host moderation.</Text>
       </LinearGradient>
-      <NotReady feature="Live broadcasting" why="Real-time video needs streaming servers, which aren't connected in this build." fallback="schedule a countdown so followers get reminded." />
+      <Section title="Live now"><LiveNow navigation={navigation} /></Section>
       <Section title="Upcoming (Live Countdown)">
         {st.lives.map(l => { const c = creator(l.by); const on = st.reminders.includes(l.id); return (
           <Card key={l.id} style={{ marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
