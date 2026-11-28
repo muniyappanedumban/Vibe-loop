@@ -93,8 +93,8 @@ def test_creator_tools_batch3(client, riya, monkeypatch):
     client.post(f"/posts/{a}/comments", headers=fan, json={"text": "बहुत बढ़िया"})
     al = client.get("/me/audience-languages", headers=riya).json(); assert al["overall"].get("hi", 0) >= 1
     assert client.put(f"/posts/{a}/learned-from", headers=riya, json={"loopId": "l1"}).json() == {"loopId": "l1"}
-    ln = client.get(f"/posts/{a}/learnings", headers=riya).json(); assert ln["loopId"] == "l1" and ln["title"]
-    assert client.get(f"/posts/{a}/learnings", headers=fan).status_code == 404
+    ln = client.get(f"/posts/{a}/learned-from", headers=riya).json(); assert ln["loopId"] == "l1" and ln["title"]
+    assert client.get(f"/posts/{a}/learned-from", headers=fan).status_code == 404
 
 
 def test_cost_per_relationship(client, riya, monkeypatch):

@@ -598,7 +598,7 @@ def learned_from(pid: str, b: dict = Body(...), u: M.User = Depends(current_user
     _put(db, f"learn:{pid}", {"loopId": lid}); db.commit(); return {"loopId": lid}
 
 
-@router.get("/posts/{pid}/learnings")
+@router.get("/posts/{pid}/learned-from")   # was /learnings; renamed — vibeloop3's loop_release (#473) owns GET /posts/{pid}/learnings
 def learnings(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u); _own_post(db, u, pid); lid = _kv(db, f"learn:{pid}", {}).get("loopId")
     if not lid: return {"loopId": None}
