@@ -11,6 +11,7 @@ import { mediaUri } from './Studio';
 import { call, online, useSession } from '../lib/api';
 import { useConfig, useT } from '../lib/config';
 import { creator } from '../store/useSocial';
+import { openPaymentResult } from './Payments';
 
 export const useMoney = (flag?: string) => useConfig(s => s.cfg.features.money === true && (!flag || s.cfg.features[flag] === true));
 type Price = { amount: number; currency: string; display: string };
@@ -23,7 +24,7 @@ function Off({ what }: { what: string }) {
 export async function checkout(path: string, body: any, show: (m: string, k?: 'ok' | 'err') => void) {
   try {
     const r = await call<any>('POST', path, body);
-    if (r.payUrl) { show(r.testMode ? 'Opening TEST checkout…' : 'Opening secure checkout…'); Linking.openURL(r.payUrl); } else show(r.message ?? 'Order created', 'ok');
+    if (r.payUrl) { show(r.testMode ? 'Opening TEST checkout…' : 'Opening secure checkout…'); Linking.openURL(r.payUrl); if (r.orderId) openPaymentResult(r.orderId); } else show(r.message ?? 'Order created', 'ok');
   } catch (e: any) { show(e.message, 'err'); }
 }
 const Provider = ({ v, set }: { v: string; set: (x: string) => void }) => (
@@ -163,6 +164,7 @@ export function CashFlow({ navigation }: any) {
         {f.store ? <Row icon="shop" title={tr('name.store', 'Kiosk')} sub="Sell presets, zines, guides" onPress={() => navigation.navigate('Stash')} /> : null}
         {f.subscriptions ? <Row icon="star" title={tr('name.subscription', 'Backstage Pass')} sub="Plans & your subscription" onPress={() => navigation.navigate('BackstagePass')} /> : null}
         {f.tips ? <Row icon="heart" title={tr('name.tip', 'Props')} sub="Tips you've sent & received" onPress={() => navigation.navigate('Props')} /> : null}
+        <Row icon="cash" title="My payments" sub="Status, receipts and retry for everything you paid" onPress={() => navigation.navigate('Payments')} />
       </Card>
     </Screen>
   );
