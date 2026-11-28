@@ -24,11 +24,23 @@ export const inHush = () => useRoute.getState().module === 'chat';
 let navFn: ((route: string, params?: any) => void) | null = null;
 export const setNavigator = (f: (route: string, params?: any) => void) => { navFn = f; };
 /** "vibeloop://open/<Route>?a=b" or "/open/<Route>" → navigate. https:// URLs open in the browser. Anything else is ignored. */
+/** Same rule as backend safe_links.py: server links never jump into calls, sign-in, security, deletion or payouts. */
+export const NEVER_LINK = new Set(['Call', 'GroupCall', 'SignIn', 'AccountRecovery', 'TwoFactor', 'Devices', 'DeleteAccount', 'Payout', 'PayoutDetails', 'GuardianConsent']);
+/** https only, plain domain (no IP, user@, or port), and on access.externalLinkDomains when the admin set it. */
+export function safeExternal(link: string, allowed?: string): boolean {
+  const u = link.match(/^https:\/\/([^/?#]+)/i); if (!u) return false;
+  const host = u[1].toLowerCase();
+  if (host.includes('@') || host.includes(':') || !host.includes('.') || /^[\d.]+$/.test(host) || host.startsWith('[')) return false;
+  let list = allowed;
+  if (list === undefined) { try { list = (require('./config').useConfig.getState().cfg as any).access?.externalLinkDomains; } catch { list = ''; } }
+  const ds = String(list ?? '').split(',').map(d => d.trim().toLowerCase().replace(/^\./, '')).filter(Boolean);
+  return !ds.length || ds.some(d => host === d || host.endsWith('.' + d));
+}
 export function openLink(link?: string | null) {
   if (!link) return;
   const qr = link.match(/^vibeloop:\/\/qr\/([A-Za-z0-9_-]{10,64})$/);  // Gatecode invite links
   if (qr && navFn) { navFn('QrJoin', { token: qr[1] }); return; }
   const m = link.match(/^(?:vibeloop:\/\/|\/)open\/([A-Za-z][A-Za-z0-9]{1,40})(?:\?(.*))?$/);
-  if (m && navFn) { const params = Object.fromEntries(new URLSearchParams(m[2] ?? '').entries()); navFn(m[1], params); return; }
-  if (/^https:\/\//.test(link)) { const { Linking } = require('react-native'); Linking.openURL(link).catch(() => {}); }
+  if (m) { if (navFn && !NEVER_LINK.has(m[1])) { const params = Object.fromEntries(new URLSearchParams(m[2] ?? '').entries()); navFn(m[1], params); } return; }
+  if (safeExternal(link)) { const { Linking } = require('react-native'); Linking.openURL(link).catch(() => {}); }
 }

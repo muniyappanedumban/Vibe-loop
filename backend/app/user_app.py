@@ -88,6 +88,7 @@ SETTINGS = [
     _s("access.maintenanceMessage", "global", "Maintenance message", "str", "We're tuning things up — back soon.", maxLen=200),
     _s("access.minAppVersion", "global", "Minimum app version", "version", "0.0.0", True, "Clients sending X-App-Version below this get 426 when force update is on."),
     _s("access.forceUpdate", "global", "Force update", "bool", False, True),
+    _s("access.externalLinkDomains", "global", "Allowed external link domains", "str", "", help="Comma-separated domains (subdomains included) that banners, announcements and promotions may link to. Blank = any https domain (IP addresses, ports and user@ links are always refused).", maxLen=500),
     _s("limits.autoHideReports", "global", "Auto-hide a post after N reports (0 = off)", "int", 5, True, min=0, max=1000),
 ]
 import importlib as _il

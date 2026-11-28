@@ -220,6 +220,10 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
     for k, v in override.items():
         if k not in TOP_KEYS: return f"Unknown config key: {k}"
         if not isinstance(v, TOP_KEYS[k]): return f"{k} has the wrong type"
+    if isinstance(override.get("banner"), dict) and override["banner"].get("link") is not None:  # §06 banner action → one link rule
+        from . import safe_links
+        dl = safe_links.domains_from(((override.get("access") or {}).get("externalLinkDomains")) or ((existing.get("base") or {}).get("access") or {}).get("externalLinkDomains"))
+        if (err := safe_links.check(override["banner"]["link"], dl)): return f"banner.link: {err}"
     if key.startswith("lang:"):
         if "theme" in override: return "A language layer may not change the theme"
         if "moduleNames" in override: return "A language layer renames modules via languages.strings module.social / module.chat"
