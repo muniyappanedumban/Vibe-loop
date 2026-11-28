@@ -15,7 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "backend"))
 os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://x@127.0.0.1:1/none")
 TESTS = os.path.join(ROOT, "backend", "tests")
-CALL = re.compile(r"""\.(get|post|put|patch|delete)\(\s*f?(['"])(/[^'"]*)\2""")
+CALL = re.compile(r"""\.(get|post|put|patch|delete)\(\s*f?(['"])(/(?:\{[^}]*\}|(?!\2)[^{])*)\2""")  # f-string {x['id']} kept whole
 
 
 def load_tests():
