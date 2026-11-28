@@ -111,6 +111,8 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: node scripts/e2ee-check.mjs   # EM-24-013: properties of the Hush 1:1 encryption (open/reject/nonce/trusted keys)
+      - name: Unit tests (EM-24-001)
+        run: TZ=America/Los_Angeles npm run test:unit   # a far-off zone proves IST is pinned
       - run: node scripts/check-nav.mjs   # EM-24-007: every navigate() target and listed screen is registered
 
   landing:

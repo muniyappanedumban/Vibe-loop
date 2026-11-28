@@ -49,6 +49,7 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "test:unit": "node --no-warnings --import ./test/resolve-ts.mjs --test test/*.test.ts",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
