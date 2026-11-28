@@ -175,3 +175,19 @@ def test_rates_come_from_price_book_when_present(client, admin):
         PB.ensure(db); db.commit(); p = policy(db)
     assert p["cpmRate"] == PB.OWNER_APPROVED["ads.cpm_per_1000_valid_impressions"] and p["minBudget"] == PB.OWNER_APPROVED["ads.minimum_campaign_budget"]
     assert client.put("/admin/ads/policy", json={"cpmRate": 15000}, headers=admin).status_code == 409
+
+
+def test_campaign_inspector_explains_eligibility(client, admin, riya):
+    """Enterprise Ads §03: staff see every check that decides whether a campaign serves, and what decided it."""
+    setup(client, admin); advertiser(client, admin, riya)
+    cp = campaign(client, admin, riya)
+    r = client.get(f"/admin/campaigns/{cp['id']}/inspect", headers=admin).json()
+    checks = {c["check"]: c for c in r["checks"]}
+    assert checks["advertiser verified"]["ok"] and "price" in checks and checks["budget left"]["ok"]
+    assert checks["status"]["ok"] and r["eligible"] is True
+    r = client.get(f"/admin/campaigns/{cp['id']}/inspect?place=explore", headers=admin).json()
+    assert {c["check"]: c for c in r["checks"]}["placement"]["ok"] is False and r["eligible"] is False
+    v = client.get(f"/admin/campaigns/{cp['id']}/inspect?uid=u4", headers=admin).json()
+    assert any(c["check"] == "FINAL (eligible)" for c in v["checks"])
+    assert client.get(f"/admin/campaigns/{cp['id']}/inspect", headers=riya).status_code == 403
+    assert client.get("/admin/campaigns/nope/inspect", headers=admin).status_code == 404

@@ -558,3 +558,46 @@ def put_ad_prefs(b: AdPrefsIn, u: M.User = Depends(current_user), db: Session = 
     soc = dict(u.social or {}); soc["adPrefs"] = {**(soc.get("adPrefs") or {}), "personalized": b.personalized}; u.social = soc
     audit(db, u.handle, "ads.prefs", f"personalized={b.personalized}"); db.commit()
     return get_ad_prefs(u)
+
+
+# ---------------------------------------------------------------- Enterprise Ads §03: per-campaign effective-config inspector
+def explain(db: Session, c: A.Campaign, place: str, u: M.User | None, now: int) -> list[dict]:
+    """The same checks as eligible(), one row each, with the value that decided it. Viewer rows only when a viewer is given."""
+    from .routes_money import country_of
+    pol = policy(db); rows = []
+    def row(check, ok, detail=""): rows.append({"check": check, "ok": bool(ok), "detail": detail})
+    row("status", c.status == "active" or (c.status == "approved" and c.start_at <= now), c.status + (" (starts on next serve)" if c.status == "approved" and c.start_at <= now else ""))
+    row("placement", place in (c.placements or []), f"{place} in {c.placements}")
+    row("placement allowed by policy", place in pol["placements"] or place.startswith("hush_"), f"policy placements {pol['placements']}")
+    row("schedule", c.start_at <= now < c.end_at, f"{c.start_at}–{c.end_at}")
+    row("budget left", c.spent < c.budget, f"spent {c.spent} of {c.budget} paise")
+    lo, hi = pol["minBudget"], pol.get("maxBudget")
+    row("budget within admin range", c.budget >= lo and (hi is None or c.budget <= hi), f"{lo}–{hi if hi is not None else 'no max'} paise")
+    if c.daily_cap:
+        today = db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == c.id, A.AdEvent.day == day(now))) or 0
+        row("daily cap", today < c.daily_cap, f"{today} of {c.daily_cap} paise today")
+    if c.pricing == "cpm": row("wallet / credit / spend limit", BILL.can_spend(db, c.advertiser_id, 1, now) >= 1, f"wallet {wallet(db, c.advertiser_id)} paise")
+    row("creative approved for placement", CRV.servable(db, c, place, u) if u else True, "checked per viewer" if not u else "")
+    adv = db.get(A.Advertiser, c.advertiser_id); row("advertiser verified", bool(adv and adv.status == "verified"), adv.status if adv else "missing")
+    row("price", True, f"{c.pricing}, CPM locked at approval {c.cpm_rate or '-'} paise; current rate card {pol['cpmRate']} ({'price book' if _price_book_rates(db).get('cpmRate') else 'ads policy'})")
+    if u:
+        t = c.targeting or {}; prof = u.profile or {}
+        row("viewer: not hidden", c.id not in hidden_ads(u))
+        row("viewer: adult where required", not ((t.get("adultsOnly") or t.get("category") in RESTRICTED) and (prof.get("teen") or not prof.get("birthDate"))))
+        if t.get("countries"): row("viewer: country", country_of(u) in [x.upper() for x in t["countries"]], country_of(u))
+        if t.get("interests"):
+            from .ads_auction import personalized
+            mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])}
+            row("viewer: interests", personalized(u) and bool(mine & {str(x).lower() for x in t["interests"]}), "personalised ads off" if not personalized(u) else "")
+        row("viewer: A/B arm", MEAS.allowed(db, c.id, u))
+        row("FINAL (eligible)", eligible(db, u, c, place, now))
+    return rows
+
+@router.get("/admin/campaigns/{cid}/inspect")
+def inspect_campaign(cid: str, place: str = "feed", uid: str | None = None, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    c = db.get(A.Campaign, cid)
+    if not c: raise HTTPException(404, "Campaign not found")
+    u = db.get(M.User, uid) if uid else None
+    if uid and not u: raise HTTPException(404, "No such user")
+    rows = explain(db, c, place, u, M.now_ms())
+    return {"campaignId": c.id, "place": place, "viewer": uid, "eligible": all(r["ok"] for r in rows), "checks": rows}
