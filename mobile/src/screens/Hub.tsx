@@ -13,6 +13,7 @@ import { useConfig } from '../lib/config';
 import { creator, useSocial, followLabel } from '../store/useSocial';
 import { isVideoUrl, posterOf } from '../lib/uploads';
 import { Media } from '../components/Lens';
+import { VideoClip } from '../components/VideoClip';
 import { mediaUri } from './Studio';
 import { ago } from '../lib/util';
 import { switchModule } from '../components/ModuleSwitch';
@@ -284,7 +285,7 @@ export function HelpArticle({ navigation, route }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={a?.title ?? 'Help'} sub={a?.category ?? ''} />
       {err ? <LoadState err={err} onRetry={load} /> : !a ? <LoadState loading /> : <>
-        <Card style={{ marginBottom: 12 }}><Text style={{ lineHeight: 22, color: C.ink }}>{a.body ?? a.summary ?? ''}</Text>
+        <Card style={{ marginBottom: 12 }}><ArticleBody body={a.body ?? a.summary ?? ''} media={a.media} />
           {(a.steps ?? []).map((st: any, i: number) => <Text key={i} style={[T.body, { marginTop: 6 }]}>{i + 1}. {typeof st === 'string' ? st : st.text}</Text>)}</Card>
         {(a.actions ?? []).length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{a.actions.map((x: any) => <Btn key={x.route} small title={x.label} onPress={() => { try { navigation.navigate(x.route); } catch {} }} />)}</View> : null}
         <Card style={{ marginBottom: 12 }}><Text style={T.h3}>Was this helpful?</Text>
@@ -294,4 +295,22 @@ export function HelpArticle({ navigation, route }: any) {
       </>}
     </Screen>{toast}</View>
   );
+}
+
+/** EM-08-005 inline help media (vibeloop3 #343: media[{url, alt, caption, afterParagraph}]). Paragraphs are split on
+ *  blank lines; each item renders after paragraph N (0 = before the first). Videos open the in-app player. */
+function ArticleBody({ body, media }: { body: string; media?: { url: string; alt: string; caption?: string; afterParagraph?: number }[] }) {
+  const paras = String(body).split(/\n\s*\n/); const items = Array.isArray(media) ? media : [];
+  const at = (n: number) => items.filter(m => Math.max(0, Math.min(paras.length, Number(m.afterParagraph) || 0)) === n);
+  const show = (m: { url: string; alt: string; caption?: string }, k: string) => {
+    const uri = mediaUri(m.url) ?? m.url;
+    return (<View key={k} style={{ marginVertical: 8 }}>
+      {isVideoUrl(m.url) ? <View accessible accessibilityLabel={m.alt}><VideoClip uri={uri} h={200} autoPlay={false} muted={false} sound /></View> : <Image source={{ uri }} style={{ width: '100%', height: 200, borderRadius: 12 }} resizeMode="cover" accessible accessibilityLabel={m.alt} />}
+      {m.caption ? <Text style={[T.small, { marginTop: 4 }]}>{m.caption}</Text> : null}
+    </View>);
+  };
+  return (<View>
+    {at(0).map((m, i) => show(m, `m0-${i}`))}
+    {paras.map((p, i) => <View key={i}><Text style={{ lineHeight: 22, color: C.ink, marginTop: i ? 10 : 0 }}>{p}</Text>{at(i + 1).map((m, j) => show(m, `m${i + 1}-${j}`))}</View>)}
+  </View>);
 }
