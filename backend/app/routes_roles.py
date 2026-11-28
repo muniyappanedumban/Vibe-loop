@@ -9,6 +9,7 @@ from .perms import perm, user_perms, role_perms, granular_on, AREAS, PERMISSIONS
 GRANTABLE = set(PERMISSIONS) | set(ACTION_PERMS) | set(LIMITED)
 
 router = APIRouter()
+from .stepup import require_step_up as _stepup   # EM-19-031: re-confirm identity before role / scope / break-glass changes
 
 def owner_only(u: M.User = Depends(perm())) -> M.User:
     if u.role != "owner": raise HTTPException(403, f"Requires permission: {OWNER_ONLY}")
@@ -30,7 +31,7 @@ def matrix(u: M.User = Depends(perm("roles.read")), db: Session = Depends(get_db
 class RolePerms(BaseModel): perms: list[str] = Field(max_length=len(GRANTABLE))
 
 @router.put("/admin/roles/{role}")
-def set_role(role: str, b: RolePerms, u: M.User = Depends(owner_only), db: Session = Depends(get_db)):
+def set_role(role: str, b: RolePerms, u: M.User = Depends(owner_only), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
     if role not in EDITABLE_ROLES: raise HTTPException(400, "Unknown or locked role")
     bad = [p for p in b.perms if p not in GRANTABLE]
     if bad: raise HTTPException(400, f"Unknown permission: {bad[0]}")
@@ -42,7 +43,7 @@ def set_role(role: str, b: RolePerms, u: M.User = Depends(owner_only), db: Sessi
     return {"role": role, "perms": perms}
 
 @router.post("/admin/roles/{role}/reset")
-def reset_role(role: str, u: M.User = Depends(owner_only), db: Session = Depends(get_db)):
+def reset_role(role: str, u: M.User = Depends(owner_only), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
     if role not in EDITABLE_ROLES: raise HTTPException(400, "Unknown or locked role")
     if row := db.get(M.StaffRole, role): db.delete(row)
     audit(db, u.handle, "roles.reset", role); db.commit()
@@ -70,7 +71,7 @@ class CustomRoleIn(BaseModel):
     perms: list[str] = Field(default_factory=list, max_length=len(GRANTABLE))
 
 @router.put("/admin/custom-roles/{name}")
-def put_custom_role(name: str, b: CustomRoleIn, u: M.User = Depends(owner_only), db: Session = Depends(get_db)):
+def put_custom_role(name: str, b: CustomRoleIn, u: M.User = Depends(owner_only), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
     if not _re.fullmatch(r"[a-z][a-z0-9_]{2,30}", name): raise HTTPException(400, "Role name: lowercase letters, digits and _ (3–31)")
     bad = [g for g in b.groups if g not in PERMISSION_GROUPS] + [p for p in b.perms if p not in GRANTABLE]
     if bad: raise HTTPException(400, f"Unknown group or permission: {bad[0]}")
@@ -83,7 +84,7 @@ def put_custom_role(name: str, b: CustomRoleIn, u: M.User = Depends(owner_only),
     return {"name": name, **val}
 
 @router.delete("/admin/custom-roles/{name}")
-def delete_custom_role(name: str, u: M.User = Depends(owner_only), db: Session = Depends(get_db)):
+def delete_custom_role(name: str, u: M.User = Depends(owner_only), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
     from sqlalchemy import select
     if any((r.value or {}).get("name") == name for r in db.scalars(select(M.KV).where(M.KV.ns == CUSTOM_NS, M.KV.key.like("user:%")))):
         raise HTTPException(409, "Someone still holds this role — reassign them first")
@@ -95,7 +96,7 @@ def delete_custom_role(name: str, u: M.User = Depends(owner_only), db: Session =
 class AssignIn(BaseModel): name: str = Field(min_length=3, max_length=31)
 
 @router.post("/admin/users/{uid}/custom-role")
-def assign_custom_role(uid: str, b: AssignIn, u: M.User = Depends(owner_only), db: Session = Depends(get_db)):
+def assign_custom_role(uid: str, b: AssignIn, u: M.User = Depends(owner_only), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
     t = db.get(M.User, uid)
     if not t or t.role == "owner" or t.id == u.id: raise HTTPException(404, "User not found")
     if not db.get(M.KV, (CUSTOM_NS, f"def:{b.name}")): raise HTTPException(404, "No such role")

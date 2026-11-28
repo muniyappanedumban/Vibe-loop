@@ -24,6 +24,7 @@ from .security import audit, decode_access
 from .perms import perm
 
 router = APIRouter()
+from .stepup import require_step_up as _stepup   # EM-19-031: re-confirm identity before role / scope / break-glass changes
 SCOPE_NS, BG_NS = "staff_scope", "breakglass"
 BG_MAX_MIN = 60
 HUSH_PATHS = ("/admin/chat", "/admin/conv", "/admin/calls", "/admin/e2ee", "/admin/hush", "/admin/channels", "/admin/towns", "/admin/moods")
@@ -96,7 +97,7 @@ def get_scope(uid: str, u: M.User = Depends(perm("security")), db: Session = Dep
     _owner_or_security(u); return {"userId": uid, **scope(db, uid)}
 
 @router.put("/admin/staff/{uid}/scope")
-def put_scope(uid: str, b: ScopeIn, u: M.User = Depends(perm("security")), db: Session = Depends(get_db)):
+def put_scope(uid: str, b: ScopeIn, u: M.User = Depends(perm("security")), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
     _owner_or_security(u)
     from .perms import STAFF_ROLES
     t = db.get(M.User, uid)
@@ -113,7 +114,7 @@ def put_scope(uid: str, b: ScopeIn, u: M.User = Depends(perm("security")), db: S
 class BreakGlassIn(BaseModel): reason: str = Field(min_length=10, max_length=500); minutes: int = Field(default=30, ge=5, le=BG_MAX_MIN)
 
 @router.post("/admin/break-glass")
-def break_glass(b: BreakGlassIn, u: M.User = Depends(perm()), db: Session = Depends(get_db)):
+def break_glass(b: BreakGlassIn, u: M.User = Depends(perm()), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
     if u.role != "security_admin": raise HTTPException(403, "Emergency access is for security admins")
     if not u.totp_secret: raise HTTPException(403, "Turn on two-factor sign-in first")
     until = M.now_ms() + b.minutes * 60_000
