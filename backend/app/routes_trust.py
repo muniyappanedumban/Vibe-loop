@@ -162,6 +162,9 @@ def purge_user(db: Session, u: M.User, by: str):
         try: db.execute(text(f'DELETE FROM "{table}" WHERE "{col}" = :u'), {"u": uid}); sp.commit()
         except Exception as e: sp.rollback(); log.warning("purge %s.%s kept (%s)", table, col, type(e).__name__)
     for pr in db.scalars(select(M.Product).where(M.Product.creator_id == uid)): pr.active = False
+    sp = db.begin_nested()  # EM-09: Saathi conversations live in KV keyed by conversation id, owner inside the value
+    try: db.execute(text("DELETE FROM kv WHERE ns = 'assistantConv' AND value->>'user' = :u"), {"u": uid}); sp.commit()
+    except Exception: sp.rollback()
     gk = db.get(M.KV, ("guardian", uid))  # guardian consent record holds the guardian's name + email
     if gk: db.delete(gk)
     for p in db.scalars(select(M.Post).where(M.Post.author_id == uid)): p.hidden = True; p.text = ""; p.media_url = None
