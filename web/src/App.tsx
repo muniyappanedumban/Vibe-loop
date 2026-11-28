@@ -1,0 +1,62 @@
+import { useEffect, useState } from 'react';
+import { api, getToken, setToken, type Advertiser } from './api';
+import { useRoute } from './router';
+import { ErrorBox, Loading, useLoad } from './ui';
+import {
+  BillingPage, CampaignDetail, CampaignEdit, CampaignWizard, Campaigns, Dashboard, InvoiceDetail, Invoices, Leads, Library, Onboard, PaymentResult, Profile, Settings, SignIn, Support, isNoAccount,
+} from './pages';
+
+const NAV = [['/', 'Dashboard'], ['/campaigns', 'Campaigns'], ['/leads', 'Leads'], ['/library', 'Library'], ['/billing', 'Billing'], ['/invoices', 'Invoices'], ['/profile', 'Business'], ['/settings', 'Settings'], ['/support', 'Help']] as const;
+
+export default function App() {
+  const [tok, setTok] = useState(getToken);
+  useEffect(() => { const f = () => setTok(getToken()); addEventListener('vl-auth', f); return () => removeEventListener('vl-auth', f); }, []);
+  return tok ? <Workspace key={tok} /> : <SignIn />;
+}
+
+function Workspace() {
+  const route = useRoute();
+  const acc = useLoad(() => api<Advertiser>('/business/account'), []);
+  const [menu, setMenu] = useState(false);
+  const signOut = () => { api('/auth/logout', { method: 'POST' }).catch(() => undefined).finally(() => setToken(null)); };
+  const seg = route.split('/').filter(Boolean);
+
+  let body;
+  if (acc.error && isNoAccount(acc.error)) body = <Onboard done={acc.reload} />;
+  else if (acc.error) body = <ErrorBox error={acc.error} retry={acc.reload} />;
+  else if (!acc.data) body = <Loading />;
+  else {
+    const adv = acc.data;
+    if (seg[0] === 'campaigns' && seg[1] === 'new') body = <CampaignWizard adv={adv} />;
+    else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'edit') body = <CampaignEdit id={seg[1]} adv={adv} />;
+    else if (seg[0] === 'campaigns' && seg[1]) body = <CampaignDetail id={seg[1]} />;
+    else if (seg[0] === 'campaigns') body = <Campaigns />;
+    else if (seg[0] === 'leads') body = <Leads />;
+    else if (seg[0] === 'library') body = <Library />;
+    else if (seg[0] === 'billing' && seg[1] === 'result') body = <PaymentResult adv={adv} refresh={acc.reload} />;
+    else if (seg[0] === 'billing') body = <BillingPage adv={adv} refresh={acc.reload} />;
+    else if (seg[0] === 'invoices' && seg[1]) body = <InvoiceDetail id={seg[1]} />;
+    else if (seg[0] === 'invoices') body = <Invoices />;
+    else if (seg[0] === 'profile') body = <Profile adv={adv} />;
+    else if (seg[0] === 'settings') body = <Settings signOut={signOut} />;
+    else if (seg[0] === 'support') body = <Support />;
+    else body = <Dashboard adv={adv} />;
+  }
+  const active = '/' + (seg[0] ?? '');
+  return (
+    <div className="shell">
+      <a className="skip" href="#main">Skip to content</a>
+      <header className="top">
+        <button className="btn btn--icon menu-btn" aria-expanded={menu} aria-controls="nav" onClick={() => setMenu(!menu)} aria-label="Menu">☰</button>
+        <span className="brand">Glow <b>Adworks</b></span>
+        <span className="grow" />
+        {acc.data && <span className="muted small biz">{acc.data.businessName}</span>}
+        <button className="btn btn--link" onClick={signOut}>Sign out</button>
+      </header>
+      <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Adworks">
+        {NAV.map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
+      </nav>
+      <main id="main" tabIndex={-1}>{body}</main>
+    </div>
+  );
+}
