@@ -163,23 +163,29 @@ class Contacts(BaseModel):
     general: Channel | None = None; privacy: Channel | None = None; business: Channel | None = None; messaging_calls: Channel | None = None
     account_privacy: Channel | None = None; content_creator: Channel | None = None; moderation: Channel | None = None; website: Channel | None = None
 
-def contacts(db: Session) -> dict:
-    r = db.get(M.KV, ("support", "contacts")); return (r.value if r else None) or {}
+def contacts(db: Session, state: str | None = None) -> dict:
+    """National contacts; with a state, that state's channels (EM-11-007) replace the national ones channel by channel."""
+    r = db.get(M.KV, ("support", "contacts")); base = (r.value if r else None) or {}
+    if not state: return base
+    s = db.get(M.KV, ("support", f"contacts:{state.upper()[:4]}"))
+    return {**base, **((s.value if s else None) or {})}
 
 @router.get("/support/contacts")
-def public_contacts(module: str | None = Query(None, pattern="^(glow|hush)$"), db: Session = Depends(get_db)):
-    """Only channels an admin configured AND marked verified; nothing is invented."""
-    c = contacts(db); shared = [x for x in CHANNELS if x not in ("hush", "glow")]
+def public_contacts(module: str | None = Query(None, pattern="^(glow|hush)$"), state: str | None = Query(None, pattern="^[A-Za-z]{2,4}$"), db: Session = Depends(get_db)):
+    """Only channels an admin configured AND marked verified; nothing is invented. ?state=TN uses Tamil Nadu's own channels where set."""
+    c = contacts(db, state); shared = [x for x in CHANNELS if x not in ("hush", "glow")]
     want = [module, *shared] if module else list(CHANNELS)
     out = {k: {f: v for f, v in c[k].items() if v and f != "verified"} for k in want if k in c and c[k].get("verified")}
     return {"channels": out, "inApp": {"ticket": True, "path": "/speakup"}, "notice": NEVER}
 
 @router.get("/admin/support/contacts")
-def admin_contacts(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def admin_contacts(state: str | None = Query(None, pattern="^[A-Za-z]{2,4}$"), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    if state:
+        r = db.get(M.KV, ("support", f"contacts:{state.upper()}")); return {"contacts": (r.value if r else None) or {}, "state": state.upper(), "channels": list(CHANNELS)}
     return {"contacts": contacts(db), "channels": list(CHANNELS)}
 
 @router.put("/admin/support/contacts")
-def put_contacts(b: Contacts, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def put_contacts(b: Contacts, state: str | None = Query(None, pattern="^[A-Za-z]{2,4}$"), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     v = {k: x for k, x in b.model_dump().items() if x}
-    db.merge(M.KV(ns="support", key="contacts", value=v)); audit(db, a.handle, "support.contacts", ",".join(f"{k}:{'verified' if x.get('verified') else 'unverified'}" for k, x in v.items()))
+    db.merge(M.KV(ns="support", key=f"contacts:{state.upper()}" if state else "contacts", value=v)); audit(db, a.handle, "support.contacts", ",".join(f"{k}:{'verified' if x.get('verified') else 'unverified'}" for k, x in v.items()))
     db.commit(); return {"contacts": v}
