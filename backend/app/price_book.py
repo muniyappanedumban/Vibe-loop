@@ -120,17 +120,36 @@ META: dict[str, dict] = {
 
 HUSH_PLACEMENT_SKU = {f"hush_{n}": f"ads.hush_{n}_placement_rate" for n in ("inbox", "moods", "channels", "directory")}
 
-def status_of(section: str) -> str: return "historical" if section in HISTORICAL else "proposed" if section in PROPOSED else "approved"
+# Owner approval 28 Nov 2026 (to vibeloop3, "Glow ad rates as proposed"): the §7 Glow / approved-web ad rate card goes
+# live at exactly these amounts. Any other amount needs a new owner approval. Hush placement SKUs, platform/agency
+# fees, badge reviews and media unlocks stay PROPOSED. CPL is leads.valid_lead_response (₹1, already approved).
+OWNER_APPROVED: dict[str, int] = {f"ads.{k}": v for k, v in {
+    "campaign_setup": 500, "optional_creative_review": 0, "minimum_campaign_budget": 5000,
+    "cpm_per_1000_valid_impressions": 2000, "cpc_per_valid_click": 200, "cpv_per_qualified_view": 100,
+    "cpi_per_attributed_valid_install": 500, "cpa_per_approved_conversion": 1000, "fixed_placement_per_day": 9900}.items()}
+
+def status_of(section: str, code: str | None = None) -> str:
+    if code in OWNER_APPROVED: return "approved"
+    return "historical" if section in HISTORICAL else "proposed" if section in PROPOSED else "approved"
+
+def _in_range(section: str, code: str, price: int) -> bool:
+    if code in OWNER_APPROVED: return price == OWNER_APPROVED[code]
+    ft = META[section]["feeType"]
+    return ft in RANGE and RANGE[ft][0] <= price <= RANGE[ft][1]
 
 def check_live(section: str, code: str, price: int, active: bool, slab: dict | None = None):
     """Refuse any state that would put an unapproved amount live (the base price and every unit price of its slab)."""
     if not active: return
     if slab:
+        if code in OWNER_APPROVED: raise HTTPException(409, f"{code}: owner-approved fixed rate — no slab without a new approval")
         from .slabs import unit_amounts
         for x in unit_amounts(slab):
             if x: check_live(section, code, x, True)
-    st = status_of(section)
+    st = status_of(section, code)
     if st != "approved": raise HTTPException(409, f"{code}: {st} line — reference only, cannot be activated")
+    if code in OWNER_APPROVED:
+        if price != OWNER_APPROVED[code]: raise HTTPException(409, f"{code}: the owner approved ₹{OWNER_APPROVED[code] / 100:g}; a different amount needs a new approval")
+        return
     if META[section]["feeType"] not in RANGE: raise HTTPException(409, f"{code}: no owner-approved price range for this fee type yet")
     lo, hi = RANGE[META[section]["feeType"]]
     if not lo <= price <= hi: raise HTTPException(409, f"{code}: ₹{price / 100:g} is outside the approved range ₹{lo / 100:g}–₹{hi / 100:g}")
@@ -202,7 +221,7 @@ def ensure(db: Session) -> int:
     items = []
     for n, (s, aud, name, rupees, ref) in enumerate(SEED):
         c = code_of(s, name)
-        if not db.get(PriceItem, c): items.append(PriceItem(code=c, section=s, audience=aud, name=name, price=rupees * 100, refundable=ref, active=status_of(s) == "approved", order_no=n))
+        if not db.get(PriceItem, c): items.append(PriceItem(code=c, section=s, audience=aud, name=name, price=rupees * 100, refundable=ref, active=status_of(s, c) == "approved", order_no=n))
     db.add_all(items); db.flush()
     db.add(PriceBookVersion(version=1, snapshot=_snap(db.scalars(select(PriceItem))), note="Appendix B launch prices", by="system")); db.flush()
     return 1
@@ -211,10 +230,11 @@ def _reconcile(db: Session, v: int) -> int:
     """A book seeded before the India pricing spec: switch off historical lines, cap out-of-range live prices (new
     version; accepted quotes/orders keep their own snapshot — never retroactive)."""
     bad = [i for i in db.scalars(select(PriceItem).where(PriceItem.active.is_(True)))
-           if status_of(i.section) != "approved" or not RANGE[META[i.section]["feeType"]][0] <= i.price <= RANGE[META[i.section]["feeType"]][1]]
+           if status_of(i.section, i.code) != "approved" or not _in_range(i.section, i.code, i.price)]
     if not bad: return v
     for i in bad:
-        if status_of(i.section) == "approved": i.price = max(RANGE[META[i.section]["feeType"]][0], min(i.price, RANGE[META[i.section]["feeType"]][1]))
+        if i.code in OWNER_APPROVED: i.price = OWNER_APPROVED[i.code]
+        elif status_of(i.section, i.code) == "approved": i.price = max(RANGE[META[i.section]["feeType"]][0], min(i.price, RANGE[META[i.section]["feeType"]][1]))
         else: i.active = False
         i.updated_at = M.now_ms()
     v += 1
@@ -223,7 +243,7 @@ def _reconcile(db: Session, v: int) -> int:
 
 def ij(i: PriceItem, admin: bool = False) -> dict:
     d = {"code": i.code, "section": i.section, "audience": i.audience, "name": i.name, "price": i.price, "refundable": i.refundable, "note": NOTE.get(i.section),
-         "status": status_of(i.section), **META.get(i.section, {})}
+         "status": status_of(i.section, i.code), **META.get(i.section, {})}
     from sqlalchemy.orm import object_session
     if (sl := slab_of(object_session(i), i.code)): d["slab"] = sl
     if admin: d |= {"active": i.active, "draft": i.draft, "draftBy": i.draft_by or None, "updatedAt": i.updated_at}

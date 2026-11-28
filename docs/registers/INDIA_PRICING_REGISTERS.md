@@ -97,15 +97,15 @@ historical (V2 reference lines — never sold). "unset" = no amount; it can't go
 | `downloads.watermark_free_download` | downloads | Watermark-free download | unset | proposed | media_unlock | viewer | media_item | refund_if_not_delivered | no |
 | `downloads.uhd_download` | downloads | UHD download | unset | proposed | media_unlock | viewer | media_item | refund_if_not_delivered | no |
 | `downloads.watermark_free_repost` | downloads | Watermark-free repost | unset | proposed | media_unlock | viewer | media_item | refund_if_not_delivered | no |
-| `ads.campaign_setup` | ads | Campaign setup | 5 | proposed | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | no |
-| `ads.optional_creative_review` | ads | Optional creative review | unset | proposed | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | no |
-| `ads.minimum_campaign_budget` | ads | Minimum campaign budget | 50 | proposed | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | no |
-| `ads.cpm_per_1000_valid_impressions` | ads | CPM per 1,000 valid impressions | 20 | proposed | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | no |
-| `ads.cpc_per_valid_click` | ads | CPC per valid click | 2 | proposed | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | no |
-| `ads.cpv_per_qualified_view` | ads | CPV per qualified view | 1 | proposed | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | no |
-| `ads.cpi_per_attributed_valid_install` | ads | CPI per attributed valid install | 5 | proposed | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | no |
-| `ads.cpa_per_approved_conversion` | ads | CPA per approved conversion | 10 | proposed | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | no |
-| `ads.fixed_placement_per_day` | ads | Fixed placement per day | 99 | proposed | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | no |
+| `ads.campaign_setup` | ads | Campaign setup | 5 | approved | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | yes |
+| `ads.optional_creative_review` | ads | Optional creative review | 0 | approved | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | yes |
+| `ads.minimum_campaign_budget` | ads | Minimum campaign budget | 50 | approved | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | yes |
+| `ads.cpm_per_1000_valid_impressions` | ads | CPM per 1,000 valid impressions | 20 | approved | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | yes |
+| `ads.cpc_per_valid_click` | ads | CPC per valid click | 2 | approved | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | yes |
+| `ads.cpv_per_qualified_view` | ads | CPV per qualified view | 1 | approved | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | yes |
+| `ads.cpi_per_attributed_valid_install` | ads | CPI per attributed valid install | 5 | approved | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | yes |
+| `ads.cpa_per_approved_conversion` | ads | CPA per approved conversion | 10 | approved | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | yes |
+| `ads.fixed_placement_per_day` | ads | Fixed placement per day | 99 | approved | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | yes |
 | `ads.campaign_platform_fee` | ads | Campaign platform fee | unset | proposed | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | no |
 | `ads.agency_seat_setup` | ads | Agency seat setup | unset | proposed | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | no |
 | `ads.agency_managed_campaign_fee` | ads | Agency managed campaign fee | unset | proposed | ad_rate | advertiser | per_rate_card_unit | unspent_budget_refundable | no |
@@ -126,6 +126,9 @@ historical (V2 reference lines — never sold). "unset" = no amount; it can't go
 | `credit_packs.corporate_package` | credit_packs | Corporate package | 500 | approved | pack | buyer | pack | unused_credits_refundable_no_cash_out | yes |
 | `credit_packs.enterprise_package` | credit_packs | Enterprise package | 1000 | approved | pack | buyer | pack | unused_credits_refundable_no_cash_out | yes |
 
+Owner approval 28 Nov: the §7 Glow ad rate card is live at exactly its proposed amounts (setup ₹5, creative review ₹0,
+minimum budget ₹50, CPM ₹20/1,000, CPC ₹2, CPV ₹1, CPI ₹5, CPA ₹10, fixed placement ₹99/day; CPL = leads.valid_lead_response ₹1);
+any other amount needs a new approval. Hush placements, platform/agency fees, badge reviews and media unlocks stay proposed.
 Approved amount ranges (owner): service fee ₹1–₹9 · prepaid pack ₹10–₹1,000 · company review exactly ₹49 (refundable if not
 performed). Fee types without an owner-approved range (ad_rate, media_unlock, badge_review, historical) cannot go live.
 User-set prices (P-07): per-category min–max in `priceRanges` (PUT /admin/prices/ranges/{category}); none seeded.

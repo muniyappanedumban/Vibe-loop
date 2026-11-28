@@ -18,7 +18,7 @@ def _pay(client, r):
 def test_appendix_b_seeded_active(client, riya):
     r = client.get("/pricing").json()
     codes = {i["code"]: i for i in r["items"]}
-    live = [x for x in PB.SEED if PB.status_of(x[0]) == "approved"]
+    live = [x for x in PB.SEED if PB.status_of(x[0], PB.code_of(x[0], x[2])) == "approved"]
     assert len(codes) == len(live) and r["gstInclusive"] and r["minDirect"] == 1000
     assert codes["jobs.individual_job_posting"]["price"] == 500
     assert codes["verification.company_verification_review"]["price"] == 4900 and codes["verification.company_verification_review"]["refundable"]
@@ -124,6 +124,7 @@ def test_verification_fee_refunded_when_not_reviewed(client, riya, sandbox):
 
 def test_every_live_price_in_approved_range_and_tagged(client):
     for i in client.get("/pricing").json()["items"]:
+        if i["code"] in PB.OWNER_APPROVED: assert i["price"] == PB.OWNER_APPROVED[i["code"]], i["code"]; continue
         lo, hi = PB.RANGE[i["feeType"]]
         assert lo <= i["price"] <= hi, i["code"]
         assert all(i.get(k) for k in ("payer", "beneficiary", "unit", "module", "channel", "taxClass", "refundPolicy", "entitlement", "feeType", "status"))
@@ -156,9 +157,15 @@ def test_ad_rate_card_proposed_off_and_one_cpl():
     assert not any("lead" in n.lower() for _, _, n, *_ in ads) and PB.ADS_CPL == "leads.valid_lead_response"
 
 
-def test_ad_rate_card_cannot_go_live(client, admin):
-    assert "ads.cpc_per_valid_click" not in {i["code"] for i in client.get("/pricing").json()["items"]}
-    assert client.put("/admin/prices/ads.cpc_per_valid_click", json={"active": True}, headers=admin).status_code == 409
+def test_glow_rate_card_owner_approved_exact(client, admin):
+    live = {i["code"]: i for i in client.get("/pricing").json()["items"]}
+    assert all(c in live and live[c]["price"] == v for c, v in PB.OWNER_APPROVED.items())   # owner approval 28 Nov
+    assert live["ads.cpc_per_valid_click"]["status"] == "approved"
+    assert client.put("/admin/prices/ads.cpc_per_valid_click", json={"price": 300}, headers=admin).status_code == 409  # amount locked
+    assert client.put("/admin/prices/ads.cpc_per_valid_click", json={"slab": {"type": "per_unit", "unit": 200}}, headers=admin).status_code == 409
+    for c in (*PB.HUSH_PLACEMENT_SKU.values(), "ads.campaign_platform_fee", "ads.agency_seat_setup"):
+        assert c not in live
+        assert client.put(f"/admin/prices/{c}", json={"active": True}, headers=admin).status_code == 409
 
 
 def test_graduated_slab_simulator(client, admin, riya):
