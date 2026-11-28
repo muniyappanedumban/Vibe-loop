@@ -3,7 +3,9 @@
 //
 // What is in it: the text of your 1:1 and group chats as this phone shows them (end-to-end encrypted texts are decrypted
 // on this phone first), with who sent what and when. Photos, videos and voice notes are listed by name only.
-// Lock: PBKDF2-HMAC-SHA512 (120k rounds — a few seconds on a phone, random 16-byte salt) → 32-byte key → NaCl secretbox (XSalsa20-Poly1305).
+// Lock: PBKDF2-HMAC-SHA512, 210,000 rounds (OWASP 2023 figure for SHA-512; Argon2id isn't available in this build),
+// random 16-byte salt → 32-byte key → NaCl secretbox (XSalsa20-Poly1305). Passphrase: at least 10 characters.
+// Opening refuses round counts outside MIN_ROUNDS..MAX_ROUNDS, so a crafted file can't freeze the phone.
 // Lose the passphrase and the file can't be opened — by anyone, including us.
 import nacl from 'tweetnacl';
 import { encodeBase64, decodeBase64, encodeUTF8, decodeUTF8 } from 'tweetnacl-util';
@@ -11,7 +13,10 @@ import { call } from '../lib/api';
 import { decrypt } from './e2ee';
 import type { Conv, Msg } from './useChat';
 
-export const ROUNDS = 120_000;
+export const ROUNDS = 210_000;
+export const MIN_ROUNDS = 120_000;   // v1 files (made before 28 Nov review) used 120k and still open
+export const MAX_ROUNDS = 1_000_000;
+export const MIN_PASS = 10;
 const BLOCK = 128;
 
 function hmac(key: Uint8Array, msg: Uint8Array): Uint8Array {
@@ -34,6 +39,7 @@ export type BackupConv = { id: string; title: string; group: boolean; messages: 
 export type Backup = { app: 'vibeloop-hush'; v: 1; madeAt: number; convs: BackupConv[] };
 
 export function lock(data: Backup, pass: string): string {
+  if (pass.length < MIN_PASS) throw new Error(`Use a passphrase of at least ${MIN_PASS} characters`);
   const salt = nacl.randomBytes(16), nonce = nacl.randomBytes(24), key = deriveKey(pass, salt);
   const box = nacl.secretbox(decodeUTF8(JSON.stringify(data)), nonce, key);
   return JSON.stringify({ format: 'vibeloop-hush-backup', v: 1, kdf: { alg: 'pbkdf2-sha512', rounds: ROUNDS, salt: encodeBase64(salt) }, nonce: encodeBase64(nonce), box: encodeBase64(box) });
@@ -41,7 +47,9 @@ export function lock(data: Backup, pass: string): string {
 export function unlock(file: string, pass: string): Backup {
   let f: any; try { f = JSON.parse(file); } catch { throw new Error('This is not a Hush backup file'); }
   if (f?.format !== 'vibeloop-hush-backup' || f.v !== 1) throw new Error('This is not a Hush backup file');
-  const key = deriveKey(pass, decodeBase64(f.kdf.salt), Number(f.kdf.rounds) || ROUNDS);
+  const rounds = Number(f.kdf?.rounds);
+  if (f.kdf?.alg !== 'pbkdf2-sha512' || !Number.isInteger(rounds) || rounds < MIN_ROUNDS || rounds > MAX_ROUNDS) throw new Error('This backup file uses settings this app won\'t open');
+  const key = deriveKey(pass, decodeBase64(f.kdf.salt), rounds);
   const open = nacl.secretbox.open(decodeBase64(f.box), decodeBase64(f.nonce), key);
   if (!open) throw new Error('Wrong passphrase, or the file was changed');
   return JSON.parse(encodeUTF8(open));
@@ -51,12 +59,22 @@ const textOf = (m: Msg & { plain?: string | null; attachment?: any; enc?: any },
   m.deleted ? '(deleted)' : plain ?? (m.enc ? '(could not decrypt on this phone)' : m.kind === 'file' || m.kind === 'voice' ? `[${m.kind === 'voice' ? 'voice note' : 'file'}${m.attachment?.name ? ': ' + m.attachment.name : ''}]` : m.text ?? '');
 
 /** Collect every chat this account can read. Snaps / view-once are never included. */
-export async function collect(convs: Conv[], onProgress?: (done: number, total: number) => void): Promise<Backup> {
+export async function collect(convs: Conv[], onProgress?: (done: number, total: number) => void, get: (path: string) => Promise<any[]> = p => call<any[]>('GET', p)): Promise<Backup> {
   const out: BackupConv[] = [];
   for (let i = 0; i < convs.length; i++) {
     const c: any = convs[i]; onProgress?.(i, convs.length);
-    let msgs: any[] = [];
-    try { msgs = await call<any[]>('GET', `/conv/${c.id}/messages`); } catch { continue; }
+    // Every message, not just the newest page: walk back with before=<oldest at>. Messages sharing a millisecond at a
+    // page edge are caught by asking for oldest+1 and dropping ids we already have; stop when a page adds nothing.
+    const seen = new Set<string>(); let msgs: any[] = []; let before: number | undefined; let failed = false;
+    for (let guard = 0; guard < 2000; guard++) {
+      let page: any[];
+      try { page = await get(`/conv/${c.id}/messages?limit=100${before !== undefined ? `&before=${before}` : ''}`); } catch { failed = true; break; }
+      const fresh = page.filter(m => !seen.has(m.id)); fresh.forEach(m => seen.add(m.id));
+      if (!fresh.length) break;
+      msgs = [...fresh, ...msgs]; before = Math.min(...page.map(m => m.at)) + 1;
+      if (page.length < 100) break;
+    }
+    if (failed && !msgs.length) continue;
     const peer = !c.group ? c.members?.[0]?.id : null;
     const rows = [];
     for (const m of msgs) {

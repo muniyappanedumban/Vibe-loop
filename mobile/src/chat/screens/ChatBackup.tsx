@@ -8,7 +8,7 @@ import { CScreen, CHeader, CCard, CBtn, CInput, CNotReady, useCToast } from '../
 import { CC } from '../theme';
 import { useChat } from '../useChat';
 import { useFeature } from '../../lib/config';
-import { collect, lock, unlock, Backup } from '../backup';
+import { collect, lock, unlock, Backup, MIN_PASS } from '../backup';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // CAT10K M044.A02/A03/A09: last backup (when, how many chats, where you said you saved it) and an optional monthly
@@ -31,7 +31,7 @@ export function ChatBackup({ navigation }: any) {
   if (!on) return <CScreen><CHeader title="Back up chats" /><CNotReady what="Chat backup is switched off" why="VibeLoop hasn't turned this on yet." /></CScreen>;
 
   const make = async () => {
-    if (p1.length < 8) return show('Use a passphrase of at least 8 characters', true);
+    if (p1.length < MIN_PASS) return show(`Use a passphrase of at least ${MIN_PASS} characters`, true);
     if (p1 !== p2) return show('The two passphrases are different', true);
     try {
       setBusy('Reading your chats…');
