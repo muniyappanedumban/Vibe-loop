@@ -88,20 +88,9 @@ RANGE = {"service": (100, 900), "pack": (1000, 100_000), "review": (4900, 4900)}
 
 
 def graduated(tiers: list[dict], qty: int) -> dict:
-    """§5 slab simulator. tiers: [{"from": 1, "to": 10, "unit": 500}, {"from": 11, "to": 50, "unit": 400}, {"from": 51, "unit": 300}]
-    (paise, inclusive bounds, last tier open). Rejects gaps/overlaps. Returns itemised lines + total; no auto discounts."""
-    if qty < 1: raise ValueError("qty must be ≥ 1")
-    exp = 1; lines = []; left = qty
-    for n, t in enumerate(tiers):
-        if t["from"] != exp: raise ValueError(f"tier {n + 1}: gap or overlap at {exp}")
-        hi = t.get("to")
-        if hi is None and n != len(tiers) - 1: raise ValueError("only the last tier may be open-ended")
-        if hi is not None and hi < t["from"]: raise ValueError(f"tier {n + 1}: to < from")
-        take = left if hi is None else min(left, hi - t["from"] + 1)
-        if take > 0: lines.append({"from": t["from"], "to": hi, "qty": take, "unit": t["unit"], "amount": take * t["unit"]}); left -= take
-        exp = (hi or 0) + 1
-    if left: raise ValueError("quantity exceeds the last tier")
-    return {"lines": lines, "total": sum(x["amount"] for x in lines)}
+    """Back-compat wrapper over the slab engine (graduated tiers)."""
+    from .slabs import compute
+    return compute({"type": "graduated", "tiers": tiers}, qty)
 _SVC = dict(payer="buyer", beneficiary="platform", unit="item", channel="app_web", taxClass="gst_inclusive_pending_ca_review",
             refundPolicy="refund_if_not_delivered", entitlement="one_service", feeType="service")
 META: dict[str, dict] = {
@@ -127,9 +116,13 @@ HUSH_PLACEMENT_SKU = {f"hush_{n}": f"ads.hush_{n}_placement_rate" for n in ("inb
 
 def status_of(section: str) -> str: return "historical" if section in HISTORICAL else "proposed" if section in PROPOSED else "approved"
 
-def check_live(section: str, code: str, price: int, active: bool):
-    """Refuse any state that would put an unapproved amount live."""
+def check_live(section: str, code: str, price: int, active: bool, slab: dict | None = None):
+    """Refuse any state that would put an unapproved amount live (the base price and every unit price of its slab)."""
     if not active: return
+    if slab:
+        from .slabs import unit_amounts
+        for x in unit_amounts(slab):
+            if x: check_live(section, code, x, True)
     st = status_of(section)
     if st != "approved": raise HTTPException(409, f"{code}: {st} line — reference only, cannot be activated")
     lo, hi = RANGE[META[section]["feeType"]]
@@ -176,7 +169,24 @@ class OrderLine(Base):
     status: Mapped[str] = mapped_column(String(10), default="pending")  # pending | paid | refunded
 
 
-def _snap(items) -> dict: return {i.code: {"price": i.price, "active": i.active, "name": i.name} for i in items}
+def slab_of(db: Session, code: str) -> dict | None:
+    r = db.get(M.KV, ("priceSlabs", code)); return r.value if r else None
+
+def _snap(items) -> dict:
+    """Book version snapshot, incl. each item's live slab (rollback restores it for FUTURE quotes only)."""
+    from sqlalchemy.orm import object_session
+    out = {}
+    for i in items:
+        sl = slab_of(object_session(i), i.code)
+        out[i.code] = {"price": i.price, "active": i.active, "name": i.name, **({"slab": sl} if sl else {})}
+    return out
+
+def _set_slab(db: Session, code: str, slab: dict | None):
+    r = db.get(M.KV, ("priceSlabs", code))
+    if slab is None:
+        if r: db.delete(r)
+    else: db.merge(M.KV(ns="priceSlabs", key=code, value=slab))
+    db.flush()
 
 def ensure(db: Session) -> int:
     """Seed Appendix B once (as version 1); returns the current book version."""
@@ -207,6 +217,8 @@ def _reconcile(db: Session, v: int) -> int:
 def ij(i: PriceItem, admin: bool = False) -> dict:
     d = {"code": i.code, "section": i.section, "audience": i.audience, "name": i.name, "price": i.price, "refundable": i.refundable, "note": NOTE.get(i.section),
          "status": status_of(i.section), **META.get(i.section, {})}
+    from sqlalchemy.orm import object_session
+    if (sl := slab_of(object_session(i), i.code)): d["slab"] = sl
     if admin: d |= {"active": i.active, "draft": i.draft, "draftBy": i.draft_by or None, "updatedAt": i.updated_at}
     return d
 
@@ -293,7 +305,14 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
         if (i.section in REF_SECTIONS) != bool(ln.ref): raise HTTPException(400, f"{ln.code}: media reference {'required' if i.section in REF_SECTIONS else 'not allowed'}")
         x = lines.setdefault(f"{i.code}|{ln.ref or ''}", {"code": i.code, "name": i.name, "unitPrice": i.price, "qty": 0, "refundable": i.refundable, **({"ref": ln.ref} if ln.ref else {})})
         x["qty"] = 1 if ln.ref else min(MAX_QTY, x["qty"] + ln.qty)  # one unlock per media item
-    for x in lines.values(): x["amount"] = x["unitPrice"] * x["qty"]
+    from .slabs import compute, SlabError
+    for x in lines.values():
+        sl = slab_of(db, x["code"])
+        if sl:
+            try: r = compute(sl, x["qty"])
+            except SlabError as e: raise HTTPException(400, f"{x['code']}: {e}")
+            x["amount"], x["slab"] = r["total"], {"type": r["type"], "lines": r["lines"]}  # frozen into the quote
+        else: x["amount"] = x["unitPrice"] * x["qty"]
     sub = sum(x["amount"] for x in lines.values())
     q = ServiceQuote(user_id=u.id, book_version=v, lines=list(lines.values()), subtotal=sub, discount=0, total=sub, expires_at=M.now_ms() + QUOTE_TTL)
     db.add(q); db.commit(); return qj(db, q)
@@ -381,14 +400,20 @@ def admin_list(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
 
 class DraftIn(BaseModel):
     price: int | None = Field(default=None, ge=100, le=10_000_000)  # paise: ₹1 – ₹1,00,000
+    slab: dict | None = None; clearSlab: bool = False  # §5 stored slab (see slabs.py); clearSlab drops the live slab on publish
     active: bool | None = None; name: str | None = Field(default=None, min_length=2, max_length=80)
 
 @router.put("/admin/prices/{code}")
 def put_draft(code: str, b: DraftIn, a: M.User = Depends(perm("pricing.write")), db: Session = Depends(get_db)):
     ensure(db); i = _item(db, code)
-    d = {k: v for k, v in b.model_dump().items() if v is not None}
-    if not d: raise HTTPException(400, "Nothing to change")
-    nd = {**(i.draft or {}), **d}; check_live(i.section, code, nd.get("price", i.price), nd.get("active", i.active))
+    d = {k: v for k, v in b.model_dump(exclude={"clearSlab"}).items() if v is not None}
+    if b.clearSlab: d["slab"] = None
+    if not d and not b.clearSlab: raise HTTPException(400, "Nothing to change")
+    if d.get("slab"):
+        from .slabs import validate, SlabError
+        try: validate(d["slab"])
+        except SlabError as e: raise HTTPException(400, f"Slab: {e}")
+    nd = {**(i.draft or {}), **d}; check_live(i.section, code, nd.get("price", i.price), nd.get("active", i.active), nd["slab"] if "slab" in nd else slab_of(db, code))
     i.draft = {**(i.draft or {}), **d}; i.draft_by = a.handle; i.updated_at = M.now_ms()
     audit(db, a.handle, "price.draft", f"{code} {d}"[:300]); db.commit(); return ij(i, True)
 
@@ -398,12 +423,17 @@ def drop_draft(code: str, a: M.User = Depends(perm("pricing.write")), db: Sessio
     audit(db, a.handle, "price.draft_drop", code); db.commit(); return ij(i, True)
 
 class SimIn(BaseModel):
-    tiers: list[dict] = Field(min_length=1, max_length=20); qty: int = Field(ge=1, le=1_000_000)
+    tiers: list[dict] | None = Field(default=None, max_length=20); slab: dict | None = None; code: str | None = Field(default=None, max_length=60)
+    qty: int = Field(ge=1, le=100_000_000)
 
 @router.post("/admin/prices/simulate")
-def simulate(b: SimIn, a: M.User = Depends(FIN)):
+def simulate(b: SimIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """Quote simulator (preview only — nothing is saved or charged)."""
-    try: return graduated(b.tiers, b.qty)
+    from .slabs import compute
+    sl = b.slab or ({"type": "graduated", "tiers": b.tiers} if b.tiers else None)
+    if not sl and b.code: sl = (_item(db, b.code).draft or {}).get("slab") or slab_of(db, b.code)
+    if not sl: raise HTTPException(400, "Give a slab, tiers or a price code with a slab")
+    try: return compute(sl, b.qty)
     except (ValueError, KeyError, TypeError) as e: raise HTTPException(400, str(e))
 
 class PublishIn(BaseModel): note: str = Field(default="", max_length=300)
@@ -419,7 +449,7 @@ def publish(b: PublishIn, a: M.User = Depends(perm("pricing.approve")), db: Sess
     drafts = [i for i in drafts if i.draft]
     if not drafts: raise HTTPException(409, "No drafts to publish")
     from . import makerchecker as MC  # a price change is a policy change: second person when maker-checker is on
-    for i in drafts: check_live(i.section, i.code, i.draft.get("price", i.price), i.draft.get("active", i.active))
+    for i in drafts: check_live(i.section, i.code, i.draft.get("price", i.price), i.draft.get("active", i.active), i.draft["slab"] if "slab" in i.draft else slab_of(db, i.code))
     # Four eyes even with the maker-checker switch off: staff can't publish their own drafts. The owner may
     # (single-owner bootstrap) and it is audited as self-approved.
     own = [i.code for i in drafts if i.draft_by == a.handle]
@@ -429,6 +459,7 @@ def publish(b: PublishIn, a: M.User = Depends(perm("pricing.approve")), db: Sess
     for i in drafts:
         for k in ("price", "active", "name"):
             if k in i.draft: setattr(i, k, i.draft[k])
+        if "slab" in i.draft: _set_slab(db, i.code, i.draft["slab"])
         i.draft, i.draft_by, i.updated_at = None, "", M.now_ms()
     v = _new_version(db, a, b.note or f"{len(drafts)} change(s)")
     audit(db, a.handle, "price.publish", f"v{v} {[i.code for i in drafts]}"[:300]); db.commit()
@@ -451,9 +482,10 @@ def rollback(b: RollbackIn, a: M.User = Depends(perm("pricing.approve")), db: Se
     for i in db.scalars(select(PriceItem)):
         s = x.snapshot.get(i.code)
         if s:
-            try: check_live(i.section, i.code, s["price"], s["active"])
+            try: check_live(i.section, i.code, s["price"], s["active"], s.get("slab"))
             except HTTPException: s = {**s, "active": False}  # never re-activate an unapproved line by rolling back
             i.price, i.active, i.name = s["price"], s["active"], s["name"]
+            _set_slab(db, i.code, s.get("slab"))
         else: i.active = False  # added after that version: switched off, not deleted
         i.draft, i.draft_by, i.updated_at = None, "", M.now_ms()
     v = _new_version(db, a, f"rollback to v{b.version}")
