@@ -20,7 +20,7 @@ import { SignInNeeded } from './Chats';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function ChatMe({ navigation }: any) {
-  const moSplit = useMotion('hush.privacy_split');
+  const moSplit = useMotion('hush.privacy_split'); const moFan = useMotion('both.account_switcher');
   const st = useChat(); const sess = useSession(); const tr = useT(); const p = st.profile; const { toast, show } = useCToast(); const feats = useConfig(s => s.cfg.features);
   const [chatBio, setChatBio] = useState(p?.chat_bio ?? ''); const [socialBio, setSocialBio] = useState(p?.social_bio ?? '');
   useEffect(() => { setChatBio(p?.chat_bio ?? ''); setSocialBio(p?.social_bio ?? ''); }, [p?.chat_bio, p?.social_bio]);
@@ -38,12 +38,12 @@ export function ChatMe({ navigation }: any) {
 
       <Text style={[ct.tiny, { marginTop: 16, marginBottom: 8 }]}>ACCOUNTS · {sess.accounts.length}/{MAX_ACCOUNTS}</Text>
       <CCard>
-        {sess.accounts.map(a => (
-          <CRow key={a.id} title={a.name} sub={a.handle + (a.id === sess.activeId ? ' · active' : '')} right={a.id === sess.activeId ? <ChatIcon name="check" size={20} color={CC.teal} /> : (
+        {sess.accounts.map((a, i) => (
+          <Fx key={a.id} on={moFan} kind="fan" trigger={i}><CRow title={a.name} sub={a.handle + (a.id === sess.activeId ? ' · active' : '')} right={a.id === sess.activeId ? <ChatIcon name="check" size={20} color={CC.teal} /> : (
             <View style={{ flexDirection: 'row', gap: 6 }}>
               <CBtn small title="Switch" onPress={() => switchAccount(a.id).then(() => { chat.reset(); chat.loadAll(); loadConfig(); show(`Now using ${a.handle}`); }).catch(e => show(e.message, true))} />
               <Pressable onPress={() => forgetAccount(a.id).then(() => show('Account removed from this device'))} style={s.x} accessibilityLabel={`Remove ${a.handle}`}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable>
-            </View>)} />))}
+            </View>)} /></Fx>))}
         <CBtn small kind="ghost" icon="plus" title={sess.accounts.length >= MAX_ACCOUNTS ? 'Account limit reached (5)' : 'Add another account'} disabled={sess.accounts.length >= MAX_ACCOUNTS} onPress={() => navigation.navigate('SignIn', { add: true })} />
       </CCard>
 

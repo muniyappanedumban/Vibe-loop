@@ -1,3 +1,4 @@
+import { Fx, useMotion } from '../lib/motion';
 import React, { useEffect, useMemo, useState } from 'react';
 import { call, online } from '../lib/api';
 import { View, Text, Pressable, StyleSheet, TextInput, ScrollView } from 'react-native';
@@ -14,6 +15,7 @@ import { ago } from '../lib/util';
 // (Direct messages live in the Chat module — src/chat/screens. The old Social-side message screens were removed to avoid duplicates.)
 
 export function Search({ navigation, route }: any) {
+  const moFocus = useMotion('both.search_bar_focus'); const [focused, setFocused] = useState(0);
   const [q, setQ] = useState(route?.params?.q ?? 'chai');
   const st = useSocial(); const loops = useStore(s => s.loops);
   const k = q.trim().toLowerCase();
@@ -58,7 +60,7 @@ export function Search({ navigation, route }: any) {
   return (
     <Screen>
       <Header title="Seek" sub={k ? `${count} results for “${q}”` : 'People, Drops, Hoods, messages, VibeMoji'} />
-      <View style={s.searchBox}><Icon name="search" size={18} color={C.inkSoft} /><TextInput autoFocus value={q} onChangeText={setQ} onSubmitEditing={saveQ} returnKeyType="search" placeholder="Search VibeLoop" placeholderTextColor="#A6A2BC" style={{ flex: 1, fontSize: 16, fontWeight: '600', color: C.ink }} />{q ? <Pressable onPress={() => setQ('')}><Icon name="close" size={18} color={C.inkSoft} /></Pressable> : null}</View>
+      <Fx on={moFocus} kind="pop" trigger={focused} style={s.searchBox}><Icon name="search" size={18} color={C.inkSoft} /><TextInput onFocus={() => setFocused(f => f + 1)} autoFocus value={q} onChangeText={setQ} onSubmitEditing={saveQ} returnKeyType="search" placeholder="Search VibeLoop" placeholderTextColor="#A6A2BC" style={{ flex: 1, fontSize: 16, fontWeight: '600', color: C.ink }} />{q ? <Pressable onPress={() => setQ('')}><Icon name="close" size={18} color={C.inkSoft} /></Pressable> : null}</Fx>
       {!k ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>{['chai', 'food', 'Mumbai', 'money', 'cricket', 'Sunny', 'Live'].map(x => <Chip key={x} label={x} icon="search" onPress={() => setQ(x)} />)}</View> : null}
       {!k && hist.length ? <Section title="Recent searches" action="Clear all" onAction={() => clearHist()}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{hist.map(h => <Chip key={h.q} label={h.q} icon="clock" onPress={() => setQ(h.q)} />)}</View>
