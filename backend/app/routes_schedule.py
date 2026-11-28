@@ -80,6 +80,9 @@ def schedule_loop(stop: threading.Event, every_sec: int = 30):
         db = SessionLocal()
         try: publish_due(db)
         except Exception: log.exception("scheduled-post publish failed"); db.rollback()
+        try:
+            from . import planner; planner.remind_due(db)  # CAT10K M035/M036 task reminders + event alerts
+        except Exception: log.exception("planner reminders failed"); db.rollback()
         finally: db.close()
 
 

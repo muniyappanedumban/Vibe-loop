@@ -27,7 +27,8 @@ CATEGORY = {"message": "messages", "mention": "social", "friend": "social", "pin
             "gift": "money", "earning": "money", "payment": "money", "subscription": "money", "business": "money", "tip": "money",
             "orbit": "location",
             "campaign": "social",  # ADMIN-7 marketing campaigns: off with the Social push switch
-            "copyright": "account", "approval": "account", "test": "account"}
+            "copyright": "account", "approval": "account", "test": "account",
+            "reminder": "account"}  # CAT10K planner task reminders + event alerts
 CATEGORIES = ("messages", "calls", "social", "money", "location", "account")
 PUSH_KINDS = set(CATEGORY)
 RECEIPT_URL = "https://exp.host/--/api/v2/push/getReceipts"
