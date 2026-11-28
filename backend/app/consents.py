@@ -45,6 +45,15 @@ def state(db: Session, uid: str) -> dict:
                   "needsConsent": d in REQUIRED and not cur, "at": last.at if last else None}
     return out
 
+def marketing_ok(db: Session, uids: set[str]) -> set[str]:
+    """Who, among these accounts, currently agrees to marketing (latest record accepted, at the current version).
+    Notification campaigns send only to them (DPDP s.6: consent must be specific; marketing is optional)."""
+    if not uids: return set()
+    cur = versions(db)["marketing"]
+    last = select(ConsentRecord.user_id, func.max(ConsentRecord.id).label("mid")).where(ConsentRecord.document == "marketing", ConsentRecord.user_id.in_(uids)) \
+        .group_by(ConsentRecord.user_id).subquery()
+    return set(db.scalars(select(ConsentRecord.user_id).join(last, ConsentRecord.id == last.c.mid).where(ConsentRecord.accepted.is_(True), ConsentRecord.version == cur)))
+
 def history(db: Session, uid: str) -> list[dict]:
     return [{"document": r.document, "version": r.version, "accepted": r.accepted, "at": r.at}
             for r in db.scalars(select(ConsentRecord).where(ConsentRecord.user_id == uid).order_by(ConsentRecord.id))]
