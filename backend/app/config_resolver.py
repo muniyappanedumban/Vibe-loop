@@ -183,7 +183,8 @@ def followers(db: Session, uid: str) -> int:
 META_KEY = "cfg:meta"
 
 def _meta(db: Session) -> dict:
-    return {"layers": layers(db), "zones": zones(db), "slabs": slabs(db), "langs": languages(db), "ver": version(db)}
+    return {"layers": layers(db), "zones": zones(db), "slabs": slabs(db), "langs": languages(db), "ver": version(db),
+            "rollouts": kv(db, "appcfg", "featureRollouts") or {}, "holds": kv(db, "appcfg", "featureHolds") or {}}
 
 def invalidate(db: Session | None = None):
     """Drop the cached config inputs. Called by every config write (routes_config.bump). With a session, the session is marked
@@ -198,7 +199,7 @@ def invalidate(db: Session | None = None):
         event.listen(db, "after_commit", _after, once=True)
         event.listen(db, "after_rollback", lambda sess: sess.info.pop("cfg_dirty", None), once=True)
 
-def resolve(db: Session, user: M.User | None = None, country: str | None = None, lang: str | None = None, slab: str | None = None) -> dict:
+def resolve(db: Session, user: M.User | None = None, country: str | None = None, lang: str | None = None, slab: str | None = None, narrow: bool = True) -> dict:
     """Layered config for one viewer. Inputs (KV rows) and outputs are cached for CONFIG_CACHE_TTL_SEC (app.cache); config
     writes invalidate. Output depends only on (version, country, zone, slab, lang), so many users share one cache entry."""
     from .cache import cache
@@ -210,8 +211,12 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     lang = (lang or p.get("lang") or m["langs"].get("default", "en")).lower()[:3]
     slab = slab or slab_for(followers(db, user.id) if user else 0, m["slabs"])
     zone = zone_for(country, m["zones"])
-    return cache.get_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}", ttl,
-                            lambda: resolve_with(m["layers"], country, zone, slab, lang, m["ver"], m["langs"]))
+    cfg = cache.get_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}", ttl,
+                           lambda: resolve_with(m["layers"], country, zone, slab, lang, m["ver"], m["langs"]))
+    if not narrow: return cfg
+    from . import feature_registry as FR  # §04: protected keys, holds, dependencies, per-user rollout cohorts (deny wins)
+    feats, _ = FR.apply(cfg["features"], m.get("rollouts") or {}, m.get("holds") or {}, user.id if user else None)
+    return {**cfg, "features": feats}
 
 def validate_layer(key: str, override, existing: dict) -> str | None:
     """Return an error message, or None if the layer is valid."""
