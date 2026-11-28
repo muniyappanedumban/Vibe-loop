@@ -88,17 +88,43 @@ def peek_rules(m: M.ChatMsg) -> tuple[int, int | None]:
     r = m.ref if isinstance(m.ref, dict) and m.ref.get("type") == "peek" else {}
     return (int(r.get("limit") or 1), r.get("until"))
 
-def conv_json(db: Session, c: M.Conv, me: M.User) -> dict:
+def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> dict:
+    """`pre` (from prefetch_convs) carries members, last messages, unread counts and key holders for a whole list,
+    so the chat list costs a fixed number of queries instead of several per conversation (PERF-2)."""
     st = my_state(c, me.id)
-    others = [x for x in (db.get(M.User, i) for i in c.members if i != me.id) if x]  # identity map: primed in one query by list_convs
-    last = db.scalar(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, live_filter(M.now_ms())).order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(1))
+    if pre is None: others = [x for x in (db.get(M.User, i) for i in c.members if i != me.id) if x]
+    else: others = [pre["users"][i] for i in c.members if i != me.id and i in pre["users"]]
+    last = pre["last"].get(c.id) if pre is not None else db.scalar(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, live_filter(M.now_ms())).order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(1))
     lt = None
     if last: lt = {"text": "" if last.deleted or last.kind in ("viewonce", "snap") or last.enc else (last.text or (last.poll or {}).get("q", "")), "at": last.at, "from": me_id(last.sender, me)}
     title = c.title if c.group else (others[0].name if others else c.title)
+    unread = pre["unread"].get(c.id, 0) if pre is not None else unread_count(db, c, me)
+    e2ee = (not c.group and len(c.members) == 2 and all(m in pre["keys"] for m in c.members)) if pre is not None else conv_e2ee(db, c)
     return {"id": c.id, "title": title, "group": c.group, "members": [user_json(x) for x in others], "folder": st.get("folder"),
             "muted": bool(st.get("muted")), "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
             "fadeSec": c.fade_sec, "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
-            "unread": unread_count(db, c, me), "last": lt, "e2ee": conv_e2ee(db, c), "archived": bool(st.get("archived"))}
+            "unread": unread, "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived"))}
+
+def prefetch_convs(db: Session, convs: list, me: M.User) -> dict:
+    """Four queries for any number of conversations: members, last live message per conv, unread per conv, key holders."""
+    from sqlalchemy import values, String as S_, BigInteger as B_, column
+    now = M.now_ms(); ids = [c.id for c in convs]
+    member_ids = {i for c in convs for i in c.members}
+    users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(member_ids or {""})))}
+    last = {}
+    if ids:
+        for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id.in_(ids), live_filter(now))
+                            .order_by(M.ChatMsg.conv_id, M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).distinct(M.ChatMsg.conv_id)):
+            last[m.conv_id] = m
+    unread = {}
+    if ids:
+        lr = values(column("cid", S_), column("lr", B_), name="lr").data([(c.id, int(my_state(c, me.id).get("lastRead", 0) or 0)) for c in convs])
+        q = (select(M.ChatMsg.conv_id, func.count()).join(lr, lr.c.cid == M.ChatMsg.conv_id)
+             .where(M.ChatMsg.sender != me.id, M.ChatMsg.at > lr.c.lr, M.ChatMsg.deleted == False, live_filter(now)).group_by(M.ChatMsg.conv_id))  # noqa: E712
+        unread = dict(db.execute(q).all())
+    pair_members = {i for c in convs if not c.group and len(c.members) == 2 for i in c.members}
+    keys = set(db.scalars(select(M.DeviceKey.user_id).where(M.DeviceKey.user_id.in_(pair_members)).distinct())) if pair_members else set()
+    return {"users": users, "last": last, "unread": unread, "keys": keys}
 
 def conv_e2ee(db: Session, c: M.Conv) -> bool:
     if c.group or len(c.members) != 2: return False
@@ -119,9 +145,8 @@ class ConvIn(BaseModel):
 @router.get("/conv")
 def list_convs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     convs = my_convs(db, u)
-    ids = {i for c in convs for i in c.members if i != u.id}
-    if ids: db.scalars(select(M.User).where(M.User.id.in_(ids))).all()  # batch-load members (avoids N+1 db.get per conv)
-    out = [conv_json(db, c, u) for c in convs]
+    pre = prefetch_convs(db, convs, u)   # PERF-2: fixed number of queries for the whole list
+    out = [conv_json(db, c, u, pre) for c in convs]
     out.sort(key=lambda c: (not c["pinned"], -((c["last"] or {}).get("at") or 0)))
     return out
 
