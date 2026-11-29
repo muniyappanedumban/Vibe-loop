@@ -5,6 +5,7 @@ from app import models_ads as A
 from app import ads_auction as AU
 from app.routes_money import mark_paid
 from tests.conftest import login
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 DAY = 86_400_000
 

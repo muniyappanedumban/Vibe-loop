@@ -60,9 +60,8 @@ def personalized(u: M.User) -> bool:
     return known_adult(u) and isinstance(prefs, dict) and prefs.get("personalized") is True
 
 def trackable(u: M.User | None) -> bool:
-    """May what this person does be tied to this person for an advertiser? A known adult who hasn't switched personalized ads off; a stored choice that can't be read counts as off."""
-    prefs = (u.social or {}).get("adPrefs", {}) if u else None
-    return u is not None and known_adult(u) and isinstance(prefs, dict) and prefs.get("personalized", True) is True
+    """May what this person does be tied to this person for an advertiser? The same rule as personalized ads: a known adult who switched them on. Anyone else is only counted."""
+    return u is not None and personalized(u)
 
 def adults_only(u: M.User, words: str) -> None:
     """No date of birth isn't "adult"."""

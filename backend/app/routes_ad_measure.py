@@ -21,7 +21,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Integer, BigInteger, JSON, select, func, UniqueConstraint
+from sqlalchemy import String, Integer, BigInteger, JSON, select, func, or_, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from sqlalchemy.exc import IntegrityError
 from .db import Base, get_db
@@ -116,6 +116,7 @@ def record(db: Session, adv_id: str, ev: dict, source: str, user: M.User | None 
     if ev.get("event") not in EVENTS: return {"eventId": ev.get("eventId"), "status": "rejected", "reason": "unknown event"}
     eid = str(ev.get("eventId") or "")[:80]
     if not eid: return {"eventId": None, "status": "rejected", "reason": "eventId required"}
+    if source != "app" and eid.startswith("app:"): return {"eventId": eid, "status": "rejected", "reason": "event ids can't start with app:"}   # else "duplicate" would answer who bought
     now = M.now_ms(); at = int(ev.get("at") or now)
     if at > now + 300_000 or at < now - 7 * DAY: return {"eventId": eid, "status": "rejected", "reason": "event time must be within the last 7 days"}
     if db.scalar(select(AdConversion.id).where(AdConversion.advertiser_id == adv_id, AdConversion.event_id == eid)): return {"eventId": eid, "status": "duplicate"}
@@ -165,11 +166,32 @@ def pixel(p: str = Query(..., max_length=40), e: str = Query(..., max_length=14)
 class AppEventIn(BaseModel):
     advertiserId: str = Field(max_length=40); event: str = Field(max_length=14); eventId: str = Field(min_length=1, max_length=80); value: int = Field(default=0, ge=0, le=100_000_000)
 
+def _app_event(u: M.User, eid: str) -> str:
+    """The key that makes an event count once per person. It names nobody: keyed with the server's secret, so nobody can work it out from a list of accounts.
+    After the server's secret is changed an event from before it can be counted once more."""
+    key = hmac.new(JWT_SECRET.encode(), b"adconv:v1", hashlib.sha256).digest()   # a key of its own, not the one that signs sign-ins
+    return "app:-:" + hmac.new(key, f"{u.id}:{eid}".encode(), hashlib.sha256).hexdigest()[:40]
+
+def own_rows(uid: str):
+    """The conversions that name this person: by user_id, or (rows from before) by an event id that begins with "app:<id>:", compared whole."""
+    head = f"app:{uid}:"
+    return or_(AdConversion.user_id == uid, func.substr(AdConversion.event_id, 1, len(head)) == head)
+
+def forget(db: Session, uid: str) -> None:
+    """Erasure: what the business measured stays a number; nothing in it names the person any more."""
+    head = f"app:{uid}:"
+    for c in db.scalars(select(AdConversion).where(own_rows(uid))):
+        c.user_id = None
+        if c.event_id.startswith(head): c.event_id = "app:-:" + secrets.token_hex(20)
+
+def export(db: Session, uid: str) -> list[dict]:
+    return [{"id": c.id, "advertiser": c.advertiser_id, "event": c.event, "value": c.value, "attribution": c.attribution, "at": c.at} for c in db.scalars(select(AdConversion).where(own_rows(uid)).order_by(AdConversion.at).limit(5000))]
+
 @router.post("/ads/app-events")
 def app_event(b: AppEventIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not db.get(A.Advertiser, b.advertiserId): raise HTTPException(404, "Business not found")
-    r = record(db, b.advertiserId, {"event": b.event, "eventId": f"app:{u.id}:{b.eventId}", "value": b.value}, "app", user=u); db.commit()
-    return {k: v for k, v in r.items() if k != "campaignId"}
+    r = record(db, b.advertiserId, {"event": b.event, "eventId": _app_event(u, b.eventId), "value": b.value}, "app", user=u); db.commit()
+    return {**{k: v for k, v in r.items() if k != "campaignId"}, "eventId": b.eventId}   # the person's own name for it
 
 @router.get("/ads/campaigns/{cid}/landing")
 def landing(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

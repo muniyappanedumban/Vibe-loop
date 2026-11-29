@@ -4,6 +4,8 @@ import json
 from app import routes_leadforms as L, models as M
 from app.db import SessionLocal
 from app.security import make_access
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 FORM = {"name": "Chai stall enquiries", "purpose": "Call you back about catering for your event", "template": "local_service",
         "fields": ["name", "phone"], "questions": [{"id": "guests", "label": "How many guests?", "type": "number", "required": True},
@@ -55,6 +57,10 @@ def test_versioning_close_target_teen_and_purge(client, admin, riya):
     t = person("usr_lf_teen", teen=True)
     assert client.post(f"/f/{code['web']}", json={"values": {"name": "T", "phone": "9000000001", "guests": "2"}, "consent": True}, headers=t).status_code == 403
     assert client.post("/lead-forms", json=FORM, headers=t).status_code == 403
+    x = person("usr_lf_undated")      # no date of birth: not known to be an adult
+    with SessionLocal() as db: db.get(M.User, "usr_lf_undated").profile = {}; db.commit()
+    r = client.post(f"/f/{code['web']}", json={"values": {"name": "T", "phone": "9000000002", "guests": "2"}, "consent": True}, headers=x)
+    assert r.status_code == 403 and "date of birth" in r.json()["detail"] and client.post("/lead-forms", json=FORM, headers=x).status_code == 403
     client.post(f"/lead-forms/{f['id']}/close", headers=riya); assert client.get(f"/f/{code['web']}").status_code == 410
     with SessionLocal() as db:
         for r in db.scalars(L.select(L.LeadResponse).where(L.LeadResponse.form_id == f["id"])): r.purge_at = 1

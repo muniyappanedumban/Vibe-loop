@@ -3,6 +3,8 @@ from app import models as M
 from app.db import SessionLocal
 from tests.test_lead_forms import person, setup
 from tests.test_lead_billing import WHY, RIYA
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 
 def group():

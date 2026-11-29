@@ -6,6 +6,7 @@ from app import models_ads as A
 from app.routes_money import mark_paid
 from app import routes_ad_measure as ME
 from tests.conftest import login
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 DAY = 86_400_000
 
@@ -34,6 +35,7 @@ def campaign(c, admin, h, name="Camp"):
     return cp
 
 def see(c, v, cp, click=False):
+    c.put("/me/ad-preferences", json={"personalized": True}, headers=v)   # refused for a teen
     s = c.get("/ads/slot?place=feed", headers=v).json()["ad"]
     assert s and s["campaignId"] == cp["id"]
     c.post(f"/ads/campaigns/{cp['id']}/event", json={"type": "impression", "token": s["token"]}, headers=v)
@@ -76,7 +78,7 @@ def test_pixel_app_events_and_teens_never_matched(client, admin, riya):
     assert "vlclid" not in client.get(f"/ads/campaigns/{cp['id']}/landing", headers=teen).json()["url"]
     r = client.post("/ads/app-events", json={"advertiserId": a["id"], "event": "purchase", "eventId": "t1", "value": 500}, headers=teen).json()
     assert r["status"] == "accepted" and r["attribution"] == "none"
-    db = SessionLocal(); assert db.query(ME.AdConversion).filter_by(event_id="app:u6:t1").one().user_id is None; db.close()
+    db = SessionLocal(); cv = db.query(ME.AdConversion).filter_by(source="app").one(); assert cv.user_id is None and "u6" not in cv.event_id; db.close()
     v = login(client, "u5@demo.vibeloop.app"); see(client, v, cp, click=True)
     clid = client.get(f"/ads/campaigns/{cp['id']}/landing", headers=v).json()["url"].split("vlclid=")[1]
     px = client.get(f"/measure/px.gif?p={k['pixelId']}&e=signup&eid=px-1&vlclid={clid}")
