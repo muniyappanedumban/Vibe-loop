@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
+import { moveTo, same, scope } from './accountScope';
 
 // Default API: EXPO_PUBLIC_API_URL at build time, else emulator/localhost. Changeable at runtime on the sign-in screen.
 const DEFAULT_URL = process.env.EXPO_PUBLIC_API_URL || (Platform.OS === 'android' ? 'http://10.0.2.2:8787' : 'http://localhost:8787');
@@ -24,25 +25,26 @@ export const useSession = create<Session>()(persist(set => ({
   // Runtime server switching is dev-only: a release build ignores it, so nobody can be talked into sending codes/tokens elsewhere.
   setApiUrl: apiUrl => { if (__DEV__) set({ apiUrl: apiUrl.replace(/\/$/, '') }); }, setMode: mode => set({ mode }), setModule: module => set({ module }),
 }), { name: 'vibeloop-session', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ apiUrl: s.apiUrl, mode: s.mode, module: s.module, accounts: s.accounts, activeId: s.activeId, email: s.email, lastSync: s.lastSync }) as any,
-  merge: (p: any, cur) => ({ ...cur, ...(p ?? {}), ...(__DEV__ ? {} : { apiUrl: DEFAULT_URL }) }) }));
+  merge: (p: any, cur) => { let out = cur; moveTo(p?.activeId ?? cur.activeId, () => { out = { ...cur, ...(p ?? {}), ...(__DEV__ ? {} : { apiUrl: DEFAULT_URL }) }; }); return out; } }));
 
 export const online = () => useSession.getState().mode === 'online' && !!useSession.getState().token;
 /** Load the active account's token from secure storage (tokens never go to AsyncStorage). */
-export async function loadToken() { const id = useSession.getState().activeId; const t = id ? await secure.get(id) : null; useSession.setState({ token: t }); return t; }
+export async function loadToken() { const id = useSession.getState().activeId; const t = id ? await secure.get(id) : null; if (useSession.getState().activeId === id) useSession.setState({ token: t }); return t; }
 export async function saveAccountToken(acc: Account, t: string, refresh?: string | null) {
   if (refresh) await secure.set('rt.' + acc.id, refresh);  // EM-20-006: one-time refresh token, kept with the access token
   const s = useSession.getState(); const exists = s.accounts.some(a => a.id === acc.id);
   if (!exists && s.accounts.length >= MAX_ACCOUNTS) throw new ApiError(0, `You can keep up to ${MAX_ACCOUNTS} accounts on this device. Remove one first.`);
   await secure.set(acc.id, t);
-  useSession.setState({ accounts: exists ? s.accounts.map(a => (a.id === acc.id ? acc : a)) : [...s.accounts, acc], activeId: acc.id, token: t, mode: 'online' });
+  moveTo(acc.id, () => useSession.setState({ accounts: exists ? s.accounts.map(a => (a.id === acc.id ? acc : a)) : [...s.accounts, acc], activeId: acc.id, token: t, mode: 'online' }));
 }
-export async function activateAccount(id: string) { const t = await secure.get(id); if (!t) throw new ApiError(401, 'Session expired for this account — sign in again'); useSession.setState({ activeId: id, token: t, mode: 'online' }); }
+export async function activateAccount(id: string) { const t = await secure.get(id); if (!t) throw new ApiError(401, 'Session expired for this account — sign in again'); moveTo(id, () => useSession.setState({ activeId: id, token: t, mode: 'online' })); }
 /** Set by the outbox module (avoids an import cycle): drop a removed account's unsent items (message bodies, file uris) from the device. */
 let purgeOutbox: ((account: string) => void) | undefined;
 export const registerOutboxPurge = (fn: (account: string) => void) => { purgeOutbox = fn; };
 export async function forgetAccount(id: string) {
   await secure.set(id, null); await secure.set('rt.' + id, null); purgeOutbox?.(id); const s = useSession.getState(); const rest = s.accounts.filter(a => a.id !== id);
-  useSession.setState({ accounts: rest, ...(s.activeId === id ? { activeId: null, token: null, mode: 'none' as const } : {}) });
+  const out = () => useSession.setState({ accounts: rest, ...(s.activeId === id ? { activeId: null, token: null, mode: 'none' as const } : {}) });
+  s.activeId === id ? moveTo(null, out) : out();
 }
 /** @deprecated single-account helper kept for the password path */
 export async function saveToken(t: string | null) { useSession.setState({ token: t }); }
@@ -65,31 +67,38 @@ export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspend
 /** EM-20-006 token rotation (dendo-01): on a 401, exchange the stored refresh token once (POST /auth/refresh) for a new
  *  access + refresh pair and retry. Concurrent 401s share one refresh (each refresh token works only once; replaying an
  *  old one ends the session on the server). A failed refresh signs the account out. Servers without /auth/refresh → no-op. */
-let refreshing: Promise<string | null> | null = null;
-async function refreshAccess(): Promise<string | null> {
-  if (refreshing) return refreshing;
-  refreshing = (async () => {
-    const { apiUrl, activeId } = useSession.getState(); if (!activeId) return null;
+let refreshing: { account: string | null; p: Promise<string | null> } | null = null;
+/** The account changed while the request was on its way: its answer belongs to nobody on screen. status 0, so nothing treats it as the server's no. */
+export const ACCOUNT_CHANGED = 'account_changed';
+const changed = () => new ApiError(0, 'You switched accounts', undefined, { code: ACCOUNT_CHANGED });
+export async function refreshAccess(): Promise<string | null> {
+  const { apiUrl, activeId } = useSession.getState();
+  if (refreshing && refreshing.account === activeId) return refreshing.p;   // never another account's refresh
+  const p = (async () => {
+    if (!activeId) return null;
     const rt = await secure.get('rt.' + activeId); if (!rt) return null;
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 20_000);   // a hung refresh would hang every caller
     try {
-      const r = await fetch(apiUrl + '/auth/refresh', { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION }, body: JSON.stringify({ refreshToken: rt }) });
+      const r = await fetch(apiUrl + '/auth/refresh', { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION }, body: JSON.stringify({ refreshToken: rt }), signal: ctl.signal });
       if (r.status === 404) return null;
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.token) { await forgetAccount(activeId); return null; }
       await secure.set(activeId, d.token); if (d.refreshToken) await secure.set('rt.' + activeId, d.refreshToken);
-      useSession.setState({ token: d.token }); return d.token as string;
-    } catch { return null; }
+      if (useSession.getState().activeId === activeId) useSession.setState({ token: d.token });   // else it is only kept for when that account is active again
+      return d.token as string;
+    } catch { return null; } finally { clearTimeout(timer); }
   })();
-  try { return await refreshing; } finally { refreshing = null; }
+  const mine = { account: activeId, p }; refreshing = mine;
+  try { return await p; } finally { if (refreshing === mine) refreshing = null; }
 }
 
 export async function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false): Promise<T> {
-  const { apiUrl, token } = useSession.getState();
+  const { apiUrl, token } = useSession.getState(); const mine = scope(); const gone = () => !!token && !same(mine);   // a sign-in (no token yet) is what changes the account
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs); const t0 = Date.now();
   try {
     const r = await fetch(apiUrl + path, { method, signal: ctl.signal, headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION, 'x-device-id': DEVICE_ID || (await loadDeviceId()), 'x-device-name': DEVICE_NAME, ...(stepUp ? { 'x-step-up': stepUp } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
     try { require('../components/SystemStates').reportLatency(Date.now() - t0); } catch {}
-    const data = await r.json().catch(() => ({}));
+    const data = await r.json().catch(() => ({})); if (gone()) throw changed();
     if (r.status === 426) useGate.setState({ kind: 'update', message: String(data.detail ?? 'Please update VibeLoop') });
     else if (r.status === 503 && (r.headers.get('retry-after') || /maint/i.test(String(data.detail ?? '')))) useGate.setState({ kind: 'maintenance', message: String(data.detail ?? 'Down for maintenance') });
     else if (r.status === 403 && data.detail === 'Account suspended') useGate.setState({ kind: 'suspended', message: '' });
@@ -100,18 +109,18 @@ export async function call<T = any>(method: string, path: string, body?: any, ti
     else if (r.ok && useGate.getState().kind && useGate.getState().kind !== 'suspended') useGate.setState({ kind: null, message: '' });
     if (!r.ok && r.status === 403 && typeof data?.detail === 'string' && /guardian/i.test(data.detail)) { try { require('../../App').navRef?.navigate?.('GuardianConsent'); } catch { /* not mounted yet */ } }
     if (r.status === 401 && token && !retried && data?.detail?.code !== 'step_up_required' && !path.startsWith('/auth/')) {
-      const fresh = await refreshAccess(); if (fresh) return call<T>(method, path, body, timeoutMs, stepUp, true);
+      const fresh = await refreshAccess(); if (gone()) throw changed(); if (fresh) return call<T>(method, path, body, timeoutMs, stepUp, true);
     }
     if (r.status === 401 && data?.detail?.code === 'step_up_required' && !stepUp) {  // #281: confirm it's you, then retry once
       const { requestStepUp } = require('../components/StepUpHost');
       const tok = await requestStepUp(String(data.detail.scope), Array.isArray(data.detail.methods) ? data.detail.methods : ['password']);
-      if (tok) return call<T>(method, path, body, timeoutMs, tok);
+      if (gone()) throw changed(); if (tok) return call<T>(method, path, body, timeoutMs, tok);
       throw new ApiError(401, String(data.detail.message ?? "Confirm it's you to continue"), undefined, data);
     }
     if (!r.ok) { const ra = parseInt(r.headers.get('retry-after') ?? '', 10); throw new ApiError(r.status, typeof data.detail === 'string' ? data.detail : `Request failed (${r.status})`, isFinite(ra) ? ra : undefined, data); }
     return data as T;
   } catch (e: any) {
-    if (e instanceof ApiError) throw e;
+    if (e instanceof ApiError) throw e; if (gone()) throw changed();
     throw new ApiError(0, e?.name === 'AbortError' ? 'Server did not respond' : `Can't reach server at ${apiUrl}`);
   } finally { clearTimeout(timer); }
 }

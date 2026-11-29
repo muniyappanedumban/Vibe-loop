@@ -1,22 +1,25 @@
 // Voice notes: hold-to-record (expo-audio), sent via the offline-safe outbox; playback with 1×/1.5×/2× speed (Voice Speed).
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { useAudioRecorder, RecordingPresets, AudioModule, useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
+import { useAudioRecorder, RecordingPresets, AudioModule, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { File } from 'expo-file-system';
 import { recordCtl } from '../lib/recordCtl';
 import { CC } from './theme';
 import { ChatIcon } from './ChatIcon';
+import { audio } from '../lib/sound';
 import { useLimit } from '../lib/config';
 import { useCovered } from '../components/VaultGate';
 
 export function useVoiceRecorder(onDone: (file: { uri: string; durationSec: number }) => void, onError: (m: string) => void) {
   const rec = useAudioRecorder(RecordingPresets.HIGH_QUALITY); const [on, setOn] = useState(false); const maxSec = useLimit('voiceNoteMaxSec', 300);
   const covered = useCovered(); const now = useRef({ rec, covered, maxSec, onDone, onError }); now.current = { rec, covered, maxSec, onDone, onError };
+  const held = useRef(false); const release = () => { if (held.current) { held.current = false; audio.endRecording(); } };
+  useEffect(() => release, []);  // leaving the screen mid-recording gives the speaker back
   const gone = useRef(false); useEffect(() => { gone.current = false; return () => { gone.current = true; stop(false); }; }, []);   // left the screen, also while the recorder was starting: ended, dropped, never sent
   const [{ start, stop }] = useState(() => recordCtl({
     allow: async () => (await AudioModule.requestRecordingPermissionsAsync()).granted,
-    begin: async () => { await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true }); const r = now.current.rec; await r.prepareToRecordAsync(); r.record(); },
-    end: async () => { const r = now.current.rec; await r.stop(); return r.uri; },
+    begin: async () => { await audio.beginRecording(); held.current = true; try { const r = now.current.rec; await r.prepareToRecordAsync(); r.record(); } catch (e) { release(); throw e; } },
+    end: async () => { try { const r = now.current.rec; await r.stop(); return r.uri; } finally { release(); } },
     drop: uri => { try { new File(uri).delete(); } catch {} },
     covered: () => gone.current || now.current.covered, now: Date.now, maxSec: () => now.current.maxSec, onState: setOn, onDone: f => now.current.onDone(f), onError: m => now.current.onError(m),
   }));
@@ -31,7 +34,7 @@ export function VoicePlayer({ uri, me, durationSec }: { uri: string; me: boolean
   const fg = me ? '#fff' : CC.ink; const pct = st.duration ? (st.currentTime / st.duration) * 100 : 0;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 220 }}>
-      <Pressable accessibilityRole="button" onPress={() => (st.playing ? player.pause() : (st.currentTime >= (st.duration || 0) - 0.1 && player.seekTo(0), player.play()))} accessibilityLabel={st.playing ? 'Pause voice note' : 'Play voice note'} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: me ? 'rgba(255,255,255,.2)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable accessibilityRole="button" onPress={() => (st.playing ? player.pause() : (st.currentTime >= (st.duration || 0) - 0.1 && player.seekTo(0), audio.playback().then(() => player.play())))} accessibilityLabel={st.playing ? 'Pause voice note' : 'Play voice note'} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: me ? 'rgba(255,255,255,.2)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}>
         <ChatIcon name={st.playing ? 'mute' : 'mic'} size={18} color={me ? '#fff' : CC.teal} />
       </Pressable>
       <View style={{ flex: 1 }}>

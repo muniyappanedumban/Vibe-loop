@@ -24,6 +24,18 @@ def optional_user(db: Session, authorization: str) -> M.User | None:
     u = db.get(M.User, data.get("sub"))
     return u if u and not u.suspended and data.get("tv", 0) == (u.token_version or 0) else None
 
+def _has(routes, path: str, method: str) -> bool:
+    for r in routes:
+        if getattr(r, "path", None) == path and method in (getattr(r, "methods", None) or ()): return True
+        sub = getattr(getattr(r, "original_router", None), "routes", None) or getattr(r, "routes", None)
+        if sub and _has(sub, path, method): return True
+    return False
+
+def capabilities(app) -> dict:
+    """Read from the routes themselves, so a button can't be shown for a route this server doesn't have (and appears by itself once it does)."""
+    if not hasattr(app.state, "capabilities"): app.state.capabilities = {"deactivate": _has(app.routes, "/me/deactivate", "POST")}
+    return app.state.capabilities
+
 @router.get("/app-config")
 def app_config(req: Request, country: str | None = None, lang: str | None = None, authorization: str = Header(default=""), x_country: str | None = Header(default=None),
                if_none_match: str | None = Header(default=None), db: Session = Depends(get_db)):
@@ -32,7 +44,8 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     u = optional_user(db, authorization)
     hdr = x_country if x_country and len(x_country) == 2 and x_country.isalpha() else None
     c = country or ((u.profile or {}).get("country") if u else None) or hdr
-    cfg = R.resolve(db, u, country=c, lang=lang)
+    plat = (req.headers.get("x-platform") or "").lower()[:10] or None; ver = (req.headers.get("x-app-version") or "")[:12] or None
+    cfg = R.resolve(db, u, country=c, lang=lang, client={"platform": plat, "version": ver} if plat or ver else None)
     from . import media_presets as MP  # ADMIN-5: per-zone, teen-aware presets
     from . import pay_methods as PMx  # ADMIN-4: enabled payment methods for the app
     from . import i18n_admin as I18Nx  # ADMIN-1: per-pack coverage / source / reviewed for the language picker
@@ -47,9 +60,10 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     from .public_site import cfg as site_cfg
     site = site_cfg(req)["base"]
     cfg = {**cfg, "links": {"site": site, "post": site + "/p/{id}", "profile": site + "/@{handle}"}}
+    cfg = {**cfg, "capabilities": capabilities(req.app)}   # not editable in admin: what this server can really do
     body = json.dumps(cfg, separators=(",", ":"), ensure_ascii=False).encode()
     etag = '"' + hashlib.sha256(body).hexdigest()[:20] + '"'
-    hdr = {"ETag": etag, "Cache-Control": "private, no-cache", "Vary": "Authorization, X-Country"}
+    hdr = {"ETag": etag, "Cache-Control": "private, no-cache", "Vary": "Authorization, X-Country, X-Platform, X-App-Version"}
     if if_none_match and etag in [x.strip() for x in if_none_match.split(",")]: return Response(status_code=304, headers=hdr)
     return Response(body, media_type="application/json", headers=hdr)
 
