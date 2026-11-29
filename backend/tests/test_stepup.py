@@ -7,7 +7,7 @@ from tests.test_trust_safety import cfg
 
 
 def stale(h):
-    c = jwt.decode(h["Authorization"][7:], JWT_SECRET, ["HS256"]); c["iat"] = int(time.time()) - 3600
+    c = jwt.decode(h["Authorization"][7:], JWT_SECRET, ["HS256"]); c["iat"] = c["auth"] = int(time.time()) - 3600
     return {"Authorization": "Bearer " + jwt.encode(c, JWT_SECRET, "HS256")}
 
 
