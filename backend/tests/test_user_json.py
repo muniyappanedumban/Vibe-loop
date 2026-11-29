@@ -198,7 +198,7 @@ class FakeDB:
     def scalars(self, q):
         rows = self.have.get("rows", [])
         return type("R", (list,), {"all": lambda s: list(s), "one_or_none": lambda s: s[0] if s else None, "first": lambda s: s[0] if s else None})(rows)
-    def execute(self, q): return type("X", (), {"one": lambda s: (0, 0), "all": lambda s: [], "rowcount": 0})()
+    def execute(self, q, **k): return type("X", (), {"one": lambda s: (0, 0), "all": lambda s: [], "rowcount": 0})()
     def add(self, *a, **k): pass
     add_all = commit = flush = merge = delete = refresh = rollback = add
 
