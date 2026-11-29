@@ -70,16 +70,23 @@ def flag(db: Session, kind: str, severity: str, stype: str, sid: str, evidence: 
 
 def _holds(db: Session) -> int:
     """Puts on the holds the scan found due, each in its own transaction. They are stored on the flag first, so a crash in between loses none:
-    the next scan goes on with them. A flag staff have decided meanwhile is left alone."""
+    the next scan goes on with them. A flag staff have dismissed meanwhile is left alone;
+    confirming one puts its hold on at once. Between the scan's commit and this, a payout request can still get through: it needs staff approval anyway."""
     from . import ledger as L
     n = 0
     for fid in db.scalars(select(RiskFlag.id).where(RiskFlag.action == "hold_due").order_by(RiskFlag.at)).all():
-        f = _flag(db, fid)
-        if f and f.action == "hold_due":
-            if L.creator_lock(db, f.subject_id) and L.held(db, f.subject_id): f.action = ""   # somebody else's hold is on: as before, none of ours
-            else: L.set_hold(db, f.subject_id, True, f"risk:{f.id} {f.kind}", "risk-engine"); f.action = "auto_hold"; n += 1
-        db.commit()
+        try:
+            f = _flag(db, fid)
+            if f and f.action == "hold_due": n += _put_on(db, f)
+            db.commit()
+        except Exception: log.exception("risk hold for flag %s failed", fid); db.rollback()   # the next scan tries it again; the others go on now
     return n
+
+def _put_on(db: Session, f: RiskFlag) -> int:
+    from . import ledger as L
+    L.creator_lock(db, f.subject_id)
+    if L.held(db, f.subject_id): f.action = ""; return 0   # somebody else's hold is on: none of ours is needed
+    L.set_hold(db, f.subject_id, True, f"risk:{f.id} {f.kind}", "risk-engine"); f.action = "auto_hold"; return 1
 
 def _flag(db: Session, fid: str) -> RiskFlag | None:
     from .locks import took
@@ -244,7 +251,9 @@ def resolve(fid: str, b: ResolveIn, a: M.User = Depends(RISK), db: Session = Dep
         u = db.get(M.User, uid)
         if not u: raise HTTPException(404, "Account not found")
         u.suspended = True; u.token_version = (u.token_version or 0) + 1; L.set_hold(db, uid, True, f"risk:{f.id} suspended", a.handle); f.status = "confirmed"
-    elif b.action == "confirm": f.status = "confirmed"
+    elif b.action == "confirm":
+        f.status = "confirmed"
+        if f.action == "hold_due": _put_on(db, f)   # found, but the scan hadn't put it on yet
     else:
         f.status = "dismissed"
         if f.action == "auto_hold" and uid and (h := db.get(L.PayoutHold, uid, populate_existing=True)) and h.reason.startswith(f"risk:{f.id}"): _end_hold(db, uid, a.handle)

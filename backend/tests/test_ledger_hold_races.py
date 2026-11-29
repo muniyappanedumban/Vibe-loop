@@ -368,14 +368,26 @@ def test_while_it_looks_the_scan_holds_nobody(client, monkeypatch):
     out = []
     def found(db, cfg, now): f = RR.flag(db, "circular_money", "high", "creator", C, {}, {**cfg, "autoHoldOnHigh": True}); out.append(free()); return [f]
     monkeypatch.setattr(RR, "DETECTORS", [found]); r = scan(); assert out == [True] and r["autoHolds"] == 1 and is_held()
-def test_a_scan_that_broke_off_is_finished_by_the_next(client, monkeypatch):
-    real = L.set_hold
+@pytest.mark.parametrize("which", [0, 1])
+def test_one_flag_that_fails_stops_nobody_and_is_tried_again(client, monkeypatch, which):
+    real, cids = L.set_hold, [C, "u4"]; due_flags(*cids)
     def boom(db, cid, *a):
-        if cid == "u4": raise RuntimeError("x")
+        if cid == cids[which]: raise RuntimeError("x")
         return real(db, cid, *a)
-    due_flags(C, "u4"); monkeypatch.setattr(L, "set_hold", boom)
-    with pytest.raises(RuntimeError): scan()
+    monkeypatch.setattr(L, "set_hold", boom); r = scan(); assert r["autoHolds"] == 1 and [is_held(c) for c in cids] == [which != 0, which != 1]
     monkeypatch.setattr(L, "set_hold", real); scan(); assert is_held() and is_held("u4")
+def resolve_flag(client, admin, action):
+    from app.routes_risk import RiskFlag
+    with SessionLocal() as db: fid = db.query(RiskFlag).filter_by(subject_id=C).one().id
+    r = client.post(f"/admin/risk/flags/{fid}/resolve", json={"action": action, "note": "looked at it"}, headers=admin); assert r.status_code == 200, r.text
+@pytest.mark.parametrize("action,held_after", [("confirm", True), ("dismiss", False)])
+def test_deciding_between_the_scan_and_the_hold(client, admin, action, held_after):
+    due_flags(C); resolve_flag(client, admin, action); assert is_held() is held_after; scan(); assert is_held() is held_after
+def test_confirming_one_that_asked_for_no_hold_puts_none_on(client, admin):
+    from app.routes_risk import RiskFlag
+    due_flags(C)
+    with SessionLocal() as db: db.query(RiskFlag).filter_by(subject_id=C).one().action = ""; db.commit()
+    resolve_flag(client, admin, "confirm"); assert not is_held()
 def test_a_hold_already_on_is_left_as_it_is(client): hold(True, C, "staff says"); due_flags(C); scan(); assert reason(C) == "staff says" and actions() == {C: ""}
 def test_staff_who_decide_first_are_not_overruled(client):
     from app.routes_risk import RiskFlag

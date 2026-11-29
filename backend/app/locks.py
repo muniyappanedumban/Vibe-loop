@@ -2,6 +2,8 @@
 
     order  <  refund, dispute, payout, flag  <  creator  <  token, row
 
+This covers ONLY the kinds above. Not covered, and not ordered by this file: the user row (suspend), the approval row, a refund request's
+ticket (taken before the order), KV rows of slots, quotes and splits, the product row, the per-payer order lock, the advertiser row.
 (two of the same kind only in ascending key order; a lock already held may be taken again). Every helper that takes one of these calls
 took(). In production that only remembers; with CHECK on (tests) a wrong order fails at once, without needing two sessions to meet."""
 from sqlalchemy import event
