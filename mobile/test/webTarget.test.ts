@@ -12,6 +12,7 @@ test('screens that act, take money, or load a url, person or object never open f
   assert.equal(allowedWebTarget(null), null);
 });
 test('both tab sets and the portal links still work', () => {
+  assert.deepEqual([...WEB_TABS], 'Home Explore Create Motion Profile Chats Friends Vibes Towns ChatMe Today Spaces Me Inbox Rooms Work VaultTab HushMe'.split(' '));
   for (const t of [...WEB_TABS, 'Onboarding', 'SignIn', 'Channels', 'MyLibrary', 'PostDetail', 'Blog']) assert.equal(allowedWebTarget(t), t);
   assert.equal(allowedWebTab('Inbox'), 'Inbox'); for (const t of ['Call', 'PostDetail', 'constructor', null]) assert.equal(allowedWebTab(t), null);
 });
