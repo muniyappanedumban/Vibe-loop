@@ -10,7 +10,7 @@ import { trimOf, correct, nextLook } from '../lib/trim';
 import { useStream, useQuality } from '../lib/stream';
 
 export type Caption = { text: string; align: 'left' | 'center' | 'right'; at: number; style: 'pop' | 'clean' | 'neon' };
-export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[] };
+export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[]; coverAt?: number };  // coverAt: #366 cover frame (source s)
 
 export function CaptionView({ c }: { c: Caption }) {
   const box = c.style === 'pop' ? s.pop : c.style === 'neon' ? s.neon : s.clean;
