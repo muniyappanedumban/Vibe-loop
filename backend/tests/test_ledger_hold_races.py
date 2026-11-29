@@ -255,7 +255,6 @@ def test_a_lost_dispute_is_booked_with_the_gateways_amount(client, sale, lost, b
 @pytest.mark.parametrize("lost,booked,n", [(4000, 4000, 0), (99999, 10000, 1), (0, 6000, 0)])
 def test_the_same_when_linked_later(client, admin, sale, lost, booked, n):
     hook(ev("created", None, 6000), ev("lost", None, lost)); link(client, admin, sale); assert back(sale) == (booked, "chargeback") and alerted(sale) == n
-def test_an_amount_the_gateway_never_gave_is_the_whole_order(client, sale): hook(ev("created", sale, 0)); assert dp()["amount"] == 10000
 def test_an_unknown_order_id_is_unmatched_not_guessed(client, sale): hook(ev("created", "ord_nope"), ev("lost", "ord_nope")); assert dp()["status"] == "unmatched" and back(sale) == (0, "paid")
 def test_a_lost_event_waits_for_the_link_and_is_then_carried_out(client, admin, sale):
     hook(ev("created")); r = []
@@ -270,3 +269,30 @@ def test_an_outcome_that_is_the_first_we_hear_is_stored(client, sale, phase, wan
 def test_a_lost_event_for_a_dispute_closed_meanwhile_changes_and_reports_nothing(client, admin, sale):
     did = dispute(client, admin, sale, "dp_w"); b = SessionLocal(); D._get(b, did); end(client, admin, did); D.from_webhook(b, "razorpay", ev("lost", sale, 4000)); b.commit(); b.close()
     assert dp()["status"] == "won" and back(sale) == (0, "paid") and alerted(sale) == 0
+
+
+# ---------- no amount in any event: a person decides ----------
+def settle(c, admin, outcome="lost", **b): return c.post("/admin/money/disputes/razorpay:dp_w/resolve", json={"outcome": outcome, **b}, headers=admin)
+@pytest.mark.parametrize("none", [0, -500])
+def test_lost_without_an_amount_books_nothing_keeps_the_hold_and_tells_owners_once(client, sale, none):
+    hook(ev("created", sale, none), ev("lost", sale, none), ev("lost", sale, none)); assert dp()["status"] == "open" and back(sale) == (0, "paid") and is_held("u4") and alerted(sale) == 1
+@pytest.mark.parametrize("none", [0, -500])
+def test_won_needs_no_amount(client, sale, none): hook(ev("created", sale, none), ev("won", sale, none)); assert dp()["status"] == "won" and back(sale) == (0, "paid") and not is_held("u4")
+def test_won_after_lost_without_an_amount_ends_it(client, sale): hook(ev("created", sale, 0), ev("lost", sale, 0), ev("won", sale, 0)); assert dp()["status"] == "won" and not is_held("u4") and back(sale) == (0, "paid")
+@pytest.mark.parametrize("later", ["lost", "created"])
+def test_an_amount_that_comes_later_is_booked(client, sale, later): hook(ev("created", sale, 0), ev("lost", sale, 0), ev(later, sale, 4000)); assert dp()["status"] == "lost" and back(sale) == (4000, "chargeback") and not is_held("u4")
+def test_an_amount_alone_decides_nothing(client, sale): hook(ev("created", sale, 0), ev("created", sale, 4000)); assert dp()["status"] == "open" and dp()["amount"] == 4000 and is_held("u4") and back(sale) == (0, "paid")
+def test_the_gateways_first_amount_is_not_replaced_by_a_later_opening(client, sale): hook(ev("created", sale, 6000), ev("created", sale, 4000)); assert dp()["amount"] == 6000
+@pytest.mark.parametrize("amount,code,want", [(None, 409, (0, "paid")), (0, 422, (0, "paid")), (-1, 422, (0, "paid")), (10001, 400, (0, "paid")), (4000, 200, (4000, "chargeback")), (10000, 200, (10000, "chargeback"))])
+def test_a_person_enters_the_amount(client, admin, sale, amount, code, want):
+    hook(ev("created", sale, 0)); r = settle(client, admin, **({} if amount is None else {"amount": amount})); assert r.status_code == code and back(sale) == want and is_held("u4") is (code != 200)
+@pytest.mark.parametrize("amount,code", [(6000, 200), (5000, 409), (None, 200)])
+def test_a_person_cannot_replace_the_gateways_amount(client, admin, sale, amount, code):
+    hook(ev("created", sale, 6000)); r = settle(client, admin, **({} if amount is None else {"amount": amount})); assert r.status_code == code and back(sale)[0] == (6000 if code == 200 else 0)
+def test_a_person_closes_it_as_won_without_an_amount(client, admin, sale): hook(ev("created", sale, 0)); assert settle(client, admin, "won").status_code == 200 and not is_held("u4") and back(sale) == (0, "paid")
+@pytest.mark.parametrize("amount,code,want", [(None, 200, (0, "paid")), (4000, 200, (4000, "chargeback")), (10001, 400, (0, "paid"))])
+def test_linking_a_lost_one_without_an_amount(client, admin, sale, amount, code, want):
+    hook(ev("lost", None, 0)); r = client.post("/admin/money/disputes/razorpay:dp_w/link", json={"orderId": sale, **({"amount": amount} if amount else {})}, headers=admin)
+    assert r.status_code == code and back(sale) == want and is_held("u4") is (code == 200 and not amount)
+    if code == 200 and not amount: assert alerted(sale) == 1 and settle(client, admin, amount=4000).status_code == 200 and back(sale) == (4000, "chargeback")
+def test_linking_a_won_one_without_an_amount(client, admin, sale): hook(ev("won", None, 0)); assert link(client, admin, sale).json()["status"] == "won" and not is_held("u4")
