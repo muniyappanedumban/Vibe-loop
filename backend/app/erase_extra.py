@@ -69,6 +69,43 @@ def posts(db: Session, uid: str) -> list[str]:
         for c, v in POST_EMPTY.items(): setattr(p, c, type(v)(v) if isinstance(v, (list, dict)) else v)
     return ids
 
+LEFT_NS = "purge_left"      # key = the account; value = step names and times only, nothing about the person
+HOUR = 3_600_000
+
+def pause(tries: int) -> int:
+    """1 h, 2 h, 4 h … at most a day. It never gives up."""
+    return min(24 * HOUR, HOUR * 2 ** min(max(tries, 1) - 1, 10))
+
+def remember(db: Session, uid: str, left: list[str], by: str):
+    """Writes down what is left, or that it is complete. In the same transaction as the erasure, so neither is there without the other."""
+    from .security import audit
+    r = db.get(M.KV, (LEFT_NS, uid)); now = M.now_ms(); old = r.value if r and isinstance(r.value, dict) else {}
+    if left:
+        v = {"left": sorted(set(left)), "since": old.get("since") or now, "at": now, "tries": int(old.get("tries") or 0) + 1}
+        if r: r.value = v
+        else: db.add(M.KV(ns=LEFT_NS, key=uid, value=v))
+        audit(db, by, "privacy.purge_incomplete", f"{uid}: {', '.join(v['left'])}"[:300])
+    elif r: db.delete(r); audit(db, by, "privacy.purge_complete", f"{uid} after {int(old.get('tries') or 0) + 1} tries")
+
+def retry(db: Session, steps) -> int:
+    """Tries again what failed. Every step runs, also those that worked: they are safe to repeat, and something new may have been added since."""
+    n = 0
+    for key in list(db.scalars(select(M.KV.key).where(M.KV.ns == LEFT_NS))):
+        try:
+            r = db.scalar(select(M.KV).where(M.KV.ns == LEFT_NS, M.KV.key == key).with_for_update(skip_locked=True).execution_options(populate_existing=True))
+            v = r.value if r and isinstance(r.value, dict) else {}
+            if r and M.now_ms() - int(v.get("at") or 0) >= pause(int(v.get("tries") or 1)): remember(db, key, steps(db, key), "system"); n += 1
+            db.commit()
+        except Exception as e: db.rollback(); log.error("a later erasure step failed (%s)", type(e).__name__)
+    return n
+
+def left_list(db: Session) -> list[dict]:
+    now = M.now_ms(); out = []
+    for r in db.scalars(select(M.KV).where(M.KV.ns == LEFT_NS)):
+        v = r.value if isinstance(r.value, dict) else {}; since, at = int(v.get("since") or 0), int(v.get("at") or 0); t = int(v.get("tries") or 1)
+        out.append({"userId": r.key, "steps": v.get("left") or [], "since": since, "ageHours": max(0, now - since) // HOUR if since else None, "tries": t, "lastTry": at, "nextTry": at + pause(t)})
+    return sorted(out, key=lambda x: x["since"])
+
 def run(db: Session, uid: str) -> list[str]:
     """Erases it all; returns what could not be erased (empty = everything). Safe to run again."""
     from .db import Base
