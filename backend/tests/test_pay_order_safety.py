@@ -401,3 +401,54 @@ def test_bad_signatures_and_replays_answer_as_before(rzp, client, monkeypatch):
     assert client.post("/webhooks/razorpay", content=body, headers={"X-Razorpay-Signature": "no"}).status_code == 401 and get(oid).status == "created"
     assert client.post("/webhooks/razorpay", content=body).status_code == 401
     assert client.post("/webhooks/razorpay", content=body, headers=h).json()["status"] == "paid" and client.post("/webhooks/razorpay", content=body, headers=h).json() == {"ok": True, "duplicate": True}
+
+
+# ---------- how an order more than 24 h old ends ----------
+def day_old(test_mode=True): return order("created", ref="pl_found", pay_url="https://x/f", test_mode=test_mode, at=M.now_ms() - PO.LINK_TTL_MS - PO.GRACE_MS - 1000)
+def shown(c, h, oid): return c.get(f"/me/orders/{oid}", headers=h).json()
+
+@pytest.mark.parametrize("how", ["sweep", "customer", "staff"])
+def test_old_order_the_gateway_says_dead(rzp, client, riya, admin, monkeypatch, how):
+    clear(); oid = day_old(); monkeypatch.setattr(razorpay, "find_links", lambda cfg, o: [{**LINK, "state": "dead"}]); monkeypatch.setattr(razorpay, "link_paid", lambda cfg, r: 0)
+    assert shown(client, riya, oid)["status"] == "pending"
+    if how == "sweep":
+        with SessionLocal() as db: PO.sweep(db)
+    elif how == "customer": client.post(f"/me/orders/{oid}/check", headers=riya)
+    else: assert client.post(f"/admin/money/orders/{oid}/recheck", headers=admin).status_code == 409
+    d = shown(client, riya, oid); assert d["status"] == "expired" and d["statusNote"] is None and not d["canRetry"]
+
+def test_old_order_paid_by_a_late_webhook(rzp, client, riya, monkeypatch):
+    oid = day_old(); monkeypatch.setattr(razorpay, "link_paid", lambda cfg, r: 4900)
+    with SessionLocal() as db: confirm_and_mark(db, oid, "razorpay"); db.commit()
+    assert shown(client, riya, oid)["status"] == "paid"
+
+def test_old_order_a_late_webhook_the_gateway_denies(rzp, client, riya, monkeypatch):
+    oid = day_old(); monkeypatch.setattr(razorpay, "link_paid", lambda cfg, r: 0)
+    with SessionLocal() as db: confirm_and_mark(db, oid, "razorpay"); db.commit()
+    assert shown(client, riya, oid)["status"] == "pending"
+
+@pytest.mark.parametrize("state,code,end", [("paid", 200, "paid"), ("open", 409, "pending"), ("dead", 409, "expired")])
+def test_old_order_staff_recheck(rzp, client, riya, admin, monkeypatch, state, code, end):
+    clear(); oid = day_old(); paid = 4900 if state == "paid" else 0
+    monkeypatch.setattr(razorpay, "find_links", lambda cfg, o: [{**LINK, "state": state, "paid": paid}]); monkeypatch.setattr(razorpay, "link_paid", lambda cfg, r: paid)
+    assert client.post(f"/admin/money/orders/{oid}/recheck", headers=admin).status_code == code and shown(client, riya, oid)["status"] == end
+
+def test_old_live_order_with_the_switch_off_is_never_asked_about_and_stays(rzp, client, riya, monkeypatch):
+    clear(); n = []; oid = day_old(test_mode=False)
+    for f in ("find_links", "link_paid"): monkeypatch.setattr(razorpay, f, lambda *a: n.append(a) or [])
+    with SessionLocal() as db: PO.sweep(db)
+    client.post(f"/me/orders/{oid}/check", headers=riya)
+    d = shown(client, riya, oid); assert n == [] and d["status"] == "pending" and not d["canRetry"]
+
+def test_the_words_change_after_a_day_and_promise_nothing(rzp, client, riya):
+    young = order("created", ref="pl_y", pay_url="https://x/y"); old = day_old()
+    assert shown(client, riya, young)["statusNote"] is None
+    t = shown(client, riya, old)["statusNote"]; assert "couldn't confirm" in t and old in t and "still confirming" not in t
+
+def test_old_order_item_bought_again_and_then_both_paid_is_reported(rzp, client, monkeypatch):
+    """A link from before the 24 h end can still be paid after the person bought the item again."""
+    clear(); oid = day_old(); out, new = make(lambda *a, **k: R(200, {"id": "pl_2", "short_url": "https://x/2"}), monkeypatch)
+    assert out["status"] == "created"   # an old "created" order doesn't block buying again
+    monkeypatch.setattr(razorpay, "link_paid", lambda cfg, r: 4900)
+    with SessionLocal() as db: confirm_and_mark(db, new[0].id, "razorpay"); confirm_and_mark(db, oid, "razorpay"); db.commit()
+    with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.like(f"{oid}%{new[0].id}%")).count() == 1

@@ -136,6 +136,7 @@ def apply(db: Session, oid: str, ans: dict, by: str, claimed_paid: bool = False)
 def check(db: Session, oid: str, by: str, by_order: bool = False) -> tuple[M.Order | None, dict]:
     o = db.get(M.Order, oid)
     if not o: return None, {"state": "absent"}
+    by_order = by_order or (o.status == "created" and M.now_ms() - o.at > LINK_TTL_MS)   # past its end the question is also whether the link is dead
     db.commit()             # no transaction is open while the gateway is asked
     before = o.status
     ans = ask(db, o, by_order=by_order); db.rollback()

@@ -26,8 +26,9 @@ PENDING_TTL_MS = 24 * 3_600_000  # hosted links are not re-offered after a day; 
 
 
 def status_note(o: M.Order) -> str | None:
-    if o.status not in ("creating", "unknown"): return None
-    if M.now_ms() - o.at < 2 * PENDING_TTL_MS: return "We're still confirming this payment. If money left your account, don't pay again: check here first."
+    age = M.now_ms() - o.at; real = not (o.provider_ref or "").startswith("sbx_")
+    if o.status not in ("creating", "unknown") and not (o.status == "created" and real and age > PENDING_TTL_MS): return None
+    if o.status != "created" and age < 2 * PENDING_TTL_MS: return "We're still confirming this payment. If money left your account, don't pay again: check here first."
     return (f"We couldn't confirm this payment automatically. Contact support@dendo.store with {o.id}. If money left your account, "
             "our team will check it and either complete the order or have it returned.")
 
