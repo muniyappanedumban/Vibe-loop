@@ -39,7 +39,7 @@ export function CreateHub({ navigation }: any) {
         {st.loops.slice(0, 4).map(l => (
           <Card key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10, padding: 10 }} onPress={() => navigation.navigate('LoopDetail', { id: l.id })}>
             <Thumb hue={l.drafts[0].hue} w={52} h={70} radius={12} />
-            <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{l.drafts[0].title}</Text><Text style={T.small}>{l.template} · v{l.drafts.length}</Text></View>
+            <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{l.drafts[0].title}</Text><Text style={T.small}>{templateLabel(l.template)} · v{l.drafts.length}</Text></View>
             <Text style={{ fontWeight: '700', fontSize: 16 }}>{loopScore(l) ?? '—'}</Text>
           </Card>
         ))}

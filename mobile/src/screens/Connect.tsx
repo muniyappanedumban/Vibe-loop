@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { templateLabel } from '../lib/templateLabel';
 import { call, online } from '../lib/api';
 import { View, Text, Pressable, StyleSheet, TextInput, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
