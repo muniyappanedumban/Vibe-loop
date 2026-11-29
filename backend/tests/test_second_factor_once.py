@@ -195,3 +195,32 @@ def test_nobody_else_compares_codes():
     from pathlib import Path
     app = Path(RS.__file__).parent
     assert sorted(p.name for p in app.rglob("*.py") if re.search(r"\btotp_match\b", p.read_text())) == ["routes_security.py"]
+
+
+def test_no_row_count_is_asked_after_an_insert():
+    """The driver answers -1 after INSERT … ON CONFLICT: a check on it refuses, or accepts, everything. Use returning()."""
+    import ast
+    from pathlib import Path
+    bad = []
+    for p in Path(RS.__file__).parent.rglob("*.py"):
+        for f in ast.walk(ast.parse(p.read_text())):
+            if not isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)): continue
+            src = ast.unparse(f)
+            if ".rowcount" not in src: continue
+            for n in ast.walk(f):
+                if isinstance(n, ast.Attribute) and n.attr == "rowcount":
+                    what = ast.unparse(n.value); names = {x.id for x in ast.walk(n.value) if isinstance(x, ast.Name)}
+                    made = " ".join(ast.unparse(a.value) for a in ast.walk(f) if isinstance(a, ast.Assign) and any(isinstance(t, ast.Name) and t.id in names for t in a.targets))
+                    if "insert(" in what or "insert(" in made or "INSERT " in what + made: bad.append(f"{p.name}:{n.lineno}")
+    assert bad == []
+
+
+def test_two_places_many_times_one_wins(client, me, clock):
+    """The same race again and again, each with a fresh step: a read-then-write rule lets two through sooner or later."""
+    for _ in range(25):
+        clock["step"] += 1; c = _code(clock); b = threading.Barrier(4); out = []
+        def go():
+            with SessionLocal() as db:
+                u = db.get(M.User, "usr_riya"); u.settings; b.wait(); ok = RS.use_totp(db, u, c); db.commit(); out.append(ok)
+        ts = [threading.Thread(target=go) for _ in range(4)]; [t.start() for t in ts]; [t.join(30) for t in ts]
+        assert sorted(out) == [False, False, False, True], out
