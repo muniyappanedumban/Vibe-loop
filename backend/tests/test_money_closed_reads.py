@@ -81,3 +81,23 @@ def test_whoever_repairs_the_second_persons_setting(client, admin):
     assert client.put("/admin/approvals/settings", headers=admin, json={"enabled": True, "payoutAbove": 0}).status_code == 200
     with SessionLocal() as db: v = db.get(M.KV, ("money", "makerchecker")).value; assert v["enabled"] is True and v["payoutAbove"] == 0
     assert client.put("/admin/approvals/settings", headers=admin, json={"enabled": False}).status_code == 202
+def doors(client, riya):
+    """The same three requests each time; what is looked at is only whether a stop answered."""
+    import uuid
+    n = uuid.uuid4().hex[:8]
+    r = {"signups": client.post("/auth/register", json={"email": f"{n}@example.com", "password": "Abcdef12", "handle": f"@{n}", "name": "New Person"}),
+         "payouts": client.post("/payouts", headers=riya, json={"amount": 500, "approvalToken": "x" * 40}), "chat": client.get("/chats", headers=riya)}
+    return {k: x.status_code == 503 and "kill switch" in x.text for k, x in r.items()}, {k: x.status_code for k, x in r.items()}
+def test_no_row_at_all_everything_runs(client, riya):
+    """The real database: the rows are deleted, not faked. First the same doors with a stop, so that "runs" isn't another refusal."""
+    for k in ("signups", "payouts", "chat"):
+        with SessionLocal() as db: db.merge(M.KV(ns="kill", key=k, value={"on": True})); db.commit()
+    stop, codes = doors(client, riya); assert stop == {"signups": True, "payouts": True, "chat": True}, codes
+    with SessionLocal() as db:
+        for k in db.query(M.KV).filter_by(ns="kill"): db.delete(k)
+        db.commit()
+    with SessionLocal() as db:
+        assert db.query(M.KV).filter_by(ns="kill").count() == 0
+        assert not any(V.kill_on(db, k) for k in ("signups", "payouts", "chat", "publishing", "social", "otp")); V.payouts_stopped(db)
+    stop, codes = doors(client, riya); assert stop == {"signups": False, "payouts": False, "chat": False}, codes
+    assert codes["chat"] == 200 and codes["signups"] == 200, codes
