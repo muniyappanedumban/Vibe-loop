@@ -32,7 +32,11 @@ def pin_comment(cid: str, u: M.User = Depends(current_user), db: Session = Depen
     if not c or not p or c.held: raise HTTPException(404, "Comment not found")
     if p.author_id != u.id: raise HTTPException(403, "Only the post's author can pin comments")
     from .routes_feed import comment_shown
-    comment_shown(db, c, u)
+    try: comment_shown(db, c, u)
+    except HTTPException:
+        if not c.pinned: raise
+        c.pinned = False; db.commit()   # a pinned comment the author can't see any more can be taken down, unread
+        return {"id": c.id, "postId": c.post_id, "pinned": False, "text": "", "user": None, "hidden": True}
     was = bool(c.pinned)
     for other in db.scalars(select(M.Comment).where(M.Comment.post_id == p.id, M.Comment.pinned == True)): other.pinned = False  # noqa: E712
     c.pinned = not was; db.commit(); return comment_json(db, c, u)

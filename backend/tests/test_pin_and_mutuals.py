@@ -43,6 +43,17 @@ def test_a_hidden_comment_cannot_be_pinned(client, riya, thread, a, b, cid):
     assert client.post("/comments/c_ok/pin", headers=riya).json()["pinned"] is False
 
 
+@both
+@pytest.mark.parametrize("cid", ["c_them", "c_under"])
+def test_a_pinned_comment_hidden_later_can_be_unpinned_unread(client, riya, thread, a, b, cid):
+    assert client.post(f"/comments/{cid}/pin", headers=riya).json()["pinned"] is True
+    block(a, b); r = client.post(f"/comments/{cid}/pin", headers=riya)
+    assert r.status_code == 200 and r.json() == {"id": cid, "postId": "p_pin", "pinned": False, "text": "", "user": None, "hidden": True}
+    assert not any(pinned().values()) and "words" not in r.text and THEM not in r.text
+    assert client.post(f"/comments/{cid}/pin", headers=riya).status_code == 404      # and not pinned again
+    assert client.post("/comments/c_ok/pin", headers=riya).json()["pinned"] is True
+
+
 def test_only_the_author_pins(client, thread):
     assert client.post("/comments/c_ok/pin", headers=login(client, "u3@demo.vibeloop.app")).status_code == 403
 
