@@ -66,13 +66,14 @@ def test_a_webhook_faster_than_the_answer_stays(client, admin, riya, pid, monkey
     assert r.json()["status"] == "paid" and st(pid)[2] == "paid" and have(client, riya) == (90000, 10000)
 
 def test_the_lost_answer_is_settled_by_its_webhook(client, admin, riya, pid, monkeypatch):
-    fake(monkeypatch, boom(ProviderError("?"))); send(client, admin, pid); hook(client, pid); hook(client, pid, "payout.updated")
+    n = fake(monkeypatch, boom(ProviderError("?"))); assert send(client, admin, pid).status_code == 503 and n == [pid]; hook(client, pid); hook(client, pid, "payout.updated")
     assert st(pid)[0] == "paid" and book(pid) == (1, 0) and have(client, riya) == (90000, 10000)
 
 @pytest.mark.parametrize("mc", [False, True])
 def test_only_a_second_person_marks_an_unclear_one_paid(client, admin, riya, pid, monkeypatch, mc):
+    n = fake(monkeypatch, boom(ProviderError("?"))); assert send(client, admin, pid).status_code == 503 and n == [pid] and st(pid)[0] == "processing"   # really unclear, and only then the second person is switched on
     if mc: assert client.put("/admin/approvals/settings", json={"enabled": True}, headers=admin).status_code == 200
-    fake(monkeypatch, boom(ProviderError("?"))); send(client, admin, pid); U = f"/admin/payouts/{pid}/paid"; B = {"reference": "UTR-seen"}
+    U = f"/admin/payouts/{pid}/paid"; B = {"reference": "UTR-seen"}
     assert client.post(U, json=B, headers=admin).status_code == 409   # it may still be on its way
     with SessionLocal() as db: db.get(P.PayoutTransfer, pid).at -= 301_000; db.commit()
     r = client.post(U, json=B, headers=admin); assert r.status_code == 202 and st(pid)[0] == "processing" and book(pid) == (0, 0)   # owner decision 47: also with maker-checker off
@@ -82,7 +83,7 @@ def test_only_a_second_person_marks_an_unclear_one_paid(client, admin, riya, pid
 @pytest.mark.parametrize("first", ["paid", "failed"])
 def test_its_webhook_before_the_second_person_wins(client, admin, riya, pid, monkeypatch, first):
     from tests.test_admin_roles import as_role
-    fake(monkeypatch, boom(ProviderError("?"))); send(client, admin, pid)
+    n = fake(monkeypatch, boom(ProviderError("?"))); assert send(client, admin, pid).status_code == 503 and n == [pid] and st(pid)[0] == "processing"
     with SessionLocal() as db: db.get(P.PayoutTransfer, pid).at -= 301_000; db.commit()
     r = client.post(f"/admin/payouts/{pid}/paid", json={"reference": "UTR-seen"}, headers=admin)
     hook(client, pid) if first == "paid" else hook(client, pid, "payout.failed", "failed"); before = book(pid)
