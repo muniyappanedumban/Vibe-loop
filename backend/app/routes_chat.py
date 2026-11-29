@@ -382,9 +382,9 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
 
 def make_snap(db: Session, mf: M.MediaFile, url: str) -> dict:
     """Snap media: image/video, fresh (never shared or public), then served only to the sender or via the 60 s open link."""
-    if mf.kind not in ("image", "video"): raise HTTPException(400, "A snap is a photo or video")
+    if mf.kind not in ("image", "video"): raise HTTPException(400, "A Zap is a photo or video")
     if mf.public or mf.view_once or db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == mf.id).limit(1)):
-        raise HTTPException(400, "Snaps need a fresh upload")
+        raise HTTPException(400, "Zaps need a fresh upload")
     mf.view_once = True
     return {"url": url, "name": None, "size": mf.size, "mime": mf.mime, "kind": mf.kind}
 

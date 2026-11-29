@@ -173,7 +173,7 @@ def mark_public(db: Session, url: str | None, u: M.User):
     if not url or not url.startswith("/media/"): return
     mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0].split("?")[0])
     if not mf: return
-    if mf.view_once: raise HTTPException(400, "Snap media can't be reused")
+    if mf.view_once: raise HTTPException(400, "Zap media can't be reused")
     if mf.owner_id == u.id: mf.public = True
     elif not mf.public and db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == mf.id).limit(1)) is not None:
         raise HTTPException(400, "Upload the media first")
