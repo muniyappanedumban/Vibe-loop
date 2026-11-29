@@ -66,19 +66,20 @@ export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspend
  *  access + refresh pair and retry. Concurrent 401s share one refresh (each refresh token works only once; replaying an
  *  old one ends the session on the server). A failed refresh signs the account out. Servers without /auth/refresh → no-op. */
 let refreshing: Promise<string | null> | null = null;
-async function refreshAccess(): Promise<string | null> {
+export async function refreshAccess(): Promise<string | null> {
   if (refreshing) return refreshing;
   refreshing = (async () => {
     const { apiUrl, activeId } = useSession.getState(); if (!activeId) return null;
     const rt = await secure.get('rt.' + activeId); if (!rt) return null;
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 20_000);   // a hung refresh would hang every caller
     try {
-      const r = await fetch(apiUrl + '/auth/refresh', { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION }, body: JSON.stringify({ refreshToken: rt }) });
+      const r = await fetch(apiUrl + '/auth/refresh', { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION }, body: JSON.stringify({ refreshToken: rt }), signal: ctl.signal });
       if (r.status === 404) return null;
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.token) { await forgetAccount(activeId); return null; }
       await secure.set(activeId, d.token); if (d.refreshToken) await secure.set('rt.' + activeId, d.refreshToken);
       useSession.setState({ token: d.token }); return d.token as string;
-    } catch { return null; }
+    } catch { return null; } finally { clearTimeout(timer); }
   })();
   try { return await refreshing; } finally { refreshing = null; }
 }
