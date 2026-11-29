@@ -209,7 +209,7 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
     h = b.handle if b.handle.startswith("@") else "@" + b.handle
     from . import signup_proof as SP
     enforce("register", b.email.strip().lower()[:200], client_ip(req))   # the answer below says whether a password fits an unfinished account: no faster than anybody may sign up
-    if len(SP.accounts(db, b.email)) >= 20 or db.scalar(select(M.User.id).where(or_(M.User.handle == h, and_(M.User.email == b.email.lower(), M.User.verified == True))).limit(1)) or any(verify_password(b.password, a.password_hash) for a in SP.accounts(db, b.email)): raise HTTPException(409, "Email or handle already taken")  # noqa: E712  an unfinished one of somebody else doesn't stand in the way
+    if len(SP.accounts(db, b.email)) >= 20 or db.scalar(select(M.User.id).where(M.User.handle == h).limit(1)) or SP.theirs(db, b.email) or any(verify_password(b.password, a.password_hash) for a in SP.accounts(db, b.email)): raise HTTPException(409, "Email or handle already taken")  # an unfinished one of somebody else doesn't stand in the way
     from .user_app import setting as ua_setting
     if not ua_setting(db, "access.signupOpen"): raise HTTPException(403, "Sign-ups are closed right now")
     u = M.User(email=b.email.lower(), handle=h, name=b.name, password_hash=hash_password(b.password), role="creator")

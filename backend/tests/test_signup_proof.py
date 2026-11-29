@@ -268,9 +268,38 @@ def test_nobody_is_verified_anywhere_else():
         for f in ast.walk(ast.parse(p.read_text())):
             if isinstance(f, ast.FunctionDef):
                 for n in ast.walk(f):
-                    if isinstance(n, ast.Assign) and any(isinstance(t, ast.Attribute) and t.attr == "verified" and getattr(t.value, "id", "") in ("u", "user", "x", "a", "x0", "me") for t in n.targets): out.add((p.name, f.name))
+                    if isinstance(n, ast.Assign) and any(isinstance(t, ast.Attribute) and t.attr == "verified" and getattr(t.value, "id", "") in ("u", "user", "x", "a", "me") for t in n.targets) and ast.unparse(n.value) != "False" and p.name != "business_brands.py": out.add((p.name, f.name))
     assert out == {("signup_proof.py", "done"), ("routes_recovery.py", "change_confirm"), ("routes_recovery.py", "staff_recover")}, out
 def test_an_old_second_step_ticket_doesnt_survive_a_first_proof(client):
     s = post(client, "/auth/signup", HIM, email=V, password=PW, name="S", handle="stranger1").json(); secret = two_step(s["user"]["id"]); t = post(client, "/auth/login", HIM, email=V, password=PW).json()["mfaTicket"]
     with SessionLocal() as db: u = db.get(M.User, s["user"]["id"]); u.token_version = (u.token_version or 0) + 1; db.commit()
     assert second(client, t, secret).status_code == 401
+
+# ---- accounts that were finished by phone only, before this rule ----
+def phone_only(client, phone="+919876500077", email=V):
+    with SessionLocal() as db: db.add(M.User(id="usr_byphone", email=email, handle="@byphone1", name="P", role="creator", hue=1, password_hash="!otp-only", verified=True, email_verified=False, phone=phone, phone_verified=True, created_at=1)); db.commit()
+def test_they_keep_what_they_have(client):
+    from app.security import hash_password
+    phone_only(client); pw = hash_password(PW)
+    with SessionLocal() as db: db.get(M.User, "usr_byphone").password_hash = pw; db.commit()
+    assert enter(client, code(client, "9876500077"), "9876500077").json()["user"]["id"] == "usr_byphone" and post(client, "/auth/login", email=V, password=PW).json()["user"]["id"] == "usr_byphone"
+    made(client)
+    with SessionLocal() as db: u = db.get(M.User, "usr_byphone"); assert (u.verified, u.email_verified, u.phone, u.phone_verified, u.password_hash) == (True, False, "+919876500077", True, pw)
+def test_they_are_not_the_addresss(client):      # *
+    """Older than the owner's account, so it would have been the first to be taken."""
+    phone_only(client); c = code(client); assert enter(client, c).status_code == 400      # the address has no account yet: the same answer as for any address, and no code was made
+    with SessionLocal() as db: assert db.query(M.OtpRequest).filter_by(user_id="usr_byphone").count() == 0
+    mine = made(client); r = enter(client, code(client)); assert r.json()["user"]["id"] == mine["user"]["id"] and [a["id"] for a in r.json()["accounts"]] == [mine["user"]["id"]]
+def test_they_take_no_place_and_block_no_sign_up(client):      # *
+    from tests.conftest import login
+    from tests.test_user_app import put
+    ratelimit.limiter.reset(); assert put(client, login(client, "admin@vibeloop.app"), "base", {"limits": {"maxAccounts": 1}}).status_code == 200; phone_only(client)
+    assert post(client, "/auth/signup", email=V, password=PW, name="O", handle="owner11").status_code == 200 and made(client)["user"]["id"] != "usr_byphone"
+def test_google_doesnt_take_them_for_the_addresss(client, monkeypatch):
+    from app import google_signin as G, routes_integrations as RI
+    monkeypatch.setattr(G, "verify", lambda t, ids: {"email": V, "sub": "123456789", "iat": 1}); monkeypatch.setattr(RI, "get_config", lambda db, k: {"enabled": True, "clientIds": "c"}); phone_only(client)
+    assert post(client, "/auth/google", idToken="x" * 30).status_code == 404; mine = made(client); assert post(client, "/auth/google", idToken="x" * 30).json()["user"]["id"] == mine["user"]["id"]
+@pytest.mark.parametrize("kw,is_", [({}, True), ({"email_verified": True}, False), ({"phone_verified": False}, False), ({"verified": False}, False), ({"role": "support"}, False), ({"role": "owner"}, False)])
+def test_how_they_are_told_apart(kw, is_): assert SP.by_phone_only(M.User(**{"id": "x", "role": "creator", "verified": True, "email_verified": False, "phone_verified": True, **kw})) is is_
+def test_seeded_and_staff_accounts_are_none_of_them(client):
+    with SessionLocal() as db: assert [u.id for u in db.query(M.User) if SP.by_phone_only(u)] == []

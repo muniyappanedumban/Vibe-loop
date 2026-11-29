@@ -7,7 +7,7 @@ must not stand in the way of whoever really has the address:
   * when the address is proved for the first time, whatever was put on the account before that ends: password, two-step, recovery codes, sessions, an unproved phone (proved)."""
 import hashlib, hmac, secrets
 from fastapi import HTTPException, Request
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
 from .security import audit
@@ -44,13 +44,25 @@ def done(db: Session, u: M.User) -> None:
 def accounts(db: Session, email: str) -> list[M.User]:
     return [a for a in db.scalars(select(M.User).where(M.User.email == email.strip().lower()).order_by(M.User.created_at, M.User.id)) if not (a.settings or {}).get("deletedAt")]
 
+def by_phone_only(u: M.User) -> bool:
+    """Finished with a phone code while nobody had proved the address (possible before this rule). It keeps its phone, its password and its SMS sign-in, but it isn't the address's: it takes
+    neither its codes nor a place among its accounts, and stands in front of nobody who proves it. How it is told apart: every account from before the column was given
+    email_verified = verified (migration e1a2b3c4d5f6), an e-mail code and an address change set it, a recovery by staff removes the phone. Verified, no proved address, a proved phone: only
+    that way (or a seeded demo account that added a phone). Nothing is written to them."""
+    from .perms import STAFF_ROLES
+    return bool(u.verified and not u.email_verified and u.phone_verified) and u.role not in STAFF_ROLES
+
 def account_for(db: Session, email: str) -> M.User | None:
     """Who a sign-in code for this address is for: the oldest finished account; only when there is none, the newest unfinished sign-up."""
-    all_ = accounts(db, email); done = [a for a in all_ if a.verified]
+    all_ = [a for a in accounts(db, email) if not by_phone_only(a)]; done = [a for a in all_ if a.verified]
     return done[0] if done else all_[-1] if all_ else None
 
 def finished(db: Session, email: str) -> int:
-    return db.scalar(select(func.count()).select_from(M.User).where(M.User.email == email.strip().lower(), M.User.verified == True)) or 0  # noqa: E712
+    return len(theirs(db, email))
+
+def theirs(db: Session, email: str) -> list[M.User]:
+    """The accounts that are the address's own."""
+    return [a for a in accounts(db, email) if a.verified and not by_phone_only(a)]
 
 def room(db: Session, email: str) -> None:
     from .user_app import setting

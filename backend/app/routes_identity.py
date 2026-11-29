@@ -157,7 +157,7 @@ def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
         u = resolve(db, ident); users = [u] if u else []
         if u: SP.hold(db, u.email)
     # An unfinished sign-up by email only: the code decides. One of another phone: not. An account made with a password has no phone to ask for; the first proof cleans it (proved).
-    users = [a for a in users if a.verified or not (a.password_hash or "!").startswith("!") or SP.begun_here(db, a, req, b.ticket)]
+    users = [a for a in users if (a.verified and (channel != "email" or "@" not in ident[1:] or not SP.by_phone_only(a))) or not a.verified and (not (a.password_hash or "!").startswith("!") or SP.begun_here(db, a, req, b.ticket))]
     if not users: raise bad
     r, u = SP.by_code(db, users, purpose="login", channel=channel, code=b.code); SP.use(r)
     if not u.verified and u.phone and not u.phone_verified and (u.password_hash or "!").startswith("!"):
@@ -169,7 +169,7 @@ def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
         audit(db, u.handle, "auth.otp_login", channel); return sign_in_or_challenge(db, u, req, "email code")
     if channel == "email": SP.proved(db, u, ip)
     SP.done(db, u); audit(db, u.handle, "auth.otp_login", channel)
-    accounts = db.scalars(select(M.User).where(M.User.email == u.email, M.User.verified == True).order_by(M.User.created_at)).all()  # noqa: E712
+    accounts = SP.theirs(db, u.email) if not SP.by_phone_only(u) else [u]
     from .routes_security import sign_in_or_challenge
     from .auth_otp import login_extras
     return sign_in_or_challenge(db, u, req, "phone code" if channel == "sms" else "email code",
