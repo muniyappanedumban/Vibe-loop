@@ -8,6 +8,7 @@ import { CScreen, CHeader, CCard, CBtn, CRow, CInput, CToggle, CAvatar, useCToas
 import { call, online } from '../../lib/api';
 import { chat } from '../useChat';
 import { GroupQrPanel } from './QrJoin';
+import { outsiderRows } from '../../lib/roomOutsiders';
 
 type Member = { id: string; name: string; handle: string; avatar?: string | null };
 type G = { id: string; title: string; members: Member[]; myRole: 'owner' | 'admin' | 'member'; roles: Record<string, string>; purpose: string; photo?: string | null;
@@ -120,11 +121,14 @@ export function RoomsPanel({ cid, members, admin, navigation }: { cid: string; m
   useEffect(() => { load(); }, [cid]);
   const make = () => call<any>('POST', `/conv/${cid}/rooms`, { title: title.trim(), members: pick }).then(r => { setMaking(false); setTitle(''); setPick([]); chat.loadAll(); navigation.navigate('ChatRoom', { id: r.id }); }).catch(e => show(e.message, true));
   const enter = (r: any) => (r.joined ? Promise.resolve() : call('POST', `/conv/${cid}/rooms/${r.id}/join`)).then(() => { chat.loadAll(); navigation.navigate('ChatRoom', { id: r.id }); }).catch(e => show(e.message, true));
+  const [sure, setSure] = useState<string | null>(null);   // removing someone takes a second tap
+  const removeOutsider = (path: string) => call('DELETE', path).then(() => { show('Removed from the room'); load(); }).catch(e => show(e.message, true)).finally(() => setSure(null));
   if (!rooms.length && !admin) return null;
   return (
     <CCard style={{ marginBottom: 10 }}>
       <Text style={[ct.h3, { marginBottom: 6 }]}>Rooms</Text>
       {rooms.map(r => <CRow key={r.id} icon="chats" title={r.title} sub={`${r.members} members${r.joined ? '' : ' · not in it'}`} onPress={() => enter(r)} />)}
+      {admin ? outsiderRows(rooms).map(o => <CRow key={o.key} icon="user" title={o.title} sub={o.sub} right={o.path ? <CBtn small kind="coral" title={sure === o.key ? 'Tap again to remove' : 'Remove from room'} onPress={() => { if (o.path) sure === o.key ? removeOutsider(o.path) : setSure(o.key); }} /> : undefined} />) : null}
       {!rooms.length ? <Text style={ct.small}>Split the group into smaller rooms — only group members can be in them.</Text> : null}
       {admin && !making ? <CBtn small kind="ghost" icon="plus" title="New room" onPress={() => setMaking(true)} /> : null}
       {making ? <View style={{ marginTop: 8 }}>

@@ -11,16 +11,16 @@ export type Deps = {
   known?(): 'no' | 'yes' | 'failed';
   /** A browser: several copies of the app may run. ok: this browser can make them take turns. */
   tabs?: { ok: boolean; run<T>(f: () => Promise<T>): Promise<T> };
-  me(): string | null; signedIn(): string[]; /** The chats of a COMPLETED load, and whose they are; null = none was completed. */ chats(): { account: string | null; ids: string[] } | null; clock(): number;
+  /** The accounts that were in the STORED session; someone who signed in before it was read is not among them. */ signedIn(): string[]; me(): string | null; /** The chats of a COMPLETED load, and whose they are; null = none was completed. */ chats(): { account: string | null; ids: string[] } | null; clock(): number;
   fast(salt: string, pin: string): string; newSalt(): string; newKdf(): Promise<NonNullable<Saved['kdf']>>; wrap(f: string, k: NonNullable<Saved['kdf']>): Promise<string>;
 };
-/** why: null fine · read (storage can't be read, try again) · lost (there was a vault, storage has none) · damaged. theirs: the old list isn't known to be this account's, so its PIN is never asked. */
-export type VaultState = { ready: boolean; why: null | 'read' | 'lost' | 'damaged'; account: string | null; own: Saved | null; old: Saved | null; saved: Saved | null; theirs: boolean; open: Open };
+/** why: null fine · read (storage can't be read, try again) · lost (there was a vault, storage has none) · damaged. theirs: the old list isn't known to be this account's, so its PIN is never asked. waits: that may change when the chat list has loaded. */
+export type VaultState = { ready: boolean; why: null | 'read' | 'lost' | 'damaged'; account: string | null; own: Saved | null; old: Saved | null; saved: Saved | null; theirs: boolean; waits: boolean; open: Open };
 /** had: keys that were there once. first: who may be asked the old PIN (signed in at the first run, or confirmed with the phone's unlock). making: an entry that is
  *  being stored for the first time. unsure: an earlier note was damaged or gone, so a missing entry can't be trusted. Kept twice: in ordinary storage, which survives
  *  when the phone's secure storage loses its key, and in secure storage, which survives a reinstall on iOS together with the entries. */
 type Note = { had: string[]; first: string[] | null; making?: string[]; unsure?: boolean };
-export const START: VaultState = { ready: false, why: null, account: null, own: null, old: null, saved: null, theirs: false, open: null };
+export const START: VaultState = { ready: false, why: null, account: null, own: null, old: null, saved: null, theirs: false, waits: false, open: null };
 const same = (a: string, b: string) => { let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ (b.charCodeAt(i) || 0); return d === 0; };
 class Damaged extends Error {}
 const entry = (t: string | null): Saved | null => { if (t === null) return null; try { const s = readSaved(JSON.parse(t)); if (s) return s; } catch { /* below */ } throw new Damaged(); };
@@ -31,6 +31,7 @@ export const readNote = (x: string | null, y: string | null = null): Note => {
   const both = [parseNote(x), parseNote(y)]; const ok = both.filter((n): n is Note => typeof n === 'object');
   if (!ok.length) return both.includes('bad') ? { had: [], first: [], unsure: true } : { had: [], first: null };
   const had = [...new Set(ok.flatMap(n => n.had))]; const firsts = ok.map(n => n.first).filter((f): f is string[] => f !== null); const making = [...new Set(ok.flatMap(n => n.making ?? []))].filter(k => !had.includes(k));
+  if (both.includes('bad')) return { had, first: [], ...(making.length ? { making } : {}), unsure: true };   // the good one may be the older: what it knows stays, and more may have been there
   return { had, first: firsts.length ? firsts.reduce((p, f) => p.filter(a => f.includes(a))) : null, ...(making.length ? { making } : {}), ...(ok.some(n => n.unsure) ? { unsure: true as const } : {}) };
 };
 
@@ -43,7 +44,8 @@ export function vaultStore(d: Deps, get: () => VaultState, set: (p: Partial<Vaul
   let lockNo = 0;  // goes up whenever the vault locks
   let readUnknown = false;   // read while the signed-in accounts could not be known
   let running: { visit: number; p: Promise<void> } | null = null;
-  let note: Note = readNote(null); let blank = false;   // blank: nobody counts as first only because the session couldn't be read; undone if it answers while the app runs
+  let note: Note = readNote(null); const late = new Set<string>();   // seen signed in while the session could not be read: never first
+  let blank = false;   // blank: nobody counts as first only because the session couldn't be read; undone if it answers while the app runs
   let proved = 0;   // the visit in which the account was found to have one of the old list's chats; never stored
   /** A save that throws may still have been stored: what is there now decides. */
   const put = async (k: string, v: unknown) => { const t = JSON.stringify(v); try { await d.secure.set(k, t); } catch (e) { if (await d.secure.get(k).catch(() => null) !== t) throw e; } };
@@ -58,7 +60,7 @@ export function vaultStore(d: Deps, get: () => VaultState, set: (p: Partial<Vaul
 
   /** 2. Is the old list known to be this account's? */
   const mine = (a: string | null, old: Saved | null) => { if (!a || !(note.first ?? []).includes(a)) return false; if (proved === visit) return true; const c = d.chats(); if (!c || c.account !== a || d.me() !== a || !c.ids.some(i => hiddenIds(null, old).includes(i))) return false; proved = visit; return true; };   // within a visit it stays: chats that can't be read later prove nothing
-  const view = (own: Saved | null, old: Saved | null, a: string | null) => { const saved = pickSaved(own, old); const theirs = !own && !!saved && !mine(a, old); return { own, old, saved: theirs ? null : saved, theirs, ...(theirs ? { open: null } : {}) }; };
+  const view = (own: Saved | null, old: Saved | null, a: string | null) => { const saved = pickSaved(own, old); const theirs = !own && !!saved && !mine(a, old); return { own, old, saved: theirs ? null : saved, theirs, waits: theirs && !!a && (note.first ?? []).includes(a) && d.chats()?.account !== a, ...(theirs ? { open: null } : {}) }; };
   const slowed = async (s: Saved): Promise<Saved> => { const kdf = await d.newKdf(); return { ...s, kdf, pin: await d.wrap(s.pin, kdf), ...(s.decoy ? { decoy: await d.wrap(s.decoy, kdf) } : {}) }; };
   /** After the entry: a note without an entry would close every chat. A note that is missing is written when the entry is next read. */
   const writeNote = async (n: Note) => { if (d.plain) { const t = JSON.stringify(n); await d.secure.set(NOTE_COPY, t); await d.plain.set(NOTE_KEY, t); } note = n; };
@@ -73,7 +75,7 @@ export function vaultStore(d: Deps, get: () => VaultState, set: (p: Partial<Vaul
   const begin = async () => {
     const k = known(); if (k === 'no') return; if (!d.plain) { note = { ...note, first: k === 'yes' ? d.signedIn() : [] }; return; }
     if (k === 'failed') { if (note.first === null) { await writeNote({ ...note, first: [] }); blank = true; } }
-    else if (note.first === null || blank) { await writeNote({ ...note, first: [...new Set([...(note.first ?? []), ...d.signedIn()])] }); blank = false; }
+    else if (note.first === null || blank) { await writeNote({ ...note, first: [...new Set([...(note.first ?? []), ...d.signedIn().filter(x => !late.has(x))])] }); blank = false; }
   };
   /** Another tab may have changed what is stored. A changed PIN closes the vault here. */
   const refresh = async (): Promise<boolean> => { if (!d.tabs) return false; const s = get(); const own = entry(await d.secure.get(accountKey(s.account))), old = entry(await d.secure.get(OLD_KEY)); const n = view(own, old, s.account); if (n.saved?.salt !== s.saved?.salt) { lockNo++; mem.delete(ownTries(s.account)); set({ ...n, open: null }); return true; } set(n); return false; };
@@ -86,7 +88,7 @@ export function vaultStore(d: Deps, get: () => VaultState, set: (p: Partial<Vaul
       try {
         if (v !== visit || known() === 'no') return;   // who is signed in isn't known yet: nothing is read, chats stay closed; sessionKnown() loads again
         await loadNote();
-        readUnknown = known() !== 'yes'; await begin();
+        readUnknown = known() !== 'yes'; if (readUnknown && a) late.add(a); await begin();
         const [x, y] = [await d.secure.get(accountKey(a)), await d.secure.get(OLD_KEY)];
         const lost = (k: string) => !!d.plain && (!!note.unsure || note.had.includes(k));
         for (const [k, t] of [[accountKey(a), x], [OLD_KEY, y]] as const) { let e = null; try { e = entry(t); } catch { /* below */ } await evidence(k, e); }
@@ -94,7 +96,7 @@ export function vaultStore(d: Deps, get: () => VaultState, set: (p: Partial<Vaul
         const own = entry(x);
         if (!own && y === null && lost(OLD_KEY)) { if (v === visit) set({ why: 'lost' }); return; }   // 1: with an own entry the old one doesn't matter
         let old: Saved | null = null; try { old = entry(y); } catch (e) { if (!own) throw e; }
-        if (own) await remember(accountKey(a)); if (old) await remember(OLD_KEY);
+        if (own) await remember(accountKey(a)).catch(() => {}); if (old) await remember(OLD_KEY);
         await tRead(own && !own.shared ? ownTries(a) : oldTries).catch(() => {});
         if (v === visit && d.me() === a) { set({ ...view(own, old, a), ready: true, why: null, open: null }); if (known() === 'yes') turn(() => harden(v)).catch(() => {}); }
       } catch (e) { if (v === visit) set({ why: e instanceof Damaged ? 'damaged' : 'read' }); }   // 12
@@ -146,7 +148,8 @@ export function vaultStore(d: Deps, get: () => VaultState, set: (p: Partial<Vaul
         if (!real && !dec) { const w = tNow(key).wait; return { ok: false, text: w ? `Wrong PIN. Try again in ${say(w)}.` : 'Wrong PIN' }; }
         if (mem.get(key)?.pin === pinNo) await alone(() => tSave(key, t)).catch(() => {});
         const n = get(); if (l !== lockNo || v !== visit || d.me() !== s0.account || !n.saved || n.saved.salt !== s.salt) return { ok: false, text: '' };
-        set({ open: real ? 'real' : 'decoy' }); return { ok: true, text: '' };
+        set({ open: real ? 'real' : 'decoy' }); if (!n.own) change(v, st => st.own ?? { ...st.old!, shared: true }).catch(() => {});   // 2: from now on this account has its own copy, whichever PIN it was, and needs no loaded list
+        return { ok: true, text: '' };
       } finally { busy = false; }
     },
     lock: () => { lockNo++; if (get().open) set({ open: null }); },
@@ -168,7 +171,7 @@ export function vaultStore(d: Deps, get: () => VaultState, set: (p: Partial<Vaul
     /** The signed-in accounts are known now (perhaps none), or it is known that they can't be read: then nobody counts as first. Read again if it was read without knowing. */
     sessionKnown: async () => { const k = known(); await turn(async () => { if (!d.plain || k !== 'yes') return; await loadNote(); await begin(); }, false).catch(() => {}); await load(k === 'yes' && get().ready && readUnknown); },
     /** The account's chats changed: whether the old list is its own may be known now. */
-    chatsChanged: () => { const s = get(); if (!s.ready || s.own || !s.old) return; const n = view(s.own, s.old, s.account); if (n.theirs !== s.theirs) set(n); },
+    chatsChanged: () => { const s = get(); if (!s.ready || s.own || !s.old) return; const n = view(s.own, s.old, s.account); if (n.theirs !== s.theirs || n.waits !== s.waits) set(n); },
     /** So a restart goes on where it was. */
     keep: (all: boolean) => { for (const k of mem.keys()) { const t = tNow(k); if (t.n && (all || t.wait)) alone(async () => { if (d.tabs) await tRead(k); await tSave(k); }).catch(() => {}); } },
     idle: async () => { let q; do { q = queue; await q; await tq; } while (q !== queue); },

@@ -279,7 +279,7 @@ class SwapAct(BaseModel): action: str = Field(pattern=r"^(accept|decline)$")
 def swap_answer(rid: str, b: SwapAct, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "skillSwap", "Skill Swap Board")
     r = db.get(SwapRequest, rid)
-    if not r or u.id not in (r.from_id, r.to_id): raise HTTPException(404, "Request not found")
+    if not r or u.id not in (r.from_id, r.to_id) or blocked_between(db, r.from_id, r.to_id): raise HTTPException(404, "Request not found")
     if r.to_id != u.id: raise HTTPException(403, "Only the listing owner can answer")
     if r.status != "pending": raise HTTPException(409, "Already answered")
     r.status = "accepted" if b.action == "accept" else "declined"; db.commit()
@@ -328,7 +328,7 @@ class AnswerIn(BaseModel): text: str = Field(min_length=1, max_length=1000)
 def ask_answer(qid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "askBox", "Ask Box")
     q = db.get(AskQuestion, qid)
-    if not q or q.owner_id != u.id: raise HTTPException(404, "Question not found")
+    if not q or q.owner_id != u.id or blocked_between(db, q.owner_id, q.asker_id): raise HTTPException(404, "Question not found")
     first = q.answer is None
     q.answer = b.text.strip(); q.answered_at = now_ms(); db.commit()
     if first: push(q.asker_id, "Your question was answered", q.answer[:80], "AskBox", {"user": u.id})
@@ -454,7 +454,7 @@ def goal_tick(gid: str, b: TickIn, u: M.User = Depends(current_user), db: Sessio
 def goal_cheer(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "goalLadder", "Goal Ladder")
     g = db.get(Goal, gid)
-    if not g: raise HTTPException(404, "Goal not found")
+    if not g or blocked_between(db, u.id, g.user_id): raise HTTPException(404, "Goal not found")
     if g.user_id == u.id: raise HTTPException(400, "Cheer someone else's goal")
     if not are_friends(db, u.id, g.user_id): raise HTTPException(403, "Only friends can cheer this goal")
     ch = list(g.cheers or [])

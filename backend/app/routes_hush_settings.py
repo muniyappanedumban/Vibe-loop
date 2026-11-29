@@ -100,17 +100,28 @@ def set_archive(cid: str, b: ArchiveIn, u: M.User = Depends(current_user), db: S
 # ---------- export ----------
 @router.get("/me/hush-export")
 def export_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    now = M.now_ms(); out = collect_chats(u, db)
+    audit(db, u.handle, "hush.export", str(len(out))); db.commit()
+    return {"exportedAt": now, "handle": u.handle, "conversations": out}
+
+def collect_chats(u: M.User, db: Session, own_only: bool = False) -> list:
+    """own_only (staff): other people's words, names and a chat title made of a name are left out."""
     from .routes_chat import my_convs, visible
     now = M.now_ms(); out = []
     for c in my_convs(db, u):
         msgs = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id).order_by(M.ChatMsg.at).limit(5000)).all()
+        if own_only:
+            out.append({"id": c.id, "group": c.group, **({"title": c.title} if c.group else {}),
+                        "messages": [{"at": m.at, "from": "me" if m.sender == u.id else "other", "kind": m.kind,
+                                      "text": "[message from another person]" if m.sender != u.id else "[encrypted]" if getattr(m, "enc", None) else m.text}
+                                     for m in msgs if not m.deleted and visible(m, u, now)]})
+            continue
         names = {x.id: x.handle for x in (db.get(M.User, i) for i in c.members) if x}
         out.append({"id": c.id, "title": c.title, "group": c.group, "members": list(names.values()),
                     "messages": [{"at": m.at, "from": names.get(m.sender, m.sender), "kind": m.kind,
                                   "text": "[encrypted]" if getattr(m, "enc", None) else ("" if m.deleted else m.text)}
                                  for m in msgs if not m.deleted and visible(m, u, now)]})
-    audit(db, u.handle, "hush.export", str(len(out))); db.commit()
-    return {"exportedAt": now, "handle": u.handle, "conversations": out}
+    return out
 
 # ---------- push test (to my own devices) ----------
 @router.post("/me/push-test")

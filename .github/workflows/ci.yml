@@ -22,7 +22,7 @@ jobs:
   backend:
     name: Backend tests
     runs-on: ubuntu-latest
-    timeout-minutes: 40      # runs take 14-23 min on shared runners (27 Nov 2026); stop a hung job instead of waiting hours
+    timeout-minutes: 75      # 39 min of tests alone on 29 Nov 2026 (1,393 cases); stop a hung job instead of waiting hours
     services:
       postgres:
         image: postgres:16-alpine
@@ -31,6 +31,7 @@ jobs:
         options: --health-cmd "pg_isready -U vibeloop" --health-interval 5s --health-retries 20
     env:
       DATABASE_URL: postgresql+psycopg://vibeloop:vibeloop@localhost:5432/vibeloop_test
+      VIBELOOP_TEST_DB_OK: "1"   # this job's own throwaway Postgres service (tests/db_guard.py refuses 5432 otherwise)
     defaults: { run: { working-directory: backend } }
     steps:
       - uses: actions/checkout@v7
@@ -74,7 +75,7 @@ jobs:
       - name: No placeholders in shipped code (EM-23-021)
         run: python ../scripts/check_placeholders.py ..
       - run: alembic upgrade head
-      - run: python -m pytest -q -n 4 --durations=15 --timeout=120   # 4 parallel workers (own DB each); slowest 15; any test stuck >2 min fails
+      - run: python -m pytest -q -n 4 -rs --durations=15 --timeout=120   # 4 parallel workers (own DB each); slowest 15; any test stuck >2 min fails
 
   admin:
     name: Admin build
