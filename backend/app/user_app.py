@@ -162,7 +162,8 @@ def get(cfg: dict, path: str):
         if not isinstance(d, dict): return unreadable(path)
         if k not in d: return copy.deepcopy(BY_PATH[path]["default"])
         d = d[k]
-    if BY_PATH.get(path, {}).get("type") == "bool" and not isinstance(d, bool): return unreadable(path)   # only a hand-written row can be like this
+    t, want = BY_PATH[path]["type"], {"bool": bool, "int": int, "str": str}
+    if t in want and (not isinstance(d, want[t]) or (t == "int" and isinstance(d, bool))): return unreadable(path)   # only a hand-written row can be like this
     return d
 
 # A yes/no setting nobody can read: which answer protects people? Named one by one. Those that could shut out the very staff who repair the row
@@ -173,6 +174,7 @@ KEEP_DEFAULT = {"security.staffMfaRequired", "security.stepUp", "security.signup
 def unreadable(path: str):
     from .feature_registry import _tell
     _tell("setting can't be read", path)
+    if path == "security.adminIpAllow": return "unreadable"   # no network matches it; the owner is never held to the list (staff_security)
     return safe_side(path) if BY_PATH[path]["type"] == "bool" else copy.deepcopy(BY_PATH[path]["default"])
 def safe_side(path: str) -> bool: return BY_PATH[path]["default"] if path in KEEP_DEFAULT else path in PROTECT_ON
 

@@ -125,7 +125,7 @@ def topup(b: TopupIn, u: M.User = Depends(current_user), db: Session = Depends(g
     """Creates a provider payment link (test mode on staging). The wallet is credited only by the verified webhook."""
     from .routes_money import create_order
     a = my_adv(db, u); pol = policy(db)
-    if a.status != "verified" and pol["requireVerified"]: raise HTTPException(403, "Your business needs verification before adding funds")
+    if a.status != "verified" and pol["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification before adding funds")
     if b.amount < pol["minTopup"]: raise HTTPException(400, f"Minimum top-up is ₹{pol['minTopup'] / 100:g}")
     return create_order(db, u, kind="ad_topup", ref_id=a.id, creator_id=None, amount=b.amount, currency="INR", provider=b.provider, description=f"Ad wallet top-up · {a.business_name}")
 
@@ -201,7 +201,7 @@ def business_action(cid: str, action: Literal["submit", "pause", "resume", "canc
     a, c = owned_campaign(db, u, cid)
     if action == "submit":
         if c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, f"Can't submit a {c.status} campaign")
-        if a.status != "verified" and policy(db)["requireVerified"]: raise HTTPException(403, "Your business needs verification first")
+        if a.status != "verified" and policy(db)["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification first")
         need = c.budget if c.pricing == "fixed" else min(c.budget, c.daily_cap or c.budget)
         if BILL.spendable(db, a.id) < need: raise HTTPException(402, f"Add at least ₹{need / 100:g} to your ad wallet first")  # wallet + credit line
         c.status = "pending"

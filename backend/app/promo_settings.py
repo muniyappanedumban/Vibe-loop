@@ -31,8 +31,10 @@ DEFAULTS = {"enabled": True, "killedAt": None, "nonSkippable": False, "maxNonSki
 
 def settings(db: Session) -> dict:
     r = db.get(M.KV, ("promotions", "settings")); v = (r.value if r else None) or {}
-    return {**DEFAULTS, **{k: v[k] for k in v if k in DEFAULTS and k != "formats"},
-            "formats": {**DEFAULTS["formats"], **{k: bool(x) for k, x in (v.get("formats") or {}).items() if k in FORMATS}}}
+    if not isinstance(v, dict): v = {"enabled": None}                      # a row nobody can read: no promotions
+    fm = v.get("formats") if isinstance(v.get("formats"), dict) else {}
+    out = {**DEFAULTS, **{k: v[k] for k in v if k in DEFAULTS and k != "formats"}, "formats": {**DEFAULTS["formats"], **{k: x is True for k, x in fm.items() if k in FORMATS}}}
+    return {**out, "enabled": out["enabled"] is True, "nonSkippable": out["nonSkippable"] is True}
 
 def live(db: Session) -> bool:
     s = settings(db); return bool(s["enabled"]) and not s["killedAt"]

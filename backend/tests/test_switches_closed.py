@@ -197,8 +197,33 @@ def test_a_whole_branch_nobody_can_read_is_the_safe_side_too(odd, caplog):
     FR._told.clear(); caplog.set_level(logging.ERROR, "vibeloop.features")
     assert UA.get({"safety": odd}, "safety.parentalConsent") is True and UA.get({"safety": {}}, "safety.parentalConsent") is False and UA.get({}, "safety.parentalConsent") is False
     assert UA.get({"access": odd}, "access.signupOpen") is False and UA.get({"addons": {"glow": odd}}, "addons.glow.kudos") is False
-    assert UA.get({"security": odd}, "security.adminIpAllow") == UA.BY_PATH["security.adminIpAllow"]["default"]
+    from app.staff_security import _ip_ok
+    for d in ({"security": odd}, {"security": {"adminIpAllow": odd if odd != "x" else 7}}): assert not _ip_ok("10.0.0.1", UA.get(d, "security.adminIpAllow"))
+    assert _ip_ok("10.0.0.1", UA.get({"security": {"adminIpAllow": "10.0.0.0/8"}}, "security.adminIpAllow")) and _ip_ok("10.0.0.1", UA.get({}, "security.adminIpAllow"))
+    assert UA.get({"safety": {"minAge": odd if odd != 5 else "5"}}, "safety.minAge") == 13 and UA.get({"safety": {"minAge": 16}}, "safety.minAge") == 16
     assert any("safety.parentalConsent" in r.getMessage() for r in caplog.records) and not any("echoes" in r.getMessage() for r in caplog.records)
     for p in ("security.staffMfaRequired", "security.stepUp", "security.signupBotCheck", "auth.requirePhone"):      # would shut out whoever repairs it
         top, k = p.split("."); d = UA.BY_PATH[p]["default"]
         assert UA.get({top: {k: odd if odd is not True else "x"}}, p) is d and UA.get({top: odd}, p) is d, p
+
+def test_nobody_is_locked_out_of_repairing_it(client, admin, monkeypatch):
+    """Rows nobody can read: the owner still opens the settings page and puts them right; other staff are held to the safe side."""
+    from app.routes_config import bump
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="config", key="base", value={"security": {"staffMfaRequired": "x", "stepUp": 1, "signupBotCheck": [], "adminIpAllow": 5, "granularRoles": "x"}})); bump(db)
+        db.get(M.User, "u5").role = "admin"; db.commit()
+    from tests.conftest import login
+    assert client.get("/admin/config/layers", headers=admin).status_code == 200
+    assert client.get("/admin/config/layers", headers=login(client, "u5@demo.vibeloop.app")).status_code == 403
+    assert client.put("/admin/config/base", headers=admin, json={}).status_code == 200
+
+@pytest.mark.parametrize("odd", ["false", 0, None, ""])
+def test_unreadable_ad_rules_protect(client, admin, odd):
+    from app import promo_settings as PS, routes_advertisers as RA
+    import inspect
+    assert inspect.getsource(RA).count('["requireVerified"] is not False') == 2
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="promotions", key="settings", value={"enabled": odd, "nonSkippable": odd})); db.commit()
+        s = PS.settings(db); assert s["enabled"] is False and s["nonSkippable"] is False
+        db.merge(M.KV(ns="promotions", key="settings", value={"enabled": True, "nonSkippable": True})); db.commit()
+        s = PS.settings(db); assert s["enabled"] is True and s["nonSkippable"] is True
