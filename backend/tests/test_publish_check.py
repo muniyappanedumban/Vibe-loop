@@ -158,3 +158,25 @@ def test_nothing_else_makes_a_file_public():
         for line in p.read_text().splitlines():
             if re.search(r"\b\w+\.public\s*=\s*True|public=True", line.split("#")[0]) and "storage.url" not in line: found.add((p.name, line.split("#")[0].strip()[:40]))
     assert {(f, l) for f, l in found if not l.startswith("mf.public = True") or f != "media_publish.py"} == {("render.py", 'mf = M.MediaFile(id=mid, owner_id=owner,')}
+
+
+def test_staff_can_put_their_own_picture_into_a_help_article(client, admin):
+    url = _up(client, admin)
+    with SessionLocal() as db: slug = db.query(M.Page).first().slug
+    r = client.put(f"/admin/help/{slug}/meta", headers=admin, json={"media": [{"url": url, "kind": "image", "alt": "A photo"}]}); assert r.status_code == 200, r.text
+    assert _public(url) is True
+
+
+def test_a_good_logo_is_approved(client, riya):
+    from app.routes_app_family import _publish
+    url = _up(client, riya)
+    with SessionLocal() as db: _publish(db, url, "usr_riya"); db.commit()
+    assert _public(url) is True
+
+
+def test_an_owner_can_put_a_gif_into_the_library(client, riya):
+    from app.gif_library import OK_MIME
+    from app.media_publish import publish
+    url = _up(client, riya)
+    with SessionLocal() as db: m = db.get(M.MediaFile, _mid(url)); assert m.mime in OK_MIME; publish(db, m, "usr_riya"); db.commit()
+    assert _public(url) is True

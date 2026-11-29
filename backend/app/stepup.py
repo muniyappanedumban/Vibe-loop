@@ -94,9 +94,8 @@ def step_up(b: StepIn, req: Request, u: M.User = Depends(current_user), db: Sess
     ok, how = False, ""
     if b.password and u.password_hash: ok, how = verify_password(b.password, u.password_hash), "password"
     elif b.totp and u.totp_secret:
-        from .crypto_store import decrypt
-        from .routes_security import totp_match
-        ok, how = totp_match(decrypt(u.totp_secret) or "", b.totp) is not None, "totp"
+        from .routes_security import use_totp
+        ok, how = use_totp(db, u, b.totp), "totp"
     elif b.code:
         from .auth_otp import check
         try: check(db, u, purpose="step_up", channel=b.channel, code=b.code, ip=client_ip(req)); ok, how = True, b.channel + "_code"
@@ -105,7 +104,9 @@ def step_up(b: StepIn, req: Request, u: M.User = Depends(current_user), db: Sess
     from .routes_security import event
     event(db, u, "step_up" if ok else "step_up_failed", f"{b.scope} · {how or 'none'}", client_ip(req))
     audit(db, u.handle, "auth.step_up" + ("" if ok else "_failed"), b.scope); db.commit()
-    if not ok: raise HTTPException(401, "That didn't match — try again")
+    if not ok:
+        from .routes_security import ONCE
+        raise HTTPException(401, "That didn't match — try again" + (f". {ONCE}" if b.totp and not b.password else ""))
     exp = int(time.time()) + STEP_TTL
     return {"stepUpToken": _token(u.id, u.token_version or 0, b.scope, exp), "scope": b.scope, "expiresIn": STEP_TTL}
 

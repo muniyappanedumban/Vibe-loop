@@ -174,12 +174,8 @@ def mark_public(db: Session, url: str | None, u: M.User):
     if not url or not url.startswith("/media/"): return
     mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0].split("?")[0])
     if not mf: return
-    if mf.view_once: raise HTTPException(400, "Snap media can't be reused")
-    if mf.owner_id == u.id:
-        from .media_publish import publish
-        publish(db, mf, u.id)
-    elif not mf.public and db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == mf.id).limit(1)) is not None:
-        raise HTTPException(400, "Upload the media first")
+    from .media_publish import publish
+    publish(db, mf, u.id)   # own file, or one that is public already; somebody else's private file is refused, sent in a chat or not
 
 class SparkIn(BaseModel):
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); text: str = Field(min_length=1, max_length=200); hue: int = 260; lens: str | None = None; mediaUrl: str | None = Field(default=None, pattern=r"^/media/[\w.-]+$")

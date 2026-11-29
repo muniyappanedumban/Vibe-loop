@@ -39,12 +39,25 @@ def _retry_push(p: dict) -> bool:
     """Re-send through the normal path (all user switches and quiet hours are re-checked, unless it went out forced the first time). True when Expo accepted it."""
     from . import push
     from .db import SessionLocal
-    from .routes_addons import still_true
+    from .safe_arrival import came_through, still_true
     with SessionLocal() as db:
         if not still_true(db, p["uid"], p.get("data") or {}): return True   # nothing to say any more
-    return push.send_now(p["uid"], p["kind"], p["title"], p["body"], p.get("data") or {}, module=p.get("module"), force=p.get("force") is True)   # rows stored before have no "force": not forced, as they were
+    ok = push.send_now(p["uid"], p["kind"], p["title"], p["body"], p.get("data") or {}, module=p.get("module"), force=p.get("force") is True)   # rows stored before have no "force": not forced, as they were
+    if ok:
+        with SessionLocal() as db: came_through(db, p["uid"], p.get("data") or {})
+    return ok
 
 HANDLERS: dict[str, Callable[[dict], bool]] = {"push": _retry_push}
+
+def _given_up(d: DeadLetter) -> None:
+    """After the last try: a Safe Arrival alarm that reached nobody is never just silence. Its own session: this one holds the letters' rows."""
+    if d.source != "push": return
+    from .db import SessionLocal
+    from .safe_arrival import not_delivered
+    try:
+        with SessionLocal() as db: not_delivered(db, d.payload.get("uid"), d.payload.get("data") or {})
+    except Exception:
+        import logging; logging.getLogger("vibeloop.deadletter").exception("given-up push not followed up")
 
 def _attempt(db: Session, d: DeadLetter):
     ok, err = False, ""
@@ -52,7 +65,7 @@ def _attempt(db: Session, d: DeadLetter):
     except Exception as e: err = type(e).__name__
     d.attempts += 1
     if ok: d.status = "done"
-    elif d.attempts >= len(BACKOFF_MIN): d.status = "dropped"; d.error = (err or d.error)[:500]
+    elif d.attempts >= len(BACKOFF_MIN): d.status = "dropped"; d.error = (err or d.error)[:500]; _given_up(d)
     else: d.next_at = now_ms() + BACKOFF_MIN[d.attempts] * 60_000; d.error = (err or d.error)[:500]
 
 def run_once(db: Session, limit: int = 100) -> int:

@@ -91,20 +91,20 @@ def a_reminder_written_before(S):
 def safe_arrival(S):
     R = mods()[0]; people(S); add(S, M.SafeArrival(id="sa", user_id=A, note="n", watchers=[B, X], due_at=M.now_ms() + 9_000_000, status="active"))
     f = lambda u, db: R.safe_get(u, db)["watching"]; both_ways(S, lambda: yes(S, B, f, R), lambda: yes(S, X, f, R))
-    told = []; keep, keep2 = R.push, R.push_now; R.push = R.push_now = lambda to, *a, **k: told.append(to)
-    try:
-        for act in ("overdue", "cancel", "arrived"):
-            for blocked in (False, True):
-                told.clear()
+    for act in ("overdue", "cancel", "arrived"):
+        for blocked in (False, True):
+            with S() as db:
+                s = db.get(M.SafeArrival, "sa"); s.status = "alerted" if act == "cancel" else "active"; s.due_at = 1 if act == "overdue" else M.now_ms() + 9_000_000
+                for k in db.scalars(select(M.KV).where(M.KV.ns.in_(("sa_raise", "sa_told")))): db.delete(k)
+                if blocked: db.add(M.Edge(user_id=A, kind="block", target=B))
+                db.commit()
+            with told(S) as out:
                 with S() as db:
-                    s = db.get(M.SafeArrival, "sa"); s.status = "alerted" if act == "cancel" else "active"; s.due_at = 1 if act == "overdue" else M.now_ms() + 9_000_000
-                    if blocked: db.add(M.Edge(user_id=A, kind="block", target=B))
-                    db.commit()
-                    if act == "overdue": R.check_overdue(db)
+                    if act == "overdue": CLOCK(db)
                     else: R.safe_act("sa", R.SafeAct(action=act), db.get(M.User, A), db)
-                    if blocked: db.delete(db.get(M.Edge, (A, "block", B))); db.commit()
-                assert told == ([X] if blocked else [B, X]), (act, blocked, told)
-    finally: R.push, R.push_now = keep, keep2
+                assert sorted(u for u, _, _ in out) == ([X] if blocked else [B, X]), (act, blocked, out)
+            if blocked:
+                with S() as db: db.delete(db.get(M.Edge, (A, "block", B))); db.commit()
 def silent_check(S):
     b17 = mods()[7]; people(S); now = M.now_ms()
     add(S, b17.B17SilentCheck(id="sc", asker_id=A, target_id=B, alerted=[]), b17.B17SilentCheck(id="sd", asker_id=X, target_id=A, alerted=[B, X], answer="need_help", answered_at=now))
@@ -152,6 +152,9 @@ def a_mood_for_chosen_people(S):
     try: both_ways(S, lambda: yes(S, A, lambda u, db: C.post_status(C.StatusIn(kind="text", text="t", audience="selected", audienceIds=[B]), u, db)), lambda: yes(S, A, lambda u, db: C.post_status(C.StatusIn(kind="text", text="t", audience="selected", audienceIds=[X]), u, db)))
     finally: realtime.feature = keep
 
+def CLOCK(db):
+    from app import safe_arrival as SA
+    n = SA.raise_due(db); SA.tell(db); return n
 class told:
     """What is queued for whom, past the add-ons' own helpers: (uid, title, force)."""
     def __init__(self, S): self.S = S
@@ -159,8 +162,10 @@ class told:
         from app import push
         self.keep = (push._submit, push._send, push.SessionLocal); out = []
         push._submit = lambda fn, *a: fn(*a); push.SessionLocal = self.S
-        push._send = lambda uid, kind, title, body, data, force=False, *a: out.append((uid, title, force))
+        push._send = lambda uid, kind, title, body, data, force=False, *a, **k: (out.append((uid, title, force)), self.said(uid))[1]
         return out
+    def said(self, uid):
+        with self.S() as db: return "sent" if db.scalar(select(M.PushToken).where(M.PushToken.user_id == uid, M.PushToken.provider == "expo")) is not None else "none"
     def __exit__(self, *a):
         from app import push
         push._submit, push._send, push.SessionLocal = self.keep
@@ -198,7 +203,7 @@ def the_owner_of_a_safe_arrival_knows_that_nobody_will_be_alerted(S):
     with S() as db: s = db.get(M.SafeArrival, "sa"); s.status = "active"; s.watchers = [B]; s.due_at = 1; db.commit()
     add(S, M.Edge(user_id=B, kind="block", target=A))
     with told(S) as out:
-        with S() as db: as_viewer(X, lambda: R.check_overdue(db), "GET")      # X's request happens to run the clock
+        with S() as db: as_viewer(X, lambda: CLOCK(db), "GET")      # X's request happens to run the clock
         assert out == [(A, NOBODY, True)]
 def alerts_counts_who_can_be_told(S):
     from app.routes_addons import NOBODY
@@ -225,7 +230,7 @@ def alerts_counts_who_can_be_told(S):
     assert mine() == (0, NOBODY)
     with S() as db: db.get(M.SafeArrival, "sa").due_at = 1; db.commit()
     with told(S) as out:
-        with S() as db: R.check_overdue(db)
+        with S() as db: CLOCK(db)
         assert (A, NOBODY, True) in out and all(f for _, _, f in out) and {u for u, _, _ in out} == {A, B, X, "gone"}      # forced past quiet hours; asked of all, whoever can take it
     with S() as db: assert [x.user_id for x in db.scalars(select(M.Notice).where(M.Notice.kind == "safety"))] == [A]
 def the_one_left_has_no_phone(S):
@@ -280,7 +285,7 @@ def the_clock_tells_whoever_it_concerns(S):
     """check_overdue runs in anybody's request: that person's blocks have nothing to do with it."""
     R = mods()[0]; people(S); add(S, M.SafeArrival(id="sa", user_id=A, note="n", watchers=[B], due_at=1, status="active"), M.Edge(user_id=X, kind="block", target=B))
     with told(S) as out:
-        with S() as db: as_viewer(X, lambda: R.check_overdue(db), "GET")
+        with S() as db: as_viewer(X, lambda: CLOCK(db), "GET")
         assert [u for u, _, _ in out] == [B]
 def an_add_on_push_of_the_one_who_acts(S):
     from app import push
@@ -480,31 +485,32 @@ def every_writer_looks_again(S):
             with told(S) as out: assert meanwhile(act(a), status=over) == 409 and st() == over and out == [], (a, over)
     for over in ("cancelled", "arrived"):
         fresh_row(due_at=1)
-        with told(S) as out: meanwhile(lambda u, db: R.check_overdue(db), status=over); assert st() == over and out == []
+        with told(S) as out: meanwhile(lambda u, db: CLOCK(db), status=over); assert st() == over and out == []
     fresh_row(due_at=1)
-    with told(S) as out: meanwhile(lambda u, db: R.check_overdue(db), due_at=now + 9_000_000); assert st() == "active" and out == []
+    with told(S) as out: meanwhile(lambda u, db: CLOCK(db), due_at=now + 9_000_000); assert st() == "active" and out == []
     fresh_row(due_at=1)      # beside them: nothing happened meanwhile
-    with told(S) as out: meanwhile(lambda u, db: R.check_overdue(db)); assert st() == "alerted" and [u for u, _, _ in out] == [B]
+    with told(S) as out: meanwhile(lambda u, db: CLOCK(db)); assert st() == "alerted" and [u for u, _, _ in out] == [B]
     with told(S) as out: assert meanwhile(act("extend"))["status"] == "active" and st() == "active"
     with S() as db: assert db.get(M.KV, ("sa_raise", "sa")) is None
 def between_the_look_and_the_lock(S):
     """The clock has found the row due; before it has the lock, somebody else writes. What is under the lock counts."""
-    R = mods()[0]; people(S); now = M.now_ms(); real = R.locked_arrivals
+    from app import safe_arrival as SA
+    R = mods()[0]; people(S); now = M.now_ms(); real = SA.locked
     def clock(**kw):
         with S() as db:
             for x in [*db.scalars(select(M.SafeArrival)), *db.scalars(select(M.KV).where(M.KV.ns == "sa_raise"))]: db.delete(x)
             db.commit()
         add(S, M.SafeArrival(id="sa", user_id=A, note="n", watchers=[B], due_at=now - 1000, status="active")); done = []
-        def late(db, uid, sid=None):
+        def late(db, uid, sid=None, wait=True):
             if not done:
                 done.append(1)
                 with S() as o: [setattr(o.get(M.SafeArrival, "sa"), k, v) for k, v in kw.items()]; o.commit()
-            return real(db, uid, sid)
-        R.locked_arrivals = late
+            return real(db, uid, sid, wait)
+        SA.locked = late
         try:
             with told(S) as out:
-                with S() as db: x = db.get(M.SafeArrival, "sa"); _ = (x.status, x.due_at); R.check_overdue(db)
-        finally: R.locked_arrivals = real
+                with S() as db: x = db.get(M.SafeArrival, "sa"); _ = (x.status, x.due_at); CLOCK(db)
+        finally: SA.locked = real
         with S() as db: return db.get(M.SafeArrival, "sa").status, [u for u, _, _ in out]
     assert clock() == ("alerted", [B]) and clock(status="cancelled") == ("cancelled", []) and clock(status="arrived") == ("arrived", []) and clock(due_at=now + 9_000_000) == ("active", []) and clock(status="alerted") == ("alerted", [])
 def the_one_that_is_meant(S):
@@ -526,7 +532,7 @@ def told_again_after_a_stop_and_after_an_extension_and_never_else(S):
     R = mods()[0]; people(S); add(S, M.SafeArrival(id="sa", user_id=A, note="n", watchers=[B], due_at=M.now_ms() - 1000, status="active"))
     def clock():
         with told(S) as out:
-            with S() as db: R.check_overdue(db)
+            with S() as db: CLOCK(db)
         return [u for u, _, _ in out]
     assert clock() == [B] and clock() == [] and clock() == []
     note = lambda: S().get(M.KV, ("sa_raise", "sa"))
@@ -616,10 +622,10 @@ def test_safe_arrival_two_at_once(client, first, second):
     from app.db import SessionLocal as S
     from app import routes_addons as R
     people(S); add(S, M.SafeArrival(id="sa", user_id=A, note="n", watchers=[B], due_at=M.now_ms() - 1000, status="active")); keep, need, R.on, R.need = R.on, R.need, lambda *a: 24, lambda *a, **k: None
-    ops = {"start": lambda db: R.safe_start(R.SafeIn(minutes=30, watchers=[B]), db.get(M.User, A), db), "clock": lambda db: R.check_overdue(db), **{a: (lambda db, a=a: R.safe_act("sa", R.SafeAct(action=a), db.get(M.User, A), db)) for a in ("arrived", "cancel", "extend")}}
-    out, res, hold, inside = [], {}, threading.Event(), threading.Event(); real = R.locked_arrivals; mine = threading.local()
-    def slow(db, uid, sid=None):
-        r = real(db, uid, sid)
+    ops = {"start": lambda db: R.safe_start(R.SafeIn(minutes=30, watchers=[B]), db.get(M.User, A), db), "clock": lambda db: CLOCK(db), **{a: (lambda db, a=a: R.safe_act("sa", R.SafeAct(action=a), db.get(M.User, A), db)) for a in ("arrived", "cancel", "extend")}}
+    out, res, hold, inside = [], {}, threading.Event(), threading.Event(); real = R.locked; mine = threading.local()
+    def slow(db, uid, sid=None, wait=True):
+        r = real(db, uid, sid, wait)
         if getattr(mine, "first", False) and not inside.is_set(): inside.set(); hold.wait(0.6)
         return r
     def go(op, is_first):
@@ -628,14 +634,15 @@ def test_safe_arrival_two_at_once(client, first, second):
             try: ops[op](db); res[op] = 200
             except HTTPException as e: res[op] = e.status_code
             except Exception as e: res[op] = repr(e)
-    R.locked_arrivals = slow
+    from app import safe_arrival as SA
+    R.locked = SA.locked = slow
     try:
         with told(S) as out:
             t1 = threading.Thread(target=go, args=(first, True)); t1.start(); assert inside.wait(10)
             t2 = threading.Thread(target=go, args=(second, False)); t2.start(); t1.join(30); t2.join(30)
             with S() as db: rows = {s.id: s.status for s in db.scalars(select(M.SafeArrival).where(M.SafeArrival.user_id == A))}
             late = [t for _, t, _ in out if "hasn't checked in" in t]
-    finally: R.locked_arrivals, R.on, R.need = real, keep, need
+    finally: R.locked = SA.locked = real; R.on, R.need = keep, need
     assert set(res) == {first, second} and all(v in (200, 409) for v in res.values()), res
     assert sum(1 for v in rows.values() if v in ("active", "alerted")) <= 1 and len(late) <= 1, (rows, late)
     if first in ("start", "arrived", "cancel"): assert rows["sa"] in ("cancelled", "arrived") and late == []      # closed first: no alarm, no second life
