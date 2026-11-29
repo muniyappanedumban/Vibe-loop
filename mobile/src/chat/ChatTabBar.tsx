@@ -8,10 +8,12 @@ import { useConfig } from '../lib/config';
 import { useChat } from './useChat';
 import { NAV } from '../theme/applyTheme';
 import { FloatDock } from '../components/FloatDock';
+import { hushUnread } from '../lib/counts';
+import { useVaultForCounts } from './vault';
 // Chat module tab bar: a light "dock" with square duotone icons (Social uses the dark pill bar).
 export function ChatTabBar({ state, navigation }: BottomTabBarProps) {
   const ins = useSafeAreaInsets(); const items = useConfig(s => s.cfg.nav.chat); const strings = useConfig(s => s.cfg.languages.strings);
-  const chatBadge = useChat(s => s.convs.reduce((a, c) => a + (c.muted ? 0 : c.unread), 0)); const reqs = useChat(s => s.incoming.length);
+  const vault = useVaultForCounts(); const chatBadge = useChat(s => hushUnread(s.convs, vault)); const reqs = useChat(s => s.incoming.length);
   if (NAV.chat !== 'pill') return (
     <FloatDock primary={CC.teal} ink={CC.ink} muted={CC.inkSoft} canvas={CC.bg} surface={CC.surface} badgeColor={CC.coral} items={state.routes.map((r, i) => {
       const on = state.index === i; const it = items.find(x => x.key === r.name); const label = strings[`nav.${r.name}`] ?? it?.label ?? r.name;
