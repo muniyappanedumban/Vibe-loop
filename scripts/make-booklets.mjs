@@ -571,7 +571,7 @@ async function adminGuide() {
     ['403 "Not enabled"', 'Feature flag off for that user\'s layer.', 'Feature Dials / Preview Room.']])}</section>`);
 
   parts.push(divider(13, 'Demo credentials', 'TEST ONLY — seed data for local development.'));
-  parts.push(`<section><h2>Demo credentials</h2>${note('These accounts exist only in the development seed (`python -m app.seed`). Never use them in production — change or delete them before launch (production checklist item 10). Demo OTP codes are shown only when DEMO_OTP=1.', 'warn')}
+  parts.push(`<section><h2>Demo credentials</h2>${note('These accounts exist only in the development seed (`python -m app.seed`). The seed refuses to add them on a server, and no password is written anywhere: set one with `python -m app.set_password`. Never use them in production — change or delete them before launch (production checklist item 10). Demo OTP codes are shown only when DEMO_OTP=1.', 'warn')}
     ${tbl(['Where', 'Login', 'How'], [
       ['Admin Panel', '<code>admin@vibeloop.app</code> / set with <code>python -m app.set_password</code>', 'Email + password on the admin login page'],
       ['App — account 1', '<code>@riya.makes</code>', '"Send login code" → tap <b>Use</b> on the demo code'],
