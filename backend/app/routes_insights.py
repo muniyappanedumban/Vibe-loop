@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .security import current_user
+from .private_account import is_private
 
 router = APIRouter()
 DAY = 86_400_000
@@ -73,7 +74,7 @@ def privacy_dashboard(u: M.User = Depends(current_user), db: Session = Depends(g
         "payments": _count(db, select(func.count()).select_from(M.Order).where(M.Order.user_id == u.id)),
     }
     settings = [
-        {"key": "privateProfile", "label": "Private profile (only approved followers see your posts)", "value": _yesno(p.get("social_private"))},
+        {"key": "privateProfile", "label": "Private profile (only approved followers see your posts)", "value": _yesno(is_private(u))},
         {"key": "whoCanMessage", "label": "Who can message you", "value": p.get("who_can_message", "everyone")},
         {"key": "lastSeen", "label": "Show last seen", "value": _yesno(u.last_seen_visible)},
         {"key": "readReceipts", "label": "Read receipts in chat", "value": _yesno(p.get("chat_read_receipts", True))},
