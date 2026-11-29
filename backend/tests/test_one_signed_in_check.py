@@ -1,0 +1,67 @@
+"""Reading with a token: the same answer as every signed-in request. Suspended, signed out (one device or all), deleted or unknown = nobody."""
+import pytest
+from app.db import SessionLocal
+from app import models as M, routes_config as RC, routes_trust as RT
+from app.security import decode_access
+from tests.conftest import login
+
+
+def _tok(h): return h["Authorization"]
+
+
+def _do(how, uid, tok):
+    with SessionLocal() as db:
+        u = db.get(M.User, uid)
+        if how == "suspended": u.suspended = True
+        elif how == "all devices signed out": u.token_version = (u.token_version or 0) + 1
+        elif how == "this device signed out": db.get(M.AuthSession, decode_access(tok[7:])["sid"]).revoked_at = M.now_ms()
+        elif how == "deleted": u.settings = {**(u.settings or {}), "deletedAt": M.now_ms()}
+        elif how == "session row gone": db.delete(db.get(M.AuthSession, decode_access(tok[7:])["sid"]))
+        db.commit()
+
+
+HOW = ["suspended", "all devices signed out", "this device signed out", "deleted", "session row gone"]
+
+
+def _file(owner, status):
+    with SessionLocal() as db: m = M.MediaFile(id="heldcanary1", owner_id=owner, mime="image/png", size=1, kind="image", scan_status=status); db.merge(m); db.commit()
+
+
+def _held(tok):
+    with SessionLocal() as db: return RT.can_view_held(db, db.get(M.MediaFile, "heldcanary1"), tok)
+
+
+def _viewer(tok):
+    with SessionLocal() as db: u = RC.optional_user(db, tok); return u and u.id
+
+
+@pytest.mark.parametrize("how", HOW)
+def test_staff_who_are_no_longer_signed_in_cannot_open_held_media(client, admin, how):
+    _file("usr_riya", "blocked"); t = _tok(admin); uid = decode_access(t[7:])["sub"]; assert _held(t) is True
+    _do(how, uid, t); assert _held(t) is False
+
+
+@pytest.mark.parametrize("how", HOW)
+def test_nor_the_owner_their_own_pending_file(client, riya, how):
+    _file("usr_riya", "pending"); t = _tok(riya); assert _held(t) is True
+    _do(how, "usr_riya", t); assert _held(t) is False
+
+
+@pytest.mark.parametrize("how", HOW)
+def test_a_viewer_who_is_no_longer_signed_in_is_nobody(client, riya, how):
+    t = _tok(riya); assert _viewer(t) == "usr_riya"; _do(how, "usr_riya", t); assert _viewer(t) is None
+
+
+def test_who_may_is_unchanged(client, admin, riya):
+    other = _tok(login(client, "u4@demo.vibeloop.app"))
+    for st, want in (("pending", (True, True, False)), ("blocked", (True, False, False))):
+        _file("usr_riya", st); assert (_held(_tok(admin)), _held(_tok(riya)), _held(other)) == want
+
+
+@pytest.mark.parametrize("t", ["", "Bearer ", "Bearer x", "Bearer x.y.z", "Basic abc", "bearer x"])
+def test_nonsense_is_nobody(client, t):
+    _file("usr_riya", "pending"); assert _viewer(t) is None and _held(t) is False
+
+
+def test_the_same_answer_as_a_signed_in_request(client, riya):
+    t = _tok(riya); _do("this device signed out", "usr_riya", t); assert client.get("/me", headers=riya).status_code == 401 and _viewer(t) is None
