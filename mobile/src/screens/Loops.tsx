@@ -167,7 +167,7 @@ export function LoopDetail({ navigation, route }: any) {
           </Card>
         </Section>
 
-        <Section title="Live reactions" action="React as fan" onAction={() => navigation.navigate('FanReact', { id: l.id })}>
+        <Section title="Live reactions" action="See the fan view" onAction={() => navigation.navigate('FanReact', { id: l.id })}>
           {recent.slice(0, 6).map(r => {
             const m = l.members.find(x => x.id === r.memberId);
             return (

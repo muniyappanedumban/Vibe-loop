@@ -23,6 +23,18 @@ def is_known_adult(u: M.User | None) -> bool:
     b = birth_of(u)
     return bool(b) and age_of(b) >= ADULT and not (u.profile or {}).get("teen")
 
+def is_minor(u: M.User | None) -> bool:
+    """Marked as a teen, or young by the date of birth, whichever says so."""
+    from .routes_trust import age_of
+    return bool(u) and (bool((u.profile or {}).get("teen")) or ((b := birth_of(u)) is not None and age_of(b) < ADULT))
+
+TEEN = "This protects people under 18 and can't be switched off."
+def keep_teen_safe(db: Session, u: M.User, profile: dict) -> None:
+    """A save that would make an under-18's account wider is refused, whatever screen it comes from. Admin: "Under-18s start private"."""
+    from .user_app import setting
+    if not is_minor(u) or not setting(db, "safety.teenDefaults"): return
+    if profile.get("social_private") is False or profile.get("hidden") is False or profile.get("who_can_message") == "everyone": raise HTTPException(403, TEEN)
+
 def need_adult(u: M.User, words: str, whose: str = "you") -> None:
     """words: why a person under 18 can't. Somebody else's age is never said: only that the account can't be used here."""
     if is_known_adult(u): return

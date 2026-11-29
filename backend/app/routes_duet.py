@@ -57,6 +57,7 @@ class DuetIn(BaseModel):
 
 @router.post("/posts/{pid}/duet")
 def make_duet(pid: str, b: DuetIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .v2common import publishing_open; publishing_open(db)
     _enabled(db, u)
     orig, author = _original(db, pid, u)
     if db.get(M.KV, (NS, orig.id)): raise HTTPException(400, "You can't duet a duet — duet the original")

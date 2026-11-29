@@ -200,6 +200,7 @@ def blink_choice(db: Session, b: SparkIn, u: M.User):
 
 @router.post("/sparks")
 def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .v2common import publishing_open; publishing_open(db)
     from .v2common import LENS_KEYS
     from .routes_uploads import media_for, check_video_length
     blink_choice(db, b, u)

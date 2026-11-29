@@ -123,6 +123,10 @@ def can_message(db: Session, me: M.User, target: M.User):
 def chat_notice(db: Session, user_id: str, kind: str, title: str, body: str = "", route: str | None = None, params: dict | None = None):
     db.add(M.Notice(user_id=user_id, kind=kind, title=title[:200], body=body[:500], route=route, params=params, module="chat"))
 
+def publishing_open(db: Session) -> None:
+    """The platform's emergency stop "all publishing": nothing new becomes visible to others. What is there stays; reading, editing a draft, deleting and private chats aren't touched."""
+    if kill_on(db, "publishing"): raise HTTPException(503, "Publishing is paused by the platform. Nothing was posted: please try again later.")
+
 def kill_on(db: Session, key: str) -> bool:
     f = db.get(M.KV, ("kill", key)); return bool(f and (f.value or {}).get("on"))
 

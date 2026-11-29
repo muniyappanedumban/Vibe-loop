@@ -5,12 +5,20 @@ from . import models as M
 from .post_edit import edit_json, media_json
 from .score import loop_score
 
+def reactor(r: M.Reaction) -> str:
+    """Who reacted, as far as it may be said: the member, or for an anonymous one a label that is the same for that person within this Loop (so people can be counted),
+    differs from Loop to Loop, isn't the label of anything they said with their name, and can't be worked out from the member list without the server's key."""
+    if not r.anonymous: return r.member_id
+    import hashlib, hmac
+    from .config import JWT_SECRET
+    return "anon_" + hmac.new(JWT_SECRET.encode(), f"loop-reaction:{r.loop_id}:{r.member_id}".encode(), hashlib.sha256).hexdigest()[:16]
+
 def loop_json(db: Session, l: M.Loop, rs: list | None = None) -> dict:
     if rs is None: rs = db.scalars(select(M.Reaction).where(M.Reaction.loop_id == l.id).order_by(M.Reaction.at)).all()
     return {"id": l.id, "title": l.title, "template": l.template, "sizeLimit": l.size_limit, "minScore": l.min_score, "windowHours": l.window_hours,
             "members": l.members, "drafts": l.drafts, "status": l.status, "openedAt": l.opened_at, "invite": l.invite, "notes": l.notes,
             "silent": l.silent, "paidOnly": l.paid_only, "dna": l.dna, "failReason": l.fail_reason, "demo": l.demo, "score": loop_score(l, rs),
-            "reactions": [{"id": r.id, "memberId": r.member_id, "version": r.version, "kind": r.kind, "text": r.text, "at": r.at, "anonymous": r.anonymous} for r in rs]}
+            "reactions": [{"id": r.id, "memberId": reactor(r), "version": r.version, "kind": r.kind, "text": r.text, "at": r.at, "anonymous": r.anonymous} for r in rs]}
 
 def me_id(uid: str, me: M.User) -> str: return "me" if uid == me.id else uid
 

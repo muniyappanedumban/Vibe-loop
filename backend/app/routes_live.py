@@ -103,6 +103,7 @@ class StartIn(BaseModel):
 
 @router.post("/live")
 def start(b: StartIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
+    from .v2common import publishing_open; publishing_open(db)
     _on(db, u)
     from .adult import need_adult; need_adult(u, "Going live is for adults")
     from .routes_trust import assert_not_restricted
@@ -146,6 +147,7 @@ class CommentIn(BaseModel): text: str = Field(min_length=1, max_length=300)
 
 @router.post("/live/{lid}/comments")
 def comment(lid: str, b: CommentIn, u: M.User = Depends(write_limit("comment")), db: Session = Depends(get_db)):
+    from .v2common import publishing_open; publishing_open(db)
     _on(db, u); v = _get(db, lid)
     if v.status != "live": raise HTTPException(410, "This live has ended")
     _may_watch(db, v, u)

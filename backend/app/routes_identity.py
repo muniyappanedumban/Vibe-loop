@@ -218,6 +218,8 @@ class ProfilePatch(BaseModel):
 def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .private_account import fresh; fresh(db, u)
     d = b.model_dump(exclude_unset=True)
+    from .adult import keep_teen_safe
+    keep_teen_safe(db, u, d)
     if "name" in d and d["name"] is not None: u.name = d.pop("name").strip()
     else: d.pop("name", None)
     if "social_bio" in d: u.bio = d.pop("social_bio") or ""

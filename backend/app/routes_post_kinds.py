@@ -69,6 +69,7 @@ def _create(db: Session, u: M.User, b: KindIn, kind: str, canvas: dict):
 
 @router.post("/posts/question")
 def create_question(b: KindIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
+    from .v2common import publishing_open; publishing_open(db)
     _on(db, u, "questionPosts", "Question posts")
     if b.audience == "members": raise HTTPException(400, "Questions can't be members-only")
     return _create(db, u, b, "question", {"question": True})
@@ -76,6 +77,7 @@ def create_question(b: KindIn, u: M.User = Depends(write_limit("post")), db: Ses
 
 @router.post("/posts/link")
 def create_link(b: LinkIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
+    from .v2common import publishing_open; publishing_open(db)
     _on(db, u, "linkPosts", "Link posts")
     if b.audience == "members": raise HTTPException(400, "Link posts can't be members-only")
     return _create(db, u, b, "link", {"link": clean_link(db, b.url)})

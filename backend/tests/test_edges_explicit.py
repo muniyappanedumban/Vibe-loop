@@ -87,8 +87,8 @@ def nobody_follows_across_a_block(S):
         for b in ((), ({"on": True},)): assert ask(S, "follow", *b) == 403 and not on(S, "follow")
         ask(S, "block", {"on": False}, who=who, to=to)
     ask(S, "follow", {"on": True}); ask(S, "block", {"on": True})
-    assert ask(S, "follow", {"on": True}) == {"on": True, "state": "following"}      # says what is true
-    assert ask(S, "follow", {"on": False})["on"] is False and not on(S, "follow")      # letting go always works
+    assert not on(S, "follow") and ask(S, "follow", {"on": True}) == 403      # a block ends the follow (owner's decision 59)
+    assert ask(S, "follow", {"on": False})["on"] is False
 def a_private_one_is_asked_once(S):
     from app import routes_v6
     people(S); edit(S, profile={"social_private": True}); keep, routes_v6.feature = routes_v6.feature, lambda *a: True
@@ -103,7 +103,9 @@ def a_private_one_is_asked_once(S):
         edit(S, profile={"social_private": True}); assert ask(S, "follow", {"on": False})["state"] == "none" and waiting(S) == 0
         assert ask(S, "follow", {"on": True}) == 403
         ask(S, "block", {"on": False}, who=YOU, to=ME); ask(S, "follow", {"on": True}); ask(S, "block", {"on": True}, who=YOU, to=ME)
-        assert waiting(S) == 1 and ask(S, "follow")["state"] == "none" and waiting(S) == 0      # an old app takes the request back, blocked or not
+        assert waiting(S) == 0 and ask(S, "follow", {"on": False})["state"] == "none"      # a block takes the request back too
+        with S() as db: db.add(M.FollowRequest(from_id=ME, to_id=YOU)); db.commit()      # one from before this rule
+        assert waiting(S) == 1 and ask(S, "follow")["state"] == "none" and waiting(S) == 0      # an old app takes it back, blocked or not
     finally: routes_v6.feature = keep
 
 CASES = [said_twice_changes_nothing, a_repeated_block_stays, an_old_app_can_still_unblock_later, the_others_toggle_as_before, a_clock_that_was_ahead, other_bodies, bad_names, the_number_and_the_log_move_once,

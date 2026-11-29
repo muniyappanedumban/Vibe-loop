@@ -273,7 +273,8 @@ def _names(l): return {m["id"]: m.get("name") for m in (l.members or [])}
 def personas(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = _owner(db, u, lid); rs = _reactions(db, lid); names = _names(l); out = []
     for mid, name in names.items():
-        mine = [r for r in rs if r.member_id == mid]; kinds = {k: sum(1 for r in mine if r.kind == k) for k in ("share", "work", "forme", "skip")}
+        mine = [r for r in rs if r.member_id == mid and not r.anonymous];   # what was said without a name isn't put beside one
+        kinds = {k: sum(1 for r in mine if r.kind == k) for k in ("share", "work", "forme", "skip")}
         words = sum(len((r.text or "").split()) for r in mine)
         if not mine: p, why = "Quiet", "hasn't reacted yet"
         elif words >= 12 * len(mine): p, why = "Thoughtful critic", "writes detailed notes"
@@ -295,7 +296,7 @@ def kudos(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: 
     _put(db, "kudos", lid, {"reactions": [*given["reactions"], rid][-1000:]})
     tot = _kv(db, "kudosu", r.member_id, {"points": 0}); _put(db, "kudosu", r.member_id, {"points": tot["points"] + 1})
     _notice(db, r.member_id, "Your feedback helped", f"{u.name or u.handle} gave you kudos for your note on “{l.title}”", lid)
-    db.commit(); return {"points": tot["points"] + 1}
+    db.commit(); return {"points": tot["points"] + 1} if not r.anonymous else {"ok": True}   # a person's total would tell who it is
 
 
 @router.get("/me/loop-kudos")
@@ -311,11 +312,12 @@ def resend(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db:
     if v not in [d.get("version") for d in l.drafts]: raise HTTPException(400, "Unknown version")
     draft = b.get("draft") or {}
     if not isinstance(draft, dict) or len(str(draft)) > 4000: raise HTTPException(400, "Draft too large")
+    from .serial import reactor
     old = [r for r in _reactions(db, lid) if r.version == v]
     hist = _kv(db, "resends", lid, {"items": []})["items"]
     hist = [*hist, {"version": v, "at": M.now_ms(), "note": (b.get("note") or "").strip()[:300],
                     "previous": next((d for d in l.drafts if d.get("version") == v), {}),
-                    "reactions": [{"memberId": r.member_id, "kind": r.kind, "text": r.text, "at": r.at} for r in old]}][-50:]
+                    "reactions": [{"memberId": reactor(r), "kind": r.kind, "text": r.text, "at": r.at} for r in old]}][-50:]
     _put(db, "resends", lid, {"items": hist})
     for r in old: db.delete(r)
     allowed = {k: draft[k] for k in ("title", "hook", "caption", "hue", "durationSec", "synthetic") if k in draft}

@@ -393,7 +393,7 @@ class PublishIn(BaseModel): visibility: str = Field(max_length=20); approvalToke
 @app.post("/loops/{loop_id}/publish")
 def publish(loop_id: str, b: PublishIn, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
     l = own_loop(db, u, loop_id)
-    if (flag := db.get(M.KV, ("kill", "publishing"))) and flag.value.get("on"): raise HTTPException(503, "Publishing is paused by the platform (kill switch)")
+    from .v2common import publishing_open; publishing_open(db)
     sc = loop_score(l, db.scalars(select(M.Reaction).where(M.Reaction.loop_id == l.id)).all())
     if sc is None or sc < l.min_score: raise HTTPException(409, f"Loop Score must reach {l.min_score}")
     need = ["rights", "music", "consent"] + (["synthetic"] if any(d.get("synthetic") for d in l.drafts) else [])
@@ -507,6 +507,7 @@ class PostMediaIn(BaseModel): url: str = Field(max_length=120, pattern=r'^/media
 class PostIn(BaseModel): id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); kind: str = Field(max_length=20); text: str = Field(min_length=1, max_length=2200); hue: int = Field(default=200, ge=0, le=360); mood: str = Field(default="Happy", max_length=30); interest: str = Field(default="Life", max_length=30); place: str | None = Field(default=None, max_length=120); bg: str | None = Field(default=None, max_length=20); slides: int | None = Field(default=None, ge=0, le=20); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$'); lens: str | None = Field(default=None, max_length=20); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180); tags: list[str] = Field(default_factory=list, max_length=20); collab: str | None = Field(default=None, max_length=40); sound: str | None = Field(default=None, max_length=80); audience: str = Field(default="public", max_length=12); edit: VideoEdit | None = None; aspect: Literal['16:9', '9:16', '1:1', '4:5'] | None = None; poll: PostPoll | None = None; media: list[PostMediaIn] | None = Field(default=None, max_length=20); publishAt: int | None = Field(default=None, ge=0)
 @app.post("/posts")
 def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
+    from .v2common import publishing_open; publishing_open(db)
     from .routes_trust import assert_not_restricted
     assert_not_restricted(u)
     if b.id and (ex := db.get(M.Post, b.id)):  # v4 idempotent create (offline outbox re-send)
@@ -576,6 +577,7 @@ def react_post(pid: str, b: dict, u: M.User = Depends(current_user), db: Session
     db.commit(); return post_json(db, p, u)
 @app.post("/posts/{pid}/comments")
 def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: Session = Depends(get_db)):
+    from .v2common import publishing_open; publishing_open(db)
     # Rich Replies: a comment may be text, a photo (own upload), a VibeMoji, or text plus one of those.
     media_url, moji = b.get("mediaUrl"), b.get("moji")
     if media_url is not None or moji is not None:
@@ -602,8 +604,9 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     reply = b.get("replyTo")
     if reply is not None and (not isinstance(reply, str) or len(reply) > 40): raise HTTPException(400, "Invalid replyTo")
     if reply and (not isinstance(reply, str) or not (rc := db.get(M.Comment, reply)) or rc.post_id != pid): raise HTTPException(400, "Reply target not on this post")
+    from .private_account import DEMO
     author = db.get(M.User, p.author_id); guard = ((author.social or {}).get("privacy") or {})
-    held = bool(guard.get("commentGuard", True)) and any(w.lower() in text.lower() for w in guard.get("guardWords", ["spam"]))
+    held = bool(guard.get("commentGuard", True)) and any(w.lower() in text.lower() for w in guard.get("guardWords", DEMO["guardWords"]))   # the words the screen shows
     restricted = db.get(M.Edge, (p.author_id, "restrict", u.id)) is not None
     if media_url:
         from .routes_media import mark_public
@@ -618,6 +621,12 @@ def share(pid: str, b: dict | None = Body(default=None), u: M.User = Depends(cur
     to = (b or {}).get("to", "external")
     if to not in ("chat", "external"): raise HTTPException(400, "to must be chat or external")
     p.shares += 1; audit(db, u.handle, "post.share", f"{pid} {to}"); db.commit(); return post_json(db, p, u)
+def end_ties(db: Session, a: str, b: str):
+    """A block ends the friendship, the follows and what was asked between the two, both ways. Taking the block off brings nothing back. Blocks from before this
+    keep their rows: every reader asks for the block (v2common)."""
+    for x, y in ((a, b), (b, a)):
+        db.execute(delete(M.Friend).where(M.Friend.user_id == x, M.Friend.friend_id == y)); db.execute(delete(M.Edge).where(M.Edge.user_id == x, M.Edge.kind == "follow", M.Edge.target == y))
+        for R in (M.FriendRequest, M.FollowRequest): db.execute(delete(R).where(R.from_id == x, R.to_id == y, R.status == "pending"))
 @app.post("/edges/{kind}/{target}")
 def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: Session = Depends(get_db), b: dict | None = Body(default=None)):
     """{"on": true | false} says what is wanted: repeated, it changes nothing. Without it (older apps) it is a toggle, except that a block or a restriction
@@ -650,6 +659,7 @@ def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: S
                 from .social_notify import follow as _notify_follow; _notify_follow(db, u, target)
         if kind == "join": db.execute(update(M.Tribe).where(M.Tribe.id == target).values(members=M.Tribe.members + (1 if want else -1)))
         if kind in ("block", "restrict"): audit(db, u.handle, f"{kind}.{'on' if want else 'off'}", target)
+        if kind == "block" and want: end_ties(db, u.id, target)
         db.commit()
         if kind == "block" and want:
             from .routes_addons import watchers_blocked

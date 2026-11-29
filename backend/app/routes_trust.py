@@ -644,7 +644,9 @@ def _gc_hash(uid: str, code: str) -> str:
     import hmac
     from .config import OTP_SECRET
     return hmac.new(OTP_SECRET, f"gc:{uid}:{code}".encode(), hashlib.sha256).hexdigest()
-def is_teen(u: M.User) -> bool: return bool((u.profile or {}).get("teen"))
+def is_teen(u: M.User) -> bool:
+    from .adult import is_minor
+    return is_minor(u)
 
 def consent_block(db: Session, u: M.User):
     """Raise 403 when this account needs guardian consent before it may write. Cheap for adults (no DB work)."""

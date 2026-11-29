@@ -149,6 +149,8 @@ class PresetIn(BaseModel):
 def privacy_preset(b: PresetIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .private_account import fresh; fresh(db, u)
     _need(db, u); p = PRESETS[b.preset]
+    from .adult import keep_teen_safe
+    keep_teen_safe(db, u, p["profile"])
     from .private_account import set_private
     u.profile = {**(u.profile or {}), **p["profile"]}; set_private(u, p["profile"]["social_private"]); u.last_seen_visible = p["lastSeen"]
     st = u.settings or {}; u.settings = {**st, "hush": {**(st.get("hush") or {}), **p["hush"]}}

@@ -27,7 +27,9 @@ def _on(db: Session, u: M.User) -> bool:
     return feature(db, u, "safeSearch")
 
 
-def is_teen(u: M.User) -> bool: return bool((u.profile or {}).get("teen"))
+def is_teen(u: M.User) -> bool:
+    from .adult import is_minor
+    return is_minor(u)
 
 
 def active(db: Session, u: M.User) -> bool:

@@ -70,7 +70,7 @@ def test_kill_switch_blocks_publish(client, riya, admin):
 def test_social(client, riya):
     p = client.post("/posts", headers=riya, json={"kind": "thought", "text": "hello"}).json(); assert p["mine"] and p["by"] == "me"
     assert client.post("/posts/p1/react", headers=riya, json={"key": "fire"}).json()["reactions"]["fire"] == 14
-    r = client.post("/posts/p1/comments", headers=riya, json={"text": "buy fake followers"}).json(); assert r["held"] is False  # p1 author has default guard? author u1 has no guard words except default
+    r = client.post("/posts/p1/comments", headers=riya, json={"text": "buy fake followers"}).json(); assert r["held"] is True  # owner's decision 60: without words of their own, the two the screen shows count
     assert client.post("/edges/follow/u2", headers=riya).json()["on"] is True
     c = client.post("/chats/c1/messages", headers=riya, json={"text": "See you Saturday"}).json(); assert c["msgs"][-1]["from"] == "me"
     assert client.post("/chats/c4/messages", headers=riya, json={"text": "hi"}).status_code == 409  # unaccepted request

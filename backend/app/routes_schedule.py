@@ -67,6 +67,8 @@ def _go_live(db: Session, p: M.Post):
 
 def publish_due(db: Session) -> int:
     """Publish every scheduled post whose time has come. UPDATE … RETURNING makes it safe when the loop and a request race."""
+    from .v2common import kill_on
+    if kill_on(db, "publishing"): return 0   # they go out when the stop is over
     now = M.now_ms()
     ids = db.scalars(update(M.Post).where(M.Post.publish_at.is_not(None), M.Post.publish_at != ARCHIVED, M.Post.publish_at <= now, M.Post.hidden == False)  # noqa: E712
                      .values(publish_at=None).returning(M.Post.id)).all()
