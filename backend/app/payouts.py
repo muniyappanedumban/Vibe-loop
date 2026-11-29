@@ -151,9 +151,11 @@ def send_payout(pid: str, b: SendIn, a: M.User = Depends(FIN), db: Session = Dep
     from .providers import razorpayx, cashfree_payouts
     from .providers.common import ProviderError
     from . import makerchecker as MC
-    p = db.get(M.Payout, pid)
+    p = db.get(M.Payout, pid, with_for_update=True, populate_existing=True)
     if not p: raise HTTPException(404, "Payout not found")
     if p.status != "approved": raise HTTPException(409, f"Only approved payouts can be sent (status: {p.status})")
+    from .v2common import payouts_stopped
+    payouts_stopped(db)   # before anything is asked of a second person, claimed or sent; also when an approval is carried out
     k = db.get(CreatorKyc, p.creator_id)
     if not k or k.status != "verified": raise HTTPException(409, "The creator's payout details (KYC) aren't verified")
     from . import sandbox
