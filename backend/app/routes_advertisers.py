@@ -42,6 +42,7 @@ from . import ad_review as _AR  # noqa: E402  Ads Desk hold / archive / assign /
 router.include_router(_AR.router)
 FIN = perm("finance")
 MOD = perm("moderation")
+REVIEW = perm("adreview")   # India-only §14: campaign reviewers review, nothing else
 DAY = 86_400_000
 HOUR = 3_600_000
 CATEGORIES = ("retail", "food", "education", "entertainment", "tech", "services", "travel", "beauty", "fitness", "local", "other")
@@ -108,9 +109,10 @@ class AdvIn(BaseModel):
     taxId: str = Field(default="", max_length=40); representative: str = Field(default="", max_length=120)
 
 def my_adv(db: Session, u: M.User) -> A.Advertiser:
-    a = db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == u.id))
-    if not a: raise HTTPException(404, "No business account — create one first")
-    return a
+    """The business this person may act for: the owner, or a workspace member whose role allows this request
+    (Vibe Reach §03 team roles — biz_access.RULES; step-up for money and exports)."""
+    from .biz_access import resolve
+    return resolve(db, u)
 
 @router.post("/business/account")
 def create_account(b: AdvIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -177,6 +179,7 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     cr = b.creative or {}
     if cr.get("url") and not str(cr["url"]).startswith("https://"): raise HTTPException(400, "Landing page must be https://")
     from . import app_installs as AI; AI.validate(b.objective, cr)  # #178 store links
+    from .business_brands import check_campaign_brand; check_campaign_brand(db, a.id, cr)   # A01: one of this business's own brands
     validate_targeting(b.targeting or {})
 
 def validate_targeting(t: dict) -> dict:
@@ -331,7 +334,8 @@ def campaign_for_slot(db: Session, u: M.User, place: str) -> dict | None:
         post = post_json(db, p, u)
     adv = db.get(A.Advertiser, c.advertiser_id)
     cr = CRV.for_slot(db, c, place, u)
-    return {"ad": {"format": cr.format if cr else "sponsored_post", "creative": CRV.cr_json(db, cr, full=False) if cr else None,"campaignId": c.id, "label": "Sponsored", "sponsor": adv.business_name if adv else "", "type": c.type, "post": post,
+    from .business_brands import sponsor_name   # A01: the campaign's brand names the ad
+    return {"ad": {"format": cr.format if cr else "sponsored_post", "creative": CRV.cr_json(db, cr, full=False) if cr else None,"campaignId": c.id, "label": "Sponsored", "sponsor": sponsor_name(db, adv, c.creative), "type": c.type, "post": post,
                    "title": (c.creative or {}).get("title"), "body": (c.creative or {}).get("body"), "cta": (c.creative or {}).get("cta") or "Learn more",
                    "url": (c.creative or {}).get("url"), "mediaUrl": (c.creative or {}).get("mediaUrl"),
                    "billing": w["bid"].bid_type, "token": AU.seal(c.id, u.id, w["bid"].bid_type, w["price"], now, place)},
@@ -538,7 +542,7 @@ class ReviewIn(BaseModel):
     note: str = Field(default="", max_length=300)
 
 @router.post("/admin/campaigns/{cid}/review")
-def review(cid: str, b: ReviewIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
     c = db.get(A.Campaign, cid)
     if not c: raise HTTPException(404, "Campaign not found")
     allowed = {"approve": ("pending",), "reject": ("pending",), "request_changes": ("pending",), "pause": ("approved", "active"),

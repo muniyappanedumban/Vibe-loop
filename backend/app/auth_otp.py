@@ -73,14 +73,15 @@ def deliver(db: Session, channel: str, target: str, name: str, code: str):
     from .routes_integrations import get_config
     from .providers import msg91
     from .providers import smtp
-    if channel == "email" and (scfg := smtp.config(db)):  # Admin → Plugs "smtp" takes priority for email when enabled
-        res = smtp.send_email_otp(scfg, to=target, name=name, code=code)
-        if not res["ok"]: logging.getLogger("vibeloop.otp").warning("SMTP delivery failed for %s: %s", mask_any("email", target), res["message"])
-        return
+    from . import connect
+    attempt = {}   # Vibe Connect: primary → fallback per capability, gated by each plug's policy (enabled, quotas, caps, emergency off)
+    if channel == "email" and (scfg := smtp.config(db)): attempt["smtp"] = lambda: smtp.send_email_otp(scfg, to=target, name=name, code=code)
     cfg = get_config(db, "msg91")
-    if not cfg or not cfg.get("enabled"): return
-    res = msg91.send_sms_otp(cfg, phone=target, code=code) if channel == "sms" else msg91.send_email_otp(cfg, to=target, name=name, code=code)
-    if not res["ok"]: logging.getLogger("vibeloop.otp").warning("MSG91 %s delivery failed for %s: %s", channel, mask_any("phone" if channel == "sms" else "email", target), res["message"])
+    if cfg and cfg.get("enabled"):
+        attempt["msg91"] = (lambda: msg91.send_sms_otp(cfg, phone=target, code=code)) if channel == "sms" else (lambda: msg91.send_email_otp(cfg, to=target, name=name, code=code))
+    if not attempt: return
+    res = connect.run(db, "sms" if channel == "sms" else "email", "auth", attempt)
+    if not res.get("ok"): logging.getLogger("vibeloop.otp").warning("%s delivery failed for %s: %s %s", channel, mask_any("phone" if channel == "sms" else "email", target), res.get("message"), res.get("refused") or "")
 
 def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: str, identifier: str, ip: str) -> dict:
     """Create (and deliver) a code. A new code supersedes older unused ones of the same user + purpose + channel."""

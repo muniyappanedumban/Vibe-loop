@@ -103,9 +103,10 @@ def _gst(db: Session, source: str, ref: str, gross: int, party_id: str | None, t
     s = gst.settings(db); u = db.get(M.User, party_id) if party_id else None
     return gst.total_tax(gst.snapshot(db, source, ref, gross, party_id, buyer_state=gst.state_of_user(u, s["stateCode"]), test_mode=test_mode))
 
-def on_creator_sale(db: Session, o: M.Order, product: str, creator_share: int, commission: int):
+def on_creator_sale(db: Session, o: M.Order, product: str, creator_share: int, commission: int, parts: dict[str, int] | None = None):
     tax = _gst(db, "commission", f"sale:{o.id}", commission, o.creator_id, o.test_mode)  # our fee is a supply to the creator
-    post(db, "sale", [("gateway_clearing", None, o.amount), ("creator_payable", o.creator_id, -creator_share), ("revenue_commission", None, -(commission - tax)),
+    payable = [("creator_payable", p, -v) for p, v in parts.items()] if parts else [("creator_payable", o.creator_id, -creator_share)]  # PRD-165 split
+    post(db, "sale", [("gateway_clearing", None, o.amount), *payable, ("revenue_commission", None, -(commission - tax)),
                       ("tax_payable", None, -tax)],
          idem=f"sale:{o.id}", ref=o.id, memo=_tag(o, f"{product} by {o.user_id}"), currency=o.currency, test_mode=o.test_mode)
 
@@ -118,7 +119,7 @@ def on_platform_sale(db: Session, o: M.Order, product: str):
     post(db, "platform_sale", [("gateway_clearing", None, o.amount), (acct, None, -(o.amount - tax)), ("tax_payable", None, -tax)],
          idem=f"sale:{o.id}", ref=o.id, memo=_tag(o, product), currency=o.currency, test_mode=o.test_mode)
 
-def on_refund(db: Session, o: M.Order, refund_id: str, amount: int, creator_part: int, platform_part: int, product: str):
+def on_refund(db: Session, o: M.Order, refund_id: str, amount: int, creator_part: int, platform_part: int, product: str, parts: dict[str, int] | None = None):
     """creator_part/platform_part are the positive shares taken back; together they equal amount.
     If the sale was taxed, a GST credit note takes back the tax on the platform part at the original rate."""
     from . import gst
@@ -129,7 +130,8 @@ def on_refund(db: Session, o: M.Order, refund_id: str, amount: int, creator_part
         from . import deferral
         from_def, rev_back = deferral.on_refund(db, o, rev_back)  # unearned part comes out of deferred revenue first
     lines = [("gateway_clearing", None, -amount), (rev_acct, None, rev_back), ("deferred_revenue", None, from_def), ("tax_payable", None, tax_back)]
-    if creator_part: lines.append(("creator_payable", o.creator_id, creator_part))
+    if parts: lines += [("creator_payable", p, v) for p, v in parts.items()]  # PRD-165: each collaborator gives back their share
+    elif creator_part: lines.append(("creator_payable", o.creator_id, creator_part))
     post(db, "refund", lines, idem=f"refund:{refund_id}", ref=refund_id, memo=_tag(o, f"order {o.id}"), currency=o.currency, test_mode=o.test_mode)
 
 def on_adjustment(db: Session, creator_id: str, amount: int, key: str, by: str, reason: str):

@@ -16,8 +16,8 @@ export interface SearchResult { users: ApiUser[]; posts: { id: string; text: str
 export type KV<T = Record<string, unknown>> = Record<string, T>;
 
 export class ApiError extends Error {
-  status: number;
-  constructor(message: string, status: number) { super(message); this.status = status; }
+  status: number; retryAfter: number | null;
+  constructor(message: string, status: number, retryAfter: number | null = null) { super(message); this.status = status; this.retryAfter = retryAfter; }
 }
 
 export const getToken = () => { try { return sessionStorage.getItem(KEY); } catch { return null; } };
@@ -30,10 +30,18 @@ export function setSession(token: string | null, user?: ApiUser) {
   dispatchEvent(new Event('vl-auth'));
 }
 
-export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
+/** Step-up (HGV2-05, #281): a sensitive admin route answers 401 {detail: {code: "step_up_required", scope, methods}}.
+ *  The StepUp sheet registers a handler that asks the admin to confirm it's them and returns a short-lived token
+ *  (POST /me/step-up); the request is then retried once with X-Step-Up. Cancelling keeps the session signed in. */
+export type StepUpNeed = { scope: string; methods: string[]; message?: string };
+let stepUpHandler: ((n: StepUpNeed) => Promise<string | null>) | null = null;
+export const setStepUpHandler = (h: typeof stepUpHandler) => { stepUpHandler = h; };
+
+export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}, stepUp?: string): Promise<T> {
   const headers: Record<string, string> = {};
   const tok = getToken();
   if (tok) headers.Authorization = `Bearer ${tok}`;
+  if (stepUp) headers['X-Step-Up'] = stepUp;
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   let res: Response;
   try {
@@ -46,9 +54,18 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
   if (!res.ok) {
     const d = (data as { detail?: unknown } | null)?.detail;
+    const need = res.status === 401 && d && typeof d === 'object' && (d as { code?: string }).code === 'step_up_required' ? d as StepUpNeed : null;
+    if (need) {
+      if (!stepUp && stepUpHandler) {
+        const t = await stepUpHandler(need);
+        if (t) return api<T>(path, opts, t);
+      }
+      throw new ApiError(need.message ?? "Confirm it's you to continue", 401);  // not a sign-out
+    }
     const msg = typeof d === 'string' ? d : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg ?? JSON.stringify(x)).join('; ') : `Request failed (${res.status})`;
     if (res.status === 401 && tok) setSession(null);
-    throw new ApiError(msg, res.status);
+    const ra = Number(res.headers.get('Retry-After'));
+    throw new ApiError(msg, res.status, Number.isFinite(ra) && ra > 0 ? ra : null);
   }
   // Maker-checker: money actions above a threshold come back 202 {approvalRequired, request}. Surface it as a clear,
   // non-success outcome so no screen says "Done" for something that still needs a second approver.
@@ -66,6 +83,17 @@ export const STAFF = ['owner', 'super_admin', 'ops_admin', 'moderator', 'securit
 /** Password sign-in. Returns { mfaTicket } when the account has two-factor on; finish with loginMfa. */
 export async function login(email: string, password: string): Promise<{ mfaTicket?: string }> {
   const r = await api<{ token?: string; user?: ApiUser; mfaRequired?: boolean; mfaTicket?: string }>('/auth/login', { method: 'POST', body: { email, password } });
+  if (r.mfaRequired && r.mfaTicket) return { mfaTicket: r.mfaTicket };
+  if (!STAFF.includes(r.user!.role)) throw new ApiError('This account is not staff.', 403);
+  setSession(r.token!, r.user!);
+  return {};
+}
+/** #352: when password sign-in is paused (429, account under password guessing), staff sign in with an emailed code. */
+export async function requestCode(email: string) {
+  await api('/auth/otp/request', { method: 'POST', body: { identifier: email } });
+}
+export async function loginWithCode(email: string, code: string): Promise<{ mfaTicket?: string }> {
+  const r = await api<{ token?: string; user?: ApiUser; mfaRequired?: boolean; mfaTicket?: string }>('/auth/otp/verify', { method: 'POST', body: { identifier: email, code: code.trim() } });
   if (r.mfaRequired && r.mfaTicket) return { mfaTicket: r.mfaTicket };
   if (!STAFF.includes(r.user!.role)) throw new ApiError('This account is not staff.', 403);
   setSession(r.token!, r.user!);
@@ -106,4 +134,11 @@ export async function uploadFile(file: File, onProgress?: (pct: number) => void)
     off = j.received; onProgress?.(Math.round((off / file.size) * 100));
   }
   return api<Uploaded>(`/uploads/${start.uploadId}/complete`, { method: 'POST' });
+}
+
+/** Download an authenticated CSV (token in the header, never in the URL). */
+export async function downloadCsv(path: string, filename: string) {
+  const res = await fetch(API_URL + path, { headers: { Authorization: `Bearer ${getToken() ?? ''}` }, cache: 'no-store' });
+  if (!res.ok) throw new ApiError(`Export failed (${res.status})`, res.status);
+  const url = URL.createObjectURL(await res.blob()); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

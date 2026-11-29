@@ -229,6 +229,10 @@ class LiveEvent(Base):
     __tablename__ = "live_events"
     id: Mapped[str] = mapped_column(String(40), primary_key=True); author_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     title: Mapped[str] = mapped_column(String(200)); at: Mapped[int] = mapped_column(BigInteger); hue: Mapped[int] = mapped_column(Integer)
+    # #97 Glow Live: set when a broadcast actually starts (scheduled-only rows keep room = None)
+    room: Mapped[str | None] = mapped_column(String(60), nullable=True); status: Mapped[str] = mapped_column(String(10), default="scheduled", index=True)
+    audience: Mapped[str] = mapped_column(String(10), default="everyone"); started_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    ended_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True); peak_viewers: Mapped[int] = mapped_column(Integer, default=0)
 
 class Report(Base):
     __tablename__ = "reports"
