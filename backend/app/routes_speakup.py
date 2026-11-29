@@ -208,6 +208,7 @@ def legal_order(b: LegalOrderIn, a: M.User = Depends(perm("moderation")), db: Se
     The staff member who files it is the 'reporter'; act on it with the normal ticket actions (remove content / suspend)."""
     import re
     if any(not re.match(r"^(/media/[\w.-]+|https://\S{1,290})$", e) for e in b.evidence): raise HTTPException(400, "Evidence must be uploaded media (/media/…) or https links")
+    own_attachments(db, a, b.evidence)      # like any reporter: their own uploads (the scanned order), so a typed address opens nothing
     now = M.now_ms()
     t = M.Ticket(code=new_code(db), reporter_id=a.id, category="legal_order", target_type=b.targetType, target_id=b.targetId,
                  details=f"[{b.authority} · ref {b.reference} · dated {b.orderDate}] {b.details.strip()}"[:2000], evidence=b.evidence, priority="urgent",
@@ -222,7 +223,7 @@ def open_evidence(tid: str, b: EvidenceIn, a: M.User = Depends(perm("moderation.
     """One attachment of one report, for its reviewer; written to the audit log. A file people pay for gets a link bound to this report."""
     from . import paid_files as PF
     t = db.get(M.Ticket, tid); mid = PF.mid_of(b.url); m = db.get(M.MediaFile, mid or "")
-    if not t or not m or not PF.attached(t, m.id): raise HTTPException(404, "Not an attachment of this report")
+    if not t or not m or not PF.attached(t, m): raise HTTPException(404, "Not an attachment of this report")
     audit(db, a.handle, "report.evidence_opened", f"{t.code} {m.id}"); db.commit()
     return {"url": PF.link_for(b.url, t.id, a.id, kind="report") if PF.items(db, m) else b.url}
 

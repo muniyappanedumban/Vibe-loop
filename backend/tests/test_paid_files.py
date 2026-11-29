@@ -368,6 +368,38 @@ def test_evidence_that_is_sold_opens_for_the_reports_reviewer_bound_and_audited(
     with SessionLocal() as db: db.get(M.Ticket, t).evidence = [url]; db.get(M.User, "u5").role = "creator"; db.commit()
     assert get(shop, l).status_code == 404
 
+@pytest.mark.parametrize("where", ["details", "staff note", "rating", "support text", "staff reply", "legal order row", "evidence of someone else", "longer id", "https", "odd history"])
+def test_typed_text_never_makes_a_file_an_attachment(shop, riya, where):
+    from tests.test_admin_roles import as_role
+    url = upload(); product(shop, riya, url); mid = PF.mid_of(url); h = as_role(shop, "moderator")
+    kw = dict(code="SU-X", reporter_id="u4", category="spam", target_type="none", details="x", evidence=[], history=[], at=M.now_ms(), updated_at=M.now_ms()); H = lambda **k: kw.update(history=[{"at": 1, **k}])  # noqa: E731
+    if where == "details": kw["details"] = f"see {url} please"
+    elif where == "staff note": H(by="@mod", note=f"look at {url}", public=url)
+    elif where == "rating": H(rating=5, ratingNote=url)
+    elif where == "support text": H(**{"from": "user"}, msg=url, attachments=[])
+    elif where == "staff reply": H(**{"from": "staff"}, msg="x", attachments=[url])
+    elif where == "legal order row": kw.update(category="legal_order", reporter_id="u5", evidence=[url])
+    elif where == "evidence of someone else": kw["evidence"] = [url]
+    elif where == "longer id": kw.update(reporter_id="usr_riya", evidence=[f"/media/{mid}0.zip", f"/media/0{mid}.zip", f"/media/{mid[:-1]}.zip"])
+    elif where == "https": kw.update(reporter_id="usr_riya", evidence=[f"https://evil.example{url}"])
+    else: kw.update(reporter_id="usr_riya", history=["text " + url, None, {"from": "user", "attachments": None}, {"from": "user", "attachments": [5, {"u": url}]}])
+    with SessionLocal() as db: x = M.Ticket(**kw); db.add(x); db.commit(); t = x.id
+    assert shop.post(f"/admin/speakup/{t}/evidence", json={"url": url}, headers=h).status_code == 404 and get(shop, PF.link_for(url, t, "u5", kind="report")).status_code == 404
+    with SessionLocal() as db: assert not db.query(M.Audit).filter_by(action="report.evidence_opened").count()
+
+def test_a_reply_on_a_support_request_is_an_attachment(shop, riya):
+    from tests.test_admin_roles import as_role
+    url = upload(); product(shop, riya, url)
+    with SessionLocal() as db: x = M.Ticket(code="SU-R", reporter_id="usr_riya", category="spam", target_type="none", details="x", evidence=[], history=[{"at": 1, "from": "user", "msg": "here", "attachments": [url]}], at=M.now_ms(), updated_at=M.now_ms()); db.add(x); db.commit(); t = x.id
+    assert get(shop, shop.post(f"/admin/speakup/{t}/evidence", json={"url": url}, headers=as_role(shop, "moderator")).json()["url"]).status_code == 200
+
+def test_a_legal_order_takes_only_the_staff_members_own_uploads(shop, riya):
+    from tests.test_admin_roles import as_role
+    h = as_role(shop, "moderator"); theirs, mine, sold = upload(), upload("u5"), upload(); product(shop, riya, sold)
+    b = lambda e: {"authority": "Court", "reference": "REF/1", "orderDate": "2026-11-01", "targetType": "user", "targetId": "u4", "details": "take down", "evidence": e}  # noqa: E731
+    assert [shop.post("/admin/speakup/legal-order", json=b([e]), headers=h).status_code for e in (theirs, sold, "/media/nope.zip")] == [400, 400, 400]
+    r = shop.post("/admin/speakup/legal-order", json=b([mine, "https://court.example/o.pdf"]), headers=h); assert r.status_code == 200, r.text
+
 def test_members_of_an_old_chat_keep_the_photo_that_was_sold_later(shop, riya, buyer, other):
     from app.routes_media import signed_attachment
     url = upload(); pid = product(shop, riya, url)
@@ -377,7 +409,7 @@ def test_members_of_an_old_chat_keep_the_photo_that_was_sold_later(shop, riya, b
     assert get(shop, url, buyer).status_code == 200 and get(shop, url, other).status_code == 404 and get(shop, url).status_code == 404
     assert get(shop, signed_attachment({"url": url})["url"]).status_code == 200      # the chat's own link, as they have it today
 
-@pytest.mark.parametrize("who", ["second buyer", "edit", "webhook"])
+@pytest.mark.parametrize("who", ["second buyer", "edit", "payment", "webhook"])
 def test_a_slow_gateway_holds_nobody_else(shop, riya, buyer, other, admin, monkeypatch, who):
     import threading, time as T
     from app.providers import razorpay
@@ -385,15 +417,19 @@ def test_a_slow_gateway_holds_nobody_else(shop, riya, buyer, other, admin, monke
     def slow(cfg, **k):
         if not inside.is_set(): inside.set(); gate.wait(20)
         return {"ref": "pl_" + k["order_id"], "url": "https://rzp.example/x"}
-    monkeypatch.setattr(razorpay, "create_link", slow); shop.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "w"}}, headers=admin)
+    monkeypatch.setattr(razorpay, "create_link", slow); monkeypatch.setattr(razorpay, "link_paid", lambda cfg, ref: 9900); shop.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "w"}}, headers=admin)
     url = upload(); r = shop.post("/store/products", json={"title": "pop", "price": 9900, "mediaUrl": url, "stock": 9}, headers=riya); pid = r.json()["id"]
     with SessionLocal() as db: o = M.Order(user_id="u6", kind="product", ref_id=pid, creator_id="usr_riya", amount=9900, provider="razorpay", provider_ref="pl_x", status="created"); db.add(o); db.commit(); oid = o.id
     t = threading.Thread(target=lambda: first.append(shop.post("/store/orders", json={"productId": pid}, headers=buyer).status_code)); t.start(); assert inside.wait(10)
     def other_one():
         if who == "second buyer": done.append(shop.post("/store/orders", json={"productId": pid}, headers=other).status_code)
         elif who == "edit": done.append(shop.patch(f"/store/products/{pid}", json={"title": "new"}, headers=riya).status_code)
-        else:
+        elif who == "payment":
             with SessionLocal() as db: mark_paid(db, oid, "razorpay"); db.commit(); done.append(200)
+        else:
+            import hashlib, hmac, json
+            body = json.dumps({"event": "payment_link.paid", "payload": {"payment_link": {"entity": {"reference_id": oid}}}}).encode()
+            r = shop.post("/webhooks/razorpay", content=body, headers={"X-Razorpay-Signature": hmac.new(b"w", body, hashlib.sha256).hexdigest()}); assert r.json()["status"] == "paid"; done.append(r.status_code)
     s = T.monotonic(); t2 = threading.Thread(target=other_one); t2.start(); t2.join(6); took = T.monotonic() - s; gate.set(); t.join(20); t2.join(20)
     assert done == [200] and took < 5 and first == [200]
 
