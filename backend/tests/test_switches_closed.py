@@ -98,3 +98,15 @@ def test_by_place_and_by_staff(client, admin, riya):
     row = next(x for x in client.get("/admin/features/registry", headers=admin).json() if x["key"] == "oneTap"); assert row["sides"] == ["glow.oneTap", "hush.oneTap"] and row["default"] is False
     assert client.put("/admin/features/holds/hush.oneTap", headers=admin, json={"kind": "legal", "reason": "a test of the hold"}).status_code == 200
     assert client.put("/admin/features/holds/hush.twoTap", headers=admin, json={"kind": "legal", "reason": "a test of the hold"}).status_code == 404
+
+@pytest.mark.parametrize("odd", ["true", 1, 0, None, []])
+def test_no_writer_stores_what_would_read_as_off(client, admin, odd):
+    """Layers, rollouts and schedules: the only writers of switches. True and False are stored, nothing else is."""
+    from app.config_resolver import validate_layer
+    assert validate_layer("country:IN", {"features": {"echoes": odd}}, {}) == "features values must be true/false" and validate_layer("country:IN", {"features": {"echoes": False}}, {}) is None
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"echoes": odd}}).status_code == 400
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"echoes": True}}).status_code == 200
+    from app import feature_schedule as FS
+    f = FS.apply({"features": {"echoes": False}}, [{"key": "a", "feature": "echoes", "on": odd, "startAt": 1}], "IN-ALL")["features"]; assert f["echoes"] is bool(odd)
+    from app import routes_money as RM
+    import inspect; assert "{k: bool(s[k]) for k in FLAGS}" in inspect.getsource(RM)
