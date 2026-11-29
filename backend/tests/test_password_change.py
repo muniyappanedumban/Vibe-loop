@@ -56,6 +56,36 @@ def test_a_malformed_request_never_repeats_the_password(client, riya, admin):
         r = client.post(url, json=body, headers=h); assert r.status_code == 422 and "S3cret" not in r.text, (url, body)
     r = client.post("/auth/password-reset", data={"code": S, "new": S, "again": S}); assert r.status_code == 422 and "S3cret" not in r.text
 
+def test_a_recovery_code_works_once_like_at_sign_in_and_is_not_wasted(client, riya, admin, totp):
+    from app.routes_security import new_recovery_codes
+    on, _ = totp; on("usr_riya")
+    with SessionLocal() as db: c = new_recovery_codes(db, db.get(M.User, "usr_riya")); db.commit()
+    left = lambda: SessionLocal().query(M.RecoveryCode).filter_by(user_id="usr_riya", used_at=None).count()  # noqa: E731
+    n = len(c); assert change(client, riya, cur="wrong", totp=c[0]).status_code == 403 and left() == n
+    assert change(client, riya, new=seed.DEMO_PASSWORD, totp=c[0]).status_code == 400 and left() == n
+    assert change(client, riya, totp=c[0]).status_code == 200 and left() == n - 1
+    k = issue(client, admin).json()["code"]; new = SP.generate()
+    assert use(client, k, new, totp=c[0]).status_code == 400 and use(client, k, "short", totp=c[1]).status_code == 400 and use(client, k, new, "other", totp=c[1]).status_code == 400 and left() == n - 1
+    assert use(client, k, new, totp=c[1]).status_code == 200 and left() == n - 2
+
+def test_an_authenticator_code_works_once(client, riya, totp):
+    on, now = totp; on("usr_riya")
+    from app.routes_security import check_second_factor
+    with SessionLocal() as db: code = now(); assert check_second_factor(db, db.get(M.User, "usr_riya"), code); db.commit()
+    assert change(client, riya, totp=code).status_code == 403
+
+def test_tries_here_and_at_sign_in_are_counted_separately(client, riya):
+    limiter.reset()
+    for _ in range(10): r = client.post("/me/password", json={"current": "x", "new": NEW}, headers=riya)
+    assert r.status_code == 429
+    from app.ratelimit import enforce
+    enforce("mfa_verify", "usr_riya", "testclient"); assert client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": seed.DEMO_PASSWORD}).status_code == 200
+
+def test_no_password_or_code_reaches_the_logs(client, riya, admin, caplog):
+    import logging; caplog.set_level(logging.DEBUG); S = "Log-should-not-have-me-9"
+    client.post("/me/password", json={"current": S, "new": S + "x" * 300}, headers=riya); change(client, riya, cur=S); k = issue(client, admin).json()["code"]; use(client, k, S); use(client, k, S + "-ok-long")
+    assert S not in caplog.text and k.split(".")[1] not in caplog.text
+
 def test_weak_new_passwords_use_up_no_tries(client, riya):
     limiter.reset(); assert {client.post("/me/password", json={"current": seed.DEMO_PASSWORD, "new": "short"}, headers=riya).status_code for _ in range(12)} == {400}
     assert client.post("/me/password", json={"current": seed.DEMO_PASSWORD, "new": NEW}, headers=riya).status_code == 200

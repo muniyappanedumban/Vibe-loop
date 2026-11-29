@@ -37,11 +37,15 @@ BAD = "That code is wrong, used or expired. Ask for a new one."
 
 def _hash(code: str) -> str: return hashlib.sha256(code.encode()).hexdigest()
 
-def _totp_ok(u: M.User, code: str | None) -> bool:
+def _factor_ok(db: Session, u: M.User, code: str | None) -> bool:
+    """Same check as sign-in: an authenticator code (each works once) or an unused recovery code. Nothing is used up unless the caller commits."""
     if not u.totp_secret: return True
-    from .crypto_store import decrypt
-    from .routes_security import totp_match
-    return bool(code) and totp_match(decrypt(u.totp_secret) or "", code) is not None
+    from .routes_security import check_second_factor
+    db.flush(); return bool(code) and check_second_factor(db, u, code) is not None
+
+def _limit(uid: str, req: Request):
+    """Own counters: neither this account's nor this network's sign-in tries are used up here, or the other way round."""
+    ip = client_ip(req); enforce("mfa_verify", "password:" + uid[:60], ("password-ip:" + ip) if ip else "")
 
 def _lock(db: Session, uid: str) -> M.User | None: return db.get(M.User, uid, with_for_update=True, populate_existing=True)
 
@@ -61,27 +65,27 @@ def _new_ok(u: M.User, pw: str):
 
 
 class ChangeIn(BaseModel):
-    current: str = Field(max_length=200); new: str = Field(max_length=200); totp: str | None = Field(default=None, pattern=r"^\d{6}$")
+    current: str = Field(max_length=200); new: str = Field(max_length=200); totp: str | None = Field(default=None, max_length=24)
 
 @router.post("/me/password")
 def change(b: ChangeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if p := SP.problem(b.new): raise HTTPException(400, p[0].upper() + p[1:])   # says nothing about the account, so it uses up no try
-    enforce("mfa_verify", "password:" + u.id, client_ip(req))
+    _limit(u.id, req)
     u = _lock(db, u.id)
     if not u.password_hash or u.password_hash.startswith("!"): raise HTTPException(409, "This account signs in with a code and has no password")
-    if not (verify_password(b.current, u.password_hash) and _totp_ok(u, b.totp)):   # one answer, so it doesn't say which part was right
+    if not (verify_password(b.current, u.password_hash) and _factor_ok(db, u, b.totp)):   # one answer, so it doesn't say which part was right
         audit(db, u.handle, "account.password_change_failed"); db.commit(); raise HTTPException(403, "That didn't match. Nothing was changed.")
     _new_ok(u, b.new); _apply(db, u, b.new, "password_changed", client_ip(req)); db.commit()
     return {"ok": True, "signedOut": True}
 
 
 class ResetIn(BaseModel):
-    password: str = Field(max_length=200); totp: str | None = Field(default=None, pattern=r"^\d{6}$"); reason: str = Field(min_length=5, max_length=200)
+    password: str = Field(max_length=200); totp: str | None = Field(default=None, max_length=24); reason: str = Field(min_length=5, max_length=200)
 
 @router.post("/admin/users/{uid}/password-reset")
 def make_code(uid: str, b: ResetIn, req: Request, a: M.User = Depends(require("owner")), db: Session = Depends(get_db)):
-    enforce("mfa_verify", "password:" + a.id, client_ip(req))
-    if not (verify_password(b.password, a.password_hash) and _totp_ok(a, b.totp)):
+    _limit(a.id, req)
+    if not (verify_password(b.password, a.password_hash) and _factor_ok(db, a, b.totp)):
         audit(db, a.handle, "account.password_reset_refused", uid); db.commit(); raise HTTPException(403, "Your own password or code didn't match. Nothing was changed.")
     u = _lock(db, uid)
     if not u or (u.settings or {}).get("deletedAt"): raise HTTPException(404, "No such user")
@@ -102,7 +106,7 @@ button{{width:100%;border:0;border-radius:14px;padding:15px;margin-top:20px;font
 FORM = """<form method=post action="/auth/password-reset" autocomplete=off><label for=c>One-time code</label><input id=c name=code required maxlength=120>
 <label for=n>New password (14 characters or more)</label><input id=n name=new type=password required maxlength=200 autocomplete=new-password>
 <label for=a>New password again</label><input id=a name=again type=password required maxlength=200 autocomplete=new-password>
-<label for=t>Authenticator code, if you use one</label><input id=t name=totp inputmode=numeric maxlength=6><button>Set password</button></form>"""
+<label for=t>Authenticator or recovery code, if you use one</label><input id=t name=totp maxlength=24><button>Set password</button></form>"""
 
 def _page(body: str, status: int = 200) -> HTMLResponse:
     return HTMLResponse(PAGE.format(body=body), status, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY",
@@ -113,18 +117,18 @@ def reset_page(): return _page(FORM)
 
 @router.post("/auth/password-reset", response_class=HTMLResponse)
 def use_code(req: Request, code: str = Form("", max_length=120), new: str = Form("", max_length=200), again: str = Form("", max_length=200),
-             totp: str = Form("", max_length=6), db: Session = Depends(get_db)):
+             totp: str = Form("", max_length=24), db: Session = Depends(get_db)):
     uid, _, secret = code.strip().partition(".")
-    enforce("mfa_verify", "pwreset:" + uid[:40], client_ip(req))
+    _limit("reset:" + uid, req)
     def no(msg: str, status: int = 400): db.commit(); return _page(f"<p role=alert><b>{html.escape(msg)}</b></p>" + FORM, status)
     u = _lock(db, uid) if uid else None      # user row first, then the code row: the same order everywhere in this file
     r = db.get(M.KV, (NS, uid), with_for_update=True, populate_existing=True) if u else None
     if not r or u.role == "owner" or r.value["exp"] < M.now_ms() or r.value["tries"] >= MAX_TRIES: return no(BAD)
-    if not hmac.compare_digest(r.value["h"], _hash(secret)) or not _totp_ok(u, totp):
+    if not hmac.compare_digest(r.value["h"], _hash(secret)) or not _factor_ok(db, u, totp):
         r.value = {**r.value, "tries": r.value["tries"] + 1}; return no(BAD)
-    if new != again: return no("The two passwords don't match.")
+    if new != again: db.rollback(); return no("The two passwords don't match.")   # rollback: an authenticator or recovery code is not used up
     try: _new_ok(u, new)
-    except HTTPException as e: return no(str(e.detail))
+    except HTTPException as e: db.rollback(); return no(str(e.detail))
     from .routes_recovery import start_cooldown
     _apply(db, u, new, "password_reset", client_ip(req)); start_cooldown(db, u.id, "password reset"); db.commit()
     return _page("<p>Password set. Every device was signed out. You can sign in now.</p>")
