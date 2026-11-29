@@ -23,7 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
-from .security import current_user, current_user_any, audit, decode_access, verify_password
+from .security import current_user, current_user_any, audit, decode_access, proved_within, verify_password
 from .ratelimit import enforce, client_ip
 
 router = APIRouter()
@@ -51,6 +51,10 @@ def _on(db: Session) -> bool:
     from .user_app import setting
     return bool(setting(db, "security.stepUp"))
 
+def fresh(authorization: str) -> bool:
+    """Did the person sign in within the last five minutes? A renewed token doesn't count as a sign-in."""
+    return proved_within(authorization, FRESH_SIGNIN)
+
 def methods(u: M.User) -> list[str]:
     m = []
     if u.password_hash and not u.password_hash.startswith("!"): m.append("password")
@@ -65,9 +69,7 @@ def require_step_up(scope: str) -> Callable:
     assert scope in STEP_SCOPES
     def dep(authorization: str = Header(default=""), x_step_up: str = Header(default=""), u: M.User = Depends(current_user_any), db: Session = Depends(get_db)) -> M.User:
         if not _on(db): return u
-        try:
-            if time.time() - int(decode_access(authorization.split(" ", 1)[1]).get("iat", 0)) <= FRESH_SIGNIN: return u
-        except Exception: pass
+        if fresh(authorization): return u
         if x_step_up and _token_ok(x_step_up, u, scope): return u
         raise HTTPException(401, {"code": "step_up_required", "scope": scope, "methods": methods(u), "message": "Confirm it's you to continue"})
     return dep
@@ -190,7 +192,7 @@ def admin_delete_guard(request: HTTPConnection, authorization: str = Header(defa
     from .security import decode_access
     try: claims = decode_access(authorization.split(" ", 1)[1])
     except Exception: return  # unauthenticated: the route's own auth answers 401/403
-    if time.time() - int(claims.get("iat", 0)) <= FRESH_SIGNIN: return
+    if fresh(authorization): return
     u = db.get(M.User, claims.get("sub"))
     if u and x_step_up and _token_ok(x_step_up, u, "admin_change"): return
     raise HTTPException(401, {"code": "step_up_required", "scope": "admin_change", "methods": methods(u) if u else ["password"],

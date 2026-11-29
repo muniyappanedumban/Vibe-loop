@@ -63,7 +63,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
       throw new ApiError(need.message ?? "Confirm it's you to continue", 401);  // not a sign-out
     }
     const msg = typeof d === 'string' ? d : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg ?? JSON.stringify(x)).join('; ') : `Request failed (${res.status})`;
-    if (res.status === 401 && tok) setSession(null);
+    if (res.status === 401 && tok && path !== '/me/step-up') setSession(null);   // a wrong password in the sheet isn't a sign-out
     const ra = Number(res.headers.get('Retry-After'));
     throw new ApiError(msg, res.status, Number.isFinite(ra) && ra > 0 ? ra : null);
   }

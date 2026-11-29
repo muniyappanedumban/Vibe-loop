@@ -71,4 +71,4 @@ def google_sign_in(b: GoogleIn, req: Request, db: Session = Depends(get_db)):
     audit(db, u.handle, "auth.login.google", claims["sub"][-6:])
     from .routes_security import sign_in_or_challenge
     from .serial import user_admin_json
-    return sign_in_or_challenge(db, u, req, "google", {"user": user_admin_json(u)})
+    return sign_in_or_challenge(db, u, req, "google", {"user": user_admin_json(u)}, proved=True)

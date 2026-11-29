@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { api, setStepUpHandler, type StepUpNeed } from './api';
 
 type Pending = StepUpNeed & { resolve: (t: string | null) => void };
-const LABEL: Record<string, string> = { password: 'Password', totp: 'Authenticator code', email: 'Code by email', sms: 'Code by SMS' };
+const LABEL: Record<string, string> = { password: 'Password', totp: 'Authenticator code', email_code: 'Code by email', sms_code: 'Code by SMS' };
+const channel = (m: string) => (m === 'sms_code' ? 'sms' : 'email');
 
 export function StepUpSheet() {
   const [p, setP] = useState<Pending | null>(null);
@@ -21,12 +22,12 @@ export function StepUpSheet() {
   }, []);
   if (!p) return null;
   const done = (t: string | null) => { p.resolve(t); cur.current = null; setP(null); };
-  const isCode = method === 'email' || method === 'sms';
+  const isCode = method === 'email_code' || method === 'sms_code';
   const send = async () => { setBusy(true); setErr(null);
-    try { await api('/me/step-up/code', { method: 'POST', body: { scope: p.scope, channel: method } }); setSent(true); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
+    try { await api('/me/step-up/code', { method: 'POST', body: { scope: p.scope, channel: channel(method) } }); setSent(true); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
   const confirm = async () => { setBusy(true); setErr(null);
     const body: Record<string, string> = { scope: p.scope };
-    if (method === 'password') body.password = value; else if (method === 'totp') body.totp = value.trim(); else { body.code = value.trim(); body.channel = method; }
+    if (method === 'password') body.password = value; else if (method === 'totp') body.totp = value.trim(); else { body.code = value.trim(); body.channel = channel(method); }
     try { const r = await api<{ stepUpToken: string }>('/me/step-up', { method: 'POST', body }); done(r.stepUpToken); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
   return (

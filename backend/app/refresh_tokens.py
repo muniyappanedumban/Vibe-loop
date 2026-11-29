@@ -40,14 +40,16 @@ def _fk(v: dict) -> bytes:
 def _secret(fk: bytes, gen: int) -> str:
     return hmac.new(fk, f"rt:{gen}".encode(), hashlib.sha256).hexdigest()
 
-def issue(db: Session, u: M.User, sid: str | None) -> str | None:
-    """Rotate to the next generation for this session (caller commits). None if the session has no id."""
+def issue(db: Session, u: M.User, sid: str | None, auth: int | None = None) -> str | None:
+    """Rotate to the next generation for this session (caller commits). None if the session has no id.
+    auth: a sign-in's proof time, taken only for a new session; a renewal keeps the stored one, and a session without one never gets one."""
     if not sid: return None
     from .crypto_store import encrypt
     r = db.get(M.KV, (NS, sid)); now = M.now_ms(); old = dict((r.value or {}) if r else {})
     fk = old.get("fk") or encrypt(secrets.token_urlsafe(32))
     gen = int(old.get("gen", 0)) + 1
     val = {"uid": u.id, "tv": u.token_version or 0, "gen": gen, "fk": fk, "exp": now + REFRESH_DAYS * 86_400_000, "rotAt": now}
+    if (t := old.get("auth") if r else auth): val["auth"] = t
     if r: r.value = val
     else: db.add(M.KV(ns=NS, key=sid, value=val))
     return f"{sid}.{gen}.{_secret(_fk(val), gen)}"
@@ -72,17 +74,17 @@ def refresh(b: RefreshIn, req: Request, db: Session = Depends(get_db)):
     if "fk" not in v:                                                   # legacy single-hash token → move to the family-key scheme
         if gen == v.get("gen") and hmac.compare_digest(_h(secret), v.get("hash", "")) and usable:
             r.value = {k: x for k, x in v.items() if k not in ("hash", "old")}; new = issue(db, u, sid); s.last_seen = M.now_ms(); db.commit()
-            return {"token": make_access(u, sid), "refreshToken": new}
+            return {"token": make_access(u, sid, v.get("auth")), "refreshToken": new}
         raise bad
     fk, cur = _fk(v), int(v.get("gen", 0))
     if not (1 <= gen <= cur and hmac.compare_digest(_secret(fk, gen), secret)): raise bad     # not a token we ever issued
     if gen == cur:
         if not usable: raise bad
         new = issue(db, u, sid); s.last_seen = M.now_ms(); db.commit()
-        return {"token": make_access(u, sid), "refreshToken": new}
+        return {"token": make_access(u, sid, v.get("auth")), "refreshToken": new}
     if gen == cur - 1 and M.now_ms() - int(v.get("rotAt", 0)) <= GRACE_SEC * 1000 and usable:
         # two refreshes raced: the other one already rotated — hand back the same current pair
-        return {"token": make_access(u, sid), "refreshToken": f"{sid}.{cur}.{_secret(fk, cur)}"}
+        return {"token": make_access(u, sid, v.get("auth")), "refreshToken": f"{sid}.{cur}.{_secret(fk, cur)}"}
     # a genuine but already-used token (outside the grace window): it was copied. End the session for everyone holding it.
     s.revoked_at = M.now_ms(); db.delete(r)
     from .routes_security import event
