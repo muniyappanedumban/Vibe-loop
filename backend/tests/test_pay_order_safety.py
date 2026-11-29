@@ -452,3 +452,50 @@ def test_old_order_item_bought_again_and_then_both_paid_is_reported(rzp, client,
     monkeypatch.setattr(razorpay, "link_paid", lambda cfg, r: 4900)
     with SessionLocal() as db: confirm_and_mark(db, new[0].id, "razorpay"); confirm_and_mark(db, oid, "razorpay"); db.commit()
     with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.like(f"{oid}%{new[0].id}%")).count() == 1
+
+
+DAY, HOUR = PO.LINK_TTL_MS, 3_600_000
+def alerts(oid):
+    with SessionLocal() as db: return [a.detail for a in db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.startswith(oid))]
+def pair(kind, gap, first_paid, **kw):
+    """Two orders for the same thing, `gap` apart; the first was paid `first_paid` after the second was started. The second is then paid."""
+    start = M.now_ms() - HOUR; a = order("paid", ref="pl_1", kind=kind, at=start - gap, paid_at=start + first_paid, **kw.get("a", {})); b = order("created", ref="pl_2", kind=kind, at=start, **kw.get("b", {}))
+    with SessionLocal() as db: mark_paid(db, b, "razorpay"); db.commit()
+    assert get(b).status == "paid"; return a, b
+
+ONCE, REPEAT = ("subscription", "membership", "coaching", "service"), ("tip", "gift", "ad_topup")
+@pytest.fixture()
+def quiet(client, monkeypatch):
+    """Only the report is under test here: what each kind grants when paid has its own tests and needs its own rows."""
+    from app import routes_money as RM, routes_advertisers as RA
+    monkeypatch.setattr(RA, "on_topup_paid", lambda db, o: True)
+
+@pytest.mark.parametrize("kind", [*ONCE, *REPEAT])
+def test_old_one_confirmed_first_is_reported_for_every_kind(quiet, kind):
+    a, b = pair(kind, DAY + 1, 10); d = alerts(b); assert len(d) == 1 and a in d[0] and alerts(a) == []
+
+@pytest.mark.parametrize("kind", ONCE)
+def test_the_same_day_counts_where_nobody_buys_twice(quiet, kind): a, b = pair(kind, 1000, 10); assert len(alerts(b)) == 1
+
+@pytest.mark.parametrize("kind", REPEAT)
+def test_two_open_pages_on_one_day_are_a_repeat(quiet, kind): assert alerts(pair(kind, 1000, 10)[1]) == []
+
+@pytest.mark.parametrize("kind", [*ONCE, *REPEAT])
+@pytest.mark.parametrize("gap", [HOUR, DAY + 1])
+def test_bought_again_after_the_first_was_paid_is_no_report(quiet, kind, gap): assert alerts(pair(kind, gap, -1)[1]) == []   # also: a second gift an hour later
+
+@pytest.mark.parametrize("gap,first_paid,n", [(0, 10, 0), (DAY, 0, 1), (DAY, -1, 0), (DAY - 1, 0, 0)])
+def test_edges_for_a_gift(quiet, gap, first_paid, n): assert len(alerts(pair("gift", gap, first_paid)[1])) == n
+
+@pytest.mark.parametrize("diff", [{"amount": 100}, {"note": "other"}, {"ref_id": "x"}, {"user_id": "u4"}])
+def test_another_amount_note_thing_or_person_is_no_report(quiet, diff):
+    start = M.now_ms() - HOUR
+    with SessionLocal() as db:
+        base = dict(user_id="usr_riya", kind="gift", ref_id="prd_zine", creator_id="u4", amount=4900, provider="razorpay")
+        db.add(M.Order(**{**base, **diff}, status="paid", at=start - DAY - 1, paid_at=start + 10)); b = M.Order(**base, status="created", at=start); db.add(b); db.commit(); oid = b.id
+        mark_paid(db, oid, "razorpay"); db.commit()
+    assert alerts(oid) == []
+
+@pytest.mark.parametrize("first_paid,n", [(-1, 0), (10, 1)])
+def test_a_renewal_after_a_paid_one_is_normal_and_a_restarted_one_is_reported(quiet, first_paid, n):
+    k = {"note": "renewal:sub_x"}; assert len(alerts(pair("subscription", 30 * DAY, first_paid, a=k, b=k)[1])) == n
