@@ -178,6 +178,8 @@ def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
 
 @router.post("/auth/logout-all")
 def logout_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from sqlalchemy import delete as _del
+    db.execute(_del(M.PushToken).where(M.PushToken.user_id == u.id))   # every phone is signed out; each registers again when it signs in
     u.token_version = (u.token_version or 0) + 1; audit(db, u.handle, "auth.logout_all"); db.commit(); return {"ok": True}
 
 # ---------- identity ----------

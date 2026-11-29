@@ -43,10 +43,12 @@ export const replaceLoop = (l: any) => useStore.setState(s => ({ loops: s.loops.
 export const replacePost = (p: any) => useSocial.setState(s => ({ posts: s.posts.map(x => (x.id === p.id ? p : x)) }));
 export const replaceChat = (c: any) => useSocial.setState(s => ({ chats: s.chats.map(x => (x.id === c.id ? c : x)) }));
 
+/** This phone stops getting the leaving account's push messages (lib/pushOwner). Loaded late: push.ts needs the phone's notification module. */
+const letGo = async () => { if (!online()) return; try { await (await import('./push')).owner.release(); } catch { /* the next registration moves the phone */ } };
 const toAccount = (u: any): import('./api').Account => ({ id: u.id, handle: u.handle, name: u.name, hue: u.hue ?? 280 });
 async function finishLogin(r: any) {
   useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {});
-  await saveAccountToken(toAccount(r.user), r.token, r.refreshToken); await bootstrap(); return r.user;
+  await letGo(); await saveAccountToken(toAccount(r.user), r.token, r.refreshToken); await bootstrap(); return r.user;
 }
 export type OtpTicket = { sent: boolean; channel: string; to: string; expiresIn: number; demoCode?: string; resendIn?: number };
 export const requestOtp = (identifier: string) => call<OtpTicket>('POST', '/auth/otp/request', { identifier: identifier.trim() });
@@ -73,11 +75,12 @@ export async function verifyMfa(ticket: string, code: string) { return finishLog
 /** Password login (staff / seeded test users). */
 export async function signIn(email: string, password: string) { return loginStep(await call<any>('POST', '/auth/login', { email, password })); }
 export async function switchAccount(id: string) {
-  await activateAccount(id); useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {}); await bootstrap();
+  await letGo(); await activateAccount(id); useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {}); await bootstrap();
 }
 /** Sign out of the active account only; other accounts on the device stay signed in. */
 export async function signOut() {
-  await call('POST', '/auth/logout').catch(() => {});  // end this device's session on the server
+  const pushToken = await import('./push').then(m => m.owner.tokenOf(useSession.getState().activeId)).catch(() => null);
+  await call('POST', '/auth/logout', { pushToken }).catch(() => {});  // end this device's session on the server, and its push messages
   const s = useSession.getState(); if (s.activeId) await forgetAccount(s.activeId);
   // Wipe the signed-out account's chats, blocks and privacy settings (persisted as vibeloop-social-v1) along with useStore.
   useStore.getState().reset(); useSocial.setState(useSocial.getInitialState(), true); const next = useSession.getState().accounts[0]; if (next) await switchAccount(next.id).catch(() => {});

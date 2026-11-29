@@ -4,8 +4,15 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { call } from './api';
 import { feature } from './config';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSession } from './api';
+import { pushOwner, type Rec } from './pushOwner';
 
-export type PushState = { ok: boolean; message: string };
+const REC = 'vibeloop.pushOwner';
+export const owner = pushOwner({ load: async () => { const v = await AsyncStorage.getItem(REC); return v ? JSON.parse(v) as Rec : null; }, save: r => (r ? AsyncStorage.setItem(REC, JSON.stringify(r)) : AsyncStorage.removeItem(REC)), account: () => (useSession.getState().token ? useSession.getState().activeId : null), now: Date.now,
+  register: async () => (await registerPush()).token ?? null, remove: token => call('DELETE', '/push/token', { token }, 3000), wait: ms => new Promise(r => setTimeout(r, ms)) });
+
+export type PushState = { ok: boolean; message: string; token?: string };
 // Android channels = server push categories (backend/app/push.py CATEGORY); users can tune each one in system settings too.
 const CHANNELS = [{ id: 'messages', name: 'Messages', high: true }, { id: 'calls', name: 'Calls', high: true }, { id: 'social', name: 'Glow activity' },
   { id: 'money', name: 'Earnings & payments' }, { id: 'location', name: 'Orbit Map' }, { id: 'account', name: 'Account & safety' }, { id: 'default', name: 'Other' }];
@@ -19,19 +26,19 @@ export async function registerPush(): Promise<PushState> {
     let token: string | null = null; let provider = 'expo';
     try { token = (await Notifications.getExpoPushTokenAsync()).data; } catch { try { token = (await Notifications.getDevicePushTokenAsync()).data as string; provider = 'fcm'; } catch {} }
     if (!token) return { ok: false, message: 'This build has no push credentials (Firebase/EAS project) yet — notifications will start once they are added' };
-    await call('POST', '/push/token', { token, platform: Platform.OS, provider });
-    return { ok: true, message: 'Push notifications are on' };
+    const account = useSession.getState().activeId; await call('POST', '/push/token', { token, platform: Platform.OS, provider });
+    if (account) await AsyncStorage.setItem(REC, JSON.stringify({ token, account })).catch(() => {});   // every caller: sign-out and a switch must know this token
+    return { ok: true, message: 'Push notifications are on', token };
   } catch (e: any) { return { ok: false, message: e?.message ?? 'Could not register for push' }; }
 }
 
-let lastOk = 0;
 /** Re-register quietly when the app comes to the foreground (at most every 6 h), so a reinstall, a new token or a
  *  permission granted later in system settings starts working without the user hunting for a button. */
 export function startPushAuto(nav: { navigate: (r: string, p?: any) => void; isReady: () => boolean }) {
   if (Platform.OS === 'web') return;
   const { AppState } = require('react-native');
-  const { useSession } = require('./api');
-  const tryReg = () => { if (!useSession.getState().token || Date.now() - lastOk < 6 * 3600_000) return; registerPush().then(r => { if (r.ok) lastOk = Date.now(); }).catch(() => {}); };
+  const tryReg = () => { owner.ensure().catch(() => {}); };
+  useSession.subscribe((st, prev) => { if (st.token && (st.activeId !== prev.activeId || (!prev.token && st.token))) tryReg(); });   // a switch or a sign-in: this phone is that account's now
   AppState.addEventListener('change', (s: string) => { if (s === 'active') tryReg(); });
   setTimeout(tryReg, 4000);
   // Tap on a notification → open the screen it points to (data.route / data.params from the server).

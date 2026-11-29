@@ -1,0 +1,19 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { pushOwner, QUIET_MS, type Rec } from '../src/lib/pushOwner.ts';
+/** A phone and a server that remembers which account a token belongs to, like POST /push/token. */
+const mk = () => { const w: any = { active: 'A' as string | null, t: 0, rec: null as Rec | null, server: {} as Record<string, string>, calls: 0, net: true, gate: null as Promise<void> | null, removed: [] as string[] };
+  w.o = pushOwner({ load: async () => w.rec, save: async r => { w.rec = r; }, account: () => w.active, now: () => w.t, wait: () => new Promise(r => setImmediate(() => setImmediate(() => setImmediate(r)))),
+    register: async () => { w.calls++; const who = w.active; if (w.gate) await w.gate; if (!w.net) throw new Error('net'); w.server.T = who; return 'T'; }, remove: async tk => { if (!w.net) throw new Error('net'); if (w.hang) await new Promise(() => {}); w.removed.push(tk); if (w.server[tk] === w.active) delete w.server[tk]; } }); return w; };
+test('after a switch the phone is the new account’s at once', async () => { const w = mk(); await w.o.ensure(); await w.o.release(); w.active = 'B'; await w.o.ensure(); assert.equal(w.server.T, 'B'); assert.deepEqual(w.rec, { token: 'T', account: 'B' }); });
+test('between the two, nobody’s messages come', async () => { const w = mk(); await w.o.ensure(); await w.o.release(); assert.equal(w.server.T, undefined); assert.equal(w.rec, null); });
+test('even when letting go failed, the next registration moves the phone', async () => { const w = mk(); await w.o.ensure(); w.net = false; await w.o.release(); w.net = true; w.active = 'B'; await w.o.ensure(); assert.equal(w.server.T, 'B'); });
+test('letting go never holds the person up', async () => { const w = mk(); await w.o.ensure(); w.hang = true; await w.o.release(); assert.deepEqual(w.rec, { token: 'T', account: 'A' }); });
+test('the same account registers again only after six hours', async () => { const w = mk(); await w.o.ensure(); await w.o.ensure(); w.t = QUIET_MS - 1; await w.o.ensure(); assert.equal(w.calls, 1); w.t = QUIET_MS; await w.o.ensure(); assert.equal(w.calls, 2); });
+test('a failed registration is tried again at the next chance', async () => { const w = mk(); w.net = false; await w.o.ensure(); w.net = true; await w.o.ensure(); assert.equal(w.server.T, 'A'); });
+test('a switch while it registers: it ends with the new account', async () => { const w = mk(); let go: any; w.gate = new Promise<void>(r => { go = r; }); const f = w.o.ensure(); await new Promise(r => setImmediate(r)); w.active = 'B'; const g = w.o.ensure(); go(); w.gate = null; await f; await g; assert.equal(w.server.T, 'B'); assert.equal(w.rec.account, 'B'); });
+test('signed out: nothing is registered', async () => { const w = mk(); w.active = null; await w.o.ensure(); assert.equal(w.calls, 0); });
+test('someone else’s token is never removed or handed over', async () => { const w = mk(); w.rec = { token: 'T', account: 'A' }; w.active = 'B'; await w.o.release(); assert.deepEqual(w.removed, []); assert.equal(await w.o.tokenOf('B'), null); assert.equal(await w.o.tokenOf('A'), 'T'); });
+test('the app lets go before switching, signing in and signing out, and registers when the account changes', () => { const s = readFileSync(new URL('../src/lib/sync.ts', import.meta.url), 'utf8'), p = readFileSync(new URL('../src/lib/push.ts', import.meta.url), 'utf8');
+  assert.match(s, /switchAccount\(id: string\) \{\n\s+await letGo\(\); await activateAccount\(id\)/); assert.match(s, /await letGo\(\); await saveAccountToken\(/); assert.match(s, /'POST', '\/auth\/logout', \{ pushToken \}/); assert.match(p, /'\/push\/token', \{ token, platform: Platform\.OS, provider \}\);\n\s+if \(account\) await AsyncStorage\.setItem\(REC/); assert.match(p, /st\.activeId !== prev\.activeId \|\| \(!prev\.token && st\.token\)/); });

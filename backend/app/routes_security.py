@@ -224,9 +224,15 @@ def revoke_others(req: Request, u: M.User = Depends(current_user), sid: str | No
     event(db, u, "sessions_revoked", f"{n} device(s)", client_ip(req)); db.commit()
     return {"ok": True, "revoked": n}
 
+class LogoutIn(BaseModel): pushToken: str | None = Field(default=None, max_length=300)
 @router.post("/auth/logout")
-def logout(u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
-    if sid and (s := db.get(M.AuthSession, sid)): s.revoked_at = M.now_ms(); db.commit()
+def logout(b: LogoutIn | None = None, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
+    """Ends this session. With the phone's push token, that phone also stops getting this account's push messages."""
+    if sid and (s := db.get(M.AuthSession, sid)): s.revoked_at = M.now_ms()
+    if b and b.pushToken:
+        from sqlalchemy import delete as _del
+        db.execute(_del(M.PushToken).where(M.PushToken.token == b.pushToken, M.PushToken.user_id == u.id))
+    db.commit()
     return {"ok": True}
 
 # ---------- activity ----------
