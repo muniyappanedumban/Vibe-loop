@@ -143,6 +143,7 @@ from . import privacy_rules; app.include_router(privacy_rules.router)  # CAT10K 
 from . import group_tools; app.include_router(group_tools.router)  # CAT10K M029 groups + M030 moderation
 from . import routes_money, routes_store, routes_ads, routes_integrations
 for _r in (routes_money, routes_store, routes_ads, routes_integrations): app.include_router(_r.router)
+from . import loop_invites as _loop_invites; app.include_router(_loop_invites.router)  # Loop invite codes
 from . import adult as _adult_mod; app.include_router(_adult_mod.router)  # date of birth, known adults
 from . import routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed
 for _r in (routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed): app.include_router(_r.router)
@@ -335,7 +336,7 @@ def get_loop(loop_id: str, u: M.User = Depends(current_user), db: Session = Depe
     l = db.get(M.Loop, loop_id)
     if l: from .routes_loop_extras import prune_gifts; prune_gifts(db, l)  # PRD-025: expired gift access ends here
     if not l or (l.owner_id != u.id and u.id not in [m["id"] for m in l.members]): raise HTTPException(404, "Loop not found")
-    return loop_json(db, l)
+    return loop_json(db, l) if l.owner_id == u.id else {**loop_json(db, l), "invite": None}   # the code is the creator's to give
 class LoopPatch(BaseModel): status: str | None = Field(default=None, max_length=20); failReason: str | None = Field(default=None, max_length=1000); silent: bool | None = None; paidOnly: bool | None = None; note: str | None = Field(default=None, max_length=1000); versionB: dict | None = None
 @app.patch("/loops/{loop_id}")
 def patch_loop(loop_id: str, b: LoopPatch, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
@@ -354,8 +355,9 @@ def patch_loop(loop_id: str, b: LoopPatch, u: M.User = Depends(require("creator"
     db.commit(); return loop_json(db, l)
 @app.post("/loops/{loop_id}/invite")
 def invite(loop_id: str, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
-    l = own_loop(db, u, loop_id); code = M.nid("").strip("_")[:8].upper()
-    l.invite = {"code": code, "expiresAt": M.now_ms() + 86_400_000, "used": False}; audit(db, u.handle, "loop.invite", code); db.commit(); return l.invite
+    from .loop_invites import make
+    own_loop(db, u, loop_id); l = db.get(M.Loop, loop_id, with_for_update=True, populate_existing=True)
+    inv = make(db, l); audit(db, u.handle, "loop.invite", l.id); db.commit(); return inv
 @app.post("/loops/{loop_id}/clone")
 def clone(loop_id: str, b: dict | None = None, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
     l = own_loop(db, u, loop_id)
@@ -381,7 +383,7 @@ def react(loop_id: str, b: ReactIn, u: M.User = Depends(current_user), db: Sessi
     if db.scalar(select(M.Reaction).where(M.Reaction.loop_id == l.id, M.Reaction.member_id == member, M.Reaction.version == b.version)): raise HTTPException(409, "You already reacted to this version.")
     r = M.Reaction(loop_id=l.id, member_id=member, version=b.version, kind=b.kind, text=b.text[:500], anonymous=b.anonymous); db.add(r)
     if not l.silent: db.add(M.Notice(user_id=l.owner_id, kind="reaction", title=f"New reaction on Version {b.version}", body=f"“{b.text}”" if b.text else "Reaction without text", route="LoopDetail", params={"id": l.id}))
-    db.commit(); return loop_json(db, l)
+    db.commit(); return {**loop_json(db, l), "invite": None}
 
 # ---------- approvals, publish, payouts ----------
 class ApprovalIn(BaseModel): action: str = Field(max_length=20); payload: str = Field(max_length=500)
