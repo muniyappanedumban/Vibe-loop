@@ -42,7 +42,7 @@ def a_block_with_an_author(S):
     people(S)
     for k in ((V, "block", A), (A, "block", V)):
         put(S, M.Edge(user_id=k[0], kind="block", target=k[2]))
-        for f in (vouches, talk): d = f(S); assert names(d) == [B] and d["avg"] == 3.5 and d["count"] == 2 and names(f(S, O)) == [A, B]
+        for f in (vouches, talk): d = f(S); assert names(d) == [B] and d["avg"] == 2 and d["count"] == 1 and names(f(S, O)) == [A, B] and f(S, O)["avg"] == 3.5
         drop(S, k)
 def a_private_owner(S):
     people(S)
@@ -51,8 +51,10 @@ def a_private_owner(S):
         put(S, M.Edge(user_id=V, kind="follow", target=O)); assert names(vouches(S)) == [A, B]; drop(S, (V, "follow", O))
 def whoever_is_gone(S):
     people(S); set_(S, A, suspended=True)
-    for f in (vouches, talk): assert names(f(S)) == [B] and f(S)["count"] == 2
-    set_(S, A, suspended=False)
+    for how in ({"suspended": True}, {"suspended": False, "settings": {"deletedAt": 1}}):
+        set_(S, A, **how)
+        for f in (vouches, talk): assert names(f(S)) == [B] and f(S)["count"] == 1 and f(S)["avg"] == 2
+    for st in ({}, {"deleteAt": 9}, {"x": 1}): set_(S, A, settings=st); assert names(vouches(S)) == [A, B] and vouches(S)["count"] == 2
     for how in ({"suspended": True}, {"suspended": False, "settings": {"deletedAt": 1}}): set_(S, O, **how); assert vouches(S) == 404 and talk(S) == 404
     set_(S, O, settings={}); assert names(vouches(S)) == [A, B]
 def a_product_that_is_switched_off(S):
@@ -70,6 +72,18 @@ def writing(S):
     try: assert product() == 403 and vouch() == 403 and names(talk(S)) == sorted([A, B, V])
     finally: R.may_write = keep
     assert product()["rating"] == 4
+def tapped_twice(S):
+    """Between the look and the write the other tap has written."""
+    people(S)
+    with S() as db:
+        u, real = db.get(M.User, V), db.scalar; first = []
+        def late(q, *a, **k):
+            if not first: first.append(1); return None
+            return real(q, *a, **k)
+        db.add(M.Review(id="vofirst", type="vouch", author_id=V, target_id=O, rating=1, text="old")); db.flush(); db.scalar = late
+        r, new = R.upsert(db, u, "vouch", O, 4, " new ", context="collab"); db.commit(); assert (r.id, new, r.rating, r.text, r.context) == ("vofirst", False, 4, "new", "collab")
+        db.scalar = real; r, new = R.upsert(db, u, "product", "rv_p", 3, "x"); assert new
+        db.commit()
 def ones_own(S):
     people(S); kill = lambda i, who=A: call(S, lambda u, db: R.delete_mine(i, u, db), who)
     assert kill("vov1", V) == 404 and kill("nothing") == 404 and kill("vov1") == {"ok": True} and names(vouches(S)) == [B]
@@ -82,8 +96,19 @@ def staff(S):
 def a_report(S):
     people(S)
     with S() as db: assert RT.state(db, "review:vov1") == "here" and RT.state(db, "review:nope") == "gone" and RT.well_formed("review:vov1") == "review:vov1"
-CASES = [the_ordinary_way, a_block_with_the_owner, a_block_with_an_author, a_private_owner, whoever_is_gone, a_product_that_is_switched_off, writing, ones_own, staff, a_report]
+CASES = [tapped_twice, the_ordinary_way, a_block_with_the_owner, a_block_with_an_author, a_private_owner, whoever_is_gone, a_product_that_is_switched_off, writing, ones_own, staff, a_report]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
 def test_rule(client, case):
     from app.db import SessionLocal
     case(SessionLocal)
+
+def test_two_taps_at_once(client):
+    import threading
+    from app.db import SessionLocal as S
+    people(S); err, gate = [], threading.Barrier(2)
+    def go(n):
+        try:
+            with S() as db: u = db.get(M.User, V); gate.wait(10); R.upsert(db, u, "vouch", O, n, "t"); db.commit()
+        except Exception as e: err.append(repr(e))
+    ts = [threading.Thread(target=go, args=(n,)) for n in (3, 4)]; [t.start() for t in ts]; [t.join(30) for t in ts]
+    with S() as db: assert err == [] and len(db.scalars(select(M.Review).where(M.Review.author_id == V)).all()) == 1

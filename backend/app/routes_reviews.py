@@ -4,6 +4,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select, or_, and_, func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -63,19 +64,26 @@ def interacted(db: Session, a: M.User, b: M.User) -> bool:
     return are_friends(db, a.id, b.id) or collab_together(db, a, b) or bought_from(db, a.id, b.id)
 
 def upsert(db: Session, u: M.User, type_: str, target: str, rating: int, text: str, **kw) -> tuple[M.Review, bool]:
-    r = db.scalar(select(M.Review).where(M.Review.type == type_, M.Review.author_id == u.id, M.Review.target_id == target))
-    new = r is None
-    if new: r = M.Review(type=type_, author_id=u.id, target_id=target); db.add(r)
+    q = select(M.Review).where(M.Review.type == type_, M.Review.author_id == u.id, M.Review.target_id == target)
+    r = db.scalar(q); new = r is None
+    if new:
+        r = M.Review(type=type_, author_id=u.id, target_id=target, rating=rating)
+        try:
+            with db.begin_nested(): db.add(r); db.flush()
+        except IntegrityError: r, new = db.scalar(q), False   # tapped twice: the other one was first, this one changes it
+        if r is None: raise HTTPException(409, "Please try again")
     r.rating, r.text, r.updated_at = rating, text.strip(), M.now_ms()
     for k, v in kw.items(): setattr(r, k, v)
     db.flush(); return r, new
 
 def summary(db: Session, u: M.User, type_: str, target: str) -> dict:
-    """The average and the count are the real ones; the list leaves out whoever is blocked from u, either way, suspended or deleted."""
+    """List, count and average come from the same rows: without whoever is blocked from u, either way, suspended or deleted (else the missing stars could be worked out)."""
     if not readable(db, u, type_, target): return dict(EMPTY)
-    w = (M.Review.type == type_, M.Review.target_id == target, M.Review.status == "visible")
-    avg, n = db.execute(select(func.avg(M.Review.rating), func.count()).where(*w)).one()  # aggregate in SQL; items capped at 100
-    rows = db.scalars(select(M.Review).join(M.User, M.User.id == M.Review.author_id).where(*w, M.User.suspended == False, M.Review.author_id.not_in(blocked_ids(db, u) or {""})).order_by(M.Review.at.desc()).limit(100)).all()  # noqa: E712
+    w = (M.Review.type == type_, M.Review.target_id == target, M.Review.status == "visible", M.User.suspended == False, M.User.settings["deletedAt"].as_string().is_(None),  # noqa: E712
+         M.Review.author_id.not_in(blocked_ids(db, u) or {""}))
+    j = (M.User, M.User.id == M.Review.author_id)
+    avg, n = db.execute(select(func.avg(M.Review.rating), func.count()).select_from(M.Review).join(*j).where(*w)).one()  # aggregate in SQL; items capped at 100
+    rows = db.scalars(select(M.Review).join(*j).where(*w).order_by(M.Review.at.desc()).limit(100)).all()
     if rows: db.scalars(select(M.User).where(M.User.id.in_({r.author_id for r in rows}))).all()
     return {"avg": round(float(avg), 2) if n else None, "count": n, "items": [review_json(db, r) for r in rows]}
 
