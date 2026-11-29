@@ -318,7 +318,7 @@ def test_recovery_in_its_own_words(client, three, monkeypatch):
 def _ev(db): db.add(M.SecurityEvent(user_id=UID, kind="password_changed", detail="", ip="")); db.flush()
 
 def test_security_push_follows_the_outermost_commit(client, three, monkeypatch):
-    q = []; monkeypatch.setattr(push, "queue", lambda *a, **k: q.append(a[2])); W = "Your password was changed"
+    monkeypatch.setattr(push, "SYNC", True); q = []; monkeypatch.setattr(push, "queue", lambda *a, **k: q.append(a[2])); W = "Your password was changed"
     with SessionLocal() as db: _ev(db); db.rollback(); db.commit()
     with SessionLocal() as db:
         with db.begin_nested(): _ev(db)

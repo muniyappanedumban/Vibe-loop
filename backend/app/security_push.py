@@ -29,7 +29,13 @@ def text_for(kind: str, detail: str = ""):
 def _track(session, obj):
     if isinstance(obj, M.SecurityEvent) and (t := text_for(obj.kind, obj.detail)):
         from .session_end import after_commit
-        after_commit(session, _send, session.get_bind(), obj.id, obj.user_id, *t)
+        after_commit(session, _hand_over, session.get_bind(), obj.id, obj.user_id, *t)
+
+
+def _hand_over(*a):
+    """To the push worker: inside after_commit the request still holds its connection, and a second one from a full pool would wait for it."""
+    from . import push
+    push._submit(_send, *a)
 
 
 def _send(bind, eid, uid: str, title: str, body: str):
