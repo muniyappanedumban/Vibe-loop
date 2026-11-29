@@ -2,6 +2,7 @@ import { Fragment, createContext, useContext, useEffect, useMemo, useReducer, us
 import { MADE_BY } from './madeBy';
 import { Blueprint } from './pages/Blueprint';
 import { KycDesk } from './pages/KycDesk';
+import { AppFamily } from './pages/AppFamily';
 import { Approvals } from './pages/Approvals';
 import { TxMonitor } from './pages/TxMonitor';
 import { Retention } from './pages/Retention';
@@ -132,6 +133,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['plugs', 'Plugs'],
   ['allkeys', 'All Keys'],
   ['promos', 'Promos'],
+  ['appfamily', 'Our Apps'],
   ['uploads', 'Uploads'],
   ['pages', 'Page Studio'],
   ['blog', 'The Loopdown / Fresh Wire'],
@@ -156,6 +158,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
 ] as const;
 /** Permission each admin page needs (read). Pages not listed are open to every staff role. Mirrors the server's perm() checks. */
 const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
+  appfamily: 'marketing.read',
   users: 'users.read',
   moderation: 'moderation.read',
   payouts: 'finance.read',
@@ -2735,6 +2738,7 @@ function Tabs<T extends string>({ v, set, opts }: { v: T; set: (t: T) => void; o
 }
 
 const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): add yours as a new line
+  appfamily: AppFamily,
   blueprint: Blueprint,
   abuse: Abuse,
   adsdesk: AdsDesk,
