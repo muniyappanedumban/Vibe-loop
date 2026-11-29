@@ -235,7 +235,7 @@ def renew(b: RenewIn, u: M.User = Depends(current_user), db: Session = Depends(g
         return {"orderId": o.id, "payUrl": o.pay_url, "status": o.status, "reused": True}
     if lc.renewal_order_id and o and o.status in ("creating", "unknown"):
         from .routes_money import UNSURE
-        raise HTTPException(409, UNSURE, headers={"X-Order-Id": o.id})
+        from .pay_orders import PayError; raise PayError(409, UNSURE, "order_unresolved", o.id)
     p = db.get(M.Plan, lc.pending_plan_id or s.plan_id)
     if not p or not p.active: raise HTTPException(409, "This plan is no longer available — pick another plan")
     pr = price_for(db, p.prices or {}, country_of(u))
