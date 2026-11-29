@@ -34,7 +34,7 @@ class ApprovalRequest(Base):
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
     amount: Mapped[int] = mapped_column(Integer, default=0)
     summary: Mapped[str] = mapped_column(String(300), default="")
-    status: Mapped[str] = mapped_column(String(10), default="pending", index=True)  # pending|executed|rejected|failed|expired
+    status: Mapped[str] = mapped_column(String(10), default="pending", index=True)  # pending|executing|executed|rejected|failed|expired
     requested_by: Mapped[str] = mapped_column(String(40)); requested_handle: Mapped[str] = mapped_column(String(120))
     decided_by: Mapped[str | None] = mapped_column(String(120), nullable=True); note: Mapped[str] = mapped_column(String(300), default="")
     result: Mapped[dict] = mapped_column(JSON, default=dict)
@@ -68,8 +68,18 @@ def gate(db: Session, who: M.User, action: str, target: str, payload: dict, amou
 
 def req_json(r: ApprovalRequest) -> dict:
     return {"id": r.id, "action": r.action, "target": r.target, "payload": r.payload, "amount": r.amount, "summary": r.summary, "status": r.status,
-            "requestedBy": r.requested_handle, "decidedBy": r.decided_by, "note": r.note, "result": r.result, "at": r.at, "decidedAt": r.decided_at}
+            "requestedBy": r.requested_handle, "decidedBy": r.decided_by, "note": r.note, "result": r.result, "at": r.at, "decidedAt": r.decided_at,
+            **({"look": LOOK.get(r.target, "Check what this would have changed."), "stuck": M.now_ms() - (r.decided_at or r.at) > STUCK_MS} if r.status == "executing" else {})}
 
+
+# What staff look at when a request stayed "executing" (the server stopped in between): nothing here is ever carried out again by itself.
+LOOK = {"payout.send": "Payouts: is it processing or paid? Then the provider's dashboard. Never send it again from here before that.",
+        "payout.paid": "Payouts: is it paid with this reference?", "payout.failed": "Payouts: is it failed and the amount back in the balance?",
+        "refund.create": "Refund Desk: is there a refund for this order and amount?", "refund.fail_unclear": "Refund Desk: is the refund failed? The provider's dashboard decides.",
+        "ledger.adjustment": "Ledger: is the adjustment there? Its key makes a second one impossible.", "ads.credit": "The advertiser's credit line.", "gst.settings": "GST settings.",
+        "commission.create": "Commission rules: is the rule there?", "commission.end": "Commission rules: has it ended?", "commission.defaults": "Commission rules.",
+        "promotions.settings": "Promotion settings.", "promotions.unkill": "Promotion settings.", "rights.settings": "Rights settings.", "makerchecker.settings": "Approval settings."}
+STUCK_MS = 5 * 60_000
 
 # target → executor(db, payload, approver) ; registered by the modules that own the endpoints
 EXECUTORS: dict = {}
@@ -94,6 +104,7 @@ def decide(db: Session, rid: str, approver: M.User, approve: bool, note: str) ->
         r.status = "rejected"; audit(db, approver.handle, "approval.reject", f"{r.id} {r.target} {note}"); db.commit(); return r
     fn = EXECUTORS.get(r.target)
     if not fn: raise HTTPException(500, f"No executor for {r.target}")
+    r.status = "executing"; db.commit()   # who decided is final BEFORE anything is carried out: the executor commits, and the row's lock ends there
     tok = _executing.set(True)
     try:
         res = fn(db, r.payload, approver)
@@ -101,6 +112,9 @@ def decide(db: Session, rid: str, approver: M.User, approve: bool, note: str) ->
     except HTTPException as e:
         db.rollback(); r = db.get(ApprovalRequest, rid); r.status, r.decided_by, r.decided_at, r.note = "failed", approver.handle, M.now_ms(), note[:300]
         r.result = {"error": e.detail, "status": e.status_code}
+    except Exception:
+        db.rollback(); r = db.get(ApprovalRequest, rid); r.status, r.result = "failed", {"error": "It broke off. Check what was done before asking again.", "status": 500}
+        audit(db, approver.handle, "approval.broke_off", f"{r.id} {r.target}"); db.commit(); raise
     finally:
         _executing.reset(tok)
     audit(db, approver.handle, f"approval.{r.status}", f"{r.id} {r.target} requested by {r.requested_handle} {note}"); db.commit()
