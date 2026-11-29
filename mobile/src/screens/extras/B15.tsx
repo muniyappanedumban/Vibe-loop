@@ -97,7 +97,7 @@ export function HouseRules({ route }: any) {
         {d.version ? <>
           {d.rules.map((r, i) => <Text key={i} style={[T.body, { marginTop: i ? 8 : 0 }]}>{i + 1}. {r}</Text>)}
           <Text style={[T.small, { marginTop: S.md }]}>Version {d.version}{d.updatedBy ? ` · by ${d.updatedBy.name}` : ''}{d.updatedAt ? ` · ${ago(d.updatedAt)}` : ''}</Text>
-          {d.acked ? <View style={{ marginTop: 10 }}><Tag label="YOU'VE ACKNOWLEDGED" color="#12A27C" /></View>
+          {d.acked ? <View style={{ marginTop: 10 }}><Tag label="YOU'VE ACKNOWLEDGED" color="#0D795C" /></View>
             : <Btn title="Got it — I agree" icon="check" disabled={busy} onPress={() => act('POST', `/addons/b15/convs/${cid}/rules/ack`, undefined, 'Acknowledged')} style={{ marginTop: 10 }} />}
         </> : <Text style={T.body}>{d.isKeeper ? 'No rules yet. Write the first few below.' : 'No rules yet — a rule-keeper can add them.'}</Text>}
       </Card>
@@ -174,7 +174,7 @@ export function CountdownTogether({ route }: any) {
         <Text style={[T.small, { marginTop: 2 }]}>{when(x.targetAt)} · by {x.mine ? 'you' : x.createdBy?.name}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
           {d.emoji.map(e => { const n = x.reactions.find(r => r.emoji === e)?.count ?? 0;
-            return <Pressable key={e} disabled={busy} onPress={() => act('POST', `/addons/b15/countdowns/${x.id}/react`, { emoji: e })} accessibilityLabel={`React ${e}`}
+            return <Pressable accessibilityRole="button" key={e} disabled={busy} onPress={() => act('POST', `/addons/b15/countdowns/${x.id}/react`, { emoji: e })} accessibilityLabel={`React ${e}`}
               style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, borderWidth: 2, borderColor: x.myReaction === e ? C.violet : C.line }}>
               <Text style={T.body}>{e}{n ? ` ${n}` : ''}</Text></Pressable>; })}
         </View>
