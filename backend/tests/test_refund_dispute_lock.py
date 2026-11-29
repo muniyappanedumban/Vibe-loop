@@ -354,6 +354,16 @@ def test_the_poll_asks_only_about_what_is_on_its_way_now(client, admin, oid, cfg
     with SessionLocal() as db: RC.sync_processing(db)
     assert asked == ["rf_" + a] and rst(b) == to and refund_rows(oid) == before and alerts(oid) == 0
 
+@pytest.mark.parametrize("newer", ["rf_newer", None])
+def test_the_poll_writes_the_number_once(client, admin, oid, unclear, monkeypatch, newer):
+    """The gateway knows it and it is on its way: the number is kept, but never over one that was written down while the poll asked."""
+    def f(cfg, **k):
+        with SessionLocal() as db: db.get(R.Refund, unclear).provider_ref = newer; db.commit()
+        return {"ref": "rf_poll", "amount": 10000, "status": "processing"}
+    monkeypatch.setattr(razorpay, "find_refund", f)
+    with SessionLocal() as db: RC.sync_processing(db)
+    with SessionLocal() as db: r = db.get(R.Refund, unclear); assert (r.status, r.provider_ref) == ("processing", newer or "rf_poll")
+
 def test_the_look_up_holds_no_transaction_while_asking(client, unclear, monkeypatch):
     with SessionLocal() as db:
         seen = []; monkeypatch.setattr(razorpay, "find_refund", lambda cfg, **k: seen.append(db.in_transaction()) or None)
