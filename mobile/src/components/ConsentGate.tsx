@@ -1,6 +1,7 @@
 // Shown over the app when the server says a required document (Terms, Privacy) needs your consent: first sign-in, or a
 // new version was published. Nothing shows on older servers without /me/consents. Declining means signing out — the
 // service can't run without Terms + Privacy — and says so plainly.
+import { MoModal } from '../lib/motion';
 import React, { useEffect, useState } from 'react';
 import { Modal, View, Text, Pressable, ScrollView, Linking } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -26,7 +27,7 @@ export function ConsentGate() {
     catch (e: any) { setErr(e?.message ?? 'Could not save — try again'); } finally { setBusy(false); }
   };
   return (
-    <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => {}}>
+    <MoModal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => {}}>
       <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: S.lg, paddingTop: 56 }}>
         <Text style={T.h1}>{first ? 'Before you start' : 'We updated our terms'}</Text>
         <Text style={[T.small, { marginTop: 6, marginBottom: S.lg }]}>{first ? 'Please read and accept these to use VibeLoop.' : 'Please read what changed and accept to keep using VibeLoop.'} We keep a record of what you accepted and when, and you can review it any time in Privacy → Consents.</Text>
@@ -50,6 +51,6 @@ export function ConsentGate() {
         <Btn kind="ghost" title="Decline and sign out" style={{ marginTop: 10 }} disabled={busy} onPress={() => signOut().catch(() => {})} />
         <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>VibeLoop can't run your account without the Terms and Privacy Policy. Declining signs you out; nothing else changes, and you can come back any time. To erase your data instead, sign in and use Delete account.</Text>
       </ScrollView>
-    </Modal>
+    </MoModal>
   );
 }

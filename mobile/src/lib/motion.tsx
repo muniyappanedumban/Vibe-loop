@@ -2,7 +2,7 @@
 // no extra native module). Every helper respects the system "Reduce Motion" setting: when it is on, things appear
 // instantly and nothing bounces, pulses or shimmers.
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, PressableProps, Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
+import { Modal, ModalProps, AccessibilityInfo, Animated, Easing, Pressable, PressableProps, Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
 import { C } from '../theme/tokens';
 
 let reduce = false; const subs = new Set<(v: boolean) => void>();
@@ -18,6 +18,8 @@ export function useReduceMotion() {
   useEffect(() => { subs.add(setV); return () => { subs.delete(setV); }; }, []);
   return v;
 }
+/** A page over the page: there at once when motion is off. */
+export function MoModal(p: ModalProps & { children?: React.ReactNode }) { const rm = useReduceMotion(); return <Modal {...p} animationType={rm ? 'none' : p.animationType ?? 'none'} />; }
 const ND = true;  // native driver for transform / opacity
 
 /** Tappable with a springy press (scale 0.96) — use for cards, tiles and big buttons. One element, so layout styles

@@ -1,5 +1,6 @@
 // Darkroom editor for picked (or already-posted) photos and videos: size presets, drag-to-position crop, zoom,
 // rotate, flip, 47 Vibe Lens filters (incl. India festival presets), my saved presets and light. Edit one item, or "Apply to all". Replace or delete from here too.
+import { MoModal } from '../lib/motion';
 import React, { useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, Modal, ScrollView, StyleSheet, PanResponder, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -54,7 +55,7 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
     </Pressable>);
   if (!it) return null;
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen">
+    <MoModal visible={visible} animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen">
       <View style={[st.wrap, { paddingTop: ins.top + 8, paddingBottom: ins.bottom + 12 }]}>
         <View style={st.top}>
           <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Cancel editing" hitSlop={10}><Text style={st.topBtn}>Cancel</Text></Pressable>
@@ -130,7 +131,7 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
           </View>
         </View>
       </View>
-    </Modal>
+    </MoModal>
   );
 }
 
