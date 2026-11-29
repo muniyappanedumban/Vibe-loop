@@ -1,5 +1,6 @@
-// Hush privacy cover (hush.screen_hidden): while the app is in the background or the app switcher, Hush chats are
-// covered so message previews don't show in the recent-apps thumbnail. The eye closes when motion is on.
+// Hush cover (hush.screen_hidden): an IN-APP overlay shown while the app isn't active. NOT app-switcher or screenshot
+// protection: Android may take its recent-apps picture before this paints and there is no FLAG_SECURE; iOS is unverified.
+// Native Modals draw above it, and a chat shown while session.module is 'social' isn't covered. Never tested on a device.
 import React, { useEffect, useState } from 'react';
 import { AppState, View, Text } from 'react-native';
 import { Fx, useMotion } from '../lib/motion';
