@@ -1,5 +1,5 @@
 """RazorpayX Payouts (test mode with rzp_test_ keys). Contact → fund account → payout; idempotent per payout id."""
-import httpx
+from ..resilience import http as httpx  # EM-21-032 circuit breaker per provider host
 from .common import TIMEOUT, ProviderError, hmac_hex, same, err_text
 
 BASE = "https://api.razorpay.com/v1"
