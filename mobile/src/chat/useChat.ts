@@ -11,10 +11,9 @@ import { feature } from '../lib/config';
 import { onEvent, rtSend, useRealtime } from '../lib/realtime';
 import { encryptFor, decrypt, Enc } from './e2ee';
 import { lexText } from '../lib/lexicon';
-import { mergePage, putMsg, PAGE } from '../lib/msgPages';
+import { PAGE } from '../lib/msgPages';
+import { chatSync } from '../lib/chatSync';
 const lastRead: Record<string, string> = {};
-const seqOf: Record<string, number> = {}; const fresh = new Set<string>(); const loadingOlder = new Map<string, Promise<void>>();
-const pageOf = (id: string, c?: { id: string; at: number }) => call<Msg[]>('GET', `/conv/${id}/messages?limit=${PAGE}${c ? `&before=${c.at}&beforeId=${encodeURIComponent(c.id)}` : ''}`);
 async function decryptAll(convId: string, ms: Msg[]) {
   const c = useChat.getState().convs.find(x => x.id === convId); const peer = c && !c.group ? c.members[0]?.id : null; if (!peer) return;
   const todo = ms.filter(m => m.enc && m.plain === undefined); if (!todo.length) return;
@@ -45,10 +44,15 @@ const set = useChat.setState; const get = useChat.getState;
 // Server sends `by`/`from` as "me" | userId plus a `user` object; the UI wants "me" | User.
 const normS = (xs: any[]): Status[] => xs.map(x => ({ ...x, by: x.by === 'me' ? 'me' : x.user ?? x.by }));
 const normT = (xs: any[]): TMsg[] => xs.map(x => ({ ...x, from: x.from === 'me' ? 'me' : x.user ?? x.from }));
+const sync = chatSync<Msg>({
+  page: (id, c) => call<Msg[]>('GET', `/conv/${id}/messages?limit=${PAGE}${c ? `&before=${c.at}&beforeId=${encodeURIComponent(c.id)}` : ''}`),
+  get: id => get().msgs[id] ?? [], older: id => get().older[id], account: () => useSession.getState().activeId,
+  set: (id, rows, older) => { set(s => ({ msgs: { ...s.msgs, [id]: rows }, older: { ...s.older, [id]: older } })); decryptAll(id, rows); },
+});
 const wrap = async <T,>(p: Promise<T>) => { try { const r = await p; set({ error: null }); return r; } catch (e: any) { set({ error: e.message }); throw e; } };
 
 export const chat = {
-  reset: () => { fresh.clear(); set(init); },
+  reset: () => { sync.reset(); set(init); },
   convsSorted: () => get().convs.filter(c => !c.request).sort((a, b) => (b.last?.at ?? 0) - (a.last?.at ?? 0)),
   /** Offline cache: restore the last synced chats for the active account (read old chats without internet). */
   async hydrate() { const id = useSession.getState().activeId; if (!id) return; try { const raw = await AsyncStorage.getItem(`vibeloop-chat-cache-${id}`); if (raw && !get().ready) set({ ...JSON.parse(raw), ready: true, error: 'Offline — showing saved chats' }); } catch {} },
@@ -78,45 +82,13 @@ export const chat = {
   },
   async pulse() { if (online()) set({ pulse: await call('GET', '/pulse') }); },
   async refreshConvs() { if (online()) set({ convs: await call('GET', '/conv') }); },
-  async openConv(id: string) {
-    const seq = (seqOf[id] = (seqOf[id] ?? 0) + 1); const account = useSession.getState().activeId;
-    const page = await wrap(pageOf(id)); if (seqOf[id] !== seq || useSession.getState().activeId !== account) return;   // a newer answer is already on its way
-    const full = page.length < PAGE;
-    // First load since start or reconnect: older rows come from the saved copy and may have been deleted since, so they are not kept.
-    set(s => { const l = mergePage(fresh.has(id) ? s.msgs[id] ?? [] : [], page, null, full); return { msgs: { ...s.msgs, [id]: l }, older: { ...s.older, [id]: !full && (l[0]?.id === page[0]?.id ? true : s.older[id] ?? true) } }; });
-    fresh.add(id); decryptAll(id, get().msgs[id] ?? []);
-  },
+  openConv: (id: string) => wrap(sync.open(id)),
   /** The page before the oldest message on screen. Safe to call twice: the second call waits for the first. */
-  loadOlder(id: string): Promise<void> {
-    const busy = loadingOlder.get(id); if (busy) return busy;
-    const cur = (get().msgs[id] ?? [])[0]; if (!cur || get().older[id] === false || !online()) return Promise.resolve();
-    const account = useSession.getState().activeId;
-    const p = (async () => {
-      const page = await wrap(pageOf(id, cur)); if (useSession.getState().activeId !== account) return;
-      set(s => { const l = s.msgs[id] ?? []; if (!l.some(m => m.id === cur.id)) return {}; return { msgs: { ...s.msgs, [id]: mergePage(l, page, cur, page.length < PAGE) }, older: { ...s.older, [id]: page.length >= PAGE } }; });
-      decryptAll(id, get().msgs[id] ?? []);
-    })().finally(() => loadingOlder.delete(id));
-    loadingOlder.set(id, p); return p;
-  },
-  /** Reload everything on screen, newest page back to the oldest loaded one, so deletes and edits made while we weren't listening show. */
-  async resync(id: string) {
-    const start = (get().msgs[id] ?? [])[0]; const seq = (seqOf[id] = (seqOf[id] ?? 0) + 1); const account = useSession.getState().activeId;
-    let acc: Msg[] = []; let more = true;
-    for (let i = 0; i < 10 && more; i++) {
-      const page = await pageOf(id, acc[0]); if (seqOf[id] !== seq || useSession.getState().activeId !== account) return;
-      more = page.length >= PAGE; acc = acc.length ? mergePage(acc, page, acc[0], !more) : page;
-      if (!start || (acc[0] && acc[0].at < start.at) || acc.some(m => m.id === start.id)) break;
-    }
-    const prev = get().msgs[id] ?? [];
-    set(s => ({ msgs: { ...s.msgs, [id]: mergePage(prev, acc, null, true) }, older: { ...s.older, [id]: more } }));
-    fresh.add(id); decryptAll(id, get().msgs[id] ?? []);
-  },
-  /** After acting on a message: the newest page covers it, or one page around it is fetched. */
-  async refreshMsg(id: string, mid: string) {
-    const l = get().msgs[id] ?? []; const i = l.findIndex(m => m.id === mid);
-    if (i >= 0 && i < l.length - PAGE) { const up = l[i + 1]; const page = await pageOf(id, up); set(s => ({ msgs: { ...s.msgs, [id]: mergePage(s.msgs[id] ?? [], page, up, page.length < PAGE) } })); decryptAll(id, get().msgs[id] ?? []); }
-    await chat.openConv(id);
-  },
+  loadOlder: (id: string): Promise<void> => (online() ? wrap(sync.loadOlder(id)) : Promise.resolve()),
+  /** Reload everything on screen, so deletes and edits made while we weren't listening show. */
+  resync: (id: string) => sync.resync(id),
+  /** After acting on a message: the newest page, plus the page around it when it is further up. */
+  refreshMsg: (id: string, mid: string) => sync.refreshMsg(id, mid),
   /** Read receipts: tell the server everything up to the newest message from others is read (blue ticks for them). */
   async markRead(id: string) { const last = [...(get().msgs[id] ?? [])].reverse().find(m => m.from !== 'me' && !m.pending); if (!last || !feature('readReceipts') || lastRead[id] === last.id) return; lastRead[id] = last.id; if (!rtSend({ type: 'read', convId: id, upTo: last.id })) call('POST', `/conv/${id}/read`, { upTo: last.id }).catch(() => {}); },
   typing(id: string, on: boolean) { if (feature('typing')) rtSend({ type: 'typing', convId: id, on }); },
@@ -204,7 +176,7 @@ onSent(it => { if (it.path === '/status') chat.loadStatuses().catch(() => {}); i
 // Live updates from the WebSocket gateway: refetch only what changed.
 const live = new Set<string>(); export const watchConv = (id: string | null, on: boolean) => { if (id) on ? live.add(id) : live.delete(id); };
 onEvent('message.new', ev => { if (live.has(ev.convId)) chat.openConv(ev.convId).then(() => chat.markRead(ev.convId)).catch(() => {}); else rtSend({ type: 'delivered', convId: ev.convId, upTo: ev.message?.id }); chat.refreshConvs().catch(() => {}); });
-onEvent('message.updated', ev => { const m = ev.message; if (m?.id && useChat.getState().msgs[ev.convId]) { useChat.setState(s => ({ msgs: { ...s.msgs, [ev.convId]: putMsg(s.msgs[ev.convId], m) } })); decryptAll(ev.convId, useChat.getState().msgs[ev.convId]); } if (live.has(ev.convId)) chat.openConv(ev.convId).catch(() => {}); });
+onEvent('message.updated', ev => { if (ev.message?.id) sync.put(ev.convId, ev.message); if (live.has(ev.convId)) chat.openConv(ev.convId).catch(() => {}); });
 onEvent('receipt', ev => { if (live.has(ev.convId)) chat.openConv(ev.convId).catch(() => {}); });
 onEvent('conv.updated', () => { chat.refreshConvs().catch(() => {}); });
 // STUDIO-031: the inbox could keep "Offline — showing saved chats" after the connection came back (or after the app was
@@ -220,7 +192,7 @@ setInterval(() => { if (useOutbox.getState().online) retryIfStale(); }, 15_000);
 let wasLive = false;
 useRealtime.subscribe((s, p) => {
   if (s.status === p.status) return;
-  if (s.status === 'live') { if (wasLive) { fresh.clear(); live.forEach(id => chat.resync(id).then(() => chat.markRead(id)).catch(() => {})); chat.refreshConvs().catch(() => {}); } wasLive = true; }
+  if (s.status === 'live') { if (wasLive) { sync.markStale(); live.forEach(id => chat.resync(id).then(() => chat.markRead(id)).catch(() => {})); chat.refreshConvs().catch(() => {}); } wasLive = true; }
 });
-// Without the socket, polling covers only the newest page: check older loaded pages for deletes and edits now and then.
-setInterval(() => { if (useRealtime.getState().status !== 'live' && online()) live.forEach(id => { if ((useChat.getState().msgs[id] ?? []).length > PAGE) chat.resync(id).catch(() => {}); }); }, 30_000);
+// Without the socket, polling covers only the newest page. Older loaded pages are re-read one at a time (chatSync.sweep), never in the background.
+setInterval(() => { if (AppState.currentState === 'active' && online() && useRealtime.getState().status !== 'live') live.forEach(id => { sync.sweep(id, Date.now()).catch(() => {}); }); }, 15_000);

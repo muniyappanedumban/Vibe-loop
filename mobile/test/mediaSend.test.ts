@@ -24,5 +24,7 @@ test('outbox errors say what to do', () => {
   assert.match(sendHelp(503, 'x'), /Tap Retry in a minute/);
   assert.match(sendHelp(429, 'Too many unfinished uploads — finish or wait'), /Discard/);
   assert.equal(sendHelp(403, 'Only admins can post in this group'), 'Only admins can post in this group.');
+  assert.match(sendHelp(409, 'Wait until they accept your message request'), /one message/);
+  assert.match(sendHelp(429, 'Slow mode: wait 20 s'), /20 s\. Wait, then tap Retry/);
   assert.match(sendHelp(undefined, undefined), /Tap Retry/);
 });

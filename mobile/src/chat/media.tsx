@@ -18,14 +18,19 @@ export const absUrl = (u?: string | null) => (!u ? '' : u.startsWith('/') ? useS
 export const isMediaAtt = (att?: { kind?: string; mime?: string } | null) => !!att && (att.kind === 'image' || att.kind === 'video' || /^(image|video)\//.test(att.mime ?? ''));
 export const mediaKind = (att: { kind?: string; mime?: string }) => (att.kind === 'video' || (att.mime ?? '').startsWith('video/') ? 'video' : 'image');
 
-function InlineVideo({ uri, h }: { uri: string; h: number }) {
+function InlineVideo({ uri, h, onError }: { uri: string; h: number; onError?: () => void }) {
+  const err = React.useRef(onError); err.current = onError;
   const player = useVideoPlayer(uri, p => { p.loop = true; p.muted = true; });  // first frame only; plays fullscreen on tap
+  React.useEffect(() => { let sub: any; try { sub = player.addListener('statusChange', (e: any) => { if (e?.status === 'error') err.current?.(); }); if (player.status === 'error') err.current?.(); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player]);
   return <VideoView player={player} style={{ width: '100%', height: h }} contentFit="cover" nativeControls={false} />;
 }
 
 /** Inline photo/video in a chat bubble. Pending (outbox) items show the local file with an upload overlay. */
-export function ChatMediaBubble({ att, caption, me, pending, progress, failed, onOpen, hold, onLoad }: { att: { url: string | null; kind?: string; mime?: string; durationSec?: number; size?: number }; caption?: string; me: boolean; pending?: boolean; progress?: number; failed?: string; onOpen: () => void; hold?: boolean; onLoad?: () => void }) {
-  const uri = absUrl(att.url); const kind = mediaKind(att); const h = 220;
+export function ChatMediaBubble({ att, caption, me, pending, progress, failed, onOpen, hold, onLoad, onBroken }: { onBroken?: () => Promise<unknown> | void; att: { url: string | null; kind?: string; mime?: string; durationSec?: number; size?: number }; caption?: string; me: boolean; pending?: boolean; progress?: number; failed?: string; onOpen: () => void; hold?: boolean; onLoad?: () => void }) {
+  const uri = absUrl(att.url); const kind = mediaKind(att); const h = 220; const [bad, setBad] = useState(false); const tried = React.useRef(false);
+  React.useEffect(() => { setBad(false); }, [uri]);   // a fresh link: try again
+  const broke = () => { if (pending) return; if (tried.current || !onBroken) return setBad(true); tried.current = true; Promise.resolve(onBroken()).catch(() => {}).finally(() => setBad(true)); };
+  const again = () => { setBad(false); tried.current = false; };
   if (hold && !pending) return (  // Hush auto-download off for this network: nothing is fetched until the user taps
     <View style={{ width: 230 }}>
       <Pressable onPress={onLoad} accessibilityRole="button" accessibilityLabel={`Load ${kind === 'video' ? 'video' : 'photo'}`} style={[st.frame, { height: 120, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,.08)' }]}>
@@ -37,9 +42,9 @@ export function ChatMediaBubble({ att, caption, me, pending, progress, failed, o
   );
   return (
     <View style={{ width: 230 }}>
-      <Pressable onPress={pending ? undefined : onOpen} accessibilityRole="button" accessibilityLabel={kind === 'video' ? 'Play video' : 'Open photo'} style={st.frame}>
-        {!uri ? null : kind === 'image' ? <Image source={{ uri }} style={{ width: '100%', height: h }} resizeMode="cover" /> : <InlineVideo uri={uri} h={h} />}
-        {kind === 'video' && !pending ? <View style={st.center}><View style={st.play}><Text style={{ color: '#fff', fontSize: 22, marginLeft: 3 }}>▶</Text></View></View> : null}
+      <Pressable onPress={pending ? undefined : bad ? again : onOpen} accessibilityRole="button" accessibilityLabel={bad ? 'Couldn’t load. Tap to try again' : kind === 'video' ? 'Play video' : 'Open photo'} style={st.frame}>
+        {!uri ? null : bad ? <View style={[st.center, { padding: 14 }]}><Text style={st.pendT}>This {kind === 'video' ? 'video' : 'photo'} couldn’t be loaded. It may still be in a safety check, or removed. Tap to try again.</Text></View> : kind === 'image' ? <Image source={{ uri }} onError={broke} style={{ width: '100%', height: h }} resizeMode="cover" /> : <InlineVideo uri={uri} h={h} onError={broke} />}
+        {kind === 'video' && !pending && !bad ? <View style={st.center}><View style={st.play}><Text style={{ color: '#fff', fontSize: 22, marginLeft: 3 }}>▶</Text></View></View> : null}
         {kind === 'video' && att.durationSec ? <View style={st.badge}><Text style={st.badgeT}>{fmtDur(att.durationSec)}</Text></View> : null}
         {pending ? <View style={[st.center, { backgroundColor: 'rgba(0,0,0,.35)' }]}>{failed ? <Text style={st.pendT}>{failed}</Text> : <><ActivityIndicator color="#fff" /><Text style={st.pendT}>{progress ? `Uploading ${Math.round(progress * 100)}%` : 'Waiting to send…'}</Text></>}</View> : null}
       </Pressable>

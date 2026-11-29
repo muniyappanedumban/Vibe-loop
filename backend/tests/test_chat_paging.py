@@ -20,3 +20,8 @@ def test_hidden_rows_do_not_shorten_a_page(client, riya):
         if len(page) < 3: break
         cur = f"&before={page[0]['at']}&beforeId={page[0]['id']}"
     assert got == [f"pg{i:02d}" for i in range(7)]
+    # everything hidden: an empty page really means the start of the chat
+    for i in range(7): assert client.post(f"/messages/pg{i:02d}/hide", headers=riya).status_code == 200
+    assert client.get(f"/conv/{c}/messages?limit=3", headers=riya).json() == []
+    # only my copy: the other member still has all twelve
+    assert len(client.get(f"/conv/{c}/messages?limit=50", headers=other).json()) == 12
