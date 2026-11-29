@@ -1,4 +1,5 @@
 """CAT10K admin gaps: audit/roles CSV, warn user, cache stats, read-only mode."""
+from app import seed
 from app.db import SessionLocal
 from app import models as M
 
@@ -19,6 +20,6 @@ def test_read_only_mode(client, admin, riya):
     assert client.get("/conv", headers=riya).status_code == 200                       # reading works
     r = client.post("/conv/cv_u1/messages", headers=riya, json={"text": "hi"})
     assert r.status_code == 503 and r.json()["detail"] == "Reading only"               # writes wait
-    assert client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": "Vibeloop2026"}).status_code == 200  # sign-in exempt
+    assert client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": seed.DEMO_PASSWORD}).status_code == 200  # sign-in exempt
     client.put("/admin/config/base", json={"access": {"readOnly": False}}, headers=admin)
     assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": "hi"}).status_code == 200

@@ -1,4 +1,5 @@
-import os
+import os, secrets
+os.environ["SEED_PASSWORD"] = secrets.token_urlsafe(24)  # new every run; never a fixed value
 os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://localhost/vibeloop_test")
 os.environ.setdefault("SANDBOX_MONEY", "0")  # tests exercise the real "not configured" paths; sandbox tests switch it on explicitly
 # Parallel runs (pytest -n N): every xdist worker gets its own database (<name>_gw0, _gw1, …) so the per-test

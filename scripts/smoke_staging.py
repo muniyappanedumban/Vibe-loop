@@ -15,7 +15,7 @@ import argparse, json, os, struct, sys, time, uuid, urllib.request, urllib.error
 
 DEFAULT_API = "https://api-staging.vibeloop.dendoadd.in"
 USER, ADMIN = "riya@vibeloop.app", "admin@vibeloop.app"
-DEMO_PASSWORD = os.environ.get("VL_SMOKE_PASSWORD", "Vibeloop2026")  # seed value (backend/app/seed.py); demo-only
+DEMO_PASSWORD = os.environ.get("VL_SMOKE_PASSWORD") or sys.exit("Set VL_SMOKE_PASSWORD")
 
 
 class Skip(Exception): pass

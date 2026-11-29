@@ -31,7 +31,7 @@ const server = http.createServer((req, res) => {
 }).listen(PORT);
 
 const EMAIL = process.env.ADMIN_EMAIL ?? 'admin@vibeloop.app';
-const PASSWORD = process.env.ADMIN_PASSWORD ?? 'Vibeloop2026';
+const PASSWORD = process.env.ADMIN_PASSWORD ?? process.env.SEED_PASSWORD ?? (() => { throw new Error('Set SEED_PASSWORD'); })();
 fs.rmSync(out, { recursive: true, force: true }); // one flat folder, fresh every run
 fs.mkdirSync(out, { recursive: true });
 

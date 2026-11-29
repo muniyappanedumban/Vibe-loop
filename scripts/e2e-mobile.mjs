@@ -4,7 +4,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); c
 const { chromium } = createRequire(path.join(root, 'admin/package.json'))('playwright');
 const srv = http.createServer((q, r) => { let p = path.join(dist, q.url.split('?')[0]); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(dist, 'index.html'); r.writeHead(200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : 'text/html' }); fs.createReadStream(p).pipe(r); }).listen(4177);
 const api = async (m, p, b, t) => (await fetch(API + p, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: 'Bearer ' + t } : {}) }, body: b && JSON.stringify(b) })).json();
-const T = (await api('POST', '/auth/login', { email: 'riya@vibeloop.app', password: 'Vibeloop2026' })).token;
+const T = (await api('POST', '/auth/login', { email: 'riya@vibeloop.app', password: process.env.SEED_PASSWORD ?? (() => { throw new Error('Set SEED_PASSWORD'); })() })).token;
 let fail = 0; const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fail++; };
 const b = await chromium.launch({ channel: 'chrome' }); const pg = await b.newPage({ viewport: { width: 390, height: 844 } }); const base = 'http://localhost:4177';
 await pg.goto(`${base}/?s=SignIn`, { waitUntil: 'networkidle' });

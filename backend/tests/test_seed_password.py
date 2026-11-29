@@ -1,0 +1,59 @@
+"""Seed passwords: none in the repository, weak/retired refused, servers never reset, existing accounts untouched."""
+import subprocess, sys, pathlib
+import pytest
+from app import models as M, seed, seed_password as SP, set_password as CMD
+from app.db import SessionLocal
+from app.security import verify_password
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+@pytest.mark.parametrize("pw", ["", "   ", "short", "a" * 20, "x" * 13])
+def test_weak_is_refused(pw): assert SP.problem(pw)
+def test_retired_is_refused(monkeypatch):
+    import hashlib; pw = "pretend-retired-password"; assert SP.problem(pw) is None
+    monkeypatch.setitem(SP.RETIRED, hashlib.sha256(pw.encode()).hexdigest(), len(pw)); assert "published" in SP.problem(pw)
+def test_generated_ones_are_strong_and_different(): a, b = SP.generate(), SP.generate(); assert a != b and SP.problem(a) is None
+@pytest.mark.parametrize("env", [{"ENV": "prod"}, {"ENV": "dev", "PUBLIC_API_URL": "https://api.example.com"}])
+def test_a_server_never_drops_tables(env):
+    with pytest.raises(RuntimeError, match="drop every table"): SP.check(SP.generate(), True, env)
+def test_prod_needs_a_password():
+    with pytest.raises(RuntimeError, match="without SEED_PASSWORD"): SP.check("", False, {"ENV": "prod"})
+    with pytest.raises(RuntimeError): SP.check("short", False, {"ENV": "dev"})
+    SP.check("", False, {"ENV": "dev"}); SP.check(SP.generate(), True, {"ENV": "dev", "PUBLIC_API_URL": "http://localhost:8000"})
+
+def test_without_a_password_every_account_differs_and_nothing_is_printed(client, monkeypatch, capsys):
+    made = []; real = SP.generate; monkeypatch.setattr(SP, "generate", lambda: made.append(real()) or made[-1]); monkeypatch.setattr(seed, "DEMO_PASSWORD", "")
+    seed.run(reset=True); out = capsys.readouterr(); db = SessionLocal()
+    hs = [u.password_hash for u in db.query(M.User) if u.password_hash.startswith("pbkdf2$")]; db.close()
+    assert len(hs) >= 8 and len(set(hs)) == len(hs) and len(set(made)) == len(made) >= 8
+    assert not any(p in out.out + out.err for p in made)
+
+def test_seeding_again_leaves_existing_passwords_alone(client):
+    db = SessionLocal(); u = db.get(M.User, "usr_admin"); u.password_hash = "mine"; db.commit(); seed.run(); db.expire_all()
+    assert db.get(M.User, "usr_admin").password_hash == "mine"; db.close()
+
+def test_set_password_signs_out_everywhere_and_audits_without_it(client, admin):
+    assert client.get("/me", headers=admin).status_code == 200
+    old, new = seed.DEMO_PASSWORD, SP.generate(); db = SessionLocal(); CMD.set_password(db, "@vibeloop.staff", new)
+    rows = db.query(M.Audit).filter(M.Audit.action == "account.password_set").all(); db.close()
+    assert client.get("/me", headers=admin).status_code == 401
+    L = lambda p: client.post("/auth/login", json={"email": "admin@vibeloop.app", "password": p}).status_code
+    assert L(old) == 401 and L(new) == 200 and len(rows) == 1 and new not in rows[0].detail
+
+@pytest.mark.parametrize("handle,pw", [("@vibeloop.staff", "short"), ("@nobody.here", None)])
+def test_set_password_refuses_and_changes_nothing(client, handle, pw):
+    db = SessionLocal(); before = db.get(M.User, "usr_admin").password_hash
+    with pytest.raises(ValueError): CMD.set_password(db, handle, pw or SP.generate())
+    db.rollback(); assert db.get(M.User, "usr_admin").password_hash == before; db.close()
+
+def test_the_command_never_takes_a_password_as_an_argument(): assert CMD.main(["@vibeloop.staff", SP.generate()]) == 2
+
+def test_checker_finds_a_planted_value_and_never_prints_it(tmp_path):
+    import hashlib, shutil; pw = "pretend-retired-password"; (tmp_path / "scripts").mkdir(); (tmp_path / "backend/app").mkdir(parents=True)
+    shutil.copy(ROOT / "scripts/check_old_secrets.py", tmp_path / "scripts"); s = (ROOT / "backend/app/seed_password.py").read_text()
+    (tmp_path / "backend/app/seed_password.py").write_text(s + f"\nRETIRED['{hashlib.sha256(pw.encode()).hexdigest()}'] = {len(pw)}\n")
+    (tmp_path / "a.txt").write_text("ok\n"); (tmp_path / "b.txt").write_text(f"ok\nx={pw}y\n")
+    R = lambda *f: subprocess.run([sys.executable, str(tmp_path / "scripts/check_old_secrets.py"), *f], capture_output=True, text=True)
+    assert R("a.txt").returncode == 0 and R("missing.txt").returncode == 2
+    r = R("a.txt", "b.txt"); assert r.returncode == 1 and "b.txt:2" in r.stdout and pw not in r.stdout + r.stderr
+def test_repository_is_clean(): assert subprocess.run([sys.executable, str(ROOT / "scripts/check_old_secrets.py")], capture_output=True).returncode == 0

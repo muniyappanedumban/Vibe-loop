@@ -6,6 +6,7 @@
 Uses the seeded demo user. Run the generator on a different machine for capacity numbers; on the same machine the
 results are a ceiling-free regression check only (the generator competes for CPU).
 """
+import os
 import argparse, asyncio, json, random, statistics, time
 import httpx
 
@@ -27,7 +28,7 @@ async def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--base", default="http://127.0.0.1:58911"); ap.add_argument("--stages", default="10,25,50")
     ap.add_argument("--secs", type=int, default=30); ap.add_argument("--json"); a = ap.parse_args()
     async with httpx.AsyncClient(base_url=a.base, timeout=30, limits=httpx.Limits(max_connections=500)) as c:
-        tok = (await c.post("/auth/login", json={"email": "riya@vibeloop.app", "password": "Vibeloop2026"})).json()["token"]
+        tok = (await c.post("/auth/login", json={"email": "riya@vibeloop.app", "password": os.environ["SEED_PASSWORD"]})).json()["token"]
         hdr = {"Authorization": f"Bearer {tok}"}
         out = []
         for vus in [int(x) for x in a.stages.split(",")]:

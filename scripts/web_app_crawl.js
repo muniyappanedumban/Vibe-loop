@@ -3,7 +3,7 @@
 const { chromium } = require('playwright'); const fs = require('fs');
 const [exe, list, out] = process.argv.slice(2); const API = 'http://localhost:8790', WEB = 'http://localhost:8791/';
 (async () => {
-  const lr = await fetch(API + '/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'riya@vibeloop.app', password: 'Vibeloop2026' }) }).then(r => r.json());
+  const lr = await fetch(API + '/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'riya@vibeloop.app', password: process.env.SEED_PASSWORD ?? (() => { throw new Error('Set SEED_PASSWORD'); })() }) }).then(r => r.json());
   const tok = lr.token || lr.accessToken; const u = lr.user;
   const b = await chromium.launch({ executablePath: exe }); const res = [];
   for (const scr of fs.readFileSync(list, 'utf8').split('\n').filter(Boolean)) {
