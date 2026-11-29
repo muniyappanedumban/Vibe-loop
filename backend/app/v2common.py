@@ -110,9 +110,10 @@ def are_friends(db: Session, a: str, b: str) -> bool: return db.get(M.Friend, (a
 def blocked_between(db: Session, a: str, b: str) -> bool:
     return db.scalar(select(M.Edge).where(M.Edge.kind == "block", or_(and_(M.Edge.user_id == a, M.Edge.target == b), and_(M.Edge.user_id == b, M.Edge.target == a)))) is not None
 
-def blocked_ids(db: Session, uid: str) -> set[str]:
-    """Everyone with a block between them and uid, in either direction."""
-    return {e.target if e.user_id == uid else e.user_id for e in db.scalars(select(M.Edge).where(M.Edge.kind == "block", or_(M.Edge.user_id == uid, M.Edge.target == uid)))}
+def blocked_ids(db: Session, me: "M.User | str") -> set[str]:
+    """Both directions: people I blocked and people who blocked me. The one copy (routes_feed re-exports it)."""
+    uid = me if isinstance(me, str) else me.id
+    return {t if a == uid else a for a, t in db.execute(select(M.Edge.user_id, M.Edge.target).where(M.Edge.kind == "block", or_(M.Edge.user_id == uid, M.Edge.target == uid)))}
 
 def can_message(db: Session, me: M.User, target: M.User):
     """Raise 403 if `me` may not start a conversation / friend request with `target`."""

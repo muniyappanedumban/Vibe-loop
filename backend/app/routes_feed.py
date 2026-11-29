@@ -7,7 +7,7 @@ from .db import get_db
 from . import models as M
 from .security import current_user
 from .serial import post_json, posts_json, me_id
-from .v2common import user_json
+from .v2common import user_json, blocked_ids  # noqa: F401  (blocked_ids: imported from here by other modules)
 
 router = APIRouter()
 PAGE = 20
@@ -32,11 +32,6 @@ def can_see(db: Session, p: M.Post, me: M.User, circles: set | None = None, hidd
 
 def my_circles(db: Session, me: M.User) -> set:
     return set(db.scalars(select(M.Friend.user_id).where(M.Friend.friend_id == me.id, M.Friend.close == True)))  # noqa: E712
-
-def blocked_ids(db: Session, me: M.User) -> set:
-    """Both directions: people I blocked and people who blocked me."""
-    return set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "block"))) | \
-           set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == me.id, M.Edge.kind == "block")))
 
 def viewable_post(db: Session, pid: str, me: M.User) -> M.Post:
     """IDOR guard for every post interaction: exists, not removed, audience allows me, no block either way."""
