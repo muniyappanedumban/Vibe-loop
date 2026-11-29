@@ -97,6 +97,13 @@ def can_message(db: Session, me: M.User, target: M.User):
 def chat_notice(db: Session, user_id: str, kind: str, title: str, body: str = "", route: str | None = None, params: dict | None = None):
     db.add(M.Notice(user_id=user_id, kind=kind, title=title[:200], body=body[:500], route=route, params=params, module="chat"))
 
+PAYOUTS_STOPPED = "Payouts are stopped by the platform (kill switch). Nothing was sent or approved. What a provider already has is not affected."
+def payouts_stopped(db: Session):
+    """Call it once the payout's row is locked. Read from the database, not from this session: the switch may have been thrown while we waited."""
+    from fastapi import HTTPException
+    v = db.scalar(select(M.KV.value).where(M.KV.ns == "kill", M.KV.key == "payouts"))
+    if v and v.get("on"): raise HTTPException(503, PAYOUTS_STOPPED)
+
 def kill_on(db: Session, key: str) -> bool:
     f = db.get(M.KV, ("kill", key)); return bool(f and (f.value or {}).get("on"))
 
