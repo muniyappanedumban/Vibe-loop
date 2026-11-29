@@ -62,7 +62,7 @@ def clear_region(tid: str, u: M.User = Depends(current_user), db: Session = Depe
 def regional(state: str | None = Query(None, max_length=3), district: str | None = Query(None, max_length=80),
              u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
-    code = (state or (u.profile or {}).get("state") or "").upper()
+    code = (state or u.state or "").upper()
     if not code: return {"state": None, "towns": []}
     ids = [r.key for r in db.scalars(select(M.KV).where(M.KV.ns == NS))
            if (r.value or {}).get("state") == code and (not district or ((r.value or {}).get("district") or "").lower() == district.strip().lower())]
