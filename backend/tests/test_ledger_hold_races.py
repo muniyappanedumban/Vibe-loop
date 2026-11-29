@@ -66,10 +66,12 @@ def test_a_row_held_under_a_hold_does_not(client): i = row("pending", FUTURE); h
 # ---------- every caller of release_due ----------
 CALLERS = [("riya", "/me/earnings"), ("riya", "/money/me"), ("admin", "/admin/ledger/summary"), ("admin", "/admin/books/liability"), ("admin", f"/admin/ledger/creators/{C}")]
 def get(client, hdr, url): return client.get(url, headers=hdr)
-@pytest.mark.parametrize("who,url", CALLERS[:4])
-def test_callers_under_a_hold_free_nothing_and_without_one_see_it(client, admin, riya, who, url):
-    h = {"riya": riya, "admin": admin}[who]; hold(True); i = row(); assert get(client, h, url).status_code == 200 and st(i) == "held"
-    hold(False); assert get(client, h, url).status_code == 200 and st(i) == "available"
+@pytest.mark.parametrize("who,url", CALLERS)
+def test_callers_under_a_hold_free_nothing_and_without_one_do(client, admin, riya, who, url):
+    h, saved = {"riya": riya, "admin": admin}[who], url != "/money/me"   # /money/me shows the moved rows but saves nothing
+    hold(True); i = row(); assert get(client, h, url).status_code == 200 and st(i) == ("held" if saved else "pending")
+    hold(False); j = row(); r = get(client, h, url); assert r.status_code == 200 and st(j) == ("available" if saved else "pending")
+    if not saved: assert r.json()["income"]["balance"]["available"] >= 10000
 def test_people_opening_earnings_while_a_hold_goes_on_and_off(client, admin, riya):
     ids = [row() for _ in range(5)]; stop = threading.Event(); bad = []
     def look():
