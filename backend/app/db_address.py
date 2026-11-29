@@ -4,7 +4,7 @@ Two parsers can read one address differently, so a check on one says nothing abo
 SQLAlchemy (what the engine uses), urlsplit must agree on host and port, and the result is RE-RENDERED from the checked parts: connect with
 that, never with the text that came in. Anything unusual is refused. Imports nothing from the app and connects to nothing."""
 import ipaddress, re
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qsl, unquote, urlsplit
 from sqlalchemy.engine import URL, make_url
 
 QUERY_OK = {"sslmode", "connect_timeout", "application_name"}          # everything else could move the connection
@@ -28,6 +28,7 @@ def local(raw: str | None, env) -> tuple[URL | None, str | None]:
     if not loopback(u.host): return None, "the database isn't on this machine"
     if not u.port: return None, "DATABASE_URL must name the port"
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,63}", u.database or ""): return None, "DATABASE_URL must name one plain database"
+    if {k for k, _ in parse_qsl(s.query, keep_blank_values=True)} != set(u.query) or raw.endswith("?"): return None, "DATABASE_URL can be read in two ways"
     if set(u.query) - QUERY_OK or any(not isinstance(v, str) for v in u.query.values()): return None, "DATABASE_URL carries options that could send it elsewhere"
     if any((env.get(k) or "").strip() for k in ENV_BAD): return None, "a PG* setting could send it elsewhere"
     return URL.create(u.drivername, u.username, u.password, u.host, u.port, u.database, dict(u.query)), None
