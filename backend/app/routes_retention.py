@@ -18,9 +18,32 @@ from . import breaches as _BR  # noqa: E402  ENT-13 breach register
 router.include_router(_BR.router)
 PRIV = perm("privacy")
 DAY = 86_400_000
-DEFAULTS = {"readNoticesDays": 0, "searchHistoryDays": 0, "scheduled": False, "dsarDueDays": 30}  # ENT-12: daily run + request due dates
+DEFAULTS = {"readNoticesDays": 0, "searchHistoryDays": 0, "scheduled": False, "dsarDueDays": 30,  # ENT-12: daily run + request due dates
+            # India-only admin spec §08 (owner defaults): one place for professional-data retention. Each module reads its
+            # window with days(db, key) instead of a constant; until that module ships, the admin page says so.
+            "leadFormsDays": 90, "tempGroupsDays": 30, "cvAfterJobCloseDays": 180, "meetingRecordsDays": 365}
+MODULE_KEYS = {  # key → (label, module, a route that exists once the module is live)
+    "leadFormsDays": ("Lead form responses (after the form closes)", "Lead forms (#269)", "GET /lead-forms"),
+    "tempGroupsDays": ("Temporary groups (after they close)", "Temporary groups (#302)", "POST /conv/{cid}/close"),
+    "cvAfterJobCloseDays": ("CVs / applications (after the job closes)", "Hiring (#396)", "GET /admin/hiring/jobs"),
+    "meetingRecordsDays": ("Meeting records", "Meetings (#396)", "GET /admin/hiring/jobs"),
+}
 LIMITS = (0, 3650)
 
+
+def days(db: Session, key: str) -> int:
+    """Retention window in days for a §08 module key (0 = keep). Modules call this instead of hard-coding a constant."""
+    return int(policy(db).get(key, DEFAULTS.get(key, 0)) or 0)
+
+def _live(route: str) -> bool:
+    from .main import app
+    m, path = route.split(" ", 1)
+    def walk(rs, pre=""):
+        for r in rs:
+            sub = getattr(r, "original_router", None)
+            if sub is not None: yield from walk(sub.routes, pre + (getattr(getattr(r, "include_context", None), "prefix", "") or ""))
+            elif getattr(r, "path", None) == path and m in getattr(r, "methods", set()): yield True
+    return any(walk(app.routes))
 
 def policy(db: Session) -> dict:
     r = db.get(M.KV, ("privacy", "retention")); return {**DEFAULTS, **((r.value if r else None) or {})}
@@ -33,7 +56,8 @@ def staff_export(uid: str, a: M.User = Depends(PRIV), db: Session = Depends(get_
     return build_export(db, u, None, by=a.handle)
 
 @router.get("/admin/retention/policy")
-def get_policy(a: M.User = Depends(PRIV), db: Session = Depends(get_db)): return policy(db)
+def get_policy(a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
+    return {**policy(db), "modules": {k: {"label": l, "module": mod, "live": _live(route)} for k, (l, mod, route) in MODULE_KEYS.items()}}
 
 @router.put("/admin/retention/policy")
 def put_policy(b: dict, a: M.User = Depends(PRIV), db: Session = Depends(get_db)):

@@ -142,6 +142,9 @@ def _in_range(section: str, code: str, price: int) -> bool:
 def check_live(section: str, code: str, price: int, active: bool, slab: dict | None = None):
     """Refuse any state that would put an unapproved amount live (the base price and every unit price of its slab)."""
     if not active: return
+    if code.startswith("downloads.watermark_free"):
+        from . import watermark as WM
+        if not WM.BURNED_IN: raise HTTPException(409, f"{code}: watermark-free needs §4 burned-in files first")
     if slab:
         if code in OWNER_APPROVED: raise HTTPException(409, f"{code}: owner-approved fixed rate — no slab without a new approval")
         from .slabs import unit_amounts
@@ -400,6 +403,9 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
         i = db.get(PriceItem, ln.code)
         if not i or not i.active: raise HTTPException(400, f"Not available: {ln.code}")
         if (i.section in REF_SECTIONS) != bool(ln.ref): raise HTTPException(400, f"{ln.code}: media reference {'required' if i.section in REF_SECTIONS else 'not allowed'}")
+        if ln.ref:
+            from . import media_rights as MR
+            if not MR.ref_ok(db, u, ln.ref): raise HTTPException(400, "That media can't be unlocked")
         x = lines.setdefault(f"{i.code}|{ln.ref or ''}", {"code": i.code, "name": i.name, "unitPrice": i.price, "qty": 0, "refundable": i.refundable, **({"ref": ln.ref} if ln.ref else {})})
         x["qty"] = 1 if ln.ref else min(MAX_QTY, x["qty"] + ln.qty)  # one unlock per media item
     from .slabs import compute, SlabError
