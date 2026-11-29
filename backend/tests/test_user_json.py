@@ -9,7 +9,7 @@ from tests.conftest import login
 
 JUNK = ["x", "", 0, 1, -1, 1.5, 1e300, True, False, None, [], [1], [None], ["a", 1, None, {}], {}, {"a": 1}, {"x": {"y": "z"}}, [[]], "\x00", 10**18]
 KEYS = {"settings": ["hush", "quietHours", "push", "activity", "privacyRules", "notifRules", "focus", "storageTools", "personalization", "nominee", "safeSearch",
-                     "allowDuets", "recallClearedAt", "restrictedUntil", "suspendedAt", "deleteAt", "deletedAt", "deletedBy", "totpLastStep", "guardianConsent"],
+                     "allowDuets", "recallClearedAt", "restrictedUntil", "suspendedAt", "deleteAt", "deleteMovedAt", "deletedAt", "deletedBy", "totpLastStep", "guardianConsent"],
         "social": ["privacy", "reactionPack", "lessons", "interests", "feedDial", "adPrefs", "onboarding", "profileMood", "vibe", "vibeQuiz"]}
 DEEP = {"settings": {"hush": ["photoVisibility", "whoCanCall", "notif", "typingVisible", "autoDownload"], "quietHours": ["on", "from", "to", "tzOffsetMin"], "push": ["messages"],
                      "privacyRules": ["hideOnlineFrom", "hideLastSeenFrom", "typingOffChats"], "notifRules": ["priority", "mentionOnly", "sounds", "digest"],
@@ -167,11 +167,12 @@ def test_an_unreadable_restriction_is_still_in_force(v):
     u = load("settings", {"restrictedUntil": v}); assert RT.restricted(u) > M.now_ms()
     s = load("settings", {"suspendedAt": v, "deleteAt": v, "deletedAt": v, "totpLastStep": v}).settings
     assert s["suspendedAt"] and s["deletedAt"] and s["deleteAt"] > M.now_ms() and s["totpLastStep"] > M.now_ms()             # not lifted, not purged early, codes not replayable
+    for at in (5, 8_888_888_888_888): assert load("settings", {"deleteAt": at, "deleteMovedAt": v}).settings["deleteAt"] == at      # when it was moved brings no erasure nearer and puts none off
     assert M.now_ms() - s["suspendedAt"] < 0                                                                                  # and nobody loses their appeal
 
 
 @pytest.mark.parametrize("v", RAW)
-@pytest.mark.parametrize("k", ["restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deletedAt", "deletedBy", "guardianConsent", "totpLastStep"])
+@pytest.mark.parametrize("k", ["restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deleteMovedAt", "deletedAt", "deletedBy", "guardianConsent", "totpLastStep"])
 def test_read_change_write_keeps_it_exactly(k, v):
     from app.user_json import SETTINGS
     if SETTINGS[k].ok(v): return
