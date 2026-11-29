@@ -1,6 +1,7 @@
 // VibeLoop add-ons (batch 1). Every screen talks to /addons/* and respects the admin switches (addons.glow.* / addons.hush.*).
 // Glow: Daily Spark · Time Capsules · Kudos.  Hush: Pacts · Hush Tab · Safe Arrival.  Hubs: GlowExtras · HushExtras.
 import React, { useCallback, useState } from 'react';
+import { withVault } from '../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
@@ -127,7 +128,7 @@ export function Kudos() {
 // ---------------- Hush · Pacts ----------------
 type PItem = { id: string; text: string; done: boolean; by: string | null };
 type Pct = { id: string; title: string; dueAt: number | null; items: PItem[]; done: number; total: number; createdBy: U };
-export function Pacts({ route }: any) {
+function PactsScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Pct[]>(cid ? `/addons/convs/${cid}/pacts` : null);
   const [title, setTitle] = useState(''); const [items, setItems] = useState(''); const [adds, setAdds] = useState<Record<string, string>>({});
   const act = (p: Pct, body: any) => call('PATCH', `/addons/pacts/${p.id}`, body).then(reload).catch(e => show(e.message, 'err'));
@@ -152,10 +153,11 @@ export function Pacts({ route }: any) {
     {d && !d.length ? <Text style={[T.small, { marginTop: S.md }]}>No Pacts in this chat yet.</Text> : null}
   </Screen>{toast}</View>;
 }
+export const Pacts = withVault('Pacts', PactsScreen);
 
 // ---------------- Hush · Tab ----------------
 type TabT = { id: string; title: string; amount: number; currency: string; at: number; paidBy: U; split: { user: U; share: number; settled: boolean }[] };
-export function HushTab({ route }: any) {
+function HushTabScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [d, err, reload] = useLoad<{ tabs: TabT[]; balances: { user: U; net: number }[]; myNet: number }>(cid ? `/addons/convs/${cid}/tabs` : null);
   const [title, setTitle] = useState(''); const [amt, setAmt] = useState('');
@@ -180,6 +182,7 @@ export function HushTab({ route }: any) {
     {d && !d.tabs.length ? <Text style={[T.small, { marginTop: S.md }]}>Nothing on the Tab yet.</Text> : null}
   </Screen>{toast}</View>;
 }
+export const HushTab = withVault('HushTab', HushTabScreen);
 
 // ---------------- Hush · Safe Arrival ----------------
 type SA = { id: string; note: string; dueAt: number; status: string; user: U; watchers: U[] };

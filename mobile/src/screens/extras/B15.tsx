@@ -1,6 +1,7 @@
 // Add-on batch 15 (Hush) — Expense Cards · House Rules · Place Note Drop · Countdown Together · Wake-up Buddy · Gratitude Round.
 // Every screen talks to /addons/b15/* — the server enforces each addons.hush.* switch, membership, friendship and every rule.
 import React, { useCallback, useEffect, useState } from 'react';
+import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
@@ -38,7 +39,7 @@ function useAct(reload: () => void, show: (m: string, k?: 'ok' | 'err') => void)
 
 // ---------------- Expense Cards ----------------
 type PayCard = { id: string; name: string; upi: string; note: string; owner: U; mine: boolean; at: number; sharedAt?: number };
-export function ExpenseCards({ route }: any) {
+function ExpenseCardsScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [mine, errM, reloadM] = useLoad<{ cards: PayCard[]; max: number }>('/addons/b15/cards', false);
   const [shared, errS, reloadS] = useLoad<PayCard[]>(cid ? `/addons/b15/convs/${cid}/cards` : null);
@@ -83,10 +84,11 @@ export function ExpenseCards({ route }: any) {
     </Card>)}
   </Screen>{toast}</View>;
 }
+export const ExpenseCards = withVault('ExpenseCards', ExpenseCardsScreen);
 
 // ---------------- House Rules ----------------
 type Rules = { rules: string[]; version: number; updatedBy: U; updatedAt: number | null; isKeeper: boolean; keepers: U[]; acked: boolean; acknowledged: U[]; pending: U[]; members: { user: U; keeper: boolean }[] };
-export function HouseRules({ route }: any) {
+function HouseRulesScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Rules>(cid ? `/addons/b15/convs/${cid}/rules` : null);
   const { busy, act } = useAct(reload, show); const [draft, setDraft] = useState<string | null>(null);
   const list = (draft ?? '').split('\n').map(s => s.trim()).filter(Boolean);
@@ -120,11 +122,12 @@ export function HouseRules({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const HouseRules = withVault('HouseRules', HouseRulesScreen);
 
 // ---------------- Place Note Drop ----------------
 type PlaceNote = { id: string; place: string; note: string; untilAt: number; at: number; user: U; mine: boolean; minutesLeft: number };
 const SPANS = [30, 60, 120, 240, 480, 720];
-export function PlaceNoteDrop({ route }: any) {
+function PlaceNoteDropScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ notes: PlaceNote[]; maxHours: number }>(cid ? `/addons/b15/convs/${cid}/place-notes` : null);
   const { busy, act } = useAct(reload, show); const [place, setPlace] = useState(''); const [note, setNote] = useState(''); const [mins, setMins] = useState(60);
   const left = (m: number) => m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? `${m % 60}m` : ''}`.trim() : `${m}m`;
@@ -149,12 +152,13 @@ export function PlaceNoteDrop({ route }: any) {
     </Card>)}
   </Screen>{toast}</View>;
 }
+export const PlaceNoteDrop = withVault('PlaceNoteDrop', PlaceNoteDropScreen);
 
 // ---------------- Countdown Together ----------------
 type Countdown = { id: string; title: string; targetAt: number; done: boolean; createdBy: U; mine: boolean; myReaction: string | null; reactions: { emoji: string; count: number }[]; at: number };
 const span = (ms: number) => { if (ms <= 0) return 'It’s time!'; const s = Math.floor(ms / 1000); const dd = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60;
   return dd ? `${dd}d ${h}h ${m}m` : `${h}h ${m}m ${ss}s`; };
-export function CountdownTogether({ route }: any) {
+function CountdownTogetherScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ countdowns: Countdown[]; emoji: string[] }>(cid ? `/addons/b15/convs/${cid}/countdowns` : null);
   const { busy, act } = useAct(reload, show); const [title, setTitle] = useState(''); const [at, setAt] = useState(''); const [tick, setTick] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setTick(Date.now()), 1000); return () => clearInterval(t); }, []);
@@ -182,6 +186,7 @@ export function CountdownTogether({ route }: any) {
       </Card>; })}
   </Screen>{toast}</View>;
 }
+export const CountdownTogether = withVault('CountdownTogether', CountdownTogetherScreen);
 
 // ---------------- Wake-up Buddy ----------------
 type Wake = { id: string; dueAt: number; note: string; status: string; onTime: boolean; wokeAt: number | null; from: U; to: U; sentByMe: boolean; canConfirm: boolean; canCancel: boolean; buddyStreak?: number };
@@ -231,7 +236,7 @@ export function WakeUpBuddy() {
 // ---------------- Gratitude Round ----------------
 type Appr = { id: string; from: U; to: U; text: string; at: number; aboutMe: boolean };
 type Round = { week: string; meId: string; current: boolean; endsAt: number; revealed: boolean; members: U[]; taken: U[]; waitingOn: U[]; mine: Appr | null; entries: Appr[]; pastWeeks: string[] };
-export function GratitudeRound({ route }: any) {
+function GratitudeRoundScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [week, setWeek] = useState<string | null>(null);
   const [d, err, reload] = useLoad<Round>(cid ? `/addons/b15/convs/${cid}/gratitude${week ? `?week=${week}` : ''}` : null);
   const { busy, act } = useAct(reload, show); const [to, setTo] = useState(''); const [text, setText] = useState('');
@@ -264,6 +269,7 @@ export function GratitudeRound({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const GratitudeRound = withVault('GratitudeRound', GratitudeRoundScreen);
 
 export const SCREENS: Record<string, React.ComponentType<any>> = { ExpenseCards, HouseRules, PlaceNoteDrop, CountdownTogether, WakeUpBuddy, GratitudeRound };
 export const ENTRIES: AddonEntry[] = [

@@ -1,6 +1,7 @@
 // Add-on batch 14 (Hush) — Night Owl Mode · Group Roles · Shared Shopping List · Polls with Deadlines · Voice Note Notes · Chat Streak.
 // Chat-bound screens take route.params.convId. Everything talks to /addons/b14/*; the server enforces every rule and the addons.hush.* switches (403 when off).
 import React, { useCallback, useState } from 'react';
+import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Screen, Header, Card, Btn, Field, Chip, Tag, Bar, Toggle, useToast } from '../../components/UI';
@@ -86,7 +87,7 @@ export function HushNightOwl({ navigation }: any) {
 // ---------------- Group Roles ----------------
 type Roles = { convId: string; title: string; iAmAdmin: boolean; admin: U; labels: string[]; members: { user: U; role: string | null; isAdmin: boolean; me: boolean }[] };
 const ROLE_IDEAS = ['Treasurer', 'Planner', 'Driver', 'DJ', 'Photographer', 'Chef'];
-export function HushGroupRoles({ route }: any) {
+function HushGroupRolesScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Roles>(cid ? `/addons/b14/convs/${cid}/roles` : null);
   const act = useAct(reload, show); const [edit, setEdit] = useState<string | null>(null); const [label, setLabel] = useState('');
   const assign = (uid: string) => quiet(act('PUT', `/addons/b14/convs/${cid}/roles/${uid}`, { label: label.trim() }, 'Role given').then(() => { setEdit(null); setLabel(''); }));
@@ -114,11 +115,12 @@ export function HushGroupRoles({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const HushGroupRoles = withVault('HushGroupRoles', HushGroupRolesScreen);
 
 // ---------------- Shared Shopping List ----------------
 type Item = { id: string; name: string; qty: number; unit: string; addedBy: U; mine: boolean; bought: boolean; boughtBy: U; boughtAt: number | null; at: number };
 type Shop = { items: Item[]; toBuy: number; bought: number };
-export function HushShopList({ route }: any) {
+function HushShopListScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Shop>(cid ? `/addons/b14/convs/${cid}/shop` : null);
   const act = useAct(reload, show); const [name, setName] = useState(''); const [qty, setQty] = useState('1'); const [unit, setUnit] = useState('');
   const add = () => { const q = parseInt(qty, 10); if (!(q >= 1 && q <= 999)) return show('Quantity is 1–999', 'err');
@@ -160,12 +162,13 @@ export function HushShopList({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const HushShopList = withVault('HushShopList', HushShopListScreen);
 
 // ---------------- Polls with Deadlines ----------------
 type DPoll = { id: string; question: string; createdBy: U; mine: boolean; closesAt: number; closed: boolean; myVote: number | null; voters: number;
   result: { counts: number[]; total: number; winners: number[]; line: string; closedAt: number } | null; options: { i: number; text: string; votes: number }[] };
 const SPANS: [string, number][] = [['1 hour', 3600_000], ['6 hours', 6 * 3600_000], ['1 day', 86_400_000], ['3 days', 3 * 86_400_000], ['1 week', 7 * 86_400_000]];
-export function HushDeadlinePolls({ route }: any) {
+function HushDeadlinePollsScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<DPoll[]>(cid ? `/addons/b14/convs/${cid}/polls` : null);
   const act = useAct(reload, show); const [q, setQ] = useState(''); const [opts, setOpts] = useState(['', '']); const [span, setSpan] = useState(86_400_000);
   const make = () => quiet(act('POST', `/addons/b14/convs/${cid}/polls`, { question: q.trim(), options: opts.map(o => o.trim()).filter(Boolean), closesAt: Date.now() + span }, 'Poll posted')
@@ -203,10 +206,11 @@ export function HushDeadlinePolls({ route }: any) {
     {d && !d.length ? <Empty text="No polls in this chat yet." /> : null}
   </Screen>{toast}</View>;
 }
+export const HushDeadlinePolls = withVault('HushDeadlinePolls', HushDeadlinePollsScreen);
 
 // ---------------- Voice Note Notes ----------------
 type VNote = { msgId: string; from: U; mine: boolean; at: number; durationSec: number | null; note: { text: string; at: number } | null };
-export function HushVoiceNoteNotes({ route }: any) {
+function HushVoiceNoteNotesScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<VNote[]>(cid ? `/addons/b14/convs/${cid}/voice-notes` : null);
   const act = useAct(reload, show); const [edit, setEdit] = useState<string | null>(null); const [text, setText] = useState('');
   return <View style={{ flex: 1 }}><Screen>
@@ -234,12 +238,13 @@ export function HushVoiceNoteNotes({ route }: any) {
     {d && !d.length ? <Empty text="No voice notes in this chat yet." /> : null}
   </Screen>{toast}</View>;
 }
+export const HushVoiceNoteNotes = withVault('HushVoiceNoteNotes', HushVoiceNoteNotesScreen);
 
 // ---------------- Chat Streak ----------------
 type Streak = { convId: string; with: U; current: number; best: number; bestEnd: string | null; todayDone: boolean; iSentToday: boolean; theySentToday: boolean; atRisk: boolean; days: { day: string; state: 'both' | 'me' | 'them' | 'none' }[] };
 type StreakRow = { convId: string; with: U; current: number; best: number; todayDone: boolean; atRisk: boolean };
 const DOT: Record<string, string> = { both: C.violet, me: '#A99BFF', them: '#A99BFF', none: C.line };
-export function HushChatStreak({ route, navigation }: any) {
+function HushChatStreakScreen({ route, navigation }: any) {
   const cid = route?.params?.convId; const tz = tzNow();
   const [d, err, reload] = useLoad<Streak>(cid ? `/addons/b14/convs/${cid}/streak?tz=${tz}` : null);
   const [all, allErr, reloadAll] = useLoad<StreakRow[]>(`/addons/b14/streaks?tz=${tz}`, false);
@@ -274,6 +279,7 @@ export function HushChatStreak({ route, navigation }: any) {
     {all && !all.length ? <Empty text="No streaks yet — chat two days in a row to start one." /> : null}
   </Screen></View>;
 }
+export const HushChatStreak = withVault('HushChatStreak', HushChatStreakScreen);
 
 export const SCREENS: Record<string, React.ComponentType<any>> = { HushNightOwl, HushGroupRoles, HushShopList, HushDeadlinePolls, HushVoiceNoteNotes, HushChatStreak };
 export const ENTRIES: AddonEntry[] = [

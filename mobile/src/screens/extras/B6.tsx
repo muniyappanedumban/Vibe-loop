@@ -1,6 +1,7 @@
 // Add-on batch 6 (Hush) — Check-in Circle · Plan Board · Birthday Buddy · Ride Rota · Decision Dice · Gift Pool.
 // Every screen lives inside a chat (route.params.convId), talks to /addons/b6/* and respects addons.hush.* switches (server returns 403 when off).
 import React, { useCallback, useState } from 'react';
+import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Screen, Header, Card, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
@@ -32,7 +33,7 @@ const useAct = (reload: () => void, show: (m: string, k?: 'ok' | 'err') => void)
 const MOODS = ['😞', '🙁', '😐', '🙂', '😄'];
 const MOOD_C = ['#E5484D', '#F76B15', '#C9A400', '#30A46C', C.money];
 type Circle = { prompt: string; day: string; days: string[]; answered: boolean; todayCount: number; members: { user: U; strip: { day: string; mood: number | null; note: string }[] }[] };
-export function CheckInCircle({ route }: any) {
+function CheckInCircleScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Circle>(cid ? `/addons/b6/convs/${cid}/checkins` : null);
   const [mood, setMood] = useState(0); const [note, setNote] = useState(''); const act = useAct(reload, show);
   return <View style={{ flex: 1 }}><Screen>
@@ -60,10 +61,11 @@ export function CheckInCircle({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const CheckInCircle = withVault('CheckInCircle', CheckInCircleScreen);
 
 // ---------------- Plan Board ----------------
 type Plan = { id: string; title: string; place: string; startsAt: number; createdBy: U; mine: boolean; me: string | null; counts: Record<'yes' | 'maybe' | 'no', number>; rsvps: { user: U; answer: string }[] };
-export function PlanBoard({ route }: any) {
+function PlanBoardScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Plan[]>(cid ? `/addons/b6/convs/${cid}/plans` : null);
   const [title, setTitle] = useState(''); const [place, setPlace] = useState(''); const [at, setAt] = useState(''); const act = useAct(reload, show);
   const add = () => { const t = parseWhen(at); if (isNaN(t)) return show('Use the format 2026-12-24 19:00', 'err');
@@ -89,11 +91,12 @@ export function PlanBoard({ route }: any) {
     {d && !d.length ? <Empty text="No upcoming plans. Add the first one." /> : null}
   </Screen>{toast}</View>;
 }
+export const PlanBoard = withVault('PlanBoard', PlanBoardScreen);
 
 // ---------------- Birthday Buddy ----------------
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 type Bdays = { upcoming: { user: U; month: number; day: number; mine: boolean; inDays: number }[]; mine: { month: number; day: number } | null };
-export function BirthdayBuddy({ route }: any) {
+function BirthdayBuddyScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Bdays>(cid ? `/addons/b6/convs/${cid}/birthdays` : null);
   const [month, setMonth] = useState(0); const [day, setDay] = useState(''); const act = useAct(reload, show);
   return <View style={{ flex: 1 }}><Screen>
@@ -120,10 +123,11 @@ export function BirthdayBuddy({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const BirthdayBuddy = withVault('BirthdayBuddy', BirthdayBuddyScreen);
 
 // ---------------- Ride Rota ----------------
 type Ride = { id: string; dest: string; leavesAt: number; seats: number; left: number; closed: boolean; driver: U; isDriver: boolean; riding: boolean; riders: U[] };
-export function RideRota({ route }: any) {
+function RideRotaScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Ride[]>(cid ? `/addons/b6/convs/${cid}/rides` : null);
   const [dest, setDest] = useState(''); const [at, setAt] = useState(''); const [seats, setSeats] = useState('3'); const act = useAct(reload, show);
   const add = () => { const t = parseWhen(at); if (isNaN(t)) return show('Use the format 2026-12-24 08:30', 'err');
@@ -149,10 +153,11 @@ export function RideRota({ route }: any) {
     {d && !d.length ? <Empty text="No trips yet. Driving somewhere? Post it." /> : null}
   </Screen>{toast}</View>;
 }
+export const RideRota = withVault('RideRota', RideRotaScreen);
 
 // ---------------- Decision Dice ----------------
 type Dice = { id: string; question: string; createdBy: U; mine: boolean; myVote: number | null; options: { i: number; text: string; votes: number }[]; result: number | null; resultText: string | null; method: string; settledAt: number | null; at: number };
-export function DecisionDice({ route }: any) {
+function DecisionDiceScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Dice[]>(cid ? `/addons/b6/convs/${cid}/dice` : null);
   const [q, setQ] = useState(''); const [opts, setOpts] = useState(''); const act = useAct(reload, show);
   const list = opts.split('\n').map(s => s.trim()).filter(Boolean);
@@ -181,10 +186,11 @@ export function DecisionDice({ route }: any) {
     {d && !d.length ? <Empty text="Nothing to decide yet." /> : null}
   </Screen>{toast}</View>;
 }
+export const DecisionDice = withVault('DecisionDice', DecisionDiceScreen);
 
 // ---------------- Gift Pool ----------------
 type Gift = { id: string; forName: string; idea: string; target: number; currency: string; purchased: boolean; organiser: U; isOrganiser: boolean; pledged: number; pct: number; myPledge: number; pledges: { user: U; amount: number }[] };
-export function GiftPool({ route }: any) {
+function GiftPoolScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Gift[]>(cid ? `/addons/b6/convs/${cid}/gifts` : null);
   const [who, setWho] = useState(''); const [idea, setIdea] = useState(''); const [target, setTarget] = useState(''); const [pl, setPl] = useState<Record<string, string>>({});
   const act = useAct(reload, show);
@@ -216,6 +222,7 @@ export function GiftPool({ route }: any) {
     {d && !d.length ? <Empty text="No gift pools in this chat yet." /> : null}
   </Screen>{toast}</View>;
 }
+export const GiftPool = withVault('GiftPool', GiftPoolScreen);
 
 export const SCREENS: Record<string, React.ComponentType<any>> = { CheckInCircle, PlanBoard, BirthdayBuddy, RideRota, DecisionDice, GiftPool };
 export const ENTRIES: AddonEntry[] = [

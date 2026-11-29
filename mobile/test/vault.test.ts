@@ -70,6 +70,14 @@ test('the chat screens are gated where they are exported, and the bare screen is
     assert.match(s, new RegExp(`^export const ${n} = withVault\\('${n}', ${inner}\\);$`, 'm'), n); assert.match(s, new RegExp(`^function ${n}Screen\\(`, 'm'), n);
     assert.equal([...s.matchAll(new RegExp(`\\b${n}Screen\\b`, 'g'))].length, 2, n + 'Screen is named only where it is made and where it is wrapped'); assert.match(s, /import \{[^}]*\bwithVault\b[^}]*\} from '[./]*components\/VaultGate'/); assert.doesNotMatch(s, /export \* |export default|(const|function|let) withVault\b/); }
 });
+// A screen that takes a chat id is wrapped at its export, or named here with the reason why gate() is enough.
+const GATE_ENOUGH: Record<string, string> = { GroupCall: 'a real call must ring and be answered without the PIN' };
+test('every screen that takes a chat id is gated at its export', () => {
+  const takes = /route\??\.params\??\.(convId|addTo)\b|\bcid\(route\)|\{[^}\n]*\bconvId\b[^}\n]*\} = route\??\.params/; const seen: string[] = [], bad: string[] = [];
+  for (const f of files) { const t = read('src/' + f); for (const part of t.split(/^(?=(?:export )?(?:default )?(?:async )?function \w+|const \w+)/m)) { const m = part.match(/^(?:export )?(?:default )?(?:async )?(?:function|const) ([A-Z]\w*)/); if (!m || !takes.test(part.replace(/^export const \w+ = withVault[^\n]*$/gm, ''))) continue; seen.push(m[1]);
+    const n = m[1].replace(/Screen$/, ''); const ok = !/^export/.test(part) && (new RegExp(`^export const ${n} = withVault\\('${n}', (${n}Screen|withParams\\(${n}Screen,[^\\n]*)\\);$`, 'm')).test(t); if (!ok && !(n in GATE_ENOUGH)) bad.push(f + ' ' + m[1]); } }
+  assert.deepEqual(bad, []); assert.ok(seen.length >= 40, String(seen.length));
+});
 test('tabs take no chat id', () => { const app = read('App.tsx'); for (const t of ['SOCIAL_TABS', 'CHAT_TABS']) assert.doesNotMatch(app.match(new RegExp(`const ${t}[^=]*= \\{([^}]*)\\}`))![1], /ChatRoom|ChatMedia|GroupInfo/); });
 const files = (readdirSync(root + 'src', { recursive: true }) as string[]).filter(f => /\.tsx?$/.test(f));
 test('no screen lists chats, search results or starred messages without asking what may be shown', () => {
