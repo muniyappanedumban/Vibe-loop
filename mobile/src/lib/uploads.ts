@@ -46,14 +46,15 @@ async function uploadOnce(f: UploadFile, st: UploadState, onState: (s: UploadSta
       },
       status: id => (mine(), call<any>('GET', `/uploads/${id}`)),
       put: async (id, offset, body) => {
+        let sent: string | null = null;
         const send = () => within(PUT_MS, async signal => { mine();
-        const { apiUrl, token } = useSession.getState(); let r: Response;
+        const { apiUrl, token } = useSession.getState(); sent = token; let r: Response;
         try { r = await fetch(`${apiUrl}/uploads/${id}/chunk?offset=${offset}`, { method: 'PUT', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream' }, signal, body: body as any }); }
         catch { throw new UploadError(0, 'Offline — upload will resume automatically'); }
         const j = await r.json().catch(() => ({})); const ra = parseInt(r.headers.get('retry-after') ?? '', 10);
         return { status: r.status, received: j.received as number | undefined, detail: typeof j.detail === 'string' ? j.detail : undefined, retryAfter: isFinite(ra) ? ra : undefined };
         }, () => new UploadError(408, 'The network is too slow right now — trying again'));
-        return putOnce(send, refreshAccess);
+        return putOnce(send, () => refreshAccess(sent));
       },
       complete: id => (mine(), call<any>('POST', `/uploads/${id}/complete`, undefined, COMPLETE_MS)),
     }, st, onState, { chunk: CHUNK, max: MAX_UPLOAD, onProgress });
