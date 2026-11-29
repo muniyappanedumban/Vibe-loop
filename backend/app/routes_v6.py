@@ -132,7 +132,7 @@ def follow_decide(rid: str, action: str, u: M.User = Depends(current_user), db: 
     r.status = "accepted" if action == "accept" else "declined"
     if action == "accept":
         if not db.get(M.Edge, (r.from_id, "follow", u.id)): db.add(M.Edge(user_id=r.from_id, kind="follow", target=u.id))
-        db.add(M.Notice(user_id=r.from_id, module="social", kind="follow_accepted", title=f"{u.name} accepted your follow request", body=u.handle, route="Profile", params={"id": u.id}))
+        db.add(M.Notice(user_id=r.from_id, module="social", kind="follow_accepted", title=f"{u.name} accepted your follow request", body=u.handle, route="CreatorProfile", params={"id": u.id}))
     db.commit(); return {"ok": True, "status": r.status}
 
 def hidden_private(db: Session, me: M.User) -> set:
