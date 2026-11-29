@@ -132,6 +132,7 @@ app.include_router(routes_trust.router)
 from . import routes_town_region; app.include_router(routes_town_region.router)  # EM-13-120 regional Hoods — before routes_chat so /towns/regional beats /towns/{tid}
 app.include_router(routes_chat.router)
 app.include_router(routes_config.router)
+from . import feature_registry as _feature_registry; app.include_router(_feature_registry.router)  # §04 feature registry + rollouts
 from . import routes_catalog10k; app.include_router(routes_catalog10k.router)  # CAT10K: 10,000-entry catalogue switches
 from . import focus_modes; app.include_router(focus_modes.router)  # CAT10K M025 focus modes
 from . import planner; app.include_router(planner.router)  # CAT10K M035 calendar, M036 tasks, M038 timers
@@ -164,6 +165,7 @@ from . import routes_social2; app.include_router(routes_social2.router)
 from . import routes_signature; app.include_router(routes_signature.router)
 from . import routes_render; app.include_router(routes_render.router)  # video render queue  # Blink Chains, Canvas, Watch-party, Personas  # comments v2, Mood viewers, notices v2, Hood kick/ban
 from . import routes_duet; app.include_router(routes_duet.router)  # EM-13-052 duets (side-by-side remix)
+from . import routes_app_family; app.include_router(routes_app_family.router)  # Our apps section (Dendo, NXA Ride…) + VibeLoop update info
 from .perms import perm, STAFF_ROLES, EDITABLE_ROLES
 STAFF = ("owner",)  # kept for old imports; admin routes use perm()
 
