@@ -5,13 +5,14 @@
   POST /admin/retention/run?dryRun=true    count (dry run) or delete what is past its window
 Only low-risk derived data is purged here (read notifications, search history). Posts, chats and money records are
 never touched by this job; their lifecycle stays with deletion requests and the ledger."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import delete, select, func, text
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .security import audit
 from .perms import perm
+from .stepup import require_step_up
 
 router = APIRouter()
 from . import breaches as _BR  # noqa: E402  ENT-13 breach register
@@ -49,11 +50,14 @@ def policy(db: Session) -> dict:
     r = db.get(M.KV, ("privacy", "retention")); return {**DEFAULTS, **((r.value if r else None) or {})}
 
 @router.get("/admin/privacy/users/{uid}/export")
-def staff_export(uid: str, a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
+def staff_export(uid: str, reason: str = Query("", max_length=300), a: M.User = Depends(PRIV), _s=Depends(require_step_up("export")), db: Session = Depends(get_db)):
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "User not found")
     from .routes_trust import build_export
-    return build_export(db, u, None, by=a.handle)
+    reason = reason.strip()
+    asked = db.scalar(select(M.PrivacyRequest.id).where(M.PrivacyRequest.user_id == u.id, M.PrivacyRequest.kind == "access", M.PrivacyRequest.status == "pending").limit(1))
+    no = "" if asked and len(reason) >= 10 else "Chats are not included: they need an open access request from this person and a reason (at least 10 characters)."
+    return build_export(db, u, None, by=a.handle, own_only=True, no_chats=no, reason=reason)
 
 @router.get("/admin/retention/policy")
 def get_policy(a: M.User = Depends(PRIV), db: Session = Depends(get_db)):

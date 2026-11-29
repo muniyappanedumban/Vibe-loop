@@ -132,7 +132,8 @@ export function NewPost({ navigation, route }: any) {
     const multi = mode === 'post' && extra.length > 0; const sched = mode !== 'story' && schedAt != null;
     if (!isOnline && (multi || sched)) return show('Go online to post several photos or schedule a Drop', 'err');
     if (sched && schedAt! < Date.now() + 60_000) return show('Pick a publish time at least a minute from now', 'err');
-    setBusy(true);
+    if (tray.isLocked()) return;  // already publishing (a second tap)
+    setBusy(true); const release = tray.hold();
     const fileOf = () => (local ? { uri: local.uri, name: local.kind === 'video' ? (local.mime?.includes('quicktime') ? 'clip.mov' : local.mime?.includes('webm') ? 'clip.webm' : 'clip.mp4') : (local.mime?.includes('png') ? 'photo.png' : 'photo.jpg'), mime: local.mime ?? (local.kind === 'video' ? 'video/mp4' : 'image/jpeg'), size: 0 } : undefined);
     try {
       let mediaUrl: string | null = null;
@@ -182,7 +183,7 @@ export function NewPost({ navigation, route }: any) {
         enqueue({ id, kind: isStory ? 'spark' : 'post', path: isStory ? '/sparks' : '/posts', body, file: fileOf(), fileField: 'mediaUrl', label: `${isStory ? 'Blink' : 'Drop'} · ${text.trim().slice(0, 30)}` });
         draft.discard(); show('Saved offline — uploads automatically when you reconnect'); setTimeout(() => navigation.goBack(), 900);
       } else show(e.message, 'err');
-    } finally { setBusy(false); setProg(null); }
+    } finally { release(); setBusy(false); setProg(null); }
   };
 
   return (

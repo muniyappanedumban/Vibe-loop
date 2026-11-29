@@ -166,7 +166,8 @@ def photo_get(week: str | None = Query(None, pattern=r"^\d{4}-W\d{2}$"), u: M.Us
     entries = db.scalars(select(B4PhotoEntry).where(B4PhotoEntry.week == wk)).all()
     votes = dict(db.execute(select(B4PhotoVote.entry_id, func.count()).where(B4PhotoVote.week == wk).group_by(B4PhotoVote.entry_id)).all())
     mine = set(db.scalars(select(B4PhotoVote.entry_id).where(B4PhotoVote.week == wk, B4PhotoVote.user_id == u.id)))
-    blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block")))
+    from ..routes_feed import blocked_ids
+    blocked = blocked_ids(db, u)
     rows = sorted([e for e in entries if e.user_id not in blocked], key=lambda e: (-votes.get(e.id, 0), e.at))
     cap = on(db, u, "addons.glow.photoVotesPerWeek")
     return {"week": wk, "current": wk == cur, "theme": {"title": th.title, "hint": th.hint} if th else None,
@@ -257,7 +258,8 @@ def mentor_list(topic: str | None = Query(None, max_length=40), u: M.User = Depe
     cap = on(db, u, "addons.glow.mentorCapacity")
     q = select(B4MentorProfile).where(B4MentorProfile.role == "mentor", B4MentorProfile.user_id != u.id)
     if topic and topic.strip(): q = q.where(B4MentorProfile.topic == topic_norm(topic))
-    blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block")))
+    from ..routes_feed import blocked_ids
+    blocked = blocked_ids(db, u)
     mentors = [p for p in db.scalars(q.order_by(B4MentorProfile.at.desc()).limit(100)) if p.user_id not in blocked]
     mine = db.scalars(select(B4MentorProfile).where(B4MentorProfile.user_id == u.id).order_by(B4MentorProfile.at)).all()
     ships = db.scalars(select(B4Mentorship).where((B4Mentorship.mentor_id == u.id) | (B4Mentorship.mentee_id == u.id), B4Mentorship.status.in_(["pending", "active"]))
@@ -308,6 +310,8 @@ def mentor_decide(mid: str, b: DecideIn, u: M.User = Depends(current_user), db: 
     need(db, u, "addons.glow.mentorMatch", "Mentor Match")
     m = db.get(B4Mentorship, mid)
     if not m or u.id not in (m.mentor_id, m.mentee_id): raise HTTPException(404, "Not found")
+    blocked = blocked_between(db, m.mentor_id, m.mentee_id)
+    if blocked and b.action != "end": raise HTTPException(404, "Not found")  # ending it always works
     if b.action == "end":
         if m.status not in ("pending", "active"): raise HTTPException(409, "Already closed")
         m.status = "ended"
@@ -319,12 +323,13 @@ def mentor_decide(mid: str, b: DecideIn, u: M.User = Depends(current_user), db: 
         m.status = "active" if b.action == "accept" else "declined"
     m.decided_at = M.now_ms(); db.commit()
     other = m.mentee_id if u.id == m.mentor_id else m.mentor_id
-    push(other, {"accept": "Mentorship accepted", "decline": "Mentorship request declined", "end": "Mentorship ended"}[b.action], f"{u.name} · {m.topic}", "MentorMatch")
+    if not blocked: push(other, {"accept": "Mentorship accepted", "decline": "Mentorship request declined", "end": "Mentorship ended"}[b.action], f"{u.name} · {m.topic}", "MentorMatch")
     return ms_json(db, m, u)
 
 def ms_member(db: Session, mid: str, u: M.User) -> B4Mentorship:
     m = db.get(B4Mentorship, mid)
     if not m or u.id not in (m.mentor_id, m.mentee_id): raise HTTPException(404, "Not found")
+    if blocked_between(db, m.mentor_id, m.mentee_id): raise HTTPException(404, "Not found")
     return m
 
 @router.get("/addons/b4/mentorships/{mid}/notes")
@@ -360,7 +365,8 @@ def gem_list(area: str | None = Query(None, max_length=60), category: str | None
     q = select(B4Gem)
     if area and area.strip(): q = q.where(B4Gem.area == area_norm(area))
     if category: q = q.where(B4Gem.category == category)
-    blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block")))
+    from ..routes_feed import blocked_ids
+    blocked = blocked_ids(db, u)
     rows = [g for g in db.scalars(q.order_by(B4Gem.at.desc()).limit(500)) if g.user_id not in blocked]
     month = M.now_ms() - 30 * DAY
     top = sorted([g for g in rows if g.at > month], key=lambda g: (-len(g.upvotes or []), -g.at))[:5]
@@ -383,7 +389,7 @@ def gem_create(b: GemIn, u: M.User = Depends(current_user), db: Session = Depend
 def gem_upvote(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.hiddenGems", "Hidden Gems")
     g = db.get(B4Gem, gid)
-    if not g: raise HTTPException(404, "Place not found")
+    if not g or blocked_between(db, u.id, g.user_id): raise HTTPException(404, "Place not found")
     if g.user_id == u.id: raise HTTPException(400, "You can't upvote your own recommendation")
     up = list(g.upvotes or [])
     if u.id in up: up.remove(u.id)
@@ -423,7 +429,8 @@ def recipe_list(tab: str = Query("all", pattern=r"^(all|mine|saved)$"), q: str |
     if tab == "mine": s = s.where(B4Recipe.user_id == u.id)
     if tab == "saved": s = s.where(B4Recipe.id.in_(select(B4RecipeSave.recipe_id).where(B4RecipeSave.user_id == u.id)))
     if q and q.strip(): s = s.where(B4Recipe.title.ilike(f"%{q.strip()}%"))
-    blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block")))
+    from ..routes_feed import blocked_ids
+    blocked = blocked_ids(db, u)
     return [recipe_json(db, r, u) for r in db.scalars(s.order_by(B4Recipe.at.desc()).limit(60)) if r.user_id not in blocked]
 
 @router.get("/addons/b4/recipes/{rid}")
@@ -551,7 +558,8 @@ def open_meetup(db: Session, mid: str, u: M.User) -> B4Meetup:
 def meetup_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.meetupBoard", "Meetup Board")
     now = M.now_ms()
-    blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block")))
+    from ..routes_feed import blocked_ids
+    blocked = blocked_ids(db, u)
     up = [m for m in db.scalars(select(B4Meetup).where(B4Meetup.status == "open", B4Meetup.starts_at > now).order_by(B4Meetup.starts_at).limit(100)) if m.host_id not in blocked]
     mine_ids = set(db.scalars(select(B4Rsvp.meetup_id).where(B4Rsvp.user_id == u.id)))
     mine = db.scalars(select(B4Meetup).where((B4Meetup.host_id == u.id) | (B4Meetup.id.in_(mine_ids or {"-"})), B4Meetup.starts_at > now - DAY).order_by(B4Meetup.starts_at)).all()
