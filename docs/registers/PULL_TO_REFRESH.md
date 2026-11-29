@@ -89,12 +89,12 @@
 | screens/Business.tsx#BusinessCampaignNew | Screen | 4 | 7 | useLoad | HAS |  |
 | screens/Business.tsx#BusinessLeads | Screen | 1 | 0 | useLoad | HAS |  |
 | screens/Catalog.tsx#Features | Screen | 0 | 1 |  | EXEMPT | a list that is part of the app |
-| screens/Chains.tsx#BlinkChainScreen | Screen | 1 | 0 |  | NEEDS |  |
+| screens/Chains.tsx#BlinkChainScreen | Screen | 1 | 0 |  | EXEMPT | full-screen player: a pull would be a swipe in the middle of a frame, and it is read on opening |
 | screens/Chains.tsx#Personas | Screen | 1 | 2 |  | NEEDS (has text input) |  |
 | screens/Chains.tsx#WatchPartyScreen | Screen | 1 | 0 |  | NEEDS |  |
 | screens/CollabRequests.tsx#CollabRequests | Screen | 1 | 0 | fetchData, load | HAS |  |
 | screens/Connect.tsx#Search | Screen | 6 | 1 | loadHist | NEEDS (has text input) |  |
-| screens/Consents.tsx#Consents | Screen | 0 | 0 |  | NEEDS |  |
+| screens/Consents.tsx#Consents | Screen | 1 | 0 |  | HAS |  |
 | screens/Create.tsx#Copilot | Screen | 0 | 1 |  | NEEDS (has text input) |  |
 | screens/Create.tsx#CreateHub | Screen | 0 | 0 |  | NEEDS |  |
 | screens/Create.tsx#Editor | Screen | 0 | 0 |  | NEEDS |  |
@@ -211,7 +211,7 @@
 | screens/extras/B7.tsx#ChoreRotation | Screen | 1 | 1 | useLoad | HAS |  |
 | screens/extras/B7.tsx#HabitBuddies | Screen | 2 | 1 | useLoad | HAS |  |
 | screens/extras/B7.tsx#LendLog | Screen | 1 | 1 | useLoad | HAS |  |
-| screens/extras/B7.tsx#Off | Screen | 0 | 0 |  | NEEDS |  |
+| screens/extras/B7.tsx#Off | Screen | 0 | 0 |  | EXEMPT | shows no data, only that it is switched off |
 | screens/extras/B7.tsx#SecretSanta | Screen | 1 | 2 | useLoad | HAS |  |
 | screens/extras/B7.tsx#TripPlanner | Screen | 1 | 5 | useLoad | HAS |  |
 | screens/extras/B7.tsx#WatchQueue | Screen | 1 | 1 | useLoad | HAS |  |
@@ -222,7 +222,7 @@
 | screens/extras/B8.tsx#QuietReply | Screen | 1 | 3 | reload | NEEDS (has text input) |  |
 | screens/extras/B8.tsx#RemindThem | Screen | 1 | 1 | useLoad | HAS |  |
 | screens/extras/B9.tsx#ConfessionBox | Screen | 2 | 2 | useLoad, loadBox | HAS |  |
-| screens/extras/B9.tsx#Off | Screen | 0 | 0 |  | NEEDS |  |
+| screens/extras/B9.tsx#Off | Screen | 0 | 0 |  | EXEMPT | shows no data, only that it is switched off |
 | screens/extras/B9.tsx#ReadLaterShelf | Screen | 1 | 3 | useLoad | HAS |  |
 | screens/extras/B9.tsx#SharedBudget | Screen | 1 | 4 | useLoad | HAS |  |
 | screens/extras/B9.tsx#StudySprint | Screen | 1 | 1 | useLoad | HAS |  |
@@ -283,7 +283,7 @@
 | screens/OutboxScreen.tsx#OutboxScreen | Screen | 0 | 0 |  | EXEMPT | the queue on this phone: always current, its own retry button sends |
 | screens/Payments.tsx#PaymentResult | Screen | 1 | 0 | fetchData, load | HAS |  |
 | screens/Payments.tsx#Payments | Screen | 1 | 0 | fetchData, load | HAS |  |
-| screens/PayoutDetails.tsx#PayoutDetails | Screen | 1 | 6 | load | NEEDS (has text input) |  |
+| screens/PayoutDetails.tsx#PayoutDetails | Screen | 2 | 6 | load | HAS |  |
 | screens/Payouts.tsx#Earnings | Screen | 0 | 0 |  | NEEDS |  |
 | screens/Payouts.tsx#Payout | Screen | 1 | 1 |  | NEEDS (has text input) |  |
 | screens/Payouts.tsx#ReleaseGate | Screen | 0 | 0 |  | NEEDS |  |

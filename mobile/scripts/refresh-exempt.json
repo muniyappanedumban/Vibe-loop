@@ -9,6 +9,7 @@
   "screens/Account.tsx#AccountRecovery": "form: nothing from the server is shown",
   "screens/Account.tsx#ChangeEmail": "form: nothing from the server is shown",
   "screens/Catalog.tsx#Features": "a list that is part of the app",
+  "screens/Chains.tsx#BlinkChainScreen": "full-screen player: a pull would be a swipe in the middle of a frame, and it is read on opening",
   "screens/DeviceSignIn.tsx#DeviceCode": "a pull would make a new one-time code and end the one being typed on the other device",
   "screens/IconKitScreen.tsx#IconKitScreen": "icons that are part of the app",
   "screens/Insights.tsx#CopyrightReport": "form: nothing from the server is shown",
@@ -19,5 +20,7 @@
   "screens/Privacy.tsx#DeactivateAccount": "form: nothing from the server is shown",
   "screens/Privacy.tsx#MyData": "reads only on the button: an export is limited to 3 per hour, a pull must not use one up",
   "screens/SignIn.tsx#SignIn": "sign-in form: nothing from the server is shown",
-  "screens/SupportTickets.tsx#ContactSupport": "form: nothing from the server is shown"
+  "screens/SupportTickets.tsx#ContactSupport": "form: nothing from the server is shown",
+  "screens/extras/B7.tsx#Off": "shows no data, only that it is switched off",
+  "screens/extras/B9.tsx#Off": "shows no data, only that it is switched off"
 }

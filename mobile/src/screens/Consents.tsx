@@ -1,5 +1,6 @@
 // Review and withdraw consents (Privacy dashboard → Consents). Marketing can be switched on/off freely. Terms and Privacy
 // are needed to run the account: withdrawing them is the same as leaving, so we point to sign-out / Delete account.
+import { call, useSession } from '../lib/api';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Linking, Pressable } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -12,10 +13,11 @@ const when = (t: number | null) => (t ? new Date(t).toLocaleDateString('en-IN', 
 export function Consents({ navigation }: any) {
   const { c, load, give } = useConsents(); const [missing, setMissing] = useState<Record<string, boolean>>({}); const [loaded, setLoaded] = useState(false); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
   useEffect(() => { load().finally(() => setLoaded(true)); }, []);
+  const pull = async () => { const who = useSession.getState().activeId; const r = await call<any>('GET', '/me/consents'); if (useSession.getState().activeId === who) { useConsents.setState({ c: r }); setLoaded(true); } };   // not load(): that takes a failure for "no records"
   const setMarketing = async (on: boolean) => { setBusy(true); try { await give('marketing', on); show(on ? 'Offers & news on' : 'Withdrawn — no more offers or news'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const setVoice = async (on: boolean) => { setBusy(true); try { await give('voice', on); show(on ? 'Voice help on' : 'Withdrawn — voice help off'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
-    <View style={{ flex: 1 }}><Screen>
+    <View style={{ flex: 1 }}><Screen onRefresh={pull}>
       <Header title="Consents" sub="What you agreed to, and when" />
       {!loaded ? <SkeletonCard media={false} /> : !c ? <Card><Text style={T.small}>Consent records arrive with the next server update.</Text></Card> : (<>
         {(Object.keys(DOCS) as DocKey[]).map(d => { const x = c.documents[d]; if (!x) return null; return (

@@ -35,6 +35,8 @@ export function PayoutDetails({ navigation }: any) {
   const [acct, setAcct] = useState(''); const [acct2, setAcct2] = useState(''); const [ifsc, setIfsc] = useState(''); const [vpa, setVpa] = useState('');
   const load = () => { setErr(null); call<Kyc>('GET', '/me/kyc').then(r => { setK(r); setEdit(r.status === 'none' || r.status === 'rejected'); if (r.legalName) setName(r.legalName); if (r.vpa && !r.bank) setHow('upi'); }).catch(e => setErr(e.message)); };
   useEffect(() => { if (online()) load(); }, []);
+  // Only the status shown: a form that is open, and what is typed in it, stays.
+  const pull = async () => { const r = await call<Kyc>('GET', '/me/kyc'); setK(r); setErr(null); };
   const problems = [
     name.trim().length < 3 && 'Enter your name exactly as on your PAN',
     !PAN.test(pan.trim().toUpperCase()) && 'PAN looks like ABCDE1234F',
@@ -55,7 +57,7 @@ export function PayoutDetails({ navigation }: any) {
   if (!online()) return <Screen><Header title="Payout details" /><Card><Text style={T.small}>Sign in to add payout details.</Text></Card></Screen>;
   const l = k ? KYC_LABEL[k.status] : null;
   return (
-    <View style={{ flex: 1 }}><Screen>
+    <View style={{ flex: 1 }}><Screen onRefresh={pull}>
       <Header title="Payout details" sub="Where your earnings go · KYC" />
       {err ? <LoadError msg={err} onRetry={load} /> : !k ? <SkeletonCard media={false} /> : (<>
         <Card>
