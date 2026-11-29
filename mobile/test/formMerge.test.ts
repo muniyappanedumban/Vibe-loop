@@ -1,0 +1,12 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { mergeForm } from '../src/lib/formMerge.ts';
+const src = (f: string) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
+test('first data fills the form', () => assert.deepEqual(mergeForm({}, null, { a: 1, b: '' }), { a: 1, b: '' }));
+test('new data: what was written stays, the rest follows', () => assert.deepEqual(mergeForm({ name: 'typed', bio: 'old' }, { name: 'old name', bio: 'old' }, { name: 'server', bio: 'server bio' }), { name: 'typed', bio: 'server bio' }));
+test('emptied, removed and switched fields are changes too', () => assert.deepEqual(mergeForm({ bio: '', cover: null, seen: false }, { bio: 'x', cover: '/c', seen: true }, { bio: 'x', cover: '/c', seen: true } as any), { bio: '', cover: null, seen: false }));
+test('written and set back: follows again', () => assert.deepEqual(mergeForm({ a: 'x' }, { a: 'x' }, { a: 'y' }), { a: 'y' }));
+test('again and again', () => { const d1 = { a: '1', b: '1' }; let f: any = mergeForm({}, null, d1); f.a = 'mine'; const d2 = { a: '2', b: '2' }; f = mergeForm(f, d1, d2); f = mergeForm(f, d2, { a: '3', b: '3' }); assert.deepEqual(f, { a: 'mine', b: '3' }); });
+test('EditProfile fills itself that way and no other', () => { const s = src('screens/EditProfile.tsx'); assert.match(s, /const was = base\.current; base\.current = next; setF\(\(x: any\) => mergeForm\(x, was, next\)\); \}, \[p\]\);/); assert.doesNotMatch(s, /if \(p\) setF\(/); });
+test('Duets: the switch shows what is saved, and changes only after the server\'s yes', () => { const s = src('screens/Duet.tsx'); const b = s.slice(s.indexOf('function DuetSettings(')); assert.match(b, /const allow = useStore\(s => \(s\.settings as any\)\.allowDuets !== false\)/); assert.doesNotMatch(b, /useState\(true\)|setAllow/); assert.match(b, /'\/me\/duet-settings', \{ allow: v \}\)\.then\(\(\) => \{ useStore\.setState/); assert.match(src('lib/sync.ts'), /settings: \{ \.\.\.s\.settings, \.\.\.d\.settings \}/); });

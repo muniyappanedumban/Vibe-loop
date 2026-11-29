@@ -1,6 +1,7 @@
 // Profile editor — Two Faces: separate Glow (social) and Hush (chat) photos; bio, pronouns, links, region, last seen.
 import { IN_STATES } from '../lib/india';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { mergeForm } from '../lib/formMerge';
 import { View, Text, Pressable, Image, StyleSheet } from 'react-native';
 import { pickMedia } from '../lib/media';
 import { C, S, T } from '../theme/tokens';
@@ -21,7 +22,8 @@ export function EditProfile({ navigation, route }: any) {
   const p = useChat(s => s.profile); const me = useStore(s => s.user); const { toast, show } = useToast();
   const [f, setF] = useState<any>({}); const [busy, setBusy] = useState(false);
   useEffect(() => { if (!p) chat.loadAll().catch(() => {}); }, []);
-  useEffect(() => { if (p) setF({ name: p.name, tagline: (p as any).tagline ?? '', social_bio: p.social_bio, chat_bio: p.chat_bio, pronouns: p.pronouns ?? '', links: (p.links ?? []).join(' '), state: p.state ?? '', last_seen_visible: p.last_seen_visible !== false, avatar_social: p.avatar_social, avatar_chat: p.avatar_chat, cover: p.cover, profile_video: p.profile_video }); }, [p]);
+  const base = useRef<any>(null);
+  useEffect(() => { if (!p) return; const next = { name: p.name, tagline: (p as any).tagline ?? '', social_bio: p.social_bio, chat_bio: p.chat_bio, pronouns: p.pronouns ?? '', links: (p.links ?? []).join(' '), state: p.state ?? '', last_seen_visible: p.last_seen_visible !== false, avatar_social: p.avatar_social, avatar_chat: p.avatar_chat, cover: p.cover, profile_video: p.profile_video }; const was = base.current; base.current = next; setF((x: any) => mergeForm(x, was, next)); }, [p]);
   if (!online()) return <Screen><Header title="Edit profile" /><Text style={T.small}>Sign in to edit your profile.</Text></Screen>;
   const pick = async (field: 'avatar_social' | 'avatar_chat' | 'cover') => {
     let f0; try { f0 = await pickMedia('gallery', 'images', { aspect: field === 'cover' ? [3, 1] : [1, 1] }); } catch (e: any) { return show(e.message, 'err'); }
