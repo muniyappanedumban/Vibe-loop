@@ -8,7 +8,7 @@ const here = path.dirname(fileURLToPath(import.meta.url)); const mobile = path.r
 const tool = async n => { const r = createRequire(path.join(admin, 'x.js')); const m = await import(pathToFileURL(r.resolve(n)).href); return m.rolldown || m.chromium ? m : m.default; };
 const { rolldown } = await tool('rolldown'); const { chromium } = await tool('playwright');
 const stub = path.join(here, 'stubs.tsx'); const rn = path.join(here, 'rn.tsx');
-const map = [[/^react-native$/, rn], [/(^|\/)useChat$/, stub], [/lib\/(api|config)$/, stub], [/\/api$/, stub], [/(^|\/)theme$/, stub], [/^\.\/ui$/, stub], [/ChatIcon$/, stub], [/\/(Blueprint|UI|Icon|tokens)$/, stub], [/RouteGuard$/, stub], [/(^|\/)e2ee$/, stub], [/^expo-(secure-store|local-authentication)$/, stub]];
+const map = [[/^react-native$/, rn], [/(^|\/)useChat$/, stub], [/lib\/(api|config)$/, stub], [/\/api$/, stub], [/(^|\/)theme$/, stub], [/^\.\/ui$/, stub], [/ChatIcon$/, stub], [/\/(Blueprint|UI|Icon|tokens)$/, stub], [/RouteGuard$/, stub], [/(^|\/)e2ee$/, stub], [/^@react-native-async-storage/, stub], [/^expo-(secure-store|local-authentication)$/, stub]];
 const out = mkdtempSync(path.join(tmpdir(), 'vault-gate-')); let code = 1; let b;
 try {
   const r = await rolldown({ tsconfig: false, input: path.join(here, 'main.tsx'), platform: 'browser', transform: { define: { 'process.env.NODE_ENV': '"production"' } }, plugins: [{ name: 'map', resolveId(id) { for (const [re, t] of map) if (re.test(id)) return t; return null; } }] });

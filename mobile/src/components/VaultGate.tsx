@@ -20,7 +20,7 @@ export const chatOfMessage = (id: string): string | undefined => { const all = u
 const isChat = (id: string) => useChat.getState().convs.some(c => c.id === id);
 
 export function VaultGate({ screen, params, navigation, children }: { screen: string; params?: unknown; navigation?: any; children: React.ReactNode }) {
-  const v = useVaultView(); const outer = useContext(Around); const key = texts(params).join('\n'); const inside = !!outer && outer.screen === screen && outer.key === key;   // the same gate twice: the outer one decides
+  const v = useVaultView(); const outer = useContext(Around); const key = JSON.stringify(texts(params)); const inside = !!outer && outer.screen === screen && outer.key === key;   // the same gate twice: the outer one decides
   const state = inside ? 'show' : gateFor({ ...v, screen, params, chatOfMessage, isChat, callIsReal }); const chat = vaultChatIn(params, v.ids, chatOfMessage);
   const shownFor = useRef<string | null | undefined>(undefined);   // which chat has been shown; another one starts unmounted
   if (state === 'show') shownFor.current = chat;
