@@ -61,6 +61,15 @@ def test_the_viewer_of_a_request_and_last_seen(client, riya, how):
     with SessionLocal() as db: assert db.get(M.User, "usr_riya").last_seen_at == 5
 
 
+@pytest.mark.parametrize("how", HOW)
+def test_friends_only_things_need_a_viewer_who_is_signed_in(client, riya, how):
+    """photo_visible asks the VIEWER of the request; a token that has ended gives none, and no token at all still works."""
+    from app.middleware import touch_presence
+    t = _tok(riya); assert client.get("/app-config", headers=riya).status_code == 200; _do(how, "usr_riya", t)
+    assert touch_presence(t) is None and client.get("/app-config", headers=riya).status_code == 200 and client.get("/app-config").status_code == 200
+    assert touch_presence("") is None
+
+
 def test_who_may_is_unchanged(client, admin, riya):
     other = _tok(login(client, "u4@demo.vibeloop.app"))
     for st, want in (("pending", (True, True, False)), ("blocked", (True, False, False))):
