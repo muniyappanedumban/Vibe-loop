@@ -28,7 +28,8 @@ def live(sched: list, zone: str, now: int) -> list:
 
 def apply(cfg: dict, sched: list, zone: str, now: int | None = None) -> dict:
     """Overlay live schedules on a resolved config (shallow copies only — the cached config is never mutated)."""
-    act = live(sched, zone, now or M.now_ms())
+    from .feature_registry import PROTECTED   # e2ee and Speak Up follow the admin's own ON/OFF only, also against a stored schedule
+    act = [s for s in live(sched, zone, now or M.now_ms()) if s["feature"] not in PROTECTED]
     if not act: return cfg
     feats = dict(cfg.get("features") or {})
     for s in act: feats[s["feature"]] = bool(s["on"])
@@ -49,6 +50,8 @@ def put_items(b: list = Body(...), a: M.User = Depends(STAFF), db: Session = Dep
         if not re.match(r"^[a-z0-9_-]{2,30}$", str(s.get("key", ""))) or s["key"] in keys: raise HTTPException(400, "Each schedule needs a unique key")
         keys.add(s["key"])
         if s.get("feature") not in known: raise HTTPException(400, f"{s['key']}: unknown feature {s.get('feature')!r}")
+        from .feature_registry import PROTECTED
+        if s["feature"] in PROTECTED: raise HTTPException(400, f"{s['key']}: this feature protects people and can't be scheduled")
         if not isinstance(s.get("on"), bool): raise HTTPException(400, f"{s['key']}: on is true/false")
         if not isinstance(s.get("startAt"), int) or ("endAt" in s and s["endAt"] is not None and (not isinstance(s["endAt"], int) or s["endAt"] <= s["startAt"])):
             raise HTTPException(400, f"{s['key']}: startAt (ms) and an optional later endAt")
