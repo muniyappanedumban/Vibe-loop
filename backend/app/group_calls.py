@@ -36,8 +36,10 @@ MAX_DEFAULT = 4
 
 def _max(db: Session, u: M.User) -> int:
     from .config_resolver import resolve
-    try: return max(2, min(6, int((resolve(db, u).get("limits") or {}).get("groupCallMax", MAX_DEFAULT))))
-    except (TypeError, ValueError): return MAX_DEFAULT
+    try: mesh = max(2, min(6, int((resolve(db, u).get("limits") or {}).get("groupCallMax", MAX_DEFAULT))))
+    except (TypeError, ValueError): mesh = MAX_DEFAULT
+    from .group_call_rooms import max_for  # #298: above 6 only with groupCallRooms on and the SFU set up
+    return max_for(db, u, mesh)
 
 
 def _live(c: GroupCall) -> list[dict]:
@@ -97,12 +99,16 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
     if c.ended_at is not None: return err("bad_state", "This call has ended", t)
     live = _live(c); ids = [p["id"] for p in live]
     if t == "call.group.join":
+        from .group_call_rooms import gate_join  # #298 lobby / removed people (only with groupCallRooms on)
+        if (held := gate_join(db, c, u)): db.commit(); return held
         if u.id not in ids:
             if len(live) >= _max(db, u): return err("call_full", f"This call is full ({len(live)} people)", t)
             ps = [dict(p) for p in (c.participants or []) if p["id"] != u.id or p.get("leftAt")]
             ps.append({"id": u.id, "joinedAt": now_ms(), "leftAt": None}); c.participants = ps
         db.commit()
         publish([i for i in ids if i != u.id], {"type": "call.group.joined", "callId": c.id, "user": user_json(u)})
+        from .group_call_rooms import after_join  # #298: past 6 people → everyone moves to the SFU
+        after_join(db, c, u, sorted(set(ids) | {u.id}))
         return {"type": "call.group.state", **_state(db, c)}
     if u.id not in ids: return err("bad_state", "Join the call first", t)
     if t == "call.group.signal":

@@ -48,6 +48,8 @@ if (ixPath) {
 
 const src = [app, ...files.map(read)].join('\n');
 const targets = new Set([...src.matchAll(/navigate\(\s*'([A-Z][A-Za-z0-9]+)'/g)].map(m => m[1]));
+// navigate(cond ? 'A' : 'B'): both names, or a wrong one hides behind the condition
+for (const m of src.matchAll(/navigate\(([^,()]*\?[^,()]*)[,)]/g)) for (const x of m[1].matchAll(/[?:]\s*'([A-Z][A-Za-z0-9]+)'/g)) targets.add(x[1]);
 const listed = new Set([...read('src/navigation/routes.ts').matchAll(/name: '([A-Za-z0-9]+)'/g)].map(m => m[1]));
 const badTargets = [...targets].filter(t => !reg.has(t)).sort();
 const badListed = [...listed].filter(t => !reg.has(t)).sort();

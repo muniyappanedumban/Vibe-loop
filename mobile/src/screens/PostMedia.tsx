@@ -2,6 +2,7 @@
 import { StatusPanel } from '../components/SystemStates';
 import { DropExpiry, FromYourLoop } from '../components/LoopRelease';
 import React, { useCallback, useEffect, useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
 import { withParams } from '../components/RouteGuard';
 import { SkeletonCard } from '../lib/motion';
 import { Image } from 'react-native';
@@ -15,6 +16,7 @@ import { useFeature, useLimit, useDefaults } from '../lib/config';
 import { Media } from '../components/Lens';
 import { EditedMedia } from '../components/EditedMedia';
 import { VideoClip } from '../components/VideoClip';
+import { momentTrim } from '../lib/trim';
 import { call } from '../lib/api';
 import { useSocial, Post } from '../store/useSocial';
 import { mediaUri } from './Studio';
@@ -26,16 +28,16 @@ import { Share } from 'react-native';
 export type MediaItem = { url: string; kind: 'image' | 'video' };
 
 /** Swipeable carousel with page dots. Order = the order the author picked. */
-export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos }: { items: MediaItem[]; h?: number; lens?: string | null; place?: string | null; hue?: number; edit?: any; photos?: (any | null)[] | null }) {
+export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos, sound = false, active = true, onIndex }: { sound?: boolean; active?: boolean; onIndex?: (i: number) => void; items: MediaItem[]; h?: number; lens?: string | null; place?: string | null; hue?: number; edit?: any; photos?: (any | null)[] | null }) {
   const [w, setW] = useState(0); const [idx, setIdx] = useState(0); const win = useWindowDimensions();
   const width = w || win.width - 40;
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => { const i = Math.round(e.nativeEvent.contentOffset.x / width); if (i !== idx) setIdx(i); };
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => { const i = Math.round(e.nativeEvent.contentOffset.x / width); if (i !== idx) { setIdx(i); onIndex?.(i); } };
   return (
     <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h }}>
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={32} accessibilityLabel={`Photo ${idx + 1} of ${items.length}`}>
         {items.map((m, i) => (
           <View key={m.url + i} style={{ width, height: h }}>
-            {m.kind === 'video' ? <VideoClip uri={mediaUri(m.url)!} edit={i === 0 ? edit : undefined} lens={lens} city={place} h={h} active={i === idx} />
+            {m.kind === 'video' ? <VideoClip uri={mediaUri(m.url)!} edit={i === 0 ? edit : undefined} lens={lens} city={place} h={h} active={active && i === idx} sound={sound} localSound={!sound} />
               : photos?.[i] ? <EditedMedia uri={mediaUri(m.url)!} edit={photos[i]} width={width} height={h} />  // Darkroom: per-photo size/crop/filter
               : <Media uri={mediaUri(m.url)} hue={hue} lens={lens} city={place?.split(',').pop()?.trim()} h={h} />}
           </View>))}
@@ -50,7 +52,7 @@ export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos 
 
 export const PostDetail = withParams(PostDetailScreen, ['id'], 'Post');
 function PostDetailScreen({ navigation, route }: any) {
-  const id: string = route?.params?.id ?? '';
+  const id: string = route?.params?.id ?? ''; const focused = useIsFocused();   // sound stops when another screen covers the post
   const [p, setP] = useState<Post | null>(null); const [err, setErr] = useState<string | null>(null); const [errStatus, setErrStatus] = useState<number | undefined>(); const [busy, setBusy] = useState(true);
   const mt = { t: route?.params?.t != null ? Number(route.params.t) : null, end: route?.params?.end != null ? Number(route.params.end) : null };
   const momentsOn = useConfig(s => s.cfg.features.momentCards === true); const [mFrom, setMFrom] = useState(String(mt.t ?? 0)); const [mTo, setMTo] = useState('');
@@ -64,7 +66,7 @@ function PostDetailScreen({ navigation, route }: any) {
         err ? <Card><StatusPanel status={errStatus} message={err} onRetry={load} /></Card> :
         p ? (<>
           {p.scheduled ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '700' }}>Scheduled for {fmt(p.publishAt!)}</Text><Text style={T.small}>Only you can see this until then.</Text></Card> : null}
-          <PostCard p={mt.t != null && (p as any).mediaKind === 'video' ? { ...p, edit: { ...((p as any).edit ?? {}), trimStart: mt.t, trimEnd: mt.end ?? 0 } } as any : p} navigation={navigation} />
+          <PostCard p={mt.t != null && (p as any).mediaKind === 'video' ? { ...p, edit: { ...((p as any).edit ?? {}), ...momentTrim((p as any).edit, mt.t, mt.end) } } as any : p} navigation={navigation} inDetail active={focused} />
           {momentsOn && (p as any).mediaKind === 'video' ? <Card style={{ marginTop: 10 }}><Text style={T.h3}>Moment Card</Text><Text style={T.small}>Share this Drop from a point in time{p.by === 'me' ? ', or an excerpt' : ''}.</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Field label="From (sec)" value={mFrom} onChangeText={setMFrom} keyboardType="numeric" style={{ flex: 1 }} />{p.by === 'me' ? <Field label="To (sec, optional)" value={mTo} onChangeText={setMTo} keyboardType="numeric" style={{ flex: 1 }} /> : null}</View>
             <Btn small title="Share moment" onPress={() => call<any>('POST', `/posts/${p.id}/moment`, { startSec: Number(mFrom) || 0, ...(mTo ? { endSec: Number(mTo) } : {}) }).then(r => Share.share({ message: `${p.text ? p.text + ' — ' : ''}${r.appLink}` })).catch(e => setErr(e.message))} /></Card> : null}

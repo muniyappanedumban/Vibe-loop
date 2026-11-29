@@ -52,7 +52,8 @@ def flag_for(method: str, path: str) -> str | None:
     return None
 
 
-def _enabled(flag: str, authorization: str) -> bool:
+def _state(flag: str, authorization: str, client: dict | None = None) -> tuple[bool, str]:
+    """(on?, mode) for one viewer. mode is on | read_only | maintenance (V2 §0.5)."""
     from .db import SessionLocal
     from . import config_resolver as R, models as M
     from .security import decode_access
@@ -62,8 +63,12 @@ def _enabled(flag: str, authorization: str) -> bool:
         if authorization.lower().startswith("bearer "):
             try: u = db.get(M.User, decode_access(authorization[7:].strip()).get("sub"))
             except Exception: u = None  # bad token → route's own auth answers 401; we only judge the flag
-        return bool(R.resolve(db, u)["features"].get(flag, True))
+        cfg = R.resolve(db, u, client=client)
+        dotted = "." in flag  # V2 keys fail closed when unknown; legacy keys keep their default-on behaviour
+        return bool(cfg["features"].get(flag, not dotted)), (cfg.get("featureModes") or {}).get(flag, "on")
     finally: db.close()
+
+def _enabled(flag: str, authorization: str) -> bool: return _state(flag, authorization)[0]
 
 
 class FeatureGateMiddleware:
@@ -75,8 +80,17 @@ class FeatureGateMiddleware:
             flag = flag_for(scope["method"], scope["path"])
             if flag:
                 from starlette.concurrency import run_in_threadpool
-                auth = dict(scope.get("headers") or []).get(b"authorization", b"").decode("latin-1")
-                if not await run_in_threadpool(_enabled, flag, auth):
+                h = dict(scope.get("headers") or [])
+                auth = h.get(b"authorization", b"").decode("latin-1")
+                client = {"platform": h.get(b"x-platform", b"").decode("latin-1")[:10].lower() or None, "version": h.get(b"x-app-version", b"").decode("latin-1")[:12] or None}
+                on, mode = await run_in_threadpool(_state, flag, auth, client)
+                if not on:
                     await JSONResponse({"detail": "This feature is switched off", "feature": flag}, status_code=403)(scope, receive, send)
+                    return
+                if mode == "maintenance":
+                    await JSONResponse({"detail": "This feature is down for maintenance", "feature": flag}, status_code=503, headers={"Retry-After": "300"})(scope, receive, send)
+                    return
+                if mode == "read_only" and scope["method"] not in ("GET", "HEAD", "OPTIONS"):
+                    await JSONResponse({"detail": "This feature is read-only right now", "feature": flag}, status_code=423)(scope, receive, send)
                     return
         await self.app(scope, receive, send)
