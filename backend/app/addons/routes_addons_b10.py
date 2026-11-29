@@ -123,7 +123,8 @@ def blocked_ids(db: Session, uid: str) -> set[str]:
     return a | b
 
 def following(db: Session, uid: str) -> set[str]:
-    return set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == uid, M.Edge.kind == "follow")))
+    from ..v2common import followed_by
+    return set(followed_by(db, uid))
 
 def profile_owner(db: Session, uid: str, me: M.User) -> M.User:
     """The profile `uid` as `me` may see it: 404 when missing / suspended / blocked, 403 when private and not followed."""

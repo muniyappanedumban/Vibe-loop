@@ -82,12 +82,8 @@ class AwayNote(Base):
 
 def today() -> str: return datetime.now(timezone.utc).strftime("%Y-%m-%d")
 def conv_of(db: Session, cid: str, u: M.User) -> M.Conv:
-    from ..routes_chat import get_conv
-    from ..v2common import METHOD, blocked_between
-    c = get_conv(db, cid, u)
-    # In a chat of two who blocked each other nothing new is put before the other one, as for a message. Read and take away: still possible.
-    if not c.group and METHOD.get() not in ("GET", "HEAD", "DELETE") and any(blocked_between(db, u.id, m) for m in c.members if m != u.id): raise HTTPException(403, "You can't do this in a chat with someone you blocked or who blocked you")
-    return c
+    from ..routes_addons import conv_for
+    return conv_for(db, cid, u)
 def friend_or_400(db: Session, u: M.User, other: str, what: str):
     if other == u.id or not db.get(M.User, other) or not are_friends(db, u.id, other): raise HTTPException(400, f"{what} must be in your Squad (friends)")
 

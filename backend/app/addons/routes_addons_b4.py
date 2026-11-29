@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, func, String, Integer, Text, JSON, ForeignKey, BigInteger, UniqueConstraint
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db, Base
+from ..routes_addons import push_always
 from .. import models as M
 from ..security import current_user, require, audit
 from ..v2common import user_json, blocked_between
@@ -609,7 +610,7 @@ def meetup_leave(mid: str, u: M.User = Depends(current_user), db: Session = Depe
         nxt = db.scalar(select(B4Rsvp).where(B4Rsvp.meetup_id == mid, B4Rsvp.status == "waitlist").order_by(B4Rsvp.at).limit(1))
         if nxt:
             nxt.status = "going"
-            push(nxt.user_id, "You're in!", f"A spot opened up at {m.title}", "MeetupBoard")
+            push_always(nxt.user_id, "You're in!", f"A spot opened up at {m.title}", "MeetupBoard")
     db.commit(); return meetup_json(db, m, u, True)
 
 @router.post("/addons/b4/meetups/{mid}/cancel")
@@ -620,7 +621,7 @@ def meetup_cancel(mid: str, u: M.User = Depends(current_user), db: Session = Dep
     if m.status == "cancelled": raise HTTPException(409, "Already cancelled")
     m.status = "cancelled"; db.commit()
     for r in db.scalars(select(B4Rsvp).where(B4Rsvp.meetup_id == mid)):
-        push(r.user_id, "Meetup cancelled", f"{u.name} cancelled {m.title}", "MeetupBoard")
+        push_always(r.user_id, "Meetup cancelled", f"{m.title} was cancelled by its host", "MeetupBoard")
     return meetup_json(db, m, u, True)
 
 @router.post("/admin/addons/b4/meetups/{mid}/cancel")
@@ -629,7 +630,7 @@ def admin_meetup_cancel(mid: str, a: M.User = Depends(STAFF), db: Session = Depe
     if not m: raise HTTPException(404, "Meetup not found")
     if m.status != "cancelled":
         m.status = "cancelled"
-        for r in db.scalars(select(B4Rsvp).where(B4Rsvp.meetup_id == mid)): push(r.user_id, "Meetup cancelled", f"{m.title} was removed by VibeLoop staff", "MeetupBoard")
+        for r in db.scalars(select(B4Rsvp).where(B4Rsvp.meetup_id == mid)): push_always(r.user_id, "Meetup cancelled", f"{m.title} was removed by VibeLoop staff", "MeetupBoard")
     audit(db, a.handle, "addons.meetup_cancel", mid); db.commit(); return {"ok": True}
 
 # ---------- admin overview ----------

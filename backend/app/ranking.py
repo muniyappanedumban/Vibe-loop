@@ -96,8 +96,9 @@ def completion_rates(db: Session, post_ids: list[str]) -> dict[str, float]:
 
 def user_context(db: Session, u: M.User, cfg: dict | None = None) -> dict:
     cfg = cfg or get_config(db)
-    follows = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")))
-    friends = dict(db.execute(select(M.Friend.friend_id, M.Friend.close).where(M.Friend.user_id == u.id)).all())
+    from .v2common import followed_by, friends_of
+    follows, known = set(followed_by(db, u.id)), friends_of(db, u.id)
+    friends = dict(db.execute(select(M.Friend.friend_id, M.Friend.close).where(M.Friend.user_id == u.id, M.Friend.friend_id.in_(known))).all())
     now = M.now_ms(); pers = personalization(u)
     since = max(now - int(cfg["activityDays"]) * 86_400_000, int(pers.get("resetAt") or 0))  # "Reset recommendation history" starts afresh
     inter_authors = dict(db.execute(select(M.Post.author_id, func.count()).join(M.PostReaction, M.PostReaction.post_id == M.Post.id)

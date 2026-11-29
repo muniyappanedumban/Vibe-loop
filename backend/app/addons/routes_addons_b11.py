@@ -266,7 +266,8 @@ def game_create(b: GameIn, u: M.User = Depends(current_user), db: Session = Depe
 def game_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Games from people you follow, plus your own."""
     need(db, u, "addons.glow.twoTruths", "Two-Truths Game")
-    following = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")))
+    from ..v2common import followed_by
+    following = set(followed_by(db, u.id))
     bl = blocked_set(db, u)
     rows = db.scalars(select(B11TruthGame).where(B11TruthGame.author_id.in_(following | {u.id})).order_by(B11TruthGame.at.desc()).limit(60)).all()
     return [game_json(db, g, u) for g in rows if not hidden_from(db, u, g.author_id, bl)][:40]
@@ -345,7 +346,8 @@ def bucket_of(uid: str, u: M.User = Depends(current_user), db: Session = Depends
 def bucket_friends(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Recent items from your friends — the ones you can say "me too" to."""
     need(db, u, "addons.glow.bucketBoard", "Bucket Board")
-    friends = set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id)))
+    from ..v2common import friends_of
+    friends = set(friends_of(db, u.id))
     bl = blocked_set(db, u)
     rows = db.scalars(select(B11BucketItem).where(B11BucketItem.user_id.in_(friends)).order_by(B11BucketItem.at.desc()).limit(80)).all() if friends else []
     return [bucket_json(db, i, u) for i in rows if not hidden_from(db, u, i.user_id, bl)][:50]
