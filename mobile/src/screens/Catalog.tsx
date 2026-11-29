@@ -49,7 +49,7 @@ export function Features({ navigation, route }: any) {
           {isOpen ? fs.map(f => (
             <Pressable key={f.n} onPress={() => go(navigation, f.route)} style={s.feat}>
               <View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>{f.n}. {f.name}</Text>{f.route ? <Text style={T.small}>{f.route === 'Admin' ? 'Staff admin panel' : `Screen: ${f.route}`}</Text> : null}</View>
-              {f.route === 'Admin' ? <Tag label="ADMIN" color={C.violet} bg={C.violetSoft} /> : f.route ? <Tag label="PREVIEW" color="#12A27C" bg={C.mintSoft} /> : <Tag label="PLANNED" color={C.inkSoft} bg="#ECE9F5" />}
+              {f.route === 'Admin' ? <Tag label="ADMIN" color={C.violet} bg={C.violetSoft} /> : f.route ? <Tag label="PREVIEW" color="#0D795C" bg={C.mintSoft} /> : <Tag label="PLANNED" color={C.inkSoft} bg="#ECE9F5" />}
             </Pressable>)) : null}
         </Card>); }) : null}
       {tab === 'genz' ? (['Glow', 'Hush', 'Both'] as const).map(m => { const fs = GENZ.filter(f => f.module === m && (f.name + f.desc).toLowerCase().includes(q.toLowerCase())); if (!fs.length) return null; return (
@@ -57,7 +57,7 @@ export function Features({ navigation, route }: any) {
           <Text style={T.h3}>{m === 'Both' ? 'Glow × Hush' : m} · {fs.filter(f => f.route).length}/{fs.length} live</Text>
           {fs.map(f => <Pressable key={f.n} onPress={() => go(navigation, f.route)} style={s.feat}>
             <View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>{f.name}</Text><Text style={T.small}>{f.desc}</Text></View>
-            {f.route ? <Tag label="LIVE" color="#12A27C" bg={C.mintSoft} /> : <Tag label="PLANNED" color={C.inkSoft} bg="#ECE9F5" />}
+            {f.route ? <Tag label="LIVE" color="#0D795C" bg={C.mintSoft} /> : <Tag label="PLANNED" color={C.inkSoft} bg="#ECE9F5" />}
           </Pressable>)}
         </Card>); }) : null}
       {tab === 'social' ? SECTIONS.map(sec => { const fs = sec.features.filter(f => (f.name + f.desc).toLowerCase().includes(q.toLowerCase())); if (!fs.length) return null; const isOpen = open === sec.key || !!q; return (
@@ -71,7 +71,7 @@ export function Features({ navigation, route }: any) {
             <Pressable key={f.n} onPress={() => go(navigation, f.route)} style={s.feat}>
               <View style={[s.fIcon, { backgroundColor: sec.color + '1A' }]}><Icon name={f.icon} size={18} color={sec.color === '#0E1838' ? C.ink : sec.color} /></View>
               <View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>{f.n}. {f.name}</Text><Text style={T.small}>{f.desc}</Text></View>
-              {f.same ? <Tag label={`SAME AS #${f.same}`} color={C.pink} bg={C.pinkSoft} /> : f.route ? <Tag label="PREVIEW" color="#12A27C" bg={C.mintSoft} /> : <Tag label="PLANNED" color={C.inkSoft} bg="#ECE9F5" />}
+              {f.same ? <Tag label={`SAME AS #${f.same}`} color={C.pink} bg={C.pinkSoft} /> : f.route ? <Tag label="PREVIEW" color="#0D795C" bg={C.mintSoft} /> : <Tag label="PLANNED" color={C.inkSoft} bg="#ECE9F5" />}
             </Pressable>)) : null}
         </Card>); }) : null}
     </Screen>
