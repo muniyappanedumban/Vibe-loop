@@ -74,11 +74,11 @@ def get(client, hdr, url): return client.get(url, headers=hdr)
 @pytest.mark.parametrize("who,url", CALLERS)
 def test_callers_under_a_hold_free_nothing_and_without_one_do(client, admin, riya, who, url):
     h, saved = {"riya": riya, "admin": admin}[who], url != "/money/me"   # /money/me shows the moved rows but saves nothing
-    hold(True); i = row(); assert get(client, h, url).status_code == 200 and st(i) == ("held" if saved else "pending")
+    money_on(client, admin); hold(True); i = row(); assert get(client, h, url).status_code == 200 and st(i) == ("held" if saved else "pending")
     hold(False); j = row(); r = get(client, h, url); assert r.status_code == 200 and st(j) == ("available" if saved else "pending")
     if not saved: assert r.json()["income"]["balance"]["available"] >= 10000
 def test_people_opening_earnings_while_a_hold_goes_on_and_off(client, admin, riya):
-    ids = [row() for _ in range(5)]; stop = threading.Event(); bad = []
+    money_on(client, admin); ids = [row() for _ in range(5)]; stop = threading.Event(); bad = []
     def look():
         while not stop.is_set():
             for h, u in ((riya, "/me/earnings"), (admin, "/admin/books/liability")):
@@ -151,6 +151,16 @@ def test_the_same_dispute_delivered_twice_at_once_is_one(client, sale):
     f = lambda db: D.open_dispute(db, "razorpay", "a", sale, 10000, "x", "t")  # noqa: E731
     w, r = behind(f, f); assert w and r["id"] == "razorpay:a"
     with SessionLocal() as db: assert db.query(M.KV).filter_by(ns=D.NS).count() == 1
+@pytest.mark.parametrize("own", ["order", "no order", "no creator"])
+def test_the_same_first_event_delivered_twice_at_once_is_one_whatever_it_belongs_to(client, sale, own):
+    if own == "no creator":
+        with SessionLocal() as db: db.get(M.Order, sale).creator_id = None; db.commit()
+    f = lambda db: D.open_dispute(db, "razorpay", "tw", None if own == "no order" else sale, 10000, "x", "t")  # noqa: E731
+    w, r = behind(f, f); assert w and r["id"] == "razorpay:tw" and r["status"] == ("unmatched" if own == "no order" else "open")
+    with SessionLocal() as db: assert db.query(M.KV).filter_by(ns=D.NS, key="razorpay:tw").count() == 1
+@pytest.mark.parametrize("phase,want", [("lost", (10000, "chargeback")), ("won", (0, "paid"))])
+def test_a_first_event_that_is_the_outcome_twice_at_once(client, sale, phase, want):
+    r = together(lambda: hook(ev(phase, sale)), lambda: hook(ev(phase, sale))); assert not any(isinstance(x, Exception) for x in r) and dp()["status"] == phase and back(sale) == want and not is_held("u4")
 @pytest.mark.parametrize("when", ["before", "during"])
 @pytest.mark.parametrize("why", ["staff", "risk:f1 x"])
 def test_a_persons_or_the_risk_hold_outlives_the_dispute(client, admin, sale, when, why):
