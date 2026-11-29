@@ -23,7 +23,7 @@ def together(*fs):
     ts = [threading.Thread(target=go, args=(i,)) for i in range(len(fs))]; [t.start() for t in ts]; [t.join(30) for t in ts]
     assert not any(t.is_alive() for t in ts) and not any(isinstance(x, Exception) for x in out), out; return out
 def asked(client, admin, pid, monkeypatch):
-    fake(monkeypatch, boom(ProviderError("?"))); assert send(client, admin, pid).status_code == 503
+    n = fake(monkeypatch, boom(ProviderError("?"))); assert send(client, admin, pid).status_code == 503 and n == [pid] and st(pid)[0] == "processing"
     with SessionLocal() as db: db.get(P.PayoutTransfer, pid).at -= 301_000; db.commit()
     return client.post(f"/admin/payouts/{pid}/paid", json={"reference": "UTR-seen"}, headers=admin).json()["request"]["id"]
 def yes(c, rid, h): return lambda: c.post(f"/admin/approvals/requests/{rid}/approve", headers=h).json()["status"]
