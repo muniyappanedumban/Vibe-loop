@@ -79,6 +79,6 @@ def test_no_admin_route_with_parameters_returns_private_messages(client, riya, a
                 r = client.get(u + q, headers=admin)
                 if r.status_code == 200: opened.add(p)
                 if SECRET in r.text and p not in DESIGNED: leaks.append(u)
-    assert not leaks, leaks[:20]
     print("never opened with any id:", sorted(set(paths) - opened))
+    assert not leaks, leaks[:20]
     assert {"/admin/privacy/users/{uid}/export", "/admin/speakup/{tid}"} <= opened, "the two known ways to message text were not reached"
