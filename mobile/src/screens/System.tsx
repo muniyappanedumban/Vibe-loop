@@ -4,10 +4,11 @@ import React, { useEffect, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, Pressable, Linking } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Chip, Row, Toggle, Section, Btn, useToast, Tag } from '../components/UI';
+import { Screen, Header, Card, Chip, Row, Toggle, Section, Btn, Field, useToast, Tag } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { useStore } from '../store/useStore';
 import { KycStatusCard } from './PayoutDetails';
+import { confirmsHandle } from '../lib/confirmHandle';
 import { useUploadQuality, UPLOAD_QUALITY, QUALITY_NOTE } from '../lib/uploadQuality';
 import { ago } from '../lib/util';
 import { online, useSession, call } from '../lib/api';
@@ -81,6 +82,13 @@ export function Settings({ route, navigation }: any) {
   const sec: string | undefined = route?.params?.section; const show_ = (k: string) => !sec || sec === k;
   const st = useStore(); const s = st.settings; const set = st.setSetting; const uq = useUploadQuality();
   const { toast, show } = useToast();
+  const demo = useSession(x => x.mode === 'demo'); const handle = useSession(x => x.accounts.find(a => a.id === x.activeId)?.handle) ?? st.user.handle;
+  const [ask, setAsk] = useState(false); const [typed, setTyped] = useState(''); const [sending, setSending] = useState(false);
+  const requestDeletion = () => {
+    if (sending || !confirmsHandle(typed, handle)) return; st.log('privacy.deletion_request', st.user.handle);
+    if (!online()) return show('Offline demo: request logged on this device only');
+    setSending(true); call('POST', '/privacy/deletion').then(() => { show('Deletion request sent to the VibeLoop team'); setAsk(false); setTyped(''); }).catch(e => show(e.message, 'err')).finally(() => setSending(false));
+  };
   return (
     <View style={{ flex: 1 }}>
       <Screen>
@@ -109,7 +117,12 @@ export function Settings({ route, navigation }: any) {
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{(['public', 'unlisted', 'supporters'] as const).map(v => <Chip key={v} label={v} active={s.defaultVisibility === v} onPress={() => set('defaultVisibility', v)} />)}</View>
             <Row icon="download" title="Download my data" onPress={() => navigation.navigate('MyData')} />
             <Row icon="check" title="Consent records" sub="What you agreed to, and when" onPress={() => navigation.navigate('Consents')} />
-            <Row icon="trash" title="Request account deletion" tint={C.danger} onPress={() => { st.log('privacy.deletion_request', st.user.handle); if (!online()) return show('Offline demo: request logged on this device only'); call('POST', '/privacy/deletion').then(() => show('Deletion request sent to the VibeLoop team')).catch(e => show(e.message, 'err')); }} />
+            <Row icon="trash" title="Request account deletion" tint={C.danger} onPress={() => { setAsk(x => !x); setTyped(''); }} />
+            {ask ? <>
+              <Text style={[T.small, { marginBottom: 8 }]}>The VibeLoop team deletes your account after checking the request. This can’t be undone by you.</Text>
+              <Field label={`Type your @ID (${handle}) to confirm`} value={typed} onChangeText={setTyped} autoCapitalize="none" placeholder={handle} />
+              <Btn small kind="danger" title={sending ? 'Sending…' : 'Send deletion request'} disabled={sending || !confirmsHandle(typed, handle)} onPress={requestDeletion} />
+            </> : null}
           </Card>
         </Section> : null}
         {show_('notifications') ? <Section title="Push notifications">
@@ -132,7 +145,7 @@ export function Settings({ route, navigation }: any) {
         {show_('audit') ? <Section title="Audit trail (this device)">
           <Card>{st.audit.slice(0, 5).map(a => <Row key={a.id} icon="shield" title={a.action} sub={`${a.detail} · ${ago(a.at)}`} />)}{!st.audit.length ? <Text style={T.small}>No actions yet.</Text> : null}</Card>
         </Section> : null}
-        {!sec ? <Btn kind="ghost" title="Reset demo data" icon="undo" style={{ marginTop: S.xl }} onPress={() => { st.reset(); show('Demo data reset'); }} /> : null}
+        {!sec && demo ? <Btn kind="ghost" title="Reset demo data" icon="undo" style={{ marginTop: S.xl }} onPress={() => { st.reset(); show('Demo data reset'); }} /> : null}
         {!sec ? <MadeBy style={{ marginTop: 8 }} /> : null}
       </Screen>
       {toast}
