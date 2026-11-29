@@ -356,6 +356,45 @@ def _seen(db: Session, i: PriceItem) -> dict:
 # Their own routes under pricing permissions: the general approvals page needs finance.write, which finance_approver lacks.
 RULE_TARGETS = ("prices.rule_add", "prices.rule_delete", "prices.publish", "prices.rollback")
 
+# Everyone who touched a draft, by user id: draft_by keeps only the last handle, and a handle can change.
+def _authors(db: Session, code: str) -> list[str]:
+    r = db.get(M.KV, ("priceDraftBy", code), populate_existing=True); return list(r.value.get("ids", [])) if r else []
+
+def _add_author(db: Session, code: str, uid: str):
+    db.flush(); db.merge(M.KV(ns="priceDraftBy", key=code, value={"ids": sorted({*_authors(db, code), uid})}))
+
+def _clear_authors(db: Session, code: str):
+    if (r := db.get(M.KV, ("priceDraftBy", code))): db.delete(r)
+
+def _wrote(db: Session, i: "PriceItem", a: M.User) -> bool:
+    """Did this person touch the draft? A draft from before ids were kept is matched by every handle the person has had."""
+    if (ids := _authors(db, i.code)): return a.id in ids
+    old = set(db.scalars(select(M.HandleChange.old).where(M.HandleChange.user_id == a.id))) if hasattr(M.HandleChange, "old") else set()
+    return i.draft_by in {a.handle, *old}
+
+def _book(db: Session) -> dict:
+    """Every live line and its rules, as it stands."""
+    return {i.code: {"price": i.price, "active": i.active, "name": i.name, "slab": slab_of(db, i.code), "rules": rules(db, i.code)} for i in db.scalars(select(PriceItem))}
+
+def _rollback_plan(db: Session, x: "PriceBookVersion") -> dict:
+    """What every line becomes; only lines that change. why: newer than that version, or no longer allowed (both are switched off)."""
+    out = {}
+    for i in db.scalars(select(PriceItem).order_by(PriceItem.order_no, PriceItem.code)):
+        live = {"price": i.price, "active": i.active, "name": i.name, "slab": slab_of(db, i.code)}
+        s, why = x.snapshot.get(i.code), None
+        if s:
+            to = {"price": s["price"], "active": s["active"], "name": s["name"], "slab": s.get("slab")}
+            try: check_live(i.section, i.code, to["price"], to["active"], to["slab"])
+            except HTTPException: to["active"], why = False, "no longer allowed"
+        else: to, why = {**live, "active": False}, "newer than that version"
+        if to != live: out[i.code] = {"live": live, "to": to, **({"why": why} if why else {})}
+    return out
+
+def _someone_else_approves(db: Session, a: M.User) -> bool:
+    from .perms import STAFF_ROLES, user_perms
+    return any(u.id != a.id and (u.role == "owner" or "pricing.approve" in user_perms(db, u))
+               for u in db.scalars(select(M.User).where(M.User.role.in_((*STAFF_ROLES, "custom")), M.User.suspended.is_(False))))
+
 def _seen_drafts(db: Session, drafts) -> dict:
     """Every draft in full, who wrote it, and the live line it replaces: the approver publishes exactly this or nothing."""
     return {i.code: {"draft": i.draft, "by": i.draft_by, "live": {"price": i.price, "active": i.active, "name": i.name, "slab": slab_of(db, i.code)}} for i in drafts}
@@ -583,7 +622,7 @@ def receipt(oid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 @router.get("/admin/prices")
 def admin_list(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     v = ensure(db); items = [ij(i, True) for i in db.scalars(select(PriceItem).order_by(PriceItem.order_no))]
-    db.commit(); return {"version": v, "sections": list(SECTIONS), "items": items, "drafts": sum(1 for i in items if i["draft"])}
+    db.commit(); return {"version": v, "canAnyoneElseApprove": _someone_else_approves(db, a), "sections": list(SECTIONS), "items": items, "drafts": sum(1 for i in items if i["draft"])}
 
 class DraftIn(BaseModel):
     price: int | None = Field(default=None, ge=100, le=10_000_000)  # paise: ₹1 – ₹1,00,000
@@ -601,12 +640,12 @@ def put_draft(code: str, b: DraftIn, a: M.User = Depends(perm("pricing.write")),
         try: validate(d["slab"])
         except SlabError as e: raise HTTPException(400, f"Slab: {e}")
     nd = {**(i.draft or {}), **d}; check_live(i.section, code, nd.get("price", i.price), nd.get("active", i.active), nd["slab"] if "slab" in nd else slab_of(db, code))
-    i.draft = {**(i.draft or {}), **d}; i.draft_by = a.handle; i.updated_at = M.now_ms()
+    i.draft = {**(i.draft or {}), **d}; i.draft_by = a.handle; i.updated_at = M.now_ms(); _add_author(db, code, a.id)
     audit(db, a.handle, "price.draft", f"{code} {d}"[:300]); db.commit(); return ij(i, True)
 
 @router.delete("/admin/prices/{code}/draft")
 def drop_draft(code: str, a: M.User = Depends(perm("pricing.write")), db: Session = Depends(get_db)):
-    i = _item(db, code); i.draft, i.draft_by = None, ""
+    i = _item(db, code); i.draft, i.draft_by = None, ""; _clear_authors(db, code)
     audit(db, a.handle, "price.draft_drop", code); db.commit(); return ij(i, True)
 
 class SimIn(BaseModel):
@@ -640,13 +679,13 @@ def publish(b: PublishIn, a: M.User = Depends(perm("pricing.write")), db: Sessio
     # Owner, 29 Nov: publishing base prices always needs a second person, the owner included. Asking changes nothing live and keeps every draft.
     if not MC._executing.get(): _one_pending(db)
     if (g := MC.gate(db, a, "policy", "prices.publish", {**b.model_dump(), "seen": _seen_drafts(db, drafts)}, 0, f"publish {len(drafts)} price changes: {b.note}"[:300], always=True)): return g
-    own = [i.code for i in drafts if i.draft_by == a.handle]   # here `a` is the approver
+    own = [i.code for i in drafts if _wrote(db, i, a)]   # here `a` is the approver
     if own: raise HTTPException(409, f"Someone else must publish your own drafts: {', '.join(own[:5])}")
     for i in drafts:
         for k in ("price", "active", "name"):
             if k in i.draft: setattr(i, k, i.draft[k])
         if "slab" in i.draft: _set_slab(db, i.code, i.draft["slab"])
-        i.draft, i.draft_by, i.updated_at = None, "", M.now_ms()
+        _clear_authors(db, i.code); i.draft, i.draft_by, i.updated_at = None, "", M.now_ms()
     v = _new_version(db, a, b.note or f"{len(drafts)} change(s)")
     audit(db, a.handle, "price.publish", f"v{v} {[i.code for i in drafts]}"[:300]); db.commit()
     return {"version": v, "published": [i.code for i in drafts]}
@@ -665,16 +704,13 @@ def rollback(b: RollbackIn, a: M.User = Depends(perm("pricing.approve")), db: Se
     if not x: raise HTTPException(404, "Unknown version")
     from . import makerchecker as MC
     if not MC._executing.get(): _one_pending(db)   # a rollback changes every live price, so it can't be the way round the second person
-    if (g := MC.gate(db, a, "policy", "prices.rollback", {**b.model_dump(), "from": _book_version(db), "seen": _seen_drafts(db, [i for i in db.scalars(select(PriceItem)) if i.draft])}, 0, f"roll prices back to v{b.version}", always=True)): return g
+    if (g := MC.gate(db, a, "policy", "prices.rollback", {**b.model_dump(), "from": _book_version(db), "seen": _seen_drafts(db, [i for i in db.scalars(select(PriceItem)) if i.draft]), "plan": _rollback_plan(db, x), "book": _book(db)}, 0, f"roll prices back to v{b.version}", always=True)): return g
+    plan = _rollback_plan(db, x)
     for i in db.scalars(select(PriceItem)):
-        s = x.snapshot.get(i.code)
-        if s:
-            try: check_live(i.section, i.code, s["price"], s["active"], s.get("slab"))
-            except HTTPException: s = {**s, "active": False}  # never re-activate an unapproved line by rolling back
-            i.price, i.active, i.name = s["price"], s["active"], s["name"]
-            _set_slab(db, i.code, s.get("slab"))
-        else: i.active = False  # added after that version: switched off, not deleted
-        i.draft, i.draft_by, i.updated_at = None, "", M.now_ms()
+        if (p := plan.get(i.code)):
+            i.price, i.active, i.name = p["to"]["price"], p["to"]["active"], p["to"]["name"]
+            if p["to"]["slab"] != p["live"]["slab"]: _set_slab(db, i.code, p["to"]["slab"])
+        _clear_authors(db, i.code); i.draft, i.draft_by, i.updated_at = None, "", M.now_ms()
     v = _new_version(db, a, f"rollback to v{b.version}")
     audit(db, a.handle, "price.rollback", f"v{b.version} -> v{v}"); db.commit(); return {"version": v}
 
@@ -695,7 +731,8 @@ def _register():
     def do_publish(db, p, ap): may(db, ap); same_drafts(db, p); return publish(PublishIn(note=p["note"]), ap, db)
     def do_rollback(db, p, ap):
         may(db, ap); same_drafts(db, p)
-        if _book_version(db) != p.get("from"): raise HTTPException(409, "The price book changed since the request. Ask again.")
+        x = db.get(PriceBookVersion, p["version"])
+        if _book_version(db) != p.get("from") or _book(db) != p.get("book") or _rollback_plan(db, x) != p.get("plan"): raise HTTPException(409, "The price book changed since the request. Ask again.")
         return rollback(RollbackIn(version=p["version"]), ap, db)
     MC.register("prices.publish")(do_publish); MC.register("prices.rollback")(do_rollback)
     MC.register("prices.rule_add")(rule_add); MC.register("prices.rule_delete")(rule_delete)

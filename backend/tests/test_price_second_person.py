@@ -81,3 +81,57 @@ def test_live_prices_are_untouched_by_this_change(client, admin):
     with SessionLocal() as db: PB.ensure(db); db.commit(); a = {i.code: (i.price, i.active) for i in db.query(PB.PriceItem)}
     draft(client, admin); ask(client, admin)
     with SessionLocal() as db: assert a == {i.code: (i.price, i.active) for i in db.query(PB.PriceItem)}
+
+
+def rename(uid, handle):
+    with SessionLocal() as db: db.get(M.User, uid).handle = handle; db.commit()
+
+def test_writing_the_price_and_letting_someone_else_touch_the_draft_is_still_writing_it(client, admin):
+    h = as_role(client, "finance_approver"); before = live()[0]; draft(client, h)
+    assert client.put(f"/admin/prices/{A}", headers=admin, json={"name": "New name"}).status_code == 200   # draft_by is now the owner
+    x = approve(client, ask(client, admin), h).json(); assert x["status"] == "failed" and "Someone else" in x["result"]["error"] and live()[0] == before
+
+def test_changing_your_handle_does_not_make_you_someone_else(client, admin):
+    h = as_role(client, "finance_approver"); before = live()[0]; draft(client, h); rename("u5", "@someone.new")
+    x = approve(client, ask(client, admin), h).json(); assert x["status"] == "failed" and live()[0] == before
+
+def test_dropping_a_draft_forgets_who_wrote_it(client, admin):
+    h = as_role(client, "finance_approver"); draft(client, h); client.delete(f"/admin/prices/{A}/draft", headers=h); draft(client, admin)
+    assert approve(client, ask(client, admin), h).json()["status"] == "executed" and live()[0] == 700
+
+def test_a_draft_from_before_ids_were_kept_is_matched_by_handle(client, admin):
+    h = as_role(client, "finance_approver"); draft(client, h)
+    with SessionLocal() as db: db.delete(db.get(M.KV, ("priceDraftBy", A))); db.commit()
+    assert approve(client, ask(client, admin), h).json()["status"] == "failed"
+
+def back(c, h, v=1): return c.post("/admin/prices/rollback", json={"version": v}, headers=h)
+
+def test_a_rollback_shows_every_line_that_changes_and_why(client, admin):
+    old = live()[0]; draft(client, admin); second(client, ask(client, admin))
+    with SessionLocal() as db:
+        db.add(PB.PriceItem(code="jobs.brand_new", section="jobs", audience="pro", name="Brand new", price=500, active=True)); v = db.get(PB.PriceBookVersion, 1)
+        v.snapshot = {**v.snapshot, B: {**v.snapshot[B], "price": 9_900_000, "active": True}}; db.commit()
+    r = back(client, admin); p = r.json()["request"]["payload"]["plan"]
+    assert p[A]["live"]["price"] == 700 and p[A]["to"]["price"] == old and "why" not in p[A]
+    assert p["jobs.brand_new"]["why"] == "newer than that version" and p[B]["why"] == "no longer allowed" and p[B]["to"]["active"] is False
+    with SessionLocal() as db: want = {c: x["to"] for c, x in p.items()}
+    second(client, r)
+    with SessionLocal() as db: assert {c: {k: PB._book(db)[c][k] for k in ("price", "active", "name", "slab")} for c in want} == want
+
+@pytest.mark.parametrize("what", ["price", "rule", "slab"])
+def test_a_rollback_fails_if_anything_live_changed_without_a_version(client, admin, what):
+    draft(client, admin); second(client, ask(client, admin)); r = back(client, admin)
+    with SessionLocal() as db:
+        if what == "price": db.get(PB.PriceItem, B).price += 100
+        elif what == "rule": db.merge(M.KV(ns="priceRules", key=B, value=[{"id": "r1", "price": 100, "states": ["TN"], "zones": []}]))
+        else: db.merge(M.KV(ns="priceSlabs", key=B, value={"type": "x"}))
+        db.commit(); now = PB._book(db)
+    x = approve(client, r, as_role(client, "finance_approver")).json(); assert x["status"] == "failed" and x["result"]["status"] == 409
+    with SessionLocal() as db: assert PB._book(db) == now
+
+def test_the_page_knows_if_nobody_else_can_approve(client, admin):
+    with SessionLocal() as db: db.query(M.User).filter(M.User.id != "usr_admin", M.User.role.not_in(("creator", "fan"))).update({"role": "creator"}); db.commit()
+    see = lambda: client.get("/admin/prices", headers=admin).json()["canAnyoneElseApprove"]  # noqa: E731
+    assert see() is False; as_role(client, "pricing_editor"); assert see() is False; as_role(client, "finance_approver"); assert see() is True
+    with SessionLocal() as db: db.get(M.User, "u5").suspended = True; db.commit()
+    assert see() is False

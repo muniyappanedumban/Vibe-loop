@@ -73,6 +73,19 @@ export function SlabSimulator({ slab }: { slab: Slab }) {
   );
 }
 
+const slabText = (s: any): string => {
+  if (!s) return 'none';
+  switch (s.type) {
+    case 'flat': return `flat ${rupee(s.amount)}`;
+    case 'per_unit': return `${rupee(s.unit)} each`;
+    case 'time': return `${rupee(s.unit)} per ${s.per}`;
+    case 'graduated': case 'volume': return `${s.type}: ` + (s.tiers ?? []).map((t: any) => `${t.from}${t.to ? `–${t.to}` : '+'} at ${rupee(t.unit)}`).join(', ');
+    case 'pct_cap': return `${s.bps / 100}%${s.min != null ? `, at least ${rupee(s.min)}` : ''}, at most ${rupee(s.cap)}`;
+    case 'package': return 'packs: ' + (s.packs ?? []).map((k: any) => `${k.qty} for ${rupee(k.amount)}`).join(', ');
+    case 'free': return `first ${s.free} free, then ${slabText(s.then)}`;
+    default: return JSON.stringify(s);
+  }
+};
 /** A publish or rollback waiting for its second person: exactly what would go live, from the request itself. */
 export function PendingPublish({ version, onChanged }: { version: number; onChanged?: () => void }) {
   const pend = useApi<any[]>('/admin/prices/rule-requests'); const [why, setWhy] = useState(''); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
@@ -81,12 +94,15 @@ export function PendingPublish({ version, onChanged }: { version: number; onChan
     try { const x = await api<{ status: string; result?: { error?: string } }>(`/admin/prices/rule-requests/${r!.id}/${what}`, { method: 'POST', body: what === 'cancel' ? undefined : { note: why } });
       setMsg(x.status === 'failed' ? `Not applied: ${x.result?.error ?? 'it could not be carried out'}` : x.status === 'executed' ? 'Approved. Live now' : 'Closed. Drafts are kept'); }
     catch (e: any) { setMsg(e?.message ?? String(e)); } setBusy(false); setWhy(''); pend.reload(); onChanged?.(); };
-  const show = (k: string, v: any) => v === undefined || v === null ? '—' : k === 'price' ? rupee(v) : k === 'active' ? (v ? 'on' : 'off') : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  const show = (k: string, v: any) => v === undefined || v === null ? '—' : k === 'price' ? rupee(v) : k === 'active' ? (v ? 'on' : 'off') : k === 'slab' ? slabText(v) : String(v);
   return <div className="mt">
     {msg ? <p className="small" role="status">{msg}</p> : null}
     {pend.error ? <p className="small">Couldn't load waiting requests. <button className="btn sm ghost" onClick={pend.reload}>Retry</button></p> : null}
     {r ? <div><b>Waiting for a second person:</b> {r.summary} <span className="muted small">asked by {r.requestedBy} · expires {new Date(r.expiresAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>
-      {r.target === 'prices.rollback' ? <p className="small">Replaces every live price with version {r.payload.version} and drops all unpublished drafts. Current version: {version}.</p> :
+      {r.target === 'prices.rollback' ? <><p className="small">Goes back to version {r.payload.version} (now {version}) and drops all unpublished drafts. Every line that changes:</p>
+        <table className="tbl small"><thead><tr><th>Price</th><th>Change</th><th>Note</th></tr></thead><tbody>
+          {Object.entries<any>(r.payload.plan ?? {}).map(([code, p]) => <tr key={code}><td>{code}</td><td>{['price', 'active', 'name', 'slab'].filter(k => JSON.stringify(p.live[k] ?? null) !== JSON.stringify(p.to[k] ?? null)).map(k => `${k}: ${show(k, p.live[k])} → ${show(k, p.to[k])}`).join('; ')}</td><td>{p.why ? `Switched off: ${p.why}` : ''}</td></tr>)}
+          {Object.keys(r.payload.plan ?? {}).length === 0 ? <tr><td colSpan={3}>No live line changes.</td></tr> : null}</tbody></table></> :
         <table className="tbl small"><thead><tr><th>Price</th><th>Change</th><th>Draft by</th></tr></thead><tbody>
           {Object.entries<any>(r.payload.seen ?? {}).map(([code, s]) => <tr key={code}><td>{code}</td><td>{Object.keys(s.draft).map(k => `${k}: ${show(k, s.live[k])} → ${show(k, s.draft[k])}`).join('; ')}</td><td>{s.by}</td></tr>)}</tbody></table>}
       <div className="row small" style={{ flexWrap: 'wrap', gap: 6 }}>
