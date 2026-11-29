@@ -9,6 +9,7 @@ import Svg, { Rect, Path, Circle } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, NotReady, useToast, Field, Bar, Segmented } from '../components/UI';
 import { QuickTapEditor } from '../components/QuickTaps';
+import { DesignPicker } from '../components/DesignPicker';
 import { a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode } from '../theme/appearance';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
@@ -162,6 +163,7 @@ export function SettingsHub({ navigation }: any) {
       <Header title="Control Room" sub="Everything, in one place" />
       <QuickTapEditor />
       <AppearanceCard />
+      <DesignPicker />
       <AccessibilityCard />
       <Card>{SET_SECTIONS.map(x => <Row key={x.key} icon={x.icon as any} title={x.t} sub={x.d} onPress={() => navigation.navigate('Settings', { section: x.key })} />)}</Card>
       {menuCfg?.length ? <Card style={{ marginTop: 12 }}>

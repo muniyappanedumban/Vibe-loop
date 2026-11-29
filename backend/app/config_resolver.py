@@ -110,6 +110,8 @@ THEME_PRESETS = {
 }
 THEME_DEFAULT = {"social": "studio", "chat": "mono"}
 BASE["theme"] = {m: {"preset": THEME_DEFAULT[m], **THEME_PRESETS[m][THEME_DEFAULT[m]]} for m in ("social", "chat")}
+from . import designs as _DES  # Stage / Aura, admin on/off
+BASE["designs"] = dict(_DES.DEFAULT)
 NAV_STYLES = {"social": {"pill", "dock"}, "chat": {"dock", "pill"}}
 THEME_ENUMS = {"radius": {"sharp", "soft", "round"}, "density": {"compact", "comfy"}}
 COLOR_KEYS = {"social": ["primary", "secondary", "tertiary", "accent", "bg", "surface", "ink"], "chat": ["primary", "secondary", "accent", "bg", "surface", "ink"]}
@@ -142,7 +144,7 @@ def expand_theme_layer(t):
     return out
 def _expand(layer):
     return {**layer, "theme": expand_theme_layer(layer["theme"])} if isinstance(layer, dict) and "theme" in layer else layer
-def theme_hash(theme): return hashlib.sha1(json.dumps({k: theme[k] for k in ("social", "chat")}, sort_keys=True).encode(), usedforsecurity=False).hexdigest()[:10]  # cache key, not security
+def theme_hash(theme): return hashlib.sha1(json.dumps({k: theme[k] for k in ("social", "chat", "designs") if k in theme}, sort_keys=True).encode(), usedforsecurity=False).hexdigest()[:10]  # cache key, not security
 
 def validate_theme(theme) -> str | None:
     """Validates a (possibly partial) theme override; contrast is checked on the merged result elsewhere."""
@@ -206,7 +208,7 @@ DEFAULT_SLABS = [{"key": "starter", "name": "Starter", "minFollowers": 0, "maxFo
                  {"key": "pro", "name": "Pro", "minFollowers": 10000}]
 DEFAULT_LANGS = {"available": ["en", "as", "bn", "brx", "doi", "gu", "hi", "kn", "ks", "kok", "mai", "ml", "mni", "mr", "ne", "or", "pa", "sa", "sat", "sd", "ta", "te", "ur"], "default": "en"}
 LAYER_RE = re.compile(r"^(base|country:[A-Z]{2}|zone:[A-Z0-9_-]{1,30}|slab:[a-z0-9_-]{1,30}|lang:[a-z]{2,3})$")
-TOP_KEYS = {"menus": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
+TOP_KEYS = {"menus": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict, "designs": dict}
 
 def deep_merge(a, b):
     """b over a. dicts merge recursively; nav lists merge by item key; other values replace."""
@@ -274,6 +276,7 @@ def resolve_with(ls: dict, country: str, zone: str, slab: str, lang: str, ver: i
         if key in ls and not (key.startswith("lang:") and "theme" in ls[key]): cfg = deep_merge(cfg, _expand(ls[key]))
     if campaign:  # a live festival theme sits on top of the layers until its end time, then the normal theme returns
         cfg["theme"] = deep_merge(cfg["theme"], expand_theme_layer(campaign["theme"])); cfg["themeCampaign"] = {"key": campaign["key"], "name": campaign.get("name"), "endAt": campaign["endAt"]}
+    if ds := _DES.resolve(cfg.pop("designs", None), expand_theme_layer(campaign["theme"]) if campaign else None, deep_merge, check_contrast): cfg["theme"]["designs"] = ds
     cfg["theme"]["hash"] = theme_hash(cfg["theme"])
     if langs: cfg["languages"] = {**cfg["languages"], "available": langs.get("available", cfg["languages"]["available"]), "default": langs.get("default", "en")}
     strings = cfg["languages"].setdefault("strings", {})
@@ -373,6 +376,7 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
         for s in ice:
             if not isinstance(s, dict) or set(s) != {"urls"} or not isinstance(s["urls"], list) or not all(isinstance(x, str) and x.startswith("stun:") and len(x) < 200 for x in s["urls"]):
                 return "rtc.iceServers in config are public STUN only: [{urls: [\"stun:host:port\"]}] — put TURN in Plugs → turn"
+    if err := _DES.validate(override.get("designs")): return err
     if err := validate_menus(override.get("menus")): return err
     if err := _UA.validate(override): return err
     mn = override.get("moduleNames", {})
