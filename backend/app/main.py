@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from .config import CORS_ORIGINS, PLATFORM_FEE
 from .db import get_db, engine, Base
 from . import models as M
-from .security import (hash_password, verify_password, password_ok, make_access, current_user, require, issue_approval, consume_approval, audit)
+from .security import (hash_password, verify_password, password_ok, make_access, auth_of, current_user, require, issue_approval, consume_approval, audit)
 from .score import loop_score
 from .middleware import SecurityMiddleware
 from . import routes_identity, routes_chat, routes_config
@@ -213,9 +213,9 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
     u = M.User(email=b.email.lower(), handle=h, name=b.name, password_hash=hash_password(b.password), role="creator")
     db.add(u); db.flush(); audit(db, u.handle, "auth.signup")
     from .routes_security import start_session
-    tok = start_session(db, u, req, "sign-up")
+    tok = start_session(db, u, req, "sign-up", proved=True)
     from .refresh_tokens import issue, sid_of
-    rt = issue(db, u, sid_of(tok)); db.commit()
+    rt = issue(db, u, sid_of(tok), auth_of(tok)); db.commit()
     return {"token": tok, "refreshToken": rt, "user": user_admin_json(u)}
 @app.post("/auth/login")
 def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
@@ -227,7 +227,7 @@ def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     if u.suspended: raise HTTPException(403, "Account suspended")
     audit(db, u.handle, "auth.login")
     from .routes_security import sign_in_or_challenge
-    return sign_in_or_challenge(db, u, req, "password", {"user": user_admin_json(u)})
+    return sign_in_or_challenge(db, u, req, "password", {"user": user_admin_json(u)}, proved=True)
 @app.get("/me")
 def me(u: M.User = Depends(current_user)): return user_admin_json(u)
 

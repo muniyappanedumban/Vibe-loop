@@ -162,7 +162,7 @@ def register_verify(b: RegVerifyIn, req: Request, db: Session = Depends(get_db))
     from .v2common import user_json
     from .routes_security import sign_in_or_challenge
     accounts = db.scalars(select(M.User).where(M.User.email == u.email, M.User.verified == True).order_by(M.User.created_at)).all()  # noqa: E712
-    return sign_in_or_challenge(db, u, req, "sign-up codes", {"done": True, "user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], **login_extras(db, u)})
+    return sign_in_or_challenge(db, u, req, "sign-up codes", {"done": True, "user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], **login_extras(db, u)}, proved=True)
 
 class ResendIn(BaseModel): email: str = Field(min_length=5, max_length=200); channel: str = Field(pattern=r"^(email|sms)$")
 

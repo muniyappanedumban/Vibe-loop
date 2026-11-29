@@ -17,7 +17,7 @@ from . import models as M
 from .config import APPROVAL_SECRET, OTP_SECRET
 from .crypto_store import encrypt, decrypt
 from .ratelimit import enforce, client_ip
-from .security import make_access, current_user, current_sid, require, audit
+from .security import auth_of, make_access, current_user, current_sid, require, audit
 from .v2common import mask_ip
 
 router = APIRouter()
@@ -104,8 +104,9 @@ def device_of(req: Request) -> tuple[str, str]:
     if not did: did = "ua-" + hashlib.sha256(name.encode()).hexdigest()[:24]
     return did, name
 
-def start_session(db: Session, u: M.User, req: Request, how: str) -> str:
-    """Create the session row, log the sign-in, alert on a new device. Returns the access token. Caller commits."""
+def start_session(db: Session, u: M.User, req: Request, how: str, proved: bool = False) -> str:
+    """Create the session row, log the sign-in, alert on a new device. Returns the access token. Caller commits.
+    proved: the person just proved who they are (password, code, Google, second step). Not: an e-mail change, a device that vouches."""
     did, name = device_of(req); ip = client_ip(req)
     seen = db.scalar(select(func.count()).select_from(M.AuthSession).where(M.AuthSession.user_id == u.id, M.AuthSession.device_id == did))
     first_ever = not db.scalar(select(func.count()).select_from(M.AuthSession).where(M.AuthSession.user_id == u.id))
@@ -120,18 +121,18 @@ def start_session(db: Session, u: M.User, req: Request, how: str) -> str:
             from .session_end import after_commit
             after_commit(db, queue, u.id, "security", "New sign-in to your account", f"{name}. Not you? Open Settings → Devices and sign it out.", {"route": "Devices"}, force=True)
         except Exception: pass
-    return make_access(u, s.id)
+    return make_access(u, s.id, int(time.time()) if proved else None)
 
-def sign_in_or_challenge(db: Session, u: M.User, req: Request, how: str, extra: dict | None = None) -> dict:
+def sign_in_or_challenge(db: Session, u: M.User, req: Request, how: str, extra: dict | None = None, proved: bool = False) -> dict:
     """Shared by every sign-in path. With 2FA on, returns a short-lived ticket instead of a token."""
     if mfa_on(db, u):
         exp = int(time.time()) + MFA_TICKET_SEC
         ticket = jwt.encode({"sub": u.id, "act": "mfa", "how": how, "tv": u.token_version or 0, "exp": exp}, APPROVAL_SECRET, "HS256")
         db.commit()
         return {"mfaRequired": True, "mfaTicket": ticket, "expiresIn": MFA_TICKET_SEC}
-    tok = start_session(db, u, req, how)
+    tok = start_session(db, u, req, how, proved)
     from .refresh_tokens import issue, sid_of
-    rt = issue(db, u, sid_of(tok)); db.commit()
+    rt = issue(db, u, sid_of(tok), auth_of(tok)); db.commit()
     return {"token": tok, "refreshToken": rt, **(extra or {})}
 
 # ---------- 2FA endpoints ----------
@@ -160,9 +161,9 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
         db.commit()
         raise HTTPException(400, f"Wrong code. {ONCE}")
     if how == "recovery": event(db, u, "recovery_code_used", "", client_ip(req))
-    tok = start_session(db, u, req, f"{data.get('how', 'code')} + {how}"); audit(db, u.handle, "auth.mfa_login")
+    tok = start_session(db, u, req, f"{data.get('how', 'code')} + {how}", proved=True); audit(db, u.handle, "auth.mfa_login")
     from .refresh_tokens import issue, sid_of
-    rt = issue(db, u, sid_of(tok)); db.commit()
+    rt = issue(db, u, sid_of(tok), auth_of(tok)); db.commit()
     from .v2common import user_json
     accounts = db.scalars(select(M.User).where(M.User.email == u.email, M.User.verified == True).order_by(M.User.created_at)).all()  # noqa: E712
     left = db.scalar(select(func.count()).select_from(M.RecoveryCode).where(M.RecoveryCode.user_id == u.id, M.RecoveryCode.used_at == None))  # noqa: E711
