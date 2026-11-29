@@ -16,7 +16,7 @@ from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
-from ..routes_addons import on, need, push, who, conv_for, DAY
+from ..routes_addons import on, need, push, who, conv_for, DAY, push_always
 
 router = APIRouter()
 from ..perms import perm
@@ -153,7 +153,7 @@ def silent_reply(chk: str, b: ReplyIn, u: M.User = Depends(current_user), db: Se
     if b.answer == "need_help":
         hs = [h for h in helpers_of(db, u.id) if h != c.asker_id]
         c.alerted = hs + ([c.asker_id] if not blocked_between(db, u.id, c.asker_id) else [])
-        for h in hs: push(h, f"{u.name} needs help", c.note or "They asked for help in Silent Check — reach out now", "SilentCheck")
+        for h in hs: push_always(h, f"{u.name} needs help", c.note or "They asked for help in Silent Check — reach out now", "SilentCheck")
     db.commit(); return check_json(db, c, u)
 
 @router.delete("/addons/b17/silent/{chk}")
@@ -362,7 +362,7 @@ def poll_close(pid: str, b: CloseIn, u: M.User = Depends(current_user), db: Sess
     when = datetime.fromtimestamp(p.slots[slot] / 1000, timezone.utc).strftime("%a %d %b, %H:%M UTC")
     c = db.get(M.Conv, p.conv_id)
     for m in (c.members if c else []):
-        if m != u.id: push(m, f"{p.title}: it's set", when + (f" · {p.place}" if p.place else ""), "PollOfPlans", {"convId": p.conv_id})
+        if m != u.id: push_always(m, f"{p.title}: it's set", when + (f" · {p.place}" if p.place else ""), "PollOfPlans", {"convId": p.conv_id})
     return poll_json(db, p, u)
 
 @router.delete("/addons/b17/plan-polls/{pid}")

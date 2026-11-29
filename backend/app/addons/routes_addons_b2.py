@@ -17,7 +17,7 @@ from ..db import get_db
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
-from ..routes_addons import on, need, push, who
+from ..routes_addons import on, need, push, who, push_always
 
 router = APIRouter()
 from ..perms import perm
@@ -285,7 +285,7 @@ def admin_spot_add(b: SpotIn, a: M.User = Depends(STAFF), db: Session = Depends(
     if s := db.scalar(select(Spotlight).where(Spotlight.user_id == t.id)): s.reason = b.reason.strip()
     else:
         s = Spotlight(user_id=t.id, reason=b.reason.strip(), position=(db.scalar(select(func.max(Spotlight.position))) or 0) + 1, added_by=a.handle); db.add(s)
-        push(t.id, "You're on the Spotlight Wall", b.reason.strip(), "SpotlightWall")
+        push_always(t.id, "You're on the Spotlight Wall", b.reason.strip(), "SpotlightWall")
     audit(db, a.handle, "addons.spotlight_add", f"{t.handle} {b.reason[:80]}"); db.commit(); return spot_json(db, s, None)
 class OrderIn(BaseModel): ids: list[str] = Field(min_length=1, max_length=200)
 @router.put("/admin/addons/b2/spotlight/order")

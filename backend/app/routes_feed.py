@@ -58,7 +58,8 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
     q = select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None))  # noqa: E712
     if blocked: q = q.where(M.Post.author_id.not_in(blocked))
     if mode == "circle":
-        mine = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow"))) | set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id)))
+        from .v2common import followed_by, friends_of
+        mine = set(followed_by(db, u.id)) | set(friends_of(db, u.id))
         q = q.where(M.Post.author_id.in_(mine | {u.id}))
     if mode in ("mood", "interests"):
         if not tag: raise HTTPException(400, "Pick a mood or interest")
@@ -67,7 +68,8 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
         q = q.where(M.Post.at > M.now_ms() - 7 * 86_400_000).order_by((M.Post.shares * 20 + M.Post.views).desc(), M.Post.at.desc(), M.Post.id)
     elif mode == "foryou":
         # For You: engagement with time decay (Hacker-News style) + a boost for people you follow / are friends with.
-        follows = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow"))) | set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id)))
+        from .v2common import followed_by, friends_of
+        follows = set(followed_by(db, u.id)) | set(friends_of(db, u.id))
         age_h = (M.now_ms() - M.Post.at) / 3_600_000.0
         # Feed Dial (user-owned): friends 0..1 scales the boost for people you know (0 = pure discovery);
         # hype 0..1 raises how much raw engagement counts vs. freshness (0 = calm, recent-first).
