@@ -4,7 +4,7 @@ import nacl from 'tweetnacl'; import { decodeUTF8, encodeBase64 } from 'tweetnac
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { VaultGate, useCovered } from '../../src/components/VaultGate';
+import { VaultGate, useCovered, withVault } from '../../src/components/VaultGate';
 import { gate } from '../../src/components/Gate';
 import { useVault, vaultNow } from '../../src/chat/vault';
 import { callRang, chatMayLoad } from '../../src/lib/vaultState';
@@ -43,6 +43,13 @@ const has = (t: string) => el.innerText.includes(t) || el.textContent!.includes(
       await U('222222'); ok('gate() decoy, ' + what + ': missing', made === 0 && !has('RAWSCREEN') && !has('LAYOUT') && has('missing')); V.getState().lock();
       await go2(G, 'cv_a'); ok('gate() another chat, ' + what + ': shown', b ? has('LAYOUT') && made === 0 : made === 1); await U('111111'); await go2(G, 'cv_v'); ok('gate() real PIN, ' + what + ': shown', b ? has('LAYOUT') : made === 1); V.getState().lock(); }
     flags.bp = null; await go2(GC, 'cv_v'); ok('gate() a call rings', made === 1); flags.screens = { ChatRoom: false }; await go2(G, 'cv_a'); ok('gate() switched off: notice, not the screen', made === 0 && has('turned off')); flags.screens = {}; }
+  // ---- screens gated at their export
+  { let made = 0, gone = 0, cov: any; const X = () => { cov = useCovered(); useEffect(() => { made++; return () => { gone++; }; }, []); return <div>RAWSCREEN</div>; }; const W = withVault('ChatRoom', X); const G = gate('ChatRoom', W);
+    const put = async (n: any) => { await fresh(); made = gone = 0; flushSync(() => root.render(n)); await tick(); }; const pads = () => el.textContent!.split('Enter Vault PIN').length - 1; const p = { params: { id: 'cv_v' } };
+    V.getState().lock(); await put(<W route={p} navigation={nav} />); ok('export gate alone, locked: pad, not mounted', made === 0 && pads() === 1); await U('222222'); ok('export gate alone, decoy: missing', made === 0 && has('missing')); V.getState().lock();
+    await put(<G route={p} navigation={nav} />); ok('twice, locked: one pad', made === 0 && pads() === 1); await U('111111'); ok('twice, real PIN: shown once', made === 1 && has('RAWSCREEN')); calls.length = 0; flushSync(() => AppState.emit('inactive')); await tick(); ok('twice, left: one pad, kept, told it is covered', pads() === 1 && gone === 0 && cov === true && backs.length === 1); await U('111111'); ok('twice, back: refreshed once', gone === 0 && cov === false && calls.join() === 'open cv_v,read cv_v'); V.getState().lock();
+    for (const [n, o] of [['another chat', { screen: 'ChatRoom', params: { id: 'cv_a' } }], ['no parameters', { screen: 'ChatRoom' }], ['a call', { screen: 'Call', params: p.params }], ['another screen', { screen: 'Pacts', params: {} }]] as any) { await put(<VaultGate {...o} navigation={nav}><W route={p} navigation={nav} /></VaultGate>); ok('inside a gate for ' + n + ': still asks', made === 0 && pads() === 1); }
+    await put(<VaultGate screen="ChatRoom" params={{ id: 'cv_v' }} navigation={nav}><W route={p} navigation={nav} /></VaultGate>); ok('inside a split view with its own gate: one pad', made === 0 && pads() === 1); }
   // ---- review fixes
   const { Platform } = await import('./rn'); (Platform as any).OS = 'ios';
   V.getState().lock(); await U('111111'); await fresh(); await show({ id: 'cv_v' }); (Platform as any).OS = 'web'; (window as any).fld.focus(); const had = document.activeElement === (window as any).fld; flushSync(() => V.getState().lock()); await tick();

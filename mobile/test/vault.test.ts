@@ -60,6 +60,13 @@ test('every stack screen goes through gate(), and gate() through the vault gate'
   const gate = read('src/components/Gate.tsx'); const body = gate.slice(gate.indexOf('const Gated ='), gate.indexOf('Gated.displayName')); assert.equal([...body.matchAll(/\bComp\b/g)].length, 1); assert.equal([...body.matchAll(/\bBlueprintScreen\b/g)].length, 1); assert.doesNotMatch(gate, /createElement/); assert.equal([...gate.matchAll(/<Comp\b/g)].length, 1); assert.match(gate, /<VaultGate screen=\{key\} params=\{props\.route\?\.params\} navigation=\{props\.navigation\}>\{bp \? <BlueprintScreen layout=\{bp\} navigation=\{props\.navigation\} \/> : <Comp \{\.\.\.props\} \/>\}<\/VaultGate>/);
   assert.equal([...gate.matchAll(/<BlueprintScreen\b/g)].length, 1, 'a server layout is inside the gate too'); assert.equal([...gate.matchAll(/\breturn </g)].length, 1, 'no second way out that shows a screen');
 });
+test('the chat screens are gated where they are exported, and the bare screen is not', () => {
+  const at: Record<string, string> = { ChatRoom: 'chat/screens/Chats.tsx', ChatMedia: 'chat/screens/ChatMedia.tsx', GroupInfo: 'chat/screens/GroupInfo.tsx', SnapView: 'chat/screens/Parity.tsx', WatchParty: 'screens/Chains.tsx' };
+  assert.deepEqual(Object.keys(at).sort(), [...CHAT_SCREENS].sort());
+  for (const [n, f] of Object.entries(at)) { const s = read('src/' + f); const inner = n === 'WatchParty' ? "withParams\\(WatchPartyScreen, \\['convId'\\], 'Watch party'\\)" : n + 'Screen';
+    assert.match(s, new RegExp(`^export const ${n} = withVault\\('${n}', ${inner}\\);$`, 'm'), n); assert.match(s, new RegExp(`^function ${n}Screen\\(`, 'm'), n);
+    assert.equal([...s.matchAll(new RegExp(`\\b${n}Screen\\b`, 'g'))].length, 2, n + 'Screen is named only where it is made and where it is wrapped'); assert.match(s, /import \{[^}]*\bwithVault\b[^}]*\} from '[./]*components\/VaultGate'/); assert.doesNotMatch(s, /export \* |export default|(const|function|let) withVault\b/); }
+});
 test('tabs take no chat id', () => { const app = read('App.tsx'); for (const t of ['SOCIAL_TABS', 'CHAT_TABS']) assert.doesNotMatch(app.match(new RegExp(`const ${t}[^=]*= \\{([^}]*)\\}`))![1], /ChatRoom|ChatMedia|GroupInfo/); });
 const files = (readdirSync(root + 'src', { recursive: true }) as string[]).filter(f => /\.tsx?$/.test(f));
 test('no screen lists chats, search results or starred messages without asking what may be shown', () => {

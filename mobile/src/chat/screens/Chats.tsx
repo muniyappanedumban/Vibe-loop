@@ -37,7 +37,7 @@ import { online, call } from '../../lib/api';
 import { useRealtime, typingIn } from '../../lib/realtime';
 import { watchConv } from '../useChat';
 import { useVoiceRecorder, VoicePlayer } from '../VoiceNote';
-import { useCovered } from '../../components/VaultGate';
+import { useCovered, withVault } from '../../components/VaultGate';
 import { useShown, useVault, useVaultForCounts, vaultNow } from '../vault';
 import { shownChat } from '../../lib/vaultRules';
 import { hushUnreadChats } from '../../lib/counts';
@@ -137,7 +137,7 @@ function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void;
   );
 }
 
-export function ChatRoom({ navigation, route }: any) {
+function ChatRoomScreen({ navigation, route }: any) {
   const shown = useShown();
   const id = route?.params?.id; const st = useChat(); const c = st.convs.find(x => x.id === id); const outbox = useOutbox(s => s.items); const netOn = useOutbox(s => s.online);
   const msgs = [...(st.msgs[id] ?? []), ...chat.pendingFor(id)]; void outbox;
@@ -297,6 +297,7 @@ export function ChatRoom({ navigation, route }: any) {
     </KeyboardAvoidingView>
   );
 }
+export const ChatRoom = withVault('ChatRoom', ChatRoomScreen);
 function useKeyboardOpen() {
   const [open, setOpen] = useState(false);
   useEffect(() => {
