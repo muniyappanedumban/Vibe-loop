@@ -30,6 +30,8 @@ const me = () => useSession.getState().activeId;
 const deps: Deps = {
   secure: web ? { get: async k => ls()?.getItem(k) ?? null, set: async (k, v) => { ls()?.setItem(k, v); } } : { get: k => SecureStore.getItemAsync(k), set: (k, v) => SecureStore.setItemAsync(k, v) },
   plain: web ? null : { get: k => AsyncStorage.getItem(k), set: (k, v) => AsyncStorage.setItem(k, v) },
+  hydrated: () => useSession.persist.hasHydrated(),
+  tabs: web ? { ok: !!(globalThis as any).navigator?.locks, run: f => (globalThis as any).navigator.locks.request('vibeloop.vault', f) } : undefined,
   me, signedIn: () => useSession.getState().accounts.map(a => a.id), chats: () => useChat.getState().convs.map(c => c.id), clock: () => performance.now(),
   fast: (salt, pin) => encodeBase64(nacl.hash(decodeUTF8(`${salt}:${pin}`))), newSalt: () => encodeBase64(nacl.randomBytes(16)),
   newKdf: async () => ({ salt: encodeBase64(nacl.randomBytes(16)), rounds: await rounds() }), wrap: async (f, k) => encodeBase64(await deriveKey(f, decodeBase64(k.salt), k.rounds)),
@@ -38,6 +40,7 @@ type Vault = VaultState & Omit<ReturnType<typeof vaultStore>, 'idle'>;
 export const useVault = create<Vault>((set, get) => ({ ...START, ...vaultStore(deps, get, p => set(p)) }));
 setInterval(() => useVault.getState().keep(false), 10_000); setInterval(() => useVault.getState().keep(true), 300_000);   // so a restart goes on where it was
 AppState.addEventListener('change', st => { const v = useVault.getState(); if (st !== 'active') { v.lock(); v.keep(true); } else v.load(); });  // panic-safe: leaving the app locks the vault
+useSession.persist.onFinishHydration(() => { useVault.getState().hydrated(); });
 useSession.subscribe((s, p) => { if (s.activeId !== p.activeId) useVault.getState().load(); });
 useChat.subscribe((s, p) => { if (s.convs !== p.convs) useVault.getState().chatsChanged(); });
 
@@ -83,12 +86,12 @@ export function VaultWait({ navigation }: { navigation?: any }) {
 
 const WHY = (v: VaultState) => v.why === 'read' ? 'This phone’s secure storage couldn’t be read, so chats stay closed. Nothing was changed.' : v.why ? (v.why === 'lost' ? 'This account had a vault on this phone, but its data is gone (a restored phone, or secure storage was cleared).' : 'The vault’s data on this phone can’t be understood.') + ' Chats stay closed until you reset the vault.' : v.ready && !v.saved ? 'This chat can’t be opened here.' : 'Loading…';
 /** Reset shows the hidden chats again, so it needs the phone owner's own unlock (fingerprint / face / device PIN) first. A browser can't ask for that. */
-function Reset({ title, onError }: { title: string; onError: (m: string) => void }) {
+function Reset({ title, onError, mine = false }: { title: string; onError: (m: string) => void; mine?: boolean }) {
   const v = useVault(); if (web) return <Text style={[ct.small, { marginTop: 12 }]}>A browser can’t confirm that it’s you, so the vault can’t be reset here.</Text>;
   return <CBtn kind="ghost" title={title} style={{ marginTop: 12 }} onPress={async () => {
-    const n = v.visitNo(); const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Confirm it’s you to reset the vault' }).catch(() => ({ success: false }));
-    if (!r.success) return onError('Phone unlock is needed to reset the vault. If this phone has no screen lock, set one first.');
-    await v.reset(n).catch(() => onError('Couldn’t save. Nothing was changed. Try again.')); }} />;
+    const n = v.visitNo(); const r = await LocalAuthentication.authenticateAsync({ promptMessage: mine ? 'Confirm it’s you' : 'Confirm it’s you to reset the vault' }).catch(() => ({ success: false }));
+    if (!r.success) return onError('Phone unlock is needed. If this phone has no screen lock, set one first.');
+    await (mine ? v.admit(n) : v.reset(n)).catch(e => onError(/Account/.test(e?.message) ? 'The account was changed, so nothing was done. Try again.' : /None of|browser/.test(e?.message) ? e.message : 'Couldn’t save. Nothing was changed. Try again.')); }} />;
 }
 function Again() { const v = useVault(); const [err, setErr] = useState(''); return <>{v.why === 'read' ? <CBtn kind="ghost" title="Try again" style={{ marginTop: 12 }} onPress={() => { v.load(); }} /> : v.why ? <Reset title="Reset vault" onError={setErr} /> : null}{err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10 }]}>{err}</Text> : null}</>; }
 
@@ -119,7 +122,7 @@ function VaultPage({ navigation }: any) {
   useEffect(() => { v.load(); }, []);
   if (!on) return <CScreen><CHeader title="Hidden Vault" /><Text style={ct.small}>Hidden Vault is switched off.</Text></CScreen>;
   if (!v.ready) return <CScreen><CHeader title="Hidden Vault" /><Text style={ct.small}>{WHY(v)}</Text><Again /></CScreen>;
-  if (v.theirs) return <CScreen><CHeader title="Hidden Vault" /><Text style={ct.small}>This phone has a vault from before vaults were kept per account, and it isn’t known to be this account’s. Its PIN isn’t asked here. If it is yours, open Hush while online so your chats load. To start a vault of your own, confirm with this phone’s unlock: the other vault stays as it is; chats of this account that are in it come back to your list.</Text><Reset title="Start my own vault" onError={setErr} />{err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10 }]}>{err}</Text> : null}</CScreen>;
+  if (v.theirs) return <CScreen><CHeader title="Hidden Vault" /><Text style={ct.small}>This phone has a vault from before vaults were kept per account, and it isn’t known to be this account’s. Its PIN isn’t asked here. If it is yours, confirm with this phone’s unlock, then its PIN is asked. To start a vault of your own, confirm with this phone’s unlock: the other vault stays as it is; chats of this account that are in it come back to your list.</Text><Reset mine title="This vault is mine" onError={setErr} /><Reset title="Start my own vault" onError={setErr} />{err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10 }]}>{err}</Text> : null}</CScreen>;
   if (!v.saved) return (
     <CScreen><CHeader title="Hidden Vault" sub="On this phone only" />
       {step !== 'decoy' ? <PinPad title={first ? 'Repeat your Vault PIN' : 'Choose a 6-digit Vault PIN'} sub={WEB + "Works on this phone only: your other phones and the web still show these chats, and notifications still name them. Separate from your phone lock. We can't recover it — if you forget it, resetting the vault moves its chats back to your list."} onDone={p => {
