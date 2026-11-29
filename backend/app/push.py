@@ -100,13 +100,15 @@ def slot(v: dict, now: int, per_hour: int | None = None) -> tuple[int | None, di
     return held, {"at": at + [now], "held": 0}
 
 BYE = ("You were signed out on this phone", "If this wasn't you, secure your account.")
-def farewell(uid: str, tokens: list[str]): _submit(_farewell, uid, tokens)
-def _farewell(uid: str, tokens: list[str]):
+BYES = {"out": BYE, "deleting": ("Your VibeLoop account is set to be deleted", "If this wasn't you, sign in to stop it."), "deleted": ("VibeLoop", "Your VibeLoop account was deleted.")}
+def farewell(uid: str, tokens: list[str], words: str = "out"): _submit(_farewell, uid, tokens, words)
+def _farewell(uid: str, tokens: list[str], words: str = "out"):
     """The last line a phone gets when someone else ended its sign-in (session_end). Fixed words, no data. Limited PER PHONE: one person's made-up tokens
     can't use up the limit of a real one. Like the other security pushes it goes out whatever is switched off. The tokens are gone already: nothing is retried."""
     import hashlib
+    title, body = BYES[words]
     def free(t):
-        try: return _security_slot(uid, f"{BYE[0]}:{hashlib.sha256(t.encode()).hexdigest()}") is not None
+        try: return _security_slot(uid, f"{title}:{hashlib.sha256(t.encode()).hexdigest()}") is not None
         except Exception as e: log.warning("security push limit not checked (%s)", type(e).__name__); return True
     db = SessionLocal()
     try:
@@ -116,7 +118,7 @@ def _farewell(uid: str, tokens: list[str]):
         from .routes_integrations import get_config
         cfg = get_config(db, "expo") or {}; hdr = {"Accept": "application/json", "Content-Type": "application/json"}
         if cfg.get("accessToken"): hdr["Authorization"] = f"Bearer {cfg['accessToken']}"
-        msgs = [{"to": t, "title": BYE[0], "body": BYE[1], "data": {}, "sound": "default", "channelId": "account", "priority": "high"} for t in tokens]
+        msgs = [{"to": t, "title": title, "body": body, "data": {}, "sound": "default", "channelId": "account", "priority": "high"} for t in tokens]
         try:
             r = httpx.post(EXPO_URL, json=msgs, headers=hdr, timeout=10); tk = (r.json() or {}).get("data") if r.status_code == 200 else None
             if not isinstance(tk, list): tk = [{"message": f"HTTP {r.status_code}"}] * len(msgs)
@@ -240,6 +242,9 @@ def add_token(b: TokenIn, u: M.User = Depends(current_user), sid: str | None = D
     from .realtime import feature
     if not feature(db, u, "push"): raise HTTPException(403, "Not enabled")
     if b.provider == "expo" and not (b.token.startswith("ExponentPushToken[") or b.token.startswith("ExpoPushToken[")): raise HTTPException(400, "Expo tokens look like ExponentPushToken[…]")
+    if sid:   # waits for whatever is ending this sign-in right now, and doesn't register for one that has ended
+        s = db.scalar(select(M.AuthSession).where(M.AuthSession.id == sid).with_for_update(read=True).execution_options(populate_existing=True))
+        if not s or s.revoked_at: raise HTTPException(401, "Session ended — sign in again")
     t = db.get(M.PushToken, b.token)
     if t: t.user_id, t.platform, t.provider, t.at, t.session_id = u.id, b.platform, b.provider, M.now_ms(), sid  # a device moves to the account signed in now
     else:

@@ -12,17 +12,17 @@ from . import models as M
 from .config import ACCESS_TTL_MIN
 
 
-def drop_tokens(db: Session, uid: str, sids: list[str] | None = None, tell: bool = False, by: str | None = None):
+def drop_tokens(db: Session, uid: str, sids: list[str] | None = None, tell: bool = False, by: str | None = None, words: str = "out"):
     """sids None: every phone of this person. Caller commits. tell: the phones being dropped get one last fixed line once that is committed, except the
     one that asked for it (by = its session)."""
     P = M.PushToken; where = [P.user_id == uid]
     if sids is not None: where.append(or_(P.session_id.is_(None), P.session_id.in_(sids)))
     if tell:
         rows = db.execute(select(P.token, P.session_id).where(*where, P.provider == "expo")).all()
-        if toks := [t for t, s in rows if not by or s != by]: db.info.setdefault("vl_bye", []).append((uid, toks))
+        if toks := [t for t, s in rows if not by or s != by]: db.info.setdefault("vl_bye", []).append((uid, toks, words))
     db.execute(delete(P).where(*where), execution_options={"synchronize_session": False})
 
-def end(db: Session, uid: str, sids: list[str] | None = None, keep: str | None = None, tell: bool = True, by: str | None = None) -> list[str]:
+def end(db: Session, uid: str, sids: list[str] | None = None, keep: str | None = None, tell: bool = True, by: str | None = None, words: str = "out") -> list[str]:
     """End these sessions of this person (None: all that are running, except `keep`; also one made earlier in this very transaction, so make the new
     sign-in after it). Returns the ones ended now. Caller commits."""
     S = M.AuthSession; q = select(S.id).where(S.user_id == uid, S.revoked_at.is_(None))
@@ -30,7 +30,7 @@ def end(db: Session, uid: str, sids: list[str] | None = None, keep: str | None =
     if keep: q = q.where(S.id != keep)
     ids = list(db.scalars(q))
     if ids: db.execute(update(S).where(S.id.in_(ids), S.revoked_at.is_(None)).values(revoked_at=M.now_ms()))
-    drop_tokens(db, uid, None if sids is None and not keep else ids, tell, by)
+    drop_tokens(db, uid, None if sids is None and not keep else ids, tell, by, words)
     return ids
 
 # Only the outermost commit sends. A savepoint that is released or rolled back decides nothing (push.farewell asks the database again which tokens are
@@ -41,8 +41,8 @@ def _bye(session):
     items = session.info.pop("vl_bye", None)
     if not items: return
     from . import push
-    for uid, toks in items:
-        try: push.farewell(uid, toks)
+    for uid, toks, words in items:
+        try: push.farewell(uid, toks, words)
         except Exception: push.log.warning("sign-out push could not be queued")   # the sign-out itself is already saved
 
 @event.listens_for(Session, "after_transaction_end")
@@ -70,6 +70,7 @@ def live(db: Session, u: M.User) -> list[M.PushToken]:
 def phones_of(db: Session, uid: str, sid: str | None) -> list[dict]:
     """The push tokens of one sign-in, to be kept for the one that replaces it (move_phones, after end())."""
     if not sid: return []
+    db.scalar(select(M.AuthSession.id).where(M.AuthSession.id == sid).with_for_update())   # a registration with the old sign-in has either landed before this, or waits and is refused
     return [{"token": t.token, "user_id": uid, "platform": t.platform, "provider": t.provider} for t in db.scalars(select(M.PushToken).where(M.PushToken.user_id == uid, M.PushToken.session_id == sid))]
 
 def move_phones(db: Session, phones: list[dict], sid: str | None):

@@ -178,7 +178,7 @@ def bye(monkeypatch):
     sent = []
     class R: status_code = 200
     R.json = lambda self: {"data": []}
-    monkeypatch.setattr(push, "SYNC", True); monkeypatch.setattr(push.httpx, "post", lambda url, json=None, **k: (sent.extend(m for m in json if m["title"] == push.BYE[0]), R())[1])
+    monkeypatch.setattr(push, "SYNC", True); monkeypatch.setattr(push.httpx, "post", lambda url, json=None, **k: (sent.extend(m for m in json if (m["title"], m["body"]) in push.BYES.values()), R())[1])
     sent_to = lambda: sorted(re.search(r"ses(\w+)", m["to"]).group(1) for m in sent if "[ses" in m["to"])
     return sent, sent_to
 
@@ -186,15 +186,45 @@ def test_bye_words_are_fixed_and_carry_nothing(client, three, bye):
     client.delete(f"/me/sessions/{sid(three[0])}", headers=three[1])
     assert bye[1]() == ["1", "old"] and all((m["title"], m["body"], m["data"]) == (*push.BYE, {}) for m in bye[0])
 
-def test_bye_to_everyone_but_the_phone_that_asked(client, three, bye):
-    client.post("/auth/logout-all", headers=three[0]); assert bye[1]() == ["2", "old"]
+def test_bye_sign_out_everywhere_tells_the_asking_phone_too(client, three, bye):
+    client.post("/auth/logout-all", headers=three[0]); assert bye[1]() == ["1", "2", "old"]
 
 def test_bye_revoke_others(client, three, bye): client.post("/me/sessions/revoke-others", headers=three[1]); assert bye[1]() == ["1", "old"]
 def test_bye_staff(client, three, bye, admin): client.post(f"/admin/users/{UID}/sessions/revoke", headers=admin); assert bye[1]() == ["1", "2", "old"]
 def test_bye_2fa_reset(client, three, bye, admin): client.post(f"/admin/users/{UID}/2fa-reset", headers=admin); assert bye[1]() == ["1", "2", "old"]
 def test_no_bye_for_an_own_sign_out(client, three, bye): client.post("/auth/logout", headers=three[0]); assert bye[1]() == []
 def test_no_bye_when_revoking_oneself(client, three, bye): client.delete(f"/me/sessions/{sid(three[0])}", headers=three[0]); assert "1" not in bye[1]()
-def test_bye_when_an_erasure_is_scheduled(client, three, bye): client.post("/me/delete", headers=three[0], json={"confirm": client.get("/me", headers=three[0]).json()["handle"]}); assert bye[1]() == ["2", "old"]
+@pytest.mark.parametrize("grace", [7, 0])
+def test_bye_when_an_erasure_is_asked_for(client, three, bye, monkeypatch, grace):
+    from app import routes_trust as RT
+    real = RT.ua; monkeypatch.setattr(RT, "ua", lambda db, k: grace if k == "privacy.deletionGraceDays" else real(db, k))
+    r = client.post("/me/delete", headers=three[0], json={"confirm": client.get("/me", headers=three[0]).json()["handle"]}); assert r.status_code == 200, r.text
+    assert bye[1]() == ["2", "old"] and {(m["title"], m["body"]) for m in bye[0]} == {push.BYES["deleting" if grace else "deleted"]}
+
+def test_the_hourly_purge_tells_nobody(client, three, bye):
+    from app.routes_trust import purge_user
+    with SessionLocal() as db: purge_user(db, db.get(M.User, UID), "system"); db.commit()
+    assert bye[1]() == [] and tokens() == []
+
+def _race(client, h, first):
+    """A registration with the old sign-in against an ending that has locked or changed the session."""
+    import threading, time
+    out = {}
+    with SessionLocal() as db:
+        first(db); t = threading.Thread(target=lambda: out.update(r=client.post("/push/token", headers=h, json={"token": T % "race", "platform": "ios"}).status_code)); t.start(); time.sleep(0.6)
+        waiting = t.is_alive(); yield db; db.commit()
+    t.join(10); out["waited"] = waiting; yield out
+
+def test_a_registration_during_the_ending_waits_and_is_refused(client, three):
+    g = _race(client, three[0], lambda db: session_end.phones_of(db, UID, sid(three[0]))); db = next(g); session_end.end(db, UID); out = next(g)
+    assert out == {"r": 401, "waited": True} and tokens() == []
+
+def test_a_registration_that_landed_before_moves_along(client, three):
+    reg(client, three[0], "race")
+    with SessionLocal() as db:
+        mine = session_end.phones_of(db, UID, sid(three[0])); session_end.end(db, UID); s = M.AuthSession(user_id=UID, device_id="d", device_name="d", ip=""); db.add(s); db.flush(); session_end.move_phones(db, mine, s.id); db.commit(); new = s.id
+    assert tokens() == ["1", "race"]
+    with SessionLocal() as db: assert db.get(M.PushToken, T % "race").session_id == new
 
 def test_bye_only_after_the_outermost_commit(client, three, bye):
     with SessionLocal() as db: session_end.end(db, UID); db.rollback(); db.commit()

@@ -73,9 +73,10 @@ def request_delete(b: DeleteIn, req: Request, u: M.User = Depends(current_user_a
     db.add(M.PrivacyRequest(user_id=u.id, kind="deletion", status="scheduled"))
     sec_event(db, u, "deletion_scheduled", f"in {grace} days", req); audit(db, u.handle, "privacy.self_delete", f"grace={grace}d")
     if grace == 0:
+        from .session_end import drop_tokens; drop_tokens(db, u.id, tell=True, by=sid, words="deleted")
         purge_user(db, u, "self"); db.commit(); return {"deleted": True}
     # sign out every device: coming back and signing in is how you cancel
-    from .session_end import end; end(db, u.id, by=sid)   # someone else may have asked for it: the other phones are told
+    from .session_end import end; end(db, u.id, by=sid, words="deleting")   # someone else may have asked for it: the other phones are told
     u.token_version = (u.token_version or 0) + 1
     db.commit(); return deletion_json(u)
 

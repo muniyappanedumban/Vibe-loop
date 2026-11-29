@@ -177,9 +177,10 @@ def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
                                 {"user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], **login_extras(db, u)})
 
 @router.post("/auth/logout-all")
-def logout_all(u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
+def logout_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .session_end import end
-    end(db, u.id, by=sid)   # every phone is signed out; each registers again when it signs in
+    end(db, u.id)   # the asking phone is told too: a copied sign-in shares its session
+    # every phone is signed out; each registers again when it signs in
     u.token_version = (u.token_version or 0) + 1; audit(db, u.handle, "auth.logout_all"); db.commit(); return {"ok": True}
 
 # ---------- identity ----------
