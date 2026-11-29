@@ -87,7 +87,7 @@ function Story({ d, hush }: { d: Reel; hush: boolean }) {
   </> });
   return (
     <View style={{ alignItems: 'center' }}>
-      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} focusable accessibilityLabel="LifeReel cards, swipe or use arrow keys" {...({ tabIndex: 0 } as any)} style={{ width: w }} onScroll={e => setI(Math.round(e.nativeEvent.contentOffset.x / w))} scrollEventThrottle={32}>
+      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} focusable accessibilityLabel="Loop Diary cards, swipe or use arrow keys" {...({ tabIndex: 0 } as any)} style={{ width: w }} onScroll={e => setI(Math.round(e.nativeEvent.contentOffset.x / w))} scrollEventThrottle={32}>
         {cards.map(c => (
           <LinearGradient key={c.key} colors={c.colors as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.card, { width: w }]}>
             <FadeInUp key={`${c.key}-${i === cards.indexOf(c)}`}>{c.body}</FadeInUp>
@@ -119,16 +119,16 @@ export function LifeReel({ navigation, route }: any) {
   const [aud, setAud] = useState<'friends' | 'link'>('friends'); const [shared, setShared] = useState<{ id: string; url: string } | null>(null); const [busy, setBusy] = useState(false);
   const convs = useChat(s => s.convs);
   useEffect(() => { if (!online()) return; setD(null); setErr(null);
-    call<any>('GET', sharedId ? `/lifereel/${sharedId}` : `/me/lifereel?period=${period}`).then(r => { setD(r); if (sharedId) setHush((r.sections ?? []).includes('hush')); }).catch(e => setErr(e.status === 403 ? 'LifeReel is switched off right now.' : e.message)); }, [period, sharedId]);
+    call<any>('GET', sharedId ? `/lifereel/${sharedId}` : `/me/lifereel?period=${period}`).then(r => { setD(r); if (sharedId) setHush((r.sections ?? []).includes('hush')); }).catch(e => setErr(e.status === 403 ? 'Loop Diary is switched off right now.' : e.message)); }, [period, sharedId]);
   useEffect(() => { if (sheet && !convs.length) chat.ensure?.(); }, [sheet]);
   const sections = useMemo(() => pick.filter(s => s !== 'hush' || hush), [pick, hush]);
   const share = async () => { setBusy(true); try { const r = await call<any>('POST', '/me/lifereel/share', { period, sections: hush ? Array.from(new Set([...sections, 'hush'])) : sections, audience: aud }); setShared(r); show(aud === 'link' ? 'Link ready' : 'Shared with your friends'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const send = async (convId: string) => { if (!shared) return; try { await call('POST', `/me/lifereel/shares/${shared.id}/send`, { convId }); show('Sent'); } catch (e: any) { show(e.message, 'err'); } };
-  const pdf = async () => { setBusy(true); try { show(await downloadPdf(sharedId ? `/lifereel/${sharedId}.pdf` : `/me/lifereel.pdf?period=${period}${hush ? '&hush=true' : ''}`, `LifeReel-${(d?.you?.handle ?? 'me').replace('@', '')}`)); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
-  if (!on && !sharedId) return <Screen><Header title="LifeReel" /><Card><Text style={T.small}>LifeReel is switched off right now.</Text></Card></Screen>;
+  const pdf = async () => { setBusy(true); try { show(await downloadPdf(sharedId ? `/lifereel/${sharedId}.pdf` : `/me/lifereel.pdf?period=${period}${hush ? '&hush=true' : ''}`, `LoopDiary-${(d?.you?.handle ?? 'me').replace('@', '')}`)); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  if (!on && !sharedId) return <Screen><Header title="Loop Diary" /><Card><Text style={T.small}>Loop Diary is switched off right now.</Text></Card></Screen>;
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title="LifeReel" sub={sharedId ? `${d?.you?.name ?? 'A friend'}'s story` : 'Your VibeLoop story, in cards'} />
+      <Header title="Loop Diary" sub={sharedId ? `${d?.you?.name ?? 'A friend'}'s story` : 'Your VibeLoop story, in cards'} />
       {!sharedId ? <Segmented options={[{ key: 'all', label: 'All time' }, { key: 'year', label: 'This year' }, { key: 'month', label: 'This month' }]} value={period} onChange={setPeriod} style={{ marginBottom: S.md }} /> : null}
       {err ? <Card><Text style={T.small}>{err}</Text></Card> : !d ? <SkeletonCard /> : <Story d={d} hush={hush} />}
       {d && !sharedId ? (<>
@@ -136,7 +136,7 @@ export function LifeReel({ navigation, route }: any) {
           <Row icon="lock" title="Include Hush counts" sub="Messages, calls and minutes — never content. Off unless you turn it on." right={<Toggle value={hush} onChange={setHush} label="Include Hush counts" />} />
         </Card>
         <Card style={{ marginTop: S.md }}>
-          <Row icon="check" title="Bucket list" sub="Add dreams, tick them off with a photo; they show up in your LifeReel" onPress={() => navigation.navigate('BucketBoard')} />
+          <Row icon="check" title="Bucket list" sub="Add dreams, tick them off with a photo; they show up in your Loop Diary" onPress={() => navigation.navigate('BucketBoard')} />
         </Card>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md }}>
           <Btn title="Share" icon="send" style={{ flex: 1 }} onPress={() => setSheet(s => !s)} />

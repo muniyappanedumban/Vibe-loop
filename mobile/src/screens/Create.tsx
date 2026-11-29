@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { templateLabel } from '../lib/templateLabel';
 import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Line } from 'react-native-svg';
@@ -45,7 +46,7 @@ export function CreateHub({ navigation }: any) {
       </Section>
       <Section title="Style presets">
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {([['Cinema', 'Cinema'], ['Shorts', 'Shorts'], ['Comedy', 'Comedy short'], ['Educational', 'Educational'], ['Podcast', 'Podcast clip'], ['Series', 'Series episode']] as const).map(([p, tpl]) => <Chip key={p} label={p} icon="spark" onPress={() => navigation.navigate('NewLoop', { template: tpl })} />)}
+          {([['Cinema', 'Cinema'], ['Shorts', 'Shorts'], ['Comedy', 'Comedy short'], ['Educational', 'Educational'], ['Podcast', 'Podcast clip'], ['Series', 'Series episode']] as const).map(([p, tpl]) => <Chip key={p} label={templateLabel(p)} icon="spark" onPress={() => navigation.navigate('NewLoop', { template: tpl })} />)}
         </ScrollView>
       </Section>
     </Screen>

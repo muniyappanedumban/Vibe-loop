@@ -40,7 +40,7 @@ const ACCS = [
 ];
 const CATS = ['Chatty', 'Cheer', 'Calm', 'Curious', 'Cozy', 'Cheeky'];
 const A = ['Tidal', 'Pebbleo', 'Lagoon', 'Mango', 'Coral', 'Airy', 'Hushy', 'Zippy', 'Comfy', 'Sunlit', 'Foggy', 'Snappy', 'Lofi', 'Beamy', 'Fluffy', 'Spearmint', 'Dozy', 'Perky', 'Wavy', 'Chirpy', 'Toasty', 'Swirly', 'Snoozy', 'Peppy', 'Silky'];
-const N = ['Blurb', 'Chirp', 'Murmur', 'Quip', 'Hum', 'Ping', 'Natter', 'Whisper', 'Reverb', 'Gab', 'Buzz', 'Yap', 'Coo', 'Holler', 'Jest', 'Mumble', 'Banter', 'Toot', 'Peep', 'Grumble', 'Chatter', 'Babble', 'Whoop', 'Giggle', 'Drone', 'Squeak', 'Jabber', 'Purr', 'Riff', 'Rustle', 'Prattle', 'Chime', 'Bloopo', 'Warble', 'Gush', 'Hoot', 'Tattle', 'Ditty', 'Zest', 'Tweet'];
+const N = ['Blurb', 'Chirp', 'Murmur', 'Quip', 'Hum', 'Ping', 'Natter', 'Whisper', 'Reverb', 'Gab', 'Buzz', 'Yap', 'Coo', 'Holler', 'Jest', 'Mumble', 'Banter', 'Toot', 'Peep', 'Grumble', 'Chatter', 'Babble', 'Whoop', 'Giggle', 'Drone', 'Squeak', 'Jabber', 'Purr', 'Riff', 'Rustle', 'Prattle', 'Chime', 'Bloopo', 'Warble', 'Gush', 'Hoot', 'Tattle', 'Ditty', 'Zest', 'Trill'];
 const mix = (k: number) => { let h = (k + 7) * 2246822519; h ^= h >>> 15; h = Math.imul(h, 3266489917); h ^= h >>> 13; return h >>> 0; };
 export const BUBBLEMOJI: BubbleDef[] = (() => {
   const out: BubbleDef[] = []; const seen = new Set<string>();

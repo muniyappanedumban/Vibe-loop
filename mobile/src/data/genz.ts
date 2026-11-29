@@ -6,7 +6,7 @@ Glow|Lens Lab|36 named Vibe Lenses on photos, videos & Blinks|NewPost
 Glow|Auto Cut|Trim any clip to a 15s hook in one tap|NewPost
 Glow|Caption Align|Left / centre / right captions with Pop, Clean, Neon styles|NewPost
 Glow|Speed Dial|0.5× to 2× playback for Flicks|NewPost
-Glow|Blink Timer|Stories that last 1, 6, 12 or 24 hours|NewPost
+Glow|Blink Timer|Blinks that last 1, 6, 12 or 24 hours|NewPost
 Glow|Circle Only|Post just for your Inner Circle|NewPost
 Glow|Quiet Share|Save a Drop privately without publishing|NewPost
 Glow|Mini Vote|Add a quick poll to any Drop|NewPost
@@ -102,7 +102,7 @@ Glow|Reaction Selfie|React with a selfie|
 Glow|Watch Party|Watch Flicks together in sync|
 Glow|Duet Split|Side-by-side reply video|
 Glow|Remix Lane|Remix Flicks with permission|
-Glow|Beat Snap|Auto-cut to the beat|
+Glow|Beat Cut|Auto-cut to the beat|
 Glow|Talk-to-Text|Speech-to-captions|
 Glow|AR Lenses|Live face-tracking lenses|
 Hush|Voice Bubble|Voice messages|
@@ -138,7 +138,7 @@ Both|Region Banner|Language suggestion for your state|Home
 Both|Theme Drop|Colours & nav style change by region, no update needed|LanguageRegion
 Glow|Glossy Moji|Refreshed 1000-emoji look|Emoji
 Glow|Lens 36|Thirty-six named lenses|NewPost
-Glow|Video Blinks|Stories with real video|NewPost
+Glow|Video Blinks|Blinks with real video|NewPost
 Glow|1-Min Flicks|Drops up to a minute long|NewPost
 Both|Avatar Swap|Change your Glow or Hush photo any time|EditProfile
 Both|Outbox Pulse|See what's still waiting to send|Outbox

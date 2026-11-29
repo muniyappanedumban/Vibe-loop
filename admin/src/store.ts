@@ -60,8 +60,8 @@ export const defaultSettings: Settings = {
     privacy: { retentionDays: 90, teenDmOff: true, teenPrivateDefault: true, teenNoLocation: true, dsarSlaDays: 30 },
     integrations: { providers: [
       { key: 'google', label: 'Google', enabled: true, connected: false }, { key: 'apple', label: 'Sign in with Apple', enabled: true, connected: false },
-      { key: 'phone', label: 'Phone OTP (SMS)', enabled: true, connected: false }, { key: 'meta', label: 'Meta / Instagram import', enabled: false, connected: false },
-      { key: 'x', label: 'X (Twitter)', enabled: false, connected: false }, { key: 'spotify', label: 'Spotify (music)', enabled: false, connected: false }] },
+      { key: 'phone', label: 'Phone OTP (SMS)', enabled: true, connected: false }, { key: 'meta', label: 'Photo import from another service', enabled: false, connected: false },
+      { key: 'x', label: 'Social account sign-in', enabled: false, connected: false }, { key: 'spotify', label: 'Music service', enabled: false, connected: false }] },
     branding: { violet: '#6C3BFF', pink: '#FF3D9A', tangerine: '#FF8A3D', lime: '#C8F45A', mint: '#2BD9A8' },
     admins: { staff: [
       { id: 's1', email: 'admin@vibeloop', name: 'Platform admin', role: 'Super admin', mfa: true, last: d(1) },

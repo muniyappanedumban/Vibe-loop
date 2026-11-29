@@ -11,7 +11,7 @@ import { uploadMedia } from '../lib/uploads';
 
 type Op = 'audiogram' | 'motion' | 'freeze' | 'lowerthird' | 'counter' | 'boomerang' | 'frame';
 const OPS: [Op, string, string][] = [['audiogram', 'Audiogram', 'Waveform video from a voice note or song'], ['motion', 'Image to motion', 'Slow zoom, pan or parallax on a photo'],
-  ['freeze', 'Freeze frame', 'Hold a moment, with an optional reaction zoom'], ['lowerthird', 'Lower third', 'Name and title card over your video'], ['counter', 'Counter', 'A number that counts up on screen'], ['boomerang', 'Loop magic', 'A clip that plays forward then back, seamlessly'], ['frame', 'Frame magic', 'Polaroid, film strip, border or side-by-side photo frames']];
+  ['freeze', 'Freeze frame', 'Hold a moment, with an optional reaction zoom'], ['lowerthird', 'Lower third', 'Name and title card over your video'], ['counter', 'Counter', 'A number that counts up on screen'], ['boomerang', 'Loop magic', 'A clip that plays forward then back, seamlessly'], ['frame', 'Frame magic', 'Instant photo, film strip, border or side-by-side photo frames']];
 
 export function StudioFx({ navigation }: any) {
   const { toast, show } = useToast(); const [op, setOp] = useState<Op>('motion');
@@ -70,7 +70,7 @@ export function StudioFx({ navigation }: any) {
       {op === 'audiogram' ? <Btn small kind="ghost" title={img ? 'Change cover photo' : 'Add a cover photo (optional)'} onPress={pickCover} style={{ marginTop: 6 }} /> : null}
       {op === 'motion' ? <><View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{(['zoom', 'pan', 'parallax'] as const).map(e => <Chip key={e} label={e} active={effect === e} onPress={() => setEffect(e)} />)}</View>
         <Field value={secs} onChangeText={setSecs} placeholder="Seconds (3–15)" keyboardType="number-pad" maxLength={2} /></> : null}
-      {op === 'frame' ? <><View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>{(['polaroid', 'film', 'border', 'split2'] as const).map(k => <Chip key={k} label={k === 'split2' ? 'Side by side' : k} active={style === k} onPress={() => setStyle(k)} />)}</View>
+      {op === 'frame' ? <><View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>{(['polaroid', 'film', 'border', 'split2'] as const).map(k => <Chip key={k} label={k === 'split2' ? 'Side by side' : k === 'polaroid' ? 'Instant photo' : k} active={style === k} onPress={() => setStyle(k)} />)}</View>
         {style === 'split2' ? <Btn small kind="ghost" title={img ? 'Change second photo' : 'Pick the second photo'} onPress={pickCover} style={{ marginTop: 6 }} /> : null}</> : null}
       {op === 'boomerang' ? <><Field value={at} onChangeText={setAt} placeholder="Start at second" keyboardType="decimal-pad" maxLength={5} /><Field value={secs} onChangeText={setSecs} placeholder="Length (1–6 s)" keyboardType="number-pad" maxLength={1} /></> : null}
       {op === 'freeze' ? <><Field value={at} onChangeText={setAt} placeholder="Freeze at second" keyboardType="decimal-pad" maxLength={5} />

@@ -325,7 +325,7 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
             <View key={l as string}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>{Number(n).toLocaleString('en-IN')}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 11 }}>{l}</Text></View>))}</View>
         </LinearGradient>
         {msg.text ? <Text style={{ color: me ? 'rgba(255,255,255,.85)' : CC.inkSoft, marginTop: 6 }}>{msg.text}</Text> : null}
-        <Text style={{ color: me ? CC.sun : CC.teal, fontWeight: '700', marginTop: 4, fontSize: 12 }}>Open LifeReel →</Text>
+        <Text style={{ color: me ? CC.sun : CC.teal, fontWeight: '700', marginTop: 4, fontSize: 12 }}>Open Loop Diary →</Text>
       </Pressable>)
     : msg.kind === 'contact' && msg.ref ? (
       <Pressable onPress={() => chat.newConv([msg.ref!.id]).catch(() => {})} accessibilityRole="button" accessibilityLabel={`Contact ${msg.ref!.name}. Tap to message`} style={{ width: 220, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -350,7 +350,7 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
     : msg.kind === 'voice' && msg.attachment?.url && !msg.pending ? <VoicePlayer uri={msg.attachment.url.startsWith('/') ? useSession.getState().apiUrl + msg.attachment.url : msg.attachment.url} me={me} durationSec={msg.durationSec ?? undefined} />
     : msg.kind === 'voice' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>🎙 Voice note{msg.pending ? ' · sending when online' : ''}</Text>
     : msg.kind === 'snap' ? (
-      <Pressable accessibilityRole="button" onPress={me ? undefined : onSnap} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityLabel="Open Zap"><View style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: msg.opened ? 'transparent' : (me ? '#fff' : '#E5484D'), borderWidth: 2, borderColor: me ? '#fff' : '#E5484D' }} /><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.pending ? 'Snap · sending' : msg.opened ? 'Snap opened' : me ? 'Snap delivered' : 'Tap to view Snap'}</Text></Pressable>)
+      <Pressable accessibilityRole="button" onPress={me ? undefined : onSnap} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityLabel="Open Zap"><View style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: msg.opened ? 'transparent' : (me ? '#fff' : '#E5484D'), borderWidth: 2, borderColor: me ? '#fff' : '#E5484D' }} /><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.pending ? 'Zap · sending' : msg.opened ? 'Zap opened' : me ? 'Zap delivered' : 'Tap to view Zap'}</Text></Pressable>)
     : msg.kind === 'call' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>📞 {msg.text}</Text>
     : msg.enc ? <View><Text style={{ fontSize: 10, fontWeight: '700', color: me ? 'rgba(255,255,255,.8)' : CC.teal }}>🔒 END-TO-END</Text><RichText text={msg.plain ?? 'Decrypting…'} me={me} onMention={onId} scale={fs} /></View>
     : msg.kind === 'ping' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.text}</Text>

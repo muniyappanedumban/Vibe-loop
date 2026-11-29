@@ -24,7 +24,7 @@ const RAW: [string, string, IconName, string, string[]][] = [
     'Countdown Spark|Event countdowns|calendar|', 'Local Spark|Location-tagged stories|pin|', 'Link Spark|Share approved external links|link|', 'Forever Sparks|Permanent story highlights|star|Profile']],
   ['connect', 'Loop Connect', 'chat', '#14B88D', [
     'Loop Talk|Private direct messages|chat|ChatMain', 'Circle Chat|Group messaging|users|ChatMain', 'Voice Bubble|Voice messages|mic|',
-    'Snap Reply|Photo and video replies|camera|', 'Quick React|VibeMoji message reactions|smile|ChatMain', 'Pin Talk|Pin important conversations|pin|ChatMain',
+    'Lens Reply|Photo and video replies|camera|', 'Quick React|VibeMoji message reactions|smile|ChatMain', 'Pin Talk|Pin important conversations|pin|ChatMain',
     'Chat Finder|Search messages|search|ChatSearch', 'Chat Vibes|Conversation themes|palette|', 'Quiet Mode|Mute conversations|bell|ChatMain', 'Safe Inbox|Message requests, blocking and reporting|shield|Trust']],
   ['identity', 'Loop Identity', 'user', '#2B7BF0', [
     'My Space|Custom profile page|user|Profile', 'Vibe Circle|Followers and following|users|Profile', 'Vibe Bio|Personalized biography|text|Profile',
@@ -33,11 +33,11 @@ const RAW: [string, string, IconName, string, string[]][] = [
   ['creator', 'Creator Studio', 'wand', '#6C3BFF', [
     'Creator Lab|Unified creator dashboard|home|Home', 'Hook Forge|Engaging hooks from your own winners|bolt|Copilot', 'Poster Craft|Create social graphics|palette|PosterMaker',
     'Image Motion|Turn still images into motion|film|StudioFx', 'Voice Craft|Multilingual voiceovers|mic|Audio', 'Language Flip|Translate into Indian languages|globe|Audio',
-    'Reel Factory|Produce short-form videos|film|Editor', 'Creator Calendar|Schedule content|calendar|', 'Growth Pulse|Reach and engagement analytics|chart|Growth', 'Content Battle|Compare creative variations (A/B Loops)|layers|Loops']],
+    'Flick Factory|Produce short-form videos|film|Editor', 'Creator Calendar|Schedule content|calendar|', 'Growth Pulse|Reach and engagement analytics|chart|Growth', 'Content Battle|Compare creative variations (A/B Loops)|layers|Loops']],
   ['local', 'Loop Local', 'pin', '#FF3D9A', [
     'Desi Vibes|Discover Indian regional content|spark|Explore', 'Namma Voice|Natural regional-language content|chat|', 'City Pulse|City-specific content feed|pin|',
     'Area Circle|Neighborhood communities|users|ChatMain', 'Festival Flow|Regional festival content|gift|', 'Foodie Streets|Discover local food creators|flame|ChatMain',
-    'Campus Buzz|College and campus communities|book|ChatMain', 'Match Vibes|Sports fan conversations|trophy|ChatMain', 'City Stories|Local travel and lifestyle posts|globe|', 'Local Talent|Spotlight regional creators|star|']],
+    'Campus Buzz|College and campus communities|book|ChatMain', 'Match Vibes|Sports fan conversations|trophy|ChatMain', 'City Tales|Local travel and lifestyle posts|globe|', 'Local Talent|Spotlight regional creators|star|']],
   ['expression', 'Vibe Expression', 'smile', '#FFA62E', [
     'Vibe Hearts|Standard like reaction|heart|Emoji', 'Heat Wave|Excitement reaction|flame|Emoji', 'Giggle Burst|Funny content reaction|smile|Emoji',
     'Soft Spot|Emotional reaction|heart|Emoji', 'Big Applause|Appreciation reaction|star|Emoji', 'Mind Pop|Surprise reaction|spark|Emoji',
@@ -67,7 +67,7 @@ const RAW: [string, string, IconName, string, string[]][] = [
     'Share Trail|Shares and repost insights|send|Growth', 'Circle Growth|Follower trends|users|Growth', 'Active Hours|Audience activity insights|clock|Growth',
     'Audience Map|Aggregated audience geography|globe|', 'Engagement Pulse|Engagement performance|bolt|Growth', 'Top Drops|Best-performing posts|trophy|Growth', 'Growth Journey|Historical performance reports|graph|Growth']],
 ];
-const SUBS: Record<string, string> = { home: 'Feed & discovery', moments: 'Posts & photos', motion: 'Short videos', sparks: 'Stories & status', connect: 'Chat & messaging', identity: 'Profiles & followers', creator: 'Creator tools', local: 'India-first social', expression: 'VibeMoji, stickers & reactions', live: 'Streaming & events', tribes: 'Groups & communities', originals: 'Only on VibeLoop', business: 'Shops & brands', trust: 'Privacy & safety', growth: 'Analytics & engagement' };
+const SUBS: Record<string, string> = { home: 'Feed & discovery', moments: 'Posts & photos', motion: 'Short videos', sparks: 'Blinks & Moods', connect: 'Chat & messaging', identity: 'Profiles & followers', creator: 'Creator tools', local: 'India-first social', expression: 'VibeMoji, stickers & reactions', live: 'Streaming & events', tribes: 'Groups & communities', originals: 'Only on VibeLoop', business: 'Shops & brands', trust: 'Privacy & safety', growth: 'Analytics & engagement' };
 let n = 0;
 export const SECTIONS: FeatureSection[] = RAW.map(([key, title, icon, color, list]) => ({
   key, title, icon, color, sub: SUBS[key],

@@ -35,7 +35,7 @@ CREDIT = "A product of Dendo · Crafted in Dharmapuri, Tamil Nadu"
 
 def _on(db: Session, u: M.User):
     from .realtime import feature
-    if not feature(db, u, "lifeReel"): raise HTTPException(403, "LifeReel is switched off")
+    if not feature(db, u, "lifeReel"): raise HTTPException(403, "Loop Diary is switched off")
 
 
 def _since(period: str) -> int:
@@ -118,11 +118,11 @@ def pdf(d: dict, sections: tuple = SECTIONS) -> bytes:
     W, H = A4; buf = io.BytesIO(); c = canvas.Canvas(buf, pagesize=A4)
     navy, ink, soft, line, glow, teal, green = (HexColor(x) for x in ("#1B2A7A", "#0E1838", "#69718C", "#E2E6F0", "#C13CA8", "#0E8C8C", "#0E7A4F"))
     you = d["you"]; per = {"all": "All time", "year": "This year", "month": "This month"}[d["period"]]
-    c.setTitle(f"LifeReel · {you['name']}"); c.setAuthor("VibeLoop"); c.setSubject(CREDIT)
+    c.setTitle(f"Loop Diary · {you['name']}"); c.setAuthor("VibeLoop"); c.setSubject(CREDIT)
     # cover band
     c.setFillColor(navy); c.rect(0, H - 220, W, 220, stroke=0, fill=1)
     c.setFillColor(glow); c.circle(W - 70, H - 60, 90, stroke=0, fill=1); c.setFillColor(teal); c.circle(W - 150, H - 170, 55, stroke=0, fill=1)
-    c.setFillColor(white); c.setFont("Helvetica-Bold", 34); c.drawString(40, H - 90, "LifeReel")
+    c.setFillColor(white); c.setFont("Helvetica-Bold", 34); c.drawString(40, H - 90, "Loop Diary")
     c.setFont("Helvetica", 14); c.drawString(40, H - 116, "your story on VibeLoop")
     c.setFont("Helvetica-Bold", 20); c.drawString(40, H - 165, you["name"][:40])
     c.setFont("Helvetica", 12); c.drawString(40, H - 185, f"{you['handle']} · {per} · {you['memberDays']} days on VibeLoop")
@@ -206,7 +206,7 @@ def _pdf_response(data: dict, sections, name: str) -> Response:
 @router.get("/me/lifereel.pdf")
 def mine_pdf(period: Literal["all", "year", "month"] = "all", hush: bool = False, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); secs = [x for x in SECTIONS if x != "hush" or hush]
-    return _pdf_response(build(db, u, period), secs, f"LifeReel-{u.handle.lstrip('@')}-{period}")
+    return _pdf_response(build(db, u, period), secs, f"LoopDiary-{u.handle.lstrip('@')}-{period}")
 
 
 # ---------------------------------------------------------------- sharing
@@ -231,7 +231,7 @@ def _filter(d: dict, sections: list) -> dict:
 def share(b: ShareIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     mine_n = [k for k in db.scalars(select(M.KV).where(M.KV.ns == "lifereel")) if (k.value or {}).get("owner") == u.id]
-    if len(mine_n) >= 20: raise HTTPException(409, "You have 20 shared LifeReels. Delete one first.")
+    if len(mine_n) >= 20: raise HTTPException(409, "You have 20 shared Loop Diaries. Delete one first.")
     sid = "lr_" + secrets.token_urlsafe(12)
     data = _filter(build(db, u, b.period), list(b.sections))
     db.add(M.KV(ns="lifereel", key=sid, value={"owner": u.id, "audience": b.audience, "sections": list(b.sections), "data": data,
@@ -256,11 +256,11 @@ def unshare(sid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 def _viewable(db: Session, sid: str, u: M.User) -> dict:
     from .v2common import are_friends, blocked_between
     k = _snap(db, sid)
-    if not k: raise HTTPException(404, "This LifeReel isn't available")
+    if not k: raise HTTPException(404, "This Loop Diary isn't available")
     v = k.value; owner = v["owner"]
     if owner != u.id:
-        if blocked_between(db, owner, u.id): raise HTTPException(404, "This LifeReel isn't available")
-        if v["audience"] == "friends" and not are_friends(db, owner, u.id): raise HTTPException(404, "This LifeReel isn't available")
+        if blocked_between(db, owner, u.id): raise HTTPException(404, "This Loop Diary isn't available")
+        if v["audience"] == "friends" and not are_friends(db, owner, u.id): raise HTTPException(404, "This Loop Diary isn't available")
     return v
 
 
@@ -272,7 +272,7 @@ def view(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
 
 def view_pdf(sid: str, u: M.User, db: Session):
     v = _viewable(db, sid, u)
-    return _pdf_response(v["data"], v["sections"], f"LifeReel-{v['data']['you']['handle'].lstrip('@')}")
+    return _pdf_response(v["data"], v["sections"], f"LoopDiary-{v['data']['you']['handle'].lstrip('@')}")
 
 
 class SendIn(BaseModel):
@@ -286,6 +286,6 @@ def send_to_chat(sid: str, b: SendIn, u: M.User = Depends(current_user), db: Ses
     if not k or k.value["owner"] != u.id: raise HTTPException(404, "Not found")
     c = get_conv(db, b.convId, u); check_can_send(db, c, u)
     d = k.value["data"]; per = {"all": "all time", "year": "this year", "month": "this month"}[d["period"]]
-    ref = {"type": "lifereel", "id": sid, "title": f"{d['you']['name']}'s LifeReel · {per}", "hue": d["you"].get("hue", 200),
+    ref = {"type": "lifereel", "id": sid, "title": f"{d['you']['name']}'s Loop Diary · {per}", "hue": d["you"].get("hue", 200),
            "stats": {"drops": (d.get("glow") or {}).get("drops"), "reactions": (d.get("glow") or {}).get("reactions"), "friends": (d.get("friends") or {}).get("new")}}
-    m = add_message(db, c, u, "post", (b.note or "My LifeReel").strip(), ref=ref); db.commit(); publish_msg(db, c, m); return msg_json(db, m, u)
+    m = add_message(db, c, u, "post", (b.note or "My Loop Diary").strip(), ref=ref); db.commit(); publish_msg(db, c, m); return msg_json(db, m, u)

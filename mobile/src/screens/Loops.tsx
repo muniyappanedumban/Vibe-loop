@@ -1,4 +1,5 @@
 import { ReleaseNotes } from '../components/LoopRelease';
+import { templateLabel } from '../lib/templateLabel';
 import React, { useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useWindowDimensions } from 'react-native';
@@ -87,7 +88,7 @@ export function NewLoop({ navigation, route }: any) {
         <Field label="Loop title" placeholder="e.g. Chai-break comedy · Ep 5" value={title} onChangeText={setTitle} />
         <Field label="Opening hook (Version A)" placeholder="The first line viewers hear" value={hook} onChangeText={setHook} />
         <Text style={[T.tiny, { marginBottom: 8 }]}>TEMPLATE</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{TEMPLATES.map(t => <Chip key={t} label={t} active={tpl === t} onPress={() => setTpl(t)} />)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{TEMPLATES.map(t => <Chip key={t} label={templateLabel(t)} active={tpl === t} onPress={() => setTpl(t)} />)}</View>
         <View style={{ flexDirection: 'row', gap: 12, marginTop: S.xl }}>
           <Card style={{ flex: 1, alignItems: 'center' }}><Text style={T.tiny}>LOOP SIZE (8–50)</Text><Stepper v={size} set={setSize} lo={8} hi={50} step={2} /></Card>
           <Card style={{ flex: 1, alignItems: 'center' }}><Text style={T.tiny}>MIN SCORE</Text><Stepper v={min} set={setMin} lo={40} hi={95} step={5} /></Card>

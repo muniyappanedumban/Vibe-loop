@@ -471,7 +471,7 @@ def thanks_json(db: Session, t: Thanks) -> dict:
 class ThanksIn(BaseModel): to: str = Field(min_length=1, max_length=60); text: str = Field(min_length=10, max_length=600); context: str = Field(default="help", pattern=r"^(collab|help)$")
 @router.post("/addons/b5/thanks")
 def thanks_write(b: ThanksIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_THANKS, "Thank-You Stories"); restricted_check(u)
+    need(db, u, F_THANKS, "Thankyous"); restricted_check(u)
     t = person(db, b.to, u, "thank")
     used = db.scalar(select(func.count()).select_from(Thanks).where(Thanks.author_id == u.id, Thanks.at > now_ms() - DAY)) or 0
     if used >= (cap := on(db, u, "addons.glow.thankYouPerDay")): raise HTTPException(429, f"You've written {cap} thank-you stories today — more tomorrow")
@@ -481,14 +481,14 @@ def thanks_write(b: ThanksIn, u: M.User = Depends(current_user), db: Session = D
 
 @router.get("/addons/b5/thanks")
 def thanks_home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_THANKS, "Thank-You Stories")
+    need(db, u, F_THANKS, "Thankyous")
     q = lambda *w: [thanks_json(db, t) for t in db.scalars(select(Thanks).where(*w).order_by(Thanks.at.desc()).limit(50))]  # noqa: E731
     return {"inbox": q(Thanks.subject_id == u.id, Thanks.status == "pending"), "aboutMe": q(Thanks.subject_id == u.id, Thanks.status == "approved"),
             "written": q(Thanks.author_id == u.id)}
 
 @router.get("/addons/b5/thanks/user/{ref}")
 def thanks_public(ref: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_THANKS, "Thank-You Stories")
+    need(db, u, F_THANKS, "Thankyous")
     t = db.get(M.User, ref) or find_by_handle(db, ref)
     if not t or blocked_between(db, u.id, t.id): raise HTTPException(404, "No one with that @ID")
     rows = db.scalars(select(Thanks).where(Thanks.subject_id == t.id, Thanks.status == "approved").order_by(Thanks.at.desc()).limit(50)).all()
@@ -498,7 +498,7 @@ def thanks_public(ref: str, u: M.User = Depends(current_user), db: Session = Dep
 class ThanksDecide(BaseModel): approve: bool
 @router.post("/addons/b5/thanks/{tid}/decide")
 def thanks_decide(tid: str, b: ThanksDecide, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_THANKS, "Thank-You Stories")
+    need(db, u, F_THANKS, "Thankyous")
     t = db.get(Thanks, tid)
     if not t or t.subject_id != u.id: raise HTTPException(404, "Story not found")
     t.status = "approved" if b.approve else "declined"; db.commit()
@@ -507,14 +507,14 @@ def thanks_decide(tid: str, b: ThanksDecide, u: M.User = Depends(current_user), 
 
 @router.delete("/addons/b5/thanks/{tid}")
 def thanks_delete(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_THANKS, "Thank-You Stories")
+    need(db, u, F_THANKS, "Thankyous")
     t = db.get(Thanks, tid)
     if not t or u.id not in (t.author_id, t.subject_id): raise HTTPException(404, "Story not found")
     db.delete(t); db.commit(); return {"ok": True}
 
 # ============================== staff ==============================
 ITEMS = [("Collab Canvas", "collabCanvas", Canvas), ("Creator Office Hours", "officeHours", OfficeSlot), ("Fan Missions", "fanMissions", Mission),
-         ("Moodboard Pins", "moodboards", Moodboard), ("Time-Lock Polls", "timeLockPolls", LockPoll), ("Thank-You Stories", "thankYouStories", Thanks)]
+         ("Moodboard Pins", "moodboards", Moodboard), ("Time-Lock Polls", "timeLockPolls", LockPoll), ("Thankyous", "thankYouStories", Thanks)]
 @router.get("/admin/addons/b5")
 def admin_b5(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     wk = now_ms() - 7 * DAY

@@ -13,6 +13,6 @@ SETTINGS: list[dict] = [
     _s("addons.glow.moodboardMaxPins", "glow", "Moodboard Pins: most pins per board", "int", 200, True, min=10, max=1000),
     _s("addons.glow.timeLockPolls", "glow", "Add-on: Time-Lock Polls (results hidden until the reveal time)", "bool", True, True),
     _s("addons.glow.timeLockMaxDays", "glow", "Time-Lock Polls: furthest reveal time (days)", "int", 30, True, min=1, max=365),
-    _s("addons.glow.thankYouStories", "glow", "Add-on: Thank-You Stories (public thanks, shown once the person approves)", "bool", True, True),
-    _s("addons.glow.thankYouPerDay", "glow", "Thank-You Stories each person can write per day", "int", 5, True, min=1, max=50),
+    _s("addons.glow.thankYouStories", "glow", "Add-on: Thankyous (public thanks, shown once the person approves)", "bool", True, True),
+    _s("addons.glow.thankYouPerDay", "glow", "Thankyous each person can write per day", "int", 5, True, min=1, max=50),
 ]

@@ -76,7 +76,7 @@ export function Profile({ navigation }: any) {
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
           <Btn small title="Edit profile" kind="ink" style={{ flex: 1 }} onPress={() => navigation.navigate('EditProfile')} />
           {personasOn && online() ? <IconBtn name="users" label="Personas" onPress={() => navigation.navigate('Personas')} /> : null}
-          {reelOn && online() ? <IconBtn name="spark" label="LifeReel" onPress={() => navigation.navigate('LifeReel')} /> : null}
+          {reelOn && online() ? <IconBtn name="spark" label="Loop Diary" onPress={() => navigation.navigate('LifeReel')} /> : null}
           {adsOn && online() ? <IconBtn name="chart" label="Promote my profile" onPress={() => navigation.navigate('BusinessCampaignNew', { kind: 'profile_promotion' })} /> : null}
           <Btn small title="New Drop" icon="plus" style={{ flex: 1 }} onPress={() => navigation.navigate('NewPost')} />
         </View>

@@ -264,7 +264,7 @@ def add_message(db: Session, c: M.Conv, u: M.User, kind: str, text: str, **kw) -
     if not kw.get("send_at") and not c.group:
         for t in c.members:
             if t != u.id and not my_state(c, t).get("muted"):
-                body = {"viewonce": "View-once message", "snap": "Sent you a snap", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else (text or "New message")[:80])
+                body = {"viewonce": "View-once message", "snap": "Sent you a Zap", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else (text or "New message")[:80])
                 if kw.get("enc"): body = "New message"  # E2EE: never put content in notices / pushes
                 chat_notice(db, t, "message", f"New message from {u.name}", body, "ChatThread", {"id": c.id})
     if c.group and not kw.get("send_at") and "@" in (text or "") and not kw.get("enc"):
@@ -376,9 +376,9 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
 
 def make_snap(db: Session, mf: M.MediaFile, url: str) -> dict:
     """Snap media: image/video, fresh (never shared or public), then served only to the sender or via the 60 s open link."""
-    if mf.kind not in ("image", "video"): raise HTTPException(400, "A snap is a photo or video")
+    if mf.kind not in ("image", "video"): raise HTTPException(400, "A Zap is a photo or video")
     if mf.public or mf.view_once or db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == mf.id).limit(1)):
-        raise HTTPException(400, "Snaps need a fresh upload")
+        raise HTTPException(400, "Zaps need a fresh upload")
     mf.view_once = True
     return {"url": url, "name": None, "size": mf.size, "mime": mf.mime, "kind": mf.kind}
 
@@ -479,9 +479,9 @@ def open_once(mid: str, u: M.User = Depends(current_user), db: Session = Depends
 def screenshot(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Client-reported (the server can't detect screenshots). Tells the sender, best effort."""
     m, c = get_msg(db, mid, u)
-    if m.kind not in ("viewonce", "snap"): raise HTTPException(400, "Only snaps and view-once messages")
+    if m.kind not in ("viewonce", "snap"): raise HTTPException(400, "Only Zaps and view-once messages")
     if m.sender == u.id: raise HTTPException(400, "You sent this one")
-    chat_notice(db, m.sender, "screenshot", f"{u.name} took a screenshot", "Of your snap" if m.kind == "snap" else "Of your view-once message", "ChatThread", {"id": c.id})
+    chat_notice(db, m.sender, "screenshot", f"{u.name} took a screenshot", "Of your Zap" if m.kind == "snap" else "Of your view-once message", "ChatThread", {"id": c.id})
     db.commit()
     from .realtime import publish
     publish([m.sender], {"type": "message.screenshot", "convId": c.id, "messageId": m.id, "userId": u.id})

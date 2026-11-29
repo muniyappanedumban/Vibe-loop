@@ -48,7 +48,7 @@ export function PlaylistPins() {
   return <View style={{ flex: 1 }}><Screen>
     <Header title="Playlist Pins" sub="Pin a song with a mood · save the ones you love" />
     <Card>
-      <Field label="Song link" value={f.url} onChangeText={url => setF({ ...f, url })} maxLength={300} autoCapitalize="none" keyboardType="url" placeholder="https://open.spotify.com/track/…" />
+      <Field label="Song link" value={f.url} onChangeText={url => setF({ ...f, url })} maxLength={300} autoCapitalize="none" keyboardType="url" placeholder="https://… (a supported music service)" />
       <Field label="Song title" value={f.title} onChangeText={title => setF({ ...f, title })} maxLength={100} />
       <Field label="Artist (optional)" value={f.artist} onChangeText={artist => setF({ ...f, artist })} maxLength={80} />
       <Field label="Why this song? (optional)" value={f.note} onChangeText={note => setF({ ...f, note })} maxLength={140} />

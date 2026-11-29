@@ -137,7 +137,7 @@ def clean_song_url(raw: str) -> str:
     u = urlparse(raw.strip())
     host = (u.hostname or "").lower()
     if u.scheme != "https" or not host or u.username or u.password: raise HTTPException(400, "Use an https:// song link")
-    if not any(host == h or host.endswith("." + h) for h in MUSIC_HOSTS): raise HTTPException(400, "Pin links from a music service (Spotify, Apple Music, YouTube, SoundCloud, JioSaavn…)")
+    if not any(host == h or host.endswith("." + h) for h in MUSIC_HOSTS): raise HTTPException(400, "Use a link from a supported music service")
     return raw.strip()
 
 def pin_json(db: Session, p: B11Pin, me: M.User, saves: int | None = None) -> dict:
