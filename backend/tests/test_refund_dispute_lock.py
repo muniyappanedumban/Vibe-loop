@@ -35,15 +35,15 @@ def test_two_clicks_send_one_refund(client, admin, oid, cfg, monkeypatch):
 
 @pytest.mark.parametrize("err,code,after", [(ProviderRefused("no"), 502, "requested"), (ProviderError("?"), 503, "processing"), (RuntimeError("x"), 503, "processing")])
 def test_an_unclear_answer_is_never_sent_again(client, admin, oid, cfg, monkeypatch, err, code, after):
-    rid = new(client, admin, oid).json()["id"]
-    def f(c, **k): raise err
+    rid = new(client, admin, oid).json()["id"]; sent = []
+    def f(c, **k): sent.append(k["refund_id"]); raise err
     monkeypatch.setattr(razorpay, "refund", f); U = f"/admin/money/refunds/{rid}/send"
-    assert client.post(U, headers=admin).status_code == code and rst(rid) == after
+    assert client.post(U, headers=admin).status_code == code and rst(rid) == after and sent == [rid]
     if after == "processing":
         assert client.post(U, headers=admin).status_code == 409
-        lookup(monkeypatch, ProviderError("down"))   # the poll below asks the gateway: never over the network
+        asked = lookup(monkeypatch, ProviderError("down"))   # the poll below asks the gateway: never over the network
         with SessionLocal() as db: assert any(i["kind"] == "refund_unclear" for i in RC.ledger_check(db)[1]); RC.sync_processing(db)
-        assert rst(rid) == "processing"
+        assert rst(rid) == "processing" and asked == [rid] and sent == [rid]
 
 def test_the_order_is_not_locked_while_the_gateway_is_called(client, admin, oid, cfg, monkeypatch):
     rid = new(client, admin, oid).json()["id"]
@@ -55,23 +55,27 @@ def test_the_order_is_not_locked_while_the_gateway_is_called(client, admin, oid,
 
 # ---------- unclear refunds ----------
 def lookup(monkeypatch, x):
+    """Returns the list of refunds the gateway was asked about."""
+    asked = []
     def f(cfg, **k):
+        asked.append(k["refund_id"])
         if isinstance(x, Exception): raise x
         return x
-    monkeypatch.setattr(razorpay, "find_refund", f)
+    monkeypatch.setattr(razorpay, "find_refund", f); return asked
 @pytest.fixture()
 def unclear(client, admin, oid, cfg, monkeypatch):
     rid = new(client, admin, oid).json()["id"]
-    def f(c, **k): raise ProviderError("?")
-    monkeypatch.setattr(razorpay, "refund", f); assert client.post(f"/admin/money/refunds/{rid}/send", headers=admin).status_code == 503
+    sent = []
+    def f(c, **k): sent.append(k["refund_id"]); raise ProviderError("?")
+    monkeypatch.setattr(razorpay, "refund", f); assert client.post(f"/admin/money/refunds/{rid}/send", headers=admin).status_code == 503 and sent == [rid]
     return rid
 def fail(c, h, rid): return c.put(f"/admin/money/refunds/{rid}", json={"status": "failed"}, headers=h)
 FOUND = {"ref": "rfnd_9", "amount": 10000, "status": "failed"}
 
 @pytest.mark.parametrize("x", [ProviderError("down"), None, {**FOUND, "status": "processed"}, {**FOUND, "status": "processing"}, {**FOUND, "amount": 1}])
 def test_an_unclear_refund_cannot_be_called_failed_without_proof(client, admin, oid, unclear, monkeypatch, x):
-    lookup(monkeypatch, x); r = fail(client, admin, unclear)
-    assert r.status_code == 409 and rst(unclear) == "processing" and new(client, admin, oid).status_code == 409   # the amount stays reserved
+    asked = lookup(monkeypatch, x); r = fail(client, admin, unclear)
+    assert asked == [unclear] and r.status_code == 409 and rst(unclear) == "processing" and new(client, admin, oid).status_code == 409   # the amount stays reserved
     assert "again" not in r.json()["detail"].lower() and "retry" not in r.json()["detail"].lower()
 
 def test_with_proof_it_can_be_called_failed(client, admin, unclear, monkeypatch):
@@ -87,9 +91,9 @@ def test_a_paid_event_on_a_failed_refund_is_booked_and_reported_once(client, adm
 
 @pytest.mark.parametrize("x,after", [({**FOUND, "status": "processed"}, "processed"), (FOUND, "failed"), (None, "processing"), (ProviderError("down"), "processing")])
 def test_sync_settles_a_lost_answer_only_from_what_the_gateway_lists(client, admin, oid, unclear, monkeypatch, x, after):
-    lookup(monkeypatch, x)
+    asked = lookup(monkeypatch, x)
     with SessionLocal() as db: RC.sync_processing(db)
-    assert rst(unclear) == after and refund_rows(oid) == int(after == "processed")
+    assert asked == [unclear] and rst(unclear) == after and refund_rows(oid) == int(after == "processed")
 
 def test_sync_holds_nothing_while_asking_and_keeps_what_it_settled(client, admin, cfg, monkeypatch):
     from sqlalchemy import text
