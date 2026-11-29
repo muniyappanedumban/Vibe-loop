@@ -173,6 +173,7 @@ def a_click_id_says_nothing(S):
     assert ME.parse_click(old(now), "ak_adv") == ("u5", "c_ak_adv", now) and ME.parse_click(old(now - ME.CLICK_WINDOW - 1), "ak_adv") is None and ME.parse_click(old(now)[:-1] + "0", "ak_adv") in (None, ("u5", "c_ak_adv", now)) and ME.parse_click(old(now)[:-2] + "zz", "ak_adv") is None
     with S() as db:
         if not db.get(M.User, who): db.add(M.User(id=who, email="ak_long@example.com", handle="@ak_long", name="n", role="creator", hue=1, password_hash="x", verified=True)); db.flush()
+        t = db.get(M.User, "u5"); w = db.get(M.User, who); w.profile, w.social, w.settings = dict(t.profile or {}), dict(t.social or {}), dict(t.settings or {}); db.flush()
         far = ME.landing("c_ak_adv", db.get(M.User, who), db)["url"]; assert who not in far and hidden(far.split("vlclid=")[1]); db.rollback()
         url = ME.landing("c_ak_adv", db.get(M.User, "u5"), db)["url"]; x = url.split("vlclid=")[1]; assert x.startswith("v2.") and ME.match_user(db, "ak_adv", {"vlclid": x})[0].id == "u5" and ME.match_user(db, "ak_two", {"vlclid": x}) == (None, None)
 def a_list_of_people_teaches_nothing(S):
