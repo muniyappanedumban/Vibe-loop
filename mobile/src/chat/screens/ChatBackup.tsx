@@ -11,7 +11,7 @@ import { useFeature } from '../../lib/config';
 import { collect, lock, unlock, Backup, MIN_PASS } from '../backup';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useVault, useVaultView } from '../vault';
-import { backupVaultText, shownChat } from '../../lib/vaultRules';
+import { backupVaultText, opens, shownChat } from '../../lib/vaultRules';
 
 // CAT10K M044.A02/A03/A09: last backup (when, how many chats, where you said you saved it) and an optional monthly
 // reminder — all on this phone. We can't see the file, so "status" is what this phone did, not a check of the file.
@@ -24,7 +24,7 @@ export async function backupDue(): Promise<boolean> {
 }
 
 export function ChatBackup({ navigation }: any) {
-  const on = useFeature('chatBackup'); const all = useChat(s => s.convs); const vault = useVaultView(); const convs = all.filter(c => shownChat(vault, c.id) || (vault.ready && vault.open === 'real')); const { toast, show } = useCToast();
+  const on = useFeature('chatBackup'); const all = useChat(s => s.convs); const vault = useVaultView(); const convs = all.filter(c => shownChat(vault, c.id) || (vault.ready && opens(vault, c.id))); const { toast, show } = useCToast();
   const hasPin = useVault(s => !!s.saved?.pin); const vaultText = backupVaultText(vault, hasPin);
   const [p1, setP1] = useState(''); const [p2, setP2] = useState(''); const [busy, setBusy] = useState<string | null>(null);
   const [last, setLast] = useState<Last | null>(null); const [remind, setRemind] = useState(0);

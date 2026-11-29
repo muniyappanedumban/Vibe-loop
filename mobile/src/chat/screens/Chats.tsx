@@ -37,7 +37,7 @@ import { online, call } from '../../lib/api';
 import { useRealtime, typingIn } from '../../lib/realtime';
 import { watchConv } from '../useChat';
 import { useVoiceRecorder, VoicePlayer } from '../VoiceNote';
-import { useCovered } from '../../components/VaultGate';
+import { useCovered, withVault } from '../../components/VaultGate';
 import { useShown, useVault, useVaultForCounts, vaultNow } from '../vault';
 import { shownChat } from '../../lib/vaultRules';
 import { hushUnreadChats } from '../../lib/counts';
@@ -109,7 +109,7 @@ export function ChatList({ navigation }: any) {
         <Text style={[ct.h3, { marginBottom: 8 }]} numberOfLines={1}>{menu.title}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <CChip icon="folder" label={menu.archived ? 'Unarchive' : 'Archive'} onPress={() => { chat.archive(menu.id, !menu.archived).catch(() => {}); setMenu(null); }} />
-          <CChip icon="ghost" label="Move to Vault" onPress={() => { const id = menu.id; setMenu(null); useVault.getState().hide(id).then(() => vShow('Moved to your Hidden Vault')).catch(() => navigation.navigate('HushVault')); }} />
+          <CChip icon="ghost" label="Move to Vault" onPress={() => { const id = menu.id; setMenu(null); useVault.getState().hide(id).then(() => vShow('Moved to your Hidden Vault')).catch(e => { vShow(e?.message ?? 'Couldn’t move the chat', true); if (!useVault.getState().open) navigation.navigate('HushVault'); }); }} />
           <CChip icon="close" label="Cancel" onPress={() => setMenu(null)} />
         </View></View> : null}
       {vToast}
@@ -137,7 +137,7 @@ function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void;
   );
 }
 
-export function ChatRoom({ navigation, route }: any) {
+function ChatRoomScreen({ navigation, route }: any) {
   const shown = useShown();
   const id = route?.params?.id; const st = useChat(); const c = st.convs.find(x => x.id === id); const outbox = useOutbox(s => s.items); const netOn = useOutbox(s => s.online);
   const msgs = [...(st.msgs[id] ?? []), ...chat.pendingFor(id)]; void outbox;
@@ -297,6 +297,7 @@ export function ChatRoom({ navigation, route }: any) {
     </KeyboardAvoidingView>
   );
 }
+export const ChatRoom = withVault('ChatRoom', ChatRoomScreen);
 function useKeyboardOpen() {
   const [open, setOpen] = useState(false);
   useEffect(() => {
