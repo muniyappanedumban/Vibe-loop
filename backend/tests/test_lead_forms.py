@@ -12,7 +12,7 @@ FORM = {"name": "Chai stall enquiries", "purpose": "Call you back about catering
 
 def person(uid, teen=False):
     with SessionLocal() as db:
-        db.merge(M.User(id=uid, email=f"{uid}@t.example", handle=f"@{uid}", name=uid, role="user", password_hash="!x", profile={"teen": True} if teen else {}))
+        db.merge(M.User(id=uid, email=f"{uid}@t.example", handle=f"@{uid}", name=uid, role="user", password_hash="!x", profile={"teen": True} if teen else {"birthDate": "1995-01-01", "teen": False}))
         db.commit(); return {"Authorization": f"Bearer {make_access(db.get(M.User, uid))}"}
 
 def on(c, admin): assert c.put("/admin/config/base", headers=admin, json={"features": {"leadForms": True}}).status_code == 200

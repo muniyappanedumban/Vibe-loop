@@ -58,15 +58,83 @@ def house_promotions_for_adults(S):
     from app import promo_settings as PS
     row = N(id="p", brand_id="b", format="banner", segment={"adultsOnly": True}, zone={}, per_user_daily=9, skippable=True, surfaces=["feed"], klass=next(iter(P.LADDER)), priority=1, at=1)
     class Db:
+        def scalar(self, q): return 0
         def scalars(self, q): return [row] if "FROM promotions" in str(q).replace("\n", " ") else ["b"]
         def execute(self, q): return N(all=lambda: [])
     keep = PS.settings, P.effective, P._zone_ok
-    PS.settings = lambda db: {"enabled": True, "killedAt": None, "formats": {}}; P.effective = lambda *a: "live"; P._zone_ok = lambda *a: True
+    PS.settings = lambda db: {"enabled": True, "killedAt": None, "formats": {}, "nonSkippable": True, "maxNonSkipSec": 9, "nonSkipDailyCap": 9}; P.effective = lambda *a: "live"; P._zone_ok = lambda *a: True
     try:
         go = lambda p: bool(P.candidates(Db(), who(p), "card", "", "", surface="feed"))
         assert go(ADULT) and not any(go(p) for p in MINORS); row.segment = {}; assert go({}) and go(ADULT)
+        row.format = "fullscreen"; assert go(ADULT) and not any(go(p) for p in MINORS)
+        row.format, row.skippable, row.max_sec = "banner", False, 5; assert go(ADULT) and not any(go(p) for p in MINORS)
     finally: PS.settings, P.effective, P._zone_ok = keep
-CASES = [house_promotions_for_adults, who_gets_them, unreadable_in_the_database, interests_count_only_then, the_preferences, adults_only]
+def nothing_is_kept_of_who_is_not_known(S):
+    from sqlalchemy import select
+    from app import models_ads as AD, routes_ad_measure as ME
+    with S() as db:
+        db.add(AD.Advertiser(id="ak_adv", owner_id="u6", business_name="B", email="b@e.com", category="food")); db.flush()
+        db.add(AD.Campaign(id="ak_c", advertiser_id="ak_adv", name="c", placements=["feed"], targeting={}, creative={"url": "https://x.example/a"}, budget=10, spent=0, start_at=0, end_at=M.now_ms() + 9_999_999, status="active", pricing="cpm")); db.flush()
+        db.add(AD.AdEvent(campaign_id="ak_c", user_id="u5", kind="click", session="s", dedupe="d", cost=0, day=1, at=M.now_ms() - 1000)); db.add(AD.AdEvent(campaign_id="ak_c", user_id="u5", kind="impression", session="s", dedupe="d2", cost=0, day=1, at=M.now_ms() - 2000)); db.commit()
+    for n, p in enumerate([ADULT] + MINORS):
+        with S() as db: db.get(M.User, "u5").profile = dict(p); db.commit()
+        with S() as db:
+            u = db.get(M.User, "u5"); ok = p is ADULT; assert (ME.attribute(db, "ak_adv", u, M.now_ms(), None) == ("ak_c", "click")) is ok and (ME.attribute(db, "ak_adv", u, M.now_ms(), "ak_c")[0] is not None) is ok, p
+            ME.record(db, "ak_adv", {"event": "purchase", "eventId": f"e{n}", "value": 1}, "api", user=u); db.commit()
+            cv = db.scalar(select(ME.AdConversion).where(ME.AdConversion.event_id == f"e{n}")); assert (cv.user_id, cv.campaign_id) == (("u5", "ak_c") if ok else (None, None)), p
+            assert ("vlclid" in ME.landing("ak_c", u, db)["url"]) is ok and (ME.age_band(u) != "unknown") is ok, p
+            keep, ME.K_MIN = ME.K_MIN, 1; import app.routes_advertisers as RA; own, RA.owned_campaign = RA.owned_campaign, lambda db, u, c: (None, None)
+            try: assert ME.audience("ak_c", u, db)["reach"] == (1 if ok else "<1"), p
+            finally: ME.K_MIN, RA.owned_campaign = keep, own
+    assert ME.attribute(None, "ak_adv", None, 0, None) == (None, "none")
+    for y, band in ((20, "18-24"), (25, "25-34"), (40, "35-44"), (50, "45-54"), (60, "55+")): assert ME.age_band(who({"birthDate": born(y, -40)})) == band
+def forms_estimates_and_notices(S):
+    from app import routes_ad_creatives as C, promo_settings as PS, ad_zones as Z
+    x = N(id="x", format="lead_form"); y = N(id="y", format=next(f for f in C.FORMATS if f != "lead_form" and "feed" in C.FORMAT_PLACEMENTS[f])); db = N(scalars=lambda q: N(all=lambda: rows)); keep, PS.format_on = PS.format_on, lambda *a: True
+    try:
+        place = C.FORMAT_PLACEMENTS["lead_form"]; place = sorted(place)[0]; rows = [x]
+        assert C.for_slot(db, N(id="c"), place, who(ADULT)) is x and not any(C.for_slot(db, N(id="c"), place, who(p)) for p in MINORS); rows = [y]; assert C.for_slot(db, N(id="c"), "feed", who({})) is y
+    finally: PS.format_on = keep
+    n, real = [], Z.MIN_SHOWN; Z.MIN_SHOWN = 0; Z.round = lambda v, k=0: n.append(v) or v
+    try:
+        for p in [ADULT] + MINORS:
+            with S() as db: db.get(M.User, "u5").profile = dict(p); db.commit(); Z.estimate(Z.EstimateIn(), db.get(M.User, "u6"), db)
+    finally: Z.MIN_SHOWN = real; del Z.round
+    assert len(set(n[1:])) == 1 and n[0] == n[1] + 1, n
+def whoever_switched_it_off_is_not_tracked(S):
+    """A known adult: on, never chose: tracked. Off, or a stored choice nobody can read: not."""
+    for soc, ok in ((YES, True), ({}, True), (None, True), ({"adPrefs": {}}, True), ({"adPrefs": {"hidden": ["c"]}}, True), (NO, False), ({"adPrefs": None}, False), ({"adPrefs": "x"}, False), ({"adPrefs": []}, False), ({"adPrefs": {"personalized": 1}}, False), ({"adPrefs": {"personalized": None}}, False)):
+        assert A.trackable(who(ADULT, soc)) is ok, soc
+        assert not any(A.trackable(who(p, soc)) for p in MINORS)
+    assert A.trackable(None) is False
+def selling_and_leads_need_a_known_adult(S):
+    from app import routes_leadforms as L, routes_money as RM
+    gate, RM.gate = RM.gate, lambda *a: None
+    try:
+        for p in [ADULT] + MINORS:
+            ok = p is ADULT
+            with S() as db:
+                db.get(M.User, "u5").profile = dict(p); db.commit(); u = db.get(M.User, "u5")
+                assert _code(lambda: L._adult(u)) == (None if ok else 403), p
+                assert (_code(lambda: R.create_account(R.AdvIn(businessName="Biz Name", email="a@b.co", category="food"), u, db)) == 403) is not ok, p
+                assert _code(lambda: A.adults_only(u, "x")) == (None if ok else 403)
+    finally: RM.gate = gate
+    from app import routes_ad_creatives as C, spark_boost as B
+    keep, B.settings = B.settings, lambda db: {"enabled": True, "minBudget": 100, "maxDays": 9, "maxMultiplier": 2}; pr, B.price = B.price, lambda s: 10
+    lead = N(get=lambda m, i: N(format="lead_form", status="approved"))
+    try:
+        for p in [ADULT] + MINORS:
+            ok = p is ADULT; u = who(p)
+            assert B.quote(1000, u, None)["canBuy"] is ok and (_code(lambda: B.buy(N(budget=1), u, None)) == (400 if ok else 403)) and _code(lambda: C.submit_lead("c", N(consent=False), u, lead)) == (400 if ok else 403), p
+    finally: B.settings, B.price = keep, pr
+    try: A.adults_only(who({}), "Boosts are for adults")
+    except HTTPException as e: assert e.detail == "Boosts are for adults. It needs a date of birth that says you are 18 or more"
+    try: A.adults_only(who({"teen": True}), "Boosts are for adults")
+    except HTTPException as e: assert e.detail == "Boosts are for adults"
+def _code(f):
+    try: f(); return None
+    except HTTPException as e: return e.status_code
+CASES = [nothing_is_kept_of_who_is_not_known, forms_estimates_and_notices, whoever_switched_it_off_is_not_tracked, selling_and_leads_need_a_known_adult, house_promotions_for_adults, who_gets_them, unreadable_in_the_database, interests_count_only_then, the_preferences, adults_only]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
 def test_rule(client, case):
     from app.db import SessionLocal

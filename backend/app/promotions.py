@@ -352,7 +352,8 @@ def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surfa
         if p.brand_id not in brands_ok or not s["formats"].get("toast" if p.format.startswith("toast") else p.format, True): continue
         seg = p.segment or {}
         if seg.get("adultsOnly") and not adult: continue  # needs a known adult, like business ads
-        if teen and (not seg.get("includeTeens", True) or p.format == "fullscreen"): continue
+        if teen and not seg.get("includeTeens", True): continue
+        if not adult and (p.format == "fullscreen" or not p.skippable): continue   # what fills the screen or can't be skipped needs a known adult
         if not _zone_ok(p.zone or {}, set(seg.get("countries") or []), country, state, pin): continue
         if counts.get(p.id, 0) >= p.per_user_daily: continue
         if not p.skippable:

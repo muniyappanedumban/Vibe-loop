@@ -102,7 +102,8 @@ def match_user(db: Session, adv_id: str, ev: dict) -> tuple[M.User | None, str |
     return None, None
 
 def attribute(db: Session, adv_id: str, u: M.User | None, at: int, hint: str | None) -> tuple[str | None, str]:
-    if not u or (u.profile or {}).get("teen"): return None, "none"
+    from .ads_auction import trackable
+    if not trackable(u): return None, "none"   # not a known adult, or switched off: not attributed; the conversion itself still counts
     camps = select(A.Campaign.id).where(A.Campaign.advertiser_id == adv_id)
     last = lambda kind, win: db.scalar(select(A.AdEvent.campaign_id).where(A.AdEvent.user_id == u.id, A.AdEvent.kind == kind,  # noqa: E731
                                                                            A.AdEvent.campaign_id.in_(camps), A.AdEvent.at <= at, A.AdEvent.at >= at - win).order_by(A.AdEvent.at.desc()).limit(1))
@@ -121,9 +122,10 @@ def record(db: Session, adv_id: str, ev: dict, source: str, user: M.User | None 
     hint = None
     if user is None: user, hint = match_user(db, adv_id, ev)
     cid, how = attribute(db, adv_id, user, at, hint)
-    teen = bool(user and (user.profile or {}).get("teen"))
+    from .ads_auction import trackable
+    who = user.id if trackable(user) else None   # nobody else's id is kept
     cv = AdConversion(advertiser_id=adv_id, event=ev["event"], event_id=eid, value=max(0, min(int(ev.get("value") or 0), 100_000_000)), source=source,
-                      user_id=None if (teen or not user) else user.id, campaign_id=cid, attribution=how, at=at)
+                      user_id=who, campaign_id=cid, attribution=how, at=at)
     try:
         with db.begin_nested(): db.add(cv); db.flush()
     except IntegrityError:
@@ -177,7 +179,8 @@ def landing(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     if not c or c.status != "active": raise HTTPException(404, "Campaign not active")
     url = (c.creative or {}).get("url") or (db.scalar(select(AdCreative.url).where(AdCreative.campaign_id == cid, AdCreative.status == "approved", AdCreative.url != "").limit(1)) or "")
     if not url: raise HTTPException(404, "No landing page")
-    if (u.profile or {}).get("teen"): return {"url": url}  # no tracking id for teens
+    from .ads_auction import trackable
+    if not trackable(u): return {"url": url}  # no tracking id: not a known adult, or switched off
     return {"url": url + ("&" if "?" in url else "?") + "vlclid=" + click_id(u.id, cid, M.now_ms())}
 
 
@@ -228,20 +231,22 @@ def my_campaign_measurement(cid: str, u: M.User = Depends(current_user), db: Ses
     return campaign_report(db, c)
 
 def age_band(u: M.User) -> str:
-    b = (u.profile or {}).get("birthDate") or ""
-    try: y = int(str(b)[:4])
-    except ValueError: return "unknown"
-    age = dt.datetime.now(dt.timezone.utc).year - y
+    """Of a known adult; anybody else has no band."""
+    from .ads_auction import known_adult
+    from .routes_trust import age_of
+    if not known_adult(u): return "unknown"
+    age = age_of(u.profile["birthDate"])
     return "18-24" if age < 25 else "25-34" if age < 35 else "35-44" if age < 45 else "45-54" if age < 55 else "55+"
 
 @router.get("/business/campaigns/{cid}/audience")
 def audience(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Aggregate reach by country and age band. Buckets with fewer than 20 people show as '<20'. Teens are not counted."""
     from .routes_advertisers import owned_campaign
+    from .ads_auction import known_adult
     from .routes_money import country_of
     _, c = owned_campaign(db, u, cid)
     ids = db.scalars(select(A.AdEvent.user_id).where(A.AdEvent.campaign_id == cid, A.AdEvent.kind == "impression").distinct()).all()
-    people = [p for p in db.scalars(select(M.User).where(M.User.id.in_(ids))).all() if not (p.profile or {}).get("teen")] if ids else []
+    people = [p for p in db.scalars(select(M.User).where(M.User.id.in_(ids))).all() if known_adult(p)] if ids else []
     def bucket(key):
         counts: dict = {}
         for p in people: counts[key(p)] = counts.get(key(p), 0) + 1
