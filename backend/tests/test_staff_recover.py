@@ -1,0 +1,68 @@
+"""A recovery by staff: whoever held the account keeps nothing to come back with; the new address is proved only when a code sent to it comes back."""
+import pytest
+from app import models as M, ratelimit, seed, signup_proof as SP
+from app.db import SessionLocal
+from tests.conftest import login
+
+UID, OLD, NEW = "usr_riya", "riya@vibeloop.app", "riya.backup@example.com"
+def ticket(client, uid=UID, status="open"):
+    with SessionLocal() as db: t = M.Ticket(code=f"T-{uid}-{status}", reporter_id=uid, category="account_recovery", target_type="user", target_id=uid, details="d" * 30, evidence=[], priority="high", status=status, at=M.now_ms(), updated_at=M.now_ms(), history=[]); db.add(t); db.commit(); return t.id
+def recover(client, who, uid=UID, new=NEW, tid=None): ratelimit.limiter.reset(); return client.post(f"/admin/users/{uid}/recover", headers=who, json={"newEmail": new, "ticketId": tid or ticket(client, uid), "note": "verified by video call with ID"})
+def user(uid=UID):
+    with SessionLocal() as db: return db.get(M.User, uid)
+def code(client, ident): ratelimit.limiter.reset(); return client.post("/auth/otp/request", json={"identifier": ident}).json()["demoCode"]
+def enter(client, ident, c): ratelimit.limiter.reset(); return client.post("/auth/otp/verify", json={"identifier": ident, "code": c})
+
+def test_everything_somebody_could_come_back_with_ends(client, admin):
+    ratelimit.limiter.reset(); p = client.post("/auth/login", json={"email": OLD, "password": seed.DEMO_PASSWORD}).json(); hh = {"Authorization": "Bearer " + p["token"]}
+    assert client.post("/push/token", headers=hh, json={"token": "ExponentPushToken[holder]", "platform": "ios"}).status_code == 200
+    with SessionLocal() as db:
+        u = db.get(M.User, UID); u.phone, u.phone_verified, u.totp_secret, u.mfa_required = "+919876500077", True, "x", True; u.settings = {**(u.settings or {}), "totpPending": "x", "allowDuets": False}
+        db.add(M.RecoveryCode(user_id=UID, code_hash="y")); db.merge(M.KV(ns="email_change", key=UID, value={"newEmail": "holder@example.com", "exp": M.now_ms() + 9_999_999})); db.merge(M.KV(ns="totpUsed", key=UID, value={"step": 1}))
+        for ch, pu in (("email", "login"), ("sms", "login"), ("sms", "change_phone"), ("device", "login")): db.add(M.OtpRequest(user_id=UID, identifier="x", channel=ch, purpose=pu, code_hash="h", expires_at=M.now_ms() + 300_000))
+        db.commit()
+    by_mail, by_sms = code(client, OLD), code(client, "9876500077"); r = recover(client, admin); assert r.status_code == 200, r.text
+    u = user(); assert (u.email, u.password_hash, u.totp_secret, u.mfa_required, u.phone, u.phone_verified, u.verified, u.email_verified) == (NEW, "!otp-only", None, False, None, False, True, False) and "totpPending" not in u.settings and u.settings["allowDuets"] is False
+    with SessionLocal() as db:
+        assert db.query(M.RecoveryCode).filter_by(user_id=UID).count() == 0 and db.query(M.OtpRequest).filter(M.OtpRequest.user_id == UID, M.OtpRequest.used_at.is_(None)).count() == 0 and db.get(M.KV, ("email_change", UID)) is None and db.get(M.KV, ("totpUsed", UID)) is None
+        assert db.query(M.AuthSession).filter(M.AuthSession.user_id == UID, M.AuthSession.revoked_at.is_(None)).count() == 0 and db.get(M.PushToken, "ExponentPushToken[holder]") is None
+        n = db.query(M.Notice).filter_by(user_id=UID, title="Account recovered").one(); assert "two-step" in n.body and "phone" in n.body
+    ratelimit.limiter.reset(); assert client.get("/me", headers=hh).status_code == 401 and client.post("/auth/refresh", json={"refreshToken": p["refreshToken"]}).status_code == 401
+    for e in (OLD, NEW): ratelimit.limiter.reset(); assert client.post("/auth/login", json={"email": e, "password": seed.DEMO_PASSWORD}).json().get("user", {}).get("id") != UID
+    assert enter(client, OLD, by_mail).status_code == 400 and enter(client, "9876500077", by_sms).status_code == 400 and enter(client, "9876500077", code(client, "9876500077")).status_code == 400
+def test_the_new_address_is_proved_by_its_code(client, admin):
+    assert recover(client, admin).status_code == 200 and user().email_verified is False; r = enter(client, NEW, code(client, NEW)); assert r.status_code == 200 and r.json()["user"]["id"] == UID and user().email_verified is True and user().verified is True
+def test_one_ticket_one_recovery(client, admin):
+    t = ticket(client); assert recover(client, admin, tid=t).status_code == 200 and recover(client, admin, new="second@example.com", tid=t).status_code == 409 and user().email == NEW
+    for s in ("actioned", "closed", "rejected"): assert recover(client, admin, new="third@example.com", tid=ticket(client, status=s)).status_code == 409
+@pytest.mark.parametrize("role", ["owner", "super_admin", "security_admin", "finance_admin", "support", "custom"])
+def test_a_staff_account_only_by_the_owner(client, admin, role):
+    with SessionLocal() as db: db.get(M.User, UID).role = role; a = db.query(M.User).filter_by(email="admin@vibeloop.app").one(); a.role = "super_admin"; db.commit()
+    assert recover(client, admin).status_code == 403 and user().email == OLD
+    with SessionLocal() as db: db.query(M.User).filter_by(email="admin@vibeloop.app").one().role = "owner"; db.commit()
+    assert recover(client, admin).status_code == 200
+def test_nobody_recovers_their_own_account(client, admin):
+    with SessionLocal() as db: me = db.query(M.User).filter_by(email="admin@vibeloop.app").one().id
+    assert recover(client, admin, uid=me).status_code == 403
+def test_an_erased_account_is_not_recovered(client, admin):
+    with SessionLocal() as db: db.get(M.User, UID).settings = {"deletedAt": 5, "deletedBy": "self"}; db.commit()
+    assert recover(client, admin).status_code == 404 and user().email == OLD
+def test_an_address_that_is_full_is_refused_and_nothing_is_touched(client, admin):
+    with SessionLocal() as db:
+        for i in range(5): db.add(M.User(id=f"full{i}", email=NEW, handle=f"@full{i}x", name="n", role="creator", hue=1, password_hash="x", verified=True))
+        db.commit()
+    t = ticket(client); was = user().password_hash; assert recover(client, admin, tid=t).status_code == 409 and user().email == OLD and user().password_hash == was
+    with SessionLocal() as db: assert db.get(M.Ticket, t).status == "open"
+def test_two_recoveries_with_one_ticket_at_once(client, admin):
+    import threading
+    t = ticket(client); out, gate = [], threading.Barrier(2); ratelimit.limiter.reset()
+    def go(n): gate.wait(10); out.append(client.post(f"/admin/users/{UID}/recover", headers=admin, json={"newEmail": f"r{n}@example.com", "ticketId": t, "note": "verified by video call"}).status_code)
+    ts = [threading.Thread(target=go, args=(n,)) for n in (1, 2)]; [x.start() for x in ts]; [x.join(30) for x in ts]; assert sorted(out) == [200, 409]
+def test_one_list_for_both():
+    import ast, pathlib
+    from app import main
+    out = set()
+    for p in pathlib.Path(main.__file__).parent.rglob("*.py"):
+        for f in ast.walk(ast.parse(p.read_text())):
+            if isinstance(f, ast.FunctionDef) and any(isinstance(n, ast.Assign) and any(isinstance(t, ast.Attribute) and t.attr == "password_hash" for t in n.targets) for n in ast.walk(f)): out.add((p.name, f.name))
+    assert out == {("signup_proof.py", "strip"), ("routes_trust.py", "purge_user")}, out

@@ -94,17 +94,24 @@ def confirmed(db: Session, u: M.User, how: str) -> None:
     """After the second step of a sign-in by a code to the address or by Google: both were shown, so it is the owner's own account, password and all."""
     if how in ("email code", "google") and not u.verified: room(db, u.email); u.email_verified = True; done(db, u)
 
+def strip(db: Session, u: M.User, *, words: str = "out", tell: bool = False) -> None:
+    """Everything somebody could come back with, whoever set it: password, second step and its recovery codes, the phone (also a proved one), every code under way (sign-in, phone change,
+    device sign-in), an address change under way, every session with its push messages and approved devices. The ONE list: for a first proof and for a recovery by staff. Caller commits."""
+    from .session_end import end
+    u.password_hash = "!otp-only"; u.totp_secret = None; u.mfa_required = False; u.token_version = (u.token_version or 0) + 1; u.phone, u.phone_verified = None, False
+    st = {k: v for k, v in (u.settings or {}).items() if k not in ("totpPending", "totpLastStep")}
+    if st != (u.settings or {}): u.settings = st
+    for r in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at.is_(None)).order_by(M.OtpRequest.id).with_for_update()): r.used_at = M.now_ms()
+    for ns in ("email_change", "totpUsed"):
+        if k := db.get(M.KV, (ns, u.id)): db.delete(k)
+    db.query(M.RecoveryCode).filter(M.RecoveryCode.user_id == u.id).delete(); end(db, u.id, tell=tell, words=words)
+
 def proved(db: Session, u: M.User, ip: str = "") -> None:
     """The address was proved just now. If it never was before and somebody had already put a password on the account (POST /auth/signup), that wasn't the owner's doing as far as we can
-    know: everything a stranger could come back with ends. Caller commits. (Not asked when waits_for_second_step.)"""
+    know: everything a stranger could come back with ends (strip). Caller commits. (Not asked when waits_for_second_step.)"""
     strange, u.email_verified = unproved_with_password(u), True
     if not strange: return
-    from .session_end import end
     from .routes_security import event
-    u.password_hash = "!otp-only"; u.totp_secret = None; u.mfa_required = False; u.token_version = (u.token_version or 0) + 1
-    u.phone, u.phone_verified = None, False      # also a proved one: whoever held the password could prove their own phone, and come back by SMS
-    for r in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at.is_(None)).order_by(M.OtpRequest.id).with_for_update()): r.used_at = M.now_ms()      # and no code already on its way to them
-    if k := db.get(M.KV, ("email_change", u.id)): db.delete(k)
-    db.query(M.RecoveryCode).filter(M.RecoveryCode.user_id == u.id).delete(); end(db, u.id, tell=False)
+    strip(db, u)
     event(db, u, "password_reset", "the email was confirmed for the first time", ip); audit(db, u.handle, "auth.first_proof")
     db.add(M.Notice(user_id=u.id, kind="system", title="Your email is confirmed", body="A password had been set on this account before your email was confirmed. It was removed and every other device was signed out. You can set a new one in Login & security.", route="SecurityCenter"))

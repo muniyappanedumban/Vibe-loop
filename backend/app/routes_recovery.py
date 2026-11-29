@@ -26,7 +26,7 @@ from .db import get_db
 from . import models as M
 from .security import current_user, current_sid, audit, make_access
 from .ratelimit import enforce, client_ip
-from .perms import perm
+from .perms import STAFF_ROLES, perm
 
 router = APIRouter()
 CODE_TTL = 15 * 60_000
@@ -151,19 +151,22 @@ class RecoverIn(BaseModel):
 
 @router.post("/admin/users/{uid}/recover")
 def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm("security")), db: Session = Depends(get_db)):
-    u = db.get(M.User, uid); t = db.get(M.Ticket, b.ticketId)
-    if not u: raise HTTPException(404, "User not found")
+    from . import signup_proof as SP
+    u = db.get(M.User, uid, with_for_update={"key_share": True}, populate_existing=True); t = db.get(M.Ticket, b.ticketId, with_for_update=True, populate_existing=True)   # the person first
+    if not u or (u.settings or {}).get("deletedAt"): raise HTTPException(404, "User not found")
     if not t or t.category != "account_recovery" or t.target_id != uid: raise HTTPException(400, "Link an account_recovery ticket for this user")
-    if u.role in ("owner", "super_admin") and a.role != "owner": raise HTTPException(403, "Only the owner can recover an admin account")
+    if t.status not in ("open", "reviewing"): raise HTTPException(409, "That request has been decided already")   # one ticket, one recovery
+    if u.role in STAFF_ROLES and a.role != "owner": raise HTTPException(403, "Only the owner can recover an admin account")
+    if u.id == a.id: raise HTTPException(403, "Nobody recovers their own account here")
     new = b.newEmail.strip().lower()
-    if (db.scalar(select(func.count()).select_from(M.User).where(M.User.email == new)) or 0) >= 5: raise HTTPException(409, "That email already has 5 accounts")
-    old = u.email; u.email = new; u.verified = True
-    _signout_others(db, u, words="account_recovered")
+    if new != (u.email or "").lower(): SP.room(db, new)
+    old = u.email; u.email = new; u.verified = True; u.email_verified = False   # finished, but the new address is proved only when a code sent to it comes back
+    SP.strip(db, u, words="account_recovered", tell=True)   # whoever held the account (that may be why it had to be recovered) keeps nothing to come back with
     start_cooldown(db, uid, f"staff recovery {t.code}")
     now = M.now_ms()
     t.history = [*(t.history or []), {"at": now, "by": a.handle, "status": "actioned", "note": b.note, "public": "Your account was recovered. Sign in with your new email."}]
     t.status, t.updated_at = "actioned", now
     _event(db, u, "account_recovered", f"by staff · {t.code}", req)
-    db.add(M.Notice(user_id=uid, kind="system", title="Account recovered", body="Your sign-in email was changed by the VibeLoop team after identity checks. Payouts pause for 72 hours."))
+    db.add(M.Notice(user_id=uid, kind="system", title="Account recovered", body="Your sign-in email was changed by the VibeLoop team after identity checks. The old password, two-step sign-in, recovery codes and phone number were removed and every device was signed out: sign in with a code to the new email, then set them again in Login & security. Payouts pause for 72 hours."))
     audit(db, a.handle, "account.recovered", f"{u.handle} {old.split('@')[-1]} → {new.split('@')[-1]} {t.code} · {b.note[:120]}"); db.commit()
     return {"userId": uid, "email": new, "ticket": t.code, "payoutsPausedUntil": payout_cooldown(db, uid)}
