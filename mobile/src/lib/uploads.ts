@@ -1,6 +1,6 @@
 // Resumable chunked uploads (up to 1 GB) to POST /uploads → PUT chunk → complete. Survives app restarts via the outbox.
 import { Platform } from 'react-native';
-import { call, useSession, ApiError, refreshAccess } from './api';
+import { call, useSession, ApiError, accountChanged, refreshAccess } from './api';
 import { within, putOnce } from './retryPolicy';
 import { realFile } from './fileKind';
 import { uploadLoop, UploadError } from './uploadLoop';
@@ -57,7 +57,7 @@ async function uploadOnce(f: UploadFile, st: UploadState, onState: (s: UploadSta
       },
       complete: id => (mine(), call<any>('POST', `/uploads/${id}/complete`, undefined, COMPLETE_MS)),
     }, st, onState, { chunk: CHUNK, max: MAX_UPLOAD, onProgress });
-  } catch (e) { throw e instanceof UploadError ? new ApiError(e.status, e.message, e.retryAfter) : e; }
+  } catch (e) { if (useSession.getState().activeId !== account) throw accountChanged(); throw e instanceof UploadError ? new ApiError(e.status, e.message, e.retryAfter) : e; }
 }
 
 /** One-shot helper for Glow (Drops, Blinks, avatar/cover): resumable upload of a picked photo/video → { url, kind }. */

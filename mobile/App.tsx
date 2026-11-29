@@ -18,7 +18,9 @@ import { ChatTabBar } from './src/chat/ChatTabBar';
 import { useStore } from './src/store/useStore';
 import { useSession, loadToken, online, useGate, APP_VERSION } from './src/lib/api';
 import { useConfig as useCfgGate, versionLt } from './src/lib/config';
-import { refresh } from './src/lib/sync';
+import { refresh, setGoHome } from './src/lib/sync';
+import { onLeave, scope } from './src/lib/accountScope';
+import { freshScreens } from './src/lib/freshScreens';
 import { startUsageReporter } from './src/lib/usage';
 import { useConfig, loadConfig, navItems } from './src/lib/config';
 import { chat } from './src/chat/useChat';
@@ -132,6 +134,9 @@ function GateOverlay() {
   );
 }
 export const STACK_SCREENS = Object.keys(STACK);
+// Nothing an account had open stays on screen for the next one (lib/freshScreens).
+const showFresh = (to: string | null, keepSignIn = true) => { if (!navRef.isReady()) return; const s = navRef.getRootState(); navRef.reset({ index: 0, routes: freshScreens(keepSignIn ? s?.routes[s.index ?? 0] as any : undefined, to, useSession.getState().module) } as any); };
+onLeave(() => showFresh(scope().account)); setGoHome(() => showFresh('home', false));   // also from sign-in, after a sign-out that goes on to the next account
 startParity(navRef as any);
 import('./src/lib/telemetry').then(m => m.startTelemetry()).catch(() => {});   // #381 aggregate telemetry: version, crash-free, module switches
 startGroupCalls(navRef as any);
@@ -171,7 +176,7 @@ export default function App() {
   useBackNav(navRef);  // EM-05-016 admin-configured back on the home screens
   useEffect(() => {
     const wait = (p: any) => (p.hasHydrated() ? Promise.resolve() : new Promise<void>(r => p.onFinishHydration(() => r())));
-    Promise.all([wait(useStore.persist), wait(useSession.persist), wait(useConfig.persist), loadToken()]).then(() => {
+    Promise.all([wait(useStore.persist), wait(useSession.persist), wait(useConfig.persist), wait(useSession.persist).then(() => loadToken())]).then(() => {
       const space = qs()?.get('space');   // HGV2-30: /app/?space=hush|glow opens the web app in that side (website "Log in to Hush/Glow")
       if (space === 'hush' || space === 'glow') useSession.getState().setModule(space === 'hush' ? 'chat' : 'social');
       setReady(true); refresh(); loadConfig();

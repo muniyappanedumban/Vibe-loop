@@ -18,7 +18,8 @@ import { call, online, useSession } from '../lib/api';
 import { uid } from '../lib/util';
 import { enqueue, isNetworkError } from '../lib/outbox';
 import { uploadMedia } from '../lib/uploads';
-import { ApiError } from '../lib/api';
+import { ApiError, accountChanged, isAccountChanged } from '../lib/api';
+import { same, scope } from '../lib/accountScope';
 import { useLimit, useDefaults, useFeature } from '../lib/config';
 import * as DocumentPicker from 'expo-document-picker';
 import { useAutosave, listDrafts } from '../lib/drafts';
@@ -34,7 +35,7 @@ export const mediaUri = (u?: string | null) => (u ? (u.startsWith('/media/') ? u
 async function upload(localUri: string, mime = 'image/jpeg', onProgress?: (p: number) => void) {
   const isVid = mime.startsWith('video/'); const ext = isVid ? (mime.includes('quicktime') ? 'mov' : mime.includes('webm') ? 'webm' : 'mp4') : (mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg');
   try { return (await uploadMedia(localUri, mime, `${isVid ? 'clip' : 'photo'}.${ext}`, onProgress)).url; }
-  catch (e: any) { if (e instanceof ApiError && e.status === 0) throw new Error('Network offline'); throw e; }
+  catch (e: any) { if (e instanceof ApiError && e.status === 0 && !isAccountChanged(e)) throw new Error('Network offline'); throw e; }
 }
 
 const LOOKS = [
@@ -49,6 +50,8 @@ export function NewPost({ navigation, route }: any) {
   const [tAspect, setTAspect] = useState<'1:1' | '4:5' | '16:9' | '9:16' | null>(null);  // #366 text-post crop preset
   const soundPick = useSoundPick(st => st.pick); const soundsOn = useFeature('sounds'); const [shopTags, setShopTags] = useState<string[]>([]);
   const so = useSocial(); const isOnline = online();
+  const mine = React.useRef(scope()).current; const still = () => { if (!same(mine)) throw accountChanged(); };   // the account that opened this composer is the author, whatever happens meanwhile
+  const after = (fn: () => void, ms: number) => setTimeout(() => { if (same(mine)) fn(); }, ms);
   const [mode, setMode] = useState<'post' | 'thought' | 'story'>(route?.params?.mode ?? 'post');
   const [text, setText] = useState<string>(() => (typeof route?.params?.text === 'string' ? route.params.text.slice(0, 200) : '')); const [lens, setLens] = useState<string>('none'); const [look, setLook] = useState<string | null>(null); const [hue, setHue] = useState(280); const [bg, setBg] = useState(BGS[0]);
   const [vEdit, setVEdit] = useState<VideoEdit>({ trimStart: 0, trimEnd: 0, speed: 1, captions: [] }); const [capText, setCapText] = useState(''); const [capAlign, setCapAlign] = useState<Caption['align']>('center'); const [capStyle, setCapStyle] = useState<Caption['style']>('pop'); const [capAt, setCapAt] = useState(0); const [mood, setMood] = useState('Happy');
@@ -99,21 +102,21 @@ export function NewPost({ navigation, route }: any) {
   // Darkroom: per-item edits are saved on the Drop after it exists (a failure never loses the Drop).
   const applyEdits = async (p: any) => {
     const photos = darkroomOn ? tray.apiEdits() : null; if (!photos) return p;
-    try { return await call<any>('PUT', `/posts/${p.id}/canvas`, { photos }); } catch (e: any) { show(`Posted, but the photo edits failed: ${e.message}`, 'err'); return p; }
+    try { return await call<any>('PUT', `/posts/${p.id}/canvas`, { photos }); } catch (e: any) { if (isAccountChanged(e)) throw e; show(`Posted, but the photo edits failed: ${e.message}`, 'err'); return p; }
   };
   // Canvas post: after the Drop exists, add its layers (audio track + styled caption). A failed layer never loses the Drop.
   const applyCanvas = async (p: any) => {
     if (!canvasOn || (!canvasAudio && !(capOn && canvasCap.trim()))) return p;
     try {
-      const audio = canvasAudio ? { url: await upload(canvasAudio.uri, canvasAudio.mime), title: canvasAudio.name.replace(/\.[^.]+$/, '').slice(0, 60) } : undefined;
+      const audio = canvasAudio ? { url: await upload(canvasAudio.uri, canvasAudio.mime), title: canvasAudio.name.replace(/\.[^.]+$/, '').slice(0, 60) } : undefined; still();
       return await call<any>('PUT', `/posts/${p.id}/canvas`, { audio, caption: capOn && canvasCap.trim() ? { text: canvasCap.trim(), color: capColor, y: 0.5 } : undefined });
-    } catch (e: any) { show(`Posted, but the Canvas layer failed: ${e.message}`, 'err'); return p; }
+    } catch (e: any) { if (isAccountChanged(e)) throw e; show(`Posted, but the Canvas layer failed: ${e.message}`, 'err'); return p; }
   };
   // Shopping tags go on last: the Canvas/Darkroom calls rebuild canvas, so tagging after them keeps the tags (#118).
   const applyShopTags = async (p: any) => {
     if (!shopTags.length) return p;
     try { await call('PUT', `/posts/${p.id}/products`, { productIds: shopTags }); return { ...p, canvas: { ...(p.canvas ?? {}), products: shopTags } }; }
-    catch (e: any) { show(`Posted, but the product tags failed: ${e.message}`, 'err'); return p; }
+    catch (e: any) { if (isAccountChanged(e)) throw e; show(`Posted, but the product tags failed: ${e.message}`, 'err'); return p; }
   };
   // #368 one tap to Glow + website: public Drops are also shown on the VibeLoop website, so publishing public asks once
   // (and every time for a copy of your own Hush media). Circle / Quiet stay in the app.
@@ -132,43 +135,44 @@ export function NewPost({ navigation, route }: any) {
     const multi = mode === 'post' && extra.length > 0; const sched = mode !== 'story' && schedAt != null;
     if (!isOnline && (multi || sched)) return show('Go online to post several photos or schedule a Drop', 'err');
     if (sched && schedAt! < Date.now() + 60_000) return show('Pick a publish time at least a minute from now', 'err');
+    if (!same(mine)) return show('You switched accounts. Please start a new post.', 'err');
     if (tray.isLocked()) return;  // already publishing (a second tap)
     setBusy(true); const release = tray.hold();
     const fileOf = () => (local ? { uri: local.uri, name: local.kind === 'video' ? (local.mime?.includes('quicktime') ? 'clip.mov' : local.mime?.includes('webm') ? 'clip.webm' : 'clip.mp4') : (local.mime?.includes('png') ? 'photo.png' : 'photo.jpg'), mime: local.mime ?? (local.kind === 'video' ? 'video/mp4' : 'image/jpeg'), size: 0 } : undefined);
     try {
       let mediaUrl: string | null = null;
       let urls: string[] = [];
-      try { if (local && isOnline) { urls = await tray.uploadAll(); mediaUrl = urls[0] ?? null; } }
+      try { if (local && isOnline) { urls = await tray.uploadAll(); still(); mediaUrl = urls[0] ?? null; } }
       catch (e: any) { if (!/Failed to fetch|Network|offline/i.test(e.message ?? '')) throw e; mediaUrl = null; (e as any).offline = true; throw Object.assign(new Error('offline'), { offline: true }); }
       if (mode === 'story') {
         // several items → one Blink each, in tray order (the first carries the chain settings)
         // Each frame keeps a stable id per tray item, so a retry after a partial failure re-sends the same ids (the server
         // returns the existing Blink) instead of duplicating frames. A connection drop queues the remaining frames.
         let lost = false;
-        const queueSpark = (b: any, file?: any) => enqueue({ id: b.id, kind: 'spark', path: '/sparks', body: b, file, fileField: file ? 'mediaUrl' : undefined, label: `Blink · ${b.text.slice(0, 30)}` });
+        const queueSpark = (b: any, file?: any) => enqueue({ id: b.id, kind: 'spark', path: '/sparks', body: b, file, fileField: file ? 'mediaUrl' : undefined, label: `Blink · ${b.text.slice(0, 30)}` }, mine.account);
         if (isOnline && urls.length > 1) {
           for (let i = 1; i < urls.length; i++) {
             const fb = { id: frameId(tray.items[i]?.id ?? `i${i}`), text: text.trim(), hue, lens: lens === 'none' ? null : lens, mediaUrl: urls[i], place: place || null, hours: hoursOk, close: audience !== 'public', ...blinkAud(), ...(pick.hide.length ? { hideFrom: pick.hide } : {}), ...(chainOf ? { chainOf } : {}) };
             if (lost) { queueSpark(fb); continue; }
             try { const sp = await call<any>('POST', '/sparks', fb); useSocial.setState(s => ({ sparks: [sp, ...s.sparks.filter(x => x.id !== sp.id)] })); }
-            catch (e: any) { if (!isNetworkError(e)) throw e; lost = true; queueSpark(fb); }
+            catch (e: any) { if (!isNetworkError(e) && !isAccountChanged(e)) throw e; lost = true; queueSpark(fb); }
           }
         }
         const spBody: any = { id: frameId(first?.id ?? 'main'), text: text.trim(), hue, lens: lens === 'none' ? null : lens, mediaUrl, place: place || null, hours: hoursOk, close: audience !== 'public', ...blinkAud(), ...(pick.hide.length ? { hideFrom: pick.hide } : {}), ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) };
-        if (isOnline && lost) { queueSpark(spBody); draft.discard(); show('Saved offline — the rest of your Blinks go live when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; }
-        if (isOnline) { try { const sp = await call<any>('POST', '/sparks', spBody); useSocial.setState(s => ({ sparks: [sp, ...s.sparks.filter(x => x.id !== sp.id)] })); } catch (e: any) { if (!isNetworkError(e)) throw e; queueSpark(spBody, spBody.mediaUrl ? undefined : fileOf()); show('Saved offline — your Blink goes live when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
+        if (isOnline && lost) { queueSpark(spBody); draft.discard(); show('Saved offline — the rest of your Blinks go live when you reconnect'); after(() => navigation.goBack(), 900); return; }
+        if (isOnline) { try { const sp = await call<any>('POST', '/sparks', spBody); useSocial.setState(s => ({ sparks: [sp, ...s.sparks.filter(x => x.id !== sp.id)] })); } catch (e: any) { if (!isNetworkError(e) && !isAccountChanged(e)) throw e; queueSpark(spBody, spBody.mediaUrl ? undefined : fileOf()); show('Saved offline — your Blink goes live when you reconnect'); after(() => navigation.goBack(), 900); return; } }
         else useSocial.setState(s => ({ sparks: [{ id: uid('s'), by: 'me', hue, text: text.trim(), at: Date.now(), lens, mediaUrl: local?.uri ?? null, place, close: audience !== 'public', expiresAt: Date.now() + hoursOk * 3600_000 }, ...s.sparks] }));
-        draft.discard(); show(chainOf ? 'Your frame joined the chain' : `Blink live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); return;
+        draft.discard(); show(chainOf ? 'Your frame joined the chain' : `Blink live for ${hoursOk}h`); after(() => navigation.goBack(), 700); return;
       }
       const body: any = { id: uid('p'), kind: mode === 'thought' ? 'thought' : 'photo', ...(mode === 'thought' && tAspect ? { aspect: tAspect } : {}), text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, bg: mode === 'thought' ? bg : undefined,
         mediaUrl: mediaUrl ?? undefined, lens: lens === 'none' ? undefined : lens, lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: soundPick?.id, audience, mediaKind: local?.kind, edit: local?.kind === 'video' ? withCover(vEdit) : undefined, poll: pollQ.trim() && pollO.split(',').filter(x => x.trim()).length >= 2 ? { q: pollQ.trim(), options: pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4) } : undefined };
       if (multi && urls.length > 1) body.media = urls.map(url => ({ url }));
-      if (sched) body.publishAt = schedAt;
-      if (sched && isOnline) { await applyEdits(await call<any>('POST', '/posts', body)); draft.discard(); show(`Scheduled for ${fmt(schedAt!)}`); setTimeout(() => navigation.replace('Scheduled'), 700); return; }
-      if (isOnline) { try { let p = await call<any>('POST', '/posts', body); p = await applyCanvas(p); p = await applyEdits(p); p = await applyShopTags(p); useSocial.setState(s => ({ posts: [p, ...s.posts] })); if (body.sound) useSoundPick.getState().set(null); } catch (e: any) { if (!isNetworkError(e)) throw e; enqueue({ id: body.id, kind: 'post', path: '/posts', body, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Drop · ${body.text.slice(0, 30)}` }); show('Saved offline — your Drop posts when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
+      if (sched) body.publishAt = schedAt; let posted = false;   // on the server already: never queued again
+      if (sched && isOnline) { await applyEdits(await call<any>('POST', '/posts', body)); draft.discard(); show(`Scheduled for ${fmt(schedAt!)}`); after(() => navigation.replace('Scheduled'), 700); return; }
+      if (isOnline) { try { let p = await call<any>('POST', '/posts', body); posted = true; p = await applyCanvas(p); still(); p = await applyEdits(p); still(); p = await applyShopTags(p); still(); useSocial.setState(s => ({ posts: [p, ...s.posts] })); if (body.sound) useSoundPick.getState().set(null); } catch (e: any) { if (posted || (!isNetworkError(e) && !isAccountChanged(e))) throw e; enqueue({ id: body.id, kind: 'post', path: '/posts', body, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Drop · ${body.text.slice(0, 30)}` }, mine.account); show('Saved offline — your Drop posts when you reconnect'); after(() => navigation.goBack(), 900); return; } }
       else useSocial.setState(s => ({ posts: [{ ...body, mediaUrl: local?.uri ?? null, by: 'me', at: Date.now(), reactions: { heart: 0, fire: 0, laugh: 0, touch: 0, clap: 0, boom: 0 }, comments: [], shares: 0, views: 0, mine: true }, ...s.posts] }));
       const firstDrop = firstRef.current; draft.discard(); show(firstDrop ? 'Your first Drop is live 🎉' : audience === 'quiet' ? 'Saved as a Quiet Share' : 'Posted'); if (firstDrop) setParty(true);
-      setTimeout(() => (toChat && isOnline ? navigation.replace('ShareToChat', { type: 'post', id: body.id, title: body.text }) : navigation.navigate('Main', { screen: tabAlias('Home') })), firstDrop ? 1500 : 700);
+      after(() => (toChat && isOnline ? navigation.replace('ShareToChat', { type: 'post', id: body.id, title: body.text }) : navigation.navigate('Main', { screen: tabAlias('Home') })), firstDrop ? 1500 : 700);
     } catch (e: any) {
       if (e?.offline) {   // couldn't upload the photo/video: queue the whole Drop/Blink with its file
         // The outbox carries one file and one POST. Anything more (several items, a schedule, Darkroom edits, Canvas
@@ -180,8 +184,8 @@ export function NewPost({ navigation, route }: any) {
         const poll = pollQ.trim() && pollO.split(',').filter(x => x.trim()).length >= 2 ? { q: pollQ.trim(), options: pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4) } : undefined;
         const body: any = isStory ? { id, text: text.trim(), hue, lens: lens === 'none' ? null : lens, place: place || null, hours: hoursOk, close: audience !== 'public', ...blinkAud(), ...(pick.hide.length ? { hideFrom: pick.hide } : {}), ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) }
           : { id, poll, kind: 'photo', text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, lens: lens === 'none' ? undefined : lens, lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: soundPick?.id, audience, mediaKind: local?.kind, edit: local?.kind === 'video' ? withCover(vEdit) : undefined };
-        enqueue({ id, kind: isStory ? 'spark' : 'post', path: isStory ? '/sparks' : '/posts', body, file: fileOf(), fileField: 'mediaUrl', label: `${isStory ? 'Blink' : 'Drop'} · ${text.trim().slice(0, 30)}` });
-        draft.discard(); show('Saved offline — uploads automatically when you reconnect'); setTimeout(() => navigation.goBack(), 900);
+        enqueue({ id, kind: isStory ? 'spark' : 'post', path: isStory ? '/sparks' : '/posts', body, file: fileOf(), fileField: 'mediaUrl', label: `${isStory ? 'Blink' : 'Drop'} · ${text.trim().slice(0, 30)}` }, mine.account);
+        draft.discard(); show('Saved offline — uploads automatically when you reconnect'); after(() => navigation.goBack(), 900);
       } else show(e.message, 'err');
     } finally { release(); setBusy(false); setProg(null); }
   };

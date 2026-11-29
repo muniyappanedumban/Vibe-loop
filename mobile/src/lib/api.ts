@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
-import { moveTo, same, scope } from './accountScope';
+import { moveTo, onLeave, same, scope } from './accountScope';
 
 // Default API: EXPO_PUBLIC_API_URL at build time, else emulator/localhost. Changeable at runtime on the sign-in screen.
 const DEFAULT_URL = process.env.EXPO_PUBLIC_API_URL || (Platform.OS === 'android' ? 'http://10.0.2.2:8787' : 'http://localhost:8787');
@@ -33,11 +33,16 @@ export const useSession = create<Session>()(persist(set => ({
 export const online = () => useSession.getState().mode === 'online' && !!useSession.getState().token;
 /** Load the active account's token from secure storage (tokens never go to AsyncStorage). */
 export async function loadToken() { const id = useSession.getState().activeId; const t = id ? await secure.get(id) : null; if (useSession.getState().activeId === id) useSession.setState({ token: t }); return t; }
+/** How often this account was signed in on this phone since the app started: a sign-out that was started before a new sign-in must not end that one. */
+const signIns = new Map<string, number>();
+export const signInOf = (id: string) => signIns.get(id) ?? 0;
 export async function saveAccountToken(acc: Account, t: string, refresh?: string | null) {
-  if (refresh) await secure.set('rt.' + acc.id, refresh);  // EM-20-006: one-time refresh token, kept with the access token
-  const s = useSession.getState(); const exists = s.accounts.some(a => a.id === acc.id);
-  if (!exists && s.accounts.length >= MAX_ACCOUNTS) throw new ApiError(0, `You can keep up to ${MAX_ACCOUNTS} accounts on this device. Remove one first.`);
+  const before = useSession.getState();
+  if (!before.accounts.some(a => a.id === acc.id) && before.accounts.length >= MAX_ACCOUNTS) throw new ApiError(0, `You can keep up to ${MAX_ACCOUNTS} accounts on this device. Remove one first.`);
+  if (refresh) await secure.set('rt.' + acc.id, refresh);  // EM-20-006: one-time refresh token, kept with the access token; only once the account has a place
   await secure.set(acc.id, t);
+  signIns.set(acc.id, signInOf(acc.id) + 1);
+  const s = useSession.getState(); const exists = s.accounts.some(a => a.id === acc.id);
   moveTo(acc.id, () => useSession.setState({ accounts: exists ? s.accounts.map(a => (a.id === acc.id ? acc : a)) : [...s.accounts, acc], activeId: acc.id, token: t, mode: 'online' }));
 }
 export async function activateAccount(id: string) { const t = await secure.get(id); if (!t) throw new ApiError(401, 'Session expired for this account — sign in again'); moveTo(id, () => useSession.setState({ activeId: id, token: t, mode: 'online' })); }
@@ -73,7 +78,9 @@ export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspend
 let refreshing: { account: string | null; p: Promise<string | null> } | null = null;
 /** The account changed while the request was on its way: its answer belongs to nobody on screen. status 0, so nothing treats it as the server's no. */
 export const ACCOUNT_CHANGED = 'account_changed';
-const changed = () => new ApiError(0, 'You switched accounts', undefined, { code: ACCOUNT_CHANGED });
+export const accountChanged = () => new ApiError(0, 'You switched accounts', undefined, { code: ACCOUNT_CHANGED });
+export const isAccountChanged = (e: any): boolean => e instanceof ApiError && e.body?.code === ACCOUNT_CHANGED;
+onLeave(() => { if (useGate.getState().kind === 'suspended') useGate.setState({ kind: null, message: '' }); });   // that account's, not the next one's
 export async function refreshAccess(): Promise<string | null> {
   const { apiUrl, activeId } = useSession.getState();
   if (refreshing && refreshing.account === activeId) return refreshing.p;   // never another account's refresh
@@ -101,7 +108,7 @@ export async function call<T = any>(method: string, path: string, body?: any, ti
   try {
     const r = await fetch(apiUrl + path, { method, signal: ctl.signal, headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION, 'x-device-id': DEVICE_ID || (await loadDeviceId()), 'x-device-name': DEVICE_NAME, ...(stepUp ? { 'x-step-up': stepUp } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
     try { require('../components/SystemStates').reportLatency(Date.now() - t0); } catch {}
-    const data = await r.json().catch(() => ({})); if (gone()) throw changed();
+    const data = await r.json().catch(() => ({})); if (gone()) throw accountChanged();
     if (r.status === 426) useGate.setState({ kind: 'update', message: String(data.detail ?? 'Please update VibeLoop') });
     else if (r.status === 503 && (r.headers.get('retry-after') || /maint/i.test(String(data.detail ?? '')))) useGate.setState({ kind: 'maintenance', message: String(data.detail ?? 'Down for maintenance') });
     else if (r.status === 403 && data.detail === 'Account suspended') useGate.setState({ kind: 'suspended', message: '' });
@@ -112,18 +119,18 @@ export async function call<T = any>(method: string, path: string, body?: any, ti
     else if (r.ok && useGate.getState().kind && useGate.getState().kind !== 'suspended') useGate.setState({ kind: null, message: '' });
     if (!r.ok && r.status === 403 && typeof data?.detail === 'string' && /guardian/i.test(data.detail)) { try { require('../../App').navRef?.navigate?.('GuardianConsent'); } catch { /* not mounted yet */ } }
     if (r.status === 401 && token && !retried && data?.detail?.code !== 'step_up_required' && !path.startsWith('/auth/')) {
-      const fresh = await refreshAccess(); if (gone()) throw changed(); if (fresh) return call<T>(method, path, body, timeoutMs, stepUp, true);
+      const fresh = await refreshAccess(); if (gone()) throw accountChanged(); if (fresh) return call<T>(method, path, body, timeoutMs, stepUp, true);
     }
     if (r.status === 401 && data?.detail?.code === 'step_up_required' && !stepUp) {  // #281: confirm it's you, then retry once
       const { requestStepUp } = require('../components/StepUpHost');
       const tok = await requestStepUp(String(data.detail.scope), Array.isArray(data.detail.methods) ? data.detail.methods : ['password']);
-      if (gone()) throw changed(); if (tok) return call<T>(method, path, body, timeoutMs, tok);
+      if (gone()) throw accountChanged(); if (tok) return call<T>(method, path, body, timeoutMs, tok);
       throw new ApiError(401, String(data.detail.message ?? "Confirm it's you to continue"), undefined, data);
     }
     if (!r.ok) { const ra = parseInt(r.headers.get('retry-after') ?? '', 10); throw new ApiError(r.status, typeof data.detail === 'string' ? data.detail : `Request failed (${r.status})`, isFinite(ra) ? ra : undefined, data); }
     return data as T;
   } catch (e: any) {
-    if (e instanceof ApiError) throw e; if (gone()) throw changed();
+    if (e instanceof ApiError) throw e; if (gone()) throw accountChanged();
     throw new ApiError(0, e?.name === 'AbortError' ? 'Server did not respond' : `Can't reach server at ${apiUrl}`);
   } finally { clearTimeout(timer); }
 }

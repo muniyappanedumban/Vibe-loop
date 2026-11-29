@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { call, online, useSession, ApiError } from '../lib/api';
+import { isAccountChanged } from '../lib/api';
 import { enqueue, isNetworkError, onSent, useOutbox } from '../lib/outbox';
 import { UploadFile } from '../lib/uploads';
 import { feature } from '../lib/config';
@@ -109,12 +110,13 @@ export const chat = {
   /** Send now if possible; otherwise queue in the outbox (shows as pending, sends automatically later). */
   async send(convId: string, body: { text: string; kind?: string; replyTo?: string; poll?: { q: string; options: string[] }; viewOnce?: boolean; sendAt?: number; durationSec?: number; enc?: any }, file?: UploadFile) {
     const id = 'm_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
-    const full = { ...body, id }; const mine = scope();   // the author is whoever was active when it was sent
+    const full = { ...body, id }; let lost: unknown = null; const mine = scope();   // the author is whoever was active when it was sent
     if (!file) {
       try { await call('POST', `/conv/${convId}/messages`, full); await Promise.all([chat.openConv(convId), chat.refreshConvs()]); return; }
-      catch (e: any) { if (!isNetworkError(e)) { if (same(mine)) set({ error: e.message }); throw e; } }
+      catch (e: any) { if (isAccountChanged(e)) lost = e; else if (!isNetworkError(e)) { if (same(mine)) set({ error: e.message }); throw e; } }
     }
     enqueue({ id, kind: 'msg', path: `/conv/${convId}/messages`, body: { ...full, kind: body.kind ?? (file ? 'file' : 'text') }, file, fileField: file ? 'attachment' : undefined, label: file ? `${body.kind === 'voice' ? 'Voice note' : body.kind === 'snap' ? lexText('Snap') : file.mime.startsWith('image/') ? 'Photo' : file.mime.startsWith('video/') ? 'Video' : 'File'} · ${file.name}` : `Message · ${body.text.slice(0, 40)}` }, mine.account);
+    if (lost) throw lost;   // kept for its author, but whoever was sending several must stop here
   },
   /** Pending (outbox) messages for a conversation, rendered after the synced ones. */
   pendingFor(convId: string): Msg[] {
@@ -143,7 +145,7 @@ export const chat = {
   async ping(to: string, moji: number, kind: 'wave' | 'heart' | 'ping') { await wrap(call('POST', '/pings', { to, moji, kind })); },
   /** Photo/video Moods upload through the outbox (resumable, survives offline) and then POST /status with attachment {url}. */
   async postStatus(body: { kind: 'text' | 'mood' | 'photo' | 'video' | 'voice'; text?: string; moji?: number; bg?: string; audience: string; audienceIds?: string[]; hideFrom?: string[] }, file?: UploadFile) {
-    if (file) { const id = 'st_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); enqueue({ id, kind: 'post', path: '/status', body: { ...body, id }, file, fileField: 'attachment', label: `Mood · ${body.kind === 'video' ? 'Video' : body.kind === 'voice' ? 'Voice' : 'Photo'}` }); return; }
+    if (file) { const id = 'st_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); enqueue({ id, kind: 'post', path: '/status', body: { ...body, id }, file, fileField: 'attachment', label: `Mood · ${body.kind === 'video' ? 'Video' : body.kind === 'voice' ? 'Voice' : 'Photo'}` }, scope().account); return; }
     await wrap(call('POST', '/status', body)); await chat.loadStatuses();
   },
   async loadStatuses() { if (online()) await take(call<any[]>('GET', '/status'), r => set({ statuses: normS(r) })); },

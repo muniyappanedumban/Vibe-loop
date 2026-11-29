@@ -5,7 +5,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { AppState } from 'react-native';
-import { call, useSession, ApiError, registerOutboxPurge } from './api';
+import { call, useSession, ApiError, isAccountChanged, registerOutboxPurge } from './api';
 import { nextDelay } from './retryPolicy';
 import { uploadResumable, UploadFile, UploadState, fileSize } from './uploads';
 
@@ -18,13 +18,16 @@ const set = (fn: (s: S) => Partial<S>) => useOutbox.setState(fn as any);
 registerOutboxPurge(account => set(s => ({ items: s.items.filter(i => i.account !== account) })));
 const patch = (id: string, p: Partial<OutItem>) => set(s => ({ items: s.items.map(i => (i.id === id ? { ...i, ...p } : i)) }));
 
-/** `owner`: whose item it is, when that was known earlier than now (a send that failed after an account switch is still its author's). */
-export function enqueue(it: Omit<OutItem, 'status' | 'at' | 'account'>, owner?: string | null) {
-  const account = owner ?? useSession.getState().activeId ?? 'demo';
+/** `owner`: whose item it is, taken when the person pressed send, never here: by now someone else may be active. null = the offline demo.
+ *  false: that account has been signed out or removed on this phone since, so nothing of it is kept (like everything else it had not sent). */
+export function enqueue(it: Omit<OutItem, 'status' | 'at' | 'account'>, owner: string | null): boolean {
+  const account = owner ?? 'demo'; const sess = useSession.getState();
+  if (owner && sess.activeId !== owner && !sess.accounts.some(a => a.id === owner)) return false;
   set(s => ({ items: [...s.items.filter(x => x.id !== it.id), { ...it, account, status: 'queued', at: Date.now() }] }));
-  flush();
+  flush(); return true;
 }
-export const isNetworkError = (e: any) => e instanceof ApiError && e.status === 0;
+/** An account switch (isAccountChanged) is not a lost connection: what was being sent belongs to the account that is gone. */
+export const isNetworkError = (e: any) => e instanceof ApiError && e.status === 0 && !isAccountChanged(e);
 let running = false; const listeners = new Set<(it: OutItem, result: any) => void>();
 export const onSent = (fn: (it: OutItem, result: any) => void) => { listeners.add(fn); return () => listeners.delete(fn); };
 

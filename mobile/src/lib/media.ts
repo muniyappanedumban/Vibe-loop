@@ -6,6 +6,8 @@ import { makeTray, type TraySnapshot } from './tray';
 import * as ImagePicker from 'expo-image-picker';
 import { MAX_UPLOAD, UploadFile, uploadMedia } from './uploads';
 import { limit } from './config';
+import { accountChanged } from './api';
+import { same, scope } from './accountScope';
 import { pickerQuality } from './uploadQuality';
 
 export type PickedMedia = UploadFile & { kind: 'image' | 'video'; durationSec?: number; width?: number; height?: number };
@@ -96,7 +98,8 @@ export type TrayItem = { id: string; file: PickedMedia; status: 'ready' | 'uploa
 export function useMediaTray(max = 10) {
   const [snap, setSnap] = useState<TraySnapshot>({ items: [], locked: false }); const maxRef = useRef(max); maxRef.current = max;
   const ref = useRef<ReturnType<typeof makeTray> | null>(null);
-  if (!ref.current) ref.current = makeTray({ upload: (f, p) => uploadMedia(f.uri, f.mime, f.name, p), changed: setSnap, max: () => maxRef.current, noEdit: NO_EDIT });
+  const mine = useRef(scope()).current;   // the next file of one account is never uploaded as another's
+  if (!ref.current) ref.current = makeTray({ upload: (f, p) => (same(mine) ? uploadMedia(f.uri, f.mime, f.name, p) : Promise.reject(accountChanged())), changed: setSnap, max: () => maxRef.current, noEdit: NO_EDIT });
   const t = ref.current; const { items, locked } = snap;
   /** Per-item edits for the API (null where unedited); null when nothing is edited at all. */
   const apiEdits = (): (ApiEdit | null)[] | null => { const l = t.items.map(x => toApiEdit(x.edit, x.file.width, x.file.height)); return l.some(Boolean) ? l : null; };

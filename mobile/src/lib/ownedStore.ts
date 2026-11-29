@@ -5,7 +5,7 @@ export function owned<S extends object>(reset: () => void) {
   let readOwner: string | null | undefined;
   onEnter(id => { if (readOwner && readOwner !== id) reset(); readOwner = undefined; });   // the store was read before anyone knew whose turn it is
   return {
-    partialize: (s: S): any => ({ ...s, __owner: scope().account }),
+    partialize: (s: S): any => ({ ...s, __owner: scope().account ?? readOwner ?? null }),
     merge: (p: any, cur: S): S => { if (!p) return cur; const { __owner, ...rest } = p; const a = scope().account; if (__owner && a && __owner !== a) return cur; readOwner = a ? undefined : __owner; return { ...cur, ...rest }; },
   };
 }

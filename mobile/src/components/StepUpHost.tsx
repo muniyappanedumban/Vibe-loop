@@ -6,16 +6,20 @@ import { View, Text, Modal } from 'react-native';
 import { create } from 'zustand';
 import { C, S, T } from '../theme/tokens';
 import { Card, Btn, Chip, Field } from './UI';
+import { onLeave } from '../lib/accountScope';
 
 type Ask = { scope: string; methods: string[]; resolve: (token: string | null) => void };
 export const useStepUp = create<{ ask: Ask | null }>(() => ({ ask: null }));
 export const requestStepUp = (scope: string, methods: string[]) => new Promise<string | null>(resolve => useStepUp.setState({ ask: { scope, methods, resolve } }));
+
+onLeave(() => { const a = useStepUp.getState().ask; useStepUp.setState({ ask: null }); a?.resolve(null); });   // a password typed for one account is never sent as another
 
 const LABEL: Record<string, string> = { password: 'Password', totp: 'Authenticator', email_code: 'Email code' };
 
 export function StepUpHost() {
   const ask = useStepUp(s => s.ask); const [how, setHow] = useState<string | null>(null); const [v, setV] = useState('');
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [sent, setSent] = useState(false);
+  React.useEffect(() => { setV(''); setErr(null); setHow(null); setSent(false); }, [ask]);
   if (!ask) return null;
   const method = how ?? ask.methods[0] ?? 'password';
   const done = (tok: string | null) => { ask.resolve(tok); useStepUp.setState({ ask: null }); setV(''); setErr(null); setHow(null); setSent(false); };

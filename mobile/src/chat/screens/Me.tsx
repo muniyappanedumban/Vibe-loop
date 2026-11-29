@@ -89,7 +89,7 @@ export function ChangeHandle({ navigation }: any) {
       <CCard style={{ marginBottom: 12 }}><Text style={ct.small}>Your @ID is your public username, not your password. To stop impersonation and squatting you can change it once every 30 days, and your old @ID stays reserved for 30 days.{next > Date.now() ? ` Next change: ${new Date(next).toDateString()}.` : ''}</Text></CCard>
       <CInput label="New @ID" value={h} onChangeText={t => setH(t.trim().toLowerCase())} autoCapitalize="none" placeholder="@new.id" />
       {avail ? <Text style={[ct.small, { color: avail.available ? CC.aqua : CC.coral, marginBottom: 8 }]} accessibilityLiveRegion="polite">{avail.available ? `${h.startsWith('@') ? h : '@' + h} is available` : avail.reason}</Text> : null}
-      <CBtn title="Change @ID" icon="key" onPress={() => chat.changeHandle(h).then(r => { useSession.setState(s => ({ accounts: s.accounts.map(a => (a.id === s.activeId ? { ...a, handle: r.handle ?? h } : a)) })); show('@ID changed'); setTimeout(() => navigation.goBack(), 700); }).catch(e => show(e.message, true))} />
+      <CBtn title="Change @ID" icon="key" onPress={() => { const id = useSession.getState().activeId; chat.changeHandle(h).then(r => { useSession.setState(s => ({ accounts: s.accounts.map(a => (a.id === id ? { ...a, handle: r.handle ?? h } : a)) })); show('@ID changed'); setTimeout(() => navigation.goBack(), 700); }).catch(e => show(e.message, true)); }} />
     </CScreen>{toast}</View>
   );
 }
