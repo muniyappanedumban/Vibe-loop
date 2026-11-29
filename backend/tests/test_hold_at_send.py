@@ -70,6 +70,24 @@ def test_a_hold_put_on_meanwhile_is_seen(client, admin, pid, sent):
     approve(client, admin, pid); a, out = SessionLocal(), []; L.set_hold(a, C, True, "staff", "t")
     t = threading.Thread(target=lambda: out.append(send(client, admin, pid).status_code)); t.start(); t.join(0.8); assert t.is_alive()
     a.commit(); a.close(); t.join(10); assert out == [409] and sent == [] and st(pid) == "approved"
+@pytest.mark.parametrize("first", ["dispute", "send"])
+def test_a_dispute_opened_during_a_send(client, admin, pid, sent, monkeypatch, first):
+    """Dispute first, uncommitted: the send waits and sends nothing. Send first (the provider is being asked): it goes, and the dispute holds what comes after."""
+    approve(client, admin, pid)
+    if first == "dispute":
+        with SessionLocal() as db: o = M.Order(user_id="u3", kind="tip", ref_id="", creator_id=C, amount=10000, provider="razorpay", provider_ref="pl_x", status="paid", note=""); db.add(o); db.commit(); oid = o.id
+        a, out = SessionLocal(), []; D.open_dispute(a, "razorpay", "d1", oid, 4000, "card", "t"); t = threading.Thread(target=lambda: out.append(send(client, admin, pid).status_code)); t.start(); t.join(0.8); assert t.is_alive()
+        a.commit(); a.close(); t.join(10); assert out == [409] and sent == [] and st(pid) == "approved"
+    else:
+        def f(cfg, **k): dispute(); sent.append(k["payout_id"]); return {"ref": "pout_1", "status": "processing"}
+        monkeypatch.setattr(razorpayx, "send", f); assert send(client, admin, pid).status_code == 200 and st(pid) == "processing" and held() == "chargeback razorpay:d1"
+@pytest.mark.parametrize("outcome", ["won", "lost"])
+def test_two_open_disputes_the_first_resolved(client, admin, pid, sent, outcome):
+    approve(client, admin, pid); i, j = dispute("d1"), dispute("d2"); assert close(client, admin, i, outcome).status_code == 200 and held() == f"chargeback {j}"
+    assert send(client, admin, pid).status_code == 409 and sent == []; close(client, admin, j); assert held() is None and send(client, admin, pid).status_code == 200
+@pytest.mark.parametrize("outcome", ["won", "lost"])
+def test_a_staff_hold_is_never_released_by_a_dispute(client, admin, pid, sent, outcome):
+    approve(client, admin, pid); hold(); i = dispute(); assert close(client, admin, i, outcome).status_code == 200 and held() == "staff" and send(client, admin, pid).status_code == 409 and sent == []
 def test_what_the_provider_already_has_goes_on(client, admin, pid, sent):
     approve(client, admin, pid); assert send(client, admin, pid).status_code == 200; hold()
     with SessionLocal() as db: P.settle(db, pid, "paid", "UTR1", "webhook:razorpayx"); db.commit()
