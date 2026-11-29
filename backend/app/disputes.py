@@ -14,7 +14,7 @@ A dispute we can't match to an order stays "unmatched" for finance to link — i
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -94,6 +94,10 @@ def resolve(db: Session, d: dict, outcome: str, by: str, note: str = "") -> dict
     if r and r.value["status"] in ("won", "lost"): return dict(r.value)   # another caller closed it while this one waited for the order
     if outcome == "lost" and o:
         from . import ledger
+        from .pay_orders import alert
+        back = -(db.scalar(select(func.coalesce(func.sum(ledger.LedgerEntry.gross), 0)).where(ledger.LedgerEntry.order_id == o.id, ledger.LedgerEntry.account == "platform", ledger.LedgerEntry.kind == "refund")) or 0)
+        if back and back + d["amount"] > o.amount: alert(db, o, f"dispute {d['id']} was lost for {d['amount']} paise after {back} had gone back; together more than the order ({o.amount}). Booked as it is")
+        elif o.status == "refunded": alert(db, o, f"dispute {d['id']} was lost on an order that was already refunded")
         ledger.record_refund(db, o, f"cb_{d['id']}"[:60], d["amount"])  # reverse creator + platform shares like a refund
         o.status = "chargeback"
         db.add(M.Notice(user_id=o.user_id, kind="payment", title="Payment dispute closed", body="Your bank's chargeback was accepted.", route="Payments"))
@@ -188,7 +192,7 @@ def one(did: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     return {**_json(r.value), "order": row(o) if o else None, "creator": {"id": c.id, "handle": c.handle} if c else None, "hold": {"reason": h.reason, "by": h.by, "at": h.at} if h else None}
 
 class OpenIn(BaseModel):
-    orderId: str = Field(max_length=40); amount: int = Field(ge=1); providerRef: str = Field(min_length=3, max_length=60); reason: str = Field(min_length=3, max_length=200)
+    orderId: str = Field(max_length=40); amount: int = Field(ge=1); providerRef: str = Field(min_length=3, max_length=60, pattern=r"^[A-Za-z0-9_.:-]+$"); reason: str = Field(min_length=3, max_length=200)
 
 
 @router.post("/admin/money/disputes")
@@ -206,6 +210,7 @@ def _entered(d: dict, amount: int | None, o: M.Order | None, by: str):
     if not d["amount"]: d["amount"] = amount; _log(d, by, f"amount {amount} entered")
 
 class LinkIn(BaseModel):
+    seenOutcome: Literal["won", "lost"] | None = None   # what the person saw when they confirmed
     orderId: str = Field(max_length=40); amount: int | None = Field(default=None, ge=1)
 
 
@@ -218,6 +223,8 @@ def link(did: str, b: LinkIn, a: M.User = Depends(FIN), db: Session = Depends(ge
     d = dict(r.value)
     if d["status"] != "unmatched": raise HTTPException(409, "Only unmatched disputes can be linked")
     if not o or o.provider != d["provider"]: raise HTTPException(400, "Order not found for this provider")
+    if o.status not in ("paid", "refunded"): raise HTTPException(409, f"This order is {o.status}: only a paid or refunded one can be disputed")
+    if "seenOutcome" in b.model_fields_set and b.seenOutcome != d.get("outcome"): raise HTTPException(409, "The bank decided meanwhile. Look at the dispute again")
     over = (d["amount"] or 0) > o.amount
     _entered(d, b.amount, o, a.handle)
     d.update(orderId=o.id, amount=min(d["amount"], o.amount), status="open"); _log(d, a.handle, f"linked to {o.id}"); _hold(db, d, a.handle)
@@ -231,7 +238,7 @@ def link(did: str, b: LinkIn, a: M.User = Depends(FIN), db: Session = Depends(ge
 
 
 class ResolveIn(BaseModel):
-    outcome: Literal["won", "lost"]; note: str = Field(default="", max_length=200); amount: int | None = Field(default=None, ge=1)   # only where the gateway gave none
+    outcome: Literal["won", "lost"]; note: str = Field(default="", max_length=200); bankSaidLost: bool = False; amount: int | None = Field(default=None, ge=1)   # only where the gateway gave none
 
 
 @router.post("/admin/money/disputes/{did}/resolve")
@@ -242,5 +249,8 @@ def resolve_manual(did: str, b: ResolveIn, a: M.User = Depends(FIN), db: Session
     o = locked(db, r.value["orderId"]) if r.value.get("orderId") else None; db.refresh(r)
     if not o and r.value.get("orderId"): o = locked(db, r.value["orderId"]); db.refresh(r)   # linked between the first read and now
     d = dict(r.value)   # order first, then what is stored now
+    if d["status"] == "open" and b.outcome == "won" and d.get("outcome") == "lost":
+        if not b.bankSaidLost: raise HTTPException(409, "The bank decided this one as lost. Closing it as won needs your explicit confirmation of that")
+        _log(d, a.handle, "closed as won although the bank said lost"); audit(db, a.handle, "dispute.won_against_bank", did)
     if d["status"] == "open" and b.outcome == "lost": _entered(d, b.amount, o, a.handle)
     d = resolve(db, d, b.outcome, a.handle, b.note); r.value = dict(d); db.commit(); return _json(d)
