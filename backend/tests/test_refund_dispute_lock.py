@@ -216,6 +216,18 @@ def test_a_refusal_after_the_webhook_changes_nothing(client, admin, oid, cfg, mo
     monkeypatch.setattr(razorpay, "refund", f); U = f"/admin/money/refunds/{rid}/send"
     assert client.post(U, headers=admin).status_code == 502 and rst(rid) == after and client.post(U, headers=admin).status_code == 409 and n == [1] and refund_rows(oid) == int(what == "webhook")
 
+@pytest.mark.parametrize("came,late", [("processed", "failed"), ("processed", "processing"), ("failed", "processing"), ("failed", "processed")])
+def test_the_webhook_was_faster_than_the_answer(client, admin, oid, cfg, monkeypatch, came, late):
+    """What the webhook wrote stays, its number too; the call's own late answer neither settles again nor overwrites."""
+    rid = new(client, admin, oid).json()["id"]
+    def f(c, **k):
+        with SessionLocal() as db: RC.on_refund_event(db, "razorpay", {"refundId": rid, "ref": "rf_hook", "status": came}); db.commit()
+        return {"ref": "rf_late", "status": late}
+    monkeypatch.setattr(razorpay, "refund", f); r = client.post(f"/admin/money/refunds/{rid}/send", headers=admin); assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        x = db.get(R.Refund, rid); assert (x.status, x.provider_ref) == (came, "rf_hook") and db.query(M.Audit).filter_by(action="refund.sent").count() == 0
+    assert refund_rows(oid) == int(came == "processed") and st(oid) == ("refunded" if came == "processed" else "paid")
+
 def test_the_look_up_holds_no_transaction_while_asking(client, unclear, monkeypatch):
     with SessionLocal() as db:
         seen = []; monkeypatch.setattr(razorpay, "find_refund", lambda cfg, **k: seen.append(db.in_transaction()) or None)
