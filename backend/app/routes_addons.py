@@ -153,7 +153,8 @@ def capsule_create(b: CapsuleIn, u: M.User = Depends(current_user), db: Session 
 def capsule_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.capsules", "Time Capsules")
     mine = db.scalars(select(M.Capsule).where(M.Capsule.owner_id == u.id).order_by(M.Capsule.unlock_at)).all()
-    friend_ids = set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id)))
+    from .v2common import friends_of
+    friend_ids = set(friends_of(db, u.id))
     shared = db.scalars(select(M.Capsule).where(M.Capsule.owner_id.in_(friend_ids or {"-"}), M.Capsule.audience == "friends", M.Capsule.unlock_at <= M.now_ms())
                         .order_by(M.Capsule.unlock_at.desc()).limit(50)).all() if friend_ids else []
     return {"mine": [capsule_json(db, c, u) for c in mine], "opened": [capsule_json(db, c, u) for c in shared]}
@@ -327,6 +328,11 @@ def tab_delete(tid: str, u: M.User = Depends(current_user), db: Session = Depend
 # =====================================================================
 # Hush · Safe Arrival
 # =====================================================================
+def _watchers(db: Session, s: M.SafeArrival) -> list[str]:
+    """Blocked since, by either of them: not told where the other one is."""
+    from .v2common import blocked_between
+    return [w for w in s.watchers or [] if not blocked_between(db, s.user_id, w)]
+
 def sa_json(db: Session, s: M.SafeArrival) -> dict:
     return {"id": s.id, "note": s.note, "dueAt": s.due_at, "status": s.status, "at": s.at, "closedAt": s.closed_at, "user": who(db, s.user_id),
             "watchers": [who(db, w) for w in (s.watchers or [])]}
@@ -346,9 +352,10 @@ def safe_start(b: SafeIn, u: M.User = Depends(current_user), db: Session = Depen
 @router.get("/addons/safe-arrival")
 def safe_get(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.hush.safeArrival", "Safe Arrival")
+    from .v2common import blocked_between
     check_overdue(db)
     mine = db.scalar(select(M.SafeArrival).where(M.SafeArrival.user_id == u.id).order_by(M.SafeArrival.at.desc()).limit(1))
-    watching = [s for s in db.scalars(select(M.SafeArrival).where(M.SafeArrival.status.in_(["active", "alerted"])).order_by(M.SafeArrival.due_at)) if u.id in (s.watchers or [])]
+    watching = [s for s in db.scalars(select(M.SafeArrival).where(M.SafeArrival.status.in_(["active", "alerted"])).order_by(M.SafeArrival.due_at)) if u.id in (s.watchers or []) and not blocked_between(db, u.id, s.user_id)]
     return {"mine": sa_json(db, mine) if mine and mine.status in ("active", "alerted") else None, "watching": [sa_json(db, s) for s in watching]}
 
 class SafeAct(BaseModel): action: str = Field(pattern=r"^(arrived|cancel|extend)$"); minutes: int = Field(default=15, ge=5, le=240)
@@ -362,9 +369,9 @@ def safe_act(sid: str, b: SafeAct, u: M.User = Depends(current_user), db: Sessio
         was_alerted = s.status == "alerted"
         s.status = "arrived" if b.action == "arrived" else "cancelled"; s.closed_at = M.now_ms()
         if b.action == "arrived":
-            for w in s.watchers or []: push(w, f"{u.name} arrived safely", s.note or "Checked in", "SafeArrival")
+            for w in _watchers(db, s): push(w, f"{u.name} arrived safely", s.note or "Checked in", "SafeArrival")
         elif was_alerted:
-            for w in s.watchers or []: push(w, f"{u.name} is okay", "They cancelled the alert", "SafeArrival")
+            for w in _watchers(db, s): push(w, f"{u.name} is okay", "They cancelled the alert", "SafeArrival")
     db.commit(); return sa_json(db, s)
 
 def check_overdue(db: Session) -> int:
@@ -372,7 +379,7 @@ def check_overdue(db: Session) -> int:
     for s in db.scalars(select(M.SafeArrival).where(M.SafeArrival.status == "active", M.SafeArrival.due_at <= M.now_ms())):
         s.status = "alerted"; n += 1
         u = db.get(M.User, s.user_id)
-        for w in s.watchers or []:
+        for w in _watchers(db, s):
             push(w, f"{u.name if u else 'Your friend'} hasn't checked in", f"They expected to arrive by now{' — ' + s.note if s.note else ''}. Give them a call.", "SafeArrival")
     if n: db.commit()
     return n

@@ -159,7 +159,8 @@ def rem_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     now = now_ms()
     inbox = db.scalars(select(Reminder).where(Reminder.to_id == u.id, Reminder.status == "sent").order_by(Reminder.sent_at.desc()).limit(50)).all()
     sent = db.scalars(select(Reminder).where(Reminder.from_id == u.id, or_(Reminder.status == "pending", Reminder.at > now - 30 * DAY)).order_by(Reminder.due_at.desc()).limit(50)).all()
-    return {"inbox": [rem_json(db, r, u) for r in inbox], "sent": [rem_json(db, r, u) for r in sent]}
+    from ..v2common import blocked_between
+    return {"inbox": [rem_json(db, r, u) for r in inbox if not blocked_between(db, u.id, r.from_id)], "sent": [rem_json(db, r, u) for r in sent]}
 
 class RemAct(BaseModel): action: str = Field(pattern=r"^(snooze|done|cancel)$"); minutes: int = Field(default=15, ge=5, le=24 * 60)
 @router.post("/addons/b8/reminders/{rid}")
@@ -180,7 +181,9 @@ def rem_act(rid: str, b: RemAct, u: M.User = Depends(current_user), db: Session 
 
 def deliver_due(db: Session) -> int:
     rows = db.scalars(select(Reminder).where(Reminder.status == "pending", Reminder.due_at <= now_ms()).limit(500)).all()
+    from ..v2common import blocked_between
     for r in rows:
+        if blocked_between(db, r.from_id, r.to_id): r.status = "cancelled"; continue   # blocked since it was written
         f = db.get(M.User, r.from_id)
         r.status, r.sent_at = "sent", now_ms()
         push(r.to_id, f"Reminder from {f.name if f else 'a friend'}" + (" (snoozed)" if r.snoozes else ""), r.note, "RemindThem", {"id": r.id})

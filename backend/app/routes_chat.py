@@ -591,7 +591,8 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
     if b.audience == "selected" or b.hideFrom:
         from .realtime import feature
         if not feature(db, u, "moodCircle"): raise HTTPException(403, "Choosing who sees a Mood is switched off")
-        friends = set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id)))
+        from .v2common import friends_of
+        friends = set(friends_of(db, u.id))
         if b.audience == "selected":
             aud_ids = list(dict.fromkeys(i for i in b.audienceIds if i != u.id))
             if not aud_ids: raise HTTPException(400, "Pick at least one person")

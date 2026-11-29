@@ -25,10 +25,12 @@ def can_see(db: Session, p: M.Post, me: M.User, circles: set | None = None, hidd
         if is_private(a) and not db.get(M.Edge, (me.id, "follow", a.id)): return False
     if p.audience != "circle": return True
     if circles is not None: return p.author_id in circles
-    f = db.get(M.Friend, (p.author_id, me.id)); return bool(f and f.close)
+    from .v2common import blocked_between
+    f = db.get(M.Friend, (p.author_id, me.id)); return bool(f and f.close) and not blocked_between(db, p.author_id, me.id)
 
 def my_circles(db: Session, me: M.User) -> set:
-    return set(db.scalars(select(M.Friend.user_id).where(M.Friend.friend_id == me.id, M.Friend.close == True)))  # noqa: E712
+    from .v2common import _not_blocked
+    return set(db.scalars(select(M.Friend.user_id).where(M.Friend.friend_id == me.id, M.Friend.close == True, _not_blocked(M.Friend.user_id, me.id))))  # noqa: E712
 
 def blocked_ids(db: Session, me: M.User) -> set:
     """Both directions: people I blocked and people who blocked me."""
@@ -139,10 +141,11 @@ def _relation(db: Session, u: M.User, t: M.User) -> dict:
     """V7 profile: mutuals (people you follow who follow them; shared Squad friends) and your restrict state."""
     if t.id == u.id: return {"mutuals": {"count": 0, "sample": []}, "mutualFriends": 0, "restricted": False}
     from .serial import creator_json
-    mine = select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")
+    from .v2common import followed_by, friends_of
+    mine = followed_by(db, u.id)
     ids = db.scalars(select(M.Edge.user_id).where(M.Edge.kind == "follow", M.Edge.target == t.id, M.Edge.user_id.in_(mine))).all()
     sample = db.scalars(select(M.User).where(M.User.id.in_(ids[:20]), M.User.suspended == False).limit(3)).all() if ids else []  # noqa: E712
-    myf = select(M.Friend.friend_id).where(M.Friend.user_id == u.id)
+    myf = friends_of(db, u.id)
     mf = db.scalar(select(func.count()).select_from(M.Friend).where(M.Friend.user_id == t.id, M.Friend.friend_id.in_(myf))) or 0
     return {"mutuals": {"count": len(ids), "sample": [{"id": x.id, "name": x.name, "hue": x.hue, "avatar": creator_json(x, 0)["avatar"]} for x in sample]},
             "mutualFriends": mf, "restricted": bool(db.get(M.Edge, (u.id, "restrict", t.id)))}

@@ -252,9 +252,10 @@ def accounts_for_email(u: M.User = Depends(current_user), db: Session = Depends(
 # ---------- friends ----------
 @router.get("/friends")
 def friends(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = db.execute(select(M.Friend, M.User).join(M.User, M.User.id == M.Friend.friend_id).where(M.Friend.user_id == u.id).order_by(M.Friend.since.desc())).all()
-    inc = db.execute(select(M.FriendRequest, M.User).join(M.User, M.User.id == M.FriendRequest.from_id).where(M.FriendRequest.to_id == u.id, M.FriendRequest.status == "pending").order_by(M.FriendRequest.at.desc())).all()
-    out = db.execute(select(M.FriendRequest, M.User).join(M.User, M.User.id == M.FriendRequest.to_id).where(M.FriendRequest.from_id == u.id, M.FriendRequest.status == "pending").order_by(M.FriendRequest.at.desc())).all()
+    from .v2common import _not_blocked, friends_of
+    rows = db.execute(select(M.Friend, M.User).join(M.User, M.User.id == M.Friend.friend_id).where(M.Friend.user_id == u.id, M.Friend.friend_id.in_(friends_of(db, u.id))).order_by(M.Friend.since.desc())).all()
+    inc = db.execute(select(M.FriendRequest, M.User).join(M.User, M.User.id == M.FriendRequest.from_id).where(M.FriendRequest.to_id == u.id, _not_blocked(M.FriendRequest.from_id, u.id), M.FriendRequest.status == "pending").order_by(M.FriendRequest.at.desc())).all()
+    out = db.execute(select(M.FriendRequest, M.User).join(M.User, M.User.id == M.FriendRequest.to_id).where(M.FriendRequest.from_id == u.id, _not_blocked(M.FriendRequest.to_id, u.id), M.FriendRequest.status == "pending").order_by(M.FriendRequest.at.desc())).all()
     from .routes_micro import flame_of
     return {"friends": [{**user_json(x), "close": f.close, "bestie": f.bestie, "since": f.since, "flame": flame_of(f)} for f, x in rows],
             "incoming": [{"id": r.id, "from": user_json(x), "at": r.at} for r, x in inc], "outgoing": [{"id": r.id, "to": user_json(x), "at": r.at} for r, x in out]}
@@ -304,7 +305,7 @@ class FriendPatch(BaseModel): close: bool | None = None; bestie: bool | None = N
 @router.patch("/friends/{uid}")
 def patch_friend(uid: str, b: FriendPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     f = db.get(M.Friend, (u.id, uid))
-    if not f: raise HTTPException(404, "Not friends")
+    if not f or blocked_between(db, u.id, uid): raise HTTPException(404, "Not friends")
     if b.close is not None: f.close = b.close
     if b.bestie is not None: f.bestie = b.bestie
     db.commit(); t = db.get(M.User, uid); return {**user_json(t), "close": f.close, "bestie": f.bestie, "since": f.since}

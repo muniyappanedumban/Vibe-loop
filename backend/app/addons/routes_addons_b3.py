@@ -428,7 +428,8 @@ def goal_list(user: str | None = None, u: M.User = Depends(current_user), db: Se
         rows = db.scalars(select(Goal).where(Goal.user_id == t.id).order_by(Goal.at.desc()).limit(50)).all()
         return {"goals": [goal_json(db, g, u) for g in rows]}
     mine = db.scalars(select(Goal).where(Goal.user_id == u.id).order_by(Goal.at.desc()).limit(50)).all()
-    fr = list(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id)))
+    from ..v2common import friends_of
+    fr = friends_of(db, u.id)
     friends = db.scalars(select(Goal).where(Goal.user_id.in_(fr)).order_by(Goal.at.desc()).limit(50)).all() if fr else []
     return {"goals": [goal_json(db, g, u) for g in mine], "friends": [goal_json(db, g, u) for g in friends]}
 
@@ -485,7 +486,8 @@ class WishIn(BaseModel):
 def wish_mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "wishShelf", "Wish Shelf")
     rows = db.scalars(select(Wish).where(Wish.owner_id == u.id).order_by(Wish.at.desc())).all()
-    fr = list(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id)))
+    from ..v2common import friends_of
+    fr = friends_of(db, u.id)
     shelves = db.execute(select(Wish.owner_id, func.count()).where(Wish.owner_id.in_(fr)).group_by(Wish.owner_id)).all() if fr else []
     return {"items": [wish_json(w) for w in rows], "friends": [{"user": who(db, o), "count": n} for o, n in shelves]}
 

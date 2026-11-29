@@ -111,7 +111,9 @@ def silent_home(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     # help alerts: checks where *I* was one of the helpers alerted (JSON list membership checked in Python — small, recent set)
     recent_help = db.scalars(select(B17SilentCheck).where(B17SilentCheck.answer == "need_help", B17SilentCheck.answered_at >= now_ms() - 7 * DAY)
                              .order_by(B17SilentCheck.answered_at.desc()).limit(500)).all()
-    alerts = [check_json(db, c, u) for c in recent_help if u.id in (c.alerted or [])]
+    from ..v2common import blocked_between
+    incoming = [c for c in incoming if not blocked_between(db, u.id, c.asker_id)]; sent = [c for c in sent if not blocked_between(db, u.id, c.target_id)]
+    alerts = [check_json(db, c, u) for c in recent_help if u.id in (c.alerted or []) and not blocked_between(db, u.id, c.target_id)]
     sent_today = db.scalar(select(func.count()).select_from(B17SilentCheck).where(B17SilentCheck.asker_id == u.id, B17SilentCheck.at >= now_ms() - DAY)) or 0
     return {"friends": [w for f in friend_ids(db, u.id) if (w := who(db, f))], "helpers": [w for h in helpers_of(db, u.id) if (w := who(db, h))],
             "incoming": [check_json(db, c, u) for c in incoming], "sent": [check_json(db, c, u) for c in sent], "alerts": alerts,

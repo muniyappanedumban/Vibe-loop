@@ -85,7 +85,16 @@ def user_json(u: M.User) -> dict:
     return {"id": u.id, "handle": u.handle, "name": u.name, "hue": u.hue, "bio": p["chat_bio"], "verified": bool(u.verified), "mood": p["mood"],
             "avatar": avatar_for(u), "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u)}
 
-def are_friends(db: Session, a: str, b: str) -> bool: return db.get(M.Friend, (a, b)) is not None
+# Blocking someone leaves the friendship and the follows where they are, so whoever asks for them asks for the block too, here.
+def are_friends(db: Session, a: str, b: str) -> bool: return db.get(M.Friend, (a, b)) is not None and not blocked_between(db, a, b)
+def _not_blocked(col, uid: str):
+    return col.not_in(select(M.Edge.target).where(M.Edge.user_id == uid, M.Edge.kind == "block")) & col.not_in(select(M.Edge.user_id).where(M.Edge.target == uid, M.Edge.kind == "block"))
+def friends_of(db: Session, uid: str) -> list[str]:
+    """The friends of this person, without those blocked by either of them."""
+    return list(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == uid, _not_blocked(M.Friend.friend_id, uid))))
+def followed_by(db: Session, uid: str) -> list[str]:
+    """Whom this person follows, without those blocked by either of them."""
+    return list(db.scalars(select(M.Edge.target).where(M.Edge.user_id == uid, M.Edge.kind == "follow", _not_blocked(M.Edge.target, uid))))
 
 def blocked_between(db: Session, a: str, b: str) -> bool:
     return db.scalar(select(M.Edge).where(M.Edge.kind == "block", or_(and_(M.Edge.user_id == a, M.Edge.target == b), and_(M.Edge.user_id == b, M.Edge.target == a)))) is not None

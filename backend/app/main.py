@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, model_validator
 from typing import Literal
 import re
-from sqlalchemy import select, func, or_, and_, delete
+from sqlalchemy import select, func, or_, and_, delete, update
 from sqlalchemy.orm import Session
 from .config import CORS_ORIGINS, PLATFORM_FEE
 from .db import get_db, engine, Base
@@ -607,21 +607,39 @@ def share(pid: str, b: dict | None = Body(default=None), u: M.User = Depends(cur
     if to not in ("chat", "external"): raise HTTPException(400, "to must be chat or external")
     p.shares += 1; audit(db, u.handle, "post.share", f"{pid} {to}"); db.commit(); return post_json(db, p, u)
 @app.post("/edges/{kind}/{target}")
-def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: Session = Depends(get_db), b: dict | None = Body(default=None)):
+    """{"on": true | false} says what is wanted: repeated, it changes nothing. Without it (older apps) it is a toggle, except that a block or a restriction
+    is not taken off again within two minutes: that is a repeated "on" (lost answer, double tap, a second phone). The answer is always what is true now."""
     if kind not in ("follow", "save", "block", "restrict", "join", "remind"): raise HTTPException(400, "Unknown")
     if not target or len(target) > 40 or target == u.id: raise HTTPException(400, "Invalid target")
+    want = b.get("on") if isinstance(b, dict) else None
+    if isinstance(b, dict) and "on" in b and not isinstance(want, bool): raise HTTPException(422, "on must be true or false")
+    db.scalar(select(M.User.id).where(M.User.id == u.id).with_for_update(key_share=True))   # one change of this person's lists at a time
+    e = db.get(M.Edge, (u.id, kind, target), populate_existing=True)
+    if want is None: want = not e or (kind in ("block", "restrict") and M.now_ms() - e.at < 120_000)
     if kind == "follow":
+        from .private_account import is_private
         from .routes_v6 import follow_toggle
-        if (r := follow_toggle(db, u, target)) is not None: return r
-    e = db.get(M.Edge, (u.id, kind, target))
-    if e: db.delete(e); on = False
+        from .v2common import blocked_between
+        pend = db.scalars(select(M.FollowRequest).where(M.FollowRequest.from_id == u.id, M.FollowRequest.to_id == target, M.FollowRequest.status == "pending")).all()
+        said = isinstance(b, dict) and b.get("on") is not None; private = is_private(db.get(M.User, target))
+        if want and not e:
+            if said and pend and private: db.commit(); return {"on": False, "state": "requested"}   # asked already
+            if not (pend and private) and blocked_between(db, u.id, target): raise HTTPException(403, "You can't follow this person")
+            if (r := follow_toggle(db, u, target)) is not None: return r
+        if (said and not want) or (want and not e):   # taken back, or not needed any more
+            for r in pend: db.delete(r)
+    if want == bool(e): db.commit()
     else:
-        db.add(M.Edge(user_id=u.id, kind=kind, target=target)); on = True
-        if kind == "follow":
-            from .social_notify import follow as _notify_follow; _notify_follow(db, u, target)
-    if kind == "join" and (t := db.get(M.Tribe, target)): t.members += 1 if on else -1
-    if kind in ("block", "restrict"): audit(db, u.handle, f"{kind}.{'on' if on else 'off'}", target)
-    db.commit(); return {"on": on, **({"state": "following" if on else "none"} if kind == "follow" else {})}
+        if e: db.delete(e)
+        else:
+            db.add(M.Edge(user_id=u.id, kind=kind, target=target))
+            if kind == "follow":
+                from .social_notify import follow as _notify_follow; _notify_follow(db, u, target)
+        if kind == "join": db.execute(update(M.Tribe).where(M.Tribe.id == target).values(members=M.Tribe.members + (1 if want else -1)))
+        if kind in ("block", "restrict"): audit(db, u.handle, f"{kind}.{'on' if want else 'off'}", target)
+        db.commit()
+    return {"on": want, **({"state": "following" if want else "none"} if kind == "follow" else {})}
 @app.post("/reports")
 def report(b: dict, u: M.User = Depends(write_limit("report")), db: Session = Depends(get_db)):
     r = M.Report(reporter_id=u.id, target=text_field(str(b.get("target", "")), "target", 80, True), reason=str(b.get("reason", ""))[:120]); db.add(r)

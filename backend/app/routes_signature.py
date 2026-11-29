@@ -171,6 +171,7 @@ def face_for(db: Session, viewer: M.User, t: M.User) -> str:
     ps = (t.profile or {}).get("personas") or {}
     if viewer.id == t.id or not ps: return "public"
     f = db.get(M.Friend, (t.id, viewer.id))
+    if blocked_between(db, t.id, viewer.id): return "public"
     if f and f.close and ps.get("close"): return "close"
     if viewer.id in (ps.get("workIds") or []) and ps.get("work"): return "work"
     return "public"

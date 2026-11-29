@@ -320,11 +320,15 @@ def habit_create(b: HabitIn, u: M.User = Depends(current_user), db: Session = De
 @router.get("/addons/b7/habits")
 def habit_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, *HB)
-    return [habit_json(db, h, u.id) for h in db.scalars(select(B7Habit).where((B7Habit.owner_id == u.id) | (B7Habit.buddy_id == u.id)).order_by(B7Habit.at.desc()))]
+    from ..v2common import blocked_between
+    return [habit_json(db, h, u.id) for h in db.scalars(select(B7Habit).where((B7Habit.owner_id == u.id) | (B7Habit.buddy_id == u.id)).order_by(B7Habit.at.desc()))
+            if not blocked_between(db, u.id, h.buddy_id if h.owner_id == u.id else h.owner_id)]
 
 @router.post("/addons/b7/habits/{hid}/accept")
 def habit_accept(hid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, *HB); h = _habit_mine(db, hid, u)
+    from ..v2common import blocked_between
+    if blocked_between(db, h.owner_id, h.buddy_id): raise HTTPException(404, "Habit not found")
     if h.buddy_id != u.id or h.status != "pending": raise HTTPException(403, "Only the invited buddy can accept")
     h.status = "active"; db.commit(); push(h.owner_id, "Habit buddy accepted", f"{u.name} is in: {h.title}", "HabitBuddies")
     return habit_json(db, h, u.id)
@@ -332,6 +336,8 @@ def habit_accept(hid: str, u: M.User = Depends(current_user), db: Session = Depe
 @router.post("/addons/b7/habits/{hid}/checkin")
 def habit_checkin(hid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, *HB); h = _habit_mine(db, hid, u)
+    from ..v2common import blocked_between
+    if blocked_between(db, h.owner_id, h.buddy_id): raise HTTPException(404, "Habit not found")
     if h.status != "active": raise HTTPException(409, "Your buddy hasn't accepted yet")
     d = _day()
     if not db.scalar(select(B7HabitCheck).where(B7HabitCheck.habit_id == h.id, B7HabitCheck.user_id == u.id, B7HabitCheck.day == d)):

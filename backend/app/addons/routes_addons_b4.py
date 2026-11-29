@@ -44,7 +44,8 @@ def not_restricted(u: M.User):
     assert_not_restricted(u)
 
 def friend_ids(db: Session, uid: str) -> list[str]:
-    return list(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == uid)))
+    from ..v2common import friends_of
+    return friends_of(db, uid)
 
 # =====================================================================
 # Models

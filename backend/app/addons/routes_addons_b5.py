@@ -207,7 +207,8 @@ def office_mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     since = now_ms() - DAY
     hosting = db.scalars(select(OfficeSlot).where(OfficeSlot.creator_id == u.id, OfficeSlot.starts_at > since).order_by(OfficeSlot.starts_at)).all()
     booked = db.scalars(select(OfficeSlot).where(OfficeSlot.booked_by == u.id, OfficeSlot.starts_at > since).order_by(OfficeSlot.starts_at)).all()
-    following = list(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")))
+    from ..v2common import followed_by
+    following = followed_by(db, u.id)
     hosts = db.execute(select(OfficeSlot.creator_id, func.count()).where(OfficeSlot.creator_id.in_(following or ["-"]), OfficeSlot.status == "open",
                                                                          OfficeSlot.starts_at > now_ms()).group_by(OfficeSlot.creator_id)).all()
     return {"hosting": [slot_json(db, s, u) for s in hosting], "booked": [slot_json(db, s, u) for s in booked],
@@ -284,7 +285,8 @@ def mission_home(u: M.User = Depends(current_user), db: Session = Depends(get_db
     mine = db.scalars(select(Mission).where(Mission.creator_id == u.id).order_by(Mission.at.desc())).all()
     pending = db.execute(select(MissionClaim, Mission).join(Mission, Mission.id == MissionClaim.mission_id)
                          .where(Mission.creator_id == u.id, MissionClaim.status == "pending").order_by(MissionClaim.at)).all()
-    following = list(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")))
+    from ..v2common import followed_by
+    following = followed_by(db, u.id)
     feed = db.scalars(select(Mission).where(Mission.creator_id.in_(following or ["-"]), Mission.active).order_by(Mission.at.desc()).limit(50)).all()
     return {"mine": [mission_json(db, m, u) for m in mine], "feed": [mission_json(db, m, u) for m in feed],
             "review": [{"id": c.id, "proof": c.proof, "at": c.at, "fan": who(db, c.fan_id), "mission": m.title, "points": m.points} for c, m in pending],
@@ -434,7 +436,8 @@ def poll_create(b: PollIn, u: M.User = Depends(current_user), db: Session = Depe
 @router.get("/addons/b5/polls")
 def poll_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_POLL, "Time-Lock Polls")
-    following = list(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")))
+    from ..v2common import followed_by
+    following = followed_by(db, u.id)
     rows = db.scalars(select(LockPoll).where(LockPoll.creator_id.in_(following + [u.id])).order_by(LockPoll.at.desc()).limit(60)).all()
     return [poll_json(db, p, u) for p in rows]
 
