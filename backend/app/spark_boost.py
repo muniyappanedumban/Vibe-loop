@@ -218,10 +218,12 @@ def buy(b: BoostIn, u: M.User = Depends(current_user), db: Session = Depends(get
     _target(db, b.targetKind, b.targetId, u.id)
     from .routes_advertisers import my_adv, wallet
     a = my_adv(db, u)  # boosts are paid from your VibeLoop Business ad wallet
+    from .biz_access import biz_can
+    if not biz_can(db, u, a.id, "campaigns.write"): raise HTTPException(403, "Your role in this business can't start boosts. Ask the business owner")   # /boosts isn't under /business, so the middleware asks nothing here
     if a.status != "verified": raise HTTPException(403, "Your business account needs verification first")
     if wallet(db, a.id) < b.budget: raise HTTPException(402, f"Add at least ₹{b.budget / 100:g} to your ad wallet first")
     if db.scalar(select(SparkBoost.id).where(SparkBoost.target_id == b.targetId, SparkBoost.status == "active")): raise HTTPException(409, "This is already boosted")
-    from .money_settled import may_begin; may_begin(db, u.id)
+    from .money_settled import may_begin; may_begin(db, u.id, a.owner_id)   # a member boosts from the wallet of the business: its owner is asked, too
     now = M.now_ms()
     x = SparkBoost(target_kind=b.targetKind, target_id=b.targetId, author_id=u.id, kind="paid", advertiser_id=a.id, budget=b.budget,
                    multiplier_bps=round(min(b.multiplier, float(s["maxMultiplier"])) * 10000), by=u.handle, starts_at=now, ends_at=now + b.days * DAY)
