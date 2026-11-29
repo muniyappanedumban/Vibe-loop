@@ -22,7 +22,7 @@ jobs:
   backend:
     name: Backend tests
     runs-on: ubuntu-latest
-    timeout-minutes: 40      # runs take 14-23 min on shared runners (27 Nov 2026); stop a hung job instead of waiting hours
+    timeout-minutes: 75      # 39 min of tests alone on 29 Nov 2026 (1,393 cases); stop a hung job instead of waiting hours
     services:
       postgres:
         image: postgres:16-alpine
