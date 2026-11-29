@@ -19,7 +19,8 @@ def test_only_listed_fields():
     for v in (None, "x", [], 3): assert edit_json(v) is None
     assert edit_json({}) == {} and edit_json({"source": MARK}) == {}
 
-def test_every_edit_field_people_can_set_is_listed(): assert set(VideoEdit.model_fields) <= set(EDIT_FIELDS)
+def test_every_edit_field_people_can_set_is_listed():
+    assert set(VideoEdit.model_fields) <= set(EDIT_FIELDS) and "coverAt" in EDIT_FIELDS     # coverAt: upload studio branch
 
 def test_duet_clip_only_until_rendered_and_only_as_shown_now():
     e = {"duetOf": "p1", "duetLayout": "side", "duetMediaUrl": OTHER}
