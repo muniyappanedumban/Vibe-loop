@@ -86,7 +86,7 @@ export async function signOut() { const id = useSession.getState().activeId; if 
 async function end(id: string | null, signIn: number, tell: boolean) {
   signingOut();
   if (tell) await call('POST', '/auth/logout').catch(() => {});  // end this device's session on the server
-  if (id && signInOf(id) === signIn) await forgetAccount(id);
+  if (id) await forgetAccount(id, signIn);
   if (useSession.getState().activeId) return;   // someone else is active now: nothing of theirs is emptied, and nobody is switched
   // Wipe the signed-out account's chats, blocks and privacy settings (persisted as vibeloop-social-v1) along with useStore.
   useStore.getState().reset(); useSocial.setState(useSocial.getInitialState(), true); const next = useSession.getState().accounts[0]; if (next) { await closeScreens('home'); await switchAccount(next.id).catch(() => {}); }

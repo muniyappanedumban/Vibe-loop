@@ -42,15 +42,22 @@ export const useSession = create<Session>()(persist(set => ({
 sessionDisk.attach(useSession as any);
 
 export const online = () => useSession.getState().mode === 'online' && !!useSession.getState().token;
+/** Everything that reads or writes one account's sign-in and then acts on it runs alone for that account: nothing slips between a check and a write. Not reentrant: nothing run
+ *  inside may WAIT for another of these for the same account (leavers and the purge are not awaited, and must not be). */
+const locks = new Map<string, Promise<unknown>>();
+function alone<T>(id: string, fn: () => Promise<T>): Promise<T> {
+  const p = (locks.get(id) ?? Promise.resolve()).then(fn, fn); const end = p.catch(() => {}); locks.set(id, end);
+  end.then(() => { if (locks.get(id) === end) locks.delete(id); }); return p;
+}
 /** Load the active account's token from secure storage (tokens never go to AsyncStorage). */
-export async function loadToken() { const id = useSession.getState().activeId; const t = id ? await secure.get(id) : null; if (useSession.getState().activeId === id) useSession.setState({ token: t }); return t; }
+export async function loadToken() { const id = useSession.getState().activeId; if (!id) return null; return alone(id, async () => { const t = await secure.get(id); if (useSession.getState().activeId === id) useSession.setState({ token: t }); return t; }); }
 /** How often this account was signed in on this phone since the app started: a sign-out that was started before a new sign-in must not end that one. */
 const signIns = new Map<string, number>();
 export const SIGN_IN_MS = { ms: 5_000 };
 export const signInOf = (id: string) => signIns.get(id) ?? 0;
 /** What the vault's own keys are read with (not `secure`, that is for tokens). */
 const readSecure = async (k: string): Promise<string | null> => (Platform.OS === 'web' ? (globalThis as any).localStorage?.getItem(k) ?? null : SecureStore.getItemAsync(k));
-export async function saveAccountToken(acc: Account, t: string, refresh?: string | null) {
+export const saveAccountToken = (acc: Account, t: string, refresh?: string | null): Promise<void> => alone(acc.id, async () => {
   const before = useSession.getState();
   if (!before.accounts.some(a => a.id === acc.id) && before.accounts.length >= MAX_ACCOUNTS) throw new ApiError(0, `You can keep up to ${MAX_ACCOUNTS} accounts on this device. Remove one first.`);
   let rec: string;
@@ -63,7 +70,7 @@ export async function saveAccountToken(acc: Account, t: string, refresh?: string
   }
   goneHere.delete(acc.id);
   try {
-    if (refresh) await secure.set('rt.' + acc.id, refresh);  // EM-20-006: one-time refresh token, kept with the access token; only once the account has a place
+    await secure.set('rt.' + acc.id, refresh || null);  // EM-20-006: one-time refresh token, kept with the access token; only once the account has a place. None: the one of the sign-in before isn't this one's
     await secure.set(acc.id, t);
   } catch (e) { drop(rec); endUnused(before.apiUrl, t); throw e; }
   const on = useSession.getState().activeId; if (on && on !== acc.id) await closeScreens('add');
@@ -71,19 +78,21 @@ export async function saveAccountToken(acc: Account, t: string, refresh?: string
   const s = useSession.getState(); const exists = s.accounts.some(a => a.id === acc.id);
   settle(rec);
   moveTo(acc.id, () => useSession.setState({ accounts: exists ? s.accounts.map(a => (a.id === acc.id ? acc : a)) : [...s.accounts, acc], activeId: acc.id, token: t, mode: 'online' }));
-}
-export async function activateAccount(id: string) {
+});
+export const activateAccount = (id: string): Promise<void> => alone(id, async () => {
   const read = async () => { const t = await secure.get(id); if (!t) throw new ApiError(401, 'Session expired for this account — sign in again'); return t; };
   await read();   // before anything is closed: a switch that can't work changes nothing
   const on = useSession.getState().activeId; if (on && on !== id) await closeScreens('home');
   const t = await read(); moveTo(id, () => useSession.setState({ activeId: id, token: t, mode: 'online' }));
-}
+});
 let outboxIdle: (() => Promise<boolean>) | undefined;
 export const registerOutboxIdle = (fn: () => Promise<boolean>) => { outboxIdle = fn; };
 /** Set by the outbox module (avoids an import cycle): drop a removed account's unsent items (message bodies, file uris) from the device. */
 let purgeOutbox: ((account: string) => void) | undefined;
 export const registerOutboxPurge = (fn: (account: string) => void) => { purgeOutbox = fn; };
-export async function forgetAccount(id: string) {
+/** signIn: only when it is still that sign-in (asked inside the lock: a new sign-in that was under way is not ended by an older sign-out). */
+export const forgetAccount = (id: string, signIn?: number): Promise<void> => alone(id, async () => { if (signIn === undefined || signInOf(id) === signIn) await forget(id); });
+async function forget(id: string) {
   if (useSession.getState().activeId === id) await closeScreens('out');
   if (!sessionDisk.ready()) goneHere.add(id);
   const rec = await secure.get(id).then(t => noteOut(id, t)).catch(() => null);   // can't be written: signed out all the same
@@ -113,7 +122,7 @@ export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspend
 /** EM-20-006 token rotation (dendo-01): on a 401, exchange the stored refresh token once (POST /auth/refresh) for a new
  *  access + refresh pair and retry. Concurrent 401s share one refresh (each refresh token works only once; replaying an
  *  old one ends the session on the server). A failed refresh signs the account out. Servers without /auth/refresh → no-op. */
-let refreshing: { account: string | null; p: Promise<string | null> } | null = null;
+const refreshing = new Map<string, Promise<string | null>>();   // one per sign-in, until it ends by itself
 /** The account changed while the request was on its way: its answer belongs to nobody on screen. status 0, so nothing treats it as the server's no. */
 export const ACCOUNT_CHANGED = 'account_changed';
 /** done: the server had answered yes. */
@@ -122,23 +131,29 @@ export const isAccountChanged = (e: any): boolean => e instanceof ApiError && e.
 onLeave(() => { if (useGate.getState().kind === 'suspended') useGate.setState({ kind: null, message: '' }); });   // that account's, not the next one's
 export async function refreshAccess(): Promise<string | null> {
   const { apiUrl, activeId } = useSession.getState();
-  if (refreshing && refreshing.account === activeId) return refreshing.p;   // never another account's refresh
+  if (!activeId) return null;
+  const of = `${signInOf(activeId)}.${activeId}`; const running = refreshing.get(of); if (running) return running;   // never another account's, or another sign-in's
   const p = (async () => {
-    if (!activeId) return null;
-    const rt = await secure.get('rt.' + activeId); if (!rt) return null;
+    const [rt, had] = await alone(activeId, async () => [await secure.get('rt.' + activeId), await secure.get(activeId)] as const); if (!rt || !had) return null;   // a code without an access token is a removal that was cut off
     const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 20_000);   // a hung refresh would hang every caller
     try {
       const r = await fetch(apiUrl + '/auth/refresh', { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION }, body: JSON.stringify({ refreshToken: rt }), signal: ctl.signal });
       if (r.status === 404) return null;
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.token) { await forgetAccount(activeId); return null; }
-      await secure.set(activeId, d.token); if (d.refreshToken) await secure.set('rt.' + activeId, d.refreshToken);
-      if (useSession.getState().activeId === activeId) useSession.setState({ token: d.token });   // else it is only kept for when that account is active again
-      return d.token as string;
+      return await alone(activeId, async () => {
+        // Signed out, or in again, while this was on its way: a yes isn't stored and a no ends nothing, both are about a sign-in that is over here.
+        const now = await secure.get(activeId);
+        if (now !== had || (await secure.get('rt.' + activeId)) !== rt) { if (!now && r.ok && typeof d.token === 'string') endUnused(apiUrl, d.token); return now === had ? null : now; }   // nobody holds it: ended on the server, one try (a sign-out may not have reached it)
+        if (!r.ok || !d.token) { await forget(activeId); return null; }
+        if (d.refreshToken) await secure.set('rt.' + activeId, d.refreshToken);   // first: using the new pair tells the server the old code is done
+        await secure.set(activeId, d.token);
+        if (useSession.getState().activeId === activeId) useSession.setState({ token: d.token });   // else it is only kept for when that account is active again
+        return d.token as string;
+      });
     } catch { return null; } finally { clearTimeout(timer); }
   })();
-  const mine = { account: activeId, p }; refreshing = mine;
-  try { return await p; } finally { if (refreshing === mine) refreshing = null; }
+  refreshing.set(of, p);
+  try { return await p; } finally { if (refreshing.get(of) === p) refreshing.delete(of); }
 }
 
 /** The server has ended every sign-in of this account and gave this phone a new one. The answer came after a switch: it is kept for that account, else the
@@ -147,9 +162,11 @@ export async function refreshAccess(): Promise<string | null> {
 const NEW_SIGN_IN = '/me/email/change/confirm';
 async function keepSignIn(apiUrl: string, id: string | null, asked: string | null, d: any) {
   if (!id || typeof d?.token !== 'string') return;
+  await alone(id, async () => {
   if ((await secure.get(id)) !== asked) return endUnused(apiUrl, d.token);
   if (d.refreshToken) await secure.set('rt.' + id, d.refreshToken);
   await secure.set(id, d.token); if (useSession.getState().activeId === id) useSession.setState({ token: d.token });
+  });
 }
 
 export async function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false): Promise<T> {
