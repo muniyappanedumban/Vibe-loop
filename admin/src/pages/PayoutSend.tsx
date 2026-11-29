@@ -69,9 +69,9 @@ export function PayoutSend({ id, close, changed }: { id: string; close: () => vo
     {p.status !== 'approved' ? <p className="note">{p.status === 'processing' ? 'It was handed to a provider and waits for the provider’s notice. It can’t be sent again.' : `Only approved payouts can be sent. This one is ${p.status}.`}</p>
       : !q.data.on ? <p className="note">The send screen is hidden by the owner.</p> : <>
         {p.hold || p.dispute ? <p role="alert"><b>Payouts are on hold or disputed.</b> The server doesn’t stop you. Check before you send.</p> : null}
-        <label className="lbl">Send with<select value={prov} onChange={e => setProv(e.target.value)}><option value="">Choose</option>{q.data.providers.filter(x => x.configured).map(x => <option key={x.name} value={x.name}>{NAME[x.name] ?? x.name}, {x.mode === 'live' ? 'LIVE: real money' : 'test'}</option>)}</select></label>
-        <label className="lbl">Type the creator to confirm ({p.creator})<input value={who} autoComplete="off" onChange={e => setWho(e.target.value)} /></label>
-        <label className="lbl">Type the amount in ₹ to confirm ({p.amount.toFixed(2)})<input inputMode="decimal" value={amt} autoComplete="off" onChange={e => setAmt(e.target.value)} /></label>
-        <button className="btn sm prism" disabled={busy || !sel || !okWho || !okAmt} aria-busy={busy} onClick={send}>{busy ? 'Sending…' : sel?.mode === 'live' ? `Send ${rs(p.amount)} of real money` : 'Send (test)'}</button></>}
+        <label className="lbl" style={{ display: 'grid', gap: 4, maxWidth: 420 }}>Send with<select value={prov} onChange={e => setProv(e.target.value)}><option value="">Choose</option>{q.data.providers.filter(x => x.configured).map(x => <option key={x.name} value={x.name}>{NAME[x.name] ?? x.name}, {x.mode === 'live' ? 'LIVE: real money' : 'test'}</option>)}</select></label>
+        <label className="lbl" style={{ display: 'grid', gap: 4, maxWidth: 420 }}>Type the creator to confirm ({p.creator})<input value={who} autoComplete="off" onChange={e => setWho(e.target.value)} /></label>
+        <label className="lbl" style={{ display: 'grid', gap: 4, maxWidth: 420 }}>Type the amount in ₹ to confirm ({p.amount.toFixed(2)})<input inputMode="decimal" value={amt} autoComplete="off" onChange={e => setAmt(e.target.value)} /></label>
+        <button className="btn sm prism" disabled={busy || !sel || !okWho || !okAmt} aria-busy={busy} onClick={send}>{busy ? 'Sending…' : !sel ? 'Choose a provider' : sel.mode === 'live' ? `Send ${rs(p.amount)} of real money` : 'Send (test)'}</button></>}
   </Card>;
 }
