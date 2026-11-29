@@ -84,6 +84,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     old = db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == kind, M.Order.ref_id == ref_id, M.Order.amount == amount,
                                              M.Order.status.in_(PO.UNRESOLVED)).limit(1))
     if old: raise PO.PayError(409, f"{UNSURE} ({PO.label(old)})", "order_unresolved", old.id)
+    from .money_settled import may_begin; may_begin(db, u.id, creator_id)   # after replay: what was begun can still be looked at
     o = M.Order(user_id=u.id, kind=kind, ref_id=ref_id, creator_id=creator_id, amount=amount, currency=currency, provider=provider,
                 test_mode=(cfg or {}).get("mode") != "live", note=note[:200], status="creating" if cfg else "created")
     db.add(o); db.flush(); PO.remember(db, u, o, *what)

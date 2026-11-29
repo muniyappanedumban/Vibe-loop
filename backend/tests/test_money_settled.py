@@ -47,3 +47,49 @@ def test_what_is_owed_holds_nothing(db):
     for i, (n, st) in enumerate([(500, "available"), (300, "pending"), (-200, "paid"), (-100, "reversed")]): db.add(L(account="creator", creator_id=SELLER, kind="tip", net=n, status=st, idem=f"t{i}"))
     a = A.Advertiser(owner_id=SELLER, business_name="x", email="a@b.co", category="food"); db.add(a); db.flush(); db.add(A.AdWalletEntry(advertiser_id=a.id, kind="topup", amount=700, idem="w")); db.flush()
     n = S.owed(db, SELLER); assert n["earnings"] - b["earnings"] == 600 and n["adWallet"] == 700 and S.unsettled(db, OTHER) == []
+
+
+# ---- nothing new with money of somebody who is leaving
+from fastapi import HTTPException  # noqa: E402
+def mark(uid, **kw):
+    with SessionLocal() as s: u = s.get(M.User, uid); u.settings = {**(u.settings or {}), **kw}; s.commit()
+def begin(*a, **k):
+    with SessionLocal() as s:
+        try: S.may_begin(s, *a, **k); return "ok"
+        except HTTPException as e: return e.code
+@pytest.mark.parametrize("who_,args,kw,want", [
+    (None, (BUYER, SELLER), {}, "ok"), (BUYER, (BUYER, SELLER), {}, "account_leaving"), (SELLER, (BUYER, SELLER), {}, "account_leaving"), (OTHER, (BUYER, SELLER), {}, "ok"),
+    (BUYER, (BUYER,), {"leaving_may": True}, "ok"), (SELLER, (None, SELLER), {}, "account_leaving"), (None, (BUYER, None), {}, "ok"), (None, (BUYER, BUYER), {}, "ok"), (None, ("gone",), {}, "account_busy")])
+def test_who_may_begin(client, who_, args, kw, want):
+    if who_: mark(who_, deleteAt=M.now_ms() + 10 ** 9)
+    assert begin(*args, **kw) == want
+def test_an_erased_account_takes_nothing_out(client): mark(BUYER, deletedAt=1); assert begin(BUYER, leaving_may=True) == "account_leaving"
+def test_cancelling_brings_it_back(client):
+    mark(BUYER, deleteAt=1); assert begin(BUYER) == "account_leaving"
+    with SessionLocal() as s: u = s.get(M.User, BUYER); u.settings = {k: v for k, v in u.settings.items() if k != "deleteAt"}; s.commit()
+    assert begin(BUYER) == "ok"
+def test_held_by_an_erasure_it_refuses_and_doesnt_wait(client):
+    import time
+    with SessionLocal() as hold: hold.get(M.User, SELLER, with_for_update=True); t = time.monotonic(); assert begin(BUYER, SELLER) == "account_busy" and time.monotonic() - t < 2
+def test_the_erasure_waits_for_a_payment_under_way_and_then_sees_it(client):
+    import threading
+    out, at = [], threading.Event()
+    def erase():
+        with SessionLocal() as s: at.set(); s.get(M.User, SELLER, with_for_update=True); out.append(S.unsettled(s, SELLER))
+    with SessionLocal() as pay:
+        S.may_begin(pay, BUYER, SELLER); t = threading.Thread(target=erase); t.start(); at.wait(5); t.join(0.5); assert t.is_alive() and out == []
+        order(pay, "creating"); pay.commit()
+    t.join(10); assert out and "payment:ord_t" in out[0]
+def test_a_save_of_settings_under_way_doesnt_refuse_anybody(client):
+    with SessionLocal() as hold: hold.get(M.User, BUYER, with_for_update={"key_share": True}); assert begin(BUYER) == "ok"
+def test_every_place_that_begins_something_asks():
+    """By the source: whoever makes one of these rows asks may_begin in the same function. A new way to pay must too."""
+    import ast, pathlib
+    made = {"Order", "Payout", "Subscription", "SparkBoost"}; root = pathlib.Path(S.__file__).parent; got = set()
+    for f in root.rglob("*.py"):
+        for fn in ast.walk(ast.parse(f.read_text())):
+            if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)): continue
+            calls = [n.func for n in ast.walk(fn) if isinstance(n, ast.Call)]; name = lambda c: c.attr if isinstance(c, ast.Attribute) else getattr(c, "id", "")
+            if made & {name(c) for c in calls if not (isinstance(c, ast.Attribute) and c.value.__class__ is ast.Call)}: got.add((f.name, fn.name, any(name(c) == "may_begin" for c in calls)))
+    free = {("demo_seed.py", "_paid"), ("demo_seed.py", "seed"), ("seed.py", "run"), ("routes_money.py", "mark_paid")}   # demo data; mark_paid finishes what was begun
+    bad = {g[:2] for g in got if not g[2]} - free; assert not bad, bad

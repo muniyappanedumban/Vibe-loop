@@ -40,3 +40,21 @@ def owed(db: Session, uid: str) -> dict[str, int]:
         bal = db.scalar(select(func.coalesce(func.sum(L.net), 0)).where(L.account == "creator", L.creator_id == uid, L.status != "reversed"))
         ads = db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).join(A.Advertiser, A.Advertiser.id == A.AdWalletEntry.advertiser_id).where(A.Advertiser.owner_id == uid))
     return {"earnings": int(bal or 0), "adWallet": int(ads or 0)}
+
+
+LEAVING = "Your account is set to be deleted, so nothing new can be bought or started. Cancel the deletion first (Settings, Delete account)."
+THEIRS = "This account is closing and can't take payments any more. Nothing was charged."
+BUSY = "This account is being changed right now. Nothing was charged. Please try again in a moment."
+
+def may_begin(db: Session, me: str | None, *others: str | None, leaving_may: bool = False) -> None:
+    """Before anything new with money: not for, and not to, somebody whose account is being deleted. Refunds, webhooks and whatever was begun never ask.
+    The rows are held FOR KEY SHARE to the end of the transaction, so an erasure (FOR UPDATE) either waits and then finds the new payment, or was first and
+    is seen here. Taken without waiting (SKIP LOCKED): the caller may hold a lock the erasure wants.
+    leaving_may: taking one's own money out (a payout) is allowed until the erasure itself."""
+    from .pay_orders import PayError
+    ids = sorted({i for i in (me, *others) if i}); db.flush()
+    got = dict(db.execute(select(M.User.id, M.User.settings).where(M.User.id.in_(ids)).order_by(M.User.id).with_for_update(read=True, key_share=True, skip_locked=True)).all())
+    for i in ids:
+        if i not in got: raise PayError(409, BUSY, "account_busy")
+        s = got[i] or {}
+        if s.get("deletedAt") or (s.get("deleteAt") and not leaving_may): raise PayError(403, LEAVING if i == me else THEIRS, "account_leaving")
