@@ -439,9 +439,10 @@ def _runs(days: list) -> tuple[int, str]:
 
 def streak_for(db: Session, c: M.Conv, u: M.User, tz: int) -> dict:
     a, b = (c.members + ["-", "-"])[:2]
+    from ..scheduled_notices import not_held
     since = now_ms() - 400 * DAY
     rows = db.execute(select(M.ChatMsg.sender, M.ChatMsg.at).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.deleted == False, M.ChatMsg.kind != "system",  # noqa: E712
-                                                                  M.ChatMsg.at >= since, M.ChatMsg.at <= now_ms())).all()
+                                                                  M.ChatMsg.at >= since, M.ChatMsg.at <= now_ms(), not_held(db, u.id))).all()
     day = lambda t: (datetime.fromtimestamp(t / 1000, timezone.utc) + timedelta(minutes=tz)).date()  # noqa: E731
     sent: dict[str, set] = {a: set(), b: set()}
     for s, t in rows:
