@@ -41,8 +41,10 @@ def compute(db: Session, hours: int, state: str | None, country: str | None, lim
         if country and ((prof or {}).get("country") or "").upper() != country.upper(): continue
         viewers[pid].add(vid)
     if not viewers: return {"viewers": 0, "tags": [], "sounds": [], "posts": []}
+    from .private_account import private_ids
+    priv = private_ids(db)   # what a private person tags or plays is not for everybody
     posts = {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_(list(viewers)), M.Post.hidden == False, M.Post.publish_at.is_(None),  # noqa: E712
-                                                             M.Post.audience == "public"))}
+                                                             M.Post.audience == "public")) if p.author_id not in priv}
     tag_v, sound_v = defaultdict(set), defaultdict(set)
     for pid, vs in viewers.items():
         p = posts.get(pid)

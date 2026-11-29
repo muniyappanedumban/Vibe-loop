@@ -7,6 +7,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { AppState } from 'react-native';
 import { call, useSession, ApiError, registerOutboxPurge } from './api';
 import { nextDelay } from './retryPolicy';
+import { blinkChoice } from './blinkAudience';
 import { uploadResumable, UploadFile, UploadState, fileSize } from './uploads';
 
 export type OutKind = 'msg' | 'post' | 'spark';
@@ -36,6 +37,7 @@ export async function flush() {
     const stillMine = (it: OutItem) => { const now = useSession.getState(); return now.mode === 'online' && now.activeId === it.account && !!now.token; };   // a renewed token is still the same account
     for (const it of useOutbox.getState().items.filter(i => i.account === sess.activeId && i.status !== 'failed' && !((i.nextAt ?? 0) > Date.now()))) {
       if (!stillMine(it)) break;
+      const no = blinkChoice(it.path, it.body); if (no) { patch(it.id, { status: 'failed', error: no, errorStatus: 422 }); continue; }   // kept, shown, never sent; its file isn't uploaded either
       patch(it.id, { status: 'sending', error: undefined });
       let moved = false;
       try {
