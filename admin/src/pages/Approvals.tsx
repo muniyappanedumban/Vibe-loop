@@ -14,9 +14,10 @@ const ACTION: Record<string, string> = { refund: 'Refund', payout: 'Payout', pay
 
 export function Approvals() {
   const { Card, Pill } = KIT;
-  const [status, setStatus] = useState<'pending' | 'executing' | 'unclear' | 'executed' | 'failed' | 'rejected' | 'expired' | 'closed'>('pending');
+  const [status, setTab] = useState<'pending' | 'executing' | 'unclear' | 'executed' | 'failed' | 'rejected' | 'expired' | 'closed'>('pending');
   const list = useApi<Req[]>(`/admin/approvals/requests?status=${status}`);
   const [ok, setOk] = useState<Record<string, boolean>>({}); const [round, setRound] = useState(0);   // round: every attempt asks for the typing again
+  const setStatus = (x: typeof status) => { setTab(x); setOk({}); setRound(n => n + 1); };   // another list: nothing typed before counts
   const need = useApi<{ stuck: number; unclear: number }>('/admin/approvals/attention');
   const [notes, setNotes] = useState<Record<string, string>>({}); const [busy, setBusy] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const act = async (r: Req, what: 'approve' | 'reject' | 'cancel' | 'close') => {
