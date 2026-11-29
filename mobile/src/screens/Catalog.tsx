@@ -1,4 +1,5 @@
 // What's In — the feature catalog (PRD 200 · Glow×Hush 150 · Gen-Z Drops). Admin can switch this screen off.
+import { tabAlias } from '../lib/tabs';
 import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -18,7 +19,7 @@ import { signOut, refresh } from '../lib/sync';
 
 const TABS = ['Home', 'Explore', 'Create', 'Motion', 'Profile'];
 const DEFAULT_PARAMS: Record<string, any> = { PageView: { slug: 'help-hub' }, CreatorProfile: { id: 'u1' }, ProductView: { id: 'prod_u1_presets' }, ContentHub: {}, Blog: { module: 'glow' }, LoopDetail: { id: 'l1' }, ReleaseGate: { id: 'l1' }, FanReact: { id: 'l1' }, Props: { to: 'u1' } };
-const go = (navigation: any, r?: string) => r && r !== 'Admin' && (TABS.includes(r) ? navigation.navigate('Main', { screen: r }) : ['Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe'].includes(r) ? navigation.navigate('ChatMain', { screen: r }) : navigation.navigate(r, DEFAULT_PARAMS[r]));
+const go = (navigation: any, r?: string) => r && r !== 'Admin' && (TABS.includes(r) ? navigation.navigate('Main', { screen: tabAlias(r) }) : ['Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe'].includes(r) ? navigation.navigate('ChatMain', { screen: tabAlias(r) }) : navigation.navigate(r, DEFAULT_PARAMS[r]));
 export function Features({ navigation, route }: any) {
   const [q, setQ] = useState(''); const [open, setOpen] = useState<string | null>(route?.params?.tab === 'social' ? 'home' : PRD_GROUPS[0]);
   const [tab, setTab] = useState<'prd' | 'social' | 'genz'>(route?.params?.tab === 'social' ? 'social' : route?.params?.tab === 'genz' ? 'genz' : 'prd');

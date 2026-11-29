@@ -1,0 +1,288 @@
+"""Our apps — the family of apps shown inside VibeLoop (owner request 28 Nov 2026: Dendo, NXA Ride, and more later).
+
+A section on Glow Home lists the other apps; each card opens the right store for the phone (Google Play on Android, App
+Store on iPhone, a web link otherwise). Everything is admin-controlled and nothing goes live without a second person's
+approval (maker-checker, a different person, the owner included). Owner decision 29 Nov 2026: the OWNER may switch the second
+person off for Our Apps only (prices and price rules always keep theirs); then a proposer may approve their own change, as an
+explicit step recorded as self-approved. A change proposed while the rule was on stays under it:
+
+  * the whole section on/off, its title and subtitle;
+  * per app: on/off, name, tagline, icon, order, Android / iOS / web links (each link can be switched off on its own),
+    and where it's shown — everywhere, or only in chosen states / cities (users outside see nothing);
+  * the VibeLoop entry (id "vibeloop") is not a card: it carries the latest + minimum version and store links per
+    platform, which /apps/update uses for the in-app "update available" note.
+
+Store links must be https. Play Store / App Store links are recognised and labelled; any other https link is allowed
+(the admin pasted it on purpose) and shown as "Open link". No store link is invented: apps start switched off with empty
+links until staff fill them in.
+
+  GET  /apps/family?platform=android|ios|web       section for this person (hidden → {enabled:false})
+  POST /apps/family/{aid}/open {platform}           count a tap (aggregate only, no per-person record)
+  GET  /apps/update?platform=&version=             {updateAvailable, required, latest, minimum, url, message}
+  GET  /admin/app-family                           live + pending drafts, tap counts        (marketing.read)
+  PUT  /admin/app-family/section                   {enabled, title, subtitle, reason} → pending change
+  PUT  /admin/app-family/apps/{aid}                full app record + reason              → pending change
+  DELETE /admin/app-family/apps/{aid}?reason=      → pending removal
+  POST /admin/app-family/changes/{cid}/approve|reject {note}   a different staff member decides (self-approval only while the rule is off)
+  POST /admin/app-family/changes/{cid}/withdraw      the proposer takes back their own pending change, any time
+  PUT  /admin/app-family/second-person {on, reason, confirm?}   owner role only; turning off needs the confirm text
+State: kv ns "app_family": "live" (approved config), "change:<cid>" (pending/decided changes), "taps:<aid>:<platform>".
+"""
+import re, secrets
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .security import current_user, audit
+from .perms import perm
+
+router = APIRouter()
+NS = "app_family"
+READ = perm("marketing.read")
+WRITE = perm("marketing.write")
+HTTPS = r"^https://[^\s<>\"']{4,400}$"
+TOP_ICONS = ("library", "spark", "home", "plus", "loops", "film", "bell", "user")
+SEED = {"section": {"enabled": False, "title": "Our apps", "subtitle": "More from the VibeLoop family", "placement": "home", "style": "cards",
+                    "topIcon": "library", "topImageUrl": "", "topLabel": "Our apps", "showTagline": True, "openLabel": ""},
+        "apps": {
+            "vibeloop": {"name": "VibeLoop", "selfApp": True, "enabled": True, "order": 0,
+                         "android": {"url": "", "enabled": True, "latestVersion": "", "minVersion": ""},
+                         "ios": {"url": "", "enabled": True, "latestVersion": "", "minVersion": ""}, "web": {"url": "", "enabled": False},
+                         "updateMessage": "A new version of VibeLoop is available."},
+            "dendo": {"name": "Dendo", "tagline": "", "iconUrl": "", "enabled": False, "order": 1, "android": {"url": "", "enabled": True},
+                      "ios": {"url": "", "enabled": True}, "web": {"url": "", "enabled": False}, "where": {"scope": "global", "states": [], "cities": []}},
+            "nxaride": {"name": "NXA Ride", "tagline": "", "iconUrl": "", "enabled": False, "order": 2, "android": {"url": "", "enabled": True},
+                        "ios": {"url": "", "enabled": True}, "web": {"url": "", "enabled": False}, "where": {"scope": "global", "states": [], "cities": []}}}}
+
+
+# ---------- helpers ----------
+CONFIRM_OFF = "ONE PERSON CAN APPROVE"
+
+def second_person(db: Session) -> bool:
+    """ON unless the owner switched it off. Anything but a stored False means ON."""
+    r = db.get(M.KV, (NS, "policy"))
+    return not (r and (r.value or {}).get("secondPerson") is False)
+
+def live(db: Session) -> dict:
+    r = db.get(M.KV, (NS, "live"))
+    v = dict(r.value) if r else {}
+    return {"section": {**SEED["section"], **(v.get("section") or {})}, "apps": v.get("apps") if v.get("apps") is not None else dict(SEED["apps"])}
+
+def store_kind(url: str) -> str:
+    if re.match(r"^https://play\.google\.com/", url or ""): return "play_store"
+    if re.match(r"^https://(apps|itunes)\.apple\.com/", url or ""): return "app_store"
+    return "link" if url else "none"
+
+def _ver(v: str) -> tuple:
+    return tuple(int(x) for x in re.findall(r"\d+", v or "0")[:4]) or (0,)
+
+def _shown_here(app: dict, u: M.User) -> bool:
+    w = app.get("where") or {"scope": "global"}
+    if w.get("scope", "global") == "global": return True
+    st, city = (u.state or "").upper(), (u.city or "").strip().lower()
+    return bool((st and st in [s.upper() for s in w.get("states", [])]) or (city and city in [c.strip().lower() for c in w.get("cities", [])]))
+
+def _link(app: dict, platform: str) -> dict | None:
+    """Best link for this phone: its own store first, then web. A switched-off or empty link is skipped."""
+    for p in ([platform] if platform == "web" else [platform, "web"]):
+        x = app.get(p) or {}
+        if x.get("enabled", True) and x.get("url"):
+            return {"platform": p, "url": x["url"], "kind": store_kind(x["url"]), "appUrl": (x.get("appUrl") or None) if p != "web" else None}
+    return None
+
+
+# ---------- user side ----------
+@router.get("/apps/family")
+def family(platform: Literal["android", "ios", "web"] = "android", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    cfg = live(db)
+    if not cfg["section"].get("enabled"): return {"enabled": False, "items": []}
+    items = []
+    for aid, a in sorted(cfg["apps"].items(), key=lambda kv: kv[1].get("order", 99)):
+        if a.get("selfApp") or not a.get("enabled") or not _shown_here(a, u): continue
+        link = _link(a, platform)
+        if not link: continue   # nothing to open on this phone → don't show a dead card
+        items.append({"id": aid, "name": a["name"], "tagline": a.get("tagline", ""), "iconUrl": a.get("iconUrl") or None, "link": link})
+    if not items: return {"enabled": False, "items": []}
+    sec = cfg["section"]
+    return {"enabled": True, "title": sec["title"], "subtitle": sec.get("subtitle", ""), "placement": sec.get("placement", "home"), "style": sec.get("style", "cards"),
+            "top": {"icon": sec.get("topIcon") or "library", "imageUrl": sec.get("topImageUrl") or None, "label": sec.get("topLabel") or sec["title"]},
+            "showTagline": sec.get("showTagline", True), "openLabel": sec.get("openLabel") or None, "items": items}
+
+class OpenIn(BaseModel): platform: Literal["android", "ios", "web"]
+
+@router.post("/apps/family/{aid}/open")
+def opened(aid: str, b: OpenIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if aid not in live(db)["apps"]: raise HTTPException(404, "Unknown app")
+    from .kvutil import kv_lock
+    row = kv_lock(db, NS, f"taps:{aid}:{b.platform}", {"n": 0})
+    row.value = {"n": int((row.value or {}).get("n", 0)) + 1}
+    db.commit(); return {"ok": True}
+
+@router.get("/apps/update")
+def update_info(platform: Literal["android", "ios", "web"] = "android", version: str = Query("0.0.0", max_length=20), db: Session = Depends(get_db)):
+    a = live(db)["apps"].get("vibeloop") or {}
+    p = a.get(platform) or {}
+    latest, minimum = p.get("latestVersion") or "", p.get("minVersion") or ""
+    url = p.get("url") if p.get("enabled", True) else ""
+    avail = bool(latest) and _ver(version) < _ver(latest)
+    return {"updateAvailable": avail, "required": bool(minimum) and _ver(version) < _ver(minimum), "latest": latest or None, "minimum": minimum or None,
+            "url": url or None, "kind": store_kind(url or ""), "message": a.get("updateMessage") or "A new version of VibeLoop is available."}
+
+
+# ---------- admin: maker-checker ----------
+class LinkIn(BaseModel):
+    url: str = Field(default="", max_length=400); enabled: bool = True
+    appUrl: str = Field(default="", max_length=300)   # opens the app if installed, e.g. dendo://home or an Android intent:// link
+    latestVersion: str = Field(default="", pattern=r"^(\d+(\.\d+){0,3})?$"); minVersion: str = Field(default="", pattern=r"^(\d+(\.\d+){0,3})?$")
+
+class WhereIn(BaseModel):
+    scope: Literal["global", "regions"] = "global"
+    states: list[str] = Field(default_factory=list, max_length=40); cities: list[str] = Field(default_factory=list, max_length=200)
+
+class AppIn(BaseModel):
+    name: str = Field(min_length=2, max_length=60); tagline: str = Field(default="", max_length=120)
+    iconUrl: str = Field(default="", max_length=400); enabled: bool = False; order: int = Field(default=10, ge=0, le=999)
+    android: LinkIn = LinkIn(); ios: LinkIn = LinkIn(); web: LinkIn = LinkIn(enabled=False)
+    where: WhereIn = WhereIn(); updateMessage: str = Field(default="", max_length=160)
+    reason: str = Field(min_length=3, max_length=300)
+
+class SectionIn(BaseModel):
+    """placement: home = section in the feed · top = icon button in the top bar (opens a sheet) · both.
+    style: cards (logo + name + tagline + button) · icons (logo grid with names)."""
+    enabled: bool; title: str = Field(min_length=2, max_length=40); subtitle: str = Field(default="", max_length=120)
+    placement: Literal["home", "top", "both"] = "home"; style: Literal["cards", "icons"] = "cards"
+    topIcon: str = Field(default="library", max_length=20); topImageUrl: str = Field(default="", max_length=400); topLabel: str = Field(default="Our apps", max_length=30)
+    showTagline: bool = True; openLabel: str = Field(default="", max_length=30)
+    reason: str = Field(min_length=3, max_length=300)
+
+APP_URL = r"^(?!(javascript|data|file|vbscript):)[a-zA-Z][a-zA-Z0-9+.-]{1,30}://[^\s<>\"']{0,260}$"
+
+def _logo(db: Session, url: str, proposer_id: str) -> M.MediaFile | None:
+    """The uploaded logo a change names: an image, and the proposer's own upload unless it is already public (an edit that keeps
+    a colleague's live logo). None for an empty or https address."""
+    if not url or not url.startswith("/media/"): return None
+    mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
+    if not mf or mf.kind != "image" or mf.view_once: raise HTTPException(400, "Logo must be an uploaded image")
+    if not mf.public and mf.owner_id != proposer_id: raise HTTPException(400, "Use a logo you uploaded yourself")
+    return mf
+
+def _publish(db: Session, url: str, proposer_id: str):
+    """On approval only. Nothing is marked public for a change that is pending or rejected."""
+    mf = _logo(db, url, proposer_id)
+    if mf is None: return
+    if mf.scan_status != "clean": raise HTTPException(409, "The logo is still held for a safety check")
+    mf.public = True
+
+def _check_links(b: AppIn):
+    for name in ("android", "ios", "web"):
+        l = getattr(b, name)
+        if l.url and not re.match(HTTPS, l.url): raise HTTPException(400, f"{name} link must start with https://")
+        if l.appUrl and not re.match(APP_URL, l.appUrl): raise HTTPException(400, f"{name} app link must look like myapp://… or intent://…")
+    if b.iconUrl and not (re.match(HTTPS, b.iconUrl) or re.match(r"^/media/[\w.-]+$", b.iconUrl)): raise HTTPException(400, "Icon must be an https link or an uploaded image")
+    if b.where.scope == "regions" and not (b.where.states or b.where.cities): raise HTTPException(400, "Pick at least one state or city, or show it everywhere")
+    from .geo_india import STATES
+    codes = []
+    for v in b.where.states:
+        c = next((code for code, name, *_ in STATES if v.strip().upper() == code or v.strip().lower() == name.lower()), None)
+        if not c: raise HTTPException(400, f"Unknown state: {v}")
+        codes.append(c)
+    b.where.states = codes
+
+def _propose(db: Session, a: M.User, kind: str, target: str, payload: dict | None, reason: str) -> dict:
+    cid = "afc_" + secrets.token_hex(5)
+    ch = {"id": cid, "kind": kind, "target": target, "payload": payload, "reason": reason, "by": a.handle, "byId": a.id, "at": M.now_ms(), "status": "pending",
+          "needsSecond": second_person(db)}
+    db.add(M.KV(ns=NS, key=f"change:{cid}", value=ch))
+    audit(db, a.handle, "app_family.propose", f"{kind} {target} {cid} · {reason[:120]}"); db.commit()
+    return ch
+
+@router.get("/admin/app-family")
+def admin_view(a: M.User = Depends(READ), db: Session = Depends(get_db)):
+    rows = db.scalars(select(M.KV).where(M.KV.ns == NS)).all()
+    changes = sorted([r.value for r in rows if r.key.startswith("change:")], key=lambda c: -c["at"])
+    taps = {r.key[5:]: (r.value or {}).get("n", 0) for r in rows if r.key.startswith("taps:")}
+    import copy
+    cfg = copy.deepcopy(live(db))
+    for aid, x in cfg["apps"].items():
+        for p in ("android", "ios", "web"): (x.get(p) or {}).update({"kind": store_kind((x.get(p) or {}).get("url", ""))}) if x.get(p) else None
+    return {"live": cfg, "pending": [c for c in changes if c["status"] == "pending"], "history": [c for c in changes if c["status"] != "pending"][:50], "taps": taps,
+            "secondPerson": second_person(db), "canSwitchSecondPerson": a.role == "owner", "confirmOff": CONFIRM_OFF, "me": a.id}
+
+@router.put("/admin/app-family/section")
+def propose_section(b: SectionIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    if b.topIcon not in TOP_ICONS: raise HTTPException(400, f"Top icon: one of {', '.join(TOP_ICONS)}")
+    if b.topImageUrl and not (re.match(HTTPS, b.topImageUrl) or re.match(r"^/media/[\w.-]+$", b.topImageUrl)): raise HTTPException(400, "Top image must be https or an upload")
+    _logo(db, b.topImageUrl, a.id)
+    return _propose(db, a, "section", "section", b.model_dump(exclude={"reason"}), b.reason)
+
+@router.put("/admin/app-family/apps/{aid}")
+def propose_app(aid: str, b: AppIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    if not re.match(r"^[a-z][a-z0-9]{1,30}$", aid): raise HTTPException(400, "App id: lowercase letters and digits")
+    _check_links(b)
+    _logo(db, b.iconUrl, a.id)
+    payload = b.model_dump(exclude={"reason"})
+    if aid == "vibeloop": payload["selfApp"] = True
+    return _propose(db, a, "app", aid, payload, b.reason)
+
+@router.delete("/admin/app-family/apps/{aid}")
+def propose_remove(aid: str, reason: str = Query(min_length=3, max_length=300), a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    if aid == "vibeloop": raise HTTPException(400, "The VibeLoop entry holds update info — switch its links off instead")
+    if aid not in live(db)["apps"]: raise HTTPException(404, "Unknown app")
+    return _propose(db, a, "remove", aid, None, reason)
+
+class SecondPersonIn(BaseModel):
+    on: bool; reason: str = Field(min_length=3, max_length=300); confirm: str = Field(default="", max_length=60)
+
+@router.put("/admin/app-family/second-person")
+def set_second_person(b: SecondPersonIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    if a.role != "owner": raise HTTPException(403, "Only the owner can change this")
+    from .kvutil import kv_lock
+    row = kv_lock(db, NS, "policy", {})
+    old = (row.value or {}).get("secondPerson") is not False
+    if old and not b.on and b.confirm != CONFIRM_OFF: raise HTTPException(400, f"Type {CONFIRM_OFF} to turn this off")
+    if old != b.on:
+        row.value = {**(row.value or {}), "secondPerson": b.on}
+        word = lambda v: "on" if v else "off"  # noqa: E731
+        audit(db, a.handle, "app_family.second_person", f"old={word(old)} new={word(b.on)} · {b.reason[:120]}")
+    db.commit(); return admin_view(a, db)
+
+class DecideIn(BaseModel): note: str = Field(default="", max_length=300)
+
+@router.post("/admin/app-family/changes/{cid}/withdraw")   # before {decision}: that path would swallow it
+def withdraw(cid: str, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    r = db.get(M.KV, (NS, f"change:{cid}"), with_for_update=True)
+    if not r or r.value.get("status") != "pending": raise HTTPException(404, "No pending change")
+    if r.value["byId"] != a.id: raise HTTPException(403, "Only the person who proposed it can withdraw it")
+    r.value = {**r.value, "status": "withdrawn", "decidedBy": a.handle, "decidedAt": M.now_ms(), "selfApproved": False}
+    audit(db, a.handle, "app_family.withdraw", f"{cid} {r.value['kind']} {r.value['target']}"); db.commit()
+    return admin_view(a, db)
+
+@router.post("/admin/app-family/changes/{cid}/{decision}")
+def decide(cid: str, decision: Literal["approve", "reject"], b: DecideIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    r = db.get(M.KV, (NS, f"change:{cid}"), with_for_update=True)
+    if not r or r.value.get("status") != "pending": raise HTTPException(404, "No pending change")
+    ch = dict(r.value)
+    own = ch["byId"] == a.id
+    if own:
+        # Both must be off: the rule when it was proposed (a change without the field predates the switch) and the rule now, read
+        # under a lock so the switch can't turn on in between.
+        from .kvutil import kv_lock
+        kv_lock(db, NS, "policy", {})
+        if decision != "approve" or ch.get("needsSecond") is not False or second_person(db):
+            raise HTTPException(403, "Another staff member must approve your change")
+    if decision == "approve":
+        for f in ("iconUrl", "topImageUrl"): _publish(db, (ch["payload"] or {}).get(f) or "", ch["byId"])
+        from .kvutil import kv_lock
+        row = kv_lock(db, NS, "live", {})
+        cur = live(db) if not row.value else {"section": {**SEED["section"], **(row.value.get("section") or {})}, "apps": dict(row.value.get("apps") if row.value.get("apps") is not None else SEED["apps"])}
+        if ch["kind"] == "section": cur["section"] = ch["payload"]
+        elif ch["kind"] == "app": cur["apps"] = {**cur["apps"], ch["target"]: ch["payload"]}
+        elif ch["kind"] == "remove": cur["apps"] = {k: v for k, v in cur["apps"].items() if k != ch["target"]}
+        row.value = cur
+    ch.update(status="approved" if decision == "approve" else "rejected", decidedBy=a.handle, decidedAt=M.now_ms(), note=b.note, selfApproved=own)
+    r.value = ch
+    audit(db, a.handle, f"app_family.{'self_approve' if own else decision}", f"{cid} {ch['kind']} {ch['target']} · {b.note[:120]}"); db.commit()
+    return admin_view(a, db)
