@@ -95,7 +95,8 @@ def attached(t: M.Ticket, m: M.MediaFile) -> bool:
     urls = list(t.evidence or [])
     for h in t.history or []:
         if isinstance(h, dict) and h.get("from") == "user": urls += h.get("attachments") or []     # a reply on a support request
-    return any(isinstance(u, str) and mid_of(u) == m.id for u in urls)
+    from .media_publish import _is_file      # one reading of "is this address that file" (vibeloop6)
+    return any(_is_file(u, m.id) for u in urls)
 
 def link(p: M.Product, u: M.User) -> str: return link_for(p.media_url, p.id, u.id)
 

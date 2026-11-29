@@ -147,7 +147,10 @@ def test_public_and_paid(shop, riya, public_first):
     if not public_first:
         with SessionLocal() as db: db.get(M.MediaFile, PF.mid_of(url)).public = True; db.commit()     # a writer that sets it directly
         assert get(shop, url).status_code == 404
-        assert shop.post("/sparks", json={"text": "look", "mediaUrl": url}, headers=riya).status_code == 400
+        assert shop.post("/sparks", json={"text": "look", "mediaUrl": url}, headers=riya).status_code == 200      # already public: using it again is never refused (vibeloop1's decision) …
+        assert get(shop, url).status_code == 404      # … and the reading rule still closes it
+def test_a_paid_file_that_is_not_public_cannot_be_published(shop, riya):
+    url = upload(); product(shop, riya, url); assert shop.post("/sparks", json={"text": "look", "mediaUrl": url}, headers=riya).status_code == 400 and get(shop, url).status_code == 404
 
 def test_making_an_item_paid_with_a_public_file_is_refused(shop, riya):
     pid = product(shop, riya, upload(public=True), 0); assert shop.patch(f"/store/products/{pid}", json={"price": 9900}, headers=riya).status_code == 400
