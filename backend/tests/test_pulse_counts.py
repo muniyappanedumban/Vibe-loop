@@ -66,6 +66,6 @@ def test_a_fixed_number_of_queries(client, me):
         return len(n)
     pulse(client, me); a = count()
     with SessionLocal() as db:
-        for i in range(15): db.add(M.Conv(id=f"cv_x{i}", group=True, members=[ME, HER], state={}, title="x"))
+        for i in range(15): db.add(M.Conv(id=f"cv_count{i}", group=True, members=[ME, HER], state={}, title="x"))
         db.commit()
     assert count() <= a + 1

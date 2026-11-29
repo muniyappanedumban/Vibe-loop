@@ -201,3 +201,51 @@ def test_modes_validation_and_protected(client, admin, riya):
     assert client.put("/admin/features/modes/glow.remix", headers=admin, json={"mode": "off"}).status_code == 422
     assert client.put("/admin/features/modes/glow.nope", headers=admin, json={"mode": "off", **WHY}).status_code == 404
     assert client.put("/admin/features/modes/glow.remix", headers=riya, json={"mode": "off", **WHY}).status_code == 403
+
+
+# ---- parents after rollouts (vibeloop6's finding): synthetic keys, both list orders
+def _fr(monkeypatch, keys):
+    from app import feature_registry as FR
+    monkeypatch.setattr(FR, "V2_KEYS", [*FR.V2_KEYS, *keys]); return FR
+
+def test_parent_switched_off_by_a_rollout_takes_its_child(monkeypatch):
+    p, c = "glow.synthparent.a", "glow.synthparent.a.child"; none = {p: {"state": "published", "pct": 0, "salt": "s"}}
+    for keys in ([p, c], [c, p]):
+        FR = _fr(monkeypatch, keys)
+        assert FR.apply({p: True, c: True}, {}, {}, "u1")[0][c] is True        # control
+        f, why = FR.apply({p: True, c: True}, none, {}, "u1")
+        assert (f[p], f[c]) == (False, False) and why[c] == f"parent:{p}"
+        monkeypatch.undo()
+
+def test_three_level_chain_reaches_a_fixed_point(monkeypatch):
+    a, b, c = "glow.synthparent.a", "glow.synthparent.a.b", "glow.synthparent.a.b.c"
+    for keys in ([a, b, c], [c, b, a], [b, c, a]):
+        FR = _fr(monkeypatch, keys)
+        f, _ = FR.apply({a: True, b: True, c: True}, {b: {"state": "published", "pct": 0, "salt": "s"}}, {}, "u1")
+        assert (f[a], f[b], f[c]) == (True, False, False); monkeypatch.undo()
+
+def test_money_privacy_and_safety_keys_refuse_client_limits(client, admin):
+    from app import feature_registry as FR
+    from app.db import SessionLocal
+    with SessionLocal() as db: before = dict(FR.modes(db))
+    for body in ({"platforms": ["android"]}, {"minAppVersion": "2.0.0"}):
+        r = client.put("/admin/features/modes/sealed", headers=admin, json={"mode": "on", "reason": "limit test", **body}); assert r.status_code == 422, r.text
+    with SessionLocal() as db: assert FR.modes(db) == before
+
+def test_second_names_of_guarded_keys_cant_carry_a_limit(client, admin):
+    """An alias is no switch of its own: the modes API doesn't know it (404), and the real name refuses the limit (422). Nothing is stored either way."""
+    from app import feature_registry as FR
+    from app.db import SessionLocal
+    with SessionLocal() as db: before = dict(FR.modes(db))
+    for alias in ("glow.follow", "glow.local", "hush.vault"):
+        assert FR.ALIASES[alias] in FR.NO_CLIENT_LIMIT
+        for body in ({"platforms": ["ios"]}, {"minAppVersion": "2.0.0"}):
+            for k, want in ((alias, 404), (FR.ALIASES[alias], 422)):
+                r = client.put(f"/admin/features/modes/{k}", headers=admin, json={"mode": "on", "reason": "limit test", **body}); assert r.status_code == want, (k, r.text)
+    with SessionLocal() as db: assert FR.modes(db) == before
+
+def test_the_three_unregistered_gates_can_be_held():
+    from app import config_resolver as R, feature_registry as FR
+    for k in ("lifeReel", "broadcastChannels", "shoppingTags"):
+        assert R.BASE["features"][k] is True                                  # unchanged behaviour
+        assert FR.apply(dict(R.BASE["features"]), {}, {k: {"kind": "emergency"}}, "u1")[0][k] is False
