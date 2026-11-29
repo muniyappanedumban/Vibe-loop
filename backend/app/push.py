@@ -31,6 +31,7 @@ CATEGORY = {"message": "messages", "mention": "social", "friend": "social", "pin
             "reminder": "account", "digest": "social"}  # CAT10K planner task reminders + event alerts
 CATEGORIES = ("messages", "calls", "social", "money", "location", "account")
 PUSH_KINDS = set(CATEGORY)
+ALWAYS = {"security"}  # sent whatever the person or a retry says: quiet hours, focus, category switch, digest
 RECEIPT_URL = "https://exp.host/--/api/v2/push/getReceipts"
 RECEIPT_DELAY_SEC = 20
 
@@ -76,6 +77,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
         if not toks: return
         u = db.get(M.User, uid)
         if not u or u.suspended: return
+        force = force or kind in ALWAYS   # a retry from the dead-letter queue arrives without force
         if not force:
             from .realtime import feature
             from .v2common import prof
