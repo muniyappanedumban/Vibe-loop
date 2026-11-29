@@ -146,6 +146,29 @@ def test_a_dead_socket_is_not_online_and_a_call_is_pushed(client, riya, monkeypa
         assert any(u == "usr_riya" for u, _ in sent), sent
 
 
+def test_a_loop_that_is_gone_leaves_nobody_online(client, riya, monkeypatch):
+    import asyncio
+    from app import realtime as RT2
+    cl = decode_access(_tok(riya)[7:]); gone = asyncio.new_event_loop(); gone.close(); said = []
+    monkeypatch.setattr(RT2, "_went_offline", lambda uid, ghost: said.append(uid))
+    conns = [RT2.Conn(None, gone, "usr_riya", cl) for _ in range(3)]; [RT2.hub.add(c) for c in conns]
+    _do("this device signed out", "usr_riya", _tok(riya)); assert RT2.recheck_once() == 3
+    assert not RT2.hub.online("usr_riya") and said == ["usr_riya"]
+
+
+def test_one_left_over_from_a_broken_round_is_taken_out(client, riya, monkeypatch):
+    import asyncio
+    from app import realtime as RT2
+    monkeypatch.setattr(RT2, "_went_offline", lambda *a: None)
+    gone = asyncio.new_event_loop(); gone.close(); c = RT2.Conn(None, gone, "usr_riya", decode_access(_tok(riya)[7:])); RT2.hub.add(c); c.dead = True
+    RT2.recheck_once(); assert not RT2.hub.online("usr_riya")
+
+
+def test_taken_out_twice_says_offline_once():
+    from app import realtime as RT2
+    h = RT2.Hub(); c = RT2.Conn(None, None, "x"); h.add(c); assert (h.remove(c), h.remove(c)) == (True, False)
+
+
 def test_another_phone_stays_online(client, riya):
     from app import realtime as RT2
     two = login(client, "riya@vibeloop.app")

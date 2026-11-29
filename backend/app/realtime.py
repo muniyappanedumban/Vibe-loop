@@ -42,7 +42,9 @@ class Hub:
             s = self.conns.setdefault(c.user_id, set()); first = not s; s.add(c); return first
     def remove(self, c: Conn) -> bool:
         with self.lock:
-            s = self.conns.get(c.user_id, set()); s.discard(c)
+            s = self.conns.get(c.user_id, set())
+            if c not in s: return False        # taken out already: whoever did that has said "offline"
+            s.discard(c)
             if not s: self.conns.pop(c.user_id, None); return True
             return False
     def online_local(self, uid: str) -> bool:
@@ -173,10 +175,22 @@ def ended(db: Session, conns: list[Conn], now: float | None = None) -> list[tupl
             elif not u or (u[1] or 0) != c.tv or (u[3] or {}).get("deletedAt") or (c.sid and (c.user_id, str(c.sid)) not in live) or not c.exp or c.exp + JWT_LEEWAY_SEC <= now: out.append((c, 4401))
     return out
 
+def _take_out(c: Conn, code: int):
+    """Not online any more, so a call reaches the person's other phone by push; then closed, spread over a few seconds."""
+    try:
+        if hub.remove(c): _went_offline(c.user_id, c.ghost)
+    except Exception as e: log.warning("realtime offline note failed (%s)", type(e).__name__)
+    coro = _close_later(c, code)
+    try: asyncio.run_coroutine_threadsafe(coro, c.loop)
+    except Exception as e: coro.close(); log.warning("realtime close failed (%s)", type(e).__name__)    # a loop that is gone has no socket left
+
 def recheck_once() -> int:
     """A check that fails closes nobody: it is logged, tried again in a minute, and an alarm line is written from the third in a row on."""
     global recheck_failed
-    with hub.lock: conns = [c for s in hub.conns.values() for c in s if not c.dead]
+    with hub.lock: every = [c for s in hub.conns.values() for c in s]
+    for c in every:
+        if c.dead: _take_out(c, 4401)       # left over from a round that broke off
+    conns = [c for c in every if not c.dead]
     if not conns: return 0
     try:
         with SessionLocal() as db: bad = ended(db, conns)
@@ -187,11 +201,7 @@ def recheck_once() -> int:
         return -1
     recheck_failed = 0
     for c, _ in bad: c.dead = True
-    for c, code in bad:     #      # from here on nothing is sent to it and nothing it sends is handled; the close itself is spread out
-        try:
-            if hub.remove(c): _went_offline(c.user_id, c.ghost)      # not online any more, so a call reaches the person's other phone by push
-        except Exception as e: log.warning("realtime offline note failed (%s)", type(e).__name__)
-        asyncio.run_coroutine_threadsafe(_close_later(c, code), c.loop)
+    for c, code in bad: _take_out(c, code)      # from here on nothing is sent to it and nothing it sends is handled
     return len(bad)
 
 async def _close_later(c: Conn, code: int):
