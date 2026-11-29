@@ -1,5 +1,5 @@
 /* Our apps (owner request 28 Nov 2026): the "Our apps" section on Glow Home and VibeLoop's own update info.
-   Every edit is a proposed change; another staff member (or the owner) approves it before users see anything.
+   Every edit is a proposed change; a different staff member approves it (the owner's own changes too) before users see anything.
    Per app: on/off, name, tagline, icon, order, Android / iOS / web links (each switchable), where it shows
    (everywhere or chosen states/cities). The VibeLoop row holds latest + minimum version per platform for the update note. */
 import { useState } from 'react';

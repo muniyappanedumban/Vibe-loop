@@ -2,7 +2,7 @@
 
 A section on Glow Home lists the other apps; each card opens the right store for the phone (Google Play on Android, App
 Store on iPhone, a web link otherwise). Everything is admin-controlled and nothing goes live without a second person's
-approval (maker-checker; the owner may approve alone):
+approval (maker-checker, always a different person, the owner included: owner decision 29 Nov 2026):
 
   * the whole section on/off, its title and subtitle;
   * per app: on/off, name, tagline, icon, order, Android / iOS / web links (each link can be switched off on its own),
@@ -21,7 +21,7 @@ links until staff fill them in.
   PUT  /admin/app-family/section                   {enabled, title, subtitle, reason} → pending change
   PUT  /admin/app-family/apps/{aid}                full app record + reason              → pending change
   DELETE /admin/app-family/apps/{aid}?reason=      → pending removal
-  POST /admin/app-family/changes/{cid}/approve|reject {note}   another staff member (or the owner) decides
+  POST /admin/app-family/changes/{cid}/approve|reject {note}   a different staff member decides, always
 State: kv ns "app_family": "live" (approved config), "change:<cid>" (pending/decided changes), "taps:<aid>:<platform>".
 """
 import re, secrets
@@ -219,7 +219,7 @@ def decide(cid: str, decision: Literal["approve", "reject"], b: DecideIn, a: M.U
     r = db.get(M.KV, (NS, f"change:{cid}"), with_for_update=True)
     if not r or r.value.get("status") != "pending": raise HTTPException(404, "No pending change")
     ch = dict(r.value)
-    if ch["byId"] == a.id and a.role != "owner": raise HTTPException(403, "Another staff member must approve your change")
+    if ch["byId"] == a.id: raise HTTPException(403, "Another staff member must approve your change")
     if decision == "approve":
         from .kvutil import kv_lock
         row = kv_lock(db, NS, "live", {})

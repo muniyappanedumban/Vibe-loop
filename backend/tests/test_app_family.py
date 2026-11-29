@@ -80,3 +80,26 @@ def test_layout_app_links_and_logo_upload(client, admin, riya):
     it = r["items"][0]; assert it["iconUrl"] == logo and it["link"]["appUrl"] == "dendo://home"
     assert client.get(logo, headers=riya).status_code == 200                                    # logo is public once used
     assert client.get("/apps/family?platform=android", headers=riya).json()["items"][0]["link"]["appUrl"].startswith("intent://")
+
+def test_owner_cannot_decide_own_change(client, admin, riya):
+    """Owner decision 29 Nov 2026: always a different second person. Fails on the old rule (the owner could approve alone)."""
+    with SessionLocal() as db: db.get(M.User, client.get("/me", headers=admin).json()["id"]).role = "owner"; db.commit()
+    sec = client.put("/admin/app-family/section", headers=admin, json={"enabled": True, "title": "Our apps", "reason": "go live"}).json()
+    app = client.put("/admin/app-family/apps/dendo", headers=admin, json=DENDO).json()
+    for c in (sec, app):
+        for d in ("approve", "reject"):
+            assert client.post(f"/admin/app-family/changes/{c['id']}/{d}", headers=admin, json={"note": "me"}).status_code == 403
+    assert {c["id"] for c in client.get("/admin/app-family", headers=admin).json()["pending"]} >= {sec["id"], app["id"]}
+    assert client.get("/apps/family?platform=android", headers=riya).json()["enabled"] is False
+    approve_all(client, second_staff(client))
+    assert client.get("/apps/family?platform=android", headers=riya).json()["enabled"] is True
+
+def test_owner_decides_someone_elses_change_and_removal_needs_two(client, admin):
+    with SessionLocal() as db: db.get(M.User, client.get("/me", headers=admin).json()["id"]).role = "owner"; db.commit()
+    mk = second_staff(client)
+    c = client.put("/admin/app-family/apps/dendo", headers=mk, json=DENDO).json()
+    assert client.post(f"/admin/app-family/changes/{c['id']}/approve", headers=admin, json={}).status_code == 200
+    rm = client.delete("/admin/app-family/apps/dendo?reason=closing", headers=admin).json()
+    assert client.post(f"/admin/app-family/changes/{rm['id']}/approve", headers=admin, json={}).status_code == 403
+    assert client.post(f"/admin/app-family/changes/{rm['id']}/approve", headers=mk, json={}).status_code == 200
+    assert "dendo" not in client.get("/admin/app-family", headers=mk).json()["live"]["apps"]
