@@ -15,6 +15,7 @@ community. Every change posts a system message and a realtime `conv.updated` to 
 """
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -109,7 +110,7 @@ def add_members(cid: str, b: AddIn, u: M.User = Depends(current_user), db: Sessi
     if closed(c): raise HTTPException(409, "This group has been wrapped up")
     if g["approval"]: need_admin(c, u)
     ids = [i for i in dict.fromkeys(b.ids) if i not in c.members and len(i) <= 40]
-    if (pid := parent_of(c)) and (pc := db.get(M.Conv, pid)) and any(i not in pc.members for i in ids): raise HTTPException(400, "Add them to the group first")
+    if any(not may_join(db, c, i) for i in ids): raise HTTPException(400, "Add them to the group first")
     if not ids: raise HTTPException(400, "They're already in the group")
     from .user_app import setting as ua_setting
     if len(c.members) + len(ids) > (mx := ua_setting(db, "limits.maxGroupSize", u)): raise HTTPException(400, f"Groups can have at most {mx} people")
@@ -259,6 +260,7 @@ def _admit(db: Session, u: M.User, cid: str) -> dict:
     c = db.get(M.Conv, cid)
     if not c or not c.group or not c.members: raise HTTPException(410, "This group is no longer available")
     if u.id in c.members: raise HTTPException(409, "Already a member")
+    need_parent(db, c, u.id)
     if any(blocked_between(db, u.id, m) for m in c.members): raise HTTPException(403, "You can't join this group")
     if len(c.members) + 1 > ua_setting(db, "limits.maxGroupSize", u): raise HTTPException(409, "This group is full")
     st = {k: dict(v) for k, v in (c.state or {}).items()}; st[u.id] = {}; c.state = st; c.members = [*c.members, u.id]
@@ -287,6 +289,17 @@ class RoomIn(BaseModel):
 def parent_of(c: M.Conv) -> str | None: return ((c.state or {}).get(G) or {}).get("parent")
 
 
+def may_join(db: Session, c: M.Conv, uid: str) -> bool:
+    """Every way into a group asks this. A room takes only members of its group; if that group is gone, nobody new."""
+    pid = parent_of(c)
+    if not pid: return True
+    p = db.get(M.Conv, pid); return bool(p and uid in p.members)
+
+
+def need_parent(db: Session, c: M.Conv, uid: str):
+    if not may_join(db, c, uid): raise HTTPException(403, "This room is only for members of its group. Join the group first.")
+
+
 @router.post("/conv/{cid}/rooms")
 def create_room(cid: str, b: RoomIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = group(db, cid, u); need_admin(p, u)
@@ -311,6 +324,11 @@ def list_rooms(cid: str, u: M.User = Depends(current_user), db: Session = Depend
         r = db.get(M.Conv, rid)
         if not r: continue
         if u.id in r.members or adm: rows.append({"id": r.id, "title": r.title, "members": len(r.members), "joined": u.id in r.members, "myRole": role(r, u.id)})
+        if adm: rows[-1]["outsiders"] = [i for i in r.members if i not in p.members]   # got in before may_join existed: shown to group admins, not removed
+    if adm:
+        ids = {i for x in rows for i in x["outsiders"]}
+        who = {t.id: user_json(t) for t in db.scalars(select(M.User).where(M.User.id.in_(ids)))} if ids else {}
+        for x in rows: x["outsiders"] = [who[i] for i in x["outsiders"] if i in who]
     return rows
 
 
@@ -345,6 +363,7 @@ def decide_request(cid: str, uid: str, b: DecideIn, u: M.User = Depends(current_
     g = {**((c.state or {}).get(G) or {}), **settings(c)}
     reqs = g.get("requests") or []
     if not any(r.get("uid") == uid for r in reqs): raise HTTPException(404, "No request from that person")
+    if b.approve and not may_join(db, c, uid): raise HTTPException(403, "Add them to the group first")
     g["requests"] = [r for r in reqs if r.get("uid") != uid]; save(c, g)
     t = db.get(M.User, uid)
     if b.approve and t and not t.suspended and uid not in c.members:
