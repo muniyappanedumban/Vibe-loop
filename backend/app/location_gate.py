@@ -1,22 +1,34 @@
 """The one gate for places (owner, 30 Nov: location by admin only, everything OFF). Whoever reads, writes or serves a person's place asks allowed(), each time.
 Open only if ALL of it is true: APP_STAGE is exactly "dev" or "staging" (not set = closed; ENV isn't enough, it is "dev" when nobody sets it) · the list of India's places
-is complete (geo_india_ready.ready) · features.location is ON for this person · a known adult, not suspended, not leaving · and either on the list of test accounts, or a
-legal sign-off by two different members of the staff is in force. The sign-off never stands in for APP_STAGE. Never raises: every doubt is "no"."""
-import logging, os
+is complete (geo_india_ready.ready) · features.location is ON for this person · a known adult, not suspended, not leaving · on the list of test accounts. APP_STAGE must also
+agree with the row ("location", "stage") of this very database and its public host: a copied .env alone opens nothing. The row is written by a command on the server
+(python -m app.location_gate staging), never by a route. The two-person legal sign-off is recorded here and opens NOTHING yet: that is the owner's word. Never raises."""
+import logging, os, socket
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
+from . import perms
 from .perms import perm, STAFF_ROLES
 from .security import audit
 
 router = APIRouter(tags=["location-gate"])
 PRIVACY, CONFIG = perm("privacy"), perm("config")
-TEST, SIGN = ("location", "testers"), ("location", "signoff")
-TEST_DOMAIN = "@demo.vibeloop.app"   # the seeded accounts; besides them only the staff's own
+TEST, SIGN, STAGE = ("location", "testers"), ("location", "signoff"), ("location", "stage")
+SEEDED = {"usr_riya", "usr_riya_chat", "u1", "u2", "u3", "u4", "u5", "u6"}   # app/seed.py; an address proves nothing. Besides them only the staff's own
 
-def _stage() -> bool: return os.environ.get("APP_STAGE") in ("dev", "staging")
+def _host() -> str:
+    from urllib.parse import urlsplit
+    return (urlsplit(os.environ.get("PUBLIC_API_URL", "")).hostname or "").lower()
+
+def _machine() -> str:
+    """The machine's own name: environment AND database copied together to another server open nothing either. A new machine or container is closed until the command ran there."""
+    return socket.gethostname()
+
+def _stage(db: Session) -> bool:
+    s, v = os.environ.get("APP_STAGE"), _value(db, STAGE)
+    return s in ("dev", "staging") and v.get("stage") == s and bool(_host()) and v.get("host") == _host() and v.get("machine") == _machine()
 
 def _value(db: Session, key: tuple) -> dict:
     r = db.get(M.KV, key, populate_existing=True); return r.value if r and isinstance(r.value, dict) else {}
@@ -28,31 +40,33 @@ def _same(a: M.User, b: M.User) -> bool:
     x, y = (a.email or "").strip().lower(), (b.email or "").strip().lower()
     return a.id == b.id or x == y
 
-def _test_account(u: M.User) -> bool: return _staff(u) or (u.email or "").lower().endswith(TEST_DOMAIN)
+def _test_account(u: M.User) -> bool: return _staff(u) or (u.id in SEEDED and (u.email or "").lower().endswith(("@vibeloop.app", "@demo.vibeloop.app")))
 
 def signed_off(db: Session) -> bool:
     v = _value(db, SIGN)
     if not all(isinstance(v.get(k), str) and v[k] for k in ("by", "and", "text")) or not isinstance(v.get("approvedAt"), int): return False
     a, b = db.get(M.User, v["by"]), db.get(M.User, v["and"])
-    return _staff(a) and _staff(b) and not _same(a, b)
+    may = lambda x: _staff(x) and "privacy.write" in perms.user_perms(db, x)   # now, not when they signed
+    return may(a) and may(b) and not _same(a, b)
 
 def _why_not(db: Session, u: M.User | None) -> str | None:
-    if not _stage(): return "stage"
+    if not _stage(db): return "stage"
     from . import geo_india_ready
     if geo_india_ready.ready(db) is not True: return "places"
     from .realtime import feature
     if u is None or not feature(db, u, "location"): return "switch"
     from .ads_auction import known_adult
     s = u.settings or {}
-    if not known_adult(u): return "age"
     if u.suspended or s.get("deletedAt") or s.get("deleteAt"): return "account"
     users = _value(db, TEST).get("users")
-    if isinstance(users, dict) and u.id in users and _test_account(u): return None
-    return None if signed_off(db) else "account"
+    if not (isinstance(users, dict) and u.id in users and _test_account(u)): return "account"
+    return None if known_adult(u) else "age"
 
 def why_not(db: Session, u: M.User | None) -> str | None:
-    """For the staff, one word: stage | places | switch | age | account | error; None = open. Never shown to the person."""
-    try: return _why_not(db, u)
+    """For the staff, one word: stage | places | switch | age | account | error; None = open. Never shown to the person. The question writes none of the caller's unsaved
+    rows; a database error in it is "no" (the caller's transaction is over then, as with any error)."""
+    try:
+        with db.no_autoflush: return _why_not(db, u)
     except Exception:
         logging.getLogger("vibeloop.location").exception("the gate could not be asked")
         return "error"
@@ -78,7 +92,7 @@ def _put(db: Session, key: tuple, v: dict): db.get(M.KV, key).value = v
 @router.get("/admin/location/gate")
 def get_gate(uid: str | None = None, a: M.User = Depends(CONFIG), db: Session = Depends(get_db)):
     v = _value(db, SIGN); users = _value(db, TEST).get("users"); u = db.get(M.User, uid) if uid else None
-    return {"stage": _stage(), "signedOff": signed_off(db), "signoff": {k: v.get(k) for k in ("text", "by", "and", "at", "approvedAt")} if v else None,
+    return {"stage": _stage(db), "signedOff": signed_off(db), "signoff": {k: v.get(k) for k in ("text", "by", "and", "at", "approvedAt")} if v else None,
             "testers": sorted(users) if isinstance(users, dict) else [], **({"uid": uid, "closedBy": why_not(db, u)} if uid else {})}
 
 @router.post("/admin/location/testers")
@@ -119,3 +133,14 @@ def withdraw_signoff(b: ReasonIn, a: M.User = Depends(PRIVACY), db: Session = De
     """Closing needs one person."""
     _lock(db, SIGN); _put(db, SIGN, {}); audit(db, a.handle, "location.signoff.withdraw", b.reason); db.commit()
     return {"signedOff": False}
+
+
+def set_stage(db: Session, stage: str):
+    """On the server only. Says which database this is; written once, with the server's own public host."""
+    if stage not in ("dev", "staging") or os.environ.get("APP_STAGE") != stage or not _host(): raise SystemExit("APP_STAGE (dev or staging) and PUBLIC_API_URL must be set on this server and agree")
+    db.merge(M.KV(ns=STAGE[0], key=STAGE[1], value={"stage": stage, "host": _host(), "machine": _machine(), "at": M.now_ms()})); audit(db, "server", "location.stage", f"{stage} {_host()}"); db.commit()
+
+if __name__ == "__main__":
+    import sys
+    from .db import SessionLocal
+    with SessionLocal() as s: set_stage(s, sys.argv[1] if len(sys.argv) > 1 else "")
