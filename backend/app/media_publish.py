@@ -14,12 +14,17 @@ def is_proof(db: Session, mid: str) -> bool:
         or db.scalar(select(M.KV.key).where(M.KV.ns.in_(PROOF_NS), cast(M.KV.value, String).like(like)).limit(1)) is not None
 
 
+def private_use(db: Session, mf: M.MediaFile) -> bool:
+    """Somebody was given this file in private: a Zap, a chat, a report, a support request or a verification."""
+    return bool(mf.view_once) or db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == mf.id).limit(1)) is not None or is_proof(db, mf.id)
+
+
 def may_publish(db: Session, mf: M.MediaFile, uid: str) -> str | None:
     """None, or why not. A file that is public already stays so."""
     if mf.view_once: return "Snap media can't be reused"
     if mf.public: return None
     if mf.owner_id != uid: return "Upload the media first"
-    if db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == mf.id).limit(1)) is not None or is_proof(db, mf.id):
+    if private_use(db, mf):
         return "This file is private. Upload it again to use it here"
     return None
 
