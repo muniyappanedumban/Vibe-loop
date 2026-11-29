@@ -93,3 +93,21 @@ def test_every_place_that_begins_something_asks():
             if made & {name(c) for c in calls if not (isinstance(c, ast.Attribute) and c.value.__class__ is ast.Call)}: got.add((f.name, fn.name, any(name(c) == "may_begin" for c in calls)))
     free = {("demo_seed.py", "_paid"), ("demo_seed.py", "seed"), ("seed.py", "run"), ("routes_money.py", "mark_paid")}   # demo data; mark_paid finishes what was begun
     bad = {g[:2] for g in got if not g[2]} - free; assert not bad, bad
+
+def test_a_moments_holder_is_let_pass(client):
+    import threading, time
+    with SessionLocal() as hold:
+        hold.get(M.User, SELLER, with_for_update=True); t = threading.Timer(0.2, hold.rollback); t.start(); assert begin(BUYER, SELLER) == "ok"; t.join()
+def test_busy_is_try_again_and_leaves_no_order(client, admin):
+    """What app 206 gets: plain words in detail, 409, nothing stored, so a later tap begins afresh. It never repeats a 409 by itself (lib/api retries only 401)."""
+    from app import routes_money as R
+    with SessionLocal() as hold:
+        hold.get(M.User, SELLER, with_for_update=True)
+        with SessionLocal() as s:
+            n = s.query(M.Order).count()
+            from app import sandbox
+            keep, sandbox.enabled = sandbox.enabled, lambda: True
+            try:
+                with pytest.raises(HTTPException) as e: R.create_order(s, s.get(M.User, BUYER), kind="tip", ref_id=SELLER, creator_id=SELLER, amount=1000, currency="INR", provider="razorpay", description="x")
+            finally: sandbox.enabled = keep
+            s.rollback(); assert e.value.status_code == 409 and e.value.code == "account_busy" and isinstance(e.value.detail, str) and "try again" in e.value.detail and "Nothing was charged" in e.value.detail and s.query(M.Order).count() == n

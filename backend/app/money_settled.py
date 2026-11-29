@@ -4,6 +4,7 @@ after the person's row is locked and nothing new of theirs can begin.
   unsettled(db, uid) -> list of reasons, e.g. ["payment:ord_1", "payout:po_2"]; empty = settled      money_settled(db, uid) -> bool
 What is owed but not open (a creator's balance, an ad wallet) does NOT hold an erasure: it may never reach the smallest payout, and an account that can
 never be erased is worse. What happens to it is the owner's decision; owed() says how much, so nobody has to guess."""
+import time
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 from . import models as M
@@ -46,6 +47,8 @@ LEAVING = "Your account is set to be deleted, so nothing new can be bought or st
 THEIRS = "This account is closing and can't take payments any more. Nothing was charged."
 BUSY = "This account is being changed right now. Nothing was charged. Please try again in a moment."
 
+TRIES, PAUSE = 4, 0.15
+
 def may_begin(db: Session, me: str | None, *others: str | None, leaving_may: bool = False) -> None:
     """Before anything new with money: not for, and not to, somebody whose account is being deleted. Refunds, webhooks and whatever was begun never ask.
     The rows are held FOR KEY SHARE to the end of the transaction, so an erasure (FOR UPDATE) either waits and then finds the new payment, or was first and
@@ -53,7 +56,11 @@ def may_begin(db: Session, me: str | None, *others: str | None, leaving_may: boo
     leaving_may: taking one's own money out (a payout) is allowed until the erasure itself."""
     from .pay_orders import PayError
     ids = sorted({i for i in (me, *others) if i}); db.flush()
-    got = dict(db.execute(select(M.User.id, M.User.settings).where(M.User.id.in_(ids)).order_by(M.User.id).with_for_update(read=True, key_share=True, skip_locked=True)).all())
+    q = select(M.User.id, M.User.settings).where(M.User.id.in_(ids)).order_by(M.User.id).with_for_update(read=True, key_share=True, skip_locked=True)
+    got = dict(db.execute(q).all())
+    for _ in range(TRIES):   # an upload's reservation holds its person for a moment; an erasure, for long, isn't waited for
+        if len(got) == len(ids): break
+        time.sleep(PAUSE); got = dict(db.execute(q).all())
     for i in ids:
         if i not in got: raise PayError(409, BUSY, "account_busy")
         s = got[i] or {}
