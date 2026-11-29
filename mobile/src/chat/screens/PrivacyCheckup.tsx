@@ -52,8 +52,9 @@ export function PrivacyCheckup({ navigation }: any) {
   );
   if (err) return <CScreen><CHeader title="Privacy checkup" /><Text style={ct.small}>{err}</Text></CScreen>;
   if (!s) return <CScreen><CHeader title="Privacy checkup" /><Text style={ct.small}>Loading…</Text></CScreen>;
+  const pull = async () => { const [h, m, x, b, sh] = await Promise.all([call<any>('GET', '/me/hush-settings'), call<any>('GET', '/me/2fa'), call<any>('GET', '/me/sessions'), call<any[]>('GET', '/me/blocked'), call<any>('GET', '/me/shield').catch(() => null)]); setS(h.settings); setMfa(m); setSess((x.sessions ?? x ?? []).length); setBlocked(b.length); setShield(sh); setErr(null); };
   return (
-    <View style={{ flex: 1 }}><CScreen>
+    <View style={{ flex: 1 }}><CScreen onRefresh={pull}>
       <CHeader title="Privacy checkup" sub="Six quick checks for Hush" />
       {step(1, 'Who can call you', s.whoCanCall !== 'everyone', <View style={{ flexDirection: 'row', gap: 8 }}>{WHO.map(w => <CChip key={w} label={label(w)} active={s.whoCanCall === w} onPress={() => set('whoCanCall', w)} />)}</View>)}
       {step(2, 'Who sees your profile photo', s.photoVisibility !== 'everyone', <View style={{ flexDirection: 'row', gap: 8 }}>{WHO.map(w => <CChip key={w} label={label(w)} active={s.photoVisibility === w} onPress={() => set('photoVisibility', w)} />)}</View>)}

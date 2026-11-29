@@ -42,8 +42,9 @@ export function Nearby({ navigation }: any) {
   };
   const pickRadius = (r: number) => { if (r === radius) return; setRadius(r); setNext(null); if (pos) load(pos, r); };
 
+  const pull = async () => { if (!pos) return; const my = ++gen.current; const d = await call<{ items: Item[]; nextCursor: number | null }>('GET', `/places/nearby?lat=${pos.lat}&lng=${pos.lng}&radiusKm=${radius}&cursor=0`); if (my !== gen.current) return; setItems(d.items); setNext(d.nextCursor); setErr(''); setBusy(false); };
   return (
-    <Screen>
+    <Screen onRefresh={pos ? pull : undefined}>
       <Header title="Nearby" sub="Public posts tagged around you" />
       {!online() ? <Text style={T.small}>Sign in to see what’s nearby.</Text> : !pos ? (
         <Card>

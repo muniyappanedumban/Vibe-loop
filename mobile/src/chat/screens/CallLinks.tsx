@@ -42,7 +42,8 @@ export function CallLinkOpen({ route, navigation }: any) {
   const t: string = route?.params?.t ?? ''; const [p, setP] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { call<any>('GET', `/calls/links/${encodeURIComponent(t)}/preview`).then(setP).catch(e => setErr(off(e))); }, [t]);
   const go = () => call<any>('POST', `/calls/links/${encodeURIComponent(t)}/redeem`).then(r => navigation.replace('Call', { peer: p.owner, media: r.media })).catch(e => setErr(off(e)));
-  return (<View style={{ flex: 1, backgroundColor: CC.bg }}><CScreen>
+  const pull = () => call<any>('GET', `/calls/links/${encodeURIComponent(t)}/preview`).then(r => { setP(r); setErr(null); });
+  return (<View style={{ flex: 1, backgroundColor: CC.bg }}><CScreen onRefresh={pull}>
     <CHeader title="Call link" />
     {err ? <CCard><Text style={{ color: CC.inkSoft }}>{err}</Text></CCard> : p ? <CCard>
       <Text style={{ color: CC.ink, fontSize: 20, fontWeight: '800' }}>{p.owner.name}</Text>

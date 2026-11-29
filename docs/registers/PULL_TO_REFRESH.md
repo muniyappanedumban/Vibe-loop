@@ -1,32 +1,28 @@
-# Pull-to-refresh register (generated: node mobile/scripts/check-refresh.mjs --table)
-
-NEEDS (has text input): must be wired so a refresh reloads data without touching typed text. 'Reads' counts GETs in the component only; store-fed screens show 0. EXEMPT needs a written reason in scripts/refresh-exempt.json.
-
 | Screen | Container | Reads | Inputs | Loaders found | State | Reason |
 |---|---|---|---|---|---|---|
-| chat/GifPicker.tsx#GifPicker | ScrollView | 1 | 1 | load | NEEDS (has text input) |  |
-| chat/screens/CallLinks.tsx#CallLinkOpen | CScreen | 1 | 0 |  | NEEDS |  |
-| chat/screens/CallLinks.tsx#CallLinks | CScreen | 1 | 0 | load | NEEDS |  |
-| chat/screens/Channels.tsx#Channel | CScreen | 3 | 1 | load | NEEDS (has text input) |  |
-| chat/screens/Channels.tsx#Channels | CScreen | 2 | 3 | load | NEEDS (has text input) |  |
-| chat/screens/Channels.tsx#Off | CScreen | 0 | 0 |  | NEEDS |  |
+| chat/GifPicker.tsx#GifPicker | ScrollView | 1 | 1 | load | EXEMPT | pop-up search: reads on every change of the text |
+| chat/screens/CallLinks.tsx#CallLinkOpen | CScreen | 2 | 0 |  | HAS |  |
+| chat/screens/CallLinks.tsx#CallLinks | CScreen | 1 | 0 | fetchData, load | HAS |  |
+| chat/screens/Channels.tsx#Channel | CScreen | 5 | 1 | load | HAS |  |
+| chat/screens/Channels.tsx#Channels | CScreen | 4 | 3 | load | HAS |  |
+| chat/screens/Channels.tsx#Off | CScreen | 0 | 0 |  | EXEMPT | shows no data, only that channels are switched off |
 | chat/screens/ChatBackup.tsx#ChatBackup | CScreen | 0 | 3 |  | NEEDS (has text input) |  |
 | chat/screens/ChatMedia.tsx#ChatMedia | CScreen | 0 | 0 | load | NEEDS |  |
 | chat/screens/Chats.tsx#ChatList | CScreen | 3 | 0 | chat.loadAll, chat.refreshConvs | HAS |  |
-| chat/screens/Chats.tsx#ChatRoom | CScreen | 6 | 3 | chat.ensure, chat.openConv, chat.refreshConvs, chat.openSnap | NEEDS (has text input) |  |
+| chat/screens/Chats.tsx#ChatRoom | CScreen | 8 | 3 | chat.ensure, chat.openConv, loadOlder, chat.loadOlder, chat.refreshConvs, chat.refreshMsg, chat.openSnap | HAS |  |
 | chat/screens/Chats.tsx#ChatSearch | CScreen | 0 | 1 |  | NEEDS (has text input) |  |
 | chat/screens/Chats.tsx#LockGate | CScreen | 0 | 0 |  | NEEDS |  |
 | chat/screens/Chats.tsx#NewChat | CScreen | 2 | 2 | chat.ensure, chat.loadAll | NEEDS (has text input) |  |
 | chat/screens/Chats.tsx#ShareToChat | CScreen | 1 | 1 | chat.loadAll | NEEDS (has text input) |  |
 | chat/screens/Chats.tsx#SignInNeeded | CScreen | 0 | 0 |  | NEEDS |  |
 | chat/screens/Chats.tsx#Starred | CScreen | 2 | 0 | chat.ensure, chat.openConv | NEEDS |  |
-| chat/screens/GroupCall.tsx#GroupCall | ScrollView | 1 | 1 |  | NEEDS (has text input) |  |
-| chat/screens/GroupInfo.tsx#GroupInfo | CScreen | 3 | 2 | load, chat.loadAll | NEEDS (has text input) |  |
+| chat/screens/GroupCall.tsx#GroupCall | ScrollView | 2 | 1 | loadRoom | NEEDS (has text input) |  |
+| chat/screens/GroupInfo.tsx#GroupInfo | CScreen | 4 | 2 | load, chat.loadAll | HAS |  |
 | chat/screens/GroupInfo.tsx#JoinCode | CScreen | 1 | 2 | chat.loadAll | NEEDS (has text input) |  |
-| chat/screens/GroupInvites.tsx#GroupInvites | CScreen | 1 | 0 | load | NEEDS |  |
+| chat/screens/GroupInvites.tsx#GroupInvites | CScreen | 1 | 0 | fetchData, load | HAS |  |
 | chat/screens/HushSettings.tsx#HushAbout | CScreen | 0 | 0 |  | NEEDS |  |
-| chat/screens/HushSettings.tsx#HushArchive | CScreen | 1 | 0 | load | NEEDS |  |
-| chat/screens/HushSettings.tsx#HushBlocked | CScreen | 1 | 0 | load | NEEDS |  |
+| chat/screens/HushSettings.tsx#HushArchive | CScreen | 1 | 0 | fetchData, load | HAS |  |
+| chat/screens/HushSettings.tsx#HushBlocked | CScreen | 1 | 0 | fetchData, load | HAS |  |
 | chat/screens/HushSettings.tsx#HushCalls | CScreen | 0 | 0 |  | NEEDS |  |
 | chat/screens/HushSettings.tsx#HushChats | CScreen | 2 | 0 | chat.loadAll | NEEDS |  |
 | chat/screens/HushSettings.tsx#HushNotifications | CScreen | 0 | 0 |  | NEEDS |  |
@@ -38,13 +34,13 @@ NEEDS (has text input): must be wired so a refresh reloads data without touching
 | chat/screens/HushSettings.tsx#Loading | CScreen | 0 | 0 |  | NEEDS |  |
 | chat/screens/HushSettings.tsx#Off | CScreen | 0 | 0 |  | NEEDS |  |
 | chat/screens/Me.tsx#Accounts | CScreen | 0 | 0 |  | NEEDS |  |
-| chat/screens/Me.tsx#BubbleMojiGallery | FlatList | 0 | 0 |  | NEEDS |  |
+| chat/screens/Me.tsx#BubbleMojiGallery | FlatList | 0 | 0 |  | EXEMPT | pictures that are part of the app |
 | chat/screens/Me.tsx#ChangeHandle | CScreen | 1 | 1 |  | NEEDS (has text input) |  |
 | chat/screens/Me.tsx#ChatMe | CScreen | 1 | 2 | chat.loadAll | NEEDS (has text input) |  |
 | chat/screens/Me.tsx#ChatSecurity | CScreen | 0 | 0 |  | NEEDS |  |
 | chat/screens/Me.tsx#LanguageRegion | CScreen | 0 | 1 |  | NEEDS (has text input) |  |
-| chat/screens/Parity.tsx#CallLog | CScreen | 1 | 0 |  | NEEDS |  |
-| chat/screens/Parity.tsx#FollowRequests | CScreen | 1 | 0 | load | NEEDS |  |
+| chat/screens/Parity.tsx#CallLog | CScreen | 1 | 0 | fetchData | HAS |  |
+| chat/screens/Parity.tsx#FollowRequests | CScreen | 1 | 0 | fetchData, load | HAS |  |
 | chat/screens/Parity.tsx#LiveCamera | CScreen | 0 | 0 |  | NEEDS |  |
 | chat/screens/People.tsx#CreateTown | CScreen | 0 | 2 |  | NEEDS (has text input) |  |
 | chat/screens/People.tsx#Friends | CScreen | 1 | 1 | chat.loadFriends | HAS |  |
@@ -54,22 +50,22 @@ NEEDS (has text input): must be wired so a refresh reloads data without touching
 | chat/screens/People.tsx#TownRoom | CScreen | 1 | 3 | chat.ensure | NEEDS (has text input) |  |
 | chat/screens/People.tsx#Towns | CScreen | 1 | 1 | chat.loadTowns | HAS |  |
 | chat/screens/People.tsx#Vibes | CScreen | 1 | 0 | chat.loadStatuses | HAS |  |
-| chat/screens/PrivacyCheckup.tsx#PrivacyCheckup | CScreen | 5 | 0 | load | NEEDS |  |
+| chat/screens/PrivacyCheckup.tsx#PrivacyCheckup | CScreen | 10 | 0 | load | HAS |  |
 | chat/screens/QrJoin.tsx#QrJoin | CScreen | 2 | 2 | chat.loadAll | NEEDS (has text input) |  |
-| chat/screens/RegionalHoods.tsx#RegionalHoods | CScreen | 2 | 1 | load | NEEDS (has text input) |  |
+| chat/screens/RegionalHoods.tsx#RegionalHoods | CScreen | 4 | 1 | load | HAS |  |
 | chat/ui.tsx#CScreen | ScrollView | 0 | 0 |  | HAS |  |
 | chat/vault.tsx#HushVault | CScreen | 0 | 0 |  | NEEDS |  |
-| components/AnnouncementHost.tsx#AnnouncementHost | ScrollView | 0 | 0 |  | NEEDS |  |
+| components/AnnouncementHost.tsx#AnnouncementHost | ScrollView | 0 | 0 |  | EXEMPT | pop-up with one announcement the app already loaded |
 | components/BlinkStickers.tsx#BlinkStickersEditScreen | Screen | 2 | 5 | load | NEEDS (has text input) |  |
 | components/Blueprint.tsx#BlueprintScreen | Screen | 0 | 0 |  | NEEDS |  |
-| components/ConsentGate.tsx#ConsentGate | ScrollView | 0 | 0 |  | NEEDS |  |
-| components/LocationPicker.tsx#LocationPicker | ScrollView | 2 | 1 |  | NEEDS (has text input) |  |
+| components/ConsentGate.tsx#ConsentGate | ScrollView | 0 | 0 |  | EXEMPT | blocking agreement, loaded by the app; nothing to read again |
+| components/LocationPicker.tsx#LocationPicker | ScrollView | 2 | 1 |  | EXEMPT | pop-up search: reads on every change of the text |
 | components/ReactionSheet.tsx#ReactionSheet | FlatList | 0 | 1 |  | NEEDS (has text input) |  |
-| components/RouteGuard.tsx#MissingParam | Screen | 0 | 0 |  | NEEDS |  |
+| components/RouteGuard.tsx#MissingParam | Screen | 0 | 0 |  | EXEMPT | shows no data, only that the link is incomplete |
 | components/UI.tsx#Screen | ScrollView | 0 | 0 |  | HAS |  |
-| screens/Account.tsx#AccountRecovery | Screen | 0 | 3 |  | NEEDS (has text input) |  |
-| screens/Account.tsx#ChangeEmail | Screen | 0 | 4 |  | NEEDS (has text input) |  |
-| screens/AccountMode.tsx#AccountMode | Screen | 1 | 1 | load | NEEDS (has text input) |  |
+| screens/Account.tsx#AccountRecovery | Screen | 0 | 3 |  | EXEMPT | form: nothing from the server is shown |
+| screens/Account.tsx#ChangeEmail | Screen | 0 | 4 |  | EXEMPT | form: nothing from the server is shown |
+| screens/AccountMode.tsx#AccountMode | Screen | 2 | 1 | load | HAS |  |
 | screens/Addons.tsx#Capsules | Screen | 1 | 2 | useLoad | HAS |  |
 | screens/Addons.tsx#DailySpark | Screen | 1 | 1 | useLoad | HAS |  |
 | screens/Addons.tsx#GlowExtras | Screen | 0 | 0 |  | NEEDS |  |
@@ -79,24 +75,24 @@ NEEDS (has text input): must be wired so a refresh reloads data without touching
 | screens/Addons.tsx#Pacts | Screen | 1 | 3 | useLoad | HAS |  |
 | screens/Addons.tsx#SafeArrival | Screen | 2 | 1 | useLoad | HAS |  |
 | screens/AddPhone.tsx#AddPhone | Screen | 1 | 1 |  | NEEDS (has text input) |  |
-| screens/AdPreferences.tsx#AdPreferences | Screen | 1 | 0 | load | NEEDS |  |
+| screens/AdPreferences.tsx#AdPreferences | Screen | 1 | 0 | fetchData, load | HAS |  |
 | screens/AskOrShare.tsx#AskOrShare | Screen | 0 | 2 |  | NEEDS (has text input) |  |
 | screens/AudioStudio.tsx#AudioStudio | Screen | 0 | 0 |  | NEEDS |  |
 | screens/Boost.tsx#BoostCreate | Screen | 1 | 1 |  | NEEDS (has text input) |  |
-| screens/Boost.tsx#BoostDetail | Screen | 1 | 0 | load | NEEDS |  |
-| screens/Boost.tsx#Boosts | Screen | 1 | 0 | load | NEEDS |  |
-| screens/BrandEnquiry.tsx#BrandEnquiries | Screen | 3 | 1 | load | NEEDS (has text input) |  |
-| screens/BrandEnquiry.tsx#WorkWithMe | Screen | 1 | 3 | load | NEEDS (has text input) |  |
+| screens/Boost.tsx#BoostDetail | Screen | 1 | 0 | fetchData, load | HAS |  |
+| screens/Boost.tsx#Boosts | Screen | 1 | 0 | fetchData, load | HAS |  |
+| screens/BrandEnquiry.tsx#BrandEnquiries | Screen | 3 | 1 | fetchRows, load | HAS |  |
+| screens/BrandEnquiry.tsx#WorkWithMe | Screen | 2 | 3 | load | HAS |  |
 | screens/Business.tsx#Business | Screen | 2 | 6 | useLoad | HAS |  |
 | screens/Business.tsx#BusinessBilling | Screen | 3 | 5 | useLoad | HAS |  |
 | screens/Business.tsx#BusinessCampaign | Screen | 1 | 0 | useLoad | HAS |  |
 | screens/Business.tsx#BusinessCampaignNew | Screen | 4 | 7 | useLoad | HAS |  |
 | screens/Business.tsx#BusinessLeads | Screen | 1 | 0 | useLoad | HAS |  |
-| screens/Catalog.tsx#Features | Screen | 0 | 1 |  | NEEDS (has text input) |  |
+| screens/Catalog.tsx#Features | Screen | 0 | 1 |  | EXEMPT | a list that is part of the app |
 | screens/Chains.tsx#BlinkChainScreen | Screen | 1 | 0 |  | NEEDS |  |
 | screens/Chains.tsx#Personas | Screen | 1 | 2 |  | NEEDS (has text input) |  |
 | screens/Chains.tsx#WatchPartyScreen | Screen | 1 | 0 |  | NEEDS |  |
-| screens/CollabRequests.tsx#CollabRequests | Screen | 1 | 0 | load | NEEDS |  |
+| screens/CollabRequests.tsx#CollabRequests | Screen | 1 | 0 | fetchData, load | HAS |  |
 | screens/Connect.tsx#Search | Screen | 6 | 1 | loadHist | NEEDS (has text input) |  |
 | screens/Consents.tsx#Consents | Screen | 0 | 0 |  | NEEDS |  |
 | screens/Create.tsx#Copilot | Screen | 0 | 1 |  | NEEDS (has text input) |  |
@@ -104,18 +100,18 @@ NEEDS (has text input): must be wired so a refresh reloads data without touching
 | screens/Create.tsx#Editor | Screen | 0 | 0 |  | NEEDS |  |
 | screens/CreatorHub.tsx#CreatorHub | Screen | 0 | 0 |  | NEEDS |  |
 | screens/CreatorTools.tsx#CreatorTools | Screen | 8 | 1 |  | NEEDS (has text input) |  |
-| screens/CreatorTools.tsx#RemovalRequests | Screen | 1 | 0 | load | NEEDS |  |
-| screens/CreatorTools.tsx#ResearchNotes | Screen | 1 | 3 | load | NEEDS (has text input) |  |
-| screens/DeviceSignIn.tsx#DeviceApprovals | Screen | 1 | 0 | load | NEEDS |  |
-| screens/DeviceSignIn.tsx#DeviceCode | Screen | 0 | 0 | load | NEEDS |  |
+| screens/CreatorTools.tsx#RemovalRequests | Screen | 1 | 0 | fetchData, load | HAS |  |
+| screens/CreatorTools.tsx#ResearchNotes | Screen | 1 | 3 | fetchData, load | HAS |  |
+| screens/DeviceSignIn.tsx#DeviceApprovals | Screen | 1 | 0 | fetchData, load | HAS |  |
+| screens/DeviceSignIn.tsx#DeviceCode | Screen | 0 | 0 | load | EXEMPT | a pull would make a new one-time code and end the one being typed on the other device |
 | screens/Discover.tsx#Explore | Screen | 1 | 0 | loadTrends | HAS |  |
-| screens/Dpdp.tsx#GuardianConsent | Screen | 1 | 3 | load | NEEDS (has text input) |  |
-| screens/Dpdp.tsx#Nominee | Screen | 1 | 3 | load | NEEDS (has text input) |  |
-| screens/Drafts.tsx#Drafts | Screen | 0 | 0 | load | NEEDS |  |
+| screens/Dpdp.tsx#GuardianConsent | Screen | 2 | 3 | load | HAS |  |
+| screens/Dpdp.tsx#Nominee | Screen | 2 | 3 | load | HAS |  |
+| screens/Drafts.tsx#Drafts | Screen | 0 | 0 | load | HAS |  |
 | screens/Duet.tsx#Duet | Screen | 1 | 1 |  | NEEDS (has text input) |  |
 | screens/Duet.tsx#DuetSettings | Screen | 0 | 0 |  | NEEDS |  |
-| screens/Earn.tsx#EarnDashboard | Screen | 2 | 0 | load | NEEDS |  |
-| screens/EditProfile.tsx#EditProfile | Screen | 1 | 5 | chat.loadAll | NEEDS (has text input) |  |
+| screens/Earn.tsx#EarnDashboard | Screen | 4 | 0 | load | HAS |  |
+| screens/EditProfile.tsx#EditProfile | Screen | 1 | 6 | chat.loadAll | NEEDS (has text input) |  |
 | screens/Extras.tsx#Emoji | FlatList | 0 | 1 |  | NEEDS (has text input) |  |
 | screens/Extras.tsx#Growth | Screen | 0 | 0 |  | NEEDS |  |
 | screens/Extras.tsx#SettingsHub | Screen | 0 | 0 |  | NEEDS |  |
@@ -232,20 +228,20 @@ NEEDS (has text input): must be wired so a refresh reloads data without touching
 | screens/extras/B9.tsx#StudySprint | Screen | 1 | 1 | useLoad | HAS |  |
 | screens/extras/B9.tsx#TimeZoneBoard | Screen | 1 | 4 | useLoad | HAS |  |
 | screens/extras/B9.tsx#VoteToPin | Screen | 1 | 1 | useLoad | HAS |  |
-| screens/FeedPrefs.tsx#FeedPrefs | Screen | 5 | 1 | load | NEEDS (has text input) |  |
+| screens/FeedPrefs.tsx#FeedPrefs | Screen | 9 | 1 | load | HAS |  |
 | screens/FollowList.tsx#FollowList | Screen | 1 | 1 | load | NEEDS (has text input) |  |
 | screens/GetStarted.tsx#GetStarted | Screen | 3 | 0 | load, loadSug | NEEDS |  |
-| screens/Hub.tsx#Blog | Screen | 1 | 0 |  | NEEDS |  |
-| screens/Hub.tsx#ContentHub | Screen | 2 | 0 |  | NEEDS |  |
+| screens/Hub.tsx#Blog | Screen | 2 | 0 |  | HAS |  |
+| screens/Hub.tsx#ContentHub | Screen | 2 | 0 | fetchData | HAS |  |
 | screens/Hub.tsx#CreatorProfile | Screen | 5 | 1 | load | NEEDS (has text input) |  |
 | screens/Hub.tsx#HelpArticle | Screen | 1 | 0 | load | NEEDS |  |
-| screens/Hub.tsx#PageView | Screen | 1 | 0 |  | NEEDS |  |
+| screens/Hub.tsx#PageView | Screen | 1 | 0 | fetchData | HAS |  |
 | screens/Hub.tsx#ProductView | Screen | 2 | 1 | load, loadProduct, loadAll | NEEDS (has text input) |  |
 | screens/Hub.tsx#SpeakUp | Screen | 1 | 1 | loadMine | NEEDS (has text input) |  |
-| screens/IconKitScreen.tsx#IconKitScreen | FlatList | 0 | 1 |  | NEEDS (has text input) |  |
-| screens/Insights.tsx#BlinkArchive | Screen | 1 | 1 | load | NEEDS (has text input) |  |
+| screens/IconKitScreen.tsx#IconKitScreen | FlatList | 0 | 1 |  | EXEMPT | icons that are part of the app |
+| screens/Insights.tsx#BlinkArchive | Screen | 2 | 1 | load | HAS |  |
 | screens/Insights.tsx#Copyright | Screen | 1 | 2 | useLoad | HAS |  |
-| screens/Insights.tsx#CopyrightReport | Screen | 0 | 5 |  | NEEDS (has text input) |  |
+| screens/Insights.tsx#CopyrightReport | Screen | 0 | 5 |  | EXEMPT | form: nothing from the server is shown |
 | screens/Insights.tsx#CreatorInsights | Screen | 1 | 0 | useLoad | HAS |  |
 | screens/Insights.tsx#Highlights | Screen | 1 | 0 | useLoad | HAS |  |
 | screens/Insights.tsx#PrivacyDashboard | Screen | 1 | 0 | useLoad | HAS |  |
@@ -264,57 +260,60 @@ NEEDS (has text input): must be wired so a refresh reloads data without touching
 | screens/Loops.tsx#LoopDetail | Screen | 0 | 1 |  | NEEDS (has text input) |  |
 | screens/Loops.tsx#LoopsScreen | Screen | 0 | 0 |  | NEEDS |  |
 | screens/Loops.tsx#NewLoop | Screen | 0 | 2 |  | NEEDS (has text input) |  |
-| screens/MemeMaker.tsx#MemeMaker | Screen | 0 | 2 |  | NEEDS (has text input) |  |
+| screens/MemeMaker.tsx#MemeMaker | Screen | 0 | 2 |  | EXEMPT | editor: works on this device only |
+| screens/MeSections.tsx#MeSection | Screen | 0 | 0 |  | NEEDS |  |
 | screens/Micro.tsx#Comments | Screen | 1 | 1 | load, reload | NEEDS (has text input) |  |
-| screens/Micro.tsx#LoveTrail | Screen | 1 | 0 | load | NEEDS |  |
+| screens/Micro.tsx#LoveTrail | Screen | 1 | 0 | fetchData, load | HAS |  |
 | screens/Micro.tsx#MoodDrop | Screen | 0 | 1 |  | NEEDS (has text input) |  |
-| screens/Micro.tsx#SaveStack | Screen | 2 | 1 | load | NEEDS (has text input) |  |
+| screens/Micro.tsx#SaveStack | Screen | 2 | 1 | fetchData, load | HAS |  |
 | screens/Money.tsx#Profile | Screen | 4 | 0 | loadPosts, loadHl | HAS |  |
-| screens/Money2.tsx#BackstagePass | Screen | 2 | 0 | load | NEEDS |  |
-| screens/Money2.tsx#CashFlow | Screen | 1 | 0 |  | NEEDS |  |
-| screens/Money2.tsx#Off | Screen | 0 | 0 |  | NEEDS |  |
+| screens/Money2.tsx#BackstagePass | Screen | 4 | 0 | load | HAS |  |
+| screens/Money2.tsx#CashFlow | Screen | 1 | 0 | fetchData | HAS |  |
+| screens/Money2.tsx#Off | Screen | 0 | 0 |  | EXEMPT | shows no data, only that money is switched off |
 | screens/Money2.tsx#Props | Screen | 0 | 1 |  | NEEDS (has text input) |  |
-| screens/Money2.tsx#Purchases | Screen | 1 | 0 | load | NEEDS |  |
-| screens/Money2.tsx#RefundRequests | Screen | 1 | 1 | load | NEEDS (has text input) |  |
-| screens/Money2.tsx#Stash | Screen | 1 | 3 | load | NEEDS (has text input) |  |
-| screens/MutedAndBlocked.tsx#MutedAndBlocked | Screen | 1 | 0 | load | NEEDS |  |
-| screens/Nearby.tsx#Nearby | Screen | 1 | 0 | load | NEEDS |  |
+| screens/Money2.tsx#Purchases | Screen | 1 | 0 | fetchData, load | HAS |  |
+| screens/Money2.tsx#RefundRequests | Screen | 1 | 1 | fetchData, load | HAS |  |
+| screens/Money2.tsx#Stash | Screen | 2 | 3 | load | HAS |  |
+| screens/MutedAndBlocked.tsx#MutedAndBlocked | Screen | 1 | 0 | fetchData, load | HAS |  |
+| screens/NavV2Hubs.tsx#SpacesHub | Screen | 0 | 0 |  | NEEDS |  |
+| screens/NavV2Hubs.tsx#WorkHub | CScreen | 0 | 0 |  | NEEDS |  |
+| screens/Nearby.tsx#Nearby | Screen | 2 | 0 | load | HAS |  |
 | screens/Onboarding.tsx#Onboarding | ScrollView | 0 | 0 |  | NEEDS |  |
-| screens/Orbit.tsx#Orbit | Screen | 2 | 0 | load | NEEDS |  |
-| screens/OutboxScreen.tsx#OutboxScreen | Screen | 0 | 0 |  | NEEDS |  |
-| screens/Payments.tsx#PaymentResult | Screen | 1 | 0 | load | NEEDS |  |
-| screens/Payments.tsx#Payments | Screen | 1 | 0 | load | NEEDS |  |
+| screens/Orbit.tsx#Orbit | Screen | 4 | 0 | load | HAS |  |
+| screens/OutboxScreen.tsx#OutboxScreen | Screen | 0 | 0 |  | EXEMPT | the queue on this phone: always current, its own retry button sends |
+| screens/Payments.tsx#PaymentResult | Screen | 1 | 0 | fetchData, load | HAS |  |
+| screens/Payments.tsx#Payments | Screen | 1 | 0 | fetchData, load | HAS |  |
 | screens/PayoutDetails.tsx#PayoutDetails | Screen | 1 | 6 | load | NEEDS (has text input) |  |
 | screens/Payouts.tsx#Earnings | Screen | 0 | 0 |  | NEEDS |  |
 | screens/Payouts.tsx#Payout | Screen | 1 | 1 |  | NEEDS (has text input) |  |
 | screens/Payouts.tsx#ReleaseGate | Screen | 0 | 0 |  | NEEDS |  |
-| screens/PostArchive.tsx#PostArchive | Screen | 1 | 0 | load | NEEDS |  |
-| screens/PosterMaker.tsx#PosterMaker | Screen | 0 | 3 |  | NEEDS (has text input) |  |
+| screens/PostArchive.tsx#PostArchive | Screen | 1 | 0 | fetchData, load | HAS |  |
+| screens/PosterMaker.tsx#PosterMaker | Screen | 0 | 3 |  | EXEMPT | editor: works on this device only |
 | screens/PostMedia.tsx#EditPost | Screen | 1 | 1 |  | NEEDS (has text input) |  |
 | screens/PostMedia.tsx#PostDetailScreen | Screen | 1 | 0 | load | NEEDS |  |
-| screens/PostMedia.tsx#Scheduled | Screen | 1 | 0 | load | NEEDS |  |
+| screens/PostMedia.tsx#Scheduled | Screen | 1 | 0 | fetchData, load | HAS |  |
 | screens/Privacy.tsx#AccountStanding | Screen | 1 | 1 | useLoad | HAS |  |
-| screens/Privacy.tsx#DeactivateAccount | Screen | 0 | 2 |  | NEEDS (has text input) |  |
+| screens/Privacy.tsx#DeactivateAccount | Screen | 0 | 2 |  | EXEMPT | form: nothing from the server is shown |
 | screens/Privacy.tsx#DeleteAccount | Screen | 1 | 1 | useLoad | HAS |  |
-| screens/Privacy.tsx#MyData | Screen | 1 | 0 |  | NEEDS |  |
-| screens/Recall.tsx#Recall | Screen | 1 | 0 | load | NEEDS |  |
-| screens/SafeSearch.tsx#SafeSearch | Screen | 1 | 0 | load | NEEDS |  |
+| screens/Privacy.tsx#MyData | Screen | 1 | 0 |  | EXEMPT | reads only on the button: an export is limited to 3 per hour, a pull must not use one up |
+| screens/Recall.tsx#Recall | Screen | 1 | 0 | fetchData, load | HAS |  |
+| screens/SafeSearch.tsx#SafeSearch | Screen | 1 | 0 | fetchData, load | HAS |  |
 | screens/Security.tsx#AccountActivity | Screen | 1 | 0 | useLoad | HAS |  |
 | screens/Security.tsx#Devices | Screen | 1 | 0 | useLoad | HAS |  |
 | screens/Security.tsx#SecurityCenter | Screen | 1 | 0 | useLoad | HAS |  |
 | screens/Security.tsx#TwoFactor | Screen | 1 | 2 | useLoad | HAS |  |
-| screens/ServiceStatus.tsx#ServiceStatus | Screen | 1 | 0 | load | NEEDS |  |
-| screens/SignIn.tsx#SignIn | Screen | 4 | 11 |  | NEEDS (has text input) |  |
+| screens/ServiceStatus.tsx#ServiceStatus | Screen | 1 | 0 | fetchData, load | HAS |  |
+| screens/SignIn.tsx#SignIn | Screen | 4 | 11 |  | EXEMPT | sign-in form: nothing from the server is shown |
 | screens/Social.tsx#Home | Screen | 5 | 0 | loadMore, fetchTab | HAS |  |
 | screens/Social.tsx#Motion | FlatList | 2 | 0 | load | HAS |  |
-| screens/SocOriginals.tsx#Cheers | Screen | 1 | 1 | load | NEEDS (has text input) |  |
-| screens/SocOriginals.tsx#ColorDay | Screen | 1 | 0 |  | NEEDS |  |
-| screens/SocOriginals.tsx#Fame | Screen | 1 | 0 | load | NEEDS |  |
-| screens/SocOriginals.tsx#First100 | Screen | 2 | 0 |  | NEEDS |  |
+| screens/SocOriginals.tsx#Cheers | Screen | 1 | 1 | fetchData, load | HAS |  |
+| screens/SocOriginals.tsx#ColorDay | Screen | 1 | 0 | fetchData | HAS |  |
+| screens/SocOriginals.tsx#Fame | Screen | 1 | 0 | fetchData, load | HAS |  |
+| screens/SocOriginals.tsx#First100 | Screen | 2 | 0 | fetchData | HAS |  |
 | screens/Studio.tsx#NewPost | Screen | 1 | 6 | loadDraft | NEEDS (has text input) |  |
 | screens/StudioFx.tsx#StudioFx | Screen | 2 | 10 |  | NEEDS (has text input) |  |
 | screens/StudioHub.tsx#StudioHub | Screen | 0 | 0 |  | NEEDS |  |
-| screens/SupportTickets.tsx#ContactSupport | Screen | 0 | 2 |  | NEEDS (has text input) |  |
-| screens/SupportTickets.tsx#SupportTicket | Screen | 1 | 1 | load | NEEDS (has text input) |  |
+| screens/SupportTickets.tsx#ContactSupport | Screen | 0 | 2 |  | EXEMPT | form: nothing from the server is shown |
+| screens/SupportTickets.tsx#SupportTicket | Screen | 1 | 1 | fetchData, load | HAS |  |
 | screens/System.tsx#Notifications | Screen | 1 | 0 | loadOlder | HAS |  |
 | screens/System.tsx#Settings | Screen | 0 | 0 |  | HAS |  |

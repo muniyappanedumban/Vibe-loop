@@ -32,8 +32,9 @@ export function AccountMode() {
   };
   const confirmSend = () => { if (!confirm) return; const s = secret.trim(); save({ ...confirm, ...(/^\d{6}$/.test(s) ? { totp: s } : { password: s }) }); };
   const setScope = (ctx: 'personal' | 'work', k: 'push' | 'email', v: boolean) => am && save({ notifications: { ...am.notifications, [ctx]: { ...am.notifications[ctx], [k]: v } } });
+  const pull = () => call<AM>('GET', '/me/account-mode').then(r => { setAm(r); setErr(null); });   // a confirmation being typed stays
   return (
-    <View style={{ flex: 1 }}><Screen>
+    <View style={{ flex: 1 }}><Screen onRefresh={pull}>
       <Header title="Account mode" sub="How you use VibeLoop" />
       {err ? <LoadError msg={err} onRetry={load} /> : !am ? <SkeletonCard media={false} /> : (<>
         {!am.chosen ? <Section title="Which app do you want?"><Card>

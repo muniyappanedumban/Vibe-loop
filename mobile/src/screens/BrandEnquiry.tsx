@@ -20,8 +20,9 @@ export function WorkWithMe({ route, navigation }: any) {
   useEffect(load, [uid]);
   const send = () => { setBusy(true); call('POST', `/users/${uid}/enquiries`, { brand, email, budget, message: msg })
     .then(() => { show('Enquiry sent'); setTimeout(() => navigation.goBack(), 800); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
+  const pull = () => call<any>('GET', `/users/${uid}/enquiry-form`).then(r => { setF(r); setErr(null); });
   return (
-    <View style={{ flex: 1 }}><Screen>
+    <View style={{ flex: 1 }}><Screen onRefresh={pull}>
       <Header title="Work with me" sub={f ? `Brand enquiry to ${f.name}` : 'Brand enquiry'} />
       {err ? <LoadError msg={err} onRetry={load} /> : !f ? <SkeletonCard media={false} /> : !f.open ? <Text style={T.small}>This creator isn't taking brand enquiries right now.</Text> : <>
         {f.note ? <Card style={{ marginBottom: 10 }}><Text style={T.small}>{f.note}</Text></Card> : null}

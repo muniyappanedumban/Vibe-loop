@@ -37,8 +37,9 @@ export function FeedPrefs({ navigation }: any) {
   const muteWord = () => { const t = kw.trim(); if (!t) return; call<Pref>('POST', '/me/content-prefs', { module: mod, kind: 'mute', targetType: 'keyword', target: t, duration: dur }).then(r => { setKw(''); setPrefs(x => x && { ...x, items: [r, ...x.items] }); show('Muted'); }).catch(e => show(e.message, 'err')); };
   const savePz = (n: { activity: boolean; crossModule: boolean }) => { setPz(n); call('PUT', '/me/personalization', n).catch(e => show(e.message, 'err')); };
   const clearHist = () => call('DELETE', `/me/search-history?module=${mod}`).then(() => { setHist([]); show('Search history cleared'); }).catch(e => show(e.message, 'err'));
+  const pull = async () => { const [d, i, h, s] = await Promise.all([call<Dial>('GET', '/me/feed-dial'), call<any>('GET', '/me/interests'), call<Prefs>('GET', `/me/content-prefs?module=${mod}`), call<any[]>('GET', `/me/search-history?module=${mod}`).catch(() => [])]); setDial(d); setMine(i.interests ?? i ?? []); setCatalog(i.catalog ?? i.available ?? []); setPrefs(h); setHist(s); setErr(null); };
   return (
-    <View style={{ flex: 1 }}><Screen>
+    <View style={{ flex: 1 }}><Screen onRefresh={pull}>
       <Header title="Stream preferences" sub="What you see in Glow, and why" />
       {err ? <LoadError msg={err} onRetry={load} /> : !dial || !prefs ? <SkeletonCard media={false} /> : (<>
         <Section title="Stream dial"><Card>

@@ -16,8 +16,9 @@ export function RegionalHoods({ navigation, route }: any) {
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <CScreen><CHeader title="Hoods near you" /><Text style={ct.small}>Regional Hoods aren't switched on yet.</Text></CScreen>;
   const tag = () => st && call('PUT', `/towns/${tagTown}/region`, { state: st, district: district.trim() || null }).then(() => { show('Region saved'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, true));
+  const pull = async () => { if (tagTown) { setStates(await call<any[]>('GET', '/geo/states')); return; } const p = new URLSearchParams(); if (st) p.set('state', st); if (district.trim()) p.set('district', district.trim()); const r = await call<any>('GET', `/towns/regional?${p}`); setSt(r.state); setRows(r.towns); };
   return (
-    <CScreen>
+    <CScreen onRefresh={pull}>
       <CHeader title={tagTown ? 'Set Hood region' : 'Hoods near you'} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
         <View style={{ flexDirection: 'row', gap: 6 }}>{states.map(s => <CChip key={s.code} label={s.name} active={st === s.code} onPress={() => { setSt(s.code); load(s.code); }} />)}</View>

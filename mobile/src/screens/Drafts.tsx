@@ -17,8 +17,9 @@ export function Drafts({ navigation }: any) {
   useEffect(() => { if (on && online()) { const unsub = navigation.addListener?.('focus', load); load(); return unsub; } }, [on]);
   if (!on) return <Screen><Header title="Drafts" /><Text style={T.small}>Draft sync is switched off.</Text></Screen>;
   if (!online()) return <Screen><Header title="Drafts" /><Text style={T.small}>Go online to see drafts from all your devices.</Text></Screen>;
+  const pull = () => listDrafts().then(r => { setD(r); setErr(""); });
   return (
-    <View style={{ flex: 1 }}><Screen>
+    <View style={{ flex: 1 }}><Screen onRefresh={pull}>
       <Header title="Drafts" sub={d ? `${d.items.length} of ${d.max} · synced across your devices` : 'Loading…'} />
       {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
       {d?.items.map(x => (

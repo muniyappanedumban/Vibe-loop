@@ -16,8 +16,9 @@ export function GuardianConsent() {
   useEffect(load, []);
   const send = async () => { setBusy(true); try { const r = await call<GC>('POST', '/me/guardian-consent', { name: name.trim(), email: email.trim(), relationship: rel }); setG(r); setDemo(r.demoCode ?? null); show('Code sent to your ' + rel); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const verify = async () => { setBusy(true); try { const r = await call<GC>('POST', '/me/guardian-consent/verify', { code }); setG(r); show('Approved — your account is fully unlocked'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const pull = () => call<GC>('GET', '/me/guardian-consent').then(r => { setG(r); setErr(null); });
   return (
-    <View style={{ flex: 1 }}><Screen>
+    <View style={{ flex: 1 }}><Screen onRefresh={pull}>
       <Header title="Guardian consent" sub="For accounts under 18" />
       {err ? <LoadError msg={err} onRetry={load} /> : !g ? <SkeletonCard media={false} /> : !g.teen ? <Card><Text style={T.small}>Your account is 18+, so guardian consent isn't needed.</Text></Card> : (<>
         <Card>
@@ -51,8 +52,9 @@ export function Nominee() {
   useEffect(load, []);
   const save = async () => { setBusy(true); try { const r = await call<any>('PUT', '/me/nominee', f); setD(r); setEdit(false); show('Nominee saved'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const remove = async () => { setBusy(true); try { await call('DELETE', '/me/nominee'); setD(x => x ? { ...x, nominee: null } : x); setF({ name: '', relationship: '', contact: '' }); setEdit(true); show('Nominee removed'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const pull = () => call<any>('GET', '/me/nominee').then(r => { setD(r); setErr(null); if (r.nominee && !edit) setF({ name: r.nominee.name, relationship: r.nominee.relationship, contact: r.nominee.contact }); });   // while editing, what is typed stays
   return (
-    <View style={{ flex: 1 }}><Screen>
+    <View style={{ flex: 1 }}><Screen onRefresh={pull}>
       <Header title="Nominee" sub="Someone who can act on your data if you can't" />
       {err ? <LoadError msg={err} onRetry={load} /> : !d ? <SkeletonCard media={false} /> : !d.enabled ? <Card><Text style={T.small}>Nominee isn't switched on yet.</Text></Card> : (<>
         {d.nominee && !edit ? <Card>

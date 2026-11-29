@@ -46,8 +46,9 @@ export function Channels({ navigation }: any) {
     try { const c = await call<Channel>('POST', '/channels', { name: name.trim(), about: about.trim(), public: pub }); setCreating(false); setName(''); setAbout(''); show(`Created ${c.name}`); navigation.navigate('Channel', { id: c.id }); }
     catch (e: any) { show(e?.message ?? 'Could not create', true); }
   };
+  const pull = async () => { const [m, d] = await Promise.all([call<any>('GET', '/channels/mine'), call<any>('GET', `/channels${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`)]); setMine(m); setFound(d.items); setErr(null); };
   return (
-    <View style={{ flex: 1 }}><CScreen>
+    <View style={{ flex: 1 }}><CScreen onRefresh={pull}>
       <CTop title="Channels" right={<CIconBtn name="plus" label="Start a channel" onPress={() => setCreating(!creating)} />} />
       <Text style={[ct.small, { marginBottom: 10 }]}>One-to-many updates. Only the owner posts; subscribers read and react. Channel posts never carry ads.</Text>
       {creating ? (
@@ -96,8 +97,9 @@ export function Channel({ navigation, route }: any) {
     try { const p = await call<CPost>('POST', `/channels/${id}/posts`, { text: text.trim() }); setPosts(xs => [p, ...xs]); setText(''); show('Posted to subscribers'); }
     catch (e: any) { show(e?.message ?? 'Could not post', true); } finally { setBusy(false); }
   };
+  const pull = async () => { const ch = await call<Channel>('GET', `/channels/${id}`); if (ch.public || ch.subscribed || ch.mine) { const r = await call<any>('GET', `/channels/${id}/posts`); setPosts(r.items); setNext(r.next); } else setPosts([]); setC(ch); setErr(null); };
   return (
-    <View style={{ flex: 1 }}><CScreen>
+    <View style={{ flex: 1 }}><CScreen onRefresh={pull}>
       <CHeader title={c?.name ?? 'Channel'} sub={c ? `${c.owner?.handle ?? ''} · ${c.subscribers} subscriber${c.subscribers === 1 ? '' : 's'}${c.public ? '' : ' · private'}` : undefined} />
       {err ? <Text style={{ color: '#C2334A' }}>{err}</Text> : null}
       {!c && !err ? <ActivityIndicator color={CC.teal} /> : null}

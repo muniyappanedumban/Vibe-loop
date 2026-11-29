@@ -75,8 +75,9 @@ export function Stash({ navigation }: any) {
   const load = () => { if (!online()) { setErr('Sign in to see the Kiosk.'); setLoading(false); return; } setErr(null); setLoading(true); call<Product[]>('GET', '/store').then(setItems).catch(e => setErr(e.message)).finally(() => setLoading(false)); };
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Off what={tr('name.store', 'Kiosk')} />;
+  const pull = () => call<Product[]>('GET', '/store').then(r => { setItems(r); setErr(null); });
   return (
-    <View style={{ flex: 1 }}><Screen>
+    <View style={{ flex: 1 }}><Screen onRefresh={pull}>
       <Header title={tr('name.store', 'Kiosk')} sub="Creator drops: presets, zines, guides" right={<Pressable onPress={() => setAdding(!adding)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{adding ? 'Close' : '+ Sell'}</Text></Pressable>} />
       {adding ? (
         <Card style={{ marginBottom: 12 }}>
@@ -118,8 +119,9 @@ export function BackstagePass() {
   };
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Off what={tr('name.subscription', 'Backstage Pass')} />;
+  const pull = async () => { const p = await call<Plan[]>('GET', '/money/plans'); setPlans(p); setMe(await call('GET', '/money/me').catch(() => me)); setErr(null); };
   return (
-    <View style={{ flex: 1 }}><Screen>
+    <View style={{ flex: 1 }}><Screen onRefresh={pull}>
       <Header title={tr('name.subscription', 'Backstage Pass')} sub="Support creators, unlock extras" />
       {me?.subscription ? <Card style={{ marginBottom: 12, borderColor: C.mint }}><Shine motionKey="both.subscription_badge" loops={2}><Row icon="check" tint="#0D795C" title={`Active · ${me.subscription.planId}`} sub={`Renews ${new Date(me.subscription.renewsAt).toDateString()}`} /></Shine></Card> : null}
       <Text style={T.tiny}>PAY WITH</Text><Provider v={prov} set={setProv} /><PayMethods />

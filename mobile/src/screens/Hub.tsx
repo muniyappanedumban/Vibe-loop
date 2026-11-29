@@ -100,8 +100,9 @@ export function PageView({ navigation, route }: any) {
 export function Blog({ navigation, route }: any) {
   const module = route?.params?.module ?? 'glow'; const [items, setItems] = useState<Page[]>([]); const [kind, setKind] = useState<'blog' | 'news'>('blog');
   useEffect(() => { call<Page[]>('GET', `/pages?module=${module}&kind=${kind}`).then(setItems).catch(() => setItems([])); }, [module, kind]);
+  const pull = () => call<Page[]>('GET', `/pages?module=${module}&kind=${kind}`).then(setItems);
   return (
-    <Screen>
+    <Screen onRefresh={pull}>
       <Header title={kind === 'blog' ? (module === 'hush' ? 'Hush Notes' : 'The Loopdown') : 'Fresh Wire'} sub={kind === 'blog' ? 'Notes from the VibeLoop team' : 'Product news & updates'} />
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}><Chip label={module === 'hush' ? 'Hush Notes' : 'The Loopdown'} active={kind === 'blog'} onPress={() => setKind('blog')} /><Chip label="Fresh Wire" active={kind === 'news'} onPress={() => setKind('news')} /></View>
       {items.map(p => <Card key={p.slug} style={{ marginBottom: 10 }} onPress={() => navigation.navigate('PageView', { slug: p.slug })}><Text style={T.h3}>{p.title}</Text>{p.summary ? <Text style={[T.small, { marginTop: 4 }]}>{p.summary}</Text> : null}{p.updatedAt ? <Text style={[T.small, { marginTop: 6, fontSize: 11 }]}>{new Date(p.updatedAt).toDateString()}</Text> : null}</Card>)}

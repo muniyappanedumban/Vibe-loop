@@ -100,8 +100,9 @@ export function BlinkArchive({ navigation }: any) {
     try { await call('POST', '/me/highlights', { title: title.trim() || lexText('Highlights'), sparkIds: picked }); setPicked([]); setTitle(''); show(lexText('Highlight saved to your profile')); navigation.navigate('Highlights'); }
     catch (e: any) { show(e.message, 'err'); }
   };
+  const pull = async () => { const r = await call<any>('GET', '/me/blinks/archive?limit=30'); setItems(r.items); setNext(r.next); setPicked(p => p.filter(id => r.items.some((x: any) => x.id === id))); setErr(''); };
   return (
-    <Screen>
+    <Screen onRefresh={pull}>
       <Header title="Blink archive" sub="Every Blink you posted, even after it expired. Only you see this." right={<Btn small kind="ghost" title="Highlights" onPress={() => navigation.navigate('Highlights')} />} />
       {err ? <LoadState err={err} onRetry={online() ? () => load() : undefined} /> : null}
       {picked.length ? (
