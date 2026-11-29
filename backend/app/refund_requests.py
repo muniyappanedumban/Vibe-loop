@@ -89,7 +89,7 @@ def _case(db: Session, tid: str) -> M.Ticket:
 class ApproveIn(BaseModel): amount: int | None = Field(default=None, gt=0)
 
 @router.post("/admin/money/refund-requests/{tid}/approve")
-def approve(tid: str, b: ApproveIn, a: M.User = Depends(APPROVE), db: Session = Depends(get_db)):
+def approve(tid: str, b: ApproveIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     from fastapi.responses import JSONResponse
     from .routes_recon import create_refund, RefundIn
     t = _case(db, tid); reason = (t.details or "").split("\n", 1)[0]

@@ -7,7 +7,7 @@ from app.main import app
 from tests.conftest import login
 
 DECIDE = {("POST", "/admin/approvals/requests/{rid}/approve"), ("POST", "/admin/approvals/requests/{rid}/reject"),
-          ("POST", "/admin/money/refund-requests/{tid}/approve"), ("POST", "/admin/money/refund-requests/{tid}/reject"),
+          ("POST", "/admin/money/refund-requests/{tid}/reject"),   # approving one also creates the refund and sets its amount: finance.write
           ("POST", "/admin/payouts/{pid}/decide"), ("POST", "/admin/approvals")}   # the last mints the payout token; see the two tests below
 DECIDERS = {"super_admin", "finance_admin", "finance_approver"}      # of the default roles; the owner passes every check
 ROLES = sorted(P.DEFAULT_MATRIX)
@@ -50,7 +50,7 @@ def test_all_other_money_changes_still_need_finance_write():
 
 
 CALLS = [("/admin/approvals/requests/none/approve", {"note": "ok then"}), ("/admin/approvals/requests/none/reject", {"note": "no thanks"}),
-         ("/admin/money/refund-requests/none/approve", {}), ("/admin/money/refund-requests/none/reject", {"reason": "no thanks"}),
+         ("/admin/money/refund-requests/none/reject", {"reason": "no thanks"}),
          ("/admin/payouts/none/decide", {"decision": "approved", "approvalToken": "x"})]
 
 
@@ -61,7 +61,9 @@ def test_over_http(client, role):
     for path, body in CALLS:
         r = client.post(path, headers=h, json=body); refused = r.status_code == 403 and "Requires permission" in r.text
         assert refused == (role not in DECIDERS), (role, path, r.status_code, r.text[:120])
-    if role == "finance_approver": assert client.put("/admin/approvals/settings", headers=h, json={"enabled": False}).status_code == 403
+    if role == "finance_approver":
+        assert client.post("/admin/money/refund-requests/none/approve", headers=h, json={}).status_code == 403
+        assert client.put("/admin/approvals/settings", headers=h, json={"enabled": False}).status_code == 403
 
 
 def as_role(client, role):
