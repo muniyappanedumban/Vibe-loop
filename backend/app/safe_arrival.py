@@ -1,9 +1,10 @@
 """Safe Arrival's clock. States, moves and what a stop leaves: .coord/DESIGN_SAFE_ARRIVAL_STATES (30 Nov 2026), with vibeloop3's six additions.
 
-KV sa_raise/{id} = still to be told: {user, gen, lease, done: {uid or "owner": sent|stored|none}}. KV sa_told/{id} = who was really told: {user, gen, watchers, owner}.
+KV sa_raise/{id} = still to be told: {user, gen, at, lease, done: {uid or "owner": sending|sent|stored|none|failed}}. KV sa_told/{id} = who was really told: {user, gen, watchers, owner, noticed}.
+Both are written by change() and by nothing else: under the arrival's lock, then raise, then told, read again there, only one's own field. The order everywhere: person -> arrival -> raise -> told.
 gen is one round of "alerted": what comes late from an earlier round counts for nothing. An alarm twice is better than never; nothing untrue at the moment of sending;
 no network while somebody's row is locked; one row's trouble touches no other row; no request runs this."""
-import logging, secrets, time
+import copy, logging, secrets, time
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
@@ -14,6 +15,9 @@ LEASE_MS, BUDGET_SEC, OLD_MS, EVERY_SEC = 180_000, 45, 180_000, 40
 NOBODY = "Nobody will be alerted"
 LATE = "You didn't check in, and nobody who watches your Safe Arrival can be reached. Call someone if you need help."
 NOT_YET = "You didn't check in, and we couldn't reach anybody who watches your Safe Arrival yet. Call someone if you need help."
+
+
+GONE = "Nobody who watches your Safe Arrival can be reached any more. Start it again with someone else."
 
 
 def watchers_of(db: Session, s: M.SafeArrival) -> list[str]:
@@ -34,15 +38,37 @@ def locked(db: Session, uid: str, sid: str | None = None, wait: bool = True) -> 
     if sid: q = q.where(M.SafeArrival.id == sid)
     return list(db.scalars(q.order_by(M.SafeArrival.id).with_for_update().execution_options(populate_existing=True)))
 
-def told(db: Session, s: M.SafeArrival) -> list[str]:
-    k = db.get(M.KV, ("sa_told", s.id), populate_existing=True); v = (k.value if k else None) or {}
-    return [w for w in v.get("watchers") or [] if w in watchers_of(db, s)]
+class Notes:
+    """The two notes as they are under the lock; None = isn't there, or belongs to another round. What is set is written, None deletes."""
+    def __init__(self, s, raised, told): self.s, self.raised, self.told = s, raised, told
+    @property
+    def on(self) -> bool: return self.s is not None and self.s.status == "alerted"
 
-def end_round(db: Session, sid: str) -> None:
-    """The person answered, closed or extended it: what is still to be told and what was told belongs to a round that is over."""
-    for ns in ("sa_raise", "sa_told"):
-        if k := db.get(M.KV, (ns, sid), with_for_update=True, populate_existing=True): db.delete(k)
-    db.flush()
+ANY = object()
+def change(db: Session, sid: str, f, gen=ANY, wait: bool = True):
+    """The ONE place that writes a note. f(Notes) decides under the locks; its answer comes back. The caller commits, and sends nothing before that.
+    wait=False: somebody holds the arrival, so not now (None)."""
+    q = select(M.SafeArrival).where(M.SafeArrival.id == sid).execution_options(populate_existing=True)
+    s = db.scalar(q.with_for_update(skip_locked=not wait))
+    if not s and not wait and db.scalar(select(M.SafeArrival.id).where(M.SafeArrival.id == sid)): return None
+    rows = {ns: db.get(M.KV, (ns, sid), with_for_update=True, populate_existing=True) for ns in ("sa_raise", "sa_told")}
+    val = lambda k: copy.deepcopy(k.value) if isinstance(k.value, dict) else {}
+    mine = {ns: k is None or gen is ANY or val(k).get("gen") == gen for ns, k in rows.items()}
+    n = Notes(s, *(val(k) if k and mine[ns] else None for ns, k in rows.items())); out = f(n)
+    for (ns, k), v in zip(rows.items(), (n.raised, n.told)):
+        if not mine[ns]: continue      # another round's
+        if k and v is None: db.delete(k)
+        elif k and v != k.value: k.value = v
+        elif not k and v is not None: db.add(M.KV(ns=ns, key=sid, value=v))
+    db.flush(); return out
+
+def end_round(db: Session, s: M.SafeArrival) -> list[str]:
+    """The person answered, closed or extended it: what is still to be told and what was told belongs to a round that is over. Returns who was alarmed, or is being alarmed
+    at this moment; an alerted one from before there were notes: all its watchers."""
+    def f(n):
+        told, going = n.told, (n.raised or {}).get("done") or {}; n.raised = n.told = None
+        return list(s.watchers or []) if told is None and s.status == "alerted" else {*((told or {}).get("watchers") or []), *(w for w, x in going.items() if x == "sending")}
+    alarmed = change(db, s.id, f); return [w for w in watchers_of(db, s) if w in alarmed]
 
 def notice(uid: str, title: str, body: str) -> M.Notice:
     return M.Notice(user_id=uid, module="chat", kind="safety", title=title, body=body, route="SafeArrival", params={})
@@ -61,87 +87,119 @@ def push_now(uid: str, title: str, body: str, sid: str, role: str) -> None:
 def raise_one(db: Session, sid: str, uid: str) -> bool:
     s = next(iter(locked(db, uid, sid, wait=False)), None)
     if not s or s.status != "active" or s.due_at > M.now_ms(): db.rollback(); return False
-    gen = secrets.token_hex(8); s.status = "alerted"
-    db.merge(M.KV(ns="sa_raise", key=sid, value={"user": uid, "gen": gen, "lease": 0, "done": {}})); db.merge(M.KV(ns="sa_told", key=sid, value={"user": uid, "gen": gen, "watchers": [], "owner": False}))
-    if not reachable(db, s): db.add(notice(uid, NOBODY, LATE))
+    gen = secrets.token_hex(8); s.status = "alerted"; db.flush(); nobody = not reachable(db, s)
+    def new(n): n.raised = {"user": uid, "gen": gen, "at": M.now_ms(), "lease": 0, "done": {}}; n.told = {"user": uid, "gen": gen, "watchers": [], "owner": False, "noticed": nobody}
+    change(db, sid, new)
+    if nobody: db.add(notice(uid, NOBODY, LATE))
     db.commit(); return True
 
 @by_itself
 def raise_due(db: Session) -> int:
-    n = 0
+    n = bad = 0
     due = db.execute(select(M.SafeArrival.id, M.SafeArrival.user_id).where(M.SafeArrival.status == "active", M.SafeArrival.due_at <= M.now_ms()).order_by(M.SafeArrival.due_at, M.SafeArrival.id)).all(); db.rollback()
     for sid, uid in due:
         try: n += raise_one(db, sid, uid)
-        except Exception: db.rollback(); log.exception("safe arrival %s not raised, next round", sid)
-    beat(db, "raise"); return n
+        except Exception: db.rollback(); bad += 1; log.exception("safe arrival %s not raised, next round", sid)
+    if not due or bad < len(due): beat(db, "raise")
+    return n
 
 
 # ---- step 2: telling ----
+def _int(x) -> int | None: return x if isinstance(x, int) and not isinstance(x, bool) else None
+
 def claim(db: Session) -> tuple[str, dict] | None:
-    now = M.now_ms()
-    for lease, key in sorted(((k.value or {}).get("lease") or 0, k.key) for k in db.scalars(select(M.KV).where(M.KV.ns == "sa_raise").execution_options(populate_existing=True))):
-        if lease >= now: continue
-        k = db.get(M.KV, ("sa_raise", key), with_for_update={"skip_locked": True}, populate_existing=True)
-        if not k or ((k.value or {}).get("lease") or 0) >= now: continue
-        v = {**(k.value or {}), "lease": now + LEASE_MS}; k.value = v; db.commit(); return key, v
-    db.rollback(); return None
+    """The one raised first among those whose lease has passed: a lease that ran out keeps its old place."""
+    now, free = M.now_ms(), []
+    for k in db.scalars(select(M.KV).where(M.KV.ns == "sa_raise").execution_options(populate_existing=True)):
+        v = k.value if isinstance(k.value, dict) else None
+        if v is None or (lease := _int(v.get("lease", 0))) is None or not isinstance(v.get("done", {}), dict): log.error("safe arrival note %s can't be read", k.key); continue
+        if lease < now: free.append((_int(v.get("at")) or 0, k.key))
+    db.rollback()
+    def take(n):
+        v = n.raised
+        if v is None or (_int(v.get("lease", 0)) or 0) >= now: return None
+        n.raised = {**v, "lease": now + LEASE_MS}; return n.raised
+    for _, key in sorted(free):
+        v = change(db, key, take, wait=False); db.commit()
+        if v: return key, v
+    return None
 
-def _still(db: Session, sid: str) -> M.SafeArrival | None:
-    s = db.get(M.SafeArrival, sid, populate_existing=True); ok = s is not None and s.status == "alerted"
-    return s if ok else None
+def _begin(db: Session, sid: str, gen, w: str) -> str:
+    """Before the send, committed: from here on w counts as alarmed for an answer. "over" | "other" round | "done" | "none" | "send"."""
+    def f(n):
+        if not n.on: n.raised = None; return "over"
+        if n.raised is None: return "other"
+        done = n.raised.get("done") or {}
+        if done.get(w, "sending") != "sending": return "done"
+        out = "send" if w in watchers_of(db, n.s) else "none"
+        n.raised["done"] = {**done, w: "sending" if out == "send" else "none"}
+        if n.told is None: n.told = {"user": n.raised.get("user"), "gen": gen, "watchers": [], "owner": False}
+        return out
+    out = change(db, sid, f, gen); db.commit(); return out
 
-def _mark(db: Session, sid: str, gen, who: str, outcome: str) -> bool:
-    """Only into the note of this very round; a note that was taken away meanwhile isn't brought back."""
-    k = db.get(M.KV, ("sa_raise", sid), with_for_update=True, populate_existing=True)
-    if not k or (k.value or {}).get("gen") != gen: db.rollback(); return False
-    k.value = {**k.value, "done": {**(k.value.get("done") or {}), who: outcome}}
-    if outcome == "sent": _add_told(db, sid, gen, who)
-    db.commit(); return True
+def _finish(db: Session, sid: str, gen, who: str, outcome: str) -> tuple[bool, str | None]:
+    """What became of it, only into the note of this very round; a note taken away isn't brought back, a receipt that came first isn't overwritten. (still ours?, the arrival's status)"""
+    def f(n):
+        st = n.s.status if n.s else None
+        if n.raised is None: return False, st
+        done = n.raised.get("done") or {}; lost = done.get(who) == "failed"
+        n.raised["done"] = {**done, who: "failed" if lost else outcome}
+        if outcome == "sent" and not lost: _add_told(n, who)
+        if not n.on: n.raised = None
+        return True, st
+    out = change(db, sid, f, gen); db.commit(); return out
 
-def _add_told(db: Session, sid: str, gen, who: str) -> None:
-    t = db.get(M.KV, ("sa_told", sid), with_for_update=True, populate_existing=True)
-    if not t or (t.value or {}).get("gen") != gen: return
-    t.value = {**t.value, "owner": True} if who == "owner" else {**t.value, "watchers": sorted({*(t.value.get("watchers") or []), who})}
+def _add_told(n: Notes, who: str) -> None:
+    if n.told is None: return
+    if who == "owner": n.told["owner"] = True
+    else: n.told["watchers"] = sorted({*(n.told.get("watchers") or []), who})
 
-def _drop_note(db: Session, sid: str, gen) -> None:
-    k = db.get(M.KV, ("sa_raise", sid), with_for_update=True, populate_existing=True)
-    if k and (k.value or {}).get("gen") == gen: db.delete(k)
-    db.commit()
+def _end(db: Session, sid: str, gen) -> tuple[str, str] | None:
+    """Everybody was tried: decided under the locks by who was really told. Somebody was: the note is done. Nobody: the owner's alarm, with its Notice in the same commit (once in a round)."""
+    def f(n):
+        if not n.on or n.raised is None: n.raised = None; return None
+        done = n.raised.get("done") or {}; t = n.told or {}
+        if t.get("watchers") or (n.told is None and "sent" in done.values()) or done.get("owner", "sending") != "sending": n.raised = None; return None
+        stored = "stored" in done.values(); text = ("Nobody has been alerted yet", NOT_YET) if stored else (NOBODY, LATE)
+        n.raised["done"] = {**done, "owner": "sending"}
+        if n.told is not None and not n.told.get("noticed"): n.told["noticed"] = True; db.add(notice(n.s.user_id, *text))
+        return text
+    out = change(db, sid, f, gen); db.commit(); return out
 
-def tell_one(db: Session, sid: str, v: dict) -> None:
+def _drop(n: Notes) -> None: n.raised = None
+
+def tell_one(db: Session, sid: str, v: dict, line: dict | None = None) -> None:
+    """line: shared by all sends of a round; once Expo didn't answer, the rest are stored as letters at once instead of waiting 10 s each."""
     from . import push
-    gen, uid, done = v.get("gen"), v.get("user"), dict(v.get("done") or {})
-    s = _still(db, sid)
-    if not s: return _drop_note(db, sid, gen)
-    name = (u.name if (u := db.get(M.User, uid)) else None) or "Your friend"
-    note, people = s.note, watchers_of(db, s); db.rollback()
+    line = {} if line is None else line; gen, uid = v.get("gen"), v.get("user")
+    s = db.get(M.SafeArrival, sid, populate_existing=True); people = list(s.watchers or []) if s else []; note = s.note if s else ""
+    name = (u.name if uid and (u := db.get(M.User, uid)) else None) or "Your friend"; db.rollback()
     for w in people:
-        if w in done: continue
-        s = _still(db, sid); still_there = s is not None and w in watchers_of(db, s); db.rollback()
-        if s is None: return _drop_note(db, sid, gen)
-        if not still_there: done[w] = "none"; _mark(db, sid, gen, w, "none"); continue
-        done[w] = push._send(w, "addon", f"{name} hasn't checked in", f"They expected to arrive by now{' — ' + note if note else ''}. Give them a call.", data_of(sid, "watcher", gen), True, strict=True)
-        ours = _mark(db, sid, gen, w, done[w])
-        s = db.get(M.SafeArrival, sid, populate_existing=True); status = s.status if s else None; db.rollback()
-        if status not in ("alerted", None) and done[w] != "none":   # they answered while it was on its way, and "arrived" may have come first
-            push._send(w, "addon", f"{name} arrived safely" if status == "arrived" else f"{name} has answered", "The alert you may just have got is over.", data_of(sid, "correction"), True)
-        if status != "alerted": return _drop_note(db, sid, gen)
-        if not ours: return   # another round has begun: it tells everybody itself
-    if "owner" not in done and "sent" not in done.values():
-        s = _still(db, sid); t = db.get(M.KV, ("sa_told", sid), populate_existing=True); nobody = s is not None and not ((t.value if t else None) or {}).get("watchers"); db.rollback()
-        if nobody: _mark(db, sid, gen, "owner", push._send(uid, "addon", NOBODY if "stored" not in done.values() else "Nobody has been alerted yet", NOT_YET if "stored" in done.values() else LATE, data_of(sid, "owner", gen), True, strict=True))
-    _drop_note(db, sid, gen)
+        step = _begin(db, sid, gen, w)
+        if step in ("over", "other"): return
+        if step != "send": continue
+        said = push._send(w, "addon", f"{name} hasn't checked in", f"They expected to arrive by now{' — ' + note if note else ''}. Give them a call.", data_of(sid, "watcher", gen), True, strict=True, line=line)
+        ours, status = _finish(db, sid, gen, w, said)
+        if status not in ("alerted", None) and said != "none":   # they answered while it was on its way, and "arrived" may have come first
+            push._send(w, "addon", f"{name} arrived safely" if status == "arrived" else f"{name} has answered", "The alert you may just have got is over.", data_of(sid, "correction"), True, line=line)
+        if status != "alerted" or not ours: return   # answered; or another round has begun, and tells everybody itself
+    if text := _end(db, sid, gen):
+        said = push._send(uid, "addon", *text, data_of(sid, "owner", gen), True, strict=True, line=line); _finish(db, sid, gen, "owner", said)
+        change(db, sid, _drop, gen); db.commit()
 
 @by_itself
 def tell(db: Session, budget: float = BUDGET_SEC) -> int:
-    n, end = 0, time.monotonic() + budget
+    n, bad, line, end = 0, 0, {}, time.monotonic() + budget
     while time.monotonic() < end and n < 100:
         try:
             c = claim(db)
             if not c: break
-            n += 1; tell_one(db, *c)
-        except Exception: db.rollback(); n += 1; log.exception("safe arrival not told, again when its pause is over")
-    beat(db, "tell"); return n
+            n += 1; tell_one(db, *c, line)
+        except Exception:
+            db.rollback(); bad += 1; log.exception("safe arrival not told, again when its pause is over")
+            if bad > n: break   # not even a claim
+    if not bad or bad < n: beat(db, "tell")
+    return n
 
 
 # ---- what comes back later ----
@@ -167,21 +225,41 @@ def still_true(db: Session, uid: str, data: dict) -> bool:
 def came_through(db: Session, uid: str, data: dict) -> None:
     """A later try was taken."""
     p = _params(data)
-    if p.get("gen") and p.get("as") in ("watcher", "owner"): _add_told(db, str(p["arrivalId"]), p["gen"], uid if p["as"] == "watcher" else "owner"); db.commit()
+    if not p.get("gen") or p.get("as") not in ("watcher", "owner"): return
+    who = uid if p["as"] == "watcher" else "owner"
+    def f(n):
+        _add_told(n, who)
+        if n.raised and who in (n.raised.get("done") or {}): n.raised["done"] = {**n.raised["done"], who: "sent"}
+    change(db, str(p["arrivalId"]), f, p["gen"]); db.commit()
 
 def not_delivered(db: Session, uid: str, data: dict) -> None:
-    """Expo had taken it and the phone never got it, or a letter was given up: that watcher wasn't told. If nobody was, the owner hears it, once in this round."""
+    """Expo had taken it and the phone never got it, or a letter was given up: that watcher wasn't told. While the clock still tells, it decides at its end; else, if nobody was told, the owner hears it, once in this round."""
     p = _params(data)
     if not p.get("gen") or p.get("as") not in ("watcher", "owner"): return
-    sid, gen = str(p["arrivalId"]), p["gen"]
-    t = db.get(M.KV, ("sa_told", sid), with_for_update=True, populate_existing=True)
-    if not t or (t.value or {}).get("gen") != gen: db.rollback(); return
-    if p["as"] == "owner": t.value = {**t.value, "owner": False}; db.commit(); return
-    left = [w for w in t.value.get("watchers") or [] if w != uid]; t.value = {**t.value, "watchers": left}
-    s = db.get(M.SafeArrival, sid, populate_existing=True)
-    if not left and not t.value.get("owner") and s and s.status == "alerted" and not db.get(M.KV, ("sa_raise", sid), populate_existing=True):
-        db.add(M.KV(ns="sa_raise", key=sid, value={"user": s.user_id, "gen": gen, "lease": 0, "done": {w: "stored" for w in s.watchers or []}}))
-    db.commit()
+    def f(n):
+        if n.told is None: return
+        if p["as"] == "owner": n.told["owner"] = False; return
+        n.told["watchers"] = left = [w for w in n.told.get("watchers") or [] if w != uid]
+        if n.raised is not None:
+            if uid in (n.raised.get("done") or {}): n.raised["done"] = {**n.raised["done"], uid: "failed"}
+        elif not left and not n.told.get("owner") and n.on: n.raised = {"user": n.s.user_id, "gen": p["gen"], "at": M.now_ms(), "lease": 0, "done": {w: "stored" for w in n.s.watchers or []}}
+    change(db, str(p["arrivalId"]), f, p["gen"]); db.commit()
+
+def forget(db: Session, uid: str) -> None:
+    """Erasure: the person's own arrivals lose their notes, others' arrivals and notes lose the person. All arrivals in the order of their id, each before its notes, and no other person's row."""
+    ids = sorted(i for i, o, ws in db.execute(select(M.SafeArrival.id, M.SafeArrival.user_id, M.SafeArrival.watchers)) if o == uid or uid in (ws or []))
+    def own(n): n.raised = n.told = None
+    def other(n):
+        for v, k in ((n.raised, "done"), (n.told, "watchers")):
+            if v and uid in (v.get(k) or ()): v[k] = {w: x for w, x in v[k].items() if w != uid} if k == "done" else [w for w in v[k] if w != uid]
+        if n.s and uid in (n.s.watchers or []): n.s.watchers = [w for w in n.s.watchers if w != uid]; return True
+    for sid in ids:
+        s = db.get(M.SafeArrival, sid, with_for_update=True, populate_existing=True)
+        if not s: continue
+        if s.user_id == uid: change(db, sid, own); continue
+        if not change(db, sid, other) or s.status not in ("active", "alerted") or reachable(db, s): continue
+        if db.scalar(select(M.User.id).where(M.User.id == s.user_id).with_for_update(read=True, key_share=True, skip_locked=True)): db.add(notice(s.user_id, NOBODY, GONE))   # held = being erased too
+        push_now(s.user_id, NOBODY, GONE, sid, "owner")
 
 
 # ---- is the clock running? (in the database: a process without Redis knows only its own loops) ----

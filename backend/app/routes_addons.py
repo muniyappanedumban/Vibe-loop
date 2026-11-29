@@ -340,7 +340,7 @@ def tab_delete(tid: str, u: M.User = Depends(current_user), db: Session = Depend
 # =====================================================================
 # Hush · Safe Arrival
 # =====================================================================
-from .safe_arrival import NOBODY, clock_ok, end_round, locked, notice, push_now, reachable, told, watchers_of as _watchers  # noqa: E402
+from .safe_arrival import GONE, NOBODY, clock_ok, end_round, locked, notice, push_now, reachable, watchers_of as _watchers  # noqa: E402
 
 def sa_mine(db: Session, s: M.SafeArrival) -> dict:
     """For the one who set it up: how many can be told, and a warning when that is nobody."""
@@ -352,8 +352,7 @@ def watchers_blocked(db: Session, a: str, b: str) -> None:
     for s in db.scalars(select(M.SafeArrival).where(M.SafeArrival.user_id.in_((a, b)), M.SafeArrival.status.in_(("active", "alerted")))):
         other = b if s.user_id == a else a
         if other in (s.watchers or []) and not reachable(db, s):
-            body = "Nobody who watches your Safe Arrival can be reached any more. Start it again with someone else."
-            db.add(notice(s.user_id, NOBODY, body)); push_now(s.user_id, NOBODY, body, s.id, "owner")
+            db.add(notice(s.user_id, NOBODY, GONE)); push_now(s.user_id, NOBODY, GONE, s.id, "owner")
 
 def sa_json(db: Session, s: M.SafeArrival) -> dict:
     return {"id": s.id, "note": s.note, "dueAt": s.due_at, "status": s.status, "at": s.at, "closedAt": s.closed_at, "user": who(db, s.user_id),
@@ -367,8 +366,9 @@ def safe_start(b: SafeIn, u: M.User = Depends(current_user), db: Session = Depen
     if any(not are_friends(db, u.id, w) for w in b.watchers): raise HTTPException(400, "Watchers must be in your Squad (friends)")
     was: dict[str, str] = {}   # who watched before, and what they had been told last
     for old in locked(db, u.id):
-        was |= {w: old.status for w in _watchers(db, old) if was.get(w) != "alerted"}
-        old.status = "cancelled"; old.closed_at = M.now_ms(); end_round(db, old.id)   # not "arrived": nobody said so
+        alarmed = end_round(db, old)
+        was |= {w: "alerted" if old.status == "alerted" and w in alarmed else "active" for w in _watchers(db, old) if was.get(w) != "alerted"}
+        old.status = "cancelled"; old.closed_at = M.now_ms()   # not "arrived": nobody said so
     s = M.SafeArrival(user_id=u.id, note=b.note.strip(), watchers=list(dict.fromkeys(b.watchers)), due_at=M.now_ms() + b.minutes * 60_000)
     db.add(s); db.flush()
     title, unsaid = f"{u.name} started a new Safe Arrival", f"{u.name} didn't say they arrived. The alert you got stays unanswered; a new Safe Arrival runs now."
@@ -397,7 +397,7 @@ def safe_act(sid: str, b: SafeAct, u: M.User = Depends(current_user), db: Sessio
     s = next(iter(locked(db, u.id, sid)), None)
     if not s: raise HTTPException(409, "This check-in is already closed")
     was_alerted, name = s.status == "alerted", u.name
-    alarmed = told(db, s) if was_alerted else []; end_round(db, s.id); now_, later = [], []
+    alarmed = end_round(db, s); alarmed = alarmed if was_alerted else []; now_, later = [], []
     if b.action == "extend":
         s.due_at = max(s.due_at, M.now_ms()) + b.minutes * 60_000; s.status = "active"
         when = datetime.fromtimestamp(s.due_at / 1000, timezone.utc).strftime('%H:%M UTC')
