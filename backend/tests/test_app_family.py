@@ -103,3 +103,38 @@ def test_owner_decides_someone_elses_change_and_removal_needs_two(client, admin)
     assert client.post(f"/admin/app-family/changes/{rm['id']}/approve", headers=admin, json={}).status_code == 403
     assert client.post(f"/admin/app-family/changes/{rm['id']}/approve", headers=mk, json={}).status_code == 200
     assert "dendo" not in client.get("/admin/app-family", headers=mk).json()["live"]["apps"]
+
+def _public(url):
+    with SessionLocal() as db: return db.get(M.MediaFile, url.split("/")[-1].split(".")[0]).public
+
+def test_logo_becomes_public_only_on_approval(client, admin):
+    """Fails on the old code, which marked the file public when the change was proposed."""
+    from tests.test_v4 import upload, PNG
+    mk = second_staff(client)
+    no, yes, top = (upload(client, admin, f"{n}.png", PNG)["url"] for n in ("no", "yes", "top"))
+    c1 = client.put("/admin/app-family/apps/dendo", headers=admin, json={**DENDO, "iconUrl": no}).json()
+    assert _public(no) is False
+    assert client.post(f"/admin/app-family/changes/{c1['id']}/reject", headers=mk, json={}).status_code == 200
+    assert _public(no) is False                                                             # rejected: never public
+    c2 = client.put("/admin/app-family/apps/dendo", headers=admin, json={**DENDO, "iconUrl": yes}).json()
+    c3 = client.put("/admin/app-family/section", headers=admin, json={"enabled": True, "title": "Our apps", "topImageUrl": top, "reason": "top image"}).json()
+    assert _public(yes) is False and _public(top) is False
+    assert client.post(f"/admin/app-family/changes/{c2['id']}/approve", headers=mk, json={}).status_code == 200
+    assert _public(yes) is True and _public(top) is False                                   # only what was approved
+    assert client.post(f"/admin/app-family/changes/{c3['id']}/approve", headers=mk, json={}).status_code == 200
+    assert _public(top) is True
+
+def test_logo_rules(client, admin):
+    from tests.test_v4 import upload, PNG
+    mk = second_staff(client)
+    mine, other, held = (upload(client, h, f"{n}.png", PNG)["url"] for h, n in ((admin, "mine"), (mk, "other"), (admin, "held")))
+    put = lambda h, url: client.put("/admin/app-family/apps/dendo", headers=h, json={**DENDO, "iconUrl": url})
+    assert put(admin, other).status_code == 400 and _public(other) is False                 # someone else's private upload
+    c = put(admin, mine).json()
+    assert client.post(f"/admin/app-family/changes/{c['id']}/approve", headers=mk, json={}).status_code == 200
+    assert put(mk, mine).status_code == 200                                                 # already live: a colleague may keep it
+    c = put(admin, held).json()
+    with SessionLocal() as db: db.get(M.MediaFile, held.split("/")[-1].split(".")[0]).scan_status = "pending"; db.commit()
+    assert client.post(f"/admin/app-family/changes/{c['id']}/approve", headers=mk, json={}).status_code == 409
+    assert _public(held) is False
+    assert c["id"] in [x["id"] for x in client.get("/admin/app-family", headers=mk).json()["pending"]]   # still pending, can be tried again

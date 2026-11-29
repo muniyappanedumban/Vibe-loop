@@ -149,13 +149,21 @@ class SectionIn(BaseModel):
 
 APP_URL = r"^(?!(javascript|data|file|vbscript):)[a-zA-Z][a-zA-Z0-9+.-]{1,30}://[^\s<>\"']{0,260}$"
 
-def _publish(db: Session, url: str, a: M.User):
-    if url and url.startswith("/media/"):
-        from .routes_media import mark_public
-        mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
-        if not mf or mf.kind != "image": raise HTTPException(400, "Logo must be an uploaded image")
-        mark_public(db, url, a)
-        if not mf.public: raise HTTPException(400, "Use a logo you uploaded yourself")
+def _logo(db: Session, url: str, proposer_id: str) -> M.MediaFile | None:
+    """The uploaded logo a change names: an image, and the proposer's own upload unless it is already public (an edit that keeps
+    a colleague's live logo). None for an empty or https address."""
+    if not url or not url.startswith("/media/"): return None
+    mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
+    if not mf or mf.kind != "image" or mf.view_once: raise HTTPException(400, "Logo must be an uploaded image")
+    if not mf.public and mf.owner_id != proposer_id: raise HTTPException(400, "Use a logo you uploaded yourself")
+    return mf
+
+def _publish(db: Session, url: str, proposer_id: str):
+    """On approval only. Nothing is marked public for a change that is pending or rejected."""
+    mf = _logo(db, url, proposer_id)
+    if mf is None: return
+    if mf.scan_status != "clean": raise HTTPException(409, "The logo is still held for a safety check")
+    mf.public = True
 
 def _check_links(b: AppIn):
     for name in ("android", "ios", "web"):
@@ -194,14 +202,14 @@ def admin_view(a: M.User = Depends(READ), db: Session = Depends(get_db)):
 def propose_section(b: SectionIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     if b.topIcon not in TOP_ICONS: raise HTTPException(400, f"Top icon: one of {', '.join(TOP_ICONS)}")
     if b.topImageUrl and not (re.match(HTTPS, b.topImageUrl) or re.match(r"^/media/[\w.-]+$", b.topImageUrl)): raise HTTPException(400, "Top image must be https or an upload")
-    _publish(db, b.topImageUrl, a)
+    _logo(db, b.topImageUrl, a.id)
     return _propose(db, a, "section", "section", b.model_dump(exclude={"reason"}), b.reason)
 
 @router.put("/admin/app-family/apps/{aid}")
 def propose_app(aid: str, b: AppIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     if not re.match(r"^[a-z][a-z0-9]{1,30}$", aid): raise HTTPException(400, "App id: lowercase letters and digits")
     _check_links(b)
-    _publish(db, b.iconUrl, a)
+    _logo(db, b.iconUrl, a.id)
     payload = b.model_dump(exclude={"reason"})
     if aid == "vibeloop": payload["selfApp"] = True
     return _propose(db, a, "app", aid, payload, b.reason)
@@ -221,6 +229,7 @@ def decide(cid: str, decision: Literal["approve", "reject"], b: DecideIn, a: M.U
     ch = dict(r.value)
     if ch["byId"] == a.id: raise HTTPException(403, "Another staff member must approve your change")
     if decision == "approve":
+        for f in ("iconUrl", "topImageUrl"): _publish(db, (ch["payload"] or {}).get(f) or "", ch["byId"])
         from .kvutil import kv_lock
         row = kv_lock(db, NS, "live", {})
         cur = live(db) if not row.value else {"section": {**SEED["section"], **(row.value.get("section") or {})}, "apps": dict(row.value.get("apps") if row.value.get("apps") is not None else SEED["apps"])}
