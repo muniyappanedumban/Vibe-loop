@@ -72,7 +72,7 @@ jobs:
           docker restart "$cid"
           for i in $(seq 1 30); do docker exec "$cid" pg_isready -U vibeloop && break; sleep 1; done
       - name: No placeholders in shipped code (EM-23-021)
-        run: python scripts/check_placeholders.py ..
+        run: python ../scripts/check_placeholders.py ..
       - run: alembic upgrade head
       - run: python -m pytest -q -n 4 --durations=15 --timeout=120   # 4 parallel workers (own DB each); slowest 15; any test stuck >2 min fails
 
@@ -143,7 +143,7 @@ jobs:
       - name: gitleaks (whole history)
         run: |
           docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.3 git /repo --config /repo/.gitleaks.toml \
-            --log-opts=--all --redact --no-banner --exit-code 1
+            --log-opts=--all --redact --verbose --no-banner --exit-code 1
 
   e2e:
     name: End-to-end (web build + API)
