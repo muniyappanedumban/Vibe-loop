@@ -35,6 +35,18 @@ def current_user_any(authorization: str = Header(default=""), db: Session = Depe
     """Like current_user but lets a suspended account through — only for appeals, account standing, export and deletion."""
     return _auth(authorization, db, allow_suspended=True)
 
+def signed_in(db: Session, authorization: str) -> M.User | None:
+    """For routes that also answer people who aren't signed in: the person, by the same rules as _auth, or None. Writes nothing."""
+    if not authorization.startswith("Bearer "): return None
+    try: data = decode_access(authorization[7:])
+    except jwt.PyJWTError: return None
+    u = db.get(M.User, str(data.get("sub") or ""))
+    if not u or u.suspended or data.get("tv", 0) != (u.token_version or 0) or (u.settings or {}).get("deletedAt"): return None
+    if sid := data.get("sid"):
+        ses = db.get(M.AuthSession, str(sid))
+        if not ses or ses.user_id != u.id or ses.revoked_at: return None
+    return u
+
 def _auth(authorization: str, db: Session, allow_suspended: bool) -> M.User:
     """Every authenticated request: valid signature + expiry, user exists, token version current (logout-all / suspension
     revoke), and the account is not suspended — checked against the DB on each request, not from token claims."""

@@ -58,7 +58,8 @@ def add_gif(b: GifIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if any(k.value.get("media") == mid for k in mine): raise HTTPException(409, "Already in your GIFs")
     tags = sorted({t.strip().lower()[:24] for t in b.tags if t.strip()})
     gid = secrets.token_hex(8)
-    m.public = True   # sent in chats and shown in the picker; it's the owner's own upload
+    from .media_publish import publish
+    publish(db, m, u.id)   # sent in chats and shown in the picker; it's the owner's own upload
     db.add(M.KV(ns=NS, key=gid, value={"owner": u.id, "media": mid, "url": f"/media/{m.id}.{m.mime.split('/')[1]}", "tags": tags,
                                        "shared": "pending" if b.share else None, "at": M.now_ms()}))
     db.commit(); return {"id": gid, "url": f"/media/{m.id}.{m.mime.split('/')[1]}", "tags": tags, "shared": "pending" if b.share else None}

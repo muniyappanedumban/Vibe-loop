@@ -140,12 +140,17 @@ def process(db: Session, job_row: M.KV) -> str:
         db.commit(); return status
     if not p or p.hidden: return finish("dropped", "Post removed")
     if not FFMPEG: return finish("skipped", "ffmpeg isn't installed on this server — edits apply at playback")
+    from .media_publish import may_publish
+    duet = job.get("duet")
+    for url in [job["src"]] + ([duet["other"]] if duet and duet.get("other") else []):   # what comes out is public, so what goes in must be allowed to be
+        mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
+        if not mf or may_publish(db, mf, p.author_id): return finish("failed", "This video can't be used. Upload it again")
     src_path = path_of(job["src"])
     if not src_path: return finish("failed", "Source video file is missing")
     src_mf = db.get(M.MediaFile, job["src"].split("/")[-1].split(".")[0])
     tmp_vid = os.path.join(media_dir(), f"render-{secrets.token_hex(6)}.mp4"); tmp_jpg = tmp_vid[:-4] + ".jpg"
     edit = {k: v for k, v in (p.edit or {}).items() if k in ("trimStart", "trimEnd", "speed", "captions")}
-    duet, other_path = job.get("duet"), None
+    other_path = None
     try:
         if duet:
             other_path = path_of(duet.get("other") or "")

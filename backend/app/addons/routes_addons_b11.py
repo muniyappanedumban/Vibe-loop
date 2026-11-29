@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, UniqueConstraint, select, func, or_, and_
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db
+from ..private_account import is_private
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
@@ -119,7 +120,7 @@ def hidden_from(db: Session, me: M.User, uid: str, blocked: set | None = None) -
     if uid in (blocked if blocked is not None else blocked_set(db, me)): return True
     t = db.get(M.User, uid)
     if not t or t.suspended: return True
-    return bool((t.profile or {}).get("social_private")) and not follows(db, me.id, uid)
+    return is_private(t) and not follows(db, me.id, uid)
 
 def not_restricted(u: M.User):
     from ..routes_trust import assert_not_restricted
