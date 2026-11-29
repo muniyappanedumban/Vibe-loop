@@ -80,6 +80,17 @@ def refund(cfg: dict, *, link_id: str, amount: int, refund_id: str) -> dict:
 
 def _st(s: str | None) -> str: return {"SUCCESS": "processed", "CANCELLED": "failed", "FAILED": "failed"}.get((s or "").upper(), "processing")
 
+def find_refund(cfg: dict, *, link_id: str, refund_id: str) -> dict | None:
+    """Our refund id is the gateway's too. None (404) is NOT treated as proof that there isn't one (unproven without a test account)."""
+    oid = _order_of_link(cfg, link_id)
+    try: r = httpx.get(f"{base(cfg)}/orders/{oid}/refunds/{refund_id}", headers=headers(cfg), timeout=TIMEOUT)
+    except httpx.HTTPError as e: raise ProviderError(f"Cashfree unreachable ({type(e).__name__})")
+    if r.status_code == 404: return None
+    if r.status_code != 200: raise ProviderError(f"Cashfree refund search failed — {err_text(r)}")
+    x = body_of("Cashfree", r)
+    if x.get("refund_id") != refund_id: raise ProviderError("Cashfree sent an unreadable answer")
+    return {"ref": x.get("cf_refund_id"), "amount": paise(x.get("refund_amount")), "status": _st(x.get("refund_status"))}
+
 def refund_status(cfg: dict, *, link_id: str, refund_id: str) -> str:
     oid = _order_of_link(cfg, link_id)
     try: r = httpx.get(f"{base(cfg)}/orders/{oid}/refunds/{refund_id}", headers=headers(cfg), timeout=TIMEOUT)

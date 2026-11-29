@@ -74,6 +74,18 @@ def refund(cfg: dict, *, link_id: str, amount: int, refund_id: str) -> dict:
                                                  auth=(cfg["keyId"], cfg["keySecret"]), timeout=TIMEOUT), "refund")
     return {"ref": j.get("id"), "status": {"processed": "processed", "failed": "failed"}.get(j.get("status"), "processing")}
 
+def find_refund(cfg: dict, *, link_id: str, refund_id: str) -> dict | None:
+    """The gateway's refund carrying OUR id, or None. None is NOT proof that there isn't one (unproven without a test account)."""
+    pid = _payment_of_link(cfg, link_id)
+    try: r = httpx.get(f"{BASE}/payments/{pid}/refunds", params={"count": 100}, auth=(cfg["keyId"], cfg["keySecret"]), timeout=TIMEOUT)
+    except httpx.HTTPError as e: raise ProviderError(f"Razorpay unreachable ({type(e).__name__})")
+    if r.status_code != 200: raise ProviderError(f"Razorpay refund search failed — {err_text(r)}")
+    items = body_of("Razorpay", r).get("items")
+    if not isinstance(items, list): raise ProviderError("Razorpay sent an unreadable answer")
+    mine = [x for x in items if isinstance(x, dict) and ((x.get("notes") or {}) if isinstance(x.get("notes"), dict) else {}).get("refundId") == refund_id]
+    if len(mine) > 1: raise ProviderError("More than one refund carries this id")
+    return {"ref": mine[0].get("id"), "amount": mine[0].get("amount"), "status": {"processed": "processed", "failed": "failed"}.get(mine[0].get("status"), "processing")} if mine else None
+
 def refund_status(cfg: dict, refund_ref: str) -> str:
     try: r = httpx.get(f"{BASE}/refunds/{refund_ref}", auth=(cfg["keyId"], cfg["keySecret"]), timeout=TIMEOUT)
     except httpx.HTTPError as e: raise ProviderError(f"Razorpay unreachable ({type(e).__name__})")

@@ -52,6 +52,90 @@ def test_the_order_is_not_locked_while_the_gateway_is_called(client, admin, oid,
     monkeypatch.setattr(razorpay, "refund", f)
     assert client.post(f"/admin/money/refunds/{rid}/send", headers=admin).status_code == 200 and st(oid) == "refunded"
 
+# ---------- unclear refunds ----------
+def lookup(monkeypatch, x):
+    def f(cfg, **k):
+        if isinstance(x, Exception): raise x
+        return x
+    monkeypatch.setattr(razorpay, "find_refund", f)
+@pytest.fixture()
+def unclear(client, admin, oid, cfg, monkeypatch):
+    rid = new(client, admin, oid).json()["id"]
+    def f(c, **k): raise ProviderError("?")
+    monkeypatch.setattr(razorpay, "refund", f); assert client.post(f"/admin/money/refunds/{rid}/send", headers=admin).status_code == 503
+    return rid
+def fail(c, h, rid): return c.put(f"/admin/money/refunds/{rid}", json={"status": "failed"}, headers=h)
+FOUND = {"ref": "rfnd_9", "amount": 10000, "status": "failed"}
+
+@pytest.mark.parametrize("x", [ProviderError("down"), None, {**FOUND, "status": "processed"}, {**FOUND, "status": "processing"}, {**FOUND, "amount": 1}])
+def test_an_unclear_refund_cannot_be_called_failed_without_proof(client, admin, oid, unclear, monkeypatch, x):
+    lookup(monkeypatch, x); r = fail(client, admin, unclear)
+    assert r.status_code == 409 and rst(unclear) == "processing" and new(client, admin, oid).status_code == 409   # the amount stays reserved
+    assert "again" not in r.json()["detail"].lower() and "retry" not in r.json()["detail"].lower()
+
+def test_with_proof_it_still_needs_a_second_person_who_looks_again(client, admin, unclear, monkeypatch):
+    from tests.test_admin_roles import as_role
+    lookup(monkeypatch, FOUND); r = fail(client, admin, unclear); assert r.status_code == 202 and rst(unclear) == "processing"
+    U = f"/admin/approvals/requests/{r.json()['request']['id']}/approve"; assert client.post(U, headers=admin).status_code == 403
+    h = as_role(client, "finance_admin"); lookup(monkeypatch, {**FOUND, "status": "processed"})
+    assert client.post(U, headers=h).json()["status"] == "failed" and rst(unclear) == "processing"     # the request failed, not the refund
+    lookup(monkeypatch, FOUND); r = fail(client, admin, unclear)
+    assert client.post(f"/admin/approvals/requests/{r.json()['request']['id']}/approve", headers=h).json()["status"] == "executed" and rst(unclear) == "failed"
+
+@pytest.mark.parametrize("status", ["processed", "failed"])
+def test_a_paid_event_on_a_failed_refund_is_booked_and_reported_once(client, admin, oid, status):
+    rid = new(client, admin, oid).json()["id"]; assert fail(client, admin, rid).status_code == 200 and refund_rows(oid) == 0
+    for _ in range(2):
+        with SessionLocal() as db: RC.on_refund_event(db, "razorpay", {"refundId": rid, "ref": "rfnd_9", "status": status}); db.commit()
+    paid = status == "processed"; assert rst(rid) == status and refund_rows(oid) == int(paid) and st(oid) == ("refunded" if paid else "paid")
+    with SessionLocal() as db: assert db.query(M.Audit).filter_by(action="refund.failed_was_paid").count() == int(paid) == db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.startswith(oid)).count()
+
+@pytest.mark.parametrize("x,after", [({**FOUND, "status": "processed"}, "processed"), (FOUND, "failed"), (None, "processing"), (ProviderError("down"), "processing")])
+def test_sync_settles_a_lost_answer_only_from_what_the_gateway_lists(client, admin, oid, unclear, monkeypatch, x, after):
+    lookup(monkeypatch, x)
+    with SessionLocal() as db: RC.sync_processing(db)
+    assert rst(unclear) == after and refund_rows(oid) == int(after == "processed")
+
+def test_sync_holds_nothing_while_asking_and_keeps_what_it_settled(client, admin, cfg, monkeypatch):
+    from sqlalchemy import text
+    ids = []
+    for i in range(3):
+        with SessionLocal() as db:
+            o = M.Order(user_id="usr_riya", kind="product", ref_id="prd_zine", creator_id="u4", amount=10000, provider="razorpay", provider_ref=f"pl_{i}"); db.add(o); db.commit(); mark_paid(db, o.id, "razorpay")
+            r = R.Refund(order_id=o.id, amount=10000, reason="t", requested_by="@a", status="processing", provider_ref=f"rf{i}"); db.add(r); db.commit(); ids.append((r.id, o.id))
+    asked, oo = [], dict(ids); rf = {f"rf{i}": rid for i, (rid, _) in enumerate(ids)}
+    def status(c, ref):
+        with SessionLocal() as db:
+            for _, oid_ in ids: db.get(M.Order, oid_, with_for_update={"nowait": True})
+            assert not db.scalar(text("select count(*) from pg_stat_activity where datname = current_database() and state like 'idle in transaction%' and pid <> pg_backend_pid()"))
+        asked.append(rf[ref])
+        if len(asked) == 3: raise RuntimeError("the process has a bad moment on the last one")
+        return "processed"
+    monkeypatch.setattr(razorpay, "refund_status", status)
+    with SessionLocal() as db: out = RC.sync_processing(db)
+    assert asked == sorted(oo) and out == {"checked": 3, "settled": 2, "errors": 1}
+    assert [rst(x) for x in asked] == ["processed", "processed", "processing"]
+
+def test_two_syncs_at_once_finish_and_count_once(client, admin, oid, cfg, monkeypatch):
+    rid = new(client, admin, oid).json()["id"]
+    with SessionLocal() as db: r = db.get(R.Refund, rid); r.status, r.provider_ref = "processing", "rf"; db.commit()
+    bar = threading.Barrier(2, timeout=5); monkeypatch.setattr(razorpay, "refund_status", lambda c, ref: (bar.wait(), "processed")[1])
+    def go():
+        with SessionLocal() as db: return RC.sync_processing(db)
+    both(go); assert rst(rid) == "processed" and refund_rows(oid) == 1 and st(oid) == "refunded"
+
+def test_razorpay_lookup_matches_only_our_id(monkeypatch):
+    c = {"keyId": "k", "keySecret": "s"}; monkeypatch.setattr(razorpay, "_payment_of_link", lambda *a: "pay_1"); monkeypatch.setattr(resilience, "_sleep", lambda s: None)
+    class Resp:
+        def __init__(self, code, j): self.status_code, self.j, self.text = code, j, ""
+        def json(self): return self.j
+    def go(code, j): resilience.reset(); monkeypatch.setattr(httpx, "get", lambda *a, **k: Resp(code, j)); return razorpay.find_refund(c, link_id="l", refund_id="rf_1")
+    mine = {"id": "rfnd_1", "amount": 5, "status": "processed", "notes": {"refundId": "rf_1"}}
+    assert go(200, {"items": [{**mine, "notes": []}, {**mine, "notes": {"refundId": "rf_2"}}]}) is None and go(200, {"items": [mine]}) == {"ref": "rfnd_1", "amount": 5, "status": "processed"}
+    for bad in ((200, {}), (500, {}), (404, {}), (200, {"items": [mine, mine]}), (200, [])):
+        with pytest.raises(ProviderError): go(*bad)
+    resilience.reset()
+
 def test_adapter_tells_refused_from_unclear(monkeypatch):
     c = {"keyId": "k", "keySecret": "s"}; monkeypatch.setattr(razorpay, "_payment_of_link", lambda *a: "pay_1")
     class Resp:
