@@ -287,15 +287,23 @@ def resolve_with(ls: dict, country: str, zone: str, slab: str, lang: str, ver: i
     for m, name in (cfg.get("moduleNames") or {}).items():  # admin-renamed modules, unless the lang layer overrides
         for k in (f"module.{m}", f"module.{m.capitalize()}"):
             if k not in lang_strings and f"module.{m}" not in lang_strings: strings[k] = name
-    if cfg.get("features", {}).get("navV2"):
-        cfg["nav"] = {m: deep_merge(copy.deepcopy(NAV_V2[m]), cfg.get("navV2", {}).get(m, [])) for m in ("social", "chat")}
-        cfg["navAlias"] = NAV_V2_ALIAS
+    # Both tab sets are resolved here; nav_tabs() picks one at the very end, once schedules, holds and rollouts have spoken.
+    cfg[NAV_V2_KEY] = {m: deep_merge(copy.deepcopy(NAV_V2[m]), cfg.get("navV2", {}).get(m, [])) for m in ("social", "chat")}
     cfg.pop("navV2", None)
-    for mod in cfg["nav"].values():
+    for mod in [*cfg["nav"].values(), *cfg[NAV_V2_KEY].values()]:
         for it in mod: it["label"] = strings.get(f"nav.{it['key']}", it["label"])
     for lst in MENU_LISTS:  # translated menu labels: languages.strings "menu.<list>.<key>"
         for it in (cfg.get("menus") or {}).get(lst, []): it["label"] = strings.get(f"menu.{lst}.{it['key']}", it["label"])
     return {"version": ver, "resolvedFor": {"country": country, "zone": zone, "slab": slab, "lang": lang}, **cfg}
+
+NAV_V2_KEY = "_navV2"  # internal: never leaves resolve()
+
+def nav_tabs(cfg: dict) -> dict:
+    """The V2 tabs follow the FINAL value of features.navV2 (layers, then schedules, then holds / modes / rollouts / dependencies), so the
+    switch and the tabs can never disagree. Shallow copy only: the cached config is never changed."""
+    out = {k: v for k, v in cfg.items() if k != NAV_V2_KEY}
+    if cfg["features"].get("navV2"): out["nav"] = cfg[NAV_V2_KEY]; out["navAlias"] = NAV_V2_ALIAS
+    return out
 
 def followers(db: Session, uid: str) -> int:
     return db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == uid)) or 0
@@ -340,11 +348,11 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     from .feature_schedule import apply as _sched  # EM-02-031: time-boxed feature switches (overlay, never cached)
     cfg = _sched(cfg, m.get("schedules") or [], zone)
     # after the schedules, so a hold, rollout or protected key wins over a schedule that turns something on (deny wins)
-    if not narrow: return cfg
+    if not narrow: return nav_tabs(cfg)
     from . import feature_registry as FR  # §04: protected keys, holds, dependencies, per-user rollout cohorts (deny wins)
     feats, _ = FR.apply(cfg["features"], m.get("rollouts") or {}, m.get("holds") or {}, user.id if user else None,
                         m.get("modes") or {}, cfg.get("modules") or {}, client)
-    return {**cfg, "features": feats, "featureModes": FR.modes_out(m.get("modes") or {}, feats)}
+    return nav_tabs({**cfg, "features": feats, "featureModes": FR.modes_out(m.get("modes") or {}, feats)})
 
 def validate_layer(key: str, override, existing: dict) -> str | None:
     """Return an error message, or None if the layer is valid."""
@@ -393,7 +401,7 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
         for mod, on in cfg["modules"].items():
             if on and not any(i.get("enabled", True) for i in cfg["nav"].get(mod, [])):
                 return f"At least one {mod} nav item must stay enabled while the {mod} module is on"
-            if on and cfg["features"].get("navV2") and not any(i.get("enabled", True) for i in deep_merge(copy.deepcopy(NAV_V2[mod]), cfg.get("navV2", {}).get(mod, []))):
+            if on and not any(i.get("enabled", True) for i in deep_merge(copy.deepcopy(NAV_V2[mod]), cfg.get("navV2", {}).get(mod, []))):
                 return f"At least one {mod} V2 nav item must stay enabled while the {mod} module is on"
         if not any(i.get("route") == "SettingsHub" and i.get("enabled", True) for i in (cfg.get("menus") or {}).get("profile", [])):
             return "menus.profile must keep an enabled Control Room (SettingsHub) item, so nobody is locked out of their settings"
