@@ -217,3 +217,13 @@ def test_money_privacy_and_safety_keys_refuse_client_limits(client, admin):
     for body in ({"platforms": ["android"]}, {"minAppVersion": "2.0.0"}):
         r = client.put("/admin/features/modes/sealed", headers=admin, json={"mode": "on", "reason": "limit test", **body}); assert r.status_code == 422, r.text
     with SessionLocal() as db: assert FR.modes(db) == before
+
+def test_second_names_of_guarded_keys_refuse_limits_too(client, admin):
+    for k in ("glow.follow", "glow.local", "hush.vault"):
+        r = client.put(f"/admin/features/modes/{k}", headers=admin, json={"mode": "on", "platforms": ["ios"], "reason": "limit test"}); assert r.status_code == 422, (k, r.text)
+
+def test_the_three_unregistered_gates_can_be_held():
+    from app import config_resolver as R, feature_registry as FR
+    for k in ("lifeReel", "broadcastChannels", "shoppingTags"):
+        assert R.BASE["features"][k] is True                                  # unchanged behaviour
+        assert FR.apply(dict(R.BASE["features"]), {}, {k: {"kind": "emergency"}}, "u1")[0][k] is False
