@@ -56,11 +56,9 @@ def admin_e2ee(a: M.User = Depends(perm("security")), db: Session = Depends(get_
 
 # ---------- Blink (spark) viewers + replies ----------
 def live_spark(db: Session, sid: str, u: M.User) -> M.Spark:
+    from .blink_rule import Viewer
     s = db.get(M.Spark, sid[:40])
-    if not s or (s.expires_at or s.at + 86_400_000) <= M.now_ms(): raise HTTPException(404, "Blink not found")
-    if s.author_id != u.id:
-        if blocked_between(db, s.author_id, u.id): raise HTTPException(404, "Blink not found")
-        if s.close and not ((f := db.get(M.Friend, (s.author_id, u.id))) and f.close): raise HTTPException(404, "Blink not found")
+    if not s or not Viewer(db, u).sees(s): raise HTTPException(404, "Blink not found")
     return s
 
 @router.post("/sparks/{sid}/view")

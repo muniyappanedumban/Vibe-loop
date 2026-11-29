@@ -50,9 +50,9 @@ def _own_ids(db: Session, u: M.User, ids: list[str]) -> list[str]:
     if missing := [i for i in ids if i not in owned]: raise HTTPException(400, f"Not your Blinks: {', '.join(missing[:5])}")
     return ids
 
-def hl_json(db: Session, h: Highlight, viewer_is_owner: bool) -> dict:
+def hl_json(db: Session, h: Highlight, viewer_is_owner: bool, viewer=None) -> dict:
     sparks = {s.id: s for s in db.scalars(select(M.Spark).where(M.Spark.id.in_(h.spark_ids or [""])))}
-    items = [blink_json(sparks[i]) for i in (h.spark_ids or []) if i in sparks and (viewer_is_owner or not sparks[i].close)]
+    items = [blink_json(sparks[i]) for i in (h.spark_ids or []) if i in sparks and (viewer_is_owner or (not sparks[i].close and viewer is not None and viewer.sees(sparks[i], kept=True)))]
     return {"id": h.id, "title": h.title, "hue": h.hue, "position": h.position, "at": h.at, "count": len(items),
             "cover": items[0] if items else None, "items": items}
 
@@ -104,5 +104,7 @@ def delete_highlight(hid: str, u: M.User = Depends(current_user), db: Session = 
 @router.get("/users/{uid}/highlights")
 def user_highlights(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t = profile_owner(db, uid, u)
-    out = [hl_json(db, h, t.id == u.id) for h in db.scalars(select(Highlight).where(Highlight.owner_id == t.id).order_by(Highlight.position, Highlight.at))]
+    from .blink_rule import Viewer
+    v = Viewer(db, u)
+    out = [hl_json(db, h, t.id == u.id, v) for h in db.scalars(select(Highlight).where(Highlight.owner_id == t.id).order_by(Highlight.position, Highlight.at))]
     return [h for h in out if h["count"] > 0 or t.id == u.id]
