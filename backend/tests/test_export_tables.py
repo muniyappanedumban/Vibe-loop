@@ -55,7 +55,7 @@ def test_no_side_gets_the_others_id_unless_they_chose_them():
     assert {(t, c) for t, s in X.TWO.items() for cols in s.values() for c in cols if (t, c) in fk} == chosen
 
 
-def test_every_two_person_row_keeps_the_other_side_out():
+def test_every_two_person_row_keeps_the_other_side_out(client):
     """Words and ids of one side never reach the other side's export, for every table and side, with real rows."""
     from sqlalchemy import Boolean, Integer, BigInteger, Float, JSON, text
     left = []
@@ -83,7 +83,7 @@ def test_every_two_person_row_keeps_the_other_side_out():
     assert left == []
 
 
-def test_an_unclassified_table_is_left_out_and_named(monkeypatch):
+def test_an_unclassified_table_is_left_out_and_named(client, monkeypatch):
     monkeypatch.setattr(X, "OWN", {t: c for t, c in X.OWN.items() if t != "drafts"})
     with SessionLocal() as db: out, missing = T.export_other_tables(db, "u4")
     assert "drafts" in missing and "drafts" not in out
