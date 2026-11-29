@@ -314,7 +314,9 @@ def review_creative(crid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Ses
         flags = check(db, cr, c) if c else []
         if any(f["level"] == "block" for f in flags): raise HTTPException(400, "Brand-safety block flags must be fixed by the advertiser first")
         for m in cr.media or []:
-            if (mf := db.get(M.MediaFile, m.get("mediaId") or "")): mf.public = True  # approved ad media is public content
+            if (mf := db.get(M.MediaFile, m.get("mediaId") or "")):
+                from .media_publish import publish
+                publish(db, mf, mf.owner_id)  # approved ad media is public content
     elif not b.note.strip(): raise HTTPException(400, "Tell the advertiser why it was rejected")
     cr.status = "approved" if b.action == "approve" else "rejected"; cr.review_note, cr.reviewed_by = b.note, a.handle
     adv = db.get(A.Advertiser, cr.advertiser_id)
