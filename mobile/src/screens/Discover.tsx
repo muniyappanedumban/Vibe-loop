@@ -42,7 +42,7 @@ export function Explore({ navigation }: any) {
       <SponsoredCard place="explore" />
       <View style={s.grid}>
         {grid.map((p, i) => (
-          <Pressable key={p.id} onPress={() => navigation.navigate('Comments', { id: p.id })} style={[s.cell, i % 7 === 0 && s.big]} accessibilityLabel={p.text}>
+          <Pressable accessibilityRole="button" key={p.id} onPress={() => navigation.navigate('Comments', { id: p.id })} style={[s.cell, i % 7 === 0 && s.big]} accessibilityLabel={p.text}>
             <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={i % 7 === 0 ? 250 : 124} radius={4}>
               {(p as any).mediaKind === 'video' || p.kind === 'motion' ? <View style={s.badge}><Icon name="play" size={12} color="#fff" /></View> : null}
             </Media>
