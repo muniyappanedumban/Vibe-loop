@@ -4,15 +4,18 @@ import { botFields } from './botcheck';
 import { useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { call, online, useSession, saveAccountToken, activateAccount, forgetAccount } from './api';
+import { onLeave, same, scope } from './accountScope';
 import { useStore } from '../store/useStore';
 import { useSocial } from '../store/useSocial';
 import './outbox';
 import { rememberTicket, forgetTicket, withTicket } from './signupTicket';  // registers the outbox purge used by forgetAccount
 import './sectionsOpenStore';  // registers its forget hook at start-up, before any sign-out or expired refresh (vibeloop5)
 
-let refreshing: Promise<void> | null = null;
+let refreshing: Promise<void> | null = null; let turn = 0;
+onLeave(() => { refreshing = null; turn++; useStore.getState().reset(); useSocial.setState(useSocial.getInitialState(), true); });
 export async function bootstrap() {
-  const d = await call<any>('GET', '/bootstrap');
+  const mine = scope(), t = ++turn;
+  const d = await call<any>('GET', '/bootstrap'); if (!same(mine) || t !== turn) return;   // another account's, or an older answer than one that started later
   // An older server may leave out lists this app reads; missing or wrong-typed lists become empty so no screen crashes.
   const L = (v: any) => (Array.isArray(v) ? v : []);
   const O = (v: any) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -29,14 +32,15 @@ export async function bootstrap() {
   }));
   useSession.setState({ lastSync: Date.now(), error: null });
   // Pending follow requests I sent (private accounts) → "Requested" state on follow buttons. 403 = feature off.
-  call<any>('GET', '/follow/requests').then(r => useSocial.setState({ requested: (r.outgoing ?? []).map((x: any) => x.user?.id).filter(Boolean) })).catch(() => useSocial.setState({ requested: [] }));
+  call<any>('GET', '/follow/requests').then(r => same(mine) && useSocial.setState({ requested: (r.outgoing ?? []).map((x: any) => x.user?.id).filter(Boolean) })).catch(() => same(mine) && useSocial.setState({ requested: [] }));
 }
-export function refresh() { if (!online()) return Promise.resolve(); return (refreshing ??= bootstrap().catch(e => { useSession.setState({ error: e.message }); }).finally(() => { refreshing = null; })); }
+export function refresh() { if (!online()) return Promise.resolve(); if (refreshing) return refreshing; const mine = scope(); const p: Promise<void> = bootstrap().catch(e => { if (same(mine)) useSession.setState({ error: e.message }); }).finally(() => { if (refreshing === p) refreshing = null; }); return (refreshing = p); }
 
 /** Fire-and-forget server write (no-op in offline demo mode). */
 export function bg<T = any>(method: string, path: string, body?: any, apply?: (r: T) => void) {
   if (!online()) return;
-  call<T>(method, path, body).then(r => apply?.(r)).catch(e => { useSession.setState({ error: e.message }); refresh(); });
+  const mine = scope();
+  call<T>(method, path, body).then(r => { if (same(mine)) apply?.(r); }).catch(e => { if (!same(mine)) return; useSession.setState({ error: e.message }); refresh(); });
 }
 /** Awaited server write for flows that must not be optimistic (publish, payout, reactions). */
 export async function must<T = any>(method: string, path: string, body?: any): Promise<T> { return call<T>(method, path, body); }

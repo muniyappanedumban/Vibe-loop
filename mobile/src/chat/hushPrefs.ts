@@ -2,6 +2,7 @@
 // Chat UI (ChatRoom, CallScreen, app lock) reads them from here.
 import { create } from 'zustand';
 import { call, online } from '../lib/api';
+import { onLeave, same, scope } from '../lib/accountScope';
 
 type Who = 'everyone' | 'friends' | 'nobody';
 export type HushPrefs = {
@@ -23,6 +24,7 @@ export const useHushPrefs = create<S>()((set, get) => ({
   set: p => set({ prefs: { ...HUSH_DEFAULTS, ...p }, loaded: true }),
   async load(force) {
     if ((get().loaded && !force) || !online()) return;
-    try { const r = await call<{ settings: HushPrefs }>('GET', '/me/hush-settings'); get().set(r.settings); } catch { /* keep defaults */ }
+    const mine = scope(); try { const r = await call<{ settings: HushPrefs }>('GET', '/me/hush-settings'); if (same(mine)) get().set(r.settings); } catch { /* keep defaults */ }
   },
 }));
+onLeave(() => useHushPrefs.setState({ prefs: HUSH_DEFAULTS, loaded: false }));

@@ -19,8 +19,9 @@ const set = (fn: (s: S) => Partial<S>) => useOutbox.setState(fn as any);
 registerOutboxPurge(account => set(s => ({ items: s.items.filter(i => i.account !== account) })));
 const patch = (id: string, p: Partial<OutItem>) => set(s => ({ items: s.items.map(i => (i.id === id ? { ...i, ...p } : i)) }));
 
-export function enqueue(it: Omit<OutItem, 'status' | 'at' | 'account'>) {
-  const account = useSession.getState().activeId ?? 'demo';
+/** `owner`: whose item it is, when that was known earlier than now (a send that failed after an account switch is still its author's). */
+export function enqueue(it: Omit<OutItem, 'status' | 'at' | 'account'>, owner?: string | null) {
+  const account = owner ?? useSession.getState().activeId ?? 'demo';
   set(s => ({ items: [...s.items.filter(x => x.id !== it.id), { ...it, account, status: 'queued', at: Date.now() }] }));
   flush();
 }
