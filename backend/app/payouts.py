@@ -49,7 +49,8 @@ class PayoutTransfer(Base):
 
 
 def kyc_settings(db: Session) -> dict:
-    r = db.get(M.KV, ("money", "kyc")); return {**KYC_DEFAULTS, **((r.value if r else None) or {})}
+    r = db.get(M.KV, ("money", "kyc")); v = r.value if r else {}
+    s = {**KYC_DEFAULTS, **(v if isinstance(v, dict) else {"required": True})}; return {**s, "required": s["required"] is not False}   # only a stored false lets a payout go without KYC
 
 def kyc_ok(db: Session, creator_id: str) -> bool:
     if not kyc_settings(db)["required"]: return True

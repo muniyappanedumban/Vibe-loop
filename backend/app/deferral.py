@@ -37,7 +37,7 @@ class DeferralSchedule(Base):
 
 
 def on(db: Session) -> bool:
-    r = db.get(M.KV, ("money", "deferral")); return bool(((r.value if r else None) or {}).get("enabled", True))
+    r = db.get(M.KV, ("money", "deferral")); v = r.value if r else {}; return not (isinstance(v, dict) and v.get("enabled") is False)
 
 def period_for(db: Session, o: M.Order) -> tuple[int, int]:
     from .routes_subs import period_ms

@@ -76,7 +76,8 @@ def _gates(headers: dict, path: str, raw_path: str, method: str = "GET"):
         db = SessionLocal()
         try: flag = db.scalar(select(M.KV).where(M.KV.ns == "kill", M.KV.key == k))
         finally: db.close()
-        if flag and (flag.value or {}).get("on"):
+        from .v2common import stopped
+        if flag and stopped(flag.value):
             return 503, f"{k.capitalize()} is paused by the platform (kill switch)", []
     if area := config_area(raw_path):
         from .routes_config import optional_user

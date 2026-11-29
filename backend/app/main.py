@@ -384,7 +384,8 @@ class PublishIn(BaseModel): visibility: str = Field(max_length=20); approvalToke
 @app.post("/loops/{loop_id}/publish")
 def publish(loop_id: str, b: PublishIn, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
     l = own_loop(db, u, loop_id)
-    if (flag := db.get(M.KV, ("kill", "publishing"))) and flag.value.get("on"): raise HTTPException(503, "Publishing is paused by the platform (kill switch)")
+    from .v2common import stopped
+    if (flag := db.get(M.KV, ("kill", "publishing"))) and stopped(flag.value): raise HTTPException(503, "Publishing is paused by the platform (kill switch)")
     sc = loop_score(l, db.scalars(select(M.Reaction).where(M.Reaction.loop_id == l.id)).all())
     if sc is None or sc < l.min_score: raise HTTPException(409, f"Loop Score must reach {l.min_score}")
     need = ["rights", "music", "consent"] + (["synthetic"] if any(d.get("synthetic") for d in l.drafts) else [])
@@ -404,7 +405,8 @@ def balance(db, u) -> int:
 class PayoutIn(BaseModel): amount: float = Field(gt=0, le=100_000_000); approvalToken: str = Field(max_length=2048)  # rupees
 @app.post("/payouts")
 def request_payout(b: PayoutIn, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
-    if (flag := db.get(M.KV, ("kill", "payouts"))) and flag.value.get("on"): raise HTTPException(503, "Payouts are paused by the platform (kill switch)")
+    from .v2common import stopped
+    if (flag := db.get(M.KV, ("kill", "payouts"))) and stopped(flag.value): raise HTTPException(503, "Payouts are paused by the platform (kill switch)")
     from . import ledger
     from .routes_money import settings as money_settings
     paise = round(b.amount * 100); minimum = int(money_settings(db)["minPayout"])
@@ -752,7 +754,9 @@ def kv_put(ns: str, key: str, value: dict, a: M.User = Depends(perm("config")), 
     if ns == "kill":
         from . import makerchecker as _MCk
         cur = db.get(M.KV, (ns, key), with_for_update=True, populate_existing=True)
-        if cur and (cur.value or {}).get("on") and not value.get("on") and (g := _MCk.stop_off(db, a, "kill.off", {"key": key}, f"take the stop '{key}' off")): return g
+        if not isinstance(value.get("on"), bool): raise HTTPException(400, "on must be true or false")
+        from .v2common import stopped
+        if cur and stopped(cur.value) and value["on"] is False and (g := _MCk.stop_off(db, a, "kill.off", {"key": key}, f"take the stop '{key}' off")): return g
     db.merge(M.KV(ns=ns, key=key, value=value)); audit(db, a.handle, f"{ns}.set", f"{key}={value}"); db.commit(); return {"ok": True}
 def _kill_off(db: Session, p: dict, ap: M.User):
     db.merge(M.KV(ns="kill", key=p["key"], value={"on": False})); audit(db, ap.handle, "kill.set", f"{p['key']}=off (second person)"); db.commit(); return {"ok": True}

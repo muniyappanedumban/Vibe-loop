@@ -97,14 +97,18 @@ def can_message(db: Session, me: M.User, target: M.User):
 def chat_notice(db: Session, user_id: str, kind: str, title: str, body: str = "", route: str | None = None, params: dict | None = None):
     db.add(M.Notice(user_id=user_id, kind=kind, title=title[:200], body=body[:500], route=route, params=params, module="chat"))
 
+def stopped(v) -> bool:
+    """The value of an emergency stop. No row, or {"on": false}: running. Anything nobody can read: stopped, that is what it is there for."""
+    return v is not None and not (isinstance(v, dict) and v.get("on") is False)
+
 PAYOUTS_STOPPED = "Payouts are stopped by the platform (kill switch). Nothing was sent or approved. What a provider already has is not affected."
 def payouts_stopped(db: Session):
     """Call it once the payout's row is locked. Read from the database, not from this session: the switch may have been thrown while we waited."""
     from .pay_orders import PayError
     v = db.scalar(select(M.KV.value).where(M.KV.ns == "kill", M.KV.key == "payouts"))
-    if v and v.get("on"): raise PayError(503, PAYOUTS_STOPPED, "payouts_stopped")
+    if stopped(v): raise PayError(503, PAYOUTS_STOPPED, "payouts_stopped")
 
 def kill_on(db: Session, key: str) -> bool:
-    f = db.get(M.KV, ("kill", key)); return bool(f and (f.value or {}).get("on"))
+    return stopped(db.scalar(select(M.KV.value).where(M.KV.ns == "kill", M.KV.key == key)))
 
 LENS_KEYS = set("none,warm,cool,noir,neon,vintage,festival,city,mood,sparkle,chai,mint,dusk,blush,arctic,matcha,velvet,sunburst,citrus,ocean,lilac,ember,slate,peach,volt,cocoa,aurora,rosegold,midnight,polaroid,film,cinema,grid,vignette,glitch,heartframe,cinematic,portrait,natural,hushglow,lightleak,diwali,holi,pongal,onam,ugadi,eid".split(","))
