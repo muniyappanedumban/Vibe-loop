@@ -121,11 +121,11 @@ export function Trust() {
 }
 
 const SET_SECTIONS = [
-  { key: 'account', t: 'Account & security', d: 'Profile, two-factor, biometrics, sessions', icon: 'lock' },
-  { key: 'privacy', t: 'Privacy & data', d: 'Who can join, visibility, export, deletion', icon: 'eye' },
+  { key: 'account', t: 'Account & security', d: 'Profile, two-factor, devices, sessions', icon: 'lock' },
+  { key: 'privacy', t: 'Privacy & data', d: 'Visibility, export, consents, deletion', icon: 'eye' },
   { key: 'notifications', t: 'Notifications', d: 'Push categories, quiet hours', icon: 'bell' },
-  { key: 'creation', t: 'Creation & costs', d: 'AI caps, render quality, language', icon: 'wand' },
-  { key: 'monetisation', t: 'Monetisation', d: 'Payout minimum, currency', icon: 'wallet' },
+  { key: 'creation', t: 'Creation & costs', d: 'Upload quality', icon: 'wand' },
+  { key: 'monetisation', t: 'Monetisation', d: 'Payout details and minimum', icon: 'wallet' },
   { key: 'audit', t: 'Audit trail', d: 'Everything you did on this device', icon: 'shield' },
 ];
 function AppearanceCard() {

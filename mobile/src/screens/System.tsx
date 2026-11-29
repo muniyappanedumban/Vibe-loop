@@ -7,10 +7,11 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Chip, Row, Toggle, Section, Btn, useToast, Tag } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { useStore } from '../store/useStore';
+import { KycStatusCard } from './PayoutDetails';
 import { useUploadQuality, UPLOAD_QUALITY, QUALITY_NOTE } from '../lib/uploadQuality';
 import { ago } from '../lib/util';
 import { online, useSession, call } from '../lib/api';
-import { bg, signOut, refresh } from '../lib/sync';
+import { signOut, refresh } from '../lib/sync';
 import { useSocial } from '../store/useSocial';
 import { switchModule, ROUTE_ALIAS } from '../components/ModuleSwitch';
 import { unreadNotices, visibleNotices } from '../lib/counts';
@@ -80,11 +81,6 @@ export function Settings({ route, navigation }: any) {
   const sec: string | undefined = route?.params?.section; const show_ = (k: string) => !sec || sec === k;
   const st = useStore(); const s = st.settings; const set = st.setSetting; const uq = useUploadQuality();
   const { toast, show } = useToast();
-  const exportData = () => {
-    const data = JSON.stringify(useStore.getState(), null, 2);
-    if (typeof document !== 'undefined') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = 'vibeloop-my-data.json'; a.click(); }
-    show('Your data export is ready');
-  };
   return (
     <View style={{ flex: 1 }}>
       <Screen>
@@ -94,7 +90,6 @@ export function Settings({ route, navigation }: any) {
             <Row icon="user" title={st.user.name} sub={st.user.handle} />
             <Row icon="shield" title="Security centre" sub="Sign-ins, devices, alerts and a security checkup" onPress={() => navigation.navigate('SecurityCenter')} />
             <Row icon="lock" title="Two-factor sign-in" sub="Authenticator app + recovery codes" onPress={() => navigation.navigate('TwoFactor')} />
-            <Row icon="fingerprint" title="Biometric for publish & payout" right={<Toggle value={s.biometric} onChange={v => set('biometric', v)} label="Biometric" />} />
             <Row icon="layers" title="Your devices" sub="Where you're signed in" onPress={() => navigation.navigate('Devices')} />
             <Row icon="clock" title="Account activity" sub="Sign-ins and security changes" onPress={() => navigation.navigate('AccountActivity')} />
             <Row icon="flag" title="Account standing" sub="Removed content, limits, appeals" onPress={() => navigation.navigate('AccountStanding')} />
@@ -110,14 +105,11 @@ export function Settings({ route, navigation }: any) {
           </Card>
           <Card>
             <Row icon="eye" title="Muted & blocked" sub="Accounts, words and posts you've muted, hidden, restricted or blocked" onPress={() => navigation.navigate('MutedAndBlocked')} />
-            <Text style={[T.tiny, { marginTop: 4 }]}>WHO CAN JOIN LOOPS</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{(['invite', 'request', 'anyone'] as const).map(v => <Chip key={v} label={v === 'invite' ? 'Invite only' : v === 'request' ? 'Request' : 'Anyone'} active={s.whoCanJoin === v} onPress={() => set('whoCanJoin', v)} />)}</View>
             <Text style={T.tiny}>DEFAULT VISIBILITY</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{(['public', 'unlisted', 'supporters'] as const).map(v => <Chip key={v} label={v} active={s.defaultVisibility === v} onPress={() => set('defaultVisibility', v)} />)}</View>
-            <Row icon="download" title="Download my data" onPress={exportData} />
-            <Row icon="check" title="Consent records" sub="Terms v1 · Loop reactions research: off" />
-            <Row icon="clock" title="Retention preference" sub="Keep deleted drafts 30 days" />
-            <Row icon="trash" title="Request account deletion" tint={C.danger} onPress={() => { st.log('privacy.deletion_request', st.user.handle); bg('POST', '/privacy/deletion'); show(online() ? 'Deletion request sent to the VibeLoop team' : 'Offline demo: request logged on this device only'); }} />
+            <Row icon="download" title="Download my data" onPress={() => navigation.navigate('MyData')} />
+            <Row icon="check" title="Consent records" sub="What you agreed to, and when" onPress={() => navigation.navigate('Consents')} />
+            <Row icon="trash" title="Request account deletion" tint={C.danger} onPress={() => { st.log('privacy.deletion_request', st.user.handle); if (!online()) return show('Offline demo: request logged on this device only'); call('POST', '/privacy/deletion').then(() => show('Deletion request sent to the VibeLoop team')).catch(e => show(e.message, 'err')); }} />
           </Card>
         </Section> : null}
         {show_('notifications') ? <Section title="Push notifications">
@@ -126,31 +118,15 @@ export function Settings({ route, navigation }: any) {
         {show_('account') ? <AppIconPicker /> : null}
         {show_('creation') ? <Section title="Creation & costs">
           <Card>
-            <Row icon="spark" title="AI features" sub={`Monthly cap ₹${s.aiMonthlyCap} · not enforced yet`} right={<Toggle value={s.aiEnabled} onChange={v => set('aiEnabled', v)} label="AI features" />} />
-            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 8 }}>{[250, 500, 1000].map(v => <Chip key={v} label={`₹${v}`} active={s.aiMonthlyCap === v} onPress={() => set('aiMonthlyCap', v)} />)}</View>
-            <Text style={T.tiny}>RENDER QUALITY</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{(['720p', '1080p', '4K'] as const).map(v => <Chip key={v} label={v === '4K' ? '4K · not available yet' : v} active={s.renderQuality === v} onPress={() => set('renderQuality', v)} />)}</View>
-            {s.renderQuality === '4K' ? <Text style={[T.small, { marginBottom: 8 }]}>4K isn’t available yet — videos are rendered to at most 1280 px tall for now.</Text> : null}
             <Text style={T.tiny}>UPLOAD QUALITY</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10, flexWrap: 'wrap' }}>{UPLOAD_QUALITY.map(o => <Chip key={o.key} label={o.label} active={uq.q === o.key} onPress={() => uq.set(o.key)} />)}</View>
             <Text style={[T.small, { marginBottom: 10 }]}>{UPLOAD_QUALITY.find(o => o.key === uq.q)?.sub}. {QUALITY_NOTE}</Text>
-            <Text style={T.tiny}>LANGUAGE MODE</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10, flexWrap: 'wrap' }}>{['Hinglish', 'English', 'Tamil', 'Marathi', 'Bengali'].map(v => <Chip key={v} label={v} active={s.language === v} onPress={() => set('language', v)} />)}</View>
-            <Text style={T.tiny}>AUTO-SAVE INTERVAL</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{[5, 15, 60].map(v => <Chip key={v} label={`${v}s`} active={s.autosaveSec === v} onPress={() => set('autosaveSec', v)} />)}</View>
-            <Row icon="download" title="Export location" sub="Device · VibeLoop/Exports" />
           </Card>
         </Section> : null}
         {show_('monetisation') ? <Section title="Monetisation">
+          <KycStatusCard navigation={navigation} />
           <Card>
-            <Text style={T.tiny}>MINIMUM PAYOUT</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{[500, 1000, 2500].map(v => <Chip key={v} label={`₹${v}`} active={s.minPayout === v} onPress={() => set('minPayout', v)} />)}</View>
-            <Text style={T.tiny}>CURRENCY</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{(['INR', 'USD', 'EUR'] as const).map(v => <Chip key={v} label={v} active={s.currency === v} onPress={() => set('currency', v)} />)}</View>
-            <Row icon="cash" title="Payout method" sub="Bank account ending 4021" />
-            <Row icon="star" title="Default tip jar" sub="Goal ₹5,000 · visible" />
-            <Row icon="user" title="Membership tiers" sub="Not set up" />
-            <Row icon="text" title="Tax information" sub="PAN not added (required for payouts in India)" />
+            <Row icon="cash" title="Minimum payout" sub="Set by VibeLoop. You see it, and your balance, where you cash out." onPress={() => navigation.navigate('Payout')} />
           </Card>
         </Section> : null}
         {show_('audit') ? <Section title="Audit trail (this device)">
