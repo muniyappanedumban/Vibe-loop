@@ -4,6 +4,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { moveTo, same, scope } from './accountScope';
+import { refused } from './renewPolicy';
 
 // Default API: EXPO_PUBLIC_API_URL at build time, else emulator/localhost. Changeable at runtime on the sign-in screen.
 const DEFAULT_URL = process.env.EXPO_PUBLIC_API_URL || (Platform.OS === 'android' ? 'http://10.0.2.2:8787' : 'http://localhost:8787');
@@ -85,7 +86,8 @@ export async function refreshAccess(): Promise<string | null> {
       const r = await fetch(apiUrl + '/auth/refresh', { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION }, body: JSON.stringify({ refreshToken: rt }), signal: ctl.signal });
       if (r.status === 404) return null;
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.token) { await forgetAccount(activeId); return null; }
+      if (refused(r.status)) { await forgetAccount(activeId); return null; }
+      if (!r.ok || !d.token) return null;   // busy, broken or not our server: the sign-in and the unsent messages stay
       await secure.set(activeId, d.token); if (d.refreshToken) await secure.set('rt.' + activeId, d.refreshToken);
       if (useSession.getState().activeId === activeId) useSession.setState({ token: d.token });   // else it is only kept for when that account is active again
       return d.token as string;
