@@ -1,5 +1,6 @@
 // Chat module state. Server-backed only (Chat needs the API — offline demo shows an honest sign-in prompt).
 // Real-time: WebSocket gateway (src/lib/realtime.ts) when the admin `realtime` flag is on; 5 s polling is the fallback.
+import { sendHelp } from '../lib/sendError';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -94,7 +95,7 @@ export const chat = {
   },
   /** Pending (outbox) messages for a conversation, rendered after the synced ones. */
   pendingFor(convId: string): Msg[] {
-    return useOutbox.getState().items.filter(i => i.kind === 'msg' && i.path === `/conv/${convId}/messages`).map(i => ({ id: i.id, convId, from: 'me', kind: i.body.kind ?? 'text', text: i.body.text, replyTo: null, reactions: [], starred: false, pinned: false, edited: false, deleted: false, at: i.at, expiresAt: null, sendAt: null, poll: null, ref: null, opened: false, pending: true, progress: i.progress, failed: i.status === 'failed' ? i.error ?? 'failed' : undefined, attachment: i.file ? { url: i.file.uri, name: i.file.name, size: i.file.size, mime: i.file.mime, kind: i.file.mime.startsWith('image/') ? 'image' : i.file.mime.startsWith('video/') ? 'video' : 'file' } : null }));
+    return useOutbox.getState().items.filter(i => i.kind === 'msg' && i.path === `/conv/${convId}/messages`).map(i => ({ id: i.id, convId, from: 'me', kind: i.body.kind ?? 'text', text: i.body.text, replyTo: null, reactions: [], starred: false, pinned: false, edited: false, deleted: false, at: i.at, expiresAt: null, sendAt: null, poll: null, ref: null, opened: false, pending: true, progress: i.progress, failed: i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : undefined, attachment: i.file ? { url: i.file.uri, name: i.file.name, size: i.file.size, mime: i.file.mime, kind: i.file.mime.startsWith('image/') ? 'image' : i.file.mime.startsWith('video/') ? 'video' : 'file' } : null }));
   },
   async msgAction(convId: string, id: string, action: 'react' | 'star' | 'pin' | 'vote' | 'open', body?: any) { const r = await wrap(call<any>('POST', `/messages/${id}/${action}`, body)); await chat.openConv(convId); return r; },
   async edit(convId: string, id: string, text: string) { await wrap(call('PATCH', `/messages/${id}`, { text })); await chat.openConv(convId); },
@@ -125,7 +126,7 @@ export const chat = {
   async loadStatuses() { if (online()) set({ statuses: normS(await call('GET', '/status')) }); },
   /** Photo/video Moods still uploading (outbox) — shown first in the Moods grid with progress. */
   pendingStatuses(): Status[] {
-    return useOutbox.getState().items.filter(i => i.path === '/status' && i.file).map(i => ({ id: i.id, by: 'me', kind: i.body.kind, text: i.body.text ?? '', moji: null, bg: i.body.bg ?? null, audience: i.body.audience, at: i.at, expiresAt: i.at + 86400_000, pending: true, progress: i.progress, failed: i.status === 'failed' ? i.error ?? 'failed' : undefined, media: { url: i.file!.uri, kind: i.file!.mime.startsWith('video/') ? 'video' : 'image' } }));
+    return useOutbox.getState().items.filter(i => i.path === '/status' && i.file).map(i => ({ id: i.id, by: 'me', kind: i.body.kind, text: i.body.text ?? '', moji: null, bg: i.body.bg ?? null, audience: i.body.audience, at: i.at, expiresAt: i.at + 86400_000, pending: true, progress: i.progress, failed: i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : undefined, media: { url: i.file!.uri, kind: i.file!.mime.startsWith('video/') ? 'video' : 'image' } }));
   },
   async replyStatus(id: string, text: string) { await wrap(call('POST', `/status/${id}/reply`, { text })); await chat.refreshConvs(); },
   async deleteStatus(id: string) { await wrap(call('DELETE', `/status/${id}`)); set({ statuses: normS(await call('GET', '/status')) }); },

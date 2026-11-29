@@ -2,6 +2,7 @@
 // Rules: the person who JOINS sends an offer to everyone already in the call (no offer glare); ICE that arrives before
 // the remote description is queued. Route params: { convId, media, title } to start, or { callId, convId, media, title,
 // ring: true } from an incoming ring (shows Join / Not now first).
+import { audio } from '../../lib/sound';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Platform, StyleSheet, ScrollView, TextInput } from 'react-native';
 import { CAvatar } from '../ui';
@@ -23,6 +24,7 @@ export function startGroupCalls(nav: { navigate: (r: string, p?: any) => void; i
 }
 
 export function GroupCall({ navigation, route }: any) {
+  useEffect(() => audio.holdMic(), []);   // sound elsewhere in the app must not switch the mic off during a call
   const prm = route?.params ?? {}; const media: 'audio' | 'video' = prm.media === 'video' ? 'video' : 'audio';
   const me = useSession.getState().activeId; const rt = useRealtime(s => s.status);
   const [phase, setPhase] = useState<'ring' | 'joining' | 'in' | 'ended'>(prm.ring ? 'ring' : 'joining');
