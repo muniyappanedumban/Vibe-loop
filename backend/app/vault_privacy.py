@@ -42,4 +42,7 @@ def moved_in(db: Session, uid: str, cid: str):
 def push_text(db: Session, uid: str, title: str, body: str, data: dict) -> tuple[str, str, dict]:
     """For pushes that don't come from a notice (add-ons, group calls, group summaries)."""
     if not in_vault(db, uid, (data or {}).get("params")): return title, body, data
+    if data.get("kind") == "group_call":   # must still ring and be answerable: only the names go
+        p = {k: v for k, v in data["params"].items() if k in ("callId", "convId", "media", "ring")}
+        return "Hush", "Incoming group call", {"kind": "group_call", "route": data.get("route"), "params": {**p, "title": "Group call"}}
     return TITLE, BODY, {k: v for k, v in (data or {}).items() if k in ("kind", "sound", "vibration")}

@@ -89,6 +89,14 @@ def test_unit_push_text():
         assert V.push_text(db, "b", "t", "b", d) == ("t", "b", d) and V.push_text(db, "a", "t", "b", {"params": {"id": "post"}}) == ("t", "b", {"params": {"id": "post"}})
 
 
+def test_unit_a_group_call_still_rings_without_names():
+    d = {"kind": "group_call", "route": "GroupCall", "params": {"callId": "k1", "convId": "c1", "media": "video", "title": "Secret group", "ring": True, "from": {"name": "Riya", "handle": "@riya"}}}
+    with Session(eng()) as db:
+        seed(db); t, b, out = V.push_text(db, "a", "Riya started a group call", "Secret group", d)
+        assert out == {"kind": "group_call", "route": "GroupCall", "params": {"callId": "k1", "convId": "c1", "media": "video", "ring": True, "title": "Group call"}}
+        assert not any(x in json.dumps([t, b, out]) for x in ("Riya", "riya", "Secret")) and V.push_text(db, "b", "t", "b", d) == ("t", "b", d)
+
+
 # ---------- over HTTP ----------
 @pytest.fixture
 def expo(monkeypatch):
