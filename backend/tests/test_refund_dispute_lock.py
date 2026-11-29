@@ -183,7 +183,7 @@ def test_the_refunds_order_is_locked_and_read_after_the_lock(client, admin, oid)
 
 @pytest.mark.parametrize("was,then", [(x, y) for x in ("processed", "failed") for y in ("processed", "failed")])
 def test_a_finished_refund_is_not_settled_again_by_hand(client, admin, oid, was, then):
-    rid = new(client, admin, oid).json()["id"]; p = lambda status, ref: client.patch(f"/admin/money/refunds/{rid}", headers=admin, json={"status": status, "providerRef": ref})
+    rid = new(client, admin, oid).json()["id"]; p = lambda status, ref: client.put(f"/admin/money/refunds/{rid}", headers=admin, json={"status": status, "providerRef": ref})
     assert p(was, "rf_first").status_code == 200 and rst(rid) == was
     def all_():
         with SessionLocal() as db: r = db.get(R.Refund, rid); return r.status, r.provider_ref, r.by if hasattr(r, "by") else None, st(oid), refund_rows(oid), db.query(M.Notice).filter_by(user_id="usr_riya").count(), db.query(M.Audit).filter(M.Audit.action.like("refund.%")).count()
