@@ -17,6 +17,7 @@ def test_typed_before_the_start_goes_except_the_one_still_showing():
     k = keep(caps, 10, 20); assert names(k) == ["two", "three"] and k[0]["at"] == 10
     assert names(keep(caps, 12, 20)) == ["three"]                                              # its own start: "two" is no longer showing
     assert names(keep([T("gone", 1, until=4), T("in", 12)], 10, 20)) == ["in"]                 # it had ended
+    assert names(keep([T("two", 3), A("across", 8, 12)], 10, 20)) == ["two"]                    # a transcript line doesn't replace what is typed
     assert names(keep([T("x", 20), T("y", 19.9)], 10, 20)) == ["y"]
 
 def test_transcript_only_when_all_of_it_is_inside():
