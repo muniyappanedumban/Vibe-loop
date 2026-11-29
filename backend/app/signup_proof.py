@@ -52,10 +52,14 @@ def by_phone_only(u: M.User) -> bool:
     from .perms import STAFF_ROLES
     return bool(u.verified and not u.email_verified and u.phone_verified) and u.role not in STAFF_ROLES
 
+def in_front(u: M.User):
+    """Among finished accounts of one address: one that proved it before one that didn't; then the older."""
+    return (not u.email_verified, u.created_at or 0, u.id)
+
 def account_for(db: Session, email: str) -> M.User | None:
-    """Who a sign-in code for this address is for: the oldest finished account; only when there is none, the newest unfinished sign-up."""
+    """Who a sign-in code for this address is for: the finished account that proved it (the oldest), else the oldest finished; only when there is none, the newest unfinished sign-up."""
     all_ = [a for a in accounts(db, email) if not by_phone_only(a)]; done = [a for a in all_ if a.verified]
-    return done[0] if done else all_[-1] if all_ else None
+    return min(done, key=in_front) if done else all_[-1] if all_ else None
 
 def finished(db: Session, email: str) -> int:
     return len(theirs(db, email))

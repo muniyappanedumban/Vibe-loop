@@ -303,3 +303,13 @@ def test_google_doesnt_take_them_for_the_addresss(client, monkeypatch):
 def test_how_they_are_told_apart(kw, is_): assert SP.by_phone_only(M.User(**{"id": "x", "role": "creator", "verified": True, "email_verified": False, "phone_verified": True, **kw})) is is_
 def test_seeded_and_staff_accounts_are_none_of_them(client):
     with SessionLocal() as db: assert [u.id for u in db.query(M.User) if SP.by_phone_only(u)] == []
+
+@pytest.mark.parametrize("when", [1, 9_999_999_999_999])
+def test_who_proved_the_address_stands_before_who_didnt(client, monkeypatch, when):
+    """A finished account that never proved it (a seeded one, or one given back by staff), older or newer than the owner's."""
+    mine = made(client)["user"]["id"]
+    with SessionLocal() as db: db.add(M.User(id="usr_other", email=V, handle="@other1x", name="O", role="creator", hue=1, password_hash="!otp-only", verified=True, email_verified=False, created_at=when)); db.commit()
+    assert enter(client, code(client)).json()["user"]["id"] == mine
+    from app import google_signin as G, routes_integrations as RI
+    monkeypatch.setattr(G, "verify", lambda t, ids: {"email": V, "sub": "123456789", "iat": 1}); monkeypatch.setattr(RI, "get_config", lambda db, k: {"enabled": True, "clientIds": "c"}); assert post(client, "/auth/google", idToken="x" * 30).json()["user"]["id"] == mine
+    r = enter(client, code(client, "@other1x"), "@other1x"); assert r.json()["user"]["id"] == "usr_other"      # by its @ID, with a code to the same mailbox, the other one is reached
