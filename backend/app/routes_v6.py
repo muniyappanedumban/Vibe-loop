@@ -95,7 +95,7 @@ def reply_spark(sid: str, b: SparkReplyIn, u: M.User = Depends(current_user), db
     need(db, u, "storyViewers"); s = live_spark(db, sid, u)
     if s.author_id == u.id: raise HTTPException(400, "That's your own Blink")
     text = b.text.strip()
-    if not text and not b.attachment and not b.template: raise HTTPException(400, "Write something or add a snap")
+    if not text and not b.attachment and not b.template: raise HTTPException(400, "Write something or add a photo or video")
     c = open_dm(db, u, db.get(M.User, s.author_id)); check_can_send(db, c, u)
     ref = {"type": "spark", "id": s.id, "title": s.text[:80], "hue": s.hue}
     if b.kind in ("file", "voice") or (b.kind == "text" and b.template):
