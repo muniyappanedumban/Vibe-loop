@@ -1,5 +1,6 @@
 // V7-CHAT: everything shared in one Hush chat — Photos & videos (grid + viewer), Files, Links. Newest first, pages back.
 import React, { useEffect, useState } from 'react';
+import { withVault } from '../../components/VaultGate';
 import { Skeleton } from '../../lib/motion';
 import { View, Text, Pressable, Image, Linking, ActivityIndicator } from 'react-native';
 import { CScreen, CHeader, CCard, CRow, CSegmented, ct, when } from '../ui';
@@ -11,7 +12,7 @@ import { absUrl, useMediaViewer } from '../media';
 type Kind = 'media' | 'files' | 'links';
 const size = (b?: number) => (!b ? '' : b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
-export function ChatMedia({ route }: any) {
+function ChatMediaScreen({ route }: any) {
   const id: string = route?.params?.id; const title: string = route?.params?.title ?? 'Chat';
   const [kind, setKind] = useState<Kind>('media'); const [items, setItems] = useState<any[]>([]); const [next, setNext] = useState<number | null>(null);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const { open, viewer } = useMediaViewer();
@@ -44,3 +45,4 @@ export function ChatMedia({ route }: any) {
     </CScreen>{viewer}</View>
   );
 }
+export const ChatMedia = withVault('ChatMedia', ChatMediaScreen);

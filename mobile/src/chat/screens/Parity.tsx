@@ -2,6 +2,7 @@
 // Every screen is gated by an admin flag (calls, liveCamera, snaps, followRequests, storyViewers) through gate() in App.tsx.
 import { audio } from '../../lib/sound';
 import React, { useEffect, useRef, useState } from 'react';
+import { withVault } from '../../components/VaultGate';
 import { View, Text, Pressable, Platform, StyleSheet, Image, TextInput, ScrollView } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CAvatar, CNotReady, useCToast, ct, when } from '../ui';
 import { CC } from '../theme';
@@ -229,7 +230,7 @@ export function LiveCamera({ navigation, route }: any) {
 const lc = StyleSheet.create({ round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center' }, lens: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.5)' }, shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 6, borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' } });
 
 /** Opens a snap once: the signed URL lives 60 s, then the server stops serving it. */
-export function SnapView({ navigation, route }: any) {
+function SnapViewScreen({ navigation, route }: any) {
   const { url, kind, msgId } = route?.params ?? {}; const base = useSession(s => s.apiUrl); const [left, setLeft] = useState(10);
   useEffect(() => { const t = setInterval(() => setLeft(x => { if (x <= 1) { clearInterval(t); navigation.goBack(); } return x - 1; }), 1000); return () => clearInterval(t); }, []);
   const full = url?.startsWith('/') ? base + url : url;
@@ -240,6 +241,7 @@ export function SnapView({ navigation, route }: any) {
     </Pressable>
   );
 }
+export const SnapView = withVault('SnapView', SnapViewScreen);
 
 /** Follow requests for private Glow profiles. */
 export function FollowRequests() {

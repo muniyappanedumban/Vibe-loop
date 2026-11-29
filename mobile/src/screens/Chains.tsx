@@ -1,5 +1,6 @@
 // Signature screens: Blink Chain player, Watch-party, Personas editor.
 import React, { useEffect, useRef, useState } from 'react';
+import { withVault } from '../components/VaultGate';
 import { withParams } from '../components/RouteGuard';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -52,7 +53,7 @@ function BlinkChainScreen({ navigation, route }: any) {
 
 // ---------- Watch-party: a Flick played in sync for everyone in a Hush chat ----------
 const PARTY_MOJI = [7, 42, 118, 203, 311];
-export const WatchParty = withParams(WatchPartyScreen, ['convId'], 'Watch party');
+export const WatchParty = withVault('WatchParty', withParams(WatchPartyScreen, ['convId'], 'Watch party'));
 function WatchPartyScreen({ navigation, route }: any) {
   const convId: string = route?.params?.convId; const startPost: string | undefined = route?.params?.postId;
   const on = useFeature('watchParty'); const [state, setState] = useState<any>(null); const [bursts, setBursts] = useState<{ k: number; moji: number }[]>([]); const { toast, show } = useToast();

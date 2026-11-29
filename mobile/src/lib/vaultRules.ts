@@ -1,5 +1,5 @@
 /** Hidden Vault rules, pure so they can be tested. The screens and the store only carry them out. */
-export type Saved = { salt: string; pin: string; decoy?: string; ids: string[]; kdf?: { salt: string; rounds: number } };
+export type Saved = { salt: string; pin: string; decoy?: string; ids: string[]; dec?: string[]; kdf?: { salt: string; rounds: number } };
 export type Open = 'real' | 'decoy' | null;
 /** A call must ring and be answerable without the PIN; opening the chat from it needs the PIN. */
 export const NOT_GATED: ReadonlySet<string> = new Set(['Call']);
@@ -23,7 +23,7 @@ export function vaultChatIn(params: unknown, ids: readonly string[], chatOfMessa
 }
 /** show · wait (list not read yet: nothing is shown) · pad (ask the PIN) · gone (decoy open: it must look like a chat that does not exist) */
 export type Gate = 'show' | 'wait' | 'pad' | 'gone';
-export function gateFor(o: { screen: string; params: unknown; on: boolean; ready: boolean; ids: readonly string[]; open: Open; chatOfMessage?: (id: string) => string | undefined; isChat?: (id: string) => boolean; callIsReal?: (convId: string) => boolean }): Gate {
+export function gateFor(o: { screen: string; params: unknown; on: boolean; ready: boolean; ids: readonly string[]; dec?: readonly string[]; open: Open; chatOfMessage?: (id: string) => string | undefined; isChat?: (id: string) => boolean; callIsReal?: (convId: string) => boolean }): Gate {
   if (!o.on || NOT_GATED.has(o.screen)) return 'show';
   const p = (o.params ?? {}) as { convId?: unknown; msgId?: unknown };
   if (o.screen === RING_SCREEN && typeof p.convId === 'string' && o.callIsReal?.(p.convId)) return 'show';
@@ -32,22 +32,34 @@ export function gateFor(o: { screen: string; params: unknown; on: boolean; ready
   // A message whose chat nobody can name: with a vault on this phone it could be one of its chats.
   if (o.screen === 'SnapView' && o.ids.length && o.open !== 'real' && typeof p.convId !== 'string' && !(typeof p.msgId === 'string' && o.chatOfMessage?.(p.msgId))) return 'gone';
   if (!vaultChatIn(o.params, o.ids, o.chatOfMessage)) return 'show';
-  return o.open === 'real' ? 'show' : o.open === 'decoy' ? 'gone' : 'pad';
+  if (o.open !== 'decoy') return o.open === 'real' ? 'show' : 'pad';
+  return vaultChatIn(o.params, o.ids.filter(i => !o.dec?.includes(i)), o.chatOfMessage) ? 'gone' : 'show';   // the decoy opens only what was moved while it was open
 }
 /** May this chat be loaded or marked read right now? Not before the list is known, and not while it is locked. */
-export const mayLoad = (o: { on: boolean; ready: boolean; ids: readonly string[]; open: Open }, id: string): boolean => !o.on || (o.ready && (!o.ids.includes(id) || o.open === 'real'));
+export const mayLoad = (o: { on: boolean; ready: boolean; ids: readonly string[]; dec?: readonly string[]; open: Open }, id: string): boolean => !o.on || (o.ready && (!o.ids.includes(id) || opens(o, id)));
+/** Does the PIN that was entered open this hidden chat? */
+export const opens = (o: { dec?: readonly string[]; open: Open }, id: string): boolean => o.open === 'real' || (o.open === 'decoy' && !!o.dec?.includes(id));
 /** Chats in normal lists. The vault's chats are never there, open or not; before the list is known, none are. */
 export const shownChat = (o: { on: boolean; ready: boolean; ids: readonly string[] }, id: string | null | undefined): boolean => !o.on || (o.ready && !(id && o.ids.includes(id)));
 
-/** One list per account. Before this version the phone had one list for all accounts ("old"): an account without its own list uses the old one when
- *  one of its chats is in it, or while its chats are not known yet. Nothing is deleted, so no entry is lost, whichever account it belongs to. */
-export function pickSaved(own: Saved | null, old: Saved | null, chats: readonly string[] | null): Saved | null {
-  if (own) return own.pin || own.ids.length ? own : null;      // an own list that was reset: do not fall back
-  if (!old) return null;
-  return chats === null || old.ids.some(i => chats.includes(i)) ? old : null;
-}
-/** Ids that stay hidden whatever list is used: an old entry is never shown because another account's list was written first. */
-export const hiddenIds = (own: Saved | null, old: Saved | null): string[] => (own ? own.ids : old ? old.ids : []);
+/** One list per account. Before this version the phone had one list for all accounts ("old"). An account without a list of its own uses the old one, always:
+ *  which chats this account has can't be trusted to say otherwise (a failed load looks like none), and a new PIN must never be offered over someone's list. */
+export function pickSaved(own: Saved | null, old: Saved | null): Saved | null { const s = own ?? old; return s && (s.pin || s.ids.length || s.dec?.length) ? s : null; }
+/** A new PIN only when this account's list was read and is proven empty, the old one included. */
+export const maySetUp = (ready: boolean, own: Saved | null, old: Saved | null): boolean => ready && pickSaved(own, old) === null;
+/** Everything hidden: the vault's chats and those moved while the decoy was open. */
+export const hiddenIds = (own: Saved | null, old: Saved | null): string[] => { const s = own ?? old; return s ? [...s.ids, ...(s.dec ?? [])] : []; };
+/** What the decoy shows and opens. */
+export const decoyIds = (own: Saved | null, old: Saved | null): string[] => (own ?? old)?.dec ?? [];
+export const MIN_ROUNDS = 2000; export const MAX_ROUNDS = 210_000;
+const strs = (x: unknown): x is string[] => Array.isArray(x) && x.every(i => typeof i === 'string');
+/** Anything else in the phone's storage is "can't be read": closed, never "no vault". */
+export const readSaved = (v: unknown): Saved | null => {
+  if (v === null || v === undefined) return null; const s = v as Saved; const k = s.kdf;
+  if (typeof s !== 'object' || typeof s.salt !== 'string' || typeof s.pin !== 'string' || !strs(s.ids) || (s.dec !== undefined && !strs(s.dec)) || (s.decoy !== undefined && typeof s.decoy !== 'string')
+    || (k !== undefined && (!k || typeof k.salt !== 'string' || !k.salt || !Number.isInteger(k.rounds) || k.rounds < MIN_ROUNDS || k.rounds > MAX_ROUNDS)) || (s.ids.length + (s.dec?.length ?? 0) > 0 && !s.pin)) throw new Error('vault unreadable');
+  return s;
+};
 export const EMPTY: Saved = { salt: '', pin: '', ids: [] };
 export const accountKey = (id: string | null): string => `vibeloop.vault.v2.${(id ?? 'none').replace(/[^\w.-]/g, '_')}`;
 
