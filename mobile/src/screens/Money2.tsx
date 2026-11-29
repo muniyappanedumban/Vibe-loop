@@ -13,6 +13,7 @@ import { call, online, useSession } from '../lib/api';
 import { useConfig, useT } from '../lib/config';
 import { creator } from '../store/useSocial';
 import { openPaymentResult } from './Payments';
+import { useRefreshable } from '../lib/refreshScope';
 
 export const useMoney = (flag?: string) => useConfig(s => s.cfg.features.money === true && (!flag || s.cfg.features[flag] === true));
 type Price = { amount: number; currency: string; display: string };
@@ -50,7 +51,9 @@ export async function openPurchase(id: string, show: (m: string, k?: 'ok' | 'err
 /** What you bought or claimed (GET /me/purchases). */
 export function Purchases({ navigation }: any) {
   const [xs, setXs] = useState<(Product & { paidAt?: number | null })[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
-  const load = () => { setErr(null); call<any[]>('GET', '/me/purchases').then(setXs).catch(e => setErr(e.message)); };
+  const fetchData = () => call<any[]>('GET', '/me/purchases').then(setXs);
+  useRefreshable(() => fetchData().then(() => setErr(null)), xs != null);
+  const load = () => { setErr(null); fetchData().catch(e => setErr(e.message)); };
   useEffect(load, []);
   return (
     <View style={{ flex: 1 }}><Screen>
@@ -151,7 +154,9 @@ export function Props({ route }: any) {
 
 export function CashFlow({ navigation }: any) {
   const on = useMoney(); const tr = useT(); const [me, setMe] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const f = useConfig(s => s.cfg.features);
-  useEffect(() => { if (on && online()) call('GET', '/money/me').then(setMe).catch(e => setErr(e.message)); }, [on]);
+  const fetchData = () => call('GET', '/money/me').then(setMe);
+  useRefreshable(on && online() ? () => fetchData().then(() => setErr(null)) : null, me != null);
+  useEffect(() => { if (on && online()) fetchData().catch(e => setErr(e.message)); }, [on]);
   if (!on) return <Off what="Cash Flow" />;
   const inc = me?.income ?? {};
   return (

@@ -7,6 +7,7 @@ import { View, Text, Linking, ActivityIndicator, AppState } from 'react-native';
 import { C, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Row, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
+import { useRefreshable } from '../lib/refreshScope';
 
 type Order = { id: string; kind: string; label: string; amount: number; currency: string; status: 'pending' | 'paid' | 'failed' | 'refunded' | 'cancelled' | 'expired';
   testMode: boolean; at: number; paidAt: number | null; canRetry: boolean; restartRoute: string | null; provider?: string; providerRef?: string | null; note?: string;
@@ -24,8 +25,10 @@ export function openPaymentResult(orderId: string) {
 
 export function Payments({ navigation }: any) {
   const [rows, setRows] = useState<Order[] | null>(null); const [err, setErr] = useState<string | null>(null);
+  const fetchData = () => call<{ orders: Order[] }>('GET', '/me/orders?limit=50').then(r => setRows(r.orders));
+  useRefreshable(() => fetchData().then(() => setErr(null)), rows != null);
   const load = useCallback(() => { setErr(null); if (!online()) { setErr('You’re offline. Connect and try again.'); return; }
-    call<{ orders: Order[] }>('GET', '/me/orders?limit=50').then(r => setRows(r.orders)).catch(e => setErr(e.message)); }, []);
+    fetchData().catch(e => setErr(e.message)); }, []);
   useEffect(() => { load(); }, [load]);
   return (
     <Screen>

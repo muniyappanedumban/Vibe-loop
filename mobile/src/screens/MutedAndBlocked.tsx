@@ -5,11 +5,14 @@ import { T } from '../theme/tokens';
 import { Screen, Header, Card, Row, Segmented, Btn, LoadState, useToast, Section } from '../components/UI';
 import { call } from '../lib/api';
 import { useSocial } from '../store/useSocial';
+import { useRefreshable } from '../lib/refreshScope';
 
 const LABEL: Record<string, string> = { author: 'Account', keyword: 'Word', hashtag: 'Hashtag', topic: 'Topic', post: 'Post', profile: 'Account' };
 export function MutedAndBlocked() {
   const [mod, setMod] = useState<'glow' | 'hush'>('glow'); const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
-  const load = () => { setErr(null); call<any>('GET', `/me/content-prefs?module=${mod}`).then(setD).catch(e => setErr(e.message)); };
+  const fetchData = () => call<any>('GET', `/me/content-prefs?module=${mod}`).then(setD);
+  useRefreshable(() => fetchData().then(() => setErr(null)), d != null);
+  const load = () => { setErr(null); fetchData().catch(e => setErr(e.message)); };
   useEffect(() => { setD(null); load(); }, [mod]);
   const undo = (id: number) => call('DELETE', `/me/content-prefs/${id}`).then(() => { show('Undone'); load(); }).catch(e => show(e.message, 'err'));
   const unedge = (kind: 'block' | 'restrict', uid: string) => call('POST', `/edges/${kind}/${uid}`).then(() => { useSocial.setState((st: any) => ({ [kind === 'block' ? 'blocked' : 'restricted']: (st[kind === 'block' ? 'blocked' : 'restricted'] ?? []).filter((x: string) => x !== uid) }) as any); show(kind === 'block' ? 'Unblocked' : 'Unrestricted'); load(); }).catch(e => show(e.message, 'err'));

@@ -6,11 +6,14 @@ import { S, T } from '../theme/tokens';
 import { Screen, Header, Card, Row, Toggle, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
+import { useRefreshable } from '../lib/refreshScope';
 
 type Prefs = { personalized: boolean; canPersonalize: boolean; explain: string };
 export function AdPreferences() {
   const [p, setP] = useState<Prefs | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
-  const load = () => { if (!online()) { setErr('Sign in to manage ad preferences.'); return; } setErr(null); call<Prefs>('GET', '/me/ad-preferences').then(setP).catch(e => setErr(e.message)); };
+  const fetchData = () => call<Prefs>('GET', '/me/ad-preferences').then(setP);
+  useRefreshable(() => fetchData().then(() => setErr(null)), p != null);
+  const load = () => { if (!online()) { setErr('Sign in to manage ad preferences.'); return; } setErr(null); fetchData().catch(e => setErr(e.message)); };
   useEffect(load, []);
   const set = (v: boolean) => { if (!p || !p.canPersonalize) return; setP({ ...p, personalized: v });
     call<Prefs>('PUT', '/me/ad-preferences', { personalized: v }).then(setP).catch(e => { setP(p); show(e.message, 'err'); }); };

@@ -5,6 +5,7 @@ import { View, Text, Share } from 'react-native';
 import { CC } from '../theme';
 import { CScreen, CHeader, CCard, CBtn, CChip, CRow, useCToast } from '../ui';
 import { call } from '../../lib/api';
+import { useRefreshable } from '../../lib/refreshScope';
 
 const off = (e: any) => (e?.status === 404 ? 'This isn’t switched on yet, or the link has expired.' : e?.message ?? 'Something went wrong');
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -12,7 +13,9 @@ const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asi
 export function CallLinks() {
   const [media, setMedia] = useState<'audio' | 'video'>('audio'); const [hours, setHours] = useState(24); const [uses, setUses] = useState(1);
   const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
-  const load = () => call<{ items: any[] }>('GET', '/calls/links').then(r => { setRows(r.items); setErr(null); }).catch(e => setErr(off(e)));
+  const fetchData = () => call<{ items: any[] }>('GET', '/calls/links').then(r => { setRows(r.items); setErr(null); });
+  useRefreshable(() => fetchData().then(() => setErr(null)), rows != null);
+  const load = () => fetchData().catch(e => setErr(off(e)));
   useEffect(() => { load(); }, []);
   const make = () => call<any>('POST', '/calls/links', { media, hours, uses }).then(r => { load(); Share.share({ message: `Call me on VibeLoop Hush: ${r.url}` }).catch(() => {}); }).catch(e => show(off(e), true));
   const revoke = (id: string) => call('DELETE', `/calls/links/${id}`).then(() => { show('Link turned off'); load(); }).catch(e => show(off(e), true));

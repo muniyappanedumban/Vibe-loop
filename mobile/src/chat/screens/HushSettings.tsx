@@ -17,6 +17,7 @@ import { fingerprint, myPublicKey, ensureKeys } from '../e2ee';
 import { SignInNeeded } from './Chats';
 
 import { useHushPrefs, HushPrefs } from '../hushPrefs';
+import { useRefreshable } from '../../lib/refreshScope';
 export type { HushPrefs };
 type Who = HushPrefs['whoCanCall'];
 type Quiet = { on: boolean; from: number; to: number; tzOffsetMin: number };
@@ -154,7 +155,9 @@ export function HushPrivacy({ navigation }: any) {
 
 export function HushBlocked() {
   const [list, setList] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
-  const load = useCallback(() => { setErr(null); call<any[]>('GET', '/me/blocked').then(setList).catch(e => setErr(e.message)); }, []);
+  const fetchData = () => call<any[]>('GET', '/me/blocked').then(setList);
+  useRefreshable(() => fetchData().then(() => setErr(null)), list != null);
+  const load = useCallback(() => { setErr(null); fetchData().catch(e => setErr(e.message)); }, []);
   useFocusEffect(load);
   const unblock = (x: any) => call<any>('POST', `/edges/block/${x.id}`).then(r => { if (r.on) return call('POST', `/edges/block/${x.id}`); }).then(() => { setList(l => (l ?? []).filter(y => y.id !== x.id)); show(`Unblocked ${x.handle}`); }).catch(e => show(e.message, true));
   return (
@@ -254,7 +257,9 @@ export function HushChats({ navigation }: any) {
 
 export function HushArchive({ navigation }: any) {
   const [list, setList] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
-  const load = useCallback(() => { setErr(null); call<any[]>('GET', '/me/hush-archive').then(setList).catch(e => setErr(e.message)); }, []);
+  const fetchData = () => call<any[]>('GET', '/me/hush-archive').then(setList);
+  useRefreshable(() => fetchData().then(() => setErr(null)), list != null);
+  const load = useCallback(() => { setErr(null); fetchData().catch(e => setErr(e.message)); }, []);
   useFocusEffect(load);
   const unarchive = (c: any) => chat.archive(c.id, false).then(() => { setList(l => (l ?? []).filter(x => x.id !== c.id)); show('Moved back to Chats'); }).catch(e => show(e.message, true));
   return (

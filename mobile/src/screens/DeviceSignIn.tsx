@@ -7,6 +7,7 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Row, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call } from '../lib/api';
+import { useRefreshable } from '../lib/refreshScope';
 
 export function DeviceCode({ navigation }: any) {
   const [c, setC] = useState<{ code: string; expiresIn: number; handle: string } | null>(null); const [left, setLeft] = useState(0);
@@ -37,7 +38,9 @@ export function DeviceCode({ navigation }: any) {
 type Req = { id: string; device?: string; ip?: string; at: number; expiresAt: number };
 export function DeviceApprovals() {
   const [items, setItems] = useState<Req[] | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState<string | null>(null); const { toast, show } = useToast();
-  const load = () => call<{ items: Req[] }>('GET', '/me/device-approvals').then(r => { setItems(r.items ?? []); setErr(null); }).catch(e => setErr(e.status === 404 ? 'Device sign-in arrives with the next server update.' : e.message));
+  const fetchData = () => call<{ items: Req[] }>('GET', '/me/device-approvals').then(r => { setItems(r.items ?? []); setErr(null); });
+  useRefreshable(() => fetchData().then(() => setErr(null)), items != null);
+  const load = () => fetchData().catch(e => setErr(e.status === 404 ? 'Device sign-in arrives with the next server update.' : e.message));
   useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, []);
   const act = async (id: string, approve: boolean) => {
     setBusy(id);

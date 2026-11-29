@@ -5,10 +5,13 @@ import { C, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
+import { useRefreshable } from '../lib/refreshScope';
 
 export function CollabRequests({ navigation }: any) {
   const { toast, show } = useToast(); const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = () => { if (!online()) return setErr('Sign in to see collab requests.'); setErr(null); call<any[]>('GET', '/me/collab-requests').then(setRows).catch(e => setErr(e.message)); };
+  const fetchData = () => call<any[]>('GET', '/me/collab-requests').then(setRows);
+  useRefreshable(() => fetchData().then(() => setErr(null)), rows != null);
+  const load = () => { if (!online()) return setErr('Sign in to see collab requests.'); setErr(null); fetchData().catch(e => setErr(e.message)); };
   useEffect(load, []);
   const decide = (pid: string, accept: boolean) => call('POST', `/collab-requests/${pid}`, { accept }).then(() => { setRows(r => (r ?? []).filter(x => x.postId !== pid)); show(accept ? "You're a collaborator now" : 'Declined — your name is removed'); }).catch(e => show(e.message, 'err'));
   return (

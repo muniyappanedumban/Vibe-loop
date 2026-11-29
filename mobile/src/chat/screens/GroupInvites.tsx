@@ -3,13 +3,16 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Text, View, ActivityIndicator } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, useCToast, ct } from '../ui';
 import { call } from '../../lib/api';
+import { useRefreshable } from '../../lib/refreshScope';
 
 type Inv = { formId: string; kind: 'group' | 'town'; title: string; expiresAt: number };
 
 export function GroupInvites() {
   const [items, setItems] = useState<Inv[] | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState<string | null>(null);
   const { toast, show } = useCToast();
-  const load = useCallback(() => { setErr(null); call<Inv[]>('GET', '/me/group-invites').then(setItems).catch(e => setErr(e?.message ?? "Couldn't load invitations")); }, []);
+  const fetchData = () => call<Inv[]>('GET', '/me/group-invites').then(setItems);
+  useRefreshable(() => fetchData().then(() => setErr(null)), items != null);
+  const load = useCallback(() => { setErr(null); fetchData().catch(e => setErr(e?.message ?? "Couldn't load invitations")); }, []);
   useEffect(load, [load]);
   const answer = async (i: Inv, action: 'accept' | 'decline') => {
     setBusy(i.formId);

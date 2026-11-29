@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 import { C, T } from '../theme/tokens';
 import { Screen, Header, Card, Row, LoadState } from '../components/UI';
 import { call } from '../lib/api';
+import { useRefreshable } from '../lib/refreshScope';
 
 const LABEL: Record<string, string> = { api: 'App & website', database: 'Accounts & data', realtime: 'Live updates', media: 'Photos & videos', payments: 'Payments', notifications: 'Notifications', calls: 'Calls' };
 const TONE: Record<string, string> = { operational: '#12A27C', info: '#12A27C', degraded: '#E8A317', outage: '#E5484D', maintenance: '#E8A317' };
@@ -11,7 +12,9 @@ const WORD: Record<string, string> = { operational: 'Working', degraded: 'Slow o
 
 export function ServiceStatus() {
   const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
-  const load = () => { setErr(null); call<any>('GET', '/status/public').then(setD).catch(e => setErr(e.message)); };
+  const fetchData = () => call<any>('GET', '/status/public').then(setD);
+  useRefreshable(() => fetchData().then(() => setErr(null)), d != null);
+  const load = () => { setErr(null); fetchData().catch(e => setErr(e.message)); };
   useEffect(() => { load(); const t = setInterval(load, 60_000); return () => clearInterval(t); }, []);
   return (
     <Screen>

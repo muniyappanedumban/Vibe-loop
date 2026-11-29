@@ -8,6 +8,7 @@ import { Screen, Header, Card, Btn, Row, Chip, Field, StatStrip, Tag, LoadError,
 import { SkeletonCard, FadeInUp } from '../lib/motion';
 import { call, online } from '../lib/api';
 import { SandboxBadge } from './Business';
+import { useRefreshable } from '../lib/refreshScope';
 
 const inr = (p?: number) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
@@ -62,7 +63,9 @@ export function BoostCreate({ navigation, route }: any) {
 
 export function Boosts({ navigation }: any) {
   const [d, setD] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = () => { if (!online()) { setErr('Sign in to see your boosts.'); return; } setErr(null); call<any>('GET', '/boosts').then(r => setD(r.boosts)).catch(e => setErr(e.message)); };
+  const fetchData = () => call<any>('GET', '/boosts').then(r => setD(r.boosts));
+  useRefreshable(() => fetchData().then(() => setErr(null)), d != null);
+  const load = () => { if (!online()) { setErr('Sign in to see your boosts.'); return; } setErr(null); fetchData().catch(e => setErr(e.message)); };
   useEffect(load, []);
   return (
     <Screen>
@@ -79,7 +82,9 @@ export function Boosts({ navigation }: any) {
 
 export function BoostDetail({ route }: any) {
   const id = route?.params?.id; const [b, setB] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
-  const load = () => { if (!online()) { setErr('Sign in to see this boost.'); return; } setErr(null); call<any>('GET', `/boosts/${id}`).then(setB).catch(e => setErr(e.message)); };
+  const fetchData = () => call<any>('GET', `/boosts/${id}`).then(setB);
+  useRefreshable(() => fetchData().then(() => setErr(null)), b != null);
+  const load = () => { if (!online()) { setErr('Sign in to see this boost.'); return; } setErr(null); fetchData().catch(e => setErr(e.message)); };
   useEffect(load, [id]);
   const stop = () => call<any>('POST', `/boosts/${id}/stop`).then(r => { setB(r); show('Boost stopped'); }).catch(e => show(e.message, 'err'));
   return (

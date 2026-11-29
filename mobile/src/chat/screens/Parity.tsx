@@ -12,6 +12,7 @@ import { chat } from '../useChat';
 import { useHushPrefs } from '../hushPrefs';
 import { LENSES, LensOverlay } from '../../components/Lens';
 import { lexText } from '../../lib/lexicon';
+import { useRefreshable } from '../../lib/refreshScope';
 
 // ---------- WebRTC (native: react-native-webrtc, web: browser APIs) ----------
 const RTC: any = Platform.OS === 'web' ? { RTCPeerConnection: (globalThis as any).RTCPeerConnection, RTCSessionDescription: (globalThis as any).RTCSessionDescription, RTCIceCandidate: (globalThis as any).RTCIceCandidate, mediaDevices: (globalThis as any).navigator?.mediaDevices } : (() => { try { return require('react-native-webrtc'); } catch { return null; } })();
@@ -169,7 +170,9 @@ const cs = StyleSheet.create({ btn: { width: 72, height: 72, borderRadius: 36, a
 /** Call log (GET /calls). */
 export function CallLog({ navigation }: any) {
   const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { if (!online()) { setErr('Offline'); return; } call<any[]>('GET', '/calls?limit=50').then(setRows).catch(e => setErr(e.message)); }, []);
+  const fetchData = () => call<any[]>('GET', '/calls?limit=50').then(setRows);
+  useRefreshable(() => fetchData().then(() => setErr(null)), rows != null);
+  useEffect(() => { if (!online()) { setErr('Offline'); return; } fetchData().catch(e => setErr(e.message)); }, []);
   return (
     <CScreen><CHeader title="Ring Log" sub="Voice & Face Calls" />
       {err ? <CNotReady what="Ring Log unavailable" why={err} /> : null}
@@ -242,7 +245,9 @@ export function SnapView({ navigation, route }: any) {
 /** Follow requests for private Glow profiles. */
 export function FollowRequests() {
   const [d, setD] = useState<{ incoming: any[]; outgoing: any[] } | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
-  const load = () => call<any>('GET', '/follow/requests').then(setD).catch(e => setErr(e.message));
+  const fetchData = () => call<any>('GET', '/follow/requests').then(setD);
+  useRefreshable(() => fetchData().then(() => setErr(null)), d != null);
+  const load = () => fetchData().catch(e => setErr(e.message));
   useEffect(() => { online() ? load() : setErr('Offline'); }, []);
   const act = (id: string, a: 'accept' | 'decline') => call('POST', `/follow/requests/${id}/${a}`).then(() => { show(a === 'accept' ? 'Accepted' : 'Declined'); load(); }).catch(e => show(e.message, true));
   return (

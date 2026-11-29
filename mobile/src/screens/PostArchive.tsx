@@ -5,10 +5,13 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
+import { useRefreshable } from '../lib/refreshScope';
 
 export function PostArchive() {
   const { toast, show } = useToast(); const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = () => { if (!online()) return setErr('Sign in to see your archive.'); setErr(null); call<any[]>('GET', '/me/archive').then(setRows).catch(e => setErr(e.message)); };
+  const fetchData = () => call<any[]>('GET', '/me/archive').then(setRows);
+  useRefreshable(() => fetchData().then(() => setErr(null)), rows != null);
+  const load = () => { if (!online()) return setErr('Sign in to see your archive.'); setErr(null); fetchData().catch(e => setErr(e.message)); };
   useEffect(load, []);
   const back = (id: string) => call('POST', `/posts/${id}/unarchive`).then(() => { setRows(r => (r ?? []).filter(x => x.id !== id)); show('Back on your profile'); }).catch(e => show(e.message, 'err'));
   return (

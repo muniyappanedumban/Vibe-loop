@@ -19,6 +19,7 @@ import { call } from '../lib/api';
 import { useSocial, Post } from '../store/useSocial';
 import { mediaUri } from './Studio';
 import { PostCard } from './Social';
+import { useRefreshable } from '../lib/refreshScope';
 
 export type MediaItem = { url: string; kind: 'image' | 'video' };
 
@@ -165,7 +166,9 @@ export function schedulePresets(maxDays: number): { label: string; at: number }[
 export function Scheduled({ navigation }: any) {
   const [items, setItems] = useState<Post[] | null>(null); const [err, setErr] = useState<string | null>(null); const [maxDays, setMaxDays] = useState(30);
   const [editing, setEditing] = useState<string | null>(null); const [busy, setBusy] = useState<string | null>(null); const { toast, show } = useToast();
-  const load = useCallback(() => { setErr(null); call<{ items: Post[]; maxDays: number }>('GET', '/posts/scheduled').then(r => { setItems(r.items); setMaxDays(r.maxDays); }).catch(e => setErr(e.message ?? 'Could not load')); }, []);
+  const fetchData = () => call<{ items: Post[]; maxDays: number }>('GET', '/posts/scheduled').then(r => { setItems(r.items); setMaxDays(r.maxDays); });
+  useRefreshable(() => fetchData().then(() => setErr(null)), items != null);
+  const load = useCallback(() => { setErr(null); fetchData().catch(e => setErr(e.message ?? 'Could not load')); }, []);
   useEffect(() => { load(); const unsub = navigation.addListener?.('focus', load); return unsub; }, [load, navigation]);
   const act = async (pid: string, fn: () => Promise<any>, msg: string) => {
     setBusy(pid);

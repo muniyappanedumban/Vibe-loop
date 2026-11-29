@@ -5,6 +5,7 @@ import { View, Text } from 'react-native';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Row, Toggle, useToast } from '../components/UI';
 import { call } from '../lib/api';
+import { useRefreshable } from '../lib/refreshScope';
 
 const off = (e: any) => (e?.status === 404 ? 'This isn’t switched on yet.' : e?.message ?? 'Something went wrong');
 
@@ -43,7 +44,9 @@ export function First100({ route }: any) {
 
 export function ColorDay({ navigation }: any) {
   const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { call<any>('GET', '/colorday').then(setD).catch(e => setErr(off(e))); }, []);
+  const fetchData = () => call<any>('GET', '/colorday').then(setD);
+  useRefreshable(() => fetchData().then(() => setErr(null)), d != null);
+  useEffect(() => { fetchData().catch(e => setErr(off(e))); }, []);
   return (<View style={{ flex: 1 }}><Screen>
     <Header title="Color Day" sub="One colour a day — post something in it with #colorday" />
     {err ? <Card><Text style={T.small}>{err}</Text></Card> : d ? <>
@@ -57,7 +60,9 @@ export function ColorDay({ navigation }: any) {
 
 export function Fame({ navigation }: any) {
   const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [now, setNow] = useState(Date.now());
-  const load = () => call<any>('GET', '/fame').then(setD).catch(e => setErr(off(e)));
+  const fetchData = () => call<any>('GET', '/fame').then(setD);
+  useRefreshable(() => fetchData().then(() => setErr(null)), d != null);
+  const load = () => fetchData().catch(e => setErr(off(e)));
   useEffect(() => { load(); const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   useEffect(() => { if (d?.endsAt && now >= d.endsAt) load(); }, [now]);
   const left = d?.endsAt ? Math.max(0, Math.ceil((d.endsAt - now) / 1000)) : 0;

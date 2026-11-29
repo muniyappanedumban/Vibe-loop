@@ -6,6 +6,7 @@ import { View, Text } from 'react-native';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, useToast } from '../components/UI';
 import { call } from '../lib/api';
+import { useRefreshable } from '../lib/refreshScope';
 
 const off = (e: any) => (e?.status === 404 ? 'This isn’t switched on yet.' : e?.message ?? 'Something went wrong');
 
@@ -48,7 +49,9 @@ export function CreatorTools({ navigation }: any) {
 
 export function RemovalRequests() {
   const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
-  const load = () => call<any>('GET', '/me/removal-requests').then(r => setRows(r.items)).catch(e => setErr(off(e)));
+  const fetchData = () => call<any>('GET', '/me/removal-requests').then(r => setRows(r.items));
+  useRefreshable(() => fetchData().then(() => setErr(null)), rows != null);
+  const load = () => fetchData().catch(e => setErr(off(e)));
   useEffect(() => { load(); }, []);
   const decide = (id: string, status: 'removed' | 'kept') => call('POST', `/me/removal-requests/${id}`, { status }).then(() => { show(status === 'removed' ? 'Drop taken down' : 'Kept up — they were told'); load(); }).catch(e => show(off(e), 'err'));
   return (<View style={{ flex: 1 }}><Screen><Header title="Removal requests" />

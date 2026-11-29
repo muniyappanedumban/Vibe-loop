@@ -7,10 +7,13 @@ import { Screen, Header, Card, Btn, LoadError, useToast } from '../components/UI
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
 import { ago } from '../lib/util';
+import { useRefreshable } from '../lib/refreshScope';
 
 export function Recall({ navigation }: any) {
   const { toast, show } = useToast(); const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = () => { if (!online()) return setErr('Sign in to see what you viewed.'); setErr(null); call<any[]>('GET', '/me/recently-viewed').then(setRows).catch(e => setErr(e.message)); };
+  const fetchData = () => call<any[]>('GET', '/me/recently-viewed').then(setRows);
+  useRefreshable(() => fetchData().then(() => setErr(null)), rows != null);
+  const load = () => { if (!online()) return setErr('Sign in to see what you viewed.'); setErr(null); fetchData().catch(e => setErr(e.message)); };
   useEffect(load, []);
   const clear = () => call('DELETE', '/me/recently-viewed').then(() => { setRows([]); show('Cleared'); }).catch(e => show(e.message, 'err'));
   return (

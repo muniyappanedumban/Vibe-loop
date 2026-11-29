@@ -22,6 +22,7 @@ import { ago } from '../lib/util';
 import { switchModule } from '../components/ModuleSwitch';
 import { chat, useChat } from '../chat/useChat';
 import { checkout, openPurchase } from './Money2';
+import { useRefreshable } from '../lib/refreshScope';
 
 type Page = { slug: string; module: string; kind: string; title: string; summary?: string; body?: string; coverUrl?: string | null; items?: any[]; updatedAt?: number; version?: number };
 const ICON: Record<string, IconName> = { 'help-hub': 'bulb', 'hit-us-up': 'chat', 'house-rules': 'book', 'privacy-promise': 'lock', 'data-receipt': 'archive', 'our-story': 'star', 'sos-lane': 'shield', 'glow-guide': 'spark', 'hush-guide': 'chat', 'get-the-apps': 'download' };
@@ -69,7 +70,9 @@ export function ContentHub({ navigation, route }: any) {
 export function PageView({ navigation, route }: any) {
   const moFaq = useMotion('both.faq_expand');
   const slug = route?.params?.slug; const [p, setP] = useState<Page | null>(null); const [open, setOpen] = useState<number | null>(0); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { call<Page>('GET', `/pages/${slug}`).then(setP).catch(e => setErr(e.message)); }, [slug]);
+  const fetchData = () => call<Page>('GET', `/pages/${slug}`).then(setP);
+  useRefreshable(() => fetchData().then(() => setErr(null)), p != null);
+  useEffect(() => { fetchData().catch(e => setErr(e.message)); }, [slug]);
   if (err) return <Screen><Header title="Page" /><NotReady always feature="This page" why={err} /></Screen>;
   if (!p) return <Screen><Header title="Loading…" /></Screen>;
   return (

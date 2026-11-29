@@ -4,10 +4,13 @@ import { View, Text } from 'react-native';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Toggle, LoadError, useToast } from '../components/UI';
 import { call } from '../lib/api';
+import { useRefreshable } from '../lib/refreshScope';
 
 export function SafeSearch() {
   const [s, setS] = useState<{ available: boolean; on: boolean; locked: boolean } | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
-  const load = () => { setErr(null); call<any>('GET', '/me/safe-search').then(setS).catch(e => setErr(e.message)); };
+  const fetchData = () => call<any>('GET', '/me/safe-search').then(setS);
+  useRefreshable(() => fetchData().then(() => setErr(null)), s != null);
+  const load = () => { setErr(null); fetchData().catch(e => setErr(e.message)); };
   useEffect(load, []);
   return (
     <View style={{ flex: 1 }}><Screen>
