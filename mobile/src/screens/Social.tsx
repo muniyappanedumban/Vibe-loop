@@ -32,7 +32,8 @@ import { PromoSlot } from '../components/PromoSlot';
 import { SuggestBar, stickerToken, parseSticker } from '../components/SuggestBar';
 import { shareOutside } from './Micro';
 import { call as apiCall } from '../lib/api';
-import { flash, useFlash } from '../lib/flash';
+import { flash, useFlash, useRemoved } from '../lib/flash';
+import { feedList, makePostActions } from '../lib/postActions';
 import { QuickTapBar } from '../components/QuickTaps';
 import { TOKENS } from '../theme/applyTheme';
 // EM-04 #360 variant: Blink ring style chosen by the admin (gradient = today's look)
@@ -71,6 +72,11 @@ export function SparkRow({ navigation }: any) {
 }
 
 const WHY_ICON: Record<string, any> = { boost: 'bolt', relationship: 'users', interaction: 'chat', category: 'hash', engagement: 'heart', recency: 'clock', completion: 'play', popular: 'flame' };  // codes from GET /posts/{id}/why
+const postActions = makePostActions<Post>({
+  posts: () => useSocial.getState().posts, setPosts: f => useSocial.setState({ posts: f(useSocial.getState().posts) }),
+  removed: () => useRemoved.getState().map, setRemoved: f => useRemoved.setState(x => ({ map: f(x.map) })),
+  api: (m, path) => apiCall(m, path), flash, restored: () => useRemoved.setState(x => ({ tick: x.tick + 1 })),
+});
 export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
   const tight = useWindowDimensions().width < 360; // 320–359dp phones: tighter action row so Save never spills off the card
   const st = useSocial(); const c = creator(p.by); const mine = st.myReacts[p.id]; const [pick, setPick] = useState(false); const [cm, setCm] = useState('');
@@ -91,17 +97,10 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
       .catch(e => setOops(e?.message || 'Vote failed — try again')).finally(() => setVoting(null));
   };
   // vlq #377 (owner bug: own-post menu "not working"): every action shows its result; failures show the server message.
-  // Put back only THIS post, where it was: restoring an old copy of the whole list would undo likes, new posts and other deletes.
-  const at = useSocial.getState().posts.findIndex(q => q.id === p.id); const wasAt = React.useRef(at); if (at >= 0) wasAt.current = at;
-  const putBack = () => useSocial.setState(x => { if (wasAt.current < 0 || x.posts.some(q => q.id === p.id)) return {}; const l = [...x.posts]; l.splice(Math.min(wasAt.current, l.length), 0, p); return { posts: l }; });
-  const archive = () => apiCall('POST', `/posts/${p.id}/archive`).then(() => {
-    useSocial.setState(x => ({ posts: x.posts.filter(q => q.id !== p.id) })); setGone({ reason: 'archived', target: p.id } as any);
-    flash('Archived · only you can see it', 'ok', () => apiCall('POST', `/posts/${p.id}/unarchive`).then(() => { putBack(); setGone(null); flash('Back on your profile'); }).catch(e => flash(e?.message || 'Could not undo', 'err')));
-  }).catch(e => flash(e?.message || 'Could not archive — try again', 'err'));
+  const archive = () => postActions.archive(p);
+  const removed = useRemoved(x => x.map[p.id]);
   const askDelete = () => {
-    const go = () => { useSocial.setState(x => ({ posts: x.posts.filter(q => q.id !== p.id) })); setGone({ reason: 'deleted', target: p.id } as any);
-      apiCall('DELETE', `/posts/${p.id}`).then(() => flash('Drop deleted'))
-        .catch(e => { putBack(); setGone(null); flash(e?.message || 'Could not delete — it is back', 'err'); }); };
+    const go = () => { postActions.remove(p); };
     // TODO(vibeloop4 Dialog.tsx): switch to confirm({ destructive: true }) once task/dialog-place-vibeloop4 (DialogHost) is merged
     if (Platform.OS === 'web') { if ((globalThis as any).confirm?.('Delete this Drop for good? This can’t be undone.')) go(); return; }
     Alert.alert('Delete this Drop?', 'It’s removed for good. This can’t be undone.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: go }]);
@@ -122,12 +121,18 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
     .then(r => { setGone({ reason: 'muted', target: String(r.id) } as any); setMenu(false); }).catch(() => setMenu(false));
   const notInterested = (reason: 'post' | 'author' | 'topic', why?: string) => apiCall<any>('POST', `/posts/${p.id}/not-interested`, { reason, ...(why ? { why } : {}) }).then(r => { setGone({ reason: r.reason ?? reason, target: r.target ?? (reason === 'post' ? p.id : p.by) }); setMenu(false); }).catch(() => setMenu(false));
   const showWhy = () => apiCall<any>('GET', `/posts/${p.id}/why`).then(r => setWhy({ reasons: (r.reasons ?? []).map((x: any) => (typeof x === 'string' ? x : x.text ?? x.label ?? String(x))), details: r.details, feedDial: r.feedDial, boost: r.boost })).catch(() => setWhy({ reasons: ['Ranking details aren\'t available right now.'] }));
-  if (gone && (gone.reason as string) === 'deleted') return null;
+  if (removed === 'deleted') return null;
+  if (removed === 'archived') return (
+    <Card style={{ marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <Icon name="eye" size={18} color={C.inkSoft} />
+      <Text style={[T.small, { flex: 1 }]}>Archived — only you can see it now (Me → Archive).</Text>
+      <Pressable onPress={() => { useFlash.setState({ cur: null }); postActions.undoArchive(p.id); }} accessibilityRole="button" accessibilityLabel="Undo archive"><Text style={{ color: C.violet, fontWeight: '700' }}>Undo</Text></Pressable>
+    </Card>);
   if (gone) return (
     <Card style={{ marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Icon name="eye" size={18} color={C.inkSoft} />
-      <Text style={[T.small, { flex: 1 }]}>{(gone.reason as string) === 'archived' ? 'Archived — only you can see it now (Me → Archive).' : (gone.reason as string) === 'muted' ? `${c.name} is muted for 7 days.` : gone.reason === 'author' ? `You'll see less from ${c.name}.` : 'Got it — you\'ll see fewer posts like this.'}</Text>
-      <Pressable onPress={() => (useFlash.setState({ cur: null }), (gone.reason as string) === 'archived' ? apiCall('POST', `/posts/${p.id}/unarchive`) : (gone.reason as string) === 'muted' ? apiCall('DELETE', `/me/content-prefs/${gone.target}`) : apiCall('DELETE', `/me/not-interested/${gone.reason}/${encodeURIComponent(gone.target)}`)).then(() => { if ((gone.reason as string) === 'archived') putBack(); setGone(null); }).catch(() => setGone(null))} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>Undo</Text></Pressable>
+      <Text style={[T.small, { flex: 1 }]}>{(gone.reason as string) === 'muted' ? `${c.name} is muted for 7 days.` : gone.reason === 'author' ? `You'll see less from ${c.name}.` : 'Got it — you\'ll see fewer posts like this.'}</Text>
+      <Pressable onPress={() => ((gone.reason as string) === 'muted' ? apiCall('DELETE', `/me/content-prefs/${gone.target}`) : apiCall('DELETE', `/me/not-interested/${gone.reason}/${encodeURIComponent(gone.target)}`)).then(() => setGone(null)).catch(() => setGone(null))} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>Undo</Text></Pressable>
     </Card>);
   return (
     <Card style={{ padding: 0, overflow: 'hidden', marginBottom: 16 }}>
@@ -295,7 +300,9 @@ export function Home({ navigation }: any) {
   const [spark, setSpark] = useState<{ question: string; answered: boolean; total: number } | null>(null);
   useEffect(() => { if (sparkOn && online()) apiCall<any>('GET', '/addons/spark').then(setSpark).catch(() => {}); }, [sparkOn]);
   // live posts carry the same shape as /bootstrap posts; re-read from the store when present so likes/saves stay in sync
-  const list = live ? srv.items.map(p => st.posts.find(q => q.id === p.id) ?? p).filter(p => !st.blocked.includes(p.by)) : local;
+  const removedMap = useRemoved(x => x.map); const backTick = useRemoved(x => x.tick); const firstTick = React.useRef(backTick);
+  useEffect(() => { if (backTick !== firstTick.current && online()) fetchTab(null); firstTick.current = backTick; }, [backTick]);  // Undo after a refresh: the list on screen no longer has that Drop
+  const list = live ? feedList(srv.items, st.posts, removedMap, st.blocked) : local;
   const me = useSession(x => x.accounts.find(a => a.id === x.activeId)); const unread = useStore(x => x.notices.filter(n => !n.read).length);
   const [week, setWeek] = useState<any>(null);  // real numbers only: /me/creator/analytics (hidden when offline or unavailable)
   useEffect(() => { if (online()) apiCall<any>('GET', '/me/creator/analytics?days=7').then(setWeek).catch(() => setWeek(null)); }, []);
