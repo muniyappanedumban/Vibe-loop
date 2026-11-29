@@ -48,7 +48,7 @@ const C={
 // What must be true of each result; every case also: nothing A wrote was sent as B.
 const J=JSON.stringify, as=(p,w)=>!J(p).includes('"'+w+'"');
 const E={
- control_post:r=>J(r).includes('hello A'), post_arrives_switch:r=>as(r[6],'B'), draft_as_B:r=>!r[1].includes('B'), chat_send_switch:r=>r[1].every(x=>x[0]==='A')&&r[1].length>=1,
+ control_post:r=>J(r).includes('hello A'), post_arrives_switch:r=>as(r[6],'B')&&r[8].every(x=>x[1]!=null), draft_as_B:r=>!r[1].includes('B'), chat_send_switch:r=>r[1].every(x=>x[0]==='A')&&r[1].length>=1,
  failed_switch_keeps_words:r=>/^ERR/.test(r[0])&&r[1]==='A'&&r[2].includes('NewPost')&&J(r[3]).includes('words that must stay'),
  stepup:r=>r[1][0]==='null'&&r[1][1]===false&&!r[2], link_after:r=>r[0].join()==='Main,ChatRoom'&&r[1]==='B',
  add_account:r=>r[0]==='ok'&&r[2]==='F'&&!J(r[3]).includes('below'), sign_out_then_switch:r=>r[0]==='B'&&r[1].join()==='B'&&J(r[3]).includes('B writes'),

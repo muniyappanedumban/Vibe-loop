@@ -32,7 +32,6 @@ export function safeStorage(name: string, fix?: (raw: string | null) => Promise<
     /** persist's onRehydrateStorage. */
     onRehydrate: (): any => (_: unknown, err?: unknown) => {
       if (!err) { ready = true; wait = READ_MS.again; if (held) { held = false; Promise.resolve().then(() => store?.setState({})); } return; }
-      if (ready) return;
       setTimeout(() => { store?.persist.rehydrate(); }, wait); wait = Math.min(READ_MS.max, wait * 2);
     },
     attach: (s: Store) => { store = s; },

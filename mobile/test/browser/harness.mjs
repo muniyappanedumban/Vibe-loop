@@ -1,5 +1,5 @@
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import {spawn} from 'node:child_process'; import os from 'node:os';
-const DIST=process.env.DIST, PORT=58731; export const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const DIST=path.resolve(process.env.DIST), PORT=58731; export const wait=ms=>new Promise(r=>setTimeout(r,ms));
 export const log=[]; export let hold={}, reply={}; export const clear=()=>{log.length=0; for(const k in hold) delete hold[k]; for(const k in reply) delete reply[k];};
 const who=t=>({'Bearer tA':'A','Bearer tB':'B','Bearer tF':'F'})[t]??null;
 const conv=id=>({id,title:'Chat '+id,group:false,members:[{id:'P',handle:'@p',name:'Peer',hue:1}],folder:null,muted:false,pinned:false,locked:false,theme:null,fadeSec:null,request:false,unread:0,last:{text:'hi',at:1,from:'P'}});
