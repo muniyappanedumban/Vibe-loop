@@ -227,3 +227,27 @@ def test_unreadable_ad_rules_protect(client, admin, odd):
         s = PS.settings(db); assert s["enabled"] is False and s["nonSkippable"] is False
         db.merge(M.KV(ns="promotions", key="settings", value={"enabled": True, "nonSkippable": True})); db.commit()
         s = PS.settings(db); assert s["enabled"] is True and s["nonSkippable"] is True
+
+def test_a_value_outside_its_limits_is_the_default():
+    from app import user_app as UA
+    def cfg(p, v):
+        d = {}; x = d; *a, z = p.split(".")
+        for k in a: x[k] = {}; x = x[k]
+        x[z] = v; return d
+    n = 0
+    for p, s in UA.BY_PATH.items():
+        if s["type"] == "int":
+            n += 1
+            for bad in (s["min"] - 1, s["max"] + 1, float(s["min"]) + 0.5): assert UA.get(cfg(p, bad), p) == s["default"], p
+            assert UA.get(cfg(p, s["min"]), p) == s["min"] and UA.get(cfg(p, s["max"]), p) == s["max"], p
+        if s["type"] == "enum": assert UA.get(cfg(p, "no such word"), p) == s["default"] and UA.get(cfg(p, s["options"][-1]), p) == s["options"][-1], p
+    assert n > 10 and UA.get({"privacy": {"deletionGraceDays": -5}}, "privacy.deletionGraceDays") == UA.BY_PATH["privacy.deletionGraceDays"]["default"]
+    assert UA.get({"limits": {"noSuchLimit": 5}}, "privacy.deletionGraceDays") == UA.BY_PATH["privacy.deletionGraceDays"]["default"]
+
+@pytest.mark.parametrize("bad", [0, 7, -1, "x", None, True, 2.5])
+def test_promotion_limits_outside_are_the_default(bad):
+    from types import SimpleNamespace as N
+    from app import promo_settings as PS
+    s = lambda v: PS.settings(N(get=lambda *a: N(value=v)))
+    assert s({"maxNonSkipSec": bad, "nonSkipDailyCap": bad})["maxNonSkipSec"] == 6 and s({"nonSkipDailyCap": bad})["nonSkipDailyCap"] == 2
+    assert s({"maxNonSkipSec": 3, "nonSkipDailyCap": 1})["maxNonSkipSec"] == 3 and s({"nonSkipDailyCap": 1})["nonSkipDailyCap"] == 1

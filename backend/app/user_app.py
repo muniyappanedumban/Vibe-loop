@@ -164,6 +164,7 @@ def get(cfg: dict, path: str):
         d = d[k]
     t, want = BY_PATH[path]["type"], {"bool": bool, "int": int, "str": str}
     if t in want and (not isinstance(d, want[t]) or (t == "int" and isinstance(d, bool))): return unreadable(path)   # only a hand-written row can be like this
+    if t in ("int", "enum", "multi", "version", "str") and check_value(BY_PATH[path], d): return unreadable(path)   # outside its limits or its list
     return d
 
 # A yes/no setting nobody can read: which answer protects people? Named one by one. Those that could shut out the very staff who repair the row
