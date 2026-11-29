@@ -175,7 +175,9 @@ def mark_public(db: Session, url: str | None, u: M.User):
     mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0].split("?")[0])
     if not mf: return
     if mf.view_once: raise HTTPException(400, "Snap media can't be reused")
-    if mf.owner_id == u.id: mf.public = True
+    if mf.owner_id == u.id:
+        from .media_publish import publish
+        publish(db, mf, u.id)
     elif not mf.public and db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == mf.id).limit(1)) is not None:
         raise HTTPException(400, "Upload the media first")
 
@@ -186,26 +188,51 @@ class SparkIn(BaseModel):
     # Who sees it. Taken as they come, so that a choice this server can't carry out is REFUSED (blink_choice), never dropped: dropped, it would be public.
     audience: Any = None; include: Any = None; hideFrom: Any = None; audienceIds: Any = None; visibility: Any = None; exclude: Any = None
 
-BLINK_CHOICES = ("include", "hideFrom", "audienceIds", "visibility", "exclude")
+from .config_resolver import BASE as _BASE  # noqa: E402
+_BASE["features"].setdefault("blinkChoose", False)   # choosing who sees a Blink (EM-13-072): off until it is switched on
+BLINK_CHOICES = ("audienceIds", "visibility", "exclude")   # other words for a choice, which this server doesn't have
+MAX_PICKED = 200
 BLINK_NOT_YET = "Choosing who sees a Blink isn't available yet. Nothing was posted."
 BLINK_OUT = "This Blink was posted before, and the choice of who sees it did not count: everyone who can see your Blinks can see it. Delete it if you don't want that."
 BLINK_CHAIN = "Frames of this chain are seen by everyone who can see the chain. Nothing was posted."
-def blink_choice(db: Session, b: SparkIn, u: M.User):
-    """Before anything else is done. Refuses what can't be carried out; of two answers that differ, the narrower counts."""
-    if not (b.audience is None or (isinstance(b.audience, str) and b.audience in ("everyone", "close"))) or any(getattr(b, k) is not None and getattr(b, k) != [] for k in BLINK_CHOICES):
+BLINK_PICK = "Pick the people who may see it. Nothing was posted."
+def _picked(db: Session, u: M.User, v) -> list[str] | None:
+    """A list of people who exist, without oneself; None when it isn't one."""
+    if not isinstance(v, list) or len(v) > MAX_PICKED or any(not isinstance(x, str) or not x for x in v): return None
+    ids = list(dict.fromkeys(x for x in v if x != u.id))
+    return ids if len(set(db.scalars(select(M.User.id).where(M.User.id.in_(ids or [""]))))) == len(ids) else None
+def blink_choice(db: Session, b: SparkIn, u: M.User) -> tuple[list[str] | None, list[str] | None]:
+    """Before anything else is done: who may see it -> (only these, never these). Refuses what can't be carried out; of two answers that differ, the narrower counts."""
+    from .realtime import feature
+    empty = lambda v: v is None or v == []  # noqa: E731
+    wants = b.audience == "custom" or not empty(b.include) or not empty(b.hideFrom)
+    ok = (b.audience is None or (isinstance(b.audience, str) and b.audience in ("everyone", "close", "custom"))) and all(empty(getattr(b, k)) for k in BLINK_CHOICES) and (empty(b.include) or b.audience == "custom")
+    inc = hid = None
+    if ok and wants:
+        ok = feature(db, u, "blinkChoose")
+        if ok:
+            inc, hid = (_picked(db, u, b.include) if b.audience == "custom" else None), (None if empty(b.hideFrom) else _picked(db, u, b.hideFrom))
+            if (b.audience == "custom" and not inc) or (not empty(b.hideFrom) and hid is None): raise HTTPException(422, BLINK_PICK)
+    if not ok:
         ex = db.get(M.Spark, b.id) if b.id else None
         if ex and ex.author_id == u.id: raise HTTPException(409, BLINK_OUT)   # an older server took it: "nothing was posted" would be untrue
         raise HTTPException(422, BLINK_NOT_YET)
     if b.audience == "close": b.close = True
+    if b.chainOf and (inc is not None or hid): raise HTTPException(422, BLINK_CHAIN)
+    return inc, hid or None
+def private_blink(close, include, hide) -> bool:
+    """Not for everybody: its photo is reached only through the Blink."""
+    return bool(close) or include is not None or bool(hide)
 
 @router.post("/sparks")
 def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .v2common import publishing_open; publishing_open(db)
     from .v2common import LENS_KEYS
     from .routes_uploads import media_for, check_video_length
-    blink_choice(db, b, u)
+    inc, hid = blink_choice(db, b, u)
     if b.id and (ex := db.get(M.Spark, b.id)):
         if ex.author_id != u.id: raise HTTPException(409, "Id in use")
+        if (ex.include_ids, ex.hide_from) != (inc, hid) or (b.close and not ex.close): raise HTTPException(409, BLINK_OUT)   # the one that is out has another audience than this one asks for
         return spark_out(ex)
     if b.hours not in (1, 6, 12, 24): raise HTTPException(400, "Story timer must be 1, 6, 12 or 24 hours")
     if b.lens and b.lens not in LENS_KEYS: raise HTTPException(400, "Unknown lens")
@@ -215,17 +242,34 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
     if b.hours > (bh := ua_get(ucfg, "limits.blinkHours")): raise HTTPException(400, f"Blinks last at most {bh} hours")
     if b.lens and b.lens != "none" and b.lens not in ua_get(ucfg, "defaults.glow.lenses"): raise HTTPException(400, "This lens is turned off")
     check_video_length(media_for(db, b.mediaUrl), ua_get(ucfg, "limits.blinkVideoMaxSec"))
-    mark_public(db, b.mediaUrl, u)
     chain_id = None
     if b.chainOf:
         from .routes_signature import check_chain_join
         root = check_chain_join(db, u, b.chainOf); chain_id = root.id
         if b.close and not root.close: raise HTTPException(422, BLINK_CHAIN)   # a chain shows all its frames to the same people
         b.close = root.close; b.hours = 24
-    s = M.Spark(id=b.id or M.nid("s"), author_id=u.id, hue=b.hue, text=b.text, lens=b.lens, media_url=b.mediaUrl, place=b.place, close=b.close,
+    if private_blink(b.close, inc, hid): close_media(db, b.mediaUrl, u)
+    else: mark_public(db, b.mediaUrl, u)
+    s = M.Spark(id=b.id or M.nid("s"), author_id=u.id, hue=b.hue, text=b.text, lens=b.lens, media_url=b.mediaUrl, place=b.place, close=b.close, include_ids=inc, hide_from=hid,
                 expires_at=(root.expires_at if chain_id else M.now_ms() + b.hours * 3_600_000), chain_id=chain_id, chain_open=bool(b.chainOpen and not chain_id))
     db.add(s); audit(db, u.handle, "spark.create", f"{b.hours}h"); db.commit()
     return spark_out(s)
 
+def close_media(db: Session, url: str | None, u: M.User):
+    """A Blink for close friends keeps its file private, like a Mood: the author, and signed links given to those who may see it."""
+    if not url: return
+    from .routes_uploads import media_for
+    from .routes_chat import vault_media
+    mf = media_for(db, url)
+    if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the media first")
+    if mf.view_once: raise HTTPException(400, "Snap media can't be reused")
+    if mf.public: raise HTTPException(400, "That file is already public. Upload it fresh for a close friends Blink")
+    vault_media(db, mf, u)
+
+def blink_url(s: M.Spark) -> str | None:
+    """Call it only for somebody who may see this Blink."""
+    return signed_attachment({"url": s.media_url})["url"] if s.media_url and private_blink(s.close, s.include_ids, s.hide_from) else s.media_url
+
 def spark_out(s: M.Spark) -> dict:
-    return {"id": s.id, "by": "me", "hue": s.hue, "text": s.text, "poll": None, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": s.media_url, "place": s.place, "expiresAt": s.expires_at, "chainId": s.chain_id, "chainOpen": bool(s.chain_open)}
+    return {"audience": "custom" if s.include_ids is not None else "close" if s.close else "everyone", "includeCount": len(s.include_ids or []), "hideFromCount": len(s.hide_from or []),
+            "id": s.id, "by": "me", "hue": s.hue, "text": s.text, "poll": None, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": blink_url(s), "place": s.place, "expiresAt": s.expires_at, "chainId": s.chain_id, "chainOpen": bool(s.chain_open)}

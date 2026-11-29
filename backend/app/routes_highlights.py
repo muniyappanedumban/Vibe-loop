@@ -29,8 +29,9 @@ class Highlight(Base):
 
 
 def blink_json(s: M.Spark) -> dict:
+    from .routes_media import blink_url
     exp = s.expires_at or s.at + 86_400_000
-    return {"id": s.id, "hue": s.hue, "text": s.text, "lens": s.lens, "mediaUrl": s.media_url, "place": s.place, "close": s.close,
+    return {"id": s.id, "hue": s.hue, "text": s.text, "lens": s.lens, "mediaUrl": blink_url(s), "place": s.place, "close": s.close,
             "at": s.at, "expiresAt": exp, "expired": exp <= M.now_ms()}
 
 
@@ -51,8 +52,9 @@ def _own_ids(db: Session, u: M.User, ids: list[str]) -> list[str]:
     return ids
 
 def hl_json(db: Session, h: Highlight, viewer_is_owner: bool, viewer=None) -> dict:
+    from .blink_rule import for_some
     sparks = {s.id: s for s in db.scalars(select(M.Spark).where(M.Spark.id.in_(h.spark_ids or [""])))}
-    items = [blink_json(sparks[i]) for i in (h.spark_ids or []) if i in sparks and (viewer_is_owner or (not sparks[i].close and viewer is not None and viewer.sees(sparks[i], kept=True)))]
+    items = [blink_json(sparks[i]) for i in (h.spark_ids or []) if i in sparks and (viewer_is_owner or (not for_some(sparks[i]) and viewer is not None and viewer.sees(sparks[i], kept=True)))]
     return {"id": h.id, "title": h.title, "hue": h.hue, "position": h.position, "at": h.at, "count": len(items),
             "cover": items[0] if items else None, "items": items}
 

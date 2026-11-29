@@ -158,7 +158,8 @@ def blink_tray(db: Session, u: M.User, sparks: list, hide: set) -> tuple[list, d
     picked = []
     for sid, b in bs.items():
         sp = db.get(M.Spark, sid)
-        if not sp or (sp.expires_at or sp.at + DAY) <= now or not viewer_ok(db, u, b.author_id): continue
+        from .blink_rule import for_some
+        if not sp or for_some(sp) or (sp.expires_at or sp.at + DAY) <= now or not viewer_ok(db, u, b.author_id): continue
         picked.append((sp, b))
         if len(picked) >= int(s["maxPerPage"]): break
     if not picked: return sparks, {}
@@ -178,6 +179,8 @@ def _target(db: Session, kind: str, tid: str, owner: str | None = None):
     t = db.get(M.Post if kind == "post" else M.Spark, tid)
     if not t or (owner and t.author_id != owner): raise HTTPException(404, "Post not found")
     if kind == "post" and (t.hidden or t.publish_at is not None or t.audience != "public"): raise HTTPException(400, "Only public, live posts can be boosted")
+    from .blink_rule import for_some
+    if kind == "blink" and for_some(t): raise HTTPException(400, "Only Blinks everyone can see can be boosted")
     if kind == "blink" and (t.expires_at or t.at + DAY) <= M.now_ms(): raise HTTPException(400, "This Blink has expired")
     return t
 

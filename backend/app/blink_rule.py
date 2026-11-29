@@ -11,6 +11,14 @@ def alive(s: M.Spark) -> bool: return (s.expires_at or s.at + 86_400_000) > M.no
 def removed(a: M.User | None) -> bool: return not a or bool(a.suspended) or bool((a.settings or {}).get("deletedAt"))
 
 
+def chosen(s: M.Spark, uid: str) -> bool:
+    """The author's own choice of people. A stored choice that can't be read lets nobody in."""
+    inc, hid = s.include_ids, s.hide_from
+    return (inc is None or (isinstance(inc, list) and uid in inc)) and (hid is None or (isinstance(hid, list) and uid not in hid))
+
+def for_some(s: M.Spark) -> bool: return bool(s.close) or s.include_ids is not None or s.hide_from is not None
+
+
 class Viewer:
     def __init__(self, db: Session, u: M.User):
         from .routes_feed import blocked_ids, my_circles
@@ -41,7 +49,7 @@ class Viewer:
         return self._alone(root) and self._alone(s)
 
     def _alone(self, s: M.Spark) -> bool:
-        return self.person(s.author_id) and (not s.close or s.author_id in self.close)
+        return self.person(s.author_id) and (not s.close or s.author_id in self.close) and chosen(s, self.u.id)
 
     def in_tray(self, s: M.Spark) -> bool:
         """What is put before me unasked: also not what I muted or hid. Opened by its id, it is mine to look at."""

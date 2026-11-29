@@ -206,6 +206,8 @@ class Spark(Base):
     place: Mapped[str | None] = mapped_column(String(120), nullable=True); expires_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     chain_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)  # Blink Chains: root Blink id this frame belongs to
     chain_open: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # root only: friends may add frames
+    # Who the author chose (blink_rule.py): include_ids = only these people; hide_from = never these. NULL = no choice. none_as_null: a missing choice is SQL NULL, never a JSON null.
+    include_ids: Mapped[list | None] = mapped_column(JSON(none_as_null=True), nullable=True); hide_from: Mapped[list | None] = mapped_column(JSON(none_as_null=True), nullable=True)
 
 class MediaFile(Base):
     __tablename__ = "media_files"
