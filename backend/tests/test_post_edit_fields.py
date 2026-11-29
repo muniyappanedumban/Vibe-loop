@@ -93,9 +93,12 @@ def test_no_get_route_contains_the_marker(client, riya, admin, who, n, monkeypat
 
 SEEN: dict = {w: {} for w in ("author", "other", "admin", "nobody")}
 @pytest.mark.parametrize("who", ["author", "other"])
-def test_the_whole_walk_met_the_post(client, riya, who, monkeypatch):
+def test_the_whole_walk_met_the_post(client, riya, who, monkeypatch, record_property, capsys):
     """The sums the undivided walk asserted: over 100 answers and the post met at least 5 times. Parts not run in this process (xdist, -k) can't be
     summed; then the routes that matter are asked here, so this never passes on nothing."""
+    ran = "the sum of all six parts" if len(SEEN[who]) == PARTS else f"the seven routes instead: only {len(SEEN[who])} of {PARTS} parts ran in this process"
+    record_property("checked", ran)
+    with capsys.disabled(): print(f"\n[edit walk, {who}] checked {ran}")
     if len(SEEN[who]) == PARTS:
         assert sum(o for o, _ in SEEN[who].values()) > 100 and sum(s for _, s in SEEN[who].values()) >= 5, SEEN[who]; return
     for k in BASE["features"]: monkeypatch.setitem(BASE["features"], k, BASE["features"][k] if isinstance(BASE["features"][k], dict) else True)
