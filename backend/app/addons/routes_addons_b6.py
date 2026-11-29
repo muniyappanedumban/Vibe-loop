@@ -18,7 +18,7 @@ from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
-from ..routes_addons import on, need, push, who, conv_for, DAY
+from ..routes_addons import on, need, push, who, conv_for, DAY, push_always
 
 router = APIRouter()
 from ..perms import perm
@@ -246,7 +246,7 @@ def ride_act(rid: str, b: RideAct, u: M.User = Depends(current_user), db: Sessio
     if b.action == "close":
         if r.driver_id != u.id: raise HTTPException(403, "Only the driver can close the trip")
         r.closed = True
-        for x in riders: push(x, "Ride locked in", f"{u.name} closed the trip to {r.dest}", "RideRota", {"convId": c.id})
+        for x in riders: push_always(x, "Ride locked in", f"The trip to {r.dest} is closed", "RideRota", {"convId": c.id})
     elif r.closed: raise HTTPException(400, "This trip is closed")
     elif b.action == "claim":
         if u.id == r.driver_id: raise HTTPException(400, "You're the driver")
@@ -294,7 +294,7 @@ def dice_vote(did: str, b: Vote, u: M.User = Depends(current_user), db: Session 
 
 @router.post("/addons/b6/dice/{did}/settle")
 def dice_settle(did: str, b: Settle, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_DD, "Decision Dice"); d = gone(db.get(B6Dice, did), "Decision"); c = conv_for(db, d.conv_id, u)
+    need(db, u, F_DD, "Decision Dice"); d = gone(db.get(B6Dice, did), "Decision"); c = conv_for(db, d.conv_id, u, takes_away=True)
     if d.created_by != u.id: raise HTTPException(403, "Only the person who asked can settle it")
     if d.result is not None: raise HTTPException(400, "Already decided")
     counts = [sum(1 for x in (d.votes or {}).values() if x == i) for i in range(len(d.options))]
@@ -338,7 +338,7 @@ def gift_create(cid: str, b: GiftIn, u: M.User = Depends(current_user), db: Sess
 
 @router.post("/addons/b6/gifts/{gid}/pledge")
 def gift_pledge(gid: str, b: Pledge, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_GP, "Gift Pool"); g = gone(db.get(B6Gift, gid), "Gift Pool"); conv_for(db, g.conv_id, u)
+    need(db, u, F_GP, "Gift Pool"); g = gone(db.get(B6Gift, gid), "Gift Pool"); conv_for(db, g.conv_id, u, takes_away=not b.amount)
     if g.purchased: raise HTTPException(400, "The gift is already bought")
     p = dict(g.pledges or {})
     if b.amount: p[u.id] = b.amount
@@ -347,11 +347,11 @@ def gift_pledge(gid: str, b: Pledge, u: M.User = Depends(current_user), db: Sess
 
 @router.post("/addons/b6/gifts/{gid}/purchased")
 def gift_purchased(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_GP, "Gift Pool"); g = gone(db.get(B6Gift, gid), "Gift Pool"); conv_for(db, g.conv_id, u)
+    need(db, u, F_GP, "Gift Pool"); g = gone(db.get(B6Gift, gid), "Gift Pool"); conv_for(db, g.conv_id, u, takes_away=True)
     if g.organiser_id != u.id: raise HTTPException(403, "Only the organiser can mark it bought")
     g.purchased = True; db.commit()
     for m in (g.pledges or {}):
-        if m != u.id: push(m, "Gift bought!", f"The gift for {g.for_name} is sorted — settle your pledge with {u.name}", "GiftPool", {"convId": g.conv_id})
+        if m != u.id: push_always(m, "Gift bought!", f"The gift for {g.for_name} is sorted — settle your pledge", "GiftPool", {"convId": g.conv_id})
     return gift_json(db, g, u)
 
 # =====================================================================

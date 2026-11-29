@@ -16,7 +16,7 @@ from ..models import Base, nid, now_ms
 from .. import models as M
 from ..security import current_user, require, audit
 from ..v2common import blocked_between, find_by_handle
-from ..routes_addons import on, need, push, who, DAY
+from ..routes_addons import on, need, push, who, DAY, push_always
 
 router = APIRouter()
 from ..perms import perm
@@ -243,7 +243,7 @@ def office_release(sid: str, u: M.User = Depends(current_user), db: Session = De
     s = db.get(OfficeSlot, sid)
     if not s or s.booked_by != u.id or s.status != "booked": raise HTTPException(404, "Booking not found")
     s.booked_by = None; s.status = "open"; db.commit()
-    push(s.creator_id, "Office hours slot freed", f"{u.name} gave up their booking", "OfficeHours")
+    push_always(s.creator_id, "Office hours slot freed", "A booking was given up: the slot is open again", "OfficeHours")
     return slot_json(db, s, u)
 
 @router.post("/addons/b5/office/{sid}/cancel")
@@ -252,7 +252,7 @@ def office_cancel(sid: str, u: M.User = Depends(current_user), db: Session = Dep
     s = db.get(OfficeSlot, sid)
     if not s or s.creator_id != u.id: raise HTTPException(404, "Slot not found")
     if s.status == "cancelled": raise HTTPException(409, "Already cancelled")
-    if s.booked_by: push(s.booked_by, "Office hours cancelled", f"{u.name} cancelled your booked slot", "OfficeHours")
+    if s.booked_by: push_always(s.booked_by, "Office hours cancelled", "A slot you booked was cancelled", "OfficeHours")
     s.status = "cancelled"; db.commit(); return slot_json(db, s, u)
 
 # ============================== Fan Missions ==============================
@@ -323,7 +323,7 @@ def mission_decide(cid: str, b: DecideIn, u: M.User = Depends(current_user), db:
     if not c or not m or m.creator_id != u.id: raise HTTPException(404, "Claim not found")
     if c.status != "pending": raise HTTPException(409, "Already decided")
     c.status = "approved" if b.approve else "rejected"; c.decided_at = now_ms(); db.commit()
-    push(c.fan_id, f"Mission {'approved' if b.approve else 'not approved'}", f"{m.title}{f' · +{m.points} pts' if b.approve else ''}", "FanMissions")
+    push_always(c.fan_id, f"Mission {'approved' if b.approve else 'not approved'}", f"{m.title}{f' · +{m.points} pts' if b.approve else ''}", "FanMissions")
     return {"id": c.id, "status": c.status}
 
 @router.post("/addons/b5/missions/{mid}/close")

@@ -18,6 +18,7 @@ def people(S):
         for i in (A, B, X):
             for j in (A, B, X):
                 if i != j: db.add(M.Friend(user_id=i, friend_id=j, close=True, bestie=False)); db.add(M.Edge(user_id=i, kind="follow", target=j))
+            db.add(M.PushToken(token="t_" + i, user_id=i, platform="android", provider="expo"))
         db.commit()
 def opened(mod, f):
     keep = mod.need; mod.need = lambda *a, **k: None
@@ -90,7 +91,7 @@ def a_reminder_written_before(S):
 def safe_arrival(S):
     R = mods()[0]; people(S); add(S, M.SafeArrival(id="sa", user_id=A, note="n", watchers=[B, X], due_at=M.now_ms() + 9_000_000, status="active"))
     f = lambda u, db: R.safe_get(u, db)["watching"]; both_ways(S, lambda: yes(S, B, f, R), lambda: yes(S, X, f, R))
-    told = []; keep, R.push = R.push, lambda to, *a, **k: told.append(to)
+    told = []; keep, keep2 = R.push, R.push_now; R.push = R.push_now = lambda to, *a, **k: told.append(to)
     try:
         for act in ("overdue", "cancel", "arrived"):
             for blocked in (False, True):
@@ -103,7 +104,7 @@ def safe_arrival(S):
                     else: R.safe_act("sa", R.SafeAct(action=act), db.get(M.User, A), db)
                     if blocked: db.delete(db.get(M.Edge, (A, "block", B))); db.commit()
                 assert told == ([X] if blocked else [B, X]), (act, blocked, told)
-    finally: R.push = keep
+    finally: R.push, R.push_now = keep, keep2
 def silent_check(S):
     b17 = mods()[7]; people(S); now = M.now_ms()
     add(S, b17.B17SilentCheck(id="sc", asker_id=A, target_id=B, alerted=[]), b17.B17SilentCheck(id="sd", asker_id=X, target_id=A, alerted=[B, X], answer="need_help", answered_at=now))
@@ -181,6 +182,7 @@ def the_owner_of_a_safe_arrival_knows_that_nobody_will_be_alerted(S):
             assert mine() == (0, NOBODY)
             out.clear(); block(X, A); assert out == []      # said once
             block(X, A, False); by(False); assert mine() == (2, None) and out == []
+    with S() as db: n = [x for x in db.scalars(select(M.Notice).where(M.Notice.kind == "safety"))]; assert len(n) == 4 and {x.user_id for x in n} == {A, X} and all(x.title == NOBODY and x.route == "SafeArrival" and not any(w in x.body for w in (A, B, X, "block")) for x in n)
     with told(S) as out:      # someone who isn't a watcher: not again
         with S() as db: db.get(M.SafeArrival, "sa").watchers = [B]; db.get(M.SafeArrival, "sx").watchers = [B]; db.commit()
         block(A, B); assert out == [(A, NOBODY, True)]; out.clear(); block(A, X); assert out == []
@@ -198,6 +200,74 @@ def the_owner_of_a_safe_arrival_knows_that_nobody_will_be_alerted(S):
     with told(S) as out:
         with S() as db: as_viewer(X, lambda: R.check_overdue(db), "GET")      # X's request happens to run the clock
         assert out == [(A, NOBODY, True)]
+def alerts_counts_who_can_be_told(S):
+    from app.routes_addons import NOBODY
+    R = mods()[0]; people(S); add(S, M.SafeArrival(id="sa", user_id=A, note="n", watchers=[B, X, "gone"], due_at=M.now_ms() + 9_000_000, status="active"))
+    mine = lambda: (lambda r: (r["alerts"], r["warning"]))(run(S, A, lambda u, db: R.safe_get(u, db), R)["mine"])
+    assert mine() == (2, None)
+    def set_(**kw):
+        with S() as db:
+            for k, v in kw.items(): setattr(db.get(M.User, B), k, v)
+            db.commit()
+    for off, on in (({"suspended": True}, {"suspended": False}), ({"settings": {"deletedAt": 1}}, {"settings": {}})): set_(**off); assert mine() == (1, None); set_(**on); assert mine() == (2, None)
+    for how in ("no phone", "not expo"):
+        with S() as db:
+            t = db.get(M.PushToken, "t_" + B)
+            if how == "no phone": db.delete(t)
+            else: t.provider = "fcm"
+            db.commit()
+        assert mine() == (1, None), how
+        with S() as db:
+            if how == "no phone": db.add(M.PushToken(token="t_" + B, user_id=B, platform="android", provider="expo"))
+            else: db.get(M.PushToken, "t_" + B).provider = "expo"
+            db.commit()
+    with S() as db: db.delete(db.get(M.PushToken, "t_" + B)); db.delete(db.get(M.PushToken, "t_" + X)); db.commit()
+    assert mine() == (0, NOBODY)
+    with S() as db: db.get(M.SafeArrival, "sa").due_at = 1; db.commit()
+    with told(S) as out:
+        with S() as db: R.check_overdue(db)
+        assert (A, NOBODY, True) in out and all(f for _, _, f in out) and {u for u, _, _ in out} == {A, B, X, "gone"}      # forced past quiet hours; asked of all, whoever can take it
+    with S() as db: assert [x.user_id for x in db.scalars(select(M.Notice).where(M.Notice.kind == "safety"))] == [A]
+def the_one_left_has_no_phone(S):
+    from app.routes_addons import NOBODY
+    people(S); add(S, M.SafeArrival(id="sa", user_id=A, note="n", watchers=[B, X], due_at=M.now_ms() + 9_000_000, status="active"))
+    with S() as db: db.delete(db.get(M.PushToken, "t_" + X)); db.commit()
+    with told(S) as out: run(S, B, lambda u, db: main.toggle_edge("block", A, u, db, {"on": True})); assert out == [(A, NOBODY, True)]
+def a_block_stands_when_the_look_at_safe_arrival_fails(S):
+    R = mods()[0]; people(S); keep, R.watchers_blocked = R.watchers_blocked, lambda *a: 1 / 0
+    try: assert run(S, A, lambda u, db: main.toggle_edge("block", B, u, db, {"on": True})) == {"on": True}
+    finally: R.watchers_blocked = keep
+    with S() as db: assert db.get(M.Edge, (A, "block", B)) is not None
+def what_costs_safety_time_or_money_is_told_across_a_block(S):
+    from app.addons import routes_addons_b4 as b4, routes_addons_b5 as b5, routes_addons_b13 as b13, routes_addons_b2 as b2
+    from app import routes_addons as R
+    people(S); now = M.now_ms()
+    add(S, M.Edge(user_id=B, kind="block", target=A))
+    def cols(m, **kw): return m(**{k: v for k, v in kw.items() if hasattr(m, k)})
+    def meet(i, host): add(S, cols(b4.B4Meetup, id=i, host_id=host, title="Walk", place="p", city="c", note="", about="", topic="t", category="walk", starts_at=now + 9_000_000, at=now, capacity=1, max_people=1, spots=1, status="open"))
+    with told(S) as out:
+        meet("m1", A); add(S, cols(b4.B4Rsvp, meetup_id="m1", user_id=B, status="going", at=1)); assert as_viewer(A, lambda: run(S, A, lambda u, db: b4.meetup_cancel("m1", u, db), b4)) and [u for u, _, _ in out] == [B]; out.clear()
+        meet("m2", X); add(S, cols(b4.B4Rsvp, meetup_id="m2", user_id=B, status="going", at=1)); as_viewer(A, lambda: run(S, A, lambda u, db: b4.admin_meetup_cancel("m2", u, db))); assert [u for u, _, _ in out] == [B]; out.clear()      # A is staff here
+        add(S, b5.OfficeSlot(id="os", creator_id=A, starts_at=now + 3_600_000, minutes=15, topic="t", booked_by=B, status="booked")); as_viewer(A, lambda: run(S, A, lambda u, db: b5.office_cancel("os", u, db), b5)); assert [u for u, _, _ in out] == [B]; out.clear()
+        add(S, b5.OfficeSlot(id="or", creator_id=A, starts_at=now + 3_600_000, minutes=15, topic="t", booked_by=B, status="booked")); as_viewer(B, lambda: run(S, B, lambda u, db: b5.office_release("or", u, db), b5)); assert [u for u, _, _ in out] == [A]; out.clear()
+        as_viewer(A, lambda: run(S, A, lambda u, db: b2.admin_spot_add(b2.SpotIn(**{k: v for k, v in (("userId", B), ("user", "@" + B), ("ref", "@" + B), ("handle", "@" + B), ("reason", "great work")) if k in b2.SpotIn.model_fields}), u, db))); assert [u for u, _, _ in out] == [B]; out.clear()
+        for to in (B, X): as_viewer(A, lambda: R.push_always(to, "t", "b", "r"))
+        assert [u for u, _, _ in out] == [B, X]; out.clear()
+        as_viewer(A, lambda: R.push(B, "t", "b", "r")); assert out == []      # the others not
+def no_text_told_across_a_block_names_the_one_who_acts(S):
+    import pathlib, re
+    root = pathlib.Path(main.__file__).parent
+    said = [l.strip() for p in [root / "routes_addons.py", *sorted((root / "addons").glob("*.py"))] for l in p.read_text().split("\n") if "push_always(" in l]
+    named = [l for l in said if re.search(r"\{(u|a)\.(name|handle)", l)]
+    assert len(said) == 17 and len(named) == 1 and "needs help" in named[0], (len(said), named)      # to helpers the person chose, the blocked ones already taken out
+def settling_across_a_block(S):
+    from app import routes_addons as R
+    people(S); add(S, M.Conv(id="two", title="", group=False, members=[A, B], created_by=A, state={}), M.Edge(user_id=B, kind="block", target=A))
+    for away in (True, False): assert yes(S, A, lambda u, db: as_viewer(A, lambda: R.conv_for(db, "two", u, takes_away=away), "POST")) is away
+    add(S, M.Tab(id="tb", conv_id="two", paid_by=A, title="t", amount=100, currency="INR", split={A: 50, B: 50}, settled=[]), M.Pact(id="pc", conv_id="two", created_by=A, title="t", items=[{"id": "i1", "text": "x", "done": False, "by": None, "at": None}]))
+    with told(S) as out:
+        assert yes(S, B, lambda u, db: as_viewer(B, lambda: R.tab_settle("tb", None, u, db)), R) and [u for u, _, _ in out] == [A]
+    for kw, ok_ in (({"remove": "i1"}, True), ({"add": "y"}, False), ({"toggle": "i1"}, False), ({"title": "z"}, False), ({"remove": "i1", "add": "y"}, False)): assert yes(S, A, lambda u, db: as_viewer(A, lambda: R.pact_update("pc", R.PactPatch(**kw), u, db), "PATCH"), R) is ok_, kw
 def it_is_not_set_up_with_blocked_watchers(S):
     R = mods()[0]; people(S); keep, R.on = R.on, lambda *a: 24
     go = lambda w: (lambda r: r and (r["alerts"], r["warning"]))(run(S, A, lambda u, db: R.safe_start(R.SafeIn(minutes=30, watchers=w), u, db), R))
@@ -273,7 +343,7 @@ def test_the_method_of_the_request_is_known(client):
     add(S, M.Edge(user_id=B, kind="block", target=A)); r = client.post("/addons/convs/two/pacts", headers=h, json={"title": "t", "items": []})
     assert before == 200 and r.status_code == 403 and "blocked" in r.json()["detail"] and client.get("/addons/convs/two/pacts", headers=h).status_code == 200
 
-CASES = [the_owner_of_a_safe_arrival_knows_that_nobody_will_be_alerted, it_is_not_set_up_with_blocked_watchers, the_clock_tells_whoever_it_concerns, an_add_on_push_of_the_one_who_acts, wake_ups, kudos,
+CASES = [the_one_left_has_no_phone, alerts_counts_who_can_be_told, a_block_stands_when_the_look_at_safe_arrival_fails, what_costs_safety_time_or_money_is_told_across_a_block, no_text_told_across_a_block_names_the_one_who_acts, settling_across_a_block, the_owner_of_a_safe_arrival_knows_that_nobody_will_be_alerted, it_is_not_set_up_with_blocked_watchers, the_clock_tells_whoever_it_concerns, an_add_on_push_of_the_one_who_acts, wake_ups, kudos,
          nothing_new_in_a_chat_of_two, a_birthday, capsules, wishes_and_goals, books, what_followed_people_offer, habits, the_medical_card, a_reminder_written_before, safe_arrival, silent_check, lists_of_friends, requests_between,
          a_request_can_be_declined_across_a_block, the_face_for_close_friends, a_mood_for_chosen_people]
 

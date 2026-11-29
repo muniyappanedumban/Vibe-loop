@@ -39,6 +39,8 @@ def push(uid: str, title: str, body: str, route: str, params: dict | None = None
         queue(uid, "addon", title, body, {"route": route, "params": params or {}})
     except Exception: pass
 
+push_always = by_itself(push)   # its loss would cost safety, time or money (a cancelled appointment): told across a block too, so without the actor's name
+
 def who(db: Session, uid: str) -> dict | None:
     u = db.get(M.User, uid); return user_json(u) if u else None
 
@@ -209,12 +211,14 @@ def kudos_board(u: M.User = Depends(current_user), db: Session = Depends(get_db)
 # =====================================================================
 # Hush · Pacts
 # =====================================================================
-def conv_for(db: Session, cid: str, u: M.User) -> M.Conv:
+def conv_for(db: Session, cid: str, u: M.User, takes_away: bool = False) -> M.Conv:
+    """takes_away: this call ends or settles something and puts nothing new before the other one. Asked for at the route, where it can be seen."""
     from .routes_chat import get_conv
     from .v2common import METHOD, blocked_between
     c = get_conv(db, cid, u)
-    # In a chat of two who blocked each other nothing new is put before the other one, as for a message. Read and take away: still possible.
-    if not c.group and METHOD.get() not in ("GET", "HEAD", "DELETE") and any(blocked_between(db, u.id, m) for m in c.members if m != u.id): raise HTTPException(403, "You can't do this in a chat with someone you blocked or who blocked you")
+    # In a chat of two who blocked each other nothing new is put before the other one, as for a message. Reading, deleting and settling: still possible.
+    if not takes_away and not c.group and METHOD.get() not in ("GET", "HEAD", "DELETE") and any(blocked_between(db, u.id, m) for m in c.members if m != u.id):
+        raise HTTPException(403, "You can't do this in a chat with someone you blocked or who blocked you")
     return c
 
 def pact_json(db: Session, p: M.Pact) -> dict:
@@ -245,7 +249,7 @@ def pact_update(pid: str, b: PactPatch, u: M.User = Depends(current_user), db: S
     need(db, u, "addons.hush.pacts", "Pacts")
     p = db.get(M.Pact, pid)
     if not p: raise HTTPException(404, "Pact not found")
-    conv_for(db, p.conv_id, u)  # members only
+    conv_for(db, p.conv_id, u, takes_away=bool(b.remove and not (b.add or b.toggle or b.title)))  # members only
     items = [dict(i) for i in (p.items or [])]
     if b.add and b.add.strip():
         if len(items) >= 100: raise HTTPException(400, "A Pact holds up to 100 items")
@@ -313,14 +317,14 @@ def tab_settle(tid: str, uid: str | None = None, u: M.User = Depends(current_use
     need(db, u, "addons.hush.tab", "Hush Tab")
     t = db.get(M.Tab, tid)
     if not t: raise HTTPException(404, "Tab not found")
-    conv_for(db, t.conv_id, u)
+    conv_for(db, t.conv_id, u, takes_away=True)
     target = uid or u.id
     if target not in (t.split or {}): raise HTTPException(400, "Not part of this split")
     if target != u.id and u.id != t.paid_by: raise HTTPException(403, "Only the payer can settle someone else's share")
     st = list(t.settled or [])
     if target not in st: st.append(target)
     t.settled = st; db.commit()
-    if u.id != t.paid_by: push(t.paid_by, "Tab settled", f"{u.name} settled {t.title}", "HushTab", {"convId": t.conv_id})
+    if u.id != t.paid_by: push_always(t.paid_by, "Tab settled", f"A share of {t.title} was settled", "HushTab", {"convId": t.conv_id})
     return tab_json(db, t)
 
 @router.delete("/addons/tabs/{tid}")
@@ -339,25 +343,36 @@ def _watchers(db: Session, s: M.SafeArrival) -> list[str]:
     from .v2common import blocked_between
     return [w for w in s.watchers or [] if not blocked_between(db, s.user_id, w)]
 
-NOBODY = "Nobody will be alerted"
-def alarm(uid: str, body: str):
-    """A safety promise that can't be kept: said whatever is switched off or quiet."""
+def push_now(uid: str, title: str, body: str, route: str):
+    """Past the switches and quiet hours: someone may need help."""
     try:
         from .push import queue
-        queue(uid, "addon", NOBODY, body, {"route": "SafeArrival", "params": {}}, force=True)
-    except Exception: log.exception("safe-arrival alarm could not be queued")
+        queue(uid, "addon", title, body, {"route": route, "params": {}}, force=True)
+    except Exception: log.exception("safe-arrival push could not be queued")
+
+def reachable(db: Session, s: M.SafeArrival) -> list[str]:
+    """The watchers an alert can really reach: not blocked, not suspended or deleted, and with a phone that takes pushes."""
+    us = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(s.watchers or [""])))}
+    phones = set(db.scalars(select(M.PushToken.user_id).where(M.PushToken.user_id.in_(s.watchers or [""]), M.PushToken.provider == "expo")))
+    return [w for w in _watchers(db, s) if w in phones and w in us and not us[w].suspended and not (us[w].settings or {}).get("deletedAt")]
+
+NOBODY = "Nobody will be alerted"
+def alarm(db: Session, uid: str, body: str):
+    """A safety promise that can't be kept: in the list of notices, and on the phone whatever is switched off or quiet. Never why, or through whom. Caller commits."""
+    db.add(M.Notice(user_id=uid, module="chat", kind="safety", title=NOBODY, body=body, route="SafeArrival", params={}))
+    push_now(uid, NOBODY, body, "SafeArrival")
 
 def sa_mine(db: Session, s: M.SafeArrival) -> dict:
-    """For the one who set it up: how many will really hear of it."""
-    return {**sa_json(db, s), "alerts": (n := len(_watchers(db, s))), "warning": None if n else NOBODY}
+    """For the one who set it up: how many can be told, and a warning when that is nobody."""
+    return {**sa_json(db, s), "alerts": (n := len(reachable(db, s))), "warning": None if n else NOBODY}
 
 @by_itself
 def watchers_blocked(db: Session, a: str, b: str) -> None:
     """a and b have just been blocked from each other: whoever of them is counting on the other, and on nobody else, is told at once."""
     for s in db.scalars(select(M.SafeArrival).where(M.SafeArrival.user_id.in_((a, b)), M.SafeArrival.status.in_(("active", "alerted")))):
         other = b if s.user_id == a else a
-        if other in (s.watchers or []) and not _watchers(db, s):
-            alarm(s.user_id, "Nobody who watches your Safe Arrival can be reached any more. Start it again with someone else.")
+        if other in (s.watchers or []) and not reachable(db, s):
+            alarm(db, s.user_id, "Nobody who watches your Safe Arrival can be reached any more. Start it again with someone else.")
 
 def sa_json(db: Session, s: M.SafeArrival) -> dict:
     return {"id": s.id, "note": s.note, "dueAt": s.due_at, "status": s.status, "at": s.at, "closedAt": s.closed_at, "user": who(db, s.user_id),
@@ -406,9 +421,9 @@ def check_overdue(db: Session) -> int:
     for s in db.scalars(select(M.SafeArrival).where(M.SafeArrival.status == "active", M.SafeArrival.due_at <= M.now_ms())):
         s.status = "alerted"; n += 1
         u = db.get(M.User, s.user_id)
-        if not _watchers(db, s): alarm(s.user_id, "You didn't check in, and nobody who watches your Safe Arrival can be reached. Call someone if you need help.")
+        if not reachable(db, s): alarm(db, s.user_id, "You didn't check in, and nobody who watches your Safe Arrival can be reached. Call someone if you need help.")
         for w in _watchers(db, s):
-            push(w, f"{u.name if u else 'Your friend'} hasn't checked in", f"They expected to arrive by now{' — ' + s.note if s.note else ''}. Give them a call.", "SafeArrival")
+            push_now(w, f"{u.name if u else 'Your friend'} hasn't checked in", f"They expected to arrive by now{' — ' + s.note if s.note else ''}. Give them a call.", "SafeArrival")
     if n: db.commit()
     return n
 

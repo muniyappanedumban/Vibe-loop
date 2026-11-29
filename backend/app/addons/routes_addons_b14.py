@@ -375,7 +375,7 @@ def dpoll_vote(pid: str, b: DVote, u: M.User = Depends(current_user), db: Sessio
 
 @router.post("/addons/b14/polls/{pid}/close")
 def dpoll_close(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_DP, "Polls with Deadlines"); p = gone(db.get(B14Poll, pid), "Poll"); conv_for(db, p.conv_id, u)
+    need(db, u, F_DP, "Polls with Deadlines"); p = gone(db.get(B14Poll, pid), "Poll"); conv_for(db, p.conv_id, u, takes_away=True)
     if p.created_by != u.id: raise HTTPException(403, "Only whoever asked can close it early")
     if p.closed: raise HTTPException(409, "Already closed")
     close_poll(db, p); return dpoll_json(db, p, u)
