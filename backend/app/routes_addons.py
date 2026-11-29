@@ -71,7 +71,8 @@ def spark_today(day: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"), c
     mine = db.scalar(select(M.SparkAnswer).where(M.SparkAnswer.day == d, M.SparkAnswer.user_id == u.id))
     total = db.scalar(select(func.count()).select_from(M.SparkAnswer).where(M.SparkAnswer.day == d)) or 0
     from .routes_trust import restricted
-    blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block")))
+    from .routes_feed import blocked_ids
+    blocked = blocked_ids(db, u)
     # answers are revealed once you've answered (no copying) — past days are always open
     rows = [] if (d == today() and not mine) else db.scalars(select(M.SparkAnswer).where(M.SparkAnswer.day == d).order_by(M.SparkAnswer.at.desc()).offset(cursor).limit(30)).all()
     rows = [a for a in rows if a.user_id not in blocked]
@@ -93,7 +94,8 @@ def spark_answer(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
 def spark_cheer(aid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.dailySpark", "Daily Spark")
     a = db.get(M.SparkAnswer, aid)
-    if not a: raise HTTPException(404, "Answer not found")
+    from .v2common import blocked_between
+    if not a or blocked_between(db, u.id, a.user_id): raise HTTPException(404, "Answer not found")
     ch = list(a.cheers or [])
     if u.id in ch: ch.remove(u.id)
     else:
