@@ -12,6 +12,7 @@ export function SeekBar({ player, t, trimStart, trimEnd, paused, onPaused, botto
   useEffect(() => { if (!hold || hold.at === null) return; const h = setTimeout(() => setHold(null), K.SETTLE_MS); return () => clearTimeout(h); }, [hold]);
   useEffect(() => { setHold(null); }, [player]);
   const to = (at: number) => { if (!r) return; const c = K.clampTo(r, at); try { player.currentTime = c; } catch {} setHold({ t: c, at: Date.now() }); };
+  const said = useRef<number | null>(null);
   const L = useRef<any>(null); L.current = { r, to };
   // Takes the touch when it starts on the bar and keeps it, so the viewer behind never sees a swipe, double tap or long press from here.
   const pr = useMemo(() => {
@@ -25,11 +26,12 @@ export function SeekBar({ player, t, trimStart, trimEnd, paused, onPaused, botto
     });
   }, []);
   if (!r) return null;
+  said.current = K.spoken(said.current, shownT, paused || !!hold);
   const pct = `${K.frac(r, shownT) * 100}%` as any; const text = K.label(r, shownT);
   return (
     <View style={[x.row, { bottom }]}>
       <Pressable onPress={() => onPaused(!paused)} accessibilityRole="button" accessibilityLabel={paused ? 'Play' : 'Pause'} style={x.play}><Text style={x.pt}>{paused ? '▶' : '❚❚'}</Text></Pressable>
-      <View {...pr.panHandlers} onLayout={e => { w.current = e.nativeEvent.layout.width; }} style={x.hit} accessible accessibilityRole="adjustable" accessibilityLabel="Position in the video" accessibilityValue={{ text }}
+      <View {...pr.panHandlers} onLayout={e => { w.current = e.nativeEvent.layout.width; }} style={x.hit} accessible accessibilityRole="adjustable" accessibilityLabel="Position in the video" accessibilityValue={{ text: K.label(r, said.current ?? shownT) }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={e => to(K.stepBy(r, shownT, e.nativeEvent.actionName === 'increment' ? 1 : -1))}>
         <View pointerEvents="none" style={x.track}><View style={[x.fill, { width: pct }]} /></View>
         <View pointerEvents="none" style={[x.knob, { left: pct }]} />

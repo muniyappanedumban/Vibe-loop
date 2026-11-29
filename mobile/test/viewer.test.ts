@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as G from '../src/lib/viewerGestures.ts';
-import { after, counter, gridSet, indexOf, postItems, postOf, shown, step, wants } from '../src/lib/viewerSet.ts';
+import { VIEWER_LAYOUT as LY, after, closeOnReturn, counter, gridSet, indexOf, postItems, postOf, shown, step, wants } from '../src/lib/viewerSet.ts';
 
 const W = 400, H = 800, V = (o = {}) => ({ ...G.HOME, ...o });
 const T = (x: number, y: number) => ({ pageX: x, pageY: y });
@@ -134,4 +134,14 @@ test('profile grids: off opens the Drop as today, on opens the viewer, and the D
     assert.match(s, /const nvOn = useViewerOn\(\)/); assert.match(s, /const set = nvOn \? gridSet\(/);
     assert.match(s, /if \(!set\) return navigation\.navigate\('PostDetail', \{ id: p\.id \}\)/); assert.match(s, /actions: it => \{ nv\.close\(\); navigation\.navigate\('PostDetail', \{ id: postOf\(it\.key\) \}\)/);
   }
+});
+test('back from the background: only an item that was on screen and has expired closes the viewer', () => {
+  const it = { ...its('a')[0], expiresAt: 100 };
+  assert.equal(closeOnReturn(it, 'a', 100), true); assert.equal(closeOnReturn(it, 'a', 99), false);
+  assert.equal(closeOnReturn(it, 'b', 200), false);                  // it was already expired when swiped to: the sentence stays
+  assert.equal(closeOnReturn(its('a')[0], 'a', 9e15), false); assert.equal(closeOnReturn(undefined, 'a', 200), false);
+});
+test('bar, captions and buttons share one set of sizes', () => {
+  const s = read('../src/components/MediaViewer.tsx'); assert.doesNotMatch(s, /bottom \+ \d|top \+ 60/);
+  assert.ok(LY.bar >= LY.buttons + 44 && LY.barHeight >= 44);
 });

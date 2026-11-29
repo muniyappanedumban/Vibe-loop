@@ -18,4 +18,6 @@ export const stepBy = (r: Range, t: number, dir: 1 | -1) => clampTo(r, t + dir *
 /** After letting go, the player still reports the old place for a moment: keep the target until it is near, or 1 s. */
 export const settled = (target: number, reported: number, sinceMs: number) => sinceMs >= SETTLE_MS || Math.abs(reported - target) <= NEAR_S;
 export const clock = (s: number) => { const n = Math.max(0, Math.floor(fin(s) ? s : 0)), h = Math.floor(n / 3600), m = Math.floor((n % 3600) / 60), x = String(n % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+/** What a screen reader hears: while playing it changes every 10 s only, or it would be read out every second. */
+export const spoken = (last: number | null, t: number, still: boolean) => (still || last === null || Math.abs(t - last) >= 10 ? t : last);
 export const label = (r: Range, t: number) => `${clock(Math.max(r.a, Math.min(r.b, t)) - r.a)} of ${clock(r.b - r.a)}`;

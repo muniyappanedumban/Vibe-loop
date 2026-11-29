@@ -9,7 +9,7 @@ import { CC } from '../chat/theme';   // read at render time: admin palettes are
 import { useConfig } from '../lib/config';
 import { useSession } from '../lib/api';
 import * as G from '../lib/viewerGestures';
-import { ViewerItem, after, counter, indexOf, shown, step, wants } from '../lib/viewerSet';
+import { VIEWER_LAYOUT as LY, ViewerItem, after, counter, closeOnReturn, indexOf, shown, step, wants } from '../lib/viewerSet';
 
 export type ViewerSource = {
   items: ViewerItem[]; currentKey: string; theme?: 'glow' | 'hush'; total?: number | null; morePrev?: boolean; moreNext?: boolean; label?: (key: string) => string;   // label: the caller's own counter text
@@ -22,7 +22,7 @@ export const useViewerOn = () => useConfig(s => (s.cfg.features as any).mediaVie
 function Item({ it, v, W, H, top, bottom, onFail, again }: { top: number; bottom: number; it: ViewerItem; v: G.View3; W: number; H: number; onFail: () => void; again: number }) {
   const t = { transform: [{ translateX: v.x }, { translateY: v.y }, { rotate: `${v.r}deg` }, { scale: v.k * G.fit(v.r, W, H) }] };
   return <View style={[StyleSheet.absoluteFill, { justifyContent: 'center' }, t]}>
-    {it.kind === 'video' ? <VideoClip key={`${it.key}:${again}`} uri={it.uri} edit={it.edit} h={H} fit="contain" sound seek seekBottom={bottom + 130} ctlTop={top + 60} active onError={onFail} />
+    {it.kind === 'video' ? <VideoClip key={`${it.key}:${again}`} uri={it.uri} edit={it.edit} h={H} fit="contain" sound seek seekBottom={bottom + LY.bar} ctlTop={top + LY.header} active onError={onFail} />
       : it.photoEdit ? <EditedMedia key={again} uri={it.uri} edit={it.photoEdit} width={W} /> : <Image key={again} source={{ uri: it.uri }} resizeMode="contain" style={StyleSheet.absoluteFill} onError={onFail} accessible accessibilityLabel={it.caption ? `Photo: ${it.caption}` : 'Photo'} />}
   </View>;
 }
@@ -55,6 +55,9 @@ function Shell({ source: s, onClose, back }: { source: ViewerSource; onClose: ()
   useEffect(() => { const c = label(); AccessibilityInfo.announceForAccessibility?.(`${it?.kind === 'video' ? 'Video' : 'Photo'}${c ? ` ${c}` : ''}`); }, [key]);
   // A fading item closes the viewer at its time while it is on screen. One that had already expired shows a sentence instead.
   useEffect(() => { if (!it?.expiresAt) return; const ms = it.expiresAt - Date.now(); if (ms <= 0 || ms > 2_000_000_000) return; const t = setTimeout(close, ms); return () => clearTimeout(t); }, [it?.key, it?.expiresAt]);
+  // Timers stop while the app is in the background: on return, an item that was on screen and has expired since closes the viewer.
+  const seen = useRef<string | null>(null); if (what === 'media' && it) seen.current = it.key;
+  useEffect(() => { const sub = AppState.addEventListener('change', st => { if (st === 'active' && closeOnReturn(it, seen.current, Date.now())) close(); }); return () => sub.remove(); }, [it]);
   // Hush: never above a lock. Any side: never over another account. It does not reopen by itself.
   useEffect(() => { if (!s.closeOnBackground) return; const sub = AppState.addEventListener('change', st => { if (st !== 'active') close(); }); return () => sub.remove(); }, [s.closeOnBackground]);
   const acct = useSession(x => x.activeId); const acct0 = useRef(acct); useEffect(() => { if (acct !== acct0.current) close(); }, [acct]);
@@ -107,7 +110,7 @@ function Shell({ source: s, onClose, back }: { source: ViewerSource; onClose: ()
           {(what === 'failed' || what === 'pending') && it && s.discard ? <B wide hush={hush} label="Discard" t="Discard" on={() => s.discard!(it.key)} /> : null}
           {bad && bad === it?.key ? <B hush={hush} label="Try again" t="↻" on={() => { setBad(null); tried.current = null; setAgain(n => n + 1); }} /> : null}</View> : null}
       </View>
-      {it?.caption && !note ? <View pointerEvents="none" style={[x.cap, { bottom: ins.bottom + (it.kind === 'video' ? 182 : 76) }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }} numberOfLines={4}>{it.caption}</Text></View> : null}
+      {it?.caption && !note ? <View pointerEvents="none" style={[x.cap, { bottom: ins.bottom + (it.kind === 'video' ? LY.bar + LY.barHeight : LY.buttons) }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }} numberOfLines={4}>{it.caption}</Text></View> : null}
       <View style={[x.row, { top: ins.top + 8, justifyContent: 'space-between' }]} pointerEvents="box-none">
         <B hush={hush} label="Close viewer" t="✕" on={close} />
         {c ? <Text style={x.count} accessibilityLabel={`${it?.kind === 'video' ? 'Video' : 'Photo'} ${c}`}>{c}</Text> : <View />}

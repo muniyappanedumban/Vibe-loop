@@ -43,3 +43,14 @@ test('the bar takes its own touches, seeks on release only, and is adjustable', 
   assert.match(bar, /accessibilityRole="adjustable"/); assert.match(bar, /'increment'/); assert.match(bar, /height: 44/);
 });
 test('the viewer asks for the bar', () => assert.match(read('../src/components/MediaViewer.tsx'), /sound seek seekBottom=\{/));
+test('a screen reader is not told the time every second', () => {
+  assert.equal(K.spoken(null, 3, false), 3); assert.equal(K.spoken(3, 4, false), 3); assert.equal(K.spoken(3, 13, false), 13);
+  assert.equal(K.spoken(3, 4, true), 4); assert.equal(K.spoken(20, 1, false), 1);   // paused or moved; looped back
+});
+test('the bar and the loop agree about the trim', async () => {
+  const { trimOf } = await import('../src/lib/trim.ts');
+  for (const [a, b] of [[10, 20], [10, 0], [20, 10], [0, 20], [0, 0], [10, 60]]) {
+    const t = trimOf({ trimStart: a, trimEnd: b }), r = K.range(60, a, b)!; assert.equal(r.a, t?.a ?? 0); assert.equal(r.b, t?.b || 60);
+  }
+  assert.match(clip, /addListener\('playToEnd'[^\n]*if \(playing\) player\.play\(\)/);   // a paused clip isn't restarted
+});
