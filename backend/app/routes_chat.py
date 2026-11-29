@@ -481,10 +481,16 @@ def screenshot(mid: str, u: M.User = Depends(current_user), db: Session = Depend
     m, c = get_msg(db, mid, u)
     if m.kind not in ("viewonce", "snap"): raise HTTPException(400, "Only snaps and view-once messages")
     if m.sender == u.id: raise HTTPException(400, "You sent this one")
-    chat_notice(db, m.sender, "screenshot", f"{u.name} took a screenshot", "Of your snap" if m.kind == "snap" else "Of your view-once message", "ChatThread", {"id": c.id})
+    # Once per person per message (the call is client-reported and can be repeated), and never across a block.
+    import hashlib
+    from sqlalchemy.dialects.postgresql import insert as _ins
+    k = hashlib.sha256(f"{mid}:{u.id}".encode()).hexdigest()
+    first = db.execute(_ins(M.KV).values(ns="shot_notice", key=k, value={"at": M.now_ms()}).on_conflict_do_nothing(index_elements=[M.KV.ns, M.KV.key]).returning(M.KV.key)).first()
+    tell = first is not None and not blocked_between(db, u.id, m.sender)
+    if tell: chat_notice(db, m.sender, "screenshot", f"{u.name} took a screenshot", "Of your snap" if m.kind == "snap" else "Of your view-once message", "ChatThread", {"id": c.id})
     db.commit()
     from .realtime import publish
-    publish([m.sender], {"type": "message.screenshot", "convId": c.id, "messageId": m.id, "userId": u.id})
+    if tell: publish([m.sender], {"type": "message.screenshot", "convId": c.id, "messageId": m.id, "userId": u.id})
     return {"ok": True}
 
 @router.get("/search/messages")
