@@ -3,7 +3,7 @@
 // A decoy PIN opens an empty vault. The vault locks again whenever the app leaves the foreground.
 // The PIN never leaves the device: only a salted slow hash is kept (SecureStore on phones). Wrong PINs: lib/pinLimit.
 // Admin switch: features.hiddenVault.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, AppState, Platform } from 'react-native';
 import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
@@ -15,11 +15,11 @@ import { NONE as NO_TRIES, count, readTries, say, settle, waitLeft, type Tries }
 import { CC } from './theme';
 import { ChatIcon } from './ChatIcon';
 import { CScreen, CHeader, CCard, CBtn, ct } from './ui';
-import { useChat } from './useChat';
+import { chat, useChat } from './useChat';
 import { feature, useFeature } from '../lib/config';
 import { useSession } from '../lib/api';
 import { setVaultAnswer } from '../lib/vaultState';
-import { EMPTY, accountKey, hiddenIds, mayLoad, pickSaved, shownChat, type Open, type Saved } from '../lib/vaultRules';
+import { EMPTY, accountKey, hiddenIds, mayLoad, pickSaved, shownChat, withRooms, type Open, type Saved } from '../lib/vaultRules';
 
 const OLD_KEY = 'vibeloop.vault.v1';   // one list for every account on the phone; only read now, never written or deleted
 const raw = {
@@ -99,13 +99,14 @@ useSession.subscribe((s, p) => { if (s.activeId !== p.activeId) useVault.getStat
 useChat.subscribe((s, p) => { if (s.ready && s.convs !== p.convs) { const v = useVault.getState(); if (v.ready) { const saved = pickSaved(v.own, v.old, s.convs.map(c => c.id)); if (saved !== v.saved) useVault.setState({ saved }); } } });
 
 /** Everything a rule needs, in one object. */
-export const vaultNow = () => { const v = useVault.getState(); return { on: feature('hiddenVault'), ready: v.ready && v.account === me(), ids: hiddenIds(v.own, v.old), open: v.open }; };
+export const vaultNow = () => { const v = useVault.getState(); return { on: feature('hiddenVault'), ready: v.ready && v.account === me(), ids: withRooms(hiddenIds(v.own, v.old), useChat.getState().convs), open: v.open }; };
 setVaultAnswer(id => mayLoad(vaultNow(), id));
 useVault.getState().load();
 export function useVaultView() {
   const on = useFeature('hiddenVault'); const v = useVault(); const id = useSession(s => s.activeId);
   useEffect(() => { v.load(); }, [id]);
-  return { on, ready: v.ready && v.account === id, ids: hiddenIds(v.own, v.old), open: v.open };
+  const convs = useChat(s => s.convs); const listed = useChat(s => s.ready); const saved = hiddenIds(v.own, v.old); const ids = useMemo(() => withRooms(saved, convs), [saved, convs]);
+  return { on, ready: v.ready && v.account === id, ids, open: v.open, listed };
 }
 /** For every list outside the vault: keep only what may be shown there. */
 export function useShown(): (id: string | null | undefined) => boolean { const v = useVaultView(); return id => shownChat(v, id); }
@@ -130,8 +131,8 @@ export function VaultPad({ navigation }: { navigation?: any }) {
 
 /** While the list is being read, or when this phone can't read it. Says nothing about whether the chat is in a vault. */
 export function VaultWait({ navigation }: { navigation?: any }) {
-  const v = useVault();
-  return <CScreen><CHeader title="Hush" /><Text style={ct.small}>{v.error ? 'This phone’s secure storage couldn’t be read, so chats stay closed. Nothing was changed.' : v.ready ? 'This chat can’t be opened here.' : 'Loading…'}</Text>
+  const v = useVault(); useEffect(() => { chat.ensure(); }, []);   // what it waits for may be the conversation list
+  return <CScreen><CHeader title="Hush" /><Text style={ct.small}>{v.error ? 'This phone’s secure storage couldn’t be read, so chats stay closed. Nothing was changed.' : v.ready && v.saved?.pin === undefined ? 'This chat can’t be opened here.' : 'Loading…'}</Text>
     {v.error ? <CBtn kind="ghost" title="Try again" style={{ marginTop: 12 }} onPress={() => v.load()} /> : null}
     <CBtn kind="ghost" title="Go back" style={{ marginTop: 12 }} onPress={() => (navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate?.('ChatMain'))} /></CScreen>;
 }
@@ -179,14 +180,15 @@ export function HushVault({ navigation }: any) {
           if (!r.success) return setErr('Phone unlock is needed to reset the vault'); }
         await v.reset(); }} />
     </CScreen>);
-  const list = v.open === 'decoy' ? [] : convs.filter(c => hiddenIds(v.own, v.old).includes(c.id));
+  const saved = hiddenIds(v.own, v.old); const hidden = withRooms(saved, convs);   // a room is here because of its group: move the group back, not the room
+  const list = v.open === 'decoy' ? [] : convs.filter(c => hidden.includes(c.id));
   return (
     <CScreen>
       <CHeader title="Hidden Vault" sub={`${list.length} hidden chat${list.length === 1 ? '' : 's'}`} right={<CBtn small kind="ghost" title="Lock" onPress={() => { v.lock(); navigation.goBack(); }} />} />
       {list.map(c => (
-        <Pressable key={c.id} onLongPress={() => v.unhide(c.id)} delayLongPress={450} accessibilityHint="Long-press to move back to your chats">
+        <Pressable key={c.id} onLongPress={saved.includes(c.id) ? () => v.unhide(c.id) : undefined} delayLongPress={450} accessibilityHint={saved.includes(c.id) ? 'Long-press to move back to your chats' : undefined}>
           <CCard onPress={() => navigation.navigate('ChatRoom', { id: c.id })} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <ChatIcon name="ghost" size={22} color={CC.teal} /><View style={{ flex: 1 }}><Text style={ct.h3} numberOfLines={1}>{c.title}</Text><Text style={ct.small}>Long-press to move back</Text></View>
+            <ChatIcon name="ghost" size={22} color={CC.teal} /><View style={{ flex: 1 }}><Text style={ct.h3} numberOfLines={1}>{c.title}</Text><Text style={ct.small}>{saved.includes(c.id) ? 'Long-press to move back' : 'Room of a group in the vault'}</Text></View>
           </CCard></Pressable>))}
       {!list.length ? <CCard style={{ alignItems: 'center', gap: 6 }}><ChatIcon name="ghost" size={34} color={CC.inkSoft} /><Text style={ct.h3}>Nothing here</Text>
         <Text style={[ct.small, { textAlign: 'center' }]}>Long-press any chat in Hush and choose “Move to Vault”.</Text></CCard> : null}

@@ -23,7 +23,7 @@ export function vaultChatIn(params: unknown, ids: readonly string[], chatOfMessa
 }
 /** show · wait (list not read yet: nothing is shown) · pad (ask the PIN) · gone (decoy open: it must look like a chat that does not exist) */
 export type Gate = 'show' | 'wait' | 'pad' | 'gone';
-export function gateFor(o: { screen: string; params: unknown; on: boolean; ready: boolean; ids: readonly string[]; open: Open; chatOfMessage?: (id: string) => string | undefined; isChat?: (id: string) => boolean; callIsReal?: (convId: string) => boolean }): Gate {
+export function gateFor(o: { screen: string; params: unknown; on: boolean; ready: boolean; ids: readonly string[]; open: Open; listed?: boolean; chatOfMessage?: (id: string) => string | undefined; isChat?: (id: string) => boolean; callIsReal?: (convId: string) => boolean }): Gate {
   if (!o.on || NOT_GATED.has(o.screen)) return 'show';
   const p = (o.params ?? {}) as { convId?: unknown; msgId?: unknown };
   if (o.screen === RING_SCREEN && typeof p.convId === 'string' && o.callIsReal?.(p.convId)) return 'show';
@@ -31,7 +31,8 @@ export function gateFor(o: { screen: string; params: unknown; on: boolean; ready
   if (!o.ready) return texts(o.params).some(t => /^(cv|cm)_/.test(t) || o.isChat?.(t) || o.chatOfMessage?.(t)) || CHAT_SCREENS.has(o.screen) ? 'wait' : 'show';
   // A message whose chat nobody can name: with a vault on this phone it could be one of its chats.
   if (o.screen === 'SnapView' && o.ids.length && o.open !== 'real' && typeof p.convId !== 'string' && !(typeof p.msgId === 'string' && o.chatOfMessage?.(p.msgId))) return 'gone';
-  if (!vaultChatIn(o.params, o.ids, o.chatOfMessage)) return 'show';
+  // With a vault, a chat that isn't in the list yet could be a room of a hidden group: wait for the list.
+  if (!vaultChatIn(o.params, o.ids, o.chatOfMessage)) return o.listed === false && o.ids.length && o.open !== 'real' && (CHAT_SCREENS.has(o.screen) || texts(o.params).some(t => /^(cv|cm)_/.test(t))) ? 'wait' : 'show';
   return o.open === 'real' ? 'show' : o.open === 'decoy' ? 'gone' : 'pad';
 }
 /** May this chat be loaded or marked read right now? Not before the list is known, and not while it is locked. */
@@ -54,3 +55,6 @@ export const accountKey = (id: string | null): string => `vibeloop.vault.v2.${(i
 /** On the backup screen. Never a name or a number, and the same whether the vault holds chats or not; the decoy reads like the real PIN. */
 export const backupVaultText = (o: { on: boolean; ready: boolean; open: Open }, hasPin: boolean): string | null =>
   !o.on ? null : !o.ready ? 'Your vault couldn’t be read yet, so no backup can be made.' : !hasPin ? null : o.open ? 'Your vault is open, so its chats are included.' : 'Your vault is locked, so its chats are left out. To include them, open the vault and come straight back here.';
+
+/** A group's rooms are hidden with it. The saved list keeps only what the person moved; rooms are worked out from the conversation list. */
+export const withRooms = (ids: readonly string[], convs: readonly { id: string; parent?: string | null }[]): string[] => [...new Set([...ids, ...convs.filter(c => c.parent && ids.includes(c.parent)).map(c => c.id)])];
