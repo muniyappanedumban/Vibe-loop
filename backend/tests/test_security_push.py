@@ -31,6 +31,8 @@ HELD = {"quiet hours": {"quietHours": {"on": True, "from": 1, "to": 1}}, "catego
 def sent(monkeypatch):
     out = []
     monkeypatch.setattr(push, "SessionLocal", FakeDB); monkeypatch.setattr(push, "SYNC", True)
+    from app import session_end
+    monkeypatch.setattr(session_end, "live", lambda db, u: [] if u.suspended else db.all())   # which phones count is test_push_session's
     from app import config_resolver as CR, focus_modes as FM, realtime, routes_integrations as RI
     monkeypatch.setattr(RI, "get_config", lambda db, k: {}); monkeypatch.setattr(realtime, "feature", lambda *a: True)
     monkeypatch.setattr(push, "in_quiet_hours", lambda s, now=None: bool((s.get("quietHours") or {}).get("on")))

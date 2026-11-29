@@ -63,9 +63,9 @@ def payout_cooldown(db: Session, uid: str) -> int | None:
     r = _kv(db, "recovery_cooldown", uid)
     return r.value["until"] if r and r.value.get("until", 0) > M.now_ms() else None
 
-def _signout_others(db: Session, u: M.User, by: str | None = None):
+def _signout_others(db: Session, u: M.User, by: str | None = None, words: str = "out"):
     u.token_version = (u.token_version or 0) + 1
-    from .session_end import end; end(db, u.id, by=by)
+    from .session_end import end; end(db, u.id, by=by, words=words)
 
 
 class StartIn(BaseModel): newEmail: str = Field(min_length=5, max_length=200, pattern=EMAIL_RE)
@@ -121,7 +121,7 @@ def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user)
     from .routes_security import start_session
     from .refresh_tokens import issue, sid_of
     tok = start_session(db, u, req, "email change")              # a real session (listed in Devices) + refresh token, like every sign-in
-    move_phones(db, mine, sid_of(tok), words="email"); rt = issue(db, u, sid_of(tok)); db.commit()
+    move_phones(db, mine, sid_of(tok)); rt = issue(db, u, sid_of(tok)); db.commit()
     return {"email": u.email, "token": tok, "refreshToken": rt, "payoutsPausedUntil": payout_cooldown(db, u.id)}
 
 
@@ -158,7 +158,7 @@ def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm
     new = b.newEmail.strip().lower()
     if (db.scalar(select(func.count()).select_from(M.User).where(M.User.email == new)) or 0) >= 5: raise HTTPException(409, "That email already has 5 accounts")
     old = u.email; u.email = new; u.verified = True
-    _signout_others(db, u)
+    _signout_others(db, u, words="account_recovered")
     start_cooldown(db, uid, f"staff recovery {t.code}")
     now = M.now_ms()
     t.history = [*(t.history or []), {"at": now, "by": a.handle, "status": "actioned", "note": b.note, "public": "Your account was recovered. Sign in with your new email."}]

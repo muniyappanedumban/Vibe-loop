@@ -35,7 +35,7 @@ def end(db: Session, uid: str, sids: list[str] | None = None, keep: str | None =
 
 def after_commit(db: Session, fn, *a, **k):
     """Runs fn once the outermost transaction is committed; forgotten when it is rolled back or the session is closed.
-    Asked for inside a savepoint that rolls back, it still runs: ask outside, or let fn look whether it is still true."""
+    Asked inside a savepoint that rolls back, it still goes out: let fn look whether it is still true (security_push does; nobody else asks in one)."""
     db.info.setdefault("vl_later", []).append((fn, a, k))
 
 # Only the outermost commit sends. A savepoint that is released or rolled back decides nothing (push.farewell asks the database again which tokens are
@@ -80,8 +80,6 @@ def phones_of(db: Session, uid: str, sid: str | None) -> list[dict]:
     db.scalar(select(M.AuthSession.id).where(M.AuthSession.id == sid).with_for_update())   # a registration with the old sign-in has either landed before this, or waits and is refused
     return [{"token": t.token, "user_id": uid, "platform": t.platform, "provider": t.provider} for t in db.scalars(select(M.PushToken).where(M.PushToken.user_id == uid, M.PushToken.session_id == sid))]
 
-def move_phones(db: Session, phones: list[dict], sid: str | None, words: str | None = None):
-    """words: these phones stay signed in and get this line instead of the farewell."""
-    if phones and words and (toks := [p["token"] for p in phones if p["provider"] == "expo"]): db.info.setdefault("vl_bye", []).append((phones[0]["user_id"], toks, words))
+def move_phones(db: Session, phones: list[dict], sid: str | None):
     for p in phones:
         if sid and not db.scalar(select(M.PushToken.token).where(M.PushToken.token == p["token"])): db.add(M.PushToken(**p, session_id=sid))

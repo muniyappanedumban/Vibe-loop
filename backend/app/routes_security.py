@@ -259,7 +259,7 @@ def admin_reset_2fa(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(
     if not u: raise HTTPException(404, "No such user")
     u.totp_secret = None; u.mfa_required = False; u.token_version = (u.token_version or 0) + 1
     db.query(M.RecoveryCode).filter(M.RecoveryCode.user_id == uid).delete()
-    from .session_end import drop_tokens; drop_tokens(db, uid, tell=True)   # every token of this person has just ended
+    from .session_end import drop_tokens; drop_tokens(db, uid, tell=True, words="2fa_reset_by_staff")   # every token of this person has just ended
     event(db, u, "2fa_reset_by_staff", a.handle); audit(db, a.handle, "security.2fa_reset", uid); db.commit()
     return {"ok": True}
 

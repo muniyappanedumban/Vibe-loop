@@ -279,16 +279,78 @@ def test_email_change_keeps_this_phone_under_its_new_sign_in(client, three):
     with SessionLocal() as db: assert db.get(M.PushToken, T % "1").session_id == new
     src = (APP / "routes_recovery.py").read_text(); i = src.index("def change_confirm"); assert src.index("phones_of(db", i) < src.index("_signout_others(db", i) < src.index("start_session(db", i) < src.index("move_phones(db", i)
 
-@pytest.mark.parametrize("late", [False, True])
-def test_email_change_tells_the_asking_phone_its_own_line_whenever_the_worker_runs(client, three, bye, monkeypatch, late):
-    q = []
-    if late: monkeypatch.setattr(push, "_submit", lambda fn, *x: q.append((fn, x)))
+def _texts(monkeypatch):
+    """Every push that goes out, also the ordinary security ones: (phone, title)."""
+    got = []
+    class R: status_code = 200
+    R.json = lambda self: {"data": [{"status": "ok"}] * 20}
+    monkeypatch.setattr(push, "SYNC", True); monkeypatch.setattr(push.httpx, "post", lambda url, json=None, **k: (got.extend((m["to"].split("ses")[-1].rstrip("]"), m["title"]) for m in json if "[ses" in m["to"]), R())[1])
+    return got
+
+def _change_email(client, h):
+    from app import routes_recovery as RR
+    with SessionLocal() as db: db.add(M.KV(ns="email_change", key=UID, value={"newEmail": "new@vibeloop.app", "exp": M.now_ms() + 60_000, "tries": 0, "starts": [], "cur": RR._h(UID, "cur", "123456"), "new": RR._h(UID, "new", "654321")})); db.commit()
+    r = client.post("/me/email/change/confirm", headers=h, json={"currentCode": "123456", "newCode": "654321"}); assert r.status_code == 200, r.text
+
+def test_email_change_one_line_for_every_phone(client, three, monkeypatch):
+    got = _texts(monkeypatch); _change_email(client, three[0])
+    assert sorted(got) == [("1", "Your sign-in email was changed"), ("2", push.BYE[0]), ("old", push.BYE[0])]
+
+def test_dropped_phones_hear_the_event_in_its_own_words(client, three, admin, monkeypatch):
+    from app.security_push import EVENTS
+    got = _texts(monkeypatch); client.post(f"/admin/users/{UID}/2fa-reset", headers=admin)
+    assert sorted(got) == [(x, EVENTS["2fa_reset_by_staff"][0]) for x in ("1", "2", "old")]
+
+def test_theft_in_its_own_words_dropped_and_staying_phones(client, three, monkeypatch):
+    from app import refresh_tokens as RT
+    from app.security_push import EVENTS
+    with SessionLocal() as db: u = db.get(M.User, UID); rt = RT.issue(db, u, sid(three[0])); db.commit()
+    with SessionLocal() as db: u = db.get(M.User, UID); RT.issue(db, u, sid(three[0])); k = db.get(M.KV, ("refresh", sid(three[0]))); k.value = {**k.value, "rotAt": 1}; db.commit()
+    got = _texts(monkeypatch); assert client.post("/auth/refresh", json={"refreshToken": rt}).status_code == 401
+    assert sorted(got) == [(x, EVENTS["refresh_token_reuse"][0]) for x in ("1", "2", "old")]
+
+def test_recovery_in_its_own_words(client, three, monkeypatch):
+    from app.routes_recovery import _signout_others
+    from app.security_push import EVENTS
+    got = _texts(monkeypatch); _direct(lambda db, u: _signout_others(db, u, words="account_recovered"))
+    assert sorted(got) == [(x, EVENTS["account_recovered"][0]) for x in ("1", "2", "old")] and 'words="account_recovered"' in (APP / "routes_recovery.py").read_text()
+
+def _ev(db): db.add(M.SecurityEvent(user_id=UID, kind="password_changed", detail="", ip="")); db.flush()
+
+def test_security_push_follows_the_outermost_commit(client, three, monkeypatch):
+    q = []; monkeypatch.setattr(push, "queue", lambda *a, **k: q.append(a[2])); W = "Your password was changed"
+    with SessionLocal() as db: _ev(db); db.rollback(); db.commit()
     with SessionLocal() as db:
-        mine = session_end.phones_of(db, UID, sid(three[0])); session_end.end(db, UID, by=sid(three[0])); db.commit()
-        s = M.AuthSession(user_id=UID, device_id="d", device_name="d", ip=""); db.add(s); db.flush(); session_end.move_phones(db, mine, s.id, words="email"); db.commit()
-    for fn, x in q: fn(*x)
-    got = sorted((re.search(r"ses(\w+)", m["to"]).group(1), m["title"]) for m in bye[0])
-    assert got == [("1", push.BYES["email"][0]), ("2", push.BYE[0]), ("old", push.BYE[0])] and tokens() == ["1"]
+        with db.begin_nested(): _ev(db)
+        assert q == []; db.rollback()
+    with SessionLocal() as db: _ev(db); db.close(); db.commit()
+    with SessionLocal() as db:
+        try:
+            with db.begin_nested(): _ev(db); raise ValueError
+        except ValueError: pass
+        db.commit()
+    assert q == []
+    with SessionLocal() as db: _ev(db); db.commit()
+    assert q == [W]
+    with SessionLocal() as db:
+        with db.begin_nested(): _ev(db)
+        db.commit()
+    assert q == [W] * 2
+    with SessionLocal() as db:
+        _ev(db)
+        try:
+            with db.begin_nested(): raise ValueError
+        except ValueError: pass
+        db.commit()
+    assert q == [W] * 3
+
+@pytest.mark.parametrize("grace", [7, 0])
+def test_deletion_event_only_where_it_can_still_be_stopped(client, three, monkeypatch, grace):
+    from app import routes_trust as RT
+    real = RT.ua; monkeypatch.setattr(RT, "ua", lambda db, k: grace if k == "privacy.deletionGraceDays" else real(db, k))
+    got = _texts(monkeypatch); client.post("/me/delete", headers=three[0], json={"confirm": client.get("/me", headers=three[0]).json()["handle"]})
+    assert sorted(got) == [(x, push.BYES["deleting" if grace else "deleted"][0]) for x in ("1", "2", "old")]
+    with SessionLocal() as db: assert len(db.scalars(select(M.SecurityEvent).where(M.SecurityEvent.user_id == UID, M.SecurityEvent.kind == "deletion_scheduled")).all()) == (1 if grace else 0)
 
 def test_email_change_is_one_commit():
     src = (APP / "routes_recovery.py").read_text(); i = src.index("_signout_others(db, u, sid)"); assert src[i:src.index("return {\"email\"", i)].count("db.commit()") == 1

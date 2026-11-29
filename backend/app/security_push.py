@@ -2,7 +2,7 @@
 
 Kind "security" is never held back by quiet hours, focus, the category switch or a retry (push.ALWAYS). The text is fixed: no
 name, address, code or device. Events that already send their own push (new device, failed 2-step codes, sign-in approval) are not here."""
-from sqlalchemy import event
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 from . import models as M
 
@@ -26,18 +26,16 @@ def text_for(kind: str, detail: str = ""):
 
 @event.listens_for(Session, "pending_to_persistent")
 def _track(session, obj):
-    if isinstance(obj, M.SecurityEvent) and (t := text_for(obj.kind, obj.detail)): session.info.setdefault("vl_sec_push", []).append((obj.user_id, *t))
+    if isinstance(obj, M.SecurityEvent) and (t := text_for(obj.kind, obj.detail)):
+        from .session_end import after_commit
+        after_commit(session, _send, session.get_bind(), obj.id, obj.user_id, *t)
 
 
-@event.listens_for(Session, "after_commit")
-def _send(session):
-    items = session.info.pop("vl_sec_push", None)
-    if not items: return
+def _send(bind, eid, uid: str, title: str, body: str):
+    """After the outermost commit. An event that a savepoint took back, or that went with its erased person, isn't there: nobody is told."""
     from . import push
-    for uid, title, body in items:
-        try: push.queue(uid, "security", title, body, {"route": "SecurityCenter"}, force=True)
-        except Exception: push.log.warning("security push could not be queued")   # the change itself is already saved
-
-
-@event.listens_for(Session, "after_rollback")
-def _drop(session): session.info.pop("vl_sec_push", None)
+    try:
+        with Session(bind) as db: there = db.scalar(select(M.SecurityEvent.id).where(M.SecurityEvent.id == eid))
+    except Exception: there = eid   # can't be looked up: better told than not
+    if there is None: return
+    push.queue(uid, "security", title, body, {"route": "SecurityCenter"}, force=True)

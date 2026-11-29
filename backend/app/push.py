@@ -100,22 +100,21 @@ def slot(v: dict, now: int, per_hour: int | None = None) -> tuple[int | None, di
     return held, {"at": at + [now], "held": 0}
 
 BYE = ("You were signed out on this phone", "If this wasn't you, secure your account.")
-BYES = {"out": BYE, "deleting": ("Your VibeLoop account is set to be deleted", "If this wasn't you, sign in to stop it."), "deleted": ("VibeLoop", "Your VibeLoop account was deleted."),
-        "email": ("Your sign-in email was changed", "If this wasn't you, secure your account.")}
+BYES = {"out": BYE, "deleting": ("Your VibeLoop account is set to be deleted", "If this wasn't you, sign in to stop it."), "deleted": ("VibeLoop", "Your VibeLoop account was deleted.")}   # and the kinds of security_push.EVENTS, in their own words
 def farewell(uid: str, tokens: list[str], words: str = "out"): _submit(_farewell, uid, tokens, words)
 def _farewell(uid: str, tokens: list[str], words: str = "out"):
     """The last line a phone gets when someone else ended its sign-in (session_end). Fixed words, no data. Limited PER PHONE: one person's made-up tokens
     can't use up the limit of a real one. Like the other security pushes it goes out whatever is switched off. The tokens are gone already: nothing is retried."""
     import hashlib
-    title, body = BYES[words]
+    from .security_push import EVENTS
+    title, body = BYES.get(words) or EVENTS[words]
     def free(t):
         try: return _security_slot(uid, f"{title}:{hashlib.sha256(t.encode()).hexdigest()}") is not None
         except Exception as e: log.warning("security push limit not checked (%s)", type(e).__name__); return True
     db = SessionLocal()
     try:
-        rows = dict(db.execute(select(M.PushToken.token, M.PushToken.user_id).where(M.PushToken.token.in_(tokens))).all()); db.rollback()
-        # A phone that was dropped: its row is gone (here: not deleted after all, or registered again). A phone that stays: not someone else's since.
-        tokens = [t for t in tokens if (rows.get(t, uid) == uid if words == "email" else t not in rows)]
+        rows = set(db.scalars(select(M.PushToken.token).where(M.PushToken.token.in_(tokens)))); db.rollback()
+        tokens = [t for t in tokens if t not in rows]   # still there: not deleted after all, or registered again
         if words != "deleted": tokens = [t for t in tokens if free(t)]   # of a deleted person nothing is written: no limit row, no send record
         tokens = tokens[:20]
         if not tokens: return

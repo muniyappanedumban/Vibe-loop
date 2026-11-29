@@ -85,7 +85,7 @@ def refresh(b: RefreshIn, req: Request, db: Session = Depends(get_db)):
         return {"token": make_access(u, sid), "refreshToken": f"{sid}.{cur}.{_secret(fk, cur)}"}
     # a genuine but already-used token (outside the grace window): it was copied. End the session for everyone holding it.
     from .session_end import end
-    end(db, u.id, [s.id]); db.delete(r)
+    end(db, u.id, [s.id], words="refresh_token_reuse"); db.delete(r)
     from .routes_security import event
     event(db, u, "refresh_token_reuse", f"session {sid[-6:]} ended", ip)
     db.add(M.Notice(user_id=u.id, kind="system", title="We signed out a device to protect you",
