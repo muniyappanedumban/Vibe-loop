@@ -200,8 +200,10 @@ def kudos_give(b: KudosIn, u: M.User = Depends(current_user), db: Session = Depe
 def kudos_board(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.kudos", "Kudos")
     week = M.now_ms() - 7 * DAY
-    board = db.execute(select(M.Kudos.to_id, func.count()).where(M.Kudos.at > week).group_by(M.Kudos.to_id).order_by(func.count().desc()).limit(20)).all()
-    got = db.scalars(select(M.Kudos).where(M.Kudos.to_id == u.id).order_by(M.Kudos.at.desc()).limit(50)).all()
+    from .routes_feed import blocked_ids
+    blocked = blocked_ids(db, u)
+    board = db.execute(select(M.Kudos.to_id, func.count()).where(M.Kudos.at > week, M.Kudos.to_id.not_in(blocked)).group_by(M.Kudos.to_id).order_by(func.count().desc()).limit(20)).all()
+    got = db.scalars(select(M.Kudos).where(M.Kudos.to_id == u.id, M.Kudos.from_id.not_in(blocked)).order_by(M.Kudos.at.desc()).limit(50)).all()
     mine = dict(db.execute(select(M.Kudos.kind, func.count()).where(M.Kudos.to_id == u.id).group_by(M.Kudos.kind)).all())
     used = db.scalar(select(func.count()).select_from(M.Kudos).where(M.Kudos.from_id == u.id, M.Kudos.at > M.now_ms() - DAY)) or 0
     from .leaving import away_ids
