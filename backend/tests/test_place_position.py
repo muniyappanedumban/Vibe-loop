@@ -72,9 +72,9 @@ def test_nearby_answers_only_whole_radii(client, riya, admin):
     r = lambda x: client.get(f"/places/nearby?lat=12.93&lng=77.62&radiusKm={x}", headers=riya).json()["radiusKm"]
     assert [r(x) for x in (1, 1.9, 2, 2.99, 3, 4.99, 5, 9, 10, 24, 25)] == [1, 1, 1, 1, 3, 3, 5, 5, 10, 10, 25]
     cap = lambda v: client.put("/admin/config/base", headers=admin, json={"limits": {"nearbyMaxKm": v}})
-    if cap(7).status_code == 200:
-        try: assert [r(x) for x in (2, 3, 10, 25)] == [1, 3, 5, 5]
-        finally: cap(25)
+    assert cap(7).status_code == 200
+    try: assert [r(x) for x in (2, 3, 10, 25)] == [1, 3, 5, 5]
+    finally: assert cap(25).status_code == 200
 
 def test_the_edge_of_the_square_is_the_edge_of_areas(client, riya, mk):
     """A Drop anywhere in an area is found, or not, as any other in it: also at the edge of what the database is asked for."""
