@@ -1,3 +1,4 @@
+import { owned } from '../lib/ownedStore';
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -117,7 +118,7 @@ export const useSocial = create<S & A>()(persist(immer(set => ({
   doneLesson: id => { set(s => { s.lessons = s.lessons.includes(id) ? s.lessons.filter(x => x !== id) : [...s.lessons, id]; }); prefs(); },
   remind: id => { bg('POST', `/edges/remind/${id}`); set(s => { s.reminders = s.reminders.includes(id) ? s.reminders.filter(x => x !== id) : [...s.reminders, id]; }); },
   setMood: id => { set(s => { s.profileMood = id; }); prefs(); }, setBio: b => { set(s => { s.bio = b; }); prefs(); },
-})), { name: 'vibeloop-social-v1', storage: createJSONStorage(() => AsyncStorage) }));
+})), { name: 'vibeloop-social-v1', storage: createJSONStorage(() => AsyncStorage), ...owned<any>(() => useSocial.setState(useSocial.getInitialState(), true)) }));
 export const creator = (id: string) => useSocial.getState().creators.find(c => c.id === id) ?? CREATORS.find(c => c.id === id) ?? { id, name: id === 'me' ? 'You' : 'Unknown', handle: id === 'me' ? '@you' : '@unknown', hue: 280, city: '', bio: '', followers: 0 };
 export const compact = (n: number) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n));
 /** Follow button label honouring Follow Knocks (private accounts): Following / Requested / Follow. */
