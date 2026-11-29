@@ -91,7 +91,7 @@ def test_an_expired_token_closes_its_socket_and_others_stay(client, riya):
         with RT2.hub.lock: mine = next(iter(RT2.hub.conns["usr_riya"])); both = [c for s in RT2.hub.conns.values() for c in s]
         with SessionLocal() as db:
             assert RT2.ended(db, both) == []
-            mine.exp = 1; assert RT2.ended(db, both) == [(mine, 4401)]
+            mine.exp = 1_000; assert RT2.ended(db, both, 1_000 + RT2.JWT_LEEWAY_SEC - 1) == [] and RT2.ended(db, both, 1_000 + RT2.JWT_LEEWAY_SEC) == [(mine, 4401)]; mine.exp = None; assert RT2.ended(db, both) == [(mine, 4401)]
 
 
 def test_one_device_signed_out_leaves_the_other_open(client, riya):
@@ -112,6 +112,35 @@ def test_a_failing_check_closes_nobody_and_alarms_from_the_third_on(client, riya
                 caplog.clear(); assert RT2.recheck_once() == -1 and ("ALARM" in caplog.text) == (n >= 3)
         RT2.hub.publish(["usr_riya"], {"type": "canary"}); assert ws.receive_json()["type"] == "canary"
         assert RT2.recheck_once() == 0 and RT2.recheck_failed == 0
+
+
+def test_a_dead_socket_is_not_online_and_a_call_is_pushed(client, riya, monkeypatch):
+    from app import realtime as RT2, push
+    monkeypatch.setattr(RT2, "RECHECK_SPREAD_SEC", 30)      # still open for a while
+    other = login(client, "u4@demo.vibeloop.app"); t = _tok(riya)[7:]
+    with client.websocket_connect(f"/ws?token={t}") as ws:
+        ws.receive_json(); assert RT2.hub.online("usr_riya")
+        _do("this device signed out", "usr_riya", "Bearer " + t); assert RT2.recheck_once() == 1
+        assert not RT2.hub.online("usr_riya") and RT2.hub.count() == (0, 0)
+        sent = []; monkeypatch.setattr(push, "queue", lambda uid, kind, *a, **k: sent.append((uid, kind)))
+        from app import calls
+        with SessionLocal() as db: calls.handle(db, db.get(M.User, "u4"), "call.invite", {"type": "call.invite", "convId": "cv_u4", "to": "usr_riya", "media": "audio", "callId": "call_canary1", "sdp": "x"})
+        assert any(u == "usr_riya" for u, _ in sent), sent
+
+
+def test_another_phone_stays_online(client, riya):
+    from app import realtime as RT2
+    two = login(client, "riya@vibeloop.app")
+    with client.websocket_connect(f"/ws?token={_tok(riya)[7:]}") as a, client.websocket_connect(f"/ws?token={_tok(two)[7:]}") as b:
+        a.receive_json(); b.receive_json(); _do("this device signed out", "usr_riya", _tok(riya)); assert RT2.recheck_once() == 1
+        assert RT2.hub.online("usr_riya"); RT2.hub.publish(["usr_riya"], {"type": "canary"}); assert b.receive_json()["type"] == "canary"
+
+
+def test_a_dead_thread_is_replaced(monkeypatch, caplog):
+    import threading
+    from app import realtime as RT2
+    t = threading.Thread(target=lambda: None); t.start(); t.join(); monkeypatch.setattr(RT2, "_recheck", t)
+    RT2.start_recheck(); assert RT2._recheck is not t and RT2._recheck.is_alive() and "ALARM" in caplog.text
 
 
 def test_one_query_for_many_sockets(client, riya):

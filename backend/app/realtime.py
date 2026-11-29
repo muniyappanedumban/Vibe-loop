@@ -11,7 +11,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Depends
 from starlette.concurrency import run_in_threadpool
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session
-from .config import REDIS_URL
+from .config import REDIS_URL, JWT_LEEWAY_SEC
 from .db import SessionLocal, get_db
 from . import models as M
 from .security import decode_access, require
@@ -26,10 +26,10 @@ PRESENCE_KEY = "vl:on:"   # hash per user: node id → last heartbeat (unix s); 
 PRESENCE_TTL = 90
 
 class Conn:
-    __slots__ = ("ws", "loop", "user_id", "tv", "sid", "exp", "dead")
+    __slots__ = ("ws", "loop", "user_id", "tv", "sid", "exp", "dead", "ghost")
     def __init__(self, ws, loop, user_id, claims: dict | None = None):
         c = claims or {}; self.ws, self.loop, self.user_id = ws, loop, user_id
-        self.tv, self.sid, self.exp, self.dead = c.get("tv", 0), c.get("sid"), c.get("exp"), False
+        self.tv, self.sid, self.exp, self.dead = c.get("tv", 0), c.get("sid"), c.get("exp"), False; self.ghost = False
 
 class Hub:
     def __init__(self):
@@ -155,11 +155,7 @@ def _drop(session): session.info.pop("vl_notices", None)
 # ---------- open sockets are asked again ----------
 RECHECK_SEC, RECHECK_SPREAD_SEC, RECHECK_ALARM = 60, 10, 3
 recheck_failed = 0      # checks that failed in a row
-_recheck_on = False
-
-def _claims(token: str) -> dict:
-    try: return decode_access(token)
-    except jwt.PyJWTError: return {}
+_recheck: threading.Thread | None = None
 
 def ended(db: Session, conns: list[Conn], now: float | None = None) -> list[tuple[Conn, int]]:
     """Which of these sockets may not stay open, and the close code. One query for up to 1000 people; the same rules as security.signed_in."""
@@ -174,7 +170,7 @@ def ended(db: Session, conns: list[Conn], now: float | None = None) -> list[tupl
         for c in mine:
             u = users.get(c.user_id)
             if u and u[2]: out.append((c, 4403))
-            elif not u or (u[1] or 0) != c.tv or (u[3] or {}).get("deletedAt") or (c.sid and (c.user_id, str(c.sid)) not in live) or (c.exp and c.exp <= now): out.append((c, 4401))
+            elif not u or (u[1] or 0) != c.tv or (u[3] or {}).get("deletedAt") or (c.sid and (c.user_id, str(c.sid)) not in live) or not c.exp or c.exp + JWT_LEEWAY_SEC <= now: out.append((c, 4401))
     return out
 
 def recheck_once() -> int:
@@ -190,28 +186,32 @@ def recheck_once() -> int:
                 "ALARM " if recheck_failed >= RECHECK_ALARM else "", recheck_failed, type(e).__name__)
         return -1
     recheck_failed = 0
-    for c, code in bad:
-        c.dead = True      # from here on nothing is sent to it and nothing it sends is handled; the close itself is spread out
+    for c, _ in bad: c.dead = True
+    for c, code in bad:     #      # from here on nothing is sent to it and nothing it sends is handled; the close itself is spread out
+        try:
+            if hub.remove(c): _went_offline(c.user_id, c.ghost)      # not online any more, so a call reaches the person's other phone by push
+        except Exception as e: log.warning("realtime offline note failed (%s)", type(e).__name__)
         asyncio.run_coroutine_threadsafe(_close_later(c, code), c.loop)
     return len(bad)
 
 async def _close_later(c: Conn, code: int):
     import random
     await asyncio.sleep(random.uniform(0, RECHECK_SPREAD_SEC))
-    try: await c.ws.close(code=code)
+    try: await asyncio.wait_for(c.ws.close(code=code), 10)
     except Exception: pass
 
 def start_recheck():
-    global _recheck_on
-    with hub.lock:
-        if _recheck_on: return
-        _recheck_on = True
+    """Asked at every new socket: a thread that has died is replaced."""
+    global _recheck
     def run():
         while True:
             time.sleep(RECHECK_SEC)
             try: recheck_once()
             except Exception: log.exception("ALARM socket re-check stopped for a round")
-    threading.Thread(target=run, daemon=True, name="vl-rt-recheck").start()
+    with hub.lock:
+        if _recheck is not None and _recheck.is_alive(): return
+        if _recheck is not None: log.error("ALARM the socket re-check thread had died; starting a new one")
+        _recheck = threading.Thread(target=run, daemon=True, name="vl-rt-recheck"); _recheck.start()
 
 # ---------- socket ----------
 def feature(db: Session, u: M.User | None, flag: str) -> bool:
@@ -221,20 +221,22 @@ def feature(db: Session, u: M.User | None, flag: str) -> bool:
     if ck not in db.info: db.info[ck] = R.resolve(db, u)["features"]
     return bool(db.info[ck].get(flag, True))
 
-def _auth(token: str):
-    """→ (user_id, ghost, close_code|None)"""
+def _auth(token: str): return _auth_claims(token)[:3]
+
+def _auth_claims(token: str):
+    """→ (user_id, ghost, close_code|None, the claims that were checked)"""
     try: data = decode_access(token or "")
-    except jwt.PyJWTError: return None, False, 4401
+    except jwt.PyJWTError: return None, False, 4401, {}
     db = SessionLocal()
     try:
         u = db.get(M.User, str(data["sub"]))
-        if not u or data.get("tv", 0) != (u.token_version or 0): return None, False, 4401
-        if u.suspended: return None, False, 4403
+        if not u or data.get("tv", 0) != (u.token_version or 0): return None, False, 4401, {}
+        if u.suspended: return None, False, 4403, {}
         from .security import signed_in
-        if signed_in(db, f"Bearer {token}") is None: return None, False, 4401   # this device was signed out, or the account is deleted
-        if not feature(db, u, "realtime"): return None, False, 4403
+        if signed_in(db, f"Bearer {token}") is None: return None, False, 4401, {}   # this device was signed out, or the account is deleted
+        if not feature(db, u, "realtime"): return None, False, 4403, {}
         from .v2common import prof
-        return u.id, bool(prof(u)["ghost_hours"]), None
+        return u.id, bool(prof(u)["ghost_hours"]), None, data
     finally: db.close()
 
 def presence_targets(uid: str) -> list[str]:
@@ -263,11 +265,11 @@ def _went_offline(uid: str, ghost: bool):
 
 @router.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):
-    uid, ghost, code = await run_in_threadpool(_auth, ws.query_params.get("token", ""))
+    uid, ghost, code, claims = await run_in_threadpool(_auth_claims, ws.query_params.get("token", ""))
     await ws.accept()
     if code: await ws.close(code=code); return
     hub.start_subscriber(); start_recheck()
-    c = Conn(ws, asyncio.get_running_loop(), uid, _claims(ws.query_params.get("token", "")))
+    c = Conn(ws, asyncio.get_running_loop(), uid, claims); c.ghost = ghost
     first = hub.add(c)
     if first and REDIS_URL: await run_in_threadpool(hub.mark, uid, True)
     await ws.send_json({"type": "hello", "userId": uid, "serverTime": M.now_ms()})
@@ -288,11 +290,12 @@ async def ws_endpoint(ws: WebSocket):
             except Exception: await ws.send_json({"type": "error", "code": "bad_frame", "message": "Send JSON objects with a type"}); continue
             if c.dead: break
             reply = await run_in_threadpool(handle, uid, msg)
+            if c.dead: break
             if reply: await ws.send_json(reply)
     except WebSocketDisconnect: pass
     except RuntimeError: pass
     finally:
-        last = hub.remove(c)
+        last = hub.remove(c) if not c.dead else False     # the re-check has already taken it out and said so
         # Fire-and-forget on a worker thread, NOT awaited: if this task is being cancelled (client vanished, server
         # shutting down) an await here could be cancelled before "offline" is published, leaving the user stuck online.
         if last: asyncio.get_running_loop().run_in_executor(None, _went_offline, uid, ghost)
