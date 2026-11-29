@@ -5,6 +5,7 @@ from app.db import SessionLocal
 from app import models as M
 from tests.conftest import login
 from tests.test_v4 import upload, PNG
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 PDF = b"%PDF-1.4\n% private attachment\n"

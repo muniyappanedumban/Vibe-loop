@@ -55,12 +55,13 @@ class EstimateIn(BaseModel): targeting: dict = {}
 
 @router.post("/business/campaigns/estimate")
 def estimate(b: EstimateIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .ads_auction import known_adult
     from .perms import STAFF_ROLES
     t = clean(dict(b.targeting or {}))
     n = 0
     for x in db.scalars(select(M.User).where(M.User.suspended.is_(False), M.User.role.not_in(STAFF_ROLES))):
         prof = x.profile or {}
-        if prof.get("teen"): continue  # estimates count adults only (teens never see adults-only ads; most ads are not shown to unknown ages)
+        if not known_adult(x): continue  # estimates count known adults only
         if t.get("countries") and (prof.get("country") or "").upper() not in {c.upper() for c in t["countries"]}: continue
         if allowed(x, t): n += 1
     shown = None if n < MIN_SHOWN else int(round(n, -2))

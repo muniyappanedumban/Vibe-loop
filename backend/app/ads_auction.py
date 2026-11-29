@@ -11,6 +11,7 @@ endpoint charges exactly the cleared price and clients can't change it.
 
 Placements: feed, explore, flicks (between short videos), blinks (between stories). Never Hush, calls or Vault."""
 import base64, hashlib, hmac, json, math
+from fastapi import HTTPException
 from sqlalchemy import String, Integer, BigInteger, select, func
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base
@@ -46,11 +47,17 @@ def rates(db: Session, cid: str, cfg: dict) -> tuple[float, float]:
     p_view = (counts.get("view", 0) + w * cfg["viewPrior"]) / (imp + w)
     return p_ctr, p_view
 
+from .adult import is_known_adult as known_adult, need_adult as adults_only  # noqa: E402  one rule for money and for ads
+
 def personalized(u: M.User) -> bool:
-    """Personalized ads: off for teens (always) and for anyone who switched it off in Ad preferences. Then ranking is
-    contextual only — placement, bid, floor, engagement and reports — never the viewer's interests."""
-    if (u.profile or {}).get("teen"): return False
-    return bool(((u.social or {}).get("adPrefs") or {}).get("personalized", True))
+    """Personalized ads: only for a known adult who switched them on in Ad preferences. For everybody else ranking is
+    contextual only: placement, bid, floor, engagement and reports, never the viewer's interests."""
+    prefs = (u.social or {}).get("adPrefs")
+    return known_adult(u) and isinstance(prefs, dict) and prefs.get("personalized") is True
+
+def trackable(u: M.User | None) -> bool:
+    """May what this person does be tied to this person for an advertiser? The same rule as personalized ads: a known adult who switched them on. Anyone else is only counted."""
+    return u is not None and personalized(u)
 
 def reporters(db: Session, c) -> int:
     """How many different people reported this ad, ever: one person is one, whichever way it was sent (ad: or campaign:). Not counted: accounts that are suspended or deleted,

@@ -3,6 +3,8 @@ from app.db import SessionLocal
 from app import models as M
 from tests.conftest import login
 from tests.test_subs_lifecycle import setup, buy, fake_provider  # noqa: F401
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 
 def test_meta_and_module_filter(client, admin, riya):

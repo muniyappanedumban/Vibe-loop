@@ -210,7 +210,8 @@ def boost_json(db: Session, b: SparkBoost) -> dict:
 @router.get("/boosts/quote")
 def quote(budget: int = Query(ge=100, le=100_000_000), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = settings(db)
-    return {"enabled": s["enabled"], "canBuy": __import__("app.adult", fromlist=["is_known_adult"]).is_known_adult(u), "pricePerImpression": price(s), "estimatedImpressions": budget // price(s),
+    from .ads_auction import known_adult
+    return {"enabled": s["enabled"], "canBuy": known_adult(u), "pricePerImpression": price(s), "estimatedImpressions": budget // price(s),
             "maxMultiplier": s["maxMultiplier"], "minBudget": s["minBudget"], "maxDays": s["maxDays"], "label": "Boosted"}
 
 @router.post("/boosts")

@@ -304,6 +304,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
             "appeals": [{"kind": a.kind, "target": a.target, "status": a.status, "at": a.at} for a in appeals], "activity": activity,
             "consents": __import__("app.consents", fromlist=["history"]).history(db, u.id),  # ENT-11
             "loopOffers": __import__("app.routes_loop_extras", fromlist=["my_offers"]).my_offers(db, u.id),
+            "adConversions": __import__("app.routes_ad_measure", fromlist=["export"]).export(db, u.id),
             "otherData": other}
 
 # =====================================================================

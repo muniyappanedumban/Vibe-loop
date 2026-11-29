@@ -33,7 +33,7 @@ KEPT = {
     "orders.note, gifts.note": "the person's own words on a money record: OPEN, emptying them is proposed (vibeloop3), not decided",
     "boost_impressions": "counts an advertiser was charged for", "creator_kyc, pro_verify": "identity checks: how long is a legal question for the owner",
     "chat_messages, messages, town_messages": "they stay with the other people and show 'Deleted account' (documented above)", "consent_records": "proof of consent", "rights_strikes, copyright_notices, upload_declarations, incidents": "safety and rights records",
-    "sealed_device_changes": "tells other people's devices that keys changed", "lead_responses, ad_conversions": "answers this person gave to a business stay with it / its measurement: a legal question for the owner. Answers to THIS person's own forms go with lead_forms (the database cascades): owner question 45",
+    "sealed_device_changes": "tells other people's devices that keys changed", "lead_responses, ad_conversions": "answers this person gave to a business stay with it / its measurement stays without the person: a legal question for the owner. Answers to THIS person's own forms go with lead_forms (the database cascades): owner question 45",
     "dead letters of OTHER people": "a push to someone else can carry this person's name and words; it isn't found by id: OPEN (a time limit on the table would end it)",
     "KV org, org_seat": "the organisation's own record of its members", "KV creator jar/slots/split/costs": "money settings", "KV live_*, loopx qa/exits, others' cheers and rr boxes": "things said in other people's spaces: the id then points at 'Deleted account'; open question for the owner",
 }
@@ -71,6 +71,10 @@ def _loop_offers(db: Session, uid: str):
             k = db.get(M.KV, (ns, key), with_for_update=True, populate_existing=True); v = k.value if k and isinstance(k.value, dict) else {}
             new = {f: [x for x in xs if not (isinstance(x, dict) and x.get("uid") == uid)] if isinstance(xs, list) else xs for f, xs in v.items() if f != uid}
             if new != v: k.value = new
+
+def _conversions(db: Session, uid: str):
+    from .routes_ad_measure import forget
+    forget(db, uid)
 
 def posts(db: Session, uid: str) -> list[str]:
     ids = []
@@ -142,6 +146,7 @@ def run(db: Session, uid: str) -> list[str]:
     from .db import Base
     bad, mine = [], set(); steps = [("posts", lambda: mine.update(posts(db, uid))), ("kv by person", lambda: _kv_by_part(db, BY_PERSON, {uid})), ("kv by post", lambda: _kv_by_part(db, BY_POST, mine)), ("dead letters", lambda: _dead_letters(db, uid))]
     steps.append(("loop offers", lambda: _loop_offers(db, uid)))
+    steps.append(("ad conversions", lambda: _conversions(db, uid)))
     for ns, f in BY_OWNER.items():
         steps.append((f"kv {ns}", lambda ns=ns, f=f: [db.delete(r) for r in db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.value[f].as_string() == uid))]))
     for t, c in TABLES:

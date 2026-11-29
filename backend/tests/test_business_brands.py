@@ -4,6 +4,8 @@ import time
 from app.db import SessionLocal
 from app import models as M
 from tests.conftest import login
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 
 def biz(client, h, name, email):

@@ -1,6 +1,8 @@
 """HGV2-D5: "Hide this ad" is saved on the server, applies on every device, and can be undone."""
 from tests.conftest import login
 from tests.test_adworks import on, business, post, campaign, fund, fake_provider  # noqa: F401 (autouse fixture)
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 
 def test_hidden_ad_not_served_again(client, admin, riya):

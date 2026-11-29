@@ -7,6 +7,7 @@ fees / ₹299 verification / Pro plans) must exist only as a DISABLED sandbox SK
 candidate fee ₹0. Skips where the price book (#278) isn't in the checkout."""
 import pytest
 from app.db import SessionLocal
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 PACK_SECTIONS = {"credit_packs"}
 REVIEW = ("verification", 4900)

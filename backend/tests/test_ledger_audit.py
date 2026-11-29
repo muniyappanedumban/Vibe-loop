@@ -4,6 +4,8 @@ import hashlib, hmac, json
 from app.db import SessionLocal
 from app import models as M
 from tests.test_makerchecker import on, finance_staff, paid
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 
 def test_razorpay_replay_with_new_event_id_is_duplicate(client, admin):
