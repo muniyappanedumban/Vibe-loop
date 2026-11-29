@@ -43,7 +43,7 @@ test('the bar takes its own touches, seeks on release only, and is adjustable', 
   assert.match(bar, /accessibilityRole="adjustable"/); assert.match(bar, /'increment'/); assert.match(bar, /height: 44/);
 });
 test('one bar, never on a one-time clip, with its ends from trimOf', () => {
-  assert.equal(clip.match(/<SeekBar /g)!.length, 1); assert.match(clip, /const tr = trimOf\(e\);/); assert.match(clip, /<SeekBar player=\{player\} t=\{t\} trim=\{tr\}/); assert.match(bar, /K\.range\(dur, trim\?\.a, trim\?\.b\)/);
+  assert.equal(clip.match(/<SeekBar /g)!.length, 1); assert.match(clip, /const tr = trimOf\(e\);/); assert.match(clip, /<SeekBar key=\{uri\} player=\{player\} t=\{t\} trim=\{tr\}/); assert.match(bar, /K\.range\(dur, trim\?\.a, trim\?\.b\)/);
   assert.doesNotMatch(bar, /trimStart|trimEnd/); assert.equal(clip.match(/accessibilityRole="adjustable"/), null);
 });
 test('a screen reader is not told the time every second', () => {
@@ -56,4 +56,24 @@ test('the bar and the loop agree about the trim', async () => {
     const t = trimOf({ trimStart: a, trimEnd: b }), r = K.range(60, a, b)!; assert.equal(r.a, t?.a ?? 0); assert.equal(r.b, t?.b || 60); assert.deepEqual(K.range(60, t?.a, t?.b), r);
   }
   assert.match(clip, /addListener\('playToEnd'[^\n]*if \(playing\) player\.play\(\)/);   // a paused clip isn't restarted
+});
+
+test('statistics: a seek or a pause is not a stall, a paused start is not a sample', () => {
+  const s = new K.PlaySample(0); s.loading(10); s.playing(300); s.playing(900); s.loading(1000); assert.deepEqual(s.result(), { started: 300, stalls: 1 });
+  s.seeked(5000); s.loading(5100); s.loading(6999); assert.equal(s.stalls, 1); s.loading(7000); assert.equal(s.stalls, 2);
+  s.pause(true); s.loading(20000); assert.equal(s.stalls, 2); s.pause(false); s.loading(20001); assert.equal(s.stalls, 3);
+  const d = new K.PlaySample(0); d.pause(true); d.pause(false); d.playing(50); assert.equal(d.result(), null); assert.equal(new K.PlaySample(0).result(), null);
+});
+test('another quality goes on from the place asked for, and sets it again once ready', () => {
+  const l = new K.SeekLink(); assert.equal(l.ready(60), null);
+  l.asked(40, 0); assert.equal(l.switching(12, 100), 40); assert.equal(l.ready(0), null); assert.equal(l.ready(NaN), null); assert.equal(l.ready(60), 40); assert.equal(l.ready(60), null);
+  assert.equal(l.switching(13, 5000), 13); assert.equal(l.switching(0, 5100), 13); l.asked(25, 5200); assert.equal(l.ready(60), 25);   // twice in a row; a seek while loading wins
+  l.switching(9, 9000); l.reset(); assert.equal(l.ready(60), null); assert.equal(l.switching(NaN, 9000), 0);
+});
+test('the clip and the bar use them (read from the source)', () => {
+  assert.match(clip, /if \(playing\) player\.play\(\); else player\.pause\(\);/); assert.match(clip, /const at = seek \? link\.current\.switching\(now, Date\.now\(\)\) : now;/);
+  assert.match(clip, /if \(!seek\) return; let sub: any; try \{ sub = player\.addListener\('statusChange'/); assert.match(clip, /link\.current\.ready\(player\.duration\)/);
+  assert.match(clip, /onPaused=\{pauseBy\} onSeek=\{seekBy\}/); assert.match(clip, /sample\.current\?\.pause\(p\); setPaused\(p\)/); assert.match(clip, /sample\.current\?\.seeked\(Date\.now\(\)\); link\.current\.asked\(at, Date\.now\(\)\)/);
+  assert.match(bar, /onSeek\?\.\(c\); try \{ player\.currentTime = c/); assert.match(bar, /\['sourceLoad', 'statusChange'\]/); assert.match(bar, /if \(Number\.isFinite\(d\) && d > 0\) known\.current = d/); assert.match(bar, /if \(!r\) setHold\(null\)/);
+  assert.match(bar, /bottom = 16/);   // captions are drawn from 70
 });
