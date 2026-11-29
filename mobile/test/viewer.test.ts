@@ -161,3 +161,11 @@ test('a lens covers the photo only: its place inside the screen', () => {
   const s = read('../src/components/MediaViewer.tsx'); assert.match(s, /if \(need && !box\) return null;/); assert.match(s, /overflow: 'hidden' \}, box\]\}><LensOverlay lens=\{it\.lens\} city=\{it\.city\} \/><CanvasText stickers=\{it\.stickers\} \/>/);
   assert.match(s, /<VideoClip [^>]*lens=\{it\.lens\} city=\{it\.city\}/); assert.match(s, /width=\{W\}><CanvasText stickers=\{it\.stickers\} \/><\/EditedMedia>/); assert.match(s, /it\.over \? <View pointerEvents="none"/);
 });
+
+test('a caption with a missing place or colour is drawn in the middle, in white', () => {
+  const over = (c: any) => postItems({ id: 'p', mediaUrl: '/1', canvas: { caption: c } }, u => u)[0].over;
+  for (const y of [undefined, null, NaN, 'x']) assert.deepEqual(over({ text: 'a', y }), { text: 'a', color: '#FFFFFF', y: 0.5 }); assert.equal(over({ text: 5 }), null); assert.equal(over({ text: '' }), null); assert.equal(over({ text: 'a', y: 0 })!.y, 0);
+});
+test('a refreshed link only changes the source; a shape is used for its own address only, and is not waited for for ever', () => {
+  const s = read('../src/components/MediaViewer.tsx'); assert.match(s, /<Photo key=\{again\} it/); assert.match(s, /fitted\(size\?\.uri === it\.uri \? size\.ar : null, W, H\)/); assert.match(s, /setTimeout\(bad, SIZE_MS\)/); assert.match(s, /if \(!need\) return; let on = true;/);
+});

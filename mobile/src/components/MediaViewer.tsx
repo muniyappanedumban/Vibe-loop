@@ -11,7 +11,7 @@ import { CC } from '../chat/theme';   // read at render time: admin palettes are
 import { useConfig } from '../lib/config';
 import { useSession } from '../lib/api';
 import * as G from '../lib/viewerGestures';
-import { VIEWER_LAYOUT as LY, ViewerItem, after, counter, closeOnReturn, fitted, indexOf, shown, step, wants } from '../lib/viewerSet';
+import { VIEWER_LAYOUT as LY, ViewerItem, after, counter, closeOnReturn, fitted, SIZE_MS, indexOf, shown, step, wants } from '../lib/viewerSet';
 
 export type ViewerSource = {
   items: ViewerItem[]; currentKey: string; theme?: 'glow' | 'hush'; total?: number | null; morePrev?: boolean; moreNext?: boolean; label?: (key: string) => string;   // label: the caller's own counter text
@@ -24,9 +24,10 @@ export const useViewerOn = () => useConfig(s => (s.cfg.features as any).mediaVie
 /** The whole photo, with its lens and text stickers on the photo only, not on the black around it. With a lens, nothing is shown until the
  *  photo's shape is known, so it is never seen without it. */
 function Photo({ it, W, H, onFail }: { it: ViewerItem; W: number; H: number; onFail: () => void }) {
-  const need = (!!it.lens && it.lens !== 'none') || !!it.stickers?.length; const [ar, setAr] = useState<number | null>(null);
-  useEffect(() => { if (!need) return; let on = true; Image.getSize(it.uri, (w, h) => { if (on) setAr(h ? w / h : 1); }, () => { if (on) onFail(); }); return () => { on = false; }; }, [it.uri, need]);
-  const box = fitted(ar, W, H); if (need && !box) return null;
+  const need = (!!it.lens && it.lens !== 'none') || !!it.stickers?.length; const [size, setSize] = useState<{ uri: string; ar: number } | null>(null);   // a shape belongs to its address: a refreshed link measures again
+  useEffect(() => { if (!need) return; let on = true; const uri = it.uri; const bad = () => { if (on) { on = false; clearTimeout(limit); onFail(); } };
+    const limit = setTimeout(bad, SIZE_MS); Image.getSize(uri, (w, h) => { if (!on) return; clearTimeout(limit); setSize({ uri, ar: h ? w / h : 1 }); }, bad); return () => { on = false; clearTimeout(limit); }; }, [it.uri, need]);
+  const box = fitted(size?.uri === it.uri ? size.ar : null, W, H); if (need && !box) return null;
   return <><Image source={{ uri: it.uri }} resizeMode="contain" style={StyleSheet.absoluteFill} onError={onFail} accessible accessibilityLabel={it.caption ? `Photo: ${it.caption}` : 'Photo'} />
     {need && box ? <View pointerEvents="none" style={[{ position: 'absolute', overflow: 'hidden' }, box]}><LensOverlay lens={it.lens} city={it.city} /><CanvasText stickers={it.stickers} /></View> : null}</>;
 }
@@ -35,7 +36,7 @@ function Item({ it, v, W, H, top, bottom, onFail, again }: { top: number; bottom
   const t = { transform: [{ translateX: v.x }, { translateY: v.y }, { rotate: `${v.r}deg` }, { scale: v.k * G.fit(v.r, W, H) }] };
   return <View style={[StyleSheet.absoluteFill, { justifyContent: 'center' }, t]}>
     {it.kind === 'video' ? <VideoClip key={`${it.key}:${again}`} uri={it.uri} edit={it.edit} lens={it.lens} city={it.city} h={H} fit="contain" sound seek seekBottom={bottom + LY.bar} ctlTop={top + LY.header} active onError={onFail} />
-      : it.photoEdit ? <EditedMedia key={again} uri={it.uri} edit={it.photoEdit} width={W}><CanvasText stickers={it.stickers} /></EditedMedia> : <Photo key={`${it.uri}:${again}`} it={it} W={W} H={H} onFail={onFail} />}
+      : it.photoEdit ? <EditedMedia key={again} uri={it.uri} edit={it.photoEdit} width={W}><CanvasText stickers={it.stickers} /></EditedMedia> : <Photo key={again} it={it} W={W} H={H} onFail={onFail} />}
     {it.over ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { justifyContent: 'center', paddingHorizontal: 18 }]}><Text style={[x.over, { color: it.over.color, marginTop: `${(it.over.y - 0.5) * 60}%` as any }]}>{it.over.text}</Text></View> : null}
   </View>;
 }

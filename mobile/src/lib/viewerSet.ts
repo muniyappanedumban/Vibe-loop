@@ -33,8 +33,9 @@ export const shown = (it: ViewerItem | undefined, now: number): 'media' | 'expir
 export function layers(p: any, video: boolean, i: number): Pick<ViewerItem, 'lens' | 'city' | 'stickers' | 'over'> {
   const own = !video && !!p.canvas?.photos?.[i], c = p.canvas?.caption;
   return { lens: own ? null : p.lens ?? null, city: video ? p.place ?? null : String(p.place ?? '').split(',').pop()!.trim() || null,
-    stickers: !video && !(p.media?.length > 1) && Array.isArray(p.canvas?.stickers) ? p.canvas.stickers : null, over: c?.text ? { text: c.text, color: c.color, y: c.y } : null };
+    stickers: !video && !(p.media?.length > 1) && Array.isArray(p.canvas?.stickers) ? p.canvas.stickers : null, over: typeof c?.text === 'string' && c.text ? { text: c.text, color: typeof c.color === 'string' ? c.color : '#FFFFFF', y: Number.isFinite(c.y) ? c.y : 0.5 } : null };
 }
+export const SIZE_MS = 15_000;   // a photo whose shape never comes is a failed photo, with its Try again
 /** Where a picture of this shape is drawn inside the screen (whole, centred). Null while the shape isn't known. */
 export function fitted(ar: number | null, W: number, H: number): { left: number; top: number; width: number; height: number } | null {
   if (!ar || !Number.isFinite(ar) || ar <= 0 || W <= 0 || H <= 0) return null;
