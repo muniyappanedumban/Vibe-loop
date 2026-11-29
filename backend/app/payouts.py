@@ -205,11 +205,12 @@ def send_payout(pid: str, b: SendIn, a: M.User = Depends(FIN), db: Session = Dep
     try: res = (razorpayx if b.provider == "razorpayx" else cashfree_payouts).send(cfg, **args)
     except Exception as e:  # noqa: BLE001  anything but a definite refusal may have sent the money
         db.rollback(); p = locked(db, pid); t = db.get(PayoutTransfer, pid, populate_existing=True); refused = isinstance(e, ProviderRefused)
-        if refused and p.status == "processing" and not t.ref and t.status == "processing": p.status, t.status, t.error = "approved", "refused", str(e)[:300]
+        clear = refused and p.status == "processing" and not t.ref and t.status == "processing"   # nothing else (a webhook, a reference) says otherwise
+        if clear: p.status, t.status, t.error = "approved", "refused", str(e)[:300]
         audit(db, by, "payout.refused" if refused else "payout.unclear", f"{pid} {str(e) if isinstance(e, ProviderError) else type(e).__name__}"[:300])
-        if not refused: _alert(db, p, f"{b.provider} gave no clear answer; the money may have been sent")
+        if not clear: _alert(db, p, f"{b.provider} gave no clear answer; the money may have been sent")
         db.commit()
-        if refused: raise HTTPException(502, str(e))
+        if clear: raise HTTPException(502, str(e))
         raise HTTPException(503, "The provider gave no clear answer, so the money may have been sent. It can't be sent again from here; its webhook settles it, and the provider's dashboard shows it")
     p = locked(db, pid); t = db.get(PayoutTransfer, pid, populate_existing=True)
     if res.get("ref") and not t.ref: t.ref = str(res["ref"])[:80]

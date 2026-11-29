@@ -123,11 +123,16 @@ def test_the_last_write_waits_for_a_close_that_is_on_its_way(client, monkeypatch
     def fn(db, p, w): r = a.get(MC.ApprovalRequest, rid, with_for_update=True); r.status, r.result = "closed", {"closedNote": "n"}; a.flush(); return {"did": 1}
     rid = approval(); monkeypatch.setitem(MC.EXECUTORS, "test.x", fn); t = threading.Thread(target=lambda: out.append(decide(rid))); t.start(); t.join(0.7); assert t.is_alive(); a.commit(); a.close(); t.join(10)
     assert out == ["closed"] and stored(rid).result["outcome"] == {"did": 1} and stored(rid).result["closedNote"] == "n"
-@pytest.mark.parametrize("target,code,want", [("payout.send", 502, "failed"), ("payout.send", 503, "unclear"), ("test.x", 502, "unclear")])
-def test_a_definite_no_from_the_payout_provider_is_failed(client, monkeypatch, target, code, want):
+def payout(status):
+    with SessionLocal() as db: p = M.Payout(creator_id="usr_riya", amount=100, token_id="t", status=status); db.add(p); db.commit(); return p.id
+@pytest.mark.parametrize("target,code,state,want", [("payout.send", 502, "approved", "failed"), ("payout.send", 502, "paid", "unclear"), ("payout.send", 502, "processing", "unclear"), ("payout.send", 502, None, "unclear"), ("payout.send", 503, "approved", "unclear"), ("payout.send", 409, "paid", "failed"), ("test.x", 502, "approved", "unclear")])
+def test_a_no_from_the_payout_provider_counts_only_if_the_payout_agrees(client, monkeypatch, target, code, state, want):
     from fastapi import HTTPException
     def fn(db, p, w): raise HTTPException(code, "x")
-    monkeypatch.setitem(MC.EXECUTORS, target, fn); rid = approval(); put(rid, target=target); decide(rid); assert stored(rid).status == want
+    monkeypatch.setitem(MC.EXECUTORS, target, fn); rid = approval(); put(rid, target=target, payload={"pid": payout(state)} if state else {}); decide(rid); assert stored(rid).status == want
+@pytest.mark.parametrize("target,res,want", [("payout.send", {"status": "failed"}, "failed"), ("payout.send", {"status": "processing"}, "executed"), ("payout.send", {"status": "paid"}, "executed"), ("test.x", {"status": "failed"}, "executed")])
+def test_a_payout_the_provider_failed_at_once_is_not_carried_out(client, monkeypatch, target, res, want):
+    monkeypatch.setitem(MC.EXECUTORS, target, lambda db, p, w: res); rid = approval(); put(rid, target=target); assert decide(rid) == want
 
 def told():
     with SessionLocal() as db: return db.query(M.Notice).filter_by(title="An action finished after it was closed").count()
@@ -145,3 +150,19 @@ def test_the_payout_list_shows_a_hold_and_refuses_nothing(client, admin, riya, o
         with SessionLocal() as db: L.set_hold(db, "usr_riya", True, "card dispute", "@x"); db.commit()
     row = lambda: next(p for p in client.get("/admin/payouts", headers=admin).json() if p["id"] == pid)  # noqa: E731
     h = row()["hold"]; assert (h and (h["reason"], h["by"])) == (("card dispute", "@x") if on else None); approve(client, admin, pid); assert row()["status"] == "approved"
+
+@pytest.mark.parametrize("first,code,state", [("nothing", 502, "approved"), ("paid", 503, "paid"), ("failed", 503, "failed"), ("ref", 503, "processing")])
+def test_a_refusal_is_clear_only_if_nothing_came_before_it(client, admin, riya, monkeypatch, first, code, state):
+    """A webhook, or a reference, that arrived while the provider was being asked."""
+    from app import payouts as P
+    from app.providers.common import ProviderRefused
+    from tests.test_payout_safety import audits, fake, hook, send, st
+    from tests.test_payouts_kyc import KYC, approve, request_payout, setup
+    setup(client, admin); client.put("/me/kyc", json=KYC, headers=riya); client.post("/admin/kyc/usr_riya", json={"status": "verified"}, headers=admin); pid = request_payout(client, riya).json()["id"]; approve(client, admin, pid)
+    def f(k):
+        if first == "paid": hook(client, pid)
+        elif first == "failed": hook(client, pid, "payout.failed", "failed")
+        elif first == "ref":
+            with SessionLocal() as db: db.get(P.PayoutTransfer, pid).ref = "pout_9"; db.commit()
+        raise ProviderRefused("no")
+    fake(monkeypatch, f); assert send(client, admin, pid).status_code == code and st(pid)[0] == state and audits("payout.alert", pid) == (0 if first == "nothing" else 1)

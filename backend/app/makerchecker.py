@@ -123,15 +123,19 @@ def decide(db: Session, rid: str, approver: M.User, approve: bool, note: str) ->
         res = fn(db, r.payload, approver)
         if isinstance(res, Response):   # e.g. a 202: it asked for something instead of doing it
             db.rollback(); out = "unclear", {"error": "It answered with a page instead of a result. Check what was done.", "status": res.status_code}
+        elif r.target == "payout.send" and isinstance(res, dict) and res.get("status") == "failed": out = "failed", res   # the provider said no at once
         else: out = "executed", res if isinstance(res, dict) else {"ok": True}
     except HTTPException as e:
-        db.rollback(); refused = r.target == "payout.send" and e.status_code == 502   # the provider's definite no
+        db.rollback(); refused = r.target == "payout.send" and e.status_code == 502 and _payout(db, r) == "approved"   # a definite no, and nothing (a webhook) says otherwise
         out = "unclear" if e.status_code >= 500 and not refused else "failed", {"error": e.detail, "status": e.status_code}
     except Exception:
         db.rollback(); _finish(db, rid, "unclear", {"error": "It broke off. Check what was done before asking again.", "status": 500}, "approval.broke_off"); raise
     finally:
         _executing.reset(tok)
     return _finish(db, rid, *out)
+
+def _payout(db: Session, r: ApprovalRequest) -> str | None:
+    p = db.get(M.Payout, (r.payload or {}).get("pid") or "", populate_existing=True); return p.status if p else None
 
 def _finish(db: Session, rid: str, status: str, result: dict, action: str = "") -> ApprovalRequest:
     """Writes the outcome under the row's lock. Somebody may have closed it meanwhile (it looked stuck): then it stays closed and the outcome is added."""
