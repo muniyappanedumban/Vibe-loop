@@ -1,7 +1,7 @@
 import os
 import pytest
-from tests.db_guard import check as _check_db
-if _refused := _check_db(os.environ): pytest.exit(_refused, returncode=4)   # before the app is imported or anything connects
+from tests.db_guard import apply as _guard
+if _refused := _guard(os.environ): pytest.exit(_refused, returncode=4)   # before the app is imported or anything connects
 os.environ.setdefault("SANDBOX_MONEY", "0")  # tests exercise the real "not configured" paths; sandbox tests switch it on explicitly
 # Parallel runs (pytest -n N): every xdist worker gets its own database (<name>_gw0, _gw1, …) so the per-test
 # drop/create/seed in the `client` fixture never races another worker. Created on first use; tables come from create_all.
