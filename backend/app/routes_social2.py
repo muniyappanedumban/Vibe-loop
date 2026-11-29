@@ -1,7 +1,7 @@
 """Social v2: comment edit/pin, Mood viewers + reactions, notification delete + paging, Hood (town) kick/ban."""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select, delete, func
+from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -71,14 +71,14 @@ def _notice_json(n: M.Notice) -> dict:
 
 @router.get("/notices")
 def list_notices(before: int | None = Query(None, ge=0), kind: str | None = Query(None, max_length=20), limit: int = Query(30, ge=1, le=100),
-                 u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """Keyset paging: pass the last item's `at` as `before` to get the next page."""
+                 beforeId: str | None = Query(None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Keyset paging: pass the last item's `at` as `before` and its id as `beforeId` (several can share a millisecond)."""
     q = select(M.Notice).where(M.Notice.user_id == u.id)
     if kind == "unread": q = q.where(M.Notice.read == False)  # noqa: E712
     elif kind: q = q.where(M.Notice.kind == kind)
-    if before is not None: q = q.where(M.Notice.at < before)
-    rows = db.scalars(q.order_by(M.Notice.at.desc()).limit(limit + 1)).all()
-    return {"items": [_notice_json(n) for n in rows[:limit]], "nextBefore": rows[limit - 1].at if len(rows) > limit else None}
+    if before is not None: q = q.where(or_(M.Notice.at < before, and_(M.Notice.at == before, M.Notice.id < beforeId)) if beforeId else M.Notice.at < before)
+    rows = db.scalars(q.order_by(M.Notice.at.desc(), M.Notice.id.desc()).limit(limit + 1)).all()
+    return {"items": [_notice_json(n) for n in rows[:limit]], "nextBefore": rows[limit - 1].at if len(rows) > limit else None, "nextBeforeId": rows[limit - 1].id if len(rows) > limit else None}
 
 @router.delete("/notices/{nid}")
 def delete_notice(nid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
