@@ -9,8 +9,8 @@ from tests.conftest import login
 
 JUNK = ["x", "", 0, 1, -1, 1.5, 1e300, True, False, None, [], [1], [None], ["a", 1, None, {}], {}, {"a": 1}, {"x": {"y": "z"}}, [[]], "\x00", 10**18]
 KEYS = {"settings": ["hush", "quietHours", "push", "activity", "privacyRules", "notifRules", "focus", "storageTools", "personalization", "nominee", "safeSearch",
-                     "allowDuets", "recallClearedAt", "restrictedUntil", "suspendedAt", "guardianConsent"],
-        "social": ["privacy", "reactionPack", "lessons", "interests", "feedDial", "adPrefs", "onboarding", "profileMood", "vibe"]}
+                     "allowDuets", "recallClearedAt", "restrictedUntil", "suspendedAt", "deleteAt", "deletedAt", "deletedBy", "totpLastStep", "guardianConsent"],
+        "social": ["privacy", "reactionPack", "lessons", "interests", "feedDial", "adPrefs", "onboarding", "profileMood", "vibe", "vibeQuiz"]}
 DEEP = {"settings": {"hush": ["photoVisibility", "whoCanCall", "notif", "typingVisible", "autoDownload"], "quietHours": ["on", "from", "to", "tzOffsetMin"], "push": ["messages"],
                      "privacyRules": ["hideOnlineFrom", "hideLastSeenFrom", "typingOffChats"], "notifRules": ["priority", "mentionOnly", "sounds", "digest"],
                      "focus": ["active", "until", "stats", "modes"], "storageTools": ["warnBytes", "overrides"], "personalization": ["activity", "at"], "activity": ["likes"]},
@@ -55,12 +55,15 @@ def readers():
         calls.blocked_between, calls.are_friends = (lambda *a: False), (lambda *a: True)
         try: return calls.can_call(None, M.User(id="a", suspended=False), u)
         finally: calls.blocked_between, calls.are_friends = keep
+    def restr(u):
+        s = u.settings or {}; n = 10**12
+        (s.get("restrictedUntil") or 0) > n; s.get("suspendedAt") and n - s["suspendedAt"] > 5; s.get("deleteAt") and s["deleteAt"] <= n; s.get("totpLastStep", -1) >= 5; int(s.get("recallClearedAt") or 0); s.get("deletedBy")
     def hush(u): h = HS.hush_of(u); h["notif"].get("groups"); h["autoDownload"].get("wifi"); hash(h["photoVisibility"])
     return {"photo in lists": photo, "call permission": call,
             "hush settings": hush, "quiet hours": lambda u: push.in_quiet_hours(u.settings or {}, now), "push gate": lambda u: push.hush_gate(None, u, "call", {}),
             "push category": lambda u: ((u.settings or {}).get("push") or {}).get("messages"), "notif rules": rulesets, "presence": presence, "focus": focus, "storage": lambda u: bool(ST.prefs(u)["warnBytes"]) and 1 >= ST.prefs(u)["warnBytes"],
             "activity": lambda u: ((u.settings or {}).get("activity") or {}).get("likes"), "personalization": RK.personalization, "ads": AA.personalized, "hidden ads": RA.hidden_ads,
-            "boosts": lambda u: ((u.social or {}).get("feedDial") or {}).get("boosts"), "public site": PS.indexable_user, "comment guard": comment, "interests": lambda u: {str(x).lower() for x in (u.social or {}).get("interests") or []}}
+            "boosts": lambda u: ((u.social or {}).get("feedDial") or {}).get("boosts"), "public site": PS.indexable_user, "comment guard": comment, "restrictions": restr, "interests": lambda u: {str(x).lower() for x in (u.social or {}).get("interests") or []}}
 
 
 def test_no_stored_value_can_break_any_reader():
@@ -85,13 +88,224 @@ def test_good_values_come_through_untouched():
 
 def test_a_bad_part_does_not_take_the_good_parts_with_it():
     u = load("settings", {"hush": {"photoVisibility": 5, "whoCanCall": "nobody"}, "quietHours": "x", "keep": 1})
-    assert u.settings == {"hush": {"whoCanCall": "nobody"}, "keep": 1}                                   # the privacy choice that was valid is kept
-    assert load("settings", {"privacyRules": {"hideOnlineFrom": ["u4", 5, None]}}).settings == {"privacyRules": {"hideOnlineFrom": ["u4"]}}
+    assert u.settings == {"hush": {"photoVisibility": "friends", "whoCanCall": "nobody"}, "keep": 1}     # the valid choice is kept, the unreadable one is private
+    # hide lists lose only what is not text; every name in them stays
+    assert load("settings", {"privacyRules": {"hideOnlineFrom": ["u4", 5, None, "u6", {}]}}).settings == {"privacyRules": {"hideOnlineFrom": ["u4", "u6"]}}
 
 
 def test_selecting_the_column_alone_is_cleaned_too():
-    load("settings", {"hush": "x", "lang": "ta"})
+    load("settings", {"push": "x", "lang": "ta"})
     with Session(ENG) as db: assert db.execute(select(M.User.settings)).scalar_one() == {"lang": "ta"}
+
+
+# ---------- fail closed ----------
+NOT_TEXT = [5, True, [], {}, 1.5, ["everyone"], "junk", "EVERYONE", ""]
+
+
+@pytest.mark.parametrize("v", NOT_TEXT)
+@pytest.mark.parametrize("k", ["photoVisibility", "whoCanCall"])
+def test_closed_who(k, v):
+    assert load("settings", {"hush": {k: v}}).settings["hush"][k] == "friends"
+
+
+@pytest.mark.parametrize("v", ["x", 5, [], True])
+def test_closed_whole_objects(v):
+    h = load("settings", {"hush": v}).settings["hush"]; assert (h["photoVisibility"], h["whoCanCall"], h["typingVisible"], h["notif"]["previews"]) == ("friends", "friends", False, False)
+    p = load("social", {"privacy": v}).social["privacy"]; assert p["privateAccount"] and p["teenSpace"] and p["hideLikes"] and not p["searchEngines"]
+    assert load("social", {"adPrefs": v}).social["adPrefs"] == {"personalized": False} and load("social", {"feedDial": v}).social["feedDial"] == {"boosts": False}
+    assert load("settings", {"personalization": v}).settings["personalization"] == {"activity": False, "crossModule": False}
+    s = load("settings", v) if not isinstance(v, bool) else load("settings", [1]); assert s.settings["hush"]["photoVisibility"] == "friends" and s.settings["allowDuets"] is False
+
+
+@pytest.mark.parametrize("v", ["x", 5, {}, [], 0, "false"])
+@pytest.mark.parametrize("k", ["privateAccount", "teenSpace", "hideLikes"])
+def test_closed_private_account(k, v): assert load("social", {"privacy": {k: v, "commentGuard": False}}).social["privacy"] == {k: True, "commentGuard": False}
+
+
+def test_absent_or_null_is_not_wrong():
+    for v in ({}, {"hush": {}}, {"hush": None}, {"hush": {"photoVisibility": None}}, {"privacyRules": {"hideOnlineFrom": None}}):
+        s = load("settings", v).settings; assert "photoVisibility" not in (s.get("hush") or {}) and "hideOnlineFrom" not in (s.get("privacyRules") or {})
+
+
+@pytest.mark.parametrize("v", ["x", 5, {}, {"a": 1}, True])
+def test_unreadable_hide_list_hides_from_everyone_and_stays_so(v, monkeypatch):
+    from app import privacy_rules as PR, user_json as UJ
+    monkeypatch.setattr(PR, "on", lambda *a: True)
+    u = load("settings", {"privacyRules": {"hideOnlineFrom": v, "hideLastSeenFrom": ["u4"]}}); a, b = PR.hidden_presence(None, u)
+    assert "anyone" in a and "u1" in a and b == {"u4"}
+    again = load("settings", json.loads(json.dumps(u.settings))); assert "anyone" in PR.hidden_presence(None, again)[0]      # saved and read again
+    r = PR.rules(u); r["hideOnlineFrom"] = ["u6"]; assert PR.hidden_presence(None, load("settings", {"privacyRules": json.loads(json.dumps(r))})) == ({"u6"}, {"u4"})   # until set again
+    assert PR.typing_off(None, load("settings", {"privacyRules": {"typingOffChats": v}}), "any") and PR.receipts_off(None, load("settings", {"privacyRules": v if v != {"a": 1} and v != {} else "x"}), "any")
+
+
+# ---------- restrictions ----------
+RAW = ["x", {}, [], True, float(1e300), "2026-01-01", {"a": 1}]
+
+
+def save_and_reload(u, change):
+    """The real write path: the value goes through the column type's bind and result sides."""
+    t = M.User.__table__.c.settings.type; s = dict(u.settings); change(s)
+    return json.loads(json.dumps(t.process_bind_param(s, None)))
+
+
+@pytest.mark.parametrize("v", RAW)
+def test_an_unreadable_restriction_is_still_in_force(v):
+    from app import routes_trust as RT
+    u = load("settings", {"restrictedUntil": v}); assert RT.restricted(u) > M.now_ms()
+    s = load("settings", {"suspendedAt": v, "deleteAt": v, "deletedAt": v, "totpLastStep": v}).settings
+    assert s["suspendedAt"] and s["deletedAt"] and s["deleteAt"] > M.now_ms() and s["totpLastStep"] > M.now_ms()             # not lifted, not purged early, codes not replayable
+    assert M.now_ms() - s["suspendedAt"] < 0                                                                                  # and nobody loses their appeal
+
+
+@pytest.mark.parametrize("v", RAW)
+@pytest.mark.parametrize("k", ["restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deletedAt", "deletedBy", "guardianConsent", "totpLastStep"])
+def test_read_change_write_keeps_it_exactly(k, v):
+    from app.user_json import SETTINGS
+    if SETTINGS[k].ok(v): return
+    u = load("settings", {k: v, "keep": 1})
+    assert save_and_reload(u, lambda s: s.update(language="ta")) == {k: v, "keep": 1, "language": "ta"}
+    import copy
+    u.settings = copy.deepcopy(u.settings); assert save_and_reload(u, lambda s: None)[k] == v                                # and after a deep copy
+    assert save_and_reload(u, lambda s: s.pop(k)) == {"keep": 1} and save_and_reload(u, lambda s: s.update({k: 5}))[k] == 5     # lifting or setting it on purpose works
+
+
+def test_the_orm_really_writes_it_back():
+    with Session(ENG) as db:
+        load("settings", {"restrictedUntil": "x", "a": 1})
+        db.execute(M.User.__table__.update().values(settings={**db.execute(select(M.User.settings)).scalar_one(), "b": 2})); db.commit()
+        assert json.loads(db.execute(text("select settings from users")).scalar_one()) == {"restrictedUntil": "x", "a": 1, "b": 2}
+
+
+# ---------- real data is never dropped: every server writer's own code ----------
+class FakeDB:
+    """Enough of a Session for a writer to run. Everything it looks up exists."""
+    def __init__(self, **have): self.have, self.info = have, {}
+    def get(self, model, k, **kw): return self.have.get(model.__name__)
+    def scalar(self, q): return 0
+    def scalars(self, q):
+        rows = self.have.get("rows", [])
+        return type("R", (list,), {"all": lambda s: list(s), "one_or_none": lambda s: s[0] if s else None, "first": lambda s: s[0] if s else None})(rows)
+    def execute(self, q): return type("X", (), {"one": lambda s: (0, 0), "all": lambda s: [], "rowcount": 0})()
+    def add(self, *a): pass
+    add_all = commit = flush = merge = delete = refresh = rollback = add
+
+
+class Req:
+    headers, client, query_params = {}, type("C", (), {"host": "1.1.1.1"})(), {}
+
+
+def writers(mp):
+    import time
+    from app import ads_auction, focus_modes as F, notif_rules as NR, privacy_rules as PR, public_site as PS, push, routes_advertisers as RA, routes_duet as RD, routes_hush_settings as HS, \
+        routes_onboarding as OB, routes_ranking as RR, routes_security as SEC, routes_signals as SIG, routes_social2 as S2, routes_trust as RT, safe_search as SS, security, storage_tools as ST
+    for mod in (F, NR, PR, ST):
+        for n in ("guard", "need"): mp.setattr(mod, n, lambda *a, **k: None, raising=False)
+        mp.setattr(mod, "on", lambda *a, **k: True, raising=False)
+    for mod in (HS, RT, SEC, RA, RD, RR, OB, S2, SS, PS): mp.setattr(mod, "audit", lambda *a, **k: None, raising=False)
+    mp.setattr(security, "audit", lambda *a, **k: None); mp.setattr(HS, "payload", lambda *a: {}); mp.setattr(F, "view", lambda *a: {}); mp.setattr(RT, "sec_event", lambda *a: None, raising=False)
+    for mod in (OB, S2, SS): 
+        for n in ("_need", "_on"): mp.setattr(mod, n, lambda *a, **k: True, raising=False)
+    mp.setattr(RT, "ua", lambda db, k, *a: {"spam.autoRestrict": True, "privacy.deletionGraceDays": 30}.get(k, True)); mp.setattr(SEC, "ua", lambda *a: True); mp.setattr(SEC, "encrypt", lambda x: "enc:" + x); mp.setattr(SEC, "enforce", lambda *a: None)
+    mp.setattr(SEC, "event", lambda *a: None); mp.setattr(SEC, "new_recovery_codes", lambda *a: []); mp.setattr(PS, "_visible_user", lambda u: True)
+    me = M.User(id="u", handle="@u", email="u@u", name="u", role="creator", settings={}, social={}, profile={}, suspended=False)
+    conv = M.Conv(id="c1", group=True, members=["u"]); friend = M.User(id="f1"); db = FakeDB(User=friend, Conv=conv, Campaign=object(), rows=["f1"])
+    ids = FakeDB(User=friend, Conv=conv, rows=[friend]); convs = FakeDB(User=friend, Conv=conv, rows=[conv]); cid = FakeDB(Conv=conv, rows=["c1"])
+    out = [("hush", lambda: HS.patch_hush(HS.HushPatch(typingVisible=False, photoVisibility="nobody", whoCanCall="everyone", callDataSaver=True, notif={"messages": False, "previews": False}, defaultFadeSec=None, bubbleTheme="ink", fontSize="xl",
+                                          enterToSend=True, autoDownload={"wifi": False}, chatLock=True, quietHours={"on": True, "from": 22, "to": 7, "tzOffsetMin": 330}), me, db)),
+           ("hush fade", lambda: HS.patch_hush(HS.HushPatch(defaultFadeSec=86400), me, db)),
+           ("push", lambda: push.put_push_prefs(push.PushPrefs(**{c: (i % 2 == 0) for i, c in enumerate(push.CATEGORIES)}), me, db)),
+           ("privacy people", lambda: PR.put_exceptions({"hideOnlineFrom": ["f1"], "hideLastSeenFrom": ["f1"]}, me, ids)), ("privacy chats", lambda: PR.put_exceptions({"typingOffChats": ["c1"], "receiptsOffChats": ["c1"]}, me, convs)),
+           ("notif people", lambda: NR.put_rules({"priority": ["f1"], "sound": {"scope": "chat", "id": "c1", "sound": NR.SOUNDS[0], "vibration": NR.VIBES[0]}, "digest": {"on": True, "everyMin": 60}}, me, db)),
+           ("notif mention", lambda: NR.put_rules({"mentionOnly": ["c1"]}, me, cid)),
+           ("focus on", lambda: F.activate({"mode": "sleep", "minutes": 60}, me, db)), ("focus off", lambda: F.activate({"mode": None}, me, db)),
+           ("focus mode", lambda: F.put_mode("custom", {"mute": {"hush": True}, "allowContacts": ["f1"], "allowChats": ["c1"], "allowGroups": ["c1"], "schedule": {"from": 22, "to": 7, "days": [0, 6], "tzOffsetMin": 330}, "name": "Deep"}, me, db)),
+           ("focus reset", lambda: F.reset_mode("custom", me, db)), ("focus save", lambda: F.save(me, {**F.data(me), "stats": {"sleep": 3}})),
+           ("storage", lambda: ST.put_prefs({"warnBytes": 100 * 1048576, "override": {"scope": "chat", "id": "c1", "photos": True, "videos": False}}, me, db)),
+           ("personalization", lambda: RR.put_personalization(RR.PersonalizationIn(crossModule=True), me, db)), ("reset history", lambda: RR.reset_recommendations(me, db)),
+           ("nominee", lambda: RT.set_nominee(RT.NomineeIn(name="A B", relationship="sister", contact="a@b.co"), me, db)), ("safe search", lambda: SS.put_mine(SS.MineIn(on=False), me, db)),
+           ("duets", lambda: RD.account_setting(RD.AllowIn(allow=True), me, db)), ("recall", lambda: SIG.clear_recently_viewed(me, db)),
+           ("restrict", lambda: RT.flag(db, me, "spam", "x")), ("suspend", lambda: me.__setattr__("settings", {**me.settings, "suspendedAt": M.now_ms()})),
+           ("delete", lambda: RT.request_delete(RT.DeleteIn(confirm="@u"), Req(), me, FakeDB())),
+           ("2fa setup", lambda: SEC.mfa_setup(me, db)), ("2fa code", lambda: (mp.setattr(SEC, "totp_match", lambda *a: 58_000_000), mp.setattr(SEC, "decrypt", lambda x: "S"), me.__setattr__("totp_secret", "S"), SEC.check_second_factor(db, me, "123456"))),
+           ("search engines", lambda: PS.put_seo(PS.SeoIn(indexProfile=True), me, db)), ("hide ad", lambda: RA.hide_ad("c", me, db)), ("unhide ad", lambda: RA.unhide_ad("c", me, db)),
+           ("ad prefs", lambda: RA.put_ad_prefs(RA.AdPrefsIn(personalized=False), me, db)), ("feed dial", lambda: S2.put_dial(S2.DialIn(friends=0.4, hype=1.0, boosts=False), me, db) if hasattr(S2, "put_dial") else None),
+           ("quiz", lambda: OB.quiz(OB.QuizIn(answers={q["id"]: q["options"][0]["id"] for q in OB.QUIZ}), me, db)), ("interests", lambda: OB.put_interests(OB.InterestsIn(interests=OB.INTERESTS[:3]), me, db)),
+           ("onboarding", lambda: OB.progress(OB.ProgressIn(step="interests", done=True), me, db)), *[(f"preset {p}", lambda p=p: OB.privacy_preset(OB.PresetIn(preset=p), me, db)) for p in OB.PRESETS],
+           ("erase", lambda: me.__setattr__("settings", {"deletedAt": M.now_ms(), "deletedBy": "system"}))]
+    return me, out
+
+
+def without_null(v): return {k: without_null(x) for k, x in v.items() if x is not None} if isinstance(v, dict) else v
+
+
+def test_every_server_writer_survives_a_round_trip(monkeypatch):
+    from app.user_json import problem
+    me, ws = writers(monkeypatch); wrote = {"settings": set(), "social": set()}
+    for name, run in ws:
+        before = json.dumps([me.settings, me.social], sort_keys=True); run()
+        assert json.dumps([me.settings, me.social], sort_keys=True) != before or name in ("focus off", "unhide ad"), f"{name} wrote nothing: the test no longer covers it"
+        for kind in wrote:
+            v = json.loads(json.dumps(getattr(me, kind))); wrote[kind] |= set(v)
+            assert problem(kind, v) is None, (name, problem(kind, v))
+            assert getattr(load(kind, v), kind) == without_null(v), name
+    return wrote
+
+
+# ---------- who may write a key ----------
+def keys_written():
+    """Every key server code puts into a user's settings/social, read from the syntax tree."""
+    import ast, pathlib
+    found, unknown = {}, set()
+    root = pathlib.Path(M.__file__).parent
+    for p in sorted(root.rglob("*.py")):
+        tree = ast.parse(p.read_text()); const = {t.id: n.value.value for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant) for t in n.targets if isinstance(t, ast.Name)}
+        def note(kind, node, fn):
+            k = node.value if isinstance(node, ast.Constant) else const.get(node.id) if isinstance(node, ast.Name) else None
+            if isinstance(k, str): found.setdefault((kind, k), set()).add(f"{p.name}:{fn}")
+            else: unknown.add((p.name, fn, kind))
+        for fn in [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]:
+            names = {}
+            for n in ast.walk(fn):
+                if isinstance(n, ast.Assign):
+                    for t in n.targets:
+                        if isinstance(t, ast.Attribute) and t.attr in ("settings", "social") and not (isinstance(t.value, ast.Name) and t.value.id == "self"):
+                            src = n.value.args if isinstance(n.value, ast.Call) else [v for k, v in zip(n.value.keys, n.value.values) if k is None] if isinstance(n.value, ast.Dict) else [n.value]
+                            names.update({x.id: t.attr for x in src if isinstance(x, ast.Name)})
+                            v = n.value.args[0] if isinstance(n.value, ast.Call) and n.value.args else n.value
+                            if isinstance(v, ast.Dict):
+                                for k in v.keys:
+                                    if k is not None: note(t.attr, k, fn.name)
+                if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ("_social", "User"):
+                    for kw in n.keywords:
+                        if kw.arg and n.func.id == "_social": note("social", ast.Constant(kw.arg), fn.name)
+            for n in ast.walk(fn):
+                if isinstance(n, ast.Assign):
+                    for t in n.targets:
+                        if isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name) and t.value.id in names: note(names[t.value.id], t.slice, fn.name)
+                if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ("update", "setdefault") and isinstance(n.func.value, ast.Name) and n.func.value.id in names:
+                    for kw in n.keywords:
+                        if kw.arg: note(names[n.func.value.id], ast.Constant(kw.arg), fn.name)
+    return found, unknown
+
+
+def test_every_key_the_server_writes_is_listed_with_who_may_write_it():
+    from app.main import server_owned
+    from app.user_json import CLIENT, OWN_ROUTE, SHAPES
+    found, unknown = keys_written()
+    assert len(found) > 25 and not unknown, unknown
+    for (kind, k), where in found.items():
+        owner = [n for n, yes in (("server", kind == "settings" and server_owned(k)), ("own route", k in OWN_ROUTE[kind]), ("client", k in CLIENT[kind])) if yes]
+        assert len(owner) == 1, f"{kind}.{k} written by {sorted(where)}: list it once (SERVER_SETTINGS, OWN_ROUTE or CLIENT), found in {owner}"
+        assert k in SHAPES[kind].fields or k.startswith("_"), f"{kind}.{k} has no shape"
+
+
+def test_lists_do_not_overlap_and_have_shapes():
+    from app.main import server_owned
+    from app.user_json import CLIENT, OWN_ROUTE, RESTRICTIONS, SHAPES
+    for kind in CLIENT:
+        assert not CLIENT[kind] & OWN_ROUTE[kind] and (CLIENT[kind] | OWN_ROUTE[kind]) <= set(SHAPES[kind].fields)
+        assert all(sum((k in CLIENT[kind], k in OWN_ROUTE[kind], kind == "settings" and server_owned(k))) == 1 for k in SHAPES[kind].fields), kind
+    assert all(server_owned(k) for k in RESTRICTIONS)
 
 
 # what the app in this repo really sends (useStore.setSetting, QuickTaps, useSocial.prefs) and the older whole-object echo
@@ -121,7 +335,7 @@ def test_unit_wrong_types_are_refused_without_repeating_the_value():
 def test_unit_keys_with_their_own_route_are_left_to_it():
     from app.user_json import accept
     assert accept("settings", {"nominee": {"name": "x"}, "personalization": {"crossModule": True}, "a": 1}) == {"a": 1}
-    assert accept("social", {"adPrefs": {"personalized": True}, "vibe": "chill"}) == {"vibe": "chill"}
+    assert accept("social", {"adPrefs": {"personalized": True}, "interests": ["Food"]}) == {"interests": ["Food"]}
 
 
 def test_the_repair_finds_exactly_the_bad_rows_and_changes_nothing_by_itself(monkeypatch, capsys):

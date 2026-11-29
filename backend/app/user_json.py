@@ -2,14 +2,36 @@
 
   problem()  on write: a known key with the wrong type is refused (422). Unknown keys are stored as before.
   clean()    on read:  Clean is the column type, so EVERY read (ORM, select of the column, any module) gets a value of the right shape.
-                       A wrong part is left out, so readers fall back to their own default and never fail on it.
 
-Add a key here when code starts reading it. Validated routes (/me/hush-settings, /me/focus, …) keep their own stricter rules."""
+A value of the wrong shape never reaches a reader:
+  * ordinary values are left out, so the reader's own default applies; valid parts beside them stay
+  * values that PROTECT someone (who sees a photo, who may call, hide lists, private account, consents) read as the private choice
+  * restrictions (restrictedUntil, suspendedAt, delete*, totpLastStep, …) read as "in force", and what was stored is written back unchanged
+
+Add a key here when code starts reading or writing it, and say who may write it (CLIENT / OWN_ROUTE here, SERVER_SETTINGS in main.py).
+tests/test_user_json.py fails for a key that is in none of them."""
 import math
 from sqlalchemy import JSON
 from sqlalchemy.types import TypeDecorator
 
 BAD = object()
+FAR = 10 ** 14   # a time far in the future, in ms: an unreadable limit has not run out
+
+
+class HideAll(list):
+    """A hide list that could not be read: hides from everyone. Stored as ["*"], so it stays closed until the person sets it again."""
+    def __init__(self, *_): super().__init__(["*"])
+    def __contains__(self, x): return True
+    def __deepcopy__(self, memo): return HideAll()
+
+
+class KeptInt(int): raw = None
+class KeptStr(str): raw = None
+class KeptDict(dict): raw = None
+
+
+def kept(v, raw):
+    k = {int: KeptInt, str: KeptStr, dict: KeptDict}[type(v)](v); k.raw = raw; return k
 
 
 class T:
@@ -20,21 +42,36 @@ class T:
 
 
 class L(T):
+    """A list. Items of the wrong type are left out; the others stay."""
     def __init__(self, item): self.item = item
     def ok(self, v): return v is None or (isinstance(v, list) and all(x is not None and self.item.ok(x) for x in v))
     def clean(self, v): return [c for x in v if (c := self.item.clean(x)) is not BAD] if isinstance(v, list) else BAD
 
 
+class Hide(L):
+    def clean(self, v): return HideAll() if not isinstance(v, list) or "*" in v else super().clean(v)
+
+
 class D(T):
-    """Fixed fields; others are kept as they are. every= applies one type to all values instead."""
-    def __init__(self, fields=None, every=None): self.fields, self.every = fields or {}, every
-    def _t(self, k): return self.every or self.fields.get(k)
+    """Fixed fields; others are kept as they are. every= gives unlisted fields one type. closed= field -> what it reads as when it is
+    present but wrong; when the whole object is wrong, all of them apply."""
+    def __init__(self, fields=None, every=None, closed=None): self.fields, self.every, self.closed = fields or {}, every, closed or {}
+    def _t(self, k): return self.fields.get(k, self.every)
     def ok(self, v): return v is None or (isinstance(v, dict) and all((t := self._t(k)) is None or t.ok(x) for k, x in v.items()))
+    def fallback(self):
+        out = {k: self.closed[k]() if callable(self.closed[k]) else self.closed[k] for k in self.closed}
+        for k, t in self.fields.items():
+            if k not in out and isinstance(t, D) and (f := t.fallback()) is not BAD: out[k] = f
+        return out or BAD
     def clean(self, v):
-        if not isinstance(v, dict): return BAD
+        if not isinstance(v, dict): return self.fallback()
         out = {}
         for k, x in v.items():
+            if x is None: 
+                if self._t(k) is None: out[k] = x
+                continue
             t = self._t(k); c = x if t is None else t.clean(x)
+            if c is BAD and k in self.closed: c = self.closed[k]() if callable(self.closed[k]) else self.closed[k]
             if c is not BAD: out[k] = c
         return out
 
@@ -43,34 +80,48 @@ B = T(lambda v: isinstance(v, bool))
 S = T(lambda v: isinstance(v, str) and "\x00" not in v)
 N = T(lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and abs(v) < 1e15)
 def I(lo, hi): return T(lambda v: isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi)  # noqa: E743
-IDS, HOUR, TZ = L(S), I(0, 23), I(-720, 840)
+def E(*vals): return T(lambda v: isinstance(v, str) and v in vals)
+IDS, HIDE, HOUR, TZ = L(S), Hide(S), I(0, 23), I(-720, 840)
 FLAGS = D(every=B)
 ANY = D()
+WHO = E("everyone", "friends", "nobody")
 
 SETTINGS = {
-    "hush": D({"typingVisible": B, "photoVisibility": S, "whoCanCall": S, "callDataSaver": B, "notif": FLAGS, "defaultFadeSec": I(0, 10**9),
-               "bubbleTheme": S, "fontSize": S, "enterToSend": B, "autoDownload": FLAGS, "chatLock": B}),
+    "hush": D({"photoVisibility": WHO, "whoCanCall": WHO, "typingVisible": B, "callDataSaver": B, "notif": D(every=B, closed={"previews": False}), "defaultFadeSec": I(0, 10**9),
+               "bubbleTheme": S, "fontSize": S, "enterToSend": B, "autoDownload": FLAGS, "chatLock": B},
+              closed={"photoVisibility": "friends", "whoCanCall": "friends", "typingVisible": False}),
     "quietHours": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": TZ}),
     "push": FLAGS, "activity": FLAGS,
-    "privacyRules": D({"hideOnlineFrom": IDS, "hideLastSeenFrom": IDS, "typingOffChats": IDS, "receiptsOffChats": IDS}),
+    "privacyRules": D({k: HIDE for k in ("hideOnlineFrom", "hideLastSeenFrom", "typingOffChats", "receiptsOffChats")},
+                      closed={k: HideAll for k in ("hideOnlineFrom", "hideLastSeenFrom", "typingOffChats", "receiptsOffChats")}),
     "notifRules": D({"priority": IDS, "mentionOnly": IDS, "sounds": D(every=D({"sound": S, "vibration": S})), "digest": D({"on": B, "everyMin": I(1, 100_000)})}),
     "focus": D({"active": S, "until": N, "stats": D(every=I(0, 10**9)), "modes": D(every=D({
         "mute": FLAGS, "allowContacts": IDS, "allowChats": IDS, "allowGroups": IDS, "name": S,
-        "schedule": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": TZ, "days": L(I(0, 6))})}))}),
+        "schedule": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": I(-10**6, 10**6), "days": L(I(0, 6))})}))}),
     "storageTools": D({"warnBytes": N, "overrides": D(every=FLAGS)}),
-    "personalization": D({"activity": B, "crossModule": B, "at": N, "resetAt": N}),
+    "personalization": D({"activity": B, "crossModule": B, "at": N, "resetAt": N}, closed={"activity": False, "crossModule": False}),
     "nominee": D({"name": S, "relationship": S, "contact": S, "at": N}),
     "safeSearch": B, "allowDuets": B, "recallClearedAt": N, "minPayout": N,
-    # written by the server only
     "restrictedUntil": N, "suspendedAt": N, "deleteAt": N, "deleteRequestedAt": N, "deletedAt": N, "deletedBy": S, "guardianConsent": ANY,
     "totpLastStep": N, "totpPending": S,
 }
+# Unreadable = still in force; the stored value is kept as it is. suspendedAt: the appeal window counts as not yet over.
+RESTRICTIONS = {"restrictedUntil": FAR, "suspendedAt": FAR, "deleteAt": FAR, "deleteRequestedAt": FAR, "deletedAt": FAR, "deletedBy": "unknown",
+                "guardianConsent": {}, "totpLastStep": FAR}
 SOCIAL = {
-    "privacy": D({"privateAccount": B, "teenSpace": B, "hideLikes": B, "commentGuard": B, "msgRequests": B, "searchEngines": B, "guardWords": IDS}),
-    "reactionPack": L(N), "lessons": IDS, "reminders": IDS, "profileMood": N, "interests": IDS, "vibe": S,
-    "feedDial": D({"friends": N, "hype": N, "boosts": B}), "adPrefs": D({"personalized": B, "hidden": IDS}), "onboarding": D({"step": S, "doneAt": N}),
+    "privacy": D({"privateAccount": B, "teenSpace": B, "hideLikes": B, "commentGuard": B, "msgRequests": B, "searchEngines": B, "guardWords": IDS},
+                 closed={"privateAccount": True, "teenSpace": True, "hideLikes": True, "commentGuard": True, "searchEngines": False}),
+    "reactionPack": L(N), "lessons": IDS, "reminders": IDS, "profileMood": N, "interests": IDS, "onboarding": D({"step": S, "doneAt": N}),
+    "vibe": D({"key": S, "title": S, "blurb": S}), "vibeQuiz": D({"answers": D(every=S), "at": N}),
+    "feedDial": D({"friends": N, "hype": N, "boosts": B}, closed={"boosts": False}), "adPrefs": D({"personalized": B, "hidden": IDS}, closed={"personalized": False}),
 }
-SHAPES = {"settings": D(SETTINGS), "social": D(SOCIAL)}
+SHAPES = {"settings": D(SETTINGS, closed={"allowDuets": False}), "social": D(SOCIAL)}
+
+# Who may write each key. Server-only keys are SERVER_SETTINGS in main.py ("totp…" and "_…" are always server-only).
+# OWN_ROUTE: written only by their validated, audited routes; the free-form writers drop them (not refuse: older builds echo everything back).
+OWN_ROUTE = {"settings": {"nominee", "personalization"}, "social": {"adPrefs"}}
+CLIENT = {"settings": {"hush", "quietHours", "push", "activity", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "minPayout"},
+          "social": {"privacy", "reactionPack", "lessons", "reminders", "profileMood", "interests", "onboarding", "vibe", "vibeQuiz", "feedDial"}}
 
 
 def problem(kind: str, d: dict) -> str | None:
@@ -81,18 +132,21 @@ def problem(kind: str, d: dict) -> str | None:
 
 def clean(kind: str, v):
     if v is None: return None
-    c = SHAPES[kind].clean(v)
-    return {} if c is BAD else c
+    out = SHAPES[kind].clean(v)
+    if out is BAD: return {}
+    if kind == "settings" and isinstance(v, dict):
+        for k, strict in RESTRICTIONS.items():
+            if v.get(k) is not None and not SETTINGS[k].ok(v[k]): out[k] = kept(strict, v[k])
+    return out
 
 
 class Clean(TypeDecorator):
     impl, cache_ok, comparator_factory = JSON, True, JSON.Comparator
     def __init__(self, kind: str): super().__init__(); self.kind = kind
     def process_result_value(self, value, dialect): return clean(self.kind, value)
-
-
-# Kept by their own validated, audited routes. The free-form writers leave them alone (dropped, not refused: older builds echo everything back).
-OWN_ROUTE = {"settings": {"nominee", "personalization"}, "social": {"adPrefs"}}
+    def process_bind_param(self, value, dialect):
+        """Restrictions that could not be read go back exactly as they were."""
+        return {k: x.raw if isinstance(x, (KeptInt, KeptStr, KeptDict)) else x for k, x in value.items()} if isinstance(value, dict) else value
 
 
 def accept(kind: str, d: dict) -> dict:
