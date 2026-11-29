@@ -444,6 +444,151 @@ def a_new_safe_arrival_closes_the_old_one(S):
         with S() as db: assert db.get(M.SafeArrival, "done").status == "arrived" and db.get(M.SafeArrival, "other").status == "alerted"
     finally: R.on = keep
 
+def a_raised_alert_is_not_silenced_by_a_new_start(S):
+    R = mods()[0]; people(S); keep, R.on = R.on, lambda *a: 24
+    go = lambda w: run(S, A, lambda u, db: as_viewer(A, lambda: R.safe_start(R.SafeIn(minutes=30, watchers=w), u, db)), R)
+    notices = lambda: (lambda db: sorted(n.user_id for n in db.scalars(select(M.Notice).where(M.Notice.kind == "safety"))))(S())
+    try:
+        add(S, M.SafeArrival(id="old", user_id=A, note="n", watchers=[B, X], due_at=1, status="alerted"))
+        with told(S) as out: go([X]); assert sorted((u, f) for u, _, f in out) == [(B, True), (X, True)]      # forced, once each
+        assert notices() == sorted([B, X])
+        with S() as db: n = db.scalars(select(M.Notice).where(M.Notice.kind == "safety")).all(); assert all("didn't say they arrived" in x.body and "block" not in x.body and "safe" not in x.body.replace("Safe Arrival", "") for x in n)
+        with told(S) as out: go([X]); assert [(u, f) for u, _, f in out] == [(X, False)] and len(notices()) == 2      # an active one that is replaced: as ever
+    finally: R.on = keep
+def every_writer_looks_again(S):
+    """What the request read is old by the time it writes: closed, replaced or extended by another one meanwhile."""
+    R = mods()[0]; people(S); now = M.now_ms()
+    def fresh_row(**kw):
+        with S() as db:
+            x = db.get(M.SafeArrival, "sa")
+            if x: db.delete(x); db.commit()
+            for k in db.scalars(select(M.KV).where(M.KV.ns == "sa_raise")): db.delete(k)
+            db.commit()
+        add(S, M.SafeArrival(**{"id": "sa", "user_id": A, "note": "n", "watchers": [B], "due_at": now + 9_000_000, "status": "active", **kw}))
+    def meanwhile(f, **kw):
+        """f runs on a session that has read the row; then the row changes; then f goes on."""
+        with S() as db:
+            u = db.get(M.User, A); x = db.get(M.SafeArrival, "sa"); _ = x.status; db.commit()
+            with S() as other: y = other.get(M.SafeArrival, "sa"); [setattr(y, k, v) for k, v in kw.items()]; other.commit()
+            try: return f(u, db)
+            except HTTPException as e: db.rollback(); return e.status_code
+    act = lambda a: (lambda u, db: as_viewer(A, lambda: R.safe_act("sa", R.SafeAct(action=a), u, db)))
+    st = lambda: S().get(M.SafeArrival, "sa").status
+    for a in ("extend", "arrived", "cancel"):
+        for over in ("cancelled", "arrived"):
+            fresh_row(status="alerted")
+            with told(S) as out: assert meanwhile(act(a), status=over) == 409 and st() == over and out == [], (a, over)
+    for over in ("cancelled", "arrived"):
+        fresh_row(due_at=1)
+        with told(S) as out: meanwhile(lambda u, db: R.check_overdue(db), status=over); assert st() == over and out == []
+    fresh_row(due_at=1)
+    with told(S) as out: meanwhile(lambda u, db: R.check_overdue(db), due_at=now + 9_000_000); assert st() == "active" and out == []
+    fresh_row(due_at=1)      # beside them: nothing happened meanwhile
+    with told(S) as out: meanwhile(lambda u, db: R.check_overdue(db)); assert st() == "alerted" and [u for u, _, _ in out] == [B]
+    with told(S) as out: assert meanwhile(act("extend"))["status"] == "active" and st() == "active"
+    with S() as db: assert db.get(M.KV, ("sa_raise", "sa")) is None
+def between_the_look_and_the_lock(S):
+    """The clock has found the row due; before it has the lock, somebody else writes. What is under the lock counts."""
+    R = mods()[0]; people(S); now = M.now_ms(); real = R.locked_arrivals
+    def clock(**kw):
+        with S() as db:
+            for x in [*db.scalars(select(M.SafeArrival)), *db.scalars(select(M.KV).where(M.KV.ns == "sa_raise"))]: db.delete(x)
+            db.commit()
+        add(S, M.SafeArrival(id="sa", user_id=A, note="n", watchers=[B], due_at=now - 1000, status="active")); done = []
+        def late(db, uid, sid=None):
+            if not done:
+                done.append(1)
+                with S() as o: [setattr(o.get(M.SafeArrival, "sa"), k, v) for k, v in kw.items()]; o.commit()
+            return real(db, uid, sid)
+        R.locked_arrivals = late
+        try:
+            with told(S) as out:
+                with S() as db: x = db.get(M.SafeArrival, "sa"); _ = (x.status, x.due_at); R.check_overdue(db)
+        finally: R.locked_arrivals = real
+        with S() as db: return db.get(M.SafeArrival, "sa").status, [u for u, _, _ in out]
+    assert clock() == ("alerted", [B]) and clock(status="cancelled") == ("cancelled", []) and clock(status="arrived") == ("arrived", []) and clock(due_at=now + 9_000_000) == ("active", []) and clock(status="alerted") == ("alerted", [])
+def the_one_that_is_meant(S):
+    R = mods()[0]; people(S); add(S, *(M.SafeArrival(id=i, user_id=A, note="n", watchers=[B], due_at=M.now_ms() + 9_000_000, status="active") for i in ("s1", "s2", "s3")))
+    with told(S): run(S, A, lambda u, db: R.safe_act("s2", R.SafeAct(action="cancel"), u, db), R)
+    with S() as db: assert [db.get(M.SafeArrival, i).status for i in ("s1", "s2", "s3")] == ["active", "cancelled", "active"]
+def a_watcher_of_two_old_ones_keeps_the_alert(S):
+    R = mods()[0]; people(S); keep, R.on = R.on, lambda *a: 24
+    try:
+        for x, y in (("alerted", "active"), ("active", "alerted")):
+            with S() as db:
+                for s in db.scalars(select(M.SafeArrival)): db.delete(s)
+                db.commit()
+            add(S, M.SafeArrival(id="s1", user_id=A, note="n", watchers=[B], due_at=1, status=x), M.SafeArrival(id="s2", user_id=A, note="n", watchers=[B], due_at=1, status=y))
+            with told(S) as out: run(S, A, lambda u, db: as_viewer(A, lambda: R.safe_start(R.SafeIn(minutes=30, watchers=[X]), u, db)), R)
+            assert [(f) for u, _, f in out if u == B] == [True], (x, y, out)
+    finally: R.on = keep
+def told_again_after_a_stop_and_after_an_extension_and_never_else(S):
+    R = mods()[0]; people(S); add(S, M.SafeArrival(id="sa", user_id=A, note="n", watchers=[B], due_at=M.now_ms() - 1000, status="active"))
+    def clock():
+        with told(S) as out:
+            with S() as db: R.check_overdue(db)
+        return [u for u, _, _ in out]
+    assert clock() == [B] and clock() == [] and clock() == []
+    note = lambda: S().get(M.KV, ("sa_raise", "sa"))
+    assert note() is None; add(S, M.KV(ns="sa_raise", key="sa", value={"user": A})); assert clock() == [B] and clock() == [] and note() is None      # the server stopped after "alerted", before telling: the next round does
+    with S() as db: db.get(M.SafeArrival, "sa").due_at = 1; db.commit()
+    assert clock() == []      # an old alert without the note was told: never again
+    with told(S): run(S, A, lambda u, db: R.safe_act("sa", R.SafeAct(action="extend"), u, db), R)
+    with S() as db: db.get(M.SafeArrival, "sa").due_at = M.now_ms() - 1000; db.commit()
+    assert clock() == [B] and clock() == []      # missed again after an extension: told again, once
+    for st in ("arrived", "cancelled", "active"):
+        with S() as db: db.get(M.SafeArrival, "sa").status = st; db.get(M.SafeArrival, "sa").due_at = M.now_ms() + 9_000_000; db.merge(M.KV(ns="sa_raise", key="sa", value={"user": A})); db.commit()
+        assert clock() == [] and note() is None, st      # answered meanwhile: nothing to say
+    for v in ({}, {"user": "nobody"}, {"user": None}): add(S, M.KV(ns="sa_raise", key="sa", value=v)); assert clock() == [] and note() is None
+    with S() as db: db.get(M.SafeArrival, "sa").status = "active"; db.get(M.SafeArrival, "sa").due_at = 1; db.commit()
+    assert clock() == [B]      # however late the clock is
+def a_later_try_asks_whether_it_is_still_true(S):
+    from app import deadletter as D, push, db as DB
+    R = mods()[0]; people(S); add(S, M.SafeArrival(id="sa", user_id=A, note="n", watchers=[B], due_at=1, status="alerted")); sent = []
+    keep = (push.send_now, DB.SessionLocal); push.send_now = lambda uid, *a, **k: sent.append((uid, k.get("force"))) or True; DB.SessionLocal = S
+    data = lambda role, sid="sa": {"route": "SafeArrival", "params": {"arrivalId": sid, "as": role}}
+    def retry(uid, d): sent.clear(); r = D._retry_push({"uid": uid, "kind": "addon", "title": "t", "body": "b", "data": d, "module": None, "force": True}); assert r is True; return bool(sent) and sent[0][1] is True
+    def set_(**kw):
+        with S() as db: [setattr(db.get(M.SafeArrival, "sa"), k, v) for k, v in kw.items()]; db.commit()
+    try:
+        assert retry(B, data("watcher")) and retry(B, {"route": "x"}) and retry(B, {"route": "x", "params": {"id": 1}}) and not retry(X, data("watcher")) and not retry(B, data("watcher", "gone"))
+        for st in ("arrived", "cancelled", "active"): set_(status=st); assert not retry(B, data("watcher")), st
+        set_(status="alerted")
+        for a, b in ((A, B), (B, A)):
+            add(S, M.Edge(user_id=a, kind="block", target=b)); assert not retry(B, data("watcher")) and not retry(B, data("replaced")) and retry(A, data("owner"))      # now nobody can be reached: what the owner is told is true
+            with S() as db: db.delete(db.get(M.Edge, (a, "block", b))); db.commit()
+        assert retry(B, data("watcher")) and retry(B, data("replaced")) and not retry(A, data("owner")) and not retry(X, data("owner"))
+        with S() as db: db.delete(db.get(M.PushToken, "t_" + B)); db.commit()
+        assert retry(A, data("owner")) and not retry(X, data("owner")); set_(status="active"); assert retry(A, data("owner")); set_(status="arrived"); assert not retry(A, data("owner"))
+    finally: push.send_now, DB.SessionLocal = keep
+def the_last_place_is_given_once(S):
+    from app.addons import routes_addons_b13 as b13
+    people(S); now = M.now_ms(); add(S, b13.B13Need(id="nd", user_id=A, cause="c", title="t", place="p", starts_at=now + 9_000_000, slots=1), b13.B13Signup(id="s1", need_id="nd", user_id=B), b13.B13Signup(id="s2", need_id="nd", user_id=X))
+    ok = lambda i, yes_=True: run(S, A, lambda u, db: b13.signup_decide(i, b13.DecideIn(confirm=yes_), u, db), b13) if True else None
+    with told(S): 
+        assert ok("s1")
+        with pytest.raises(AssertionError): ok("s2")      # 409
+        assert ok("s1")      # the same one again
+        assert ok("s1", False) and ok("s2")
+def one_who_is_blocked_may_still_go(S):
+    from app.addons import routes_addons_b4 as b4, routes_addons_b13 as b13
+    people(S); now = M.now_ms()
+    for a, b in ((A, B), (B, A)):
+        for who, r in (("meet", lambda u, db: b4.meetup_leave("m1", u, db)), ("need", lambda u, db: b13.need_withdraw("nd", u, db))):
+            with S() as db:
+                for x in (db.get(b4.B4Meetup, "m1"), db.get(b13.B13Need, "nd")):
+                    if x: db.delete(x)
+                for m in (b4.B4Rsvp, b13.B13Signup):
+                    for x in db.scalars(select(m)): db.delete(x)
+                db.commit()
+            add(S, b4.B4Meetup(id="m1", host_id=A, title="t", place="p", starts_at=now + 9_000_000, capacity=1, status="open")); add(S, b4.B4Rsvp(id="r1", meetup_id="m1", user_id=B, status="going")); add(S, b13.B13Need(id="nd", user_id=A, cause="c", title="t", place="p", starts_at=now + 9_000_000, slots=1)); add(S, b13.B13Signup(id="s1", need_id="nd", user_id=B, status="confirmed"), M.Edge(user_id=a, kind="block", target=b))
+            with told(S) as out: got = as_viewer(B, lambda: run(S, B, r, b4 if who == "meet" else b13))
+            assert got == ({"id": "m1", "left": True} if who == "meet" else {"id": "nd", "withdrawn": True}), got      # nothing of the other one is shown
+            if who == "need": assert [u for u, _, _ in out] == [A]
+            with S() as db: assert (db.get(b4.B4Rsvp, "r1") if who == "meet" else db.get(b13.B13Signup, "s1")) is None
+            assert run(S, X, r, b4 if who == "meet" else b13) is None      # who isn't in it: 404
+            with S() as db: db.delete(db.get(M.Edge, (a, "block", b))); db.commit()
+
 @pytest.mark.parametrize("what", ["start", "settle", "returned", "gift"])
 def test_two_connections_at_once(client, what):
     import threading
@@ -464,6 +609,39 @@ def test_two_connections_at_once(client, what):
     else:
         with S() as db: assert sorted(s.status for s in db.scalars(select(M.SafeArrival))) == ["active", "cancelled"]
 
+@pytest.mark.parametrize("first,second", [(a, b) for a in ("start", "arrived", "cancel", "extend", "clock") for b in ("start", "arrived", "cancel", "extend", "clock") if a != b])
+def test_safe_arrival_two_at_once(client, first, second):
+    """The first is in the middle of its transaction when the second comes: the second waits, and then goes by what the first left."""
+    import threading
+    from app.db import SessionLocal as S
+    from app import routes_addons as R
+    people(S); add(S, M.SafeArrival(id="sa", user_id=A, note="n", watchers=[B], due_at=M.now_ms() - 1000, status="active")); keep, need, R.on, R.need = R.on, R.need, lambda *a: 24, lambda *a, **k: None
+    ops = {"start": lambda db: R.safe_start(R.SafeIn(minutes=30, watchers=[B]), db.get(M.User, A), db), "clock": lambda db: R.check_overdue(db), **{a: (lambda db, a=a: R.safe_act("sa", R.SafeAct(action=a), db.get(M.User, A), db)) for a in ("arrived", "cancel", "extend")}}
+    out, res, hold, inside = [], {}, threading.Event(), threading.Event(); real = R.locked_arrivals; mine = threading.local()
+    def slow(db, uid, sid=None):
+        r = real(db, uid, sid)
+        if getattr(mine, "first", False) and not inside.is_set(): inside.set(); hold.wait(0.6)
+        return r
+    def go(op, is_first):
+        mine.first = is_first
+        with S() as db:
+            try: ops[op](db); res[op] = 200
+            except HTTPException as e: res[op] = e.status_code
+            except Exception as e: res[op] = repr(e)
+    R.locked_arrivals = slow
+    try:
+        with told(S) as out:
+            t1 = threading.Thread(target=go, args=(first, True)); t1.start(); assert inside.wait(10)
+            t2 = threading.Thread(target=go, args=(second, False)); t2.start(); t1.join(30); t2.join(30)
+            with S() as db: rows = {s.id: s.status for s in db.scalars(select(M.SafeArrival).where(M.SafeArrival.user_id == A))}
+            late = [t for _, t, _ in out if "hasn't checked in" in t]
+    finally: R.locked_arrivals, R.on, R.need = real, keep, need
+    assert set(res) == {first, second} and all(v in (200, 409) for v in res.values()), res
+    assert sum(1 for v in rows.values() if v in ("active", "alerted")) <= 1 and len(late) <= 1, (rows, late)
+    if first in ("start", "arrived", "cancel"): assert rows["sa"] in ("cancelled", "arrived") and late == []      # closed first: no alarm, no second life
+    if second in ("start", "arrived", "cancel"): assert rows["sa"] in ("cancelled", "arrived")
+    if first == "extend" and second == "clock": assert rows["sa"] == "active" and late == []
+
 def test_the_method_of_the_request_is_known(client):
     """The middleware says it: a pact in a chat of two who are blocked is refused, reading it isn't."""
     from app.db import SessionLocal as S
@@ -473,7 +651,7 @@ def test_the_method_of_the_request_is_known(client):
     add(S, M.Edge(user_id=B, kind="block", target=A)); r = client.post("/addons/convs/two/pacts", headers=h, json={"title": "t", "items": []})
     assert before == 200 and r.status_code == 403 and "blocked" in r.json()["detail"] and client.get("/addons/convs/two/pacts", headers=h).status_code == 200
 
-CASES = [a_poll_and_a_countdown_of_two, ending_a_poll_by_hand_across_a_block, told_once_however_often_it_is_turned_over, a_forced_push_stays_forced_when_it_is_tried_again, a_new_safe_arrival_closes_the_old_one, the_one_left_has_no_phone, alerts_counts_who_can_be_told, a_block_stands_when_the_look_at_safe_arrival_fails, what_costs_safety_time_or_money_is_told_across_a_block, no_text_told_across_a_block_names_the_one_who_acts, settling_across_a_block, the_owner_of_a_safe_arrival_knows_that_nobody_will_be_alerted, it_is_not_set_up_with_blocked_watchers, the_clock_tells_whoever_it_concerns, an_add_on_push_of_the_one_who_acts, wake_ups, kudos,
+CASES = [between_the_look_and_the_lock, the_one_that_is_meant, a_watcher_of_two_old_ones_keeps_the_alert, a_raised_alert_is_not_silenced_by_a_new_start, every_writer_looks_again, told_again_after_a_stop_and_after_an_extension_and_never_else, a_later_try_asks_whether_it_is_still_true, the_last_place_is_given_once, one_who_is_blocked_may_still_go, a_poll_and_a_countdown_of_two, ending_a_poll_by_hand_across_a_block, told_once_however_often_it_is_turned_over, a_forced_push_stays_forced_when_it_is_tried_again, a_new_safe_arrival_closes_the_old_one, the_one_left_has_no_phone, alerts_counts_who_can_be_told, a_block_stands_when_the_look_at_safe_arrival_fails, what_costs_safety_time_or_money_is_told_across_a_block, no_text_told_across_a_block_names_the_one_who_acts, settling_across_a_block, the_owner_of_a_safe_arrival_knows_that_nobody_will_be_alerted, it_is_not_set_up_with_blocked_watchers, the_clock_tells_whoever_it_concerns, an_add_on_push_of_the_one_who_acts, wake_ups, kudos,
          nothing_new_in_a_chat_of_two, a_birthday, capsules, wishes_and_goals, books, what_followed_people_offer, habits, the_medical_card, a_reminder_written_before, safe_arrival, silent_check, lists_of_friends, requests_between,
          a_request_can_be_declined_across_a_block, the_face_for_close_friends, a_mood_for_chosen_people]
 

@@ -571,11 +571,13 @@ def need_signup(vid: str, b: SignupIn, u: M.User = Depends(current_user), db: Se
 @router.delete("/addons/b13/needs/{vid}/signup")
 def need_withdraw(vid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, VK, VN)
-    n = get_need(db, vid, u)
+    n = db.get(B13Need, vid)   # also across a block: one who was let in may always go
+    if not n: raise HTTPException(404, "Need not found")
     s = db.scalar(select(B13Signup).where(B13Signup.need_id == vid, B13Signup.user_id == u.id))
     if not s: raise HTTPException(404, "You haven't signed up")
     was = s.status; db.delete(s); db.commit()
     if was == "confirmed": push_always(n.user_id, "A volunteer dropped out", f"Someone can no longer make {n.title[:60]}", "LendAHandNeed", {"id": n.id})
+    if n.user_id in blocked_ids(db, u.id): return {"id": n.id, "withdrawn": True}
     return need_json(db, n, u, True)
 
 class DecideIn(BaseModel): confirm: bool
@@ -586,11 +588,12 @@ def signup_decide(sid: str, b: DecideIn, u: M.User = Depends(current_user), db: 
     n = db.get(B13Need, s.need_id) if s else None
     if not s or not n: raise HTTPException(404, "Sign-up not found")
     if n.user_id != u.id: raise HTTPException(403, "Only the organiser can confirm volunteers")
+    n = db.get(B13Need, n.id, with_for_update=True, populate_existing=True)   # the places are counted under it: two confirmations at once can't both take the last
+    s = db.get(B13Signup, sid, with_for_update=True, populate_existing=True)
+    if not s or not n: raise HTTPException(404, "Sign-up not found")
     if b.confirm and s.status != "confirmed":
         conf = db.scalar(select(func.count()).select_from(B13Signup).where(B13Signup.need_id == n.id, B13Signup.status == "confirmed")) or 0
         if conf >= n.slots: raise HTTPException(409, "All slots are already filled")
-    s = db.get(B13Signup, sid, with_for_update=True, populate_existing=True)
-    if not s: raise HTTPException(404, "Sign-up not found")
     s.status = "confirmed" if b.confirm else "declined"
     k = db.get(M.KV, ("b13_told", s.id)); told = list(((k.value if k else None) or {}).get("told") or []); first = s.status not in told   # each answer is told once, however often it is turned over
     if first: db.merge(M.KV(ns="b13_told", key=s.id, value={"told": [*told, s.status]}))
