@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { aliasOf, canonicalTab } from '../src/lib/tabNames.ts';
+import { aliasOf, canonicalTab, isTab } from '../src/lib/tabNames.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
@@ -32,4 +32,12 @@ test('no screen jumps to a renamed tab by its bare name', () => {
   const walk = (d: string) => { for (const e of readdirSync(join(root, d), { withFileTypes: true })) { const p = join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.tsx?$/.test(p)) read(p).split('\n').forEach((l, i) => { if (re.test(l)) bad.push(`${p}:${i + 1}`); }); } };
   walk('src'); read('App.tsx').split('\n').forEach((l, i) => { if (re.test(l)) bad.push(`App.tsx:${i + 1}`); });
   assert.deepEqual(bad, []);
+});
+test('only own names are tabs', () => {
+  const set = { Home: 1 };
+  assert.equal(isTab(set, 'Home'), true);
+  for (const k of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'PostDetail', '', null, undefined]) assert.equal(isTab(set, k), false);
+  const app = read('App.tsx');
+  assert.doesNotMatch(app.match(/^setNavigator.*$/m)![0], /_TABS\[/);
+  assert.doesNotMatch(app.match(/<MenuHost .*$/m)![0], /_TABS\[/);
 });

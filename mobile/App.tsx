@@ -1,4 +1,4 @@
-import { tabAlias, canonicalTab } from './src/lib/tabs';
+import { tabAlias, canonicalTab, isTab } from './src/lib/tabs';
 import { LaunchSplash, splashFor } from './src/components/LaunchSplash';
 import { GroupInvites } from './src/chat/screens/GroupInvites';
 import React, { useEffect, useState } from 'react';
@@ -95,7 +95,7 @@ const ChatTab = createBottomTabNavigator();
 export const navRef = createNavigationContainerRef<any>();
 // Promotion Centre hosts need the current screen (never interrupt calls/sign-in/payments) and the Glow/Hush module.
 const trackRoute = () => { const r = navRef.getCurrentRoute(); useRoute.setState({ name: canonicalTab(r?.name ?? null), module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
-setNavigator((route, params) => { try { const r = tabAlias(route); if (SOCIAL_TABS[r]) (navRef as any).navigate('Main', { screen: r, params }); else if (CHAT_TABS[r]) (navRef as any).navigate('ChatMain', { screen: r, params }); else (navRef as any).navigate(route, params); } catch {} });
+setNavigator((route, params) => { try { const r = tabAlias(route); if (isTab(SOCIAL_TABS, r)) (navRef as any).navigate('Main', { screen: r, params }); else if (isTab(CHAT_TABS, r)) (navRef as any).navigate('ChatMain', { screen: r, params }); else (navRef as any).navigate(route, params); } catch {} });
 useSession.subscribe(s => useRoute.setState({ module: s.module === 'chat' ? 'chat' : 'social' }));
 
 // V2 §0.2 tab keys (Today/Spaces/Me, Inbox/Rooms/Work/VaultTab/HushMe) appear only when the server sends them (features.navV2).
@@ -215,7 +215,7 @@ export default function App() {
       <InAppHost />
       <PromoInterstitial />
       <StepUpHost />
-      <MenuHost navigate={r0 => { try { const r = tabAlias(r0); (navRef as any).navigate(...(SOCIAL_TABS[r] ? ['Main', { screen: r }] : CHAT_TABS[r] ? ['ChatMain', { screen: r }] : [r])); } catch {} }} />
+      <MenuHost navigate={r0 => { try { const r = tabAlias(r0); (navRef as any).navigate(...(isTab(SOCIAL_TABS, r) ? ['Main', { screen: r }] : isTab(CHAT_TABS, r) ? ['ChatMain', { screen: r }] : [r])); } catch {} }} />
       <SlowNetworkPill />
       <UpdateNote />
       <GateOverlay />
