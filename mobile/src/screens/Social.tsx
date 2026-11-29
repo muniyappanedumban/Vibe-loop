@@ -91,14 +91,17 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
       .catch(e => setOops(e?.message || 'Vote failed — try again')).finally(() => setVoting(null));
   };
   // vlq #377 (owner bug: own-post menu "not working"): every action shows its result; failures show the server message.
+  // Put back only THIS post, where it was: restoring an old copy of the whole list would undo likes, new posts and other deletes.
+  const at = useSocial.getState().posts.findIndex(q => q.id === p.id); const wasAt = React.useRef(at); if (at >= 0) wasAt.current = at;
+  const putBack = () => useSocial.setState(x => { if (wasAt.current < 0 || x.posts.some(q => q.id === p.id)) return {}; const l = [...x.posts]; l.splice(Math.min(wasAt.current, l.length), 0, p); return { posts: l }; });
   const archive = () => apiCall('POST', `/posts/${p.id}/archive`).then(() => {
     useSocial.setState(x => ({ posts: x.posts.filter(q => q.id !== p.id) })); setGone({ reason: 'archived', target: p.id } as any);
-    flash('Archived · only you can see it', 'ok', () => apiCall('POST', `/posts/${p.id}/unarchive`).then(() => { setGone(null); flash('Back on your profile'); }).catch(e => flash(e?.message || 'Could not undo', 'err')));
+    flash('Archived · only you can see it', 'ok', () => apiCall('POST', `/posts/${p.id}/unarchive`).then(() => { putBack(); setGone(null); flash('Back on your profile'); }).catch(e => flash(e?.message || 'Could not undo', 'err')));
   }).catch(e => flash(e?.message || 'Could not archive — try again', 'err'));
   const askDelete = () => {
-    const go = () => { const before = useSocial.getState().posts; useSocial.setState(x => ({ posts: x.posts.filter(q => q.id !== p.id) })); setGone({ reason: 'deleted', target: p.id } as any);
+    const go = () => { useSocial.setState(x => ({ posts: x.posts.filter(q => q.id !== p.id) })); setGone({ reason: 'deleted', target: p.id } as any);
       apiCall('DELETE', `/posts/${p.id}`).then(() => flash('Drop deleted'))
-        .catch(e => { useSocial.setState({ posts: before }); setGone(null); flash(e?.message || 'Could not delete — it is back', 'err'); }); };
+        .catch(e => { putBack(); setGone(null); flash(e?.message || 'Could not delete — it is back', 'err'); }); };
     // TODO(vibeloop4 Dialog.tsx): switch to confirm({ destructive: true }) once task/dialog-place-vibeloop4 (DialogHost) is merged
     if (Platform.OS === 'web') { if ((globalThis as any).confirm?.('Delete this Drop for good? This can’t be undone.')) go(); return; }
     Alert.alert('Delete this Drop?', 'It’s removed for good. This can’t be undone.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: go }]);
@@ -124,7 +127,7 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
     <Card style={{ marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Icon name="eye" size={18} color={C.inkSoft} />
       <Text style={[T.small, { flex: 1 }]}>{(gone.reason as string) === 'archived' ? 'Archived — only you can see it now (Me → Archive).' : (gone.reason as string) === 'muted' ? `${c.name} is muted for 7 days.` : gone.reason === 'author' ? `You'll see less from ${c.name}.` : 'Got it — you\'ll see fewer posts like this.'}</Text>
-      <Pressable onPress={() => (useFlash.setState({ cur: null }), (gone.reason as string) === 'archived' ? apiCall('POST', `/posts/${p.id}/unarchive`) : (gone.reason as string) === 'muted' ? apiCall('DELETE', `/me/content-prefs/${gone.target}`) : apiCall('DELETE', `/me/not-interested/${gone.reason}/${encodeURIComponent(gone.target)}`)).then(() => setGone(null)).catch(() => setGone(null))} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>Undo</Text></Pressable>
+      <Pressable onPress={() => (useFlash.setState({ cur: null }), (gone.reason as string) === 'archived' ? apiCall('POST', `/posts/${p.id}/unarchive`) : (gone.reason as string) === 'muted' ? apiCall('DELETE', `/me/content-prefs/${gone.target}`) : apiCall('DELETE', `/me/not-interested/${gone.reason}/${encodeURIComponent(gone.target)}`)).then(() => { if ((gone.reason as string) === 'archived') putBack(); setGone(null); }).catch(() => setGone(null))} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>Undo</Text></Pressable>
     </Card>);
   return (
     <Card style={{ padding: 0, overflow: 'hidden', marginBottom: 16 }}>
