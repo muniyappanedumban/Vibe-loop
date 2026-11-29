@@ -218,3 +218,14 @@ def test_deciding_waits_for_the_row_and_sees_what_was_decided(client, admin, riy
     with SessionLocal() as db:
         p = db.get(M.Payout, pid); e = db.query(L.LedgerEntry).filter_by(idem=f"payout:{pid}").one()
         assert (p.status, p.reviewed_by, e.status) == (stored, "@other", "reversed" if stored == "rejected" else "requested") and audits(f"payout.{asked}", pid) == 0
+
+@pytest.mark.parametrize("was", ["pending_review", "rejected", "reversed", "cancelled", "a_new_word"])
+@pytest.mark.parametrize("word", ["paid", "failed"])
+@pytest.mark.parametrize("by", ["webhook:razorpayx", "provider:razorpayx", "sandbox"])
+def test_nothing_settles_what_was_never_sent(client, pid, was, word, by):
+    """Also when a transfer row is there: only approved, processing, paid and failed ones can be settled."""
+    with SessionLocal() as db: db.get(M.Payout, pid).status = was; db.merge(P.PayoutTransfer(payout_id=pid, provider="razorpayx", status="processing", sent_by="@a")); db.commit()
+    with SessionLocal() as db: n = db.query(M.Notice).count(); e = db.query(L.LedgerEntry).filter_by(idem=f"payout:{pid}").one().status
+    with SessionLocal() as db: P.settle(db, pid, word, "UTR", by, amount=10000); db.commit()
+    assert st(pid) == (was, "razorpayx", "processing") and book(pid) == (0, 0)
+    with SessionLocal() as db: assert db.query(M.Notice).count() == n and db.query(L.LedgerEntry).filter_by(idem=f"payout:{pid}").one().status == e
