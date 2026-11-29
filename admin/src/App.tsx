@@ -499,7 +499,7 @@ function Payouts() {
     const killed = !!kill.data!.payouts?.on;
     const pend = r.data!.filter(p => p.status === 'pending_review');
     return <>
-      {killed && <div className="banner bad">Payouts are stopped (kill switch): the API refuses new requests, approving and sending. Rejecting still works. A payout a provider already has is not stopped. Disarm it on the Flags page.</div>}
+      {killed && <div className="banner bad">Payouts are stopped (kill switch): the API refuses new requests, approving and sending. Rejecting still works, and so does recording one as paid or failed by hand (that moves no money). A payout a provider already has is not stopped. Disarm it on the Flags page.</div>}
       <NotReady>Each decision needs a one-time approval token issued by the API (single use, bound to this payout and decision). No real payment rail is connected; approving records the decision and notifies the creator.</NotReady>
       <Card title="Pending approvals" extra={<LivePill />}>
         <table><thead><tr><th>ID</th><th>Creator</th><th>Amount</th><th>Requested</th><th /></tr></thead><tbody>
@@ -2618,7 +2618,8 @@ const GUIDES: { t: string; icon: string; href: string; link: string; steps: Reac
   { t: 'Payout approval flow', icon: 'payouts', href: '#/payouts', link: 'Open Payouts', steps: [
     <>Creators request payouts from Earnings; requests land as <i>pending</i> in Payouts.</>,
     <>Approve or reject with a note — the decision and reviewer are audited.</>,
-    <>The <code>payouts</code> kill switch, or <code>features.payouts</code>/<code>screens.Payout</code> off for a country, blocks new requests with 403/503.</>] },
+    <>The <code>payouts</code> kill switch blocks new requests, approving and sending with 503. Rejecting and recording as paid or failed go on; what a provider already has is not stopped.</>,
+    <><code>features.payouts</code>/<code>screens.Payout</code> off for a country blocks new requests only, with 403.</>] },
   { t: 'Moderation reason codes', icon: 'moderation', href: '#/moderation', link: 'Open Moderation', steps: [
     <>Every report carries a reason code; resolve with remove, clear or escalate.</>,
     <>Codes are managed in Platform settings → Moderation, so wording stays consistent across reviewers.</>,
