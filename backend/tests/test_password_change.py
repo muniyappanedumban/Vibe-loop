@@ -48,6 +48,18 @@ def test_change_needs_the_authenticator_code_when_2fa_is_on(client, riya, totp):
     assert change(client, riya).status_code == 403 and change(client, riya, totp="000000").status_code == 403
     assert change(client, riya, totp=now()).status_code == 200
 
+def test_a_malformed_request_never_repeats_the_password(client, riya, admin):
+    S = "S3cret-should-not-echo-" + "x" * 300
+    bad = [("/me/password", riya, {"current": S, "new": NEW}), ("/me/password", riya, {"current": S}), ("/me/password", riya, {"current": [S], "new": 1}),
+           ("/me/password", riya, [S]), ("/admin/users/usr_riya/password-reset", admin, {"password": S, "reason": "x"})]
+    for url, h, body in bad:
+        r = client.post(url, json=body, headers=h); assert r.status_code == 422 and "S3cret" not in r.text, (url, body)
+    r = client.post("/auth/password-reset", data={"code": S, "new": S, "again": S}); assert r.status_code == 422 and "S3cret" not in r.text
+
+def test_weak_new_passwords_use_up_no_tries(client, riya):
+    limiter.reset(); assert {client.post("/me/password", json={"current": seed.DEMO_PASSWORD, "new": "short"}, headers=riya).status_code for _ in range(12)} == {400}
+    assert client.post("/me/password", json={"current": seed.DEMO_PASSWORD, "new": NEW}, headers=riya).status_code == 200
+
 def test_signed_out_code_only_and_rate_limit(client, riya):
     assert client.post("/me/password", json={"current": "x", "new": NEW}).status_code == 401
     limiter.reset(); got = [client.post("/me/password", json={"current": "x", "new": NEW}, headers=riya).status_code for _ in range(10)]

@@ -10,7 +10,9 @@ Codes: 30 minutes, one live per account, stored hashed, 5 wrong tries end it, an
 account out everywhere. Nothing here logs, audits or returns a password. Payouts pause 72 h after a reset (as after account recovery)."""
 import hashlib, hmac, html, secrets
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -19,7 +21,16 @@ from .db import get_db
 from .ratelimit import client_ip, enforce
 from .security import audit, current_user, hash_password, require, verify_password
 
-router = APIRouter()
+class _NoEcho(APIRoute):
+    """The default 422 answer repeats what was sent. Here that could be a password, so it says only that the request wasn't right."""
+    def get_route_handler(self):
+        inner = super().get_route_handler()
+        async def handler(req: Request):
+            try: return await inner(req)
+            except RequestValidationError: return JSONResponse({"detail": "Check the fields and try again. Nothing was changed."}, 422, headers={"Cache-Control": "no-store"})
+        return handler
+
+router = APIRouter(route_class=_NoEcho)
 NS, TTL_MS, MAX_TRIES = "pwreset", 30 * 60_000, 5
 BAD = "That code is wrong, used or expired. Ask for a new one."
 
@@ -54,6 +65,7 @@ class ChangeIn(BaseModel):
 
 @router.post("/me/password")
 def change(b: ChangeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if p := SP.problem(b.new): raise HTTPException(400, p[0].upper() + p[1:])   # says nothing about the account, so it uses up no try
     enforce("mfa_verify", "password:" + u.id, client_ip(req))
     u = _lock(db, u.id)
     if not u.password_hash or u.password_hash.startswith("!"): raise HTTPException(409, "This account signs in with a code and has no password")
@@ -78,7 +90,6 @@ def make_code(uid: str, b: ResetIn, req: Request, a: M.User = Depends(require("o
     _drop_code(db, u.id); db.add(M.KV(ns=NS, key=u.id, value={"h": _hash(code), "exp": exp, "tries": 0}))
     from .routes_security import event
     event(db, u, "password_reset_issued", a.handle); audit(db, a.handle, "account.password_reset_issued", f"{u.handle}: {b.reason.strip()}"); db.commit()
-    from fastapi.responses import JSONResponse
     return JSONResponse({"code": f"{u.id}.{code}", "expiresAt": exp, "page": "/auth/password-reset",
                          "message": "Shown once. Give it to the person yourself, over a channel you trust. It works once, for 30 minutes."}, headers={"Cache-Control": "no-store"})
 
