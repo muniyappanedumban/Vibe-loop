@@ -12,7 +12,7 @@ def run(reset=False):
     if reset: Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     db = SessionLocal()
-    if db.get(M.User, "usr_riya"): print("already seeded"); return
+    if db.get(M.User, "usr_riya"): db.close(); print("already seeded"); return
     t = int(time.time() * 1000); shared = hash_password(DEMO_PASSWORD) if DEMO_PASSWORD else None
     U = lambda id, email, handle, name, role, hue=280, **k: M.User(id=id, email=email, handle=handle, name=name, role=role, hue=hue, password_hash=shared or hash_password(SP.generate()), verified=True, **k)
     db.add_all([
