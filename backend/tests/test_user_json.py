@@ -93,6 +93,19 @@ def test_a_bad_part_does_not_take_the_good_parts_with_it():
     assert load("settings", {"privacyRules": {"hideOnlineFrom": ["u4", 5, None, "u6", {}]}}).settings == {"privacyRules": {"hideOnlineFrom": ["u4", "u6"]}}
 
 
+def test_a_sub_key_this_code_does_not_know_yet_is_kept():
+    """Another branch may store a number or text beside the on/off switches; it must not vanish before its shape is listed here."""
+    for v in ({"push": {"social": False, "budgetPerHour": 5}}, {"hush": {"notif": {"groups": False, "style": "soft"}, "autoDownload": {"maxMb": 20}, "allowUrgent": "friends"}},
+              {"focus": {"modes": {"sleep": {"mute": {"hush": True, "level": 2}}}}}, {"storageTools": {"overrides": {"chat:c": {"photos": True, "maxMb": 5}}}}):
+        assert load("settings", v).settings == v
+
+
+def test_push_switches_cover_every_category():
+    from app.push import CATEGORIES
+    from app.user_json import SETTINGS
+    assert set(CATEGORIES) <= set(SETTINGS["push"].fields)
+
+
 def test_selecting_the_column_alone_is_cleaned_too():
     load("settings", {"push": "x", "lang": "ta"})
     with Session(ENG) as db: assert db.execute(select(M.User.settings)).scalar_one() == {"lang": "ta"}
