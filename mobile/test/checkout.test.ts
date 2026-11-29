@@ -110,3 +110,19 @@ test('random orders of events never end badly', () => {
   for (let i = 0; i < 4000; i++) { let s = C.START; for (let j = 0; j < 25; j++) { const e = evs[rnd(evs.length)], was = s; s = C.next(s, e); if (s.step === 'paid' && was.step !== 'paid') assert.ok(e.t === 'order' && (e.order as any).status === 'paid'); if (was.step === 'paid') assert.ok(s.step === 'paid' || s.step === 'starting', s.step); if (s.payUrl) assert.equal(C.payUrl(s.payUrl), s.payUrl); if (s.step === 'ready') assert.ok(s.payUrl && s.orderId); C.view(s); } }
 });
 test('readOrder keeps only known statuses and clean words', () => { assert.equal(C.readOrder(ord('weird'), O)?.status, 'pending'); assert.equal(C.readOrder(ord('paid', { statusNote: 'Razorpay is slow' }), O)?.statusNote, null); assert.equal(C.readOrder(ord('pending', { label: 'PayU item' }), O)?.label, 'Payment'); assert.equal(C.readOrder(ord('paid'), 'ord_else1'), null); });
+
+const LEFT: C.Event[] = [PAY, MADE, OPEN, { t: 'returned' }]; const pend = (via: 'read' | 'check', more: object = {}): C.Event => ({ t: 'order', order: ord('pending', { canRetry: false, ...more }), via });
+test('a payment page the person left: after a check they may start again, with a warning and a new key', () => {
+  const s = run(...LEFT, pend('check')); const v = C.view(s); assert.deepEqual(v.buttons, ['check', 'startAgain', 'close']); assert.match(v.text, /If you paid, don’t start again/); assert.match(v.text, /Test mode/); assert.equal(v.busy, false); assert.equal(C.pollIn(s), null);
+  const n = C.next(s, { t: 'startAgain', key: KK }); assert.deepEqual([n.step, n.key, n.orderId, n.kept, n.stale, n.order], ['starting', KK, null, false, false, null]); assert.equal(C.canSend(n), false);
+  assert.equal((C.keep(n, ME, W, 1) as C.Kept).key, KK); assert.equal((C.keep(s, ME, W, 1) as C.Kept).key, K);      // the old record stays until the new one is written
+  assert.equal(C.next(s, { t: 'pay', key: KK }), s);                                                                 // Pay alone never does it
+});
+test('start again is offered only then', () => {
+  const never = [run(...LEFT), run(...LEFT, pend('read')), run(...LEFT, pend('check', { canRetry: true })), run(...LEFT, pend('check', { statusNote: 'We’re still confirming.' })), run(PAY, MADE), run(PAY, no(503, 'order_unresolved', O)), run(PAY, MADE, OPEN, { t: 'orderFailed', fail: { status: 404 } }), C.START,
+    ...['paid', 'refunded', 'failed', 'expired', 'cancelled'].map(x => run(...LEFT, pend('check'), got(x)))];
+  for (const s of never) { assert.ok(!C.view(s).buttons.includes('startAgain'), s.step); assert.deepEqual(C.next(s, { t: 'startAgain', key: KK }), s, s.step); }
+  const w = run(...LEFT, pend('check')); assert.equal(C.next(w, pend('read')).stale, true); assert.equal(C.next(w, pend('read', { statusNote: 'We’re still confirming.' })).stale, false); assert.equal(C.next(w, pend('read', { canRetry: true })).stale, false);
+  assert.equal(C.next(w, got('paid')).step, 'paid'); assert.equal(C.next(w, { t: 'orderFailed', fail: { status: 404 } }).step, 'notFound'); assert.equal(C.next(C.next(w, { t: 'orderFailed', fail: { status: 404 } }), { t: 'startAgain', key: KK }).step, 'notFound');
+});
+test('also after the app was closed', () => { const back = C.resume(C.keep(run(...LEFT), ME, W, 1), ME, W, 2); assert.equal(C.look(back, 'button'), 'check'); assert.equal(C.next(C.next(back, pend('check')), { t: 'startAgain', key: 'pay_fedcba9876543210' }).key, 'pay_fedcba9876543210'); });

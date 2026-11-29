@@ -6,13 +6,13 @@ import { inr } from './locale';
 export type OrderStatus = 'pending' | 'paid' | 'failed' | 'refunded' | 'cancelled' | 'expired';
 export type Order = { id: string; label: string; amount: number; currency: string; status: OrderStatus; testMode: boolean; canRetry: boolean; restartRoute?: string | null; statusNote?: string | null; paidAt?: number | null };
 export type Step = 'idle' | 'starting' | 'ready' | 'paying' | 'confirming' | 'paid' | 'failed' | 'expired' | 'cancelled' | 'refunded' | 'unsure' | 'notFound' | 'refused' | 'offline';
-export type State = { step: Step; key: string | null; orderId: string | null; payUrl: string | null; testMode: boolean; order: Order | null; note: string | null; openedAt: number | null; polls: number; kept: boolean };
+export type State = { step: Step; key: string | null; orderId: string | null; payUrl: string | null; testMode: boolean; order: Order | null; note: string | null; openedAt: number | null; polls: number; kept: boolean; stale: boolean };
 export type Fail = { status: number; code?: string; orderId?: string | null; detail?: string };
 export type Event =
   | { t: 'pay'; key: string } | { t: 'kept'; key: string } | { t: 'keepFailed' } | { t: 'created'; orderId?: unknown; payUrl?: unknown; status?: unknown; testMode?: unknown } | { t: 'createFailed'; fail: Fail }
-  | { t: 'opened'; now: number } | { t: 'openFailed' } | { t: 'returned' } | { t: 'order'; order: unknown } | { t: 'orderFailed'; fail: Fail } | { t: 'polled' } | { t: 'again'; payUrl?: unknown; now?: number } | { t: 'reset' };
+  | { t: 'opened'; now: number } | { t: 'openFailed' } | { t: 'returned' } | { t: 'order'; order: unknown; via?: 'read' | 'check' } | { t: 'startAgain'; key: string } | { t: 'orderFailed'; fail: Fail } | { t: 'polled' } | { t: 'again'; payUrl?: unknown; now?: number } | { t: 'reset' };
 
-export const START: State = { step: 'idle', key: null, orderId: null, payUrl: null, testMode: false, order: null, note: null, openedAt: null, polls: 0, kept: false };
+export const START: State = { step: 'idle', key: null, orderId: null, payUrl: null, testMode: false, order: null, note: null, openedAt: null, polls: 0, kept: false, stale: false };
 const ID = /^[A-Za-z0-9_-]{3,40}$/;
 export const orderId = (v: unknown): string | null => (typeof v === 'string' && ID.test(v) ? v : null);
 
@@ -57,6 +57,7 @@ export function next(s: State, e: Event): State {
       if (s.orderId && !['failed', 'expired', 'cancelled', 'refused', 'paid', 'refunded'].includes(s.step)) return s;   // one is open: continue that one
       return { ...START, step: 'starting', key: s.key && (s.step === 'offline' || s.step === 'unsure' || s.step === 'refused') ? s.key : e.key };   // the same try keeps its key
     }
+    case 'startAgain': return s.stale && s.step !== 'notFound' ? { ...START, step: 'starting', key: e.key } : s;   // the person chose it, after the warning
     case 'kept': return s.step === 'starting' && e.key === s.key ? { ...s, kept: true } : s;
     case 'keepFailed': return s.step === 'starting' && !s.kept ? { ...START, step: 'refused', note: 'This phone could not save the payment, so it was not started. Free some space and try again.' } : s;
     case 'created': {
@@ -86,8 +87,10 @@ export function next(s: State, e: Event): State {
       const o = readOrder(e.order, s.orderId); if (!o || !s.orderId) return s;
       if (s.step === 'refunded' && o.status !== 'refunded') return s;
       if (s.step === 'paid' && o.status !== 'refunded' && o.status !== 'paid') return s;                          // a late, older answer
-      const end = END[o.status]; const base = { ...s, order: o, testMode: o.testMode, note: o.statusNote ?? null };
+      const end = END[o.status]; const base = { ...s, order: o, testMode: o.testMode, note: o.statusNote ?? null, stale: false };
       if (end) return { ...base, step: end, payUrl: null };
+      // The page can't be reopened and, after the person asked, the server still only says pending and has nothing to add: it was probably left.
+      base.stale = !o.canRetry && !o.statusNote && (e.via === 'check' || s.stale);
       return { ...base, step: o.statusNote ? 'unsure' : s.step === 'paying' || s.step === 'ready' ? s.step : 'confirming' };
     }
     case 'orderFailed': {
@@ -102,16 +105,18 @@ export function next(s: State, e: Event): State {
 export const FAST_MS = 2_500, SLOW_MS = 5_000, FAST_N = 6, MAX_POLLS = 28;   // about two minutes, then "Check again" only
 /** Milliseconds until the next look, or null: don't look by itself. */
 export function pollIn(s: State): number | null {
-  if (!s.orderId || !(s.step === 'confirming' || s.step === 'paying' || s.step === 'unsure') || s.polls >= MAX_POLLS) return null;
+  if (!s.orderId || s.stale || !(s.step === 'confirming' || s.step === 'paying' || s.step === 'unsure') || s.polls >= MAX_POLLS) return null;
   return s.step === 'unsure' ? SLOW_MS * 2 : s.polls < FAST_N ? FAST_MS : SLOW_MS;
 }
 /** Coming back to the app, or the return link: ask the server to ask the gateway (it does so at most every 10 s), else just read. */
 export const look = (s: State, why: 'timer' | 'returned' | 'button'): 'check' | 'read' | null => (!s.orderId || ['idle', 'starting'].includes(s.step) ? null : s.step === 'notFound' ? (why === 'button' ? 'check' : null) : why === 'timer' ? 'read' : SETTLED.includes(s.step) ? 'read' : 'check');
 
 // ---- what it says ----
-export type View = { title: string; text: string; tone: 'wait' | 'good' | 'bad' | 'plain'; busy: boolean; buttons: ('pay' | 'open' | 'check' | 'restart' | 'receipt' | 'close')[] };
+export type View = { title: string; text: string; tone: 'wait' | 'good' | 'bad' | 'plain'; busy: boolean; buttons: ('pay' | 'open' | 'check' | 'restart' | 'receipt' | 'close' | 'startAgain')[] };
+const LEFT = 'We haven’t received this payment and its page can’t be opened again. If you paid, don’t start again: check first, or contact support with the reference below.';
 const TEST = ' Test mode: no real money moves.';
 export function view(s: State): View {
+  if (s.stale && ['ready', 'paying', 'confirming', 'unsure'].includes(s.step)) return { title: 'Not confirmed', text: LEFT + (s.testMode ? TEST : ''), tone: 'plain', busy: false, buttons: ['check', 'startAgain', 'close'] };
   const n = s.note, t = (x: string) => (s.testMode ? x + TEST : x), reopen = s.order ? s.order.canRetry : !!s.payUrl;
   switch (s.step) {
     case 'idle': return { title: 'Pay', text: '', tone: 'plain', busy: false, buttons: ['pay', 'close'] };
