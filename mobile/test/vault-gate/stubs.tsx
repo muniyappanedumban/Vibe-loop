@@ -1,8 +1,9 @@
 // @ts-nocheck
 import React from 'react';
 import { create } from 'zustand';
-export const useSession: any = create(() => ({ activeId: 'A', accounts: [{ id: 'A' }, { id: 'B' }] }));
-useSession.persist = { hasHydrated: () => true, onFinishHydration: () => {} };
+import { createJSONStorage, persist } from 'zustand/middleware';
+// The app's own session library, reading the stored session late, as on a phone.
+export const useSession: any = create(persist(() => ({ activeId: null as any, accounts: [] as any[] }), { name: 'vibeloop-session', storage: createJSONStorage(() => ({ getItem: async () => { await new Promise(r => setTimeout(r, 60)); return JSON.stringify({ state: { activeId: 'A', accounts: [{ id: 'A' }, { id: 'B' }] }, version: 0 }); }, setItem: async () => {}, removeItem: async () => {} })) }));
 export const useChat: any = create(() => ({ ready: true, convs: [{ id: 'cv_v' }, { id: 'cv_a' }], msgs: { cv_v: [{ id: 'm1' }] } }));
 export const calls: string[] = []; export const chat = { resync: async (id: string) => { calls.push('resync ' + id); }, openConv: async (id: string) => { calls.push('open ' + id); }, markRead: async (id: string) => { calls.push('read ' + id); } };
 export const flags: any = { on: true, bp: null, screens: {} }; export const feature = () => flags.on; export const useFeature = () => flags.on;
