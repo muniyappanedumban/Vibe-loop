@@ -6,8 +6,12 @@ import { AccessibilityInfo, Animated, Easing, Pressable, PressableProps, Text, T
 import { C } from '../theme/tokens';
 
 let reduce = false; const subs = new Set<(v: boolean) => void>();
-AccessibilityInfo.isReduceMotionEnabled?.().then(v => { reduce = !!v; subs.forEach(f => f(reduce)); }).catch(() => {});
-AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => { reduce = !!v; subs.forEach(f => f(reduce)); });
+// EM-04 #360 motion token: an admin can switch app animations off (motion.enabled=false); the device's Reduce Motion
+// setting still always wins. Theme tokens are applied before the app loads, so reading them once here is enough.
+const adminOff = () => { try { return require('../theme/applyTheme').TOKENS.social?.motion?.enabled === false; } catch { return false; } };
+reduce = adminOff();
+AccessibilityInfo.isReduceMotionEnabled?.().then(v => { reduce = !!v || adminOff(); subs.forEach(f => f(reduce)); }).catch(() => {});
+AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => { reduce = !!v || adminOff(); subs.forEach(f => f(reduce)); });
 export const reduceMotion = () => reduce;
 export function useReduceMotion() {
   const [v, setV] = useState(reduce);

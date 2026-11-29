@@ -11,6 +11,7 @@ import { mediaUri } from './Studio';
 import { call, online, useSession } from '../lib/api';
 import { useConfig, useT } from '../lib/config';
 import { creator } from '../store/useSocial';
+import { openPaymentResult } from './Payments';
 
 export const useMoney = (flag?: string) => useConfig(s => s.cfg.features.money === true && (!flag || s.cfg.features[flag] === true));
 type Price = { amount: number; currency: string; display: string };
@@ -23,7 +24,7 @@ function Off({ what }: { what: string }) {
 export async function checkout(path: string, body: any, show: (m: string, k?: 'ok' | 'err') => void) {
   try {
     const r = await call<any>('POST', path, body);
-    if (r.payUrl) { show(r.testMode ? 'Opening TEST checkout…' : 'Opening secure checkout…'); Linking.openURL(r.payUrl); } else show(r.message ?? 'Order created', 'ok');
+    if (r.payUrl) { show(r.testMode ? 'Opening TEST checkout…' : 'Opening secure checkout…'); Linking.openURL(r.payUrl); if (r.orderId) openPaymentResult(r.orderId); } else show(r.message ?? 'Order created', 'ok');
   } catch (e: any) { show(e.message, 'err'); }
 }
 const Provider = ({ v, set }: { v: string; set: (x: string) => void }) => (
@@ -46,7 +47,7 @@ export async function openPurchase(id: string, show: (m: string, k?: 'ok' | 'err
 }
 
 /** What you bought or claimed (GET /me/purchases). */
-export function Purchases() {
+export function Purchases({ navigation }: any) {
   const [xs, setXs] = useState<(Product & { paidAt?: number | null })[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => { setErr(null); call<any[]>('GET', '/me/purchases').then(setXs).catch(e => setErr(e.message)); };
   useEffect(load, []);
@@ -57,7 +58,9 @@ export function Purchases() {
         : !xs ? <ActivityIndicator color={C.violet} style={{ marginTop: 24 }} />
         : !xs.length ? <Text style={T.small}>Nothing yet. Items you buy in the Kiosk show up here.</Text>
         : xs.map(p => <Card key={p.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{p.title}</Text><Text style={T.small}>{p.price.amount === 0 ? 'Free' : p.price.display}{p.paidAt ? ` · paid ${new Date(p.paidAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : ''}</Text>
-            <Btn small kind="ghost" title="Open" style={{ marginTop: 8 }} onPress={() => openPurchase(p.id, show)} /></Card>)}
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title="Open" onPress={() => openPurchase(p.id, show)} />
+              {(p as any).orderId ? <Btn small kind="ghost" title="Request a refund" onPress={() => navigation.navigate('RefundRequests', { orderId: (p as any).orderId, title: p.title })} /> : null}</View></Card>)}
+      <Btn kind="ghost" title="My refund requests" style={{ marginTop: 8 }} onPress={() => navigation.navigate('RefundRequests')} />
     </Screen>{toast}</View>
   );
 }
@@ -114,7 +117,7 @@ export function BackstagePass() {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={tr('name.subscription', 'Backstage Pass')} sub="Support creators, unlock extras" />
-      {me?.subscription ? <Card style={{ marginBottom: 12, borderColor: C.mint }}><Row icon="check" tint="#12A27C" title={`Active · ${me.subscription.planId}`} sub={`Renews ${new Date(me.subscription.renewsAt).toDateString()}`} /></Card> : null}
+      {me?.subscription ? <Card style={{ marginBottom: 12, borderColor: C.mint }}><Row icon="check" tint="#0D795C" title={`Active · ${me.subscription.planId}`} sub={`Renews ${new Date(me.subscription.renewsAt).toDateString()}`} /></Card> : null}
       <Text style={T.tiny}>PAY WITH</Text><Provider v={prov} set={setProv} /><PayMethods />
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} /></View> : null}
       {loading && !plans.length ? <ActivityIndicator color={C.violet} style={{ marginVertical: 24 }} /> : null}
@@ -157,10 +160,12 @@ export function CashFlow({ navigation }: any) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {[['Props', inc.tips], ['Kiosk', inc.store], ['Passes', inc.subs], ['Fees', inc.fees], ['Net', inc.net]].map(([l, v]) => <Card key={l as string} style={{ width: '48%' }}><Text style={T.small}>{l as string}</Text><Text style={T.h1}>₹{(((v as number) ?? 0) / 100).toFixed(0)}</Text></Card>)}
       </View>
+      <Eligibility />
       <Card style={{ marginTop: 12 }}>
         {f.store ? <Row icon="shop" title={tr('name.store', 'Kiosk')} sub="Sell presets, zines, guides" onPress={() => navigation.navigate('Stash')} /> : null}
         {f.subscriptions ? <Row icon="star" title={tr('name.subscription', 'Backstage Pass')} sub="Plans & your subscription" onPress={() => navigation.navigate('BackstagePass')} /> : null}
         {f.tips ? <Row icon="heart" title={tr('name.tip', 'Props')} sub="Tips you've sent & received" onPress={() => navigation.navigate('Props')} /> : null}
+        <Row icon="cash" title="My payments" sub="Status, receipts and retry for everything you paid" onPress={() => navigation.navigate('Payments')} />
       </Card>
     </Screen>
   );
@@ -169,3 +174,53 @@ export function CashFlow({ navigation }: any) {
 /** "Boosts" — sponsored slot, only when the admin enabled ads for this user's slab/zone. Always labelled. */
 // AdSlot moved to components/Sponsored.tsx (SponsoredCard / SponsoredPage): Glow-only, with Why this ad · Hide · Report.
 const s = StyleSheet.create({ plan: { borderRadius: 28, padding: 20, marginBottom: 12 } });
+
+
+/** EM-17-114/115 refund request + status (vibeloop3's #340: /me/refund-requests). Opened with {orderId} to ask. */
+const REASONS: [string, string][] = [['not_received', "I didn't get it"], ['duplicate_charge', 'Charged twice'], ['not_as_described', 'Not as described'], ['accidental', 'Bought by mistake'], ['cancelled_service', 'Service cancelled'], ['other', 'Other']];
+const RSTATUS: Record<string, string> = { requested: 'Requested — finance is reviewing', approved: 'Approved — refund on its way', refunded: 'Refunded', rejected: 'Not approved', failed: 'Refund failed — support will contact you' };
+export function RefundRequests({ route }: any) {
+  const orderId: string | undefined = route?.params?.orderId; const { toast, show } = useToast();
+  const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const [reason, setReason] = useState('not_received'); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false);
+  const load = () => { setErr(null); call<any[]>('GET', '/me/refund-requests').then(setRows).catch(e => setErr(e.status === 404 ? 'Refund requests are not available yet.' : e.message)); };
+  useEffect(load, []);
+  const open = rows?.find(r => r.orderId === orderId && ['requested', 'approved'].includes(r.status));
+  const ask = async () => { setBusy(true); try { await call('POST', '/me/refund-requests', { orderId, reason, note: note.trim() }); show('Refund requested'); setNote(''); load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  return (
+    <View style={{ flex: 1 }}><Screen>
+      <Header title="Refunds" sub={orderId ? `For ${route?.params?.title ?? 'your order'}` : 'Your refund requests'} />
+      {orderId && rows && !open ? <Card style={{ marginBottom: 12 }}>
+        <Text style={[T.h3, { marginBottom: 6 }]}>Why do you want a refund?</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{REASONS.map(([k, l]) => <Chip key={k} label={l} active={reason === k} onPress={() => setReason(k)} />)}</View>
+        <Field label="Anything else? (optional)" value={note} onChangeText={setNote} maxLength={300} multiline />
+        <Btn title={busy ? 'Sending…' : 'Request refund'} disabled={busy} onPress={ask} />
+        <Text style={[T.small, { marginTop: 6 }]}>Requests are checked by our finance team. Eligible orders are refunded to the original payment method.</Text>
+      </Card> : null}
+      {err ? <View><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} /></View>
+        : !rows ? <ActivityIndicator color={C.violet} style={{ marginTop: 24 }} />
+        : !rows.length ? <Text style={T.small}>No refund requests.</Text>
+        : rows.map(r => <Card key={r.id} style={{ marginBottom: 8 }}>
+            <Text style={T.h3}>{r.ticket ?? 'Refund'} · ₹{((r.refund?.amount ?? r.orderAmount ?? 0) / 100).toLocaleString('en-IN')}</Text>
+            <Text style={T.small}>{RSTATUS[r.status] ?? r.status}{r.message ? ` · ${r.message}` : ''}</Text>
+            <Text style={[T.small, { color: C.inkSoft }]}>{new Date(r.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}{r.refund?.providerRef ? ` · ref ${r.refund.providerRef}` : ''}</Text>
+          </Card>)}
+    </Screen>{toast}</View>
+  );
+}
+
+/** EM-13-115: can I earn? Each rule with what's needed, what I have and how to fix it. Older servers: hidden. */
+function Eligibility() {
+  const [e, setE] = useState<{ eligible: boolean; rules: { id: string; ok: boolean; need: string; have: string; fix: string }[]; note: string } | null>(null);
+  useEffect(() => { if (online()) call<any>('GET', '/me/monetization/eligibility').then(setE).catch(() => setE(null)); }, []);
+  if (!e) return null;
+  return (
+    <Card style={{ marginTop: 12 }}>
+      <Text style={T.h3} accessibilityRole="header">{e.eligible ? 'You can earn on Glow' : 'Not eligible to earn yet'}</Text>
+      {e.rules.map(r => <View key={r.id} style={{ flexDirection: 'row', gap: 8, paddingVertical: 4 }} accessible accessibilityLabel={`${r.ok ? 'Done' : 'Missing'}: ${r.need}. You have ${r.have}.${r.ok ? '' : ' ' + r.fix}`}>
+        <Icon name={r.ok ? 'check' : 'close'} size={16} color={r.ok ? C.ink : C.danger} />
+        <View style={{ flex: 1 }}><Text style={T.body}>{r.need} · <Text style={T.small}>{r.have}</Text></Text>{r.ok ? null : <Text style={T.small}>{r.fix}</Text>}</View>
+      </View>)}
+      <Text style={[T.small, { marginTop: 6 }]}>{e.note}</Text>
+    </Card>
+  );
+}

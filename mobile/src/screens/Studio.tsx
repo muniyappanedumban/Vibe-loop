@@ -9,7 +9,7 @@ import { LENSES, Media } from '../components/Lens';
 import { MediaTray } from '../components/MediaTray';
 import { EditedMedia } from '../components/EditedMedia';
 import { LocationPicker, MapPreview, PickedPlace } from '../components/LocationPicker';
-import { useMediaTray, toApiEdit, rotatedAr, isNoEdit } from '../lib/media';
+import { pickMany, useMediaTray, toApiEdit, rotatedAr, isNoEdit } from '../lib/media';
 import { VideoClip, VideoEdit, Caption } from '../components/VideoClip';
 import { useSocial } from '../store/useSocial';
 import { call, online, useSession } from '../lib/api';
@@ -47,9 +47,13 @@ export function NewPost({ navigation, route }: any) {
   const soundPick = useSoundPick(st => st.pick); const soundsOn = useFeature('sounds'); const [shopTags, setShopTags] = useState<string[]>([]);
   const so = useSocial(); const isOnline = online();
   const [mode, setMode] = useState<'post' | 'thought' | 'story'>(route?.params?.mode ?? 'post');
-  const [text, setText] = useState(''); const [lens, setLens] = useState<string>('none'); const [look, setLook] = useState<string | null>(null); const [hue, setHue] = useState(280); const [bg, setBg] = useState(BGS[0]);
+  const [text, setText] = useState<string>(() => (typeof route?.params?.text === 'string' ? route.params.text.slice(0, 200) : '')); const [lens, setLens] = useState<string>('none'); const [look, setLook] = useState<string | null>(null); const [hue, setHue] = useState(280); const [bg, setBg] = useState(BGS[0]);
   const [vEdit, setVEdit] = useState<VideoEdit>({ trimStart: 0, trimEnd: 0, speed: 1, captions: [] }); const [capText, setCapText] = useState(''); const [capAlign, setCapAlign] = useState<Caption['align']>('center'); const [capStyle, setCapStyle] = useState<Caption['style']>('pop'); const [capAt, setCapAt] = useState(0); const [mood, setMood] = useState('Happy');
   const [place, setPlace] = useState(''); const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null); const [locOpen, setLocOpen] = useState(false);
+  // EM-13-072 custom Blink audience (vibeloop3 #365): only these friends / hide from these friends
+  const [pick, setPick] = useState<{ only: string[]; hide: string[] }>({ only: [], hide: [] }); const [pickOpen, setPickOpen] = useState<'only' | 'hide' | null>(null); const [friends, setFriends] = useState<any[]>([]);
+  const openPick = (k: 'only' | 'hide') => { setPickOpen(pickOpen === k ? null : k); if (!friends.length) call<any>('GET', '/friends').then(r => setFriends(Array.isArray(r) ? r : r.friends ?? [])).catch(() => {}); };
+  const blinkAud = () => (pick.only.length ? { audience: 'custom', include: pick.only } : { audience: audience === 'public' ? 'everyone' : 'close' }) as any;
   const [collab, setCollab] = useState(''); const [sound, setSound] = useState<string | null>(null); const [audience, setAudience] = useState<'public' | 'circle' | 'quiet'>('public');
   const [hours, setHours] = useState(24); const [pollQ, setPollQ] = useState(''); const [pollO, setPollO] = useState(''); const [toChat, setToChat] = useState(false); const [busy, setBusy] = useState(false); const [prog, setProg] = useState<number | null>(null);
   const [schedAt, setSchedAt] = useState<number | null>(null);
@@ -80,6 +84,8 @@ export function NewPost({ navigation, route }: any) {
   useEffect(loadDraft, [route?.params?.draftId]);
   // Quiet Share is a Drop-only audience; a Blink is either public or Circle, so never let 'quiet' fall through to public.
   useEffect(() => { if (mode === 'story' && audience === 'quiet') setAudience('circle'); }, [mode, audience]);
+  // Quick photo (Vibe Tap / CAT10K M094.A03): open straight into the camera once.
+  useEffect(() => { if (route?.params?.camera) pickMany('camera', { allow: 'all' }).then(f => { if (f.length) tray.add(f); }).catch(e => show(e.message, 'err')); }, []);
   const frameIds = React.useRef<Record<string, string>>({}); const frameId = (k: string) => (frameIds.current[k] ??= uid('s'));
   const postVidMax = useLimit('postVideoMaxSec', 60); const blinkVidMax = useLimit('blinkVideoMaxSec', 60); const blinkMax = useLimit('blinkHours', 24); const glow = useDefaults()?.glow; const schedOn = glow?.schedulePosts !== false;
   const vidMax = mode === 'story' ? blinkVidMax : postVidMax; const hashOn = glow?.hashtags !== false; const mentOn = glow?.mentions !== false;
@@ -127,13 +133,13 @@ export function NewPost({ navigation, route }: any) {
         const queueSpark = (b: any, file?: any) => enqueue({ id: b.id, kind: 'spark', path: '/sparks', body: b, file, fileField: file ? 'mediaUrl' : undefined, label: `Blink · ${b.text.slice(0, 30)}` });
         if (isOnline && urls.length > 1) {
           for (let i = 1; i < urls.length; i++) {
-            const fb = { id: frameId(tray.items[i]?.id ?? `i${i}`), text: text.trim(), hue, lens: lens === 'none' ? null : lens, mediaUrl: urls[i], place: place || null, hours: hoursOk, close: audience !== 'public', ...(chainOf ? { chainOf } : {}) };
+            const fb = { id: frameId(tray.items[i]?.id ?? `i${i}`), text: text.trim(), hue, lens: lens === 'none' ? null : lens, mediaUrl: urls[i], place: place || null, hours: hoursOk, close: audience !== 'public', ...blinkAud(), ...(pick.hide.length ? { hideFrom: pick.hide } : {}), ...(chainOf ? { chainOf } : {}) };
             if (lost) { queueSpark(fb); continue; }
             try { const sp = await call<any>('POST', '/sparks', fb); useSocial.setState(s => ({ sparks: [sp, ...s.sparks.filter(x => x.id !== sp.id)] })); }
             catch (e: any) { if (!isNetworkError(e)) throw e; lost = true; queueSpark(fb); }
           }
         }
-        const spBody: any = { id: frameId(first?.id ?? 'main'), text: text.trim(), hue, lens: lens === 'none' ? null : lens, mediaUrl, place: place || null, hours: hoursOk, close: audience !== 'public', ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) };
+        const spBody: any = { id: frameId(first?.id ?? 'main'), text: text.trim(), hue, lens: lens === 'none' ? null : lens, mediaUrl, place: place || null, hours: hoursOk, close: audience !== 'public', ...blinkAud(), ...(pick.hide.length ? { hideFrom: pick.hide } : {}), ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) };
         if (isOnline && lost) { queueSpark(spBody); draft.discard(); show('Saved offline — the rest of your Blinks go live when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; }
         if (isOnline) { try { const sp = await call<any>('POST', '/sparks', spBody); useSocial.setState(s => ({ sparks: [sp, ...s.sparks.filter(x => x.id !== sp.id)] })); } catch (e: any) { if (!isNetworkError(e)) throw e; queueSpark(spBody, spBody.mediaUrl ? undefined : fileOf()); show('Saved offline — your Blink goes live when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
         else useSocial.setState(s => ({ sparks: [{ id: uid('s'), by: 'me', hue, text: text.trim(), at: Date.now(), lens, mediaUrl: local?.uri ?? null, place, close: audience !== 'public', expiresAt: Date.now() + hoursOk * 3600_000 }, ...s.sparks] }));
@@ -157,7 +163,7 @@ export function NewPost({ navigation, route }: any) {
         if (lossy) { show("You're offline — couldn't upload your media. Your post is kept here; try again when you reconnect", 'err'); return; }
         const id = isStory ? frameId(first?.id ?? 'main') : uid('p');
         const poll = pollQ.trim() && pollO.split(',').filter(x => x.trim()).length >= 2 ? { q: pollQ.trim(), options: pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4) } : undefined;
-        const body: any = isStory ? { id, text: text.trim(), hue, lens: lens === 'none' ? null : lens, place: place || null, hours: hoursOk, close: audience !== 'public', ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) }
+        const body: any = isStory ? { id, text: text.trim(), hue, lens: lens === 'none' ? null : lens, place: place || null, hours: hoursOk, close: audience !== 'public', ...blinkAud(), ...(pick.hide.length ? { hideFrom: pick.hide } : {}), ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) }
           : { id, poll, kind: 'photo', text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, lens: lens === 'none' ? undefined : lens, lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: soundPick?.id, audience, mediaKind: local?.kind, edit: local?.kind === 'video' ? vEdit : undefined };
         enqueue({ id, kind: isStory ? 'spark' : 'post', path: isStory ? '/sparks' : '/posts', body, file: fileOf(), fileField: 'mediaUrl', label: `${isStory ? 'Blink' : 'Drop'} · ${text.trim().slice(0, 30)}` });
         draft.discard(); show('Saved offline — uploads automatically when you reconnect'); setTimeout(() => navigation.goBack(), 900);
@@ -186,7 +192,7 @@ export function NewPost({ navigation, route }: any) {
             local && first && !isNoEdit(first.edit) ? <EditedMedia uri={local.uri} edit={toApiEdit(first.edit, first.file.width, first.file.height)} radius={26} /> :
             <Media uri={local?.uri} hue={hue} lens={lens} city={place.split(',').pop()?.trim()} h={mode === 'story' ? 420 : 330} radius={26}>
               {mode === 'story' && text ? <Text style={s.storyText}>{text}</Text> : null}
-              {!local ? <Pressable onPress={() => setHue((hue + 47) % 360)} style={s.coverBtn} accessibilityLabel="Change cover colour"><Text style={{ color: '#fff', fontWeight: '700' }}>Generated cover · tap to change</Text></Pressable> : null}
+              {!local ? <Pressable accessibilityRole="button" onPress={() => setHue((hue + 47) % 360)} style={s.coverBtn} accessibilityLabel="Change cover colour"><Text style={{ color: '#fff', fontWeight: '700' }}>Generated cover · tap to change</Text></Pressable> : null}
             </Media>
           )}
         </View>
@@ -194,6 +200,7 @@ export function NewPost({ navigation, route }: any) {
         {mode !== 'thought' ? (<>
           <View style={{ marginTop: 12 }}>
             <MediaTray tray={tray} maxVideoSec={vidMax} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />
+            {mode === 'story' && !tray.items.length ? <VoiceBlink text={text} hue={hue} hours={hoursOk} close={audience !== 'public'} onDone={() => { draft.discard(); show(`Voice Blink live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); }} onError={m => show(m, 'err')} /> : null}
             {mode === 'story' && tray.items.length > 1 ? <Text style={[T.small, { marginTop: 4 }]}>{tray.items.length} items → {tray.items.length} Blinks, posted in this order</Text> : null}
             {busy && prog == null && tray.items.length ? <Text style={[T.small, { marginTop: 4 }]}>Uploading {Math.round(tray.progress * 100)}%…</Text> : null}
           </View>
@@ -241,7 +248,7 @@ export function NewPost({ navigation, route }: any) {
           </ScrollView>
           <NotReady feature="AR face lenses · coming soon" why="Face-tracking lenses need on-device face detection, which isn't in this app build yet. Nothing about your face ever leaves your phone. The lenses above are overlays saved with your post." />
         </>) : (
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>{BGS.map(b => <Pressable key={b} onPress={() => setBg(b)} accessibilityLabel={`Background ${b}`} style={[s.swatch, { backgroundColor: b }, bg === b && { borderColor: C.lime, borderWidth: 3 }]} />)}</View>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>{BGS.map(b => <Pressable accessibilityRole="button" key={b} onPress={() => setBg(b)} accessibilityLabel={`Background ${b}`} style={[s.swatch, { backgroundColor: b }, bg === b && { borderColor: C.lime, borderWidth: 3 }]} />)}</View>
         )}
 
         <View style={{ marginTop: S.lg }}><Field label={mode === 'story' ? 'Blink text' : 'Caption — use #tags and @mentions'} value={text} onChangeText={setText} multiline placeholder={mode === 'story' ? 'Say it in a line' : 'Say something real… #chai @aanya.eats'} maxLength={mode === 'story' ? 200 : 2200} /></View>
@@ -282,11 +289,11 @@ export function NewPost({ navigation, route }: any) {
         {canvasOn && mode === 'post' && isOnline ? <Card style={{ marginTop: 12 }}>
           <Text style={[T.tiny, { marginBottom: 8 }]}>CANVAS LAYERS</Text>
           <Row icon="music" title={canvasAudio ? canvasAudio.name : 'Add an audio layer'} sub="Your own voice or a track you have rights to · up to 90s" right={canvasAudio
-            ? <Pressable onPress={() => setCanvasAudio(null)} accessibilityLabel="Remove audio"><Icon name="close" size={18} color={C.inkSoft} /></Pressable>
+            ? <Pressable accessibilityRole="button" onPress={() => setCanvasAudio(null)} accessibilityLabel="Remove audio"><Icon name="close" size={18} color={C.inkSoft} /></Pressable>
             : <Btn small kind="ghost" title="Pick" onPress={async () => { const r = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true }); const a = !r.canceled ? r.assets[0] : null; if (a) setCanvasAudio({ uri: a.uri, name: a.name, mime: a.mimeType ?? 'audio/mpeg' }); }} />} />
           <Row icon="text" title="Caption layer" sub="Big styled text over your photo or video" right={<Toggle value={capOn} onChange={setCapOn} label="Caption layer" />} />
           {capOn ? <><Field placeholder="Up to 120 characters" value={canvasCap} onChangeText={setCanvasCap} maxLength={120} />
-            <View style={{ flexDirection: 'row', gap: 8 }}>{['#FFFFFF', '#2FB67C', '#FFC23D', '#FF6B4A', '#5B4CF5'].map(c => <Pressable key={c} onPress={() => setCapColor(c)} accessibilityLabel={`Caption colour ${c}`} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: c, borderWidth: capColor === c ? 3 : 1, borderColor: capColor === c ? C.ink : C.line }} />)}</View></> : null}
+            <View style={{ flexDirection: 'row', gap: 8 }}>{['#FFFFFF', '#2FB67C', '#FFC23D', '#FF6B4A', '#5B4CF5'].map(c => <Pressable accessibilityRole="button" key={c} onPress={() => setCapColor(c)} accessibilityLabel={`Caption colour ${c}`} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: c, borderWidth: capColor === c ? 3 : 1, borderColor: capColor === c ? C.ink : C.line }} />)}</View></> : null}
         </Card> : null}
 
         <Text style={[T.tiny, { marginTop: S.lg, marginBottom: 8 }]}>WHO SEES IT</Text>
@@ -294,7 +301,14 @@ export function NewPost({ navigation, route }: any) {
           <Chip icon="globe" label="Public" active={audience === 'public'} onPress={() => setAudience('public')} />
           <Chip icon="heart" label="Circle only" active={audience === 'circle'} onPress={() => setAudience('circle')} />
           {mode !== 'story' ? <Chip icon="lock" label="Quiet share" active={audience === 'quiet'} onPress={() => setAudience('quiet')} /> : null}
+          {mode === 'story' && isOnline ? <Chip icon="users" label={pick.only.length ? `Only ${pick.only.length}` : 'Only…'} active={!!pick.only.length} onPress={() => openPick('only')} /> : null}
+          {mode === 'story' && isOnline ? <Chip icon="eye" label={pick.hide.length ? `Hide from ${pick.hide.length}` : 'Hide from…'} active={!!pick.hide.length} onPress={() => openPick('hide')} /> : null}
         </View>
+        {mode === 'story' && pickOpen ? <Card style={{ marginTop: 8 }}>
+          <Text style={[T.h3, { marginBottom: 6 }]}>{pickOpen === 'only' ? 'Only these friends see this Blink' : 'Hide this Blink from'}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{friends.map((f: any) => { const on = pick[pickOpen].includes(f.id); return <Chip key={f.id} label={f.name} active={on} onPress={() => setPick(p => ({ ...p, [pickOpen]: on ? p[pickOpen].filter(x => x !== f.id) : [...p[pickOpen], f.id] }))} />; })}</View>
+          <Btn small kind="ghost" title="Done" style={{ marginTop: 8 }} onPress={() => setPickOpen(null)} />
+        </Card> : null}
         {mode !== 'story' && isOnline ? <Card style={{ marginTop: 12 }}><Row icon="chat" title="Also send to a chat" sub="Post2Chat after publishing" right={<Toggle value={toChat} onChange={setToChat} label="Also send to chat" />} /></Card> : null}
         {mode !== 'story' && schedOn && isOnline ? <Card style={{ marginTop: 12 }}>
           <Row icon="clock" title={schedAt ? `Goes live ${fmt(schedAt)}` : 'Schedule for later'} sub={schedAt ? 'Only you can see it until then' : `Pick a time up to ${schedMax} days ahead`} right={schedAt ? <Btn small kind="ghost" title="Now" onPress={() => setSchedAt(null)} /> : undefined} />
@@ -314,3 +328,20 @@ const s = StyleSheet.create({
   lensThumb: { width: 66, height: 80, borderRadius: 16, borderWidth: 2.5, borderColor: 'transparent', overflow: 'hidden' },
   swatch: { width: 40, height: 40, borderRadius: 14, borderWidth: 2, borderColor: 'transparent' },
 });
+
+
+/** EM-13-062 audio Blinks: record (up to the admin voice-note limit) and post it as a Blink (uploaded like any media; the viewer plays it). */
+function VoiceBlink({ text, hue, hours, close, onDone, onError }: { text: string; hue: number; hours: number; close: boolean; onDone: () => void; onError: (m: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const { useVoiceRecorder } = require('../chat/VoiceNote');
+  const rec = useVoiceRecorder(async (f: { uri: string; durationSec: number }) => {
+    if (!text.trim()) return onError('Add a line of text first — it shows on the Blink');
+    setBusy(true);
+    try {
+      const up = await uploadMedia(f.uri, 'audio/mp4', 'blink.m4a');
+      const sp = await call<any>('POST', '/sparks', { text: text.trim(), hue, mediaUrl: up.url, hours, close });
+      useSocial.setState(s => ({ sparks: [sp, ...s.sparks.filter(x => x.id !== sp.id)] })); onDone();
+    } catch (e: any) { onError(e?.message ?? 'Could not post the voice Blink'); } finally { setBusy(false); }
+  }, onError);
+  return <Btn small kind="ghost" icon="music" style={{ marginTop: 8 }} disabled={busy} title={busy ? 'Posting…' : rec.on ? 'Stop and post voice Blink' : 'Record a voice Blink'} onPress={() => (rec.on ? rec.stop(true) : rec.start())} />;
+}

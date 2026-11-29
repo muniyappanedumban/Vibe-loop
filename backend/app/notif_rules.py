@@ -1,0 +1,112 @@
+"""CAT10K M024 Notifications (catalogue 02301-02400) — adds to push.py's existing categories + quiet hours (no duplicates):
+priority contacts (break through quiet hours and focus modes), mention-only groups, per-chat / per-contact sound and
+vibration, and a Glow digest (social pushes batched into one summary push per interval). Stored in user.settings["notifRules"]."""
+import copy, time
+from fastapi import APIRouter, Depends, HTTPException, Body
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M, catalog10k as CAT
+from .security import current_user
+
+router = APIRouter()
+AREA = {"priority": 3, "groups": 4, "mention": 5, "sound": 8, "vibration": 9, "digest": 10}
+SOUNDS = ("default", "chime", "pop", "drum", "bell", "none")
+VIBES = ("default", "short", "long", "pulse", "off")
+def on(db, k, app="hush", p=1): return CAT.enabled(CAT.state(db), CAT.item_id(24, AREA[k], p), app)
+def need(db, k, p=1):
+    st = CAT.state(db); i = CAT.item_id(24, AREA[k], p)
+    if not (CAT.enabled(st, i, "hush") or CAT.enabled(st, i, "glow")): raise HTTPException(403, f"Feature {i} is turned off")
+def rules(u) -> dict:
+    return {"priority": [], "mentionOnly": [], "sounds": {}, "digest": {"on": False, "everyMin": 60}, **copy.deepcopy((u.settings or {}).get("notifRules") or {})}
+
+def _conv(db, data):
+    p = (data or {}).get("params") or {}; cid = p.get("convId") or p.get("id")
+    return db.get(M.Conv, cid) if isinstance(cid, str) else None
+def sender(db, u, data):
+    p = (data or {}).get("params") or {}
+    if p.get("from"): return p["from"]
+    c = _conv(db, data)
+    if c is not None and not c.group: return next((m for m in c.members or [] if m != u.id), None)
+    return None
+
+def is_priority(db, u, module, data) -> bool:
+    app = "glow" if module == "social" else "hush"
+    s = sender(db, u, data); return bool(s) and on(db, "priority", app) and s in rules(u)["priority"]
+
+def allow(db, u, kind, module, data) -> bool:
+    """mention-only groups: in listed groups only @mentions push."""
+    c = _conv(db, data)
+    if c is not None and c.group and c.id in rules(u)["mentionOnly"] and on(db, "mention") and kind != "mention": return False
+    return True
+
+def style(db, u, data) -> tuple[str, str]:
+    """(sound, vibration) for this push: chat override, else contact override, else default."""
+    r = rules(u)["sounds"]; c = _conv(db, data); s = sender(db, u, data)
+    o = (r.get(f"chat:{c.id}") if c is not None else None) or (r.get(f"contact:{s}") if s else None) or {}
+    snd = o.get("sound", "default") if on(db, "sound", p=3 if c is not None else 4) else "default"
+    vib = o.get("vibration", "default") if on(db, "vibration", p=3 if c is not None else 4) else "default"
+    return snd, vib
+
+def hold_for_digest(db, u, kind, module, title) -> bool:
+    """Glow social pushes go into the digest when it is on. True = held (do not send now)."""
+    from .push import CATEGORY
+    d = rules(u)["digest"]
+    if module != "social" or not d.get("on") or not on(db, "digest", "glow") or CATEGORY.get(kind) != "social": return False
+    r = db.get(M.KV, ("notif_digest", u.id)); v = dict(r.value) if r else {"items": [], "since": int(time.time() * 1000)}
+    v["items"] = (v["items"] + [title[:80]])[-50:]; db.merge(M.KV(ns="notif_digest", key=u.id, value=v)); db.commit(); return True
+
+def digest_due(db: Session) -> int:
+    from . import push
+    t = int(time.time() * 1000); n = 0
+    for r in db.scalars(select(M.KV).where(M.KV.ns == "notif_digest")).all():
+        u = db.get(M.User, r.key); v = r.value or {}
+        if not u or not v.get("items"): continue
+        every = int(rules(u)["digest"].get("everyMin", 60)) * 60000
+        if t - int(v.get("since", t)) < every: continue
+        items = v["items"]; body = "; ".join(items[:3]) + (f" and {len(items) - 3} more" if len(items) > 3 else "")
+        push.queue(u.id, "digest", f"{len(items)} updates on Glow", body, {"route": "Notices", "kind": "digest"}, force=True)
+        db.merge(M.KV(ns="notif_digest", key=u.id, value={"items": [], "since": t})); n += 1
+    if n: db.commit()
+    return n
+
+@router.get("/me/notif-rules")
+def get_rules(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    return {**rules(u), "options": {"sounds": SOUNDS, "vibrations": VIBES}}
+
+@router.put("/me/notif-rules")
+def put_rules(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    r = rules(u)
+    def ids(v, name, model):
+        if not isinstance(v, list) or len(v) > 100 or not all(isinstance(x, str) for x in v): raise HTTPException(400, f"{name}: up to 100 ids")
+        v = list(dict.fromkeys(v))
+        if len(db.scalars(select(model.id).where(model.id.in_(v))).all()) != len(v): raise HTTPException(400, f"{name}: unknown id")
+        return v
+    if "priority" in b: need(db, "priority", 4); r["priority"] = ids(b["priority"], "priority", M.User)
+    if "mentionOnly" in b:
+        need(db, "mention", 5); v = ids(b["mentionOnly"], "mentionOnly", M.Conv)
+        if any(not (c := db.get(M.Conv, x)).group or u.id not in (c.members or []) for x in v): raise HTTPException(400, "mentionOnly: your groups only")
+        r["mentionOnly"] = v
+    if "sound" in b:  # {"scope": "chat"|"contact", "id": "...", "sound"?: ..., "vibration"?: ..., "clear"?: true}
+        o = b["sound"] or {}; sc = o.get("scope")
+        if sc not in ("chat", "contact") or not isinstance(o.get("id"), str) or not 0 < len(o["id"]) <= 64: raise HTTPException(400, "sound: scope chat|contact + id")
+        key = f"{sc}:{o['id']}"
+        if o.get("clear"): r["sounds"].pop(key, None)
+        else:
+            val = dict(r["sounds"].get(key) or {})
+            if "sound" in o:
+                need(db, "sound", 3 if sc == "chat" else 4)
+                if o["sound"] not in SOUNDS: raise HTTPException(400, f"sound one of {SOUNDS}")
+                val["sound"] = o["sound"]
+            if "vibration" in o:
+                need(db, "vibration", 3 if sc == "chat" else 4)
+                if o["vibration"] not in VIBES: raise HTTPException(400, f"vibration one of {VIBES}")
+                val["vibration"] = o["vibration"]
+            if len(r["sounds"]) >= 300 and key not in r["sounds"]: raise HTTPException(400, "override limit")
+            r["sounds"][key] = val
+    if "digest" in b:
+        need(db, "digest", 2); d = b["digest"] or {}
+        every = d.get("everyMin", r["digest"].get("everyMin", 60))
+        if every not in (30, 60, 180, 360, 720, 1440): raise HTTPException(400, "everyMin 30|60|180|360|720|1440")
+        r["digest"] = {"on": bool(d.get("on", r["digest"].get("on"))), "everyMin": every}
+    u.settings = {**(u.settings or {}), "notifRules": r}; db.commit(); return r

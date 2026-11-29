@@ -1,0 +1,120 @@
+"""EM-13-112 Brand enquiry forms. A creator can switch on "Work with me" on their profile; brands (any signed-in adult
+account) send a short structured enquiry — brand, contact email, budget band, message — which lands in the creator's
+Enquiries inbox (not their DMs). No migration: KV "enq_open"/<creator id> = {on, note}; KV "enq"/<id> = the enquiry.
+Rules: creator must have it on; no self, no blocked pairs, no teens either side; one open enquiry per brand→creator;
+at most 5 enquiries a day per sender. The contact email is shown only to the creator. Creator can reply-by-status
+(new → replied | declined | spam); spam also stops that sender. Enquiries are dropped after 180 days."""
+import re
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .security import current_user
+
+router = APIRouter()
+from .config_resolver import BASE
+BASE["features"].setdefault("brandEnquiries", False)  # server switch, off by default (owner rule for new modules)
+
+
+def _gate(db: Session, u: M.User):
+    from .realtime import feature
+    if not feature(db, u, "brandEnquiries"): raise HTTPException(403, "Brand enquiries are turned off")
+BUDGETS = ("under_10k", "10k_50k", "50k_2l", "2l_plus", "not_sure")
+STATUSES = ("new", "replied", "declined", "spam")
+DAY = 86_400_000; KEEP = 180 * DAY; PER_DAY = 5
+EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[a-z]{2,}$", re.I)
+
+
+def _teen(u: M.User) -> bool: return bool((u.profile or {}).get("teen"))
+
+
+def _open(db: Session, uid: str) -> dict:
+    r = db.get(M.KV, ("enq_open", uid)); return (r.value if r else None) or {"on": False, "note": ""}
+
+
+@router.get("/users/{uid}/enquiry-form")
+def form(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u)
+    t = db.get(M.User, uid)
+    if not t or t.suspended: raise HTTPException(404, "Not found")
+    o = _open(db, uid)
+    return {"open": bool(o.get("on")) and not _teen(t), "note": o.get("note") or "", "budgets": list(BUDGETS), "name": t.name}
+
+
+class OpenIn(BaseModel):
+    on: bool
+    note: str = Field("", max_length=300)
+
+@router.put("/me/enquiry-form")
+def set_open(b: OpenIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u)
+    if b.on and _teen(u): raise HTTPException(403, "Brand enquiries are for adult accounts")
+    from .kvutil import kv_put
+    kv_put(db, "enq_open", u.id, {"on": b.on, "note": b.note.strip()}); db.commit(); return {"on": b.on, "note": b.note.strip()}
+
+
+class EnqIn(BaseModel):
+    brand: str = Field(..., min_length=2, max_length=80)
+    email: str = Field(..., max_length=254)
+    budget: str = "not_sure"
+    message: str = Field(..., min_length=10, max_length=1500)
+
+@router.post("/users/{uid}/enquiries")
+def send(uid: str, b: EnqIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u)
+    t = db.get(M.User, uid)
+    if not t or t.suspended or t.id == u.id: raise HTTPException(404, "Not found")
+    from .v2common import blocked_between
+    if blocked_between(db, u.id, t.id) or not _open(db, uid).get("on") or _teen(t): raise HTTPException(404, "This creator isn't taking enquiries")
+    if _teen(u): raise HTTPException(403, "Brand enquiries are for adult accounts")
+    if not EMAIL.match(b.email.strip()): raise HTTPException(400, "Enter a valid contact email")
+    if b.budget not in BUDGETS: raise HTTPException(400, f"Budget: one of {', '.join(BUDGETS)}")
+    now = M.now_ms(); mine = []
+    for r in db.scalars(select(M.KV).where(M.KV.ns == "enq")):
+        v = r.value or {}
+        if now - v.get("at", 0) > KEEP: db.delete(r); continue
+        if v.get("from") == u.id: mine.append(v)
+    if any(v["to"] == uid and v["status"] == "spam" for v in mine): raise HTTPException(404, "This creator isn't taking enquiries")
+    if any(v["to"] == uid and v["status"] == "new" for v in mine): raise HTTPException(409, "You already have an open enquiry with this creator")
+    if sum(1 for v in mine if now - v["at"] < DAY) >= PER_DAY: raise HTTPException(429, "Daily enquiry limit reached — try tomorrow")
+    eid = M.nid("enq")
+    db.add(M.KV(ns="enq", key=eid, value={"id": eid, "from": u.id, "to": uid, "brand": b.brand.strip(), "email": b.email.strip(), "budget": b.budget,
+                                          "message": b.message.strip(), "status": "new", "at": now}))
+    from .social_notify import activity
+    activity(db, uid, u, "enquiry", f"sent a brand enquiry ({b.brand.strip()[:40]})", "BrandEnquiries", {"id": eid})
+    db.commit(); return {"id": eid, "status": "new"}
+
+
+@router.get("/me/enquiries")
+def inbox(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u)
+    now = M.now_ms(); out = []
+    for r in db.scalars(select(M.KV).where(M.KV.ns == "enq")):
+        v = r.value or {}
+        if v.get("to") != u.id or v.get("status") == "spam" or now - v.get("at", 0) > KEEP: continue
+        a = db.get(M.User, v["from"])
+        if not a or a.suspended: continue
+        out.append({**v, "from": {"id": a.id, "name": a.name, "handle": a.handle}})
+    return sorted(out, key=lambda x: -x["at"])[:200]
+
+
+@router.get("/me/enquiries/sent")
+def sent(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u)
+    rows = [dict(r.value) for r in db.scalars(select(M.KV).where(M.KV.ns == "enq")) if (r.value or {}).get("from") == u.id]
+    for v in rows:
+        v.pop("email", None); v["status"] = "declined" if v["status"] == "spam" else v["status"]  # sender never learns they were marked spam
+    return sorted(rows, key=lambda x: -x["at"])[:200]
+
+
+class StatusIn(BaseModel): status: str
+
+@router.post("/me/enquiries/{eid}")
+def set_status(eid: str, b: StatusIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u)
+    r = db.get(M.KV, ("enq", eid))
+    if not r or (r.value or {}).get("to") != u.id: raise HTTPException(404, "Enquiry not found")
+    if b.status not in STATUSES[1:]: raise HTTPException(400, "Status: replied, declined or spam")
+    r.value = {**r.value, "status": b.status, "decidedAt": M.now_ms()}; db.commit(); return {"status": b.status}
