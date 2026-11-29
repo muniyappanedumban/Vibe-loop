@@ -2,6 +2,7 @@
 import React from 'react';
 import { create } from 'zustand';
 export const useSession: any = create(() => ({ activeId: 'A', accounts: [{ id: 'A' }, { id: 'B' }] }));
+useSession.persist = { hasHydrated: () => true, onFinishHydration: () => {} };
 export const useChat: any = create(() => ({ ready: true, convs: [{ id: 'cv_v' }, { id: 'cv_a' }], msgs: { cv_v: [{ id: 'm1' }] } }));
 export const calls: string[] = []; export const chat = { resync: async (id: string) => { calls.push('resync ' + id); }, openConv: async (id: string) => { calls.push('open ' + id); }, markRead: async (id: string) => { calls.push('read ' + id); } };
 export const flags: any = { on: true, bp: null, screens: {} }; export const feature = () => flags.on; export const useFeature = () => flags.on;
