@@ -11,6 +11,7 @@ import { useConfig } from '../lib/config';
 import { deviceId } from '../lib/device';
 import { quiet, useRoute, inHush, openLink, claim, release } from '../lib/guard';
 import { track } from '../lib/promoEvents';
+import { same, scope } from '../lib/accountScope';
 
 type Item = { id: string; version: number; brand?: { name: string; logo?: string | null; verified?: boolean }; label?: string; labelText?: string; format: string;
   media?: { url: string; kind: 'image' | 'video' } | null; title?: string; text?: string; cta?: { label: string; deepLink?: string; url?: string } | null;
@@ -22,13 +23,14 @@ export function PromoInterstitial() {
   const route = useRoute(s => s.name); const overlay = useRoute(s => s.overlay); const active = useSession(s => (s.mode === 'online' ? s.activeId : null));
   const promos = useConfig(s => (s.cfg as any).promotions); const teen = useTeen();
   const [it, setIt] = useState<Item | null>(null); const [left, setLeft] = useState(0); const t = useRef<any>(null);
+  const mine = useRef(scope()).current; useEffect(() => () => release('promo'), []);   // App mounts this anew for every account
   useEffect(() => {
     if (overlay || doneThisSession || dead || !active || route !== 'Home' || !online() || promos?.enabled === false || promos?.formats?.fullscreen === false || teen || inHush()) return;
     doneThisSession = true;
     (async () => {
-      await new Promise(r => setTimeout(r, 2500)); if (useRoute.getState().overlay) { doneThisSession = false; return; }  // announcements first
+      await new Promise(r => setTimeout(r, 2500)); const dev = await deviceId(); if (!same(mine) || useRoute.getState().overlay) { doneThisSession = false; return; }  // announcements first
       try {
-        const r = await call<{ item?: Item }>('GET', `/promos/slot?surface=launch&deviceId=${encodeURIComponent(await deviceId())}`);
+        const r = await call<{ item?: Item }>('GET', `/promos/slot?surface=launch&deviceId=${encodeURIComponent(dev)}`);
         const x = r?.item; if (!x || quiet()) return;
         const nonSkip = x.skippable === false && promos?.nonSkippable === true;
         if (x.skippable === false && !nonSkip) return;  // server asked for non-skippable but it's switched off: don't show
@@ -47,7 +49,7 @@ export function PromoInterstitial() {
   }, [it]);
   useEffect(() => { if (it && !it.skippable && left === 0) { track(it.id, it.version, 'complete'); release('promo'); setIt(null); } }, [left]);
   if (!it || quiet() || inHush() || overlay !== 'promo') return null;  // yields to a higher-priority layer (announcement/consent)
-  const close = (ev: 'skip' | 'close' | 'click') => { track(it.id, it.version, ev); release('promo'); if (ev === 'click' && it.cta) openLink(it.cta.deepLink || it.cta.url); setIt(null); };
+  const close = (ev: 'skip' | 'close' | 'click') => { if (!same(mine)) return; track(it.id, it.version, ev); release('promo'); if (ev === 'click' && it.cta) openLink(it.cta.deepLink || it.cta.url); setIt(null); };
   const media = it.media?.url ? (it.media.url.startsWith('/') ? useSession.getState().apiUrl + it.media.url : it.media.url) : null;
   const label = it.labelText ?? it.label ?? 'Sponsored';
   return (

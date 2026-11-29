@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { call } from './api';
 import { feature } from './config';
+import { afterSwitch } from './switching';
 
 export type PushState = { ok: boolean; message: string };
 // Android channels = server push categories (backend/app/push.py CATEGORY); users can tune each one in system settings too.
@@ -39,7 +40,7 @@ export function startPushAuto(nav: { navigate: (r: string, p?: any) => void; isR
     const d = resp?.notification?.request?.content?.data ?? {};
     if (!d.route) return;
     const go = () => (nav.isReady() ? nav.navigate(String(d.route), d.params ?? {}) : setTimeout(go, 300));
-    go();
+    afterSwitch(go);   // tapped while the account is changing: opened after it
   };
   Notifications.addNotificationResponseReceivedListener(open);
   Notifications.getLastNotificationResponseAsync().then(r => r && open(r)).catch(() => {});

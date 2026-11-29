@@ -2,6 +2,7 @@
 // Rules: the person who JOINS sends an offer to everyone already in the call (no offer glare); ICE that arrives before
 // the remote description is queued. Route params: { convId, media, title } to start, or { callId, convId, media, title,
 // ring: true } from an incoming ring (shows Join / Not now first).
+import { onSignOut } from '../../lib/switching';
 import { audio } from '../../lib/sound';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Platform, StyleSheet, ScrollView, TextInput } from 'react-native';
@@ -133,7 +134,8 @@ export function GroupCall({ navigation, route }: any) {
       onEvent('error', ev => { if (String(ev.ref ?? '').startsWith('call.group.')) { setErr(ev.code === 'call_full' ? 'This call is full' : ev.code === 'removed' ? 'The host removed you from this call' : ev.message); if (['call.group.start', 'call.group.join'].includes(ev.ref)) cleanup(); } }),
     ];
     if (!prm.ring) go();
-    return () => { gone.current = true; offs.forEach(f => f()); sfu.current?.leave().catch(() => {}); sfu.current = null; if (phaseRef.current !== 'ended' && callId.current) rtSend({ type: 'call.group.leave', callId: callId.current }); cleanup(); };
+    const bye = onSignOut(() => leave());
+    return () => { bye(); gone.current = true; offs.forEach(f => f()); sfu.current?.leave().catch(() => {}); sfu.current = null; if (phaseRef.current !== 'ended' && callId.current) rtSend({ type: 'call.group.leave', callId: callId.current }); cleanup(); };
   }, []);
   useEffect(() => { if (phase === 'in') loadRoom(); }, [phase, people.length]);
   useEffect(() => { if (phase !== 'in') return; const t = setInterval(() => setSecs(x => x + 1), 1000); return () => clearInterval(t); }, [phase]);

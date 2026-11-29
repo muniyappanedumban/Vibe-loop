@@ -1,6 +1,6 @@
 // Consent records (DPDP s.6, vibeloop3 #204): GET/POST /me/consents. Missing endpoint (older server) = nothing to ask.
 import { create } from 'zustand';
-import { call, online, useSession } from './api';
+import { accountChanged, call, online, useSession } from './api';
 import { onLeave, same, scope } from './accountScope';
 
 export type DocKey = 'terms' | 'privacy' | 'marketing' | 'voice';
@@ -22,11 +22,12 @@ export const useConsents = create<{ c: Consents | null; load: () => Promise<Cons
     const mine = scope(); try { const c = await call<Consents>('GET', '/me/consents'); if (same(mine)) set({ c }); return c; } catch { if (same(mine)) set({ c: null }); return null; }  // 404 on older servers: don't block anything
   },
   give: async (d, accepted) => {
+    const mine = scope(); const still = () => { if (!same(mine)) throw accountChanged(); };   // a consent is never given in another's name
     const cur = get().c?.documents?.[d]?.current ?? (await get().load())?.documents?.[d]?.current;
-    try { const c = await call<Consents>('POST', '/me/consents', { document: d, version: cur, accepted }); set({ c }); }
+    still(); try { const c = await call<Consents>('POST', '/me/consents', { document: d, version: cur, accepted }); set({ c }); }
     catch (e: any) {
       if (e?.status !== 409) throw e;  // a new version was published meanwhile: reload and ask again with the latest
-      const fresh = await get().load(); const c = await call<Consents>('POST', '/me/consents', { document: d, version: fresh?.documents?.[d]?.current, accepted }); set({ c });
+      const fresh = await get().load(); still(); const c = await call<Consents>('POST', '/me/consents', { document: d, version: fresh?.documents?.[d]?.current, accepted }); set({ c });
     }
   },
 }));

@@ -2,9 +2,11 @@ import { botFields } from './botcheck';
 // Server is the source of truth when signed in. Screens update local state optimistically, then `bg()` sends the
 // change; any failure triggers a full re-sync from /bootstrap so the app never shows a state the server rejected.
 import { useCallback } from 'react';
+import { Alert, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { call, online, useSession, saveAccountToken, activateAccount, forgetAccount, signInOf } from './api';
+import { call, online, useSession, saveAccountToken, activateAccount, forgetAccount, signInOf, isAccountChanged } from './api';
 import { onLeave, same, scope } from './accountScope';
+import { closeScreens, signingOut, switching } from './switching';
 import { useStore } from '../store/useStore';
 import { useSocial } from '../store/useSocial';
 import './outbox';  // registers the outbox purge used by forgetAccount
@@ -44,9 +46,13 @@ export const replacePost = (p: any) => useSocial.setState(s => ({ posts: s.posts
 export const replaceChat = (c: any) => useSocial.setState(s => ({ chats: s.chats.map(x => (x.id === c.id ? c : x)) }));
 
 const toAccount = (u: any): import('./api').Account => ({ id: u.id, handle: u.handle, name: u.name, hue: u.hue ?? 280 });
+/** Outside every screen: the sign-in screen leaves at once. */
+const tell = (text: string) => { if (Platform.OS === 'web') (globalThis as any).alert?.(text); else Alert.alert?.(text); };
 async function finishLogin(r: any) {
-  await saveAccountToken(toAccount(r.user), r.token, r.refreshToken);   // refused (no place): nothing changed, nothing emptied
-  useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {}); await bootstrap(); return r.user;
+  const m = await switching(() => saveAccountToken(toAccount(r.user), r.token, r.refreshToken));   // refused (no place): nothing changed, nothing emptied
+  useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {}); await bootstrap();
+  if (m === 'unmarked') tell('Your phone’s storage is full, so you may not stay signed in.');
+  return r.user;
 }
 export type OtpTicket = { sent: boolean; channel: string; to: string; expiresIn: number; demoCode?: string; resendIn?: number };
 export const requestOtp = (identifier: string) => call<OtpTicket>('POST', '/auth/otp/request', { identifier: identifier.trim() });
@@ -72,27 +78,25 @@ export async function verifyOtp(identifier: string, code: string) { return login
 export async function verifyMfa(ticket: string, code: string) { return finishLogin(await call<any>('POST', '/auth/mfa/verify', { ticket, code: code.trim() })); }
 /** Password login (staff / seeded test users). */
 export async function signIn(email: string, password: string) { return loginStep(await call<any>('POST', '/auth/login', { email, password })); }
-/** Set by App: shows the home screen. Run BEFORE the account changes, so an open composer or chat closes while it is still its own account's turn. */
-let goHome: () => void = () => {};
-export const setGoHome = (fn: () => void) => { goHome = fn; };
-export async function switchAccount(id: string) {
-  if (useSession.getState().activeId && useSession.getState().activeId !== id) { goHome(); await new Promise(r => setTimeout(r, 0)); }
+export async function switchAccount(id: string) { return switching(() => move(id)); }
+async function move(id: string) {
   await activateAccount(id); useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {}); await bootstrap();
 }
 /** Sign out of the active account only; other accounts on the device stay signed in. */
 export async function signOut() { const id = useSession.getState().activeId; await end(id, id ? signInOf(id) : 0, true); }
 /** Everything here acts on `id` only: by the time the server has answered, someone else may be active, or `id` may have signed in again. */
 async function end(id: string | null, signIn: number, tell: boolean) {
+  signingOut();
   if (tell) await call('POST', '/auth/logout').catch(() => {});  // end this device's session on the server
   if (id && signInOf(id) === signIn) await forgetAccount(id);
   if (useSession.getState().activeId) return;   // someone else is active now: nothing of theirs is emptied, and nobody is switched
   // Wipe the signed-out account's chats, blocks and privacy settings (persisted as vibeloop-social-v1) along with useStore.
-  useStore.getState().reset(); useSocial.setState(useSocial.getInitialState(), true); const next = useSession.getState().accounts[0]; if (next) { goHome(); await switchAccount(next.id).catch(() => {}); }
+  useStore.getState().reset(); useSocial.setState(useSocial.getInitialState(), true); const next = useSession.getState().accounts[0]; if (next) { await closeScreens('home'); await switchAccount(next.id).catch(() => {}); }
 }
 /** Invalidate every session of the active account on all devices (server bumps token_version). */
 export async function signOutEverywhere() {
   const id = useSession.getState().activeId, n = id ? signInOf(id) : 0, mine = scope();
-  try { await call('POST', '/auth/logout-all'); } catch (e) { if (same(mine)) throw e; }   // switched meanwhile: the request was sent, this phone's copy goes too
+  try { await call('POST', '/auth/logout-all'); } catch (e: any) { if (!isAccountChanged(e) || !e.body?.done) throw e; }   // only the server's yes ends it, also when that came after a switch
   await end(id, n, same(mine));   // never tell the server to sign out whoever is active now
 }
 

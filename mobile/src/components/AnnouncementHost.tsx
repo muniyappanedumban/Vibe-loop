@@ -10,6 +10,7 @@ import { Btn } from './UI';
 import { Icon } from './Icon';
 import { call, online, useSession } from '../lib/api';
 import { deviceId } from '../lib/device';
+import { same, scope } from '../lib/accountScope';
 import { quiet, useRoute, openLink, claim, release } from '../lib/guard';
 
 type Ann = { id: string; version: number; title: string; body: string; media?: string | null; cta?: { label: string; deepLink?: string; url?: string } | null;
@@ -27,7 +28,8 @@ export async function fetchAnnouncements(trigger: 'launch' | 'login' | 'switch' 
 export function AnnouncementHost() {
   const active = useSession(s => (s.mode === 'online' ? s.activeId : null)); const module = useSession(s => s.module); const route = useRoute(s => s.name);
   const [queue, setQueue] = useState<Ann[]>([]); const [busy, setBusy] = useState(false); const seen = useRef(new Set<string>()); const lastUser = useRef<string | null>(null);
-  const pull = (t: 'launch' | 'login' | 'switch' | 'home') => fetchAnnouncements(t).then(list => setQueue(q => [...q, ...list.filter(a => !seen.current.has(a.id + ':' + a.version) && !q.some(x => x.id === a.id))]));
+  const mine = useRef(scope()).current; useEffect(() => () => release('announcement'), []);   // App mounts this anew for every account
+  const pull = (t: 'launch' | 'login' | 'switch' | 'home') => fetchAnnouncements(t).then(list => same(mine) && setQueue(q => [...q, ...list.filter(a => !seen.current.has(a.id + ':' + a.version) && !q.some(x => x.id === a.id))]));
   useEffect(() => { if (!active) return; pull(lastUser.current && lastUser.current !== active ? 'login' : 'launch'); lastUser.current = active; }, [active]);
   const firstModule = useRef(true);
   useEffect(() => { if (firstModule.current) { firstModule.current = false; return; } if (active) pull('switch'); }, [module]);
@@ -37,8 +39,10 @@ export function AnnouncementHost() {
   if (!active || !a) return null;
   if (a.priority !== 'security' ? quiet() : false) return null;  // waits until the user leaves the call/sign-in/payment screen
   const send = async (action: 'ack' | 'dismiss' | 'cta') => {
-    setBusy(true); seen.current.add(a.id + ':' + a.version);
-    try { await call('POST', `/announcements/${a.id}/ack`, { version: a.version, deviceId: await deviceId(), action }); } catch {} finally { setBusy(false); }
+    if (!same(mine)) return; setBusy(true); seen.current.add(a.id + ':' + a.version);
+    const dev = await deviceId(); if (!same(mine)) return;
+    try { await call('POST', `/announcements/${a.id}/ack`, { version: a.version, deviceId: dev, action }); } catch {} finally { setBusy(false); }
+    if (!same(mine)) return;
     setQueue(q => q.slice(1));
     if (action === 'cta' && a.cta) openLink(a.cta.deepLink || a.cta.url);
   };

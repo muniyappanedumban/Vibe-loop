@@ -1,5 +1,6 @@
 // v6 parity screens: 1:1 calls (WebRTC), live camera + snaps, snap viewer, call log, follow requests, story viewers & replies.
 // Every screen is gated by an admin flag (calls, liveCamera, snaps, followRequests, storyViewers) through gate() in App.tsx.
+import { onSignOut } from '../../lib/switching';
 import { audio } from '../../lib/sound';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Platform, StyleSheet, Image, TextInput, ScrollView } from 'react-native';
@@ -110,7 +111,8 @@ export function CallScreen({ navigation, route }: any) {
       onEvent('error', ev => { if (String(ev.ref ?? '').startsWith('call.') && ev.ref !== 'call.state') setErr(ev.code === 'call_not_allowed' ? 'You can call friends (or people who allow messages from everyone)' : ev.message); }),
     ];
     if (!incoming && String(route?.params?.autostart) !== 'false') start();
-    return () => { gone.current = true; offs.forEach(f => f()); if (['calling', 'ringing', 'connected', 'reconnecting'].includes(stateRef.current)) rtSend({ type: 'call.end', callId: callId.current }); cleanup(); if (v2Ref.current) routeAudio(true); };
+    const bye = onSignOut(() => { if (stateRef.current !== 'ended') end(); });
+    return () => { bye(); gone.current = true; offs.forEach(f => f()); if (['calling', 'ringing', 'connected', 'reconnecting'].includes(stateRef.current)) rtSend({ type: 'call.end', callId: callId.current }); cleanup(); if (v2Ref.current) routeAudio(true); };
   }, []);
   // Signalling came back after a drop → renegotiate right away instead of waiting for the ICE timers.
   useEffect(() => { if (rt === 'live' && stateRef.current === 'reconnecting') restart(); }, [rt]);

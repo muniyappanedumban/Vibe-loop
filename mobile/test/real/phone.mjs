@@ -1,6 +1,7 @@
 const disk = new Map(); let slow = 0; const tick = () => slow ? new Promise(r => setTimeout(r, slow)) : Promise.resolve();
 export const __disk = disk; export const __slow = ms => { slow = ms; };
-const AS = { getItem: async k => { await tick(); return disk.get(k) ?? null; }, setItem: async (k, v) => { disk.set(k, v); }, removeItem: async k => { disk.delete(k); } };
+let __fail = () => false; export const __failing = f => { __fail = f ?? (() => false); }; let rd = null; export const __reading = f => { rd = f; };   // f(key): undefined = as usual, or a promise to wait for (it may reject or never end)
+const AS = { getAllKeys: async () => { await rd?.('*'); return [...disk.keys()].filter(k => !k.startsWith('S:')); }, getItem: async k => { await rd?.(k); await tick(); return disk.get(k) ?? null; }, setItem: async (k, v) => { const no = __fail(k, v); if (no) { if (no === 'hang') await new Promise(() => {}); throw new Error('storage ' + no); } disk.set(k, v); }, removeItem: async k => { disk.delete(k); } };
 export const getItemAsync = async k => (await tick(), disk).get('S:' + k) ?? null, setItemAsync = async (k, v) => { disk.set('S:' + k, v); }, deleteItemAsync = async k => { disk.delete('S:' + k); };
 export const Platform = { OS: 'ios', Version: 17, constants: {}, select: o => o.ios ?? o.default };
 export const AppState = { currentState: 'active', addEventListener: () => ({ remove() {} }) };

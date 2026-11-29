@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { AppState } from 'react-native';
 import { useSession, online } from './api';
 import { feature } from './config';
-import { onLeave } from './accountScope';
+import { onLeave, outOfScope } from './accountScope';
 
 type Handler = (ev: any) => void;
 const handlers = new Map<string, Set<Handler>>();
@@ -13,7 +13,7 @@ type RT = { status: 'off' | 'connecting' | 'live' | 'retrying'; typing: Record<s
 export const useRealtime = create<RT>(() => ({ status: 'off', typing: {}, presence: {} }));
 
 let ws: WebSocket | null = null; let tries = 0; let opened = 0; let timer: any = null; let pinger: any = null;
-export function rtSend(msg: any) { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(msg)); return true; } return false; }
+export function rtSend(msg: any) { if (outOfScope()) return false; if (ws && ws.readyState === 1) { ws.send(JSON.stringify(msg)); return true; } return false; }
 export function connectRealtime() {
   if (!online() || !feature('realtime')) return;
   const { apiUrl, token } = useSession.getState(); if (!token) return;

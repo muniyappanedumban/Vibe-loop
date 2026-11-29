@@ -168,24 +168,26 @@ export function NewPost({ navigation, route }: any) {
         mediaUrl: mediaUrl ?? undefined, lens: lens === 'none' ? undefined : lens, lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: soundPick?.id, audience, mediaKind: local?.kind, edit: local?.kind === 'video' ? withCover(vEdit) : undefined, poll: pollQ.trim() && pollO.split(',').filter(x => x.trim()).length >= 2 ? { q: pollQ.trim(), options: pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4) } : undefined };
       if (multi && urls.length > 1) body.media = urls.map(url => ({ url }));
       if (sched) body.publishAt = schedAt; let posted = false;   // on the server already: never queued again
-      if (sched && isOnline) { await applyEdits(await call<any>('POST', '/posts', body)); draft.discard(); show(`Scheduled for ${fmt(schedAt!)}`); after(() => navigation.replace('Scheduled'), 700); return; }
-      if (isOnline) { try { let p = await call<any>('POST', '/posts', body); posted = true; p = await applyCanvas(p); still(); p = await applyEdits(p); still(); p = await applyShopTags(p); still(); useSocial.setState(s => ({ posts: [p, ...s.posts] })); if (body.sound) useSoundPick.getState().set(null); } catch (e: any) { if (posted || (!isNetworkError(e) && !isAccountChanged(e))) throw e; enqueue({ id: body.id, kind: 'post', path: '/posts', body, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Drop · ${body.text.slice(0, 30)}` }, mine.account); show('Saved offline — your Drop posts when you reconnect'); after(() => navigation.goBack(), 900); return; } }
+      if (sched && isOnline) { let p: any; try { p = await call<any>('POST', '/posts', body); posted = true; } catch (e: any) { if (isAccountChanged(e)) { enqueue({ id: body.id, kind: 'post', path: '/posts', body, label: `Drop · ${body.text.slice(0, 30)}` }, mine.account); draft.sent(); } throw e; } await applyEdits(p); draft.discard(); show(`Scheduled for ${fmt(schedAt!)}`); after(() => navigation.replace('Scheduled'), 700); return; }
+      if (isOnline) { try { let p = await call<any>('POST', '/posts', body); posted = true; draft.sent(); p = await applyCanvas(p); still(); p = await applyEdits(p); still(); p = await applyShopTags(p); still(); useSocial.setState(s => ({ posts: [p, ...s.posts] })); if (body.sound) useSoundPick.getState().set(null); } catch (e: any) { if (posted || (!isNetworkError(e) && !isAccountChanged(e))) throw e; enqueue({ id: body.id, kind: 'post', path: '/posts', body, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Drop · ${body.text.slice(0, 30)}` }, mine.account); draft.sent(); show('Saved offline — your Drop posts when you reconnect'); after(() => navigation.goBack(), 900); return; } }
       else useSocial.setState(s => ({ posts: [{ ...body, mediaUrl: local?.uri ?? null, by: 'me', at: Date.now(), reactions: { heart: 0, fire: 0, laugh: 0, touch: 0, clap: 0, boom: 0 }, comments: [], shares: 0, views: 0, mine: true }, ...s.posts] }));
       const firstDrop = firstRef.current; draft.discard(); show(firstDrop ? 'Your first Drop is live 🎉' : audience === 'quiet' ? 'Saved as a Quiet Share' : 'Posted'); if (firstDrop) setParty(true);
       after(() => (toChat && isOnline ? navigation.replace('ShareToChat', { type: 'post', id: body.id, title: body.text }) : navigation.navigate('Main', { screen: tabAlias('Home') })), firstDrop ? 1500 : 700);
     } catch (e: any) {
-      if (e?.offline) {   // couldn't upload the photo/video: queue the whole Drop/Blink with its file
+      const switched = !same(mine); if (switched && draft.isSent()) return;
+      if (e?.offline || switched) {   // switched before it was sent, e.g. while uploading: it waits for its author   // couldn't upload the photo/video: queue the whole Drop/Blink with its file
         // The outbox carries one file and one POST. Anything more (several items, a schedule, Darkroom edits, Canvas
         // layers, product tags) can't be replayed faithfully, so keep the composer + draft and ask to retry online.
         const isStory = mode === 'story';
         const lossy = tray.items.length > 1 || sched || (darkroomOn && !!tray.apiEdits()) || (canvasOn && (!!canvasAudio || (capOn && !!canvasCap.trim()))) || shopTags.length > 0;
+        if (lossy && switched) { draft.keep(true); return; }
         if (lossy) { show("You're offline — couldn't upload your media. Your post is kept here; try again when you reconnect", 'err'); return; }
         const id = isStory ? frameId(first?.id ?? 'main') : uid('p');
         const poll = pollQ.trim() && pollO.split(',').filter(x => x.trim()).length >= 2 ? { q: pollQ.trim(), options: pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4) } : undefined;
         const body: any = isStory ? { id, text: text.trim(), hue, lens: lens === 'none' ? null : lens, place: place || null, hours: hoursOk, close: audience !== 'public', ...blinkAud(), ...(pick.hide.length ? { hideFrom: pick.hide } : {}), ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) }
           : { id, poll, kind: 'photo', text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, lens: lens === 'none' ? undefined : lens, lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: soundPick?.id, audience, mediaKind: local?.kind, edit: local?.kind === 'video' ? withCover(vEdit) : undefined };
         enqueue({ id, kind: isStory ? 'spark' : 'post', path: isStory ? '/sparks' : '/posts', body, file: fileOf(), fileField: 'mediaUrl', label: `${isStory ? 'Blink' : 'Drop'} · ${text.trim().slice(0, 30)}` }, mine.account);
-        draft.discard(); show('Saved offline — uploads automatically when you reconnect'); after(() => navigation.goBack(), 900);
+        draft.sent(); draft.discard(); show('Saved offline — uploads automatically when you reconnect'); after(() => navigation.goBack(), 900);
       } else show(e.message, 'err');
     } finally { release(); setBusy(false); setProg(null); }
   };

@@ -18,8 +18,10 @@ import { ChatTabBar } from './src/chat/ChatTabBar';
 import { useStore } from './src/store/useStore';
 import { useSession, loadToken, online, useGate, APP_VERSION } from './src/lib/api';
 import { useConfig as useCfgGate, versionLt } from './src/lib/config';
-import { refresh, setGoHome } from './src/lib/sync';
+import { refresh } from './src/lib/sync';
 import { onLeave, scope } from './src/lib/accountScope';
+import { scoped } from './src/lib/screenScope';
+import { afterSwitch, setCloser } from './src/lib/switching';
 import { freshScreens } from './src/lib/freshScreens';
 import { startUsageReporter } from './src/lib/usage';
 import { useConfig, loadConfig, navItems } from './src/lib/config';
@@ -97,7 +99,7 @@ const ChatTab = createBottomTabNavigator();
 export const navRef = createNavigationContainerRef<any>();
 // Promotion Centre hosts need the current screen (never interrupt calls/sign-in/payments) and the Glow/Hush module.
 const trackRoute = () => { const r = navRef.getCurrentRoute(); useRoute.setState({ name: canonicalTab(r?.name ?? null), module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
-setNavigator((route, params) => { try { const r = tabAlias(route); if (isTab(SOCIAL_TABS, r)) (navRef as any).navigate('Main', { screen: r, params }); else if (isTab(CHAT_TABS, r)) (navRef as any).navigate('ChatMain', { screen: r, params }); else (navRef as any).navigate(route, params); } catch {} });
+setNavigator((route, params) => afterSwitch(() => { try { const r = tabAlias(route); if (isTab(SOCIAL_TABS, r)) (navRef as any).navigate('Main', { screen: r, params }); else if (isTab(CHAT_TABS, r)) (navRef as any).navigate('ChatMain', { screen: r, params }); else (navRef as any).navigate(route, params); } catch {} }));
 useSession.subscribe(s => useRoute.setState({ module: s.module === 'chat' ? 'chat' : 'social' }));
 
 // V2 §0.2 tab keys (Today/Spaces/Me, Inbox/Rooms/Work/VaultTab/HushMe) appear only when the server sends them (features.navV2).
@@ -136,12 +138,11 @@ function GateOverlay() {
 export const STACK_SCREENS = Object.keys(STACK);
 // Nothing an account had open stays on screen for the next one (lib/freshScreens).
 const showFresh = (to: string | null, keepSignIn = true) => { if (!navRef.isReady()) return; const s = navRef.getRootState(); navRef.reset({ index: 0, routes: freshScreens(keepSignIn ? s?.routes[s.index ?? 0] as any : undefined, to, useSession.getState().module) } as any); };
-onLeave(() => showFresh(scope().account)); setGoHome(() => showFresh('home', false));   // also from sign-in, after a sign-out that goes on to the next account
-startParity(navRef as any);
+onLeave(() => showFresh(scope().account)); startParity(navRef as any);
 import('./src/lib/telemetry').then(m => m.startTelemetry()).catch(() => {});   // #381 aggregate telemetry: version, crash-free, module switches
 startGroupCalls(navRef as any);
 import('./src/lib/push').then(m => m.startPushAuto(navRef as any)).catch(() => {});   // push: auto re-register + tap-to-open
-const GATED = Object.fromEntries(Object.entries(STACK).map(([k, Comp]) => [k, gate(k, Comp)]));
+const GATED = Object.fromEntries(Object.entries(STACK).map(([k, Comp]) => [k, scoped(gate(k, Comp))]));
 
 /** Web /app/?s=<Tab>: the tab navigators remount when config arrives (key = tab list), which dropped a deep-linked tab back to the first one. */
 const deepTab = (items: { key: string }[]) => { const q0 = qs()?.get('s'); const w = q0 ? tabAlias(q0) : q0; return w && items.some(i => i.key === w) ? w : undefined; };
@@ -169,6 +170,33 @@ function ChatTabs() {
   );
 }
 
+/** Everything outside the navigator that keeps what a person saw, ticked, typed or opened. Mounted anew when an account leaves. */
+function Hosts() {
+  const [n, setN] = useState(0); useEffect(() => onLeave(() => setN(x => x + 1)), []);
+  return <Fresh key={n} />;
+}
+function Fresh() {
+  return (
+    <>
+      <ConsentGate />
+      <AnnouncementHost />
+      <InAppHost />
+      <PromoInterstitial />
+      <StepUpHost />
+      <MenuHost navigate={r0 => { try { const r = tabAlias(r0); (navRef as any).navigate(...(isTab(SOCIAL_TABS, r) ? ['Main', { screen: r }] : isTab(CHAT_TABS, r) ? ['ChatMain', { screen: r }] : [r])); } catch {} }} />
+    </>
+  );
+}
+
+/** lib/switching.closeScreens: the new screens and this counter are one commit, and React runs every cleanup of the old screens before this effect. */
+function Closer() {
+  const [n, setN] = useState(0); const done = React.useRef<(() => void)[]>([]);
+  useEffect(() => { const d = done.current; done.current = []; d.forEach(f => f()); }, [n]);
+  useEffect(() => { setCloser(how => new Promise(r => { done.current.push(r); showFresh(how === 'out' ? null : 'home', how !== 'home'); setN(x => x + 1); })); return () => setCloser(null); }, []);
+  return null;
+}
+
+const SocialTabsS = scoped(SocialTabs), ChatTabsS = scoped(ChatTabs), OnboardingS = scoped(Onboarding);
 const qs = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null);
 
 export default function App() {
@@ -206,21 +234,17 @@ export default function App() {
       <AppErrorBoundary>
       <NavigationContainer ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
         <Stack.Navigator initialRouteName={initial} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: reduceMotion() ? 'none' : 'slide_from_right' }}>
-          <Stack.Screen name="Onboarding" component={Onboarding} />
+          <Stack.Screen name="Onboarding" component={OnboardingS} />
           <Stack.Screen name="SignIn" component={SignIn} />
           <Stack.Screen name="AccountRecovery" component={AccountRecovery} />
-          <Stack.Screen name="Main" component={SocialTabs} options={{ animation: 'fade' }} />
-          <Stack.Screen name="ChatMain" component={ChatTabs} options={{ animation: 'fade', contentStyle: { backgroundColor: CC.bg } }} />
+          <Stack.Screen name="Main" component={SocialTabsS} options={{ animation: 'fade' }} />
+          <Stack.Screen name="ChatMain" component={ChatTabsS} options={{ animation: 'fade', contentStyle: { backgroundColor: CC.bg } }} />
           {Object.entries(GATED).map(([k, Comp]) => <Stack.Screen key={k} name={k} component={Comp} />)}
         </Stack.Navigator>
       </NavigationContainer>
       </AppErrorBoundary>
-      <ConsentGate />
-      <AnnouncementHost />
-      <InAppHost />
-      <PromoInterstitial />
-      <StepUpHost />
-      <MenuHost navigate={r0 => { try { const r = tabAlias(r0); (navRef as any).navigate(...(isTab(SOCIAL_TABS, r) ? ['Main', { screen: r }] : isTab(CHAT_TABS, r) ? ['ChatMain', { screen: r }] : [r])); } catch {} }} />
+      <Hosts />
+      <Closer />
       <SlowNetworkPill />
       <UpdateNote />
       <GateOverlay />

@@ -2,16 +2,18 @@
 // server by whoever is active, so another account's must never be there.
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSession } from '../lib/api';
+import { safeStorage } from '../lib/safeStorage';
 
 export type One = { quick: string[]; archived: string[]; unread: string[] };
 export const NEW: One = { quick: ['On my way', 'Call you in 5', 'Can we talk later?', 'Love this'], archived: [], unread: [] };
 /** old: phrases saved by a build without accounts. oldOf: whose they are, decided once, at the first start: the only account on the phone, else nobody
  *  ('' = kept on the phone, shown to nobody). null: not decided yet, shown to nobody either. */
 type S = { of: Record<string, One>; old: string[] | null; oldOf: string | null };
-export const useChatPrefsStore = create<S>()(persist((): S => ({ of: {}, old: null, oldOf: null }), { name: 'vibeloop-chat-prefs', storage: createJSONStorage(() => AsyncStorage),
+const disk = safeStorage('vibeloop-chat-prefs');
+export const useChatPrefsStore = create<S>()(persist((): S => ({ of: {}, old: null, oldOf: null }), { name: 'vibeloop-chat-prefs', storage: createJSONStorage<any>(() => disk.raw as any), onRehydrateStorage: disk.onRehydrate,
   merge: (p: any, cur) => ({ of: { ...(p?.of ?? {}), ...cur.of }, old: Array.isArray(p?.quick) ? p.quick : p?.old ?? null, oldOf: p?.oldOf ?? null }) }));   // an older build's ids belong to nobody known: left out
+disk.attach(useChatPrefsStore as any);
 const me = () => useSession.getState().activeId ?? '';
 const one = (s: S, id: string): One => s.of[id] ?? (id && s.old && s.oldOf === id ? { ...NEW, quick: s.old } : NEW);
 const put = (f: (o: One) => Partial<One>) => useChatPrefsStore.setState(s => { const id = me(), o = one(s, id); return { of: { ...s.of, [id]: { ...o, ...f(o) } }, ...(s.oldOf && s.oldOf === id ? { old: null } : {}) }; });

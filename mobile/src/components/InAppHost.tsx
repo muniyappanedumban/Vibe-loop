@@ -11,6 +11,7 @@ import { call, online, useSession } from '../lib/api';
 import { deviceId } from '../lib/device';
 import { quiet, useRoute, inHush, openLink, claim, release } from '../lib/guard';
 import { track } from '../lib/promoEvents';
+import { same, scope } from '../lib/accountScope';
 
 type Msg = { id: string; version: number; kind: 'toast_top' | 'toast_bottom' | 'banner' | 'card' | 'popup' | 'fullscreen'; title?: string; text: string;
   colors?: { fg: string; bg: string }; icon?: string; commercial?: boolean; cta?: { label: string; deepLink?: string; url?: string } | null; durationSec?: number; dismissible?: boolean };
@@ -20,13 +21,14 @@ export function InAppHost() {
   const active = useSession(s => (s.mode === 'online' ? s.activeId : null)); const route = useRoute(s => s.name); const module = useRoute(s => s.module); const overlay = useRoute(s => s.overlay);
   const killed = useConfigKill();
   const [m, setM] = useState<Msg | null>(null); const shown = useRef(new Set<string>()); const timer = useRef<any>(null);
+  const mine = useRef(scope()).current; useEffect(() => () => release('inapp'), []);   // App mounts this anew for every account
   useEffect(() => {
     if (!active || !route || dead || !online() || killed || m || (overlay && overlay !== 'inapp')) return;
     (async () => {
       // let launch-time announcements / promos claim the screen first, then show at most one message
-      await new Promise(r => setTimeout(r, 2500)); if (useRoute.getState().overlay || useRoute.getState().name !== route) return;
+      await new Promise(r => setTimeout(r, 2500)); const dev = await deviceId(); if (!same(mine) || useRoute.getState().overlay || useRoute.getState().name !== route) return;
       try {
-        const list = await call<Msg[]>('GET', `/inapp/messages?screen=${encodeURIComponent(route)}&module=${module === 'chat' ? 'hush' : 'glow'}&deviceId=${encodeURIComponent(await deviceId())}`);
+        const list = await call<Msg[]>('GET', `/inapp/messages?screen=${encodeURIComponent(route)}&module=${module === 'chat' ? 'hush' : 'glow'}&deviceId=${encodeURIComponent(dev)}`);
         const next = (list ?? []).find(x => !shown.current.has(x.id + ':' + x.version) && !(x.commercial && inHush()));
         if (next && claim('inapp')) { shown.current.add(next.id + ':' + next.version); setM(next); track(next.id, next.version, 'render', { kind: 'inapp' }); AccessibilityInfo.announceForAccessibility?.(next.title ?? next.text); }
       } catch (e: any) { if (e?.status === 404) dead = true; }
@@ -37,7 +39,7 @@ export function InAppHost() {
   const visible = !!m && overlay === 'inapp';
   useEffect(() => { clearTimeout(timer.current); if (visible && m && (m.kind.startsWith('toast') || m.kind === 'banner')) timer.current = setTimeout(() => { release('inapp'); setM(null); }, Math.max(3, Math.min(20, m.durationSec ?? 5)) * 1000); return () => clearTimeout(timer.current); }, [visible]);
   if (!m || quiet() || overlay !== 'inapp' || (m.commercial && (inHush() || killed))) return null;
-  const close = (ev: 'dismiss' | 'click') => { release('inapp'); track(m.id, m.version, ev, { kind: 'inapp' }); if (ev === 'click' && m.cta) openLink(m.cta.deepLink || m.cta.url); setM(null); };
+  const close = (ev: 'dismiss' | 'click') => { if (!same(mine)) return; release('inapp'); track(m.id, m.version, ev, { kind: 'inapp' }); if (ev === 'click' && m.cta) openLink(m.cta.deepLink || m.cta.url); setM(null); };
   const fg = m.colors?.fg ?? '#FFFFFF'; const bg = m.colors?.bg ?? '#1B2F86';
   const body = (<>
     <View style={{ flex: 1 }}>{m.title ? <Text style={{ color: fg, fontWeight: '800', fontSize: 15 }}>{m.title}</Text> : null}<Text style={{ color: fg, marginTop: m.title ? 2 : 0, lineHeight: 19 }}>{m.text}</Text>

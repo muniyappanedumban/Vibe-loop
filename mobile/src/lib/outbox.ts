@@ -2,20 +2,24 @@
 // persisted on the device, and sent automatically when the connection returns. Client ids make retries idempotent.
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { safeStorage } from './safeStorage';
 import NetInfo from '@react-native-community/netinfo';
 import { AppState } from 'react-native';
 import { call, useSession, ApiError, isAccountChanged, registerOutboxPurge } from './api';
 import { nextDelay } from './retryPolicy';
 import { uploadResumable, UploadFile, UploadState, fileSize } from './uploads';
 
-export type OutKind = 'msg' | 'post' | 'spark';
-export type OutItem = { id: string; account: string; kind: OutKind; path: string; body: any; file?: UploadFile; fileField?: 'mediaUrl' | 'attachment'; up?: UploadState;
+export type OutKind = 'msg' | 'post' | 'spark' | 'draft';
+export type OutItem = { id: string; account: string; kind: OutKind; path: string; method?: 'PUT'; body: any; file?: UploadFile; fileField?: 'mediaUrl' | 'attachment'; up?: UploadState;
   status: 'queued' | 'sending' | 'failed'; error?: string; errorStatus?: number; tries?: number; nextAt?: number; progress?: number; at: number; label: string };
 type S = { items: OutItem[]; online: boolean };
-export const useOutbox = create<S>()(persist((): S => ({ items: [], online: true }), { name: 'vibeloop-outbox', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ items: s.items }) as any }));
+export const disk = safeStorage('vibeloop-outbox'); const dropped = new Set<string>();   // accounts signed out before the list was read
+export const useOutbox = create<S>()(persist((): S => ({ items: [], online: true }), { name: 'vibeloop-outbox', storage: createJSONStorage<any>(() => disk.raw as any), onRehydrateStorage: disk.onRehydrate,
+  merge: (p: any, cur) => ({ ...cur, items: [...(p?.items ?? []).filter((i: OutItem) => !cur.items.some(c => c.id === i.id) && !dropped.has(i.account)), ...cur.items] }),   // what was queued before the list was read is added, not lost
+  partialize: s => ({ items: s.items }) as any }));
+disk.attach(useOutbox as any);
 const set = (fn: (s: S) => Partial<S>) => useOutbox.setState(fn as any);
-registerOutboxPurge(account => set(s => ({ items: s.items.filter(i => i.account !== account) })));
+registerOutboxPurge(account => { if (!disk.ready()) dropped.add(account); set(s => ({ items: s.items.filter(i => i.account !== account) })); });
 const patch = (id: string, p: Partial<OutItem>) => set(s => ({ items: s.items.map(i => (i.id === id ? { ...i, ...p } : i)) }));
 
 /** `owner`: whose item it is, taken when the person pressed send, never here: by now someone else may be active. null = the offline demo.
@@ -51,7 +55,7 @@ export async function flush() {
           else body.mediaUrl = done.url;
         }
         if (!stillMine(it)) { patch(it.id, { status: 'queued', error: undefined }); break; }
-        const res = await call<any>('POST', it.path, body);  // no await between the check and call() reading the token
+        const res = await call<any>(it.method ?? 'POST', it.path, body);  // no await between the check and call() reading the token
         set(s => ({ items: s.items.filter(x => x.id !== it.id), online: true }));
         listeners.forEach(fn => fn(it, res));
       } catch (e: any) {

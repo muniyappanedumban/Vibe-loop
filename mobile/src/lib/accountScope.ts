@@ -16,3 +16,7 @@ export function moveTo(id: string | null, apply: () => void): void {
     else for (const fn of [...leavers]) try { fn(); } catch { /* one store must not keep another's data alive */ } }
   apply();
 }
+/** Set while the cleanups of a removed screen run (lib/screenScope): the scope it was opened in. */
+export const closing: { by: Scope | null } = { by: null };
+/** What is being sent right now comes from a screen of an account that is gone. */
+export const outOfScope = (): boolean => closing.by !== null && !same(closing.by);

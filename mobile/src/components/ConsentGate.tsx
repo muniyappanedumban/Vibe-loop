@@ -10,10 +10,12 @@ import { useSession } from '../lib/api';
 import { useConsents, DOCS, DocKey, openDoc, NOT_PUBLISHED } from '../lib/consents';
 import { signOut } from '../lib/sync';
 import { claim, release } from '../lib/guard';
+import { same, scope } from '../lib/accountScope';
 
 export function ConsentGate() {
   const active = useSession(s => (s.mode === 'online' ? s.activeId : null)); const { c, load, give } = useConsents(); const [missing, setMissing] = useState<Record<string, boolean>>({});
   const [ticked, setTicked] = useState<Record<string, boolean>>({}); const [mkt, setMkt] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const mine = React.useRef(scope()).current; useEffect(() => () => release('consent'), []);   // App mounts this anew for every account
   useEffect(() => { if (active) load(); }, [active]);
   const need = (c?.needsConsent ?? []).filter(d => DOCS[d]?.required) as DocKey[];
   // highest-priority overlay: announcements, promos and toasts wait until consent is given (lib/guard)
@@ -21,7 +23,7 @@ export function ConsentGate() {
   if (!active || !need.length) return null;
   const first = need.every(d => !c?.documents?.[d]?.acceptedVersion);
   const accept = async () => {
-    setBusy(true); setErr(null);
+    if (!same(mine)) return; setBusy(true); setErr(null);
     try { for (const d of need) await give(d, true); if (mkt && !c?.documents?.marketing?.accepted) await give('marketing', true); }
     catch (e: any) { setErr(e?.message ?? 'Could not save — try again'); } finally { setBusy(false); }
   };

@@ -3,7 +3,12 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
-import { moveTo, onLeave, same, scope } from './accountScope';
+import { safeStorage } from './safeStorage';
+import { clean, noteIn, noteOut, withJournal } from './sessionJournal';
+import { endUnused, markNewcomer } from './newcomer';
+import { closeScreens } from './switching';
+import { inTime } from './safeStorage';
+import { moveTo, onLeave, outOfScope, same, scope } from './accountScope';
 
 // Default API: EXPO_PUBLIC_API_URL at build time, else emulator/localhost. Changeable at runtime on the sign-in screen.
 const DEFAULT_URL = process.env.EXPO_PUBLIC_API_URL || (Platform.OS === 'android' ? 'http://10.0.2.2:8787' : 'http://localhost:8787');
@@ -20,36 +25,64 @@ export type Account = { id: string; handle: string; name: string; hue: number };
 type Session = { apiUrl: string; mode: 'none' | 'online' | 'demo'; module: 'social' | 'chat'; accounts: Account[]; activeId: string | null; email: string | null;
   token: string | null; lastSync: number | null; error: string | null;
   setApiUrl: (u: string) => void; setMode: (m: Session['mode']) => void; setModule: (m: Session['module']) => void };
+/** The account list on disk is never replaced before it has been read. */
+export const sessionDisk = safeStorage('vibeloop-session', raw => withJournal(raw, () => sessionDisk.write()));
+const sessionRaw = { ...sessionDisk.raw, setItem: async (k: string, v: string) => { if (await sessionDisk.raw.setItem(k, v)) await clean(); } };
+const goneHere = new Set<string>();   // signed out before the list was read: not taken back from it
 export const useSession = create<Session>()(persist(set => ({
   apiUrl: DEFAULT_URL, mode: 'none', module: 'social', accounts: [], activeId: null, email: null, token: null, lastSync: null, error: null,
   // Runtime server switching is dev-only: a release build ignores it, so nobody can be talked into sending codes/tokens elsewhere.
   setApiUrl: apiUrl => { if (__DEV__) set({ apiUrl: apiUrl.replace(/\/$/, '') }); }, setMode: mode => set({ mode }), setModule: module => set({ module }),
-}), { name: 'vibeloop-session', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ apiUrl: s.apiUrl, mode: s.mode, module: s.module, accounts: s.accounts, activeId: s.activeId, email: s.email, lastSync: s.lastSync }) as any,
-  merge: (p: any, cur) => {
+}), { name: 'vibeloop-session', storage: createJSONStorage<any>(() => sessionRaw), onRehydrateStorage: sessionDisk.onRehydrate, partialize: s => ({ apiUrl: s.apiUrl, mode: s.mode, module: s.module, accounts: s.accounts, activeId: s.activeId, email: s.email, lastSync: s.lastSync }) as any,
+  merge: (p0: any, cur) => {
+    const p = p0 && goneHere.size ? { ...p0, accounts: (p0.accounts ?? []).filter((a: Account) => !goneHere.has(a.id)), ...(goneHere.has(p0.activeId) ? { activeId: null, mode: 'none' } : {}) } : p0;
     // Someone signed in while the stored session was still being read: they stay active; the stored accounts are added to the list.
     if (cur.token && cur.activeId) return { ...cur, ...(p ?? {}), ...(__DEV__ ? {} : { apiUrl: DEFAULT_URL }), activeId: cur.activeId, token: cur.token, mode: cur.mode, email: cur.email, accounts: [...(p?.accounts ?? []).filter((a: Account) => !cur.accounts.some(c => c.id === a.id)), ...cur.accounts] };   // the limit is for adding: nobody is dropped here, with a token left behind
     let out = cur; moveTo(p?.activeId ?? cur.activeId, () => { out = { ...cur, ...(p ?? {}), ...(__DEV__ ? {} : { apiUrl: DEFAULT_URL }) }; }); return out; } }));
+sessionDisk.attach(useSession as any);
 
 export const online = () => useSession.getState().mode === 'online' && !!useSession.getState().token;
 /** Load the active account's token from secure storage (tokens never go to AsyncStorage). */
 export async function loadToken() { const id = useSession.getState().activeId; const t = id ? await secure.get(id) : null; if (useSession.getState().activeId === id) useSession.setState({ token: t }); return t; }
 /** How often this account was signed in on this phone since the app started: a sign-out that was started before a new sign-in must not end that one. */
 const signIns = new Map<string, number>();
+export const SIGN_IN_MS = { ms: 5_000 };
 export const signInOf = (id: string) => signIns.get(id) ?? 0;
+/** What the vault's own keys are read with (not `secure`, that is for tokens). */
+const readSecure = async (k: string): Promise<string | null> => (Platform.OS === 'web' ? (globalThis as any).localStorage?.getItem(k) ?? null : SecureStore.getItemAsync(k));
+/** 'unmarked': the phone's storage is full; signed in, but perhaps not after a restart. */
 export async function saveAccountToken(acc: Account, t: string, refresh?: string | null) {
   const before = useSession.getState();
   if (!before.accounts.some(a => a.id === acc.id) && before.accounts.length >= MAX_ACCOUNTS) throw new ApiError(0, `You can keep up to ${MAX_ACCOUNTS} accounts on this device. Remove one first.`);
+  let m: 'marked' | 'unmarked' = 'marked';
+  try {
+    if (!before.accounts.some(a => a.id === acc.id)) m = await inTime(markNewcomer(AsyncStorage, readSecure, acc.id), SIGN_IN_MS.ms);   // before anything of the sign-in is stored; never removed
+    if (!sessionDisk.ready()) await noteIn(acc);
+  } catch (e: any) {
+    endUnused(before.apiUrl, t);
+    throw new ApiError(0, /^This phone/.test(e?.message ?? '') ? e.message : 'Your phone’s storage isn’t answering. Please restart the app and try again.');
+  }
+  goneHere.delete(acc.id);
   if (refresh) await secure.set('rt.' + acc.id, refresh);  // EM-20-006: one-time refresh token, kept with the access token; only once the account has a place
   await secure.set(acc.id, t);
+  const on = useSession.getState().activeId; if (on && on !== acc.id) await closeScreens('add');
   signIns.set(acc.id, signInOf(acc.id) + 1);
   const s = useSession.getState(); const exists = s.accounts.some(a => a.id === acc.id);
   moveTo(acc.id, () => useSession.setState({ accounts: exists ? s.accounts.map(a => (a.id === acc.id ? acc : a)) : [...s.accounts, acc], activeId: acc.id, token: t, mode: 'online' }));
+  return m;
 }
-export async function activateAccount(id: string) { const t = await secure.get(id); if (!t) throw new ApiError(401, 'Session expired for this account — sign in again'); moveTo(id, () => useSession.setState({ activeId: id, token: t, mode: 'online' })); }
+export async function activateAccount(id: string) {
+  const read = async () => { const t = await secure.get(id); if (!t) throw new ApiError(401, 'Session expired for this account — sign in again'); return t; };
+  await read();   // before anything is closed: a switch that can't work changes nothing
+  const on = useSession.getState().activeId; if (on && on !== id) await closeScreens('home');
+  const t = await read(); moveTo(id, () => useSession.setState({ activeId: id, token: t, mode: 'online' }));
+}
 /** Set by the outbox module (avoids an import cycle): drop a removed account's unsent items (message bodies, file uris) from the device. */
 let purgeOutbox: ((account: string) => void) | undefined;
 export const registerOutboxPurge = (fn: (account: string) => void) => { purgeOutbox = fn; };
 export async function forgetAccount(id: string) {
+  if (useSession.getState().activeId === id) await closeScreens('out');
+  if (!sessionDisk.ready()) { goneHere.add(id); await noteOut(id).catch(() => {}); }
   await secure.set(id, null); await secure.set('rt.' + id, null); purgeOutbox?.(id); const s = useSession.getState(); const rest = s.accounts.filter(a => a.id !== id);
   const out = () => useSession.setState({ accounts: rest, ...(s.activeId === id ? { activeId: null, token: null, mode: 'none' as const } : {}) });
   s.activeId === id ? moveTo(null, out) : out();
@@ -78,7 +111,8 @@ export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspend
 let refreshing: { account: string | null; p: Promise<string | null> } | null = null;
 /** The account changed while the request was on its way: its answer belongs to nobody on screen. status 0, so nothing treats it as the server's no. */
 export const ACCOUNT_CHANGED = 'account_changed';
-export const accountChanged = () => new ApiError(0, 'You switched accounts', undefined, { code: ACCOUNT_CHANGED });
+/** done: the server had answered yes. */
+export const accountChanged = (done = false) => new ApiError(0, 'You switched accounts', undefined, { code: ACCOUNT_CHANGED, done });
 export const isAccountChanged = (e: any): boolean => e instanceof ApiError && e.body?.code === ACCOUNT_CHANGED;
 onLeave(() => { if (useGate.getState().kind === 'suspended') useGate.setState({ kind: null, message: '' }); });   // that account's, not the next one's
 export async function refreshAccess(): Promise<string | null> {
@@ -108,18 +142,19 @@ export async function refreshAccess(): Promise<string | null> {
 const NEW_SIGN_IN = '/me/email/change/confirm';
 async function keepSignIn(apiUrl: string, id: string | null, asked: string | null, d: any) {
   if (!id || typeof d?.token !== 'string') return;
-  if ((await secure.get(id)) !== asked) { await fetch(apiUrl + '/auth/logout', { method: 'POST', headers: { 'x-app-version': APP_VERSION, authorization: `Bearer ${d.token}` } }).catch(() => {}); return; }
+  if ((await secure.get(id)) !== asked) return endUnused(apiUrl, d.token);
   if (d.refreshToken) await secure.set('rt.' + id, d.refreshToken);
   await secure.set(id, d.token); if (useSession.getState().activeId === id) useSession.setState({ token: d.token });
 }
 
 export async function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false): Promise<T> {
+  if (outOfScope()) throw accountChanged();
   const { apiUrl, token } = useSession.getState(); const mine = scope(); const gone = () => !!token && !same(mine);   // a sign-in (no token yet) is what changes the account
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs); const t0 = Date.now();
   try {
     const r = await fetch(apiUrl + path, { method, signal: ctl.signal, headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION, 'x-device-id': DEVICE_ID || (await loadDeviceId()), 'x-device-name': DEVICE_NAME, ...(stepUp ? { 'x-step-up': stepUp } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
     try { require('../components/SystemStates').reportLatency(Date.now() - t0); } catch {}
-    const data = await r.json().catch(() => ({})); if (gone()) { if (r.ok && path === NEW_SIGN_IN) await keepSignIn(apiUrl, mine.account, token, data); throw accountChanged(); }
+    const data = await r.json().catch(() => ({})); if (gone()) { if (r.ok && path === NEW_SIGN_IN) await keepSignIn(apiUrl, mine.account, token, data); throw accountChanged(r.ok); }
     if (r.status === 426) useGate.setState({ kind: 'update', message: String(data.detail ?? 'Please update VibeLoop') });
     else if (r.status === 503 && (r.headers.get('retry-after') || /maint/i.test(String(data.detail ?? '')))) useGate.setState({ kind: 'maintenance', message: String(data.detail ?? 'Down for maintenance') });
     else if (r.status === 403 && data.detail === 'Account suspended') useGate.setState({ kind: 'suspended', message: '' });
