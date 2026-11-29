@@ -72,7 +72,20 @@ def duets_as_the_server_acts(S):
             u = db.get(M.User, U); b = main.bootstrap(u, db); assert duets_allowed(u) is want and b["duetsAllowed"] is want and author_allows(db, u, M.Post(id="none")) is want, (profile, settings)
             assert b["settings"].get("allowDuets") == (settings or {}).get("allowDuets")      # what was chosen is left alone
 
-CASES = [nothing_puts_the_old_values_back, what_the_route_writes_is_there, a_preset_is_the_persons_own_word_also_then, a_name_and_a_bio_in_the_same_save, duets_as_the_server_acts]
+def an_erased_account_is_not_written_into(S):
+    """Let in before, waited for the erasure: refused, and the row stays as the erasure left it."""
+    from fastapi import HTTPException
+    for name in ROUTES:
+        person(S); db = S(); u = db.get(M.User, U); _ = (u.profile, u.social, u.settings)
+        if name == "hide ad": get = db.get; db.get = lambda m, k, *a, **kw: object() if m is AD.A.Campaign else get(m, k, *a, **kw)
+        db.commit()
+        with S() as o: x = o.get(M.User, U); x.name, x.bio, x.profile, x.social, x.settings = "Deleted account", "", {}, {}, {"deletedAt": 5, "deletedBy": "self"}; o.commit()
+        with open_doors():
+            try: ROUTES[name](u, db); code = 200
+            except HTTPException as e: code = e.status_code
+        db.close()
+        with S() as d: x = d.get(M.User, U); assert code == 401 and (x.name, x.bio, x.profile, x.social) == ("Deleted account", "", {}, {}), (name, code, x.name, x.profile, x.social); x.settings = {}; d.commit()
+CASES = [an_erased_account_is_not_written_into, nothing_puts_the_old_values_back, what_the_route_writes_is_there, a_preset_is_the_persons_own_word_also_then, a_name_and_a_bio_in_the_same_save, duets_as_the_server_acts]
 
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
 def test_rule(client, case):

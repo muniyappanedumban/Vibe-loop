@@ -27,20 +27,25 @@ def private_ids(db: Session) -> set[str]: return set(db.scalars(select(M.User.id
 def fresh(db: Session, u: M.User) -> M.User:
     """First thing in a route that writes u.profile or u.social: those are one JSON each, written whole, so a save that read them before another one
     wrote would put the old values back ("private" off again, after a mood). From here on the row is this transaction's and read anew.
-    What was changed on u before this call would be lost: call it first."""
-    db.refresh(u, with_for_update={"key_share": True}); return u
+    What was changed on u before this call would be lost: call it first.
+    The account was erased while this one waited: 401, as fresh_settings; no name, bio or birthday is written into what is left of it."""
+    return _taken(db, u, {}, False)
+
+def _taken(db: Session, u: M.User | None, what: dict, staff: bool) -> M.User:
+    """ONE way to take the row for a write: an account that was erased (or is gone) by the time the row is ours is refused, and nothing is written into what is left of it."""
+    gone = lambda: HTTPException(409 if staff else 401, "This account has been deleted")
+    if u is None: raise gone()
+    try: db.refresh(u, with_for_update={"key_share": True}, **what)
+    except InvalidRequestError: db.rollback(); raise gone()      # the row itself is gone
+    if erased(u): db.rollback(); raise gone()
+    return u
 
 def fresh_settings(db: Session, u: M.User, staff: bool = False) -> M.User:
     """Before u.settings is read in order to be written: it is one JSON, written whole, and holds the deletion date, the restriction and every privacy choice. From here on the row is
     this transaction's and the settings are read anew, so a save that began earlier can't put any of them back. What was set on u before is kept (only the settings are read again).
     The account was erased while this one waited: 401, and nothing is written into what is left of it (staff: 409)."""
-    gone = lambda: HTTPException(409, "This account has been deleted") if staff else HTTPException(401, "This account has been deleted")
-    if u is None: raise gone()
-    db.flush()
-    try: db.refresh(u, attribute_names=["settings"], with_for_update={"key_share": True})
-    except InvalidRequestError: db.rollback(); raise gone()      # the row itself is gone
-    if erased(u): db.rollback(); raise gone()
-    return u
+    if u is not None: db.flush()
+    return _taken(db, u, {"attribute_names": ["settings"]}, staff)
 
 def erased(u: M.User) -> bool: return bool((u.settings or {}).get("deletedAt"))
 
