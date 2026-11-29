@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { KEEP_MS, sendOnce, shown, unsure } from '../src/lib/sendOnce.ts';
+import { KEEP_MS, TAP_MS, sendOnce, shown, unsure } from '../src/lib/sendOnce.ts';
 
 const err = (status: number) => Object.assign(new Error('e' + status), { status });
 /** A server that keeps one copy per id, like POST /conv/{id}/messages. */
@@ -28,3 +28,10 @@ test('every write in the chat store refreshes through shown()', () => {
 });
 test('send and sendEncrypted go through sendOnce', () => { for (const f of ['send', 'sendEncrypted']) assert.match(src.slice(src.indexOf(`async ${f}(`), src.indexOf(`async ${f}(`) + 1600), /once\(/, f); });
 test('once the retry got through, the same words again are a new message', async () => { const s = mk(); await assert.rejects(s.send('k', s.post('ok', { after: 500 }), async () => {})); await s.send('k', s.post('ok'), async () => {}); await s.send('k', s.post('ok'), async () => {}); assert.equal(s.got.size, 2); });
+
+const held = () => { let go: any; const gate = new Promise<void>(r => { go = r; }); return { gate, go }; };
+test('a double tap while the first POST is open is one send', async () => { const s = mk(); const h = held(); const post = async (id: string) => { await h.gate; return s.post('hi')(id); }; const a = s.send('k', post, async () => {}); s.t(TAP_MS - 1); const b = s.send('k', post, async () => {}); h.go(); assert.deepEqual(await Promise.all([a, b]), ['ok', 'ok']); assert.equal(s.ids.length, 1); });
+test('a double tap whose POST fails: both hear it, with the same id', async () => { const s = mk(); const h = held(); const post = async (id: string) => { await h.gate; return s.post('hi', { before: 0 })(id); }; const r = [s.send('k', post, async () => {}), s.send('k', post, async () => {})].map(p => p.catch((e: any) => e.sendId)); h.go(); assert.deepEqual(await Promise.all(r), ['m_1', 'm_1']); });
+test('later than a double tap, although the first POST is still open: two sends', async () => { const s = mk(); const h = held(); const post = async (id: string) => { await h.gate; return s.post('hi')(id); }; const a = s.send('k', post, async () => {}); s.t(TAP_MS); const b = s.send('k', post, async () => {}); h.go(); await Promise.all([a, b]); assert.equal(s.got.size, 2); });
+test('right after the answer, even while the list is still refreshing: two sends', { timeout: 3000 }, async () => { const s = mk(); const a = s.send('k', s.post('hi'), () => new Promise(() => {})); await new Promise(r => setImmediate(r)); await s.send('k', s.post('hi'), async () => {}); await a; assert.equal(s.got.size, 2); });
+test('other words or another chat at the same moment are their own sends', async () => { const s = mk(); await Promise.all([s.send('a', s.post('1'), async () => {}), s.send('b', s.post('2'), async () => {})]); assert.equal(s.got.size, 2); });
