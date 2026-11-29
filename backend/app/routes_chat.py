@@ -384,6 +384,8 @@ def make_snap(db: Session, mf: M.MediaFile, url: str) -> dict:
 
 def grant_media(db: Session, media_id: str, conv_id: str):
     """Chat attachments are private to the conversation: /media serves them only to members (or via a signed link)."""
+    from .paid_files import is_paid
+    if is_paid(db, media_id): raise HTTPException(400, "People pay for this file, so it can't be sent in a chat. Upload it again to send it")
     if not db.get(M.MediaGrant, (media_id, conv_id)): db.add(M.MediaGrant(media_id=media_id, conv_id=conv_id))
 
 def get_msg(db: Session, mid: str, u: M.User) -> tuple[M.ChatMsg, M.Conv]:

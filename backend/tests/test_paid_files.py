@@ -14,6 +14,8 @@ def buyer(client): return login(client, "u4@demo.vibeloop.app")
 @pytest.fixture()
 def other(client): return login(client, "u5@demo.vibeloop.app")
 
+ok = lambda **k: (lambda *a: A.Access(True, **k))  # noqa: E731
+
 def upload(owner="usr_riya", mime="application/zip", kind="file", **kw):
     from app.routes_media import MEDIA_DIR
     import os
@@ -42,14 +44,16 @@ def test_everyone_else_is_refused_by_address(shop, riya, buyer, other):
 def test_the_buyers_link_works_without_signing_in_and_carries_nothing_reusable(shop, riya, buyer):
     url = upload(); pid = product(shop, riya, url); pay(pid); l = link(shop, buyer, pid); assert get(shop, l).status_code == 200
     u2 = upload(); p2 = product(shop, riya, u2, title="other")
-    q = l.split("?")[1]
-    for bad in (url, u2 + "?" + q, l.replace("to=u4", "to=u5"), l.replace(f"item={pid}", f"item={p2}"), l.replace("exp=", "exp=1"), l[:-30], l.replace("sig=", "sig=0"), l.split("&item")[0], l.split("&to")[0]):
+    q = l.split("?")[1]; l2 = PF.link_for(u2, p2, "u4"); assert "u4" not in q and pid not in q
+    for bad in (url, u2 + "?" + q, l.split("&key")[0], l.split("&key")[0] + "&key" + l2.split("&key")[1], l.replace("exp=", "exp=1"), l[:-30], l.replace("sig=", "sig=0"), PF.link_for(url, p2, "u4"), PF.link_for(url, pid, "u5"), PF.link_for(url, pid, "nobody"), PF.link_for(url, "", "u4")):
         assert get(shop, bad).status_code == 404, bad
 
 @pytest.mark.parametrize("exp", [-1, PF.LINK_SEC + 3600])
 def test_a_link_lives_an_hour_at_most(shop, riya, exp):
     url = upload(); pid = product(shop, riya, url); pay(pid); t = int(time.time()) + exp; n = url.split("/")[-1]
-    assert get(shop, f"{url}?exp={t}&sig={PF._sig(n, pid, 'u4', t)}&item={pid}&to=u4").status_code == 404
+    from app.crypto_store import encrypt
+    from urllib.parse import quote
+    k = encrypt(f"buyer:u4:{pid}"); assert get(shop, f"{url}?exp={t}&sig={PF._sig(n, k, t)}&key={quote(k, safe='')}").status_code == 404
 
 @pytest.mark.parametrize("st", ["refunded", "chargeback", "voided", "failed", "created", "unknown"])
 def test_losing_the_item_closes_the_file_and_the_link_at_once(shop, riya, buyer, st):
@@ -94,8 +98,44 @@ def test_one_item_made_free_does_not_open_the_other(shop, riya, buyer):
 def test_what_was_sold_stays_closed_and_stays_the_buyers(shop, riya, buyer, other):
     url = upload(); pid = product(shop, riya, url); pay(pid); assert shop.patch(f"/store/products/{pid}", json={"mediaUrl": upload()}, headers=riya).status_code == 200
     assert get(shop, url).status_code == 404 and get(shop, url, other).status_code == 404 and get(shop, url, buyer).status_code == 200      # the old file
-    u2 = upload(); p2 = product(shop, riya, u2); pay(p2); shop.patch(f"/store/products/{p2}", json={"price": 0}, headers=riya)
-    assert get(shop, u2).status_code == 404 and get(shop, link(shop, buyer, p2)).status_code == 200 and link(shop, other, p2) == 403      # now free: the sold file isn't opened to all
+    u2 = upload(); p2 = product(shop, riya, u2); pay(p2); assert shop.patch(f"/store/products/{p2}", json={"price": 0}, headers=riya).status_code == 400
+    assert shop.patch(f"/store/products/{p2}", json={"price": 0, "mediaUrl": upload()}, headers=riya).status_code == 200      # a new upload may be given away
+    assert get(shop, u2).status_code == 404 and get(shop, u2, buyer).status_code == 200
+
+@pytest.mark.parametrize("st", ["created", "creating", "unknown", "failed", "expired"])
+def test_a_payment_that_arrives_after_the_file_was_swapped_still_gets_what_was_bought(shop, riya, buyer, st):
+    url = upload(); pid = product(shop, riya, url)
+    with SessionLocal() as db: o = M.Order(user_id="u4", kind="product", ref_id=pid, creator_id="usr_riya", amount=9900, provider="razorpay", provider_ref="pl", status=st); db.add(o); db.commit(); oid = o.id
+    assert shop.patch(f"/store/products/{pid}", json={"price": 0}, headers=riya).status_code == 400
+    assert shop.patch(f"/store/products/{pid}", json={"mediaUrl": upload()}, headers=riya).status_code == 200 and get(shop, url).status_code == 404
+    with SessionLocal() as db: mark_paid(db, oid, "razorpay"); db.commit()
+    assert get(shop, url, buyer).status_code == 200 and get(shop, url).status_code == 404
+    l = shop.get(f"/store/products/{pid}/access", headers=buyer).json(); assert l["url"].startswith(url + "?") and not l["newerUrl"].startswith(url + "?")      # what was paid for, and the newer one
+    assert get(shop, l["url"]).status_code == 200 and get(shop, l["newerUrl"]).status_code == 200
+
+def test_each_buyer_gets_the_file_of_their_own_order_however_often_it_was_swapped(shop, riya, monkeypatch):
+    t = [10**12]; monkeypatch.setattr(PF.M, "now_ms", lambda: t[0]); urls = [upload() for _ in range(3)]; pid = product(shop, riya, urls[0]); want = {}
+    for step, u in enumerate([urls[0], urls[1], urls[0], urls[2]]):
+        if step: t[0] += 1000; assert shop.patch(f"/store/products/{pid}", json={"mediaUrl": u}, headers=riya).status_code == 200
+        t[0] += 1000
+        with SessionLocal() as db:
+            uid = f"u{step + 1}"; o = M.Order(user_id=uid, kind="product", ref_id=pid, creator_id="usr_riya", amount=9900, provider="razorpay", provider_ref="pl", status="paid", at=t[0]); db.add(o); db.commit(); want[uid] = u
+    with SessionLocal() as db:
+        p = db.get(M.Product, pid); assert {x: PF.bought(db, p, db.get(M.User, x)) for x in want} == want and PF.bought(db, p, db.get(M.User, "u5")) is None
+
+def test_a_paid_file_cannot_be_sent_in_a_chat(shop, riya):
+    from fastapi import HTTPException
+    from app import routes_chat as RC
+    import inspect
+    url = upload(); product(shop, riya, url); fn = next(f for n, f in inspect.getmembers(RC, inspect.isfunction) if f.__module__ == RC.__name__ and "MediaGrant(media_id=media_id" in inspect.getsource(f))
+    with SessionLocal() as db:
+        kw = {"db": db, "media_id": PF.mid_of(url), "conv_id": "cv_x"}; args = {k: kw.get(k) for k in inspect.signature(fn).parameters if k in kw}
+        assert set(inspect.signature(fn).parameters) <= set(kw), "the helper changed: call it properly here"
+        with pytest.raises(HTTPException) as e: fn(**args)
+        assert e.value.status_code == 400 and not db.get(M.MediaGrant, (PF.mid_of(url), "cv_x"))
+
+def test_an_unsold_file_that_was_swapped_out_stays_closed(shop, riya):
+    url = upload(); pid = product(shop, riya, url); shop.patch(f"/store/products/{pid}", json={"mediaUrl": upload()}, headers=riya); assert get(shop, url).status_code == 404
 
 def test_an_unsold_item_made_free_opens(shop, riya, other):
     url = upload(); pid = product(shop, riya, url); shop.patch(f"/store/products/{pid}", json={"price": 0}, headers=riya); assert get(shop, url).status_code == 200
@@ -120,7 +160,13 @@ def test_a_chat_the_file_was_sent_in_does_not_open_it(shop, riya, buyer):
 @pytest.mark.parametrize("role,ok", [("finance_admin", True), ("super_admin", True), ("support", False), ("marketing_admin", False), ("moderator", False)])
 def test_staff_need_the_stores_permission(shop, riya, role, ok):
     from tests.test_admin_roles import as_role
-    url = upload(); product(shop, riya, url); assert (get(shop, url, as_role(shop, role)).status_code == 200) is ok
+    url = upload(); pid = product(shop, riya, url); h = as_role(shop, role); assert get(shop, url, h).status_code == 404      # never by just being staff
+    r = shop.post(f"/admin/store/products/{pid}/file", headers=h); assert (r.status_code == 200) is ok
+    with SessionLocal() as db: assert db.query(M.Audit).filter_by(action="store.file_opened", detail=pid).count() == int(ok)
+    if ok:
+        assert get(shop, r.json()["url"]).status_code == 200
+        with SessionLocal() as db: db.get(M.User, "u5").role = "creator"; db.commit()
+        assert get(shop, r.json()["url"]).status_code == 404
 
 def test_a_video_people_pay_for_is_never_streamed_openly(shop, riya):
     from app import hls
@@ -147,7 +193,33 @@ def test_the_rule_is_loaded_even_if_nothing_imported_it():
 @pytest.mark.parametrize("kw,code,cache", [({"public": True}, 200, "public, max-age=86400"), ({}, 200, "public, max-age=86400")])
 def test_other_files_are_served_as_before(shop, kw, code, cache):
     r = get(shop, upload(**kw)); assert r.status_code == code and r.headers["cache-control"] == cache
-def test_view_once_stays_closed(shop, riya): assert get(shop, upload(view_once=True)).status_code == 404
+def test_view_once_stays_closed(shop, riya, monkeypatch):
+    url = upload(view_once=True); assert get(shop, url).status_code == 404 and get(shop, url, riya).status_code == 200
+    monkeypatch.setattr(A, "_rules", lambda: [("yes", ok())]); assert get(shop, url).status_code == 404       # a permission doesn't widen it
+    monkeypatch.setattr(A, "_rules", lambda: [("no", lambda *a: A.DENY)]); assert get(shop, url, riya).status_code == 404   # a refusal counts
+
+def test_a_rule_whose_query_fails_refuses_and_leaves_the_request_usable(shop, riya, monkeypatch):
+    from sqlalchemy import text
+    url = upload(public=True); n = A.FAILED["sql"]
+    monkeypatch.setattr(A, "_rules", lambda: [("sql", lambda db, *a: db.execute(text("select nope from nowhere")))]); assert get(shop, url, riya).status_code == 404 and A.FAILED["sql"] == n + 1
+
+def test_every_module_with_a_rule_is_loaded():
+    import pathlib, re
+    d = pathlib.Path(A.__file__).parent; src = (d / "media_access.py").read_text(); body = src[src.index("def _rules"):src.index("def special")]
+    for f in d.rglob("*.py"):
+        if f.name != "media_access.py" and re.search(r"^@(?:\w+\.)?rule\(", f.read_text(), re.M): assert f.stem in body, f.name
+
+@pytest.mark.parametrize("kind", ["public", "chat", "paid"])
+def test_a_junk_signature_opens_nothing_from_the_bucket(shop, riya, monkeypatch, kind):
+    from app import routes_media as RM
+    import os
+    url = upload(public=kind == "public"); os.remove(os.path.join(RM.MEDIA_DIR, url.split("/")[-1])); seen = []
+    if kind == "paid": product(shop, riya, url)
+    if kind == "chat":
+        with SessionLocal() as db: db.add(M.MediaGrant(media_id=PF.mid_of(url), conv_id="cv_any")); db.commit()
+    monkeypatch.setattr(RM.storage, "is_s3", lambda: True); monkeypatch.setattr(RM.storage, "url", lambda name, **k: (seen.append(k), "https://bucket.example/x")[1])
+    r = shop.get(url + f"?exp={int(time.time()) + 60}&sig=junk&key=junk", follow_redirects=False)
+    assert (r.status_code, [k["public"] for k in seen]) == ((307, [True]) if kind == "public" else (404, []))
 
 def test_names_that_look_alike_are_not_confused(shop, riya):
     url = upload(); pid = product(shop, riya, url); plain = upload()
@@ -166,10 +238,9 @@ def test_lists_give_the_link_only_to_owners(shop, riya, buyer, other, admin):
     url = upload(); pid = product(shop, riya, url); pay(pid); f = lambda h: next(p for p in shop.get("/store", headers=h).json() if p["id"] == pid)["mediaUrl"]  # noqa: E731
     assert f(other) is None and get(shop, f(buyer)).status_code == 200 and get(shop, f(riya)).status_code == 200
     assert get(shop, next(p for p in shop.get("/me/purchases", headers=buyer).json() if p["id"] == pid)["mediaUrl"]).status_code == 200
-    assert get(shop, next(p for p in shop.get("/admin/store", headers=admin).json()["products"] if p["id"] == pid)["mediaUrl"]).status_code == 200
+    assert next(p for p in shop.get("/admin/store", headers=admin).json()["products"] if p["id"] == pid)["mediaUrl"] is None
 
 
-ok = lambda **k: (lambda *a: A.Access(True, **k))  # noqa: E731
 @pytest.mark.parametrize("rules,want", [
     ([], None), ([lambda *a: None], None), ([ok(private=False)], A.Access(True, False)), ([lambda *a: A.DENY], A.DENY),
     ([ok(), lambda *a: A.DENY], A.DENY), ([lambda *a: A.DENY, ok()], A.DENY), ([lambda *a: None, lambda *a: A.DENY, ok()], A.DENY),

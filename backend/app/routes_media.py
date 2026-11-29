@@ -119,7 +119,7 @@ def readable(db: Session, m: M.MediaFile, name: str, viewer: M.User | None, exp:
 
 @router.get("/media/{name}")
 def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Query(default=None, max_length=64),
-          item: str | None = Query(default=None, max_length=40), to: str | None = Query(default=None, max_length=40), authorization: str = Header(default=""), db: Session = Depends(get_db)):
+          key: str | None = Query(default=None, max_length=400), authorization: str = Header(default=""), db: Session = Depends(get_db)):
     mt = NAME_RE.match(name)
     if not mt: raise HTTPException(404, "Not found")
     mid, ext = mt.groups()
@@ -129,7 +129,7 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
     if not m or os.path.dirname(os.path.abspath(path)) != os.path.abspath(MEDIA_DIR) or not (on_disk or storage.is_s3()): raise HTTPException(404, "Not found")
     from .media_access import Link, access
     from .routes_config import optional_user
-    may = access(db, m, name, optional_user(db, authorization) if authorization else None, Link(exp, sig, item, to)); private = may.private
+    may = access(db, m, name, optional_user(db, authorization) if authorization else None, Link(exp, sig, key)); private = may.private
     scanner = bool(exp and sig and exp >= time.time() and _eq(sig, _scan_sig(name, exp)))   # the Scanner plug's own link
     if not may.ok and not scanner: raise HTTPException(404, "Not found")  # 404, not 403: don't confirm existence
     if m.scan_status != "clean" and not scanner:

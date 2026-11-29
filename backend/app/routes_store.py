@@ -26,6 +26,11 @@ def owns(db: Session, u: M.User | None, p: M.Product) -> bool:
 def file_link(p: M.Product, db: Session | None = None, u: M.User | None = None) -> str | None:
     if not p.media_url: return None
     from . import paid_files as PF
+    if db is not None and (b := PF.bought(db, p, u)) and b.startswith("/media/"): return PF.link_for(b, p.id, u.id)   # what they paid for, not what it was swapped for
+    return _current_link(p, db, u)
+
+def _current_link(p: M.Product, db: Session | None, u: M.User | None) -> str | None:
+    from . import paid_files as PF
     m = db.get(M.MediaFile, PF.mid_of(p.media_url) or "") if db is not None else None
     if m and PF.items(db, m): return PF.link(p, u) if PF.may_open(db, u, m, p.id) else None   # also a buyer of an item that is free now
     if p.price > 0: return None
@@ -78,7 +83,7 @@ def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), 
     if d.get("kind") == "physical": raise HTTPException(400, NO_PHYSICAL)
     price = d.get("price", p.price)
     from . import paid_files as PF
-    if "mediaUrl" in d or "price" in d: PF.keep(db, p)
+    PF.before_change(db, p, d.get("mediaUrl", p.media_url), price)
     if "mediaUrl" in d:
         _own_file(db, d["mediaUrl"], u)
         if d["mediaUrl"] != p.media_url or p.price == 0: PF.check_file(db, d["mediaUrl"], price)
@@ -104,9 +109,11 @@ def access(pid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     if not p: raise HTTPException(404, "Product not found")
     if not owns(db, u, p): raise HTTPException(403, "Buy this item to open it")
     if not p.media_url: raise HTTPException(404, "This item has no file")
+    from . import paid_files as PF
     url = file_link(p, db, u)
     if not url: raise HTTPException(409, "This free item shares a file people pay for. Ask the creator to upload it separately")
-    return {"productId": p.id, "url": url}
+    b = PF.bought(db, p, u)
+    return {"productId": p.id, "url": url, **({"newerUrl": _current_link(p, db, u)} if b and b != p.media_url else {})}
 
 @router.get("/me/purchases")
 def purchases(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -141,6 +148,16 @@ def admin_store(limit: int = Query(100, ge=1), offset: int = Query(0, ge=0), a: 
     users = {u.id: u.handle for u in db.scalars(select(M.User).where(M.User.id.in_({p.creator_id for p in prods})))} if prods else {}
     return {"products": [{**product_json(p, db, a, owner_view=True), "creatorHandle": users.get(p.creator_id)} for p in prods],
             "orders": [order_json(o) for o in db.scalars(select(M.Order).where(M.Order.kind == "product").order_by(M.Order.at.desc()).limit(100))]}
+
+@router.post("/admin/store/products/{pid}/file")
+def admin_file(pid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """The item's file for staff, for one hour. Written to the audit log each time."""
+    from . import paid_files as PF
+    p = db.get(M.Product, pid); m = db.get(M.MediaFile, PF.mid_of(p.media_url) or "") if p else None
+    if not m: raise HTTPException(404, "This item has no file")
+    audit(db, a.handle, "store.file_opened", pid); db.commit()
+    if not PF.items(db, m): return {"url": file_link(p, db, a)}
+    return {"url": PF.link_for(p.media_url, p.id if p.id in PF.items(db, m) else PF.items(db, m)[0], a.id, staff=True)}
 
 class AdminProductPatch(BaseModel): active: bool
 @router.patch("/admin/store/products/{pid}")

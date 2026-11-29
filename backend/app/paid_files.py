@@ -5,6 +5,7 @@ and two items that share a file each count. A file that is free in one item and 
 A buyer's link names the buyer and the item and is checked again on every read, so a refund or chargeback closes it at once (a bucket link
 already handed out lives LINK_BUCKET_SEC more). Links made before this rule don't open a paid file."""
 import hashlib, hmac, time
+from urllib.parse import quote
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -30,32 +31,48 @@ def is_paid(db: Session, mid: str | None) -> bool:
     m = db.get(M.MediaFile, mid) if mid else None
     return bool(m and items(db, m))
 
-def keep(db: Session, p: M.Product):
-    """Before an item's file or price changes: if anyone ever paid for it, its old file stays closed and stays theirs."""
+def ordered(db: Session, p: M.Product) -> bool:
+    """Did anyone ever start to buy it? A payment can arrive long after, also for an order that looked failed."""
+    return db.scalar(select(M.Order.id).where(M.Order.kind == "product", M.Order.ref_id == p.id).limit(1)) is not None
+
+def before_change(db: Session, p: M.Product, url: str | None, price: int):
+    """Before an item's file or price changes. A paid item's old file stays closed for good and stays its buyers'."""
     mid = mid_of(p.media_url)
     if not mid or p.price <= 0: return
-    if db.scalar(select(M.Order.id).where(M.Order.kind == "product", M.Order.ref_id == p.id, M.Order.paid_at.is_not(None)).limit(1)) is None: return
-    db.merge(M.KV(ns=NS, key=f"{mid}:{p.id}", value={"at": M.now_ms()}))
+    if url != p.media_url:
+        k = db.get(M.KV, (NS, f"{mid}:{p.id}"), populate_existing=True)
+        db.merge(M.KV(ns=NS, key=f"{mid}:{p.id}", value={"url": p.media_url, "outs": [*(k.value.get("outs", []) if k else []), M.now_ms()]}))
+    elif price <= 0 and ordered(db, p): raise HTTPException(400, "People have ordered this file. To give the item away, upload the file again")
+
+def bought(db: Session, p: M.Product, u: M.User | None) -> str | None:
+    """The file this person paid for: the one the item had when they ordered, whatever it was swapped for before or after the payment arrived.
+    Read from when each file was taken out, so nothing has to be written when an order is made. A file can come and go more than once."""
+    if not u: return None
+    at = db.scalar(select(M.Order.at).where(M.Order.user_id == u.id, M.Order.kind == "product", M.Order.ref_id == p.id, M.Order.status == "paid").order_by(M.Order.at).limit(1))
+    if at is None: return None
+    outs = [(t, r.value["url"]) for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"%:{p.id}"))) if r.key.endswith(f":{p.id}") for t in r.value.get("outs", []) if t >= at]
+    return min(outs)[1] if outs else p.media_url
 
 def check_file(db: Session, url: str | None, price: int):
     """A file everyone can already open can't be sold; the creator uploads it again."""
     m = db.get(M.MediaFile, mid_of(url) or "")
     if m and price > 0 and m.public: raise HTTPException(400, "This file is already public. Upload it again to sell it")
 
-def _sig(name: str, item: str, to: str, exp: int) -> str:
-    return hmac.new(JWT_SECRET.encode(), f"paid:{name}:{item}:{to}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+def _sig(name: str, key: str, exp: int) -> str:
+    return hmac.new(JWT_SECRET.encode(), f"paid:{name}:{key}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
 
-def link(p: M.Product, u: M.User, url: str | None = None) -> str | None:
-    url = url or p.media_url
-    if not url or not url.startswith("/media/"): return url
-    name = url.split("/")[-1]; exp = int(time.time()) + LINK_SEC
-    return f"/media/{name}?exp={exp}&sig={_sig(name, p.id, u.id, exp)}&item={p.id}&to={u.id}"
+def link_for(url: str, item: str, uid: str, staff: bool = False) -> str:
+    """Who and what is sealed: an address that is shared shows neither the buyer nor the item."""
+    from .crypto_store import encrypt
+    name = url.split("/")[-1]; exp = int(time.time()) + LINK_SEC; key = encrypt(f"{'staff' if staff else 'buyer'}:{uid}:{item}")
+    return f"/media/{name}?exp={exp}&sig={_sig(name, key, exp)}&key={quote(key, safe='')}"
+
+def link(p: M.Product, u: M.User) -> str: return link_for(p.media_url, p.id, u.id)
 
 def may_open(db: Session, u: M.User | None, m: M.MediaFile, item: str) -> bool:
-    """The creator, staff who run the store, or someone who PAID and still owns it. A free claim never opens a paid file."""
+    """The creator, or someone who PAID and still owns it. A free claim never opens a paid file. Staff: only through staff_link, audited."""
     if not u or u.suspended or (u.settings or {}).get("deletedAt"): return False
-    from .perms import user_perms
-    if u.id == m.owner_id or "finance.read" in user_perms(db, u): return True
+    if u.id == m.owner_id: return True
     return db.scalar(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.kind == "product", M.Order.ref_id == item, M.Order.status == "paid").limit(1)) is not None
 
 @rule("paid file")
@@ -64,6 +81,12 @@ def _paid(db: Session, m: M.MediaFile, name: str, viewer, ln: Link) -> Access | 
     if not its: return None
     yes = Access(True, private=True, ttl=LINK_BUCKET_SEC, store=False)
     if viewer is not None and any(may_open(db, viewer, m, i) for i in its): return yes
-    if not (ln.item in its and ln.to and ln.exp and ln.sig and ln.exp >= time.time()) or ln.exp > time.time() + LINK_SEC + 60: return DENY
-    if not hmac.compare_digest(ln.sig.encode("utf-8", "replace"), _sig(name, ln.item, ln.to, ln.exp).encode()): return DENY
-    return yes if may_open(db, db.get(M.User, ln.to), m, ln.item) else DENY
+    if not (ln.key and ln.exp and ln.sig) or not time.time() <= ln.exp <= time.time() + LINK_SEC + 60: return DENY
+    if not hmac.compare_digest(ln.sig.encode("utf-8", "replace"), _sig(name, ln.key, ln.exp).encode()): return DENY
+    from .crypto_store import decrypt
+    who, uid, item = (decrypt(ln.key) or "::").split(":", 2); u = db.get(M.User, uid)
+    if item not in its: return DENY
+    if who == "staff":
+        from .perms import user_perms
+        return yes if u and not u.suspended and "finance.read" in user_perms(db, u) else DENY
+    return yes if may_open(db, u, m, item) else DENY
