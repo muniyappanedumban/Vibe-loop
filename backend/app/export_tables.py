@@ -18,7 +18,7 @@ pacts payouts post_reactions post_views privacy_requests qr_tokens reports revie
 speakup_tickets status_views statuses store_claims store_products subscriptions tabs town_bans town_join_requests town_members towns txns upload_sessions""".split())
 
 DROP = {k: set(v.split()) for k, v in {
-    "advertisers": "review_note reviewed_by", "b10_countdowns": "subscribers", "b10_poll_questions": "votes", "b12_fits": "likes", "b12_doodles": "likes",
+    "advertisers": "review_note reviewed_by", "b10_countdowns": "subscribers", "b10_poll_questions": "votes", "b12_doodles": "likes",
     "b12_notes": "upvotes", "b12_deals": "upvotes", "b13_answers": "upvotes", "b13_guides": "followers", "b13_questions": "best_answer_id",
     "b14_night_owl": "last_digest", "b14_polls": "votes result", "b14_shop_items": "bought_by", "b15_countdowns": "reactions",
     "b16_lost_items": "seen_by resolved resolution", "b16_pack_lists": "items", "b17_plan_polls": "ticks", "b2_challenge_entries": "votes", "b2_duel_takes": "backers",
