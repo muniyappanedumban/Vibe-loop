@@ -24,7 +24,18 @@ router.include_router(_PX.router)
 log = logging.getLogger("vibeloop.subs")
 FIN = perm("finance")
 DAY = 86_400_000
-PERIOD_MS = {"month": 30 * DAY, "year": 365 * DAY, "week": 7 * DAY}
+PERIOD_MS = {"month": 30 * DAY, "year": 365 * DAY, "week": 7 * DAY, "once": 36_500 * DAY}
+# India pricing spec §3 (vlq #319): plans run 1/7/15/30/90/180/365 days or a custom number of days ("Nd", 1–1095), or
+# "once" (a one-time purchase: no renewal, no expiry). Nothing ever renews by itself; the person pays each renewal.
+import re as _re
+PERIOD_RE = _re.compile(r"^(month|year|week|once|([1-9]\d{0,3})d)$")
+
+def period_to_ms(period: str | None) -> int:
+    p = period or "month"
+    if p in PERIOD_MS: return PERIOD_MS[p]
+    m = PERIOD_RE.match(p)
+    if m and m.group(2) and 1 <= int(m.group(2)) <= 1095: return int(m.group(2)) * DAY
+    return 30 * DAY
 SUB_DEFAULTS = {"graceDays": 3, "renewalNoticeDays": 3, "allowPlanChange": True, "advanceEverySec": 300}
 ADVANCE_LOCK = 0x5B5C0050  # pg advisory lock id: one worker advances subscriptions at a time
 
@@ -67,7 +78,9 @@ def notify(db: Session, s: M.Subscription, title: str, body: str = ""):
 
 def period_ms(db: Session, plan_id: str) -> int:
     p = db.get(M.Plan, plan_id)
-    return PERIOD_MS.get((p.period if p else "month") or "month", 30 * DAY)
+    return period_to_ms(p.period if p else "month")
+
+is_trial = lambda s: str(s.order_id or "").startswith("trial")   # plan_extras trials: order_id "trial:<plan>" (never charged)
 
 def fmt(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).strftime("%d %b %Y")
 
@@ -75,6 +88,10 @@ def fmt(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone
 def advance(db: Session, s: M.Subscription, now: int | None = None) -> M.Subscription:
     """Apply time-based transitions. Idempotent; safe to call on every read."""
     now = now or M.now_ms(); cfg = sub_settings(db); lc = life(db, s)
+    if s.status == "active" and is_trial(s) and now >= s.renews_at:
+        # a free trial simply ends: no charge, no grace, no automatic paid plan
+        s.status = "expired"; event(db, s, "trial_ended", "free trial ended — nothing was charged")
+        notify(db, s, "Your free trial has ended", "Nothing was charged. Pick a plan any time to continue."); db.flush(); return s
     if s.status == "active":
         if now >= s.renews_at:
             if lc.cancel_at_period_end:
@@ -167,7 +184,8 @@ def my_entitlements(u: M.User = Depends(current_user), db: Session = Depends(get
             p = db.get(M.Plan, ss.plan_id)
             return {"plan": p.id if p else None, "perks": p.perks if p else [], "status": ss.status, "via": "seat"}
     p = db.get(M.Plan, s.plan_id) if s else None
-    return {"plan": p.id if p and entitled(s) else None, "perks": (p.perks if p else []) if entitled(s) else [], "status": s.status if s else "none"}
+    return {"plan": p.id if p and entitled(s) else None, "perks": (p.perks if p else []) if entitled(s) else [], "status": s.status if s else "none",
+            "features": plan_features(db, p.id) if p and entitled(s) else []}
 
 def _mine(db: Session, u: M.User) -> M.Subscription:
     s = current_sub(db, u.id)
@@ -209,6 +227,8 @@ def renew(b: RenewIn, u: M.User = Depends(current_user), db: Session = Depends(g
     from .routes_money import gate, price_for, country_of, create_order
     gate(db, u, "subscriptions")
     s = _mine(db, u); lc = life(db, s); cfg = sub_settings(db)
+    cur = db.get(M.Plan, s.plan_id)
+    if cur and cur.period == "once" and not lc.pending_plan_id: raise HTTPException(409, "One-time plans don't renew")
     if s.status == "active" and M.now_ms() < s.renews_at - cfg["renewalNoticeDays"] * DAY: raise HTTPException(409, f"Renewal opens {fmt(s.renews_at - cfg['renewalNoticeDays'] * DAY)}")
     if lc.cancel_at_period_end: raise HTTPException(409, "Resume the subscription first")
     if lc.renewal_order_id and (o := db.get(M.Order, lc.renewal_order_id)) and o.status == "created" and o.pay_url:
@@ -288,3 +308,26 @@ def admin_action(sid: str, b: AdminActIn, a: M.User = Depends(FIN), db: Session 
     event(db, s, f"admin_{b.action}", f"{b.days}d {b.reason}" if b.action == "extend" else b.reason, a.handle)
     audit(db, a.handle, f"subscription.{b.action}", f"{sid} {b.reason}"); db.commit()
     return sub_json(db, s)
+
+
+# ---------------- per-feature entitlements (social spec §19, vlq #336) ----------------
+# A plan unlocks only the features listed for it (kv plan_features[plan_id] = [keys]); an empty list unlocks nothing.
+# Server code asks has_feature(db, user, key) — never "has any subscription".
+FEATURE_KEYS = ("hd_download", "watermark_free", "uhd_download", "extra_storage", "advanced_filters", "magic_filters",
+                "story_analytics", "longer_moments", "custom_moment_labels", "priority_support", "creator_tools_pro", "ad_free_glow")
+
+def plan_features(db: Session, plan_id: str) -> list[str]:
+    r = db.get(M.KV, ("plan_features", plan_id)); return list((r.value or {}).get("keys", [])) if r else []
+
+def has_feature(db: Session, u: M.User | None, key: str) -> bool:
+    if not u or key not in FEATURE_KEYS: return False
+    s = current_sub(db, u.id)
+    if s: advance(db, s)
+    return bool(s) and entitled(s) and key in plan_features(db, s.plan_id)
+
+@router.get("/me/features")
+def my_features(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    s = current_sub(db, u.id)
+    if s: advance(db, s); db.commit()
+    keys = plan_features(db, s.plan_id) if s and entitled(s) else []
+    return {"features": {k: k in keys for k in FEATURE_KEYS}}
