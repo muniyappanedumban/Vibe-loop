@@ -15,13 +15,13 @@ import { deriveKey } from './backup';
 import { CC } from './theme';
 import { ChatIcon } from './ChatIcon';
 import { CScreen, CHeader, CCard, CBtn, ct } from './ui';
-import { useChat } from './useChat';
+import { chat, useChat } from './useChat';
 import { feature, useFeature } from '../lib/config';
 import { useSession } from '../lib/api';
 import { setVaultAnswer } from '../lib/vaultState';
 import { MAX_ROUNDS, MIN_ROUNDS, mayLoad, shownChat } from '../lib/vaultRules';
-import { onLeave } from '../lib/accountScope';
-import { sessionState, wireSession } from '../lib/vaultWire';
+import { onEnter, onLeave } from '../lib/accountScope';
+import { sessionState, storedAccounts, wireSession } from '../lib/vaultWire';
 import { START, lists, vaultStore, type Deps, type VaultState } from '../lib/vaultStore';
 
 const web = Platform.OS === 'web'; const ls = () => (globalThis as any).localStorage;
@@ -35,7 +35,7 @@ const deps: Deps = {
   plain: web ? null : { get: k => AsyncStorage.getItem(k), set: (k, v) => AsyncStorage.setItem(k, v) },
   known: () => sessionState(useSession, () => performance.now(), started),
   tabs: web ? { ok: !!(globalThis as any).navigator?.locks, run: f => (globalThis as any).navigator.locks.request('vibeloop.vault', f) } : undefined,
-  me, signedIn: () => useSession.getState().accounts.map(a => a.id), chats: () => { const c = useChat.getState(); return c.convsOf ? { account: c.convsOf.account, ids: c.convs.map(x => x.id) } : null; }, clock: () => performance.now(),
+  me, signedIn: storedAccounts, chats: () => { const c = useChat.getState(); return c.convsOf ? { account: c.convsOf.account, ids: c.convs.map(x => x.id) } : null; }, clock: () => performance.now(),
   fast: (salt, pin) => encodeBase64(nacl.hash(decodeUTF8(`${salt}:${pin}`))), newSalt: () => encodeBase64(nacl.randomBytes(16)),
   newKdf: async () => ({ salt: encodeBase64(nacl.randomBytes(16)), rounds: await rounds() }), wrap: async (f, k) => encodeBase64(await deriveKey(f, decodeBase64(k.salt), k.rounds)),
 };
@@ -48,7 +48,7 @@ useChat.subscribe((s, p) => { if (s.convs !== p.convs || s.convsOf !== p.convsOf
 /** Everything a rule needs, in one object. */
 export const vaultNow = () => { const v = useVault.getState(); return { on: feature('hiddenVault'), ready: v.ready && v.account === me(), ...lists(v), open: v.open }; };
 setVaultAnswer(id => mayLoad(vaultNow(), id));
-onLeave(() => useVault.getState().lock());   // before another account is active
+onLeave(() => useVault.getState().lock()); onEnter(() => useVault.getState().lock());   // before another account is active
 wireSession(useSession, useVault.getState());
 export function useVaultView() {
   const on = useFeature('hiddenVault'); const v = useVault(); const id = useSession(s => s.activeId);
@@ -84,7 +84,8 @@ export function VaultWait({ navigation }: { navigation?: any }) {
     <CBtn kind="ghost" title="Go back" style={{ marginTop: 12 }} onPress={() => (navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate?.('ChatMain'))} /></CScreen>;
 }
 
-const WHY = (v: VaultState) => v.why === 'read' ? 'This phone’s secure storage couldn’t be read, so chats stay closed. Nothing was changed.' : v.why ? (v.why === 'lost' ? 'This account had a vault on this phone, but its data is gone (a restored phone, or secure storage was cleared).' : 'The vault’s data on this phone can’t be understood.') + ' Chats stay closed until you reset the vault.' : v.ready ? 'This chat can’t be opened here.' : 'Loading…';
+const WAITS = 'Your chat list hasn’t loaded since the app was opened, so it can’t be told whether this belongs to your account. Connect to the internet, open Hush, and try again.';
+const WHY = (v: VaultState) => v.why === 'read' ? 'This phone’s secure storage couldn’t be read, so chats stay closed. Nothing was changed.' : v.why ? (v.why === 'lost' ? 'This account had a vault on this phone, but its data is gone (a restored phone, or secure storage was cleared).' : 'The vault’s data on this phone can’t be understood.') + ' Chats stay closed until you reset the vault.' : v.ready && v.waits ? WAITS : v.ready ? 'This chat can’t be opened here.' : 'Loading…';
 /** Reset shows the hidden chats again, so it needs the phone owner's own unlock (fingerprint / face / device PIN) first. A browser can't ask for that. */
 function Reset({ title, onError, mine = false }: { title: string; onError: (m: string) => void; mine?: boolean }) {
   const v = useVault(); if (web) return <Text style={[ct.small, { marginTop: 12 }]}>A browser can’t confirm that it’s you, so the vault can’t be reset here.</Text>;
@@ -122,6 +123,7 @@ function VaultPage({ navigation }: any) {
   useEffect(() => { v.load(); }, []);
   if (!on) return <CScreen><CHeader title="Hidden Vault" /><Text style={ct.small}>Hidden Vault is switched off.</Text></CScreen>;
   if (!v.ready) return <CScreen><CHeader title="Hidden Vault" /><Text style={ct.small}>{WHY(v)}</Text><Again /></CScreen>;
+  if (v.waits) return <CScreen><CHeader title="Hidden Vault" /><Text style={ct.small}>{WAITS} If your chats never load, you can confirm with this phone’s unlock and start a vault of your own: the chats that are in the old one come back to your list.</Text><CBtn kind="ghost" title="Load my chats" style={{ marginTop: 12 }} onPress={() => { chat.refreshConvs().catch(() => setErr('Your chats couldn’t be loaded. Check your connection.')); }} /><Reset title="Start my own vault" onError={setErr} />{err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10 }]}>{err}</Text> : null}</CScreen>;
   if (v.theirs) return <CScreen><CHeader title="Hidden Vault" /><Text style={ct.small}>This phone has a vault from before vaults were kept per account, and it isn’t known to be this account’s. Its PIN isn’t asked here. If it is yours, confirm with this phone’s unlock, then its PIN is asked. To start a vault of your own, confirm with this phone’s unlock: the other vault stays as it is; chats of this account that are in it come back to your list.</Text><Reset mine title="This vault is mine" onError={setErr} /><Reset title="Start my own vault" onError={setErr} />{err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10 }]}>{err}</Text> : null}</CScreen>;
   if (!v.saved) return (
     <CScreen><CHeader title="Hidden Vault" sub="On this phone only" />
