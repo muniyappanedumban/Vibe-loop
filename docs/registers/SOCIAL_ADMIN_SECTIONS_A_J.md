@@ -16,7 +16,10 @@ the per-key registry (PR #496: modes ON/OFF/READ_ONLY/MAINTENANCE, holds, rollou
 | I | Sharing / deep links | Websites | Websites (#310); All Switches | SITE_URL (deploy), /links/resolve (#339), public site sections (#341) | BUILT |
 | J | Location | India & Zones | Maps & Location; India Locations | places, orbit (opt-in), radius/polygon ad targeting (#346) | BUILT |
 
-Gaps found while mapping: none needing a NEW page. Two items depend on the owner:
+CORRECTION 29 Nov: this map was made by searching names, not by using each control. mediaDownloads (A) and creatorPassport (G) had NO control in
+admin/src, and the Switchboard list was hand-typed, so new keys could be missing or read ON while OFF. Fixed by vibeloop5's #375
+(task/admin-remarks-dendo-80, not merged yet). BUILT below means code exists on a branch, not that it was tested in admin.
+Gaps found while mapping: none known to need a NEW page. Two items depend on the owner:
 1. B: what the paid "watermark-free" download sells (vibeloop3's review of #339). Either (a) keep every original private
    when downloads are on and show a reduced/lightly-marked public copy, or (b) describe it honestly as
    "a clean copy of what's shown, without the label". The SKU stays proposed/OFF until decided.
