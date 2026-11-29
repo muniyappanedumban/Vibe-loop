@@ -126,8 +126,8 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
     except jwt.PyJWTError: raise HTTPException(401, "Sign-in expired — start again")
     if data.get("act") != "mfa": raise HTTPException(401, "Sign-in expired — start again")
     u = db.get(M.User, str(data["sub"]))
-    from .routes_deactivate import is_deactivated
-    if not u or (u.suspended and not is_deactivated(u)) or data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Sign-in expired — start again")
+    from .routes_deactivate import refused
+    if not u or refused(u) or data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Sign-in expired — start again")
     enforce("mfa_verify", u.id, client_ip(req))
     how = check_second_factor(db, u, b.code)
     if not how:

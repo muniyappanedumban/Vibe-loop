@@ -230,8 +230,8 @@ def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
         ato.failed(db, ident, ip, cands)
         raise HTTPException(401, "Wrong email or password")
     ato.succeeded(db, u, ident, req)
-    from .routes_deactivate import is_deactivated
-    if u.suspended and not is_deactivated(u): raise HTTPException(403, "Account suspended")   # a self-deactivated account comes back on sign-in
+    from .routes_deactivate import refused
+    if refused(u): raise HTTPException(403, "Account suspended")   # a self-deactivated account comes back on sign-in
     audit(db, u.handle, "auth.login")
     from .routes_security import sign_in_or_challenge
     return sign_in_or_challenge(db, u, req, "password", {"user": user_admin_json(u)})

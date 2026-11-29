@@ -3,13 +3,14 @@
   POST /me/deactivate   {confirm: "@handle", password? | totp?}   (accounts without a password: a sign-in from the last 10 min)
   → every device is signed out, push tokens removed, and the account is hidden everywhere a suspended account is hidden
     (profile 404, posts/Blinks/Moods out of feeds, search and the public site, no new messages, calls or follows), because it
-    reuses the same flag: users.suspended = True with settings.deactivatedAt (staff suspension sets settings.suspendedAt).
+    reuses the same flag: users.suspended = True with settings._deactivatedAt (staff suspension sets settings.suspendedAt).
   Reactivation: the next successful sign-in (password, email/SMS code) clears it — reactivate(). A staff suspension is never
   lifted this way: if settings.suspendedAt is present the account stays suspended.
 """
 import time
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
+from sqlalchemy import event
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -19,16 +20,33 @@ router = APIRouter()
 FRESH_SEC = 600
 
 
+# "_" keys are server-owned: PUT /settings can neither write nor read them, so nobody can plant this on their own account.
+KEY = "_deactivatedAt"
+
+@event.listens_for(M.User.suspended, "set", propagate=True)
+def _any_other_change_ends_it(u, value, old, initiator):
+    """Whatever sets `suspended` next (Speak Up, risk, admin, appeals, code not written yet) is a staff decision, so the marker goes:
+    signing in must never lift it. deactivate() sets the flag first and adds the marker afterwards."""
+    if (u.settings or {}).get(KEY): u.settings = {k: v for k, v in u.settings.items() if k != KEY}
+
+def refused(u: M.User) -> bool:
+    """For sign-in routes: suspended by staff. A self-deactivated account may come back."""
+    return bool(u.suspended and not is_deactivated(u))
+
 def is_deactivated(u: M.User) -> bool:
     s = u.settings or {}
-    return bool(u.suspended and s.get("deactivatedAt") and not s.get("suspendedAt"))
+    return bool(u.suspended and s.get(KEY) and not s.get("suspendedAt"))
 
 def reactivate(db: Session, u: M.User, how: str) -> bool:
     """Called on every successful sign-in. Returns True if the account was reactivated (caller commits)."""
     if not is_deactivated(u): return False
-    s = dict(u.settings or {}); at = s.pop("deactivatedAt", None); u.settings = s; u.suspended = False
-    from .routes_security import event
-    event(db, u, "account_reactivated", how)
+    db.flush(); db.refresh(u, with_for_update=True)   # a staff suspension may have landed meanwhile
+    if not is_deactivated(u):
+        if u.suspended: raise HTTPException(403, "Account suspended")
+        return False
+    at = (u.settings or {}).get(KEY); u.suspended = False   # the listener drops the marker
+    from .routes_security import event as sec_event
+    sec_event(db, u, "account_reactivated", how)
     db.add(M.Notice(user_id=u.id, kind="system", title="Welcome back", body="Your account is active again and visible to others."))
     audit(db, u.handle, "account.reactivate", f"{how} after {round((M.now_ms() - (at or M.now_ms())) / 86_400_000, 1)} d")
     return True
@@ -54,13 +72,15 @@ def deactivate(b: DeactivateIn, req: Request, authorization: str = Header(defaul
     else:
         try: ok = time.time() - int(decode_access(authorization.split(" ", 1)[1]).get("iat", 0)) <= FRESH_SEC
         except Exception: ok = False
-    if not ok: raise HTTPException(401, "Confirm it's you: enter your password or authenticator code (or sign in again first)")
+    if not ok: raise HTTPException(403, "Confirm it's you: enter your password or authenticator code (or sign in again first)")
     now = M.now_ms()
-    s = dict(u.settings or {}); s["deactivatedAt"] = now; u.settings = s; u.suspended = True
+    db.flush(); db.refresh(u, with_for_update=True)
+    if u.suspended: raise HTTPException(403, "Account suspended")
+    u.suspended = True; u.settings = {**(u.settings or {}), KEY: now}   # this order: see the listener
     for x in db.query(M.AuthSession).filter(M.AuthSession.user_id == u.id, M.AuthSession.revoked_at == None): x.revoked_at = now  # noqa: E711
     u.token_version = (u.token_version or 0) + 1
     db.query(M.PushToken).filter(M.PushToken.user_id == u.id).delete()
-    from .routes_security import event
-    event(db, u, "account_deactivated", (b.reason or "")[:120], client_ip(req))
+    from .routes_security import event as sec_event
+    sec_event(db, u, "account_deactivated", (b.reason or "")[:120], client_ip(req))
     audit(db, u.handle, "account.deactivate", (b.reason or "")[:120]); db.commit()
     return {"deactivated": True, "at": now, "howToReturn": "Sign in again with your password or a sign-in code to reactivate."}
