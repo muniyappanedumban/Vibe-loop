@@ -73,7 +73,7 @@ def test_a_proxy_is_not_used():
         socket._vibeloop_guard = flag
         for n, f in saved.items(): setattr(socket, n, f)
         for n, f in meth.items(): setattr(socket.socket, n, f)
-    assert env == {"KEEP": "1"} and not urllib.request.getproxies()
+    assert env == {"KEEP": "1"} and not set(urllib.request.getproxies()) - {"no"}   # NO_PROXY sends nothing anywhere
     f = getattr(urllib.request, "getproxies_macosx_sysconf", None); assert f is None or f.__module__ == G.__name__   # also on a Mac without a proxy
 def test_this_machine_works():
     n = len(G.hits)
@@ -127,6 +127,12 @@ def late(tmp_path):
 def test_run_after_the_last_test_is_red(tmp_path): rc, o = small_run(tmp_path, late(tmp_path), "-p", "late"); assert rc == 1 and "e5.invalid" in o
 def test_run_after_the_last_test_of_a_worker_is_red(tmp_path):
     import pytest; pytest.importorskip("xdist"); rc, o = small_run(tmp_path, late(tmp_path), "-p", "late", "-n", "2"); assert rc == 1 and "e5.invalid" in o
+def test_run_nothing_waits_but_the_thread(tmp_path): rc, o = small_run(tmp_path, LATE); assert rc == 1 and "e5.invalid" in o      # without the plugin that keeps the session open
+def test_run_nothing_waits_but_the_thread_in_a_worker(tmp_path):
+    import pytest; pytest.importorskip("xdist"); rc, o = small_run(tmp_path, LATE, "-n", "2"); assert rc == 1 and "e5.invalid" in o
+def test_run_a_thread_that_never_ends_does_not_hold_the_run(tmp_path):
+    import time
+    t0 = time.monotonic(); rc, o = small_run(tmp_path, "def test_a(): threading.Thread(target=time.sleep, args=(9,), daemon=True).start()\n"); assert rc == 0 and time.monotonic() - t0 < 8
 def test_run_swallowed_in_a_worker_is_red(tmp_path):
     import pytest; pytest.importorskip("xdist"); rc, o = small_run(tmp_path, "def test_a():\n" + OUT % "e7.invalid", "-n", "2"); assert rc == 1 and "e7.invalid" in o
 

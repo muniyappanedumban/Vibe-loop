@@ -2,13 +2,15 @@
 that was running FAILS at its teardown even when the app swallowed the error. Only host and test are named, never a key or a body.
 Installed by conftest before the app is imported. VIBELOOP_TESTS_OUTSIDE=1 switches it off (never in CI).
 Not seen: other programs (ffmpeg, curl, a Python we start), C libraries with their own sockets (libpq: tests/db_guard.py allows only a local
-database), and code that uses _socket directly. A call from a thread is put down to the test running at that moment."""
-import errno, ipaddress, os, socket, urllib.request
+database), and code that uses _socket directly. A call from a thread is put down to the test running at that moment. A thread still alive at the end is waited for, 3 s at most in all; what a daemon
+thread, or one that lives longer, tries after that is refused too, but nobody is told."""
+import errno, ipaddress, os, socket, threading, time, urllib.request
 import pytest
 
 OFF = "VIBELOOP_TESTS_OUTSIDE"
 hits: list[tuple[str, str]] = []   # (test, host)
 _seen = 0
+WAIT = 3.0
 
 def local(host) -> bool:
     if host is None: return True
@@ -75,7 +77,10 @@ def require_none():
 def pytest_runtest_teardown(item): require_none()   # after the fixtures: also what a swallowed error hid, beside the test's own failure
 def pytest_collection_finish(session): require_none()   # while importing
 @pytest.hookimpl(trylast=True)
-def pytest_sessionfinish(session):   # a thread that outlived the last test
+def pytest_sessionfinish(session):   # a thread that outlived the last test: the ones the process would wait for anyway are waited for here, at most WAIT seconds
+    end = time.monotonic() + WAIT
+    for t in threading.enumerate():
+        if t not in (threading.current_thread(), threading.main_thread()) and not t.daemon: t.join(max(0, end - time.monotonic()))
     why = new()
     if not why: return
     if hasattr(session.config, "workeroutput"): session.config.workeroutput["outside_network"] = why
