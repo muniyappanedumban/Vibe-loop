@@ -96,6 +96,8 @@ SETTINGS = [
     _s("limits.maxAccounts", "global", "Max accounts per email", "int", 5, True, min=1, max=10),
     _s("access.maintenance", "global", "Maintenance mode", "bool", False, True, "On: non-staff API calls get 503; the app shows the message."),
     _s("access.maintenanceMessage", "global", "Maintenance message", "str", "We're tuning things up — back soon.", maxLen=200),
+    _s("access.readOnly", "global", "Read-only mode", "bool", False, True, "On: everyone can browse and sign in; posting, messaging and payments wait (503). Staff exempt. Gentler than maintenance."),
+    _s("access.readOnlyMessage", "global", "Read-only message", "str", "VibeLoop is read-only for a short while — you can browse, posting will be back soon.", maxLen=200),
     _s("access.minAppVersion", "global", "Minimum app version", "version", "0.0.0", True, "Clients sending X-App-Version below this get 426 when force update is on."),
     _s("access.forceUpdate", "global", "Force update", "bool", False, True),
     _s("access.latestAppVersion", "global", "Latest app version (optional update)", "version", "0.0.0", False, "Apps older than this see a dismissible 'update available' note (EM-17-146). Use Minimum + Force update for required updates."),

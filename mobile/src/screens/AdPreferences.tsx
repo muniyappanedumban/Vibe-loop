@@ -26,7 +26,7 @@ export function AdPreferences() {
         <Card style={{ marginTop: S.md }}>
           <Row icon="close" title="Hide an ad" sub="Tap ••• on any sponsored post → Hide this ad" />
           <Row icon="flag" title="Report an ad" sub="Tap ••• → Report ad. Our team reviews every report." />
-          <Row icon="lock" title="Hush has no ads" sub="Chats, calls, Moods, Hoods and your Vault never show ads." />
+          <Row icon="lock" title="Ads in Hush stay outside your chats" sub="Hush can show a few labelled ads in the chat list, between Moods and in Channels. Never inside a chat, a call, Hoods or your Vault, and never based on what you write or who you talk to." />
         </Card>
       </>)}
     </Screen>{toast}</View>
