@@ -1,0 +1,83 @@
+"""Another person's file that isn't public can't be put in a post, comment or Blink, and the video worker never makes a public copy of it."""
+import os, secrets
+import pytest
+from sqlalchemy import func, select
+from app import models as M, render
+from app.db import SessionLocal
+
+
+def upload(owner, public=False, kind="video"):
+    mid, ext, mime = secrets.token_hex(12), *(("mp4", "video/mp4") if kind == "video" else ("jpg", "image/jpeg"))
+    with SessionLocal() as db: db.add(M.MediaFile(id=mid, owner_id=owner, mime=mime, size=5, kind=kind, duration_sec=3 if kind == "video" else None, public=public)); db.commit()
+    with open(os.path.join(render.media_dir(), f"{mid}.{ext}"), "wb") as f: f.write(b"bytes")
+    return f"/media/{mid}.{ext}"
+
+def is_public(url):
+    with SessionLocal() as db: return db.get(M.MediaFile, url[7:].split(".")[0]).public
+
+@pytest.fixture()
+def worker(monkeypatch):
+    """The worker without ffmpeg: `run` writes a file where the real one would."""
+    ran = []
+    def run(cmd):
+        ran.append(cmd)
+        with open(cmd[-1], "wb") as f: f.write(b"made")
+    monkeypatch.setattr(render, "FFMPEG", "ffmpeg"); monkeypatch.setattr(render, "run", run); monkeypatch.setattr(render, "has_audio", lambda p: False)
+    return ran
+
+def job(author, src, **more):
+    """A post that is already there, however it came to be, with its video waiting for the worker."""
+    with SessionLocal() as db:
+        p = M.Post(id=M.nid("p"), author_id=author, kind="motion", text="x", interest="Life", mood="Happy", tags=[], at=M.now_ms(), audience="public", media_url=src, media_kind="video"); db.add(p); db.flush()
+        row = M.KV(ns=render.NS, key=p.id, value={"postId": p.id, "src": src, "status": "queued", "attempts": 0, "at": M.now_ms(), "error": None, **more}); db.add(row); db.commit()
+        n = db.scalar(select(func.count()).select_from(M.MediaFile))
+        st = render.process(db, row); db.commit()
+        return st, db.scalar(select(func.count()).select_from(M.MediaFile)) - n
+
+WHERE = ["post", "quiet post", "comment", "blink"]
+def put(client, h, where, url):
+    if where == "comment":
+        pid = client.post("/posts", json={"kind": "thought", "text": "hi"}, headers=h).json()["id"]
+        return client.post(f"/posts/{pid}/comments", json={"text": "x", "mediaUrl": url}, headers=h).status_code
+    if where == "blink": return client.post("/sparks", json={"text": "x", "mediaUrl": url}, headers=h).status_code
+    return client.post("/posts", json={"kind": "photo", "text": "x", "mediaUrl": url, "audience": "quiet" if where == "quiet post" else "public"}, headers=h).status_code
+
+@pytest.mark.parametrize("where", WHERE)
+def test_somebody_elses_private_file_is_refused(client, riya, where):
+    url = upload("u4", kind="image")
+    assert put(client, riya, where, url) == 400
+    assert not is_public(url)
+
+@pytest.mark.parametrize("where", WHERE)
+@pytest.mark.parametrize("whose", ["own", "public"])
+def test_an_own_file_or_a_public_one_is_accepted(client, riya, where, whose):
+    url = upload("usr_riya", kind="image") if whose == "own" else upload("u4", public=True, kind="image")
+    if (where, whose) == ("comment", "public"): assert put(client, riya, where, url) == 400; return   # a comment takes own uploads only, as before
+    assert put(client, riya, where, url) == 200
+    assert is_public(url)
+
+def test_the_worker_makes_no_copy_of_somebody_elses_private_file(client, worker):
+    st, made = job("usr_riya", upload("u4"))
+    assert made == 0 and worker == [] and st == "failed"
+
+def test_nor_of_a_duets_other_half(client, worker):
+    st, made = job("usr_riya", upload("usr_riya", public=True), duet={"other": upload("u4"), "layout": "side"})
+    assert made == 0 and worker == [] and st == "failed"
+
+@pytest.mark.parametrize("gone", ["src", "other"])
+def test_a_file_without_a_record_is_not_read(client, worker, gone):
+    name = secrets.token_hex(12) + ".mp4"
+    with open(os.path.join(render.media_dir(), name), "wb") as f: f.write(b"x")
+    lost, mine = f"/media/{name}", upload("usr_riya", public=True)
+    st, made = job("usr_riya", lost) if gone == "src" else job("usr_riya", mine, duet={"other": lost, "layout": "side"})
+    assert made == 0 and worker == [] and st == "failed"
+
+@pytest.mark.parametrize("owner,public", [("usr_riya", False), ("usr_riya", True), ("u4", True)])
+def test_the_worker_still_makes_the_allowed_ones(client, worker, owner, public):
+    st, made = job("usr_riya", upload(owner, public))
+    assert made >= 1 and worker and st == "done"
+
+def test_the_worker_still_makes_a_duet_of_a_public_video(client, worker):
+    st, made = job("usr_riya", upload("usr_riya", public=True), duet={"other": upload("u4", public=True), "layout": "side"})
+    assert made >= 1 and worker and st == "done"
+
