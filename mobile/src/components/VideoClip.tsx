@@ -46,6 +46,7 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
   useEffect(() => { const sub = AppState.addEventListener('change', st => setFg(st === 'active')); return () => sub.remove(); }, []);
   const [paused, setPaused] = useState(false);   // only the seek bar sets it
   const wants = autoPlay && active && fg; const playing = wants && !paused;
+  const pausedNow = React.useRef(paused); pausedNow.current = paused; const speedNow = React.useRef(1); speedNow.current = edit?.speed || 1;
   const link = React.useRef(new SeekLink()); const sample = React.useRef<PlaySample | null>(null);
   const pauseBy = (p: boolean) => { sample.current?.pause(p); setPaused(p); }; const seekBy = (at: number) => { sample.current?.seeked(Date.now()); link.current.asked(at, Date.now()); };
   useEffect(() => { link.current.reset(); }, [uri]);
@@ -58,7 +59,7 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
   // Switch to the HLS stream (or another rung) once known, keeping the play position.
   useEffect(() => { if (once || (src === uri && !stream.renditions.length)) return; try { const now = player.currentTime ?? 0; const at = seek ? link.current.switching(now, Date.now()) : now; player.replace(src); player.currentTime = at; if (playing) player.play(); else player.pause(); } catch {} }, [src]);   // replace() starts by itself on the web
   // With the bar: the place is set again once the new source can play (set right after replace() it can be lost).
-  useEffect(() => { if (!seek) return; let sub: any; try { sub = player.addListener('statusChange', (ev: any) => { if (ev?.status !== 'readyToPlay') return; const at = link.current.ready(player.duration); if (at !== null) try { player.currentTime = at; } catch {} }); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player, seek]);
+  useEffect(() => { if (!seek) return; let sub: any; try { sub = player.addListener('statusChange', (ev: any) => { if (ev?.status !== 'readyToPlay') return; const at = link.current.ready(player.duration, player.currentTime, Date.now(), speedNow.current); if (at !== null) try { player.currentTime = at; } catch {} }); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player, seek]);
   const cb = React.useRef({ onReady, onError, ready: false }); cb.current.onReady = onReady; cb.current.onError = onError;
   useEffect(() => { cb.current.ready = false; if (!cb.current.onError) return; let sub: any; try { sub = player.addListener('statusChange', (ev: any) => { if (ev?.status === 'error') cb.current.onError?.(ev.error?.message ?? 'Could not play this video'); }); if (player.status === 'error') cb.current.onError('Could not play this video'); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player]);
   const [t, setT] = useState(e.trimStart || 0);
@@ -74,7 +75,7 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
   // #381 playback quality (Flicks only, aggregate): time from play request to first frame, and how often it stalled.
   useEffect(() => {
     if (!sound || !wants || once) return;   // not `playing`: a pause by the viewer is not a new start
-    const s1 = new PlaySample(Date.now()); sample.current = s1;
+    const s1 = new PlaySample(Date.now(), pausedNow.current); sample.current = s1;
     const subs: any[] = [];
     try {
       subs.push(player.addListener('playingChange', (ev: any) => { if (ev?.isPlaying ?? ev) s1.playing(Date.now()); }));

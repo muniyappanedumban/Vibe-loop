@@ -22,11 +22,12 @@ export const clock = (s: number) => { const n = Math.max(0, Math.floor(fin(s) ? 
 export const spoken = (last: number | null, t: number, still: boolean) => (still || last === null || Math.abs(t - last) >= 10 ? t : last);
 export const label = (r: Range, t: number) => `${clock(Math.max(r.a, Math.min(r.b, t)) - r.a)} of ${clock(r.b - r.a)}`;
 
-export const QUIET_MS = 2000;
+export const QUIET_MS = 2000, BACK_MS = 15_000, BACK_TRIES = 3;
 /** #381 sample of one playback. Loading that the person caused (a seek, a pause) is not a stall; a start they paused is not a sample. */
 export class PlaySample {
   private t0: number; started = -1; stalls = 0; private dropped = false; private paused = false; private seekAt = -Infinity;
-  constructor(now: number) { this.t0 = now; }
+  /** `paused`: it starts while the person has it paused (e.g. coming back to the app): when it plays says nothing about loading. */
+  constructor(now: number, paused = false) { this.t0 = now; this.paused = paused; this.dropped = paused; }
   playing(now: number) { if (this.started < 0) this.started = now - this.t0; }
   loading(now: number) { if (this.started >= 0 && !this.paused && now - this.seekAt >= QUIET_MS) this.stalls++; }
   seeked(now: number) { this.seekAt = now; }
@@ -35,14 +36,22 @@ export class PlaySample {
 }
 /** What VideoClip and its bar share without drawing: the place last asked for, and the place to return to once a new quality is ready. */
 export class SeekLink {
-  private target: { t: number; at: number } | null = null; private back: number | null = null;
-  asked(t: number, now: number) { this.target = { t, at: now }; if (this.back !== null) this.back = t; }
+  private target: { t: number; at: number } | null = null; private back: { t: number; at: number; tries: number } | null = null;
+  asked(t: number, now: number) { this.target = { t, at: now }; if (this.back) this.back = { t, at: now, tries: 0 }; }
   /** The source is being replaced: go on from the place asked for, if the player isn't there yet. A second switch keeps the first's place. */
   switching(reported: number, now: number): number {
-    const k = this.target, from = this.back ?? (k && !settled(k.t, reported, now - k.at) ? k.t : reported);
-    this.back = fin(from) ? from : 0; return this.back;
+    const k = this.target, from = this.back && now - this.back.at < BACK_MS ? this.back.t : (k && !settled(k.t, reported, now - k.at) ? k.t : reported);
+    this.back = { t: fin(from) ? from : 0, at: now, tries: 0 }; return this.back.t;
   }
-  /** The new source can play: the place to set again, once. A ready report without a length still belongs to the old or an empty source. */
-  ready(duration: unknown): number | null { if (this.back === null || !fin(duration) || duration <= 0) return null; const b = this.back; this.back = null; return b; }
+  /** The player says it can play: the place to set again, or null. Not once only, since the report may still be the old source's; but at most
+   *  BACK_TRIES times and BACK_MS long, and never when it is already there (counting what it has played since). */
+  ready(duration: unknown, reported: number, now: number, speed = 1): number | null {
+    const k = this.back; if (!k) return null; const gone = now - k.at;
+    if (gone >= BACK_MS) { this.back = null; return null; }
+    if (!fin(duration) || duration <= 0) return null;   // the old or an empty source
+    if (reported >= k.t - NEAR_S && reported <= k.t + (gone / 1000) * (speed > 0 ? speed : 1) + NEAR_S) { this.back = null; return null; }
+    if (++k.tries >= BACK_TRIES) this.back = null;
+    return k.t;
+  }
   reset() { this.target = null; this.back = null; }
 }
