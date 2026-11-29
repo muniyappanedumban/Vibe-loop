@@ -13,7 +13,7 @@ export function MutedAndBlocked() {
   const load = () => { setErr(null); call<any>('GET', `/me/content-prefs?module=${mod}`).then(setD).catch(e => setErr(e.message)); };
   useEffect(() => { setD(null); load(); }, [mod]);
   const undo = (id: number) => call('DELETE', `/me/content-prefs/${id}`).then(() => { show('Undone'); load(); }).catch(e => show(e.message, 'err'));
-  const unedge = (kind: 'block' | 'restrict', uid: string) => setEdge(p => call('POST', p), kind, uid, false).then(() => { useSocial.setState((st: any) => ({ [kind === 'block' ? 'blocked' : 'restricted']: (st[kind === 'block' ? 'blocked' : 'restricted'] ?? []).filter((x: string) => x !== uid) }) as any); show(kind === 'block' ? 'Unblocked' : 'Unrestricted'); load(); }).catch(e => show(e.message, 'err'));
+  const unedge = (kind: 'block' | 'restrict', uid: string) => setEdge((p, b) => call('POST', p, b), kind, uid, false).then(() => { useSocial.setState((st: any) => ({ [kind === 'block' ? 'blocked' : 'restricted']: (st[kind === 'block' ? 'blocked' : 'restricted'] ?? []).filter((x: string) => x !== uid) }) as any); show(kind === 'block' ? 'Unblocked' : 'Unrestricted'); load(); }).catch(e => show(e.message, 'err'));
   const name = (r: any) => (r.user ? `${r.user.name} (@${String(r.user.handle).replace(/^@/, '')})` : r.target);
   const mutes = (d?.items ?? []).filter((r: any) => r.kind === 'mute'); const hidden = (d?.items ?? []).filter((r: any) => r.kind === 'hide' || r.kind === 'ni');
   return (

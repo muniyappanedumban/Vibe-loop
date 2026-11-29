@@ -158,7 +158,7 @@ export function HushBlocked() {
   const [list, setList] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
   const load = useCallback(() => { setErr(null); call<any[]>('GET', '/me/blocked').then(setList).catch(e => setErr(e.message)); }, []);
   useFocusEffect(load);
-  const unblock = (x: any) => setEdge(p => call('POST', p), 'block', x.id, false).then(() => { setList(l => (l ?? []).filter(y => y.id !== x.id)); show(`Unblocked ${x.handle}`); }).catch(e => show(e.message, true));
+  const unblock = (x: any) => setEdge((p, b) => call('POST', p, b), 'block', x.id, false).then(() => { setList(l => (l ?? []).filter(y => y.id !== x.id)); show(`Unblocked ${x.handle}`); }).catch(e => show(e.message, true));
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Blocked" sub="They can't message, call or find you" />

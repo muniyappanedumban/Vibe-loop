@@ -1,14 +1,28 @@
-/** Block, restrict: the server's route only turns over what is there. Asked to block someone who is blocked already (a second tap, a retry after a lost answer, another
- *  device), it would unblock them. This asks for a state and doesn't stop before the server has said that it is so. One at a time per person. */
-export type EdgeKind = 'block' | 'restrict';
-type Post = (path: string) => Promise<{ on: boolean }>;
-const running = new Map<string, { want: boolean; p: Promise<void> }>();
-export function setEdge(post: Post, kind: EdgeKind, id: string, want: boolean): Promise<void> {
+/** Block, restrict, follow, save, join, remind. An older server only turns over what is there: asked to block someone who is blocked already (a second tap, a retry after
+ *  a lost answer, another device), it unblocks them. So the wanted state is sent ({on}; an older server ignores it) and the answer must say that it is so, else it is asked
+ *  again, a few times. Nothing may be shown as done before this resolves. One request at a time per person and kind. */
+export type EdgeKind = 'block' | 'restrict' | 'follow' | 'save' | 'join' | 'remind';
+export type EdgeAnswer = { on: boolean; state?: string };
+type Post = (path: string, body: { on: boolean }) => Promise<EdgeAnswer>;
+export const EDGE_TRIES = 3;
+const NOT: Record<EdgeKind, [string, string]> = {   // what it may be when it couldn't be confirmed: [wanted on, wanted off]
+  block: ['They are NOT blocked as far as we know', 'They may still be blocked'], restrict: ['They are NOT restricted as far as we know', 'They may still be restricted'],
+  follow: ['You may not be following', 'You may still be following'], save: ['It may not be saved', 'It may still be saved'], join: ['You may not have joined', 'You may still be a member'], remind: ['The reminder may be off', 'The reminder may still be on'],
+};
+export class Unconfirmed extends Error { constructor(kind: EdgeKind, want: boolean) { super(`Couldn’t confirm. ${NOT[kind][want ? 0 : 1]}. Please try again.`); } }
+/** A request to follow a private account is what was wanted, too. */
+const is = (kind: EdgeKind, a: EdgeAnswer): boolean => (kind === 'follow' ? a?.on === true || a?.state === 'following' || a?.state === 'requested' : a?.on === true);
+const running = new Map<string, { want: boolean; p: Promise<EdgeAnswer> }>();
+export function setEdge(post: Post, kind: EdgeKind, id: string, want: boolean): Promise<EdgeAnswer> {
   const k = `${kind}/${id}`; const now = running.get(k); if (now?.want === want) return now.p;   // a second tap: nothing is sent again
-  const before = now?.p ?? Promise.resolve();
+  const before: Promise<unknown> = now?.p ?? Promise.resolve();
   const p = before.catch(() => {}).then(async () => {
-    for (let i = 0; i < 3; i++) if ((await post(`/edges/${kind}/${encodeURIComponent(id)}`)).on === want) return;
-    throw new Error('Couldn’t be changed. Look at your muted and blocked list, and try again.');   // someone else keeps turning it over
+    for (let i = 0; i < EDGE_TRIES; i++) {
+      let a: EdgeAnswer; try { a = await post(`/edges/${kind}/${encodeURIComponent(id)}`, { on: want }); }
+      catch (e: any) { if (e?.status) throw e; throw new Unconfirmed(kind, want); }   // refused: the server's words; no answer: nobody knows
+      if (typeof a?.on === 'boolean' && is(kind, a) === want) return a;
+    }
+    throw new Unconfirmed(kind, want);
   });
   running.set(k, { want, p }); const done = () => { if (running.get(k)?.p === p) running.delete(k); }; p.then(done, done); return p;
 }
