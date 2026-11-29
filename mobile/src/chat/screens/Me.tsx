@@ -31,9 +31,9 @@ export function ChatMe({ navigation }: any) {
     <View style={{ flex: 1 }}><CScreen>
       <CTop title={tr('nav.ChatMe', 'Me')} right={feats.hushSettings !== false ? <CIconBtn name="gear" label="Hush settings" onPress={() => navigation.navigate('HushSettings')} /> : undefined} />
       <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.idCard}>
-        <Pressable onPress={() => navigation.navigate('EditProfile', { module: 'chat' })} accessibilityLabel="Edit profile"><CAvatar name={me?.name ?? ''} h={me?.hue ?? 180} size={60} uri={p?.avatar_chat ?? p?.avatar_social} /></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => navigation.navigate('EditProfile', { module: 'chat' })} accessibilityLabel="Edit profile"><CAvatar name={me?.name ?? ''} h={me?.hue ?? 180} size={60} uri={p?.avatar_chat ?? p?.avatar_social} /></Pressable>
         <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 20 }}>{p?.name ?? me?.name}</Text><Text style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700' }}>{p?.handle ?? me?.handle}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, marginTop: 2 }}>No phone number linked · ever</Text></View>
-        <Pressable onPress={() => navigation.navigate('MyCode')} style={s.qrBtn} accessibilityLabel="My code"><ChatIcon name="qr" size={22} color={CC.ink} /></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => navigation.navigate('MyCode')} style={s.qrBtn} accessibilityLabel="My code"><ChatIcon name="qr" size={22} color={CC.ink} /></Pressable>
       </LinearGradient>
 
       <Text style={[ct.tiny, { marginTop: 16, marginBottom: 8 }]}>ACCOUNTS · {sess.accounts.length}/{MAX_ACCOUNTS}</Text>
@@ -42,7 +42,7 @@ export function ChatMe({ navigation }: any) {
           <Fx key={a.id} on={moFan} kind="fan" trigger={i}><CRow title={a.name} sub={a.handle + (a.id === sess.activeId ? ' · active' : '')} right={a.id === sess.activeId ? <ChatIcon name="check" size={20} color={CC.teal} /> : (
             <View style={{ flexDirection: 'row', gap: 6 }}>
               <CBtn small title="Switch" onPress={() => switchAccount(a.id).then(() => { chat.reset(); chat.loadAll(); loadConfig(); show(`Now using ${a.handle}`); }).catch(e => show(e.message, true))} />
-              <Pressable onPress={() => forgetAccount(a.id).then(() => show('Account removed from this device'))} style={s.x} accessibilityLabel={`Remove ${a.handle}`}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => forgetAccount(a.id).then(() => show('Account removed from this device'))} style={s.x} accessibilityLabel={`Remove ${a.handle}`}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable>
             </View>)} /></Fx>))}
         <CBtn small kind="ghost" icon="plus" title={sess.accounts.length >= MAX_ACCOUNTS ? 'Account limit reached (5)' : 'Add another account'} disabled={sess.accounts.length >= MAX_ACCOUNTS} onPress={() => navigation.navigate('SignIn', { add: true })} />
       </CCard>
@@ -176,8 +176,8 @@ export function BubbleMojiGallery() {
           <CHeader title="BubbleMoji" sub={`1000 original chat emoji · ${list.length} shown`} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: 12 }}>{['All', ...BUBBLE_CATEGORIES].map(c => <CChip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>
         </View>}
-        renderItem={({ item }) => <Pressable onPress={() => setSel(item.id)} style={s.cell} accessibilityLabel={item.name}><BubbleMoji id={item.id} size={46} /></Pressable>} />
-      {sel ? <View style={s.sheet}><BubbleMoji id={sel} size={80} /><View style={{ flex: 1 }}><Text style={ct.h3}>{BUBBLEMOJI[sel - 1].name}</Text><Text style={ct.small}>#{sel} · {BUBBLEMOJI[sel - 1].category}</Text></View><Pressable onPress={() => setSel(null)} accessibilityLabel="Close"><ChatIcon name="close" /></Pressable></View> : null}
+        renderItem={({ item }) => <Pressable accessibilityRole="button" onPress={() => setSel(item.id)} style={s.cell} accessibilityLabel={item.name}><BubbleMoji id={item.id} size={46} /></Pressable>} />
+      {sel ? <View style={s.sheet}><BubbleMoji id={sel} size={80} /><View style={{ flex: 1 }}><Text style={ct.h3}>{BUBBLEMOJI[sel - 1].name}</Text><Text style={ct.small}>#{sel} · {BUBBLEMOJI[sel - 1].category}</Text></View><Pressable accessibilityRole="button" onPress={() => setSel(null)} accessibilityLabel="Close"><ChatIcon name="close" /></Pressable></View> : null}
     </View>
   );
 }

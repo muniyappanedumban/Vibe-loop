@@ -20,7 +20,7 @@ PAGES = [
     dict(slug="help-hub", module="both", kind="faq", order=1, title="Help Hub", summary="Quick answers to the stuff everyone asks.", items_kind="faq", items=HELP_FAQ,
          body="# Help Hub\nStuck? Start here. Still stuck? **Hit Us Up** and a real human gets back to you."),
     dict(slug="hit-us-up", module="both", kind="page", order=2, title="Hit Us Up", summary="Questions, feedback, problems — we're listening.", items_kind="contacts",
-         items=[{"label": "Email", "value": "support@vibeloop.app (placeholder — replace)", "type": "email"},
+         items=[{"label": "Email", "value": "support@dendo.store", "type": "email"},
                 {"label": "In-app ticket", "value": "Me → Speak Up → New ticket", "type": "ticket"}],
          body="# Hit Us Up\nGot a question, a bug, or an idea that slaps? Send it our way.\n\n- **Fastest:** open a ticket in the app (Speak Up → Complaint). You'll get updates right in your notices.\n- **Email:** see below — we reply on working days.\n\nReporting someone? Use **Speak Up** on their profile, Drop or message so we see the context."),
     dict(slug="house-rules", module="both", kind="page", order=3, title="House Rules", summary="Terms of use (draft). The deal for using VibeLoop.",

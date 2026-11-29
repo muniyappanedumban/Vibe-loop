@@ -65,7 +65,7 @@ export function ReleaseGate({ navigation, route }: any) {
         </Section>
         <Section title="Rights checklist">
           <Card>{items.filter(([k]) => k !== 'synthetic' || synth || true).map(([k, t]) => (
-            <Row key={k} icon={checks[k] ? 'check' : 'shield'} tint={checks[k] ? '#12A27C' : C.inkSoft} title={t} sub={k === 'synthetic' && !synth ? 'No synthetic media detected in this draft' : undefined} right={<Toggle value={checks[k]} onChange={v => setChecks({ ...checks, [k]: v })} label={t} />} />
+            <Row key={k} icon={checks[k] ? 'check' : 'shield'} tint={checks[k] ? '#0D795C' : C.inkSoft} title={t} sub={k === 'synthetic' && !synth ? 'No synthetic media detected in this draft' : undefined} right={<Toggle value={checks[k]} onChange={v => setChecks({ ...checks, [k]: v })} label={t} />} />
           ))}</Card>
         </Section>
         <View style={{ marginTop: S.xl }}>
@@ -111,7 +111,7 @@ export function Earnings({ navigation }: any) {
         <Card>{Object.entries(by).map(([k, v]) => <Row key={k} icon={k === 'tip' ? 'star' : k === 'product' ? 'download' : k === 'ticket' ? 'calendar' : k === 'membership' ? 'user' : 'loops'} title={k.replace('_', ' ').replace(/^./, c => c.toUpperCase())} right={<Text style={{ fontWeight: '700', color: C.ink }}>{money(v)}</Text>} />)}</Card>
       </Section>
       <Section title="Transactions">
-        {st.txns.map(t => <Row key={t.id} icon="cash" tint="#12A27C" title={`${t.from} · ${t.kind.replace('_', ' ')}`} sub={`${ago(t.at)} · fee ${money(t.fee)}`} right={<Text style={{ fontWeight: '700', color: '#12A27C' }}>+{money(t.gross - t.fee)}</Text>} />)}
+        {st.txns.map(t => <Row key={t.id} icon="cash" tint="#0D795C" title={`${t.from} · ${t.kind.replace('_', ' ')}`} sub={`${ago(t.at)} · fee ${money(t.fee)}`} right={<Text style={{ fontWeight: '700', color: '#0D795C' }}>+{money(t.gross - t.fee)}</Text>} />)}
       </Section>
       <Section title="Payout requests">
         {st.payouts.length ? st.payouts.map(p => p.status === 'paid' ? <Slide key={p.id} motionKey="both.payout_sent"><Row icon="send" title={`${money(p.amount)} → bank`} sub={`paid · ${ago(p.at)}`} /></Slide> : <Row key={p.id} icon="send" title={money(p.amount)} sub={`${p.status.replace('_', ' ')} · ${ago(p.at)}`} />) : <Text style={T.small}>No payouts yet.</Text>}

@@ -120,7 +120,7 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
             </View>)}
           <View style={st.foot}>
             {items.length > 1 && onSaveAll ? (
-              <Pressable onPress={() => setAll(a => !a)} accessibilityRole="switch" accessibilityState={{ checked: all }} style={st.allRow}>
+              <Pressable onPress={() => setAll(a => !a)} accessibilityRole="switch" accessibilityState={{ checked: all }} aria-checked={all} style={st.allRow}>
                 <View style={[st.check, all && { backgroundColor: brand, borderColor: brand }]}>{all ? <Icon name="check" size={13} color="#fff" stroke={2.6} /> : null}</View>
                 <Text style={st.allT}>Apply to all {items.length}</Text>
               </Pressable>) : <View style={{ flex: 1 }} />}
