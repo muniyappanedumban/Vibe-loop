@@ -108,6 +108,7 @@ class QuizIn(BaseModel):
 
 @router.post("/onboarding/quiz")
 def quiz(b: QuizIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     _need(db, u)
     picked = []
     for qid, oid in b.answers.items():
@@ -129,6 +130,7 @@ class InterestsIn(BaseModel):
 
 @router.put("/me/interests")
 def put_interests(b: InterestsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     canon = {i.lower(): i for i in INTERESTS}
     bad = [i for i in b.interests if i.lower() not in canon]
     if bad: raise HTTPException(400, f"Unknown interest: {', '.join(bad[:3])}")
@@ -145,6 +147,7 @@ class PresetIn(BaseModel):
 
 @router.post("/me/privacy-preset")
 def privacy_preset(b: PresetIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     _need(db, u); p = PRESETS[b.preset]
     from .private_account import set_private
     u.profile = {**(u.profile or {}), **p["profile"]}; set_private(u, p["profile"]["social_private"]); u.last_seen_visible = p["lastSeen"]
@@ -209,6 +212,7 @@ class ProgressIn(BaseModel):
 
 @router.post("/onboarding/progress")
 def progress(b: ProgressIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     _need(db, u)
     if b.step is not None and b.step not in STEPS: raise HTTPException(400, "Unknown step")
     ob = dict((u.social or {}).get("onboarding") or {})

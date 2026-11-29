@@ -269,6 +269,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     my_reacts = {r.post_id: r.key for r in db.scalars(select(M.PostReaction).where(M.PostReaction.user_id == u.id, M.PostReaction.post_id.in_([p.id for p in posts])))} if posts else {}
     pub = db.scalars(select(M.Publish).join(M.Loop).where(M.Loop.owner_id == u.id).order_by(M.Publish.at.desc()).limit(N)).all()
     from .private_account import for_app as privacy_for_app
+    from .routes_duet import duets_allowed
     soc = u.social or {}
     # PERF-2: reactions for all loops and the newest 100 messages of every chat, each in one query (was one per item)
     _rs = {}
@@ -289,7 +290,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         "assets": [{"id": a.id, "title": a.title, "kind": a.kind, "hue": a.hue, "synthetic": a.synthetic, "coreIdentity": a.core_identity, "versions": a.versions} for a in db.scalars(select(M.Asset).where(M.Asset.owner_id == u.id).limit(N))],
         "insights": [{"id": i.id, "text": i.text, "source": i.source, "corrected": i.corrected, "note": i.note} for i in db.scalars(select(M.Insight).where(M.Insight.owner_id == u.id).limit(N))],
         "published": [{"loopId": p.loop_id, "at": p.at, "visibility": p.visibility, "approver": p.approver, "tokenId": p.token_id} for p in pub],
-        "settings": public_settings(u.settings),
+        "settings": public_settings(u.settings), "duetsAllowed": duets_allowed(u),   # as the server acts on it; settings.allowDuets is only what was chosen
         "social": {
             "creators": [creator_json(o, fol.get(o.id, 0)) for o in others],
             "posts": posts_json(db, posts, u),
@@ -442,6 +443,7 @@ def put_settings(s: dict, u: M.User = Depends(current_user), db: Session = Depen
     u.settings = small_dict({**(u.settings or {}), **s}, "settings", 200, 65_536); audit(db, u.handle, "settings.change", ",".join(s)); db.commit(); return public_settings(u.settings)
 @app.put("/social-prefs")
 def put_social(s: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     small_dict(s, "social prefs")
     from .user_json import accept
     from .private_account import echoed, is_private

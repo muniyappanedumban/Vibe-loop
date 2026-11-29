@@ -31,10 +31,13 @@ def _enabled(db: Session, u: M.User):
     from .realtime import feature
     if not feature(db, u, "duets"): raise HTTPException(503, "Duets aren't turned on yet")
 
-def author_allows(db: Session, author: M.User, p: M.Post) -> bool:
+def duets_allowed(u: M.User) -> bool:
+    """For the whole account: never of someone under 18, else what they chose."""
     from .routes_trust import is_teen
-    if is_teen(author): return False
-    if (author.settings or {}).get("allowDuets") is False: return False
+    return not is_teen(u) and (u.settings or {}).get("allowDuets") is not False
+
+def author_allows(db: Session, author: M.User, p: M.Post) -> bool:
+    if not duets_allowed(author): return False
     return db.get(M.KV, (OFF, p.id)) is None
 
 def _original(db: Session, pid: str, u: M.User) -> tuple[M.Post, M.User]:

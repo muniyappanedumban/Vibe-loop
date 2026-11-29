@@ -214,6 +214,7 @@ class ProfilePatch(BaseModel):
     tagline: str | None = Field(default=None, max_length=40)  # owner device test #330: Digital Creator / Content Writer / custom
 @router.patch("/me/profile")
 def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     d = b.model_dump(exclude_unset=True)
     if "name" in d and d["name"] is not None: u.name = d.pop("name").strip()
     else: d.pop("name", None)

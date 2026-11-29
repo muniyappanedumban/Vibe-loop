@@ -538,6 +538,7 @@ def hidden_ads(u: M.User) -> list[str]: return list(((u.social or {}).get("adPre
 
 @router.post("/ads/{cid}/hide")
 def hide_ad(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     if not db.get(A.Campaign, cid): raise HTTPException(404, "Ad not found")
     soc = dict(u.social or {}); ap = dict(soc.get("adPrefs") or {})
     ap["hidden"] = [x for x in (ap.get("hidden") or []) if x != cid][-499:] + [cid]; soc["adPrefs"] = ap; u.social = soc
@@ -545,6 +546,7 @@ def hide_ad(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 
 @router.delete("/ads/{cid}/hide")
 def unhide_ad(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     soc = dict(u.social or {}); ap = dict(soc.get("adPrefs") or {})
     ap["hidden"] = [x for x in (ap.get("hidden") or []) if x != cid]; soc["adPrefs"] = ap; u.social = soc
     db.commit(); return {"ok": True, "hidden": len(ap["hidden"])}
@@ -563,6 +565,7 @@ def get_ad_prefs(u: M.User = Depends(current_user)):
 
 @router.put("/me/ad-preferences")
 def put_ad_prefs(b: AdPrefsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     if b.personalized and (u.profile or {}).get("teen"): raise HTTPException(403, "Personalized ads are always off for accounts under 18")
     soc = dict(u.social or {}); soc["adPrefs"] = {**(soc.get("adPrefs") or {}), "personalized": b.personalized}; u.social = soc
     audit(db, u.handle, "ads.prefs", f"personalized={b.personalized}"); db.commit()

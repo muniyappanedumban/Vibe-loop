@@ -22,6 +22,12 @@ def private_rows():
 
 def private_ids(db: Session) -> set[str]: return set(db.scalars(select(M.User.id).where(private_rows())))
 
+def fresh(db: Session, u: M.User) -> M.User:
+    """First thing in a route that writes u.profile or u.social: those are one JSON each, written whole, so a save that read them before another one
+    wrote would put the old values back ("private" off again, after a mood). From here on the row is this transaction's and read anew.
+    What was changed on u before this call would be lost: call it first."""
+    db.refresh(u, with_for_update={"key_share": True}); return u
+
 def set_private(u: M.User, on: bool):
     """The person's own decision, in words that say so: the profile switch or a privacy preset."""
     u.profile = {**(u.profile or {}), "social_private": on}

@@ -214,6 +214,7 @@ def get_dial(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.put("/me/feed-dial")
 def put_dial(b: DialIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     _on(db, u, "feedDial")
     old = (u.social or {}).get("feedDial") or {}
     boosts = old.get("boosts", True) if b.boosts is None else b.boosts

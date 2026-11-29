@@ -183,6 +183,7 @@ def my_personas(u: M.User = Depends(current_user), db: Session = Depends(get_db)
 
 @router.put("/me/personas")
 def put_personas(b: PersonasIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     need(db, u, "personas")
     ids = [i[:40] for i in dict.fromkeys(b.workIds) if i != u.id]
     if ids and len(set(db.scalars(select(M.User.id).where(M.User.id.in_(ids))))) != len(ids): raise HTTPException(400, "Unknown person on the work list")

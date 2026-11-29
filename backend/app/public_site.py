@@ -455,6 +455,7 @@ def get_seo(u: M.User = Depends(current_user)):
 
 @me_router.put("/me/seo")
 def put_seo(b: SeoIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     if b.indexProfile and not _visible_user(u): raise HTTPException(403, "Only public adult profiles can appear in search engines")
     s = dict(u.social or {}); pv = dict(s.get("privacy") or {}); pv["searchEngines"] = b.indexProfile; s["privacy"] = pv; u.social = s; db.commit()
     return get_seo(u)
