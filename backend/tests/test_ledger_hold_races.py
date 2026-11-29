@@ -158,6 +158,12 @@ def test_the_same_first_event_delivered_twice_at_once_is_one_whatever_it_belongs
     f = lambda db: D.open_dispute(db, "razorpay", "tw", None if own == "no order" else sale, 10000, "x", "t")  # noqa: E731
     w, r = behind(f, f); assert w and r["id"] == "razorpay:tw" and r["status"] == ("unmatched" if own == "no order" else "open")
     with SessionLocal() as db: assert db.query(M.KV).filter_by(ns=D.NS, key="razorpay:tw").count() == 1
+def test_the_second_delivery_finds_it_linked_and_keeps_no_dispute_locked(client, admin, sale):
+    """Without an order in the event: it was opened, and linked, while this delivery waited. The order comes before the dispute again."""
+    a = SessionLocal(); D._first(a, "razorpay:dp_w"); out = []
+    t = threading.Thread(target=lambda: out.append(hook(ev("lost")))); t.start(); t.join(0.7); assert t.is_alive()
+    a.add(M.KV(ns=D.NS, key="razorpay:dp_w", value={"id": "razorpay:dp_w", "provider": "razorpay", "providerRef": "dp_w", "orderId": sale, "amount": 10000, "status": "open", "reason": "x", "at": 1, "history": []})); a.commit(); a.close()
+    t.join(10); assert not t.is_alive() and dp()["status"] == "lost" and back(sale) == (10000, "chargeback")
 @pytest.mark.parametrize("phase,want", [("lost", (10000, "chargeback")), ("won", (0, "paid"))])
 def test_a_first_event_that_is_the_outcome_twice_at_once(client, sale, phase, want):
     r = together(lambda: hook(ev(phase, sale)), lambda: hook(ev(phase, sale))); assert not any(isinstance(x, Exception) for x in r) and dp()["status"] == phase and back(sale) == want and not is_held("u4")
