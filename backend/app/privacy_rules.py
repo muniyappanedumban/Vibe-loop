@@ -18,7 +18,9 @@ def rules(u): return {"hideOnlineFrom": [], "hideLastSeenFrom": [], "typingOffCh
 
 def hidden_presence(db, u) -> tuple[set, set]:
     r = rules(u)
-    return (set(r["hideOnlineFrom"]) if on(db, "online", 4) else set(), set(r["hideLastSeenFrom"]) if on(db, "lastseen", 4) else set())
+    from .user_json import HideAll
+    ids = lambda v: v if isinstance(v, HideAll) else set(v)   # noqa: E731  (an unreadable hide list hides from everyone)
+    return (ids(r["hideOnlineFrom"]) if on(db, "online", 4) else set(), ids(r["hideLastSeenFrom"]) if on(db, "lastseen", 4) else set())
 def typing_off(db, u, cid) -> bool: return on(db, "typing", 3) and cid in rules(u)["typingOffChats"]
 def receipts_off(db, u, cid) -> bool: return on(db, "receipts", 3) and cid in rules(u)["receiptsOffChats"]
 

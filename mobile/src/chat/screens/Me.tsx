@@ -1,6 +1,8 @@
 import { Fx, useMotion } from '../../lib/motion';
 import { useFeature } from '../../lib/config';
 import { IN_STATES, stateForPin, stateName } from '../../lib/india';
+import { lexName } from '../../lib/lexicon';
+import { useMeSections } from '../../screens/MeSections';
 import React, { useEffect, useMemo, useState } from 'react';
 import { switchModule } from '../../components/ModuleSwitch';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView } from 'react-native';
@@ -62,8 +64,6 @@ export function ChatMe({ navigation }: any) {
         <CRow icon="moon" title="Ghost Hours" sub="Hide online & typing indicators" right={<CToggle value={!!p?.ghost_hours} onChange={v => save({ ghost_hours: v })} label="Ghost hours" />} />
         <CRow icon="clock" title="Last seen" sub="Off = you also won't see others' last seen" right={<CToggle value={p?.last_seen_visible !== false} onChange={v => save({ last_seen_visible: v })} label="Last seen" />} />
         {feats.lifeReel !== false ? <CRow icon="spark" title="LifeReel" sub="Your VibeLoop story — Hush counts only if you choose" onPress={() => switchModule(navigation, 'social', { screen: 'LifeReel' })} /> : null}
-        {feats.calls !== false ? <CRow icon="phone" title="Ring Log" sub="Voice & Face Call history" onPress={() => navigation.navigate('CallLog')} /> : null}
-        {feats.liveCamera !== false ? <CRow icon="camera" title="Live Lens" sub="Camera with lenses · send Snaps" onPress={() => navigation.navigate('LiveCamera')} /> : null}
         {feats.e2ee !== false ? <CRow icon="lock" title="End-to-end encryption" sub="1:1 text is sealed on your device when both of you are on the app (NaCl box). No forward secrecy yet." /> : null}
         {feats.push !== false ? <CRow icon="bell" title="Push notifications" sub="Tap to (re)register this device" onPress={() => import('../../lib/push').then(m => m.registerPush()).then(r => alert(r.message))} /> : null}
         <CRow icon="check" title="Read receipts" right={<CToggle value={!!p?.chat_read_receipts} onChange={v => save({ chat_read_receipts: v })} label="Read receipts" />} />
@@ -73,19 +73,8 @@ export function ChatMe({ navigation }: any) {
       <Text style={[ct.tiny, { marginTop: 16, marginBottom: 8 }]}>FOCUS SWITCH</Text>
       <CCard><CRow icon="mute" title="Mute Glow, keep Hush" sub="Glow badges & alerts pause; Hush messages still arrive" right={<CToggle value={!!p?.focus_social_muted} onChange={v => save({ focus_social_muted: v }, v ? 'Focus on — Social is quiet' : 'Focus off')} label="Focus switch" />} /></CCard>
 
-      <Text style={[ct.tiny, { marginTop: 16, marginBottom: 8 }]}>MORE</Text>
-      <CCard>
-        <CRow icon="key" title="New @ID" sub="Once every 30 days" onPress={() => navigation.navigate('ChangeHandle')} />
-        <CRow icon="globe" title="Region & Lingo" sub={`${LANG_NAMES[useConfig.getState().cfg.resolvedFor.lang] ?? 'English'} · ${useConfig.getState().cfg.resolvedFor.country}`} onPress={() => navigation.navigate('LanguageRegion')} />
-        <CRow icon="spark" title="BubbleMoji" sub="1000 chat emoji" onPress={() => navigation.navigate('BubbleMojiGallery')} />
-        <CRow icon="star" title="Star Box" onPress={() => navigation.navigate('Starred')} />
-        <CRow icon="spark" title="Hush Extras" sub="Safe Arrival, Pacts, Hush Tab" onPress={() => navigation.navigate('HushExtras')} />
-        {feats.hushSettings !== false ? <CRow icon="gear" title="Hush Control Room" sub="All Hush settings: privacy, pings, chats, calls, security" onPress={() => navigation.navigate('HushSettings')} /> : null}
-        <CRow icon="shield" title="Lockdown" sub="Sessions, encryption status" onPress={() => navigation.navigate('ChatSecurity')} />
-        <CRow icon="board" title="Help & Support" sub="Help Hub, House Rules, Privacy Promise, SOS Lane" onPress={() => navigation.navigate('ContentHub')} />
-        <CRow icon="shield" title="Speak Up" sub="Report harassment or a problem" onPress={() => navigation.navigate('SpeakUp')} />
-        <CRow icon="clock" title="Outbox" sub="Messages & files waiting to send" onPress={() => navigation.navigate('Outbox')} />
-      </CCard>
+      {/* vlq #374: Hush Me groups (config menus.meSections, module chat) instead of one long MORE list */}
+      <HushSections navigation={navigation} />
       <CBtn kind="ghost" icon="close" title="Sign out of this account" style={{ marginTop: 16 }} onPress={() => signOut().then(() => navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'ChatMain' : 'SignIn' }] }))} />
     </CScreen>{toast}</View>
   );
@@ -204,4 +193,13 @@ export function Accounts({ navigation }: any) {
       <Text style={[ct.small, { marginTop: 10 }]}>Each account signs in with its own @ID and one-time code. Up to 5 accounts can share one email.</Text>
     </CScreen>{toast}</View>
   );
+}
+
+const HUSH_ICON: Record<string, any> = { chat: 'chats', shield: 'shield', camera: 'camera', bulb: 'board', gear: 'gear', star: 'star', send: 'send', clock: 'clock', lock: 'lock', user: 'user', smile: 'spark', flag: 'shield', globe: 'globe', spark: 'spark' };
+function HushSections({ navigation }: { navigation: any }) {
+  const secs = useMeSections('chat', navigation);
+  return <View style={{ marginTop: 16, gap: 8 }}>{secs.map(sec => <CCard key={sec.key}>
+    <CRow icon={HUSH_ICON[sec.icon] ?? 'more'} title={sec.label} sub={sec.rows.length === 1 ? (sec.rows[0].sub ?? lexName(sec.rows[0].label)) : sec.rows.map(r => lexName(r.label)).join(' · ')}
+      onPress={() => sec.rows.length === 1 ? navigation.navigate(sec.rows[0].route) : navigation.navigate('MeSection', { module: 'chat', key: sec.key })} />
+  </CCard>)}</View>;
 }
