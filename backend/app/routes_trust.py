@@ -44,6 +44,13 @@ def sec_event(db: Session, u: M.User, kind: str, detail: str = "", req: Request 
 
 def st(u: M.User) -> dict: return dict(u.settings or {})
 
+def suspend(u: M.User):
+    """A staff suspension: the appeal window counts from this decision."""
+    u.suspended = True; u.settings = {**(u.settings or {}), "suspendedAt": M.now_ms()}
+
+def unsuspend(u: M.User):
+    u.suspended = False; u.settings = {k: v for k, v in (u.settings or {}).items() if k != "suspendedAt"}
+
 def incident(db: Session, title: str, severity: str = "medium", kind: str = "auto", detail: str = "", user_id: str | None = None) -> M.Incident:
     i = M.Incident(title=title[:200], severity=severity, kind=kind, detail=detail, user_id=user_id, timeline=[{"at": M.now_ms(), "by": "system", "note": "opened"}])
     db.add(i); log.warning("incident %s [%s] %s", kind, severity, title)
@@ -360,7 +367,7 @@ def decide_appeal(aid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session
     if ap.status != "open": raise HTTPException(409, "Already decided")
     u = db.get(M.User, ap.user_id)
     if b.decision == "reverse":
-        if ap.kind == "ban": u.suspended = False
+        if ap.kind == "ban": unsuspend(u)
         elif ap.kind == "restrict": s = st(u); s.pop("restrictedUntil", None); u.settings = s
         elif ap.kind == "post" and (p := db.get(M.Post, ap.target)): p.hidden = False
         elif ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): m.scan_status = "clean"; m.scan_note = f"cleared on appeal by {a.handle}"
@@ -450,7 +457,7 @@ def admin_spam_act(fid: int, b: SpamActIn, a: M.User = Depends(STAFF), db: Sessi
     if b.action == "clear": f.status = "cleared"; s.pop("restrictedUntil", None)
     elif b.action == "unrestrict": s.pop("restrictedUntil", None); f.status = "cleared"
     elif b.action == "restrict": s["restrictedUntil"] = M.now_ms() + 7 * DAY; f.status = "actioned"
-    else: u.suspended = True; s["suspendedAt"] = M.now_ms(); f.status = "actioned"; u.token_version = (u.token_version or 0) + 1
+    else: suspend(u); s = st(u); f.status = "actioned"; u.token_version = (u.token_version or 0) + 1
     u.settings = s; audit(db, a.handle, f"spam.{b.action}", f"{u.handle} flag={fid}"); db.commit()
     return {"ok": True, "status": f.status}
 

@@ -671,10 +671,8 @@ def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Sessio
         if u.id == a.id and b["role"] != u.role: raise HTTPException(409, "You can't change your own role")
         u.role = b["role"]
     if "suspended" in b:
-        u.suspended = bool(b["suspended"]); s = dict(u.settings or {})
-        if u.suspended: s["suspendedAt"] = M.now_ms()
-        else: s.pop("suspendedAt", None)
-        u.settings = s
+        from .routes_trust import suspend, unsuspend
+        (suspend if b["suspended"] else unsuspend)(u)
     if "mfaRequired" in b: u.mfa_required = bool(b["mfaRequired"])
     audit(db, a.handle, "admin.user_update", f"{u.handle} {b}"); db.commit(); return user_admin_json(u)
 @app.get("/admin/reports")

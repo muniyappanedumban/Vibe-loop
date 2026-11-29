@@ -245,7 +245,8 @@ def do_action(db: Session, a: M.User, t: M.Ticket, action: str) -> str:
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "User not found")
     if u.role in STAFF_ROLES: raise HTTPException(400, "Staff accounts can't be suspended from Speak Up")
-    u.suspended = True; u.token_version = (u.token_version or 0) + 1
+    from .routes_trust import suspend
+    suspend(u); u.token_version = (u.token_version or 0) + 1
     return f"suspended {u.handle}"
 
 @router.patch("/admin/speakup/{tid}")

@@ -219,7 +219,8 @@ def resolve(fid: str, b: ResolveIn, a: M.User = Depends(RISK), db: Session = Dep
     elif b.action == "suspend":
         u = db.get(M.User, uid)
         if not u: raise HTTPException(404, "Account not found")
-        u.suspended = True; u.token_version = (u.token_version or 0) + 1; L.set_hold(db, uid, True, f"risk:{f.id} suspended", a.handle); f.status = "confirmed"
+        from .routes_trust import suspend
+        suspend(u); u.token_version = (u.token_version or 0) + 1; L.set_hold(db, uid, True, f"risk:{f.id} suspended", a.handle); f.status = "confirmed"
     elif b.action == "confirm": f.status = "confirmed"
     else:
         f.status = "dismissed"
