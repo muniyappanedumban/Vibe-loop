@@ -1,5 +1,5 @@
 """Cashfree Payouts v2 (sandbox in test mode). Our payout id is the transfer_id, which Cashfree treats as idempotent."""
-import httpx
+from ..resilience import http as httpx  # EM-21-032 circuit breaker per provider host
 from .common import TIMEOUT, ProviderError, hmac_b64, same, err_text
 
 API_VERSION = "2024-01-01"

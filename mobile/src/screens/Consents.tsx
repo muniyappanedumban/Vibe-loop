@@ -13,6 +13,7 @@ export function Consents({ navigation }: any) {
   const { c, load, give } = useConsents(); const [missing, setMissing] = useState<Record<string, boolean>>({}); const [loaded, setLoaded] = useState(false); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
   useEffect(() => { load().finally(() => setLoaded(true)); }, []);
   const setMarketing = async (on: boolean) => { setBusy(true); try { await give('marketing', on); show(on ? 'Offers & news on' : 'Withdrawn — no more offers or news'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const setVoice = async (on: boolean) => { setBusy(true); try { await give('voice', on); show(on ? 'Voice help on' : 'Withdrawn — voice help off'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Consents" sub="What you agreed to, and when" />
@@ -22,9 +23,9 @@ export function Consents({ navigation }: any) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ flex: 1 }}>
                 <Text style={T.h3}>{DOCS[d].title}</Text>
-                <Text style={[T.small, { marginTop: 2 }]}>{x.accepted ? `Accepted version ${x.acceptedVersion} · ${when(x.at)}` : x.acceptedVersion ? `Accepted an older version (${x.acceptedVersion}) — current is ${x.current}` : d === 'marketing' ? 'Not given' : 'Not accepted yet'}</Text>
+                <Text style={[T.small, { marginTop: 2 }]}>{x.accepted ? `Accepted version ${x.acceptedVersion} · ${when(x.at)}` : x.acceptedVersion ? `Accepted an older version (${x.acceptedVersion}) — current is ${x.current}` : d === 'marketing' || d === 'voice' ? 'Not given' : 'Not accepted yet'}</Text>
               </View>
-              {d === 'marketing' ? <Toggle value={!!x.accepted} onChange={v => !busy && setMarketing(v)} label="Offers and news" /> : null}
+              {d === 'marketing' ? <Toggle value={!!x.accepted} onChange={v => !busy && setMarketing(v)} label="Offers and news" /> : d === 'voice' ? <Toggle value={!!x.accepted} onChange={v => !busy && setVoice(v)} label="Voice help" /> : null}
             </View>
             <Text style={[T.small, { marginTop: 6 }]}>{DOCS[d].what}</Text>
             <Pressable onPress={() => openDoc(d).then(ok => !ok && setMissing(m => ({ ...m, [d]: true })))} accessibilityRole="link" style={{ marginTop: 6 }}><Text style={{ color: C.violet, fontWeight: '700' }}>Read it →</Text></Pressable>

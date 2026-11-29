@@ -12,14 +12,14 @@ export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 
   const list = useMemo(() => (kind === 'vibe' ? VIBEMOJI : BUBBLEMOJI).filter(m => !q || (m.name + ' ' + m.category).toLowerCase().includes(q.toLowerCase())), [kind, q]);
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={s.backdrop} onPress={onClose} accessibilityLabel="Close reactions" />
+      <Pressable accessibilityRole="button" style={s.backdrop} onPress={onClose} accessibilityLabel="Close reactions" />
       <View style={s.sheet}>
         <View style={s.grab} />
         <Text style={s.title}>{kind === 'vibe' ? 'VibeMoji' : 'BubbleMoji'} · {list.length}</Text>
         <TextInput value={q} onChangeText={setQ} placeholder="Search 1000 reactions" placeholderTextColor="#999" style={s.search} />
         <FlatList data={list} numColumns={7} keyExtractor={m => String(m.id)} initialNumToRender={70} windowSize={5} columnWrapperStyle={{ gap: 6 }} contentContainerStyle={{ gap: 6, paddingBottom: 30 }}
           renderItem={({ item }) => (
-            <Pressable onPress={() => { onPick(item.id); onClose(); }} style={s.cell} accessibilityLabel={item.name}>
+            <Pressable accessibilityRole="button" onPress={() => { onPick(item.id); onClose(); }} style={s.cell} accessibilityLabel={item.name}>
               {kind === 'vibe' ? <VibeMoji id={item.id} size={34} /> : <BubbleMoji id={item.id} size={34} />}
             </Pressable>)} />
       </View>

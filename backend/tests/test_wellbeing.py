@@ -23,3 +23,11 @@ def test_usage_and_limit(client, riya):
 def test_bedtime_window_wraps_midnight():
     assert W.in_window(1400, 1380, 420) and W.in_window(100, 1380, 420) and not W.in_window(600, 1380, 420)
     assert W.in_window(600, 540, 1020) and not W.in_window(1100, 540, 1020)
+
+def test_usage_split_glow_hush(client, riya):
+    client.post("/me/wellbeing/usage", headers=riya, json={"minutes": 10, "module": "glow"})
+    client.post("/me/wellbeing/usage", headers=riya, json={"minutes": 5, "module": "hush"})
+    s = client.post("/me/wellbeing/usage", headers=riya, json={"minutes": 2}).json()   # older app: no module
+    t = s["days"][-1]
+    assert t["glow"] >= 10 and t["hush"] >= 5 and t["minutes"] >= 17 and s["split"]["glow"] >= 10 and s["busiestDay"] == s["today"]
+    assert len(client.get("/me/wellbeing/status?days=30", headers=riya).json()["days"]) == 30
