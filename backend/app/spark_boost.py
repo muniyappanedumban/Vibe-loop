@@ -78,7 +78,8 @@ def _day(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezon
 def price(s: dict) -> int: return max(1, int(s["cpm"]) // 1000)
 
 def private(db: Session, uid: str) -> bool:
-    u = db.get(M.User, uid); return bool(u and (u.profile or {}).get("social_private"))
+    from .private_account import is_private   # the one answer, for both switches
+    return is_private(db.get(M.User, uid))
 
 def live(db: Session, kind: str, ids: list[str], now: int | None = None) -> dict[str, SparkBoost]:
     """Active boosts for these targets that can still deliver (budget/impressions left, window open)."""

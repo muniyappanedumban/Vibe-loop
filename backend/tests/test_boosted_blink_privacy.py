@@ -18,8 +18,13 @@ def blink(boost=True, author="u5", close=False, **kw):
 def pref(db, kind, tt, target):
     from app.content_prefs import ContentPref
     db.add(ContentPref(user_id="usr_riya", module="glow", kind=kind, target_type=tt, target=target))
-def go_private(uid="u5"):
-    with SessionLocal() as db: u = db.get(M.User, uid); u.profile = {**(u.profile or {}), "social_private": True}; db.commit()
+SWITCHES = ["hush", "glow"]   # the two "private account" switches: both count
+def go_private(which="hush", on=True, uid="u5"):
+    with SessionLocal() as db:
+        u = db.get(M.User, uid)
+        if which == "hush": u.profile = {**(u.profile or {}), "social_private": on}
+        else: u.social = {**(u.social or {}), "privacy": {**((u.social or {}).get("privacy") or {}), "privateAccount": on}}
+        db.commit()
 def charged():
     with SessionLocal() as db: return db.query(SB.BoostImpression).count()
 
@@ -46,23 +51,26 @@ def test_awarding_one_for_close_friends_is_refused(client, admin):
     r = lambda i: client.post("/admin/boosts/award", json={"targetKind": "blink", "targetId": i, "impressions": 10, "reason": "community pick"}, headers=admin).status_code  # noqa: E731
     assert r(a) == 400 and r(b) == 200
 
+@pytest.mark.parametrize("which", SWITCHES)
 @pytest.mark.parametrize("follows", [True, False])
-def test_a_private_accounts_blink_is_never_boosted(tray, follows):
-    i = blink(); go_private()
+def test_a_private_accounts_blink_is_never_boosted(tray, follows, which):
+    i = blink(); go_private(which)
     with SessionLocal() as db:
         db.query(M.Edge).filter_by(kind="follow", user_id="usr_riya", target="u5").delete()
         if follows: db.add(M.Edge(kind="follow", user_id="usr_riya", target="u5"))
         db.commit()
     t = tray(); assert ((i, False) in t) is follows and (i, True) not in t and charged() == 0
 @pytest.mark.parametrize("kind", ["post", "blink"])
+@pytest.mark.parametrize("which", SWITCHES)
 @pytest.mark.parametrize("is_private,code", [(True, 400), (False, 200)])
-def test_a_private_account_cannot_buy_or_be_given_one(client, admin, kind, is_private, code):
+def test_a_private_account_cannot_buy_or_be_given_one(client, admin, kind, is_private, code, which):
+    """The allowed case has the switch stored as off, not missing."""
     from tests.test_spark_boost import post
     on(client, admin); h, _ = creator_wallet(client, admin); a, b = (post("u5"), post("u5")) if kind == "post" else (blink(False), blink(False))
-    if is_private: go_private()
+    go_private(which, is_private)
     assert client.post("/boosts", json={"targetKind": kind, "targetId": a, "budget": 10000}, headers=h).status_code == code
     assert client.post("/admin/boosts/award", json={"targetKind": kind, "targetId": b, "impressions": 10, "reason": "community pick"}, headers=admin).status_code == code
-@pytest.mark.parametrize("how,boosted,seen", [("nothing", True, True), ("private", False, True), ("muted", False, False), ("not interested", False, False), ("hidden", False, False), ("circle", False, None)])
+@pytest.mark.parametrize("how,boosted,seen", [("nothing", True, True), ("private", False, True), ("private glow", False, True), ("muted", False, False), ("not interested", False, False), ("hidden", False, False), ("circle", False, None)])
 def test_boosted_posts_the_same(client, admin, riya, how, boosted, seen):
     """The feed only boosts candidates that passed the filters; a private account's post (here: followed) is not boosted."""
     from tests.test_spark_boost import item, post
@@ -73,5 +81,5 @@ def test_boosted_posts_the_same(client, admin, riya, how, boosted, seen):
         if how == "muted": pref(db, "mute", "author", "u5")
         elif how in ("not interested", "hidden"): pref(db, "ni" if how == "not interested" else "hide", "post", pid)
         db.commit()
-    if how == "private": go_private()
+    if how.startswith("private"): go_private("glow" if how.endswith("glow") else "hush")
     it = item(client, riya, pid); assert bool(it and it.get("boosted")) is boosted and charged() == int(boosted) and (seen is None or bool(it) is seen)
