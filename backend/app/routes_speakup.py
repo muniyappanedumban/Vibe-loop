@@ -103,7 +103,7 @@ def target_info(db: Session, t: M.Ticket) -> dict | None:
     if ty == "post":
         p = db.get(M.Post, tid); return {"label": p.text[:80], "userId": p.author_id, "hidden": p.hidden} if p else None
     if ty == "message":
-        m = db.get(M.ChatMsg, tid); return {"label": m.text[:80], "userId": m.sender, "deleted": m.deleted} if m else None
+        m = db.get(M.ChatMsg, tid); return {"label": "[deleted message]" if m.deleted else "[message not shown]" if t.category == "legal_order" else m.text[:80], "userId": m.sender, "deleted": m.deleted} if m else None
     if ty == "product":
         p = db.get(M.Product, tid); return {"label": p.title, "userId": p.creator_id, "active": p.active} if p else None
     if ty == "hood":

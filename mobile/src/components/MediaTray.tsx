@@ -22,11 +22,12 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
   const [menu, setMenu] = useState(false);
   const run = async (src: 'gallery' | 'camera', only?: 'images' | 'videos', replaceId?: string) => {
     setMenu(false);
+    if (tray.isLocked()) return;
     try {
       const left = replaceId ? 1 : tray.max - tray.items.length; if (left <= 0) return onError?.(`Up to ${tray.max} items`);
       const got = await pickMany(src, { allow: only ?? allow, max: left, maxVideoSec });
       if (!got.length) return;
-      if (replaceId) tray.replace(replaceId, got[0]); else tray.add(got);
+      if (!(replaceId ? tray.replace(replaceId, got[0]) : tray.add(got))) onError?.('Your media is being posted, so it was not changed');
     } catch (e: any) { onError?.(e?.message ?? 'Could not open the picker'); }
   };
   const opt = (icon: IconName, label: string, onPress: () => void) => (
@@ -38,7 +39,7 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }}>
         {tray.items.map((it, i) => (
           <View key={it.id} style={{ width: size }}>
-            <Pressable onPress={() => (editable ? setEditId(it.id) : run('gallery', undefined, it.id))} accessibilityRole="button" accessibilityLabel={editable ? `Edit item ${i + 1}: size, crop, filter` : `Replace item ${i + 1}`} style={[st.thumb, { width: size, height: size, borderColor: it.status === 'failed' ? k.bad : k.line }]}>
+            <Pressable disabled={tray.locked} onPress={() => (editable ? setEditId(it.id) : run('gallery', undefined, it.id))} accessibilityRole="button" accessibilityLabel={editable ? `Edit item ${i + 1}: size, crop, filter` : `Replace item ${i + 1}`} style={[st.thumb, { width: size, height: size, borderColor: it.status === 'failed' ? k.bad : k.line }]}>
               {it.file.kind === 'image' ? <EditedMedia uri={it.file.uri} edit={toApiEdit(it.edit, it.file.width, it.file.height) ?? { rotate: 0, flip: false, srcAr: rotatedAr(it.file.width, it.file.height) }} width={size - 3} height={size - 3} />
                 : <View style={[StyleSheet.absoluteFill, { backgroundColor: '#101828', alignItems: 'center', justifyContent: 'center' }]}><Icon name="play" size={22} color="#fff" /></View>}
               {!isNoEdit(it.edit) ? <View style={[st.edited, { backgroundColor: k.brand }]}><Icon name="wand" size={11} color="#fff" /></View> : null}
@@ -46,28 +47,28 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
               {it.file.kind === 'video' && it.file.durationSec ? <Text style={st.dur}>{fmtDur(it.file.durationSec)}</Text> : null}
               {it.status === 'uploading' ? <View style={st.progWrap}><View style={[st.prog, { width: `${Math.round(it.progress * 100)}%`, backgroundColor: k.brand }]} /></View> : null}
               {it.status === 'done' ? <View style={[st.ok, { backgroundColor: C.money }]}><Icon name="check" size={12} color="#fff" stroke={2.6} /></View> : null}
-              {it.status === 'failed' ? <Pressable onPress={() => tray.retry(it.id).catch(() => {})} accessibilityRole="button" accessibilityLabel={`Retry upload ${i + 1}`} style={st.failed}>
+              {it.status === 'failed' ? <Pressable disabled={tray.locked} onPress={() => tray.retry(it.id).catch(() => {})} accessibilityRole="button" accessibilityLabel={`Retry upload ${i + 1}`} style={st.failed}>
                 <Icon name="undo" size={18} color="#fff" /><Text style={st.failedT}>Retry</Text></Pressable> : null}
             </Pressable>
             <View style={st.row}>
-              <Pressable onPress={() => tray.move(it.id, -1)} disabled={i === 0} accessibilityRole="button" accessibilityLabel={`Move item ${i + 1} earlier`} hitSlop={6} style={st.arrow}><Text style={[st.mini, { color: i === 0 ? k.line : k.muted }]}>‹</Text></Pressable>
-              <Pressable onPress={() => tray.remove(it.id)} disabled={it.status === 'uploading'} accessibilityRole="button" accessibilityLabel={`Remove item ${i + 1}`} hitSlop={6} style={st.arrow}><Icon name="close" size={14} color={k.muted} /></Pressable>
-              <Pressable onPress={() => tray.move(it.id, 1)} disabled={i === tray.items.length - 1} accessibilityRole="button" accessibilityLabel={`Move item ${i + 1} later`} hitSlop={6} style={st.arrow}><Text style={[st.mini, { color: i === tray.items.length - 1 ? k.line : k.muted }]}>›</Text></Pressable>
+              <Pressable onPress={() => tray.move(it.id, -1)} disabled={tray.locked || i === 0} accessibilityRole="button" accessibilityLabel={`Move item ${i + 1} earlier`} hitSlop={6} style={st.arrow}><Text style={[st.mini, { color: i === 0 ? k.line : k.muted }]}>‹</Text></Pressable>
+              <Pressable onPress={() => tray.remove(it.id)} disabled={tray.locked || it.status === 'uploading'} accessibilityRole="button" accessibilityLabel={`Remove item ${i + 1}`} hitSlop={6} style={st.arrow}><Icon name="close" size={14} color={k.muted} /></Pressable>
+              <Pressable onPress={() => tray.move(it.id, 1)} disabled={tray.locked || i === tray.items.length - 1} accessibilityRole="button" accessibilityLabel={`Move item ${i + 1} later`} hitSlop={6} style={st.arrow}><Text style={[st.mini, { color: i === tray.items.length - 1 ? k.line : k.muted }]}>›</Text></Pressable>
             </View>
           </View>))}
         {!tray.full ? (
-          <Pressable onPress={() => (camera ? setMenu(m => !m) : run('gallery'))} accessibilityRole="button" accessibilityLabel="Add photos or videos" style={[st.add, { width: size, height: size, borderColor: k.brand, backgroundColor: k.soft }]}>
+          <Pressable disabled={tray.locked} onPress={() => (camera ? setMenu(m => !m) : run('gallery'))} accessibilityRole="button" accessibilityLabel="Add photos or videos" style={[st.add, { width: size, height: size, borderColor: k.brand, backgroundColor: k.soft }]}>
             <Icon name="plus" size={24} color={k.brand} stroke={2.4} />
             <Text style={[st.addT, { color: k.brand }]}>{tray.items.length ? `${tray.items.length}/${tray.max}` : 'Add'}</Text>
           </Pressable>) : null}
       </ScrollView>
-      {menu ? (
+      {menu && !tray.locked ? (
         <View style={st.menu}>
           {opt('image', 'Gallery', () => run('gallery'))}
           {allow !== 'videos' ? opt('camera', 'Photo', () => run('camera', 'images')) : null}
           {allow !== 'images' ? opt('film', 'Record', () => run('camera', 'videos')) : null}
         </View>) : null}
-      {editable ? <MediaEditor visible={!!editId} items={tray.items} startId={editId ?? undefined} onClose={() => setEditId(null)} tone={tone} allowedFilters={allowedFilters}
+      {editable ? <MediaEditor visible={!!editId && !tray.locked} items={tray.items} startId={editId ?? undefined} onClose={() => setEditId(null)} tone={tone} allowedFilters={allowedFilters}
         onSave={tray.setEdit} onSaveAll={tray.editAll} onReplace={id => run('gallery', undefined, id)} onRemove={tray.remove} key={editId ?? 'none'} /> : null}
       {tray.items.some(x => x.status === 'failed') ? <Text style={[st.hint, { color: k.bad }]}>Some uploads failed — tap Retry on the item, or remove it.</Text>
         : tray.items.length ? <Text style={[st.hint, { color: k.muted }]}>{editable ? 'Tap to edit size, crop & filter' : 'Tap to replace'}{tray.items.length > 1 ? ' · ‹ › to reorder' : ''}</Text> : null}
