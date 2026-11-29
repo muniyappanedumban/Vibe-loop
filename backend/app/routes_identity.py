@@ -163,6 +163,7 @@ def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
     if not u.verified and u.phone and not u.phone_verified and (u.password_hash or "!").startswith("!"):
         db.commit(); raise HTTPException(403, "Finish sign-up: verify your phone number too")  # a phone sign-up is active only when both are verified
     if not u.verified: SP.room(db, u.email)
+    if not u.verified and channel != "email" and not u.email_verified: db.rollback(); raise HTTPException(403, "Finish sign-up: confirm your email too")      # no session, the code is left as it was
     if channel == "email" and SP.waits_for_second_step(db, u):
         from .routes_security import sign_in_or_challenge
         audit(db, u.handle, "auth.otp_login", channel); return sign_in_or_challenge(db, u, req, "email code")
