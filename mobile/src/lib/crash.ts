@@ -14,7 +14,7 @@ export function startSession() {
   const { apiUrl } = useSession.getState(); if (!apiUrl) return;
   sessionId = newId(); lastActive = Date.now();
   fetch(`${apiUrl}/client-sessions`, { method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ sessionId, appVersion: APP_VERSION, platform: `${Platform.OS} ${Platform.Version ?? ''}`.trim() }) }).catch(() => {});
+    body: JSON.stringify({ sessionId, appVersion: APP_VERSION, platform: `${Platform.OS} ${Platform.Version ?? ''}`.trim() }) }).then(r => r.text()).catch(() => {});   // read the answer: an unread one can stay open
 }
 export function onAppState(state: string) {
   if (state === 'active') { if (!sessionId || Date.now() - lastActive > SESSION_GAP_MS) startSession(); lastActive = Date.now(); }
@@ -30,7 +30,7 @@ export function report(e: unknown, fatal = false, route?: string) {
   fetch(`${apiUrl}/client-errors`, { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ source: 'mobile', message: `${err.name}: ${err.message}`.slice(0, 2000), stack: (err.stack ?? '').slice(0, 20000), route,
       appVersion: APP_VERSION, platform: `${Platform.OS} ${Platform.Version ?? ''}`.trim(), fatal, ...(fatal && sessionId ? { sessionId } : {}) }) })
-    .catch(() => {}).finally(() => { sending--; });
+    .then(r => r.text()).catch(() => {}).finally(() => { sending--; });
 }
 
 const EU = (globalThis as any).ErrorUtils;
