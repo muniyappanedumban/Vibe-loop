@@ -144,14 +144,15 @@ def test_who_asked_for_money_may_not_close_it(client, admin, action, mine, code)
     rid = approval(); put(rid, status="unclear", action=action, requested_by="usr_admin" if mine else "usr_riya")
     assert client.post(f"/admin/approvals/requests/{rid}/close", json={"note": "checked the dashboard"}, headers=admin).status_code == code and stored(rid).status == ("closed" if code == 200 else "unclear")
 @pytest.mark.parametrize("on", [True, False])
-def test_the_payout_list_shows_a_hold_and_refuses_nothing(client, admin, riya, on):
+def test_the_payout_list_shows_a_hold_and_approving_waits(client, admin, riya, on):
     from app import ledger as L
     from tests.test_payouts_kyc import KYC, approve, request_payout, setup
     setup(client, admin); client.put("/me/kyc", json=KYC, headers=riya); client.post("/admin/kyc/usr_riya", json={"status": "verified"}, headers=admin); pid = request_payout(client, riya).json()["id"]
     if on:
         with SessionLocal() as db: L.set_hold(db, "usr_riya", True, "card dispute", "@x"); db.commit()
     row = lambda: next(p for p in client.get("/admin/payouts", headers=admin).json() if p["id"] == pid)  # noqa: E731
-    h = row()["hold"]; assert (h and (h["reason"], h["by"])) == (("card dispute", "@x") if on else None); approve(client, admin, pid); assert row()["status"] == "approved"
+    h = row()["hold"]; assert (h and (h["reason"], h["by"])) == (("card dispute", "@x") if on else None); t = client.post("/admin/approvals", headers=admin, json={"action": "payout", "payload": f"decide:{pid}:approved"}).json()["token"]
+    r = client.post(f"/admin/payouts/{pid}/decide", headers=admin, json={"decision": "approved", "approvalToken": t}); assert (r.status_code, row()["status"]) == ((409, "pending_review") if on else (200, "approved"))   # owner decision 42
 
 @pytest.mark.parametrize("first,code,state", [("nothing", 502, "approved"), ("paid", 503, "paid"), ("failed", 503, "failed"), ("ref", 503, "processing")])
 def test_a_refusal_is_clear_only_if_nothing_came_before_it(client, admin, riya, monkeypatch, first, code, state):
