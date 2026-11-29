@@ -64,6 +64,7 @@ def start_loops(stop):
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
                      ("retention", retention_loop), ("softlaunch", softlaunch_loop), ("leadforms", _leads_loop()), ("deadletter", deadletter_loop)):
         jobs.start(name, fn, stop)
+    from .scheduled_notices import loop as _sched_loop; jobs.start("schednotices", _sched_loop, stop)  # scheduled chat messages: notify once on release
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
 @asynccontextmanager

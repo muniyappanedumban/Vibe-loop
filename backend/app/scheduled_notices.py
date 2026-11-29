@@ -1,0 +1,85 @@
+"""Scheduled chat messages: tell people once, when the message becomes visible (owner-approved, 29 Nov).
+
+The claim (kv ns "sched_sent", key = message id) and the notices are written in ONE transaction, so a crash keeps both or
+neither: the in-app notice is exact. The push leaves after commit like every other notice push, so it is at-most-once.
+The first run stores a start marker and ignores anything due before it; otherwise a deploy would announce old messages.
+Everything is re-checked at release: deleted, expired, sender suspended / left / not allowed to post, and per person: still a
+member, not suspended, not muted, not a pending request, no block either way. Sealed text is never put in a notice."""
+import logging, threading
+from sqlalchemy import select, or_, and_
+from sqlalchemy.dialects.postgresql import insert
+from .db import SessionLocal
+from . import models as M
+
+log = logging.getLogger("vibeloop.scheduled")
+NS, START = "sched_sent", "_start"
+
+
+def _start(db) -> int:
+    now = M.now_ms()
+    db.execute(insert(M.KV).values(ns=NS, key=START, value={"at": now}).on_conflict_do_nothing(index_elements=[M.KV.ns, M.KV.key]))
+    db.commit()
+    return int(db.scalar(select(M.KV).where(M.KV.ns == NS, M.KV.key == START)).value["at"])
+
+
+def _recipients(db, c: M.Conv, sender: M.User) -> list[M.User]:
+    from .routes_chat import my_state
+    ids = [i for i in c.members if i != sender.id]
+    if not ids: return []
+    blocked = {e.target if e.user_id == sender.id else e.user_id for e in db.scalars(select(M.Edge).where(M.Edge.kind == "block", or_(
+        and_(M.Edge.user_id == sender.id, M.Edge.target.in_(ids)), and_(M.Edge.target == sender.id, M.Edge.user_id.in_(ids)))))}
+    out = []
+    for t in db.scalars(select(M.User).where(M.User.id.in_(ids))):
+        st = my_state(c, t.id)
+        if not (t.suspended or t.id in blocked or st.get("muted") or st.get("request")): out.append(t)
+    return out
+
+
+def _notify(db, m: M.ChatMsg, c: M.Conv, u: M.User):
+    import re
+    from .v2common import chat_notice
+    who = _recipients(db, c, u)
+    if not c.group:
+        body = {"viewonce": "View-once message", "snap": "Sent you a snap", "voice": "Voice note"}.get(m.kind) or ("Sent a file" if m.kind == "file" and not m.text else (m.text or "New message")[:80])
+        for t in who: chat_notice(db, t.id, "message", f"New message from {u.name}", "New message" if m.enc else body, "ChatThread", {"id": c.id})
+    elif "@" in (m.text or "") and not m.enc:   # groups: @mentions only, exactly as for a message sent now
+        handles = {"@" + h.lower() for h in re.findall(r"@([a-z0-9._]{3,20})", m.text.lower())}
+        for t in who:
+            if t.handle in handles: chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", m.text[:80], "ChatThread", {"id": c.id})
+
+
+def release_one(db, mid: str) -> bool:
+    """One message, one transaction. True = this call claimed it (whether or not anyone needed telling)."""
+    from .routes_groups import can_post
+    won = db.execute(insert(M.KV).values(ns=NS, key=mid, value={"at": M.now_ms()}).on_conflict_do_nothing(index_elements=[M.KV.ns, M.KV.key]).returning(M.KV.key)).first()
+    if not won: db.rollback(); return False
+    m = db.get(M.ChatMsg, mid, with_for_update=True); now = M.now_ms()
+    c = db.get(M.Conv, m.conv_id) if m else None; u = db.get(M.User, m.sender) if m else None
+    live = bool(m and c and u and not m.deleted and not (m.expires_at and m.expires_at <= now) and not u.suspended and u.id in c.members and can_post(c, u.id))
+    if live: _notify(db, m, c, u)
+    db.commit()   # claim + notices together; pushes are queued by the after_commit listener
+    if live:
+        from .routes_chat import publish_msg
+        try: publish_msg(db, c, m)   # realtime only; its failure must not undo the claim
+        except Exception: log.exception("scheduled message %s: realtime publish failed", mid)
+    return True
+
+
+def release_due(db, limit: int = 200) -> int:
+    start, now = _start(db), M.now_ms()
+    done = select(M.KV.key).where(M.KV.ns == NS, M.KV.key == M.ChatMsg.id).exists()
+    ids = db.scalars(select(M.ChatMsg.id).where(M.ChatMsg.send_at.is_not(None), M.ChatMsg.send_at <= now, M.ChatMsg.send_at > start, ~done)
+                     .order_by(M.ChatMsg.send_at, M.ChatMsg.id).limit(limit)).all()
+    n = 0
+    for mid in ids:
+        try: n += release_one(db, mid)
+        except Exception: db.rollback(); log.exception("scheduled message %s: release failed, will retry", mid)
+    return n
+
+
+def loop(stop: threading.Event, every_sec: int = 15):
+    while not stop.wait(every_sec):
+        db = SessionLocal()
+        try: release_due(db)
+        except Exception: db.rollback(); log.exception("scheduled messages: run failed")
+        finally: db.close()
