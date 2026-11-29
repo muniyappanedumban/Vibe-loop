@@ -164,6 +164,11 @@ def settle(db: Session, payout_id: str, status: str, ref: str | None, by: str, r
         _alert(db, p, f"{by} reports {status}, but it was already {p.status}; the books now say {status}")
     if status == "paid":
         L.settle_payout(db, p.id, "paid", ref); p.status = "paid"
+        if late:   # its amount was the creator's again, and may have gone out a second time
+            L.creator_lock(db, p.creator_id); x = L.balances(db, p.creator_id, release=False)
+            if x["available"] + x["held"] < 0:
+                _alert(db, p, f"paid after all; the creator now has {-(x['available'] + x['held'])} paise too much paid or asked for, and is on hold")
+                if not L.held(db, p.creator_id): L.set_hold(db, p.creator_id, True, f"payout {p.id}: paid after it was called failed, more went out than there was", "payments")
         db.add(M.Notice(user_id=p.creator_id, kind="earning", title="Payout sent", body=f"₹{p.amount:g}" + (f" · ref {ref}" if ref else ""), route="Earnings"))
     else:
         L.settle_payout(db, p.id, "reversed"); p.status = "failed"

@@ -284,6 +284,34 @@ def test_a_look_up_that_finds_none_says_nothing(client, admin, oid, cfg, monkeyp
     monkeypatch.setattr(razorpay, "find_refund", none)
     with SessionLocal() as db: RC.sync_processing(db)
     assert rst(unclear) == "failed" and alerts(oid) == 0
+def unsettled_(client, admin, oid, monkeypatch, then=None):
+    """A refund that the webhook called failed and the call's answer says is on its way. `then` happens in between."""
+    rid = new(client, admin, oid).json()["id"]
+    def f(c, **k):
+        hook_(rid, "failed"); out = then() if then else None; monkeypatch.setattr(razorpay, "refund", lambda c, **k: {"ref": "rf_2", "status": "processed"}); return out or {"ref": "rf_call", "status": "processing"}
+    monkeypatch.setattr(razorpay, "refund", f); assert client.post(f"/admin/money/refunds/{rid}/send", headers=admin).status_code == 200; return rid
+def hook_(rid, status):
+    with SessionLocal() as db: RC.on_refund_event(db, "razorpay", {"refundId": rid, "ref": "rf_hook", "status": status}); db.commit()
+def test_the_old_failed_event_once_more_frees_nothing(client, admin, oid, cfg, monkeypatch):
+    rid = unsettled_(client, admin, oid, monkeypatch); hook_(rid, "failed"); again(client, admin, oid, rid, "rf_call")
+    hook_(rid, "processed"); assert rst(rid) == "processed" and refund_rows(oid) == 1
+def test_what_holds_it_is_no_audit_row(client, admin, oid, cfg, monkeypatch):
+    rid = unsettled_(client, admin, oid, monkeypatch)
+    with SessionLocal() as db: db.query(M.Audit).filter(M.Audit.action == "refund.held_again").delete(); db.commit()
+    lookup(monkeypatch, {**FOUND, "status": "failed"}); r = fail(client, admin, rid); assert r.status_code == 202 and rst(rid) == "processing"; hook_(rid, "failed"); assert rst(rid) == "processing"
+@pytest.mark.parametrize("second", ["requested", "processed"])
+def test_held_again_beside_a_second_one(client, admin, oid, cfg, monkeypatch, second):
+    """Meanwhile a second refund was asked for, or paid out by hand: nothing more is free and nothing more is sent."""
+    ids = []
+    def then():
+        ids.append(new(client, admin, oid).json()["id"])
+        if second == "processed": assert client.put(f"/admin/money/refunds/{ids[0]}", headers=admin, json={"status": "processed", "providerRef": "rf_b"}).status_code == 200
+    rid = unsettled_(client, admin, oid, monkeypatch, then); assert rst(rid) == "processing" and rst(ids[0]) == second and new(client, admin, oid).status_code == 409
+    r = client.post(f"/admin/money/refunds/{ids[0]}/send", headers=admin); assert r.status_code == 409 and rst(ids[0]) == second
+    hook_(rid, "processed"); assert rst(rid) == "processed" and refund_rows(oid) == 1 and new(client, admin, oid).status_code == 409
+    with SessionLocal() as db: assert -sum(e.gross for e in db.query(L.LedgerEntry).filter_by(order_id=oid, kind="refund", account="platform")) == 10000
+    assert alerts(oid) >= (2 if second == "processed" else 1)
+
 def test_the_first_turns_out_paid_after_a_second_was_sent(client, admin, oid, cfg):
     """Both went: both are recorded, the owners are told, and the books never take back more than the sale."""
     a = new(client, admin, oid).json()["id"]; U = f"/admin/money/refunds/{a}"; assert client.put(U, headers=admin, json={"status": "failed"}).status_code == 200

@@ -183,3 +183,20 @@ def test_nobody_but_the_provider_turns_a_finished_one(client, admin, pid, was, t
     for by in ("sandbox", "@admin"):
         with SessionLocal() as db: P.settle(db, pid, "paid", "r", by); db.commit()
     assert st(pid)[0] == was
+
+@pytest.mark.parametrize("word", ["answer", "webhook"])
+@pytest.mark.parametrize("second", ["asked for", "sent"])
+def test_the_first_is_paid_after_all_when_a_second_was(client, admin, riya, pid, monkeypatch, word, second):
+    """Failed, the money is the creator's again, they ask for everything, and then the first turns out paid: both are booked, the minus is seen, and nothing more goes out."""
+    ids = []
+    def rest():
+        failed(client, pid); r = request_payout(client, riya, 1000); assert r.status_code == 200, r.text; ids.append(r.json()["id"])
+        if second == "sent":
+            approve(client, admin, ids[0])
+            with SessionLocal() as db: p = db.get(M.Payout, ids[0]); p.status = "processing"; P.settle(db, ids[0], "paid", "UTR2", "provider:razorpayx"); db.commit()
+    if word == "answer": fake(monkeypatch, lambda k: rest() or {"ref": "pout_1", "status": "paid"}); assert send(client, admin, pid).status_code == 200
+    else: fake(monkeypatch, OK); assert send(client, admin, pid).status_code == 200; rest(); hook(client, pid)
+    assert st(pid)[0] == "paid" and book(pid) == (1, 0) and book(ids[0]) == ((1, 0) if second == "sent" else (0, 0)) and audits("payout.alert", pid) == 2
+    with SessionLocal() as db: x = L.balances(db, "usr_riya", release=False); assert x["available"] + x["held"] == -10000 and L.held(db, "usr_riya") and pid in db.get(L.PayoutHold, "usr_riya").reason
+    assert request_payout(client, riya).status_code == 403
+    if second == "asked for": approve(client, admin, ids[0]); n = fake(monkeypatch, OK); assert send(client, admin, ids[0]).status_code == 409 and n == []

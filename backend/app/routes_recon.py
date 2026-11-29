@@ -94,7 +94,8 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
     audit(db, by, f"refund.{status}", f"{r.id} order {r.order_id} ref {r.provider_ref or '-'}")
     return o
 
-def _held_again(db: Session, rid: str) -> bool: return bool(db.scalar(select(M.Audit.id).where(M.Audit.action == "refund.held_again", M.Audit.detail.startswith(rid + " ")).limit(1)))
+HELD = "refund_held_again"   # KV, key = refund id, written under the order's lock: the gateway contradicted itself about it
+def _held_again(db: Session, rid: str) -> bool: return db.scalar(select(M.KV.key).where(M.KV.ns == HELD, M.KV.key == rid)) is not None
 
 @router.put("/admin/money/refunds/{rid}")
 def update_refund(rid: str, b: RefundUpdate, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
@@ -152,6 +153,7 @@ def send_refund(rid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db
     if not r: raise HTTPException(404, "Refund not found")
     if r.status != "requested": raise HTTPException(409, f"Refund is {r.status}")
     if o and o.status != "paid": raise HTTPException(409, f"This order is {o.status}; check the gateway before sending money back")
+    if o and refunded_sum(db, o.id, LIVE) > o.amount: raise HTTPException(409, "Another refund of this order is held or paid, so this one would send back more than was paid. Mark it failed")
     if not o or not o.provider_ref: raise HTTPException(409, "Order has no provider payment reference — refund it manually")
     from . import sandbox
     if o.provider_ref.startswith("sbx_") and sandbox.enabled():  # sandbox payment → sandbox refund, settles at once
@@ -189,6 +191,7 @@ def _unsettle(db: Session, r: R.Refund, o: M.Order | None, ref: str | None, by: 
     r.status, r.processed_by, r.processed_at = "processing", None, None
     if ref: r.provider_ref = str(ref)[:80]
     if o: alert(db, o, f"refund {r.id}: the gateway said failed and then that it is on its way; it is held again and looked up")
+    db.merge(M.KV(ns=HELD, key=r.id, value={"at": M.now_ms(), "by": by}))
     audit(db, by, "refund.held_again", f"{r.id} ref {r.provider_ref or '-'}"); db.flush()
 
 def on_refund_event(db: Session, provider: str, ev: dict) -> R.Refund | None:
@@ -197,6 +200,9 @@ def on_refund_event(db: Session, provider: str, ev: dict) -> R.Refund | None:
     if not r or (r.status == "processed") or (r.status == "failed" and ev["status"] != "processed"): return r
     o = db.get(M.Order, r.order_id)
     if not o or o.provider != provider: return None
+    if ev["status"] == "failed":   # the gateway contradicted itself about this one: an old "failed" that comes once more frees nothing; only the poll, or a second person, calls it failed
+        r, _ = locked_refund(db, r.id)
+        if _held_again(db, r.id): return r
     finalize(db, r, ev["status"], ev.get("ref"), f"webhook:{provider}")
     return r
 
