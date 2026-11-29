@@ -13,6 +13,7 @@ from . import models as M
 from .security import current_user, audit
 from .config_resolver import BASE
 from .kvutil import kv_put
+from .india_states import codes
 
 router = APIRouter()
 BASE["features"].setdefault("regionalCommunities", False)
@@ -45,6 +46,7 @@ def set_region(tid: str, b: RegionIn, u: M.User = Depends(current_user), db: Ses
     _on(db, u); _admin_town(db, tid, u)
     from .geo_india import ensure_seed, GeoState
     ensure_seed(db); code = b.state.upper()
+    code = next((c for c in sorted(codes(code)) if db.get(GeoState, c)), code)   # store the location list's own code
     if not db.get(GeoState, code): raise HTTPException(400, "Unknown state")
     v = {"state": code, "district": (b.district or "").strip() or None}
     kv_put(db, NS, tid, v); audit(db, u.handle, "town.region", f"{tid} {code}"); db.commit(); return v
@@ -64,8 +66,9 @@ def regional(state: str | None = Query(None, max_length=3), district: str | None
     _on(db, u)
     code = (state or u.state or "").upper()
     if not code: return {"state": None, "towns": []}
+    same = codes(code)   # TG/TS and OR/OD are one state
     ids = [r.key for r in db.scalars(select(M.KV).where(M.KV.ns == NS))
-           if (r.value or {}).get("state") == code and (not district or ((r.value or {}).get("district") or "").lower() == district.strip().lower())]
+           if (r.value or {}).get("state") in same and (not district or ((r.value or {}).get("district") or "").lower() == district.strip().lower())]
     if not ids: return {"state": code, "towns": []}
     mine = set(db.scalars(select(M.TownMember.town_id).where(M.TownMember.user_id == u.id, M.TownMember.town_id.in_(ids))))
     from .routes_chat import town_json

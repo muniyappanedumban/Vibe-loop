@@ -53,3 +53,17 @@ def test_closed_hoods_do_not_use_up_the_limit(client, riya, monkeypatch):
         db.commit()
     other = login(client, "u4@demo.vibeloop.app")
     assert [x["id"] for x in client.get("/towns/regional?state=GA", headers=other).json()["towns"]] == [t["id"]]
+
+
+def test_telangana_and_odisha_match_under_either_code(client, riya, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "regionalCommunities", True)
+    me = login(client, "u4@demo.vibeloop.app")
+    for a, b in (("TS", "TG"), ("OR", "OD")):
+        t = client.post("/towns", headers=riya, json={"name": f"{b} Makers"}).json()
+        assert client.put(f"/towns/{t['id']}/region", headers=riya, json={"state": a}).json()["state"] == b
+        for code in (a, b):
+            assert t["id"] in [x["id"] for x in client.get(f"/towns/regional?state={code}", headers=me).json()["towns"]]
+        assert client.patch("/me/profile", headers=me, json={"state": a}).status_code == 200
+        assert t["id"] in [x["id"] for x in client.get("/towns/regional", headers=me).json()["towns"]]
+        assert client.delete(f"/towns/{t['id']}/region", headers=riya).status_code == 200
+    assert client.patch("/me/profile", headers=me, json={"state": ""}).status_code == 200
