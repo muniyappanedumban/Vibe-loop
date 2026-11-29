@@ -49,6 +49,7 @@ import { EarnBooksPage } from './pages/EarnBooks';
 import { ChannelsPage } from './pages/Channels';
 import { LocationPage } from './pages/Location';
 import { VitalsPage } from './pages/Vitals';
+import { ChildSafety } from './pages/ChildSafety';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 
 /* Demo-only state (abuse rules / flagged accounts) — everything else comes from the API. */
@@ -69,6 +70,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['appeals', 'Appeals'],
   ['scan', 'Scan Queue'],
   ['incidents', 'Incidents'],
+  ['childsafety', 'Child safety'],
   ['extras', 'Extras'],
   ['revenue', 'Revenue Pulse'],
   ['analytics', 'Pulse Analytics'],
@@ -174,6 +176,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   appeals: 'moderation.read',
   scan: 'moderation.read',
   incidents: 'moderation.read',
+  childsafety: 'moderation.read',
   extras: 'moderation.read',
   revenue: 'finance.read',
   announcements: 'content.read',
@@ -1168,7 +1171,7 @@ const FEATURE_DESC: Record<string, string> = {
   rtlLayout: 'Right-to-left layout for Urdu, Kashmiri and Sindhi (opt-in until every screen is checked mirrored)',
   moodCircle: 'Hush · Mood Circle (choose who sees a Mood, hide from, mute, report)', richReplies: 'Glow · Photo + VibeMoji comments', hoodWatch: 'Hush · Hood Watch (rules, join approvals, mod deletes, ban list)',
   shoppingTags: 'Glow · Shopping tags on Drops (tag your Stash products; needs Stash on)', broadcastChannels: 'Hush · Broadcast channels (one-to-many updates, no ads)',
-  searchV2: 'Search v2 (typo-tolerant people, suggestions, history)', highlights: 'Blink archive + Highlights', gifLibrary: 'GIFs from uploads (shared pack reviewed first)', blinkStickers: 'Blink stickers (quiz/slider/question/countdown/link)', wellbeing: 'Wellbeing (daily limit, breaks, bedtime, quiet mode)', copyrightFlow: 'Copyright reports + counter-notices', commentsV2: 'Comment edit + pin', notInterested: 'Not interested (feed)', watchEvents: 'View + watch-time tracking', drafts: 'Draft sync', audioPosts: 'Audio posts', sounds: 'Sound library', messageInfo: 'Hush · Message info (who got / read my message, groups too)', places: 'Places: location search, map previews, Nearby', orbit: 'Orbit Map: friend location sharing (off until privacy sign-off)',
+  searchV2: 'Search v2 (typo-tolerant people, suggestions, history)', highlights: 'Blink archive + Highlights', gifLibrary: 'GIFs from uploads (shared pack reviewed first)', blinkStickers: 'Blink stickers (quiz/slider/question/countdown/link)', wellbeing: 'Wellbeing (daily limit, breaks, bedtime, quiet mode)', copyrightFlow: 'Copyright reports + counter-notices', commentsV2: 'Comment edit + pin', notInterested: 'Not interested (feed)', watchEvents: 'View + watch-time tracking', drafts: 'Draft sync', audioPosts: 'Audio posts', sounds: 'Sound library', messageInfo: 'Hush · Message info (who got / read my message, groups too)', soundClips: 'Soundlab · import songs/BGM/video from the phone, crop, video to audio', places: 'Places: location search, map previews, Nearby', orbit: 'Orbit Map: friend location sharing (off until privacy sign-off)',
   feedDial: 'Glow · Feed Dial (users tune For You: Friends↔Discover, Calm↔Hype)', moodRing: 'Mood Ring (live Mood colours avatar rings)', echoes: 'Glow · Echo (10-second voice reactions on Drops)',
   hiddenVault: 'Hush · Hidden Vault (PIN-locked chats, decoy PIN)', blinkChains: 'Glow · Blink Chains (friends add frames to one group story)', canvasPosts: 'Glow · Canvas posts (audio + caption layers on a Drop)',
   watchParty: 'Hush · Watch-party (watch a Flick together in sync)', personas: 'Personas (public / Inner Circle / work faces)', videoRender: 'Glow · Video render worker (bake trim/speed, faststart, poster frames)', callsV2: 'Hush · Calls v2 (auto-reconnect on network drop, speaker/earpiece, in-call status)', darkroom: 'Glow · Darkroom (crop/rotate/flip, stickers, drawing on posts)', autoCaptions: 'Glow · Auto captions for video Drops (self-hosted whisper.cpp on the render worker; off until CPU is measured)', showNotReady: 'Show "not ready yet" notices (testers only)',
@@ -2739,6 +2742,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   i18n: Translations,
   identity: IdentityPage,
   incidents: Incidents,
+  childsafety: ChildSafety,
   kyc: KycDesk,
   languages: LanguagesPage,
   learn: LearnPage,

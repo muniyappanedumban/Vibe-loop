@@ -1,0 +1,51 @@
+"""vlq #367: crop a song / extract audio from a video (features.soundClips)."""
+import os, shutil, subprocess
+import pytest
+from app.db import SessionLocal
+from app import models as M
+from app.render import media_dir
+from tests.conftest import login
+from tests.test_trust_safety import cfg
+
+pytestmark = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not installed")
+
+
+def _file(mid, kind, owner="usr_riya", sec=6):
+    os.makedirs(media_dir(), exist_ok=True)
+    ext = "mp4" if kind == "video" else "m4a"; path = os.path.join(media_dir(), f"{mid}.{ext}")
+    src = ["-f", "lavfi", "-i", f"sine=frequency=440:duration={sec}"]
+    vid = ["-f", "lavfi", "-i", f"color=c=blue:s=64x64:d={sec}"] if kind == "video" else []
+    subprocess.run(["ffmpeg", "-y", "-v", "error", *vid, *src, "-shortest", *(["-c:v", "libx264", "-pix_fmt", "yuv420p"] if kind == "video" else []), "-c:a", "aac", path], check=True)
+    db = SessionLocal()
+    try: db.add(M.MediaFile(id=mid, owner_id=owner, mime="video/mp4" if kind == "video" else "audio/mp4", size=os.path.getsize(path), kind=kind, duration_sec=sec, scan_status="clean")); db.commit()
+    finally: db.close()
+    return f"/media/{mid}.{ext}"
+
+
+def test_off_by_default(client, riya):
+    from app.config_resolver import BASE
+    assert BASE["features"]["soundClips"] is False
+    url = _file("clipoff000000000000000a", "audio")
+    assert client.post("/sounds/clip", headers=riya, json={"mediaUrl": url, "start": 0, "end": 2}).status_code == 403
+
+
+def test_crop_song_and_video_to_audio(client, admin, riya):
+    cfg(client, admin, {"features": {"soundClips": True}})
+    song = _file("clipsong0000000000000001", "audio")
+    r = client.post("/sounds/clip", headers=riya, json={"mediaUrl": song, "start": 1, "end": 4})
+    assert r.status_code == 200, r.text; d = r.json()
+    assert d["mediaUrl"].endswith(".m4a") and not d["fromVideo"] and 2.5 <= (d["durationSec"] or 0) <= 3.5
+    vid = _file("clipvid00000000000000001", "video")
+    r = client.post("/sounds/clip", headers=riya, json={"mediaUrl": vid, "start": 0, "end": 5}); assert r.status_code == 200, r.text
+    assert r.json()["fromVideo"]
+    with SessionLocal() as db:
+        mf = db.get(M.MediaFile, r.json()["mediaUrl"].split("/")[-1].split(".")[0]); assert mf.kind == "audio" and mf.owner_id == "usr_riya" and not mf.public
+
+
+def test_rules(client, admin, riya):
+    cfg(client, admin, {"features": {"soundClips": True}, "limits": {"soundMaxSec": 3}})
+    song = _file("clipsong0000000000000002", "audio")
+    assert client.post("/sounds/clip", headers=riya, json={"mediaUrl": song, "start": 0, "end": 5}).status_code == 400      # over the cap
+    assert client.post("/sounds/clip", headers=riya, json={"mediaUrl": song, "start": 2, "end": 1}).status_code == 400      # end before start
+    other = login(client, "u1@demo.vibeloop.app")
+    assert client.post("/sounds/clip", headers=other, json={"mediaUrl": song, "start": 0, "end": 2}).status_code == 404     # not their file

@@ -18,7 +18,7 @@ type Sound = PickedSound & { genre: string; source: 'library' | 'original'; uses
 const TREND: Record<string, string> = { new: 'New', up: '▲ Rising', steady: 'Steady', down: '▼ Cooling' };
 
 export function AudioStudio() {
-  const [tab, setTab] = useState<'record' | 'library'>(feature('sounds') ? 'library' : 'record');
+  const [tab, setTab] = useState<'record' | 'library' | 'phone'>(feature('sounds') ? 'library' : 'record');
   const { toast, show } = useToast();
   if (!feature('sounds') && !feature('audioPosts')) {
     return <Screen><Header title="Audio Studio" /><Card><Text style={{ color: C.inkSoft }}>Audio Studio is switched off right now.</Text></Card></Screen>;
@@ -30,8 +30,9 @@ export function AudioStudio() {
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
           {feature('sounds') ? <Chip label="Sound library" icon="search" active={tab === 'library'} onPress={() => setTab('library')} /> : null}
           <Chip label="Record" icon="mic" active={tab === 'record'} onPress={() => setTab('record')} />
+          {feature('soundClips') ? <Chip label="From phone" icon="download" active={tab === 'phone'} onPress={() => setTab('phone')} /> : null}
         </View>
-        {tab === 'library' ? <Library show={show} /> : <Recorder show={show} />}
+        {tab === 'library' ? <Library show={show} /> : tab === 'phone' ? <PhoneImport show={show} /> : <Recorder show={show} />}
       </Screen>
       {toast}
     </View>
@@ -65,6 +66,7 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
               <AudioPlayer url={s.url} durationSec={s.durationSec} />
               <Btn small icon="check" title={pick.pick?.id === s.id ? 'Selected for your next post' : 'Use this sound'}
                 onPress={() => { pick.set({ id: s.id, title: s.title, artist: s.artist, url: s.url, durationSec: s.durationSec }); show('Sound added — it goes on your next post'); }} />
+              <Btn small kind="ghost" icon="send" title="Share" onPress={() => shareSound(s)} />
             </View>
           ) : null}
         </Card>
@@ -91,10 +93,10 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
   );
 }
 
-function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
+function Recorder({ show, imported }: { show: (m: string, k?: 'ok' | 'err') => void; imported?: { uri: string; sec: number; url: string } }) {
   const rec = useAudioRecorder(RecordingPresets.HIGH_QUALITY); const state = useAudioRecorderState(rec, 250);
   const maxSec = useLimit('soundMaxSec' as LimitKey, 300);
-  const [clip, setClip] = useState<{ uri: string; sec: number } | null>(null);
+  const [clip, setClip] = useState<{ uri: string; sec: number; url?: string } | null>(imported ?? null);
   const [title, setTitle] = useState(''); const [decl, setDecl] = useState<Decl>(NO_DECL); const [caption, setCaption] = useState(''); const [busy, setBusy] = useState<string | null>(null);
   const start = async () => {
     try {
@@ -110,7 +112,7 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
     } catch (e: any) { show(e?.message ?? 'Recording failed', 'err'); }
   };
   useEffect(() => { if (state.isRecording && (state.durationMillis || 0) / 1000 >= maxSec) stop(); }, [state.durationMillis]);  // admin limit
-  const upload = async () => (await uploadMedia(clip!.uri, 'audio/mp4', `sound-${Date.now()}.m4a`)).url;
+  const upload = async () => clip!.url ?? (await uploadMedia(clip!.uri, 'audio/mp4', `sound-${Date.now()}.m4a`)).url;   // imported clips are already on the server
   const saveSound = async () => {
     if (!title.trim()) return show('Give your sound a name', 'err');
     setBusy('sound');
@@ -213,5 +215,72 @@ export function SoundRights() {
             <Btn small kind="ghost" title="Send appeal" disabled={(appeal[it.id] ?? '').trim().length < 10} onPress={() => send(it.id)} /></View> : null}
         </View>))}
     </Card>
+  );
+}
+
+
+/** One tap: the OS share sheet (WhatsApp, Instagram, Hush via the system sheet…). iOS shares the audio file; Android's built-in
+ *  sheet takes text only, so it shares the name, artist and the in-app sound link. */
+async function shareSound(s: { id: string; title: string; artist?: string; url: string }) {
+  const { Share, Platform } = require('react-native');
+  const msg = `🎵 ${s.title}${s.artist ? ` — ${s.artist}` : ''} · on VibeLoop`;
+  try {
+    if (Platform.OS === 'ios') {
+      const { File, Directory, Paths } = require('expo-file-system'); const { useSession } = require('../lib/api');
+      const f = await File.downloadFileAsync(useSession.getState().apiUrl + s.url, new Directory(Paths.cache), { idempotent: true });
+      await Share.share({ url: f.uri, message: msg });
+    } else await Share.share({ message: msg });
+  } catch {}
+}
+
+/** From phone (features.soundClips): pick a song, BGM or video from the phone, crop it, and turn it into a sound or an
+ *  audio Drop. Video files become audio-only. Cropping runs on the server (POST /sounds/clip); saving still asks where
+ *  the sound comes from (rights declaration). */
+function PhoneImport({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
+  const maxSec = useLimit('soundMaxSec' as LimitKey, 300);
+  const [src, setSrc] = useState<{ url: string; name: string; sec: number; video: boolean } | null>(null);
+  const [start, setStart] = useState('0'); const [end, setEnd] = useState(''); const [busy, setBusy] = useState<string | null>(null);
+  const [out, setOut] = useState<{ uri: string; sec: number; url: string } | null>(null);
+  const pick = async () => {
+    try {
+      const DP = require('expo-document-picker');
+      const r = await DP.getDocumentAsync({ type: ['audio/*', 'video/*'], copyToCacheDirectory: true, multiple: false });
+      if (r.canceled || !r.assets?.[0]) return;
+      const a = r.assets[0]; const video = (a.mimeType || '').startsWith('video/');
+      setBusy('upload'); setOut(null);
+      const up = await uploadMedia(a.uri, a.mimeType || (video ? 'video/mp4' : 'audio/mpeg'), a.name || `import-${Date.now()}`);
+      const sec = Math.round(up.durationSec || 0);
+      setSrc({ url: up.url, name: a.name || 'file', sec, video }); setStart('0'); setEnd(String(Math.min(sec || maxSec, maxSec)));
+    } catch (e: any) { show(e?.message ?? 'Could not open that file', 'err'); } finally { setBusy(null); }
+  };
+  const crop = async () => {
+    const s0 = Number(start), e0 = Number(end);
+    if (!(e0 > s0)) return show('End must be after start', 'err');
+    if (e0 - s0 > maxSec) return show(`Clips can be up to ${maxSec} seconds`, 'err');
+    setBusy('crop');
+    try { const r = await call<{ mediaUrl: string; durationSec: number }>('POST', '/sounds/clip', { mediaUrl: src!.url, start: s0, end: e0 });
+      setOut({ uri: r.mediaUrl, url: r.mediaUrl, sec: Math.round(r.durationSec || e0 - s0) }); show(src!.video ? 'Audio taken from the video' : 'Song cropped'); }
+    catch (e: any) { show(e?.message ?? 'Could not crop', 'err'); } finally { setBusy(null); }
+  };
+  if (out) return <View><Btn small kind="ghost" icon="back" title="Crop again" onPress={() => setOut(null)} style={{ alignSelf: 'flex-start', marginBottom: 10 }} /><Recorder show={show} imported={out} /></View>;
+  return (
+    <View>
+      <Card>
+        <Text style={{ fontWeight: '700', color: C.ink }}>Songs, BGM or a video from your phone</Text>
+        <Text style={{ color: C.inkSoft, marginTop: 4 }}>Crop the part you want. Videos become audio only. Only use music you own or have permission to share.</Text>
+        <Btn icon="download" title={busy === 'upload' ? 'Uploading…' : src ? 'Pick another file' : 'Pick a file'} disabled={!!busy} onPress={pick} style={{ marginTop: 12 }} />
+      </Card>
+      {src ? (
+        <Card style={{ marginTop: 10 }}>
+          <Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{src.video ? '🎬 ' : '🎵 '}{src.name}{src.sec ? ` · ${src.sec}s` : ''}</Text>
+          {!src.video ? <View style={{ marginTop: 8 }}><AudioPlayer url={src.url} title="Original" durationSec={src.sec} /></View> : null}
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+            <View style={{ flex: 1 }}><Field label="Start (s)" value={start} onChangeText={setStart} keyboardType="numeric" /></View>
+            <View style={{ flex: 1 }}><Field label="End (s)" value={end} onChangeText={setEnd} keyboardType="numeric" /></View>
+          </View>
+          <Btn icon="check" title={busy === 'crop' ? 'Working…' : src.video ? 'Take the audio' : 'Crop'} disabled={!!busy} onPress={crop} />
+        </Card>
+      ) : null}
+    </View>
   );
 }

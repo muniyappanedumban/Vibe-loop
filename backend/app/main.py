@@ -841,6 +841,8 @@ from . import call_links; app.include_router(call_links.router)  # EM-12-043 Hus
 from . import routes_shield; app.include_router(routes_shield.router)  # EM-14-006 Vibe Shield privacy & safety checkup
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
 from . import message_info; app.include_router(message_info.router)  # vlq #369 message info: who got / read my message (features.messageInfo)
+from . import sound_clip; app.include_router(sound_clip.router)  # vlq #367 Soundlab: crop songs, video to audio (features.soundClips)
+from . import child_safety; app.include_router(child_safety.router)  # vlq #355 child-safety launch gate + case workflow
 from . import routes_brand_enquiry; app.include_router(routes_brand_enquiry.router)  # EM-13-112 brand enquiry forms ("Work with me")
 from . import routes_post_kinds; app.include_router(routes_post_kinds.router)  # EM-13-008/009 question + link posts (features.questionPosts / linkPosts, off by default)
 from . import onboarding_art; app.include_router(onboarding_art.router)  # EM-04-028 onboarding illustrations
