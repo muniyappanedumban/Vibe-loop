@@ -94,9 +94,8 @@ def step_up(b: StepIn, req: Request, u: M.User = Depends(current_user), db: Sess
     ok, how = False, ""
     if b.password and u.password_hash: ok, how = verify_password(b.password, u.password_hash), "password"
     elif b.totp and u.totp_secret:
-        from .crypto_store import decrypt
-        from .routes_security import totp_match
-        ok, how = totp_match(decrypt(u.totp_secret) or "", b.totp) is not None, "totp"
+        from .routes_security import use_totp
+        ok, how = use_totp(db, u, b.totp), "totp"
     elif b.code:
         from .auth_otp import check
         try: check(db, u, purpose="step_up", channel=b.channel, code=b.code, ip=client_ip(req)); ok, how = True, b.channel + "_code"

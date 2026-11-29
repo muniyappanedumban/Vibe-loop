@@ -69,15 +69,14 @@ def availability(db: Session, u: M.User) -> dict:
     out["organisation"] = {"ok": why is None, **({"reason": why} if why else {})}
     return out
 
-def _fresh(u: M.User, authorization: str, password: str | None, totp: str | None) -> bool:
+def _fresh(db: Session, u: M.User, authorization: str, password: str | None, totp: str | None) -> bool:
     try:
         if time.time() - int(decode_access(authorization.split(" ", 1)[1]).get("iat", 0)) <= FRESH_SEC: return True
     except Exception: pass
     if password and u.password_hash and verify_password(password, u.password_hash): return True
     if totp and u.totp_secret:
-        from .crypto_store import decrypt
-        from .routes_security import totp_match
-        return totp_match(decrypt(u.totp_secret) or "", totp) is not None
+        from .routes_security import use_totp
+        return use_totp(db, u, totp)
     return False
 
 
@@ -108,7 +107,7 @@ def put_mode(b: ModeIn, req: Request, authorization: str = Header(default=""), u
         if not av["ok"]: raise HTTPException(403, av["reason"])
         if RANK[b.mode] > RANK[cur["mode"]] or {b.mode, cur["mode"]} == {"professional", "organisation"}:
             enforce("mfa_verify", u.id, client_ip(req))   # re-auth attempts are rate limited like 2FA
-            if not _fresh(u, authorization, b.password, b.totp):
+            if not _fresh(db, u, authorization, b.password, b.totp):
                 raise HTTPException(401, "Confirm it's you: enter your password or authenticator code to switch to this account type")
         new["mode"] = b.mode; changes.append(f"mode {cur['mode']}→{b.mode}")
         if b.mode == "general": new["context"] = "personal"

@@ -10,7 +10,7 @@ from urllib.parse import quote
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Header
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func
+from sqlalchemy import select, func, update
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -61,18 +61,31 @@ def new_recovery_codes(db: Session, u: M.User) -> list[str]:
         db.add(M.RecoveryCode(user_id=u.id, code_hash=rc_hash(code))); out.append(code)
     return out
 
+TOTP_NS = "totpUsed"
+
+def use_totp(db: Session, u: M.User, code: str) -> bool:
+    """The one check for an authenticator code. It uses the code up: that step and every older one are refused from then on, in every place and for
+    every request, also for two at the same moment (one statement; the second waits for the first). Kept in its own row, because u.settings is
+    written as a whole by many requests and an older copy would bring the code back. The caller commits."""
+    from sqlalchemy import Integer, cast
+    from sqlalchemy.dialects.postgresql import insert
+    secret = decrypt(u.totp_secret) if u.totp_secret else None
+    step = totp_match(secret, (code or "").strip()) if secret else None
+    st = dict(u.settings or {})
+    if step is None or st.get("totpLastStep", -1) >= step: return False
+    q = insert(M.KV).values(ns=TOTP_NS, key=u.id, value={"step": step})
+    q = q.on_conflict_do_update(index_elements=[M.KV.ns, M.KV.key], set_={"value": {"step": step}}, where=cast(M.KV.value["step"].as_string(), Integer) < step)
+    if db.execute(q).rowcount != 1: return False
+    st["totpLastStep"] = step; u.settings = st
+    return True
+
 def check_second_factor(db: Session, u: M.User, code: str) -> str | None:
     """'totp' | 'recovery' when the code is valid (and consumes it), else None. A TOTP step is accepted once."""
     code = (code or "").strip()
-    secret = decrypt(u.totp_secret) if u.totp_secret else None
-    if secret and (step := totp_match(secret, code)) is not None:
-        st = dict(u.settings or {})
-        if st.get("totpLastStep", -1) >= step: return None  # replay of an already-used code
-        st["totpLastStep"] = step; u.settings = st
-        return "totp"
+    if use_totp(db, u, code): return "totp"
     if len(code.replace("-", "")) == 16:
         r = db.scalar(select(M.RecoveryCode).where(M.RecoveryCode.user_id == u.id, M.RecoveryCode.code_hash == rc_hash(code), M.RecoveryCode.used_at == None))  # noqa: E711
-        if r: r.used_at = M.now_ms(); return "recovery"
+        if r and db.execute(update(M.RecoveryCode).where(M.RecoveryCode.id == r.id, M.RecoveryCode.used_at == None).values(used_at=M.now_ms())).rowcount == 1: return "recovery"  # noqa: E711
     return None
 
 def mfa_on(db: Session, u: M.User) -> bool: return bool(u.totp_secret) and bool(ua(db, "security.twoFactor"))
@@ -172,6 +185,7 @@ def mfa_enable(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: S
     step = totp_match(pending, b.code.strip())
     if step is None: raise HTTPException(400, "Wrong code — check your authenticator app's time")
     st.pop("totpPending", None); st["totpLastStep"] = step; u.settings = st
+    from .kvutil import kv_put; kv_put(db, TOTP_NS, u.id, {"step": step})   # the code that switched it on can't sign in
     u.totp_secret = encrypt(pending); u.mfa_required = True
     codes = new_recovery_codes(db, u)
     event(db, u, "2fa_on", "", client_ip(req)); audit(db, u.handle, "security.2fa_on"); db.commit()

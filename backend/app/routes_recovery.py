@@ -102,9 +102,8 @@ def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user)
     if M.now_ms() > st.get("exp", 0) or st.get("tries", 0) >= MAX_TRIES: raise HTTPException(400, "These codes expired — start again")
     ok = hmac.compare_digest(st["cur"], _h(u.id, "cur", b.currentCode)) and hmac.compare_digest(st["new"], _h(u.id, "new", b.newCode))
     if ok and u.totp_secret:
-        from .crypto_store import decrypt
-        from .routes_security import totp_match
-        ok = bool(b.totp and totp_match(decrypt(u.totp_secret) or "", b.totp) is not None)
+        from .routes_security import use_totp
+        ok = bool(b.totp and use_totp(db, u, b.totp))
     if not ok:
         st["tries"] = st.get("tries", 0) + 1; row.value = st
         _event(db, u, "email_change_failed", f"try {st['tries']}", req); db.commit()
