@@ -22,20 +22,33 @@ def well_formed(target) -> str:
     if len(t) > 80: raise HTTPException(400, "target is too long (80 characters at most)")
     return t
 
-def state(db: Session, target: str) -> str:
-    """For staff: here | gone | unknown kind | no target. Looked up when it is read, so a target that goes later says so."""
-    if target == GENERAL: return "no target"
-    kind, sep, i = target.partition(":")
-    if not sep: return "here" if any(db.get(m, target) for m in (M.Post, M.User, M.Spark, M.Comment)) else "gone"
-    if kind == "ad": return "here"   # campaigns and house ads: several tables
-    m = _kinds().get(kind)
-    return "unknown kind" if not m else "here" if db.get(m, i) else "gone"
+def states(db: Session, targets: list[str]) -> dict[str, str]:
+    """For staff: here | gone | unknown kind | no target. Looked up when it is read, so a target that goes later says so; a few questions, however long the list."""
+    from sqlalchemy import select
+    kinds, out, want = _kinds(), {}, {}
+    for t in set(targets):
+        kind, sep, i = t.partition(":")
+        if t == GENERAL: out[t] = "no target"
+        elif sep and kind == "ad": out[t] = "here"   # campaigns and house ads: several tables
+        elif sep and kind not in kinds: out[t] = "unknown kind"
+        else: want.setdefault(kind if sep else "", {})[i if sep else t] = t
+    for kind, ids in want.items():
+        have = set()
+        for m in ((kinds[kind],) if kind else (M.Post, M.User, M.Spark, M.Comment)): have |= set(db.scalars(select(m.id).where(m.id.in_(list(ids)))))
+        out |= {t: "here" if i in have else "gone" for i, t in ids.items()}
+    return out
+
+def state(db: Session, target: str) -> str: return states(db, [target])[target]
 
 def general_ticket(db: Session, u: M.User, reason: str) -> M.Ticket:
     """The reporter can be asked back there and sees what becomes of it. Caller commits."""
     from .routes_speakup import HIGH, new_code
     from .security import audit
     now = M.now_ms(); cat = CATEGORY.get(reason.strip().lower(), "complaint")
+    from sqlalchemy import select
+    old = db.scalar(select(M.Ticket).where(M.Ticket.reporter_id == u.id, M.Ticket.category == cat, M.Ticket.target_type == "none", M.Ticket.status == "open", M.Ticket.details.startswith("Report from Privacy & Safety")).order_by(M.Ticket.at.desc()).limit(1))
+    if old:   # tapped again: one open ticket per person and kind, with a line more
+        old.history = [*(old.history or []), {"at": now, "by": u.handle, "status": old.status, "public": f"Reported again: {reason.strip() or 'no reason given'}"}][-50:]; old.updated_at = now; db.flush(); return old
     t = M.Ticket(code=new_code(db), reporter_id=u.id, category=cat, target_type="none", target_id=None, details=f"Report from Privacy & Safety, without a person or a post: {reason.strip() or 'no reason given'}", evidence=[],
                  priority="high" if cat in HIGH else "normal", status="open", at=now, updated_at=now, history=[{"at": now, "by": u.handle, "status": "open", "public": "We got it. Tell us here who or what it is about: reply with the @ID, the link, or what happened."}])
     db.add(t); db.flush(); audit(db, u.handle, "speakup.create", f"{t.code} {cat} from report"); return t

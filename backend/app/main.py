@@ -699,8 +699,9 @@ def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Sessio
     audit(db, a.handle, "admin.user_update", f"{u.handle} {b}"); db.commit(); return user_admin_json(u)
 @app.get("/admin/reports")
 def admin_reports(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
-    from .report_target import state
-    return [{"id": r.id, "reporter": r.reporter_id, "target": r.target, "targetState": state(db, r.target), "reason": r.reason, "reasonCode": r.reason_code, "status": r.status, "at": r.at} for r in db.scalars(select(M.Report).order_by(M.Report.at.desc(), M.Report.id).offset(offset).limit(page(limit)))]
+    from .report_target import states
+    rows = db.scalars(select(M.Report).order_by(M.Report.at.desc(), M.Report.id).offset(offset).limit(page(limit))).all(); st = states(db, [r.target for r in rows])
+    return [{"id": r.id, "reporter": r.reporter_id, "target": r.target, "targetState": st[r.target], "reason": r.reason, "reasonCode": r.reason_code, "status": r.status, "at": r.at} for r in rows]
 @app.patch("/admin/reports/{rid}")
 def admin_report(rid: str, b: dict, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
     r = db.get(M.Report, rid)
