@@ -169,7 +169,7 @@ def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
         audit(db, u.handle, "auth.otp_login", channel); return sign_in_or_challenge(db, u, req, "email code")
     if channel == "email": SP.proved(db, u, ip)
     SP.done(db, u); audit(db, u.handle, "auth.otp_login", channel)
-    accounts = SP.theirs(db, u.email) if not SP.by_phone_only(u) else [u]
+    accounts = SP.theirs(db, u.email) if not SP.by_phone_only(u) and not SP.given_back(db, u) else [u]
     from .routes_security import sign_in_or_challenge
     from .auth_otp import login_extras
     return sign_in_or_challenge(db, u, req, "phone code" if channel == "sms" else "email code",

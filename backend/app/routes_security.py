@@ -169,7 +169,7 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
     from .refresh_tokens import issue, sid_of
     rt = issue(db, u, sid_of(tok)); db.commit()
     from .v2common import user_json
-    accounts = SP.theirs(db, u.email) if not SP.by_phone_only(u) else [u]
+    accounts = SP.theirs(db, u.email) if not SP.by_phone_only(u) and not SP.given_back(db, u) else [u]
     left = db.scalar(select(func.count()).select_from(M.RecoveryCode).where(M.RecoveryCode.user_id == u.id, M.RecoveryCode.used_at == None))  # noqa: E711
     return {"token": tok, "refreshToken": rt, "user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], "recoveryCodesLeft": left}
 

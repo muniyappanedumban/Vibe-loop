@@ -66,3 +66,30 @@ def test_one_list_for_both():
         for f in ast.walk(ast.parse(p.read_text())):
             if isinstance(f, ast.FunctionDef) and any(isinstance(n, ast.Assign) and any(isinstance(t, ast.Attribute) and t.attr == "password_hash" for t in n.targets) for n in ast.walk(f)): out.add((p.name, f.name))
     assert out == {("signup_proof.py", "strip"), ("routes_trust.py", "purge_user")}, out
+
+# ---- the address staff typed may be somebody's ----
+def owner_of(client, email=NEW):
+    ratelimit.limiter.reset(); r = client.post("/auth/register", json={"birthDate": "1995-01-01", "handle": "realowner", "name": "R", "email": email}).json(); x = enter(client, email, r["demoCode"]); assert x.status_code == 200; return x.json()["user"]["id"]
+@pytest.mark.parametrize("first", ["owner", "recovered"])
+def test_it_stands_behind_whoever_proved_that_address(client, admin, monkeypatch, first):
+    mine = owner_of(client) if first == "owner" else None; assert recover(client, admin).status_code == 200; mine = mine or owner_of(client)
+    r = enter(client, NEW, code(client, NEW)); assert r.json()["user"]["id"] == mine and [a["id"] for a in r.json()["accounts"]] == [mine] and user().email_verified is False
+    from app import google_signin as G, routes_integrations as RI
+    monkeypatch.setattr(G, "verify", lambda t, ids: {"email": NEW, "sub": "123456789", "iat": 1}); monkeypatch.setattr(RI, "get_config", lambda db, k: {"enabled": True, "clientIds": "c"}); ratelimit.limiter.reset(); assert client.post("/auth/google", json={"idToken": "x" * 30}).json()["user"]["id"] == mine
+    x = enter(client, "@riya.makes", code(client, "@riya.makes")); assert x.json()["user"]["id"] == UID and user().email_verified is True      # whoever it is for reaches it by its @ID, and that proves it
+    with SessionLocal() as db: assert db.get(M.KV, (SP.GIVEN_BACK, UID)) is None
+def test_it_takes_no_place_from_the_owner(client, admin):
+    from tests.test_user_app import put
+    assert recover(client, admin).status_code == 200; ratelimit.limiter.reset(); assert put(client, admin, "base", {"limits": {"maxAccounts": 1}}).status_code == 200; assert owner_of(client)
+def test_a_code_for_one_never_proves_the_other(client, admin):
+    mine = owner_of(client); assert recover(client, admin).status_code == 200; own, its = code(client, NEW), code(client, "@riya.makes"); assert enter(client, "@riya.makes", own).status_code == 400 or own == its
+    assert user().email_verified is False and enter(client, "@riya.makes", its).json()["user"]["id"] == UID and user(mine).email_verified is True
+def test_staff_and_the_ticket_see_the_address_masked(client, admin):
+    t = ticket(client); r = recover(client, admin, tid=t); assert r.json()["email"] == "r***@example.com"
+    with SessionLocal() as db: h = db.get(M.Ticket, t).history[-1]["public"]; assert "r***@example.com" in h and NEW not in h
+def test_payouts_pause_for_72_hours_as_before(client, admin):
+    from app.routes_recovery import COOLDOWN_MS, payout_cooldown
+    now = M.now_ms(); r = recover(client, admin).json()
+    with SessionLocal() as db: until = payout_cooldown(db, UID)
+    assert until == r["payoutsPausedUntil"] and abs(until - now - COOLDOWN_MS) < 60_000 and COOLDOWN_MS == 72 * 3_600_000; enter(client, NEW, code(client, NEW))
+    with SessionLocal() as db: assert payout_cooldown(db, UID) == until      # proving the address doesn't shorten it

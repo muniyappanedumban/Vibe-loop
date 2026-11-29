@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .security import audit
 
+GIVEN_BACK = "recovered"   # key = user id: staff gave the account this address and no code sent to it has come back yet
 NS = "signup_from"   # key = user id: the x-device-id the sign-up came with ("" = none was sent)
 
 def device(req: Request | None) -> str: return (req.headers.get("x-device-id") or "").strip()[:64] if req is not None else ""
@@ -52,17 +53,25 @@ def by_phone_only(u: M.User) -> bool:
     from .perms import STAFF_ROLES
     return bool(u.verified and not u.email_verified and u.phone_verified) and u.role not in STAFF_ROLES
 
+def given_back(db: Session, u: M.User) -> bool:
+    """Staff typed this address for the account, perhaps wrongly. Until its own code has come back it stands behind every other account of the address and takes no place of theirs."""
+    return not u.email_verified and db.get(M.KV, (GIVEN_BACK, u.id)) is not None
+
+def in_front(u: M.User):
+    """Among finished accounts of one address: one that proved it before one that didn't; then the older."""
+    return (not u.email_verified, u.created_at or 0, u.id)
+
 def account_for(db: Session, email: str) -> M.User | None:
-    """Who a sign-in code for this address is for: the oldest finished account; only when there is none, the newest unfinished sign-up."""
+    """Who a sign-in code for this address is for: the finished account that proved it (the oldest), else the oldest finished; only when there is none, the newest unfinished sign-up."""
     all_ = [a for a in accounts(db, email) if not by_phone_only(a)]; done = [a for a in all_ if a.verified]
-    return done[0] if done else all_[-1] if all_ else None
+    return min(done, key=lambda a: (given_back(db, a), *in_front(a))) if done else all_[-1] if all_ else None
 
 def finished(db: Session, email: str) -> int:
     return len(theirs(db, email))
 
 def theirs(db: Session, email: str) -> list[M.User]:
     """The accounts that are the address's own."""
-    return [a for a in accounts(db, email) if a.verified and not by_phone_only(a)]
+    return [a for a in accounts(db, email) if a.verified and not by_phone_only(a) and not given_back(db, a)]
 
 def room(db: Session, email: str) -> None:
     from .user_app import setting
@@ -124,6 +133,7 @@ def proved(db: Session, u: M.User, ip: str = "") -> None:
     """The address was proved just now. If it never was before and somebody had already put a password on the account (POST /auth/signup), that wasn't the owner's doing as far as we can
     know: everything a stranger could come back with ends (strip). Caller commits. (Not asked when waits_for_second_step.)"""
     strange, u.email_verified = unproved_with_password(u), True
+    if k := db.get(M.KV, (GIVEN_BACK, u.id)): db.delete(k)
     if not strange: return
     from .routes_security import event
     strip(db, u)

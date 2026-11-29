@@ -175,7 +175,7 @@ def register_verify(b: RegVerifyIn, req: Request, db: Session = Depends(get_db))
     SP.done(db, u); audit(db, u.handle, "auth.register_verified", "email+phone" if u.phone else "email")
     from .v2common import user_json
     from .routes_security import sign_in_or_challenge
-    accounts = SP.theirs(db, u.email) if not SP.by_phone_only(u) else [u]
+    accounts = SP.theirs(db, u.email) if not SP.by_phone_only(u) and not SP.given_back(db, u) else [u]
     return sign_in_or_challenge(db, u, req, "sign-up codes", {"done": True, "user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], **login_extras(db, u)})
 
 class ResendIn(BaseModel): ticket: str | None = Field(default=None, max_length=60); email: str = Field(min_length=5, max_length=200); channel: str = Field(pattern=r"^(email|sms)$")
