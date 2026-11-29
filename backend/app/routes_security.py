@@ -209,7 +209,9 @@ def my_sessions(u: M.User = Depends(current_user), sid: str | None = Depends(cur
 def revoke_session(ses_id: str, req: Request, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
     s = db.get(M.AuthSession, ses_id)
     if not s or s.user_id != u.id or s.revoked_at: raise HTTPException(404, "No such device")
-    s.revoked_at = M.now_ms(); event(db, u, "session_revoked", s.device_name, client_ip(req)); db.commit()
+    s.revoked_at = M.now_ms(); event(db, u, "session_revoked", s.device_name, client_ip(req))
+    from .routes_sealed import forget_device; forget_device(db, u.id, s.id)   # #54: a revoked device's encryption keys go too
+    db.commit()
     return {"ok": True, "signedOutSelf": ses_id == sid}
 
 @router.post("/me/sessions/revoke-others")
@@ -217,6 +219,7 @@ def revoke_others(req: Request, u: M.User = Depends(current_user), sid: str | No
     n = 0
     for s in db.scalars(select(M.AuthSession).where(M.AuthSession.user_id == u.id, M.AuthSession.revoked_at == None, M.AuthSession.id != (sid or ""))):  # noqa: E711
         s.revoked_at = M.now_ms(); n += 1
+        from .routes_sealed import forget_device; forget_device(db, u.id, s.id)
     if not sid: u.token_version = (u.token_version or 0) + 1  # legacy token without a session: fall back to logout-all
     event(db, u, "sessions_revoked", f"{n} device(s)", client_ip(req)); db.commit()
     return {"ok": True, "revoked": n}
