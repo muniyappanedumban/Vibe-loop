@@ -5,6 +5,7 @@ import { useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { call, online, useSession, saveAccountToken, activateAccount, forgetAccount, signInOf, isAccountChanged } from './api';
 import { onLeave, same, scope } from './accountScope';
+import { markPrefsLoaded } from './prefsLoaded';
 import { closeScreens, signingOut, switching } from './switching';
 import { useStore } from '../store/useStore';
 import { useSocial } from '../store/useSocial';
@@ -25,6 +26,7 @@ export async function bootstrap() {
     joined: so.joined, blocked: so.blocked, restricted: so.restricted, reminders: so.reminders, myReacts: so.myReacts,
     privacy: so.privacy ?? s.privacy, reactionPack: so.reactionPack ?? s.reactionPack, lessons: so.lessons ?? s.lessons, profileMood: so.profileMood ?? s.profileMood, bio: so.bio || s.bio,
   }));
+  markPrefsLoaded(mine);
   useSession.setState({ lastSync: Date.now(), error: null });
   // Pending follow requests I sent (private accounts) → "Requested" state on follow buttons. 403 = feature off.
   call<any>('GET', '/follow/requests').then(r => same(mine) && useSocial.setState({ requested: (r.outgoing ?? []).map((x: any) => x.user?.id).filter(Boolean) })).catch(() => same(mine) && useSocial.setState({ requested: [] }));

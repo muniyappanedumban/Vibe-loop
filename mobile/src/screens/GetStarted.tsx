@@ -9,7 +9,7 @@ import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Avatar, Row, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
-import { call, online, useSession } from '../lib/api';
+import { isAccountChanged, call, online, useSession } from '../lib/api';
 import { useFeature } from '../lib/config';
 
 type Quiz = { id: string; q: string; options: { id: string; label: string }[] };
@@ -58,7 +58,7 @@ export function GetStarted({ navigation }: any) {
     setVibe(r.vibe); setPicked(r.interests ?? picked); if (r.feedDial) setDial(r.feedDial);
   });
   const savePreset = () => run(async () => { await call('POST', '/me/privacy-preset', { preset }); await next('privacy'); });
-  const saveDial = () => run(async () => { const d = await call<any>('GET', '/me/feed-dial').catch(() => ({})); await call('PUT', '/me/feed-dial', { ...d, friends: dial.friends, hype: dial.hype }); await next('feedPrefs'); });
+  const saveDial = () => run(async () => { const d = await call<any>('GET', '/me/feed-dial').catch(e => { if (isAccountChanged(e)) throw e; return {}; }); await call('PUT', '/me/feed-dial', { ...d, friends: dial.friends, hype: dial.hype }); await next('feedPrefs'); });
   const [sugErr, setSugErr] = useState<string | null>(null);
   const loadSug = () => { setSugErr(null); call<Sug[]>('GET', '/onboarding/suggestions?limit=12').then(r => { setSug(r); setSel(r.filter(x => !x.private).slice(0, 5).map(x => x.user.id)); }).catch((e: any) => setSugErr(e?.message || 'Could not load suggestions')); };
   useEffect(() => { if (step === 'follow' && !sug) loadSug(); }, [step]);

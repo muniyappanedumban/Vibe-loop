@@ -5,6 +5,8 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { uid, HOUR, DAY } from '../lib/util';
 import { bg, replacePost, replaceChat } from '../lib/sync';
+import { online } from '../lib/api';
+import { prefsLoaded } from '../lib/prefsLoaded';
 
 export type Creator = { id: string; name: string; handle: string; hue: number; city: string; badge?: boolean; bio: string; followers: number };
 export type Post = { id: string; by: string; kind: 'photo' | 'carousel' | 'thought' | 'motion' | 'audio'; text: string; hue: number; slides?: number; mood: string; interest: string; place?: string; at: number; reactions: Record<string, number>; comments: { by: string; text: string; mediaUrl?: string | null; moji?: number | null }[]; shares: number; views: number; mine?: boolean; bg?: string;
@@ -80,7 +82,9 @@ type A = {
   seeSpark: (id: string) => void; vote: (id: string, v: 'a' | 'b') => void; setPrivacy: (k: keyof S['privacy'], v: any) => void;
   togglePack: (id: number) => void; doneLesson: (id: string) => void; remind: (id: string) => void; setMood: (id: number) => void; setBio: (b: string) => void;
 };
-const prefs = () => { const s = useSocial.getState(); bg('PUT', '/social-prefs', { privacy: s.privacy, reactionPack: s.reactionPack, lessons: s.lessons, profileMood: s.profileMood, bio: s.bio }); };
+/** Only what was changed is sent, and nothing is changed before the server's own values are here (offline demo: as before). */
+const may = () => !online() || prefsLoaded();
+const send = (...k: ('privacy' | 'reactionPack' | 'lessons' | 'profileMood' | 'bio')[]) => { const s = useSocial.getState(); bg('PUT', '/social-prefs', Object.fromEntries(k.map(x => [x, s[x]]))); };
 export const useSocial = create<S & A>()(persist(immer(set => ({
   creators: CREATORS, tribes: TRIBES, lives: LIVES,
   posts: SEED_POSTS, sparks: SEED_SPARKS, chats: SEED_CHATS, following: ['u1', 'u3', 'u4'], requested: [], saved: ['p3'], myReacts: {}, joined: ['t1'], blocked: [], restricted: [], reports: [], seenSparks: [], votes: {},
@@ -113,11 +117,11 @@ export const useSocial = create<S & A>()(persist(immer(set => ({
   report: (target, reason) => { bg('POST', '/reports', { target, reason }); set(s => { s.reports.unshift({ id: uid('rp'), target, reason, at: Date.now() }); }); },
   seeSpark: id => set(s => { if (!s.seenSparks.includes(id)) s.seenSparks.push(id); }),
   vote: (id, v) => { if (!useSocial.getState().votes[id]) bg('POST', `/sparks/${id}/vote`, { v }); set(s => { const sp = s.sparks.find(x => x.id === id); if (!sp?.poll || s.votes[id]) return; s.votes[id] = v; v === 'a' ? sp.poll.va++ : sp.poll.vb++; }); },
-  setPrivacy: (k, v) => { set(s => { (s.privacy as any)[k] = v; }); prefs(); },
-  togglePack: id => { set(s => { s.reactionPack = s.reactionPack.includes(id) ? s.reactionPack.filter(x => x !== id) : [...s.reactionPack, id].slice(-12); }); prefs(); },
-  doneLesson: id => { set(s => { s.lessons = s.lessons.includes(id) ? s.lessons.filter(x => x !== id) : [...s.lessons, id]; }); prefs(); },
+  setPrivacy: (k, v) => { if (!may()) return; set(s => { (s.privacy as any)[k] = v; }); bg('PUT', '/social-prefs', { privacy: { [k]: v } }); },
+  togglePack: id => { if (!may()) return; set(s => { s.reactionPack = s.reactionPack.includes(id) ? s.reactionPack.filter(x => x !== id) : [...s.reactionPack, id].slice(-12); }); send('reactionPack'); },
+  doneLesson: id => { if (!may()) return; set(s => { s.lessons = s.lessons.includes(id) ? s.lessons.filter(x => x !== id) : [...s.lessons, id]; }); send('lessons'); },
   remind: id => { bg('POST', `/edges/remind/${id}`); set(s => { s.reminders = s.reminders.includes(id) ? s.reminders.filter(x => x !== id) : [...s.reminders, id]; }); },
-  setMood: id => { set(s => { s.profileMood = id; }); prefs(); }, setBio: b => { set(s => { s.bio = b; }); prefs(); },
+  setMood: id => { if (!may()) return; set(s => { s.profileMood = id; }); send('profileMood'); }, setBio: b => { if (!may()) return; set(s => { s.bio = b; }); send('bio'); },
 })), { name: 'vibeloop-social-v1', storage: createJSONStorage(() => AsyncStorage), ...owned<any>(() => useSocial.setState(useSocial.getInitialState(), true)) }));
 export const creator = (id: string) => useSocial.getState().creators.find(c => c.id === id) ?? CREATORS.find(c => c.id === id) ?? { id, name: id === 'me' ? 'You' : 'Unknown', handle: id === 'me' ? '@you' : '@unknown', hue: 280, city: '', bio: '', followers: 0 };
 export const compact = (n: number) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n));
