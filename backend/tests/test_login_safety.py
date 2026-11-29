@@ -1,5 +1,7 @@
 """Login safety: sessions & devices, TOTP 2FA + recovery codes, new-device events, admin switches and support tools."""
 import time
+import pytest
+from app import models as M, routes_security as SEC
 from app.routes_security import totp_at
 from tests.conftest import login
 
@@ -59,6 +61,33 @@ def test_2fa_full_flow(client):
     v3 = otp_login(client, "@riya.makes", "dev-d").json()
     assert client.post("/auth/mfa/verify", json={"ticket": v3["mfaTicket"], "code": codes[0]}).status_code == 400
     assert client.get("/me/2fa", headers=H(tok)).json()["recoveryCodesLeft"] == 9
+
+@pytest.fixture
+def clock(monkeypatch):
+    """The server's 2-step clock, pinned: it moves only when a test moves it."""
+    c = [59_865_208 * 30 + 5.0]; real = SEC.totp_match
+    monkeypatch.setattr(SEC, "totp_match", lambda secret, code, now=None: real(secret, code, now or c[0])); return c
+
+def at(secret, clock, offset=0): return totp_at(secret, int(clock[0] // 30) + offset)
+
+@pytest.mark.parametrize("sec", [0, 5, 29.9])
+def test_unit_a_step_is_accepted_once_and_the_next_one_is_new(clock, monkeypatch, sec):
+    """No database. The same step again is refused, also later; the next step is a fresh code. Where in the step it is doesn't matter."""
+    secret = SEC.new_secret(); monkeypatch.setattr(SEC, "decrypt", lambda x: secret); clock[0] += sec - 5
+    u = M.User(id="u", settings={}, totp_secret="x"); ok = lambda code: SEC.check_second_factor(None, u, code)
+    first = at(secret, clock); assert ok(first) == "totp" and ok(first) is None and ok(first) is None
+    clock[0] += 30; assert ok(first) is None and ok(at(secret, clock)) == "totp" and ok(at(secret, clock)) is None
+    ahead = at(secret, clock, 1); assert ok(ahead) == "totp" and ok(ahead) is None      # one step early is allowed, once
+    clock[0] += 30; assert ok(ahead) is None and ok(at(secret, clock)) is None          # it has been used already
+    clock[0] += 30; assert ok(at(secret, clock)) == "totp"
+
+def test_2fa_replay_with_a_pinned_clock(client, clock):
+    tok = otp_login(client, "@riya.makes").json()["token"]; secret = client.post("/me/2fa/setup", headers=H(tok)).json()["secret"]
+    assert client.post("/me/2fa/enable", headers=H(tok), json={"code": at(secret, clock)}).status_code == 200
+    verify = lambda dev, code: client.post("/auth/mfa/verify", json={"ticket": otp_login(client, "@riya.makes", dev).json()["mfaTicket"], "code": code}).status_code
+    used = at(secret, clock, 1); assert verify("dev-b", used) == 200 and verify("dev-c", used) == 400
+    clock[0] += 30; assert verify("dev-d", used) == 400                                  # same step again, one step later
+    assert verify("dev-e", at(secret, clock, 1)) == 200                                  # the next step is a new code
 
 def test_2fa_bad_ticket(client):
     assert client.post("/auth/mfa/verify", json={"ticket": "x" * 40, "code": "123456"}).status_code == 401
