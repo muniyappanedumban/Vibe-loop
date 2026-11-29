@@ -1,0 +1,127 @@
+// The one media viewer (design A, part 1). It fetches nothing: the caller gives a list and is told which key is on screen, so every
+// server rule about who may see what stays where it is. Off unless features.mediaViewer is exactly true.
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, AppState, I18nManager, Image, Modal, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { VideoClip } from './VideoClip';
+import { EditedMedia } from './EditedMedia';
+import { useConfig } from '../lib/config';
+import { useSession } from '../lib/api';
+import * as G from '../lib/viewerGestures';
+import { ViewerItem, after, counter, indexOf, shown, step } from '../lib/viewerSet';
+
+export type ViewerSource = {
+  items: ViewerItem[]; currentKey: string; theme?: 'glow' | 'hush'; total?: number | null; more?: boolean;
+  onCurrent?: (key: string) => void; loadPrev?: () => void; loadNext?: () => void; refresh?: (key: string) => Promise<unknown> | void;
+  vertical?: { up: () => void; down: () => void }; actions?: (item: ViewerItem) => void; closeOnBackground?: boolean;
+};
+export const useViewerOn = () => useConfig(s => (s.cfg.features as any).mediaViewer === true);   // not useFeature: that is on when the key is missing
+
+function Item({ it, v, W, H, onFail, again }: { it: ViewerItem; v: G.View3; W: number; H: number; onFail: () => void; again: number }) {
+  const t = { transform: [{ translateX: v.x }, { translateY: v.y }, { rotate: `${v.r}deg` }, { scale: v.k * G.fit(v.r, W, H) }] };
+  return <View style={[StyleSheet.absoluteFill, { justifyContent: 'center' }, t]}>
+    {it.kind === 'video' ? <VideoClip key={`${it.key}:${again}`} uri={it.uri} edit={it.edit} h={H} fit="contain" sound active onError={onFail} />
+      : it.photoEdit ? <EditedMedia key={again} uri={it.uri} edit={it.photoEdit} width={W} /> : <Image key={again} source={{ uri: it.uri }} resizeMode="contain" style={StyleSheet.absoluteFill} onError={onFail} accessible accessibilityLabel={it.caption ? `Photo: ${it.caption}` : 'Photo'} />}
+  </View>;
+}
+
+export function MediaViewer({ source, onClose }: { source: ViewerSource | null; onClose: () => void }) {
+  return <Modal visible={!!source} transparent={false} animationType="none" onRequestClose={() => back.current()} statusBarTranslucent>{source ? <Shell source={source} onClose={onClose} /> : null}</Modal>;
+}
+// Android back is delivered to the Modal, outside the shell: the open shell says what it should do.
+const back: { current: () => void } = { current: () => {} };
+
+function Shell({ source: s, onClose }: { source: ViewerSource; onClose: () => void }) {
+  const { width: W, height: H } = useWindowDimensions(); const ins = useSafeAreaInsets();
+  const [key, setKey] = useState(s.currentKey); const [v, setV] = useState<G.View3>(G.HOME); const [drag, setDrag] = useState({ x: 0, y: 0 });
+  const [again, setAgain] = useState(0); const [bad, setBad] = useState<string | null>(null); const [now, setNow] = useState(Date.now());
+  const tried = useRef<string | null>(null); const last = useRef(s.items);
+  const i = indexOf(s.items, key); const it = i >= 0 ? s.items[i] : undefined; const what = shown(it, now);
+  if (it) last.current = s.items;
+  const prev = step(s.items, key, -1), next = step(s.items, key, 1);
+  const show = (k: string | null) => { if (!k) return; setKey(k); setV(G.HOME); setDrag({ x: 0, y: 0 }); setBad(null); setAgain(0); tried.current = null; s.onCurrent?.(k); };
+  const go = (by: 1 | -1) => { if (i < 0) return show(after(last.current, s.items, key)); const k = by === 1 ? next : prev; if (k) show(k); if (by === 1 && i >= s.items.length - 2) s.loadNext?.(); if (by === -1 && i <= 1) s.loadPrev?.(); };
+  const close = onClose;
+  const fail = () => { if (!it) return; if (tried.current === it.key || !s.refresh) return setBad(it.key); tried.current = it.key; Promise.resolve(s.refresh(it.key)).then(() => setAgain(n => n + 1)).catch(() => setBad(it.key)); };
+  const zoomable = what === 'media' && it?.kind === 'image';
+  useEffect(() => { back.current = () => { if (G.atHome(v)) close(); else setV(G.HOME); }; return () => { back.current = () => {}; }; });
+  useEffect(() => { const c = counter(s.items, key, s.total, s.more); AccessibilityInfo.announceForAccessibility?.(`${it?.kind === 'video' ? 'Video' : 'Photo'}${c ? ` ${c}` : ''}`); }, [key]);
+  // A fading item closes the viewer at its time, even while it is on screen.
+  useEffect(() => { if (!it?.expiresAt) return; const ms = it.expiresAt - Date.now(); if (ms <= 0) return close(); if (ms > 2_000_000_000) return; const t = setTimeout(close, ms); return () => clearTimeout(t); }, [it?.key, it?.expiresAt]);
+  // Hush: never above a lock. Any side: never over another account. It does not reopen by itself.
+  useEffect(() => { if (!s.closeOnBackground) return; const sub = AppState.addEventListener('change', st => { if (st !== 'active') close(); }); return () => sub.remove(); }, [s.closeOnBackground]);
+  const acct = useSession(x => x.activeId); const acct0 = useRef(acct); useEffect(() => { if (acct !== acct0.current) close(); }, [acct]);
+
+  // One responder for everything. It reads the latest values through a ref, so it is created once.
+  const L = useRef<any>(null); L.current = { v, W, H, go, close, setV, setDrag, zoomable, s, it, what };
+  const g = useRef({ two: null as null | { v: G.View3; d: number }, turn: { a: 0, r: 0 }, axis: null as G.Axis | null, v0: G.HOME, t0: 0, tapAt: 0, x0: 0, multi: false, long: null as any, longDone: false });
+  const pr = useMemo(() => {
+    const stopLong = () => { if (g.current.long) clearTimeout(g.current.long); g.current.long = null; };
+    const end = () => { stopLong(); L.current.setDrag({ x: 0, y: 0 }); if (L.current.zoomable) L.current.setV((c: G.View3) => G.settle(c, L.current.W, L.current.H)); };
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true, onMoveShouldSetPanResponder: () => true, onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: e => {
+        const c = g.current; c.two = null; c.axis = null; c.v0 = L.current.v; c.t0 = Date.now(); c.x0 = e.nativeEvent.pageX; c.multi = false; c.longDone = false; stopLong();
+        c.long = setTimeout(() => { c.long = null; if (!c.multi && !c.axis && L.current.it && L.current.what === 'media' && L.current.s.actions) { c.longDone = true; L.current.s.actions(L.current.it); } }, G.VG.LONG_MS);
+      },
+      onPanResponderMove: (e, st) => {
+        const c = g.current, l = L.current, t = e.nativeEvent.touches;
+        if (c.longDone) return;
+        if (t.length >= 2) {
+          stopLong(); c.multi = true; c.axis = null; l.setDrag({ x: 0, y: 0 }); if (!l.zoomable) return;
+          if (!c.two) { c.two = { v: l.v, d: G.dist(t[0] as any, t[1] as any) }; c.turn = { a: G.angle(t[0] as any, t[1] as any), r: l.v.r }; return; }
+          const r = G.pinch(c.two, c.turn, t as any); c.turn = r.last; return l.setV(G.clampPan(r.v, l.W, l.H));
+        }
+        if (c.multi) return;   // one finger lifted after a pinch: nothing moves until all are up
+        if (!c.axis) { c.axis = G.decide(st.dx, st.dy, l.zoomable ? c.v0 : G.HOME, c.x0, l.W); if (c.axis) stopLong(); }
+        if (c.axis === 'pan') l.setV(G.clampPan({ ...c.v0, x: c.v0.x + st.dx, y: c.v0.y + st.dy }, l.W, l.H));
+        else if (c.axis === 'h') l.setDrag({ x: st.dx, y: 0 }); else if (c.axis === 'v') l.setDrag({ x: 0, y: st.dy });
+      },
+      onPanResponderRelease: (e, st) => {
+        const c = g.current, l = L.current; const was = c.multi || c.longDone; end(); if (was) return;
+        if (!c.axis && G.isTap(st.dx, st.dy, Date.now() - c.t0)) { const n = Date.now(); if (l.zoomable && n - c.tapAt < G.VG.DOUBLE_TAP_MS) { c.tapAt = 0; l.setV(G.doubleTap); } else c.tapAt = n; return; }
+        const o = G.outcome(c.axis, st.dx, st.dy, st.vx, st.vy, l.W, !!l.s.vertical, I18nManager.isRTL);
+        if (o === 'next') l.go(1); else if (o === 'prev') l.go(-1); else if (o === 'close') l.close(); else if (o === 'up') l.s.vertical.up(); else if (o === 'down') l.s.vertical.down();
+      },
+      onPanResponderTerminate: end,
+    });
+  }, []);
+  useEffect(() => () => { if (g.current.long) clearTimeout(g.current.long); }, []);
+
+  const c = counter(s.items, key, s.total, s.more); const hush = s.theme === 'hush';
+  const B = ({ label, t, on, off, st }: { label: string; t: string; on: () => void; off?: boolean; st?: any }) => <Pressable onPress={on} disabled={off} hitSlop={4} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!off }} style={[x.b, hush && { backgroundColor: 'rgba(20,184,166,.35)' }, off && { opacity: 0.3 }, st]}><Text style={x.bt}>{t}</Text></Pressable>;
+  const note = what === 'missing' ? 'This is no longer available.' : what === 'expired' ? 'This has expired.' : what === 'pending' ? `Uploading${it?.progress ? ` ${Math.round(it.progress * 100)}%` : '…'}` : what === 'failed' ? 'This couldn’t be sent.' : bad === it?.key ? 'This couldn’t be loaded.' : null;
+  return (
+    <View style={{ flex: 1, backgroundColor: '#000' }}>
+      <View style={[StyleSheet.absoluteFill, { transform: [{ translateX: drag.x }, { translateY: drag.y }] }]} {...pr.panHandlers}>
+        {what === 'media' && it && !note ? <Item it={it} v={zoomable ? v : G.HOME} W={W} H={H} onFail={fail} again={again} /> : null}
+        {note ? <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', padding: 30, gap: 14 }]}><Text style={x.note}>{note}</Text>
+          {bad && bad === it?.key ? <B label="Try again" t="↻" on={() => { setBad(null); tried.current = null; setAgain(n => n + 1); }} /> : null}</View> : null}
+      </View>
+      {it?.caption && !note ? <View pointerEvents="none" style={[x.cap, { bottom: ins.bottom + 76 }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }} numberOfLines={4}>{it.caption}</Text></View> : null}
+      <View style={[x.row, { top: ins.top + 8, justifyContent: 'space-between' }]} pointerEvents="box-none">
+        <B label="Close viewer" t="✕" on={close} />
+        {c ? <Text style={x.count} accessibilityLabel={`${it?.kind === 'video' ? 'Video' : 'Photo'} ${c}`}>{c}</Text> : <View />}
+        {s.actions && it && what === 'media' ? <B label="More actions" t="⋯" on={() => s.actions!(it)} /> : <View style={{ width: 44 }} />}
+      </View>
+      <View style={[x.row, { bottom: ins.bottom + 16, justifyContent: 'center', gap: 10 }]} pointerEvents="box-none">
+        {s.items.length > 1 || s.more ? <B label="Previous" t="‹" off={i >= 0 && !prev} on={() => go(-1)} /> : null}
+        {zoomable ? <><B label="Zoom out" t="−" off={!G.zoomed(v)} on={() => setV(q => G.zoomBy(q, 1 / G.VG.STEP_K, W, H))} /><B label="Zoom in" t="+" off={v.k >= G.VG.MAX_K} on={() => setV(q => G.zoomBy(q, G.VG.STEP_K, W, H))} />
+          <B label="Rotate" t="⟳" on={() => setV(G.quarter)} /><B label="Reset zoom and rotation" t="1:1" off={G.atHome(v)} on={() => setV(G.HOME)} /></> : null}
+        {s.items.length > 1 || s.more ? <B label="Next" t="›" off={i >= 0 && !next} on={() => go(1)} /> : null}
+        {s.vertical ? <><B label="Previous post" t="↑" on={s.vertical.down} /><B label="Next post" t="↓" on={s.vertical.up} /></> : null}
+      </View>
+    </View>
+  );
+}
+/** open(source) + the element to render. The caller keeps the list; pass a fresh one with set() when it changes. */
+export function useViewer() {
+  const [src, setSrc] = useState<ViewerSource | null>(null);
+  return { open: setSrc, set: (f: (s: ViewerSource) => ViewerSource) => setSrc(s => (s ? f(s) : s)), close: () => setSrc(null), isOpen: !!src, viewer: <MediaViewer source={src} onClose={() => setSrc(null)} /> };
+}
+const x = StyleSheet.create({
+  row: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center' },
+  b: { minWidth: 44, height: 44, borderRadius: 22, paddingHorizontal: 8, backgroundColor: 'rgba(255,255,255,.2)', alignItems: 'center', justifyContent: 'center' },
+  bt: { color: '#fff', fontSize: 18, fontWeight: '800' }, count: { color: '#fff', fontWeight: '800', fontSize: 15 }, note: { color: '#fff', fontWeight: '700', textAlign: 'center' },
+  cap: { position: 'absolute', left: 16, right: 16, backgroundColor: 'rgba(0,0,0,.5)', borderRadius: 12, padding: 12 },
+});
