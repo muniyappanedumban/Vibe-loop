@@ -103,10 +103,19 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
     return {"id": c.id, "title": title, "group": c.group, "members": [user_json(x) for x in others], "folder": st.get("folder"),
             "muted": bool(st.get("muted")), "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
             "fadeSec": c.fade_sec, "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
-            "unread": unread, "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived"))}
+            "unread": unread, "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived")), "parent": room_parent(db, c, me, pre)}
+
+def parent_id(c: M.Conv) -> str | None: return ((c.state or {}).get("_g") or {}).get("parent")
+
+def room_parent(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> str | None:
+    """The group a room belongs to, only for someone who is in that group (the app hides a hidden group's rooms with it)."""
+    pid = parent_id(c)
+    if not pid or me.id not in c.members: return None
+    if pre is not None: return pid if pid in pre["parents"] else None
+    p = db.get(M.Conv, pid); return pid if p and me.id in p.members else None
 
 def prefetch_convs(db: Session, convs: list, me: M.User) -> dict:
-    """Four queries for any number of conversations: members, last live message per conv, unread per conv, key holders."""
+    """Four queries for any number of conversations: members, last live message per conv, unread per conv, key holders; one more when there are rooms."""
     from sqlalchemy import values, String as S_, BigInteger as B_, column
     now = M.now_ms(); ids = [c.id for c in convs]
     member_ids = {i for c in convs for i in c.members}
@@ -124,7 +133,9 @@ def prefetch_convs(db: Session, convs: list, me: M.User) -> dict:
         unread = dict(db.execute(q).all())
     pair_members = {i for c in convs if not c.group and len(c.members) == 2 for i in c.members}
     keys = set(db.scalars(select(M.DeviceKey.user_id).where(M.DeviceKey.user_id.in_(pair_members)).distinct())) if pair_members else set()
-    return {"users": users, "last": last, "unread": unread, "keys": keys}
+    pids = {p for c in convs if (p := parent_id(c))}
+    parents = set(db.scalars(select(M.Conv.id).where(M.Conv.id.in_(pids), M.has_member(M.Conv.members, me.id)))) if pids else set()
+    return {"users": users, "last": last, "unread": unread, "keys": keys, "parents": parents}
 
 def conv_e2ee(db: Session, c: M.Conv) -> bool:
     if c.group or len(c.members) != 2: return False
