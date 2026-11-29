@@ -34,7 +34,7 @@ export function Notifications({ navigation }: any) {
   const clearRead = () => { if (online()) call('DELETE', '/notices').then(() => { show('Cleared read pings'); tick(); }).catch(e => show(e.message, 'err')); useStore.setState(s => ({ notices: s.notices.filter(n => !n.read) }) as any); setOlder(o => o.filter(n => !n.read)); };
   const loadOlder = () => { const last = all[all.length - 1]; if (!last) return; call<any>('GET', `/notices?before=${last.at}&limit=30`).then(r => { setOlder(o => [...o, ...r.items]); setMore(!!r.nextBefore); }).catch(e => show(e.message, 'err')); };
   return (
-    <Screen onRefresh={() => import('../lib/sync').then(m => m.bootstrap()).catch(() => {})}>
+    <Screen onRefresh={() => import('../lib/sync').then(m => m.pullSync())}>
       <Header title="Pings" sub={`${st.notices.filter(n => !n.read).length} unread`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><Pressable onPress={() => { st.readAll(); setSweep(x => x + 1); }} accessibilityRole="button" accessibilityLabel="Mark all read" hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>Mark all read</Text></Pressable><Pressable onPress={clearRead} accessibilityRole="button" accessibilityLabel="Clear read pings" hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>Clear read</Text></Pressable></View>} />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.lg }}>{['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => <Chip key={k} label={k[0].toUpperCase() + k.slice(1)} active={f === k} onPress={() => setF(k)} />)}</View>
       {done ? <Fx on={moDone} kind="stamp" trigger={done} style={{ alignSelf: 'center', marginBottom: 8 }}><Icon name="check" size={22} color={C.mint} /></Fx> : null}
@@ -102,7 +102,7 @@ export function Settings({ route, navigation }: any) {
   };
   return (
     <View style={{ flex: 1 }}>
-      <Screen onRefresh={() => import('../lib/sync').then(m => m.bootstrap()).catch(() => {})}>
+      <Screen onRefresh={() => import('../lib/sync').then(m => m.pullSync())}>
         <Header title={sec ? ({ account: "Account & security", privacy: "Privacy & data", notifications: "Notifications", creation: "Creation & costs", monetisation: "Monetisation", audit: "Audit trail" } as any)[sec] : "Control Room"} sub={sec ? "Control Room" : undefined} />
         {show_('account') ? <Section title="Account & security">
           <Card>
