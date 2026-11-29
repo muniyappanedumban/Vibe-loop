@@ -168,6 +168,19 @@ def test_webhook_and_manual_settlement_together_count_once(client, admin, oid):
     a.commit(); t.join(10); a.close(); b.close(); assert done and st(oid) == "refunded" and refund_rows(oid) == 1
     with SessionLocal() as db: assert db.query(M.Notice).filter_by(user_id="usr_riya", title="Refund processed").count() == 1
 
+def test_the_refunds_order_is_locked_and_read_after_the_lock(client, admin, oid):
+    """Somebody else holds only the order: locked_refund waits, and then hands out what the other one wrote, not what this session had read before."""
+    rid = new(client, admin, oid).json()["id"]; out, read = [], threading.Event()
+    def go():
+        with SessionLocal() as b:
+            b.get(M.Order, oid); read.set(); r, o = RC.locked_refund(b, rid); out.append((r.id, o.id, o.status))
+    with SessionLocal() as a:
+        a.get(M.Order, oid, with_for_update=True).status = "chargeback"; a.flush()
+        t = threading.Thread(target=go); t.start()
+        try: assert read.wait(10); t.join(1); waited = t.is_alive()
+        finally: a.commit()
+    t.join(10); assert waited and out == [(rid, oid, "chargeback")]
+
 def test_a_refund_never_overwrites_a_chargeback_and_is_flagged(client, admin, oid):
     rid = new(client, admin, oid).json()["id"]
     with SessionLocal() as db: db.get(M.Order, oid).status = "chargeback"; db.commit()
