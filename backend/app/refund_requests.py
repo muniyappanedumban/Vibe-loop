@@ -24,6 +24,7 @@ from .perms import perm
 
 router = APIRouter()
 FIN = perm("finance")
+APPROVE = perm("finance.approve")
 REASONS = ("not_received", "duplicate_charge", "not_as_described", "accidental", "cancelled_service", "other")
 DEFAULTS = {"windowDays": 7}
 DAY = 86_400_000
@@ -88,7 +89,7 @@ def _case(db: Session, tid: str) -> M.Ticket:
 class ApproveIn(BaseModel): amount: int | None = Field(default=None, gt=0)
 
 @router.post("/admin/money/refund-requests/{tid}/approve")
-def approve(tid: str, b: ApproveIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def approve(tid: str, b: ApproveIn, a: M.User = Depends(APPROVE), db: Session = Depends(get_db)):
     from fastapi.responses import JSONResponse
     from .routes_recon import create_refund, RefundIn
     t = _case(db, tid); reason = (t.details or "").split("\n", 1)[0]
@@ -103,7 +104,7 @@ def approve(tid: str, b: ApproveIn, a: M.User = Depends(FIN), db: Session = Depe
 class RejectIn(BaseModel): reason: str = Field(min_length=5, max_length=300)
 
 @router.post("/admin/money/refund-requests/{tid}/reject")
-def reject(tid: str, b: RejectIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def reject(tid: str, b: RejectIn, a: M.User = Depends(APPROVE), db: Session = Depends(get_db)):
     t = _case(db, tid); now = M.now_ms()
     t.status, t.updated_at = "closed", now
     t.history = [*(t.history or []), {"at": now, "by": a.handle, "status": "closed", "public": f"Not approved: {b.reason.strip()}"}]

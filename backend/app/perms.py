@@ -82,7 +82,7 @@ DEFAULT_MATRIX: dict[str, list[str]] = {
     # "X.limited" withholds delete/approve/export so editors and operators can prepare but never sign off.
     "finance_viewer": ["finance.read", "pricing.read", "refunds.read", "payouts.read", "analytics.read"],
     "pricing_editor": _rw("pricing") + ["pricing.limited", "finance.read"],
-    "finance_approver": _rw("pricing", "refunds", "payouts") + ["pricing.approve", "refunds.approve", "payouts.approve", "finance.read", "analytics.read", "audit.read"],
+    "finance_approver": _rw("pricing", "refunds", "payouts") + ["pricing.approve", "refunds.approve", "payouts.approve", "finance.read", "finance.approve", "analytics.read", "audit.read"],   # decides; never finance.write (owner, 29 Nov)
     "refund_operator": _rw("refunds") + ["refunds.limited", "finance.read", "support.read", "users.read"],
     "payout_approver": _rw("payouts") + ["payouts.approve", "payouts.delete", "payouts.limited", "finance.read", "users.read"],
     "ads_operator": _rw("marketing") + ["marketing.limited", "adreview.read", "analytics.read"],   # runs campaigns; can't approve its own or touch money

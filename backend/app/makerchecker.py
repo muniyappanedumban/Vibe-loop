@@ -115,6 +115,7 @@ from .perms import perm
 
 router = APIRouter()
 FIN = perm("finance")
+APPROVE = perm("finance.approve")   # deciding only: finance_approver has this without finance.write
 
 @router.get("/admin/approvals/requests")
 def list_requests(status: str | None = "pending", action: str | None = None, limit: int = Query(100, ge=1, le=500), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
@@ -127,11 +128,11 @@ def list_requests(status: str | None = "pending", action: str | None = None, lim
 class DecideIn(BaseModel): note: str = Field(default="", max_length=300)
 
 @router.post("/admin/approvals/requests/{rid}/approve")
-def approve(rid: str, b: DecideIn | None = None, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def approve(rid: str, b: DecideIn | None = None, a: M.User = Depends(APPROVE), db: Session = Depends(get_db)):
     return req_json(decide(db, rid, a, True, (b.note if b else "")))
 
 @router.post("/admin/approvals/requests/{rid}/reject")
-def reject(rid: str, b: DecideIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def reject(rid: str, b: DecideIn, a: M.User = Depends(APPROVE), db: Session = Depends(get_db)):
     if len(b.note.strip()) < 3: raise HTTPException(400, "Say why it's rejected")
     return req_json(decide(db, rid, a, False, b.note))
 

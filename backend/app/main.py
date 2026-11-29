@@ -695,7 +695,7 @@ def admin_payouts(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=
     return [{"id": p.id, "creator": h, "amount": p.amount, "status": p.status, "at": p.at, "reviewedBy": p.reviewed_by} for p, h in rows]
 class Decide(BaseModel): decision: str = Field(max_length=20); approvalToken: str = Field(max_length=2048)
 @app.post("/admin/payouts/{pid}/decide")
-def admin_decide(pid: str, b: Decide, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
+def admin_decide(pid: str, b: Decide, a: M.User = Depends(perm("finance.approve")), db: Session = Depends(get_db)):
     p = db.get(M.Payout, pid)
     if not p or p.status != "pending_review": raise HTTPException(409, "Payout is not pending")
     if b.decision not in ("approved", "rejected"): raise HTTPException(400, "Invalid decision")
