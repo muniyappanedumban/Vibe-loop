@@ -51,6 +51,7 @@ Generated from admin/src/nav.ts. Routes: `#/learn`, `#/learn/<page>`, `#/learn?q
 | Reach & Brands | Boosts | #/boosts | #/learn/boosts | Boost packs. |
 | Reach & Brands | Promos | #/promos | #/learn/promos | In-app promo placements. |
 | Reach & Brands | Campaigns | #/campaigns | #/learn/campaigns | Notification/marketing campaigns (sandbox until approved). |
+| Reach & Brands | Our Apps | #/appfamily | #/learn/appfamily | The Our apps section on Glow Home and app update notes. Edits are proposed and approved before users see them. |
 | Work & Leads | Work Pricing | #/workpricing | #/learn/workpricing | Service, verification, meeting and lead prices. Edits are drafts of the one price book, published as a new version. |
 | Pricing & Finance | Finance Centre | #/finance | #/learn/finance | Finance overview (INR). |
 | Pricing & Finance | Money switches | #/money | #/learn/money | Money master switches: tips, subscriptions, ads, fees. |
