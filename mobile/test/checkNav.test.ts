@@ -15,7 +15,7 @@ function run(extra?: string, file = 'src/components/Probe.tsx', edit?: (d: strin
 test('the app as it is passes', () => { const r = run(); assert.deepEqual(r.bad, []); assert.equal(r.code, 0); assert.ok(r.n > 150); });
 test('a screen that does not exist is found however it is written', () => {
   for (const s of ["const a = { route: 'Nowhere' };", "const a = { screen: 'Nowhere', params: {} };", 'const a = { route: "Nowhere" };', "const a = { 'route': 'Nowhere' };", 'const a = { route: `Nowhere` };', "const a = [{ t: 'x',route:'Nowhere' }];", "nav.navigate('Nowhere')", "nav.navigate(ok ? 'PostDetail' : 'Nowhere')", "nav.navigate(ok ? 'Nowhere' : 'PostDetail', { id })"])
-    assert.deepEqual(run(s).bad, ['Nowhere'], s);
+    { const r = run(s); assert.deepEqual(r.bad, ['Nowhere'], s); assert.equal(r.code, 1, 'CI must stop: ' + s); }
 });
 test('words that only look like it are left alone', () => { for (const s of ["const a = { subroute: 'Nowhere' };", "const a = { route: 'lowercase' };", "const a = { routeName: 'Nowhere' };", "const a = { title: 'Nowhere' };"]) assert.deepEqual(run(s).bad, [], s); });
 test('optional rows are optional in their own file only', () => {
