@@ -54,7 +54,7 @@ def test_unreadable_setting_hides():
 
 
 def test_public_page_carries_no_number(client, db):
-    p, a, o = _post(db); _set(db, a, False); on = client.get(f"/p/{p.id}")
-    assert on.status_code == 200 and "LikeAction" in on.text and re.search(r"\d+ reactions", on.text)
-    _set(db, a, True); t = client.get(f"/p/{p.id}").text
-    assert "LikeAction" not in t and not re.search(r"\d+ reactions", t) and "CommentAction" in t
+    p, a, o = _post(db); get = lambda: client.get(f"/_site/p/{p.id}")      # the API's own address of the page; only the public host shows it as /p/{id}
+    _set(db, a, False); on = get(); assert on.status_code == 200 and f"/p/{p.id}" in on.text and "LikeAction" in on.text and re.search(r"\d+ reactions", on.text)
+    _set(db, a, True); off = get(); assert off.status_code == 200 and f"/p/{p.id}" in off.text
+    assert "LikeAction" not in off.text and not re.search(r"\d+ reactions", off.text) and "CommentAction" in off.text and re.search(r"\d+ comments", off.text)
