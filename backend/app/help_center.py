@@ -233,7 +233,8 @@ def put_meta(slug: str, b: MetaIn, a: M.User = Depends(STAFF), db: Session = Dep
         f = db.get(M.MediaFile, m.url.split("/")[-1].split(".")[0])
         if not f or f.kind not in ("image", "video") or f.scan_status != "clean": raise HTTPException(400, f"{m.url}: must be an uploaded, scanned image or video")
         if f.kind == "video" and (f.duration_sec or 0) > 120: raise HTTPException(400, f"{m.url}: help videos are at most 2 minutes")
-        f.public = True  # shown to everyone with the article
+        from .media_publish import publish
+        publish(db, f, a.id)  # shown to everyone with the article
     from .routes_pages import safe_md
     safe_md(*[t for m in b.media for t in (m.alt, m.caption)])
     db.merge(M.KV(ns="help", key=f"meta:{slug}", value=b.model_dump())); audit(db, a.handle, "help.meta", slug); db.commit(); return b.model_dump()

@@ -54,11 +54,12 @@ def _state(d: dict, now: int) -> str:
     return "scheduled" if d["launchAt"] > now else "live"
 
 
-def _media_ok(db: Session, url: str | None):
+def _media_ok(db: Session, url: str | None, uid: str):
     if not url: return
     f = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
     if not f or f.scan_status != "clean" or f.kind not in ("image", "video"): raise HTTPException(400, "mediaUrl must be an uploaded, scanned image or video")
-    f.public = True
+    from .media_publish import publish
+    publish(db, f, uid)
 
 
 def _on(db: Session) -> bool:
@@ -75,7 +76,7 @@ def _out(d: dict, b: Brand, now: int) -> dict:
 def create(bid: str, x: DropIn, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
     b = _brand(db, bid, a); rows = _list(db, bid); now = M.now_ms()
     if len(rows) >= 200: raise HTTPException(400, "This brand has 200 drops — archive old ones first")
-    _media_ok(db, x.mediaUrl)
+    _media_ok(db, x.mediaUrl, a.id)
     d = {"id": M.nid("drop"), **x.model_dump(), "launchAt": max(x.launchAt or now, now), "by": a.handle, "at": now}
     _save(db, bid, [d, *rows]); audit(db, a.handle, "brand.drop", f"{bid} {d['id']} {x.title[:60]}"); db.commit()
     return _out(d, b, now)
@@ -87,7 +88,7 @@ def edit(bid: str, did: str, x: DropIn, a: M.User = Depends(MKT), db: Session = 
     d = next((r for r in rows if r["id"] == did), None)
     if not d: raise HTTPException(404, "Drop not found")
     if d.get("archived"): raise HTTPException(409, "Archived drops can't be edited")
-    _media_ok(db, x.mediaUrl)
+    _media_ok(db, x.mediaUrl, a.id)
     d.update({**x.model_dump(), "launchAt": d["launchAt"] if x.launchAt is None else max(x.launchAt, now), "editedBy": a.handle, "editedAt": now})
     _save(db, bid, rows); audit(db, a.handle, "brand.drop_edit", f"{bid} {did}"); db.commit()
     return _out(d, b, now)
