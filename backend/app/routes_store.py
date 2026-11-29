@@ -23,15 +23,19 @@ def owns(db: Session, u: M.User | None, p: M.Product) -> bool:
     if db.get(M.StoreClaim, (u.id, p.id)): return True
     return db.scalar(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.kind == "product", M.Order.ref_id == p.id, M.Order.status == "paid").limit(1)) is not None
 
-def file_link(p: M.Product) -> str | None:
+def file_link(p: M.Product, db: Session | None = None, u: M.User | None = None) -> str | None:
     if not p.media_url: return None
+    from . import paid_files as PF
+    m = db.get(M.MediaFile, PF.mid_of(p.media_url) or "") if db is not None else None
+    if m and PF.items(db, m): return PF.link(p, u) if PF.may_open(db, u, m, p.id) else None   # also a buyer of an item that is free now
+    if p.price > 0: return None
     from .routes_media import signed_attachment
     return signed_attachment({"url": p.media_url})["url"]
 
 def product_json(p: M.Product, db: Session | None = None, u: M.User | None = None, owner_view: bool = False) -> dict:
     mine = owner_view or (db is not None and owns(db, u, p))
     return {"id": p.id, "creatorId": p.creator_id, "title": p.title, "desc": p.desc, "price": inr(p.price, p.currency),
-            "mediaUrl": file_link(p) if mine else None, "locked": bool(p.media_url) and not mine, "owned": mine,
+            "mediaUrl": file_link(p, db, u) if mine else None, "locked": bool(p.media_url) and not mine, "owned": mine,
             "kind": p.kind, "stock": p.stock, "active": p.active, "demo": p.demo}
 
 @router.get("/store")
@@ -56,11 +60,13 @@ def create_product(b: ProductIn, u: M.User = Depends(require(*CREATORS)), db: Se
     if b.kind == "physical": raise HTTPException(400, NO_PHYSICAL)
     if b.price > 0 and not b.mediaUrl: raise HTTPException(400, "A paid item needs the file buyers get")
     _own_file(db, b.mediaUrl, u)
-    if b.price == 0:
+    from . import paid_files as PF
+    PF.check_file(db, b.mediaUrl, b.price)
+    if b.price == 0 and not PF.is_paid(db, PF.mid_of(b.mediaUrl)):
         from .routes_media import mark_public
         mark_public(db, b.mediaUrl, u)  # free items may be public; paid files stay private (signed links for buyers)
     p = M.Product(creator_id=u.id, title=b.title.strip(), desc=b.desc, price=b.price, media_url=b.mediaUrl, kind=b.kind, stock=b.stock)
-    db.add(p); db.flush(); audit(db, u.handle, "store.product_create", p.id); db.commit(); return product_json(p, owner_view=True)
+    db.add(p); db.flush(); audit(db, u.handle, "store.product_create", p.id); db.commit(); return product_json(p, db, u, owner_view=True)
 
 @router.patch("/store/products/{pid}")
 def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -71,15 +77,19 @@ def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), 
     d = b.model_dump(exclude_unset=True)
     if d.get("kind") == "physical": raise HTTPException(400, NO_PHYSICAL)
     price = d.get("price", p.price)
+    from . import paid_files as PF
+    if "mediaUrl" in d or "price" in d: PF.keep(db, p)
     if "mediaUrl" in d:
         _own_file(db, d["mediaUrl"], u)
-        if price == 0:
+        if d["mediaUrl"] != p.media_url or p.price == 0: PF.check_file(db, d["mediaUrl"], price)
+        if price == 0 and not PF.is_paid(db, PF.mid_of(d["mediaUrl"])):
             from .routes_media import mark_public
             mark_public(db, d["mediaUrl"], u)
         p.media_url = d.pop("mediaUrl")
+    elif price > 0 and p.price == 0: PF.check_file(db, p.media_url, price)
     if price > 0 and not p.media_url: raise HTTPException(400, "A paid item needs the file buyers get")
     for k, v in d.items(): setattr(p, k, v)
-    audit(db, u.handle, "store.product_patch", f"{pid} {','.join(b.model_fields_set)}"); db.commit(); return product_json(p, owner_view=True)
+    audit(db, u.handle, "store.product_patch", f"{pid} {','.join(b.model_fields_set)}"); db.commit(); return product_json(p, db, u, owner_view=True)
 
 def _own_file(db: Session, url: str | None, u: M.User):
     if not url: return
@@ -94,7 +104,9 @@ def access(pid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     if not p: raise HTTPException(404, "Product not found")
     if not owns(db, u, p): raise HTTPException(403, "Buy this item to open it")
     if not p.media_url: raise HTTPException(404, "This item has no file")
-    return {"productId": p.id, "url": file_link(p)}
+    url = file_link(p, db, u)
+    if not url: raise HTTPException(409, "This free item shares a file people pay for. Ask the creator to upload it separately")
+    return {"productId": p.id, "url": url}
 
 @router.get("/me/purchases")
 def purchases(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -102,7 +114,7 @@ def purchases(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     claimed = set(db.scalars(select(M.StoreClaim.product_id).where(M.StoreClaim.user_id == u.id)))
     ids = set(paid) | claimed
     prods = db.scalars(select(M.Product).where(M.Product.id.in_(ids or {""}))).all()
-    return [{**product_json(p, owner_view=True), "orderId": paid[p.id].id if p.id in paid else None, "paidAt": paid[p.id].paid_at if p.id in paid else None} for p in prods]
+    return [{**product_json(p, db, u, owner_view=True), "orderId": paid[p.id].id if p.id in paid else None, "paidAt": paid[p.id].paid_at if p.id in paid else None} for p in prods]
 
 class StoreOrderIn(BaseModel): productId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] = "razorpay"
 @router.post("/store/orders")
@@ -117,7 +129,7 @@ def store_order(b: StoreOrderIn, u: M.User = Depends(current_user), db: Session 
     if p.price == 0:  # v5: record the claim so free claimers can write Real Talk (no payment order is created)
         if not db.get(M.StoreClaim, (u.id, p.id)):
             db.add(M.StoreClaim(user_id=u.id, product_id=p.id, creator_id=p.creator_id)); audit(db, u.handle, "store.claim_free", p.id); db.commit()
-        return {"orderId": None, "status": "free", "payUrl": None, "provider": None, "testMode": False, "message": "This one is free — no payment needed.", "mediaUrl": file_link(p)}
+        return {"orderId": None, "status": "free", "payUrl": None, "provider": None, "testMode": False, "message": "This one is free — no payment needed.", "mediaUrl": file_link(p, db, u)}
     return create_order(db, u, kind="product", ref_id=p.id, creator_id=p.creator_id, amount=p.price, currency=p.currency, provider=b.provider, description=p.title)
 
 # ---------- admin moderation ----------
@@ -127,7 +139,7 @@ STAFF = perm("finance")
 def admin_store(limit: int = Query(100, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     prods = db.scalars(select(M.Product).order_by(M.Product.at.desc(), M.Product.id).offset(offset).limit(min(limit, 100))).all()
     users = {u.id: u.handle for u in db.scalars(select(M.User).where(M.User.id.in_({p.creator_id for p in prods})))} if prods else {}
-    return {"products": [{**product_json(p, owner_view=True), "creatorHandle": users.get(p.creator_id)} for p in prods],
+    return {"products": [{**product_json(p, db, a, owner_view=True), "creatorHandle": users.get(p.creator_id)} for p in prods],
             "orders": [order_json(o) for o in db.scalars(select(M.Order).where(M.Order.kind == "product").order_by(M.Order.at.desc()).limit(100))]}
 
 class AdminProductPatch(BaseModel): active: bool
@@ -135,4 +147,4 @@ class AdminProductPatch(BaseModel): active: bool
 def admin_patch_product(pid: str, b: AdminProductPatch, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     p = db.get(M.Product, pid)
     if not p: raise HTTPException(404, "Product not found")
-    p.active = b.active; audit(db, a.handle, "store.moderate", f"{pid} active={b.active}"); db.commit(); return product_json(p, owner_view=True)
+    p.active = b.active; audit(db, a.handle, "store.moderate", f"{pid} active={b.active}"); db.commit(); return product_json(p, db, a, owner_view=True)

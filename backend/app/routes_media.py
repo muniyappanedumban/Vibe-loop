@@ -105,8 +105,12 @@ def signed_ok(m: M.MediaFile, name: str, exp: int | None, sig: str | None) -> bo
     return _eq(sig, _media_sig(name, exp)) or (m.view_once and _eq(sig, _snap_sig(name, exp)))
 
 def can_read_private(db: Session, m: M.MediaFile, name: str, authorization: str, exp: int | None, sig: str | None) -> bool:
+    from .routes_config import optional_user
+    return readable(db, m, name, optional_user(db, authorization) if authorization else None, exp, sig)
+
+def readable(db: Session, m: M.MediaFile, name: str, viewer: M.User | None, exp: int | None, sig: str | None) -> bool:
     if signed_ok(m, name, exp, sig): return True
-    uid = _viewer_id(db, authorization)
+    uid = viewer.id if viewer else None
     if not uid: return False
     if uid == m.owner_id: return True
     if m.view_once: return False  # snaps: never via conv membership
@@ -115,7 +119,7 @@ def can_read_private(db: Session, m: M.MediaFile, name: str, authorization: str,
 
 @router.get("/media/{name}")
 def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Query(default=None, max_length=64),
-          authorization: str = Header(default=""), db: Session = Depends(get_db)):
+          item: str | None = Query(default=None, max_length=40), to: str | None = Query(default=None, max_length=40), authorization: str = Header(default=""), db: Session = Depends(get_db)):
     mt = NAME_RE.match(name)
     if not mt: raise HTTPException(404, "Not found")
     mid, ext = mt.groups()
@@ -123,20 +127,22 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
     path = os.path.join(MEDIA_DIR, f"{mid}.{ext}")
     on_disk = os.path.isfile(path)   # s3 mode: only files not yet copied to the bucket (or MEDIA_KEEP_LOCAL=1) are still here
     if not m or os.path.dirname(os.path.abspath(path)) != os.path.abspath(MEDIA_DIR) or not (on_disk or storage.is_s3()): raise HTTPException(404, "Not found")
-    private = m.view_once or (not m.public and db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == m.id).limit(1)) is not None)
+    from .media_access import Link, access
+    from .routes_config import optional_user
+    may = access(db, m, name, optional_user(db, authorization) if authorization else None, Link(exp, sig, item, to)); private = may.private
     scanner = bool(exp and sig and exp >= time.time() and _eq(sig, _scan_sig(name, exp)))   # the Scanner plug's own link
-    if private and not scanner and not can_read_private(db, m, name, authorization, exp, sig): raise HTTPException(404, "Not found")  # 404, not 403: don't confirm existence
+    if not may.ok and not scanner: raise HTTPException(404, "Not found")  # 404, not 403: don't confirm existence
     if m.scan_status != "clean" and not scanner:
         from .routes_trust import can_view_held
         if not can_view_held(db, m, authorization): raise HTTPException(404, "Not found")  # held for a safety check, or removed
-    hdr = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" if m.view_once or scanner else "private, max-age=3600" if private else "public, max-age=86400",
+    hdr = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" if m.view_once or scanner or not may.store else "private, max-age=3600" if private else "public, max-age=86400",
            "Content-Security-Policy": "default-src 'none'; media-src 'self'; img-src 'self'; sandbox", "Cross-Origin-Resource-Policy": "same-site"}
     if m.kind not in ("image", "video"):  # documents/audio/anything else download, never render inline
         safe = "".join(ch for ch in (m.name or f"{mid}.{ext}") if ch.isalnum() or ch in "._- ")[:120] or "file"
         hdr["Content-Disposition"] = f'attachment; filename="{safe}"'
     if not storage.is_s3(): return FileResponse(path, media_type=m.mime, headers=hdr)   # local mode: exactly as before
     # ---- s3 mode: every check above has passed; the file is on disk (not copied yet / kept) or already in the bucket ----
-    mime, view_once, signed = m.mime, m.view_once, signed_ok(m, name, exp, sig)
+    mime, view_once, signed = m.mime, m.view_once, signed_ok(m, name, exp, sig) or (may.ok and bool(sig) and not authorization)
     via_api = scanner or m.scan_status != "clean" or (private and not signed)
     def from_bucket():
         if via_api:
@@ -145,7 +151,7 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
             got = storage.open_stream(name)
             if not got: return JSONResponse({"detail": "Not found"}, status_code=404)
             return StreamingResponse(got[0], media_type=mime, headers={**hdr, "Content-Length": str(got[1])})
-        ttl = max(1, min(SNAP_TTL_SEC, int(exp - time.time()))) if view_once else None   # a snap link never outlives its 60 s
+        ttl = max(1, min(SNAP_TTL_SEC, int(exp - time.time()))) if view_once else may.ttl   # a snap link never outlives its 60 s
         target = storage.url(name, public=not private, content_type=mime, disposition=hdr.get("Content-Disposition"), cache_control=hdr["Cache-Control"], ttl=ttl)
         age = storage.redirect_max_age(not private)
         return RedirectResponse(target, status_code=307, headers={"Cache-Control": f"public, max-age={age}" if age else "no-store", "X-Content-Type-Options": "nosniff"})
@@ -174,6 +180,8 @@ def mark_public(db: Session, url: str | None, u: M.User):
     mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0].split("?")[0])
     if not mf: return
     if mf.view_once: raise HTTPException(400, "Snap media can't be reused")
+    from .paid_files import is_paid
+    if is_paid(db, mf.id): raise HTTPException(400, "People pay for this file. Upload it again to use it here")
     if mf.owner_id == u.id: mf.public = True
     elif not mf.public and db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == mf.id).limit(1)) is not None:
         raise HTTPException(400, "Upload the media first")

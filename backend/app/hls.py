@@ -81,15 +81,16 @@ def _media(db: Session, url_or_id: str) -> M.MediaFile | None:
     mid = (url_or_id or "").split("/")[-1].split("?")[0].split(".")[0]
     return db.get(M.MediaFile, mid) if re.fullmatch(r"[0-9a-f]{8,40}", mid or "") else None
 
-def servable(m: M.MediaFile | None) -> bool:
-    return bool(m and m.kind == "video" and m.public and not m.view_once and m.scan_status == "clean")
+def servable(db: Session, m: M.MediaFile | None) -> bool:
+    from .media_access import open_to_all
+    return bool(m and m.kind == "video" and m.scan_status == "clean" and open_to_all(db, m))
 
 def queue_after_render(db: Session, owner: M.User | None, vid_url: str):
     """render.py calls this once a Drop's MP4 is done: with the switch on, a public video gets its ladder automatically."""
     from .realtime import feature
     if not render.FFMPEG or not feature(db, owner, "hlsRenditions"): return
     m = _media(db, vid_url)
-    if not servable(m) or db.get(M.KV, (NS, m.id)): return
+    if not servable(db, m) or db.get(M.KV, (NS, m.id)): return
     _set(db, m.id, status="queued", owner=m.owner_id, at=M.now_ms())
     threading.Thread(target=build, args=(m.id, vid_url), daemon=True).start()
 
@@ -101,7 +102,7 @@ def request_hls(b: HlsIn, u: M.User = Depends(current_user), db: Session = Depen
     if not feature(db, u, "hlsRenditions"): raise HTTPException(404, "Not available")
     m = _media(db, b.url)
     if not m or m.owner_id != u.id: raise HTTPException(404, "Video not found")
-    if not servable(m): raise HTTPException(400, "Only a public, checked video can be streamed")
+    if not servable(db, m): raise HTTPException(400, "Only a public, checked video can be streamed")
     if not render.FFMPEG: raise HTTPException(503, "Video processing is not available on this server")
     cur = db.get(M.KV, (NS, m.id))
     if cur and (cur.value or {}).get("status") in ("queued", "running", "done"): return {"id": m.id, **cur.value}
@@ -112,7 +113,7 @@ def request_hls(b: HlsIn, u: M.User = Depends(current_user), db: Session = Depen
 @router.get("/media/hls/{mid}")
 def hls_status(mid: str, db: Session = Depends(get_db)):
     m = _media(db, mid); row = db.get(M.KV, (NS, mid)) if m else None
-    if not servable(m) or not row: raise HTTPException(404, "Not found")
+    if not servable(db, m) or not row: raise HTTPException(404, "Not found")
     v = row.value or {}
     out = {"id": mid, "status": v.get("status"), "renditions": v.get("renditions", [])}
     if v.get("status") == "done": out["master"] = f"/hls/{mid}/master.m3u8"; out["playlists"] = {r: f"/hls/{mid}/{r[:-1]}.m3u8" for r in out["renditions"]}
@@ -122,7 +123,7 @@ def hls_status(mid: str, db: Session = Depends(get_db)):
 def hls_file(mid: str, name: str, db: Session = Depends(get_db)):
     if not FILE_RE.match(name): raise HTTPException(404, "Not found")
     m = _media(db, mid); row = db.get(M.KV, (NS, mid)) if m else None
-    if not servable(m) or not row or (row.value or {}).get("status") != "done": raise HTTPException(404, "Not found")
+    if not servable(db, m) or not row or (row.value or {}).get("status") != "done": raise HTTPException(404, "Not found")
     path = os.path.join(hls_dir(mid), name)
     if os.path.dirname(os.path.abspath(path)) != os.path.abspath(hls_dir(mid)) or not os.path.isfile(path): raise HTTPException(404, "Not found")
     mime = "application/vnd.apple.mpegurl" if name.endswith(".m3u8") else "video/mp2t"
