@@ -187,3 +187,33 @@ def test_modes_validation_and_protected(client, admin, riya):
     assert client.put("/admin/features/modes/glow.remix", headers=admin, json={"mode": "off"}).status_code == 422
     assert client.put("/admin/features/modes/glow.nope", headers=admin, json={"mode": "off", **WHY}).status_code == 404
     assert client.put("/admin/features/modes/glow.remix", headers=riya, json={"mode": "off", **WHY}).status_code == 403
+
+
+# ---- parents after rollouts (vibeloop6's finding): synthetic keys, both list orders
+def _fr(monkeypatch, keys):
+    from app import feature_registry as FR
+    monkeypatch.setattr(FR, "V2_KEYS", [*FR.V2_KEYS, *keys]); return FR
+
+def test_parent_switched_off_by_a_rollout_takes_its_child(monkeypatch):
+    p, c = "glow.synthparent.a", "glow.synthparent.a.child"; none = {p: {"state": "published", "pct": 0, "salt": "s"}}
+    for keys in ([p, c], [c, p]):
+        FR = _fr(monkeypatch, keys)
+        assert FR.apply({p: True, c: True}, {}, {}, "u1")[0][c] is True        # control
+        f, why = FR.apply({p: True, c: True}, none, {}, "u1")
+        assert (f[p], f[c]) == (False, False) and why[c] == f"parent:{p}"
+        monkeypatch.undo()
+
+def test_three_level_chain_reaches_a_fixed_point(monkeypatch):
+    a, b, c = "glow.synthparent.a", "glow.synthparent.a.b", "glow.synthparent.a.b.c"
+    for keys in ([a, b, c], [c, b, a], [b, c, a]):
+        FR = _fr(monkeypatch, keys)
+        f, _ = FR.apply({a: True, b: True, c: True}, {b: {"state": "published", "pct": 0, "salt": "s"}}, {}, "u1")
+        assert (f[a], f[b], f[c]) == (True, False, False); monkeypatch.undo()
+
+def test_money_privacy_and_safety_keys_refuse_client_limits(client, admin):
+    from app import feature_registry as FR
+    from app.db import SessionLocal
+    with SessionLocal() as db: before = dict(FR.modes(db))
+    for body in ({"platforms": ["android"]}, {"minAppVersion": "2.0.0"}):
+        r = client.put("/admin/features/modes/sealed", headers=admin, json={"mode": "on", "reason": "limit test", **body}); assert r.status_code == 422, r.text
+    with SessionLocal() as db: assert FR.modes(db) == before

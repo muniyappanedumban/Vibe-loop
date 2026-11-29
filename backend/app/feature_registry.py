@@ -151,8 +151,11 @@ def apply(features: dict, rolls: dict, hs: dict, uid: str | None, modes: dict | 
         if k in f and k not in PROTECTED and f[k] and r.get("state") in ("published", "paused") and not in_cohort(r["salt"], k, uid, int(r["pct"])):
             f[k] = False; why[k] = f"rollout:{r['pct']}%"
     changed = True
-    while changed:  # dependencies, to a fixed point (chains like cutroomMix → videoRender)
+    while changed:  # parents again (a rollout or dependency may have switched one off) and dependencies, to a fixed point (chains like cutroomMix → videoRender)
         changed = False
+        for k in V2_KEYS:
+            off = next((p for p in parents(k) if p in f and not f[p]), None) if f.get(k) else None
+            if off: f[k] = False; why[k] = f"parent:{off}"; changed = True
         for k, (_, _, _, deps) in META.items():
             if f.get(k) and any(f.get(d) is False for d in deps): f[k] = False; why[k] = "dependency:" + ",".join(d for d in deps if f.get(d) is False); changed = True
     for k in PROTECTED:
@@ -294,6 +297,11 @@ def drop_hold(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Ses
 
 
 # ---------------------------------------------------------------- V2 §0.5 modes (ON / OFF / READ_ONLY / MAINTENANCE)
+# A platform or version limit is a display setting: a client that doesn't say what it is isn't limited, and most server gates
+# (realtime.feature) don't look at the client at all. So keys that guard money, privacy or safety can't carry one.
+NO_CLIENT_LIMIT = {"sealed", "readReceipts", "followRequests", "safeSearch", "saathiVoice", "snaps", "fadeChat", "chatMedia", "calls", "groupCalls", "callLinks",
+                   "hoodWatch", "watchEvents", "qrTokens", "leadForms", "store", "shoppingTags", "money", "subscriptions", "tips", "payouts", "ads"}
+
 def modes(db: Session) -> dict: return _kv(db, "featureModes")
 
 @router.get("/admin/features/modes")
@@ -309,6 +317,8 @@ def put_mode(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sess
     pl = b.get("platforms")
     if pl is not None and (not isinstance(pl, list) or not pl or any(x not in PLATFORMS for x in pl)): raise HTTPException(422, "platforms: android, ios, web")
     mv = b.get("minAppVersion")
+    if (pl is not None or mv is not None) and (key in NO_CLIENT_LIMIT or key in PROTECTED):
+        raise HTTPException(422, "This feature guards money, privacy or safety, so it can't have a platform or version limit. Use OFF or a hold.")
     if mv is not None and (not isinstance(mv, str) or not re.fullmatch(r"\d{1,3}(\.\d{1,3}){0,2}", mv)): raise HTTPException(422, "minAppVersion like 1.4.0")
     ms = modes(db); prev = ms.get(key)
     if md == "on" and not pl and not mv: ms.pop(key, None)
