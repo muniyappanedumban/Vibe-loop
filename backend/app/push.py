@@ -10,7 +10,7 @@ from sqlalchemy import select, func, delete
 from sqlalchemy.orm import Session
 from .db import get_db, SessionLocal
 from . import models as M
-from .security import current_user, require, audit
+from .security import current_user, current_sid, require, audit
 
 log = logging.getLogger("vibeloop")
 router = APIRouter()
@@ -105,10 +105,11 @@ def _send_notice(uid: str, n: dict):
 def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None, _retrying: bool = False):
     db = SessionLocal()
     try:
-        toks = db.scalars(select(M.PushToken).where(M.PushToken.user_id == uid)).all()
-        if not toks: return
         u = db.get(M.User, uid)
-        if not u or u.suspended: return
+        if not u: return
+        from .session_end import live
+        toks = live(db, u)   # only phones that are still signed in
+        if not toks: return
         force = force or kind in ALWAYS   # a retry from the dead-letter queue arrives without force
         if not force:
             from .realtime import feature
@@ -205,15 +206,19 @@ def put_push_prefs(b: PushPrefs, u: M.User = Depends(current_user), db: Session 
 class TokenIn(BaseModel):
     token: str = Field(min_length=8, max_length=300); platform: str = Field(pattern=r"^(ios|android|web)$"); provider: str = Field(default="expo", pattern=r"^(expo|fcm)$")
 @router.post("/push/token")
-def add_token(b: TokenIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def add_token(b: TokenIn, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
     from .realtime import feature
     if not feature(db, u, "push"): raise HTTPException(403, "Not enabled")
     if b.provider == "expo" and not (b.token.startswith("ExponentPushToken[") or b.token.startswith("ExpoPushToken[")): raise HTTPException(400, "Expo tokens look like ExponentPushToken[…]")
     t = db.get(M.PushToken, b.token)
-    if t: t.user_id, t.platform, t.provider, t.at = u.id, b.platform, b.provider, M.now_ms()  # a device moves to the account signed in now
+    if t: t.user_id, t.platform, t.provider, t.at, t.session_id = u.id, b.platform, b.provider, M.now_ms(), sid  # a device moves to the account signed in now
     else:
+        if db.scalar(select(func.count()).select_from(M.PushToken).where(M.PushToken.user_id == u.id)) >= 10:
+            from .session_end import live
+            ok = {t.token for t in live(db, u)}   # phones that were signed out long ago don't use up the places
+            db.execute(delete(M.PushToken).where(M.PushToken.user_id == u.id, M.PushToken.token.not_in(ok)), execution_options={"synchronize_session": False})
         if db.scalar(select(func.count()).select_from(M.PushToken).where(M.PushToken.user_id == u.id)) >= 10: raise HTTPException(409, "Too many devices (10)")
-        db.add(M.PushToken(token=b.token, user_id=u.id, platform=b.platform, provider=b.provider))
+        db.add(M.PushToken(token=b.token, user_id=u.id, platform=b.platform, provider=b.provider, session_id=sid))
     db.commit(); return {"ok": True}
 
 class TokenDel(BaseModel): token: str = Field(min_length=1, max_length=300)

@@ -65,7 +65,7 @@ def payout_cooldown(db: Session, uid: str) -> int | None:
 
 def _signout_others(db: Session, u: M.User):
     u.token_version = (u.token_version or 0) + 1
-    db.query(M.AuthSession).filter(M.AuthSession.user_id == u.id, M.AuthSession.revoked_at == None).update({"revoked_at": M.now_ms()})  # noqa: E711
+    from .session_end import end; end(db, u.id)
 
 
 class StartIn(BaseModel): newEmail: str = Field(min_length=5, max_length=200, pattern=EMAIL_RE)
@@ -155,7 +155,7 @@ def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm
     new = b.newEmail.strip().lower()
     if (db.scalar(select(func.count()).select_from(M.User).where(M.User.email == new)) or 0) >= 5: raise HTTPException(409, "That email already has 5 accounts")
     old = u.email; u.email = new; u.verified = True
-    _signout_others(db, u); db.query(M.PushToken).filter(M.PushToken.user_id == uid).delete()
+    _signout_others(db, u)
     start_cooldown(db, uid, f"staff recovery {t.code}")
     now = M.now_ms()
     t.history = [*(t.history or []), {"at": now, "by": a.handle, "status": "actioned", "note": b.note, "public": "Your account was recovered. Sign in with your new email."}]
