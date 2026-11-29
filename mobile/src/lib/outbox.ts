@@ -10,7 +10,8 @@ import { nextDelay } from './retryPolicy';
 import { uploadResumable, UploadFile, UploadState, fileSize } from './uploads';
 
 export type OutKind = 'msg' | 'post' | 'spark' | 'draft';
-export type OutItem = { id: string; account: string; kind: OutKind; path: string; method?: 'PUT'; body: any; file?: UploadFile; fileField?: 'mediaUrl' | 'attachment'; up?: UploadState;
+export type OutItem = { id: string; rev?: string;   // rev: this very item; another one with the same id replaces it, also while it is being sent
+  account: string; kind: OutKind; path: string; method?: 'PUT'; body: any; file?: UploadFile; fileField?: 'mediaUrl' | 'attachment'; up?: UploadState;
   status: 'queued' | 'sending' | 'failed'; error?: string; errorStatus?: number; tries?: number; nextAt?: number; progress?: number; at: number; label: string };
 type S = { items: OutItem[]; online: boolean };
 export const disk = safeStorage('vibeloop-outbox'); const dropped = new Set<string>();   // accounts signed out before the list was read
@@ -20,14 +21,16 @@ export const useOutbox = create<S>()(persist((): S => ({ items: [], online: true
 disk.attach(useOutbox as any);
 const set = (fn: (s: S) => Partial<S>) => useOutbox.setState(fn as any);
 registerOutboxPurge(account => { if (!disk.ready()) dropped.add(account); set(s => ({ items: s.items.filter(i => i.account !== account) })); });
-const patch = (id: string, p: Partial<OutItem>) => set(s => ({ items: s.items.map(i => (i.id === id ? { ...i, ...p } : i)) }));
+const is = (it: OutItem) => (i: OutItem) => i.id === it.id && i.rev === it.rev;
+const patch = (it: OutItem, p: Partial<OutItem>) => set(s => ({ items: s.items.map(i => (is(it)(i) ? { ...i, ...p } : i)) }));
+let revs = 0;
 
 /** `owner`: whose item it is, taken when the person pressed send, never here: by now someone else may be active. null = the offline demo.
  *  false: that account has been signed out or removed on this phone since, so nothing of it is kept (like everything else it had not sent). */
 export function enqueue(it: Omit<OutItem, 'status' | 'at' | 'account'>, owner: string | null): boolean {
   const account = owner ?? 'demo'; const sess = useSession.getState();
   if (owner && sess.activeId !== owner && !sess.accounts.some(a => a.id === owner)) return false;
-  set(s => ({ items: [...s.items.filter(x => x.id !== it.id), { ...it, account, status: 'queued', at: Date.now() }] }));
+  set(s => ({ items: [...s.items.filter(x => x.id !== it.id), { ...it, account, status: 'queued', at: Date.now(), rev: `${Date.now()}.${++revs}` }] }));
   flush(); return true;
 }
 /** An account switch (isAccountChanged) is not a lost connection: what was being sent belongs to the account that is gone. */
@@ -44,31 +47,31 @@ export async function flush() {
     const stillMine = (it: OutItem) => { const now = useSession.getState(); return now.mode === 'online' && now.activeId === it.account && !!now.token; };   // a renewed token is still the same account
     for (const it of useOutbox.getState().items.filter(i => i.account === sess.activeId && i.status !== 'failed' && !((i.nextAt ?? 0) > Date.now()))) {
       if (!stillMine(it)) break;
-      patch(it.id, { status: 'sending', error: undefined });
+      patch(it, { status: 'sending', error: undefined });
       let moved = false;
       try {
         const body = { ...it.body };
-        if (it.file) { const size = await fileSize(it.file.uri).catch(() => 0); if (size && size !== it.file.size) { it.file = { ...it.file, size }; patch(it.id, { file: it.file }); } }  // the real size, not the picker's
+        if (it.file) { const size = await fileSize(it.file.uri).catch(() => 0); if (size && size !== it.file.size) { it.file = { ...it.file, size }; patch(it, { file: it.file }); } }  // the real size, not the picker's
         if (it.file) {
-          const done = await uploadResumable(it.file, it.up ?? {}, up => { if ((up.received ?? 0) > (it.up?.received ?? 0)) moved = true; patch(it.id, { up }); }, p => patch(it.id, { progress: p }), it.account);
+          const done = await uploadResumable(it.file, it.up ?? {}, up => { if ((up.received ?? 0) > (it.up?.received ?? 0)) moved = true; patch(it, { up }); }, p => patch(it, { progress: p }), it.account);
           if (it.fileField === 'attachment') body.attachment = { url: done.url, name: it.file.name, size: it.file.size, mime: done.mime, kind: done.kind };
           else body.mediaUrl = done.url;
         }
-        if (!stillMine(it)) { patch(it.id, { status: 'queued', error: undefined }); break; }
+        if (!stillMine(it)) { patch(it, { status: 'queued', error: undefined }); break; }
         const res = await call<any>(it.method ?? 'POST', it.path, body);  // no await between the check and call() reading the token
-        set(s => ({ items: s.items.filter(x => x.id !== it.id), online: true }));
+        set(s => ({ items: s.items.filter(x => !is(it)(x)), online: true }));
         listeners.forEach(fn => fn(it, res));
       } catch (e: any) {
-        if (!stillMine(it)) { patch(it.id, { status: 'queued', error: undefined }); break; }   // an account switch, not a lost connection
-        if (isNetworkError(e)) { patch(it.id, { status: 'queued', error: 'Waiting for connection' }); set(() => ({ online: false })); break; }
+        if (!stillMine(it)) { patch(it, { status: 'queued', error: undefined }); break; }   // an account switch, not a lost connection
+        if (isNetworkError(e)) { patch(it, { status: 'queued', error: 'Waiting for connection' }); set(() => ({ online: false })); break; }
         const tries = moved ? 0 : it.tries ?? 0; const wait = nextDelay(e?.status, tries, e?.retryAfter);   // progress starts the count again
-        if (wait != null) { patch(it.id, { status: 'queued', tries: tries + 1, nextAt: Date.now() + wait, error: 'Trying again soon' }); continue; }
-        patch(it.id, { status: 'failed', error: e.message, errorStatus: e?.status });
+        if (wait != null) { patch(it, { status: 'queued', tries: tries + 1, nextAt: Date.now() + wait, error: 'Trying again soon' }); continue; }
+        patch(it, { status: 'failed', error: e.message, errorStatus: e?.status });
       }
     }
   } finally { running = false; }
 }
-export const retry = (id: string) => { patch(id, { status: 'queued', error: undefined, tries: 0, nextAt: undefined }); flush(); };
+export const retry = (id: string) => { const it = useOutbox.getState().items.find(i => i.id === id); if (it) patch(it, { status: 'queued', error: undefined, tries: 0, nextAt: undefined }); flush(); };
 export const discard = (id: string) => set(s => ({ items: s.items.filter(x => x.id !== id) }));
 
 // Auto-flush on reconnect, foreground and every 10 s.
