@@ -1,9 +1,11 @@
 import { Fragment, createContext, useContext, useEffect, useMemo, useReducer, useState } from 'react';
 import { MADE_BY } from './madeBy';
+import { Blueprint } from './pages/Blueprint';
 import { KycDesk } from './pages/KycDesk';
 import { Approvals } from './pages/Approvals';
 import { TxMonitor } from './pages/TxMonitor';
 import { Retention } from './pages/Retention';
+import { WorkPricing } from './pages/WorkPricing';
 import { StepUpSheet } from './StepUp';
 import { PromotionCentre } from './pages/PromotionCentre';
 import { HelpCentre } from './pages/HelpCentre';
@@ -22,6 +24,7 @@ import { RightsRegistry } from './pages/RightsRegistry';
 import { UploadRights } from './pages/UploadRights';
 import { AdsDesk } from './pages/AdsDesk';
 import { ReachOverview } from './pages/ReachOverview';
+import { MonetizationEligibility } from './pages/MonetizationEligibility';
 import { BoostsDesk } from './pages/BoostsDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
 import { AllKeys } from './pages/AllKeys';
@@ -35,11 +38,14 @@ import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS, vibemojiSvg } from './vibemoj
 import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
 import { NAV_GROUPS, HELP, groupOf, loadFavs, saveFavs } from './nav';
-import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, requestCode, loginWithCode } from './api';
+import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode } from './api';
 import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import { BiPage } from './pages/BiPage';
 import { SoundsPage } from './pages/Sounds';
 import { OnboardingArtPage } from './pages/OnboardingArt';
+import { GifReviewPage } from './pages/GifReview';
+import { ConnectPage } from './pages/ConnectPage';
+import { StatusNoticesPage } from './pages/StatusNotices';
 import { EarnBooksPage } from './pages/EarnBooks';
 import { ChannelsPage } from './pages/Channels';
 import { LocationPage } from './pages/Location';
@@ -72,11 +78,15 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['feedsearch', 'Feed & Search'],
   ['sounds', 'Sound Library'],
   ['obart', 'Onboarding Art'],
+  ['gifs', 'GIF Review'],
+  ['connect', 'Vibe Connect'],
+  ['statusnotices', 'Status Page'],
   ['location', 'Maps & Location'],
   ['announcements', 'Megaphone'],
   ['campaigns', 'Campaigns'],
   ['roles', 'Role Matrix'],
   ['navigation', 'Nav Builder'],
+  ['blueprint', 'Blueprint'],
   ['themes', 'Theme Studio'],
   ['presets', 'Filter Presets'],
   ['catalog10k', 'Feature Catalogue (10k)'],
@@ -100,9 +110,11 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['push', 'Push Center'],
   ['e2ee', 'E2EE & Keys'],
   ['finance', 'Finance Centre'],
+  ['workpricing', 'Work Pricing'],
   ['sparkboost', 'Spark Boost'],
   ['adsdesk', 'Ads Desk'],
   ['reach', 'Vibe Reach'],
+  ['monetization', 'Earning eligibility'],
   ['promocentre', 'Promotion Centre'],
   ['approvals', 'Approvals'],
   ['txmon', 'Tx Monitor'],
@@ -148,10 +160,12 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   moderation: 'moderation.read',
   payouts: 'finance.read',
   kyc: 'finance.read',
+  workpricing: 'finance.read',
   approvals: 'finance.read',
   txmon: 'finance.read',
   adsdesk: 'finance.read',
   reach: 'marketing.read',
+  monetization: 'finance.read',
   sparkboost: 'marketing.read',
   flags: 'config.read',
   audit: 'audit.read',
@@ -167,6 +181,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   promocentre: 'marketing.read',
   campaigns: 'marketing.read',
   roles: 'roles.read',
+  blueprint: 'config.read',
   navigation: 'config.read',
   themes: 'config.read',
   presets: 'config.read',
@@ -178,7 +193,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   geo: 'config.read',
   slabs: 'config.read',
   languages: 'config.read',
-  i18n: 'config.read',
+  i18n: 'languages.read',
   preview: 'config.read',
   otp: 'security.read',
   identity: 'security.read',
@@ -200,6 +215,9 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   feedsearch: 'config.read',
   sounds: 'content.read',
   obart: 'content.read',
+  gifs: 'content.read',
+  connect: 'config.read',
+  statusnotices: 'ops.read',
   location: 'privacy.read',
   copyright: 'moderation.read',
   rights: 'rights.read',
@@ -543,7 +561,7 @@ function AuditTable({ rows }: { rows: AuditRow[] }) {
 function Audit() {
   const [q, setQ] = useState('');
   const r = useApi<AuditRow[]>('/admin/audit' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''));
-  return <Card title={r.data ? `${r.data.length} entries · append-only` : 'Audit log'} extra={<div className="row"><LivePill /><Search v={q} set={setQ} ph="Search action, detail, actor" /></div>}>
+  return <Card title={r.data ? `${r.data.length} entries · append-only` : 'Audit log'} extra={<div className="row"><LivePill /><Search v={q} set={setQ} ph="Search action, detail, actor" /><button className="btn sm ghost" onClick={() => downloadCsv('/admin/audit.csv' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''), 'vibeloop-audit.csv').catch(e => alert(e.message))}>Export CSV</button></div>}>
     <p className="note">Server-side search over the persistent audit log (latest 200). Entries cannot be edited or deleted from this console.</p>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading from API…</p> : <AuditTable rows={r.data} />}</Card>;
 }
@@ -827,7 +845,7 @@ function Roles() {
   return <Gate rs={[r]}>{() => {
     const m = r.data!;
     const put = (role: string, perms: string[], msg: string) => run(() => api(`/admin/roles/${role}`, { method: 'PUT', body: { perms } }), msg, r.reload);
-    return <Card title="Role × permission matrix" extra={<div className="row"><LivePill />{!m.granular && <Pill tone="amber">Staff roles off — owner only</Pill>}<span className="muted small">{m.editable ? 'Click a cell to grant or revoke' : 'Read-only — only the owner edits'}</span></div>}>
+    return <Card title="Role × permission matrix" extra={<div className="row"><LivePill /><button className="btn sm ghost" onClick={() => downloadCsv('/admin/roles.csv', 'vibeloop-role-permissions.csv').catch(e => alert(e.message))}>Export CSV</button>{!m.granular && <Pill tone="amber">Staff roles off — owner only</Pill>}<span className="muted small">{m.editable ? 'Click a cell to grant or revoke' : 'Read-only — only the owner edits'}</span></div>}>
       <div className="mx"><table><thead><tr><th>Permission</th><th className="c">Owner</th>{m.roles.map(x => <th key={x} className="c">{cap(x.replace('_', ' '))}{m.custom[x] && <small className="muted"> · custom</small>}</th>)}</tr></thead><tbody>
         {m.permissions.map(p => <tr key={p}><td><b>{p}</b><small className="muted">{m.areas.find(a => a.key === p.split('.')[0])?.label}</small></td>
           <td className="c"><button className="cell on" disabled aria-label={`owner ${p}`}><Icon name="check" size={14} /></button></td>
@@ -1145,12 +1163,12 @@ const FEATURE_KEYS = ['dswitch', 'swipeWorlds', 'chatBubble', 'post2chat', 'draf
   'chatCopy', 'quickPolish', 'phrasebook', 'smartChips', 'slashCommands', 'mysteryDrop', 'togetherTimer', 'placeDrop', 'partyChat', 'readAloud', 'chatExport', 'hopBack', 'hopShare', 'outbox', 'fileDrop', 'lenses', 'autoEdit', 'miniVote', 'pin3', 'saveStack', 'loveTrail', 'moodDrop', 'emojiSuggest',
   'realtime', 'readReceipts', 'typing', 'voiceNotes', 'calls', 'push', 'e2ee', 'snaps', 'storyViewers', 'followRequests', 'liveCamera', 'demoMode', 'chatMedia', 'moodMedia', 'hushSettings',
   'feedDial', 'moodRing', 'echoes', 'hiddenVault', 'showNotReady', 'blinkChains', 'canvasPosts', 'watchParty', 'personas', 'videoRender', 'callsV2', 'darkroom', 'autoCaptions', 'rtlLayout',
-  'searchV2', 'highlights', 'blinkStickers', 'wellbeing', 'copyrightFlow', 'commentsV2', 'notInterested', 'watchEvents', 'drafts', 'audioPosts', 'sounds', 'moodCircle', 'richReplies', 'hoodWatch', 'places', 'orbit', 'shoppingTags', 'broadcastChannels'];
+  'searchV2', 'highlights', 'blinkStickers', 'wellbeing', 'copyrightFlow', 'commentsV2', 'notInterested', 'watchEvents', 'drafts', 'audioPosts', 'sounds', 'gifLibrary', 'moodCircle', 'richReplies', 'hoodWatch', 'places', 'orbit', 'shoppingTags', 'broadcastChannels'];
 const FEATURE_DESC: Record<string, string> = {
   rtlLayout: 'Right-to-left layout for Urdu, Kashmiri and Sindhi (opt-in until every screen is checked mirrored)',
   moodCircle: 'Hush · Mood Circle (choose who sees a Mood, hide from, mute, report)', richReplies: 'Glow · Photo + VibeMoji comments', hoodWatch: 'Hush · Hood Watch (rules, join approvals, mod deletes, ban list)',
   shoppingTags: 'Glow · Shopping tags on Drops (tag your Stash products; needs Stash on)', broadcastChannels: 'Hush · Broadcast channels (one-to-many updates, no ads)',
-  searchV2: 'Search v2 (typo-tolerant people, suggestions, history)', highlights: 'Blink archive + Highlights', blinkStickers: 'Blink stickers (quiz/slider/question/countdown/link)', wellbeing: 'Wellbeing (daily limit, breaks, bedtime, quiet mode)', copyrightFlow: 'Copyright reports + counter-notices', commentsV2: 'Comment edit + pin', notInterested: 'Not interested (feed)', watchEvents: 'View + watch-time tracking', drafts: 'Draft sync', audioPosts: 'Audio posts', sounds: 'Sound library', places: 'Places: location search, map previews, Nearby', orbit: 'Orbit Map: friend location sharing (off until privacy sign-off)',
+  searchV2: 'Search v2 (typo-tolerant people, suggestions, history)', highlights: 'Blink archive + Highlights', gifLibrary: 'GIFs from uploads (shared pack reviewed first)', blinkStickers: 'Blink stickers (quiz/slider/question/countdown/link)', wellbeing: 'Wellbeing (daily limit, breaks, bedtime, quiet mode)', copyrightFlow: 'Copyright reports + counter-notices', commentsV2: 'Comment edit + pin', notInterested: 'Not interested (feed)', watchEvents: 'View + watch-time tracking', drafts: 'Draft sync', audioPosts: 'Audio posts', sounds: 'Sound library', places: 'Places: location search, map previews, Nearby', orbit: 'Orbit Map: friend location sharing (off until privacy sign-off)',
   feedDial: 'Glow · Feed Dial (users tune For You: Friends↔Discover, Calm↔Hype)', moodRing: 'Mood Ring (live Mood colours avatar rings)', echoes: 'Glow · Echo (10-second voice reactions on Drops)',
   hiddenVault: 'Hush · Hidden Vault (PIN-locked chats, decoy PIN)', blinkChains: 'Glow · Blink Chains (friends add frames to one group story)', canvasPosts: 'Glow · Canvas posts (audio + caption layers on a Drop)',
   watchParty: 'Hush · Watch-party (watch a Flick together in sync)', personas: 'Personas (public / Inner Circle / work faces)', videoRender: 'Glow · Video render worker (bake trim/speed, faststart, poster frames)', callsV2: 'Hush · Calls v2 (auto-reconnect on network drop, speaker/earpiece, in-call status)', darkroom: 'Glow · Darkroom (crop/rotate/flip, stickers, drawing on posts)', autoCaptions: 'Glow · Auto captions for video Drops (self-hosted whisper.cpp on the render worker; off until CPU is measured)', showNotReady: 'Show "not ready yet" notices (testers only)',
@@ -1943,6 +1961,7 @@ const PLUGS: { k: string; name: string; desc: string; fields: [string, string, b
   { k: 'expo', name: 'Expo push', desc: 'Push notifications via the Expo Push API. Works without a token; add an access token if Enhanced Push Security is on.', fields: [['accessToken', 'Access token (optional)', true]] },
   { k: 'payu', name: 'PayU', desc: 'PayU payment keys (merchant key + salt). Stored encrypted now; checkout uses Razorpay/Cashfree until the PayU adapter ships.', fields: [['merchantKey', 'Merchant key', false], ['salt', 'Salt (v2)', true], ['webhookSecret', 'Webhook secret (optional)', true]] },
   { k: 'jioTrueConnect', name: 'Jio TrueConnect (SMS)', desc: 'Alternative DLT SMS route. Stored encrypted now; login SMS uses MSG91 until this adapter ships.', fields: [['apiKey', 'API key', true], ['entityId', 'DLT entity ID', false], ['senderId', 'Sender ID (header)', false], ['templateId', 'OTP template ID', false], ['apiUrl', 'API base URL', false]] },
+  { k: 'googleSignIn', name: 'Sign in with Google', desc: 'OAuth client ID(s) from Google Cloud Console (free; comma-separated for web / Android / iOS). Only existing accounts sign in; new people finish the normal sign-up.', fields: [['clientIds', 'OAuth client ID(s)', false]] },
   { k: 'smtp', name: 'SMTP email', desc: 'Your own mail server for sign-in codes and notices (alternative to MSG91 email). Test logs in without sending.', fields: [['host', 'Host', false], ['port', 'Port (587 = STARTTLS)', false], ['username', 'Username', false], ['password', 'Password', true], ['fromEmail', 'From email', false], ['fromName', 'From name', false]] },
   { k: 'ai', name: 'AI / chatbot', desc: 'Key for AI features and the assistant (Anthropic, OpenAI or Google Gemini). Test lists models — no tokens are spent.', fields: [['apiKey', 'API key', true], ['model', 'Model (optional)', false]] },
 ];
@@ -1959,7 +1978,7 @@ function PlugCard({ p, v: v0, reload }: { p: typeof PLUGS[number]; v?: Plug; rel
     {!v0 && <p className="note">This Plug isn’t on the server yet — update the backend to save it.</p>}
     {p.k === 'maps' && <Field label="Provider"><select value={String(val('provider'))} onChange={e => setD({ ...d, provider: e.target.value })}><option value="google">Google</option><option value="mapbox">Mapbox</option></select></Field>}
     {p.k === 'ai' && <Field label="Provider"><select value={String(val('provider') || 'anthropic')} onChange={e => setD({ ...d, provider: e.target.value })}><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option></select></Field>}
-    {(p.k === 'ai' || p.k === 'smtp' || p.k === 'jioTrueConnect') && <Field label="Enabled" hint="Off = keys kept but not used."><Toggle label={`${p.name} enabled`} on={!!val('enabled')} onClick={() => setD({ ...d, enabled: !val('enabled') })} /></Field>}
+    {(p.k === 'ai' || p.k === 'smtp' || p.k === 'jioTrueConnect' || p.k === 'googleSignIn') && <Field label="Enabled" hint="Off = keys kept but not used."><Toggle label={`${p.name} enabled`} on={!!val('enabled')} onClick={() => setD({ ...d, enabled: !val('enabled') })} /></Field>}
     {p.k === 'msg91' && <Field label="Send login codes via MSG91" hint="Off = demo codes only."><Toggle label="MSG91 enabled" on={!!val('enabled')} onClick={() => setD({ ...d, enabled: !val('enabled') })} /></Field>}
     {p.fields.map(([k, l, secret]) => <Field key={k} label={l} hint={secret ? (v[k] ? `Saved: ${v[k]}` : 'Not saved') : undefined}>
       <input type={secret ? 'password' : 'text'} autoComplete="off" className="mono" aria-label={`${p.name} ${l}`} value={k in d ? String(d[k]) : secret ? '' : String(v[k] ?? '')}
@@ -2159,6 +2178,7 @@ function MemberSecurity({ id }: { id: string }) {
         <span>Recent events</span><span>{s.events.length ? s.events.slice(0, 8).map((e, i) => <div key={i}><b>{e.kind.replace(/_/g, ' ')}</b> <small className="muted">{e.detail} · {ago(e.at)}</small></div>) : '—'}</span></div>
       <div className="row mt">
         <button className="btn sm danger" disabled={busy || !s.sessions.length} onClick={() => run(() => api(`/admin/users/${encodeURIComponent(id)}/sessions/revoke`, { method: 'POST' }), 'Signed out of every device', r.reload)}>Sign out everywhere</button>
+        <button className="btn sm ghost" disabled={busy} onClick={() => { const reason = window.prompt('Warning shown to the member (5–300 chars, audited)') ?? ''; if (reason.trim().length >= 5) run(() => api(`/admin/users/${encodeURIComponent(id)}/warn`, { method: 'POST', body: { reason: reason.trim() } }), 'Warning sent', r.reload); }}>Send warning</button>
         {s.twoFactor && <button className="btn sm ghost" disabled={busy} onClick={() => run(() => api(`/admin/users/${encodeURIComponent(id)}/2fa-reset`, { method: 'POST' }), 'Two-factor reset — member signed out', r.reload)}>Reset two-factor</button>}
       </div>
       <p className="note">Reset two-factor only after confirming identity (e.g. reply from the account email). It signs the member out everywhere.</p>
@@ -2632,7 +2652,7 @@ function SideNav({ pages, slug, badge }: { pages: (readonly [string, string])[];
   const toggle = (k: string) => { const n = favs.includes(k) ? favs.filter(x => x !== k) : [...favs, k]; setFavs(n); saveFavs(n); };
   const ql = f.trim().toLowerCase();
   const shown = pages.filter(([k, l]) => !ql || l.toLowerCase().includes(ql) || k.includes(ql) || (HELP[k] ?? '').toLowerCase().includes(ql));
-  const link = ([k, l]: readonly [string, string]) => <span key={k} className="navrow"><a href={'#/' + k} aria-current={k === slug ? 'page' : undefined} className={k === slug ? 'on' : ''}><Icon name={k} /><span>{l}</span>{!!badge[k] && <em>{badge[k]}</em>}</a>
+  const link = ([k, l]: readonly [string, string]) => <span key={k} className="sidenavrow"><a href={'#/' + k} aria-current={k === slug ? 'page' : undefined} className={k === slug ? 'on' : ''}><Icon name={k} /><span>{l}</span>{!!badge[k] && <em>{badge[k]}</em>}</a>
     <button className="star" onClick={() => toggle(k)} aria-label={(favs.includes(k) ? 'Unstar ' : 'Star ') + l} aria-pressed={favs.includes(k)}>{favs.includes(k) ? '★' : '☆'}</button></span>;
   const fav = shown.filter(([k]) => favs.includes(k));
   return <nav>
@@ -2645,15 +2665,15 @@ function SideNav({ pages, slug, badge }: { pages: (readonly [string, string])[];
 function LearnPage() {
   const { sub, q } = useContext(RouteCtx); const [qq, setQq] = useState(q);
   const label = (k: string) => PAGES.find(p => p[0] === k)?.[1] ?? k;
-  const hits = (qq.trim() ? Object.entries(HELP).filter(([k, t]) => (label(k) + ' ' + t + ' ' + groupOf(k)).toLowerCase().includes(qq.trim().toLowerCase())) : []);
+  const hits = (qq.trim() ? PAGES.map(([k]) => [k, HELP[k] ?? ''] as const).filter(([k, t]) => (label(k) + ' ' + t + ' ' + groupOf(k)).toLowerCase().includes(qq.trim().toLowerCase())) : []);
   if (sub && PAGES.some(p => p[0] === sub)) return <Card title={`Help · ${label(sub)}`} extra={<Pill tone="violet">{groupOf(sub)}</Pill>}>
     <p>{HELP[sub] ?? 'No guide written for this page yet.'}</p>
-    <p className="small muted">Safe steps: every change asks for a reason and is recorded in the Paper Trail. Zone, tier and language layers can override base values; use Preview Room to check what a user sees.</p>
+    <p className="small muted">Safe steps: read the page first, and write a clear reason where one is asked for. Zone, tier and language layers can override base values; use Preview Room to check what a user sees.</p>
     <div className="row mt" style={{ gap: 8 }}><a className="btn sm prism" href={'#/' + sub}>Open {label(sub)} →</a><a className="btn sm ghost" href="#/learn">All guides</a></div></Card>;
   return <>
     <Card title="Search the guides"><form onSubmit={e => { e.preventDefault(); location.hash = '#/learn?q=' + encodeURIComponent(qq.trim()); }}><input aria-label="Search guides" value={qq} onChange={e => setQq(e.target.value)} placeholder="e.g. refunds, zones, push" /></form>
       {qq.trim() ? hits.length ? <ul className="small mt">{hits.map(([k, t]) => <li key={k}><a href={'#/learn/' + k}><b>{label(k)}</b></a> · {groupOf(k)} — {t}</li>)}</ul> : <p className="muted mt">No guide matches.</p> : null}</Card>
-    <div className="grid g2">{NAV_GROUPS.map(g => { const ks = PAGES.filter(p => groupOf(p[0]) === g); return ks.length ? <Card key={g} title={g}><ul className="small">{ks.map(([k, l]) => <li key={k}><a href={'#/learn/' + k}>{l}</a> — {HELP[k] ?? ''}</li>)}</ul></Card> : null; })}</div>
+    <div className="grid g2">{[...NAV_GROUPS, 'Other' as const].map(g => { const ks = PAGES.filter(p => groupOf(p[0]) === g); return ks.length ? <Card key={g} title={g}><ul className="small">{ks.map(([k, l]) => <li key={k}><a href={'#/learn/' + k}>{l}</a> — {HELP[k] ?? ''}</li>)}</ul></Card> : null; })}</div>
     <Card className="learnhero"><span className="eyebrow">Staff guides</span><h2>How VibeLoop admin works</h2><p className="muted">Short how-tos for the jobs staff do most. Each one links to the page where you do it.</p></Card>
     <div className="grid g2">{GUIDES.map(g => <Card key={g.t} title={g.t} extra={<Icon name={g.icon} />}><ol className="steps">{g.steps.map((s, i) => <li key={i}>{s}</li>)}</ol><a className="btn sm ghost mt" href={g.href}>{g.link} →</a></Card>)}</div>
   </>;
@@ -2702,9 +2722,11 @@ function Tabs<T extends string>({ v, set, opts }: { v: T; set: (t: T) => void; o
 }
 
 const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): add yours as a new line
+  blueprint: Blueprint,
   abuse: Abuse,
   adsdesk: AdsDesk,
   reach: ReachOverview,
+  monetization: MonetizationEligibility,
   allkeys: AllKeys,
   analytics: AnalyticsPage,
   announcements: Announcements,
@@ -2769,6 +2791,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   refunds: RefundsPage,
   render: RenderPage,
   retention: Retention,
+  workpricing: WorkPricing,
   revenue: Revenue,
   reviews: ReviewsPage,
   rights: RightsRegistry,
@@ -2780,6 +2803,9 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   slabs: SlabsPage,
   sounds: SoundsPage,
   obart: OnboardingArtPage,
+  gifs: GifReviewPage,
+  connect: ConnectPage,
+  statusnotices: StatusNoticesPage,
   sparkboost: BoostsDesk,
   speakup: SpeakUpPage,
   stash: StashPage,

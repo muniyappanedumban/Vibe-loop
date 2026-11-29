@@ -29,6 +29,7 @@ Generated from admin/src/nav.ts. Routes: `#/learn`, `#/learn/<page>`, `#/learn?q
 | Design Studio | Sound Library | #/sounds | #/learn/sounds | Licensed sound library for posts. |
 | Navigation & Screens | Nav Builder | #/navigation | #/learn/navigation | App tab bar and menus: order, names, visibility. |
 | Navigation & Screens | Preview Room | #/preview | #/learn/preview | See the app as a user in a given zone/tier/language would. |
+| Navigation & Screens | Blueprint | #/blueprint | #/learn/blueprint | Server-driven screen layouts: draft, preview, publish, roll back. A different staff member must publish. |
 | Hush | Hush & Hoods | #/chat | #/learn/chat | Hush chats and hoods settings (admins never read messages). |
 | Hush | Channels | #/channels | #/learn/channels | Broadcast channels. |
 | Hush | Call Log | #/calls | #/learn/calls | Call records (metadata only). |
@@ -38,6 +39,7 @@ Generated from admin/src/nav.ts. Routes: `#/learn`, `#/learn/<page>`, `#/learn?q
 | Glow | Render Queue | #/render | #/learn/render | Video render jobs. |
 | Glow | Creator Desk | #/creators | #/learn/creators | Creator applications and support. |
 | Glow | Hood Desk | #/hooddesk | #/learn/hooddesk | Hood (community) moderation. |
+| Glow | GIF Review | #/gifs | #/learn/gifs | Review GIFs people offer to the shared pack. Nothing appears for others until it is approved here. |
 | Users & Orgs | Members | #/users | #/learn/users | Look up, restrict or restore accounts. |
 | Users & Orgs | ID Desk | #/identity | #/learn/identity | ID verification reviews. |
 | Users & Orgs | KYC Desk | #/kyc | #/learn/kyc | KYC reviews for payouts. |
@@ -49,6 +51,7 @@ Generated from admin/src/nav.ts. Routes: `#/learn`, `#/learn/<page>`, `#/learn?q
 | Reach & Brands | Boosts | #/boosts | #/learn/boosts | Boost packs. |
 | Reach & Brands | Promos | #/promos | #/learn/promos | In-app promo placements. |
 | Reach & Brands | Campaigns | #/campaigns | #/learn/campaigns | Notification/marketing campaigns (sandbox until approved). |
+| Work & Leads | Work Pricing | #/workpricing | #/learn/workpricing | Service, verification, meeting and lead prices. Edits are drafts of the one price book, published as a new version. |
 | Pricing & Finance | Finance Centre | #/finance | #/learn/finance | Finance overview (INR). |
 | Pricing & Finance | Money switches | #/money | #/learn/money | Money master switches: tips, subscriptions, ads, fees. |
 | Pricing & Finance | Payment Methods | #/paymethods | #/learn/paymethods | Payment methods (sandbox keys only until go-live). |
@@ -63,6 +66,7 @@ Generated from admin/src/nav.ts. Routes: `#/learn`, `#/learn/<page>`, `#/learn?q
 | Pricing & Finance | Cashouts | #/payouts | #/learn/payouts | Creator cashout requests. |
 | Pricing & Finance | Revenue Pulse | #/revenue | #/learn/revenue | Revenue trends. |
 | Pricing & Finance | Stash | #/stash | #/learn/stash | Stash shop products. |
+| Pricing & Finance | Earning eligibility | #/monetization | #/learn/monetization | Criteria a creator must meet before earning on Glow. 18+ is fixed; every change needs a reason. |
 | Notifications | Push Center | #/push | #/learn/push | Push notifications: categories, caps, quiet hours. |
 | Notifications | Megaphone | #/announcements | #/learn/announcements | In-app announcements banner. |
 | Websites | Page Studio | #/pages | #/learn/pages | Website and in-app pages (CMS). |
@@ -75,9 +79,11 @@ Generated from admin/src/nav.ts. Routes: `#/learn`, `#/learn/<page>`, `#/learn?q
 | Support | Speak Up Desk | #/speakup | #/learn/speakup | Speak Up feedback tickets. |
 | Support | Grievance Desk | #/grievance | #/learn/grievance | Grievance Officer desk (IT Rules). |
 | Support | Appeals | #/appeals | #/learn/appeals | User appeals against moderation decisions. |
+| Support | Status Page | #/statusnotices | #/learn/statusnotices | Notices on the public status page. Live checks are automatic; never include internal details. |
 | Integrations | Plugs | #/plugs | #/learn/plugs | Third-party integrations (scanner, SMS, payments): sandbox until owner sets live keys. |
 | Integrations | All Keys | #/allkeys | #/learn/allkeys | Inventory of every key and where it is configured. |
 | Integrations | Uploads | #/uploads | #/learn/uploads | Uploaded files overview. |
+| Integrations | Vibe Connect | #/connect | #/learn/connect | Outside providers in one place: on/off, limits, spend caps, and AI usage and cost. Keys are shown masked. |
 | Security & Staff | Role Matrix | #/roles | #/learn/roles | Staff roles and permissions. |
 | Security & Staff | Mod Queue | #/moderation | #/learn/moderation | Reported content queue. |
 | Security & Staff | Scan Queue | #/scan | #/learn/scan | Media held for safety scanning. |

@@ -116,6 +116,14 @@ export const NAV_GROUP: Record<string, NavGroup> = {  // one page per line
   settings: 'Audit & Releases',
   learn: 'Admin Academy',
   search: 'Admin Academy',
+  gifs: 'Glow',
+  connect: 'Integrations',
+  statusnotices: 'Support',
+  blueprint: 'Navigation & Screens',
+  workpricing: 'Work & Leads',
+  monetization: 'Pricing & Finance',
+  motion: 'Design Studio',
+  childsafety: 'Security & Staff',
 };
 
 /** Plain help per page (what it does). Shown in Admin Academy and behind each page's Help link. */
@@ -211,6 +219,14 @@ export const HELP: Record<string, string> = {  // one page per line
   settings: 'Platform-wide settings cockpit.',
   learn: 'Admin Academy: this guide.',
   search: 'Search across all admin data.',
+  gifs: 'Review GIFs people offer to the shared pack. Nothing appears for others until it is approved here.',
+  connect: 'Outside providers in one place: on/off, limits, spend caps, and AI usage and cost. Keys are shown masked.',
+  statusnotices: 'Notices on the public status page. Live checks are automatic; never include internal details.',
+  blueprint: 'Server-driven screen layouts: draft, preview, publish, roll back. A different staff member must publish.',
+  workpricing: 'Service, verification, meeting and lead prices. Edits are drafts of the one price book, published as a new version.',
+  monetization: 'Criteria a creator must meet before earning on Glow. 18+ is fixed; every change needs a reason.',
+  motion: 'Motion places: per-area and per-place switches and artwork slots. Master switch and speed are in Theme Studio.',
+  childsafety: 'Launch gate, cases, evidence hold and authority report records. Reports are filed by staff on the authority site.',
 };
 
 export const groupOf = (slug: string): NavGroup => NAV_GROUP[slug] ?? 'Other';

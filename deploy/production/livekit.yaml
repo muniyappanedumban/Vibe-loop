@@ -1,0 +1,13 @@
+# Glow Live / large group calls media server (self-hosted, open source; owner decisions 7 and EM-13-076).
+# Started only with `docker compose --profile live up -d livekit`. API keys come from LIVEKIT_KEYS in .env on the host
+# (format "APIkey: secret"), never from the repo; the same key + secret go into Admin → Plugs → livekit.
+# Before starting: open TCP 7881 and UDP 50000-50100 in the host security group, and add a TLS host for port 7880.
+# Check the image tag and these options against the LiveKit server docs for the version you pull.
+port: 7880
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 50100
+  use_external_ip: true
+logging:
+  level: info
