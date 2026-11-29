@@ -28,8 +28,9 @@ ALLOW = [  # (path regex, text regex, reason)
     (r"^backend/app/v2common\.py$", r"^none,warm,cool,", "LENS_KEYS: stored lens keys, never shown"),
     (r"^backend/app/data/catalog10k\.txt$", r"^Stories\|", "catalogue key: item ids depend on it"),
     (r"^mobile/src/(navigation/routes\.ts|chat/screens/(Chats|Me)\.tsx|screens/Money\.tsx)$", r"^LifeReel$", "the LifeReel screen's route name"),
-    (r"^mobile/src/screens/(Create|Loops)\.tsx$", r"^Shorts$", "stored Loop template value; shown through templateLabel as Flicks"),
+    (r"^mobile/src/(screens/(Create|Loops)\.tsx|lib/templateLabel\.ts)$", r"^Shorts$", "stored Loop template value; shown through templateLabel as Flicks"),
     (r"^(mobile|admin|landing)/src/", r"^(Vibe Moments|Sound Moments\|.*|Voice Moments\|.*|Moments that .*)$", "ordinary English (decided 29 Nov)"),
+    (r"^admin/src/store\.ts$", r"^spotify$", "stored connector key; shown with a neutral label"),
     (r"^landing/docs/", r"WhatsApp", "internal deployment notes"),
 ]
 
