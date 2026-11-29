@@ -715,6 +715,7 @@ def admin_decide(pid: str, b: Decide, a: M.User = Depends(perm("finance")), db: 
     p = _payout_locked(db, pid)
     if not p or p.status != "pending_review": raise HTTPException(409, "Payout is not pending")
     if b.decision not in ("approved", "rejected"): raise HTTPException(400, "Invalid decision")
+    if b.decision == "approved": from .v2common import payouts_stopped; payouts_stopped(db)   # rejecting stays possible: it only gives the amount back
     consume_approval(db, a, b.approvalToken, "payout", f"decide:{pid}:{b.decision}")
     p.status, p.reviewed_by = b.decision, a.handle
     if b.decision == "rejected":
