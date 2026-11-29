@@ -56,6 +56,7 @@ def js_strings(src):
                 j += 1
             s = src[i + 1:j]; line += s.count("\n"); out.append((start, re.sub(r"\$\{[^}]*\}", " ", s) if ch == "`" else s)); i = j + 1; continue
         i += 1
+    src = re.sub(r"/\*.*?\*/", lambda m: " " if "\n" not in m[0] else "\n" * m[0].count("\n"), src, flags=re.S)   # a comment after a JSX tag is not text
     for m in re.finditer(r">([^<>{}=;()]*[A-Za-z][^<>{}=;()]*)(?=[<{])", src): out.append((src.count("\n", 0, m.start(1)) + 1, m[1]))
     for m in re.finditer(r"\}([^<>{}=;()\n]*[A-Za-z]{3}[^<>{}=;()\n]*)<", src): out.append((src.count("\n", 0, m.start(1)) + 1, m[1]))
     return out
@@ -123,7 +124,7 @@ def self_test():
            ("backend/app/a.py", 'x = "Open WhatsApp"'), ("backend/app/a.py", 'x = f"{n} Reels today"'), ("mobile/app.json", '{"d": "Like TikTok"}'), ("landing/i.html", "<p>Better than Facebook</p>"),
            ("mobile/a.tsx", "const a = `My LifeReel ${x}`;"), ("mobile/a.tsx", "<Row title=\"Polaroid\" />"), ("admin/a.ts", "label: 'Meta / Instagram import'"), ("mobile/a.tsx", "// don't\nconst t = 'Beat Snap';"),
            ("backend/app/a.py", 'f = f"LifeReel-{u}"'), ("backend/app/a.py", 'x = "Of your snap"'), ("mobile/a.tsx", "<Text>Tap a snap to open</Text>")]
-    good = [("mobile/a.tsx", "// like Instagram\nconst t = 'Hi';"), ("mobile/a.tsx", "import x from './Reels';"), ("backend/app/a.py", '"""Like Snapchat."""\nx = 1'), ("mobile/a.tsx", "<Text>Zaps and Blinks</Text>"),
+    good = [("mobile/a.tsx", "// like Instagram\nconst t = 'Hi';"), ("mobile/a.tsx", "import x from './Reels';"), ("backend/app/a.py", '"""Like Snapchat."""\nx = 1'), ("mobile/a.tsx", "<Text>Zaps and Blinks</Text>"), ("mobile/a.tsx", "<View /> /* like Snaps */ <View />"),
             ("mobile/a.tsx", "nav('StoriesScreen'); const metadata = { meta: 1 };"), ("landing/i.html", '<meta name="twitter:card" content="x">'), ("mobile/a.tsx", "const k = 'polaroid';"), ("mobile/a.tsx", "<Text>Oops, a snapshot of super lovers</Text>"), ("mobile/a.tsx", "const t = 'Clips snap to the beat'; const k = 'snap';")]
     err = [f"MISSED {p}: {s}" for p, s in bad if not hits(p, s)] + [f"FALSE ALARM {p}: {s} {hits(p, s)}" for p, s in good if hits(p, s)]
     print("\n".join(err) or f"self-test ok: {len(bad)} caught, {len(good)} left alone"); return 1 if err else 0
