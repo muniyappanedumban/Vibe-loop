@@ -69,6 +69,11 @@ def test_the_lost_answer_is_settled_by_its_webhook(client, admin, riya, pid, mon
     n = fake(monkeypatch, boom(ProviderError("?"))); assert send(client, admin, pid).status_code == 503 and n == [pid]; hook(client, pid); hook(client, pid, "payout.updated")
     assert st(pid)[0] == "paid" and book(pid) == (1, 0) and have(client, riya) == (90000, 10000)
 
+@pytest.mark.parametrize("second", [True, False])
+def test_one_click_waits_when_a_second_person_is_needed(client, admin, riya, pid, monkeypatch, second):
+    n = fake(monkeypatch, OK); assert client.put("/admin/approvals/settings", json={"enabled": second}, headers=admin).status_code == 200
+    r = send(client, admin, pid); assert r.status_code == (202 if second else 200) and n == ([] if second else [pid])
+    assert st(pid) == (("approved", None, None) if second else ("processing", "razorpayx", "processing")) and book(pid) == (0, 0) and have(client, riya) == (90000, 0)   # reserved either way, paid in neither
 @pytest.mark.parametrize("mc", [False, True])
 def test_only_a_second_person_marks_an_unclear_one_paid(client, admin, riya, pid, monkeypatch, mc):
     n = fake(monkeypatch, boom(ProviderError("?"))); assert send(client, admin, pid).status_code == 503 and n == [pid] and st(pid)[0] == "processing"   # really unclear, and only then the second person is switched on
