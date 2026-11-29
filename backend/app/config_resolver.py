@@ -236,6 +236,10 @@ def languages(db: Session) -> dict:
 
 ZONE_LEVELS = ("region", "zone", "city", "town", "local_area")
 
+def is_regional(z: dict) -> bool:
+    """A zone limited to part of a country. Being in the country alone never puts anyone in it."""
+    return bool(z.get("states") or z.get("districts") or z.get("pins"))
+
 def zone_for(country: str, zs: dict, state: str = "", district: str = "", pin: str = "") -> str:
     """EM-11: the most specific zone wins — PIN, then district (STATE:slug or name), then state, then country, then "*".
     Before this only the country was used, so a zone's states never applied to config."""
@@ -251,9 +255,9 @@ def zone_for(country: str, zs: dict, state: str = "", district: str = "", pin: s
             cs = z.get("countries") or []
             if st in (z.get("states") or []) and (not cs or country in cs or "*" in cs): return k
     for k, z in zs.items():
-        if country in z.get("countries", []): return k
+        if country in z.get("countries", []) and not is_regional(z): return k
     for k, z in zs.items():
-        if "*" in z.get("countries", []): return k
+        if "*" in z.get("countries", []) and not is_regional(z): return k
     return "IN-ALL"
 
 def slab_for(followers: int, ss: list) -> str:

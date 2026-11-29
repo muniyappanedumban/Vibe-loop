@@ -3,7 +3,7 @@ from app import models as M
 from tests.conftest import login
 
 P = [{"id": "chai_glow", "lens": "chai", "name": "Chai glow", "i18n": {"ta": "டீ ஒளி"}, "params": {"light": 0.2, "warmth": 0.4}, "sort": 2},
-     {"id": "south_only", "lens": "warm", "name": "South", "zones": ["IN-NORTHEAST"], "sort": 1},
+     {"id": "south_only", "lens": "warm", "name": "South", "zones": ["IN-SOUTH"], "sort": 1},
      {"id": "no_teens", "lens": "noir", "name": "Noir", "teen": False},
      {"id": "off", "lens": "cool", "name": "Off", "enabled": False}]
 
@@ -18,7 +18,7 @@ def test_put_validate_and_serve(client, admin):
     r = client.put("/admin/media/presets", json=P, headers=admin); assert r.status_code == 200 and r.json()["configVersion"]
     ids = lambda cfg: [p["id"] for p in cfg["media"]["presets"]]  # noqa: E731
     north = client.get("/app-config?country=XX").json()
-    assert ids(north) == ["no_teens", "chai_glow"]  # sorted by sort then id; disabled + other-zone hidden (India-only: every viewer is IN; default zone is not IN-NORTHEAST)
+    assert ids(north) == ["no_teens", "chai_glow"]  # sorted by sort then id; disabled + other-zone hidden (no state known → All India, never a region)
     db = SessionLocal(); assert db.query(M.Audit).filter_by(action="media.presets").count() == 1; db.close()
 
 def test_teen_hidden_and_rbac(client, admin):
