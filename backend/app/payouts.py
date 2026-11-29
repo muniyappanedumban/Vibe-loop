@@ -192,7 +192,7 @@ def send_screen(pid: str | None = None, a: M.User = Depends(FIN), db: Session = 
     u, h, k, t = db.get(M.User, p.creator_id), db.get(L.PayoutHold, p.creator_id), db.get(CreatorKyc, p.creator_id), db.get(PayoutTransfer, pid)
     d = D.open_for(db, p.creator_id)
     return {**out, "payout": {"id": p.id, "amount": p.amount, "status": p.status, "creator": u.handle if u else p.creator_id, "kyc": k.status if k else "none",
-                              "hold": {"reason": h.reason, "by": h.by, "at": h.at} if h else None, "dispute": {"id": d["id"], "amount": d["amount"], "at": d["at"]} if d else None,
+                              "hold": {"reason": h.reason, "by": h.by, "at": h.at} if h else None, "dispute": {"id": d["id"], "amount": d["amount"], "at": d["at"]} if d else None, "waits": bool(h or D.holding(db, p.creator_id)),
                               "transfer": {"provider": t.provider, "ref": t.ref, "status": t.status, "error": t.error, "sentBy": t.sent_by, "at": t.at, "settledAt": t.settled_at} if t else None}}
 
 class ScreenIn(BaseModel): on: bool
@@ -216,7 +216,9 @@ def send_payout(pid: str, b: SendIn, a: M.User = Depends(FIN), db: Session = Dep
     if not p: raise HTTPException(404, "Payout not found")
     if p.status != "approved": raise HTTPException(409, f"Only approved payouts can be sent (status: {p.status})")
     from .v2common import payouts_stopped
-    payouts_stopped(db)   # before anything is asked of a second person, claimed or sent; also when an approval is carried out
+    payouts_stopped(db)
+    from .ledger import payable
+    payable(db, p.creator_id)   # both: before anything is asked of a second person, claimed or sent; also when an approval is carried out
     k = db.get(CreatorKyc, p.creator_id)
     if not k or k.status != "verified": raise HTTPException(409, "The creator's payout details (KYC) aren't verified")
     from . import sandbox

@@ -37,6 +37,11 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     U("/admin/rights/settings", {"strikeLimit": 20}); U("/admin/promotions/settings", {"nonSkippable": True}); P("/admin/promotions/kill"); P("/admin/promotions/unkill"); U("/admin/gst/settings", {"enabled": False})
     with SessionLocal() as db: x = A.Advertiser(owner_id="u3", business_name="B", email="a@b.co", category="food", status="verified"); db.add(x); db.commit(); aid = x.id
     U(f"/admin/advertisers/{aid}/credit", {"creditLimit": 1000, "reason": "test"})
+    from app import disputes as D
+    od = _order(amount=10000); _pay(od)
+    with SessionLocal() as db: i = D.open_dispute(db, "razorpay", "gate_1", od, 100, "", "t")["id"]; cid = D._creator(db, D._get(db, i).value); db.commit()
+    assert client.post("/admin/ledger/holds", json={"creatorId": cid, "hold": False, "reason": "test"}, headers=admin).status_code == 202   # always a second person
+    P(f"/admin/money/disputes/{i}/resolve", {"outcome": "won", "note": "test"})
     o = _order(amount=10000); _pay(o); P("/admin/money/refunds", {"orderId": o, "reason": "test"})
     setup(client, admin); client.put("/me/kyc", json=KYC, headers=riya); client.post("/admin/kyc/usr_riya", json={"status": "verified"}, headers=admin)
     pid = request_payout(client, riya).json()["id"]; approve(client, admin, pid); P(f"/admin/payouts/{pid}/paid", {"reference": "UTR1"}); P(f"/admin/payouts/{pid}/failed", {"reason": "bounced"})

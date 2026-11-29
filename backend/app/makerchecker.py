@@ -8,6 +8,7 @@ approval request that a *different* finance staff member must approve (then it e
   commission      any commission-rule change (create / end / launch defaults) when commissionRules is on
   credit_line     granting or raising an advertiser's post-paid credit line (ADS-4)
   tax             changing GST settings (GSTIN, rate, state) when taxSettings is on (LS-3)
+  hold_end        ending a payment dispute's payout hold by hand (always, also while this is off; owner decision 44)
   policy          loosening a safety policy outside money: resuming promotions after the kill switch, switching on
                   non-skippable promotions, switching off media-rights enforcement or upload review (always, when enabled)
 Requests expire after expiryHours. Nobody — owner included — approves their own request. Everything is audited.
@@ -22,7 +23,7 @@ from . import models as M
 from .security import audit
 
 DEFAULTS = {"enabled": False, "adjustmentAbove": 0, "refundAbove": 1_000_000, "payoutAbove": 0, "commissionRules": True, "taxSettings": True, "expiryHours": 72}
-ACTIONS = ("adjustment", "refund", "payout_paid", "commission", "credit_line", "tax", "policy")
+ACTIONS = ("adjustment", "refund", "payout_paid", "commission", "credit_line", "tax", "policy", "hold_end")
 _executing: contextvars.ContextVar[bool] = contextvars.ContextVar("mc_executing", default=False)
 
 
@@ -56,9 +57,9 @@ def needed(db: Session, action: str, amount: int = 0) -> bool:
     if action == "policy": return True  # no per-policy opt-out: with maker-checker on, loosening a safety policy always needs a second person
     return False
 
-def gate(db: Session, who: M.User, action: str, target: str, payload: dict, amount: int = 0, summary: str = "") -> JSONResponse | None:
+def gate(db: Session, who: M.User, action: str, target: str, payload: dict, amount: int = 0, summary: str = "", always: bool = False) -> JSONResponse | None:
     """Call at the top of a sensitive endpoint. Returns a 202 response (request created) or None (go ahead)."""
-    if target == "makerchecker.settings":
+    if target == "makerchecker.settings" or always:   # always: a second person even when maker-checker is off (owner decision per endpoint)
         if _executing.get(): return None
     elif not needed(db, action, amount): return None
     r = ApprovalRequest(action=action, target=target, payload=payload, amount=amount, summary=summary[:300], requested_by=who.id, requested_handle=who.handle)
@@ -75,7 +76,7 @@ def req_json(r: ApprovalRequest) -> dict:
 # What staff look at when a request stayed "executing" (the server stopped in between): nothing here is ever carried out again by itself.
 LOOK = {"payout.send": "Payouts: is it processing or paid? Then the provider's dashboard. Never send it again from here before that.",
         "payout.paid": "Payouts: is it paid with this reference?", "payout.failed": "Payouts: is it failed and the amount back in the balance?",
-        "refund.create": "Refund Desk: is there a refund for this order and amount?",
+        "ledger.unhold": "Disputes: is the creator still held?", "refund.create": "Refund Desk: is there a refund for this order and amount?",
         "ledger.adjustment": "Ledger: is the adjustment there? Its key makes a second one impossible.", "ads.credit": "The advertiser's credit line.", "gst.settings": "GST settings.",
         "commission.create": "Commission rules: is the rule there?", "commission.end": "Commission rules: has it ended?", "commission.defaults": "Commission rules.",
         "promotions.settings": "Promotion settings.", "promotions.unkill": "Promotion settings.", "rights.settings": "Rights settings.", "makerchecker.settings": "Approval settings."}

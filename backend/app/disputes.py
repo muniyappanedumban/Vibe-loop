@@ -52,8 +52,16 @@ def _hold(db: Session, d: dict, by: str):
     L.set_hold(db, cid, True, _reason(d), by)
     if free: d["heldCreator"] = cid
 
+ENDED = "disputeHoldEnded"   # KV per dispute: a person and a second one ended its hold. Written and read under the creator's lock.
+
+def holding(db: Session, cid: str, but: str | None = None) -> list[dict]:
+    """The open disputes about this creator's sales whose hold was not ended by hand, oldest first."""
+    ended = set(db.scalars(select(M.KV.key).where(M.KV.ns == ENDED)))
+    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS).execution_options(populate_existing=True)) if r.value.get("status") == "open" and r.value["id"] != but and r.value["id"] not in ended]
+    return sorted((d for d in rows if _creator(db, d) == cid), key=lambda d: (d["at"], d["id"]))
+
 def open_for(db: Session, cid: str, but: str | None = None) -> dict | None:
-    """The oldest dispute still open about this creator's sales."""
+    """The oldest dispute still open about this creator's sales, whether or not its hold was ended. For showing; what holds is holding()."""
     rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS).execution_options(populate_existing=True)) if r.value.get("status") == "open" and r.value["id"] != but]
     return min((d for d in rows if _creator(db, d) == cid), key=lambda d: d["at"], default=None)
 
@@ -63,7 +71,7 @@ def _release(db: Session, d: dict):
     if not (cid := d.get("heldCreator") or _creator(db, d)): return
     L.creator_lock(db, cid); h = db.get(L.PayoutHold, cid, populate_existing=True)
     if not h or not h.reason.startswith("chargeback "): return   # a person's or the risk engine's hold stays
-    if (other := open_for(db, cid, d["id"])): h.reason = _reason(other); db.flush()
+    if (other := next(iter(holding(db, cid, d["id"])), None)): h.reason = _reason(other); db.flush()
     else: L.set_hold(db, cid, False, "", "disputes")
 
 
@@ -201,7 +209,8 @@ def one(did: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     if not r: raise HTTPException(404, "Dispute not found")
     o = db.get(M.Order, r.value["orderId"]) if r.value.get("orderId") else None
     c = db.get(M.User, o.creator_id) if o and o.creator_id else None; h = db.get(L.PayoutHold, c.id) if c else None
-    return {**_json(r.value), "order": row(o) if o else None, "creator": {"id": c.id, "handle": c.handle} if c else None, "hold": {"reason": h.reason, "by": h.by, "at": h.at} if h else None}
+    return {**_json(r.value), "order": row(o) if o else None, "creator": {"id": c.id, "handle": c.handle} if c else None, "hold": {"reason": h.reason, "by": h.by, "at": h.at} if h else None,
+            "holdsToo": [x["id"] for x in holding(db, c.id)] if c else [], "holdEnded": db.get(M.KV, (ENDED, did)).value if db.get(M.KV, (ENDED, did)) else None}
 
 class OpenIn(BaseModel):
     orderId: str = Field(max_length=40); amount: int = Field(ge=1); providerRef: str = Field(min_length=3, max_length=60, pattern=r"^[A-Za-z0-9_.:-]+$"); reason: str = Field(min_length=3, max_length=200)

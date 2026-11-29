@@ -711,7 +711,7 @@ def admin_payouts(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=
     rows = db.execute(select(M.Payout, M.User.handle).join(M.User, M.User.id == M.Payout.creator_id).order_by(M.Payout.at.desc(), M.Payout.id).offset(offset).limit(page(limit))).all()
     from .ledger import PayoutHold
     on = {x.creator_id: {"reason": x.reason, "by": x.by, "at": x.at} for x in db.scalars(select(PayoutHold).where(PayoutHold.creator_id.in_({p.creator_id for p, _ in rows} or {""})))}
-    return [{"id": p.id, "creator": h, "amount": p.amount, "status": p.status, "at": p.at, "reviewedBy": p.reviewed_by, "hold": on.get(p.creator_id)} for p, h in rows]   # shown only: refusing while a hold is on is owner question 42
+    return [{"id": p.id, "creator": h, "amount": p.amount, "status": p.status, "at": p.at, "reviewedBy": p.reviewed_by, "hold": on.get(p.creator_id)} for p, h in rows]   # approving and sending wait while it is on (ledger.payable)
 class Decide(BaseModel): decision: str = Field(max_length=20); approvalToken: str = Field(max_length=2048)
 @app.post("/admin/payouts/{pid}/decide")
 def admin_decide(pid: str, b: Decide, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
@@ -719,7 +719,7 @@ def admin_decide(pid: str, b: Decide, a: M.User = Depends(perm("finance")), db: 
     p = _payout_locked(db, pid)
     if not p or p.status != "pending_review": raise HTTPException(409, "Payout is not pending")
     if b.decision not in ("approved", "rejected"): raise HTTPException(400, "Invalid decision")
-    if b.decision == "approved": from .v2common import payouts_stopped; payouts_stopped(db)   # rejecting stays possible: it only gives the amount back
+    if b.decision == "approved": from .v2common import payouts_stopped; payouts_stopped(db); from .ledger import payable; payable(db, p.creator_id)   # rejecting stays possible: it only gives the amount back
     consume_approval(db, a, b.approvalToken, "payout", f"decide:{pid}:{b.decision}")
     p.status, p.reviewed_by = b.decision, a.handle
     if b.decision == "rejected":

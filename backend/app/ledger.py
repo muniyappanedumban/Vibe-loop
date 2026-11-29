@@ -11,6 +11,7 @@ Ledger: one row per money movement, append-only (corrections are new rows), idem
   account "platform" — platform revenue: commission on creator sales, or the whole amount for platform sales
 Creator entry status: pending (inside the hold window) -> available -> paid; "held" while a payout hold is active.
 Balances are computed from these rows only — never from client data or dashboards."""
+from fastapi import HTTPException
 from sqlalchemy import String, Integer, BigInteger, Boolean, select, func, or_, and_, Index
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from sqlalchemy.exc import IntegrityError
@@ -236,6 +237,21 @@ def set_hold(db: Session, creator_id: str, on: bool, reason: str, by: str):
     elif h:
         db.delete(h); db.flush(); _unheld(db, creator_id, M.now_ms())
     db.flush(); _forget_status(db)
+
+
+def payable(db: Session, creator_id: str):
+    """Owner decision 42: while a hold or an open dispute is on, a payout is neither approved nor sent; it waits. Under the creator's lock until the
+    commit, so a hold that comes at the same time is either seen here or comes after the payout was claimed. A dispute whose hold two people ended doesn't count."""
+    from . import disputes as D
+    creator_lock(db, creator_id)
+    why = "payouts are on hold for this creator" if db.get(PayoutHold, creator_id, populate_existing=True) else f"payment dispute {d[0]['id']} is open" if (d := D.holding(db, creator_id)) else None
+    if why: raise HTTPException(409, f"It waits: {why}. Nothing was approved or sent")
+
+def end_hold(db: Session, creator_id: str, by: str):
+    """A person's or the risk engine's hold ends; a payment dispute that still holds goes on under its own name."""
+    from . import disputes as D
+    creator_lock(db, creator_id); set_hold(db, creator_id, False, "", by)
+    if (d := D.holding(db, creator_id)): set_hold(db, creator_id, True, D._reason(d[0]), by)
 
 
 def balances(db: Session, creator_id: str, release: bool = True) -> dict:

@@ -234,10 +234,8 @@ class ResolveIn(BaseModel):
 
 def _end_hold(db: Session, uid: str, by: str):
     """A risk hold ends; a payment dispute that is still open keeps the payouts held under its own name."""
-    from . import ledger as L, disputes as D
-    L.creator_lock(db, uid)
-    L.set_hold(db, uid, False, "", by)
-    if (d := D.open_for(db, uid)): L.set_hold(db, uid, True, D._reason(d), by)
+    from . import ledger as L
+    L.end_hold(db, uid, by)
 
 @router.post("/admin/risk/flags/{fid}/resolve")
 def resolve(fid: str, b: ResolveIn, a: M.User = Depends(RISK), db: Session = Depends(get_db)):
