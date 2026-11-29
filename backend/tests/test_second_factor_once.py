@@ -112,6 +112,31 @@ def test_switching_it_on_keeps_what_staff_set_meanwhile(client, riya, clock):
     with SessionLocal() as db: v = db.get(M.User, "usr_riya").settings; assert v["restrictedUntil"] == 4_000_000_000_000 and "totpPending" not in v
 
 
+def _req():
+    from types import SimpleNamespace as N
+    return N(headers={}, client=N(host="127.0.0.1"))
+
+
+@pytest.mark.parametrize("what", ["enable", "setup"])
+def test_a_request_that_read_the_person_before_it_was_on_cannot_replace_the_secret(client, riya, clock, what):
+    from fastapi import HTTPException
+    s = client.post("/me/2fa/setup", headers=riya).json()["secret"]; code = RS.totp_at(s, clock["step"])
+    with SessionLocal() as late:
+        u = late.get(M.User, "usr_riya"); assert u.totp_secret is None and (u.settings or {})["totpPending"]
+        assert client.post("/me/2fa/enable", headers=riya, json={"code": code}).status_code == 200
+        with SessionLocal() as db: before = db.get(M.User, "usr_riya").totp_secret, db.get(M.KV, (RS.TOTP_NS, "usr_riya")).value
+        with pytest.raises(HTTPException) as e: (RS.mfa_enable(RS.CodeIn(code=code), _req(), u, late) if what == "enable" else RS.mfa_setup(u, late))
+        assert e.value.status_code == 409
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); assert (u.totp_secret, db.get(M.KV, (RS.TOTP_NS, "usr_riya")).value) == before and "totpPending" not in u.settings
+
+
+def test_enable_refuses_while_it_is_on_even_with_a_pending_secret(client, me, clock):
+    s2 = RS.new_secret()
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); u.settings = {**(u.settings or {}), "totpPending": encrypt(s2)}; db.commit()
+    assert client.post("/me/2fa/enable", headers=me, json={"code": RS.totp_at(s2, clock["step"])}).status_code == 409
+    assert _step(client, me, _code(clock)) == 200
+
+
 def test_the_account_type_route_itself_uses_it_up(client, me, clock, monkeypatch):
     monkeypatch.setattr(AM, "FRESH_SEC", -1); monkeypatch.setattr(AM, "availability", lambda db, u: {m: {"ok": True} for m in ("general", "professional", "organisation")})
     c = _code(clock); r = client.put("/me/account-mode", headers=me, json={"mode": "professional", "totp": c}); assert r.status_code == 200, r.text

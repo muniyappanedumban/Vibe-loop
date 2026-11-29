@@ -175,6 +175,7 @@ def mfa_status(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 @router.post("/me/2fa/setup")
 def mfa_setup(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not ua(db, "security.twoFactor"): raise HTTPException(403, "Two-factor sign-in is not available right now")
+    db.refresh(u, attribute_names=["settings", "totp_secret"], with_for_update=True)
     if u.totp_secret: raise HTTPException(409, "Two-factor is already on")
     secret = new_secret(); st = dict(u.settings or {}); st["totpPending"] = encrypt(secret); u.settings = st; db.commit()
     label = quote(f"VibeLoop:{u.handle}")
@@ -184,13 +185,14 @@ class CodeIn(BaseModel): code: str = Field(min_length=6, max_length=24)
 @router.post("/me/2fa/enable")
 def mfa_enable(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     enforce("mfa_verify", u.id, client_ip(req))
-    db.refresh(u, attribute_names=["settings"], with_for_update=True)      # settings are written whole below: from the newest copy, and nobody else meanwhile
+    db.refresh(u, attribute_names=["settings", "totp_secret"], with_for_update=True)      # settings are written whole below: from the newest copy, and nobody else meanwhile
+    if u.totp_secret: raise HTTPException(409, "Two-factor is already on")      # a setup begun before must not replace a working secret
     st = dict(u.settings or {}); pending = decrypt(st.get("totpPending"))
     if not pending: raise HTTPException(400, "Start setup first")
     step = totp_match(pending, b.code.strip())
     if step is None: raise HTTPException(400, "Wrong code — check your authenticator app's time")
     st.pop("totpPending", None); st["totpLastStep"] = step; u.settings = st
-    from .kvutil import kv_put; kv_put(db, TOTP_NS, u.id, {"step": step})   # the code that switched it on can't sign in. It may lower the step: only for a NEW secret (409 above while one is on)
+    from .kvutil import kv_put; kv_put(db, TOTP_NS, u.id, {"step": step})   # the code that switched it on can't sign in. It may lower the step: only for a NEW secret (409 above, under the lock, while one is on)
     u.totp_secret = encrypt(pending); u.mfa_required = True
     codes = new_recovery_codes(db, u)
     event(db, u, "2fa_on", "", client_ip(req)); audit(db, u.handle, "security.2fa_on"); db.commit()
