@@ -136,3 +136,19 @@ and checked with `ffprobe -show_entries stream=codec_type,codec_name,duration:fo
 The audio stream survives `media_privacy.strip_file` (`-map 0 -map_metadata -1 -c copy`), so A1 = **VERIFIED COMPLETE**.
 It wasn't checked whether audio survives the render worker's trim/speed re-encode (`render.py`); that would be a separate case.
 The two test videos stay on staging: there is no media delete API.
+
+## 7. DR drill at size + migration rollback (28 Nov, EM-24-032)
+
+`scripts/ops/dr_drill.py` on a throwaway local Postgres 16 (it refuses any non-local host). Steps: migrate → fill →
+`pg_dump -Fc` → `restore-test.sh` (checksum, restore into a fresh DB, sanity counts) → `alembic downgrade -1` + `upgrade head`.
+
+| Size | DB | Dump | Backup | Restore (RTO, host intact) | Migration rollback (down 1, up) | Data kept |
+|---|---|---|---|---|---|---|
+| 20k users, 100k posts | 65 MB | 2.5 MB | 1.4 s | 8.7 s | 3.7 s (d2a4b6c8e0f1 → c1f3a5b7d9e2 → head) | yes |
+| 100k users, 1M posts | 426 MB | 16 MB | 2.6 s | 12.9 s | 4.3 s | yes |
+
+- Restore time grows slowly with size (8.7 s → 12.9 s for 6.5× the data) on a laptop SSD; a real host will differ, so run the
+  drill on the production-sized host before launch and record that number here.
+- "Bad migration on deploy" rollback is now **drilled** for the newest migration (row counts unchanged). Older migrations are
+  covered by dendo-01's migration round-trip CI job.
+- Still not drilled: host lost (needs off-box backup + rebuild steps) and media restore (no media backup yet).

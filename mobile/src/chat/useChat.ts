@@ -118,8 +118,8 @@ export const chat = {
   async loadFriends() { const fr = await call<any>('GET', '/friends'); set({ friends: fr.friends, incoming: fr.incoming, outgoing: fr.outgoing }); },
   async ping(to: string, moji: number, kind: 'wave' | 'heart' | 'ping') { await wrap(call('POST', '/pings', { to, moji, kind })); },
   /** Photo/video Moods upload through the outbox (resumable, survives offline) and then POST /status with attachment {url}. */
-  async postStatus(body: { kind: 'text' | 'mood' | 'photo' | 'video'; text?: string; moji?: number; bg?: string; audience: string; audienceIds?: string[]; hideFrom?: string[]; hours?: number }, file?: UploadFile) {
-    if (file) { const id = 'st_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); enqueue({ id, kind: 'post', path: '/status', body: { ...body, id }, file, fileField: 'attachment', label: `Mood · ${body.kind === 'video' ? 'Video' : 'Photo'}` }); return; }
+  async postStatus(body: { kind: 'text' | 'mood' | 'photo' | 'video' | 'voice'; text?: string; moji?: number; bg?: string; audience: string; audienceIds?: string[]; hideFrom?: string[]; hours?: number }, file?: UploadFile) {
+    if (file) { const id = 'st_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); enqueue({ id, kind: 'post', path: '/status', body: { ...body, id }, file, fileField: 'attachment', label: `Mood · ${body.kind === 'video' ? 'Video' : body.kind === 'voice' ? 'Voice' : 'Photo'}` }); return; }
     await wrap(call('POST', '/status', body)); set({ statuses: normS(await call('GET', '/status')) });
   },
   async loadStatuses() { if (online()) set({ statuses: normS(await call('GET', '/status')) }); },

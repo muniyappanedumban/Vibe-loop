@@ -1,0 +1,73 @@
+// Social roadmap originals (vlq #248; API routes_soc_originals.py, switch socOriginals): Secret Cheer, First 100 Club,
+// Color Day, 60-Second Fame. Each screen says plainly when the server has the feature off.
+import React, { useEffect, useState } from 'react';
+import { View, Text } from 'react-native';
+import { T } from '../theme/tokens';
+import { Screen, Header, Card, Btn, Field, Row, Toggle, useToast } from '../components/UI';
+import { call } from '../lib/api';
+
+const off = (e: any) => (e?.status === 404 ? 'This isn’t switched on yet.' : e?.message ?? 'Something went wrong');
+
+/** Cheers you received (never shows who sent them) + send one when opened with {userId, name}. */
+export function Cheers({ route }: any) {
+  const to: string | undefined = route?.params?.userId; const { toast, show } = useToast();
+  const [d, setD] = useState<{ on: boolean; items: { id: string; text: string; at: number }[] } | null>(null); const [err, setErr] = useState<string | null>(null); const [t, setT] = useState('');
+  const load = () => call<any>('GET', '/me/cheers').then(setD).catch(e => setErr(off(e)));
+  useEffect(() => { if (!to) load(); }, [to]);
+  const send = () => call<any>('POST', `/users/${to}/cheer`, { text: t.trim() }).then(r => { setT(''); show(`Sent anonymously · ${r.left} left today`); }).catch(e => show(e?.status === 429 ? 'You can send 5 cheers a day' : off(e), 'err'));
+  const report = (id: string) => call('POST', `/me/cheers/${id}/report`).then(() => { show('Reported and hidden'); load(); }).catch(e => show(off(e), 'err'));
+  return (<View style={{ flex: 1 }}><Screen>
+    <Header title="Secret Cheer" sub={to ? `Send ${route?.params?.name ?? 'them'} a kind word — they won't see it's you` : 'Kind words people sent you'} />
+    {to ? <Card><Field value={t} onChangeText={setT} placeholder="Say something kind" maxLength={200} multiline />
+      <Btn title="Send cheer" disabled={t.trim().length < 3} onPress={send} style={{ marginTop: 8 }} />
+      <Text style={[T.small, { marginTop: 8 }]}>Cheers are anonymous to the person, but VibeLoop can see who sent one if it's reported.</Text></Card>
+    : err ? <Card><Text style={T.small}>{err}</Text></Card> : d ? <>
+      <Card style={{ marginBottom: 10 }}><Row icon="heart" title="Receive cheers" right={<Toggle value={d.on} onChange={v => call('PUT', '/me/cheers', { on: v }).then(load)} label="Receive cheers" />} /></Card>
+      {d.items.length ? d.items.map(c => <Card key={c.id} style={{ marginBottom: 8 }}><Text style={T.body}>{c.text}</Text>
+        <Btn small kind="ghost" title="Report" onPress={() => report(c.id)} style={{ marginTop: 6, alignSelf: 'flex-start' }} /></Card>) : <Text style={T.small}>No cheers yet.</Text>}
+    </> : null}
+  </Screen>{toast}</View>);
+}
+
+export function First100({ route }: any) {
+  const uid: string | undefined = route?.params?.userId; const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { (uid ? Promise.resolve(uid) : call<any>('GET', '/me').then(m => m.id)).then(id => call<any>('GET', `/users/${id}/first100`)).then(setD).catch(e => setErr(off(e))); }, [uid]);
+  return (<View style={{ flex: 1 }}><Screen>
+    <Header title="First 100 Club" sub="The earliest supporters, in the order they followed" />
+    {err ? <Card><Text style={T.small}>{err}</Text></Card> : d ? <Card>
+      {d.youreIn ? <Text style={[T.h3, { marginBottom: 6 }]}>You're in this club 🏆</Text> : null}
+      {d.members.length ? d.members.map((m: any, i: number) => <Row key={m.handle} icon="trophy" title={`${i + 1}. ${m.name}`} sub={m.handle} />) : <Text style={T.small}>No followers yet.</Text>}
+    </Card> : null}
+  </Screen></View>);
+}
+
+export function ColorDay({ navigation }: any) {
+  const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { call<any>('GET', '/colorday').then(setD).catch(e => setErr(off(e))); }, []);
+  return (<View style={{ flex: 1 }}><Screen>
+    <Header title="Color Day" sub="One colour a day — post something in it with #colorday" />
+    {err ? <Card><Text style={T.small}>{err}</Text></Card> : d ? <>
+      <View style={{ height: 120, borderRadius: 18, backgroundColor: d.color.hex, alignItems: 'center', justifyContent: 'center', marginBottom: 10 }} accessibilityLabel={`Today's colour: ${d.color.name}`}>
+        <Text style={{ color: '#fff', fontWeight: '800', fontSize: 22 }}>{d.color.name}</Text></View>
+      <Btn title="Post in today's colour" icon="camera" onPress={() => navigation.navigate('NewPost', { text: '#colorday ' })} />
+      <Card style={{ marginTop: 10 }}>{d.posts.length ? d.posts.map((id: string) => <Row key={id} icon="image" title="Color Day Drop" onPress={() => navigation.navigate('PostDetail', { id })} />) : <Text style={T.small}>No Color Day Drops yet today.</Text>}</Card>
+    </> : null}
+  </Screen></View>);
+}
+
+export function Fame({ navigation }: any) {
+  const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [now, setNow] = useState(Date.now());
+  const load = () => call<any>('GET', '/fame').then(setD).catch(e => setErr(off(e)));
+  useEffect(() => { load(); const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  useEffect(() => { if (d?.endsAt && now >= d.endsAt) load(); }, [now]);
+  const left = d?.endsAt ? Math.max(0, Math.ceil((d.endsAt - now) / 1000)) : 0;
+  return (<View style={{ flex: 1 }}><Screen>
+    <Header title="60-Second Fame" sub="A new emerging creator every minute" />
+    {err ? <Card><Text style={T.small}>{err}</Text></Card> : d ? (d.creator ? <Card>
+      <Text style={T.h2}>{d.creator.name}</Text><Text style={T.small}>{d.creator.handle} · {left}s left</Text>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+        {d.post ? <Btn small title="See their Drop" onPress={() => navigation.navigate('PostDetail', { id: d.post })} /> : null}
+        <Btn small kind="ghost" title="Send a cheer" onPress={() => navigation.navigate('Cheers', { userId: d.creator.id, name: d.creator.name })} />
+      </View></Card> : <Card><Text style={T.small}>No emerging creators right now — check back soon.</Text></Card>) : null}
+  </Screen></View>);
+}

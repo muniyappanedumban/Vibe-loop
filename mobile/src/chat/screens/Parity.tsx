@@ -115,6 +115,24 @@ export function CallScreen({ navigation, route }: any) {
   useEffect(() => { if (rt === 'live' && stateRef.current === 'reconnecting') restart(); }, [rt]);
   const live = state === 'connected' || state === 'reconnecting';
   useEffect(() => { if (!live) return; const t = setInterval(() => setSecs(x => x + 1), 1000); return () => clearInterval(t); }, [live]);
+  // EM-12-047 network quality from WebRTC stats: round-trip time + packet loss over the last few seconds.
+  const [quality, setQuality] = useState<'good' | 'fair' | 'poor' | null>(null); const lastLoss = useRef<{ lost: number; got: number } | null>(null);
+  useEffect(() => {
+    if (!live) { setQuality(null); return; }
+    const t = setInterval(async () => {
+      try {
+        const st = await pc.current?.getStats?.(); if (!st) return; let rtt: number | null = null; let lost = 0, got = 0;
+        st.forEach((r: any) => {
+          if (r.type === 'candidate-pair' && (r.nominated || r.state === 'succeeded') && typeof r.currentRoundTripTime === 'number') rtt = r.currentRoundTripTime;
+          if (r.type === 'inbound-rtp' && !r.isRemote) { lost += r.packetsLost ?? 0; got += r.packetsReceived ?? 0; }
+        });
+        const prev = lastLoss.current; lastLoss.current = { lost, got };
+        const dl = prev ? Math.max(0, lost - prev.lost) : 0, dg = prev ? Math.max(0, got - prev.got) : 0; const loss = dl + dg ? dl / (dl + dg) : 0;
+        setQuality((rtt ?? 0) > 0.6 || loss > 0.08 ? 'poor' : (rtt ?? 0) > 0.3 || loss > 0.03 ? 'fair' : 'good');
+      } catch { /* stats unavailable on this platform */ }
+    }, 3000);
+    return () => clearInterval(t);
+  }, [live]);
   const toggleMute = () => { stream.current?.getAudioTracks().forEach((t: any) => (t.enabled = muted)); setMuted(!muted); if (v2) tell({ muted: !muted }); };
   const toggleCam = () => { stream.current?.getVideoTracks().forEach((t: any) => (t.enabled = camOff)); setCamOff(!camOff); if (v2) tell({ camOff: !camOff }); };
   const toggleSpeaker = () => { routeAudio(!speaker); setSpeaker(!speaker); };
@@ -133,6 +151,7 @@ export function CallScreen({ navigation, route }: any) {
         <CAvatar name={who?.name ?? 'Friend'} h={who?.hue ?? 190} size={110} />
         <Text style={{ color: '#fff', fontSize: 26, fontWeight: '700' }}>{who?.name ?? 'Friend'}</Text>
         <Text style={{ color: state === 'reconnecting' ? '#FFD580' : 'rgba(255,255,255,.75)', fontWeight: '700' }} accessibilityLiveRegion="polite">{media === 'video' ? 'Face Call' : 'Voice Call'} · {label}</Text>
+        {quality ? <Text accessibilityLiveRegion="polite" style={{ color: quality === 'good' ? '#9EF0C4' : quality === 'fair' ? '#FFD580' : '#FFB4B4', fontSize: 13, fontWeight: '700' }}>{quality === 'good' ? '▮▮▮ Good connection' : quality === 'fair' ? '▮▮▯ Fair connection' : '▮▯▯ Weak connection — video may freeze'}</Text> : null}
         {notes.map(n => <Text key={n} style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '600', backgroundColor: 'rgba(255,255,255,.12)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, overflow: 'hidden' }}>{n}</Text>)}
         {err ? <Text style={{ color: '#FFB4B4', fontWeight: '700', textAlign: 'center', paddingHorizontal: 30 }}>{err}</Text> : null}
         {Platform.OS === 'web' && media === 'video' ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12 }}>Video preview shows in the mobile app</Text> : null}
@@ -181,6 +200,9 @@ export function LiveCamera({ navigation, route }: any) {
   const mc = useMomentsConfig(); const [showSec, setShowSec] = useState<number | null>(null); const [replay, setReplay] = useState<'once' | 'one' | 'many'>('once');
   if (!Cam) return <CScreen><CHeader title="Live Lens" /><CNotReady what="Camera works in the mobile app" why="This browser has no camera access. Open VibeLoop on Android or iOS, or use a browser that allows the camera (https)." /></CScreen>;
   if (!perm?.granted) return <CScreen><CHeader title="Live Lens" /><CCard style={{ alignItems: 'center', gap: 12, paddingVertical: 30 }}><ChatIcon name="camera" size={48} color={CC.teal} /><Text style={ct.h3}>Allow the camera</Text><CBtn title="Allow camera" onPress={ask} /></CCard></CScreen>;
+  // EM-13-036 countdown timer: off / 3 s / 10 s before the photo is taken (hands-free shots)
+  const [timer, setTimer] = useState<0 | 3 | 10>(0); const [count, setCount] = useState(0);
+  const shoot = () => { if (!timer) return snap(); let n = timer; setCount(n); const t = setInterval(() => { n -= 1; setCount(n); if (n <= 0) { clearInterval(t); snap(); } }, 1000); };
   const snap = async () => { try { const p = await ref.current?.takePictureAsync({ quality: 0.8 }); if (p?.uri) setShot(p.uri); } catch (e: any) { show(e?.message ?? 'Could not take photo', true); } };
   const send = async () => {
     if (!shot) return; setBusy(true);
@@ -211,9 +233,11 @@ export function LiveCamera({ navigation, route }: any) {
           {[1, 5, 10, 30, 60, 300, 3600].filter(n => n <= mc.maxShowSec).map(n => <Pressable key={n} onPress={() => setShowSec(n)} style={[lc.lens, (showSec ?? mc.defaultShowSec) === n && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]} accessibilityLabel={`Show for ${n} seconds`}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{n < 60 ? `${n}s` : n < 3600 ? `${n / 60} min` : '1 h'}</Text></Pressable>)}
           {(['once', 'one', 'many'] as const).filter(k => mc.replays.includes(k)).map(k => <Pressable key={k} onPress={() => setReplay(k)} style={[lc.lens, replay === k && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{k === 'once' ? 'View once' : k === 'one' ? '1 replay' : `${mc.manyMax - 1} replays`}</Text></Pressable>)}
         </ScrollView> : null}
+        {count > 0 ? <Text style={{ color: '#fff', fontSize: 72, fontWeight: '900', textAlign: 'center', marginBottom: 12 }} accessibilityLiveRegion="polite">{count}</Text> : null}
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 30 }}>
           {shot ? <><CBtn title="Retake" kind="ghost" onPress={() => { setShot(null); setMagicUrl(null); }} /><CBtn title={busy ? 'Sending…' : convId ? `Send ${mc.labelHush.replace(/s$/, '')}` : 'Use for a Drop'} onPress={send} /></>
-            : <Pressable onPress={snap} accessibilityLabel="Take photo" style={lc.shutter} />}
+            : <><Pressable onPress={() => setTimer(t => (t === 0 ? 3 : t === 3 ? 10 : 0))} accessibilityRole="button" accessibilityLabel={`Timer ${timer ? timer + ' seconds' : 'off'}`} style={lc.round}><Text style={{ color: '#fff', fontWeight: '800' }}>{timer ? `${timer}s` : 'Off'}</Text></Pressable>
+              <Pressable onPress={shoot} disabled={count > 0} accessibilityRole="button" accessibilityLabel="Take photo" style={lc.shutter} /></>}
         </View>
         <Text style={{ color: 'rgba(255,255,255,.7)', textAlign: 'center', fontSize: 11, marginTop: 10 }}>Lenses are colour & frame overlays. Face-tracking AR masks are planned (needs an on-device face model).</Text>
       </View>

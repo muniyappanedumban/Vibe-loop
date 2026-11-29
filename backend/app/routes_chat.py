@@ -91,17 +91,43 @@ def peek_rules(m: M.ChatMsg) -> tuple[int, int | None]:
     r = m.ref if isinstance(m.ref, dict) and m.ref.get("type") == "peek" else {}
     return (int(r.get("limit") or 1), r.get("until"))
 
-def conv_json(db: Session, c: M.Conv, me: M.User) -> dict:
+def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> dict:
+    """`pre` (from prefetch_convs) carries members, last messages, unread counts and key holders for a whole list,
+    so the chat list costs a fixed number of queries instead of several per conversation (PERF-2)."""
     st = my_state(c, me.id)
-    others = [x for x in (db.get(M.User, i) for i in c.members if i != me.id) if x]  # identity map: primed in one query by list_convs
-    last = db.scalar(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, live_filter(M.now_ms())).order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(1))
+    if pre is None: others = [x for x in (db.get(M.User, i) for i in c.members if i != me.id) if x]
+    else: others = [pre["users"][i] for i in c.members if i != me.id and i in pre["users"]]
+    last = pre["last"].get(c.id) if pre is not None else db.scalar(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, live_filter(M.now_ms())).order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(1))
     lt = None
     if last: lt = {"text": "" if last.deleted or last.kind in ("viewonce", "snap") or last.enc else (last.text or (last.poll or {}).get("q", "")), "at": last.at, "from": me_id(last.sender, me)}
     title = c.title if c.group else (others[0].name if others else c.title)
+    unread = pre["unread"].get(c.id, 0) if pre is not None else unread_count(db, c, me)
+    e2ee = (not c.group and len(c.members) == 2 and all(m in pre["keys"] for m in c.members)) if pre is not None else conv_e2ee(db, c)
     return {"id": c.id, "title": title, "group": c.group, "members": [user_json(x) for x in others], "folder": st.get("folder"),
             "muted": bool(st.get("muted")), "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
             "fadeSec": c.fade_sec, "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
-            "unread": unread_count(db, c, me), "last": lt, "e2ee": conv_e2ee(db, c), "archived": bool(st.get("archived"))}
+            "unread": unread, "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived"))}
+
+def prefetch_convs(db: Session, convs: list, me: M.User) -> dict:
+    """Four queries for any number of conversations: members, last live message per conv, unread per conv, key holders."""
+    from sqlalchemy import values, String as S_, BigInteger as B_, column
+    now = M.now_ms(); ids = [c.id for c in convs]
+    member_ids = {i for c in convs for i in c.members}
+    users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(member_ids or {""})))}
+    last = {}
+    if ids:
+        for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id.in_(ids), live_filter(now))
+                            .order_by(M.ChatMsg.conv_id, M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).distinct(M.ChatMsg.conv_id)):
+            last[m.conv_id] = m
+    unread = {}
+    if ids:
+        lr = values(column("cid", S_), column("lr", B_), name="lr").data([(c.id, int(my_state(c, me.id).get("lastRead", 0) or 0)) for c in convs])
+        q = (select(M.ChatMsg.conv_id, func.count()).join(lr, lr.c.cid == M.ChatMsg.conv_id)
+             .where(M.ChatMsg.sender != me.id, M.ChatMsg.at > lr.c.lr, M.ChatMsg.deleted == False, live_filter(now)).group_by(M.ChatMsg.conv_id))  # noqa: E712
+        unread = dict(db.execute(q).all())
+    pair_members = {i for c in convs if not c.group and len(c.members) == 2 for i in c.members}
+    keys = set(db.scalars(select(M.DeviceKey.user_id).where(M.DeviceKey.user_id.in_(pair_members)).distinct())) if pair_members else set()
+    return {"users": users, "last": last, "unread": unread, "keys": keys}
 
 def conv_e2ee(db: Session, c: M.Conv) -> bool:
     if c.group or len(c.members) != 2: return False
@@ -122,9 +148,8 @@ class ConvIn(BaseModel):
 @router.get("/conv")
 def list_convs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     convs = my_convs(db, u)
-    ids = {i for c in convs for i in c.members if i != u.id}
-    if ids: db.scalars(select(M.User).where(M.User.id.in_(ids))).all()  # batch-load members (avoids N+1 db.get per conv)
-    out = [conv_json(db, c, u) for c in convs]
+    pre = prefetch_convs(db, convs, u)   # PERF-2: fixed number of queries for the whole list
+    out = [conv_json(db, c, u, pre) for c in convs]
     out.sort(key=lambda c: (not c["pinned"], -((c["last"] or {}).get("at") or 0)))
     return out
 
@@ -170,12 +195,14 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
     return conv_json(db, c, u)
 
 @router.get("/conv/{cid}/messages")
-def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """Newest `limit` (≤100) messages, oldest first. Page back with before=<at of the oldest message you have>."""
+def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = None, beforeId: str | None = Query(default=None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Newest `limit` (≤100) messages, oldest first. Page back with before=<at of the oldest message you have>; add
+    beforeId=<its id> to page exactly (messages sharing that millisecond are split by id, matching the sort order)."""
     c = get_conv(db, cid, u); limit = min(limit, 100); now = M.now_ms()
     q = select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, or_(M.ChatMsg.expires_at == None, M.ChatMsg.expires_at > now),  # noqa: E711
                                 or_(M.ChatMsg.send_at == None, M.ChatMsg.send_at <= now, M.ChatMsg.sender == u.id))  # noqa: E711
-    if before is not None: q = q.where(M.ChatMsg.at < before)
+    if before is not None:
+        q = q.where(or_(M.ChatMsg.at < before, and_(M.ChatMsg.at == before, M.ChatMsg.id < beforeId))) if beforeId else q.where(M.ChatMsg.at < before)
     msgs = list(reversed(db.scalars(q.order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(limit)).all()))
     hidden = set(((c.state or {}).get(u.id) or {}).get("hidden") or [])  # V7: "Delete for me"
     if hidden: msgs = [m for m in msgs if m.id not in hidden]
@@ -269,7 +296,12 @@ class EncIn(BaseModel):
             for k, b in self.boxes.items():
                 if len(k) != 44 or not re.match(B64, k) or not (24 <= len(b) <= 11_000) or not re.match(B64, b): raise ValueError("bad box")
         return self
+class MegolmIn(BaseModel):
+    """#54 Sealed (v3): an m.room.encrypted content object produced by the device's audited Megolm engine. Opaque to us."""
+    algorithm: Literal["m.megolm.v1.aes-sha2"]; ciphertext: str = Field(min_length=16, max_length=60_000)
+    session_id: str = Field(min_length=10, max_length=100); sender_key: str | None = Field(default=None, max_length=100); device_id: str | None = Field(default=None, max_length=40)
 class MsgIn(BaseModel):
+    sealed: MegolmIn | None = None
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); attachment: AttachIn | None = None
     text: str = Field(default="", max_length=4000); kind: Literal["text", "poll", "viewonce", "ping", "file", "voice", "snap", "contact"] = "text"
     contactId: str | None = Field(default=None, max_length=40)  # EM-12-020: share someone's @ID card (never their phone or email)
@@ -287,6 +319,8 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
     check_can_send(db, c, u)
     from .routes_trust import check_message
     check_message(db, u, c, b.text)
+    from . import group_tools  # CAT10K M029/M030: announcements-only, mute/restriction, slow mode, keyword filter
+    group_tools.check_send(db, c, u, b.text, bool(b.enc))
     now = M.now_ms(); kind = "viewonce" if b.viewOnce else ("poll" if b.poll else (b.kind if b.kind in ("voice", "snap") else ("file" if b.attachment else b.kind)))
     from .realtime import feature
     flag = {"voice": "voiceNotes", "snap": "snaps", "poll": "polls"}.get(kind)
@@ -298,6 +332,10 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
         if kind != "text" or b.text.strip() or b.attachment: raise HTTPException(400, "Encrypted messages carry only enc (kind text)")
         if not conv_e2ee(db, c): raise HTTPException(409, "Both people need to publish keys before sending encrypted messages")
         enc = b.enc.model_dump(exclude_none=True); extra_kw["enc"] = enc
+    if b.sealed:
+        if not feature(db, u, "sealed"): raise HTTPException(403, "Sealed encryption is turned off")
+        if b.enc or kind != "text" or b.text.strip() or b.attachment: raise HTTPException(400, "Sealed messages carry only the encrypted content (kind text)")
+        enc = {"v": 3, "megolm": b.sealed.model_dump(exclude_none=True)}; extra_kw["enc"] = enc   # works in 1:1 and group chats
     if b.sendAt is not None and not (now < b.sendAt <= now + 30 * DAY): raise HTTPException(400, "sendAt must be in the future (max 30 days)")
     text = b.text.strip(); poll = None; att = None
     if kind == "poll":
@@ -306,7 +344,8 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
     elif kind in ("file", "voice", "snap"):
         if not b.attachment: raise HTTPException(400, f"A {kind} message needs an attachment")
         mf = db.get(M.MediaFile, b.attachment.url.split("/")[-1].split(".")[0])
-        if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the file first")
+        from .gif_library import is_shared_gif
+        if not mf or (mf.owner_id != u.id and not (kind == "file" and is_shared_gif(db, mf.id))): raise HTTPException(400, "Upload the file first")
         from .user_app import setting as ua_setting
         if mf.size and mf.size > ua_setting(db, "limits.fileMaxMB", u) * 1024 * 1024: raise HTTPException(413, f"Files in chats must be {ua_setting(db, 'limits.fileMaxMB', u)} MB or smaller")
         att = {"url": b.attachment.url, "name": mf.name or b.attachment.url.split("/")[-1], "size": mf.size, "mime": mf.mime, "kind": mf.kind}
@@ -533,7 +572,7 @@ class StatusMediaIn(BaseModel): url: str = Field(pattern=r"^/media/[A-Za-z0-9]+\
 
 class StatusIn(BaseModel):
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$")
-    kind: Literal["text", "mood", "photo", "video"]; attachment: StatusMediaIn | None = None; text: str | None = Field(default=None, max_length=300); moji: int | None = Field(default=None, ge=0, le=10000)
+    kind: Literal["text", "mood", "photo", "video", "voice"]; attachment: StatusMediaIn | None = None; text: str | None = Field(default=None, max_length=300); moji: int | None = Field(default=None, ge=0, le=10000)
     bg: str | None = Field(default=None, max_length=20); audience: Literal["friends", "close", "public", "selected"] = "friends"
     audienceIds: list[str] = Field(default_factory=list, max_length=256); hideFrom: list[str] = Field(default_factory=list, max_length=256)  # Mood Circle
     hours: int | None = Field(default=None, ge=1, le=72)   # Moments spec: end sooner than the admin maximum (#335)
@@ -545,18 +584,21 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
     if b.kind == "text" and not (b.text or "").strip(): raise HTTPException(400, "Write something")
     if b.kind == "mood" and b.moji is None: raise HTTPException(400, "Pick a mood")
     media = None
-    if b.kind in ("photo", "video"):
+    if b.kind in ("photo", "video", "voice"):  # EM-12-081: voice Moods ride the same private-media path
         from .realtime import feature
         if not feature(db, u, "moodMedia"): raise HTTPException(403, "Not enabled")
         if not b.attachment: raise HTTPException(400, f"A {b.kind} Mood needs an attachment")
         mf = db.get(M.MediaFile, b.attachment.url.split("/")[-1].split(".")[0])
         if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the file first")
-        if mf.kind != ("image" if b.kind == "photo" else "video"): raise HTTPException(400, f"That upload isn't a {b.kind}")
+        if b.kind == "voice":
+            if not (mf.mime or "").startswith("audio/"): raise HTTPException(400, "A voice Mood must be audio")
+            if mf.duration_sec and mf.duration_sec > 60.5: raise HTTPException(400, "Voice Moods must be 60 seconds or shorter")
+        elif mf.kind != ("image" if b.kind == "photo" else "video"): raise HTTPException(400, f"That upload isn't a {b.kind}")
         if mf.kind == "video" and mf.duration_sec and mf.duration_sec > 60.5: raise HTTPException(400, "Mood videos must be 60 seconds or shorter")
         if mf.public: raise HTTPException(400, "That file is already public — upload it fresh for a Mood")
         vault_media(db, mf, u)  # private: served only via signed links handed to allowed viewers
         media = {"url": b.attachment.url, "kind": mf.kind, "mime": mf.mime, "size": mf.size, "durationSec": mf.duration_sec}
-    elif b.attachment: raise HTTPException(400, "Only photo/video Moods carry an attachment")
+    elif b.attachment: raise HTTPException(400, "Only photo, video and voice Moods carry an attachment")
     aud_ids, hide_ids = None, None
     if b.audience == "selected" or b.hideFrom:
         from .realtime import feature
