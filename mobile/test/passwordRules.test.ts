@@ -15,3 +15,9 @@ import { wipeAfterAway } from '../src/lib/passwordRules';
 test('away: at once without 2FA; 2 minutes with it or when unknown; a clock moved back wipes', () => {
   assert.ok(wipeAfterAway(0, false)); for (const m of [true, null]) { assert.ok(!wipeAfterAway(119_999, m)); assert.ok(wipeAfterAway(120_000, m)); assert.ok(wipeAfterAway(-1, m)); }
 });
+import { cleanCode, codeLooksComplete } from '../src/lib/passwordRules';
+test('authenticator and recovery codes are both accepted', () => {
+  for (const c of ['123456', 'ab12-cd34-ef56-7890', 'ab12cd34ef567890']) assert.ok(codeLooksComplete(cleanCode(c)));
+  for (const c of ['', '12345', '1234567', 'ab12-cd34', 'abcdef']) assert.ok(!codeLooksComplete(cleanCode(c)));
+  assert.equal(cleanCode(' ab12-CD34 \n'), 'ab12-CD34'); assert.equal(cleanCode('a'.repeat(40)).length, 24);
+});

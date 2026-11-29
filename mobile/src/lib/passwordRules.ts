@@ -22,3 +22,7 @@ export function changeFailure(status: number, message: string): { text: string; 
 /** Time away before typed passwords are wiped: at once without 2FA, after 2 minutes when someone may be fetching a code. */
 export const AWAY_LIMIT_MS = 120_000;
 export const wipeAfterAway = (awayMs: number, mfa: boolean | null): boolean => mfa === false || awayMs < 0 || awayMs >= AWAY_LIMIT_MS;
+/** Authenticator (6 digits) or recovery code (xxxx-xxxx-xxxx-xxxx; dashes optional). The server decides; this only enables the button. */
+export const MAX_CODE = 24;
+export const cleanCode = (t: string): string => t.replace(/[^0-9A-Za-z-]/g, '').slice(0, MAX_CODE);
+export const codeLooksComplete = (c: string): boolean => /^\d{6}$/.test(c) || c.replace(/-/g, '').length === 16;

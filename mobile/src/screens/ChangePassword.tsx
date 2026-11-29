@@ -8,7 +8,7 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field } from '../components/UI';
 import { call, online } from '../lib/api';
 import { signOutHere } from '../lib/sync';
-import { AWAY_LIMIT_MS, MAX_PASSWORD, MIN_PASSWORD, changeFailure, passwordProblem, wipeAfterAway } from '../lib/passwordRules';
+import { AWAY_LIMIT_MS, MAX_CODE, MAX_PASSWORD, MIN_PASSWORD, changeFailure, cleanCode, codeLooksComplete, passwordProblem, wipeAfterAway } from '../lib/passwordRules';
 
 const Hidden = (p: TextInputProps & { label: string }) =>
   <Field {...p} secureTextEntry autoCapitalize="none" autoCorrect={false} spellCheck={false} maxLength={MAX_PASSWORD} />;
@@ -46,7 +46,7 @@ export function ChangePassword({ navigation }: any) {
       <Text style={T.body}>Every device was signed out, including this one. Sign in again with your new password.</Text>
       <Btn title="Continue" onPress={() => signOutHere()} style={{ marginTop: S.md }} />
     </Card></Screen>);
-  const ready = online() && !busy && !!cur && [...a].length >= MIN_PASSWORD && !!b && (mfa !== true || code.length === 6) && (!code || code.length === 6);
+  const ready = online() && !busy && !!cur && [...a].length >= MIN_PASSWORD && !!b && (mfa !== true || codeLooksComplete(code)) && (!code || codeLooksComplete(code));
   return (
     <Screen>
       <Header title="Change password" sub={`${MIN_PASSWORD} characters or more`} />
@@ -55,8 +55,8 @@ export function ChangePassword({ navigation }: any) {
         <Hidden label="Current password" value={cur} onChangeText={setCur} autoComplete="current-password" textContentType="password" />
         <Hidden label="New password" value={a} onChangeText={setA} autoComplete="new-password" textContentType="newPassword" />
         <Hidden label="New password again" value={b} onChangeText={setB} autoComplete="new-password" textContentType="newPassword" />
-        {mfa === false ? null : <Field label={mfa ? 'Authenticator code' : 'Authenticator code (if you use one)'} value={code} onChangeText={t => setCode(t.replace(/\D/g, '').slice(0, 6))}
-          keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} />}
+        {mfa === false ? null : <Field label={mfa ? 'Authenticator or recovery code' : 'Authenticator or recovery code (if you use one)'} value={code} onChangeText={t => setCode(cleanCode(t))}
+          autoCapitalize="none" autoCorrect={false} spellCheck={false} autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={MAX_CODE} />}
         {msg ? <View accessibilityLiveRegion="assertive"><Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginBottom: S.md }]}>{msg}</Text></View> : null}
         {!online() ? <Text style={[T.small, { marginBottom: S.md }]}>Sign in to change your password.</Text> : null}
         <Btn title={busy ? 'Changing…' : 'Change password'} icon="lock" disabled={!ready} onPress={save} />
