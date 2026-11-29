@@ -13,6 +13,7 @@ import { Pulse, useMotion } from '../lib/motion';
 const ICONS: Record<string, { icon: IconName; label: string }> = {
   Home: { icon: 'home', label: 'Hub' }, Explore: { icon: 'compass', label: 'Drift' }, Create: { icon: 'plus', label: 'Make' },
   Motion: { icon: 'motion', label: 'Flicks' }, Profile: { icon: 'user', label: 'Me' },
+  Today: { icon: 'home', label: 'Today' }, Spaces: { icon: 'users', label: 'Spaces' }, Me: { icon: 'user', label: 'Me' },  // V2 §0.2 (features.navV2)
 };
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {
