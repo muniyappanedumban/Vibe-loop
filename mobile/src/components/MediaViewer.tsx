@@ -26,7 +26,7 @@ export const useViewerOn = () => useConfig(s => (s.cfg.features as any).mediaVie
 function Photo({ it, W, H, onFail }: { it: ViewerItem; W: number; H: number; onFail: () => void }) {
   const need = (!!it.lens && it.lens !== 'none') || !!it.stickers?.length; const [size, setSize] = useState<{ uri: string; ar: number } | null>(null);   // a shape belongs to its address: a refreshed link measures again
   useEffect(() => { if (!need) return; let on = true; const uri = it.uri; const bad = () => { if (on) { on = false; clearTimeout(limit); onFail(); } };
-    const limit = setTimeout(bad, SIZE_MS); Image.getSize(uri, (w, h) => { if (!on) return; clearTimeout(limit); setSize({ uri, ar: h ? w / h : 1 }); }, bad); return () => { on = false; clearTimeout(limit); }; }, [it.uri, need]);
+    const limit = setTimeout(bad, SIZE_MS); Image.getSize(uri, (w, h) => { if (!on) return; if (!(w > 0 && h > 0)) return bad(); clearTimeout(limit); setSize({ uri, ar: w / h }); }, bad); return () => { on = false; clearTimeout(limit); }; }, [it.uri, need]);
   const box = fitted(size?.uri === it.uri ? size.ar : null, W, H); if (need && !box) return null;
   return <><Image source={{ uri: it.uri }} resizeMode="contain" style={StyleSheet.absoluteFill} onError={onFail} accessible accessibilityLabel={it.caption ? `Photo: ${it.caption}` : 'Photo'} />
     {need && box ? <View pointerEvents="none" style={[{ position: 'absolute', overflow: 'hidden' }, box]}><LensOverlay lens={it.lens} city={it.city} /><CanvasText stickers={it.stickers} /></View> : null}</>;
