@@ -1948,6 +1948,14 @@ function BoostsPage() {
   }}</Gate>;
 }
 
+/** The item's file, only after asking for it: each request is written to the audit log, the link works for an hour. */
+function StoreFile({ id }: { id: string }) {
+  const [url, setUrl] = useState<string | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const ask = async () => { setBusy(true); setMsg(''); try { const r = await api<{ url: string | null }>(`/admin/store/products/${encodeURIComponent(id)}/file`, { method: 'POST' }); r.url ? setUrl(API_URL + r.url) : setMsg('No link'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  if (url) return <a className="btn sm ghost" href={url} target="_blank" rel="noopener noreferrer">Open (1 hour)</a>;
+  return <>{msg ? <small className="muted" role="status">{msg} </small> : null}<button className="btn sm ghost" disabled={busy} title="Written to the audit log" onClick={ask}>{busy ? 'Asking…' : 'File'}</button></>;
+}
+
 function StashPage() {
   const r = useApi<{ products: ProductRow[]; orders: OrderRow[] }>('/admin/store');
   const { run, busy } = useAct();
@@ -1957,7 +1965,7 @@ function StashPage() {
         {r.data!.products.map(p => <tr key={p.id} className={p.active ? '' : 'dim'}><td><b>{p.title}</b> {p.demo && <Demo />}<br /><small className="muted">{p.desc}</small></td>
           <td className="mono">{p.creatorHandle}</td><td>{p.price.amount ? p.price.display : 'Free'}</td><td>{p.kind}</td><td>{p.stock ?? '∞'}</td>
           <td>{p.active ? <Pill tone="mint">listed</Pill> : <Pill tone="red">hidden</Pill>}</td>
-          <td className="r"><button disabled={busy} className={'btn sm ' + (p.active ? 'danger' : 'ghost')} onClick={() => run(() => api(`/admin/store/products/${p.id}`, { method: 'PATCH', body: { active: !p.active } }), `${p.title} ${p.active ? 'hidden' : 'listed'}`, r.reload)}>{p.active ? 'Hide' : 'Relist'}</button></td></tr>)}
+          <td className="r"><StoreFile id={p.id} /> <button disabled={busy} className={'btn sm ' + (p.active ? 'danger' : 'ghost')} onClick={() => run(() => api(`/admin/store/products/${p.id}`, { method: 'PATCH', body: { active: !p.active } }), `${p.title} ${p.active ? 'hidden' : 'listed'}`, r.reload)}>{p.active ? 'Hide' : 'Relist'}</button></td></tr>)}
         {!r.data!.products.length && <tr><td colSpan={7} className="empty">No products yet.</td></tr>}
       </tbody></table></Card>
     <Card title={`Stash orders · ${r.data!.orders.length}`}>
