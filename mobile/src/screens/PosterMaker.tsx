@@ -23,18 +23,23 @@ const TPLS: Tpl[] = [
   { key: 'birthday', name: 'Birthday', lens: 'sunburst', color: '#FFFFFF', title: "You're invited!", detail: 'Birthday party', interest: 'Life' },
 ];
 const MAX = 40;
+// Festival Stickies (SOC): an emoji sticker set per festival, tap to add (up to 6) — Unicode emoji only, no bundled art.
+const FEST: Record<string, string[]> = { diwali: ['🪔', '✨', '🎆', '🍬', '🪅'], holi: ['🎨', '💦', '🌈', '🎉', '🫧'], pongal: ['🌾', '🍚', '🐄', '☀️', '🎋'],
+  onam: ['🌼', '🛶', '🍌', '🌺', '🐘'], ugadi: ['🌿', '🥭', '🌸', '🎊', '🌞'], eid: ['🌙', '⭐', '🕌', '🍲', '🤲'], wedding: ['💍', '💐', '💖', '🎶', '🥂'], birthday: ['🎂', '🎈', '🎁', '🥳', '🕯️'] };
+const SPOTS: [number, number][] = [[0.12, 0.3], [0.88, 0.3], [0.15, 0.62], [0.85, 0.62], [0.5, 0.36], [0.5, 0.7]];
 
 export function PosterMaker({ navigation }: any) {
   const [tpl, setTpl] = useState<Tpl>(TPLS[0]);
   const [photo, setPhoto] = useState<{ uri: string; mime: string; name: string } | null>(null);
   const [title, setTitle] = useState(TPLS[0].title); const [detail, setDetail] = useState(TPLS[0].detail); const [from, setFrom] = useState('');
-  const [busy, setBusy] = useState(false); const { toast, show } = useToast();
+  const [busy, setBusy] = useState(false); const { toast, show } = useToast(); const [emo, setEmo] = useState<string[]>([]);
   // switching template only replaces text you haven't changed yourself
-  const choose = (t: Tpl) => { if (title === tpl.title) setTitle(t.title); if (detail === tpl.detail) setDetail(t.detail); setTpl(t); };
+  const choose = (t: Tpl) => { if (title === tpl.title) setTitle(t.title); if (detail === tpl.detail) setDetail(t.detail); setTpl(t); setEmo([]); };
   const stickers: CanvasSticker[] = [
     ...(title.trim() ? [{ kind: 'text' as const, value: title.trim(), x: 0.5, y: 0.12, scale: 1.4, color: tpl.color }] : []),
     ...(detail.trim() ? [{ kind: 'text' as const, value: detail.trim(), x: 0.5, y: 0.82, scale: 0.9, color: tpl.color }] : []),
     ...(from.trim() ? [{ kind: 'text' as const, value: from.trim(), x: 0.5, y: 0.93, scale: 0.6, color: tpl.color }] : []),
+    ...emo.map((e, i) => ({ kind: 'emoji' as const, value: e, x: SPOTS[i][0], y: SPOTS[i][1], scale: 1.6 })),
   ];
   const pick = async () => { try { const m = await pickMedia('gallery', 'images'); if (m) setPhoto({ uri: m.uri, mime: m.mime, name: m.name }); } catch (e: any) { show(e.message, 'err'); } };
   const post = async () => {
@@ -51,6 +56,9 @@ export function PosterMaker({ navigation }: any) {
       <Header title="Poster Maker" sub="Festival posters & invitations on your photo" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: S.md }}>
         {TPLS.map(t => <Chip key={t.key} label={t.name} active={tpl.key === t.key} onPress={() => choose(t)} />)}
+      </ScrollView>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: S.md }}>
+        {(FEST[tpl.key] ?? []).map(e => <Chip key={e} label={e} active={emo.includes(e)} onPress={() => setEmo(x => (x.includes(e) ? x.filter(y => y !== e) : x.length < 6 ? [...x, e] : x))} />)}
       </ScrollView>
       <Card style={{ padding: 0, overflow: 'hidden' }} onPress={photo ? undefined : pick}>
         <Media uri={photo?.uri} hue={30} lens={tpl.lens} h={420}>

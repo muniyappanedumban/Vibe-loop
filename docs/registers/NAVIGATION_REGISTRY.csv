@@ -1,0 +1,264 @@
+route,kind,needs,status,extras,calls,callers
+AddPhone,addon,,ok,,1,src/screens/Security.tsx
+AskBox,addon,,ok,"Ask Box (glow, glow.askBox)",0,
+BirthdayBuddy,addon,,ok,"Birthday Buddy (hush, hush.birthdayBuddy)",0,
+BookNook,addon,,ok,"Book Nook (glow, glow.bookNook)",0,
+BucketBoard,addon,,ok,"Bucket Board (glow, glow.bucketBoard)",1,src/screens/LifeReel.tsx
+BucketBoardPerson,addon,,ok,,1,src/screens/extras/B11.tsx
+CheckInCircle,addon,,ok,"Check-in Circle (hush, hush.checkInCircle)",0,
+ChoreRotation,addon,,ok,"Chore Rotation (hush, hush.choreRotation)",0,
+CollabCanvas,addon,,ok,"Collab Canvas (glow, glow.collabCanvas)",0,
+ComplimentCards,addon,,ok,"Compliment Cards (glow, glow.complimentCards)",0,
+ComplimentShelf,addon,,ok,,1,src/screens/extras/B10.tsx
+ConfessionBox,addon,,ok,"Confession Box (hush, hush.confessionBox)",0,
+Consents,addon,,ok,,1,src/screens/Insights.tsx
+CountdownTogether,addon,,ok,"Countdown Together (hush, hush.countdownTogether)",0,
+CreatorMilestone,addon,,ok,,1,src/screens/extras/B12.tsx
+CreatorMilestones,addon,,ok,"Creator Milestones (glow, glow.creatorMilestones)",0,
+CreatorPollsBoard,addon,,ok,"Creator Polls Board (glow, glow.creatorPollsBoard)",0,
+CreatorPollsOf,addon,,ok,,1,src/screens/extras/B10.tsx
+CuriousCorner,addon,,ok,"Curious Corner (glow, glow.curiousCorner)",0,
+CuriousQuestion,addon,,ok,,2,src/screens/extras/B13.tsx
+DailyDoodlePrompt,addon,,ok,"Daily Doodle (glow, glow.dailyDoodle)",0,
+DecisionDice,addon,,ok,"Decision Dice (hush, hush.decisionDice)",0,
+DeviceApprovals,addon,,ok,,1,src/screens/DeviceSignIn.tsx
+DeviceCode,addon,,ok,,1,src/screens/Security.tsx
+EmergencyCard,addon,,ok,"Emergency Card (hush, hush.emergencyCard)",0,
+EventCountdowns,addon,,ok,"Event Countdowns (glow, glow.eventCountdowns)",0,
+ExpenseCards,addon,,ok,"Expense Cards (hush, hush.expenseCards)",0,
+FanMissions,addon,,ok,"Fan Missions (glow, glow.fanMissions)",0,
+FeedPrefs,addon,,ok,,1,src/screens/Extras.tsx
+FitCheck,addon,,ok,"Fit Check (glow, glow.fitCheck)",0,
+FitCheckPost,addon,,ok,,1,src/screens/extras/B12.tsx
+GetStarted,addon,,ok,,1,src/screens/GetStarted.tsx
+GiftPool,addon,,ok,"Gift Pool (hush, hush.giftPool)",0,
+GoalLadder,addon,,ok,"Goal Ladder (glow, glow.goalLadder)",0,
+GratitudeJar,addon,,ok,"Gratitude Jar (glow, glow.gratitudeJar)",0,
+GratitudeRound,addon,,ok,"Gratitude Round (hush, hush.gratitudeRound)",0,
+GroupAnniversary,addon,,ok,"Group Anniversary (hush, hush.groupAnniversary)",0,
+GroupInfo,addon,,ok,,1,src/chat/screens/Chats.tsx
+HabitBuddies,addon,,ok,"Habit Buddies (hush, hush.habitBuddies)",0,
+HiddenGems,addon,,ok,"Hidden Gems (glow, glow.hiddenGems)",0,
+HotTakeDuel,addon,,ok,,1,src/screens/extras/B2.tsx
+HotTakeDuels,addon,,ok,"Hot Take Duels (glow, glow.hotTakeDuels)",0,
+HouseRules,addon,,ok,"House Rules (hush, hush.houseRules)",0,
+HushChatStreak,addon,,ok,"Chat Streak (hush, hush.chatStreak)",0,
+HushDeadlinePolls,addon,,ok,"Polls with Deadlines (hush, hush.deadlinePolls)",0,
+HushGroupRoles,addon,,ok,"Group Roles (hush, hush.groupRoles)",0,
+HushNightOwl,addon,,ok,"Night Owl Mode (hush, hush.nightOwl)",0,
+HushShopList,addon,,ok,"Shared Shopping List (hush, hush.shopList)",0,
+HushVoiceNoteNotes,addon,,ok,"Voice Note Notes (hush, hush.voiceNoteNotes)",0,
+KindnessStreak,addon,,ok,"Kindness Streak (hush, hush.kindnessStreak)",0,
+LendAHand,addon,,ok,"Lend-a-Hand (glow, glow.lendAHand)",0,
+LendAHandNeed,addon,,ok,,2,src/screens/extras/B13.tsx
+LendLog,addon,,ok,"Lend Log (hush, hush.lendLog)",0,
+LocalDealsBoard,addon,,ok,"Local Deals (glow, glow.localDeals)",0,
+LocalPulse,addon,,ok,"Local Pulse (glow, glow.localPulse)",0,
+LostFoundBoard,addon,,ok,"Lost & Found (hush, hush.lostFound)",0,
+MeetingNotes,addon,,ok,"Meeting Notes (hush, hush.meetingNotes)",0,
+MeetupBoard,addon,,ok,"Meetup Board (glow, glow.meetupBoard)",0,
+MemeMaker,addon,,orphan?,,0,
+MemoryJar,addon,,ok,"Memory Jar (hush, hush.memoryJar)",0,
+MemoryLane,addon,,ok,"Memory Lane (glow, glow.memoryLane)",0,
+MentorMatch,addon,,ok,"Mentor Match (glow, glow.mentorMatch)",0,
+MentorNotes,addon,,ok,,1,src/screens/extras/B4.tsx
+MicroChallenge,addon,,ok,,1,src/screens/extras/B2.tsx
+MicroChallenges,addon,,ok,"Micro Challenges (glow, glow.microChallenges)",0,
+MoodWeather,addon,,ok,"Mood Weather (hush, hush.moodWeather)",0,
+MoodboardPins,addon,,ok,"Moodboard Pins (glow, glow.moodboards)",0,
+NeighbourNod,addon,,ok,"Neighbour Nod (glow, glow.neighbourNod)",0,
+NightQuestion,addon,,ok,"Question of the Night (hush, hush.nightQuestion)",0,
+OfficeHours,addon,,ok,"Creator Office Hours (glow, glow.officeHours)",0,
+PackingKits,addon,,ok,"Packing Kits (hush, hush.packingKits)",0,
+PetCorner,addon,,ok,"Pet Corner (glow, glow.petCorner)",0,
+PetCornerPet,addon,,ok,,1,src/screens/extras/B12.tsx
+PhotoPrompt,addon,,ok,"Photo Prompt (glow, glow.photoPrompt)",0,
+PlaceNoteDrop,addon,,ok,"Place Note Drop (hush, hush.placeNoteDrop)",0,
+PlanBoard,addon,,ok,"Plan Board (hush, hush.planBoard)",0,
+PlaylistPins,addon,,ok,"Playlist Pins (glow, glow.playlistPins)",0,
+PollOfPlans,addon,,ok,"Poll of Plans (hush, hush.pollOfPlans)",0,
+PosterMaker,addon,,orphan?,,0,
+Purchases,addon,,ok,,1,src/screens/Money2.tsx
+QrJoin,addon,,ok,,1,src/chat/screens/Chats.tsx
+QuietReply,addon,,ok,"Quiet Reply (hush, hush.quietReply)",0,
+ReadLaterShelf,addon,,ok,"Read-Later Shelf (hush, hush.readLaterShelf)",0,
+RecipeBox,addon,,ok,"Recipe Box (glow, glow.recipeBox)",0,
+RecipeDetail,addon,,ok,,1,src/screens/extras/B4.tsx
+RecipeSwap,addon,,ok,"Recipe Swap (hush, hush.recipeSwap)",0,
+RemindThem,addon,,ok,"Remind Them (hush, hush.remindThem)",0,
+RemixRelayChain,addon,,ok,,2,src/screens/extras/B10.tsx
+RemixRelays,addon,,ok,"Remix Relay (glow, glow.remixRelay)",0,
+RideRota,addon,,ok,"Ride Rota (hush, hush.rideRota)",0,
+SecretSanta,addon,,ok,"Secret Santa (hush, hush.secretSanta)",0,
+SharedBudget,addon,,ok,"Shared Budget (hush, hush.sharedBudget)",0,
+SharedNotesPad,addon,,ok,"Shared Notes Pad (hush, hush.sharedNotesPad)",0,
+ShoutoutSwap,addon,,ok,"Shoutout Swap (glow, glow.shoutoutSwap)",0,
+SilentCheck,addon,,ok,"Silent Check (hush, hush.silentCheck)",0,
+SkillSwapBoard,addon,,ok,"Skill Swap Board (glow, glow.skillSwap)",0,
+SpotlightWall,addon,,ok,"Spotlight Wall (glow, glow.spotlightWall)",0,
+StreakGarden,addon,,ok,"Streak Garden (glow, glow.streakGarden)",0,
+StudioHub,addon,,ok,,1,src/screens/Studio.tsx
+StudyNoteView,addon,,ok,,1,src/screens/extras/B12.tsx
+StudyNotesExchange,addon,,ok,"Study Notes (glow, glow.studyNotes)",0,
+StudySprint,addon,,ok,"Study Sprint (hush, hush.studySprint)",0,
+SunriseNotes,addon,,ok,"Sunrise Notes (glow, glow.sunriseNotes)",0,
+ThankYouStories,addon,,ok,"Thank-You Stories (glow, glow.thankYouStories)",0,
+ThrowbackThursday,addon,,ok,"Throwback Thursday (glow, glow.throwbackThursday)",0,
+TimeLockPolls,addon,,ok,"Time-Lock Polls (glow, glow.timeLockPolls)",0,
+TimeZoneBoard,addon,,ok,"Time Zone Board (hush, hush.timeZoneBoard)",0,
+TongueSwap,addon,,ok,"Tongue Swap (glow, glow.tongueSwap)",0,
+TripPlanner,addon,,ok,"Trip Planner (hush, hush.tripPlanner)",0,
+TwoTruthsGame,addon,,ok,"Two-Truths Game (glow, glow.twoTruths)",0,
+TwoTruthsRound,addon,,ok,,1,src/screens/extras/B11.tsx
+VibeMeter,addon,,ok,"Vibe Meter (glow, glow.vibeMeter)",0,
+VibeSwap,addon,,ok,"Vibe Swap (glow, glow.vibeSwap)",0,
+VoteToPin,addon,,ok,"Vote to Pin (hush, hush.voteToPin)",0,
+WakeUpBuddy,addon,,ok,"Wake-up Buddy (hush, hush.wakeUpBuddy)",0,
+WanderList,addon,,ok,,2,src/screens/extras/B13.tsx
+WanderListEdit,addon,,ok,,2,src/screens/extras/B13.tsx
+WanderLists,addon,,ok,"Wander Lists (glow, glow.wanderLists)",0,
+WatchQueue,addon,,ok,"Watch Queue (hush, hush.watchQueue)",0,
+WishShelf,addon,,ok,"Wish Shelf (glow, glow.wishShelf)",0,
+WorkoutPair,addon,,ok,"Workout Pair (hush, hush.workoutPair)",0,
+AccountRecovery,root,,ok,,1,src/screens/SignIn.tsx
+ChatMain,root,,ok,,3,src/chat/screens/GroupInfo.tsx src/screens/Catalog.tsx src/screens/Connect.tsx
+Main,root,,ok,,6,src/screens/Catalog.tsx src/screens/GetStarted.tsx src/screens/Social.tsx src/screens/Studio.tsx
+Onboarding,root,,ok,,0,
+SignIn,root,,ok,,5,src/chat/screens/Chats.tsx src/chat/screens/Me.tsx src/screens/Onboarding.tsx
+AccountActivity,stack,,ok,,3,src/chat/screens/HushSettings.tsx src/screens/Security.tsx src/screens/System.tsx
+AccountStanding,stack,,ok,,3,src/chat/screens/HushSettings.tsx src/screens/Security.tsx src/screens/System.tsx
+Accounts,stack,,ok,,2,src/chat/screens/HushSettings.tsx src/screens/Extras.tsx
+AdPreferences,stack,,ok,,2,src/screens/Extras.tsx src/screens/FeedPrefs.tsx
+Archive,stack,,ok,,1,src/screens/Loops.tsx
+Audio,stack,,ok,,3,src/components/AudioPost.tsx src/screens/Studio.tsx
+BackstagePass,stack,,ok,,1,src/screens/Money2.tsx
+BlinkArchive,stack,,ok,,2,src/screens/Extras.tsx src/screens/Insights.tsx
+BlinkChain,stack,,ok,,1,src/screens/Social.tsx
+BlinkStickersEdit,stack,,ok,,1,src/screens/Insights.tsx
+Blog,stack,,ok,,1,src/screens/Hub.tsx
+BoostCreate,stack,,ok,,2,src/screens/Social.tsx
+BoostDetail,stack,,ok,,2,src/screens/Boost.tsx
+Boosts,stack,,ok,,2,src/screens/Boost.tsx src/screens/Extras.tsx
+BubbleMojiGallery,stack,,ok,,1,src/chat/screens/Me.tsx
+Business,stack,,ok,,4,src/screens/Boost.tsx src/screens/Business.tsx src/screens/Extras.tsx
+BusinessBilling,stack,,ok,,1,src/screens/Business.tsx
+BusinessCampaign,stack,,ok,,2,src/screens/Business.tsx
+BusinessCampaignNew,stack,,ok,,1,src/screens/Business.tsx
+BusinessLeads,stack,,ok,,1,src/screens/Business.tsx
+Call,stack,calls,ok,,4,src/chat/screens/Chats.tsx src/chat/screens/Parity.tsx
+CallLog,stack,calls,ok,,2,src/chat/screens/HushSettings.tsx src/chat/screens/Me.tsx
+Capsules,stack,,orphan?,,0,
+CashFlow,stack,,ok,,1,src/screens/Money.tsx
+ChangeEmail,stack,,ok,,1,src/screens/Security.tsx
+ChangeHandle,stack,,ok,,2,src/chat/screens/HushSettings.tsx src/chat/screens/Me.tsx
+Channel,stack,,ok,,4,src/chat/screens/Channels.tsx
+Channels,stack,,ok,,1,src/chat/screens/People.tsx
+ChatMedia,stack,,ok,,1,src/chat/screens/Chats.tsx
+ChatRoom,stack,,ok,,13,src/chat/screens/Chats.tsx src/chat/screens/HushSettings.tsx src/chat/screens/People.tsx src/chat/screens/QrJoin.tsx src/chat/vault.tsx src/screens/Hub.tsx src/screens/Social.tsx
+ChatSearch,stack,,ok,,2,src/chat/screens/Chats.tsx src/screens/Connect.tsx
+ChatSecurity,stack,,ok,,2,src/chat/screens/HushSettings.tsx src/chat/screens/Me.tsx
+Comments,stack,,ok,,7,src/screens/Connect.tsx src/screens/Discover.tsx src/screens/Hub.tsx src/screens/Micro.tsx src/screens/Money.tsx src/screens/Social.tsx
+ContentHub,stack,,ok,,5,src/chat/screens/HushSettings.tsx src/chat/screens/Me.tsx src/screens/Extras.tsx src/screens/Money.tsx
+Copilot,stack,,orphan?,,0,
+Copyright,stack,,ok,,1,src/screens/Extras.tsx
+CopyrightReport,stack,,ok,,1,src/screens/Insights.tsx
+CreateHub,stack,,orphan?,,0,
+CreateTown,stack,,ok,,1,src/chat/screens/People.tsx
+CreatorHub,stack,,ok,,1,src/screens/Money.tsx
+CreatorInsights,stack,,ok,,2,src/screens/Extras.tsx src/screens/Social.tsx
+CreatorProfile,stack,,ok,,3,src/screens/Connect.tsx src/screens/Social.tsx src/screens/extras/B13.tsx
+DailySpark,stack,,ok,,1,src/screens/Social.tsx
+DeleteAccount,stack,,ok,,5,src/chat/screens/HushSettings.tsx src/screens/Consents.tsx src/screens/Insights.tsx src/screens/Security.tsx src/screens/System.tsx
+Devices,stack,,ok,,4,src/chat/screens/HushSettings.tsx src/screens/Insights.tsx src/screens/Security.tsx src/screens/System.tsx
+Drafts,stack,,ok,,1,src/screens/Studio.tsx
+Earnings,stack,,ok,,3,src/screens/CreatorHub.tsx src/screens/Payouts.tsx
+EditPost,stack,,ok,,1,src/screens/Social.tsx
+EditProfile,stack,,ok,,3,src/chat/screens/HushSettings.tsx src/chat/screens/Me.tsx src/screens/Money.tsx
+Editor,stack,,orphan?,,0,
+Emoji,stack,,ok,,2,src/screens/Connect.tsx src/screens/Extras.tsx
+FanReact,stack,,ok,,1,src/screens/Loops.tsx
+Features,stack,,ok,,1,src/screens/Money.tsx
+FollowRequests,stack,followRequests,ok,,1,src/screens/Money.tsx
+GlowExtras,stack,,ok,,2,src/screens/Extras.tsx src/screens/Social.tsx
+GroupCall,stack,groupCalls,ok,,4,src/chat/screens/Chats.tsx src/chat/screens/GroupCall.tsx
+Growth,stack,,ok,,1,src/screens/Money.tsx
+GuardianConsent,stack,,ok,,1,src/screens/System.tsx
+Highlights,stack,,ok,,6,src/screens/Hub.tsx src/screens/Insights.tsx src/screens/Money.tsx
+HushAbout,stack,hushSettings,ok,,4,src/chat/screens/Chats.tsx src/chat/screens/HushSettings.tsx src/chat/screens/Me.tsx src/screens/Extras.tsx
+HushArchive,stack,hushSettings,ok,,2,src/chat/screens/HushSettings.tsx
+HushBlocked,stack,hushSettings,ok,,2,src/chat/screens/HushSettings.tsx
+HushCalls,stack,hushSettings,ok,,1,src/chat/screens/HushSettings.tsx
+HushChats,stack,hushSettings,ok,,2,src/chat/screens/HushSettings.tsx
+HushExtras,stack,,ok,,1,src/chat/screens/Me.tsx
+HushNotifications,stack,hushSettings,ok,,1,src/chat/screens/HushSettings.tsx
+HushPrivacy,stack,hushSettings,ok,,1,src/chat/screens/HushSettings.tsx
+HushProfile,stack,hushSettings,ok,,2,src/chat/screens/HushSettings.tsx
+HushSecurity,stack,hushSettings,ok,,1,src/chat/screens/HushSettings.tsx
+HushSettings,stack,hushSettings,ok,,2,src/chat/screens/Me.tsx
+HushStorage,stack,hushSettings,ok,,1,src/chat/screens/HushSettings.tsx
+HushTab,stack,,ok,,1,src/chat/screens/Chats.tsx
+HushVault,stack,,ok,,3,src/chat/screens/Chats.tsx src/chat/screens/HushSettings.tsx
+IconKit,stack,,orphan?,,0,
+Kudos,stack,,orphan?,,0,
+LanguageRegion,stack,,ok,,3,src/chat/screens/HushSettings.tsx src/chat/screens/Me.tsx src/screens/Extras.tsx
+Learn,stack,,ok,,1,src/screens/Money.tsx
+Library,stack,,orphan?,,0,
+LifeReel,stack,,ok,,1,src/screens/Money.tsx
+Live,stack,,orphan?,,0,
+LiveCamera,stack,liveCamera,ok,,3,src/chat/screens/Chats.tsx src/chat/screens/Me.tsx src/screens/Money.tsx
+LoopDetail,stack,,ok,,7,src/screens/Connect.tsx src/screens/Create.tsx src/screens/CreatorHub.tsx src/screens/Loops.tsx
+Loops,stack,,ok,,1,src/screens/CreatorHub.tsx
+LoveTrail,stack,,ok,,1,src/screens/Money.tsx
+Memory,stack,,ok,,3,src/screens/CreatorHub.tsx src/screens/Library.tsx
+MoodDrop,stack,,ok,,1,src/screens/Money.tsx
+MyCode,stack,,ok,,3,src/chat/screens/Chats.tsx src/chat/screens/Me.tsx src/chat/screens/People.tsx
+MyData,stack,,ok,,6,src/chat/screens/HushSettings.tsx src/screens/Consents.tsx src/screens/Insights.tsx src/screens/Privacy.tsx src/screens/Security.tsx src/screens/System.tsx
+Nearby,stack,,orphan?,,0,
+NewChat,stack,,ok,,2,src/chat/screens/Chats.tsx src/chat/screens/GroupInfo.tsx
+NewLoop,stack,,ok,,2,src/screens/CreatorHub.tsx src/screens/Loops.tsx
+NewPost,stack,,ok,,6,src/chat/screens/Parity.tsx src/screens/Chains.tsx src/screens/Drafts.tsx src/screens/Money.tsx src/screens/PostMedia.tsx src/screens/Social.tsx
+Nominee,stack,,ok,,1,src/screens/System.tsx
+Notifications,stack,,ok,,2,src/screens/CreatorHub.tsx src/screens/Social.tsx
+Orbit,stack,,ok,,1,src/screens/Orbit.tsx
+Outbox,stack,,ok,,5,src/chat/screens/HushSettings.tsx src/chat/screens/Me.tsx src/screens/Discover.tsx src/screens/Extras.tsx src/screens/Social.tsx
+Pacts,stack,,ok,,1,src/chat/screens/Chats.tsx
+PageView,stack,,ok,,3,src/screens/Hub.tsx
+Payout,stack,,ok,,2,src/screens/Earn.tsx src/screens/Payouts.tsx
+PayoutDetails,stack,,ok,,1,src/screens/PayoutDetails.tsx
+Personas,stack,,ok,,1,src/screens/Money.tsx
+PostDetail,stack,,orphan?,,0,
+PrivacyDashboard,stack,,ok,,1,src/screens/Extras.tsx
+ProductView,stack,,ok,,2,src/components/ProductTags.tsx src/screens/Money2.tsx
+Props,stack,,ok,,2,src/screens/Hub.tsx src/screens/Money2.tsx
+ReleaseGate,stack,,ok,,2,src/screens/CreatorHub.tsx src/screens/Loops.tsx
+SafeArrival,stack,,ok,,1,src/screens/Addons.tsx
+SaveStack,stack,,ok,,2,src/screens/Money.tsx src/screens/Social.tsx
+Scheduled,stack,,ok,,2,src/screens/Money.tsx src/screens/Studio.tsx
+Search,stack,,ok,,4,src/screens/CreatorHub.tsx src/screens/Discover.tsx src/screens/Money.tsx src/screens/Social.tsx
+SecurityCenter,stack,,orphan?,,0,
+Settings,stack,,ok,,3,src/screens/EditProfile.tsx src/screens/Extras.tsx src/screens/Insights.tsx
+SettingsHub,stack,,ok,,2,src/screens/Money.tsx
+ShareToChat,stack,,ok,,5,src/screens/Loops.tsx src/screens/Social.tsx src/screens/Studio.tsx
+SnapView,stack,snaps,ok,,1,src/chat/screens/Chats.tsx
+Sparks,stack,,ok,,1,src/screens/Social.tsx
+SpeakUp,stack,,ok,,7,src/chat/screens/HushSettings.tsx src/chat/screens/Me.tsx src/screens/Extras.tsx src/screens/Hub.tsx
+Starred,stack,,ok,,2,src/chat/screens/Chats.tsx src/chat/screens/Me.tsx
+Stash,stack,,ok,,3,src/screens/Hub.tsx src/screens/Money.tsx src/screens/Money2.tsx
+StatusCompose,stack,,ok,,2,src/chat/screens/Chats.tsx src/chat/screens/People.tsx
+StatusView,stack,,ok,,3,src/chat/screens/Chats.tsx src/chat/screens/People.tsx
+TownRoom,stack,,ok,,4,src/chat/screens/People.tsx src/chat/screens/QrJoin.tsx src/screens/Connect.tsx
+Trust,stack,,ok,,2,src/screens/Extras.tsx src/screens/Money.tsx
+TwoFactor,stack,,ok,,3,src/chat/screens/HushSettings.tsx src/screens/Security.tsx src/screens/System.tsx
+Vault,stack,,ok,,1,src/screens/Money.tsx
+WatchParty,stack,,ok,,1,src/chat/screens/Chats.tsx
+Wellbeing,stack,,ok,,2,src/screens/Extras.tsx src/screens/Insights.tsx
+Create,tab-glow,,ok,,0,
+Explore,tab-glow,,ok,,0,
+Home,tab-glow,,ok,,0,
+Motion,tab-glow,,ok,,0,
+Profile,tab-glow,,ok,,0,
+ChatMe,tab-hush,,ok,,1,src/chat/ui.tsx
+Chats,tab-hush,,ok,,0,
+Friends,tab-hush,,ok,,0,
+Towns,tab-hush,,ok,,0,
+Vibes,tab-hush,,ok,,0,

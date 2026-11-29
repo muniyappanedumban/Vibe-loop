@@ -1,5 +1,5 @@
 """Razorpay Payment Links API. Test vs live is decided by the key (rzp_test_… / rzp_live_…); the base URL is the same."""
-import httpx
+from ..resilience import http as httpx  # EM-21-032 circuit breaker per provider host
 from .common import TIMEOUT, ProviderError, hmac_hex, same, err_text
 
 BASE = "https://api.razorpay.com/v1"
@@ -33,6 +33,14 @@ def paid_reference(event: dict) -> str | None:
     if link.get("reference_id"): return link["reference_id"]
     order = ((p.get("order") or {}).get("entity") or {})
     return (order.get("notes") or {}).get("orderId") or order.get("receipt")
+
+
+def link_paid(cfg: dict, link_id: str) -> int:
+    """Paise the provider says were actually paid on this payment link (0 = not paid). Raises ProviderError if unreachable."""
+    try: r = httpx.get(f"{BASE}/payment_links/{link_id}", auth=(cfg["keyId"], cfg["keySecret"]), timeout=TIMEOUT)
+    except httpx.HTTPError as e: raise ProviderError(f"Razorpay unreachable ({type(e).__name__})")
+    if r.status_code >= 300: raise ProviderError(f"Razorpay couldn't find the payment link — {err_text(r)}")
+    j = r.json(); return int(j.get("amount_paid") or 0) if j.get("status") == "paid" else 0
 
 
 # ---------- refunds ----------

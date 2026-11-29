@@ -308,7 +308,7 @@ def reach(pid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
     rows = db.execute(select(PromotionEvent.type, func.count(), func.count(func.distinct(PromotionEvent.user_id)), func.count(func.distinct(PromotionEvent.device_id)))
                       .where(PromotionEvent.promotion_id == pid).group_by(PromotionEvent.type)).all()
     return {"promotionId": pid, "byType": {t: {"events": n, "accounts": acc, "devices": dev} for t, n, acc, dev in rows},
-            "note": "serve = the server offered it (recorded by the server) · render = the app drew it · view2s / complete = seen · click = acted. "
+            "note": "serve = the server offered it (recorded by the server) · render = the app drew it · view2s / complete = seen · w5 = another 5 s of video watched (EM-16-052; watch time = w5 × 5 s, a lower bound, capped per person per day) · click = acted. "
                     "Measured, not estimated: app events count only for a promotion served to that person, on a device it was served to."}
 
 
@@ -400,7 +400,7 @@ def inapp(screen: str = Query(..., max_length=60), module: str = Query("glow", p
 
 class Ev(BaseModel):
     eventId: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_.:\-]+$"); promoId: str = Field(max_length=40); version: int = Field(default=1, ge=1)
-    type: str = Field(pattern="^(serve|render|view2s|click|skip|hide|report|complete|close|dismiss)$"); at: int | None = None
+    type: str = Field(pattern="^(serve|render|view2s|w5|click|skip|hide|report|complete|close|dismiss)$"); at: int | None = None
     deviceId: str = Field(default="", max_length=64); kind: str = Field(default="card", pattern="^(card|inapp)$")
 class EvIn(BaseModel): events: list[Ev] = Field(min_length=1, max_length=50)
 
