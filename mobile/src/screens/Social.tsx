@@ -55,6 +55,7 @@ import { EditedMedia } from '../components/EditedMedia';
 import { CanvasText } from '../components/CanvasText';
 import { Carousel } from './PostMedia';
 import { OurApps, OurAppsTopButton } from '../components/OurApps';
+import { glowUnread } from '../lib/counts';
 
 export function SparkRow({ navigation }: any) {
   const sp = useSocial(s => s.sparks); const seen = useSocial(s => s.seenSparks); const me = useStore(s => s.user);
@@ -282,7 +283,7 @@ export function Home({ navigation }: any) {
   useEffect(() => { if (sparkOn && online()) apiCall<any>('GET', '/addons/spark').then(setSpark).catch(() => {}); }, [sparkOn]);
   // live posts carry the same shape as /bootstrap posts; re-read from the store when present so likes/saves stay in sync
   const list = live ? srv.items.map(p => st.posts.find(q => q.id === p.id) ?? p).filter(p => !st.blocked.includes(p.by)) : local;
-  const me = useSession(x => x.accounts.find(a => a.id === x.activeId)); const unread = useStore(x => x.notices.filter(n => !n.read).length);
+  const me = useSession(x => x.accounts.find(a => a.id === x.activeId)); const unread = useStore(x => glowUnread(x.notices as any));
   const [week, setWeek] = useState<any>(null);  // real numbers only: /me/creator/analytics (hidden when offline or unavailable)
   useEffect(() => { if (online()) apiCall<any>('GET', '/me/creator/analytics?days=7').then(setWeek).catch(() => setWeek(null)); }, []);
   return (
