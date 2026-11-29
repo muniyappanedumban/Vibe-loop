@@ -115,7 +115,9 @@ def refresh(b: RefreshIn, req: Request, db: Session = Depends(get_db)):
         """The same refusal for every reason. Only who proves to hold the CURRENT code of this very sign-in hears more: that the account is set to be deleted, and until when that can
         be cancelled (the phone keeps the unsent messages until then). "Deleted" is never said: nothing is left that could prove it."""
         st = (u.settings or {}) if u else {}
-        if not (s and u and s.user_id == u.id and isinstance(st.get("deleteAt"), int) and not st.get("deletedAt") and v.get("fk") and gen == int(v.get("gen", 0)) and hmac.compare_digest(_secret(_fk(v), gen), secret)): raise bad
+        try: holds = bool(v.get("fk")) and gen == int(v.get("gen", 0)) and hmac.compare_digest(_secret(_fk(v), gen).encode(), secret.encode())
+        except Exception: holds = False   # its key can't be read: nothing is proved
+        if not (holds and s and u and s.user_id == u.id and isinstance(st.get("deleteAt"), int) and not st.get("deletedAt")): raise bad
         db.rollback(); return JSONResponse({"detail": bad.detail, "account": "deleting", "deleteAt": st["deleteAt"]}, status_code=401)
     if not s or s.revoked_at or not u or s.user_id != u.id: return refused()
     usable = v.get("exp", 0) >= M.now_ms() and (u.token_version or 0) == v.get("tv") and not u.suspended

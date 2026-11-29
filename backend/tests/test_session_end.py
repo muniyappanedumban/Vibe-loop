@@ -139,3 +139,8 @@ def test_a_copied_old_code_is_still_a_theft(client):
     with SessionLocal() as db: r = db.get(M.KV, (RT.NS, RT.sid_of(a["token"]))); r.value = {**r.value, "rotAt": 1}; db.commit()
     deleting(); r = renew(client, a["refreshToken"]); assert r.status_code == 401 and r.json() == PLAIN and renew(client, q["refreshToken"]).status_code == 401
     with SessionLocal() as db: assert db.query(M.SecurityEvent).filter_by(user_id=UID, kind="refresh_token_reuse").count() == 1
+def test_a_key_that_cant_be_read_is_the_plain_refusal(client):
+    a = enter(client); deleting(); over(a)
+    for fk in ("enc:v1:broken", 5, None):
+        with SessionLocal() as db: r = db.get(M.KV, (RT.NS, RT.sid_of(a["token"]))); r.value = {**r.value, "fk": fk}; db.commit()
+        r = renew(client, a["refreshToken"]); assert r.status_code == 401 and r.json() == PLAIN, fk
