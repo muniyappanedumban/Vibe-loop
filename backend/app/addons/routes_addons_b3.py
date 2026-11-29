@@ -507,6 +507,7 @@ def wish_friend(ref: str, u: M.User = Depends(current_user), db: Session = Depen
     need(db, u, "wishShelf", "Wish Shelf")
     t = find_user(db, ref)
     if t.id == u.id: return {"owner": user_json(t), "items": [wish_json(w) for w in db.scalars(select(Wish).where(Wish.owner_id == u.id).order_by(Wish.at.desc()))]}
+    if blocked_between(db, u.id, t.id): raise HTTPException(404, "User not found")
     if not are_friends(db, u.id, t.id): raise HTTPException(403, "Only friends can see this Wish Shelf")
     rows = db.scalars(select(Wish).where(Wish.owner_id == t.id).order_by(Wish.at.desc())).all()
     claims = {c.wish_id: c for c in db.scalars(select(WishClaim).where(WishClaim.wish_id.in_([w.id for w in rows])))} if rows else {}
@@ -514,7 +515,7 @@ def wish_friend(ref: str, u: M.User = Depends(current_user), db: Session = Depen
 
 def _friend_wish(db, wid: str, u: M.User) -> Wish:
     w = db.get(Wish, wid)
-    if not w: raise HTTPException(404, "Item not found")
+    if not w or blocked_between(db, u.id, w.owner_id): raise HTTPException(404, "Item not found")
     if w.owner_id == u.id: raise HTTPException(400, "You can't claim your own wish")
     if not are_friends(db, u.id, w.owner_id): raise HTTPException(403, "Only friends can claim")
     return w

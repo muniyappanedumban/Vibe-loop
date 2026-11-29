@@ -497,7 +497,8 @@ def book_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.get("/addons/b4/books/feed")
 def book_feed(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.bookNook", "Book Nook")
-    fr = friend_ids(db, u.id)
+    from ..routes_feed import blocked_ids
+    fr = set(friend_ids(db, u.id)) - blocked_ids(db, u)
     if not fr: return []
     rows = db.scalars(select(B4Book).where(B4Book.user_id.in_(fr), B4Book.updated_at > M.now_ms() - 60 * DAY).order_by(B4Book.updated_at.desc()).limit(50)).all()
     return [book_json(db, b, True) for b in rows]

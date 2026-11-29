@@ -73,7 +73,8 @@ def vouch(b: VouchIn, u: M.User = Depends(current_user), db: Session = Depends(g
 @router.get("/users/{uid}/vouches")
 def user_vouches(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "vouch")
-    if not db.get(M.User, uid): raise HTTPException(404, "User not found")
+    from .v2common import blocked_between
+    if not db.get(M.User, uid) or (uid != u.id and blocked_between(db, u.id, uid)): raise HTTPException(404, "User not found")
     return summary(db, "vouch", uid)
 
 # ---------- Real Talk ----------
