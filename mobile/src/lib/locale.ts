@@ -6,7 +6,7 @@ export const IST = 'Asia/Kolkata';
 
 export const num = (n?: number | null, max = 0) => (n == null ? '—' : n.toLocaleString(LOCALE, { maximumFractionDigits: max }));
 /** Paise → "₹1,23,456.50". */
-export const inr = (paise?: number | null) => (paise == null ? '—' : `₹${(paise / 100).toLocaleString(LOCALE, { maximumFractionDigits: 2 })}`);
+export const inr = (paise?: number | null) => (paise == null ? '—' : `₹${(paise / 100).toLocaleString(LOCALE, { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`);
 export const date = (t: number | Date, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }) => new Date(t).toLocaleDateString(LOCALE, o);
 export const dateTime = (t: number | Date, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) => new Date(t).toLocaleString(LOCALE, o);
 /** The same moment shown in India time, labelled so nobody mistakes it for their local time. */
