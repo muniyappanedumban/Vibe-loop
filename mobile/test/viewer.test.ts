@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as G from '../src/lib/viewerGestures.ts';
-import { VIEWER_LAYOUT as LY, after, closeOnReturn, counter, gridSet, indexOf, postItems, postOf, shown, step, wants } from '../src/lib/viewerSet.ts';
+import { VIEWER_LAYOUT as LY, after, closeOnReturn, counter, gridSet, indexOf, postItems, postOf, shown, step, wants, fitted } from '../src/lib/viewerSet.ts';
 
 const W = 400, H = 800, V = (o = {}) => ({ ...G.HOME, ...o });
 const T = (x: number, y: number) => ({ pageX: x, pageY: y });
@@ -146,3 +146,18 @@ test('bar, captions and buttons share one set of sizes', () => {
   assert.ok(LY.bar >= LY.buttons + 44 && LY.barHeight >= 44);
 });
 test('the viewer asks for the shared seek bar', () => assert.match(readFileSync(new URL('../src/components/MediaViewer.tsx', import.meta.url), 'utf8'), /sound seek seekBottom=\{/));
+test('what the card draws over the media is in the set: lens, place, text stickers, caption', () => {
+  const abs = (u: string) => u, st = [{ kind: 'text', value: 'hi', x: 0.5, y: 0.1 }], cap = { text: 'c', color: '#fff', y: 0.2 };
+  const one = (o: any) => postItems({ id: 'p', mediaUrl: '/1.jpg', ...o }, abs)[0];
+  let i = one({ lens: 'warm', place: 'RS Puram, Coimbatore', canvas: { stickers: st, caption: cap } }); assert.equal(i.lens, 'warm'); assert.equal(i.city, 'Coimbatore'); assert.deepEqual(i.stickers, st); assert.deepEqual(i.over, cap);
+  i = one({ lens: 'warm', canvas: { photos: [{ rotate: 90 }], stickers: st } }); assert.equal(i.lens, null); assert.deepEqual(i.stickers, st);   // Darkroom: its own filter
+  i = one({ mediaKind: 'video', lens: 'warm', place: 'A, B', canvas: { stickers: st } }); assert.equal(i.lens, 'warm'); assert.equal(i.city, 'A, B'); assert.equal(i.stickers, null);
+  const set = postItems({ id: 'p', lens: 'warm', canvas: { stickers: st, photos: [null, { flip: true }] }, media: [{ url: '/1', kind: 'image' }, { url: '/2', kind: 'image' }] }, abs); assert.deepEqual(set.map(x => [x.lens, x.stickers]), [['warm', null], [null, null]]);
+  i = one({}); assert.deepEqual([i.lens, i.city, i.stickers, i.over], [null, null, null, null]);
+});
+test('a lens covers the photo only: its place inside the screen', () => {
+  assert.deepEqual(fitted(1, 400, 800), { left: 0, top: 200, width: 400, height: 400 }); assert.deepEqual(fitted(0.25, 400, 800), { left: 100, top: 0, width: 200, height: 800 });
+  for (const a of [null, 0, NaN, Infinity, -1]) assert.equal(fitted(a, 400, 800), null); assert.equal(fitted(1, 0, 800), null);
+  const s = read('../src/components/MediaViewer.tsx'); assert.match(s, /if \(need && !box\) return null;/); assert.match(s, /overflow: 'hidden' \}, box\]\}><LensOverlay lens=\{it\.lens\} city=\{it\.city\} \/><CanvasText stickers=\{it\.stickers\} \/>/);
+  assert.match(s, /<VideoClip [^>]*lens=\{it\.lens\} city=\{it\.city\}/); assert.match(s, /width=\{W\}><CanvasText stickers=\{it\.stickers\} \/><\/EditedMedia>/); assert.match(s, /it\.over \? <View pointerEvents="none"/);
+});

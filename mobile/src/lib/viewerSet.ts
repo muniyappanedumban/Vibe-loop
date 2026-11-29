@@ -2,6 +2,7 @@
 // pages move indices, and a refreshed link changes the address.
 export type ViewerItem = { key: string; kind: 'image' | 'video'; uri: string; caption?: string; from?: string; at?: number; durationSec?: number | null;
   state?: 'ready' | 'tap' | 'pending' | 'failed' | 'held' | 'gone'; progress?: number; note?: string; expiresAt?: number | null; preload?: boolean; edit?: any; photoEdit?: any;
+  lens?: string | null; city?: string | null; stickers?: any[] | null; over?: { text: string; color: string; y: number } | null;   // what the card draws over the media (lens, text stickers, canvas caption)
   priv?: boolean };   // tap: auto-download is off, nothing is fetched until asked. held: not available. note: the sentence to show. priv: private video (VideoClip gets it when it has the prop)
 export const keyOf = (postId: string, i: number) => `${postId}:${i}`;
 export const indexOf = (items: readonly ViewerItem[], key: string | null) => items.findIndex(i => i.key === key);
@@ -28,11 +29,22 @@ export function counter(items: readonly ViewerItem[], key: string, total?: numbe
 }
 export const shown = (it: ViewerItem | undefined, now: number): 'media' | 'expired' | 'missing' | 'pending' | 'failed' | 'tap' =>
   !it || it.state === 'gone' || it.state === 'held' ? 'missing' : it.expiresAt != null && now >= it.expiresAt ? 'expired' : it.state === 'pending' ? 'pending' : it.state === 'failed' ? 'failed' : it.state === 'tap' ? 'tap' : 'media';
+/** As the card draws them: the lens on every item (a Darkroom photo has its own filter instead), text stickers on a single photo, the caption on all. */
+export function layers(p: any, video: boolean, i: number): Pick<ViewerItem, 'lens' | 'city' | 'stickers' | 'over'> {
+  const own = !video && !!p.canvas?.photos?.[i], c = p.canvas?.caption;
+  return { lens: own ? null : p.lens ?? null, city: video ? p.place ?? null : String(p.place ?? '').split(',').pop()!.trim() || null,
+    stickers: !video && !(p.media?.length > 1) && Array.isArray(p.canvas?.stickers) ? p.canvas.stickers : null, over: c?.text ? { text: c.text, color: c.color, y: c.y } : null };
+}
+/** Where a picture of this shape is drawn inside the screen (whole, centred). Null while the shape isn't known. */
+export function fitted(ar: number | null, W: number, H: number): { left: number; top: number; width: number; height: number } | null {
+  if (!ar || !Number.isFinite(ar) || ar <= 0 || W <= 0 || H <= 0) return null;
+  const width = Math.min(W, H * ar), height = width / ar; return { left: (W - width) / 2, top: (H - height) / 2, width, height };
+}
 /** A post's own media in stored order (the same edit rules as the card: the video edit belongs to the first item, photo edits by position). */
 export function postItems(p: any, abs: (u: string) => string): ViewerItem[] {
   if (['thought', 'audio', 'question', 'link'].includes(p.kind) || (p.edit?.duetOf && !p.edit?.rendered)) return [];   // these have their own card, not a photo or one video
   const list: any[] = p.media?.length > 1 ? p.media : p.mediaUrl || p.media?.[0] ? [{ url: p.media?.[0]?.url ?? p.mediaUrl, kind: p.media?.[0]?.kind ?? (p.mediaKind === 'video' ? 'video' : 'image') }] : [];
-  return list.filter(m => m?.url).map((m, i) => ({ key: keyOf(p.id, i), kind: m.kind === 'video' ? 'video' as const : 'image' as const, uri: abs(m.url), caption: p.text || undefined, edit: i === 0 ? p.edit ?? null : null, photoEdit: p.canvas?.photos?.[i] ?? undefined }));
+  return list.filter(m => m?.url).map((m, i) => ({ key: keyOf(p.id, i), kind: m.kind === 'video' ? 'video' as const : 'image' as const, uri: abs(m.url), caption: p.text || undefined, edit: i === 0 ? p.edit ?? null : null, photoEdit: p.canvas?.photos?.[i] ?? undefined, ...layers(p, m.kind === 'video', i) }));
 }
 /** A profile grid as one set: every photo and video of the Drops already loaded, in grid order. Opens at the Drop tapped; null = it has none, so open the Drop. */
 export function gridSet(posts: readonly any[], id: string, abs: (u: string) => string): { items: ViewerItem[]; currentKey: string } | null {
