@@ -2,7 +2,8 @@
 import { tabAlias } from '../lib/tabs';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Celebrate } from '../lib/motion';
-import { View, Text, Pressable, ScrollView, StyleSheet, Platform } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, Platform, Alert } from 'react-native';
+let webAck = false;  // #368: the Glow + website notice is confirmed once per app session
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, NotReady, useToast, Tag } from '../components/UI';
 import { Icon } from '../components/Icon';
@@ -113,6 +114,17 @@ export function NewPost({ navigation, route }: any) {
     if (!shopTags.length) return p;
     try { await call('PUT', `/posts/${p.id}/products`, { productIds: shopTags }); return { ...p, canvas: { ...(p.canvas ?? {}), products: shopTags } }; }
     catch (e: any) { show(`Posted, but the product tags failed: ${e.message}`, 'err'); return p; }
+  };
+  // #368 one tap to Glow + website: public Drops are also shown on the VibeLoop website, so publishing public asks once
+  // (and every time for a copy of your own Hush media). Circle / Quiet stay in the app.
+  const fromHush = route?.params?.fromHush as { url: string; kind: 'image' | 'video' } | undefined;
+  useEffect(() => { if (fromHush?.url) { tray.addRemote([{ url: fromHush.url, uri: useSession.getState().apiUrl + fromHush.url, kind: fromHush.kind }]); setMode('post'); setAudience('public'); } }, [fromHush?.url]);
+  const publishChecked = () => {
+    if (audience !== 'public' || mode === 'story' || (webAck && !fromHush)) return publish();
+    const msg = fromHush ? 'A public copy of your Hush photo/video will appear in Glow and on the VibeLoop website. The chat stays private.' : 'Public Drops appear in Glow and on the VibeLoop website (vibeloop public pages). Use Circle or Quiet share to keep it in the app.';
+    const ok = () => { webAck = true; publish(); };
+    if (Platform.OS === 'web') { if ((globalThis as any).confirm?.(msg)) ok(); return; }
+    Alert.alert('Post to Glow + website?', msg, [{ text: 'Cancel', style: 'cancel' }, { text: 'Post', onPress: ok }]);
   };
   const publish = async () => {
     if (!text.trim()) return show(mode === 'story' ? 'Add a line of text to your Blink' : 'Write a caption first', 'err');
@@ -309,7 +321,7 @@ export function NewPost({ navigation, route }: any) {
 
         <Text style={[T.tiny, { marginTop: S.lg, marginBottom: 8 }]}>WHO SEES IT</Text>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          <Chip icon="globe" label="Public" active={audience === 'public'} onPress={() => setAudience('public')} />
+          <Chip icon="globe" label={mode === 'story' ? 'Public' : 'Glow + website'} active={audience === 'public'} onPress={() => setAudience('public')} />
           <Chip icon="heart" label="Circle only" active={audience === 'circle'} onPress={() => setAudience('circle')} />
           {mode !== 'story' ? <Chip icon="lock" label="Quiet share" active={audience === 'quiet'} onPress={() => setAudience('quiet')} /> : null}
           {mode === 'story' && isOnline ? <Chip icon="users" label={pick.only.length ? `Only ${pick.only.length}` : 'Only…'} active={!!pick.only.length} onPress={() => openPick('only')} /> : null}
@@ -325,7 +337,7 @@ export function NewPost({ navigation, route }: any) {
           <Row icon="clock" title={schedAt ? `Goes live ${fmt(schedAt)}` : 'Schedule for later'} sub={schedAt ? 'Only you can see it until then' : `Pick a time up to ${schedMax} days ahead`} right={schedAt ? <Btn small kind="ghost" title="Now" onPress={() => setSchedAt(null)} /> : undefined} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{schedulePresets(schedMax).map(x => <Chip key={x.label} label={x.label} active={schedAt === x.at} onPress={() => setSchedAt(x.at)} />)}</View>
         </Card> : null}
-        <Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : mode === 'story' ? `Share Blink · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={publish} style={{ marginTop: S.xl }} />
+        <Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : mode === 'story' ? `Share Blink · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={publishChecked} style={{ marginTop: S.xl }} />
       </Screen>
       <Celebrate show={party} onDone={() => setParty(false)} />
       {toast}
