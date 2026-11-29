@@ -32,7 +32,10 @@ def set_state(c: M.Conv, uid: str, **kv):
 
 def visible(m: M.ChatMsg, me: M.User, now: int) -> bool:
     if m.expires_at and m.expires_at <= now: return False
-    if m.send_at and m.send_at > now and m.sender != me.id: return False
+    if m.send_at and m.sender != me.id:
+        if m.send_at > now: return False
+        from .scheduled_notices import held
+        if held(m, me.id): return False
     return True
 
 def conv_msgs(db: Session, c: M.Conv, me: M.User) -> list[M.ChatMsg]:
@@ -43,11 +46,19 @@ def live_filter(now: int):
     """SQL twin of visible() for messages already delivered (not faded, not still scheduled)."""
     return and_(or_(M.ChatMsg.expires_at == None, M.ChatMsg.expires_at > now), or_(M.ChatMsg.send_at == None, M.ChatMsg.send_at <= now), M.ChatMsg.at <= now)  # noqa: E711
 
+def _nh(db: Session, uid: str):
+    from .scheduled_notices import not_held
+    return not_held(db, uid)
+
+def _held(m: M.ChatMsg, u: M.User) -> bool:
+    from .scheduled_notices import held
+    return held(m, u.id)
+
 def unread_count(db: Session, c: M.Conv, me: M.User) -> int:
     """Counted in SQL (index ix_chat_messages_conv_at) instead of loading every unread row."""
     lr = my_state(c, me.id).get("lastRead", 0)
     return db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender != me.id, M.ChatMsg.at > lr,
-                                                                       M.ChatMsg.deleted == False, live_filter(M.now_ms()))) or 0  # noqa: E712
+                                                                       M.ChatMsg.deleted == False, live_filter(M.now_ms()), _nh(db, me.id))) or 0  # noqa: E712
 
 def my_convs(db: Session, u: M.User) -> list[M.Conv]:
     """Only the caller's conversations, filtered in SQL (GIN index on members::jsonb) — never a full-table scan in Python."""
@@ -55,7 +66,7 @@ def my_convs(db: Session, u: M.User) -> list[M.Conv]:
 
 def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None) -> dict:
     rep = None
-    if m.reply_to and (r := db.get(M.ChatMsg, m.reply_to)):
+    if m.reply_to and (r := db.get(M.ChatMsg, m.reply_to)) and not _held(r, me):
         rep = {"id": r.id, "text": "" if r.deleted or r.kind == "viewonce" else r.text[:200], "from": me_id(r.sender, me)}
     poll = None
     if m.poll and not m.deleted:
@@ -94,7 +105,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
     st = my_state(c, me.id)
     if pre is None: others = [x for x in (db.get(M.User, i) for i in c.members if i != me.id) if x]
     else: others = [pre["users"][i] for i in c.members if i != me.id and i in pre["users"]]
-    last = pre["last"].get(c.id) if pre is not None else db.scalar(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, live_filter(M.now_ms())).order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(1))
+    last = pre["last"].get(c.id) if pre is not None else db.scalar(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, live_filter(M.now_ms()), _nh(db, me.id)).order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(1))
     lt = None
     if last: lt = {"text": "" if last.deleted or last.kind in ("viewonce", "snap") or last.enc else (last.text or (last.poll or {}).get("q", "")), "at": last.at, "from": me_id(last.sender, me)}
     title = c.title if c.group else (others[0].name if others else c.title)
@@ -113,14 +124,14 @@ def prefetch_convs(db: Session, convs: list, me: M.User) -> dict:
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(member_ids or {""})))}
     last = {}
     if ids:
-        for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id.in_(ids), live_filter(now))
+        for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id.in_(ids), live_filter(now), _nh(db, me.id))
                             .order_by(M.ChatMsg.conv_id, M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).distinct(M.ChatMsg.conv_id)):
             last[m.conv_id] = m
     unread = {}
     if ids:
         lr = values(column("cid", S_), column("lr", B_), name="lr").data([(c.id, int(my_state(c, me.id).get("lastRead", 0) or 0)) for c in convs])
         q = (select(M.ChatMsg.conv_id, func.count()).join(lr, lr.c.cid == M.ChatMsg.conv_id)
-             .where(M.ChatMsg.sender != me.id, M.ChatMsg.at > lr.c.lr, M.ChatMsg.deleted == False, live_filter(now)).group_by(M.ChatMsg.conv_id))  # noqa: E712
+             .where(M.ChatMsg.sender != me.id, M.ChatMsg.at > lr.c.lr, M.ChatMsg.deleted == False, live_filter(now), _nh(db, me.id)).group_by(M.ChatMsg.conv_id))  # noqa: E712
         unread = dict(db.execute(q).all())
     pair_members = {i for c in convs if not c.group and len(c.members) == 2 for i in c.members}
     keys = set(db.scalars(select(M.DeviceKey.user_id).where(M.DeviceKey.user_id.in_(pair_members)).distinct())) if pair_members else set()
@@ -197,7 +208,7 @@ def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = N
     beforeId=<its id> to page exactly (messages sharing that millisecond are split by id, matching the sort order)."""
     c = get_conv(db, cid, u); limit = min(limit, 100); now = M.now_ms()
     q = select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, or_(M.ChatMsg.expires_at == None, M.ChatMsg.expires_at > now),  # noqa: E711
-                                or_(M.ChatMsg.send_at == None, M.ChatMsg.send_at <= now, M.ChatMsg.sender == u.id))  # noqa: E711
+                                or_(M.ChatMsg.send_at == None, M.ChatMsg.send_at <= now, M.ChatMsg.sender == u.id), _nh(db, u.id))  # noqa: E711
     if before is not None:
         q = q.where(or_(M.ChatMsg.at < before, and_(M.ChatMsg.at == before, M.ChatMsg.id < beforeId))) if beforeId else q.where(M.ChatMsg.at < before)
     msgs = list(reversed(db.scalars(q.order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(limit)).all()))
@@ -226,7 +237,8 @@ def publish_msg(db: Session, c: M.Conv, m: M.ChatMsg, kind: str = "message.new")
     from .realtime import publish, hub
     if m.send_at and m.send_at > M.now_ms(): return
     if kind == "message.new":
-        online = [i for i in c.members if i != m.sender and hub.online(i)]
+        from .scheduled_notices import held
+        online = [i for i in c.members if i != m.sender and hub.online(i) and not held(m, i)]
         sender = db.get(M.User, m.sender)
         from .realtime import feature
         if online and sender and feature(db, sender, "readReceipts"):
@@ -236,7 +248,7 @@ def publish_msg(db: Session, c: M.Conv, m: M.ChatMsg, kind: str = "message.new")
             db.commit()
     for i in c.members:
         viewer = db.get(M.User, i)
-        if viewer: publish([i], {"type": kind, "convId": c.id, "message": msg_json(db, m, viewer)})
+        if viewer and not _held(m, viewer): publish([i], {"type": kind, "convId": c.id, "message": msg_json(db, m, viewer)})
 
 def check_can_send(db: Session, c: M.Conv, u: M.User):
     if my_state(c, u.id).get("request"): raise HTTPException(409, "Accept the message request first")
@@ -368,7 +380,7 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
         extra_kw["ref"] = {"type": "peek", "limit": b.viewLimit, "until": (b.sendAt or now) + b.viewForSec * 1000 if b.viewForSec else None}
     if b.replyTo:
         r = db.get(M.ChatMsg, b.replyTo)
-        if not r or r.conv_id != c.id: raise HTTPException(400, "Reply target not in this chat")
+        if not r or r.conv_id != c.id or _held(r, u): raise HTTPException(400, "Reply target not in this chat")
     extra = {"id": b.id} if b.id else {}
     if enc: text = "[encrypted]"
     m = add_message(db, c, u, kind, text, reply_to=b.replyTo, poll=poll, send_at=b.sendAt, attachment=att, **extra, **extra_kw)

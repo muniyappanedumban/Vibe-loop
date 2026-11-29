@@ -32,9 +32,10 @@ def conv_media(cid: str, kind: Literal["media", "files", "links"] = "media", bef
     scheduled-not-yet-sent, hidden-for-me and end-to-end encrypted messages (the server can't read those)."""
     c = get_conv(db, cid, u); now = M.now_ms()
     hidden = set(((c.state or {}).get(u.id) or {}).get("hidden") or [])
+    from .scheduled_notices import not_held
     q = select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.deleted == False, M.ChatMsg.enc.is_(None),  # noqa: E712
                                 or_(M.ChatMsg.expires_at == None, M.ChatMsg.expires_at > now),  # noqa: E711
-                                or_(M.ChatMsg.send_at == None, M.ChatMsg.send_at <= now))  # noqa: E711
+                                or_(M.ChatMsg.send_at == None, M.ChatMsg.send_at <= now), not_held(db, u.id))  # noqa: E711
     q = q.where(M.ChatMsg.attachment.is_not(None)) if kind != "links" else q.where(M.ChatMsg.text.ilike("%http%"))
     if before is not None: q = q.where(M.ChatMsg.at < before)
     out = []

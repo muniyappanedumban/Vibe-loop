@@ -134,7 +134,8 @@ def speak_up(b: SpeakUpIn, u: M.User = Depends(write_limit("report")), db: Sessi
     if (rt := REPORT_TARGETS.get(b.targetType)) and not rt["visible"](db, u, b.targetId): raise HTTPException(404, "Not found")  # module IDOR rule
     if b.targetType == "message":  # IDOR: you can only report messages from conversations you're in (else staff would see others' private chats)
         m = db.get(M.ChatMsg, b.targetId); c = db.get(M.Conv, m.conv_id) if m else None
-        if not c or u.id not in (c.members or []): raise HTTPException(404, "Message not found")
+        from .scheduled_notices import held
+        if not c or u.id not in (c.members or []) or held(m, u.id): raise HTTPException(404, "Message not found")
     urgent = b.urgent or b.category in ("self_harm", "intimate_imagery")
     if not urgent and (db.scalar(select(func.count()).select_from(M.Ticket).where(M.Ticket.reporter_id == u.id, M.Ticket.at > M.now_ms() - 86_400_000)) or 0) >= DAILY_CAP:
         raise HTTPException(429, "That's a lot of reports today — our team is on it. Try again tomorrow.")

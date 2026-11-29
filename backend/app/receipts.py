@@ -14,14 +14,15 @@ def mark(db: Session, u: M.User, conv_id: str, up_to: str, kind: str) -> int:
     c = db.get(M.Conv, conv_id)
     if not c or u.id not in c.members: raise HTTPException(404, "Conversation not found")
     m = db.get(M.ChatMsg, up_to)
-    if not m or m.conv_id != c.id: raise HTTPException(400, "upTo must be a message in this chat")
+    from .scheduled_notices import held, not_held
+    if not m or m.conv_id != c.id or held(m, u.id): raise HTTPException(400, "upTo must be a message in this chat")
     now = M.now_ms()
     if kind == "read":
         from .routes_chat import set_state, my_state
         set_state(c, u.id, lastRead=max(now, my_state(c, u.id).get("lastRead", 0)))
     from . import privacy_rules as PR  # CAT10K M026: read receipts off in chosen chats
     record_read = kind == "read" and receipts_on(u) and not PR.receipts_off(db, u, c.id)
-    rows = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender != u.id, M.ChatMsg.at <= m.at, M.ChatMsg.at <= now).order_by(M.ChatMsg.at, M.ChatMsg.id)).all()
+    rows = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender != u.id, M.ChatMsg.at <= m.at, M.ChatMsg.at <= now, not_held(db, u.id)).order_by(M.ChatMsg.at, M.ChatMsg.id)).all()
     existing = {r.message_id: r for r in db.scalars(select(M.MessageReceipt).where(M.MessageReceipt.user_id == u.id, M.MessageReceipt.message_id.in_([x.id for x in rows])))} if rows else {}
     senders: dict[str, str] = {}
     for x in rows:

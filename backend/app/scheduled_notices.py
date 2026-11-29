@@ -51,6 +51,36 @@ def _notify(db, m: M.ChatMsg, c: M.Conv, u: M.User):
             if t.handle in handles: chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", m.text[:80], "ChatThread", {"id": c.id})
 
 
+# ---------- 1:1 messages stay hidden across a block made before release (owner, 29 Nov) ----------
+# Decided once, at release, and kept for good in kv ns "sched_hold" (key = message id): unblocking later doesn't reveal it, and
+# cleanup() never touches it. Between send time and release the current block decides. The sender always sees their own.
+HOLD = "sched_hold"
+
+
+def not_held(db, uid: str):
+    """SQL condition for queries over ChatMsg: this viewer may see the message as far as the hold goes."""
+    C = M.ChatMsg
+    s = db.get(M.KV, (NS, START)); start = int(s.value["at"]) if s else 0
+    kv = lambda ns: select(M.KV.key).where(M.KV.ns == ns, M.KV.key == C.id).correlate(C).exists()  # noqa: E731
+    block = select(M.Edge.user_id).where(M.Edge.kind == "block", or_(and_(M.Edge.user_id == C.sender, M.Edge.target == uid),
+                                                                    and_(M.Edge.user_id == uid, M.Edge.target == C.sender))).correlate(C).exists()
+    one = select(M.Conv.id).where(M.Conv.id == C.conv_id, M.Conv.group.is_(False)).correlate(C).exists()
+    return or_(C.send_at.is_(None), C.sender == uid, and_(~kv(HOLD), or_(C.send_at <= start, kv(NS), ~one, ~block)))
+
+
+def held(m: M.ChatMsg, uid: str) -> bool:
+    if not m.send_at or m.sender == uid: return False
+    from sqlalchemy.orm import object_session
+    db = object_session(m)
+    return db is None or db.scalar(select(M.ChatMsg.id).where(M.ChatMsg.id == m.id, not_held(db, uid))) is None
+
+
+def _hold_if_blocked(db, m: M.ChatMsg | None, c: M.Conv | None):
+    from .v2common import blocked_between
+    if m and c and not c.group and any(blocked_between(db, m.sender, i) for i in c.members if i != m.sender):
+        db.execute(insert(M.KV).values(ns=HOLD, key=m.id, value={"at": M.now_ms()}).on_conflict_do_nothing(index_elements=[M.KV.ns, M.KV.key]))
+
+
 def release_one(db, mid: str) -> bool:
     """One message, one transaction. True = this call claimed it (whether or not anyone needed telling)."""
     from .routes_groups import can_post
@@ -58,6 +88,7 @@ def release_one(db, mid: str) -> bool:
     if not won: db.rollback(); return False
     m = db.get(M.ChatMsg, mid, with_for_update=True); now = M.now_ms()
     c = db.get(M.Conv, m.conv_id) if m else None; u = db.get(M.User, m.sender) if m else None
+    _hold_if_blocked(db, m, c)
     live = bool(m and c and u and not m.deleted and not (m.expires_at and m.expires_at <= now) and not u.suspended and u.id in c.members and can_post(c, u.id))
     if live: _notify(db, m, c, u)
     db.commit()   # claim + notices together; pushes are queued by the after_commit listener
@@ -89,6 +120,7 @@ def _failed(db, mid: str, err: str):
     r = db.get(M.KV, (TRY, mid), with_for_update=True, populate_existing=True); n = int((r.value if r else {}).get("n", 0)) + 1
     if n > len(BACKOFF_MIN):
         db.execute(insert(M.KV).values(ns=NS, key=mid, value={"at": M.now_ms(), "gaveUp": err}).on_conflict_do_nothing(index_elements=[M.KV.ns, M.KV.key]))
+        m = db.get(M.ChatMsg, mid); _hold_if_blocked(db, m, db.get(M.Conv, m.conv_id) if m else None)
         if r: db.delete(r)
         audit(db, "system", "chat.scheduled_notice_failed", f"{mid} {err} after {n} attempts")
     else: db.merge(M.KV(ns=TRY, key=mid, value={"n": n, "next": M.now_ms() + BACKOFF_MIN[n - 1] * 60_000}))

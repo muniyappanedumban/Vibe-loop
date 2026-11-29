@@ -113,12 +113,13 @@ def owl_active(r: B14NightOwl | None, t: int | None = None) -> bool: return bool
 def owl_digest(db: Session, r: B14NightOwl, deliver: bool) -> dict | None:
     """Window over with held pushes → build the digest from the real messages that came in, reset the counter, push it once."""
     if not r.held or owl_active(r): return None
+    from ..scheduled_notices import not_held
     since = r.held_since or (now_ms() - DAY); until = now_ms()
     convs = db.scalars(select(M.Conv).where(M.has_member(M.Conv.members, r.user_id))).all()
     rows = []
     for c in convs:
         q = select(func.count(), func.max(M.ChatMsg.at)).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender != r.user_id, M.ChatMsg.deleted == False,  # noqa: E712
-                                                             M.ChatMsg.at >= since, M.ChatMsg.at <= until)
+                                                             M.ChatMsg.at >= since, M.ChatMsg.at <= until, not_held(db, r.user_id))
         n, last = db.execute(q).one()
         if n:
             title = c.title if c.group else next((x["name"] for x in (who(db, i) for i in others(c, r.user_id)) if x), "Chat")
