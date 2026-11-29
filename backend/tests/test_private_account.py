@@ -261,7 +261,11 @@ def the_first_hundred_are_named_only_to_those_who_may_see_them(S):
         assert club(S, STRANGER) == 404 and club(S, FOLLOWER) == (1, [F], True)
         with S() as db: db.delete(db.get(M.Edge, (a, "block", b))); db.commit()
 
-CASES = [no_switch_opens_a_private_account, nobody_follows_a_private_account_without_being_accepted, an_open_account_is_followed_either_way, a_waiting_request_stays_and_can_be_taken_back,
+def the_words_of_an_echo(S):
+    for pv, stored, want in ((DEMO, {}, DEMO["guardWords"]), (DEMO, {"guardWords": None}, DEMO["guardWords"]), (DEMO, {"guardWords": ["a"]}, ["a"]), (DEMO, {"guardWords": []}, []), ({**DEMO, "hideLikes": True}, {}, DEMO["guardWords"]), ({**DEMO, "hideLikes": True}, {"guardWords": ["a"]}, ["a"]), ({**DEMO, "guardWords": ["b"]}, {"guardWords": ["a"]}, ["b"])):
+        people(S, 0, {}, {"privacy": stored}); put(S, {"privacy": pv}); assert row(S)[1]["privacy"]["guardWords"] == want, (pv, stored)      # what was held before this branch is held after it
+
+CASES = [the_words_of_an_echo, no_switch_opens_a_private_account, nobody_follows_a_private_account_without_being_accepted, an_open_account_is_followed_either_way, a_waiting_request_stays_and_can_be_taken_back,
          a_follower_goes_and_does_not_come_back_unasked, color_day_and_fame_and_trends_name_nobody_private, color_day_shows_nobody_blocked, the_first_hundred_are_named_only_to_those_who_may_see_them,
          either_switch_hides_from_a_stranger, an_open_account_is_read_by_everybody, the_list_for_sql_says_the_same_person_by_person, what_cannot_be_read_counts_as_private, the_glow_switch_sets_the_one_truth,
          an_echo_never_loosens, an_echo_leaves_an_open_account_open, only_the_person_turns_it_off, on_again_in_the_profile, the_profile_route_told_nothing_changes_nothing, a_preset_is_the_persons_own_word,
@@ -285,9 +289,9 @@ def test_through_the_app(client):
     assert client.put("/social-prefs", headers=who[O], json=BLOCK).status_code == 200 and seen() == MINE
     assert client.patch("/me/profile", headers=who[O], json={"social_private": False}).status_code == 200 and seen() == ALL
 
-@pytest.mark.parametrize("word,held", [("buy fake followers here", True), ("spam", True), ("lovely", False)])
-def test_the_words_the_screen_shows_are_the_words_that_count(client, word, held):
+@pytest.mark.parametrize("social,word,held", [({}, "buy fake followers here", False), ({}, "spam", True), ({}, "lovely", False), ({"privacy": {"guardWords": None}}, "spam", True), ({"privacy": {"guardWords": []}}, "spam", False), ({"privacy": DEMO}, "buy fake followers here", True)])
+def test_the_words_that_hold_a_comment_are_as_before(client, social, word, held):
     from app.db import SessionLocal
     from tests.conftest import login
-    people(SessionLocal); r = client.post("/posts/pa_post/comments", headers=login(client, f"{STRANGER}@example.com"), json={"text": word}); assert r.status_code == 200, r.text
+    people(SessionLocal, 0, {}, social); r = client.post("/posts/pa_post/comments", headers=login(client, f"{STRANGER}@example.com"), json={"text": word}); assert r.status_code == 200, r.text
     with SessionLocal() as db: assert db.scalar(select(M.Comment).where(M.Comment.post_id == "pa_post").order_by(M.Comment.at.desc())).held is held

@@ -447,7 +447,7 @@ def put_social(s: dict, u: M.User = Depends(current_user), db: Session = Depends
     small_dict(s, "social prefs")
     from .user_json import accept
     from .private_account import echoed, is_private
-    s = echoed(accept("social", s))
+    s = echoed(accept("social", s), (u.social or {}).get("privacy") or {})
     if "privacy" in s:   # the app sends its own switches only: keep what other screens set (search engines has its own checked route)
         s["privacy"] = {**((u.social or {}).get("privacy") or {}), **{k: v for k, v in (s["privacy"] or {}).items() if k != "searchEngines"}}
     if "bio" in s: u.bio = text_field(s.pop("bio"), "bio", 300)
@@ -591,9 +591,8 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     reply = b.get("replyTo")
     if reply is not None and (not isinstance(reply, str) or len(reply) > 40): raise HTTPException(400, "Invalid replyTo")
     if reply and (not isinstance(reply, str) or not (rc := db.get(M.Comment, reply)) or rc.post_id != pid): raise HTTPException(400, "Reply target not on this post")
-    from .private_account import DEMO
     author = db.get(M.User, p.author_id); guard = ((author.social or {}).get("privacy") or {})
-    held = bool(guard.get("commentGuard", True)) and any(w.lower() in text.lower() for w in (DEMO["guardWords"] if guard.get("guardWords") is None else guard["guardWords"]))   # the words the screen shows
+    held = bool(guard.get("commentGuard", True)) and any(w.lower() in text.lower() for w in guard.get("guardWords", ["spam"]))
     restricted = db.get(M.Edge, (p.author_id, "restrict", u.id)) is not None
     if media_url:
         from .routes_media import mark_public
