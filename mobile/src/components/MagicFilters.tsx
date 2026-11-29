@@ -1,4 +1,4 @@
-// Magic filters for Drops (#329): pick a look for a photo in the tray; the server bakes it into a new private photo
+// Magic filters for Drops (#329): pick a look for a photo in the tray; the server bakes it into a new unpublished photo (open by its exact URL until used)
 // (original untouched) and the tray item becomes that photo. Hidden unless the server offers magic filters.
 import React, { useEffect, useState } from 'react';
 import { ScrollView, Pressable, Text, View } from 'react-native';

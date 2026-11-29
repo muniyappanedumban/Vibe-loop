@@ -2,7 +2,7 @@
 everyone sees the same result (lenses are only on-screen overlays). Works for Drops, Hush photos and Moments.
 
   GET  /media/magic/filters             the filters admins left on
-  POST /media/magic {url, filter, strength?}  your own uploaded photo → a NEW private photo with the look baked in
+  POST /media/magic {url, filter, strength?}  your own uploaded photo → a NEW unpublished photo with the look baked in (NOT access-controlled: until it is used, anyone with its exact URL can open it, like any fresh upload)
                                               (the original is untouched; use the new url when you post or send)
   PUT  /admin/magic/filters {off: [...]}      turn individual filters off (config permission)
 Switch: features.magicFilters (off by default). Photos only, ≤ 4096 px; the output keeps the sender as owner.
