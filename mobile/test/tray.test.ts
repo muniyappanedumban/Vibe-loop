@@ -52,3 +52,10 @@ test('Live Lens: two taps on Send send once; a failure can be retried', () => {
   const s = read('../src/chat/screens/Parity.tsx'); const body = s.slice(s.indexOf('export function LiveCamera')).split(/\nexport /)[0];
   assert.match(body, /if \(!shot \|\| sending\.current\) return; sending\.current = true;/); assert.match(body, /catch \(e: any\) \{ sending\.current = false;/); assert.match(body, /if \(!sending\.current\) setShot\(null\)/);
 });
+test('Live Lens leaves only once, and never stays locked with nothing behind it', () => {
+  const s = read('../src/chat/screens/Parity.tsx'); const body = s.slice(s.indexOf('export function LiveCamera')).split(/\nexport /)[0];
+  assert.equal(/setTimeout\(\(\) => navigation\.goBack/.test(body), false); assert.match(body, /setTimeout\(leave, 600\)/);
+  const src = /const leave = (\(\) => \{.*\});/.exec(body)![1];
+  const run = (focused: boolean, can: boolean) => { const did: string[] = []; new Function('navigation', `(${src})()`)({ isFocused: () => focused, canGoBack: () => can, goBack: () => did.push('back'), navigate: (n: string) => did.push(n) }); return did; };
+  assert.deepEqual([run(true, true), run(true, false), run(false, true), run(false, false)], [['back'], ['ChatMain'], [], []]);
+});
