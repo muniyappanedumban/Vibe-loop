@@ -17,17 +17,22 @@ def _has(v, mid: str) -> bool:
     return any(_is_file(x, mid) for xs in lists if isinstance(xs, list) for x in xs)
 
 
-def is_proof(db: Session, mid: str) -> bool:
+def attached(t: M.Ticket, mf: M.MediaFile) -> bool:
+    """Did the reporter attach this file of theirs to the report or to one of their replies? A file somebody else names there isn't attached."""
+    return t.reporter_id == mf.owner_id and (any(_is_file(x, mf.id) for x in t.evidence or [])
+        or any(_has({"attachments": h.get("attachments")}, mf.id) for h in t.history or [] if isinstance(h, dict) and h.get("from") == "user"))
+
+
+def is_proof(db: Session, mf: M.MediaFile) -> bool:
     """Attached to a report or a support request, or handed in for a verification. The text search only finds rows to look at."""
-    like = f"%/media/{mid}%"
-    for ev, hist in db.execute(select(M.Ticket.evidence, M.Ticket.history).where(or_(cast(M.Ticket.evidence, String).like(like), cast(M.Ticket.history, String).like(like)))):
-        if any(_is_file(x, mid) for x in ev or []) or any(_has(h, mid) for h in hist or []): return True
-    return any(_has(v, mid) for v in db.scalars(select(M.KV.value).where(M.KV.ns.in_(PROOF_NS), cast(M.KV.value, String).like(like))))
+    like = f"%/media/{mf.id}%"
+    rows = db.scalars(select(M.Ticket).where(M.Ticket.reporter_id == mf.owner_id, or_(cast(M.Ticket.evidence, String).like(like), cast(M.Ticket.history, String).like(like))))
+    return any(attached(t, mf) for t in rows) or any(_has(v, mf.id) for v in db.scalars(select(M.KV.value).where(M.KV.ns.in_(PROOF_NS), cast(M.KV.value, String).like(like))))
 
 
 def private_use(db: Session, mf: M.MediaFile) -> bool:
     """Somebody was given this file in private: a Zap, a chat, a report, a support request or a verification."""
-    return bool(mf.view_once) or db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == mf.id).limit(1)) is not None or is_proof(db, mf.id)
+    return bool(mf.view_once) or db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == mf.id).limit(1)) is not None or is_proof(db, mf)
 
 
 def may_publish(db: Session, mf: M.MediaFile, uid: str) -> str | None:
