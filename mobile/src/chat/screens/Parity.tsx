@@ -189,11 +189,14 @@ function LiveCameraScreen({ navigation, route }: any) {
   const [perm, ask] = Cam ? Cam.useCameraPermissions() : [null, async () => null];
   const [facing, setFacing] = useState<'front' | 'back'>('front'); const [lens, setLens] = useState<string>(LENSES[0].key); const [shot, setShot] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const ref = useRef<any>(null);
+  // Every hook stays ABOVE the returns below: granting the camera must not change how many hooks run (React throws).
+  const [timer, setTimer] = useState<0 | 3 | 10>(0); const [count, setCount] = useState(0);
+  const tick = useRef<ReturnType<typeof setInterval> | null>(null);
+  useEffect(() => () => { if (tick.current) clearInterval(tick.current); }, []);
   if (!Cam) return <CScreen><CHeader title="Live Lens" /><CNotReady what="Camera works in the mobile app" why="Open VibeLoop on Android or iOS to use the live camera with lenses and send Zaps." /></CScreen>;
   if (!perm?.granted) return <CScreen><CHeader title="Live Lens" /><CCard style={{ alignItems: 'center', gap: 12, paddingVertical: 30 }}><ChatIcon name="camera" size={48} color={CC.teal} /><Text style={ct.h3}>Allow the camera</Text><CBtn title="Allow camera" onPress={ask} /></CCard></CScreen>;
   // EM-13-036 countdown timer: off / 3 s / 10 s before the photo is taken (hands-free shots)
-  const [timer, setTimer] = useState<0 | 3 | 10>(0); const [count, setCount] = useState(0);
-  const shoot = () => { if (!timer) return snap(); let n = timer; setCount(n); const t = setInterval(() => { n -= 1; setCount(n); if (n <= 0) { clearInterval(t); snap(); } }, 1000); };
+  const shoot = () => { if (tick.current) return; if (!timer) return snap(); let n: number = timer; setCount(n); tick.current = setInterval(() => { n -= 1; setCount(n); if (n <= 0) { if (tick.current) clearInterval(tick.current); tick.current = null; snap(); } }, 1000); };
   const snap = async () => { try { const p = await ref.current?.takePictureAsync({ quality: 0.8 }); if (p?.uri) setShot(p.uri); } catch (e: any) { show(e?.message ?? 'Could not take photo', true); } };
   const send = async () => {
     if (!shot) return; setBusy(true);

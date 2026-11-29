@@ -3,6 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { withVault } from '../../components/VaultGate';
 import { Skeleton } from '../../lib/motion';
 import { View, Text, Pressable, Image, Linking, ActivityIndicator } from 'react-native';
+import { useFeature } from '../../lib/config';
+import { Alert, Platform } from 'react-native';
 import { CScreen, CHeader, CCard, CRow, CSegmented, ct, when } from '../ui';
 import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
@@ -12,7 +14,8 @@ import { absUrl, useMediaViewer } from '../media';
 type Kind = 'media' | 'files' | 'links';
 const size = (b?: number) => (!b ? '' : b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
-function ChatMediaScreen({ route }: any) {
+function ChatMediaScreen({ route, navigation }: any) {
+  const repostOn = useFeature('hushToGlow');  // #368 owner's own Hush media → Glow (explicit, never automatic)
   const id: string = route?.params?.id; const title: string = route?.params?.title ?? 'Chat';
   const [kind, setKind] = useState<Kind>('media'); const [items, setItems] = useState<any[]>([]); const [next, setNext] = useState<number | null>(null);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const { open, viewer } = useMediaViewer();
@@ -27,7 +30,7 @@ function ChatMediaScreen({ route }: any) {
       {kind === 'media' ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
           {items.map(x => { const a = x.attachment ?? {}; const vid = a.kind === 'video' || String(a.mime ?? '').startsWith('video/'); return (
-            <Pressable key={x.id} onPress={() => open({ uri: absUrl(a.url), kind: vid ? 'video' : 'image', caption: x.caption || undefined })} accessibilityRole="button" accessibilityLabel={`${vid ? 'Video' : 'Photo'} from ${when(x.at)}`} style={{ width: '32.5%', aspectRatio: 1, borderRadius: 10, overflow: 'hidden', backgroundColor: '#0B1F24' }}>
+            <Pressable key={x.id} onPress={() => open({ uri: absUrl(a.url), kind: vid ? 'video' : 'image', caption: x.caption || undefined })} onLongPress={x.from === 'me' && x.kind !== 'snap' && repostOn ? () => repostToGlow(navigation, a.url, vid ? 'video' : 'image') : undefined} accessibilityRole="button" accessibilityLabel={`${vid ? 'Video' : 'Photo'} from ${when(x.at)}`} style={{ width: '32.5%', aspectRatio: 1, borderRadius: 10, overflow: 'hidden', backgroundColor: '#0B1F24' }}>
               {vid ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="video" size={26} color="#fff" />{a.durationSec ? <Text style={{ color: '#fff', fontSize: 11, fontWeight: '700', marginTop: 4 }}>{Math.round(a.durationSec)}s</Text> : null}</View>
                 : <Image source={{ uri: absUrl(a.url) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />}
             </Pressable>); })}
@@ -46,3 +49,12 @@ function ChatMediaScreen({ route }: any) {
   );
 }
 export const ChatMedia = withVault('ChatMedia', ChatMediaScreen);
+
+/** #368: your OWN photo/video from Hush becomes a public Glow Drop only when you confirm. Others' media can't be picked here
+ *  (and the server refuses to make anyone else's chat file public). Snaps are never offered. */
+function repostToGlow(navigation: any, url: string, kind: 'image' | 'video') {
+  const go = () => navigation.navigate('NewPost', { fromHush: { url, kind } });
+  const msg = 'This makes a public copy in Glow (and on the VibeLoop website if public). The chat itself stays private.';
+  if (Platform.OS === 'web') { if ((globalThis as any).confirm?.(msg)) go(); return; }
+  Alert.alert('Post to Glow?', msg, [{ text: 'Cancel', style: 'cancel' }, { text: 'Continue', onPress: go }]);
+}

@@ -6,10 +6,11 @@ import Svg, { Path } from 'react-native-svg';
 import { useFlickMuted, ensurePlaybackMode } from '../lib/sound';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { LensOverlay } from './Lens';
+import { trimOf, correct, nextLook } from '../lib/trim';
 import { useStream, useQuality } from '../lib/stream';
 
 export type Caption = { text: string; align: 'left' | 'center' | 'right'; at: number; style: 'pop' | 'clean' | 'neon' };
-export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[] };
+export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[]; coverAt?: number };  // coverAt: #366 cover frame (source s)
 
 export function CaptionView({ c }: { c: Caption }) {
   const box = c.style === 'pop' ? s.pop : c.style === 'neon' ? s.neon : s.clean;
@@ -42,8 +43,9 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
   useEffect(() => { const sub = AppState.addEventListener('change', st => setFg(st === 'active')); return () => sub.remove(); }, []);
   const playing = autoPlay && active && fg;
   const e: VideoEdit = { trimStart: 0, trimEnd: 0, speed: 1, ...(edit ?? {}), captions: Array.isArray(edit?.captions) ? edit!.captions : [] };   // render worker writes partial edit {render:'queued'}
+  const tr = trimOf(e);
   const stream = useStream(once ? '' : uri); const src = once ? uri : stream.src; const [quality, setQuality] = useQuality();
-  const player = useVideoPlayer(uri, p => { p.loop = true; p.muted = muted; p.playbackRate = e.speed || 1; if (e.trimStart) p.currentTime = e.trimStart; if (playing) p.play(); });
+  const player = useVideoPlayer(uri, p => { p.loop = !tr; p.muted = muted; p.playbackRate = e.speed || 1; if (e.trimStart) p.currentTime = e.trimStart; if (playing) p.play(); });
   // Switch to the HLS stream (or another rung) once known, keeping the play position.
   useEffect(() => { if (once || (src === uri && !stream.renditions.length)) return; try { const at = player.currentTime ?? 0; player.replace(src); player.currentTime = at; if (playing) player.play(); } catch {} }, [src]);
   const cb = React.useRef({ onReady, onError, ready: false }); cb.current.onReady = onReady; cb.current.onError = onError;
@@ -70,12 +72,11 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
     return () => { subs.forEach(x => { try { x.remove(); } catch {} }); if (started >= 0) { try { require('../lib/telemetry').trackPlayback(started, rebuf); } catch {} } };
   }, [player, playing, sound]);
   useEffect(() => {
-    const i = setInterval(() => {
-      const ct = player.currentTime ?? 0; setT(ct);
-      if (e.trimEnd > e.trimStart && ct >= e.trimEnd) player.currentTime = e.trimStart || 0;   // loop inside the trim window
-    }, 200);
-    return () => clearInterval(i);
-  }, [player, e.trimStart, e.trimEnd]);
+    try { player.loop = !tr; } catch {}   // the native loop restarts at 0, outside the trim
+    let h: any; const look = () => { let ct = 0; try { ct = player.currentTime ?? 0; const c = correct(tr, ct); if (c != null) { player.currentTime = c; ct = c; } } catch {} setT(ct); h = setTimeout(look, nextLook(tr, ct, e.speed)); };
+    look(); return () => clearTimeout(h);
+  }, [player, e.trimStart, e.trimEnd, e.speed]);
+  useEffect(() => { if (!tr) return; let sub: any; try { sub = player.addListener('playToEnd', () => { try { player.currentTime = tr.a; if (playing) player.play(); } catch {} }); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player, playing, e.trimStart, e.trimEnd]);
   useEffect(() => { player.playbackRate = e.speed || 1; }, [e.speed]);
   const cap = [...e.captions].filter(c => c.at <= t).sort((a, b) => b.at - a.at)[0];
   return (
