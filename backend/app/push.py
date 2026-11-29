@@ -101,7 +101,7 @@ def slot(v: dict, now: int, per_hour: int | None = None) -> tuple[int | None, di
 
 BYE = ("You were signed out on this phone", "If this wasn't you, secure your account.")
 BYES = {"out": BYE, "deleting": ("Your VibeLoop account is set to be deleted", "If this wasn't you, sign in to stop it."), "deleted": ("VibeLoop", "Your VibeLoop account was deleted."),
-        "email": ("Your VibeLoop sign-in email was changed", "If this wasn't you, secure your account.")}
+        "email": ("Your sign-in email was changed", "If this wasn't you, secure your account.")}
 def farewell(uid: str, tokens: list[str], words: str = "out"): _submit(_farewell, uid, tokens, words)
 def _farewell(uid: str, tokens: list[str], words: str = "out"):
     """The last line a phone gets when someone else ended its sign-in (session_end). Fixed words, no data. Limited PER PHONE: one person's made-up tokens
