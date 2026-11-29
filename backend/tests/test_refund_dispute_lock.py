@@ -130,6 +130,62 @@ def test_two_syncs_at_once_finish_and_count_once(client, admin, oid, cfg, monkey
         with SessionLocal() as db: return RC.sync_processing(db)
     both(go); assert rst(rid) == "processed" and refund_rows(oid) == 1 and st(oid) == "refunded"
 
+def test_the_disputes_row_is_read_again_under_its_lock(client, admin, oid):
+    """This session had read it; meanwhile somebody closed it. Under the lock it sees that, whoever asks."""
+    did = client.post("/admin/money/disputes", json={"orderId": oid, "amount": 10000, "providerRef": "dp_1", "reason": "bank says"}, headers=admin).json()["id"]
+    with SessionLocal() as b:
+        assert D._get(b, did).value["status"] == "open"
+        with SessionLocal() as a: k = D._get(a, did); k.value = {**k.value, "status": "won"}; a.commit()
+        assert D._locked(b, did).value["status"] == "won"
+        d = {**D._get(b, did).value, "status": "open"}; assert D.resolve(b, d, "lost", "@b")["status"] == "won"; b.rollback()
+    assert st(oid) == "paid" and refund_rows(oid) == 0
+
+class Answer:
+    def __init__(self, code, j=None): self.status_code, self.j, self.text = code, j, ""
+    def json(self):
+        if self.j is None: raise ValueError("no json")
+        return self.j
+@pytest.mark.parametrize("x", [Answer(404, {}), Answer(500, {}), Answer(200, {}), Answer(200, {"payments": []}), Answer(200, {"payments": [{"status": "failed", "payment_id": "p"}]}), Answer(200, {"payments": [{"status": "captured"}]}), Answer(200), httpx.ReadTimeout("t"), httpx.ConnectError("c")], ids=str)
+def test_before_the_money_step_everything_is_a_clear_no(monkeypatch, x):
+    """Razorpay: while the payment behind the link is looked up nothing was sent, so the refund may be sent again."""
+    sent = []
+    def get(*a, **k):
+        if isinstance(x, Exception): raise x
+        return x
+    resilience.reset(); monkeypatch.setattr(resilience, "_sleep", lambda s: None); monkeypatch.setattr(httpx, "get", get); monkeypatch.setattr(httpx, "post", lambda *a, **k: sent.append(1))
+    with pytest.raises(ProviderRefused): razorpay.refund({"keyId": "k", "keySecret": "s"}, link_id="l", amount=1, refund_id="rf_1")
+    resilience.reset(); assert sent == []
+@pytest.mark.parametrize("word,means", [("processed", "processed"), ("failed", "failed"), ("pending", "processing"), ("created", "processing"), ("a_new_word", "processing"), (None, "processing")])
+def test_only_two_words_of_razorpay_end_a_refund(monkeypatch, word, means):
+    c = {"keyId": "k", "keySecret": "s"}; resilience.reset(); monkeypatch.setattr(razorpay, "_payment_of_link", lambda *a: "pay_1"); monkeypatch.setattr(httpx, "post", lambda *a, **k: Answer(200, {"id": "rf", "status": word}))
+    assert razorpay.refund(c, link_id="l", amount=1, refund_id="rf_1")["status"] == means
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: Answer(200, {"items": [{"id": "rf", "amount": 1, "status": word, "notes": {"refundId": "rf_1"}}]})); assert razorpay.find_refund(c, link_id="l", refund_id="rf_1")["status"] == means
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: Answer(200, {"status": word})); assert razorpay.refund_status(c, "rf") == means; resilience.reset()
+
+CF = {"clientId": "a", "clientSecret": "s", "appId": "a", "secretKey": "s", "mode": "test"}
+@pytest.mark.parametrize("x", [Answer(404, {}), Answer(500, {}), Answer(200, []), Answer(200, {}), Answer(200, [{"order_status": "ACTIVE", "order_id": "o"}]), Answer(200, [{"order_status": "PAID"}]), Answer(200), httpx.ReadTimeout("t")], ids=str)
+def test_cashfree_before_the_money_step_everything_is_a_clear_no(monkeypatch, x):
+    from app.providers import cashfree
+    sent = []
+    def get(*a, **k):
+        if isinstance(x, Exception): raise x
+        return x
+    resilience.reset(); monkeypatch.setattr(resilience, "_sleep", lambda s: None); monkeypatch.setattr(httpx, "get", get); monkeypatch.setattr(httpx, "post", lambda *a, **k: sent.append(1))
+    with pytest.raises(ProviderRefused): cashfree.refund(CF, link_id="l", amount=1, refund_id="rf_1")
+    resilience.reset(); assert sent == []
+@pytest.mark.parametrize("word,means", [("SUCCESS", "processed"), ("CANCELLED", "failed"), ("FAILED", "failed"), ("PENDING", "processing"), ("ONHOLD", "processing"), ("A_NEW_WORD", "processing"), (None, "processing")])
+def test_cashfrees_words_and_only_our_own_refund(monkeypatch, word, means):
+    from app.providers import cashfree
+    resilience.reset(); monkeypatch.setattr(resilience, "_sleep", lambda s: None); monkeypatch.setattr(cashfree, "_order_of_link", lambda *a: "o"); x = {"refund_id": "rf_1", "cf_refund_id": "c1", "refund_amount": 1.0, "refund_status": word}
+    get = lambda code, j: monkeypatch.setattr(httpx, "get", lambda *a, **k: Answer(code, j)); find = lambda: cashfree.find_refund(CF, link_id="l", refund_id="rf_1")
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: Answer(200, x)); assert cashfree.refund(CF, link_id="l", amount=100, refund_id="rf_1")["status"] == means
+    get(200, x); assert find() == {"ref": "c1", "amount": 100, "status": means} and cashfree.refund_status(CF, link_id="l", refund_id="rf_1") == means
+    get(404, {}); assert find() is None
+    for code, j in ((200, {**x, "refund_id": "rf_2"}), (200, {}), (500, x)):
+        get(code, j)
+        with pytest.raises(ProviderError): find()
+    resilience.reset()
+
 def test_razorpay_lookup_matches_only_our_id(monkeypatch):
     c = {"keyId": "k", "keySecret": "s"}; monkeypatch.setattr(razorpay, "_payment_of_link", lambda *a: "pay_1"); monkeypatch.setattr(resilience, "_sleep", lambda s: None)
     class Resp:
