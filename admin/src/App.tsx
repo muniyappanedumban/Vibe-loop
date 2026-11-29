@@ -1269,9 +1269,9 @@ type LE = ReturnType<typeof useLayerEditor>;
 
 function LayerBar({ e, note }: { e: LE; note: ReactNode }) {
   const [kind, val] = e.layer.includes(':') ? e.layer.split(':') : ['base', ''];
-  const [cc, setCc] = useState(kind === 'country' ? val : 'US');
+  const [cc, setCc] = useState(kind === 'country' ? val : 'IN');
   const zs = Object.keys(e.zones.data!); const ss = e.slabs.data!.map(s => s.key); const ls = e.langs.data!.available.filter(l => l !== 'en');
-  const first: Record<string, string> = { base: 'base', country: 'country:' + (cc || 'US'), zone: 'zone:' + zs[0], slab: 'slab:' + ss[0], lang: 'lang:' + (ls[0] ?? 'hi') };
+  const first: Record<string, string> = { base: 'base', country: 'country:' + (cc || 'IN'), zone: 'zone:' + zs[0], slab: 'slab:' + ss[0], lang: 'lang:' + (ls[0] ?? 'hi') };
   const go = (k: string) => setHp('layer', k === 'base' ? null : k);
   return <Card className="layerbar" title="Config layer" extra={<div className="row"><LivePill /><Pill tone="violet">config v{e.lr.data!.version}</Pill>
     {e.dirty ? <Pill tone="amber">Unsaved changes</Pill> : e.exists || e.layer === 'base' ? <Pill tone="gray">Saved</Pill> : <Pill tone="amber">New layer · not saved</Pill>}</div>}>
@@ -1279,7 +1279,7 @@ function LayerBar({ e, note }: { e: LE; note: ReactNode }) {
     <div className="row">
       <div className="tabs">{(['base', 'country', 'zone', 'slab', 'lang'] as const).map(k => <button key={k} className={kind === k ? 'on' : ''} onClick={() => go(first[k])}>{k}</button>)}</div>
       {kind === 'country' && <form className="row" onSubmit={ev => { ev.preventDefault(); if (/^[A-Za-z]{2}$/.test(cc)) go('country:' + cc.toUpperCase()); }}>
-        <input className="cc" aria-label="Country code" value={cc} maxLength={2} onChange={ev => setCc(ev.target.value.toUpperCase())} placeholder="US" /><button className="btn sm ghost" disabled={!/^[A-Za-z]{2}$/.test(cc)}>Open</button></form>}
+        <input className="cc" aria-label="Country code" value={cc} maxLength={2} onChange={ev => setCc(ev.target.value.toUpperCase())} placeholder="IN" /><button className="btn sm ghost" disabled={!/^[A-Za-z]{2}$/.test(cc)}>Open</button></form>}
       {kind === 'zone' && <select aria-label="Zone" value={val} onChange={ev => go('zone:' + ev.target.value)}>{zs.map(z => <option key={z} value={z}>{z} · {e.zones.data![z].name}</option>)}</select>}
       {kind === 'slab' && <select aria-label="Slab" value={val} onChange={ev => go('slab:' + ev.target.value)}>{e.slabs.data!.map(s => <option key={s.key} value={s.key}>{s.key} · {s.name}</option>)}</select>}
       {kind === 'lang' && <select aria-label="Language" value={val} onChange={ev => go('lang:' + ev.target.value)}>{ls.map(l => <option key={l} value={l}>{l} · {LANG_NAMES[l] ?? l}</option>)}</select>}

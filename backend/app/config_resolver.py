@@ -191,13 +191,20 @@ def check_contrast(theme) -> str | None:
         if d.get("ink") and d.get("bg") and (r := contrast(d["ink"], d["bg"])) < 4.5:
             return f"theme.{m}.dark: text {d['ink']} on {d['bg']} is {r:.2f}:1 — must be at least 4.5:1"
     return None
-DEFAULT_ZONES = {"IN-SOUTH": {"name": "India South", "countries": ["IN"], "states": ["TN", "KA", "KL", "AP", "TS"]},
-                 "IN-NORTH": {"name": "India North", "countries": [], "states": ["DL", "UP", "PB", "HR", "RJ"]},
-                 "GLOBAL": {"name": "Rest of world", "countries": ["*"]}}
+# Owner 28 Nov 2026: VibeLoop is India-only. One country (IN), one currency (INR); zones are Indian regions by state /
+# district / PIN. "IN-ALL" is the all-India catch-all (it replaced the old "Rest of world" zone).
+COUNTRY = "IN"
+DEFAULT_ZONES = {"IN-SOUTH": {"name": "India South", "countries": ["IN"], "states": ["TN", "KA", "KL", "AP", "TS", "PY", "LD", "AN"]},
+                 "IN-NORTH": {"name": "India North", "countries": [], "states": ["DL", "UP", "PB", "HR", "RJ", "HP", "JK", "LA", "UK", "CH"]},
+                 "IN-WEST": {"name": "India West", "countries": [], "states": ["MH", "GJ", "GA", "DH"]},
+                 "IN-EAST": {"name": "India East", "countries": [], "states": ["WB", "OD", "BR", "JH"]},
+                 "IN-CENTRAL": {"name": "India Central", "countries": [], "states": ["MP", "CG"]},
+                 "IN-NORTHEAST": {"name": "India North-East", "countries": [], "states": ["AS", "AR", "MN", "ML", "MZ", "NL", "SK", "TR"]},
+                 "IN-ALL": {"name": "All India", "countries": ["IN", "*"]}}
 DEFAULT_SLABS = [{"key": "starter", "name": "Starter", "minFollowers": 0, "maxFollowers": 999}, {"key": "rising", "name": "Rising", "minFollowers": 1000, "maxFollowers": 9999},
                  {"key": "pro", "name": "Pro", "minFollowers": 10000}]
 DEFAULT_LANGS = {"available": ["en", "as", "bn", "brx", "doi", "gu", "hi", "kn", "ks", "kok", "mai", "ml", "mni", "mr", "ne", "or", "pa", "sa", "sat", "sd", "ta", "te", "ur"], "default": "en"}
-LAYER_RE = re.compile(r"^(base|country:[A-Z]{2}|zone:[A-Z0-9_-]{1,30}|slab:[a-z0-9_-]{1,30}|lang:[a-z]{2,3})$")
+LAYER_RE = re.compile(r"^(base|country:IN|zone:[A-Z0-9_-]{1,30}|slab:[a-z0-9_-]{1,30}|lang:[a-z]{2,3})$")
 TOP_KEYS = {"menus": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
 
 def deep_merge(a, b):
@@ -229,25 +236,31 @@ def languages(db: Session) -> dict:
 
 ZONE_LEVELS = ("region", "zone", "city", "town", "local_area")
 
+def is_regional(z: dict) -> bool:
+    """A zone limited to part of a country. Being in the country alone never puts anyone in it."""
+    return bool(z.get("states") or z.get("districts") or z.get("pins"))
+
 def zone_for(country: str, zs: dict, state: str = "", district: str = "", pin: str = "") -> str:
     """EM-11: the most specific zone wins — PIN, then district (STATE:slug or name), then state, then country, then "*".
     Before this only the country was used, so a zone's states never applied to config."""
+    from .india_states import codes, hit
     st, dist = (state or "").upper(), (district or "").lower()
+    keys = {f"{c.lower()}:{dist.split(':', 1)[-1]}" for c in codes(st)}
     if pin:
         for k, z in zs.items():
             if pin in (z.get("pins") or []): return k
     if dist:
         for k, z in zs.items():
-            if any(dist in (d.lower(), d.lower().split(":", 1)[-1]) or d.lower() == f"{st.lower()}:{dist}" for d in (z.get("districts") or [])): return k
+            if any(dist in (d.lower(), d.lower().split(":", 1)[-1]) or d.lower() in keys for d in (z.get("districts") or [])): return k
     if st:
         for k, z in zs.items():
             cs = z.get("countries") or []
-            if st in (z.get("states") or []) and (not cs or country in cs or "*" in cs): return k
+            if hit(st, z.get("states")) and (not cs or country in cs or "*" in cs): return k
     for k, z in zs.items():
-        if country in z.get("countries", []): return k
+        if country in z.get("countries", []) and not is_regional(z): return k
     for k, z in zs.items():
-        if "*" in z.get("countries", []): return k
-    return "GLOBAL"
+        if "*" in z.get("countries", []) and not is_regional(z): return k
+    return "IN-ALL"
 
 def slab_for(followers: int, ss: list) -> str:
     for s in ss:
@@ -317,7 +330,7 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     if db.info.get("cfg_dirty"): ttl = 0  # this transaction changed config: never cache/serve uncommitted state
     m = cache.get_or_set(META_KEY, ttl, lambda: _meta(db))
     p = (user.profile or {}) if user else {}
-    country = (country or p.get("country") or "IN").upper()[:2]
+    country = COUNTRY  # India-only: every viewer resolves as IN (no foreign country layers)
     lang = (lang or p.get("lang") or m["langs"].get("default", "en")).lower()[:3]
     slab = slab or slab_for(followers(db, user.id) if user else 0, m["slabs"])
     zone = zone_for(country, m["zones"], (user.state if user else "") or "", str(p.get("district") or ""), str(p.get("pin") or ""))
@@ -329,7 +342,7 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
 
 def validate_layer(key: str, override, existing: dict) -> str | None:
     """Return an error message, or None if the layer is valid."""
-    if not LAYER_RE.match(key): return "Layer key must be base | country:XX | zone:KEY | slab:key | lang:code"
+    if not LAYER_RE.match(key): return "Layer key must be base | country:IN (India-only) | zone:KEY | slab:key | lang:code"
     if not isinstance(override, dict): return "Layer must be a JSON object"
     for k, v in override.items():
         if k not in TOP_KEYS: return f"Unknown config key: {k}"

@@ -48,6 +48,8 @@ class CampaignIn(BaseModel):
     sendAt: int | None = Field(default=None, ge=0)
 
 
+from .india_states import hit
+
 def audience(db: Session, seg: dict, now: int) -> list[str]:
     countries = {c.upper() for c in seg.get("countries") or []}; states = {s.upper() for s in seg.get("states") or []}
     recent = set(db.scalars(select(M.Notice.user_id).where(M.Notice.kind == "campaign", M.Notice.at >= now - DAY)).all())
@@ -57,7 +59,7 @@ def audience(db: Session, seg: dict, now: int) -> list[str]:
         p = u.profile or {}
         if p.get("teen") and not seg.get("includeTeens"): continue
         if countries and (p.get("country") or "").upper() not in countries: continue
-        if states and (u.state or "").upper() not in states: continue
+        if states and not hit(u.state, states): continue
         if creators is not None and u.id not in creators: continue
         if u.id in recent: continue
         out.append(u.id)

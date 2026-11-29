@@ -26,11 +26,20 @@ PLACEMENTS = ("home_banner", "feed", "splash", "explore")  # never in Hush (chat
 KINDS = ("banner", "card", "video", "image", "link", "post")
 LABEL = "From VibeLoop"
 
+from .india_states import hit
+
 def zones_for(db: Session, country: str, state: str) -> set[str]:
-    zs = R.zones(db); out = {R.zone_for(country, zs)} if country else set()
+    """Zones a viewer matches. With a known state, a zone limited to other states never matches: sharing the country is not
+    enough (it used to be, so a South promo reached every IN viewer). Without a state the config default zone still applies."""
+    zs = R.zones(db); out: set[str] = set()
+    if country and not state: out.add(R.zone_for(country, zs))
     for k, z in zs.items():
-        if (state and state in (z.get("states") or []) and (not z.get("countries") or country in z["countries"] or "*" in z["countries"])) or (country and country in (z.get("countries") or [])):
-            out.add(k)
+        cs = z.get("countries") or []
+        regional = bool(z.get("states") or z.get("districts") or z.get("pins"))
+        if hit(state, z.get("states")) and (not cs or country in cs or "*" in cs): out.add(k)
+        elif country and country in cs and not regional: out.add(k)
+    if country and not out:   # nothing more specific: the catch-all
+        out |= {k for k, z in zs.items() if "*" in (z.get("countries") or []) and not z.get("states")}
     return out
 
 def matches(p: M.Promo, country: str, state: str, zones: set[str], now: int, placement: str | None) -> bool:
@@ -41,7 +50,7 @@ def matches(p: M.Promo, country: str, state: str, zones: set[str], now: int, pla
     if t.get("global"): return True
     cs, zz, ss = t.get("countries") or [], t.get("zones") or [], t.get("states") or []
     if not (cs or zz or ss): return False
-    return (not cs or country in cs) and (not zz or bool(zones & set(zz))) and (not ss or state in ss)
+    return (not cs or country in cs) and (not zz or bool(zones & set(zz))) and (not ss or hit(state, ss))
 
 def promo_json(p: M.Promo, admin: bool = False) -> dict:
     d = {"id": p.id, "title": p.title, "body": p.body, "kind": p.kind, "mediaUrl": p.media_url, "url": p.url, "cta": p.cta, "placement": p.placement or [],
