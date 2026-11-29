@@ -35,6 +35,8 @@ import { GifPicker } from '../GifPicker';
 import { useFeature, useT } from '../../lib/config';
 import { switchModule } from '../../components/ModuleSwitch';
 import { online, call } from '../../lib/api';
+import { blockAndReport } from '../../lib/blockReport';
+import { setEdge } from '../../lib/edge';
 import { useRealtime, typingIn } from '../../lib/realtime';
 import { watchConv } from '../useChat';
 import { keepPlace } from '../../lib/chatSync';
@@ -227,7 +229,11 @@ export function ChatRoom({ navigation, route }: any) {
             <Text style={ct.h3}>Request Gate</Text><Text style={[ct.small, { marginVertical: 6 }]}>{c.title} isn't your friend yet. They can't see if you've read this.</Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <CBtn small title="Accept" kind="ink" style={{ flex: 1 }} onPress={() => run(() => chat.patchConv(id, { accept: true }), 'Accepted')} />
-              <CBtn small title="Block & report" kind="coral" style={{ flex: 1 }} onPress={() => run(async () => { const { call } = await import('../../lib/api'); await call('POST', `/edges/block/${c.members[0]?.id}`); await call('POST', '/reports', { target: c.members[0]?.id, reason: 'Spam message request' }); await chat.refreshConvs(); navigation.goBack(); }, 'Blocked & reported')} />
+              <CBtn small title="Block & report" kind="coral" style={{ flex: 1 }} onPress={async () => {
+                const peer = c.members[0]?.id; if (!peer) return;
+                const r = await blockAndReport({ account: () => useSession.getState().activeId, block: () => setEdge((p, b) => call('POST', p, b), 'block', peer, true), report: () => call('POST', '/reports', { target: peer, reason: 'Spam message request' }) });
+                show(r.words, !r.ok); chat.refreshConvs().catch(() => {}); if (r.ok) navigation.goBack();
+              }} />
             </View>
           </CCard>) : null}
         {msgs.some(m => m.pinned) ? <View style={{ backgroundColor: CC.surface, borderRadius: 14, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: CC.line }}><Text style={ct.tiny}>PINNED</Text>{msgs.filter(m => m.pinned).slice(-3).map(m => <Text key={m.id} numberOfLines={1} style={{ fontWeight: '700', marginTop: 4 }}>• {parseToken(m.text) ? 'Special card' : m.text}</Text>)}</View> : null}
