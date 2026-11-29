@@ -8,9 +8,15 @@ from app.security import verify_password
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 LOCAL = "postgresql+psycopg://u:p@127.0.0.1:55493/test_x"
-BAD_DB = [{}, {"DATABASE_URL": ""}, {"DATABASE_URL": "  "}, {"DATABASE_URL": "not a url"}, {"DATABASE_URL": "postgresql:///test_x"}, {"DATABASE_URL": "postgresql+psycopg://u:p@db:5432/test_x"},
-          {"DATABASE_URL": "postgresql+psycopg://u:p@10.0.0.5/test_x"}, {"DATABASE_URL": "postgresql+psycopg://u:p@localhost.example.com/test_x"}, {"DATABASE_URL": LOCAL + "?host=10.0.0.5"},
-          {"DATABASE_URL": LOCAL + "?hostaddr=10.0.0.5"}, {"DATABASE_URL": LOCAL + "?service=prod"}, {"DATABASE_URL": LOCAL, "PGHOSTADDR": "10.0.0.5"}, {"DATABASE_URL": LOCAL, "PGSERVICE": "prod"}]
+U = "postgresql+psycopg://u:p@"
+BAD_URLS = [None, "", "  ", "not a url", "postgresql:///test_x", U + "db:5432/test_x", U + "10.0.0.5:5432/test_x", U + "localhost.example.com:5432/test_x", U + "127.0.0.1/test_x",
+            # read differently by different parsers, or able to move the connection
+            U + "127.0.0.1:55442/test@remote.example:5432", U + "127.0.0.1:55442/test@remote.example:5432/x", "postgresql+psycopg://u@127.0.0.1:1/@remote.example:5432/test",
+            U + "127.0.0.1:1,remote.example:2/test", U + "127.0.0.1:55442/host=remote.example dbname=test", U + "127.0.0.1:55442/host%3Dremote.example", U + "127.0.0.1:55442/test%40remote.example",
+            U + "127.0.0.1:55442\\@remote.example/test", U + "127.0.0.1:55442#@remote.example:5432/test", U + "127.0.0.1:55442/", U + "127.0.0.1:55442/a/b", U + "0.0.0.0:55442/test_x", "postgresql+psycopg://u:p%00@127.0.0.1:55442/test_x", "postgresql+psycopg://u%00:p@127.0.0.1:55442/test_x", "postgresql+psycopg://u:p%0A@127.0.0.1:55442/test_x", LOCAL + "?application_name=%00", U + "[::2]:55442/test_x",
+            "postgresql+psycopg2://u:p@127.0.0.1:55442/test_x", "sqlite:///x.db", "mysql://u:p@127.0.0.1:55442/test_x"]
+BAD_URLS += [LOCAL + "?" + q for q in ("host=10.0.0.5", "HOST=10.0.0.5", "hostaddr=10.0.0.5", "service=prod", "port=1", "dbname=x", "options=-c%20x", "passfile=/x", "sslmode=disable&sslmode=require")]
+BAD_DB = [{"DATABASE_URL": x} if x is not None else {} for x in BAD_URLS] + [{"DATABASE_URL": LOCAL, k: "x"} for k in ("PGHOSTADDR", "PGSERVICE", "PGSERVICEFILE", "PGSYSCONFDIR", "PGOPTIONS")]
 @pytest.mark.parametrize("env", BAD_DB)
 def test_reset_refuses_anything_not_clearly_on_this_machine(env):
     with pytest.raises(RuntimeError, match="drop every table") as e: SP.check(SP.generate(), True, {"ENV": "dev", **env})
@@ -18,6 +24,15 @@ def test_reset_refuses_anything_not_clearly_on_this_machine(env):
     SP.check(SP.generate(), False, {"ENV": "dev", **env})      # seeding without a reset is not affected
 @pytest.mark.parametrize("host", ["localhost", "127.0.0.1", "[::1]"])
 def test_reset_is_allowed_on_this_machine(host): SP.check(SP.generate(), True, {"ENV": "dev", "DATABASE_URL": f"postgresql+psycopg://u:p@{host}:55493/test_x"})
+def test_the_engine_itself_must_be_the_checked_address():
+    from sqlalchemy.engine import make_url
+    env = {"ENV": "dev", "DATABASE_URL": LOCAL}; SP.check(SP.generate(), True, env, make_url(LOCAL))
+    for other in (LOCAL.replace("127.0.0.1", "10.0.0.5"), LOCAL.replace("55493", "5432"), LOCAL + "y", LOCAL + "?host=10.0.0.5", LOCAL.replace("u:p", "u:q")):
+        with pytest.raises(RuntimeError, match="open connection"): SP.check(SP.generate(), True, env, make_url(other))
+def test_what_comes_back_is_rebuilt_from_the_checked_parts():
+    from app.db_address import local
+    u, why = local(LOCAL + "?sslmode=disable", {}); assert why is None and (u.host, u.port, u.database, dict(u.query)) == ("127.0.0.1", 55493, "test_x", {"sslmode": "disable"})
+    kw = u.get_dialect()().create_connect_args(u)[1]; assert kw["host"] == "127.0.0.1" and kw["port"] == 55493 and kw["dbname"] == "test_x"
 def test_reset_refuses_before_touching_a_table(monkeypatch):
     import sqlalchemy as sa
     touched = []; monkeypatch.setattr(sa.MetaData, "drop_all", lambda *a, **k: touched.append(1)); monkeypatch.delenv("DATABASE_URL")
