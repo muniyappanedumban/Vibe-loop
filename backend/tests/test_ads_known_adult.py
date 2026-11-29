@@ -152,7 +152,47 @@ def the_persons_rows_are_found(S):
         for src in ("api", "pixel"): assert ME.record(db, "ak_adv", {"event": "purchase", "eventId": "app:u4:o1"}, src)["status"] == "rejected" and ME.record(db, "ak_adv", {"event": "purchase", "eventId": "o9" + src}, src)["status"] == "accepted"
 def the_seed_leaves_people_undated(S):
     with S() as db: n = [u.id for u in db.query(M.User) if not (u.profile or {}).get("birthDate")]; assert {"usr_riya", "u1", "u4", "u5"} <= set(n), n      # unknown age stays a case of its own
-CASES = [the_persons_rows_are_found, the_seed_leaves_people_undated, nothing_is_kept_of_who_is_not_known, forms_estimates_and_notices, whoever_switched_it_off_is_not_tracked, selling_and_leads_need_a_known_adult, house_promotions_for_adults, who_gets_them, unreadable_in_the_database, interests_count_only_then, the_preferences, adults_only]
+def _adv(S):
+    from app import models_ads as AD
+    with S() as db:
+        for a, o in (("ak_adv", "u6"), ("ak_two", "u4")): db.add(AD.Advertiser(id=a, owner_id=o, business_name="B", email="b@e.com", category="food")); db.flush(); db.add(AD.Campaign(id="c_" + a, advertiser_id=a, name="c", placements=["feed"], targeting={}, creative={"url": "https://x.example/a"}, budget=10, spent=0, start_at=0, end_at=M.now_ms() + 9_999_999, status="active", pricing="cpm"))
+        u = db.get(M.User, "u5"); u.profile, u.social = dict(ADULT), dict(YES); db.commit()
+def a_click_id_says_nothing(S):
+    """Not who, not that two clicks are one person; noise for another advertiser; over with the click window; forged, it is nothing."""
+    import base64
+    from app import routes_ad_measure as ME
+    _adv(S); now = M.now_ms(); a, b = ME.click_id("u5", "c_ak_adv", now, "ak_adv"), ME.click_id("u5", "c_ak_adv", now, "ak_adv")
+    assert a != b and len(a) <= 200 and all(w not in x and w.encode() not in base64.urlsafe_b64decode(x[3:] + "==") for x in (a, b) for w in ("u5", "c_ak_adv", str(now))) and len(ME.click_id("usr_" + "x" * 36, "cmp_" + "y" * 36, now, "ak_adv")) <= 200
+    assert ME.parse_click(a, "ak_adv") == ME.parse_click(b, "ak_adv") == ("u5", "c_ak_adv", now) and ME.parse_click(a, "ak_two") is None and ME.parse_click(a) is None
+    for bad in (a[:-1], a[:-4] + "AAAA", a + "A", "v2.", "v2.!!!", "v2." + "A" * 60, "", None, "x", "u5.c.1.x"): assert ME.parse_click(bad, "ak_adv") is None, bad
+    assert ME.parse_click(ME.click_id("u5", "c", now - ME.CLICK_WINDOW - 1, "ak_adv"), "ak_adv") is None and ME.parse_click(ME.click_id("u5", "c", now + 900_000, "ak_adv"), "ak_adv") is None
+    import hmac, hashlib
+    def old(at): body = f"u5.c_ak_adv.{at}"; return body + "." + hmac.new(ME.JWT_SECRET.encode(), b"vlclid:" + body.encode(), hashlib.sha256).hexdigest()[:20]
+    assert ME.parse_click(old(now), "ak_adv") == ("u5", "c_ak_adv", now) and ME.parse_click(old(now - ME.CLICK_WINDOW - 1), "ak_adv") is None and ME.parse_click(old(now)[:-1] + "0", "ak_adv") in (None, ("u5", "c_ak_adv", now)) and ME.parse_click(old(now)[:-2] + "zz", "ak_adv") is None
+    with S() as db:
+        url = ME.landing("c_ak_adv", db.get(M.User, "u5"), db)["url"]; x = url.split("vlclid=")[1]; assert x.startswith("v2.") and "u5" not in url.replace("example", "") and ME.match_user(db, "ak_adv", {"vlclid": x})[0].id == "u5" and ME.match_user(db, "ak_two", {"vlclid": x}) == (None, None)
+def a_list_of_people_teaches_nothing(S):
+    """An advertiser sends events with the e-mails of a list, one by one, and looks at answers and reports in between."""
+    import hashlib, json
+    from app import routes_ad_measure as ME, models_ads as AD
+    _adv(S); h = lambda e: hashlib.sha256(e.encode()).hexdigest()
+    with S() as db:
+        u = db.get(M.User, "u5"); mail = u.email.lower(); keep, ME._adv_by_key = ME._adv_by_key, lambda db, k: "ak_adv"
+        try:
+            db.add(AD.AdEvent(campaign_id="c_ak_adv", user_id="u5", kind="click", session="s", dedupe="d", cost=0, day=1, at=M.now_ms() - 5000)); db.commit(); c = db.get(AD.Campaign, "c_ak_adv")
+            send = lambda i, m: ME.conversions(ME.BatchIn(events=[ME.ConvIn(event="purchase", eventId=f"e{i}", emailSha256=h(m), value=100)]), "k", db)["results"][0]
+            empty = ME.campaign_report(db, c); before = json.dumps(empty, sort_keys=True); assert empty["conversions"] == "<20"; hit, miss = send(1, mail), send(2, "nobody@example.com")
+            assert {k: v for k, v in hit.items() if k != "eventId"} == {k: v for k, v in miss.items() if k != "eventId"} == {"status": "accepted"} and json.dumps(ME.campaign_report(db, c), sort_keys=True) == before
+            assert db.query(ME.AdConversion).filter_by(event_id="e1").one().campaign_id == "c_ak_adv" and db.query(ME.AdConversion).filter_by(event_id="e2").one().campaign_id is None      # it was found, and nobody hears it
+            def tomorrow(): k = db.get(M.KV, ("adreport", "c_ak_adv")); k.value = {**k.value, "day": "x"}; db.commit(); return ME.campaign_report(db, c)
+            assert tomorrow()["conversions"] == "<20" and tomorrow()["value"] is None and tomorrow()["cpa"] is None and tomorrow()["byAttribution"] == {"click": "<20", "view": "<20"} and set(tomorrow()["byEvent"].values()) == {"<20"}
+            for i in range(10, 28): send(i, mail)
+            assert tomorrow()["conversions"] == "<20"; send(30, mail); r20 = json.dumps({k: v for k, v in tomorrow().items()}, sort_keys=True); assert tomorrow()["conversions"] == 20 and tomorrow()["value"] is not None and all(d["value"] is None for d in tomorrow()["days"])
+            ME.conversions(ME.BatchIn(events=[ME.ConvIn(event="purchase", eventId="huge", emailSha256=h(mail), value=99_999_999)]), "k", db); assert json.dumps(tomorrow(), sort_keys=True) == r20
+            send(31, mail); assert json.dumps(tomorrow(), sort_keys=True) == r20      # one more can't be seen, the next day either
+            x = ME.AdExperiment(advertiser_id="ak_adv", name="t", campaign_ids=["c_ak_adv", "c_ak_two"], metric="purchase"); db.add(x); db.commit(); assert ME.exp_json(db, x)["arms"][0]["conversions"] == 20 and ME.exp_json(db, x)["arms"][1]["conversions"] == 0
+        finally: ME._adv_by_key = keep
+CASES = [a_click_id_says_nothing, a_list_of_people_teaches_nothing, the_persons_rows_are_found, the_seed_leaves_people_undated, nothing_is_kept_of_who_is_not_known, forms_estimates_and_notices, whoever_switched_it_off_is_not_tracked, selling_and_leads_need_a_known_adult, house_promotions_for_adults, who_gets_them, unreadable_in_the_database, interests_count_only_then, the_preferences, adults_only]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
 def test_rule(client, case):
     from app.db import SessionLocal
