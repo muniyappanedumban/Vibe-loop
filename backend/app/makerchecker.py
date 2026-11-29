@@ -14,8 +14,8 @@ Requests expire after expiryHours. Nobody — owner included — approves their 
 Default is OFF so a fresh install with one owner keeps working; turn it on once a second finance staff account exists."""
 import contextvars
 from fastapi import HTTPException
-from fastapi.responses import JSONResponse
-from sqlalchemy import String, Integer, BigInteger, JSON, select
+from fastapi.responses import JSONResponse, Response
+from sqlalchemy import String, Integer, BigInteger, JSON, func, or_, select
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base
 from . import models as M
@@ -34,7 +34,7 @@ class ApprovalRequest(Base):
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
     amount: Mapped[int] = mapped_column(Integer, default=0)
     summary: Mapped[str] = mapped_column(String(300), default="")
-    status: Mapped[str] = mapped_column(String(10), default="pending", index=True)  # pending|executing|executed|rejected|failed|expired
+    status: Mapped[str] = mapped_column(String(10), default="pending", index=True)  # pending|executing|executed|rejected|failed|unclear|closed|expired
     requested_by: Mapped[str] = mapped_column(String(40)); requested_handle: Mapped[str] = mapped_column(String(120))
     decided_by: Mapped[str | None] = mapped_column(String(120), nullable=True); note: Mapped[str] = mapped_column(String(300), default="")
     result: Mapped[dict] = mapped_column(JSON, default=dict)
@@ -69,13 +69,13 @@ def gate(db: Session, who: M.User, action: str, target: str, payload: dict, amou
 def req_json(r: ApprovalRequest) -> dict:
     return {"id": r.id, "action": r.action, "target": r.target, "payload": r.payload, "amount": r.amount, "summary": r.summary, "status": r.status,
             "requestedBy": r.requested_handle, "decidedBy": r.decided_by, "note": r.note, "result": r.result, "at": r.at, "decidedAt": r.decided_at,
-            **({"look": LOOK.get(r.target, "Check what this would have changed."), "stuck": M.now_ms() - (r.decided_at or r.at) > STUCK_MS} if r.status == "executing" else {})}
+            **({"look": LOOK.get(r.target, "Check what this would have changed."), "stuck": M.now_ms() - (r.decided_at or r.at) > STUCK_MS} if r.status in ("executing", "unclear") else {})}
 
 
 # What staff look at when a request stayed "executing" (the server stopped in between): nothing here is ever carried out again by itself.
 LOOK = {"payout.send": "Payouts: is it processing or paid? Then the provider's dashboard. Never send it again from here before that.",
         "payout.paid": "Payouts: is it paid with this reference?", "payout.failed": "Payouts: is it failed and the amount back in the balance?",
-        "refund.create": "Refund Desk: is there a refund for this order and amount?", "refund.fail_unclear": "Refund Desk: is the refund failed? The provider's dashboard decides.",
+        "refund.create": "Refund Desk: is there a refund for this order and amount?",
         "ledger.adjustment": "Ledger: is the adjustment there? Its key makes a second one impossible.", "ads.credit": "The advertiser's credit line.", "gst.settings": "GST settings.",
         "commission.create": "Commission rules: is the rule there?", "commission.end": "Commission rules: has it ended?", "commission.defaults": "Commission rules.",
         "promotions.settings": "Promotion settings.", "promotions.unkill": "Promotion settings.", "rights.settings": "Rights settings.", "makerchecker.settings": "Approval settings."}
@@ -90,8 +90,21 @@ def register(target: str):
 
 def expire_old(db: Session):
     cut = M.now_ms() - settings(db)["expiryHours"] * 3_600_000
-    for r in db.scalars(select(ApprovalRequest).where(ApprovalRequest.status == "pending", ApprovalRequest.at < cut)): r.status = "expired"
-    db.flush()
+    from sqlalchemy import update   # one statement that looks at what is stored: it can't write over a decision made meanwhile
+    db.flush(); db.execute(update(ApprovalRequest).where(ApprovalRequest.status == "pending", ApprovalRequest.at < cut).values(status="expired").execution_options(synchronize_session=False))
+
+def stuck(db: Session):
+    return select(ApprovalRequest).where(ApprovalRequest.status == "executing", func.coalesce(ApprovalRequest.decided_at, ApprovalRequest.at) < M.now_ms() - STUCK_MS)
+
+def alert_stuck(db: Session) -> int:
+    """Owners are told once about each request that never finished or ended unclear. Called by the payment job every minute."""
+    n = 0
+    for r in db.scalars(select(ApprovalRequest).where(or_(ApprovalRequest.status == "unclear", ApprovalRequest.id.in_(stuck(db).with_only_columns(ApprovalRequest.id))))).all():
+        if db.scalar(select(M.Audit.id).where(M.Audit.action == "approval.needs_check", M.Audit.detail == r.id).limit(1)): continue
+        audit(db, "approvals", "approval.needs_check", r.id); n += 1
+        for u in db.scalars(select(M.User).where(M.User.role == "owner")):
+            db.add(M.Notice(user_id=u.id, kind="system", title="An approved action needs checking", body=f"{r.summary or r.target}: {'never finished' if r.status == 'executing' else 'no clear result'}. Admin, Approvals."[:200], route="Admin"))
+    db.commit(); return n
 
 def decide(db: Session, rid: str, approver: M.User, approve: bool, note: str) -> ApprovalRequest:
     expire_old(db)
@@ -108,12 +121,14 @@ def decide(db: Session, rid: str, approver: M.User, approve: bool, note: str) ->
     tok = _executing.set(True)
     try:
         res = fn(db, r.payload, approver)
-        r.status, r.result = "executed", res if isinstance(res, dict) else {"ok": True}
+        if isinstance(res, Response):   # e.g. a 202: it asked for something instead of doing it
+            db.rollback(); r = db.get(ApprovalRequest, rid); r.status, r.result = "unclear", {"error": "It answered with a page instead of a result. Check what was done.", "status": res.status_code}
+        else: r.status, r.result = "executed", res if isinstance(res, dict) else {"ok": True}
     except HTTPException as e:
-        db.rollback(); r = db.get(ApprovalRequest, rid); r.status, r.decided_by, r.decided_at, r.note = "failed", approver.handle, M.now_ms(), note[:300]
+        db.rollback(); r = db.get(ApprovalRequest, rid); r.status, r.decided_by, r.decided_at, r.note = "unclear" if e.status_code >= 500 else "failed", approver.handle, M.now_ms(), note[:300]
         r.result = {"error": e.detail, "status": e.status_code}
     except Exception:
-        db.rollback(); r = db.get(ApprovalRequest, rid); r.status, r.result = "failed", {"error": "It broke off. Check what was done before asking again.", "status": 500}
+        db.rollback(); r = db.get(ApprovalRequest, rid); r.status, r.result = "unclear", {"error": "It broke off. Check what was done before asking again.", "status": 500}
         audit(db, approver.handle, "approval.broke_off", f"{r.id} {r.target}"); db.commit(); raise
     finally:
         _executing.reset(tok)
@@ -151,11 +166,29 @@ def reject(rid: str, b: DecideIn, a: M.User = Depends(FIN), db: Session = Depend
 
 @router.post("/admin/approvals/requests/{rid}/cancel")
 def cancel(rid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
-    r = db.get(ApprovalRequest, rid)
+    r = db.get(ApprovalRequest, rid, with_for_update=True, populate_existing=True)   # or a decision made meanwhile would be written over
     if not r or r.requested_by != a.id: raise HTTPException(404, "Request not found")
     if r.status != "pending": raise HTTPException(409, f"Request is {r.status}")
     r.status = "rejected"; r.note = "cancelled by requester"; r.decided_by, r.decided_at = a.handle, M.now_ms()
     audit(db, a.handle, "approval.cancel", r.id); db.commit(); return req_json(r)
+
+class CloseIn(BaseModel): note: str = Field(min_length=10, max_length=300)
+
+@router.post("/admin/approvals/requests/{rid}/close")
+def close(rid: str, b: CloseIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """A person has looked at what one that never finished, or ended unclear, really did. Nothing is carried out; what it was stays readable."""
+    r = db.get(ApprovalRequest, rid, with_for_update=True, populate_existing=True)
+    if not r: raise HTTPException(404, "Request not found")
+    if r.status == "executing" and M.now_ms() - (r.decided_at or r.at) <= STUCK_MS: raise HTTPException(409, "It may still be running. Try in five minutes")
+    if r.status not in ("executing", "unclear"): raise HTTPException(409, f"Request is {r.status}")
+    r.result = {**(r.result or {}), "was": r.status, "closedBy": a.handle, "closedNote": b.note.strip(), "closedAt": M.now_ms()}; r.status = "closed"
+    audit(db, a.handle, "approval.close", f"{r.id} {r.target} was {r.result['was']}: {b.note.strip()}"[:400]); db.commit(); return req_json(r)
+
+@router.get("/admin/approvals/attention")
+def attention(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """How many need a person: never finished, or unclear."""
+    q = lambda s: db.scalar(select(func.count()).select_from(s.subquery())) or 0  # noqa: E731
+    return {"stuck": q(stuck(db)), "unclear": q(select(ApprovalRequest.id).where(ApprovalRequest.status == "unclear"))}
 
 @router.get("/admin/approvals/settings")
 def get_settings(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return settings(db)

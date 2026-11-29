@@ -13,29 +13,32 @@ const ACTION: Record<string, string> = { refund: 'Refund', payout: 'Payout', pay
 
 export function Approvals() {
   const { Card, Pill } = KIT;
-  const [status, setStatus] = useState<'pending' | 'executing' | 'executed' | 'failed' | 'rejected' | 'expired'>('pending');
+  const [status, setStatus] = useState<'pending' | 'executing' | 'unclear' | 'executed' | 'failed' | 'rejected' | 'expired' | 'closed'>('pending');
   const list = useApi<Req[]>(`/admin/approvals/requests?status=${status}`);
+  const need = useApi<{ stuck: number; unclear: number }>('/admin/approvals/attention');
   const [notes, setNotes] = useState<Record<string, string>>({}); const [busy, setBusy] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
-  const act = async (r: Req, what: 'approve' | 'reject' | 'cancel') => {
+  const act = async (r: Req, what: 'approve' | 'reject' | 'cancel' | 'close') => {
     setBusy(r.id); setMsg(null);
-    try { await api(`/admin/approvals/requests/${r.id}/${what}`, { method: 'POST', body: what === 'cancel' ? undefined : { note: notes[r.id] ?? '' } }); setMsg(`${ACTION[r.action] ?? r.action}: ${what === 'approve' ? 'approved and carried out' : what === 'reject' ? 'rejected' : 'cancelled'}`); list.reload(); }
+    try { await api(`/admin/approvals/requests/${r.id}/${what}`, { method: 'POST', body: what === 'cancel' ? undefined : { note: notes[r.id] ?? '' } }); setMsg(`${ACTION[r.action] ?? r.action}: ${what === 'approve' ? 'approved and carried out' : what === 'reject' ? 'rejected' : what === 'close' ? 'closed, nothing was carried out' : 'cancelled'}`); list.reload(); need.reload(); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(null); }
   };
   return (
     <div className="grid">
-      <Card title="Approvals" extra={<div className="row">{(['pending', 'executing', 'executed', 'failed', 'rejected', 'expired'] as const).map(s => <button key={s} className={'btn sm ' + (status === s ? 'prism' : 'ghost')} onClick={() => setStatus(s)}>{s}</button>)}</div>}>
+      <Card title="Approvals" extra={<div className="row">{(['pending', 'executing', 'unclear', 'executed', 'failed', 'rejected', 'expired', 'closed'] as const).map(s => <button key={s} className={'btn sm ' + (status === s ? 'prism' : 'ghost')} onClick={() => setStatus(s)}>{s}</button>)}</div>}>
         <p className="muted small">Money actions above the thresholds need a second person. Approving carries the action out immediately; your own requests can only be cancelled.</p>
         {msg ? <p className="small">{msg}</p> : null}
+        {need.data && need.data.stuck + need.data.unclear > 0 ? <div className="banner" role="alert">{need.data.stuck + need.data.unclear} approved {need.data.stuck + need.data.unclear === 1 ? 'action needs' : 'actions need'} checking: <button className="btn sm ghost" onClick={() => setStatus('executing')}>never finished {need.data.stuck}</button> <button className="btn sm ghost" onClick={() => setStatus('unclear')}>no clear result {need.data.unclear}</button></div> : null}
         {list.error ? <p className="muted">{list.error}</p> : list.loading && !list.data ? <p className="muted">Loading…</p> : !list.data?.length ? <p className="muted">Nothing {status}.</p> : (
           <table className="mt"><thead><tr><th>Action</th><th>What</th><th>Amount</th><th>Requested</th><th>Status</th><th /></tr></thead>
             <tbody>{list.data.map(r => (
               <tr key={r.id}>
                 <td><b>{ACTION[r.action] ?? r.action}</b><div className="small muted"><code>{r.target}</code></div></td>
-                <td style={{ maxWidth: 320 }}>{r.summary}</td>
+                <td style={{ maxWidth: 320 }}>{r.summary}{r.result && Object.keys(r.result as object).length ? <div className="small muted">{Object.entries(r.result as Record<string, unknown>).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`).join(' · ').slice(0, 400)}</div> : null}</td>
                 <td>{inr(r.amount)}</td>
                 <td className="small">{r.requestedBy}{r.mine ? ' (you)' : ''}<br />{when(r.at)}</td>
                 <td><Pill tone={r.status === 'executed' ? 'green' : r.status === 'pending' || (r.status === 'executing' && !r.stuck) ? 'amber' : 'red'}>{r.status}</Pill>{r.decidedBy ? <div className="small muted">{r.decidedBy} · {when(r.decidedAt)}{r.note ? ` · ${r.note}` : ''}</div> : null}</td>
-                <td>{r.status === 'executing' ? <div className="small">{r.stuck ? `Approved ${Math.floor((Date.now() - (r.decidedAt ?? r.at)) / 60_000)} min ago and never finished: the server stopped in between. It may or may not have been done. Check: ${r.look} Then ask again only if it wasn't done.` : 'Being carried out now.'}</div> : r.status !== 'pending' ? null : r.mine ? (
+                <td>{r.status === 'executing' && !r.stuck ? 'Being carried out now.' : r.status === 'executing' || r.status === 'unclear' ? <div className="small">{r.status === 'executing' ? `Approved ${Math.floor((Date.now() - (r.decidedAt ?? r.at)) / 60_000)} min ago and never finished: the server stopped in between.` : 'It gave no clear result.'} It may or may not have been done. Check: {r.look} Ask again only if it wasn’t done.
+                  <div className="row"><input aria-label={`What you found for ${r.id}`} placeholder="What you found (10 letters or more)" value={notes[r.id] ?? ''} onChange={e => setNotes(n => ({ ...n, [r.id]: e.target.value }))} /><button className="btn sm ghost" disabled={busy === r.id || (notes[r.id] ?? '').trim().length < 10} onClick={() => act(r, 'close')}>Checked: close it</button></div></div> : r.status !== 'pending' ? null : r.mine ? (
                   <button className="btn sm ghost" disabled={busy === r.id} onClick={() => act(r, 'cancel')}>Cancel my request</button>
                 ) : (
                   <div className="row" style={{ gap: 6, alignItems: 'center' }}>

@@ -22,12 +22,62 @@ def test_two_approvers_carry_it_out_once(client, monkeypatch, commits):
 def test_one_approver_is_enough_and_the_result_is_kept(client, monkeypatch):
     monkeypatch.setitem(MC.EXECUTORS, "test.x", lambda db, p, w: {"done": 1}); rid = approval(); assert decide(rid) == "executed"
     with SessionLocal() as db: assert db.get(MC.ApprovalRequest, rid).result == {"done": 1}
-@pytest.mark.parametrize("err,shown", [("http", "failed"), ("other", "RuntimeError('x')")])
-def test_one_that_fails_is_failed_and_not_pending(client, monkeypatch, err, shown):
+@pytest.mark.parametrize("code,want", [(400, "failed"), (409, "failed"), (502, "unclear"), (503, "unclear"), (None, "unclear")])
+def test_refused_is_failed_and_no_clear_answer_is_unclear(client, monkeypatch, code, want):
     from fastapi import HTTPException
-    def fn(db, p, w): raise HTTPException(409, "no") if err == "http" else RuntimeError("x")
-    monkeypatch.setitem(MC.EXECUTORS, "test.x", fn); rid = approval(); assert decide(rid) == shown
-    with SessionLocal() as db: assert db.get(MC.ApprovalRequest, rid).status == "failed"
+    def fn(db, p, w): raise HTTPException(code, "x") if code else RuntimeError("x")
+    monkeypatch.setitem(MC.EXECUTORS, "test.x", fn); rid = approval(); decide(rid); assert stored(rid).status == want
+@pytest.mark.parametrize("code", [200, 202, 302])
+def test_a_page_instead_of_a_result_is_not_executed(client, monkeypatch, code):
+    from fastapi.responses import JSONResponse
+    monkeypatch.setitem(MC.EXECUTORS, "test.x", lambda db, p, w: JSONResponse({}, code)); rid = approval(); assert decide(rid) == "unclear"
+@pytest.mark.parametrize("res", [{"a": 1}, [1], None])
+def test_a_plain_result_is_executed(client, monkeypatch, res): monkeypatch.setitem(MC.EXECUTORS, "test.x", lambda db, p, w: res); assert decide(approval()) == "executed"
+
+def stored(rid):
+    with SessionLocal() as db: return db.get(MC.ApprovalRequest, rid)
+def put(rid, **kw):
+    with SessionLocal() as db:
+        r = db.get(MC.ApprovalRequest, rid)
+        for k, v in kw.items(): setattr(r, k, v)
+        db.commit()
+OLD = lambda: M.now_ms() - MC.STUCK_MS - 60_000  # noqa: E731
+def test_cancel_waits_for_a_decision_and_changes_nothing(client, monkeypatch):
+    from app.makerchecker import cancel
+    rid = approval(); a = SessionLocal(); r = a.get(MC.ApprovalRequest, rid, with_for_update=True); r.status = "executing"; a.flush(); out = []
+    def go():
+        with SessionLocal() as db:
+            try: cancel(rid, db.get(M.User, "usr_riya"), db)
+            except Exception as e: out.append(e.status_code)
+    t = threading.Thread(target=go); t.start(); t.join(0.7); assert t.is_alive(); a.commit(); a.close(); t.join(10); assert out == [409] and stored(rid).status == "executing"
+def test_expiring_does_not_write_over_a_decision(client):
+    rid = approval(); put(rid, at=1); a = SessionLocal(); r = a.get(MC.ApprovalRequest, rid, with_for_update=True); r.status = "executing"; a.flush()
+    def go():
+        with SessionLocal() as db: db.get(MC.ApprovalRequest, rid); MC.expire_old(db); db.commit()
+    t = threading.Thread(target=go); t.start(); t.join(0.7); a.commit(); a.close(); t.join(10); assert stored(rid).status == "executing"
+def test_an_old_pending_one_expires(client):
+    rid = approval(); put(rid, at=1)
+    with SessionLocal() as db: MC.expire_old(db); db.commit()
+    assert stored(rid).status == "expired"
+
+@pytest.mark.parametrize("kw,told", [({"status": "executing"}, 1), ({"status": "unclear"}, 1), ({"status": "failed"}, 0), ({"status": "pending"}, 0), ({"status": "closed"}, 0)])
+def test_owners_are_told_once(client, kw, told):
+    rid = approval(); put(rid, decided_at=OLD(), **kw)
+    with SessionLocal() as db: assert [MC.alert_stuck(db), MC.alert_stuck(db)] == [told, 0] and bool(db.query(M.Notice).filter_by(title="An approved action needs checking").count()) is bool(told)
+def test_one_that_may_still_run_is_not_reported(client):
+    rid = approval(); put(rid, status="executing", decided_at=M.now_ms())
+    with SessionLocal() as db: assert MC.alert_stuck(db) == 0
+def test_the_count_staff_see(client, admin):
+    for kw in ({"status": "executing", "decided_at": OLD()}, {"status": "executing", "decided_at": M.now_ms()}, {"status": "unclear"}, {"status": "failed"}): put(approval(), **kw)
+    assert client.get("/admin/approvals/attention", headers=admin).json() == {"stuck": 1, "unclear": 1}
+@pytest.mark.parametrize("status,age,code", [("executing", "old", 200), ("unclear", "new", 200), ("executing", "new", 409), ("pending", "old", 409), ("executed", "old", 409), ("failed", "old", 409), ("closed", "old", 409)])
+def test_a_person_closes_it_without_carrying_it_out(client, admin, monkeypatch, status, age, code):
+    n = []; monkeypatch.setitem(MC.EXECUTORS, "test.x", lambda *a: n.append(1)); rid = approval(); put(rid, status=status, decided_at=OLD() if age == "old" else M.now_ms())
+    r = client.post(f"/admin/approvals/requests/{rid}/close", json={"note": "checked the dashboard: not sent"}, headers=admin); assert r.status_code == code and n == [] and stored(rid).status == ("closed" if code == 200 else status)
+    if code == 200: assert stored(rid).result["was"] == status
+def test_closing_needs_a_reason_and_finance(client, admin, riya):
+    rid = approval(); put(rid, status="unclear"); U = f"/admin/approvals/requests/{rid}/close"
+    assert client.post(U, json={"note": "ok"}, headers=admin).status_code == 422 and client.post(U, json={"note": "checked the dashboard"}, headers=riya).status_code == 403 and client.post(U, json={"note": "checked the dashboard"}).status_code == 401 and stored(rid).status == "unclear"
 
 @pytest.mark.parametrize("status,free", [("pending", True), ("executing", False), ("executed", False), ("failed", False), ("rejected", False), ("expired", False)])
 def test_only_a_pending_one_can_be_approved_rejected_or_cancelled(client, admin, monkeypatch, status, free):

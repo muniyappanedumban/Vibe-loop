@@ -193,6 +193,10 @@ def loop(stop: threading.Event, every_sec: int = 60):
     from .db import SessionLocal
     while not stop.wait(every_sec):
         db = SessionLocal()
+        try:
+            from .makerchecker import alert_stuck
+            alert_stuck(db)
+        except Exception: log.exception("approval check failed"); db.rollback()
         try: sweep(db)
         except Exception: log.exception("order sweep failed"); db.rollback()
         finally: db.close()
