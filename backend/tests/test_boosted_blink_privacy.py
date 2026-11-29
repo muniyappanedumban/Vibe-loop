@@ -3,7 +3,7 @@ import pytest
 from app import models as M, spark_boost as SB
 from app.db import SessionLocal
 from tests.conftest import login
-from tests.test_spark_boost import creator_wallet, on
+from tests.test_spark_boost import creator_wallet, fake_provider, on  # noqa: F401  (fake_provider is autouse: no real Razorpay call)
 
 H = 3_600_000
 @pytest.fixture()
