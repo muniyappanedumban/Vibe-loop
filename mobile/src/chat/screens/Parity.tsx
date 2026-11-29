@@ -190,7 +190,7 @@ export function LiveCamera({ navigation, route }: any) {
   const ref = useRef<any>(null);
   // Every hook stays ABOVE the returns below: granting the camera must not change how many hooks run (React throws).
   const [timer, setTimer] = useState<0 | 3 | 10>(0); const [count, setCount] = useState(0);
-  const tick = useRef<ReturnType<typeof setInterval> | null>(null);
+  const sending = useRef(false); const tick = useRef<ReturnType<typeof setInterval> | null>(null);
   useEffect(() => () => { if (tick.current) clearInterval(tick.current); }, []);
   if (!Cam) return <CScreen><CHeader title="Live Lens" /><CNotReady what="Camera works in the mobile app" why="Open VibeLoop on Android or iOS to use the live camera with lenses and send Zaps." /></CScreen>;
   if (!perm?.granted) return <CScreen><CHeader title="Live Lens" /><CCard style={{ alignItems: 'center', gap: 12, paddingVertical: 30 }}><ChatIcon name="camera" size={48} color={CC.teal} /><Text style={ct.h3}>Allow the camera</Text><CBtn title="Allow camera" onPress={ask} /></CCard></CScreen>;
@@ -198,11 +198,11 @@ export function LiveCamera({ navigation, route }: any) {
   const shoot = () => { if (tick.current) return; if (!timer) return snap(); let n: number = timer; setCount(n); tick.current = setInterval(() => { n -= 1; setCount(n); if (n <= 0) { if (tick.current) clearInterval(tick.current); tick.current = null; snap(); } }, 1000); };
   const snap = async () => { try { const p = await ref.current?.takePictureAsync({ quality: 0.8 }); if (p?.uri) setShot(p.uri); } catch (e: any) { show(e?.message ?? 'Could not take photo', true); } };
   const send = async () => {
-    if (!shot) return; setBusy(true);
+    if (!shot || sending.current) return; sending.current = true; setBusy(true);  // a ref: two taps can come before the next draw
     try {
       if (convId) { await chat.send(convId, { text: 'Zap', kind: feature('snaps') ? 'snap' : 'file' }, { uri: shot, name: `snap-${Date.now()}.jpg`, mime: 'image/jpeg', size: 0 }); show('Zap sent — opens once'); setTimeout(() => navigation.goBack(), 600); }
-      else navigation.navigate('NewPost', { mode: 'post', uri: shot, lens });
-    } catch (e: any) { show(e?.message ?? 'Failed', true); } finally { setBusy(false); }
+      else { navigation.navigate('NewPost', { mode: 'post', uri: shot, lens }); sending.current = false; }
+    } catch (e: any) { sending.current = false; show(e?.message ?? 'Failed', true); } finally { setBusy(false); }
   };
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
@@ -219,7 +219,7 @@ export function LiveCamera({ navigation, route }: any) {
         </ScrollView>
         {count > 0 ? <Text style={{ color: '#fff', fontSize: 72, fontWeight: '900', textAlign: 'center', marginBottom: 12 }} accessibilityLiveRegion="polite">{count}</Text> : null}
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 30 }}>
-          {shot ? <><CBtn title="Retake" kind="ghost" onPress={() => setShot(null)} /><CBtn title={busy ? 'Sending…' : convId ? 'Send Zap' : 'Use for a Drop'} onPress={send} /></>
+          {shot ? <><CBtn title="Retake" kind="ghost" disabled={busy} onPress={() => { if (!sending.current) setShot(null); }} /><CBtn title={busy ? 'Sending…' : convId ? 'Send Zap' : 'Use for a Drop'} disabled={busy} onPress={send} /></>
             : <><Pressable onPress={() => setTimer(t => (t === 0 ? 3 : t === 3 ? 10 : 0))} accessibilityRole="button" accessibilityLabel={`Timer ${timer ? timer + ' seconds' : 'off'}`} style={lc.round}><Text style={{ color: '#fff', fontWeight: '800' }}>{timer ? `${timer}s` : 'Off'}</Text></Pressable>
               <Pressable onPress={shoot} disabled={count > 0} accessibilityRole="button" accessibilityLabel="Take photo" style={lc.shutter} /></>}
         </View>
