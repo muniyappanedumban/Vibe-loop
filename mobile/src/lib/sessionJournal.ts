@@ -37,14 +37,19 @@ export async function withJournal(raw: string | null, secure: Secure, mustWrite:
   if (!odd && !keys.length) return raw;
   if (odd && raw !== 'null') await AsyncStorage.setItem('vibeloop-session.broken', raw!).catch(() => {});
   const s: any = { ...s0, accounts: good, activeId: typeof s0.activeId === 'string' ? s0.activeId : null }; let list = good;
+  const recs: Rec[] = [];
   for (const k of keys) {
-    let r: Rec | null = null; try { r = JSON.parse((await AsyncStorage.getItem(k)) ?? 'null'); } catch { /* damaged: says nothing */ }
-    if (isObj(r) && typeof r!.id === 'string') {
-      const t = await secure.token(r!.id);
-      if (r!.a?.id === r!.id) { if (t) { list = [...list.filter(x => x.id !== r!.id), r!.a]; s.activeId = r!.id; s.mode = 'online'; } else await secure.clear(r!.id); }   // cut off before its token: what it had stored goes
-      else if ('gone' in r! && (t === null || print(t) === r!.gone)) { if (t) await secure.forget(r!.id); list = list.filter(x => x.id !== r!.id); if (s.activeId === r!.id) { s.activeId = null; s.mode = 'none'; } }
-    }
+    let r: any = null; try { r = JSON.parse((await AsyncStorage.getItem(k)) ?? 'null'); } catch { /* damaged: says nothing */ }
+    if (isObj(r) && typeof r.id === 'string' && (isObj(r.a) ? r.a.id === r.id : 'gone' in r)) recs.push(r);
     settled.add(k);
+  }
+  for (const id of [...new Set(recs.map(r => r.id).reverse())].reverse()) {   // whoever comes last is active; only the last record of an account counts
+    const of = recs.filter(r => r.id === id), end = of[of.length - 1], t = await secure.token(id);
+    if (!end.a && (t === null || print(t) === end.gone)) { await secure.forget(id); list = list.filter(x => x.id !== id); if (s.activeId === id) { s.activeId = null; s.mode = 'none'; } continue; }   // finished, whatever was left of it
+    const a = [...of].reverse().find(r => r.a)?.a;   // a sign-out of another token than the one here says nothing: what was before it counts
+    if (a && t) { list = [...list.filter(x => x.id !== id), a]; if (end.a) { s.activeId = id; s.mode = 'online'; } }
+    else if (a && of.some(r => !r.a)) { await secure.forget(id); list = list.filter(x => x.id !== id); if (s.activeId === id) { s.activeId = null; s.mode = 'none'; } }   // signed out, and the new sign-in was cut off before its token
+    else if (a) await secure.clear(id);   // cut off before its token: what it had stored goes
   }
   s.accounts = list; mustWrite(); return JSON.stringify({ ...(isObj(doc) ? doc : { version: 0 }), version: isObj(doc) && typeof doc.version === 'number' ? doc.version : 0, state: s });
 }
