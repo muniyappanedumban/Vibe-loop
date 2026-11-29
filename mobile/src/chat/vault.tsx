@@ -28,12 +28,13 @@ const web = Platform.OS === 'web'; const ls = () => (globalThis as any).localSto
 // and stored. It can't save a 6-digit PIN from someone who has read the phone's secure storage; that storage is what protects it.
 const rounds = async () => { let ms = Infinity; for (let i = 0; i < 3; i++) { const t = performance.now(); await deriveKey('x', new Uint8Array(16), 400); ms = Math.min(ms, performance.now() - t); } return Math.round(Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, 400 * 400 / Math.max(0.5, ms)))); };
 const me = () => useSession.getState().activeId; const started = performance.now();
+// chats: useChat.convsOf says whose completed load its list is (accountScope)
 const deps: Deps = {
   secure: web ? { get: async k => ls()?.getItem(k) ?? null, set: async (k, v) => { ls()?.setItem(k, v); } } : { get: k => SecureStore.getItemAsync(k), set: (k, v) => SecureStore.setItemAsync(k, v) },
   plain: web ? null : { get: k => AsyncStorage.getItem(k), set: (k, v) => AsyncStorage.setItem(k, v) },
   known: () => sessionState(useSession, () => performance.now(), started),
   tabs: web ? { ok: !!(globalThis as any).navigator?.locks, run: f => (globalThis as any).navigator.locks.request('vibeloop.vault', f) } : undefined,
-  me, signedIn: () => useSession.getState().accounts.map(a => a.id), chats: () => useChat.getState().convs.map(c => c.id), clock: () => performance.now(),
+  me, signedIn: () => useSession.getState().accounts.map(a => a.id), chats: () => { const c = useChat.getState() as any; return c.convsOf ? { account: c.convsOf.account, ids: c.convs.map((x: any) => x.id) } : null; }, clock: () => performance.now(),
   fast: (salt, pin) => encodeBase64(nacl.hash(decodeUTF8(`${salt}:${pin}`))), newSalt: () => encodeBase64(nacl.randomBytes(16)),
   newKdf: async () => ({ salt: encodeBase64(nacl.randomBytes(16)), rounds: await rounds() }), wrap: async (f, k) => encodeBase64(await deriveKey(f, decodeBase64(k.salt), k.rounds)),
 };
@@ -41,7 +42,7 @@ type Vault = VaultState & Omit<ReturnType<typeof vaultStore>, 'idle'>;
 export const useVault = create<Vault>((set, get) => ({ ...START, ...vaultStore(deps, get, p => set(p)) }));
 setInterval(() => useVault.getState().keep(false), 10_000); setInterval(() => useVault.getState().keep(true), 300_000);   // so a restart goes on where it was
 AppState.addEventListener('change', st => { const v = useVault.getState(); if (st !== 'active') { v.lock(); v.keep(true); } else v.load(); });  // panic-safe: leaving the app locks the vault
-useChat.subscribe((s, p) => { if (s.convs !== p.convs) useVault.getState().chatsChanged(); });
+useChat.subscribe((s, p) => { if (s.convs !== p.convs || (s as any).convsOf !== (p as any).convsOf) useVault.getState().chatsChanged(); });
 
 /** Everything a rule needs, in one object. */
 export const vaultNow = () => { const v = useVault.getState(); return { on: feature('hiddenVault'), ready: v.ready && v.account === me(), ...lists(v), open: v.open }; };
