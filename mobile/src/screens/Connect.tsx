@@ -1,4 +1,5 @@
 import { Fx, useMotion } from '../lib/motion';
+import { tabAlias } from '../lib/tabs';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Rise, Shake } from '../lib/motionKit';
 import { call, online } from '../lib/api';
@@ -77,7 +78,7 @@ export function Search({ navigation, route }: any) {
       {!v3 && v2?.loops?.length ? <Section title="Loops">{v2.loops.map((l: any) => <Row key={l.id} icon="loops" title={l.title} sub={l.template} onPress={() => navigation.navigate('LoopDetail', { id: l.id })} />)}</Section> : null}
       {!v3?.results?.length && r?.creators.length ? <Section title="Creators">{r.creators.map(c => <Row key={c.id} title={c.name} sub={`${c.handle} · ${c.city} · ${compact(c.followers)} followers`} onPress={() => navigation.navigate('CreatorProfile', { id: c.id })} right={<Chip label={followLabel(st, c.id)} active={followLabel(st, c.id) === 'Follow'} onPress={() => st.follow(c.id)} />} />)}</Section> : null}
       {!v3?.results?.length && r?.posts.length ? <Section title="Posts">{r.posts.map(p => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} tint={C.pink} title={p.text} sub={`${(p as any).user?.handle ?? creator(p.by).handle} · ${p.mood}`} onPress={online() ? () => navigation.navigate('Comments', { id: p.id }) : undefined} />)}</Section> : null}
-      {k ? <Row icon="users" title={`Find Hoods matching “${q}”`} sub="Communities live in Hush → Hoods" onPress={() => navigation.navigate('ChatMain', { screen: 'Towns' })} /> : null}
+      {k ? <Row icon="users" title={`Find Hoods matching “${q}”`} sub="Communities live in Hush → Hoods" onPress={() => navigation.navigate('ChatMain', { screen: tabAlias('Towns') })} /> : null}
       {k ? <Row icon="chat" title={`Search messages for “${q}” in Hush`} sub="Opens Find Anything in Hush" onPress={() => navigation.navigate('ChatSearch')} /> : null}
       {r?.moji.length ? <Section title="VibeMoji"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{r.moji.map(m => <Pressable key={m.id} onPress={() => navigation.navigate('Emoji', { q: m.name })} style={{ alignItems: 'center', width: 70 }}><VibeMoji id={m.id} size={48} /><Text style={{ fontSize: 10, fontWeight: '700', textAlign: 'center' }} numberOfLines={1}>{m.name}</Text></Pressable>)}</View></Section> : null}
       {k && !count ? <Text style={[T.small, { marginTop: 24, textAlign: 'center' }]}>No results. Try another word.</Text> : null}

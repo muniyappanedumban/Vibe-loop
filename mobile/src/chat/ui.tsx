@@ -1,4 +1,5 @@
 import { useMotion } from '../lib/motion';
+import { tabAlias } from '../lib/tabs';
 import React from 'react';
 import { PressScale } from '../lib/motion';
 import { isRtl } from '../lib/rtl';
@@ -32,7 +33,7 @@ export function CTop({ title, sub, right, onTitleLongPress }: { title: string; s
   return (
     <View style={{ marginBottom: 14 }}>
       <View style={s.topCard}>
-        <Pressable onPress={() => nav.navigate('ChatMe')} accessibilityRole="button" accessibilityLabel="Your Hush profile"><CAvatar name={me?.name ?? 'Me'} h={me?.hue ?? 190} size={38} /></Pressable>
+        <Pressable onPress={() => nav.navigate(tabAlias('ChatMe'))} accessibilityRole="button" accessibilityLabel="Your Hush profile"><CAvatar name={me?.name ?? 'Me'} h={me?.hue ?? 190} size={38} /></Pressable>
         <View style={{ flex: 1, alignItems: 'center' }}><DSwitch active="chat" /></View>
         {right}
       </View>
