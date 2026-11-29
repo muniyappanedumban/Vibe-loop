@@ -229,8 +229,8 @@ export default function App() {
       <SlowNetworkPill />
       <UpdateNote />
       <GateOverlay />
-      {splashFor(module) ? null : <DialogHost />
-      <LaunchLogo />}
+      <DialogHost />
+      {splashFor(module) ? null : <LaunchLogo />}
       <PrivacyCover />
     </SafeAreaProvider>
   );
