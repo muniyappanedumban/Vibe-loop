@@ -102,3 +102,14 @@ def test_no_extra_query_per_page(client, riya):
         assert now == without, (now, without)
     finally:
         db.query(M.Comment).filter(M.Comment.post_id.in_(ids)).delete(); db.query(M.Post).filter(M.Post.id.in_(ids)).delete(); db.commit(); db.close()
+
+def test_without_a_viewer_nothing_breaks_and_no_names_go_out(client, riya, thread):
+    """preload_posts(me=None): the old call shape. Same comments as before this change, no author labels, no block lookup."""
+    from app import serial
+    db = SessionLocal(); p = db.get(M.Post, thread["p"])
+    try: pre = serial.preload_posts(db, [p]); assert len(pre["comments"][p.id]) == 4 and pre["ccount"][p.id] == 4 and pre["authors"] == {}
+    finally: db.close()
+
+def test_a_reply_cycle_in_old_data_does_not_hang(client, riya, thread):
+    db = SessionLocal(); db.get(M.Comment, thread["root"]).reply_to = thread["r2"]; db.commit(); db.close()   # root -> r1 -> r2 -> root
+    with block(client, riya, "u4"): assert listed(client, riya, thread) == ([thread["other"]], 1)
