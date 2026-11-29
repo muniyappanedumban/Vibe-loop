@@ -511,6 +511,8 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     if b.collab and not db.scalar(select(M.User).where(M.User.handle == ('@' + b.collab.lstrip('@')).lower())): raise HTTPException(404, 'Collab partner @ID not found')
     data = b.model_dump(); data['media_url'] = data.pop('mediaUrl'); data['tags'] = [t.strip()[:40] for t in data['tags'] if t.strip()]; data['id'] = data['id'] or M.nid('p')
     data['media_kind'] = mf.kind if mf else None
+    from .place_label import safe as _safe_place
+    if data.get('place'): data['place'] = _safe_place(data['place'], u)   # never store coordinates as the place label
     data['media'] = media; data['publish_at'] = publish_at; data.pop('publishAt', None)
     if publish_at: data['at'] = publish_at
     from .routes_uploads import check_video_length

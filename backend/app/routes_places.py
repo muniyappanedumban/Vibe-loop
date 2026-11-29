@@ -84,9 +84,16 @@ def reverse(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-
         try:
             d = httpx.get(f"{GOOGLE}/geocode/json", params={"latlng": f"{la},{ln}", "key": key, "result_type": "sublocality|locality"}, timeout=TIMEOUT).json()
             res = (d.get("results") or [])
-            if res: return {"name": res[0].get("formatted_address", "")[:120], "lat": la, "lng": ln, "approximate": True}
+            if res:
+                from .place_label import safe
+                return {"name": safe(res[0].get("formatted_address", "")[:120], u), "lat": la, "lng": ln, "approximate": True}
         except (httpx.HTTPError, ValueError): pass
-    return {"name": f"Near {la:.2f}, {ln:.2f}", "lat": la, "lng": ln, "approximate": True}
+    # No maps key (or no result): nearest imported India Post office within 15 km, else profile city, else "Nearby".
+    from .geo_india import nearest_office
+    from .place_label import safe
+    try: office = nearest_office(db, la, ln)
+    except Exception: office = None
+    return {"name": safe(office or f"Near {la:.2f}, {ln:.2f}", u), "lat": la, "lng": ln, "approximate": True, "source": "post_office" if office else "profile"}
 
 
 @router.get("/places/preview")

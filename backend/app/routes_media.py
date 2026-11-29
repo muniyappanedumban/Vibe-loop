@@ -35,6 +35,8 @@ def sniff_video(head: bytes):
     if head.startswith(b"\x1a\x45\xdf\xa3"): return "video/webm", "webm"
     return None
 
+from .place_label import safe as _safe_place
+
 @router.post("/media")
 async def upload(file: UploadFile = File(...), u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     data = await file.read(MAX_VIDEO_BYTES + 1)
@@ -202,7 +204,7 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
     if b.chainOf:
         from .routes_signature import check_chain_join
         root = check_chain_join(db, u, b.chainOf); chain_id = root.id; b.close = root.close; b.hours = 24
-    s = M.Spark(id=b.id or M.nid("s"), author_id=u.id, hue=b.hue, text=b.text, lens=b.lens, media_url=b.mediaUrl, place=b.place, close=b.close,
+    s = M.Spark(id=b.id or M.nid("s"), author_id=u.id, hue=b.hue, text=b.text, lens=b.lens, media_url=b.mediaUrl, place=_safe_place(b.place, u), close=b.close,
                 expires_at=(root.expires_at if chain_id else M.now_ms() + b.hours * 3_600_000), chain_id=chain_id, chain_open=bool(b.chainOpen and not chain_id))
     db.add(s); audit(db, u.handle, "spark.create", f"{b.hours}h"); db.commit()
     return spark_out(s)
