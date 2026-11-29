@@ -27,6 +27,7 @@ def parent(name, ids):
     return None
 
 def value(c, table, n, now, ids, flip=False):
+    if table == "loops" and c.name == "members": return [{"id": WHO, "name": "Swp Zorkname", "hue": 1, "joinedAt": now}]
     if c.name == "spark_ids": return ids.get("sparks") or []
     if c.name in ("speaks", "learning") : return ["hi"] if (c.name == "speaks") != flip else ["en"]
     if c.name == "precision" and table == "orbit_shares": return "approx"
@@ -221,3 +222,16 @@ def run(S, n: int) -> dict:
     crash = lambda b: {p: u for p, u in b.items()}
     return {"routes": len(rs), "ordinary": sorted(ordinary), "uncovered": sorted({r.path for r in rs} - set(ordinary)), "leaving": {p: sorted(v) for p, v in leaving.items()}, "erased": {p: sorted(v) for p, v in erased.items()},
             "crashed": {**crash(bad), **crash(bad2)}}
+
+PAIR = "one's own record with that one person (swap, mentorship, booking, gift, habit, wake-up, kind note, money, calls, requests one sent)"
+FRIEND = "a friend: friends keep each other, as the chat does"
+HUSH = "Hush: a group the viewer is in with them"
+OWN = "a list of ids or names the viewer made"
+SHOWN = {**dict.fromkeys(("/addons/b15/wake", "/addons/b3/swaps", "/addons/b4/mentors", "/addons/b4/mentorships/{mid}/notes", "/addons/b5/office", "/addons/b5/office/creator/{ref}", "/addons/b5/thanks", "/addons/b7/habits",
+                          "/addons/b8/away/{uid}", "/addons/b8/kindness", "/addons/b8/kindness/{uid}", "/addons/b8/reminders", "/addons/safe-arrival", "/calls", "/follow/requests", "/me/earn/members", "/me/gifts", "/me/hush-export",
+                          "/me/removal-requests", "/money/me", "/status/{sid}/viewers", "/orbit/status", "/addons/b9/confession-boxes/{bid}"), PAIR),
+         **dict.fromkeys(("/addons/b17/silent", "/addons/b3/wishes", "/friends", "/lifereel/{sid}", "/me/lifereel", "/moods/rings", "/status", "/users/lookup"), FRIEND),
+         **dict.fromkeys(("/bootstrap", "/me/mood-mutes"), OWN)}
+def allowed(path: str) -> str | None: return SHOWN.get(path) or (HUSH if "/conv/{cid}" in path or "/convs/{cid}" in path else None)
+# How many routes of each slice show the ordinary person (SQLite, 30 Nov): the least of two whole runs. Fewer = the sweep proves less than it says.
+LEAST = [10, 6, 6, 10, 8, 6, 10, 9, 7, 8, 6, 6, 5, 5, 4, 10, 3, 10, 7, 5, 6, 7, 5, 9]

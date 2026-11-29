@@ -85,10 +85,10 @@ def can_edit(db: Session, c: M.Collection, u: M.User) -> bool: return c.owner_id
 def col_json(c: M.Collection, db: Session | None = None, u: M.User | None = None) -> dict:
     out = {"id": c.id, "name": c.name, "items": c.items or [], "count": len(c.items or []), "at": c.at}
     if db is not None and u is not None:
-        from .leaving import hidden_from
+        from .leaving import gone_for
         mem = members_of(db, c.id); owner = db.get(M.User, c.owner_id)
-        out.update(mine=c.owner_id == u.id, owner={"id": owner.id, "name": owner.name, "handle": owner.handle} if owner and not hidden_from(u, owner) else None,
-                   members=[{"id": x.id, "name": x.name, "handle": x.handle} for x in (db.get(M.User, i) for i in mem) if x and not hidden_from(u, x)], shared=bool(mem))
+        out.update(mine=c.owner_id == u.id, owner={"id": owner.id, "name": owner.name, "handle": owner.handle} if not gone_for(u, owner) else None,
+                   members=[{"id": x.id, "name": x.name, "handle": x.handle} for x in (db.get(M.User, i) for i in mem) if not gone_for(u, x)], shared=bool(mem))
         if c.owner_id != u.id:  # members only see posts they're allowed to see
             from .routes_feed import can_see
             vis = [pid for pid in (c.items or []) if (p := db.get(M.Post, pid)) and not p.hidden and can_see(db, p, u)]
