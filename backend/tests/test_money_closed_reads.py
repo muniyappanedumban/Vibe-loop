@@ -74,7 +74,7 @@ def test_a_stored_null_is_a_stop_for_every_reader(client, riya, admin):
     assert client.post("/payouts", headers=riya, json={"amount": 500, "approvalToken": "x" * 40}).status_code in (503, 422)
     assert client.get("/conv", headers=riya).status_code == 503
     from app import main
-    assert main.kv_get("kill", None, SessionLocal())["publishing"] is None
+    with SessionLocal() as db: assert main.kv_get("kill", None, db)["publishing"] is None
 def test_whoever_repairs_the_second_persons_setting(client, admin):
     """One finance person may repair the row to "on" alone. Switching it off, or raising a limit, needs the other one, as always."""
     with SessionLocal() as db: db.merge(M.KV(ns="money", key="makerchecker", value={"enabled": "x", "payoutAbove": "y"})); db.commit()
