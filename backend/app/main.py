@@ -776,7 +776,8 @@ def admin_privacy(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=
 def admin_privacy_act(rid: str, action: str, a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)):
     r = db.get(M.PrivacyRequest, rid)
     if not r or action not in ("fulfil", "reject"): raise HTTPException(400, "Invalid")
-    r.status = "fulfilled" if action == "fulfil" else "rejected"
+    db.get(M.User, r.user_id, with_for_update=True, populate_existing=True)   # the person first, then their rows: as the hourly purge does
+    db.refresh(r); r.status = "fulfilled" if action == "fulfil" else "rejected"
     if action == "fulfil" and r.kind == "deletion" and (u := db.get(M.User, r.user_id)) and not (u.settings or {}).get("deletedAt"):
         from .routes_trust import purge_user
         purge_user(db, u, a.handle)

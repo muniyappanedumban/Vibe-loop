@@ -24,7 +24,7 @@ BY_PERSON = {"notes": "private notes", "notes_in": "notes inbox", "planner": "pr
 # KV rows of these namespaces go when one part of the key is the id of a post by this person.
 BY_POST = {"ctool": "captions, sources and marks of a post", "captions": "caption job", "render": "render job: names the input files", "collab": "collaboration of a post", "duet": "duet job", "duet_off": ""}
 # KV rows of these namespaces go when value[field] is the person's id.
-BY_OWNER = {"lifereel": "owner", "transfer": "owner", "gifs": "owner", "cutroom": "owner", "studiofx": "owner", "enq": "from", "assistantConv": "user"}
+BY_OWNER = {"sa_raise": "user", "sa_told": "user", "lifereel": "owner", "transfer": "owner", "gifs": "owner", "cutroom": "owner", "studiofx": "owner", "enq": "from", "assistantConv": "user"}
 # Tables that name a person without a foreign key: rows that are only about this person.
 TABLES = [("announcement_acks", "user_id"), ("promotion_events", "user_id"), ("push_sends", "user_id"), ("sealed_otks", "user_id"), ("sealed_to_device", "user_id"), ("sealed_to_device", "sender"), ("sticker_answers", "user_id")]
 KEPT = {
@@ -61,6 +61,16 @@ def _try(db: Session, what: str, f):
     sp = db.begin_nested()
     try: f(); db.flush(); sp.commit(); return True
     except Exception as e: sp.rollback(); log.error("erase %s failed (%s)", what, type(e).__name__); return False
+
+def _unwatch(db: Session, uid: str):
+    """The person as a watcher of somebody else's Safe Arrival: in the arrival itself, and in the clock's notes of who was told (safe_arrival.py)."""
+    for s in db.scalars(select(M.SafeArrival)):
+        if uid in (s.watchers or []): s.watchers = [w for w in s.watchers if w != uid]
+    for k in db.scalars(select(M.KV).where(M.KV.ns.in_(("sa_raise", "sa_told")))):
+        v = k.value if isinstance(k.value, dict) else {}
+        if uid in (v.get("watchers") or []): v = {**v, "watchers": [w for w in v["watchers"] if w != uid]}
+        if uid in (v.get("done") or {}): v = {**v, "done": {w: x for w, x in v["done"].items() if w != uid}}
+        if v != k.value: k.value = v
 
 def posts(db: Session, uid: str) -> list[str]:
     ids = []
@@ -133,6 +143,7 @@ def run(db: Session, uid: str) -> list[str]:
     bad, mine = [], set(); steps = [("posts", lambda: mine.update(posts(db, uid))), ("kv by person", lambda: _kv_by_part(db, BY_PERSON, {uid})), ("kv by post", lambda: _kv_by_part(db, BY_POST, mine)), ("dead letters", lambda: _dead_letters(db, uid))]
     for ns, f in BY_OWNER.items():
         steps.append((f"kv {ns}", lambda ns=ns, f=f: [db.delete(r) for r in db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.value[f].as_string() == uid))]))
+    steps.append(("safe arrival watchers", lambda: _unwatch(db, uid)))
     for t, c in TABLES:
         tab = Base.metadata.tables[t]; steps.append((f"{t}.{c}", lambda tab=tab, c=c: db.execute(tab.delete().where(tab.c[c] == uid))))
     for what, f in steps:

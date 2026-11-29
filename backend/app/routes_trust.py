@@ -175,6 +175,8 @@ def purge_user(db: Session, u: M.User, by: str):
     """Erase personal data now. Idempotent. Content that others may reference is hidden + detached rather than deleted."""
     uid = u.id
     from . import erase_extra
+    db.flush()   # what the caller has set on u (the deletion dates) must not be lost by reading it again
+    db.refresh(u, with_for_update=True)   # the person's row first, as everything else takes it: deleting the rest first would be a circle with a block or a Safe Arrival
     left = erase_steps(db, uid)   # every step that can fail on its own; what failed is tried again (purge_due)
     for pr in db.scalars(select(M.Product).where(M.Product.creator_id == uid)): pr.active = False
     names = []
