@@ -52,6 +52,15 @@ def test_a_viewer_who_is_no_longer_signed_in_is_nobody(client, riya, how):
     t = _tok(riya); assert _viewer(t) == "usr_riya"; _do(how, "usr_riya", t); assert _viewer(t) is None
 
 
+@pytest.mark.parametrize("how", HOW)
+def test_the_viewer_of_a_request_and_last_seen(client, riya, how):
+    from app.middleware import touch_presence
+    t = _tok(riya); assert touch_presence(t)["id"] == "usr_riya"; _do(how, "usr_riya", t)
+    with SessionLocal() as db: db.get(M.User, "usr_riya").last_seen_at = 5; db.commit()
+    assert touch_presence(t) is None
+    with SessionLocal() as db: assert db.get(M.User, "usr_riya").last_seen_at == 5
+
+
 def test_who_may_is_unchanged(client, admin, riya):
     other = _tok(login(client, "u4@demo.vibeloop.app"))
     for st, want in (("pending", (True, True, False)), ("blocked", (True, False, False))):
