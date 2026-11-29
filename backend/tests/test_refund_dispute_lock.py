@@ -331,6 +331,29 @@ def test_the_first_turns_out_paid_after_a_second_was_sent(client, admin, oid, cf
         E = db.query(L.LedgerEntry).filter_by(order_id=oid).all(); assert RC.refunded_sum(db, oid) == 20000 and sum(e.net for e in E) == before and -sum(e.gross for e in E if e.kind == "refund" and e.account == "platform") == 10000
     assert (rst(a), rst(b), st(oid)) == ("processed", "processed", "refunded") and alerts(oid) >= 2 and new(client, admin, oid).status_code == 409
 
+@pytest.mark.parametrize("held", [True, False])
+def test_a_failed_event_changes_no_paid_refund(client, admin, oid, held):
+    rid = new(client, admin, oid).json()["id"]; assert client.put(f"/admin/money/refunds/{rid}", headers=admin, json={"status": "processed", "providerRef": "rf_1"}).status_code == 200
+    with SessionLocal() as db:
+        if held: db.merge(M.KV(ns=RC.HELD, key=rid, value={})); db.commit()
+    hook_(rid, "failed"); assert rst(rid) == "processed" and refund_rows(oid) == 1 and st(oid) == "refunded" and alerts(oid) == 0 and new(client, admin, oid).status_code == 409
+@pytest.mark.parametrize("to", ["failed", "processed", "requested"])
+@pytest.mark.parametrize("says", ["processing", "processed", "failed"])
+def test_the_poll_asks_only_about_what_is_on_its_way_now(client, admin, oid, cfg, monkeypatch, to, says):
+    """The list was read, and before its turn came somebody settled it: the gateway isn't asked and nothing is held again or booked."""
+    a, b = sorted(new(client, admin, oid, 4000).json()["id"] for _ in range(2))
+    with SessionLocal() as db:
+        for i in (a, b): x = db.get(R.Refund, i); x.status, x.provider_ref = "processing", "rf_" + i
+        db.commit()
+    asked = []
+    def status(c, ref):
+        asked.append(ref)
+        with SessionLocal() as db: db.get(R.Refund, b).status = to; db.commit()
+        return says if len(asked) > 1 else "processing"
+    monkeypatch.setattr(razorpay, "refund_status", status); before = refund_rows(oid)
+    with SessionLocal() as db: RC.sync_processing(db)
+    assert asked == ["rf_" + a] and rst(b) == to and refund_rows(oid) == before and alerts(oid) == 0
+
 def test_the_look_up_holds_no_transaction_while_asking(client, unclear, monkeypatch):
     with SessionLocal() as db:
         seen = []; monkeypatch.setattr(razorpay, "find_refund", lambda cfg, **k: seen.append(db.in_transaction()) or None)
