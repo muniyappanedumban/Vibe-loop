@@ -127,6 +127,13 @@ def publishing_open(db: Session) -> None:
     """The platform's emergency stop "all publishing": nothing new becomes visible to others. What is there stays; reading, editing a draft, deleting and private chats aren't touched."""
     if kill_on(db, "publishing"): raise HTTPException(503, "Publishing is paused by the platform. Nothing was posted: please try again later.")
 
+PAYOUTS_STOPPED = "Payouts are stopped by the platform (kill switch). Nothing was sent or approved. What a provider already has is not affected."
+def payouts_stopped(db: Session):
+    """Call it once the payout's row is locked. Read from the database, not from this session: the switch may have been thrown while we waited."""
+    from .pay_orders import PayError
+    v = db.scalar(select(M.KV.value).where(M.KV.ns == "kill", M.KV.key == "payouts"))
+    if v and v.get("on"): raise PayError(503, PAYOUTS_STOPPED, "payouts_stopped")
+
 def kill_on(db: Session, key: str) -> bool:
     f = db.get(M.KV, ("kill", key)); return bool(f and (f.value or {}).get("on"))
 

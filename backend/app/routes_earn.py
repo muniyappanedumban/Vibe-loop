@@ -123,11 +123,13 @@ def send_gift(b: SendGiftIn, u: M.User = Depends(current_user), db: Session = De
     if not can_earn(db, to, "gifts"): raise HTTPException(403, "This creator can't receive gifts yet")
     g = db.get(E.GiftItem, b.giftId)
     if not g or not g.active: raise HTTPException(404, "Gift not found")
-    since = M.now_ms() - DAY
-    spent = db.scalar(select(func.coalesce(func.sum(M.Order.amount), 0)).where(M.Order.user_id == u.id, M.Order.kind == "gift", M.Order.at >= since, M.Order.status.in_(("created", "paid")))) or 0
-    if spent + g.price > s["maxGiftSpendPerDay"]: raise HTTPException(429, f"Daily gift limit is ₹{s['maxGiftSpendPerDay'] / 100:g}")
     import json
     note = json.dumps({"gift": g.id, "post": b.postId, "msg": b.message.strip()[:140]}, separators=(",", ":"))[:200]
+    from .pay_orders import replay
+    if (same := replay(db, u, "gift", g.id, to.id, g.price, "INR", note)): return same  # before the daily limit, which already counts it
+    since = M.now_ms() - DAY
+    spent = db.scalar(select(func.coalesce(func.sum(M.Order.amount), 0)).where(M.Order.user_id == u.id, M.Order.kind == "gift", M.Order.at >= since, M.Order.status.in_(("created", "creating", "unknown", "paid")))) or 0
+    if spent + g.price > s["maxGiftSpendPerDay"]: raise HTTPException(429, f"Daily gift limit is ₹{s['maxGiftSpendPerDay'] / 100:g}")
     return create_order(db, u, kind="gift", ref_id=g.id, creator_id=to.id, amount=g.price, currency="INR", provider=b.provider, description=f"{g.name} for {to.handle}", note=note)
 
 

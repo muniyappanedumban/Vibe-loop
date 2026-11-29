@@ -16,6 +16,8 @@ import { MediaPresets } from './pages/MediaPresets';
 import { Catalog10k } from './pages/Catalog10k';
 import { Campaigns } from './pages/Campaigns';
 import { GrievanceDesk } from './pages/GrievanceDesk';
+import { PayoutRail, PayoutSend } from './pages/PayoutSend';
+import { DisputesPage } from './pages/Disputes';
 import { GeoIndia } from './pages/GeoIndia';
 import { PayMethods } from './pages/PayMethods';
 import { Translations } from './pages/Translations';
@@ -122,6 +124,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['kyc', 'KYC Desk'],
   ['cashflow', 'Cashflow'],
   ['refunds', 'Refund Desk'],
+  ['disputes', 'Disputes'],
   ['recon', 'Reconcile'],
   ['earn', 'Earn & Books'],
   ['money', 'Money switches'],
@@ -209,6 +212,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   finance: 'finance.read',
   cashflow: 'finance.read',
   refunds: 'finance.read',
+  disputes: 'finance.read',
   recon: 'finance.read',
   earn: 'finance.read',
   channels: 'moderation.read',
@@ -486,6 +490,7 @@ function Moderation() {
 }
 
 function Payouts() {
+  const [sending, setSending] = useState<string | null>(null);
   const r = useApi<ApiPayout[]>('/admin/payouts');
   const kill = useKv<{ on: boolean }>('kill');
   const { run, busy } = useAct();
@@ -499,20 +504,22 @@ function Payouts() {
     const killed = !!kill.data!.payouts?.on;
     const pend = r.data!.filter(p => p.status === 'pending_review');
     return <>
-      {killed && <div className="banner bad">Payout kill switch is engaged — the API refuses payout decisions. Disarm it on the Flags page.</div>}
-      <NotReady>Each decision needs a one-time approval token issued by the API (single use, bound to this payout and decision). No real payment rail is connected; approving records the decision and notifies the creator.</NotReady>
+      {killed && <div className="banner bad">Payouts are stopped (kill switch): the API refuses new requests, approving and sending. Rejecting still works, and so does recording one as paid or failed by hand (that moves no money). A payout a provider already has is not stopped. Disarm it on the Flags page.</div>}
+      <NotReady>Each decision needs a one-time approval token issued by the API (single use, bound to this payout and decision). Approving records the decision and notifies the creator.</NotReady>
+      <PayoutRail />
+      {sending ? <PayoutSend key={sending} id={sending} close={() => setSending(null)} changed={r.reload} /> : null}
       <Card title="Pending approvals" extra={<LivePill />}>
         <table><thead><tr><th>ID</th><th>Creator</th><th>Amount</th><th>Requested</th><th /></tr></thead><tbody>
-          {pend.map(p => <tr key={p.id}><td className="mono">{p.id}</td><td><b>{p.creator}</b></td><td className="num">{inr(p.amount)}</td><td className="muted">{when(p.at)}</td>
+          {pend.map(p => <tr key={p.id}><td className="mono">{p.id}</td><td><b>{p.creator}</b>{p.hold ? <><br /><small role="note"><b>Payouts on hold</b>: {p.hold.reason}, since {when(p.hold.at)} ({p.hold.by})</small></> : null}</td><td className="num">{inr(p.amount)}</td><td className="muted">{when(p.at)}</td>
             <td className="r">{pending?.id === p.id ? <div className="confirm"><span>Approval token <code>{pending.tokenId}</code> · expires {when(pending.expiresAt)}</span>
               <button disabled={busy} className={'btn sm ' + (pending.decision === 'approved' ? 'prism' : 'danger')} onClick={confirm}>Confirm {pending.decision === 'approved' ? 'approve' : 'reject'}</button>
               <button className="btn sm ghost" onClick={() => setPending(null)}>Cancel</button></div>
-              : <div className="row end"><button disabled={killed || busy} className="btn sm prism" onClick={() => request(p.id, 'approved')}>Approve</button><button disabled={killed || busy} className="btn sm ghost" onClick={() => request(p.id, 'rejected')}>Reject</button></div>}</td></tr>)}
+              : <div className="row end"><button disabled={killed || busy} className="btn sm prism" onClick={() => request(p.id, 'approved')}>Approve</button><button disabled={busy} className="btn sm ghost" onClick={() => request(p.id, 'rejected')}>Reject</button></div>}</td></tr>)}
           {!pend.length && <tr><td colSpan={5} className="empty">Nothing awaiting approval.</td></tr>}
         </tbody></table>
       </Card>
       <Card title="History"><table><thead><tr><th>ID</th><th>Creator</th><th>Amount</th><th>Requested</th><th>Reviewed by</th><th>Status</th></tr></thead><tbody>
-        {r.data!.filter(p => p.status !== 'pending_review').map(p => <tr key={p.id}><td className="mono">{p.id}</td><td>{p.creator}</td><td className="num">{inr(p.amount)}</td><td className="muted">{when(p.at)}</td><td>{p.reviewedBy ?? '—'}</td><td><St v={p.status} /></td></tr>)}
+        {r.data!.filter(p => p.status !== 'pending_review').map(p => <tr key={p.id}><td className="mono">{p.id}</td><td>{p.creator}{p.hold && p.status === 'approved' ? <><br /><small role="note"><b>Payouts on hold</b>: {p.hold.reason}, since {when(p.hold.at)} ({p.hold.by})</small></> : null}</td><td className="num">{inr(p.amount)}</td><td className="muted">{when(p.at)}</td><td>{p.reviewedBy ?? '—'}</td><td><St v={p.status} /> <button className="btn sm ghost" aria-label={`Details of payout ${p.id}`} onClick={() => setSending(p.id)}>{p.status === 'approved' ? 'Send…' : 'Details'}</button></td></tr>)}
         {!r.data!.some(p => p.status !== 'pending_review') && <tr><td colSpan={6} className="empty">No decided payouts yet.</td></tr>}
       </tbody></table></Card>
     </>;
@@ -550,7 +557,7 @@ function Flags() {
       <Card title="Emergency kill switches" className="ink">{DEFAULT_FLAGS.filter(f => f.kill).map(f => { const on = isOn(f.key, true); return <div key={f.key} className="frow"><div className="grow"><b>{f.label}</b><small>{f.desc}</small><code>kill/{f.key}</code>
         {arm === f.key && <div className="row mt"><button className="btn sm danger" disabled={busy} onClick={() => set(f.key, true, true)}>Confirm engage</button><button className="btn sm ghostd" onClick={() => setArm(null)}>Cancel</button></div>}</div>
         <Toggle danger disabled={busy} label={f.label} on={on} onClick={() => on ? set(f.key, true, false) : setArm(f.key)} /></div>; })}
-        <p className="note">Engaging requires a confirm step. The API enforces the publishing and payouts switches; every change is written to the audit log.</p></Card>
+        <p className="note">Engaging requires a confirm step. Taking a stop off: the owner, or a second person in Approvals. The API enforces the publishing and payouts switches; every change is written to the audit log.</p></Card>
     </div>;
   }}</Gate>;
 }
@@ -1677,7 +1684,7 @@ function KillCard({ keys }: { keys: [string, string, string][] }) {
     return <div key={k} className="frow"><div className="grow"><b>{l}</b><small>{d}</small><code>kill/{k}</code>
       {arm === k && <div className="row mt"><button className="btn sm danger" disabled={busy} onClick={() => run(() => kvPut('kill', k, { on: true }), `Kill switch ${k} ENGAGED`, () => { setArm(null); kill.reload(); })}>Confirm engage</button><button className="btn sm ghostd" onClick={() => setArm(null)}>Cancel</button></div>}</div>
       <Toggle danger disabled={busy} label={l} on={on} onClick={() => on ? run(() => kvPut('kill', k, { on: false }), `Kill switch ${k} off`, kill.reload) : setArm(k)} /></div>; })}
-    <p className="note">Enforced by API middleware; every change is audited.</p></Card>}</Gate>;
+    <p className="note">Enforced by API middleware; every change is audited. Putting a stop on is one click and at once. Taking it off: the owner, or a second person in Approvals.</p></Card>}</Gate>;
 }
 
 function OtpPage() {
@@ -2316,7 +2323,8 @@ function RefundsPage() {
         {r.data!.map(x => <tr key={x.id}><td className="mono">{x.id}</td><td className="mono">{x.orderId}</td><td className="num">{paise(x.amount)}</td><td><St v={x.status} />{x.providerRef && <small className="muted"> {x.providerRef}</small>}</td>
           <td className="muted">{x.reason || '—'}</td><td>{x.processedBy ?? x.requestedBy}</td><td className="muted">{when(x.processedAt ?? x.at)}</td>
           <td className="r">{x.status === 'requested' && <div className="row end"><input placeholder="Provider refund id" value={refs[x.id] ?? ''} onChange={e => setRefs({ ...refs, [x.id]: e.target.value })} />
-            <button className="btn sm prism" disabled={busy || !(refs[x.id] ?? '').trim()} onClick={() => mark(x.id, 'processed')}>Processed</button><button className="btn sm ghost" disabled={busy} onClick={() => mark(x.id, 'failed')}>Failed</button></div>}</td></tr>)}
+            <button className="btn sm prism" disabled={busy || !(refs[x.id] ?? '').trim()} onClick={() => mark(x.id, 'processed')}>Processed</button><button className="btn sm ghost" disabled={busy} onClick={() => mark(x.id, 'failed')}>Failed</button></div>}
+            {x.status === 'processing' && !x.providerRef && <div className="row end"><small className="muted">No clear answer. Only if the gateway lists it as failed, and always with a second person:</small><button className="btn sm ghost" disabled={busy} onClick={() => mark(x.id, 'failed')}>Ask to mark it failed</button></div>}</td></tr>)}
       </tbody></table> : <p className="empty">No refunds yet.</p>}
     </Card>}</Gate>
   </>;
@@ -2618,7 +2626,8 @@ const GUIDES: { t: string; icon: string; href: string; link: string; steps: Reac
   { t: 'Payout approval flow', icon: 'payouts', href: '#/payouts', link: 'Open Payouts', steps: [
     <>Creators request payouts from Earnings; requests land as <i>pending</i> in Payouts.</>,
     <>Approve or reject with a note — the decision and reviewer are audited.</>,
-    <>The <code>payouts</code> kill switch, or <code>features.payouts</code>/<code>screens.Payout</code> off for a country, blocks new requests with 403/503.</>] },
+    <>The <code>payouts</code> kill switch blocks new requests, approving and sending with 503. Rejecting and recording as paid or failed go on; what a provider already has is not stopped.</>,
+    <><code>features.payouts</code>/<code>screens.Payout</code> off for a country blocks new requests only, with 403.</>] },
   { t: 'Moderation reason codes', icon: 'moderation', href: '#/moderation', link: 'Open Moderation', steps: [
     <>Every report carries a reason code; resolve with remove, clear or escalate.</>,
     <>Codes are managed in Platform settings → Moderation, so wording stays consistent across reviewers.</>,
@@ -2806,6 +2815,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   realtime: RealtimePage,
   recon: ReconPage,
   refunds: RefundsPage,
+  disputes: DisputesPage,
   render: RenderPage,
   retention: Retention,
   workpricing: WorkPricing,

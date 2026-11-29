@@ -1,0 +1,153 @@
+"""A creator payout is sent at most once, by one provider, and the books follow what the provider reports."""
+import base64, hashlib, hmac, json, threading, time
+import httpx, pytest
+from app import models as M, ledger as L, journal as J, payouts as P, resilience
+from app.db import SessionLocal
+from app.providers import razorpayx, cashfree_payouts
+from app.providers.common import ProviderError, ProviderRefused
+from tests.test_payouts_kyc import KYC, approve, request_payout, setup
+from tests.test_pay_order_safety import _loop_stall
+
+
+@pytest.fixture()
+def pid(client, admin, riya):
+    setup(client, admin); client.put("/me/kyc", json=KYC, headers=riya); client.post("/admin/kyc/usr_riya", json={"status": "verified"}, headers=admin)
+    p = request_payout(client, riya).json()["id"]; approve(client, admin, p); return p
+def send(c, h, pid, prov="razorpayx"): return c.post(f"/admin/payouts/{pid}/send", json={"provider": prov}, headers=h)
+def st(pid):
+    with SessionLocal() as db: p, t = db.get(M.Payout, pid), db.get(P.PayoutTransfer, pid); return p.status, t.provider if t else None, t.status if t else None
+def audits(a, pid):
+    with SessionLocal() as db: return db.query(M.Audit).filter(M.Audit.action == a, M.Audit.detail.startswith(pid)).count()
+def book(pid):
+    with SessionLocal() as db: return db.query(J.JournalEntry).filter_by(idem=f"payout:{pid}").count(), db.query(J.JournalEntry).filter_by(idem=f"payout_return:{pid}").count()
+def have(c, riya): e = c.get("/me/earnings", headers=riya).json(); return e["available"], e["paid"]
+def fake(monkeypatch, f, mod=razorpayx): n = []; monkeypatch.setattr(mod, "send", lambda cfg, **k: (n.append(k["payout_id"]), f(k))[1]); return n
+def boom(e):
+    def f(k): raise e
+    return f
+OK = lambda k: {"ref": "pout_1", "status": "processing"}  # noqa: E731
+def hook(c, pid, event="payout.processed", status="processed", amount=10000, utr="UTR1"):
+    ent = {"id": "pout_1", "status": status, "utr": utr, "notes": {"payoutId": pid}, **({"amount": amount} if amount is not None else {})}
+    b = json.dumps({"event": event, "n": time.time_ns(), "payload": {"payout": {"entity": ent}}}).encode()
+    return c.post("/webhooks/razorpayx", content=b, headers={"X-Razorpay-Signature": hmac.new(b"rzpx_wh", b, hashlib.sha256).hexdigest()})
+def cf_req(pid, status="SUCCESS"):
+    ts, b = str(int(time.time())), json.dumps({"type": "TRANSFER_" + status, "data": {"transfer": {"transfer_id": pid, "status": status}}}).encode()
+    return b, {"x-webhook-timestamp": ts, "x-webhook-signature": base64.b64encode(hmac.new(b"cfp_wh", ts.encode() + b, hashlib.sha256).digest()).decode()}
+
+
+@pytest.mark.parametrize("err", [ProviderError("?"), RuntimeError("x"), KeyError("id")])
+def test_a_lost_answer_can_never_be_paid_again_by_the_other_provider(client, admin, pid, monkeypatch, err):
+    a, b = fake(monkeypatch, boom(err)), fake(monkeypatch, OK, cashfree_payouts)
+    assert send(client, admin, pid).status_code == 503 and st(pid) == ("processing", "razorpayx", "processing")
+    assert send(client, admin, pid, "cashfreePayouts").status_code == 409 and send(client, admin, pid).status_code == 409
+    assert len(a) == 1 and b == [] and audits("payout.alert", pid) == 1
+    assert client.post(f"/admin/payouts/{pid}/failed", json={"reason": "guess"}, headers=admin).status_code == 409   # nobody can just hand the money back
+
+def test_a_definite_refusal_can_be_sent_again(client, admin, pid, monkeypatch):
+    fake(monkeypatch, boom(ProviderRefused("no"))); b = fake(monkeypatch, OK, cashfree_payouts)
+    assert send(client, admin, pid).status_code == 502 and st(pid)[0] == "approved"
+    assert send(client, admin, pid, "cashfreePayouts").status_code == 200 and st(pid)[:2] == ("processing", "cashfreePayouts") and len(b) == 1
+
+@pytest.mark.parametrize("other", ["razorpayx", "cashfreePayouts"])
+def test_two_clicks_send_once(client, admin, pid, monkeypatch, other):
+    gate = threading.Event(); threading.Timer(1.5, gate.set).start(); slow = lambda k: (gate.wait(3), OK(k))[1]  # noqa: E731
+    a, b, out = fake(monkeypatch, slow), fake(monkeypatch, slow, cashfree_payouts), []
+    ts = [threading.Thread(target=lambda x=x: out.append(send(client, admin, pid, x).status_code)) for x in ("razorpayx", other)]; [t.start() for t in ts]; [t.join(20) for t in ts]
+    assert sorted(out) == [200, 409] and len(a) + len(b) == 1
+
+def test_nothing_is_locked_while_the_provider_is_called(client, admin, pid, monkeypatch):
+    def f(k):
+        with SessionLocal() as db: assert db.get(M.Payout, pid, with_for_update={"nowait": True}).status == "processing"
+        return OK(k)
+    fake(monkeypatch, f); assert send(client, admin, pid).status_code == 200
+
+def test_a_webhook_faster_than_the_answer_stays(client, admin, riya, pid, monkeypatch):
+    fake(monkeypatch, lambda k: (hook(client, pid), {"ref": "pout_1", "status": "processing"})[1]); r = send(client, admin, pid)
+    assert r.json()["status"] == "paid" and st(pid)[2] == "paid" and have(client, riya) == (90000, 10000)
+
+def test_the_lost_answer_is_settled_by_its_webhook(client, admin, riya, pid, monkeypatch):
+    n = fake(monkeypatch, boom(ProviderError("?"))); assert send(client, admin, pid).status_code == 503 and n == [pid]; hook(client, pid); hook(client, pid, "payout.updated")
+    assert st(pid)[0] == "paid" and book(pid) == (1, 0) and have(client, riya) == (90000, 10000)
+
+@pytest.mark.parametrize("second", [True, False])
+def test_one_click_waits_when_a_second_person_is_needed(client, admin, riya, pid, monkeypatch, second):
+    n = fake(monkeypatch, OK); assert client.put("/admin/approvals/settings", json={"enabled": second}, headers=admin).status_code == 200
+    r = send(client, admin, pid); assert r.status_code == (202 if second else 200) and n == ([] if second else [pid])
+    assert st(pid) == (("approved", None, None) if second else ("processing", "razorpayx", "processing")) and book(pid) == (0, 0) and have(client, riya) == (90000, 0)   # reserved either way, paid in neither
+@pytest.mark.parametrize("mc", [False, True])
+def test_only_a_second_person_marks_an_unclear_one_paid(client, admin, riya, pid, monkeypatch, mc):
+    n = fake(monkeypatch, boom(ProviderError("?"))); assert send(client, admin, pid).status_code == 503 and n == [pid] and st(pid)[0] == "processing"   # really unclear, and only then the second person is switched on
+    if mc: assert client.put("/admin/approvals/settings", json={"enabled": True}, headers=admin).status_code == 200
+    U = f"/admin/payouts/{pid}/paid"; B = {"reference": "UTR-seen"}
+    assert client.post(U, json=B, headers=admin).status_code == 409   # it may still be on its way
+    with SessionLocal() as db: db.get(P.PayoutTransfer, pid).at -= 301_000; db.commit()
+    r = client.post(U, json=B, headers=admin); assert r.status_code == 202 and st(pid)[0] == "processing" and book(pid) == (0, 0)   # owner decision 47: also with maker-checker off
+    A = f"/admin/approvals/requests/{r.json()['request']['id']}/approve"; assert client.post(A, headers=admin).status_code == 403 and st(pid)[0] == "processing"
+    from tests.test_admin_roles import as_role
+    assert client.post(A, headers=as_role(client, "finance_admin")).json()["status"] == "executed" and st(pid)[0] == "paid" and book(pid) != (0, 0)
+@pytest.mark.parametrize("first", ["paid", "failed"])
+def test_its_webhook_before_the_second_person_wins(client, admin, riya, pid, monkeypatch, first):
+    from tests.test_admin_roles import as_role
+    n = fake(monkeypatch, boom(ProviderError("?"))); assert send(client, admin, pid).status_code == 503 and n == [pid] and st(pid)[0] == "processing"
+    with SessionLocal() as db: db.get(P.PayoutTransfer, pid).at -= 301_000; db.commit()
+    r = client.post(f"/admin/payouts/{pid}/paid", json={"reference": "UTR-seen"}, headers=admin)
+    hook(client, pid) if first == "paid" else hook(client, pid, "payout.failed", "failed"); before = book(pid)
+    q = client.post(f"/admin/approvals/requests/{r.json()['request']['id']}/approve", headers=as_role(client, "finance_admin")).json()
+    assert q["status"] == "failed" and st(pid)[0] == first and book(pid) == before
+
+def test_money_that_comes_back_after_paid_is_booked_once(client, admin, riya, pid, monkeypatch):
+    fake(monkeypatch, OK); send(client, admin, pid); hook(client, pid)
+    for _ in range(2): hook(client, pid, "payout.reversed", "reversed")
+    assert st(pid)[0] == "failed" and book(pid) == (1, 1) and have(client, riya) == (100000, 0) and audits("payout.alert", pid) == 1
+    hook(client, pid); assert st(pid)[0] == "failed" and book(pid) == (1, 1) and audits("payout.alert", pid) == 2   # back and forth: a person decides
+
+def test_money_that_left_after_failed_is_booked_and_reported(client, admin, riya, pid, monkeypatch):
+    fake(monkeypatch, OK); send(client, admin, pid); hook(client, pid, "payout.failed", "failed"); assert have(client, riya)[0] == 100000
+    hook(client, pid); assert st(pid)[0] == "paid" and book(pid) == (1, 0) and have(client, riya) == (90000, 10000) and audits("payout.alert", pid) == 1
+
+def test_another_providers_event_settles_nothing_and_blocks_sending(client, admin, pid, monkeypatch):
+    b, h = cf_req(pid); client.post("/webhooks/cashfree-payouts", content=b, headers=h); assert st(pid)[0] == "processing" and book(pid) == (0, 0) and audits("payout.alert", pid) == 1
+    fake(monkeypatch, OK); assert send(client, admin, pid).status_code == 409
+
+@pytest.mark.parametrize("amount,paid", [(10000, True), (9999, False), (10001, False), (None, True)])
+def test_the_amount_must_match_when_the_provider_gives_one(client, admin, pid, monkeypatch, amount, paid):
+    fake(monkeypatch, OK); send(client, admin, pid); hook(client, pid, amount=amount); assert (st(pid)[0] == "paid") is paid and audits("payout.alert", pid) == int(not paid)
+
+def test_two_settlements_at_once_count_once(client, admin, riya, pid, monkeypatch):
+    fake(monkeypatch, OK); send(client, admin, pid); a, b, done = SessionLocal(), SessionLocal(), []; b.get(M.Payout, pid)
+    P.settle(a, pid, "paid", "U", "webhook:razorpayx"); t = threading.Thread(target=lambda: (P.settle(b, pid, "failed", "U", "provider:razorpayx"), b.commit(), done.append(1))); t.start(); t.join(1); assert not done
+    a.commit(); t.join(10); a.close(); b.close(); assert done and st(pid)[0] == "paid" and have(client, riya) == (90000, 10000)
+
+@pytest.mark.parametrize("prov", ["razorpayx", "cashfree-payouts"])
+def test_a_waiting_payout_webhook_does_not_stop_the_worker(client, admin, pid, monkeypatch, prov):
+    mod = razorpayx if prov == "razorpayx" else cashfree_payouts; fake(monkeypatch, OK, mod); send(client, admin, pid, "razorpayx" if prov == "razorpayx" else "cashfreePayouts")
+    holder = SessionLocal(); holder.get(M.Payout, pid, with_for_update=True)
+    if prov == "razorpayx":
+        b = json.dumps({"event": "payout.processed", "payload": {"payout": {"entity": {"status": "processed", "utr": "U", "notes": {"payoutId": pid}}}}}).encode(); h = {"X-Razorpay-Signature": hmac.new(b"rzpx_wh", b, hashlib.sha256).hexdigest()}
+    else: b, h = cf_req(pid)
+    r, worst = _loop_stall(lambda c: c.post(f"/webhooks/{prov}", content=b, headers=h), holder.rollback); holder.close()
+    assert r.status_code == 200 and st(pid)[0] == "paid" and worst < 0.8, worst
+
+@pytest.mark.parametrize("mod,cfg", [(razorpayx, {"keyId": "k", "keySecret": "s", "accountNumber": "1"}), (cashfree_payouts, {"clientId": "a", "clientSecret": "s"})])
+def test_only_the_money_step_can_be_unclear(monkeypatch, mod, cfg):
+    class R:
+        def __init__(self, c, j=None): self.status_code, self.j, self.text = c, j or {}, ""
+        def json(self): return self.j
+    def go(step, answer):
+        resilience.reset()
+        def post(url, **k):
+            if not url.endswith(step): return R(200, {"id": "x"})
+            if isinstance(answer, Exception): raise answer
+            return answer
+        monkeypatch.setattr(httpx, "post", post); mod.send(cfg, payout_id="p", amount=1, name="n", email=None, bank={"account": "1", "ifsc": "I"}, vpa=None, creator_id="c")
+    money = "/payouts" if mod is razorpayx else "/transfers"
+    for x in (httpx.ReadTimeout("t"), R(500), R(409), R(302)):
+        with pytest.raises(ProviderError) as e: go(money, x)
+        assert not isinstance(e.value, ProviderRefused), x
+    for x in (httpx.ConnectError("c"), R(400), R(401)):
+        with pytest.raises(ProviderRefused): go(money, x)
+    if mod is razorpayx:
+        for step in ("/contacts", "/fund_accounts"):
+            for x in (httpx.ReadTimeout("t"), R(500), R(400), R(200, {"x": 1})):
+                with pytest.raises(ProviderRefused): go(step, x)
+    resilience.reset()

@@ -64,6 +64,7 @@ def start_loops(stop):
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
                      ("retention", retention_loop), ("softlaunch", softlaunch_loop), ("leadforms", _leads_loop()), ("deadletter", deadletter_loop)):
         jobs.start(name, fn, stop)
+    from .pay_orders import loop as payorders_loop; jobs.start("payorders", payorders_loop, stop)  # orders whose gateway answer was lost, and expired links
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
 @asynccontextmanager
@@ -104,11 +105,12 @@ from .biz_access import BusinessAccessMiddleware  # noqa: E402
 app.add_middleware(BusinessAccessMiddleware)  # Vibe Reach §03: team roles on every /business/* request
 from .flags_enforce import FeatureGateMiddleware
 app.add_middleware(FeatureGateMiddleware)  # Switchboard v2: admin kill switches for newer modules
+from . import locks  # noqa: F401,E402  registers a session listener: at start, never in the middle of another thread's commit
 from . import notice_grouping  # noqa: F401,E402  Quiet Stack: collapse repeat notifications (features.noticeGrouping)
 app.add_middleware(SecurityMiddleware)
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-                   allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-Country", "If-None-Match", "Accept-Language", "X-App-Version", "X-Device-Id", "X-Device-Name"],
-                   expose_headers=["X-Request-ID", "ETag", "Retry-After"], max_age=600)
+                   allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Idempotency-Key", "X-Country", "If-None-Match", "Accept-Language", "X-App-Version", "X-Device-Id", "X-Device-Name"],
+                   expose_headers=["X-Request-ID", "X-Order-Id", "ETag", "Retry-After"], max_age=600)
 from .middleware import RequestContextMiddleware, JsonGZipMiddleware
 from .middleware import TimeoutMiddleware
 app.add_middleware(JsonGZipMiddleware)
@@ -420,6 +422,7 @@ def request_payout(b: PayoutIn, u: M.User = Depends(require("creator", "owner"))
     from .routes_money import settings as money_settings
     paise = round(b.amount * 100); minimum = int(money_settings(db)["minPayout"])
     if paise < minimum: raise HTTPException(400, f"Minimum payout is ₹{minimum / 100:g}")
+    ledger.creator_lock(db, u.id)   # from here to the commit no hold, no second request and no release can come in between
     if ledger.held(db, u.id): raise HTTPException(403, "Payouts are on hold for your account — contact support")
     from .routes_recovery import payout_cooldown
     if payout_cooldown(db, u.id): raise HTTPException(403, "Payouts pause for 72 hours after an email change or account recovery")
@@ -427,6 +430,7 @@ def request_payout(b: PayoutIn, u: M.User = Depends(require("creator", "owner"))
     if not kyc_ok(db, u.id): raise HTTPException(403, "Add your payout details and get them verified (KYC) before cashing out")
     if paise > balance(db, u): raise HTTPException(400, "Amount exceeds available balance")
     tok = consume_approval(db, u, b.approvalToken, "payout", js_num(b.amount))  # same text as the client's `${amount}`
+    from .money_settled import may_begin; may_begin(db, u.id, leaving_may=True)   # somebody leaving takes their money out first
     p = M.Payout(creator_id=u.id, amount=b.amount, token_id=tok.jti); db.add(p); db.flush()
     ledger.reserve_payout(db, u.id, p.id, paise)
     audit(db, u.handle, "payout.request", f"{b.amount:g}"); db.commit()
@@ -774,13 +778,17 @@ def admin_report(rid: str, b: dict, a: M.User = Depends(perm("moderation")), db:
 @app.get("/admin/payouts")
 def admin_payouts(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
     rows = db.execute(select(M.Payout, M.User.handle).join(M.User, M.User.id == M.Payout.creator_id).order_by(M.Payout.at.desc(), M.Payout.id).offset(offset).limit(page(limit))).all()
-    return [{"id": p.id, "creator": h, "amount": p.amount, "status": p.status, "at": p.at, "reviewedBy": p.reviewed_by} for p, h in rows]
+    from .ledger import PayoutHold
+    on = {x.creator_id: {"reason": x.reason, "by": x.by, "at": x.at} for x in db.scalars(select(PayoutHold).where(PayoutHold.creator_id.in_({p.creator_id for p, _ in rows} or {""})))}
+    return [{"id": p.id, "creator": h, "amount": p.amount, "status": p.status, "at": p.at, "reviewedBy": p.reviewed_by, "hold": on.get(p.creator_id)} for p, h in rows]   # approving and sending wait while it is on (ledger.payable)
 class Decide(BaseModel): decision: str = Field(max_length=20); approvalToken: str = Field(max_length=2048)
 @app.post("/admin/payouts/{pid}/decide")
 def admin_decide(pid: str, b: Decide, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
-    p = db.get(M.Payout, pid)
+    from .payouts import locked as _payout_locked
+    p = _payout_locked(db, pid)
     if not p or p.status != "pending_review": raise HTTPException(409, "Payout is not pending")
     if b.decision not in ("approved", "rejected"): raise HTTPException(400, "Invalid decision")
+    if b.decision == "approved": from .v2common import payouts_stopped; payouts_stopped(db); from .ledger import payable; payable(db, p.creator_id)   # rejecting stays possible: it only gives the amount back
     consume_approval(db, a, b.approvalToken, "payout", f"decide:{pid}:{b.decision}")
     p.status, p.reviewed_by = b.decision, a.handle
     if b.decision == "rejected":
@@ -809,7 +817,14 @@ def kv_put(ns: str, key: str, value: dict, a: M.User = Depends(perm("config")), 
     if ns == "reserved": key = bare_handle(key)[:20]
     if len(key) > 80: raise HTTPException(400, "key too long")
     small_dict(value, "value", 200, 65_536)
+    if ns == "kill":
+        from . import makerchecker as _MCk
+        cur = db.get(M.KV, (ns, key), with_for_update=True, populate_existing=True)
+        if cur and (cur.value or {}).get("on") and not value.get("on") and (g := _MCk.stop_off(db, a, "kill.off", {"key": key}, f"take the stop '{key}' off")): return g
     db.merge(M.KV(ns=ns, key=key, value=value)); audit(db, a.handle, f"{ns}.set", f"{key}={value}"); db.commit(); return {"ok": True}
+def _kill_off(db: Session, p: dict, ap: M.User):
+    db.merge(M.KV(ns="kill", key=p["key"], value={"on": False})); audit(db, ap.handle, "kill.set", f"{p['key']}=off (second person)"); db.commit(); return {"ok": True}
+from . import makerchecker as _MCk0; _MCk0.register("kill.off")(_kill_off)
 @app.get("/admin/privacy")
 def admin_privacy(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)):
     rows = db.execute(select(M.PrivacyRequest, M.User).join(M.User, M.User.id == M.PrivacyRequest.user_id).order_by(M.PrivacyRequest.at.desc(), M.PrivacyRequest.id).offset(offset).limit(page(limit))).all()
@@ -854,9 +869,11 @@ from . import routes_user_app; app.include_router(routes_user_app.router)  # Use
 from . import routes_roles; app.include_router(routes_roles.router)  # granular admin roles (Role Matrix)
 from . import demo_seed; app.include_router(demo_seed.router)  # staging demo data (owner, sandbox only)
 from . import sandbox as _sandbox; app.include_router(_sandbox.router)  # staging/dev money sandbox (SANDBOX_MONEY; refused in prod)
+from .pay_orders import request_key as _pay_request_key, PayError as _PayError, pay_error_response as _pay_error_response
+app.add_exception_handler(_PayError, _pay_error_response)
 @app.middleware("http")
 async def _sandbox_base(request, call_next):
-    _sandbox.remember_base(request); return await call_next(request)
+    _sandbox.remember_base(request); _pay_request_key.set(request.headers.get("idempotency-key", "")); return await call_next(request)
 from . import payouts; app.include_router(payouts.router)  # creator KYC + provider payouts (RazorpayX / Cashfree Payouts)
 from . import makerchecker; app.include_router(makerchecker.router)  # maker-checker approvals for sensitive money actions
 from . import routes_journal; app.include_router(routes_journal.router)  # double-entry journal: entries, trial balance, integrity, reversal, backfill

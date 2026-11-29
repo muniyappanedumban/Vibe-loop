@@ -199,6 +199,8 @@ def edit_campaign(cid: str, b: CampaignIn, u: M.User = Depends(current_user), db
 @router.post("/business/campaigns/{cid}/{action}")
 def business_action(cid: str, action: Literal["submit", "pause", "resume", "cancel"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a, c = owned_campaign(db, u, cid)
+    if action in ("submit", "resume"):
+        from .money_settled import may_begin; may_begin(db, a.owner_id if a.owner_id == u.id else None, a.owner_id)   # pausing and cancelling always go
     if action == "submit":
         if c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, f"Can't submit a {c.status} campaign")
         if a.status != "verified" and policy(db)["requireVerified"]: raise HTTPException(403, "Your business needs verification first")

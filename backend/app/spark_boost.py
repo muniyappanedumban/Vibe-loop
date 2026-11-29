@@ -227,6 +227,7 @@ def buy(b: BoostIn, u: M.User = Depends(current_user), db: Session = Depends(get
     if a.status != "verified": raise HTTPException(403, "Your business account needs verification first")
     if wallet(db, a.id) < b.budget: raise HTTPException(402, f"Add at least ₹{b.budget / 100:g} to your ad wallet first")
     if db.scalar(select(SparkBoost.id).where(SparkBoost.target_id == b.targetId, SparkBoost.status == "active")): raise HTTPException(409, "This is already boosted")
+    from .money_settled import may_begin; may_begin(db, u.id)
     now = M.now_ms()
     x = SparkBoost(target_kind=b.targetKind, target_id=b.targetId, author_id=u.id, kind="paid", advertiser_id=a.id, budget=b.budget,
                    multiplier_bps=round(min(b.multiplier, float(s["maxMultiplier"])) * 10000), by=u.handle, starts_at=now, ends_at=now + b.days * DAY)
@@ -276,6 +277,7 @@ def award(b: AwardIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db))
     if b.impressions > s["maxAwardImpressions"]: raise HTTPException(400, f"Awards are capped at {s['maxAwardImpressions']} impressions")
     t = _target(db, b.targetKind, b.targetId)
     if db.scalar(select(SparkBoost.id).where(SparkBoost.target_id == b.targetId, SparkBoost.status == "active")): raise HTTPException(409, "This is already boosted")
+    from .money_settled import may_begin; may_begin(db, None, t.author_id)
     now = M.now_ms()
     x = SparkBoost(target_kind=b.targetKind, target_id=b.targetId, author_id=t.author_id, kind="awarded", max_impressions=b.impressions,
                    multiplier_bps=round(min(b.multiplier, float(s["maxMultiplier"])) * 10000), reason=b.reason.strip(), by=a.handle,

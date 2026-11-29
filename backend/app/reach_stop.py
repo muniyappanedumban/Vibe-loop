@@ -2,7 +2,7 @@
 campaign notifications together. Audited, idempotent, no approval needed to STOP.
 
   POST /admin/reach/stop     {reason}  → kills promotions, pauses running ad campaigns, holds notification sends
-  POST /admin/reach/resume             → un-pauses only the ad campaigns this stop paused and releases sends;
+  POST /admin/reach/resume             → owner, or two people: un-pauses only the ad campaigns this stop paused and releases sends;
                                          promotions stay killed until /admin/promotions/unkill (second person)
   GET  /admin/reach/stop               → current state
 """
@@ -62,9 +62,19 @@ def resume(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     PS._kill_perm(db, a)
     s = state(db)
     if not s.get("stopped"): raise HTTPException(409, "Reach is not stopped")
+    from . import makerchecker as MC
+    if not MC._executing.get() and (g := MC.stop_off(db, a, "reach.resume", {"at": s.get("at")}, "resume Vibe Reach after the emergency stop")): return g
     n = 0
     for c in db.scalars(select(A.Campaign).where(A.Campaign.id.in_(s.get("pausedCampaigns") or []), A.Campaign.status == "paused")).all():
         c.status = "active"; n += 1
     _save(db, {"stopped": False, "resumedAt": M.now_ms(), "by": a.handle, "last": s})
     audit(db, a.handle, "reach.resume", f"resumed {n}; promotions stay killed until unkill"); db.commit()
     return {"stopped": False, "resumedCampaigns": n, "promotionsKilled": bool(PS.settings(db)["killedAt"])}
+
+
+def _resume(db: Session, p: dict, ap: M.User):
+    """Only the stop the first person saw: a later one isn't ended by an older approval."""
+    if state(db).get("at") != p.get("at"): raise HTTPException(409, "Reach was stopped again meanwhile. Ask anew")
+    return resume(ap, db)
+from . import makerchecker as _MC  # noqa: E402
+_MC.register("reach.resume")(_resume)

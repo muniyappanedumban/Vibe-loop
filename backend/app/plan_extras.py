@@ -76,6 +76,7 @@ def start_trial(b: TrialIn, u: M.User = Depends(current_user), db: Session = Dep
     if current_sub(db, u.id): raise HTTPException(409, "You already have a subscription")
     key = ("plans", f"trialUsed:{u.id}:{p.id}")
     if db.get(M.KV, key): raise HTTPException(409, "You've already had a trial of this plan")
+    from .money_settled import may_begin; may_begin(db, u.id)
     now = M.now_ms()
     s = M.Subscription(user_id=u.id, plan_id=p.id, status="active", renews_at=now + m["trialDays"] * DAY, order_id=f"trial:{p.id}")
     db.add(s); db.flush(); db.merge(M.KV(ns=key[0], key=key[1], value={"at": now, "subId": s.id}))
