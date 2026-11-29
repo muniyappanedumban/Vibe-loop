@@ -118,7 +118,7 @@ export function HushProfile({ navigation }: any) {
 // ---------------- privacy ----------------
 export function HushPrivacy({ navigation }: any) {
   const { p, save, toast: t1 } = useProfileSave(); const { st, err, patch, toast, reload } = useHush();
-  const fRR = useFeature('readReceipts'); const fTyping = useFeature('typing');
+  const fRR = useFeature('readReceipts'); const fInfo = useFeature('messageInfo'); const fTyping = useFeature('typing');
   const moodCircleOn = useFeature('moodCircle'); const [muted, setMuted] = useState<any[]>([]);
   useEffect(() => { if (moodCircleOn && online()) call<any[]>('GET', '/me/mood-mutes').then(setMuted).catch(() => {}); }, [moodCircleOn]); const vaultOn = useFeature('hiddenVault');
   if (!st) return <Loading err={err} title="Privacy" onRetry={reload} />;
@@ -144,6 +144,7 @@ export function HushPrivacy({ navigation }: any) {
         <CRow icon="clock" title="Last seen" sub="Off = you won't see others' last seen either" right={<CToggle value={p?.last_seen_visible !== false} onChange={v => save({ last_seen_visible: v })} label="Last seen" />} />
         <CRow icon="moon" title="Ghost hours" sub="Hide online status & typing" right={<CToggle value={!!p?.ghost_hours} onChange={v => save({ ghost_hours: v })} label="Ghost hours" />} />
         {fRR ? <CRow icon="check" title="Read receipts" sub="Off = no seen ticks both ways" right={<CToggle value={p?.chat_read_receipts !== false} onChange={v => save({ chat_read_receipts: v })} label="Read receipts" />} /> : null}
+        {fRR && fInfo ? <CRow icon="clock" title="Message info" sub="Off = you can't see who got or read a message, and nobody sees you" right={<CToggle value={(p as any)?.message_info !== false} onChange={v => save({ message_info: v } as any)} label="Message info" />} /> : null}
         {fTyping ? <CRow icon="edit" title="Show when I'm typing" sub="Let people see the typing dots" right={<CToggle value={s.typingVisible} onChange={v => patch({ typingVisible: v })} label="Typing indicator" />} /> : null}
         <CRow icon="ghost" title="Hidden identity" sub="Only friends with your exact @ID find you" right={<CToggle value={!!p?.hidden} onChange={v => save({ hidden: v })} label="Hidden identity" />} />
       </CCard>

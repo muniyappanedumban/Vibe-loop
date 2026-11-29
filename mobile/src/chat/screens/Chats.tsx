@@ -135,7 +135,7 @@ function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void;
 }
 
 export function ChatRoom({ navigation, route }: any) {
-  const infoOn = useFlag('messageInfo'); const [info, setInfo] = useState<any>(null);   // vlq #369: who got / read my message
+  const infoFlag = useFlag('messageInfo'); const infoOn = useChat(s => (s.profile as any)?.message_info !== false) && infoFlag; const [info, setInfo] = useState<any>(null);   // vlq #369: who got / read my message
   const moKey = useMotion('hush.key_changed'); const [keyTurn, setKeyTurn] = useState(0);
   const moBlock = useMotion('hush.block_confirm'); const [shield, setShield] = useState(false);   // status only: a shield, no decoration
   const id = route?.params?.id; const st = useChat(); const c = st.convs.find(x => x.id === id); const outbox = useOutbox(s => s.items); const netOn = useOutbox(s => s.online);
@@ -295,7 +295,7 @@ export function ChatRoom({ navigation, route }: any) {
       </View>
       {info ? <View style={{ position: 'absolute', left: 16, right: 16, bottom: 110 }}><CCard>
         <Text style={ct.h3}>Message info</Text><Text style={ct.small}>{info.base}</Text>
-        <Text style={[ct.small, { marginTop: 6 }]}>{info.youSeeRead ? `Read by ${info.readCount} of ${info.members}` : 'Read receipts are off for you'} · delivered to {info.deliveredCount}</Text>
+        <Text style={[ct.small, { marginTop: 6 }]}>{info.youSeeRead ? `Read by ${info.readCount} (people who hide this aren’t shown)` : 'Your read receipts are off, so this is hidden'}{info.youSeeRead ? ` · delivered to ${info.deliveredCount}` : ''}</Text>
         {(info.items ?? []).slice(0, 30).map((x: any) => <Text key={x.userId} style={[ct.small, { marginTop: 4 }]}>{x.name} · {x.readAt ? `read ${new Date(x.readAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : x.deliveredAt ? 'delivered' : 'sent'}</Text>)}
         <CBtn small title="Close" onPress={() => setInfo(null)} style={{ marginTop: 8 }} /></CCard></View> : null}{shield ? <Fx on={moBlock} kind="stamp" style={{ position: 'absolute', top: 110, alignSelf: 'center' }}><ChatIcon name="shield" size={34} color={CC.teal} /></Fx> : null}{keyTurn ? <Fx on={moKey} kind="spin" trigger={keyTurn} style={{ position: 'absolute', top: 110, alignSelf: 'center' }}><ChatIcon name="key" size={30} color={CC.coral} /></Fx> : null}{toast}{viewer.viewer}
     </KeyboardAvoidingView>
