@@ -226,6 +226,16 @@ def test_a_payment_after_failed_is_kept_and_reported_with_the_second_purchase(cl
         assert not db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.startswith(twin or "-")).count()
 
 
+@pytest.mark.parametrize("kind,age,again,alerted", [("product", 0, True, True), ("product", 2, True, True), ("product", 2, False, False), ("subscription", 2, True, True), ("subscription", 0, True, False), ("tip", 0, True, False), ("tip", 2, False, False)])
+def test_a_pending_order_paid_after_a_second_one_is_reported(client, kind, age, again, alerted):
+    """Its page can't be reopened after a day, so the person may have started again: the first payment must not pass silently."""
+    at = M.now_ms() - age * 86_400_000 - 1; oid = order("created", ref="pl_1", kind=kind, at=at)
+    with SessionLocal() as db:
+        if again: t = order("created", ref="pl_2", kind=kind); mark_paid(db, t, "razorpay"); db.commit()
+        mark_paid(db, oid, "razorpay"); db.commit(); n = db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.startswith(oid)).all()
+    assert get(oid).status == "paid" and bool(n) is alerted and (not n or t in n[0].detail)
+
+
 def test_an_order_belongs_to_the_gateway_it_was_made_with(client):
     oid = order("created", ref="pl_f")
     for f in (mark_paid, confirm_and_mark):
