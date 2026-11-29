@@ -227,46 +227,60 @@ def test_orders_are_inr_only(client, riya):
         db.rollback(); db.close()
 
 
+def _second(client):
+    from tests.test_admin_roles import as_role
+    return as_role(client, "finance_approver")
+
+def _add(client, admin, code, body):
+    """Ask as admin, approve as a different finance approver; returns the live rule."""
+    r = client.post(f"/admin/prices/{code}/rules", json=body, headers=admin); assert r.status_code == 202, r.text
+    a = client.post(f"/admin/prices/rule-requests/{r.json()['request']['id']}/approve", headers=_second(client), json={}).json()
+    assert a["status"] == "executed", a; return a["result"]
+
+def _del(client, admin, code, rid):
+    r = client.delete(f"/admin/prices/{code}/rules/{rid}", headers=admin); assert r.status_code == 202, r.text
+    assert client.post(f"/admin/prices/rule-requests/{r.json()['request']['id']}/approve", headers=_second(client), json={}).json()["status"] == "executed"
+
+
 def test_location_time_rules(client, admin, riya):
     code = "jobs.part_time_job_posting"
     db = SessionLocal(); u = db.get(M.User, "usr_riya"); u.profile = {**(u.profile or {}), "state": "TN"}; db.commit(); db.close()
     base = client.post("/pricing/quote", headers=riya, json={"items": [{"code": code, "qty": 2}]}).json()["total"]
     assert client.post(f"/admin/prices/{code}/rules", json={"price": 1500}, headers=admin).status_code == 400   # note required
-    big = client.post(f"/admin/prices/{code}/rules", json={"price": 150000, "note": "owner: any amount"}, headers=admin)
-    assert big.status_code == 200                                                 # owner 29 Nov: amounts not range-limited
-    client.delete(f"/admin/prices/{code}/rules/{big.json()['id']}", headers=admin)
+    big = _add(client, admin, code, {"price": 150000, "note": "owner: any amount"})
+    assert big["price"] == 150000                                                 # owner 29 Nov: amounts not range-limited
+    _del(client, admin, code, big["id"])
     assert client.post("/admin/prices/installs.target_10_installations/rules", json={"price": 100, "note": "x y z"}, headers=admin).status_code == 409  # off price
-    assert client.post("/admin/prices/ads.cpc_per_valid_click/rules", json={"price": 300, "note": "TN promo"}, headers=admin).status_code == 200
+    assert client.post("/admin/prices/ads.cpc_per_valid_click/rules", json={"price": 300, "note": "TN promo"}, headers=admin).status_code == 202
     assert client.post(f"/admin/prices/{code}/rules", json={"price": 300, "states": ["TN"], "zones": ["IN-SOUTH"], "note": "both"}, headers=admin).status_code == 400
     assert client.post(f"/admin/prices/{code}/rules", json={"price": 300, "note": "nope"}, headers=riya).status_code == 403
-    for r in client.get("/admin/prices/ads.cpc_per_valid_click/rules", headers=admin).json(): client.delete(f"/admin/prices/ads.cpc_per_valid_click/rules/{r['id']}", headers=admin)
-    allin = client.post(f"/admin/prices/{code}/rules", json={"price": 400, "note": "all India"}, headers=admin).json()
-    tn = client.post(f"/admin/prices/{code}/rules", json={"price": 300, "states": ["TN"], "note": "TN launch"}, headers=admin).json()
-    later = client.post(f"/admin/prices/{code}/rules", json={"price": 200, "states": ["TN"], "startAt": M.now_ms() + 86_400_000, "note": "tomorrow"}, headers=admin).json()
+    allin = _add(client, admin, code, {"price": 400, "note": "all India"})
+    tn = _add(client, admin, code, {"price": 300, "states": ["TN"], "note": "TN launch"})
+    later = _add(client, admin, code, {"price": 200, "states": ["TN"], "startAt": M.now_ms() + 86_400_000, "note": "tomorrow"})
     q = client.post("/pricing/quote", headers=riya, json={"items": [{"code": code, "qty": 2}]}).json()
     assert q["total"] == 600 and q["lines"][0]["rule"]["id"] == tn["id"]           # state beats all-India; future rule ignored
-    assert client.delete(f"/admin/prices/{code}/rules/{tn['id']}", headers=admin).status_code == 200
+    _del(client, admin, code, tn["id"])
     assert client.post("/pricing/quote", headers=riya, json={"items": [{"code": code, "qty": 2}]}).json()["total"] == 800   # instantly
     db = SessionLocal(); stored = db.get(PB.ServiceQuote, q["id"]); assert stored.total == 600; db.close()   # accepted quote frozen
-    for r in (allin, later): client.delete(f"/admin/prices/{code}/rules/{r['id']}", headers=admin)
+    for r in (allin, later): _del(client, admin, code, r["id"])
     assert client.post("/pricing/quote", headers=riya, json={"items": [{"code": code, "qty": 2}]}).json()["total"] == base
 
 
 # ---- 29 Nov review (vibeloop1, vibeloop5) ----
 CODE = "jobs.part_time_job_posting"
 def _clear(client, admin, code=CODE):
-    for r in client.get(f"/admin/prices/{code}/rules", headers=admin).json(): client.delete(f"/admin/prices/{code}/rules/{r['id']}", headers=admin)
+    for r in client.get(f"/admin/prices/{code}/rules", headers=admin).json(): _del(client, admin, code, r["id"])
 
 def test_state_rule_matches_a_state_set_in_the_app(client, admin, riya):
     db = SessionLocal(); u = db.get(M.User, "usr_riya"); u.profile = {k: v for k, v in (u.profile or {}).items() if k != "state"}; db.commit(); db.close()
     assert client.patch("/me/profile", json={"state": "TN"}, headers=riya).status_code == 200            # the real route, not the column
-    client.post(f"/admin/prices/{CODE}/rules", json={"price": 300, "states": ["TN"], "note": "TN only"}, headers=admin)
+    _add(client, admin, CODE, {"price": 300, "states": ["TN"], "note": "TN only"})
     try: assert client.post("/pricing/quote", headers=riya, json={"items": [{"code": CODE}]}).json()["total"] == 300
     finally: _clear(client, admin)
 
 def test_shown_price_is_the_charged_price(client, admin, riya):
     client.patch("/me/profile", json={"state": "TN"}, headers=riya)
-    client.post(f"/admin/prices/{CODE}/rules", json={"price": 300, "states": ["TN"], "note": "TN only"}, headers=admin)
+    _add(client, admin, CODE, {"price": 300, "states": ["TN"], "note": "TN only"})
     try:
         show = lambda **k: next(i for i in client.get("/pricing", **k).json()["items"] if i["code"] == CODE)
         assert show(headers=riya)["price"] == client.post("/pricing/quote", headers=riya, json={"items": [{"code": CODE}]}).json()["total"] == 300
@@ -278,3 +292,72 @@ def test_admin_list_says_why_a_line_cannot_be_live(client, admin):
     it = {i["code"]: i for i in client.get("/admin/prices", headers=admin).json()["items"]}
     assert it["ads.cpc_per_valid_click"]["canBeLive"] and it[CODE]["whyNot"] is None
     assert not it["ads.hush_inbox_placement_rate"]["canBeLive"] and "proposed" in it["ads.hush_inbox_placement_rate"]["whyNot"]
+
+def test_rules_always_need_a_second_person(client, admin):
+    from tests.test_admin_roles import as_role
+    assert client.get("/admin/approvals/settings", headers=admin).json()["enabled"] is False      # the switch is OFF
+    ask = lambda: client.post(f"/admin/prices/{CODE}/rules", json={"price": 300, "note": "why not"}, headers=admin)
+    live = lambda: client.get(f"/admin/prices/{CODE}/rules", headers=admin).json()
+    r = ask(); rid = r.json()["request"]["id"]; url = f"/admin/prices/rule-requests/{rid}/approve"
+    assert r.status_code == 202 and live() == []                                                               # nothing changed yet
+    assert client.post(url, headers=admin, json={}).status_code == 403 and live() == []                        # owner can't approve their own
+    x = client.post(url, headers=as_role(client, "finance_viewer"), json={}); assert x.status_code == 403 and live() == []
+    assert client.post(url, headers=_second(client), json={}).json()["status"] == "executed" and len(live()) == 1
+    k = live()[0]["id"]; d = client.delete(f"/admin/prices/{CODE}/rules/{k}", headers=admin)
+    assert d.status_code == 202 and len(live()) == 1                                                           # still live until approved
+    no = client.post(f"/admin/prices/rule-requests/{d.json()['request']['id']}/reject", headers=_second(client), json={"note": "keep it"})
+    assert no.status_code == 200 and len(live()) == 1
+    _del(client, admin, CODE, k); assert live() == []
+
+def _ask(client, h, price=300): return client.post(f"/admin/prices/{CODE}/rules", json={"price": price, "note": "why not"}, headers=h).json()["request"]["id"]
+def _live(client, admin): return client.get(f"/admin/prices/{CODE}/rules", headers=admin).json()
+def _ok(client, rid): return client.post(f"/admin/prices/rule-requests/{rid}/approve", headers=_second(client), json={})
+
+def test_general_approvals_page_cannot_skip_pricing_approval(client, admin, monkeypatch):
+    from app import perms
+    from tests.test_admin_roles import as_role
+    rid = _ask(client, admin); h = as_role(client, "finance_admin"); real = perms.user_perms
+    monkeypatch.setattr(perms, "user_perms", lambda db, u: set(real(db, u)) - {"pricing.approve"})
+    out = client.post(f"/admin/approvals/requests/{rid}/approve", headers=h, json={})
+    assert out.json()["status"] == "failed" and _live(client, admin) == []
+
+def test_rule_request_is_visible_cancellable_and_expires(client, admin):
+    from app import makerchecker as MC
+    rid = _ask(client, admin); row = lambda h: next(x for x in client.get("/admin/prices/rule-requests", headers=h).json() if x["id"] == rid)
+    assert row(admin)["mine"] and not row(admin)["canApprove"] and row(_second(client))["canApprove"] and row(admin)["expiresAt"] > M.now_ms()
+    assert client.post(f"/admin/prices/rule-requests/{rid}/cancel", headers=_second(client)).status_code == 403
+    assert client.post(f"/admin/prices/rule-requests/{rid}/cancel", headers=admin).status_code == 200
+    assert _ok(client, rid).status_code == 409 and _live(client, admin) == []
+    old = _ask(client, admin); db = SessionLocal(); db.get(MC.ApprovalRequest, old).at = 1; db.commit(); db.close()
+    assert _ok(client, old).status_code == 409 and _live(client, admin) == []
+
+@pytest.mark.parametrize("change", ["price", "active", "rules"])
+def test_approval_fails_if_the_price_changed_meanwhile(client, admin, change):
+    rid = _ask(client, admin); db = SessionLocal(); i = db.get(PB.PriceItem, CODE); was = (i.price, i.active)
+    if change == "price": i.price = 400
+    elif change == "active": i.active = False
+    else: db.add(M.KV(ns="priceRules", key=CODE, value=[{"id": "z", "price": 100, "states": [], "zones": [], "startAt": None, "endAt": None, "note": "z", "at": 1}]))
+    db.commit(); db.close()
+    try: assert _ok(client, rid).json()["status"] == "failed" and "Ask again" in str(_ok_result(client, admin, rid))
+    finally:
+        db = SessionLocal(); i = db.get(PB.PriceItem, CODE); i.price, i.active = was; k = db.get(M.KV, ("priceRules", CODE))
+        if k: db.delete(k)
+        db.commit(); db.close()
+def _ok_result(client, admin, rid): return next(x for x in client.get("/admin/approvals/requests?status=failed", headers=admin).json() if x["id"] == rid)["result"]
+
+def test_same_request_cannot_run_twice_and_audit_names_both(client, admin):
+    rid = _ask(client, admin); assert _ok(client, rid).json()["status"] == "executed" and _ok(client, rid).status_code == 409 and len(_live(client, admin)) == 1
+    db = SessionLocal(); d = [x.detail for x in db.scalars(PB.select(M.Audit).where(M.Audit.action == "approval.executed")) if rid in x.detail]; db.close()
+    assert len(d) == 1 and "requested by" in d[0]; _clear(client, admin)
+
+def test_with_nobody_else_able_to_approve_it_waits(client, admin):
+    rid = _ask(client, admin)
+    for path in (f"/admin/prices/rule-requests/{rid}/approve", f"/admin/approvals/requests/{rid}/approve"):
+        assert client.post(path, headers=admin, json={}).status_code == 403
+    assert _live(client, admin) == [] and any(x["id"] == rid for x in client.get("/admin/prices/rule-requests", headers=admin).json())
+    client.post(f"/admin/prices/rule-requests/{rid}/cancel", headers=admin)
+
+def test_there_is_no_way_to_edit_or_replace_a_rule(client, admin):
+    w = sorted((m, r.path) for r in PB.router.routes if "/rules" in getattr(r, "path", "") and "/admin/prices" in r.path for m in r.methods if m not in ("GET", "HEAD"))
+    assert w == [("DELETE", "/admin/prices/{code}/rules/{rid}"), ("POST", "/admin/prices/{code}/rules")]
+    assert client.put(f"/admin/prices/{CODE}", json={"rules": [{"price": 1}]}, headers=admin).status_code in (400, 422) and _live(client, admin) == []

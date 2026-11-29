@@ -56,9 +56,9 @@ def needed(db: Session, action: str, amount: int = 0) -> bool:
     if action == "policy": return True  # no per-policy opt-out: with maker-checker on, loosening a safety policy always needs a second person
     return False
 
-def gate(db: Session, who: M.User, action: str, target: str, payload: dict, amount: int = 0, summary: str = "") -> JSONResponse | None:
+def gate(db: Session, who: M.User, action: str, target: str, payload: dict, amount: int = 0, summary: str = "", always: bool = False) -> JSONResponse | None:
     """Call at the top of a sensitive endpoint. Returns a 202 response (request created) or None (go ahead)."""
-    if target == "makerchecker.settings":
+    if target == "makerchecker.settings" or always:   # always: a second person even when maker-checker is off (owner decision per endpoint)
         if _executing.get(): return None
     elif not needed(db, action, amount): return None
     r = ApprovalRequest(action=action, target=target, payload=payload, amount=amount, summary=summary[:300], requested_by=who.id, requested_handle=who.handle)

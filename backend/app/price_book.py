@@ -313,7 +313,7 @@ def put_range(category: str, b: RangeIn, a: M.User = Depends(perm("pricing.appro
 
 # ---------------- location + time price rules (owner 29 Nov: admin complete control, item 4) ----------------
 # Per SKU, in KV ns priceRules. A rule = {id, states:[TN…], zones:[IN-SOUTH…], startAt, endAt (ms, IST dates in the
-# admin UI), price (paise), note}. Add/delete apply instantly; any amount ₹0–₹1,00,000 (owner decision 29 Nov), on live
+# admin UI), price (paise), note}. Add/delete ALWAYS need a second person (owner 29 Nov); any amount ₹0–₹1,00,000 (owner decision 29 Nov), on live
 # SKUs only, note required, every change audited. At quote time the most specific
 # matching rule wins (state > zone > all-India), newest first on a tie; the price is frozen into the quote line, so
 # accepted quotes and orders never change.
@@ -349,6 +349,51 @@ class RuleIn(BaseModel):
     zones: list[str] = Field(default_factory=list, max_length=20); startAt: int | None = None; endAt: int | None = None
     note: str = Field(default="", max_length=200)
 
+def _seen(db: Session, i: PriceItem) -> dict:
+    """What the requester was looking at. If any of it changed by approval time, the request fails and must be asked again."""
+    return {"price": i.price, "active": i.active, "slab": slab_of(db, i.code), "rules": rules(db, i.code)}
+
+# Their own routes under pricing permissions: the general approvals page needs finance.write, which finance_approver lacks.
+RULE_TARGETS = ("prices.rule_add", "prices.rule_delete")
+
+def _rule_request(db: Session, rid: str):
+    from . import makerchecker as MC
+    r = db.get(MC.ApprovalRequest, rid)
+    if not r or r.target not in RULE_TARGETS: raise HTTPException(404, "Request not found")
+    return r
+
+@router.get("/admin/prices/rule-requests")
+def rule_requests(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """Pending rule changes: who asked, what, and when each one expires. canApprove is false for your own."""
+    from . import makerchecker as MC
+    from .perms import user_perms
+    MC.expire_old(db); db.commit()
+    hrs = MC.settings(db)["expiryHours"]; may = a.role == "owner" or "pricing.approve" in user_perms(db, a)
+    return [{**MC.req_json(r), "expiresAt": r.at + hrs * 3_600_000, "mine": r.requested_by == a.id, "canApprove": may and r.requested_by != a.id}
+            for r in db.scalars(select(MC.ApprovalRequest).where(MC.ApprovalRequest.status == "pending", MC.ApprovalRequest.target.in_(RULE_TARGETS)).order_by(MC.ApprovalRequest.at))]
+
+class RuleNote(BaseModel): note: str = Field(default="", max_length=300)
+
+@router.post("/admin/prices/rule-requests/{rid}/approve")
+def rule_approve(rid: str, b: RuleNote | None = None, a: M.User = Depends(perm("pricing.approve")), db: Session = Depends(get_db)):
+    from . import makerchecker as MC
+    _rule_request(db, rid); return MC.req_json(MC.decide(db, rid, a, True, b.note if b else ""))
+
+@router.post("/admin/prices/rule-requests/{rid}/reject")
+def rule_reject(rid: str, b: RuleNote, a: M.User = Depends(perm("pricing.approve")), db: Session = Depends(get_db)):
+    from . import makerchecker as MC
+    if len(b.note.strip()) < 3: raise HTTPException(400, "Say why it's rejected")
+    _rule_request(db, rid); return MC.req_json(MC.decide(db, rid, a, False, b.note))
+
+@router.post("/admin/prices/rule-requests/{rid}/cancel")
+def rule_cancel(rid: str, a: M.User = Depends(perm("pricing.write")), db: Session = Depends(get_db)):
+    from . import makerchecker as MC
+    _rule_request(db, rid); r = db.get(MC.ApprovalRequest, rid, with_for_update=True, populate_existing=True)
+    if r.requested_by != a.id: raise HTTPException(403, "You can only cancel your own request")
+    if r.status != "pending": raise HTTPException(409, f"Request is {r.status}")
+    r.status, r.decided_by, r.decided_at, r.note = "rejected", a.handle, M.now_ms(), "cancelled by requester"
+    audit(db, a.handle, "approval.cancel", f"{r.id} {r.target}"); db.commit(); return MC.req_json(r)
+
 @router.get("/admin/prices/{code}/rules")
 def list_rules(code: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     _item(db, code); return rules(db, code)
@@ -364,6 +409,9 @@ def add_rule(code: str, b: RuleIn, a: M.User = Depends(perm("pricing.write")), d
     st = status_of(i.section, code)
     if st != "approved": raise HTTPException(409, f"{code}: {st} price — it is off, so a rule can't apply")
     if len(b.note.strip()) < 3: raise HTTPException(400, "Add a short note saying why (shown in the audit log)")
+    if b.endAt and b.endAt <= M.now_ms(): raise HTTPException(400, "That end date has already passed")
+    from . import makerchecker as MC   # owner, 29 Nov: adding or deleting a rule always needs a second person
+    if (g := MC.gate(db, a, "policy", "prices.rule_add", {"code": code, "seen": _seen(db, i), **b.model_dump()}, b.price, f"add price rule {code} ₹{b.price / 100:g} {','.join(b.states or b.zones) or 'all India'}: {b.note}", always=True)): return g
     rows = rules(db, code)
     if len(rows) >= 50: raise HTTPException(409, "Up to 50 rules per price")
     r = {"id": _uuid.uuid4().hex[:10], "price": b.price, "states": sorted({s.strip().upper() for s in b.states}), "zones": b.zones,
@@ -376,6 +424,9 @@ def add_rule(code: str, b: RuleIn, a: M.User = Depends(perm("pricing.write")), d
 def delete_rule(code: str, rid: str, a: M.User = Depends(perm("pricing.write")), db: Session = Depends(get_db)):
     rows = rules(db, code); keep = [r for r in rows if r["id"] != rid]
     if len(keep) == len(rows): raise HTTPException(404, "Rule not found")
+    from . import makerchecker as MC
+    i = _item(db, code); gone = next(r for r in rows if r["id"] == rid)
+    if (g := MC.gate(db, a, "policy", "prices.rule_delete", {"code": code, "rid": rid, "seen": _seen(db, i)}, gone["price"], f"delete price rule {code} ₹{gone['price'] / 100:g} {','.join(gone['states'] or gone['zones']) or 'all India'}: {gone.get('note', '')}", always=True)): return g
     db.merge(M.KV(ns="priceRules", key=code, value=keep)); audit(db, a.handle, "price.rule_delete", f"{code} {rid}"); db.commit()
     return {"deleted": rid}
 
@@ -617,5 +668,14 @@ def _register():
     from . import makerchecker as MC
     MC.register("prices.publish")(lambda db, p, ap: publish(PublishIn(**p), ap, db))
     MC.register("prices.rollback")(lambda db, p, ap: rollback(RollbackIn(**p), ap, db))
+    def may(db, ap):   # approvals are open to all finance staff; a price needs someone who may approve prices
+        from .perms import user_perms
+        if ap.role != "owner" and "pricing.approve" not in user_perms(db, ap): raise HTTPException(403, "Requires permission: pricing.approve")
+    def same(db, p):
+        i = db.get(PriceItem, p["code"], with_for_update=True, populate_existing=True)   # two approvals for one price: one at a time
+        if not i or _seen(db, i) != p["seen"]: raise HTTPException(409, "This price or its rules changed since the request. Ask again.")
+    def rule_add(db, p, ap): may(db, ap); same(db, p); return add_rule(p["code"], RuleIn(**{k: v for k, v in p.items() if k not in ("code", "seen")}), ap, db)
+    def rule_delete(db, p, ap): may(db, ap); same(db, p); return delete_rule(p["code"], p["rid"], ap, db)
+    MC.register("prices.rule_add")(rule_add); MC.register("prices.rule_delete")(rule_delete)
     MC.register("prices.range")(lambda db, p, ap: put_range(p["category"], RangeIn(**{k: v for k, v in p.items() if k != "category"}), ap, db))
 _register()

@@ -5,6 +5,7 @@ import { api, useApi } from '../api';
 
 export type Tier = { from: number; to?: number | null; unit: number };
 export type Slab = { type: string; amount?: number; unit?: number; per?: string; tiers?: Tier[]; bps?: number; min?: number; cap?: number; packs?: { qty: number; amount: number }[]; free?: number; then?: Slab };
+type RuleReq = { id: string; summary: string; requestedBy: string; expiresAt: number; mine: boolean; canApprove: boolean; payload: { code: string } };
 const TYPES = ['flat', 'per_unit', 'time', 'graduated', 'volume', 'pct_cap', 'package', 'free'];
 const rupee = (p?: number | null) => p == null ? '—' : `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const toP = (r: string) => Math.round(Number(r || 0) * 100);
@@ -74,23 +75,33 @@ export function SlabSimulator({ slab }: { slab: Slab }) {
 
 export function PriceRules({ code, canWrite, onChanged }: { code: string; canWrite: boolean; onChanged?: () => void }) {
   const rules = useApi<any[]>(`/admin/prices/${code}/rules`);
+  const pend = useApi<RuleReq[]>('/admin/prices/rule-requests'); const [why, setWhy] = useState<Record<string, string>>({});
+  const decide = async (id: string, what: 'approve' | 'reject' | 'cancel') => { setMsg(null); try { const r = await api<{ status: string; result?: { error?: string } }>(`/admin/prices/rule-requests/${id}/${what}`, { method: 'POST', body: what === 'cancel' ? undefined : { note: why[id] ?? '' } });
+    setMsg(r.status === 'failed' ? `Not applied: ${r.result?.error ?? 'it could not be carried out'}` : r.status === 'executed' ? 'Approved — live now' : 'Closed'); } catch (e: any) { setMsg(e?.message ?? String(e)); } pend.reload(); rules.reload(); onChanged?.(); };
   const [price, setPrice] = useState(''); const [states, setStates] = useState(''); const [zones, setZones] = useState('');
   const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [note, setNote] = useState(''); const [msg, setMsg] = useState<string | null>(null);
   const ist = (d: string) => d ? new Date(`${d}T00:00:00+05:30`).getTime() : null;
   const list = (v: string) => v.split(',').map(x => x.trim()).filter(Boolean);
-  const add = async () => { setMsg(null); try { await api(`/admin/prices/${code}/rules`, { method: 'POST', body: { price: toP(price), states: list(states).map(x => x.toUpperCase()), zones: list(zones), startAt: ist(from), endAt: ist(to), note } }); setMsg('Rule added — live now'); setPrice(''); rules.reload(); onChanged?.(); } catch (e: any) { setMsg(e?.message ?? String(e)); } };
-  const del = async (id: string) => { setMsg(null); try { await api(`/admin/prices/${code}/rules/${id}`, { method: 'DELETE' }); setMsg('Rule removed — live now'); rules.reload(); onChanged?.(); } catch (e: any) { setMsg(e?.message ?? String(e)); } };
+  const add = async () => { setMsg(null); try { await api(`/admin/prices/${code}/rules`, { method: 'POST', body: { price: toP(price), states: list(states).map(x => x.toUpperCase()), zones: list(zones), startAt: ist(from), endAt: ist(to), note } }); setMsg('Rule added'); setPrice(''); rules.reload(); onChanged?.(); } catch (e: any) { setMsg(e?.message ?? String(e)); pend.reload(); } };
+  const del = async (id: string) => { setMsg(null); try { await api(`/admin/prices/${code}/rules/${id}`, { method: 'DELETE' }); setMsg('Rule removed'); rules.reload(); onChanged?.(); } catch (e: any) { setMsg(e?.message ?? String(e)); } };
   const when = (ms?: number | null) => ms ? new Date(ms).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—';
   return (
     <div className="mt">
       <h4>Location & time rules</h4>
-      <p className="muted small">A matching rule replaces the base price and any tiers (slab): bulk buyers pay the rule price for every unit.</p>
+      <p className="muted small">A matching rule replaces the base price and any tiers (slab): bulk buyers pay the rule price for every unit. Adding or deleting a rule takes effect after a second person approves it.</p>
       {msg ? <p className="small" role="status">{msg}</p> : null}
       <table className="tbl small"><thead><tr><th>Price</th><th>Where</th><th>From</th><th>To</th><th>Note</th><th /></tr></thead><tbody>
         {(rules.data ?? []).map(r => <tr key={r.id}><td>{rupee(r.price)}</td><td>{r.states?.length ? r.states.join(', ') : r.zones?.length ? r.zones.join(', ') : 'All India'}</td><td>{when(r.startAt)}</td><td>{when(r.endAt)}</td><td>{r.note}</td>
           <td>{canWrite ? <button className="btn sm ghost" onClick={() => del(r.id)}>Delete</button> : null}</td></tr>)}
         {(rules.data ?? []).length === 0 ? <tr><td colSpan={6} className="muted">No rules — everyone pays the base price.</td></tr> : null}
       </tbody></table>
+      {(pend.data ?? []).filter(r => r.payload.code === code).map(r => <div className="row small" key={r.id} style={{ flexWrap: 'wrap', gap: 6 }}>
+        <b>Waiting for a second person:</b> <span>{r.summary}</span> <span className="muted">asked by {r.requestedBy} · expires {new Date(r.expiresAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>
+        {r.canApprove ? <><input placeholder="Note (needed to reject)" value={why[r.id] ?? ''} onChange={e => setWhy({ ...why, [r.id]: e.target.value })} aria-label="Decision note" />
+          <button className="btn sm prism" onClick={() => decide(r.id, 'approve')}>Approve</button>
+          <button className="btn sm ghost" disabled={(why[r.id] ?? '').trim().length < 3} onClick={() => decide(r.id, 'reject')}>Reject</button></> : null}
+        {r.mine ? <button className="btn sm ghost" onClick={() => decide(r.id, 'cancel')}>Cancel my request</button> : null}
+      </div>)}
       <div className="row mt" style={{ flexWrap: 'wrap', gap: 6 }}>
         <label className="small">₹ <input type="number" min={0} step={0.01} value={price} onChange={e => setPrice(e.target.value)} style={{ width: 90 }} /></label>
         <input placeholder="States (TN, KA) or blank" value={states} onChange={e => setStates(e.target.value)} aria-label="States" />
