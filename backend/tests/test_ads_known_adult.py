@@ -40,8 +40,8 @@ def the_preferences(S):
     with S() as db:
         u = db.get(M.User, "u5"); u.profile = {"teen": True}; u.social = YES; g = R.get_ad_prefs(u); assert g["personalized"] is False and not g["canPersonalize"] and "under 18" in g["explain"]
 def adults_only(S):
-    keep = R.CRV.servable, R.MEAS.allowed, R.BILL.can_spend, R.ZN.allowed
-    R.CRV.servable = R.MEAS.allowed = R.ZN.allowed = lambda *a: True; R.BILL.can_spend = lambda *a: 10
+    keep = R.CRV.servable, R.MEAS.allowed, R.BILL.can_spend, R.ZN.allowed, R._no_sale
+    R.CRV.servable = R.MEAS.allowed = R.ZN.allowed = lambda *a: True; R.BILL.can_spend = lambda *a: 10; R._no_sale = lambda *a: False      # the advertiser is not what is proved here
     c = lambda **t: N(id="c", placements=["feed"], start_at=0, end_at=10, targeting=t, spent=0, budget=5, daily_cap=0, pricing="cpm", advertiser_id="a")
     cat = sorted(R.RESTRICTED)[0]
     try:
@@ -52,7 +52,7 @@ def adults_only(S):
                 for p in MINORS: assert not go(p, **t), (p, t)
             assert go(ADULT, YES, interests=["food"]) and not go(ADULT, NO, interests=["food"]) and not go(ADULT, interests=["food"]) and not go(ADULT, YES, interests=["cars"])
             for p in MINORS: assert go(p) and not go(p, YES, interests=["food"]), p      # an ordinary ad: as before
-    finally: R.CRV.servable, R.MEAS.allowed, R.BILL.can_spend, R.ZN.allowed = keep
+    finally: R.CRV.servable, R.MEAS.allowed, R.BILL.can_spend, R.ZN.allowed, R._no_sale = keep
 def house_promotions_for_adults(S):
     from types import SimpleNamespace as N
     from app import promo_settings as PS

@@ -7,6 +7,7 @@ from sqlalchemy import select, func, or_, and_, delete, update
 from sqlalchemy.orm import Session
 from .config import CORS_ORIGINS, PLATFORM_FEE
 from .db import get_db, engine, Base
+from . import leaving as _leaving  # noqa: F401  its hook keeps the list of leaving accounts: never only by chance
 from . import models as M
 from .security import (hash_password, verify_password, password_ok, make_access, current_user, require, issue_approval, consume_approval, audit)
 from .score import loop_score

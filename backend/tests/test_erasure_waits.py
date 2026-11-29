@@ -221,15 +221,101 @@ def no_circle(S):
         with S() as db: assert T.request_delete(T.DeleteIn(confirm=U), None, get(db, U), db) == {"deleted": True}
     finally: T.ua = keep; t.join(10)
     assert out == ["other"]
-RULES = {"gone_for", "hidden_from", "leaving", "leaving_ids", "away_ids", "removed", "can_see", "viewable_post", "Viewer", "can_view", "profile_owner", "blocked_between", "blocked_ids", "blocked_set", "hidden_private"}
+def changed_in_place_is_seen(S):
+    from sqlalchemy.orm.attributes import flag_modified
+    setup(S, at=None)
+    for st, want in (({"deleteAt": 9}, True), ({"deleteAt": 0}, False)):
+        with S() as db: u = get(db, U); u.settings.update(st); flag_modified(u, "settings"); db.commit()
+        assert (q(S, lambda db: get(db, U)).settings["deleteAt"], U in q(S, LV.leaving_ids)) == (st["deleteAt"], want)
+    with S() as db: u = get(db, U); u.settings.update(deleteAt=9); db.commit()      # without saying so it isn't written at all (no MutableDict): account and list still agree
+    assert q(S, lambda db: get(db, U)).settings["deleteAt"] == 0 and U not in q(S, LV.leaving_ids)
+def repaired_in_pages_and_at_the_start(S):
+    import threading
+    setup(S); keep = LV.PAGE, T.SessionLocal; T.SessionLocal = S; LV.PAGE = 1
+    def lose():
+        with S() as db: get(db, OK).settings = {"deleteAt": 2**45}; db.commit(); [db.delete(db.get(M.KV, (LV.LIST, x))) for x in (U, OK)]; db.commit()
+    try:
+        lose()
+        with S() as db: assert LV.repair(db) == 2
+        lose(); stop = threading.Event(); stop.set(); T.purge_loop(stop); assert {U, OK} <= q(S, LV.leaving_ids)
+    finally: LV.PAGE, T.SessionLocal = keep; setup(S)
+STATES = {"leaving": lambda u: setattr(u, "settings", {"deleteAt": 2**45}), "erased": lambda u: setattr(u, "settings", {"deletedAt": 5}), "suspended": lambda u: setattr(u, "suspended", True)}
+class shop:
+    """Two advertisers (U and OK), each with a due approved fixed-price campaign, a running one, a boost and a lead form. The wallet is looked at."""
+    def __init__(self, S): self.S = S
+    def __enter__(self):
+        from app import models_ads as A, routes_advertisers as RA
+        self.A, self.RA, self.spent = A, RA, []; setup(self.S, at=None); self.wipe()
+        with self.S() as db:
+            for o in (U, OK):
+                if not db.get(A.Advertiser, "sh_" + o):
+                    old = db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == o))
+                    if old: db.delete(old); db.flush()
+                    db.add(A.Advertiser(id="sh_" + o, owner_id=o, business_name="n", email="a@example.com", category="shop", status="verified")); db.flush()
+                kw = dict(advertiser_id="sh_" + o, name="n", start_at=1, end_at=2**45, placements=["feed"], targeting={}, creative={})
+                db.add(A.Campaign(id="due_" + o, status="approved", pricing="fixed", budget=500, **kw)); db.add(A.Campaign(id="run_" + o, status="active", pricing="cpm", budget=500, **kw))
+                db.add(SB.SparkBoost(target_kind="post", target_id="p_" + o, author_id=o, kind="awarded", max_impressions=10, by="t", starts_at=1, ends_at=2**45))
+                f = LF.LeadForm(id="lf_" + o, owner_id=o, name="n", purpose="p", spec={}); db.add(f); db.flush(); db.add(LF.LeadPlacement(form_id=f.id, kind="qr", code="code_" + o))
+            db.commit()
+        self.keep = RA.BILL.can_spend, RA.wallet_add, RA.book_revenue, RA.CRV.servable, RA.MEAS.allowed, RA.ZN.allowed
+        RA.BILL.can_spend, RA.wallet_add, RA.book_revenue = (lambda *a: 10**9), (lambda db, adv, kind, n, **k: self.spent.append((adv, n, k.get("idem"))) or True), (lambda db, c, n, k: self.spent.append((c.id, n, k)))
+        RA.CRV.servable = RA.MEAS.allowed = RA.ZN.allowed = lambda *a: True; return self
+    def wipe(self):
+        with self.S() as db:
+            for o in (U, OK):
+                for c in ("due_" + o, "run_" + o):
+                    if x := db.get(self.A.Campaign, c): db.delete(x)
+                for b in db.scalars(select(SB.SparkBoost).where(SB.SparkBoost.author_id == o)): db.delete(b)
+                for l in db.scalars(select(LF.LeadPlacement).where(LF.LeadPlacement.form_id == "lf_" + o)): db.delete(l)
+                db.flush()
+                if f := db.get(LF.LeadForm, "lf_" + o): db.delete(f)
+            db.commit()
+    def doors(self, o):
+        """(did it start, is it served, is the boost live, is the form open) for this owner, and what was taken from their wallet."""
+        A, RA = self.A, self.RA; self.spent.clear()
+        with self.S() as db:
+            me = get(db, ME); d = db.get(A.Campaign, "due_" + o); RA.start_if_due(db, d, M.now_ms()); started = d.status == "active"; served = RA.eligible(db, me, db.get(A.Campaign, "run_" + o), "feed", M.now_ms())
+            live = bool(SB.live(db, "post", ["p_" + o])); form = not refused(lambda: LF._by_code(db, "code_" + o)); db.rollback()
+        return (started, served, live, form), [x for x in self.spent if x[0] in ("sh_" + o, "due_" + o)]
+    def __exit__(self, *a):
+        RA = self.RA; RA.BILL.can_spend, RA.wallet_add, RA.book_revenue, RA.CRV.servable, RA.MEAS.allowed, RA.ZN.allowed = self.keep; self.wipe()
+def the_four_money_doors(S):
+    with shop(S) as sh:
+        assert sh.doors(U)[0] == (True,) * 4 and sh.doors(U)[1]
+        for name, change in STATES.items():
+            with S() as db: u = get(db, U); u.suspended, u.settings = False, {}; change(u); db.commit()
+            assert sh.doors(U) == ((False,) * 4, []) and sh.doors(OK)[0] == (True,) * 4, name
+            with S() as db: u = get(db, U); u.suspended, u.settings = False, {}; db.commit()
+            assert sh.doors(U)[0] == (True,) * 4, name      # it comes back
+        with S() as db: assert LV.no_sale(db, None) and LV.no_sale(db, "nobody") and not LV.no_sale(db, OK) and not sh.RA.eligible(db, get(db, ME), sh.A.Campaign(id="x", advertiser_id="nobody", placements=["feed"], start_at=1, end_at=2**45, targeting={}), "feed", 5)
+def cancelled_comes_back_once(S):
+    with shop(S) as sh:
+        with S() as db: sh.RA.start_if_due(db, db.get(sh.A.Campaign, "due_" + U), M.now_ms()); db.commit()
+        n = len(sh.spent); assert n
+        for st in ({"deleteAt": 2**45}, {}):
+            with S() as db: get(db, U).settings = st; db.commit()
+            with S() as db: c = db.get(sh.A.Campaign, "due_" + U); sh.RA.start_if_due(db, c, M.now_ms()); db.commit(); assert c.status == "active"
+        assert len(sh.spent) == n      # not charged again
+        with S() as db: get(db, U).settings = {"deleteAt": 2**45}; db.get(sh.A.Campaign, "due_" + U).end_at = 2; db.commit()
+        with S() as db: get(db, U).settings = {}; db.commit(); c = db.get(sh.A.Campaign, "due_" + U); sh.RA.start_if_due(db, c, M.now_ms()); assert c.status == "completed" and len(sh.spent) == n; db.rollback()      # over meanwhile
+def after_a_real_erasure(S):
+    with shop(S) as sh:
+        with S() as db: T.purge_user(db, get(db, U), "system"); db.commit()
+        sh.spent.clear()
+        with S() as db: sh.RA.campaign_for_slot(db, get(db, ME), "feed"); db.commit()
+        assert not [x for x in sh.spent if x[0] in ("sh_" + U, "due_" + U, "run_" + U)] and [x for x in sh.spent if x[0] == "sh_" + OK]
+        with S() as db: assert (c := db.get(sh.A.Campaign, "due_" + U)) is None or (c.status, c.spent or 0) == ("approved", 0)
+    setup(S)
+RULES = {"gone_for", "hidden_from", "leaving", "leaving_ids", "away_ids", "removed", "can_see", "viewable_post", "Viewer", "can_view", "profile_owner", "hidden_private", "no_sale"}
+IN_ADDONS = {"blocked_between", "blocked_ids", "blocked_set"}      # leaving's own there (the import is looked at); in core files they know nothing of leaving and don't count
 CHATS = ("addons/routes_addons_b6.py", "addons/routes_addons_b7.py", "addons/routes_addons_b8.py", "addons/routes_addons_b9.py", "addons/routes_addons_b14.py", "addons/routes_addons_b15.py", "addons/routes_addons_b16.py", "addons/routes_addons_b17.py",
          "calls.py", "group_calls.py", "group_call_rooms.py", "routes_chat.py", "routes_groups.py", "routes_hush_settings.py", "routes_orbit.py")      # Hush: among people who are in a chat or friends, the name stays
 OWN = {"auth_otp.py:register_verify", "routes_identity.py:otp_verify", "routes_identity.py:accounts_for_email", "routes_security.py:mfa_verify"}      # the person themselves
-KEPT = {"routes_identity.py:friends": "friends keep the chat", "routes_social2.py:status_viewers": "Hush Moods, friends", "routes_social2.py:list_bans": "moderators", "routes_social2.py:mood_mutes": "one's own list",
+KEPT = {"routes_identity.py:friends": "friends keep the chat", "routes_identity.py:patch_friend": "one's own friend", "routes_social2.py:status_viewers": "Hush Moods, friends", "routes_social2.py:list_bans": "moderators", "routes_social2.py:mood_mutes": "one's own list",
         "routes_social2.py:hood_requests": "moderators", "addons/routes_addons_b11.py:bucket_mine": "oneself", "addons/routes_addons_b10.py:board": "behind profile_owner", "addons/routes_addons_b4.py:mentor_notes": "the pair of a mentorship",
         "addons/routes_addons_b4.py:mentor_note_add": "the pair of a mentorship", "addons/routes_addons_b3.py:wish_mine": "oneself", "routes_addons.py:tab_list": "a split among friends"}
 def every_door_asks(S):
-    """Who answers with another person asks one of the rules, or stands here with a reason. A renderer (…_json, who) is asked by whoever calls it."""
+    """Shows that a rule's NAME stands in the function, not that it decides: the proof are the cases above. Who answers with another person asks one of the rules, or stands here with a reason. A renderer (…_json, who) is asked by whoever calls it."""
     import ast, pathlib, app
     root, bad = pathlib.Path(app.__file__).parent, []
     for p in sorted(root.rglob("*.py")):
@@ -240,9 +326,9 @@ def every_door_asks(S):
         for f in [n for n in ast.walk(ast.parse(src)) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]:
             if f.name == "who" or f.name.endswith("_json") or f.name.startswith("admin"): continue
             names = {n.id for n in ast.walk(f) if isinstance(n, ast.Name)} | {a.name for n in ast.walk(f) if isinstance(n, ast.ImportFrom) for a in n.names}
-            if {n.func.id for n in ast.walk(f) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)} & {"user_json", "creator_json", "who"} and not names & RULES: bad.append(f"{rel}:{f.name}")
+            if {n.func.id for n in ast.walk(f) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)} & {"user_json", "creator_json", "who"} and not names & (RULES | (IN_ADDONS if rel.startswith("addons/") else set())): bad.append(f"{rel}:{f.name}")
     assert set(bad) == OWN | set(KEPT), (set(bad) ^ (OWN | set(KEPT)))
-CASES = [the_list_is_written_with_the_date, no_question_reads_all_people, no_word_of_theirs_under_posts, no_live_of_theirs, nothing_is_sent_with_their_name, the_wallet_is_not_touched, the_strong_lock_comes_first, no_circle, every_door_asks, hidden_at_once, cancelling_brings_everything_back, it_waits_for_money, an_odd_note_holds_nothing_up, a_question_that_fails_erases_nobody, suspended_and_waiting, at_once_waits_too, the_staff_wait_too, every_kind_has_words, nothing_more_is_sold_for_them]
+CASES = [the_four_money_doors, cancelled_comes_back_once, after_a_real_erasure, changed_in_place_is_seen, repaired_in_pages_and_at_the_start, the_list_is_written_with_the_date, no_question_reads_all_people, no_word_of_theirs_under_posts, no_live_of_theirs, nothing_is_sent_with_their_name, the_wallet_is_not_touched, the_strong_lock_comes_first, no_circle, every_door_asks, hidden_at_once, cancelling_brings_everything_back, it_waits_for_money, an_odd_note_holds_nothing_up, a_question_that_fails_erases_nobody, suspended_and_waiting, at_once_waits_too, the_staff_wait_too, every_kind_has_words, nothing_more_is_sold_for_them]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
 def test_rule(client, case):
     from app.db import SessionLocal

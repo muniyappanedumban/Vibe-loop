@@ -19,6 +19,10 @@ def gone_for(me: M.User | None, t: M.User | None) -> bool:
     """The ONE question before somebody is shown, named or written to outside a chat: not there, suspended, erased, or leaving (nobody is hidden from themselves)."""
     return t is None or bool(t.suspended) or bool((t.settings or {}).get("deletedAt")) or hidden_from(me, t)
 
+def no_sale(db: Session, uid: str | None) -> bool:
+    """The money doors (start of a campaign, serving, boosts, lead forms): nothing is sold or charged for an owner who is missing, suspended, erased or leaving."""
+    return gone_for(None, db.get(M.User, uid) if uid else None)
+
 def leaving_ids(db: Session) -> set[str]:
     """Everybody leaving, from the list beside users (the key of kv is (ns, key): an index range as long as the list, never a scan of users)."""
     return set(db.scalars(select(M.KV.key).where(M.KV.ns == LIST)))
@@ -46,9 +50,16 @@ def _keep_list(db: Session, ctx, instances) -> None:
     for u in [x for x in (*db.new, *db.dirty) if isinstance(x, M.User)]:
         if u.id and inspect(u).attrs.settings.history.has_changes(): _list(db, u)
 
+PAGE = 500
+def _dated(db: Session):
+    """Who has a deletion date at all, in pages: the database filters, so the work is as long as the list of leavers."""
+    last = ""
+    while rows := db.execute(select(M.User.id, M.User.settings).where(M.User.id > last, M.User.settings["deleteAt"].as_string().is_not(None)).order_by(M.User.id).limit(PAGE)).all():
+        yield from rows; last = rows[-1][0]
+
 def repair(db: Session) -> int:
-    """Hourly: the list against what the accounts say (what was set before the list existed, or by hand in the database). Each under the person's row."""
-    say = {i for i, s in db.execute(select(M.User.id, M.User.settings).where(M.User.settings.is_not(None))) if leaving(M.User(settings=s))}; n = 0
+    """Hourly, and when the process starts (two processes at once do no harm: each person is asked again under their row): the list against what the accounts say (what was set before the list existed, or by hand in the database). Each under the person's row."""
+    say = {i for i, s in _dated(db) if leaving(M.User(settings=s))}; n = 0
     for uid in say ^ leaving_ids(db):
         u = db.get(M.User, uid, with_for_update={"key_share": True}, populate_existing=True)
         if u: _list(db, u)

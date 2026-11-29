@@ -239,6 +239,11 @@ def purge_due(db: Session) -> int:
     return n
 
 def purge_loop(stop: threading.Event, every_sec: int = 3600):
+    from .leaving import repair
+    db = SessionLocal()      # at once: who was leaving before this version came is hidden now, not in an hour
+    try: repair(db)
+    except Exception: db.rollback(); log.exception("the list of leaving accounts wasn't repaired")
+    finally: db.close()
     while not stop.wait(every_sec):
         db = SessionLocal()
         try:
