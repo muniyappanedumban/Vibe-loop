@@ -18,7 +18,7 @@ from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
 from ..v2common import are_friends
-from ..routes_addons import on, need, push, who, conv_for, DAY
+from ..routes_addons import on, need, push, who, conv_for, DAY, push_always
 
 router = APIRouter()
 from ..perms import perm
@@ -219,7 +219,7 @@ def santa_act(sid: str, b: SantaAct, u: M.User = Depends(current_user), db: Sess
         if len(j) < 3: raise HTTPException(400, "At least 3 people must join before the draw")
         order = j[:]; random.SystemRandom().shuffle(order)  # one big cycle: everyone gives to the next — never to themselves
         x.pairs = {order[i]: order[(i + 1) % len(order)] for i in range(len(order))}; x.status = "drawn"
-        for m in j: push(m, f"Secret Santa drawn: {x.title}", "Open it to see who you're gifting", "SecretSanta", {"convId": x.conv_id})
+        for m in j: push_always(m, f"Secret Santa drawn: {x.title}", "Open it to see who you're gifting", "SecretSanta", {"convId": x.conv_id})
     x.joined = j; db.commit(); return santa_json(db, x, u.id)
 
 @router.delete("/addons/b7/santa/{sid}")
@@ -233,7 +233,7 @@ def santa_delete(sid: str, u: M.User = Depends(current_user), db: Session = Depe
 # =====================================================================
 LL = ("addons.hush.lendLog", "Lend Log")
 def lend_json(db: Session, x: B7Lend, me: str) -> dict:
-    return {"id": x.id, "item": x.item, "dueAt": x.due_at, "returned": x.returned, "returnedAt": x.returned_at, "at": x.at,
+    return {"id": x.id, "item": x.item, "dueAt": x.due_at, "returned": x.returned, "returnedAt": x.returned_at if x.returned else None, "at": x.at,
             "overdue": bool(x.due_at and not x.returned and x.due_at < now_ms()), "lender": who(db, x.lender_id), "borrower": who(db, x.borrower_id),
             "iLent": x.lender_id == me, "remindedAt": x.reminded_at}
 
@@ -256,17 +256,21 @@ def lend_list(cid: str, u: M.User = Depends(current_user), db: Session = Depends
     rows = db.scalars(select(B7Lend).where(B7Lend.conv_id == c.id, (B7Lend.lender_id == u.id) | (B7Lend.borrower_id == u.id)).order_by(B7Lend.returned, B7Lend.at.desc()))
     return {"entries": [lend_json(db, x, u.id) for x in rows], "members": [who(db, m) for m in _others(c, u.id)]}
 
-def _lend_mine(db: Session, lid: str, u: M.User) -> B7Lend:
+def _lend_mine(db: Session, lid: str, u: M.User, takes_away: bool = False) -> B7Lend:
     x = db.get(B7Lend, lid)
     if not x or u.id not in (x.lender_id, x.borrower_id): raise HTTPException(404, "Entry not found")
-    conv_for(db, x.conv_id, u); return x
+    conv_for(db, x.conv_id, u, takes_away); return x
 
 @router.post("/addons/b7/lends/{lid}/returned")
 def lend_returned(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, *LL); x = _lend_mine(db, lid, u)
+    need(db, u, *LL); x = _lend_mine(db, lid, u, takes_away=True)
     if u.id != x.lender_id: raise HTTPException(403, "Only the lender can confirm it came back")
-    x.returned = not x.returned; x.returned_at = now_ms() if x.returned else None; db.commit()
-    if x.returned: push(x.borrower_id, "Marked returned", f"{u.name} got {x.item} back — thanks!", "LendLog", {"convId": x.conv_id})
+    x = db.get(B7Lend, lid, with_for_update=True, populate_existing=True)
+    if not x: raise HTTPException(404, "Entry not found")
+    x.returned = not x.returned; first = x.returned and not x.returned_at   # returned_at stays when it is taken back: so it is told once, not at every turn
+    if first: x.returned_at = now_ms()
+    db.commit()
+    if first: push_always(x.borrower_id, "Marked returned", f"{x.item} was marked as returned", "LendLog", {"convId": x.conv_id})
     return lend_json(db, x, u.id)
 
 @router.post("/addons/b7/lends/{lid}/remind")

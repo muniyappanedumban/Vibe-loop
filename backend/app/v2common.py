@@ -110,6 +110,10 @@ def followed_by(db: Session, uid: str) -> list[str]:
 def blocked_between(db: Session, a: str, b: str) -> bool:
     return db.scalar(select(M.Edge).where(M.Edge.kind == "block", or_(and_(M.Edge.user_id == a, M.Edge.target == b), and_(M.Edge.user_id == b, M.Edge.target == a)))) is not None
 
+def blocked_pair(db: Session, c: M.Conv) -> bool:
+    """A chat of two who blocked each other, whichever of them: nothing new goes into it and nothing rings."""
+    m = list(dict.fromkeys(c.members or [])); return not c.group and len(m) == 2 and blocked_between(db, m[0], m[1])
+
 def can_message(db: Session, me: M.User, target: M.User):
     """Raise 403 if `me` may not start a conversation / friend request with `target`."""
     if blocked_between(db, me.id, target.id): raise HTTPException(403, "You can't message this person")

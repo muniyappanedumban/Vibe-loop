@@ -17,7 +17,7 @@ from ..db import get_db
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
-from ..routes_addons import on, need, push, who
+from ..routes_addons import on, need, push, who, push_always
 
 router = APIRouter()
 from ..perms import perm
@@ -575,7 +575,7 @@ def need_withdraw(vid: str, u: M.User = Depends(current_user), db: Session = Dep
     s = db.scalar(select(B13Signup).where(B13Signup.need_id == vid, B13Signup.user_id == u.id))
     if not s: raise HTTPException(404, "You haven't signed up")
     was = s.status; db.delete(s); db.commit()
-    if was == "confirmed": push(n.user_id, "A volunteer dropped out", f"{u.name} can no longer make {n.title[:60]}", "LendAHandNeed", {"id": n.id})
+    if was == "confirmed": push_always(n.user_id, "A volunteer dropped out", f"Someone can no longer make {n.title[:60]}", "LendAHandNeed", {"id": n.id})
     return need_json(db, n, u, True)
 
 class DecideIn(BaseModel): confirm: bool
@@ -589,8 +589,13 @@ def signup_decide(sid: str, b: DecideIn, u: M.User = Depends(current_user), db: 
     if b.confirm and s.status != "confirmed":
         conf = db.scalar(select(func.count()).select_from(B13Signup).where(B13Signup.need_id == n.id, B13Signup.status == "confirmed")) or 0
         if conf >= n.slots: raise HTTPException(409, "All slots are already filled")
-    s.status = "confirmed" if b.confirm else "declined"; db.commit()
-    push(s.user_id, "You're confirmed to volunteer" if b.confirm else "Volunteer sign-up update",
+    s = db.get(B13Signup, sid, with_for_update=True, populate_existing=True)
+    if not s: raise HTTPException(404, "Sign-up not found")
+    s.status = "confirmed" if b.confirm else "declined"
+    k = db.get(M.KV, ("b13_told", s.id)); told = list(((k.value if k else None) or {}).get("told") or []); first = s.status not in told   # each answer is told once, however often it is turned over
+    if first: db.merge(M.KV(ns="b13_told", key=s.id, value={"told": [*told, s.status]}))
+    db.commit()
+    if first: push_always(s.user_id, "You're confirmed to volunteer" if b.confirm else "Volunteer sign-up update",
          f"{n.title[:60]} · {n.place[:40]}" if b.confirm else f"The organiser couldn't fit you in for {n.title[:60]}", "LendAHandNeed", {"id": n.id})
     return need_json(db, n, u, True)
 
@@ -608,7 +613,7 @@ def need_delete(vid: str, u: M.User = Depends(current_user), db: Session = Depen
     n = db.get(B13Need, vid)
     if not n or n.user_id != u.id: raise HTTPException(404, "Need not found")
     for s in db.scalars(select(B13Signup).where(B13Signup.need_id == vid, B13Signup.status != "declined")):
-        push(s.user_id, "A volunteering need was cancelled", n.title[:80], "LendAHand")
+        push_always(s.user_id, "A volunteering need was cancelled", n.title[:80], "LendAHand")
     db.delete(n); db.commit(); return {"ok": True}
 
 @router.get("/admin/addons/b13/needs")
