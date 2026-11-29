@@ -11,8 +11,34 @@ def _tables(): return {t for t, _ in T._user_fk_columns() if t != "users" and t 
 def test_every_table_is_classified_once():
     assert sorted(_tables() - X.classified()) == [], "classify new tables in app/export_tables.py"
     assert sorted(X.classified() - _tables()) == []
-    assert not X.OWN & set(X.TWO) and not X.OWN & X.STAFF and not set(X.TWO) & X.STAFF and set(X.DROP) <= X.OWN
+    assert not set(X.OWN) & set(X.TWO) and not set(X.OWN) & X.STAFF and not set(X.TWO) & X.STAFF and set(X.DROP) <= set(X.OWN)
 
+
+def test_every_column_of_an_own_row_is_placed_once():
+    assert {t: u for t in X.OWN if (u := X.unplaced(Base.metadata.tables[t]))} == {}
+    for t in X.OWN: assert set(X.OWN[t]) | set(X.DROP.get(t, [])) == set(Base.metadata.tables[t].columns.keys()), t
+
+
+def test_a_new_column_is_left_out_and_noticed():
+    from sqlalchemy import Column, MetaData, String
+    t = Base.metadata.tables["drafts"].to_metadata(MetaData()); t.append_column(Column("brand_new", String(9)))
+    assert "brand_new" not in X.columns(t, "user_id") and X.unplaced(t) == ["brand_new"]
+
+
+def test_no_secret_column_is_given():
+    for t, cols in X.OWN.items(): assert not [c for c in cols if any(x in c.lower() for x in T.EXPORT_SECRET_COLS)], t
+
+
+# JSON can hold anything: each one that is given was read where it is written (29 Nov 2026) and holds only what the person entered or chose.
+JSON_READ = {"assets.versions", "b10_poll_questions.options", "b11_truth_games.statements", "b12_fits.items", "b13_lang_profiles.speaks",
+             "b13_lang_profiles.learning", "b13_questions.tags", "b14_polls.options", "b16_pack_templates.items", "b17_help_contacts.contacts", "b17_plan_polls.slots",
+             "b3_goals.steps", "b4_recipes.ingredients", "b4_recipes.steps", "b5_polls.options", "b6_dice.options", "b8_emergency_cards.contacts", "b9_budgets.categories", "collections.items",
+             "creator_monetization.features", "drafts.body", "highlights.spark_ids", "lead_forms.spec", "statuses.media"}
+
+
+def test_json_columns_are_given_only_after_reading():
+    from sqlalchemy import JSON
+    assert {f"{t}.{c}" for t, cols in X.OWN.items() for c in cols if isinstance(Base.metadata.tables[t].c[c].type, JSON)} == JSON_READ
 
 def test_the_lists_name_real_columns():
     fk = {}
@@ -57,7 +83,7 @@ def test_every_two_person_row_keeps_the_other_side_out():
 
 
 def test_an_unclassified_table_is_left_out_and_named(monkeypatch):
-    monkeypatch.setattr(X, "OWN", X.OWN - {"drafts"})
+    monkeypatch.setattr(X, "OWN", {t: c for t, c in X.OWN.items() if t != "drafts"})
     with SessionLocal() as db: out, missing = T.export_other_tables(db, "u4")
     assert "drafts" in missing and "drafts" not in out
 
