@@ -25,3 +25,12 @@ test('a held link opens once and expires', () => {
   h.put(p); t = 1000; assert.equal(h.take(), null);
   h.put(p); h.put(parseIncoming('vibeloop://p/2')); assert.deepEqual(h.take(), { kind: 'resolve', url: 'vibeloop://p/2' });
 });
+test('a fragment does not lose a payment return', () => {
+  assert.deepEqual(parseIncoming('vibeloop://open/PaymentResult?orderId=o1#_=_'), { kind: 'open', target: { route: 'PaymentResult', params: { orderId: 'o1' } } });
+  none('vibeloop://open/Call#?orderId=o1');
+});
+test('only post and profile app links are resolved, and never with a query', () => {
+  for (const u of ['vibeloop:///open/Call', 'vibeloop://user@open/Call', 'vibeloop://x/open/Call', 'vibeloop://p/a/b', 'vibeloop://p/', 'vibeloop://@', 'https://', 'https://?x']) none(u);
+  assert.deepEqual(parseIncoming('https://s.example/p/1?token=secret#x'), { kind: 'resolve', url: 'https://s.example/p/1' });
+  assert.deepEqual(parseIncoming('vibeloop://p/1?token=secret'), { kind: 'resolve', url: 'vibeloop://p/1' });
+});
