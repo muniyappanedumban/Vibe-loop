@@ -61,15 +61,25 @@ def get_paths(routes, prefix=""):
 
 def _bad(text): return [m for m in (MARK, OTHER, MARK.split("/")[-1], OTHER.split("/")[-1]) if m in text]
 
+PARTS = 6   # the walk is long: one part per test, so no single one comes near CI's time limit
+def walk_paths() -> list[str]:
+    return [p for p in sorted(set(get_paths(app.routes))) if not p.startswith(("/docs", "/openapi", "/redoc"))]
+def part_of(paths: list[str], n: int) -> list[str]: return paths[n::PARTS]
+
+def test_unit_the_parts_are_exactly_every_route_once():
+    paths = walk_paths(); parts = [part_of(paths, n) for n in range(PARTS)]; got = [p for x in parts for p in x]
+    assert len(paths) > 600 and {"/posts/{pid}", "/feed/v2", "/bootstrap"} <= set(paths)
+    assert len(got) == len(set(got)) == len(paths) and set(got) == set(paths)
+    assert max(map(len, parts)) - min(map(len, parts)) <= 1 and len(paths) >= len(set(get_paths(app.routes))) - 5      # only the documentation pages are left out
+
+@pytest.mark.parametrize("n", range(PARTS))
 @pytest.mark.parametrize("who", ["author", "other", "admin", "nobody"])
-def test_no_get_route_contains_the_marker(client, riya, admin, who, monkeypatch):
+def test_no_get_route_contains_the_marker(client, riya, admin, who, n, monkeypatch):
     for k in BASE["features"]: monkeypatch.setitem(BASE["features"], k, BASE["features"][k] if isinstance(BASE["features"][k], dict) else True)   # switched-off routes too
     _seed("usr_riya"); h = {"author": riya, "other": login(client, "u1@demo.vibeloop.app"), "admin": admin, "nobody": {}}[who]
     client.raise_server_exceptions = False; bad, ok, seen = [], 0, 0
     val = {"pid": "pe_shown", "post_id": "pe_shown", "uid": "usr_riya", "cid": "usr_riya", "handle": "riya.makes", "tag": "pewalk", "key": "pewalk"}
-    paths = sorted(set(get_paths(app.routes))); assert len(paths) > 600 and {"/posts/{pid}", "/feed/v2", "/bootstrap"} <= set(paths)
-    for tpl in paths:
-        if tpl.startswith(("/docs", "/openapi", "/redoc")): continue
+    for tpl in part_of(walk_paths(), n):
         names = re.findall(r"{(\w+)(?::\w+)?}", tpl)
         for pid in ("pe_shown", "pe_duet") if names else ("",):
             path = re.sub(r"{(\w+)(?::\w+)?}", lambda m: pid if m[1] in ("pid", "post_id", "id", "tid", "key") else val.get(m[1], pid), tpl)
@@ -78,7 +88,21 @@ def test_no_get_route_contains_the_marker(client, riya, admin, who, monkeypatch)
                 seen += "pe_shown" in x.text or OUT in x.text
                 if _bad(x.text): bad.append(f"{x.status_code} {path}{q}")
     assert not bad, bad
-    if who in ("author", "other"): assert ok > 100 and seen >= 5, (ok, seen)     # the walk must really have met the post
+    SEEN[who][n] = (ok, seen)
+    if who in ("author", "other"): assert ok > 100 // PARTS // 2, (ok, seen)     # this part really got answers; that the walk met the post is checked below
+
+SEEN: dict = {w: {} for w in ("author", "other", "admin", "nobody")}
+@pytest.mark.parametrize("who", ["author", "other"])
+def test_the_whole_walk_met_the_post(client, riya, who, monkeypatch):
+    """The sums the undivided walk asserted: over 100 answers and the post met at least 5 times. Parts not run in this process (xdist, -k) can't be
+    summed; then the routes that matter are asked here, so this never passes on nothing."""
+    if len(SEEN[who]) == PARTS:
+        assert sum(o for o, _ in SEEN[who].values()) > 100 and sum(s for _, s in SEEN[who].values()) >= 5, SEEN[who]; return
+    for k in BASE["features"]: monkeypatch.setitem(BASE["features"], k, BASE["features"][k] if isinstance(BASE["features"][k], dict) else True)
+    _seed("usr_riya"); h = riya if who == "author" else login(client, "u1@demo.vibeloop.app"); seen = 0
+    for path in ("/posts/pe_shown", "/bootstrap", "/feed/v2?mode=fresh&limit=50", "/feed/v2?kind=video", "/users/usr_riya/posts", "/search?q=pewalk", "/posts/pe_shown/render"):
+        x = client.get(path, headers=h); seen += "pe_shown" in x.text or OUT in x.text; assert not _bad(x.text), path
+    assert seen >= 5, seen
 
 def test_the_routes_that_matter_show_the_post_without_it(client, riya):
     _seed("usr_riya"); u1 = login(client, "u1@demo.vibeloop.app")
