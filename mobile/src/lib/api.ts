@@ -4,7 +4,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { safeStorage } from './safeStorage';
-import { clean, noteIn, noteOut, withJournal } from './sessionJournal';
+import { drop, noteIn, noteOut, settle, taken, withJournal } from './sessionJournal';
 import { endUnused, markNewcomer } from './newcomer';
 import { closeScreens } from './switching';
 import { inTime } from './safeStorage';
@@ -26,8 +26,8 @@ type Session = { apiUrl: string; mode: 'none' | 'online' | 'demo'; module: 'soci
   token: string | null; lastSync: number | null; error: string | null;
   setApiUrl: (u: string) => void; setMode: (m: Session['mode']) => void; setModule: (m: Session['module']) => void };
 /** The account list on disk is never replaced before it has been read. */
-export const sessionDisk = safeStorage('vibeloop-session', raw => withJournal(raw, () => sessionDisk.write()));
-const sessionRaw = { ...sessionDisk.raw, setItem: async (k: string, v: string) => { if (await sessionDisk.raw.setItem(k, v)) await clean(); } };
+export const sessionDisk = safeStorage('vibeloop-session', raw => withJournal(raw, { token: secure.get, clear: id => secure.set('rt.' + id, null), forget: async id => { await secure.set(id, null); await secure.set('rt.' + id, null); purgeOutbox?.(id); } }, () => sessionDisk.write()));
+const sessionRaw = { ...sessionDisk.raw, setItem: async (k: string, v: string) => { const written = taken(); if (await sessionDisk.raw.setItem(k, v)) await written(); } };
 const goneHere = new Set<string>();   // signed out before the list was read: not taken back from it
 export const useSession = create<Session>()(persist(set => ({
   apiUrl: DEFAULT_URL, mode: 'none', module: 'social', accounts: [], activeId: null, email: null, token: null, lastSync: null, error: null,
@@ -53,19 +53,23 @@ const readSecure = async (k: string): Promise<string | null> => (Platform.OS ===
 export async function saveAccountToken(acc: Account, t: string, refresh?: string | null) {
   const before = useSession.getState();
   if (!before.accounts.some(a => a.id === acc.id) && before.accounts.length >= MAX_ACCOUNTS) throw new ApiError(0, `You can keep up to ${MAX_ACCOUNTS} accounts on this device. Remove one first.`);
+  let rec: string;
   try {
     if (!before.accounts.some(a => a.id === acc.id)) await inTime(markNewcomer(AsyncStorage, readSecure, acc.id), SIGN_IN_MS.ms);   // before anything of the sign-in is stored; never removed
-    if (!sessionDisk.ready()) await noteIn(acc);
+    rec = await noteIn(acc);
   } catch (e: any) {
     endUnused(before.apiUrl, t);
     throw new ApiError(0, /^This phone/.test(e?.message ?? '') ? e.message : 'Your phone’s storage isn’t answering. Please restart the app and try again.');
   }
   goneHere.delete(acc.id);
-  if (refresh) await secure.set('rt.' + acc.id, refresh);  // EM-20-006: one-time refresh token, kept with the access token; only once the account has a place
-  await secure.set(acc.id, t);
+  try {
+    if (refresh) await secure.set('rt.' + acc.id, refresh);  // EM-20-006: one-time refresh token, kept with the access token; only once the account has a place
+    await secure.set(acc.id, t);
+  } catch (e) { drop(rec); endUnused(before.apiUrl, t); throw e; }
   const on = useSession.getState().activeId; if (on && on !== acc.id) await closeScreens('add');
   signIns.set(acc.id, signInOf(acc.id) + 1);
   const s = useSession.getState(); const exists = s.accounts.some(a => a.id === acc.id);
+  settle(rec);
   moveTo(acc.id, () => useSession.setState({ accounts: exists ? s.accounts.map(a => (a.id === acc.id ? acc : a)) : [...s.accounts, acc], activeId: acc.id, token: t, mode: 'online' }));
 }
 export async function activateAccount(id: string) {
@@ -79,8 +83,10 @@ let purgeOutbox: ((account: string) => void) | undefined;
 export const registerOutboxPurge = (fn: (account: string) => void) => { purgeOutbox = fn; };
 export async function forgetAccount(id: string) {
   if (useSession.getState().activeId === id) await closeScreens('out');
-  if (!sessionDisk.ready()) { goneHere.add(id); await noteOut(id).catch(() => {}); }
+  if (!sessionDisk.ready()) goneHere.add(id);
+  const rec = await secure.get(id).then(t => noteOut(id, t)).catch(() => null);   // can't be written: signed out all the same
   await secure.set(id, null); await secure.set('rt.' + id, null); purgeOutbox?.(id); const s = useSession.getState(); const rest = s.accounts.filter(a => a.id !== id);
+  settle(rec);
   const out = () => useSession.setState({ accounts: rest, ...(s.activeId === id ? { activeId: null, token: null, mode: 'none' as const } : {}) });
   s.activeId === id ? moveTo(null, out) : out();
 }

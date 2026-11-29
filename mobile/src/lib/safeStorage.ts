@@ -19,7 +19,7 @@ export function safeStorage(name: string, fix?: (raw: string | null) => Promise<
     raw: {
       getItem: async (key: string) => { const one = (async () => {
         let v = await AsyncStorage.getItem(key);
-        if (v !== null) try { if (typeof JSON.parse(v) !== 'object') throw 0; } catch { await AsyncStorage.setItem(name + '.broken', v); v = null; }
+        if (v !== null) try { const j = JSON.parse(v); if (j === null) v = null; else if (typeof j !== 'object' || Array.isArray(j)) throw 0; } catch { await AsyncStorage.setItem(name + '.broken', v); v = null; }
         return fix ? fix(v) : v;
       })(); reads = [...reads.slice(-5), one]; const v = await inTime(first(reads), READ_MS.ms); reads = []; return v; },   // a read that answers late is taken too, whichever try it belonged to
       /** false: not written yet (the list hasn't been read, or the storage refused): it is tried again with the state of that moment. */
