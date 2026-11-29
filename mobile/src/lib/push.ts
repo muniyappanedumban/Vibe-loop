@@ -6,6 +6,7 @@ import { call } from './api';
 import { feature } from './config';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSession } from './api';
+import NetInfo from '@react-native-community/netinfo';
 import { pushOwner, type Rec } from './pushOwner';
 
 const REC = 'vibeloop.pushOwner';
@@ -41,6 +42,7 @@ export function startPushAuto(nav: { navigate: (r: string, p?: any) => void; isR
   useSession.subscribe((st, prev) => { if (st.token && (st.activeId !== prev.activeId || (!prev.token && st.token))) tryReg(); });   // a switch or a sign-in: this phone is that account's now
   AppState.addEventListener('change', (s: string) => { if (s === 'active') tryReg(); });
   setTimeout(tryReg, 4000);
+  NetInfo.addEventListener(st => { if (st.isConnected && st.isInternetReachable !== false) tryReg(); });   // a switch made without a connection is put right as soon as there is one
   // Tap on a notification → open the screen it points to (data.route / data.params from the server).
   const open = (resp: any) => {
     const d = resp?.notification?.request?.content?.data ?? {};
