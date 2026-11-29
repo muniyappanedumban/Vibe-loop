@@ -20,7 +20,9 @@ def test_overview_and_telemetry(client, admin, riya):
         assert all("usr_riya" not in str(k.value) for k in db.query(M.KV).filter(M.KV.ns == "pulse"))  # no ids stored
 
 
-def test_retention_and_api_usage(client, admin, riya):
+def test_retention_and_api_usage(client, admin, riya, monkeypatch):
+    from app import pulse as P
+    monkeypatch.setattr(P, "_API", {})   # counters live as long as the process: start clean (top-50 page, 2,000-route cap)
     from app.db import SessionLocal
     from app import models as M, activity as AC
     DAY = 86_400_000; t0 = M.now_ms() - 40 * DAY
@@ -36,5 +38,5 @@ def test_retention_and_api_usage(client, admin, riya):
     big = [c for c in r if isinstance(c.get("size"), int) and c["size"] >= 25]
     assert big and big[0]["d1"] == 0.4 and big[0]["d30"] == 0.2
     client.get("/app-config")
-    u = client.get("/admin/pulse/api-usage?limit=500", headers=admin).json()
+    u = client.get("/admin/pulse/api-usage", headers=admin).json()
     assert any(x["route"] == "GET /app-config" and x["calls"] >= 1 for x in u["routes"])
