@@ -44,7 +44,7 @@ test('only own names are tabs', () => {
 test('the vault tab counts as the vault screen it shows', () => {
   assert.equal(canonicalTab('VaultTab'), 'HushVault');
   const app = read('App.tsx');
-  assert.match(app, /VaultTab: HushVault\b/);
+  assert.match(app, /VaultTab: gate\('HushVault', HushVault\)/);   // and Screen Switches for HushVault cover the tab too
   assert.match(app.match(/^const trackRoute.*$/m)![0], /canonicalTab\(/);
 });
 // lib/quietRules.ts comes with fix/web-url-allowlist-dendo-80; until it is merged this is shown as skipped, not passed.
