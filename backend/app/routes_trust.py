@@ -154,10 +154,16 @@ def erase_steps(db: Session, uid: str) -> list[str]:
     """Deletes what is only about this person, step by step, each on its own. Returns the steps that failed. Safe to run again."""
     from sqlalchemy import text
     from . import erase_extra
-    done = {t for t, _ in PURGE_DELETE}; left = []
-    for table, col in [*PURGE_DELETE, *PURGE_EXTRA, *((t, c) for t, c in _user_fk_columns() if t not in done and t not in PURGE_KEEP and t != "users")]:
-        if not erase_extra._try(db, f"{table}.{col}", lambda: db.execute(text(f'DELETE FROM "{table}" WHERE "{col}" = :u'), {"u": uid})): left.append(f"{table}.{col}")
+    done = {t for t, _ in PURGE_DELETE}
+    todo = [*PURGE_DELETE, *PURGE_EXTRA, *((t, c) for t, c in _user_fk_columns() if t not in done and t not in PURGE_KEEP and t != "users")]
+    for _ in range(2):   # twice: a row another of these tables still pointed at can be deleted once that one is gone
+        todo = [(t, c) for t, c in todo if not erase_extra._try(db, f"{t}.{c}", lambda: db.execute(text(f'DELETE FROM "{t}" WHERE "{c}" = :u'), {"u": uid}))]
+    left = [f"{t}.{c}" for t, c in todo]
     return left + erase_extra.run(db, uid)
+
+def erase_again(db: Session, uid: str) -> list[str]:
+    from . import erase_extra
+    return erase_steps(db, uid) + erase_extra.files_left(db, uid, again=True)
 
 def purge_user(db: Session, u: M.User, by: str):
     """Erase personal data now. Idempotent. Content that others may reference is hidden + detached rather than deleted."""
@@ -170,6 +176,7 @@ def purge_user(db: Session, u: M.User, by: str):
         names.append(media_name(mf)); mf.scan_status = "blocked"; mf.scan_note = "owner deleted"
     from . import storage
     storage.erase(names, db)   # local files, and in s3 mode the objects; an S3 delete that fails is queued and retried
+    left += erase_extra.files_left(db, uid)
     short = uid[-8:]
     u.email = f"deleted+{short}@invalid"; u.handle = f"@deleted_{short}"; u.name = "Deleted account"; u.password_hash = "!deleted"
     for attr in ("city", "cover", "pronouns", "state", "links", "phone"):
@@ -199,7 +206,7 @@ def purge_due(db: Session) -> int:
             if at and not u.settings.get("deletedAt") and at <= now: purge_user(db, u, "system"); n += 1   # asked again: it may have been cancelled meanwhile
             db.commit()
         except Exception as e: db.rollback(); log.error("erasing an account failed (%s); tried again next time", type(e).__name__)
-    erase_extra.retry(db, erase_steps)
+    erase_extra.retry(db, erase_again)
     return n
 
 def purge_loop(stop: threading.Event, every_sec: int = 3600):

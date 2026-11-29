@@ -84,7 +84,7 @@ def remember(db: Session, uid: str, left: list[str], by: str):
         v = {"left": sorted(set(left)), "since": old.get("since") or now, "at": now, "tries": int(old.get("tries") or 0) + 1}
         if r: r.value = v
         else: db.add(M.KV(ns=LEFT_NS, key=uid, value=v))
-        audit(db, by, "privacy.purge_incomplete", f"{uid}: {', '.join(v['left'])}"[:300])
+        if old.get("left") != v["left"]: audit(db, by, "privacy.purge_incomplete", f"{uid}: {', '.join(v['left'])}"[:300])
     elif r: db.delete(r); audit(db, by, "privacy.purge_complete", f"{uid} after {int(old.get('tries') or 0) + 1} tries")
 
 def retry(db: Session, steps) -> int:
@@ -96,8 +96,29 @@ def retry(db: Session, steps) -> int:
             v = r.value if r and isinstance(r.value, dict) else {}
             if r and M.now_ms() - int(v.get("at") or 0) >= pause(int(v.get("tries") or 1)): remember(db, key, steps(db, key), "system"); n += 1
             db.commit()
-        except Exception as e: db.rollback(); log.error("a later erasure step failed (%s)", type(e).__name__)
+        except Exception as e: db.rollback(); log.error("a later erasure step failed (%s)", type(e).__name__); _count(db, key)
     return n
+
+def _count(db: Session, key: str):
+    """A try that broke outside the steps was undone with everything else: it is counted on its own, so the pause grows and staff see it."""
+    try:
+        r = db.scalar(select(M.KV).where(M.KV.ns == LEFT_NS, M.KV.key == key).with_for_update(skip_locked=True).execution_options(populate_existing=True))
+        if r:
+            v = r.value if isinstance(r.value, dict) else {}; now = M.now_ms()
+            r.value = {"left": v.get("left") or ["(the retry itself)"], "since": v.get("since") or now, "at": now, "tries": int(v.get("tries") or 0) + 1}
+        db.commit()
+    except Exception as e: db.rollback(); log.error("a failed erasure try could not be counted (%s)", type(e).__name__)
+
+def files_left(db: Session, uid: str, again: bool = False) -> list[str]:
+    """Files on this machine that are still there after storage.erase (which says nothing when a file can't be removed). `again` tries those first.
+    Objects in S3 have their own queue and sweep (storage.retry_deletes)."""
+    import os
+    from . import storage
+    from .routes_trust import media_name
+    def here(): return [n for n in {media_name(f) for f in db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == uid))} if os.path.lexists(os.path.join(storage._media_dir(), n))]
+    names = here()
+    if names and again: storage.erase(names, db); names = here()
+    return ["files"] if names else []
 
 def left_list(db: Session) -> list[dict]:
     now = M.now_ms(); out = []

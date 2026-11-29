@@ -25,6 +25,9 @@ def due(S, *ids, at=5):
     with S() as db:
         for i in ids: u = db.get(M.User, i); u.settings = {**(u.settings or {}), "deleteAt": at}
         db.commit()
+def media(db):
+    f = M.MediaFile(id="mf_retry", owner_id=A, mime="image/jpeg", size=1, sha256="0" * 64)
+    db.add(f); db.flush(); return f
 def left(S):
     with S() as db: return {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == E.LEFT_NS))}
 def post(S, i):
@@ -50,7 +53,7 @@ def fails_always(S, mp):
     quiet(mp); c = clock(mp); seed(S, A); due(S, A); b = Break(mp); go(S); t0 = c[0]; at = []
     for _ in range(24 * 12): c[0] += HOUR; n = b.n; go(S); at += [(c[0] - t0) // HOUR] if b.n > n else []
     assert at[:6] == [1, 3, 7, 15, 31, 55] and all(y - x == 24 for x, y in zip(at[5:], at[6:]))      # 1, 2, 4, 8, 16 h, then once a day, for ever
-    v = left(S)[A]; assert v["since"] == t0 and v["tries"] == 1 + len(at) and len(audits(S, "privacy.purge_incomplete")) == 1 + len(at)
+    v = left(S)[A]; assert v["since"] == t0 and v["tries"] == 1 + len(at) and len(audits(S, "privacy.purge_incomplete")) == 1
 
 def twice(S, mp):
     quiet(mp); clock(mp); seed(S, A); due(S, A); assert go(S) == 1 and go(S) == 0 and left(S) == {} and post(S, A) == ("", None)
@@ -83,12 +86,98 @@ def a_retry_that_raises_never_stops_the_others(S, mp):
         if uid == A: raise RuntimeError("x")
         return real(db, uid)
     mp.setattr(RT, "erase_steps", bad); go(S); assert set(left(S)) == {A} and post(S, B) == ("", None)
-    mp.setattr(RT, "erase_steps", real); go(S); assert left(S) == {}
+    mp.setattr(RT, "erase_steps", real); go(S); assert set(left(S)) == {A}      # that try was counted too, so the pause is longer
+    c[0] += 2 * HOUR; go(S); assert left(S) == {}
 
 def a_table_step_is_remembered_too(S, mp):
     quiet(mp); c = clock(mp); seed(S, A); due(S, A); mp.setattr(RT, "PURGE_DELETE", [*RT.PURGE_DELETE, ("no_such_table", "user_id")]); go(S)
     v = left(S)[A]; assert v["left"] == ["no_such_table.user_id"] and post(S, A) == ("", None)      # the rest was done
     mp.setattr(RT, "PURGE_DELETE", RT.PURGE_DELETE[:-1]); c[0] += HOUR; go(S); assert left(S) == {}
+
+def said_again_only_when_the_set_changes(S, mp):
+    quiet(mp); c = clock(mp); seed(S, A); due(S, A); b = Break(mp); go(S); c[0] += 48 * HOUR; go(S); assert len(audits(S, "privacy.purge_incomplete")) == 1
+    mp.setattr(RT, "PURGE_DELETE", [*RT.PURGE_DELETE, ("no_such_table", "user_id")]); c[0] += 48 * HOUR; go(S); c[0] += 48 * HOUR; go(S)
+    assert len(audits(S, "privacy.purge_incomplete")) == 2 and left(S)[A]["tries"] == 4
+
+def a_try_that_breaks_outside_the_steps_is_counted(S, mp):
+    quiet(mp); c = clock(mp); seed(S, A); due(S, A); b = Break(mp); go(S); real = E.remember; n = []
+    def bad(*a): n.append(1); raise RuntimeError("secret words")
+    mp.setattr(E, "remember", bad); t0 = c[0]
+    for _ in range(8): c[0] += HOUR; go(S)
+    v = left(S)[A]; assert len(n) == 3 and v["tries"] == 4 and v["left"] == ["posts"] and v["since"] == t0 and v["at"] == t0 + 7 * HOUR      # at 1, 3, 7 h
+    with S() as db: r = db.get(M.KV, (E.LEFT_NS, A)); r.value = []; db.commit()
+    go(S); assert left(S)[A]["left"] == ["(the retry itself)"] and left(S)[A]["tries"] == 1
+    mp.setattr(E, "remember", real); b.on = False; c[0] += 48 * HOUR; go(S); assert left(S) == {} and post(S, A) == ("", None)
+
+def children_that_point_at_it_are_done_in_the_same_run(S, mp):
+    """The first time a step may fail because another of these tables still points at it; the second pass does it, and nothing is written down."""
+    quiet(mp); clock(mp); seed(S, A); due(S, A); real = E._try; seen = []
+    def once(db, what, f):
+        if what == "sparks.author_id": seen.append(what); return False if len(seen) == 1 else real(db, what, f)
+        return real(db, what, f)
+    mp.setattr(E, "_try", once); go(S); assert len(seen) == 2 and left(S) == {}
+
+def a_file_that_stays_is_listed_and_tried_again(S, mp, tmp=None):
+    import os, tempfile
+    from app import storage
+    c = clock(mp); seed(S, A); due(S, A)
+    with tempfile.TemporaryDirectory() as d:
+        mp.setattr(storage, "_media_dir", lambda: d); mp.setattr(storage, "is_s3", lambda: False); real = storage._quiet_remove; mp.setattr(storage, "_quiet_remove", lambda p: None)
+        with S() as db: f = media(db); from app.routes_trust import media_name; name = media_name(f); db.commit()
+        open(os.path.join(d, name), "w").write("x"); go(S); assert left(S)[A]["left"] == ["files"] and gone(S, A)
+        c[0] += HOUR; go(S); assert left(S)[A]["tries"] == 2
+        mp.setattr(storage, "_quiet_remove", real); c[0] += 48 * HOUR; go(S); assert left(S) == {} and not os.listdir(d)
+
+def steps():
+    done = {t for t, _ in RT.PURGE_DELETE}
+    return [*RT.PURGE_DELETE, *RT.PURGE_EXTRA, *((t, c) for t, c in RT._user_fk_columns() if t not in done and t not in RT.PURGE_KEEP and t != "users"), *E.TABLES]
+
+def fill(db, uid, other):
+    """One row in every table a step deletes from, its parents, and one child for every table that points at such a row (made by someone else)."""
+    import re
+    import sqlalchemy as sa
+    from app.db import Base
+    md = Base.metadata.tables; n = [0]
+    def value(c, why):
+        if c.name in why: return why[c.name]
+        for fk in c.foreign_keys:
+            t = fk.column.table
+            if t.name == "users": return other
+            if c.nullable and not c.primary_key: return None
+            return row(t, {})[fk.column.name]
+        for k in c.table.constraints:      # "col IN ('a', …)": the first of them
+            m = isinstance(k, sa.CheckConstraint) and re.search(rf"\b{c.name}\s+IN\s*\(\s*'([^']*)'", str(k.sqltext), re.I)
+            if m: return m[1]
+        n[0] += 1; ty = c.type
+        if isinstance(ty, sa.Boolean): return False
+        if isinstance(ty, (sa.Integer, sa.BigInteger)): return n[0]
+        if isinstance(ty, sa.JSON): return {}
+        if isinstance(ty, (sa.Float, sa.Numeric)): return 1
+        if isinstance(ty, sa.LargeBinary): return b"x"
+        if isinstance(ty, (sa.Date, sa.DateTime)): import datetime; return datetime.datetime(2026, 1, 1)
+        return f"f{n[0]}"[:getattr(ty, "length", None) or 40]
+    def row(t, why):
+        v = {c.name: value(c, why) for c in t.columns if c.name in why or c.primary_key or not c.nullable}; db.execute(t.insert().values(**v)); return v
+    made = set()
+    for t, c in steps():
+        if t == "users": continue
+        r = row(md[t], {c: uid}); made.add((t, c))
+        for ch in md.values():
+            for fk in ch.foreign_keys:
+                if fk.column.table.name == t and fk.column.name in r: row(ch, {fk.parent.name: r[fk.column.name]})
+    db.commit(); return made
+
+def every_step_works_on_a_filled_database(S, mp):
+    """A step that fails by design would keep an account incomplete for ever."""
+    from sqlalchemy import text
+    quiet(mp); clock(mp); seed(S, A)
+    with S() as db:
+        db.add(M.User(id="u_other", email="o@x.in", handle="@o_other", name="o", password_hash="x", hue=1, settings={})); db.commit()
+        made = fill(db, A, "u_other"); assert len(made) == len(set(steps()))
+        for t, c in made: assert db.execute(text(f'select count(*) from "{t}" where "{c}" = :u'), {"u": A}).scalar(), (t, c)
+    due(S, A); assert go(S) == 1 and left(S) == {}
+    with S() as db:
+        for t, c in made: assert not db.execute(text(f'select count(*) from "{t}" where "{c}" = :u'), {"u": A}).scalar(), (t, c)
 
 def cancelled_meanwhile(S, mp):
     """Cancelled after the list was made: what counts is what the locked row says. Done in the same session, so it works on every database."""
@@ -119,12 +208,27 @@ def an_odd_row_is_repaired(S, mp):
         go(S); assert left(S) == {}, v
 
 ALL = [fails_once_then_works, fails_always, twice, stopped_in_between, stopped_in_a_retry, one_account_never_stops_another, a_retry_that_raises_never_stops_the_others, a_table_step_is_remembered_too, cancelled_meanwhile,
+       said_again_only_when_the_set_changes, a_try_that_breaks_outside_the_steps_is_counted, children_that_point_at_it_are_done_in_the_same_run, a_file_that_stays_is_listed_and_tried_again, every_step_works_on_a_filled_database,
        nothing_personal_is_kept, the_list, an_odd_row_is_repaired]
 
 
 # ---- no database ----
 @pytest.mark.parametrize("tries,h", [(0, 1), (1, 1), (2, 2), (3, 4), (5, 16), (6, 24), (7, 24), (10_000, 24), (-3, 1)])
 def test_pause(tries, h): assert E.pause(tries) == h * HOUR
+
+
+def test_nothing_blocks_a_step():
+    """Nothing points at a row a step deletes without going with it, so no step fails for good. A new table that breaks this is seen here."""
+    from app.db import Base
+    md = Base.metadata.tables; seen = {t for t, _ in steps()}; todo = list(seen); blocked = []
+    while todo:
+        t = todo.pop()
+        for ch in md.values():
+            for fk in ch.foreign_keys:
+                if fk.column.table.name != t: continue
+                if (fk.ondelete or "").upper() not in ("CASCADE", "SET NULL"): blocked.append((t, ch.name))
+                elif fk.ondelete.upper() == "CASCADE" and ch.name not in seen: seen.add(ch.name); todo.append(ch.name)
+    assert not blocked and not {"journal_lines", "journal_entries", "audit_log"} & seen and not set(RT.PURGE_KEEP) & seen      # the first three refuse every delete
 
 
 # ---- with the app ----
