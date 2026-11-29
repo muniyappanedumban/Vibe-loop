@@ -50,13 +50,11 @@ export const SIGN_IN_MS = { ms: 5_000 };
 export const signInOf = (id: string) => signIns.get(id) ?? 0;
 /** What the vault's own keys are read with (not `secure`, that is for tokens). */
 const readSecure = async (k: string): Promise<string | null> => (Platform.OS === 'web' ? (globalThis as any).localStorage?.getItem(k) ?? null : SecureStore.getItemAsync(k));
-/** 'unmarked': the phone's storage is full; signed in, but perhaps not after a restart. */
 export async function saveAccountToken(acc: Account, t: string, refresh?: string | null) {
   const before = useSession.getState();
   if (!before.accounts.some(a => a.id === acc.id) && before.accounts.length >= MAX_ACCOUNTS) throw new ApiError(0, `You can keep up to ${MAX_ACCOUNTS} accounts on this device. Remove one first.`);
-  let m: 'marked' | 'unmarked' = 'marked';
   try {
-    if (!before.accounts.some(a => a.id === acc.id)) m = await inTime(markNewcomer(AsyncStorage, readSecure, acc.id), SIGN_IN_MS.ms);   // before anything of the sign-in is stored; never removed
+    if (!before.accounts.some(a => a.id === acc.id)) await inTime(markNewcomer(AsyncStorage, readSecure, acc.id), SIGN_IN_MS.ms);   // before anything of the sign-in is stored; never removed
     if (!sessionDisk.ready()) await noteIn(acc);
   } catch (e: any) {
     endUnused(before.apiUrl, t);
@@ -69,7 +67,6 @@ export async function saveAccountToken(acc: Account, t: string, refresh?: string
   signIns.set(acc.id, signInOf(acc.id) + 1);
   const s = useSession.getState(); const exists = s.accounts.some(a => a.id === acc.id);
   moveTo(acc.id, () => useSession.setState({ accounts: exists ? s.accounts.map(a => (a.id === acc.id ? acc : a)) : [...s.accounts, acc], activeId: acc.id, token: t, mode: 'online' }));
-  return m;
 }
 export async function activateAccount(id: string) {
   const read = async () => { const t = await secure.get(id); if (!t) throw new ApiError(401, 'Session expired for this account — sign in again'); return t; };

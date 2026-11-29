@@ -2,7 +2,6 @@ import { botFields } from './botcheck';
 // Server is the source of truth when signed in. Screens update local state optimistically, then `bg()` sends the
 // change; any failure triggers a full re-sync from /bootstrap so the app never shows a state the server rejected.
 import { useCallback } from 'react';
-import { Alert, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { call, online, useSession, saveAccountToken, activateAccount, forgetAccount, signInOf, isAccountChanged } from './api';
 import { onLeave, same, scope } from './accountScope';
@@ -46,12 +45,9 @@ export const replacePost = (p: any) => useSocial.setState(s => ({ posts: s.posts
 export const replaceChat = (c: any) => useSocial.setState(s => ({ chats: s.chats.map(x => (x.id === c.id ? c : x)) }));
 
 const toAccount = (u: any): import('./api').Account => ({ id: u.id, handle: u.handle, name: u.name, hue: u.hue ?? 280 });
-/** Outside every screen: the sign-in screen leaves at once. */
-const tell = (text: string) => { if (Platform.OS === 'web') (globalThis as any).alert?.(text); else Alert.alert?.(text); };
 async function finishLogin(r: any) {
-  const m = await switching(() => saveAccountToken(toAccount(r.user), r.token, r.refreshToken));   // refused (no place): nothing changed, nothing emptied
+  await switching(() => saveAccountToken(toAccount(r.user), r.token, r.refreshToken));   // refused (no place): nothing changed, nothing emptied
   useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {}); await bootstrap();
-  if (m === 'unmarked') tell('Your phone’s storage is full, so you may not stay signed in.');
   return r.user;
 }
 export type OtpTicket = { sent: boolean; channel: string; to: string; expiresIn: number; demoCode?: string; resendIn?: number };
