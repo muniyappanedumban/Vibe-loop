@@ -58,7 +58,7 @@ large user counts and says what already supports it; it is not a claim that the 
 ```
 cd backend && .venv/bin/alembic upgrade head          # demo data, on your own computer only: python -m app.seed, then alembic stamp head (it refuses on a server; --reset has its own limits, see app/seed_password.py)
 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8787
-.venv/bin/python -m pytest -q                          # uses postgresql+psycopg://localhost/vibeloop_test
+DATABASE_URL=postgresql+psycopg://<user>@127.0.0.1:<port>/vibeloop_test .venv/bin/python -m pytest -q   # throwaway database: all tables are dropped
 ```
 Environment variables: `backend/.env.example`. Security model and production checklist: `docs/SECURITY.md`.
 
