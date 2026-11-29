@@ -145,3 +145,4 @@ test('bar, captions and buttons share one set of sizes', () => {
   const s = read('../src/components/MediaViewer.tsx'); assert.doesNotMatch(s, /bottom \+ \d|top \+ 60/);
   assert.ok(LY.bar >= LY.buttons + 44 && LY.barHeight >= 44);
 });
+test('the viewer asks for the shared seek bar', () => assert.match(readFileSync(new URL('../src/components/MediaViewer.tsx', import.meta.url), 'utf8'), /sound seek seekBottom=\{/));

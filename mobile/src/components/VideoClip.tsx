@@ -22,7 +22,7 @@ export function CaptionView({ c }: { c: Caption }) {
 // muted: fixed mute (feed cards, previews). sound: use the remembered Flick sound setting and show the speaker button.
 // localSound: feed cards — muted until the viewer taps the speaker; unmuting one clip mutes every other feed clip (one voice at a time).
 // once: a one-time link (Zap): no HLS lookup, no playback statistics. onReady: first frame, once per clip. onError: the clip can't be loaded.
-// seek: play/pause and a seek bar inside the trim (viewer only). seekBottom: its distance from the bottom. ctlTop: top of the speaker button (64 without it).
+// seek: play/pause and a seek bar inside the trim, never on a `once` clip (a Zap can't be wound back). seekBottom: its distance from the bottom. ctlTop: top of the speaker button (64 without it).
 // active: false pauses the clip (off-screen pages), so two clips never play sound together.
 let voiceOwner: symbol | null = null; const voiceSubs = new Set<() => void>();
 function useLocalVoice(on: boolean) {
@@ -87,7 +87,7 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
     <View style={{ width: '100%', height: h, backgroundColor: '#000', overflow: 'hidden' }}>
       <VideoView player={player} style={StyleSheet.absoluteFill} contentFit={fit} nativeControls={false} onFirstFrameRender={() => { if (!cb.current.ready) { cb.current.ready = true; cb.current.onReady?.(); } }} />
       <LensOverlay lens={lens} city={city} />
-      {seek ? <SeekBar player={player} t={t} trimStart={e.trimStart} trimEnd={e.trimEnd} paused={paused} onPaused={setPaused} bottom={seekBottom} /> : null}
+      {seek && !once ? <SeekBar player={player} t={t} trim={tr} paused={paused} onPaused={setPaused} bottom={seekBottom} /> : null}
       {cap ? <CaptionView c={cap} /> : null}
       {sound && stream.renditions.length ? <Pressable onPress={() => { const opts = ['auto', ...stream.renditions]; setQuality(opts[(opts.indexOf(quality) + 1) % opts.length]); }} hitSlop={12} accessibilityRole="button"
         accessibilityLabel={`Video quality: ${quality === 'auto' ? 'automatic' : quality}. Tap to change`} style={[s.snd, { top: ctlTop == null ? 108 : ctlTop + 44, width: undefined, paddingHorizontal: 10 }]}>

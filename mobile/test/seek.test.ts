@@ -30,7 +30,7 @@ test('after letting go, old reports are ignored until the player is near or 1 s'
 // Read from the source: these screens can't be rendered in node.
 const clip = read('../src/components/VideoClip.tsx'), bar = read('../src/components/SeekBar.tsx');
 test('a clip without seek is as today: no bar, speaker at 64 and quality at 108', () => {
-  assert.match(clip, /seek = false/); assert.match(clip, /\{seek \? <SeekBar /); assert.match(clip, /snd: \{ position: 'absolute', right: 14, top: 64,/); assert.match(clip, /top: ctlTop == null \? 108 : ctlTop \+ 44/); assert.match(clip, /ctlTop == null \? null : \{ top: ctlTop \}/);
+  assert.match(clip, /seek = false/); assert.match(clip, /\{seek && !once \? <SeekBar /); assert.match(clip, /snd: \{ position: 'absolute', right: 14, top: 64,/); assert.match(clip, /top: ctlTop == null \? 108 : ctlTop \+ 44/); assert.match(clip, /ctlTop == null \? null : \{ top: ctlTop \}/);
 });
 test('paused goes through the one playing value, and telemetry does not see it', () => {
   assert.match(clip, /const wants = autoPlay && active && fg; const playing = wants && !paused;/);
@@ -42,7 +42,10 @@ test('the bar takes its own touches, seeks on release only, and is adjustable', 
   assert.equal(bar.match(/player\.currentTime =/g)!.length, 1); assert.doesNotMatch(bar.slice(bar.indexOf('onPanResponderMove'), bar.indexOf('onPanResponderRelease')), /currentTime|\.to\(/);
   assert.match(bar, /accessibilityRole="adjustable"/); assert.match(bar, /'increment'/); assert.match(bar, /height: 44/);
 });
-test('the viewer asks for the bar', () => assert.match(read('../src/components/MediaViewer.tsx'), /sound seek seekBottom=\{/));
+test('one bar, never on a one-time clip, with its ends from trimOf', () => {
+  assert.equal(clip.match(/<SeekBar /g)!.length, 1); assert.match(clip, /const tr = trimOf\(e\);/); assert.match(clip, /<SeekBar player=\{player\} t=\{t\} trim=\{tr\}/); assert.match(bar, /K\.range\(dur, trim\?\.a, trim\?\.b\)/);
+  assert.doesNotMatch(bar, /trimStart|trimEnd/); assert.equal(clip.match(/accessibilityRole="adjustable"/), null);
+});
 test('a screen reader is not told the time every second', () => {
   assert.equal(K.spoken(null, 3, false), 3); assert.equal(K.spoken(3, 4, false), 3); assert.equal(K.spoken(3, 13, false), 13);
   assert.equal(K.spoken(3, 4, true), 4); assert.equal(K.spoken(20, 1, false), 1);   // paused or moved; looped back
@@ -50,7 +53,7 @@ test('a screen reader is not told the time every second', () => {
 test('the bar and the loop agree about the trim', async () => {
   const { trimOf } = await import('../src/lib/trim.ts');
   for (const [a, b] of [[10, 20], [10, 0], [20, 10], [0, 20], [0, 0], [10, 60]]) {
-    const t = trimOf({ trimStart: a, trimEnd: b }), r = K.range(60, a, b)!; assert.equal(r.a, t?.a ?? 0); assert.equal(r.b, t?.b || 60);
+    const t = trimOf({ trimStart: a, trimEnd: b }), r = K.range(60, a, b)!; assert.equal(r.a, t?.a ?? 0); assert.equal(r.b, t?.b || 60); assert.deepEqual(K.range(60, t?.a, t?.b), r);
   }
   assert.match(clip, /addListener\('playToEnd'[^\n]*if \(playing\) player\.play\(\)/);   // a paused clip isn't restarted
 });
