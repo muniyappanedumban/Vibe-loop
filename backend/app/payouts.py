@@ -16,7 +16,7 @@ from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
 from . import crypto_store as C
-from .security import current_user, audit, require
+from .security import current_user, audit
 from .perms import perm
 
 router = APIRouter()
@@ -198,8 +198,9 @@ def send_screen(pid: str | None = None, a: M.User = Depends(FIN), db: Session = 
 class ScreenIn(BaseModel): on: bool
 
 @router.put("/admin/payouts/send-screen")
-def put_send_screen(b: ScreenIn, a: M.User = Depends(require("owner")), db: Session = Depends(get_db)):
+def put_send_screen(b: ScreenIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """Owner only, audited. Off until the owner allows live payouts. Hides or shows the screen, nothing else."""
+    if a.role != "owner": raise HTTPException(403, "Only the owner can change this")
     db.merge(M.KV(ns="money", key="payoutSendScreen", value={"on": b.on})); audit(db, a.handle, "payout.send_screen", str(b.on)); db.commit(); return {"on": b.on}
 
 class SendIn(BaseModel): provider: Literal["razorpayx", "cashfreePayouts", "sandbox"]
@@ -214,6 +215,8 @@ def send_payout(pid: str, b: SendIn, a: M.User = Depends(FIN), db: Session = Dep
     p = locked(db, pid)
     if not p: raise HTTPException(404, "Payout not found")
     if p.status != "approved": raise HTTPException(409, f"Only approved payouts can be sent (status: {p.status})")
+    from .v2common import payouts_stopped
+    payouts_stopped(db)   # before anything is asked of a second person, claimed or sent; also when an approval is carried out
     k = db.get(CreatorKyc, p.creator_id)
     if not k or k.status != "verified": raise HTTPException(409, "The creator's payout details (KYC) aren't verified")
     from . import sandbox
@@ -241,7 +244,9 @@ def send_payout(pid: str, b: SendIn, a: M.User = Depends(FIN), db: Session = Dep
         audit(db, by, "payout.refused" if refused else "payout.unclear", f"{pid} {str(e) if isinstance(e, ProviderError) else type(e).__name__}"[:300])
         if not clear: _alert(db, p, f"{b.provider} gave no clear answer; the money may have been sent")
         db.commit()
-        if clear: raise HTTPException(502, str(e))
+        if clear:
+            from .pay_orders import PayError
+            raise PayError(502, str(e), "payout_refused")   # the code says it is OUR answer: a proxy's own 502 has none
         raise HTTPException(503, "The provider gave no clear answer, so the money may have been sent. It can't be sent again from here; its webhook settles it, and the provider's dashboard shows it")
     p = locked(db, pid); t = db.get(PayoutTransfer, pid, populate_existing=True)
     if res.get("ref") and not t.ref: t.ref = str(res["ref"])[:80]

@@ -501,7 +501,7 @@ function Payouts() {
     const killed = !!kill.data!.payouts?.on;
     const pend = r.data!.filter(p => p.status === 'pending_review');
     return <>
-      {killed && <div className="banner bad">Payout kill switch is engaged — the API refuses payout decisions. Disarm it on the Flags page.</div>}
+      {killed && <div className="banner bad">Payouts are stopped (kill switch): the API refuses new requests, approving and sending. Rejecting still works. A payout a provider already has is not stopped. Disarm it on the Flags page.</div>}
       <NotReady>Each decision needs a one-time approval token issued by the API (single use, bound to this payout and decision). Approving records the decision and notifies the creator.</NotReady>
       <PayoutRail />
       {sending ? <PayoutSend key={sending} id={sending} close={() => setSending(null)} changed={r.reload} /> : null}
@@ -511,7 +511,7 @@ function Payouts() {
             <td className="r">{pending?.id === p.id ? <div className="confirm"><span>Approval token <code>{pending.tokenId}</code> · expires {when(pending.expiresAt)}</span>
               <button disabled={busy} className={'btn sm ' + (pending.decision === 'approved' ? 'prism' : 'danger')} onClick={confirm}>Confirm {pending.decision === 'approved' ? 'approve' : 'reject'}</button>
               <button className="btn sm ghost" onClick={() => setPending(null)}>Cancel</button></div>
-              : <div className="row end"><button disabled={killed || busy} className="btn sm prism" onClick={() => request(p.id, 'approved')}>Approve</button><button disabled={killed || busy} className="btn sm ghost" onClick={() => request(p.id, 'rejected')}>Reject</button></div>}</td></tr>)}
+              : <div className="row end"><button disabled={killed || busy} className="btn sm prism" onClick={() => request(p.id, 'approved')}>Approve</button><button disabled={busy} className="btn sm ghost" onClick={() => request(p.id, 'rejected')}>Reject</button></div>}</td></tr>)}
           {!pend.length && <tr><td colSpan={5} className="empty">Nothing awaiting approval.</td></tr>}
         </tbody></table>
       </Card>

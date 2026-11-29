@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { SendConfirm } from './PayoutSend';
 
 type Req = { id: string; action: string; target: string; payload: unknown; amount: number | null; summary: string; status: string;
   requestedBy: string; decidedBy: string | null; note: string; result: unknown; at: number; decidedAt: number | null; mine: boolean; look?: string; stuck?: boolean };
@@ -15,6 +16,7 @@ export function Approvals() {
   const { Card, Pill } = KIT;
   const [status, setStatus] = useState<'pending' | 'executing' | 'unclear' | 'executed' | 'failed' | 'rejected' | 'expired' | 'closed'>('pending');
   const list = useApi<Req[]>(`/admin/approvals/requests?status=${status}`);
+  const [ok, setOk] = useState<Record<string, boolean>>({});
   const need = useApi<{ stuck: number; unclear: number }>('/admin/approvals/attention');
   const [notes, setNotes] = useState<Record<string, string>>({}); const [busy, setBusy] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const act = async (r: Req, what: 'approve' | 'reject' | 'cancel' | 'close') => {
@@ -43,7 +45,8 @@ export function Approvals() {
                 ) : (
                   <div className="row" style={{ gap: 6, alignItems: 'center' }}>
                     <input aria-label={`Note for ${r.id}`} placeholder="Note (needed to reject)" value={notes[r.id] ?? ''} onChange={e => setNotes(n => ({ ...n, [r.id]: e.target.value }))} style={{ minWidth: 170 }} />
-                    <button className="btn sm prism" disabled={busy === r.id} onClick={() => act(r, 'approve')}>Approve</button>
+                    {r.target === 'payout.send' ? <SendConfirm pid={String((r.payload as { pid?: string })?.pid ?? '')} provider={String((r.payload as { provider?: string })?.provider ?? '')} onOk={v => setOk(o => ({ ...o, [r.id]: v }))} /> : null}
+                    <button className="btn sm prism" disabled={busy === r.id || (r.target === 'payout.send' && !ok[r.id])} onClick={() => act(r, 'approve')}>{r.target === 'payout.send' ? 'Approve and send' : 'Approve'}</button>
                     <button className="btn sm ghost" disabled={busy === r.id || (notes[r.id] ?? '').trim().length < 3} onClick={() => act(r, 'reject')}>Reject</button>
                   </div>)}</td>
               </tr>))}</tbody></table>)}

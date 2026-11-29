@@ -23,17 +23,38 @@ export function PayoutRail() {
     {me.data?.role === 'owner' ? <button className="btn sm ghost" disabled={busy} onClick={() => set(!q.data!.on)}>{q.data.on ? 'Hide the send screen' : 'Show the send screen'}</button> : null}{msg ? <p role="alert">{msg}</p> : null}</div>;
 }
 
+/** Only what OUR server clearly answered. A proxy's own 502, a timeout or a lost connection has no code and is never a no. */
+function saysNo(e: unknown): { bad: boolean; text: string } | null {
+  if (!(e instanceof ApiError)) return null;
+  if (e.code === 'payout_refused') return { bad: true, text: `Refused, nothing was sent: ${e.message}` };
+  if (e.code === 'payouts_stopped') return { bad: true, text: e.message };
+  if (e.status === 409) return { bad: true, text: `This click sent nothing: ${e.message}` };
+  return [400, 401, 403, 404, 422, 429].includes(e.status) ? { bad: true, text: `Not accepted, this click sent nothing: ${e.message}` } : null;
+}
+
+/** The second person confirms a send the same way: creator and amount typed, hold and dispute in view. */
+export function SendConfirm({ pid, provider, onOk }: { pid: string; provider: string; onOk: (ok: boolean) => void }) {
+  const q = useApi<Info>(`/admin/payouts/send-screen?pid=${encodeURIComponent(pid)}`); const [who, setWho] = useState(''); const [amt, setAmt] = useState(''); const p = q.data?.payout;
+  if (q.error) return <p role="alert">Couldn’t load this payout, so it can’t be approved here: {q.error} <button className="btn sm ghost" onClick={q.reload}>Try again</button></p>;
+  if (!p) return <p className="muted">Loading the payout…</p>;
+  const mode = q.data!.providers.find(x => x.name === provider)?.mode; const check = (w: string, a: string) => onOk(w.trim() === p.creator && amountIs(a, p.amount));
+  return <div className="small"><p>Approving SENDS {rs(p.amount)} to {p.creator} with {NAME[provider] ?? provider} ({mode === 'live' ? 'LIVE: real money' : mode === 'test' ? 'test' : 'not set up now'}). The payout is {p.status}.</p>
+    {p.hold ? <p role="alert"><b>Payouts on hold: {p.hold.reason}, since {when(p.hold.at)} ({p.hold.by}).</b></p> : null}{p.dispute ? <p role="alert"><b>Open dispute {p.dispute.id}, since {when(p.dispute.at)}.</b></p> : null}
+    <input aria-label={`Type the creator ${p.creator}`} placeholder={`Type ${p.creator}`} value={who} autoComplete="off" onChange={e => { setWho(e.target.value); check(e.target.value, amt); }} />
+    <input aria-label="Type the amount in rupees" placeholder={`Type ${p.amount.toFixed(2)}`} inputMode="decimal" value={amt} autoComplete="off" onChange={e => { setAmt(e.target.value); check(who, e.target.value); }} /></div>;
+}
+const amountIs = (s: string, want: number) => /^\d{1,9}(\.\d{1,2})?$/.test(s.trim()) && Math.round(Number(s) * 100) === Math.round(want * 100);
+
 export function PayoutSend({ id, close, changed }: { id: string; close: () => void; changed: () => void }) {
   const { Card, ApiErr } = KIT; const q = useApi<Info>(`/admin/payouts/send-screen?pid=${encodeURIComponent(id)}`);
   const [prov, setProv] = useState(''); const [who, setWho] = useState(''); const [amt, setAmt] = useState(''); const [busy, setBusy] = useState(false); const [done, setDone] = useState<{ bad: boolean; text: string } | null>(null);
   if (q.error && !q.data) return <Card title={id}><ApiErr msg={q.error} retry={q.reload} /><button className="btn sm ghost" onClick={close}>Close</button></Card>;
   const p = q.data?.payout; if (!q.data || !p) return <Card title={id}><p className="muted">Loading…</p></Card>;
-  const sel = q.data.providers.find(x => x.name === prov); const okWho = who.trim() === p.creator; const okAmt = /^\d{1,9}(\.\d{1,2})?$/.test(amt.trim()) && Math.round(Number(amt) * 100) === Math.round(p.amount * 100);
+  const sel = q.data.providers.find(x => x.name === prov); const okWho = who.trim() === p.creator; const okAmt = amountIs(amt, p.amount);
   const send = async () => { setBusy(true); setDone(null);
     try { const r = await api<{ status: string; ref?: string | null }>(`/admin/payouts/${encodeURIComponent(id)}/send`, { method: 'POST', body: { provider: prov } });
       setDone(r.status === 'paid' ? { bad: false, text: `Carried out: paid, reference ${r.ref ?? 'not given'}.` } : r.status === 'failed' ? { bad: true, text: 'Refused: the provider failed it. The amount is back in the creator’s balance.' } : { bad: false, text: `Handed to the provider, not paid yet (${r.status}). Its notice settles it.` }); }
-    catch (e) { setDone(e instanceof ApprovalPending ? { bad: false, text: `${e.message} Nothing has been sent yet.` } : e instanceof ApiError && e.status >= 400 && e.status <= 502 && e.status !== 500 ? { bad: true, text: `Refused, nothing was sent: ${e.message}` }
-      : { bad: true, text: `Unclear: ${(e as Error).message} The money may have been sent. Don’t send it another way before the provider’s dashboard has been checked.` }); }
+    catch (e) { setDone(e instanceof ApprovalPending ? { bad: false, text: `${e.message} Nothing has been sent yet.` } : saysNo(e) ?? { bad: true, text: `Unclear: ${(e as Error).message} The money may have been sent. Don’t send it another way before the provider’s dashboard has been checked.` }); }
     finally { setBusy(false); setWho(''); setAmt(''); q.reload(); changed(); } };
   return <Card title={`Send payout ${p.id}`} extra={<button className="btn sm ghost" onClick={close}>Close</button>}>
     {done ? <p role={done.bad ? 'alert' : 'status'} className={done.bad ? 'error' : ''}>{done.text}</p> : null}

@@ -35,3 +35,7 @@ def test_the_switch_changes_nothing_on_the_server(client, admin, pid, monkeypatc
     from app.providers import razorpayx
     n = []; monkeypatch.setattr(razorpayx, "send", lambda cfg, **k: n.append(1) or {"ref": "p", "status": "processing"})
     client.put(U, json={"on": on}, headers=admin); assert client.post(f"/admin/payouts/{pid}/send", json={"provider": "razorpayx"}, headers=admin).status_code == 200 and n == [1]
+def test_the_switch_goes_through_the_finance_door(client):
+    from app.main import app
+    from app.payouts import FIN
+    assert any(d.call is FIN for r in app.routes if getattr(r, "path", "") == U and "PUT" in r.methods for d in r.dependant.dependencies)

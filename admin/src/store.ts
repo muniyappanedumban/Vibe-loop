@@ -42,7 +42,7 @@ export const DEFAULT_FLAGS: Flag[] = [
     { key: 'vibes.bolt_fix', label: 'Bolt-fix reactions', desc: '“Needs work” Vibe sticker in Loops', on: true },
     { key: 'render.4k', label: '4K render tier', desc: 'High-resolution export pipeline', on: false },
     { key: 'publishing', label: 'Kill: all publishing', desc: 'Emergency stop — the API rejects every new post/Loop release', on: false, kill: true },
-    { key: 'payouts', label: 'Kill: payouts', desc: 'Emergency stop — the API freezes all payout decisions', on: false, kill: true },
+    { key: 'payouts', label: 'Kill: payouts', desc: 'Emergency stop: no new payout requests, approvals or sends. Rejecting and provider notices go on; what a provider already has is not stopped', on: false, kill: true },
     { key: 'ai_generation', label: 'Kill: AI generation', desc: 'Emergency stop — disables all AI/render jobs', on: false, kill: true },
     { key: 'signups', label: 'Kill: signups', desc: 'Emergency stop — pauses new account registration', on: false, kill: true },
 ];

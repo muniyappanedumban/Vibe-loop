@@ -16,7 +16,7 @@ export interface SearchResult { users: ApiUser[]; posts: { id: string; text: str
 export type KV<T = Record<string, unknown>> = Record<string, T>;
 
 export class ApiError extends Error {
-  status: number; retryAfter: number | null;
+  status: number; retryAfter: number | null; code = '';   // the server's own code in the body, when it sends one
   constructor(message: string, status: number, retryAfter: number | null = null) { super(message); this.status = status; this.retryAfter = retryAfter; }
 }
 
@@ -65,7 +65,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     const msg = typeof d === 'string' ? d : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg ?? JSON.stringify(x)).join('; ') : `Request failed (${res.status})`;
     if (res.status === 401 && tok) setSession(null);
     const ra = Number(res.headers.get('Retry-After'));
-    throw new ApiError(msg, res.status, Number.isFinite(ra) && ra > 0 ? ra : null);
+    const err = new ApiError(msg, res.status, Number.isFinite(ra) && ra > 0 ? ra : null); err.code = String((data as { code?: unknown } | null)?.code ?? ""); throw err;
   }
   // Maker-checker: money actions above a threshold come back 202 {approvalRequired, request}. Surface it as a clear,
   // non-success outcome so no screen says "Done" for something that still needs a second approver.
