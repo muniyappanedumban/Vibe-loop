@@ -9,7 +9,7 @@ HOW = ("The tests drop and recreate every table. Start a throwaway Postgres on i
        "  DATABASE_URL=postgresql+psycopg://user@127.0.0.1:55442/vibeloop_test_yourname")
 # The whole address must look like this and nothing else. User and password may not contain @ / ? # (write them %40 %2F %3F %23), so there is
 # only one way to read it: postgresql://127.0.0.1:55442/test@elsewhere:5432 is local to one parser and "elsewhere" to another.
-SHAPE = re.compile(r"postgres(?:ql)?(?:\+psycopg)?://(?:(?P<who>[A-Za-z0-9._~%!$&'()*+;=:-]*)@)?(?P<host>localhost|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[::1\]):(?P<port>\d{1,5})/(?P<db>[A-Za-z0-9_-]{1,63})(?:\?(?P<q>[^#\s]*))?")
+SHAPE = re.compile(r"postgres(?:ql)?(?:\+psycopg)?://(?:(?P<who>[A-Za-z0-9._~%!$&'()*+;=:-]*)@)?(?P<host>localhost|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[::1\]):(?P<port>\d{1,5})/(?P<db>[A-Za-z0-9_-]{1,63})(?:\?(?P<q>[^#\s]*))?", re.ASCII)   # ASCII: \d would also match other scripts' digits
 # Only settings that can't change where the connection goes (libpq has many that can: host, hostaddr, port, dbname, service, options …)
 HARMLESS = {"connect_timeout", "application_name", "sslmode"}
 
@@ -43,7 +43,7 @@ def problem(url: str | None, env: dict) -> str | None:
 def redis_problem(url: str | None) -> str | None:
     """Tests write and clear Redis keys, so it must be on this machine too."""
     if not (url or "").strip(): return None
-    try: ok = re.fullmatch(r"rediss?://(?:[^@/?#\s]*@)?(?:localhost|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[::1\])(?::\d{1,5})?(?:/\d{1,3})?", url) and _local(urlsplit(url).hostname)
+    try: ok = re.fullmatch(r"rediss?://(?:[^@/?#\s]*@)?(?:localhost|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[::1\])(?::\d{1,5})?(?:/\d{1,3})?", url, re.ASCII) and _local(urlsplit(url).hostname)
     except ValueError: ok = False
     return None if ok else "REDIS_URL must be redis://127.0.0.1:PORT/N: tests never use another server's Redis."
 

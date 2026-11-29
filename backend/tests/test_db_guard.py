@@ -108,3 +108,7 @@ def test_conftest_connects_with_the_rebuilt_address():
     r = load(DATABASE_URL="postgres://u@127.0.0.1:1/vibeloop_test"); assert "REFUSED" not in r.stderr
     src = open(os.path.join(BACKEND, "tests", "conftest.py")).read()
     assert src.index("_guard(os.environ)") < src.index("import psycopg") < src.index("from app import")
+
+def test_one_whole_line_and_a_real_port():
+    for u in (GOOD + "/more", GOOD + " more", GOOD + "\npostgresql://u@db:5432/x", "x" + GOOD, "postgresql://u@127.0.0.1:65536/test", "postgresql://u@127.0.0.1:00000/test"): assert problem(u, {OK: "1"}), u
+    for u in ("postgresql://u@127.0.0.1:05432/test", "postgresql://u@127.0.0.1:005432/test"): assert problem(u, {}), u
