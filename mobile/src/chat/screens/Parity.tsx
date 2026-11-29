@@ -197,10 +197,12 @@ export function LiveCamera({ navigation, route }: any) {
   // EM-13-036 countdown timer: off / 3 s / 10 s before the photo is taken (hands-free shots)
   const shoot = () => { if (tick.current) return; if (!timer) return snap(); let n: number = timer; setCount(n); tick.current = setInterval(() => { n -= 1; setCount(n); if (n <= 0) { if (tick.current) clearInterval(tick.current); tick.current = null; snap(); } }, 1000); };
   const snap = async () => { try { const p = await ref.current?.takePictureAsync({ quality: 0.8 }); if (p?.uri) setShot(p.uri); } catch (e: any) { show(e?.message ?? 'Could not take photo', true); } };
+  // Closed meanwhile: don't go back a second time. Opened directly (nothing behind it): the send lock must not trap the person here.
+  const leave = () => { if (!navigation.isFocused()) return; if (navigation.canGoBack()) navigation.goBack(); else navigation.navigate('ChatMain'); };
   const send = async () => {
     if (!shot || sending.current) return; sending.current = true; setBusy(true);  // a ref: two taps can come before the next draw
     try {
-      if (convId) { await chat.send(convId, { text: 'Zap', kind: feature('snaps') ? 'snap' : 'file' }, { uri: shot, name: `snap-${Date.now()}.jpg`, mime: 'image/jpeg', size: 0 }); show('Zap sent — opens once'); setTimeout(() => navigation.goBack(), 600); }
+      if (convId) { await chat.send(convId, { text: 'Zap', kind: feature('snaps') ? 'snap' : 'file' }, { uri: shot, name: `snap-${Date.now()}.jpg`, mime: 'image/jpeg', size: 0 }); show('Zap sent — opens once'); setTimeout(leave, 600); }
       else { navigation.navigate('NewPost', { mode: 'post', uri: shot, lens }); sending.current = false; }
     } catch (e: any) { sending.current = false; show(e?.message ?? 'Failed', true); } finally { setBusy(false); }
   };
