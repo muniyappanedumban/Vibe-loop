@@ -56,9 +56,10 @@ def get_chain(sid: str, u: M.User = Depends(current_user), db: Session = Depends
     frames = [root] + list(db.scalars(select(M.Spark).where(M.Spark.chain_id == root.id).order_by(M.Spark.at)))
     frames = [f for f in frames if f.author_id == u.id or not blocked_between(db, u.id, f.author_id)]
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({f.author_id for f in frames})))}
+    from .routes_media import blink_url
     return {"rootId": root.id, "open": bool(root.chain_open), "frames": [{
         "id": f.id, "by": "me" if f.author_id == u.id else f.author_id, "user": user_json(users[f.author_id]) if f.author_id in users else None,
-        "hue": f.hue, "text": f.text, "lens": f.lens, "mediaUrl": f.media_url, "place": f.place, "at": f.at} for f in frames]}
+        "hue": f.hue, "text": f.text, "lens": f.lens, "mediaUrl": blink_url(f), "place": f.place, "at": f.at} for f in frames]}
 
 @router.post("/chains/{sid}/close")
 def close_chain(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

@@ -199,15 +199,31 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
     if b.hours > (bh := ua_get(ucfg, "limits.blinkHours")): raise HTTPException(400, f"Blinks last at most {bh} hours")
     if b.lens and b.lens != "none" and b.lens not in ua_get(ucfg, "defaults.glow.lenses"): raise HTTPException(400, "This lens is turned off")
     check_video_length(media_for(db, b.mediaUrl), ua_get(ucfg, "limits.blinkVideoMaxSec"))
-    mark_public(db, b.mediaUrl, u)
     chain_id = None
     if b.chainOf:
         from .routes_signature import check_chain_join
         root = check_chain_join(db, u, b.chainOf); chain_id = root.id; b.close = root.close; b.hours = 24
+    if b.close: close_media(db, b.mediaUrl, u)
+    else: mark_public(db, b.mediaUrl, u)
     s = M.Spark(id=b.id or M.nid("s"), author_id=u.id, hue=b.hue, text=b.text, lens=b.lens, media_url=b.mediaUrl, place=b.place, close=b.close,
                 expires_at=(root.expires_at if chain_id else M.now_ms() + b.hours * 3_600_000), chain_id=chain_id, chain_open=bool(b.chainOpen and not chain_id))
     db.add(s); audit(db, u.handle, "spark.create", f"{b.hours}h"); db.commit()
     return spark_out(s)
 
+def close_media(db: Session, url: str | None, u: M.User):
+    """A Blink for close friends keeps its file private, like a Mood: the author, and signed links given to those who may see it."""
+    if not url: return
+    from .routes_uploads import media_for
+    from .routes_chat import vault_media
+    mf = media_for(db, url)
+    if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the media first")
+    if mf.view_once: raise HTTPException(400, "Snap media can't be reused")
+    if mf.public: raise HTTPException(400, "That file is already public. Upload it fresh for a close friends Blink")
+    vault_media(db, mf, u)
+
+def blink_url(s: M.Spark) -> str | None:
+    """Call it only for somebody who may see this Blink."""
+    return signed_attachment({"url": s.media_url})["url"] if s.close and s.media_url else s.media_url
+
 def spark_out(s: M.Spark) -> dict:
-    return {"id": s.id, "by": "me", "hue": s.hue, "text": s.text, "poll": None, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": s.media_url, "place": s.place, "expiresAt": s.expires_at, "chainId": s.chain_id, "chainOpen": bool(s.chain_open)}
+    return {"id": s.id, "by": "me", "hue": s.hue, "text": s.text, "poll": None, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": blink_url(s), "place": s.place, "expiresAt": s.expires_at, "chainId": s.chain_id, "chainOpen": bool(s.chain_open)}

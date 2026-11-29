@@ -40,8 +40,8 @@ def test_the_author_gets_links_everywhere(client, riya):
 
 
 def test_chain_and_highlights_give_links_too(client, riya):
-    _, s = _setup(client, riya); r = client.get(f"/sparks/{s['id']}/chain", headers=riya)
-    if r.status_code == 200: assert all(client.get(f["mediaUrl"]).status_code == 200 for f in r.json()["frames"] if f.get("mediaUrl"))
+    _, s = _setup(client, riya); r = client.get(f"/chains/{s['id']}", headers=riya); assert r.status_code == 200 and r.json()["frames"]
+    assert all(client.get(f["mediaUrl"]).status_code == 200 for f in r.json()["frames"] if f.get("mediaUrl"))
     h = client.post("/highlights", headers=riya, json={"title": "H", "sparkIds": [s["id"]], "hue": 10})
     assert h.status_code == 200 and "sig=" in h.text
 
