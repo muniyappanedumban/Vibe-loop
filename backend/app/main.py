@@ -748,12 +748,21 @@ def report(b: dict, u: M.User = Depends(write_limit("report")), db: Session = De
         if db.scalar(select(func.count(func.distinct(M.Report.reporter_id))).where(M.Report.target == r.target)) >= n:
             p.hidden = True; audit(db, "system", "moderation.auto_hide", f"{p.id} after {n} reports")
     db.commit(); return {"id": r.id, "status": r.status, **({"ticket": ticket.code} if ticket else {})}
+def _legacy_can_contact(db: Session, c: M.Chat, u: M.User):
+    """The old 1:1 chats follow the same block / who-can-message rule as routes_chat.check_can_send. Groups are unchanged."""
+    from .v2common import are_friends, blocked_between, prof
+    others = [i for i in c.members if i != u.id]
+    if c.group or not others: return
+    t = db.get(M.User, others[0])
+    if blocked_between(db, u.id, others[0]) or (t and prof(t)["who_can_message"] == "nobody" and not are_friends(db, u.id, t.id)):
+        raise HTTPException(403, "You can't message this person")
 @app.post("/chats/{cid}/messages")
 def send(cid: str, b: dict, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     c = db.get(M.Chat, cid); text = (b.get("text") or "").strip()
     if not c or u.id not in c.members: raise HTTPException(404, "Chat not found")
     if not text: raise HTTPException(400, "Empty message")
     if ((c.state or {}).get(u.id) or {}).get("request"): raise HTTPException(409, "Accept the message request first")
+    _legacy_can_contact(db, c, u)
     db.add(M.Message(chat_id=cid, sender=u.id, text=text[:4000])); db.commit(); return chat_json(db, c, u)
 @app.post("/chats/{cid}/messages/{mid}/react")
 def react_msg(cid: str, mid: str, b: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -761,6 +770,7 @@ def react_msg(cid: str, mid: str, b: dict, u: M.User = Depends(current_user), db
     if not m or not c or u.id not in c.members or m.chat_id != c.id: raise HTTPException(404, "Not found")  # IDOR: message must belong to this chat
     moji = b.get("moji")
     if moji is not None and (not isinstance(moji, int) or isinstance(moji, bool) or not 0 <= moji <= 10000): raise HTTPException(400, "Invalid moji")
+    _legacy_can_contact(db, c, u)
     m.react = None if m.react == moji else moji; db.commit(); return chat_json(db, c, u)
 @app.patch("/chats/{cid}")
 def chat_state(cid: str, b: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
