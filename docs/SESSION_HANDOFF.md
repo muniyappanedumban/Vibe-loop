@@ -2,6 +2,25 @@
 
 Each session appends: changed files/PRs, tests, migrations, flags, known issues, next task. Newest first.
 
+## 2026-11-28 (evening) — vibeloop6 (QA + security + CAT10K/calls)
+- Merged (owner, direct): #426 #427 #429 #431 (CI green). Stopped at #433: Actions billing-blocked (jobs fail with 0 steps).
+- Open PRs (mine): CAT10K stack #433→#444 (no migrations); #466 Cutroom mix (after #369); #470 group-call rooms + LiveKit
+  SFU above 6, web client (after #319 + #284); #484 Vibe Reach §24 acceptance harness; #486 planner escape fix;
+  #494 India-only §02 base (vibeloop3 stacks); #495 §14 support contact + BLOCKER_REGISTER + TEST_EVIDENCE (this PR);
+  #497 India pricing gate + §10 acceptance; #500 social spec T1–T28 harness.
+- Owner decisions recorded (.coord): Hush ads = ADMIN-CONTROLLED (off by default; OWNER_DECISION_HUSH_ADS_CONFIRMED);
+  P-07 user prices/budgets/targets within admin min–max ranges, ₹1–₹9 = platform fee only (OWNER_DECISION_USER_PRICE_RANGES).
+- Security reviews signed off (comments on PRs / sent to owners): Sealed #293/#318, backup #452, refresh tokens #368,
+  Hush ads #485/#487, deep links #339 (Host-header injection found + fixed), media rights #325, passport #331,
+  finance perms #318-perms, website switches #310 (default-off = written deploy step).
+- Verification: develop b7274465 814/3 (3 = local reportlab only); wave-1 68f1ec61 1009/2 (brands fixed in 0a566ecd,
+  pulse flaky under -n 4); staging 0a566ecd read-only security pass (admin 401, CORS, headers, Hush ad-free, robots).
+- Known issues: test_pulse::test_retention_and_api_usage flaky under xdist; media download watermark is a label only
+  (not burned in) — paid watermark-free SKU must stay off; price publish maker-checker only when MC switch on;
+  money step-up only when security.stepUp on.
+- Next task (vibeloop6): re-run #500 / #497 / #484 as lanes land; add the P-07 admin-range gate test once vibeloop3's
+  range type exists; native LiveKit for #470 only after owner OK + device test window.
+
 ## 2026-11-28 (day) — vibeloop1 (coordinator)
 
 - Owner directives: "complete execution across VibeLoop 1–6" (summary .coord/OWNER_DIRECTIVE_COMPLETE_EXECUTION_2026-11-28.md):

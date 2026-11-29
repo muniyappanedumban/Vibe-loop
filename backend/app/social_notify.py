@@ -64,4 +64,4 @@ def comment_like(db: Session, actor: M.User, cm: M.Comment):
 
 
 def follow(db: Session, actor: M.User, target_id: str):
-    activity(db, target_id, actor, "follow", "started following you", "Profile", {"id": actor.id, "from": actor.id}, actor.handle)
+    activity(db, target_id, actor, "follow", "started following you", "CreatorProfile", {"id": actor.id, "from": actor.id}, actor.handle)

@@ -1,0 +1,254 @@
+"""Lead forms, business side (vlq #347; owner 28 Nov: "Ads Manager very basic → full lead generation").
+
+  * Pay per VALID lead: when a new (non-duplicate) response arrives, the form owner's advertiser wallet is charged the
+    admin price, once (idempotent per response). OFF by default; the price is the price-book SKU
+    leads.valid_lead_response when that module is on the server, else the admin-set pricePaise (₹1–₹9, the approved
+    service-fee range). No balance → the form stops accepting responses (never overspends, never bills later).
+    A disputed lead that staff mark invalid is refunded to the wallet (reversal, never an edit).
+  * Instant notice to the owner in BOTH Glow and Hush (two notices + push), no answers in the notice text.
+  * Exports: .xlsx (no extra dependency: SpreadsheetML zip) and .pdf (reportlab, already used by LifeReel) next to CSV.
+  * Consented join: a form may name ONE Hush group or Town the owner runs; a signed-in adult who ticks the separate
+    join box is added, up to the admin cap (default 1000, set separately for groups and Towns). Bans and suspension win.
+  * Limits (admin): forms per owner, responses per form. Retention purge runs in the background loop "leadforms";
+    closing a form sets every response's purge date to close + leadFormsDays (retention policy, default 90).
+Settings: KV leads/settings, staff with finance (billing) or config (limits) permission, reason required, audited.
+"""
+import io, json, time, zipfile
+from xml.sax.saxutils import escape
+from fastapi import APIRouter, Body, Depends, HTTPException
+from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session
+from . import models as M
+from .db import get_db
+from .perms import perm
+from .security import audit
+
+router = APIRouter(tags=["lead-billing"])
+FIN = perm("finance")
+CFG = perm("config")
+DEFAULTS = {"billing": {"enabled": False, "pricePaise": None}, "joinCaps": {"group": 1000, "town": 1000},
+            "maxFormsPerOwner": 20, "maxResponsesPerForm": 10000, "notify": True}
+PRICE_SKU = "leads.valid_lead_response"
+
+
+def settings(db: Session) -> dict:
+    r = db.get(M.KV, ("leads", "settings")); v = (r.value if r else None) or {}
+    return {**DEFAULTS, **v, "billing": {**DEFAULTS["billing"], **(v.get("billing") or {})}, "joinCaps": {**DEFAULTS["joinCaps"], **(v.get("joinCaps") or {})}}
+
+def price(db: Session) -> int | None:
+    """Price-book SKU first (one canonical price), else the admin-set value."""
+    try:
+        from . import price_book as PB
+        it = db.get(PB.PriceItem, PRICE_SKU)
+        if it is not None: return int(it.price) if it.active and it.price else None
+    except (ImportError, AttributeError): pass
+    p = settings(db)["billing"].get("pricePaise"); return int(p) if p else None
+
+def billing_on(db: Session) -> bool: return bool(settings(db)["billing"]["enabled"] and price(db))
+
+def _advertiser(db: Session, owner_id: str):
+    from . import models_ads as A
+    return db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == owner_id))
+
+
+# ---------------------------------------------------------------- hooks called from routes_leadforms
+def check_new_form(db: Session, owner_id: str):
+    from .routes_leadforms import LeadForm
+    n = db.scalar(select(func.count()).select_from(LeadForm).where(LeadForm.owner_id == owner_id, LeadForm.status == "active")) or 0
+    if n >= settings(db)["maxFormsPerOwner"]: raise HTTPException(409, f"You can have at most {settings(db)['maxFormsPerOwner']} open forms — close one first")
+
+def precheck(db: Session, f) -> None:
+    """Before storing a response: per-form cap, and (billing on) a wallet that can pay for it."""
+    from .routes_leadforms import LeadResponse
+    n = db.scalar(select(func.count()).select_from(LeadResponse).where(LeadResponse.form_id == f.id)) or 0
+    if n >= settings(db)["maxResponsesPerForm"]: raise HTTPException(409, "This form isn't accepting responses right now")
+    if billing_on(db):
+        from .routes_advertisers import wallet
+        a = _advertiser(db, f.owner_id)
+        if not a or a.status != "verified" or wallet(db, a.id) < price(db): raise HTTPException(409, "This form isn't accepting responses right now")
+
+def charge(db: Session, f, resp) -> int:
+    """One charge per valid response (idempotent). Returns paise charged (0 when billing is off)."""
+    if not billing_on(db): return 0
+    from .routes_advertisers import wallet_add, wallet
+    from . import journal, models_ads as A
+    amt = price(db)
+    # Lock the advertiser row so two leads at the same moment can't both pass the balance check (no overspend).
+    a = db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == f.owner_id).with_for_update())
+    if not a or a.status != "verified" or wallet(db, a.id) < amt:
+        raise HTTPException(409, "This form isn't accepting responses right now")  # request rolls back: nothing stored
+    if wallet_add(db, a.id, "spend", -amt, idem=f"lead:{resp.id}", note=f"lead {f.id}"[:200]) is None: return 0
+    journal.post(db, "lead_spend", [("advertiser_wallet", a.id, amt), ("revenue_ads", None, -amt)], idem=f"lead:{resp.id}", ref=f.id, memo="valid lead")
+    return amt
+
+def notify(db: Session, f, resp) -> None:
+    if not settings(db)["notify"]: return
+    for mod in ("social", "chat"):  # Glow and Hush inboxes; the notice never contains the respondent's answers
+        db.add(M.Notice(user_id=f.owner_id, module=mod, kind="business", title="New lead", body=f.name[:120], route="LeadInbox", params={"formId": f.id}))
+    try:
+        from . import push
+        push.queue(f.owner_id, "business", "New lead", f.name[:80], {"route": "LeadInbox", "formId": f.id})
+    except Exception: pass  # push is best-effort; the in-app notices are the record
+
+
+# ---------------------------------------------------------------- consented join
+def validate_join(db: Session, owner: M.User, join: dict | None) -> dict | None:
+    if not join: return None
+    kind, ref = join.get("kind"), str(join.get("refId") or "")[:40]
+    if kind == "group":
+        c = db.get(M.Conv, ref)
+        from .routes_groups import role
+        if not c or not c.group or role(c, owner.id) not in ("owner", "admin"): raise HTTPException(403, "You can only add people to a Hush group you run")
+    elif kind == "town":
+        t = db.get(M.Town, ref); m = db.get(M.TownMember, (ref, owner.id)) if t else None
+        if not t or t.suspended or not m or m.role not in ("owner", "admin"): raise HTTPException(403, "You can only add people to a Town you run")
+    else: raise HTTPException(422, "join.kind must be group or town")
+    return {"kind": kind, "refId": ref}
+
+def do_join(db: Session, f, u: M.User | None, want: bool) -> str | None:
+    """Returns 'joined' | 'already' | 'full' | 'blocked' | None (no join on this form / not asked)."""
+    j = (f.spec or {}).get("join")
+    if not j or not want or not u: return None
+    cap = int(settings(db)["joinCaps"][j["kind"]])
+    if j["kind"] == "group":
+        c = db.get(M.Conv, j["refId"])
+        if not c or not c.group: return "blocked"
+        if u.id in c.members: return "already"
+        from .routes_groups import settings as gset
+        from .v2common import blocked_between
+        g = gset(c)
+        if any(x and blocked_between(db, x, u.id) for x in [g["owner"], *g["admins"]]): return "blocked"  # blocks either way win
+        if len(c.members) >= cap: return "full"
+        st = {k: dict(v) for k, v in (c.state or {}).items()}; st[u.id] = {"request": False, "viaLeadForm": f.id}
+        c.state = st; c.members = [*c.members, u.id]; return "joined"
+    t = db.get(M.Town, j["refId"])
+    if not t or t.suspended or db.get(M.TownBan, (t.id, u.id)): return "blocked"
+    if db.get(M.TownMember, (t.id, u.id)): return "already"
+    if (db.scalar(select(func.count()).select_from(M.TownMember).where(M.TownMember.town_id == t.id)) or 0) >= cap: return "full"
+    db.add(M.TownMember(town_id=t.id, user_id=u.id, role="member")); return "joined"
+
+
+# ---------------------------------------------------------------- retention
+def retention_days(db: Session) -> int:
+    try:
+        from .retention_policy import days
+        return int(days(db, "leadFormsDays"))
+    except Exception: return 90
+
+def on_close(db: Session, f) -> None:
+    from .routes_leadforms import LeadResponse, DAY
+    db.execute(update(LeadResponse).where(LeadResponse.form_id == f.id).values(purge_at=M.now_ms() + retention_days(db) * DAY))
+
+def leads_loop(stop):
+    from .db import SessionLocal
+    from .routes_leadforms import purge_expired
+    from . import jobs
+    while not stop.is_set():
+        db = SessionLocal()
+        try: purge_expired(db)
+        except Exception: db.rollback()
+        finally: db.close()
+        jobs.beat("leadforms", 3600)
+        stop.wait(3600)
+
+
+# ---------------------------------------------------------------- exports
+def _xlsx(header: list[str], rows: list[list[str]]) -> bytes:
+    import re
+    bad = re.compile(r"[\x00-\x08\x0B\x0C\x0E-\x1F]")  # XML-illegal control characters would corrupt the file
+    def cell(v, r, c):
+        col = ""; n = c + 1
+        while n: n, m = divmod(n - 1, 26); col = chr(65 + m) + col
+        return f'<c r="{col}{r}" t="inlineStr"><is><t xml:space="preserve">{escape(bad.sub("", str(v)))}</t></is></c>'
+    sheet = "".join(f'<row r="{i + 1}">' + "".join(cell(v, i + 1, j) for j, v in enumerate(row)) + "</row>" for i, row in enumerate([header, *rows]))
+    files = {
+        "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+        "_rels/.rels": '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+        "xl/workbook.xml": '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Leads" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        "xl/_rels/workbook.xml.rels": '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+        "xl/worksheets/sheet1.xml": f'<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>{sheet}</sheetData></worksheet>',
+    }
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for k, v in files.items(): z.writestr(k, v)
+    return buf.getvalue()
+
+def _pdf(title: str, header: list[str], rows: list[list[str]]) -> bytes:
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib import colors
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph
+    from reportlab.lib.styles import getSampleStyleSheet
+    buf = io.BytesIO(); doc = SimpleDocTemplate(buf, pagesize=landscape(A4), title=title)
+    st = getSampleStyleSheet(); body = st["BodyText"]; body.fontSize = 7
+    import re; bad = re.compile(r"[\x00-\x08\x0B\x0C\x0E-\x1F]")
+    data = [[Paragraph(escape(h), body) for h in header]] + [[Paragraph(escape(bad.sub("", str(v)))[:300], body) for v in r] for r in rows]
+    t = Table(data, repeatRows=1); t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF0F6"))]))
+    doc.build([Paragraph(escape(title), st["Heading3"]), t]); return buf.getvalue()
+
+def export_bytes(fmt: str, title: str, header: list[str], rows: list[list[str]]) -> tuple[bytes, str]:
+    if fmt == "xlsx": return _xlsx(header, rows), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    return _pdf(title, header, rows), "application/pdf"
+
+
+# ---------------------------------------------------------------- admin
+def _reason(b: dict) -> str:
+    r = str(b.get("reason") or "").strip()
+    if not 5 <= len(r) <= 300: raise HTTPException(422, "A reason (5–300 characters) is required")
+    return r
+
+@router.get("/admin/leads/settings")
+def get_settings(a: M.User = Depends(CFG), db: Session = Depends(get_db)):
+    return {**settings(db), "effectivePricePaise": price(db), "billingLive": billing_on(db)}
+
+@router.put("/admin/leads/settings")
+def put_settings(b: dict = Body(...), a: M.User = Depends(CFG), db: Session = Depends(get_db)):
+    reason = _reason(b); s = settings(db)
+    if "billing" in b:
+        from .perms import user_perms
+        if a.role != "owner" and "finance.write" not in user_perms(db, a): raise HTTPException(403, "Requires permission: finance.write")
+        bl = b["billing"] or {}
+        if set(bl) - {"enabled", "pricePaise"}: raise HTTPException(422, "billing has enabled and pricePaise only")
+        if "pricePaise" in bl and bl["pricePaise"] is not None and (not isinstance(bl["pricePaise"], int) or isinstance(bl["pricePaise"], bool) or not 100 <= bl["pricePaise"] <= 900):
+            raise HTTPException(422, "pricePaise is ₹1–₹9 (100–900 paise), the approved service-fee range")
+        nb = {**s["billing"], **bl}
+        if not isinstance(nb["enabled"], bool): raise HTTPException(422, "billing.enabled must be true or false")
+        s["billing"] = nb
+        if nb["enabled"] and not price(db) and not nb.get("pricePaise"): raise HTTPException(409, "Set the lead price (price book or pricePaise) before switching billing on")
+    if "joinCaps" in b:
+        jc = b["joinCaps"] or {}
+        if set(jc) - {"group", "town"} or any(not isinstance(v, int) or isinstance(v, bool) or not 1 <= v <= 100_000 for v in jc.values()): raise HTTPException(422, "joinCaps: group/town, 1–100000")
+        s["joinCaps"] = {**s["joinCaps"], **jc}
+    for k, lo, hi in (("maxFormsPerOwner", 1, 1000), ("maxResponsesPerForm", 1, 1_000_000)):
+        if k in b:
+            if not isinstance(b[k], int) or isinstance(b[k], bool) or not lo <= b[k] <= hi: raise HTTPException(422, f"{k} must be {lo}–{hi}")
+            s[k] = b[k]
+    if "notify" in b:
+        if not isinstance(b["notify"], bool): raise HTTPException(422, "notify must be true or false")
+        s["notify"] = b["notify"]
+    if set(b) - {"billing", "joinCaps", "maxFormsPerOwner", "maxResponsesPerForm", "notify", "reason"}: raise HTTPException(422, "Unknown setting")
+    db.merge(M.KV(ns="leads", key="settings", value=s)); audit(db, a.id, "leads.settings", f"{json.dumps({k: v for k, v in b.items() if k != 'reason'})[:200]} ({reason})"); db.commit()
+    return get_settings(a, db)
+
+@router.post("/admin/leads/responses/{rid}/resolve")
+def resolve_dispute(rid: str, b: dict = Body(...), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """Staff decide a disputed lead: invalid → refunded to the wallet (reversal entry) and kept as invalid; valid → back to new."""
+    from .routes_leadforms import LeadResponse, LeadForm
+    reason = _reason(b); d = b.get("decision")
+    if d not in ("invalid", "valid"): raise HTTPException(422, "decision must be invalid or valid")
+    r = db.get(LeadResponse, rid)
+    if not r or r.status != "disputed": raise HTTPException(404, "No disputed lead with that id")
+    f = db.get(LeadForm, r.form_id); refunded = 0
+    if d == "invalid":
+        from . import models_ads as A
+        from .routes_advertisers import wallet_add
+        from . import journal
+        spent = db.scalar(select(A.AdWalletEntry).where(A.AdWalletEntry.idem == f"lead:{r.id}"))
+        if spent and wallet_add(db, spent.advertiser_id, "refund", -spent.amount, idem=f"leadrefund:{r.id}", note=f"invalid lead {f.id}"[:200]):
+            journal.post(db, "lead_refund", [("advertiser_wallet", spent.advertiser_id, spent.amount), ("revenue_ads", None, -spent.amount)],
+                         idem=f"leadrefund:{r.id}", ref=f.id, memo="invalid lead refund")
+            refunded = -spent.amount
+        r.status = "invalid"
+    else: r.status = "new"
+    r.note = (r.note + f"\n[staff {d}] {reason}").strip()
+    audit(db, a.id, "leads.dispute.resolve", f"{rid} {d} refund={refunded} ({reason})"[:300]); db.commit()
+    return {"id": r.id, "status": r.status, "refundedPaise": refunded}
