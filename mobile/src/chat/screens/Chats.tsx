@@ -1,8 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { HushSponsoredRow } from '../../components/Sponsored';
 import { FadeInUp } from '../../lib/motion';
 import { lexText } from '../../lib/lexicon';
-import { View, Text, Pressable, ScrollView, TextInput, StyleSheet, Platform, KeyboardAvoidingView, Keyboard, ActivityIndicator } from 'react-native';
+import { View, Text, Pressable, ScrollView, TextInput, StyleSheet, Platform, KeyboardAvoidingView, Keyboard, ActivityIndicator, RefreshControl } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as LocalAuthentication from 'expo-local-authentication';
@@ -36,6 +36,7 @@ import { switchModule } from '../../components/ModuleSwitch';
 import { online, call } from '../../lib/api';
 import { useRealtime, typingIn } from '../../lib/realtime';
 import { watchConv } from '../useChat';
+import { keepPlace } from '../../lib/chatSync';
 import { useVoiceRecorder, VoicePlayer } from '../VoiceNote';
 import { useVault, useVaultIds } from '../vault';
 import { pickMany } from '../../lib/media';
@@ -159,9 +160,18 @@ export function ChatRoom({ navigation, route }: any) {
   const typingNow = Object.entries(typers ?? {}).some(([, t]) => t && Date.now() - t < 6000); void typingIn;
   const typingT = useRef<any>(null); const onType = (v: string) => { setTxt(v); if (!id) return; if (!typingT.current) chat.typing(id, true); clearTimeout(typingT.current); typingT.current = setTimeout(() => { chat.typing(id, false); typingT.current = null; }, 2500); };
   const gifOn = useFlag('gifLibrary'); const [gifOpen, setGifOpen] = useState(false);
-  const voice = useVoiceRecorder(f => run(() => chat.send(id, { text: `Voice note · ${f.durationSec}s`, kind: 'voice', durationSec: Math.max(1, f.durationSec) }, { uri: f.uri, name: `voice-${Date.now()}.m4a`, mime: 'audio/m4a', size: 1 }).then(() => show('Voice note sent'))), m => show(m, true));
+  const voice = useVoiceRecorder(f => run(() => chat.send(id, { text: `Voice note · ${f.durationSec}s`, kind: 'voice', durationSec: Math.max(1, f.durationSec) }, { uri: f.uri, name: `voice-${Date.now()}.m4a`, mime: 'audio/m4a', size: 0 }).then(() => show('Voice note sent'))), m => show(m, true));
   useEffect(() => { chat.ensure(); watchConv(id, true); if (id) chat.openConv(id).then(() => chat.markRead(id)).catch(() => {}); const t = setInterval(() => { if (id && useRealtime.getState().status !== 'live') chat.openConv(id).then(() => chat.markRead(id)).catch(() => {}); }, 5000); return () => { clearInterval(t); watchConv(id, false); }; }, [id]);
-  useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: false }), 50); }, [msgs.length]);
+  // Follow new messages only when the reader is at the bottom (or sent one); keep the place when older ones are added on top.
+  const more = st.older[id] ?? false; const [olderBusy, setOlderBusy] = useState(false); const [olderErr, setOlderErr] = useState(false);
+  const pos = useRef({ y: 0, h: 0, view: 0, atEnd: true, hold: null as null | number, drag: false }).current; const last = msgs[msgs.length - 1];
+  useEffect(() => { if (last?.from === 'me') pos.atEnd = true; if (!pos.atEnd) return; const t = setTimeout(() => scroll.current?.scrollToEnd({ animated: false }), 50); return () => clearTimeout(t); }, [last?.id]);
+  const firstId = msgs[0]?.id; const prevIds = useRef<string[]>([]);
+  useLayoutEffect(() => { const was = prevIds.current; prevIds.current = msgs.map(m => m.id); if (was.length && was[0] !== firstId && !pos.atEnd && (msgs.some(m => m.id === was[0]) || was.includes(firstId))) pos.hold = pos.h; });   // rows added, or expired, above the reader
+  const loadOlder = () => { if (olderBusy || !more) return; setOlderBusy(true); setOlderErr(false); pos.atEnd = false; chat.loadOlder(id).catch(() => setOlderErr(true)).finally(() => setOlderBusy(false)); };
+  const pull = () => { if (more) return loadOlder(); setOlderBusy(true); setOlderErr(false); chat.resync(id).then(() => chat.markRead(id)).catch(() => setOlderErr(true)).finally(() => setOlderBusy(false)); };
+  const onScroll = (e: any) => { const n = e.nativeEvent; pos.y = n.contentOffset.y; pos.view = n.layoutMeasurement.height; pos.atEnd = n.contentSize.height - pos.y - pos.view < 120; if (pos.drag && pos.y < 80) { pos.drag = false; loadOlder(); } };
+  const onSize = (_: number, h: number) => { if (pos.hold != null) { const y = keepPlace(pos.y, pos.hold, h); pos.hold = null; scroll.current?.scrollTo({ y, animated: false }); } else if (pos.atEnd) scroll.current?.scrollToEnd({ animated: false }); pos.h = h; };
   if (!c) return <CScreen><CHeader title="Hush" /><Text style={ct.small}>Loading…</Text></CScreen>;
   if (c.locked && lockOn && !unlocked) return <LockGate onOpen={() => setUnlocked(true)} title={c.title} />;
   const theme = BUBBLE_THEMES[c.theme ?? hp.bubbleTheme] ?? BUBBLE_THEMES.aqua;
@@ -201,7 +211,8 @@ export function ChatRoom({ navigation, route }: any) {
             {c.group ? <CIconBtn name="friends" label="Group info" onPress={() => navigation.navigate('GroupInfo', { id })} /> : null}
             <CIconBtn name="more" label="Chat settings" onPress={() => setSettings(!settings)} /></View>} />
       </View>
-      <ScrollView ref={scroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })} contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 18, paddingBottom: 24 }}>
+      <ScrollView ref={scroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" onScroll={onScroll} scrollEventThrottle={32} onScrollBeginDrag={() => { pos.drag = true; }} onContentSizeChange={onSize} refreshControl={<RefreshControl refreshing={olderBusy} onRefresh={pull} tintColor={CC.teal} colors={[CC.teal]} />} contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 18, paddingBottom: 24 }}>
+        {more || olderErr ? <Pressable onPress={more ? loadOlder : pull} disabled={olderBusy} accessibilityRole="button" accessibilityState={{ busy: olderBusy }} style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 }}><Text style={{ fontWeight: '700', color: CC.teal }}>{olderBusy ? 'Loading older messages…' : olderErr ? 'Couldn’t load. Tap to try again' : 'Load older messages'}</Text></Pressable> : null}
         {settings ? <ConvSettings c={c} onDone={() => setSettings(false)} show={show} /> : null}
         {gcall && groupCallsOn ? <Pressable onPress={() => navigation.navigate('GroupCall', { convId: id, callId: gcall.callId, media: gcall.media, title: c.title })} accessibilityRole="button" accessibilityLabel="Join the group call"
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: CC.tealSoft, borderRadius: 16, padding: 12, marginBottom: 10 }}>
@@ -221,6 +232,7 @@ export function ChatRoom({ navigation, route }: any) {
         {!netOn ? <View style={{ backgroundColor: CC.sunSoft, padding: 10, borderRadius: 12, marginBottom: 10 }}><Text style={{ fontWeight: '700', color: CC.ink }}>You're offline — reading saved chats. New messages send automatically when you're back.</Text></View> : null}
         {msgs.map(m =>  <Bubble key={m.id} m={m} me={m.from === 'me'} theme={theme} fs={fs} hold={m.from !== 'me' && !autoDl && !loadedMedia[m.id]} onLoadMedia={() => setLoadedMedia(x => ({ ...x, [m.id]: true }))} name={c.group && m.from !== 'me' ? nameOf(m.from) : undefined} onLong={() => setSel(m)}
           onVote={(i: number) => run(() => chat.msgAction(id, m.id, 'vote', { option: i }))} onOpen={() => run(async () => { const r = await chat.msgAction(id, m.id, 'open'); show(r?.text ? `"${r.text}" — ${r.viewsLeft ? `${r.viewsLeft} view${r.viewsLeft > 1 ? 's' : ''} left` : 'gone after this view'}` : 'Opened'); })}
+          onBroken={() => chat.refreshMsg(id, m.id)}
           onMedia={() => m.attachment?.url && viewer.open({ uri: m.attachment.url, kind: mediaKind(m.attachment), caption: m.text || undefined })}
           onSnap={() => run(async () => { const r = await chat.openSnap(id, m.id); navigation.navigate('SnapView', { url: r.mediaUrl, kind: r.message?.attachment?.kind ?? m.attachment?.kind, msgId: m.id }); })}
           onRef={() => m.ref && switchModule(navigation, 'social', m.ref.type === 'loop' ? { screen: 'LoopDetail', params: { id: m.ref.id } } : m.ref.type === 'lifereel' ? { screen: 'LifeReel', params: { id: m.ref.id } } : { screen: 'Main' })}
@@ -302,7 +314,7 @@ function useKeyboardOpen() {
   }, []);
   return open;
 }
-function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSnap, onMedia, fs = 1, hold, onLoadMedia }: any) {
+function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSnap, onMedia, onBroken, fs = 1, hold, onLoadMedia }: any) {
   const msg: Msg = m;
   const body = msg.deleted ? <Text style={{ fontStyle: 'italic', color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft }}>Message unsent</Text>
     : msg.kind === 'poll' && msg.poll ? (
@@ -341,14 +353,14 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
         {msg.text ? <Text style={{ color: me ? 'rgba(255,255,255,.85)' : CC.inkSoft, marginTop: 2 }}>{msg.text}</Text> : null}
         <Text style={{ color: me ? CC.sun : CC.teal, fontWeight: '700', marginTop: 4, fontSize: 12 }}>Open in Glow →</Text>
       </Pressable>)
-    : msg.kind === 'file' && msg.attachment && isMediaAtt(msg.attachment) ? <ChatMediaBubble att={msg.attachment} caption={msg.text && msg.text !== msg.attachment.name ? msg.text : undefined} me={me} pending={msg.pending} progress={msg.progress} failed={msg.failed} onOpen={onMedia} hold={hold} onLoad={onLoadMedia} />
+    : msg.kind === 'file' && msg.attachment && isMediaAtt(msg.attachment) ? <ChatMediaBubble att={msg.attachment} caption={msg.text && msg.text !== msg.attachment.name ? msg.text : undefined} me={me} pending={msg.pending} progress={msg.progress} failed={msg.failed} onOpen={onMedia} hold={hold} onLoad={onLoadMedia} onBroken={onBroken} />
     : msg.kind === 'file' ? (
       <Pressable onPress={() => msg.attachment?.url && !msg.pending && Linking.openURL(msg.attachment.url.startsWith('/') ? useSession.getState().apiUrl + msg.attachment.url : msg.attachment.url)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 200 }} accessibilityRole="button">
         <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="clip" size={20} color={me ? '#fff' : CC.teal} /></View>
-        <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }} numberOfLines={1}>{msg.attachment?.name ?? msg.text}</Text><Text style={{ fontSize: 11, color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft }}>{msg.attachment ? `${((msg.attachment.size ?? 0) / 1048576).toFixed(1)} MB` : ''}{msg.pending ? ' · uploading' : ' · tap to open'}</Text></View>
+        <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }} numberOfLines={1}>{msg.attachment?.name ?? msg.text}</Text><Text style={{ fontSize: 11, color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft }}>{msg.attachment ? `${((msg.attachment.size ?? 0) / 1048576).toFixed(1)} MB` : ''}{msg.failed ? ` · ${msg.failed}` : msg.pending ? ' · uploading' : ' · tap to open'}</Text></View>
       </Pressable>)
     : msg.kind === 'voice' && msg.attachment?.url && !msg.pending ? <VoicePlayer uri={msg.attachment.url.startsWith('/') ? useSession.getState().apiUrl + msg.attachment.url : msg.attachment.url} me={me} durationSec={msg.durationSec ?? undefined} />
-    : msg.kind === 'voice' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>🎙 Voice note{msg.pending ? ' · sending when online' : ''}</Text>
+    : msg.kind === 'voice' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>🎙 Voice note{msg.failed ? ` · ${msg.failed}` : msg.pending ? ' · sending…' : ''}</Text>
     : msg.kind === 'snap' ? (
       <Pressable accessibilityRole="button" onPress={me ? undefined : onSnap} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityLabel="Open Zap"><View style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: msg.opened ? 'transparent' : (me ? '#fff' : '#E5484D'), borderWidth: 2, borderColor: me ? '#fff' : '#E5484D' }} /><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.pending ? 'Snap · sending' : msg.opened ? 'Snap opened' : me ? 'Snap delivered' : 'Tap to view Snap'}</Text></Pressable>)
     : msg.kind === 'call' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>📞 {msg.text}</Text>

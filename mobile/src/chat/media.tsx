@@ -1,11 +1,13 @@
 // Hush photos & videos: picker (gallery + camera), inline chat bubble, and a fullscreen viewer.
 // Files go through the resumable upload + offline outbox (chat.send / chat.postStatus with a file).
 import React, { useState } from 'react';
-import { View, Text, Pressable, Image, Modal, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, Pressable, Image, Modal, StyleSheet, ActivityIndicator, PanResponder, useWindowDimensions } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useSession } from '../lib/api';
 import { ChatIcon } from './ChatIcon';
 import { CC } from './theme';
+import { ensurePlaybackMode } from '../lib/sound';
+import { EditedMedia } from '../components/EditedMedia';
 
 // The picker lives in lib/media (one picker for the whole app); re-exported here for existing Hush callers.
 export { MAX_VIDEO_SEC, pickMedia } from '../lib/media';
@@ -16,14 +18,19 @@ export const absUrl = (u?: string | null) => (!u ? '' : u.startsWith('/') ? useS
 export const isMediaAtt = (att?: { kind?: string; mime?: string } | null) => !!att && (att.kind === 'image' || att.kind === 'video' || /^(image|video)\//.test(att.mime ?? ''));
 export const mediaKind = (att: { kind?: string; mime?: string }) => (att.kind === 'video' || (att.mime ?? '').startsWith('video/') ? 'video' : 'image');
 
-function InlineVideo({ uri, h }: { uri: string; h: number }) {
+function InlineVideo({ uri, h, onError }: { uri: string; h: number; onError?: () => void }) {
+  const err = React.useRef(onError); err.current = onError;
   const player = useVideoPlayer(uri, p => { p.loop = true; p.muted = true; });  // first frame only; plays fullscreen on tap
+  React.useEffect(() => { let sub: any; try { sub = player.addListener('statusChange', (e: any) => { if (e?.status === 'error') err.current?.(); }); if (player.status === 'error') err.current?.(); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player]);
   return <VideoView player={player} style={{ width: '100%', height: h }} contentFit="cover" nativeControls={false} />;
 }
 
 /** Inline photo/video in a chat bubble. Pending (outbox) items show the local file with an upload overlay. */
-export function ChatMediaBubble({ att, caption, me, pending, progress, failed, onOpen, hold, onLoad }: { att: { url: string | null; kind?: string; mime?: string; durationSec?: number; size?: number }; caption?: string; me: boolean; pending?: boolean; progress?: number; failed?: string; onOpen: () => void; hold?: boolean; onLoad?: () => void }) {
-  const uri = absUrl(att.url); const kind = mediaKind(att); const h = 220;
+export function ChatMediaBubble({ att, caption, me, pending, progress, failed, onOpen, hold, onLoad, onBroken }: { onBroken?: () => Promise<unknown> | void; att: { url: string | null; kind?: string; mime?: string; durationSec?: number; size?: number }; caption?: string; me: boolean; pending?: boolean; progress?: number; failed?: string; onOpen: () => void; hold?: boolean; onLoad?: () => void }) {
+  const uri = absUrl(att.url); const kind = mediaKind(att); const h = 220; const [bad, setBad] = useState(false); const tried = React.useRef(false);
+  React.useEffect(() => { setBad(false); }, [uri]);   // a fresh link: try again
+  const broke = () => { if (pending) return; if (tried.current || !onBroken) return setBad(true); tried.current = true; Promise.resolve(onBroken()).catch(() => {}).finally(() => setBad(true)); };
+  const again = () => { setBad(false); tried.current = false; };
   if (hold && !pending) return (  // Hush auto-download off for this network: nothing is fetched until the user taps
     <View style={{ width: 230 }}>
       <Pressable onPress={onLoad} accessibilityRole="button" accessibilityLabel={`Load ${kind === 'video' ? 'video' : 'photo'}`} style={[st.frame, { height: 120, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,.08)' }]}>
@@ -35,11 +42,11 @@ export function ChatMediaBubble({ att, caption, me, pending, progress, failed, o
   );
   return (
     <View style={{ width: 230 }}>
-      <Pressable onPress={pending ? undefined : onOpen} accessibilityRole="button" accessibilityLabel={kind === 'video' ? 'Play video' : 'Open photo'} style={st.frame}>
-        {!uri ? null : kind === 'image' ? <Image source={{ uri }} style={{ width: '100%', height: h }} resizeMode="cover" /> : <InlineVideo uri={uri} h={h} />}
-        {kind === 'video' && !pending ? <View style={st.center}><View style={st.play}><Text style={{ color: '#fff', fontSize: 22, marginLeft: 3 }}>▶</Text></View></View> : null}
+      <Pressable onPress={pending ? undefined : bad ? again : onOpen} accessibilityRole="button" accessibilityLabel={bad ? 'Couldn’t load. Tap to try again' : kind === 'video' ? 'Play video' : 'Open photo'} style={st.frame}>
+        {!uri ? null : bad ? <View style={[st.center, { padding: 14 }]}><Text style={st.pendT}>This {kind === 'video' ? 'video' : 'photo'} couldn’t be loaded. It may still be in a safety check, or removed. Tap to try again.</Text></View> : kind === 'image' ? <Image source={{ uri }} onError={broke} style={{ width: '100%', height: h }} resizeMode="cover" /> : <InlineVideo uri={uri} h={h} onError={broke} />}
+        {kind === 'video' && !pending && !bad ? <View style={st.center}><View style={st.play}><Text style={{ color: '#fff', fontSize: 22, marginLeft: 3 }}>▶</Text></View></View> : null}
         {kind === 'video' && att.durationSec ? <View style={st.badge}><Text style={st.badgeT}>{fmtDur(att.durationSec)}</Text></View> : null}
-        {pending ? <View style={[st.center, { backgroundColor: 'rgba(0,0,0,.35)' }]}>{failed ? <Text style={st.pendT}>Failed · {failed}</Text> : <><ActivityIndicator color="#fff" /><Text style={st.pendT}>{progress ? `Uploading ${Math.round(progress * 100)}%` : 'Waiting to send…'}</Text></>}</View> : null}
+        {pending ? <View style={[st.center, { backgroundColor: 'rgba(0,0,0,.35)' }]}>{failed ? <Text style={st.pendT}>{failed}</Text> : <><ActivityIndicator color="#fff" /><Text style={st.pendT}>{progress ? `Uploading ${Math.round(progress * 100)}%` : 'Waiting to send…'}</Text></>}</View> : null}
       </Pressable>
       {caption ? <Text style={{ marginTop: 6, color: me ? '#fff' : CC.ink, fontWeight: '600' }}>{caption}</Text> : null}
     </View>
@@ -49,16 +56,38 @@ export function ChatMediaBubble({ att, caption, me, pending, progress, failed, o
 const safePlay = (p: any) => { try { const r = p.play(); (r as any)?.catch?.(() => {}); } catch { /* ignore */ } };
 const fmtDur = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
-function FullVideo({ uri }: { uri: string }) {
-  const player = useVideoPlayer(uri, p => { p.loop = true; safePlay(p); });
+type ViewMedia = { uri: string; kind: 'image' | 'video'; caption?: string; edit?: { trimStart?: number; trimEnd?: number; speed?: number } | null; photoEdit?: any };
+function FullVideo({ uri, edit }: { uri: string; edit?: ViewMedia['edit'] }) {
+  const a = edit?.trimStart || 0, b = edit?.trimEnd || 0;
+  const player = useVideoPlayer(uri, p => { p.loop = true; p.playbackRate = edit?.speed || 1; if (a) p.currentTime = a; });
+  React.useEffect(() => { let on = true; ensurePlaybackMode().then(() => on && safePlay(player)); return () => { on = false; }; }, [player]);
+  // the author's trim holds here too: seeking past it or looping goes back to the trimmed start
+  React.useEffect(() => { if (!(b > a)) return; const i = setInterval(() => { try { const t = player.currentTime; if (t >= b || t < a - 0.3) player.currentTime = a; } catch {} }, 200); return () => clearInterval(i); }, [player, a, b]);
   return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls />;
 }
+/** Pinch to zoom (1×–4×), drag while zoomed, double tap toggles 2× — core PanResponder, no extra native module. */
+export function ZoomImage({ uri, edit }: { uri: string; edit?: any }) {
+  const { width: W } = useWindowDimensions();
+  const [t, setT] = useState({ k: 1, x: 0, y: 0 }); const g = React.useRef({ d0: 0, k0: 1, x0: 0, y0: 0, tap: 0 }); const cur = React.useRef(t); cur.current = t;
+  const dist = (e: any) => { const [a, b] = e.nativeEvent.touches; return Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY); };
+  const pr = React.useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => true, onMoveShouldSetPanResponder: () => true,
+    onPanResponderGrant: e => { const n = Date.now(); if (n - g.current.tap < 280 && e.nativeEvent.touches.length < 2) setT(c => c.k > 1 ? { k: 1, x: 0, y: 0 } : { ...c, k: 2 }); g.current.tap = n; g.current.d0 = 0; g.current.k0 = cur.current.k; g.current.x0 = cur.current.x; g.current.y0 = cur.current.y; },
+    onPanResponderMove: (e, s) => {
+      if (e.nativeEvent.touches.length >= 2) { const d = dist(e); if (!g.current.d0) g.current.d0 = d; else setT(c => ({ ...c, k: Math.max(1, Math.min(4, g.current.k0 * d / g.current.d0)) })); }
+      else setT(c => c.k > 1 ? { ...c, x: g.current.x0 + s.dx, y: g.current.y0 + s.dy } : c);
+    },
+    onPanResponderRelease: () => setT(c => c.k <= 1.02 ? { k: 1, x: 0, y: 0 } : c),
+  }), []);
+  return <View style={StyleSheet.absoluteFill} {...pr.panHandlers}><View accessible accessibilityLabel="Photo, pinch to zoom" style={[StyleSheet.absoluteFill, { justifyContent: 'center', transform: [{ translateX: t.x }, { translateY: t.y }, { scale: t.k }] }]}>
+    {edit ? <EditedMedia uri={uri} edit={edit} width={W} /> : <Image source={{ uri }} resizeMode="contain" style={StyleSheet.absoluteFill} />}</View></View>;
+}
 /** Fullscreen viewer for a photo or video (tap ✕ or back to close). */
-export function MediaViewer({ media, onClose }: { media: { uri: string; kind: 'image' | 'video'; caption?: string } | null; onClose: () => void }) {
+export function MediaViewer({ media, onClose }: { media: ViewMedia | null; onClose: () => void }) {
   return (
     <Modal visible={!!media} transparent={false} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: '#000' }}>
-        {media ? (media.kind === 'image' ? <Image source={{ uri: absUrl(media.uri) }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : <FullVideo uri={absUrl(media.uri)} />) : null}
+        {media ? (media.kind === 'image' ? <ZoomImage uri={absUrl(media.uri)} edit={media.photoEdit} /> : <FullVideo uri={absUrl(media.uri)} edit={media.edit} />) : null}
         {media?.caption ? <View style={st.cap}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{media.caption}</Text></View> : null}
         <Pressable onPress={onClose} style={st.close} accessibilityLabel="Close viewer" accessibilityRole="button"><ChatIcon name="close" size={22} color="#fff" /></Pressable>
       </View>
@@ -67,13 +96,14 @@ export function MediaViewer({ media, onClose }: { media: { uri: string; kind: 'i
 }
 /** Small hook: `open(...)` + `<viewer />` element to drop in any screen. */
 export function useMediaViewer() {
-  const [media, setMedia] = useState<{ uri: string; kind: 'image' | 'video'; caption?: string } | null>(null);
-  return { open: setMedia, viewer: <MediaViewer media={media} onClose={() => setMedia(null)} /> };
+  const [media, setMedia] = useState<ViewMedia | null>(null);
+  return { open: setMedia, isOpen: !!media, viewer: <MediaViewer media={media} onClose={() => setMedia(null)} /> };
 }
 
 /** Autoplaying full-bleed video for Mood viewing (sound on, loops). */
 export function MoodVideo({ uri, h }: { uri: string; h: number }) {
-  const player = useVideoPlayer(absUrl(uri), p => { p.loop = true; safePlay(p); });
+  const player = useVideoPlayer(absUrl(uri), p => { p.loop = true; });
+  React.useEffect(() => { let on = true; ensurePlaybackMode().then(() => on && safePlay(player)); return () => { on = false; }; }, [player]);
   return <VideoView player={player} style={{ width: '100%', height: h, borderRadius: 22 }} contentFit="contain" nativeControls={false} />;
 }
 export function MoodThumb({ uri, kind }: { uri: string; kind: 'image' | 'video' }) {

@@ -10,7 +10,7 @@ import { uploadResumable, UploadFile, UploadState, fileSize } from './uploads';
 
 export type OutKind = 'msg' | 'post' | 'spark';
 export type OutItem = { id: string; account: string; kind: OutKind; path: string; body: any; file?: UploadFile; fileField?: 'mediaUrl' | 'attachment'; up?: UploadState;
-  status: 'queued' | 'sending' | 'failed'; error?: string; progress?: number; at: number; label: string };
+  status: 'queued' | 'sending' | 'failed'; error?: string; errorStatus?: number; progress?: number; at: number; label: string };
 type S = { items: OutItem[]; online: boolean };
 export const useOutbox = create<S>()(persist((): S => ({ items: [], online: true }), { name: 'vibeloop-outbox', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ items: s.items }) as any }));
 const set = (fn: (s: S) => Partial<S>) => useOutbox.setState(fn as any);
@@ -50,7 +50,7 @@ export async function flush() {
         listeners.forEach(fn => fn(it, res));
       } catch (e: any) {
         if (isNetworkError(e)) { patch(it.id, { status: 'queued', error: 'Waiting for connection' }); set(() => ({ online: false })); break; }
-        patch(it.id, { status: 'failed', error: e.message });
+        patch(it.id, { status: 'failed', error: e.message, errorStatus: e?.status });
       }
     }
   } finally { running = false; }
