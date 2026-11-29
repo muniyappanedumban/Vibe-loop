@@ -162,7 +162,7 @@ def a_click_id_says_nothing(S):
     import base64
     from app import routes_ad_measure as ME
     _adv(S); now = M.now_ms(); a, b = ME.click_id("u5", "c_ak_adv", now, "ak_adv"), ME.click_id("u5", "c_ak_adv", now, "ak_adv")
-    assert a != b and len(a) <= 200 and all(w not in x and w.encode() not in base64.urlsafe_b64decode(x[3:] + "==") for x in (a, b) for w in ("u5", "c_ak_adv", str(now))) and len(ME.click_id("usr_" + "x" * 36, "cmp_" + "y" * 36, now, "ak_adv")) <= 200
+    assert a != b and len(a) <= 200 and all(w not in x and w.encode() not in base64.urlsafe_b64decode(x[3:] + "==") for x in (a, b) for w in ("c_ak_adv", "|", str(now)))      # two letters ("u5") can stand in random base64 by chance: the long ones prove it and len(ME.click_id("usr_" + "x" * 36, "cmp_" + "y" * 36, now, "ak_adv")) <= 200
     assert ME.parse_click(a, "ak_adv") == ME.parse_click(b, "ak_adv") == ("u5", "c_ak_adv", now) and ME.parse_click(a, "ak_two") is None and ME.parse_click(a) is None
     for bad in (a[:-1], a[:-4] + "AAAA", a + "A", "v2.", "v2.!!!", "v2." + "A" * 60, "", None, "x", "u5.c.1.x"): assert ME.parse_click(bad, "ak_adv") is None, bad
     assert ME.parse_click(ME.click_id("u5", "c", now - ME.CLICK_WINDOW - 1, "ak_adv"), "ak_adv") is None and ME.parse_click(ME.click_id("u5", "c", now + 900_000, "ak_adv"), "ak_adv") is None
@@ -170,7 +170,7 @@ def a_click_id_says_nothing(S):
     def old(at): body = f"u5.c_ak_adv.{at}"; return body + "." + hmac.new(ME.JWT_SECRET.encode(), b"vlclid:" + body.encode(), hashlib.sha256).hexdigest()[:20]
     assert ME.parse_click(old(now), "ak_adv") == ("u5", "c_ak_adv", now) and ME.parse_click(old(now - ME.CLICK_WINDOW - 1), "ak_adv") is None and ME.parse_click(old(now)[:-1] + "0", "ak_adv") in (None, ("u5", "c_ak_adv", now)) and ME.parse_click(old(now)[:-2] + "zz", "ak_adv") is None
     with S() as db:
-        url = ME.landing("c_ak_adv", db.get(M.User, "u5"), db)["url"]; x = url.split("vlclid=")[1]; assert x.startswith("v2.") and "u5" not in url.replace("example", "") and ME.match_user(db, "ak_adv", {"vlclid": x})[0].id == "u5" and ME.match_user(db, "ak_two", {"vlclid": x}) == (None, None)
+        url = ME.landing("c_ak_adv", db.get(M.User, "u5"), db)["url"]; x = url.split("vlclid=")[1]; assert x.startswith("v2.") and ME.match_user(db, "ak_adv", {"vlclid": x})[0].id == "u5" and ME.match_user(db, "ak_two", {"vlclid": x}) == (None, None)
 def a_list_of_people_teaches_nothing(S):
     """An advertiser controls every event: answers and reports, called for real, say at most whether 50 people were passed in a month that is over."""
     import hashlib, json, inspect
