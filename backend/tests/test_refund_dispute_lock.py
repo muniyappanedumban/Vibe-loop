@@ -181,6 +181,14 @@ def test_the_refunds_order_is_locked_and_read_after_the_lock(client, admin, oid)
         finally: a.commit()
     t.join(10); assert waited and out == [(rid, oid, "chargeback")]
 
+@pytest.mark.parametrize("was,then", [(x, y) for x in ("processed", "failed") for y in ("processed", "failed")])
+def test_a_finished_refund_is_not_settled_again_by_hand(client, admin, oid, was, then):
+    rid = new(client, admin, oid).json()["id"]; p = lambda status, ref: client.patch(f"/admin/money/refunds/{rid}", headers=admin, json={"status": status, "providerRef": ref})
+    assert p(was, "rf_first").status_code == 200 and rst(rid) == was
+    def all_():
+        with SessionLocal() as db: r = db.get(R.Refund, rid); return r.status, r.provider_ref, r.by if hasattr(r, "by") else None, st(oid), refund_rows(oid), db.query(M.Notice).filter_by(user_id="usr_riya").count(), db.query(M.Audit).filter(M.Audit.action.like("refund.%")).count()
+    before = all_(); r = p(then, "rf_second"); assert r.status_code == 409 and "already" in r.text and all_() == before
+
 def test_a_refund_never_overwrites_a_chargeback_and_is_flagged(client, admin, oid):
     rid = new(client, admin, oid).json()["id"]
     with SessionLocal() as db: db.get(M.Order, oid).status = "chargeback"; db.commit()
