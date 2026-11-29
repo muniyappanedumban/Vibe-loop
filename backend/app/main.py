@@ -147,7 +147,7 @@ from . import routes_profile, routes_uploads, routes_promos, routes_micro, route
 for _r in (routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed): app.include_router(_r.router)
 from . import routes_pages, routes_reviews, routes_speakup
 for _r in (routes_pages, routes_reviews, routes_speakup): app.include_router(_r.router)
-from . import realtime, push, calls, routes_v6  # v6 realtime parity
+from . import realtime, push, security_push, calls, routes_v6  # v6 realtime parity
 for _r in (realtime, push, calls, routes_v6): app.include_router(_r.router)
 from . import routes_hush_settings; app.include_router(routes_hush_settings.router)  # Hush Control Room
 from . import captions; app.include_router(captions.router)  # #98 auto captions (whisper.cpp, self-hosted)
@@ -265,7 +265,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
-    others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False).order_by(M.User.created_at).limit(N)).all()  # noqa: E712
+    others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False, M.User.id.not_in(hide)).order_by(M.User.created_at, M.User.id).limit(N)).all()  # noqa: E712
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([o.id for o in others])).group_by(M.Edge.target)).all()) if others else {}
     chats = db.scalars(select(M.Chat).where(M.has_member(M.Chat.members, u.id)).limit(N)).all()
     my_reacts = {r.post_id: r.key for r in db.scalars(select(M.PostReaction).where(M.PostReaction.user_id == u.id, M.PostReaction.post_id.in_([p.id for p in posts])))} if posts else {}
@@ -480,14 +480,16 @@ class Caption(BaseModel):
 class VideoEdit(BaseModel):
     trimStart: float = Field(default=0, ge=0, le=180); trimEnd: float = Field(gt=0, le=180); speed: Literal[0.5, 1, 1.5, 2] = 1
     captions: list[Caption] = Field(default_factory=list, max_length=20)
+    coverAt: float | None = Field(default=None, ge=0, le=180)  # #366 thumbnail picker: cover frame, seconds in the source video
     @model_validator(mode="after")
     def _order(self):
         if self.trimEnd <= self.trimStart: raise ValueError("trimEnd must be greater than trimStart")
+        if self.coverAt is not None and not self.trimStart <= self.coverAt <= self.trimEnd: raise ValueError("coverAt must be inside the trimmed clip")
         return self
 class PostPoll(BaseModel):
     q: str = Field(min_length=1, max_length=140); options: list[str] = Field(min_length=2, max_length=4)
 class PostMediaIn(BaseModel): url: str = Field(max_length=120, pattern=r'^/media/[\w.-]+$')
-class PostIn(BaseModel): id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); kind: str = Field(max_length=20); text: str = Field(min_length=1, max_length=2200); hue: int = Field(default=200, ge=0, le=360); mood: str = Field(default="Happy", max_length=30); interest: str = Field(default="Life", max_length=30); place: str | None = Field(default=None, max_length=120); bg: str | None = Field(default=None, max_length=20); slides: int | None = Field(default=None, ge=0, le=20); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$'); lens: str | None = Field(default=None, max_length=20); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180); tags: list[str] = Field(default_factory=list, max_length=20); collab: str | None = Field(default=None, max_length=40); sound: str | None = Field(default=None, max_length=80); audience: str = Field(default="public", max_length=12); edit: VideoEdit | None = None; poll: PostPoll | None = None; media: list[PostMediaIn] | None = Field(default=None, max_length=20); publishAt: int | None = Field(default=None, ge=0)
+class PostIn(BaseModel): id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); kind: str = Field(max_length=20); text: str = Field(min_length=1, max_length=2200); hue: int = Field(default=200, ge=0, le=360); mood: str = Field(default="Happy", max_length=30); interest: str = Field(default="Life", max_length=30); place: str | None = Field(default=None, max_length=120); bg: str | None = Field(default=None, max_length=20); slides: int | None = Field(default=None, ge=0, le=20); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$'); lens: str | None = Field(default=None, max_length=20); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180); tags: list[str] = Field(default_factory=list, max_length=20); collab: str | None = Field(default=None, max_length=40); sound: str | None = Field(default=None, max_length=80); audience: str = Field(default="public", max_length=12); edit: VideoEdit | None = None; aspect: Literal['16:9', '9:16', '1:1', '4:5'] | None = None; poll: PostPoll | None = None; media: list[PostMediaIn] | None = Field(default=None, max_length=20); publishAt: int | None = Field(default=None, ge=0)
 @app.post("/posts")
 def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     from .routes_trust import assert_not_restricted
@@ -517,7 +519,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     mark_public(db, b.mediaUrl, u)  # own media becomes public; someone else's private chat file is refused
     if b.edit and (not mf or mf.kind != "video"): raise HTTPException(400, 'Video edits need an uploaded video')
     if b.collab and not db.scalar(select(M.User).where(M.User.handle == ('@' + b.collab.lstrip('@')).lower())): raise HTTPException(404, 'Collab partner @ID not found')
-    data = b.model_dump(); data['media_url'] = data.pop('mediaUrl'); data['tags'] = [t.strip()[:40] for t in data['tags'] if t.strip()]; data['id'] = data['id'] or M.nid('p')
+    data = b.model_dump(); aspect = data.pop('aspect', None); data['media_url'] = data.pop('mediaUrl'); data['tags'] = [t.strip()[:40] for t in data['tags'] if t.strip()]; data['id'] = data['id'] or M.nid('p')
     data['media_kind'] = mf.kind if mf else None
     data['media'] = media; data['publish_at'] = publish_at; data.pop('publishAt', None)
     if publish_at: data['at'] = publish_at
@@ -528,6 +530,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
         data['poll'] = {"q": b.poll.q.strip(), "options": [{"text": o.strip(), "votes": 0} for o in b.poll.options], "voters": {}}
     if db.get(M.Post, data['id']): raise HTTPException(409, 'Post id exists')
     p = M.Post(author_id=u.id, **data); db.add(p); db.flush()
+    if aspect: p.canvas = {**(p.canvas or {}), 'aspect': aspect}  # #366 crop preset for text (thought) posts; photos/video use Darkroom
     if b.collab:  # EM-13-111: the partner is asked first; the co-author label shows once they accept
         from .routes_collab import ask
         ask(db, p, u)
@@ -647,8 +650,11 @@ def chat_state(cid: str, b: dict, u: M.User = Depends(current_user), db: Session
     db.commit(); return chat_json(db, c, u)
 @app.post("/sparks/{sid}/vote")
 def vote(sid: str, b: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    s = db.get(M.Spark, sid); v = b.get("v")
-    if not s or not s.poll or v not in ("a", "b"): raise HTTPException(400, "Invalid")
+    from .routes_v6 import live_spark
+    v = b.get("v")
+    try: s = live_spark(db, sid, u)
+    except HTTPException: raise HTTPException(400, "Invalid")  # one answer for "doesn't exist" and "not for you"
+    if not s.poll or v not in ("a", "b"): raise HTTPException(400, "Invalid")
     if db.get(M.Edge, (u.id, "vote", sid)): raise HTTPException(409, "Already voted")
     db.add(M.Edge(user_id=u.id, kind="vote", target=sid)); poll = dict(s.poll); poll["va" if v == "a" else "vb"] += 1; s.poll = poll; db.commit(); return s.poll
 
@@ -839,6 +845,7 @@ from . import studio_fx; app.include_router(studio_fx.router)  # Studio FFmpeg e
 from . import routes_em12; app.include_router(routes_em12.router)  # EM-12 Hush gaps: live @ID check, Vibe reactions
 from . import routes_creator_tools; app.include_router(routes_creator_tools.router)  # Creator PRD tools without AI (features.creatorTools)
 from . import routes_live; app.include_router(routes_live.router)  # #97 Glow Live on the self-hosted SFU (screens.Live)
+from . import group_call_rooms; app.include_router(group_call_rooms.router)  # #298 group-call lobby, host controls, screen share, SFU above 6
 from . import routes_leadforms; app.include_router(routes_leadforms.router)  # HGV2-13 lead forms (features.leadForms)
 from . import lead_billing as _lead_billing; app.include_router(_lead_billing.router)  # #347 lead billing, join caps, limits
 from . import lead_invites as _lead_invites; app.include_router(_lead_invites.router)  # bulk group invitations from lead forms (accept/decline, ≤1,000 per batch)

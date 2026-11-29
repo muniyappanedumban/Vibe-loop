@@ -114,8 +114,9 @@ def do_join(db: Session, f, u: M.User | None, want: bool) -> str | None:
         c = db.get(M.Conv, j["refId"])
         if not c or not c.group: return "blocked"
         if u.id in c.members: return "already"
-        from .routes_groups import settings as gset
+        from .routes_groups import settings as gset, may_join
         from .v2common import blocked_between
+        if not may_join(db, c, u.id): return "blocked"   # a room: only for members of its group
         g = gset(c)
         if any(x and blocked_between(db, x, u.id) for x in [g["owner"], *g["admins"]]): return "blocked"  # blocks either way win
         if len(c.members) >= cap: return "full"

@@ -51,6 +51,11 @@ const targets = new Set([...src.matchAll(/navigate\(\s*'([A-Z][A-Za-z0-9]+)'/g)]
 // navigate(cond ? 'A' : 'B'): both names, or a wrong one hides behind the condition
 for (const m of src.matchAll(/navigate\(([^,()]*\?[^,()]*)[,)]/g)) for (const x of m[1].matchAll(/[?:]\s*'([A-Z][A-Za-z0-9]+)'/g)) targets.add(x[1]);
 const listed = new Set([...read('src/navigation/routes.ts').matchAll(/name: '([A-Za-z0-9]+)'/g)].map(m => m[1]));
+// Screens named in data (route: 'X', screen: 'X') are opened the same way. OPTIONAL: rows whose screen hides them when it isn't registered.
+const OPTIONAL = { 'NavV2Hubs.tsx': ['ProHub', 'Jobs', 'ServiceOrders'] };
+const inData = new Map();
+for (const f of files) for (const m of read(f).matchAll(/(?<![\w$])['"]?(?:route|screen)['"]?\s*:\s*(['"`])([A-Z][A-Za-z0-9]+)\1/g)) if (!(OPTIONAL[f.split(/[\\/]/).pop()] ?? []).includes(m[2])) inData.set(m[2], f);
+for (const t of inData.keys()) targets.add(t);
 const badTargets = [...targets].filter(t => !reg.has(t)).sort();
 const badListed = [...listed].filter(t => !reg.has(t)).sort();
 console.log(JSON.stringify({ registered: reg.size, navigateTargets: targets.size, listed: listed.size, unregisteredTargets: badTargets, unregisteredListed: badListed }, null, 1));
