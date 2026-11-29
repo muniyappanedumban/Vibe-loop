@@ -83,7 +83,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     if (same := PO.replay(db, u, *what)): return same
     old = db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == kind, M.Order.ref_id == ref_id, M.Order.amount == amount,
                                              M.Order.status.in_(PO.UNRESOLVED)).limit(1))
-    if old: raise HTTPException(409, f"{UNSURE} ({PO.label(old)})", headers={"X-Order-Id": old.id})
+    if old: raise PO.PayError(409, f"{UNSURE} ({PO.label(old)})", "order_unresolved", old.id)
     o = M.Order(user_id=u.id, kind=kind, ref_id=ref_id, creator_id=creator_id, amount=amount, currency=currency, provider=provider,
                 test_mode=(cfg or {}).get("mode") != "live", note=note[:200], status="creating" if cfg else "created")
     db.add(o); db.flush(); PO.remember(db, u, o, *what)
@@ -109,7 +109,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
             audit(db, handle, "order.refused" if refused else "order.unknown", f"{oid} {str(e) if isinstance(e, ProviderError) else type(e).__name__}"[:200])
         db.commit()
         if refused: raise HTTPException(502, "The payment could not be started. Nothing was charged. Please try again.")  # the gateway's own words are in the audit row
-        raise HTTPException(503, UNSURE, headers={"X-Order-Id": oid})
+        raise PO.PayError(503, UNSURE, "order_unresolved", oid)
     o = PO.locked(db, oid)
     if not o.provider_ref: o.provider_ref, o.pay_url = link["ref"], link["url"]
     if o.status in PO.UNRESOLVED: o.status = "created"

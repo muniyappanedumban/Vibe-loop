@@ -25,6 +25,13 @@ STATE = {"created": "pending", "creating": "pending", "unknown": "pending", "pai
 PENDING_TTL_MS = 24 * 3_600_000  # hosted links are not re-offered after a day; start again instead
 
 
+def status_note(o: M.Order) -> str | None:
+    if o.status not in ("creating", "unknown"): return None
+    if M.now_ms() - o.at < 2 * PENDING_TTL_MS: return "We're still confirming this payment. If money left your account, don't pay again: check here first."
+    return (f"We couldn't confirm this payment automatically. Contact support@dendo.store with {o.id}. If money left your account, "
+            "our team will check it and either complete the order or have it returned.")
+
+
 def order_json(o: M.Order, full: bool = False) -> dict:
     state = STATE.get(o.status, o.status)
     sandbox = (o.provider_ref or "").startswith("sbx_")
@@ -34,7 +41,7 @@ def order_json(o: M.Order, full: bool = False) -> dict:
          "status": state, "testMode": bool(o.test_mode), "at": o.at, "paidAt": o.paid_at,
          "canRetry": state == "pending" and o.status == "created" and bool(o.pay_url) and M.now_ms() - o.at <= PENDING_TTL_MS, "restartRoute": RESTART.get(o.kind)}
     if full:
-        d.update({"provider": o.provider, "providerRef": o.provider_ref, "note": o.note or "",
+        d.update({"statusNote": status_note(o), "provider": o.provider, "providerRef": o.provider_ref, "note": o.note or "",
                   # What the payer paid; the creator/platform split is internal and not a tax invoice (GST invoices: ads → /business/invoices).
                   "receipt": {"number": f"RCPT-{o.id.removeprefix('ord_').upper()}", "paidTotal": o.amount if state in ("paid", "refunded") else 0,
                               "isTaxInvoice": False} if state in ("paid", "refunded") else None,

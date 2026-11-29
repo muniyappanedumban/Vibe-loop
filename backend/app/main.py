@@ -777,7 +777,8 @@ from . import routes_user_app; app.include_router(routes_user_app.router)  # Use
 from . import routes_roles; app.include_router(routes_roles.router)  # granular admin roles (Role Matrix)
 from . import demo_seed; app.include_router(demo_seed.router)  # staging demo data (owner, sandbox only)
 from . import sandbox as _sandbox; app.include_router(_sandbox.router)  # staging/dev money sandbox (SANDBOX_MONEY; refused in prod)
-from .pay_orders import request_key as _pay_request_key
+from .pay_orders import request_key as _pay_request_key, PayError as _PayError, pay_error_response as _pay_error_response
+app.add_exception_handler(_PayError, _pay_error_response)
 @app.middleware("http")
 async def _sandbox_base(request, call_next):
     _sandbox.remember_base(request); _pay_request_key.set(request.headers.get("idempotency-key", "")); return await call_next(request)

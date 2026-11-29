@@ -269,6 +269,20 @@ def test_finance_closes_only_after_two_days_and_a_late_payment_still_counts(clie
     assert get(old).status == "paid"; clear()
 
 
+def test_the_error_body_names_the_order_for_new_apps_and_stays_plain_for_old_ones(rzp, client, riya, admin, monkeypatch):
+    from tests.test_v3 import money_on
+    money_on(client, admin); clear(); monkeypatch.setattr(httpx, "post", raiser(httpx.ReadTimeout("t")))
+    body = {"to": "u4", "amount": 5000}; a = client.post("/money/tips", json=body, headers=riya); j = a.json()
+    assert a.status_code == 503 and isinstance(j["detail"], str) and j["code"] == "order_unresolved" and j["orderId"] == a.headers["x-order-id"]
+    assert "retry-after" not in a.headers and "maintenance" not in j["detail"].lower() and "azorpay" not in j["detail"]
+    b = client.post("/money/tips", json=body, headers=riya); assert b.status_code == 409 and b.json()["orderId"] == j["orderId"]
+    d = client.get(f"/me/orders/{j['orderId']}", headers=riya).json(); assert "still confirming" in d["statusNote"]
+    with SessionLocal() as db: db.get(M.Order, j["orderId"]).at = M.now_ms() - 3 * PO.LINK_TTL_MS; db.commit()
+    assert "support" in client.get(f"/me/orders/{j['orderId']}", headers=riya).json()["statusNote"]
+    h = client.options("/money/tips", headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "idempotency-key"}).headers
+    assert "idempotency-key" in h.get("access-control-allow-headers", "").lower(); clear()
+
+
 # ---------- a: expiry ----------
 def test_expired_only_after_the_gateway_says_so(rzp, client, riya, monkeypatch):
     clear(); state = ["open"]; monkeypatch.setattr(razorpay, "find_links", lambda cfg, o: [{**LINK, "state": state[0]}])
@@ -288,7 +302,8 @@ def test_same_request_id_gives_the_same_order(rzp, monkeypatch):
     try:
         a, _ = make(ok, monkeypatch); b, new = make(ok, monkeypatch)
         assert a["orderId"] == b["orderId"] and new == [] and len(n) == 1 and b["payUrl"] == "https://x/g"
-        c, new = make(ok, monkeypatch, amount=5000); assert c.status_code == 409 and new == []
+        c, new = make(ok, monkeypatch, ref="prd_other"); assert c.status_code == 409 and c.code == "key_reused" and new == []
+        p, new = make(ok, monkeypatch, amount=5000); assert p["orderId"] == a["orderId"] and p["amount"] == 4900 and new == []   # a price change keeps the first order
         PO.request_key.set("tap-00000002"); d, _ = make(ok, monkeypatch); assert d["orderId"] != a["orderId"]
         PO.request_key.set("short"); assert make(ok, monkeypatch)[0].status_code == 400
     finally: PO.request_key.reset(tok)

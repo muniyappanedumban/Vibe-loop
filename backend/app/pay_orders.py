@@ -31,6 +31,21 @@ def locked(db: Session, oid: str) -> M.Order | None:
 
 request_key: contextvars.ContextVar[str] = contextvars.ContextVar("pay_request_key", default="")  # Idempotency-Key header, set per request
 
+class PayError(HTTPException):
+    """detail stays a plain string (old apps show it); code and orderId are extra body fields, and X-Order-Id for anything reading headers."""
+    def __init__(self, status: int, detail: str, code: str, order_id: str | None = None):
+        super().__init__(status, detail, headers={"X-Order-Id": order_id} if order_id else None); self.code, self.order_id = code, order_id
+
+async def pay_error_response(_req, e: PayError):
+    from fastapi.responses import JSONResponse
+    return JSONResponse({"detail": e.detail, "code": e.code, "orderId": e.order_id}, e.status_code, headers=e.headers)
+
+def _same(what) -> list[str]:
+    """What "the same payment" means: everything but the amount, unless the payer chose it. A price change between a tap and its retry
+    must return the order already made (at its own price), not an error."""
+    kind, ref, creator, amount, currency, note = what
+    return [str(x) for x in (kind, ref, creator, amount if kind in ("tip", "ad_topup") else "", currency, note)]
+
 def _key(u, rk): return hashlib.sha256(f"{u.id}|{rk}".encode()).hexdigest()
 
 def replay(db: Session, u, *what) -> dict | None:
@@ -43,17 +58,17 @@ def replay(db: Session, u, *what) -> dict | None:
     if not 8 <= len(rk) <= 100: raise HTTPException(400, "Idempotency-Key must be 8 to 100 characters")
     k = db.get(M.KV, ("payreq", _key(u, rk)), populate_existing=True)
     if not k: return None
-    if k.value["what"] != [str(x) for x in what]: raise HTTPException(409, "This request id was already used for a different payment")
+    if k.value["what"] != _same(what): raise PayError(409, "This request was already used for a different payment. Start again.", "key_reused", k.value["order"])
     o = db.get(M.Order, k.value["order"], populate_existing=True)
     if o.status in UNRESOLVED:
         from .routes_money import UNSURE
-        raise HTTPException(409, f"{UNSURE} ({label(o)})", headers={"X-Order-Id": o.id})
-    if o.status not in ("created", "paid"): raise HTTPException(409, "This payment is closed. Start again from what you were buying.", headers={"X-Order-Id": o.id})
-    return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url if o.status == "created" else None, "testMode": o.test_mode, "reused": True,
+        raise PayError(409, f"{UNSURE} ({label(o)})", "order_unresolved", o.id)
+    if o.status not in ("created", "paid"): raise PayError(409, "This payment is closed. Start again from what you were buying.", "order_closed", o.id)
+    return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url if o.status == "created" else None, "amount": o.amount, "currency": o.currency, "testMode": o.test_mode, "reused": True,
             "provider": "sandbox" if (o.provider_ref or "").startswith("sbx_") else o.provider, "message": "Continue the payment you already started."}
 
 def remember(db: Session, u, o: M.Order, *what):
-    if rk := request_key.get(): db.add(M.KV(ns="payreq", key=_key(u, rk), value={"order": o.id, "what": [str(x) for x in what]}))
+    if rk := request_key.get(): db.add(M.KV(ns="payreq", key=_key(u, rk), value={"order": o.id, "what": _same(what)}))
 
 def alert(db: Session, o: M.Order, why: str):
     """Once per order and reason: audit row plus a notice to owners. Recon lists it too (payment_unknown)."""
