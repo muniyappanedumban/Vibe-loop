@@ -63,8 +63,7 @@ def test_api_conversions_click_view_attribution_and_report(client, admin, riya):
     db = SessionLocal(); assert {c.event_id: c.attribution for c in db.query(ME.AdConversion)} == {"o-1": "click", "o-2": "view", "o-3": "none"}; db.close()
     assert client.post("/measure/conversions", json={"events": body["events"][:1]}, headers={"X-VL-Key": k["apiKey"]}).json()["results"][0]["status"] == "duplicate"
     rep = client.get(f"/business/campaigns/{cp['id']}/measurement", headers=riya).json()
-    assert rep["reach"] == 2 and rep["frequency"] == 1.0 and rep["conversions"] == "<20" and rep["value"] is None
-    assert rep["byAttribution"] == {"click": "<20", "view": "<20"} and rep["roas"] is None and rep["cpa"] is None
+    assert rep["reach"] == 2 and rep["frequency"] == 1.0 and rep["conversionsByMonth"] == [] and not {"conversions", "value", "roas", "cpa", "byAttribution", "byEvent"} & set(rep)
     old = client.post("/business/measure/keys", headers=riya).json()  # rotate: previous key dies
     assert client.post("/measure/conversions", json=body, headers={"X-VL-Key": k["apiKey"]}).status_code == 401 and old["pixelId"] == k["pixelId"]
 

@@ -16,7 +16,7 @@ Insights are aggregate only (country, age band) with buckets under 20 people sup
 health, contacts or minors. A/B tests split viewers deterministically between 2–4 campaigns of one advertiser.
 The Ad Library is public to signed-in users: every ad that ran in the last 90 days, who paid, when, where, and
 spend/impression ranges."""
-import base64, datetime as dt, hashlib, hmac, math, secrets, statistics
+import base64, datetime as dt, hashlib, hmac, math, secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import Response
@@ -104,12 +104,13 @@ def match_user(db: Session, adv_id: str, ev: dict) -> tuple[M.User | None, str |
         camp = db.get(A.Campaign, cid)
         if camp and camp.advertiser_id == adv_id: return db.get(M.User, uid), cid
     em, ph = (ev.get("emailSha256") or "").lower(), (ev.get("phoneSha256") or "").lower()
-    if em or ph:
+    found = None
+    if em or ph:      # all of them, also after the one is found: how long the answer takes must say nothing
         for u in db.scalars(select(M.User).where(M.User.id.in_(select(A.AdEvent.user_id).where(A.AdEvent.kind != "invalid",  # refused events don't make someone a viewer
                 A.AdEvent.campaign_id.in_(select(A.Campaign.id).where(A.Campaign.advertiser_id == adv_id))).distinct()))):
-            if em and u.email and _sha(u.email.strip().lower()) == em: return u, None
-            if ph and getattr(u, "phone", None) and _sha(norm_phone(u.phone)) == ph: return u, None
-    return None, None
+            if em and u.email and _sha(u.email.strip().lower()) == em and found is None: found = u
+            if ph and getattr(u, "phone", None) and _sha(norm_phone(u.phone)) == ph and found is None: found = u
+    return found, None
 
 def attribute(db: Session, adv_id: str, u: M.User | None, at: int, hint: str | None) -> tuple[str | None, str]:
     from .ads_auction import trackable
@@ -240,37 +241,37 @@ def measure_setup(u: M.User = Depends(current_user), db: Session = Depends(get_d
 
 def _day(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
 
-def _few(n: int):
-    """Below K_MIN nothing is said (none looks like one: "0" turning into something else would be an answer), above it tens."""
-    return (n // 10) * 10 if n >= K_MIN else f"<{K_MIN}"
-
-def conversions_shown(db: Session, c: A.Campaign) -> dict:
-    """One picture a day, already rounded, read by everybody who asks: sending one event (with one e-mail of a list) and looking again shows nothing."""
-    day = _day(M.now_ms()); k = db.get(M.KV, ("adreport", c.id))
-    if k and isinstance(k.value, dict) and k.value.get("day") == day: return k.value
-    cv = db.scalars(select(AdConversion).where(AdConversion.campaign_id == c.id)).all(); n, days = len(cv), {}
-    for x in cv: days[_day(x.at)] = days.get(_day(x.at), 0) + 1
-    v = {"day": day, "n": _few(n), "value": int(statistics.median(x.value for x in cv)) * _few(n) if n >= K_MIN else None,  # the middle one times the number: one event sent with a huge value can't be found in it "click": _few(sum(x.attribution == "click" for x in cv)), "view": _few(sum(x.attribution == "view" for x in cv)),
-         "byEvent": {e: _few(sum(x.event == e for x in cv)) for e in sorted({x.event for x in cv})}, "days": {d: _few(m) for d, m in days.items()}}
-    db.merge(M.KV(ns="adreport", key=c.id, value=v)); db.commit(); return v
+PEOPLE_MIN = 50
+def people_by_month(db: Session, c: A.Campaign) -> list[dict]:
+    """What an advertiser learns about conversions: per campaign and calendar month how many different people, in tens, from 50 on. No event name, day, arm or value. A month is counted once, from the
+    3rd of the next one, and stays as it is for ever: whoever controls every event learns at most whether 50 people were passed in a month."""
+    now = dt.datetime.fromtimestamp(M.now_ms() / 1000, dt.timezone.utc); start = dt.datetime.fromtimestamp(c.start_at / 1000, dt.timezone.utc); out = []
+    y, m = start.year, start.month
+    while len(out) < 120:
+        ny, nm = (y + 1, 1) if m == 12 else (y, m + 1)
+        if now < dt.datetime(ny, nm, 3, tzinfo=dt.timezone.utc): break
+        key = f"{c.id}:{y}-{m:02}"; k = db.get(M.KV, ("adreport", key))
+        if not k:
+            lo, hi = (int(dt.datetime(a, b, 1, tzinfo=dt.timezone.utc).timestamp() * 1000) for a, b in ((y, m), (ny, nm)))
+            n = db.scalar(select(func.count(func.distinct(AdConversion.user_id))).where(AdConversion.campaign_id == c.id, AdConversion.user_id.isnot(None), AdConversion.at >= lo, AdConversion.at < hi)) or 0
+            try:
+                with db.begin_nested(): k = M.KV(ns="adreport", key=key, value={"people": n // 10 * 10 if n >= PEOPLE_MIN else None}); db.add(k); db.flush()
+            except IntegrityError: k = db.get(M.KV, ("adreport", key), populate_existing=True)   # asked twice at once: the first one counted
+        v = (k.value or {}).get("people") if k else None
+        out.append({"month": key.rsplit(":", 1)[1], "people": v if v is not None else f"fewer than {PEOPLE_MIN}"}); y, m = ny, nm
+    db.commit(); return out
 
 def campaign_report(db: Session, c: A.Campaign) -> dict:
     ev = db.execute(select(A.AdEvent.kind, A.AdEvent.user_id, A.AdEvent.cost, A.AdEvent.day).where(A.AdEvent.campaign_id == c.id)).all()
     imps = [e for e in ev if e[0] == "impression"]
     reach = len({e[1] for e in imps}); spend = sum(e[2] or 0 for e in ev)
-    cv = conversions_shown(db, c)
     by_day: dict = {}
     for e in ev:
-        d = by_day.setdefault(e[3], {"day": e[3], "impressions": 0, "clicks": 0, "spend": 0, "conversions": 0, "value": 0})
+        d = by_day.setdefault(e[3], {"day": e[3], "impressions": 0, "clicks": 0, "spend": 0})
         d["impressions"] += e[0] == "impression"; d["clicks"] += e[0] == "click"; d["spend"] += e[2] or 0
-    for day, m in cv["days"].items(): by_day.setdefault(day, {"day": day, "impressions": 0, "clicks": 0, "spend": 0, "conversions": 0, "value": None})["conversions"] = m
-    for d in by_day.values(): d["value"] = None   # a day's value with few events would be somebody's purchase
-    n = cv["n"] if isinstance(cv["n"], int) else 0; value = cv["value"]
     return {"campaignId": c.id, "impressions": len(imps), "reach": reach, "frequency": round(len(imps) / reach, 2) if reach else 0,
-            "clicks": sum(e[0] == "click" for e in ev), "spend": spend, "conversions": cv["n"], "conversionsNote": f"As of the first look today, rounded to tens; fewer than {K_MIN} are not shown.",
-            "byAttribution": {"click": cv["click"], "view": cv["view"]},
-            "byEvent": cv["byEvent"],
-            "value": value, "cpa": spend // n if n else None, "roas": round(value / spend, 1) if spend and value is not None else None,
+            "clicks": sum(e[0] == "click" for e in ev), "spend": spend, "conversionsByMonth": people_by_month(db, c),
+            "conversionsNote": f"People, each once per campaign and month, rounded down to tens and only from {PEOPLE_MIN}; a month appears on the 3rd of the next one and doesn't change.",
             "days": sorted(by_day.values(), key=lambda d: d["day"])}
 
 @router.get("/business/campaigns/{cid}/measurement")
@@ -343,11 +344,11 @@ def exp_json(db: Session, x: AdExperiment) -> dict:
         if x.metric == "click":
             conv = db.scalar(select(func.count(func.distinct(A.AdEvent.user_id))).where(A.AdEvent.campaign_id == cid, A.AdEvent.kind == "click")) or 0
         else:
-            m = conversions_shown(db, db.get(A.Campaign, cid))["byEvent"].get(x.metric, 0); conv = m if isinstance(m, int) else 0   # fewer than K_MIN: not shown here either
-        arms.append({"campaignId": cid, "reach": reach, "conversions": conv, "rate": round(conv / reach, 4) if reach else 0.0})
+            conv = None   # an arm's conversions would be a small group: a test by conversions has no numbers for the advertiser
+        arms.append({"campaignId": cid, "reach": reach, "conversions": conv, "rate": round(conv / reach, 4) if reach and conv is not None else 0.0})
     best = max(arms, key=lambda r: r["rate"]); rest = [r for r in arms if r is not best]
     conf = None
-    if rest and all(r["reach"] for r in arms):
+    if rest and all(r["reach"] and r["conversions"] is not None for r in arms):
         o = max(rest, key=lambda r: r["rate"]); n1, n2 = best["reach"], o["reach"]
         p = (best["conversions"] + o["conversions"]) / (n1 + n2)
         se = math.sqrt(p * (1 - p) * (1 / n1 + 1 / n2)) if 0 < p < 1 else 0

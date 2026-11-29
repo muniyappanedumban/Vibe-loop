@@ -172,26 +172,34 @@ def a_click_id_says_nothing(S):
     with S() as db:
         url = ME.landing("c_ak_adv", db.get(M.User, "u5"), db)["url"]; x = url.split("vlclid=")[1]; assert x.startswith("v2.") and "u5" not in url.replace("example", "") and ME.match_user(db, "ak_adv", {"vlclid": x})[0].id == "u5" and ME.match_user(db, "ak_two", {"vlclid": x}) == (None, None)
 def a_list_of_people_teaches_nothing(S):
-    """An advertiser sends events with the e-mails of a list, one by one, and looks at answers and reports in between."""
-    import hashlib, json
+    """An advertiser controls every event: answers and reports, called for real, say at most whether 50 people were passed in a month that is over."""
+    import hashlib, json, inspect
     from app import routes_ad_measure as ME, models_ads as AD
-    _adv(S); h = lambda e: hashlib.sha256(e.encode()).hexdigest()
-    with S() as db:
-        u = db.get(M.User, "u5"); mail = u.email.lower(); keep, ME._adv_by_key = ME._adv_by_key, lambda db, k: "ak_adv"
-        try:
-            db.add(AD.AdEvent(campaign_id="c_ak_adv", user_id="u5", kind="click", session="s", dedupe="d", cost=0, day=1, at=M.now_ms() - 5000)); db.commit(); c = db.get(AD.Campaign, "c_ak_adv")
-            send = lambda i, m: ME.conversions(ME.BatchIn(events=[ME.ConvIn(event="purchase", eventId=f"e{i}", emailSha256=h(m), value=100)]), "k", db)["results"][0]
-            empty = ME.campaign_report(db, c); before = json.dumps(empty, sort_keys=True); assert empty["conversions"] == "<20"; hit, miss = send(1, mail), send(2, "nobody@example.com")
-            assert {k: v for k, v in hit.items() if k != "eventId"} == {k: v for k, v in miss.items() if k != "eventId"} == {"status": "accepted"} and json.dumps(ME.campaign_report(db, c), sort_keys=True) == before
-            assert db.query(ME.AdConversion).filter_by(event_id="e1").one().campaign_id == "c_ak_adv" and db.query(ME.AdConversion).filter_by(event_id="e2").one().campaign_id is None      # it was found, and nobody hears it
-            def tomorrow(): k = db.get(M.KV, ("adreport", "c_ak_adv")); k.value = {**k.value, "day": "x"}; db.commit(); return ME.campaign_report(db, c)
-            assert tomorrow()["conversions"] == "<20" and tomorrow()["value"] is None and tomorrow()["cpa"] is None and tomorrow()["byAttribution"] == {"click": "<20", "view": "<20"} and set(tomorrow()["byEvent"].values()) == {"<20"}
-            for i in range(10, 28): send(i, mail)
-            assert tomorrow()["conversions"] == "<20"; send(30, mail); r20 = json.dumps({k: v for k, v in tomorrow().items()}, sort_keys=True); assert tomorrow()["conversions"] == 20 and tomorrow()["value"] is not None and all(d["value"] is None for d in tomorrow()["days"])
-            ME.conversions(ME.BatchIn(events=[ME.ConvIn(event="purchase", eventId="huge", emailSha256=h(mail), value=99_999_999)]), "k", db); assert json.dumps(tomorrow(), sort_keys=True) == r20
-            send(31, mail); assert json.dumps(tomorrow(), sort_keys=True) == r20      # one more can't be seen, the next day either
-            x = ME.AdExperiment(advertiser_id="ak_adv", name="t", campaign_ids=["c_ak_adv", "c_ak_two"], metric="purchase"); db.add(x); db.commit(); assert ME.exp_json(db, x)["arms"][0]["conversions"] == 20 and ME.exp_json(db, x)["arms"][1]["conversions"] == 0
-        finally: ME._adv_by_key = keep
+    _adv(S); h = lambda e: hashlib.sha256(e.encode()).hexdigest(); clock, M.now_ms = M.now_ms, None
+    ms = lambda y, m, d: int(dt.datetime(y, m, d, 12, tzinfo=dt.timezone.utc).timestamp() * 1000); now = [ms(2026, 3, 10)]; M.now_ms = lambda: now[0]
+    try:
+        with S() as db:
+            keep, ME._adv_by_key = ME._adv_by_key, lambda db, k: "ak_adv"; ids = [f"al{i}" for i in range(70)]
+            for i in ids: db.add(M.User(id=i, email=f"{i}@example.com", handle=f"@{i}", name=i, role="creator", hue=1, password_hash="x", profile=dict(ADULT), social=dict(YES))); db.flush(); db.add(AD.AdEvent(campaign_id="c_ak_adv", user_id=i, kind="click", session="s", dedupe=i, cost=0, day=1, at=now[0] - 5000))
+            c = db.get(AD.Campaign, "c_ak_adv"); c.start_at = ms(2026, 2, 5); db.commit(); n = [0]
+            def send(who, event="purchase", value=100): n[0] += 1; return ME.conversions(ME.BatchIn(events=[ME.ConvIn(event=event, eventId=f"e{n[0]}", emailSha256=h(who), value=value)]), "k", db)["results"][0]
+            rep = lambda: json.dumps(ME.campaign_report(db, db.get(AD.Campaign, "c_ak_adv")), sort_keys=True)
+            first = rep(); assert json.loads(first)["conversionsByMonth"] == [{"month": "2026-02", "people": "fewer than 50"}]
+            hit, miss = send("al0@example.com"), send("nobody@example.com"); assert {k: v for k, v in hit.items() if k != "eventId"} == {k: v for k, v in miss.items() if k != "eventId"} == {"status": "accepted"} and rep() == first
+            for e in ("signup", "app_install"): send("al1@example.com", e, 99_999_999)
+            assert rep() == first      # another event name, a huge value: nothing
+            assert db.query(ME.AdConversion).filter_by(event_id="e1").one().campaign_id == "c_ak_adv" and db.query(ME.AdConversion).filter_by(event_id="e2").one().campaign_id is None
+            for i in ids[:49]: [send(f"{i}@example.com") for _ in range(3)]      # 49 of one's own, many times each
+            month = lambda: json.loads(rep())["conversionsByMonth"][-1]
+            now[0] = ms(2026, 4, 2); assert month()["month"] == "2026-02"; now[0] = ms(2026, 4, 3); assert month() == {"month": "2026-03", "people": "fewer than 50"}      # 49 people, each once
+            for i in ids: db.add(ME.AdConversion(advertiser_id="ak_adv", event="purchase", event_id="late" + i, value=1, source="api", user_id=i, campaign_id="c_ak_adv", attribution="click", at=ms(2026, 3, 20)))
+            db.commit(); assert month() == {"month": "2026-03", "people": "fewer than 50"}      # fixed for ever: late ones count nowhere
+            for k in range(57): db.add(ME.AdConversion(advertiser_id="ak_adv", event="purchase", event_id=f"apr{k}", value=1, source="api", user_id=ids[k], campaign_id="c_ak_adv", attribution="click", at=ms(2026, 4, 20)))
+            db.commit(); now[0] = ms(2026, 5, 3); assert month() == {"month": "2026-04", "people": 50}
+            x = ME.AdExperiment(advertiser_id="ak_adv", name="t", campaign_ids=["c_ak_adv", "c_ak_two"], metric="purchase"); db.add(x); db.commit(); j = ME.exp_json(db, x); assert all(a["conversions"] is None and a["rate"] == 0.0 for a in j["arms"]) and j["confidence"] is None and j["leader"] is None
+            assert ME.my_campaign_measurement.__name__ and not {"conversions", "value", "cpa", "roas", "byEvent", "byAttribution"} & set(json.loads(rep())) and all(set(d) == {"day", "impressions", "clicks", "spend"} for d in json.loads(rep())["days"])
+            ME._adv_by_key = keep
+    finally: M.now_ms = clock
 CASES = [a_click_id_says_nothing, a_list_of_people_teaches_nothing, the_persons_rows_are_found, the_seed_leaves_people_undated, nothing_is_kept_of_who_is_not_known, forms_estimates_and_notices, whoever_switched_it_off_is_not_tracked, selling_and_leads_need_a_known_adult, house_promotions_for_adults, who_gets_them, unreadable_in_the_database, interests_count_only_then, the_preferences, adults_only]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
 def test_rule(client, case):
