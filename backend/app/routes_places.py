@@ -48,29 +48,30 @@ def _key(db: Session) -> str | None:
 
 
 PEOPLE = 5   # a label is a place when so many different people used it in public; one person's word for where they are is theirs
+LABELS = 200   # no more are looked at for one question
 COORDS = re.compile(r"-?\d{1,3}\.\d+[\s,;]+-?\d{1,3}\.\d+")
 
 def _known_places(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
-    """Labels that at least PEOPLE visible, public accounts used, counted by person without the asker (else their own share could be taken off), and the asker's own. A position only from as many people; the asker's own label has their own position."""
+    """Labels that at least PEOPLE visible, public accounts used, counted by person without the asker and whoever is blocked either way; and the asker's own, with their own position.
+    The position is the middle one of everybody's, the same for every asker: blocking somebody and asking again tells nothing about where they are."""
+    from statistics import median
     from .private_account import private_rows
     from .routes_feed import blocked_ids
-    hide = blocked_ids(db, u)
     ok = [M.Post.place.isnot(None), M.Post.audience == "public", M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.place.icontains(q, autoescape=True)]  # noqa: E712
-    private = select(M.User.id).where(private_rows())
-    def people(*more):
-        for p, a, la, ln in db.execute(select(M.Post.place, M.Post.author_id, func.avg(M.Post.lat), func.avg(M.Post.lng)).where(*ok, *more).group_by(M.Post.place, M.Post.author_id)):
-            if not COORDS.search(p): yield p, a, la, ln
-    mine = {p: (la, ln) for p, _, la, ln in people(M.Post.author_id == u.id)}
-    shown: dict = {}
-    for p, a, la, ln in people(M.Post.author_id.in_(select(M.User.id).where(M.User.suspended == False)), M.Post.author_id.not_in(private)):  # noqa: E712
-        if a not in hide and a != u.id: shown.setdefault(p, {})[a] = (la, ln)
-    may = {p: x for p, x in shown.items() if len(x) >= PEOPLE}
-    gone = {i for i, s in db.execute(select(M.User.id, M.User.settings).where(M.User.id.in_({a for x in may.values() for a in x}))) if (s or {}).get("deletedAt") or (s or {}).get("deleteAt")}
+    by_person = select(M.Post.place, M.Post.author_id, func.avg(M.Post.lat), func.avg(M.Post.lng)).where(*ok).group_by(M.Post.place, M.Post.author_id)
+    of = [M.Post.author_id.in_(select(M.User.id).where(M.User.suspended == False)), M.Post.author_id.not_in(select(M.User.id).where(private_rows()))]  # noqa: E712
+    n = func.count(func.distinct(M.Post.author_id))
+    labels = [p for p in db.scalars(select(M.Post.place).where(*ok, *of).group_by(M.Post.place).having(n >= PEOPLE).order_by(n.desc(), M.Post.place).limit(LABELS)) if not COORDS.search(p)]
+    used: dict = {}
+    for p, a, la, ln in db.execute(by_person.where(*of, M.Post.place.in_(labels))) if labels else (): used.setdefault(p, {})[a] = (la, ln)
+    everyone = {a for x in used.values() for a in x}; hide = blocked_ids(db, u) | {u.id}
+    gone = {i for i, s in db.execute(select(M.User.id, M.User.settings).where(M.User.id.in_(everyone))) if (s or {}).get("deletedAt") or (s or {}).get("deleteAt")} if everyone else set()
     out = []
-    for p, x in may.items():
-        x = {a: at for a, at in x.items() if a not in gone}; at = [y for y in x.values() if None not in y]
-        if len(x) >= PEOPLE: out.append((len(x), p, tuple(sum(v) / len(at) for v in zip(*at)) if len(at) >= PEOPLE else (None, None)))
-    out += [(1, p, at) for p, at in mine.items() if p not in {o[1] for o in out}]
+    for p, x in used.items():
+        x = {a: y for a, y in x.items() if a not in gone}; at = [(round(la, 2), round(ln, 2)) for la, ln in x.values() if la is not None and ln is not None]
+        if len(x.keys() - hide) >= PEOPLE: out.append((len(x), p, (median(y[0] for y in at), median(y[1] for y in at)) if len(at) > PEOPLE else (None, None)))
+    have = {o[1] for o in out}
+    out += [(1, p, (la, ln)) for p, _, la, ln in db.execute(by_person.where(M.Post.author_id == u.id).order_by(M.Post.place).limit(LABELS)) if p not in have and not COORDS.search(p)]
     return [{"name": p, "address": "", "lat": coarse(la), "lng": coarse(ln), "placeId": None, "source": "vibeloop"} for _, p, (la, ln) in sorted(out, key=lambda o: (-o[0], o[1]))[:limit]]
 
 
