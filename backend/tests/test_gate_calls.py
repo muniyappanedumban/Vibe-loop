@@ -23,7 +23,8 @@ def asked(monkeypatch):
     def spy(db, who, action, target, *a, **k): out.append(target); return real(db, who, action, target, *a, **k)
     monkeypatch.setattr(MC, "gate", spy); return out
 
-def test_every_route_behind_it_works_when_no_second_person_is_needed(client, admin, riya, asked):
+def test_every_route_behind_it_works_when_no_second_person_is_needed(client, admin, riya, asked, monkeypatch):
+    from app import sandbox
     from app import models_ads as A
     from tests.test_ledger import money_on, _order, _pay
     from tests.test_payouts_kyc import KYC, approve, request_payout, setup
@@ -39,6 +40,6 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     o = _order(amount=10000); _pay(o); P("/admin/money/refunds", {"orderId": o, "reason": "test"})
     setup(client, admin); client.put("/me/kyc", json=KYC, headers=riya); client.post("/admin/kyc/usr_riya", json={"status": "verified"}, headers=admin)
     pid = request_payout(client, riya).json()["id"]; approve(client, admin, pid); P(f"/admin/payouts/{pid}/paid", {"reference": "UTR1"}); P(f"/admin/payouts/{pid}/failed", {"reason": "bounced"})
-    ps = request_payout(client, riya).json()["id"]; approve(client, admin, ps); client.post(f"/admin/payouts/{ps}/send", json={"provider": "sandbox"}, headers=admin)
+    ps = request_payout(client, riya).json()["id"]; approve(client, admin, ps); monkeypatch.setattr(sandbox, "SANDBOX_MONEY", True); ok(client.post(f"/admin/payouts/{ps}/send", json={"provider": "sandbox"}, headers=admin))
     client.put("/admin/approvals/settings", json={"enabled": True}, headers=admin); client.put("/admin/approvals/settings", json={"enabled": False}, headers=admin)
     assert TARGETS - set(asked) == set()
