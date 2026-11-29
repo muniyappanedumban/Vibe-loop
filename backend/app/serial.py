@@ -49,12 +49,24 @@ def author_json(u: M.User) -> dict:
     to the Hush photo, which has its own photoVisibility and must not travel with public content."""
     return {"id": u.id, "name": u.name, "handle": u.handle, "hue": u.hue, "badge": u.badge, "avatar": u.avatar_social}
 
+def block_exists(col, me: M.User):
+    """SQL: a block between `me` and the person in `col`, either way."""
+    return select(M.Edge.user_id).where(M.Edge.kind == "block", ((M.Edge.user_id == me.id) & (M.Edge.target == col)) | ((M.Edge.user_id == col) & (M.Edge.target == me.id))).exists()
+
+def comments_visible(post_ids: list, me: M.User):
+    """SQL condition on M.Comment (owner, 29 Nov 2026): comments by people blocked either way are hidden, with every reply under them,
+    so the conversation can't be read through the answers. Your own comments stay yours to see. Nothing is deleted or written:
+    unblocking brings everything back. No extra query: it runs inside the SELECT it is added to."""
+    from sqlalchemy.orm import aliased
+    root = aliased(M.Comment); h = select(root.id).where(root.post_id.in_(post_ids), block_exists(root.by, me)).cte("hidden_comments", recursive=True)
+    kid = aliased(M.Comment); h = h.union(select(kid.id).join(h, kid.reply_to == h.c.id))
+    return (M.Comment.by == me.id) | M.Comment.id.not_in(select(h.c.id))
+
 def authors_for(db: Session, ids: set, me: M.User) -> dict:
     """Labels for these people as `me` may see them, in ONE query: nobody suspended (that includes self-deactivated), nobody blocked by
     me or blocking me. Their ids already travel with posts and comments; their name and photo don't."""
     if not ids: return {}
-    blocked = select(M.Edge.user_id).where(M.Edge.kind == "block", ((M.Edge.user_id == me.id) & (M.Edge.target == M.User.id)) | ((M.Edge.user_id == M.User.id) & (M.Edge.target == me.id)))
-    return {u.id: author_json(u) for u in db.scalars(select(M.User).where(M.User.id.in_(ids), M.User.id != me.id, M.User.suspended == False, ~blocked.exists()))}  # noqa: E712
+    return {u.id: author_json(u) for u in db.scalars(select(M.User).where(M.User.id.in_(ids), M.User.id != me.id, M.User.suspended == False, ~block_exists(M.User.id, me)))}  # noqa: E712
 
 def preload_posts(db: Session, posts: list, me: M.User | None = None) -> dict:
     """3 queries for any number of posts (reaction counts, inline comments via window function, comment totals) — no N+1."""
@@ -64,6 +76,7 @@ def preload_posts(db: Session, posts: list, me: M.User | None = None) -> dict:
     for pid, k, n in db.execute(select(M.PostReaction.post_id, M.PostReaction.key, func.count()).where(M.PostReaction.post_id.in_(ids)).group_by(M.PostReaction.post_id, M.PostReaction.key)):
         out["reacts"].setdefault(pid, {})[k] = n
     vis = (M.Comment.post_id.in_(ids), M.Comment.held == False)  # noqa: E712
+    if me is not None: vis = (*vis, comments_visible(ids, me))  # inline comments and the count agree with the comments screen
     rn = func.row_number().over(partition_by=M.Comment.post_id, order_by=(M.Comment.at, M.Comment.id)).label("rn")
     sub = select(M.Comment.id, rn).where(*vis).subquery()
     for c in db.scalars(select(M.Comment).join(sub, sub.c.id == M.Comment.id).where(sub.c.rn <= POST_COMMENTS_INLINE).order_by(M.Comment.post_id, M.Comment.at, M.Comment.id)):

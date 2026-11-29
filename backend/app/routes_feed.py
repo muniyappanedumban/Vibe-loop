@@ -91,6 +91,11 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
     if out: db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in out}))).all()
     return {"mode": mode, "items": posts_json(db, out, u), "nextCursor": off if more else None}
 
+def comment_shown(db: Session, c: M.Comment, me: M.User):
+    """404 for a comment hidden from me (a block either way, or under one): it can't be liked or answered by its id."""
+    from .serial import comments_visible
+    if not db.scalar(select(M.Comment.id).where(M.Comment.id == c.id, comments_visible([c.post_id], me))): raise HTTPException(404, "Comment not found")
+
 def comment_json(db: Session, c: M.Comment, me: M.User) -> dict:
     by = db.get(M.User, c.by)
     return {"id": c.id, "postId": c.post_id, "by": me_id(c.by, me), "user": user_json(by) if by else None, "text": c.text, "at": c.at,
@@ -101,15 +106,18 @@ def comment_json(db: Session, c: M.Comment, me: M.User) -> dict:
 def list_comments(pid: str, cursor: int = Query(0, ge=0), sort: Literal["old", "new", "top"] = "old", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     viewable_post(db, pid, u)  # hidden / visibility / blocks in both directions
     q = select(M.Comment).where(M.Comment.post_id == pid, (M.Comment.held == False) | (M.Comment.by == u.id))  # noqa: E712
-    blocked = blocked_ids(db, u)
-    if blocked: q = q.where(M.Comment.by.not_in(blocked))
+    from .serial import comments_visible
+    vis = comments_visible([pid], u); q = q.where(vis)
     likes = func.coalesce(func.json_array_length(M.Comment.liked_by), 0)
     order = {"old": (M.Comment.at, M.Comment.id), "new": (M.Comment.at.desc(), M.Comment.id.desc()), "top": (likes.desc(), M.Comment.at)}[sort]
     q = q.order_by(M.Comment.pinned.desc(), *order)  # the author's pinned comment always leads
     rows = db.scalars(q.offset(cursor).limit(PAGE + 1)).all()
     if rows: db.scalars(select(M.User).where(M.User.id.in_({c.by for c in rows}))).all()  # batch authors
-    total = db.scalar(select(func.count()).select_from(M.Comment).where(M.Comment.post_id == pid, M.Comment.held == False))  # noqa: E712
-    return {"items": [comment_json(db, c, u) for c in rows[:PAGE]], "nextCursor": cursor + PAGE if len(rows) > PAGE else None, "total": total}
+    total = db.scalar(select(func.count()).select_from(M.Comment).where(M.Comment.post_id == pid, M.Comment.held == False, vis))  # noqa: E712
+    page = rows[:PAGE]; parents = {c.reply_to for c in page if c.reply_to}
+    shown = set(db.scalars(select(M.Comment.id).where(M.Comment.id.in_(parents), vis))) if parents else set()
+    return {"items": [{**comment_json(db, c, u), **({"replyTo": None} if c.reply_to and c.reply_to not in shown else {})} for c in page],  # your own reply to a hidden comment stands alone
+             "nextCursor": cursor + PAGE if len(rows) > PAGE else None, "total": total}
 
 @router.delete("/comments/{cid}")
 def delete_comment(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -124,7 +132,7 @@ def delete_comment(cid: str, u: M.User = Depends(current_user), db: Session = De
 def like_comment(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = db.get(M.Comment, cid)
     if not c or (c.held and c.by != u.id): raise HTTPException(404, "Comment not found")
-    viewable_post(db, c.post_id, u)
+    viewable_post(db, c.post_id, u); comment_shown(db, c, u)
     lb = list(c.liked_by or [])
     liked = u.id not in lb
     c.liked_by = [x for x in lb if x != u.id] if u.id in lb else lb + [u.id]
