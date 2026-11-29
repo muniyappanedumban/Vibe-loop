@@ -67,6 +67,10 @@ def gate(db: Session, who: M.User, action: str, target: str, payload: dict, amou
     return JSONResponse(status_code=202, content={"approvalRequired": True, "request": req_json(r),
                                                   "message": "Sent for approval — a different finance staff member must approve it."})
 
+def stop_off(db: Session, who: M.User, target: str, payload: dict, summary: str) -> JSONResponse | None:
+    """Owner decision 50: putting an emergency stop ON is one person, at once. Taking it OFF is the owner, or two people, also while maker-checker is off."""
+    return None if who.role == "owner" else gate(db, who, "policy", target, payload, 0, summary, always=True)
+
 def req_json(r: ApprovalRequest) -> dict:
     return {"id": r.id, "action": r.action, "target": r.target, "payload": r.payload, "amount": r.amount, "summary": r.summary, "status": r.status,
             "requestedBy": r.requested_handle, "decidedBy": r.decided_by, "note": r.note, "result": r.result, "at": r.at, "decidedAt": r.decided_at,
@@ -79,7 +83,7 @@ LOOK = {"payout.send": "Payouts: is it processing or paid? Then the provider's d
         "refund.fail_unclear": "Refund Desk: is this refund failed? If not, what does the gateway list for it?", "ledger.unhold": "Disputes: is the creator still held?", "refund.create": "Refund Desk: is there a refund for this order and amount?",
         "ledger.adjustment": "Ledger: is the adjustment there? Its key makes a second one impossible.", "ads.credit": "The advertiser's credit line.", "gst.settings": "GST settings.",
         "commission.create": "Commission rules: is the rule there?", "commission.end": "Commission rules: has it ended?", "commission.defaults": "Commission rules.",
-        "promotions.settings": "Promotion settings.", "promotions.unkill": "Promotion settings.", "rights.settings": "Rights settings.", "makerchecker.settings": "Approval settings."}
+        "promotions.settings": "Promotion settings.", "promotions.unkill": "Promotion settings.", "kill.off": "Kill switches: is it off?", "reach.resume": "Vibe Reach: is it running again?", "rights.settings": "Rights settings.", "makerchecker.settings": "Approval settings."}
 STUCK_MS = 5 * 60_000
 
 # target → executor(db, payload, approver) ; registered by the modules that own the endpoints
