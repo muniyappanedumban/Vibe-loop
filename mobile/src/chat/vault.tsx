@@ -1,7 +1,7 @@
 // Hidden Vault (Hush): chats you move here leave every list, and every screen that would open one asks the vault PIN first (lib/vaultRules, VaultGate in
 // components/Gate). On this phone only: the list is kept on the phone, so another phone, the web and our server know nothing of it.
 // A decoy PIN opens an empty vault. The vault locks again whenever the app leaves the foreground.
-// The PIN never leaves the device: only a salted SHA-512 hash is kept (SecureStore on phones).
+// The PIN never leaves the device: only a salted slow hash is kept (SecureStore on phones). Wrong PINs: lib/pinLimit.
 // Admin switch: features.hiddenVault.
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, AppState, Platform } from 'react-native';
@@ -9,7 +9,9 @@ import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
 import * as LocalAuthentication from 'expo-local-authentication';
 import nacl from 'tweetnacl';
-import { decodeUTF8, encodeBase64 } from 'tweetnacl-util';
+import { decodeBase64, decodeUTF8, encodeBase64 } from 'tweetnacl-util';
+import { deriveKey, ROUNDS } from './backup';
+import { NONE as NO_TRIES, count, readTries, say, settle, waitLeft, type Tries } from '../lib/pinLimit';
 import { CC } from './theme';
 import { ChatIcon } from './ChatIcon';
 import { CScreen, CHeader, CCard, CBtn, ct } from './ui';
@@ -21,27 +23,37 @@ import { EMPTY, accountKey, hiddenIds, mayLoad, pickSaved, shownChat, type Open,
 
 const OLD_KEY = 'vibeloop.vault.v1';   // one list for every account on the phone; only read now, never written or deleted
 const raw = {
-  get: async (k: string): Promise<Saved | null> => { const v = Platform.OS === 'web' ? (globalThis as any).localStorage?.getItem(k) : await SecureStore.getItemAsync(k); return v ? JSON.parse(v) : null; },
-  set: async (k: string, v: Saved) => { const t = JSON.stringify(v); if (Platform.OS === 'web') (globalThis as any).localStorage?.setItem(k, t); else await SecureStore.setItemAsync(k, t); },
+  get: async (k: string): Promise<any> => { const v = Platform.OS === 'web' ? (globalThis as any).localStorage?.getItem(k) : await SecureStore.getItemAsync(k); return v ? JSON.parse(v) : null; },
+  set: async (k: string, v: unknown) => { const t = JSON.stringify(v); if (Platform.OS === 'web') (globalThis as any).localStorage?.setItem(k, t); else await SecureStore.setItemAsync(k, t); },
 };
-const hash = (salt: string, pin: string) => encodeBase64(nacl.hash(decodeUTF8(`${salt}:${pin}`)));
+const fast = (salt: string, pin: string) => encodeBase64(nacl.hash(decodeUTF8(`${salt}:${pin}`)));
+// Slow hash: PBKDF2-SHA512 over the fast one. JavaScript only in this build, so the rounds are measured on this phone (about 0.4 s) and stored.
+type Kdf = NonNullable<Saved['kdf']>;
+const wrap = async (f: string, k: Kdf) => encodeBase64(await deriveKey(f, decodeBase64(k.salt), k.rounds));
+const newKdf = (r: number): Kdf => ({ salt: encodeBase64(nacl.randomBytes(16)), rounds: r });
+const rounds = async () => { const t = performance.now(); await deriveKey('x', new Uint8Array(16), 400); const ms = Math.max(0.5, performance.now() - t); return Math.round(Math.min(ROUNDS, Math.max(2000, 400 * 400 / ms))); };
+const derive = async (s: Saved, pin: string) => { const f = fast(s.salt, pin); return s.kdf ? wrap(f, s.kdf) : f; };
+const same = (a: string, b: string) => { let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ (b.charCodeAt(i) || 0); return d === 0; };
+const triesKey = (a: string | null) => `${accountKey(a)}.tries`;
 
 type Vault = { ready: boolean; error: boolean; account: string | null; own: Saved | null; old: Saved | null; saved: Saved | null; open: Open;
-  load: () => Promise<void>; setPins: (pin: string, decoy?: string) => Promise<void>; unlock: (pin: string) => boolean; lock: () => void;
+  load: () => Promise<void>; setPins: (pin: string, decoy?: string) => Promise<void>; unlock: (pin: string) => Promise<{ ok: boolean; text: string }>; lock: () => void;
   hide: (id: string) => Promise<void>; unhide: (id: string) => Promise<void>; reset: () => Promise<void> };
 const me = () => useSession.getState().activeId;
 const chats = () => { const s = useChat.getState(); return s.ready ? s.convs.map(c => c.id) : null; };
 export const useVault = create<Vault>((set, get) => {
   /** Saved first, shown after: a write that fails changes nothing. */
   const write = async (v: Saved, more: Partial<Vault> = {}) => { const a = get().account; if (a !== me()) throw new Error('Account changed. Try again.'); await raw.set(accountKey(a), v); set({ own: v, saved: pickSaved(v, get().old, chats()), ...more }); };
-  let loading: Promise<void> | null = null;
+  const slower = async (s: Saved) => { const kdf = newKdf(await rounds()); const [pin, decoy] = [await wrap(s.pin, kdf), s.decoy ? await wrap(s.decoy, kdf) : undefined];
+    const now = get().saved; if (now && now.pin === s.pin && now.decoy === s.decoy && now.salt === s.salt && !now.kdf) await write({ ...now, pin, decoy, kdf, ids: hiddenIds(get().own, get().old) }); };
+  let loading: Promise<void> | null = null; let busy = false, gen = 0; let held = { key: '', until: 0 };   // held: the wait by a clock that the phone's settings can't move
   return {
     ready: false, error: false, account: null, own: null, old: null, saved: null, open: null,
     load: () => {
       const a = me();
       if (get().ready && get().account === a) return Promise.resolve();
       if (loading) return loading;
-      set({ ready: false, open: null, account: a, own: null, saved: null });
+      gen++; set({ ready: false, open: null, account: a, own: null, saved: null });
       return (loading = (async () => {
         try {
           const [own, old] = await Promise.all([raw.get(accountKey(a)), raw.get(OLD_KEY)]);
@@ -50,11 +62,33 @@ export const useVault = create<Vault>((set, get) => {
         finally { loading = null; if (a !== me()) get().load(); }   // the account changed while reading
       })());
     },
-    setPins: async (pin, decoy) => { if (!get().ready) throw new Error('The vault is not ready yet'); const salt = encodeBase64(nacl.randomBytes(16)); const ids = hiddenIds(get().own, get().old);
-      await write({ salt, pin: hash(salt, pin), decoy: decoy ? hash(salt, decoy) : undefined, ids }, { open: 'real' }); },
-    unlock: pin => { const s = get().saved; if (!s?.pin) return false; const h = hash(s.salt, pin);
-      if (h === s.pin) { set({ open: 'real' }); return true; } if (s.decoy && h === s.decoy) { set({ open: 'decoy' }); return true; } return false; },
-    lock: () => { if (get().open) set({ open: null }); },
+    setPins: async (pin, decoy) => { const a = me(); if (!get().ready) throw new Error('The vault is not ready yet'); const salt = encodeBase64(nacl.randomBytes(16)); const ids = hiddenIds(get().own, get().old);
+      const kdf = newKdf(await rounds()); const g = gen;
+      const v = { salt, kdf, pin: await wrap(fast(salt, pin), kdf), decoy: decoy ? await wrap(fast(salt, decoy), kdf) : undefined, ids };
+      if (a !== me() || !get().ready || get().account !== a) throw new Error('Account changed. Try again.');
+      await raw.set(triesKey(a), NO_TRIES); await write(v, g === gen ? { open: 'real' } : {}); },
+    /** Real and decoy take the same path: same work, same count, same answers. Nothing opens if the app was left or the account changed meanwhile. */
+    unlock: async pin => {
+      const s = get().saved; if (!get().ready || !s?.pin) return { ok: false, text: 'Try again in a moment' };
+      if (busy) return { ok: false, text: 'Checking…' };
+      busy = true; const g = gen, a = me();
+      try {
+        const key = triesKey(a); let t: Tries;
+        try { t = readTries(await raw.get(key), Date.now()); } catch { return { ok: false, text: 'Couldn’t read this phone’s secure storage. Try again.' }; }
+        const left = Math.max(waitLeft(t, Date.now()), held.key === key ? held.until - performance.now() : 0);
+        if (left > 0) return { ok: false, text: `Too many tries. Try again in ${say(left)}.` };
+        const before = settle(t, Date.now()), after = count(t, Date.now());
+        try { await raw.set(key, after); } catch { return { ok: false, text: 'Couldn’t save to this phone’s secure storage. Try again.' }; }
+        const h = await derive(s, pin); const real = same(h, s.pin); const decoy = same(h, s.decoy ?? '');
+        if (!real && !decoy) { held = { key, until: performance.now() + waitLeft(after, Date.now()) }; return { ok: false, text: after.until ? `Wrong PIN. Try again in ${say(waitLeft(after, Date.now()))}.` : 'Wrong PIN' }; }
+        await raw.set(key, before).catch(() => {});     // not a wrong entry: the count is as it was
+        if (g !== gen || a !== me()) return { ok: false, text: '' };
+        set({ open: real ? 'real' : 'decoy' });
+        if (!s.kdf) slower(s).catch(() => {});           // an older, faster hash: both PINs are wrapped at once, so nothing tells which was typed
+        return { ok: true, text: '' };
+      } finally { busy = false; }
+    },
+    lock: () => { gen++; if (get().open) set({ open: null }); },
     hide: async id => { const s = get().saved; if (!get().ready || !s?.pin) throw new Error('Set a Vault PIN first'); await write({ ...s, ids: [...new Set([...hiddenIds(get().own, get().old), id])] }); },
     unhide: async id => { const s = get().saved; if (!s) return; await write({ ...s, ids: hiddenIds(get().own, get().old).filter(x => x !== id) }); },
     reset: () => write({ ...EMPTY }, { open: null }),
@@ -85,9 +119,10 @@ const NONE: string[] = [];
 /** Asks the PIN in front of a chat. The real PIN opens it; the decoy makes it look missing. */
 export function VaultPad({ navigation }: { navigation?: any }) {
   const v = useVault(); const [err, setErr] = useState('');
+  if (!v.saved?.pin) return <VaultWait navigation={navigation} />;   // hidden by another account's old list: there is no PIN to ask for
   return (
     <CScreen><CHeader title="Hush" />
-      <PinPad title="Enter Vault PIN" sub="The vault locks again when you leave the app." onDone={p => setErr(v.unlock(p) ? '' : 'Wrong PIN')} />
+      <PinPad title="Enter Vault PIN" sub="The vault locks again when you leave the app." onDone={p => { setErr('Checking…'); v.unlock(p).then(r => setErr(r.text), () => setErr('Try again')); }} />
       {err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10, textAlign: 'center' }]}>{err}</Text> : null}
       <CBtn kind="ghost" title="Go back" style={{ marginTop: 12 }} onPress={() => (navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate?.('ChatMain'))} />
     </CScreen>);
@@ -96,7 +131,7 @@ export function VaultPad({ navigation }: { navigation?: any }) {
 /** While the list is being read, or when this phone can't read it. Says nothing about whether the chat is in a vault. */
 export function VaultWait({ navigation }: { navigation?: any }) {
   const v = useVault();
-  return <CScreen><CHeader title="Hush" /><Text style={ct.small}>{v.error ? 'This phone’s secure storage couldn’t be read, so chats stay closed. Nothing was changed.' : 'Loading…'}</Text>
+  return <CScreen><CHeader title="Hush" /><Text style={ct.small}>{v.error ? 'This phone’s secure storage couldn’t be read, so chats stay closed. Nothing was changed.' : v.ready ? 'This chat can’t be opened here.' : 'Loading…'}</Text>
     {v.error ? <CBtn kind="ghost" title="Try again" style={{ marginTop: 12 }} onPress={() => v.load()} /> : null}
     <CBtn kind="ghost" title="Go back" style={{ marginTop: 12 }} onPress={() => (navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate?.('ChatMain'))} /></CScreen>;
 }
@@ -130,13 +165,13 @@ export function HushVault({ navigation }: any) {
       {step !== 'decoy' ? <PinPad title={first ? 'Repeat your Vault PIN' : 'Choose a 6-digit Vault PIN'} sub="Works on this phone only: your other phones and the web still show these chats, and notifications still name them. Separate from your phone lock. We can't recover it — if you forget it, resetting the vault moves its chats back to your list." onDone={p => {
           if (!first) { setFirst(p); setErr(''); return; } if (p !== first) { setFirst(''); setErr("PINs didn't match — start again"); return; } setStep('decoy'); }} />
         : <PinPad title="Optional: a decoy PIN" sub="Typing this PIN opens an empty vault. Use a different 6 digits, or skip." onDone={d => {
-          if (d === first) { setErr('The decoy must differ from your real PIN'); return; } v.setPins(first, d).then(() => { setStep(null); setFirst(''); }); }} />}
-      {step === 'decoy' ? <CBtn kind="ghost" title="Skip decoy PIN" style={{ marginTop: 12 }} onPress={() => v.setPins(first).then(() => { setStep(null); setFirst(''); })} /> : null}
+          if (d === first) { setErr('The decoy must differ from your real PIN'); return; } setErr('Saving…'); v.setPins(first, d).then(() => { setStep(null); setFirst(''); setErr(''); }, e => setErr(e?.message ?? 'Couldn’t save')); }} />}
+      {step === 'decoy' ? <CBtn kind="ghost" title="Skip decoy PIN" style={{ marginTop: 12 }} onPress={() => { setErr('Saving…'); v.setPins(first).then(() => { setStep(null); setFirst(''); setErr(''); }, e => setErr(e?.message ?? 'Couldn’t save')); }} /> : null}
       {err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10, textAlign: 'center' }]}>{err}</Text> : null}
     </CScreen>);
   if (!v.open) return (
     <CScreen><CHeader title="Hidden Vault" />
-      <PinPad title="Enter Vault PIN" sub="The vault locks again when you leave the app." onDone={p => setErr(v.unlock(p) ? '' : 'Wrong PIN')} />
+      <PinPad title="Enter Vault PIN" sub="The vault locks again when you leave the app." onDone={p => { setErr('Checking…'); v.unlock(p).then(r => setErr(r.text), () => setErr('Try again')); }} />
       {err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10, textAlign: 'center' }]}>{err}</Text> : null}
       <CBtn kind="ghost" title="Forgot PIN? Reset vault" style={{ marginTop: 12 }} onPress={async () => {
         // Reset un-hides the chats, so it needs the phone owner's own unlock (fingerprint / face / device PIN) first.

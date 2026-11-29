@@ -1,0 +1,11 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { FREE, NONE, WAITS, count, readTries, say, settle, waitLeft } from '../src/lib/pinLimit.ts';
+const T = 1e12, H = 3600_000; const wrong = (k: number, t = T) => { let s = NONE; for (let i = 0; i < k; i++) s = count(s, t); return s; };
+test('four wrong: no wait; the fifth starts one; it grows and is capped', () => { assert.equal(waitLeft(wrong(FREE - 1), T), 0); WAITS.forEach((w, i) => assert.equal(waitLeft(wrong(FREE + i), T), w)); assert.equal(waitLeft(wrong(99), T), H); });
+test('the wait ends by itself; the count stays', () => { const s = wrong(5); assert.equal(waitLeft(s, T + 29_999), 1); assert.equal(waitLeft(s, T + 30_000), 0); assert.equal(waitLeft(count(s, T + 30_000), T + 30_000), WAITS[1]); });
+test('one forgotten per hour, never below zero', () => { assert.equal(settle(wrong(7), T + 2 * H).n, 5); assert.equal(settle(wrong(2), T + 99 * H).n, 0); assert.equal(settle(wrong(7), T + H - 1).n, 7); });
+test('forgetting is no faster than guessing allows: over 30 days at most 24 a day plus the free ones', () => { let s = NONE, t = T, k = 0; while (t < T + 30 * 24 * H) { const w = waitLeft(s, t); if (w) { t += w; continue; } s = count(s, t); k++; } assert.ok(k <= 30 * 24 * 2 + 20, String(k)); });
+test('clock set back does not end a wait, nor make it longer than an hour', () => { const s = wrong(8); assert.ok(waitLeft(s, T - 9 * H) >= WAITS[3] && waitLeft(s, T - 9 * H) <= H); });
+test('damaged count is not "none"', () => { for (const v of [{}, 'x', { n: -1, at: 0, until: 0 }, { n: NaN, at: 1, until: 1 }, 7]) assert.ok(waitLeft(readTries(v, T), T) > 0); assert.equal(readTries(null, T), NONE); });
+test('texts', () => assert.deepEqual([say(1), say(30_000), say(60_000), say(61_000), say(H)], ['1 second', '30 seconds', '1 minute', '2 minutes', '60 minutes']));
