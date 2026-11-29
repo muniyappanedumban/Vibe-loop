@@ -31,11 +31,15 @@ def test_the_stage(db, monkeypatch, stage):
     assert G.why_not(db, get(db, "u1")) == "stage" and not G.allowed(db, get(db, "plain"))
     monkeypatch.setenv("APP_STAGE", "staging"); assert G.allowed(db, get(db, "u1"))
 
-@pytest.mark.parametrize("row", [None, {}, {"stage": "staging"}, {"stage": "dev", "host": "api.test.example"}, {"stage": "staging", "host": "api.other.example"}, {"stage": "staging", "host": ""}, [], {"stage": "staging", "host": "api.test.example", "machine": "another"}, {"stage": "staging", "host": "api.test.example"}])
+@pytest.mark.parametrize("row", [None, {}, {"stage": "staging", "machine": "this-one"}, {"stage": "dev", "host": "api.test.example", "machine": "this-one"}, {"stage": "staging", "host": "api.other.example", "machine": "this-one"}, {"stage": "staging", "host": "", "machine": "this-one"}, [], {"stage": "staging", "host": "api.test.example", "machine": "another"}, {"stage": "staging", "host": "api.test.example"}])
 def test_a_copied_environment_opens_nothing(db, monkeypatch, row):
     db.delete(db.get(M.KV, ("location", "stage"))); db.flush()
     if row is not None: db.add(M.KV(ns="location", key="stage", value=row))
     db.commit(); assert G.why_not(db, get(db, "u1")) == "stage"
+    monkeypatch.setenv("PUBLIC_API_URL", ""); assert G.why_not(db, get(db, "u1")) == "stage"
+
+def test_no_host_and_a_row_without_one_is_closed(db, monkeypatch):
+    db.get(M.KV, ("location", "stage")).value = {"stage": "staging", "host": "", "machine": "this-one"}; db.commit()
     monkeypatch.setenv("PUBLIC_API_URL", ""); assert G.why_not(db, get(db, "u1")) == "stage"
 
 def test_the_stage_is_written_on_the_server(db, monkeypatch):
