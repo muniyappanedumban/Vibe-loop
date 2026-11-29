@@ -359,6 +359,8 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     from .feature_schedule import apply as _sched  # EM-02-031: time-boxed feature switches (overlay, never cached)
     cfg = _sched(cfg, m.get("schedules") or [], zone)
     # after the schedules, so a hold, rollout or protected key wins over a schedule that turns something on (deny wins)
+    from .feature_registry import only_true   # a section or a screen whose value nobody can read is OFF
+    cfg = {**cfg, "modules": only_true(cfg.get("modules"), BASE["modules"]), "screens": only_true(cfg.get("screens"), BASE["screens"])}
     if not narrow: return nav_tabs(cfg)
     from . import feature_registry as FR  # §04: protected keys, holds, dependencies, per-user rollout cohorts (deny wins)
     feats, _ = FR.apply(cfg["features"], m.get("rollouts") or {}, m.get("holds") or {}, user.id if user else None,

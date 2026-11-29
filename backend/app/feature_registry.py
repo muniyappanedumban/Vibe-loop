@@ -76,10 +76,15 @@ def asked(features: dict, key: str, side: str | None = None) -> bool:
     """The one answer for a switch. A key nobody registered is OFF; so is a section nobody knows."""
     if side is not None:
         if side not in SIDES: _tell("unknown section", side); return False
-        if key in PAIRED: return asked(features, key) and features.get(f"{side}.{key}") is True
+        if key not in PAIRED: _tell("has no switch per section", key); return False
+        return asked(features, key) and features.get(f"{side}.{key}") is True
     if key not in _known() and key not in ALIASES: _tell("asked but not registered", key); return False
     return features.get(key) is True
 
+# Their OFF is the open side: a value, hold, mode or rollout nobody can read must not lift them. Safe search is also out of reach of every hold,
+# mode and rollout (minors always have it while staff have it ON); staff's own ON/OFF in the layers decides.
+PROTECTS = {"safeSearch", "hoodWatch", "copyrightFlow", "chatLock", "hiddenVault", "wellbeing"}
+NEVER_LIFTED = PROTECTED | {"safeSearch"}
 STATES = ("draft", "review", "published", "paused", "archived")
 HOLD_KINDS = ("emergency", "safety", "legal", "parent")  # V2 §0.5: emergency deny first, then legal/entitlement
 MODES = ("on", "off", "read_only", "maintenance")
@@ -154,8 +159,18 @@ def in_cohort(salt: str, key: str, uid: str | None, pct: int) -> bool:
     if not uid or pct <= 0: return False
     return int(hashlib.sha256(f"{salt}:{key}:{uid}".encode()).hexdigest()[:8], 16) % 100 < pct
 
+def only_true(d, known) -> dict:
+    return {**{k: False for k in known}, **{k: v is True for k, v in d.items()}} if isinstance(d, dict) else {k: False for k in known}
+
+def _live(r: dict) -> bool:
+    """Published or paused; a change waiting for review leaves the published cohort as it is."""
+    st = r.get("state")
+    if st == "review": st = (r.get("review") or {}).get("from") if isinstance(r.get("review"), dict) else "published"
+    return st in ("published", "paused")
+
 def _in(r: dict, key: str, uid: str | None) -> bool:
     pct, salt = r.get("pct"), r.get("salt")
+    if isinstance(pct, float) and pct.is_integer(): pct = int(pct)
     if not isinstance(pct, int) or isinstance(pct, bool) or not isinstance(salt, str): _tell("rollout can't be read", key); return False
     return in_cohort(salt, key, uid, pct)
 
@@ -169,13 +184,16 @@ def apply(features: dict, rolls: dict, hs: dict, uid: str | None, modes: dict | 
     from .config_resolver import BASE
     for k, v in BASE["features"].items(): f.setdefault(k, v)                      # no layer says anything: the registry's default
     for k in [*BASE["features"], *V2_KEYS, *PAIR_KEYS]:                             # a value nobody can read is OFF (e2ee and Speak Up: their default)
-        if k in f and not isinstance(f[k], bool): f[k] = k in PROTECTED and BASE["features"][k] is True; why[k] = "unreadable"; _tell("value can't be read", k)
+        if k in f and not isinstance(f[k], bool): f[k] = k in PROTECTS or (k in PROTECTED and BASE["features"][k] is True); why[k] = "unreadable"; _tell("value can't be read", k)
     for k in PAIR_KEYS: f.setdefault(k, True)                                       # says nothing = its key decides, at the end
     def rows(d, what):                                                              # a hold, mode or rollout nobody can read closes its key
         out = {}
         for k, v in (d if isinstance(d, dict) else {}).items():
-            if isinstance(v, dict): out[k] = v
-            elif f.get(k) and k not in PROTECTED: f[k] = False; why[k] = f"unreadable {what}"; _tell(f"{what} can't be read", k)
+            if k in NEVER_LIFTED: continue
+            ok = isinstance(v, dict) and (what != "mode" or v.get("mode") in MODES) and (what != "rollout" or v.get("state") in STATES)
+            if ok: out[k] = v
+            elif k in PROTECTS: _tell(f"{what} can't be read", k)
+            elif f.get(k): f[k] = False; why[k] = f"unreadable {what}"; _tell(f"{what} can't be read", k)
         return out
     hs, rolls, modes = rows(hs, "hold"), rows(rolls, "rollout"), rows(modes, "mode")
     for k in sorted(hs, key=lambda k: HOLD_KINDS.index(hs[k].get("kind")) if hs[k].get("kind") in HOLD_KINDS else 9):
@@ -190,10 +208,10 @@ def apply(features: dict, rolls: dict, hs: dict, uid: str | None, modes: dict | 
     for k in V2_KEYS:                                   # module OFF and parent OFF win over a child ON
         if not f.get(k): continue
         mod = module_of(k)
-        if mod and modules is not None and modules.get(mod) is False: f[k] = False; why[k] = f"module:{mod}:off"; continue
+        if mod and modules is not None and mod in modules and modules[mod] is not True: f[k] = False; why[k] = f"module:{mod}:off"; continue
         if any(p in f and not f[p] for p in parents(k)): f[k] = False; why[k] = "parent:" + next(p for p in parents(k) if p in f and not f[p])
     for k, r in rolls.items():
-        if k in f and k not in PROTECTED and f[k] and r.get("state") in ("published", "paused") and not _in(r, k, uid):
+        if k in f and k not in PROTECTED and f[k] and _live(r) and not _in(r, k, uid):
             f[k] = False; why[k] = f"rollout:{r.get('pct')}%"
     changed = True
     while changed:  # parents again (a rollout or dependency may have switched one off) and dependencies, to a fixed point (chains like cutroomMix → videoRender)
@@ -206,7 +224,7 @@ def apply(features: dict, rolls: dict, hs: dict, uid: str | None, modes: dict | 
     for k in PAIR_KEYS:                                 # narrows only: the section's own switch, the section itself, the key
         side, key = k.split(".", 1)
         if not f.get(key): f[k] = False; why.setdefault(k, f"key:{key}:off")
-        elif modules is not None and modules.get(module_of(k)) is False: f[k] = False; why[k] = f"module:{module_of(k)}:off"
+        elif modules is not None and module_of(k) in modules and modules[module_of(k)] is not True: f[k] = False; why[k] = f"module:{module_of(k)}:off"
         else: f[k] = f.get(k, True) is True
     for a, t in ALIASES.items(): f[a] = bool(f.get(t))  # one switch, two names
     return f, why
@@ -251,7 +269,7 @@ def inspect(uid: str | None = None, country: str | None = None, lang: str | None
 @router.put("/admin/features/rollouts/{key}")
 def draft(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     key = _key(key)
-    if key in PROTECTED: raise HTTPException(400, "This feature is protected and cannot be rolled out partially")
+    if key in NEVER_LIFTED: raise HTTPException(400, "This feature is protected and cannot be rolled out partially")
     pct = b.get("pct")
     if not isinstance(pct, int) or isinstance(pct, bool) or not 0 <= pct <= 100: raise HTTPException(422, "pct must be a whole number 0–100")
     reason = _reason(b); rs = rollouts(db); cur = rs.get(key) or {}
@@ -329,7 +347,7 @@ def rollback(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sess
 @router.put("/admin/features/holds/{key}")
 def put_hold(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     key = _key(key)
-    if key in PROTECTED: raise HTTPException(400, "This feature is protected and cannot be held off")
+    if key in NEVER_LIFTED: raise HTTPException(400, "This feature is protected and cannot be held off")
     if b.get("kind") not in HOLD_KINDS: raise HTTPException(422, "kind must be safety, legal or parent")
     reason = _reason(b); hs = holds(db); hs[key] = {"kind": b["kind"], "reason": reason, "by": a.id, "at": _now()}
     _put(db, "featureHolds", hs); audit(db, a.id, "feature.hold", f"{key} {b['kind']} ({reason})"); db.commit()
@@ -361,7 +379,7 @@ def put_mode(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sess
     maintenance = the feature answers 503 with a notice. Optional platforms [android|ios|web] and minAppVersion."""
     key = _key(key); reason = _reason(b); md = b.get("mode")
     if md not in MODES: raise HTTPException(422, "mode must be on, off, read_only or maintenance")
-    if key in PROTECTED and md != "on": raise HTTPException(400, "This feature is protected and cannot be switched off or limited")
+    if key in NEVER_LIFTED and md != "on": raise HTTPException(400, "This feature is protected and cannot be switched off or limited")
     pl = b.get("platforms")
     if pl is not None and (not isinstance(pl, list) or not pl or any(x not in PLATFORMS for x in pl)): raise HTTPException(422, "platforms: android, ios, web")
     mv = b.get("minAppVersion")

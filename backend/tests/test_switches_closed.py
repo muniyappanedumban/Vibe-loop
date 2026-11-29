@@ -83,7 +83,7 @@ def test_a_section_switch_only_narrows():
     assert both(features=on, modules={"chat": False}) == (True, False) and both(features=on, holds={"worthit": {"kind": "legal"}}) == (False, False)
     assert both(features=on, holds={"hush.worthit": {"kind": "legal"}})[0] is True
     assert FR.asked(app(on), "worthit", "admin") is False and FR.asked(app(on), "worthit") is True
-    assert FR.asked(app(), "echoes", "hush") is True                                            # not a pair: the one switch
+    assert FR.asked(app(), "echoes", "hush") is False and FR.asked(app(), "echoes") is True     # not a pair: whoever asks so is told
 
 def test_a_hold_on_one_section_closes_it():
     assert app({"glow.worthit": True})["glow.worthit"] is False      # what the app itself reads
@@ -110,3 +110,50 @@ def test_no_writer_stores_what_would_read_as_off(client, admin, odd):
     f = FS.apply({"features": {"echoes": False}}, [{"key": "a", "feature": "echoes", "on": odd, "startAt": 1}], "IN-ALL")["features"]; assert f["echoes"] is bool(odd)
     from app import routes_money as RM
     import inspect; assert "{k: bool(s[k]) for k in FLAGS}" in inspect.getsource(RM)
+
+@pytest.mark.parametrize("key", sorted(FR.PROTECTS))
+def test_what_protects_is_not_lifted_by_what_nobody_can_read(key):
+    for odd in ("x", 1, None, []):
+        assert app({key: odd})[key] is True and app({key: False})[key] is False
+        for what in ("holds", "modes", "rolls"): assert app({key: True}, **{what: {key: odd}})[key] is True, what
+    assert app({key: True}, modes={key: {"mode": "offf"}})[key] is True
+    held = app({key: True}, holds={key: {"kind": "legal"}})[key]; assert held is (key == "safeSearch")
+    assert app({key: True}, modes={key: {"mode": "off"}})[key] is held and app({key: True}, rolls={key: {"state": "published", "pct": 0, "salt": "s"}})[key] is held
+
+def test_staff_cannot_hold_safe_search(client, admin):
+    why = {"reason": "a test of the hold"}
+    assert client.put("/admin/features/holds/safeSearch", headers=admin, json={"kind": "legal", **why}).status_code == 400
+    assert client.put("/admin/features/modes/safeSearch", headers=admin, json={"mode": "off", **why}).status_code == 400
+    assert client.put("/admin/features/rollouts/safeSearch", headers=admin, json={"pct": 5, **why}).status_code == 400
+    assert client.put("/admin/features/holds/live", headers=admin, json={"kind": "legal", **why}).status_code == 200
+
+@pytest.mark.parametrize("row", [{"mode": "offf"}, {}, {"mode": None}, {"mode": True}])
+def test_a_mode_nobody_knows_closes_its_key(row):
+    for k in ("ads", "payouts", "money", "echoes"): assert app({"money": True, k: True}, modes={k: row})[k] is False
+    for m in ("on", "read_only", "maintenance"): assert app({"money": True, "ads": True}, modes={"ads": {"mode": m}})["ads"] is True
+
+@pytest.mark.parametrize("state", ["weird", None, 1, ""])
+def test_a_rollout_state_nobody_knows_closes_its_key(state):
+    assert app(rolls={"echoes": {"state": state, "pct": 100, "salt": "s"}})["echoes"] is False
+    for s in ("draft", "archived"): assert app(rolls={"echoes": {"state": s, "pct": 0, "salt": "s"}})["echoes"] is True
+    assert app(rolls={"echoes": {"state": "published", "pct": 100.0, "salt": "s"}})["echoes"] is True
+
+def test_a_change_waiting_for_review_does_not_open_the_key_to_all():
+    r = lambda frm: {"echoes": {"state": "review", "review": {"from": frm, "by": "x"}, "pct": 0, "salt": "s", "pending": {"pct": 50}}}
+    assert app(rolls=r("published"))["echoes"] is False and app(rolls=r("paused"))["echoes"] is False and app(rolls=r("draft"))["echoes"] is True
+    assert app(rolls={"echoes": {"state": "review", "pct": 0, "salt": "s"}})["echoes"] is False
+
+@pytest.mark.parametrize("odd", ["false", "true", 0, 1, None, []])
+def test_a_section_nobody_can_read_is_off(odd):
+    f = app({"worthit": True, "glow.video.long": True}, modules={"social": odd, "chat": True})
+    assert f["glow.worthit"] is False and f["hush.worthit"] is True and f["glow.video.long"] is False
+    assert FR.only_true({"social": odd, "chat": True}, BASE["modules"]) == {"social": False, "chat": True} and FR.only_true(odd, BASE["modules"]) == {"social": False, "chat": False}
+
+def test_an_unreadable_section_is_closed_in_the_api(client, riya):
+    with SessionLocal() as db:
+        from app.routes_config import bump
+        for mod, path in (("chat", "/chats"), ("social", "/feed")):
+            db.merge(M.KV(ns="config", key="country:IN", value={"modules": {mod: "false"}})); bump(db); db.commit()
+            assert client.get(path, headers=riya).status_code == 503, mod
+            db.merge(M.KV(ns="config", key="country:IN", value={"modules": {mod: True}})); bump(db); db.commit()
+            assert client.get(path, headers=riya).status_code != 503, mod
