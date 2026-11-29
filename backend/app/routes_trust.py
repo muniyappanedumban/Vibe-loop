@@ -524,11 +524,8 @@ def media_name(mf: M.MediaFile) -> str:
 
 def can_view_held(db: Session, m: M.MediaFile, authorization: str) -> bool:
     if m.scan_status == "clean": return True
-    if not authorization.startswith("Bearer "): return False
-    try:
-        from .security import decode_access
-        data = decode_access(authorization[7:]); viewer = db.get(M.User, str(data["sub"]))
-    except Exception: return False
+    from .security import signed_in
+    viewer = signed_in(db, authorization)
     return bool(viewer) and (viewer.role in STAFF_ROLES or (viewer.id == m.owner_id and m.scan_status == "pending"))
 
 @router.get("/admin/scan-queue")
