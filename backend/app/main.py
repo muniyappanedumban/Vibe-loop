@@ -252,6 +252,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         lst = _ek.setdefault(kind, [])
         if len(lst) < 1000: lst.append(target)
     E = lambda kind: list(_ek.get(kind, []))
+    from .leaving import away_ids; _away = away_ids(db, u) | {""}
     blocked = set(E("block")); hide = blocked_ids(db, u)
     from .routes_feed import can_see, my_circles
     circles = my_circles(db, u)
@@ -269,7 +270,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
-    others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False, M.User.id.not_in(set(hide) | hid | __import__("app.leaving", fromlist=["leaving_ids"]).leaving_ids(db))).order_by(M.User.created_at, M.User.id).limit(N)).all()  # noqa: E712
+    others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False, M.User.id.not_in(set(hide) | _away)).order_by(M.User.created_at, M.User.id).limit(N)).all()  # noqa: E712
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([o.id for o in others])).group_by(M.Edge.target)).all()) if others else {}
     chats = db.scalars(select(M.Chat).where(M.has_member(M.Chat.members, u.id)).limit(N)).all()
     my_reacts = {r.post_id: r.key for r in db.scalars(select(M.PostReaction).where(M.PostReaction.user_id == u.id, M.PostReaction.post_id.in_([p.id for p in posts])))} if posts else {}
@@ -304,7 +305,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
                         **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), **(SB.label(boosted[s.id]) if s.id in boosted else {})} for s in sparks],
             "chats": [chat_json(db, c, u, _cm.get(c.id, [])) for c in chats],
             "tribes": [{"id": t.id, "name": t.name, "kind": t.kind, "members": t.members, "hue": t.hue, "desc": t.desc} for t in db.scalars(select(M.Tribe).limit(N))],
-            "lives": [{"id": v.id, "by": v.author_id, "title": v.title, "at": v.at, "hue": v.hue} for v in db.scalars(select(M.LiveEvent).order_by(M.LiveEvent.at).limit(N))],
+            "lives": [{"id": v.id, "by": v.author_id, "title": v.title, "at": v.at, "hue": v.hue} for v in db.scalars(select(M.LiveEvent).where(M.LiveEvent.author_id.not_in(_away), M.LiveEvent.author_id.not_in(select(M.User.id).where(M.User.suspended == True))).order_by(M.LiveEvent.at).limit(N))],
             "following": E("follow"), "saved": E("save"), "joined": E("join"), "blocked": E("block"),
             "restricted": E("restrict"), "reminders": E("remind"), "myReacts": my_reacts,
             "privacy": privacy_for_app(u), "reactionPack": soc.get("reactionPack"), "lessons": soc.get("lessons", []), "profileMood": soc.get("profileMood"), "bio": u.bio,

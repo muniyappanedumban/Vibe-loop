@@ -11,11 +11,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Text, BigInteger, Boolean, Integer, JSON, ForeignKey, UniqueConstraint, select, func, update
 from sqlalchemy.orm import Session, Mapped, mapped_column
+from ..leaving import gone_for
 from ..db import get_db
 from ..models import Base, nid, now_ms
 from .. import models as M
 from ..security import current_user, require, audit
-from ..v2common import blocked_between, find_by_handle
+from ..v2common import find_by_handle
+from ..leaving import blocked_between
 from ..routes_addons import on, need, push, who, DAY, push_always
 
 router = APIRouter()
@@ -93,7 +95,7 @@ class Thanks(Base):
 # ============================== helpers ==============================
 def person(db: Session, ref: str, me: M.User, verb: str) -> M.User:
     t = db.get(M.User, ref) or find_by_handle(db, ref)
-    if not t or t.suspended: raise HTTPException(404, "No one with that @ID")
+    if gone_for(me, t): raise HTTPException(404, "No one with that @ID")
     if t.id == me.id: raise HTTPException(400, f"You can't {verb} yourself")
     if blocked_between(db, me.id, t.id): raise HTTPException(403, f"You can't {verb} this person")
     return t
@@ -209,10 +211,12 @@ def office_mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     booked = db.scalars(select(OfficeSlot).where(OfficeSlot.booked_by == u.id, OfficeSlot.starts_at > since).order_by(OfficeSlot.starts_at)).all()
     from ..v2common import followed_by
     following = followed_by(db, u.id)
+    from ..leaving import leaving_ids
+    away = leaving_ids(db) - {u.id}
     hosts = db.execute(select(OfficeSlot.creator_id, func.count()).where(OfficeSlot.creator_id.in_(following or ["-"]), OfficeSlot.status == "open",
                                                                          OfficeSlot.starts_at > now_ms()).group_by(OfficeSlot.creator_id)).all()
     return {"hosting": [slot_json(db, s, u) for s in hosting], "booked": [slot_json(db, s, u) for s in booked],
-            "hosts": [{"user": who(db, cid), "open": n} for cid, n in hosts]}
+            "hosts": [{"user": who(db, cid), "open": n} for cid, n in hosts if cid not in away]}
 
 @router.get("/addons/b5/office/creator/{ref}")
 def office_of(ref: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -267,7 +271,9 @@ def board(db: Session, cid: str) -> list:
     rows = db.execute(select(MissionClaim.fan_id, func.sum(Mission.points)).join(Mission, Mission.id == MissionClaim.mission_id)
                       .where(Mission.creator_id == cid, MissionClaim.status == "approved").group_by(MissionClaim.fan_id)
                       .order_by(func.sum(Mission.points).desc()).limit(20)).all()
-    return [{"user": who(db, f), "points": int(p)} for f, p in rows]
+    from ..leaving import leaving_ids
+    away = leaving_ids(db)
+    return [{"user": who(db, f), "points": int(p)} for f, p in rows if f not in away]
 
 class MissionIn(BaseModel): title: str = Field(min_length=3, max_length=80); detail: str = Field(default="", max_length=500); points: int = Field(ge=1, le=1000)
 @router.post("/addons/b5/missions")
@@ -287,7 +293,8 @@ def mission_home(u: M.User = Depends(current_user), db: Session = Depends(get_db
                          .where(Mission.creator_id == u.id, MissionClaim.status == "pending").order_by(MissionClaim.at)).all()
     from ..v2common import followed_by
     following = followed_by(db, u.id)
-    feed = db.scalars(select(Mission).where(Mission.creator_id.in_(following or ["-"]), Mission.active).order_by(Mission.at.desc()).limit(50)).all()
+    from ..leaving import leaving_ids
+    feed = db.scalars(select(Mission).where(Mission.creator_id.in_(set(following) - leaving_ids(db) or ["-"]), Mission.active).order_by(Mission.at.desc()).limit(50)).all()
     return {"mine": [mission_json(db, m, u) for m in mine], "feed": [mission_json(db, m, u) for m in feed],
             "review": [{"id": c.id, "proof": c.proof, "at": c.at, "fan": who(db, c.fan_id), "mission": m.title, "points": m.points} for c, m in pending],
             "board": board(db, u.id)}

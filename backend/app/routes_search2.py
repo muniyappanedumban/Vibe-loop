@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import String, Text, BigInteger, select, func, or_, text, literal_column, cast
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, Session
+from .leaving import away_ids
 from .db import Base, get_db
 from . import models as M
 from .security import current_user
@@ -42,7 +43,7 @@ def tag_norm(t: str) -> str: return t.strip().lstrip("#").lower()
 
 def people(db: Session, u: M.User, q: str, limit: int) -> list[M.User]:
     from .leaving import leaving
-    hide = blocked_ids(db, u) | {u.id}; like = f"%{q}%"
+    hide = away_ids(db, u) | {u.id}; like = f"%{q}%"
     handle = func.lower(M.User.handle); name = func.lower(M.User.name)
     match = or_(handle.like(like), name.like(like))
     order = [M.User.handle]
@@ -86,7 +87,7 @@ def tags(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
     """Hashtags used on visible posts, by number of posts. Matches prefix, then substring."""
     t = tag_norm(q)
     if not t: return []
-    hide = blocked_ids(db, u)
+    hide = away_ids(db, u)
     elem = func.lower(func.ltrim(func.jsonb_array_elements_text(cast(M.Post.tags, JSONB)), "#")).label("tag")
     sub = select(elem, M.Post.author_id).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public").subquery()  # noqa: E712
     match = sub.c.tag.like(f"%{t}%")
@@ -102,7 +103,7 @@ def tags(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
 
 def tag_posts(db: Session, u: M.User, tag: str, limit: int) -> list[M.Post]:
     t = tag_norm(tag)
-    hide = blocked_ids(db, u)
+    hide = away_ids(db, u)
     cands = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.author_id.not_in(hide or {""}),  # noqa: E712
                                             or_(func.lower(cast(M.Post.tags, Text)).like(f'%"{t}"%'), func.lower(cast(M.Post.tags, Text)).like(f'%"#{t}"%')))
                         .order_by(M.Post.at.desc()).limit(limit * 3)).all()
@@ -113,7 +114,7 @@ def tag_posts(db: Session, u: M.User, tag: str, limit: int) -> list[M.Post]:
 
 def text_posts(db: Session, u: M.User, q: str, limit: int) -> list[M.Post]:
     """Posts whose caption matches q (substring, or trigram-close when pg_trgm is on). Visibility via can_see()."""
-    hide = blocked_ids(db, u); body = func.lower(M.Post.text)
+    hide = away_ids(db, u); body = func.lower(M.Post.text)
     match = body.like(f"%{q}%"); order = [M.Post.at.desc()]
     if has_trgm(db) and len(q) >= 4:
         sim = func.word_similarity(q, body)  # best-matching word inside the caption, so typos in one word still hit

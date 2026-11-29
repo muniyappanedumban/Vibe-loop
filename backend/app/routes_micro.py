@@ -3,6 +3,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
+from .leaving import gone_for
+from .leaving import away_ids
 from .db import get_db
 from . import models as M
 from .security import current_user
@@ -57,7 +59,7 @@ def pin(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
 def pinned(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     uid = u.id if uid == "me" else uid
     from .routes_feed import can_see, blocked_ids
-    if uid != u.id and uid in blocked_ids(db, u): return []
+    if uid != u.id and uid in away_ids(db, u): return []
     rows = db.scalars(select(M.Post).where(M.Post.author_id == uid, M.Post.pinned_at != None, M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.pinned_at.desc()).limit(10)).all()  # noqa: E711,E712
     return posts_json(db, [p for p in rows if can_see(db, p, u)], u)
 
@@ -107,7 +109,7 @@ def add_member(cid: str, b: MemberIn, u: M.User = Depends(current_user), db: Ses
     if not c or c.owner_id != u.id: raise HTTPException(404, "Collection not found")
     from .v2common import are_friends, blocked_between
     t = db.get(M.User, b.userId)
-    if not t or t.suspended or t.id == u.id or blocked_between(db, u.id, t.id) or not are_friends(db, u.id, t.id): raise HTTPException(400, "You can share collections with friends")
+    if gone_for(u, t) or t.id == u.id or blocked_between(db, u.id, t.id) or not are_friends(db, u.id, t.id): raise HTTPException(400, "You can share collections with friends")
     mem = members_of(db, cid)
     if len(mem) >= 20: raise HTTPException(409, "A collection can be shared with up to 20 friends")
     if t.id not in mem: _set_members(db, cid, [*mem, t.id])
@@ -152,7 +154,7 @@ def remove_item(cid: str, pid: str, u: M.User = Depends(current_user), db: Sessi
 def my_likes(cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_feed import blocked_ids, can_see, my_circles
     from .routes_v6 import hidden_private
-    blocked, circles, hid = blocked_ids(db, u), my_circles(db, u), hidden_private(db, u)
+    blocked, circles, hid = away_ids(db, u), my_circles(db, u), hidden_private(db, u)
     q = (select(M.PostReaction, M.Post).join(M.Post, M.Post.id == M.PostReaction.post_id)
          .where(M.PostReaction.user_id == u.id, M.Post.hidden == False).order_by(M.PostReaction.at.desc(), M.Post.at.desc(), M.Post.id))  # noqa: E712
     if blocked: q = q.where(M.Post.author_id.not_in(blocked))

@@ -86,8 +86,8 @@ class B13Signup(Base):
 # ============================== helpers ==============================
 def blocked_ids(db: Session, uid: str) -> set[str]:
     """Everyone I blocked plus everyone who blocked me."""
-    a = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == uid, M.Edge.kind == "block")))
-    return a | set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == uid, M.Edge.kind == "block")))
+    from ..leaving import away_ids
+    return away_ids(db, uid)
 
 def not_restricted(u: M.User):
     from ..routes_trust import assert_not_restricted
@@ -456,7 +456,7 @@ class LangReqIn(BaseModel): to: str = Field(min_length=1, max_length=40); messag
 @router.post("/addons/b13/lang/requests")
 def lang_request(b: LangReqIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, LK, LN); not_restricted(u)
-    from ..v2common import blocked_between
+    from ..leaving import blocked_between
     if b.to == u.id: raise HTTPException(400, "You can't buddy up with yourself")
     me = my_profile(db, u)
     if not me: raise HTTPException(409, "Set up your languages first")

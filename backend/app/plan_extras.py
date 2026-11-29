@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from .leaving import gone_for
 from .db import get_db
 from . import models as M
 from .security import audit, current_user
@@ -105,7 +106,7 @@ def list_seats(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 def add_seat(b: SeatIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s, m = _owner_sub(db, u); ids = seats_of(db, s.id)
     t = db.get(M.User, b.userId)
-    if not t or t.suspended: raise HTTPException(404, "User not found")
+    if gone_for(u, t): raise HTTPException(404, "User not found")
     if t.id == u.id: raise HTTPException(400, "You already have the plan")
     if t.id in ids: return list_seats(u, db)
     if len(ids) >= m["seats"]: raise HTTPException(409, f"All {m['seats']} seats are in use")

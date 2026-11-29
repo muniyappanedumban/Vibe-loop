@@ -18,7 +18,7 @@ from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
 from ..routes_addons import on, need, push, who, DAY
-from ..v2common import blocked_between
+from ..leaving import blocked_between
 
 router = APIRouter()
 from ..perms import perm
@@ -130,8 +130,8 @@ def gone(x, name: str):
     return x
 def blocked_ids(db: Session, uid: str) -> set[str]:
     """Everyone I blocked + everyone who blocked me — hidden both ways."""
-    a = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == uid, M.Edge.kind == "block")))
-    return a | set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == uid, M.Edge.kind == "block")))
+    from ..leaving import away_ids
+    return away_ids(db, uid)
 def not_restricted(u: M.User):
     from ..routes_trust import assert_not_restricted
     assert_not_restricted(u)

@@ -1,20 +1,60 @@
 """An account whose deletion is running: hidden from others at once, erased only when the date is over AND its money is settled. Nothing is written into posts, so cancelling brings
 everything back. Chats stay for the other side. The person's own export, sign-in and cancelling work."""
-from sqlalchemy import and_, select
+from sqlalchemy import event, inspect, select
 from sqlalchemy.orm import Session
 from . import models as M
 
-NS, TELL_AGAIN = "purge_wait", 30 * 86_400_000
+NS, LIST, TELL_AGAIN = "purge_wait", "leaving", 30 * 86_400_000
 WORDS = {"payment": "a payment that isn't finished", "payout": "a payout that isn't finished", "refund": "a refund that isn't finished",
-         "refund_request": "a refund you asked for that isn't answered", "dispute": "a dispute about a payment"}
+         "refund_request": "a refund request that isn't answered", "dispute": "a dispute about a payment"}
 
 def leaving(u: M.User | None) -> bool:
-    s = (u.settings if u else None) or {}; return bool(s.get("deleteAt")) and not s.get("deletedAt")
+    s = (u.settings if u else None) or {}; at = s.get("deleteAt")
+    if s.get("deletedAt") or at is None: return False
+    return at > 0 if isinstance(at, int) and not isinstance(at, bool) else True      # unreadable is still in force, as user_json has it: hidden, never erased, and the person can cancel
 
 def hidden_from(me: M.User | None, t: M.User | None) -> bool: return leaving(t) and (me is None or t is None or me.id != t.id)
 
+def gone_for(me: M.User | None, t: M.User | None) -> bool:
+    """The ONE question before somebody is shown, named or written to outside a chat: not there, suspended, erased, or leaving (nobody is hidden from themselves)."""
+    return t is None or bool(t.suspended) or bool((t.settings or {}).get("deletedAt")) or hidden_from(me, t)
+
 def leaving_ids(db: Session) -> set[str]:
-    return set(db.scalars(select(M.User.id).where(and_(M.User.settings["deleteAt"].as_string().is_not(None), M.User.settings["deletedAt"].as_string().is_(None)))))
+    """Everybody leaving, from the list beside users (the key of kv is (ns, key): an index range as long as the list, never a scan of users)."""
+    return set(db.scalars(select(M.KV.key).where(M.KV.ns == LIST)))
+
+def away_ids(db: Session, me) -> set[str]:
+    """For lists: blocked either way, or leaving. me: the person or their id. Never oneself."""
+    from .routes_feed import blocked_ids
+    from types import SimpleNamespace
+    uid = me if isinstance(me, str) else me.id
+    return blocked_ids(db, SimpleNamespace(id=uid)) | (leaving_ids(db) - {uid})
+
+def blocked_between(db: Session, me: str, other: str) -> bool:
+    """As v2common's, and `other` is leaving. For Glow's add-ons; chats ask v2common's own."""
+    from .v2common import blocked_between as blocked
+    return blocked(db, me, other) or (me != other and leaving(db.get(M.User, other)))
+
+def _list(db: Session, u: M.User) -> None:
+    k = db.get(M.KV, (LIST, u.id))
+    if leaving(u) and not k: db.add(M.KV(ns=LIST, key=u.id, value={}))
+    elif k and not leaving(u): db.delete(k)
+
+@event.listens_for(Session, "before_flush")
+def _keep_list(db: Session, ctx, instances) -> None:
+    """The list is written in the same transaction as settings.deleteAt, whoever writes it (the person's row is theirs then), so nobody can forget it."""
+    for u in [x for x in (*db.new, *db.dirty) if isinstance(x, M.User)]:
+        if u.id and inspect(u).attrs.settings.history.has_changes(): _list(db, u)
+
+def repair(db: Session) -> int:
+    """Hourly: the list against what the accounts say (what was set before the list existed, or by hand in the database). Each under the person's row."""
+    say = {i for i, s in db.execute(select(M.User.id, M.User.settings).where(M.User.settings.is_not(None))) if leaving(M.User(settings=s))}; n = 0
+    for uid in say ^ leaving_ids(db):
+        u = db.get(M.User, uid, with_for_update={"key_share": True}, populate_existing=True)
+        if u: _list(db, u)
+        elif k := db.get(M.KV, (LIST, uid)): db.delete(k)
+        db.commit(); n += 1
+    return n
 
 def words(reasons: list[str]) -> str:
     """Kinds only: no number of an order or a dispute in a notice."""

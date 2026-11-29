@@ -31,21 +31,22 @@ def fresh(db: Session, u: M.User) -> M.User:
     The account was erased while this one waited: 401, as fresh_settings; no name, bio or birthday is written into what is left of it."""
     return _taken(db, u, {}, False)
 
-def _taken(db: Session, u: M.User | None, what: dict, staff: bool) -> M.User:
+def _taken(db: Session, u: M.User | None, what: dict, staff: bool, whole: bool = False) -> M.User:
     """ONE way to take the row for a write: an account that was erased (or is gone) by the time the row is ours is refused, and nothing is written into what is left of it."""
     gone = lambda: HTTPException(409 if staff else 401, "This account has been deleted")
     if u is None: raise gone()
-    try: db.refresh(u, with_for_update={"key_share": True}, **what)
+    try: db.refresh(u, with_for_update=True if whole else {"key_share": True}, **what)
     except InvalidRequestError: db.rollback(); raise gone()      # the row itself is gone
     if erased(u): db.rollback(); raise gone()
     return u
 
-def fresh_settings(db: Session, u: M.User, staff: bool = False) -> M.User:
+def fresh_settings(db: Session, u: M.User, staff: bool = False, whole: bool = False) -> M.User:
     """Before u.settings is read in order to be written: it is one JSON, written whole, and holds the deletion date, the restriction and every privacy choice. From here on the row is
     this transaction's and the settings are read anew, so a save that began earlier can't put any of them back. What was set on u before is kept (only the settings are read again).
-    The account was erased while this one waited: 401, and nothing is written into what is left of it (staff: 409)."""
+    The account was erased while this one waited: 401, and nothing is written into what is left of it (staff: 409).
+    whole: FOR UPDATE at once, when an erasure may follow (raising the lock later would be a circle with whoever points at the person and wants the row)."""
     if u is not None: db.flush()
-    return _taken(db, u, {"attribute_names": ["settings"]}, staff)
+    return _taken(db, u, {"attribute_names": ["settings"]}, staff, whole)
 
 def erased(u: M.User) -> bool: return bool((u.settings or {}).get("deletedAt"))
 

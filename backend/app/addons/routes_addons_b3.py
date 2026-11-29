@@ -17,7 +17,8 @@ from ..db import get_db
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
-from ..v2common import user_json, are_friends, blocked_between
+from ..v2common import user_json, are_friends
+from ..leaving import blocked_between
 
 router = APIRouter()
 from ..perms import perm
@@ -121,8 +122,8 @@ def find_user(db: Session, ref: str) -> M.User:
     return u
 
 def blocked_ids(db: Session, me: str) -> set[str]:
-    rows = db.execute(select(M.Edge.user_id, M.Edge.target).where(M.Edge.kind == "block", or_(M.Edge.user_id == me, M.Edge.target == me))).all()
-    return {b if a == me else a for a, b in rows}
+    from ..leaving import away_ids
+    return away_ids(db, me)
 
 def norm(s: str) -> str: return " ".join(s.lower().split())
 
@@ -509,6 +510,8 @@ def wish_friend(ref: str, u: M.User = Depends(current_user), db: Session = Depen
     need(db, u, "wishShelf", "Wish Shelf")
     t = find_user(db, ref)
     if t.id == u.id: return {"owner": user_json(t), "items": [wish_json(w) for w in db.scalars(select(Wish).where(Wish.owner_id == u.id).order_by(Wish.at.desc()))]}
+    from ..leaving import gone_for
+    if gone_for(u, t): raise HTTPException(404, "User not found")
     if not are_friends(db, u.id, t.id): raise HTTPException(403, "Only friends can see this Wish Shelf")
     rows = db.scalars(select(Wish).where(Wish.owner_id == t.id).order_by(Wish.at.desc())).all()
     claims = {c.wish_id: c for c in db.scalars(select(WishClaim).where(WishClaim.wish_id.in_([w.id for w in rows])))} if rows else {}

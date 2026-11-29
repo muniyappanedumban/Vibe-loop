@@ -69,14 +69,14 @@ def request_delete(b: DeleteIn, req: Request, u: M.User = Depends(current_user_a
     if b.confirm.strip().lstrip("@").lower() != u.handle.lstrip("@").lower(): raise HTTPException(400, f"Type your @ID ({u.handle}) to confirm")
     if u.role in STAFF_ROLES: raise HTTPException(409, "Staff accounts are removed by another owner in the admin panel")
     grace = ua(db, "privacy.deletionGraceDays"); now = M.now_ms()
-    from .private_account import fresh_settings; fresh_settings(db, u)
+    from .private_account import fresh_settings; fresh_settings(db, u, whole=grace == 0)
     if st(u).get("deleteAt"): db.rollback(); return deletion_json(u)   # asked twice at once: the first date stays
     s = st(u); s.update(deleteRequestedAt=now, deleteAt=now + grace * DAY); u.settings = s
     db.add(M.PrivacyRequest(user_id=u.id, kind="deletion", status="scheduled"))
     if grace: sec_event(db, u, "deletion_scheduled", f"in {grace} days", req)
     audit(db, u.handle, "privacy.self_delete", f"grace={grace}d")
     from . import leaving as LV
-    if grace == 0: db.flush(); db.refresh(u, with_for_update=True)   # the whole row before money is asked: no payment can begin in between
+    db.flush()
     if grace == 0 and not LV.may_erase(db, u):
         from .session_end import drop_tokens; drop_tokens(db, u.id, tell=True, words="deleted")
         purge_user(db, u, "self"); db.commit(); return {"deleted": True}
@@ -225,6 +225,9 @@ def purge_due(db: Session) -> int:
     from . import erase_extra
     from .leaving import may_erase
     now = M.now_ms(); n = 0
+    from .leaving import repair
+    try: repair(db)
+    except Exception as e: db.rollback(); log.error("the list of leaving accounts wasn't repaired (%s)", type(e).__name__)
     due = [u.id for u in db.scalars(select(M.User).where(M.User.settings.isnot(None))) if (at := (u.settings or {}).get("deleteAt")) and not (u.settings or {}).get("deletedAt") and at <= now]
     for uid in due:
         try:

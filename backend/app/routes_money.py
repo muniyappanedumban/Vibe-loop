@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Body, Request, Header
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
+from .leaving import gone_for
 from .db import get_db
 from . import models as M
 from .security import current_user, require, audit
@@ -193,7 +194,7 @@ class TipIn(BaseModel):
 def tip(b: TipIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "tips")
     to = db.get(M.User, b.to)
-    if not to or to.suspended: raise HTTPException(404, "User not found")
+    if gone_for(u, to): raise HTTPException(404, "User not found")
     if to.id == u.id: raise HTTPException(400, "You can't tip yourself")
     from .routes_creator_money import paused
     if paused(db, to.id): raise HTTPException(409, "This creator has paused tips")

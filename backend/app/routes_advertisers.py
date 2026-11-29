@@ -280,6 +280,9 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int) -> boo
 def start_if_due(db: Session, c: A.Campaign, now: int):
     """approved → active at start time (fixed price is charged in full then); active → completed at end / budget spent."""
     if c.status == "approved" and now >= c.start_at:
+        from .leaving import leaving
+        adv = db.get(A.Advertiser, c.advertiser_id)
+        if adv and leaving(db.get(M.User, adv.owner_id)): return  # before the charge: it stays approved, and starts if the deletion is cancelled
         if c.pricing == "fixed":
             if BILL.can_spend(db, c.advertiser_id, c.budget, now) < c.budget: c.status = "paused"; c.review_note = "Paused: not enough wallet balance (or spend limit) for the fixed price"; return
             if wallet_add(db, c.advertiser_id, "spend", -c.budget, idem=f"fixed:{c.id}", campaign_id=c.id, note="fixed price"):

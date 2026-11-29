@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, UniqueConstraint, Index, select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, Mapped, mapped_column
+from ..leaving import gone_for
 from ..db import get_db
 from ..private_account import is_private
 from ..v2common import by_itself
@@ -24,7 +25,8 @@ from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
 from ..routes_addons import on, need, push, who, DAY
-from ..v2common import are_friends, blocked_between, find_by_handle
+from ..v2common import are_friends, find_by_handle
+from ..leaving import blocked_between
 
 router = APIRouter()
 from ..perms import perm
@@ -118,9 +120,8 @@ def not_restricted(u: M.User):
 
 def blocked_ids(db: Session, uid: str) -> set[str]:
     """Everyone I blocked or who blocked me."""
-    a = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == uid, M.Edge.kind == "block")))
-    b = set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == uid, M.Edge.kind == "block")))
-    return a | b
+    from ..leaving import away_ids
+    return away_ids(db, uid)
 
 def following(db: Session, uid: str) -> set[str]:
     from ..v2common import followed_by
@@ -129,7 +130,7 @@ def following(db: Session, uid: str) -> set[str]:
 def profile_owner(db: Session, uid: str, me: M.User) -> M.User:
     """The profile `uid` as `me` may see it: 404 when missing / suspended / blocked, 403 when private and not followed."""
     t = db.get(M.User, me.id if uid == "me" else uid)
-    if not t or t.suspended or (t.id != me.id and blocked_between(db, me.id, t.id)): raise HTTPException(404, "Profile not found")
+    if gone_for(me, t) or (t.id != me.id and blocked_between(db, me.id, t.id)): raise HTTPException(404, "Profile not found")
     if t.id != me.id and is_private(t) and not db.get(M.Edge, (me.id, "follow", t.id)):
         raise HTTPException(403, "This profile is private")
     return t
@@ -138,7 +139,7 @@ def can_view(db: Session, owner_id: str, me: M.User, blocked: set[str], follows:
     if owner_id == me.id: return True
     if owner_id in blocked: return False
     t = db.get(M.User, owner_id)
-    if not t or t.suspended: return False
+    if gone_for(me, t): return False
     return not is_private(t) or owner_id in follows
 
 def norm(s: str) -> str: return " ".join(s.lower().split())
@@ -195,7 +196,7 @@ def sunrise_following(u: M.User = Depends(current_user), db: Session = Depends(g
     if not fl: return []
     rows = db.scalars(select(B10SunriseNote).where(B10SunriseNote.user_id.in_(fl), B10SunriseNote.show_at <= t, B10SunriseNote.hide_at > t)
                       .order_by(B10SunriseNote.show_at.desc()).limit(50)).all()
-    return [{**sun_json(n, t), "user": who(db, n.user_id)} for n in rows if (x := db.get(M.User, n.user_id)) and not x.suspended]
+    return [{**sun_json(n, t), "user": who(db, n.user_id)} for n in rows if not gone_for(u, db.get(M.User, n.user_id))]
 
 @router.get("/addons/b10/sunrise/u/{uid}")
 def sunrise_profile(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -334,7 +335,7 @@ def neighbours(db: Session, me: M.User, key: str) -> list[str]:
     out = []
     for uid in ids:
         t = db.get(M.User, uid)
-        if t and not t.suspended: out.append(uid)
+        if not gone_for(me, t): out.append(uid)
     return sorted(out)
 
 def is_match(db: Session, a: str, b: str) -> bool:
@@ -530,14 +531,14 @@ def cards_home(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 def cards_friends(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_CARDS, "Compliment Cards"); bl = blocked_ids(db, u.id)
     ids = [f for f in db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id)) if f not in bl]
-    return [w for f in ids if (t := db.get(M.User, f)) and not t.suspended and (w := who(db, f))]
+    return [w for f in ids if not gone_for(u, db.get(M.User, f)) and (w := who(db, f))]
 
 @router.post("/addons/b10/cards")
 def card_send(b: CardIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_CARDS, "Compliment Cards"); not_restricted(u)
     if b.template not in TEMPLATES: raise HTTPException(400, "Pick one of the card designs")
     t = db.get(M.User, b.to) or find_by_handle(db, b.to)
-    if not t or t.suspended: raise HTTPException(404, "No one with that @ID")
+    if gone_for(u, t): raise HTTPException(404, "No one with that @ID")
     if t.id == u.id: raise HTTPException(400, "Send it to a friend, not yourself")
     if blocked_between(db, u.id, t.id) or not are_friends(db, u.id, t.id): raise HTTPException(403, "You can only send cards to friends")
     used = db.scalar(select(func.count()).select_from(B10Card).where(B10Card.from_id == u.id, B10Card.at > now_ms() - DAY)) or 0

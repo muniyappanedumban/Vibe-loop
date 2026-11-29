@@ -16,7 +16,8 @@ from ..db import get_db, Base
 from ..routes_addons import push_always
 from .. import models as M
 from ..security import current_user, require, audit
-from ..v2common import user_json, blocked_between
+from ..v2common import user_json
+from ..leaving import blocked_between
 
 router = APIRouter()
 from ..perms import perm
@@ -168,7 +169,7 @@ def photo_get(week: str | None = Query(None, pattern=r"^\d{4}-W\d{2}$"), u: M.Us
     entries = db.scalars(select(B4PhotoEntry).where(B4PhotoEntry.week == wk)).all()
     votes = dict(db.execute(select(B4PhotoVote.entry_id, func.count()).where(B4PhotoVote.week == wk).group_by(B4PhotoVote.entry_id)).all())
     mine = set(db.scalars(select(B4PhotoVote.entry_id).where(B4PhotoVote.week == wk, B4PhotoVote.user_id == u.id)))
-    from ..routes_feed import blocked_ids
+    from ..leaving import away_ids as blocked_ids
     blocked = blocked_ids(db, u)
     rows = sorted([e for e in entries if e.user_id not in blocked], key=lambda e: (-votes.get(e.id, 0), e.at))
     cap = on(db, u, "addons.glow.photoVotesPerWeek")
@@ -260,7 +261,7 @@ def mentor_list(topic: str | None = Query(None, max_length=40), u: M.User = Depe
     cap = on(db, u, "addons.glow.mentorCapacity")
     q = select(B4MentorProfile).where(B4MentorProfile.role == "mentor", B4MentorProfile.user_id != u.id)
     if topic and topic.strip(): q = q.where(B4MentorProfile.topic == topic_norm(topic))
-    from ..routes_feed import blocked_ids
+    from ..leaving import away_ids as blocked_ids
     blocked = blocked_ids(db, u)
     mentors = [p for p in db.scalars(q.order_by(B4MentorProfile.at.desc()).limit(100)) if p.user_id not in blocked]
     mine = db.scalars(select(B4MentorProfile).where(B4MentorProfile.user_id == u.id).order_by(B4MentorProfile.at)).all()
@@ -367,7 +368,7 @@ def gem_list(area: str | None = Query(None, max_length=60), category: str | None
     q = select(B4Gem)
     if area and area.strip(): q = q.where(B4Gem.area == area_norm(area))
     if category: q = q.where(B4Gem.category == category)
-    from ..routes_feed import blocked_ids
+    from ..leaving import away_ids as blocked_ids
     blocked = blocked_ids(db, u)
     rows = [g for g in db.scalars(q.order_by(B4Gem.at.desc()).limit(500)) if g.user_id not in blocked]
     month = M.now_ms() - 30 * DAY
@@ -431,7 +432,7 @@ def recipe_list(tab: str = Query("all", pattern=r"^(all|mine|saved)$"), q: str |
     if tab == "mine": s = s.where(B4Recipe.user_id == u.id)
     if tab == "saved": s = s.where(B4Recipe.id.in_(select(B4RecipeSave.recipe_id).where(B4RecipeSave.user_id == u.id)))
     if q and q.strip(): s = s.where(B4Recipe.title.ilike(f"%{q.strip()}%"))
-    from ..routes_feed import blocked_ids
+    from ..leaving import away_ids as blocked_ids
     blocked = blocked_ids(db, u)
     return [recipe_json(db, r, u) for r in db.scalars(s.order_by(B4Recipe.at.desc()).limit(60)) if r.user_id not in blocked]
 
@@ -560,7 +561,7 @@ def open_meetup(db: Session, mid: str, u: M.User) -> B4Meetup:
 def meetup_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.meetupBoard", "Meetup Board")
     now = M.now_ms()
-    from ..routes_feed import blocked_ids
+    from ..leaving import away_ids as blocked_ids
     blocked = blocked_ids(db, u)
     up = [m for m in db.scalars(select(B4Meetup).where(B4Meetup.status == "open", B4Meetup.starts_at > now).order_by(B4Meetup.starts_at).limit(100)) if m.host_id not in blocked]
     mine_ids = set(db.scalars(select(B4Rsvp.meetup_id).where(B4Rsvp.user_id == u.id)))

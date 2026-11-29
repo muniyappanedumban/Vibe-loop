@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, UniqueConstraint, select, func, or_, and_
 from sqlalchemy.orm import Session, Mapped, mapped_column
+from ..leaving import gone_for
 from ..db import get_db
 from ..private_account import is_private
 from ..v2common import by_itself
@@ -110,8 +111,8 @@ def iso_week(ms: int) -> str:
     y, w, _ = datetime.fromtimestamp(ms / 1000, timezone.utc).isocalendar(); return f"{y}-W{w:02d}"
 
 def blocked_set(db: Session, me: M.User) -> set:
-    from ..routes_feed import blocked_ids
-    return blocked_ids(db, me)
+    from ..leaving import away_ids
+    return away_ids(db, me)
 
 def follows(db: Session, a: str, b: str) -> bool: return db.get(M.Edge, (a, "follow", b)) is not None
 
@@ -120,7 +121,7 @@ def hidden_from(db: Session, me: M.User, uid: str, blocked: set | None = None) -
     if uid == me.id: return False
     if uid in (blocked if blocked is not None else blocked_set(db, me)): return True
     t = db.get(M.User, uid)
-    if not t or t.suspended: return True
+    if gone_for(me, t): return True
     return is_private(t) and not follows(db, me.id, uid)
 
 def not_restricted(u: M.User):
@@ -576,7 +577,7 @@ def swap_rec(b: RecIn, u: M.User = Depends(current_user), db: Session = Depends(
 @by_itself
 def run_pairing(db: Session, month: str) -> dict:
     uids = [uid for uid in db.scalars(select(B11SwapOptIn.user_id).where(B11SwapOptIn.month == month))
-            if (x := db.get(M.User, uid)) and not x.suspended]
+            if not gone_for(None, db.get(M.User, uid))]
     random.SystemRandom().shuffle(uids)
     blocks = {(e.user_id, e.target) for e in db.scalars(select(M.Edge).where(M.Edge.kind == "block", or_(M.Edge.user_id.in_(uids), M.Edge.target.in_(uids))))}
     pool, pairs = list(uids), []
@@ -661,7 +662,7 @@ def so_request(b: SoIn, u: M.User = Depends(current_user), db: Session = Depends
     need(db, u, "addons.glow.shoutoutSwap", "Shoutout Swap"); not_restricted(u)
     from ..v2common import find_by_handle
     t = db.get(M.User, b.to) or find_by_handle(db, b.to)
-    if not t or t.suspended or hidden_from(db, u, t.id): raise HTTPException(404, "No one with that @ID")
+    if gone_for(u, t) or hidden_from(db, u, t.id): raise HTTPException(404, "No one with that @ID")
     if t.id == u.id: raise HTTPException(400, "You can't shout yourself out")
     lo, hi = band(db, u, followers(db, u.id)); tn = followers(db, t.id)
     if not lo <= tn <= hi: raise HTTPException(400, f"Shoutout Swap pairs similar-size creators — pick someone with {lo}–{hi} followers")

@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, or_, update
 from sqlalchemy.orm import Session
+from .leaving import away_ids
 from .db import get_db
 from . import models as M
 from .models_sounds import Sound, PostSound
@@ -127,7 +128,7 @@ def get_sound(sid: str, u: M.User = Depends(current_user), db: Session = Depends
     if not s or (s.status != "active" and s.created_by != u.id): raise HTTPException(404, "Sound not found")
     from .routes_feed import can_see, blocked_ids
     from .serial import posts_json
-    blocked = blocked_ids(db, u)
+    blocked = away_ids(db, u)
     pids = db.scalars(select(PostSound.post_id).where(PostSound.sound_id == s.id).order_by(PostSound.at.desc()).limit(90)).all()
     posts = [p for p in db.scalars(select(M.Post).where(M.Post.id.in_(pids), M.Post.hidden == False, M.Post.publish_at.is_(None))).all()  # noqa: E712
              if p.author_id not in blocked and can_see(db, p, u)][:PAGE]

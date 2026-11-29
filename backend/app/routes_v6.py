@@ -78,8 +78,8 @@ def spark_viewers(sid: str, u: M.User = Depends(current_user), db: Session = Dep
     s = db.get(M.Spark, sid[:40])
     if not s or s.author_id != u.id: raise HTTPException(404, "Blink not found")
     rows = db.execute(select(M.SparkView, M.User).join(M.User, M.User.id == M.SparkView.viewer_id).where(M.SparkView.spark_id == s.id).order_by(M.SparkView.at.desc()).limit(500)).all()
-    from .routes_feed import blocked_ids
-    hide = blocked_ids(db, u)   # blocked since, by either: neither is shown to the other
+    from .leaving import away_ids
+    hide = away_ids(db, u)   # blocked since, by either: neither is shown to the other
     return [{"user": user_json(usr), "viewedAt": v.at} for v, usr in rows if usr.id not in hide]
 
 def view_counts(db: Session, ids: list[str]) -> dict:
@@ -123,10 +123,11 @@ def follow_toggle(db: Session, u: M.User, target: str) -> dict | None:
 @router.get("/follow/requests")
 def follow_requests(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "followRequests")
+    from .leaving import gone_for
     q = lambda col: db.scalars(select(M.FollowRequest).where(col == u.id, M.FollowRequest.status == "pending").order_by(M.FollowRequest.at.desc()).limit(200)).all()
     inc, out = q(M.FollowRequest.to_id), q(M.FollowRequest.from_id)
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({r.from_id for r in inc} | {r.to_id for r in out})))} if (inc or out) else {}
-    return {"incoming": [{"id": r.id, "user": user_json(users[r.from_id]), "at": r.at} for r in inc if r.from_id in users],
+    return {"incoming": [{"id": r.id, "user": user_json(users[r.from_id]), "at": r.at} for r in inc if r.from_id in users and not gone_for(u, users[r.from_id])],
             "outgoing": [{"id": r.id, "user": user_json(users[r.to_id]), "at": r.at} for r in out if r.to_id in users]}
 
 @router.post("/follow/requests/{rid}/{action}")

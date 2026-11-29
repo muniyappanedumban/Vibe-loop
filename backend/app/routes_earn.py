@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
+from .leaving import gone_for
 from .db import get_db
 from . import models as M
 from . import models_earn as E
@@ -117,7 +118,7 @@ def send_gift(b: SendGiftIn, u: M.User = Depends(current_user), db: Session = De
     if not s["gifts"]: raise HTTPException(403, "Gifts are turned off")
     from .adult import need_adult; need_adult(u, "Gifts are for adults")
     to = db.get(M.User, b.to)
-    if not to or to.suspended: raise HTTPException(404, "User not found")
+    if gone_for(u, to): raise HTTPException(404, "User not found")
     if to.id == u.id: raise HTTPException(400, "You can't gift yourself")
     not_blocked(db, u.id, to.id)
     if not can_earn(db, to, "gifts"): raise HTTPException(403, "This creator can't receive gifts yet")
@@ -175,7 +176,7 @@ def edit_tier(tid: str, b: TierIn, u: M.User = Depends(current_user), db: Sessio
 @router.get("/creators/{cid}/tiers")
 def creator_tiers(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = db.get(M.User, cid)
-    if not c or c.suspended or not earn_settings(db)["memberships"] or not can_earn(db, c, "memberships"): return []
+    if gone_for(u, c) or not earn_settings(db)["memberships"] or not can_earn(db, c, "memberships"): return []
     mine = {m.tier_id for m in db.scalars(select(E.Membership).where(E.Membership.member_id == u.id, E.Membership.creator_id == cid, E.Membership.status.in_(("active", "cancelled")),
                                                                      E.Membership.renews_at > M.now_ms()))}
     return [{**tier_json(t), "joined": t.id in mine} for t in db.scalars(select(E.MembershipTier).where(E.MembershipTier.creator_id == cid, E.MembershipTier.active == True).order_by(E.MembershipTier.price))]  # noqa: E712
@@ -192,7 +193,7 @@ def join(b: JoinIn, u: M.User = Depends(current_user), db: Session = Depends(get
     if not t or not t.active: raise HTTPException(404, "Tier not found")
     if t.creator_id == u.id: raise HTTPException(400, "You can't join your own membership")
     c = db.get(M.User, t.creator_id)
-    if not c or c.suspended or not can_earn(db, c, "memberships"): raise HTTPException(403, "This creator isn't taking members right now")
+    if gone_for(u, c) or not can_earn(db, c, "memberships"): raise HTTPException(403, "This creator isn't taking members right now")
     not_blocked(db, u.id, c.id)
     return create_order(db, u, kind="membership", ref_id=t.id, creator_id=t.creator_id, amount=t.price, currency="INR", provider=b.provider, description=f"{t.name} membership · {c.handle}")
 

@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from .leaving import gone_for
 from .db import get_db
 from . import models as M
 from .security import current_user
@@ -38,7 +39,7 @@ def _open(db: Session, uid: str) -> dict:
 def form(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u)
     t = db.get(M.User, uid)
-    if not t or t.suspended: raise HTTPException(404, "Not found")
+    if gone_for(u, t): raise HTTPException(404, "Not found")
     o = _open(db, uid)
     return {"open": bool(o.get("on")) and not _teen(t), "note": o.get("note") or "", "budgets": list(BUDGETS), "name": t.name}
 
@@ -66,7 +67,7 @@ class EnqIn(BaseModel):
 def send(uid: str, b: EnqIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u)
     t = db.get(M.User, uid)
-    if not t or t.suspended or t.id == u.id: raise HTTPException(404, "Not found")
+    if gone_for(u, t) or t.id == u.id: raise HTTPException(404, "Not found")
     from .adult import is_known_adult
     from .v2common import blocked_between
     if blocked_between(db, u.id, t.id) or not _open(db, uid).get("on") or not is_known_adult(t): raise HTTPException(404, "This creator isn't taking enquiries")
@@ -97,7 +98,7 @@ def inbox(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         v = r.value or {}
         if v.get("to") != u.id or v.get("status") == "spam" or now - v.get("at", 0) > KEEP: continue
         a = db.get(M.User, v["from"])
-        if not a or a.suspended: continue
+        if gone_for(u, a): continue
         out.append({**v, "from": {"id": a.id, "name": a.name, "handle": a.handle}})
     return sorted(out, key=lambda x: -x["at"])[:200]
 

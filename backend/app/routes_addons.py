@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
+from .leaving import gone_for
 from .db import get_db, SessionLocal
 from . import models as M
 from .security import current_user, require, audit
@@ -73,8 +74,8 @@ def spark_today(day: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"), c
     mine = db.scalar(select(M.SparkAnswer).where(M.SparkAnswer.day == d, M.SparkAnswer.user_id == u.id))
     total = db.scalar(select(func.count()).select_from(M.SparkAnswer).where(M.SparkAnswer.day == d)) or 0
     from .routes_trust import restricted
-    from .routes_feed import blocked_ids
-    blocked = blocked_ids(db, u)
+    from .leaving import away_ids
+    blocked = away_ids(db, u)
     # answers are revealed once you've answered (no copying) — past days are always open
     rows = [] if (d == today() and not mine) else db.scalars(select(M.SparkAnswer).where(M.SparkAnswer.day == d).order_by(M.SparkAnswer.at.desc()).offset(cursor).limit(30)).all()
     rows = [a for a in rows if a.user_id not in blocked]
@@ -184,7 +185,7 @@ def kudos_give(b: KudosIn, u: M.User = Depends(current_user), db: Session = Depe
     need(db, u, "addons.glow.kudos", "Kudos")
     from .v2common import find_by_handle, blocked_between
     t = db.get(M.User, b.to) or find_by_handle(db, b.to)
-    if not t or t.suspended: raise HTTPException(404, "No one with that @ID")
+    if gone_for(u, t): raise HTTPException(404, "No one with that @ID")
     if t.id == u.id: raise HTTPException(400, "You can't give kudos to yourself")
     if blocked_between(db, u.id, t.id): raise HTTPException(403, "You can't give kudos to this person")
     used = db.scalar(select(func.count()).select_from(M.Kudos).where(M.Kudos.from_id == u.id, M.Kudos.at > M.now_ms() - DAY)) or 0
@@ -201,8 +202,8 @@ def kudos_board(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     got = db.scalars(select(M.Kudos).where(M.Kudos.to_id == u.id).order_by(M.Kudos.at.desc()).limit(50)).all()
     mine = dict(db.execute(select(M.Kudos.kind, func.count()).where(M.Kudos.to_id == u.id).group_by(M.Kudos.kind)).all())
     used = db.scalar(select(func.count()).select_from(M.Kudos).where(M.Kudos.from_id == u.id, M.Kudos.at > M.now_ms() - DAY)) or 0
-    from .routes_feed import blocked_ids
-    hide = blocked_ids(db, u); board = [(i, n) for i, n in board if i not in hide]; got = [k for k in got if k.from_id not in hide]
+    from .leaving import away_ids
+    hide = away_ids(db, u); board = [(i, n) for i, n in board if i not in hide]; got = [k for k in got if k.from_id not in hide]
     return {"kinds": KUDOS, "left": max(0, on(db, u, "addons.glow.kudosPerDay") - used),
             "board": [{"user": who(db, uid), "count": n} for uid, n in board],
             "received": [{"id": k.id, "kind": k.kind, "label": KUDOS.get(k.kind, k.kind), "note": k.note, "at": k.at, "from": who(db, k.from_id)} for k in got],

@@ -20,6 +20,7 @@ import re, time
 from fastapi import APIRouter, Depends, HTTPException, Body
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
+from .leaving import gone_for
 from .config_resolver import BASE
 from .db import get_db
 from . import models as M
@@ -91,7 +92,7 @@ def _readable(db: Session, u: M.User, pid: str) -> M.Post:
     try: p = viewable_post(db, pid, u)
     except HTTPException: raise HTTPException(404, "Drop not found")
     a = db.get(M.User, p.author_id)
-    if not a or a.suspended: raise HTTPException(404, "Drop not found")
+    if gone_for(u, a): raise HTTPException(404, "Drop not found")
     return p
 
 
