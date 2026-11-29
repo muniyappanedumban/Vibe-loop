@@ -34,6 +34,17 @@ PUSH_KINDS = set(CATEGORY)
 RECEIPT_URL = "https://exp.host/--/api/v2/push/getReceipts"
 RECEIPT_DELAY_SEC = 20
 
+# Notification sound on/off (settings.push.sound; unset = admin default defaults.pushSound). Calls and account/security keep
+# their own rules, so an alert that matters can't be silenced by this switch.
+SOUND_EXEMPT = ("calls", "account")
+
+def sound_on(db, u: M.User) -> bool:
+    v = ((u.settings or {}).get("push") or {}).get("sound")
+    if isinstance(v, bool): return v
+    from .user_app import setting
+    d = setting(db, "defaults.pushSound", u)
+    return d is not False
+
 def _submit(fn, *a):
     if SYNC: fn(*a)
     else: POOL.submit(fn, *a)
@@ -106,8 +117,11 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             cat = CATEGORY.get(kind, "account")
             from . import notif_rules as NR
             snd, vib = NR.style(db, u, data) if not force else ("default", "default")
-            data = {**data, **({"vibration": vib} if vib != "default" else {}), **({"sound": snd} if snd not in ("default", "none") else {})}  # app plays its bundled tone
-            msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": data, "sound": None if snd == "none" else "default", "channelId": cat,
+            if snd != "none" and cat not in SOUND_EXEMPT and not sound_on(db, u): snd = "none"
+            data = {**data, **({"vibration": vib} if vib != "default" else {}), **({"sound": snd} if snd not in ("default", "none") else {}), **({"silent": True} if snd == "none" else {})}  # app plays its bundled tone
+            msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": data, "sound": None if snd == "none" else "default",
+                     # Android 8+: the sound belongs to the channel, so a silent push needs the silent twin channel.
+                     "channelId": f"{cat}-silent" if snd == "none" and cat not in SOUND_EXEMPT else cat,
                      "priority": "high" if cat in ("messages", "calls") else "default"} for t in expo]
             try:
                 r = httpx.post(EXPO_URL, json=msgs, headers=hdr, timeout=10)
@@ -156,10 +170,11 @@ def _receipts(items: list, hdr: dict):
 class PushPrefs(BaseModel):
     messages: bool | None = None; calls: bool | None = None; social: bool | None = None
     money: bool | None = None; location: bool | None = None; account: bool | None = None
+    sound: bool | None = None
 @router.get("/me/push-prefs")
 def get_push_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = ((u.settings or {}).get("push") or {})
-    return {"categories": {c: p.get(c) is not False for c in CATEGORIES},
+    return {"categories": {c: p.get(c) is not False for c in CATEGORIES}, "sound": sound_on(db, u),
             "devices": db.scalar(select(func.count()).select_from(M.PushToken).where(M.PushToken.user_id == u.id)) or 0,
             "quietHours": (u.settings or {}).get("quietHours") or {"on": False}}
 @router.put("/me/push-prefs")

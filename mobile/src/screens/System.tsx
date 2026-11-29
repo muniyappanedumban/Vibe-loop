@@ -45,14 +45,15 @@ const PUSH_CATS: [string, any, string, string][] = [
   ['social', 'heart', 'Glow activity', 'Glows, comments, reactions, follows, mentions'], ['money', 'cash', 'Money', 'Props, orders, payouts'],
   ['location', 'pin', 'Location', 'Safe arrival and place alerts'], ['account', 'shield', 'Account & security', 'Sign-ins, security and standing']];
 export function PushPrefsCard() {
-  const [p, setP] = useState<{ categories: Record<string, boolean>; devices: number } | null>(null); const [err, setErr] = useState<string | null>(null);
+  const [p, setP] = useState<{ categories: Record<string, boolean>; sound?: boolean; devices: number } | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (online()) call<any>('GET', '/me/push-prefs').then(setP).catch(e => setErr(e.status === 404 ? 'Push settings arrive with the next server update.' : e.message)); }, []);
-  const set = (k: string, v: boolean) => { if (!p) return; setP({ ...p, categories: { ...p.categories, [k]: v } }); call<any>('PUT', '/me/push-prefs', { [k]: v }).then(setP).catch(() => setP(p)); };
+  const set = (k: string, v: boolean) => { if (!p) return; setP(k === 'sound' ? { ...p, sound: v } : { ...p, categories: { ...p.categories, [k]: v } }); call<any>('PUT', '/me/push-prefs', { [k]: v }).then(setP).catch(() => setP(p)); };
   if (!online()) return <Card><Text style={T.small}>Sign in to choose which push notifications you get.</Text></Card>;
   if (err) return <Card><Text style={T.small}>{err}</Text></Card>;
   if (!p) return <Card><Text style={T.small}>Loading…</Text></Card>;
   return (
     <Card>
+      {typeof p.sound === 'boolean' ? <Row icon="music" title="Notification sound" sub="Off: notifications arrive silently. Calls and security alerts still sound." right={<Toggle value={p.sound} onChange={v => set('sound', v)} label="Notification sound" />} /> : null}
       {PUSH_CATS.map(([k, icon, t, sub]) => <Row key={k} icon={icon} title={t} sub={sub} right={<Toggle value={p.categories[k] !== false} onChange={v => set(k, v)} label={t} />} />)}
       <Text style={[T.small, { marginTop: 8 }]}>{p.devices ? `Sent to ${p.devices} device${p.devices === 1 ? '' : 's'} signed in to this account.` : 'No device has push turned on yet — allow notifications when the app asks.'}</Text>
     </Card>

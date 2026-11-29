@@ -17,6 +17,7 @@ def _s(path, module, label, type, default, enforced=False, help="", **kw):
 
 SETTINGS = [
     # ---------------- Glow ----------------
+    _s("defaults.pushSound", "global", "Notification sound (for people who haven't chosen)", "bool", True, True, "Calls and account/security alerts keep their own sound rules."),
     _s("defaults.glow.privateProfile", "glow", "New profiles are private", "bool", False, help="Default for new accounts; users can change it."),
     _s("defaults.glow.whoCanComment", "glow", "Default: who can comment", "enum", "everyone", options=["everyone", "followers", "nobody"]),
     _s("limits.blinkHours", "glow", "Blink (story) max duration (hours)", "enum", 24, True, "Longest timer a Blink may use.", options=[1, 6, 12, 24]),

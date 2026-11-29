@@ -9,12 +9,14 @@ export type PushState = { ok: boolean; message: string };
 // Android channels = server push categories (backend/app/push.py CATEGORY); users can tune each one in system settings too.
 const CHANNELS = [{ id: 'messages', name: 'Messages', high: true }, { id: 'calls', name: 'Calls', high: true }, { id: 'social', name: 'Glow activity' },
   { id: 'money', name: 'Earnings & payments' }, { id: 'location', name: 'Orbit Map' }, { id: 'account', name: 'Account & safety' }, { id: 'default', name: 'Other' }];
-Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true } as any) });
+Notifications.setNotificationHandler({ handleNotification: async (n: any) => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: !n?.request?.content?.data?.silent, shouldSetBadge: true } as any) });
 export async function registerPush(): Promise<PushState> {
   if (!feature('push')) return { ok: false, message: 'Push is switched off by VibeLoop' };
   if (Platform.OS === 'web') return { ok: false, message: 'Push works in the mobile app' };
   try {
     if (Platform.OS === 'android') for (const c of CHANNELS) await Notifications.setNotificationChannelAsync(c.id, { name: c.name, importance: c.high ? Notifications.AndroidImportance.HIGH : Notifications.AndroidImportance.DEFAULT, lightColor: '#2541B2' });
+    // Silent twins (server sends '<category>-silent' when the person turned sound off). Calls and account have none on purpose.
+    if (Platform.OS === 'android') for (const c of CHANNELS) if (!['calls', 'account', 'default'].includes(c.id)) await Notifications.setNotificationChannelAsync(`${c.id}-silent`, { name: `${c.name} (silent)`, importance: c.high ? Notifications.AndroidImportance.HIGH : Notifications.AndroidImportance.DEFAULT, sound: null } as any);
     const perm = await Notifications.requestPermissionsAsync(); if (!perm.granted) return { ok: false, message: 'Notifications are off for VibeLoop in system settings' };
     let token: string | null = null; let provider = 'expo';
     try { token = (await Notifications.getExpoPushTokenAsync()).data; } catch { try { token = (await Notifications.getDevicePushTokenAsync()).data as string; provider = 'fcm'; } catch {} }
