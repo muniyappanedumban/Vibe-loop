@@ -1,5 +1,5 @@
 """Cashfree PG Payment Links API (sandbox.cashfree.com in test mode, api.cashfree.com in live)."""
-import httpx
+from ..resilience import http as httpx  # EM-21-032 circuit breaker per provider host
 from .common import TIMEOUT, ProviderError, hmac_b64, same, err_text
 
 API_VERSION = "2023-08-01"
@@ -37,6 +37,14 @@ def paid_reference(event: dict) -> str | None:
     if event.get("type") == "PAYMENT_SUCCESS_WEBHOOK":
         return ((d.get("order") or {}).get("order_tags") or {}).get("link_id") or (d.get("order") or {}).get("order_id")
     return None
+
+
+def link_paid(cfg: dict, link_id: str) -> int:
+    """Paise Cashfree says were paid on this link (0 = not paid). Raises ProviderError if unreachable."""
+    try: r = httpx.get(f"{base(cfg)}/links/{link_id}", headers=headers(cfg), timeout=TIMEOUT)
+    except httpx.HTTPError as e: raise ProviderError(f"Cashfree unreachable ({type(e).__name__})")
+    if r.status_code >= 300: raise ProviderError(f"Cashfree couldn't find the link — {err_text(r)}")
+    j = r.json(); return round(float(j.get("link_amount_paid") or 0) * 100) if j.get("link_status") == "PAID" else 0
 
 
 # ---------- refunds ----------

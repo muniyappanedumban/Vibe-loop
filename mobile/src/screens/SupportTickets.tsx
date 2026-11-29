@@ -1,0 +1,66 @@
+// Vibe Desk app side (EM-07, vibeloop3's #337 /support/tickets): ask for help (Hush or Glow, topic, subject, details,
+// screenshots/documents you uploaded), see the conversation, reply, reopen within 7 days, escalate after 48 h, rate.
+// Reports about people or content stay in Speak Up; this is for help with your account, payments, bugs and feedback.
+import React, { useEffect, useState } from 'react';
+import { View, Text } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { Screen, Header, Card, Btn, Chip, Field, LoadState, useToast } from '../components/UI';
+import { call, online } from '../lib/api';
+import { AvailabilityBadge } from './Hub';
+
+const TOPICS: [string, string][] = [['account', 'Account'], ['login', 'Signing in'], ['payment', 'Payments'], ['ads_billing', 'Ads billing'], ['technical', 'Something broken'], ['privacy_help', 'Privacy'], ['feature_request', 'Idea'], ['feedback', 'Feedback']];
+const STATUS: Record<string, string> = { open: 'New', assigned: 'Assigned', reviewing: 'In progress', waiting: 'Waiting for you', internal: 'With our team', escalated: 'Escalated', actioned: 'Resolved', closed: 'Closed', reopened: 'Reopened' };
+
+export function ContactSupport({ navigation, route }: any) {
+  const { toast, show } = useToast(); const [module, setModule] = useState<'glow' | 'hush'>(route?.params?.module === 'hush' ? 'hush' : 'glow');
+  const [cat, setCat] = useState('technical'); const [subject, setSubject] = useState(''); const [details, setDetails] = useState(''); const [busy, setBusy] = useState(false);
+  const send = async () => {
+    if (!online()) return show('Sign in to contact support', 'err');
+    setBusy(true);
+    try { const t = await call<any>('POST', '/support/tickets', { module, category: cat, subject: subject.trim(), details: details.trim() });
+      if (t.possibleDuplicateOf) show(`Sent. You may already have ticket ${t.possibleDuplicateOf} about this.`); else show(`Ticket ${t.ticket} sent`);
+      navigation.replace('SupportTicket', { id: t.id }); }
+    catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+  };
+  return (
+    <View style={{ flex: 1 }}><Screen>
+      <Header title="Contact support" sub="A person on our team replies here" />
+      <AvailabilityBadge />
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>{(['glow', 'hush'] as const).map(m => <Chip key={m} label={m === 'glow' ? 'Glow' : 'Hush'} active={module === m} onPress={() => setModule(m)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{TOPICS.map(([k, l]) => <Chip key={k} label={l} active={cat === k} onPress={() => setCat(k)} />)}</View>
+      <Field label="Subject" value={subject} onChangeText={setSubject} maxLength={120} placeholder="e.g. Can't upload a video" />
+      <Field label="What happened?" value={details} onChangeText={setDetails} multiline maxLength={2000} placeholder="Steps, what you expected, what you saw" />
+      <Btn title={busy ? 'Sending…' : 'Send to support'} disabled={busy || subject.trim().length < 4 || details.trim().length < 10} onPress={send} />
+      <Text style={[T.small, { marginTop: S.md }]}>Never share your password or OTP — our team will never ask for them. To report a person or a post, use Speak Up.</Text>
+    </Screen>{toast}</View>
+  );
+}
+
+export function SupportTicket({ route }: any) {
+  const id = route?.params?.id; const { toast, show } = useToast(); const [t, setT] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const load = () => call<any>('GET', `/support/tickets/${id}`).then(x => { setT(x); setErr(null); }).catch(e => setErr(e.message));
+  useEffect(() => { load(); }, [id]);
+  const act = async (path: string, body?: any, ok?: string) => { setBusy(true); try { setT(await call<any>('POST', `/support/tickets/${id}/${path}`, body)); if (ok) show(ok); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const rate = (n: number) => call<any>('POST', `/speakup/${id}/rate`, { stars: n }).then(() => { show('Thanks for rating'); load(); }).catch(e => show(e.message, 'err'));
+  if (!t) return <Screen><Header title="Support" /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
+  const done = ['actioned', 'closed'].includes(t.status);
+  return (
+    <View style={{ flex: 1 }}><Screen>
+      <Header title={t.subject ?? t.ticket} sub={`${t.ticket} · ${STATUS[t.status] ?? t.status}${t.module ? ` · ${t.module === 'hush' ? 'Hush' : 'Glow'}` : ''}`} />
+      {t.possibleDuplicateOf ? <Card style={{ marginBottom: 8 }}><Text style={T.small}>This looks like ticket {t.possibleDuplicateOf}. Our team may merge them.</Text></Card> : null}
+      {t.mergedInto ? <Card style={{ marginBottom: 8 }}><Text style={T.small}>Merged into another ticket — replies continue there.</Text></Card> : null}
+      <Card style={{ marginBottom: 8 }}><Text style={T.body}>{t.details}</Text></Card>
+      {(t.conversation ?? []).map((m: any, i: number) => <Card key={i} style={{ marginBottom: 6, backgroundColor: m.from === 'staff' ? C.violetSoft : C.surface }}>
+        <Text style={[T.tiny, { marginBottom: 4 }]}>{m.from === 'staff' ? 'VIBELOOP SUPPORT' : 'YOU'} · {new Date(m.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</Text>
+        <Text style={T.body}>{m.text}</Text></Card>)}
+      {!done && !t.mergedInto ? <><Field value={msg} onChangeText={setMsg} multiline maxLength={2000} placeholder="Reply to support" />
+        <Btn title={busy ? 'Sending…' : 'Send reply'} disabled={busy || !msg.trim()} onPress={() => act('reply', { text: msg.trim() }, 'Sent').then(() => setMsg(''))} />
+        {t.status !== 'escalated' ? <Btn small kind="ghost" title="Escalate (no reply after 48 h)" style={{ marginTop: 8 }} disabled={busy} onPress={() => act('escalate', undefined, 'Escalated')} /> : null}</> : null}
+      {done ? <Card style={{ marginTop: 8 }}>
+        {t.rating ? <Text style={T.small}>You rated this {'★'.repeat(t.rating.stars)}{'☆'.repeat(5 - t.rating.stars)}</Text>
+          : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text style={T.small}>How did we do?</Text>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={'★'.repeat(n)} onPress={() => rate(n)} />)}</View>}
+        <Btn small kind="ghost" title="Not fixed? Reopen" style={{ marginTop: 8 }} disabled={busy} onPress={() => act('reopen', undefined, 'Reopened')} />
+      </Card> : null}
+    </Screen>{toast}</View>
+  );
+}

@@ -94,3 +94,4 @@ def test_report_target_hooks(client, admin, riya):
         assert L._report_remove(db, f["id"]).startswith("closed lead_form:"); db.commit()
         assert L._report_visible(db, other, f["id"]) is False                     # closed: no longer reportable by others
     assert client.get(f"/f/{code['web']}").status_code == 410
+

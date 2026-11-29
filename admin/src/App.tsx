@@ -1,14 +1,18 @@
 import { Fragment, createContext, useContext, useEffect, useMemo, useReducer, useState } from 'react';
 import { MADE_BY } from './madeBy';
+import { Blueprint } from './pages/Blueprint';
 import { KycDesk } from './pages/KycDesk';
 import { Approvals } from './pages/Approvals';
 import { TxMonitor } from './pages/TxMonitor';
 import { Retention } from './pages/Retention';
+import { WorkPricing } from './pages/WorkPricing';
 import { StepUpSheet } from './StepUp';
 import { PromotionCentre } from './pages/PromotionCentre';
 import { HelpCentre } from './pages/HelpCentre';
 import { SupportDesk } from './pages/SupportDesk';
+import { CompliancePage, PulsePage, CreatorDeskPage, HoodDeskPage } from './pages/OpsCentre';
 import { MediaPresets } from './pages/MediaPresets';
+import { Catalog10k } from './pages/Catalog10k';
 import { Campaigns } from './pages/Campaigns';
 import { GrievanceDesk } from './pages/GrievanceDesk';
 import { GeoIndia } from './pages/GeoIndia';
@@ -19,6 +23,8 @@ import { FeedSearch } from './pages/FeedSearch';
 import { RightsRegistry } from './pages/RightsRegistry';
 import { UploadRights } from './pages/UploadRights';
 import { AdsDesk } from './pages/AdsDesk';
+import { ReachOverview } from './pages/ReachOverview';
+import { MonetizationEligibility } from './pages/MonetizationEligibility';
 import { BoostsDesk } from './pages/BoostsDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
 import { AllKeys } from './pages/AllKeys';
@@ -31,10 +37,14 @@ import { Icon, Logo } from './icons';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS, vibemojiSvg } from './vibemoji';
 import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
-import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile } from './api';
+import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode } from './api';
 import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import { BiPage } from './pages/BiPage';
 import { SoundsPage } from './pages/Sounds';
+import { OnboardingArtPage } from './pages/OnboardingArt';
+import { GifReviewPage } from './pages/GifReview';
+import { ConnectPage } from './pages/ConnectPage';
+import { StatusNoticesPage } from './pages/StatusNotices';
 import { EarnBooksPage } from './pages/EarnBooks';
 import { ChannelsPage } from './pages/Channels';
 import { LocationPage } from './pages/Location';
@@ -66,13 +76,19 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['trends', 'Regional Trends'],
   ['feedsearch', 'Feed & Search'],
   ['sounds', 'Sound Library'],
+  ['obart', 'Onboarding Art'],
+  ['gifs', 'GIF Review'],
+  ['connect', 'Vibe Connect'],
+  ['statusnotices', 'Status Page'],
   ['location', 'Maps & Location'],
   ['announcements', 'Megaphone'],
   ['campaigns', 'Campaigns'],
   ['roles', 'Role Matrix'],
   ['navigation', 'Nav Builder'],
+  ['blueprint', 'Blueprint'],
   ['themes', 'Theme Studio'],
   ['presets', 'Filter Presets'],
+  ['catalog10k', 'Feature Catalogue (10k)'],
   ['userapp', 'User App Settings'],
   ['switches', 'All Switches'],
   ['screens', 'Screen Switches'],
@@ -93,8 +109,11 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['push', 'Push Center'],
   ['e2ee', 'E2EE & Keys'],
   ['finance', 'Finance Centre'],
+  ['workpricing', 'Work Pricing'],
   ['sparkboost', 'Spark Boost'],
   ['adsdesk', 'Ads Desk'],
+  ['reach', 'Vibe Reach'],
+  ['monetization', 'Earning eligibility'],
   ['promocentre', 'Promotion Centre'],
   ['approvals', 'Approvals'],
   ['txmon', 'Tx Monitor'],
@@ -120,6 +139,10 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['grievance', 'Grievance Desk'],
   ['helpcentre', 'Help Centre'],
   ['supportdesk', 'Vibe Desk'],
+  ['compliance', 'Compliance'],
+  ['pulse', 'Vibe Pulse'],
+  ['creators', 'Creator Desk'],
+  ['hooddesk', 'Hood Desk'],
   ['copyright', 'Copyright Desk'],
   ['rights', 'Rights Registry'],
   ['uploadrights', 'Upload Rights'],
@@ -136,9 +159,12 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   moderation: 'moderation.read',
   payouts: 'finance.read',
   kyc: 'finance.read',
+  workpricing: 'finance.read',
   approvals: 'finance.read',
   txmon: 'finance.read',
   adsdesk: 'finance.read',
+  reach: 'marketing.read',
+  monetization: 'finance.read',
   sparkboost: 'marketing.read',
   flags: 'config.read',
   audit: 'audit.read',
@@ -154,6 +180,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   promocentre: 'marketing.read',
   campaigns: 'marketing.read',
   roles: 'roles.read',
+  blueprint: 'config.read',
   navigation: 'config.read',
   themes: 'config.read',
   presets: 'config.read',
@@ -165,7 +192,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   geo: 'config.read',
   slabs: 'config.read',
   languages: 'config.read',
-  i18n: 'config.read',
+  i18n: 'languages.read',
   preview: 'config.read',
   otp: 'security.read',
   identity: 'security.read',
@@ -186,6 +213,10 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   trends: 'analytics.read',
   feedsearch: 'config.read',
   sounds: 'content.read',
+  obart: 'content.read',
+  gifs: 'content.read',
+  connect: 'config.read',
+  statusnotices: 'ops.read',
   location: 'privacy.read',
   copyright: 'moderation.read',
   rights: 'rights.read',
@@ -208,6 +239,10 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   grievance: 'support.read',
   helpcentre: 'content.read',
   supportdesk: 'support.read',
+  compliance: 'privacy.read',
+  pulse: 'analytics.read',
+  creators: 'users.read',
+  hooddesk: 'moderation.read',
   settings: 'config.read',
   emoji: 'config.read',
   search: 'users.read',
@@ -314,20 +349,36 @@ function Login() {
   const [email, setEmail] = useState(''); const [pw, setPw] = useState('');
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [ticket, setTicket] = useState(''); const [code, setCode] = useState('');
+  // #352: password sign-in paused for this account/network → offer an emailed code (never retry automatically)
+  const [paused, setPaused] = useState<number | null>(null); const [viaCode, setViaCode] = useState(false); const [otp, setOtp] = useState('');
+  const mins = paused ? Math.ceil(paused / 60) : 0;
   return <div className="login">
     <div className="login-art"><div className="brand"><Logo /><div><b>VibeLoop</b><small>Admin</small></div></div>
       <div><span className="eyebrow">Staff console</span><h2>Keep the Loop safe, fair and fun.</h2><p>Moderation, payouts, flags and platform settings — every action is written to the append-only audit log.</p></div><span /></div>
     <div className="login-form"><form onSubmit={async e => {
       e.preventDefault(); setBusy(true); setErr(null);
-      try { if (ticket) await loginMfa(ticket, code); else { const r = await login(email.trim(), pw); if (r.mfaTicket) { setTicket(r.mfaTicket); setCode(''); } } }
-      catch (x) { setErr((x as Error).message); if ((x as ApiError).status === 401 && ticket) setTicket(''); } finally { setBusy(false); }
+      try {
+        if (ticket) await loginMfa(ticket, code);
+        else { const r = viaCode ? await loginWithCode(email.trim(), otp) : await login(email.trim(), pw); if (r.mfaTicket) { setTicket(r.mfaTicket); setCode(''); } }
+      }
+      catch (x) {
+        const e2 = x as ApiError; setErr(e2.message);
+        if (e2.status === 429 && !viaCode && !ticket) setPaused(e2.retryAfter ?? 900);
+        if (e2.status === 401 && ticket) setTicket('');
+      } finally { setBusy(false); }
     }}>
       <h1>Sign in</h1><p className="muted">Staff accounts only — owner, admins, moderators, support and analysts.</p>
       <label className="lbl" htmlFor="em">Email</label><input id="em" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@vibeloop.app" />
       <label className="lbl" htmlFor="pw">Password</label><input id="pw" type="password" autoComplete="current-password" value={pw} onChange={e => setPw(e.target.value)} placeholder="••••••••" />
       {ticket && <><label className="lbl" htmlFor="mfa">Two-factor code</label><input id="mfa" autoFocus autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value)} placeholder="123456 or recovery code" /></>}
       {err && <div className="errbox" role="alert">{err}</div>}
-      <button className="btn prism" disabled={busy || !email || !pw || (!!ticket && code.trim().length < 6)}>{busy ? 'Signing in…' : ticket ? 'Verify' : 'Sign in'}</button>
+      {paused && !viaCode && !ticket && <div className="note" role="status">Password sign-in is paused for about {mins} minute{mins === 1 ? '' : 's'} to protect this account.
+        <button type="button" className="btn sm ghost" disabled={busy || !email.trim()} onClick={async () => {
+          setBusy(true); setErr(null);
+          try { await requestCode(email.trim()); setViaCode(true); setOtp(''); } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
+        }}>Email me a sign-in code</button></div>}
+      {viaCode && !ticket && <><label className="lbl" htmlFor="otp">Code from your email</label><input id="otp" autoFocus inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={e => setOtp(e.target.value)} placeholder="123456" /></>}
+      <button className="btn prism" disabled={busy || !email || (viaCode ? otp.trim().length < 6 : !pw) || (!!ticket && code.trim().length < 6)}>{busy ? 'Signing in…' : ticket || viaCode ? 'Verify' : 'Sign in'}</button>
       <p className="note">API: <code>{API_URL}</code> · session token is kept in this tab only.</p>
     </form><p className="madeby">{MADE_BY.product} · {MADE_BY.crafted}</p></div>
   </div>;
@@ -510,7 +561,7 @@ function AuditTable({ rows }: { rows: AuditRow[] }) {
 function Audit() {
   const [q, setQ] = useState('');
   const r = useApi<AuditRow[]>('/admin/audit' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''));
-  return <Card title={r.data ? `${r.data.length} entries · append-only` : 'Audit log'} extra={<div className="row"><LivePill /><Search v={q} set={setQ} ph="Search action, detail, actor" /></div>}>
+  return <Card title={r.data ? `${r.data.length} entries · append-only` : 'Audit log'} extra={<div className="row"><LivePill /><Search v={q} set={setQ} ph="Search action, detail, actor" /><button className="btn sm ghost" onClick={() => downloadCsv('/admin/audit.csv' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''), 'vibeloop-audit.csv').catch(e => alert(e.message))}>Export CSV</button></div>}>
     <p className="note">Server-side search over the persistent audit log (latest 200). Entries cannot be edited or deleted from this console.</p>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading from API…</p> : <AuditTable rows={r.data} />}</Card>;
 }
@@ -794,7 +845,7 @@ function Roles() {
   return <Gate rs={[r]}>{() => {
     const m = r.data!;
     const put = (role: string, perms: string[], msg: string) => run(() => api(`/admin/roles/${role}`, { method: 'PUT', body: { perms } }), msg, r.reload);
-    return <Card title="Role × permission matrix" extra={<div className="row"><LivePill />{!m.granular && <Pill tone="amber">Staff roles off — owner only</Pill>}<span className="muted small">{m.editable ? 'Click a cell to grant or revoke' : 'Read-only — only the owner edits'}</span></div>}>
+    return <Card title="Role × permission matrix" extra={<div className="row"><LivePill /><button className="btn sm ghost" onClick={() => downloadCsv('/admin/roles.csv', 'vibeloop-role-permissions.csv').catch(e => alert(e.message))}>Export CSV</button>{!m.granular && <Pill tone="amber">Staff roles off — owner only</Pill>}<span className="muted small">{m.editable ? 'Click a cell to grant or revoke' : 'Read-only — only the owner edits'}</span></div>}>
       <div className="mx"><table><thead><tr><th>Permission</th><th className="c">Owner</th>{m.roles.map(x => <th key={x} className="c">{cap(x.replace('_', ' '))}{m.custom[x] && <small className="muted"> · custom</small>}</th>)}</tr></thead><tbody>
         {m.permissions.map(p => <tr key={p}><td><b>{p}</b><small className="muted">{m.areas.find(a => a.key === p.split('.')[0])?.label}</small></td>
           <td className="c"><button className="cell on" disabled aria-label={`owner ${p}`}><Icon name="check" size={14} /></button></td>
@@ -1112,12 +1163,12 @@ const FEATURE_KEYS = ['dswitch', 'swipeWorlds', 'chatBubble', 'post2chat', 'draf
   'chatCopy', 'quickPolish', 'phrasebook', 'smartChips', 'slashCommands', 'mysteryDrop', 'togetherTimer', 'placeDrop', 'partyChat', 'readAloud', 'chatExport', 'hopBack', 'hopShare', 'outbox', 'fileDrop', 'lenses', 'autoEdit', 'miniVote', 'pin3', 'saveStack', 'loveTrail', 'moodDrop', 'emojiSuggest',
   'realtime', 'readReceipts', 'typing', 'voiceNotes', 'calls', 'push', 'e2ee', 'snaps', 'storyViewers', 'followRequests', 'liveCamera', 'demoMode', 'chatMedia', 'moodMedia', 'hushSettings',
   'feedDial', 'moodRing', 'echoes', 'hiddenVault', 'showNotReady', 'blinkChains', 'canvasPosts', 'watchParty', 'personas', 'videoRender', 'callsV2', 'darkroom', 'autoCaptions', 'rtlLayout',
-  'searchV2', 'highlights', 'blinkStickers', 'wellbeing', 'copyrightFlow', 'commentsV2', 'notInterested', 'watchEvents', 'drafts', 'audioPosts', 'sounds', 'moodCircle', 'richReplies', 'hoodWatch', 'places', 'orbit', 'shoppingTags', 'broadcastChannels'];
+  'searchV2', 'highlights', 'blinkStickers', 'wellbeing', 'copyrightFlow', 'commentsV2', 'notInterested', 'watchEvents', 'drafts', 'audioPosts', 'sounds', 'gifLibrary', 'moodCircle', 'richReplies', 'hoodWatch', 'places', 'orbit', 'shoppingTags', 'broadcastChannels'];
 const FEATURE_DESC: Record<string, string> = {
   rtlLayout: 'Right-to-left layout for Urdu, Kashmiri and Sindhi (opt-in until every screen is checked mirrored)',
   moodCircle: 'Hush · Mood Circle (choose who sees a Mood, hide from, mute, report)', richReplies: 'Glow · Photo + VibeMoji comments', hoodWatch: 'Hush · Hood Watch (rules, join approvals, mod deletes, ban list)',
   shoppingTags: 'Glow · Shopping tags on Drops (tag your Stash products; needs Stash on)', broadcastChannels: 'Hush · Broadcast channels (one-to-many updates, no ads)',
-  searchV2: 'Search v2 (typo-tolerant people, suggestions, history)', highlights: 'Blink archive + Highlights', blinkStickers: 'Blink stickers (quiz/slider/question/countdown/link)', wellbeing: 'Wellbeing (daily limit, breaks, bedtime, quiet mode)', copyrightFlow: 'Copyright reports + counter-notices', commentsV2: 'Comment edit + pin', notInterested: 'Not interested (feed)', watchEvents: 'View + watch-time tracking', drafts: 'Draft sync', audioPosts: 'Audio posts', sounds: 'Sound library', places: 'Places: location search, map previews, Nearby', orbit: 'Orbit Map: friend location sharing (off until privacy sign-off)',
+  searchV2: 'Search v2 (typo-tolerant people, suggestions, history)', highlights: 'Blink archive + Highlights', gifLibrary: 'GIFs from uploads (shared pack reviewed first)', blinkStickers: 'Blink stickers (quiz/slider/question/countdown/link)', wellbeing: 'Wellbeing (daily limit, breaks, bedtime, quiet mode)', copyrightFlow: 'Copyright reports + counter-notices', commentsV2: 'Comment edit + pin', notInterested: 'Not interested (feed)', watchEvents: 'View + watch-time tracking', drafts: 'Draft sync', audioPosts: 'Audio posts', sounds: 'Sound library', places: 'Places: location search, map previews, Nearby', orbit: 'Orbit Map: friend location sharing (off until privacy sign-off)',
   feedDial: 'Glow · Feed Dial (users tune For You: Friends↔Discover, Calm↔Hype)', moodRing: 'Mood Ring (live Mood colours avatar rings)', echoes: 'Glow · Echo (10-second voice reactions on Drops)',
   hiddenVault: 'Hush · Hidden Vault (PIN-locked chats, decoy PIN)', blinkChains: 'Glow · Blink Chains (friends add frames to one group story)', canvasPosts: 'Glow · Canvas posts (audio + caption layers on a Drop)',
   watchParty: 'Hush · Watch-party (watch a Flick together in sync)', personas: 'Personas (public / Inner Circle / work faces)', videoRender: 'Glow · Video render worker (bake trim/speed, faststart, poster frames)', callsV2: 'Hush · Calls v2 (auto-reconnect on network drop, speaker/earpiece, in-call status)', darkroom: 'Glow · Darkroom (crop/rotate/flip, stickers, drawing on posts)', autoCaptions: 'Glow · Auto captions for video Drops (self-hosted whisper.cpp on the render worker; off until CPU is measured)', showNotReady: 'Show "not ready yet" notices (testers only)',
@@ -1543,6 +1594,12 @@ function LanguagesPage() {
   }}</Gate>;
 }
 
+const PREVIEW_DEVICES = [  // CSS px of common Indian phones, shown at half size
+  { key: 'small', label: 'Small (320×568)', w: 160, h: 284 },
+  { key: 'regular', label: 'Regular (360×780)', w: 180, h: 390 },
+  { key: 'large', label: 'Large (412×915)', w: 206, h: 458 },
+  { key: 'tablet', label: 'Tablet (768×1024)', w: 384, h: 512 },
+];
 function PreviewPage() {
   useContext(RouteCtx);
   const country = (hp('country') || 'IN').toUpperCase(); const lang = hp('lang') || 'en'; const slab = hp('slab') || '';
@@ -1550,6 +1607,7 @@ function PreviewPage() {
   useEffect(() => setCc(country), [country]);
   const lg = useApi<Langs>('/admin/languages'); const sl = useApi<Slab[]>('/admin/slabs');
   const p = useApi<J>(`/admin/config/preview?country=${country}&lang=${lang}${slab ? '&slab=' + slab : ''}`);
+  const dev = PREVIEW_DEVICES.find(d => d.key === (hp('device') || 'regular')) ?? PREVIEW_DEVICES[1];  // EM-04-039: several phone sizes
   return <Gate rs={[lg, sl, p]}>{() => {
     const c = p.data;
     const off = (o: Record<string, boolean>) => Object.keys(o).filter(k => o[k] === false);
@@ -1559,14 +1617,15 @@ function PreviewPage() {
         <div className="row">
           <form className="row" onSubmit={ev => { ev.preventDefault(); if (/^[A-Z]{2}$/.test(cc)) setHp('country', cc); }}><span className="small muted">Country</span><input className="cc" aria-label="Country" maxLength={2} value={cc} onChange={ev => setCc(ev.target.value.toUpperCase())} /><button className="btn sm ghost">Apply</button></form>
           <span className="small muted">Slab</span><select aria-label="Slab" value={slab} onChange={ev => setHp('slab', ev.target.value || null)}><option value="">auto (new user → {sl.data![0]?.key})</option>{sl.data!.map(s => <option key={s.key} value={s.key}>{s.name}</option>)}</select>
+          <span className="small muted">Device</span><select aria-label="Device size" value={dev.key} onChange={ev => setHp('device', ev.target.value)}>{PREVIEW_DEVICES.map(d => <option key={d.key} value={d.key}>{d.label}</option>)}</select>
           <span className="small muted">Language</span><select aria-label="Language" value={lang} onChange={ev => setHp('lang', ev.target.value)}>{lg.data!.available.map(l => <option key={l} value={l}>{l} · {LANG_NAMES[l] ?? l}</option>)}</select>
         </div>
         <div className="row mt">Resolved for {Object.entries(c.resolvedFor as Record<string, string>).map(([k, v]) => <Pill key={k} tone="gray">{k}: {v}</Pill>)}
           <span className="small muted">Layers applied: base → country:{c.resolvedFor.country} → zone:{c.resolvedFor.zone} → slab:{c.resolvedFor.slab} → lang:{c.resolvedFor.lang} (where they exist)</span></div>
       </Card>
       <div className="grid g1-2">
-        <div className="phones">{MODS.map(m => <div key={m} className="phone"><div className="notch" />
-          <div className="phone-scr"><small>{cap(m)} module</small><b>{c.nav[m].find((x: J) => x.enabled !== false)?.label ?? '—'}</b>{c.banner && <div className="pbanner">{c.banner.text}</div>}{c.modules[m] === false && <div className="phone-off">Module turned off</div>}</div>
+        <div className="phones">{MODS.map(m => <div key={m} className="phone" style={{ width: dev.w + 20 }}><div className="notch" />
+          <div className="phone-scr" style={{ height: dev.h, fontSize: dev.w < 340 ? 13 : 15 }} title={`${dev.label}: ${dev.w}×${dev.h} (scaled ½)`}><small>{cap(m)} module</small><b>{c.nav[m].find((x: J) => x.enabled !== false)?.label ?? '—'}</b>{c.banner && <div className="pbanner">{c.banner.text}</div>}{c.modules[m] === false && <div className="phone-off">Module turned off</div>}</div>
           <TabBar items={c.modules[m] === false ? [] : c.nav[m]} /></div>)}</div>
         <div className="grid">
           <Card title="Turned off here" extra={<Pill tone="red">{screensOff.length + off(c.features).length + off(c.modules).length}</Pill>}>
@@ -1902,6 +1961,7 @@ const PLUGS: { k: string; name: string; desc: string; fields: [string, string, b
   { k: 'expo', name: 'Expo push', desc: 'Push notifications via the Expo Push API. Works without a token; add an access token if Enhanced Push Security is on.', fields: [['accessToken', 'Access token (optional)', true]] },
   { k: 'payu', name: 'PayU', desc: 'PayU payment keys (merchant key + salt). Stored encrypted now; checkout uses Razorpay/Cashfree until the PayU adapter ships.', fields: [['merchantKey', 'Merchant key', false], ['salt', 'Salt (v2)', true], ['webhookSecret', 'Webhook secret (optional)', true]] },
   { k: 'jioTrueConnect', name: 'Jio TrueConnect (SMS)', desc: 'Alternative DLT SMS route. Stored encrypted now; login SMS uses MSG91 until this adapter ships.', fields: [['apiKey', 'API key', true], ['entityId', 'DLT entity ID', false], ['senderId', 'Sender ID (header)', false], ['templateId', 'OTP template ID', false], ['apiUrl', 'API base URL', false]] },
+  { k: 'googleSignIn', name: 'Sign in with Google', desc: 'OAuth client ID(s) from Google Cloud Console (free; comma-separated for web / Android / iOS). Only existing accounts sign in; new people finish the normal sign-up.', fields: [['clientIds', 'OAuth client ID(s)', false]] },
   { k: 'smtp', name: 'SMTP email', desc: 'Your own mail server for sign-in codes and notices (alternative to MSG91 email). Test logs in without sending.', fields: [['host', 'Host', false], ['port', 'Port (587 = STARTTLS)', false], ['username', 'Username', false], ['password', 'Password', true], ['fromEmail', 'From email', false], ['fromName', 'From name', false]] },
   { k: 'ai', name: 'AI / chatbot', desc: 'Key for AI features and the assistant (Anthropic, OpenAI or Google Gemini). Test lists models — no tokens are spent.', fields: [['apiKey', 'API key', true], ['model', 'Model (optional)', false]] },
 ];
@@ -1918,7 +1978,7 @@ function PlugCard({ p, v: v0, reload }: { p: typeof PLUGS[number]; v?: Plug; rel
     {!v0 && <p className="note">This Plug isn’t on the server yet — update the backend to save it.</p>}
     {p.k === 'maps' && <Field label="Provider"><select value={String(val('provider'))} onChange={e => setD({ ...d, provider: e.target.value })}><option value="google">Google</option><option value="mapbox">Mapbox</option></select></Field>}
     {p.k === 'ai' && <Field label="Provider"><select value={String(val('provider') || 'anthropic')} onChange={e => setD({ ...d, provider: e.target.value })}><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option></select></Field>}
-    {(p.k === 'ai' || p.k === 'smtp' || p.k === 'jioTrueConnect') && <Field label="Enabled" hint="Off = keys kept but not used."><Toggle label={`${p.name} enabled`} on={!!val('enabled')} onClick={() => setD({ ...d, enabled: !val('enabled') })} /></Field>}
+    {(p.k === 'ai' || p.k === 'smtp' || p.k === 'jioTrueConnect' || p.k === 'googleSignIn') && <Field label="Enabled" hint="Off = keys kept but not used."><Toggle label={`${p.name} enabled`} on={!!val('enabled')} onClick={() => setD({ ...d, enabled: !val('enabled') })} /></Field>}
     {p.k === 'msg91' && <Field label="Send login codes via MSG91" hint="Off = demo codes only."><Toggle label="MSG91 enabled" on={!!val('enabled')} onClick={() => setD({ ...d, enabled: !val('enabled') })} /></Field>}
     {p.fields.map(([k, l, secret]) => <Field key={k} label={l} hint={secret ? (v[k] ? `Saved: ${v[k]}` : 'Not saved') : undefined}>
       <input type={secret ? 'password' : 'text'} autoComplete="off" className="mono" aria-label={`${p.name} ${l}`} value={k in d ? String(d[k]) : secret ? '' : String(v[k] ?? '')}
@@ -2118,9 +2178,30 @@ function MemberSecurity({ id }: { id: string }) {
         <span>Recent events</span><span>{s.events.length ? s.events.slice(0, 8).map((e, i) => <div key={i}><b>{e.kind.replace(/_/g, ' ')}</b> <small className="muted">{e.detail} · {ago(e.at)}</small></div>) : '—'}</span></div>
       <div className="row mt">
         <button className="btn sm danger" disabled={busy || !s.sessions.length} onClick={() => run(() => api(`/admin/users/${encodeURIComponent(id)}/sessions/revoke`, { method: 'POST' }), 'Signed out of every device', r.reload)}>Sign out everywhere</button>
+        <button className="btn sm ghost" disabled={busy} onClick={() => { const reason = window.prompt('Warning shown to the member (5–300 chars, audited)') ?? ''; if (reason.trim().length >= 5) run(() => api(`/admin/users/${encodeURIComponent(id)}/warn`, { method: 'POST', body: { reason: reason.trim() } }), 'Warning sent', r.reload); }}>Send warning</button>
         {s.twoFactor && <button className="btn sm ghost" disabled={busy} onClick={() => run(() => api(`/admin/users/${encodeURIComponent(id)}/2fa-reset`, { method: 'POST' }), 'Two-factor reset — member signed out', r.reload)}>Reset two-factor</button>}
       </div>
       <p className="note">Reset two-factor only after confirming identity (e.g. reply from the account email). It signs the member out everywhere.</p>
+    </>}
+  </>;
+}
+type ModeInfo = { mode: 'general' | 'professional' | 'organisation'; platform: string | null; context: string; changedAt: number | null };
+const MODE_LABEL: Record<string, string> = { general: 'General', professional: 'Professional', organisation: 'Organisation' };
+/** #152 account mode (security perm): staff can only move an account DOWN, with a reason the member is told. */
+function MemberAccountMode({ id }: { id: string }) {
+  const r = useApi<ModeInfo>(`/admin/users/${encodeURIComponent(id)}/account-mode`); const { run, busy } = useAct(); const s = r.data;
+  const lower = s ? (['general', 'professional'] as const).filter(m => ['general', 'professional', 'organisation'].indexOf(m) < ['general', 'professional', 'organisation'].indexOf(s.mode)) : [];
+  const down = (mode: string) => { const reason = prompt(`Move to ${MODE_LABEL[mode]}? The member is notified with this reason (at least 5 characters).`);
+    if (reason && reason.trim().length >= 5) run(() => api(`/admin/users/${encodeURIComponent(id)}/account-mode`, { method: 'POST', body: { mode, reason: reason.trim() } }), `Moved to ${MODE_LABEL[mode]}`, r.reload); };
+  if (r.error?.startsWith('Requires permission')) return null;  // only security staff see this section
+  return <>
+    <h6 className="dsec">Account mode</h6>
+    {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !s ? <p className="loading">Loading…</p> : <>
+      <div className="kv"><span>Mode</span><span><Pill tone={s.mode === 'general' ? 'gray' : 'violet'}>{MODE_LABEL[s.mode]}</Pill></span>
+        <span>Platform</span><span>{s.platform ?? 'not chosen'}</span><span>Using as</span><span>{s.context}</span>
+        <span>Changed</span><span>{s.changedAt ? ago(s.changedAt) : '—'}</span></div>
+      {lower.length > 0 && <div className="row mt">{lower.map(m => <button key={m} className="btn sm danger" disabled={busy} onClick={() => down(m)}>Move to {MODE_LABEL[m]}</button>)}</div>}
+      <p className="note">Staff can only lower an account (e.g. misuse of professional tools); upgrades are the member's own choice.</p>
     </>}
   </>;
 }
@@ -2147,6 +2228,7 @@ function MemberDrawer({ id, close }: { id: string; close: () => void }) {
         <span>Links</span><span>{m.links.length ? m.links.map(l => <a key={l} className="link" href={l} target="_blank" rel="noreferrer">{l}</a>) : '—'}</span>
         <span>Joined</span><span>{when(m.createdAt)}</span><span>User id</span><code>{m.id}</code></div>
       <MemberSecurity id={m.id} />
+      <MemberAccountMode id={m.id} />
     </>}
   </aside></div>;
 }
@@ -2614,8 +2696,11 @@ function Tabs<T extends string>({ v, set, opts }: { v: T; set: (t: T) => void; o
 }
 
 const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): add yours as a new line
+  blueprint: Blueprint,
   abuse: Abuse,
   adsdesk: AdsDesk,
+  reach: ReachOverview,
+  monetization: MonetizationEligibility,
   allkeys: AllKeys,
   analytics: AnalyticsPage,
   announcements: Announcements,
@@ -2646,6 +2731,10 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   grievance: GrievanceDesk,
   helpcentre: HelpCentre,
   supportdesk: SupportDesk,
+  compliance: CompliancePage,
+  creators: CreatorDeskPage,
+  hooddesk: HoodDeskPage,
+  pulse: PulsePage,
   health: VitalsPage,
   i18n: Translations,
   identity: IdentityPage,
@@ -2665,6 +2754,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   plans: PlansPage,
   plugs: PlugsPage,
   presets: MediaPresets,
+  catalog10k: Catalog10k,
   preview: PreviewPage,
   privacy: Privacy,
   promocentre: PromotionCentre,
@@ -2675,6 +2765,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   refunds: RefundsPage,
   render: RenderPage,
   retention: Retention,
+  workpricing: WorkPricing,
   revenue: Revenue,
   reviews: ReviewsPage,
   rights: RightsRegistry,
@@ -2685,6 +2776,10 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   settings: SettingsPage,
   slabs: SlabsPage,
   sounds: SoundsPage,
+  obart: OnboardingArtPage,
+  gifs: GifReviewPage,
+  connect: ConnectPage,
+  statusnotices: StatusNoticesPage,
   sparkboost: BoostsDesk,
   speakup: SpeakUpPage,
   stash: StashPage,

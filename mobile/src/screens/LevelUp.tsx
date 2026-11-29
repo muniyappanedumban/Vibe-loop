@@ -34,7 +34,7 @@ export function Learn({ navigation }: any) {
         <Section key={tr} title={tr}>
           {LESSONS.filter(l => l.track === tr).map(l => { const on = st.lessons.includes(l.id); return (
             <Card key={l.id} style={{ marginBottom: 8, padding: 10 }}>
-              <Row icon={l.icon as any} tint={on ? '#12A27C' : C.violet} title={l.t} sub={`${l.d} \u00b7 ${l.mins} min`} />
+              <Row icon={l.icon as any} tint={on ? '#0D795C' : C.violet} title={l.t} sub={`${l.d} \u00b7 ${l.mins} min`} />
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 {l.route ? <Btn small title="Try it" icon="play" style={{ flex: 1 }} onPress={() => navigation.navigate(l.route!, l.params)} /> : null}
                 <Btn small kind={on ? 'lime' : 'ghost'} icon={on ? 'check' : undefined} title={on ? 'Done' : 'Mark done'} style={{ flex: 1 }} onPress={() => st.doneLesson(l.id)} />
