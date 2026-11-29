@@ -24,6 +24,10 @@ def forget(db: Session, kind: str, key: str):
     """A savepoint that took it was rolled back."""
     if (me := (RANK[kind], kind, key)) in db.info.get("money_locks", []): db.info["money_locks"].remove(me)
 
+def nothing_held(db: Session):
+    """For code that must be able to let go of what it takes: a lock from before its savepoint would stay."""
+    if held := db.info.get("money_locks"): raise RuntimeError(f"money locks already held: {held}")
+
 @event.listens_for(Session, "after_transaction_end")
 def _ended(session, transaction):
     if transaction.parent is None: session.info.pop("money_locks", None)
