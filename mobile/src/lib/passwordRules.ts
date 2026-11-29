@@ -19,3 +19,6 @@ export function changeFailure(status: number, message: string): { text: string; 
   if (status === 404) return { text: "Changing your password isn't available on this server yet.", maybeChanged: false };
   return { text: "That didn't work. Nothing was changed.", maybeChanged: false };
 }
+/** Time away before typed passwords are wiped: at once without 2FA, after 2 minutes when someone may be fetching a code. */
+export const AWAY_LIMIT_MS = 120_000;
+export const wipeAfterAway = (awayMs: number, mfa: boolean | null): boolean => mfa === false || awayMs < 0 || awayMs >= AWAY_LIMIT_MS;

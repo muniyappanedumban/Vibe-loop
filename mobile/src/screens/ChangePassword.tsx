@@ -1,6 +1,6 @@
 // Change password (POST /me/password, owner decision 29 Nov). Passwords live only in this screen's state: hidden fields, cleared after
-// every attempt and when the screen loses focus. Going to the background clears them too, unless 2FA may be on: that person has to
-// open their authenticator app and come back. Nothing is logged, stored or queued offline.
+// every attempt and when the screen loses focus. Going to the background clears them too, at once, or after 2 minutes if 2FA may be
+// on: that person has to open their authenticator app and come back. Nothing is logged, stored or queued offline.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Text, View, type TextInputProps } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -8,7 +8,7 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field } from '../components/UI';
 import { call, online } from '../lib/api';
 import { signOutHere } from '../lib/sync';
-import { MAX_PASSWORD, MIN_PASSWORD, changeFailure, passwordProblem } from '../lib/passwordRules';
+import { AWAY_LIMIT_MS, MAX_PASSWORD, MIN_PASSWORD, changeFailure, passwordProblem, wipeAfterAway } from '../lib/passwordRules';
 
 const Hidden = (p: TextInputProps & { label: string }) =>
   <Field {...p} secureTextEntry autoCapitalize="none" autoCorrect={false} spellCheck={false} maxLength={MAX_PASSWORD} />;
@@ -19,7 +19,15 @@ export function ChangePassword({ navigation }: any) {
   const [gone, setGone] = useState(false); const sending = useRef(false);
   const clear = useCallback(() => { setCur(''); setA(''); setB(''); setCode(''); }, []);
   useFocusEffect(useCallback(() => clear, [clear]));
-  useEffect(() => { const s = AppState.addEventListener('change', st => { if (st === 'background' && mfa === false) clear(); }); return () => s.remove(); }, [clear, mfa]);
+  useEffect(() => {
+    let left = 0; let timer: ReturnType<typeof setTimeout> | undefined;
+    const s = AppState.addEventListener('change', st => {
+      if (st === 'background') { left = Date.now(); if (mfa === false) clear(); else timer = setTimeout(clear, AWAY_LIMIT_MS); }
+      // timers can be paused in the background, so the time away is checked again on return
+      else if (st === 'active' && left) { clearTimeout(timer); if (wipeAfterAway(Date.now() - left, mfa)) clear(); left = 0; }
+    });
+    return () => { s.remove(); if (timer && left) clear(); clearTimeout(timer); };
+  }, [clear, mfa]);
   useEffect(() => { call<{ enabled: boolean }>('GET', '/me/2fa').then(r => setMfa(!!r.enabled)).catch(() => setMfa(null)); }, []);
 
   const save = async () => {

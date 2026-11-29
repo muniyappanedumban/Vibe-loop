@@ -11,3 +11,7 @@ test('a 422 body is never shown', () => assert.ok(!changeFailure(422, 'my secret
 test('server text is shown for 400, 403, 409', () => { for (const s of [400, 403, 409]) assert.equal(changeFailure(s, 'why').text, 'why'); });
 test('no answer or a server error does not claim nothing changed', () => { for (const s of [0, 500, 502]) { const r = changeFailure(s, 'x'); assert.ok(r.maybeChanged && !/nothing was changed/i.test(r.text)); } });
 test('refusals say nothing changed', () => { for (const s of [400, 403, 409, 422, 429]) assert.equal(changeFailure(s, 'x').maybeChanged, false); });
+import { wipeAfterAway } from '../src/lib/passwordRules';
+test('away: at once without 2FA; 2 minutes with it or when unknown; a clock moved back wipes', () => {
+  assert.ok(wipeAfterAway(0, false)); for (const m of [true, null]) { assert.ok(!wipeAfterAway(119_999, m)); assert.ok(wipeAfterAway(120_000, m)); assert.ok(wipeAfterAway(-1, m)); }
+});
