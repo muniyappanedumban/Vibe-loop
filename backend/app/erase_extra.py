@@ -62,11 +62,6 @@ def _try(db: Session, what: str, f):
     try: f(); db.flush(); sp.commit(); return True
     except Exception as e: sp.rollback(); log.error("erase %s failed (%s)", what, type(e).__name__); return False
 
-def _unwatch(db: Session, uid: str):
-    """Safe Arrival: one's own notes, and the person as a watcher of somebody else's (safe_arrival.py). Before anything else touches the notes: the arrival is locked first."""
-    from .safe_arrival import forget
-    forget(db, uid)
-
 def posts(db: Session, uid: str) -> list[str]:
     ids = []
     for p in db.scalars(select(M.Post).where(M.Post.author_id == uid)):
@@ -136,7 +131,6 @@ def run(db: Session, uid: str) -> list[str]:
     """Erases it all; returns what could not be erased (empty = everything). Safe to run again."""
     from .db import Base
     bad, mine = [], set(); steps = [("posts", lambda: mine.update(posts(db, uid))), ("kv by person", lambda: _kv_by_part(db, BY_PERSON, {uid})), ("kv by post", lambda: _kv_by_part(db, BY_POST, mine)), ("dead letters", lambda: _dead_letters(db, uid))]
-    steps.append(("safe arrival watchers", lambda: _unwatch(db, uid)))
     for ns, f in BY_OWNER.items():
         steps.append((f"kv {ns}", lambda ns=ns, f=f: [db.delete(r) for r in db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.value[f].as_string() == uid))]))
     for t, c in TABLES:

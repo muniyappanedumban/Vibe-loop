@@ -340,7 +340,7 @@ def tab_delete(tid: str, u: M.User = Depends(current_user), db: Session = Depend
 # =====================================================================
 # Hush · Safe Arrival
 # =====================================================================
-from .safe_arrival import GONE, NOBODY, clock_ok, end_round, locked, notice, push_now, reachable, watchers_of as _watchers  # noqa: E402
+from .safe_arrival import GONE, NOBODY, clock_ok, end_round, later as _later, locked, notice, notify, push_now, reachable, watchers_of as _watchers  # noqa: E402
 
 def sa_mine(db: Session, s: M.SafeArrival) -> dict:
     """For the one who set it up: how many can be told, and a warning when that is nobody."""
@@ -373,8 +373,8 @@ def safe_start(b: SafeIn, u: M.User = Depends(current_user), db: Session = Depen
     db.add(s); db.flush()
     title, unsaid = f"{u.name} started a new Safe Arrival", f"{u.name} didn't say they arrived. The alert you got stays unanswered; a new Safe Arrival runs now."
     raised = sorted(w for w, st in was.items() if st == "alerted")
-    for w in raised: db.add(notice(w, title, unsaid))
-    db.commit()
+    held = notify(db, [(w, title, unsaid) for w in raised])
+    db.commit(); _later(db, held)
     when = datetime.fromtimestamp(s.due_at / 1000, timezone.utc).strftime('%H:%M UTC')
     for w in raised: push_now(w, title, unsaid, s.id, "replaced")   # a raised alert is never silenced by starting again
     for w in s.watchers:
@@ -408,8 +408,8 @@ def safe_act(sid: str, b: SafeAct, u: M.User = Depends(current_user), db: Sessio
         else: msg = (f"{name} is okay", "They cancelled the alert")
         now_ = [(w, *msg) for w in alarmed]
         if b.action == "arrived" or was_alerted: later = [(w, *msg) for w in _watchers(db, s) if w not in alarmed]
-    for w, title, body in now_: db.add(notice(w, title, body))   # who was alarmed finds the answer also when the push is lost
-    db.commit()
+    held = notify(db, now_)   # who was alarmed finds the answer also when the push is lost
+    db.commit(); _later(db, held)
     for w, title, body in now_: push_now(w, title, body, s.id, "answer")
     for w, title, body in later: push(w, title, body, "SafeArrival")
     return sa_mine(db, s)
