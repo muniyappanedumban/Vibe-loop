@@ -17,12 +17,8 @@ router.include_router(_I18N.router)
 from .perms import perm
 STAFF = perm("config")
 def optional_user(db: Session, authorization: str) -> M.User | None:
-    if not authorization.startswith("Bearer "): return None
-    from .security import decode_access
-    try: data = decode_access(authorization[7:])
-    except jwt.PyJWTError: return None
-    u = db.get(M.User, data.get("sub"))
-    return u if u and not u.suspended and data.get("tv", 0) == (u.token_version or 0) else None
+    from .security import signed_in
+    return signed_in(db, authorization)
 
 def _has(routes, path: str, method: str) -> bool:
     for r in routes:

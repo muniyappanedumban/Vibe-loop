@@ -149,6 +149,7 @@ from . import routes_profile, routes_uploads, routes_promos, routes_micro, route
 for _r in (routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed): app.include_router(_r.router)
 from . import routes_pages, routes_reviews, routes_speakup
 for _r in (routes_pages, routes_reviews, routes_speakup): app.include_router(_r.router)
+from . import session_end  # noqa: F401,E402  its commit listeners must be there before any request: adding one while another thread commits breaks that commit
 from . import realtime, push, security_push, calls, routes_v6  # v6 realtime parity
 for _r in (realtime, push, calls, routes_v6): app.include_router(_r.router)
 from . import routes_hush_settings; app.include_router(routes_hush_settings.router)  # Hush Control Room
@@ -272,6 +273,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     chats = db.scalars(select(M.Chat).where(M.has_member(M.Chat.members, u.id)).limit(N)).all()
     my_reacts = {r.post_id: r.key for r in db.scalars(select(M.PostReaction).where(M.PostReaction.user_id == u.id, M.PostReaction.post_id.in_([p.id for p in posts])))} if posts else {}
     pub = db.scalars(select(M.Publish).join(M.Loop).where(M.Loop.owner_id == u.id).order_by(M.Publish.at.desc()).limit(N)).all()
+    from .private_account import for_app as privacy_for_app
     soc = u.social or {}
     # PERF-2: reactions for all loops and the newest 100 messages of every chat, each in one query (was one per item)
     _rs = {}
@@ -303,7 +305,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
             "lives": [{"id": v.id, "by": v.author_id, "title": v.title, "at": v.at, "hue": v.hue} for v in db.scalars(select(M.LiveEvent).order_by(M.LiveEvent.at).limit(N))],
             "following": E("follow"), "saved": E("save"), "joined": E("join"), "blocked": E("block"),
             "restricted": E("restrict"), "reminders": E("remind"), "myReacts": my_reacts,
-            "privacy": soc.get("privacy"), "reactionPack": soc.get("reactionPack"), "lessons": soc.get("lessons", []), "profileMood": soc.get("profileMood"), "bio": u.bio,
+            "privacy": privacy_for_app(u), "reactionPack": soc.get("reactionPack"), "lessons": soc.get("lessons", []), "profileMood": soc.get("profileMood"), "bio": u.bio,
         },
         "platformFee": PLATFORM_FEE,
     }
@@ -451,11 +453,14 @@ def put_settings(s: dict, u: M.User = Depends(current_user), db: Session = Depen
 def put_social(s: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     small_dict(s, "social prefs")
     from .user_json import accept
-    s = accept("social", s)
+    from .private_account import echoed, is_private
+    s = echoed(accept("social", s), (u.social or {}).get("privacy") or {})
     if "privacy" in s:   # the app sends its own switches only: keep what other screens set (search engines has its own checked route)
         s["privacy"] = {**((u.social or {}).get("privacy") or {}), **{k: v for k, v in (s["privacy"] or {}).items() if k != "searchEngines"}}
     if "bio" in s: u.bio = text_field(s.pop("bio"), "bio", 300)
-    u.social = small_dict({**(u.social or {}), **s}, "social prefs", 200, 65_536); db.commit(); return u.social
+    u.social = small_dict({**(u.social or {}), **s}, "social prefs", 200, 65_536)
+    if is_private(u): u.profile = {**(u.profile or {}), "social_private": True}   # the one truth; off only in the profile route
+    db.commit(); return u.social
 class InsightIn(BaseModel): text: str | None = Field(default=None, max_length=2000); note: str | None = Field(default=None, max_length=2000)
 @app.patch("/insights/{iid}")
 def patch_insight(iid: str, b: InsightIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

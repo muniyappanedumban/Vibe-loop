@@ -198,8 +198,8 @@ class FakeDB:
     def scalars(self, q):
         rows = self.have.get("rows", [])
         return type("R", (list,), {"all": lambda s: list(s), "one_or_none": lambda s: s[0] if s else None, "first": lambda s: s[0] if s else None})(rows)
-    def execute(self, q): return type("X", (), {"one": lambda s: (0, 0), "all": lambda s: [], "rowcount": 0})()
-    def add(self, *a): pass
+    def execute(self, q, **k): return type("X", (), {"one": lambda s: (0, 0), "all": lambda s: [], "rowcount": 0})()
+    def add(self, *a, **k): pass
     add_all = commit = flush = merge = delete = refresh = rollback = add
 
 
@@ -239,7 +239,8 @@ def writers(mp):
            ("duets", lambda: RD.account_setting(RD.AllowIn(allow=True), me, db)), ("recall", lambda: SIG.clear_recently_viewed(me, db)),
            ("restrict", lambda: RT.flag(db, me, "spam", "x")), ("suspend", lambda: me.__setattr__("settings", {**me.settings, "suspendedAt": M.now_ms()})),
            ("delete", lambda: RT.request_delete(RT.DeleteIn(confirm="@u"), Req(), me, FakeDB())),
-           ("2fa setup", lambda: SEC.mfa_setup(me, db)), ("2fa code", lambda: (mp.setattr(SEC, "totp_match", lambda *a: 58_000_000), mp.setattr(SEC, "decrypt", lambda x: "S"), me.__setattr__("totp_secret", "S"), SEC.check_second_factor(db, me, "123456"))),
+           ("2fa setup", lambda: SEC.mfa_setup(me, db)), ("2fa on", lambda: (mp.setattr(SEC, "totp_match", lambda *a: 58_000_000), mp.setattr(SEC, "decrypt", lambda x: "S"), mp.setattr(SEC, "enforce", lambda *a, **k: None), mp.setattr("app.kvutil.kv_put", lambda *a, **k: None),
+                              me.__setattr__("totp_secret", None), SEC.mfa_enable(SEC.CodeIn(code="123456"), Req(), me, db))),   # a used code is kept in its own row now, not in settings; switching on is what writes them
            ("search engines", lambda: PS.put_seo(PS.SeoIn(indexProfile=True), me, db)), ("hide ad", lambda: RA.hide_ad("c", me, db)), ("unhide ad", lambda: RA.unhide_ad("c", me, db)),
            ("ad prefs", lambda: RA.put_ad_prefs(RA.AdPrefsIn(personalized=False), me, db)), ("feed dial", lambda: S2.put_dial(S2.DialIn(friends=0.4, hype=1.0, boosts=False), me, db) if hasattr(S2, "put_dial") else None),
            ("quiz", lambda: OB.quiz(OB.QuizIn(answers={q["id"]: q["options"][0]["id"] for q in OB.QUIZ}), me, db)), ("interests", lambda: OB.put_interests(OB.InterestsIn(interests=OB.INTERESTS[:3]), me, db)),

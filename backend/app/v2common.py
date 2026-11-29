@@ -42,7 +42,9 @@ def mask_ip(ip: str) -> str:
     parts = (ip or "").split(".")
     return ".".join(parts[:2] + ["*", "*"]) if len(parts) == 4 else "***"
 
-def prof(u: M.User) -> dict: return {**PROFILE_DEFAULTS, **(u.profile or {})}
+def prof(u: M.User) -> dict:
+    from .private_account import is_private
+    return {**PROFILE_DEFAULTS, **(u.profile or {}), "social_private": is_private(u)}   # one truth: either of the two switches (private_account.py)
 
 # v4: per-request viewer context (set by RequestContextMiddleware) → module-appropriate avatar + reciprocal last-seen
 from contextvars import ContextVar

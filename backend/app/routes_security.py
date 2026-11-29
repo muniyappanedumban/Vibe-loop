@@ -10,7 +10,7 @@ from urllib.parse import quote
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Header
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func
+from sqlalchemy import select, func, update
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -61,18 +61,35 @@ def new_recovery_codes(db: Session, u: M.User) -> list[str]:
         db.add(M.RecoveryCode(user_id=u.id, code_hash=rc_hash(code))); out.append(code)
     return out
 
+TOTP_NS = "totpUsed"
+ONCE = "Each authenticator code works once: if you have just used one, wait for the next."   # said for every refusal, so it doesn't tell whether the code was right
+
+def use_totp(db: Session, u: M.User, code: str) -> bool:
+    """The one check for an authenticator code. It uses the code up: that step and every older one are refused from then on, in every place and for
+    every request, also for two at the same moment (one statement; the second waits for the first). Kept in its own row, because u.settings is
+    written as a whole by many requests and an older copy would bring the code back. The caller commits."""
+    from sqlalchemy import BigInteger, case, cast
+    from sqlalchemy.dialects.postgresql import insert
+    secret = decrypt(u.totp_secret) if u.totp_secret else None
+    step = totp_match(secret, (code or "").strip()) if secret else None
+    if step is None or (u.settings or {}).get("totpLastStep", -1) >= step: return False      # read for codes used before this row existed; not written any more
+    had = M.KV.value["step"].as_string()
+    q = insert(M.KV).values(ns=TOTP_NS, key=u.id, value={"step": step})
+    q = q.on_conflict_do_update(index_elements=[M.KV.ns, M.KV.key], set_={"value": {"step": step}}, where=case((had.regexp_match("^[0-9]{1,15}$"), cast(had, BigInteger) < step), else_=False))   # a damaged row refuses
+    return db.scalar(q.returning(M.KV.key)) is not None      # a row comes back only if it was written; the driver gives no rowcount for this statement
+
+def clear_second_factor(db: Session, u: M.User):
+    """Staff reset: off, and the used-step row goes too, so a damaged one can't lock the person out."""
+    u.totp_secret = None; u.mfa_required = False
+    if row := db.get(M.KV, (TOTP_NS, u.id)): db.delete(row)
+
 def check_second_factor(db: Session, u: M.User, code: str) -> str | None:
     """'totp' | 'recovery' when the code is valid (and consumes it), else None. A TOTP step is accepted once."""
     code = (code or "").strip()
-    secret = decrypt(u.totp_secret) if u.totp_secret else None
-    if secret and (step := totp_match(secret, code)) is not None:
-        st = dict(u.settings or {})
-        if st.get("totpLastStep", -1) >= step: return None  # replay of an already-used code
-        st["totpLastStep"] = step; u.settings = st
-        return "totp"
+    if use_totp(db, u, code): return "totp"
     if len(code.replace("-", "")) == 16:
         r = db.scalar(select(M.RecoveryCode).where(M.RecoveryCode.user_id == u.id, M.RecoveryCode.code_hash == rc_hash(code), M.RecoveryCode.used_at == None))  # noqa: E711
-        if r: r.used_at = M.now_ms(); return "recovery"
+        if r and db.execute(update(M.RecoveryCode).where(M.RecoveryCode.id == r.id, M.RecoveryCode.used_at == None).values(used_at=M.now_ms())).rowcount == 1: return "recovery"  # noqa: E711
     return None
 
 def mfa_on(db: Session, u: M.User) -> bool: return bool(u.totp_secret) and bool(ua(db, "security.twoFactor"))
@@ -100,7 +117,8 @@ def start_session(db: Session, u: M.User, req: Request, how: str) -> str:
         db.add(M.Notice(user_id=u.id, kind="system", title="New sign-in to your account", body=f"{name}. Not you? Open Settings → Devices and sign it out.", route="Devices"))
         try:
             from .push import queue
-            queue(u.id, "security", "New sign-in to your account", f"{name}. Not you? Open Settings → Devices and sign it out.", {"route": "Devices"}, force=True)
+            from .session_end import after_commit
+            after_commit(db, queue, u.id, "security", "New sign-in to your account", f"{name}. Not you? Open Settings → Devices and sign it out.", {"route": "Devices"}, force=True)
         except Exception: pass
     return make_access(u, s.id)
 
@@ -140,7 +158,7 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
                 queue(u.id, "security", "Failed sign-in attempts", "Several wrong 2-step codes. Not you? Open Settings → Devices.", {"route": "Devices"}, force=True)
             except Exception: pass
         db.commit()
-        raise HTTPException(400, "Wrong code")
+        raise HTTPException(400, f"Wrong code. {ONCE}")
     if how == "recovery": event(db, u, "recovery_code_used", "", client_ip(req))
     tok = start_session(db, u, req, f"{data.get('how', 'code')} + {how}"); audit(db, u.handle, "auth.mfa_login")
     from .refresh_tokens import issue, sid_of
@@ -158,6 +176,7 @@ def mfa_status(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 @router.post("/me/2fa/setup")
 def mfa_setup(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not ua(db, "security.twoFactor"): raise HTTPException(403, "Two-factor sign-in is not available right now")
+    db.refresh(u, attribute_names=["settings", "totp_secret"], with_for_update=True)
     if u.totp_secret: raise HTTPException(409, "Two-factor is already on")
     secret = new_secret(); st = dict(u.settings or {}); st["totpPending"] = encrypt(secret); u.settings = st; db.commit()
     label = quote(f"VibeLoop:{u.handle}")
@@ -167,11 +186,14 @@ class CodeIn(BaseModel): code: str = Field(min_length=6, max_length=24)
 @router.post("/me/2fa/enable")
 def mfa_enable(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     enforce("mfa_verify", u.id, client_ip(req))
+    db.refresh(u, attribute_names=["settings", "totp_secret"], with_for_update=True)      # settings are written whole below: from the newest copy, and nobody else meanwhile
+    if u.totp_secret: raise HTTPException(409, "Two-factor is already on")      # a setup begun before must not replace a working secret
     st = dict(u.settings or {}); pending = decrypt(st.get("totpPending"))
     if not pending: raise HTTPException(400, "Start setup first")
     step = totp_match(pending, b.code.strip())
     if step is None: raise HTTPException(400, "Wrong code — check your authenticator app's time")
     st.pop("totpPending", None); st["totpLastStep"] = step; u.settings = st
+    from .kvutil import kv_put; kv_put(db, TOTP_NS, u.id, {"step": step})   # the code that switched it on can't sign in. It may lower the step: only for a NEW secret (409 above, under the lock, while one is on)
     u.totp_secret = encrypt(pending); u.mfa_required = True
     codes = new_recovery_codes(db, u)
     event(db, u, "2fa_on", "", client_ip(req)); audit(db, u.handle, "security.2fa_on"); db.commit()
@@ -181,7 +203,7 @@ def mfa_enable(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: S
 def mfa_disable(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     enforce("mfa_verify", u.id, client_ip(req))
     if not u.totp_secret: return {"enabled": False}
-    if not check_second_factor(db, u, b.code): raise HTTPException(400, "Wrong code")
+    if not check_second_factor(db, u, b.code): raise HTTPException(400, f"Wrong code. {ONCE}")
     u.totp_secret = None; u.mfa_required = False
     db.query(M.RecoveryCode).filter(M.RecoveryCode.user_id == u.id).delete()
     event(db, u, "2fa_off", "", client_ip(req)); audit(db, u.handle, "security.2fa_off"); db.commit()
@@ -191,7 +213,7 @@ def mfa_disable(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: 
 def mfa_new_codes(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     enforce("mfa_verify", u.id, client_ip(req))
     if not u.totp_secret: raise HTTPException(400, "Two-factor is off")
-    if not check_second_factor(db, u, b.code): raise HTTPException(400, "Wrong code")
+    if not check_second_factor(db, u, b.code): raise HTTPException(400, f"Wrong code. {ONCE}")
     codes = new_recovery_codes(db, u); event(db, u, "recovery_codes_new", "", client_ip(req)); db.commit()
     return {"recoveryCodes": codes}
 
@@ -209,24 +231,30 @@ def my_sessions(u: M.User = Depends(current_user), sid: str | None = Depends(cur
 def revoke_session(ses_id: str, req: Request, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
     s = db.get(M.AuthSession, ses_id)
     if not s or s.user_id != u.id or s.revoked_at: raise HTTPException(404, "No such device")
-    s.revoked_at = M.now_ms(); event(db, u, "session_revoked", s.device_name, client_ip(req))
+    from .session_end import end; end(db, u.id, [s.id]); event(db, u, "session_revoked", s.device_name, client_ip(req))
     from .routes_sealed import forget_device; forget_device(db, u.id, s.id)   # #54: a revoked device's encryption keys go too
     db.commit()
     return {"ok": True, "signedOutSelf": ses_id == sid}
 
 @router.post("/me/sessions/revoke-others")
 def revoke_others(req: Request, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
-    n = 0
-    for s in db.scalars(select(M.AuthSession).where(M.AuthSession.user_id == u.id, M.AuthSession.revoked_at == None, M.AuthSession.id != (sid or ""))):  # noqa: E711
-        s.revoked_at = M.now_ms(); n += 1
-        from .routes_sealed import forget_device; forget_device(db, u.id, s.id)
+    from .session_end import end
+    from .routes_sealed import forget_device
+    ended = end(db, u.id, keep=sid, by=sid); n = len(ended)
+    for x in ended: forget_device(db, u.id, x)
     if not sid: u.token_version = (u.token_version or 0) + 1  # legacy token without a session: fall back to logout-all
     event(db, u, "sessions_revoked", f"{n} device(s)", client_ip(req)); db.commit()
     return {"ok": True, "revoked": n}
 
+class LogoutIn(BaseModel): pushToken: str | None = Field(default=None, max_length=300)
 @router.post("/auth/logout")
-def logout(u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
-    if sid and (s := db.get(M.AuthSession, sid)): s.revoked_at = M.now_ms(); db.commit()
+def logout(b: LogoutIn | None = None, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
+    """Ends this session. With the phone's push token, that phone also stops getting this account's push messages."""
+    from .session_end import end; end(db, u.id, [sid] if sid else [], tell=False)
+    if b and b.pushToken:
+        from sqlalchemy import delete as _del
+        db.execute(_del(M.PushToken).where(M.PushToken.token == b.pushToken, M.PushToken.user_id == u.id))
+    db.commit()
     return {"ok": True}
 
 # ---------- activity ----------
@@ -250,8 +278,9 @@ def admin_reset_2fa(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(
     """Support path for a user who lost both their authenticator and recovery codes (after identity checks offline)."""
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "No such user")
-    u.totp_secret = None; u.mfa_required = False; u.token_version = (u.token_version or 0) + 1
+    clear_second_factor(db, u); u.token_version = (u.token_version or 0) + 1
     db.query(M.RecoveryCode).filter(M.RecoveryCode.user_id == uid).delete()
+    from .session_end import drop_tokens; drop_tokens(db, uid, tell=True, words="2fa_reset_by_staff")   # every token of this person has just ended
     event(db, u, "2fa_reset_by_staff", a.handle); audit(db, a.handle, "security.2fa_reset", uid); db.commit()
     return {"ok": True}
 
@@ -259,7 +288,7 @@ def admin_reset_2fa(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(
 def admin_revoke_all(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "No such user")
-    for s in db.scalars(select(M.AuthSession).where(M.AuthSession.user_id == uid, M.AuthSession.revoked_at == None)): s.revoked_at = M.now_ms()  # noqa: E711
+    from .session_end import end; end(db, uid)
     u.token_version = (u.token_version or 0) + 1
     event(db, u, "sessions_revoked", f"by staff {a.handle}"); audit(db, a.handle, "security.sessions_revoke", uid); db.commit()
     return {"ok": True}

@@ -10,7 +10,8 @@ from sqlalchemy import select, func, delete
 from sqlalchemy.orm import Session
 from .db import get_db, SessionLocal
 from . import models as M
-from .security import current_user, require, audit
+from . import session_end  # noqa: F401  at import, never first inside a worker (see main.py)
+from .security import current_user, current_sid, require, audit
 
 log = logging.getLogger("vibeloop")
 router = APIRouter()
@@ -69,7 +70,6 @@ def queue(uid: str, kind: str, title: str, body: str, data: dict | None = None, 
     _submit(_security if kind in ALWAYS else _send, uid, kind, title, body, data or {}, force)
 
 SECURITY_PER_HOUR = 5
-SKEW_MS = 5_000   # two servers' clocks may differ this much; a stamp further in the future is not counted
 def _security(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False):
     """Security pushes can't be switched off, so nobody may use them to flood someone: per account and alert (its title), the first goes out
     at once, at most SECURITY_PER_HOUR in an hour, and the next one says how many were not shown. If this can't be checked, the push goes out."""
@@ -88,16 +88,60 @@ def _security_slot(uid: str, title: str) -> int | None:
     try:
         db.execute(insert(M.KV).values(ns="sec_push", key=key, value={"at": [], "held": 0}).on_conflict_do_nothing(index_elements=[M.KV.ns, M.KV.key]))
         r = db.scalar(select(M.KV).where(M.KV.ns == "sec_push", M.KV.key == key).with_for_update().execution_options(populate_existing=True))
-        now = M.now_ms()   # only once the row is ours: a time read before waiting is older than what the others wrote, and slot() would drop theirs
+        now = _db_ms(db)   # once the row is ours, and from the database: one clock for every server
         out, r.value = slot(r.value, now); db.commit(); return out
     finally: db.close()
+
+def _db_ms(db) -> int:
+    """The database's clock now. clock_timestamp(), not now(): now() is when the transaction began, before it waited for the row."""
+    from sqlalchemy import BigInteger, cast, extract, func
+    return int(db.scalar(select(cast(extract("epoch", func.clock_timestamp()) * 1000, BigInteger))))
 
 def slot(v: dict, now: int, per_hour: int | None = None) -> tuple[int | None, dict]:
     """The rule alone: (held before this push, or None to hold it; the new value)."""
     n = per_hour or SECURITY_PER_HOUR
-    at = [t for t in v.get("at") or [] if now - 3_600_000 < t <= now + SKEW_MS]; held = int(v.get("held") or 0)
+    if not isinstance(v, dict): v = {}      # a damaged row: counted as empty and repaired by the write
+    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool) and abs(x) < 1e15   # noqa: E731
+    # A stamp from the future is counted and becomes "now": never forgotten (that would lift the limit), and it can't hold it longer than an hour.
+    at = v.get("at"); at = [int(min(t, now)) for t in (at if isinstance(at, list) else []) if num(t) and t > now - 3_600_000]
+    held = int(v["held"]) if num(v.get("held")) and v["held"] > 0 else 0
     if len(at) >= n: return None, {"at": at, "held": held + 1}
     return held, {"at": at + [now], "held": 0}
+
+BYE = ("You were signed out on this phone", "If this wasn't you, secure your account.")
+BYES = {"out": BYE, "deleting": ("Your VibeLoop account is set to be deleted", "If this wasn't you, sign in to stop it."), "deleted": ("VibeLoop", "Your VibeLoop account was deleted.")}   # and the kinds of security_push.EVENTS, in their own words
+def farewell(uid: str, tokens: list[str], words: str = "out"): _submit(_farewell, uid, tokens, words)
+def _farewell(uid: str, tokens: list[str], words: str = "out"):
+    """The last line a phone gets when someone else ended its sign-in (session_end). Fixed words, no data. Limited PER PHONE: one person's made-up tokens
+    can't use up the limit of a real one. Like the other security pushes it goes out whatever is switched off. The tokens are gone already: nothing is retried."""
+    import hashlib
+    from .security_push import EVENTS
+    title, body = BYES.get(words) or EVENTS[words]
+    def free(t):
+        try: return _security_slot(uid, f"{title}:{hashlib.sha256(t.encode()).hexdigest()}") is not None
+        except Exception as e: log.warning("security push limit not checked (%s)", type(e).__name__); return True
+    db = SessionLocal()
+    try:
+        rows = set(db.scalars(select(M.PushToken.token).where(M.PushToken.token.in_(tokens)))); db.rollback()
+        tokens = [t for t in tokens if t not in rows]   # still there: not deleted after all, or registered again
+        if words != "deleted": tokens = [t for t in tokens if free(t)]   # of a deleted person nothing is written: no limit row, no send record
+        tokens = tokens[:20]
+        if not tokens: return
+        from .routes_integrations import get_config
+        cfg = get_config(db, "expo") or {}; hdr = {"Accept": "application/json", "Content-Type": "application/json"}
+        if cfg.get("accessToken"): hdr["Authorization"] = f"Bearer {cfg['accessToken']}"
+        msgs = [{"to": t, "title": title, "body": body, "data": {}, "sound": "default", "channelId": "account", "priority": "high"} for t in tokens]
+        try:
+            r = httpx.post(EXPO_URL, json=msgs, headers=hdr, timeout=10); tk = (r.json() or {}).get("data") if r.status_code == 200 else None
+            if not isinstance(tk, list): tk = [{"message": f"HTTP {r.status_code}"}] * len(msgs)
+        except (httpx.HTTPError, ValueError) as e: tk = [{"message": f"Expo unreachable ({type(e).__name__})"}] * len(msgs)
+        for x in [] if words == "deleted" else (tk + [{"message": "no ticket"}] * len(msgs))[:len(msgs)]:
+            ok = isinstance(x, dict) and x.get("status") == "ok"
+            db.add(M.PushSend(user_id=uid, kind="security", provider="expo", status="sent" if ok else "failed", error="" if ok else str((x.get("message") if isinstance(x, dict) else None) or "error")[:300]))
+        db.commit()
+    except Exception as e:
+        log.warning("sign-out push failed (%s)", type(e).__name__); db.rollback()
+    finally: db.close()
 
 def _send_notice(uid: str, n: dict):
     _send(uid, n["kind"], n["title"], n.get("body") or "", {"route": n.get("route"), "params": n.get("params"), "kind": n["kind"], "noticeId": n.get("id")}, False, n.get("module"))
@@ -105,10 +149,11 @@ def _send_notice(uid: str, n: dict):
 def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None, _retrying: bool = False):
     db = SessionLocal()
     try:
-        toks = db.scalars(select(M.PushToken).where(M.PushToken.user_id == uid)).all()
-        if not toks: return
         u = db.get(M.User, uid)
-        if not u or u.suspended: return
+        if not u: return
+        from .session_end import live
+        toks = live(db, u)   # only phones that are still signed in
+        if not toks: return
         force = force or kind in ALWAYS   # a retry from the dead-letter queue arrives without force
         if not force:
             from .realtime import feature
@@ -205,15 +250,22 @@ def put_push_prefs(b: PushPrefs, u: M.User = Depends(current_user), db: Session 
 class TokenIn(BaseModel):
     token: str = Field(min_length=8, max_length=300); platform: str = Field(pattern=r"^(ios|android|web)$"); provider: str = Field(default="expo", pattern=r"^(expo|fcm)$")
 @router.post("/push/token")
-def add_token(b: TokenIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def add_token(b: TokenIn, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
     from .realtime import feature
     if not feature(db, u, "push"): raise HTTPException(403, "Not enabled")
     if b.provider == "expo" and not (b.token.startswith("ExponentPushToken[") or b.token.startswith("ExpoPushToken[")): raise HTTPException(400, "Expo tokens look like ExponentPushToken[…]")
+    if sid:   # waits for whatever is ending this sign-in right now, and doesn't register for one that has ended
+        s = db.scalar(select(M.AuthSession).where(M.AuthSession.id == sid).with_for_update(read=True).execution_options(populate_existing=True))
+        if not s or s.revoked_at: raise HTTPException(401, "Session ended — sign in again")
     t = db.get(M.PushToken, b.token)
-    if t: t.user_id, t.platform, t.provider, t.at = u.id, b.platform, b.provider, M.now_ms()  # a device moves to the account signed in now
+    if t: t.user_id, t.platform, t.provider, t.at, t.session_id = u.id, b.platform, b.provider, M.now_ms(), sid  # a device moves to the account signed in now
     else:
+        if db.scalar(select(func.count()).select_from(M.PushToken).where(M.PushToken.user_id == u.id)) >= 10:
+            from .session_end import live
+            ok = {t.token for t in live(db, u)}   # phones that were signed out long ago don't use up the places
+            db.execute(delete(M.PushToken).where(M.PushToken.user_id == u.id, M.PushToken.token.not_in(ok)), execution_options={"synchronize_session": False})
         if db.scalar(select(func.count()).select_from(M.PushToken).where(M.PushToken.user_id == u.id)) >= 10: raise HTTPException(409, "Too many devices (10)")
-        db.add(M.PushToken(token=b.token, user_id=u.id, platform=b.platform, provider=b.provider))
+        db.add(M.PushToken(token=b.token, user_id=u.id, platform=b.platform, provider=b.provider, session_id=sid))
     db.commit(); return {"ok": True}
 
 class TokenDel(BaseModel): token: str = Field(min_length=1, max_length=300)

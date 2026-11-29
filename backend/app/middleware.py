@@ -156,15 +156,13 @@ RID_RE = _re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 def module_for(path: str) -> str: return "chat" if _match(path, CHAT_PREFIXES) else "social"
 
 def touch_presence(authz: str) -> dict | None:
-    """Decode the bearer token; record last_seen_at at most once per 60 s. Returns the viewer context or None."""
+    """Who is signed in; record last_seen_at at most once per 60 s. Returns the viewer context or None."""
     if not authz.startswith("Bearer "): return None
-    from .security import decode_access
-    try: data = decode_access(authz[7:])
-    except _jwt.PyJWTError: return None
+    from .security import signed_in
     db = SessionLocal()
     try:
-        u = db.get(M.User, data.get("sub"))
-        if not u or u.suspended or data.get("tv", 0) != (u.token_version or 0): return None
+        u = signed_in(db, authz)
+        if not u: return None
         now = M.now_ms()
         if not u.last_seen_at or now - u.last_seen_at >= PRESENCE_EVERY_MS: u.last_seen_at = now; db.commit()
         return {"id": u.id, "lsv": u.last_seen_visible is not False}

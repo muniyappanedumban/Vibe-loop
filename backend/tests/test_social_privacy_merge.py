@@ -3,6 +3,7 @@ import pytest
 from app import main, models as M
 
 APP = {"privateAccount": False, "teenSpace": False, "hideLikes": True, "commentGuard": True, "guardWords": ["x"], "msgRequests": True}   # useSocial.prefs()
+CHOSEN = {k: v for k, v in APP.items() if k not in ("privateAccount", "teenSpace")}   # "off" in an echo is nobody's choice: private_account.echoed
 
 
 class DB:
@@ -15,7 +16,7 @@ def put(u, **body): return main.put_social(dict(body), u, DB())["privacy"]
 
 @pytest.mark.parametrize("on", [True, False])
 def test_saving_from_the_app_keeps_the_search_engine_choice(on):
-    u = me(searchEngines=on, hideLikes=False); assert put(u, privacy=APP) == {**APP, "searchEngines": on} and u.social["keep"] == 1
+    u = me(searchEngines=on, hideLikes=False); assert put(u, privacy=APP) == {**CHOSEN, "searchEngines": on} and u.social["keep"] == 1
 
 
 def test_one_switch_alone(): assert put(me(hideLikes=False, commentGuard=True), privacy={"hideLikes": True}) == {"hideLikes": True, "commentGuard": True}

@@ -8,7 +8,7 @@ from sqlalchemy import select, func, or_, and_, delete
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
-from .security import make_access, current_user, require, audit
+from .security import make_access, current_user, current_sid, require, audit
 from .ratelimit import enforce, write_limit
 from .v2common import (bare_handle, stored_handle, handle_problem, find_by_handle, mask_email, mask_ip, prof, user_json, are_friends,
                        blocked_between, can_message, chat_notice, mood_drop, EMAIL_RE, MAX_ACCOUNTS_PER_EMAIL, DAY, HANDLE_RE)
@@ -178,6 +178,9 @@ def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
 
 @router.post("/auth/logout-all")
 def logout_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .session_end import end
+    end(db, u.id)   # the asking phone is told too: a copied sign-in shares its session
+    # every phone is signed out; each registers again when it signs in
     u.token_version = (u.token_version or 0) + 1; audit(db, u.handle, "auth.logout_all"); db.commit(); return {"ok": True}
 
 # ---------- identity ----------
@@ -225,7 +228,12 @@ def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Sessio
         d["tagline"] = t
     from .routes_profile import apply_v4_profile
     apply_v4_profile(db, u, d)
-    u.profile = {**(u.profile or {}), **d}; db.commit(); return profile_json(u)
+    private = d.pop("social_private", None)   # null is no answer: it must not make anybody public
+    u.profile = {**(u.profile or {}), **d}
+    if private is not None:
+        from .private_account import set_private
+        set_private(u, private)
+    db.commit(); return profile_json(u)
 
 class HandleIn(BaseModel): handle: str = Field(min_length=1, max_length=21)
 @router.post("/me/handle")

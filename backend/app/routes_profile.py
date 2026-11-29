@@ -19,7 +19,8 @@ def own_image(db: Session, u: M.User, url: str | None) -> str | None:
     if not re.match(r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$", url): raise HTTPException(400, "Avatar and cover must be your own uploaded /media image")
     mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
     if not mf or mf.owner_id != u.id or mf.kind != "image": raise HTTPException(400, "Avatar and cover must be your own uploaded /media image")
-    mf.public = True  # avatars/covers are shown to everyone
+    from .media_publish import publish
+    publish(db, mf, u.id)  # avatars/covers are shown to everyone
     return url
 
 PROFILE_VIDEO_MAX_SEC = 30
@@ -31,7 +32,8 @@ def own_video(db: Session, u: M.User, url: str | None) -> str | None:
     mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
     if not mf or mf.owner_id != u.id or mf.kind != "video": raise bad
     if mf.duration_sec and mf.duration_sec > PROFILE_VIDEO_MAX_SEC + 0.5: raise HTTPException(400, f"Profile videos are up to {PROFILE_VIDEO_MAX_SEC} seconds")
-    mf.public = True
+    from .media_publish import publish
+    publish(db, mf, u.id)
     return url
 
 def apply_v4_profile(db: Session, u: M.User, d: dict):

@@ -571,6 +571,7 @@ class PushToken(Base):
     __tablename__ = "push_tokens"
     token: Mapped[str] = mapped_column(String(300), primary_key=True); user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     platform: Mapped[str] = mapped_column(String(10)); provider: Mapped[str] = mapped_column(String(10)); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    session_id: Mapped[str | None] = mapped_column(String(40), nullable=True)   # the sign-in that registered it (session_end.py)
 
 class PushSend(Base):
     __tablename__ = "push_sends"
