@@ -24,6 +24,29 @@ def seed(db):
     for f in set(E.BY_OWNER.values()): kv(stay, "support", f"with_{f}", {f: ME})      # the owner rule is for its own namespaces only
     db.flush(); return go, stay
 
+ODD = [[], ["usr_riya"], "usr_riya", 5, True, {}, {"uid": None}, {"uid": ["usr_riya"]}, {"uid": {"x": 1}}, {"data": {"uid": "usr_riya"}}]
+
+def letters(db):
+    """(ids that must go, ids that must stay)"""
+    from app.deadletter import DeadLetter as D
+    go, stay = [], []
+    def add(lst, ref, payload, source="push", status="open"):
+        d = D(source=source, ref=ref, payload=payload, status=status, next_at=1, at=1); db.add(d); db.flush(); lst.append(d.id)
+    P = lambda u, **k: {"uid": u, "kind": "message", "title": "Asha", "body": "private words", "data": {}, "token": "ExponentPushToken[x]", **k}   # noqa: E731
+    for st in ("open", "done", "dropped"): add(go, f"{ME}:message", P(ME), status=st)
+    add(go, "r", P(ME)); add(go, f"{ME}:message", P(OTHER)); add(go, ME, {}); add(go, "r", {"userId": ME}, "mail"); add(go, "r", {"user_id": ME}, "sms")
+    for o in ODD: add(go, f"{ME}:message", o)
+    for o in ODD: add(stay, "r", o)
+    add(stay, f"{OTHER}:message", P(OTHER)); add(stay, f"{ME}2:message", P(ME + "2")); add(stay, f"x{ME}:message", P("x" + ME)); add(stay, f"message:{ME}", P(OTHER))
+    add(stay, f"{OTHER}:message", P(OTHER, body=f"hello {ME}", data={"params": {"id": ME}}))      # a push to someone else about this person
+    return go, stay
+
+def check_letters(db):
+    from app.deadletter import DeadLetter as D
+    go, stay = letters(db); assert E.run(db, ME) == []
+    db.flush(); db.expire_all(); left = set(db.scalars(select(D.id))); assert left & set(go) == set(), left & set(go)
+    assert set(stay) <= left and E.run(db, ME) == []
+
 def keys(db): return {(k.ns, k.key) for k in db.scalars(select(M.KV))}
 
 def check(db):
@@ -82,6 +105,10 @@ CHILD_OF_THE_PERSON = {"reactions"}      # words in other people's loops: an ope
 def test_run(client):
     from app.db import SessionLocal
     with SessionLocal() as db: db.merge(M.User(id=OTHER, email="x@x.in", handle="@xriya", name="X", password_hash="x", hue=1)); db.flush(); check(db)
+
+def test_dead_letters(client):
+    from app.db import SessionLocal
+    with SessionLocal() as db: check_letters(db)
 
 def test_one_failure(client, monkeypatch):
     from app.db import SessionLocal

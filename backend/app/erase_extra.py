@@ -34,6 +34,7 @@ KEPT = {
     "boost_impressions": "counts an advertiser was charged for", "creator_kyc, pro_verify": "identity checks: how long is a legal question for the owner",
     "chat_messages, messages, town_messages": "they stay with the other people and show 'Deleted account' (documented above)", "consent_records": "proof of consent", "rights_strikes, copyright_notices, upload_declarations, incidents": "safety and rights records",
     "sealed_device_changes": "tells other people's devices that keys changed", "lead_responses, ad_conversions": "answers given to a business / its measurement: a legal question for the owner",
+    "dead letters of OTHER people": "a push to someone else can carry this person's name and words; it isn't found by id: OPEN (a time limit on the table would end it)",
     "KV org, org_seat": "the organisation's own record of its members", "KV creator jar/slots/split/costs": "money settings", "KV live_*, loopx qa/join/exits, others' cheers and rr boxes": "things said in other people's spaces: the id then points at 'Deleted account'; open question for the owner",
 }
 
@@ -46,6 +47,15 @@ def _kv_by_part(db: Session, spaces, ids: set[str]):
         if not ids: return
         keys = [k for k in db.scalars(select(M.KV.key).where(M.KV.ns == ns)) if has_part(k, ids)]
         for k in keys: db.delete(db.get(M.KV, (ns, k)))
+
+DEAD_FIELDS = ("uid", "userId", "user_id")
+def _dead_letters(db: Session, uid: str):
+    """Failed pushes TO this person: title, body, device. Whose it is stands in the payload and at the start of ref ("<uid>:<kind>"); both are compared
+    whole. A row with an odd payload is found by its ref. One source today: push (push.py); another one that names its person the same way goes too."""
+    from sqlalchemy import func, or_
+    from .deadletter import DeadLetter as D
+    mine = [D.payload[f].as_string() == uid for f in DEAD_FIELDS] + [D.ref == uid, func.substr(D.ref, 1, len(uid) + 1) == uid + ":"]
+    for i in list(db.scalars(select(D.id).where(or_(*mine)))): db.execute(D.__table__.delete().where(D.__table__.c.id == i))
 
 def _try(db: Session, what: str, f):
     sp = db.begin_nested()
@@ -62,7 +72,7 @@ def posts(db: Session, uid: str) -> list[str]:
 def run(db: Session, uid: str) -> list[str]:
     """Erases it all; returns what could not be erased (empty = everything). Safe to run again."""
     from .db import Base
-    bad, mine = [], set(); steps = [("posts", lambda: mine.update(posts(db, uid))), ("kv by person", lambda: _kv_by_part(db, BY_PERSON, {uid})), ("kv by post", lambda: _kv_by_part(db, BY_POST, mine))]
+    bad, mine = [], set(); steps = [("posts", lambda: mine.update(posts(db, uid))), ("kv by person", lambda: _kv_by_part(db, BY_PERSON, {uid})), ("kv by post", lambda: _kv_by_part(db, BY_POST, mine)), ("dead letters", lambda: _dead_letters(db, uid))]
     for ns, f in BY_OWNER.items():
         steps.append((f"kv {ns}", lambda ns=ns, f=f: [db.delete(r) for r in db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.value[f].as_string() == uid))]))
     for t, c in TABLES:
