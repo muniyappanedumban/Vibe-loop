@@ -6,7 +6,7 @@ globalThis.__DEV__ = true; const at = p => new URL('../../src/' + p, import.meta
 const [file, script] = process.argv.slice(2); const { read = 'ok', platform = 'ios', steps = [] } = JSON.parse(script);
 if (existsSync(file)) for (const [k, v] of Object.entries(JSON.parse(readFileSync(file, 'utf8')))) P.__disk.set(k, v);
 P.Platform.OS = platform; globalThis.sessionStorage = { getItem: k => P.__disk.get('S:' + k) ?? null, setItem: (k, v) => P.__disk.set('S:' + k, v), removeItem: k => P.__disk.delete('S:' + k) };
-let mode = read; P.__reading(k => mode === 'fail' ? Promise.reject(new Error('read')) : mode === 'hang' ? new Promise(() => {}) : mode === 'slow' ? new Promise(r => setTimeout(r, 60)) : undefined);
+let mode = read; P.__reading(k => mode === 'fail' ? Promise.reject(new Error('read')) : mode === 'hang' ? new Promise(() => {}) : mode === 'late' ? new Promise(r => setTimeout(r, 200)) : mode === 'slow' ? new Promise(r => setTimeout(r, 60)) : undefined);
 const { READ_MS } = await import(at('lib/safeStorage.ts')); Object.assign(READ_MS, { ms: 80, again: 15, max: 30 }); const J = await import(at('lib/sessionJournal.ts')); J.JOURNAL_MS.ms = 60;
 globalThis.fetch = async () => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({}) }); globalThis.WebSocket = class { close() {} send() {} };
 const api = await import(at('lib/api.ts')); const ob = await import(at('lib/outbox.ts')); const acc = id => ({ id, handle: '@' + id, name: id, hue: 1 }); const wait = ms => new Promise(r => setTimeout(r, ms)); let error = null;

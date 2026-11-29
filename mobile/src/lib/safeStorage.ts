@@ -8,18 +8,20 @@ export function inTime<T>(p: Promise<T>, ms: number): Promise<T> {
   let t: any; const late = new Promise<never>((_, no) => { t = setTimeout(() => no(new Error('The phone’s storage isn’t answering')), ms); });
   return Promise.race([p, late]).finally(() => clearTimeout(t));
 }
+/** The first that answers; fails only when all have failed. */
+const first = <T>(ps: Promise<T>[]): Promise<T> => new Promise((ok, no) => { let left = ps.length; ps.forEach(p => p.then(ok, e => { if (!--left) no(e); })); });
 type Store = { setState: (x: any) => void; persist: { rehydrate: () => Promise<void> | void } };
 /** `fix` may add to what was read (the session's journal). A text that isn't JSON is put aside under "<name>.broken" and counts as empty: otherwise
  *  nothing could be saved on that phone ever again. */
 export function safeStorage(name: string, fix?: (raw: string | null) => Promise<string | null>) {
-  let ready = false, held = false, store: Store | null = null, wait = READ_MS.again, again: any = null;
+  let ready = false, held = false, store: Store | null = null, wait = READ_MS.again, again: any = null; let reads: Promise<string | null>[] = [];
   return {
     raw: {
-      getItem: async (key: string) => inTime((async () => {
+      getItem: async (key: string) => { const one = (async () => {
         let v = await AsyncStorage.getItem(key);
         if (v !== null) try { if (typeof JSON.parse(v) !== 'object') throw 0; } catch { await AsyncStorage.setItem(name + '.broken', v); v = null; }
         return fix ? fix(v) : v;
-      })(), READ_MS.ms),
+      })(); reads = [...reads.slice(-5), one]; const v = await inTime(first(reads), READ_MS.ms); reads = []; return v; },   // a read that answers late is taken too, whichever try it belonged to
       /** false: not written yet (the list hasn't been read, or the storage refused): it is tried again with the state of that moment. */
       setItem: async (key: string, v: string): Promise<boolean> => {
         if (!ready) { held = true; return false; }

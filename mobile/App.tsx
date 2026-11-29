@@ -199,8 +199,11 @@ function Closer() {
 const SocialTabsS = scoped(SocialTabs), ChatTabsS = scoped(ChatTabs), OnboardingS = scoped(Onboarding);
 const qs = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null);
 
+/** What the start of the app waits for, read once more where it hasn't answered. */
+const readAgain = () => { for (const s of [useStore, useSession, useConfig]) if (!s.persist.hasHydrated()) { try { Promise.resolve(s.persist.rehydrate()).catch(() => {}); } catch { /* next time */ } } };
 export default function App() {
   const [ready, setReady] = useState(false); const [splashDone, setSplashDone] = useState(false);
+  useEffect(() => { if (ready) return; const t = setInterval(readAgain, 10_000); return () => clearInterval(t); }, [ready]);
   useBackNav(navRef);  // EM-05-016 admin-configured back on the home screens
   useEffect(() => {
     const wait = (p: any) => (p.hasHydrated() ? Promise.resolve() : new Promise<void>(r => p.onFinishHydration(() => r())));
@@ -216,7 +219,7 @@ export default function App() {
   }, []);
   const mode = useSession(s => s.mode); const module = useSession(s => s.module); const modules = useConfig(s => s.cfg.modules);
   useEffect(() => { if (ready && !splashDone) { const t = setTimeout(() => setSplashDone(true), splashFor(module) ? 1200 : 0); return () => clearTimeout(t); } }, [ready]);
-  if (!ready || !splashDone) return <LaunchSplash module={module} onDone={ready ? () => setSplashDone(true) : undefined} />;
+  if (!ready || !splashDone) return <LaunchSplash module={module} onDone={ready ? () => setSplashDone(true) : undefined} onRetry={ready ? undefined : readAgain} />;
   const q = qs(); const rawTarget = q?.get('s'); const target = rawTarget ? tabAlias(rawTarget) : rawTarget;
   const chatRoot = module === 'chat' && modules.chat !== false && mode === 'online';
   const root = chatRoot ? 'ChatMain' : 'Main';

@@ -6,9 +6,10 @@ import { inTime } from './safeStorage';
 type Account = { id: string; handle: string; name: string; hue: number };
 const PRE = 'vibeloop-session-new.';
 export const JOURNAL_MS = { ms: 5_000 };
-export const noteIn = (a: Account) => inTime(AsyncStorage.setItem(PRE + a.id, JSON.stringify({ a })), JOURNAL_MS.ms);
-export const noteOut = (id: string) => inTime(AsyncStorage.setItem(PRE + id, JSON.stringify({ gone: true })), JOURNAL_MS.ms);
-let used: string[] = [];
+let used = new Set<string>();   // what the next write of the list takes over
+const mark = (id: string) => { used.add(PRE + id); };
+export const noteIn = (a: Account) => (mark(a.id), inTime(AsyncStorage.setItem(PRE + a.id, JSON.stringify({ a })), JOURNAL_MS.ms));
+export const noteOut = (id: string) => (mark(id), inTime(AsyncStorage.setItem(PRE + id, JSON.stringify({ gone: true })), JOURNAL_MS.ms));
 /** The list as it was read, with the records added. The records stay until the list has been written (clean). */
 export async function withJournal(raw: string | null, mustWrite: () => void): Promise<string | null> {
   const keys = (await AsyncStorage.getAllKeys()).filter(k => k.startsWith(PRE)); if (!keys.length) return raw;
@@ -18,6 +19,6 @@ export async function withJournal(raw: string | null, mustWrite: () => void): Pr
     if (r?.gone) { list = list.filter(x => x.id !== id); if (s.activeId === id) { s.activeId = null; s.mode = 'none'; } }
     else if (r?.a?.id === id) { list = [...list.filter(x => x.id !== id), r.a]; if (!s.activeId) { s.activeId = id; s.mode = 'online'; } }
   }
-  s.accounts = list; used = keys; mustWrite(); return JSON.stringify(doc);
+  s.accounts = list; keys.forEach(k => used.add(k)); mustWrite(); return JSON.stringify(doc);
 }
-export const clean = async () => { const k = used; used = []; for (const x of k) await AsyncStorage.removeItem(x).catch(() => {}); };
+export const clean = async () => { const k = used; used = new Set(); for (const x of k) await AsyncStorage.removeItem(x).catch(() => {}); };
