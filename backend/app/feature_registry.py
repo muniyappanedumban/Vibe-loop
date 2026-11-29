@@ -27,7 +27,9 @@ STAFF = perm("config")
 # sensitivity "normal". Sensitivity: normal | money | protected.
 # Money sub-switches have no dependsOn here on purpose: app-config mirrors each admin setting as stored, and the
 # money master switch is enforced server-side by the money gate ("Not enabled"), see tests/test_v3.py.
-PROTECTED = {"e2ee", "speakUp"}  # E2EE and safety reporting can never be switched off (spec §04)
+# E2EE and safety reporting: holds, rollouts, modes and limits can't touch them. An admin's own ON/OFF in the layers works exactly as before
+# this registry (test_v5 speak up off, test_v6 e2ee off). Whether OFF should be refused altogether (spec §04) is the owner's decision.
+PROTECTED = {"e2ee", "speakUp"}
 META = {
     "e2ee": ("hush", "vibeloop4", "protected", []), "speakUp": ("core", "vibeloop6", "protected", []),
     "money": ("money", "vibeloop3", "money", []), "tips": ("money", "vibeloop3", "money", []),
@@ -101,7 +103,7 @@ def registry() -> list[dict]:
     for k in sorted(BASE["features"]):
         mod, owner, sens, deps = META.get(k, ("core", "", "normal", []))
         out.append({"key": k, "module": mod, "platform": "all", "owner": owner, "default": bool(BASE["features"][k]),
-                    "allowed": [True] if k in PROTECTED else [True, False], "scopes": ["base", "country", "zone", "slab", "lang"],
+                    "allowed": [True, False], "scopes": ["base", "country", "zone", "slab", "lang"],
                     "dependsOn": deps, "sensitivity": sens, "testId": f"FR-{k}",
                     "aliases": [a for a, t in ALIASES.items() if t == k]})
     return out
@@ -155,9 +157,6 @@ def apply(features: dict, rolls: dict, hs: dict, uid: str | None, modes: dict | 
         changed = False
         for k, (_, _, _, deps) in META.items():
             if f.get(k) and any(f.get(d) is False for d in deps): f[k] = False; why[k] = "dependency:" + ",".join(d for d in deps if f.get(d) is False); changed = True
-    for k in PROTECTED:
-        if k in f and not f[k]: why[k] = "protected (forced on)"
-        if k in f: f[k] = True
     for a, t in ALIASES.items(): f[a] = bool(f.get(t))  # one switch, two names
     return f, why
 

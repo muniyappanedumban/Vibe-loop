@@ -25,7 +25,7 @@ def test_registry_is_typed_and_complete(client, admin):
     assert set(rows) == set(BASE["features"]) | set(FR.V2_KEYS)
     for e in rows.values():
         assert {"key", "module", "platform", "owner", "default", "allowed", "scopes", "dependsOn", "sensitivity", "testId", "baseValue"} <= set(e)
-    assert rows["e2ee"]["sensitivity"] == "protected" and rows["e2ee"]["allowed"] == [True]
+    assert rows["e2ee"]["sensitivity"] == "protected" and rows["e2ee"]["allowed"] == [True, False]
     assert rows["callsV2"]["dependsOn"] == ["calls"] and rows["tips"]["sensitivity"] == "money"
 
 
@@ -34,14 +34,18 @@ def test_staff_only(client, riya):
     assert client.put("/admin/features/holds/live", headers=riya, json={"kind": "safety", **WHY}).status_code == 403
 
 
-def test_protected_keys_cannot_be_turned_off(client, admin):
-    assert client.put("/admin/config/base", headers=admin, json={"features": {"e2ee": False, "speakUp": False}}).status_code == 200
-    f = feats(client); assert f["e2ee"] is True and f["speakUp"] is True
+def test_protected_keys_follow_the_admin_layer_and_nothing_else(client, admin):
+    """As on develop before the registry: the admin's ON/OFF works. The registry's own tools can't switch them off. (Owner decides whether OFF is refused.)"""
     assert client.put("/admin/features/holds/e2ee", headers=admin, json={"kind": "legal", **WHY}).status_code == 400
     assert client.put("/admin/features/rollouts/speakUp", headers=admin, json={"pct": 10, **WHY}).status_code == 400
-    ins = client.get("/admin/features/inspect", headers=admin).json()["features"]["e2ee"]
-    assert ins["value"] is True and ins["layers"] is False and ins["decidedBy"].startswith("protected")
-
+    f = feats(client); assert f["e2ee"] is True and f["speakUp"] is True
+    from app import feature_registry as FR
+    n = {"e2ee": True, "speakUp": True}   # even a stored hold, rollout or mode (written some other way) is ignored
+    out, _ = FR.apply(n, {"speakUp": {"state": "published", "pct": 0, "salt": "s"}}, {"e2ee": {"kind": "emergency"}}, "u1", {"speakUp": {"mode": "off"}})
+    assert out["e2ee"] is True and out["speakUp"] is True
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"e2ee": False, "speakUp": False}}).status_code == 200
+    f = feats(client); assert f["e2ee"] is False and f["speakUp"] is False
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"e2ee": True, "speakUp": True}}).status_code == 200
 
 def test_hold_wins_over_layers_and_blocks_routes(client, admin, riya):
     assert client.get("/me/wellbeing", headers=riya).status_code == 200
