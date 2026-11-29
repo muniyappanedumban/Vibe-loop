@@ -31,6 +31,8 @@ HELD = {"quiet hours": {"quietHours": {"on": True, "from": 1, "to": 1}}, "catego
 def sent(monkeypatch):
     out = []
     monkeypatch.setattr(push, "SessionLocal", FakeDB); monkeypatch.setattr(push, "SYNC", True)
+    from app import session_end
+    monkeypatch.setattr(session_end, "live", lambda db, u: [] if u.suspended else db.all())   # which phones count is test_push_session's
     from app import config_resolver as CR, focus_modes as FM, realtime, routes_integrations as RI
     monkeypatch.setattr(RI, "get_config", lambda db, k: {}); monkeypatch.setattr(realtime, "feature", lambda *a: True)
     monkeypatch.setattr(push, "in_quiet_hours", lambda s, now=None: bool((s.get("quietHours") or {}).get("on")))
@@ -142,7 +144,7 @@ def test_unit_after_commit_only_and_once(monkeypatch):
     from sqlalchemy import create_engine
     from sqlalchemy.orm import Session
     import app.security_push  # noqa: F401
-    q = []; monkeypatch.setattr(push, "queue", lambda *a, **k: q.append((a, k)))
+    monkeypatch.setattr(push, "SYNC", True); q = []; monkeypatch.setattr(push, "queue", lambda *a, **k: q.append((a, k)))
     eng = create_engine("sqlite://"); M.SecurityEvent.__table__.create(eng); n = iter(range(1, 99))
     ev = lambda kind, detail="": M.SecurityEvent(id=next(n), user_id="u", kind=kind, detail=detail, ip="1.2.3.4")   # noqa: E731
     with Session(eng) as db:
@@ -157,14 +159,37 @@ def test_unit_a_queue_failure_does_not_break_the_change(monkeypatch):
     from sqlalchemy.orm import Session
     import app.security_push  # noqa: F401
     def boom(*a, **k): raise RuntimeError("x")
-    monkeypatch.setattr(push, "queue", boom); eng = create_engine("sqlite://"); M.SecurityEvent.__table__.create(eng)
+    monkeypatch.setattr(push, "SYNC", True); monkeypatch.setattr(push, "queue", boom); eng = create_engine("sqlite://"); M.SecurityEvent.__table__.create(eng)
     with Session(eng) as db: db.add(M.SecurityEvent(id=1, user_id="u", kind="2fa_off", detail="", ip="")); db.commit(); assert db.query(M.SecurityEvent).count() == 1
+
+
+def test_unit_the_commit_never_waits_for_a_second_connection(monkeypatch, tmp_path):
+    """The request still holds its connection inside after_commit: with a pool of one, a lookup there waits the whole pool timeout."""
+    import threading, time
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+    from sqlalchemy.pool import QueuePool
+    import app.security_push  # noqa: F401
+    q, came = [], threading.Event()
+    monkeypatch.setattr(push, "SYNC", False); monkeypatch.setattr(push, "queue", lambda *a, **k: (q.append(a[2]), came.set()))
+    eng = create_engine(f"sqlite:///{tmp_path}/p.db", poolclass=QueuePool, pool_size=1, max_overflow=0, pool_timeout=4, connect_args={"check_same_thread": False}); M.SecurityEvent.__table__.create(eng)
+    with Session(eng) as db:
+        t = time.monotonic(); db.add(M.SecurityEvent(id=1, user_id="u", kind="2fa_off", detail="", ip="")); db.commit(); took = time.monotonic() - t
+    assert took < 1, f"the commit waited {took:.1f} s"
+    assert came.wait(3) and q == ["Two-factor sign-in was turned off"]; time.sleep(0.2); assert len(q) == 1
+    came.clear()
+    with Session(eng) as db:   # and an event that a savepoint took back is looked up there too
+        try:
+            with db.begin_nested(): db.add(M.SecurityEvent(id=2, user_id="u", kind="2fa_on", detail="", ip="")); db.flush(); raise ValueError
+        except ValueError: pass
+        db.commit()
+    assert not came.wait(0.7) and len(q) == 1
 
 
 # ---------- over HTTP ----------
 @pytest.fixture
 def q(monkeypatch):
-    out = []; real = push.queue
+    monkeypatch.setattr(push, "SYNC", True); out = []; real = push.queue
     monkeypatch.setattr(push, "queue", lambda uid, kind, title, body, data=None, force=False: out.append((uid, kind, title)) if kind == "security" else real(uid, kind, title, body, data, force))
     return out
 

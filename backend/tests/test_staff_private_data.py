@@ -91,7 +91,12 @@ def fill_empty_tables():
 
 
 NOT_OPENED = set()      # routes no id opens in this test: the canary says nothing about them. A new one fails the test.
-PARTS = 6
+PARTS = 18      # about 20 s each alone: far from the time limit, also on a loaded machine
+def part_of(every, part): return [p for n, p in enumerate(every) if n % PARTS == part]
+
+def test_the_parts_are_every_address_once():
+    every = admin_param_gets(); parts = [part_of(every, n) for n in range(PARTS)]
+    assert all(parts) and sorted(p for ps in parts for p in ps) == sorted(every) and len(set(every)) == len(every)
 
 
 @pytest.mark.parametrize("part", range(PARTS))
@@ -101,7 +106,7 @@ def test_no_admin_route_with_parameters_returns_private_messages(client, riya, a
     assert client.post("/chats/c1/messages", headers=riya, json={"text": SECRET}).status_code == 200
     assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": SECRET}).status_code == 200
     made = fill_empty_tables(); ids = real_ids(client, admin) + made + ["00001", "00023", "M001", "M001.A01", "A01"]; every = admin_param_gets(); assert len(every) >= 34, len(every)
-    paths = [p for n, p in enumerate(every) if n % PARTS == part]
+    paths = part_of(every, part)
     client = type(client)(app, raise_server_exceptions=False); leaks, opened = [], set()
     for p in paths:
         names = re.findall(r"\{[^}]+\}", p)
