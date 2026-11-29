@@ -43,7 +43,7 @@ def _notify(db, m: M.ChatMsg, c: M.Conv, u: M.User):
     from .v2common import chat_notice
     who = _recipients(db, c, u)
     if not c.group:
-        body = {"viewonce": "View-once message", "snap": "Sent you a snap", "voice": "Voice note"}.get(m.kind) or ("Sent a file" if m.kind == "file" and not m.text else (m.text or "New message")[:80])
+        body = {"viewonce": "View-once message", "snap": "Sent you a Zap", "voice": "Voice note"}.get(m.kind) or ("Sent a file" if m.kind == "file" and not m.text else (m.text or "New message")[:80])
         for t in who: chat_notice(db, t.id, "message", f"New message from {u.name}", "New message" if m.enc else body, "ChatThread", {"id": c.id})
     elif "@" in (m.text or "") and not m.enc:   # groups: @mentions only, exactly as for a message sent now
         handles = {"@" + h.lower() for h in re.findall(r"@([a-z0-9._]{3,20})", m.text.lower())}
