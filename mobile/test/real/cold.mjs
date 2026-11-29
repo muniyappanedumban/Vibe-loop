@@ -10,8 +10,9 @@ let writes = 0; globalThis.__w = async (_, k) => { if (++writes > cut) await new
 let mode = read; P.__reading(k => mode === 'fail' ? Promise.reject(new Error('read')) : mode === 'hang' ? new Promise(() => {}) : mode === 'late' ? new Promise(r => setTimeout(r, 200)) : mode === 'slow' ? new Promise(r => setTimeout(r, 60)) : undefined);
 const { READ_MS } = await import(at('lib/safeStorage.ts')); Object.assign(READ_MS, { ms: 80, again: 15, max: 30 }); const J = await import(at('lib/sessionJournal.ts')); J.JOURNAL_MS.ms = 60;
 globalThis.fetch = async () => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({}) }); globalThis.WebSocket = class { close() {} send() {} };
+const SC = await import(at('lib/accountScope.ts')); const moves = []; SC.onEnter(i => moves.push(i)); SC.onLeave(() => moves.push(SC.scope().account));
 const api = await import(at('lib/api.ts')); const ob = await import(at('lib/outbox.ts')); const acc = id => ({ id, handle: '@' + id, name: id, hue: 1 }); const wait = ms => new Promise(r => setTimeout(r, ms)); let error = null; const did = [];
-const end = () => { const s = api.useSession.getState(); writeFileSync(file, JSON.stringify(Object.fromEntries(P.__disk))); console.log(JSON.stringify({ writes, did, mem: s.accounts.map(a => a.id), active: s.activeId, ready: api.sessionDisk.ready(), items: ob.useOutbox.getState().items.map(i => i.id), error })); process.exit(0); };
+const end = () => { const s = api.useSession.getState(); writeFileSync(file, JSON.stringify(Object.fromEntries(P.__disk))); console.log(JSON.stringify({ moves, writes, did, mem: s.accounts.map(a => a.id), active: s.activeId, ready: api.sessionDisk.ready(), items: ob.useOutbox.getState().items.map(i => i.id), error })); process.exit(0); };
 const step = async ([op, x]) => { try {
   if (op === 'in') await api.saveAccountToken(acc(x), 'tok' + x, 'rt' + x); else if (op === 'out') await api.forgetAccount(x); else if (op === 'switch') await api.activateAccount(x);
   else if (op === 'queue') ob.useOutbox.setState(s => ({ items: [...s.items, { id: x, account: x[0], kind: 'msg', path: '/x', body: {}, status: 'failed', at: 1, label: 'x' }] }));
