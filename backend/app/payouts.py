@@ -16,7 +16,7 @@ from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
 from . import crypto_store as C
-from .security import current_user, audit
+from .security import current_user, audit, require
 from .perms import perm
 
 router = APIRouter()
@@ -170,6 +170,37 @@ def settle(db: Session, payout_id: str, status: str, ref: str | None, by: str, r
     if t and ref: t.ref = ref[:80]
     audit(db, by, f"payout.{p.status}", f"{p.id} ref {ref or '-'} {reason}"[:300])
     return p
+
+def _mode(name: str, cfg: dict) -> str:
+    """test | live. Anything that isn't clearly a test setup counts as live. Says nothing about the keys themselves."""
+    if name == "razorpayx": return "test" if str(cfg.get("keyId") or "").startswith("rzp_test_") else "live"
+    return "live" if cfg.get("mode") == "live" else "test"   # as cashfree_payouts.base() decides
+
+@router.get("/admin/payouts/send-screen")
+def send_screen(pid: str | None = None, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """What the admin's send screen shows. `on` only shows or hides that screen: it does not stop POST /admin/payouts/{pid}/send."""
+    from .routes_integrations import get_config
+    from . import sandbox, disputes as D, ledger as L
+    r = db.get(M.KV, ("money", "payoutSendScreen")); provs = []
+    for n in ("razorpayx", "cashfreePayouts"):
+        c = get_config(db, n); provs.append({"name": n, "configured": bool(c), "mode": _mode(n, c) if c else None})
+    if sandbox.enabled(): provs.append({"name": "sandbox", "configured": True, "mode": "test"})
+    out = {"on": bool(r and r.value.get("on")), "providers": provs}
+    if pid is None: return out
+    p = db.get(M.Payout, pid)
+    if not p: raise HTTPException(404, "Payout not found")
+    u, h, k, t = db.get(M.User, p.creator_id), db.get(L.PayoutHold, p.creator_id), db.get(CreatorKyc, p.creator_id), db.get(PayoutTransfer, pid)
+    d = D.open_for(db, p.creator_id)
+    return {**out, "payout": {"id": p.id, "amount": p.amount, "status": p.status, "creator": u.handle if u else p.creator_id, "kyc": k.status if k else "none",
+                              "hold": {"reason": h.reason, "by": h.by, "at": h.at} if h else None, "dispute": {"id": d["id"], "amount": d["amount"], "at": d["at"]} if d else None,
+                              "transfer": {"provider": t.provider, "ref": t.ref, "status": t.status, "error": t.error, "sentBy": t.sent_by, "at": t.at, "settledAt": t.settled_at} if t else None}}
+
+class ScreenIn(BaseModel): on: bool
+
+@router.put("/admin/payouts/send-screen")
+def put_send_screen(b: ScreenIn, a: M.User = Depends(require("owner")), db: Session = Depends(get_db)):
+    """Owner only, audited. Off until the owner allows live payouts. Hides or shows the screen, nothing else."""
+    db.merge(M.KV(ns="money", key="payoutSendScreen", value={"on": b.on})); audit(db, a.handle, "payout.send_screen", str(b.on)); db.commit(); return {"on": b.on}
 
 class SendIn(BaseModel): provider: Literal["razorpayx", "cashfreePayouts", "sandbox"]
 
