@@ -253,6 +253,14 @@ export function Home({ navigation }: any) {
     apiCall<any>('GET', q).then(r => setSrv(x => x.key !== key ? x : { key, items: cursor ? [...x.items, ...r.items.filter((p: any) => !x.items.some(q2 => q2.id === p.id))] : r.items, next: (v2.current ? r.next : r.nextCursor) ?? null, loading: false }))
       .catch(e => { if (v2.current && e?.status === 404) { v2.current = false; return fetchTab(null); } setSrv(x => x.key !== key ? x : { ...x, loading: false, err: e.message }); });
   };
+  // Pull: Blinks/session from bootstrap, plus page 1 of this tab. Keeps the current posts until the new page arrives; rejects on failure.
+  const pull = async () => {
+    if (!online()) return;
+    const tagQ = tag ? `&tag=${encodeURIComponent(tag)}` : '';
+    const page = () => apiCall<any>('GET', v2.current ? `/feed/v2?mode=${MODE[feed]}${tagQ}` : `/feed?mode=${MODE[feed]}${tagQ}&cursor=0`);
+    const [r] = await Promise.all([page().catch(e => { if (v2.current && e?.status === 404) { v2.current = false; return page(); } throw e; }), import('../lib/sync').then(m => m.pullSync())]);
+    setSrv(x => (x.key !== key ? x : { key, items: r.items, next: (v2.current ? r.next : r.nextCursor) ?? null, loading: false }));
+  };
   // Infinite scroll + view pings: the Screen reports scroll position; cards report their position via onLayout.
   const boxes = React.useRef<Record<string, { y: number; h: number }>>({}); const seen = React.useRef<Set<string>>(new Set());
   const onScrollY = (y: number, vh: number) => {
@@ -279,7 +287,7 @@ export function Home({ navigation }: any) {
   const [week, setWeek] = useState<any>(null);  // real numbers only: /me/creator/analytics (hidden when offline or unavailable)
   useEffect(() => { if (online()) apiCall<any>('GET', '/me/creator/analytics?days=7').then(setWeek).catch(() => setWeek(null)); }, []);
   return (
-    <Screen onEndReached={endReached} onScrollY={onScrollY}>
+    <Screen onEndReached={endReached} onScrollY={onScrollY} onRefresh={pull}>
       <MotionArt slot="admin.festival_header" motionKey="admin.festival_header" kind="float" style={{ width: '100%', height: 64, marginBottom: 6 }} />
       {/* v7 Glow home: one floating top card (Me · Glow⇄Hush · Search · Pings) — Hush is reached through the switch only */}
       <View style={[s.topCard, shadow]}>

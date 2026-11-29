@@ -22,13 +22,14 @@ export function Explore({ navigation }: any) {
   // VibeReach T2: server-side trending tags for your state (GET /trends/regional, vibeloop3 #185). Falls back to the
   // tags counted from posts already on this phone when the server doesn't have it yet or you're offline.
   const [reg, setReg] = useState<{ state: string | null; tags: { key: string; pinned?: boolean }[] } | null>(null);
-  useEffect(() => { if (online()) call<any>('GET', '/trends/regional?hours=48').then(r => setReg({ state: r.state ?? null, tags: (r.tags ?? []).slice(0, 10) })).catch(() => setReg(null)); }, []);
+  const loadTrends = () => call<any>('GET', '/trends/regional?hours=48').then(r => setReg({ state: r.state ?? null, tags: (r.tags ?? []).slice(0, 10) })).catch(() => setReg(null));
+  useEffect(() => { if (online()) loadTrends(); }, []);
   const tags = useMemo(() => { const c: Record<string, number> = {}; so.posts.forEach(p => [...(p.tags ?? []), '#' + p.interest.toLowerCase()].forEach(t => t.startsWith('#') && (c[t] = (c[t] || 0) + 1))); return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 10).map(x => x[0]); }, [so.posts]);
   const hot = (reg?.tags ?? []).map(t => (t.key.startsWith('#') ? t.key : '#' + t.key).toLowerCase());
   const chips = hot.length ? [...hot, ...tags.filter(t => !hot.includes(t))].slice(0, 12) : tags;
   const grid = so.posts.filter(p => !so.blocked.includes(p.by) && p.kind !== 'thought' && (!tag || (p.tags ?? []).includes(tag) || '#' + p.interest.toLowerCase() === tag));
   return (
-    <Screen onRefresh={() => import('../lib/sync').then(m => m.bootstrap()).catch(() => {})}>
+    <Screen onRefresh={() => Promise.all([import('../lib/sync').then(m => m.pullSync()), online() ? loadTrends() : null])}>
       <Text style={[T.h1, { marginBottom: S.md }]}>{tr('nav.Explore', 'Drift')}</Text>
       <Pressable onPress={() => navigation.navigate('Search')} style={s.search} accessibilityRole="search"><Icon name="search" size={18} color={C.inkSoft} /><Text style={{ color: C.inkSoft, fontWeight: '600' }}>Seek people, Drops, #tags, Hoods…</Text></Pressable>
       {hot.length ? <Text style={[T.tiny, { marginBottom: 6 }]}>{reg?.state ? `TRENDING IN ${(stateName(reg.state) ?? reg.state).toUpperCase()}` : 'TRENDING NEAR YOU'}</Text> : null}

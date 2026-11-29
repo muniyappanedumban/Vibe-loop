@@ -28,7 +28,7 @@ export function Friends({ navigation }: any) {
   const run = (p: Promise<any>, ok: string) => p.then(() => show(ok)).catch(e => show(e.message, true));
   const besties = st.friends.filter(f => f.bestie);
   return (
-    <View style={{ flex: 1 }}><CScreen>
+    <View style={{ flex: 1 }}><CScreen onRefresh={() => chat.loadFriends()}>
       <CTop title={tr('nav.Friends', 'Squad')} right={<CIconBtn name="qr" label="My code" onPress={() => navigation.navigate('MyCode')} />} />
       <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><CInput placeholder="Add by exact @ID" value={h} onChangeText={t => setH(t.trim().toLowerCase())} autoCapitalize="none" /></View>
         <CBtn title="Add" icon="plus" onPress={() => { const v = h.trim().replace(/^@+/, ''); if (v.length < 2) { run(Promise.reject(new Error('Type their @ID first')), ''); return; } run(chat.friendRequest('@' + v), 'Friend request sent').then(() => setH('')); }} /></View>
@@ -90,7 +90,7 @@ export function Vibes({ navigation }: any) {
   if (!online()) return <SignInNeeded navigation={navigation} />;
   const mine = st.statuses.filter(x => typeof x.by === 'string' || (x.by as any).id === sess.activeId); const others = st.statuses.filter(x => !mine.includes(x));
   return (
-    <CScreen>
+    <CScreen onRefresh={() => chat.loadStatuses()}>
       <CTop title={tr('nav.Vibes', 'Moods')} />
       <OfflineNote what="Moods" />
       <CCard onPress={() => navigation.navigate('StatusCompose')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 }}>
@@ -214,7 +214,7 @@ export function Towns({ navigation }: any) {
   if (!online()) return <SignInNeeded navigation={navigation} />;
   const mine = st.towns.filter(t => t.role); const discover = st.towns.filter(t => !t.role); const hoodsNetOn = useOutbox(s => s.online); const [rulesFor, setRulesFor] = useState<string | null>(null);
   return (
-    <View style={{ flex: 1 }}><CScreen>
+    <View style={{ flex: 1 }}><CScreen onRefresh={() => chat.loadTowns()}>
       <CTop title={tr('nav.Towns', 'Hoods')} right={<View style={{ flexDirection: 'row', gap: 6 }}><CIconBtn name="speaker" label="Channels" onPress={() => navigation.navigate('Channels')} /><CIconBtn name="plus" label="Start a Hood" onPress={() => navigation.navigate('CreateTown')} /></View>} />
       <OfflineNote what="Hoods" />
       <Text style={[ct.tiny, { marginBottom: 8 }]}>YOUR HOODS · {mine.length}</Text>

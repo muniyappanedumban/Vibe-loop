@@ -62,8 +62,13 @@ export function Profile({ navigation }: any) {
   const [hlErr, setHlErr] = useState<string | null>(null);
   const loadHl = React.useCallback(() => { if (online()) call<any[]>('GET', '/users/me/highlights').then(r => { setHl((r ?? []).filter(h => h.count > 0)); setHlErr(null); }).catch((e: any) => setHlErr(e?.message || 'Could not load Glints')); }, []);
   useFocusEffect(React.useCallback(() => { loadHl(); }, [loadHl]));  // refresh after saving a highlight elsewhere
+  const pullMe = async () => {   // rejects if your Drops can't load; Glints are optional (switch may be off)
+    if (!online()) return;
+    const [r, h] = await Promise.all([call<any>('GET', '/users/me/posts'), call<any[]>('GET', '/users/me/highlights').catch(() => null)]);
+    setSrv(r); setPostsErr(null); if (h) { setHl(h.filter(x => x.count > 0)); setHlErr(null); }
+  };
   return (
-    <Screen pad={false}>
+    <Screen pad={false} onRefresh={pullMe}>
       <ProfileHero tag="CREATOR" onStat={k => navigation.navigate('FollowList', { uid: useSess.getState().activeId, tab: k === 'following' ? 'following' : 'followers', name: 'You' })}
         user={{ name: prof?.name ?? acct?.name ?? st.user.name, handle: prof?.handle ?? acct?.handle ?? st.user.handle, hue: acct?.hue ?? 280, avatar: prof?.avatar_social ?? srv?.user?.avatar, cover: prof?.cover ?? srv?.user?.cover,
           profileVideo: prof?.profile_video ?? srv?.user?.profileVideo, pronouns: prof?.pronouns, posts: dropCount, followers: srv?.user?.followers ?? 0, following: srv?.user?.following ?? so.following.length }}
