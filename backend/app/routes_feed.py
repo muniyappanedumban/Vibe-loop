@@ -145,9 +145,11 @@ def _relation(db: Session, u: M.User, t: M.User) -> dict:
     mine = select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")
     ids = db.scalars(select(M.Edge.user_id).where(M.Edge.kind == "follow", M.Edge.target == t.id, M.Edge.user_id.in_(mine))).all()
     sample = db.scalars(select(M.User).where(M.User.id.in_(ids[:20]), M.User.suspended == False).limit(3)).all() if ids else []  # noqa: E712
+    from .v2common import photo_friends
+    pf = photo_friends(db, sample)
     myf = select(M.Friend.friend_id).where(M.Friend.user_id == u.id)
     mf = db.scalar(select(func.count()).select_from(M.Friend).where(M.Friend.user_id == t.id, M.Friend.friend_id.in_(myf))) or 0
-    return {"mutuals": {"count": len(ids), "sample": [{"id": x.id, "name": x.name, "hue": x.hue, "avatar": creator_json(x, 0)["avatar"]} for x in sample]},
+    return {"mutuals": {"count": len(ids), "sample": [{"id": x.id, "name": x.name, "hue": x.hue, "avatar": creator_json(x, 0, pf)["avatar"]} for x in sample]},
             "mutualFriends": mf, "restricted": bool(db.get(M.Edge, (u.id, "restrict", t.id)))}
 
 @router.get("/users/{uid}/posts")
@@ -182,4 +184,6 @@ def search(q: str = Query(..., min_length=1, max_length=60), u: M.User = Depends
     posts = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.author_id.not_in(hide or {""}),  # noqa: E712
         func.lower(M.Post.text).like(like) | func.lower(M.Post.mood).like(like) | func.lower(M.Post.interest).like(like) | func.lower(func.coalesce(M.Post.place, "")).like(like)).order_by(M.Post.at.desc()).limit(40)).all()
     posts = [p for p in posts if can_see(db, p, u)][:20]
-    return {"q": q, "people": [{**creator_json(x, fol.get(x.id, 0)), "followState": _follow_state(db, u, x)} for x in users], "posts": posts_json(db, posts, u)}
+    from .v2common import photo_friends
+    pf = photo_friends(db, users)
+    return {"q": q, "people": [{**creator_json(x, fol.get(x.id, 0), pf), "followState": _follow_state(db, u, x)} for x in users], "posts": posts_json(db, posts, u)}
