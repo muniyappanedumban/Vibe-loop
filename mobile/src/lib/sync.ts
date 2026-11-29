@@ -42,7 +42,7 @@ export const replaceChat = (c: any) => useSocial.setState(s => ({ chats: s.chats
 const toAccount = (u: any): import('./api').Account => ({ id: u.id, handle: u.handle, name: u.name, hue: u.hue ?? 280 });
 async function finishLogin(r: any) {
   useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {});
-  await saveAccountToken(toAccount(r.user), r.token); await bootstrap(); return r.user;
+  await saveAccountToken(toAccount(r.user), r.token, r.refreshToken); await bootstrap(); return r.user;
 }
 export type OtpTicket = { sent: boolean; channel: string; to: string; expiresIn: number; demoCode?: string; resendIn?: number };
 export const requestOtp = (identifier: string) => call<OtpTicket>('POST', '/auth/otp/request', { identifier: identifier.trim() });

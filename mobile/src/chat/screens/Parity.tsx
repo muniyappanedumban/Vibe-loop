@@ -217,7 +217,7 @@ export function LiveCamera({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 30 }}>
           {shot ? <><CBtn title="Retake" kind="ghost" onPress={() => setShot(null)} /><CBtn title={busy ? 'Sending…' : convId ? 'Send Zap' : 'Use for a Drop'} onPress={send} /></>
             : <><Pressable onPress={() => setTimer(t => (t === 0 ? 3 : t === 3 ? 10 : 0))} accessibilityRole="button" accessibilityLabel={`Timer ${timer ? timer + ' seconds' : 'off'}`} style={lc.round}><Text style={{ color: '#fff', fontWeight: '800' }}>{timer ? `${timer}s` : 'Off'}</Text></Pressable>
-              <Pressable onPress={shoot} disabled={count > 0} accessibilityLabel="Take photo" style={lc.shutter} /></>}
+              <Pressable onPress={shoot} disabled={count > 0} accessibilityRole="button" accessibilityLabel="Take photo" style={lc.shutter} /></>}
         </View>
         <Text style={{ color: 'rgba(255,255,255,.7)', textAlign: 'center', fontSize: 11, marginTop: 10 }}>Lenses are colour & frame overlays. Face-tracking AR masks are planned (needs an on-device face model).</Text>
       </View>

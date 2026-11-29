@@ -240,6 +240,12 @@ def alerts(rows: list[dict], vit: dict | None = None) -> list[dict]:
     return out
 
 
+@router.get("/admin/observability/breakers")
+def breakers(staff: M.User = Depends(perm("ops.read"))):
+    """EM-21-032: circuit-breaker state per provider host in this API process (closed / open / half-open)."""
+    from .resilience import snapshot
+    return snapshot()
+
 @router.get("/admin/observability")
 def admin_observability(staff: M.User = Depends(perm("ops.read"))):
     from .db import SessionLocal
