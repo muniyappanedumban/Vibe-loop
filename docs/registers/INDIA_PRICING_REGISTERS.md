@@ -193,3 +193,12 @@ No raw card data is stored; the app never marks an order paid.
 
 ## Open items (owner)
 Approve amounts for proposed SKUs · CA review of GST rate/invoice format · live gateway keys · turn on security.stepUp.
+
+## Not checked (29 Nov 2026)
+| Item | Status |
+|---|---|
+| Translations (all languages) of price, fee and refund wording | NOT CHECKED |
+| CMS pages, announcements and other text stored in databases | NOT CHECKED |
+| Whether any "mediaent" row exists in the staging or production database (code was never merged or deployed, so none is expected) | NOT CHECKED |
+| S3: that a file row means the object exists in the bucket | NOT CHECKED |
+| Two payment webhooks on separate connections at the same moment | NOT TESTED |
