@@ -1,6 +1,6 @@
 /* Sends ONE approved payout. Shown only when the owner switched the screen on; that switch hides this screen, it doesn't block the API.
    GET/PUT /admin/payouts/send-screen[?pid=], POST /admin/payouts/{id}/send. Never a list, never more than one. */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { ApiError, ApprovalPending, api, useApi } from '../api';
 
@@ -35,13 +35,16 @@ function saysNo(e: unknown): { bad: boolean; text: string } | null {
 /** The second person confirms a send the same way: creator and amount typed, hold and dispute in view. */
 export function SendConfirm({ pid, provider, onOk }: { pid: string; provider: string; onOk: (ok: boolean) => void }) {
   const q = useApi<Info>(`/admin/payouts/send-screen?pid=${encodeURIComponent(pid)}`); const [who, setWho] = useState(''); const [amt, setAmt] = useState(''); const p = q.data?.payout;
+  const ready = !!p && !q.error && p.status === 'approved' && q.data!.providers.some(x => x.name === provider && x.configured);
+  const good = ready && who.trim() === p!.creator && amountIs(amt, p!.amount);
+  useEffect(() => { onOk(good); return () => onOk(false); }, [good]);   // what is typed HERE and now: not on mount, not after leaving, not without the payout
   if (q.error) return <p role="alert">Couldn’t load this payout, so it can’t be approved here: {q.error} <button className="btn sm ghost" onClick={q.reload}>Try again</button></p>;
   if (!p) return <p className="muted">Loading the payout…</p>;
-  const mode = q.data!.providers.find(x => x.name === provider)?.mode; const check = (w: string, a: string) => onOk(w.trim() === p.creator && amountIs(a, p.amount));
+  const mode = q.data!.providers.find(x => x.name === provider && x.configured)?.mode;
   return <div className="small"><p>Approving SENDS {rs(p.amount)} to {p.creator} with {NAME[provider] ?? provider} ({mode === 'live' ? 'LIVE: real money' : mode === 'test' ? 'test' : 'not set up now'}). The payout is {p.status}.</p>
     {p.hold ? <p role="alert"><b>Payouts on hold: {p.hold.reason}, since {when(p.hold.at)} ({p.hold.by}).</b></p> : null}{p.dispute ? <p role="alert"><b>Open dispute {p.dispute.id}, since {when(p.dispute.at)}.</b></p> : null}
-    <input aria-label={`Type the creator ${p.creator}`} placeholder={`Type ${p.creator}`} value={who} autoComplete="off" onChange={e => { setWho(e.target.value); check(e.target.value, amt); }} />
-    <input aria-label="Type the amount in rupees" placeholder={`Type ${p.amount.toFixed(2)}`} inputMode="decimal" value={amt} autoComplete="off" onChange={e => { setAmt(e.target.value); check(who, e.target.value); }} /></div>;
+    <input aria-label={`Type the creator ${p.creator}`} placeholder={`Type ${p.creator}`} value={who} autoComplete="off" onChange={e => setWho(e.target.value)} />
+    <input aria-label="Type the amount in rupees" placeholder={`Type ${p.amount.toFixed(2)}`} inputMode="decimal" value={amt} autoComplete="off" onChange={e => setAmt(e.target.value)} />{!ready ? <p role="alert">{p.status !== 'approved' ? `It can’t be sent: the payout is ${p.status}.` : 'This provider isn’t set up now, so it can’t be sent.'}</p> : null}</div>;
 }
 const amountIs = (s: string, want: number) => /^\d{1,9}(\.\d{1,2})?$/.test(s.trim()) && Math.round(Number(s) * 100) === Math.round(want * 100);
 

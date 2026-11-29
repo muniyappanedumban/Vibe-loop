@@ -16,13 +16,13 @@ export function Approvals() {
   const { Card, Pill } = KIT;
   const [status, setStatus] = useState<'pending' | 'executing' | 'unclear' | 'executed' | 'failed' | 'rejected' | 'expired' | 'closed'>('pending');
   const list = useApi<Req[]>(`/admin/approvals/requests?status=${status}`);
-  const [ok, setOk] = useState<Record<string, boolean>>({});
+  const [ok, setOk] = useState<Record<string, boolean>>({}); const [round, setRound] = useState(0);   // round: every attempt asks for the typing again
   const need = useApi<{ stuck: number; unclear: number }>('/admin/approvals/attention');
   const [notes, setNotes] = useState<Record<string, string>>({}); const [busy, setBusy] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const act = async (r: Req, what: 'approve' | 'reject' | 'cancel' | 'close') => {
     setBusy(r.id); setMsg(null);
     try { const x = await api<Req>(`/admin/approvals/requests/${r.id}/${what}`, { method: 'POST', body: what === 'cancel' ? undefined : { note: notes[r.id] ?? '' } }); setMsg(`${ACTION[r.action] ?? r.action}: ${what === 'approve' ? (x.status === 'executed' ? 'approved and carried out' : x.status === 'failed' ? 'approved, but it was refused and nothing was done. See Failed' : x.status === 'unclear' ? 'approved, but there is no clear result: it may or may not have been done. See Unclear before asking again' : `approved; it is now ${x.status}`) + (x.result && (x.result as { error?: string }).error ? `. ${(x.result as { error?: string }).error}` : '') : what === 'reject' ? 'rejected' : what === 'close' ? 'Closed. Closing carried nothing out; what happened before stays as you noted it.' : 'cancelled'}`); list.reload(); need.reload(); }
-    catch (e) { setMsg((e as Error).message); } finally { setBusy(null); }
+    catch (e) { setMsg((e as Error).message); } finally { setBusy(null); setOk({}); setRound(n => n + 1); }
   };
   return (
     <div className="grid">
@@ -45,7 +45,7 @@ export function Approvals() {
                 ) : (
                   <div className="row" style={{ gap: 6, alignItems: 'center' }}>
                     <input aria-label={`Note for ${r.id}`} placeholder="Note (needed to reject)" value={notes[r.id] ?? ''} onChange={e => setNotes(n => ({ ...n, [r.id]: e.target.value }))} style={{ minWidth: 170 }} />
-                    {r.target === 'payout.send' ? <SendConfirm pid={String((r.payload as { pid?: string })?.pid ?? '')} provider={String((r.payload as { provider?: string })?.provider ?? '')} onOk={v => setOk(o => ({ ...o, [r.id]: v }))} /> : null}
+                    {r.target === 'payout.send' ? <SendConfirm key={`${r.id}:${round}`} pid={String((r.payload as { pid?: string })?.pid ?? '')} provider={String((r.payload as { provider?: string })?.provider ?? '')} onOk={v => setOk(o => ({ ...o, [r.id]: v }))} /> : null}
                     <button className="btn sm prism" disabled={busy === r.id || (r.target === 'payout.send' && !ok[r.id])} onClick={() => act(r, 'approve')}>{r.target === 'payout.send' ? 'Approve and send' : 'Approve'}</button>
                     <button className="btn sm ghost" disabled={busy === r.id || (notes[r.id] ?? '').trim().length < 3} onClick={() => act(r, 'reject')}>Reject</button>
                   </div>)}</td>
