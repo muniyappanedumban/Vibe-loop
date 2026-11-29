@@ -149,3 +149,18 @@ def test_lists_hide_both_directions(client, me, a, b):
     for p, i in paths: assert i in get(p), f"{p} should list {i} before the block"
     block(a, b)
     for p, i in paths: assert i not in get(p), f"{p} still lists {i}"
+
+
+def test_my_likes_pages_are_full_and_complete(client, me):
+    """65 likes; some by someone blocked, some not for me: every page but the last is full and nothing is skipped or repeated."""
+    block(ME, OTHER); base = M.now_ms() + 100_000; want = []
+    for i in range(65):
+        kind = i % 5     # 0: blocked author, 1: scheduled, others: fine
+        pid = f"p_lk{i:02d}"; put(M.Post(id=pid, author_id=OTHER if kind == 0 else "u3", kind="thought", text="x", publish_at=base * 2 if kind == 1 else None),
+                                  M.PostReaction(user_id=ME, post_id=pid, key="spark", at=base - i // 3))     # thirds share a millisecond
+        if kind > 1: want.append(pid)
+    got, cur, sizes = [], 0, []
+    for _ in range(12):
+        r = client.get(f"/me/likes?cursor={cur}", headers=me).json(); got += [p["id"] for p in r["items"]]; sizes.append(len(r["items"])); cur = r["nextCursor"]
+        if cur is None: break
+    assert all(n == 20 for n in sizes[:-1]) and sizes[-1] > 0 and sorted(p for p in got if p.startswith("p_lk")) == sorted(want) and len(got) == len(set(got))
