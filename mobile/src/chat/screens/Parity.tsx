@@ -190,7 +190,7 @@ export function LiveCamera({ navigation, route }: any) {
   const [perm, ask] = Cam ? Cam.useCameraPermissions() : [null, async () => null];
   const [facing, setFacing] = useState<'front' | 'back'>('front'); const [lens, setLens] = useState<string>(LENSES[0].key); const [shot, setShot] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const ref = useRef<any>(null);
-  // Magic filters (#329): shown only when the server offers them; the look is baked into a new private photo server-side
+  // Magic filters (#329): shown only when the server offers them; the look is baked into a new unpublished photo server-side (open by its exact URL until it is sent)
   const [magic, setMagic] = useState<{ id: string; label: string }[]>([]); const [magicUrl, setMagicUrl] = useState<string | null>(null); const [magicBusy, setMagicBusy] = useState<string | null>(null);
   useEffect(() => { if (online()) call<any[]>('GET', '/media/magic/filters').then(setMagic).catch(() => setMagic([])); }, []);
   const applyMagic = async (f: string) => {
