@@ -17,7 +17,9 @@ def test_switch_off_by_default(client, riya):
 
 def test_loop_extras_flow(client, riya, monkeypatch):
     monkeypatch.setitem(BASE["features"], "loopExtras", True)
-    l = _loop(client, riya); lid = l["id"]; m0 = l["members"][0]["id"]
+    l = _loop(client, riya); lid = l["id"]; m0 = "m0"
+    from tests.test_api import join
+    join(lid, *(f"m{i}" for i in range(6)))
     fan = login(client, "fan0@demo.vibeloop.app"); fan1 = login(client, "fan1@demo.vibeloop.app")
     assert m0 == "m0"
     # Q&A: member asks, owner answers, other members see only answered ones and never the asker

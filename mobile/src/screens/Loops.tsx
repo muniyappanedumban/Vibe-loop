@@ -11,7 +11,7 @@ import { Vibe, VIBE_META, VibeKind } from '../components/Vibe';
 import { useStore } from '../store/useStore';
 import { loopScore, breakdown, loopHealth, sentiment, counted } from '../lib/score';
 import { ago, HOUR } from '../lib/util';
-import { online } from '../lib/api';
+import { online, useSession } from '../lib/api';
 import { must, replaceLoop } from '../lib/sync';
 
 const STATUS: Record<string, { label: string; color: string; bg: string }> = {
@@ -217,16 +217,23 @@ export function FanReact({ navigation, route }: any) {
   const [anon, setAnon] = useState(false);
   const [as, setAs] = useState(10);
   const { toast, show } = useToast();
+  const me = useSession(x => x.activeId);
   if (!l) return null;
+  const mine = online() ? (l.members.some(x => x.id === me) ? me : null) : undefined;   // signed in: only for oneself, and only as a member. undefined: the demo
   const d = l.drafts.find(x => x.version === ver) ?? l.drafts[0];
   const memberPool = st.loops.flatMap(x => x.members);
   const submit = async () => {
     if (!kind) return show('Pick a Vibe first', 'err');
+    if (mine !== undefined) {
+      if (!mine) return;
+      try { replaceLoop(await must('POST', `/loops/${l.id}/reactions`, { version: ver, kind, text, anonymous: anon })); } catch (e: any) { return show(e.message, 'err'); }
+      setKind(null); setText(''); return show('Reaction sent');
+    }
+    if (!l.members.length) return;
     let m = l.members[as % l.members.length];
     // try each member until one hasn't reacted to this version (testing as several fans on one device)
     for (let i = 0; i < l.members.length; i++) { const c = l.members[(as + i) % l.members.length]; if (!l.reactions.some(r => r.memberId === c.id && r.version === ver)) { m = c; break; } }
-    if (online()) { try { replaceLoop(await must('POST', `/loops/${l.id}/reactions`, { memberId: m.id, version: ver, kind, text, anonymous: anon })); } catch (e: any) { return show(e.message, 'err'); } }
-    else { const r = st.react(l.id, { memberId: m.id, version: ver, kind, text, anonymous: anon }); if (!r.ok) return show(r.reason!, 'err'); }
+    { const r = st.react(l.id, { memberId: m.id, version: ver, kind, text, anonymous: anon }); if (!r.ok) return show(r.reason!, 'err'); }
     setAs(as + 1); setKind(null); setText(''); show(`Reaction sent as ${anon ? 'Anonymous' : m.name}`);
   };
   return (
@@ -258,8 +265,8 @@ export function FanReact({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
           <Toggle value={anon} onChange={setAnon} label="Anonymous" /><Text style={{ color: '#fff', fontWeight: '700' }}>Send anonymously</Text>
         </View>
-        <Btn title="Send reaction" icon="send" kind="lime" onPress={submit} />
-        <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11, marginTop: 10, textAlign: 'center' }}>Testing mode: you're recording reactions on behalf of Loop members (server-verified when signed in). Low-effort replies (1–2 characters) do not count toward the score.</Text>
+        {mine === null ? <Text style={{ color: '#fff', fontWeight: '700' }}>This is what your members see. They react in their own app: nobody can react for them.</Text> : <Btn title="Send reaction" icon="send" kind="lime" onPress={submit} />}
+        {mine === undefined ? <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11, marginTop: 10, textAlign: 'center' }}>Testing mode: you're recording reactions on behalf of Loop members (server-verified when signed in). Low-effort replies (1–2 characters) do not count toward the score.</Text> : null}
       </Screen>
       {toast}
     </View>

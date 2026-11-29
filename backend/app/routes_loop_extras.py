@@ -253,7 +253,8 @@ def decide(lid: str, uid: str, b: dict = Body(...), u: M.User = Depends(current_
     if ok:
         if len(l.members or []) >= l.size_limit: raise HTTPException(409, "This Loop is full")
         x = db.get(M.User, uid)
-        if not x: raise HTTPException(404, "User not found")
+        from .v2common import blocked_between
+        if not x or x.suspended or blocked_between(db, u.id, x.id): raise HTTPException(404, "User not found")   # blocked since they asked
         l.members = [*(l.members or []), {"id": x.id, "name": x.name, "hue": x.hue, "joinedAt": M.now_ms()}]
     r["status"] = "approved" if ok else "declined"; _put(db, "join", lid, {**cur, "requests": reqs})
     _notice(db, uid, "You're in the Loop" if ok else "Your request to join wasn't accepted", l.title if ok else "", lid)

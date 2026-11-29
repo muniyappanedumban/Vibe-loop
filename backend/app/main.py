@@ -322,10 +322,9 @@ def paid_loops_on(db: Session, u: M.User):
 def create_loop(b: LoopIn, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
     small_dict(b.draft, "draft")
     if b.paidOnly: paid_loops_on(db, u)
-    fans = db.scalars(select(M.User).where(M.User.role == "fan").limit(6)).all()
     if b.id and db.get(M.Loop, b.id): raise HTTPException(409, "Loop id exists")
     l = M.Loop(id=b.id or M.nid("loop"), owner_id=u.id, title=b.title, template=b.template, size_limit=max(8, min(50, b.sizeLimit)), min_score=b.minScore, paid_only=b.paidOnly,
-               drafts=[{**b.draft, "version": "A"}], members=[{"id": f.id, "name": f.name, "hue": f.hue, "joinedAt": f.created_at} for f in fans],
+               drafts=[{**b.draft, "version": "A"}], members=[],   # nobody is a member without having joined
                dna={"mood": "New", "energy": 50, "depth": 50, "pace": 50})
     db.add(l); db.flush(); audit(db, u.handle, "loop.create", b.title); db.commit()
     return loop_json(db, l)
@@ -361,7 +360,7 @@ def clone(loop_id: str, b: dict | None = None, u: M.User = Depends(require("crea
     cid = (b or {}).get("id")   # optional client id (offline outbox): same rules as LoopIn.id, and never someone else's
     if cid is not None and (not isinstance(cid, str) or not re.fullmatch(r"[\w-]{3,40}", cid)): raise HTTPException(422, "Bad loop id")
     if cid and db.get(M.Loop, cid): raise HTTPException(409, "Loop id exists")
-    c = M.Loop(id=cid or M.nid("loop"), owner_id=u.id, title=l.title + " (clone)", template=l.template, size_limit=l.size_limit, min_score=l.min_score, drafts=l.drafts, members=l.members, dna=l.dna, notes=l.notes)
+    c = M.Loop(id=cid or M.nid("loop"), owner_id=u.id, title=l.title + " (clone)", template=l.template, size_limit=l.size_limit, min_score=l.min_score, drafts=l.drafts, members=[], dna=l.dna, notes=l.notes)   # they joined the other one, not this
     db.add(c); db.flush(); audit(db, u.handle, "loop.clone", l.id); db.commit(); return loop_json(db, c)
 class ReactIn(BaseModel): memberId: str | None = Field(default=None, max_length=40); version: str = Field(max_length=1); kind: str = Field(max_length=10); text: str = Field(default="", max_length=500); anonymous: bool = False
 @app.post("/loops/{loop_id}/reactions")
@@ -370,9 +369,11 @@ def react(loop_id: str, b: ReactIn, u: M.User = Depends(current_user), db: Sessi
     if not l: raise HTTPException(404, "Loop not found")
     from .routes_loop_extras import prune_gifts; prune_gifts(db, l)
     members = [m["id"] for m in l.members]
-    if u.id in members: member = u.id                                   # a real member reacting
-    elif l.owner_id == u.id and b.memberId in members: member = b.memberId  # creator recording a member's reaction (testing mode)
-    else: raise HTTPException(403, "Only Loop members can react")
+    # Only oneself: the score opens the public release, so nobody, the creator least of all, records somebody else's reaction.
+    if u.id not in members: raise HTTPException(403, "Only Loop members can react, each for themselves")
+    if b.memberId is not None and b.memberId != u.id: raise HTTPException(403, "You can only react for yourself")
+    if u.id == l.owner_id: raise HTTPException(403, "The creator of a Loop doesn't react to it")
+    member = u.id
     if l.status != "testing": raise HTTPException(409, "This Loop is locked — reactions are closed.")
     if b.kind not in ("share", "skip", "work", "forme") or b.version not in [d["version"] for d in l.drafts]: raise HTTPException(400, "Invalid reaction")
     if db.scalar(select(M.Reaction).where(M.Reaction.loop_id == l.id, M.Reaction.member_id == member, M.Reaction.version == b.version)): raise HTTPException(409, "You already reacted to this version.")
