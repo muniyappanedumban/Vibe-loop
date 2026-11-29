@@ -76,7 +76,7 @@ def use_totp(db: Session, u: M.User, code: str) -> bool:
     had = M.KV.value["step"].as_string()
     q = insert(M.KV).values(ns=TOTP_NS, key=u.id, value={"step": step})
     q = q.on_conflict_do_update(index_elements=[M.KV.ns, M.KV.key], set_={"value": {"step": step}}, where=case((had.regexp_match("^[0-9]{1,15}$"), cast(had, BigInteger) < step), else_=False))   # a damaged row refuses
-    return db.execute(q).rowcount == 1
+    return db.scalar(q.returning(M.KV.key)) is not None      # a row comes back only if it was written; the driver gives no rowcount for this statement
 
 def clear_second_factor(db: Session, u: M.User):
     """Staff reset: off, and the used-step row goes too, so a damaged one can't lock the person out."""
