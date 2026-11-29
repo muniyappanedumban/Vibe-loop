@@ -26,6 +26,7 @@ export async function bootstrap() {
   call<any>('GET', '/follow/requests').then(r => useSocial.setState({ requested: (r.outgoing ?? []).map((x: any) => x.user?.id).filter(Boolean) })).catch(() => useSocial.setState({ requested: [] }));
 }
 /** Pull to refresh: unlike refresh() it rejects on failure, so the screen can say so instead of looking refreshed. */
+/** Only for a screen that shows the Blinks: /bootstrap bills an advertiser for every boosted Blink it answers with. */
 export const pullSync = (): Promise<void> => (online() ? bootstrap() : Promise.resolve());
 export function refresh() { if (!online()) return Promise.resolve(); return (refreshing ??= bootstrap().catch(e => { useSession.setState({ error: e.message }); }).finally(() => { refreshing = null; })); }
 

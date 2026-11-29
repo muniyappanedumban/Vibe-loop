@@ -120,8 +120,9 @@ export function SpeakUp({ route, navigation }: any) {
   const [mineSt, setMineSt] = useState<{ loading: boolean; err: string | null; done: boolean }>({ loading: false, err: null, done: false });
   const loadMine = () => { if (!online()) return; setMineSt(x => ({ ...x, loading: true, err: null })); call<any[]>('GET', '/speakup/mine').then(r => { setMine(r); setMineSt({ loading: false, err: null, done: true }); }).catch((e: any) => setMineSt({ loading: false, err: e?.message || 'Could not load your tickets', done: false })); };
   useEffect(() => { if (tab === 'mine') loadMine(); }, [tab]);
+  const pullMine = async () => { setMine(await call<any[]>('GET', '/speakup/mine')); setMineSt({ loading: false, err: null, done: true }); };
   return (
-    <View style={{ flex: 1 }}><Screen>{sent ? <Fx on={moSent} kind="rise" trigger={sent} style={{ position: 'absolute', right: 24, top: 90, zIndex: 9 }}><Text style={{ fontSize: 30 }} accessibilityElementsHidden importantForAccessibility="no">✉️</Text></Fx> : null}
+    <View style={{ flex: 1 }}><Screen onRefresh={tab === 'mine' ? pullMine : undefined}>{sent ? <Fx on={moSent} kind="rise" trigger={sent} style={{ position: 'absolute', right: 24, top: 90, zIndex: 9 }}><Text style={{ fontSize: 30 }} accessibilityElementsHidden importantForAccessibility="no">✉️</Text></Fx> : null}
       <Header title="Speak Up" sub="Reports are private. A person on our team reviews them." />
       <AvailabilityBadge />
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}><Chip label="New report" active={tab === 'new'} onPress={() => setTab('new')} /><Chip label="My tickets" active={tab === 'mine'} onPress={() => setTab('mine')} /></View>
@@ -234,9 +235,11 @@ export function ProductView({ navigation, route }: any) {
   const loadProduct = () => { setPSt({ loading: true, err: null }); call<any[]>('GET', '/store').then(xs => { const hit = xs.find(x => x.id === id); setP(hit ?? null); setPSt({ loading: false, err: hit ? null : 'This product is no longer available.' }); }).catch((e: any) => setPSt({ loading: false, err: e?.message || 'Could not load this product' })); };
   const loadAll = () => { if (!p) loadProduct(); if (f.productReviews !== false) load(); };
   useEffect(() => { loadAll(); }, [id]);
-  if (!p) return <Screen><Header title="Product" /><LoadState loading={pSt.loading} err={pSt.err} onRetry={loadAll} /></Screen>;
+  // What is typed and the stars stay. Both are tried; one that fails makes the pull fail, and what was shown stays.
+  const pull = async () => { const all = await Promise.allSettled([call<any[]>('GET', '/store').then(xs => { const hit = xs.find(x => x.id === id); if (hit) { setP(hit); setPSt({ loading: false, err: null }); } else { setP(null); setPSt({ loading: false, err: 'This product is no longer available.' }); } }), f.productReviews !== false ? call<any>('GET', `/store/products/${id}/reviews`).then(x => { setR(x); setRevErr(null); }) : null]); const bad = all.find((r): r is PromiseRejectedResult => r.status === 'rejected'); if (bad) throw bad.reason; };
+  if (!p) return <Screen onRefresh={pull}><Header title="Product" /><LoadState loading={pSt.loading} err={pSt.err} onRetry={loadAll} /></Screen>;
   return (
-    <View style={{ flex: 1 }}><Screen>
+    <View style={{ flex: 1 }}><Screen onRefresh={pull}>
       <Header title={p.title} sub={`by ${creator(p.creatorId).name}`} />
       <Media uri={mediaUri(p.mediaUrl)} hue={(p.title.length * 37) % 360} h={200} radius={18} />
       <Swing motionKey="glow.shop_item" style={{ alignSelf: 'flex-start', marginTop: 12 }}><Text style={T.h1}>{p.price.amount === 0 ? 'Free' : p.price.display}</Text></Swing>

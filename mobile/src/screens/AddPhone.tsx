@@ -13,6 +13,7 @@ export function AddPhone({ navigation, route }: any) {
   const [phone, setPhone] = useState(''); const [ticket, setTicket] = useState<any>(null); const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false); const [wait, setWait] = useState(0); const { toast, show } = useToast();
   useEffect(() => { call<any>('GET', '/me/contact').then(setCur).catch(() => setCur({ phone: null, phoneVerified: false })); }, []);
+  const pull = async () => { setCur(await call<any>('GET', '/me/contact')); };   // the number and code being typed stay
   useEffect(() => { if (!wait) return; const t = setTimeout(() => setWait(w => w - 1), 1000); return () => clearTimeout(t); }, [wait]);
   const send = async () => {
     setBusy(true);
@@ -25,7 +26,7 @@ export function AddPhone({ navigation, route }: any) {
     catch (e: any) { show(e.message, 'err'); setCode(''); } finally { setBusy(false); }
   };
   return (
-    <View style={{ flex: 1 }}><Screen>
+    <View style={{ flex: 1 }}><Screen onRefresh={pull}>
       <Header title={cur?.phoneVerified ? 'Phone number' : 'Add your phone'} sub={required ? 'Needed to keep using VibeLoop' : 'Sign in by SMS and recover your account more easily'} />
       {cur?.phoneVerified ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{cur.phone}</Text><Text style={T.small}>Verified. To change it, enter a new number below — we'll text a code to the new number.</Text></Card> : null}
       {!ticket ? (<>

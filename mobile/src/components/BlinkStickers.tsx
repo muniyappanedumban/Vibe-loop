@@ -107,6 +107,7 @@ function BlinkStickersEditScreen({ route }: any) {
   const [emoji, setEmoji] = useState('😍'); const [hours, setHours] = useState(24); const [url, setUrl] = useState('https://'); const [label, setLabel] = useState('');
   const [resp, setResp] = useState<Record<string, any[]>>({}); const [err, setErr] = useState('');
   const load = () => call<Sticker[]>('GET', `/sparks/${id}/stickers`).then(setItems).catch(e => setErr(e.message));
+  const pull = async () => { setItems(await call<Sticker[]>('GET', `/sparks/${id}/stickers`)); setErr(''); };   // what is typed stays
   useEffect(() => { if (online()) load(); else setErr('Sign in to add stickers.'); }, [id]);
   const add = async () => {
     const body: any = { kind, prompt };
@@ -119,7 +120,7 @@ function BlinkStickersEditScreen({ route }: any) {
   };
   const showResp = (sid: string) => call<any[]>('GET', `/stickers/${sid}/responses`).then(r => setResp(x => ({ ...x, [sid]: r }))).catch(e => show(e.message, 'err'));
   return (
-    <Screen>
+    <Screen onRefresh={pull}>
       <Header title="Blink stickers" sub="Up to 3 per Blink. Answers are visible only to you." />
       {err ? <Text style={[T.small, { textAlign: 'center', marginTop: 20 }]}>{err}</Text> : null}
       {items.map(s => (
