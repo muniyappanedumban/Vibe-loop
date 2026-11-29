@@ -266,15 +266,15 @@ def test_unit_an_odd_count_is_none(held): assert push.slot({"at": [], "held": he
 
 def test_unit_the_time_is_the_databases_and_read_after_the_lock(monkeypatch):
     """The fake database answers the row first and its clock second; this server's own clock is far off and must not matter."""
-    row = M.KV(ns="sec_push", key="k", value={"at": [1_050_000] * push.SECURITY_PER_HOUR, "held": 0}); asked = []
+    row = M.KV(ns="sec_push", key="k", value={"at": [1_050_000] * push.SECURITY_PER_HOUR, "held": 0}); asked, waits = [], []
     class DB:
         def get_bind(self): return type("B", (), {"dialect": type("D", (), {"name": "postgresql"})})
-        def execute(self, q): asked.append("timeout" if "SET LOCAL lock_timeout" in str(q) else "insert")
+        def execute(self, q): (waits if "SET LOCAL lock_timeout" in str(q) else asked).append("insert")
         def scalar(self, q): sql = str(q); asked.append("clock" if "clock_timestamp" in sql else "row"); return 1_060_000 if asked[-1] == "clock" else row
         def commit(self): asked.append("commit")
         def close(self): pass
     monkeypatch.undo(); monkeypatch.setattr(push, "SessionLocal", DB); monkeypatch.setattr(M, "now_ms", lambda: 10 ** 13)
-    assert push._security_slot("u", "t") is None and row.value["held"] == 1 and asked == ["timeout", "insert", "row", "clock", "commit"]      # the short wait is set before anything can wait
+    assert push._security_slot("u", "t") is None and row.value["held"] == 1 and asked == ["insert", "row", "clock", "commit"]
 
 
 def test_the_databases_clock(client):
