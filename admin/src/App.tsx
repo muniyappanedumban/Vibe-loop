@@ -2,6 +2,7 @@ import { Fragment, createContext, useContext, useEffect, useMemo, useReducer, us
 import { MADE_BY } from './madeBy';
 import { Blueprint } from './pages/Blueprint';
 import { KycDesk } from './pages/KycDesk';
+import { AppFamily } from './pages/AppFamily';
 import { Approvals } from './pages/Approvals';
 import { TxMonitor } from './pages/TxMonitor';
 import { Retention } from './pages/Retention';
@@ -40,6 +41,7 @@ import { Icon, Logo } from './icons';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS, vibemojiSvg } from './vibemoji';
 import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
+import { NAV_GROUPS, HELP, groupOf, loadFavs, saveFavs } from './nav';
 import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode } from './api';
 import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import { BiPage } from './pages/BiPage';
@@ -137,6 +139,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['plugs', 'Plugs'],
   ['allkeys', 'All Keys'],
   ['promos', 'Promos'],
+  ['appfamily', 'Our Apps'],
   ['uploads', 'Uploads'],
   ['pages', 'Page Studio'],
   ['blog', 'The Loopdown / Fresh Wire'],
@@ -157,10 +160,11 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['emoji', 'VibeMoji Vault'],
   ['features', 'Trendcheck'],
   ['search', 'Seek'],
-  ['learn', 'Levelup'],
+  ['learn', 'Admin Academy'],
 ] as const;
 /** Permission each admin page needs (read). Pages not listed are open to every staff role. Mirrors the server's perm() checks. */
 const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
+  appfamily: 'marketing.read',
   users: 'users.read',
   moderation: 'moderation.read',
   payouts: 'finance.read',
@@ -260,7 +264,6 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
 };
 type MyPerms = { role: string; perms: string[]; granular: boolean };
 const PermCtx = createContext<MyPerms | null>(null);
-const NAV_HEADINGS: Partial<Record<string, string>> = { navigation: 'App control', otp: 'Identity & chat', realtime: 'Live & reach', finance: 'Money & growth', promos: 'Brand & community', pages: 'Content & trust', settings: 'Platform' };
 type Slug = typeof PAGES[number][0];
 
 const money = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });  // India only (owner 29 Nov)
@@ -1204,6 +1207,9 @@ const CFG_DEFAULTS: J = {
   modules: { social: true, chat: true },
   nav: { social: navDef([['Home', 'Home', 'home'], ['Explore', 'Explore', 'compass'], ['Create', 'Create', 'plus'], ['Motion', 'Motion', 'play'], ['Profile', 'Profile', 'user']]),
     chat: navDef([['Chats', 'Chats', 'message'], ['Friends', 'Friends', 'users'], ['Vibes', 'Vibes', 'sparkle'], ['Towns', 'Towns', 'town'], ['ChatMe', 'Me', 'user']]) },
+  // V2 §0.2 tab sets (vlq #350), used only while features.navV2 is on
+  navV2: { social: navDef([['Today', 'Today', 'home'], ['Explore', 'Explore', 'compass'], ['Create', 'Create', 'plus'], ['Spaces', 'Spaces', 'town'], ['Me', 'Me', 'user']]),
+    chat: navDef([['Inbox', 'Inbox', 'message'], ['Rooms', 'Rooms', 'town'], ['Work', 'Work', 'users'], ['VaultTab', 'Vault', 'sparkle'], ['HushMe', 'Me', 'user']]) },
   screens: {}, features: Object.fromEntries(FEATURE_KEYS.map(k => [k, true])),
   limits: { maxAccounts: 5, maxGroupSize: 50, statusHours: 24, editWindowMin: 15, undoWindowMin: 60 }, fees: { platformFee: 0.08 }, languages: { strings: {} }, moduleNames: { social: 'Glow', chat: 'Hush' },
 };
@@ -1327,6 +1333,7 @@ function NavigationPage() {
     <LayerBar e={e} note={e.isLang ? 'A language layer can only rename items; renames are saved as nav.<Key> strings.' : 'Item order, on/off and labels are saved as the full nav list for this layer.'} />
     <ModuleNames e={e} />
     <div className="grid g2">{MODS.map(m => <NavModule key={m} e={e} mod={m} />)}</div>
+    {!e.isLang && <NavV2 e={e} />}
   </>}</Gate>;
 }
 /** Module names shown in the app's D-Switch and titles (moduleNames, or module.* strings on a language layer). */
@@ -1366,10 +1373,10 @@ function ModuleNames({ e }: { e: LE }) {
     </div>
   </Card>;
 }
-function NavModule({ e, mod }: { e: LE; mod: typeof MODS[number] }) {
-  const items: J[] = e.eff.nav[mod];
+function NavModule({ e, mod, field = 'nav' }: { e: LE; mod: typeof MODS[number]; field?: 'nav' | 'navV2' }) {
+  const items: J[] = e.eff[field]?.[mod] ?? CFG_DEFAULTS[field][mod];
   const modOn = e.eff.modules[mod] !== false;
-  const write = (list: J[]) => e.upd(d => { d.nav ??= {}; d.nav[mod] = list.map((x, i) => ({ key: x.key, label: x.label, icon: x.icon, enabled: x.enabled !== false, order: i + 1 })); });
+  const write = (list: J[]) => e.upd(d => { d[field] ??= {}; d[field][mod] = list.map((x, i) => ({ key: x.key, label: x.label, icon: x.icon, enabled: x.enabled !== false, order: i + 1 })); });
   const move = (i: number, dir: number) => { const l = [...items]; [l[i], l[i + dir]] = [l[i + dir], l[i]]; write(l); };
   const setLabel = (i: number, label: string) => e.isLang
     ? e.upd(d => { d.languages ??= {}; d.languages.strings ??= {}; d.languages.strings['nav.' + items[i].key] = label; })
@@ -1386,6 +1393,15 @@ function NavModule({ e, mod }: { e: LE; mod: typeof MODS[number] }) {
       <Toggle label={`${it.key} enabled`} on={it.enabled !== false} disabled={e.isLang} onClick={() => write(items.map((x, j) => j === i ? { ...x, enabled: x.enabled === false } : x))} />
     </div>)}
     <TabBar items={items} />
+  </Card>;
+}
+/** V2 §0.2 tab sets (vlq #350): one switch, then the same editor over navV2. Old tab deep links map to the new tabs. */
+function NavV2({ e }: { e: LE }) {
+  const on = e.eff.features?.navV2 === true;
+  return <Card title="V2 tab sets (Today · Explore · Create · Spaces · Me / Inbox · Rooms · Work · Vault · Me)" extra={<div className="row"><Src set={e.draft.features && 'navV2' in e.draft.features} /><span className="small muted">{on ? 'On' : 'Off'}</span>
+    <Toggle label="V2 tab sets" on={on} onClick={() => e.upd(d => { d.features = { ...(d.features ?? {}), navV2: !on }; })} /></div>}>
+    <p className="note"><code>features.navV2</code> — off by default. While on, these lists replace the bottom tabs above for this layer; links to old tabs (Hub, Hush chats, Hoods, Me) open the matching new tab. Saved and audited like any layer edit.</p>
+    <div className="grid g2">{MODS.map(m => <NavModule key={m} e={e} mod={m} field="navV2" />)}</div>
   </Card>;
 }
 function TabBar({ items }: { items: J[] }) {
@@ -2669,8 +2685,34 @@ GUIDES.push(
     <>Keep <code>features.push</code> on in Feature Dials. FCM tokens are stored but not sent to yet — use Expo tokens.</>,
     <>In Push Center enter a member’s user id and press <b>Send test</b>; the result and any Expo error appear in Recent sends.</>] },
 );
+/** §05 sidebar: group headers in spec order, a filter box and starred favourites (kept on this browser). */
+function SideNav({ pages, slug, badge }: { pages: (readonly [string, string])[]; slug: string; badge: Partial<Record<string, number>> }) {
+  const [f, setF] = useState(''); const [favs, setFavs] = useState<string[]>(loadFavs);
+  const toggle = (k: string) => { const n = favs.includes(k) ? favs.filter(x => x !== k) : [...favs, k]; setFavs(n); saveFavs(n); };
+  const ql = f.trim().toLowerCase();
+  const shown = pages.filter(([k, l]) => !ql || l.toLowerCase().includes(ql) || k.includes(ql) || (HELP[k] ?? '').toLowerCase().includes(ql));
+  const link = ([k, l]: readonly [string, string]) => <span key={k} className="sidenavrow"><a href={'#/' + k} aria-current={k === slug ? 'page' : undefined} className={k === slug ? 'on' : ''}><Icon name={k} /><span>{l}</span>{!!badge[k] && <em>{badge[k]}</em>}</a>
+    <button className="star" onClick={() => toggle(k)} aria-label={(favs.includes(k) ? 'Unstar ' : 'Star ') + l} aria-pressed={favs.includes(k)}>{favs.includes(k) ? '★' : '☆'}</button></span>;
+  const fav = shown.filter(([k]) => favs.includes(k));
+  return <nav>
+    <input className="navfilter" aria-label="Filter admin pages" placeholder="Find a page…" value={f} onChange={e => setF(e.target.value)} />
+    {fav.length ? <><h6 className="navh">Favourites</h6>{fav.map(link)}</> : null}
+    {[...NAV_GROUPS, 'Other' as const].map(g => { const items = shown.filter(([k]) => groupOf(k) === g); return items.length ? <Fragment key={g}><h6 className="navh">{g}</h6>{items.map(link)}</Fragment> : null; })}
+  </nav>;
+}
+
 function LearnPage() {
+  const { sub, q } = useContext(RouteCtx); const [qq, setQq] = useState(q);
+  const label = (k: string) => PAGES.find(p => p[0] === k)?.[1] ?? k;
+  const hits = (qq.trim() ? PAGES.map(([k]) => [k, HELP[k] ?? ''] as const).filter(([k, t]) => (label(k) + ' ' + t + ' ' + groupOf(k)).toLowerCase().includes(qq.trim().toLowerCase())) : []);
+  if (sub && PAGES.some(p => p[0] === sub)) return <Card title={`Help · ${label(sub)}`} extra={<Pill tone="violet">{groupOf(sub)}</Pill>}>
+    <p>{HELP[sub] ?? 'No guide written for this page yet.'}</p>
+    <p className="small muted">Safe steps: read the page first, and write a clear reason where one is asked for. Zone, tier and language layers can override base values; use Preview Room to check what a user sees.</p>
+    <div className="row mt" style={{ gap: 8 }}><a className="btn sm prism" href={'#/' + sub}>Open {label(sub)} →</a><a className="btn sm ghost" href="#/learn">All guides</a></div></Card>;
   return <>
+    <Card title="Search the guides"><form onSubmit={e => { e.preventDefault(); location.hash = '#/learn?q=' + encodeURIComponent(qq.trim()); }}><input aria-label="Search guides" value={qq} onChange={e => setQq(e.target.value)} placeholder="e.g. refunds, zones, push" /></form>
+      {qq.trim() ? hits.length ? <ul className="small mt">{hits.map(([k, t]) => <li key={k}><a href={'#/learn/' + k}><b>{label(k)}</b></a> · {groupOf(k)} — {t}</li>)}</ul> : <p className="muted mt">No guide matches.</p> : null}</Card>
+    <div className="grid g2">{[...NAV_GROUPS, 'Other' as const].map(g => { const ks = PAGES.filter(p => groupOf(p[0]) === g); return ks.length ? <Card key={g} title={g}><ul className="small">{ks.map(([k, l]) => <li key={k}><a href={'#/learn/' + k}>{l}</a> — {HELP[k] ?? ''}</li>)}</ul></Card> : null; })}</div>
     <Card className="learnhero"><span className="eyebrow">Staff guides</span><h2>How VibeLoop admin works</h2><p className="muted">Short how-tos for the jobs staff do most. Each one links to the page where you do it.</p></Card>
     <div className="grid g2">{GUIDES.map(g => <Card key={g.t} title={g.t} extra={<Icon name={g.icon} />}><ol className="steps">{g.steps.map((s, i) => <li key={i}>{s}</li>)}</ol><a className="btn sm ghost mt" href={g.href}>{g.link} →</a></Card>)}</div>
   </>;
@@ -2719,6 +2761,7 @@ function Tabs<T extends string>({ v, set, opts }: { v: T; set: (t: T) => void; o
 }
 
 const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): add yours as a new line
+  appfamily: AppFamily,
   blueprint: Blueprint,
   abuse: Abuse,
   adsdesk: AdsDesk,
@@ -2857,14 +2900,14 @@ function Console() {
       <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
       <aside className="side" aria-label="Admin navigation">
         <div className="brand"><Logo /><div><b>VibeLoop</b><small>Admin</small></div></div>
-        <nav>{pages.map(([k, l]) => <Fragment key={k}>{NAV_HEADINGS[k] && <h6 className="navh">{NAV_HEADINGS[k]}</h6>}<a href={'#/' + k} aria-current={k === slug ? 'page' : undefined} className={k === slug ? 'on' : ''}><Icon name={k} /><span>{l}</span>{!!badge[k] && <em>{badge[k]}</em>}</a></Fragment>)}</nav>
+        <SideNav pages={pages} slug={slug} badge={badge} />
         <div className="me"><span className="av sm">{(me?.name ?? 'A')[0]}</span><div><b>{me?.email ?? 'staff'}</b><small>{me?.handle ?? ''} · {cap((me?.role ?? 'owner').replace('_', ' '))}</small></div></div>
         <p className="madeby side-madeby">{MADE_BY.product}<br />{MADE_BY.crafted}</p>
       </aside>
       <main id="main-content" tabIndex={-1}>
         <header className="top">
           <button className="iconbtn menubtn" onClick={() => setNavOpen(o => !o)} aria-label="Open menu" aria-expanded={navOpen}><Icon name="menu" size={18} /></button>
-          <div className="toptitle"><small className="crumb">Admin / {title}</small><h1>{title}</h1></div>
+          <div className="toptitle"><small className="crumb"><a href="#/dashboard">Admin</a> / {groupOf(slug)} / {title}</small><h1>{title} {slug !== 'learn' ? <a className="small helplink" href={'#/learn/' + slug} title={HELP[slug] ?? 'Help for this page'} aria-label={`Help for ${title}`}>? Help</a> : null}</h1></div>
           <div className="row topactions"><form className="search topsearch" onSubmit={e => { e.preventDefault(); location.hash = '#/search?q=' + encodeURIComponent(tq.trim()); }}><Icon name="search" size={16} /><input value={tq} onChange={e => setTq(e.target.value)} placeholder="Search everything…" aria-label="Global search" /></form>
             <span className={'env ' + (health.data?.ok ? 'live' : health.error ? 'down' : '')} title={API_URL}>{health.data?.ok ? `Live API · v${health.data.version}` : health.error ? 'API unreachable' : 'Connecting…'}</span>
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
