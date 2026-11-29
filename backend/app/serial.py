@@ -2,6 +2,7 @@
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from . import models as M
+from .post_edit import edit_json, media_json
 from .score import loop_score
 
 def loop_json(db: Session, l: M.Loop, rs: list | None = None) -> dict:
@@ -26,7 +27,7 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
             "reactions": {**{k: counts.get(k, 0) for k in ["heart", "fire", "laugh", "touch", "clap", "boom"]}, **{k: n for k, n in counts.items() if k.startswith("m") and n >= 1}},
             "comments": [{"by": me_id(c.by, me), "text": c.text, **({"mediaUrl": c.media_url} if c.media_url else {}), **({"moji": c.moji} if c.moji is not None else {})} for c in cms],  # Rich Replies show in previews
             "mediaUrl": p.media_url, "lens": p.lens, "lat": p.lat, "lng": p.lng, "tags": p.tags or [], "collab": p.collab, "sound": p.sound, "audience": p.audience,
-            "mediaKind": p.media_kind, "edit": p.edit, "canvas": p.canvas, "media": p.media or ([{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else []),
+            "mediaKind": p.media_kind, "edit": edit_json(p.edit, (pre.get("duet") or {}).get((p.edit or {}).get("duetOf")), p.id not in (pre.get("autocap") or ())), "canvas": p.canvas, "media": media_json(p.media) or ([{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else []),
             "publishAt": p.publish_at, "scheduled": p.publish_at is not None, "pinned": bool(p.pinned_at), "commentCount": pre["ccount"].get(p.id, 0),
             "poll": ({"q": p.poll["q"], "options": [{"text": o["text"], "votes": o["votes"]} for o in p.poll["options"]], "myVote": (p.poll.get("voters") or {}).get(me.id)} if p.poll else None)}
 
@@ -56,6 +57,20 @@ def preload_posts(db: Session, posts: list) -> dict:
     # EM-13-111: collab tags need the partner's yes (KV "collab"/<post id>); posts from before this have no row = accepted
     cids = [p.id for p in posts if p.collab]
     out["collab"] = {r.key: (r.value or {}).get("status") for r in db.scalars(select(M.KV).where(M.KV.ns == "collab", M.KV.key.in_(cids)))} if cids else {}
+    # a duet without its own file yet plays the other clip as that post shows it now (gone with the post)
+    of = {p.edit["duetOf"] for p in posts if isinstance(p.edit, dict) and p.edit.get("duetOf") and not p.edit.get("rendered")}
+    out["duet"] = dict(db.execute(select(M.Post.id, M.Post.media_url).where(M.Post.id.in_(of), M.Post.hidden == False, M.Post.publish_at.is_(None),  # noqa: E712
+                                                                            M.Post.audience == "public")).all()) if of else {}
+    # rendered posts whose automatic captions were made from another file than the one shown
+    auto = {p.id: p for p in posts if isinstance(p.edit, dict) and p.edit.get("rendered") and any(isinstance(c, dict) and c.get("auto") for c in p.edit.get("captions") or [])}
+    out["autocap"] = set()
+    if auto:
+        from .caption_range import auto_from_shown
+        mid = lambda url: (url or "").split("/")[-1].split(".")[0]  # noqa: E731
+        jobs = {r.key: r.value or {} for r in db.scalars(select(M.KV).where(M.KV.ns == "captions", M.KV.key.in_(auto)))}
+        src = {i: jobs.get(i, {}).get("src") or p.edit.get("source") for i, p in auto.items()}
+        secs = dict(db.execute(select(M.MediaFile.id, M.MediaFile.duration_sec).where(M.MediaFile.id.in_({mid(x) for x in [*src.values(), *(p.media_url for p in auto.values())] if x}))).all())
+        out["autocap"] = {i for i, p in auto.items() if not auto_from_shown(jobs.get(i), p.media_url, secs.get(mid(src[i])), secs.get(mid(p.media_url)))}
     return out
 
 def posts_json(db: Session, posts: list, me: M.User) -> list[dict]:
@@ -64,7 +79,8 @@ def posts_json(db: Session, posts: list, me: M.User) -> list[dict]:
 def creator_json(u: M.User, followers: int) -> dict:
     from .v2common import avatar_for, last_seen_for, mood_drop
     return {"id": u.id, "name": u.name, "handle": u.handle, "hue": u.hue, "city": u.city, "badge": u.badge, "bio": u.bio, "followers": followers,
-            "avatar": avatar_for(u, "social"), "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u), "pronouns": u.pronouns or "", "cover": u.cover}
+            "avatar": avatar_for(u, "social"), "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u), "pronouns": u.pronouns or "", "cover": u.cover,
+            "tagline": (u.profile or {}).get("tagline") or "", "links": u.links or []}
 
 def chat_json(db: Session, c: M.Chat, me: M.User, msgs: list | None = None) -> dict:
     st = (c.state or {}).get(me.id, {})
