@@ -30,6 +30,7 @@ export function Duet({ navigation, route }: any) {
   const [layout, setLayout] = useState<'side' | 'top'>('side'); const [text, setText] = useState(''); const [busy, setBusy] = useState<string | null>(null);
   const [duets, setDuets] = useState<any[] | null>(null);
   useEffect(() => { call<{ items: any[] }>('GET', `/posts/${pid}/duets`).then(r => setDuets(r.items)).catch(() => setDuets(null)); }, [pid]);
+  const pull = async () => { const r = await call<{ items: any[] }>('GET', `/posts/${pid}/duets`); setDuets(r.items); };   // what is typed and chosen stays
   const make = async (src: 'camera' | 'gallery') => {
     try {
       const m = await pickMedia(src, 'videos'); if (!m) return;
@@ -39,7 +40,7 @@ export function Duet({ navigation, route }: any) {
     } catch (e: any) { show(why(e), 'err'); } finally { setBusy(null); }
   };
   return (
-    <View style={{ flex: 1 }}><Screen>
+    <View style={{ flex: 1 }}><Screen onRefresh={pull}>
       <Header title="Duet" sub="Your video next to theirs" />
       <Card style={{ marginBottom: 10 }}>
         <Text style={[T.h3, { marginBottom: 6 }]}>Layout</Text>

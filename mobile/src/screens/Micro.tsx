@@ -1,4 +1,5 @@
 // Small Gen-Z features: Comments (paged, like, delete), Love Trail, Save Stack collections, Mood Drop, Share sheet.
+import { newestOnly } from '../lib/newestOnly';
 import { postLink } from '../lib/links';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Share, FlatList, Image } from 'react-native';
@@ -29,7 +30,9 @@ export function Comments({ route }: any) {
   const pid = route?.params?.id; const [items, setItems] = useState<Cm[]>([]); const [cursor, setCursor] = useState<number | null>(null); const [txt, setTxt] = useState(''); const { toast, show } = useToast();
   const [sort, setSort] = useState<Sort>('top'); const [replyTo, setReplyTo] = useState<Cm | null>(null); const [editing, setEditing] = useState<Cm | null>(null);
   const isAuthor = useSocial(s => s.posts.find(p => p.id === pid)?.by === 'me');
-  const load = async (more = false, so: Sort = sort) => { const r = await call<any>('GET', `/posts/${pid}/comments?sort=${so}${more && cursor ? `&cursor=${cursor}` : ''}`); setItems(x => (more ? [...x, ...r.items] : r.items)); setCursor(r.nextCursor ?? null); };
+  const turn = useState(newestOnly)[0];   // the newest question counts, so a pull never puts an earlier order back
+  const load = async (more = false, so: Sort = sort) => { const my = turn.take(); const r = await call<any>('GET', `/posts/${pid}/comments?sort=${so}${more && cursor ? `&cursor=${cursor}` : ''}`); if (!turn.latest(my)) return; setItems(x => (more ? [...x, ...r.items] : r.items)); setCursor(r.nextCursor ?? null); };
+  const pull = async () => { await load(); setPhase('ok'); };   // what is being written stays
   // First-page state: spinner while loading, error card + retry on failure, offline note — the empty text only after a successful load.
   const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [loadErr, setLoadErr] = useState('');
   const reload = (so: Sort = sort) => { if (!online()) { setPhase('offline'); return; } setPhase('loading'); load(false, so).then(() => setPhase('ok')).catch(e => { setLoadErr(e?.message || 'Could not load comments'); setPhase('err'); }); };
@@ -83,7 +86,7 @@ export function Comments({ route }: any) {
       </View>
     </View>); };
   return (
-    <View style={{ flex: 1 }}><Screen>
+    <View style={{ flex: 1 }}><Screen onRefresh={pull}>
       <Header title="Comments" sub="Be kind — Comment Guard is on" />
       <EchoPanel postId={pid} isAuthor={isAuthor} show={show} />
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{([['top', 'Top'], ['new', 'Newest'], ['old', 'Oldest']] as const).map(([k, l]) => <Chip key={k} label={l} active={sort === k} onPress={() => { setSort(k); reload(k); }} />)}</View>

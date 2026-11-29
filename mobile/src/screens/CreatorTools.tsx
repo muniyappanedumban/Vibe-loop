@@ -14,16 +14,20 @@ export function CreatorTools({ navigation }: any) {
   const [cs, setCs] = useState<any>(null); const [bt, setBt] = useState<any>(null); const [lc, setLc] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
   const [idea, setIdea] = useState(''); const [hits, setHits] = useState<any[] | null>(null);
   const [wm, setWm] = useState<any>(null); const [edu, setEdu] = useState<any[]>([]); const [nx, setNx] = useState<string[]>([]); const [fans, setFans] = useState<any[]>([]); const [gaps, setGaps] = useState<any[]>([]); const { toast, show } = useToast();
-  useEffect(() => {
-    call<any>('GET', '/me/caption-style').then(setCs).catch(e => setErr(off(e)));
-    call<any>('GET', '/me/best-times').then(setBt).catch(() => {}); call<any>('GET', '/me/loop-conversion').then(setLc).catch(() => {});
-    call<any>('GET', '/me/watermark').then(setWm).catch(() => {}); call<any>('GET', '/creator/templates/education').then(r => setEdu(r.items)).catch(() => {});
-    call<any>('GET', '/me/next-experiments').then(r => setNx(r.items)).catch(() => {}); call<any>('GET', '/me/top-fans').then(r => setFans(r.items)).catch(() => {}); call<any>('GET', '/me/content-gaps').then(r => setGaps(r.gaps)).catch(() => {});
-  }, []);
+  const load = () => {
+    const main = call<any>('GET', '/me/caption-style').then(r => { setCs(r); setErr(null); });
+    const rest = [call<any>('GET', '/me/best-times').then(setBt), call<any>('GET', '/me/loop-conversion').then(setLc), call<any>('GET', '/me/watermark').then(setWm),
+      call<any>('GET', '/creator/templates/education').then(r => setEdu(r.items)), call<any>('GET', '/me/next-experiments').then(r => setNx(r.items)),
+      call<any>('GET', '/me/top-fans').then(r => setFans(r.items)), call<any>('GET', '/me/content-gaps').then(r => setGaps(r.gaps))];
+    return { main, rest };
+  };
+  useEffect(() => { const { main, rest } = load(); main.catch(e => setErr(off(e))); rest.forEach(p => p.catch(() => {})); }, []);
+  // A card that is switched off (403, 404) isn't a failed refresh; anything else is, and what was shown stays.
+  const pull = async () => { const { main, rest } = load(); const all = await Promise.allSettled([main, ...rest]); const bad = all.find((r): r is PromiseRejectedResult => r.status === 'rejected' && ![403, 404].includes(r.reason?.status)); if (bad) throw bad.reason; };
   const check = () => call<any>('POST', '/me/idea-check', { text: idea }).then(r => setHits(r.repeats)).catch(e => show(off(e), 'err'));
   const saveWm = (p: any) => call<any>('PUT', '/me/watermark', { ...wm, ...p }).then(r => { setWm(r); show('Watermark saved'); }).catch(e => show(off(e), 'err'));
-  if (err) return <View style={{ flex: 1 }}><Screen><Header title="Creator tools" /><Card><Text style={T.small}>{err}</Text></Card></Screen></View>;
-  return (<View style={{ flex: 1 }}><Screen>
+  if (err) return <View style={{ flex: 1 }}><Screen onRefresh={pull}><Header title="Creator tools" /><Card><Text style={T.small}>{err}</Text></Card></Screen></View>;
+  return (<View style={{ flex: 1 }}><Screen onRefresh={pull}>
     <Header title="Creator tools" sub="Patterns from your own Drops — rules, not guesses" />
     {nx.length ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>Try next</Text>{nx.map((t, i) => <Text key={i} style={[T.body, { marginTop: 4 }]}>• {t}</Text>)}</Card> : null}
     {cs?.drops ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>Your caption style</Text>
