@@ -82,23 +82,23 @@ N = T(lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math
 def I(lo, hi): return T(lambda v: isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi)  # noqa: E743
 def E(*vals): return T(lambda v: isinstance(v, str) and v in vals)
 IDS, HIDE, HOUR, TZ = L(S), Hide(S), I(0, 23), I(-720, 840)
-FLAGS = D(every=B)
+def F(*names, **kw): return D({n: B for n in names}, **kw)   # on/off switches; a sub-key this code does not know yet is kept as it is
 ANY = D()
 WHO = E("everyone", "friends", "nobody")
 
 SETTINGS = {
-    "hush": D({"photoVisibility": WHO, "whoCanCall": WHO, "typingVisible": B, "callDataSaver": B, "notif": D(every=B, closed={"previews": False}), "defaultFadeSec": I(0, 10**9),
-               "bubbleTheme": S, "fontSize": S, "enterToSend": B, "autoDownload": FLAGS, "chatLock": B},
+    "hush": D({"photoVisibility": WHO, "whoCanCall": WHO, "typingVisible": B, "callDataSaver": B, "notif": F("messages", "groups", "calls", "moods", "previews", closed={"previews": False}), "defaultFadeSec": I(0, 10**9),
+               "bubbleTheme": S, "fontSize": S, "enterToSend": B, "autoDownload": F("wifi", "cellular"), "chatLock": B},
               closed={"photoVisibility": "friends", "whoCanCall": "friends", "typingVisible": False}),
     "quietHours": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": TZ}),
-    "push": FLAGS, "activity": FLAGS,
+    "push": F("messages", "calls", "social", "money", "location", "account", "sound"), "activity": D(every=B),   # activity: kind -> on/off
     "privacyRules": D({k: HIDE for k in ("hideOnlineFrom", "hideLastSeenFrom", "typingOffChats", "receiptsOffChats")},
                       closed={k: HideAll for k in ("hideOnlineFrom", "hideLastSeenFrom", "typingOffChats", "receiptsOffChats")}),
     "notifRules": D({"priority": IDS, "mentionOnly": IDS, "sounds": D(every=D({"sound": S, "vibration": S})), "digest": D({"on": B, "everyMin": I(1, 100_000)})}),
     "focus": D({"active": S, "until": N, "stats": D(every=I(0, 10**9)), "modes": D(every=D({
-        "mute": FLAGS, "allowContacts": IDS, "allowChats": IDS, "allowGroups": IDS, "name": S,
+        "mute": F("hush", "glow"), "allowContacts": IDS, "allowChats": IDS, "allowGroups": IDS, "name": S,
         "schedule": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": I(-10**6, 10**6), "days": L(I(0, 6))})}))}),
-    "storageTools": D({"warnBytes": N, "overrides": D(every=FLAGS)}),
+    "storageTools": D({"warnBytes": N, "overrides": D(every=F("photos", "videos"))}),
     "personalization": D({"activity": B, "crossModule": B, "at": N, "resetAt": N}, closed={"activity": False, "crossModule": False}),
     "nominee": D({"name": S, "relationship": S, "contact": S, "at": N}),
     "safeSearch": B, "allowDuets": B, "recallClearedAt": N, "minPayout": N, "lang": S, "language": S,
