@@ -17,7 +17,7 @@ POST_COMMENTS_INLINE = 50  # comments embedded per post; the full list is paged 
 
 def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> dict:
     """pre = output of preload_posts() for batch serialization (feed/bootstrap); None → per-post queries."""
-    if pre is None: pre = preload_posts(db, [p])
+    if pre is None: pre = preload_posts(db, [p], me)
     counts = dict(p.seed_reactions or {})
     for k, n in pre["reacts"].get(p.id, {}).items(): counts[k] = counts.get(k, 0) + n
     cms = pre["comments"].get(p.id, [])
@@ -33,7 +33,7 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
 # EM-13-111: collab label shows only once the partner accepts (kept outside the dict above so other PRs' edits to it don't collide)
 _post_json_base = post_json
 def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> dict:
-    if pre is None: pre = preload_posts(db, [p])
+    if pre is None: pre = preload_posts(db, [p], me)
     d = _post_json_base(db, p, me, pre)
     st = (pre.get("collab") or {}).get(p.id, "accepted")
     if p.collab and st != "accepted" and p.author_id != me.id: d["collab"] = None
@@ -45,11 +45,18 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
     return d
 
 def author_json(u: M.User) -> dict:
-    """The public label next to content: no bio, city, last seen or links."""
-    from .v2common import avatar_for
-    return {"id": u.id, "name": u.name, "handle": u.handle, "hue": u.hue, "badge": u.badge, "avatar": avatar_for(u, "social")}
+    """The public label next to content: no bio, city, last seen, links or persona faces. Only the Glow photo: avatar_for() falls back
+    to the Hush photo, which has its own photoVisibility and must not travel with public content."""
+    return {"id": u.id, "name": u.name, "handle": u.handle, "hue": u.hue, "badge": u.badge, "avatar": u.avatar_social}
 
-def preload_posts(db: Session, posts: list) -> dict:
+def authors_for(db: Session, ids: set, me: M.User) -> dict:
+    """Labels for these people as `me` may see them, in ONE query: nobody suspended (that includes self-deactivated), nobody blocked by
+    me or blocking me. Their ids already travel with posts and comments; their name and photo don't."""
+    if not ids: return {}
+    blocked = select(M.Edge.user_id).where(M.Edge.kind == "block", ((M.Edge.user_id == me.id) & (M.Edge.target == M.User.id)) | ((M.Edge.user_id == M.User.id) & (M.Edge.target == me.id)))
+    return {u.id: author_json(u) for u in db.scalars(select(M.User).where(M.User.id.in_(ids), M.User.id != me.id, M.User.suspended == False, ~blocked.exists()))}  # noqa: E712
+
+def preload_posts(db: Session, posts: list, me: M.User | None = None) -> dict:
     """3 queries for any number of posts (reaction counts, inline comments via window function, comment totals) — no N+1."""
     ids = [p.id for p in posts]
     out = {"reacts": {}, "comments": {}, "ccount": {}, "authors": {}}
@@ -66,11 +73,11 @@ def preload_posts(db: Session, posts: list) -> dict:
     cids = [p.id for p in posts if p.collab]
     out["collab"] = {r.key: (r.value or {}).get("status") for r in db.scalars(select(M.KV).where(M.KV.ns == "collab", M.KV.key.in_(cids)))} if cids else {}
     uids = {p.author_id for p in posts} | {c.by for cs in out["comments"].values() for c in cs}
-    out["authors"] = {u.id: author_json(u) for u in db.scalars(select(M.User).where(M.User.id.in_(uids)))}
+    if me is not None: out["authors"] = authors_for(db, uids, me)
     return out
 
 def posts_json(db: Session, posts: list, me: M.User) -> list[dict]:
-    pre = preload_posts(db, posts); return [post_json(db, p, me, pre) for p in posts]
+    pre = preload_posts(db, posts, me); return [post_json(db, p, me, pre) for p in posts]
 
 def creator_json(u: M.User, followers: int) -> dict:
     from .v2common import avatar_for, last_seen_for, mood_drop
