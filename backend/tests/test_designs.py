@@ -81,5 +81,5 @@ def test_both_off_gives_exactly_the_config_of_before(monkeypatch):
         for c in (None, camp):
             off = [_theme({**layer, **x}, c) for x in ({}, {"designs": {}}, {"designs": {"stage": False, "aura": False, "default": "aura", "userChoice": False}})]
             with monkeypatch.context() as m:
-                m.setattr(R, "BASE", before); old = _theme(layer, c)
+                m.setattr(R, "BASE", before); m.setattr(D, "resolve", lambda *a: None); old = _theme(layer, c)
             assert all(o == old for o in off)
