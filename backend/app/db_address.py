@@ -2,7 +2,10 @@
 
 Two parsers can read one address differently, so a check on one says nothing about what the other connects to. Here the address is read by
 SQLAlchemy (what the engine uses), urlsplit must agree on host and port, and the result is RE-RENDERED from the checked parts: connect with
-that, never with the text that came in. Anything unusual is refused. Imports nothing from the app and connects to nothing."""
+that, never with the text that came in. Anything unusual is refused. Imports nothing from the app and connects to nothing.
+
+LIMIT: a loopback port can be a tunnel (ssh -L, kubectl port-forward, a proxy) to a real server, and nothing in the address shows it. Never
+tunnel a server to a port that tests or --reset use. The name and port rules are the callers': this allows any plain name and port 5432."""
 import ipaddress, re
 from urllib.parse import parse_qsl, unquote, urlsplit
 from sqlalchemy.engine import URL, make_url
