@@ -256,15 +256,15 @@ export function SnapView({ navigation, route }: any) {
   // Moments (#335): show for the sender's chosen time (1–60 s); say how many replays are left
   const winH = useWindowDimensions().height;
   const { url, kind, msgId, showSec, replaysLeft } = route?.params ?? {}; const base = useSession(s => s.apiUrl); const [left, setLeft] = useState<number>(Math.max(1, Math.min(3600, Number(showSec) || 10)));
-  // A photo's countdown starts when it is on screen. The server already spent this view when it gave us the link, so a failed load
+  // The countdown starts when the photo or the video's first frame is on screen. The server already spent this view when it gave us the link, so a failed load
   // must not close the page: the same link works for at least 60 s, so offer a retry (it spends nothing).
-  const [ready, setReady] = useState(kind === 'video'); const [failed, setFailed] = useState(false); const [go, setGo] = useState(0);   // video: VideoClip has no ready event yet
+  const [ready, setReady] = useState(false); const [failed, setFailed] = useState(false); const [go, setGo] = useState(0);
   useEffect(() => { if (!ready) return; const t = setInterval(() => setLeft(x => { if (x <= 1) { clearInterval(t); navigation.goBack(); } return x - 1; }), 1000); return () => clearInterval(t); }, [ready]);
   const full = url?.startsWith('/') ? base + url : url;
   return (
     <Pressable style={{ flex: 1, backgroundColor: '#000' }} onPress={() => navigation.goBack()} onLongPress={() => msgId && call('POST', `/messages/${msgId}/screenshot`).catch(() => {})}>
       {!full ? <Text style={{ color: '#fff', margin: 60 }}>{lexText('This Snap is no longer available')}</Text>
-        : kind === 'video' ? <View style={StyleSheet.absoluteFill}><VideoClip uri={full} h={winH} sound active /></View>  /* was only the words "Video Snap", after the view was spent */
+        : kind === 'video' ? <View style={StyleSheet.absoluteFill}>{failed ? null : <VideoClip key={go} uri={full} h={winH} once sound fit="contain" onReady={() => setReady(true)} onError={() => setFailed(true)} />}</View>  /* was only the words "Video Snap", after the view was spent */
         : <Image key={go} source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" onLoad={() => { setFailed(false); setReady(true); }} onError={() => { if (!ready) setFailed(true); }} />}
       {failed ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 30 }}><Text style={{ color: '#fff', textAlign: 'center' }}>Couldn't load it. Try again soon: the link closes after about a minute.</Text><CBtn title="Try again" onPress={() => { setFailed(false); setGo(x => x + 1); }} /></View> : null}
       <Text style={{ position: 'absolute', top: 56, ...(kind === 'video' ? { left: 20 } : { right: 20 }) /* the speaker button is top right */, color: '#fff', fontWeight: '700', fontSize: 18 }} accessibilityLabel={`${left} seconds left`}>{left}</Text>

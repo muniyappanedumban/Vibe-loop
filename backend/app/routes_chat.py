@@ -203,9 +203,9 @@ def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = N
                                 or_(M.ChatMsg.send_at == None, M.ChatMsg.send_at <= now, M.ChatMsg.sender == u.id))  # noqa: E711
     if before is not None:
         q = q.where(or_(M.ChatMsg.at < before, and_(M.ChatMsg.at == before, M.ChatMsg.id < beforeId))) if beforeId else q.where(M.ChatMsg.at < before)
+    hidden = list(((c.state or {}).get(u.id) or {}).get("hidden") or [])  # V7: "Delete for me"
+    if hidden: q = q.where(M.ChatMsg.id.notin_(hidden))   # before the limit: a short page must mean "nothing older"
     msgs = list(reversed(db.scalars(q.order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(limit)).all()))
-    hidden = set(((c.state or {}).get(u.id) or {}).get("hidden") or [])  # V7: "Delete for me"
-    if hidden: msgs = [m for m in msgs if m.id not in hidden]
     from .realtime import feature, publish
     rr = feature(db, u, "readReceipts")
     newly = {}
