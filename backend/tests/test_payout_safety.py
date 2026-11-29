@@ -229,3 +229,14 @@ def test_nothing_settles_what_was_never_sent(client, pid, was, word, by):
     with SessionLocal() as db: P.settle(db, pid, word, "UTR", by, amount=10000); db.commit()
     assert st(pid) == (was, "razorpayx", "processing") and book(pid) == (0, 0)
     with SessionLocal() as db: assert db.query(M.Notice).count() == n and db.query(L.LedgerEntry).filter_by(idem=f"payout:{pid}").one().status == e
+
+def test_the_failed_event_of_a_refused_transfer_changes_nothing(client, admin, riya, pid, monkeypatch):
+    """Refused, so it may be sent again; the refused one's late "failed" must not give the money back beside it."""
+    fake(monkeypatch, boom(ProviderRefused("no"))); assert send(client, admin, pid).status_code == 502; before = have(client, riya)
+    hook(client, pid, "payout.failed", "failed"); assert st(pid) == ("approved", "razorpayx", "refused") and have(client, riya) == before and book(pid) == (0, 0)
+    with SessionLocal() as db: assert db.query(L.LedgerEntry).filter_by(idem=f"payout:{pid}").one().status == "requested"
+    n = fake(monkeypatch, OK); assert send(client, admin, pid).status_code == 200 and n == [pid] and st(pid)[0] == "processing"
+def test_the_paid_event_of_a_refused_transfer_is_booked(client, admin, riya, pid, monkeypatch):
+    """The other word is never ignored: the money left after all, and it can't be sent again."""
+    fake(monkeypatch, boom(ProviderRefused("no"))); send(client, admin, pid); hook(client, pid); n = fake(monkeypatch, OK)
+    assert st(pid)[0] == "paid" and book(pid) == (1, 0) and have(client, riya) == (90000, 10000) and send(client, admin, pid).status_code == 409 and n == []
