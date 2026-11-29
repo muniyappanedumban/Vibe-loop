@@ -73,7 +73,7 @@ class RefundUpdate(BaseModel):
 def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) -> M.Order | None:
     """requested/processing → processed (ledger reversal, order refunded when fully refunded, payer notified) or failed."""
     r, o = locked_refund(db, r.id)
-    if r.status == "failed" and status == "processed" and by.startswith("webhook:"):
+    if r.status == "failed" and status == "processed" and by.startswith(("webhook:", "provider:", "sync:")):
         from .pay_orders import alert   # the money did go back: the books follow the gateway, and a person is told
         if o: alert(db, o, f"refund {r.id} was marked failed here, but the gateway says it was paid out; check that no second refund was sent")
         audit(db, by, "refund.failed_was_paid", f"{r.id} order {r.order_id} amount {r.amount}")
@@ -170,7 +170,9 @@ def send_refund(rid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db
         if refused: raise HTTPException(502, str(e))
         raise HTTPException(503, "The gateway gave no clear answer, so this refund may have been sent. It can't be sent again from here; it is checked automatically, and the gateway's dashboard shows it")
     r, o = locked_refund(db, rid)
-    if r.status != "processing": db.commit(); return {**refund_json(r), "orderStatus": o.status}   # its webhook was faster
+    if r.status != "processing":   # its webhook was faster. It stays, unless it said "failed" and the answer says the money went: two words of the gateway against each other, then the money counts
+        if r.status == "failed" and res["status"] == "processed": finalize(db, r, "processed", res.get("ref"), f"provider:{o.provider}")
+        db.commit(); return {**refund_json(r), "orderStatus": o.status}
     r.provider_ref = (res.get("ref") or r.id)[:80]
     audit(db, a.handle, "refund.sent", f"{r.id} via {o.provider} ref {r.provider_ref}")
     if res["status"] != "processing": finalize(db, r, res["status"], res.get("ref"), f"provider:{o.provider}")
