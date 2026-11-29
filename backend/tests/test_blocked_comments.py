@@ -113,3 +113,51 @@ def test_without_a_viewer_nothing_breaks_and_no_names_go_out(client, riya, threa
 def test_a_reply_cycle_in_old_data_does_not_hang(client, riya, thread):
     db = SessionLocal(); db.get(M.Comment, thread["root"]).reply_to = thread["r2"]; db.commit(); db.close()   # root -> r1 -> r2 -> root
     with block(client, riya, "u4"): assert listed(client, riya, thread) == ([thread["other"]], 1)
+
+# ---------- live questions (owner, 29 Nov 2026) ----------
+@pytest.fixture
+def live(client, admin, riya, monkeypatch):
+    from tests.test_live import on, person
+    from app import routes_live as L
+    from app.ratelimit import limiter
+    on(client, admin); monkeypatch.setattr(L, "close_room", lambda cfg, room: True); limiter.reset()
+    r = client.post("/live", json={"title": "Blocked questions"}, headers=riya); assert r.status_code == 200, r.text; lid = r.json()["id"]
+    v, a, o = person("usr_bq_v"), person("usr_bq_a"), person("usr_bq_o")
+    ask = lambda h, t: next(q for q in client.post(f"/live/{lid}/questions", json={"text": t}, headers=h).json() if q["mine"])["id"]
+    d = {"id": lid, "v": v, "a": a, "o": o, "qa": ask(a, "from blocked?"), "qo": ask(o, "from other?")}
+    yield d
+    client.post(f"/live/{lid}/end", headers=riya)
+
+def qs(client, h, l): r = client.get(f"/live/{l['id']}/questions", headers=h); assert r.status_code == 200, r.text; return {q["id"]: q for q in r.json()}
+def viewer_block(l, way): return (l["v"], "usr_bq_a") if way == "i_block" else (l["a"], "usr_bq_v")
+
+@pytest.mark.parametrize("way", WAYS)
+def test_live_question_hidden_both_ways_and_back_after_unblock(client, live, way):
+    assert set(qs(client, live["v"], live)) == {live["qa"], live["qo"]}
+    with block(client, *viewer_block(live, way)):
+        assert set(qs(client, live["v"], live)) == {live["qo"]}
+        up = client.post(f"/live/{live['id']}/questions/{live['qo']}/upvote", headers=live["v"]); assert {q["id"] for q in up.json()} == {live["qo"]}
+        assert client.post(f"/live/{live['id']}/questions/{live['qa']}/upvote", headers=live["v"]).status_code == 404
+        mine = client.post(f"/live/{live['id']}/questions", json={"text": "my question?"}, headers=live["v"]).json()
+        assert live["qa"] not in {q["id"] for q in mine} and any(q["mine"] for q in mine)
+        own = next(q["id"] for q in mine if q["mine"])
+        assert own not in qs(client, live["a"], live) and live["qa"] in qs(client, live["a"], live)       # the other side too; own stays
+        assert set(qs(client, live["o"], live)) == {live["qa"], live["qo"], own}                          # nobody else is affected
+    assert live["qa"] in qs(client, live["v"], live)
+
+@pytest.mark.parametrize("way", WAYS)
+def test_host_can_still_moderate_a_blocked_persons_question_without_the_name(client, riya, live, way):
+    with block(client, *((riya, "usr_bq_a") if way == "i_block" else (live["a"], "usr_riya"))):
+        q = qs(client, riya, live)[live["qa"]]; assert q["text"] == "from blocked?" and q["author"] is None
+        out = client.post(f"/live/{live['id']}/questions/{live['qa']}", json={"action": "hide"}, headers=riya); assert out.status_code == 200
+        assert {x["id"] for x in out.json()} == {live["qo"]}
+
+def test_live_moderator_keeps_it_too_but_a_plain_viewer_does_not(client, riya, live):
+    with block(client, live["v"], "usr_bq_a"):
+        assert live["qa"] not in qs(client, live["v"], live)
+        assert client.post(f"/live/{live['id']}/mods", json={"handle": "@usr_bq_v", "on": True}, headers=riya).status_code == 200
+        assert qs(client, live["v"], live)[live["qa"]]["author"] is None
+
+def test_host_totals_are_unchanged(client, riya, live):
+    n = lambda: client.get(f"/live/{live['id']}/analytics", headers=riya).json()["questions"]["asked"]
+    with block(client, live["v"], "usr_bq_a"): assert n() == 2
