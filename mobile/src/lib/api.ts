@@ -4,6 +4,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { moveTo, same, scope } from './accountScope';
+import { renewAnswer } from './renewAnswer';
 
 // Default API: EXPO_PUBLIC_API_URL at build time, else emulator/localhost. Changeable at runtime on the sign-in screen.
 const DEFAULT_URL = process.env.EXPO_PUBLIC_API_URL || (Platform.OS === 'android' ? 'http://10.0.2.2:8787' : 'http://localhost:8787');
@@ -70,30 +71,35 @@ export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspend
 /** EM-20-006 token rotation (dendo-01): on a 401, exchange the stored refresh token once (POST /auth/refresh) for a new
  *  access + refresh pair and retry. Concurrent 401s share one refresh (each refresh token works only once; replaying an
  *  old one ends the session on the server). A failed refresh signs the account out. Servers without /auth/refresh → no-op. */
-let refreshing: { account: string | null; p: Promise<string | null> } | null = null;
+type Renewal = { token: string } | 'refused' | 'later' | 'none';
+let refreshing: { account: string | null; p: Promise<Renewal> } | null = null;
 /** The account changed while the request was on its way: its answer belongs to nobody on screen. status 0, so nothing treats it as the server's no. */
-export const ACCOUNT_CHANGED = 'account_changed';
+export const ACCOUNT_CHANGED = 'account_changed', RENEW_LATER = 'renew_later';
+const SIGNED_OUT = 'You were signed out — please sign in again.';
 const changed = () => new ApiError(0, 'You switched accounts', undefined, { code: ACCOUNT_CHANGED });
-export async function refreshAccess(): Promise<string | null> {
+/** 'refused': our server's own no, the account is signed out. 'later': nobody could answer that now, the sign-in and the unsent messages stay.
+ *  'none': nothing to renew with (no refresh token, or a server without the route). */
+async function renew(): Promise<Renewal> {
   const { apiUrl, activeId } = useSession.getState();
   if (refreshing && refreshing.account === activeId) return refreshing.p;   // never another account's refresh
-  const p = (async () => {
-    if (!activeId) return null;
-    const rt = await secure.get('rt.' + activeId); if (!rt) return null;
+  const p = (async (): Promise<Renewal> => {
+    if (!activeId) return 'none';
     const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 20_000);   // a hung refresh would hang every caller
     try {
+      const rt = await secure.get('rt.' + activeId); if (!rt) return 'none';
       const r = await fetch(apiUrl + '/auth/refresh', { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION }, body: JSON.stringify({ refreshToken: rt }), signal: ctl.signal });
-      if (r.status === 404) return null;
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.token) { await forgetAccount(activeId); return null; }
-      await secure.set(activeId, d.token); if (d.refreshToken) await secure.set('rt.' + activeId, d.refreshToken);
-      if (useSession.getState().activeId === activeId) useSession.setState({ token: d.token });   // else it is only kept for when that account is active again
-      return d.token as string;
-    } catch { return null; } finally { clearTimeout(timer); }
+      const got = renewAnswer(r.status, await r.json().catch(() => null));
+      if (got === 'refused') { await forgetAccount(activeId); return got; }
+      if (typeof got === 'string') return got;
+      await secure.set(activeId, got.token); if (got.refreshToken) await secure.set('rt.' + activeId, got.refreshToken);
+      if (useSession.getState().activeId === activeId) useSession.setState({ token: got.token });   // else it is only kept for when that account is active again
+      return { token: got.token };
+    } catch { return 'later'; } finally { clearTimeout(timer); }
   })();
   const mine = { account: activeId, p }; refreshing = mine;
   try { return await p; } finally { if (refreshing === mine) refreshing = null; }
 }
+export async function refreshAccess(): Promise<string | null> { const r = await renew(); return typeof r === 'string' ? null : r.token; }
 
 export async function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false): Promise<T> {
   const { apiUrl, token } = useSession.getState(); const mine = scope(); const gone = () => !!token && !same(mine);   // a sign-in (no token yet) is what changes the account
@@ -105,15 +111,20 @@ export async function call<T = any>(method: string, path: string, body?: any, ti
     if (r.status === 426) useGate.setState({ kind: 'update', message: String(data.detail ?? 'Please update VibeLoop') });
     else if (r.status === 503 && (r.headers.get('retry-after') || /maint/i.test(String(data.detail ?? '')))) useGate.setState({ kind: 'maintenance', message: String(data.detail ?? 'Down for maintenance') });
     else if (r.status === 403 && data.detail === 'Account suspended') useGate.setState({ kind: 'suspended', message: '' });
-    // EM-17-140 session expired: a signed-in call answered 401 (not a step-up, not the sign-in endpoints themselves)
-    else if (r.status === 401 && token && data?.detail?.code !== 'step_up_required' && !/^\/(auth|login|otp)/.test(path)) useGate.setState({ kind: 'session', message: 'You were signed out — please sign in again.' });
     // EM-17-145 region unavailable: the server refuses this area (451 Unavailable For Legal Reasons)
     else if (r.status === 451) useGate.setState({ kind: 'region', message: String(data.detail ?? "VibeLoop isn't available in your region yet.") });
     else if (r.ok && useGate.getState().kind && useGate.getState().kind !== 'suspended') useGate.setState({ kind: null, message: '' });
     if (!r.ok && r.status === 403 && typeof data?.detail === 'string' && /guardian/i.test(data.detail)) { try { require('../../App').navRef?.navigate?.('GuardianConsent'); } catch { /* not mounted yet */ } }
-    if (r.status === 401 && token && !retried && data?.detail?.code !== 'step_up_required' && !path.startsWith('/auth/')) {
-      const fresh = await refreshAccess(); if (gone()) throw changed(); if (fresh) return call<T>(method, path, body, timeoutMs, stepUp, true);
+    const ours = r.status === 401 && token && data?.detail?.code !== 'step_up_required';
+    if (ours && !retried && !path.startsWith('/auth/')) {
+      const was = useSession.getState().activeId; const got = await renew();
+      if (got === 'refused' && !useSession.getState().activeId && was) { useGate.setState({ kind: 'session', message: SIGNED_OUT }); throw new ApiError(401, SIGNED_OUT); }   // nobody else took over meanwhile
+      if (gone()) throw changed();
+      if (typeof got !== 'string') return call<T>(method, path, body, timeoutMs, stepUp, true);
+      if (got === 'later') throw new ApiError(0, 'Your sign-in could not be renewed right now. It is tried again by itself.', undefined, { code: RENEW_LATER });   // not a sign-out: what was being sent stays queued
     }
+    // EM-17-140 session expired: a signed-in call answered 401 (not a step-up, not the sign-in endpoints themselves) and it can't be renewed
+    if (ours && !/^\/(auth|login|otp)/.test(path)) useGate.setState({ kind: 'session', message: SIGNED_OUT });
     if (r.status === 401 && data?.detail?.code === 'step_up_required' && !stepUp) {  // #281: confirm it's you, then retry once
       const { requestStepUp } = require('../components/StepUpHost');
       const tok = await requestStepUp(String(data.detail.scope), Array.isArray(data.detail.methods) ? data.detail.methods : ['password']);

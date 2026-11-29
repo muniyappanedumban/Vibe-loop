@@ -55,12 +55,22 @@ def issue(db: Session, u: M.User, sid: str | None) -> str | None:
 
 class RefreshIn(BaseModel): refreshToken: str = Field(min_length=20, max_length=200)
 
+ENDED = "Session ended — sign in again"
+
 @router.post("/auth/refresh")
 def refresh(b: RefreshIn, req: Request, db: Session = Depends(get_db)):
+    """The app signs the account out on this answer's code only, so a proxy's 401 can't (older apps read the words)."""
+    try: return _refresh(b, req, db)
+    except HTTPException as e:
+        if e.status_code != 401 or e.detail != ENDED: raise
+        from fastapi.responses import JSONResponse
+        return JSONResponse({"detail": ENDED, "code": "session_ended"}, 401)
+
+def _refresh(b: RefreshIn, req: Request, db: Session):
     from .security import make_access
     from .ratelimit import enforce, client_ip
     ip = client_ip(req)
-    bad = HTTPException(401, "Session ended — sign in again")
+    bad = HTTPException(401, ENDED)
     try: sid, gen_s, secret = b.refreshToken.split(".", 2); gen = int(gen_s)
     except ValueError: raise bad
     r = db.get(M.KV, (NS, sid), with_for_update=True)

@@ -56,3 +56,12 @@ def test_every_sign_in_path_issues_a_refresh_token(client, riya):
     from app import routes_identity, routes_device_login, auth_otp
     for mod in (routes_identity, routes_device_login, auth_otp):
         assert "sign_in_or_challenge(" in inspect.getsource(mod), mod.__name__
+
+
+def test_every_refusal_carries_the_code_the_app_acts_on(client):
+    s = signin(client); sid = s["refreshToken"].split(".")[0]
+    for bad in ("x" * 30, f"{sid}.1.not-the-secret-at-all-xxxx", "nosuchsession.1." + "a" * 30):
+        r = client.post("/auth/refresh", json={"refreshToken": bad})
+        assert r.status_code == 401 and r.json() == {"detail": "Session ended — sign in again", "code": "session_ended"}
+    assert "refreshToken" in client.post("/auth/refresh", json={"refreshToken": "short"}).json()["detail"][0]["loc"]
+    assert "code" not in client.post("/auth/refresh", json={"refreshToken": s["refreshToken"]}).json()
