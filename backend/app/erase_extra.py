@@ -33,7 +33,7 @@ KEPT = {
     "orders.note, gifts.note": "the person's own words on a money record: OPEN, emptying them is proposed (vibeloop3), not decided",
     "boost_impressions": "counts an advertiser was charged for", "creator_kyc, pro_verify": "identity checks: how long is a legal question for the owner",
     "chat_messages, messages, town_messages": "they stay with the other people and show 'Deleted account' (documented above)", "consent_records": "proof of consent", "rights_strikes, copyright_notices, upload_declarations, incidents": "safety and rights records",
-    "sealed_device_changes": "tells other people's devices that keys changed", "lead_responses, ad_conversions": "answers given to a business / its measurement: a legal question for the owner",
+    "sealed_device_changes": "tells other people's devices that keys changed", "lead_responses, ad_conversions": "answers this person gave to a business stay with it / its measurement: a legal question for the owner. Answers to THIS person's own forms go with lead_forms (the database cascades): owner question 45",
     "dead letters of OTHER people": "a push to someone else can carry this person's name and words; it isn't found by id: OPEN (a time limit on the table would end it)",
     "KV org, org_seat": "the organisation's own record of its members", "KV creator jar/slots/split/costs": "money settings", "KV live_*, loopx qa/join/exits, others' cheers and rr boxes": "things said in other people's spaces: the id then points at 'Deleted account'; open question for the owner",
 }
