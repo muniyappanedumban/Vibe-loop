@@ -9,13 +9,13 @@ class ProviderError(Exception):
 class ProviderRefused(ProviderError):
     """Definite: the gateway did not and will not create anything for this call. Every other ProviderError is "outcome unknown"."""
 
-def call_create(name: str, post) -> dict:
+def call_create(name: str, post, what: str = "payment link") -> dict:
     """Run a create call and separate "definitely not created" from "don't know".
     Definite: never connected, or a 4xx answer (except 408/409/425, where an earlier copy may have been accepted)."""
     try: r = post()
     except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as e: raise ProviderRefused(f"{name} unreachable ({type(e).__name__})")
     except httpx.HTTPError as e: raise ProviderError(f"{name} unreachable ({type(e).__name__})")
-    if 400 <= r.status_code < 500 and r.status_code not in (408, 409, 425): raise ProviderRefused(f"{name} refused the payment link — {err_text(r)}")
+    if 400 <= r.status_code < 500 and r.status_code not in (408, 409, 425): raise ProviderRefused(f"{name} refused the {what} — {err_text(r)}")
     if r.status_code >= 300: raise ProviderError(f"{name} gave no clear answer — {err_text(r)}")
     return body_of(name, r)
 

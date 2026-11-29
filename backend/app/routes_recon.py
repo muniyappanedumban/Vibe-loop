@@ -33,6 +33,13 @@ def refunded_sum(db: Session, order_id: str, statuses=("processed",)) -> int:
     return db.scalar(select(func.coalesce(func.sum(R.Refund.amount), 0)).where(R.Refund.order_id == order_id, R.Refund.status.in_(statuses))) or 0
 
 
+def locked_refund(db: Session, rid: str) -> tuple[R.Refund | None, M.Order | None]:
+    """Order row first, then the refund row (the order every payment path uses), both re-read after the lock."""
+    from .pay_orders import locked
+    r = db.get(R.Refund, rid)
+    if not r: return None, None
+    o = locked(db, r.order_id); return db.get(R.Refund, rid, with_for_update=True, populate_existing=True), o
+
 # ---------- refunds ----------
 class RefundIn(BaseModel):
     orderId: str = Field(max_length=40)
@@ -41,7 +48,8 @@ class RefundIn(BaseModel):
 
 @router.post("/admin/money/refunds")
 def create_refund(b: RefundIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
-    o = db.get(M.Order, b.orderId)
+    from .pay_orders import locked
+    o = locked(db, b.orderId)   # two requests at once: the second counts the first one's amount
     if not o: raise HTTPException(404, "Order not found")
     if o.status != "paid": raise HTTPException(409, f"Only paid orders can be refunded (status: {o.status})")
     remaining = o.amount - refunded_sum(db, o.id, LIVE)
@@ -62,14 +70,18 @@ class RefundUpdate(BaseModel):
 
 def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) -> M.Order | None:
     """requested/processing → processed (ledger reversal, order refunded when fully refunded, payer notified) or failed."""
+    r, o = locked_refund(db, r.id)
+    if r.status in ("processed", "failed"): return o   # someone else finished it while this caller waited for the lock
     r.status, r.processed_by, r.processed_at = status, by, M.now_ms()
     if ref: r.provider_ref = ref[:80]
-    o = db.get(M.Order, r.order_id)
     db.flush()
     if status == "processed" and o:
         from . import ledger; ledger.record_refund(db, o, r.id, r.amount)  # reverse creator + platform shares proportionally
         db.add(M.Notice(user_id=o.user_id, kind="payment", title="Refund processed", body=f"₹{r.amount / 100:g} is on its way back to you.", route="Payments"))
-        if refunded_sum(db, o.id) >= o.amount:
+        if o.status == "chargeback":
+            from .pay_orders import alert
+            alert(db, o, "a refund completed on an order that was already charged back; the money may have gone back twice")
+        if refunded_sum(db, o.id) >= o.amount and o.status == "paid":   # a chargeback stays a chargeback
             o.status = "refunded"
             if o.kind == "subscription":
                 for s in db.scalars(select(M.Subscription).where(M.Subscription.order_id == o.id, M.Subscription.status == "active")): s.status = "cancelled"
@@ -79,7 +91,7 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
 @router.put("/admin/money/refunds/{rid}")
 def update_refund(rid: str, b: RefundUpdate, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """Manual settlement (refund done in the provider dashboard). Provider-sent refunds settle via webhook or sync."""
-    r = db.get(R.Refund, rid)
+    r, _ = locked_refund(db, rid)
     if not r: raise HTTPException(404, "Refund not found")
     if r.status not in ("requested", "processing"): raise HTTPException(409, f"Refund is already {r.status}")
     if b.status == "processed" and not (b.providerRef.strip() or r.provider_ref): raise HTTPException(400, "providerRef (the provider's refund id) is required")
@@ -93,10 +105,11 @@ def send_refund(rid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db
     from .routes_integrations import get_config
     from .providers.adapters import adapter
     from .providers.common import ProviderError
-    r = db.get(R.Refund, rid)
+    from .providers.common import ProviderRefused
+    r, o = locked_refund(db, rid)
     if not r: raise HTTPException(404, "Refund not found")
     if r.status != "requested": raise HTTPException(409, f"Refund is {r.status}")
-    o = db.get(M.Order, r.order_id)
+    if o and o.status != "paid": raise HTTPException(409, f"This order is {o.status}; check the gateway before sending money back")
     if not o or not o.provider_ref: raise HTTPException(409, "Order has no provider payment reference — refund it manually")
     from . import sandbox
     if o.provider_ref.startswith("sbx_") and sandbox.enabled():  # sandbox payment → sandbox refund, settles at once
@@ -106,9 +119,19 @@ def send_refund(rid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db
         return {**refund_json(r), "orderStatus": o.status}
     cfg = get_config(db, o.provider)
     if not cfg: raise HTTPException(409, f"{o.provider} isn't configured")
-    try: res = adapter(o.provider).refund(cfg, link_id=o.provider_ref, amount=r.amount, refund_id=r.id)
-    except ProviderError as e: raise HTTPException(502, str(e))  # noqa: B904
-    r.status, r.provider_ref = "processing", (res.get("ref") or r.id)[:80]
+    # Claimed and committed before the call: a second click finds it "processing" and can't send the money twice.
+    r.status, r.provider_ref, args = "processing", None, dict(link_id=o.provider_ref, amount=r.amount, refund_id=r.id)
+    prov, by = o.provider, a.handle; audit(db, by, "refund.sending", f"{r.id} via {prov}"); db.commit()
+    try: res = adapter(prov).refund(cfg, **args)
+    except Exception as e:  # noqa: BLE001
+        db.rollback(); r, o = locked_refund(db, rid); refused = isinstance(e, ProviderRefused)
+        if refused and r.status == "processing" and not r.provider_ref: r.status = "requested"
+        audit(db, by, "refund.refused" if refused else "refund.unclear", f"{rid} {str(e) if isinstance(e, ProviderError) else type(e).__name__}"[:200]); db.commit()
+        if refused: raise HTTPException(502, str(e))
+        raise HTTPException(503, "The gateway gave no clear answer, so this refund may have been sent. Don't send it again: look it up in the gateway's dashboard, then mark it processed or failed")
+    r, o = locked_refund(db, rid)
+    if r.status != "processing": db.commit(); return {**refund_json(r), "orderStatus": o.status}   # its webhook was faster
+    r.provider_ref = (res.get("ref") or r.id)[:80]
     audit(db, a.handle, "refund.sent", f"{r.id} via {o.provider} ref {r.provider_ref}")
     if res["status"] != "processing": finalize(db, r, res["status"], res.get("ref"), f"provider:{o.provider}")
     db.commit()
@@ -130,6 +153,7 @@ def sync_processing(db: Session) -> dict:
     from .providers.common import ProviderError
     done = {"checked": 0, "settled": 0, "errors": 0}
     for r in db.scalars(select(R.Refund).where(R.Refund.status == "processing")).all():
+        if not r.provider_ref and db.get(M.Order, r.order_id).provider == "razorpay": continue   # no id to ask about: recon lists it (refund_unclear)
         o = db.get(M.Order, r.order_id); cfg = get_config(db, o.provider) if o else None
         if not o or not cfg: continue
         done["checked"] += 1
@@ -171,6 +195,8 @@ def ledger_check(db: Session) -> tuple[dict, list]:
         if ref > o.amount: issues.append(_issue("over_refunded", "error", o.id, f"Refunded {ref} > amount {o.amount}"))
         if o.status == "refunded" and ref < o.amount: issues.append(_issue("refund_status_mismatch", "error", o.id, f"Marked refunded but only {ref} of {o.amount} processed"))
         if o.status == "paid" and o.amount and ref >= o.amount: issues.append(_issue("refund_status_mismatch", "warn", o.id, "Fully refunded but still marked paid"))
+    for r in db.scalars(select(R.Refund).where(R.Refund.status == "processing", R.Refund.provider_ref.is_(None))):
+        issues.append(_issue("refund_unclear", "error", r.order_id, f"Refund {r.id}: no clear answer from the gateway. Check its dashboard, then mark it processed or failed"))
     from . import journal
     issues += journal.integrity_issues(db)  # double-entry book: unbalanced entries, creator_payable vs sub-ledger
     tb = journal.trial_balance(db, include_test=True)

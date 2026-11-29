@@ -1,6 +1,6 @@
 """Razorpay Payment Links API. Test vs live is decided by the key (rzp_test_… / rzp_live_…); the base URL is the same."""
 from ..resilience import http as httpx  # EM-21-032 circuit breaker per provider host
-from .common import TIMEOUT, ProviderError, body_of, call_create, hmac_hex, made, same, err_text
+from .common import TIMEOUT, ProviderError, ProviderRefused, body_of, call_create, hmac_hex, made, same, err_text
 
 BASE = "https://api.razorpay.com/v1"
 
@@ -68,12 +68,10 @@ def _payment_of_link(cfg: dict, link_id: str) -> str:
 
 def refund(cfg: dict, *, link_id: str, amount: int, refund_id: str) -> dict:
     """Create a refund (minor units). notes.refundId carries our id so the refund webhook can be matched."""
-    pid = _payment_of_link(cfg, link_id)
-    try: r = httpx.post(f"{BASE}/payments/{pid}/refund", json={"amount": amount, "speed": "normal", "receipt": refund_id[:40], "notes": {"refundId": refund_id}},
-                        auth=(cfg["keyId"], cfg["keySecret"]), timeout=TIMEOUT)
-    except httpx.HTTPError as e: raise ProviderError(f"Razorpay unreachable ({type(e).__name__})")
-    if r.status_code >= 300: raise ProviderError(f"Razorpay refused the refund — {err_text(r)}")
-    j = r.json()
+    try: pid = _payment_of_link(cfg, link_id)   # nothing has been sent yet: any failure here is a definite "no refund"
+    except (ProviderError, ValueError, KeyError) as e: raise ProviderRefused(str(e) if isinstance(e, ProviderError) else "Razorpay sent an unreadable answer")
+    j = call_create("Razorpay", lambda: httpx.post(f"{BASE}/payments/{pid}/refund", json={"amount": amount, "speed": "normal", "receipt": refund_id[:40], "notes": {"refundId": refund_id}},
+                                                 auth=(cfg["keyId"], cfg["keySecret"]), timeout=TIMEOUT), "refund")
     return {"ref": j.get("id"), "status": {"processed": "processed", "failed": "failed"}.get(j.get("status"), "processing")}
 
 def refund_status(cfg: dict, refund_ref: str) -> str:

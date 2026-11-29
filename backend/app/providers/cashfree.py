@@ -1,6 +1,6 @@
 """Cashfree PG Payment Links API (sandbox.cashfree.com in test mode, api.cashfree.com in live)."""
 from ..resilience import http as httpx  # EM-21-032 circuit breaker per provider host
-from .common import TIMEOUT, ProviderError, body_of, call_create, hmac_b64, made, paise, same, err_text
+from .common import TIMEOUT, ProviderError, ProviderRefused, body_of, call_create, hmac_b64, made, paise, same, err_text
 
 API_VERSION = "2023-08-01"
 def base(cfg: dict) -> str: return "https://api.cashfree.com/pg" if cfg.get("mode") == "live" else "https://sandbox.cashfree.com/pg"
@@ -72,12 +72,10 @@ def _order_of_link(cfg: dict, link_id: str) -> str:
 
 def refund(cfg: dict, *, link_id: str, amount: int, refund_id: str) -> dict:
     """refund_id is ours — Cashfree treats it as the idempotency key, so a retry can't refund twice."""
-    oid = _order_of_link(cfg, link_id)
+    try: oid = _order_of_link(cfg, link_id)   # nothing has been sent yet: any failure here is a definite "no refund"
+    except (ProviderError, ValueError, KeyError) as e: raise ProviderRefused(str(e) if isinstance(e, ProviderError) else "Cashfree sent an unreadable answer")
     body = {"refund_amount": round(amount / 100, 2), "refund_id": refund_id, "refund_note": "VibeLoop refund", "refund_speed": "STANDARD"}
-    try: r = httpx.post(f"{base(cfg)}/orders/{oid}/refunds", json=body, headers=headers(cfg), timeout=TIMEOUT)
-    except httpx.HTTPError as e: raise ProviderError(f"Cashfree unreachable ({type(e).__name__})")
-    if r.status_code >= 300: raise ProviderError(f"Cashfree refused the refund — {err_text(r)}")
-    j = r.json()
+    j = call_create("Cashfree", lambda: httpx.post(f"{base(cfg)}/orders/{oid}/refunds", json=body, headers=headers(cfg), timeout=TIMEOUT), "refund")
     return {"ref": j.get("cf_refund_id") or refund_id, "status": _st(j.get("refund_status")), "orderId": oid}
 
 def _st(s: str | None) -> str: return {"SUCCESS": "processed", "CANCELLED": "failed", "FAILED": "failed"}.get((s or "").upper(), "processing")

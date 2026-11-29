@@ -62,7 +62,9 @@ def open_dispute(db: Session, provider: str, ref: str, order_id: str | None, amo
 def resolve(db: Session, d: dict, outcome: str, by: str, note: str = "") -> dict:
     if d["status"] in ("won", "lost"): return d
     if d["status"] == "unmatched": raise HTTPException(409, "Link the dispute to an order first")
-    o = db.get(M.Order, d["orderId"])
+    from .pay_orders import locked
+    o = locked(db, d["orderId"]); r = db.get(M.KV, (NS, d["id"]), with_for_update=True, populate_existing=True)
+    if r and r.value["status"] in ("won", "lost"): return dict(r.value)   # another caller closed it while this one waited for the order
     if outcome == "lost" and o:
         from . import ledger
         ledger.record_refund(db, o, f"cb_{d['id']}"[:60], d["amount"])  # reverse creator + platform shares like a refund
