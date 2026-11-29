@@ -6,8 +6,10 @@ from app import models as M
 from tests.test_makerchecker import on, finance_staff, paid
 
 
-def test_razorpay_replay_with_new_event_id_is_duplicate(client, admin):
-    from tests.test_v3 import _gateway_says_paid, _order
+def test_razorpay_replay_with_new_event_id_is_duplicate(client, admin, monkeypatch):
+    from app.providers import cashfree, razorpay
+    for g in (razorpay, cashfree): monkeypatch.setattr(g, "link_paid", lambda cfg, ref: 10**9)   # the gateway is asked before an order is paid; never over the network
+    from tests.test_v3 import _order
     client.put("/admin/integrations", json={"razorpay": {"keyId": "k", "keySecret": "s", "webhookSecret": "whsec_r"}}, headers=admin)
     oid = _order()
     body = json.dumps({"event": "payment_link.paid", "payload": {"payment_link": {"entity": {"reference_id": oid}}}}).encode()
