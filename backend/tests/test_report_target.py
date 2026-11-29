@@ -5,6 +5,10 @@ from fastapi import HTTPException
 from sqlalchemy import select, func
 from app import main, models as M, report_target as RT, ads_auction as A
 
+def fetch(S, m, k):
+    with S() as db: return db.get(m, k)
+def ask_db(S, f):
+    with S() as db: return f(db)
 def things(S):
     from app.models_ads import Campaign
     from app.routes_blink_stickers import BlinkSticker
@@ -45,7 +49,7 @@ def who_counts_against_an_ad(S):
     with S() as db:
         from app.models_ads import Advertiser
         db.add(Advertiser(**{k: v for k, v in (("id", "adv1"), ("owner_id", "u6"), ("business_name", "Shop"), ("legal_name", "Shop"), ("email", "s@e.com"), ("category", "shop"), ("status", "approved")) if hasattr(Advertiser, k)})); db.add(M.KV(ns="org", key="adv1", value={"members": {"u5": {"role": "admin"}}})); db.commit()
-    c = N(id="cmp_1", advertiser_id="adv1", targeting={}); n = lambda: A.reporters(S(), c); q = lambda k=None: A.quality(S(), c, S().get(M.User, "u1"), 0.01, {"ctrPrior": 0.01, **({"reportMinPeople": k} if k is not None else {})})
+    c = N(id="cmp_1", advertiser_id="adv1", targeting={}); n = lambda: ask_db(S, lambda db: A.reporters(db, c)); q = lambda k=None: ask_db(S, lambda db: A.quality(db, c, db.get(M.User, "u1"), 0.01, {"ctrPrior": 0.01, **({"reportMinPeople": k} if k is not None else {})}))
     clean = q()
     for _ in range(3): send(S, "ad:cmp_1", "u1")
     send(S, "campaign:cmp_1", "u1"); assert n() == 1      # one person is one
@@ -59,11 +63,11 @@ def who_counts_against_an_ad(S):
     with S() as db: u = db.get(M.User, "m1"); u.suspended = False; u.settings = {"deletedAt": 1}; db.commit()
     assert n() == 4
     for odd in (0, None, -3): assert q(odd) == clean if odd in (0, None) else True
-    assert A.AUCTION_DEFAULTS["reportMinPeople"] == 5 and A.reporters(S(), N(id="nope", targeting={})) == 0
+    assert A.AUCTION_DEFAULTS["reportMinPeople"] == 5 and ask_db(S, lambda db: A.reporters(db, N(id="nope", targeting={}))) == 0
 def a_post_is_still_hidden_after_enough_reports(S):
     from app import user_app
     things(S); keep, user_app.setting = user_app.setting, lambda db, k, *a: 2 if k == "limits.autoHideReports" else keep(db, k, *a)
-    try: send(S, "rt_post", "u3"); send(S, "rt_post", "u3"); hidden = lambda: S().get(M.Post, "rt_post").hidden; assert not hidden(); send(S, "rt_post", "u4"); assert hidden()
+    try: send(S, "rt_post", "u3"); send(S, "rt_post", "u3"); hidden = lambda: fetch(S, M.Post, "rt_post").hidden; assert not hidden(); send(S, "rt_post", "u4"); assert hidden()
     finally: user_app.setting = keep
 CASES = [nothing_is_lost, deleted_after_it_was_seen, about_nothing_is_refused, what_app_206_sends_from_privacy_and_safety, what_app_206_sends_elsewhere, who_counts_against_an_ad, a_post_is_still_hidden_after_enough_reports]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)

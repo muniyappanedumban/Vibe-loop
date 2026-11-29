@@ -15,6 +15,8 @@ class on:
     def __exit__(self, *a):
         from app import realtime
         realtime.feature = self.keep
+def ask_db(S, f):
+    with S() as db: return f(db)
 def post(S, who=A, **b):
     with S() as db:
         try: return R.create_spark(R.SparkIn(text="t", **b), db.get(M.User, who), db)
@@ -94,7 +96,7 @@ def a_highlight_shows_only_what_is_for_everybody(S):
     O.people(S)
     with on(): ids = [post(S, audience="custom", include=[FRIEND])["id"], post(S, hideFrom=[STRANGER])["id"], post(S)["id"]]
     with S() as db: db.add(Highlight(id="h2", owner_id=A, title="t", spark_ids=ids)); db.commit()
-    got = lambda i: [x["id"] for h in (lambda db: user_highlights(A, db.get(M.User, i), db))(S()) if h["id"] == "h2" for x in h["items"]]
+    got = lambda i: [x["id"] for h in ask_db(S, lambda db: user_highlights(A, db.get(M.User, i), db)) if h["id"] == "h2" for x in h["items"]]
     assert got(FRIEND) == ids[2:] and got(A) == ids
 def a_boost_is_refused(S):
     from app import spark_boost as B

@@ -4,6 +4,10 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from app import main, models as M, loop_invites as L, routes_recovery as RC
 OWNER, FAN, X = "usr_riya", "m1", "u4"
+def fetch(S, m, k):
+    with S() as db: return db.get(m, k)
+def ask_db(S, f):
+    with S() as db: return f(db)
 def do(S, who, f):
     with S() as db:
         try: return f(db.get(M.User, who), db)
@@ -36,7 +40,7 @@ def taken_back(S):
     loop(S); c = code(S); assert do(S, X, lambda u, db: L.cancel("li1", u, db)) == 404 and look(S, c) != 404
     assert do(S, OWNER, lambda u, db: L.cancel("li1", u, db)) == {"ok": True} and join(S, c) == 404 and do(S, OWNER, lambda u, db: L.cancel("li1", u, db)) == {"ok": True}
     with S() as db: assert db.scalar(select(M.KV).where(M.KV.ns == L.NS)) is None
-def over_time(S): loop(S); c = code(S); change(S, invite={**S().get(M.Loop, "li1").invite, "expiresAt": M.now_ms() - 1}); assert join(S, c) == 404 and look(S, c) == 404
+def over_time(S): loop(S); c = code(S); change(S, invite={**fetch(S, M.Loop, "li1").invite, "expiresAt": M.now_ms() - 1}); assert join(S, c) == 404 and look(S, c) == 404
 def a_closed_or_full_loop(S):
     loop(S, size=1); c = code(S); change(S, status="locked"); assert join(S, c) == 404 and code(S) == 409
     change(S, status="testing", members=[{"id": "m2", "name": "n", "hue": 1}]); assert join(S, c) == 404
@@ -69,7 +73,7 @@ def the_old_address(S):
     from app.providers import smtp
     sent = []; on = [False]; cfg = [{"host": "h", "fromEmail": "f@x"}]; keep = (push._submit, realtime.feature, smtp.config, smtp.send_note)
     push._submit = lambda f, *a: f(*a); realtime.feature = lambda db, u, f: on[0] if f == "emailOldAddress" else keep[1](db, u, f); smtp.config = lambda db: cfg[0]; smtp.send_note = lambda c, **k: sent.append(k) or {"ok": True}
-    go = lambda old: (lambda db: RC.warn_old_address(db, db.get(M.User, X), old))(S())
+    go = lambda old: ask_db(S, lambda db: RC.warn_old_address(db, db.get(M.User, X), old))
     try:
         assert go("old@example.com") is False and sent == []      # off by default
         on[0] = True; assert go("old@example.com") is True and sent[0]["to"] == "old@example.com"

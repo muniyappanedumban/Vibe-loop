@@ -4,6 +4,8 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from app import models as M, routes_v6 as V, routes_hush_settings as H, routes_onboarding as N
 A, B, X = "lu_a", "lu_b", "lu_x"
+def ask_db(S, f):
+    with S() as db: return f(db)
 def people(S):
     with S() as db:
         for i in (A, B, X): db.add(M.User(id=i, email=f"{i}@example.com", handle=f"@{i}", name=i, role="creator", hue=1, password_hash="x", verified=True, profile={}, settings={}))
@@ -28,7 +30,7 @@ def without_it_as_before(S):
         put(S, B, v); assert view(S, B) == {"ok": True}
     assert rows(S) == [B] and viewers(S) == [B] and view(S, A) == {"ok": True} and rows(S) == [B]
 def with_it_nothing_is_kept(S):
-    people(S); put(S, B, True); assert view(S, B) == {"ok": True} and rows(S) == [] and viewers(S) == [] and V.view_counts(S(), ["lu_s"]) == {}
+    people(S); put(S, B, True); assert view(S, B) == {"ok": True} and rows(S) == [] and viewers(S) == [] and ask_db(S, lambda db: V.view_counts(db, ["lu_s"])) == {}
     put(S, B, False); assert rows(S) == []      # nothing shows up later
     view(S, B); assert rows(S) == [B]
     put(S, B, True); assert viewers(S) == [B]      # what was seen before stays as it was
@@ -38,10 +40,10 @@ def what_cannot_be_read_is_on(S):
         with S() as db: db.execute(text("update users set settings = :s where id = :i"), {"s": raw, "i": B}); db.commit()
         view(S, B); assert rows(S) == [], raw
 def it_is_set_in_hush_settings_and_by_ghost(S):
-    people(S); get = lambda: (lambda db: H.get_hush(db.get(M.User, B), db)["settings"]["blinkUnseen"])(S())
-    save = lambda **k: (lambda db: H.patch_hush(H.HushPatch(**k), db.get(M.User, B), db)["settings"]["blinkUnseen"])(S())
+    people(S); get = lambda: ask_db(S, lambda db: H.get_hush(db.get(M.User, B), db)["settings"]["blinkUnseen"])
+    save = lambda **k: ask_db(S, lambda db: H.patch_hush(H.HushPatch(**k), db.get(M.User, B), db)["settings"]["blinkUnseen"])
     assert get() is False and save(blinkUnseen=True) is True and get() is True and save(enterToSend=True) is True and save(blinkUnseen=None) is True and save(blinkUnseen=False) is False
-    keep = N._need; N._need = lambda *a: None; preset = lambda n: (lambda db: N.privacy_preset(N.PresetIn(preset=n), db.get(M.User, B), db))(S())
+    keep = N._need; N._need = lambda *a: None; preset = lambda n: ask_db(S, lambda db: N.privacy_preset(N.PresetIn(preset=n), db.get(M.User, B), db))
     try:
         preset("open"); assert get() is False; preset("ghost"); assert get() is True
         with S() as db: assert N._preset_of(db.get(M.User, B)) == "ghost"
