@@ -20,6 +20,7 @@ import { creator, useSocial } from '../store/useSocial';
 import { ago } from '../lib/util';
 import { VIBEMOJI } from '../lib/vibemoji';
 import { EchoPanel } from '../components/Signature';
+import { useRefreshable } from '../lib/refreshScope';
 
 type Cm = { id: string; by: any; user?: any; text: string; at: number; likes: number; liked?: boolean; mine?: boolean; replyTo?: string | null; editedAt?: number | null; pinned?: boolean; mediaUrl?: string | null; moji?: number | null };
 type Sort = 'old' | 'new' | 'top';
@@ -106,7 +107,9 @@ export function Comments({ route }: any) {
 
 export function LoveTrail({ navigation }: any) {
   const [items, setItems] = useState<any[]>([]); const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [err, setErr] = useState('');
-  const load = () => { if (!online()) { setPhase('offline'); return; } setPhase('loading'); call<any>('GET', '/me/likes').then(r => { setItems(Array.isArray(r) ? r : r.items ?? []); setPhase('ok'); }).catch(e => { setErr(e?.message || 'Could not load your Love Trail'); setPhase('err'); }); };
+  const fetchData = () => call<any>('GET', '/me/likes').then(r => { setItems(Array.isArray(r) ? r : r.items ?? []); setPhase('ok'); });
+  useRefreshable(fetchData, phase === 'ok');
+  const load = () => { if (!online()) { setPhase('offline'); return; } setPhase('loading'); fetchData().catch(e => { setErr(e?.message || 'Could not load your Love Trail'); setPhase('err'); }); };
   useEffect(load, []);
   return (
     <Screen>
@@ -122,7 +125,9 @@ export function LoveTrail({ navigation }: any) {
 export function SaveStack({ navigation, route }: any) {
   const add = route?.params?.add as string | undefined; const [cols, setCols] = useState<any[]>([]); const [name, setName] = useState(''); const { toast, show } = useToast();
   const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [err, setErr] = useState('');
-  const load = () => { if (!online()) { setPhase('offline'); return; } if (!cols.length) setPhase('loading'); call<any[]>('GET', '/collections').then(r => { setCols(r); setPhase('ok'); }).catch(e => { setErr(e?.message || 'Could not load your stacks'); setPhase('err'); }); };
+  const fetchData = () => call<any[]>('GET', '/collections').then(r => { setCols(r); setPhase('ok'); });
+  useRefreshable(fetchData, phase === 'ok');
+  const load = () => { if (!online()) { setPhase('offline'); return; } if (!cols.length) setPhase('loading'); fetchData().catch(e => { setErr(e?.message || 'Could not load your stacks'); setPhase('err'); }); };
   useEffect(load, []);
   // EM-14-013 Together: share a stack with friends (they can add and remove Drops)
   const [shareFor, setShareFor] = useState<string | null>(null); const [friends, setFriends] = useState<any[]>([]);

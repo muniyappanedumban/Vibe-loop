@@ -188,7 +188,9 @@ const RSTATUS: Record<string, string> = { requested: 'Requested — finance is r
 export function RefundRequests({ route }: any) {
   const orderId: string | undefined = route?.params?.orderId; const { toast, show } = useToast();
   const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const [reason, setReason] = useState('not_received'); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false);
-  const load = () => { setErr(null); call<any[]>('GET', '/me/refund-requests').then(setRows).catch(e => setErr(e.status === 404 ? 'Refund requests are not available yet.' : e.message)); };
+  const fetchData = () => call<any[]>('GET', '/me/refund-requests').then(setRows);
+  useRefreshable(() => fetchData().then(() => setErr(null)), rows != null);
+  const load = () => { setErr(null); fetchData().catch(e => setErr(e.status === 404 ? 'Refund requests are not available yet.' : e.message)); };
   useEffect(load, []);
   const open = rows?.find(r => r.orderId === orderId && ['requested', 'approved'].includes(r.status));
   const ask = async () => { setBusy(true); try { await call('POST', '/me/refund-requests', { orderId, reason, note: note.trim() }); show('Refund requested'); setNote(''); load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };

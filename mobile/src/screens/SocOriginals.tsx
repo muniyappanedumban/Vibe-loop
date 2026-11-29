@@ -13,7 +13,9 @@ const off = (e: any) => (e?.status === 404 ? 'This isn’t switched on yet.' : e
 export function Cheers({ route }: any) {
   const to: string | undefined = route?.params?.userId; const { toast, show } = useToast();
   const [d, setD] = useState<{ on: boolean; items: { id: string; text: string; at: number }[] } | null>(null); const [err, setErr] = useState<string | null>(null); const [t, setT] = useState('');
-  const load = () => call<any>('GET', '/me/cheers').then(setD).catch(e => setErr(off(e)));
+  const fetchData = () => call<any>('GET', '/me/cheers').then(setD);
+  useRefreshable(to ? null : () => fetchData().then(() => setErr(null)), d != null);
+  const load = () => fetchData().catch(e => setErr(off(e)));
   useEffect(() => { if (!to) load(); }, [to]);
   const send = () => call<any>('POST', `/users/${to}/cheer`, { text: t.trim() }).then(r => { setT(''); show(`Sent anonymously · ${r.left} left today`); }).catch(e => show(e?.status === 429 ? 'You can send 5 cheers a day' : off(e), 'err'));
   const report = (id: string) => call('POST', `/me/cheers/${id}/report`).then(() => { show('Reported and hidden'); load(); }).catch(e => show(off(e), 'err'));
@@ -32,7 +34,9 @@ export function Cheers({ route }: any) {
 
 export function First100({ route }: any) {
   const uid: string | undefined = route?.params?.userId; const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { (uid ? Promise.resolve(uid) : call<any>('GET', '/me').then(m => m.id)).then(id => call<any>('GET', `/users/${id}/first100`)).then(setD).catch(e => setErr(off(e))); }, [uid]);
+  const fetchData = () => (uid ? Promise.resolve(uid) : call<any>('GET', '/me').then(m => m.id)).then(id => call<any>('GET', `/users/${id}/first100`)).then(setD);
+  useRefreshable(() => fetchData().then(() => setErr(null)), d != null);
+  useEffect(() => { fetchData().catch(e => setErr(off(e))); }, [uid]);
   return (<View style={{ flex: 1 }}><Screen>
     <Header title="First 100 Club" sub="The earliest supporters, in the order they followed" />
     {err ? <Card><Text style={T.small}>{err}</Text></Card> : d ? <Card>

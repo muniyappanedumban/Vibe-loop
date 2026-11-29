@@ -7,6 +7,7 @@ import { CScreen, CHeader, CCard, CBtn, CRow, CInput, CToggle, CAvatar, useCToas
 import { call, online } from '../../lib/api';
 import { chat } from '../useChat';
 import { GroupQrPanel } from './QrJoin';
+import { useRefreshable } from '../../lib/refreshScope';
 
 type Member = { id: string; name: string; handle: string; avatar?: string | null };
 type G = { id: string; title: string; members: Member[]; myRole: 'owner' | 'admin' | 'member'; roles: Record<string, string>; purpose: string; photo?: string | null;
@@ -16,6 +17,7 @@ export function GroupInfo({ navigation, route }: any) {
   const id = route?.params?.id; const { toast, show } = useCToast();
   const [g, setG] = useState<G | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState(''); const [purpose, setPurpose] = useState(''); const [towns, setTowns] = useState<{ id: string; name: string; role?: string }[]>([]);
+  useRefreshable(() => call<G>('GET', `/conv/${id}/group`).then(x => { setTitle(t => (t === g?.title ? x.title : t)); setPurpose(v => (v === g?.purpose ? x.purpose : v)); setG(x); setErr(null); }), g != null);   // edited fields keep what was typed; Save sends both, so untouched ones must not go stale
   const load = () => { if (!online()) { setErr('Group info needs a connection.'); return; } setErr(null);
     call<G>('GET', `/conv/${id}/group`).then(x => { setG(x); setTitle(x.title); setPurpose(x.purpose); }).catch(e => setErr(e.message)); };
   useEffect(load, [id]);

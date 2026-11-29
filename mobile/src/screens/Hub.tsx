@@ -44,7 +44,9 @@ export function Prose({ body }: { body: string }) {
 export function ContentHub({ navigation, route }: any) {
   const module: 'glow' | 'hush' = route?.params?.module === 'hush' ? 'hush' : 'glow'; const f = useConfig(s => s.cfg.features);
   const [pages, setPages] = useState<Page[]>([]); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { Promise.all([call<Page[]>('GET', '/pages?module=glow'), call<Page[]>('GET', '/pages?module=hush')]).then(([a, b]) => { const seen = new Set<string>(); setPages([...a, ...b].filter(p => (seen.has(p.slug) ? false : (seen.add(p.slug), true)))); }).catch(e => setErr(e.message)); }, []);
+  const fetchData = () => Promise.all([call<Page[]>('GET', '/pages?module=glow'), call<Page[]>('GET', '/pages?module=hush')]).then(([a, b]) => { const seen = new Set<string>(); setPages([...a, ...b].filter(p => (seen.has(p.slug) ? false : (seen.add(p.slug), true)))); });
+  useRefreshable(() => fetchData().then(() => setErr(null)), pages.length > 0);
+  useEffect(() => { fetchData().catch(e => setErr(e.message)); }, []);
   const info = pages.filter(p => !['blog', 'news'].includes(p.kind) && (p.kind !== 'links' || f.appLinks !== false));
   return (
     <Screen>

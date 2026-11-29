@@ -64,7 +64,9 @@ export function RemovalRequests() {
 
 export function ResearchNotes() {
   const [rows, setRows] = useState<any[] | null>(null); const [f, setF] = useState({ claim: '', sourceUrl: '', sourceDate: '' }); const { toast, show } = useToast();
-  const load = () => call<any>('GET', '/me/research').then(r => setRows(r.items)).catch(e => show(off(e), 'err'));
+  const fetchData = () => call<any>('GET', '/me/research').then(r => setRows(r.items));
+  useRefreshable(fetchData, rows != null);
+  const load = () => fetchData().catch(e => show(off(e), 'err'));
   useEffect(() => { load(); }, []);
   const add = () => call('POST', '/me/research', f).then(() => { setF({ claim: '', sourceUrl: '', sourceDate: '' }); load(); }).catch(e => show(e.message, 'err'));
   return (<View style={{ flex: 1 }}><Screen><Header title="Research notes" sub="Every claim needs a source and a date" />

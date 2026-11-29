@@ -6,6 +6,7 @@ import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Toggle, Chip, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
+import { useRefreshable } from '../lib/refreshScope';
 
 const BUDGET: Record<string, string> = { under_10k: 'Under ₹10k', '10k_50k': '₹10k–50k', '50k_2l': '₹50k–2L', '2l_plus': '₹2L+', not_sure: 'Not sure yet' };
 
@@ -39,10 +40,12 @@ export function WorkWithMe({ route, navigation }: any) {
 export function BrandEnquiries() {
   const { toast, show } = useToast(); const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const [on, setOn] = useState(false); const [note, setNote] = useState(''); 
+  const fetchRows = () => call<any[]>('GET', '/me/enquiries').then(setRows);
+  useRefreshable(() => fetchRows().then(() => setErr(null)), rows != null);   // not the note: someone may be typing it
   const load = () => {
     if (!online()) return setErr('Sign in to see brand enquiries.'); setErr(null);
     call<any>('GET', '/me').then(m => { return call<any>('GET', `/users/${m.id}/enquiry-form`); }).then(f => { setOn(f.open); setNote(f.note); }).catch(() => {});
-    call<any[]>('GET', '/me/enquiries').then(setRows).catch(e => setErr(e.message));
+    fetchRows().catch(e => setErr(e.message));
   };
   useEffect(load, []);
   const save = (v: boolean, n = note) => call('PUT', '/me/enquiry-form', { on: v, note: n }).then(() => { setOn(v); show(v ? 'Brands can now send enquiries' : 'Enquiries switched off'); }).catch(e => show(e.message, 'err'));

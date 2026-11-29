@@ -47,7 +47,9 @@ export function PaymentResult({ route, navigation }: any) {
   const id: string = route?.params?.orderId; const { toast, show } = useToast();
   const [o, setO] = useState<Order | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const tries = useRef(0);
-  const load = useCallback(() => { setErr(null); call<Order>('GET', `/me/orders/${encodeURIComponent(id)}`).then(setO).catch(e => setErr(e.message)); }, [id]);
+  const fetchData = () => call<Order>('GET', `/me/orders/${encodeURIComponent(id)}`).then(setO);
+  useRefreshable(() => fetchData().then(() => setErr(null)), o != null);
+  const load = useCallback(() => { setErr(null); fetchData().catch(e => setErr(e.message)); }, [id]);
   useEffect(() => { load(); }, [load]);
   // While waiting: check again when the person returns from the checkout, and gently every few seconds (max ~2 min).
   useEffect(() => {

@@ -7,6 +7,7 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, LoadState, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
 import { AvailabilityBadge } from './Hub';
+import { useRefreshable } from '../lib/refreshScope';
 
 const TOPICS: [string, string][] = [['account', 'Account'], ['login', 'Signing in'], ['payment', 'Payments'], ['ads_billing', 'Ads billing'], ['technical', 'Something broken'], ['privacy_help', 'Privacy'], ['feature_request', 'Idea'], ['feedback', 'Feedback']];
 const STATUS: Record<string, string> = { open: 'New', assigned: 'Assigned', reviewing: 'In progress', waiting: 'Waiting for you', internal: 'With our team', escalated: 'Escalated', actioned: 'Resolved', closed: 'Closed', reopened: 'Reopened' };
@@ -38,7 +39,9 @@ export function ContactSupport({ navigation, route }: any) {
 
 export function SupportTicket({ route }: any) {
   const id = route?.params?.id; const { toast, show } = useToast(); const [t, setT] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
-  const load = () => call<any>('GET', `/support/tickets/${id}`).then(x => { setT(x); setErr(null); }).catch(e => setErr(e.message));
+  const fetchData = () => call<any>('GET', `/support/tickets/${id}`).then(x => { setT(x); setErr(null); });
+  useRefreshable(() => fetchData().then(() => setErr(null)), t != null);
+  const load = () => fetchData().catch(e => setErr(e.message));
   useEffect(() => { load(); }, [id]);
   const act = async (path: string, body?: any, ok?: string) => { setBusy(true); try { setT(await call<any>('POST', `/support/tickets/${id}/${path}`, body)); if (ok) show(ok); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const rate = (n: number) => call<any>('POST', `/speakup/${id}/rate`, { stars: n }).then(() => { show('Thanks for rating'); load(); }).catch(e => show(e.message, 'err'));
