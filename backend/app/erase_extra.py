@@ -33,7 +33,7 @@ KEPT = {
     "orders.note, gifts.note": "the person's own words on a money record: OPEN, emptying them is proposed (vibeloop3), not decided",
     "boost_impressions": "counts an advertiser was charged for", "creator_kyc, pro_verify": "identity checks: how long is a legal question for the owner",
     "chat_messages, messages, town_messages": "they stay with the other people and show 'Deleted account' (documented above)", "consent_records": "proof of consent", "rights_strikes, copyright_notices, upload_declarations, incidents": "safety and rights records",
-    "sealed_device_changes": "tells other people's devices that keys changed", "lead_responses, ad_conversions": "answers given to a business / its measurement: a legal question for the owner",
+    "sealed_device_changes": "tells other people's devices that keys changed", "lead_responses, ad_conversions": "answers this person gave to a business stay with it / its measurement: a legal question for the owner. Answers to THIS person's own forms go with lead_forms (the database cascades): owner question 45",
     "dead letters of OTHER people": "a push to someone else can carry this person's name and words; it isn't found by id: OPEN (a time limit on the table would end it)",
     "KV org, org_seat": "the organisation's own record of its members", "KV creator jar/slots/split/costs": "money settings", "KV live_*, loopx qa/join/exits, others' cheers and rr boxes": "things said in other people's spaces: the id then points at 'Deleted account'; open question for the owner",
 }
@@ -68,6 +68,64 @@ def posts(db: Session, uid: str) -> list[str]:
         p.hidden = True; ids.append(p.id)
         for c, v in POST_EMPTY.items(): setattr(p, c, type(v)(v) if isinstance(v, (list, dict)) else v)
     return ids
+
+LEFT_NS = "purge_left"      # key = the account; value = step names and times only, nothing about the person
+HOUR = 3_600_000
+
+def pause(tries: int) -> int:
+    """1 h, 2 h, 4 h … at most a day. It never gives up."""
+    return min(24 * HOUR, HOUR * 2 ** min(max(tries, 1) - 1, 10))
+
+def remember(db: Session, uid: str, left: list[str], by: str):
+    """Writes down what is left, or that it is complete. In the same transaction as the erasure, so neither is there without the other."""
+    from .security import audit
+    r = db.get(M.KV, (LEFT_NS, uid)); now = M.now_ms(); old = r.value if r and isinstance(r.value, dict) else {}
+    if left:
+        v = {"left": sorted(set(left)), "since": old.get("since") or now, "at": now, "tries": int(old.get("tries") or 0) + 1}
+        if r: r.value = v
+        else: db.add(M.KV(ns=LEFT_NS, key=uid, value=v))
+        if old.get("left") != v["left"]: audit(db, by, "privacy.purge_incomplete", f"{uid}: {', '.join(v['left'])}"[:300])
+    elif r: db.delete(r); audit(db, by, "privacy.purge_complete", f"{uid} after {int(old.get('tries') or 0) + 1} tries")
+
+def retry(db: Session, steps) -> int:
+    """Tries again what failed. Every step runs, also those that worked: they are safe to repeat, and something new may have been added since."""
+    n = 0
+    for key in list(db.scalars(select(M.KV.key).where(M.KV.ns == LEFT_NS))):
+        try:
+            r = db.scalar(select(M.KV).where(M.KV.ns == LEFT_NS, M.KV.key == key).with_for_update(skip_locked=True).execution_options(populate_existing=True))
+            v = r.value if r and isinstance(r.value, dict) else {}
+            if r and M.now_ms() - int(v.get("at") or 0) >= pause(int(v.get("tries") or 1)): remember(db, key, steps(db, key), "system"); n += 1
+            db.commit()
+        except Exception as e: db.rollback(); log.error("a later erasure step failed (%s)", type(e).__name__); _count(db, key)
+    return n
+
+def _count(db: Session, key: str):
+    """A try that broke outside the steps was undone with everything else: it is counted on its own, so the pause grows and staff see it."""
+    try:
+        r = db.scalar(select(M.KV).where(M.KV.ns == LEFT_NS, M.KV.key == key).with_for_update(skip_locked=True).execution_options(populate_existing=True))
+        if r:
+            v = r.value if isinstance(r.value, dict) else {}; now = M.now_ms()
+            r.value = {"left": v.get("left") or ["(the retry itself)"], "since": v.get("since") or now, "at": now, "tries": int(v.get("tries") or 0) + 1}
+        db.commit()
+    except Exception as e: db.rollback(); log.error("a failed erasure try could not be counted (%s)", type(e).__name__)
+
+def files_left(db: Session, uid: str, again: bool = False) -> list[str]:
+    """Files on this machine that are still there after storage.erase (which says nothing when a file can't be removed). `again` tries those first.
+    Objects in S3 have their own queue and sweep (storage.retry_deletes)."""
+    import os
+    from . import storage
+    from .routes_trust import media_name
+    def here(): return [n for n in {media_name(f) for f in db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == uid))} if os.path.lexists(os.path.join(storage._media_dir(), n))]
+    names = here()
+    if names and again: storage.erase(names, db); names = here()
+    return ["files"] if names else []
+
+def left_list(db: Session) -> list[dict]:
+    now = M.now_ms(); out = []
+    for r in db.scalars(select(M.KV).where(M.KV.ns == LEFT_NS)):
+        v = r.value if isinstance(r.value, dict) else {}; since, at = int(v.get("since") or 0), int(v.get("at") or 0); t = int(v.get("tries") or 1)
+        out.append({"userId": r.key, "steps": v.get("left") or [], "since": since, "ageHours": max(0, now - since) // HOUR if since else None, "tries": t, "lastTry": at, "nextTry": at + pause(t)})
+    return sorted(out, key=lambda x: x["since"])
 
 def run(db: Session, uid: str) -> list[str]:
     """Erases it all; returns what could not be erased (empty = everything). Safe to run again."""

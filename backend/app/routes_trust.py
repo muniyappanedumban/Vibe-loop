@@ -156,32 +156,33 @@ def export_other_tables(db: Session, uid: str) -> tuple[dict, list]:
         if rows: out.setdefault(name, []).extend(dict(r) for r in rows[:EXPORT_ROW_LIMIT])
     return out, sorted(set(missing))
 
+def erase_steps(db: Session, uid: str) -> list[str]:
+    """Deletes what is only about this person, step by step, each on its own. Returns the steps that failed. Safe to run again."""
+    from sqlalchemy import text
+    from . import erase_extra
+    done = {t for t, _ in PURGE_DELETE}
+    todo = [*PURGE_DELETE, *PURGE_EXTRA, *((t, c) for t, c in _user_fk_columns() if t not in done and t not in PURGE_KEEP and t != "users")]
+    for _ in range(2):   # twice: a row another of these tables still pointed at can be deleted once that one is gone
+        todo = [(t, c) for t, c in todo if not erase_extra._try(db, f"{t}.{c}", lambda: db.execute(text(f'DELETE FROM "{t}" WHERE "{c}" = :u'), {"u": uid}))]
+    left = [f"{t}.{c}" for t, c in todo]
+    return left + erase_extra.run(db, uid)
+
+def erase_again(db: Session, uid: str) -> list[str]:
+    from . import erase_extra
+    return erase_steps(db, uid) + erase_extra.files_left(db, uid, again=True)
+
 def purge_user(db: Session, u: M.User, by: str):
     """Erase personal data now. Idempotent. Content that others may reference is hidden + detached rather than deleted."""
-    from sqlalchemy import text
     uid = u.id
-    for table, col in PURGE_DELETE:
-        sp = db.begin_nested()
-        try: db.execute(text(f'DELETE FROM "{table}" WHERE "{col}" = :u'), {"u": uid}); sp.commit()
-        except Exception as e: sp.rollback(); log.warning("purge %s.%s kept (%s)", table, col, type(e).__name__)
-    done = {t for t, _ in PURGE_DELETE}
-    for table, col in [*PURGE_EXTRA, *((t, c) for t, c in _user_fk_columns() if t not in done and t not in PURGE_KEEP and t != "users")]:
-        sp = db.begin_nested()
-        try: db.execute(text(f'DELETE FROM "{table}" WHERE "{col}" = :u'), {"u": uid}); sp.commit()
-        except Exception as e: sp.rollback(); log.warning("purge %s.%s kept (%s)", table, col, type(e).__name__)
+    from . import erase_extra
+    left = erase_steps(db, uid)   # every step that can fail on its own; what failed is tried again (purge_due)
     for pr in db.scalars(select(M.Product).where(M.Product.creator_id == uid)): pr.active = False
-    sp = db.begin_nested()  # EM-09: Saathi conversations live in KV keyed by conversation id, owner inside the value
-    try: db.execute(text("DELETE FROM kv WHERE ns = 'assistantConv' AND value->>'user' = :u"), {"u": uid}); sp.commit()
-    except Exception: sp.rollback()
-    gk = db.get(M.KV, ("guardian", uid))  # guardian consent record holds the guardian's name + email
-    if gk: db.delete(gk)
-    from . import erase_extra   # everything on their posts, and private data kept in KV or in tables without a foreign key
-    if (left := erase_extra.run(db, uid)): audit(db, by, "privacy.purge_incomplete", f"{uid}: {', '.join(left)}"[:300])
     names = []
     for mf in db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == uid)):
         names.append(media_name(mf)); mf.scan_status = "blocked"; mf.scan_note = "owner deleted"
     from . import storage
     storage.erase(names, db)   # local files, and in s3 mode the objects; an S3 delete that fails is queued and retried
+    left += erase_extra.files_left(db, uid)
     short = uid[-8:]
     u.email = f"deleted+{short}@invalid"; u.handle = f"@deleted_{short}"; u.name = "Deleted account"; u.password_hash = "!deleted"
     for attr in ("city", "cover", "pronouns", "state", "links", "phone"):
@@ -194,17 +195,25 @@ def purge_user(db: Session, u: M.User, by: str):
     u.token_version = (u.token_version or 0) + 1; u.settings = {"deletedAt": M.now_ms(), "deletedBy": by}
     for r in db.scalars(select(M.PrivacyRequest).where(M.PrivacyRequest.user_id == uid, M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status.in_(["scheduled", "pending"]))): r.status = "fulfilled"
     audit(db, by, "privacy.purged", uid)
+    erase_extra.remember(db, uid, left, by)
 
 def _media_dir() -> str:
     from .routes_media import MEDIA_DIR
     return MEDIA_DIR
 
 def purge_due(db: Session) -> int:
+    """Accounts whose date has passed, then steps that failed earlier. One account's trouble never stops the others: each is its own transaction."""
+    from . import erase_extra
     now = M.now_ms(); n = 0
-    for u in db.scalars(select(M.User).where(M.User.settings.isnot(None))):
-        at = (u.settings or {}).get("deleteAt")
-        if at and not (u.settings or {}).get("deletedAt") and at <= now: purge_user(db, u, "system"); n += 1
-    db.commit(); return n
+    due = [u.id for u in db.scalars(select(M.User).where(M.User.settings.isnot(None))) if (at := (u.settings or {}).get("deleteAt")) and not (u.settings or {}).get("deletedAt") and at <= now]
+    for uid in due:
+        try:
+            u = db.get(M.User, uid, with_for_update=True, populate_existing=True); at = (u.settings or {}).get("deleteAt") if u else None
+            if at and not u.settings.get("deletedAt") and at <= now: purge_user(db, u, "system"); n += 1   # asked again: it may have been cancelled meanwhile
+            db.commit()
+        except Exception as e: db.rollback(); log.error("erasing an account failed (%s); tried again next time", type(e).__name__)
+    erase_extra.retry(db, erase_again)
+    return n
 
 def purge_loop(stop: threading.Event, every_sec: int = 3600):
     while not stop.wait(every_sec):
@@ -217,6 +226,12 @@ def purge_loop(stop: threading.Event, every_sec: int = 3600):
             if m: log.info("purged %d expired Moods", m)
         except Exception: log.exception("purge loop failed"); db.rollback()
         finally: db.close()
+
+@router.get("/admin/privacy/purge-left")
+def admin_purge_left(a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)):
+    """Accounts whose erasure isn't complete: which steps failed, since when, and the next try. Oldest first."""
+    from .erase_extra import left_list
+    return {"items": left_list(db)}
 
 @router.post("/admin/privacy/purge-due/privacy")  # ADMIN-9: privacy staff can run it too
 def admin_purge_due_priv(a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)): return admin_purge_due(a, db)
