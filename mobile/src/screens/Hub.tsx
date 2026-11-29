@@ -157,6 +157,12 @@ export function CreatorProfile({ navigation, route }: any) {
   const [srv, setSrv] = useState<{ user: any; items: any[]; locked: boolean } | null>(null);
   useEffect(() => { if (online() && id) call<any>('GET', `/users/${id}/posts`).then(setSrv).catch((e: any) => show(e?.message || 'Could not load Drops', 'err')); }, [id, so.following.length, (so.requested ?? []).length]);
   const posts: any[] = srv ? srv.items : so.posts.filter(p => p.by === id);
+  // All parts of the page are asked; what is being written (a vouch) and what was shown when one fails stay. A part that is switched off (403, 404) is no failure.
+  const pull = async () => {
+    const parts: (Promise<any> | null)[] = [call<any>('GET', `/users/${id}/posts`).then(setSrv), f.vouches !== false ? call<any>('GET', `/users/${id}/vouches`).then(setV) : null,
+      f.highlights !== false ? call<any[]>('GET', `/users/${id}/highlights`).then(r => setHl((r ?? []).filter(h => h.count > 0))) : null, f.personas !== false ? call<any>('GET', `/users/${id}/face`).then(setFace) : null];
+    const bad = (await Promise.allSettled(parts)).find((r): r is PromiseRejectedResult => r.status === 'rejected' && ![403, 404].includes(r.reason?.status)); if (bad) throw bad.reason;
+  };
   const c = (srv?.user ?? c0) as typeof c0;
   // Highlights row (saved Blinks), admin switch features.highlights
   const [hl, setHl] = useState<any[]>([]);
@@ -173,7 +179,7 @@ export function CreatorProfile({ navigation, route }: any) {
   useEffect(() => { setRestricted(!!srv?.user?.restricted); }, [srv?.user?.restricted]);
   const fl0 = followLabel(so, id); const fl = fl0 === 'Follow' && srv?.user?.followState === 'requested' ? 'Requested' : fl0; const following = fl !== 'Follow';
   return (
-    <View style={{ flex: 1 }}><Screen pad={false}>
+    <View style={{ flex: 1 }}><Screen pad={false} onRefresh={online() && id ? pull : undefined}>
       <ProfileHero onMutuals={undefined} tag={srv?.user?.tagline ? String(srv.user.tagline).toUpperCase() : undefined} onStat={k => navigation.push('FollowList', { uid: srv?.user?.id ?? id, tab: k === 'following' ? 'following' : 'followers', name: shown.name })}
         user={{ name: shown.name, handle: `${c.handle}${c.city ? ` · ${c.city}` : ''}${face && face.face !== 'public' ? ` · ${face.face === 'close' ? 'Inner Circle face' : 'Work face'}` : ''}`, hue: c.hue, avatar: (c as any).avatar, cover: srv?.user?.cover,
           profileVideo: srv?.user?.profileVideo, pronouns: srv?.user?.pronouns, posts: srv?.user?.posts ?? posts.length, followers: srv?.user?.followers ?? 0, following: srv?.user?.following ?? 0, mutuals: srv?.user?.mutuals, mutualFriends: srv?.user?.mutualFriends }}

@@ -51,7 +51,7 @@
 | chat/screens/People.tsx#Towns | CScreen | 1 | 1 | chat.loadTowns | HAS |  |
 | chat/screens/People.tsx#Vibes | CScreen | 1 | 0 | chat.loadStatuses | HAS |  |
 | chat/screens/PrivacyCheckup.tsx#PrivacyCheckup | CScreen | 10 | 0 | load | HAS |  |
-| chat/screens/QrJoin.tsx#QrJoin | CScreen | 2 | 2 | chat.loadAll | NEEDS (has text input) |  |
+| chat/screens/QrJoin.tsx#QrJoin | CScreen | 2 | 2 | chat.loadAll | EXEMPT | each read of a scanned code counts against the scan limit; it has its own "Scan another" |
 | chat/screens/RegionalHoods.tsx#RegionalHoods | CScreen | 4 | 1 | load | HAS |  |
 | chat/ui.tsx#CScreen | ScrollView | 0 | 0 |  | HAS |  |
 | chat/vault.tsx#HushVault | CScreen | 0 | 0 |  | NEEDS |  |
@@ -76,9 +76,9 @@
 | screens/Addons.tsx#SafeArrival | Screen | 2 | 1 | useLoad | HAS |  |
 | screens/AddPhone.tsx#AddPhone | Screen | 2 | 1 |  | HAS |  |
 | screens/AdPreferences.tsx#AdPreferences | Screen | 1 | 0 | fetchData, load | HAS |  |
-| screens/AskOrShare.tsx#AskOrShare | Screen | 0 | 2 |  | NEEDS (has text input) |  |
+| screens/AskOrShare.tsx#AskOrShare | Screen | 0 | 2 |  | EXEMPT | form: nothing from the server is shown |
 | screens/AudioStudio.tsx#AudioStudio | Screen | 0 | 0 |  | NEEDS |  |
-| screens/Boost.tsx#BoostCreate | Screen | 1 | 1 |  | NEEDS (has text input) |  |
+| screens/Boost.tsx#BoostCreate | Screen | 1 | 1 |  | EXEMPT | form: the price is read again at every change of the budget |
 | screens/Boost.tsx#BoostDetail | Screen | 1 | 0 | fetchData, load | HAS |  |
 | screens/Boost.tsx#Boosts | Screen | 1 | 0 | fetchData, load | HAS |  |
 | screens/BrandEnquiry.tsx#BrandEnquiries | Screen | 3 | 1 | fetchRows, load | HAS |  |
@@ -93,11 +93,11 @@
 | screens/Chains.tsx#Personas | Screen | 1 | 2 |  | NEEDS (has text input) |  |
 | screens/Chains.tsx#WatchPartyScreen | Screen | 1 | 0 |  | NEEDS |  |
 | screens/CollabRequests.tsx#CollabRequests | Screen | 1 | 0 | fetchData, load | HAS |  |
-| screens/Connect.tsx#Search | Screen | 6 | 1 | loadHist | NEEDS (has text input) |  |
+| screens/Connect.tsx#Search | Screen | 6 | 1 | loadHist | EXEMPT | search: reads at every change of the text; a read of results is also saved in the search history |
 | screens/Consents.tsx#Consents | Screen | 1 | 0 |  | HAS |  |
-| screens/Create.tsx#Copilot | Screen | 0 | 1 |  | NEEDS (has text input) |  |
+| screens/Create.tsx#Copilot | Screen | 0 | 1 |  | EXEMPT | editor: works on this device only |
 | screens/Create.tsx#CreateHub | Screen | 0 | 0 |  | NEEDS |  |
-| screens/Create.tsx#Editor | Screen | 0 | 0 |  | NEEDS |  |
+| screens/Create.tsx#Editor | Screen | 0 | 0 |  | EXEMPT | editor: works on this device only |
 | screens/CreatorHub.tsx#CreatorHub | Screen | 0 | 0 |  | NEEDS |  |
 | screens/CreatorTools.tsx#CreatorTools | Screen | 8 | 1 | load | HAS |  |
 | screens/CreatorTools.tsx#RemovalRequests | Screen | 1 | 0 | fetchData, load | HAS |  |
@@ -149,7 +149,7 @@
 | screens/extras/B13.tsx#LendAHandNeed | Screen | 1 | 1 | useLoad | HAS |  |
 | screens/extras/B13.tsx#TongueSwap | Screen | 2 | 2 | useLoad | HAS |  |
 | screens/extras/B13.tsx#WanderList | Screen | 1 | 0 | useLoad | HAS |  |
-| screens/extras/B13.tsx#WanderListEdit | Screen | 2 | 7 | loadGuide | NEEDS (has text input) |  |
+| screens/extras/B13.tsx#WanderListEdit | Screen | 2 | 7 | loadGuide | EXEMPT | form: a read would replace what is being written |
 | screens/extras/B13.tsx#WanderLists | Screen | 1 | 0 | useLoad | HAS |  |
 | screens/extras/B14.tsx#HushChatStreak | Screen | 2 | 0 | useLoad | HAS |  |
 | screens/extras/B14.tsx#HushDeadlinePolls | Screen | 1 | 2 | useLoad | HAS |  |
@@ -230,11 +230,11 @@
 | screens/extras/B9.tsx#VoteToPin | Screen | 1 | 1 | useLoad | HAS |  |
 | screens/FeedPrefs.tsx#FeedPrefs | Screen | 9 | 1 | load | HAS |  |
 | screens/FollowList.tsx#FollowList | Screen | 2 | 1 | load | HAS |  |
-| screens/GetStarted.tsx#GetStarted | Screen | 3 | 0 | load, loadSug | NEEDS |  |
+| screens/GetStarted.tsx#GetStarted | Screen | 3 | 0 | load, loadSug | EXEMPT | first steps: a read would replace what is being chosen |
 | screens/Hub.tsx#Blog | Screen | 2 | 0 |  | HAS |  |
 | screens/Hub.tsx#ContentHub | Screen | 2 | 0 | fetchData | HAS |  |
-| screens/Hub.tsx#CreatorProfile | Screen | 5 | 1 | load | NEEDS (has text input) |  |
-| screens/Hub.tsx#HelpArticle | Screen | 1 | 0 | load | NEEDS |  |
+| screens/Hub.tsx#CreatorProfile | Screen | 9 | 1 | load | HAS |  |
+| screens/Hub.tsx#HelpArticle | Screen | 1 | 0 | load | EXEMPT | a read counts as a view of the article |
 | screens/Hub.tsx#PageView | Screen | 1 | 0 | fetchData | HAS |  |
 | screens/Hub.tsx#ProductView | Screen | 4 | 1 | load, loadProduct, loadAll | HAS |  |
 | screens/Hub.tsx#SpeakUp | Screen | 2 | 1 | loadMine | HAS |  |
@@ -246,37 +246,37 @@
 | screens/Insights.tsx#Highlights | Screen | 1 | 0 | useLoad | HAS |  |
 | screens/Insights.tsx#PrivacyDashboard | Screen | 1 | 0 | useLoad | HAS |  |
 | screens/Insights.tsx#Wellbeing | Screen | 2 | 0 | useLoad | HAS |  |
-| screens/JoinClips.tsx#JoinClips | Screen | 2 | 3 | loadSounds | NEEDS (has text input) |  |
+| screens/JoinClips.tsx#JoinClips | Screen | 2 | 3 | loadSounds | EXEMPT | editor: the job is asked by itself until it is done |
 | screens/Keepers.tsx#Vault | Screen | 0 | 0 |  | NEEDS |  |
-| screens/LeadFormFill.tsx#LeadFormFill | Screen | 1 | 2 | load | NEEDS (has text input) |  |
+| screens/LeadFormFill.tsx#LeadFormFill | Screen | 1 | 2 | load | EXEMPT | form: a read counts as a view of the form, a pull must not add one |
 | screens/LevelUp.tsx#Learn | Screen | 0 | 0 |  | NEEDS |  |
 | screens/Library.tsx#Library | Screen | 0 | 1 |  | NEEDS (has text input) |  |
 | screens/Library.tsx#Memory | Screen | 0 | 1 |  | NEEDS (has text input) |  |
 | screens/LifeReel.tsx#LifeReel | Screen | 2 | 0 | chat.ensure | NEEDS |  |
 | screens/LiveLane.tsx#Live | Screen | 0 | 0 |  | NEEDS |  |
-| screens/LiveRoom.tsx#LiveRoom | Screen | 1 | 1 |  | NEEDS (has text input) |  |
+| screens/LiveRoom.tsx#LiveRoom | Screen | 1 | 1 |  | EXEMPT | live: asks for new comments by itself |
 | screens/Loops.tsx#Archive | Screen | 0 | 0 |  | NEEDS |  |
 | screens/Loops.tsx#FanReact | Screen | 0 | 1 |  | NEEDS (has text input) |  |
 | screens/Loops.tsx#LoopDetail | Screen | 0 | 1 |  | NEEDS (has text input) |  |
 | screens/Loops.tsx#LoopsScreen | Screen | 0 | 0 |  | NEEDS |  |
-| screens/Loops.tsx#NewLoop | Screen | 0 | 2 |  | NEEDS (has text input) |  |
+| screens/Loops.tsx#NewLoop | Screen | 0 | 2 |  | EXEMPT | form: nothing from the server is shown |
 | screens/MemeMaker.tsx#MemeMaker | Screen | 0 | 2 |  | EXEMPT | editor: works on this device only |
 | screens/MeSections.tsx#MeSection | Screen | 0 | 0 |  | NEEDS |  |
 | screens/Micro.tsx#Comments | Screen | 1 | 1 | load, reload | HAS |  |
 | screens/Micro.tsx#LoveTrail | Screen | 1 | 0 | fetchData, load | HAS |  |
-| screens/Micro.tsx#MoodDrop | Screen | 0 | 1 |  | NEEDS (has text input) |  |
+| screens/Micro.tsx#MoodDrop | Screen | 0 | 1 |  | EXEMPT | form: nothing from the server is shown |
 | screens/Micro.tsx#SaveStack | Screen | 2 | 1 | fetchData, load | HAS |  |
 | screens/Money.tsx#Profile | Screen | 4 | 0 | loadPosts, loadHl | HAS |  |
 | screens/Money2.tsx#BackstagePass | Screen | 4 | 0 | load | HAS |  |
 | screens/Money2.tsx#CashFlow | Screen | 1 | 0 | fetchData | HAS |  |
 | screens/Money2.tsx#Off | Screen | 0 | 0 |  | EXEMPT | shows no data, only that money is switched off |
-| screens/Money2.tsx#Props | Screen | 0 | 1 |  | NEEDS (has text input) |  |
+| screens/Money2.tsx#Props | Screen | 0 | 1 |  | EXEMPT | form: nothing from the server is shown |
 | screens/Money2.tsx#Purchases | Screen | 1 | 0 | fetchData, load | HAS |  |
 | screens/Money2.tsx#RefundRequests | Screen | 1 | 1 | fetchData, load | HAS |  |
 | screens/Money2.tsx#Stash | Screen | 2 | 3 | load | HAS |  |
 | screens/MutedAndBlocked.tsx#MutedAndBlocked | Screen | 1 | 0 | fetchData, load | HAS |  |
-| screens/NavV2Hubs.tsx#SpacesHub | Screen | 0 | 0 |  | NEEDS |  |
-| screens/NavV2Hubs.tsx#WorkHub | CScreen | 0 | 0 |  | NEEDS |  |
+| screens/NavV2Hubs.tsx#SpacesHub | Screen | 0 | 0 |  | EXEMPT | menu: its entries come with the app's configuration |
+| screens/NavV2Hubs.tsx#WorkHub | CScreen | 0 | 0 |  | EXEMPT | menu: its entries come with the app's configuration |
 | screens/Nearby.tsx#Nearby | Screen | 2 | 0 | load | HAS |  |
 | screens/Onboarding.tsx#Onboarding | ScrollView | 0 | 0 |  | NEEDS |  |
 | screens/Orbit.tsx#Orbit | Screen | 2 | 0 | load | NEEDS |  |
@@ -311,8 +311,8 @@
 | screens/SocOriginals.tsx#Fame | Screen | 1 | 0 | fetchData, load | HAS |  |
 | screens/SocOriginals.tsx#First100 | Screen | 2 | 0 | fetchData | HAS |  |
 | screens/Studio.tsx#NewPost | Screen | 1 | 6 | loadDraft | NEEDS (has text input) |  |
-| screens/StudioFx.tsx#StudioFx | Screen | 2 | 10 |  | NEEDS (has text input) |  |
-| screens/StudioHub.tsx#StudioHub | Screen | 0 | 0 |  | NEEDS |  |
+| screens/StudioFx.tsx#StudioFx | Screen | 2 | 10 |  | EXEMPT | editor: the job is asked by itself until it is done |
+| screens/StudioHub.tsx#StudioHub | Screen | 0 | 0 |  | EXEMPT | menu: its entries come with the app's configuration |
 | screens/SupportTickets.tsx#ContactSupport | Screen | 0 | 2 |  | EXEMPT | form: nothing from the server is shown |
 | screens/SupportTickets.tsx#SupportTicket | Screen | 1 | 1 | fetchData, load | HAS |  |
 | screens/System.tsx#Notifications | Screen | 1 | 0 | loadOlder | NEEDS |  |
