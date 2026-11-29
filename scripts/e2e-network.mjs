@@ -47,8 +47,10 @@ try {
   } else { await pg.goto(`${base}/?space=hush&s=Chats`, { timeout: 60000 }); await pg.waitForFunction(() => /Friends|Requests|Groups/.test(document.body.innerText), null, { timeout: 60000 }); ok(true, `Hush chat list loads (${ENGINE})`); }
 
   // 2. offline outbox
-  const conv = (await api('GET', '/conv', null, T))[0];
-  await pg.goto(`${base}/?space=hush&s=ChatRoom&id=${conv.id}`, { waitUntil: "networkidle" });
+  const conv = (await api('GET', '/conv', null, T)).find(c => !c.request && !c.archived && !c.locked);
+  // a chat can't be opened by address (webTarget.ts): tap it in the list, as a person would
+  await pg.goto(`${base}/?space=hush&s=Chats`, { waitUntil: 'networkidle' });
+  await pg.getByText(conv.title, { exact: true }).first().click({ timeout: 15000 });
   await pg.getByPlaceholder('Message').waitFor({ timeout: 15000 });
   await ctx.setOffline(true);
   const text = `offline test ${Date.now()}`;

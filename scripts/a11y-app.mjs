@@ -3,6 +3,7 @@
 // in Glow or Hush, runs axe, and prints violations grouped by rule with the screens affected. Writes a JSON report.
 // Build first: cd mobile && EXPO_PUBLIC_API_URL=<api> npx expo export --platform web --output-dir dist
 //   API_URL=http://127.0.0.1:8000 node scripts/a11y-app.mjs [report.json]
+import { onlyReachable } from './web-target.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const dist = path.join(root, 'mobile/dist');
 const API = process.env.API_URL || 'http://127.0.0.1:8000';
@@ -13,7 +14,7 @@ const srv = http.createServer((q, r) => { let p = path.join(dist, q.url.split('?
 const base = 'http://localhost:4190';
 const all = [...fs.readFileSync(path.join(root, 'mobile/src/navigation/routes.ts'), 'utf8').matchAll(/name: '([A-Za-z0-9]+)'(?:, folder: '[^']*')?(?:, query: '([^']*)')?/g)].map(m => ({ name: m[1], query: m[2] || '' }));
 const only = process.env.SCREENS ? new Set(process.env.SCREENS.split(',')) : null;
-const screens = all.filter(s => !only || only.has(s.name)).filter(s => !['Onboarding', 'SignIn'].includes(s.name));
+const screens = onlyReachable(all.filter(s => !only || only.has(s.name)).filter(s => !['Onboarding', 'SignIn'].includes(s.name)), s => s.name, s => s.query);
 const HUSH = /^(Chat|Chats|Friends|Vibes|Towns|Town|Hush|Call|Group|Channel|Status|MyCode|Starred|Lock)/;
 const b = await chromium.launch({ channel: 'chrome' }); const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const pg = await ctx.newPage();
 const byRule = {}; const perScreen = {}; let scanned = 0;

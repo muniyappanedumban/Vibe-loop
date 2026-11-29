@@ -5,8 +5,9 @@ const [exe, list, out] = process.argv.slice(2); const API = 'http://localhost:87
 (async () => {
   const lr = await fetch(API + '/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'riya@vibeloop.app', password: 'Vibeloop2026' }) }).then(r => r.json());
   const tok = lr.token || lr.accessToken; const u = lr.user;
+  const { onlyReachable } = await import('./web-target.mjs'); const todo = onlyReachable(fs.readFileSync(list, 'utf8').split('\n').filter(Boolean), s => s.split('&')[0], s => s.split('&').slice(1).join('&'));
   const b = await chromium.launch({ executablePath: exe }); const res = [];
-  for (const scr of fs.readFileSync(list, 'utf8').split('\n').filter(Boolean)) {
+  for (const scr of todo) {
     const ctx = await b.newContext({ viewport: { width: 420, height: 900 } }); const p = await ctx.newPage(); const errs = [];
     p.on('pageerror', e => errs.push('PAGEERR ' + e.message.slice(0, 400)));
     p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|favicon/.test(m.text())) errs.push('CONSOLE ' + m.text().slice(0, 160)); });

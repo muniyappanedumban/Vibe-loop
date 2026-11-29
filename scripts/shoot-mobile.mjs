@@ -1,6 +1,7 @@
 // Screenshots every mobile screen into ONE folder: screenshots/user/<NN-name>.png (+ <NN-name>-full.png for long screens).
 // Signs in through the real Sign-in screen against the live API (default http://localhost:8787) first.
 // Usage: (cd mobile && npx expo export -p web) && node scripts/shoot-mobile.mjs [folderPrefix]
+import { onlyReachable } from './web-target.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'mobile', 'dist');
@@ -11,7 +12,7 @@ const out = DIRS.social;
 const API = process.env.API_URL || 'http://localhost:8787';
 const { chromium } = createRequire(path.join(root, 'admin', 'package.json'))('playwright');
 const src = fs.readFileSync(path.join(root, 'mobile/src/navigation/routes.ts'), 'utf8');
-const SCREENS = [...src.matchAll(/name: '(\w+)', folder: '([\w-]+)'(?:, query: '([^']+)')?/g)].map(m => ({ name: m[1], folder: m[2], q: m[3] }));
+const SCREENS = onlyReachable([...src.matchAll(/name: '(\w+)', folder: '([\w-]+)'(?:, query: '([^']+)')?/g)].map(m => ({ name: m[1], folder: m[2], q: m[3] })), s => s.name, s => s.q);   // before anything is deleted
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf' };
 const PORT = 4175;
 const server = http.createServer((req, res) => {
@@ -64,7 +65,7 @@ if (!only) {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${base}/?s=Home`, { waitUntil: 'networkidle' }); await page.waitForTimeout(2500);            // config arrives → theme changed → app reloads itself
   for (const [name, q, file, mod] of [['Home', '', '70-theme-us-home', 'social'], ['Explore', '', '71-theme-us-explore', 'social'], ['Profile', '', '72-theme-us-profile', 'social'],
-                                      ['Chats', '', '73-theme-us-chat-list', 'chat'], ['ChatRoom', 'id=cv_u1', '74-theme-us-chat-room', 'chat'], ['ChatMe', '', '75-theme-us-chat-me', 'chat']]) {
+                                      ['Chats', '', '73-theme-us-chat-list', 'chat'], ['ChatMe', '', '75-theme-us-chat-me', 'chat']]) {
     await page.goto(`${base}/?s=${name}${q ? '&' + q : ''}`, { waitUntil: 'networkidle' }); await page.waitForTimeout(2200);
     await page.screenshot({ path: path.join(DIRS[mod], `${file}.png`) }); console.log('✓', file);
   }

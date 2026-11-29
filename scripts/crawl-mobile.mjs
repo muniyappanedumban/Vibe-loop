@@ -3,6 +3,7 @@
 // one level deep — what each visible pressable does (navigates to unregistered route, crashes, errors).
 // Usage: (cd mobile && npx expo export -p web) && [DIST=other/dist] node scripts/crawl-mobile.mjs [--only=Name,Name] [--owner=glow|hush] [--from=Name] [--no-click] [--max-clicks=N]
 // Writes scripts/../crawl-report.json and prints a summary. Exit 1 if any Glow issue is found.
+import { onlyReachable } from './web-target.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = process.env.DIST ? path.resolve(process.env.DIST) : path.join(root, 'mobile', 'dist');
@@ -69,6 +70,7 @@ async function signInOnce() {
   await page.getByRole('button', { name: 'Use', exact: true }).click();
   await page.waitForTimeout(2500);
 }
+list = onlyReachable(list, s => s.n, s => Q[s.n]);
 await signIn();
 console.log('signed in against', API, '—', list.length, 'screens');
 

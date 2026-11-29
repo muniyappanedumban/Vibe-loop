@@ -153,6 +153,8 @@ write("docs/registers/role_permissions.csv", buf.getvalue())
 
 # ---------------------------------------------------------------- screens
 routes = open(out("mobile/src/navigation/routes.ts"), encoding="utf-8").read()
+# only screens listed in webTarget.ts (and incoming.ts) open from a web address
+WEB_OPEN = set(re.findall(r"'([A-Z]\w+)'", (_wt := open(out("mobile/src/lib/webTarget.ts"), encoding="utf-8").read())[:_wt.index('const NEEDS')])) | set(re.findall(r"\b([A-Z]\w+): \{", _wt)) | {"PaymentResult", "QrJoin"}
 mob = re.findall(r"name: '(\w+)', folder: '([\w-]+)'", routes)
 appsrc = open(out("admin/src/App.tsx"), encoding="utf-8").read()
 blk = appsrc[appsrc.index("export const PAGES"): appsrc.index("];", appsrc.index("export const PAGES"))]
@@ -162,7 +164,7 @@ md = [f"# 06 · Product screen inventory\n\n{STAMP}\n",
       f"**Mobile app:** {len(mob)} screens. **Admin Mission Control:** {len(adm)} pages. **Public website:** {len(site)} routes. Screen IDs match the "
       "screenshot evidence registers (`evidence/<phase>/…/SCREEN_REGISTER.csv`, kept outside git): baseline `2026-11-26_8c315ae`, "
       "interim `2026-11-26_9051a21`.\n", "## Mobile (Glow + Hush)\n\n| Screen ID | Route name | Open on web |\n|---|---|---|"]
-for name, folder in mob: md.append(f"| M-{folder} | `{name}` | `/app/?s={name}` |")
+for name, folder in mob: md.append(f"| M-{folder} | `{name}` | {'`/app/?s=' + name + '`' if name in WEB_OPEN else 'inside the app only'} |")
 md.append("\n## Admin Mission Control\n\n| Screen ID | Page | Route |\n|---|---|---|")
 for slug, label in adm: md.append(f"| A-{slug} | {label} | `#/{slug}` |")
 md.append("\n## Public website\n\n| Route |\n|---|")
