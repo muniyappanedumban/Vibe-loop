@@ -47,8 +47,8 @@ export const replaceChat = (c: any) => useSocial.setState(s => ({ chats: s.chats
 const letGo = async () => { if (!online()) return; try { await (await import('./push')).owner.release(); } catch { /* the next registration moves the phone */ } };
 const toAccount = (u: any): import('./api').Account => ({ id: u.id, handle: u.handle, name: u.name, hue: u.hue ?? 280 });
 async function finishLogin(r: any) {
-  useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {});
-  await letGo(); await saveAccountToken(toAccount(r.user), r.token, r.refreshToken); await bootstrap(); return r.user;
+  await letGo(); await saveAccountToken(toAccount(r.user), r.token, r.refreshToken);   // emptied only now: before, the emptied state was saved as the other account's
+  useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {}); await bootstrap(); return r.user;
 }
 export type OtpTicket = { sent: boolean; channel: string; to: string; expiresIn: number; demoCode?: string; resendIn?: number };
 export const requestOtp = (identifier: string) => call<OtpTicket>('POST', '/auth/otp/request', { identifier: identifier.trim() });
@@ -79,9 +79,11 @@ export async function switchAccount(id: string) {
 }
 /** Sign out of the active account only; other accounts on the device stay signed in. */
 export async function signOut() {
-  const pushToken = await import('./push').then(m => m.owner.tokenOf(useSession.getState().activeId)).catch(() => null);
+  const push = await import('./push').then(m => m.owner).catch(() => null); const pushToken = await push?.leave(useSession.getState().activeId).catch(() => null) ?? null;
+  try {
   await call('POST', '/auth/logout', { pushToken }).catch(() => {});  // end this device's session on the server, and its push messages
   const s = useSession.getState(); if (s.activeId) await forgetAccount(s.activeId);
+  } finally { push?.left(); }
   // Wipe the signed-out account's chats, blocks and privacy settings (persisted as vibeloop-social-v1) along with useStore.
   useStore.getState().reset(); useSocial.setState(useSocial.getInitialState(), true); const next = useSession.getState().accounts[0]; if (next) await switchAccount(next.id).catch(() => {});
 }
