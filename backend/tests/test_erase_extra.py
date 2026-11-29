@@ -20,7 +20,7 @@ def seed(db):
         kv(go, ns, ME, {"x": 1}); kv(go, ns, f"a:{ME}", {"x": 1}); kv(go, ns, f"{ME}:b:c", {"x": 1}); kv(stay, ns, OTHER, {"x": 1}); kv(stay, ns, f"a:{ME}2", {"x": 1}); kv(stay, ns, f"x{ME}", {"x": 1})
     for ns in E.BY_POST: kv(go, ns, f"capt:p_mine", {"x": 1}); kv(go, ns, "p_mine2", {"x": 1}); kv(stay, ns, "p_other", {"x": 1}); kv(stay, ns, "p_mine22", {"x": 1})
     for ns, f in E.BY_OWNER.items(): kv(go, ns, f"{ns}_1", {f: ME, "t": 1}); kv(stay, ns, f"{ns}_2", {f: OTHER}); kv(stay, ns, f"{ns}_3", {"t": ME}); kv(stay, ns, f"{ns}_4", {f: None})
-    kv(stay, "money", ME, {"x": 1}); kv(stay, "pro_verify", ME, {"x": 1}); kv(stay, "creator", f"costs:{ME}", {"x": 1}); kv(stay, "config", "base", {"x": 1})
+    kv(stay, "money", ME, {"x": 1}); kv(stay, "pro_verify", ME, {"x": 1}); kv(stay, "creator", f"costs:{ME}", {"x": 1}); kv(stay, "config", "erase_probe", {"x": 1})
     for f in set(E.BY_OWNER.values()): kv(stay, "support", f"with_{f}", {f: ME})      # the owner rule is for its own namespaces only
     db.flush(); return go, stay
 
