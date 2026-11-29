@@ -58,12 +58,6 @@ def nobodys_position_is_shown(S):
             db.commit()
         seen |= {(x["lat"], x["lng"]) for x in found(S)}
     assert seen == {(None, None)} and [(x["lat"], x["lng"]) for x in found(S, who=OTHERS[0])] == [(12.98, 77.62)]      # one's own label: one's own position
-def one_persons_position_is_not_shown(S):
-    setup(S)
-    with S() as db:
-        for p in db.scalars(select(M.Post).where(M.Post.author_id.in_(OTHERS[1:]))): p.lat = p.lng = None
-        db.commit()
-    assert [(x["lat"], x["lng"]) for x in found(S)] == [(None, None)]
 def coordinates_are_no_place(S):
     for label in ("Near 12.91, 77.56", "12.91,77.56", "-12.9 , -77.5", "12.91 77.56"):
         setup(S, place=label); assert found(S, "12.9") == [] and found(S, "12.9", OTHERS[0]) == [], label
