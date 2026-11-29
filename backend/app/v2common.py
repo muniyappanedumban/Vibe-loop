@@ -64,9 +64,14 @@ def mood_drop(u: M.User) -> dict | None:
     md = (u.profile or {}).get("moodDrop")
     return md if md and md.get("at", 0) > M.now_ms() - DAY else None
 
+def photo_rule(u: M.User) -> str:
+    """everyone | nobody | friends. Any other stored value counts as friends, in single lookups and lists alike."""
+    w = (((u.settings or {}).get("hush") or {}).get("photoVisibility")) or "everyone"
+    return w if w in ("everyone", "nobody") else "friends"
+
 def photo_visible(u: M.User, friends: set | None = None) -> bool:
     """Hush photoVisibility: may the current viewer see u's chat photo? Lists pass `friends` (see photo_friends) to avoid a query each."""
-    w = (((u.settings or {}).get("hush") or {}).get("photoVisibility")) or "everyone"
+    w = photo_rule(u)
     if w == "everyone": return True
     v = VIEWER.get()
     if v and v["id"] == u.id: return True
@@ -84,7 +89,7 @@ def glow_photo(u: M.User, friends: set | None = None) -> str | None:
 def photo_friends(db: Session, users: list) -> set:
     """Which of these "friends only" Hush photos the viewer may see: one query, and none when nobody on the list needs it."""
     v = VIEWER.get()
-    ids = [x.id for x in users if not x.avatar_social and x.avatar_chat and (((x.settings or {}).get("hush") or {}).get("photoVisibility")) == "friends"]
+    ids = [x.id for x in users if not x.avatar_social and x.avatar_chat and photo_rule(x) == "friends"]
     if not v or not ids: return set()
     return set(db.scalars(select(M.Friend.user_id).where(M.Friend.user_id.in_(ids), M.Friend.friend_id == v["id"])))
 

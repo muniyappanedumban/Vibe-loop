@@ -75,3 +75,8 @@ def test_a_list_costs_at_most_one_extra_query(client, riya):
         assert out == [HUSH] * 25 + [None] * 25 and q == 1 and none == 0
     finally:
         db.query(M.Friend).filter(M.Friend.user_id.in_(ids)).delete(); db.query(M.User).filter(M.User.id.in_(ids)).delete(); db.commit(); db.close()
+
+@pytest.mark.parametrize("odd", ["besties", "contacts", "FRIENDS"])
+@pytest.mark.parametrize("caller", [bootstrap, profile, mutuals, search])
+def test_an_unknown_stored_value_means_friends_in_lists_and_profile(client, riya, caller, odd):
+    with world(odd): assert caller(client, riya) == HUSH and caller(client, u(client, STRANGER)) is None
