@@ -157,3 +157,36 @@ def test_an_unreadable_section_is_closed_in_the_api(client, riya):
             assert client.get(path, headers=riya).status_code == 503, mod
             db.merge(M.KV(ns="config", key="country:IN", value={"modules": {mod: True}})); bump(db); db.commit()
             assert client.get(path, headers=riya).status_code != 503, mod
+
+@pytest.mark.parametrize("odd", ["false", "true", 0, 1, None, [], {}])
+def test_a_setting_nobody_can_read_answers_with_the_safe_side(odd):
+    from app import user_app as UA
+    def cfg(p, v):
+        d = {}; x = d; *a, z = p.split(".")
+        for k in a: x[k] = {}; x = x[k]
+        x[z] = v; return d
+    bools = [p for p, s in UA.BY_PATH.items() if s["type"] == "bool"]; assert len(bools) > 30 and UA.PROTECT_ON | UA.KEEP_DEFAULT <= set(bools)
+    for p in bools:
+        assert UA.get(cfg(p, odd), p) is (UA.BY_PATH[p]["default"] if p in UA.KEEP_DEFAULT else p in UA.PROTECT_ON), p
+        assert UA.get(cfg(p, True), p) is True and UA.get(cfg(p, False), p) is False and UA.get({}, p) is UA.BY_PATH[p]["default"], p
+    assert UA.get(cfg("security.granularRoles", odd), "security.granularRoles") is False and UA.get(cfg("access.signupOpen", odd), "access.signupOpen") is False
+
+def test_whoever_adds_a_protecting_setting_names_its_safe_side():
+    from app import user_app as UA
+    named = UA.PROTECT_ON | UA.KEEP_DEFAULT | {"security.granularRoles", "access.signupOpen"}
+    assert not [p for p, s in UA.BY_PATH.items() if s["type"] == "bool" and p.split(".")[0] in ("security", "safety", "privacy", "auth", "access", "spam") and p not in named]
+
+@pytest.mark.parametrize("ls", [{}, {"base": {}}, {"base": {"modules": {"chat": True}, "screens": {"Live": True}}}, {"base": {"modules": {}, "screens": {}}}, {"base": {"features": {"echoes": True}}, "country:IN": {"modules": {"social": True}}}])
+def test_no_section_or_screen_is_missing_from_a_resolved_config(ls):
+    """Signed out, a stored base layer with only some of them, an old snapshot: BASE is under every layer."""
+    from app import config_resolver as R
+    c = R.resolve_with(ls, "IN", "*", "all", "en", 1, {"default": "en", "available": ["en"]}, None)
+    assert set(BASE["modules"]) <= set(c["modules"]) and set(BASE["screens"]) <= set(c["screens"])
+    assert FR.only_true(c["modules"], BASE["modules"]) == {"social": True, "chat": True} and FR.only_true(c["screens"], BASE["screens"]) == c["screens"]
+
+def test_a_partial_layer_closes_nothing_in_the_api(client, admin, riya):
+    from app.middleware import SCREEN_AREAS
+    for layer in ({}, {"modules": {"chat": True}}, {"screens": {"Live": True}}):
+        assert client.put("/admin/config/base", headers=admin, json=layer).status_code == 200
+        for h in (riya, {}):
+            for p in ("/chats", "/friends", "/feed", "/posts", *SCREEN_AREAS): r = client.get(p, headers=h); assert r.status_code != 503 and "turned off in your region" not in r.text, (p, layer)

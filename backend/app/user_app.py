@@ -161,7 +161,15 @@ def get(cfg: dict, path: str):
     for k in path.split("."):
         if not isinstance(d, dict) or k not in d: return copy.deepcopy(BY_PATH[path]["default"])
         d = d[k]
+    if BY_PATH.get(path, {}).get("type") == "bool" and not isinstance(d, bool): return safe_side(path)   # only a hand-written row can be like this
     return d
+
+# A yes/no setting nobody can read: which answer protects people? Named one by one; the two modes that stop the whole app keep their default; everything else: off.
+PROTECT_ON = {"defaults.glow.privateProfile", "auth.requirePhone", "security.twoFactor", "security.signupBotCheck", "security.stepUp", "security.newDeviceAlerts",
+              "security.staffMfaRequired", "security.sessionList", "privacy.selfDelete", "privacy.selfExport", "privacy.nominee", "safety.ageGate", "safety.teenDefaults",
+              "safety.parentalConsent", "safety.appeals", "safety.scanUploads", "safety.hashBlocklist", "spam.autoRestrict", "addons.hush.safeArrival"}
+KEEP_DEFAULT = {"access.maintenance", "access.readOnly", "access.forceUpdate"}
+def safe_side(path: str) -> bool: return BY_PATH[path]["default"] if path in KEEP_DEFAULT else path in PROTECT_ON
 
 def setting(db, path: str, user=None):
     """Resolved value for this user (layers: base → country → zone → slab → lang)."""
