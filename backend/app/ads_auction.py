@@ -46,11 +46,17 @@ def rates(db: Session, cid: str, cfg: dict) -> tuple[float, float]:
     p_view = (counts.get("view", 0) + w * cfg["viewPrior"]) / (imp + w)
     return p_ctr, p_view
 
+def known_adult(u: M.User) -> bool:
+    """18 or more by a date of birth, and not marked as a teen. No date is not "adult"."""
+    from .routes_trust import age_of
+    b = (u.profile or {}).get("birthDate"); age = age_of(b) if isinstance(b, str) else None
+    return age is not None and age >= 18 and not (u.profile or {}).get("teen")
+
 def personalized(u: M.User) -> bool:
-    """Personalized ads: off for teens (always) and for anyone who switched it off in Ad preferences. Then ranking is
-    contextual only — placement, bid, floor, engagement and reports — never the viewer's interests."""
-    if (u.profile or {}).get("teen"): return False
-    return bool(((u.social or {}).get("adPrefs") or {}).get("personalized", True))
+    """Personalized ads: only for a known adult who switched them on in Ad preferences. For everybody else ranking is
+    contextual only: placement, bid, floor, engagement and reports, never the viewer's interests."""
+    prefs = (u.social or {}).get("adPrefs")
+    return known_adult(u) and isinstance(prefs, dict) and prefs.get("personalized") is True
 
 def quality(db: Session, c, u: M.User, p_ctr: float, cfg: dict) -> float:
     mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])} if personalized(u) else set()
