@@ -68,17 +68,20 @@ def use_totp(db: Session, u: M.User, code: str) -> bool:
     """The one check for an authenticator code. It uses the code up: that step and every older one are refused from then on, in every place and for
     every request, also for two at the same moment (one statement; the second waits for the first). Kept in its own row, because u.settings is
     written as a whole by many requests and an older copy would bring the code back. The caller commits."""
-    from sqlalchemy import Integer, cast
+    from sqlalchemy import BigInteger, case, cast
     from sqlalchemy.dialects.postgresql import insert
     secret = decrypt(u.totp_secret) if u.totp_secret else None
     step = totp_match(secret, (code or "").strip()) if secret else None
-    st = dict(u.settings or {})
-    if step is None or st.get("totpLastStep", -1) >= step: return False
+    if step is None or (u.settings or {}).get("totpLastStep", -1) >= step: return False      # read for codes used before this row existed; not written any more
+    had = M.KV.value["step"].as_string()
     q = insert(M.KV).values(ns=TOTP_NS, key=u.id, value={"step": step})
-    q = q.on_conflict_do_update(index_elements=[M.KV.ns, M.KV.key], set_={"value": {"step": step}}, where=cast(M.KV.value["step"].as_string(), Integer) < step)
-    if db.execute(q).rowcount != 1: return False
-    st["totpLastStep"] = step; u.settings = st
-    return True
+    q = q.on_conflict_do_update(index_elements=[M.KV.ns, M.KV.key], set_={"value": {"step": step}}, where=case((had.regexp_match("^[0-9]{1,15}$"), cast(had, BigInteger) < step), else_=False))   # a damaged row refuses
+    return db.execute(q).rowcount == 1
+
+def clear_second_factor(db: Session, u: M.User):
+    """Staff reset: off, and the used-step row goes too, so a damaged one can't lock the person out."""
+    u.totp_secret = None; u.mfa_required = False
+    if row := db.get(M.KV, (TOTP_NS, u.id)): db.delete(row)
 
 def check_second_factor(db: Session, u: M.User, code: str) -> str | None:
     """'totp' | 'recovery' when the code is valid (and consumes it), else None. A TOTP step is accepted once."""
@@ -181,12 +184,13 @@ class CodeIn(BaseModel): code: str = Field(min_length=6, max_length=24)
 @router.post("/me/2fa/enable")
 def mfa_enable(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     enforce("mfa_verify", u.id, client_ip(req))
+    db.refresh(u, attribute_names=["settings"], with_for_update=True)      # settings are written whole below: from the newest copy, and nobody else meanwhile
     st = dict(u.settings or {}); pending = decrypt(st.get("totpPending"))
     if not pending: raise HTTPException(400, "Start setup first")
     step = totp_match(pending, b.code.strip())
     if step is None: raise HTTPException(400, "Wrong code — check your authenticator app's time")
     st.pop("totpPending", None); st["totpLastStep"] = step; u.settings = st
-    from .kvutil import kv_put; kv_put(db, TOTP_NS, u.id, {"step": step})   # the code that switched it on can't sign in
+    from .kvutil import kv_put; kv_put(db, TOTP_NS, u.id, {"step": step})   # the code that switched it on can't sign in. It may lower the step: only for a NEW secret (409 above while one is on)
     u.totp_secret = encrypt(pending); u.mfa_required = True
     codes = new_recovery_codes(db, u)
     event(db, u, "2fa_on", "", client_ip(req)); audit(db, u.handle, "security.2fa_on"); db.commit()
@@ -265,7 +269,7 @@ def admin_reset_2fa(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(
     """Support path for a user who lost both their authenticator and recovery codes (after identity checks offline)."""
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "No such user")
-    u.totp_secret = None; u.mfa_required = False; u.token_version = (u.token_version or 0) + 1
+    clear_second_factor(db, u); u.token_version = (u.token_version or 0) + 1
     db.query(M.RecoveryCode).filter(M.RecoveryCode.user_id == uid).delete()
     event(db, u, "2fa_reset_by_staff", a.handle); audit(db, a.handle, "security.2fa_reset", uid); db.commit()
     return {"ok": True}

@@ -73,6 +73,51 @@ def test_a_stale_copy_of_the_settings_cannot_bring_a_code_back(client, me, clock
     assert _step(client, me, c) == 401
 
 
+def test_a_code_written_down_before_this_row_existed_is_refused(client, me, clock):
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); u.settings = {**(u.settings or {}), "totpLastStep": clock["step"]}; db.commit()
+    assert _step(client, me, _code(clock)) == 401
+
+
+def test_using_a_code_does_not_write_the_settings(client, me, clock):
+    with SessionLocal() as a:
+        u = a.get(M.User, "usr_riya"); dict(u.settings or {})
+        with SessionLocal() as b: x = b.get(M.User, "usr_riya"); x.settings = {**(x.settings or {}), "restrictedUntil": 4_000_000_000_000}; b.commit()
+        assert RS.use_totp(a, u, _code(clock)); a.commit()
+    with SessionLocal() as db: assert db.get(M.User, "usr_riya").settings["restrictedUntil"] == 4_000_000_000_000
+
+
+@pytest.mark.parametrize("bad", [{}, {"step": "x"}, {"step": None}, {"step": [1]}, {"step": -5}, {"step": "9" * 40}])
+def test_a_damaged_row_refuses_and_a_staff_reset_clears_it(client, me, admin, clock, bad):
+    with SessionLocal() as db: db.merge(M.KV(ns=RS.TOTP_NS, key="usr_riya", value=bad)); db.commit()
+    assert _step(client, me, _code(clock)) == 401
+    assert client.post("/admin/users/usr_riya/2fa-reset", headers=admin, json={"reason": "locked out, checked by phone"}).status_code == 200
+    with SessionLocal() as db: assert db.get(M.KV, (RS.TOTP_NS, "usr_riya")) is None and db.get(M.User, "usr_riya").totp_secret is None
+
+
+def test_two_places_at_the_same_moment_one_wins(client, me, clock):
+    c = _code(clock); ticket = client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": seed.DEMO_PASSWORD}).json()["mfaTicket"]; b = threading.Barrier(2); out = []
+    def a1(): b.wait(); out.append(_step(client, me, c))
+    def a2(): b.wait(); out.append(client.post("/auth/mfa/verify", json={"ticket": ticket, "code": c}).status_code)
+    ts = [threading.Thread(target=a1), threading.Thread(target=a2)]; [t.start() for t in ts]; [t.join(30) for t in ts]
+    assert sorted(x == 200 for x in out) == [False, True], out
+
+
+def test_switching_it_on_keeps_what_staff_set_meanwhile(client, riya, clock):
+    from types import SimpleNamespace as N
+    s = client.post("/me/2fa/setup", headers=riya).json()["secret"]
+    with SessionLocal() as a:
+        u = a.get(M.User, "usr_riya"); dict(u.settings or {})
+        with SessionLocal() as b: x = b.get(M.User, "usr_riya"); x.settings = {**(x.settings or {}), "restrictedUntil": 4_000_000_000_000}; b.commit()
+        RS.mfa_enable(RS.CodeIn(code=RS.totp_at(s, clock["step"])), N(headers={}, client=N(host="127.0.0.1")), u, a)
+    with SessionLocal() as db: v = db.get(M.User, "usr_riya").settings; assert v["restrictedUntil"] == 4_000_000_000_000 and "totpPending" not in v
+
+
+def test_the_account_type_route_itself_uses_it_up(client, me, clock, monkeypatch):
+    monkeypatch.setattr(AM, "FRESH_SEC", -1); monkeypatch.setattr(AM, "availability", lambda db, u: {m: {"ok": True} for m in ("general", "professional", "organisation")})
+    c = _code(clock); r = client.put("/me/account-mode", headers=me, json={"mode": "professional", "totp": c}); assert r.status_code == 200, r.text
+    assert _step(client, me, c) == 401
+
+
 def test_recovery_codes_are_not_accepted_where_they_were_not(client, me, clock):
     with SessionLocal() as db: rc = RS.new_recovery_codes(db, db.get(M.User, "usr_riya"))[0]; db.commit()
     assert _step(client, me, rc) == 422 and _fresh(rc) == 401 and _email(client, me, rc) == 422
