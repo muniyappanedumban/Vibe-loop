@@ -3,7 +3,7 @@ user uploaded from their phone (songs, BGM, voice, video). The result is a new p
 library still goes through POST /sounds (rights declaration + review), so nothing here bypasses the rights flow.
 
   POST /sounds/clip  {mediaUrl, start, end}  → {mediaUrl, durationSec, fromVideo}
-Switch: features.soundClips (off by default). Length cap: limits.soundMaxSec (same as sounds). Own uploads only.
+Switches: features.soundClips (admin, ON by default, owner 29 Nov) and the person's own profile.sound_clips. Length cap: limits.soundMaxSec (same as sounds). Own uploads only.
 """
 import os, secrets, tempfile
 from fastapi import APIRouter, Depends, HTTPException
@@ -32,6 +32,8 @@ def clip_cmd(src: str, out: str, start: float, end: float) -> list[str]:
 def make_clip(b: ClipIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     if not feature(db, u, "soundClips"): raise HTTPException(403, "Sound clips are switched off")
+    from .v2common import prof
+    if prof(u).get("sound_clips") is False: raise HTTPException(403, "You turned sound clips off")   # the person's own switch, enforced here
     from .routes_trust import assert_not_restricted
     assert_not_restricted(u)
     enforce("sound_clip", u.id, "")

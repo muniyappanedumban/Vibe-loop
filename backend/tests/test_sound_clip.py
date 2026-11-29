@@ -22,9 +22,19 @@ def _file(mid, kind, owner="usr_riya", sec=6):
     return f"/media/{mid}.{ext}"
 
 
-def test_off_by_default(client, riya):
+def test_on_by_default_and_each_person_can_turn_it_off(client, riya):
     from app.config_resolver import BASE
-    assert BASE["features"]["soundClips"] is False
+    assert BASE["features"]["soundClips"] is True and client.get("/me/profile", headers=riya).json()["sound_clips"] is True
+    url = _file("clipuser00000000000001", "audio"); body = {"mediaUrl": url, "start": 0, "end": 2}
+    assert client.post("/sounds/clip", headers=riya, json=body).status_code == 200
+    assert client.patch("/me/profile", headers=riya, json={"sound_clips": False}).json()["sound_clips"] is False
+    r = client.post("/sounds/clip", headers=riya, json=body); assert r.status_code == 403 and "You turned" in r.text
+    client.patch("/me/profile", headers=riya, json={"sound_clips": True})
+    assert client.post("/sounds/clip", headers=riya, json=body).status_code == 200
+
+
+def test_admin_off_wins(client, admin, riya):
+    cfg(client, admin, {"features": {"soundClips": False}})
     url = _file("clipoff000000000000000a", "audio")
     assert client.post("/sounds/clip", headers=riya, json={"mediaUrl": url, "start": 0, "end": 2}).status_code == 403
 
