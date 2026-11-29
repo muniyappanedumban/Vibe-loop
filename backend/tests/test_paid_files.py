@@ -167,3 +167,14 @@ def test_lists_give_the_link_only_to_owners(shop, riya, buyer, other, admin):
     assert f(other) is None and get(shop, f(buyer)).status_code == 200 and get(shop, f(riya)).status_code == 200
     assert get(shop, next(p for p in shop.get("/me/purchases", headers=buyer).json() if p["id"] == pid)["mediaUrl"]).status_code == 200
     assert get(shop, next(p for p in shop.get("/admin/store", headers=admin).json()["products"] if p["id"] == pid)["mediaUrl"]).status_code == 200
+
+
+ok = lambda **k: (lambda *a: A.Access(True, **k))  # noqa: E731
+@pytest.mark.parametrize("rules,want", [
+    ([], None), ([lambda *a: None], None), ([ok(private=False)], A.Access(True, False)), ([lambda *a: A.DENY], A.DENY),
+    ([ok(), lambda *a: A.DENY], A.DENY), ([lambda *a: A.DENY, ok()], A.DENY), ([lambda *a: None, lambda *a: A.DENY, ok()], A.DENY),
+    ([ok(private=False, ttl=300), ok(private=True, ttl=60, store=False)], A.Access(True, True, 60, False)), ([ok(ttl=None), ok(ttl=60)], A.Access(True, True, 60)),
+    ([ok(), lambda *a: 1 / 0], A.DENY), ([lambda *a: 1 / 0, ok()], A.DENY), ([ok(private=False), lambda *a: None], A.Access(True, False))])
+def test_one_refusal_beats_every_permission_and_the_strictest_wins(monkeypatch, rules, want):
+    monkeypatch.setattr(A, "_rules", lambda: [(str(i), r) for i, r in enumerate(rules)]); m = type("F", (), {"id": "f1"})()
+    assert A.special(None, m, "f1.zip", None, A.Link()) == want

@@ -7,8 +7,8 @@ access(db, m, name, viewer, link) → Access
           private  not for shared caches
           ttl      how long a bucket link may live; None = the bucket's default. A rule that can be taken back (a refund) sets it.
           store    False: no-store, nothing may keep a copy
-Order: view-once and chat grants as before, then every registered rule. A rule returns None (not its file) or an Access, and an Access from
-a rule is final. A rule that raises is a refusal. Held files and the scanner's link stay in serve(), before and around this."""
+Order: view-once and chat grants as before, then every registered rule. A rule returns None (not its file) or an Access. Every rule
+is asked: one refusal beats every permission, and several permissions together are as strict as the strictest (vibeloop6's design). A rule that raises is a refusal. Held files and the scanner's link stay in serve(), before and around this."""
 import logging
 from dataclasses import dataclass
 from typing import Callable
@@ -42,11 +42,16 @@ def _rules() -> list[tuple[str, Rule]]:
 def special(db: Session, m: M.MediaFile, name: str, viewer, link: Link) -> Access | None:
     try: rules = _rules()
     except Exception: log.exception("file rules could not be loaded"); return DENY
+    found: list[Access] = []
     for what, fn in rules:
         try: a = fn(db, m, name, viewer, link)
         except Exception: log.exception("file rule %s failed for %s", what, m.id); return DENY      # closed, never open
-        if a is not None: return a
-    return None
+        if a is None: continue
+        if not a.ok: return DENY
+        found.append(a)
+    if not found: return None
+    ttls = [a.ttl for a in found if a.ttl is not None]
+    return Access(True, any(a.private for a in found), min(ttls) if ttls else None, all(a.store for a in found))
 
 def access(db: Session, m: M.MediaFile, name: str, viewer, link: Link) -> Access:
     from .routes_media import readable
