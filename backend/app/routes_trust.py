@@ -169,7 +169,8 @@ def purge_user(db: Session, u: M.User, by: str):
     except Exception: sp.rollback()
     gk = db.get(M.KV, ("guardian", uid))  # guardian consent record holds the guardian's name + email
     if gk: db.delete(gk)
-    for p in db.scalars(select(M.Post).where(M.Post.author_id == uid)): p.hidden = True; p.text = ""; p.media_url = None
+    from . import erase_extra   # everything on their posts, and private data kept in KV or in tables without a foreign key
+    if (left := erase_extra.run(db, uid)): audit(db, by, "privacy.purge_incomplete", f"{uid}: {', '.join(left)}"[:300])
     names = []
     for mf in db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == uid)):
         names.append(media_name(mf)); mf.scan_status = "blocked"; mf.scan_note = "owner deleted"

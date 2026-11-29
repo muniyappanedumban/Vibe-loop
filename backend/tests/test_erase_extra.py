@@ -1,0 +1,95 @@
+"""Account erasure: nothing the person wrote, drew or where they were stays on their posts, in KV or in tables without a foreign key; other people's
+data, and ids that only look alike, are untouched. The first part runs on a bare SQLAlchemy session (any database)."""
+import pytest
+from sqlalchemy import select
+from app import erase_extra as E, models as M
+
+ME, OTHER = "usr_riya", "usrXriya"      # '_' must not work as a wildcard
+FULL = {"text": "words", "media_url": "/media/a.jpg", "media": [{"url": "/media/a.jpg", "alt": "my house"}], "media_kind": "image", "edit": {"captions": [{"text": "spoken"}]}, "canvas": {"caption": {"text": "on photo"}, "link": {"url": "https://x.in"}},
+        "place": "Salem", "lat": 11.6, "lng": 78.1, "tags": ["#me"], "collab": "@friend", "sound": "snd_1", "poll": {"q": "which?", "options": [], "voters": {}}, "lens": "warm", "bg": "#fff", "slides": 2, "mood": "Happy", "interest": "Life", "pinned_at": 1, "publish_at": 9, "seed_reactions": {"heart": 1}}
+
+
+def post(i, who, **k): return M.Post(**{**FULL, "id": i, "author_id": who, "kind": "photo", "hue": 1, "shares": 2, "views": 3, "at": 5, "audience": "public", "hidden": False, **k})
+
+def seed(db):
+    """(rows that must go, rows that must stay) by (ns, key)"""
+    go, stay = [], []
+    def kv(lst, ns, key, value): db.add(M.KV(ns=ns, key=key, value=value)); lst.append((ns, key))
+    db.add_all([post("p_mine", ME), post("p_mine2", ME), post("p_other", OTHER)])
+    for ns in E.BY_PERSON:
+        kv(go, ns, ME, {"x": 1}); kv(go, ns, f"a:{ME}", {"x": 1}); kv(go, ns, f"{ME}:b:c", {"x": 1}); kv(stay, ns, OTHER, {"x": 1}); kv(stay, ns, f"a:{ME}2", {"x": 1}); kv(stay, ns, f"x{ME}", {"x": 1})
+    for ns in E.BY_POST: kv(go, ns, f"capt:p_mine", {"x": 1}); kv(go, ns, "p_mine2", {"x": 1}); kv(stay, ns, "p_other", {"x": 1}); kv(stay, ns, "p_mine22", {"x": 1})
+    for ns, f in E.BY_OWNER.items(): kv(go, ns, f"{ns}_1", {f: ME, "t": 1}); kv(stay, ns, f"{ns}_2", {f: OTHER}); kv(stay, ns, f"{ns}_3", {"t": ME}); kv(stay, ns, f"{ns}_4", {f: None})
+    kv(stay, "money", ME, {"x": 1}); kv(stay, "pro_verify", ME, {"x": 1}); kv(stay, "creator", f"costs:{ME}", {"x": 1}); kv(stay, "config", "base", {"x": 1})
+    for f in set(E.BY_OWNER.values()): kv(stay, "support", f"with_{f}", {f: ME})      # the owner rule is for its own namespaces only
+    db.flush(); return go, stay
+
+def keys(db): return {(k.ns, k.key) for k in db.scalars(select(M.KV))}
+
+def check(db):
+    go, stay = seed(db); before = keys(db); assert set(go) | set(stay) <= before
+    assert E.run(db, ME) == []
+    db.flush(); db.expire_all(); now = keys(db)
+    assert now & set(go) == set() and set(stay) <= now
+    for i in ("p_mine", "p_mine2"):
+        p = db.get(M.Post, i); assert p.hidden is True and {c: getattr(p, c) for c in E.POST_EMPTY} == E.POST_EMPTY and (p.kind, p.shares, p.views, p.at) == ("photo", 2, 3, 5)
+    o = db.get(M.Post, "p_other"); assert o.hidden is False and {c: getattr(o, c) for c in FULL} == FULL
+    assert E.run(db, ME) == [] and keys(db) == now      # again: nothing more
+
+def check_failure_is_reported(db, monkeypatch):
+    seed(db); monkeypatch.setattr(E, "posts", lambda d, u: 1 / 0); left = E.run(db, ME); assert left == ["posts"]
+    assert not {k for k in keys(db) if k[0] == "notes" and k[1] == ME}      # one failure does not stop the rest
+
+
+# ---- no database ----
+def test_every_post_column_is_decided():
+    cols = {c.name for c in M.Post.__table__.columns}; assert set(E.POST_EMPTY) | set(E.POST_KEPT) == cols and not set(E.POST_EMPTY) & set(E.POST_KEPT)
+
+def test_what_is_erased_is_written_down_twice():
+    """A namespace taken off a list by accident fails here."""
+    assert set(E.BY_PERSON) == {"notes", "notes_in", "planner", "planner_in", "col_shared", "notif_digest", "enq_open", "pro_profile", "shield_dismiss", "email_change", "recovery_cooldown", "acct_mode", "usage_split",
+                                "helpVotes", "leadinv", "ctool", "loopx", "cheer", "guardian", "org_invite"}
+    assert set(E.BY_POST) == {"ctool", "captions", "render", "collab", "duet", "duet_off"} and E.BY_OWNER == {"lifereel": "owner", "transfer": "owner", "gifs": "owner", "cutroom": "owner", "studiofx": "owner", "enq": "from", "assistantConv": "user"}
+
+def test_empty_values_fit_the_columns():
+    for c, v in E.POST_EMPTY.items(): assert v is not None or M.Post.__table__.columns[c].nullable, c
+
+def test_empty_values_are_not_shared():
+    assert E.POST_EMPTY["tags"] == [] and E.POST_EMPTY["seed_reactions"] == {}
+
+@pytest.mark.parametrize("key,yes", [("usr_riya", 1), ("a:usr_riya", 1), ("usr_riya:a", 1), ("a:usr_riya:b", 1), ("usr_riya2", 0), ("xusr_riya", 0), ("usrXriya", 0), ("a:usr_riya2:b", 0), ("", 0)])
+def test_whole_parts_only(key, yes): assert E.has_part(key, {ME}) is bool(yes)
+
+def test_tables_and_columns_exist():
+    import app.main  # noqa: F401
+    from app.db import Base
+    for t, c in E.TABLES: assert c in Base.metadata.tables[t].columns, (t, c)
+
+def test_every_table_that_names_a_person_without_a_key_is_decided():
+    """A new one must be added to TABLES, or to KEPT with a reason."""
+    import app.main  # noqa: F401
+    from app.db import Base
+    from app.routes_trust import PURGE_DELETE, PURGE_EXTRA, PURGE_KEEP
+    named = {"user_id", "owner_id", "author_id", "sender", "sender_id", "from_id", "to_id", "viewer_id", "member_id", "creator_id"}
+    done = {t for t, _ in [*PURGE_DELETE, *PURGE_EXTRA, *E.TABLES]} | set(PURGE_KEEP) | {x.strip() for k in E.KEPT for x in k.split(",")}
+    loose = {t.name for t in Base.metadata.sorted_tables if any(c.name in named and not c.foreign_keys for c in t.columns) and not any(f.column.table.name == "users" for c in t.columns for f in c.foreign_keys)}
+    assert loose - done - CHILD_OF_THE_PERSON == set()
+
+CHILD_OF_THE_PERSON = {"reactions"}      # words in other people's loops: an open question, not decided here
+
+
+# ---- with the app ----
+def test_run(client):
+    from app.db import SessionLocal
+    with SessionLocal() as db: db.merge(M.User(id=OTHER, email="x@x.in", handle="@xriya", name="X", password_hash="x", hue=1)); db.flush(); check(db)
+
+def test_one_failure(client, monkeypatch):
+    from app.db import SessionLocal
+    with SessionLocal() as db: db.merge(M.User(id=OTHER, email="x@x.in", handle="@xriya", name="X", password_hash="x", hue=1)); db.flush(); check_failure_is_reported(db, monkeypatch)
+
+def test_the_whole_erasure(client, riya):
+    from app.db import SessionLocal
+    from app.routes_trust import purge_user
+    with SessionLocal() as db: db.add(post("p_mine", ME)); db.add(M.KV(ns="notes", key=ME, value={"items": ["secret"]})); db.commit()
+    with SessionLocal() as db: purge_user(db, db.get(M.User, ME), "test"); db.commit()
+    with SessionLocal() as db: p = db.get(M.Post, "p_mine"); assert (p.text, p.canvas, p.edit, p.media, p.lat, p.place, p.poll) == ("", None, None, None, None, None, None) and db.get(M.KV, ("notes", ME)) is None
