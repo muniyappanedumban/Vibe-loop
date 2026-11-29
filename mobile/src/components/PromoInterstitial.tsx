@@ -39,6 +39,12 @@ export function PromoInterstitial() {
     })();
   }, [route, active, overlay]);
   useEffect(() => { clearInterval(t.current); if (it) t.current = setInterval(() => setLeft(l => Math.max(0, l - 1)), 1000); return () => clearInterval(t.current); }, [it]);
+  // EM-16-052 watch time: one 'w5' per 5 s a video stays on screen (the server caps it per person per day).
+  useEffect(() => {
+    if (!it || it.media?.kind !== 'video') return;
+    const w = setInterval(() => track(it.id, it.version, 'w5'), 5000);
+    return () => clearInterval(w);
+  }, [it]);
   useEffect(() => { if (it && !it.skippable && left === 0) { track(it.id, it.version, 'complete'); release('promo'); setIt(null); } }, [left]);
   if (!it || quiet() || inHush() || overlay !== 'promo') return null;  // yields to a higher-priority layer (announcement/consent)
   const close = (ev: 'skip' | 'close' | 'click') => { track(it.id, it.version, ev); release('promo'); if (ev === 'click' && it.cta) openLink(it.cta.deepLink || it.cta.url); setIt(null); };

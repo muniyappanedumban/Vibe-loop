@@ -80,6 +80,7 @@ def report(month: str = Query(..., pattern=r"^\d{4}-\d{2}$"), format: str = Quer
 
 class Canned(BaseModel):
     id: str = Field(pattern=r"^[a-z0-9_-]{2,32}$"); title: str = Field(min_length=2, max_length=60); text: str = Field(min_length=2, max_length=1000)
+    texts: dict[str, str] = Field(default_factory=dict, max_length=13)  # EM-07: the same reply in other languages {ta: …, hi: …}; `text` is the fallback
 
 @router.get("/admin/speakup/canned")
 def get_canned(a: M.User = Depends(SUP), db: Session = Depends(get_db)):
