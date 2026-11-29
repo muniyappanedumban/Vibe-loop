@@ -87,7 +87,8 @@ def act(did: int, action: Literal["retry", "drop"], a: M.User = Depends(OPS), db
     d = db.get(DeadLetter, did)
     if not d: raise HTTPException(404, "Not found")
     if d.status == "done": raise HTTPException(409, "Already delivered")
-    if action == "drop": d.status = "dropped"
+    if action == "drop":
+        d.status = "dropped"; _given_up(d)   # dropped by hand: nobody was told either
     else: d.status = "open"; _attempt(db, d)
     audit(db, a.handle, f"deadletter.{action}", f"{d.id} {d.source} {d.ref}"); db.commit(); return _json(d)
 

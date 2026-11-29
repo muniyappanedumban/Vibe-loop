@@ -63,14 +63,9 @@ def _try(db: Session, what: str, f):
     except Exception as e: sp.rollback(); log.error("erase %s failed (%s)", what, type(e).__name__); return False
 
 def _unwatch(db: Session, uid: str):
-    """The person as a watcher of somebody else's Safe Arrival: in the arrival itself, and in the clock's notes of who was told (safe_arrival.py)."""
-    for s in db.scalars(select(M.SafeArrival)):
-        if uid in (s.watchers or []): s.watchers = [w for w in s.watchers if w != uid]
-    for k in db.scalars(select(M.KV).where(M.KV.ns.in_(("sa_raise", "sa_told")))):
-        v = k.value if isinstance(k.value, dict) else {}
-        if uid in (v.get("watchers") or []): v = {**v, "watchers": [w for w in v["watchers"] if w != uid]}
-        if uid in (v.get("done") or {}): v = {**v, "done": {w: x for w, x in v["done"].items() if w != uid}}
-        if v != k.value: k.value = v
+    """Safe Arrival: one's own notes, and the person as a watcher of somebody else's (safe_arrival.py). Before anything else touches the notes: the arrival is locked first."""
+    from .safe_arrival import forget
+    forget(db, uid)
 
 def posts(db: Session, uid: str) -> list[str]:
     ids = []
@@ -141,9 +136,9 @@ def run(db: Session, uid: str) -> list[str]:
     """Erases it all; returns what could not be erased (empty = everything). Safe to run again."""
     from .db import Base
     bad, mine = [], set(); steps = [("posts", lambda: mine.update(posts(db, uid))), ("kv by person", lambda: _kv_by_part(db, BY_PERSON, {uid})), ("kv by post", lambda: _kv_by_part(db, BY_POST, mine)), ("dead letters", lambda: _dead_letters(db, uid))]
+    steps.append(("safe arrival watchers", lambda: _unwatch(db, uid)))
     for ns, f in BY_OWNER.items():
         steps.append((f"kv {ns}", lambda ns=ns, f=f: [db.delete(r) for r in db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.value[f].as_string() == uid))]))
-    steps.append(("safe arrival watchers", lambda: _unwatch(db, uid)))
     for t, c in TABLES:
         tab = Base.metadata.tables[t]; steps.append((f"{t}.{c}", lambda tab=tab, c=c: db.execute(tab.delete().where(tab.c[c] == uid))))
     for what, f in steps:

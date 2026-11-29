@@ -120,9 +120,9 @@ def slot(v: dict, now: int, per_hour: int | None = None) -> tuple[int | None, di
 def _send_notice(uid: str, n: dict):
     _send(uid, n["kind"], n["title"], n.get("body") or "", {"route": n.get("route"), "params": n.get("params"), "kind": n["kind"], "noticeId": n.get("id")}, False, n.get("module"))
 
-def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None, _retrying: bool = False, strict: bool = False) -> str:
+def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None, _retrying: bool = False, strict: bool = False, line: dict | None = None) -> str:
     """"sent": Expo took it for at least one phone. "stored": a dead letter will try again. "none": nothing went out (no phone, switched off ...).
-    strict: a database error is raised, not only logged (Safe Arrival must know)."""
+    strict: a database error is raised, not only logged (Safe Arrival must know). line: shared by several sends; once Expo didn't answer, the next ones are stored at once."""
     db = SessionLocal(); said = "none"
     try:
         toks = db.scalars(select(M.PushToken).where(M.PushToken.user_id == uid)).all()
@@ -164,10 +164,13 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": data, "sound": None if snd == "none" else "default", "channelId": cat,
                      "priority": "high" if cat in ("messages", "calls") else "default"} for t in expo]
             try:
+                if line is not None and line.get("down"): raise ValueError("no answer a moment ago")
                 r = httpx.post(EXPO_URL, json=msgs, headers=hdr, timeout=10)
                 tickets = (r.json() or {}).get("data") if r.status_code == 200 else None
                 if not isinstance(tickets, list): tickets = [{"status": "error", "message": f"HTTP {r.status_code}"}] * len(expo)
-            except (httpx.HTTPError, ValueError) as e: tickets = [{"status": "error", "message": f"Expo unreachable ({type(e).__name__})"}] * len(expo)
+            except (httpx.HTTPError, ValueError) as e:
+                if line is not None and isinstance(e, httpx.HTTPError): line["down"] = True
+                tickets = [{"status": "error", "message": f"Expo unreachable ({type(e).__name__})"}] * len(expo)
             pending = []
             for t, tk in zip(expo, tickets):
                 ok = isinstance(tk, dict) and tk.get("status") == "ok"
