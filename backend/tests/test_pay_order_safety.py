@@ -213,6 +213,19 @@ def test_a_late_payment_never_reopens_a_closed_order(client, st):
     with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.startswith(oid)).count() == 1
 
 
+@pytest.mark.parametrize("st", ["failed", "expired", "cancelled"])
+@pytest.mark.parametrize("bought_again", [False, True])
+def test_a_payment_after_failed_is_kept_and_reported_with_the_second_purchase(client, st, bought_again):
+    oid = order(st, ref="pl_1"); twin = order("created", ref="pl_2") if bought_again else None
+    with SessionLocal() as db:
+        if twin: mark_paid(db, twin, "razorpay"); db.commit()
+        mark_paid(db, oid, "razorpay"); db.commit()
+    assert get(oid).status == "paid"
+    with SessionLocal() as db:
+        a = db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.startswith(oid)).all(); assert len(a) == 1 and (twin in a[0].detail if twin else "refund one" not in a[0].detail)
+        assert not db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.startswith(twin or "-")).count()
+
+
 def test_an_order_belongs_to_the_gateway_it_was_made_with(client):
     oid = order("created", ref="pl_f")
     for f in (mark_paid, confirm_and_mark):
