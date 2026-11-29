@@ -46,10 +46,11 @@ def test_stored_slab_publish_quote_rollback(client, admin, riya):
     assert sim["total"] == 1800  # draft preview
     q0 = client.post("/pricing/quote", headers=riya, json={"items": [{"code": code, "qty": 4}]}).json()
     assert q0["total"] == 2000  # not live yet: ₹5 × 4
-    v = client.post("/admin/prices/publish", json={"note": "slab"}, headers=admin).json()["version"]
+    from tests.test_price_book import second
+    v = second(client, client.post("/admin/prices/publish", json={"note": "slab"}, headers=admin))["version"]
     q1 = client.post("/pricing/quote", headers=riya, json={"items": [{"code": code, "qty": 4}]}).json()
     assert q1["total"] == 1800 and q1["lines"][0]["slab"]["type"] == "graduated"
-    assert client.post("/admin/prices/rollback", json={"version": v - 1}, headers=admin).status_code == 200
+    second(client, client.post("/admin/prices/rollback", json={"version": v - 1}, headers=admin))
     assert client.post("/pricing/quote", headers=riya, json={"items": [{"code": code, "qty": 4}]}).json()["total"] == 2000
     # the accepted quote keeps its own frozen lines
     from app.db import SessionLocal

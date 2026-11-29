@@ -73,6 +73,31 @@ export function SlabSimulator({ slab }: { slab: Slab }) {
   );
 }
 
+/** A publish or rollback waiting for its second person: exactly what would go live, from the request itself. */
+export function PendingPublish({ version, onChanged }: { version: number; onChanged?: () => void }) {
+  const pend = useApi<any[]>('/admin/prices/rule-requests'); const [why, setWhy] = useState(''); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const r = (pend.data ?? []).find(x => x.target === 'prices.publish' || x.target === 'prices.rollback');
+  const decide = async (what: 'approve' | 'reject' | 'cancel') => { setBusy(true); setMsg(null);
+    try { const x = await api<{ status: string; result?: { error?: string } }>(`/admin/prices/rule-requests/${r!.id}/${what}`, { method: 'POST', body: what === 'cancel' ? undefined : { note: why } });
+      setMsg(x.status === 'failed' ? `Not applied: ${x.result?.error ?? 'it could not be carried out'}` : x.status === 'executed' ? 'Approved. Live now' : 'Closed. Drafts are kept'); }
+    catch (e: any) { setMsg(e?.message ?? String(e)); } setBusy(false); setWhy(''); pend.reload(); onChanged?.(); };
+  const show = (k: string, v: any) => v === undefined || v === null ? '—' : k === 'price' ? rupee(v) : k === 'active' ? (v ? 'on' : 'off') : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  return <div className="mt">
+    {msg ? <p className="small" role="status">{msg}</p> : null}
+    {pend.error ? <p className="small">Couldn't load waiting requests. <button className="btn sm ghost" onClick={pend.reload}>Retry</button></p> : null}
+    {r ? <div><b>Waiting for a second person:</b> {r.summary} <span className="muted small">asked by {r.requestedBy} · expires {new Date(r.expiresAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>
+      {r.target === 'prices.rollback' ? <p className="small">Replaces every live price with version {r.payload.version} and drops all unpublished drafts. Current version: {version}.</p> :
+        <table className="tbl small"><thead><tr><th>Price</th><th>Change</th><th>Draft by</th></tr></thead><tbody>
+          {Object.entries<any>(r.payload.seen ?? {}).map(([code, s]) => <tr key={code}><td>{code}</td><td>{Object.keys(s.draft).map(k => `${k}: ${show(k, s.live[k])} → ${show(k, s.draft[k])}`).join('; ')}</td><td>{s.by}</td></tr>)}</tbody></table>}
+      <div className="row small" style={{ flexWrap: 'wrap', gap: 6 }}>
+        {r.canApprove ? <><input placeholder="Note (needed to reject)" value={why} onChange={e => setWhy(e.target.value)} aria-label="Decision note" />
+          <button className="btn sm prism" disabled={busy} onClick={() => decide('approve')}>Approve</button>
+          <button className="btn sm ghost" disabled={busy || why.trim().length < 3} onClick={() => decide('reject')}>Reject</button></> : null}
+        {r.mine ? <button className="btn sm ghost" disabled={busy} onClick={() => decide('cancel')}>Cancel my request</button> : null}
+      </div></div> : null}
+  </div>;
+}
+
 export function PriceRules({ code, canWrite, onChanged }: { code: string; canWrite: boolean; onChanged?: () => void }) {
   const rules = useApi<any[]>(`/admin/prices/${code}/rules`);
   const pend = useApi<RuleReq[]>('/admin/prices/rule-requests'); const [why, setWhy] = useState<Record<string, string>>({});
@@ -82,8 +107,8 @@ export function PriceRules({ code, canWrite, onChanged }: { code: string; canWri
   const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [note, setNote] = useState(''); const [msg, setMsg] = useState<string | null>(null);
   const ist = (d: string) => d ? new Date(`${d}T00:00:00+05:30`).getTime() : null;
   const list = (v: string) => v.split(',').map(x => x.trim()).filter(Boolean);
-  const add = async () => { setMsg(null); try { await api(`/admin/prices/${code}/rules`, { method: 'POST', body: { price: toP(price), states: list(states).map(x => x.toUpperCase()), zones: list(zones), startAt: ist(from), endAt: ist(to), note } }); setMsg('Rule added'); setPrice(''); rules.reload(); onChanged?.(); } catch (e: any) { setMsg(e?.message ?? String(e)); pend.reload(); } };
-  const del = async (id: string) => { setMsg(null); try { await api(`/admin/prices/${code}/rules/${id}`, { method: 'DELETE' }); setMsg('Rule removed'); rules.reload(); onChanged?.(); } catch (e: any) { setMsg(e?.message ?? String(e)); } };
+  const add = async () => { setMsg(null); try { await api(`/admin/prices/${code}/rules`, { method: 'POST', body: { price: toP(price), states: list(states).map(x => x.toUpperCase()), zones: list(zones), startAt: ist(from), endAt: ist(to), note } }); setMsg('Sent for a second person to approve. Nothing is live yet'); pend.reload(); setPrice(''); rules.reload(); onChanged?.(); } catch (e: any) { setMsg(e?.message ?? String(e)); pend.reload(); } };
+  const del = async (id: string) => { setMsg(null); try { await api(`/admin/prices/${code}/rules/${id}`, { method: 'DELETE' }); setMsg('Sent for a second person to approve. The rule stays until then'); pend.reload(); rules.reload(); onChanged?.(); } catch (e: any) { setMsg(e?.message ?? String(e)); } };
   const when = (ms?: number | null) => ms ? new Date(ms).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—';
   return (
     <div className="mt">

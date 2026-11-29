@@ -66,6 +66,15 @@ def test_expired_quote_refused(client, riya, sandbox):
     assert "expired" in client.post(f"/pricing/quotes/{q['id']}/confirm", headers=riya, json={}).json()["detail"]
 
 
+def second(client, r, role="finance_approver"):
+    """Someone else approves the request `r` got; returns what the change itself returned."""
+    from tests.test_admin_roles import as_role
+    assert r.status_code == 202, r.text
+    x = client.post(f"/admin/prices/rule-requests/{r.json()['request']['id']}/approve", headers=as_role(client, role)).json()
+    assert x["status"] == "executed", x
+    return x["result"]
+
+
 def test_drafts_publish_versions_rollback(client, riya, admin, sandbox):
     code = "jobs.individual_job_posting"
     assert client.put(f"/admin/prices/{code}", headers=riya, json={"price": 700}).status_code == 403
@@ -75,14 +84,14 @@ def test_drafts_publish_versions_rollback(client, riya, admin, sandbox):
     assert d["draft"] == {"price": 700} and d["price"] == 500
     assert client.get("/pricing?section=jobs").json()["items"][0]["price"] == 500  # draft isn't live
     client.put("/admin/prices/jobs.part_time_job_posting", headers=admin, json={"active": False})
-    p = client.post("/admin/prices/publish", headers=admin, json={"note": "launch tweak"}).json()
+    p = second(client, client.post("/admin/prices/publish", headers=admin, json={"note": "launch tweak"}))
     assert p["version"] == 2 and set(p["published"]) == {code, "jobs.part_time_job_posting"}
     live = {i["code"]: i for i in client.get("/pricing").json()["items"]}
     assert live[code]["price"] == 700 and "jobs.part_time_job_posting" not in live
     assert client.post("/pricing/quote", headers=riya, json={"items": [{"code": "jobs.part_time_job_posting"}]}).status_code == 400
     assert "changed" in client.post(f"/pricing/quotes/{q['id']}/confirm", headers=riya, json={}).json()["detail"]  # old book
     assert client.post("/admin/prices/publish", headers=admin, json={}).status_code == 409
-    rb = client.post("/admin/prices/rollback", headers=admin, json={"version": 1}).json()
+    rb = second(client, client.post("/admin/prices/rollback", headers=admin, json={"version": 1}))
     assert rb["version"] == 3
     live = {i["code"]: i for i in client.get("/pricing").json()["items"]}
     assert live[code]["price"] == 500 and "jobs.part_time_job_posting" in live
@@ -186,7 +195,10 @@ def test_staff_cannot_publish_own_drafts(client, admin):
     h = as_role(client, "finance_approver")
     assert client.put("/admin/prices/jobs.freelance_requirement_posting", json={"price": 600}, headers=h).status_code == 200
     r = client.post("/admin/prices/publish", json={"note": "self"}, headers=h)
-    assert r.status_code == 409 and "Someone else" in r.json()["detail"]
+    assert r.status_code == 202   # asking is allowed; approving your own request is not, and nothing is live
+    assert client.post(f"/admin/prices/rule-requests/{r.json()['request']['id']}/approve", headers=h).status_code == 403
+    assert {i["code"]: i["price"] for i in client.get("/admin/prices", headers=admin).json()["items"]}["jobs.freelance_requirement_posting"] != 600
+    client.post(f"/admin/prices/rule-requests/{r.json()['request']['id']}/cancel", headers=h)
     client.delete("/admin/prices/jobs.freelance_requirement_posting/draft", headers=admin)
 
 

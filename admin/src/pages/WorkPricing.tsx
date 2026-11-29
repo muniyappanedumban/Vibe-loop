@@ -5,8 +5,9 @@
    §12 historical lines (install targets, lead bundles, ₹19+ job/meeting fees) are reference only and must stay disabled.
    Candidates never pay: there is no candidate fee SKU, and the page says so. If the price book isn't deployed (404) the page says that. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, ApiError } from '../api';
+import { api, ApiError, ApprovalPending } from '../api';
 import { KIT } from '../App';
+import { PendingPublish } from './PriceParts';
 
 export type PriceRow = { code: string; section: string; audience: string; name: string; price: number; refundable: boolean; note?: string | null;
   active: boolean; draft: { price?: number; active?: boolean; name?: string } | null; draftBy?: string | null };
@@ -37,7 +38,7 @@ export function WorkPricing() {
   const [book, setBook] = useState<Book | null>(null); const [vers, setVers] = useState<Ver[]>([]);
   const [err, setErr] = useState<string | null>(null); const [missing, setMissing] = useState(false);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const [edit, setEdit] = useState<Record<string, string>>({}); const [note, setNote] = useState('');
+  const [edit, setEdit] = useState<Record<string, string>>({}); const [note, setNote] = useState(''); const [pub, setPub] = useState(0);
   const load = useCallback(async () => {
     try { setBook(await api<Book>('/admin/prices')); setVers(await api<Ver[]>('/admin/prices/versions').catch(() => [])); setErr(null); }
     catch (e) { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) setMissing(true); else setErr((e as Error).message); }
@@ -46,7 +47,7 @@ export function WorkPricing() {
   const run = async (f: () => Promise<unknown>, ok: string) => {
     setBusy(true); setMsg(null);
     try { const r = await f() as { status?: string; requestId?: string } | undefined; setMsg(r?.requestId ? 'Sent for approval (maker-checker)' : ok); await load(); }
-    catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+    catch (e) { setMsg((e as Error).message); if (e instanceof ApprovalPending) await load(); } finally { setBusy(false); setPub(n => n + 1); }
   };
   const rows = useMemo(() => (book?.items ?? []).filter(i => WORK_SECTIONS.some(([s]) => s === i.section)), [book]);
   // what would be live after publishing: the draft over the current value
@@ -94,12 +95,13 @@ export function WorkPricing() {
         <p className="note">Candidate application and interview fees: none, ever (₹0). Employer plans: none yet — plans and entitlements come from the plans lane (§3), not a separate fee table here.</p>
       </Card>
       <Card title="Publish">
-        <p className="note">Publishing applies every draft in the whole price book as a new version (a second person approves when maker-checker is on). Quotes made on an older version are refused at checkout.</p>
+        <p className="note">Publishing applies every draft in the whole price book as a new version (always needs a second person, the owner included: this sends the request, and drafts stay until it is approved). Quotes made on an older version are refused at checkout.</p>
         <div className="row"><input placeholder="Note (what changed and why)" value={note} maxLength={300} onChange={e => setNote(e.target.value)} />
-          <button className="btn sm prism" disabled={busy || !book.drafts} onClick={() => run(() => api('/admin/prices/publish', { method: 'POST', body: { note } }), 'Published')}>Publish {book.drafts} draft{book.drafts === 1 ? '' : 's'}</button></div>
+          <button className="btn sm prism" disabled={busy || !book.drafts} onClick={() => run(() => api('/admin/prices/publish', { method: 'POST', body: { note } }), 'Sent for a second person to approve. Nothing is live yet')}>Ask to publish {book.drafts} draft{book.drafts === 1 ? '' : 's'}</button></div>
+        <PendingPublish key={pub} version={book.version} onChanged={load} />
         {vers.length ? <table className="mt"><thead><tr><th>Version</th><th>Note</th><th>By</th><th>When (IST)</th><th /></tr></thead><tbody>
           {vers.slice(0, 10).map(x => <tr key={x.version}><td>v{x.version}</td><td>{x.note}</td><td>{x.by}</td><td>{ist(x.at)}</td>
-            <td>{x.version !== book.version ? <button className="btn sm ghost" disabled={busy} onClick={() => confirm(`Roll the whole price book back to v${x.version}?`) && run(() => api('/admin/prices/rollback', { method: 'POST', body: { version: x.version } }), `Rolled back to v${x.version}`)}>Roll back</button> : <Pill tone="mint">current</Pill>}</td></tr>)}
+            <td>{x.version !== book.version ? <button className="btn sm ghost" disabled={busy} onClick={() => confirm(`Ask a second person to roll the whole price book back to v${x.version}? Unpublished drafts are dropped when it is approved.`) && run(() => api('/admin/prices/rollback', { method: 'POST', body: { version: x.version } }), `Sent for a second person to approve. Nothing is live yet`)}>Roll back</button> : <Pill tone="mint">current</Pill>}</td></tr>)}
         </tbody></table> : null}
       </Card>
     </div>

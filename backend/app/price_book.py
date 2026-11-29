@@ -9,8 +9,8 @@ Admin (finance perm, audited):
   GET  /admin/prices                          every item: live values + any unpublished draft, book version
   PUT  /admin/prices/{code}                   save a DRAFT {price?, active?, name?} — nothing changes for users yet
   DELETE /admin/prices/{code}/draft           drop the draft
-  POST /admin/prices/publish {note}           publish all drafts as a new book version (maker-checker "policy")
-  GET  /admin/prices/versions                 history; POST /admin/prices/rollback {version} restores that version (as a new one)
+  POST /admin/prices/publish {note}           ask to publish all drafts; always a second person, then a new book version
+  GET  /admin/prices/versions                 history; POST /admin/prices/rollback {version} asks to restore it (second person; as a new one)
 Users:
   GET  /pricing?section=                      live, active items (what the app shows)
   POST /pricing/quote {items:[{code, qty}]}   server quote: lines, subtotal, discount, GST split, total; valid 30 min
@@ -354,7 +354,21 @@ def _seen(db: Session, i: PriceItem) -> dict:
     return {"price": i.price, "active": i.active, "slab": slab_of(db, i.code), "rules": rules(db, i.code)}
 
 # Their own routes under pricing permissions: the general approvals page needs finance.write, which finance_approver lacks.
-RULE_TARGETS = ("prices.rule_add", "prices.rule_delete")
+RULE_TARGETS = ("prices.rule_add", "prices.rule_delete", "prices.publish", "prices.rollback")
+
+def _seen_drafts(db: Session, drafts) -> dict:
+    """Every draft in full, who wrote it, and the live line it replaces: the approver publishes exactly this or nothing."""
+    return {i.code: {"draft": i.draft, "by": i.draft_by, "live": {"price": i.price, "active": i.active, "name": i.name, "slab": slab_of(db, i.code)}} for i in drafts}
+
+def _book_version(db: Session) -> int: return db.scalar(select(func.max(PriceBookVersion.version))) or 0
+
+def _one_pending(db: Session):
+    """One whole-book change waits at a time: two would each be approved against a book the other is about to change."""
+    from sqlalchemy import text
+    from . import makerchecker as MC
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtext('price-book-change'))")); MC.expire_old(db)
+    if db.scalar(select(MC.ApprovalRequest.id).where(MC.ApprovalRequest.status == "pending", MC.ApprovalRequest.target.in_(("prices.publish", "prices.rollback"))).limit(1)):
+        raise HTTPException(409, "A publish or rollback is already waiting for a second person. Approve, reject or cancel it first")
 
 def _rule_request(db: Session, rid: str):
     from . import makerchecker as MC
@@ -616,19 +630,18 @@ def _new_version(db: Session, a: M.User, note: str) -> int:
     db.add(PriceBookVersion(version=v, snapshot=_snap(db.scalars(select(PriceItem))), note=note[:300], by=a.handle)); return v
 
 @router.post("/admin/prices/publish")
-def publish(b: PublishIn, a: M.User = Depends(perm("pricing.approve")), db: Session = Depends(get_db)):
+def publish(b: PublishIn, a: M.User = Depends(perm("pricing.write")), db: Session = Depends(get_db)):
     ensure(db)
     drafts = db.scalars(select(PriceItem).where(PriceItem.draft.is_not(None))).all()
     drafts = [i for i in drafts if i.draft]
     if not drafts: raise HTTPException(409, "No drafts to publish")
-    from . import makerchecker as MC  # a price change is a policy change: second person when maker-checker is on
+    from . import makerchecker as MC
     for i in drafts: check_live(i.section, i.code, i.draft.get("price", i.price), i.draft.get("active", i.active), i.draft["slab"] if "slab" in i.draft else slab_of(db, i.code))
-    # Four eyes even with the maker-checker switch off: staff can't publish their own drafts. The owner may
-    # (single-owner bootstrap) and it is audited as self-approved.
-    own = [i.code for i in drafts if i.draft_by == a.handle]
-    if own and a.role != "owner": raise HTTPException(409, f"Someone else must publish your own drafts: {', '.join(own[:5])}")
-    if own: audit(db, a.handle, "price.self_approved", ",".join(own)[:300])
-    if (g := MC.gate(db, a, "policy", "prices.publish", b.model_dump(), 0, f"publish {len(drafts)} price changes: {b.note}"[:300])): return g
+    # Owner, 29 Nov: publishing base prices always needs a second person, the owner included. Asking changes nothing live and keeps every draft.
+    if not MC._executing.get(): _one_pending(db)
+    if (g := MC.gate(db, a, "policy", "prices.publish", {**b.model_dump(), "seen": _seen_drafts(db, drafts)}, 0, f"publish {len(drafts)} price changes: {b.note}"[:300], always=True)): return g
+    own = [i.code for i in drafts if i.draft_by == a.handle]   # here `a` is the approver
+    if own: raise HTTPException(409, f"Someone else must publish your own drafts: {', '.join(own[:5])}")
     for i in drafts:
         for k in ("price", "active", "name"):
             if k in i.draft: setattr(i, k, i.draft[k])
@@ -651,7 +664,8 @@ def rollback(b: RollbackIn, a: M.User = Depends(perm("pricing.approve")), db: Se
     ensure(db); x = db.get(PriceBookVersion, b.version)
     if not x: raise HTTPException(404, "Unknown version")
     from . import makerchecker as MC
-    if (g := MC.gate(db, a, "policy", "prices.rollback", b.model_dump(), 0, f"roll prices back to v{b.version}")): return g
+    if not MC._executing.get(): _one_pending(db)   # a rollback changes every live price, so it can't be the way round the second person
+    if (g := MC.gate(db, a, "policy", "prices.rollback", {**b.model_dump(), "from": _book_version(db), "seen": _seen_drafts(db, [i for i in db.scalars(select(PriceItem)) if i.draft])}, 0, f"roll prices back to v{b.version}", always=True)): return g
     for i in db.scalars(select(PriceItem)):
         s = x.snapshot.get(i.code)
         if s:
@@ -666,8 +680,6 @@ def rollback(b: RollbackIn, a: M.User = Depends(perm("pricing.approve")), db: Se
 
 def _register():
     from . import makerchecker as MC
-    MC.register("prices.publish")(lambda db, p, ap: publish(PublishIn(**p), ap, db))
-    MC.register("prices.rollback")(lambda db, p, ap: rollback(RollbackIn(**p), ap, db))
     def may(db, ap):   # approvals are open to all finance staff; a price needs someone who may approve prices
         from .perms import user_perms
         if ap.role != "owner" and "pricing.approve" not in user_perms(db, ap): raise HTTPException(403, "Requires permission: pricing.approve")
@@ -676,6 +688,16 @@ def _register():
         if not i or _seen(db, i) != p["seen"]: raise HTTPException(409, "This price or its rules changed since the request. Ask again.")
     def rule_add(db, p, ap): may(db, ap); same(db, p); return add_rule(p["code"], RuleIn(**{k: v for k, v in p.items() if k not in ("code", "seen")}), ap, db)
     def rule_delete(db, p, ap): may(db, ap); same(db, p); return delete_rule(p["code"], p["rid"], ap, db)
+    def same_drafts(db, p):
+        if "seen" not in p: raise HTTPException(409, "This request is from before the second-person rule. Ask again.")
+        items = db.scalars(select(PriceItem).order_by(PriceItem.code).with_for_update().execution_options(populate_existing=True)).all()
+        if _seen_drafts(db, [i for i in items if i.draft]) != p["seen"]: raise HTTPException(409, "Drafts or live prices changed since the request. Ask again.")
+    def do_publish(db, p, ap): may(db, ap); same_drafts(db, p); return publish(PublishIn(note=p["note"]), ap, db)
+    def do_rollback(db, p, ap):
+        may(db, ap); same_drafts(db, p)
+        if _book_version(db) != p.get("from"): raise HTTPException(409, "The price book changed since the request. Ask again.")
+        return rollback(RollbackIn(version=p["version"]), ap, db)
+    MC.register("prices.publish")(do_publish); MC.register("prices.rollback")(do_rollback)
     MC.register("prices.rule_add")(rule_add); MC.register("prices.rule_delete")(rule_delete)
     MC.register("prices.range")(lambda db, p, ap: put_range(p["category"], RangeIn(**{k: v for k, v in p.items() if k != "category"}), ap, db))
 _register()
