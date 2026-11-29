@@ -1,0 +1,46 @@
+// Play/pause, a draggable bar and the time, for VideoClip's `seek` mode. All of its state lives here, so clips without it pay nothing.
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import * as K from '../lib/seek';
+
+export function SeekBar({ player, t, trimStart, trimEnd, paused, onPaused, bottom = 72 }: { player: any; t: number; trimStart?: number; trimEnd?: number; paused: boolean; onPaused: (p: boolean) => void; bottom?: number }) {
+  let dur: unknown; try { dur = player.duration; } catch {}
+  const r = K.range(dur, trimStart, trimEnd);
+  const [hold, setHold] = useState<{ t: number; at: number | null } | null>(null);   // at null = finger down; a time = let go, waiting for the player
+  const shownT = hold ? hold.t : t; const w = useRef(1); const x0 = useRef(0);
+  useEffect(() => { if (hold && hold.at !== null && K.settled(hold.t, t, Date.now() - hold.at)) setHold(null); }, [t, hold]);
+  useEffect(() => { if (!hold || hold.at === null) return; const h = setTimeout(() => setHold(null), K.SETTLE_MS); return () => clearTimeout(h); }, [hold]);
+  useEffect(() => { setHold(null); }, [player]);
+  const to = (at: number) => { if (!r) return; const c = K.clampTo(r, at); try { player.currentTime = c; } catch {} setHold({ t: c, at: Date.now() }); };
+  const L = useRef<any>(null); L.current = { r, to };
+  // Takes the touch when it starts on the bar and keeps it, so the viewer behind never sees a swipe, double tap or long press from here.
+  const pr = useMemo(() => {
+    const at = (x: number) => (L.current.r ? K.timeAt(L.current.r, x, w.current) : 0);
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true, onStartShouldSetPanResponderCapture: () => true, onMoveShouldSetPanResponder: () => true, onPanResponderTerminationRequest: () => false, onShouldBlockNativeResponder: () => true,
+      onPanResponderGrant: e => { x0.current = e.nativeEvent.locationX; setHold({ t: at(x0.current), at: null }); },
+      onPanResponderMove: (_, s) => setHold({ t: at(x0.current + s.dx), at: null }),
+      onPanResponderRelease: (_, s) => L.current.to(at(x0.current + s.dx)),
+      onPanResponderTerminate: () => setHold(null),
+    });
+  }, []);
+  if (!r) return null;
+  const pct = `${K.frac(r, shownT) * 100}%` as any; const text = K.label(r, shownT);
+  return (
+    <View style={[x.row, { bottom }]}>
+      <Pressable onPress={() => onPaused(!paused)} accessibilityRole="button" accessibilityLabel={paused ? 'Play' : 'Pause'} style={x.play}><Text style={x.pt}>{paused ? '▶' : '❚❚'}</Text></Pressable>
+      <View {...pr.panHandlers} onLayout={e => { w.current = e.nativeEvent.layout.width; }} style={x.hit} accessible accessibilityRole="adjustable" accessibilityLabel="Position in the video" accessibilityValue={{ text }}
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={e => to(K.stepBy(r, shownT, e.nativeEvent.actionName === 'increment' ? 1 : -1))}>
+        <View pointerEvents="none" style={x.track}><View style={[x.fill, { width: pct }]} /></View>
+        <View pointerEvents="none" style={[x.knob, { left: pct }]} />
+      </View>
+      <Text style={x.time} accessibilityElementsHidden importantForAccessibility="no">{text.replace(' of ', ' / ')}</Text>
+    </View>
+  );
+}
+const x = StyleSheet.create({
+  row: { position: 'absolute', left: 14, right: 14, flexDirection: 'row', alignItems: 'center', gap: 10, direction: 'ltr' },
+  play: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.5)', alignItems: 'center', justifyContent: 'center' }, pt: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  hit: { flex: 1, height: 44, justifyContent: 'center' }, track: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.35)', overflow: 'hidden' }, fill: { height: 4, backgroundColor: '#fff' },
+  knob: { position: 'absolute', width: 14, height: 14, borderRadius: 7, marginLeft: -7, backgroundColor: '#fff' }, time: { color: '#fff', fontWeight: '700', fontSize: 12, minWidth: 78, textAlign: 'right', textShadowColor: '#000', textShadowRadius: 4 },
+});

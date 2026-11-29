@@ -19,10 +19,10 @@ export type ViewerSource = {
 };
 export const useViewerOn = () => useConfig(s => (s.cfg.features as any).mediaViewer === true);   // not useFeature: that is on when the key is missing
 
-function Item({ it, v, W, H, onFail, again }: { it: ViewerItem; v: G.View3; W: number; H: number; onFail: () => void; again: number }) {
+function Item({ it, v, W, H, top, bottom, onFail, again }: { top: number; bottom: number; it: ViewerItem; v: G.View3; W: number; H: number; onFail: () => void; again: number }) {
   const t = { transform: [{ translateX: v.x }, { translateY: v.y }, { rotate: `${v.r}deg` }, { scale: v.k * G.fit(v.r, W, H) }] };
   return <View style={[StyleSheet.absoluteFill, { justifyContent: 'center' }, t]}>
-    {it.kind === 'video' ? <VideoClip key={`${it.key}:${again}`} uri={it.uri} edit={it.edit} h={H} fit="contain" sound active onError={onFail} />
+    {it.kind === 'video' ? <VideoClip key={`${it.key}:${again}`} uri={it.uri} edit={it.edit} h={H} fit="contain" sound seek seekBottom={bottom + 130} ctlTop={top + 60} active onError={onFail} />
       : it.photoEdit ? <EditedMedia key={again} uri={it.uri} edit={it.photoEdit} width={W} /> : <Image key={again} source={{ uri: it.uri }} resizeMode="contain" style={StyleSheet.absoluteFill} onError={onFail} accessible accessibilityLabel={it.caption ? `Photo: ${it.caption}` : 'Photo'} />}
   </View>;
 }
@@ -100,14 +100,14 @@ function Shell({ source: s, onClose, back }: { source: ViewerSource; onClose: ()
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <View style={[StyleSheet.absoluteFill, { transform: [{ translateX: drag.x }, { translateY: drag.y }] }]} {...pr.panHandlers}>
-        {what === 'media' && it && !note ? <Item it={it} v={zoomable ? v : G.HOME} W={W} H={H} onFail={fail} again={again} /> : null}
+        {what === 'media' && it && !note ? <Item it={it} v={zoomable ? v : G.HOME} W={W} H={H} top={ins.top} bottom={ins.bottom} onFail={fail} again={again} /> : null}
         {note ? <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', padding: 30, gap: 14 }]}><Text style={x.note}>{what === 'pending' || what === 'failed' ? it?.note ?? note : note}</Text>
           {what === 'tap' && it && s.load ? <B wide hush={hush} label={it.kind === 'video' ? 'Load video' : 'Load photo'} t="Tap to load" on={() => s.load!(it.key)} /> : null}
           {what === 'failed' && it && s.retry ? <B wide hush={hush} label="Try sending again" t="Retry" on={() => s.retry!(it.key)} /> : null}
           {(what === 'failed' || what === 'pending') && it && s.discard ? <B wide hush={hush} label="Discard" t="Discard" on={() => s.discard!(it.key)} /> : null}
           {bad && bad === it?.key ? <B hush={hush} label="Try again" t="↻" on={() => { setBad(null); tried.current = null; setAgain(n => n + 1); }} /> : null}</View> : null}
       </View>
-      {it?.caption && !note ? <View pointerEvents="none" style={[x.cap, { bottom: ins.bottom + 76 }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }} numberOfLines={4}>{it.caption}</Text></View> : null}
+      {it?.caption && !note ? <View pointerEvents="none" style={[x.cap, { bottom: ins.bottom + (it.kind === 'video' ? 182 : 76) }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }} numberOfLines={4}>{it.caption}</Text></View> : null}
       <View style={[x.row, { top: ins.top + 8, justifyContent: 'space-between' }]} pointerEvents="box-none">
         <B hush={hush} label="Close viewer" t="✕" on={close} />
         {c ? <Text style={x.count} accessibilityLabel={`${it?.kind === 'video' ? 'Video' : 'Photo'} ${c}`}>{c}</Text> : <View />}

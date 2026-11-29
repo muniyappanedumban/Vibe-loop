@@ -1,0 +1,45 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as K from '../src/lib/seek.ts';
+const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+
+test('no bar until the length is known', () => { for (const d of [0, NaN, Infinity, -1, undefined, null, '9']) assert.equal(K.range(d), null); assert.deepEqual(K.range(45), { a: 0, b: 45 }); });
+test('trim: only the trimmed part, never past the real end', () => {
+  assert.deepEqual(K.range(60, 10, 20), { a: 10, b: 20 }); assert.deepEqual(K.range(15, 10, 20), { a: 10, b: 15 });
+  assert.deepEqual(K.range(60, 10, 0), { a: 10, b: 60 });      // a start without an end
+  assert.deepEqual(K.range(60, 20, 10), { a: 20, b: 60 }); assert.equal(K.range(5, 10, 20), null); assert.deepEqual(K.range(5, 10, 0), { a: 0, b: 5 });
+});
+test('seeking never reaches trimmed footage or the last instant', () => {
+  const r = { a: 10, b: 20 };
+  for (const t of [-5, 0, 9.99]) assert.equal(K.clampTo(r, t), 10);
+  for (const t of [19.95, 20, 99]) assert.equal(K.clampTo(r, t), 19.9);
+  assert.equal(K.clampTo(r, NaN), 10); assert.equal(K.clampTo(r, 15), 15);
+});
+test('drag: left to right, ends clamped, zero width safe', () => {
+  const r = { a: 10, b: 20 };
+  assert.equal(K.timeAt(r, 0, 200), 10); assert.equal(K.timeAt(r, 100, 200), 15); assert.equal(K.timeAt(r, 200, 200), 19.9); assert.equal(K.timeAt(r, 900, 200), 19.9); assert.equal(K.timeAt(r, -50, 200), 10); assert.equal(K.timeAt(r, 50, 0), 10);
+  assert.ok(K.timeAt(r, 150, 200) > K.timeAt(r, 50, 200)); assert.doesNotMatch(read('../src/components/SeekBar.tsx') + read('../src/lib/seek.ts'), /isRTL/); assert.match(read('../src/components/SeekBar.tsx'), /direction: 'ltr'/);
+});
+test('5 s steps, at both ends', () => { const r = { a: 10, b: 20 }; assert.equal(K.stepBy(r, 12, 1), 17); assert.equal(K.stepBy(r, 12, -1), 10); assert.equal(K.stepBy(r, 18, 1), 19.9); assert.equal(K.stepBy(r, 10, -1), 10); });
+test('time shown is inside the trim', () => {
+  assert.equal(K.label({ a: 10, b: 55 }, 22.9), '0:12 of 0:45'); assert.equal(K.label({ a: 10, b: 55 }, 0), '0:00 of 0:45'); assert.equal(K.label({ a: 0, b: 3725 }, 3600), '1:00:00 of 1:02:05');
+  assert.equal(K.frac({ a: 10, b: 20 }, 15), 0.5); assert.equal(K.frac({ a: 10, b: 20 }, 99), 1); assert.equal(K.frac({ a: 10, b: 20 }, NaN), 0);
+});
+test('after letting go, old reports are ignored until the player is near or 1 s', () => { assert.equal(K.settled(40, 12, 100), false); assert.equal(K.settled(40, 39.7, 100), true); assert.equal(K.settled(40, 12, 1000), true); });
+// Read from the source: these screens can't be rendered in node.
+const clip = read('../src/components/VideoClip.tsx'), bar = read('../src/components/SeekBar.tsx');
+test('a clip without seek is as today: no bar, speaker at 64 and quality at 108', () => {
+  assert.match(clip, /seek = false/); assert.match(clip, /\{seek \? <SeekBar /); assert.match(clip, /snd: \{ position: 'absolute', right: 14, top: 64,/); assert.match(clip, /top: ctlTop == null \? 108 : ctlTop \+ 44/); assert.match(clip, /ctlTop == null \? null : \{ top: ctlTop \}/);
+});
+test('paused goes through the one playing value, and telemetry does not see it', () => {
+  assert.match(clip, /const wants = autoPlay && active && fg; const playing = wants && !paused;/);
+  assert.match(clip, /if \(!sound \|\| !wants \|\| once\) return;/); assert.match(clip, /\}, \[player, wants, sound\]\);/);
+  assert.match(clip, /useEffect\(\(\) => \{ setPaused\(false\); \}, \[uri, active\]\);/);
+});
+test('the bar takes its own touches, seeks on release only, and is adjustable', () => {
+  for (const k of ['onStartShouldSetPanResponder: () => true', 'onPanResponderTerminationRequest: () => false']) assert.ok(bar.includes(k), k);
+  assert.equal(bar.match(/player\.currentTime =/g)!.length, 1); assert.doesNotMatch(bar.slice(bar.indexOf('onPanResponderMove'), bar.indexOf('onPanResponderRelease')), /currentTime|\.to\(/);
+  assert.match(bar, /accessibilityRole="adjustable"/); assert.match(bar, /'increment'/); assert.match(bar, /height: 44/);
+});
+test('the viewer asks for the bar', () => assert.match(read('../src/components/MediaViewer.tsx'), /sound seek seekBottom=\{/));
