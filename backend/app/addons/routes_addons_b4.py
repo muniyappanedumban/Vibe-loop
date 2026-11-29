@@ -602,7 +602,8 @@ def meetup_rsvp(mid: str, u: M.User = Depends(current_user), db: Session = Depen
 @router.delete("/addons/b4/meetups/{mid}/rsvp")
 def meetup_leave(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.meetupBoard", "Meetup Board")
-    m = open_meetup(db, mid, u)
+    m = db.get(B4Meetup, mid)   # also across a block: one who was coming may always say no
+    if not m: raise HTTPException(404, "Meetup not found")
     r = db.scalar(select(B4Rsvp).where(B4Rsvp.meetup_id == mid, B4Rsvp.user_id == u.id))
     if not r: raise HTTPException(404, "You haven't RSVP'd")
     was_going = r.status == "going"; db.delete(r); db.flush()
@@ -611,7 +612,9 @@ def meetup_leave(mid: str, u: M.User = Depends(current_user), db: Session = Depe
         if nxt:
             nxt.status = "going"
             push_always(nxt.user_id, "You're in!", f"A spot opened up at {m.title}", "MeetupBoard")
-    db.commit(); return meetup_json(db, m, u, True)
+    db.commit()
+    if blocked_between(db, u.id, m.host_id): return {"id": m.id, "left": True}
+    return meetup_json(db, m, u, True)
 
 @router.post("/addons/b4/meetups/{mid}/cancel")
 def meetup_cancel(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

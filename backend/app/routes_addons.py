@@ -345,12 +345,30 @@ def _watchers(db: Session, s: M.SafeArrival) -> list[str]:
     from .v2common import blocked_between
     return [w for w in s.watchers or [] if not blocked_between(db, s.user_id, w)]
 
-def push_now(uid: str, title: str, body: str, route: str):
-    """Past the switches and quiet hours: someone may need help."""
+def locked_arrivals(db: Session, uid: str, sid: str | None = None) -> list[M.SafeArrival]:
+    """The running ones (active or alerted) of this person, or the one, read again under the lock every writer takes: first the person, then the rows."""
+    db.scalar(select(M.User.id).where(M.User.id == uid).with_for_update(key_share=True))
+    q = select(M.SafeArrival).where(M.SafeArrival.user_id == uid, M.SafeArrival.status.in_(("active", "alerted")))
+    if sid: q = q.where(M.SafeArrival.id == sid)
+    return list(db.scalars(q.order_by(M.SafeArrival.id).with_for_update().execution_options(populate_existing=True)))
+
+def push_now(uid: str, title: str, body: str, sid: str, role: str):
+    """Past the switches and quiet hours: someone may need help. sid and role let a later try ask again whether it is still true (still_true)."""
     try:
         from .push import queue
-        queue(uid, "addon", title, body, {"route": route, "params": {}}, force=True)
+        queue(uid, "addon", title, body, {"route": "SafeArrival", "params": {"arrivalId": sid, "as": role}}, force=True)
     except Exception: log.exception("safe-arrival push could not be queued")
+
+def still_true(db: Session, uid: str, data: dict) -> bool:
+    """For a push that failed and is tried again, up to hours later (deadletter): not one that has been answered, closed, or stands between two who blocked each other since."""
+    p = data.get("params") if isinstance(data, dict) else None
+    if not isinstance(p, dict) or not p.get("arrivalId"): return True
+    s = db.get(M.SafeArrival, str(p["arrivalId"]), populate_existing=True)
+    if not s: return False
+    if p.get("as") == "owner": return s.status in ("active", "alerted") and uid == s.user_id and not reachable(db, s)
+    from .v2common import blocked_between
+    if p.get("as") == "replaced": return not blocked_between(db, s.user_id, uid)
+    return s.status == "alerted" and uid in _watchers(db, s)
 
 def reachable(db: Session, s: M.SafeArrival) -> list[str]:
     """The watchers an alert can really reach: not blocked, not suspended or deleted, and with a phone that takes pushes."""
@@ -359,10 +377,10 @@ def reachable(db: Session, s: M.SafeArrival) -> list[str]:
     return [w for w in _watchers(db, s) if w in phones and w in us and not us[w].suspended and not (us[w].settings or {}).get("deletedAt")]
 
 NOBODY = "Nobody will be alerted"
-def alarm(db: Session, uid: str, body: str):
-    """A safety promise that can't be kept: in the list of notices, and on the phone whatever is switched off or quiet. Never why, or through whom. Caller commits."""
-    db.add(M.Notice(user_id=uid, module="chat", kind="safety", title=NOBODY, body=body, route="SafeArrival", params={}))
-    push_now(uid, NOBODY, body, "SafeArrival")
+LATE = "You didn't check in, and nobody who watches your Safe Arrival can be reached. Call someone if you need help."
+def alarm_notice(uid: str, body: str) -> M.Notice:
+    """A safety promise that can't be kept: in the list of notices too, never why or through whom."""
+    return M.Notice(user_id=uid, module="chat", kind="safety", title=NOBODY, body=body, route="SafeArrival", params={})
 
 def sa_mine(db: Session, s: M.SafeArrival) -> dict:
     """For the one who set it up: how many can be told, and a warning when that is nobody."""
@@ -374,7 +392,8 @@ def watchers_blocked(db: Session, a: str, b: str) -> None:
     for s in db.scalars(select(M.SafeArrival).where(M.SafeArrival.user_id.in_((a, b)), M.SafeArrival.status.in_(("active", "alerted")))):
         other = b if s.user_id == a else a
         if other in (s.watchers or []) and not reachable(db, s):
-            alarm(db, s.user_id, "Nobody who watches your Safe Arrival can be reached any more. Start it again with someone else.")
+            body = "Nobody who watches your Safe Arrival can be reached any more. Start it again with someone else."
+            db.add(alarm_notice(s.user_id, body)); push_now(s.user_id, NOBODY, body, s.id, "owner")
 
 def sa_json(db: Session, s: M.SafeArrival) -> dict:
     return {"id": s.id, "note": s.note, "dueAt": s.due_at, "status": s.status, "at": s.at, "closedAt": s.closed_at, "user": who(db, s.user_id),
@@ -386,15 +405,21 @@ def safe_start(b: SafeIn, u: M.User = Depends(current_user), db: Session = Depen
     need(db, u, "addons.hush.safeArrival", "Safe Arrival")
     if b.minutes > on(db, u, "addons.hush.safeArrivalMaxHours") * 60: raise HTTPException(400, "That timer is longer than allowed")
     if any(not are_friends(db, u.id, w) for w in b.watchers): raise HTTPException(400, "Watchers must be in your Squad (friends)")
-    db.scalar(select(M.User.id).where(M.User.id == u.id).with_for_update(key_share=True))   # two starts at once: one after the other, and one stays
-    before = set()
-    for old in db.scalars(select(M.SafeArrival).where(M.SafeArrival.user_id == u.id, M.SafeArrival.status.in_(("active", "alerted"))).with_for_update().execution_options(populate_existing=True)):
-        before |= set(_watchers(db, old)); old.status = "cancelled"; old.closed_at = M.now_ms()   # not "arrived": nobody said so
+    was: dict[str, str] = {}   # who watched before, and what they had been told last
+    for old in locked_arrivals(db, u.id):
+        was |= {w: old.status for w in _watchers(db, old) if was.get(w) != "alerted"}
+        old.status = "cancelled"; old.closed_at = M.now_ms()   # not "arrived": nobody said so
     s = M.SafeArrival(user_id=u.id, note=b.note.strip(), watchers=list(dict.fromkeys(b.watchers)), due_at=M.now_ms() + b.minutes * 60_000)
-    db.add(s); db.commit()
+    db.add(s); db.flush()
+    title, unsaid = f"{u.name} started a new Safe Arrival", f"{u.name} didn't say they arrived. The alert you got stays unanswered; a new Safe Arrival runs now."
+    raised = sorted(w for w, st in was.items() if st == "alerted")
+    for w in raised: db.add(M.Notice(user_id=w, module="chat", kind="safety", title=title, body=unsaid, route="SafeArrival", params={}))
+    db.commit()
     when = datetime.fromtimestamp(s.due_at / 1000, timezone.utc).strftime('%H:%M UTC')
-    for w in s.watchers: push(w, f"{u.name} started {'a new ' if w in before else ''}Safe Arrival", f"Expected by {when}. You'll hear if they don't check in.", "SafeArrival")
-    for w in sorted(before - set(s.watchers)): push(w, f"{u.name} started a new Safe Arrival", "It replaces the one you were watching. Someone else watches the new one.", "SafeArrival")
+    for w in raised: push_now(w, title, unsaid, s.id, "replaced")   # a raised alert is never silenced by starting again
+    for w in s.watchers:
+        if w not in raised: push(w, title if w in was else f"{u.name} started Safe Arrival", f"Expected by {when}. You'll hear if they don't check in.", "SafeArrival")
+    for w in sorted(set(was) - set(s.watchers) - set(raised)): push(w, title, "It replaces the one you were watching. Someone else watches the new one.", "SafeArrival")
     return sa_mine(db, s)
 
 @router.get("/addons/safe-arrival")
@@ -409,29 +434,41 @@ def safe_get(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 class SafeAct(BaseModel): action: str = Field(pattern=r"^(arrived|cancel|extend)$"); minutes: int = Field(default=15, ge=5, le=240)
 @router.post("/addons/safe-arrival/{sid}")
 def safe_act(sid: str, b: SafeAct, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    s = db.get(M.SafeArrival, sid)
-    if not s or s.user_id != u.id: raise HTTPException(404, "Not found")
-    if s.status not in ("active", "alerted"): raise HTTPException(409, "This check-in is already closed")
-    if b.action == "extend": s.due_at = max(s.due_at, M.now_ms()) + b.minutes * 60_000; s.status = "active"
+    if not (x := db.get(M.SafeArrival, sid)) or x.user_id != u.id: raise HTTPException(404, "Not found")
+    s = next(iter(locked_arrivals(db, u.id, sid)), None)
+    if not s: raise HTTPException(409, "This check-in is already closed")
+    was_alerted, tell = s.status == "alerted", []
+    if b.action == "extend":
+        s.due_at = max(s.due_at, M.now_ms()) + b.minutes * 60_000; s.status = "active"
     else:
-        was_alerted = s.status == "alerted"
         s.status = "arrived" if b.action == "arrived" else "cancelled"; s.closed_at = M.now_ms()
-        if b.action == "arrived":
-            for w in _watchers(db, s): push(w, f"{u.name} arrived safely", s.note or "Checked in", "SafeArrival")
-        elif was_alerted:
-            for w in _watchers(db, s): push(w, f"{u.name} is okay", "They cancelled the alert", "SafeArrival")
-    db.commit(); return sa_mine(db, s)
+        if b.action == "arrived": tell = [(w, f"{u.name} arrived safely", s.note or "Checked in") for w in _watchers(db, s)]
+        elif was_alerted: tell = [(w, f"{u.name} is okay", "They cancelled the alert") for w in _watchers(db, s)]
+    db.commit()
+    for w, title, body in tell: push(w, title, body, "SafeArrival")
+    return sa_mine(db, s)
 
 @by_itself
 def check_overdue(db: Session) -> int:
-    n = 0
-    for s in db.scalars(select(M.SafeArrival).where(M.SafeArrival.status == "active", M.SafeArrival.due_at <= M.now_ms())):
-        s.status = "alerted"; n += 1
-        u = db.get(M.User, s.user_id)
-        if not reachable(db, s): alarm(db, s.user_id, "You didn't check in, and nobody who watches your Safe Arrival can be reached. Call someone if you need help.")
-        for w in _watchers(db, s):
-            push_now(w, f"{u.name if u else 'Your friend'} hasn't checked in", f"They expected to arrive by now{' — ' + s.note if s.note else ''}. Give them a call.", "SafeArrival")
-    if n: db.commit()
+    """Two steps, each committed for one person at a time, under the same lock as start and act. First the row says "alerted", with a note
+    that this has to be told; then the watchers are told and the note goes. When the server stops between the two, the next round tells them: an alarm twice is better than never."""
+    now = M.now_ms(); n = 0
+    due = db.execute(select(M.SafeArrival.id, M.SafeArrival.user_id).where(M.SafeArrival.status == "active", M.SafeArrival.due_at <= now).order_by(M.SafeArrival.id)).all()
+    for sid, uid in due:
+        s = next(iter(locked_arrivals(db, uid, sid)), None)
+        if s and s.status == "active" and s.due_at <= M.now_ms():
+            s.status = "alerted"; n += 1; db.merge(M.KV(ns="sa_raise", key=sid, value={"user": uid}))
+            if not reachable(db, s): db.add(alarm_notice(uid, LATE))
+        db.commit()
+    for sid, uid in [(k.key, (k.value or {}).get("user")) for k in db.scalars(select(M.KV).where(M.KV.ns == "sa_raise").order_by(M.KV.key))]:
+        s = next(iter(locked_arrivals(db, uid or "", sid)), None); k = db.get(M.KV, ("sa_raise", sid), populate_existing=True)
+        if k and s and s.status == "alerted":
+            u = db.get(M.User, uid)
+            if not reachable(db, s): push_now(uid, NOBODY, LATE, sid, "owner")
+            for w in _watchers(db, s):
+                push_now(w, f"{u.name if u else 'Your friend'} hasn't checked in", f"They expected to arrive by now{' — ' + s.note if s.note else ''}. Give them a call.", sid, "watcher")
+        if k: db.delete(k)
+        db.commit()
     return n
 
 def addons_loop(stop: threading.Event, every_sec: int = 60):
