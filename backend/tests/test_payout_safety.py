@@ -252,3 +252,12 @@ def test_nothing_is_sent_without_verified_details(client, admin, pid, monkeypatc
         else: k.status = kyc
         db.commit()
     r = send(client, admin, pid, prov); assert r.status_code == 409 and "KYC" in r.text and a == b == [] and st(pid) == ("approved", None, None)
+
+@pytest.mark.parametrize("prov,mod", [("razorpayx", razorpayx), ("cashfreePayouts", cashfree_payouts)])
+@pytest.mark.parametrize("rupees,paise", [(10, 1000), (100, 10000), (99.99, 9999), (1000, 100000), (19.99, 1999), (64.35, 6435)])
+def test_what_is_sent_is_what_was_asked_for_in_paise(client, admin, riya, monkeypatch, prov, mod, rupees, paise):
+    setup(client, admin); client.put("/me/kyc", json=KYC, headers=riya); client.post("/admin/kyc/usr_riya", json={"status": "verified"}, headers=admin)
+    p = request_payout(client, riya, rupees); assert p.status_code == 200, p.text; pid = p.json()["id"]; approve(client, admin, pid); got = []
+    monkeypatch.setattr(mod, "send", lambda cfg, **k: got.append(k) or OK(k)); assert send(client, admin, pid, prov).status_code == 200
+    assert [(k["payout_id"], k["amount"], k["creator_id"], type(k["amount"])) for k in got] == [(pid, paise, "usr_riya", int)]
+    with SessionLocal() as db: assert db.query(L.LedgerEntry).filter_by(idem=f"payout:{pid}").one().net == -paise
