@@ -10,6 +10,7 @@ import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Icon, IconName } from './Icon';
 import { useConfig } from '../lib/config';
 import { useLexTitle, lexText, Lx } from '../lib/lexicon';
+import { useToastMessage } from '../lib/useToastMessage';
 
 export const hsl = (h: number, s = 80, l = 62) => `hsl(${h}, ${s}%, ${l}%)`;
 
@@ -205,16 +206,16 @@ export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { ico
 export function Toast({ msg, kind = 'ok' }: { msg: string | null; kind?: 'ok' | 'err' }) {
   if (!msg) return null;
   return (
-    <View style={[st.toast, { backgroundColor: kind === 'ok' ? C.ink : C.danger }]}>
+    <View accessibilityRole="alert" accessibilityLiveRegion={kind === 'ok' ? 'polite' : 'assertive'} style={[st.toast, { backgroundColor: kind === 'ok' ? C.ink : C.danger }]}>
       <Icon name={kind === 'ok' ? 'check' : 'close'} size={16} color={kind === 'ok' ? C.lime : '#fff'} />
       <Text style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{msg}</Text>
     </View>
   );
 }
 export function useToast() {
-  const [t, setT] = React.useState<{ msg: string; kind: 'ok' | 'err' } | null>(null);
-  const show = (msg: string, kind: 'ok' | 'err' = 'ok') => { setT({ msg, kind }); setTimeout(() => setT(null), 2600); };
-  return { toast: <Toast msg={t?.msg ?? null} kind={t?.kind} />, show };
+  const [t, put] = useToastMessage<{ text: string; kind: 'ok' | 'err' }>();
+  const show = (msg: string, kind: 'ok' | 'err' = 'ok') => put({ text: msg, kind });
+  return { toast: <Toast msg={t?.text ?? null} kind={t?.kind} />, show };
 }
 
 /** Shared list state: a spinner while loading, an error card with Try again, or the empty text — only after a successful empty load. */

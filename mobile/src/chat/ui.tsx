@@ -10,6 +10,7 @@ import { ChatIcon, ChatIconName } from './ChatIcon';
 import { DSwitch } from '../components/ModuleSwitch';
 import { useSession } from '../lib/api';
 import { useLexTitle, lexText, Lx } from '../lib/lexicon';
+import { useToastMessage } from '../lib/useToastMessage';
 
 export const ct = {
   h1: { fontSize: 26, fontWeight: '700' as const, letterSpacing: -0.4, color: CC.ink }, h3: { fontSize: 16, fontWeight: '600' as const, color: CC.ink },
@@ -115,9 +116,9 @@ export function CNotReady({ what, why }: { what: string; why: string }) {
   return <View style={s.nr}><ChatIcon name="clock" size={18} color="#C98A00" /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: CC.ink }}>{what} — not ready yet</Text><Text style={ct.small}>{why}</Text></View></View>;
 }
 export function useCToast() {
-  const [t, setT] = React.useState<{ m: string; err?: boolean } | null>(null);
-  const show = (m: string, err?: boolean) => { setT({ m, err }); setTimeout(() => setT(null), 2600); };
-  const toast = t ? <View style={[s.toast, { backgroundColor: t.err ? CC.coral : CC.ink }]}><ChatIcon name={t.err ? 'close' : 'check'} size={16} color={t.err ? '#fff' : CC.sun} /><Text style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{t.m}</Text></View> : null;
+  const [t, put] = useToastMessage<{ text: string; err?: boolean }>();
+  const show = (m: string, err?: boolean) => put({ text: m, err });
+  const toast = t ? <View accessibilityRole="alert" accessibilityLiveRegion={t.err ? 'assertive' : 'polite'} style={[s.toast, { backgroundColor: t.err ? CC.coral : CC.ink }]}><ChatIcon name={t.err ? 'close' : 'check'} size={16} color={t.err ? '#fff' : CC.sun} /><Text style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{t.text}</Text></View> : null;
   return { toast, show };
 }
 /** v6 pill segmented control for Hush (grey-sea track, white raised selection). */
