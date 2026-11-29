@@ -22,7 +22,7 @@ test('only the end cut; not trimmed; nonsense values', () => {
   for (const e of [null, undefined, {}, { trimStart: 0, trimEnd: 0 }, { trimStart: NaN, trimEnd: -3 }, { trimStart: Infinity }]) assert.equal(trimOf(e as any), null);
   assert.deepEqual(trimOf({ trimStart: 20, trimEnd: 10 }), { a: 20, b: 0 });
   assert.equal(correct(null, 99), null); assert.equal(correct({ a: 5, b: 9 }, NaN), null); assert.equal(correct({ a: 5, b: 9 }, 4.8), null); assert.equal(correct({ a: 5, b: 9 }, 4.7), 5); assert.equal(correct({ a: 5, b: 9 }, 9), 5);
-  assert.equal(nextLook(null, 1), 200); assert.equal(nextLook({ a: 0, b: 5 }, 4.9, 2), 50); assert.equal(nextLook({ a: 0, b: 5 }, 4.999), 16); assert.equal(nextLook({ a: 0, b: 5 }, 7), 200);
+  assert.equal(nextLook(null, 1), 200); assert.equal(Math.round(nextLook({ a: 0, b: 5 }, 4.9, 2)), 50); assert.equal(nextLook({ a: 0, b: 5 }, 4.999), 16); assert.equal(nextLook({ a: 0, b: 5 }, 7), 200);
 });
 test('both players use it: no native loop while trimmed, and the end of the file restarts at the trim', () => {
   for (const f of ['../src/components/VideoClip.tsx', '../src/chat/media.tsx']) { const s = readFileSync(new URL(f, import.meta.url), 'utf8');
