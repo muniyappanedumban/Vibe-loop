@@ -185,9 +185,24 @@ def _presence(uid: str, online: bool):
         from . import privacy_rules as PR  # CAT10K M026: per-contact exceptions for online / last seen
         no_online, no_seen = PR.hidden_presence(db, u)
         seen = u.last_seen_at if u.last_seen_visible is not False else None
+        from .v2common import blocked_ids
+        blocked = blocked_ids(db, uid)   # friendship rows survive a block; presence must not
         for t in presence_targets(uid):
-            if t in no_online: continue
+            if t in no_online or t in blocked: continue
             hub.publish([t], {"type": "presence", "userId": uid, "online": online, "lastSeen": None if t in no_seen else seen})
+    finally: db.close()
+
+def hide_presence_from(uid: str, other: str):
+    """After a block: the other side's open sockets get an ordinary "offline", the same event as someone going offline with
+    last seen hidden, so it says nothing about a block. Only if they were being shown this person's presence."""
+    db = SessionLocal()
+    try:
+        u = db.get(M.User, uid)
+        if not u or not db.get(M.Friend, (uid, other)) or not hub.online(uid): return
+        from .v2common import prof
+        from . import privacy_rules as PR
+        if prof(u)["ghost_hours"] or other in PR.hidden_presence(db, u)[0]: return
+        hub.publish([other], {"type": "presence", "userId": uid, "online": False, "lastSeen": None})
     finally: db.close()
 
 def _went_offline(uid: str, ghost: bool):

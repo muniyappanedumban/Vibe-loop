@@ -58,7 +58,18 @@ def last_seen_for(u: M.User) -> int | None:
     v = VIEWER.get()
     if not v: return None
     if v["id"] == u.id: return u.last_seen_at
-    return u.last_seen_at if (u.last_seen_visible is not False and v.get("lsv", True)) else None
+    if u.last_seen_visible is False or not v.get("lsv", True): return None
+    if u.id in _viewer_blocks(u, v): return None
+    return u.last_seen_at
+
+def _viewer_blocks(u: M.User, v: dict) -> set[str]:
+    """Loaded once per request (v is the request's viewer dict), so a list costs one extra query."""
+    if "blocks" not in v:
+        from sqlalchemy.orm import object_session
+        db = object_session(u)
+        if db is None: return {u.id}   # can't check: show nothing
+        with db.no_autoflush: v["blocks"] = blocked_ids(db, v["id"])
+    return v["blocks"]
 
 def mood_drop(u: M.User) -> dict | None:
     md = (u.profile or {}).get("moodDrop")
@@ -87,6 +98,10 @@ def are_friends(db: Session, a: str, b: str) -> bool: return db.get(M.Friend, (a
 
 def blocked_between(db: Session, a: str, b: str) -> bool:
     return db.scalar(select(M.Edge).where(M.Edge.kind == "block", or_(and_(M.Edge.user_id == a, M.Edge.target == b), and_(M.Edge.user_id == b, M.Edge.target == a)))) is not None
+
+def blocked_ids(db: Session, uid: str) -> set[str]:
+    """Everyone with a block between them and uid, in either direction."""
+    return {e.target if e.user_id == uid else e.user_id for e in db.scalars(select(M.Edge).where(M.Edge.kind == "block", or_(M.Edge.user_id == uid, M.Edge.target == uid)))}
 
 def can_message(db: Session, me: M.User, target: M.User):
     """Raise 403 if `me` may not start a conversation / friend request with `target`."""

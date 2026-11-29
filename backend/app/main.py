@@ -607,7 +607,12 @@ def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: S
             from .social_notify import follow as _notify_follow; _notify_follow(db, u, target)
     if kind == "join" and (t := db.get(M.Tribe, target)): t.members += 1 if on else -1
     if kind in ("block", "restrict"): audit(db, u.handle, f"{kind}.{'on' if on else 'off'}", target)
-    db.commit(); return {"on": on, **({"state": "following" if on else "none"} if kind == "follow" else {})}
+    db.commit()
+    if kind == "block" and on:
+        from .realtime import hide_presence_from
+        try: hide_presence_from(u.id, target)
+        except Exception: logging.getLogger("vibeloop").exception("presence after block")   # the block itself is already saved
+    return {"on": on, **({"state": "following" if on else "none"} if kind == "follow" else {})}
 @app.post("/reports")
 def report(b: dict, u: M.User = Depends(write_limit("report")), db: Session = Depends(get_db)):
     r = M.Report(reporter_id=u.id, target=text_field(str(b.get("target", "")), "target", 80, True), reason=str(b.get("reason", ""))[:120]); db.add(r)
