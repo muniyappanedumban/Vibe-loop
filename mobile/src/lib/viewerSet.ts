@@ -39,7 +39,7 @@ export function gridSet(posts: readonly any[], id: string, abs: (u: string) => s
   const items = posts.flatMap(p => postItems(p, abs)); return indexOf(items, keyOf(id, 0)) < 0 ? null : { items, currentKey: keyOf(id, 0) };
 }
 /** Space under the video for the viewer's buttons and the clip's captions; the caption of the post sits above the bar. One place, so they can't overlap later. */
-export const VIEWER_LAYOUT = { header: 60, buttons: 76, bar: 130, barHeight: 52 };
+export const VIEWER_LAYOUT = { edge: 16, header: 60, buttons: 76, bar: 130, barHeight: 52 };
 export const postOf = (key: string) => key.slice(0, key.lastIndexOf(':'));
 /** Back from the background: close only if the CURRENT item was really on screen and its time has passed meanwhile. */
 export const closeOnReturn = (it: ViewerItem | undefined, seenKey: string | null, now: number) => !!it && it.key === seenKey && it.expiresAt != null && now >= it.expiresAt;

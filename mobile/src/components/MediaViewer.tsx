@@ -116,7 +116,7 @@ function Shell({ source: s, onClose, back }: { source: ViewerSource; onClose: ()
         {c ? <Text style={x.count} accessibilityLabel={`${it?.kind === 'video' ? 'Video' : 'Photo'} ${c}`}>{c}</Text> : <View />}
         {s.actions && it && what === 'media' ? <B hush={hush} label="More actions" t="⋯" on={() => s.actions!(it)} /> : <View style={{ width: 44 }} />}
       </View>
-      <View style={[x.row, { bottom: ins.bottom + 16, justifyContent: 'center', gap: 10 }]} pointerEvents="box-none">
+      <View style={[x.row, { bottom: ins.bottom + LY.edge, justifyContent: 'center', gap: 10 }]} pointerEvents="box-none">
         {many ? <B hush={hush} label="Previous" t="‹" off={i >= 0 && !prev && !s.morePrev} on={() => go(-1)} /> : null}
         {zoomable ? <><B hush={hush} label="Zoom out" t="−" off={!G.zoomed(v)} on={() => setV(q => G.zoomBy(q, 1 / G.VG.STEP_K, W, H))} /><B hush={hush} label="Zoom in" t="+" off={v.k >= G.VG.MAX_K} on={() => setV(q => G.zoomBy(q, G.VG.STEP_K, W, H))} />
           <B hush={hush} label="Rotate" t="⟳" on={() => setV(G.quarter)} /><B hush={hush} label="Reset zoom and rotation" t="1:1" off={G.atHome(v)} on={() => setV(G.HOME)} /></> : null}
