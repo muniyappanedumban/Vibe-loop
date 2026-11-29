@@ -122,8 +122,14 @@ async function renew(): Promise<Renewal> {
   refreshing.set(activeId, p);
   try { return await p; } finally { if (refreshing.get(activeId) === p) refreshing.delete(activeId); }
 }
+/** How long a request waits for the renewal. The phone's secure storage can hang; the renewal itself is never stopped or started twice, whoever waits just stops waiting. */
+export const RENEW_WAIT = { ms: 30_000 };
+async function renewal(): Promise<Renewal> {
+  let t: any; const late = new Promise<Renewal>(r => { t = setTimeout(() => r('later'), RENEW_WAIT.ms); });
+  try { return await Promise.race([renew(), late]); } finally { clearTimeout(t); }
+}
 /** `sent`: the token that was refused. A newer one that is already here is used first. */
-export async function refreshAccess(sent?: string | null): Promise<string | null> { const t = useSession.getState().token; if (sent && t && t !== sent) return t; const r = await renew(); return typeof r === 'string' ? null : r.token; }
+export async function refreshAccess(sent?: string | null): Promise<string | null> { const t = useSession.getState().token; if (sent && t && t !== sent) return t; const r = await renewal(); return typeof r === 'string' ? null : r.token; }
 
 export async function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried: false | 'renewed' | 'newer' = false): Promise<T> {
   const { apiUrl, token } = useSession.getState(); const mine = scope(); const gone = () => !!token && !same(mine);   // a sign-in (no token yet) is what changes the account
@@ -144,7 +150,7 @@ export async function call<T = any>(method: string, path: string, body?: any, ti
     if (ours && retried === 'newer') throw later();   // that one is over too: the next request renews it
     if (ours && !retried && !path.startsWith('/auth/')) {
       const newer = useSession.getState().token; if (newer && newer !== token) return call<T>(method, path, body, timeoutMs, stepUp, 'newer');   // renewed while this was on its way
-      const was = useSession.getState().activeId; const got = await renew();
+      const was = useSession.getState().activeId; const got = await renewal();
       if (got === 'refused' && !useSession.getState().activeId && was) { useGate.setState({ kind: 'session', message: SIGNED_OUT }); throw new ApiError(401, SIGNED_OUT); }   // nobody else took over meanwhile
       if (gone()) throw changed();
       if (typeof got !== 'string') return call<T>(method, path, body, timeoutMs, stepUp, 'renewed');
