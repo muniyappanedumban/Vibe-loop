@@ -344,6 +344,13 @@ export function Motion({ navigation }: any) {
       .then(r => setSrv(x => ({ items: cursor ? [...x.items, ...r.items.filter((p: any) => isVid(p) && !x.items.some(q => q.id === p.id))] : r.items.filter(isVid), next: r.next ?? null, loading: false, failed: false })))
       .catch(() => setSrv(x => ({ ...x, loading: false, failed: true })));
   };
+  // Pull: page 1 again. Keeps the current Flicks and says so when it fails (load() above swallows errors by design).
+  const [pulling, setPulling] = useState(false); const [pullErr, setPullErr] = useState(false);
+  const pull = async () => {
+    if (!online()) return; const mode = fmodeRef.current; setPulling(true); setPullErr(false);
+    try { const r = await apiCall<any>('GET', `/feed/v2?mode=${mode}&kind=video`); if (fmodeRef.current === mode) { empties.current = 0; setSrv({ items: r.items.filter(isVid), next: r.next ?? null, loading: false, failed: false }); } }
+    catch { setPullErr(true); } finally { setPulling(false); }
+  };
   useEffect(() => { empties.current = 0; setSrv({ items: [], next: null, loading: false, failed: false }); load(); }, [fmode]);
   // a page with no videos (older server without the kind filter) → keep paging, a few pages at most
   const empties = useRef(0);
@@ -364,7 +371,7 @@ export function Motion({ navigation }: any) {
   const withAd: any[] = flickAd && !adGone && reels.length >= 3 ? [...reels.slice(0, 3), { id: `ad-${flickAd.campaignId ?? flickAd.id}`, __ad: flickAd }, ...reels.slice(3)] : reels;
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <FlatList data={withAd} keyExtractor={(p: any) => p.id} refreshing={srv.loading && !srv.items.length} onRefresh={() => load(null)} progressViewOffset={60} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"
+      <FlatList data={withAd} keyExtractor={(p: any) => p.id} refreshing={pulling} onRefresh={pull} progressViewOffset={60} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"
         onViewableItemsChanged={onView} viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
         onEndReached={() => { if (srv.next && !srv.loading) load(srv.next); }} onEndReachedThreshold={2}
         ListEmptyComponent={<View style={{ height, alignItems: 'center', justifyContent: 'center', padding: 30 }}><Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{srv.loading ? 'Loading Flicks…' : 'No Flicks yet — be the first to post a video.'}</Text></View>}
@@ -397,6 +404,7 @@ export function Motion({ navigation }: any) {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}><Icon name="music" size={14} color="#fff" /><Text style={{ color: 'rgba(255,255,255,0.8)', fontWeight: '600', fontSize: 12 }}>Original audio · {c.name}</Text></View>
             </View>
           </Pressable>); }} />
+      {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 80, alignSelf: 'center', color: '#fff', backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 5, fontWeight: '700' }}>Couldn’t refresh. Pull to try again.</Text> : null}
       <OfflinePill style={{ position: 'absolute', top: ins.top + 50, left: 20 }} />
     </View>
   );
