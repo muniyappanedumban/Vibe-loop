@@ -1,0 +1,10 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { isDemoBlink } from '../src/lib/blinkView.ts';
+import { uid } from '../src/lib/util.ts';
+const src = (f: string) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
+test('a real Blink is reported: the server\'s ids, and those the app makes', () => { for (const id of ['s_0123456789ab', 's_1', 's_42', 'spk_ab12', uid('s'), uid('sp'), 'x1', 's1a']) assert.equal(isDemoBlink(id), false, id); });
+test('the server makes ids as s_ and twelve characters', () => { const m = readFileSync(new URL('../../backend/app/models.py', import.meta.url), 'utf8'); assert.match(m, /def nid\(p: str\) -> str: return f"\{p\}_\{uuid\.uuid4\(\)\.hex\[:12\]\}"/); assert.match(m.slice(m.indexOf('class Spark(')), /default=lambda: nid\("s"\)/); });
+test('every demo Blink of the store is known as one', () => { const ids = [...src('store/useSocial.ts').matchAll(/\{ id: '(s\d*[^']*)', by: 'u\d+', hue: \d+, text:/g)].map(m => m[1]); assert.ok(ids.length >= 3, String(ids)); for (const id of ids) assert.equal(isDemoBlink(id), true, id); });
+test('SparkExtras reports with that rule: switched on, signed in, not one\'s own', () => { const s = src('chat/screens/Parity.tsx'); assert.match(s, /if \(on && online\(\) && !mine && !isDemoBlink\(id\)\) call\('POST', `\/sparks\/\$\{id\}\/view`\)/); assert.doesNotMatch(s, /startsWith\('s'\)/); });

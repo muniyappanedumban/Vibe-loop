@@ -1,5 +1,6 @@
 // v6 parity screens: 1:1 calls (WebRTC), live camera + snaps, snap viewer, call log, follow requests, story viewers & replies.
 // Every screen is gated by an admin flag (calls, liveCamera, snaps, followRequests, storyViewers) through gate() in App.tsx.
+import { isDemoBlink } from '../../lib/blinkView';
 import { audio } from '../../lib/sound';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Platform, StyleSheet, Image, TextInput, ScrollView } from 'react-native';
@@ -268,7 +269,7 @@ export function FollowRequests() {
 /** Story (Spark) extras: records a view; owners see who viewed; others can reply privately to Hush. */
 export function SparkExtras({ id, mine, bottom, onSent }: { id: string; mine: boolean; bottom: number; onSent?: (m: string) => void }) {
   const on = useFeature('storyViewers'); const [viewers, setViewers] = useState<any[] | null>(null); const [open, setOpen] = useState(false); const [txt, setTxt] = useState('');
-  useEffect(() => { if (on && online() && !mine && !id.startsWith('s')) call('POST', `/sparks/${id}/view`).catch(() => {}); if (on && mine && online()) call<any[]>('GET', `/sparks/${id}/viewers`).then(setViewers).catch(() => setViewers([])); }, [id]);
+  useEffect(() => { if (on && online() && !mine && !isDemoBlink(id)) call('POST', `/sparks/${id}/view`).catch(() => {}); if (on && mine && online()) call<any[]>('GET', `/sparks/${id}/viewers`).then(setViewers).catch(() => setViewers([])); }, [id]);
   if (!on || !online()) return null;
   if (mine) return (
     <View style={{ position: 'absolute', left: 16, right: 16, bottom }}>
