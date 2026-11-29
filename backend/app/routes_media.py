@@ -1,6 +1,7 @@
 """Media uploads (photos and short videos for posts/stories/chats) + Quick Story creation.
 Security: auth required, 5 MB image / 50 MB video cap, type decided by magic bytes (not filename/Content-Type), random server-side names,
 files served from a dedicated directory with nosniff. Storage is local disk for dev — use object storage + a CDN in production."""
+from typing import Any
 import hashlib, hmac, os, re, secrets, time
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Header, Query
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
@@ -173,19 +174,33 @@ def mark_public(db: Session, url: str | None, u: M.User):
     if not url or not url.startswith("/media/"): return
     mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0].split("?")[0])
     if not mf: return
-    if mf.view_once: raise HTTPException(400, "Snap media can't be reused")
-    if mf.owner_id == u.id: mf.public = True
-    elif not mf.public and db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == mf.id).limit(1)) is not None:
-        raise HTTPException(400, "Upload the media first")
+    from .media_publish import publish
+    publish(db, mf, u.id)   # own file, or one that is public already; somebody else's private file is refused, sent in a chat or not
 
 class SparkIn(BaseModel):
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); text: str = Field(min_length=1, max_length=200); hue: int = 260; lens: str | None = None; mediaUrl: str | None = Field(default=None, pattern=r"^/media/[\w.-]+$")
     place: str | None = Field(default=None, max_length=120); hours: int = 24; close: bool = False
     chainOf: str | None = Field(default=None, max_length=40); chainOpen: bool = False  # Blink Chains
+    # Who sees it. Taken as they come, so that a choice this server can't carry out is REFUSED (blink_choice), never dropped: dropped, it would be public.
+    audience: Any = None; include: Any = None; hideFrom: Any = None; audienceIds: Any = None; visibility: Any = None; exclude: Any = None
+
+BLINK_CHOICES = ("include", "hideFrom", "audienceIds", "visibility", "exclude")
+BLINK_NOT_YET = "Choosing who sees a Blink isn't available yet. Nothing was posted."
+BLINK_OUT = "This Blink was posted before, and the choice of who sees it did not count: everyone who can see your Blinks can see it. Delete it if you don't want that."
+BLINK_CHAIN = "Frames of this chain are seen by everyone who can see the chain. Nothing was posted."
+def blink_choice(db: Session, b: SparkIn, u: M.User):
+    """Before anything else is done. Refuses what can't be carried out; of two answers that differ, the narrower counts."""
+    if not (b.audience is None or (isinstance(b.audience, str) and b.audience in ("everyone", "close"))) or any(getattr(b, k) is not None and getattr(b, k) != [] for k in BLINK_CHOICES):
+        ex = db.get(M.Spark, b.id) if b.id else None
+        if ex and ex.author_id == u.id: raise HTTPException(409, BLINK_OUT)   # an older server took it: "nothing was posted" would be untrue
+        raise HTTPException(422, BLINK_NOT_YET)
+    if b.audience == "close": b.close = True
+
 @router.post("/sparks")
 def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .v2common import LENS_KEYS
     from .routes_uploads import media_for, check_video_length
+    blink_choice(db, b, u)
     if b.id and (ex := db.get(M.Spark, b.id)):
         if ex.author_id != u.id: raise HTTPException(409, "Id in use")
         return spark_out(ex)
@@ -201,7 +216,9 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
     chain_id = None
     if b.chainOf:
         from .routes_signature import check_chain_join
-        root = check_chain_join(db, u, b.chainOf); chain_id = root.id; b.close = root.close; b.hours = 24
+        root = check_chain_join(db, u, b.chainOf); chain_id = root.id
+        if b.close and not root.close: raise HTTPException(422, BLINK_CHAIN)   # a chain shows all its frames to the same people
+        b.close = root.close; b.hours = 24
     s = M.Spark(id=b.id or M.nid("s"), author_id=u.id, hue=b.hue, text=b.text, lens=b.lens, media_url=b.mediaUrl, place=b.place, close=b.close,
                 expires_at=(root.expires_at if chain_id else M.now_ms() + b.hours * 3_600_000), chain_id=chain_id, chain_open=bool(b.chainOpen and not chain_id))
     db.add(s); audit(db, u.handle, "spark.create", f"{b.hours}h"); db.commit()

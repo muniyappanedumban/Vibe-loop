@@ -1,7 +1,7 @@
 import { useConfig } from '../lib/config';
 import { openLink } from '../lib/guard';
 import { switchModule } from '../components/ModuleSwitch';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -15,7 +15,9 @@ import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS } from '../lib/vibemoji';
 import { useSocial, creator, CREATORS, compact } from '../store/useSocial';
 import { useStore } from '../store/useStore';
-import { useSession } from '../lib/api';
+import { useSession, online } from '../lib/api';
+import { readPrivate, savePrivate } from '../lib/privateAccount';
+import { privateDeps } from '../lib/privateDeps';
 import { signOut, refresh } from '../lib/sync';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -83,16 +85,22 @@ export function Growth() {
 
 export function Trust() {
   const st = useSocial(); const p = st.privacy; const [w, setW] = useState(''); const { toast, show } = useToast();
+  const live = online(); const account = useSession(x => x.activeId); const [priv, setPrivState] = useState<boolean | null | undefined>(); const asked = useRef(0);
+  const load = () => { const n = ++asked.current; if (online()) readPrivate(privateDeps).then(v => { if (n === asked.current) setPrivState(v); }); };
+  useEffect(() => { setPrivState(undefined); load(); }, [account, live]);
+  const setPriv = (v: boolean) => {
+    if (!online()) return st.setPrivacy('privateAccount', v);
+    const n = ++asked.current; savePrivate(privateDeps, v).then(r => { if (n === asked.current && r !== null) setPrivState(r); }).catch(e => show(e.message));
+  };
   return (
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title="Privacy & Safety" sub="Privacy Lock · Block Shield · Comment Guard" />
         <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.trustHero}><Icon name="shield" color={C.lime} size={30} /><View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>You're in control</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{st.blocked.length} blocked · {st.restricted.length} restricted · {st.reports.length} reports</Text></View></LinearGradient>
         <Card style={{ marginTop: S.lg }}>
-          <Row icon="lock" title="Private account" sub="Only approved followers see your posts" right={<Toggle value={p.privateAccount} onChange={v => st.setPrivacy('privateAccount', v)} label="Private account" />} />
-          <Row icon="heart" title="Hide reaction counts" sub="Others don’t see how many reactions your posts have; you still do" right={<Toggle value={p.hideLikes} onChange={v => st.setPrivacy('hideLikes', v)} label="Hide counts" />} />
-          <Row icon="chat" title="Message requests" sub="Hold messages from people outside your Circle" right={<Toggle value={p.msgRequests} onChange={v => st.setPrivacy('msgRequests', v)} label="Message requests" />} />
-          <Row icon="user" title="Teen Space" sub="Stricter defaults for under-18 accounts" right={<Toggle value={p.teenSpace} onChange={v => st.setPrivacy('teenSpace', v)} label="Teen Space" />} />
+          <Row icon="lock" title="Private account" sub={live && priv === undefined ? 'Loading' : live && priv === null ? 'Not loaded. Tap here to try again.' : 'Only approved followers see your posts'} onPress={priv === null && live ? load : undefined}
+            right={live && typeof priv !== 'boolean' ? undefined : <Toggle value={live ? !!priv : p.privateAccount} onChange={setPriv} label="Private account" />} />
+          <Row icon="heart" title="Hide reaction counts" sub="Others don’t see how many reactions your posts have; you still do" right={<Toggle value={p.hideLikes} onChange={v => st.setPrivacy('hideLikes', v)} label="Hide reaction counts from others" />} />
         </Card>
         <Section title="Comment Guard">
           <Card>
