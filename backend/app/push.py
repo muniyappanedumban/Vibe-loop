@@ -31,6 +31,7 @@ CATEGORY = {"message": "messages", "mention": "social", "friend": "social", "pin
             "reminder": "account", "digest": "social"}  # CAT10K planner task reminders + event alerts
 CATEGORIES = ("messages", "calls", "social", "money", "location", "account")
 PUSH_KINDS = set(CATEGORY)
+ALWAYS = {"security"}  # sent whatever the person or a retry says: quiet hours, focus, category switch, digest
 RECEIPT_URL = "https://exp.host/--/api/v2/push/getReceipts"
 RECEIPT_DELAY_SEC = 20
 
@@ -64,7 +65,37 @@ def queue_notice(uid: str, n: dict):
     """Called after commit for every new Notice — decides in the worker whether it becomes a push."""
     if n.get("kind") in PUSH_KINDS: _submit(_send_notice, uid, n)
 
-def queue(uid: str, kind: str, title: str, body: str, data: dict | None = None, force: bool = False): _submit(_send, uid, kind, title, body, data or {}, force)
+def queue(uid: str, kind: str, title: str, body: str, data: dict | None = None, force: bool = False):
+    _submit(_security if kind in ALWAYS else _send, uid, kind, title, body, data or {}, force)
+
+SECURITY_PER_HOUR = 5
+def _security(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False):
+    """Security pushes can't be switched off, so nobody may use them to flood someone: per account and alert (its title), the first goes out
+    at once, at most SECURITY_PER_HOUR in an hour, and the next one says how many were not shown. If this can't be checked, the push goes out."""
+    try: held = _security_slot(uid, title)
+    except Exception as e: log.warning("security push limit not checked (%s)", type(e).__name__); held = 0
+    if held is None: return
+    if held: body = f"{body[:130]} ({held} more like this since the last one.)"
+    _send(uid, kind, title, body, data, force)
+
+def _security_slot(uid: str, title: str) -> int | None:
+    """None = over the limit, only counted. Otherwise how many were held since the last push. One row, locked, shared by all workers."""
+    import hashlib
+    from sqlalchemy.dialects.postgresql import insert
+    key = hashlib.sha256(f"{uid}:{title}".encode()).hexdigest(); now = M.now_ms()
+    db = SessionLocal()
+    try:
+        db.execute(insert(M.KV).values(ns="sec_push", key=key, value={"at": [], "held": 0}).on_conflict_do_nothing(index_elements=[M.KV.ns, M.KV.key]))
+        r = db.scalar(select(M.KV).where(M.KV.ns == "sec_push", M.KV.key == key).with_for_update().execution_options(populate_existing=True))
+        out, r.value = slot(r.value, now); db.commit(); return out
+    finally: db.close()
+
+def slot(v: dict, now: int, per_hour: int | None = None) -> tuple[int | None, dict]:
+    """The rule alone: (held before this push, or None to hold it; the new value)."""
+    n = per_hour or SECURITY_PER_HOUR
+    at = [t for t in v.get("at") or [] if now - 3_600_000 < t <= now]; held = int(v.get("held") or 0)
+    if len(at) >= n: return None, {"at": at, "held": held + 1}
+    return held, {"at": at + [now], "held": 0}
 
 def _send_notice(uid: str, n: dict):
     _send(uid, n["kind"], n["title"], n.get("body") or "", {"route": n.get("route"), "params": n.get("params"), "kind": n["kind"], "noticeId": n.get("id")}, False, n.get("module"))
@@ -76,6 +107,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
         if not toks: return
         u = db.get(M.User, uid)
         if not u or u.suspended: return
+        force = force or kind in ALWAYS   # a retry from the dead-letter queue arrives without force
         if not force:
             from .realtime import feature
             from .v2common import prof
