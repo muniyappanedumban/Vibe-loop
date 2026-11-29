@@ -83,13 +83,13 @@ def mood_list(key: str = Query(..., min_length=1, max_length=30), u: M.User = De
     m = next((x for x in cfg["moods"] if x["key"].lower() == key.lower() and x.get("on", True)), None)
     if not m: raise HTTPException(404, "Unknown mood")
     from sqlalchemy import func, or_, String
-    from .routes_feed import can_see
+    from .glow_visible import Viewer
     from .serial import posts_json
-    since = M.now_ms() - 30 * 86_400_000; k = m["key"].lower()
-    cands = db.scalars(select(M.Post).where(M.Post.hidden.is_(False), M.Post.audience == "public", M.Post.publish_at.is_(None), M.Post.at >= since,
+    V = Viewer(db, u); since = M.now_ms() - 30 * 86_400_000; k = m["key"].lower()
+    cands = db.scalars(select(M.Post).where(M.Post.hidden.is_(False), M.Post.audience == "public", M.Post.publish_at.is_(None), M.Post.at >= since, V.authors(M.Post.author_id),
                                             or_(func.lower(M.Post.mood) == k, func.lower(func.cast(M.Post.tags, String)).contains(f'"#{k}"')))
                        .order_by((M.Post.views + M.Post.shares * 5).desc(), M.Post.at.desc()).limit(300)).all()
-    out = [p for p in cands if can_see(db, p, u)][: int(cfg["maxItems"])]
+    out = [p for p in cands if V.suggest(p)][: int(cfg["maxItems"])]
     return {"mood": {k2: m.get(k2) for k2 in ("key", "label", "emoji")}, "finite": True, "count": len(out), "items": posts_json(db, out, u)}
 
 @router.get("/discovery/pulse")
@@ -97,16 +97,16 @@ def pulse(state: str | None = Query(None, pattern=r"^[A-Za-z]{2,3}$"), u: M.User
     _on(db, u, "loopPulse"); cfg = settings(db)["pulse"]; st = (state or u.state or "").upper()
     if not st: raise HTTPException(400, "Pick a state")
     from sqlalchemy import func, distinct
-    from .routes_feed import can_see
+    from .glow_visible import Viewer
     from .serial import posts_json
-    now = M.now_ms(); since = now - int(cfg["windowHours"]) * 3_600_000; young = now - int(cfg["excludeNewAccountsDays"]) * 86_400_000
+    V = Viewer(db, u); now = M.now_ms(); since = now - int(cfg["windowHours"]) * 3_600_000; young = now - int(cfg["excludeNewAccountsDays"]) * 86_400_000
     C, P, U = M.Comment, M.Post, M.User
     au = M.User.__table__.alias("au2")
     q = (select(C.post_id, func.count(distinct(C.by)).label("n")).select_from(C).join(P, P.id == C.post_id).join(U, U.id == C.by).join(au, au.c.id == P.author_id)
-         .where(C.at >= since, C.by != P.author_id, P.hidden.is_(False), P.audience == "public", U.suspended.is_(False), U.created_at <= young, func.upper(au.c.state) == st))
+         .where(C.at >= since, C.by != P.author_id, P.hidden.is_(False), P.audience == "public", P.publish_at.is_(None), U.suspended.is_(False), U.created_at <= young, V.authors(P.author_id), func.upper(au.c.state) == st))
     if cfg["excludeHeld"]: q = q.where(C.held.is_(False))
     rows = db.execute(q.group_by(C.post_id).having(func.count(distinct(C.by)) >= int(cfg["minCommenters"])).order_by(func.count(distinct(C.by)).desc()).limit(int(cfg["maxItems"]) * 2)).all()
-    n = dict(rows); posts = [p for p in (db.get(P, pid) for pid, _ in rows) if p and can_see(db, p, u)][: int(cfg["maxItems"])]
+    n = dict(rows); posts = [p for p in (db.get(P, pid) for pid, _ in rows) if p and V.suggest(p)][: int(cfg["maxItems"])]
     items = posts_json(db, posts, u)
     for it in items: it["pulse"] = {"commenters": n.get(it["id"], 0)}
     return {"state": st, "windowHours": cfg["windowHours"], "finite": True, "items": items}
@@ -117,9 +117,9 @@ class MomentIn(BaseModel):
 @router.post("/posts/{pid}/moment")
 def moment(pid: str, b: MomentIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "momentCards"); cfg = settings(db)["moments"]
-    from .routes_feed import can_see
+    from .glow_visible import Viewer
     p = db.get(M.Post, pid)
-    if not p or p.hidden or p.audience != "public" or not can_see(db, p, u): raise HTTPException(404, "Drop not found")
+    if not p or p.audience != "public" or not Viewer(db, u).post(p): raise HTTPException(404, "Drop not found")
     if p.media_kind != "video": raise HTTPException(400, "Moment Cards are for video Drops")
     mf = db.get(M.MediaFile, (p.media_url or "").split("/")[-1].split(".")[0]); dur = float(mf.duration_sec) if mf and mf.duration_sec else None
     if b.startSec < 0 or (dur and b.startSec >= dur): raise HTTPException(400, "Start is outside the video")
@@ -137,7 +137,10 @@ def _ist_hour() -> int:
     return (dt.datetime.utcnow() + dt.timedelta(hours=5, minutes=30)).hour
 
 def _digest_prefs(u: M.User) -> dict:
-    return {"on": False, "hour": 8, "categories": [], **((u.settings or {}).get("digest") or {})}
+    d = (u.settings or {}).get("digest"); d = d if isinstance(d, dict) else {}   # one unreadable value must not stop everybody's run
+    h, cats = d.get("hour"), d.get("categories")
+    return {"on": d.get("on") is True, "hour": h if type(h) is int and 0 <= h <= 23 else 8, "categories": [c for c in cats if isinstance(c, str)][:10] if isinstance(cats, list) else [],
+            **({"lastSent": d["lastSent"]} if isinstance(d.get("lastSent"), str) else {})}
 
 class DigestIn(BaseModel):
     on: bool; hour: int | None = None; categories: list[str] | None = None
@@ -166,11 +169,11 @@ def digest_today(u: M.User = Depends(current_user), db: Session = Depends(get_db
     if not feature(db, u, "dailyDigest") or not pr["on"] or _ist_hour() < int(pr["hour"]): return {"ready": False, "items": []}
     cfg = settings(db)["digest"]
     from sqlalchemy import func
-    from .routes_feed import can_see
+    from .glow_visible import Viewer
     from .serial import posts_json
-    q = select(M.Post).where(M.Post.hidden.is_(False), M.Post.audience == "public", M.Post.publish_at.is_(None), M.Post.at >= M.now_ms() - 86_400_000, M.Post.author_id != u.id)
+    q = select(M.Post).where(M.Post.hidden.is_(False), M.Post.audience == "public", M.Post.publish_at.is_(None), M.Post.at >= M.now_ms() - 86_400_000, M.Post.author_id != u.id, (V := Viewer(db, u)).authors(M.Post.author_id))
     if pr["categories"]: q = q.where(func.lower(M.Post.interest).in_([c.lower() for c in pr["categories"]]))
-    ps = [p for p in db.scalars(q.order_by((M.Post.views + M.Post.shares * 5).desc()).limit(200)) if can_see(db, p, u)][: int(cfg["maxItems"])]
+    ps = [p for p in db.scalars(q.order_by((M.Post.views + M.Post.shares * 5).desc()).limit(200)) if V.suggest(p)][: int(cfg["maxItems"])]
     return {"ready": True, "finite": True, "items": posts_json(db, ps, u)}
 
 @router.post("/admin/glow/digest/run")
@@ -197,12 +200,12 @@ def options(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 def timebox(minutes: int = Query(..., ge=1, le=240), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "timeBox"); cfg = settings(db)["timebox"]
     if minutes not in cfg["durations"] and minutes > cfg["customMaxMin"]: raise HTTPException(400, f"Pick {', '.join(map(str, cfg['durations']))} minutes or up to {cfg['customMaxMin']}")
-    from .routes_feed import can_see
+    from .glow_visible import Viewer
     from .serial import posts_json
-    since = M.now_ms() - WINDOW_DAYS * 86_400_000
+    V = Viewer(db, u); since = M.now_ms() - WINDOW_DAYS * 86_400_000
     cands = db.scalars(select(M.Post).where(M.Post.hidden.is_(False), M.Post.audience == "public", M.Post.publish_at.is_(None), M.Post.at >= since,
-                                            M.Post.author_id != u.id).order_by((M.Post.views + M.Post.shares * 5).desc(), M.Post.at.desc()).limit(400)).all()
-    cands = [p for p in cands if can_see(db, p, u)]
+                                            M.Post.author_id != u.id, V.authors(M.Post.author_id)).order_by((M.Post.views + M.Post.shares * 5).desc(), M.Post.at.desc()).limit(400)).all()
+    cands = [p for p in cands if V.suggest(p)]
     secs = _media_secs(db, cands, int(cfg["photoSec"])); budget = minutes * 60.0; out, used = [], 0.0
     for p in cands:
         if len(out) >= int(cfg["maxItems"]): break

@@ -61,9 +61,9 @@ def tj(db: Session, t: GlowTrail, me: M.User, full: bool = False) -> dict:
          "progress": {"position": pr.position, "done": len(pr.done), "completed": pr.completed_at is not None} if pr else None,
          "note": "Progress only — not a certificate" if t.kind == "skill" else None}
     if full:
-        from .routes_feed import can_see
+        from .glow_visible import Viewer
         from .serial import posts_json
-        ps = [p for p in (db.get(M.Post, i) for i in t.items) if p and not p.hidden and can_see(db, p, me)]
+        V = Viewer(db, me); ps = [p for p in (db.get(M.Post, i) for i in t.items) if V.post(p)]
         d["items"] = posts_json(db, ps, me); d["doneIds"] = pr.done if pr else []
     return d
 
@@ -90,6 +90,8 @@ def create(b: TrailIn, u: M.User = Depends(current_user), db: Session = Depends(
 def _trail(db: Session, tid: str, u: M.User) -> GlowTrail:
     t = db.get(GlowTrail, tid)
     if not t or (t.status == "archived" and t.owner_id != u.id and not db.get(GlowTrailProgress, (tid, u.id))): raise HTTPException(404, "Not found")
+    from .glow_visible import Viewer
+    if not Viewer(db, u).person(t.owner_id): raise HTTPException(404, "Not found")
     return t
 
 @router.put("/trails/{tid}")
@@ -108,8 +110,11 @@ def archive(tid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 @router.get("/trails")
 def list_trails(kind: Literal["trail", "skill"], ownerId: str | None = Query(None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     q = select(GlowTrail).where(GlowTrail.kind == kind, GlowTrail.status == "live")
-    q = q.where(GlowTrail.owner_id == ownerId) if ownerId else q.where(GlowTrail.visibility == "public")
-    return [tj(db, t, u) for t in db.scalars(q.order_by(GlowTrail.at.desc()).limit(100))]
+    from .glow_visible import Viewer
+    V = Viewer(db, u); q = q.where(V.authors(GlowTrail.owner_id))
+    if ownerId: q = q.where(GlowTrail.owner_id == ownerId)
+    if ownerId != u.id: q = q.where(GlowTrail.visibility == "public")   # unlisted: by its link only
+    return [tj(db, t, u) for t in db.scalars(q.order_by(GlowTrail.at.desc()).limit(100)) if V.person(t.owner_id)]
 
 @router.get("/trails/{tid}")
 def get_trail(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)): return tj(db, _trail(db, tid, u), u, True)
@@ -130,10 +135,11 @@ def progress(tid: str, b: StepIn, u: M.User = Depends(current_user), db: Session
 @router.get("/me/trails")
 def mine(kind: Literal["trail", "skill"] | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.scalars(select(GlowTrailProgress).where(GlowTrailProgress.user_id == u.id).order_by(GlowTrailProgress.at.desc()).limit(100)).all()
-    out = []
+    from .glow_visible import Viewer
+    out, V = [], Viewer(db, u)
     for pr in rows:
         t = db.get(GlowTrail, pr.trail_id)
-        if t and (not kind or t.kind == kind): out.append(tj(db, t, u))
+        if t and (not kind or t.kind == kind) and V.person(t.owner_id): out.append(tj(db, t, u))
     return out
 
 @router.get("/admin/glow/trails")

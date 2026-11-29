@@ -49,9 +49,13 @@ def _on(db: Session, u: M.User, kind: str):
     from .realtime import feature
     if not feature(db, u, FLAG[kind]): raise HTTPException(403, "Not enabled")
 
-def aj(db: Session, a: GlowAsk, me: M.User) -> dict:
+def _visible(V, a: GlowAsk) -> bool: return V.person(a.author_id) and (not a.creator_id or V.person(a.creator_id))
+
+def aj(db: Session, a: GlowAsk, me: M.User, V=None) -> dict:
+    from .glow_visible import Viewer
+    V = V or Viewer(db, me); ans = a.answer_post_id if a.answer_post_id and V.post(db.get(M.Post, a.answer_post_id)) else None
     au = db.get(M.User, a.author_id); cr = db.get(M.User, a.creator_id) if a.creator_id else None
-    return {"id": a.id, "kind": a.kind, "text": a.text, "status": a.status, "votes": a.votes, "at": a.at, "answerPostId": a.answer_post_id,
+    return {"id": a.id, "kind": a.kind, "text": a.text, "status": a.status, "votes": a.votes, "at": a.at, "answerPostId": ans,
             "author": {"id": au.id, "handle": au.handle, "name": au.name} if au else None, "creator": {"id": cr.id, "handle": cr.handle, "name": cr.name} if cr else None,
             "mine": a.author_id == me.id, "voted": db.get(GlowAskVote, (a.id, me.id)) is not None}
 
@@ -81,25 +85,27 @@ def create(b: AskIn, u: M.User = Depends(current_user), db: Session = Depends(ge
 @router.get("/asks")
 def list_asks(kind: Literal["question", "request"], creatorId: str | None = Query(None, max_length=40), sort: Literal["top", "new"] = "top",
               u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    q = select(GlowAsk).where(GlowAsk.kind == kind, GlowAsk.status.in_(("open", "answered")))
+    from .glow_visible import Viewer
+    V = Viewer(db, u); q = select(GlowAsk).where(GlowAsk.kind == kind, GlowAsk.status.in_(("open", "answered")), V.authors(GlowAsk.author_id))
     if creatorId: q = q.where(GlowAsk.creator_id == creatorId)
     q = q.order_by(GlowAsk.votes.desc(), GlowAsk.at.desc()) if sort == "top" else q.order_by(GlowAsk.at.desc())
-    return [aj(db, a, u) for a in db.scalars(q.limit(100))]
+    return [aj(db, a, u, V) for a in db.scalars(q.limit(100)) if _visible(V, a)]
 
-def _ask(db: Session, aid: str) -> GlowAsk:
+def _ask(db: Session, aid: str, u: M.User) -> GlowAsk:
+    from .glow_visible import Viewer
     a = db.get(GlowAsk, aid)
-    if not a or a.status in ("hidden", "withdrawn"): raise HTTPException(404, "Not found")
+    if not a or a.status in ("hidden", "withdrawn") or (a.author_id != u.id and not _visible(Viewer(db, u), a)): raise HTTPException(404, "Not found")
     return a
 
 @router.post("/asks/{aid}/vote")
 def vote(aid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    a = _ask(db, aid); _on(db, u, a.kind)
+    a = _ask(db, aid, u); _on(db, u, a.kind)
     if not db.get(GlowAskVote, (a.id, u.id)): db.add(GlowAskVote(ask_id=a.id, user_id=u.id)); a.votes += 1
     db.commit(); return aj(db, a, u)
 
 @router.delete("/asks/{aid}/vote")
 def unvote(aid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    a = _ask(db, aid); v = db.get(GlowAskVote, (a.id, u.id))
+    a = _ask(db, aid, u); v = db.get(GlowAskVote, (a.id, u.id))
     if v: db.delete(v); a.votes = max(0, a.votes - 1)
     db.commit(); return aj(db, a, u)
 
@@ -107,7 +113,7 @@ class AnswerIn(BaseModel): postId: str = Field(max_length=40)
 
 @router.post("/asks/{aid}/answer")
 def answer(aid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    a = _ask(db, aid); _on(db, u, a.kind)
+    a = _ask(db, aid, u); _on(db, u, a.kind)
     if a.creator_id and a.creator_id != u.id: raise HTTPException(403, "Only the creator asked can answer")
     p = db.get(M.Post, b.postId)
     if not p or p.author_id != u.id or p.hidden or p.audience != "public": raise HTTPException(400, "Answer with one of your own public Drops")
@@ -117,7 +123,7 @@ def answer(aid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session
 
 @router.delete("/asks/{aid}")
 def withdraw(aid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    a = _ask(db, aid)
+    a = _ask(db, aid, u)
     if a.author_id != u.id: raise HTTPException(403, "Only the author can withdraw")
     a.status = "withdrawn"; db.commit(); return {"ok": True}
 

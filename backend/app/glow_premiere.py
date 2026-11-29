@@ -42,12 +42,19 @@ def pj(db: Session, k: M.KV, u: M.User, chat: bool = False) -> dict:
     d = {"id": k.key, "postId": st["postId"], "title": st["title"], "startAt": st["startAt"], "durationSec": st["durationSec"], "status": s,
          "serverNow": now, "positionSec": round(min(st["durationSec"], max(0, (now - st["startAt"]) / 1000)), 1) if s == "live" else 0,
          "viewers": len(st.get("viewers", [])), "chat": st.get("chat", False), "host": {"id": h.id, "name": h.name, "handle": h.handle} if h else None, "mine": st["host"] == u.id}
-    if chat: d["messages"] = [m for m in st.get("messages", []) if not m.get("hidden")][-100:]
+    if chat:
+        from .glow_visible import Viewer
+        V = Viewer(db, u); d["messages"] = [m for m in st.get("messages", []) if not m.get("hidden") and V.person(m.get("by"))][-100:]
     return d
 
-def _get(db: Session, pid: str) -> M.KV:
-    k = db.get(M.KV, (NS, pid[:40]))
-    if not k: raise HTTPException(404, "Premiere not found")
+def _open(db: Session, st: dict, V) -> bool:
+    """The host and the Drop as this person may see them now; the host always sees their own."""
+    return st["host"] == V.me.id or (V.person(st["host"]) and V.post(db.get(M.Post, st["postId"])))
+
+def _get(db: Session, pid: str, u: M.User, lock: bool = False) -> M.KV:
+    from .glow_visible import Viewer
+    k = db.get(M.KV, (NS, pid[:40]), with_for_update=True if lock else None, populate_existing=lock)   # lock: viewers and messages are one JSON value
+    if not k or not _open(db, k.value, Viewer(db, u)): raise HTTPException(404, "Premiere not found")
     return k
 
 class PremIn(BaseModel):
@@ -71,14 +78,16 @@ def create(b: PremIn, u: M.User = Depends(current_user), db: Session = Depends(g
 def list_premieres(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not _feature(db, u): return []
     now = M.now_ms(); rows = [k for k in db.scalars(select(M.KV).where(M.KV.ns == NS)) if _status(k.value, now, True) != "ended"]
+    from .glow_visible import Viewer
+    V = Viewer(db, u); rows = [k for k in rows if _open(db, k.value, V)]
     return [pj(db, k, u) for k in sorted(rows, key=lambda k: k.value["startAt"])[:50]]
 
 @router.get("/premieres/{pid}")
-def get_premiere(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)): return pj(db, _get(db, pid), u, chat=True)
+def get_premiere(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)): return pj(db, _get(db, pid, u), u, chat=True)
 
 @router.post("/premieres/{pid}/join")
 def join(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    k = _get(db, pid); d = pj(db, k, u)
+    k = _get(db, pid, u, lock=True); d = pj(db, k, u)
     if d["status"] == "ended": raise HTTPException(409, "This premiere has ended")
     vs = list(k.value.get("viewers", []))
     if u.id not in vs:
@@ -90,7 +99,7 @@ class ChatIn(BaseModel): text: str = Field(min_length=1, max_length=500)
 
 @router.post("/premieres/{pid}/chat")
 def chat(pid: str, b: ChatIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    k = _get(db, pid); d = pj(db, k, u); lim = limits(db); now = M.now_ms()
+    k = _get(db, pid, u, lock=True); d = pj(db, k, u); lim = limits(db); now = M.now_ms()
     if not k.value.get("chat"): raise HTTPException(403, "Chat is off for this premiere")
     if d["status"] != "live": raise HTTPException(409, "Chat opens when the premiere starts")
     if u.id not in k.value.get("viewers", []): raise HTTPException(403, "Join first")
@@ -102,14 +111,15 @@ def chat(pid: str, b: ChatIn, u: M.User = Depends(current_user), db: Session = D
 
 @router.post("/premieres/{pid}/chat/{mid}/hide")
 def hide(pid: str, mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    k = _get(db, pid)
-    if k.value["host"] != u.id and "moderation.write" not in user_perms(db, u): raise HTTPException(403, "Only the host or a moderator")
+    mod = "moderation.write" in user_perms(db, u); k = db.get(M.KV, (NS, pid[:40]), with_for_update=True, populate_existing=True) if mod else _get(db, pid, u, lock=True)   # a moderator's blocks don't limit moderation
+    if not k: raise HTTPException(404, "Premiere not found")
+    if k.value["host"] != u.id and not mod: raise HTTPException(403, "Only the host or a moderator")
     k.value = {**k.value, "messages": [{**m, "hidden": True} if m["id"] == mid else m for m in k.value.get("messages", [])]}
     audit(db, u.handle, "premiere.chat_hide", f"{pid} {mid}"); db.commit(); return {"ok": True}
 
 @router.delete("/premieres/{pid}")
 def cancel(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    k = _get(db, pid)
+    k = _get(db, pid, u, lock=True)
     if k.value["host"] != u.id: raise HTTPException(403, "Only the host")
     k.value = {**k.value, "cancelled": True}; db.commit(); return {"ok": True}
 
