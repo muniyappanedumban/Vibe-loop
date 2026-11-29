@@ -1,6 +1,7 @@
 """EM-19-033 / EM-12-062: no admin role — not even the owner — can read private message text through the admin API by
 default. We plant a unique phrase in a Hush chat, then call every parameter-free GET under /admin/ as the owner and as a
 platform admin and check the phrase never comes back (stats and counts are fine; content is not)."""
+import pytest
 from fastapi.routing import APIRoute
 from app.main import app
 from tests.conftest import login
@@ -64,11 +65,43 @@ def real_ids(client, admin):
     return sorted(ids | {r.json()["id"], mid})
 
 
-def test_no_admin_route_with_parameters_returns_private_messages(client, riya, admin):
+def fill_empty_tables():
+    """One made-up row in every empty table with a single key, so pages that need an id have one. Rows a table refuses are skipped."""
+    from app.db import SessionLocal, Base
+    from sqlalchemy import Boolean, BigInteger, Float, Integer, JSON, Numeric, func, select, text
+    made = []
+    with SessionLocal() as db:
+        for t in Base.metadata.sorted_tables:
+            pk = list(t.primary_key.columns)
+            if len(pk) != 1 or db.scalar(select(func.count()).select_from(t)): continue
+            row = {}
+            for c in t.c:
+                if c.primary_key: row[c.name] = 987654 if isinstance(c.type, (Integer, BigInteger)) else f"zz{t.name}"[: getattr(c.type, "length", None) or 40]
+                elif c.default is not None or c.nullable: continue
+                elif any(fk.column.table.name == "users" for fk in c.foreign_keys): row[c.name] = "usr_riya"
+                elif isinstance(c.type, Boolean): row[c.name] = False
+                elif isinstance(c.type, (Integer, BigInteger, Float, Numeric)): row[c.name] = 1
+                elif isinstance(c.type, JSON): row[c.name] = {}
+                else: row[c.name] = "x"
+            sp = db.begin_nested()
+            try: db.execute(text("SET LOCAL session_replication_role = replica")); db.execute(t.insert().values(**row)); sp.commit(); made.append(str(row[pk[0].name]))
+            except Exception: sp.rollback()
+        db.commit()
+    return made
+
+
+NOT_OPENED = set()      # routes no id opens in this test: the canary says nothing about them. A new one fails the test.
+PARTS = 6
+
+
+@pytest.mark.parametrize("part", range(PARTS))
+def test_no_admin_route_with_parameters_returns_private_messages(client, riya, admin, part):
     import itertools, re
+    from app import catalog10k as C
     assert client.post("/chats/c1/messages", headers=riya, json={"text": SECRET}).status_code == 200
     assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": SECRET}).status_code == 200
-    ids = real_ids(client, admin); paths = admin_param_gets(); assert len(paths) >= 34, len(paths)
+    made = fill_empty_tables(); ids = real_ids(client, admin) + made + ["00001", "00023", "M001", "M001.A01", "A01"]; every = admin_param_gets(); assert len(every) >= 34, len(every)
+    paths = [p for n, p in enumerate(every) if n % PARTS == part]
     client = type(client)(app, raise_server_exceptions=False); leaks, opened = [], set()
     for p in paths:
         names = re.findall(r"\{[^}]+\}", p)
@@ -79,6 +112,7 @@ def test_no_admin_route_with_parameters_returns_private_messages(client, riya, a
                 r = client.get(u + q, headers=admin)
                 if r.status_code == 200: opened.add(p)
                 if SECRET in r.text and p not in DESIGNED: leaks.append(u)
-    print("never opened with any id:", sorted(set(paths) - opened))
+    never = set(paths) - opened; print("never opened with any id:", sorted(never))
     assert not leaks, leaks[:20]
-    assert {"/admin/privacy/users/{uid}/export", "/admin/speakup/{tid}"} <= opened, "the two known ways to message text were not reached"
+    assert never <= NOT_OPENED, f"no id opens these, so nothing is proven about them: {sorted(never - NOT_OPENED)}"
+    assert opened >= {p for p in paths if p in ("/admin/privacy/users/{uid}/export", "/admin/speakup/{tid}")}, "the known ways to message text were not reached"
