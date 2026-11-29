@@ -28,6 +28,11 @@ test('what a link may cover', () => {
   assert.equal(b(qr, 'Home'), false); assert.equal(b(qr, null), false); assert.equal(b(pay(), 'Home', false, false), true);
   for (const r of ['Home', 'ChatRoom', 'Stash']) for (const p of [pay(), qr, post]) assert.equal(b(p, r, true), true);   // a call under another screen
 });
+test('nothing opens under a full-screen layer, and it opens once the layer closes', () => {
+  for (const p of [pay(), qr, post]) assert.equal(linkBlocked(p, { online: true, route: 'ChatRoom', call: false, covered: true }), true);
+  const r = rig({ route: 'Stash', covered: true }); assert.equal(r.h.offer(pay()), 'held'); r.s.covered = false; r.h.check(); assert.deepEqual(r.opened, [pay()]);
+  assert.match(rd('src/lib/links.ts'), /covered: isCovered\(\)/); assert.match(rd('src/lib/guard.ts'), /calls\.active\(\) \|\| covers\.active\(\)/);
+});
 test('calls are counted: ending one twice, or one of two, is safe', () => {
   const c = callCounter(); assert.equal(c.active(), false); const a = c.hold(), b = c.hold(); a(); a(); assert.equal(c.active(), true); b(); assert.equal(c.active(), false);
 });

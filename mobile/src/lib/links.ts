@@ -2,7 +2,7 @@
 // Older servers without `links`: fall back to this API's own public site (<apiUrl>/_site), which serves /p/<id> and /@<handle>.
 import { Platform } from 'react-native';
 import { useConfig } from './config';
-import { inCall, useRoute } from './guard';
+import { inCall, isCovered, useRoute } from './guard';
 import { linkHold } from './linkHold';
 import { call, online, useSession } from './api';
 import { parseIncoming, type Parsed } from './incoming';
@@ -19,7 +19,7 @@ export const profileLink = (handle: string) => `${siteBase()}/@${encodeURICompon
  *  incoming.ts. Anything else is ignored (never opened in a browser from here, so no open-redirect). Signed out or busy (quiet()): it waits. */
 type Nav = (route: string, params?: any) => void;
 const TTL = 600_000; let go: Nav = () => {}; let stopWatch: (() => void) | null = null;
-const hold = linkHold({ now: Date.now, ttl: TTL, state: () => ({ online: online(), route: useRoute.getState().name, call: inCall() }), open: p => { open(p, go); } });
+const hold = linkHold({ now: Date.now, ttl: TTL, state: () => ({ online: online(), route: useRoute.getState().name, call: inCall(), covered: isCovered() }), open: p => { open(p, go); } });
 /** While a link waits: look again after sign-in or a screen change (once the new screen is up), and every few seconds for a call that ended. */
 function watch() {
   if (stopWatch) return; const later = new Set<any>();

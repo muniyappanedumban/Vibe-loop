@@ -14,10 +14,14 @@ const calls = callCounter();
 /** Call screens hold this from ringing until the call ends: `useEffect(() => holdCall(), [])`-style; returns the release. */
 export const holdCall = calls.hold;
 export const inCall = calls.active;
+const covers = callCounter();
+/** A full-screen layer (media viewer) that a promotion or an outside link must not appear over or navigate under. Returns the release. */
+export const holdQuiet = covers.hold;
+export const isCovered = covers.active;
 /** True when nothing interruptive may be shown right now. */
 export function quiet(): boolean {
   const r = useRoute.getState().name;
-  return calls.active() || (r != null && SENSITIVE.has(r));
+  return calls.active() || covers.active() || (r != null && SENSITIVE.has(r));
 }
 /** Commercial content is never shown in Hush (owner decision 2026-11-27). Official announcements are. */
 export const inHush = () => useRoute.getState().module === 'chat';

@@ -2,11 +2,11 @@
 import type { Parsed } from './incoming';
 import { SENSITIVE, PAYING } from './quietRules';
 export type Link = NonNullable<Parsed>;
-export type AppState = { online: boolean; route: string | null; call: boolean };
+export type AppState = { online: boolean; route: string | null; call: boolean; covered?: boolean };
 const payment = (p: Link) => p.kind === 'open' && p.target.route === 'PaymentResult';
 /** Signed out, on a call, or on a screen a link must not cover. A payment return may cover the paying screens, never a call. */
 export function linkBlocked(p: Link, s: AppState): boolean {
-  if (!s.online || s.call) return true;
+  if (!s.online || s.call || s.covered) return true;
   const r = s.route ?? ''; return SENSITIVE.has(r) && !(payment(p) && PAYING.has(r));
 }
 export function linkHold(o: { now: () => number; ttl: number; state: () => AppState; open: (p: Link) => void }) {
