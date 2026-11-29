@@ -1,5 +1,6 @@
 // Change password (POST /me/password, owner decision 29 Nov). Passwords live only in this screen's state: hidden fields, cleared after
-// every attempt, when the screen loses focus and when the app goes to the background. Nothing is logged, stored or queued offline.
+// every attempt and when the screen loses focus. Going to the background clears them too, unless 2FA may be on: that person has to
+// open their authenticator app and come back. Nothing is logged, stored or queued offline.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Text, View, type TextInputProps } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -18,7 +19,7 @@ export function ChangePassword({ navigation }: any) {
   const [gone, setGone] = useState(false); const sending = useRef(false);
   const clear = useCallback(() => { setCur(''); setA(''); setB(''); setCode(''); }, []);
   useFocusEffect(useCallback(() => clear, [clear]));
-  useEffect(() => { const s = AppState.addEventListener('change', st => { if (st === 'background') clear(); }); return () => s.remove(); }, [clear]);
+  useEffect(() => { const s = AppState.addEventListener('change', st => { if (st === 'background' && mfa === false) clear(); }); return () => s.remove(); }, [clear, mfa]);
   useEffect(() => { call<{ enabled: boolean }>('GET', '/me/2fa').then(r => setMfa(!!r.enabled)).catch(() => setMfa(null)); }, []);
 
   const save = async () => {
