@@ -85,6 +85,27 @@
           "cameraPermission": "VibeLoop uses the camera for video calls.",
           "microphonePermission": "VibeLoop uses the microphone for calls."
         }
+      ],
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "Night",
+            "ios": "./assets/icon-night.png",
+            "android": {
+              "foregroundImage": "./assets/icon-night-foreground.png",
+              "backgroundColor": "#0E1838"
+            }
+          },
+          {
+            "name": "Sunrise",
+            "ios": "./assets/icon-sunrise.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#FF9F3D"
+            }
+          }
+        ]
       ]
     ],
     "scheme": "vibeloop",

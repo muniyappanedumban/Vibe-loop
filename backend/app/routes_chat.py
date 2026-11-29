@@ -293,7 +293,12 @@ class EncIn(BaseModel):
             for k, b in self.boxes.items():
                 if len(k) != 44 or not re.match(B64, k) or not (24 <= len(b) <= 11_000) or not re.match(B64, b): raise ValueError("bad box")
         return self
+class MegolmIn(BaseModel):
+    """#54 Sealed (v3): an m.room.encrypted content object produced by the device's audited Megolm engine. Opaque to us."""
+    algorithm: Literal["m.megolm.v1.aes-sha2"]; ciphertext: str = Field(min_length=16, max_length=60_000)
+    session_id: str = Field(min_length=10, max_length=100); sender_key: str | None = Field(default=None, max_length=100); device_id: str | None = Field(default=None, max_length=40)
 class MsgIn(BaseModel):
+    sealed: MegolmIn | None = None
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); attachment: AttachIn | None = None
     text: str = Field(default="", max_length=4000); kind: Literal["text", "poll", "viewonce", "ping", "file", "voice", "snap", "contact"] = "text"
     contactId: str | None = Field(default=None, max_length=40)  # EM-12-020: share someone's @ID card (never their phone or email)
@@ -323,6 +328,10 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
         if kind != "text" or b.text.strip() or b.attachment: raise HTTPException(400, "Encrypted messages carry only enc (kind text)")
         if not conv_e2ee(db, c): raise HTTPException(409, "Both people need to publish keys before sending encrypted messages")
         enc = b.enc.model_dump(exclude_none=True); extra_kw["enc"] = enc
+    if b.sealed:
+        if not feature(db, u, "sealed"): raise HTTPException(403, "Sealed encryption is turned off")
+        if b.enc or kind != "text" or b.text.strip() or b.attachment: raise HTTPException(400, "Sealed messages carry only the encrypted content (kind text)")
+        enc = {"v": 3, "megolm": b.sealed.model_dump(exclude_none=True)}; extra_kw["enc"] = enc   # works in 1:1 and group chats
     if b.sendAt is not None and not (now < b.sendAt <= now + 30 * DAY): raise HTTPException(400, "sendAt must be in the future (max 30 days)")
     text = b.text.strip(); poll = None; att = None
     if kind == "poll":
@@ -331,7 +340,8 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
     elif kind in ("file", "voice", "snap"):
         if not b.attachment: raise HTTPException(400, f"A {kind} message needs an attachment")
         mf = db.get(M.MediaFile, b.attachment.url.split("/")[-1].split(".")[0])
-        if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the file first")
+        from .gif_library import is_shared_gif
+        if not mf or (mf.owner_id != u.id and not (kind == "file" and is_shared_gif(db, mf.id))): raise HTTPException(400, "Upload the file first")
         from .user_app import setting as ua_setting
         if mf.size and mf.size > ua_setting(db, "limits.fileMaxMB", u) * 1024 * 1024: raise HTTPException(413, f"Files in chats must be {ua_setting(db, 'limits.fileMaxMB', u)} MB or smaller")
         att = {"url": b.attachment.url, "name": mf.name or b.attachment.url.split("/")[-1], "size": mf.size, "mime": mf.mime, "kind": mf.kind}

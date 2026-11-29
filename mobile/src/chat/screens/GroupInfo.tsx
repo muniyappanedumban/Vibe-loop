@@ -2,7 +2,7 @@
 // GET/PATCH /conv/{cid}/group, POST/DELETE /conv/{cid}/members, POST /conv/{cid}/leave, PUT /conv/{cid}/admins/{uid},
 // POST /conv/{cid}/owner, PUT /conv/{cid}/community. The server enforces every rule; buttons only show what your role allows.
 import React, { useEffect, useState } from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, Share } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CRow, CInput, CToggle, CAvatar, useCToast, ct } from '../ui';
 import { call, online } from '../../lib/api';
 import { chat } from '../useChat';
@@ -48,6 +48,7 @@ export function GroupInfo({ navigation, route }: any) {
       {admin ? <GroupQrPanel cid={id} /> : null}
       {admin ? <AdmissionCodePanel cid={id} /> : null}
       {!(g as any).parent ? <RoomsPanel cid={id} members={g.members} admin={admin} navigation={navigation} /> : null}
+      <CCard style={{ marginBottom: 10 }}><CRow icon="clock" title="Plans & events" sub="Make a plan, everyone answers Yes / Maybe / No" onPress={() => navigation.navigate('PlanBoard', { convId: id })} /></CCard>
       {admin ? <CCard style={{ marginBottom: 10 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>Linked community</Text>
         <Text style={[ct.small, { marginBottom: 6 }]}>Linking shows the community from this group. Joining the community never adds anyone to this chat.</Text>
@@ -69,6 +70,8 @@ export function GroupInfo({ navigation, route }: any) {
           {g.endsAt ? <CBtn small kind="ghost" title="No end time" onPress={() => act(() => call('PUT', `/conv/${id}/wrapup`, { endsAt: null }))} /> : null}
           <CBtn small kind="coral" title="Wrap up now" onPress={() => act(() => call('POST', `/conv/${id}/close`), 'Group wrapped up')} />
         </View></CCard> : null}
+      <CCard style={{ marginBottom: 10 }}><CRow icon="phone" title="Call link" sub="Members tap it to start or join the group's call — only people in the group can get in"
+        onPress={() => Share.share({ message: `Join our call in ${g.title}: vibeloop://open/GroupCall?convId=${id}&media=video` }).catch(() => {})} /></CCard>
       <CBtn kind="coral" title="Leave group" disabled={busy} onPress={() => act(async () => { await call('POST', `/conv/${id}/leave`); navigation.navigate('ChatMain'); }, 'You left the group')} />
     </CScreen>{toast}</View>
   );
