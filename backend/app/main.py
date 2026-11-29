@@ -650,8 +650,11 @@ def chat_state(cid: str, b: dict, u: M.User = Depends(current_user), db: Session
     db.commit(); return chat_json(db, c, u)
 @app.post("/sparks/{sid}/vote")
 def vote(sid: str, b: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    s = db.get(M.Spark, sid); v = b.get("v")
-    if not s or not s.poll or v not in ("a", "b"): raise HTTPException(400, "Invalid")
+    from .routes_v6 import live_spark
+    v = b.get("v")
+    try: s = live_spark(db, sid, u)
+    except HTTPException: raise HTTPException(400, "Invalid")  # one answer for "doesn't exist" and "not for you"
+    if not s.poll or v not in ("a", "b"): raise HTTPException(400, "Invalid")
     if db.get(M.Edge, (u.id, "vote", sid)): raise HTTPException(409, "Already voted")
     db.add(M.Edge(user_id=u.id, kind="vote", target=sid)); poll = dict(s.poll); poll["va" if v == "a" else "vb"] += 1; s.poll = poll; db.commit(); return s.poll
 
