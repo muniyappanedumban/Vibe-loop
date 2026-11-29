@@ -47,6 +47,14 @@ export function useVaultIds(): string[] {
   return on ? ids ?? [] : [];
 }
 
+/** For counts: null until the list has been read from the device, so a hidden chat can't show in a number meanwhile. */
+export function useVaultForCounts(): string[] | null {
+  const on = useFeature('hiddenVault'); const ready = useVault(s => s.ready); const ids = useVault(s => s.saved?.ids); const load = useVault(s => s.load);
+  useEffect(() => { load(); }, []);
+  return !on ? NONE : ready ? ids ?? NONE : null;
+}
+const NONE: string[] = [];
+
 function PinPad({ title, sub, onDone }: { title: string; sub: string; onDone: (pin: string) => void }) {
   const [pin, setPin] = useState('');
   const press = (d: string) => { const p = (pin + d).slice(0, 6); setPin(p); if (p.length === 6) { onDone(p); setTimeout(() => setPin(''), 150); } };

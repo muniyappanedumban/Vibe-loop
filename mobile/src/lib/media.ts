@@ -1,7 +1,8 @@
 // One media picker for the whole app (V7-MEDIA): posts, Blinks, Flicks, Moods, chat, comments and profile.
 // Gallery (multi-select photo + video) or camera (photo / record), with friendly limit errors, then a tray hook
 // that uploads each item through the resumable uploader with per-item progress, retry, remove and replace.
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { makeTray, type TraySnapshot } from './tray';
 import * as ImagePicker from 'expo-image-picker';
 import { MAX_UPLOAD, UploadFile, uploadMedia } from './uploads';
 import { limit } from './config';
@@ -90,34 +91,16 @@ export function fromApiEdit(a?: ApiEdit | null): MediaEdit | undefined {
   return { aspect, zoom: c ? Math.max(1, Math.min(3, baseW / c.w)) : 1, cx: c ? c.x + c.w / 2 : 0.5, cy: c ? c.y + c.h / 2 : 0.5, rotate: ((a.rotate ?? 0) % 360) as MediaEdit['rotate'], flip: !!a.flip, filter: a.filter ?? 'none', light: a.light ?? 0 };
 }
 export type TrayItem = { id: string; file: PickedMedia; status: 'ready' | 'uploading' | 'done' | 'failed'; progress: number; url?: string; error?: string; edit?: MediaEdit };
-let seq = 0; const nid = () => `m${Date.now().toString(36)}${(seq++).toString(36)}`;
 
 /** Selected media before publish: add / remove / replace / move, then uploadAll() with per-item progress and retry. */
 export function useMediaTray(max = 10) {
-  const [items, setItems] = useState<TrayItem[]>([]); const ref = useRef(items); ref.current = items;
-  const patch = (id: string, p: Partial<TrayItem>) => setItems(xs => xs.map(x => (x.id === id ? { ...x, ...p } : x)));
-  const add = useCallback((files: PickedMedia[]) => setItems(xs => [...xs, ...files.map(file => ({ id: nid(), file, status: 'ready' as const, progress: 0 }))].slice(0, max)), [max]);
-  /** Already-uploaded media (editing a published post): kept as done, can still be edited, reordered, replaced or removed. */
-  const addRemote = useCallback((list: { url: string; uri: string; kind: 'image' | 'video'; edit?: MediaEdit; width?: number; height?: number }[]) =>
-    setItems(list.map(m => ({ id: nid(), file: { uri: m.uri, name: m.url.split('/').pop() ?? 'media', mime: m.kind === 'video' ? 'video/mp4' : 'image/jpeg', size: 0, kind: m.kind, width: m.width, height: m.height }, status: 'done' as const, progress: 1, url: m.url, edit: m.edit })).slice(0, max)), [max]);
-  const remove = useCallback((id: string) => setItems(xs => xs.filter(x => x.id !== id)), []);
-  const replace = useCallback((id: string, file: PickedMedia) => setItems(xs => xs.map(x => (x.id === id ? { id: x.id, file, status: 'ready', progress: 0, edit: x.edit } : x))), []);
-  const move = useCallback((id: string, dir: -1 | 1) => setItems(xs => { const i = xs.findIndex(x => x.id === id); const j = i + dir; if (i < 0 || j < 0 || j >= xs.length) return xs; const c = [...xs]; [c[i], c[j]] = [c[j], c[i]]; return c; }), []);
-  const clear = useCallback(() => setItems([]), []);
-  const setEdit = useCallback((id: string, edit: MediaEdit) => setItems(xs => xs.map(x => (x.id === id ? { ...x, edit } : x))), []);
-  /** Copy size, rotation, filter and light to every item (each keeps its own crop position). */
-  const editAll = useCallback((e: MediaEdit) => setItems(xs => xs.map(x => ({ ...x, edit: { ...(x.edit ?? NO_EDIT), aspect: e.aspect, zoom: e.zoom, rotate: e.rotate, flip: e.flip, filter: e.filter, light: e.light } }))), []);
+  const [snap, setSnap] = useState<TraySnapshot>({ items: [], locked: false }); const maxRef = useRef(max); maxRef.current = max;
+  const ref = useRef<ReturnType<typeof makeTray> | null>(null);
+  if (!ref.current) ref.current = makeTray({ upload: (f, p) => uploadMedia(f.uri, f.mime, f.name, p), changed: setSnap, max: () => maxRef.current, noEdit: NO_EDIT });
+  const t = ref.current; const { items, locked } = snap;
   /** Per-item edits for the API (null where unedited); null when nothing is edited at all. */
-  const apiEdits = (): (ApiEdit | null)[] | null => { const l = ref.current.map(x => toApiEdit(x.edit, x.file.width, x.file.height)); return l.some(Boolean) ? l : null; };
-  const uploadOne = async (it: TrayItem): Promise<string> => {
-    if (it.url) return it.url;
-    patch(it.id, { status: 'uploading', progress: 0, error: undefined });
-    try { const r = await uploadMedia(it.file.uri, it.file.mime, it.file.name, p => patch(it.id, { progress: p })); patch(it.id, { status: 'done', progress: 1, url: r.url }); return r.url; }
-    catch (e: any) { patch(it.id, { status: 'failed', error: e?.message ?? 'Upload failed' }); throw e; }
-  };
-  /** Uploads everything not yet uploaded (in order). Throws on the first failure; finished items are kept for the retry. */
-  const uploadAll = useCallback(async (): Promise<string[]> => { const out: string[] = []; for (const it of ref.current) out.push(await uploadOne(it)); return out; }, []);
-  const retry = useCallback((id: string) => { const it = ref.current.find(x => x.id === id); return it ? uploadOne(it) : Promise.resolve(''); }, []);
+  const apiEdits = (): (ApiEdit | null)[] | null => { const l = t.items.map(x => toApiEdit(x.edit, x.file.width, x.file.height)); return l.some(Boolean) ? l : null; };
   const progress = items.length ? items.reduce((a, x) => a + (x.status === 'done' ? 1 : x.progress), 0) / items.length : 0;
-  return { items, add, addRemote, remove, replace, move, clear, setEdit, editAll, apiEdits, uploadAll, retry, progress, full: items.length >= max, max };
+  return { items, locked, hold: t.hold, isLocked: () => t.locked, add: t.add, addRemote: t.addRemote, remove: t.remove, replace: t.replace, move: t.move, clear: t.clear, setEdit: t.setEdit, editAll: t.editAll,
+    apiEdits, uploadAll: t.uploadAll, retry: t.retry, progress, full: items.length >= max, max };
 }

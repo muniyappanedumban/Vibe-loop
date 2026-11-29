@@ -44,6 +44,8 @@ def _target_ok(db: Session, j: dict, uid: str) -> str | None:
         c = db.get(M.Conv, j["refId"])
         if not c or not c.group: return "blocked"
         if uid in (c.members or []): return "already_member"
+        from .routes_groups import may_join
+        if not may_join(db, c, uid): return "blocked"   # a room: only for members of its group
         from .routes_groups import settings as gset
         g = gset(c)
         if any(x and blocked_between(db, x, uid) for x in [g["owner"], *g["admins"]]): return "blocked"
