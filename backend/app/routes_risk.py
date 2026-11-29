@@ -71,7 +71,8 @@ def flag(db: Session, kind: str, severity: str, stype: str, sid: str, evidence: 
 def _holds(db: Session) -> int:
     """Puts on the holds the scan found due, each in its own transaction. They are stored on the flag first, so a crash in between loses none:
     the next scan goes on with them. A flag staff have dismissed meanwhile is left alone;
-    confirming one puts its hold on at once. Between the scan's commit and this, a payout request can still get through: it needs staff approval anyway."""
+    confirming one puts its hold on at once. Between the scan's commit and this, a payout request can still get through, and nothing later stops
+    it: deciding and sending don't look at holds (owner question 42)."""
     from . import ledger as L
     n = 0
     for fid in db.scalars(select(RiskFlag.id).where(RiskFlag.action == "hold_due").order_by(RiskFlag.at)).all():
