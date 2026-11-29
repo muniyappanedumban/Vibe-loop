@@ -256,14 +256,15 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int) -> boo
     if not CRV.servable(db, c, place, u): return False  # has creatives but none approved for this placement
     if not MEAS.allowed(db, c.id, u): return False  # running A/B test: this viewer belongs to another arm
     if not c.start_at <= now < c.end_at: return False
+    from .ads_auction import known_adult
     t = c.targeting or {}; prof = u.profile or {}
-    if (t.get("adultsOnly") or t.get("category") in RESTRICTED) and (prof.get("teen") or not prof.get("birthDate")): return False
+    if (t.get("adultsOnly") or t.get("category") in RESTRICTED) and not known_adult(u): return False
     if prof.get("teen") and t.get("category") in RESTRICTED: return False
     if t.get("countries") and country_of(u) not in [x.upper() for x in t["countries"]]: return False
     if not ZN.allowed(u, t): return False  # #177 ZoneLock (fail closed for paid campaigns)
     if t.get("interests"):
         from .ads_auction import personalized
-        if not personalized(u): return False  # interest-targeted campaigns never reach teens or people who opted out
+        if not personalized(u): return False  # interest-targeted campaigns reach only known adults who switched personalized ads on
         mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])}
         if not mine & {str(x).lower() for x in t["interests"]}: return False
     if c.spent >= c.budget: return False
@@ -554,16 +555,18 @@ class AdPrefsIn(BaseModel):
 
 @router.get("/me/ad-preferences")
 def get_ad_prefs(u: M.User = Depends(current_user)):
-    from .ads_auction import personalized
-    teen = bool((u.profile or {}).get("teen"))
-    return {"personalized": personalized(u), "canPersonalize": not teen, "hiddenAds": len(hidden_ads(u)),
+    from .ads_auction import known_adult, personalized
+    adult, teen = known_adult(u), bool((u.profile or {}).get("teen"))
+    return {"personalized": personalized(u), "canPersonalize": adult, "hiddenAds": len(hidden_ads(u)),
             "explain": "Personalized ads use only the interests you chose. Sponsored posts never use your messages, Moods, location history or "
-                       "anything private. Turn this off and you'll still see sponsored posts, ranked only by where they appear." +
-                       (" Personalized ads are always off for accounts under 18." if teen else "")}
+                       "anything private. They are off until you turn them on; off, you still see sponsored posts, ranked only by where they appear." +
+                       (" Personalized ads are always off for accounts under 18." if teen else "" if adult else " They need a date of birth that says you are 18 or more.")}
 
 @router.put("/me/ad-preferences")
 def put_ad_prefs(b: AdPrefsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .ads_auction import known_adult
     if b.personalized and (u.profile or {}).get("teen"): raise HTTPException(403, "Personalized ads are always off for accounts under 18")
+    if b.personalized and not known_adult(u): raise HTTPException(403, "Personalized ads need a date of birth that says you are 18 or more")
     soc = dict(u.social or {}); soc["adPrefs"] = {**(soc.get("adPrefs") or {}), "personalized": b.personalized}; u.social = soc
     audit(db, u.handle, "ads.prefs", f"personalized={b.personalized}"); db.commit()
     return get_ad_prefs(u)
