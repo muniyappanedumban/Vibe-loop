@@ -92,7 +92,7 @@ export function Comments({ route }: any) {
       {replyTo || editing ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.violetSoft, borderRadius: 12, padding: 10, marginTop: S.sm }}>
         <Icon name={editing ? 'text' : 'comment'} size={16} color={C.violet} />
         <Text style={[T.small, { flex: 1, color: C.ink }]} numberOfLines={1}>{editing ? 'Editing your comment' : `Replying to ${(replyTo!.user ?? creator(replyTo!.by))?.handle ?? 'comment'}`}</Text>
-        <Pressable onPress={reset} accessibilityLabel="Cancel"><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View> : null}
+        <Pressable accessibilityRole="button" onPress={reset} accessibilityLabel="Cancel"><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View> : null}
       <SuggestBar text={txt} kind="vibe" onPick={m => send(stickerToken('vibe', m))} />
       {richOn && !editing ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
         <Chip icon="image" label={busyPhoto ? 'Uploading…' : 'Photo / video'} onPress={busyPhoto ? undefined : pickPhoto} />
@@ -119,7 +119,7 @@ export function LoveTrail({ navigation }: any) {
   );
 }
 
-export function SaveStack({ navigation, route }: any) {
+export function SaveStack({ navigation, route, topSlot }: any) {
   const add = route?.params?.add as string | undefined; const [cols, setCols] = useState<any[]>([]); const [name, setName] = useState(''); const { toast, show } = useToast();
   const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [err, setErr] = useState('');
   const load = () => { if (!online()) { setPhase('offline'); return; } if (!cols.length) setPhase('loading'); call<any[]>('GET', '/collections').then(r => { setCols(r); setPhase('ok'); }).catch(e => { setErr(e?.message || 'Could not load your stacks'); setPhase('err'); }); };
@@ -132,6 +132,7 @@ export function SaveStack({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Save Stack" sub={add ? 'Pick a stack for this Drop' : 'Your collections'} />
+      {topSlot}
       <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field placeholder="New stack name (e.g. Food spots)" value={name} onChangeText={setName} maxLength={40} /></View><Btn small title="Create" style={{ marginTop: 6 }} onPress={() => name.trim() && call('POST', '/collections', { name: name.trim() }).then(() => { setName(''); load(); }).catch(e => show(e.message, 'err'))} /></View>
       {cols.map(c => (
         <Card key={c.id} style={{ marginBottom: 10 }} onPress={add ? () => call('POST', `/collections/${c.id}/items`, { postId: add }).then(() => { show(`Saved to ${c.name}`); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err')) : undefined}>
@@ -153,7 +154,7 @@ export function MoodDrop({ navigation }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title="Mood Drop" sub="Today's vibe in one emoji · lasts 24h" />
       <View style={{ alignItems: 'center', marginVertical: 12 }}><VibeMoji id={moji} size={110} /></View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4 }}>{VIBEMOJI.slice(0, 60).map(item => <Pressable key={item.id} onPress={() => setMoji(item.id)} style={{ padding: 3, borderRadius: 10, backgroundColor: moji === item.id ? C.violetSoft : 'transparent' }} accessibilityLabel={item.name}><VibeMoji id={item.id} size={30} /></Pressable>)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4 }}>{VIBEMOJI.slice(0, 60).map(item => <Pressable accessibilityRole="button" key={item.id} onPress={() => setMoji(item.id)} style={{ padding: 3, borderRadius: 10, backgroundColor: moji === item.id ? C.violetSoft : 'transparent' }} accessibilityLabel={item.name}><VibeMoji id={item.id} size={30} /></Pressable>)}</View>
       <View style={{ marginTop: S.lg }}><Field label="Say it in a few words (optional)" value={text} onChangeText={setText} maxLength={40} placeholder="locked in" /></View>
       <Btn title="Drop my mood" icon="smile" onPress={() => call('PUT', '/me/mood', { moji, text }).then(() => { show('Mood dropped for 24h'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err'))} />
     </Screen>{toast}</View>

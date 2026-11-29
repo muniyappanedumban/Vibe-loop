@@ -72,16 +72,17 @@ def make_duet(pid: str, b: DuetIn, u: M.User = Depends(current_user), db: Sessio
     if author.id != u.id:
         db.add(M.Notice(user_id=author.id, kind="social", title=f"{u.name} made a duet with your video", body=b.text[:120], route="Post", params={"postId": out["id"]}))
     audit(db, u.handle, "post.duet", f"{out['id']} of {orig.id}"); db.commit()
-    out["edit"] = np.edit
+    from .post_edit import edit_json
+    out["edit"] = edit_json(np.edit, orig.media_url)
     return {**out, "duet": {"of": orig.id, "layout": b.layout, "original": {"id": orig.id, "mediaUrl": orig.media_url, "author": author.handle}}}
 
 @router.get("/posts/{pid}/duets")
 def list_duets(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .routes_feed import can_see
+    from .routes_feed import can_see, blocked_ids
     from .serial import post_json
-    orig, _ = _original(db, pid, u)
+    orig, _ = _original(db, pid, u); blocked = blocked_ids(db, u)
     keys = [r.key for r in db.scalars(select(M.KV).where(M.KV.ns == NS)) if (r.value or {}).get("of") == orig.id]
-    posts = [p for p in (db.get(M.Post, k) for k in keys) if p and not p.hidden and can_see(db, p, u)]
+    posts = [p for p in (db.get(M.Post, k) for k in keys) if p and not p.hidden and p.author_id not in blocked and can_see(db, p, u)]
     return {"items": [post_json(db, p, u) for p in sorted(posts, key=lambda x: -x.at)][:50]}
 
 class AllowIn(BaseModel): allow: bool

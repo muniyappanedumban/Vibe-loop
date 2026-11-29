@@ -101,25 +101,26 @@ function ProfileCardB({ handle, navigation }: any) {
 function PostCardB({ postId, navigation, kind }: any) {
   const p = useObj<any>(postId ? `/posts/${encodeURIComponent(postId)}` : null);
   if (!p?.id) return null;
-  return <Card style={{ marginBottom: 8 }} onPress={() => navigation.navigate(kind === 'reel' ? 'Flicks' : 'PostDetail', { id: p.id })}>
+  return <Card style={{ marginBottom: 8 }} onPress={() => navigation.navigate('PostDetail', { id: p.id })}>
     <Text style={T.body} numberOfLines={3}>{p.text || (kind === 'reel' ? 'Flick' : 'Post')}</Text></Card>;
 }
 function StoryCardB({ userHandle, navigation }: any) {
   const u = useObj<any>(userHandle ? `/users/lookup?handle=${encodeURIComponent(userHandle)}` : null);
   if (!u?.id) return null;
-  return <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Blinks', { userId: u.id })} style={{ alignItems: 'center', marginBottom: 8, width: 72 }}>
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Open ${u.name || u.handle}'s profile`} onPress={() => navigation.navigate('CreatorProfile', { id: u.id })} style={{ alignItems: 'center', marginBottom: 8, width: 72 }}>
     <View style={{ width: 60, height: 60, borderRadius: 30, borderWidth: 2, borderColor: C.violet, alignItems: 'center', justifyContent: 'center' }}><Text style={T.h3}>{(u.name || '?')[0]}</Text></View>
     <Text style={T.small} numberOfLines={1}>{u.handle}</Text></Pressable>;
 }
-function BusinessCardB({ brandId, navigation }: any) {
+// No brand or job screen is registered yet, so these two show the facts and can't be tapped.
+function BusinessCardB({ brandId }: any) {
   const b = useObj<any>(brandId ? `/brands/${encodeURIComponent(brandId)}` : null);
   if (!b?.id) return null;
-  return <Card style={{ marginBottom: 8 }} onPress={() => navigation.navigate('BrandPage', { id: b.id })}><Row icon={"shop" as any} title={b.name} sub={b.tagline || b.city} /></Card>;
+  return <Card style={{ marginBottom: 8 }}><Row icon={"shop" as any} title={b.name} sub={b.tagline || b.city} /></Card>;
 }
-function JobCardB({ jobId, navigation }: any) {
+function JobCardB({ jobId }: any) {
   const j = useObj<any>(jobId ? `/hiring/jobs/${encodeURIComponent(jobId)}` : null);
   if (!j?.id) return null;
-  return <Card style={{ marginBottom: 8 }} onPress={() => navigation.navigate('JobDetail', { id: j.id })}><Row icon={"briefcase" as any} title={j.title} sub={[j.company?.name ?? j.company_name, j.city].filter(Boolean).join(' · ')} /></Card>;
+  return <Card style={{ marginBottom: 8 }}><Row icon={"briefcase" as any} title={j.title} sub={[j.company?.name ?? j.company_name, j.city].filter(Boolean).join(' · ')} /></Card>;
 }
 function GridB({ source, columns = 2, navigation }: any) {
   const n = Math.max(2, Math.min(4, columns | 0));
@@ -164,7 +165,7 @@ function DialogB({ p, navigation }: any) {
 function LeadFormB({ formId, navigation }: any) {
   const f = useObj<any>(formId ? `/f/${encodeURIComponent(formId)}` : null);
   if (!f) return null;
-  return <Card style={{ marginBottom: 8 }} onPress={() => navigation.navigate('LeadForm', { code: formId })}><Row icon="send" title={f.title || 'Form'} sub={f.description || 'Tap to fill in'} /></Card>;
+  return <Card style={{ marginBottom: 8 }} onPress={() => navigation.navigate('LeadFormFill', { code: formId })}><Row icon="send" title={f.name || 'Form'} sub={f.purpose || 'Tap to fill in'} /></Card>;
 }
 function SearchBarB({ placeholder, scope, navigation }: any) {
   return <Pressable accessibilityRole="search" onPress={() => navigation.navigate('Search', scope ? { scope } : {})} style={{ borderRadius: 14, backgroundColor: C.surface, padding: 12, marginBottom: 10 }}><Text style={[T.small, { color: C.inkSoft }]}>{placeholder || 'Search'}</Text></Pressable>;

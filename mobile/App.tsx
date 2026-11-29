@@ -1,3 +1,5 @@
+import { tabAlias, canonicalTab, isTab } from './src/lib/tabs';
+import { LaunchSplash, splashFor } from './src/components/LaunchSplash';
 import { GroupInvites } from './src/chat/screens/GroupInvites';
 import React, { useEffect, useState } from 'react';
 import { useBackNav } from './src/lib/backNav';
@@ -42,12 +44,14 @@ import { Learn } from './src/screens/LevelUp';
 import { IconKitScreen } from './src/screens/IconKitScreen';
 import { Live } from './src/screens/LiveLane';
 import { Vault } from './src/screens/Keepers';
+import { SpacesHub, WorkHub } from './src/screens/NavV2Hubs';
 import { Explore } from './src/screens/Discover';
 import { Notifications, Settings } from './src/screens/System';
 import { SecurityCenter, TwoFactor, Devices, AccountActivity } from './src/screens/Security';
 import { DeleteAccount, MyData, AccountStanding } from './src/screens/Privacy';
 import { GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival } from './src/screens/Addons';
 import { ADDON_SCREENS } from './src/screens/extras/index';
+import { MenuHost } from './src/components/MenuHost';
 import { AppErrorBoundary, SlowNetworkPill, UpdateNote } from './src/components/SystemStates';
 import { StepUpHost } from './src/components/StepUpHost';
 import { Home, Motion, Sparks, NewPost } from './src/screens/Social';
@@ -91,12 +95,15 @@ const SocialTab = createBottomTabNavigator();
 const ChatTab = createBottomTabNavigator();
 export const navRef = createNavigationContainerRef<any>();
 // Promotion Centre hosts need the current screen (never interrupt calls/sign-in/payments) and the Glow/Hush module.
-const trackRoute = () => { const r = navRef.getCurrentRoute(); useRoute.setState({ name: r?.name ?? null, module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
-setNavigator((route, params) => { try { (navRef as any).navigate(route, params); } catch {} });
+const trackRoute = () => { const r = navRef.getCurrentRoute(); useRoute.setState({ name: canonicalTab(r?.name ?? null), module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
+setNavigator((route, params) => { try { const r = tabAlias(route); if (isTab(SOCIAL_TABS, r)) (navRef as any).navigate('Main', { screen: r, params }); else if (isTab(CHAT_TABS, r)) (navRef as any).navigate('ChatMain', { screen: r, params }); else (navRef as any).navigate(route, params); } catch {} });
 useSession.subscribe(s => useRoute.setState({ module: s.module === 'chat' ? 'chat' : 'social' }));
 
-const SOCIAL_TABS: Record<string, React.ComponentType<any>> = { Home, Explore, Create: NewPost, Motion, Profile };
-const CHAT_TABS: Record<string, React.ComponentType<any>> = { Chats: ChatList, Friends, Vibes, Towns, ChatMe };
+// V2 §0.2 tab keys (Today/Spaces/Me, Inbox/Rooms/Work/VaultTab/HushMe) appear only when the server sends them (features.navV2).
+const SOCIAL_TABS: Record<string, React.ComponentType<any>> = { Home, Explore, Create: NewPost, Motion, Profile, Today: Home, Spaces: SpacesHub, Me: Profile };
+const CHAT_TABS: Record<string, React.ComponentType<any>> = { Chats: ChatList, Friends, Vibes, Towns, ChatMe, Inbox: ChatList, Rooms: Towns, Work: WorkHub, VaultTab: gate('HushVault', HushVault), HushMe: ChatMe };  // VaultTab: the stack already has 'Vault' (Glow saved) and 'HushVault'
+/** Old tab deep links (?s=Home, vibeloop://open/Chats) land on the V2 tab that replaced them. */
+// (tabAlias lives in src/lib/tabs.ts so screens can use it too)
 // Stack screens: every one is wrapped by gate(key) so the server config can switch it off per country/zone/slab.
 const STACK: Record<string, React.ComponentType<any>> = {
   HushSettings: needs('hushSettings', Hush.HushSettings), HushProfile: needs('hushSettings', Hush.HushProfile), HushPrivacy: needs('hushSettings', Hush.HushPrivacy), HushBlocked: needs('hushSettings', Hush.HushBlocked), HushNotifications: needs('hushSettings', Hush.HushNotifications), HushChats: needs('hushSettings', Hush.HushChats), HushArchive: needs('hushSettings', Hush.HushArchive), HushCalls: needs('hushSettings', Hush.HushCalls), HushSecurity: needs('hushSettings', Hush.HushSecurity), HushStorage: needs('hushSettings', Hush.HushStorage), HushAbout: needs('hushSettings', Hush.HushAbout), HushVault, BlinkChain, WatchParty, Personas, Drafts,
@@ -133,7 +140,7 @@ import('./src/lib/push').then(m => m.startPushAuto(navRef as any)).catch(() => {
 const GATED = Object.fromEntries(Object.entries(STACK).map(([k, Comp]) => [k, gate(k, Comp)]));
 
 /** Web /app/?s=<Tab>: the tab navigators remount when config arrives (key = tab list), which dropped a deep-linked tab back to the first one. */
-const deepTab = (items: { key: string }[]) => { const w = qs()?.get('s'); return w && items.some(i => i.key === w) ? w : undefined; };
+const deepTab = (items: { key: string }[]) => { const q0 = qs()?.get('s'); const w = q0 ? tabAlias(q0) : q0; return w && items.some(i => i.key === w) ? w : undefined; };
 function SocialTabs() {
   const cfg = useConfig(s => s.cfg); const items = navItems(cfg, 'social').filter(i => SOCIAL_TABS[i.key]);
   return (
@@ -161,8 +168,8 @@ function ChatTabs() {
 const qs = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null);
 
 export default function App() {
+  const [ready, setReady] = useState(false); const [splashDone, setSplashDone] = useState(false);
   useBackNav(navRef);  // EM-05-016 admin-configured back on the home screens
-  const [ready, setReady] = useState(false);
   useEffect(() => {
     const wait = (p: any) => (p.hasHydrated() ? Promise.resolve() : new Promise<void>(r => p.onFinishHydration(() => r())));
     Promise.all([wait(useStore.persist), wait(useSession.persist), wait(useConfig.persist), loadToken()]).then(() => {
@@ -176,8 +183,9 @@ export default function App() {
     return () => { sub.remove(); clearInterval(pulse); };
   }, []);
   const mode = useSession(s => s.mode); const module = useSession(s => s.module); const modules = useConfig(s => s.cfg.modules);
-  if (!ready) return <View style={{ flex: 1, backgroundColor: C.ink }} />;
-  const q = qs(); const target = q?.get('s');
+  useEffect(() => { if (ready && !splashDone) { const t = setTimeout(() => setSplashDone(true), splashFor(module) ? 1200 : 0); return () => clearTimeout(t); } }, [ready]);
+  if (!ready || !splashDone) return <LaunchSplash module={module} onDone={ready ? () => setSplashDone(true) : undefined} />;
+  const q = qs(); const rawTarget = q?.get('s'); const target = rawTarget ? tabAlias(rawTarget) : rawTarget;
   const chatRoot = module === 'chat' && modules.chat !== false && mode === 'online';
   const root = chatRoot ? 'ChatMain' : 'Main';
   const initial = target === 'Onboarding' || target === 'SignIn' ? target : !target && mode === 'none' ? 'Onboarding' : root;
@@ -208,6 +216,7 @@ export default function App() {
       <InAppHost />
       <PromoInterstitial />
       <StepUpHost />
+      <MenuHost navigate={r0 => { try { const r = tabAlias(r0); (navRef as any).navigate(...(isTab(SOCIAL_TABS, r) ? ['Main', { screen: r }] : isTab(CHAT_TABS, r) ? ['ChatMain', { screen: r }] : [r])); } catch {} }} />
       <SlowNetworkPill />
       <UpdateNote />
       <GateOverlay />

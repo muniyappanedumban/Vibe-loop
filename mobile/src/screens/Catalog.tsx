@@ -1,4 +1,5 @@
 // What's In — the feature catalog (PRD 200 · Glow×Hush 150 · Gen-Z Drops). Admin can switch this screen off.
+import { tabAlias } from '../lib/tabs';
 import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -18,7 +19,7 @@ import { signOut, refresh } from '../lib/sync';
 
 const TABS = ['Home', 'Explore', 'Create', 'Motion', 'Profile'];
 const DEFAULT_PARAMS: Record<string, any> = { PageView: { slug: 'help-hub' }, CreatorProfile: { id: 'u1' }, ProductView: { id: 'prod_u1_presets' }, ContentHub: {}, Blog: { module: 'glow' }, LoopDetail: { id: 'l1' }, ReleaseGate: { id: 'l1' }, FanReact: { id: 'l1' }, Props: { to: 'u1' } };
-const go = (navigation: any, r?: string) => r && r !== 'Admin' && (TABS.includes(r) ? navigation.navigate('Main', { screen: r }) : ['Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe'].includes(r) ? navigation.navigate('ChatMain', { screen: r }) : navigation.navigate(r, DEFAULT_PARAMS[r]));
+const go = (navigation: any, r?: string) => r && r !== 'Admin' && (TABS.includes(r) ? navigation.navigate('Main', { screen: tabAlias(r) }) : ['Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe'].includes(r) ? navigation.navigate('ChatMain', { screen: tabAlias(r) }) : navigation.navigate(r, DEFAULT_PARAMS[r]));
 export function Features({ navigation, route }: any) {
   const [q, setQ] = useState(''); const [open, setOpen] = useState<string | null>(route?.params?.tab === 'social' ? 'home' : PRD_GROUPS[0]);
   const [tab, setTab] = useState<'prd' | 'social' | 'genz'>(route?.params?.tab === 'social' ? 'social' : route?.params?.tab === 'genz' ? 'genz' : 'prd');
@@ -49,7 +50,7 @@ export function Features({ navigation, route }: any) {
           {isOpen ? fs.map(f => (
             <Pressable key={f.n} onPress={() => go(navigation, f.route)} style={s.feat}>
               <View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>{f.n}. {f.name}</Text>{f.route ? <Text style={T.small}>{f.route === 'Admin' ? 'Staff admin panel' : `Screen: ${f.route}`}</Text> : null}</View>
-              {f.route === 'Admin' ? <Tag label="ADMIN" color={C.violet} bg={C.violetSoft} /> : f.route ? <Tag label="PREVIEW" color="#12A27C" bg={C.mintSoft} /> : <Tag label="PLANNED" color={C.inkSoft} bg="#ECE9F5" />}
+              {f.route === 'Admin' ? <Tag label="ADMIN" color={C.violet} bg={C.violetSoft} /> : f.route ? <Tag label="PREVIEW" color="#0D795C" bg={C.mintSoft} /> : <Tag label="PLANNED" color={C.inkSoft} bg="#ECE9F5" />}
             </Pressable>)) : null}
         </Card>); }) : null}
       {tab === 'genz' ? (['Glow', 'Hush', 'Both'] as const).map(m => { const fs = GENZ.filter(f => f.module === m && (f.name + f.desc).toLowerCase().includes(q.toLowerCase())); if (!fs.length) return null; return (
@@ -57,7 +58,7 @@ export function Features({ navigation, route }: any) {
           <Text style={T.h3}>{m === 'Both' ? 'Glow × Hush' : m} · {fs.filter(f => f.route).length}/{fs.length} live</Text>
           {fs.map(f => <Pressable key={f.n} onPress={() => go(navigation, f.route)} style={s.feat}>
             <View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>{f.name}</Text><Text style={T.small}>{f.desc}</Text></View>
-            {f.route ? <Tag label="LIVE" color="#12A27C" bg={C.mintSoft} /> : <Tag label="PLANNED" color={C.inkSoft} bg="#ECE9F5" />}
+            {f.route ? <Tag label="LIVE" color="#0D795C" bg={C.mintSoft} /> : <Tag label="PLANNED" color={C.inkSoft} bg="#ECE9F5" />}
           </Pressable>)}
         </Card>); }) : null}
       {tab === 'social' ? SECTIONS.map(sec => { const fs = sec.features.filter(f => (f.name + f.desc).toLowerCase().includes(q.toLowerCase())); if (!fs.length) return null; const isOpen = open === sec.key || !!q; return (
@@ -71,7 +72,7 @@ export function Features({ navigation, route }: any) {
             <Pressable key={f.n} onPress={() => go(navigation, f.route)} style={s.feat}>
               <View style={[s.fIcon, { backgroundColor: sec.color + '1A' }]}><Icon name={f.icon} size={18} color={sec.color === '#0E1838' ? C.ink : sec.color} /></View>
               <View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>{f.n}. {f.name}</Text><Text style={T.small}>{f.desc}</Text></View>
-              {f.same ? <Tag label={`SAME AS #${f.same}`} color={C.pink} bg={C.pinkSoft} /> : f.route ? <Tag label="PREVIEW" color="#12A27C" bg={C.mintSoft} /> : <Tag label="PLANNED" color={C.inkSoft} bg="#ECE9F5" />}
+              {f.same ? <Tag label={`SAME AS #${f.same}`} color={C.pink} bg={C.pinkSoft} /> : f.route ? <Tag label="PREVIEW" color="#0D795C" bg={C.mintSoft} /> : <Tag label="PLANNED" color={C.inkSoft} bg="#ECE9F5" />}
             </Pressable>)) : null}
         </Card>); }) : null}
     </Screen>

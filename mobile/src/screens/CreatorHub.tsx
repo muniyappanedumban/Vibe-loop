@@ -12,12 +12,13 @@ import { DSwitch, switchModule } from '../components/ModuleSwitch';
 import { useFeature, useT, useConfig, loadConfig } from '../lib/config';
 import { Header } from '../components/UI';
 import { call, online } from '../lib/api';
+import { glowUnread } from '../lib/counts';
 
 /** Creator Studio dashboard (the original VibeLoop command centre). Every tile respects admin Screen Switches. */
 export default function CreatorHub({ navigation }: any) {
   const screensCfg = useConfig(s => s.cfg.screens); const on = (k: string) => screensCfg[k] !== false;
   const st = useStore(); const showSwitch = useFeature('dswitch'); const tr = useT(); const banner = useConfig(s => s.cfg.banner); const lang = useConfig(s => s.cfg.resolvedFor.lang);
-  const unread = st.notices.filter(n => !n.read).length;
+  const unread = glowUnread(st.notices as any);
   const live = st.loops.filter(l => l.status === 'testing');
   const hero = live[0];
   const sc = hero ? loopScore(hero) : null;
@@ -106,7 +107,7 @@ export default function CreatorHub({ navigation }: any) {
       <Section title="On your plate" action={`${ready.length + st.notices.filter(n => n.kind === 'approval' && !n.read).length} items`}>
         {ready.map(l => (
           <Card key={l.id} style={{ marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={() => navigation.navigate('ReleaseGate', { id: l.id })}>
-            <View style={[s.pendIcon, { backgroundColor: C.mintSoft }]}><Icon name="shield" color="#12A27C" /></View>
+            <View style={[s.pendIcon, { backgroundColor: C.mintSoft }]}><Icon name="shield" color="#0D795C" /></View>
             <View style={{ flex: 1 }}><Text style={T.h3}>Ready for release gate</Text><Text style={T.small}>{l.title} cleared {l.minScore}</Text></View>
             <Icon name="chevron" color={C.inkSoft} />
           </Card>

@@ -101,7 +101,7 @@ export function Blog({ navigation, route }: any) {
 }
 
 const CATS: [string, string][] = [['harassment', 'Harassment'], ['violation', 'Rule violation'], ['scam', 'Scam / fraud'], ['impersonation', 'Impersonation'], ['collab_dispute', 'Collab dispute'], ['complaint', 'Complaint'], ['self_harm', 'Someone may be at risk'], ['intimate_imagery', 'Private or morphed images of me'], ['grievance', 'Grievance (to the Grievance Officer)'], ['other', 'Other']];
-export function SpeakUp({ route }: any) {
+export function SpeakUp({ route, navigation }: any) {
   const [tab, setTab] = useState<'new' | 'mine'>(route?.params?.tab === 'mine' ? 'mine' : 'new'); const [cat, setCat] = useState(route?.params?.category ?? 'harassment');
   const [details, setDetails] = useState(''); const [urgent, setUrgent] = useState(false); const [mine, setMine] = useState<any[]>([]); const { toast, show } = useToast();
   const target = route?.params?.target as { type: string; id: string } | undefined;
@@ -119,10 +119,10 @@ export function SpeakUp({ route }: any) {
         {cat === 'self_harm' ? <Card style={{ borderColor: C.danger, marginBottom: 10 }}><Text style={{ fontWeight: '700' }}>If someone is in immediate danger, call 112 now.</Text><Btn small kind="danger" title="Call 112" style={{ marginTop: 8 }} onPress={() => Linking.openURL('tel:112')} /></Card> : null}
         {target ? <Tag label={`ABOUT ${target.type.toUpperCase()}`} /> : null}
         <View style={{ marginTop: 8 }}><Field label="Details" value={details} onChangeText={setDetails} multiline maxLength={2000} placeholder="What happened? Include @IDs, dates, anything that helps." /></View>
-        <Row icon="bolt" title="Mark as urgent" right={<Pressable onPress={() => setUrgent(!urgent)} accessibilityRole="switch" accessibilityState={{ checked: urgent }}><Tag label={urgent ? 'URGENT' : 'NORMAL'} color={urgent ? '#fff' : C.inkSoft} bg={urgent ? C.danger : C.line} /></Pressable>} />
+        <Row icon="bolt" title="Mark as urgent" right={<Pressable onPress={() => setUrgent(!urgent)} accessibilityRole="switch" accessibilityState={{ checked: urgent }} aria-checked={urgent}><Tag label={urgent ? 'URGENT' : 'NORMAL'} color={urgent ? '#fff' : C.inkSoft} bg={urgent ? C.danger : C.line} /></Pressable>} />
         <Btn title="Send report" icon="flag" onPress={() => { if (details.trim().length < 10) return show('Add a few more details', 'err'); call<any>('POST', '/speakup', { category: cat, targetType: target?.type ?? 'none', targetId: target?.id, details: details.trim(), urgent: urgent || cat === 'self_harm' }).then(r => { show(`Ticket ${r.ticket} opened`); setDetails(''); setTab('mine'); }).catch(e => show(e.message, 'err')); }} />
       </>) : (<>
-        {mine.map(t => <Card key={t.id} style={{ marginBottom: 8 }}><Row icon="flag" title={`${t.ticket} · ${t.category.replace('_', ' ')}`} sub={`${t.status}${t.sla?.resolveDueAt && !t.sla?.resolvedAt ? ` · we'll reply by ${new Date(t.sla.resolveDueAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}${t.sla.resolveOverdue ? ' (overdue)' : ''}` : ''}${t.note ? ' · ' + t.note : ''} · ${ago(t.at)}`} right={t.priority === 'urgent' ? <Tag label="URGENT" color="#fff" bg={C.danger} /> : undefined} />
+        {mine.map(t => <Card key={t.id} style={{ marginBottom: 8 }} onPress={['account', 'login', 'payment', 'ads_billing', 'technical', 'privacy_help', 'feature_request', 'feedback'].includes(t.category) ? () => navigation.navigate('SupportTicket', { id: t.id }) : undefined}><Row icon="flag" title={`${t.ticket} · ${t.category.replace('_', ' ')}`} sub={`${t.status}${t.sla?.resolveDueAt && !t.sla?.resolvedAt ? ` · we'll reply by ${new Date(t.sla.resolveDueAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}${t.sla.resolveOverdue ? ' (overdue)' : ''}` : ''}${t.note ? ' · ' + t.note : ''} · ${ago(t.at)}`} right={t.priority === 'urgent' ? <Tag label="URGENT" color="#fff" bg={C.danger} /> : undefined} />
           {['actioned', 'closed'].includes(t.status) ? (t.rating ? <Text style={[T.small, { marginTop: 4 }]}>You rated this {'★'.repeat(t.rating.stars)}{'☆'.repeat(5 - t.rating.stars)}</Text>
             : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}><Text style={T.small}>How did we do?</Text>
               {[1, 2, 3, 4, 5].map(n => <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${n} star${n > 1 ? 's' : ''}`} hitSlop={6}
@@ -156,12 +156,12 @@ export function CreatorProfile({ navigation, route }: any) {
   const inWork = !!work?.ids.includes(id);
   const toggleWork = () => { if (!work) return; const ids = inWork ? work.ids.filter(x => x !== id) : [...work.ids, id];
     call<any>('PUT', '/me/personas', { close: work.all.close, work: work.all.work, workIds: ids }).then(r => { setWork({ ids: r.workIds, all: r }); show(inWork ? 'They now see your public face' : work.all.work ? 'They now see your work face' : 'Added — set up your work face in Personas'); }).catch(e => show(e.message, 'err')); };
-  const [more, setMore] = useState(false); const [blockSure, setBlockSure] = useState(false); const [restricted, setRestricted] = useState(false);
+  const [more, setMore] = useState(false); const [dmGate, setDmGate] = useState<null | 'ask' | 'sent'>(null); const [blockSure, setBlockSure] = useState(false); const [restricted, setRestricted] = useState(false);
   useEffect(() => { setRestricted(!!srv?.user?.restricted); }, [srv?.user?.restricted]);
   const fl0 = followLabel(so, id); const fl = fl0 === 'Follow' && srv?.user?.followState === 'requested' ? 'Requested' : fl0; const following = fl !== 'Follow';
   return (
     <View style={{ flex: 1 }}><Screen pad={false}>
-      <ProfileHero onMutuals={undefined} onStat={k => navigation.push('FollowList', { uid: srv?.user?.id ?? id, tab: k === 'following' ? 'following' : 'followers', name: shown.name })}
+      <ProfileHero onMutuals={undefined} tag={srv?.user?.tagline ? String(srv.user.tagline).toUpperCase() : undefined} onStat={k => navigation.push('FollowList', { uid: srv?.user?.id ?? id, tab: k === 'following' ? 'following' : 'followers', name: shown.name })}
         user={{ name: shown.name, handle: `${c.handle}${c.city ? ` · ${c.city}` : ''}${face && face.face !== 'public' ? ` · ${face.face === 'close' ? 'Inner Circle face' : 'Work face'}` : ''}`, hue: c.hue, avatar: (c as any).avatar, cover: srv?.user?.cover,
           profileVideo: srv?.user?.profileVideo, pronouns: srv?.user?.pronouns, posts: srv?.user?.posts ?? posts.length, followers: srv?.user?.followers ?? 0, following: srv?.user?.following ?? 0, mutuals: srv?.user?.mutuals, mutualFriends: srv?.user?.mutualFriends }}
         top={<View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between' }}><IconBtn dark name="back" label="Back" onPress={() => navigation.goBack()} /><IconBtn dark name="more" label="More options" onPress={() => setMore(m => !m)} /></View>} />
@@ -173,16 +173,19 @@ export function CreatorProfile({ navigation, route }: any) {
         <Row icon="flag" tint={C.danger} title="Report" sub="Harassment, impersonation, spam" onPress={() => { setMore(false); navigation.navigate('SpeakUp', { target: { type: 'user', id } }); }} />
       </Card> : null}
       {shown.bio ? <Text style={{ lineHeight: 20, marginTop: S.md }}>{shown.bio}</Text> : null}
+      {(srv?.user?.links ?? []).length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>{(srv!.user.links as string[]).filter(l => /^https?:\/\//i.test(l)).map(l => <Text key={l} style={{ color: C.violet, fontWeight: '700' }} onPress={() => Linking.openURL(l).catch(() => {})} accessibilityRole="link" numberOfLines={1}>🔗 {l.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')}</Text>)}</View> : null}
       {v.count ? <Text style={[T.small, { marginTop: 4 }]}>Vouched {Number(v.avg).toFixed(1)}★ by {v.count}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
         <Btn small title={fl} kind={following ? 'ghost' : 'prism'} style={{ flex: 1 }} onPress={() => so.follow(id)} />
-        {online() ? <Btn small kind="ink" title="Message" icon="chat" style={{ flex: 1 }} onPress={() => chat.newConv([id]).then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(e => show(e.message, 'err'))} /> : null}
+        {online() ? <Btn small kind="ink" title={dmGate === 'sent' ? 'Friend request sent' : dmGate === 'ask' ? 'Send friend request' : 'Message'} icon={dmGate ? 'user' : 'chat'} disabled={dmGate === 'sent'} style={{ flex: 1 }}
+          onPress={() => dmGate === 'ask' ? chat.friendRequest(c.handle).then(() => { setDmGate('sent'); show('Friend request sent — you can chat once they accept'); }).catch(e => show(e.message, 'err'))
+            : chat.newConv([id]).then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(e => { if (e.status === 403 && /friends/i.test(e.message ?? '')) { setDmGate('ask'); show(e.message); } else show(e.message, 'err'); })} /> : null}
       </View>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
         {f.money && f.tips ? <Btn small kind="ghost" title="Send Props" icon="star" style={{ flex: 1 }} onPress={() => navigation.navigate('Props', { to: id })} /> : null}
         {f.money && f.store ? <Btn small kind="ghost" title="Their Kiosk" icon="shop" style={{ flex: 1 }} onPress={() => navigation.navigate('Stash', { creator: id })} /> : null}
       </View>
-      {personasOn && work && online() ? <Pressable onPress={toggleWork} accessibilityRole="switch" accessibilityState={{ checked: inWork }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
+      {personasOn && work && online() ? <Pressable onPress={toggleWork} accessibilityRole="switch" accessibilityState={{ checked: inWork }} aria-checked={inWork} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
         <Icon name="shop" size={16} color={inWork ? C.violet : C.inkSoft} /><Text style={{ fontWeight: '700', color: inWork ? C.violet : C.inkSoft }}>{inWork ? 'They see your work face · tap to undo' : 'Show them my work face'}</Text></Pressable> : null}
       {hl.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingVertical: 4 }} style={{ marginTop: S.lg }}>
         {hl.map(h => <Pressable key={h.id} onPress={() => navigation.navigate('Highlights', { userId: id })} style={{ alignItems: 'center', width: 70 }} accessibilityRole="button" accessibilityLabel={`Highlight ${h.title}`}>
@@ -194,13 +197,13 @@ export function CreatorProfile({ navigation, route }: any) {
       </ScrollView> : null}
       <Section title={`Drops · ${srv?.user?.posts ?? posts.length}`}>
         {srv?.locked ? <Text style={T.small}>This profile is private — follow to see their Drops.</Text> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{posts.map(p => <Pressable key={p.id} style={{ width: '32%' }} onPress={() => navigation.navigate('Comments', { id: p.id })}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable>)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{posts.map(p => <Pressable key={p.id} style={{ width: '32%' }} onPress={() => navigation.navigate('PostDetail', { id: p.id })}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable>)}</View>
       </Section>
       <ShopShelf creatorId={id} navigation={navigation} />
       {f.vouches !== false ? <Section title={`Vouches · ${v.count}`}>
         {v.items.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '700' }}>{'★'.repeat(x.rating)}{'☆'.repeat(5 - x.rating)} · {x.by?.handle ?? ''}</Text><Text style={{ marginTop: 4 }}>{x.text}</Text><Text style={[T.small, { marginTop: 4 }]}>{x.context === 'collab' ? 'Collab' : 'Creator'} · {ago(x.at)}</Text></Card>)}
         {online() ? <Card><Text style={T.tiny}>VOUCH FOR {c.name.split(' ')[0].toUpperCase()}</Text>
-          <View style={{ flexDirection: 'row', gap: 4, marginVertical: 8 }}>{[1, 2, 3, 4, 5].map(n => <Pressable key={n} onPress={() => setRating(n)} accessibilityLabel={`${n} stars`}><Text style={{ fontSize: 26, color: n <= rating ? C.violet : C.line }}>★</Text></Pressable>)}</View>
+          <View style={{ flexDirection: 'row', gap: 4, marginVertical: 8 }}>{[1, 2, 3, 4, 5].map(n => <Pressable accessibilityRole="button" key={n} onPress={() => setRating(n)} accessibilityLabel={`${n} stars`}><Text style={{ fontSize: 26, color: n <= rating ? C.violet : C.line }}>★</Text></Pressable>)}</View>
           <Field value={txt} onChangeText={setTxt} placeholder="What was it like to collab / follow them?" maxLength={500} multiline />
           <Btn small title="Post vouch" onPress={() => call('POST', '/vouches', { userId: id, rating, text: txt.trim(), context: 'collab' }).then(() => { setTxt(''); show('Vouch posted'); load(); }).catch(e => show(e.message, 'err'))} />
           <Text style={[T.small, { marginTop: 6 }]}>Only people who've actually interacted with them can vouch.</Text></Card> : null}
@@ -285,8 +288,9 @@ function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; naviga
       <Field value={q} onChangeText={setQ} placeholder="Search help (e.g. reset password, refund)" />
       {res ? <Card style={{ marginBottom: 12 }}>{res.items.length ? res.items.map(i => <Row key={i.slug} icon="book" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)
         : <Text style={T.small}>No articles matched.</Text>}
-        {res.contactSupport ? <Btn small kind="ghost" icon="flag" title="Contact support" onPress={() => navigation.navigate('SpeakUp')} style={{ marginTop: 8 }} /> : null}</Card> : null}
+        {res.contactSupport ? <Btn small kind="ghost" icon="flag" title="Contact support" onPress={() => navigation.navigate('ContactSupport', { module })} style={{ marginTop: 8 }} /> : null}</Card> : null}
       <AvailabilityBadge />
+      <Btn icon="chat" title="Contact support" style={{ marginBottom: 12 }} onPress={() => navigation.navigate('ContactSupport', { module })} />
       <SupportContacts module={module} />
       {home.popular?.length ? <Section title="Popular"><Card>{home.popular.slice(0, 6).map(i => <Row key={i.slug} icon="spark" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)}</Card></Section> : null}
       {home.categories?.length ? <Section title="Topics"><Card>{home.categories.map(c => <View key={c.id}>
@@ -311,7 +315,7 @@ export function HelpArticle({ navigation, route }: any) {
         {(a.actions ?? []).length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{a.actions.map((x: any) => <Btn key={x.route} small title={x.label} onPress={() => { try { navigation.navigate(x.route); } catch {} }} />)}</View> : null}
         <Card style={{ marginBottom: 12 }}><Text style={T.h3}>Was this helpful?</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Chip label="👍 Yes" active={voted === true} onPress={() => vote(true)} /><Chip label="👎 No" active={voted === false} onPress={() => vote(false)} /></View>
-          {voted === false ? <Btn small kind="ghost" icon="flag" title="Contact support" style={{ marginTop: 8 }} onPress={() => navigation.navigate('SpeakUp')} /> : null}</Card>
+          {voted === false ? <Btn small kind="ghost" icon="flag" title="Contact support" style={{ marginTop: 8 }} onPress={() => navigation.navigate('ContactSupport')} /> : null}</Card>
         {(a.related ?? []).length ? <Section title="Related"><Card>{a.related.map((r: any) => <Row key={r.slug} icon="book" title={r.title} onPress={() => navigation.push('HelpArticle', { slug: r.slug })} />)}</Card></Section> : null}
       </>}
     </Screen>{toast}</View>

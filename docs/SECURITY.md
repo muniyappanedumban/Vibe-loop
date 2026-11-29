@@ -82,7 +82,7 @@ JSON request log (request id, method, path without query, status, ms, user id). 
 9. Payment webhook secrets set in Admin → Plugs; provider dashboards point at `https://…/webhooks/{razorpay|cashfree}`; test with a sandbox payment.
 10. Change the seeded demo passwords / remove demo accounts (`seed.py` is for dev only).
 11. Ship logs to a central store with retention limits; alert on 5xx rate, 429 spikes, webhook 401s, `rate limiter: redis unavailable`.
-12. Run `pytest` against a staging DB before each release.
+12. Run `pytest` before each release against a **throwaway local** Postgres only. The tests drop and recreate every table: never point them at staging, production or any database you want to keep (`backend/tests/db_guard.py` refuses other machines).
 
 ## v6 realtime parity (see API_V6_REALTIME_PARITY.md)
 - `/ws` authenticates exactly like REST (signature, expiry, token version, suspension); frames ≤ 64 KB, 30/s per socket.

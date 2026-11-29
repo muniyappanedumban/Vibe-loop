@@ -1,5 +1,7 @@
 import os
-os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://localhost/vibeloop_test")
+import pytest
+from tests.db_guard import apply as _guard
+if _refused := _guard(os.environ): pytest.exit(_refused, returncode=4)   # before the app is imported or anything connects
 os.environ.setdefault("SANDBOX_MONEY", "0")  # tests exercise the real "not configured" paths; sandbox tests switch it on explicitly
 # Parallel runs (pytest -n N): every xdist worker gets its own database (<name>_gw0, _gw1, …) so the per-test
 # drop/create/seed in the `client` fixture never races another worker. Created on first use; tables come from create_all.
@@ -11,7 +13,6 @@ if os.environ.get("PYTEST_XDIST_WORKER"):
         if not _c.execute("select 1 from pg_database where datname = %s", (_name,)).fetchone():
             _c.execute(f'create database "{_name}"')
     os.environ["DATABASE_URL"] = _u.set(database=_name).render_as_string(hide_password=False)
-import pytest
 from fastapi.testclient import TestClient
 from app import seed
 from app.main import app
@@ -39,3 +40,11 @@ def login(c, email):
 def riya(client): return login(client, "riya@vibeloop.app")
 @pytest.fixture()
 def admin(client): return login(client, "admin@vibeloop.app")
+
+
+def plans_on(c, admin):
+    """The seeded demo plans (₹99 Backstage, ₹299 Creator Pro) start OFF — sandbox items until an admin turns them on
+    (pricing audit P-03). Tests that sell plans switch them on through the real admin endpoint."""
+    ps = c.get("/admin/money/plans", headers=admin).json()
+    r = c.put("/admin/money/plans", headers=admin, json=[{**{k: p[k] for k in ("id", "name", "perks", "period", "prices", "sort")}, "active": True} for p in ps])
+    assert r.status_code == 200, r.text

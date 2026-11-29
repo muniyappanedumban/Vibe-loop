@@ -4,6 +4,7 @@ import { Screen, Header, Card, Bar, Btn, Tag } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { C, T } from '../theme/tokens';
 import { useOutbox, retry, discard, flush } from '../lib/outbox';
+import { sendHelp } from '../lib/sendError';
 import { useSession } from '../lib/api';
 
 export function OutboxScreen() {
@@ -11,20 +12,20 @@ export function OutboxScreen() {
   const mine = items.filter(i => i.account === me);
   return (
     <Screen>
-      <Header title="Outbox" sub={online ? 'Online · sending queued items' : 'Offline · items wait here safely'} right={<Tag label={online ? 'ONLINE' : 'OFFLINE'} color={online ? '#12A27C' : C.tangerine} bg={online ? C.mintSoft : '#FFF1E6'} />} />
+      <Header title="Outbox" sub={online ? 'Online · sending queued items' : 'Offline · items wait here safely'} right={<Tag label={online ? 'ONLINE' : 'OFFLINE'} color={online ? '#0D795C' : C.tangerine} bg={online ? C.mintSoft : '#FFF1E6'} />} />
       {mine.map(i => (
         <Card key={i.id} style={{ marginBottom: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Icon name={i.kind === 'msg' ? (i.file ? 'download' : 'chat') : i.kind === 'spark' ? 'clock' : 'image'} color={C.violet} />
-            <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{i.label}</Text><Text style={T.small}>{i.status === 'failed' ? `Failed — ${i.error}` : i.status === 'sending' ? 'Sending…' : i.error ?? 'Queued'}{i.file?.size ? ` · ${(i.file.size / 1048576).toFixed(1)} MB` : ''}</Text></View>
+            <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{i.label}</Text><Text style={T.small}>{i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : i.status === 'sending' ? 'Sending…' : i.error ?? 'Queued'}{i.file?.size ? ` · ${(i.file.size / 1048576).toFixed(1)} MB` : ''}</Text></View>
           </View>
-          {i.file && i.progress != null ? <View style={{ marginTop: 10 }}><Bar pct={i.progress * 100} /><Text style={[T.small, { marginTop: 4 }]}>{Math.round(i.progress * 100)}% uploaded · resumes where it stopped</Text></View> : null}
+          {i.file && i.progress != null && i.status !== 'failed' ? <View style={{ marginTop: 10 }}><Bar pct={i.progress * 100} /><Text style={[T.small, { marginTop: 4 }]}>{Math.round(i.progress * 100)}% uploaded · resumes where it stopped</Text></View> : null}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
             {i.status === 'failed' ? <Btn small title="Retry" icon="undo" onPress={() => retry(i.id)} style={{ flex: 1 }} /> : null}
             <Btn small kind="ghost" title="Discard" icon="trash" onPress={() => discard(i.id)} style={{ flex: 1 }} />
           </View>
         </Card>))}
-      {!mine.length ? <Card style={{ alignItems: 'center', gap: 6 }}><Icon name="check" size={32} color="#12A27C" /><Text style={T.h3}>All sent</Text><Text style={T.small}>Anything you create offline waits here and sends itself.</Text></Card> : null}
+      {!mine.length ? <Card style={{ alignItems: 'center', gap: 6 }}><Icon name="check" size={32} color="#0D795C" /><Text style={T.h3}>All sent</Text><Text style={T.small}>Anything you create offline waits here and sends itself.</Text></Card> : null}
       <Btn kind="ghost" title="Try sending now" icon="send" style={{ marginTop: 12 }} onPress={() => flush()} />
     </Screen>
   );
