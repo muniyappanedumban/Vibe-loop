@@ -8,7 +8,7 @@ from . import seed_password as SP
 DEMO_PASSWORD = SP.from_env()  # SEED_PASSWORD; "" = every seeded account gets its own random password nobody sees
 
 def run(reset=False):
-    SP.check(DEMO_PASSWORD, reset)
+    SP.check(DEMO_PASSWORD, reset, engine_url=engine.url)
     if reset: Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     db = SessionLocal()
