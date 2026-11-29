@@ -24,6 +24,7 @@ links until staff fill them in.
   PUT  /admin/app-family/apps/{aid}                full app record + reason              → pending change
   DELETE /admin/app-family/apps/{aid}?reason=      → pending removal
   POST /admin/app-family/changes/{cid}/approve|reject {note}   a different staff member decides (self-approval only while the rule is off)
+  POST /admin/app-family/changes/{cid}/withdraw      the proposer takes back their own pending change, any time
   PUT  /admin/app-family/second-person {on, reason, confirm?}   owner role only; turning off needs the confirm text
 State: kv ns "app_family": "live" (approved config), "change:<cid>" (pending/decided changes), "taps:<aid>:<platform>".
 """
@@ -249,6 +250,15 @@ def set_second_person(b: SecondPersonIn, a: M.User = Depends(WRITE), db: Session
     db.commit(); return admin_view(a, db)
 
 class DecideIn(BaseModel): note: str = Field(default="", max_length=300)
+
+@router.post("/admin/app-family/changes/{cid}/withdraw")   # before {decision}: that path would swallow it
+def withdraw(cid: str, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    r = db.get(M.KV, (NS, f"change:{cid}"), with_for_update=True)
+    if not r or r.value.get("status") != "pending": raise HTTPException(404, "No pending change")
+    if r.value["byId"] != a.id: raise HTTPException(403, "Only the person who proposed it can withdraw it")
+    r.value = {**r.value, "status": "withdrawn", "decidedBy": a.handle, "decidedAt": M.now_ms(), "selfApproved": False}
+    audit(db, a.handle, "app_family.withdraw", f"{cid} {r.value['kind']} {r.value['target']}"); db.commit()
+    return admin_view(a, db)
 
 @router.post("/admin/app-family/changes/{cid}/{decision}")
 def decide(cid: str, decision: Literal["approve", "reject"], b: DecideIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):

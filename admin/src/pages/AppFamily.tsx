@@ -90,7 +90,7 @@ export function AppFamily() {
     const confirm = on ? '' : prompt(`With this off, one person can put an Our Apps change live alone. Changes already waiting still need a second person. Type ${confirmOff} to turn it off.`); if (confirm === null) return;
     const reason = prompt('Reason (kept in the audit trail)'); if (!reason) return;
     try { await api('/admin/app-family/second-person', { method: 'PUT', body: { on, reason, confirm } }); setMsg(on ? 'A second person must approve again' : 'Second person is off for Our Apps'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
-  const decide = async (cid: string, d: 'approve' | 'reject') => { try { await api(`/admin/app-family/changes/${cid}/${d}`, { method: 'POST', body: { note: '' } }); setMsg(d === 'approve' ? 'Approved — live now' : 'Rejected'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
+  const decide = async (cid: string, d: 'approve' | 'reject' | 'withdraw') => { try { await api(`/admin/app-family/changes/${cid}/${d}`, { method: 'POST', body: { note: '' } }); setMsg(d === 'approve' ? 'Approved — live now' : d === 'withdraw' ? 'Withdrawn' : 'Rejected'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
   const cur = (): Section & { reason: string } => sec ?? { ...v.data!.live.section, reason: '' };
   const patch = (x: Partial<Section & { reason: string }>) => setSec({ ...cur(), ...x });
   const proposeSection = async (enabled: boolean) => { const s = cur();
@@ -125,7 +125,7 @@ export function AppFamily() {
       {!pending.length ? <p className="muted">Nothing waiting.</p> : <table><thead><tr><th>Change</th><th>By</th><th>Reason</th><th>When</th><th /></tr></thead><tbody>
         {pending.map(c => <tr key={c.id}><td><b>{c.kind}</b> {c.target}{c.payload?.enabled !== undefined ? <span className="small muted"> · {c.payload.enabled ? 'on' : 'off'}</span> : null}</td>
           <td className="small">{c.by}</td><td className="small">{c.reason}</td><td className="small">{when(c.at)}</td>
-          <td className="row" style={{ gap: 6 }}>{!own(c) || canSelf(c) ? <button className="btn sm prism" onClick={() => decide(c.id, 'approve')}>{own(c) ? 'Approve my own change' : 'Approve'}</button> : <span className="small muted">Needs another person</span>}{!own(c) ? <button className="btn sm ghost" onClick={() => decide(c.id, 'reject')}>Reject</button> : null}</td></tr>)}
+          <td className="row" style={{ gap: 6 }}>{!own(c) || canSelf(c) ? <button className="btn sm prism" onClick={() => decide(c.id, 'approve')}>{own(c) ? 'Approve my own change' : 'Approve'}</button> : <span className="small muted">Needs another person</span>}{!own(c) ? <button className="btn sm ghost" onClick={() => decide(c.id, 'reject')}>Reject</button> : <button className="btn sm ghost" onClick={() => decide(c.id, 'withdraw')}>Withdraw</button>}</td></tr>)}
       </tbody></table>}
     </Card>
     {edit !== null ? <Editor id={edit} app={edit ? live.apps[edit] : blank()} onDone={() => { setEdit(null); v.reload(); }} /> : null}

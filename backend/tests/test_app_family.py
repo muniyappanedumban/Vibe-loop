@@ -204,3 +204,23 @@ def test_generic_kv_writer_cannot_reach_the_switch(client, admin):
     make_owner(client, admin)
     assert client.put("/admin/kv/app_family/policy", headers=admin, json={"secondPerson": False}).status_code == 400
     assert client.get("/admin/app-family", headers=admin).json()["secondPerson"] is True
+
+def test_proposer_withdraws_own_change_in_both_positions(client, admin, riya):
+    make_owner(client, admin); mk = second_staff(client)
+    act = lambda h, c, what: client.post(f"/admin/app-family/changes/{c['id']}/{what}", headers=h, json={}).status_code
+    before = client.get("/admin/app-family", headers=admin).json()["live"]
+    for on in (True, False):
+        if not on: assert switch(client, admin, **OFF).status_code == 200
+        for h, other in ((admin, mk), (mk, admin)):
+            c = client.put("/admin/app-family/apps/dendo", headers=h, json=DENDO).json()
+            assert act(other, c, "withdraw") == 403 and act(riya, c, "withdraw") == 403       # only the proposer
+            assert act(h, c, "withdraw") == 200
+            v = client.get("/admin/app-family", headers=mk).json()
+            x = next(i for i in v["history"] if i["id"] == c["id"])
+            assert x["status"] == "withdrawn" and x["selfApproved"] is False and c["id"] not in [i["id"] for i in v["pending"]]
+            assert any(c["id"] in d for d in audits("app_family.withdraw"))
+            assert not any(c["id"] in d for k in ("approve", "self_approve", "reject") for d in audits(f"app_family.{k}"))
+            assert [act(u, c, w) for u in (h, other) for w in ("approve", "reject", "withdraw")] == [404] * 6      # final
+        assert client.get("/admin/app-family", headers=admin).json()["live"] == before                             # nothing went live
+    done = client.put("/admin/app-family/apps/dendo", headers=admin, json=DENDO).json()
+    assert act(mk, done, "approve") == 200 and act(admin, done, "withdraw") == 404             # a decided change can't be withdrawn
