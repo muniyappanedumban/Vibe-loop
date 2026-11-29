@@ -47,7 +47,7 @@ def replay(db: Session, u, *what) -> dict | None:
     o = db.get(M.Order, k.value["order"], populate_existing=True)
     if o.status in UNRESOLVED:
         from .routes_money import UNSURE
-        raise HTTPException(409, UNSURE, headers={"X-Order-Id": o.id})
+        raise HTTPException(409, f"{UNSURE} ({label(o)})", headers={"X-Order-Id": o.id})
     if o.status not in ("created", "paid"): raise HTTPException(409, "This payment is closed. Start again from what you were buying.", headers={"X-Order-Id": o.id})
     return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url if o.status == "created" else None, "testMode": o.test_mode, "reused": True,
             "provider": "sandbox" if (o.provider_ref or "").startswith("sbx_") else o.provider, "message": "Continue the payment you already started."}
@@ -76,10 +76,10 @@ def ask(db: Session, o: M.Order, claimed_paid: bool = False, by_order: bool = Fa
         return {"state": "paid" if claimed_paid else "open"}  # only its own page or a signed event pays it, never a re-check
     try:
         mod, cfg = adapter(o.provider), get_config(db, o.provider) or {}
+        if not cfg: return {"state": "down", "why": "gateway not configured"}   # never call without a key
         if o.provider_ref and not by_order:
             paid = mod.link_paid(cfg, o.provider_ref)
             return {"state": "paid" if paid >= o.amount else "open", "ref": o.provider_ref}
-        if not cfg: return {"state": "down", "why": "gateway not configured"}
         if (cfg.get("mode") != "live") != o.test_mode: return {"state": "down", "why": "test/live keys changed since this order"}
         links = mod.find_links(cfg, o.id)
     except (ProviderError, KeyError) as e:
@@ -122,8 +122,28 @@ def check(db: Session, oid: str, by: str, by_order: bool = False) -> tuple[M.Ord
     o = db.get(M.Order, oid)
     if not o: return None, {"state": "absent"}
     db.commit()             # no transaction is open while the gateway is asked
+    before = o.status
     ans = ask(db, o, by_order=by_order); db.rollback()
-    o = apply(db, oid, ans, by); db.commit(); return o, ans
+    o = apply(db, oid, ans, by)
+    if o.status != before: audit(db, by, "order.rechecked", f"{oid} {before} -> {o.status}")
+    db.commit(); return o, ans
+
+def live_on(db: Session) -> bool:
+    """Automatic and customer-started gateway checks of LIVE orders: off until the owner switches them on."""
+    r = db.get(M.KV, ("money", "recheckLive"), populate_existing=True); return bool(r and r.value.get("on"))
+
+def may_ask(db: Session, o: M.Order) -> bool:
+    """Is a gateway call allowed for this order without a staff member asking? Needs a key, and the owner's switch when either side is live."""
+    from .routes_integrations import get_config
+    from .providers.adapters import ADAPTERS
+    cfg = get_config(db, o.provider) if o.provider in ADAPTERS else None
+    if not cfg or (o.provider_ref or "").startswith("sbx_"): return False
+    live_key = cfg.get("mode") == "live" or str(cfg.get("keyId") or "").startswith("rzp_live_")  # the typed mode can be wrong; the key can't
+    return live_on(db) or (o.test_mode and not live_key)
+
+def label(o: M.Order) -> str:
+    from .routes_my_orders import LABEL
+    return f"{LABEL.get(o.kind, o.kind)}, {o.amount / 100:,.2f} {o.currency}"
 
 def sweep(db: Session, limit: int = 25) -> dict:
     """Re-check unresolved orders with growing waits; after the last one finance is alerted and the order stays as it is."""
@@ -137,6 +157,10 @@ def sweep(db: Session, limit: int = 25) -> dict:
         k = db.get(M.KV, (NS, oid), populate_existing=True); v = dict(k.value) if k else {}
         n = v.get("tries", 0)
         if n > len(BACKOFF_MS) or now < v.get("next", at + GRACE_MS): continue
+        o = db.get(M.Order, oid, populate_existing=True)
+        if not may_ask(db, o):   # no call, no try used up: finance is told instead, once
+            if o.status in UNRESOLVED and now - at > ABSENT_MS: alert(db, o, "unresolved, and automatic checks are off (no key, or live checks not switched on)"); db.commit()
+            continue
         out["checked"] += 1
         try: o, _ = check(db, oid, "job:payorders", by_order=was == "created")
         except Exception: log.exception("order %s check failed", oid); db.rollback(); o = db.get(M.Order, oid, populate_existing=True)

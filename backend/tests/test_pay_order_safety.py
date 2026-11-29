@@ -220,9 +220,53 @@ def test_an_order_belongs_to_the_gateway_it_was_made_with(client):
     assert get(oid).status == "created"
 
 
-def test_a_recheck_never_pays_a_sandbox_order(client, admin):
+def test_a_recheck_never_pays_a_sandbox_order(client, admin, monkeypatch):
+    from app import sandbox; monkeypatch.setattr(sandbox, "SANDBOX_MONEY", True)
     oid = order("created", ref="sbx_t")
     assert client.post(f"/admin/money/orders/{oid}/recheck", headers=admin).status_code == 409 and get(oid).status == "created"
+
+
+def test_check_again_is_the_payers_own_bounded_and_releases_the_block(rzp, client, riya, admin, monkeypatch):
+    clear(); n = []; oid = order(at=M.now_ms() - PO.ABSENT_MS - 1); monkeypatch.setattr(razorpay, "find_links", lambda cfg, o: n.append(o) or [])
+    assert client.post(f"/me/orders/{oid}/check", headers=admin).status_code == 404 and not n
+    out, _ = make(lambda *a, **k: R(200, {"id": "x", "short_url": "https://x"}), monkeypatch)
+    assert out.status_code == 409 and out.headers["X-Order-Id"] == oid and "49.00" in out.detail
+    r = client.post(f"/me/orders/{oid}/check", headers=riya).json(); assert r["status"] == "failed" and r["checkedAt"] and len(n) == 1
+    out, _ = make(lambda *a, **k: R(200, {"id": "x2", "short_url": "https://x"}), monkeypatch); assert out["status"] == "created"
+    oid = order(); monkeypatch.setattr(razorpay, "find_links", lambda cfg, o: n.append(o) or raiser(ProviderError("down"))())
+    for _ in range(3): client.post(f"/me/orders/{oid}/check", headers=riya)
+    assert len(n) == 2; clear()
+
+
+def test_no_automatic_call_for_live_orders_or_without_a_key(rzp, client, admin, riya, monkeypatch):
+    clear(); n = []; monkeypatch.setattr(razorpay, "find_links", lambda cfg, o: n.append(o) or [])
+    live = order(at=M.now_ms() - PO.ABSENT_MS - 1, test_mode=False)
+    with SessionLocal() as db: PO.sweep(db)
+    client.post(f"/me/orders/{live}/check", headers=riya); assert n == [] and get(live).status == "unknown"
+    with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.startswith(live)).count() == 1
+    from tests.test_admin_roles import as_role
+    assert client.put("/admin/money/recheck-live", json={"on": True}, headers=as_role(client, "finance_admin")).status_code == 403
+    assert client.put("/admin/money/recheck-live", json={"on": True}, headers=admin).status_code == 200
+    with SessionLocal() as db: assert PO.may_ask(db, db.get(M.Order, live))
+    assert client.put("/admin/money/recheck-live", json={"on": False}, headers=admin).status_code == 200
+    test = order(at=M.now_ms() - PO.ABSENT_MS - 1)
+    client.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_live_x"}}, headers=admin)   # mode still says "test"
+    with SessionLocal() as db: assert not PO.may_ask(db, db.get(M.Order, test))
+    client.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x"}}, headers=admin)
+    with SessionLocal() as db: assert PO.may_ask(db, db.get(M.Order, test))
+    client.put("/admin/integrations", json={"razorpay": {k: "" for k in CFG}}, headers=admin)
+    with SessionLocal() as db: PO.sweep(db); assert not PO.may_ask(db, db.get(M.Order, test))
+    assert n == [] and get(test).status == "unknown"; clear()
+
+
+def test_finance_closes_only_after_two_days_and_a_late_payment_still_counts(client, admin, riya):
+    young, old = order(), order(at=M.now_ms() - 2 * PO.LINK_TTL_MS - 1); body = {"note": "checked the dashboard: no payment"}
+    U = lambda o: f"/admin/money/orders/{o}/close-unknown"  # noqa: E731
+    assert client.post(U(old), json=body, headers=riya).status_code == 403
+    assert client.post(U(young), json=body, headers=admin).status_code == 409
+    assert client.post(U(old), json=body, headers=admin).json()["status"] == "failed"
+    with SessionLocal() as db: mark_paid(db, old, "razorpay"); db.commit()
+    assert get(old).status == "paid"; clear()
 
 
 # ---------- a: expiry ----------

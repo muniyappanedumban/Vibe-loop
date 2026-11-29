@@ -64,6 +64,22 @@ def my_order(oid: str, u: M.User = Depends(current_user), db: Session = Depends(
     return order_json(own(db, u, oid), full=True)
 
 
+CHECK_GAP_MS = 10_000
+
+@router.post("/me/orders/{oid}/check")
+def check_again(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """"Check again": asks the gateway (at most once every 10 s per order, and only where pay_orders.may_ask allows); otherwise the stored status."""
+    from . import pay_orders as PO
+    from .kvutil import kv_lock
+    o = own(db, u, oid)
+    if o.status in PO.OPEN and PO.may_ask(db, o):
+        k = kv_lock(db, "paycheck", o.id); now = M.now_ms()
+        if now - (k.value or {}).get("at", 0) >= CHECK_GAP_MS:
+            k.value = {"at": now}; db.commit(); o, _ = PO.check(db, oid, u.handle)
+    k = db.get(M.KV, ("paycheck", oid), populate_existing=True); at = k.value.get("at") if k else None
+    db.commit(); return {**order_json(own(db, u, oid), full=True), "checkedAt": at}
+
+
 @router.post("/me/orders/{oid}/retry")
 def retry(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Re-open the same order's checkout. Never creates a second order or charge."""

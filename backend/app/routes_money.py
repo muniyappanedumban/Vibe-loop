@@ -81,9 +81,9 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     # One attempt at a time for the same thing: while an earlier one is unresolved a second link could be paid too.
     what = (kind, ref_id, creator_id, amount, currency, note[:200])
     if (same := PO.replay(db, u, *what)): return same
-    old = db.scalar(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.kind == kind, M.Order.ref_id == ref_id, M.Order.amount == amount,
+    old = db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == kind, M.Order.ref_id == ref_id, M.Order.amount == amount,
                                              M.Order.status.in_(PO.UNRESOLVED)).limit(1))
-    if old: raise HTTPException(409, UNSURE, headers={"X-Order-Id": old})
+    if old: raise HTTPException(409, f"{UNSURE} ({PO.label(old)})", headers={"X-Order-Id": old.id})
     o = M.Order(user_id=u.id, kind=kind, ref_id=ref_id, creator_id=creator_id, amount=amount, currency=currency, provider=provider,
                 test_mode=(cfg or {}).get("mode") != "live", note=note[:200], status="creating" if cfg else "created")
     db.add(o); db.flush(); PO.remember(db, u, o, *what)
@@ -388,3 +388,29 @@ def recheck(oid: str, a: M.User = Depends(perm("finance")), db: Session = Depend
     if ans["state"] != "paid": raise HTTPException(409, "The provider does not show this order as fully paid")
     audit(db, a.handle, "order.recheck_paid", o.id); db.commit()
     return order_json(o)
+
+
+class LiveCheckIn(BaseModel): on: bool
+
+@router.get("/admin/money/recheck-live")
+def get_recheck_live(a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
+    from . import pay_orders as PO
+    return {"on": PO.live_on(db)}
+
+@router.put("/admin/money/recheck-live")
+def put_recheck_live(b: LiveCheckIn, a: M.User = Depends(require("owner")), db: Session = Depends(get_db)):
+    """Owner only: may the job and "Check again" ask the gateway about LIVE orders? Off by default. Webhooks and staff Recheck always may."""
+    db.merge(M.KV(ns="money", key="recheckLive", value={"on": b.on})); audit(db, a.handle, "order.recheck_live", str(b.on)); db.commit(); return {"on": b.on}
+
+class CloseIn(BaseModel): note: str = Field(min_length=10, max_length=200)
+
+@router.post("/admin/money/orders/{oid}/close-unknown")
+def close_unknown(oid: str, b: CloseIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
+    """Last step: finance looked in the gateway's dashboard and there is no payment. Only after two days. Never marks anything paid, and a
+    verified payment that turns up later still pays the order."""
+    from . import pay_orders as PO
+    o = PO.locked(db, oid)
+    if not o: raise HTTPException(404, "Order not found")
+    if o.status not in PO.UNRESOLVED: raise HTTPException(409, f"This order is {o.status}")
+    if M.now_ms() - o.at < 2 * PO.LINK_TTL_MS: raise HTTPException(409, "Automatic checks are still running. This opens after two days; use Recheck now")
+    o.status = "failed"; audit(db, a.handle, "order.close_unknown", f"{oid}: {b.note.strip()}"[:300]); db.commit(); return order_json(o)
