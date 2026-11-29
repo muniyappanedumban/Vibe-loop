@@ -74,7 +74,7 @@ def request_auto(pid: str, u: M.User = Depends(current_user), db: Session = Depe
     p = _video_post(db, pid, u)
     j = _job(db, p.id)
     if j and (j.value or {}).get("status") in ("queued", "running"): return {"status": j.value["status"], "captions": (p.edit or {}).get("captions") or []}
-    val = {"postId": p.id, "src": ((p.edit or {}).get("source") or p.media_url), "status": "queued", "at": M.now_ms(), "by": u.id}
+    val = {"postId": p.id, "src": p.media_url, "status": "queued", "at": M.now_ms(), "by": u.id}
     if not capable(): val.update(status="unavailable", error=UNAVAILABLE)
     db.merge(M.KV(ns=NS, key=p.id, value=val)); audit(db, u.handle, "captions.request", p.id); db.commit()
     return {"status": val["status"], "error": val.get("error"), "captions": (p.edit or {}).get("captions") or []}
@@ -105,7 +105,8 @@ def process(db: Session, row: M.KV) -> str:
         job.update(status=status, error=error, at=M.now_ms()); row.value = job; db.commit(); return status
     if not p or p.hidden: return finish("dropped", "Post removed")
     if not capable(): return finish("unavailable", UNAVAILABLE)
-    src = path_of(job.get("src") or p.media_url or "")
+    job["src"] = used = p.media_url or ""   # what people see now: after a render that is the rendered clip
+    src = path_of(used)
     if not src: return finish("failed", "Video file is missing")
     base = os.path.join(media_dir(), f"cap-{secrets.token_hex(6)}"); wav = base + ".wav"
     try:
@@ -122,6 +123,14 @@ def process(db: Session, row: M.KV) -> str:
             except FileNotFoundError: pass
         from .render import release
         release(src)   # s3 mode: drop the temp copy of the source
+    db.refresh(p)
+    if (p.media_url or "") != used:   # the render finished while this ran: these times and words are the other file's
+        job["again"] = int(job.get("again", 0)) + 1
+        return finish("queued" if job["again"] <= 3 else "failed", "The video changed while captions were made")
+    job["kept"] = True
+    if not (p.edit or {}).get("rendered"):
+        from .caption_range import keep
+        caps = keep(caps, (p.edit or {}).get("trimStart"), (p.edit or {}).get("trimEnd"))
     if not caps: return finish("done", "No speech found")
     manual = [c for c in ((p.edit or {}).get("captions") or []) if not c.get("auto")]  # keep anything the creator typed
     p.edit = {**(p.edit or {}), "captions": sorted(manual + caps, key=lambda c: c.get("at", 0))[:MAX_SEGMENTS]}

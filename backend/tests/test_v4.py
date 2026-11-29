@@ -234,6 +234,8 @@ def test_promo_time_window_priority_zone_and_switch(client, riya, admin):
     fut = mk(title="future", startAt=now + 3600_000).json(); past = mk(title="past", endAt=now - 1000).json()
     hi = mk(title="hi", priority=50).json(); lo = mk(title="lo", priority=1).json()
     z = mk(title="zone", target={"zones": ["IN-SOUTH"]}, priority=20).json()
+    prev = lambda st: [p["id"] for p in client.get(f"/admin/promos/preview?country=IN&state={st}", headers=admin).json()["items"]]
+    assert z["id"] in prev("TN") and z["id"] not in prev("DL") and z["id"] not in prev("MH")   # a South promo never leaves the South
     ids = [p["id"] for p in client.get("/promos?placement=explore", headers=riya).json()]
     assert ids == [hi["id"], z["id"], lo["id"]] and fut["id"] not in ids and past["id"] not in ids
     client.patch(f"/admin/promos/{fut['id']}", headers=admin, json={"startAt": now - 1000})
