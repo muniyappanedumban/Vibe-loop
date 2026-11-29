@@ -6,11 +6,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { AppState } from 'react-native';
 import { call, useSession, ApiError, registerOutboxPurge } from './api';
+import { nextDelay } from './retryPolicy';
 import { uploadResumable, UploadFile, UploadState, fileSize } from './uploads';
 
 export type OutKind = 'msg' | 'post' | 'spark';
 export type OutItem = { id: string; account: string; kind: OutKind; path: string; body: any; file?: UploadFile; fileField?: 'mediaUrl' | 'attachment'; up?: UploadState;
-  status: 'queued' | 'sending' | 'failed'; error?: string; progress?: number; at: number; label: string };
+  status: 'queued' | 'sending' | 'failed'; error?: string; errorStatus?: number; tries?: number; nextAt?: number; progress?: number; at: number; label: string };
 type S = { items: OutItem[]; online: boolean };
 export const useOutbox = create<S>()(persist((): S => ({ items: [], online: true }), { name: 'vibeloop-outbox', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ items: s.items }) as any }));
 const set = (fn: (s: S) => Partial<S>) => useOutbox.setState(fn as any);
@@ -32,15 +33,16 @@ export async function flush() {
   try {
     // call()/uploads read the token at request time, so stop the moment the active account changes: otherwise account
     // A's queued Hush messages or Drops would be sent (and published) with account B's token.
-    const stillMine = (it: OutItem) => { const now = useSession.getState(); return now.mode === 'online' && now.activeId === it.account && now.token === sess.token; };
-    for (const it of useOutbox.getState().items.filter(i => i.account === sess.activeId && i.status !== 'failed')) {
+    const stillMine = (it: OutItem) => { const now = useSession.getState(); return now.mode === 'online' && now.activeId === it.account && !!now.token; };   // a renewed token is still the same account
+    for (const it of useOutbox.getState().items.filter(i => i.account === sess.activeId && i.status !== 'failed' && !((i.nextAt ?? 0) > Date.now()))) {
       if (!stillMine(it)) break;
       patch(it.id, { status: 'sending', error: undefined });
+      let moved = false;
       try {
         const body = { ...it.body };
-        if (it.file && !it.file.size) { const size = await fileSize(it.file.uri); it.file = { ...it.file, size }; patch(it.id, { file: it.file }); }
+        if (it.file) { const size = await fileSize(it.file.uri).catch(() => 0); if (size && size !== it.file.size) { it.file = { ...it.file, size }; patch(it.id, { file: it.file }); } }  // the real size, not the picker's
         if (it.file) {
-          const done = await uploadResumable(it.file, it.up ?? {}, up => patch(it.id, { up }), p => patch(it.id, { progress: p }));
+          const done = await uploadResumable(it.file, it.up ?? {}, up => { if ((up.received ?? 0) > (it.up?.received ?? 0)) moved = true; patch(it.id, { up }); }, p => patch(it.id, { progress: p }));
           if (it.fileField === 'attachment') body.attachment = { url: done.url, name: it.file.name, size: it.file.size, mime: done.mime, kind: done.kind };
           else body.mediaUrl = done.url;
         }
@@ -50,12 +52,14 @@ export async function flush() {
         listeners.forEach(fn => fn(it, res));
       } catch (e: any) {
         if (isNetworkError(e)) { patch(it.id, { status: 'queued', error: 'Waiting for connection' }); set(() => ({ online: false })); break; }
-        patch(it.id, { status: 'failed', error: e.message });
+        const tries = moved ? 0 : it.tries ?? 0; const wait = nextDelay(e?.status, tries, e?.retryAfter);   // progress starts the count again
+        if (wait != null) { patch(it.id, { status: 'queued', tries: tries + 1, nextAt: Date.now() + wait, error: 'Trying again soon' }); continue; }
+        patch(it.id, { status: 'failed', error: e.message, errorStatus: e?.status });
       }
     }
   } finally { running = false; }
 }
-export const retry = (id: string) => { patch(id, { status: 'queued', error: undefined }); flush(); };
+export const retry = (id: string) => { patch(id, { status: 'queued', error: undefined, tries: 0, nextAt: undefined }); flush(); };
 export const discard = (id: string) => set(s => ({ items: s.items.filter(x => x.id !== id) }));
 
 // Auto-flush on reconnect, foreground and every 10 s.

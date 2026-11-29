@@ -1,0 +1,97 @@
+// "Our apps" (Dendo, NXA Ride, …) — server-driven: GET /apps/family?platform=… decides whether anything shows, where
+// (home section, a top-bar icon that opens a sheet, or both), the style (cards or an icon grid), labels, logos and links.
+// Tapping an app tries its app link first (myapp:// or intent://) so an installed app opens directly; if that fails the
+// store opens (Google Play on Android, App Store on iPhone) or the web link. Nothing renders when the server says off.
+// The update note itself is vibeloop2's UpdateNote (SystemStates.tsx, #330), which reads /apps/update.
+import React, { useEffect, useState } from 'react';
+import { View, Text, Pressable, Image, Linking, Platform, ScrollView, Modal } from 'react-native';
+import { T, C, R } from '../theme/tokens';
+import { call, useSession } from '../lib/api';
+import { Icon, IconName } from './Icon';
+
+const PLATFORM = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
+const CTA: Record<string, string> = { play_store: 'Get it on Google Play', app_store: 'Download on the App Store', link: 'Open link' };
+type Item = { id: string; name: string; tagline: string; iconUrl: string | null; link: { platform: string; url: string; kind: string; appUrl: string | null } };
+type Family = { enabled: boolean; title?: string; subtitle?: string; placement?: 'home' | 'top' | 'both'; style?: 'cards' | 'icons';
+  top?: { icon: string; imageUrl: string | null; label: string }; showTagline?: boolean; openLabel?: string | null; items: Item[] };
+
+const abs = (u: string | null | undefined) => (u ? (u.startsWith('/media/') ? useSession.getState().apiUrl + u : u) : null);
+let cache: { at: number; data: Family | null } | null = null;
+function useFamily() {
+  const [data, setData] = useState<Family | null>(cache?.data ?? null);
+  useEffect(() => {
+    if (cache && Date.now() - cache.at < 60_000) return;
+    call<Family>('GET', `/apps/family?platform=${PLATFORM}`).then(d => { cache = { at: Date.now(), data: d }; setData(d); }).catch(() => setData(null));
+  }, []);
+  return data?.enabled && data.items.length ? data : null;
+}
+
+async function openApp(it: Item) {
+  call('POST', `/apps/family/${it.id}/open`, { platform: PLATFORM }).catch(() => {});
+  if (it.link.appUrl && PLATFORM !== 'web') {
+    try { await Linking.openURL(it.link.appUrl); return; } catch { /* not installed → store */ }
+  }
+  Linking.openURL(it.link.url).catch(() => {});
+}
+
+function Logo({ it, size }: { it: Item; size: number }) {
+  const u = abs(it.iconUrl);
+  return u ? <Image source={{ uri: u }} style={{ width: size, height: size, borderRadius: size * 0.24 }} accessibilityIgnoresInvertColors /> :
+    <View style={{ width: size, height: size, borderRadius: size * 0.24, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontWeight: '800', color: C.violet, fontSize: size * 0.4 }}>{it.name[0]}</Text></View>;
+}
+
+function Apps({ d, inSheet }: { d: Family; inSheet?: boolean }) {
+  const label = (it: Item) => d.openLabel || CTA[it.link.kind] || 'Open';
+  if (d.style === 'icons') return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, paddingVertical: 8 }}>
+      {d.items.map(it => <Pressable key={it.id} onPress={() => openApp(it)} accessibilityRole="link" accessibilityLabel={`${it.name}: ${label(it)}`} style={{ width: 72, alignItems: 'center' }}>
+        <Logo it={it} size={56} /><Text style={[T.small, { marginTop: 4, textAlign: 'center' }]} numberOfLines={1}>{it.name}</Text></Pressable>)}
+    </View>);
+  const Wrap: any = inSheet ? View : ScrollView;
+  return (
+    <Wrap {...(inSheet ? { style: { gap: 10, paddingVertical: 8 } } : { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: { gap: 10, paddingVertical: 8 } })}>
+      {d.items.map(it => (
+        <Pressable key={it.id} onPress={() => openApp(it)} accessibilityRole="link" accessibilityLabel={`${it.name}: ${label(it)}`}
+          style={{ width: inSheet ? undefined : 210, padding: 12, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Logo it={it} size={44} />
+            <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{it.name}</Text>{d.showTagline !== false && it.tagline ? <Text style={T.small} numberOfLines={2}>{it.tagline}</Text> : null}</View>
+          </View>
+          <Text style={{ marginTop: 8, color: C.violet, fontWeight: '700' }}>{label(it)}</Text>
+        </Pressable>))}
+    </Wrap>);
+}
+
+/** Section in the Home feed (placement home | both). */
+export function OurApps() {
+  const d = useFamily();
+  if (!d || d.placement === 'top') return null;
+  return (
+    <View style={{ marginTop: 12 }}>
+      <Text style={T.h3}>{d.title}</Text>
+      {d.subtitle ? <Text style={T.small}>{d.subtitle}</Text> : null}
+      <Apps d={d} />
+    </View>);
+}
+
+/** Top-bar button (placement top | both) that opens a sheet with the apps. */
+export function OurAppsTopButton({ size = 40 }: { size?: number }) {
+  const d = useFamily(); const [open, setOpen] = useState(false);
+  if (!d || d.placement === 'home') return null;
+  const img = abs(d.top?.imageUrl);
+  return (<>
+    <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={d.top?.label || d.title || 'Our apps'}
+      style={({ pressed }) => ({ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, opacity: pressed ? 0.7 : 1, overflow: 'hidden' })}>
+      {img ? <Image source={{ uri: img }} style={{ width: size - 12, height: size - 12, borderRadius: (size - 12) / 4 }} /> : <Icon name={(d.top?.icon || 'library') as IconName} size={20} color={C.ink} />}
+    </Pressable>
+    <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={() => setOpen(false)} accessibilityLabel="Close" />
+      <View accessibilityViewIsModal style={{ backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 36 }}>
+        <Text style={T.h2 ?? T.h3}>{d.title}</Text>
+        {d.subtitle ? <Text style={T.small}>{d.subtitle}</Text> : null}
+        <Apps d={d} inSheet />
+      </View>
+    </Modal>
+  </>);
+}
