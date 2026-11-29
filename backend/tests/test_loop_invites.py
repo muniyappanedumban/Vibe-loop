@@ -26,7 +26,12 @@ def made_shown_redeemed_once(S):
     with S() as db: assert len([n for n in db.scalars(select(M.Notice).where(M.Notice.title == "Someone joined your Loop"))]) == 1
     assert join(S, code(S), X) == OK and members(S) == [FAN, X]
 def typed_by_hand(S): loop(S); c = code(S); assert join(S, f" {c[:5].lower()}-{c[5:].lower()} ") == OK
-def a_new_one_ends_the_old_one(S): loop(S); a, b = code(S), code(S); assert a != b and join(S, a) == 404 and join(S, b) == OK
+def a_new_one_ends_the_old_one(S):
+    loop(S); a, b = code(S), code(S); assert a != b
+    with S() as db: assert len(list(db.scalars(select(M.KV).where(M.KV.ns == L.NS)))) == 1      # nothing of the old one stays
+    assert join(S, a) == 404
+    with S() as db: db.add(M.KV(ns=L.NS, key=L._key(a), value={"loop": "li1"})); db.commit()      # and a key that is left over opens nothing
+    assert join(S, a) == 404 and join(S, b) == OK
 def taken_back(S):
     loop(S); c = code(S); assert do(S, X, lambda u, db: L.cancel("li1", u, db)) == 404 and look(S, c) != 404
     assert do(S, OWNER, lambda u, db: L.cancel("li1", u, db)) == {"ok": True} and join(S, c) == 404 and do(S, OWNER, lambda u, db: L.cancel("li1", u, db)) == {"ok": True}

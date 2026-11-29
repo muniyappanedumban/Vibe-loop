@@ -69,6 +69,11 @@ def what_is_not_a_choice_is_refused(S):
                   {"audience": "custom", "include": {"br_friend": 1}}, {"audience": "custom", "include": [FRIEND] * 1 + [f"u{i}" for i in range(201)]}, {"include": [FRIEND]}, {"audience": "everyone", "include": [FRIEND]}, {"audience": "close", "include": [FRIEND]}, {"hideFrom": ["nobody"]}, {"hideFrom": "x"}, {"hideFrom": [1]},
                   {"audience": "friends"}, {"audience": 5}, {"audienceIds": [FRIEND]}, {"visibility": "circle"}, {"exclude": [FRIEND]}): assert post(S, **b) == 422, b
         assert n(S) == c
+def a_list_has_an_end(S):
+    O.people(S)
+    with S() as db: db.add_all([M.User(id=f"bl{i}", email=f"bl{i}@e.com", handle=f"@bl{i}", name="n", role="creator", hue=1, password_hash="x") for i in range(201)]); db.commit()
+    many = [f"bl{i}" for i in range(201)]
+    with on(): assert post(S, audience="custom", include=many) == 422 and post(S, hideFrom=many) == 422 and isinstance(post(S, audience="custom", include=many[:200]), dict)
 def the_same_id_again(S):
     O.people(S)
     with on():
@@ -117,7 +122,7 @@ def the_photo_is_not_for_everybody(S):
             for b, want in (({"audience": "custom", "include": [FRIEND]}, "private"), ({"hideFrom": [FRIEND]}, "private"), ({"close": True}, "private"), ({}, "public"), ({"hideFrom": [A]}, "public")):
                 seen.clear(); r = post(S, mediaUrl="/media/abc.jpg", **b); assert seen == [want] and r["mediaUrl"].endswith("?signed") is (want == "private"), (b, seen, r)
     finally: R.close_media, R.mark_public, R.signed_attachment = keep
-CASES = [off_it_is_refused, only_those_picked, never_those_hidden_from, the_other_rules_still_hold, switched_off_later_it_still_holds, what_is_not_a_choice_is_refused, the_same_id_again, a_chain_of_the_chosen, a_highlight_shows_only_what_is_for_everybody, a_boost_is_refused, what_cannot_be_read_lets_nobody_in, the_photo_is_not_for_everybody]
+CASES = [a_list_has_an_end, off_it_is_refused, only_those_picked, never_those_hidden_from, the_other_rules_still_hold, switched_off_later_it_still_holds, what_is_not_a_choice_is_refused, the_same_id_again, a_chain_of_the_chosen, a_highlight_shows_only_what_is_for_everybody, a_boost_is_refused, what_cannot_be_read_lets_nobody_in, the_photo_is_not_for_everybody]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
 def test_rule(client, case):
     from app.db import SessionLocal
