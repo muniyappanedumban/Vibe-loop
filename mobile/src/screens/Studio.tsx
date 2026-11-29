@@ -119,7 +119,7 @@ export function NewPost({ navigation, route }: any) {
     if (!text.trim()) return show(mode === 'story' ? 'Add a line of text to your Blink' : 'Write a caption first', 'err');
     if (local?.kind === 'video') {   // vlq #378: length after trim + speed, same rule as the server
       const eff = ((vEdit.trimEnd || local.duration || 0) - vEdit.trimStart) / (vEdit.speed || 1);
-      if (eff > vidMax + 0.5) return show(`${mode !== 'story' && vfmt === 'short' ? 'Shorts' : 'Videos'} can be up to ${vidMax}s — drag the trim handles (now ${Math.round(eff)}s)`, 'err');
+      if (eff > vidMax + 0.5) return show(`${mode !== 'story' && vfmt === 'short' ? 'Flicks' : 'Videos'} can be up to ${vidMax}s — drag the trim handles (now ${Math.round(eff)}s)`, 'err');
       if (eff && eff < vidMin - 0.05) return show(`Videos must be at least ${vidMin}s`, 'err');
     }
     const multi = mode === 'post' && extra.length > 0; const sched = mode !== 'story' && schedAt != null;

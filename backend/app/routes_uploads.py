@@ -174,7 +174,7 @@ def check_post_video(mf: M.MediaFile | None, edit, fmt: str | None, short_max: i
     else: eff = src
     limit = short_max if fmt == "short" else full_max if fmt == "full" else min(full_max, max(short_max, full_max))
     if eff and eff > limit + 0.5:
-        what = "Shorts" if fmt == "short" else "Videos"
+        what = "Flicks" if fmt == "short" else "Videos"
         raise HTTPException(400, f"{what} can be up to {limit} seconds — trim it (it is {round(eff)} s now)")
     if eff and eff < min_sec - 0.05: raise HTTPException(400, f"Videos must be at least {min_sec} seconds")
 
