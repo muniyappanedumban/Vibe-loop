@@ -1,0 +1,84 @@
+"""HGV2-28 (vlq #179) · Campaign reports (click rate = the existing ctr), video completions, invalid traffic, breakdowns, CSV export.
+
+Built on the existing ad_events (no new tables):
+  impression / click / view   as before (billing unchanged)
+  complete    video watched to the end; needs a counted view; once per viewer per campaign per day; never charged
+  invalid     an event the server refused (no/expired token, duplicate, session cap, no impression, …); cost 0, at most one
+              row per reason per viewer per campaign per hour, so floods don't grow the table
+Breakdowns (state, city, language, platform) group distinct viewers by what their account says now; platform is the
+viewer's most recent sign-in device. Any bucket with fewer than K_MIN viewers is folded into "other" so a report can't
+single out a person. Zone breakdowns arrive with ZoneLock for paid campaigns (#177)."""
+import csv
+import io
+from sqlalchemy import select, func
+from sqlalchemy.orm import Session
+from . import models as M
+from . import models_ads as A
+
+from .routes_ad_measure import K_MIN  # same suppression rule as aggregate ad insights (groups under 20 people)
+INVALID_REASONS = ("token", "duplicate", "session_cap", "no_impression", "no_view", "inactive", "budget", "funds")
+
+
+def record_invalid(db: Session, cid: str, uid: str, reason: str, now: int):
+    """Count a refused event without charging or counting it. Best effort: never breaks the caller."""
+    from .routes_advertisers import day, HOUR
+    if reason not in INVALID_REASONS or not db.get(A.Campaign, cid): return
+    key = f"x:{reason}:{cid}:{uid}:{now // HOUR}"
+    try:
+        with db.begin_nested():
+            if not db.scalar(select(A.AdEvent.id).where(A.AdEvent.dedupe == key)):
+                db.add(A.AdEvent(campaign_id=cid, user_id=uid, kind="invalid", session=reason, dedupe=key, cost=0, day=day(now))); db.flush()
+        db.commit()
+    except Exception:
+        db.rollback()
+
+def _platform(name: str) -> str:
+    n = (name or "").lower()
+    if "android" in n: return "android"
+    if any(x in n for x in ("iphone", "ipad", "ios")): return "ios"
+    if any(x in n for x in ("chrome", "safari", "firefox", "edge", "web", "mac", "windows", "linux")): return "web"
+    return "unknown"
+
+def _fold(counts: dict) -> list[dict]:
+    out, other = [], 0
+    for k, n in sorted(counts.items(), key=lambda x: -x[1]):
+        if n >= K_MIN and k != "unknown": out.append({"key": k, "viewers": n})
+        else: other += n
+    if other: out.append({"key": "other", "viewers": other})
+    return out
+
+def extended(db: Session, c: A.Campaign) -> dict:
+    kinds = dict(db.execute(select(A.AdEvent.kind, func.count()).where(A.AdEvent.campaign_id == c.id).group_by(A.AdEvent.kind)).all())
+    view, comp = int(kinds.get("view", 0)), int(kinds.get("complete", 0))
+    inv = dict(db.execute(select(A.AdEvent.session, func.count()).where(A.AdEvent.campaign_id == c.id, A.AdEvent.kind == "invalid").group_by(A.AdEvent.session)).all())
+    viewers = select(func.distinct(A.AdEvent.user_id)).where(A.AdEvent.campaign_id == c.id, A.AdEvent.kind == "impression").scalar_subquery()
+    users = db.execute(select(M.User.id, M.User.state, M.User.city, M.User.settings).where(M.User.id.in_(viewers))).all()
+    latest = {}
+    for uid, name, seen in db.execute(select(M.AuthSession.user_id, M.AuthSession.device_name, M.AuthSession.last_seen).where(M.AuthSession.user_id.in_(viewers))).all():
+        if uid not in latest or seen > latest[uid][1]: latest[uid] = (name, seen)
+    by: dict[str, dict] = {"state": {}, "city": {}, "language": {}, "platform": {}}
+    for uid, st, city, s in users:
+        for dim, v in (("state", (st or "").upper() or "unknown"), ("city", (city or "").strip().title() or "unknown"),
+                       ("language", str((s or {}).get("lang") or (s or {}).get("language") or "unknown").lower()[:8]),
+                       ("platform", _platform(latest.get(uid, ("", 0))[0]))):
+            by[dim][v] = by[dim].get(v, 0) + 1
+    return {"views": view, "completions": comp,
+            "completionRate": round(comp / view, 4) if view else 0.0,
+            "invalid": {"total": int(sum(inv.values())), "byReason": {k: int(v) for k, v in inv.items()},
+                        "note": "Events the server refused: not counted, not charged."},
+            "breakdowns": {k: _fold(v) for k, v in by.items()},
+            "breakdownNote": f"Distinct viewers by their account's current state, city, language and latest sign-in device. Groups under {K_MIN} viewers are shown as \"other\"."}
+
+def to_csv(r: dict) -> str:
+    f = io.StringIO(); w = csv.writer(f)
+    w.writerow(["campaign", r["id"], r["name"]]); w.writerow([])
+    w.writerow(["day", "impressions", "clicks", "views", "completions", "spend_paise"])
+    for d in r["byDay"]: w.writerow([d["day"], d["impressions"], d["clicks"], d["views"], d["completions"], d["spend"]])
+    w.writerow([]); w.writerow(["metric", "value"])
+    for k in ("reach", "impressions", "clicks", "ctr", "views", "completions", "completionRate", "refunded"): w.writerow([k, r.get(k)])
+    w.writerow(["invalid_total", r["invalid"]["total"]])
+    for k, v in r["invalid"]["byReason"].items(): w.writerow([f"invalid_{k}", v])
+    for dim, rows in r["breakdowns"].items():
+        w.writerow([]); w.writerow([dim, "viewers"])
+        for x in rows: w.writerow([x["key"], x["viewers"]])
+    return f.getvalue()

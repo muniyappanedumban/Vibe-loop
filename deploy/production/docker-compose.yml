@@ -36,7 +36,7 @@ services:
     build: { context: ../.., dockerfile: deploy/staging/Dockerfile.admin, args: { VITE_API_URL: "https://${API_HOST}" } }
     ports: ["80:80", "443:443"]
     environment: { API_HOST: "${API_HOST}", ADMIN_HOST: "${ADMIN_HOST}", WEB_HOST: "${WEB_HOST}" }
-    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy-data:/data", "./web-app:/srv/app:ro"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy-data:/data", "./web-app:/srv/app:ro", "./ads-portal:/srv/ads:ro"]
     depends_on: { api: { condition: service_healthy } }
     restart: unless-stopped
 
@@ -73,6 +73,15 @@ services:
     command: ["-c", "/etc/coturn/turnserver.conf", "--static-auth-secret=${TURN_SECRET:?set TURN_SECRET}",
               "--external-ip=${TURN_PUBLIC_IP:?set TURN_PUBLIC_IP}"]
     volumes: ["./turnserver.conf:/etc/coturn/turnserver.conf:ro"]
+    restart: unless-stopped
+
+  livekit:                              # #97 Glow Live + calls above six (SFU). Off until: compose --profile live up -d livekit
+    image: livekit/livekit-server:latest   # pin a tested version before first use
+    profiles: ["live"]
+    network_mode: host
+    command: ["--config", "/etc/livekit.yaml"]
+    environment: { LIVEKIT_KEYS: "${LIVEKIT_KEYS:-}" }
+    volumes: ["./livekit.yaml:/etc/livekit.yaml:ro"]
     restart: unless-stopped
 
   backup:                               # nightly pg_dump of RDS -> sha256 -> S3 (bucket lifecycle keeps 35 days)
