@@ -143,7 +143,7 @@ jobs:
       - name: gitleaks (whole history)
         run: |
           docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.3 git /repo --config /repo/.gitleaks.toml \
-            --log-opts=--all --redact --no-banner --exit-code 1
+            --log-opts=--all --redact --verbose --no-banner --exit-code 1
 
   e2e:
     name: End-to-end (web build + API)
