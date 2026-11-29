@@ -166,6 +166,7 @@ def staff_carry_out_only_what_still_stands(S):
         no = lambda who=STAFF, **k: go(who, "reject", **k)
         setup(); was = state(); assert [no(why=w) for w in ("", "no", "   short   ")] == [409] * 3 and state() == was and notes() == []      # without a reason: nothing
         assert no() == 202 and no() == 202 and state() == was and notes() == [] and no(STAFF2) == 200 and state() == ({}, {"sl_pr": "rejected"}) and len(notes()) == 1 and "The documents are missing." in notes()[0][1] and "won't be deleted on the date" in notes()[0][1] and no() == 409 and done == []
+        setup(); assert no(STAFF2) == 202 and no("sl_same") == 202 and state()[1]["sl_pr"] == "scheduled" and no() == 200      # one person with two accounts isn't two, here either
         setup(status="cancelled"); assert no() == 409 and state()[1]["sl_pr"] == "cancelled"
         with S() as db: [db.delete(n) for n in db.query(M.Notice).filter_by(user_id=U)]; db.commit()
         setup(at=now - 9_000_000, status="pending", more=((now - 100, "scheduled"),)); was = state()[0]; assert (no(), no(STAFF2)) == (202, 200) and state() == (was, {"sl_pr": "rejected", "sl_pr0": "scheduled"}) and "won't be deleted on the date" not in notes()[-1][1]      # the deletion that runs is another request's: it runs on
