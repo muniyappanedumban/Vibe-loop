@@ -264,7 +264,7 @@ export function SnapView({ navigation, route }: any) {
   return (
     <Pressable style={{ flex: 1, backgroundColor: '#000' }} onPress={() => navigation.goBack()} onLongPress={() => msgId && call('POST', `/messages/${msgId}/screenshot`).catch(() => {})}>
       {!full ? <Text style={{ color: '#fff', margin: 60 }}>{lexText('This Zap is no longer available')}</Text>
-        : kind === 'video' ? <View style={StyleSheet.absoluteFill}>{failed ? null : <VideoClip key={go} uri={full} h={winH} once sound fit="contain" onReady={() => setReady(true)} onError={() => setFailed(true)} />}</View>  /* was only the words "Video Snap", after the view was spent */
+        : kind === 'video' ? <View style={StyleSheet.absoluteFill}>{failed ? null : <VideoClip key={go} uri={full} h={winH} once sound fit="contain" onReady={() => setReady(true)} onError={() => setFailed(true)} />}</View>
         : <Image key={go} source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" onLoad={() => { setFailed(false); setReady(true); }} onError={() => { if (!ready) setFailed(true); }} />}
       {failed ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 30 }}><Text style={{ color: '#fff', textAlign: 'center' }}>Couldn't load it. Try again soon: the link closes after about a minute.</Text><CBtn title="Try again" onPress={() => { setFailed(false); setGo(x => x + 1); }} /></View> : null}
       <Text style={{ position: 'absolute', top: 56, ...(kind === 'video' ? { left: 20 } : { right: 20 }) /* the speaker button is top right */, color: '#fff', fontWeight: '700', fontSize: 18 }} accessibilityLabel={`${left} seconds left`}>{left}</Text>

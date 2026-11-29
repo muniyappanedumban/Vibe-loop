@@ -10,7 +10,7 @@ export function MomentsSettingsPage() {
   useEffect(() => { if (r.data) setC(r.data); }, [r.data]);
   const save = async () => { setMsg(null); try { setC(await api('/admin/moments', { method: 'PUT', body: c })); setMsg('Saved'); } catch (e: any) { setMsg(e?.message ?? 'Save failed'); } };
   const tog = (k: string) => c && setC({ ...c, replays: c.replays.includes(k) ? c.replays.filter(x => x !== k) : [...c.replays, k] });
-  return <Card title="Moments / Sparks"><Gate rs={[r]}>{() => !c ? null : <div className="stack" style={{ gap: 10 }}>
+  return <Card title="Zaps / Sparks"><Gate rs={[r]}>{() => !c ? null : <div className="stack" style={{ gap: 10 }}>
     <label>Name in Hush <input value={c.labelHush} maxLength={24} onChange={e => setC({ ...c, labelHush: e.target.value })} /></label>
     <label>Name in Glow <input value={c.labelGlow} maxLength={24} onChange={e => setC({ ...c, labelGlow: e.target.value })} /></label>
     <label>Longest show time (seconds, 1–3600 = 1 h) <input type="number" min={1} max={3600} value={c.maxShowSec} onChange={e => setC({ ...c, maxShowSec: Number(e.target.value) })} /></label>
