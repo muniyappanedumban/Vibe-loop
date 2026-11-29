@@ -175,7 +175,12 @@ def test_the_live_check_switch_is_the_owners_through_the_finance_door(client, ad
     from app.main import app
     from app.routes_money import owner_finance
     U = "/admin/money/recheck-live"; assert client.put(U, json={"on": True}, headers=as_role(client, role)).status_code == 403 and client.put(U, json={"on": True}, headers=admin).status_code == 200
-    assert any(d.call is owner_finance for r in app.routes if getattr(r, "path", "") == U and "PUT" in r.methods for d in r.dependant.dependencies)
+    def flat(rs):   # included routers stay nested in newer FastAPI: app.routes alone is a small part of the app
+        for r in rs:
+            if hasattr(r, "effective_candidates"): c = r.effective_candidates; yield from flat(c() if callable(c) else c)
+            else: yield r
+    found = [r for r in flat(app.routes) if getattr(r, "path", "") == U and "PUT" in (getattr(r, "methods", None) or ())]
+    assert len(found) == 1 and any(d.call is owner_finance for d in found[0].dependant.dependencies)
 
 def test_the_stop_says_so_in_the_body(client, admin, riya):
     from tests.test_payouts_kyc import KYC, approve, request_payout, setup
