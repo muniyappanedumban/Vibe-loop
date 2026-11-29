@@ -44,12 +44,13 @@ function useAdEvents(ad: Ad | null) {
 }
 
 function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad; place: Place; onHide: () => void; dark?: boolean; pal?: { ink: string; inkSoft: string; line: string; bg: string }; part?: 'both' | 'trigger' | 'panel'; state?: [('menu' | 'why' | null), (v: any) => void] }) {
-  const own = useState<'menu' | 'why' | null>(null); const [open, setOpen] = state ?? own; const [why, setWhy] = useState<string | null>(null); const [reported, setReported] = useState(false);
+  const own = useState<'menu' | 'why' | null>(null); const [open, setOpen] = state ?? own; const [why, setWhy] = useState<string | null>(null); const [reported, setReported] = useState<boolean | 'sending' | 'failed'>(false);
   const K = pal ?? C;   // Hush rows pass the Hush palette
   const fg = dark ? '#fff' : K.ink; const soft = dark ? 'rgba(255,255,255,.8)' : K.inkSoft;
   const showWhy = () => { setOpen('why'); call<any>('GET', '/me/ad-preferences').then(p => setWhy(`${p.personalized ? 'Matched to the interests you picked.' : 'Not personalised — shown because of where it appears.'} It's a ${place === 'feed' ? 'feed' : place} placement paid for by ${ad.sponsor || 'an advertiser'}. ${p.explain}`)).catch(() => setWhy(`Paid for by ${ad.sponsor || 'an advertiser'}. Sponsored posts never use your messages or anything private.`)); };
   const hide = async () => { const h = await loadHidden(); h.add(ad.campaignId ?? ad.id ?? ''); AsyncStorage.setItem(HIDDEN_KEY, JSON.stringify([...h].slice(-500))).catch(() => {}); if (ad.campaignId) call('POST', `/ads/${ad.campaignId}/hide`).catch(() => {}); onHide(); };
-  const report = () => { call('POST', '/reports', { target: `ad:${ad.campaignId ?? ad.id}`, reason: 'Reported from a sponsored post' }).catch(() => {}); setReported(true); };
+  const report = () => { setReported('sending'); call('POST', '/reports', { target: `ad:${ad.campaignId ?? ad.id}`, reason: 'Reported from a sponsored post' }).then(() => setReported(true), () => setReported('failed')); };
+  const reportSays = reported === true ? 'Reported — thanks' : reported === 'sending' ? 'Sending…' : reported === 'failed' ? 'Not sent. Tap to try again' : 'Report ad';
   const trigger = <Pressable onPress={() => setOpen((o: any) => (o ? null : 'menu'))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Ad options"><Icon name="more" size={20} color={soft} /></Pressable>;
   if (part === 'trigger') return trigger;
   if (part === 'panel') return open ? (
@@ -57,7 +58,7 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
       {open === 'why' ? <Text style={[T.small, { color: K.ink, padding: 12 }]}>{why ?? 'Loading…'}</Text> : (<>
         <Pressable onPress={showWhy} style={st.row} accessibilityRole="button"><Icon name="bulb" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>Why this ad</Text></Pressable>
         <Pressable onPress={hide} style={st.row} accessibilityRole="button"><Icon name="close" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>Hide this ad</Text></Pressable>
-        <Pressable onPress={report} disabled={reported} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>{reported ? 'Reported — thanks' : 'Report ad'}</Text></Pressable>
+        <Pressable onPress={report} disabled={reported === true || reported === 'sending'} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>{reportSays}</Text></Pressable>
       </>)}
     </View>) : null;
   return (
@@ -68,7 +69,7 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
           {open === 'why' ? <Text style={[T.small, { color: fg, padding: 12 }]}>{why ?? 'Loading…'}</Text> : (<>
             <Pressable onPress={showWhy} style={st.row} accessibilityRole="button"><Icon name="bulb" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>Why this ad</Text></Pressable>
             <Pressable onPress={hide} style={st.row} accessibilityRole="button"><Icon name="close" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>Hide this ad</Text></Pressable>
-            <Pressable onPress={report} disabled={reported} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{reported ? 'Reported — thanks' : 'Report ad'}</Text></Pressable>
+            <Pressable onPress={report} disabled={reported === true || reported === 'sending'} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{reportSays}</Text></Pressable>
           </>)}
         </View>) : null}
     </View>

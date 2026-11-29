@@ -15,7 +15,7 @@ import { ago, money, DAY } from '../lib/util';
 import { online, call } from '../lib/api';
 import { switchModule } from '../components/ModuleSwitch';
 import { useMoney } from './Money2';
-import { publishOnline, payoutOnline } from '../lib/sync';
+import { must, publishOnline, payoutOnline, replaceLoop } from '../lib/sync';
 
 /** Hold-to-sign: the explicit human approval step that mints a one-time token. */
 function SignButton({ title, onSigned, disabled }: { title: string; onSigned: () => void; disabled?: boolean }) {
@@ -40,6 +40,7 @@ export function ReleaseGate({ navigation, route }: any) {
   const sc = loopScore(l); const passes = sc !== null && sc >= l.minScore;
   const synth = l.drafts.some(d => d.synthetic);
   const allChecked = checks.rights && checks.music && checks.consent && (!synth || checks.synthetic);
+  const [taking, setTaking] = useState(false);
   const sign = async () => {
     if (online()) { try { const p = await publishOnline(l.id, vis, checks); show(`Released · server token ${p.tokenId.slice(0, 12)}… consumed`); } catch (e: any) { show(e.message, 'err'); } return; }
     const tok = st.issueToken('publish', `publish:${l.id}:${vis}`);
@@ -69,7 +70,7 @@ export function ReleaseGate({ navigation, route }: any) {
         </Section>
         <View style={{ marginTop: S.xl }}>
           {l.status === 'released' ? (<>
-            <Btn kind="ghost" icon="archive" title="Archive from public · keep private" onPress={() => { st.withdraw(l.id); show('Withdrawn from public. Private version kept.'); }} />
+            <Btn kind="ghost" icon="archive" title="Archive from public · keep private" disabled={taking} onPress={async () => { if (!online()) { st.withdraw(l.id); return show('Withdrawn from public. Private version kept.'); } setTaking(true); try { replaceLoop(await must<any>('POST', `/loops/${l.id}/withdraw`)); st.log('publish.withdraw', l.id); show('Withdrawn from public. Private version kept.'); } catch (e: any) { show(`It is still public: ${e.message}`, 'err'); } finally { setTaking(false); } }} />
           </>) : (
             <SignButton title={passes ? (allChecked ? 'Hold to sign & release' : 'Complete the checklist') : 'Score too low to release'} disabled={!passes || !allChecked} onSigned={sign} />
           )}

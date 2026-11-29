@@ -1,3 +1,5 @@
+import { online } from '../lib/api';
+import { must } from '../lib/sync';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -94,7 +96,7 @@ export function Memory() {
             <Card key={i.id} style={{ marginBottom: 10 }}>
               {edit === i.id ? (<>
                 <Field value={txt} onChangeText={setTxt} multiline />
-                <Btn small title="Save correction" onPress={() => { st.correctInsight(i.id, txt); setEdit(null); show('Insight corrected'); }} />
+                <Btn small title="Save correction" onPress={async () => { if (!online()) { st.correctInsight(i.id, txt); setEdit(null); return show('Insight corrected'); } try { await must('PATCH', `/insights/${i.id}`, { text: txt }); useStore.setState(x => ({ insights: x.insights.map(y => (y.id === i.id ? { ...y, text: txt, corrected: true } : y)) })); setEdit(null); show('Insight corrected'); } catch (e: any) { show(e.message, 'err'); } }} />
               </>) : (<>
                 <Text style={[T.body, { lineHeight: 20 }]}>{i.text}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>

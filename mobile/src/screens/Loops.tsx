@@ -117,7 +117,7 @@ export function LoopDetail({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title={l.title} sub={`${l.template} · ${l.members.length}/${l.sizeLimit} members`} right={<IconBtn name="link" label="Invite link" onPress={() => { const c = st.makeInvite(l.id); show(`One-time invite ${c} · expires in 24h`); }} />} />
+        <Header title={l.title} sub={`${l.template} · ${l.members.length}/${l.sizeLimit} members`} />
         <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.dark}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
             <ScoreRing score={sc} dark size={124} target={l.minScore} />
@@ -153,7 +153,7 @@ export function LoopDetail({ navigation, route }: any) {
             })}
           </View>
         ) : (
-          <Btn kind="ghost" icon="layers" title="Add Version B for side-by-side test" style={{ marginTop: S.lg }} onPress={() => { st.addVersionB(l.id, { ...l.drafts[0], title: l.drafts[0].title + ' (alt)', hue: (l.drafts[0].hue + 70) % 360 }); show('Version B added'); }} />
+          <Btn kind="ghost" icon="layers" title="Add Version B for side-by-side test" style={{ marginTop: S.lg }} onPress={async () => { const d = { ...l.drafts[0], title: l.drafts[0].title + ' (alt)', hue: (l.drafts[0].hue + 70) % 360 }; if (!online()) { st.addVersionB(l.id, d); return show('Version B added'); } try { replaceLoop(await must<any>('PATCH', `/loops/${l.id}`, { versionB: d })); show('Version B added'); } catch (e: any) { show(e.message, 'err'); } }} />
         )}
 
         <Section title="Feedback summary">
