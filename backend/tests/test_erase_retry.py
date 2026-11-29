@@ -91,15 +91,16 @@ def a_table_step_is_remembered_too(S, mp):
     mp.setattr(RT, "PURGE_DELETE", RT.PURGE_DELETE[:-1]); c[0] += HOUR; go(S); assert left(S) == {}
 
 def cancelled_meanwhile(S, mp):
-    quiet(mp); clock(mp); seed(S, A); due(S, A); real = E.retry
+    """Cancelled after the list was made: what counts is what the locked row says. Done in the same session, so it works on every database."""
+    quiet(mp); clock(mp); seed(S, A); due(S, A); seen = []
     with S() as db:
         real_get = db.get
         def get(model, key, **k):
-            if model is M.User and k.get("with_for_update"):
-                with S() as o: u = o.get(M.User, A); u.settings = {}; o.commit()
-            return real_get(model, key, **k)
+            u = real_get(model, key, **k)
+            if model is M.User and k.get("with_for_update"): seen.append(k); u.settings = {}; db.flush()
+            return u
         mp.setattr(db, "get", get); assert RT.purge_due(db) == 0
-    assert not gone(S, A) and post(S, A)[0] == "private words"
+    assert seen and seen[0].get("populate_existing") and not gone(S, A) and post(S, A)[0] == "private words"
 
 def nothing_personal_is_kept(S, mp):
     quiet(mp); clock(mp); seed(S, A); due(S, A); Break(mp); go(S)
