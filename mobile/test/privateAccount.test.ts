@@ -17,7 +17,7 @@ for (const odd of [null, undefined, {}, { social_private: null }, { social_priva
   assert.equal(await readPrivate(deps(odd)), null); const d = deps(odd); await assert.rejects(savePrivate(d, false)); assert.deepEqual(d.shown, []);
 });
 test('the screen: one switch, by the one route, and no switch that does nothing', () => {
-  const trust = /export function Trust\(\)[\s\S]*?\n}\n/.exec(readFileSync(new URL('../src/screens/Extras.tsx', import.meta.url), 'utf8'))![0];
+  const trust = /export function Trust\([^)]*\)[\s\S]*?\n}\n/.exec(readFileSync(new URL('../src/screens/Extras.tsx', import.meta.url), 'utf8'))![0];
   assert.match(trust, /savePrivate\(/); assert.match(trust, /readPrivate\(/);
   assert.equal(trust.split("'privateAccount'").length, 2); assert.match(trust, /if \(!online\(\)\) return st\.setPrivacy\('privateAccount', v\);/);      // only the demo, which has no server
   for (const k of ["'teenSpace'", "'msgRequests'", 'Teen Space', 'title="Message requests"']) assert.ok(!trust.includes(k), k);

@@ -57,7 +57,7 @@ def quality(db: Session, c, u: M.User, p_ctr: float, cfg: dict) -> float:
     wanted = {str(x).lower() for x in ((c.targeting or {}).get("interests") or [])}
     relevance = (0.3 if mine & wanted else (0.15 if not wanted else 0.0)) if personalized(u) else 0.15  # contextual: same for everyone
     engagement = min(p_ctr / cfg["ctrPrior"], 3.0) / 3.0          # 0..1, prior-relative
-    reports = db.scalar(select(func.count()).select_from(M.Report).where(M.Report.target == f"campaign:{c.id}")) or 0
+    reports = db.scalar(select(func.count()).select_from(M.Report).where(M.Report.target.in_((f"campaign:{c.id}", f"ad:{c.id}")))) or 0
     return max(0.2, min(2.0, 0.6 + relevance + 0.8 * engagement - 0.1 * reports))
 
 def ecpm(b: AdBid, p_ctr: float, p_view: float) -> float:

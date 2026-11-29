@@ -625,7 +625,10 @@ def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: S
     db.commit(); return {"on": on, **({"state": "following" if on else "none"} if kind == "follow" else {})}
 @app.post("/reports")
 def report(b: dict, u: M.User = Depends(write_limit("report")), db: Session = Depends(get_db)):
-    r = M.Report(reporter_id=u.id, target=text_field(str(b.get("target", "")), "target", 80, True), reason=str(b.get("reason", ""))[:120]); db.add(r)
+    target = text_field(b.get("target") if isinstance(b.get("target"), str) else "", "target", 80, True).strip()
+    from .report_target import exists
+    if not exists(db, target): raise HTTPException(404, "What you want to report couldn't be found. Nothing was sent. Use Speak Up to tell us in your own words.")
+    r = M.Report(reporter_id=u.id, target=target, reason=str(b.get("reason", ""))[:120]); db.add(r)
     audit(db, u.handle, "report.create", f"{r.target} · {r.reason}"); db.flush()
     from .user_app import setting as ua_setting
     if (n := ua_setting(db, "limits.autoHideReports")) > 0 and (p := db.get(M.Post, r.target)) and not p.hidden:
