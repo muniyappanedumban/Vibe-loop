@@ -62,8 +62,8 @@ def test_won_against_the_bank_needs_the_flag_and_is_audited(client, admin, did, 
     with SessionLocal() as db: assert db.query(M.Audit).filter_by(action="dispute.won_against_bank").count() == int(code == 200 and stored == "lost")
 @pytest.mark.parametrize("ref,code", [("dp_9", 200), ("a.b:c-d", 200), ("a/b", 422), ("a b", 422), ("../x", 422)])
 def test_a_manual_reference_fits_into_an_address(client, admin, did, ref, code): assert client.post(U, json={"orderId": did[1], "amount": 100, "providerRef": ref, "reason": "card"}, headers=admin).status_code == code
-@pytest.mark.parametrize("first,then,told", [(0, 4000, 0), (4000, 6000, 0), (6000, 6000, 1), (10000, 4000, 1)])
-def test_more_back_than_the_order_is_booked_and_reported(client, admin, did, first, then, told):
+@pytest.mark.parametrize("first,then,told", [(0, 4000, 0), (4000, 6000, 0), (6000, 6000, 2), (10000, 4000, 2)])
+def test_more_back_than_the_order_is_capped_and_reported(client, admin, did, first, then, told):
     from app import models as M, ledger as L
     i, o = did
     with SessionLocal() as db:
