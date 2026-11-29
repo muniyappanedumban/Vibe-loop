@@ -106,7 +106,7 @@ def test_every_sign_in_says_which_it_is():
 def test_nobody_asks_iat_for_freshness():
     import pathlib
     root = pathlib.Path(RS.__file__).parent
-    assert [f.name for f in root.rglob("*.py") if 'get("iat"' in f.read_text()] == []
+    assert [f.name for f in root.rglob("*.py") if 'get("iat"' in f.read_text()] == ["google_signin.py"]   # there it is Google's own answer, not our token
 
 # ---- the other readers
 def stale(client, email): p = enter(client, email); age(p, 999); return bearer(renew(client, p)["token"])
