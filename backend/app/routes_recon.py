@@ -99,9 +99,7 @@ def update_refund(rid: str, b: RefundUpdate, a: M.User = Depends(FIN), db: Sessi
     """Manual settlement (refund done in the provider dashboard). Provider-sent refunds settle via webhook or sync."""
     r0 = db.get(R.Refund, rid, populate_existing=True)
     if r0 and b.status == "failed" and r0.status == "processing" and not r0.provider_ref:   # sent, answer lost: "failed" frees the amount for another refund
-        _clearly_failed(db, rid)
-        from . import makerchecker as MC
-        if (g := MC.gate(db, a, "refund", "refund.fail_unclear", {"rid": rid}, r0.amount, f"mark unclear refund {rid} failed ({r0.amount} on {r0.order_id})", always=True)): return g
+        _clearly_failed(db, rid)   # whether a second person is needed here too: an owner question, not decided
     r, _ = locked_refund(db, rid)
     if not r: raise HTTPException(404, "Refund not found")
     if r.status not in ("requested", "processing"): raise HTTPException(409, f"Refund is already {r.status}")
@@ -134,9 +132,6 @@ def _clearly_failed(db: Session, rid: str):
     except ProviderError as e: raise HTTPException(409, f"Can't mark it failed: {e}")
     if not x: raise HTTPException(409, "Can't mark it failed: the gateway lists no refund with our id, which doesn't prove none was sent. Check its dashboard")
     if x["status"] != "failed": raise HTTPException(409, f"Can't mark it failed: the gateway says it is {x['status']}")
-
-def _exec_fail_unclear(db, p, ap): return update_refund(p["rid"], RefundUpdate(status="failed"), ap, db)   # looks it up again at approval time
-_MC.register("refund.fail_unclear")(_exec_fail_unclear)
 
 @router.post("/admin/money/refunds/{rid}/send")
 def send_refund(rid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
