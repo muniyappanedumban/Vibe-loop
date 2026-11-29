@@ -10,7 +10,7 @@ import { ChatIcon } from '../ChatIcon';
 import { call, useSession } from '../../lib/api';
 import { onEvent, rtSend, useRealtime, connectRealtime } from '../../lib/realtime';
 import { feature } from '../../lib/config';
-import { callRang, callShown } from '../../lib/vaultState';
+import { callIsReal, callRang, callShown } from '../../lib/vaultState';
 
 const RTC: any = Platform.OS === 'web'
   ? { RTCPeerConnection: (globalThis as any).RTCPeerConnection, RTCSessionDescription: (globalThis as any).RTCSessionDescription, RTCIceCandidate: (globalThis as any).RTCIceCandidate, mediaDevices: (globalThis as any).navigator?.mediaDevices }
@@ -101,7 +101,8 @@ export function GroupCall({ navigation, route }: any) {
     if (!prm.ring) go();
     return () => { offs.forEach(f => f()); if (phaseRef.current !== 'ended' && callId.current) rtSend({ type: 'call.group.leave', callId: callId.current }); cleanup(); };
   }, []);
-  useEffect(() => { callShown(prm.convId, true); return () => callShown(prm.convId, false); }, [prm.convId]);   // a call on screen is never covered by the vault pad
+  const real = useRef(callIsReal(prm.convId)); if (phase === 'in') real.current = true; const counts = real.current;   // it rang, or it was joined: never covered by the vault pad
+  useEffect(() => { if (!counts) return; callShown(prm.convId, true); return () => callShown(prm.convId, false); }, [counts, prm.convId]);
   useEffect(() => { if (phase !== 'in') return; const t = setInterval(() => setSecs(x => x + 1), 1000); return () => clearInterval(t); }, [phase]);
 
   const raise = () => { tell({ hand: !hand }); setHand(!hand); };

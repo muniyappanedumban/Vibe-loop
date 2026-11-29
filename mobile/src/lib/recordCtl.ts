@@ -16,7 +16,7 @@ export function recordCtl(d: RecDeps) {
     finally { if (st === 'starting') st = 'idle'; }
   };
   const stop = async (send = true) => {
-    if (st === 'starting' && !send) gen++;            // covered while starting: never begins
+    if (st === 'starting') gen++;                     // covered, or the finger lifted, while starting: never begins
     if (st !== 'on') return; st = 'stopping'; d.onState(false); const dur = (d.now() - began) / 1000;
     try {
       const uri = await d.end();

@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { VaultGate, useCovered } from '../../src/components/VaultGate';
+import { gate } from '../../src/components/Gate';
 import { useVault, vaultNow } from '../../src/chat/vault';
 import { callRang, chatMayLoad } from '../../src/lib/vaultState';
 import { useSession, useChat, calls, disk, io, flags } from './stubs';
@@ -29,12 +30,19 @@ const has = (t: string) => el.innerText.includes(t) || el.textContent!.includes(
   ok('pop-ups and players are told', covered === true); ok('keyboard put away', dismissed.n > 0); ok('nothing loaded or read while covered', calls.length === 0 && !chatMayLoad('cv_v'));
   ok('Android back belongs to the pad', backs.length === 1 && backs[0]() === true && calls.includes('back')); calls.length = 0;
   flushSync(() => AppState.emit('active')); await tick(); ok('coming back does not unlock', covered === true);
-  await U('111111'); await tick(); ok('after the PIN: same screen, same draft, then refreshed', mounts === 1 && draft === 'half a message' && covered === false && calls.join() === 'resync cv_v,read cv_v'); ok('back handler released', backs.length === 0);
+  await U('111111'); await tick(); ok('after the PIN: same screen, same draft, then refreshed', mounts === 1 && draft === 'half a message' && covered === false && calls.join() === 'resync cv_v,open cv_v,read cv_v'); ok('back handler released', backs.length === 0);
   flushSync(() => AppState.emit('inactive')); await U('222222'); await tick(); ok('decoy after a real visit: missing, content still hidden', has('missing Chat') && (el.querySelector('[data-hidden]') as any)?.style.opacity === '0'); flushSync(() => V.getState().lock());
   await fresh(); await show({ convId: 'cv_a' }); ok('another chat opens normally while locked', mounts === 1 && has('SECRET')); await show({ convId: 'cv_v' }); ok('same screen given a vault chat: covered, pad, not loaded', has('Enter Vault PIN') && !calls.some(c => /cv_v/.test(c)) && unmounts === 1);
   await fresh(); await show({ url: '/m', msgId: 'm1' }, 'SnapView'); ok('SnapView with only a message id: pad', mounts === 0 && has('Enter Vault PIN'));
   await fresh(); await show({ convId: 'cv_v', ring: 1 }, 'GroupCall'); ok('a link to a call nobody started: pad', mounts === 0 && has('Enter Vault PIN')); await fresh(); callRang('cv_v'); await show({ convId: 'cv_v' }, 'GroupCall'); ok('a real call still rings', mounts === 1);
   await fresh(); flags.on = false; await show({ id: 'cv_v' }); ok('admin switch off: as today', mounts === 1); flags.on = true;
+  // ---- the real gate(): a screen, or a server layout in its place, is never on screen before the PIN
+  { let made = 0; const X = () => { useEffect(() => { made++; }, []); return <div>RAWSCREEN</div>; }; const G = gate('ChatRoom', X); const GC = gate('Call', X); const go2 = async (C: any, id: string) => { await fresh(); made = 0; flushSync(() => root.render(<C route={{ params: { id } }} navigation={nav} />)); await tick(); };
+    for (const b of [null, { spec: { sections: [] } }]) { const what = b ? 'server layout' : 'screen'; flags.bp = b; V.getState().lock();
+      await go2(G, 'cv_v'); ok('gate() locked, ' + what + ': not mounted, pad', made === 0 && !has('RAWSCREEN') && !has('LAYOUT') && has('Enter Vault PIN'));
+      await U('222222'); ok('gate() decoy, ' + what + ': missing', made === 0 && !has('RAWSCREEN') && !has('LAYOUT') && has('missing')); V.getState().lock();
+      await go2(G, 'cv_a'); ok('gate() another chat, ' + what + ': shown', b ? has('LAYOUT') && made === 0 : made === 1); await U('111111'); await go2(G, 'cv_v'); ok('gate() real PIN, ' + what + ': shown', b ? has('LAYOUT') : made === 1); V.getState().lock(); }
+    flags.bp = null; await go2(GC, 'cv_v'); ok('gate() a call rings', made === 1); flags.screens = { ChatRoom: false }; await go2(G, 'cv_a'); ok('gate() switched off: notice, not the screen', made === 0 && has('turned off')); flags.screens = {}; }
   // ---- review fixes
   const { Platform } = await import('./rn'); (Platform as any).OS = 'ios';
   V.getState().lock(); await U('111111'); await fresh(); await show({ id: 'cv_v' }); (Platform as any).OS = 'web'; (window as any).fld.focus(); const had = document.activeElement === (window as any).fld; flushSync(() => V.getState().lock()); await tick();
