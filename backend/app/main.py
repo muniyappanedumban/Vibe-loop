@@ -356,7 +356,8 @@ def patch_loop(loop_id: str, b: LoopPatch, u: M.User = Depends(require("creator"
 @app.post("/loops/{loop_id}/invite")
 def invite(loop_id: str, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
     from .loop_invites import make
-    own_loop(db, u, loop_id); l = db.get(M.Loop, loop_id, with_for_update=True, populate_existing=True)
+    from .routes_loop_extras import lock_loop
+    l = lock_loop(db, own_loop(db, u, loop_id))
     inv = make(db, l); audit(db, u.handle, "loop.invite", l.id); db.commit(); return inv
 @app.post("/loops/{loop_id}/clone")
 def clone(loop_id: str, b: dict | None = None, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):

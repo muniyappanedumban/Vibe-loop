@@ -57,8 +57,31 @@ def _put(db, kind, lid, value):
 
 def prune_gifts(db, l: M.Loop) -> None:
     """PRD-025: drop members whose temporary gift access has run out (called wherever membership is checked)."""
-    now = M.now_ms(); keep = [m for m in (l.members or []) if not m.get("giftUntil") or m["giftUntil"] > now]
-    if len(keep) != len(l.members or []): l.members = keep; db.flush()
+    now = M.now_ms(); live = lambda: [m for m in (l.members or []) if not m.get("giftUntil") or m["giftUntil"] > now]
+    if len(live()) == len(l.members or []): return
+    lock_loop(db, l); l.members = live(); db.flush()   # read again under the lock: somebody may have joined since
+
+def lock_loop(db, l: M.Loop, *people: str) -> M.Loop:
+    """members is one JSON, written whole: whoever changes it holds the Loop's row and has read it again. What is pending on the session is written first.
+    people: whoever gets a Notice while the Loop is held: their rows first (an erasure holds the person and then wants what is theirs)."""
+    if ids := sorted({x for x in people if x}): db.execute(select(M.User.id).where(M.User.id.in_(ids)).order_by(M.User.id).with_for_update(read=True, key_share=True))
+    db.flush(); db.refresh(l, with_for_update=True); return l
+
+def why_not_join(db, l: M.Loop, x: M.User | None) -> str | None:
+    """ONE rule for every way into a Loop (code, request, gift): None, or a word for the code that asks (never shown as it is: it would say who blocked whom)."""
+    from .adult import is_minor
+    from .v2common import blocked_between
+    o = db.get(M.User, l.owner_id)
+    gone = lambda a: a is None or a.suspended or bool((a.settings or {}).get("deletedAt"))
+    if gone(o) or gone(x): return "gone"
+    if x.id == l.owner_id: return "owner"
+    if blocked_between(db, x.id, o.id): return "blocked"
+    if is_minor(x): return "minor"
+    if l.status != "testing": return "closed"
+    if x.id in _members(l): return "member"
+    return "full" if len(l.members or []) >= l.size_limit else None
+
+def add_member(l: M.Loop, x: M.User, **more) -> None: l.members = [*(l.members or []), {"id": x.id, "name": x.name, "hue": x.hue, "joinedAt": M.now_ms(), **more}]
 
 
 def _loop(db, lid) -> M.Loop:
@@ -142,7 +165,7 @@ def put_note(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), d
 def leave(lid: str, b: dict = Body(default={}), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = _member(db, u, lid)
     if l.owner_id == u.id: raise HTTPException(400, "The creator can't leave their own Loop")
-    reason = b.get("reason")
+    reason = b.get("reason"); lock_loop(db, l)
     if reason is not None and reason not in EXIT_REASONS: raise HTTPException(400, "Unknown reason")
     l.members = [m for m in l.members if m["id"] != u.id]
     if reason:
@@ -246,16 +269,16 @@ def join_requests(lid: str, u: M.User = Depends(current_user), db: Session = Dep
 
 @router.post("/loops/{lid}/join-requests/{uid}")
 def decide(lid: str, uid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    l = _owner(db, u, lid); cur = _kv(db, "join", lid, {"open": False, "theme": "", "requests": []})
+    l = lock_loop(db, _owner(db, u, lid), u.id, uid); cur = _kv(db, "join", lid, {"open": False, "theme": "", "requests": []})
     reqs = [dict(r) for r in cur["requests"]]; r = next((r for r in reqs if r["uid"] == uid and r["status"] == "pending"), None)
     if not r: raise HTTPException(404, "No pending request")
     ok = bool(b.get("approve"))
     if ok:
-        if len(l.members or []) >= l.size_limit: raise HTTPException(409, "This Loop is full")
-        x = db.get(M.User, uid)
-        from .v2common import blocked_between
-        if not x or x.suspended or blocked_between(db, u.id, x.id): raise HTTPException(404, "User not found")   # blocked since they asked
-        l.members = [*(l.members or []), {"id": x.id, "name": x.name, "hue": x.hue, "joinedAt": M.now_ms()}]
+        x = db.get(M.User, uid); why = why_not_join(db, l, x)
+        if why == "full": raise HTTPException(409, "This Loop is full")
+        if why == "closed": raise HTTPException(409, "This Loop isn't taking members")
+        if why not in (None, "member"): raise HTTPException(404, "User not found")   # gone, blocked or otherwise not possible since they asked
+        if why is None: add_member(l, x)
     r["status"] = "approved" if ok else "declined"; _put(db, "join", lid, {**cur, "requests": reqs})
     _notice(db, uid, "You're in the Loop" if ok else "Your request to join wasn't accepted", l.title if ok else "", lid)
     audit(db, u.handle, "loop.join." + r["status"], f"{lid} {uid}"); db.commit(); return {"status": r["status"]}
@@ -346,25 +369,42 @@ def languages(lid: str, lang: str = Query("", max_length=8), u: M.User = Depends
 
 
 # ================= part 3 (PRD-025 gift access, PRD-053 thumbnail test) =================
-#   POST /loops/{id}/gift {handle, hours: 24|72|168}   owner; adds a temporary member (counts toward the size limit),
-#                                                      removed automatically when the time is up
+#   POST /loops/{id}/gift {handle, hours: 24|72|168}   owner; OFFERS temporary access (7 days to answer). Nobody is put into a Loop:
+#   POST /loops/{id}/gift/accept · /gift/decline       the person offered it; from accepting on the hours count, and they end by themselves
 #   POST /loops/{id}/thumbnails {urls: [2–3 own /media images]}   owner; replaces the current test
 #   POST /loops/{id}/thumbnails/vote {index}           a member, once per test
 #   GET  /loops/{id}/thumbnails                        everyone in the Loop sees options; the owner also sees votes
+OFFER_MS = 7 * 86_400_000
+def _offers(db, lid) -> list: return [o for o in _kv(db, "gifts", lid, {"items": []}).get("items", []) if isinstance(o, dict) and o.get("at", 0) > M.now_ms() - OFFER_MS]
+
 @router.post("/loops/{lid}/gift")
 def gift(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = _owner(db, u, lid); hrs = b.get("hours", 24)
     if hrs not in (24, 72, 168): raise HTTPException(400, "hours: 24, 72 or 168")
     h = str(b.get("handle", "")).strip(); h = h if h.startswith("@") else "@" + h
-    x = db.scalar(select(M.User).where(M.User.handle == h))
-    from .v2common import blocked_between
-    if not x or x.id == u.id or blocked_between(db, u.id, x.id): raise HTTPException(404, "User not found")
-    if x.id in _members(l): raise HTTPException(409, "Already in this Loop")
-    if len(l.members or []) >= l.size_limit: raise HTTPException(409, "This Loop is full")
-    until = M.now_ms() + hrs * 3_600_000
-    l.members = [*(l.members or []), {"id": x.id, "name": x.name, "hue": x.hue, "joinedAt": M.now_ms(), "giftUntil": until}]
-    _notice(db, x.id, f"{u.name or u.handle} gave you access to a Loop", f"Until {time.strftime('%d %b %H:%M', time.gmtime(until / 1000 + IST))} IST", lid)
-    audit(db, u.handle, "loop.gift", f"{lid} {x.handle} {hrs}h"); db.commit(); return {"until": until}
+    x = db.scalar(select(M.User).where(M.User.handle == h)); lock_loop(db, l, u.id, x.id if x else ""); why = why_not_join(db, l, x)
+    if why == "member": raise HTTPException(409, "Already in this Loop")
+    if why == "full": raise HTTPException(409, "This Loop is full")
+    if why == "closed": raise HTTPException(409, "This Loop isn't taking members")
+    if why: raise HTTPException(404, "User not found")
+    items = _offers(db, lid)
+    if not any(o["uid"] == x.id for o in items):   # offered already: no second notice
+        if len(items) >= 50: raise HTTPException(409, "Too many open offers. Wait for answers first.")
+        _put(db, "gifts", lid, {"items": [*items, {"uid": x.id, "hours": hrs, "at": M.now_ms()}]})
+        _notice(db, x.id, f"{u.name or u.handle} offers you access to a Loop", f"For {hrs} hours from when you accept. You can say no; you are not in it yet.", lid)
+        audit(db, u.handle, "loop.gift", f"{lid} {x.handle} {hrs}h")
+    db.commit(); return {"offered": True, "hours": hrs}
+
+@router.post("/loops/{lid}/gift/{answer}")
+def gift_answer(lid: str, answer: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if answer not in ("accept", "decline"): raise HTTPException(404, "Not found")
+    _gate(db, u); l = _loop(db, lid); lock_loop(db, l, u.id, l.owner_id); items = _offers(db, lid); o = next((x for x in items if x["uid"] == u.id), None); why = why_not_join(db, l, u)
+    if not o or (answer == "accept" and why not in (None, "full")): db.rollback(); raise HTTPException(404, "This offer isn't valid any more")
+    if answer == "accept":
+        if why == "full": raise HTTPException(409, "This Loop is full")
+        add_member(l, u, giftUntil=M.now_ms() + o["hours"] * 3_600_000); _notice(db, l.owner_id, "Someone accepted your Loop gift", u.handle, lid)
+    _put(db, "gifts", lid, {"items": [x for x in items if x["uid"] != u.id]}); audit(db, u.handle, f"loop.gift_{answer}", lid); db.commit()
+    return {"joined": answer == "accept"}
 
 
 @router.post("/loops/{lid}/thumbnails")
