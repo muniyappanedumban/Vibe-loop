@@ -71,11 +71,13 @@ def request_delete(b: DeleteIn, req: Request, u: M.User = Depends(current_user_a
     grace = ua(db, "privacy.deletionGraceDays"); now = M.now_ms()
     s = st(u); s.update(deleteRequestedAt=now, deleteAt=now + grace * DAY); u.settings = s
     db.add(M.PrivacyRequest(user_id=u.id, kind="deletion", status="scheduled"))
-    sec_event(db, u, "deletion_scheduled", f"in {grace} days", req); audit(db, u.handle, "privacy.self_delete", f"grace={grace}d")
+    if grace: sec_event(db, u, "deletion_scheduled", f"in {grace} days", req)
+    audit(db, u.handle, "privacy.self_delete", f"grace={grace}d")
     if grace == 0:
+        from .session_end import drop_tokens; drop_tokens(db, u.id, tell=True, words="deleted")
         purge_user(db, u, "self"); db.commit(); return {"deleted": True}
     # sign out every device: coming back and signing in is how you cancel
-    for x in db.scalars(select(M.AuthSession).where(M.AuthSession.user_id == u.id, M.AuthSession.revoked_at == None)): x.revoked_at = now  # noqa: E711
+    from .session_end import end; end(db, u.id, words="deleting")   # someone else may have asked for it, also with a copied sign-in of one of these phones: all are told
     u.token_version = (u.token_version or 0) + 1
     db.commit(); return deletion_json(u)
 
@@ -175,6 +177,8 @@ def purge_user(db: Session, u: M.User, by: str):
     """Erase personal data now. Idempotent. Content that others may reference is hidden + detached rather than deleted."""
     uid = u.id
     from . import erase_extra
+    db.flush()   # what the caller has set on u (the deletion dates) must not be lost by reading it again
+    db.refresh(u, with_for_update=True)   # the person's row first, as everything else takes it: deleting the rest first would be a circle with a block or a Safe Arrival
     left = erase_steps(db, uid)   # every step that can fail on its own; what failed is tried again (purge_due)
     for pr in db.scalars(select(M.Product).where(M.Product.creator_id == uid)): pr.active = False
     names = []
@@ -477,7 +481,7 @@ def admin_spam_act(fid: int, b: SpamActIn, a: M.User = Depends(STAFF), db: Sessi
     if b.action == "clear": f.status = "cleared"; s.pop("restrictedUntil", None)
     elif b.action == "unrestrict": s.pop("restrictedUntil", None); f.status = "cleared"
     elif b.action == "restrict": s["restrictedUntil"] = M.now_ms() + 7 * DAY; f.status = "actioned"
-    else: u.suspended = True; s["suspendedAt"] = M.now_ms(); f.status = "actioned"; u.token_version = (u.token_version or 0) + 1
+    else: u.suspended = True; s["suspendedAt"] = M.now_ms(); f.status = "actioned"; u.token_version = (u.token_version or 0) + 1; from .session_end import drop_tokens; drop_tokens(db, u.id)
     u.settings = s; audit(db, a.handle, f"spam.{b.action}", f"{u.handle} flag={fid}"); db.commit()
     return {"ok": True, "status": f.status}
 
