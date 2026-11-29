@@ -5,3 +5,5 @@ export function ownKey(inUse: string | null, stored: string | null | undefined):
 }
 /** Where e2ee.ts keeps an account's key pair; a test holds the two together. */
 export const keyPlace = (id: string) => `vibeloop.e2ee.${id.replace(/[^\w.-]/g, '_')}`;
+/** Look again? Only while there is no key, and five looks at most each time the screen is opened. */
+export const again = (pk: string | null, looks: number) => !pk && looks < 5;
