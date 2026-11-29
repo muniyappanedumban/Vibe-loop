@@ -224,7 +224,7 @@ def export_me(req: Request, u: M.User = Depends(current_user_any), db: Session =
     enforce("export", u.id, client_ip(req))
     return build_export(db, u, req, by=u.handle)
 
-def build_export(db: Session, u: M.User, req: Request | None, by: str) -> dict:
+def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only: bool = False, no_chats: str = "", reason: str = "") -> dict:
     """The full personal-data export (self-service, or a staff DSAR export with by=staff handle)."""
     rows = lambda q: db.scalars(q).all()  # noqa: E731
     posts = rows(select(M.Post).where(M.Post.author_id == u.id).order_by(M.Post.at.desc()).limit(5000))
@@ -233,10 +233,14 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str) -> dict:
     events = rows(select(M.SecurityEvent).where(M.SecurityEvent.user_id == u.id).order_by(M.SecurityEvent.at.desc()).limit(500))
     sessions = rows(select(M.AuthSession).where(M.AuthSession.user_id == u.id).order_by(M.AuthSession.created_at.desc()).limit(200))
     appeals = rows(select(M.Appeal).where(M.Appeal.user_id == u.id))
-    try:
-        from .routes_hush_settings import export_all
-        chats = export_all(u, db)["conversations"]
-    except Exception: chats = []
+    chats, incomplete = [], []
+    if not no_chats:
+        sp = db.begin_nested()
+        try:
+            from . import routes_hush_settings as _H
+            chats = _H.collect_chats(u, db, own_only); sp.commit()
+            audit(db, by, "hush.export", str(len(chats)) if by == u.handle else f"user {u.id}: {len(chats)} chats, own messages only")
+        except Exception as e: sp.rollback(); incomplete.append("chats"); log.warning("export: chats missing (%s)", type(e).__name__)
     settings = {k: v for k, v in st(u).items() if not k.startswith("totp")}
     if (gc := _gc(u, db)):  # export the consent record, not the one-time code material
         settings["guardianConsent"] = {k: v for k, v in gc.items() if k not in ("codeHash", "codeExp", "tries", "sends")}
@@ -252,14 +256,14 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str) -> dict:
                 "postViews": raw('SELECT post_id AS "postId", day, watch_ms AS "watchMs", completed, source FROM post_views WHERE viewer_id = :u ORDER BY day DESC LIMIT 5000', u=u.id)}
     other = export_other_tables(db, u.id)
     sec_event(db, u, "data_exported", "" if by == u.handle else f"by staff {by}", req)
-    audit(db, by, "privacy.export", "" if by == u.handle else f"user {u.id} (staff DSAR export)"); db.commit()
+    audit(db, by, "privacy.export", "" if by == u.handle else f"user {u.id} (staff DSAR export)" + (f": {reason}" if reason else "")); db.commit()
     return {"exportedAt": M.now_ms(), "format": "vibeloop-export/1",
             "account": {"id": u.id, "handle": u.handle, "name": u.name, "email": u.email, "role": u.role, "createdAt": u.created_at, "twoFactor": bool(u.totp_secret)},
             "profile": u.profile or {}, "social": getattr(u, "social", None) or {}, "settings": settings,
             "posts": [{"id": p.id, "at": p.at, "kind": p.kind, "text": p.text, "media": p.media_url, "hidden": p.hidden} for p in posts],
             "comments": [{"id": c.id, "post": c.post_id, "text": c.text, "at": c.at} for c in comments],
             "media": [{"id": m.id, "kind": m.kind, "mime": m.mime, "size": m.size, "at": m.at, "status": m.scan_status} for m in media],
-            "chats": chats,
+            "chats": chats, "incomplete": incomplete, **({"chatsNote": no_chats} if no_chats else {}),
             "devices": [{"device": s.device_name, "createdAt": s.created_at, "lastSeen": s.last_seen, "revokedAt": s.revoked_at} for s in sessions],
             "securityEvents": [{"at": e.at, "kind": e.kind, "detail": e.detail} for e in events],
             "appeals": [{"kind": a.kind, "target": a.target, "status": a.status, "at": a.at} for a in appeals], "activity": activity,
