@@ -24,6 +24,18 @@ def optional_user(db: Session, authorization: str) -> M.User | None:
     u = db.get(M.User, data.get("sub"))
     return u if u and not u.suspended and data.get("tv", 0) == (u.token_version or 0) else None
 
+def _has(routes, path: str, method: str) -> bool:
+    for r in routes:
+        if getattr(r, "path", None) == path and method in (getattr(r, "methods", None) or ()): return True
+        sub = getattr(getattr(r, "original_router", None), "routes", None) or getattr(r, "routes", None)
+        if sub and _has(sub, path, method): return True
+    return False
+
+def capabilities(app) -> dict:
+    """Read from the routes themselves, so a button can't be shown for a route this server doesn't have (and appears by itself once it does)."""
+    if not hasattr(app.state, "capabilities"): app.state.capabilities = {"deactivate": _has(app.routes, "/me/deactivate", "POST")}
+    return app.state.capabilities
+
 @router.get("/app-config")
 def app_config(req: Request, country: str | None = None, lang: str | None = None, authorization: str = Header(default=""), x_country: str | None = Header(default=None),
                if_none_match: str | None = Header(default=None), db: Session = Depends(get_db)):
@@ -48,6 +60,7 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     from .public_site import cfg as site_cfg
     site = site_cfg(req)["base"]
     cfg = {**cfg, "links": {"site": site, "post": site + "/p/{id}", "profile": site + "/@{handle}"}}
+    cfg = {**cfg, "capabilities": capabilities(req.app)}   # not editable in admin: what this server can really do
     body = json.dumps(cfg, separators=(",", ":"), ensure_ascii=False).encode()
     etag = '"' + hashlib.sha256(body).hexdigest()[:20] + '"'
     hdr = {"ETag": etag, "Cache-Control": "private, no-cache", "Vary": "Authorization, X-Country, X-Platform, X-App-Version"}
