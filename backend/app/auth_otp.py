@@ -102,8 +102,8 @@ def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: 
     db.commit()
     if u: deliver(db, channel, target, u.name, code)
     out = {"sent": True, "channel": channel, "to": mask_any("phone" if channel == "sms" else "email", target), "expiresIn": OTP_TTL_MS // 1000, "resendIn": RESEND_SEC}
-    if DEMO_OTP and u: out["demoCode"] = code
-    elif DEMO_OTP: out["demoCode"] = f"{secrets.randbelow(10**6):06d}"  # same shape either way; this one verifies nothing
+    if DEMO_OTP:
+        from .demo_codes import shown; out["demoCode"] = shown(db, u, code)
     return out
 
 def check(db: Session, u: M.User, *, purpose: str, channel: str, code: str, ip: str) -> M.OtpRequest:
