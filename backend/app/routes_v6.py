@@ -61,9 +61,14 @@ def live_spark(db: Session, sid: str, u: M.User) -> M.Spark:
     if not s or not Viewer(db, u).sees(s): raise HTTPException(404, "Blink not found")
     return s
 
+def looks_unseen(u: M.User) -> bool:
+    """Hush, Privacy: "Look at Blinks unseen". What can't be read counts as on (user_json)."""
+    return ((u.settings or {}).get("hush") or {}).get("blinkUnseen") is True
+
 @router.post("/sparks/{sid}/view")
 def view_spark(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "storyViewers"); s = live_spark(db, sid, u)
+    if looks_unseen(u): return {"ok": True}   # nothing is kept, also not for later
     if s.author_id != u.id and not db.get(M.SparkView, (s.id, u.id)): db.add(M.SparkView(spark_id=s.id, viewer_id=u.id)); db.commit()
     return {"ok": True}
 
@@ -73,7 +78,9 @@ def spark_viewers(sid: str, u: M.User = Depends(current_user), db: Session = Dep
     s = db.get(M.Spark, sid[:40])
     if not s or s.author_id != u.id: raise HTTPException(404, "Blink not found")
     rows = db.execute(select(M.SparkView, M.User).join(M.User, M.User.id == M.SparkView.viewer_id).where(M.SparkView.spark_id == s.id).order_by(M.SparkView.at.desc()).limit(500)).all()
-    return [{"user": user_json(usr), "viewedAt": v.at} for v, usr in rows]
+    from .routes_feed import blocked_ids
+    hide = blocked_ids(db, u)   # blocked since, by either: neither is shown to the other
+    return [{"user": user_json(usr), "viewedAt": v.at} for v, usr in rows if usr.id not in hide]
 
 def view_counts(db: Session, ids: list[str]) -> dict:
     return dict(db.execute(select(M.SparkView.spark_id, func.count()).where(M.SparkView.spark_id.in_(ids)).group_by(M.SparkView.spark_id)).all()) if ids else {}

@@ -70,7 +70,7 @@ PRESETS = {
                  "lastSeen": True, "hush": {"whoCanCall": "friends", "photoVisibility": "everyone"}},
     "ghost": {"label": "Ghost", "blurb": "Private profile, hidden from search, no last seen or read receipts",
               "profile": {"social_private": True, "who_can_message": "friends", "hidden": True, "chat_read_receipts": False},
-              "lastSeen": False, "hush": {"whoCanCall": "friends", "photoVisibility": "friends"}},
+              "lastSeen": False, "hush": {"whoCanCall": "friends", "photoVisibility": "friends"}, "unseen": True},
 }
 
 
@@ -153,7 +153,7 @@ def privacy_preset(b: PresetIn, u: M.User = Depends(current_user), db: Session =
     keep_teen_safe(db, u, p["profile"])
     from .private_account import set_private
     u.profile = {**(u.profile or {}), **p["profile"]}; set_private(u, p["profile"]["social_private"]); u.last_seen_visible = p["lastSeen"]
-    st = u.settings or {}; u.settings = {**st, "hush": {**(st.get("hush") or {}), **p["hush"]}}
+    st = u.settings or {}; u.settings = {**st, "hush": {**(st.get("hush") or {}), **p["hush"], **({"blinkUnseen": True} if p.get("unseen") else {})}}
     db.commit(); return {"preset": b.preset, "private": p["profile"]["social_private"], "whoCanMessage": p["profile"]["who_can_message"],
                          "lastSeen": p["lastSeen"], "readReceipts": p["profile"]["chat_read_receipts"], **p["hush"]}
 
