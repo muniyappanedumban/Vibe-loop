@@ -238,3 +238,39 @@ def test_signing_up_is_counted_per_person_behind_a_proxy(client, monkeypatch):
     monkeypatch.setattr(ratelimit, "TRUST_PROXY", True); ratelimit.limiter.reset()
     go = lambda i, ip: client.post("/auth/signup", json={"email": f"px{i}@example.com", "password": PW, "name": "P", "handle": f"proxy{i}x"}, headers={"x-forwarded-for": f"{ip}, 10.0.0.1"}).status_code
     assert [go(i, f"203.0.113.{i}") for i in range(8)] == [200] * 8 and [go(20 + i, "203.0.113.99") for i in range(6)][-1] == 429
+
+# ---- a phone proves a phone (vibeloop3's P7) ----
+def test_a_proved_phone_finishes_no_password_account(client):      # *
+    s = post(client, "/auth/signup", HIM, email=V, password=PW, name="S", handle="stranger1").json(); hh = {"Authorization": "Bearer " + s["token"], **HIM}; ratelimit.limiter.reset()
+    c = client.post("/me/phone/start", headers=hh, json={"phone": "9876500077"}).json()["demoCode"]; assert client.post("/me/phone/confirm", headers=hh, json={"code": c}).status_code == 200
+    r = enter(client, code(client, "9876500077", HIM), "9876500077", HIM); assert r.status_code == 403 and "token" not in r.text and users()[s["user"]["id"]] == (False, False, True)
+    mine = made(client); assert mine["user"]["id"] != s["user"]["id"] and users()[s["user"]["id"]][0] is False and enter(client, code(client)).json()["user"]["id"] == mine["user"]["id"]
+    assert post(client, "/auth/login", HIM, email=V, password=PW).json()["user"]["id"] == s["user"]["id"]      # the stranger has what they made, the owner's account has nothing of it
+def test_a_proved_phone_finishes_no_sign_up(client):      # *
+    s = register(client, HIM, phone="9876543211"); assert verify(client, HIM, phoneCode=s["phone"]["demoCode"]).json() == {"done": False, "emailVerified": False, "phoneVerified": True}; sid = next(iter(users()))
+    with SessionLocal() as db:
+        for r in db.query(M.OtpRequest): r.expires_at -= 60_000
+        db.commit()
+    r = enter(client, code(client, "9876543211", HIM), "9876543211", HIM); assert r.status_code == 403 and "token" not in r.text; mine = made(client); assert mine["user"]["id"] != sid and users()[sid][0] is False and enter(client, code(client)).json()["user"]["id"] == mine["user"]["id"]
+def test_finishing_asks_for_the_address_wherever_it_is_called_from():
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException) as e: SP.done(None, M.User(id="x", email=V, verified=False, email_verified=False))
+    assert e.value.status_code == 403
+def test_by_phone_a_finished_account_signs_in_as_always(client):
+    s = register(client, ME, phone="9876543210"); assert verify(client, ME, emailCode=s["email"]["demoCode"], phoneCode=s["phone"]["demoCode"]).json()["done"] is True
+    with SessionLocal() as db: uid = next(iter(users())); db.get(M.User, uid).email_verified = False; db.commit()      # an older finished account, or one given back by staff
+    assert enter(client, code(client, "9876543210"), "9876543210").status_code == 200
+def test_nobody_is_verified_anywhere_else():
+    """Who may write verified=True: done(), and the two in routes_recovery."""
+    import ast, pathlib
+    out = set()
+    for p in pathlib.Path(main.__file__).parent.rglob("*.py"):
+        for f in ast.walk(ast.parse(p.read_text())):
+            if isinstance(f, ast.FunctionDef):
+                for n in ast.walk(f):
+                    if isinstance(n, ast.Assign) and any(isinstance(t, ast.Attribute) and t.attr == "verified" and getattr(t.value, "id", "") in ("u", "user", "x", "a", "x0", "me") for t in n.targets): out.add((p.name, f.name))
+    assert out == {("signup_proof.py", "done"), ("routes_recovery.py", "change_confirm"), ("routes_recovery.py", "staff_recover")}, out
+def test_an_old_second_step_ticket_doesnt_survive_a_first_proof(client):
+    s = post(client, "/auth/signup", HIM, email=V, password=PW, name="S", handle="stranger1").json(); secret = two_step(s["user"]["id"]); t = post(client, "/auth/login", HIM, email=V, password=PW).json()["mfaTicket"]
+    with SessionLocal() as db: u = db.get(M.User, s["user"]["id"]); u.token_version = (u.token_version or 0) + 1; db.commit()
+    assert second(client, t, secret).status_code == 401

@@ -35,7 +35,9 @@ def hold(db: Session, email: str) -> None:
     db.scalars(select(M.User).where(M.User.email == email.strip().lower()).order_by(M.User.id).with_for_update(key_share=True).execution_options(populate_existing=True)).all()
 
 def done(db: Session, u: M.User) -> None:
-    """The sign-up is finished: from here on the phone it began on says nothing."""
+    """The sign-up is finished: from here on the phone it began on says nothing. Never without the address proved: a phone proves a phone, and a finished account is the one the
+    address's codes go to."""
+    if not u.email_verified: raise HTTPException(403, "Finish sign-up: confirm your email too")
     u.verified = True
     if k := db.get(M.KV, (NS, u.id)): db.delete(k)
 
