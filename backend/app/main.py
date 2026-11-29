@@ -47,7 +47,7 @@ def start_loops(stop):
     """Background loops (ENT-05). Each runs once across all processes (jobs.start takes a per-loop leader lock)."""
     from . import jobs
     from .routes_trust import purge_loop          # erase accounts past their deletion date (hourly)
-    from .routes_addons import addons_loop        # Safe Arrival overdue alerts (every minute)
+    from .safe_arrival import raise_loop as sa_raise_loop, tell_loop as sa_tell_loop   # Safe Arrival: overdue -> alerted, and telling the watchers; two loops, so a slow one never holds the other
     from .render import render_loop               # FFmpeg video renders (jobs in kv ns=render)
     from .routes_schedule import schedule_loop    # scheduled posts go live (every 30 s)
     from .routes_risk import risk_loop            # fraud & risk scan (KV risk/settings scanEveryMin)
@@ -60,7 +60,7 @@ def start_loops(stop):
     jobs.start("render", render_loop, stop, leader=False)  # renders claim jobs with SKIP LOCKED: parallel across processes is fine
     from .storage import storage_loop             # MEDIA_BACKEND=s3: copy local media to the bucket, retry erasure deletes
     jobs.start("storage", storage_loop, stop, leader=False)  # per host: one sweeper per media volume (file lock); idle in local mode
-    for name, fn in (("purge", purge_loop), ("addons", addons_loop), ("schedule", schedule_loop), ("risk", risk_loop),
+    for name, fn in (("purge", purge_loop), ("safe_raise", sa_raise_loop), ("safe_tell", sa_tell_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
                      ("retention", retention_loop), ("softlaunch", softlaunch_loop), ("leadforms", _leads_loop()), ("deadletter", deadletter_loop)):
         jobs.start(name, fn, stop)

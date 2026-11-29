@@ -112,30 +112,32 @@ def slot(v: dict, now: int, per_hour: int | None = None) -> tuple[int | None, di
 def _send_notice(uid: str, n: dict):
     _send(uid, n["kind"], n["title"], n.get("body") or "", {"route": n.get("route"), "params": n.get("params"), "kind": n["kind"], "noticeId": n.get("id")}, False, n.get("module"))
 
-def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None, _retrying: bool = False):
-    db = SessionLocal()
+def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None, _retrying: bool = False, strict: bool = False) -> str:
+    """"sent": Expo took it for at least one phone. "stored": a dead letter will try again. "none": nothing went out (no phone, switched off ...).
+    strict: a database error is raised, not only logged (Safe Arrival must know)."""
+    db = SessionLocal(); said = "none"
     try:
         toks = db.scalars(select(M.PushToken).where(M.PushToken.user_id == uid)).all()
-        if not toks: return
+        if not toks: return said
         u = db.get(M.User, uid)
-        if not u or u.suspended: return
+        if not u or u.suspended: return said
         force = force or kind in ALWAYS   # a retry from the dead-letter queue arrives without force
         if not force:
             from .realtime import feature
             from .v2common import prof
-            if not feature(db, u, "push"): return
-            if module == "social" and prof(u)["focus_social_muted"]: return  # Focus Switch
+            if not feature(db, u, "push"): return said
+            if module == "social" and prof(u)["focus_social_muted"]: return said  # Focus Switch
             from . import notif_rules as NR  # CAT10K M024: priority contacts, mention-only groups, sounds, Glow digest
             vip = NR.is_priority(db, u, module, data)  # priority contacts break through quiet hours and focus modes
-            if not vip and in_quiet_hours(u.settings or {}): return
+            if not vip and in_quiet_hours(u.settings or {}): return said
             from . import focus_modes as FM  # CAT10K M025: active focus mode holds back pushes except allowed people/chats
-            if not vip and not FM.gate(db, u, module, data): db.commit(); return
-            if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return   # per-category switch
-            if not NR.allow(db, u, kind, module, data): return
-            if not vip and NR.hold_for_digest(db, u, kind, module, title): return
+            if not vip and not FM.gate(db, u, module, data): db.commit(); return said
+            if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return said   # per-category switch
+            if not NR.allow(db, u, kind, module, data): return said
+            if not vip and NR.hold_for_digest(db, u, kind, module, title): return said
             if module != "social":
                 gate = hush_gate(db, u, kind, data)
-                if gate is False: return
+                if gate is False: return said
                 if gate == "nopreview":
                     body = "New message"
                     if kind == "addon": title = "VibeLoop"  # add-on titles carry chat content (names, places, items)
@@ -163,19 +165,22 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
                 ok = isinstance(tk, dict) and tk.get("status") == "ok"
                 errc = "" if ok else str((tk.get("details") or {}).get("error") or tk.get("message") or "error")[:300]
                 row = M.PushSend(user_id=uid, kind=kind, provider="expo", status="sent" if ok else "failed", error=errc); db.add(row)
+                if ok: said = "sent"
                 if errc == "DeviceNotRegistered": db.execute(delete(M.PushToken).where(M.PushToken.token == t.token))
                 elif not ok and not _retrying:   # EM-21-031: temporary failure -> dead-letter queue, retried with backoff
                     from .deadletter import dead_letter
+                    if said == "none": said = "stored"
                     dead_letter(db, "push", f"{uid}:{kind}", {"uid": uid, "kind": kind, "title": title, "body": body, "data": data, "module": module, "force": force}, errc)
                 if ok and tk.get("id"): pending.append((row, tk["id"], t.token))
             db.flush()
-            if pending and not SYNC: POOL.submit(_receipts, [(r.id, tid, tok) for r, tid, tok in pending], hdr)   # tests call _receipts directly
-        db.commit()
+            if pending and not SYNC: POOL.submit(_receipts, [(r.id, tid, tok) for r, tid, tok in pending], hdr, uid, data)   # tests call _receipts directly
+        db.commit(); return said
     except Exception as e:
-        log.warning("push send failed (%s)", type(e).__name__); db.rollback()
+        if strict: db.rollback(); raise
+        log.warning("push send failed (%s)", type(e).__name__); db.rollback(); return "none"
     finally: db.close()
 
-def _receipts(items: list, hdr: dict):
+def _receipts(items: list, hdr: dict, uid: str | None = None, data: dict | None = None):
     """Expo receipts ~20 s later: "sent" (accepted by Expo) becomes "delivered" (handed to FCM/APNs) or "failed" with the
     reason (e.g. InvalidCredentials = Firebase key missing in Expo, DeviceNotRegistered = token removed)."""
     if not SYNC: time.sleep(RECEIPT_DELAY_SEC)   # Expo asks to wait before fetching receipts
@@ -193,6 +198,9 @@ def _receipts(items: list, hdr: dict):
                 row.status = "failed"; row.error = str((rc.get("details") or {}).get("error") or rc.get("message") or "error")[:300]
                 if row.error == "DeviceNotRegistered": db.execute(delete(M.PushToken).where(M.PushToken.token == tok))
         db.commit()
+        if uid and items and all((x := db.get(M.PushSend, rid)) is not None and x.status == "failed" for rid, _, _ in items):
+            from .safe_arrival import not_delivered
+            not_delivered(db, uid, data or {})   # the ticket was good, the phone never got it
     except Exception as e:
         log.warning("push receipts failed (%s)", type(e).__name__); db.rollback()
     finally: db.close()
