@@ -1,5 +1,5 @@
 """Create tables and load labelled demo data. Usage: python -m app.seed [--reset]"""
-import sys, time
+import os, sys, time
 from .db import engine, SessionLocal, Base
 from . import models as M
 from .security import hash_password
@@ -10,6 +10,11 @@ DEMO_PASSWORD = SP.from_env()  # SEED_PASSWORD; "" = every seeded account gets i
 def run(reset=False):
     SP.check(DEMO_PASSWORD, reset, engine_url=engine.url)
     if reset: Base.metadata.drop_all(engine)
+    if not reset and (why := SP.seed_problem(os.environ)):   # before any table is made; a database that is already seeded is left alone as before
+        from sqlalchemy import inspect, text
+        with engine.connect() as c: seeded = inspect(c).has_table("users") and c.execute(text("select 1 from users where id = 'usr_riya'")).first()
+        if seeded: print("already seeded"); return
+        raise RuntimeError(why)
     Base.metadata.create_all(engine)
     db = SessionLocal()
     if db.get(M.User, "usr_riya"): db.close(); print("already seeded"); return
