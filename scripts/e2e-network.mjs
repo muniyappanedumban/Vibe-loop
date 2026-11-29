@@ -30,12 +30,12 @@ try {
   await visit(`${base}/?s=SignIn`, signInForm);
   await pg.evaluate(a => { const k = 'vibeloop-session'; const s = JSON.parse(localStorage.getItem(k) || '{"state":{},"version":0}'); s.state.apiUrl = a; localStorage.setItem(k, JSON.stringify(s)); }, API);
   await visit(`${base}/?s=SignIn`, signInForm);
-  await pg.getByRole('textbox').first().fill('@riya.makes'); await pg.getByRole('button', { name: 'Send login code' }).click();
+  await pg.getByRole('textbox').first().fill('@riya.makes'); await pg.getByRole('button', { name: 'Send login code', exact: true }).click();
   await pg.getByText('Demo mode', { exact: false }).first().waitFor({ timeout: 15000 });
   await pg.getByRole('button', { name: 'Use', exact: true }).click();
   // First sign-in: the optional phone prompt, and over it the DPDP consent gate (accept each item, as a person would). Whether the gate is up before or
   // after "Skip for now" could be pressed depends on which answer comes first, so do whatever is on top, until the tab bar is the top thing.
-  const skip = pg.getByRole('button', { name: 'Skip for now' }).first(), gate = pg.getByRole('button', { name: 'Accept and continue' }).first(), hub = pg.getByText('Hub', { exact: true }).first();
+  const skip = pg.getByRole('button', { name: 'Skip for now', exact: true }).first(), gate = pg.getByRole('button', { name: 'Accept and continue', exact: true }).first(), hub = pg.getByText('Hub', { exact: true }).first();
   const consentsMissing = async () => ((await api('GET', '/me/consents', null, T)).needsConsent || []).length > 0;
   const up = l => l.isVisible().catch(() => false); let skipped = false, accepted = false, calm = 0;
   for (const end = Date.now() + 40000; calm < 6 && Date.now() < end; await pg.waitForTimeout(400)) {
@@ -65,10 +65,10 @@ try {
 
   // 2. offline outbox
   const conv = (await api('GET', '/conv', null, T))[0];
-  await visit(`${base}/?space=hush&s=ChatRoom&id=${conv.id}`, () => pg.getByPlaceholder('Message').waitFor({ timeout: 30000 }));
+  await visit(`${base}/?space=hush&s=ChatRoom&id=${conv.id}`, () => pg.getByPlaceholder('Message', { exact: true }).waitFor({ timeout: 30000 }));
   await ctx.setOffline(true);
   const text = `offline test ${Date.now()}`;
-  await pg.getByPlaceholder('Message').fill(text); await pg.getByRole('button', { name: 'Send' }).click();
+  await pg.getByPlaceholder('Message', { exact: true }).fill(text); await pg.getByRole('button', { name: 'Send', exact: true }).click();
   await pg.waitForTimeout(1500);
   const sentEarly = (await api('GET', `/conv/${conv.id}/messages`, null, T)).some?.(m => m.text === text) ?? false;
   ok(!sentEarly, 'message typed offline is not on the server while offline');
