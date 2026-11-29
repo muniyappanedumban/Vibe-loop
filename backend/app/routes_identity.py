@@ -141,7 +141,9 @@ def otp_request(b: OtpReqIn, req: Request, db: Session = Depends(get_db)):
         last = db.scalar(select(func.max(M.OtpRequest.expires_at)).where(M.OtpRequest.identifier == ident[:200], M.OtpRequest.expires_at > 0))
         if last and (wait := last - OTP_TTL_MS + cd * 1000 - M.now_ms()) > 0:
             raise HTTPException(429, f"Wait {wait // 1000 + 1} s before asking for a new code", headers={"Retry-After": str(wait // 1000 + 1)})
-    return issue_otp(db, resolve(db, ident), ident, ip)
+    u = resolve(db, ident)
+    from .signup_proof import by_phone_only
+    return issue_otp(db, None if u and by_phone_only(u) else u, ident, ip)   # also by its @ID: a code mailed to an address it never proved would make it the address's. The same answer, no code
 
 class OtpVerifyIn(BaseModel): identifier: str = Field(min_length=3, max_length=200); code: str = Field(min_length=1, max_length=10); ticket: str | None = Field(default=None, max_length=60)
 @router.post("/auth/otp/verify")
@@ -157,7 +159,7 @@ def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
         u = resolve(db, ident); users = [u] if u else []
         if u: SP.hold(db, u.email)
     # An unfinished sign-up by email only: the code decides. One of another phone: not. An account made with a password has no phone to ask for; the first proof cleans it (proved).
-    users = [a for a in users if (a.verified and (channel != "email" or "@" not in ident[1:] or not SP.by_phone_only(a))) or not a.verified and (not (a.password_hash or "!").startswith("!") or SP.begun_here(db, a, req, b.ticket))]
+    users = [a for a in users if (a.verified and (channel != "email" or not SP.by_phone_only(a))) or not a.verified and (not (a.password_hash or "!").startswith("!") or SP.begun_here(db, a, req, b.ticket))]
     if not users: raise bad
     r, u = SP.by_code(db, users, purpose="login", channel=channel, code=b.code); SP.use(r)
     if not u.verified and u.phone and not u.phone_verified and (u.password_hash or "!").startswith("!"):

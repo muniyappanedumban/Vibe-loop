@@ -31,9 +31,9 @@ def begun_here(db: Session, u: M.User, req: Request | None, ticket: str | None =
     if v.get("d"): return "sure" if v["d"] == d else None
     return "loose" if not d else None
 
-def hold(db: Session, email: str) -> None:
+def hold(db: Session, email: str, also: str = "") -> None:
     """The accounts of this address, before anything else is held: two finishes at once, and an erasure, wait for each other instead of passing the limit or standing in a circle."""
-    db.scalars(select(M.User).where(M.User.email == email.strip().lower()).order_by(M.User.id).with_for_update(key_share=True).execution_options(populate_existing=True)).all()
+    db.scalars(select(M.User).where((M.User.email == email.strip().lower()) | (M.User.id == also)).order_by(M.User.id).with_for_update(key_share=True).execution_options(populate_existing=True)).all()
 
 def done(db: Session, u: M.User) -> None:
     """The sign-up is finished: from here on the phone it began on says nothing. Never without the address proved: a phone proves a phone, and a finished account is the one the

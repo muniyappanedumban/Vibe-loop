@@ -153,6 +153,7 @@ class RecoverIn(BaseModel):
 @router.post("/admin/users/{uid}/recover")
 def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm("security")), db: Session = Depends(get_db)):
     from . import signup_proof as SP
+    SP.hold(db, b.newEmail, uid)   # this account and those of the new address, together and by id: two recoveries to one address wait for each other
     u = db.get(M.User, uid, with_for_update={"key_share": True}, populate_existing=True); t = db.get(M.Ticket, b.ticketId, with_for_update=True, populate_existing=True)   # the person first
     if not u or (u.settings or {}).get("deletedAt"): raise HTTPException(404, "User not found")
     if not t or t.category != "account_recovery" or t.target_id != uid: raise HTTPException(400, "Link an account_recovery ticket for this user")
