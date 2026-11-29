@@ -163,8 +163,17 @@ def record_paid_order(db: Session, o: M.Order) -> dict | None:
     return {"gross": o.amount, "creatorShare": 0, "commission": o.amount, "creatorShareBps": 0, "ruleId": None, "source": "platform sale"}
 
 def record_refund(db: Session, o: M.Order, refund_id: str, amount: int):
-    """Reverse a refunded amount proportionally from the creator and platform entries of the order (idempotent per refund)."""
+    """Reverse a refunded amount proportionally from the creator and platform entries of the order (idempotent per refund). Owner decision 53: refunds
+    and lost disputes together never take back more than the sale. What went back beyond it is the platform's loss, booked as that. The caller holds the order's lock."""
+    sent = amount
+    gone = -int(db.scalar(select(func.coalesce(func.sum(LedgerEntry.gross), 0)).where(LedgerEntry.order_id == o.id, LedgerEntry.account == "platform", LedgerEntry.kind == "refund",
+                                                                                     LedgerEntry.idem != f"refund:{refund_id}:platform")) or 0)
+    amount = max(0, min(amount, o.amount - gone))
     entries = db.scalars(select(LedgerEntry).where(LedgerEntry.order_id == o.id, LedgerEntry.kind != "refund")).all()
+    if entries and sent > amount:
+        from . import journal
+        journal.on_refund_over(db, o, refund_id, sent - amount)
+    if not amount: return
     parts: dict[str, int] = {}
     for e in entries:
         collab = e.account == "creator" and e.creator_id != o.creator_id  # PRD-165 collaborator row (gross 0): refunded pro rata too

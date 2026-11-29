@@ -31,7 +31,7 @@ def _get(db: Session, did: str):
     return db.get(M.KV, (NS, did))
 
 
-def _json(d: dict) -> dict: return {k: d.get(k) for k in ("id", "provider", "providerRef", "orderId", "amount", "status", "outcome", "reason", "at", "history")}
+def _json(d: dict) -> dict: return {k: d.get(k) for k in ("id", "provider", "providerRef", "orderId", "amount", "status", "outcome", "reason", "at", "history", "takenBack")}
 
 
 def _reason(d: dict) -> str: return f"chargeback {d['id']}"[:200]
@@ -109,9 +109,9 @@ def resolve(db: Session, d: dict, outcome: str, by: str, note: str = "") -> dict
         from . import ledger
         from .pay_orders import alert
         back = -(db.scalar(select(func.coalesce(func.sum(ledger.LedgerEntry.gross), 0)).where(ledger.LedgerEntry.order_id == o.id, ledger.LedgerEntry.account == "platform", ledger.LedgerEntry.kind == "refund")) or 0)
-        if back and back + d["amount"] > o.amount: alert(db, o, f"dispute {d['id']} was lost for {d['amount']} paise after {back} had gone back; together more than the order ({o.amount}). Booked as it is")
+        if back and back + d["amount"] > o.amount: alert(db, o, f"dispute {d['id']} was lost for {d['amount']} paise after {back} had gone back; together more than the order ({o.amount}). Taken back from the sale: {max(0, o.amount - back)}; the rest is booked as the platform's loss")
         elif o.status == "refunded": alert(db, o, f"dispute {d['id']} was lost on an order that was already refunded")
-        ledger.record_refund(db, o, f"cb_{d['id']}"[:60], d["amount"])  # reverse creator + platform shares like a refund
+        d["takenBack"] = max(0, min(d["amount"], o.amount - back)); ledger.record_refund(db, o, f"cb_{d['id']}"[:60], d["amount"])  # reverse creator + platform shares like a refund
         o.status = "chargeback"
         db.add(M.Notice(user_id=o.user_id, kind="payment", title="Payment dispute closed", body="Your bank's chargeback was accepted.", route="Payments"))
     d.pop("outcome", None); _release(db, d); d["status"] = outcome; _log(d, by, f"{outcome}{' — ' + note if note else ''}")

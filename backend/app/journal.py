@@ -134,6 +134,10 @@ def on_refund(db: Session, o: M.Order, refund_id: str, amount: int, creator_part
     elif creator_part: lines.append(("creator_payable", o.creator_id, creator_part))
     post(db, "refund", lines, idem=f"refund:{refund_id}", ref=refund_id, memo=_tag(o, f"order {o.id}"), currency=o.currency, test_mode=o.test_mode)
 
+def on_refund_over(db: Session, o: M.Order, refund_id: str, over: int):
+    """Sent back beyond the sale (a refund and a lost dispute for the same money): the platform's loss, nobody else's."""
+    post(db, "refund_over", [("adjustments_expense", None, over), ("gateway_clearing", None, -over)], idem=f"refund_over:{refund_id}", ref=refund_id, memo=_tag(o, f"order {o.id}: more went back than was sold"), currency=o.currency, test_mode=o.test_mode)
+
 def on_adjustment(db: Session, creator_id: str, amount: int, key: str, by: str, reason: str):
     post(db, "adjustment", [("adjustments_expense", None, amount), ("creator_payable", creator_id, -amount)], idem=f"adjust:{key}", ref=creator_id, memo=reason, by=by)
 
