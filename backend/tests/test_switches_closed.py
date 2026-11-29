@@ -251,3 +251,21 @@ def test_promotion_limits_outside_are_the_default(bad):
     s = lambda v: PS.settings(N(get=lambda *a: N(value=v)))
     assert s({"maxNonSkipSec": bad, "nonSkipDailyCap": bad})["maxNonSkipSec"] == 6 and s({"nonSkipDailyCap": bad})["nonSkipDailyCap"] == 2
     assert s({"maxNonSkipSec": 3, "nonSkipDailyCap": 1})["maxNonSkipSec"] == 3 and s({"nonSkipDailyCap": 1})["nonSkipDailyCap"] == 1
+
+def test_a_list_keeps_what_is_known_and_nothing_comes_back(caplog):
+    from app import user_app as UA
+    FR._told.clear(); caplog.set_level(logging.ERROR, "vibeloop.features")
+    c = lambda v: UA.get({"defaults": {"hush": {"callTypes": v}}}, "defaults.hush.callTypes")
+    assert c(["audio", "gone"]) == ["audio"] and c(["gone"]) == [] and c([]) == [] and c(["audio", "video"]) == ["audio", "video"] and c([["audio"], 5, None]) == []
+    assert all(c(v) == [] for v in ("audio", None, 5, {}))
+    assert any("callTypes" in r.getMessage() for r in caplog.records)
+    for p, s in UA.BY_PATH.items():
+        if s["type"] != "multi": continue
+        d = {}; x = d; *a, z = p.split(".")
+        for k in a: x[k] = {}; x = x[k]
+        one = s["options"][:1]; x[z] = [*one, "no such name"]; assert UA.get(d, p) == one, p
+        x[z] = list(s["options"]); assert UA.get(d, p) == list(s["options"]), p
+        x[z] = "x"; assert UA.get(d, p) == ([] if p == "defaults.hush.callTypes" else s["default"]), p
+    t = lambda v: UA.get({"defaults": {"glow": {"feedTabs": v}}}, "defaults.glow.feedTabs")
+    old = list(UA.LEGACY_TABS); assert t(old) == old and t([*old, "no such tab"]) == old      # rows of older admin builds read as today
+    assert UA.get({"defaults": {"glow": {"lenses": [*old]}}}, "defaults.glow.lenses") == []
