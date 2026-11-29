@@ -189,6 +189,43 @@ def test_a_finished_refund_is_not_settled_again_by_hand(client, admin, oid, was,
         with SessionLocal() as db: r = db.get(R.Refund, rid); return r.status, r.provider_ref, r.by if hasattr(r, "by") else None, st(oid), refund_rows(oid), db.query(M.Notice).filter_by(user_id="usr_riya").count(), db.query(M.Audit).filter(M.Audit.action.like("refund.%")).count()
     before = all_(); r = p(then, "rf_second"); assert r.status_code == 409 and "already" in r.text and all_() == before
 
+@pytest.mark.parametrize("ref", ["", "   "])
+def test_paid_out_by_hand_needs_the_gateways_number(client, admin, oid, ref):
+    rid = new(client, admin, oid).json()["id"]; U = f"/admin/money/refunds/{rid}"; r = client.put(U, headers=admin, json={"status": "processed", "providerRef": ref})
+    assert r.status_code == 400 and "providerRef" in r.text and rst(rid) == "requested" and st(oid) == "paid" and refund_rows(oid) == 0
+    assert client.put(U, headers=admin, json={"status": "processed", "providerRef": "rf_1"}).status_code == 200 and rst(rid) == "processed" and refund_rows(oid) == 1
+
+@pytest.mark.parametrize("now", ["chargeback", "refunded", "created", "failed"])
+def test_nothing_is_sent_for_an_order_that_isnt_paid(client, admin, oid, cfg, monkeypatch, now):
+    """With a gateway set up, so that "not configured" can't be the refusal."""
+    rid = new(client, admin, oid).json()["id"]; sent = []; monkeypatch.setattr(razorpay, "refund", lambda c, **k: sent.append(k) or {"ref": "rf", "status": "processing"})
+    with SessionLocal() as db: db.get(M.Order, oid).status = now; db.commit()
+    r = client.post(f"/admin/money/refunds/{rid}/send", headers=admin); assert r.status_code == 409 and f"This order is {now}" in r.text and sent == [] and rst(rid) == "requested" and st(oid) == now
+
+@pytest.mark.parametrize("what,after", [("webhook", "processed"), ("ref", "processing")])
+def test_a_refusal_after_the_webhook_changes_nothing(client, admin, oid, cfg, monkeypatch, what, after):
+    """While the gateway was called its webhook came (or its number was written down); the late "refused" must not make the refund sendable again."""
+    rid = new(client, admin, oid).json()["id"]; n = []
+    def f(c, **k):
+        n.append(1)
+        with SessionLocal() as db:
+            if what == "webhook": RC.on_refund_event(db, "razorpay", {"refundId": rid, "ref": "rf_1", "status": "processed"})
+            else: db.get(R.Refund, rid).provider_ref = "rf_1"
+            db.commit()
+        raise ProviderRefused("no")
+    monkeypatch.setattr(razorpay, "refund", f); U = f"/admin/money/refunds/{rid}/send"
+    assert client.post(U, headers=admin).status_code == 502 and rst(rid) == after and client.post(U, headers=admin).status_code == 409 and n == [1] and refund_rows(oid) == int(what == "webhook")
+
+def test_the_look_up_holds_no_transaction_while_asking(client, unclear, monkeypatch):
+    with SessionLocal() as db:
+        seen = []; monkeypatch.setattr(razorpay, "find_refund", lambda cfg, **k: seen.append(db.in_transaction()) or None)
+        assert RC._look_up(db, db.get(R.Refund, unclear)) is None and seen == [False]
+@pytest.mark.parametrize("err", [KeyError("x"), TypeError("x"), ValueError("x"), AttributeError("x")])
+def test_an_unreadable_look_up_is_not_a_no(client, unclear, monkeypatch, err):
+    """"The gateway lists none" and "its answer can't be read" are two things: the second is an error."""
+    lookup(monkeypatch, err)
+    with SessionLocal() as db, pytest.raises(ProviderError, match="unreadable"): RC._look_up(db, db.get(R.Refund, unclear))
+
 def test_a_refund_never_overwrites_a_chargeback_and_is_flagged(client, admin, oid):
     rid = new(client, admin, oid).json()["id"]
     with SessionLocal() as db: db.get(M.Order, oid).status = "chargeback"; db.commit()
