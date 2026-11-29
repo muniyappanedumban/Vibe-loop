@@ -434,12 +434,15 @@ def public_settings(st: dict | None) -> dict: return {k: v for k, v in (st or {}
 @app.put("/settings")
 def put_settings(s: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     small_dict(s, "settings")
-    s = {k: v for k, v in s.items() if not server_owned(k)}   # dropped, not rejected: older app builds echo the whole settings object back
+    from .user_json import accept
+    s = accept("settings", {k: v for k, v in s.items() if not server_owned(k)})   # dropped, not rejected: older app builds echo the whole settings object back
     if "minPayout" in s and (not isinstance(s["minPayout"], (int, float)) or s["minPayout"] < 500): raise HTTPException(400, "minPayout must be a number ≥ 500")
     u.settings = small_dict({**(u.settings or {}), **s}, "settings", 200, 65_536); audit(db, u.handle, "settings.change", ",".join(s)); db.commit(); return public_settings(u.settings)
 @app.put("/social-prefs")
 def put_social(s: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     small_dict(s, "social prefs")
+    from .user_json import accept
+    s = accept("social", s)
     if "bio" in s: u.bio = text_field(s.pop("bio"), "bio", 300)
     u.social = small_dict({**(u.social or {}), **s}, "social prefs", 200, 65_536); db.commit(); return u.social
 class InsightIn(BaseModel): text: str | None = Field(default=None, max_length=2000); note: str | None = Field(default=None, max_length=2000)
