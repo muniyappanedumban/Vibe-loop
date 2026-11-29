@@ -41,6 +41,11 @@ def sent(monkeypatch):
     return out
 
 
+@pytest.fixture(autouse=True)
+def open_slot(monkeypatch):
+    if hasattr(push, "_security_slot"): monkeypatch.setattr(push, "_security_slot", lambda *a: 0)
+
+
 def user(**s): FakeDB.user = M.User(id="u", settings=s, profile={}, suspended=False)
 
 
@@ -65,6 +70,45 @@ def test_unit_table_is_text_only():
     from app.security_push import EVENTS, text_for
     for t, b in EVENTS.values(): assert t and b and len(t) <= 100 and len(b) <= 180 and "{" not in t + b
     assert text_for("sessions_revoked", "by staff @x") and text_for("sessions_revoked", "3 device(s)") is None and text_for("sign_in") is None
+
+
+H = 3_600_000
+
+
+def test_unit_limit_rule():
+    v, out = {}, []
+    for i in range(12): r, v = push.slot(v, 1000 + i); out.append(r)
+    assert out == [0, 0, 0, 0, 0] + [None] * 7 and v["held"] == 7
+    r, v = push.slot(v, 1000 + H - 1); assert r is None and v["held"] == 8                  # still inside the hour
+    r, v = push.slot(v, 1004 + H + 1); assert r == 8 and v["held"] == 0                      # the next one carries the count
+    r, v = push.slot(v, 1004 + H + 2); assert r == 0
+
+
+def test_unit_never_more_than_the_limit_in_any_hour():
+    v, sent_at = {}, []
+    for now in range(0, 5 * H, 60_000):
+        r, v = push.slot(v, now)
+        if r is not None: sent_at.append(now)
+    assert all(sum(t <= x < t + H for x in sent_at) <= push.SECURITY_PER_HOUR for t in sent_at) and len(sent_at) >= 5 * push.SECURITY_PER_HOUR - 1 and len(v["at"]) <= push.SECURITY_PER_HOUR
+
+
+@pytest.mark.parametrize("v", [{}, {"at": None, "held": None}, {"at": [10 * H], "held": 0}])
+def test_unit_odd_or_future_rows_do_not_silence_anyone(v): assert push.slot(v, 5 * H)[0] is not None
+
+
+def test_unit_held_ones_are_not_sent_and_the_count_is(sent, monkeypatch):
+    user(); monkeypatch.setattr(push, "_security_slot", lambda *a: None); push.queue("u", "security", "t", "b"); assert not sent
+    monkeypatch.setattr(push, "_security_slot", lambda *a: 7); push.queue("u", "security", "t", "b" * 400); assert "7 more like this" in sent[0]["body"] and len(sent[0]["body"]) <= 180
+
+
+def test_unit_if_the_limit_cannot_be_checked_it_is_sent(sent, monkeypatch):
+    def boom(*a): raise RuntimeError("db down")
+    user(); monkeypatch.setattr(push, "_security_slot", boom); push.queue("u", "security", "t", "b"); assert len(sent) == 1
+
+
+def test_unit_other_kinds_are_not_limited_here(sent, monkeypatch):
+    def boom(*a): raise AssertionError("not for this kind")
+    user(); monkeypatch.setattr(push, "_security_slot", boom); push.queue("u", "approval", "t", "b"); assert len(sent) == 1
 
 
 # Every SecurityEvent kind in the code: pushed from the table, pushed by its own code, or quiet on purpose (with the reason).
@@ -150,3 +194,17 @@ def test_guardian(client, admin, q, action, n):
     with SessionLocal() as db: u = db.get(M.User, "u1"); u.profile = {**(u.profile or {}), "teen": True, "birthDate": "2012-01-01"}; db.commit()
     r = client.post("/admin/users/u1/guardian-consent", headers=admin, json={"action": action, "note": "parent asked for it"}); assert r.status_code == 200, r.text
     assert titles(q, "u1").count("Guardian consent withdrawn") == n
+
+
+def test_the_limit_is_per_account_and_alert_and_shared(client, monkeypatch):
+    monkeypatch.undo()
+    got = [push._security_slot("usr_riya", "A") for _ in range(8)]; assert got == [0] * push.SECURITY_PER_HOUR + [None] * (8 - push.SECURITY_PER_HOUR)
+    assert push._security_slot("usr_riya", "B") == 0 and push._security_slot("u1", "A") == 0
+
+
+def test_two_workers_at_once_never_exceed_it(client, monkeypatch):
+    import threading
+    monkeypatch.undo(); out = []; b = threading.Barrier(8)
+    def go(): b.wait(); out.append(push._security_slot("usr_riya", "race"))
+    ts = [threading.Thread(target=go) for _ in range(8)]; [t.start() for t in ts]; [t.join(20) for t in ts]
+    assert len(out) == 8 and sum(x is not None for x in out) == push.SECURITY_PER_HOUR
