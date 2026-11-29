@@ -314,6 +314,29 @@ def test_email_change_happens_whole_or_not_at_all(client, three, bye, monkeypatc
         new = {"Authorization": f"Bearer {r.json()['token']}"}
         assert state()[0] == "new@vibeloop.app" and tokens() == ["1"] and live() == ["1"] and client.get("/me", headers=new).status_code == 200 and client.get("/me", headers=h).status_code == 401
 
+def test_two_confirms_at_once_give_one_new_sign_in(client, three, bye):
+    from concurrent.futures import ThreadPoolExecutor
+    from app import routes_recovery as RR
+    for _ in range(5):
+        h = login(client, EMAIL)
+        with SessionLocal() as db:
+            if k := db.get(M.KV, ("email_change", UID)): db.delete(k); db.flush()
+            db.add(M.KV(ns="email_change", key=UID, value={"newEmail": EMAIL, "exp": M.now_ms() + 60_000, "tries": 0, "starts": [], "cur": RR._h(UID, "cur", "123456"), "new": RR._h(UID, "new", "654321")})); db.commit()
+        go = lambda _: client.post("/me/email/change/confirm", headers=h, json={"currentCode": "123456", "newCode": "654321"})
+        with ThreadPoolExecutor(2) as ex: rs = list(ex.map(go, range(2)))
+        won = [r for r in rs if r.status_code == 200]; assert len(won) == 1 and {r.status_code for r in rs} - {200} <= {400, 401}, [r.text for r in rs]
+        assert client.get("/me", headers={"Authorization": f"Bearer {won[0].json()['token']}"}).status_code == 200
+
+def test_the_new_sign_in_push_only_after_the_commit(client, three, monkeypatch):
+    from types import SimpleNamespace
+    from app import routes_security as RS
+    q = []; monkeypatch.setattr(push, "queue", lambda *a, **k: q.append(a[2])); req = SimpleNamespace(headers={"x-device-id": "never-seen", "x-device-name": "n"}, client=SimpleNamespace(host="1.2.3.4"))
+    with SessionLocal() as db: RS.start_session(db, db.get(M.User, UID), req, "test"); assert q == []; db.rollback()
+    with SessionLocal() as db: db.commit()
+    assert q == []
+    with SessionLocal() as db: RS.start_session(db, db.get(M.User, UID), req, "test"); db.commit()
+    assert q == ["New sign-in to your account"]
+
 def test_a_session_made_before_end_ends_too(client, three):
     with SessionLocal() as db:
         s = M.AuthSession(user_id=UID, device_id="d", device_name="d", ip=""); db.add(s); db.flush(); assert s.id in session_end.end(db, UID); db.rollback()

@@ -97,7 +97,8 @@ class ConfirmIn(BaseModel):
 @router.post("/me/email/change/confirm")
 def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
     enforce("otp_verify", u.id, client_ip(req))
-    row = _kv(db, "email_change", u.id); st = dict(row.value) if row else {}
+    # locked first: of two confirms with the same codes the second finds the change already made
+    row = db.scalar(select(M.KV).where(M.KV.ns == "email_change", M.KV.key == u.id).with_for_update().execution_options(populate_existing=True)); st = dict(row.value) if row else {}
     if not st.get("newEmail"): raise HTTPException(400, "Start an email change first")
     if M.now_ms() > st.get("exp", 0) or st.get("tries", 0) >= MAX_TRIES: raise HTTPException(400, "These codes expired — start again")
     ok = hmac.compare_digest(st["cur"], _h(u.id, "cur", b.currentCode)) and hmac.compare_digest(st["new"], _h(u.id, "new", b.newCode))

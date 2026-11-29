@@ -33,21 +33,27 @@ def end(db: Session, uid: str, sids: list[str] | None = None, keep: str | None =
     drop_tokens(db, uid, None if sids is None and not keep else ids, tell, by, words)
     return ids
 
+def after_commit(db: Session, fn, *a, **k):
+    """Runs fn once the outermost transaction is committed; forgotten when it is rolled back or the session is closed."""
+    db.info.setdefault("vl_later", []).append((fn, a, k))
+
 # Only the outermost commit sends. A savepoint that is released or rolled back decides nothing (push.farewell asks the database again which tokens are
 # really gone), and a transaction that ends in any other way, also by closing the session, forgets the lines.
 @event.listens_for(Session, "after_commit")
 def _bye(session):
     if session.in_nested_transaction(): return
-    items = session.info.pop("vl_bye", None)
-    if not items: return
+    items, later = session.info.pop("vl_bye", None) or [], session.info.pop("vl_later", None) or []
     from . import push
+    for fn, a, k in later:
+        try: fn(*a, **k)
+        except Exception: push.log.warning("could not be queued after the commit")
     for uid, toks, words in items:
         try: push.farewell(uid, toks, words)
         except Exception: push.log.warning("sign-out push could not be queued")   # the sign-out itself is already saved
 
 @event.listens_for(Session, "after_transaction_end")
 def _no_bye(session, transaction):
-    if transaction.parent is None: session.info.pop("vl_bye", None)
+    if transaction.parent is None: session.info.pop("vl_bye", None); session.info.pop("vl_later", None)
 
 def live(db: Session, u: M.User) -> list[M.PushToken]:
     """The push tokens of this person whose sign-in still counts. One query, however many phones."""

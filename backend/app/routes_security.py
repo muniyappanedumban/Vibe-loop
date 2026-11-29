@@ -100,7 +100,8 @@ def start_session(db: Session, u: M.User, req: Request, how: str) -> str:
         db.add(M.Notice(user_id=u.id, kind="system", title="New sign-in to your account", body=f"{name}. Not you? Open Settings → Devices and sign it out.", route="Devices"))
         try:
             from .push import queue
-            queue(u.id, "security", "New sign-in to your account", f"{name}. Not you? Open Settings → Devices and sign it out.", {"route": "Devices"}, force=True)
+            from .session_end import after_commit
+            after_commit(db, queue, u.id, "security", "New sign-in to your account", f"{name}. Not you? Open Settings → Devices and sign it out.", {"route": "Devices"}, force=True)
         except Exception: pass
     return make_access(u, s.id)
 
