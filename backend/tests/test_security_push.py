@@ -208,3 +208,21 @@ def test_two_workers_at_once_never_exceed_it(client, monkeypatch):
     def go(): b.wait(); out.append(push._security_slot("usr_riya", "race"))
     ts = [threading.Thread(target=go) for _ in range(8)]; [t.start() for t in ts]; [t.join(20) for t in ts]
     assert len(out) == 8 and sum(x is not None for x in out) == push.SECURITY_PER_HOUR
+
+
+def test_unit_clocks_that_differ_a_little_are_counted_and_far_ones_are_not():
+    v = {"at": [1_000_000 + i for i in range(push.SECURITY_PER_HOUR)], "held": 0}
+    assert push.slot(v, 1_000_000)[0] is None and push.slot(v, 1_000_000 - push.SKEW_MS + 4)[0] is None
+    assert push.slot(v, 1_000_000 - push.SKEW_MS - 100)[0] == 0
+
+
+def test_unit_the_time_is_read_after_the_lock(monkeypatch):
+    """Waiting for the row takes time. The fake row lock moves the clock on, as another worker would."""
+    clock = [1_000_000]; row = M.KV(ns="sec_push", key="k", value={"at": [1_050_000] * push.SECURITY_PER_HOUR, "held": 0})
+    class DB:
+        def execute(self, q): pass
+        def scalar(self, q): clock[0] = 1_060_000; return row
+        def commit(self): pass
+        def close(self): pass
+    monkeypatch.undo(); monkeypatch.setattr(push, "SessionLocal", DB); monkeypatch.setattr(M, "now_ms", lambda: clock[0])
+    assert push._security_slot("u", "t") is None and row.value["held"] == 1 and len(row.value["at"]) == push.SECURITY_PER_HOUR

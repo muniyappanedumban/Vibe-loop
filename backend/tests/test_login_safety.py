@@ -48,11 +48,12 @@ def test_2fa_full_flow(client):
     v = otp_login(client, "@riya.makes", "dev-b").json()
     assert v.get("mfaRequired") and "token" not in v
     assert client.post("/auth/mfa/verify", json={"ticket": v["mfaTicket"], "code": "123456"}).status_code == 400
-    ok = client.post("/auth/mfa/verify", json={"ticket": v["mfaTicket"], "code": code_now(s["secret"], 1)})
+    used = code_now(s["secret"], 1)      # one code, kept: asking the clock again after a 30 s step has passed gives a new, unused code
+    ok = client.post("/auth/mfa/verify", json={"ticket": v["mfaTicket"], "code": used})
     assert ok.status_code == 200 and ok.json()["token"]
     # same TOTP step can't be replayed
     v2 = otp_login(client, "@riya.makes", "dev-c").json()
-    assert client.post("/auth/mfa/verify", json={"ticket": v2["mfaTicket"], "code": code_now(s["secret"], 1)}).status_code == 400
+    assert client.post("/auth/mfa/verify", json={"ticket": v2["mfaTicket"], "code": used}).status_code == 400
     # recovery code works once
     assert client.post("/auth/mfa/verify", json={"ticket": v2["mfaTicket"], "code": codes[0]}).status_code == 200
     v3 = otp_login(client, "@riya.makes", "dev-d").json()

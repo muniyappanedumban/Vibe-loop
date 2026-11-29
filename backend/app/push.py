@@ -69,6 +69,7 @@ def queue(uid: str, kind: str, title: str, body: str, data: dict | None = None, 
     _submit(_security if kind in ALWAYS else _send, uid, kind, title, body, data or {}, force)
 
 SECURITY_PER_HOUR = 5
+SKEW_MS = 5_000   # two servers' clocks may differ this much; a stamp further in the future is not counted
 def _security(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False):
     """Security pushes can't be switched off, so nobody may use them to flood someone: per account and alert (its title), the first goes out
     at once, at most SECURITY_PER_HOUR in an hour, and the next one says how many were not shown. If this can't be checked, the push goes out."""
@@ -82,18 +83,19 @@ def _security_slot(uid: str, title: str) -> int | None:
     """None = over the limit, only counted. Otherwise how many were held since the last push. One row, locked, shared by all workers."""
     import hashlib
     from sqlalchemy.dialects.postgresql import insert
-    key = hashlib.sha256(f"{uid}:{title}".encode()).hexdigest(); now = M.now_ms()
+    key = hashlib.sha256(f"{uid}:{title}".encode()).hexdigest()
     db = SessionLocal()
     try:
         db.execute(insert(M.KV).values(ns="sec_push", key=key, value={"at": [], "held": 0}).on_conflict_do_nothing(index_elements=[M.KV.ns, M.KV.key]))
         r = db.scalar(select(M.KV).where(M.KV.ns == "sec_push", M.KV.key == key).with_for_update().execution_options(populate_existing=True))
+        now = M.now_ms()   # only once the row is ours: a time read before waiting is older than what the others wrote, and slot() would drop theirs
         out, r.value = slot(r.value, now); db.commit(); return out
     finally: db.close()
 
 def slot(v: dict, now: int, per_hour: int | None = None) -> tuple[int | None, dict]:
     """The rule alone: (held before this push, or None to hold it; the new value)."""
     n = per_hour or SECURITY_PER_HOUR
-    at = [t for t in v.get("at") or [] if now - 3_600_000 < t <= now]; held = int(v.get("held") or 0)
+    at = [t for t in v.get("at") or [] if now - 3_600_000 < t <= now + SKEW_MS]; held = int(v.get("held") or 0)
     if len(at) >= n: return None, {"at": at, "held": held + 1}
     return held, {"at": at + [now], "held": 0}
 
