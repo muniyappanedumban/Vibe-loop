@@ -207,7 +207,8 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
     bot_check(db, req, b.bot, b.website, b.email)
     if err := password_ok(b.password): raise HTTPException(400, err)
     h = b.handle if b.handle.startswith("@") else "@" + b.handle
-    if db.scalar(select(M.User).where(or_(M.User.email == b.email.lower(), M.User.handle == h))): raise HTTPException(409, "Email or handle already taken")
+    from . import signup_proof as SP
+    if len(SP.accounts(db, b.email)) >= 20 or db.scalar(select(M.User.id).where(or_(M.User.handle == h, and_(M.User.email == b.email.lower(), M.User.verified == True))).limit(1)) or any(verify_password(b.password, a.password_hash) for a in SP.accounts(db, b.email)): raise HTTPException(409, "Email or handle already taken")  # noqa: E712  an unfinished one of somebody else doesn't stand in the way
     from .user_app import setting as ua_setting
     if not ua_setting(db, "access.signupOpen"): raise HTTPException(403, "Sign-ups are closed right now")
     u = M.User(email=b.email.lower(), handle=h, name=b.name, password_hash=hash_password(b.password), role="creator")

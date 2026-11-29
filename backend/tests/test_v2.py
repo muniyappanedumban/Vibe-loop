@@ -60,8 +60,9 @@ def test_rate_limit_429(client):
     assert client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": "wrong"}).status_code == 429
 
 def test_email_cap(client):
-    for i in range(3):  # riya's email already has 2 accounts
-        assert client.post("/auth/register", json={"birthDate": "2000-01-01", "handle": f"riya.alt{i}", "name": "R", "email": "riya@vibeloop.app"}).status_code == 200
+    for i in range(3):  # riya's email already has 2 accounts; only finished ones count
+        x = client.post("/auth/register", json={"birthDate": "2000-01-01", "handle": f"riya.alt{i}", "name": "R", "email": "riya@vibeloop.app"}); assert x.status_code == 200
+        assert client.post("/auth/otp/verify", json={"identifier": f"@riya.alt{i}", "code": x.json()["demoCode"]}).status_code == 200
     r = client.post("/auth/register", json={"birthDate": "2000-01-01", "handle": "riya.alt9", "name": "R", "email": "riya@vibeloop.app"})
     assert r.status_code == 409 and r.json()["detail"] == "This email already has 5 accounts"
     assert client.get("/me/accounts-for-email", headers=login(client, H["riya"])).json()["count"] == 5

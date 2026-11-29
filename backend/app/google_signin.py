@@ -67,6 +67,12 @@ def google_sign_in(b: GoogleIn, req: Request, db: Session = Depends(get_db)):
     if not users:
         if db.scalar(select(M.User.id).where(M.User.email == email, M.User.suspended == True)): raise HTTPException(403, "Account suspended")  # noqa: E712
         return JSONResponse({"needsSignup": True, "email": email, "name": (claims.get("name") or "")[:80]}, status_code=404)
+    users = [x for x in users if x.verified or not x.phone or x.phone_verified]   # a sign-up that still waits for its phone isn't finished this way
+    if not users: return JSONResponse({"needsSignup": True, "email": email, "name": (claims.get("name") or "")[:80]}, status_code=404)
+    users.sort(key=lambda x: not x.verified)   # a finished one first; Google proves the address, so whatever stood on an unproved one before ends
+    from . import signup_proof as SP
+    if not users[0].verified: SP.room(db, email)
+    SP.proved(db, users[0]); SP.done(db, users[0])
     u = users[0]   # an email may hold several accounts: Google signs in to the first; switch accounts in the app as usual
     audit(db, u.handle, "auth.login.google", claims["sub"][-6:])
     from .routes_security import sign_in_or_challenge
