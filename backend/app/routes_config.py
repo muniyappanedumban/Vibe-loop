@@ -57,6 +57,12 @@ def bump(db: Session) -> int:
     R.invalidate(db)
     v = R.version(db) + 1; db.merge(M.KV(ns="config_meta", key="version", value={"v": v})); return v
 
+@router.get("/admin/config/defaults")
+def config_defaults(a: M.User = Depends(STAFF)):
+    """Every switch and dial the server knows, with its built-in value: the admin lists come from here, so a new key always
+    has a control (a hand-typed list in the admin app used to hide newer switches and show OFF-by-default ones as ON)."""
+    return {k: R.BASE[k] for k in ("features", "screens", "limits", "fees")}
+
 @router.get("/admin/config/layers")
 def get_layers(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return {"version": R.version(db), "layers": R.layers(db)}
 

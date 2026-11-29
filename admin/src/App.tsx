@@ -1170,7 +1170,7 @@ function GlobalSearch() {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = any;
 const MODS = ['social', 'chat'] as const;
-const FEATURE_KEYS = ['dswitch', 'swipeWorlds', 'chatBubble', 'post2chat', 'draftBridge', 'focusSwitch', 'statuses', 'towns', 'viewOnce', 'sendLater', 'polls', 'fadeChat', 'chatLock', 'payouts', 'paidLoops', 'live',
+const FEATURE_KEYS: string[] = ['dswitch', 'swipeWorlds', 'chatBubble', 'post2chat', 'draftBridge', 'focusSwitch', 'statuses', 'towns', 'viewOnce', 'sendLater', 'polls', 'fadeChat', 'chatLock', 'payouts', 'paidLoops', 'live',
   'money', 'subscriptions', 'store', 'tips', 'ads', 'platformFees', 'blog', 'news', 'appLinks', 'reviews', 'productReviews', 'vouches', 'speakUp', 'promos',
   'chatCopy', 'quickPolish', 'phrasebook', 'smartChips', 'slashCommands', 'mysteryDrop', 'togetherTimer', 'placeDrop', 'partyChat', 'readAloud', 'chatExport', 'hopBack', 'hopShare', 'outbox', 'fileDrop', 'lenses', 'autoEdit', 'miniVote', 'pin3', 'saveStack', 'loveTrail', 'moodDrop', 'emojiSuggest',
   'realtime', 'readReceipts', 'typing', 'voiceNotes', 'calls', 'push', 'e2ee', 'snaps', 'storyViewers', 'followRequests', 'liveCamera', 'demoMode', 'chatMedia', 'moodMedia', 'hushSettings',
@@ -1193,7 +1193,7 @@ const FEATURE_DESC: Record<string, string> = {
   realtime: 'Realtime gateway (live messages over WebSocket)', readReceipts: 'Read receipts (seen ticks)', typing: 'Typing indicators', voiceNotes: 'Voice notes in chats', calls: 'Voice & video calls (WebRTC)', push: 'Push notifications (Expo)',
   e2ee: 'End-to-end encrypted chats', snaps: 'Snaps (view-once photo drops)', storyViewers: 'Story viewers list', followRequests: 'Follow requests for private accounts', liveCamera: 'Live camera with lens overlays', demoMode: 'Offline demo button on sign-in', chatMedia: 'Hush · Photos & videos in chats', moodMedia: 'Hush · Photo & video Moods', hushSettings: 'Hush · Control Room (Hush settings)',
 };
-const SCREEN_KEYS = ['Home', 'Explore', 'Create', 'Motion', 'Profile', 'Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe', 'NewLoop', 'LoopDetail', 'FanReact', 'Archive', 'Copilot', 'Editor', 'Audio', 'Memory',
+const SCREEN_KEYS: string[] = ['Home', 'Explore', 'Create', 'Motion', 'Profile', 'Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe', 'NewLoop', 'LoopDetail', 'FanReact', 'Archive', 'Copilot', 'Editor', 'Audio', 'Memory',
   'ReleaseGate', 'Earnings', 'Payout', 'Notifications', 'Settings', 'Loops', 'Library', 'Sparks', 'NewPost', 'Vault', 'ChatThread', 'Search', 'Live', 'Emoji', 'Features', 'Growth', 'Trust', 'Learn',
   'SettingsHub', 'ChatRoom', 'NewChat', 'ShareToChat', 'ChatSearch', 'Starred', 'MyCode', 'StatusCompose', 'StatusView', 'CreateTown', 'TownRoom', 'ChangeHandle', 'ChatSecurity', 'LanguageRegion',
   'BubbleMojiGallery', 'Accounts', 'CreatorHub', 'CreateHub'];
@@ -1252,6 +1252,13 @@ const setHp = (k: string, v: string | null) => {
   const s = u.toString(); location.hash = p + (s ? '?' + s : '');
 };
 
+type Defaults = { features: Record<string, boolean>; screens: Record<string, boolean>; limits: Record<string, number>; fees: Record<string, number> };
+/** Adds every key the server has to the lists the pages render, and uses the server's real built-in values (idempotent). */
+function syncDefaults(d: Partial<Defaults>) {
+  for (const [keys, list] of [[d.features, FEATURE_KEYS], [d.screens, SCREEN_KEYS]] as [Record<string, boolean> | undefined, string[]][])
+    for (const k of Object.keys(keys ?? {})) if (!list.includes(k)) list.push(k);
+  for (const sec of ['features', 'screens', 'limits', 'fees'] as const) if (d[sec]) CFG_DEFAULTS[sec] = { ...CFG_DEFAULTS[sec], ...d[sec] };
+}
 function useLayerEditor() {
   useContext(RouteCtx); // re-render on hash change
   const layer = hp('layer') || 'base';
@@ -1261,6 +1268,10 @@ function useLayerEditor() {
   const zones = useApi<Record<string, Zone>>('/admin/zones');
   const slabs = useApi<Slab[]>('/admin/slabs');
   const langs = useApi<Langs>('/admin/languages');
+  const defs = useApi<Defaults>('/admin/config/defaults');
+  if (defs.data) syncDefaults(defs.data);
+  // an older server has no /defaults: keep the built-in list instead of blocking the page
+  const defsRes = { ...defs, data: defs.data ?? (defs.error ? {} : null), error: null };
   const savedStr = JSON.stringify(lr.data?.layers[layer] ?? {});
   const [draft, setDraft] = useState<J>({});
   const [err, setErr] = useState<string | null>(null);
@@ -1275,15 +1286,15 @@ function useLayerEditor() {
     undefined, r => { setErr(null); toast(`Saved layer ${layer} · config v${r.version}`); lr.reload(); });
   const remove = () => run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}`, { method: 'DELETE' }).catch(e => { setErr((e as Error).message); throw e; }),
     undefined, r => { toast(`Deleted layer ${layer} · config v${r.version}`); lr.reload(); });
-  return { layer, lr, zones, slabs, langs, draft, setDraft, upd, dirty, err, save, remove, discard: () => { setDraft(JSON.parse(savedStr)); setErr(null); }, exists, isLang, inherited, eff, busy, rs: [lr, zones, slabs, langs] as Res<unknown>[] };
+  return { layer, lr, zones, slabs, langs, draft, setDraft, upd, dirty, err, save, remove, discard: () => { setDraft(JSON.parse(savedStr)); setErr(null); }, exists, isLang, inherited, eff, busy, rs: [lr, zones, slabs, langs, defsRes] as Res<unknown>[] };
 }
 type LE = ReturnType<typeof useLayerEditor>;
 
 function LayerBar({ e, note }: { e: LE; note: ReactNode }) {
   const [kind, val] = e.layer.includes(':') ? e.layer.split(':') : ['base', ''];
-  const [cc, setCc] = useState(kind === 'country' ? val : 'US');
+  const [cc, setCc] = useState(kind === 'country' ? val : 'IN');
   const zs = Object.keys(e.zones.data!); const ss = e.slabs.data!.map(s => s.key); const ls = e.langs.data!.available.filter(l => l !== 'en');
-  const first: Record<string, string> = { base: 'base', country: 'country:' + (cc || 'US'), zone: 'zone:' + zs[0], slab: 'slab:' + ss[0], lang: 'lang:' + (ls[0] ?? 'hi') };
+  const first: Record<string, string> = { base: 'base', country: 'country:' + (cc || 'IN'), zone: 'zone:' + zs[0], slab: 'slab:' + ss[0], lang: 'lang:' + (ls[0] ?? 'hi') };
   const go = (k: string) => setHp('layer', k === 'base' ? null : k);
   return <Card className="layerbar" title="Config layer" extra={<div className="row"><LivePill /><Pill tone="violet">config v{e.lr.data!.version}</Pill>
     {e.dirty ? <Pill tone="amber">Unsaved changes</Pill> : e.exists || e.layer === 'base' ? <Pill tone="gray">Saved</Pill> : <Pill tone="amber">New layer · not saved</Pill>}</div>}>
@@ -1471,7 +1482,7 @@ function LimitsPage() {
     <div className="grid g2">
       <Card title="Feature switches" extra={<Pill tone="red">{FEATURE_KEYS.filter(k => e.eff.features[k] === false).length} off</Pill>}>
         {FEATURE_KEYS.map(k => { const on = e.eff.features[k] !== false; const set = e.draft.features && k in e.draft.features;
-          return <div key={k} className="frow" data-feature={k}><div className="grow"><b>{FEATURE_DESC[k]}</b><code>features.{k}</code></div><Src set={!!set} />
+          return <div key={k} className="frow" data-feature={k}><div className="grow"><b>{FEATURE_DESC[k] ?? humanize(k)}</b><code>features.{k}</code></div><Src set={!!set} />
             {set && <button className="iconbtn sm" aria-label={'Clear ' + k} onClick={() => e.upd(d => { delete d.features[k]; })}><Icon name="x" size={13} /></button>}
             <Toggle label={k} on={on} disabled={e.isLang} onClick={() => e.upd(d => { d.features = { ...(d.features ?? {}), [k]: !on }; })} /></div>; })}
       </Card>
@@ -2689,7 +2700,7 @@ function useCfgSearch(t: string) {
     ['Module names', 'navigation', has('module name', 'module names', 'rename module', 'd-switch', 'dswitch', 'glow', 'hush') ? [{ k: 'modnames', title: 'Module names', sub: 'Rename Glow / Hush per layer — moduleNames, module.social, module.chat', href: '#/navigation' }] : []],
     ['Screens', 'screens', SCREEN_KEYS.filter(k => has(k, SCREEN_DESC[k] ?? '')).slice(0, 10).map(k => ({ k, title: k, sub: `screens.${k}${SCREEN_DESC[k] ? ' · ' + SCREEN_DESC[k] : ''}`, href: '#/screens' }))],
     ['Live & reach', 'realtime', LIVE_PAGES.filter(x => has(...x)).map(([slug, title, sub]) => ({ k: slug, title, sub, href: '#/' + slug }))],
-    ['Feature switches', 'limits', FEATURE_KEYS.filter(k => has(k, FEATURE_DESC[k])).map(k => ({ k, title: <code>features.{k}</code>, sub: FEATURE_DESC[k], href: '#/limits' }))],
+    ['Feature switches', 'limits', FEATURE_KEYS.filter(k => has(k, FEATURE_DESC[k] ?? humanize(k))).map(k => ({ k, title: <code>features.{k}</code>, sub: FEATURE_DESC[k], href: '#/limits' }))],
     ['Zones', 'zones', Object.entries(zs.data ?? {}).filter(([k, z]) => has(k, z.name, z.countries.join(' '))).map(([k, z]) => ({ k, title: `${k} · ${z.name}`, sub: z.countries.join(', ') || 'no countries', href: '#/zones' }))],
     ['Slabs', 'slabs', (sl.data ?? []).filter(s => has(s.key, s.name)).map(s => ({ k: s.key, title: s.name, sub: `slab:${s.key} · ${s.minFollowers}+ followers`, href: '#/slabs' }))],
     ['Language strings', 'languages', [...strings].filter(([s, l]) => has(s) || t === l).slice(0, 10).map(([s, l]) => ({ k: s, title: <code>{s}</code>, sub: `English: ${enFor(s)}`, href: '#/languages?lang=' + (t.length <= 3 && t === l ? l : l || 'ta') }))],
