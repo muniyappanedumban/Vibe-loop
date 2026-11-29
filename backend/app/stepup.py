@@ -75,11 +75,16 @@ def require_step_up(scope: str) -> Callable:
     return dep
 
 
+def _suspended_only_export(u: M.User, scope: str):
+    """A suspended person keeps their right to their own data: they may confirm for that, and for nothing else."""
+    if u.suspended and scope != "export": raise HTTPException(403, "Account suspended")
+
 class StepCodeIn(BaseModel):
     scope: str = Field(pattern="^(" + "|".join(STEP_SCOPES) + ")$"); channel: str = Field(default="email", pattern="^(email|sms)$")
 
 @router.post("/me/step-up/code")
-def step_code(b: StepCodeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def step_code(b: StepCodeIn, req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
+    _suspended_only_export(u, b.scope)
     from .auth_otp import issue
     if b.channel == "sms" and not getattr(u, "phone_verified", False): raise HTTPException(400, "Add and verify a mobile number first")
     target = u.phone if b.channel == "sms" else u.email
@@ -91,7 +96,8 @@ class StepIn(BaseModel):
     code: str | None = Field(default=None, pattern=r"^\d{6}$"); channel: str = Field(default="email", pattern="^(email|sms)$")
 
 @router.post("/me/step-up")
-def step_up(b: StepIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def step_up(b: StepIn, req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
+    _suspended_only_export(u, b.scope)
     enforce("mfa_verify", "stepup:" + u.id, client_ip(req))
     ok, how = False, ""
     if b.password and u.password_hash: ok, how = verify_password(b.password, u.password_hash), "password"
@@ -108,7 +114,7 @@ def step_up(b: StepIn, req: Request, u: M.User = Depends(current_user), db: Sess
     audit(db, u.handle, "auth.step_up" + ("" if ok else "_failed"), b.scope); db.commit()
     if not ok:
         from .routes_security import ONCE
-        raise HTTPException(401, "That didn't match — try again" + (f". {ONCE}" if b.totp and not b.password else ""))
+        raise HTTPException(401, {"code": "step_up_wrong", "message": "That didn't match — try again" + (f". {ONCE}" if b.totp and not b.password else "")})
     exp = int(time.time()) + STEP_TTL
     return {"stepUpToken": _token(u.id, u.token_version or 0, b.scope, exp), "scope": b.scope, "expiresIn": STEP_TTL}
 

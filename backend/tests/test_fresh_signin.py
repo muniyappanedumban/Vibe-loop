@@ -100,8 +100,8 @@ def test_every_sign_in_says_which_it_is():
             for i in range(m.end() - 3, len(src)):
                 d += {"(": 1, ")": -1}.get(src[i], 0)
                 if d == 0: break
-            got.setdefault(f.name, []).append("proved=True" in src[m.start():i + 1])
-    assert got == {"main.py": [True, True], "google_signin.py": [True], "auth_otp.py": [True], "routes_identity.py": [True],
+            call = src[m.start():i + 1]; got.setdefault(f.name, []).append("_just_now" if "proved=_just_now(" in call else "proved=True" in call)
+    assert got == {"main.py": [True, True], "google_signin.py": ["_just_now"], "auth_otp.py": [True], "routes_identity.py": [True],
                    "routes_device_login.py": [False], "routes_recovery.py": [False], "routes_security.py": [False, True]}, got   # routes_security: the pass-through, then the second step
 def test_nobody_asks_iat_for_freshness():
     import pathlib
@@ -128,3 +128,29 @@ def test_the_account_mode_asks(client):
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya"); f = lambda h: AM._fresh(db, u, h["Authorization"], None, None)
         assert f(bearer(enter(client)["token"])) and not f(stale(client, "riya@vibeloop.app"))
+
+# ---- vibeloop5's reading
+def suspend(uid, on=True):
+    with SessionLocal() as db: db.get(M.User, uid).suspended = on; db.commit()
+def test_a_suspended_person_reaches_their_export_and_nothing_else(client, on):
+    h = stale(client, "riya@vibeloop.app"); suspend("usr_riya"); assert client.get("/me/export", headers=h).status_code == 401
+    for scope in stepup.STEP_SCOPES:
+        r = client.post("/me/step-up", headers=h, json={"scope": scope, "password": seed.DEMO_PASSWORD}); assert r.status_code == (200 if scope == "export" else 403), scope
+        assert client.post("/me/step-up/code", headers=h, json={"scope": scope}).status_code == (200 if scope == "export" else 403)
+        if scope == "export": tok = r.json()["stepUpToken"]
+    assert client.get("/me/export", headers={**h, "X-Step-Up": tok}).status_code == 200 and client.get("/me", headers={**h, "X-Step-Up": tok}).status_code == 403
+def test_a_wrong_answer_has_its_own_code(client):
+    h = bearer(enter(client)["token"]); r = client.post("/me/step-up", headers=h, json={"scope": "export", "password": "wrong"})
+    assert r.status_code == 401 and r.json()["detail"]["code"] == "step_up_wrong" and "try again" in r.json()["detail"]["message"]
+    c = decode_access(h["Authorization"][7:]); dead = bearer(sign({**c, "exp": int(time.time()) - 900}))
+    r = client.post("/me/step-up", headers=dead, json={"scope": "export", "password": seed.DEMO_PASSWORD}); assert r.status_code == 401 and isinstance(r.json()["detail"], str)
+@pytest.mark.parametrize("bad", ["x", "5", [], {}, 1.5, True, -1, int(time.time()) + 10_000])
+def test_a_stored_time_that_cant_be_read_still_renews(client, bad):
+    p = enter(client); sid = RT.sid_of(p["token"])
+    with SessionLocal() as db: r = db.get(M.KV, (RT.NS, sid)); r.value = {**r.value, "auth": bad}; db.commit()
+    assert auth_of(renew(client, p)["token"]) is None
+@pytest.mark.parametrize("ago,ok", [(0, True), (299, True), (302, False), (3500, False), (-30, True), (-300, False), (None, False), ("x", False), (True, False)])
+def test_googles_answer_proves_only_when_it_is_new(ago, ok):
+    from app.google_signin import _just_now
+    t = None if ago is None else ago if isinstance(ago, (str, bool)) else time.time() - ago
+    assert _just_now({"iat": t}) is ok

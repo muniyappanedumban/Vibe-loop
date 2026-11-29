@@ -13,12 +13,16 @@ export const requestStepUp = (scope: string, methods: string[]) => new Promise<s
 
 const LABEL: Record<string, string> = { password: 'Password', totp: 'Authenticator', email_code: 'Email code', sms_code: 'SMS code' };
 
-export function StepUpHost() {
-  const ask = useStepUp(s => s.ask); const [how, setHow] = useState<string | null>(null); const [v, setV] = useState('');
+let asked = 0; const ids = new WeakMap<Ask, number>();
+const idOf = (a: Ask) => { if (!ids.has(a)) ids.set(a, ++asked); return ids.get(a)!; };
+/** One sheet per question: what was typed, chosen or sent for one is never there for the next. */
+export function StepUpHost() { const ask = useStepUp(s => s.ask); return ask ? <Sheet key={idOf(ask)} ask={ask} /> : null; }
+
+function Sheet({ ask }: { ask: Ask }) {
+  const [how, setHow] = useState<string | null>(null); const [v, setV] = useState('');
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [sent, setSent] = useState(false);
-  if (!ask) return null;
   const method = how ?? ask.methods[0] ?? 'password'; const byCode = method === 'email_code' || method === 'sms_code'; const channel = method === 'sms_code' ? 'sms' : 'email';
-  const done = (tok: string | null) => { ask.resolve(tok); useStepUp.setState({ ask: null }); setV(''); setErr(null); setHow(null); setSent(false); };
+  const done = (tok: string | null) => { ask.resolve(tok); if (useStepUp.getState().ask === ask) useStepUp.setState({ ask: null }); };   // a newer question is never closed by an older one's answer
   const { call } = require('../lib/api');  // lazy: lib/api imports this file
   const sendCode = () => call('POST', '/me/step-up/code', { scope: ask.scope, channel }).then(() => setSent(true)).catch((e: any) => setErr(e.message));
   const confirm = async () => {

@@ -57,7 +57,8 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
       : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg ?? JSON.stringify(x)).join('; ')
       : d && typeof d === 'object' && 'message' in d ? String((d as { message: unknown }).message)
       : `Request failed (${res.status})`;
-    if (res.status === 401 && tok && path !== '/me/step-up') setToken(null);
+    const wrong = !!d && typeof d === 'object' && (d as { code?: string }).code === 'step_up_wrong';   // a wrong password in the sheet isn't a sign-out; an expired token is
+    if (res.status === 401 && tok && !wrong) setToken(null);
     throw new ApiError(msg, res.status);
   }
   return data as T;

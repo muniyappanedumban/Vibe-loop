@@ -12,15 +12,16 @@ export function StepUpSheet() {
   useEffect(() => {
     setStepUpHandler(n => new Promise(resolve => {
       cur.current?.resolve(null);   // one question at a time
-      const x = { ...n, resolve }; cur.current = x; setP(x); setMethod(n.methods[0] ?? ''); setValue(''); setErr(''); setSent(false);
+      const x = { ...n, resolve }; cur.current = x; setP(x); setMethod(n.methods[0] ?? ''); setValue(''); setErr(''); setSent(false); setBusy(false);
     }));
     return () => { cur.current?.resolve(null); cur.current = null; setStepUpHandler(null); };
   }, []);
   if (!p) return null;
-  const done = (t: string | null) => { p.resolve(t); cur.current = null; setP(null); setValue(''); };
+  const done = (t: string | null) => { p.resolve(t); if (cur.current !== p) return; cur.current = null; setP(null); setValue(''); };   // a newer question is never closed by an older one's answer
+  const mine = () => cur.current === p;
   const code = method === 'email_code' || method === 'sms_code';
-  const run = async (f: () => Promise<void>) => { setBusy(true); setErr(''); try { await f(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
-  const send = () => run(async () => { await api('/me/step-up/code', { method: 'POST', body: { scope: p.scope, channel: channel(method) } }); setSent(true); });
+  const run = async (f: () => Promise<void>) => { setBusy(true); setErr(''); try { await f(); } catch (e) { if (mine()) setErr((e as Error).message); } finally { if (mine()) setBusy(false); } };
+  const send = () => run(async () => { await api('/me/step-up/code', { method: 'POST', body: { scope: p.scope, channel: channel(method) } }); if (mine()) setSent(true); });
   const confirm = () => run(async () => {
     const what = method === 'password' ? { password: value } : method === 'totp' ? { totp: value.trim() } : { code: value.trim(), channel: channel(method) };
     done((await api<{ stepUpToken: string }>('/me/step-up', { method: 'POST', body: { scope: p.scope, ...what } })).stepUpToken);

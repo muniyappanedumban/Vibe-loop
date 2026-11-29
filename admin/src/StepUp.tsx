@@ -16,20 +16,21 @@ export function StepUpSheet() {
     setStepUpHandler(n => new Promise<string | null>(resolve => {
       cur.current?.resolve(null);  // only one prompt at a time
       const x = { ...n, resolve }; cur.current = x; setP(x);
-      setMethod(n.methods[0] ?? 'password'); setValue(''); setErr(null); setSent(false);
+      setMethod(n.methods[0] ?? 'password'); setValue(''); setErr(null); setSent(false); setBusy(false);
     }));
     return () => setStepUpHandler(null);
   }, []);
   if (!p) return null;
-  const done = (t: string | null) => { p.resolve(t); cur.current = null; setP(null); };
+  const done = (t: string | null) => { p.resolve(t); if (cur.current !== p) return; cur.current = null; setP(null); setValue(''); };   // a newer question is never closed by an older one's answer
+  const mine = () => cur.current === p;
   const isCode = method === 'email_code' || method === 'sms_code';
   const send = async () => { setBusy(true); setErr(null);
-    try { await api('/me/step-up/code', { method: 'POST', body: { scope: p.scope, channel: channel(method) } }); setSent(true); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
+    try { await api('/me/step-up/code', { method: 'POST', body: { scope: p.scope, channel: channel(method) } }); if (mine()) setSent(true); } catch (e) { if (mine()) setErr((e as Error).message); } finally { if (mine()) setBusy(false); } };
   const confirm = async () => { setBusy(true); setErr(null);
     const body: Record<string, string> = { scope: p.scope };
     if (method === 'password') body.password = value; else if (method === 'totp') body.totp = value.trim(); else { body.code = value.trim(); body.channel = channel(method); }
     try { const r = await api<{ stepUpToken: string }>('/me/step-up', { method: 'POST', body }); done(r.stepUpToken); }
-    catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
+    catch (e) { if (mine()) setErr((e as Error).message); } finally { if (mine()) setBusy(false); } };
   return (
     <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="stepup-h" onKeyDown={e => e.key === 'Escape' && done(null)}
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'grid', placeItems: 'center', zIndex: 1000 }}>
