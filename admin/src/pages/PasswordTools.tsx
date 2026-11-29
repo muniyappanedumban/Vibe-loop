@@ -5,7 +5,7 @@ import { api, getUser } from '../api';
 const Pw = ({ label, value, set, auto }: { label: string; value: string; set: (v: string) => void; auto: string }) =>
   <label className="small">{label} <input type="password" autoComplete={auto} maxLength={200} value={value} onChange={e => set(e.target.value)} /></label>;
 const Totp = ({ value, set }: { value: string; set: (v: string) => void }) =>
-  <label className="small">Authenticator code (if you use one) <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={value} onChange={e => set(e.target.value.replace(/\D/g, ''))} /></label>;
+  <label className="small">Authenticator or recovery code (if you use one) <input autoComplete="one-time-code" maxLength={24} value={value} onChange={e => set(e.target.value)} /></label>;
 
 export function ChangePassword({ onDone }: { onDone: () => void }) {
   const [open, setOpen] = useState(false); const [cur, setCur] = useState(''); const [a, setA] = useState(''); const [b, setB] = useState(''); const [t, setT] = useState('');
