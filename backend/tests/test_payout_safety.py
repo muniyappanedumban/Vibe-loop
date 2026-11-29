@@ -201,3 +201,20 @@ def test_the_first_is_paid_after_all_when_a_second_was(client, admin, riya, pid,
     with SessionLocal() as db: x = L.balances(db, "usr_riya", release=False); assert x["available"] + x["held"] == -10000 and L.held(db, "usr_riya") and pid in db.get(L.PayoutHold, "usr_riya").reason
     assert request_payout(client, riya).status_code == 403
     if second == "asked for": approve(client, admin, ids[0]); n = fake(monkeypatch, OK); assert send(client, admin, ids[0]).status_code == 409 and n == []
+
+# ---------- deciding ----------
+@pytest.mark.parametrize("stored,asked", [("rejected", "approved"), ("approved", "rejected"), ("approved", "approved"), ("rejected", "rejected")])
+def test_deciding_waits_for_the_row_and_sees_what_was_decided(client, admin, riya, stored, asked):
+    """Somebody else has decided and not committed yet. The second one waits, finds it decided, and nothing is given back or approved a second time."""
+    setup(client, admin); client.put("/me/kyc", json=KYC, headers=riya); client.post("/admin/kyc/usr_riya", json={"status": "verified"}, headers=admin)
+    pid = request_payout(client, riya).json()["id"]; out = []; tok = client.post("/admin/approvals", headers=admin, json={"action": "payout", "payload": f"decide:{pid}:{asked}"}).json()["token"]
+    with SessionLocal() as a:
+        p = a.get(M.Payout, pid, with_for_update=True); p.status, p.reviewed_by = stored, "@other"
+        if stored == "rejected": L.settle_payout(a, pid, "reversed")
+        a.flush(); t = threading.Thread(target=lambda: out.append(client.post(f"/admin/payouts/{pid}/decide", headers=admin, json={"decision": asked, "approvalToken": tok}).status_code)); t.start()
+        try: t.join(1); waited = t.is_alive()
+        finally: a.commit()
+    t.join(10); assert waited and out == [409]
+    with SessionLocal() as db:
+        p = db.get(M.Payout, pid); e = db.query(L.LedgerEntry).filter_by(idem=f"payout:{pid}").one()
+        assert (p.status, p.reviewed_by, e.status) == (stored, "@other", "reversed" if stored == "rejected" else "requested") and audits(f"payout.{asked}", pid) == 0
