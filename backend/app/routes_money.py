@@ -131,6 +131,10 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
         if o.status != "paid": late(db, o)
         return o
     s = settings(db)
+    if o.status in ("failed", "expired", "cancelled"):   # the person was told it was over and may have bought it again meanwhile
+        from .pay_orders import alert
+        twin = db.scalar(select(M.Order.id).where(M.Order.user_id == o.user_id, M.Order.kind == o.kind, M.Order.ref_id == o.ref_id, M.Order.id != o.id, M.Order.status == "paid", M.Order.at >= o.at).limit(1))
+        alert(db, o, f"paid after it was {o.status}" + (f"; the same was also paid as {twin}: refund one of them" if twin else ""))
     o.status, o.paid_at = "paid", M.now_ms()
     o.fee = round(o.amount * float(s["feePercent"]) / 100) if s.get("platformFees") and o.kind != "subscription" else 0
     if o.kind == "subscription":
