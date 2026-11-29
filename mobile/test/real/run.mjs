@@ -1,6 +1,6 @@
 // node test/real/run.mjs : account switches in the middle of everything, with the real stores. Prints PASS/FAIL per case; exit 1 on any failure.
 import './hooks.mjs';
-import assert from 'node:assert/strict';
+import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 globalThis.__DEV__ = true; const at = p => new URL('../../src/' + p, import.meta.url).href; const P = await import('./phone.mjs');
 let route; const log = []; globalThis.fetch = async (url, o = {}) => { const p = new URL(url).pathname; log.push([p, o.method, o.headers?.authorization, o.body]); const r = await route(p, o); return { status: r?.__s ?? 200, ok: (r?.__s ?? 200) < 300, headers: { get: () => null }, json: async () => r, text: async () => '' }; };
 const socks = []; globalThis.WebSocket = class { constructor(u) { this.url = u; this.readyState = 1; this.sent = []; socks.push(this); } send(x) { this.sent.push(x); } close() { this.closed = true; } };
@@ -169,6 +169,15 @@ for (const at_ of ['S:rt', 'S:token']) for (const [m, f, want] of [['removed fro
   globalThis.__w = async (_, k) => { if (first && k === want_) { first = false; stopped = true; await g; } };
   try { const r = api.refreshAccess(); await wait(15); assert.ok(stopped, 'never got there'); const mv = f(); await wait(25); go(); await Promise.all([r, mv]); await wait(15); } finally { globalThis.__w = undefined; go(); }
   assert.deepEqual(sec('A'), want); assert.equal(api.useSession.getState().accounts.some(a => a.id === 'A'), want[0] !== null); if (want[0]) assert.equal(api.useSession.getState().token, 'tokA2'); });
+// The list is read late (it hung, or was tried again) while somebody signs in: what finishes a cut-off sign-in or sign-out must not take the tokens of the one under way.
+const { withJournal, noteIn, noteOut } = await import(at('lib/sessionJournal.ts'));
+for (const [n, recs, step] of [['cut-off sign-out, then a new sign-in cut off', async () => { await noteOut('J', 'tokJ'); await noteIn(acc('J')); }, 'forget'], ['cut-off sign-in', async () => { await noteIn(acc('J')); }, 'clear'], ['cut-off sign-out', async () => { await noteOut('J', 'tokJ'); }, 'forget']]) await t(`a late read (${n}) while the same person signs in: the new sign-in keeps both its tokens`, async () => {
+  await recs(); const S_ = k => 'S:vibeloop.token.' + k, [g, go] = g8(); let at_ = null; const lock = new Map(); const alone = (id, fn) => { const p = (lock.get(id) ?? Promise.resolve()).then(fn, fn); lock.set(id, p.catch(() => {})); return p; };
+  const hit = async what => { at_ ??= what; await g; };
+  const read = withJournal(JSON.stringify({ state: { accounts: [], activeId: null }, version: 0 }), { alone, token: async id => P.__disk.get(S_(id)) ?? null, clear: async id => { await hit('clear'); P.__disk.delete(S_('rt.' + id)); }, forget: async id => { await hit('forget'); P.__disk.delete(S_(id)); P.__disk.delete(S_('rt.' + id)); } }, () => {});
+  await wait(10); assert.equal(at_, step); const sign = alone('J', async () => { P.__disk.set(S_('rt.J'), 'rtJ2'); P.__disk.set(S_('J'), 'tokJ2'); }); await wait(5); go(); await Promise.all([read, sign]); assert.deepEqual(sec('J'), ['tokJ2', 'rtJ2']); });
+await t('a record of a sign-in that is under way isn’t removed by a list that is read and written meanwhile', async () => { const J = await import(at('lib/sessionJournal.ts')); const k = await J.noteIn(acc('J')); await withJournal(JSON.stringify({ state: { accounts: [], activeId: null }, version: 0 }), { alone: (id, fn) => fn(), token: async () => null, clear: async () => {}, forget: async () => {} }, () => {}); await J.taken()(); assert.ok(P.__disk.has(k)); J.settle(k); await J.taken()(); assert.ok(!P.__disk.has(k)); });
+await t('api gives the journal the same lock as sign-in and sign-out', async () => { const src = readFileSync(new URL('../../src/lib/api.ts', import.meta.url), 'utf8'); assert.match(src, /withJournal\(raw, \{ alone, token: secure\.get/); assert.ok(src.indexOf('function alone<') < src.indexOf('export const sessionDisk')); assert.equal([...src.matchAll(/\balone = |function alone/g)].length, 1); });
 // A run that skipped cases is not a pass. Raise MIN when cases are added.
-const MIN = 204; if (!ran || (!only && ran < MIN)) { bad++; console.log(`FAIL only ${ran} of at least ${MIN} cases ran`); }
+const MIN = 209; if (!ran || (!only && ran < MIN)) { bad++; console.log(`FAIL only ${ran} of at least ${MIN} cases ran`); }
 console.log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0);

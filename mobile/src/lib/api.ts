@@ -21,12 +21,19 @@ const secure = {
     v ? await SecureStore.setItemAsync(tokenKey(id), v) : await SecureStore.deleteItemAsync(tokenKey(id));
   },
 };
+/** Everything that reads or writes one account's sign-in and then acts on it runs alone for that account: nothing slips between a check and a write. Not reentrant: nothing run
+ *  inside may WAIT for another of these for the same account (leavers and the purge are not awaited, and must not be). */
+const locks = new Map<string, Promise<unknown>>();
+function alone<T>(id: string, fn: () => Promise<T>): Promise<T> {
+  const p = (locks.get(id) ?? Promise.resolve()).then(fn, fn); const end = p.catch(() => {}); locks.set(id, end);
+  end.then(() => { if (locks.get(id) === end) locks.delete(id); }); return p;
+}
 export type Account = { id: string; handle: string; name: string; hue: number };
 type Session = { apiUrl: string; mode: 'none' | 'online' | 'demo'; module: 'social' | 'chat'; accounts: Account[]; activeId: string | null; email: string | null;
   token: string | null; lastSync: number | null; error: string | null;
   setApiUrl: (u: string) => void; setMode: (m: Session['mode']) => void; setModule: (m: Session['module']) => void };
 /** The account list on disk is never replaced before it has been read. */
-export const sessionDisk = safeStorage('vibeloop-session', raw => withJournal(raw, { token: secure.get, clear: id => secure.set('rt.' + id, null), forget: async id => { await secure.set(id, null); await secure.set('rt.' + id, null); purgeOutbox?.(id); } }, () => sessionDisk.write()));
+export const sessionDisk = safeStorage('vibeloop-session', raw => withJournal(raw, { alone, token: secure.get, clear: id => secure.set('rt.' + id, null), forget: async id => { await secure.set(id, null); await secure.set('rt.' + id, null); purgeOutbox?.(id); } }, () => sessionDisk.write()));
 const sessionRaw = { ...sessionDisk.raw, setItem: async (k: string, v: string) => { const written = taken(); if (await sessionDisk.raw.setItem(k, v) && (!outboxIdle || await outboxIdle())) await written(); } };   // a sign-out is over only when its unsent messages are gone from the disk, too
 const goneHere = new Set<string>();   // signed out before the list was read: not taken back from it
 export const useSession = create<Session>()(persist(set => ({
@@ -42,13 +49,6 @@ export const useSession = create<Session>()(persist(set => ({
 sessionDisk.attach(useSession as any);
 
 export const online = () => useSession.getState().mode === 'online' && !!useSession.getState().token;
-/** Everything that reads or writes one account's sign-in and then acts on it runs alone for that account: nothing slips between a check and a write. Not reentrant: nothing run
- *  inside may WAIT for another of these for the same account (leavers and the purge are not awaited, and must not be). */
-const locks = new Map<string, Promise<unknown>>();
-function alone<T>(id: string, fn: () => Promise<T>): Promise<T> {
-  const p = (locks.get(id) ?? Promise.resolve()).then(fn, fn); const end = p.catch(() => {}); locks.set(id, end);
-  end.then(() => { if (locks.get(id) === end) locks.delete(id); }); return p;
-}
 /** Load the active account's token from secure storage (tokens never go to AsyncStorage). */
 export async function loadToken() { const id = useSession.getState().activeId; if (!id) return null; return alone(id, async () => { const t = await secure.get(id); if (useSession.getState().activeId === id) useSession.setState({ token: t }); return t; }); }
 /** How often this account was signed in on this phone since the app started: a sign-out that was started before a new sign-in must not end that one. */

@@ -16,6 +16,7 @@ const api = await import(at('lib/api.ts')); const ob = await import(at('lib/outb
 const end = () => { const s = api.useSession.getState(); writeFileSync(file, JSON.stringify(Object.fromEntries(P.__disk))); console.log(JSON.stringify({ moves, writes, did, ended, mem: s.accounts.map(a => a.id), active: s.activeId, ready: api.sessionDisk.ready(), items: ob.useOutbox.getState().items.map(i => i.id), error })); process.exit(0); };
 const step = async ([op, x, v = '']) => { try {
   if (op === 'in') await api.saveAccountToken(acc(x), 'tok' + x + v, 'rt' + x + v);
+  else if (op === 'par') { await Promise.all(x.map(step)); return; }
   else if (op === 'renew') { renewal = api.refreshAccess(); await wait(5); } else if (op === 'answer') { answer(x === 'yes'); await renewal; await wait(5); } else if (op === 'both') { answer(x[0] === 'yes'); await Promise.all([renewal, ...x.slice(1).map(step)]); return; } else if (op === 'out') await api.forgetAccount(x); else if (op === 'switch') await api.activateAccount(x);
   else if (op === 'queue') ob.useOutbox.setState(s => ({ items: [...s.items, { id: x, account: x[0], kind: 'msg', path: '/x', body: {}, status: 'failed', at: 1, label: 'x' }] }));
   else if (op === 'signout') await (await import(at('lib/sync.ts'))).signOut(); else if (op === 'wait') await wait(x); else if (op === 'read') mode = x; else if (op === 'nowrite') P.__failing(k => !k.startsWith('vibeloop.token') && x); else if (op === 'kill') end();
