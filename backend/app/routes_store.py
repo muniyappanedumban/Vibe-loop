@@ -76,7 +76,7 @@ def create_product(b: ProductIn, u: M.User = Depends(require(*CREATORS)), db: Se
 @router.patch("/store/products/{pid}")
 def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "store")
-    p = db.get(M.Product, pid)
+    p = db.get(M.Product, pid, with_for_update=True)   # two edits at once: the second sees the first one's file and price
     if not p: raise HTTPException(404, "Product not found")
     if p.creator_id != u.id: raise HTTPException(403, "Only the creator can edit this product")
     d = b.model_dump(exclude_unset=True)

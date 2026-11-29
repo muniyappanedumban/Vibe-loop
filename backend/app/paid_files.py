@@ -56,7 +56,10 @@ def bought(db: Session, p: M.Product, u: M.User | None) -> str | None:
 def check_file(db: Session, url: str | None, price: int):
     """A file everyone can already open can't be sold; the creator uploads it again."""
     m = db.get(M.MediaFile, mid_of(url) or "")
-    if m and price > 0 and m.public: raise HTTPException(400, "This file is already public. Upload it again to sell it")
+    if not m or price <= 0: return
+    if m.public: raise HTTPException(400, "This file is already public. Upload it again to sell it")
+    if m.view_once or db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == m.id).limit(1)) is not None:
+        raise HTTPException(400, "This file was sent in a chat, and selling it would close it there. Upload it again to sell it")
 
 def _sig(name: str, key: str, exp: int) -> str:
     return hmac.new(JWT_SECRET.encode(), f"paid:{name}:{key}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
@@ -80,6 +83,9 @@ def _paid(db: Session, m: M.MediaFile, name: str, viewer, ln: Link) -> Access | 
     its = items(db, m)
     if not its: return None
     yes = Access(True, private=True, ttl=LINK_BUCKET_SEC, store=False)
+    if m.scan_status != "clean" and viewer is not None and viewer.id != m.owner_id:      # held for a safety check: its reviewer must be able to see it
+        from .perms import user_perms
+        if "moderation.read" in user_perms(db, viewer): return yes
     if viewer is not None and any(may_open(db, viewer, m, i) for i in its): return yes
     if not (ln.key and ln.exp and ln.sig) or not time.time() <= ln.exp <= time.time() + LINK_SEC + 60: return DENY
     if not hmac.compare_digest(ln.sig.encode("utf-8", "replace"), _sig(name, ln.key, ln.exp).encode()): return DENY

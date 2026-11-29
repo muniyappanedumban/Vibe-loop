@@ -249,3 +249,38 @@ def test_lists_give_the_link_only_to_owners(shop, riya, buyer, other, admin):
 def test_one_refusal_beats_every_permission_and_the_strictest_wins(monkeypatch, rules, want):
     monkeypatch.setattr(A, "_rules", lambda: [(str(i), r) for i, r in enumerate(rules)]); m = type("F", (), {"id": "f1"})()
     assert A.special(None, m, "f1.zip", None, A.Link()) == want
+
+
+@pytest.mark.parametrize("status", ["pending", "held", "blocked"])
+@pytest.mark.parametrize("role,ok_", [("moderator", True), ("super_admin", True), ("finance_admin", False), ("marketing_admin", False)])
+def test_the_safety_reviewer_can_see_a_held_paid_file_and_nobody_else_new(shop, riya, buyer, status, role, ok_):
+    from tests.test_admin_roles import as_role
+    url = upload(); pid = product(shop, riya, url); pay(pid)
+    with SessionLocal() as db: db.get(M.MediaFile, PF.mid_of(url)).scan_status = status; db.commit()
+    assert get(shop, url, as_role(shop, role)).status_code == (200 if ok_ else 404) and get(shop, url, buyer).status_code == 404 and get(shop, url).status_code == 404
+
+def test_once_it_is_clean_the_reviewer_has_no_way_in(shop, riya):
+    from tests.test_admin_roles import as_role
+    url = upload(); product(shop, riya, url); assert get(shop, url, as_role(shop, "moderator")).status_code == 404
+
+@pytest.mark.parametrize("how", ["chat", "zap"])
+@pytest.mark.parametrize("via", ["create", "new file", "new price"])
+def test_a_file_already_sent_to_someone_cannot_be_sold(shop, riya, how, via):
+    url = upload(view_once=how == "zap")
+    if how == "chat":
+        with SessionLocal() as db: db.add(M.MediaGrant(media_id=PF.mid_of(url), conv_id="cv_any")); db.commit()
+    if via == "create": r = shop.post("/store/products", json={"title": "x", "price": 9900, "mediaUrl": url}, headers=riya)
+    elif via == "new file": r = shop.patch(f"/store/products/{product(shop, riya, upload())}", json={"mediaUrl": url}, headers=riya)
+    else:
+        pid = product(shop, riya, None, 0)
+        with SessionLocal() as db: db.get(M.Product, pid).media_url = url; db.commit()
+        r = shop.patch(f"/store/products/{pid}", json={"price": 9900}, headers=riya)
+    assert r.status_code == 400
+    with SessionLocal() as db: assert not PF.is_paid(db, PF.mid_of(url))
+
+def test_two_edits_at_once_lose_no_old_file(shop, riya):
+    import threading
+    url = upload(); pid = product(shop, riya, url); pay(pid); new = [upload(), upload()]; holder = SessionLocal(); holder.get(M.Product, pid, with_for_update=True); out = []
+    ts = [threading.Thread(target=lambda u=u: out.append(shop.patch(f"/store/products/{pid}", json={"mediaUrl": u}, headers=riya).status_code)) for u in new]; [t.start() for t in ts]
+    ts[0].join(1); assert not out; holder.rollback(); holder.close(); [t.join(20) for t in ts]; assert out == [200, 200]
+    with SessionLocal() as db: last = db.get(M.Product, pid).media_url; assert all(PF.is_paid(db, PF.mid_of(u)) for u in [url, *new]) and last in new
