@@ -64,3 +64,7 @@ test('a delete on an older page shows up through the refresh', async () => {
   assert.equal(r.list.some((m: any) => m.at === 250 || m.at === 120), false); assert.equal(r.list.length, 298);
 });
 test('the reading place moves with rows added or removed above', () => { assert.equal(keepPlace(500, 1000, 1400), 900); assert.equal(keepPlace(500, 1000, 900), 400); assert.equal(keepPlace(50, 1000, 900), 0); });
+test('a refresh that fails on its own (no dropped connection) is also retried', async () => {
+  const r = await loaded3(); r.srv = r.srv.filter((m: any) => m.at !== 120); r.fail = 1;
+  await assert.rejects(r.s.resync('c')); await r.s.open('c'); await tick(); await tick(); await tick(); assert.equal(r.list.some((m: any) => m.at === 120), false);
+});
