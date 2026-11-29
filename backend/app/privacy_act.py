@@ -94,6 +94,23 @@ def open_infos(db: Session, rows: list) -> list[dict]:
         out.append(d)
     return out
 
+BACK_MS = 7 * 86_400_000
+LATER = ("Your account is going to be deleted", "You asked for this before your account was suspended. Because you couldn't sign in, you have seven more days: you can cancel in Privacy & Safety, Delete account.")
+
+def after_suspension(db: Session, u: M.User) -> bool:
+    """A suspension has just ended (under the person's lock, settings read anew). A deletion whose date passed meanwhile, or is nearly there, gets seven days from now: they couldn't sign in
+    to cancel it. True: they are told (the caller sends the push after its commit: told_later). The request stays the same one (it is known by when it was asked)."""
+    s = dict(u.settings or {}); at, until = s.get("deleteAt"), M.now_ms() + BACK_MS
+    if s.get("deletedAt") or not isinstance(at, int) or at >= until: return False
+    u.settings = {**s, "deleteAt": until, "deleteMovedAt": M.now_ms()}
+    db.add(M.Notice(user_id=u.id, kind="system", title=LATER[0], body=LATER[1], route="AccountStanding"))
+    audit(db, "system", "privacy.delete_later", f"{u.id} until {until}"); return True
+
+def told_later(moved: bool, uid: str) -> None:
+    if moved:
+        from .routes_trust import notify
+        notify(uid, *LATER)
+
 def _reject(db: Session, r: M.PrivacyRequest, u: M.User | None, a: M.User, reason: str):
     """With a reason the person reads. A deletion: two people, and only what belongs to this very request: a deletion asked for elsewhere runs on."""
     reason, rid = " ".join(str(reason or "").split())[:300], r.id
@@ -102,7 +119,7 @@ def _reject(db: Session, r: M.PrivacyRequest, u: M.User | None, a: M.User, reaso
     if r.kind == "deletion" and u and not erased:
         k = db.get(M.KV, (NS_REJECT, rid), with_for_update=True, populate_existing=True); b = _second(db, r, u, a, "reject", NS_REJECT, k, reason)
         if not isinstance(b, M.User): return b
-        if ran := _own_dates(db, r, u): s = dict(u.settings); s.pop("deleteAt"); s.pop("deleteRequestedAt"); u.settings = s
+        if ran := _own_dates(db, r, u): s = dict(u.settings); s.pop("deleteAt"); s.pop("deleteRequestedAt"); s.pop("deleteMovedAt", None); u.settings = s
         body = ("Your account won't be deleted on the date you were given. " if ran else "") + f"Why: {reason} You can ask again in Privacy & Safety, or write to us in Speak Up."
         db.add(M.Notice(user_id=u.id, kind="system", title="Your deletion request wasn't carried out", body=body, route="AccountStanding"))
     elif u and not erased: db.add(M.Notice(user_id=u.id, kind="system", title="Your data request wasn't carried out", body=f"Why: {reason} You can ask again, or write to us in Speak Up.", route="AccountStanding"))

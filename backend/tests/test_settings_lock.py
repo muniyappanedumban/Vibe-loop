@@ -263,8 +263,21 @@ def a_suspended_persons_deletion_is_held(S):
         person(S, {"deleteAt": 5, "deleteRequestedAt": 4})
         with S() as db: db.get(M.User, U).suspended = True; db.commit(); T.purge_due(db)
         assert U not in done
-        with S() as db: db.get(M.User, U).suspended = False; db.commit(); T.purge_due(db)
-        assert U in done
+        for how in ("staff", "appeal"):      # it ends: seven days to sign in and cancel, then the normal way
+            for left, longer in ((-5, True), (3 * 86_400_000, True), (8 * 86_400_000, False)):
+                now = M.now_ms(); person(S, {"deleteAt": now + left, "deleteRequestedAt": 4, "suspendedAt": 3, "k": 1}); done.clear()
+                with S() as db:
+                    [db.delete(n) for n in db.query(M.Notice).filter_by(user_id=U)]; u = db.get(M.User, U); u.suspended = True; db.get(M.Appeal, "sl_ap").kind = "ban"; db.commit(); a = db.get(M.User, STAFF)
+                    with open_doors(): main.admin_user(U, {"suspended": False}, a, db, None) if how == "staff" else T.decide_appeal("sl_ap", T.DecideIn(decision="reverse"), a, db)
+                with S() as db:
+                    u = db.get(M.User, U); st, n = dict(u.settings), db.query(M.Notice).filter_by(user_id=U).count()
+                    assert not u.suspended and "suspendedAt" not in st and st["deleteRequestedAt"] == 4 and st["k"] == 1 and (abs(st["deleteAt"] - now - 7 * 86_400_000) < 60_000 if longer else st["deleteAt"] == now + left) and n == int(longer), (how, left, st, n)
+                    assert bool(T.my_deletion(u, db)["movedAt"]) is longer; T.purge_due(db); assert U not in done; u = db.get(M.User, U); u.settings = {**u.settings, "deleteAt": 5}; db.commit(); T.purge_due(db); assert U in done
+                    db.get(M.Appeal, "sl_ap").kind = "restrict"; db.commit()
+        person(S, {"deleteAt": 5, "deleteRequestedAt": 4})      # it wasn't suspended: nothing ends, nothing moves
+        with S() as db: main.admin_user(U, {"suspended": False}, db.get(M.User, STAFF), db, None); assert db.get(M.User, U).settings["deleteAt"] == 5
+        for odd in ({}, {"deleteAt": "x"}, {"deletedAt": 5, "deleteAt": 1}):
+            with S() as db: u = db.get(M.User, U); u.settings = dict(odd); from app import privacy_act as PA2; assert PA2.after_suspension(db, u) is False and u.settings == odd; db.rollback()
     finally: T.purge_user = keep
 def keeping_the_account_closes_every_request(S):
     from app import privacy_act as PA2
@@ -284,7 +297,7 @@ def keeping_the_account_closes_every_request(S):
         assert cancel()["scheduled"] is False and rows()[:2] == ["cancelled", "cancelled"]
     def get(role="creator", selfdel=True):
         with S() as db, open_doors(): T.ua = lambda db, k, *x: selfdel if k == "privacy.selfDelete" else 30; u = db.get(M.User, U); u.role = role; db.commit(); return T.my_deletion(u, db)
-    setup({}); g = get(); assert g == {"scheduled": False, "deleteAt": None, "requestedAt": None, "graceDays": 30, "allowed": True, "asked": None}
+    setup({}); g = get(); assert g == {"scheduled": False, "deleteAt": None, "requestedAt": None, "graceDays": 30, "allowed": True, "asked": None, "movedAt": None}
     setup({}, ("deletion", "rejected"), ("deletion", "pending"), ("deletion", "cancelled"), ("access", "pending")); assert get()["asked"] == {"status": "pending", "at": 1}
     setup({}, ("deletion", "rejected"), ("deletion", "scheduled")); assert get()["asked"] == {"status": "rejected", "at": 0}
     assert get(role="support")["allowed"] is False and get(role="owner")["allowed"] is False and get(selfdel=False)["allowed"] is False and get()["allowed"] is True
@@ -359,7 +372,7 @@ def test_a_save_waits_for_the_erasure_and_writes_nothing(client):
         t.join(20)
     with S() as db: st = db.get(M.User, U).settings; assert out == [401] and set(st) == {"deletedAt", "deletedBy"}
 
-WITHOUT = {("privacy_act.py", "_start"): "called by act() under that lock", ("privacy_act.py", "_reject"): "called by act() under that lock", ("focus_modes.py", "save"): "called after fresh_settings()", ("focus_modes.py", "gate"): "a counter on a push worker: SKIP LOCKED, never waits", ("routes_trust.py", "purge_user"): "takes the row FOR UPDATE itself and replaces everything", ("routes_security.py", "mfa_setup"): "refreshes settings under FOR UPDATE itself", ("routes_security.py", "mfa_enable"): "the same"}
+WITHOUT = {("privacy_act.py", "_start"): "called by act() under that lock", ("privacy_act.py", "_reject"): "called by act() under that lock", ("privacy_act.py", "after_suspension"): "called right after fresh_settings() by both", ("focus_modes.py", "save"): "called after fresh_settings()", ("focus_modes.py", "gate"): "a counter on a push worker: SKIP LOCKED, never waits", ("routes_trust.py", "purge_user"): "takes the row FOR UPDATE itself and replaces everything", ("routes_security.py", "mfa_setup"): "refreshes settings under FOR UPDATE itself", ("routes_security.py", "mfa_enable"): "the same"}
 READS = {"st", "data", "rules", "prefs", "personalization"}
 def faults(name, src):
     """Functions that write .settings without asking first, or that read what they write BEFORE they ask."""
@@ -424,3 +437,34 @@ def test_the_form_sent_twice_at_once(client):
         except Exception as e: out.append(repr(e))
     ts = [threading.Thread(target=go) for _ in range(2)]; [t.start() for t in ts]; [t.join(30) for t in ts]
     assert len(out) == 2 and out[0] == out[1] and _q(S, lambda db: db.query(M.PrivacyRequest).filter_by(user_id=U, kind="deletion").count()) == 1
+def test_whoever_ends_a_suspension_gives_time():
+    """Every function that can set a person's suspended to something that isn't True calls after_suspension."""
+    bad, seen = [], set()
+    for p in sorted(pathlib.Path(main.__file__).parent.rglob("*.py")):
+        for f in ast.walk(ast.parse(p.read_text())):
+            if not isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)): continue
+            w = [n for n in ast.walk(f) if isinstance(n, ast.Assign) and not (isinstance(n.value, ast.Constant) and n.value.value is True) for t in n.targets for e in (t.elts if isinstance(t, ast.Tuple) else [t]) if isinstance(e, ast.Attribute) and e.attr == "suspended" and isinstance(e.value, ast.Name)]
+            w += [n for n in ast.walk(f) if isinstance(n, ast.Call) and (getattr(n.func, "attr", "") == "values" and any(k.arg == "suspended" for k in n.keywords) or getattr(n.func, "id", "") == "setattr" and len(n.args) > 1 and getattr(n.args[1], "value", "") == "suspended")]
+            if not w or (p.name, f.name) in OTHER_THINGS: continue
+            seen.add((p.name, f.name))
+            if not any(isinstance(n, ast.Call) and getattr(n.func, "id", "") == "after_suspension" for n in ast.walk(f)): bad.append((p.name, f.name))
+    assert bad == [] and seen == {("main.py", "admin_user"), ("routes_trust.py", "decide_appeal")}, (bad, seen)
+OTHER_THINGS = {("routes_channels.py", "admin_suspend"), ("routes_identity.py", "admin_town")}      # channels and Hoods, not people
+def test_the_hourly_purge_in_the_same_second(client):
+    """The suspension's end is in the middle of its transaction: the purge waits, reads the new date, and erases nobody."""
+    import threading
+    from app.db import SessionLocal as S
+    now = M.now_ms(); person(S, {"deleteAt": now - 9, "deleteRequestedAt": 4, "suspendedAt": 3}); done = threading.Event()
+    with S() as db: db.get(M.User, U).suspended = True; db.commit()
+    def purge():
+        with S() as db: T.purge_due(db)
+        done.set()
+    keep, T.notify = T.notify, lambda *a: None
+    try:
+        with S() as db:
+            commit, db.commit = db.commit, db.flush; main.admin_user(U, {"suspended": False}, db.get(M.User, STAFF), db, None)
+            t = threading.Thread(target=purge); t.start(); assert not done.wait(0.7), "it didn't wait"
+            db.commit = commit; db.commit()
+        t.join(30)
+    finally: T.notify = keep
+    st = _q(S, lambda db: db.get(M.User, U).settings); assert done.is_set() and "deletedAt" not in st and st["deleteAt"] > now

@@ -85,7 +85,7 @@ def request_delete(b: DeleteIn, req: Request, u: M.User = Depends(current_user_a
 def my_deletion(u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
     """asked: the newest request of the form that was never scheduled (it waits, or staff answered it)."""
     q = db.scalar(select(M.PrivacyRequest).where(M.PrivacyRequest.user_id == u.id, M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status.not_in(("scheduled", "cancelled", "merged"))).order_by(M.PrivacyRequest.at.desc(), M.PrivacyRequest.id.desc()).limit(1))
-    return {**deletion_json(u), "graceDays": ua(db, "privacy.deletionGraceDays"), "allowed": bool(ua(db, "privacy.selfDelete")) and u.role not in STAFF_ROLES and u.role != "owner", "asked": {"status": q.status, "at": q.at} if q else None}
+    return {**deletion_json(u), "graceDays": ua(db, "privacy.deletionGraceDays"), "allowed": bool(ua(db, "privacy.selfDelete")) and u.role not in STAFF_ROLES and u.role != "owner", "asked": {"status": q.status, "at": q.at} if q else None, "movedAt": st(u).get("deleteMovedAt")}
 
 @router.post("/me/deletion/cancel")
 def cancel_delete(req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
@@ -93,7 +93,7 @@ def cancel_delete(req: Request, u: M.User = Depends(current_user_any), db: Sessi
     s = st(u)
     mine = db.scalars(select(M.PrivacyRequest).where(M.PrivacyRequest.user_id == u.id, M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status.in_(("scheduled", "pending")))).all()
     if not s.get("deleteAt") and not mine: db.rollback(); return deletion_json(u)
-    s.pop("deleteAt", None); s.pop("deleteRequestedAt", None); u.settings = s
+    s.pop("deleteAt", None); s.pop("deleteRequestedAt", None); s.pop("deleteMovedAt", None); u.settings = s
     for r in mine: r.status = "cancelled"   # "I keep my account" means every open one, also the form's without a date
     sec_event(db, u, "deletion_cancelled", "", req); audit(db, u.handle, "privacy.delete_cancel"); db.commit()
     return deletion_json(u)
@@ -393,9 +393,13 @@ def decide_appeal(aid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session
     ap = db.get(M.Appeal, aid)
     if not ap: raise HTTPException(404, "No such appeal")
     if ap.status != "open": raise HTTPException(409, "Already decided")
-    u = db.get(M.User, ap.user_id)
+    u = db.get(M.User, ap.user_id); moved = False
     if b.decision == "reverse":
-        if ap.kind == "ban": u.suspended = False
+        if ap.kind == "ban":
+            from .private_account import fresh_settings; fresh_settings(db, u, staff=True)
+            s = st(u); was = u.suspended or "suspendedAt" in s; s.pop("suspendedAt", None); u.settings = s; u.suspended = False
+            from .privacy_act import after_suspension
+            if was: moved = after_suspension(db, u)
         elif ap.kind == "restrict":
             from .private_account import fresh_settings; fresh_settings(db, u, staff=True)
             s = st(u); s.pop("restrictedUntil", None); u.settings = s
@@ -403,6 +407,7 @@ def decide_appeal(aid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session
         elif ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): m.scan_status = "clean"; m.scan_note = f"cleared on appeal by {a.handle}"
     ap.status = "reversed" if b.decision == "reverse" else "upheld"; ap.note = b.note.strip(); ap.decided_by = a.handle; ap.decided_at = M.now_ms()
     sec_event(db, u, "appeal_decided", ap.status); audit(db, a.handle, f"appeal.{ap.status}", f"{ap.id} {ap.kind} {ap.target}"); db.commit()
+    from .privacy_act import told_later; told_later(moved, u.id)
     notify(u.id, "Your appeal was reviewed", "We reversed our decision." if ap.status == "reversed" else "We kept our decision. Open VibeLoop for details.")
     return appeal_json(ap, u)
 

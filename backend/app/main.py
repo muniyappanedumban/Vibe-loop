@@ -688,6 +688,7 @@ app.include_router(_stepup.router)
 def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Session = Depends(get_db), _s=Depends(_stepup.require_step_up("admin_change"))):
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "Not found")
+    moved = False
     small_dict(b, "body", 10, 1000)
     if u.role in STAFF_ROLES and a.role != "owner" and u.id != a.id: raise HTTPException(403, "Only the owner can change staff accounts")
     if "role" in b:
@@ -697,12 +698,16 @@ def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Sessio
         u.role = b["role"]
     if "suspended" in b:
         from .private_account import fresh_settings; fresh_settings(db, u, staff=True)
-        u.suspended = bool(b["suspended"]); s = dict(u.settings or {})
+        s = dict(u.settings or {}); was = u.suspended or "suspendedAt" in s; u.suspended = bool(b["suspended"])
         if u.suspended: s["suspendedAt"] = M.now_ms()
         else: s.pop("suspendedAt", None)
         u.settings = s
+        if was and not u.suspended:
+            from .privacy_act import after_suspension; moved = after_suspension(db, u)
     if "mfaRequired" in b: u.mfa_required = bool(b["mfaRequired"])
-    audit(db, a.handle, "admin.user_update", f"{u.handle} {b}"); db.commit(); return user_admin_json(u)
+    audit(db, a.handle, "admin.user_update", f"{u.handle} {b}"); db.commit()
+    from .privacy_act import told_later; told_later(moved, u.id)
+    return user_admin_json(u)
 @app.get("/admin/reports")
 def admin_reports(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
     return [{"id": r.id, "reporter": r.reporter_id, "target": r.target, "reason": r.reason, "reasonCode": r.reason_code, "status": r.status, "at": r.at} for r in db.scalars(select(M.Report).order_by(M.Report.at.desc(), M.Report.id).offset(offset).limit(page(limit)))]
