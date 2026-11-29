@@ -94,3 +94,32 @@ def test_admin_switches_off(client, admin):
 def test_cors_allows_device_headers(client):
     r = client.options("/auth/otp/request", headers={"Origin": "http://localhost:4175", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type,x-app-version,x-device-id,x-device-name"})
     assert r.status_code == 200, r.text
+
+
+def test_2fa_new_codes_and_disable(client):
+    """Regenerating recovery codes needs a second factor and kills the old set; turning 2FA off needs one too, and
+    afterwards sign-in no longer asks for it."""
+    tok = otp_login(client, "@riya.makes", "dev-r").json()["token"]
+    s = client.post("/me/2fa/setup", headers=H(tok)).json()
+    old = client.post("/me/2fa/enable", headers=H(tok), json={"code": code_now(s["secret"])}).json()["recoveryCodes"]
+    assert client.post("/me/2fa/recovery-codes", headers=H(tok), json={"code": "999999"}).status_code == 400
+    new = client.post("/me/2fa/recovery-codes", headers=H(tok), json={"code": old[0]}).json()["recoveryCodes"]
+    assert len(new) == 10 and not set(new) & set(old)
+    v = otp_login(client, "@riya.makes", "dev-s").json()
+    assert client.post("/auth/mfa/verify", json={"ticket": v["mfaTicket"], "code": old[1]}).status_code == 400   # old set is dead
+    assert client.post("/me/2fa/disable", headers=H(tok), json={"code": "999999"}).status_code == 400
+    assert client.get("/me/2fa", headers=H(tok)).json()["enabled"] is True
+    assert client.post("/me/2fa/disable", headers=H(tok), json={"code": new[0]}).json() == {"enabled": False}
+    st = client.get("/me/2fa", headers=H(tok)).json(); assert st["enabled"] is False and st["recoveryCodesLeft"] == 0
+    assert "token" in otp_login(client, "@riya.makes", "dev-t").json()        # no second factor asked any more
+    assert client.post("/me/2fa/recovery-codes", headers=H(tok), json={"code": new[1]}).status_code == 400
+
+
+def test_staff_sign_out_all_devices(client, admin):
+    """Staff "sign out everywhere" ends every session of that user at once; ordinary users can't call it."""
+    a = otp_login(client, "@riya.makes", "dev-x").json(); b = otp_login(client, "@riya.makes", "dev-y").json()
+    uid = a["user"]["id"]
+    assert client.post(f"/admin/users/{uid}/sessions/revoke", headers=H(b["token"])).status_code in (401, 403)
+    assert client.post("/admin/users/usr_nobody_here/sessions/revoke", headers=admin).status_code == 404
+    assert client.post(f"/admin/users/{uid}/sessions/revoke", headers=admin).json() == {"ok": True}
+    for t in (a["token"], b["token"]): assert client.get("/me/2fa", headers=H(t)).status_code == 401

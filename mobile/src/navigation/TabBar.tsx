@@ -29,7 +29,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
   );
   return (
     <View pointerEvents="box-none" style={[s.wrap, compact && s.wrapC, { bottom: Math.max(ins.bottom, 14) }]}>
-      <View style={s.bar}>
+      <View style={s.bar} accessibilityRole="tablist" role="tablist">
         {state.routes.map((r, i) => {
           const focused = state.index === i; const base = ICONS[r.name] ?? { icon: 'home' as IconName, label: r.name }; const m = { icon: base.icon, label: strings[`nav.${r.name}`] ?? cfgNav.find(x => x.key === r.name)?.label ?? base.label };
           const go = () => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!focused && !e.defaultPrevented) navigation.navigate(r.name); };
@@ -39,7 +39,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
             </Pressable>
           );
           return (
-            <Pressable key={r.key} onPress={go} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={m.label} style={[s.item, compact && s.itemC, focused && s.itemOn, focused && compact && s.itemOnC]}>
+            <Pressable key={r.key} onPress={go} accessibilityRole="tab" accessibilityState={{ selected: focused }} aria-selected={focused} accessibilityLabel={m.label} style={[s.item, compact && s.itemC, focused && s.itemOn, focused && compact && s.itemOnC]}>
               <Icon name={m.icon} size={21} color={focused ? C.ink : 'rgba(255,255,255,0.62)'} />
               {focused ? <Text style={[s.lbl, compact && s.lblC]} numberOfLines={1}>{m.label}</Text> : null}
             </Pressable>

@@ -1,3 +1,4 @@
+import { botFields } from './botcheck';
 // Server is the source of truth when signed in. Screens update local state optimistically, then `bg()` sends the
 // change; any failure triggers a full re-sync from /bootstrap so the app never shows a state the server rejected.
 import { useCallback } from 'react';
@@ -41,11 +42,11 @@ export const replaceChat = (c: any) => useSocial.setState(s => ({ chats: s.chats
 const toAccount = (u: any): import('./api').Account => ({ id: u.id, handle: u.handle, name: u.name, hue: u.hue ?? 280 });
 async function finishLogin(r: any) {
   useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {});
-  await saveAccountToken(toAccount(r.user), r.token); await bootstrap(); return r.user;
+  await saveAccountToken(toAccount(r.user), r.token, r.refreshToken); await bootstrap(); return r.user;
 }
 export type OtpTicket = { sent: boolean; channel: string; to: string; expiresIn: number; demoCode?: string; resendIn?: number };
 export const requestOtp = (identifier: string) => call<OtpTicket>('POST', '/auth/otp/request', { identifier: identifier.trim() });
-export const register = (handle: string, name: string, email: string, birthDate?: string, phone?: string) => call<OtpTicket & { email?: OtpTicket; phone?: OtpTicket }>('POST', '/auth/register', { handle: handle.trim(), name: name.trim(), email: email.trim(), ...(birthDate ? { birthDate } : {}), ...(phone ? { phone } : {}) });
+export const register = async (handle: string, name: string, email: string, birthDate?: string, phone?: string) => call<OtpTicket & { email?: OtpTicket; phone?: OtpTicket }>('POST', '/auth/register', { handle: handle.trim(), name: name.trim(), email: email.trim(), ...(birthDate ? { birthDate } : {}), ...(phone ? { phone } : {}), ...(await botFields()) });
 /** #137 sign-up: verify the email code and/or the SMS code; when both are done the account is active and signed in. */
 export async function verifySignup(email: string, codes: { emailCode?: string; phoneCode?: string }): Promise<LoginStep | { done: false; emailVerified: boolean; phoneVerified: boolean }> {
   const r = await call<any>('POST', '/auth/register/verify', { email: email.trim(), ...codes });

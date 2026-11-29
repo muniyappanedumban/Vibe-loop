@@ -28,7 +28,7 @@ export function Vault({ navigation }: any) {
       <Header title="Keepers" sub={`${saved.length} saved`} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {saved.map(p => (
-          <Pressable key={p.id} style={{ width: '48%' }} onPress={() => st.save(p.id)} accessibilityLabel="Remove from vault">
+          <Pressable accessibilityRole="button" key={p.id} style={{ width: '48%' }} onPress={() => st.save(p.id)} accessibilityLabel="Remove from vault">
             {p.kind === 'thought' ? <View style={[s.thought, { backgroundColor: p.bg, minHeight: 200, borderRadius: 20, padding: 16 }]}><Text style={[s.thoughtT, { fontSize: 15 }]} numberOfLines={6}>{p.text}</Text></View> : <Thumb hue={p.hue} w="100%" h={200} label={p.text} />}
           </Pressable>
         ))}

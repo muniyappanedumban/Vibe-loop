@@ -78,7 +78,7 @@ export function ProductDetail() {
         <div className="container">
           <H2 id="pfeat">Features</H2>
           <div className="grid grid--3">
-            {page.highlights.map(h => (
+            {page.Glints.map(h => (
               <article key={h.title} className="card">
                 <span className="card__icon"><Icon name={h.icon} size={22} /></span>
                 <h3>{h.title}</h3><p>{h.body}</p>

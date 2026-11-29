@@ -39,3 +39,16 @@ def test_close_blink_and_expired_hidden(client, riya):
     assert client.post(f"/sparks/{open_sid}/stickers", json={"kind": "link", "url": "http://insecure.example"}, headers=riya).status_code == 422
     db = SessionLocal(); sp = db.get(M.Spark, open_sid); sp.expires_at = M.now_ms() - 1; db.commit(); db.close()
     assert client.get(f"/sparks/{open_sid}/stickers", headers=bob).status_code == 404
+
+
+def test_mention_sticker_notifies(client, riya):
+    """EM-13-065: @mention on a Blink adds a sticker and notifies the person."""
+    bob = login(client, "u4@demo.vibeloop.app"); sid = _blink(client, riya)
+    h = client.get("/me", headers=bob).json()["handle"]
+    m = client.post(f"/sparks/{sid}/stickers", json={"kind": "mention", "handle": h}, headers=riya)
+    assert m.status_code == 200, m.text
+    assert m.json()["config"]["userId"] == "u4"
+    assert client.post(f"/sparks/{sid}/stickers", json={"kind": "mention", "handle": "@nobody.here.zz"}, headers=riya).status_code == 404
+    db = SessionLocal()
+    assert db.query(M.Notice).filter(M.Notice.user_id == "u4", M.Notice.kind == "mention").count() >= 1
+    db.close()
