@@ -64,13 +64,13 @@ def test_somebody_elses_upload_cannot(client, riya, way):
 def test_staff_cannot_publish_a_persons_private_file_with_a_brand_drop(client, admin, riya, who):
     url = _up(client, riya)
     if who != "other": BAD[who](url)
-    b = client.post("/admin/brands", headers=admin, json={"name": "Canary Brand", "slug": "canary-brand"}); bid = (b.json() or {}).get("id")
+    b = client.post("/admin/brands", headers=admin, json={"name": "Canary Brand", "ownership": "own"}); bid = (b.json() or {}).get("id")
     r = client.post(f"/admin/brands/{bid}/drops", headers=admin, json={"title": "Hello there", "body": "Hello there", "mediaUrl": url})
     assert bid and r.status_code == 400 and _public(url) is False
 
 
 def test_staff_can_use_their_own_upload_in_a_brand_drop(client, admin):
-    url = _up(client, admin); b = client.post("/admin/brands", headers=admin, json={"name": "Canary Brand", "slug": "canary-brand"})
+    url = _up(client, admin); b = client.post("/admin/brands", headers=admin, json={"name": "Canary Brand", "ownership": "own"})
     r = client.post(f"/admin/brands/{b.json()['id']}/drops", headers=admin, json={"title": "Hello there", "body": "Hello there", "mediaUrl": url}); assert r.status_code == 200, r.text
     assert _public(url) is True
 
