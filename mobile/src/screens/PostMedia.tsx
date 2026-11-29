@@ -116,14 +116,15 @@ export function EditPost({ navigation, route }: any) {
   const save = async () => {
     if (!text.trim()) return show('Write a caption first', 'err');
     if (hasMedia && !tray.items.length) return show('Keep at least one photo or video — or delete the post', 'err');
-    setBusy(true);
+    if (tray.isLocked()) return;
+    setBusy(true); const release = tray.hold();
     try {
       const body: any = { text: text.trim(), place: place || null, audience };
       if (hasMedia) { const urls = await tray.uploadAll(); body.media = urls.map(url => ({ url })); if (darkroomOn) body.photos = tray.apiEdits() ?? []; }
       const np = await call<Post>('PATCH', `/posts/${p!.id}`, body);
       useSocial.setState(s => ({ posts: s.posts.map(x => (x.id === np.id ? { ...x, ...np, by: x.by } : x)) }));
       show('Post updated'); setTimeout(() => navigation.goBack(), 600);
-    } catch (e: any) { show(e.message ?? 'Could not save', 'err'); } finally { setBusy(false); }
+    } catch (e: any) { show(e.message ?? 'Could not save', 'err'); } finally { release(); setBusy(false); }
   };
   return (
     <View style={{ flex: 1 }}>

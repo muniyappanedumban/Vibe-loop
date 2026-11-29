@@ -317,12 +317,13 @@ def ping(b: PingIn, u: M.User = Depends(write_limit("ping")), db: Session = Depe
 # ---------- pulse ----------
 @router.get("/pulse")
 def pulse(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .routes_chat import unread_count, my_convs
+    from .routes_chat import my_convs, my_state, prefetch_convs
     social = db.scalar(select(func.count()).select_from(M.Notice).where(M.Notice.user_id == u.id, M.Notice.read == False, M.Notice.module == "social"))  # noqa: E712
-    chat_n = db.scalar(select(func.count()).select_from(M.Notice).where(M.Notice.user_id == u.id, M.Notice.read == False, M.Notice.module == "chat"))  # noqa: E712
+    chat_n = db.scalar(select(func.count()).select_from(M.Notice).where(M.Notice.user_id == u.id, M.Notice.read == False, M.Notice.module == "chat",  # noqa: E712
+                                                                        M.Notice.kind.not_in(("message", "mention"))))   # the chat itself already counts these
     reqs = db.scalar(select(func.count()).select_from(M.FriendRequest).where(M.FriendRequest.to_id == u.id, M.FriendRequest.status == "pending"))
-    convs = my_convs(db, u)
-    msgs = sum(unread_count(db, c, u) for c in convs)
+    convs = [c for c in my_convs(db, u) if not any(my_state(c, u.id).get(k) for k in ("muted", "archived", "request"))]
+    msgs = sum(prefetch_convs(db, convs, u)["unread"].values())   # one query for all chats
     return {"social": social, "chat": msgs + reqs + chat_n, "detail": {"messages": msgs, "requests": reqs, "notices": chat_n}}
 
 # ---------- admin additions (owner) ----------
