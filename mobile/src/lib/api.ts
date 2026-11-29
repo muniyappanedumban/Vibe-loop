@@ -25,7 +25,10 @@ export const useSession = create<Session>()(persist(set => ({
   // Runtime server switching is dev-only: a release build ignores it, so nobody can be talked into sending codes/tokens elsewhere.
   setApiUrl: apiUrl => { if (__DEV__) set({ apiUrl: apiUrl.replace(/\/$/, '') }); }, setMode: mode => set({ mode }), setModule: module => set({ module }),
 }), { name: 'vibeloop-session', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ apiUrl: s.apiUrl, mode: s.mode, module: s.module, accounts: s.accounts, activeId: s.activeId, email: s.email, lastSync: s.lastSync }) as any,
-  merge: (p: any, cur) => { let out = cur; moveTo(p?.activeId ?? cur.activeId, () => { out = { ...cur, ...(p ?? {}), ...(__DEV__ ? {} : { apiUrl: DEFAULT_URL }) }; }); return out; } }));
+  merge: (p: any, cur) => {
+    // Someone signed in while the stored session was still being read: they stay active; the stored accounts are added to the list.
+    if (cur.token && cur.activeId) return { ...cur, ...(p ?? {}), ...(__DEV__ ? {} : { apiUrl: DEFAULT_URL }), activeId: cur.activeId, token: cur.token, mode: cur.mode, email: cur.email, accounts: [...(p?.accounts ?? []).filter((a: Account) => !cur.accounts.some(c => c.id === a.id)), ...cur.accounts].slice(-MAX_ACCOUNTS) };
+    let out = cur; moveTo(p?.activeId ?? cur.activeId, () => { out = { ...cur, ...(p ?? {}), ...(__DEV__ ? {} : { apiUrl: DEFAULT_URL }) }; }); return out; } }));
 
 export const online = () => useSession.getState().mode === 'online' && !!useSession.getState().token;
 /** Load the active account's token from secure storage (tokens never go to AsyncStorage). */
