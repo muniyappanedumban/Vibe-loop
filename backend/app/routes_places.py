@@ -13,6 +13,7 @@ with a place), and never returns exact coordinates of other users' posts. Admin 
   GET /places/nearby?lat=&lng=&radiusKm=&cursor= → public posts tagged near you (approximate distance only)
 """
 import math
+import re
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import select, func, and_
@@ -46,12 +47,31 @@ def _key(db: Session) -> str | None:
     return cfg["key"] if cfg and cfg.get("provider", "google") == "google" else None
 
 
-def _known_places(db: Session, q: str, limit: int) -> list[dict]:
-    rows = db.execute(select(M.Post.place, func.avg(M.Post.lat), func.avg(M.Post.lng), func.count())
-                      .where(M.Post.place.isnot(None), M.Post.audience == "public", M.Post.hidden == False,  # noqa: E712
-                             func.lower(M.Post.place).like(f"%{q.lower()}%"))
-                      .group_by(M.Post.place).order_by(func.count().desc()).limit(limit)).all()
-    return [{"name": p, "address": "", "lat": coarse(la), "lng": coarse(ln), "placeId": None, "source": "vibeloop"} for p, la, ln, _ in rows]
+PEOPLE = 5   # a label is a place when so many different people used it in public; one person's word for where they are is theirs
+COORDS = re.compile(r"-?\d{1,3}\.\d+[\s,;]+-?\d{1,3}\.\d+")
+
+def _known_places(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
+    """Labels that at least PEOPLE visible, public accounts used, counted by person without the asker (else their own share could be taken off), and the asker's own. A position only from as many people; the asker's own label has their own position."""
+    from .private_account import private_rows
+    from .routes_feed import blocked_ids
+    hide = blocked_ids(db, u)
+    ok = [M.Post.place.isnot(None), M.Post.audience == "public", M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.place.icontains(q, autoescape=True)]  # noqa: E712
+    private = select(M.User.id).where(private_rows())
+    def people(*more):
+        for p, a, la, ln in db.execute(select(M.Post.place, M.Post.author_id, func.avg(M.Post.lat), func.avg(M.Post.lng)).where(*ok, *more).group_by(M.Post.place, M.Post.author_id)):
+            if not COORDS.search(p): yield p, a, la, ln
+    mine = {p: (la, ln) for p, _, la, ln in people(M.Post.author_id == u.id)}
+    shown: dict = {}
+    for p, a, la, ln in people(M.Post.author_id.in_(select(M.User.id).where(M.User.suspended == False)), M.Post.author_id.not_in(private)):  # noqa: E712
+        if a not in hide and a != u.id: shown.setdefault(p, {})[a] = (la, ln)
+    may = {p: x for p, x in shown.items() if len(x) >= PEOPLE}
+    gone = {i for i, s in db.execute(select(M.User.id, M.User.settings).where(M.User.id.in_({a for x in may.values() for a in x}))) if (s or {}).get("deletedAt") or (s or {}).get("deleteAt")}
+    out = []
+    for p, x in may.items():
+        x = {a: at for a, at in x.items() if a not in gone}; at = [y for y in x.values() if None not in y]
+        if len(x) >= PEOPLE: out.append((len(x), p, tuple(sum(v) / len(at) for v in zip(*at)) if len(at) >= PEOPLE else (None, None)))
+    out += [(1, p, at) for p, at in mine.items() if p not in {o[1] for o in out}]
+    return [{"name": p, "address": "", "lat": coarse(la), "lng": coarse(ln), "placeId": None, "source": "vibeloop"} for _, p, (la, ln) in sorted(out, key=lambda o: (-o[0], o[1]))[:limit]]
 
 
 @router.get("/places/search")
@@ -59,15 +79,15 @@ def search(q: str = Query(..., min_length=2, max_length=80), lat: float | None =
            lng: float | None = Query(None, ge=-180, le=180), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     key = _key(db)
-    if not key: return {"items": _known_places(db, q, 10), "provider": "vibeloop"}
+    if not key: return {"items": _known_places(db, u, q, 10), "provider": "vibeloop"}
     params = {"query": q, "key": key, "language": "en", "region": "in"}
     if lat is not None and lng is not None: params |= {"location": f"{coarse(lat)},{coarse(lng)}", "radius": 20000}
     try:
         r = httpx.get(f"{GOOGLE}/place/textsearch/json", params=params, timeout=TIMEOUT); d = r.json()
     except (httpx.HTTPError, ValueError):
-        return {"items": _known_places(db, q, 10), "provider": "vibeloop", "degraded": True}
+        return {"items": _known_places(db, u, q, 10), "provider": "vibeloop", "degraded": True}
     if d.get("status") not in ("OK", "ZERO_RESULTS"):
-        return {"items": _known_places(db, q, 10), "provider": "vibeloop", "degraded": True}
+        return {"items": _known_places(db, u, q, 10), "provider": "vibeloop", "degraded": True}
     items = [{"name": x.get("name", "")[:120], "address": x.get("formatted_address", "")[:200],
               "lat": x["geometry"]["location"]["lat"], "lng": x["geometry"]["location"]["lng"],  # public place, exact is fine
               "placeId": x.get("place_id"), "source": "google"} for x in (d.get("results") or [])[:10]]
