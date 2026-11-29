@@ -25,7 +25,6 @@ export interface Settings {
 }
 export type SettingsSection = keyof Settings;
 
-const d = (h: number) => new Date(Date.UTC(2026, 10, 16, 9) - h * 3600e3).toISOString();
 
 export const DEFAULT_MATRIX: Record<Role, string[]> = {
   Owner: [...PERMS],
@@ -63,12 +62,7 @@ export const defaultSettings: Settings = {
       { key: 'phone', label: 'Phone OTP (SMS)', enabled: true, connected: false }, { key: 'meta', label: 'Meta / Instagram import', enabled: false, connected: false },
       { key: 'x', label: 'X (Twitter)', enabled: false, connected: false }, { key: 'spotify', label: 'Spotify (music)', enabled: false, connected: false }] },
     branding: { violet: '#6C3BFF', pink: '#FF3D9A', tangerine: '#FF8A3D', lime: '#C8F45A', mint: '#2BD9A8' },
-    admins: { staff: [
-      { id: 's1', email: 'admin@vibeloop', name: 'Platform admin', role: 'Super admin', mfa: true, last: d(1) },
-      { id: 's2', email: 'riya.t@vibeloop', name: 'Riya Thomas', role: 'Trust & Safety', mfa: true, last: d(4) },
-      { id: 's3', email: 'arjun.m@vibeloop', name: 'Arjun Mehta', role: 'Finance', mfa: true, last: d(30) },
-      { id: 's4', email: 'neha.s@vibeloop', name: 'Neha Shah', role: 'Support', mfa: false, last: d(70) },
-      { id: 's5', email: 'auditor@vibeloop', name: 'External auditor', role: 'Read-only', mfa: true, last: d(400) }] },
+    admins: { staff: [] },
   };
 
 /* Demo-only state: the backend has no abuse-detection service yet. */
@@ -76,17 +70,7 @@ export interface State {
   rules: Rule[]; flagged: Flagged[];
 }
 export const initialState: State = {
-  rules: [
-    { id: 'r1', name: 'Link burst', desc: '>5 external links in 10 minutes', on: true, hits: 14 },
-    { id: 'r2', name: 'Duplicate comment', desc: 'Same comment text across ≥3 Loops', on: true, hits: 31 },
-    { id: 'r3', name: 'Vibe flooding', desc: '>200 reactions/hour from one account', on: true, hits: 6 },
-    { id: 'r4', name: 'New-account DM spray', desc: 'Accounts <24h messaging ≥20 creators', on: false, hits: 0 },
-  ],
-  flagged: [
-    { id: 'f1', handle: '@omarh', signal: 'Link burst ×4', score: 82, status: 'review' },
-    { id: 'f2', handle: '@kaib', signal: 'Duplicate comment ×11', score: 91, status: 'suspended' },
-    { id: 'f3', handle: '@vibe_bot_221', signal: 'Vibe flooding', score: 97, status: 'review' },
-  ],
+  rules: [], flagged: [],
 };
 export type Action = { type: 'rule.toggle'; id: string } | { type: 'flagged.set'; id: string; status: 'cleared' | 'suspended' };
 export function reducer(s: State, a: Action): State {

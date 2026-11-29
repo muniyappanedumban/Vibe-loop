@@ -545,3 +545,4 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
 .sidenavrow:hover .star, .sidenavrow .star[aria-pressed="true"] { opacity: 1; }
 .helplink { font-size: 13px; font-weight: 600; margin-left: 8px; text-decoration: none; opacity: .75; }
 @media (pointer: coarse) { .sidenavrow .star { opacity: 1; min-width: 44px; min-height: 44px; } }
+.nc{border:0;padding:0;margin:0;min-width:0}.nc input,.nc select,.nc textarea,.nc .num,.nc .chip{visibility:hidden}

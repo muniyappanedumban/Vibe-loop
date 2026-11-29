@@ -32,8 +32,7 @@ import { AllKeys } from './pages/AllKeys';
 import type { Dispatch, ReactNode } from 'react';
 import { initialState, reducer, ROLES, DEFAULT_FLAGS, defaultSettings } from './store';
 import type { Action, State } from './store';
-import { STAFF_ROLES } from './store';
-import type { Settings, SettingsSection, Staff } from './store';
+import type { Settings, SettingsSection } from './store';
 import { Icon, Logo } from './icons';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS, vibemojiSvg } from './vibemoji';
 import { SECTIONS, ALL_FEATURES } from './features';
@@ -301,10 +300,20 @@ function Kpi({ label, value, sub, tone }: { label: string; value: string; sub?: 
   return <div className={'kpi ' + (tone ?? '')}><span className="kpi-l">{label}</span><strong>{value}</strong>{sub && <span className="kpi-s">{sub}</span>}</div>;
 }
 const Pill = ({ tone, children }: { tone: string; children: ReactNode }) => <span className={'pill ' + tone}>{children}</span>;
+/** Question 61: nothing on the server reads this. The control is shown, but not as if it were on or off, and can't be used. scripts/check-readers.mjs holds it. */
+const NotConnectedCtx = createContext(false);
 const Toggle = ({ on, onClick, danger, label, disabled }: { on: boolean; onClick: () => void; danger?: boolean; label: string; disabled?: boolean }) =>
+  useContext(NotConnectedCtx) ? <span className="pill gray" aria-label={label + ': not connected'}>not connected</span> :
   <button role="switch" aria-checked={on} aria-label={label} disabled={disabled} className={'tg' + (on ? ' on' : '') + (danger ? ' danger' : '')} onClick={onClick}><i /></button>;
 const statusTone: Record<string, string> = { pending: 'amber', pending_review: 'amber', open: 'amber', review: 'amber', approved: 'mint', completed: 'mint', fulfilled: 'mint', paid: 'mint', cleared: 'mint', removed: 'red', rejected: 'red', suspended: 'red', escalated: 'violet' };
 const St = ({ v }: { v: string }) => <Pill tone={statusTone[v] ?? 'gray'}>{v.replace('_', ' ')}</Pill>;
+const NOT_CONNECTED = 'NOT CONNECTED: changing this does nothing.';
+const NotConnectedNote = ({ children }: { children?: ReactNode }) => <div className="notready" role="note"><Icon name="key" size={16} /><span><b>{NOT_CONNECTED}</b> {children}</span></div>;
+function NotConnected({ children, note }: { children: ReactNode; note?: ReactNode }) {
+  return <><NotConnectedNote>{note}</NotConnectedNote><fieldset disabled className="nc"><NotConnectedCtx.Provider value={true}>{children}</NotConnectedCtx.Provider></fieldset></>;
+}
+/** No value of these is in force, so none is shown: switches off, numbers 0, texts empty (and hidden by .nc). */
+const blank = (v: unknown): any => (Array.isArray(v) ? [] : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, blank(x)])) : typeof v === 'boolean' ? false : typeof v === 'number' ? 0 : '');
 const NotReady = ({ children }: { children: ReactNode }) => <div className="notready"><Icon name="key" size={16} /><span>{children}</span></div>;
 function ApiErr({ msg, retry }: { msg: string; retry?: () => void }) {
   return <Card className="apierr"><b>Couldn’t load data from the API</b><div className="errbox">{msg}</div>
@@ -320,11 +329,8 @@ function Gate({ rs, children }: { rs: Res<unknown>[]; children: () => ReactNode 
 }
 const kvPut = (ns: string, key: string, value: unknown) => api(`/admin/kv/${ns}/${encodeURIComponent(key)}`, { method: 'PUT', body: value });
 const useKv = <T,>(ns: string) => useApi<KV<T>>(`/admin/kv/${ns}`);
-const useSettings = () => {
-  const r = useKv<unknown>('settings');
-  const merged = r.data ? Object.fromEntries((Object.keys(defaultSettings) as SettingsSection[]).map(k => [k, { ...defaultSettings[k], ...((r.data![k] as object) ?? {}) }])) as unknown as Settings : null;
-  return { ...r, settings: merged };
-};
+/** The one thing under "settings" that is used: the reason codes of the reports page. */
+const useReasons = () => { const r = useKv<{ reasons?: { code: string; label: string }[] }>('settings'); return { ...r, stored: r.data?.moderation ?? {}, reasons: r.data?.moderation?.reasons ?? defaultSettings.moderation.reasons }; };
 
 function LineChart({ data, labels }: { data: number[]; labels: string[] }) {
   const W = 640, H = 200, pad = 28, max = Math.max(...data) * 1.15;
@@ -450,12 +456,12 @@ function Users() {
 
 function Moderation() {
   const r = useApi<Report[]>('/admin/reports');
-  const st = useSettings();
+  const st = useReasons();
   const { run, busy } = useAct();
   const [tab, setTab] = useState<'pending' | 'all'>('pending');
   const [codes, setCodes] = useState<Record<string, string>>({});
   return <Gate rs={[r, st]}>{() => {
-    const all = r.data!; const reasons = st.settings!.moderation.reasons;
+    const all = r.data!; const reasons = st.reasons;
     const open = (x: Report) => x.status === 'open' || x.status === 'escalated';
     const list = all.filter(m => tab === 'all' || open(m));
     const act = (m: Report, status: 'approved' | 'removed' | 'escalated') =>
@@ -538,23 +544,22 @@ function Costs() {
 }
 
 function Flags() {
-  const flag = useKv<{ on: boolean }>('flag');
   const kill = useKv<{ on: boolean }>('kill');
   const { run, busy } = useAct();
   const [arm, setArm] = useState<string | null>(null);
-  return <Gate rs={[flag, kill]}>{() => {
-    const isOn = (k: string, kl?: boolean) => (kl ? kill.data! : flag.data!)[k]?.on ?? DEFAULT_FLAGS.find(f => f.key === k)!.on;
-    const set = (k: string, kl: boolean | undefined, on: boolean) => run(() => kvPut(kl ? 'kill' : 'flag', k, { on }), `${kl ? 'Kill switch' : 'Flag'} ${k} ${on ? (kl ? 'ENGAGED' : 'on') : 'off'}`, () => { setArm(null); (kl ? kill : flag).reload(); });
+  const kills = DEFAULT_FLAGS.filter(f => f.kill && f.key !== 'ai_generation'); const ai = DEFAULT_FLAGS.find(f => f.key === 'ai_generation')!;
+  return <Gate rs={[kill]}>{() => {
+    const set = (k: string, on: boolean) => run(() => kvPut('kill', k, { on }), `Kill switch ${k} ${on ? 'ENGAGED' : 'off'}`, () => { setArm(null); kill.reload(); });
     return <div className="grid g2">
-      <Card title="Feature flags" extra={<LivePill />}>{DEFAULT_FLAGS.filter(f => !f.kill).map(f => <div key={f.key} className="frow"><div className="grow"><b>{f.label}</b><small>{f.desc}</small><code>flag/{f.key}</code></div><Toggle disabled={busy} label={f.label} on={isOn(f.key)} onClick={() => set(f.key, false, !isOn(f.key))} /></div>)}</Card>
-      <Card title="Emergency kill switches" className="ink">{DEFAULT_FLAGS.filter(f => f.kill).map(f => { const on = isOn(f.key, true); return <div key={f.key} className="frow"><div className="grow"><b>{f.label}</b><small>{f.desc}</small><code>kill/{f.key}</code>
-        {arm === f.key && <div className="row mt"><button className="btn sm danger" disabled={busy} onClick={() => set(f.key, true, true)}>Confirm engage</button><button className="btn sm ghostd" onClick={() => setArm(null)}>Cancel</button></div>}</div>
-        <Toggle danger disabled={busy} label={f.label} on={on} onClick={() => on ? set(f.key, true, false) : setArm(f.key)} /></div>; })}
-        <p className="note">Engaging requires a confirm step. The API enforces the publishing and payouts switches; every change is written to the audit log.</p></Card>
+      <Card title="Feature flags"><NotConnected note={<>Real feature switches: <a className="link" href="#/userapp">User App Settings</a>.</>}>{DEFAULT_FLAGS.filter(f => !f.kill).map(f => <div key={f.key} className="frow"><div className="grow"><b>{f.label}</b><small>{f.desc}</small></div><Toggle label={f.label} on={false} onClick={() => {}} /></div>)}</NotConnected></Card>
+      <Card title="Emergency kill switches" className="ink">{kills.map(f => { const on = !!kill.data![f.key]?.on; return <div key={f.key} className="frow"><div className="grow"><b>{f.label}</b><small>{f.desc}</small><code>kill/{f.key}</code>
+        {arm === f.key && <div className="row mt"><button className="btn sm danger" disabled={busy} onClick={() => set(f.key, true)}>Confirm engage</button><button className="btn sm ghostd" onClick={() => setArm(null)}>Cancel</button></div>}</div>
+        <Toggle danger disabled={busy} label={f.label} on={on} onClick={() => on ? set(f.key, false) : setArm(f.key)} /></div>; })}
+        <NotConnected note="It stops no AI or render job."><div className="frow"><div className="grow"><b>{ai.label}</b></div><Toggle danger label={ai.label} on={false} onClick={() => {}} /></div></NotConnected>
+        <p className="note">Engaging requires a confirm step. Every change is written to the audit log.</p></Card>
     </div>;
   }}</Gate>;
 }
-
 function AuditTable({ rows }: { rows: AuditRow[] }) {
   return <table><thead><tr><th>#</th><th>Time</th><th>Actor</th><th>Action</th><th>Detail</th></tr></thead><tbody>
     {rows.map(a => <tr key={a.id}><td className="mono muted">{a.id}</td><td className="muted">{when(a.at)}</td><td>{a.actor}</td><td><code className={a.action.startsWith('kill') ? 'redc' : ''}>{a.action}</code></td><td className="small">{a.detail}</td></tr>)}
@@ -571,25 +576,23 @@ function Audit() {
 
 function Privacy() {
   const r = useApi<PrivacyReq[]>('/admin/privacy');
-  const st = useSettings();
   const { run, busy } = useAct();
-  const [days, setDays] = useState<number | null>(null);
+  const [days, setDays] = useState<number>(90);
   const [dry, setDry] = useState<{ days: number; wouldDelete: Record<string, number>; at: number } | null>(null);
-  return <Gate rs={[r, st]}>{() => {
-    const saved = st.settings!.privacy.retentionDays; const d = days ?? saved;
+  return <Gate rs={[r]}>{() => {
+    const d = days;
     return <div className="grid g2-1">
       <Card title="Data subject requests" extra={<LivePill />}><table><thead><tr><th>ID</th><th>User</th><th>Type</th><th>Received</th><th>Status</th><th /></tr></thead><tbody>
         {r.data!.map(x => <tr key={x.id}><td className="mono">{x.id}</td><td>{x.user}</td><td><Pill tone={x.kind.includes('delet') ? 'red' : 'violet'}>{x.kind}</Pill></td><td className="muted">{when(x.at)}</td><td><St v={x.status} /></td>
           <td className="r">{x.status === 'pending' && <div className="row end"><button disabled={busy} className="btn sm prism" onClick={() => run(() => api(`/admin/privacy/${x.id}/fulfil`, { method: 'POST' }), `${x.id} fulfilled`, r.reload)}>Fulfil</button><button disabled={busy} className="btn sm ghost" onClick={() => run(() => api(`/admin/privacy/${x.id}/reject`, { method: 'POST' }), `${x.id} rejected`, r.reload)}>Reject</button></div>}</td></tr>)}
         {!r.data!.length && <tr><td colSpan={6} className="empty">No privacy requests. Users file them from the mobile app’s privacy settings.</td></tr>}
       </tbody></table></Card>
-      <Card title="Retention policy">
-        <label className="lbl">Delete hidden posts & read notices after</label>
+      <Card title="Retention dry-run">
+        <label className="lbl">Count hidden posts & read notices older than</label>
         <div className="row"><input type="range" min={30} max={365} step={15} value={d} onChange={e => setDays(+e.target.value)} /><b className="num">{d} days</b></div>
-        <div className="row mt"><button className="btn sm" disabled={busy || d === saved} onClick={() => run(() => kvPut('settings', 'privacy', { ...st.settings!.privacy, retentionDays: d }), `Retention set to ${d} days`, () => { setDays(null); st.reload(); })}>Save policy</button>
-          <button className="btn sm prism" disabled={busy} onClick={() => run(() => api<{ days: number; wouldDelete: Record<string, number> }>('/admin/retention/dry-run', { method: 'POST', body: { days: d } }), 'Dry-run complete', x => setDry({ ...x, at: Date.now() }))}>Run dry-run</button></div>
+        <div className="row mt"><button className="btn sm prism" disabled={busy} onClick={() => run(() => api<{ days: number; wouldDelete: Record<string, number> }>('/admin/retention/dry-run', { method: 'POST', body: { days: d } }), 'Dry-run complete', x => setDry({ ...x, at: Date.now() }))}>Run dry-run</button></div>
         {dry && <div className="dry"><b>Dry-run result · {dry.days}-day policy</b><span>{Object.entries(dry.wouldDelete).map(([k, v]) => `${v} ${k}`).join(' · ')} would be purged. Nothing was deleted.</span><small>{when(dry.at)}</small></div>}
-        <p className="note">Saved to <code>settings/privacy</code>. Dry-runs are computed by the API and audited; real deletion jobs are not enabled.</p>
+        <p className="note">Computed by the API and audited. Nothing is saved or deleted here; the policy that is used is the server’s own (/admin/retention/policy).</p>
       </Card>
       <GuardianConsentCard />
     </div>;
@@ -799,26 +802,17 @@ function Incidents() {
 
 function Revenue() {
   const ov = useApi<Overview>('/admin/overview');
-  const st = useSettings();
-  const { run, busy } = useAct();
-  const months = [['Jul', 18200], ['Aug', 22400], ['Sep', 25100], ['Oct', 31800], ['Nov (MTD)', 16900]] as const;
-  const max = Math.max(...months.map(m => m[1]));
-  return <Gate rs={[ov, st]}>{() => {
-    const o = ov.data!; const fee = st.settings!.monetisation.feePct;
+  const money_ = useApi<MoneySettings>('/admin/money/settings');
+  return <Gate rs={[ov]}>{() => {
+    const o = ov.data!;
     return <>
       <div className="kpis">
         <Kpi label="Gross creator sales" value={inr(o.gross)} sub="Live · all time" />
-        <Kpi label="Platform fee" value={fee + '%'} sub="settings/monetisation" />
+        <Kpi label="Platform fee" value={money_.data ? money_.data.feePercent + '%' : '—'} sub={money_.error ? 'Couldn’t be read' : 'Live · Money page'} />
         <Kpi label="Platform fees collected" value={inr(o.fees)} sub="Live · all time" />
         <Kpi label="Paid to creators" value={inr(o.gross - o.fees)} sub="Live · gross − fees" />
       </div>
-      <div className="grid g2-1">
-        <Card title="Monthly report" extra={<Demo />}><div className="vbars">{months.map(([m, v]) => <div key={m}><span className="num">{money(v * fee / 100)}</span><i style={{ height: (v / max) * 160 }} /><small>{m}</small></div>)}</div></Card>
-        <Card title="Platform fee">
-          <div className="fee">{[5, 8, 10, 12, 15].map(p => <button key={p} disabled={busy} className={'btn ' + (fee === p ? 'prism' : 'ghost')} onClick={() => p !== fee && run(() => kvPut('settings', 'monetisation', { ...st.settings!.monetisation, feePct: p }), `Platform fee set to ${p}%`, st.reload)}>{p}%</button>)}</div>
-          <p className="note">Saved to <code>settings/monetisation</code> and audited. The monthly chart is demo data; billing integration is not connected.</p>
-        </Card>
-      </div>
+      <Card title="Platform fee"><p className="note">The fee is set on the <a className="link" href="#/money">Money</a> page. The buttons that were here changed nothing.</p></Card>
     </>;
   }}</Gate>;
 }
@@ -905,19 +899,11 @@ function SSecurity({ v, set }: Sec<'security'>) {
   </>;
 }
 function SModeration({ v, set }: Sec<'moderation'>) {
-  const [code, setCode] = useState(''); const [label, setLabel] = useState('');
   return <>
     <label className="lbl">Auto-hold when reports reach</label>
     <div className="row"><input type="range" min={1} max={20} value={v.holdReports} onChange={e => set({ holdReports: +e.target.value })} /><b className="num">{v.holdReports} reports</b></div>
     <label className="lbl">Auto-hold when classifier risk score ≥</label>
     <div className="row"><input type="range" min={50} max={99} value={v.holdRisk} onChange={e => set({ holdRisk: +e.target.value })} /><b className="num">{v.holdRisk} / 100</b></div>
-    <label className="lbl">Reason codes</label>
-    <table><thead><tr><th>Code</th><th>Label</th><th /></tr></thead><tbody>
-      {v.reasons.map((r, i) => <tr key={r.code}><td><code>{r.code}</code></td><td><input className="wide" value={r.label} onChange={e => set({ reasons: v.reasons.map((x, j) => j === i ? { ...x, label: e.target.value } : x) })} /></td>
-        <td className="r"><button className="btn sm danger" onClick={() => set({ reasons: v.reasons.filter((_, j) => j !== i) })}>Remove</button></td></tr>)}
-      <tr><td><input value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="R-NEW" /></td><td><input className="wide" value={label} onChange={e => setLabel(e.target.value)} placeholder="Description" /></td>
-        <td className="r"><button className="btn sm ghost" disabled={!code.trim() || !label.trim() || v.reasons.some(r => r.code === code.trim())} onClick={() => { set({ reasons: [...v.reasons, { code: code.trim(), label: label.trim() }] }); setCode(''); setLabel(''); }}>Add code</button></td></tr>
-    </tbody></table>
     <label className="lbl">Comment guard — blocked phrases</label>
     <Chips items={v.guardWords} set={w => set({ guardWords: w })} ph="Add phrase, press Enter" />
   </>;
@@ -995,46 +981,51 @@ function SBranding({ v, set }: Sec<'branding'>) {
     <p className="note">Preview only — production apps read tokens from docs/DESIGN_SYSTEM.md at build time.</p>
   </>;
 }
-function SAdmins({ v, set }: Sec<'admins'>) {
-  const [email, setEmail] = useState('');
-  return <>
-    <table><thead><tr><th>Staff</th><th>Role</th><th>MFA</th><th>Last sign-in</th><th /></tr></thead><tbody>
-      {v.staff.map((st, i) => { const upd = (p: Partial<Staff>) => set({ staff: v.staff.map((x, j) => j === i ? { ...x, ...p } : x) }); return <tr key={st.id}>
-        <td><div className="who"><span className="av">{st.name[0]}</span><div><b>{st.name}</b><small>{st.email}</small></div></div></td>
-        <td><select value={st.role} disabled={st.id === 's1'} onChange={e => upd({ role: e.target.value as Staff['role'] })}>{STAFF_ROLES.map(r => <option key={r}>{r}</option>)}</select></td>
-        <td>{st.mfa ? <Pill tone="mint">on</Pill> : <button className="btn sm ghost" onClick={() => upd({ mfa: true })}>Require MFA</button>}</td>
-        <td className="muted">{st.last ? when(st.last) : 'Invited'}</td>
-        <td className="r">{st.id !== 's1' && <button className="btn sm danger" onClick={() => set({ staff: v.staff.filter((_, j) => j !== i) })}>Remove</button>}</td></tr>; })}
-    </tbody></table>
-    <div className="row mt"><input value={email} onChange={e => setEmail(e.target.value)} placeholder="new.staff@vibeloop" /><button className="btn sm ghost" disabled={!/^\S+@\S+$/.test(email)} onClick={() => { set({ staff: [...v.staff, { id: 's' + Date.now(), email, name: email.split('@')[0], role: 'Read-only', mfa: true, last: '' }] }); setEmail(''); }}>Invite as Read-only</button></div>
-    <p className="note">Invites are recorded only — email delivery needs the backend. The primary super admin cannot be demoted.</p>
-  </>;
+function SAdmins(_: Sec<'admins'>) {
+  return <p className="note">Staff and their permissions: see <a className="link" href="#/roles">Roles</a>.</p>;
 }
 const SEC_VIEWS: { [K in SettingsSection]: (p: Sec<K>) => ReactNode } = { general: SGeneral, security: SSecurity, moderation: SModeration, monetisation: SMonetisation, notifications: SNotifications, content: SContent, privacy: SPrivacy, integrations: SIntegrations, branding: SBranding, admins: SAdmins };
 
-function SettingsPanel<K extends SettingsSection>({ section, saved, reload }: { section: K; saved: Settings[K]; reload: () => void }) {
-  const { run, busy } = useAct();
-  const [draft, setDraft] = useState(saved);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+/** Connected: the reports page offers these, and the server keeps the one that was chosen. */
+function ReasonCodes() {
+  const st = useReasons(); const { run, busy } = useAct();
+  const [edit, setEdit] = useState<{ code: string; label: string }[] | null>(null); const [code, setCode] = useState(''); const [label, setLabel] = useState('');
+  const v = { reasons: edit ?? st.reasons }; const set = (p: { reasons: { code: string; label: string }[] }) => setEdit(p.reasons);
+  return <Card title="Reason codes" extra={<div className="row"><LivePill />{edit ? <Pill tone="amber">Unsaved changes</Pill> : null}</div>}><Gate rs={[st]}>{() => <>
+    <label className="lbl">Reason codes</label>
+    <table><thead><tr><th>Code</th><th>Label</th><th /></tr></thead><tbody>
+      {v.reasons.map((r, i) => <tr key={r.code}><td><code>{r.code}</code></td><td><input className="wide" value={r.label} onChange={e => set({ reasons: v.reasons.map((x, j) => j === i ? { ...x, label: e.target.value } : x) })} /></td>
+        <td className="r"><button className="btn sm danger" onClick={() => set({ reasons: v.reasons.filter((_, j) => j !== i) })}>Remove</button></td></tr>)}
+      <tr><td><input value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="R-NEW" /></td><td><input className="wide" value={label} onChange={e => setLabel(e.target.value)} placeholder="Description" /></td>
+        <td className="r"><button className="btn sm ghost" disabled={!code.trim() || !label.trim() || v.reasons.some(r => r.code === code.trim())} onClick={() => { set({ reasons: [...v.reasons, { code: code.trim(), label: label.trim() }] }); setCode(''); setLabel(''); }}>Add code</button></td></tr>
+    </tbody></table>
+    <div className="row mt"><button className="btn sm ghost" disabled={!edit || busy} onClick={() => setEdit(null)}>Discard</button>
+      <button className="btn sm prism" disabled={!edit || busy} onClick={() => run(() => kvPut('settings', 'moderation', { ...st.stored, reasons: edit }), 'Saved · Reason codes', () => { setEdit(null); st.reload(); })}>Save reason codes</button></div>
+  </>}</Gate></Card>;
+}
+/** Where the real control is, when there is one. */
+const REAL: { [K in SettingsSection]: ReactNode } = {
+  general: <>Real maintenance and read-only mode: <a className="link" href="#/userapp">User App Settings</a> (access).</>,
+  security: <>Real: two-factor and session rules in <a className="link" href="#/userapp">User App Settings</a> (security); staff permissions in <a className="link" href="#/roles">Roles</a>.</>,
+  moderation: <>Real: automatic hiding after reports is a limit in <a className="link" href="#/userapp">User App Settings</a>. The reason codes below are connected.</>,
+  monetisation: <>Real: fee and minimum payout on the <a className="link" href="#/money">Money</a> page.</>,
+  notifications: <>Each person chooses their own in the app. There is no control here that is used.</>, content: <>Upload limits that are used: <a className="link" href="#/userapp">User App Settings</a>.</>,
+  privacy: <>Real: the retention policy of the server (GET and PUT /admin/retention/policy). Rules for under-18s are in the server’s code and in <a className="link" href="#/userapp">User App Settings</a> (safety); these three switches never took part.</>,
+  integrations: <>Real: <a className="link" href="#/plugs">Plugs</a>.</>, branding: <>The colours are part of the apps.</>, admins: <>Real: <a className="link" href="#/roles">Roles</a>.</>,
+};
+function SettingsPanel<K extends SettingsSection>({ section }: { section: K }) {
   const View = SEC_VIEWS[section] as (p: Sec<K>) => ReactNode;
   const meta = SET_SECTIONS.find(x => x[0] === section)!;
-  return <Card title={meta[1]} extra={<div className="row"><LivePill />{dirty ? <Pill tone="amber">Unsaved changes</Pill> : <Pill tone="gray">Saved</Pill>}</div>} className="setpanel">
-    <p className="note">{meta[2]}. Stored at <code>settings/{section}</code>.</p>
-    <View v={draft} set={p => setDraft(d => ({ ...d, ...p }))} />
-    <div className={'savebar' + (dirty ? ' dirty' : '')}>
-      <span>{dirty ? 'You have unsaved changes in this section.' : 'All changes saved · every save is written to the audit log.'}</span>
-      <div className="row"><button className="btn sm ghost" disabled={!dirty || busy} onClick={() => setDraft(saved)}>Discard</button>
-        <button className="btn sm prism" disabled={!dirty || busy} onClick={() => run(() => kvPut('settings', section, draft), `Saved · ${meta[1]} settings`, reload)}>Save changes</button></div>
-    </div>
-  </Card>;
+  return <div className="grid"><Card title={meta[1]} className="setpanel">
+    <NotConnected note={REAL[section]}><p className="note">{meta[2]}.</p><View v={blank(defaultSettings[section])} set={() => {}} /></NotConnected>
+  </Card>{section === 'moderation' ? <ReasonCodes /> : null}</div>;
 }
 function SettingsPage() {
   const { sub } = useContext(RouteCtx);
-  const st = useSettings();
   const sec = (SET_SECTIONS.some(x => x[0] === sub) ? sub : 'general') as SettingsSection;
   return <div className="setgrid">
     <nav className="subnav card">{SET_SECTIONS.map(([k, l]) => <a key={k} href={'#/settings/' + k} className={k === sec ? 'on' : ''}><Icon name={k} size={16} /><span>{l}</span></a>)}</nav>
-    <Gate rs={[st]}>{() => <SettingsPanel key={sec + JSON.stringify(st.settings![sec])} section={sec} saved={st.settings![sec]} reload={st.reload} />}</Gate>
+    <SettingsPanel key={sec} section={sec} />
   </div>;
 }
 
@@ -1043,23 +1034,18 @@ function Moji({ id, size = 40, uid }: { id: number; size?: number; uid: string }
   return <span className="moji" style={{ width: size, height: size }} dangerouslySetInnerHTML={{ __html: vibemojiSvg(id, uid) }} />;
 }
 function Emoji() {
-  const kv = useKv<{ enabled: boolean }>('emoji');
-  const { run, busy } = useAct();
   const [q, setQ] = useState(''); const [cat, setCat] = useState('All');
   const [sel, setSel] = useState<number | null>(() => { const m = location.hash.match(/[?&]open=(\d+)/); return m ? +m[1] : null; });
   const list = VIBEMOJI.filter(e => (cat === 'All' || e.category === cat) && (e.name + ' ' + e.id).toLowerCase().includes(q.toLowerCase()));
   const d = sel ? VIBEMOJI[sel - 1] : null;
-  const off = (id: number) => kv.data?.[String(id)]?.enabled === false;
-  const offCount = Object.values(kv.data ?? {}).filter(v => v?.enabled === false).length;
-  if (kv.error) return <ApiErr msg={kv.error} retry={kv.reload} />;
   return <>
     <Card title="Reaction set" extra={<span className="muted small">Shown on Loops, Sparks and chat</span>}>
       <div className="reacts">{REACTIONS.map(r => <button key={r.key} className="react" onClick={() => setSel(r.id)}><Moji id={r.id} size={44} uid={'r' + r.key} /><b>{r.label}</b><small className="mono">{r.key} · #{r.id}</small></button>)}</div>
     </Card>
     <div className={'grid ' + (d ? 'g2-1' : '')}>
-      <Card title={`${list.length} of ${VIBEMOJI.length} VibeMoji`} extra={<div className="row"><LivePill /><span className="muted small">{offCount} disabled</span><Search v={q} set={setQ} ph="Search name or #id" /></div>}>
+      <Card title={`${list.length} of ${VIBEMOJI.length} VibeMoji`} extra={<div className="row"><Search v={q} set={setQ} ph="Search name or #id" /></div>}>
         <div className="row catrow"><Tabs v={cat} set={setCat} opts={[['All', 'All'], ...VIBEMOJI_CATEGORIES.map(c => [c, c] as [string, string])]} /></div>
-        <div className="mojigrid">{list.map(e => <button key={e.id} title={e.name} className={'mcell' + (sel === e.id ? ' on' : '') + (off(e.id) ? ' off' : '')} onClick={() => setSel(e.id)}><Moji id={e.id} uid={'g'} /></button>)}
+        <div className="mojigrid">{list.map(e => <button key={e.id} title={e.name} className={'mcell' + (sel === e.id ? ' on' : '')} onClick={() => setSel(e.id)}><Moji id={e.id} uid={'g'} /></button>)}
           {!list.length && <p className="empty">No VibeMoji match “{q}”.</p>}</div>
       </Card>
       {d && <Card title="Details" className="mdetail" extra={<button className="iconbtn" aria-label="Close" onClick={() => setSel(null)}><Icon name="x" size={16} /></button>}>
@@ -1067,7 +1053,7 @@ function Emoji() {
         <h2 className="mname">{d.name}</h2>
         <div className="kv"><span>ID</span><b className="mono">#{d.id}</b><span>Category</span><b><Pill tone="violet">{d.category}</Pill></b><span>Recipe</span><b className="mono small">shape {d.shape} · pal {d.pal} · eyes {d.eyes} · mouth {d.mouth} · acc {d.acc}</b>
           <span>Reaction</span><b>{REACTIONS.find(r => r.id === d.id)?.label ?? '—'}</b></div>
-        <Field label="Enabled in pickers" hint={off(d.id) ? 'Hidden from users. Existing uses still render.' : 'Visible in emoji pickers.'}><Toggle label="Enabled" disabled={busy || !kv.data} on={!off(d.id)} onClick={() => run(() => kvPut('emoji', String(d.id), { enabled: off(d.id), name: d.name }), `#${d.id} ${d.name} ${off(d.id) ? 'enabled' : 'disabled'}`, kv.reload)} /></Field>
+        <NotConnected note="Every VibeMoji is in the pickers."><Field label="Enabled in pickers"><Toggle label="Enabled" on={false} onClick={() => {}} /></Field></NotConnected>
         <div className="row mt">{[24, 32, 48, 64].map(z => <Moji key={z} id={d.id} size={z} uid={'s' + z} />)}</div>
       </Card>}
     </div>
@@ -1078,11 +1064,6 @@ function Emoji() {
 const prdTone = (r?: string) => !r ? 'gray' : r === 'Admin' ? 'amber' : 'violet';
 const prdLabel = (r?: string) => !r ? 'Planned' : r === 'Admin' ? 'Admin' : 'Preview';
 function Features() {
-  const kv = useKv<{ on: boolean }>('feature');
-  const { run, busy } = useAct();
-  const prdOn = (n: number) => kv.data?.['prd.' + n]?.on ?? !!PRD[n - 1]?.route;
-  const featOn = (n: number) => kv.data?.['social.' + n]?.on ?? !!ALL_FEATURES.find(x => x.n === n)?.route;
-  const flip = (k: string, on: boolean, name: string) => run(() => kvPut('feature', k, { on: !on, name }), `${name} ${on ? 'off' : 'on'}`, kv.reload);
   const [tab, setTab] = useState<'prd' | 'social'>(() => location.hash.includes('tab=social') ? 'social' : 'prd');
   const [q, setQ] = useState(''); const [f, setF] = useState<'all' | 'preview' | 'planned'>('all');
   const overlaps = ALL_FEATURES.filter(x => x.same).length;
@@ -1100,23 +1081,22 @@ function Features() {
       <Kpi label="Admin" value={String(admin)} sub="Staff admin panel" />
       <Kpi label="Planned" value={String(unique - prev - admin)} sub="Not built" />
     </div>
-    <NotReady>No feature is “Live”: Preview means an on-device screen exists in the mobile build with no production backend. Flags are saved to <code>feature/&lt;key&gt;</code> via the API and audited.</NotReady>
-    {kv.error && <ApiErr msg={kv.error} retry={kv.reload} />}
+    <NotReady>No feature is “Live”: Preview means an on-device screen exists in the mobile build with no production backend. </NotReady>
+    <NotConnectedNote>This page is a catalogue. Real feature switches: <a className="link" href="#/userapp">User App Settings</a>.</NotConnectedNote>
     <div className="row"><Tabs v={tab} set={setTab} opts={[['prd', `Creator platform · ${PRD.length} (PRD)`], ['social', `Social · ${ALL_FEATURES.length}`]]} />
-      <Search v={q} set={setQ} ph="Search features" /><Tabs v={f} set={setF} opts={[['all', 'All'], ['preview', 'Built'], ['planned', 'Planned']]} />
-      <span className="muted small">{tab === 'prd' ? `${PRD.filter(x => prdOn(x.n)).length} flags on` : `${ALL_FEATURES.filter(x => !x.same && featOn(x.n)).length} flags on`}</span></div>
+      <Search v={q} set={setQ} ph="Search features" /><Tabs v={f} set={setF} opts={[['all', 'All'], ['preview', 'Built'], ['planned', 'Planned']]} /></div>
     {tab === 'prd' ? <div className="grid g2">{PRD_GROUPS.map(g => { const items = PRD.filter(x => x.group === g && fOk(x.route) && x.name.toLowerCase().includes(ql)); if (!items.length) return null;
       return <Card key={g} title={g} extra={<span className="muted small">{items.length} features</span>} className="fsec"><div className="fsec-bar" style={{ background: 'var(--prism)' }} />
         {items.map(x => <div key={x.n} id={'prd-' + x.n} className="frow"><span className="fn mono">{String(x.n).padStart(3, '0')}</span><div className="grow"><b>{x.name}</b>{x.route && x.route !== 'Admin' && <small>screen <code>{x.route}</code></small>}</div>
           <Pill tone={prdTone(x.route)}>{prdLabel(x.route)}</Pill>
-          <Toggle label={'Flag ' + x.name} disabled={busy || !kv.data} on={prdOn(x.n)} onClick={() => flip('prd.' + x.n, prdOn(x.n), x.name)} /></div>)}
+          <span className="pill gray">not connected</span></div>)}
       </Card>; })}</div>
     : <div className="grid g2">{SECTIONS.map(sec => { const items = sec.features.filter(x => fOk(x.same ? PRD[x.same - 1].route : x.route) && (x.name + ' ' + x.desc).toLowerCase().includes(ql)); if (!items.length) return null; return <Card key={sec.key} title={sec.title} extra={<span className="muted small">{sec.sub}</span>} className="fsec">
       <div className="fsec-bar" style={{ background: sec.color }} />
       {items.map(x => <div key={x.n} className="frow"><span className="fn mono">{String(x.n).padStart(3, '0')}</span><div className="grow"><b>{x.name}</b><small>{x.desc}{x.route && <> · screen <code>{x.route}</code></>}</small></div>
         {x.same ? <button className="pill violet samepill" title={PRD[x.same - 1].name} onClick={() => goPrd(x.same!)}>Same as PRD #{x.same} →</button> : <>
         <Pill tone={x.route ? 'violet' : 'gray'}>{x.route ? 'Preview' : 'Planned'}</Pill>
-        <Toggle label={'Flag ' + x.name} disabled={busy || !kv.data} on={featOn(x.n)} onClick={() => flip('social.' + x.n, featOn(x.n), x.name)} /></>}</div>)}
+        <span className="pill gray">not connected</span></>}</div>)}
     </Card>; })}</div>}
   </>;
 }
