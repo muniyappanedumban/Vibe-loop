@@ -33,13 +33,22 @@ try {
   await pg.getByRole('textbox').first().fill('@riya.makes'); await pg.getByRole('button', { name: 'Send login code' }).click();
   await pg.getByText('Demo mode', { exact: false }).first().waitFor({ timeout: 15000 });
   await pg.getByRole('button', { name: 'Use', exact: true }).click();
-  // first sign-in: optional phone prompt, then the DPDP consent gate (accept each item, as a person would)
-  await pg.getByRole('button', { name: 'Skip for now' }).click({ timeout: 8000 }).catch(() => {});
-  if (await pg.getByText('Before you start').isVisible({ timeout: 5000 }).catch(() => false)) {
-    for (const box of await pg.getByRole('checkbox').all()) if ((await box.getAttribute('aria-checked')) !== 'true') await box.click();
-    await pg.getByRole('button', { name: 'Accept and continue' }).click();
+  // First sign-in: the optional phone prompt, and over it the DPDP consent gate (accept each item, as a person would). Whether the gate is up before or
+  // after "Skip for now" could be pressed depends on which answer comes first, so do whatever is on top, until the tab bar is the top thing.
+  const skip = pg.getByRole('button', { name: 'Skip for now' }).first(), gate = pg.getByRole('button', { name: 'Accept and continue' }).first(), hub = pg.getByText('Hub', { exact: true }).first();
+  const consentsMissing = async () => ((await api('GET', '/me/consents', null, T)).needsConsent || []).length > 0;
+  const up = l => l.isVisible().catch(() => false); let skipped = false, accepted = false, calm = 0;
+  for (const end = Date.now() + 40000; calm < 6 && Date.now() < end; await pg.waitForTimeout(400)) {
+    if (await up(gate)) {
+      calm = 0;
+      for (const box of await pg.getByRole('checkbox').all()) if ((await box.getAttribute('aria-checked')) !== 'true') await box.click({ timeout: 3000 }).catch(() => {});
+      await gate.click({ timeout: 3000 }).then(() => gate.waitFor({ state: 'hidden', timeout: 10000 })).then(() => { accepted = true; }).catch(() => {});
+    } else if (await up(skip)) { calm = 0; await skip.click({ timeout: 3000 }).then(() => { skipped = true; }).catch(() => {}); }
+    else calm = (await up(hub)) && !(await consentsMissing()) ? calm + 1 : 0;   // the gate can still be on its way: ask the server
   }
-  await pg.getByText('Hub', { exact: true }).first().waitFor({ timeout: 20000 }); ok(true, 'signed in (phone prompt skipped, consents accepted)');
+  ok(calm >= 6, `signed in (phone prompt ${skipped ? 'skipped' : 'not shown'}, consents ${accepted ? 'accepted' : 'not asked'})`);
+  if (calm < 6) throw new Error('sign-in did not reach the tab bar');
+  ok(!(await consentsMissing()), 'the server has the consents');
 
   // 1. slow network (Chrome DevTools Protocol: Chromium only)
   if (ENGINE === 'chromium') {
