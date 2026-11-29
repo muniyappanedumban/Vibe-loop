@@ -236,7 +236,7 @@ def send_payout(pid: str, b: SendIn, a: M.User = Depends(FIN), db: Session = Dep
     args = dict(payout_id=p.id, amount=paise, name=k.legal_name, email=u.email if u else None, bank=json.loads(C.decrypt(k.bank_enc)) if k.bank_enc else None,
                 vpa=C.decrypt(k.vpa_enc) if k.vpa_enc else None, creator_id=p.creator_id)
     # Claimed and committed before the call: a second click, or the other provider, finds it "processing". One payout, one provider.
-    db.merge(PayoutTransfer(payout_id=p.id, provider=b.provider, ref=None, status="processing", error="", settled_at=None, sent_by=a.handle)); p.status = "processing"
+    db.merge(PayoutTransfer(payout_id=p.id, provider=b.provider, ref=None, status="processing", error="", settled_at=None, sent_by=a.handle, at=M.now_ms())); p.status = "processing"
     by = a.handle; audit(db, by, "payout.sending", f"{pid} via {b.provider}"); db.commit()
     try: res = (razorpayx if b.provider == "razorpayx" else cashfree_payouts).send(cfg, **args)
     except Exception as e:  # noqa: BLE001  anything but a definite refusal may have sent the money

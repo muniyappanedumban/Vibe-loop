@@ -73,8 +73,15 @@ def test_an_unclear_refund_cannot_be_called_failed_without_proof(client, admin, 
     assert r.status_code == 409 and rst(unclear) == "processing" and new(client, admin, oid).status_code == 409   # the amount stays reserved
     assert "again" not in r.json()["detail"].lower() and "retry" not in r.json()["detail"].lower()
 
-def test_with_proof_it_can_be_called_failed(client, admin, unclear, monkeypatch):
-    lookup(monkeypatch, FOUND); assert fail(client, admin, unclear).status_code == 200 and rst(unclear) == "failed"
+def test_with_proof_it_still_needs_a_second_person_who_looks_again(client, admin, unclear, monkeypatch):
+    """Owner decision 47."""
+    from tests.test_admin_roles import as_role
+    lookup(monkeypatch, FOUND); r = fail(client, admin, unclear); assert r.status_code == 202 and rst(unclear) == "processing"
+    U = lambda r: f"/admin/approvals/requests/{r.json()['request']['id']}/approve"  # noqa: E731
+    assert client.post(U(r), headers=admin).status_code == 403; h = as_role(client, "finance_admin"); lookup(monkeypatch, {**FOUND, "status": "processed"})
+    assert client.post(U(r), headers=h).json()["status"] == "failed" and rst(unclear) == "processing"     # the request failed, not the refund
+    lookup(monkeypatch, FOUND); r = fail(client, admin, unclear)
+    assert client.post(U(r), headers=h).json()["status"] == "executed" and rst(unclear) == "failed"
 
 @pytest.mark.parametrize("status", ["processed", "failed"])
 def test_a_paid_event_on_a_failed_refund_is_booked_and_reported_once(client, admin, oid, status):

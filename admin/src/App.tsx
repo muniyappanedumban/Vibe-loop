@@ -2323,7 +2323,8 @@ function RefundsPage() {
         {r.data!.map(x => <tr key={x.id}><td className="mono">{x.id}</td><td className="mono">{x.orderId}</td><td className="num">{paise(x.amount)}</td><td><St v={x.status} />{x.providerRef && <small className="muted"> {x.providerRef}</small>}</td>
           <td className="muted">{x.reason || '—'}</td><td>{x.processedBy ?? x.requestedBy}</td><td className="muted">{when(x.processedAt ?? x.at)}</td>
           <td className="r">{x.status === 'requested' && <div className="row end"><input placeholder="Provider refund id" value={refs[x.id] ?? ''} onChange={e => setRefs({ ...refs, [x.id]: e.target.value })} />
-            <button className="btn sm prism" disabled={busy || !(refs[x.id] ?? '').trim()} onClick={() => mark(x.id, 'processed')}>Processed</button><button className="btn sm ghost" disabled={busy} onClick={() => mark(x.id, 'failed')}>Failed</button></div>}</td></tr>)}
+            <button className="btn sm prism" disabled={busy || !(refs[x.id] ?? '').trim()} onClick={() => mark(x.id, 'processed')}>Processed</button><button className="btn sm ghost" disabled={busy} onClick={() => mark(x.id, 'failed')}>Failed</button></div>}
+            {x.status === 'processing' && !x.providerRef && <div className="row end"><small className="muted">No clear answer. Only if the gateway lists it as failed, and always with a second person:</small><button className="btn sm ghost" disabled={busy} onClick={() => mark(x.id, 'failed')}>Ask to mark it failed</button></div>}</td></tr>)}
       </tbody></table> : <p className="empty">No refunds yet.</p>}
     </Card>}</Gate>
   </>;

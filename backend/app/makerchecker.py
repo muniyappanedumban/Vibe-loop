@@ -76,7 +76,7 @@ def req_json(r: ApprovalRequest) -> dict:
 # What staff look at when a request stayed "executing" (the server stopped in between): nothing here is ever carried out again by itself.
 LOOK = {"payout.send": "Payouts: is it processing or paid? Then the provider's dashboard. Never send it again from here before that.",
         "payout.paid": "Payouts: is it paid with this reference?", "payout.failed": "Payouts: is it failed and the amount back in the balance?",
-        "ledger.unhold": "Disputes: is the creator still held?", "refund.create": "Refund Desk: is there a refund for this order and amount?",
+        "refund.fail_unclear": "Refund Desk: is this refund failed? If not, what does the gateway list for it?", "ledger.unhold": "Disputes: is the creator still held?", "refund.create": "Refund Desk: is there a refund for this order and amount?",
         "ledger.adjustment": "Ledger: is the adjustment there? Its key makes a second one impossible.", "ads.credit": "The advertiser's credit line.", "gst.settings": "GST settings.",
         "commission.create": "Commission rules: is the rule there?", "commission.end": "Commission rules: has it ended?", "commission.defaults": "Commission rules.",
         "promotions.settings": "Promotion settings.", "promotions.unkill": "Promotion settings.", "rights.settings": "Rights settings.", "makerchecker.settings": "Approval settings."}

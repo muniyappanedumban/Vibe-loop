@@ -50,7 +50,7 @@ const amountIs = (s: string, want: number) => /^\d{1,9}(\.\d{1,2})?$/.test(s.tri
 
 export function PayoutSend({ id, close, changed }: { id: string; close: () => void; changed: () => void }) {
   const { Card, ApiErr } = KIT; const q = useApi<Info>(`/admin/payouts/send-screen?pid=${encodeURIComponent(id)}`);
-  const [prov, setProv] = useState(''); const [who, setWho] = useState(''); const [amt, setAmt] = useState(''); const [busy, setBusy] = useState(false); const [done, setDone] = useState<{ bad: boolean; text: string } | null>(null);
+  const [prov, setProv] = useState(''); const [who, setWho] = useState(''); const [amt, setAmt] = useState(''); const [utr, setUtr] = useState(''); const [busy, setBusy] = useState(false); const [done, setDone] = useState<{ bad: boolean; text: string } | null>(null);
   if (q.error && !q.data) return <Card title={id}><ApiErr msg={q.error} retry={q.reload} /><button className="btn sm ghost" onClick={close}>Close</button></Card>;
   const p = q.data?.payout; if (!q.data || !p) return <Card title={id}><p className="muted">Loading…</p></Card>;
   const sel = q.data.providers.find(x => x.name === prov); const okWho = who.trim() === p.creator; const okAmt = amountIs(amt, p.amount);
@@ -59,6 +59,11 @@ export function PayoutSend({ id, close, changed }: { id: string; close: () => vo
       setDone(r.status === 'paid' ? { bad: false, text: `Carried out: paid, reference ${r.ref ?? 'not given'}.` } : r.status === 'failed' ? { bad: true, text: 'Refused: the provider failed it. The amount is back in the creator’s balance.' } : { bad: false, text: `Handed to the provider, not paid yet (${r.status}). Its notice settles it.` }); }
     catch (e) { setDone(e instanceof ApprovalPending ? { bad: false, text: `${e.message} Nothing has been sent yet.` } : saysNo(e) ?? { bad: true, text: `Unclear: ${(e as Error).message} The money may have been sent. Don’t send it another way before the provider’s dashboard has been checked.` }); }
     finally { setBusy(false); setWho(''); setAmt(''); q.reload(); changed(); } };
+  const unclear = p.status === 'processing' && !p.transfer?.ref;
+  const mark = async () => { setBusy(true); setDone(null);
+    try { await api(`/admin/payouts/${encodeURIComponent(id)}/paid`, { method: 'POST', body: { reference: utr.trim() } }); setDone({ bad: false, text: 'Marked paid.' }); }
+    catch (e) { setDone(e instanceof ApprovalPending ? { bad: false, text: `${e.message} Nothing is marked yet.` } : { bad: true, text: `Not marked: ${(e as Error).message}` }); }
+    finally { setBusy(false); q.reload(); changed(); } };
   return <Card title={`Send payout ${p.id}`} extra={<button className="btn sm ghost" onClick={close}>Close</button>}>
     {done ? <p role={done.bad ? 'alert' : 'status'} className={done.bad ? 'error' : ''}>{done.text}</p> : null}
     {q.error ? <ApiErr msg={q.error} retry={q.reload} /> : null}
@@ -66,7 +71,8 @@ export function PayoutSend({ id, close, changed }: { id: string; close: () => vo
       <tr><td>Hold</td><td>{p.hold ? <b>On hold: {p.hold.reason}, since {when(p.hold.at)} ({p.hold.by})</b> : 'none'}</td></tr>
       <tr><td>Open dispute</td><td>{p.dispute ? <b>{p.dispute.id}, {p.dispute.amount ? rs(p.dispute.amount / 100) : 'amount not given'}, since {when(p.dispute.at)}</b> : 'none'}</td></tr>
       <tr><td>Last send</td><td>{p.transfer ? `${NAME[p.transfer.provider] ?? p.transfer.provider} · ${p.transfer.status} · reference ${p.transfer.ref ?? 'none'} · by ${p.transfer.sentBy}, ${when(p.transfer.at)}${p.transfer.settledAt ? ` · settled ${when(p.transfer.settledAt)}` : ''}${p.transfer.error ? ` · ${p.transfer.error}` : ''}` : 'never sent'}</td></tr></tbody></table>
-    {p.status !== 'approved' ? <p className="note">{p.status === 'processing' ? 'It was handed to a provider and waits for the provider’s notice. It can’t be sent again.' : `Only approved payouts can be sent. This one is ${p.status}.`}</p>
+    {unclear ? <div><label className="lbl" style={{ display: 'grid', gap: 4, maxWidth: 420 }}>Reference the provider’s dashboard shows<input value={utr} maxLength={80} autoComplete="off" onChange={e => setUtr(e.target.value)} /></label><button className="btn sm" disabled={busy || utr.trim().length < 3} aria-busy={busy} onClick={mark}>Ask to mark it paid</button></div> : null}
+    {p.status !== 'approved' ? <p className="note">{p.status === 'processing' ? 'It was handed to a provider and waits for the provider’s notice. It can’t be sent again.' + (p.transfer?.ref ? '' : ' The provider gave no clear answer. If its dashboard shows it paid, enter the reference below; a second person must confirm it, always.') : `Only approved payouts can be sent. This one is ${p.status}.`}</p>
       : !q.data.on ? <p className="note">The send screen is hidden by the owner.</p> : <>
         {p.waits ? <p role="alert"><b>It waits.</b> While payouts are on hold or a dispute is open, the server sends nothing. The button comes back when that is over.</p> : p.dispute ? <p role="alert">The dispute is open, but two people ended its hold.</p> : null}
         <label className="lbl" style={{ display: 'grid', gap: 4, maxWidth: 420 }}>Send with<select value={prov} onChange={e => setProv(e.target.value)}><option value="">Choose</option>{q.data.providers.filter(x => x.configured).map(x => <option key={x.name} value={x.name}>{NAME[x.name] ?? x.name}, {x.mode === 'live' ? 'LIVE: real money' : 'test'}</option>)}</select></label>

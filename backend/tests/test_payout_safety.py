@@ -70,10 +70,24 @@ def test_the_lost_answer_is_settled_by_its_webhook(client, admin, riya, pid, mon
     assert st(pid)[0] == "paid" and book(pid) == (1, 0) and have(client, riya) == (90000, 10000)
 
 @pytest.mark.parametrize("mc", [False, True])
-def test_nobody_marks_an_unclear_one_by_hand(client, admin, riya, pid, monkeypatch, mc):
+def test_only_a_second_person_marks_an_unclear_one_paid(client, admin, riya, pid, monkeypatch, mc):
     if mc: assert client.put("/admin/approvals/settings", json={"enabled": True}, headers=admin).status_code == 200
-    fake(monkeypatch, boom(ProviderError("?"))); send(client, admin, pid); r = client.post(f"/admin/payouts/{pid}/paid", json={"reference": "UTR-seen"}, headers=admin)
-    assert r.status_code == 409 and st(pid)[0] != "paid" and book(pid) == (0, 0)
+    fake(monkeypatch, boom(ProviderError("?"))); send(client, admin, pid); U = f"/admin/payouts/{pid}/paid"; B = {"reference": "UTR-seen"}
+    assert client.post(U, json=B, headers=admin).status_code == 409   # it may still be on its way
+    with SessionLocal() as db: db.get(P.PayoutTransfer, pid).at -= 301_000; db.commit()
+    r = client.post(U, json=B, headers=admin); assert r.status_code == 202 and st(pid)[0] == "processing" and book(pid) == (0, 0)   # owner decision 47: also with maker-checker off
+    A = f"/admin/approvals/requests/{r.json()['request']['id']}/approve"; assert client.post(A, headers=admin).status_code == 403 and st(pid)[0] == "processing"
+    from tests.test_admin_roles import as_role
+    assert client.post(A, headers=as_role(client, "finance_admin")).json()["status"] == "executed" and st(pid)[0] == "paid" and book(pid) != (0, 0)
+@pytest.mark.parametrize("first", ["paid", "failed"])
+def test_its_webhook_before_the_second_person_wins(client, admin, riya, pid, monkeypatch, first):
+    from tests.test_admin_roles import as_role
+    fake(monkeypatch, boom(ProviderError("?"))); send(client, admin, pid)
+    with SessionLocal() as db: db.get(P.PayoutTransfer, pid).at -= 301_000; db.commit()
+    r = client.post(f"/admin/payouts/{pid}/paid", json={"reference": "UTR-seen"}, headers=admin)
+    hook(client, pid) if first == "paid" else hook(client, pid, "payout.failed", "failed"); before = book(pid)
+    q = client.post(f"/admin/approvals/requests/{r.json()['request']['id']}/approve", headers=as_role(client, "finance_admin")).json()
+    assert q["status"] == "failed" and st(pid)[0] == first and book(pid) == before
 
 def test_money_that_comes_back_after_paid_is_booked_once(client, admin, riya, pid, monkeypatch):
     fake(monkeypatch, OK); send(client, admin, pid); hook(client, pid)

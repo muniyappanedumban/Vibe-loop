@@ -43,6 +43,9 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     assert client.post("/admin/ledger/holds", json={"creatorId": cid, "hold": False, "reason": "test"}, headers=admin).status_code == 202   # always a second person
     P(f"/admin/money/disputes/{i}/resolve", {"outcome": "won", "note": "test"})
     o = _order(amount=10000); _pay(o); P("/admin/money/refunds", {"orderId": o, "reason": "test"})
+    from app import routes_recon as RC
+    with SessionLocal() as db: x = RC.R.Refund(order_id=o, amount=100, status="processing", requested_by="t"); db.add(x); db.commit(); rid = x.id
+    monkeypatch.setattr(RC, "_clearly_failed", lambda db, rid: None); assert client.put(f"/admin/money/refunds/{rid}", json={"status": "failed"}, headers=admin).status_code == 202   # always a second person
     setup(client, admin); client.put("/me/kyc", json=KYC, headers=riya); client.post("/admin/kyc/usr_riya", json={"status": "verified"}, headers=admin)
     pid = request_payout(client, riya).json()["id"]; approve(client, admin, pid); P(f"/admin/payouts/{pid}/paid", {"reference": "UTR1"}); P(f"/admin/payouts/{pid}/failed", {"reason": "bounced"})
     ps = request_payout(client, riya).json()["id"]; approve(client, admin, ps); monkeypatch.setattr(sandbox, "SANDBOX_MONEY", True); ok(client.post(f"/admin/payouts/{ps}/send", json={"provider": "sandbox"}, headers=admin))
