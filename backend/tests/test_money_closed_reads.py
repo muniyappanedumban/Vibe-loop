@@ -61,7 +61,7 @@ def test_a_payout_is_refused_while_the_stop_cant_be_read(client, riya):
     assert client.post("/payouts", headers=riya, json={"amount": 500, "approvalToken": "x" * 40}).status_code in (503, 422)
 def test_the_middleware_stops_what_it_cant_read(client, riya):
     with SessionLocal() as db: db.merge(M.KV(ns="kill", key="chat", value={"on": 1})); db.commit()
-    assert client.get("/chats", headers=riya).status_code == 503
+    assert client.get("/conv", headers=riya).status_code == 503
 
 def null(key):
     from sqlalchemy import text
@@ -72,7 +72,7 @@ def test_a_stored_null_is_a_stop_for_every_reader(client, riya, admin):
         assert V.kill_on(db, "signups") is True
         with pytest.raises(PO.PayError): V.payouts_stopped(db)
     assert client.post("/payouts", headers=riya, json={"amount": 500, "approvalToken": "x" * 40}).status_code in (503, 422)
-    assert client.get("/chats", headers=riya).status_code == 503
+    assert client.get("/conv", headers=riya).status_code == 503
     from app import main
     assert main.kv_get("kill", None, SessionLocal())["publishing"] is None
 def test_whoever_repairs_the_second_persons_setting(client, admin):
@@ -85,8 +85,8 @@ def doors(client, riya):
     """The same three requests each time; what is looked at is only whether a stop answered."""
     import uuid
     n = uuid.uuid4().hex[:8]
-    r = {"signups": client.post("/auth/register", json={"email": f"{n}@example.com", "password": "Abcdef12", "handle": f"@{n}", "name": "New Person"}),
-         "payouts": client.post("/payouts", headers=riya, json={"amount": 500, "approvalToken": "x" * 40}), "chat": client.get("/chats", headers=riya)}
+    r = {"signups": client.post("/auth/register", json={"email": f"{n}@example.com", "birthDate": "1995-01-01", "handle": f"p{n}", "name": "New Person"}),
+         "payouts": client.post("/payouts", headers=riya, json={"amount": 500, "approvalToken": "x" * 40}), "chat": client.get("/conv", headers=riya)}
     return {k: x.status_code == 503 and "kill switch" in x.text for k, x in r.items()}, {k: x.status_code for k, x in r.items()}
 def test_no_row_at_all_everything_runs(client, riya):
     """The real database: the rows are deleted, not faked. First the same doors with a stop, so that "runs" isn't another refusal."""
