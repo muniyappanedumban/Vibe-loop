@@ -121,6 +121,17 @@ def late(db: Session, o: M.Order):
     from .pay_orders import alert
     alert(db, o, f"a payment event arrived for an order that is {o.status}; check whether money was taken")
 
+REPEATED = ("tip", "gift", "ad_topup")   # kinds people rightly buy again, also with two pages open
+def began_again(db: Session, o: M.Order) -> str | None:
+    """An earlier order for the same thing that was still open when this one was started, and was paid since: the person may have started
+    again. A repeat bought after the first was paid is not one. For REPEATED kinds only if the first page was already closed (a day) and the
+    amount is the same. Only a report: nothing is refunded by itself."""
+    from .pay_orders import LINK_TTL_MS
+    q = select(M.Order.id).where(M.Order.user_id == o.user_id, M.Order.kind == o.kind, M.Order.ref_id == o.ref_id, M.Order.note == o.note, M.Order.id != o.id,
+                                 M.Order.status == "paid", M.Order.at < o.at, M.Order.paid_at >= o.at)
+    if o.kind in REPEATED: q = q.where(M.Order.amount == o.amount, M.Order.at <= o.at - LINK_TTL_MS)
+    return db.scalar(q.order_by(M.Order.at).limit(1))
+
 def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | None:
     """The only way an order becomes paid. The row lock makes every caller (webhooks, recheck, sandbox, job) take turns; the
     second one sees the committed status and does nothing. Refunded, charged-back and voided orders never become paid again."""
@@ -138,6 +149,8 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
         q = select(M.Order.id).where(M.Order.user_id == o.user_id, M.Order.kind == o.kind, M.Order.ref_id == o.ref_id, M.Order.id != o.id, M.Order.status == "paid", M.Order.note == o.note)
         twin = db.scalar((q if o.kind == "product" else q.where(M.Order.at >= o.at)).limit(1))
         if over or twin: alert(db, o, (f"paid after it was {o.status}" if over else "paid, but the same had been paid already") + (f"; the same was also paid as {twin}: refund one of them" if twin else ""))
+    earlier = None if o.kind == "product" else began_again(db, o)
+    if earlier: alert(db, o, f"paid, but {earlier}, started earlier for the same, was paid after this one was started: check whether one must be refunded")
     o.status, o.paid_at = "paid", M.now_ms()
     o.fee = round(o.amount * float(s["feePercent"]) / 100) if s.get("platformFees") and o.kind != "subscription" else 0
     if o.kind == "subscription":
