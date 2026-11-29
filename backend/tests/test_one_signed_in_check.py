@@ -99,3 +99,37 @@ def test_what_an_open_socket_does_when_its_device_is_signed_out(client, riya):
 
 def test_the_same_answer_as_a_signed_in_request(client, riya):
     t = _tok(riya); _do("this device signed out", "usr_riya", t); assert client.get("/me", headers=riya).status_code == 401 and _viewer(t) is None
+
+
+def _queries(client, h):
+    from app.db import engine
+    from sqlalchemy import event
+    n = []; f = lambda c, cur, st, *a: n.append(st)   # noqa: E731
+    client.get("/me/2fa", headers=h); event.listen(engine, "before_cursor_execute", f)
+    try: assert client.get("/me/2fa", headers=h).status_code == 200
+    finally: event.remove(engine, "before_cursor_execute", f)
+    return n
+
+
+def test_the_viewer_costs_one_more_query_at_most(client, riya, monkeypatch):
+    from app import middleware
+    n = _queries(client, riya); now = len(n)
+    monkeypatch.setattr(middleware, "touch_presence", lambda a: None); without = len(_queries(client, riya))
+    print("queries of a small signed-in request:", now, "without the viewer lookup:", without)
+    assert now - without <= 2, n        # the person (as before) and the session (new)
+
+
+@pytest.mark.parametrize("how", [None, *HOW])
+def test_a_friends_only_photo_needs_a_viewer_who_is_signed_in(client, riya, how):
+    """The middleware's viewer and photo_visible together, without a route in between."""
+    from app.middleware import VIEWER, touch_presence
+    from app.v2common import photo_visible
+    t = _tok(riya)
+    with SessionLocal() as db:
+        for a, b in (("usr_riya", "u4"), ("u4", "usr_riya")): db.merge(M.Friend(user_id=a, friend_id=b))
+        x = db.get(M.User, "u4"); x.settings = {**(x.settings or {}), "hush": {**((x.settings or {}).get("hush") or {}), "photoVisibility": "friends"}}; db.commit()
+    if how: _do(how, "usr_riya", t)
+    v = VIEWER.set(touch_presence(t))
+    try:
+        with SessionLocal() as db: assert photo_visible(db.get(M.User, "u4")) is (how is None)
+    finally: VIEWER.reset(v)
