@@ -21,7 +21,7 @@ import { BubbleMoji } from '../BubbleMojiView';
 import { CHAT_REACTIONS } from '../bubblemoji';
 import { ReactionSheet } from '../../components/ReactionSheet';
 import { SuggestBar, stickerToken, parseSticker } from '../../components/SuggestBar';
-import { RichText, TokenCard, parseToken, tok, SLASH, runSlash, smartReplies, useChatPrefs } from '../smart';
+import { RichText, TokenCard, parseToken, tok, SLASH, runSlash, smartReplies, useChatPrefs, chatPrefs } from '../smart';
 import * as Speech from 'expo-speech';
 import * as Clipboard from 'expo-clipboard';
 import { polish, phrasebook } from '../textTools';
@@ -63,7 +63,7 @@ export function ChatList({ navigation }: any) {
   const st = useChat(); const tr = useT(); const [f, setF] = useState<string>('all'); const prefs = useChatPrefs(); const [showArch, setShowArch] = useState(false);
   const vaultIds = useVaultIds(); const vaultOn = useFeature('hiddenVault'); const [menu, setMenu] = useState<Conv | null>(null); const { toast: vToast, show: vShow } = useCToast();
   // one-time migration: chats archived locally (old useChatPrefs) move to the server-side archive
-  useEffect(() => { if (!online() || !prefs.archived.length || !st.convs.length) return; const ids = prefs.archived.filter(id => st.convs.some(c => c.id === id && !c.archived)); useChatPrefs.setState({ archived: [] }); ids.forEach(id => chat.archive(id, true).catch(() => {})); }, [st.convs.length]);
+  useEffect(() => { if (!online() || !prefs.archived.length || !st.convs.length) return; const ids = prefs.archived.filter(id => st.convs.some(c => c.id === id && !c.archived)); chatPrefs.clearArchived(); ids.forEach(id => chat.archive(id, true).catch(() => {})); }, [st.convs.length]);
   if (!online()) return <SignInNeeded navigation={navigation} />;
   const archived = st.convs.filter(c => c.archived && !vaultIds.includes(c.id));
   const list = st.convs.filter(c => !vaultIds.includes(c.id)).filter(c => (showArch ? !!c.archived : !c.archived) && (f === 'requests' ? c.request : !c.request) && (showArch || f === 'all' || f === 'requests' || c.folder === f || (f === 'groups' && c.group)))
@@ -412,7 +412,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
         <CChip icon="share" label="Export chat" onPress={() => { const ms = useChat.getState().msgs[c.id] ?? []; Share.share({ message: ms.map(m => `[${new Date(m.at).toLocaleString('en-IN')}] ${m.from === 'me' ? 'Me' : c.members.find(x => x.id === m.from)?.name ?? m.from}: ${m.text}`).join('\n') }).catch(() => {}); }} />
         <CChip icon="mic" label="Read aloud" onPress={() => { const last = (useChat.getState().msgs[c.id] ?? []).filter(m => m.kind === 'text').slice(-1)[0]; if (last) Speech.speak(last.text); else show('Nothing to read', true); }} />
         <CChip icon="folder" label={c.archived ? 'Unarchive' : 'Archive'} onPress={() => chat.archive(c.id, !c.archived).then(() => show(c.archived ? 'Moved back to Chats' : 'Archived')).catch(e => show(e.message, true))} />
-        <CChip icon="bell" label="Mark unread" onPress={() => { useChatPrefs.getState().toggleUnread(c.id, true); show('Marked unread'); }} />
+        <CChip icon="bell" label="Mark unread" onPress={() => { chatPrefs.toggleUnread(c.id, true); show('Marked unread'); }} />
       </View>
       <CBtn small kind="ghost" title="Done" onPress={onDone} />
     </CCard>
