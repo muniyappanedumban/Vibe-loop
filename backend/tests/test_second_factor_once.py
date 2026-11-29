@@ -209,8 +209,11 @@ def test_no_row_count_is_asked_after_an_insert():
             if ".rowcount" not in src: continue
             for n in ast.walk(f):
                 if isinstance(n, ast.Attribute) and n.attr == "rowcount":
-                    what = ast.unparse(n.value); names = {x.id for x in ast.walk(n.value) if isinstance(x, ast.Name)}
-                    made = " ".join(ast.unparse(a.value) for a in ast.walk(f) if isinstance(a, ast.Assign) and any(isinstance(t, ast.Name) and t.id in names for t in a.targets))
+                    what = ast.unparse(n.value); names = {x.id for x in ast.walk(n.value) if isinstance(x, ast.Name)}; made = ""
+                    for _ in range(6):      # r = db.execute(q), q = insert(…): follow the names
+                        for a in ast.walk(f):
+                            if isinstance(a, (ast.Assign, ast.NamedExpr)) and any(isinstance(t, ast.Name) and t.id in names for t in (a.targets if isinstance(a, ast.Assign) else [a.target])):
+                                made += ast.unparse(a.value); names |= {x.id for x in ast.walk(a.value) if isinstance(x, ast.Name) and x.id not in ("db", "M", "u")}
                     if "insert(" in what or "insert(" in made or "INSERT " in what + made: bad.append(f"{p.name}:{n.lineno}")
     assert bad == []
 
