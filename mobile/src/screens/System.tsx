@@ -12,6 +12,8 @@ import { ago } from '../lib/util';
 import { online, useSession, call } from '../lib/api';
 import { bg, signOut, refresh } from '../lib/sync';
 import { switchModule } from '../components/ModuleSwitch';
+import { unreadNotices, visibleNotices } from '../lib/counts';
+import { useVaultForCounts } from '../chat/vault';
 
 const REMOVED = new Set(['Tribes']);  // only routes that no longer exist; restored screens navigate normally
 const KIND: Record<string, { icon: any; tint: string }> = { comment: { icon: 'comment', tint: C.violet }, like: { icon: 'heart', tint: C.lime }, follow: { icon: 'users', tint: C.violet }, follow_request: { icon: 'users', tint: C.tangerine }, follow_accepted: { icon: 'check', tint: '#14B88D' }, mention: { icon: 'hash', tint: C.violet }, friend: { icon: 'users', tint: '#14B88D' }, ping: { icon: 'heart', tint: C.pink }, dm: { icon: 'chat', tint: '#14B88D' }, town: { icon: 'users', tint: C.tangerine }, reaction: { icon: 'smile', tint: C.lime }, approval: { icon: 'fingerprint', tint: C.pink }, earning: { icon: 'cash', tint: '#0D795C' }, system: { icon: 'flag', tint: C.tangerine }, loop: { icon: 'loops', tint: C.violet } };
@@ -19,14 +21,14 @@ export function Notifications({ navigation }: any) {
   useLiveSync();
   const st = useStore();
   const [f, setF] = useState('all'); const [older, setOlder] = useState<any[]>([]); const [more, setMore] = useState<boolean>(st.notices.length >= 100); const { toast, show } = useToast();
-  const all = [...st.notices, ...older.filter(o => !st.notices.some(n => n.id === o.id))];
+  const vault = useVaultForCounts(); const every = [...st.notices, ...older.filter(o => !st.notices.some(n => n.id === o.id))] as any[]; const all = visibleNotices(every, vault);
   const list = all.filter(n => f === 'all' || (f === 'unread' ? !n.read : n.kind === f));
   const remove = (id: string) => { if (online()) call('DELETE', `/notices/${id}`).catch(() => {}); useStore.setState(s => ({ notices: s.notices.filter(n => n.id !== id) }) as any); setOlder(o => o.filter(n => n.id !== id)); };
   const clearRead = () => { if (online()) call('DELETE', '/notices').then(() => show('Cleared read pings')).catch(e => show(e.message, 'err')); useStore.setState(s => ({ notices: s.notices.filter(n => !n.read) }) as any); setOlder(o => o.filter(n => !n.read)); };
-  const loadOlder = () => { const last = all[all.length - 1]; if (!last) return; call<any>('GET', `/notices?before=${last.at}&limit=30`).then(r => { setOlder(o => [...o, ...r.items]); setMore(!!r.nextBefore); }).catch(e => show(e.message, 'err')); };
+  const loadOlder = () => { const last = every[every.length - 1]; if (!last) return; call<any>('GET', `/notices?before=${last.at}&limit=30`).then(r => { setOlder(o => [...o, ...r.items]); setMore(!!r.nextBefore); }).catch(e => show(e.message, 'err')); };
   return (
     <Screen>
-      <Header title="Pings" sub={`${st.notices.filter(n => !n.read).length} unread`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><Pressable onPress={st.readAll} accessibilityRole="button" accessibilityLabel="Mark all read" hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>Mark all read</Text></Pressable><Pressable onPress={clearRead} accessibilityRole="button" accessibilityLabel="Clear read pings" hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>Clear read</Text></Pressable></View>} />
+      <Header title="Pings" sub={`${unreadNotices(st.notices as any, vault)} unread`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><Pressable onPress={st.readAll} accessibilityRole="button" accessibilityLabel="Mark all read" hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>Mark all read</Text></Pressable><Pressable onPress={clearRead} accessibilityRole="button" accessibilityLabel="Clear read pings" hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>Clear read</Text></Pressable></View>} />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.lg }}>{['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => <Chip key={k} label={k[0].toUpperCase() + k.slice(1)} active={f === k} onPress={() => setF(k)} />)}</View>
       {list.map(n => (
         <Card key={n.id} style={{ marginBottom: 10, padding: 6, paddingHorizontal: 12, borderColor: n.read ? C.line : C.violet }} onPress={() => { st.readNotice(n.id); const m = (n as any).module; if (m === 'chat') switchModule(navigation, 'chat', n.route ? { screen: n.route, params: n.params } : undefined); else if (n.route && !REMOVED.has(n.route)) navigation.navigate(n.route, n.params); }}>

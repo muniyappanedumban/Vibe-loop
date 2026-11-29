@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { hushBadge, hushUnread, hushUnreadChats } from '../src/lib/counts.ts';
+import { glowUnread, hushBadge, hushUnread, hushUnreadChats, unreadNotices, visibleNotices } from '../src/lib/counts.ts';
 
 const c = (id: string, unread: number, o: object = {}) => ({ id, unread, ...o });
 const ALL = [c('a', 2), c('b', 3, { muted: true }), c('v', 5, { }), c('r', 7, { archived: true }), c('q', 11, { request: true })];
@@ -26,6 +26,25 @@ test('no other file adds up unread or uses the server total', () => {
     if (!/\.tsx?$/.test(f) || f.endsWith('lib/counts.ts')) continue;
     const s = readFileSync(`${src}/${f}`, 'utf8');
     if (/reduce\([^\n]{0,80}\.unread|\.filter\([^\n]{0,160}\.unread ?>|pulse\.chat|pulse\?\.chat/.test(s)) bad.push(f);
+  }
+  assert.deepEqual(bad, []);
+});
+
+const N = [{ id: 1, module: 'chat', params: { id: 'v' } }, { id: 2, module: 'chat', params: { convId: 'v' } }, { id: 3, module: 'chat', params: { id: 'a' } }, { id: 4, module: 'social', params: { id: 'post1' } }, { id: 5, module: 'chat', params: null }, { id: 6, module: 'chat', params: { id: 'v' }, read: true }];
+const ids = (x: any[]) => x.map(n => n.id);
+test('a notice about a vault chat is not listed or counted', () => { assert.deepEqual(ids(visibleNotices(N, ['v'])), [3, 4, 5]); assert.equal(unreadNotices(N, ['v']), 3); });
+test('before the vault is read no chat notice is listed', () => assert.deepEqual(ids(visibleNotices(N, null)), [4, 5]));
+test('empty vault lists everything', () => assert.equal(visibleNotices(N, []).length, 6));
+test('Glow bell leaves Hush notices out', () => assert.equal(glowUnread([...N, { module: 'social', read: true }, {}]), 2));
+test('older pages are asked for from the last notice, shown or not', () => assert.match(readFileSync(fileURLToPath(new URL('../src/screens/System.tsx', import.meta.url)), 'utf8'), /const last = every\[every\.length - 1\]/));
+test('odd params are safe', () => assert.equal(visibleNotices([{ params: 5 }, { params: 'v' }, { params: { id: 7 } }, { params: { id: ['v'] } }] as any, ['v']).length, 4));
+test('no screen lists or counts raw notices', () => {
+  const src = fileURLToPath(new URL('../src', import.meta.url)); const bad: string[] = [];
+  for (const f of readdirSync(src, { recursive: true }) as string[]) {
+    if (!/\.tsx$/.test(f)) continue;
+    for (const [i, l] of readFileSync(`${src}/${f}`, 'utf8').split('\n').entries())
+      if (/setState/.test(l)) continue;   // writes, not shown
+      else if (/(st|s|x)\.notices\.filter\(n => !n\.read/.test(l) || (/\bst\.notices\b/.test(l) && /\.map\(|const all = \[/.test(l) && !/visibleNotices|kind === 'approval'/.test(l))) bad.push(`${f}:${i + 1}`);
   }
   assert.deepEqual(bad, []);
 });

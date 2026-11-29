@@ -18,3 +18,13 @@ export function hushBadge(o: { convs: readonly CountConv[]; loaded: boolean; vau
   const d = o.pulse?.detail ?? {}; const rest = (d.requests ?? 0) + (d.notices ?? 0);
   return rest + (o.loaded ? hushUnread(o.convs, o.vault) : o.vault && !o.vault.length ? d.messages ?? 0 : 0);
 }
+
+export type CountNotice = { read?: boolean; module?: string; params?: unknown };
+/** The chat a notice is about, if any. */
+export const noticeChat = (n: { params?: unknown }): string | null => { const p = n.params as { convId?: unknown; id?: unknown } | null | undefined; const id = p?.convId ?? p?.id; return typeof id === 'string' ? id : null; };
+/** Notices that may be shown outside the vault. While the vault list has not been read, every chat notice stays hidden. */
+export const visibleNotices = <N extends CountNotice>(list: readonly N[], vault: VaultIds): N[] =>
+  list.filter(n => { const c = noticeChat(n); return vault ? !(c && vault.includes(c)) : !(n.module === 'chat' && c); });
+/** Glow's own number: Hush notices have theirs in Hush. */
+export const glowUnread = (list: readonly CountNotice[]): number => list.reduce((k, n) => k + (!n.read && n.module !== 'chat' ? 1 : 0), 0);
+export const unreadNotices = (list: readonly CountNotice[], vault: VaultIds): number => visibleNotices(list, vault).reduce((k, n) => k + (n.read ? 0 : 1), 0);

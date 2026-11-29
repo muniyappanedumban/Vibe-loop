@@ -7,7 +7,7 @@ import { useSession } from '../lib/api';
 import { useStore } from '../store/useStore';
 import { useChat } from '../chat/useChat';
 import { useVaultForCounts } from '../chat/vault';
-import { hushBadge } from '../lib/counts';
+import { glowUnread, hushBadge } from '../lib/counts';
 import { Icon } from './Icon';
 import { ChatIcon } from '../chat/ChatIcon';
 import { C, VIVID } from '../theme/tokens';
@@ -29,7 +29,7 @@ export function switchModule(nav0: any, m: 'social' | 'chat', then?: { screen: s
 }
 export const hopBackTarget = (m: 'social' | 'chat') => lastSpot[m];
 export function usePulse() {
-  const socialUnread = useStore(s => s.notices.filter(n => !n.read && (n as any).module !== 'chat').length);
+  const socialUnread = useStore(s => glowUnread(s.notices as any));
   const vault = useVaultForCounts(); const chatPulse = useChat(s => hushBadge({ convs: s.convs, loaded: s.ready, vault, pulse: s.pulse })); const focus = useChat(s => s.profile?.focus_social_muted);
   return { social: focus ? 0 : socialUnread, chat: chatPulse };
 }
