@@ -239,7 +239,7 @@ def _reconcile(db: Session, v: int) -> int:
     if not bad: return v
     for i in bad:
         if i.code in OWNER_APPROVED: i.price = OWNER_APPROVED[i.code]
-        elif status_of(i.section, i.code) == "approved": i.price = max(RANGE[META[i.section]["feeType"]][0], min(i.price, RANGE[META[i.section]["feeType"]][1]))
+        elif status_of(i.section, i.code) == "approved" and META[i.section]["feeType"] in RANGE: i.price = max(RANGE[META[i.section]["feeType"]][0], min(i.price, RANGE[META[i.section]["feeType"]][1]))
         else: i.active = False
         i.updated_at = M.now_ms()
     v += 1
