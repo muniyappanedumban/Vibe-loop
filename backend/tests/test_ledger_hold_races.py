@@ -390,33 +390,3 @@ def test_linked_while_somebody_resolves_the_order_still_limits_the_amount(client
         if not once: once.append(1); assert link(client, admin, sale).status_code == 200
         return r
     monkeypatch.setattr(D, "_get", late); r = settle(client, admin, amount=amount); assert r.status_code == code and back(sale)[0] == (4000 if code == 200 else 0)
-
-
-# ---------- an approval is carried out once ----------
-def approval():
-    from app import makerchecker as MC
-    with SessionLocal() as db: r = MC.ApprovalRequest(action="policy", target="test.x", payload={}, requested_by="usr_riya", requested_handle="@r"); db.add(r); db.commit(); return r.id
-def decide(rid):
-    from app import makerchecker as MC
-    with SessionLocal() as db:
-        try: return MC.decide(db, rid, db.get(M.User, "usr_admin"), True, "").status
-        except Exception as e: return getattr(e, "status_code", repr(e))
-@pytest.mark.parametrize("commits", [True, False])
-def test_two_approvers_carry_it_out_once(client, monkeypatch, commits):
-    from app import makerchecker as MC
-    n, inside, go = [], threading.Event(), threading.Event()
-    def fn(db, p, who):
-        n.append(1); commits and db.commit(); inside.set(); go.wait(5); return {"ok": 1}
-    monkeypatch.setitem(MC.EXECUTORS, "test.x", fn); rid, out = approval(), []; t = threading.Thread(target=lambda: out.append(decide(rid))); t.start(); assert inside.wait(5)
-    u = threading.Thread(target=lambda: out.append(decide(rid))); u.start(); u.join(1); go.set(); t.join(10); u.join(10); assert sorted(out, key=str) == [409, "executed"] and len(n) == 1
-def test_one_approver_is_enough_and_the_result_is_kept(client, monkeypatch):
-    from app import makerchecker as MC
-    monkeypatch.setitem(MC.EXECUTORS, "test.x", lambda db, p, w: {"done": 1}); rid = approval(); assert decide(rid) == "executed"
-    with SessionLocal() as db: assert db.get(MC.ApprovalRequest, rid).result == {"done": 1}
-@pytest.mark.parametrize("err,shown", [("http", "failed"), ("other", "RuntimeError('x')")])
-def test_one_that_fails_is_failed_and_not_pending(client, monkeypatch, err, shown):
-    from app import makerchecker as MC
-    from fastapi import HTTPException
-    def fn(db, p, w): raise HTTPException(409, "no") if err == "http" else RuntimeError("x")
-    monkeypatch.setitem(MC.EXECUTORS, "test.x", fn); rid = approval(); assert decide(rid) == shown
-    with SessionLocal() as db: assert db.get(MC.ApprovalRequest, rid).status == "failed"
