@@ -114,7 +114,8 @@ def step_up(b: StepIn, req: Request, u: M.User = Depends(current_user_any), db: 
     audit(db, u.handle, "auth.step_up" + ("" if ok else "_failed"), b.scope); db.commit()
     if not ok:
         from .routes_security import ONCE
-        raise HTTPException(401, {"code": "step_up_wrong", "message": "That didn't match — try again" + (f". {ONCE}" if b.totp and not b.password else "")})
+        from fastapi.responses import JSONResponse   # the words stay a plain "detail" (app 206 shows them); the code beside it tells it from an expired token
+        return JSONResponse({"detail": "That didn't match — try again" + (f". {ONCE}" if b.totp and not b.password else ""), "code": "step_up_wrong"}, status_code=401)
     exp = int(time.time()) + STEP_TTL
     return {"stepUpToken": _token(u.id, u.token_version or 0, b.scope, exp), "scope": b.scope, "expiresIn": STEP_TTL}
 

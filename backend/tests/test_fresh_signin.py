@@ -141,9 +141,9 @@ def test_a_suspended_person_reaches_their_export_and_nothing_else(client, on):
     assert client.get("/me/export", headers={**h, "X-Step-Up": tok}).status_code == 200 and client.get("/me", headers={**h, "X-Step-Up": tok}).status_code == 403
 def test_a_wrong_answer_has_its_own_code(client):
     h = bearer(enter(client)["token"]); r = client.post("/me/step-up", headers=h, json={"scope": "export", "password": "wrong"})
-    assert r.status_code == 401 and r.json()["detail"]["code"] == "step_up_wrong" and "try again" in r.json()["detail"]["message"]
+    assert r.status_code == 401 and r.json()["code"] == "step_up_wrong" and "try again" in r.json()["detail"]
     c = decode_access(h["Authorization"][7:]); dead = bearer(sign({**c, "exp": int(time.time()) - 900}))
-    r = client.post("/me/step-up", headers=dead, json={"scope": "export", "password": seed.DEMO_PASSWORD}); assert r.status_code == 401 and isinstance(r.json()["detail"], str)
+    r = client.post("/me/step-up", headers=dead, json={"scope": "export", "password": seed.DEMO_PASSWORD}); assert r.status_code == 401 and "code" not in r.json()
 @pytest.mark.parametrize("bad", ["x", "5", [], {}, 1.5, True, -1, int(time.time()) + 10_000])
 def test_a_stored_time_that_cant_be_read_still_renews(client, bad):
     p = enter(client); sid = RT.sid_of(p["token"])
@@ -154,3 +154,18 @@ def test_googles_answer_proves_only_when_it_is_new(ago, ok):
     from app.google_signin import _just_now
     t = None if ago is None else ago if isinstance(ago, (str, bool)) else time.time() - ago
     assert _just_now({"iat": t}) is ok
+
+def test_what_app_206_sees(client, on):
+    """206's sheet knows password, totp and email_code, sends channel "email", and shows a "detail" only when it is text."""
+    h = stale(client, "riya@vibeloop.app"); need = client.get("/me/export", headers=h).json()["detail"]
+    assert need["code"] == "step_up_required" and need["scope"] == "export" and need["methods"][0] == "password" and "email_code" in need["methods"]
+    wrong = client.post("/me/step-up", headers=h, json={"scope": "export", "password": "no"}); assert wrong.status_code == 401 and isinstance(wrong.json()["detail"], str)
+    code = client.post("/me/step-up/code", headers=h, json={"scope": "export", "channel": "email"}).json()["demoCode"]
+    tok = client.post("/me/step-up", headers=h, json={"scope": "export", "code": code, "channel": "email"}).json()["stepUpToken"]
+    assert client.get("/me/export", headers={**h, "x-step-up": tok}).status_code == 200
+def test_app_206_renews_after_a_wrong_password_and_may_still_confirm(client, on):
+    """206 takes every 401 for an expired token: it renews once and sends the same wrong password again. Nobody is signed out by the server."""
+    p = enter(client); age(p, 999); p = renew(client, p); bad = {"scope": "export", "password": "no"}
+    assert client.post("/me/step-up", headers=bearer(p["token"]), json=bad).status_code == 401
+    p = renew(client, p); assert client.post("/me/step-up", headers=bearer(p["token"]), json=bad).status_code == 401
+    assert client.post("/me/step-up", headers=bearer(p["token"]), json={"scope": "export", "password": seed.DEMO_PASSWORD}).status_code == 200

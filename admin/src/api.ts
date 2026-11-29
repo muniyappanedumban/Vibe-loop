@@ -63,8 +63,8 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
       }
       throw new ApiError(need.message ?? "Confirm it's you to continue", 401);  // not a sign-out
     }
-    const msg = typeof d === 'string' ? d : d && typeof d === 'object' && 'message' in d ? String((d as { message: unknown }).message) : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg ?? JSON.stringify(x)).join('; ') : `Request failed (${res.status})`;
-    const wrong = d && typeof d === 'object' && (d as { code?: string }).code === 'step_up_wrong';   // a wrong password in the sheet isn't a sign-out; an expired token is
+    const msg = typeof d === 'string' ? d : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg ?? JSON.stringify(x)).join('; ') : `Request failed (${res.status})`;
+    const wrong = (data as { code?: string } | null)?.code === 'step_up_wrong';   // a wrong password in the sheet isn't a sign-out; an expired token is
     if (res.status === 401 && tok && !wrong && getToken() === tok) setSession(null);   // a late answer to an earlier sign-in ends nobody else's
     const ra = Number(res.headers.get('Retry-After'));
     throw new ApiError(msg, res.status, Number.isFinite(ra) && ra > 0 ? ra : null);

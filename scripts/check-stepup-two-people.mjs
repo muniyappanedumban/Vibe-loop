@@ -13,7 +13,7 @@ for(const app of ['web','admin']){
  x=await run(()=>{st.set(key,'B');return'SB'});ok(app+' second person confirms: nothing is sent',x.r instanceof Error&&x.sent.length===1&&st.get(key)==='B');
  x=await run(()=>{st.delete(key);return'S'});ok(app+' signed out while asked: nothing is sent',x.r instanceof Error&&x.sent.length===1);
  x=await run(()=>null);ok(app+' cancelled: refused, still signed in',x.r instanceof Error&&x.sent.length===1&&st.get(key)==='A');
- st.set(key,'A');globalThis.fetch=async()=>J(401,{detail:{code:'step_up_wrong',message:'no'}});try{await m.api('/me/step-up',{method:'POST',body:{}})}catch(e){ok(app+' wrong password: own words, signed in',e.message==='no'&&st.get(key)==='A')}
+ st.set(key,'A');globalThis.fetch=async()=>J(401,{detail:'no',code:'step_up_wrong'});try{await m.api('/me/step-up',{method:'POST',body:{}})}catch(e){ok(app+' wrong password: own words, signed in',e.message==='no'&&st.get(key)==='A')}
  globalThis.fetch=async()=>{st.set(key,'B');return J(401,{detail:'Session expired'})};st.set(key,'A');try{await m.api('/me')}catch{}ok(app+' late 401 of A leaves B signed in',st.get(key)==='B');
  globalThis.fetch=async()=>J(401,{detail:'Session expired'});st.set(key,'A');try{await m.api('/me/step-up',{method:'POST',body:{}})}catch{}ok(app+' expired in the sheet: signed out',!st.get(key));
  if(app==='web'){st.set(key,'A');let n=0;globalThis.fetch=async()=>{n++;return J(401,need)};m.setStepUpHandler(async()=>{st.set(key,'B');return'S'});let e;try{await m.download('/d','f')}catch(x){e=x}ok('web download: second person gets nothing',e&&n===1)}
