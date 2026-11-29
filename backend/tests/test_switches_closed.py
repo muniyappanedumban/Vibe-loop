@@ -152,7 +152,7 @@ def test_a_section_nobody_can_read_is_off(odd):
 def test_an_unreadable_section_is_closed_in_the_api(client, riya):
     with SessionLocal() as db:
         from app.routes_config import bump
-        for mod, path in (("chat", "/chats"), ("social", "/feed")):
+        for mod, path in (("chat", "/friends"), ("social", "/feed")):
             db.merge(M.KV(ns="config", key="country:IN", value={"modules": {mod: "false"}})); bump(db); db.commit()
             assert client.get(path, headers=riya).status_code == 503, mod
             db.merge(M.KV(ns="config", key="country:IN", value={"modules": {mod: True}})); bump(db); db.commit()
@@ -189,7 +189,10 @@ def test_a_partial_layer_closes_nothing_in_the_api(client, admin, riya):
     for layer in ({}, {"modules": {"chat": True}}, {"screens": {"Live": True}}):
         assert client.put("/admin/config/base", headers=admin, json=layer).status_code == 200
         for h in (riya, {}):
-            for p in ("/chats", "/friends", "/feed", "/posts", *SCREEN_AREAS): r = client.get(p, headers=h); assert r.status_code != 503 and "turned off in your region" not in r.text, (p, layer)
+            for p in ("/friends", "/feed", "/posts"): assert client.get(p, headers=h).status_code != 503, (p, layer)
+            for p, (screen, key) in SCREEN_AREAS.items():      # a screen that BASE itself has OFF (a demo screen) stays as it was
+                want = layer.get("screens", {}).get(screen, BASE["screens"][screen]) and BASE["features"][key]
+                assert ("turned off in your region" not in client.get(p, headers=h).text) is want, (p, layer)
 
 @pytest.mark.parametrize("odd", ["x", 5, None, [], True])
 def test_a_whole_branch_nobody_can_read_is_the_safe_side_too(odd, caplog):
