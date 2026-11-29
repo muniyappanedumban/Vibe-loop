@@ -2,7 +2,7 @@
 draft → (another marketing staff member approves) → scheduled → sent by the background loop at send_at (or at once).
 Segment: {countries?: [ISO2], states?: [code], includeTeens: bool (default false), audience?: "all"|"creators"}.
 Staff and suspended accounts are never targeted. Delivery = in-app notice (kind "campaign", params.campaign=id) and,
-if push is on, a push through push.queue (which honours each user's push prefs and quiet hours).
+if push is on, a push made from that notice after commit (push.queue_notice; it honours each user's push prefs and quiet hours).
 Consent: only accounts that currently agree to marketing (ENT-11 consent record, current version) are targeted.
 Throttle: one campaign per user per 24h (users who got one in the last day are skipped). Max audience 200k per send.
 Stats: targeted, opened (notices read)."""
@@ -68,10 +68,9 @@ def audience(db: Session, seg: dict, now: int) -> list[str]:
 def send(db: Session, c: Campaign) -> int:
     now = M.now_ms(); ids = audience(db, c.segment or {}, now)
     c.status = "sending"; db.flush()
-    from . import push
     for uid in ids:
-        n = M.Notice(user_id=uid, kind="campaign", title=c.title, body=c.body, route=c.route, params={"campaign": c.id}); db.add(n)
-        if c.push: push.queue(uid, "campaign", c.title, c.body, {"route": c.route, "campaign": c.id})
+        n = M.Notice(user_id=uid, kind="campaign", title=c.title, body=c.body, route=c.route, params={"campaign": c.id, "push": bool(c.push)}); db.add(n)
+        # No push.queue here: the notice itself becomes the one push, after commit, and only when params.push is on (push.queue_notice).
     c.status, c.sent_at, c.targeted = "sent", now, len(ids)
     audit(db, f"campaign:{c.approved_by}", "campaign.sent", f"{c.id} targeted {len(ids)}")
     return len(ids)

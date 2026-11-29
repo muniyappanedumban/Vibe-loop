@@ -38,7 +38,7 @@ def dead_letter(db: Session, source: str, ref: str, payload: dict, error: str):
 def _retry_push(p: dict) -> bool:
     """Re-send through the normal path (all user switches and quiet hours are re-checked). True when Expo accepted it."""
     from . import push
-    return push.send_now(p["uid"], p["kind"], p["title"], p["body"], p.get("data") or {}, module=p.get("module"))
+    return push.send_now(p["uid"], p["kind"], p["title"], p["body"], p.get("data") or {}, module=p.get("module"), token=p.get("token"))
 
 HANDLERS: dict[str, Callable[[dict], bool]] = {"push": _retry_push}
 

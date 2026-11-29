@@ -62,14 +62,18 @@ def hush_gate(db, u: M.User, kind: str, data: dict):
 
 def queue_notice(uid: str, n: dict):
     """Called after commit for every new Notice — decides in the worker whether it becomes a push."""
+    if n.get("kind") == "campaign" and not (n.get("params") or {}).get("push"): return   # in-app only
     if n.get("kind") in PUSH_KINDS: _submit(_send_notice, uid, n)
 
 def queue(uid: str, kind: str, title: str, body: str, data: dict | None = None, force: bool = False): _submit(_send, uid, kind, title, body, data or {}, force)
 
 def _send_notice(uid: str, n: dict):
-    _send(uid, n["kind"], n["title"], n.get("body") or "", {"route": n.get("route"), "params": n.get("params"), "kind": n["kind"], "noticeId": n.get("id")}, False, n.get("module"))
+    data = {"route": n.get("route"), "params": n.get("params"), "kind": n["kind"], "noticeId": n.get("id")}
+    # a campaign keeps the old push's settings (no module, and the campaign id its delivery report counts by)
+    if n["kind"] == "campaign": data["campaign"] = (n.get("params") or {}).get("campaign")
+    _send(uid, n["kind"], n["title"], n.get("body") or "", data, False, None if n["kind"] == "campaign" else n.get("module"))
 
-def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None, _retrying: bool = False):
+def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None, _retrying: bool = False, _only: str | None = None):
     db = SessionLocal()
     # EM-16-047/060/063: campaign pushes record why a person got nothing (no device, push off, quiet hours, …) so reports
     # never claim delivery to every device. Other kinds (chat etc.) stay unlogged on skip to keep push_sends small.
@@ -79,6 +83,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             db.add(M.PushSend(user_id=uid, kind=rec, provider="-", status="skipped", error=why)); db.commit()
     try:
         toks = db.scalars(select(M.PushToken).where(M.PushToken.user_id == uid)).all()
+        if _only: toks = [t for t in toks if t.token == _only]   # a retry goes to the device that failed, never to one that already got it
         if not toks: return skip("no_device")
         u = db.get(M.User, uid)
         if not u or u.suspended: return skip("account_unavailable")
@@ -128,7 +133,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
                 if errc == "DeviceNotRegistered": db.execute(delete(M.PushToken).where(M.PushToken.token == t.token))
                 elif not ok and not _retrying:   # EM-21-031: temporary failure -> dead-letter queue, retried with backoff
                     from .deadletter import dead_letter
-                    dead_letter(db, "push", f"{uid}:{kind}", {"uid": uid, "kind": kind, "title": title, "body": body, "data": data, "module": module}, errc)
+                    dead_letter(db, "push", f"{uid}:{kind}", {"uid": uid, "kind": kind, "title": title, "body": body, "data": data, "module": module, "token": t.token}, errc)
                 if ok and tk.get("id"): pending.append((row, tk["id"], t.token))
             db.flush()
             if pending and not SYNC: POOL.submit(_receipts, [(r.id, tid, tok) for r, tid, tok in pending], hdr)   # tests call _receipts directly
@@ -221,11 +226,11 @@ def push_test(b: TestIn, a: M.User = Depends(STAFF), db: Session = Depends(get_d
     return {"queued": bool(n), "tokens": n, "message": f"Queued to {n} device(s) — check Push Center for the result" if n else "That user has no push tokens yet"}
 
 
-def send_now(uid: str, kind: str, title: str, body: str, data: dict, module: str | None = None) -> bool:
+def send_now(uid: str, kind: str, title: str, body: str, data: dict, module: str | None = None, token: str | None = None) -> bool:
     """EM-21-031 retry path: send synchronously; True if Expo accepted at least one device (no new dead letter on failure)."""
     from .db import SessionLocal
     with SessionLocal() as db:
         before = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == uid, M.PushSend.status == "sent")) or 0
-    _send(uid, kind, title, body, data, module=module, _retrying=True)
+    _send(uid, kind, title, body, data, module=module, _retrying=True, _only=token)
     with SessionLocal() as db:
         return (db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == uid, M.PushSend.status == "sent")) or 0) > before
