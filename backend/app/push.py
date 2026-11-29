@@ -100,7 +100,8 @@ def slot(v: dict, now: int, per_hour: int | None = None) -> tuple[int | None, di
     return held, {"at": at + [now], "held": 0}
 
 BYE = ("You were signed out on this phone", "If this wasn't you, secure your account.")
-BYES = {"out": BYE, "deleting": ("Your VibeLoop account is set to be deleted", "If this wasn't you, sign in to stop it."), "deleted": ("VibeLoop", "Your VibeLoop account was deleted.")}
+BYES = {"out": BYE, "deleting": ("Your VibeLoop account is set to be deleted", "If this wasn't you, sign in to stop it."), "deleted": ("VibeLoop", "Your VibeLoop account was deleted."),
+        "email": ("Your VibeLoop sign-in email was changed", "If this wasn't you, secure your account.")}
 def farewell(uid: str, tokens: list[str], words: str = "out"): _submit(_farewell, uid, tokens, words)
 def _farewell(uid: str, tokens: list[str], words: str = "out"):
     """The last line a phone gets when someone else ended its sign-in (session_end). Fixed words, no data. Limited PER PHONE: one person's made-up tokens
@@ -112,8 +113,11 @@ def _farewell(uid: str, tokens: list[str], words: str = "out"):
         except Exception as e: log.warning("security push limit not checked (%s)", type(e).__name__); return True
     db = SessionLocal()
     try:
-        there = set(db.scalars(select(M.PushToken.token).where(M.PushToken.token.in_(tokens)))); db.rollback()   # not deleted after all, or registered again
-        tokens = [t for t in tokens if t not in there and free(t)][:20]
+        rows = dict(db.execute(select(M.PushToken.token, M.PushToken.user_id).where(M.PushToken.token.in_(tokens))).all()); db.rollback()
+        # A phone that was dropped: its row is gone (here: not deleted after all, or registered again). A phone that stays: not someone else's since.
+        tokens = [t for t in tokens if (rows.get(t, uid) == uid if words == "email" else t not in rows)]
+        if words != "deleted": tokens = [t for t in tokens if free(t)]   # of a deleted person nothing is written: no limit row, no send record
+        tokens = tokens[:20]
         if not tokens: return
         from .routes_integrations import get_config
         cfg = get_config(db, "expo") or {}; hdr = {"Accept": "application/json", "Content-Type": "application/json"}
@@ -123,7 +127,7 @@ def _farewell(uid: str, tokens: list[str], words: str = "out"):
             r = httpx.post(EXPO_URL, json=msgs, headers=hdr, timeout=10); tk = (r.json() or {}).get("data") if r.status_code == 200 else None
             if not isinstance(tk, list): tk = [{"message": f"HTTP {r.status_code}"}] * len(msgs)
         except (httpx.HTTPError, ValueError) as e: tk = [{"message": f"Expo unreachable ({type(e).__name__})"}] * len(msgs)
-        for x in (tk + [{"message": "no ticket"}] * len(msgs))[:len(msgs)]:
+        for x in [] if words == "deleted" else (tk + [{"message": "no ticket"}] * len(msgs))[:len(msgs)]:
             ok = isinstance(x, dict) and x.get("status") == "ok"
             db.add(M.PushSend(user_id=uid, kind="security", provider="expo", status="sent" if ok else "failed", error="" if ok else str((x.get("message") if isinstance(x, dict) else None) or "error")[:300]))
         db.commit()

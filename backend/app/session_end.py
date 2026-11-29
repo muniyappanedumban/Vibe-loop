@@ -73,6 +73,8 @@ def phones_of(db: Session, uid: str, sid: str | None) -> list[dict]:
     db.scalar(select(M.AuthSession.id).where(M.AuthSession.id == sid).with_for_update())   # a registration with the old sign-in has either landed before this, or waits and is refused
     return [{"token": t.token, "user_id": uid, "platform": t.platform, "provider": t.provider} for t in db.scalars(select(M.PushToken).where(M.PushToken.user_id == uid, M.PushToken.session_id == sid))]
 
-def move_phones(db: Session, phones: list[dict], sid: str | None):
+def move_phones(db: Session, phones: list[dict], sid: str | None, words: str | None = None):
+    """words: these phones stay signed in and get this line instead of the farewell."""
+    if phones and words and (toks := [p["token"] for p in phones if p["provider"] == "expo"]): db.info.setdefault("vl_bye", []).append((phones[0]["user_id"], toks, words))
     for p in phones:
         if sid and not db.scalar(select(M.PushToken.token).where(M.PushToken.token == p["token"])): db.add(M.PushToken(**p, session_id=sid))

@@ -193,13 +193,15 @@ def test_bye_revoke_others(client, three, bye): client.post("/me/sessions/revoke
 def test_bye_staff(client, three, bye, admin): client.post(f"/admin/users/{UID}/sessions/revoke", headers=admin); assert bye[1]() == ["1", "2", "old"]
 def test_bye_2fa_reset(client, three, bye, admin): client.post(f"/admin/users/{UID}/2fa-reset", headers=admin); assert bye[1]() == ["1", "2", "old"]
 def test_no_bye_for_an_own_sign_out(client, three, bye): client.post("/auth/logout", headers=three[0]); assert bye[1]() == []
-def test_no_bye_when_revoking_oneself(client, three, bye): client.delete(f"/me/sessions/{sid(three[0])}", headers=three[0]); assert "1" not in bye[1]()
+def test_bye_also_when_the_own_session_is_revoked_from_the_list(client, three, bye): client.delete(f"/me/sessions/{sid(three[0])}", headers=three[0]); assert bye[1]() == ["1", "old"]
 @pytest.mark.parametrize("grace", [7, 0])
 def test_bye_when_an_erasure_is_asked_for(client, three, bye, monkeypatch, grace):
     from app import routes_trust as RT
     real = RT.ua; monkeypatch.setattr(RT, "ua", lambda db, k: grace if k == "privacy.deletionGraceDays" else real(db, k))
     r = client.post("/me/delete", headers=three[0], json={"confirm": client.get("/me", headers=three[0]).json()["handle"]}); assert r.status_code == 200, r.text
-    assert bye[1]() == ["2", "old"] and {(m["title"], m["body"]) for m in bye[0]} == {push.BYES["deleting" if grace else "deleted"]}
+    assert bye[1]() == ["1", "2", "old"] and {(m["title"], m["body"]) for m in bye[0]} == {push.BYES["deleting" if grace else "deleted"]}   # a copied sign-in shares phone 1's session
+    if not grace:
+        with SessionLocal() as db: assert not db.scalars(select(M.PushSend).where(M.PushSend.user_id == UID)).all() and not db.scalars(select(M.KV).where(M.KV.ns == "sec_push")).all()
 
 def test_the_hourly_purge_tells_nobody(client, three, bye):
     from app.routes_trust import purge_user
@@ -276,6 +278,17 @@ def test_email_change_keeps_this_phone_under_its_new_sign_in(client, three):
     assert tokens() == ["1"]
     with SessionLocal() as db: assert db.get(M.PushToken, T % "1").session_id == new
     src = (APP / "routes_recovery.py").read_text(); i = src.index("def change_confirm"); assert src.index("phones_of(db", i) < src.index("_signout_others(db", i) < src.index("start_session(db", i) < src.index("move_phones(db", i)
+
+@pytest.mark.parametrize("late", [False, True])
+def test_email_change_tells_the_asking_phone_its_own_line_whenever_the_worker_runs(client, three, bye, monkeypatch, late):
+    q = []
+    if late: monkeypatch.setattr(push, "_submit", lambda fn, *x: q.append((fn, x)))
+    with SessionLocal() as db:
+        mine = session_end.phones_of(db, UID, sid(three[0])); session_end.end(db, UID, by=sid(three[0])); db.commit()
+        s = M.AuthSession(user_id=UID, device_id="d", device_name="d", ip=""); db.add(s); db.flush(); session_end.move_phones(db, mine, s.id, words="email"); db.commit()
+    for fn, x in q: fn(*x)
+    got = sorted((re.search(r"ses(\w+)", m["to"]).group(1), m["title"]) for m in bye[0])
+    assert got == [("1", push.BYES["email"][0]), ("2", push.BYE[0]), ("old", push.BYE[0])] and tokens() == ["1"]
 
 def test_a_session_made_before_end_ends_too(client, three):
     with SessionLocal() as db:
