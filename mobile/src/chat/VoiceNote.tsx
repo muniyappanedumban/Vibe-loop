@@ -28,14 +28,14 @@ export function VoicePlayer({ uri, me, durationSec }: { uri: string; me: boolean
   const fg = me ? '#fff' : CC.ink; const pct = st.duration ? (st.currentTime / st.duration) * 100 : 0;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 220 }}>
-      <Pressable onPress={() => (st.playing ? player.pause() : (st.currentTime >= (st.duration || 0) - 0.1 && player.seekTo(0), player.play()))} accessibilityLabel={st.playing ? 'Pause voice note' : 'Play voice note'} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: me ? 'rgba(255,255,255,.2)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable accessibilityRole="button" onPress={() => (st.playing ? player.pause() : (st.currentTime >= (st.duration || 0) - 0.1 && player.seekTo(0), player.play()))} accessibilityLabel={st.playing ? 'Pause voice note' : 'Play voice note'} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: me ? 'rgba(255,255,255,.2)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}>
         <ChatIcon name={st.playing ? 'mute' : 'mic'} size={18} color={me ? '#fff' : CC.teal} />
       </Pressable>
       <View style={{ flex: 1 }}>
         <View style={{ height: 4, borderRadius: 2, backgroundColor: me ? 'rgba(255,255,255,.3)' : CC.line }}><View style={{ width: `${pct}%`, height: 4, borderRadius: 2, backgroundColor: me ? '#fff' : CC.teal }} /></View>
         <Text style={{ color: fg, fontSize: 11, marginTop: 4 }}>{Math.round(st.currentTime || 0)}s / {Math.round(st.duration || durationSec || 0)}s</Text>
       </View>
-      <Pressable onPress={() => setRate(r => (r === 1 ? 1.5 : r === 1.5 ? 2 : 1))} accessibilityLabel="Voice speed"><Text style={{ color: fg, fontWeight: '700' }}>{rate}×</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => setRate(r => (r === 1 ? 1.5 : r === 1.5 ? 2 : 1))} accessibilityLabel="Voice speed"><Text style={{ color: fg, fontWeight: '700' }}>{rate}×</Text></Pressable>
     </View>
   );
 }

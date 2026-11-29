@@ -183,7 +183,7 @@ function RightsForm({ d, set }: { d: Decl; set: (d: Decl) => void }) {
       {d.kind === 'licensed' || d.kind === 'permission' ? <Field placeholder="Licence name (e.g. CC BY 4.0, or your licence)" value={d.licenseName} onChangeText={v => set({ ...d, licenseName: v })} maxLength={120} /> : null}
       {d.kind === 'permission' ? <Field placeholder="Where the permission is recorded (link or reference)" value={d.evidenceRef} onChangeText={v => set({ ...d, evidenceRef: v })} maxLength={300} autoCapitalize="none" /> : null}
       <Field placeholder="In a sentence: who made it and how you can use it" value={d.statement} onChangeText={v => set({ ...d, statement: v })} maxLength={2000} multiline />
-      <Pressable onPress={() => set({ ...d, agree: !d.agree })} accessibilityRole="checkbox" accessibilityState={{ checked: d.agree }} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 6 }}>
+      <Pressable onPress={() => set({ ...d, agree: !d.agree })} accessibilityRole="checkbox" accessibilityState={{ checked: d.agree }} aria-checked={d.agree} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 6 }}>
         <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 2, borderColor: C.violet, backgroundColor: d.agree ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{d.agree ? <Icon name="check" size={12} color="#fff" /> : null}</View>
         <Text style={{ flex: 1, color: C.inkSoft, fontSize: 12 }}>This is true. Sounds are checked before others can use them; non-commercial or no-derivatives licences (CC BY-NC / BY-ND) aren't accepted.</Text>
       </Pressable>
