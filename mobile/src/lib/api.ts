@@ -87,7 +87,7 @@ export async function refreshAccess(): Promise<string | null> {
 export async function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false): Promise<T> {
   const { apiUrl, token, activeId } = useSession.getState();
   const same = () => useSession.getState().activeId === activeId;   // a waiting request belongs to the account it was started in
-  const over = () => new ApiError(401, 'You changed accounts meanwhile. Nothing was sent.');
+  const over = () => new ApiError(0, 'You changed accounts meanwhile. Nothing was sent.');
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs); const t0 = Date.now();
   try {
     const r = await fetch(apiUrl + path, { method, signal: ctl.signal, headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION, 'x-device-id': DEVICE_ID || (await loadDeviceId()), 'x-device-name': DEVICE_NAME, ...(stepUp ? { 'x-step-up': stepUp } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
