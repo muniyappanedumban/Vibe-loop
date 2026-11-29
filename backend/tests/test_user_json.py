@@ -118,6 +118,12 @@ def test_unit_wrong_types_are_refused_without_repeating_the_value():
         assert e.value.status_code == 422 and "s3cret" not in str(e.value.detail) and k in e.value.detail
 
 
+def test_unit_keys_with_their_own_route_are_left_to_it():
+    from app.user_json import accept
+    assert accept("settings", {"nominee": {"name": "x"}, "personalization": {"crossModule": True}, "a": 1}) == {"a": 1}
+    assert accept("social", {"adPrefs": {"personalized": True}, "vibe": "chill"}) == {"vibe": "chill"}
+
+
 def test_the_repair_finds_exactly_the_bad_rows_and_changes_nothing_by_itself(monkeypatch, capsys):
     import scripts.repair_user_json as R
     rows = {"good": ({"hush": {"whoCanCall": "nobody"}}, {}), "bad1": ({"hush": "SECRET", "keep": 1}, {}), "bad2": ({}, {"privacy": []}), "bad3": ([], "x")}
@@ -171,3 +177,12 @@ def test_writes_refuse_wrong_types_and_keep_the_old_value(client, riya):
 def test_the_app_is_not_refused(client, riya):
     for b in APP: assert client.put("/settings", headers=riya, json=b).status_code == 200, b
     for b in SOC: assert client.put("/social-prefs", headers=riya, json=b).status_code == 200, b
+
+
+def test_only_the_audited_routes_write_these(client, riya):
+    client.put("/settings", headers=riya, json={"nominee": {"name": "x", "relationship": "y", "contact": "zzzzz"}, "personalization": {"crossModule": True}})
+    client.put("/social-prefs", headers=riya, json={"adPrefs": {"personalized": False}})
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); assert "nominee" not in u.settings and "personalization" not in u.settings and "adPrefs" not in u.social
+    assert client.put("/me/personalization", headers=riya, json={"crossModule": True}).json()["crossModule"] is True
+    assert client.put("/settings", headers=riya, json={"personalization": {"crossModule": False}, "language": "en"}).status_code == 200   # an old echo changes nothing
+    with SessionLocal() as db: assert db.get(M.User, "usr_riya").settings["personalization"]["crossModule"] is True

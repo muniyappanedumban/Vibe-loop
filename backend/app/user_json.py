@@ -91,10 +91,14 @@ class Clean(TypeDecorator):
     def process_result_value(self, value, dialect): return clean(self.kind, value)
 
 
+# Kept by their own validated, audited routes. The free-form writers leave them alone (dropped, not refused: older builds echo everything back).
+OWN_ROUTE = {"settings": {"nominee", "personalization"}, "social": {"adPrefs"}}
+
+
 def accept(kind: str, d: dict) -> dict:
     """What a free-form write may store. Raises 422 for a wrong type."""
     from fastapi import HTTPException
-    d = dict(d)
+    d = {k: v for k, v in d.items() if k not in OWN_ROUTE[kind]}
     # Early app builds keep quiet hours as a plain yes/no in their local store; the server keeps {on, from, to}, changed in Hush settings.
     if kind == "settings" and isinstance(d.get("quietHours"), bool): d.pop("quietHours")
     if bad := problem(kind, d): raise HTTPException(422, f"{bad}: wrong type")
