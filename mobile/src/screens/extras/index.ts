@@ -42,6 +42,9 @@ Object.assign(ADDON_SCREENS, { LiveRoom });
 // Post archive (EM-13-022)
 import { PostArchive } from '../PostArchive';
 Object.assign(ADDON_SCREENS, { PostArchive });
+// Hush privacy checkup (EM-12-059)
+import { PrivacyCheckup } from '../../chat/screens/PrivacyCheckup';
+Object.assign(ADDON_SCREENS, { PrivacyCheckup });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
@@ -52,6 +55,9 @@ Object.assign(ADDON_SCREENS, { DeactivateAccount });
 // Helpdesk article (EM-08, #343)
 import { HelpArticle } from '../Hub';
 Object.assign(ADDON_SCREENS, { HelpArticle });
+// Vibe Desk support tickets (EM-07, #337)
+import { ContactSupport, SupportTicket } from '../SupportTickets';
+Object.assign(ADDON_SCREENS, { ContactSupport, SupportTicket });
 // Cutroom · Join clips (#49)
 import { JoinClips } from '../JoinClips';
 Object.assign(ADDON_SCREENS, { JoinClips });
@@ -93,3 +99,25 @@ ADDON_ENTRIES.push({ route: 'SafeSearch', title: 'Safe search', sub: 'Keep sensi
 // Duets (EM-13-052, API dendo-01 task/duet-dendo-01)
 import { Duet, DuetSettings } from '../Duet';
 Object.assign(ADDON_SCREENS, { Duet, DuetSettings });
+
+// Recall — recently viewed (EM-14-009)
+import { Recall } from '../Recall';
+Object.assign(ADDON_SCREENS, { Recall });
+
+// Collab requests (EM-13-111)
+import { CollabRequests } from '../CollabRequests';
+Object.assign(ADDON_SCREENS, { CollabRequests });
+// Hush call links (EM-12-043, 1:1; group-call link is in Group info)
+import { CallLinks, CallLinkOpen } from '../../chat/screens/CallLinks';
+Object.assign(ADDON_SCREENS, { CallLinks, CallLinkOpen });
+ADDON_ENTRIES.push({ route: 'CallLinks', title: 'Call links', sub: 'Let someone call you for a while', icon: 'link', module: 'hush', flag: 'hush.callLinks' });
+// Social roadmap originals (vlq #248): Secret Cheer, First 100 Club, Color Day, 60-Second Fame
+import { Cheers, First100, ColorDay, Fame } from '../SocOriginals';
+Object.assign(ADDON_SCREENS, { Cheers, First100, ColorDay, Fame });
+// Service status (EM-17-128)
+import { ServiceStatus } from '../ServiceStatus';
+Object.assign(ADDON_SCREENS, { ServiceStatus });
+
+// vlq #374 Me page sections (own line)
+import { MeSection, Saved } from '../MeSections';
+Object.assign(ADDON_SCREENS, { MeSection, Saved });

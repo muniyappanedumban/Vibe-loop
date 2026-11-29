@@ -200,9 +200,9 @@ def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = N
                                 or_(M.ChatMsg.send_at == None, M.ChatMsg.send_at <= now, M.ChatMsg.sender == u.id))  # noqa: E711
     if before is not None:
         q = q.where(or_(M.ChatMsg.at < before, and_(M.ChatMsg.at == before, M.ChatMsg.id < beforeId))) if beforeId else q.where(M.ChatMsg.at < before)
+    hidden = list(((c.state or {}).get(u.id) or {}).get("hidden") or [])  # V7: "Delete for me"
+    if hidden: q = q.where(M.ChatMsg.id.notin_(hidden))   # before the limit: a short page must mean "nothing older"
     msgs = list(reversed(db.scalars(q.order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(limit)).all()))
-    hidden = set(((c.state or {}).get(u.id) or {}).get("hidden") or [])  # V7: "Delete for me"
-    if hidden: msgs = [m for m in msgs if m.id not in hidden]
     from .realtime import feature, publish
     rr = feature(db, u, "readReceipts")
     newly = {}
@@ -266,13 +266,13 @@ def add_message(db: Session, c: M.Conv, u: M.User, kind: str, text: str, **kw) -
             if t != u.id and not my_state(c, t).get("muted"):
                 body = {"viewonce": "View-once message", "snap": "Sent you a snap", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else (text or "New message")[:80])
                 if kw.get("enc"): body = "New message"  # E2EE: never put content in notices / pushes
-                chat_notice(db, t, "message", f"New message from {u.name}", body, "ChatThread", {"id": c.id})
+                chat_notice(db, t, "message", f"New message from {u.name}", body, "ChatRoom", {"id": c.id})
     if c.group and not kw.get("send_at") and "@" in (text or "") and not kw.get("enc"):
         import re as _re
         handles = {"@" + h.lower() for h in _re.findall(r"@([a-z0-9._]{3,20})", text.lower())}
         if handles:
             for t in db.scalars(select(M.User).where(M.User.id.in_([i for i in c.members if i != u.id]), M.User.handle.in_(handles))):
-                if not my_state(c, t.id).get("muted"): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", text[:80], "ChatThread", {"id": c.id})
+                if not my_state(c, t.id).get("muted"): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", text[:80], "ChatRoom", {"id": c.id})
     return m
 
 class PollIn(BaseModel): q: str = Field(min_length=1, max_length=200); options: list[str] = Field(min_length=2, max_length=6)
@@ -293,7 +293,12 @@ class EncIn(BaseModel):
             for k, b in self.boxes.items():
                 if len(k) != 44 or not re.match(B64, k) or not (24 <= len(b) <= 11_000) or not re.match(B64, b): raise ValueError("bad box")
         return self
+class MegolmIn(BaseModel):
+    """#54 Sealed (v3): an m.room.encrypted content object produced by the device's audited Megolm engine. Opaque to us."""
+    algorithm: Literal["m.megolm.v1.aes-sha2"]; ciphertext: str = Field(min_length=16, max_length=60_000)
+    session_id: str = Field(min_length=10, max_length=100); sender_key: str | None = Field(default=None, max_length=100); device_id: str | None = Field(default=None, max_length=40)
 class MsgIn(BaseModel):
+    sealed: MegolmIn | None = None
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); attachment: AttachIn | None = None
     text: str = Field(default="", max_length=4000); kind: Literal["text", "poll", "viewonce", "ping", "file", "voice", "snap", "contact"] = "text"
     contactId: str | None = Field(default=None, max_length=40)  # EM-12-020: share someone's @ID card (never their phone or email)
@@ -323,6 +328,10 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
         if kind != "text" or b.text.strip() or b.attachment: raise HTTPException(400, "Encrypted messages carry only enc (kind text)")
         if not conv_e2ee(db, c): raise HTTPException(409, "Both people need to publish keys before sending encrypted messages")
         enc = b.enc.model_dump(exclude_none=True); extra_kw["enc"] = enc
+    if b.sealed:
+        if not feature(db, u, "sealed"): raise HTTPException(403, "Sealed encryption is turned off")
+        if b.enc or kind != "text" or b.text.strip() or b.attachment: raise HTTPException(400, "Sealed messages carry only the encrypted content (kind text)")
+        enc = {"v": 3, "megolm": b.sealed.model_dump(exclude_none=True)}; extra_kw["enc"] = enc   # works in 1:1 and group chats
     if b.sendAt is not None and not (now < b.sendAt <= now + 30 * DAY): raise HTTPException(400, "sendAt must be in the future (max 30 days)")
     text = b.text.strip(); poll = None; att = None
     if kind == "poll":
@@ -331,7 +340,8 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
     elif kind in ("file", "voice", "snap"):
         if not b.attachment: raise HTTPException(400, f"A {kind} message needs an attachment")
         mf = db.get(M.MediaFile, b.attachment.url.split("/")[-1].split(".")[0])
-        if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the file first")
+        from .gif_library import is_shared_gif
+        if not mf or (mf.owner_id != u.id and not (kind == "file" and is_shared_gif(db, mf.id))): raise HTTPException(400, "Upload the file first")
         from .user_app import setting as ua_setting
         if mf.size and mf.size > ua_setting(db, "limits.fileMaxMB", u) * 1024 * 1024: raise HTTPException(413, f"Files in chats must be {ua_setting(db, 'limits.fileMaxMB', u)} MB or smaller")
         att = {"url": b.attachment.url, "name": mf.name or b.attachment.url.split("/")[-1], "size": mf.size, "mime": mf.mime, "kind": mf.kind}
@@ -471,7 +481,7 @@ def screenshot(mid: str, u: M.User = Depends(current_user), db: Session = Depend
     m, c = get_msg(db, mid, u)
     if m.kind not in ("viewonce", "snap"): raise HTTPException(400, "Only snaps and view-once messages")
     if m.sender == u.id: raise HTTPException(400, "You sent this one")
-    chat_notice(db, m.sender, "screenshot", f"{u.name} took a screenshot", "Of your snap" if m.kind == "snap" else "Of your view-once message", "ChatThread", {"id": c.id})
+    chat_notice(db, m.sender, "screenshot", f"{u.name} took a screenshot", "Of your snap" if m.kind == "snap" else "Of your view-once message", "ChatRoom", {"id": c.id})
     db.commit()
     from .realtime import publish
     publish([m.sender], {"type": "message.screenshot", "convId": c.id, "messageId": m.id, "userId": u.id})

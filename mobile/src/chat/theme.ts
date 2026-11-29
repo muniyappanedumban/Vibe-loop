@@ -1,7 +1,7 @@
 // "Aqua Pulse" — the Chat module's own palette (Social keeps "Prism Pulse"). Same ink family so switching feels like one app.
 export const CC = {
   // "Lagoon v6" (server preset mono): calm sea-navy brand, teal/sea accent, softer sea-tinted surfaces.
-  bg: '#F1F6F7', surface: '#FFFFFF', ink: '#0C1E28', ink2: '#16303D', inkSoft: '#63737C', line: '#DEE8EA',
+  bg: '#F1F6F7', surface: '#FFFFFF', ink: '#0C1E28', ink2: '#16303D', inkSoft: '#5C686E', line: '#DEE8EA',
   teal: '#173B66', tealSoft: '#E3EAF2', aqua: '#0E7C86', aquaSoft: '#DDF0F1', coral: '#FF7A59', coralSoft: '#FFEAE3', sun: '#19A79B', sunSoft: '#DDF4F1',
   // fixed semantic tokens: money / positive, segmented track
   money: '#0E7A4F', moneySoft: '#E3F4EC', track: '#E5ECEE',

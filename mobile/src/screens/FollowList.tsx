@@ -1,5 +1,6 @@
 // Followers / Following (EM-17-086/087): who follows someone and who they follow, searchable, 30 at a time.
 // Private accounts show this only to the owner and their followers; blocked people never appear (server rules).
+import { followTab } from '../lib/followTab';
 import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { T } from '../theme/tokens';
@@ -8,7 +9,7 @@ import { call } from '../lib/api';
 
 type P = { id: string; handle: string; name: string; hue: number; avatar?: string | null; verified?: boolean; following: boolean; me: boolean };
 export function FollowList({ navigation, route }: any) {
-  const uid: string = route?.params?.uid; const [tab, setTab] = useState<'followers' | 'following'>(route?.params?.tab ?? 'followers');
+  const uid: string = route?.params?.uid; const [tab, setTab] = useState<'followers' | 'following'>(followTab(route?.params?.tab));
   const [q, setQ] = useState(''); const [items, setItems] = useState<P[] | null>(null); const [next, setNext] = useState<number | null>(null);
   const [total, setTotal] = useState(0); const [err, setErr] = useState<string | null>(null);
   const load = (cursor = 0) => { setErr(null); call<any>('GET', `/users/${encodeURIComponent(uid)}/${tab}?cursor=${cursor}&q=${encodeURIComponent(q.trim())}`)

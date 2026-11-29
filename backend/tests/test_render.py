@@ -54,3 +54,13 @@ def test_admin_queue_retry_and_switch(client, riya, admin, monkeypatch):
     set_features(client, admin, videoRender=False)
     p2, _ = video_post(client, riya, MP4)
     assert client.get(f"/posts/{p2['id']}/render", headers=riya).json()["status"] == "none"
+
+def test_cover_frame_mapping_and_validation(client, riya):
+    # #366 thumbnail picker: source seconds → rendered clip seconds (after trim + speed)
+    assert render.cover_at({}) == 0.3
+    assert render.cover_at({"coverAt": 3, "trimStart": 1, "speed": 2}) == 1.0
+    assert render.poster_cmd("a.mp4", "b.jpg", 1.25)[5] == "1.250"
+    from tests.test_hush_media import MP4
+    v = upload(client, riya, "clip.mp4", MP4, durationSec=4)
+    bad = client.post("/posts", headers=riya, json={"kind": "motion", "text": "x", "mediaUrl": v["url"], "edit": {"trimStart": 1, "trimEnd": 2, "coverAt": 3}})
+    assert bad.status_code == 422

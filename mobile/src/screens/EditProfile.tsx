@@ -13,12 +13,15 @@ import { uploadMedia } from '../lib/uploads';
 // All 28 states + 8 UTs (lib/india); same codes as before (TN, KA, KL, MH, DL, WB, TS, GJ …).
 // Avatar & cover use the same resumable /uploads flow as Drops and Blinks.
 const uploadImage = async (uri: string, mime: string) => (await uploadMedia(uri, mime, mime.includes('png') ? 'avatar.png' : 'avatar.jpg')).url;
+/** Suggested taglines (owner spec §14); a custom one is allowed, links/@IDs refused by the server. */
+export const TAGLINES = ['Digital Creator', 'Content Creator', 'Professional Content Writer', 'Video Creator', 'Photographer', 'Creative Artist', 'Entrepreneur', 'Technology Professional', 'Business Professional', 'Independent Creator', 'Community Builder'];
+
 export function EditProfile({ navigation, route }: any) {
   const which: 'social' | 'chat' = route?.params?.module === 'chat' ? 'chat' : 'social';
   const p = useChat(s => s.profile); const me = useStore(s => s.user); const { toast, show } = useToast();
   const [f, setF] = useState<any>({}); const [busy, setBusy] = useState(false);
   useEffect(() => { if (!p) chat.loadAll().catch(() => {}); }, []);
-  useEffect(() => { if (p) setF({ name: p.name, social_bio: p.social_bio, chat_bio: p.chat_bio, pronouns: p.pronouns ?? '', links: (p.links ?? []).join(' '), state: p.state ?? '', last_seen_visible: p.last_seen_visible !== false, avatar_social: p.avatar_social, avatar_chat: p.avatar_chat, cover: p.cover, profile_video: p.profile_video }); }, [p]);
+  useEffect(() => { if (p) setF({ name: p.name, tagline: (p as any).tagline ?? '', social_bio: p.social_bio, chat_bio: p.chat_bio, pronouns: p.pronouns ?? '', links: (p.links ?? []).join(' '), state: p.state ?? '', last_seen_visible: p.last_seen_visible !== false, avatar_social: p.avatar_social, avatar_chat: p.avatar_chat, cover: p.cover, profile_video: p.profile_video }); }, [p]);
   if (!online()) return <Screen><Header title="Edit profile" /><Text style={T.small}>Sign in to edit your profile.</Text></Screen>;
   const pick = async (field: 'avatar_social' | 'avatar_chat' | 'cover') => {
     let f0; try { f0 = await pickMedia('gallery', 'images', { aspect: field === 'cover' ? [3, 1] : [1, 1] }); } catch (e: any) { return show(e.message, 'err'); }
@@ -39,12 +42,13 @@ export function EditProfile({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Edit profile" sub={which === 'chat' ? 'Your Hush face' : 'Your Glow face'} />
-      <Pressable onPress={() => pick('cover')} style={s.cover} accessibilityLabel="Change cover">{f.cover ? <Image source={{ uri: abs(f.cover)! }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: C.inkSoft, fontWeight: '700' }}>Add a cover photo (optional)</Text>}</Pressable>
+      <Pressable accessibilityRole="button" onPress={() => pick('cover')} style={s.cover} accessibilityLabel={f.cover ? 'Change cover' : 'Add a cover photo (optional)'}>{f.cover ? <Image source={{ uri: abs(f.cover)! }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: C.inkSoft, fontWeight: '700' }}>Add a cover photo (optional)</Text>}</Pressable>
       {f.cover ? <Btn small kind="ghost" title="Remove cover" icon="trash" style={{ alignSelf: 'flex-end', marginTop: 6 }} onPress={() => setF((x: any) => ({ ...x, cover: null }))} /> : null}
       <View style={{ flexDirection: 'row', gap: 16, marginTop: -36, paddingHorizontal: 12 }}>
         {(['social', 'chat'] as const).map(m => (
-          <Pressable key={m} onPress={() => pick(m === 'social' ? 'avatar_social' : 'avatar_chat')} style={{ alignItems: 'center' }} accessibilityLabel={`Change ${m === 'social' ? 'Glow' : 'Hush'} photo`}>
-            <Avatar name={me.name} hue={280} size={78} ring uri={f[m === 'social' ? 'avatar_social' : 'avatar_chat']} />
+          <Pressable accessibilityRole="button" key={m} onPress={() => pick(m === 'social' ? 'avatar_social' : 'avatar_chat')} style={{ alignItems: 'center' }} accessibilityHint="Choose a new photo">
+            <View>
+            <Avatar name={me.name} hue={280} size={78} ring uri={f[m === 'social' ? 'avatar_social' : 'avatar_chat']} /></View>
             <Text style={[T.small, { marginTop: 4, fontWeight: '700' }]}>{m === 'social' ? 'Glow photo' : 'Hush photo'}</Text>
           </Pressable>))}
       </View>
@@ -55,6 +59,9 @@ export function EditProfile({ navigation, route }: any) {
       </Card>
       <Card style={{ marginTop: S.lg }}>
         <Field label="Display name" value={f.name ?? ''} onChangeText={v => setF({ ...f, name: v })} maxLength={40} />
+        <Text style={[T.small, { marginTop: 6 }]}>Tagline (optional)</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{TAGLINES.map(x => <Chip key={x} label={x} active={f.tagline === x} onPress={() => setF({ ...f, tagline: f.tagline === x ? '' : x })} />)}</View>
+        <Field label="Or write your own (no links or @IDs)" value={f.tagline ?? ''} onChangeText={v => setF({ ...f, tagline: v })} maxLength={40} placeholder="Chai-powered storyteller" />
         <Field label="Pronouns (optional)" value={f.pronouns ?? ''} onChangeText={v => setF({ ...f, pronouns: v })} maxLength={20} placeholder="she/her" />
         <Field label="Glow bio (optional)" value={f.social_bio ?? ''} onChangeText={v => setF({ ...f, social_bio: v })} multiline maxLength={160} />
         <Field label="Hush bio (optional)" value={f.chat_bio ?? ''} onChangeText={v => setF({ ...f, chat_bio: v })} maxLength={140} />

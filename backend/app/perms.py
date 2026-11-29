@@ -13,10 +13,11 @@ from .security import current_user
 # EM-19: platform/Hush/Glow/regional admins, support manager vs agent, ads/brand/verification/creator managers, config,
 # devops and compliance roles. Module (Hush/Glow) and zone scope live in staff_security (kv ns "staff_scope").
 NEW_ROLES = ("custom", "hush_admin", "glow_admin", "regional_admin", "support_manager", "ads_manager", "brand_manager", "verification_manager",
-             "creator_manager", "config_manager", "devops_admin", "compliance_officer")
+             "creator_manager", "config_manager", "devops_admin", "compliance_officer", "translator", "campaign_reviewer", "read_only",
+             "finance_viewer", "pricing_editor", "finance_approver", "refund_operator", "payout_approver", "ads_operator")
 STAFF_ROLES = ("owner", "super_admin", "ops_admin", "moderator", "security_admin", "finance_admin", "marketing_admin", "analyst", "support", "rights_reviewer", "auditor", "admin") + NEW_ROLES
 EDITABLE_ROLES = ("super_admin", "ops_admin", "moderator", "security_admin", "finance_admin", "marketing_admin", "analyst", "support", "rights_reviewer", "auditor") + NEW_ROLES
-ROLE_LABELS = {"super_admin": "Platform Admin", "support": "Support Agent", "support_manager": "Support Manager"}
+ROLE_LABELS = {"super_admin": "Platform Admin", "support": "Support Agent", "support_manager": "Support Manager", "read_only": "Read-only", "campaign_reviewer": "Campaign Reviewer"}
 LEGACY = {"admin": "super_admin"}  # pre-matrix role name keeps working with super_admin grants
 
 AREAS = {
@@ -26,6 +27,8 @@ AREAS = {
     "config": "Switches, app settings, zones, languages, integrations", "security": "Sessions, 2FA, abuse, E2EE",
     "privacy": "Privacy requests, retention", "ops": "Realtime, calls, push, uploads, health", "audit": "Paper trail",
     "analytics": "Dashboards and stats", "roles": "See the role matrix", "rights": "Media rights registry, licences, upload rights review",
+    "languages": "Translations and language packs", "pricing": "Price book: draft prices and slabs (publish needs pricing.approve)",
+    "refunds": "Refund requests (process needs refunds.approve)", "payouts": "Creator payouts (release needs payouts.approve)", "adreview": "Review ad campaigns and creatives (approve / reject / remove)",
 }
 READ_ONLY = {"audit", "analytics", "roles"}
 PERMISSIONS = [f"{a}.{x}" for a in AREAS for x in (("read",) if a in READ_ONLY else ("read", "write"))]
@@ -43,16 +46,17 @@ def expand_actions(grants: set[str]) -> set[str]:
         if a in READ_ONLY or f"{a}.write" not in grants: continue
         explicit = f"{a}.limited" in grants or any(f"{a}.{x}" in grants for x in ACTIONS)
         if not explicit: out |= {f"{a}.{x}" for x in ACTIONS}
+    if "finance.read" in out: out |= {"pricing.read", "refunds.read", "payouts.read"}   # roles that could read money pages before the split keep reading them
     return {g for g in out if not g.endswith(".limited")}
 OWNER_ONLY = "roles.manage"
 
 def _rw(*areas): return [f"{a}.{x}" for a in areas for x in (("read",) if a in READ_ONLY else ("read", "write"))]
 DEFAULT_MATRIX: dict[str, list[str]] = {
     "super_admin": list(PERMISSIONS),
-    "ops_admin": _rw("config", "ops", "content") + ["users.read", "moderation.read", "support.read", "analytics.read", "audit.read"],
-    "moderator": _rw("moderation") + ["users.read", "content.read", "support.read"],
+    "ops_admin": _rw("config", "ops", "content", "languages") + ["users.read", "moderation.read", "support.read", "analytics.read", "audit.read"],
+    "moderator": _rw("moderation", "adreview") + ["users.read", "content.read", "support.read"],
     "security_admin": _rw("security", "privacy", "users") + ["moderation.read", "ops.read", "audit.read"],
-    "finance_admin": _rw("finance") + ["users.read", "analytics.read", "audit.read", "marketing.read"],
+    "finance_admin": _rw("finance", "pricing", "refunds", "payouts") + ["users.read", "analytics.read", "audit.read", "marketing.read"],
     "marketing_admin": _rw("marketing", "content") + ["analytics.read", "users.read"],
     "analyst": ["analytics.read", "users.read", "finance.read", "moderation.read", "ops.read"],
     "support": _rw("support") + ["users.read", "moderation.read", "privacy.read", "content.read"],
@@ -64,13 +68,25 @@ DEFAULT_MATRIX: dict[str, list[str]] = {
     "glow_admin": _rw("moderation", "content", "support") + ["users.read", "marketing.read", "analytics.read", "audit.read"],
     "regional_admin": _rw("moderation", "support", "content") + ["users.read", "analytics.read"],
     "support_manager": _rw("support", "users") + ["moderation.read", "privacy.read", "content.read", "analytics.read", "audit.read"],
-    "ads_manager": _rw("marketing") + ["finance.read", "analytics.read", "users.read", "content.read"],
+    "ads_manager": _rw("marketing", "adreview") + ["finance.read", "analytics.read", "users.read", "content.read"],
     "brand_manager": ["marketing.read", "marketing.write", "content.read", "analytics.read"],
     "verification_manager": _rw("users") + ["finance.read", "moderation.read", "audit.read"],
     "creator_manager": _rw("content", "rights") + ["users.read", "finance.read", "analytics.read"],
-    "config_manager": _rw("config") + ["ops.read", "audit.read"],
+    "config_manager": _rw("config", "languages") + ["ops.read", "audit.read"],
     "devops_admin": _rw("ops") + ["config.read", "security.read", "audit.read", "analytics.read"],
     "compliance_officer": _rw("privacy") + ["audit.read", "users.read", "security.read", "finance.read", "moderation.read"],
+    # India-only admin spec §14 (vibeloop6 request): translator, campaign reviewer, read-only
+    "translator": _rw("languages") + ["content.read"],
+    "campaign_reviewer": _rw("adreview") + ["marketing.read", "analytics.read"],   # reviews only — no marketing.write (policy) or finance (spend)
+    # India pricing/payments spec §9: finance roles. Maker-checker stays in the money code (a different person approves);
+    # "X.limited" withholds delete/approve/export so editors and operators can prepare but never sign off.
+    "finance_viewer": ["finance.read", "pricing.read", "refunds.read", "payouts.read", "analytics.read"],
+    "pricing_editor": _rw("pricing") + ["pricing.limited", "finance.read"],
+    "finance_approver": _rw("pricing", "refunds", "payouts") + ["pricing.approve", "refunds.approve", "payouts.approve", "finance.read", "analytics.read", "audit.read"],
+    "refund_operator": _rw("refunds") + ["refunds.limited", "finance.read", "support.read", "users.read"],
+    "payout_approver": _rw("payouts") + ["payouts.approve", "payouts.delete", "payouts.limited", "finance.read", "users.read"],
+    "ads_operator": _rw("marketing") + ["marketing.limited", "adreview.read", "analytics.read"],   # runs campaigns; can't approve its own or touch money
+    "read_only": [p for p in PERMISSIONS if p.endswith(".read") and p.split(".")[0] not in ("audit", "security", "finance")],
 }
 
 def granular_on(db: Session, u) -> bool:
@@ -116,6 +132,22 @@ def action_of(request: Request) -> str | None:
     if "export" in path: return "export"
     return None
 
+MONEY_AREAS = {"finance", "pricing", "refunds", "payouts"}
+
+def money_step_up(db: Session, u, request: Request):
+    """Same rule as stepup.require_step_up("payment"): off unless security.stepUp; a sign-in < 5 min old or a valid
+    X-Step-Up token for scope "payment" passes; otherwise 401 step_up_required."""
+    import time
+    from . import stepup
+    from .security import decode_access
+    if not stepup._on(db): return
+    try:
+        if time.time() - int(decode_access(request.headers.get("authorization", "").split(" ", 1)[1]).get("iat", 0)) <= stepup.FRESH_SIGNIN: return
+    except Exception: pass
+    tok = request.headers.get("x-step-up", "")
+    if tok and stepup._token_ok(tok, u, "payment"): return
+    raise HTTPException(401, {"code": "step_up_required", "scope": "payment", "methods": stepup.methods(u), "message": "Confirm it's you to continue"})
+
 def is_staff(u) -> bool: return bool(u) and u.role in STAFF_ROLES
 
 def perm(key: str | None = None):
@@ -128,6 +160,8 @@ def perm(key: str | None = None):
             raise HTTPException(403, "Turn on two-factor sign-in (Settings → Login & security) to use the admin console")
         from .staff_security import enforce_staff
         enforce_staff(db, u, request)   # staff session lifetime, admin IP allow-list, module/zone scope (EM-19)
+        if key and request.method not in ("GET", "HEAD") and key.split(".")[0] in MONEY_AREAS:
+            money_step_up(db, u, request)   # India pricing/payments §9: every staff money change re-confirms identity (owner too)
         if u.role == "owner": return u
         if not granular_on(db, u): raise HTTPException(403, "Staff roles are switched off — owner only")
         if key is None: return u
