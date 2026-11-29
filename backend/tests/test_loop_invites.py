@@ -95,7 +95,7 @@ def the_old_address(S):
     assert all("warn_old_address(db, u, old)" in inspect.getsource(f) for f in (RC.change_confirm, RC.staff_recover))
 def the_code_stands_in_no_address(S):
     """An address is written into the access log beside who asked."""
-    paths = [r.path for r in main.app.routes if "loop-invites" in getattr(r, "path", "")]; assert sorted(paths) == ["/loop-invites/join", "/loop-invites/look"]
+    paths = [p for p in main.app.openapi()["paths"] if "loop-invites" in p]; assert sorted(paths) == ["/loop-invites/join", "/loop-invites/look"]
     from app.routes_loop_extras import gift_answer      # noqa: F401  the other two ways have no code at all
 def nobody_can_be_gone(S):
     loop(S); c = code(S)

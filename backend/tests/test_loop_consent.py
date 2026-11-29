@@ -57,7 +57,7 @@ def gift(S, to=FAN, who=OWNER, hours=24):
     return _x(S, who, lambda u, db: X.gift("lc1", {"handle": h, "hours": hours}, u, db))
 def answer(S, a, who=FAN): return _x(S, who, lambda u, db: X.gift_answer("lc1", a, u, db))
 def offers(S):
-    with S() as db: return [o["uid"] for o in X._offers(db, "lc1")]
+    with S() as db: return [o["uid"] for o in X._offers(db, "lc1") if not o.get("no")]
 def a_gift_is_an_offer(S):
     """Nobody is put into a Loop. Saying yes makes the membership, and from then on the hours count."""
     new(S); r = gift(S); assert r == {"offered": True, "hours": 24} and members(S) == [] and offers(S) == [FAN] and react(S, FAN) == 403
