@@ -123,6 +123,7 @@ def check_live(section: str, code: str, price: int, active: bool):
     if not active: return
     st = status_of(section)
     if st != "approved": raise HTTPException(409, f"{code}: {st} line — reference only, cannot be activated")
+    if META[section]["feeType"] not in RANGE: raise HTTPException(409, f"{code}: no owner-approved price range for this fee type yet")
     lo, hi = RANGE[META[section]["feeType"]]
     if not lo <= price <= hi: raise HTTPException(409, f"{code}: ₹{price / 100:g} is outside the approved range ₹{lo / 100:g}–₹{hi / 100:g}")
 NOTE = {"installs": "Historical reference only — not sold; installs are never guaranteed", "company_installs": "Historical reference only — not sold; installs are never guaranteed",
@@ -185,10 +186,10 @@ def _reconcile(db: Session, v: int) -> int:
     """A book seeded before the India pricing spec: switch off historical lines, cap out-of-range live prices (new
     version; accepted quotes/orders keep their own snapshot — never retroactive)."""
     bad = [i for i in db.scalars(select(PriceItem).where(PriceItem.active.is_(True)))
-           if status_of(i.section) != "approved" or not RANGE[META[i.section]["feeType"]][0] <= i.price <= RANGE[META[i.section]["feeType"]][1]]
+           if status_of(i.section) != "approved" or META[i.section]["feeType"] not in RANGE or not RANGE[META[i.section]["feeType"]][0] <= i.price <= RANGE[META[i.section]["feeType"]][1]]
     if not bad: return v
     for i in bad:
-        if status_of(i.section) == "approved": i.price = max(RANGE[META[i.section]["feeType"]][0], min(i.price, RANGE[META[i.section]["feeType"]][1]))
+        if status_of(i.section) == "approved" and META[i.section]["feeType"] in RANGE: i.price = max(RANGE[META[i.section]["feeType"]][0], min(i.price, RANGE[META[i.section]["feeType"]][1]))
         else: i.active = False
         i.updated_at = M.now_ms()
     v += 1
