@@ -1,5 +1,10 @@
 import os
-os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://localhost/vibeloop_test")
+# The tests drop and recreate every table, so the database is never guessed: a default once reached a shared Postgres (29 Nov 2026).
+if not os.environ.get("DATABASE_URL", "").strip():
+    if os.environ.get("VIBELOOP_TEST_DB_DEFAULT") != "wipe-localhost-vibeloop_test":
+        raise SystemExit("Tests not started: set DATABASE_URL to your own throwaway database (its tables are dropped). "
+                         "To use localhost/vibeloop_test on purpose: VIBELOOP_TEST_DB_DEFAULT=wipe-localhost-vibeloop_test")
+    os.environ["DATABASE_URL"] = "postgresql+psycopg://localhost/vibeloop_test"
 os.environ.setdefault("SANDBOX_MONEY", "0")  # tests exercise the real "not configured" paths; sandbox tests switch it on explicitly
 # Parallel runs (pytest -n N): every xdist worker gets its own database (<name>_gw0, _gw1, …) so the per-test
 # drop/create/seed in the `client` fixture never races another worker. Created on first use; tables come from create_all.
