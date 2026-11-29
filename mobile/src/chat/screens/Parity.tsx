@@ -2,7 +2,7 @@
 // Every screen is gated by an admin flag (calls, liveCamera, snaps, followRequests, storyViewers) through gate() in App.tsx.
 import { audio } from '../../lib/sound';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, Platform, StyleSheet, Image, TextInput, ScrollView } from 'react-native';
+import { View, Text, Pressable, Platform, StyleSheet, Image, TextInput, ScrollView, useWindowDimensions } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CAvatar, CNotReady, useCToast, ct, when } from '../ui';
 import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
@@ -13,6 +13,7 @@ import { chat } from '../useChat';
 import * as WebCam from '../webCamera';
 import { webCameraAvailable } from '../webCamera';
 import { snapOptions } from '../snapOptions';
+import { VideoClip } from '../../components/VideoClip';
 import { useHushPrefs } from '../hushPrefs';
 import { LENSES, LensOverlay } from '../../components/Lens';
 import { lexText } from '../../lib/lexicon';
@@ -253,12 +254,15 @@ const lc = StyleSheet.create({ round: { width: 44, height: 44, borderRadius: 22,
 /** Opens a snap once: the signed URL lives 60 s, then the server stops serving it. */
 export function SnapView({ navigation, route }: any) {
   // Moments (#335): show for the sender's chosen time (1–60 s); say how many replays are left
+  const winH = useWindowDimensions().height;
   const { url, kind, msgId, showSec, replaysLeft } = route?.params ?? {}; const base = useSession(s => s.apiUrl); const [left, setLeft] = useState<number>(Math.max(1, Math.min(3600, Number(showSec) || 10)));
   useEffect(() => { const t = setInterval(() => setLeft(x => { if (x <= 1) { clearInterval(t); navigation.goBack(); } return x - 1; }), 1000); return () => clearInterval(t); }, []);
   const full = url?.startsWith('/') ? base + url : url;
   return (
     <Pressable style={{ flex: 1, backgroundColor: '#000' }} onPress={() => navigation.goBack()} onLongPress={() => msgId && call('POST', `/messages/${msgId}/screenshot`).catch(() => {})}>
-      {full && kind !== 'video' ? <Image source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : <Text style={{ color: '#fff', margin: 60 }}>{lexText(full ? 'Video Snap' : 'This Snap is no longer available')}</Text>}
+      {!full ? <Text style={{ color: '#fff', margin: 60 }}>{lexText('This Snap is no longer available')}</Text>
+        : kind === 'video' ? <View style={StyleSheet.absoluteFill}><VideoClip uri={full} h={winH} sound active /></View>  /* was only the words "Video Snap", after the view was spent */
+        : <Image source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" />}
       <Text style={{ position: 'absolute', top: 56, right: 20, color: '#fff', fontWeight: '700', fontSize: 18 }} accessibilityLabel={`${left} seconds left`}>{left}</Text>
       {typeof replaysLeft === 'number' ? <Text style={{ position: 'absolute', bottom: 40, alignSelf: 'center', color: 'rgba(255,255,255,.8)', fontSize: 13 }}>{replaysLeft ? `${replaysLeft} replay${replaysLeft === 1 ? '' : 's'} left` : 'No replays left'}</Text> : null}
     </Pressable>
