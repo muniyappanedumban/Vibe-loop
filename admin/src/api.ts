@@ -7,7 +7,7 @@ const UKEY = 'vibeloop.admin.user';
 export interface ApiUser { id: string; email: string; handle: string; name: string; role: string; suspended: boolean; mfaRequired: boolean; createdAt: number; avatar?: string | null; lastSeenAt?: number | null ; twoFactor?: boolean }
 export interface Overview { users: number; creators: number; loops: number; reactions: number; posts: number; openReports: number; pendingPayouts: number; pendingPrivacy: number; gross: number; fees: number }
 export interface Report { id: string; reporter: string; target: string; reason: string; reasonCode: string | null; status: string; at: number }
-export interface ApiPayout { id: string; creator: string; amount: number; status: string; at: number; reviewedBy: string | null }
+export interface ApiPayout { id: string; creator: string; amount: number; status: string; at: number; reviewedBy: string | null; hold?: { reason: string; by: string; at: number } | null }
 export interface AuditRow { id: number; at: number; actor: string; action: string; detail: string }
 export interface PrivacyReq { id: string; user: string; kind: string; status: string; at: number }
 export interface ApiAnnouncement { id: string; title: string; body: string; audience: string; by: string; at: number }

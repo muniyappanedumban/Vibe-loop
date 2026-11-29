@@ -137,7 +137,10 @@ def _finish(db: Session, rid: str, status: str, result: dict, action: str = "") 
     """Writes the outcome under the row's lock. Somebody may have closed it meanwhile (it looked stuck): then it stays closed and the outcome is added."""
     db.flush(); r = db.get(ApprovalRequest, rid, with_for_update=True, populate_existing=True)
     if r.status == "executing": r.status, r.result = status, result
-    else: r.result = {**(r.result or {}), "cameLater": status, "outcome": result}
+    else:
+        r.result = {**(r.result or {}), "cameLater": status, "outcome": result}
+        for u in db.scalars(select(M.User).where(M.User.role == "owner")):
+            db.add(M.Notice(user_id=u.id, kind="system", title="An action finished after it was closed", body=f"{r.summary or r.target}: it ended {status} after a person had closed it. Money may have moved. Admin, Approvals, Closed."[:200], route="Admin"))
     audit(db, r.decided_by or "?", action or f"approval.{status}", f"{r.id} {r.target} requested by {r.requested_handle} {r.note}" + ("" if r.status == status else f" (stays {r.status})")); db.commit()
     return r
 
@@ -187,6 +190,7 @@ def close(rid: str, b: CloseIn, a: M.User = Depends(FIN), db: Session = Depends(
     if not r: raise HTTPException(404, "Request not found")
     if r.status == "executing" and M.now_ms() - (r.decided_at or r.at) <= STUCK_MS: raise HTTPException(409, "It may still be running. Try in five minutes")
     if r.status not in ("executing", "unclear"): raise HTTPException(409, f"Request is {r.status}")
+    if r.requested_by == a.id and r.action != "policy": raise HTTPException(403, "You asked for this one, and it is about money: another finance staff member must close it")
     r.result = {**(r.result or {}), "was": r.status, "closedBy": a.handle, "closedNote": b.note.strip(), "closedAt": M.now_ms()}; r.status = "closed"
     audit(db, a.handle, "approval.close", f"{r.id} {r.target} was {r.result['was']}: {b.note.strip()}"[:400]); db.commit(); return req_json(r)
 

@@ -117,7 +117,7 @@ def test_one_closed_while_it_still_ran_stays_closed_and_gets_the_outcome(client,
         if how == "boom": raise RuntimeError("x")
         return JSONResponse({}, 202) if how == "page" else {"did": 1}
     rid = approval(); monkeypatch.setitem(MC.EXECUTORS, "test.x", fn); decide(rid); r = stored(rid)
-    assert r.status == "closed" and r.result["cameLater"] == later and r.result["closedNote"] == "checked: looked stuck" and (how != "ok" or r.result["outcome"] == {"did": 1})
+    assert bool(told()) and r.status == "closed" and r.result["cameLater"] == later and r.result["closedNote"] == "checked: looked stuck" and (how != "ok" or r.result["outcome"] == {"did": 1})
 def test_the_last_write_waits_for_a_close_that_is_on_its_way(client, monkeypatch):
     a, out = SessionLocal(), []
     def fn(db, p, w): r = a.get(MC.ApprovalRequest, rid, with_for_update=True); r.status, r.result = "closed", {"closedNote": "n"}; a.flush(); return {"did": 1}
@@ -128,3 +128,20 @@ def test_a_definite_no_from_the_payout_provider_is_failed(client, monkeypatch, t
     from fastapi import HTTPException
     def fn(db, p, w): raise HTTPException(code, "x")
     monkeypatch.setitem(MC.EXECUTORS, target, fn); rid = approval(); put(rid, target=target); decide(rid); assert stored(rid).status == want
+
+def told():
+    with SessionLocal() as db: return db.query(M.Notice).filter_by(title="An action finished after it was closed").count()
+def test_one_that_ends_normally_tells_nobody(client, monkeypatch): monkeypatch.setitem(MC.EXECUTORS, "test.x", lambda db, p, w: {}); decide(approval()); assert told() == 0
+@pytest.mark.parametrize("action,mine,code", [("refund", True, 403), ("payout_paid", True, 403), ("adjustment", True, 403), ("commission", True, 403), ("refund", False, 200), ("policy", True, 200), ("policy", False, 200)])
+def test_who_asked_for_money_may_not_close_it(client, admin, action, mine, code):
+    rid = approval(); put(rid, status="unclear", action=action, requested_by="usr_admin" if mine else "usr_riya")
+    assert client.post(f"/admin/approvals/requests/{rid}/close", json={"note": "checked the dashboard"}, headers=admin).status_code == code and stored(rid).status == ("closed" if code == 200 else "unclear")
+@pytest.mark.parametrize("on", [True, False])
+def test_the_payout_list_shows_a_hold_and_refuses_nothing(client, admin, riya, on):
+    from app import ledger as L
+    from tests.test_payouts_kyc import KYC, approve, request_payout, setup
+    setup(client, admin); client.put("/me/kyc", json=KYC, headers=riya); client.post("/admin/kyc/usr_riya", json={"status": "verified"}, headers=admin); pid = request_payout(client, riya).json()["id"]
+    if on:
+        with SessionLocal() as db: L.set_hold(db, "usr_riya", True, "card dispute", "@x"); db.commit()
+    row = lambda: next(p for p in client.get("/admin/payouts", headers=admin).json() if p["id"] == pid)  # noqa: E731
+    h = row()["hold"]; assert (h and (h["reason"], h["by"])) == (("card dispute", "@x") if on else None); approve(client, admin, pid); assert row()["status"] == "approved"
