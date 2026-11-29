@@ -122,17 +122,23 @@ def decide(db: Session, rid: str, approver: M.User, approve: bool, note: str) ->
     try:
         res = fn(db, r.payload, approver)
         if isinstance(res, Response):   # e.g. a 202: it asked for something instead of doing it
-            db.rollback(); r = db.get(ApprovalRequest, rid); r.status, r.result = "unclear", {"error": "It answered with a page instead of a result. Check what was done.", "status": res.status_code}
-        else: r.status, r.result = "executed", res if isinstance(res, dict) else {"ok": True}
+            db.rollback(); out = "unclear", {"error": "It answered with a page instead of a result. Check what was done.", "status": res.status_code}
+        else: out = "executed", res if isinstance(res, dict) else {"ok": True}
     except HTTPException as e:
-        db.rollback(); r = db.get(ApprovalRequest, rid); r.status, r.decided_by, r.decided_at, r.note = "unclear" if e.status_code >= 500 else "failed", approver.handle, M.now_ms(), note[:300]
-        r.result = {"error": e.detail, "status": e.status_code}
+        db.rollback(); refused = r.target == "payout.send" and e.status_code == 502   # the provider's definite no
+        out = "unclear" if e.status_code >= 500 and not refused else "failed", {"error": e.detail, "status": e.status_code}
     except Exception:
-        db.rollback(); r = db.get(ApprovalRequest, rid); r.status, r.result = "unclear", {"error": "It broke off. Check what was done before asking again.", "status": 500}
-        audit(db, approver.handle, "approval.broke_off", f"{r.id} {r.target}"); db.commit(); raise
+        db.rollback(); _finish(db, rid, "unclear", {"error": "It broke off. Check what was done before asking again.", "status": 500}, "approval.broke_off"); raise
     finally:
         _executing.reset(tok)
-    audit(db, approver.handle, f"approval.{r.status}", f"{r.id} {r.target} requested by {r.requested_handle} {note}"); db.commit()
+    return _finish(db, rid, *out)
+
+def _finish(db: Session, rid: str, status: str, result: dict, action: str = "") -> ApprovalRequest:
+    """Writes the outcome under the row's lock. Somebody may have closed it meanwhile (it looked stuck): then it stays closed and the outcome is added."""
+    db.flush(); r = db.get(ApprovalRequest, rid, with_for_update=True, populate_existing=True)
+    if r.status == "executing": r.status, r.result = status, result
+    else: r.result = {**(r.result or {}), "cameLater": status, "outcome": result}
+    audit(db, r.decided_by or "?", action or f"approval.{status}", f"{r.id} {r.target} requested by {r.requested_handle} {r.note}" + ("" if r.status == status else f" (stays {r.status})")); db.commit()
     return r
 
 

@@ -106,3 +106,25 @@ def test_the_approver_and_the_decision_are_stored_before_it_is_carried_out(clien
     def fn(db, p, w):
         with SessionLocal() as o: r = o.query(MC.ApprovalRequest).filter_by(target="test.x").one(); seen.append((r.status, r.decided_by is not None))
     monkeypatch.setitem(MC.EXECUTORS, "test.x", fn); assert decide(approval()) == "executed" and seen == [("executing", True)]
+
+@pytest.mark.parametrize("how,later", [("ok", "executed"), ("409", "failed"), ("503", "unclear"), ("page", "unclear"), ("boom", "unclear")])
+def test_one_closed_while_it_still_ran_stays_closed_and_gets_the_outcome(client, admin, monkeypatch, how, later):
+    from fastapi import HTTPException
+    from fastapi.responses import JSONResponse
+    def fn(db, p, w):
+        put(rid, decided_at=OLD()); r = client.post(f"/admin/approvals/requests/{rid}/close", json={"note": "checked: looked stuck"}, headers=admin); assert r.status_code == 200
+        if how in ("409", "503"): raise HTTPException(int(how), "x")
+        if how == "boom": raise RuntimeError("x")
+        return JSONResponse({}, 202) if how == "page" else {"did": 1}
+    rid = approval(); monkeypatch.setitem(MC.EXECUTORS, "test.x", fn); decide(rid); r = stored(rid)
+    assert r.status == "closed" and r.result["cameLater"] == later and r.result["closedNote"] == "checked: looked stuck" and (how != "ok" or r.result["outcome"] == {"did": 1})
+def test_the_last_write_waits_for_a_close_that_is_on_its_way(client, monkeypatch):
+    a, out = SessionLocal(), []
+    def fn(db, p, w): r = a.get(MC.ApprovalRequest, rid, with_for_update=True); r.status, r.result = "closed", {"closedNote": "n"}; a.flush(); return {"did": 1}
+    rid = approval(); monkeypatch.setitem(MC.EXECUTORS, "test.x", fn); t = threading.Thread(target=lambda: out.append(decide(rid))); t.start(); t.join(0.7); assert t.is_alive(); a.commit(); a.close(); t.join(10)
+    assert out == ["closed"] and stored(rid).result["outcome"] == {"did": 1} and stored(rid).result["closedNote"] == "n"
+@pytest.mark.parametrize("target,code,want", [("payout.send", 502, "failed"), ("payout.send", 503, "unclear"), ("test.x", 502, "unclear")])
+def test_a_definite_no_from_the_payout_provider_is_failed(client, monkeypatch, target, code, want):
+    from fastapi import HTTPException
+    def fn(db, p, w): raise HTTPException(code, "x")
+    monkeypatch.setitem(MC.EXECUTORS, target, fn); rid = approval(); put(rid, target=target); decide(rid); assert stored(rid).status == want
