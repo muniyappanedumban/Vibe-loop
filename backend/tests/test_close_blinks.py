@@ -15,7 +15,7 @@ def _setup(client, riya, close=True):
     return url, r.json()
 
 
-def _seen(client, h, sid): return next((s for s in client.get("/bootstrap", headers=h).json()["sparks"] if s["id"] == sid), None)
+def _seen(client, h, sid): return next((s for s in client.get("/bootstrap", headers=h).json()["social"]["sparks"] if s["id"] == sid), None)
 
 
 def test_the_bare_address_opens_for_nobody_but_the_author(client, riya):
@@ -42,7 +42,7 @@ def test_the_author_gets_links_everywhere(client, riya):
 def test_chain_and_highlights_give_links_too(client, riya):
     _, s = _setup(client, riya); r = client.get(f"/chains/{s['id']}", headers=riya); assert r.status_code == 200 and r.json()["frames"]
     assert all(client.get(f["mediaUrl"]).status_code == 200 for f in r.json()["frames"] if f.get("mediaUrl"))
-    h = client.post("/highlights", headers=riya, json={"title": "H", "sparkIds": [s["id"]], "hue": 10})
+    h = client.post("/me/highlights", headers=riya, json={"title": "H", "sparkIds": [s["id"]], "hue": 10})
     assert h.status_code == 200 and "sig=" in h.text
 
 
