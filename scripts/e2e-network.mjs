@@ -12,16 +12,24 @@ const PW = createRequire(path.join(root, 'admin/package.json'))('playwright');
 const ENGINE = process.env.BROWSER || 'chromium';   // EM-24-027: chromium | firefox | webkit
 const chromium = PW[ENGINE];
 const srv = http.createServer((q, r) => { let p = path.join(dist, q.url.split('?')[0]); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(dist, 'index.html');
-  r.writeHead(200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : p.endsWith('.html') ? 'text/html' : p.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' }); fs.createReadStream(p).pipe(r); }).listen(4178);
+  r.writeHead(200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : p.endsWith('.html') ? 'text/html' : p.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' }); if (q.method === 'HEAD') return r.end(); fs.createReadStream(p).pipe(r); }).listen(4178);
 const api = async (m, p, b, t) => (await fetch(API + p, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: 'Bearer ' + t } : {}) }, body: b ? JSON.stringify(b) : undefined })).json();
 const T = (await api('POST', '/auth/login', { email: 'riya@vibeloop.app', password: 'Vibeloop2026' })).token;
 let fail = 0; const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fail++; };
 const b = await chromium.launch(ENGINE === 'chromium' ? { channel: 'chrome' } : {}); const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const pg = await ctx.newPage();
 const base = 'http://localhost:4178';
+// Waits for the screen a person would wait for, never for "no request for 500 ms": one slow or open request anywhere (a poll, a reachability check, a
+// host the runner can't reach) keeps that from ever happening although the screen is ready. What was still open is printed, so a hang names itself.
+const open = new Map(); let seen = [];
+pg.on('request', q => { open.set(q, Date.now()); seen.push(q.url()); }); for (const e of ['requestfinished', 'requestfailed']) pg.on(e, q => open.delete(q));
+const short = u => u.split('?')[0].slice(0, 120);
+const stillOpen = (ms = 0) => [...open].filter(([, t]) => Date.now() - t >= ms).map(([q, t]) => `${q.method()} ${short(q.url())} (${Math.round((Date.now() - t) / 1000)} s)`);
+const visit = async (url, ready) => { seen = []; open.clear(); await pg.goto(url, { waitUntil: 'domcontentloaded' }); await ready(); };
+const signInForm = () => pg.getByRole('textbox').first().waitFor({ timeout: 30000 });
 try {
-  await pg.goto(`${base}/?s=SignIn`, { waitUntil: 'networkidle' });
+  await visit(`${base}/?s=SignIn`, signInForm);
   await pg.evaluate(a => { const k = 'vibeloop-session'; const s = JSON.parse(localStorage.getItem(k) || '{"state":{},"version":0}'); s.state.apiUrl = a; localStorage.setItem(k, JSON.stringify(s)); }, API);
-  await pg.goto(`${base}/?s=SignIn`, { waitUntil: 'networkidle' });
+  await visit(`${base}/?s=SignIn`, signInForm);
   await pg.getByRole('textbox').first().fill('@riya.makes'); await pg.getByRole('button', { name: 'Send login code' }).click();
   await pg.getByText('Demo mode', { exact: false }).first().waitFor({ timeout: 15000 });
   await pg.getByRole('button', { name: 'Use', exact: true }).click();
@@ -48,8 +56,7 @@ try {
 
   // 2. offline outbox
   const conv = (await api('GET', '/conv', null, T))[0];
-  await pg.goto(`${base}/?space=hush&s=ChatRoom&id=${conv.id}`, { waitUntil: "networkidle" });
-  await pg.getByPlaceholder('Message').waitFor({ timeout: 15000 });
+  await visit(`${base}/?space=hush&s=ChatRoom&id=${conv.id}`, () => pg.getByPlaceholder('Message').waitFor({ timeout: 30000 }));
   await ctx.setOffline(true);
   const text = `offline test ${Date.now()}`;
   await pg.getByPlaceholder('Message').fill(text); await pg.getByRole('button', { name: 'Send' }).click();
@@ -62,12 +69,14 @@ try {
   ok(delivered, 'message sends by itself when the network is back (outbox)');
 
   // 3. Glow offline pill
-  await pg.goto(`${base}/?s=Motion`, { waitUntil: 'networkidle' }).catch(() => {});
+  await visit(`${base}/?s=Motion`, () => pg.waitForResponse(q => q.url().startsWith(API) && q.request().method() === 'GET' && q.status() === 200, { timeout: 15000 }).catch(() => {}));
+  await pg.waitForTimeout(3000);
   await ctx.setOffline(true);
   await pg.evaluate(() => window.dispatchEvent(new Event('offline')));
   const pill = await pg.getByLabel(/You're offline/).first().isVisible({ timeout: 10000 }).catch(() => false);
   ok(pill, 'Flicks shows the offline pill instead of an error');
   await ctx.setOffline(false);
-} catch (e) { ok(false, `unexpected: ${e.message.split('\n')[0]}`); console.log('page shows:', (await pg.innerText('body').catch(() => '')).replace(/\s+/g, ' ').slice(0, 500)); }
+} catch (e) { ok(false, `unexpected: ${e.message.split('\n')[0]}`); console.log('still open:', stillOpen().join(' | ') || 'nothing'); console.log('last requests:', seen.slice(-8).map(short).join(' | ')); console.log('page shows:', (await pg.innerText('body').catch(() => '')).replace(/\s+/g, ' ').slice(0, 500)); }
+const slow = stillOpen(5000); if (slow.length) console.log('note: open for over 5 s at the end:', slow.join(' | '));
 await b.close(); srv.close();
 console.log(`[${ENGINE}] ` + (fail ? `${fail} check(s) failed` : 'all network checks passed')); process.exit(fail ? 1 : 0);
