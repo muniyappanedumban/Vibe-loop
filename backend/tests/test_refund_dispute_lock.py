@@ -41,6 +41,7 @@ def test_an_unclear_answer_is_never_sent_again(client, admin, oid, cfg, monkeypa
     assert client.post(U, headers=admin).status_code == code and rst(rid) == after
     if after == "processing":
         assert client.post(U, headers=admin).status_code == 409
+        lookup(monkeypatch, ProviderError("down"))   # the poll below asks the gateway: never over the network
         with SessionLocal() as db: assert any(i["kind"] == "refund_unclear" for i in RC.ledger_check(db)[1]); RC.sync_processing(db)
         assert rst(rid) == "processing"
 
