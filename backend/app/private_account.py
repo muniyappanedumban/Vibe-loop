@@ -32,15 +32,15 @@ def set_private(u: M.User, on: bool):
 DEMO = {"privateAccount": False, "teenSpace": False, "hideLikes": False, "commentGuard": True, "guardWords": ["spam", "fake followers"], "msgRequests": True}
 DEMO_OTHER = {"reactionPack": [7, 42, 118, 203, 77, 311], "lessons": [], "profileMood": 118, "bio": "Comedy shorts about office chai life · testing everything in Loops first"}
 
-def echoed(s: dict) -> dict:
+def echoed(s: dict, stored: dict) -> dict:
     """PUT /social-prefs: what may be taken from this body. An app sends all its settings whatever was changed, so nothing in an echo may loosen anything."""
     s = dict(s); pv = s.get("privacy")
     if isinstance(pv, dict):
         demo = pv == DEMO   # never loaded: only what differs from the demo, or protects, was chosen by somebody
         pv = {k: v for k, v in pv.items() if not (k in ("privateAccount", "teenSpace") and v is not True)}   # only ever on from here
-        if pv.get("guardWords") == DEMO["guardWords"]: pv.pop("guardWords")
+        if pv.get("guardWords") == DEMO["guardWords"] and stored.get("guardWords") is not None: pv.pop("guardWords")   # never instead of the person's own words
         if demo:
-            pv = {"commentGuard": True}
+            pv = {k: pv[k] for k in ("commentGuard", "guardWords") if k in pv}
             s = {k: v for k, v in s.items() if not (k in DEMO_OTHER and v == DEMO_OTHER[k])}
         s["privacy"] = pv
     if s.get("bio") == DEMO_OTHER["bio"]: s.pop("bio")
