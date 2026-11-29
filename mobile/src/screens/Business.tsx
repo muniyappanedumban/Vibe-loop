@@ -116,7 +116,8 @@ export function BusinessCampaignNew({ navigation, route }: any) {
   const STEPS = ['Objective', 'Audience', 'Placements', 'Budget', 'Creative', 'Review'];
   const ok = [name.trim().length >= 2 && (kind === 'profile_promotion' || !!postId), true, places.length > 0, Number(budget) >= minBudget && (!daily || (Number(daily) >= 100 && Number(daily) <= Number(budget))), title.trim().length > 0 && (!url || /^https:\/\//.test(url)), true][step];
   const create = async (submit: boolean) => {
-    setBusy(true);
+    if (tray.isLocked()) return;
+    setBusy(true); const release = tray.hold();
     try {
       let mediaUrl: string | undefined; if (tray.items.length) mediaUrl = (await tray.uploadAll())[0];
       const now = Date.now(); const start = now + 5 * 60_000;
@@ -125,7 +126,7 @@ export function BusinessCampaignNew({ navigation, route }: any) {
       if (submit) { try { await call('POST', `/business/campaigns/${c.id}/submit`); show('Submitted for review'); } catch (e: any) { show(`Saved as draft — ${e.message}`, 'err'); } }
       else show('Saved as a draft');
       setTimeout(() => navigation.replace('BusinessCampaign', { id: c.id }), 700);
-    } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+    } catch (e: any) { show(e.message, 'err'); } finally { release(); setBusy(false); }
   };
   const toggle = (l: string[], set: (v: string[]) => void, v: string) => set(l.includes(v) ? l.filter(x => x !== v) : [...l, v]);
   return (
