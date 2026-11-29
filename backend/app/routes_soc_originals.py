@@ -106,11 +106,17 @@ def cheer_reports(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
 @router.get("/users/{uid}/first100")
 def first100(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u)
-    if not db.get(M.User, uid): raise HTTPException(404, "User not found")
+    from .routes_feed import blocked_ids
+    from .routes_v6 import hidden_private
+    hide, hid = blocked_ids(db, u), hidden_private(db, u)
+    t = db.get(M.User, uid)
+    if not t or uid in hide or t.suspended or (t.settings or {}).get("deletedAt"): raise HTTPException(404, "User not found")
     rows = db.execute(select(M.Edge.user_id).where(M.Edge.kind == "follow", M.Edge.target == uid).order_by(M.Edge.at, M.Edge.user_id).limit(100)).scalars().all()
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(rows)))} if rows else {}
-    club = [{"handle": users[i].handle, "name": users[i].name} for i in rows if i in users and not _teen(users[i])]
-    return {"count": len(club), "members": club, "youreIn": u.id in rows}
+    fans = [i for i in rows if i in users and not _teen(users[i])]
+    shown = [] if uid in hid else [{"handle": users[i].handle, "name": users[i].name} for i in fans
+             if i not in hide and i not in hid and not users[i].suspended and not (users[i].settings or {}).get("deletedAt")]   # a number names nobody; names only as the viewer may see them
+    return {"count": len(fans), "members": shown, "youreIn": u.id in rows}
 
 
 # ---- Color Day ----

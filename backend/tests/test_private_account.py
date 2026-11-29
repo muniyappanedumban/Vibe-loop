@@ -229,8 +229,40 @@ def color_day_shows_nobody_blocked(S):
     with S() as db: p = db.get(M.Post, "pa_post"); p.tags = ["colorday"]; p.audience = "public"; p.at = M.now_ms(); db.add(M.Edge(user_id=O, kind="block", target=STRANGER)); db.commit()
     with S() as db: assert "pa_post" not in _gate_open(lambda R: R.colorday(db.get(M.User, STRANGER), db))["posts"] and "pa_post" in _gate_open(lambda R: R.colorday(db.get(M.User, FOLLOWER), db))["posts"]
 
+def club(S, viewer):
+    from fastapi import HTTPException
+    with S() as db:
+        try: r = _gate_open(lambda R: R.first100(O, db.get(M.User, viewer), db)); return r["count"], sorted(m["handle"] for m in r["members"]), r["youreIn"]
+        except HTTPException as e: return e.status_code
+def set_user(S, uid, **kw):
+    with S() as db:
+        x = db.get(M.User, uid)
+        for k, v in kw.items(): setattr(x, k, v)
+        db.commit()
+def the_first_hundred_are_named_only_to_those_who_may_see_them(S):
+    F = "@" + FOLLOWER
+    for p, s in OPEN: people(S, 0, p, s); assert club(S, STRANGER) == (1, [F], False) and club(S, FOLLOWER) == (1, [F], True) and club(S, O) == (1, [F], False), (p, s)
+    for p, s in PRIVATE: people(S, 0, p, s); assert club(S, STRANGER) == (1, [], False) and club(S, FOLLOWER) == (1, [F], True) and club(S, O) == (1, [F], False), (p, s)
+    people(S)
+    for p, s in (GLOW, HUSH):      # the member is private: only for himself and those who follow him
+        set_user(S, FOLLOWER, profile=p, social=s); assert club(S, STRANGER) == (1, [], False) and club(S, O) == (1, [], False) and club(S, FOLLOWER) == (1, [F], True)
+    set_user(S, FOLLOWER, profile={}, social={}); assert club(S, STRANGER) == (1, [F], False)
+    set_user(S, FOLLOWER, suspended=True); assert club(S, STRANGER) == (1, [], False)
+    set_user(S, FOLLOWER, suspended=False, settings={"deletedAt": 1}); assert club(S, STRANGER) == (1, [], False)
+    set_user(S, FOLLOWER, settings={}); set_user(S, O, suspended=True); assert club(S, STRANGER) == 404
+    set_user(S, O, suspended=False, settings={"deletedAt": 1}); assert club(S, STRANGER) == 404
+    set_user(S, O, settings={})
+    for a, b in ((FOLLOWER, STRANGER), (STRANGER, FOLLOWER)):
+        with S() as db: db.add(M.Edge(user_id=a, kind="block", target=b)); db.commit()
+        assert club(S, STRANGER) == (1, [], False) and club(S, O) == (1, [F], False)
+        with S() as db: db.delete(db.get(M.Edge, (a, "block", b))); db.commit()
+    for a, b in ((O, STRANGER), (STRANGER, O)):
+        with S() as db: db.add(M.Edge(user_id=a, kind="block", target=b)); db.commit()
+        assert club(S, STRANGER) == 404 and club(S, FOLLOWER) == (1, [F], True)
+        with S() as db: db.delete(db.get(M.Edge, (a, "block", b))); db.commit()
+
 CASES = [no_switch_opens_a_private_account, nobody_follows_a_private_account_without_being_accepted, an_open_account_is_followed_either_way, a_waiting_request_stays_and_can_be_taken_back,
-         a_follower_goes_and_does_not_come_back_unasked, color_day_and_fame_and_trends_name_nobody_private, color_day_shows_nobody_blocked,
+         a_follower_goes_and_does_not_come_back_unasked, color_day_and_fame_and_trends_name_nobody_private, color_day_shows_nobody_blocked, the_first_hundred_are_named_only_to_those_who_may_see_them,
          either_switch_hides_from_a_stranger, an_open_account_is_read_by_everybody, the_list_for_sql_says_the_same_person_by_person, what_cannot_be_read_counts_as_private, the_glow_switch_sets_the_one_truth,
          an_echo_never_loosens, an_echo_leaves_an_open_account_open, only_the_person_turns_it_off, on_again_in_the_profile, the_profile_route_told_nothing_changes_nothing, a_preset_is_the_persons_own_word,
          the_demo_takes_nothing_away, what_was_chosen_beside_the_demo_is_kept, a_real_choice_is_kept, teen_space_and_demo_words_and_bio_in_a_partial_echo, the_app_always_gets_a_whole_block,
