@@ -1,0 +1,90 @@
+/* Payment disputes (chargebacks): list, link to the order, decide. Money moves in the books only after the confirm step.
+   GET /admin/money/disputes, /{id}; POST /{id}/link, /{id}/resolve; GET /admin/money/orders?q= (exact id, provider reference, payer or creator).
+   A second person isn't required (owner question 44): `ApprovalPending` from api() is already shown as such if the server starts to ask for one. */
+import { useState } from 'react';
+import { KIT } from '../App';
+import { ApprovalPending, api, useApi } from '../api';
+
+type Order = { id: string; userId: string; creatorId: string | null; kind: string; amount: number; currency: string; provider: string; providerRef: string | null; status: string; at: number };
+type Dispute = { id: string; provider: string; providerRef: string; orderId: string | null; amount: number; status: 'open' | 'unmatched' | 'won' | 'lost'; outcome?: 'won' | 'lost' | null; reason: string; at: number; history: { at: number; by: string; what: string }[] };
+type Detail = Dispute & { order: Order | null; creator: { id: string; handle: string } | null; hold: { reason: string; by: string; at: number } | null };
+type Step = { what: 'link' | 'won' | 'lost'; text: string; send: () => Promise<unknown> };
+
+const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const age = (t: number) => { const h = Math.floor((Date.now() - t) / 3_600_000); return h < 1 ? 'under 1 h' : h < 48 ? `${h} h` : `${Math.floor(h / 24)} days`; };
+/** Rupees as typed → whole paise, or null when it isn't an amount. Never a float product: "0.29" must be 29. */
+export const toPaise = (s: string): number | null => { const m = /^(\d{1,8})(?:\.(\d{1,2}))?$/.exec(s.trim()); if (!m) return null; const n = Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0')); return n > 0 ? n : null; };
+const FILTERS = ['open', 'unmatched', 'lost', 'won', 'all'] as const;
+const NAME: Record<string, string> = { open: 'Open', unmatched: 'No order yet', lost: 'Lost', won: 'Won', all: 'All' };
+const waits = (d: Dispute) => d.outcome && (d.status === 'open' || d.status === 'unmatched');
+
+export function DisputesPage() {
+  const { Card, Pill, ApiErr } = KIT;
+  const [f, setF] = useState<(typeof FILTERS)[number]>('open'); const [sel, setSel] = useState<string | null>(null);
+  const list = useApi<Dispute[]>(`/admin/money/disputes?status=${f}`); const me = useApi<{ perms: string[]; role: string }>('/admin/me/permissions');
+  const canWrite = !!me.data && (me.data.role === 'owner' || me.data.perms.includes('finance.write'));
+  const rows = [...(list.data ?? [])].sort((a, b) => Number(!!waits(b)) - Number(!!waits(a)) || a.at - b.at);
+  return <div className="grid">
+    <Card title="Payment disputes" extra={<div className="row">{FILTERS.map(x => <button key={x} className={'btn sm ' + (f === x ? 'prism' : 'ghost')} aria-pressed={f === x} onClick={() => setF(x)}>{NAME[x]}</button>)}</div>}>
+      <p className="note">While a dispute is open the creator's payouts are held. Won: nothing is taken back. Lost: the amount is taken back in the books, like a refund. Nothing here sends money.</p>
+      {me.data && !canWrite ? <p className="note">You can read this page. Linking and deciding need the finance write permission.</p> : null}
+      {me.error ? <ApiErr msg={me.error} retry={me.reload} /> : null}
+      {list.error ? <ApiErr msg={list.error} retry={list.reload} /> : !list.data ? <p className="muted">Loading…</p> : !rows.length ? <p className="empty">{f === 'all' ? 'No disputes.' : `No disputes here: ${NAME[f].toLowerCase()}.`}</p> :
+        <table><thead><tr><th>Dispute</th><th>Order</th><th className="num">Amount</th><th>Age</th><th>Status</th><th /></tr></thead><tbody>
+          {rows.map(d => <tr key={d.id}><td className="mono">{d.id}<br /><small className="muted">{d.reason}</small></td><td className="mono">{d.orderId ?? '—'}</td><td className="num">{d.amount ? rs(d.amount) : 'not given'}</td><td>{age(d.at)}</td>
+            <td><Pill tone={d.status === 'won' ? 'green' : d.status === 'lost' ? 'gray' : waits(d) ? 'red' : 'amber'}>{NAME[d.status]}</Pill>{waits(d) ? <><br /><small>The bank decided: {d.outcome}. It waits for {d.status === 'unmatched' ? 'its order' : 'an amount'}.</small></> : null}</td>
+            <td><button className="btn sm ghost" aria-label={`Open dispute ${d.id}`} onClick={() => setSel(d.id)}>Open</button></td></tr>)}
+        </tbody></table>}
+    </Card>
+    {sel ? <DisputeDetail key={sel} id={sel} canWrite={canWrite} close={() => setSel(null)} changed={list.reload} /> : null}
+  </div>;
+}
+
+function DisputeDetail({ id, canWrite, close, changed }: { id: string; canWrite: boolean; close: () => void; changed: () => void }) {
+  const { Card, Pill, ApiErr } = KIT; const url = `/admin/money/disputes/${encodeURIComponent(id)}`;
+  const q = useApi<Detail>(url); const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null); const [busy, setBusy] = useState(false); const [step, setStep] = useState<Step | null>(null);
+  const [amount, setAmount] = useState(''); const [note, setNote] = useState(''); const [find, setFind] = useState(''); const [found, setFound] = useState<Order[] | null>(null);
+  const d = q.data; const live = d && (d.status === 'open' || d.status === 'unmatched'); const needs = !!d && !d.amount;
+  const typed = toPaise(amount); const badAmount = !!amount.trim() && typed === null;
+  const run = async (s: Step) => { setBusy(true); setMsg(null);
+    try { const r = await s.send() as Dispute; setMsg({ ok: true, text: r.status === 'lost' ? `Lost: ${rs(r.amount)} was taken back in the books.` : r.status === 'won' ? 'Won: nothing was taken back.' : 'Linked. The creator’s payouts are held while it is open.' }); setAmount(''); setNote(''); setFound(null); setFind(''); }
+    catch (e) { setMsg({ ok: false, text: e instanceof ApprovalPending ? `${e.message} Nothing has changed yet.` : `Not done: ${e instanceof Error ? e.message : String(e)}` }); }
+    finally { setBusy(false); setStep(null); q.reload(); changed(); } };
+  const search = async () => { setBusy(true); setMsg(null); try { setFound((await api<{ orders: Order[] }>(`/admin/money/orders?limit=20&q=${encodeURIComponent(find.trim())}`)).orders); } catch (e) { setFound(null); setMsg({ ok: false, text: `Search failed: ${(e as Error).message}` }); } finally { setBusy(false); } };
+  if (q.error && !d) return <Card title={id}><ApiErr msg={q.error} retry={q.reload} /><button className="btn sm ghost" onClick={close}>Close</button></Card>;
+  if (!d) return <Card title={id}><p className="muted">Loading…</p></Card>;
+  const who = d.creator ? d.creator.handle : 'no creator'; const ask = (s: Step) => { setMsg(null); setStep(s); };
+  const limit = d.order ? d.order.amount : null; const tooMuch = typed !== null && limit !== null && typed > limit;
+  const lostAmount = needs ? typed : d.amount;
+  const amountField = <label className="lbl">What the bank took, in ₹ (type it)<input inputMode="decimal" value={amount} placeholder="" aria-invalid={badAmount || tooMuch} onChange={e => { setAmount(e.target.value); setStep(null); }} />
+    <small className="muted">{limit !== null ? `The order was ${rs(limit)}. ` : ''}The gateway gave no amount; take it from the bank's letter.{badAmount ? ' That isn’t an amount like 1234.50.' : tooMuch ? ' That is more than the order.' : ''}</small></label>;
+  return <Card title={d.id} extra={<div className="row"><Pill tone={live ? 'amber' : 'gray'}>{NAME[d.status]}</Pill><button className="btn sm ghost" onClick={close}>Close</button></div>}>
+    {msg ? <p className={msg.ok ? 'small' : 'small error'} role={msg.ok ? 'status' : 'alert'}>{msg.text}</p> : null}
+    {q.error ? <ApiErr msg={q.error} retry={q.reload} /> : null}
+    <table><tbody>
+      <tr><td>Amount</td><td>{d.amount ? rs(d.amount) : 'The gateway gave none'}</td></tr>
+      <tr><td>Opened</td><td>{when(d.at)} IST · {age(d.at)} ago</td></tr>
+      {waits(d) ? <tr><td>The bank decided</td><td><b>{d.outcome}</b>, waits for {d.status === 'unmatched' ? 'its order' : 'an amount'}</td></tr> : null}
+      <tr><td>Order</td><td>{d.order ? <><span className="mono">{d.order.id}</span> · {rs(d.order.amount)} · {d.order.kind} · {d.order.status} · {when(d.order.at)} IST<br /><small className="muted">payer {d.order.userId} · {d.order.provider} {d.order.providerRef ?? ''}</small></> : 'Not linked'}</td></tr>
+      <tr><td>Creator</td><td>{d.creator ? `${d.creator.handle}${d.hold ? ` · payouts held: ${d.hold.reason} (${d.hold.by})` : ' · payouts not held'}` : '—'}</td></tr>
+    </tbody></table>
+    {live && !canWrite ? <p className="note">Read only for you.</p> : null}
+    {live && canWrite && d.status === 'unmatched' ? <div className="mt"><h4>Find its order</h4>
+      <div className="row" style={{ flexWrap: 'wrap' }}><input className="grow" aria-label="Order id, provider reference, payer or creator id" placeholder="Order id, provider reference, payer or creator id (exact)" value={find} onChange={e => setFind(e.target.value)} />
+        <button className="btn sm" disabled={busy || !find.trim()} onClick={search}>Search</button></div>
+      {needs && d.outcome === 'lost' ? amountField : null}
+      {found ? !found.length ? <p className="empty">No order found. The text must match exactly.</p> : <table><tbody>{found.map(o => { const other = o.provider !== d.provider; const over = typed !== null && typed > o.amount; const use = needs && d.outcome === 'lost' ? typed : null;
+        return <tr key={o.id}><td className="mono">{o.id}</td><td>{rs(o.amount)}</td><td>{o.kind} · {o.status}</td><td>{when(o.at)} IST</td><td>payer {o.userId}<br />creator {o.creatorId ?? '—'}</td>
+          <td>{other ? <small className="muted">Paid with {o.provider}, the dispute is from {d.provider}</small> : over ? <small className="muted">The amount you typed is more than this order</small> :
+            <button className="btn sm" disabled={busy || badAmount} onClick={() => ask({ what: 'link', text: `Link ${d.id} to order ${o.id} (${rs(o.amount)}, creator ${o.creatorId ?? 'none'}).` + (d.outcome === 'won' ? ' The bank decided won: it closes at once and nothing is taken back.' : d.outcome === 'lost' ? (d.amount || use) ? ` The bank decided lost: ${rs(Math.min(d.amount || use!, o.amount))} is taken back from creator ${o.creatorId ?? 'none'} and the platform at once.` : ' The bank decided lost, but there is no amount: nothing is taken back until you enter one.' : ' The creator’s payouts are held until it is decided.'),
+              send: () => api(`${url}/link`, { method: 'POST', body: { orderId: o.id, ...(use ? { amount: use } : {}) } }) })}>Link this order</button>}</td></tr>; })}</tbody></table> : null}</div> : null}
+    {live && canWrite && d.status === 'open' ? <div className="mt"><h4>Decide</h4>{needs ? amountField : null}
+      <label className="lbl">Why (required)<input value={note} maxLength={200} onChange={e => { setNote(e.target.value); setStep(null); }} /></label>
+      <div className="row"><button className="btn sm" disabled={busy || note.trim().length < 3} onClick={() => ask({ what: 'won', text: `Close as WON. Nothing is taken back from ${who}; the hold for this dispute ends.`, send: () => api(`${url}/resolve`, { method: 'POST', body: { outcome: 'won', note: note.trim() } }) })}>Won</button>
+        <button className="btn sm" disabled={busy || note.trim().length < 3 || !lostAmount || tooMuch || badAmount} onClick={() => ask({ what: 'lost', text: `Close as LOST. ${rs(lostAmount!)} of order ${d.orderId} is taken back in the books from creator ${who} and the platform, and the order becomes a chargeback. This can’t be undone here.`, send: () => api(`${url}/resolve`, { method: 'POST', body: { outcome: 'lost', note: note.trim(), ...(needs ? { amount: typed } : {}) } }) })}>Lost</button></div></div> : null}
+    {step ? <div className="banner mt" role="alertdialog" aria-label="Confirm"><p>{step.text}</p><div className="row"><button className="btn sm prism" disabled={busy} aria-busy={busy} onClick={() => run(step)}>{busy ? 'Working…' : step.what === 'link' ? 'Yes, link it' : `Yes, close as ${step.what}`}</button><button className="btn sm ghost" disabled={busy} onClick={() => setStep(null)}>Back</button></div></div> : null}
+    <h4 className="mt">History</h4>
+    {d.history?.length ? <table><tbody>{[...d.history].reverse().map((h, i) => <tr key={i}><td className="muted">{when(h.at)} IST</td><td>{h.by}</td><td>{h.what}</td></tr>)}</tbody></table> : <p className="empty">Nothing recorded.</p>}
+  </Card>;
+}

@@ -30,7 +30,7 @@ def _get(db: Session, did: str):
     return db.get(M.KV, (NS, did))
 
 
-def _json(d: dict) -> dict: return {k: d.get(k) for k in ("id", "provider", "providerRef", "orderId", "amount", "status", "reason", "at", "history")}
+def _json(d: dict) -> dict: return {k: d.get(k) for k in ("id", "provider", "providerRef", "orderId", "amount", "status", "outcome", "reason", "at", "history")}
 
 
 def _reason(d: dict) -> str: return f"chargeback {d['id']}"[:200]
@@ -148,7 +148,7 @@ def _ask_amount(db: Session, d: dict, o: M.Order | None):
     from .pay_orders import alert
     if d.get("outcome") != "lost": _log(d, "disputes", "lost, amount unknown")
     d["outcome"] = "lost"
-    if o: alert(db, o, f"dispute {d['id']} was lost, but the gateway gave no amount: nothing is booked until a person enters it")
+    if o: alert(db, o, f"dispute {d['id']} was lost, but the gateway gave no amount: nothing is booked until a person enters it (Admin, Disputes)")
 
 def _keep(db: Session, r: M.KV, d: dict, outcome: str, amount: int, provider: str) -> dict:
     """The bank has decided, but we don't know the order yet: the outcome waits on the dispute and link() carries it out."""
@@ -156,7 +156,7 @@ def _keep(db: Session, r: M.KV, d: dict, outcome: str, amount: int, provider: st
         _log(d, f"webhook:{provider}", f"{outcome} (waits for its order)"); d.update(outcome=outcome, amount=amount or d["amount"]); r.value = d
         audit(db, f"webhook:{provider}", "dispute.outcome_waits", f"{d['id']} {outcome} {d['amount']}")
         for u in db.scalars(select(M.User).where(M.User.role == "owner")):
-            db.add(M.Notice(user_id=u.id, kind="system", title="A payment dispute needs its order", body=f"{d['id']} was {outcome}. Link it to its order so the books follow."[:200], route="Admin"))
+            db.add(M.Notice(user_id=u.id, kind="system", title="A payment dispute needs its order", body=f"{d['id']} was {outcome}. Admin, Disputes: link it to its order so the books follow."[:200], route="Admin"))
     db.flush(); return d
 
 def _booked(db: Session, d: dict, amount: int, by: str):
@@ -175,6 +175,17 @@ def list_disputes(status: Literal["open", "unmatched", "won", "lost", "all"] = "
     rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS))]
     return sorted((_json(x) for x in rows if status == "all" or x["status"] == status), key=lambda x: -x["at"])[:500]
 
+
+@router.get("/admin/money/disputes/{did}")
+def one(did: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """One dispute with its order and the creator it holds."""
+    from .routes_txmon import row
+    from . import ledger as L
+    r = _get(db, did)
+    if not r: raise HTTPException(404, "Dispute not found")
+    o = db.get(M.Order, r.value["orderId"]) if r.value.get("orderId") else None
+    c = db.get(M.User, o.creator_id) if o and o.creator_id else None; h = db.get(L.PayoutHold, c.id) if c else None
+    return {**_json(r.value), "order": row(o) if o else None, "creator": {"id": c.id, "handle": c.handle} if c else None, "hold": {"reason": h.reason, "by": h.by, "at": h.at} if h else None}
 
 class OpenIn(BaseModel):
     orderId: str = Field(max_length=40); amount: int = Field(ge=1); providerRef: str = Field(min_length=3, max_length=60); reason: str = Field(min_length=3, max_length=200)
