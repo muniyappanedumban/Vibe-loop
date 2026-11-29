@@ -5,6 +5,7 @@ import { AccessibilityInfo, AppState, I18nManager, Image, Modal, PanResponder, P
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VideoClip } from './VideoClip';
 import { EditedMedia } from './EditedMedia';
+import { CC } from '../chat/theme';   // read at render time: admin palettes are written into it
 import { useConfig } from '../lib/config';
 import { useSession } from '../lib/api';
 import * as G from '../lib/viewerGestures';
@@ -89,7 +90,7 @@ function Shell({ source: s, onClose }: { source: ViewerSource; onClose: () => vo
   useEffect(() => () => { if (g.current.long) clearTimeout(g.current.long); }, []);
 
   const c = counter(s.items, key, s.total, s.more); const hush = s.theme === 'hush';
-  const B = ({ label, t, on, off, st }: { label: string; t: string; on: () => void; off?: boolean; st?: any }) => <Pressable onPress={on} disabled={off} hitSlop={4} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!off }} style={[x.b, hush && { backgroundColor: 'rgba(20,184,166,.35)' }, off && { opacity: 0.3 }, st]}><Text style={x.bt}>{t}</Text></Pressable>;
+  const B = ({ label, t, on, off, st }: { label: string; t: string; on: () => void; off?: boolean; st?: any }) => <Pressable onPress={on} disabled={off} hitSlop={4} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!off }} style={[x.b, hush && { backgroundColor: CC.night }, off && { opacity: 0.3 }, st]}><Text style={x.bt}>{t}</Text></Pressable>;
   const note = what === 'missing' ? 'This is no longer available.' : what === 'expired' ? 'This has expired.' : what === 'pending' ? `Uploading${it?.progress ? ` ${Math.round(it.progress * 100)}%` : '…'}` : what === 'failed' ? 'This couldn’t be sent.' : bad === it?.key ? 'This couldn’t be loaded.' : null;
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
