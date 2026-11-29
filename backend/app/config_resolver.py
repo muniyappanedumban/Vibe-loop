@@ -71,6 +71,7 @@ BASE = {
 # the config layers, so it can differ by country, zone (location), slab (plan) or language like every other switch.
 BASE["remarks"] = {"screens": {}, "features": {}}
 BASE["features"]["onboardingV2"] = True  # Onboarding v2 (own line so it never collides with the shared flags line)
+BASE["features"]["lifeReel"] = True  # LifeReel was enforced but listed nowhere, so admins had no control for it
 BASE["features"]["rtlLayout"] = False  # mirror the layout for ur/ks/sd (vibeloop2) — opt-in until every screen is checked RTL
 BASE["features"]["chatBubble"] = False  # V7-NAV: one way into Hush (the Glow⇄Hush switch); admins can turn the floating bubble back on
 BASE["features"]["appIcons"] = False  # EM-04-040: alternate app icons (needs a store build with expo-alternate-app-icons)
