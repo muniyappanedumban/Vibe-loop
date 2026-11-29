@@ -338,3 +338,14 @@ def test_without_an_id_no_money_step(monkeypatch, step, j):
 def test_cashfrees_words(monkeypatch, word, means):
     r, sent = give(monkeypatch, cashfree_payouts, CFP, lambda u: An({"cf_transfer_id": "x", "status": word})); url, k = sent[-1]; assert r == {"ref": "x", "status": means} and len(sent) == 1 and k["json"]["transfer_id"] == "po_1" and k["json"]["transfer_amount"] == 64.35; resilience.reset()
     ev = cashfree_payouts.payout_event({"type": "TRANSFER_X", "data": {"transfer": {"transfer_id": "po_1", "status": word or "PENDING", "transfer_amount": 64.35}}}); assert (ev["status"], ev["amount"]) == (means, 6435) if means != "processing" else ev is None
+
+def test_the_stop_is_read_from_the_database(client):
+    """This session had read it as off; meanwhile somebody threw it. The question is asked of the database, not of what this session remembers."""
+    from app import v2common as V
+    from app.pay_orders import PayError
+    with SessionLocal() as db: db.merge(M.KV(ns="kill", key="payouts", value={"on": False})); db.commit()
+    with SessionLocal() as b:
+        assert b.get(M.KV, ("kill", "payouts")).value == {"on": False}; V.payouts_stopped(b)
+        with SessionLocal() as a: a.get(M.KV, ("kill", "payouts")).value = {"on": True}; a.commit()
+        with pytest.raises(PayError): V.payouts_stopped(b)
+        assert V.kill_on(b, "payouts") is True; b.rollback()
