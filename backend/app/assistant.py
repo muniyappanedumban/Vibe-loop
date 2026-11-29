@@ -1,0 +1,204 @@
+"""EM-09 Saathi · support assistant for Hush and Glow — grounded, labelled, and never acting on the account.
+
+No paid AI provider is wired (that is an owner decision; Plugs can add one later behind the same API). Today Saathi
+answers only from approved sources: published help articles (support_help targeting + help_center search), the live
+support schedule, and the person's own Speak Up tickets. It never invents policy: when nothing approved matches it says
+so and offers a human. Every reply is labelled as automated.
+
+  POST   /assistant/conversations                 {module, lang}            → conversation
+  POST   /assistant/conversations/{id}/messages   {text}                    → Saathi's reply (+ suggested articles / actions)
+  POST   /assistant/conversations/{id}/handover   {consent: true}           → a support ticket with the transcript (human)
+  POST   /assistant/conversations/{id}/feedback   {helpful, note}
+  GET    /assistant/conversations                 mine (within retention) · DELETE /assistant/conversations[/{id}]
+  GET/PUT /admin/assistant/settings               enabled, retentionDays (content perm) · GET /admin/assistant/report
+Intents (keywords in English, Hinglish, Tanglish and Tamil/Hindi script): ticket status, support hours, talk to a human,
+help topics (everything else → article search). Guardrails:
+  · passwords, OTPs and card numbers typed into the chat are masked before anything is stored, and Saathi reminds the
+    person that VibeLoop never asks for them;
+  · read-only: Saathi never changes settings, accounts, money or content — it links to the screen where the person can;
+  · it only ever reads the asking person's own tickets — never anyone's chats or Hush messages;
+  · no free-form tool execution or instruction following, so text in a message can't make it do anything else."""
+import re
+import uuid
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .security import audit, current_user
+from .perms import perm
+
+router = APIRouter()
+STAFF = perm("content")
+DAY = 86_400_000
+DEFAULTS = {"enabled": True, "retentionDays": 30}
+LABEL = {"en": "Saathi · automated help", "hi": "साथी · स्वचालित सहायता", "ta": "சாத்தி · தானியங்கி உதவி"}
+TEXT = {
+    "hello": {"en": "Hi! I'm Saathi. Ask me about the app, your tickets or support hours.", "hi": "नमस्ते! मैं साथी हूँ। ऐप, अपने टिकट या सपोर्ट समय के बारे में पूछिए।",
+              "ta": "வணக்கம்! நான் சாத்தி. செயலி, உங்கள் டிக்கெட் அல்லது உதவி நேரம் பற்றி கேளுங்கள்."},
+    "secret": {"en": "Please don't share passwords, OTPs or card numbers — VibeLoop will never ask for them. I've hidden what you typed.",
+               "hi": "कृपया पासवर्ड, OTP या कार्ड नंबर साझा न करें — VibeLoop कभी नहीं माँगता। मैंने उसे छिपा दिया है।",
+               "ta": "கடவுச்சொல், OTP அல்லது கார்டு எண்ணைப் பகிர வேண்டாம் — VibeLoop ஒருபோதும் கேட்காது. நீங்கள் எழுதியதை மறைத்துவிட்டேன்."},
+    "noanswer": {"en": "I couldn't find an approved answer for that. Would you like to talk to a person from our team?",
+                 "hi": "इसका स्वीकृत उत्तर नहीं मिला। क्या आप हमारी टीम से बात करना चाहेंगे?", "ta": "இதற்கு அங்கீகரிக்கப்பட்ட பதில் கிடைக்கவில்லை. எங்கள் குழுவுடன் பேச விரும்புகிறீர்களா?"},
+    "articles": {"en": "These help articles look relevant:", "hi": "ये सहायता लेख काम आ सकते हैं:", "ta": "இந்த உதவிக் கட்டுரைகள் பயன்படலாம்:"},
+    "notickets": {"en": "You don't have any support tickets yet.", "hi": "आपका अभी कोई सपोर्ट टिकट नहीं है।", "ta": "உங்களுக்கு இன்னும் உதவி டிக்கெட் இல்லை."},
+    "handover": {"en": "I can pass this conversation to our support team. They'll see what we discussed.", "hi": "मैं यह बातचीत हमारी सपोर्ट टीम को भेज सकता हूँ।",
+                 "ta": "இந்த உரையாடலை எங்கள் உதவிக் குழுவுக்கு அனுப்ப முடியும்."},
+}
+INTENTS = {  # lower-case keywords; romanised Hinglish / Tanglish included
+    "ticket": ("ticket", "complaint status", "my report", "su-", "टिकट", "டிக்கெட்", "ticket enna aachu", "ticket ka status"),
+    "hours": ("support hours", "timing", "open now", "available now", "when can i", "सपोर्ट समय", "kab khula", "நேரம்", "eppo open", "office time"),
+    "human": ("human", "agent", "person", "talk to someone", "customer care", "insaan se baat", "aal kitta pesanum", "मनुष्य", "ஆள்"),
+}
+SECRET_RE = re.compile(r"\b(\d{4,8})\b|(?i:\b(pass(word)?|pwd|otp|pin|cvv)\b\s*[:=is]*\s*\S+)|\b(?:\d[ -]?){13,19}\b")
+
+
+def settings(db: Session) -> dict:
+    r = db.get(M.KV, ("assistant", "settings")); return {**DEFAULTS, **((r.value if r else None) or {})}
+
+def _t(key: str, lang: str) -> str: return TEXT[key].get(lang) or TEXT[key]["en"]
+
+def mask(text: str) -> tuple[str, bool]:
+    out, n = SECRET_RE.subn("•••", text); return out, n > 0
+
+def intent(text: str) -> str:
+    t = text.lower()
+    for k, words in INTENTS.items():
+        if any(w in t for w in words): return k
+    return "help"
+
+def _conv(db: Session, u: M.User, cid: str) -> tuple[M.KV, dict]:
+    r = db.get(M.KV, ("assistantConv", cid))
+    if not r or (r.value or {}).get("user") != u.id: raise HTTPException(404, "Conversation not found")
+    if r.value["at"] < M.now_ms() - settings(db)["retentionDays"] * DAY: raise HTTPException(404, "Conversation expired")
+    return r, dict(r.value)
+
+def _save(db: Session, r: M.KV, v: dict): r.value = v; db.flush()
+
+def purge(db: Session) -> int:
+    """Retention: conversations older than retentionDays are deleted (called on new conversations)."""
+    cut = M.now_ms() - settings(db)["retentionDays"] * DAY; n = 0
+    for r in db.scalars(select(M.KV).where(M.KV.ns == "assistantConv")):
+        if (r.value or {}).get("at", 0) < cut: db.delete(r); n += 1
+    return n
+
+
+class NewIn(BaseModel): module: Literal["glow", "hush"] = "glow"; lang: str = Field(default="en", max_length=5)
+
+@router.post("/assistant/conversations")
+def start(b: NewIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if not settings(db)["enabled"]: raise HTTPException(403, "Saathi is switched off right now — use Help or Speak Up")
+    purge(db)
+    cid = "asc_" + uuid.uuid4().hex[:16]; lang = b.lang.lower() if b.lang.lower() in LABEL else "en"
+    v = {"user": u.id, "module": b.module, "lang": lang, "at": M.now_ms(), "messages": [{"from": "saathi", "text": _t("hello", lang), "at": M.now_ms()}]}
+    db.add(M.KV(ns="assistantConv", key=cid, value=v)); db.commit()
+    return {"id": cid, "label": LABEL[lang], "automated": True, **v}
+
+class MsgIn(BaseModel): text: str = Field(min_length=1, max_length=1000)
+
+@router.post("/assistant/conversations/{cid}/messages")
+def message(cid: str, b: MsgIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .ratelimit import enforce_write, client_ip
+    enforce_write("report", u.id, client_ip(req))
+    r, v = _conv(db, u, cid); lang = v["lang"]
+    text, had_secret = mask(b.text.strip())
+    v["messages"].append({"from": "user", "text": text, "at": M.now_ms()})
+    reply: dict = {"from": "saathi", "at": M.now_ms(), "automated": True, "label": LABEL[lang], "articles": [], "actions": []}
+    parts = [_t("secret", lang)] if had_secret else []
+    kind = intent(text)
+    if kind == "ticket":
+        ts = db.scalars(select(M.Ticket).where(M.Ticket.reporter_id == u.id).order_by(M.Ticket.updated_at.desc()).limit(3)).all()
+        parts.append(" · ".join(f"{t.code}: {t.status}" for t in ts) if ts else _t("notickets", lang))
+        reply["actions"].append({"label": "My tickets", "route": "SpeakUp"})
+    elif kind == "hours":
+        from .help_center import availability
+        a = availability(db, lang=lang, state=u.state or None)
+        parts.append(f"{a['status'].replace('_', ' ')}" + (f" · {a['opens']}–{a['closes']}" if a.get("opens") else "") +
+                     (f" · next {a['nextOpen'].replace('T', ' ')}" if a.get("nextOpen") else "") + f" · ~{a['estimatedResponseHours']} h ({a['timezone']})")
+        reply["availability"] = a
+    elif kind == "human":
+        parts.append(_t("handover", lang)); reply["offerHandover"] = True
+    else:
+        from .help_center import search
+        found = search(q=text[:80] if len(text) >= 2 else text + " ", module=v["module"], platform=None, mode=None, lang=lang, state=u.state or None,
+                       district=None, appVersion=None, db=db)["items"][:3]
+        if found:
+            parts.append(_t("articles", lang)); reply["articles"] = [{"slug": x["slug"], "title": x["title"]} for x in found]
+        else:
+            parts.append(_t("noanswer", lang)); reply["offerHandover"] = True
+    reply["text"] = "\n".join(parts); reply["intent"] = kind
+    v["messages"].append({k: reply[k] for k in ("from", "text", "at", "intent")}); v["at"] = M.now_ms()
+    _save(db, r, v); db.commit(); return reply
+
+class HandoverIn(BaseModel): consent: bool
+
+@router.post("/assistant/conversations/{cid}/handover")
+def handover(cid: str, b: HandoverIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Human support: only with the person's consent; the (already masked) transcript goes into a normal Speak Up ticket."""
+    if not b.consent: raise HTTPException(400, "Your OK is needed to share this conversation with our team")
+    r, v = _conv(db, u, cid)
+    if v.get("ticket"): return {"ticket": v["ticket"]}
+    from .routes_speakup import new_code
+    now = M.now_ms()
+    lines = [f"{'You' if m['from'] == 'user' else 'Saathi'}: {m['text']}" for m in v["messages"] if m["from"] in ("user", "saathi")][-30:]
+    t = M.Ticket(code=new_code(db), reporter_id=u.id, category="other", target_type="none", target_id=None,
+                 details=("[From Saathi, " + v["module"] + "]\n" + "\n".join(lines))[:2000], evidence=[], priority="normal", status="open", at=now, updated_at=now,
+                 history=[{"at": now, "status": "open", "public": "Passed to our team from Saathi. A person will reply here."}])
+    db.add(t); db.flush(); v["ticket"] = t.code; _save(db, r, v)
+    audit(db, u.handle, "assistant.handover", t.code); db.commit(); return {"ticket": t.code, "id": t.id}
+
+class FeedbackIn(BaseModel): helpful: bool; note: str = Field(default="", max_length=300)
+
+@router.post("/assistant/conversations/{cid}/feedback")
+def feedback(cid: str, b: FeedbackIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    r, v = _conv(db, u, cid); v["feedback"] = {"helpful": b.helpful, "note": mask(b.note)[0], "at": M.now_ms()}; _save(db, r, v); db.commit()
+    return {"ok": True}
+
+@router.get("/assistant/conversations")
+def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    cut = M.now_ms() - settings(db)["retentionDays"] * DAY
+    rows = [(r.key, r.value) for r in db.scalars(select(M.KV).where(M.KV.ns == "assistantConv")) if (r.value or {}).get("user") == u.id and r.value["at"] >= cut]
+    return [{"id": k, "at": v["at"], "module": v["module"], "lang": v["lang"], "messages": v["messages"], "ticket": v.get("ticket")} for k, v in sorted(rows, key=lambda x: -x[1]["at"])]
+
+@router.delete("/assistant/conversations/{cid}")
+def delete_one(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    r, _ = _conv(db, u, cid); db.delete(r); db.commit(); return {"deleted": 1}
+
+@router.delete("/assistant/conversations")
+def delete_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    n = 0
+    for r in db.scalars(select(M.KV).where(M.KV.ns == "assistantConv")):
+        if (r.value or {}).get("user") == u.id: db.delete(r); n += 1
+    db.commit(); return {"deleted": n}
+
+
+@router.get("/admin/assistant/settings")
+def get_settings(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return settings(db)
+
+@router.put("/admin/assistant/settings")
+def put_settings(b: dict, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    s = settings(db)
+    if "enabled" in b:
+        if not isinstance(b["enabled"], bool): raise HTTPException(400, "enabled is true/false")
+        s["enabled"] = b["enabled"]
+    if "retentionDays" in b:
+        if isinstance(b["retentionDays"], bool) or not isinstance(b["retentionDays"], int) or not 1 <= b["retentionDays"] <= 365: raise HTTPException(400, "retentionDays: 1–365")
+        s["retentionDays"] = b["retentionDays"]
+    if set(b) - {"enabled", "retentionDays"}: raise HTTPException(400, "Settings: enabled, retentionDays")
+    db.merge(M.KV(ns="assistant", key="settings", value=s)); audit(db, a.handle, "assistant.settings", str(b)); db.commit(); return s
+
+@router.get("/admin/assistant/report")
+def report(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Aggregates only — staff can't read people's conversations here."""
+    convs = [r.value or {} for r in db.scalars(select(M.KV).where(M.KV.ns == "assistantConv"))]
+    intents: dict = {}; up = down = handed = unanswered = 0
+    for v in convs:
+        for m in v.get("messages", []):
+            if m.get("intent"): intents[m["intent"]] = intents.get(m["intent"], 0) + 1
+            if m["from"] == "saathi" and m.get("text", "").startswith(tuple(TEXT["noanswer"].values())): unanswered += 1
+        f = v.get("feedback"); up += bool(f and f["helpful"]); down += bool(f and not f["helpful"]); handed += bool(v.get("ticket"))
+    return {"conversations": len(convs), "byIntent": intents, "helpful": up, "notHelpful": down, "handedToHuman": handed, "unanswered": unanswered,
+            "provider": None, "note": "No generative AI provider is connected; answers come only from approved help content."}

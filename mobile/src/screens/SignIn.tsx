@@ -25,7 +25,10 @@ export const handleProblem = (h: string) => {
 export default function SignIn({ navigation, route }: any) {
   const sess = useSession(); const adding = !!route?.params?.add;
   const [tab, setTab] = useState<'in' | 'up'>('in'); const [step, setStep] = useState<'id' | 'code' | 'mfa' | 'verify2' | 'device'>('id'); const [mfaTicket, setMfaTicket] = useState(''); const [mfaCode, setMfaCode] = useState('');
+  const [avail, setAvail] = useState<{ h: string; available: boolean; reason: string | null } | null>(null);
   const [ident, setIdent] = useState(''); const [handle, setHandle] = useState(''); const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [dob, setDob] = useState(''); const [phone, setPhone] = useState('');
+  // EM-17-008: ask the server whether the @ID is free (debounced; format errors are caught locally first)
+  useEffect(() => { const h = handle.replace(/^@/, ''); if (!h || handleProblem(handle)) return; const t = setTimeout(() => call<any>('GET', `/handles/check?h=${encodeURIComponent(h)}`).then(r => setAvail({ h: handle, ...r })).catch(() => setAvail(null)), 400); return () => clearTimeout(t); }, [handle]);
   // #137 sign-up verifies both: separate codes, tickets and resend timers for email and SMS
   // device sign-in: code from a signed-in device, or approve there (no SMS/email)
   const [dMode, setDMode] = useState<'code' | 'approve'>('code'); const [dHandle, setDHandle] = useState(''); const [dCode, setDCode] = useState(''); const [approve, setApprove] = useState<{ requestId: string; secret: string; until: number; state: string } | null>(null);
@@ -140,13 +143,13 @@ export default function SignIn({ navigation, route }: any) {
           <Text style={[T.small, { marginTop: 10 }]}>Lost your phone and your recovery codes? Contact support from the help page — staff can reset two-factor after checking it's you.</Text>
         </>) : step === 'id' ? (<>
           <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.lg }}>
-            {(signupOpen ? (['in', 'up'] as const) : (['in'] as const)).map(m => <Pressable key={m} onPress={() => setTab(m)} style={[s.seg, tab === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: tab === m }}><Text style={{ fontWeight: '700', color: tab === m ? '#fff' : C.ink }}>{m === 'in' ? 'Sign in' : 'Create account'}</Text></Pressable>)}
+            {(signupOpen ? (['in', 'up'] as const) : (['in'] as const)).map(m => <Pressable key={m} onPress={() => setTab(m)} style={[s.seg, tab === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: tab === m }} aria-selected={tab === m}><Text style={{ fontWeight: '700', color: tab === m ? '#fff' : C.ink }}>{m === 'in' ? 'Sign in' : 'Create account'}</Text></Pressable>)}
           </View>
           {tab === 'in' ? (
             <Field label="Phone number, email or @ID" value={ident} onChangeText={setIdent} autoCapitalize="none" autoCorrect={false} placeholder="98765 43210 or you@example.com" autoComplete="username" />
           ) : (<>
             <Field label="Your @ID (public username)" value={handle} onChangeText={t => setHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@yourname" />
-            <Text style={[T.small, { marginTop: -6, marginBottom: 10, color: handle && handleProblem(handle) ? C.danger : C.inkSoft }]}>{handle ? handleProblem(handle) ?? `✓ dendo.one/@${handle.replace(/^@/, '')} looks good` : 'Your @ID is public. Your sign-in stays private.'}</Text>
+            <Text style={[T.small, { marginTop: -6, marginBottom: 10, color: handle && (handleProblem(handle) || avail?.available === false) ? C.danger : C.inkSoft }]} accessibilityLiveRegion="polite">{handle ? handleProblem(handle) ?? (avail?.h === handle ? (avail.available ? `✓ @${handle.replace(/^@/, '')} is free` : avail.reason) : `dendo.one/@${handle.replace(/^@/, '')} — we'll confirm it's free when you sign up`) : 'Your @ID is public. Your sign-in stays private.'}</Text>
             <Field label="Display name" value={name} onChangeText={setName} placeholder="Riya Kapoor" />
             {ageGate ? <Field label={`Date of birth (YYYY-MM-DD) — you must be ${safety?.minAge ?? 13}+`} value={dob} onChangeText={t => setDob(t.replace(/[^0-9-]/g, '').slice(0, 10))} keyboardType="numbers-and-punctuation" placeholder="2004-08-21" /> : null}
             <Field label="Email (for codes & recovery — never shown)" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="you@example.com" />
@@ -157,7 +160,7 @@ export default function SignIn({ navigation, route }: any) {
           <Text style={[T.small, { textAlign: 'center', marginTop: 10 }]}>{tab === 'up' ? 'We verify both your email and your phone. Neither is shown on your profile.' : 'We text or email you a 6-digit code — no password.'} Up to {maxAcc} accounts per email.</Text>
         </>) : step === 'device' ? (<>
           <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.lg }}>
-            {(['code', 'approve'] as const).map(m => <Pressable key={m} onPress={() => { setDMode(m); setApprove(null); }} style={[s.seg, dMode === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: dMode === m }}><Text style={{ fontWeight: '700', color: dMode === m ? '#fff' : C.ink }}>{m === 'code' ? 'Enter a code' : 'Approve there'}</Text></Pressable>)}
+            {(['code', 'approve'] as const).map(m => <Pressable key={m} onPress={() => { setDMode(m); setApprove(null); }} style={[s.seg, dMode === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: dMode === m }} aria-selected={dMode === m}><Text style={{ fontWeight: '700', color: dMode === m ? '#fff' : C.ink }}>{m === 'code' ? 'Enter a code' : 'Approve there'}</Text></Pressable>)}
           </View>
           <Field label="Your @ID" value={dHandle} onChangeText={t => setDHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@riya.makes" />
           {dMode === 'code' ? (<>
@@ -202,7 +205,7 @@ export default function SignIn({ navigation, route }: any) {
           {ticket?.demoCode ? (
             <View style={s.demo}><Icon name="flag" size={18} color={C.tangerine} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>Demo mode — {ticket.channel === 'sms' ? 'SMS' : 'email'} isn't connected</Text><Text style={T.small}>Your code is <Text style={{ fontWeight: '700', color: C.ink, letterSpacing: 2 }}>{ticket.demoCode}</Text></Text></View>
               <Btn small kind="ink" title="Use" onPress={() => { setCode(ticket.demoCode!); verify(ticket.demoCode!); }} /></View>) : null}
-          <Pressable onPress={() => codeRef.current?.focus()} style={s.boxes} accessibilityLabel="One-time code">
+          <Pressable accessibilityRole="button" onPress={() => codeRef.current?.focus()} style={s.boxes} accessibilityLabel="One-time code">
             {Array.from({ length: 6 }).map((_, i) => <View key={i} style={[s.box, code.length === i && s.boxOn]}><Text style={s.boxT}>{code[i] ?? ''}</Text></View>)}
           </Pressable>
           <TextInput ref={codeRef} value={code} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setCode(c); if (c.length === 6) verify(c); }} keyboardType="number-pad" maxLength={6} style={s.hidden} accessibilityLabel="Code input" autoComplete="one-time-code" textContentType="oneTimeCode" placeholder="6-digit code" />
@@ -213,13 +216,14 @@ export default function SignIn({ navigation, route }: any) {
           </View>
           <Text style={[T.small, { marginTop: 10 }]}>Codes expire in 5 minutes and lock after 5 wrong tries.</Text>
           <Pressable onPress={() => navigation.navigate('AccountRecovery')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: C.violet, fontWeight: '700' }}>Lost access to your email?</Text></Pressable>
+          <Pressable onPress={() => navigation.navigate('ContentHub')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: C.violet, fontWeight: '700' }}>Need help? Help centre</Text></Pressable>
         </>)}
         {/* The API server is a developer setting: release builds always talk to the build-time server (no phishing via a swapped URL). */}
         {__DEV__ ? <Pressable onPress={() => setShowUrl(!showUrl)} style={{ marginTop: 18, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }} hitSlop={8} accessibilityRole="button" accessibilityState={{ expanded: showUrl }}><Icon name="globe" size={16} color={C.inkSoft} /><Text style={T.small}>Server: {url}</Text></Pressable> : null}
         {__DEV__ && showUrl ? (
           <Card style={{ marginTop: 10 }}>
             <Field label="API server URL" value={url} onChangeText={setUrl} autoCapitalize="none" />
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Btn small kind="ghost" title="Test connection" onPress={test} />{ping ? <Tag label={ping.toUpperCase()} color={ping === 'Connected' ? '#12A27C' : C.danger} bg={ping === 'Connected' ? C.mintSoft : C.dangerSoft} /> : null}</View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Btn small kind="ghost" title="Test connection" onPress={test} />{ping ? <Tag label={ping.toUpperCase()} color={ping === 'Connected' ? '#0D795C' : C.danger} bg={ping === 'Connected' ? C.mintSoft : C.dangerSoft} /> : null}</View>
           </Card>) : null}
       {!adding && useConfig.getState().cfg.features.demoMode !== false ? <Btn kind="ghost" title="Peek offline with demo data" icon="eye" style={{ marginTop: 20 }} onPress={() => { sess.setMode('demo'); sess.setModule('social'); useStore.getState().finishOnboarding('', ''); navigation.reset({ index: 0, routes: [{ name: 'Main' }] }); }} /> : null}
         <MadeBy style={{ marginTop: 8 }} />

@@ -3,7 +3,7 @@ FCM tokens are stored but not sent to yet (logged as "skipped"). Every attempt i
 import logging, time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone, timedelta
-import httpx
+from .resilience import http as httpx  # EM-21-032 circuit breaker per provider host
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, delete
@@ -28,7 +28,7 @@ CATEGORY = {"message": "messages", "mention": "social", "friend": "social", "pin
             "orbit": "location",
             "campaign": "social",  # ADMIN-7 marketing campaigns: off with the Social push switch
             "copyright": "account", "approval": "account", "test": "account",
-            "reminder": "account"}  # CAT10K planner task reminders + event alerts
+            "reminder": "account", "digest": "social"}  # CAT10K planner task reminders + event alerts
 CATEGORIES = ("messages", "calls", "social", "money", "location", "account")
 PUSH_KINDS = set(CATEGORY)
 RECEIPT_URL = "https://exp.host/--/api/v2/push/getReceipts"
@@ -69,7 +69,7 @@ def queue(uid: str, kind: str, title: str, body: str, data: dict | None = None, 
 def _send_notice(uid: str, n: dict):
     _send(uid, n["kind"], n["title"], n.get("body") or "", {"route": n.get("route"), "params": n.get("params"), "kind": n["kind"], "noticeId": n.get("id")}, False, n.get("module"))
 
-def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None):
+def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None, _retrying: bool = False):
     db = SessionLocal()
     try:
         toks = db.scalars(select(M.PushToken).where(M.PushToken.user_id == uid)).all()
@@ -81,10 +81,14 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             from .v2common import prof
             if not feature(db, u, "push"): return
             if module == "social" and prof(u)["focus_social_muted"]: return  # Focus Switch
-            if in_quiet_hours(u.settings or {}): return
+            from . import notif_rules as NR  # CAT10K M024: priority contacts, mention-only groups, sounds, Glow digest
+            vip = NR.is_priority(db, u, module, data)  # priority contacts break through quiet hours and focus modes
+            if not vip and in_quiet_hours(u.settings or {}): return
             from . import focus_modes as FM  # CAT10K M025: active focus mode holds back pushes except allowed people/chats
-            if not FM.gate(db, u, module, data): db.commit(); return
+            if not vip and not FM.gate(db, u, module, data): db.commit(); return
             if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return   # per-category switch
+            if not NR.allow(db, u, kind, module, data): return
+            if not vip and NR.hold_for_digest(db, u, kind, module, title): return
             if module != "social":
                 gate = hush_gate(db, u, kind, data)
                 if gate is False: return
@@ -100,7 +104,10 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             hdr = {"Accept": "application/json", "Content-Type": "application/json"}
             if cfg.get("accessToken"): hdr["Authorization"] = f"Bearer {cfg['accessToken']}"
             cat = CATEGORY.get(kind, "account")
-            msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": data, "sound": "default", "channelId": cat,
+            from . import notif_rules as NR
+            snd, vib = NR.style(db, u, data) if not force else ("default", "default")
+            data = {**data, **({"vibration": vib} if vib != "default" else {}), **({"sound": snd} if snd not in ("default", "none") else {})}  # app plays its bundled tone
+            msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": data, "sound": None if snd == "none" else "default", "channelId": cat,
                      "priority": "high" if cat in ("messages", "calls") else "default"} for t in expo]
             try:
                 r = httpx.post(EXPO_URL, json=msgs, headers=hdr, timeout=10)
@@ -113,6 +120,9 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
                 errc = "" if ok else str((tk.get("details") or {}).get("error") or tk.get("message") or "error")[:300]
                 row = M.PushSend(user_id=uid, kind=kind, provider="expo", status="sent" if ok else "failed", error=errc); db.add(row)
                 if errc == "DeviceNotRegistered": db.execute(delete(M.PushToken).where(M.PushToken.token == t.token))
+                elif not ok and not _retrying:   # EM-21-031: temporary failure -> dead-letter queue, retried with backoff
+                    from .deadletter import dead_letter
+                    dead_letter(db, "push", f"{uid}:{kind}", {"uid": uid, "kind": kind, "title": title, "body": body, "data": data, "module": module}, errc)
                 if ok and tk.get("id"): pending.append((row, tk["id"], t.token))
             db.flush()
             if pending and not SYNC: POOL.submit(_receipts, [(r.id, tid, tok) for r, tid, tok in pending], hdr)   # tests call _receipts directly
@@ -203,3 +213,13 @@ def push_test(b: TestIn, a: M.User = Depends(STAFF), db: Session = Depends(get_d
     audit(db, a.handle, "push.test", u.id); db.commit()
     if n: queue(u.id, "test", "VibeLoop test", "Push works on this device", {"kind": "test"}, force=True)
     return {"queued": bool(n), "tokens": n, "message": f"Queued to {n} device(s) — check Push Center for the result" if n else "That user has no push tokens yet"}
+
+
+def send_now(uid: str, kind: str, title: str, body: str, data: dict, module: str | None = None) -> bool:
+    """EM-21-031 retry path: send synchronously; True if Expo accepted at least one device (no new dead letter on failure)."""
+    from .db import SessionLocal
+    with SessionLocal() as db:
+        before = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == uid, M.PushSend.status == "sent")) or 0
+    _send(uid, kind, title, body, data, module=module, _retrying=True)
+    with SessionLocal() as db:
+        return (db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == uid, M.PushSend.status == "sent")) or 0) > before
