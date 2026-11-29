@@ -190,3 +190,15 @@ def test_a_partial_layer_closes_nothing_in_the_api(client, admin, riya):
         assert client.put("/admin/config/base", headers=admin, json=layer).status_code == 200
         for h in (riya, {}):
             for p in ("/chats", "/friends", "/feed", "/posts", *SCREEN_AREAS): r = client.get(p, headers=h); assert r.status_code != 503 and "turned off in your region" not in r.text, (p, layer)
+
+@pytest.mark.parametrize("odd", ["x", 5, None, [], True])
+def test_a_whole_branch_nobody_can_read_is_the_safe_side_too(odd, caplog):
+    from app import user_app as UA
+    FR._told.clear(); caplog.set_level(logging.ERROR, "vibeloop.features")
+    assert UA.get({"safety": odd}, "safety.parentalConsent") is True and UA.get({"safety": {}}, "safety.parentalConsent") is False and UA.get({}, "safety.parentalConsent") is False
+    assert UA.get({"access": odd}, "access.signupOpen") is False and UA.get({"addons": {"glow": odd}}, "addons.glow.kudos") is False
+    assert UA.get({"security": odd}, "security.adminIpAllow") == UA.BY_PATH["security.adminIpAllow"]["default"]
+    assert any("safety.parentalConsent" in r.getMessage() for r in caplog.records) and not any("echoes" in r.getMessage() for r in caplog.records)
+    for p in ("security.staffMfaRequired", "security.stepUp", "security.signupBotCheck", "auth.requirePhone"):      # would shut out whoever repairs it
+        top, k = p.split("."); d = UA.BY_PATH[p]["default"]
+        assert UA.get({top: {k: odd if odd is not True else "x"}}, p) is d and UA.get({top: odd}, p) is d, p
