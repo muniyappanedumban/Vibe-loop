@@ -58,3 +58,28 @@ def test_the_reason_names_the_variable_and_nothing_raises(monkeypatch):
 
 def test_suffixes_added_by_the_tests_stay_under_the_cut():
     u, _ = A.local(U + "127.0.0.1:55442/" + "t" * 50, {}); assert all(len(u.database + x) <= 63 for x in ("_mig", "_gw10", "_gw10_mig"))
+
+@pytest.mark.parametrize("raw", [LOCAL + "#x", LOCAL + "/x", LOCAL + "?sslmode=disable#x", "x" + LOCAL, LOCAL + "@remote.example:5432", LOCAL + "\n"])
+def test_the_whole_text_must_match_even_if_both_other_parsers_agree(raw, monkeypatch):
+    """Each of the three readings stands alone: here SQLAlchemy is made to agree with whatever prefix the shape would have found."""
+    real = make_url
+    for agree in (LOCAL, LOCAL + "?sslmode=disable"):
+        monkeypatch.setattr(A, "make_url", lambda r, agree=agree: real(agree)); assert A.local(raw, {})[0] is None
+
+@pytest.mark.parametrize("other", [LOCAL.replace("127.0.0.1", "10.0.0.5"), LOCAL.replace("55493", "5432"), LOCAL + "y", LOCAL + "?sslmode=disable"])
+def test_sqlalchemy_reading_it_differently_is_a_refusal_by_itself(other, monkeypatch):
+    real = make_url; monkeypatch.setattr(A, "make_url", lambda r: real(other)); assert A.local(LOCAL, {}) == (None, "DATABASE_URL can be read in two ways")
+
+@pytest.mark.parametrize("change", [{"host": "10.0.0.5"}, {"port": "5432"}, {"dbname": "x"}, {"hostaddr": "10.0.0.5"}, {"service": "x"}, {"options": "x"}, {"port": None}])
+def test_libpq_reading_it_differently_is_a_refusal_by_itself(change, monkeypatch):
+    real = psycopg.conninfo.conninfo_to_dict
+    def f(*a, **k): d = {**real(*a, **k), **change}; return {x: y for x, y in d.items() if y is not None}
+    monkeypatch.setattr(psycopg.conninfo, "conninfo_to_dict", f); assert A.local(LOCAL, {})[0] is None
+
+@pytest.mark.parametrize("q", ["connect_timeout=5x", "connect_timeout=12345", "sslmode=disablex", "sslmode=require-x", "application_name=" + "a" * 61])
+def test_an_option_value_must_match_to_its_end(q): assert A.local(LOCAL + "?" + q, {})[0] is None
+
+@pytest.mark.parametrize("q", ["sslmode=disable&sslmode=disable", "sslmode=require&sslmode=disable", "host=x", "port=1", "x=1", "sslmode"])
+def test_unknown_and_repeated_options_are_refused_on_their_own(q, monkeypatch):
+    real = make_url; monkeypatch.setattr(A, "make_url", lambda r: real(LOCAL + "?sslmode=disable"))
+    assert A.local(LOCAL + "?" + q, {}) == (None, "DATABASE_URL carries options that could send it elsewhere")
