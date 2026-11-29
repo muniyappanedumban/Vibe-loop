@@ -27,7 +27,8 @@ def watchers_of(db: Session, s: M.SafeArrival) -> list[str]:
 def reachable(db: Session, s: M.SafeArrival) -> list[str]:
     """The watchers an alert can reach: not blocked, not suspended or deleted, and with a phone that takes pushes."""
     us = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(s.watchers or [""])))}
-    phones = set(db.scalars(select(M.PushToken.user_id).where(M.PushToken.user_id.in_(s.watchers or [""]), M.PushToken.provider == "expo")))
+    from .session_end import live   # only phones that are still signed in: the rule of the sending itself
+    phones = {w for w, x in us.items() if any(t.provider == "expo" for t in live(db, x))}
     return [w for w in watchers_of(db, s) if w in phones and w in us and not us[w].suspended and not (us[w].settings or {}).get("deletedAt")]
 
 def locked(db: Session, uid: str, sid: str | None = None, wait: bool = True) -> list[M.SafeArrival]:

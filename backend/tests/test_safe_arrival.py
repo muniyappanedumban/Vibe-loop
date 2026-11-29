@@ -494,6 +494,44 @@ def P_the_owners_row_is_held_for_a_moment(S):
             with S() as db: SA.later_aside(db, []); assert aside == []
         finally: SA._aside, SA.time.sleep = keep, nap
     finally: SA._free = real
+def reachable_is_what_the_sending_reaches(S):
+    """P2: a watcher whose phone is signed out, whose sign-in is over, or who is suspended can't be reached, and nobody is told that they watch."""
+    from app.config import ACCESS_TTL_MIN
+    from app.session_end import live
+    def ask():
+        with S() as db: return SA.reachable(db, db.get(M.SafeArrival, "sa"))
+    def phone(w, *rows):
+        with S() as db:
+            [db.delete(t) for t in db.scalars(select(M.PushToken).where(M.PushToken.user_id == w))]; [db.delete(x) for x in db.scalars(select(M.AuthSession).where(M.AuthSession.user_id == w))]; db.flush()
+            for n, (sid, revoked, made) in enumerate(rows): db.add(M.AuthSession(id=f"{w}{sid}", user_id=w, revoked_at=revoked, created_at=made)); db.flush(); db.add(M.PushToken(token=f"t_{w}{n}", user_id=w, platform="android", provider="expo", session_id=f"{w}{sid}"))
+            db.commit()
+    people(S); arrival(S, late=False); assert ask() == [B, X]; now = M.now_ms(); old = now - ACCESS_TTL_MIN * 60_000 - 1
+    phone(B, ("s1", now, now)); assert ask() == [X]      # ended
+    phone(B, ("s1", None, old)); assert ask() == [X]      # over by itself
+    phone(B, ("s1", now, now), ("s2", None, now)); assert ask() == [B, X]      # one of two is enough
+    with S() as db: db.get(M.User, X).suspended = True; db.commit()
+    assert ask() == [B]
+    phone(B); assert ask() == [] and ask_db(S, lambda db: live(db, db.get(M.User, B))) == []
+def a_retry_goes_by_its_own_outcome(S):
+    """P4: another push to the same person in between doesn't make a failed retry look delivered."""
+    from app import db as DB
+    people(S); keep, send, keepdb = push._send, push.send_now, DB.SessionLocal; DB.SessionLocal = S
+    try:
+        for said, want in (("none", False), ("stored", False), ("sent", True), (None, False)):
+            def one(*a, **k):
+                with S() as db: db.add(M.PushSend(user_id=B, kind="chat", provider="expo", status="sent")); db.commit()
+                return said
+            push._send = one; assert push.send_now(B, "addon", "t", "b", {}) is want, said
+    finally: push._send, push.send_now, DB.SessionLocal = keep, send, keepdb
+def the_sending_always_says_what_became_of_it(S):
+    import ast, inspect
+    f = ast.parse(inspect.getsource(push._send)).body[0]; assert all(isinstance(n, ast.Return) and n.value is not None for n in ast.walk(f) if isinstance(n, ast.Return))
+    people(S); keep = push.SessionLocal; push.SessionLocal = S
+    try:
+        assert push._send("nobody", "addon", "t", "b", {}, True) == "none"
+        with S() as db: db.get(M.User, B).suspended = True; db.commit()
+        assert push._send(B, "addon", "t", "b", {}, True) == "none"
+    finally: push.SessionLocal = keep
 def people2(S):
     with S() as db:
         for m in (M.SafeArrival, M.Notice, M.Friend, M.PushToken): [db.delete(x) for x in db.scalars(select(m)) if m is not M.Notice or x.kind == "safety"]
@@ -501,7 +539,7 @@ def people2(S):
         db.flush(); [db.delete(u) for i in (A, B, X, A2) if (u := db.get(M.User, i))]; db.commit()
     people(S)
 
-CASES = [P_the_owners_row_is_held_for_a_moment, a_new_start_speaks_of_an_alert_only_to_those_who_had_one, small_steps, J_a_receipt_that_fails_while_a_later_watcher_is_being_told, J_the_receipt_is_there_before_the_outcome, K_the_owners_alarm_has_its_notice, N_alarmed_while_the_answer_is_being_written, N_marking_fails_and_then_the_person_answers, N_who_is_alarmed_comes_from_the_locked_row, L_erasing_a_watcher_keeps_what_the_clock_wrote, L_the_only_watcher_is_erased, M_order_and_notes_nobody_can_read, M_one_time_out_and_the_rest_is_stored_at_once, no_beat_when_every_row_failed, a_letter_dropped_by_staff_is_not_silence, only_change_writes_a_note,
+CASES = [reachable_is_what_the_sending_reaches, a_retry_goes_by_its_own_outcome, the_sending_always_says_what_became_of_it, P_the_owners_row_is_held_for_a_moment, a_new_start_speaks_of_an_alert_only_to_those_who_had_one, small_steps, J_a_receipt_that_fails_while_a_later_watcher_is_being_told, J_the_receipt_is_there_before_the_outcome, K_the_owners_alarm_has_its_notice, N_alarmed_while_the_answer_is_being_written, N_marking_fails_and_then_the_person_answers, N_who_is_alarmed_comes_from_the_locked_row, L_erasing_a_watcher_keeps_what_the_clock_wrote, L_the_only_watcher_is_erased, M_order_and_notes_nobody_can_read, M_one_time_out_and_the_rest_is_stored_at_once, no_beat_when_every_row_failed, a_letter_dropped_by_staff_is_not_silence, only_change_writes_a_note,
          each_step_asks_for_itself, the_owner_is_told_once_also_after_a_stop, a_letter_came_through_before_the_owner_was_asked, what_is_lost_late_in_another_round_or_after_the_end, the_ordinary_way, nobody_can_be_reached, one_of_two_is_enough, a_row_that_raises_stops_nobody_else, a_bad_row_goes_to_the_back, the_process_ends_between_two_steps, a_database_error_while_sending_keeps_the_note, a_claim_is_taken_by_one,
          answered_meanwhile, extended_and_missed_again_while_the_first_round_is_still_sending, blocked_between_two_watchers, the_answer_goes_to_those_who_were_alarmed, a_receipt_that_fails, a_receipt_after_the_answer_says_nothing, a_letter_that_is_given_up,
          a_letter_that_comes_through, the_owners_letter_stays_true_until_somebody_was_told, what_a_later_try_may_say, a_request_raises_nothing_and_says_whether_the_clock_runs, a_failing_heartbeat_stops_nothing, the_budget_ends_a_round,
@@ -641,3 +679,20 @@ def test_a_held_watcher_delays_nobodys_push(client, what):
                 time.sleep(0.1)
             assert notices(S) == [B, X]
     finally: R.need, R.on = keep
+
+def test_a_push_worker_waits_for_no_row(client):
+    """A phone's row and the limit's row are held by an erasure: the worker goes on."""
+    import time
+    from app.db import SessionLocal as S
+    people(S); keep = push.SessionLocal; push.SessionLocal = S
+    try:
+        push._security_slot(B, "T")
+        with S() as hold, S() as db:
+            hold.scalars(select(M.PushToken).where(M.PushToken.user_id == B).with_for_update()).all(); hold.scalars(select(M.KV).where(M.KV.ns == "sec_push").with_for_update()).all()
+            t0 = time.monotonic(); push._drop(db, "t_" + B); db.commit(); assert time.monotonic() - t0 < 1
+            t0 = time.monotonic(); sent = []; real, push._send = push._send, lambda *a, **k: sent.append(a)
+            try: push._security(B, "security", "T", "b", {})
+            finally: push._send = real
+            assert time.monotonic() - t0 < 4 and len(sent) == 1; hold.rollback()
+        with S() as db: push._drop(db, "t_" + B); db.commit(); assert db.get(M.PushToken, "t_" + B) is None
+    finally: push.SessionLocal = keep
