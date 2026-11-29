@@ -64,15 +64,29 @@ test('statistics: a seek or a pause is not a stall, a paused start is not a samp
   s.pause(true); s.loading(20000); assert.equal(s.stalls, 2); s.pause(false); s.loading(20001); assert.equal(s.stalls, 3);
   const d = new K.PlaySample(0); d.pause(true); d.pause(false); d.playing(50); assert.equal(d.result(), null); assert.equal(new K.PlaySample(0).result(), null);
 });
-test('another quality goes on from the place asked for, and sets it again once ready', () => {
-  const l = new K.SeekLink(); assert.equal(l.ready(60), null);
-  l.asked(40, 0); assert.equal(l.switching(12, 100), 40); assert.equal(l.ready(0), null); assert.equal(l.ready(NaN), null); assert.equal(l.ready(60), 40); assert.equal(l.ready(60), null);
-  assert.equal(l.switching(13, 5000), 13); assert.equal(l.switching(0, 5100), 13); l.asked(25, 5200); assert.equal(l.ready(60), 25);   // twice in a row; a seek while loading wins
-  l.switching(9, 9000); l.reset(); assert.equal(l.ready(60), null); assert.equal(l.switching(NaN, 9000), 0);
+test('statistics: back in the app while paused is not a sample', () => { const s = new K.PlaySample(0, true); s.loading(5); s.pause(false); s.playing(60000); s.loading(61000); assert.equal(s.result(), null); });
+test('another quality goes on from the place asked for', () => {
+  const l = new K.SeekLink(); l.asked(40, 0); assert.equal(l.switching(12, 100), 40);   // the player hasn't got there yet
+  assert.equal(l.switching(0, 200), 40);                                                // again before it is ready: the first place
+  l.reset(); assert.equal(l.switching(13, 5000), 13); l.reset(); assert.equal(l.switching(NaN, 9000), 0);
+  l.reset(); l.asked(40, 0); assert.equal(l.switching(12, 2000), 12);                   // an old request is over
+  const n = new K.SeekLink(); n.switching(30, 0); assert.equal(n.switching(0, 5000), 30);   // nothing asked for: still the first place
+  const m = new K.SeekLink(); m.switching(30, 0); assert.equal(m.switching(7, K.BACK_MS), 7);   // so is an old switch
+});
+test('ready: set again until it is there, at most 3 times and 15 s', () => {
+  const mk = () => { const l = new K.SeekLink(); l.switching(30, 0); return l; };
+  assert.equal(new K.SeekLink().ready(60, 0, 0), null);
+  let l = mk(); for (const d of [0, NaN, undefined]) assert.equal(l.ready(d, 0, 10), null); assert.deepEqual([1, 2, 3, 4].map(() => l.ready(60, 0, 500)), [30, 30, 30, null]);   // a stale report doesn't use it up
+  l = mk(); assert.equal(l.ready(60, 30.2, 500), null); assert.equal(l.ready(60, 0, 600), null);          // there: done, no needless seek
+  l = mk(); assert.equal(l.ready(60, 32.4, 2000), null); assert.equal(l.ready(60, 0, 2100), null);        // there and played on
+  l = mk(); assert.equal(l.ready(60, 35, 2000), 30); l = mk(); assert.equal(l.ready(60, 34, 2000, 2), null); l = mk(); assert.equal(l.ready(60, 29.3, 0), 30);
+  l = mk(); assert.equal(l.ready(60, 0, K.BACK_MS), null); assert.equal(l.ready(60, 0, 100), null);       // a rebuffer a minute later changes nothing
+  l = mk(); l.ready(60, 0, 100); l.ready(60, 0, 200); l.asked(25, 14000); assert.deepEqual([1, 2, 3, 4].map(() => l.ready(60, 0, 20000)), [25, 25, 25, null]);   // a seek while loading wins and starts again
+  l = mk(); l.reset(); assert.equal(l.ready(60, 0, 1), null);
 });
 test('the clip and the bar use them (read from the source)', () => {
   assert.match(clip, /if \(playing\) player\.play\(\); else player\.pause\(\);/); assert.match(clip, /const at = seek \? link\.current\.switching\(now, Date\.now\(\)\) : now;/);
-  assert.match(clip, /if \(!seek\) return; let sub: any; try \{ sub = player\.addListener\('statusChange'/); assert.match(clip, /link\.current\.ready\(player\.duration\)/);
+  assert.match(clip, /if \(!seek\) return; let sub: any; try \{ sub = player\.addListener\('statusChange'/); assert.match(clip, /link\.current\.ready\(player\.duration, player\.currentTime, Date\.now\(\), speedNow\.current\)/); assert.match(clip, /new PlaySample\(Date\.now\(\), pausedNow\.current\)/); assert.match(clip, /pausedNow\.current = paused;/);
   assert.match(clip, /onPaused=\{pauseBy\} onSeek=\{seekBy\}/); assert.match(clip, /sample\.current\?\.pause\(p\); setPaused\(p\)/); assert.match(clip, /sample\.current\?\.seeked\(Date\.now\(\)\); link\.current\.asked\(at, Date\.now\(\)\)/);
   assert.match(bar, /onSeek\?\.\(c\); try \{ player\.currentTime = c/); assert.match(bar, /\['sourceLoad', 'statusChange'\]/); assert.match(bar, /if \(Number\.isFinite\(d\) && d > 0\) known\.current = d/); assert.match(bar, /if \(!r\) setHold\(null\)/);
   assert.match(bar, /bottom = 16/);   // captions are drawn from 70
