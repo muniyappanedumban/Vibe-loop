@@ -19,6 +19,8 @@ BAD_URLS += [U + "[::1%25lo0]:55442/test_x", U + "[::1%lo0]:55442/test_x", U + "
              U + "127.0.0.1:65536/test_x", U + "127.0.0.1:55442/te%73t", U + "127.0.0.1:55442/" + "t" * 51, U + "127.0.0.1:55442/-test", H + "\n", " " + H, H + " ", H.upper(), H.replace("postgresql", "postgres"), 5, b"x", ["x"],
              *[f"postgresql+psycopg://u:p{x}@127.0.0.1:55442/test_x" for x in ("%80", "%zz", "%", "%C2%85", "%E2%80%A8", "%7F", "%1b", "%ED%A0%80", "\u00e9", ":x", "/", "?")], "postgresql+psycopg://:p@127.0.0.1:55442/test_x",
              *[H + "?" + x for x in ("sslmode=disable%20port%3D5432", "sslmode=off", "connect_timeout=x", "connect_timeout=1&connect_timeout=2", "application_name=a b", "application_name=", "sslmode=disable&", "&sslmode=disable")]]
+BAD_URLS += [U + h + ":55442/test_x" for h in ("127.0.0.08", "127.08.0.1", "127.00.00.01", "127.0.0.2", "127.255.255.255", "127.000.000.001", "[::01]")]
+BAD_URLS += [f"postgresql+psycopg://{x}@127.0.0.1:55442/test_x" for x in ("u:", "u:p%20", "u:%20p", "u:p%20x", "u%20:p", "%20u", "u:%C2%A0", "u:%E3%80%80", "u:%E2%80%83x", "u:p%09")]
 BAD_DB = [{"DATABASE_URL": x} if x is not None else {} for x in BAD_URLS] + [{"DATABASE_URL": LOCAL, k: "x"} for k in A.ENV_BAD]
 
 
@@ -28,7 +30,7 @@ def test_refused_without_repeating_any_of_the_address(env):
     assert u is None and why and not any(x in why for x in ("remote", "example", "10.0.0.5", "u:p", "test_x"))
 
 @pytest.mark.parametrize("url", [LOCAL, LOCAL.replace("127.0.0.1", "localhost"), LOCAL.replace("127.0.0.1", "[::1]"), LOCAL.replace("+psycopg", ""), LOCAL + "?sslmode=disable", LOCAL.replace("u:p", "u:p%40x"),
-                                 "postgresql+psycopg://vibeloop:vibeloop@localhost:5432/vibeloop_e2e", "postgresql+psycopg://127.0.0.1:1/t", U + "127.0.0.1:55442/" + "t" * 50, "postgresql+psycopg://u:p%C3%A9%20%27x@127.0.0.1:65535/test", LOCAL + "?connect_timeout=5&application_name=x-1"])
+                                 "postgresql+psycopg://vibeloop:vibeloop@localhost:5432/vibeloop_e2e", "postgresql+psycopg://127.0.0.1:1/t", U + "127.0.0.1:55442/" + "t" * 50, "postgresql+psycopg://u:p%C3%A9%27x@127.0.0.1:65535/test", "postgresql+psycopg://u%2Bx:a%2Bb+c%25d%3D%26%40%3A%2F%5C%22@127.0.0.1:1/test", LOCAL + "?connect_timeout=5&application_name=x-1"])
 def test_allowed_and_rebuilt(url):
     u, why = A.local(url, {}); assert why is None and u == make_url(url).set(drivername="postgresql+psycopg") and A.same(url, {}, make_url(url)) is None
     assert A.local(url, {}, "DATABASE_READ_URL")[1] is None
@@ -83,3 +85,16 @@ def test_an_option_value_must_match_to_its_end(q): assert A.local(LOCAL + "?" + 
 def test_unknown_and_repeated_options_are_refused_on_their_own(q, monkeypatch):
     real = make_url; monkeypatch.setattr(A, "make_url", lambda r: real(LOCAL + "?sslmode=disable"))
     assert A.local(LOCAL + "?" + q, {}) == (None, "DATABASE_URL carries options that could send it elsewhere")
+
+@pytest.mark.parametrize("change", [{"user": "x"}, {"password": "x"}, {"user": None}, {"password": None}, {"host": "10.0.0.5"}, {"port": "5432"}, {"port": None}, {"dbname": "x"}, {"keepalives": "1"}])
+@pytest.mark.parametrize("which", [0, 1])
+def test_each_of_libpqs_two_readers_is_compared_in_full(which, change, monkeypatch):
+    real, n = psycopg.conninfo.conninfo_to_dict, []
+    def f(text, **k):
+        d = real(text, **k); n.append(text)
+        return {x: y for x, y in {**d, **(change if len(n) - 1 == which else {})}.items() if y is not None}
+    monkeypatch.setattr(psycopg.conninfo, "conninfo_to_dict", f); assert A.local(LOCAL, {})[0] is None
+    assert len(n) == which + 1 and (which == 0 or n[1].startswith("postgresql://"))
+
+@pytest.mark.parametrize("t", ["p%20", "%20p", "p%20x", "%E3%80%80", "%09"])
+def test_spaces_are_refused_by_their_own_rule(t): assert not A._clean(t) and A._clean("p%C3%A9%27x%2B")

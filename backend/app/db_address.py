@@ -14,20 +14,20 @@ from sqlalchemy.engine import URL, make_url
 # Postgres cuts at 63: "<name>_mig" or "<name>_gw0" of a longer name would be the base database itself.
 SHAPE = re.compile(r"""postgresql(?:\+psycopg)?://
     (?:(?P<user>[A-Za-z0-9._~%!$&'()*+;=-]+)(?::(?P<pw>[A-Za-z0-9._~%!$&'()*+;=-]*))?@)?
-    (?P<host>localhost|127\.(?:25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\.(?:25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\.(?:25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])|\[::1\])
+    (?P<host>localhost|127\.0\.0\.1|\[::1\])
     :(?P<port>[1-9][0-9]{0,4})/(?P<db>[A-Za-z0-9_][A-Za-z0-9_-]{0,49})
     (?:\?(?P<q>[A-Za-z0-9_=&-]+))?""", re.X | re.ASCII)
 QUERY = {"sslmode": r"disable|allow|prefer|require|verify-ca|verify-full", "connect_timeout": r"[0-9]{1,4}", "application_name": r"[A-Za-z0-9_-]{1,60}"}
 ENV_BAD = ("PGHOST", "PGHOSTADDR", "PGPORT", "PGSERVICE", "PGSERVICEFILE", "PGSYSCONFDIR", "PGOPTIONS")   # libpq reads these behind the address's back
 
-def loopback(host) -> bool: return bool(re.fullmatch(r"localhost|127\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}|::1", host or "", re.ASCII))
+def loopback(host) -> bool: return host in ("localhost", "127.0.0.1", "::1")   # these three spellings only: 127.00.0.01 can be octal or a name elsewhere
 
 def _clean(text: str | None) -> bool:
-    """User or password: percent escapes decode as strict UTF-8 into printable characters. %00 would end libpq's text early: the port after it
+    """User or password: percent escapes decode as strict UTF-8 into printable characters, no spaces (libpq drops or refuses them). %00 would end libpq's text early: the port after it
     is lost and the connection goes to 5432."""
     if not text: return True
     if re.search(r"%(?![0-9A-Fa-f]{2})", text): return False
-    try: return unquote_to_bytes(text).decode("utf-8").isprintable()
+    try: t = unquote_to_bytes(text).decode("utf-8"); return t.isprintable() and not any(c.isspace() for c in t)
     except UnicodeDecodeError: return False
 
 def local(raw, env, name: str = "DATABASE_URL") -> tuple[URL | None, str | None]:
@@ -52,8 +52,10 @@ def _local(raw, env, name):
     if (u.host, u.port, u.database, dict(u.query)) != (host, port, db, q): return None, f"{name} can be read in two ways"
     out = URL.create("postgresql+psycopg", u.username, u.password, host, port, db, q)
     from psycopg.conninfo import conninfo_to_dict, make_conninfo     # what libpq reads
-    c = conninfo_to_dict(make_conninfo(**{k: v for k, v in {"host": host, "port": port, "dbname": db, "user": u.username, "password": u.password, **q}.items() if v is not None}))
-    if (c["host"], int(c["port"]), c["dbname"]) != (host, port, db) or {"hostaddr", "service", "servicefile", "options", "passfile"} & set(c): return None, f"{name} can be read in two ways"
+    want = {k: str(v) for k, v in {"host": host, "port": port, "dbname": db, "user": u.username, "password": u.password, **q}.items() if v is not None}
+    # libpq has two readers, "key=value" text and postgresql:// addresses; both are in use, and both must give exactly this and nothing more
+    for text in (make_conninfo(**want), out.set(drivername="postgresql").render_as_string(hide_password=False)):
+        if {k: str(v) for k, v in conninfo_to_dict(text).items()} != want: return None, f"{name} can be read in two ways"
     return out, None
 
 def same(raw, env, engine_url, name: str = "DATABASE_URL") -> str | None:
