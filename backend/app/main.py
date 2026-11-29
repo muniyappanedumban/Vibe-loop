@@ -40,6 +40,9 @@ def text_field(v, what: str, max_len: int, required: bool = False) -> str:
 
 from contextlib import asynccontextmanager
 
+def _leads_loop():
+    from .lead_billing import leads_loop; return leads_loop  # #347: lead-form retention purge (hourly)
+
 def start_loops(stop):
     """Background loops (ENT-05). Each runs once across all processes (jobs.start takes a per-loop leader lock)."""
     from . import jobs
@@ -53,12 +56,13 @@ def start_loops(stop):
     from .alert_sink import alert_loop            # ENT-09: alert rules → webhook
     from .routes_retention import retention_loop  # ENT-12: scheduled retention purge (policy.scheduled)
     from .routes_creator_tools import softlaunch_loop  # PRD-177: soft-launched Drops open to everyone on time
+    from .deadletter import deadletter_loop       # EM-21-031: retry failed pushes etc. with backoff
     jobs.start("render", render_loop, stop, leader=False)  # renders claim jobs with SKIP LOCKED: parallel across processes is fine
     from .storage import storage_loop             # MEDIA_BACKEND=s3: copy local media to the bucket, retry erasure deletes
     jobs.start("storage", storage_loop, stop, leader=False)  # per host: one sweeper per media volume (file lock); idle in local mode
     for name, fn in (("purge", purge_loop), ("addons", addons_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
-                     ("retention", retention_loop), ("softlaunch", softlaunch_loop)):
+                     ("retention", retention_loop), ("softlaunch", softlaunch_loop), ("leadforms", _leads_loop()), ("deadletter", deadletter_loop)):
         jobs.start(name, fn, stop)
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
@@ -245,6 +249,10 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     hid = hidden_private(db, u)
     posts = [p for p in db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.at.desc()).limit(N)).all() if p.author_id not in hide and can_see(db, p, u, circles, hid)]  # noqa: E712
     sparks = [s for s in db.scalars(select(M.Spark).where(or_(and_(M.Spark.expires_at == None, M.Spark.at > M.now_ms() - 86_400_000), M.Spark.expires_at > M.now_ms()), M.Spark.author_id.not_in(hide or {""})).order_by(M.Spark.at.desc()).limit(N)) if (s.expires_at or s.at + 86_400_000) > M.now_ms()]  # noqa: E711
+    from .content_prefs import active as _prefs, muted_author as _muted  # FSI-3: Blinks muted (stories/all) or hidden stay out
+    _cp = _prefs(db, u, "glow"); _hid = _cp["hide"].get("story", set()) | _cp["ni"].get("story", set())
+    posts = [p for p in posts if not __import__("app.content_prefs", fromlist=["post_blocked"]).post_blocked(_cp, p)]
+    sparks = [s for s in sparks if s.author_id == u.id or (s.id not in _hid and not _muted(_cp, s.author_id, "stories"))]
     # Privacy: close-friends Blinks only for the author's close friends; private accounts' Blinks only for followers.
     _close = set(db.scalars(select(M.Friend.user_id).where(M.Friend.friend_id == u.id, M.Friend.close == True, M.Friend.user_id.in_({s.author_id for s in sparks if s.close} or {""}))))  # noqa: E712
     sparks = [s for s in sparks if s.author_id == u.id or (s.author_id not in hid and (not s.close or s.author_id in _close))]
@@ -825,6 +833,13 @@ from . import refresh_tokens; app.include_router(refresh_tokens.router)  # EM-20
 from . import studio_fx; app.include_router(studio_fx.router)  # Studio FFmpeg effects: audiogram, image-to-motion, freeze, lower third, counter, EDL export (features.videoRender)
 from . import routes_em12; app.include_router(routes_em12.router)  # EM-12 Hush gaps: live @ID check, Vibe reactions
 from . import routes_creator_tools; app.include_router(routes_creator_tools.router)  # Creator PRD tools without AI (features.creatorTools)
+from . import routes_live; app.include_router(routes_live.router)  # #97 Glow Live on the self-hosted SFU (screens.Live)
+from . import routes_leadforms; app.include_router(routes_leadforms.router)  # HGV2-13 lead forms (features.leadForms)
+from . import lead_billing as _lead_billing; app.include_router(_lead_billing.router)  # #347 lead billing, join caps, limits
+from . import lead_invites as _lead_invites; app.include_router(_lead_invites.router)  # bulk group invitations from lead forms (accept/decline, ≤1,000 per batch)
+from . import routes_sealed; app.include_router(routes_sealed.router)  # #54 Sealed E2EE key directory (features.sealed)
+from . import routes_blueprint; app.include_router(routes_blueprint.router)  # EM-03 Blueprint server-driven screens (features.blueprint)
+from . import deadletter; app.include_router(deadletter.router)  # EM-21-031 dead-letter queue (admin list / retry / drop)
 from . import call_links; app.include_router(call_links.router)  # EM-12-043 Hush call links (features.callLinks)
 from . import routes_shield; app.include_router(routes_shield.router)  # EM-14-006 Vibe Shield privacy & safety checkup
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
