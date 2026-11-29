@@ -45,7 +45,8 @@ def checks(db: Session, u: M.User) -> list[dict]:
     who = p.get("who_can_message", "everyone")
     add("who_can_message", "risk" if teen and who == "everyone" else "warn" if who == "everyone" else "ok", "Who can message you",
         "Anyone can start a chat with you." if who == "everyone" else "Only people you allow can message you.", "HushPrivacy", "who_can_message")
-    glow_public = not p.get("social_private")
+    from .private_account import is_private
+    glow_public = not is_private(u)
     add("glow_visibility", "risk" if teen and glow_public else "ok", "Glow profile visibility", ("Your Glow profile is public — " + ("we recommend private for under-18s." if teen else "anyone can see your posts."))
         if glow_public else "Private: only approved followers see your posts.", "GlowPrivacy", "social_private")
     add("last_seen", "ok" if not u.last_seen_visible else "warn" if teen else "ok", "Last seen", "Others can see when you were last online." if u.last_seen_visible

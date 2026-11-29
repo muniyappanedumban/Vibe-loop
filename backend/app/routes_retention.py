@@ -56,7 +56,7 @@ def staff_export(uid: str, reason: str = Query("", max_length=300), a: M.User = 
     from .routes_trust import build_export
     reason = reason.strip()
     asked = db.scalar(select(M.PrivacyRequest.id).where(M.PrivacyRequest.user_id == u.id, M.PrivacyRequest.kind == "access", M.PrivacyRequest.status == "pending").limit(1))
-    no = "" if asked and len(reason) >= 10 else "Chats are not included: they need an open access request from this person and a reason (at least 10 characters)."
+    no = "" if asked and len(reason) >= 10 else "Chats and other features' data are not included: they need an open access request from this person and a reason (at least 10 characters)."
     return build_export(db, u, None, by=a.handle, own_only=True, no_chats=no, reason=reason)
 
 @router.get("/admin/retention/policy")

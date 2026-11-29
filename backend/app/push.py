@@ -69,7 +69,6 @@ def queue(uid: str, kind: str, title: str, body: str, data: dict | None = None, 
     _submit(_security if kind in ALWAYS else _send, uid, kind, title, body, data or {}, force)
 
 SECURITY_PER_HOUR = 5
-SKEW_MS = 5_000   # two servers' clocks may differ this much; a stamp further in the future is not counted
 def _security(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False):
     """Security pushes can't be switched off, so nobody may use them to flood someone: per account and alert (its title), the first goes out
     at once, at most SECURITY_PER_HOUR in an hour, and the next one says how many were not shown. If this can't be checked, the push goes out."""
@@ -88,14 +87,23 @@ def _security_slot(uid: str, title: str) -> int | None:
     try:
         db.execute(insert(M.KV).values(ns="sec_push", key=key, value={"at": [], "held": 0}).on_conflict_do_nothing(index_elements=[M.KV.ns, M.KV.key]))
         r = db.scalar(select(M.KV).where(M.KV.ns == "sec_push", M.KV.key == key).with_for_update().execution_options(populate_existing=True))
-        now = M.now_ms()   # only once the row is ours: a time read before waiting is older than what the others wrote, and slot() would drop theirs
+        now = _db_ms(db)   # once the row is ours, and from the database: one clock for every server
         out, r.value = slot(r.value, now); db.commit(); return out
     finally: db.close()
+
+def _db_ms(db) -> int:
+    """The database's clock now. clock_timestamp(), not now(): now() is when the transaction began, before it waited for the row."""
+    from sqlalchemy import BigInteger, cast, extract, func
+    return int(db.scalar(select(cast(extract("epoch", func.clock_timestamp()) * 1000, BigInteger))))
 
 def slot(v: dict, now: int, per_hour: int | None = None) -> tuple[int | None, dict]:
     """The rule alone: (held before this push, or None to hold it; the new value)."""
     n = per_hour or SECURITY_PER_HOUR
-    at = [t for t in v.get("at") or [] if now - 3_600_000 < t <= now + SKEW_MS]; held = int(v.get("held") or 0)
+    if not isinstance(v, dict): v = {}      # a damaged row: counted as empty and repaired by the write
+    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool) and abs(x) < 1e15   # noqa: E731
+    # A stamp from the future is counted and becomes "now": never forgotten (that would lift the limit), and it can't hold it longer than an hour.
+    at = v.get("at"); at = [int(min(t, now)) for t in (at if isinstance(at, list) else []) if num(t) and t > now - 3_600_000]
+    held = int(v["held"]) if num(v.get("held")) and v["held"] > 0 else 0
     if len(at) >= n: return None, {"at": at, "held": held + 1}
     return held, {"at": at + [now], "held": 0}
 

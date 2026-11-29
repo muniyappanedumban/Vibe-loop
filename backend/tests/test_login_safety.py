@@ -71,10 +71,14 @@ def clock(monkeypatch):
 def at(secret, clock, offset=0): return totp_at(secret, int(clock[0] // 30) + offset)
 
 @pytest.mark.parametrize("sec", [0, 5, 29.9])
-def test_unit_a_step_is_accepted_once_and_the_next_one_is_new(clock, monkeypatch, sec):
-    """No database. The same step again is refused, also later; the next step is a fresh code. Where in the step it is doesn't matter."""
-    secret = SEC.new_secret(); monkeypatch.setattr(SEC, "decrypt", lambda x: secret); clock[0] += sec - 5
-    u = M.User(id="u", settings={}, totp_secret="x"); ok = lambda code: SEC.check_second_factor(None, u, code)
+def test_unit_a_step_is_accepted_once_and_the_next_one_is_new(client, clock, sec):
+    """On a real database, since using a code up is one statement there. The same step again is refused, also later; the next step is a fresh code. Where in the step it is doesn't matter."""
+    from app.crypto_store import encrypt
+    from app.db import SessionLocal
+    secret = SEC.new_secret(); clock[0] += sec - 5
+    def ok(code):
+        with SessionLocal() as db: how = SEC.check_second_factor(db, db.get(M.User, "usr_riya"), code); db.commit(); return how
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); u.totp_secret = encrypt(secret); db.commit()
     first = at(secret, clock); assert ok(first) == "totp" and ok(first) is None and ok(first) is None
     clock[0] += 30; assert ok(first) is None and ok(at(secret, clock)) == "totp" and ok(at(secret, clock)) is None
     ahead = at(secret, clock, 1); assert ok(ahead) == "totp" and ok(ahead) is None      # one step early is allowed, once
