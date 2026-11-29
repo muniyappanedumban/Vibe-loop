@@ -12,7 +12,7 @@ def up(client, h, n=1):
 
 
 def viewer(client):
-    r = client.post("/auth/signup", json={"email": "view@b.co", "password": "Strong1pass", "name": "Viewer", "handle": "viewer1"}); assert r.status_code == 200, r.text
+    r = client.post("/auth/signup", json={"email": "view@b.co", "birthDate": "1995-05-05", "password": "Strong1pass", "name": "Viewer", "handle": "viewer1"}); assert r.status_code == 200, r.text
     return {"Authorization": f"Bearer {r.json()['token']}"}
 
 

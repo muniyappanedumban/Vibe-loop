@@ -1,3 +1,4 @@
+import { useFeature } from '../lib/config';
 import { ReleaseNotes } from '../components/LoopRelease';
 import React, { useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
@@ -62,11 +63,11 @@ export function NewLoop({ navigation, route }: any) {
   const [size, setSize] = useState(20);
   const [min, setMin] = useState(70);
   const [hook, setHook] = useState('');
-  const [paid, setPaid] = useState(false);
+  const [paid, setPaid] = useState(false); const paidOn = useFeature('paidLoops');
   const { toast, show } = useToast();
   const go = () => {
     if (title.trim().length < 3) return show('Give your Loop a title (3+ characters)', 'err');
-    const id = create({ title: title.trim(), template: tpl, sizeLimit: size, minScore: min, paidOnly: paid, draft: { version: 'A', title: title.trim(), hook: hook.trim() || title.trim(), caption: '', hue: Math.floor(Math.random() * 360), durationSec: 30, synthetic: false } });
+    const id = create({ title: title.trim(), template: tpl, sizeLimit: size, minScore: min, paidOnly: paid && paidOn, draft: { version: 'A', title: title.trim(), hook: hook.trim() || title.trim(), caption: '', hue: Math.floor(Math.random() * 360), durationSec: 30, synthetic: false } });
     navigation.replace('LoopDetail', { id });
   };
   const Stepper = ({ v, set, lo, hi, step }: any) => (
@@ -92,9 +93,9 @@ export function NewLoop({ navigation, route }: any) {
           <Card style={{ flex: 1, alignItems: 'center' }}><Text style={T.tiny}>LOOP SIZE (8–50)</Text><Stepper v={size} set={setSize} lo={8} hi={50} step={2} /></Card>
           <Card style={{ flex: 1, alignItems: 'center' }}><Text style={T.tiny}>MIN SCORE</Text><Stepper v={min} set={setMin} lo={40} hi={95} step={5} /></Card>
         </View>
-        <Card style={{ marginTop: 12 }}>
+        {paidOn ? <Card style={{ marginTop: 12 }}>
           <Row icon="cash" title="Paid-only Loop" sub="Members pay to join. Platform fee shown before checkout." tint={C.pink} right={<Toggle value={paid} onChange={setPaid} label="Paid-only Loop" />} />
-        </Card>
+        </Card> : null}
         <Btn title="Open Loop" icon="loops" onPress={go} style={{ marginTop: S.xl }} />
       </Screen>
       {toast}

@@ -109,8 +109,10 @@ def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
     try: enforce("register", email, ip)
     except HTTPException: log_limited(db, email, ip); raise
     u = M.User(email=email, handle=stored_handle(b.handle), name=b.name.strip(), password_hash="!otp-only", role="creator", verified=False,
-               hue=secrets.randbelow(360), profile={})
+               hue=secrets.randbelow(360), profile={}, settings={})
     apply_age(db, u, b.birthDate, age)
+    from .new_accounts import apply_defaults
+    apply_defaults(db, u)
     if phone: u.phone = phone
     db.add(u); db.flush(); audit(db, u.handle, "auth.register")
     if not phone: return issue_otp(db, u, email, ip)  # older apps: email-only sign-up, unchanged

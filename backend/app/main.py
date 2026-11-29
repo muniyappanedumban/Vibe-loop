@@ -198,6 +198,7 @@ def health_ready():
 # ---------- auth ----------
 class SignUp(BaseModel):
     email: str = Field(max_length=200); password: str = Field(max_length=200); name: str = Field(max_length=60); handle: str = Field(max_length=21)
+    birthDate: str | None = Field(default=None, max_length=10)
     bot: dict | None = None; website: str | None = Field(default=None, max_length=200)   # sign-up bot check (botcheck.py)
 class SignIn(BaseModel): email: str = Field(min_length=1, max_length=200); password: str = Field(min_length=1, max_length=200)
 @app.post("/auth/signup")
@@ -207,9 +208,11 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
     if err := password_ok(b.password): raise HTTPException(400, err)
     h = b.handle if b.handle.startswith("@") else "@" + b.handle
     if db.scalar(select(M.User).where(or_(M.User.email == b.email.lower(), M.User.handle == h))): raise HTTPException(409, "Email or handle already taken")
-    from .user_app import setting as ua_setting
-    if not ua_setting(db, "access.signupOpen"): raise HTTPException(403, "Sign-ups are closed right now")
-    u = M.User(email=b.email.lower(), handle=h, name=b.name, password_hash=hash_password(b.password), role="creator")
+    from .new_accounts import apply_defaults, may_sign_up
+    from .routes_trust import apply_age
+    age = may_sign_up(db, b.birthDate)
+    u = M.User(email=b.email.lower(), handle=h, name=b.name, password_hash=hash_password(b.password), role="creator", profile={}, settings={})
+    apply_age(db, u, b.birthDate, age); apply_defaults(db, u)
     db.add(u); db.flush(); audit(db, u.handle, "auth.signup")
     from .routes_security import start_session
     tok = start_session(db, u, req, "sign-up")
@@ -312,9 +315,13 @@ def own_loop(db, u, loop_id) -> M.Loop:
     if not l or l.owner_id != u.id: raise HTTPException(404, "Loop not found")
     return l
 class LoopIn(BaseModel): id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); title: str = Field(min_length=3, max_length=200); template: str = Field(max_length=60); sizeLimit: int = 20; minScore: int = Field(default=70, ge=0, le=100); paidOnly: bool = False; draft: dict
+def paid_loops_on(db: Session, u: M.User):
+    from .realtime import feature
+    if not feature(db, u, "paidLoops"): raise HTTPException(403, "Paid-only Loops are turned off right now")
 @app.post("/loops")
 def create_loop(b: LoopIn, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
     small_dict(b.draft, "draft")
+    if b.paidOnly: paid_loops_on(db, u)
     fans = db.scalars(select(M.User).where(M.User.role == "fan").limit(6)).all()
     if b.id and db.get(M.Loop, b.id): raise HTTPException(409, "Loop id exists")
     l = M.Loop(id=b.id or M.nid("loop"), owner_id=u.id, title=b.title, template=b.template, size_limit=max(8, min(50, b.sizeLimit)), min_score=b.minScore, paid_only=b.paidOnly,
@@ -338,7 +345,9 @@ def patch_loop(loop_id: str, b: LoopPatch, u: M.User = Depends(require("creator"
         l.status = b.status; audit(db, u.handle, f"loop.{b.status}", l.id)
     if b.failReason is not None: l.fail_reason = b.failReason
     if b.silent is not None: l.silent = b.silent
-    if b.paidOnly is not None: l.paid_only = b.paidOnly
+    if b.paidOnly is not None:
+        if b.paidOnly and not l.paid_only: paid_loops_on(db, u)   # one that is paid-only already may say so again, or stop being it
+        l.paid_only = b.paidOnly
     if b.note: l.notes = [b.note, *l.notes][:100]
     if b.versionB and len(l.drafts) < 2: l.drafts = [*l.drafts, {**b.versionB, "version": "B"}]
     db.commit(); return loop_json(db, l)
