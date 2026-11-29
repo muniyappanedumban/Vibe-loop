@@ -4,8 +4,9 @@ import { readFileSync } from 'node:fs';
 import { inr } from '../src/lib/locale.ts';
 import * as C from '../src/lib/checkout.ts';
 
-const run = (...es: C.Event[]) => es.reduce(C.next, C.START);
-const URL1 = 'https://pay.example/x'; const K = 'pay_key00001'; const O = 'ord_abc123';
+/** Runs the events; the key is kept on the phone right after `pay`, as the sheet must do. */
+const run = (...es: C.Event[]) => es.reduce((s, e) => { const n = C.next(s, e); return e.t === 'pay' && n.key ? C.next(n, { t: 'kept', key: n.key }) : n; }, C.START);
+const URL1 = 'https://pay.example/x'; const K = 'pay_key00001abcdefgh'; const O = 'ord_abc123';
 const ord = (status: string, more: object = {}) => ({ id: O, label: 'Backstage Pass', amount: 9900, currency: 'INR', status, testMode: true, canRetry: status === 'pending', ...more });
 const PAY: C.Event = { t: 'pay', key: K }, MADE: C.Event = { t: 'created', orderId: O, payUrl: URL1, status: 'created', testMode: true }, OPEN: C.Event = { t: 'opened', now: 1000 };
 const got = (status: string, more: object = {}): C.Event => ({ t: 'order', order: ord(status, more) });
@@ -64,10 +65,48 @@ test('looking: fast, slower, then stops; never without an order, never after the
 });
 test('what to ask: the gateway only when the person is back or taps', () => { const s = run(PAY, MADE, OPEN); assert.deepEqual(['timer', 'returned', 'button'].map(w => C.look(s, w as any)), ['read', 'check', 'check']); assert.equal(C.look(run(PAY, MADE, OPEN, got('paid')), 'button'), 'read'); assert.equal(C.look(run(PAY, MADE, OPEN, got('failed')), 'button'), 'check'); for (const x of [C.START, run(PAY)]) assert.equal(C.look(x, 'button'), null); });
 test('rupees, from the one formatter', () => { for (const [p, t] of [[0, '₹0'], [100, '₹1'], [9950, '₹99.50'], [9905, '₹99.05'], [12345600, '₹1,23,456'], [1234567890, '₹1,23,45,678.90']] as [number, string][]) assert.equal(inr(p), t); assert.equal(inr(null), '—'); assert.match(C.view(run(PAY, MADE, OPEN, got('paid'))).text, /^₹99 for Backstage Pass/); });
-test('keys fit the server’s rule', () => { for (const r of ['', 'a', 'ab-cd_ef', 'x'.repeat(500)]) { const k = C.newKey(() => r); assert.ok(k.length >= 8 && k.length <= 100 && /^[A-Za-z0-9_]+$/.test(k), k); } });
+test('keys fit the server’s rule, and weak randomness is refused', () => {
+  for (const r of ['0123456789abcdef', 'a1b2-c3d4_e5f6.g7h8i9', 'q1w2e3r4t5'.repeat(50)]) { const k = C.newKey(() => r); assert.ok(k.length >= 20 && k.length <= 100 && /^pay_[A-Za-z0-9]+$/.test(k), k); }
+  for (const r of ['', 'a', '0'.repeat(40), '---------------------', '123456789abcdef', 'ababababababababab']) assert.throws(() => C.newKey(() => r), /weak/, r);
+});
+const W: C.What = { kind: 'subscription', ref: 'plan_1', creatorId: 'u4', amount: 9900 }; const KK = 'pay_0123456789abcdef'; const ME = 'usr_1';
+test('nothing is sent, and no answer counts, before the key is on the phone', () => {
+  const s = C.next(C.START, { t: 'pay', key: KK }); assert.equal(C.canSend(s), false); assert.equal(C.next(s, MADE), s); assert.equal(C.next(s, no(500)), s); assert.equal(C.canSend(C.next(s, { t: 'kept', key: 'pay_other' })), false);
+  const k = C.next(s, { t: 'kept', key: KK }); assert.equal(C.canSend(k), true); assert.equal(C.next(k, { t: 'keepFailed' }), k);
+  const f = C.next(s, { t: 'keepFailed' }); assert.deepEqual([f.step, f.key, f.orderId], ['refused', null, null]); assert.match(C.view(f).text, /not started/);
+});
+test('the key outlives the sheet, the app and an account switch', () => {
+  for (const lost of [no(0), no(500), no(502), no(503), no(429)]) {
+    const s = C.next(C.next(C.next(C.START, { t: 'pay', key: KK }), { t: 'kept', key: KK }), lost); const rec = JSON.parse(JSON.stringify(C.keep(s, ME, W, 1000)));
+    assert.equal(C.keep(C.next(s, { t: 'reset' }), ME, W, 2000), undefined);                          // closing the sheet removes nothing
+    const back = C.resume(rec, ME, W, 5000); assert.equal(C.next(back, { t: 'pay', key: 'pay_fedcba9876543210' }).key, KK);
+    assert.deepEqual(C.resume(rec, 'usr_2', W, 5000), C.START);
+  }
+});
+test('killed right after the send: same key; after the order is known: no Pay, only looking', () => {
+  const sent = run({ t: 'pay', key: KK }); assert.equal(C.next(C.resume(C.keep(sent, ME, W, 1), ME, W, 2), { t: 'pay', key: 'pay_fedcba9876543210' }).key, KK);
+  const made = C.next(sent, MADE); const back = C.resume(C.keep(made, ME, W, 1), ME, W, 2); assert.deepEqual([back.step, back.orderId, back.key], ['confirming', O, KK]);
+  assert.equal(C.next(back, { t: 'pay', key: 'pay_fedcba9876543210' }), back); assert.equal(C.next(back, got('paid')).step, 'paid'); assert.equal(C.pollIn(back), C.FAST_MS);
+});
+test('the record is removed only by an end or the server’s own code', () => {
+  const at = (...e: C.Event[]) => C.keep(run({ t: 'pay', key: KK }, ...e), ME, W, 1);
+  for (const x of ['paid', 'refunded', 'failed', 'expired', 'cancelled']) assert.equal(at(MADE, OPEN, got(x)), null, x);
+  for (const c of ['refused', 'order_closed', 'key_reused']) assert.equal(at(no(409, c, O)), null, c);
+  for (const e of [[], [MADE], [MADE, OPEN], [MADE, OPEN, { t: 'returned' }], [MADE, OPEN, got('pending')], [MADE, OPEN, { t: 'orderFailed', fail: { status: 404 } }], [no(0)], [no(400)], [no(429)], [no(502)], [no(503, 'order_unresolved', O)]] as C.Event[][]) assert.equal((at(...e) as C.Kept).key, KK, JSON.stringify(e));
+});
+test('another purchase, a damaged or an old record starts clean', () => {
+  const rec = C.keep(run({ t: 'pay', key: KK }), ME, W, 1000) as C.Kept;
+  for (const w of [{ ...W, ref: 'plan_2' }, { ...W, kind: 'product' }, { ...W, creatorId: 'u5' }, { ...W, note: 'x' }, { ...W, currency: 'USD' }]) assert.equal(C.resume(rec, ME, w, 2000), C.START);
+  assert.equal(C.resume(rec, ME, { ...W, amount: 1 }, 2000).key, KK);                                  // a price change is still the same purchase, as on the server
+  const tip = { ...W, kind: 'tip' }, t1 = C.keep(run({ t: 'pay', key: KK }), ME, tip, 1000); assert.equal(C.resume(t1, ME, { ...tip, amount: 1 }, 2000), C.START); assert.equal(C.resume(t1, ME, tip, 2000).key, KK);
+  for (const bad of [null, 1, 'x', {}, { ...rec, v: 2 }, { ...rec, key: 'pay_' }, { ...rec, key: 5 }, { ...rec, at: 'x' }, { ...rec, what: '' }]) assert.equal(C.resume(bad, ME, W, 2000), C.START); assert.equal(C.resume(rec, '', W, 2000), C.START); assert.equal(C.resume({ ...rec, account: '' }, '', W, 2000), C.START); assert.equal(C.resume(rec, ME, W, 1001 + C.KEEP_MS), C.START);
+  assert.equal(C.resume({ ...rec, orderId: '../me' }, ME, W, 2000).orderId, null);
+});
+test('one wrong 404 can’t lead to a second payment', () => { const s = run(PAY, MADE, OPEN, { t: 'orderFailed', fail: { status: 404 } }); assert.equal(s.orderId, O); assert.equal(C.next(s, { t: 'pay', key: 'pay_other001' }), s); assert.deepEqual(C.view(s).buttons, ['check', 'close']); assert.deepEqual(['timer', 'returned', 'button'].map(w => C.look(s, w as any)), [null, null, 'check']); assert.equal(C.pollIn(s), null); assert.equal(C.next(s, got('paid')).step, 'paid'); });
+test('after an ordinary no the cart may change: the same key is sent, and the server decides', () => { const s = run(PAY, no(400, undefined, undefined, 'Pick an amount')); assert.equal(C.next(s, { t: 'pay', key: 'pay_other001' }).key, K); assert.equal(C.next(run(PAY, no(409, 'key_reused', O)), { t: 'pay', key: 'pay_other001' }).key, 'pay_other001'); });
 test('random orders of events never end badly', () => {
   let seed = 7; const rnd = (n: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
-  const evs: C.Event[] = [PAY, { t: 'pay', key: 'pay_other001' }, MADE, { t: 'created' }, no(0), no(502), no(503, 'order_unresolved', O), OPEN, { t: 'openFailed' }, { t: 'returned' }, { t: 'polled' }, { t: 'again' }, { t: 'again', payUrl: URL1 }, got('pending'), got('failed'), got('paid'), { t: 'orderFailed', fail: { status: 404 } }];
+  const evs: C.Event[] = [PAY, { t: 'kept', key: K }, { t: 'kept', key: K }, { t: 'keepFailed' }, { t: 'pay', key: 'pay_other001' }, MADE, { t: 'created' }, no(0), no(502), no(503, 'order_unresolved', O), OPEN, { t: 'openFailed' }, { t: 'returned' }, { t: 'polled' }, { t: 'again' }, { t: 'again', payUrl: URL1 }, got('pending'), got('failed'), got('paid'), { t: 'orderFailed', fail: { status: 404 } }];
   for (let i = 0; i < 4000; i++) { let s = C.START; for (let j = 0; j < 25; j++) { const e = evs[rnd(evs.length)], was = s; s = C.next(s, e); if (s.step === 'paid' && was.step !== 'paid') assert.ok(e.t === 'order' && (e.order as any).status === 'paid'); if (was.step === 'paid') assert.ok(s.step === 'paid' || s.step === 'starting', s.step); if (s.payUrl) assert.equal(C.payUrl(s.payUrl), s.payUrl); if (s.step === 'ready') assert.ok(s.payUrl && s.orderId); C.view(s); } }
 });
 test('readOrder keeps only known statuses and clean words', () => { assert.equal(C.readOrder(ord('weird'), O)?.status, 'pending'); assert.equal(C.readOrder(ord('paid', { statusNote: 'Razorpay is slow' }), O)?.statusNote, null); assert.equal(C.readOrder(ord('pending', { label: 'PayU item' }), O)?.label, 'Payment'); assert.equal(C.readOrder(ord('paid'), 'ord_else1'), null); });

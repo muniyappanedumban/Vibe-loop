@@ -6,13 +6,13 @@ import { inr } from './locale';
 export type OrderStatus = 'pending' | 'paid' | 'failed' | 'refunded' | 'cancelled' | 'expired';
 export type Order = { id: string; label: string; amount: number; currency: string; status: OrderStatus; testMode: boolean; canRetry: boolean; restartRoute?: string | null; statusNote?: string | null; paidAt?: number | null };
 export type Step = 'idle' | 'starting' | 'ready' | 'paying' | 'confirming' | 'paid' | 'failed' | 'expired' | 'cancelled' | 'refunded' | 'unsure' | 'notFound' | 'refused' | 'offline';
-export type State = { step: Step; key: string | null; orderId: string | null; payUrl: string | null; testMode: boolean; order: Order | null; note: string | null; openedAt: number | null; polls: number };
+export type State = { step: Step; key: string | null; orderId: string | null; payUrl: string | null; testMode: boolean; order: Order | null; note: string | null; openedAt: number | null; polls: number; kept: boolean };
 export type Fail = { status: number; code?: string; orderId?: string | null; detail?: string };
 export type Event =
-  | { t: 'pay'; key: string } | { t: 'created'; orderId?: unknown; payUrl?: unknown; status?: unknown; testMode?: unknown } | { t: 'createFailed'; fail: Fail }
+  | { t: 'pay'; key: string } | { t: 'kept'; key: string } | { t: 'keepFailed' } | { t: 'created'; orderId?: unknown; payUrl?: unknown; status?: unknown; testMode?: unknown } | { t: 'createFailed'; fail: Fail }
   | { t: 'opened'; now: number } | { t: 'openFailed' } | { t: 'returned' } | { t: 'order'; order: unknown } | { t: 'orderFailed'; fail: Fail } | { t: 'polled' } | { t: 'again'; payUrl?: unknown; now?: number } | { t: 'reset' };
 
-export const START: State = { step: 'idle', key: null, orderId: null, payUrl: null, testMode: false, order: null, note: null, openedAt: null, polls: 0 };
+export const START: State = { step: 'idle', key: null, orderId: null, payUrl: null, testMode: false, order: null, note: null, openedAt: null, polls: 0, kept: false };
 const ID = /^[A-Za-z0-9_-]{3,40}$/;
 export const orderId = (v: unknown): string | null => (typeof v === 'string' && ID.test(v) ? v : null);
 
@@ -54,17 +54,19 @@ export function next(s: State, e: Event): State {
     case 'reset': return START;
     case 'pay': {
       if (s.step === 'starting') return s;                                                      // a double tap
-      if (s.orderId && !['failed', 'expired', 'cancelled', 'refused', 'paid', 'refunded', 'notFound'].includes(s.step)) return s;   // one is open: continue that one
+      if (s.orderId && !['failed', 'expired', 'cancelled', 'refused', 'paid', 'refunded'].includes(s.step)) return s;   // one is open: continue that one
       return { ...START, step: 'starting', key: s.key && (s.step === 'offline' || s.step === 'unsure' || s.step === 'refused') ? s.key : e.key };   // the same try keeps its key
     }
+    case 'kept': return s.step === 'starting' && e.key === s.key ? { ...s, kept: true } : s;
+    case 'keepFailed': return s.step === 'starting' && !s.kept ? { ...START, step: 'refused', note: 'This phone could not save the payment, so it was not started. Free some space and try again.' } : s;
     case 'created': {
-      if (s.step !== 'starting') return s;
+      if (!canSend(s)) return s;
       const id = orderId(e.orderId); if (!id) return { ...s, step: 'unsure', note: null };
       if (e.status === 'paid') return { ...s, step: 'confirming', orderId: id, testMode: e.testMode === true };   // already paid (a retry): the order says so, not this answer
       const url = payUrl(e.payUrl); return { ...s, orderId: id, payUrl: url, testMode: e.testMode === true, step: url ? 'ready' : 'unsure', note: null };
     }
     case 'createFailed': {
-      if (s.step !== 'starting') return s; const f = e.fail, id = orderId(f.orderId), note = words(f.detail);
+      if (!canSend(s)) return s; const f = e.fail, id = orderId(f.orderId), note = words(f.detail);
       if (f.code === 'order_unresolved') return { ...s, step: 'unsure', orderId: id, note };
       if (f.code === 'refused' || f.code === 'order_closed') return { ...START, step: 'refused', note };          // the server's own clear no: a new try gets a new key
       if (f.code === 'key_reused') return { ...START, step: 'refused', note: 'What you are buying has changed. Check the amount, then pay again.' };
@@ -104,7 +106,7 @@ export function pollIn(s: State): number | null {
   return s.step === 'unsure' ? SLOW_MS * 2 : s.polls < FAST_N ? FAST_MS : SLOW_MS;
 }
 /** Coming back to the app, or the return link: ask the server to ask the gateway (it does so at most every 10 s), else just read. */
-export const look = (s: State, why: 'timer' | 'returned' | 'button'): 'check' | 'read' | null => (!s.orderId || ['idle', 'starting', 'notFound'].includes(s.step) ? null : why === 'timer' ? 'read' : SETTLED.includes(s.step) ? 'read' : 'check');
+export const look = (s: State, why: 'timer' | 'returned' | 'button'): 'check' | 'read' | null => (!s.orderId || ['idle', 'starting'].includes(s.step) ? null : s.step === 'notFound' ? (why === 'button' ? 'check' : null) : why === 'timer' ? 'read' : SETTLED.includes(s.step) ? 'read' : 'check');
 
 // ---- what it says ----
 export type View = { title: string; text: string; tone: 'wait' | 'good' | 'bad' | 'plain'; busy: boolean; buttons: ('pay' | 'open' | 'check' | 'restart' | 'receipt' | 'close')[] };
@@ -123,10 +125,35 @@ export function view(s: State): View {
     case 'expired': return { title: 'Payment page expired', text: t(n ?? 'Start again from what you were buying. If money left your account, contact support with the reference below.'), tone: 'bad', busy: false, buttons: ['check', 'restart', 'close'] };
     case 'cancelled': return { title: 'Payment cancelled', text: t(n ?? 'Start again whenever you like.'), tone: 'plain', busy: false, buttons: ['restart', 'close'] };
     case 'unsure': return { title: 'Still confirming', text: t(n ?? 'We couldn’t confirm this payment yet. If money left your account, don’t pay again: check here first.'), tone: 'wait', busy: false, buttons: s.orderId ? ['check', 'close'] : ['pay', 'close'] };
-    case 'notFound': return { title: 'Payment not found', text: 'We couldn’t find this payment in this account. If you paid from another account, switch to it.', tone: 'bad', busy: false, buttons: ['close'] };
+    case 'notFound': return { title: 'Payment not found', text: 'We couldn’t find this payment in this account. If you paid from another account, switch to it.', tone: 'bad', busy: false, buttons: ['check', 'close'] };
     case 'refused': return { title: 'Payment not started', text: n ?? 'The payment could not be started. Please try again.', tone: 'bad', busy: false, buttons: ['pay', 'close'] };
     case 'offline': return { title: 'No connection', text: 'Connect and try again. Trying again can’t charge you twice.', tone: 'bad', busy: false, buttons: ['pay', 'close'] };
   }
 }
-/** One Idempotency-Key per try to buy something (8 to 100 characters). Pass real randomness. */
-export const newKey = (random: () => string): string => ('pay_' + random().replace(/[^A-Za-z0-9]/g, '')).slice(0, 60).padEnd(12, '0');
+/** One Idempotency-Key per try to buy something (8 to 100 characters). Refuses weak randomness: a repeated key would meet an old payment. */
+export function newKey(random: () => string): string {
+  const x = String(random()).replace(/[^A-Za-z0-9]/g, ''); if (x.length < 16 || new Set(x).size < 6) throw new Error('weak randomness');
+  return 'pay_' + x.slice(0, 64);
+}
+
+// ---- kept on the phone, before the first send ----
+// The key must outlive the sheet, the app and an account switch: if the answer was lost, only the same key lets the server see it is the same try.
+export type What = { kind: string; ref: string; creatorId?: string | null; amount?: number | null; currency?: string; note?: string | null };
+/** What "the same purchase" is. As on the server, the amount counts only when the payer chose it. */
+export const whatKey = (w: What): string => JSON.stringify([w.kind, w.ref, w.creatorId ?? '', w.kind === 'tip' || w.kind === 'ad_topup' ? w.amount ?? '' : '', w.currency ?? 'INR', (w.note ?? '').slice(0, 200)]);
+export type Kept = { v: 1; account: string; what: string; key: string; orderId: string | null; at: number };
+export const KEEP_MS = 30 * 86_400_000;
+const KEY = /^pay_[A-Za-z0-9]{16,64}$/;
+/** Nothing may be sent before the key is on the phone. */
+export const canSend = (s: State): boolean => s.step === 'starting' && s.kept && !!s.key;
+/** What to keep after this state: a record to write, null to remove it, undefined to leave what is there. */
+export function keep(s: State, account: string, w: What, now: number): Kept | null | undefined {
+  if (['paid', 'refunded', 'failed', 'expired', 'cancelled'].includes(s.step)) return null;
+  if (s.step === 'refused' && !s.key) return null;                               // refused, order_closed, key_reused
+  return s.key ? { v: 1, account, what: whatKey(w), key: s.key, orderId: s.orderId, at: now } : undefined;   // idle (a closed sheet) keeps the record
+}
+/** Opening the sheet: continue what this account started for this purchase, or start clean. */
+export function resume(v: any, account: string, w: What, now: number): State {
+  if (!v || v.v !== 1 || !account || v.account !== account || v.what !== whatKey(w) || typeof v.key !== 'string' || !KEY.test(v.key) || !Number.isFinite(v.at) || now - v.at > KEEP_MS) return START;
+  const id = orderId(v.orderId); return { ...START, key: v.key, orderId: id, step: id ? 'confirming' : 'unsure' };
+}
