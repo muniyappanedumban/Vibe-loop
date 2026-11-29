@@ -216,10 +216,10 @@ def _reconcile(db: Session, v: int) -> int:
     """A book seeded before the India pricing spec: switch off historical lines, cap out-of-range live prices (new
     version; accepted quotes/orders keep their own snapshot — never retroactive)."""
     bad = [i for i in db.scalars(select(PriceItem).where(PriceItem.active.is_(True)))
-           if status_of(i.section) != "approved" or not RANGE[META[i.section]["feeType"]][0] <= i.price <= RANGE[META[i.section]["feeType"]][1]]
+           if status_of(i.section) != "approved" or META[i.section]["feeType"] not in RANGE or not RANGE[META[i.section]["feeType"]][0] <= i.price <= RANGE[META[i.section]["feeType"]][1]]
     if not bad: return v
     for i in bad:
-        if status_of(i.section) == "approved": i.price = max(RANGE[META[i.section]["feeType"]][0], min(i.price, RANGE[META[i.section]["feeType"]][1]))
+        if status_of(i.section) == "approved" and META[i.section]["feeType"] in RANGE: i.price = max(RANGE[META[i.section]["feeType"]][0], min(i.price, RANGE[META[i.section]["feeType"]][1]))
         else: i.active = False
         i.updated_at = M.now_ms()
     v += 1
