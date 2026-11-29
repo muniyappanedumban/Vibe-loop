@@ -295,31 +295,74 @@ def admin_plan_json(p: M.Plan, db: Session) -> dict:
 def admin_plans(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     return [admin_plan_json(p, db) for p in db.scalars(select(M.Plan).order_by(M.Plan.sort, M.Plan.at))]
 
+def plans_seen(db: Session) -> dict:
+    """Every plan as it is sold now, and the currencies its prices are in. The approver approves a change of exactly this, or nothing."""
+    ps = db.scalars(select(M.Plan).order_by(M.Plan.id).execution_options(populate_existing=True))
+    return {"plans": {p.id: admin_plan_json(p, db) for p in ps}, "countries": countries(db)}
+
+def lock_plans(db: Session):
+    """One plan change at a time: a save and an approval can't each overwrite what the other just wrote."""
+    from sqlalchemy import text
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtext('plan-prices'))"))
+
+def plan_price_changes(items: list[PlanIn], live: dict) -> list[str]:
+    """What in this list changes what people would pay: a price, a period, a free trial, a new plan, or a plan coming on sale.
+    Names, perks, order, features and taking a plan off sale change no price."""
+    out = []
+    for it in items:
+        o = live.get(it.id) if it.id else None
+        if o is None: out.append(f"new plan {it.name} {it.period} {it.prices}"); continue
+        if it.prices != (o["prices"] or {}): out.append(f"{it.id} prices {o['prices']} -> {it.prices}")
+        if it.period != o["period"]: out.append(f"{it.id} period {o['period']} -> {it.period}")
+        if it.trialDays != o["trialDays"]: out.append(f"{it.id} trial {o['trialDays']} -> {it.trialDays} days")
+        if it.active and not o["active"]: out.append(f"{it.id} on sale")
+    return out
+
 @router.put("/admin/money/plans")
 def put_plans(items: list[PlanIn] = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    """Full replace: plans not in the list are deactivated (kept for order history)."""
-    cs = countries(db); keep = set()
+    """Full replace: plans not in the list are deactivated (kept for order history). Whatever changes what people pay needs a second person."""
+    from . import makerchecker as MC
+    from .routes_subs import FEATURE_KEYS
+    lock_plans(db)
+    seen = plans_seen(db); cs = seen["countries"]; keep = set()
+    if len({it.id for it in items if it.id}) != sum(1 for it in items if it.id): raise HTTPException(400, "A plan is in the list twice")
     for it in items:
         for c, amt in it.prices.items():
             if c not in cs: raise HTTPException(400, f"{it.name}: add {c} to country pricing first")
             if amt < 0 or amt > 100_000_000: raise HTTPException(400, f"{it.name}: price for {c} is out of range")
         if any(not x.strip() or len(x) > 100 for x in it.perks): raise HTTPException(400, "Perks are 1–100 characters")
         if it.period.endswith("d") and int(it.period[:-1]) > 1095: raise HTTPException(400, f"{it.name}: custom duration is 1–1095 days")
+        bad = [f for f in it.features if f not in FEATURE_KEYS]
+        if bad: raise HTTPException(400, f"{it.name}: unknown feature {bad[0]}")
+        # A paid period is counted from the plan when the payment arrives: changing it would change what someone already paid or is paying for.
+        o = seen["plans"].get(it.id)
+        if o and o["period"] != it.period and db.scalar(select(M.Order.id).where(M.Order.kind == "subscription", M.Order.ref_id == it.id).limit(1)):
+            raise HTTPException(409, f"{it.name}: people have ordered this plan, so its length stays. Add a new plan instead")
+    if (why := plan_price_changes(items, seen["plans"])):
+        if (g := MC.gate(db, a, "policy", "plans.set", {"items": [it.model_dump() for it in items], "seen": seen}, 0, "; ".join(why)[:300], always=True)): return g
+    for it in items:
         p = db.get(M.Plan, it.id) if it.id else None
         if not p: p = M.Plan(id=it.id or M.nid("plan")); db.add(p)
         p.name, p.perks, p.period, p.prices, p.active, p.sort = it.name.strip(), [x.strip() for x in it.perks], it.period, it.prices, it.active, it.sort
         keep.add(p.id)
         from .plan_extras import meta as _pm   # trials live in plan_extras meta (#175); no second store
         db.merge(M.KV(ns="plans", key=f"meta:{p.id}", value={**_pm(db, p.id), "trialDays": it.trialDays}))
-        from .routes_subs import FEATURE_KEYS
-        bad = [f for f in it.features if f not in FEATURE_KEYS]
-        if bad: raise HTTPException(400, f"{it.name}: unknown feature {bad[0]}")
         db.merge(M.KV(ns="plan_features", key=p.id, value={"keys": sorted(set(it.features))}))
     db.flush()
     for p in db.scalars(select(M.Plan)):
         if p.id not in keep: p.active = False
     audit(db, a.handle, "money.plans", ",".join(sorted(keep))); db.commit()
     return admin_plans(a, db)
+
+def _register_plans():
+    from . import makerchecker as MC
+    def do_plans(db, p, ap):
+        from .price_book import may_approve_prices
+        may_approve_prices(db, ap); lock_plans(db)
+        if plans_seen(db) != p["seen"]: raise HTTPException(409, "The plans changed since the request. Ask again.")
+        put_plans([PlanIn(**i) for i in p["items"]], ap, db); return {"plans": plans_seen(db)["plans"]}
+    MC.register("plans.set")(do_plans)
+_register_plans()
 
 @router.get("/admin/money/country-pricing")
 def get_countries(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return countries(db)

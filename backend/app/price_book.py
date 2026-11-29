@@ -360,7 +360,7 @@ def _seen(db: Session, i: PriceItem) -> dict:
     return {"price": i.price, "active": i.active, "slab": slab_of(db, i.code), "rules": rules(db, i.code)}
 
 # Their own routes under pricing permissions: the general approvals page needs finance.write, which finance_approver lacks.
-RULE_TARGETS = ("prices.rule_add", "prices.rule_delete", "prices.publish", "prices.rollback")
+RULE_TARGETS = ("prices.rule_add", "prices.rule_delete", "prices.publish", "prices.rollback", "plans.set", "plans.meta")   # plans: routes_money, plan_extras
 
 # Everyone who touched a draft, by user id: draft_by keeps only the last handle, and a handle can change.
 def _authors(db: Session, code: str) -> list[str]:
@@ -720,11 +720,13 @@ def rollback(b: RollbackIn, a: M.User = Depends(perm("pricing.approve")), db: Se
     v = _new_version(db, a, f"rollback to v{b.version}")
     audit(db, a.handle, "price.rollback", f"v{b.version} -> v{v}"); db.commit(); return {"version": v}
 
+def may_approve_prices(db, ap):   # approvals are open to all finance staff; a price needs someone who may approve prices
+    from .perms import user_perms
+    if ap.role != "owner" and "pricing.approve" not in user_perms(db, ap): raise HTTPException(403, "Requires permission: pricing.approve")
+
 def _register():
     from . import makerchecker as MC
-    def may(db, ap):   # approvals are open to all finance staff; a price needs someone who may approve prices
-        from .perms import user_perms
-        if ap.role != "owner" and "pricing.approve" not in user_perms(db, ap): raise HTTPException(403, "Requires permission: pricing.approve")
+    may = may_approve_prices
     def same(db, p):
         i = db.get(PriceItem, p["code"], with_for_update=True, populate_existing=True)   # two approvals for one price: one at a time
         if not i or _seen(db, i) != p["seen"]: raise HTTPException(409, "This price or its rules changed since the request. Ask again.")

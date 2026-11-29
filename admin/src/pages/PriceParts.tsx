@@ -114,6 +114,38 @@ export function PendingPublish({ version, onChanged }: { version: number; onChan
   </div>;
 }
 
+/** Plan changes waiting for their second person: every plan that would change, before and after, from the request itself. */
+export function PendingPlans({ onChanged }: { onChanged?: () => void }) {
+  const pend = useApi<any[]>('/admin/prices/rule-requests'); const [why, setWhy] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const decide = async (id: string, what: 'approve' | 'reject' | 'cancel') => { setBusy(true); setMsg(null);
+    try { const x = await api<{ status: string; result?: { error?: string } }>(`/admin/prices/rule-requests/${id}/${what}`, { method: 'POST', body: what === 'cancel' ? undefined : { note: why[id] ?? '' } });
+      setMsg(x.status === 'failed' ? `Not applied: ${x.result?.error ?? 'it could not be carried out'}` : x.status === 'executed' ? 'Approved. Live now' : 'Closed. Nothing changed'); }
+    catch (e: any) { setMsg(e?.message ?? String(e)); } setBusy(false); pend.reload(); onChanged?.(); };
+  const val = (k: string, v: any, cs: any) => k === 'prices' ? Object.entries<number>(v ?? {}).map(([c, n]) => `${c} ${cs?.[c]?.symbol ?? ''}${(n / 100).toFixed(2)}`).join(', ') || 'no price' : k === 'active' ? (v ? 'on sale' : 'off sale') : Array.isArray(v) ? v.join(', ') || 'none' : String(v ?? '—');
+  const KEYS = ['name', 'period', 'prices', 'active', 'trialDays', 'features', 'perks', 'sort'];
+  const lines = (r: any): string[] => {
+    if (r.target === 'plans.meta') return Object.keys(r.payload.meta).filter(k => r.payload.meta[k] !== r.payload.seen[k]).map(k => `${r.payload.pid} · ${k}: ${r.payload.seen[k]} → ${r.payload.meta[k]}`);
+    const was = r.payload.seen.plans, cs = r.payload.seen.countries, ids = new Set(r.payload.items.map((i: any) => i.id));
+    const out = r.payload.items.flatMap((i: any) => { const o = i.id ? was[i.id] : null;
+      const ks = KEYS.filter(k => k === 'features' ? JSON.stringify([...(o?.features ?? [])].sort()) !== JSON.stringify([...new Set(i.features)].sort()) : JSON.stringify(val(k, o?.[k], cs)) !== JSON.stringify(val(k, i[k], cs)));
+      return ks.length ? [`${o ? o.name : `New plan ${i.name}`} · ${ks.map(k => o ? `${k}: ${val(k, o[k], cs)} → ${val(k, i[k], cs)}` : `${k}: ${val(k, i[k], cs)}`).join('; ')}`] : []; });
+    return [...out, ...Object.values<any>(was).filter(o => o.active && !ids.has(o.id)).map(o => `${o.name} · removed: goes off sale`)];
+  };
+  const rs = (pend.data ?? []).filter(r => r.target === 'plans.set' || r.target === 'plans.meta');
+  return <>
+    {msg ? <p className="small" role="status">{msg}</p> : null}
+    {pend.error ? <p className="small">Couldn't load waiting requests. <button className="btn sm ghost" onClick={pend.reload}>Retry</button></p> : null}
+    {rs.map(r => <div className="mt" key={r.id}><b>Waiting for a second person</b> <span className="muted small">asked by {r.requestedBy} · expires {new Date(r.expiresAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>
+      <ul className="small">{lines(r).map((l, i) => <li key={i}>{l}</li>)}</ul>
+      <div className="row small" style={{ flexWrap: 'wrap', gap: 6 }}>
+        {r.canApprove ? <><input placeholder="Note (needed to reject)" value={why[r.id] ?? ''} onChange={e => setWhy({ ...why, [r.id]: e.target.value })} aria-label="Decision note" />
+          <button className="btn sm prism" disabled={busy} onClick={() => decide(r.id, 'approve')}>Approve</button>
+          <button className="btn sm ghost" disabled={busy || (why[r.id] ?? '').trim().length < 3} onClick={() => decide(r.id, 'reject')}>Reject</button></> : null}
+        {r.mine ? <button className="btn sm ghost" disabled={busy} onClick={() => decide(r.id, 'cancel')}>Cancel my request</button> : null}
+      </div></div>)}
+  </>;
+}
+
 export function PriceRules({ code, canWrite, onChanged }: { code: string; canWrite: boolean; onChanged?: () => void }) {
   const rules = useApi<any[]>(`/admin/prices/${code}/rules`);
   const pend = useApi<RuleReq[]>('/admin/prices/rule-requests'); const [why, setWhy] = useState<Record<string, string>>({});

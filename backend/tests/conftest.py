@@ -47,4 +47,16 @@ def plans_on(c, admin):
     (pricing audit P-03). Tests that sell plans switch them on through the real admin endpoint."""
     ps = c.get("/admin/money/plans", headers=admin).json()
     r = c.put("/admin/money/plans", headers=admin, json=[{**{k: p[k] for k in ("id", "name", "perks", "period", "prices", "sort")}, "active": True} for p in ps])
-    assert r.status_code == 200, r.text
+    if r.status_code == 202: plan_approved(c, r)   # turning a plan on needs a second person
+    else: assert r.status_code == 200, r.text
+
+
+def plan_approved(c, r):
+    """Someone else approves the plan change `r` asked for; u5 is borrowed for it and gets their own role back."""
+    from app import models as M
+    from app.db import SessionLocal
+    from tests.test_price_book import second
+    with SessionLocal() as db: was = db.get(M.User, "u5").role
+    try: return second(c, r)
+    finally:
+        with SessionLocal() as db: db.get(M.User, "u5").role = was; db.commit()

@@ -57,6 +57,11 @@ def get_meta(pid: str, a: M.User = Depends(perm("finance")), db: Session = Depen
 @router.put("/admin/money/plans/{pid}/meta")
 def put_meta(pid: str, b: MetaIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
     if not db.get(M.Plan, pid): raise HTTPException(404, "Plan not found")
+    from . import makerchecker as MC
+    from .routes_money import lock_plans
+    lock_plans(db); now = meta(db, pid)
+    if b.trialDays != now["trialDays"]:   # a free trial changes what people pay: a second person, always
+        if (g := MC.gate(db, a, "policy", "plans.meta", {"pid": pid, "meta": b.model_dump(), "seen": now}, 0, f"{pid} trial {now['trialDays']} -> {b.trialDays} days", always=True)): return g
     db.merge(M.KV(ns="plans", key=f"meta:{pid}", value=b.model_dump()))
     audit(db, a.handle, "plan.meta", f"{pid} {b.model_dump()}"); db.commit(); return meta(db, pid)
 
@@ -119,3 +124,16 @@ def remove_seat(uid: str, u: M.User = Depends(current_user), db: Session = Depen
     if uid not in ids: raise HTTPException(404, "Not on your plan")
     db.merge(M.KV(ns="plans", key=f"seats:{s.id}", value=[i for i in ids if i != uid]))
     audit(db, u.handle, "subscription.seat_remove", f"{s.id} {uid}"); db.commit(); return list_seats(u, db)
+
+
+def _register():
+    from . import makerchecker as MC
+    def do_meta(db, p, ap):
+        from .price_book import may_approve_prices
+        from .routes_money import lock_plans
+        may_approve_prices(db, ap); lock_plans(db)
+        r = db.get(M.KV, ("plans", f"meta:{p['pid']}"), populate_existing=True)
+        if {**DEFAULT, **((r.value if r else None) or {})} != p["seen"]: raise HTTPException(409, "The plan changed since the request. Ask again.")
+        return put_meta(p["pid"], MetaIn(**p["meta"]), ap, db)
+    MC.register("plans.meta")(do_meta)
+_register()
