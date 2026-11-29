@@ -106,6 +106,13 @@ def an_erased_row_stays_as_it_is(S):
         finally: FM.CAT.enabled = keep
         db.commit()
     with S() as db: assert db.get(M.User, U).settings == ERASED
+def who_is_the_same_person(S):
+    """The same account, or the same e-mail however it is written. Two accounts without an e-mail can't be told apart: they don't confirm each other (closed)."""
+    from types import SimpleNamespace as N
+    from app.privacy_act import _same
+    a = lambda i, e: N(id=i, email=e)
+    assert _same(a("1", "x@y.in"), a("1", "z@y.in")) and _same(a("1", "x@y.in"), a("2", "X@Y.IN")) and not _same(a("1", "x@y.in"), a("2", "xx@y.in")) and not _same(a("1", "x@y.in"), a("2", "")) and not _same(a("1", "x@y.in"), a("2", None))
+    assert all(_same(a("1", x), a("2", y)) for x in ("", None) for y in ("", None))
 def a_row_that_is_gone(S):
     from fastapi import HTTPException
     for staff, code in ((False, 401), (True, 409)):
@@ -311,7 +318,7 @@ def keeping_the_account_closes_every_request(S):
     setup({"deleteAt": 9, "deleteRequestedAt": 8}, ("deletion", "scheduled")); assert form()["status"] == "scheduled" and rows() == ["scheduled"]
 def _q(S, f):
     with S() as db: return f(db)
-CASES = [keeping_the_account_closes_every_request, an_old_echo_puts_no_privacy_choice_back, a_suspended_persons_deletion_is_held, a_row_that_is_gone, a_request_without_a_date_is_no_dead_end, an_erased_row_stays_as_it_is, two_deletion_requests_one_date, staff_carry_out_only_what_still_stands, nothing_is_put_back, nothing_that_was_lifted_comes_back, its_own_part_is_merged_too, what_the_route_writes_is_there, what_was_set_before_is_kept, a_push_held_back_by_focus]
+CASES = [who_is_the_same_person, keeping_the_account_closes_every_request, an_old_echo_puts_no_privacy_choice_back, a_suspended_persons_deletion_is_held, a_row_that_is_gone, a_request_without_a_date_is_no_dead_end, an_erased_row_stays_as_it_is, two_deletion_requests_one_date, staff_carry_out_only_what_still_stands, nothing_is_put_back, nothing_that_was_lifted_comes_back, its_own_part_is_merged_too, what_the_route_writes_is_there, what_was_set_before_is_kept, a_push_held_back_by_focus]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
 def test_rule(client, case):
     from app.db import SessionLocal
