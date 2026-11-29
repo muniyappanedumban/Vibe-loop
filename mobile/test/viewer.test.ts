@@ -20,6 +20,8 @@ test('twist goes through a full 360° and more, without jumping at 180°', () =>
   let last = { a: 0, r: 0 }, v = V(), prev = 0;
   for (let d = 10; d <= 450; d += 10) { const q = (d * Math.PI) / 180; const r = G.pinch({ v: V(), d: 100 }, last, [T(0, 0), T(100 * Math.cos(q), 100 * Math.sin(q))]); last = r.last; v = r.v; assert.ok(Math.abs(v.r - prev - 10) < 1e-6, `jump at ${d}`); prev = v.r; }
   assert.ok(Math.abs(v.r - 450) < 1e-6);
+  last = { a: 0, r: 0 }; prev = 0;
+  for (let d = -10; d >= -450; d -= 10) { const q = (d * Math.PI) / 180; const r = G.pinch({ v: V(), d: 100 }, last, [T(0, 0), T(100 * Math.cos(q), 100 * Math.sin(q))]); last = r.last; assert.ok(Math.abs(r.v.r - prev + 10) < 1e-6, `jump at ${d}`); prev = r.v.r; }
   for (const [a, b] of [[44, 0], [46, 90], [-46, 270], [359, 0], [450, 90], [-450, 270], [0, 0]]) assert.equal(G.snap(a), b);
 });
 test('lifting the fingers: quarter turn, home near 1x, pan kept inside', () => {
@@ -33,6 +35,7 @@ test('one finger: nothing until 12 px; then across or down', () => {
 test('zoomed in: drags pan; only a swipe in from the edge changes item', () => {
   const z = V({ k: 2 });
   assert.equal(G.decide(-60, 0, z, 200, W), 'pan'); assert.equal(G.decide(0, 60, z, 200, W), 'pan');
+  assert.equal(G.decide(60, 0, z, 200, W), 'pan'); assert.equal(G.decide(60, 0, z, 29, W), 'pan');
   assert.equal(G.decide(60, 0, z, 10, W), 'h'); assert.equal(G.decide(-60, 0, z, 395, W), 'h');
   assert.equal(G.decide(-60, 0, z, 10, W), 'pan');                             // outwards from the left edge
 });
