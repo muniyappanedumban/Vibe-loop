@@ -41,7 +41,7 @@ export async function withJournal(raw: string | null, secure: Secure, mustWrite:
     let r: Rec | null = null; try { r = JSON.parse((await AsyncStorage.getItem(k)) ?? 'null'); } catch { /* damaged: says nothing */ }
     if (isObj(r) && typeof r!.id === 'string') {
       const t = await secure.token(r!.id);
-      if (r!.a?.id === r!.id) { if (t) { list = [...list.filter(x => x.id !== r!.id), r!.a]; if (!s.activeId) { s.activeId = r!.id; s.mode = 'online'; } } else await secure.clear(r!.id); }   // cut off before its token: what it had stored goes
+      if (r!.a?.id === r!.id) { if (t) { list = [...list.filter(x => x.id !== r!.id), r!.a]; s.activeId = r!.id; s.mode = 'online'; } else await secure.clear(r!.id); }   // cut off before its token: what it had stored goes
       else if ('gone' in r! && (t === null || print(t) === r!.gone)) { if (t) await secure.forget(r!.id); list = list.filter(x => x.id !== r!.id); if (s.activeId === r!.id) { s.activeId = null; s.mode = 'none'; } }
     }
     settled.add(k);

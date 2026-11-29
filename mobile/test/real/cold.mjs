@@ -15,7 +15,7 @@ const end = () => { const s = api.useSession.getState(); writeFileSync(file, JSO
 const step = async ([op, x]) => { try {
   if (op === 'in') await api.saveAccountToken(acc(x), 'tok' + x, 'rt' + x); else if (op === 'out') await api.forgetAccount(x); else if (op === 'switch') await api.activateAccount(x);
   else if (op === 'queue') ob.useOutbox.setState(s => ({ items: [...s.items, { id: x, account: x[0], kind: 'msg', path: '/x', body: {}, status: 'failed', at: 1, label: 'x' }] }));
-  else if (op === 'wait') await wait(x); else if (op === 'read') mode = x; else if (op === 'nowrite') P.__failing(k => !k.startsWith('vibeloop.token') && x); else if (op === 'kill') end();
+  else if (op === 'signout') await (await import(at('lib/sync.ts'))).signOut(); else if (op === 'wait') await wait(x); else if (op === 'read') mode = x; else if (op === 'nowrite') P.__failing(k => !k.startsWith('vibeloop.token') && x); else if (op === 'kill') end();
   did.push(op + (x ?? '')); } catch (e) { error = e.message; } };
 await Promise.race([(async () => { if (cut < Infinity || script.includes('"settle"')) await wait(15); for (const s of steps) await step(s); })(), wait(cut < Infinity ? 700 : 60_000)]);
 await wait(20); end();

@@ -3,7 +3,7 @@ import { botFields } from './botcheck';
 // change; any failure triggers a full re-sync from /bootstrap so the app never shows a state the server rejected.
 import { useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { call, online, useSession, saveAccountToken, activateAccount, forgetAccount, signInOf, isAccountChanged } from './api';
+import { ApiError, sessionDisk, call, online, useSession, saveAccountToken, activateAccount, forgetAccount, signInOf, isAccountChanged } from './api';
 import { onLeave, same, scope } from './accountScope';
 import { markPrefsLoaded } from './prefsLoaded';
 import { closeScreens, signingOut, switching } from './switching';
@@ -81,7 +81,7 @@ async function move(id: string) {
   await activateAccount(id); useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {}); await bootstrap();
 }
 /** Sign out of the active account only; other accounts on the device stay signed in. */
-export async function signOut() { const id = useSession.getState().activeId; await end(id, id ? signInOf(id) : 0, true); }
+export async function signOut() { const id = useSession.getState().activeId; if (!id && !sessionDisk.ready()) throw new ApiError(0, 'VibeLoop can’t read its saved data on this phone yet, so nobody was signed out. Please try again.'); await end(id, id ? signInOf(id) : 0, true); }
 /** Everything here acts on `id` only: by the time the server has answered, someone else may be active, or `id` may have signed in again. */
 async function end(id: string | null, signIn: number, tell: boolean) {
   signingOut();
