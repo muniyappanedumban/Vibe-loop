@@ -94,7 +94,8 @@ def test_loop_gift_and_thumbnails(client, riya, monkeypatch):
     l = _loop(client, riya); lid = l["id"]
     g = login(client, "fan9@demo.vibeloop.app"); gh = client.get("/me", headers=g).json()["handle"]
     assert client.post(f"/loops/{lid}/gift", headers=riya, json={"handle": gh, "hours": 5}).status_code == 400
-    assert client.post(f"/loops/{lid}/gift", headers=riya, json={"handle": gh, "hours": 24}).json()["until"] > 0
+    assert client.post(f"/loops/{lid}/gift", headers=riya, json={"handle": gh, "hours": 24}).json()["offered"] is True
+    assert client.get(f"/loops/{lid}", headers=g).status_code == 404 and client.post(f"/loops/{lid}/gift/accept", headers=g).json()["joined"] is True   # an offer is no membership
     assert client.get(f"/loops/{lid}", headers=g).status_code == 200
     db = SessionLocal(); x = db.get(M.Loop, lid); x.members = [({**m, "giftUntil": 1} if m.get("giftUntil") else m) for m in x.members]; db.commit(); db.close()
     assert client.get(f"/loops/{lid}", headers=g).status_code == 404                                    # expired → gone

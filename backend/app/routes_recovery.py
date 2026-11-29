@@ -58,13 +58,17 @@ _BASE["features"].setdefault("emailOldAddress", False)   # owner's 46: off until
 def warn_old_address(db: Session, u: M.User, old: str) -> bool:
     """The address that has just stopped being this account's sign-in is told, in fixed words: no new address, no name, no link. After the commit, by the push worker;
     a mail that can't be sent changes nothing. True: handed over."""
-    from .providers import smtp
-    from .realtime import feature
-    if not old or "@" not in old or old.strip().lower() == (u.email or "").strip().lower() or not feature(db, u, "emailOldAddress"): return False
-    cfg = smtp.config(db)
-    if not cfg: return False
-    from . import push
-    push._submit(_mail_old, cfg, old); return True
+    try:      # the email is changed and every old sign-in is over: whatever fails here, the app must still get its new token
+        from .providers import smtp
+        from .realtime import feature
+        if not old or "@" not in old or old.strip().lower() == (u.email or "").strip().lower() or not feature(db, u, "emailOldAddress"): return False
+        cfg = smtp.config(db)
+        if not cfg: return False
+        from . import push
+        push._submit(_mail_old, cfg, old); return True
+    except Exception as e:
+        import logging
+        logging.getLogger("vibeloop").warning("old address not warned (%s)", type(e).__name__); db.rollback(); return False
 def _mail_old(cfg: dict, to: str) -> None:
     import logging
     from .providers import smtp

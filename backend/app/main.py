@@ -332,8 +332,8 @@ def create_loop(b: LoopIn, u: M.User = Depends(require("creator", "owner")), db:
 @app.get("/loops/{loop_id}")
 def get_loop(loop_id: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = db.get(M.Loop, loop_id)
-    if l: from .routes_loop_extras import prune_gifts; prune_gifts(db, l)  # PRD-025: expired gift access ends here
-    if not l or (l.owner_id != u.id and u.id not in [m["id"] for m in l.members]): raise HTTPException(404, "Loop not found")
+    from .routes_loop_extras import _members
+    if not l or (l.owner_id != u.id and u.id not in _members(l)): raise HTTPException(404, "Loop not found")
     return loop_json(db, l) if l.owner_id == u.id else {**loop_json(db, l), "invite": None}   # the code is the creator's to give
 class LoopPatch(BaseModel): status: str | None = Field(default=None, max_length=20); failReason: str | None = Field(default=None, max_length=1000); silent: bool | None = None; paidOnly: bool | None = None; note: str | None = Field(default=None, max_length=1000); versionB: dict | None = None
 @app.patch("/loops/{loop_id}")
@@ -354,7 +354,8 @@ def patch_loop(loop_id: str, b: LoopPatch, u: M.User = Depends(require("creator"
 @app.post("/loops/{loop_id}/invite")
 def invite(loop_id: str, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
     from .loop_invites import make
-    own_loop(db, u, loop_id); l = db.get(M.Loop, loop_id, with_for_update=True, populate_existing=True)
+    from .routes_loop_extras import lock_loop
+    l = lock_loop(db, own_loop(db, u, loop_id))
     inv = make(db, l); audit(db, u.handle, "loop.invite", l.id); db.commit(); return inv
 @app.post("/loops/{loop_id}/clone")
 def clone(loop_id: str, b: dict | None = None, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
@@ -369,8 +370,8 @@ class ReactIn(BaseModel): memberId: str | None = Field(default=None, max_length=
 def react(loop_id: str, b: ReactIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = db.get(M.Loop, loop_id)
     if not l: raise HTTPException(404, "Loop not found")
-    from .routes_loop_extras import prune_gifts; prune_gifts(db, l)
-    members = [m["id"] for m in l.members]
+    from .routes_loop_extras import _members
+    members = _members(l)
     # Only oneself: the score opens the public release, so nobody, the creator least of all, records somebody else's reaction.
     if u.id not in members: raise HTTPException(403, "Only Loop members can react, each for themselves")
     if b.memberId is not None and b.memberId != u.id: raise HTTPException(403, "You can only react for yourself")

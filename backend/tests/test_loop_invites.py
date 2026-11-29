@@ -15,8 +15,8 @@ def do(S, who, f):
 def loop(S, lid="li1", size=8): 
     with S() as db: db.add(M.Loop(id=lid, owner_id=OWNER, title="T", template="t", size_limit=size, members=[], drafts=[{"version": "A"}], status="testing")); db.commit()
 def code(S, lid="li1"): r = do(S, OWNER, lambda u, db: main.invite(lid, u, db)); return r["code"] if isinstance(r, dict) else r
-def join(S, c, who=FAN): return do(S, who, lambda u, db: L.join(c, u, db))
-def look(S, c, who=FAN): return do(S, who, lambda u, db: L.preview(c, u, db))
+def join(S, c, who=FAN): return do(S, who, lambda u, db: L.join(L.CodeIn(code=c[:60]), u, db))
+def look(S, c, who=FAN): return do(S, who, lambda u, db: L.preview(L.CodeIn(code=c[:60]), u, db))
 def members(S, lid="li1"):
     with S() as db: return [m["id"] for m in db.get(M.Loop, lid).members]
 def change(S, lid="li1", **kw):
@@ -80,6 +80,12 @@ def the_old_address(S):
         with S() as db: u = db.get(M.User, X); assert all(w not in sent[0]["body"] + sent[0]["subject"] for w in (u.email, u.name, u.handle, "http")); same = u.email
         for old in ("", "x", same, same.upper()): assert go(old) is False
         cfg[0] = None; assert go("old@example.com") is False and len(sent) == 1
+        def broken(*x): raise RuntimeError("no database")
+        for m, n in ((smtp, "config"), (realtime, "feature"), (push, "_submit")):      # whatever fails: no exception, the app gets its answer
+            was = getattr(m, n); cfg[0] = {"host": "h"}; setattr(m, n, broken)
+            try: assert go("old@example.com") is False
+            finally: setattr(m, n, was)
+        assert len(sent) == 1
         def boom(c, **k): raise RuntimeError("x")
         cfg[0] = {"host": "h"}; smtp.send_note = boom; assert go("old@example.com") is True      # a mail that fails changes nothing
     finally: push._submit, realtime.feature, smtp.config, smtp.send_note = keep
@@ -87,7 +93,18 @@ def the_old_address(S):
     assert BASE["features"]["emailOldAddress"] is False
     import inspect
     assert all("warn_old_address(db, u, old)" in inspect.getsource(f) for f in (RC.change_confirm, RC.staff_recover))
-CASES = [made_shown_redeemed_once, typed_by_hand, a_new_one_ends_the_old_one, taken_back, over_time, a_closed_or_full_loop, blocked_either_way, not_the_owner_not_a_teen_not_a_removed_owner, what_is_no_code, the_code_is_the_creators, the_old_address]
+def the_code_stands_in_no_address(S):
+    """An address is written into the access log beside who asked."""
+    paths = [p for p in main.app.openapi()["paths"] if "loop-invites" in p]; assert sorted(paths) == ["/loop-invites/join", "/loop-invites/look"]
+    from app.routes_loop_extras import gift_answer      # noqa: F401  the other two ways have no code at all
+def nobody_can_be_gone(S):
+    loop(S); c = code(S)
+    for who, how in ((FAN, {"suspended": True}), (FAN, {"settings": {"deletedAt": 1}}), (OWNER, {"settings": {"deletedAt": 1}}), (FAN, {"profile": {"birthDate": "2012-01-01"}})):
+        with S() as db: u = db.get(M.User, who); keep = {k: getattr(u, k) for k in how}; [setattr(u, k, v) for k, v in how.items()]; db.commit()
+        assert join(S, c) == 404 and members(S) == [], how
+        with S() as db: u = db.get(M.User, who); [setattr(u, k, v) for k, v in keep.items()]; db.commit()
+    assert join(S, c) == OK
+CASES = [the_code_stands_in_no_address, nobody_can_be_gone, made_shown_redeemed_once, typed_by_hand, a_new_one_ends_the_old_one, taken_back, over_time, a_closed_or_full_loop, blocked_either_way, not_the_owner_not_a_teen_not_a_removed_owner, what_is_no_code, the_code_is_the_creators, the_old_address]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
 def test_rule(client, case):
     from app.db import SessionLocal

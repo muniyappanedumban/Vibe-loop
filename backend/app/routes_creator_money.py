@@ -26,6 +26,11 @@ def _get(db: Session, key: str, default=None):
     r = db.get(M.KV, (NS, key)); return r.value if r else default
 
 
+def _locked(db: Session, key: str):
+    """For whoever writes it back: the row's lock, read again."""
+    r = db.get(M.KV, (NS, key), with_for_update=True, populate_existing=True); return r.value if r else None
+
+
 def _put(db: Session, key: str, value) -> None:
     r = db.get(M.KV, (NS, key))
     if r: r.value = value
@@ -230,11 +235,13 @@ def invite_top(lid: str, b: TopIn, u: M.User = Depends(current_user), db: Sessio
     """Invite (never auto-add) the creator's top paying supporters. Each one joins only by accepting; invites last 7 days."""
     lp = db.get(M.Loop, lid)
     if not lp or lp.owner_id != u.id: raise HTTPException(404, "Loop not found")
-    room = max(0, lp.size_limit - len(lp.members or []))
+    from .routes_loop_extras import live_members, lock_loop, why_not_join
+    best = fans(u, db); lock_loop(db, lp, u.id, *(f["userId"] for f in best))
+    room = max(0, lp.size_limit - len(live_members(lp)))
     if not room: raise HTTPException(409, "This Loop is full")
-    inside = {m["id"] for m in lp.members or []}
-    inv = {k: v for k, v in (_get(db, f"loopinv:{lid}") or {}).items() if v > M.now_ms()}
-    top = [f for f in fans(u, db) if f["userId"] not in inside and f["userId"] not in inv][:min(b.top, room)]
+    inside = {m["id"] for m in live_members(lp)}
+    inv = {k: v for k, v in (_locked(db, f"loopinv:{lid}") or {}).items() if v > M.now_ms()}
+    top = [f for f in best if f["userId"] not in inside and f["userId"] not in inv and why_not_join(db, lp, db.get(M.User, f["userId"])) is None][:min(b.top, room)]
     until = M.now_ms() + 7 * 86_400_000
     for f in top:
         inv[f["userId"]] = until
@@ -246,14 +253,15 @@ def invite_top(lid: str, b: TopIn, u: M.User = Depends(current_user), db: Sessio
 
 @router.post("/loops/{lid}/accept-supporter-invite")
 def accept_invite(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    lp = db.get(M.Loop, lid, with_for_update=True)
-    inv = _get(db, f"loopinv:{lid}") or {}
-    if not lp or inv.get(u.id, 0) < M.now_ms(): raise HTTPException(404, "No open invite")
-    if u.id not in {m["id"] for m in lp.members or []}:
-        if len(lp.members or []) >= lp.size_limit: raise HTTPException(409, "This Loop is full")
-        lp.members = [*(lp.members or []), {"id": u.id, "name": u.name or u.handle, "hue": 200, "joinedAt": M.now_ms(), "via": "supporter"}]
+    from .routes_loop_extras import add_member, live_members, lock_loop, why_not_join
+    lp = db.get(M.Loop, lid)
+    if lp: lock_loop(db, lp, u.id, lp.owner_id)
+    inv = _locked(db, f"loopinv:{lid}") or {}; why = why_not_join(db, lp, u) if lp else "gone"
+    if not lp or inv.get(u.id, 0) < M.now_ms() or why not in (None, "member", "full"): db.rollback(); raise HTTPException(404, "No open invite")
+    if why == "full": raise HTTPException(409, "This Loop is full")
+    if why is None: add_member(lp, u, via="supporter")
     inv.pop(u.id, None); _put(db, f"loopinv:{lid}", inv); db.commit()
-    return {"joined": True, "members": len(lp.members)}
+    return {"joined": True, "members": len(live_members(lp))}
 
 
 # ---------- part 4: private coaching slot booking (PRD-150) ----------
@@ -334,7 +342,8 @@ def loop_support(lid: str, b: LoopTipIn, u: M.User = Depends(current_user), db: 
     from .routes_money import create_order, gate
     gate(db, u, "tips")
     lp = db.get(M.Loop, lid)
-    if not lp or u.id not in {m["id"] for m in lp.members or []}: raise HTTPException(404, "Loop not found")
+    from .routes_loop_extras import _members
+    if not lp or u.id not in _members(lp): raise HTTPException(404, "Loop not found")
     if paused(db, lp.owner_id): raise HTTPException(409, "This creator has paused tips")
     c = _creator(db, lp.owner_id)
     return create_order(db, u, kind="tip", ref_id=c.id, creator_id=c.id, amount=b.amount, currency="INR", provider=b.provider,
