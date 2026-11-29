@@ -18,7 +18,7 @@ export function StepUpSheet() {
       const x = { ...n, resolve }; cur.current = x; setP(x);
       setMethod(n.methods[0] ?? 'password'); setValue(''); setErr(null); setSent(false); setBusy(false);
     }));
-    return () => setStepUpHandler(null);
+    return () => { cur.current?.resolve(null); cur.current = null; setStepUpHandler(null); };
   }, []);
   if (!p) return null;
   const done = (t: string | null) => { p.resolve(t); if (cur.current !== p) return; cur.current = null; setP(null); setValue(''); };   // a newer question is never closed by an older one's answer

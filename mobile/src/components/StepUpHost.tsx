@@ -1,7 +1,7 @@
 // Step-up prompt (dendo-01 #281): a sensitive request answered 401 {detail:{code:'step_up_required', scope, methods}}
 // opens this sheet; the person confirms with password, authenticator code or an emailed code; lib/api retries once
 // with the X-Step-Up token. Cancel → the original request fails with the server's message.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, Modal } from 'react-native';
 import { create } from 'zustand';
 import { C, S, T } from '../theme/tokens';
@@ -19,6 +19,10 @@ const idOf = (a: Ask) => { if (!ids.has(a)) ids.set(a, ++asked); return ids.get(
 export function StepUpHost() { const ask = useStepUp(s => s.ask); return ask ? <Sheet key={idOf(ask)} ask={ask} /> : null; }
 
 function Sheet({ ask }: { ask: Ask }) {
+  useEffect(() => {   // another account, or signed out: the question is over, answered "no"
+    const { useSession } = require('../lib/api'); const who = useSession.getState().activeId;
+    return useSession.subscribe((x: any) => { if (x.activeId !== who) done(null); });
+  }, []);
   const [how, setHow] = useState<string | null>(null); const [v, setV] = useState('');
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [sent, setSent] = useState(false);
   const method = how ?? ask.methods[0] ?? 'password'; const byCode = method === 'email_code' || method === 'sms_code'; const channel = method === 'sms_code' ? 'sms' : 'email';

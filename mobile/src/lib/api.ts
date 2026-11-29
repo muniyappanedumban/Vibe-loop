@@ -85,7 +85,9 @@ export async function refreshAccess(): Promise<string | null> {
 }
 
 export async function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false): Promise<T> {
-  const { apiUrl, token } = useSession.getState();
+  const { apiUrl, token, activeId } = useSession.getState();
+  const same = () => useSession.getState().activeId === activeId;   // a waiting request belongs to the account it was started in
+  const over = () => new ApiError(401, 'You changed accounts meanwhile. Nothing was sent.');
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs); const t0 = Date.now();
   try {
     const r = await fetch(apiUrl + path, { method, signal: ctl.signal, headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION, 'x-device-id': DEVICE_ID || (await loadDeviceId()), 'x-device-name': DEVICE_NAME, ...(stepUp ? { 'x-step-up': stepUp } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -101,11 +103,12 @@ export async function call<T = any>(method: string, path: string, body?: any, ti
     else if (r.ok && useGate.getState().kind && useGate.getState().kind !== 'suspended') useGate.setState({ kind: null, message: '' });
     if (!r.ok && r.status === 403 && typeof data?.detail === 'string' && /guardian/i.test(data.detail)) { try { require('../../App').navRef?.navigate?.('GuardianConsent'); } catch { /* not mounted yet */ } }
     if (r.status === 401 && token && !retried && data?.detail?.code !== 'step_up_required' && data?.detail?.code !== 'step_up_wrong' && !path.startsWith('/auth/')) {
-      const fresh = await refreshAccess(); if (fresh) return call<T>(method, path, body, timeoutMs, stepUp, true);
+      const fresh = await refreshAccess(); if (!same()) throw over(); if (fresh) return call<T>(method, path, body, timeoutMs, stepUp, true);
     }
     if (r.status === 401 && data?.detail?.code === 'step_up_required' && !stepUp) {  // #281: confirm it's you, then retry once
       const { requestStepUp } = require('../components/StepUpHost');
       const tok = await requestStepUp(String(data.detail.scope), Array.isArray(data.detail.methods) ? data.detail.methods : ['password']);
+      if (!same()) throw over();
       if (tok) return call<T>(method, path, body, timeoutMs, tok);
       throw new ApiError(401, String(data.detail.message ?? "Confirm it's you to continue"), undefined, data);
     }

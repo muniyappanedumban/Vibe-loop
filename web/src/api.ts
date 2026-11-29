@@ -25,8 +25,9 @@ function needOf(status: number, data: unknown): StepUpNeed | null {
   const d = (data as { detail?: unknown } | null)?.detail;
   return status === 401 && !!d && typeof d === 'object' && (d as { code?: string }).code === 'step_up_required' ? d as StepUpNeed : null;
 }
-async function confirmed(n: StepUpNeed): Promise<string> {
+async function confirmed(n: StepUpNeed, began: string | null): Promise<string> {
   const t = ask ? await ask(n) : null;
+  if (getToken() !== began) throw new ApiError('You were signed out meanwhile. Nothing was sent.', 401);   // a waiting action belongs to the sign-in it was started in
   if (!t) throw new ApiError(n.message ?? "Confirm it's you to continue", 401);
   return t;
 }
@@ -50,7 +51,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     const need = needOf(res.status, data);
     if (need) {
       if (stepUp) throw new ApiError(need.message ?? "Confirm it's you to continue", 401);
-      return api<T>(path, opts, await confirmed(need));
+      return api<T>(path, opts, await confirmed(need, tok));
     }
     const d = (data as { detail?: unknown } | null)?.detail;
     const msg = typeof d === 'string' ? d
@@ -58,7 +59,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
       : d && typeof d === 'object' && 'message' in d ? String((d as { message: unknown }).message)
       : `Request failed (${res.status})`;
     const wrong = !!d && typeof d === 'object' && (d as { code?: string }).code === 'step_up_wrong';   // a wrong password in the sheet isn't a sign-out; an expired token is
-    if (res.status === 401 && tok && !wrong) setToken(null);
+    if (res.status === 401 && tok && !wrong && getToken() === tok) setToken(null);   // a late answer to an earlier sign-in ends nobody else's
     throw new ApiError(msg, res.status);
   }
   return data as T;
@@ -66,9 +67,10 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
 
 /** Download an authenticated text/CSV endpoint without putting the token in a URL. */
 export async function download(path: string, filename: string, stepUp?: string): Promise<void> {
-  const res = await fetch(API_URL + path, { headers: { Authorization: `Bearer ${getToken() ?? ''}`, ...(stepUp ? { 'X-Step-Up': stepUp } : {}) }, cache: 'no-store' });
+  const tok = getToken();
+  const res = await fetch(API_URL + path, { headers: { Authorization: `Bearer ${tok ?? ''}`, ...(stepUp ? { 'X-Step-Up': stepUp } : {}) }, cache: 'no-store' });
   const need = res.ok ? null : needOf(res.status, await res.json().catch(() => null));
-  if (need && !stepUp) return download(path, filename, await confirmed(need));
+  if (need && !stepUp) return download(path, filename, await confirmed(need, tok));
   if (!res.ok) throw new ApiError(`Download failed (${res.status})`, res.status);
   saveBlob(await res.blob(), filename);
 }

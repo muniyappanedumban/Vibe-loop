@@ -14,7 +14,9 @@ export function StepUpSheet() {
       cur.current?.resolve(null);   // one question at a time
       const x = { ...n, resolve }; cur.current = x; setP(x); setMethod(n.methods[0] ?? ''); setValue(''); setErr(''); setSent(false); setBusy(false);
     }));
-    return () => { cur.current?.resolve(null); cur.current = null; setStepUpHandler(null); };
+    const over = () => { cur.current?.resolve(null); cur.current = null; setP(null); setValue(''); };   // signed out or in: the question is over, answered "no"
+    addEventListener('vl-auth', over);
+    return () => { removeEventListener('vl-auth', over); over(); setStepUpHandler(null); };
   }, []);
   if (!p) return null;
   const done = (t: string | null) => { p.resolve(t); if (cur.current !== p) return; cur.current = null; setP(null); setValue(''); };   // a newer question is never closed by an older one's answer
