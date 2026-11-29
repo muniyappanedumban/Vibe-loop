@@ -5,10 +5,13 @@ from typing import Any
 EDIT_FIELDS = ("trimStart", "trimEnd", "speed", "captions", "coverAt", "rendered", "render", "poster", "duetOf", "duetLayout")
 
 
-def edit_json(edit: Any, duet_src: str | None = None) -> dict | None:
+def edit_json(edit: Any, duet_src: str | None = None, trust_auto: bool = True) -> dict | None:
     """duet_src: the other clip as its post shows it now; sent only until the duet has its own file (apps play the two side by side)."""
     if not isinstance(edit, dict): return None
     out = {k: edit[k] for k in EDIT_FIELDS if k in edit}
+    if out.get("captions"):
+        from .caption_range import served
+        out["captions"] = served(edit, trust_auto)
     if duet_src and edit.get("duetOf") and not edit.get("rendered"): out["duetMediaUrl"] = duet_src
     return out
 

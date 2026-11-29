@@ -27,7 +27,7 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
             "reactions": {**{k: counts.get(k, 0) for k in ["heart", "fire", "laugh", "touch", "clap", "boom"]}, **{k: n for k, n in counts.items() if k.startswith("m") and n >= 1}},
             "comments": [{"by": me_id(c.by, me), "text": c.text, **({"mediaUrl": c.media_url} if c.media_url else {}), **({"moji": c.moji} if c.moji is not None else {})} for c in cms],  # Rich Replies show in previews
             "mediaUrl": p.media_url, "lens": p.lens, "lat": p.lat, "lng": p.lng, "tags": p.tags or [], "collab": p.collab, "sound": p.sound, "audience": p.audience,
-            "mediaKind": p.media_kind, "edit": edit_json(p.edit, (pre.get("duet") or {}).get((p.edit or {}).get("duetOf"))), "canvas": p.canvas, "media": media_json(p.media) or ([{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else []),
+            "mediaKind": p.media_kind, "edit": edit_json(p.edit, (pre.get("duet") or {}).get((p.edit or {}).get("duetOf")), p.id not in (pre.get("autocap") or ())), "canvas": p.canvas, "media": media_json(p.media) or ([{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else []),
             "publishAt": p.publish_at, "scheduled": p.publish_at is not None, "pinned": bool(p.pinned_at), "commentCount": pre["ccount"].get(p.id, 0),
             "poll": ({"q": p.poll["q"], "options": [{"text": o["text"], "votes": o["votes"]} for o in p.poll["options"]], "myVote": (p.poll.get("voters") or {}).get(me.id)} if p.poll else None)}
 
@@ -61,6 +61,16 @@ def preload_posts(db: Session, posts: list) -> dict:
     of = {p.edit["duetOf"] for p in posts if isinstance(p.edit, dict) and p.edit.get("duetOf") and not p.edit.get("rendered")}
     out["duet"] = dict(db.execute(select(M.Post.id, M.Post.media_url).where(M.Post.id.in_(of), M.Post.hidden == False, M.Post.publish_at.is_(None),  # noqa: E712
                                                                             M.Post.audience == "public")).all()) if of else {}
+    # rendered posts whose automatic captions were made from another file than the one shown
+    auto = {p.id: p for p in posts if isinstance(p.edit, dict) and p.edit.get("rendered") and any(isinstance(c, dict) and c.get("auto") for c in p.edit.get("captions") or [])}
+    out["autocap"] = set()
+    if auto:
+        from .caption_range import auto_from_shown
+        mid = lambda url: (url or "").split("/")[-1].split(".")[0]  # noqa: E731
+        jobs = {r.key: r.value or {} for r in db.scalars(select(M.KV).where(M.KV.ns == "captions", M.KV.key.in_(auto)))}
+        src = {i: jobs.get(i, {}).get("src") or p.edit.get("source") for i, p in auto.items()}
+        secs = dict(db.execute(select(M.MediaFile.id, M.MediaFile.duration_sec).where(M.MediaFile.id.in_({mid(x) for x in [*src.values(), *(p.media_url for p in auto.values())] if x}))).all())
+        out["autocap"] = {i for i, p in auto.items() if not auto_from_shown(jobs.get(i), p.media_url, secs.get(mid(src[i])), secs.get(mid(p.media_url)))}
     return out
 
 def posts_json(db: Session, posts: list, me: M.User) -> list[dict]:
