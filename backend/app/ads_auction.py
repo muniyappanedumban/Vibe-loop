@@ -65,15 +65,19 @@ def reporters(db: Session, c) -> int:
     from . import models_ads as A
     adv = db.get(A.Advertiser, c.advertiser_id) if getattr(c, "advertiser_id", None) else None; own = {adv.owner_id} if adv else set()
     if adv and (o := db.get(M.KV, ("org", adv.id))): own |= set(((o.value or {}).get("members") or {}))
-    ids = set(db.scalars(select(M.Report.reporter_id).where(M.Report.target.in_((f"campaign:{c.id}", f"ad:{c.id}"))).distinct())) - own
-    return sum(1 for u in db.scalars(select(M.User).where(M.User.id.in_(ids or {""}))) if not u.suspended and not (u.settings or {}).get("deletedAt"))
+    return db.scalar(select(func.count(func.distinct(M.Report.reporter_id))).join(M.User, M.User.id == M.Report.reporter_id)
+                     .where(M.Report.target.in_((f"campaign:{c.id}", f"ad:{c.id}")), M.User.suspended == False, M.User.settings["deletedAt"].as_string().is_(None), M.Report.reporter_id.not_in(own or {""}))) or 0  # noqa: E712
+
+def report_min(cfg: dict) -> int:
+    """From how many people on reports count. A value nobody can read is the default, never an error in an ad slot."""
+    n = cfg.get("reportMinPeople"); return n if isinstance(n, int) and not isinstance(n, bool) and 2 <= n <= 100_000 else AUCTION_DEFAULTS["reportMinPeople"]
 
 def quality(db: Session, c, u: M.User, p_ctr: float, cfg: dict) -> float:
     mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])} if personalized(u) else set()
     wanted = {str(x).lower() for x in ((c.targeting or {}).get("interests") or [])}
     relevance = (0.3 if mine & wanted else (0.15 if not wanted else 0.0)) if personalized(u) else 0.15  # contextual: same for everyone
     engagement = min(p_ctr / cfg["ctrPrior"], 3.0) / 3.0          # 0..1, prior-relative
-    reports = reporters(db, c); reports = reports if reports >= max(1, int(cfg.get("reportMinPeople") or AUCTION_DEFAULTS["reportMinPeople"])) else 0
+    reports = reporters(db, c); reports = reports if reports >= report_min(cfg) else 0
     return max(0.2, min(2.0, 0.6 + relevance + 0.8 * engagement - 0.1 * reports))
 
 def ecpm(b: AdBid, p_ctr: float, p_view: float) -> float:

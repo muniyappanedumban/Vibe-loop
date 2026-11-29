@@ -38,9 +38,22 @@ def about_nothing_is_refused(S):
 def what_app_206_sends_from_privacy_and_safety(S):
     """Its body, word for word: {"target": "general", "reason": "Harassment"}. It stays a report, and a ticket where the person can be asked back."""
     for reason, cat, pr in (("Harassment", "harassment", "high"), ("Impersonation", "impersonation", "high"), ("Spam", "violation", "normal"), ("Misinformation", "violation", "normal"), ("Copyright", "violation", "normal"), ("", "complaint", "normal"), ("Something", "complaint", "normal")):
-        a, b = count(S), count(S, M.Ticket); r = send(S, "general", reason=reason, full=True); assert r["status"] == "open" and count(S) == a + 1 and count(S, M.Ticket) == b + 1
-        with S() as db: t = db.scalar(select(M.Ticket).where(M.Ticket.code == r["ticket"])); assert (t.category, t.priority, t.reporter_id, t.target_type, t.target_id, t.status) == (cat, pr, "u3", "none", None, "open") and (reason or "no reason given") in t.details and t.history[0]["public"]
+        a, b = count(S), count(S, M.Ticket); r = send(S, "general", reason=reason, full=True); assert r["status"] == "open" and count(S) == a + 1 and count(S, M.Ticket) == b + 1 - (reason in ("Misinformation", "Copyright", "Something"))      # the same kind again: the same ticket
+        with S() as db: t = db.scalar(select(M.Ticket).where(M.Ticket.code == r["ticket"])); assert (t.category, t.priority, t.reporter_id, t.target_type, t.target_id, t.status) == (cat, pr, "u3", "none", None, "open") and any((reason or "no reason given") in x for x in (t.details, t.history[-1]["public"])) and t.history[0]["public"]
     assert desk(S)["general"] == "no target" and "ticket" not in send(S, "u1", full=True)
+def tapped_again_is_one_ticket(S):
+    a, b = count(S), count(S, M.Ticket); x = [send(S, "general", reason="Harassment", full=True)["ticket"] for _ in range(4)]; assert len(set(x)) == 1 and count(S) == a + 4 and count(S, M.Ticket) == b + 1      # every report is kept
+    with S() as db: t = db.scalar(select(M.Ticket).where(M.Ticket.code == x[0])); assert len(t.history) == 4 and t.priority == "high"; t.status = "closed"; db.commit()
+    assert send(S, "general", reason="Harassment", full=True)["ticket"] != x[0] and send(S, "general", "u4", full=True)["ticket"] != x[0] and send(S, "general", reason="Spam", full=True)["ticket"] != x[0]
+def the_staffs_list_asks_few_questions(S):
+    from sqlalchemy import event as ev
+    things(S)
+    for i in range(40): send(S, f"nobody{i}"); send(S, "status:rt_st"); send(S, "u1")
+    with S() as db:
+        a = db.get(M.User, "usr_admin"); n = []; hook = lambda *x: n.append(1); ev.listen(db.get_bind(), "before_cursor_execute", hook)
+        try: rows = main.admin_reports(100, 0, a, db)
+        finally: ev.remove(db.get_bind(), "before_cursor_execute", hook)
+        assert len(rows) == 100 and len(n) <= 8, len(n)
 def what_app_206_sends_elsewhere(S):
     things(S)
     for body in ({"target": "rt_post", "reason": "Reported from the feed"}, {"target": "status:rt_st", "reason": "Reported Mood"}, {"target": "ad:cmp_1", "reason": "Reported from a sponsored post"}, {"target": "u1", "reason": "Spam message request"}):
@@ -62,14 +75,20 @@ def who_counts_against_an_ad(S):
     assert n() == 4 and q() == clean
     with S() as db: u = db.get(M.User, "m1"); u.suspended = False; u.settings = {"deletedAt": 1}; db.commit()
     assert n() == 4
-    for odd in (0, None, -3): assert q(odd) == clean if odd in (0, None) else True
+    for odd in (0, None, -3, 1, "x", "5", [], {}, 2.5, True, 10**9): assert A.report_min({"reportMinPeople": odd}) == 5 and q(odd) == clean, odd      # never an error in an ad slot
+    assert A.report_min({}) == 5 and A.report_min({"reportMinPeople": 2}) == 2 and A.report_min({"reportMinPeople": 100_000}) == 100_000
+    from sqlalchemy import event as ev
+    with S() as db:      # the questions don't grow with the reporters
+        n = []; hook = lambda *x: n.append(1); ev.listen(db.get_bind(), "before_cursor_execute", hook)
+        try: A.reporters(db, c); one = len(n); [db.add(M.Report(reporter_id=w, target="ad:cmp_1", reason="x")) for w in ("u1", "u2", "u3", "u4", "m1") * 5]; db.flush(); n.clear(); A.reporters(db, c); assert 0 < len(n) <= one + 1, (len(n), one)
+        finally: ev.remove(db.get_bind(), "before_cursor_execute", hook); db.rollback()
     assert A.AUCTION_DEFAULTS["reportMinPeople"] == 5 and ask_db(S, lambda db: A.reporters(db, N(id="nope", targeting={}))) == 0
 def a_post_is_still_hidden_after_enough_reports(S):
     from app import user_app
     things(S); keep, user_app.setting = user_app.setting, lambda db, k, *a: 2 if k == "limits.autoHideReports" else keep(db, k, *a)
     try: send(S, "rt_post", "u3"); send(S, "rt_post", "u3"); hidden = lambda: fetch(S, M.Post, "rt_post").hidden; assert not hidden(); send(S, "rt_post", "u4"); assert hidden()
     finally: user_app.setting = keep
-CASES = [nothing_is_lost, deleted_after_it_was_seen, about_nothing_is_refused, what_app_206_sends_from_privacy_and_safety, what_app_206_sends_elsewhere, who_counts_against_an_ad, a_post_is_still_hidden_after_enough_reports]
+CASES = [tapped_again_is_one_ticket, the_staffs_list_asks_few_questions, nothing_is_lost, deleted_after_it_was_seen, about_nothing_is_refused, what_app_206_sends_from_privacy_and_safety, what_app_206_sends_elsewhere, who_counts_against_an_ad, a_post_is_still_hidden_after_enough_reports]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
 def test_rule(client, case):
     from app.db import SessionLocal
