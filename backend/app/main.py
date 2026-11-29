@@ -673,13 +673,15 @@ def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: S
     return {"on": want, **({"state": "following" if want else "none"} if kind == "follow" else {})}
 @app.post("/reports")
 def report(b: dict, u: M.User = Depends(write_limit("report")), db: Session = Depends(get_db)):
-    r = M.Report(reporter_id=u.id, target=text_field(str(b.get("target", "")), "target", 80, True), reason=str(b.get("reason", ""))[:120]); db.add(r)
+    from .report_target import GENERAL, general_ticket, well_formed
+    target = well_formed(b.get("target")); ticket = general_ticket(db, u, str(b.get("reason", ""))[:120]) if target == GENERAL else None
+    r = M.Report(reporter_id=u.id, target=target, reason=str(b.get("reason", ""))[:120]); db.add(r)
     audit(db, u.handle, "report.create", f"{r.target} · {r.reason}"); db.flush()
     from .user_app import setting as ua_setting
     if (n := ua_setting(db, "limits.autoHideReports")) > 0 and (p := db.get(M.Post, r.target)) and not p.hidden:
         if db.scalar(select(func.count(func.distinct(M.Report.reporter_id))).where(M.Report.target == r.target)) >= n:
             p.hidden = True; audit(db, "system", "moderation.auto_hide", f"{p.id} after {n} reports")
-    db.commit(); return {"id": r.id, "status": r.status}
+    db.commit(); return {"id": r.id, "status": r.status, **({"ticket": ticket.code} if ticket else {})}
 @app.post("/chats/{cid}/messages")
 def send(cid: str, b: dict, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     c = db.get(M.Chat, cid); text = (b.get("text") or "").strip()
@@ -745,7 +747,8 @@ def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Sessio
     audit(db, a.handle, "admin.user_update", f"{u.handle} {b}"); db.commit(); return user_admin_json(u)
 @app.get("/admin/reports")
 def admin_reports(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
-    return [{"id": r.id, "reporter": r.reporter_id, "target": r.target, "reason": r.reason, "reasonCode": r.reason_code, "status": r.status, "at": r.at} for r in db.scalars(select(M.Report).order_by(M.Report.at.desc(), M.Report.id).offset(offset).limit(page(limit)))]
+    from .report_target import state
+    return [{"id": r.id, "reporter": r.reporter_id, "target": r.target, "targetState": state(db, r.target), "reason": r.reason, "reasonCode": r.reason_code, "status": r.status, "at": r.at} for r in db.scalars(select(M.Report).order_by(M.Report.at.desc(), M.Report.id).offset(offset).limit(page(limit)))]
 @app.patch("/admin/reports/{rid}")
 def admin_report(rid: str, b: dict, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
     r = db.get(M.Report, rid)

@@ -17,6 +17,7 @@ import { useSocial, creator, CREATORS, compact } from '../store/useSocial';
 import { useStore } from '../store/useStore';
 import { useSession, online } from '../lib/api';
 import { readPrivate, savePrivate } from '../lib/privateAccount';
+import { REPORT_CHIPS } from '../lib/report';
 import { privateDeps } from '../lib/privateDeps';
 import { signOut, refresh } from '../lib/sync';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -83,7 +84,7 @@ export function Growth() {
   );
 }
 
-export function Trust() {
+export function Trust({ navigation }: any) {
   const st = useSocial(); const p = st.privacy; const [w, setW] = useState(''); const { toast, show } = useToast();
   const live = online(); const account = useSession(x => x.activeId); const [priv, setPrivState] = useState<boolean | null | undefined>(); const asked = useRef(0);
   const load = () => { const n = ++asked.current; if (online()) readPrivate(privateDeps).then(v => { if (n === asked.current) setPrivState(v); }); };
@@ -119,8 +120,9 @@ export function Trust() {
             </Card>))}
         </Section>
         <Section title="Report Hub">
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{['Spam', 'Harassment', 'Impersonation', 'Misinformation', 'Copyright'].map(r => <Chip key={r} label={r} icon="flag" onPress={() => { st.report('general', r); show(`Report filed: ${r} — sent to moderation`); }} />)}</View>
-          {st.reports.slice(0, 4).map(r => <Row key={r.id} icon="flag" tint={C.danger} title={r.reason} sub={`Target: ${r.target} · in review`} />)}
+          <Text style={[T.small, { marginBottom: 8 }]}>Tell us what happened. A person on our team reads it.</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{REPORT_CHIPS.map(r => <Chip key={r.label} label={r.label} icon="flag" onPress={() => navigation.navigate(r.route, r.params)} />)}</View>
+          <Row icon="clock" title="My reports" sub="What happened to what you reported" onPress={() => navigation.navigate('SpeakUp', { tab: 'mine' })} />
         </Section>
       </Screen>
       {toast}
