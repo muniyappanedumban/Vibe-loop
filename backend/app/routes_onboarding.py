@@ -151,7 +151,8 @@ def privacy_preset(b: PresetIn, u: M.User = Depends(current_user), db: Session =
     _need(db, u); p = PRESETS[b.preset]
     from .adult import keep_teen_safe
     keep_teen_safe(db, u, p["profile"])
-    from .private_account import set_private
+    from .private_account import fresh_settings, set_private
+    fresh_settings(db, u)
     u.profile = {**(u.profile or {}), **p["profile"]}; set_private(u, p["profile"]["social_private"]); u.last_seen_visible = p["lastSeen"]
     st = u.settings or {}; u.settings = {**st, "hush": {**(st.get("hush") or {}), **p["hush"], **({"blinkUnseen": True} if p.get("unseen") else {})}}
     db.commit(); return {"preset": b.preset, "private": p["profile"]["social_private"], "whoCanMessage": p["profile"]["who_can_message"],

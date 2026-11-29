@@ -129,5 +129,6 @@ def recently_viewed(limit: int = Query(40, ge=1, le=100), u: M.User = Depends(cu
 def clear_recently_viewed(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Clears the list for you. The view rows themselves stay (creators' aggregate view counts depend on them); they're
     erased with your account like everything else."""
+    from .private_account import fresh_settings; fresh_settings(db, u)
     st = dict(u.settings or {}); st["recallClearedAt"] = M.now_ms(); u.settings = st; db.commit()
     return {"cleared": True}

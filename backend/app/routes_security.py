@@ -117,7 +117,8 @@ def start_session(db: Session, u: M.User, req: Request, how: str) -> str:
         db.add(M.Notice(user_id=u.id, kind="system", title="New sign-in to your account", body=f"{name}. Not you? Open Settings → Devices and sign it out.", route="Devices"))
         try:
             from .push import queue
-            queue(u.id, "security", "New sign-in to your account", f"{name}. Not you? Open Settings → Devices and sign it out.", {"route": "Devices"}, force=True)
+            from .session_end import after_commit
+            after_commit(db, queue, u.id, "security", "New sign-in to your account", f"{name}. Not you? Open Settings → Devices and sign it out.", {"route": "Devices"}, force=True)
         except Exception: pass
     return make_access(u, s.id)
 
@@ -176,6 +177,7 @@ def mfa_status(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 def mfa_setup(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not ua(db, "security.twoFactor"): raise HTTPException(403, "Two-factor sign-in is not available right now")
     db.refresh(u, attribute_names=["settings", "totp_secret"], with_for_update=True)
+    if (u.settings or {}).get("deletedAt"): db.rollback(); raise HTTPException(401, "This account has been deleted")   # erased while this waited
     if u.totp_secret: raise HTTPException(409, "Two-factor is already on")
     secret = new_secret(); st = dict(u.settings or {}); st["totpPending"] = encrypt(secret); u.settings = st; db.commit()
     label = quote(f"VibeLoop:{u.handle}")
@@ -186,6 +188,7 @@ class CodeIn(BaseModel): code: str = Field(min_length=6, max_length=24)
 def mfa_enable(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     enforce("mfa_verify", u.id, client_ip(req))
     db.refresh(u, attribute_names=["settings", "totp_secret"], with_for_update=True)      # settings are written whole below: from the newest copy, and nobody else meanwhile
+    if (u.settings or {}).get("deletedAt"): db.rollback(); raise HTTPException(401, "This account has been deleted")   # erased while this waited
     if u.totp_secret: raise HTTPException(409, "Two-factor is already on")      # a setup begun before must not replace a working secret
     st = dict(u.settings or {}); pending = decrypt(st.get("totpPending"))
     if not pending: raise HTTPException(400, "Start setup first")
@@ -230,24 +233,30 @@ def my_sessions(u: M.User = Depends(current_user), sid: str | None = Depends(cur
 def revoke_session(ses_id: str, req: Request, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
     s = db.get(M.AuthSession, ses_id)
     if not s or s.user_id != u.id or s.revoked_at: raise HTTPException(404, "No such device")
-    s.revoked_at = M.now_ms(); event(db, u, "session_revoked", s.device_name, client_ip(req))
+    from .session_end import end; end(db, u.id, [s.id]); event(db, u, "session_revoked", s.device_name, client_ip(req))
     from .routes_sealed import forget_device; forget_device(db, u.id, s.id)   # #54: a revoked device's encryption keys go too
     db.commit()
     return {"ok": True, "signedOutSelf": ses_id == sid}
 
 @router.post("/me/sessions/revoke-others")
 def revoke_others(req: Request, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
-    n = 0
-    for s in db.scalars(select(M.AuthSession).where(M.AuthSession.user_id == u.id, M.AuthSession.revoked_at == None, M.AuthSession.id != (sid or ""))):  # noqa: E711
-        s.revoked_at = M.now_ms(); n += 1
-        from .routes_sealed import forget_device; forget_device(db, u.id, s.id)
+    from .session_end import end
+    from .routes_sealed import forget_device
+    ended = end(db, u.id, keep=sid, by=sid); n = len(ended)
+    for x in ended: forget_device(db, u.id, x)
     if not sid: u.token_version = (u.token_version or 0) + 1  # legacy token without a session: fall back to logout-all
     event(db, u, "sessions_revoked", f"{n} device(s)", client_ip(req)); db.commit()
     return {"ok": True, "revoked": n}
 
+class LogoutIn(BaseModel): pushToken: str | None = Field(default=None, max_length=300)
 @router.post("/auth/logout")
-def logout(u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
-    if sid and (s := db.get(M.AuthSession, sid)): s.revoked_at = M.now_ms(); db.commit()
+def logout(b: LogoutIn | None = None, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
+    """Ends this session. With the phone's push token, that phone also stops getting this account's push messages."""
+    from .session_end import end; end(db, u.id, [sid] if sid else [], tell=False)
+    if b and b.pushToken:
+        from sqlalchemy import delete as _del
+        db.execute(_del(M.PushToken).where(M.PushToken.token == b.pushToken, M.PushToken.user_id == u.id))
+    db.commit()
     return {"ok": True}
 
 # ---------- activity ----------
@@ -273,6 +282,7 @@ def admin_reset_2fa(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(
     if not u: raise HTTPException(404, "No such user")
     clear_second_factor(db, u); u.token_version = (u.token_version or 0) + 1
     db.query(M.RecoveryCode).filter(M.RecoveryCode.user_id == uid).delete()
+    from .session_end import drop_tokens; drop_tokens(db, uid, tell=True, words="2fa_reset_by_staff")   # every token of this person has just ended
     event(db, u, "2fa_reset_by_staff", a.handle); audit(db, a.handle, "security.2fa_reset", uid); db.commit()
     return {"ok": True}
 
@@ -280,7 +290,7 @@ def admin_reset_2fa(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(
 def admin_revoke_all(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "No such user")
-    for s in db.scalars(select(M.AuthSession).where(M.AuthSession.user_id == uid, M.AuthSession.revoked_at == None)): s.revoked_at = M.now_ms()  # noqa: E711
+    from .session_end import end; end(db, uid)
     u.token_version = (u.token_version or 0) + 1
     event(db, u, "sessions_revoked", f"by staff {a.handle}"); audit(db, a.handle, "security.sessions_revoke", uid); db.commit()
     return {"ok": True}

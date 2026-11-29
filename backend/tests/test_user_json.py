@@ -198,7 +198,7 @@ class FakeDB:
     def scalars(self, q):
         rows = self.have.get("rows", [])
         return type("R", (list,), {"all": lambda s: list(s), "one_or_none": lambda s: s[0] if s else None, "first": lambda s: s[0] if s else None})(rows)
-    def execute(self, q): return type("X", (), {"one": lambda s: (0, 0), "all": lambda s: [], "rowcount": 0})()
+    def execute(self, q, **k): return type("X", (), {"one": lambda s: (0, 0), "all": lambda s: [], "rowcount": 0})()
     def add(self, *a, **k): pass
     add_all = commit = flush = merge = delete = refresh = rollback = add
 
@@ -382,7 +382,7 @@ def test_unit_everything_the_app_sends_is_accepted():
 def test_unit_wrong_types_are_refused_without_repeating_the_value():
     from fastapi import HTTPException
     from app.user_json import accept
-    for kind, k, v in [("settings", "hush", "s3cret"), ("settings", "quietHours", {"from": "22"}), ("settings", "privacyRules", {"hideOnlineFrom": "u1"}), ("settings", "notifRules", []), ("settings", "focus", {"modes": {"x": 1}}),
+    for kind, k, v in [("settings", "quietHours", "s3cret"), ("settings", "quietHours", {"from": "22"}), ("settings", "activity", "s3cret"),
                        ("settings", "quietHours", {"tzOffsetMin": 10**12}), ("social", "privacy", {"guardWords": [1]}), ("social", "interests", "x"), ("social", "feedDial", {"friends": float("inf")})]:
         with pytest.raises(HTTPException) as e: accept(kind, {k: v})
         assert e.value.status_code == 422 and "s3cret" not in str(e.value.detail) and k in e.value.detail
@@ -390,6 +390,7 @@ def test_unit_wrong_types_are_refused_without_repeating_the_value():
 
 def test_unit_keys_with_their_own_route_are_left_to_it():
     from app.user_json import accept
+    assert accept("settings", {"hush": "x", "push": {}, "privacyRules": {"hideOnlineFrom": "u1"}, "notifRules": [], "focus": {"modes": {"x": 1}}, "storageTools": 1, "safeSearch": False, "allowDuets": True, "recallClearedAt": 0, "a": 1}) == {"a": 1}
     assert accept("settings", {"nominee": {"name": "x"}, "personalization": {"crossModule": True}, "a": 1}) == {"a": 1}
     assert accept("social", {"adPrefs": {"personalized": True}, "interests": ["Food"]}) == {"interests": ["Food"]}
 
@@ -438,8 +439,9 @@ def test_a_bad_row_in_a_shared_group_hurts_nobody(client, riya, bad):
 
 
 def test_writes_refuse_wrong_types_and_keep_the_old_value(client, riya):
-    assert client.put("/settings", headers=riya, json={"hush": {"whoCanCall": "nobody"}}).status_code == 200
-    r = client.put("/settings", headers=riya, json={"hush": "x"}); assert r.status_code == 422
+    assert client.patch("/me/hush-settings", headers=riya, json={"whoCanCall": "nobody"}).status_code == 200
+    assert client.put("/settings", headers=riya, json={"hush": {"whoCanCall": "everyone"}}).status_code == 200 and client.put("/settings", headers=riya, json={"hush": "x"}).status_code == 200   # an old echo is dropped
+    r = client.put("/settings", headers=riya, json={"quietHours": "x"}); assert r.status_code == 422
     with SessionLocal() as db: assert db.get(M.User, "usr_riya").settings["hush"] == {"whoCanCall": "nobody"}
     assert client.put("/social-prefs", headers=riya, json={"privacy": []}).status_code == 422
 

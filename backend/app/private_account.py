@@ -3,8 +3,10 @@
 Two switches promised "Only approved followers see your posts": Hush's (profile.social_private, which the server asks) and Glow's
 (social.privacy.privateAccount, which nobody asked). Both count. A stored privateAccount counts until that person turns "private" off themselves,
 which clears both; an app that only echoes its settings can make an account private, never public."""
+from fastapi import HTTPException
 from sqlalchemy import cast, func, or_, select
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm import Session
 from . import models as M
 
@@ -27,6 +29,20 @@ def fresh(db: Session, u: M.User) -> M.User:
     wrote would put the old values back ("private" off again, after a mood). From here on the row is this transaction's and read anew.
     What was changed on u before this call would be lost: call it first."""
     db.refresh(u, with_for_update={"key_share": True}); return u
+
+def fresh_settings(db: Session, u: M.User, staff: bool = False) -> M.User:
+    """Before u.settings is read in order to be written: it is one JSON, written whole, and holds the deletion date, the restriction and every privacy choice. From here on the row is
+    this transaction's and the settings are read anew, so a save that began earlier can't put any of them back. What was set on u before is kept (only the settings are read again).
+    The account was erased while this one waited: 401, and nothing is written into what is left of it (staff: 409)."""
+    gone = lambda: HTTPException(409, "This account has been deleted") if staff else HTTPException(401, "This account has been deleted")
+    if u is None: raise gone()
+    db.flush()
+    try: db.refresh(u, attribute_names=["settings"], with_for_update={"key_share": True})
+    except InvalidRequestError: db.rollback(); raise gone()      # the row itself is gone
+    if erased(u): db.rollback(); raise gone()
+    return u
+
+def erased(u: M.User) -> bool: return bool((u.settings or {}).get("deletedAt"))
 
 def set_private(u: M.User, on: bool):
     """The person's own decision, in words that say so: the profile switch or a privacy preset."""

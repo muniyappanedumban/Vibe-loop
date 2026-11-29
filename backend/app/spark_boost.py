@@ -13,7 +13,7 @@ Every boosted item is labelled "Boosted" (with paid / awarded) in the API.
 
 Paid boosts spend from the creator's VibeLoop Business ad wallet per boosted impression (unique viewer per day) at
 `cpm` — the same ledger path as ads (advertiser_wallet → revenue_ads), so the staging sandbox works for top-ups.
-Teens can't buy boosts. Staff can award free boosts (impression-capped) with a reason; everything is audited.
+Only known adults can buy boosts. Staff can award free boosts (impression-capped) with a reason; everything is audited.
 Reports separate paid reach (viewers reached through the boost) from organic reach (all other viewers)."""
 import datetime as dt
 from typing import Literal
@@ -77,12 +77,17 @@ def _day(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezon
 
 def price(s: dict) -> int: return max(1, int(s["cpm"]) // 1000)
 
+def private(db: Session, uid: str) -> bool:
+    from .private_account import is_private   # the one answer, for both switches
+    return is_private(db.get(M.User, uid))
+
 def live(db: Session, kind: str, ids: list[str], now: int | None = None) -> dict[str, SparkBoost]:
     """Active boosts for these targets that can still deliver (budget/impressions left, window open)."""
     if not ids: return {}
     now = now or M.now_ms(); s = settings(db); out = {}
     for b in db.scalars(select(SparkBoost).where(SparkBoost.target_kind == kind, SparkBoost.target_id.in_(ids), SparkBoost.status == "active")):
         if not b.starts_at <= now < b.ends_at: continue
+        if private(db, b.author_id): continue   # went private, or was boosted before that was refused: shown as any other, nothing charged
         if b.kind == "paid":
             from .routes_advertisers import wallet
             if b.budget - b.spent < price(s) or wallet(db, b.advertiser_id) < price(s): continue
@@ -148,18 +153,20 @@ def charge(db: Session, b: SparkBoost, viewer: M.User) -> bool:
 def label(b: SparkBoost) -> dict: return {"boosted": True, "boostLabel": "Boosted", "boostKind": b.kind}
 
 def blink_tray(db: Session, u: M.User, sparks: list, hide: set) -> tuple[list, dict]:
-    """Bootstrap hook: put live boosted Blinks (that this viewer may see) at the front of the tray, labelled."""
+    """Bootstrap hook: move live boosted Blinks to the front of the tray, labelled. Only ones that are ALREADY in `sparks`: that list has been through
+    every rule (blocks, close friends, private accounts, muted, hidden), so a boost changes the place of a Blink and never who may see it."""
     s = settings(db)
     if not delivering(db, s): return sparks, {}
     now = M.now_ms()
     cand = db.scalars(select(SparkBoost).where(SparkBoost.target_kind == "blink", SparkBoost.status == "active", SparkBoost.author_id != u.id,
                                                SparkBoost.author_id.not_in(hide or {""}))).all()
-    bs = live(db, "blink", [b.target_id for b in cand], now)
+    from .blink_rule import for_some
+    may = {x.id: x for x in sparks if not for_some(x)}   # a Blink for some is never boosted, also one boosted before that was refused
+    bs = live(db, "blink", [b.target_id for b in cand if b.target_id in may], now)
     picked = []
     for sid, b in bs.items():
-        sp = db.get(M.Spark, sid)
-        from .blink_rule import for_some
-        if not sp or for_some(sp) or (sp.expires_at or sp.at + DAY) <= now or not viewer_ok(db, u, b.author_id): continue
+        sp = may.get(sid)
+        if not sp or (sp.expires_at or sp.at + DAY) <= now or not viewer_ok(db, u, b.author_id): continue
         picked.append((sp, b))
         if len(picked) >= int(s["maxPerPage"]): break
     if not picked: return sparks, {}
@@ -179,9 +186,13 @@ def _target(db: Session, kind: str, tid: str, owner: str | None = None):
     t = db.get(M.Post if kind == "post" else M.Spark, tid)
     if not t or (owner and t.author_id != owner): raise HTTPException(404, "Post not found")
     if kind == "post" and (t.hidden or t.publish_at is not None or t.audience != "public"): raise HTTPException(400, "Only public, live posts can be boosted")
-    from .blink_rule import for_some
-    if kind == "blink" and for_some(t): raise HTTPException(400, "Only Blinks everyone can see can be boosted")
-    if kind == "blink" and (t.expires_at or t.at + DAY) <= M.now_ms(): raise HTTPException(400, "This Blink has expired")
+    if kind == "blink":
+        from .blink_rule import for_some
+        root = db.get(M.Spark, t.chain_id) if t.chain_id else None
+        if for_some(t) or (t.chain_id and (not root or for_some(root))): raise HTTPException(400, "Only Blinks everyone can see can be boosted")
+        if (t.expires_at or t.at + DAY) <= M.now_ms(): raise HTTPException(400, "This Blink has expired")
+        if root and private(db, root.author_id): raise HTTPException(400, "Posts and Blinks of a private account can't be boosted")
+    if private(db, t.author_id): raise HTTPException(400, "Posts and Blinks of a private account can't be boosted")
     return t
 
 def boost_json(db: Session, b: SparkBoost) -> dict:
@@ -199,7 +210,7 @@ def boost_json(db: Session, b: SparkBoost) -> dict:
 @router.get("/boosts/quote")
 def quote(budget: int = Query(ge=100, le=100_000_000), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = settings(db)
-    return {"enabled": s["enabled"], "canBuy": not (u.profile or {}).get("teen"), "pricePerImpression": price(s), "estimatedImpressions": budget // price(s),
+    return {"enabled": s["enabled"], "canBuy": __import__("app.adult", fromlist=["is_known_adult"]).is_known_adult(u), "pricePerImpression": price(s), "estimatedImpressions": budget // price(s),
             "maxMultiplier": s["maxMultiplier"], "minBudget": s["minBudget"], "maxDays": s["maxDays"], "label": "Boosted"}
 
 @router.post("/boosts")
