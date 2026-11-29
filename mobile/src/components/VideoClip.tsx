@@ -28,6 +28,9 @@ function useLocalVoice(on: boolean) {
   return [voiceOwner !== me, set] as const;
 }
 
+/** Opening a post from the feed: the card behind it must go quiet. */
+export const silenceFeed = () => { voiceOwner = null; voiceSubs.forEach(f => f()); };
+
 export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, muted: fixedMuted = true, sound = false, localSound = false, active = true }: { uri: string; edit?: VideoEdit | null; lens?: string | null; city?: string | null; h?: number; autoPlay?: boolean; muted?: boolean; sound?: boolean; localSound?: boolean; active?: boolean }) {
   const [prefMuted, setPrefMuted] = useFlickMuted();
   const [localMuted, setLocal] = useLocalVoice(localSound);
