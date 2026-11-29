@@ -11,8 +11,7 @@ export function gate(key: string, Comp: React.ComponentType<any>) {
   const Gated = (props: any) => {
     const on = useConfig(s => s.cfg.screens[key] !== false); const where = useConfig(s => s.cfg.resolvedFor);
     const bp = useBlueprint(key);  // EM-03 Blueprint: a published server layout replaces the built-in UI
-    if (on && bp) return <BlueprintScreen layout={bp} navigation={props.navigation} />;
-    if (on) return <VaultGate screen={key} params={props.route?.params} navigation={props.navigation}><Comp {...props} /></VaultGate>;
+    if (on) return <VaultGate screen={key} params={props.route?.params} navigation={props.navigation}>{bp ? <BlueprintScreen layout={bp} navigation={props.navigation} /> : <Comp {...props} />}</VaultGate>;
     return (
       <Screen>
         <Header title="Not available here" />

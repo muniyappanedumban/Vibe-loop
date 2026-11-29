@@ -10,8 +10,8 @@ import { useChat } from '../useChat';
 import { useFeature } from '../../lib/config';
 import { collect, lock, unlock, Backup, MIN_PASS } from '../backup';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useVaultView } from '../vault';
-import { shownChat } from '../../lib/vaultRules';
+import { useVault, useVaultView } from '../vault';
+import { backupVaultText, shownChat } from '../../lib/vaultRules';
 
 // CAT10K M044.A02/A03/A09: last backup (when, how many chats, where you said you saved it) and an optional monthly
 // reminder — all on this phone. We can't see the file, so "status" is what this phone did, not a check of the file.
@@ -25,6 +25,7 @@ export async function backupDue(): Promise<boolean> {
 
 export function ChatBackup({ navigation }: any) {
   const on = useFeature('chatBackup'); const all = useChat(s => s.convs); const vault = useVaultView(); const convs = all.filter(c => shownChat(vault, c.id) || (vault.ready && vault.open === 'real')); const { toast, show } = useCToast();
+  const hasPin = useVault(s => !!s.saved?.pin); const vaultText = backupVaultText(vault, hasPin);
   const [p1, setP1] = useState(''); const [p2, setP2] = useState(''); const [busy, setBusy] = useState<string | null>(null);
   const [last, setLast] = useState<Last | null>(null); const [remind, setRemind] = useState(0);
   useEffect(() => { AsyncStorage.getItem(LAST).then(v => v && setLast(JSON.parse(v))).catch(() => {}); AsyncStorage.getItem(REMIND).then(v => setRemind(Number(v || 0))).catch(() => {}); }, []);
@@ -67,10 +68,11 @@ export function ChatBackup({ navigation }: any) {
         <CCard style={{ marginBottom: 12 }}>
           <Text style={{ color: CC.ink, fontWeight: '700', marginBottom: 6 }}>Make a backup</Text>
           <Text style={{ color: CC.inkSoft, marginBottom: 8 }}>Includes the text of your chats as this phone shows them, with who sent what and when. Photos, videos and voice notes are listed by name only. View-once messages and Zaps are never included.</Text>
+          {vaultText ? <Text style={{ color: CC.inkSoft, marginBottom: 8 }}>{vaultText}</Text> : null}
           <CInput label="Passphrase" value={p1} onChangeText={setP1} secureTextEntry autoCapitalize="none" />
           <CInput label="Passphrase again" value={p2} onChangeText={setP2} secureTextEntry autoCapitalize="none" />
           <Text style={{ color: CC.inkSoft, fontSize: 12, marginBottom: 8 }}>If you forget the passphrase, nobody can open the file — not even VibeLoop.</Text>
-          <CBtn title={busy ?? 'Make backup and choose where to save'} disabled={!!busy} onPress={make} />
+          <CBtn title={busy ?? 'Make backup and choose where to save'} disabled={!!busy || (vault.on && !vault.ready)} onPress={make} />
         </CCard>
         <CCard>
           <Text style={{ color: CC.ink, fontWeight: '700', marginBottom: 6 }}>Open a backup</Text>

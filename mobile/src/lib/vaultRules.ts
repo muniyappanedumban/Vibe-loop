@@ -1,8 +1,10 @@
 /** Hidden Vault rules, pure so they can be tested. The screens and the store only carry them out. */
-export type Saved = { salt: string; pin: string; decoy?: string; ids: string[] };
+export type Saved = { salt: string; pin: string; decoy?: string; ids: string[]; kdf?: { salt: string; rounds: number } };
 export type Open = 'real' | 'decoy' | null;
 /** A call must ring and be answerable without the PIN; opening the chat from it needs the PIN. */
-export const NOT_GATED: ReadonlySet<string> = new Set(['Call', 'GroupCall']);
+export const NOT_GATED: ReadonlySet<string> = new Set(['Call']);
+/** Skips the PIN only while there is a real call for that chat (vaultState.callIsReal). */
+export const RING_SCREEN = 'GroupCall';
 
 /** Screens that exist only for one chat: they wait for the list whatever their parameters look like. */
 export const CHAT_SCREENS: ReadonlySet<string> = new Set(['ChatRoom', 'ChatMedia', 'GroupInfo', 'SnapView', 'WatchParty']);
@@ -21,10 +23,14 @@ export function vaultChatIn(params: unknown, ids: readonly string[], chatOfMessa
 }
 /** show · wait (list not read yet: nothing is shown) · pad (ask the PIN) · gone (decoy open: it must look like a chat that does not exist) */
 export type Gate = 'show' | 'wait' | 'pad' | 'gone';
-export function gateFor(o: { screen: string; params: unknown; on: boolean; ready: boolean; ids: readonly string[]; open: Open; chatOfMessage?: (id: string) => string | undefined; isChat?: (id: string) => boolean }): Gate {
+export function gateFor(o: { screen: string; params: unknown; on: boolean; ready: boolean; ids: readonly string[]; open: Open; chatOfMessage?: (id: string) => string | undefined; isChat?: (id: string) => boolean; callIsReal?: (convId: string) => boolean }): Gate {
   if (!o.on || NOT_GATED.has(o.screen)) return 'show';
+  const p = (o.params ?? {}) as { convId?: unknown; msgId?: unknown };
+  if (o.screen === RING_SCREEN && typeof p.convId === 'string' && o.callIsReal?.(p.convId)) return 'show';
   // Not read yet (or unreadable): only what could be a chat waits, so a phone whose secure storage fails keeps every other screen.
   if (!o.ready) return texts(o.params).some(t => /^(cv|cm)_/.test(t) || o.isChat?.(t) || o.chatOfMessage?.(t)) || CHAT_SCREENS.has(o.screen) ? 'wait' : 'show';
+  // A message whose chat nobody can name: with a vault on this phone it could be one of its chats.
+  if (o.screen === 'SnapView' && o.ids.length && o.open !== 'real' && typeof p.convId !== 'string' && !(typeof p.msgId === 'string' && o.chatOfMessage?.(p.msgId))) return 'gone';
   if (!vaultChatIn(o.params, o.ids, o.chatOfMessage)) return 'show';
   return o.open === 'real' ? 'show' : o.open === 'decoy' ? 'gone' : 'pad';
 }
@@ -44,3 +50,7 @@ export function pickSaved(own: Saved | null, old: Saved | null, chats: readonly 
 export const hiddenIds = (own: Saved | null, old: Saved | null): string[] => (own ? own.ids : old ? old.ids : []);
 export const EMPTY: Saved = { salt: '', pin: '', ids: [] };
 export const accountKey = (id: string | null): string => `vibeloop.vault.v2.${(id ?? 'none').replace(/[^\w.-]/g, '_')}`;
+
+/** On the backup screen. Never a name or a number, and the same whether the vault holds chats or not; the decoy reads like the real PIN. */
+export const backupVaultText = (o: { on: boolean; ready: boolean; open: Open }, hasPin: boolean): string | null =>
+  !o.on ? null : !o.ready ? 'Your vault couldn’t be read yet, so no backup can be made.' : !hasPin ? null : o.open ? 'Your vault is open, so its chats are included.' : 'Your vault is locked, so its chats are left out. To include them, open the vault and come straight back here.';

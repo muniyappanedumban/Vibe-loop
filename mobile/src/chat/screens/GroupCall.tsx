@@ -9,6 +9,7 @@ import { ChatIcon } from '../ChatIcon';
 import { call, useSession } from '../../lib/api';
 import { onEvent, rtSend, useRealtime, connectRealtime } from '../../lib/realtime';
 import { feature } from '../../lib/config';
+import { callRang, callShown } from '../../lib/vaultState';
 
 const RTC: any = Platform.OS === 'web'
   ? { RTCPeerConnection: (globalThis as any).RTCPeerConnection, RTCSessionDescription: (globalThis as any).RTCSessionDescription, RTCIceCandidate: (globalThis as any).RTCIceCandidate, mediaDevices: (globalThis as any).navigator?.mediaDevices }
@@ -19,7 +20,7 @@ type Peer = { pc: any; stream: any | null; ice: any[]; muted?: boolean; camOff?:
 
 /** App-wide: a ring in one of my groups opens the join sheet. */
 export function startGroupCalls(nav: { navigate: (r: string, p?: any) => void; isReady: () => boolean }) {
-  onEvent('call.group.ring', ev => { if (feature('calls') && feature('groupCalls') && nav.isReady()) nav.navigate('GroupCall', { ...ev, ring: true }); });
+  onEvent('call.group.ring', ev => { if (feature('calls') && feature('groupCalls') && nav.isReady()) { callRang(ev.convId); nav.navigate('GroupCall', { ...ev, ring: true }); } });
 }
 
 export function GroupCall({ navigation, route }: any) {
@@ -98,6 +99,7 @@ export function GroupCall({ navigation, route }: any) {
     if (!prm.ring) go();
     return () => { offs.forEach(f => f()); if (phaseRef.current !== 'ended' && callId.current) rtSend({ type: 'call.group.leave', callId: callId.current }); cleanup(); };
   }, []);
+  useEffect(() => { callShown(prm.convId, true); return () => callShown(prm.convId, false); }, [prm.convId]);   // a call on screen is never covered by the vault pad
   useEffect(() => { if (phase !== 'in') return; const t = setInterval(() => setSecs(x => x + 1), 1000); return () => clearInterval(t); }, [phase]);
 
   const raise = () => { tell({ hand: !hand }); setHand(!hand); };
