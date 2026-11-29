@@ -436,7 +436,7 @@ export function LockGate({ onOpen, title }: { onOpen: () => void; title: string 
   );
 }
 
-export function NewChat({ navigation, route }: any) {
+function NewChatScreen({ navigation, route }: any) {
   useEffect(() => { chat.ensure(); }, []);
   const addTo: string | undefined = route?.params?.addTo;  // HGV2-08: pick friends to add to an existing group
   const st = useChat(); const [h, setH] = useState(''); const [found, setFound] = useState<any>(null); const [pick, setPick] = useState<string[]>([]); const [title, setTitle] = useState(''); const maxGroup = useLimit('maxGroupSize', 50);
@@ -464,6 +464,7 @@ export function NewChat({ navigation, route }: any) {
     </CScreen>{toast}</View>
   );
 }
+export const NewChat = withVault('NewChat', NewChatScreen);
 
 export function ShareToChat({ navigation, route }: any) {
   const shown = useShown();

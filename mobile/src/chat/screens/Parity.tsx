@@ -183,7 +183,7 @@ export function CallLog({ navigation }: any) {
 }
 
 // ---------- Live camera + lenses → Snap (Hush) or Drop (Glow) ----------
-export function LiveCamera({ navigation, route }: any) {
+function LiveCameraScreen({ navigation, route }: any) {
   const convId = route?.params?.convId as string | undefined; const { toast, show } = useCToast();
   const Cam = Platform.OS === 'web' ? null : (() => { try { return require('expo-camera'); } catch { return null; } })();
   const [perm, ask] = Cam ? Cam.useCameraPermissions() : [null, async () => null];
@@ -227,6 +227,7 @@ export function LiveCamera({ navigation, route }: any) {
     </View>
   );
 }
+export const LiveCamera = withVault('LiveCamera', LiveCameraScreen);
 const lc = StyleSheet.create({ round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center' }, lens: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.5)' }, shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 6, borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' } });
 
 /** Opens a snap once: the signed URL lives 60 s, then the server stops serving it. */

@@ -1,6 +1,7 @@
 // Add-on batch 9 (Hush · chat tools): Confession Box, Time Zone Board, Read-Later Shelf, Study Sprint, Shared Budget, Vote to Pin.
 // Every screen needs route.params.convId and talks to /addons/b9/*; the server enforces the addons.hush.* switches.
 import React, { useCallback, useEffect, useState } from 'react';
+import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator, Linking } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
@@ -38,7 +39,7 @@ function useAct(show: (m: string, k?: 'ok' | 'err') => void) {
 type Note = { id: string; text: string; at: number; mine: boolean; reactions: Record<string, number>; myReactions: string[] };
 type Box = { id: string; title: string; open: boolean; count: number; at: number; canClose: boolean; createdBy: U; notes?: Note[] };
 const REACTS: [string, string][] = [['hug', 'Hug'], ['same', 'Same'], ['wow', 'Wow'], ['laugh', 'Ha']];
-export function ConfessionBox({ route }: any) {
+function ConfessionBoxScreen({ route }: any) {
   const c = cid(route); const { toast, show } = useToast(); const { busy, run } = useAct(show);
   const [boxes, err, reload] = useLoad<Box[]>(c ? `/addons/b9/convs/${c}/confession-boxes` : null);
   const [openId, setOpenId] = useState<string | null>(null); const [box, setBox] = useState<Box | null>(null);
@@ -72,13 +73,14 @@ export function ConfessionBox({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const ConfessionBox = withVault('ConfessionBox', ConfessionBoxScreen);
 
 // ---------------- Time Zone Board ----------------
 type TzP = { user: U; city: string; offsetMin: number; wake: number; sleep: number; localMinute: number };
 type Tz = { people: TzP[]; overlapUtcHours: number[]; missing: number };
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const fmtOff = (m: number) => `UTC${m < 0 ? '−' : '+'}${hhmm(Math.abs(m))}`;
-export function TimeZoneBoard({ route }: any) {
+function TimeZoneBoardScreen({ route }: any) {
   const c = cid(route); const { toast, show } = useToast(); const { busy, run } = useAct(show);
   const [d, err, reload, setD] = useLoad<Tz>(c ? `/addons/b9/convs/${c}/timezones` : null);
   const [city, setCity] = useState(''); const [off, setOff] = useState(String(-new Date().getTimezoneOffset()));
@@ -107,10 +109,11 @@ export function TimeZoneBoard({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const TimeZoneBoard = withVault('TimeZoneBoard', TimeZoneBoardScreen);
 
 // ---------------- Read-Later Shelf ----------------
 type Item = { id: string; url: string; title: string; note: string; at: number; by: U; mine: boolean; read: boolean; readCount: number };
-export function ReadLaterShelf({ route }: any) {
+function ReadLaterShelfScreen({ route }: any) {
   const c = cid(route); const { toast, show } = useToast(); const { busy, run } = useAct(show);
   const [d, err, reload] = useLoad<{ items: Item[]; unread: number; members: number }>(c ? `/addons/b9/convs/${c}/shelf` : null);
   const [url, setUrl] = useState(''); const [title, setTitle] = useState(''); const [note, setNote] = useState(''); const [only, setOnly] = useState(false);
@@ -134,10 +137,11 @@ export function ReadLaterShelf({ route }: any) {
           {i.mine ? <Chip label="Remove" icon="trash" onPress={() => del(i)} /> : null}</View></Card>)}</Section>}
   </Screen>{toast}</View>;
 }
+export const ReadLaterShelf = withVault('ReadLaterShelf', ReadLaterShelfScreen);
 
 // ---------------- Study Sprint ----------------
 type Sp = { id: string; goal: string; minutes: number; endsAt: number; status: string; at: number; startedBy: U; members: U[]; quit: U[]; completed: U[]; joined: boolean };
-export function StudySprint({ route }: any) {
+function StudySprintScreen({ route }: any) {
   const c = cid(route); const { toast, show } = useToast(); const { busy, run } = useAct(show);
   const [d, err, reload] = useLoad<{ current: Sp | null; past: Sp[]; board: { user: U; minutes: number }[] }>(c ? `/addons/b9/convs/${c}/sprints` : null);
   const [mins, setMins] = useState(25); const [goal, setGoal] = useState(''); const [now, setNow] = useState(Date.now());
@@ -167,11 +171,12 @@ export function StudySprint({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const StudySprint = withVault('StudySprint', StudySprintScreen);
 
 // ---------------- Shared Budget ----------------
 type Cat = { id: string; name: string; limit: number; spent: number; remaining: number };
 type Bud = { id: string; title: string; currency: string; at: number; createdBy: U; categories: Cat[]; totalLimit: number; totalSpent: number; spends: { id: string; category: string; amount: number; note: string; at: number; by: U }[] };
-export function SharedBudget({ route }: any) {
+function SharedBudgetScreen({ route }: any) {
   const c = cid(route); const { toast, show } = useToast(); const { busy, run } = useAct(show);
   const [list, err, reload] = useLoad<Bud[]>(c ? `/addons/b9/convs/${c}/budgets` : null);
   const [title, setTitle] = useState(''); const [cats, setCats] = useState('Food:5000, Travel:3000');
@@ -206,11 +211,12 @@ export function SharedBudget({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const SharedBudget = withVault('SharedBudget', SharedBudgetScreen);
 
 // ---------------- Vote to Pin ----------------
 type Prop = { id: string; text: string; status: string; at: number; pinnedAt: number | null; by: U; mine: boolean; yes: number; need: number; voted: boolean };
 type Pins = { pinned: Prop | null; proposals: Prop[]; members: number };
-export function VoteToPin({ route }: any) {
+function VoteToPinScreen({ route }: any) {
   const c = cid(route); const { toast, show } = useToast(); const { busy, run } = useAct(show);
   const [d, err, reload, setD] = useLoad<Pins>(c ? `/addons/b9/convs/${c}/pins` : null); const [txt, setTxt] = useState('');
   if (!isOn('voteToPin')) return <Off name="Vote to Pin" />;
@@ -233,6 +239,7 @@ export function VoteToPin({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const VoteToPin = withVault('VoteToPin', VoteToPinScreen);
 
 export const SCREENS: Record<string, React.ComponentType<any>> = { ConfessionBox, TimeZoneBoard, ReadLaterShelf, StudySprint, SharedBudget, VoteToPin };
 export const ENTRIES: AddonEntry[] = [
