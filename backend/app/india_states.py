@@ -11,3 +11,9 @@ def codes(state: str | None) -> set[str]:
 def hit(state: str | None, allowed) -> bool:
     """Is this state in the list (include or exclude), under either of its codes?"""
     return bool(codes(state) & {str(x).upper() for x in allowed or []})
+
+
+def district_hit(state: str | None, district: str | None, allowed) -> bool:
+    """Is this district in the list, as a plain name or as "STATE:name" under either of the state's codes?"""
+    d = str(district or "").strip().lower()
+    return bool(d) and bool(({d} | {f"{c.lower()}:{d}" for c in codes(state)}) & {str(x).strip().lower() for x in allowed or []})

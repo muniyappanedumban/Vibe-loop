@@ -144,7 +144,7 @@ def acks(aid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
 def _matches(r: AnnouncementRule, u: M.User) -> bool:
     """Audience check. A listed country/state must match when we know the person's; when we don't know it they are
     still included unless the rule is strict."""
-    from .india_states import hit
+    from .india_states import district_hit, hit
     s = r.segment or {}; p = u.profile or {}
     if p.get("teen") and not s.get("includeTeens", True): return False
     for want, have, have_ok in (({c.upper() for c in s.get("countries") or []}, (p.get("country") or "").upper(), lambda h, w: h in w),
@@ -157,7 +157,7 @@ def _matches(r: AnnouncementRule, u: M.User) -> bool:
     d = str(p.get("district") or "").lower(); pin = str(p.get("pin") or "")
     if dists:
         if d:
-            if not ({d, f"{(u.state or '').lower()}:{d}"} & dists): return False
+            if not district_hit(u.state, d, dists): return False
         elif r.strict_zone: return False
     if pins:
         if pin:

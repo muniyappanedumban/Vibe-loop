@@ -54,3 +54,33 @@ def test_district_zone_under_either_code():
 
 def test_helper():
     assert codes("tg") == {"TG", "TS"} and codes("TN") == {"TN"} and not codes("") and not hit("", ["TS"]) and not hit(None, []) and not hit("TN", None)
+
+
+def test_campaign_districts_under_either_code(monkeypatch):
+    """No database: the audience loop over made-up people."""
+    import types
+    from app import campaigns as CP, consents
+    U = lambda i, st, d, **p: types.SimpleNamespace(id=i, state=st, profile={"country": "IN", "district": d, **p})  # noqa: E731
+    people = [U("a", "TS", "Hyderabad"), U("b", "TG", "hyderabad"), U("c", "OR", "Cuttack"), U("d", "TN", "Hyderabad"), U("e", "TS", None), U("f", None, "Cuttack")]
+    class DB:
+        def scalars(self, q):
+            r = people if "FROM users" in str(q) else []
+            return types.SimpleNamespace(all=lambda: r, __iter__=None) if not r else r
+    monkeypatch.setattr(consents, "marketing_ok", lambda db, ids: ids)
+    run = lambda **seg: CP.audience(DB(), seg, 10**12)  # noqa: E731
+    assert run(districts=["TS:hyderabad"]) == run(districts=["TG:hyderabad"]) == ["a", "b"]
+    assert run(districts=["OD:cuttack"]) == ["c"] and run(districts=["cuttack"]) == ["c", "f"] and run(districts=["hyderabad"]) == ["a", "b", "d"]
+    assert run(states=["TG"]) == ["a", "b", "e"] and run(states=["TG"], districts=["hyderabad"]) == ["a", "b"]
+
+
+def test_announcement_and_help_under_either_code():
+    import types
+    from app import announce_rules as AR, support_help as SH
+    NS = types.SimpleNamespace
+    r = lambda d, strict=False: NS(segment={"districts": d}, strict_zone=strict)  # noqa: E731
+    u = lambda st, d: NS(state=st, profile={"district": d})  # noqa: E731
+    for rule, st in (("ts:hyderabad", "TG"), ("tg:hyderabad", "TS"), ("od:cuttack", "OR")):
+        assert AR._matches(r([rule]), u(st, rule.split(":")[1].title())) and not AR._matches(r([rule]), u("TN", rule.split(":")[1]))
+    assert AR._matches(r(["ts:hyderabad"]), u("TG", None)) and not AR._matches(r(["ts:hyderabad"], True), u("TG", None))      # unknown: as before
+    c = lambda st: NS(platform=None, mode=None, lang=None, state=st, district=None, appVersion=None)  # noqa: E731
+    assert SH.matches({"states": ["TS"]}, c("TG"), 0) and SH.matches({"states": ["od"]}, c("OR"), 0) and not SH.matches({"states": ["TS"]}, c("TN"), 0) and not SH.matches({"states": ["TS"]}, c(None), 0)

@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
+from .india_states import codes
 from . import models as M
 from .security import audit
 from .perms import perm
@@ -62,7 +63,8 @@ def matches(r: dict, c: Ctx, now: int) -> bool:
     if r.get("endAt") and now >= r["endAt"]: return False
     for key, val in (("platforms", c.platform), ("modes", c.mode), ("langs", c.lang), ("states", c.state), ("districts", c.district)):
         lst = r.get(key) or []
-        if lst and (not val or val.lower() not in {x.lower() for x in lst}): return False  # targeted: unknown context doesn't match
+        same = {x.lower() for x in codes(val)} if key == "states" else {val.lower()} if val else set()
+        if lst and not (same & {x.lower() for x in lst}): return False  # targeted: unknown context doesn't match
     if (r.get("minAppVersion") or r.get("maxAppVersion")):
         if not c.appVersion or not re.match(VER, c.appVersion): return False
         v = _ver(c.appVersion)

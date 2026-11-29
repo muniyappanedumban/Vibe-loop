@@ -6,8 +6,9 @@ if push is on, a push through push.queue (which honours each user's push prefs a
 Consent: only accounts that currently agree to marketing (ENT-11 consent record, current version) are targeted.
 Throttle: one campaign per user per 24h (users who got one in the last day are skipped). Max audience 200k per send.
 Stats: targeted, opened (notices read)."""
+import re
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, select, func
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
@@ -38,6 +39,14 @@ class Campaign(Base):
 class Segment(BaseModel):
     countries: list[str] = Field(default_factory=list, max_length=50)
     states: list[str] = Field(default_factory=list, max_length=60)
+    districts: list[str] = Field(default_factory=list, max_length=200)   # EM-11-016: "TN:coimbatore" or a district name
+    pins: list[str] = Field(default_factory=list, max_length=500)        # EM-11-016: 6-digit PIN codes
+
+    @field_validator("pins")
+    @classmethod
+    def _pins(cls, v):
+        if any(not re.fullmatch(r"[1-9]\d{5}", str(x).strip()) for x in v): raise ValueError("PIN codes are 6 digits")
+        return [str(x).strip() for x in v]
     includeTeens: bool = False
     audience: str = Field(default="all", pattern=r"^(all|creators)$")
 
@@ -48,10 +57,11 @@ class CampaignIn(BaseModel):
     sendAt: int | None = Field(default=None, ge=0)
 
 
-from .india_states import hit
+from .india_states import district_hit, hit
 
 def audience(db: Session, seg: dict, now: int) -> list[str]:
     countries = {c.upper() for c in seg.get("countries") or []}; states = {s.upper() for s in seg.get("states") or []}
+    dists = {d.strip().lower() for d in seg.get("districts") or []}; pins = {str(x).strip() for x in seg.get("pins") or []}
     recent = set(db.scalars(select(M.Notice.user_id).where(M.Notice.kind == "campaign", M.Notice.at >= now - DAY)).all())
     creators = set(db.scalars(select(M.Post.author_id).distinct()).all()) if seg.get("audience") == "creators" else None
     out = []
@@ -60,6 +70,8 @@ def audience(db: Session, seg: dict, now: int) -> list[str]:
         if p.get("teen") and not seg.get("includeTeens"): continue
         if countries and (p.get("country") or "").upper() not in countries: continue
         if states and not hit(u.state, states): continue
+        if dists and not district_hit(u.state, p.get("district"), dists): continue
+        if pins and str(p.get("pin") or "") not in pins: continue
         if creators is not None and u.id not in creators: continue
         if u.id in recent: continue
         out.append(u.id)
