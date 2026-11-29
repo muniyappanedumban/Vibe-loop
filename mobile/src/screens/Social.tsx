@@ -9,6 +9,7 @@ import { FadeInUp, SkeletonCard, Pulse } from '../lib/motion';
 import { View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
 import { FeedDial, MoodAvatar, CanvasAudio } from '../components/Signature';
 import { AudioPost, SoundChip } from '../components/AudioPost';
+import { QuestionCard, LinkCard } from '../components/PostKinds';
 import { ProductTags } from '../components/ProductTags';
 import { viewStart, viewEnd, viewCompleted, flushViews } from '../lib/views';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -31,7 +32,10 @@ import { PromoSlot } from '../components/PromoSlot';
 import { SuggestBar, stickerToken, parseSticker } from '../components/SuggestBar';
 import { shareOutside } from './Micro';
 import { call as apiCall } from '../lib/api';
+import { isAudioUrl } from '../lib/uploads';
+import { VoicePlayer } from '../chat/VoiceNote';
 import { mediaUri } from './Studio';
+import { DuetPlayer } from './Duet';
 import { Linking } from 'react-native';
 import { chat } from '../chat/useChat';
 import { online, useSession } from '../lib/api';
@@ -88,8 +92,8 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
   if (gone) return (
     <Card style={{ marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Icon name="eye" size={18} color={C.inkSoft} />
-      <Text style={[T.small, { flex: 1 }]}>{gone.reason === 'author' ? `You'll see less from ${c.name}.` : 'Got it — you\'ll see fewer posts like this.'}</Text>
-      <Pressable onPress={() => apiCall('DELETE', `/me/not-interested/${gone.reason}/${encodeURIComponent(gone.target)}`).then(() => setGone(null)).catch(() => setGone(null))} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>Undo</Text></Pressable>
+      <Text style={[T.small, { flex: 1 }]}>{(gone.reason as string) === 'archived' ? 'Archived — only you can see it now (Me → Archive).' : gone.reason === 'author' ? `You'll see less from ${c.name}.` : 'Got it — you\'ll see fewer posts like this.'}</Text>
+      <Pressable onPress={() => ((gone.reason as string) === 'archived' ? apiCall('POST', `/posts/${p.id}/unarchive`) : apiCall('DELETE', `/me/not-interested/${gone.reason}/${encodeURIComponent(gone.target)}`)).then(() => setGone(null)).catch(() => setGone(null))} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>Undo</Text></Pressable>
     </Card>);
   return (
     <Card style={{ padding: 0, overflow: 'hidden', marginBottom: 16 }}>
@@ -107,9 +111,12 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
         {p.by === 'me' ? (<>
           <Pressable onPress={() => { setMenu(false); navigation.navigate('EditPost', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="wand" size={16} color={C.ink} /><Text style={s.niT}>Edit post · caption, photos, videos</Text></Pressable>
           {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); navigation.navigate('BoostCreate', { targetKind: 'post', targetId: p.id, title: p.text }); }} style={s.niRow} accessibilityRole="button"><Icon name="bolt" size={16} color={C.ink} /><Text style={s.niT}>Boost this · reach more people</Text></Pressable> : null}
+          {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); navigation.navigate('BusinessCampaignNew', { postId: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>Advertise this Drop · Adforge campaign</Text></Pressable> : null}
+          <Pressable onPress={() => { setMenu(false); apiCall('POST', `/posts/${p.id}/archive`).then(() => setGone({ reason: 'archived', target: p.id } as any)).catch(() => {}); }} style={s.niRow} accessibilityRole="button"><Icon name="eye" size={16} color={C.ink} /><Text style={s.niT}>Archive · only you can see it</Text></Pressable>
           <Pressable onPress={() => { if (!sure) return setSure(true); st.deletePost(p.id); setMenu(false); }} style={s.niRow} accessibilityRole="button" accessibilityLabel={sure ? 'Confirm delete post' : 'Delete post'}>
             <Icon name="trash" size={16} color={C.danger} /><Text style={[s.niT, { color: C.danger }]}>{sure ? 'Tap again to delete for good' : 'Delete post'}</Text></Pressable>
         </>) : (<>
+          {(p as any).mediaKind === 'video' && !(p as any).edit?.duetOf && require('../lib/config').feature('duets') ? <Pressable onPress={() => { setMenu(false); navigation.navigate('Duet', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="play" size={16} color={C.ink} /><Text style={s.niT}>Duet with this video</Text></Pressable> : null}
           {niOn ? <Pressable onPress={() => notInterested('post')} style={s.niRow} accessibilityRole="button"><Icon name="close" size={16} color={C.ink} /><Text style={s.niT}>Not interested in this post</Text></Pressable> : null}
           {niOn ? <Pressable onPress={() => notInterested('author')} style={s.niRow} accessibilityRole="button"><Icon name="user" size={16} color={C.ink} /><Text style={s.niT} numberOfLines={1}>Show less from {c.name}</Text></Pressable> : null}
           {niOn ? <Pressable onPress={showWhy} style={s.niRow} accessibilityRole="button"><Icon name="bulb" size={16} color={C.ink} /><Text style={s.niT}>Why am I seeing this?</Text></Pressable> : null}
@@ -127,11 +134,12 @@ export function PostCard({ p, navigation }: { p: Post; navigation: any }) {
               <Text style={{ color: C.violet, fontWeight: '700' }}>{boostsOff ? 'Boosted posts turned off ✓' : 'Turn off boosted posts'}</Text></Pressable></View> : null}
           <Pressable onPress={() => { setMenu(false); navigation.navigate('Main', { screen: 'Home' }); }} accessibilityRole="button"><Text style={[T.small, { marginTop: 8, color: C.violet, fontWeight: '700' }]}>Tune your Streamdial on Home →</Text></Pressable></View> : null}
       </View> : null}
-      {p.kind === 'thought' ? (
+      {(p.kind as string) === 'question' ? <QuestionCard p={p} onAnswer={() => navigation.navigate('PostDetail', { id: p.id })} /> : (p.kind as string) === 'link' ? <LinkCard p={p} /> : p.kind === 'thought' ? (
         <View style={[s.thought, { backgroundColor: p.bg ?? C.violet }]}><Text style={s.thoughtT}>{p.text}</Text></View>
       ) : p.kind === 'audio' && p.mediaUrl ? <AudioPost url={p.mediaUrl} text={p.text} durationSec={(p as any).durationSec} /> : (
         <Pressable onPress={() => { const n = Date.now(); if (n - lastTap.current < 320) { if (st.myReacts[p.id] !== 'heart') st.react(p.id, 'heart'); setBurst(true); setTimeout(() => setBurst(false), 650); } lastTap.current = n; }} onLongPress={() => p.kind === 'motion' && navigation.navigate('Main', { screen: 'Motion' })} accessibilityHint="Double tap to like">
           {p.media && p.media.length > 1 ? <View><Carousel items={p.media} lens={p.lens} place={p.place} hue={p.hue} edit={(p as any).edit} photos={(p as any).canvas?.photos} h={360} />{burst ? <View style={s.burstSmall} pointerEvents="none"><VibeMoji id={7} size={96} /></View> : null}</View> :
+          (p as any).edit?.duetOf && !(p as any).edit?.rendered && (p as any).edit?.duetMediaUrl ? <DuetPlayer post={p} h={440} /> :
           (p as any).mediaKind === 'video' && p.mediaUrl ? <VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={p.lens} city={p.place} h={440} /> :
           p.mediaUrl && (p as any).canvas?.photos?.[0] ? <EditedMedia uri={mediaUri(p.mediaUrl)!} edit={(p as any).canvas.photos[0]} minAr={0.8}><CanvasText stickers={(p as any).canvas?.stickers} />{burst ? <View style={s.burstSmall}><VibeMoji id={7} size={96} /></View> : null}</EditedMedia> :
           <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} city={p.place?.split(',').pop()?.trim()} h={p.kind === 'motion' ? 420 : 340}>
@@ -303,13 +311,15 @@ export function Motion({ navigation }: any) {
   useEffect(() => { const a = navigation?.addListener?.('focus', () => setFocused(true)); const b = navigation?.addListener?.('blur', () => setFocused(false)); return () => { a?.(); b?.(); }; }, [navigation]);
   // Flicks from the ranked server feed (/feed/v2?kind=video), paged as you swipe; the cached posts are the offline fallback.
   const [srv, setSrv] = useState<{ items: Post[]; next: string | null; loading: boolean; failed: boolean }>({ items: [], next: null, loading: false, failed: false });
+  // EM-13-092: For you / Trending / Following / Fresh — the same ranked feed modes as the Stream, Flicks only
+  const [fmode, setFmode] = useState<'foryou' | 'trending' | 'circle' | 'fresh'>('foryou'); const fmodeRef = useRef(fmode); fmodeRef.current = fmode;
   const load = (cursor: string | null = null) => {
     if (!online()) return; setSrv(x => ({ ...x, loading: true }));
-    apiCall<any>('GET', `/feed/v2?mode=foryou&kind=video${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`)
+    apiCall<any>('GET', `/feed/v2?mode=${fmodeRef.current}&kind=video${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`)
       .then(r => setSrv(x => ({ items: cursor ? [...x.items, ...r.items.filter((p: any) => isVid(p) && !x.items.some(q => q.id === p.id))] : r.items.filter(isVid), next: r.next ?? null, loading: false, failed: false })))
       .catch(() => setSrv(x => ({ ...x, loading: false, failed: true })));
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => { empties.current = 0; setSrv({ items: [], next: null, loading: false, failed: false }); load(); }, [fmode]);
   // a page with no videos (older server without the kind filter) → keep paging, a few pages at most
   const empties = useRef(0);
   useEffect(() => { if (!srv.loading && srv.next && srv.items.length < 3 && empties.current < 4) { empties.current++; load(srv.next); } }, [srv.next, srv.loading]);
@@ -338,10 +348,12 @@ export function Motion({ navigation }: any) {
             {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={p.lens} h={height} sound active={activeId === p.id && focused} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
             <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFill} />
             {burst === p.id ? <View style={s.burst}><VibeMoji id={7} size={120} /></View> : null}
-            <View pointerEvents="box-none" style={[s.reelTop, { top: ins.top + 10 }]}><Text style={s.reelTitle}>{tr('nav.Motion', 'Flicks')}</Text><View style={{ flex: 1 }} /></View>
+            <View pointerEvents="box-none" style={[s.reelTop, { top: ins.top + 10 }]}><Text style={s.reelTitle}>{tr('nav.Motion', 'Flicks')}</Text><View style={{ flex: 1 }} />
+              {([['foryou', 'For you'], ['trending', 'Trending'], ['circle', 'Following'], ['fresh', 'Fresh']] as const).map(([k, l]) => <Pressable key={k} onPress={() => setFmode(k)} accessibilityRole="tab" accessibilityState={{ selected: fmode === k }} hitSlop={6} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
+                <Text style={{ color: fmode === k ? '#fff' : 'rgba(255,255,255,0.6)', fontWeight: fmode === k ? '800' : '600', fontSize: 13 }}>{l}</Text></Pressable>)}</View>
             <View style={[s.rail, { bottom: 188 }, short && { gap: 8 }]}>
               {[{ i: mine ? null : 'heart', moji: mine ? REACTIONS.find(r => r.key === mine)!.id : null, n: compact(Object.values(p.reactions).reduce((a, b) => a + b, 0)), on: () => st.react(p.id, 'heart'), l: 'React' },
-                { i: 'comment', n: String(p.comments.length), on: () => online() && navigation.navigate('Comments', { id: p.id }), l: 'Comments' }, { i: 'send', n: String(p.shares), on: () => st.share(p.id), l: 'Share' },
+                { i: 'comment', n: String(p.comments.length), on: () => online() && navigation.navigate('Comments', { id: p.id }), l: 'Comments' }, { i: 'send', n: String(p.shares), on: () => { st.share(p.id); shareOutside(p); }, l: 'Share' },
                 { i: 'bookmark', n: st.saved.includes(p.id) ? 'Saved' : 'Save', on: () => st.save(p.id), l: 'Save' },
                 ...(online() ? [{ i: 'chat', n: 'Talk', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }), l: 'Reel2Talk' }] : []),
                 ...(online() && partyOn && (p as any).mediaKind === 'video' ? [{ i: 'users', n: 'Party', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, party: true }), l: 'Watch together' }] : [])].map((b: any) => (
@@ -386,7 +398,7 @@ function SparksScreen({ navigation, route }: any) {
   const vote = st.votes[sp.id];
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <View style={StyleSheet.absoluteFill}>{isVideoUrl(sp.mediaUrl) ? <VideoClip key={sp.id} uri={mediaUri(sp.mediaUrl)!} lens={sp.lens} city={sp.place} h={2000} /> : <Media uri={mediaUri(sp.mediaUrl)} hue={sp.hue} lens={sp.lens} city={sp.place} h={2000} />}</View>
+      <View style={StyleSheet.absoluteFill}>{isAudioUrl(sp.mediaUrl) ? <View style={{ flex: 1, backgroundColor: `hsl(${sp.hue}, 55%, 32%)`, alignItems: 'center', justifyContent: 'center', padding: 30 }} accessibilityLabel="Voice Blink"><Icon name="music" size={56} color="#fff" /><View style={{ width: '90%', marginTop: 20 }}><VoicePlayer uri={mediaUri(sp.mediaUrl)!} me /></View></View> : isVideoUrl(sp.mediaUrl) ? <VideoClip key={sp.id} uri={mediaUri(sp.mediaUrl)!} lens={sp.lens} city={sp.place} h={2000} /> : <Media uri={mediaUri(sp.mediaUrl)} hue={sp.hue} lens={sp.lens} city={sp.place} h={2000} />}</View>
       <Pressable style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250} onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; x < 120 ? setI(Math.max(0, i - 1)) : advance(); }} />
       <View style={{ position: 'absolute', top: ins.top + 8, left: 12, right: 12 }} pointerEvents="box-none">
         <View style={{ flexDirection: 'row', gap: 4 }}>{st.sparks.map((_, j) => <View key={j} style={s.progBg}><View style={[s.progFg, { width: `${j < i ? 100 : j === i ? Math.min(100, prog * 100) : 0}%` }]} /></View>)}</View>

@@ -94,3 +94,16 @@ def verified_kyc(uid="usr_riya"):
     from app.payouts import CreatorKyc
     from app import crypto_store as C
     db = SessionLocal(); db.merge(CreatorKyc(creator_id=uid, legal_name="Test Creator", pan_enc=C.encrypt("ABCDE1234F"), vpa_enc=C.encrypt("test@upi"), status="verified")); db.commit(); db.close()
+
+
+def test_requester_can_cancel_only_own_pending_request(client, admin):
+    """Cancel: only the person who asked, only while pending; nothing moves; a cancelled request can't be approved."""
+    on(client, admin)
+    fin = finance_staff(client)
+    rid = client.post("/admin/ledger/adjustments", json={"creatorId": "u4", "amount": 700, "reason": "goodwill", "idempotencyKey": "mc-cancel-01"}, headers=admin).json()["request"]["id"]
+    assert client.post(f"/admin/approvals/requests/{rid}/cancel", headers=fin).status_code == 404          # not the requester
+    c = client.post(f"/admin/approvals/requests/{rid}/cancel", headers=admin).json()
+    assert c["status"] == "rejected"
+    assert client.post(f"/admin/approvals/requests/{rid}/cancel", headers=admin).status_code == 409        # already done
+    assert client.post(f"/admin/approvals/requests/{rid}/approve", headers=fin).status_code == 409
+    db = SessionLocal(); assert db.query(L.LedgerEntry).filter_by(kind="adjustment").count() == 0; db.close()
