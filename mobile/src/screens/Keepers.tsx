@@ -21,11 +21,12 @@ import { chat } from '../chat/useChat';
 import { online } from '../lib/api';
 import { switchModule } from '../components/ModuleSwitch';
 
-export function Vault({ navigation }: any) {
+export function Vault({ navigation, topSlot }: any) {
   const st = useSocial(); const saved = st.posts.filter(p => st.saved.includes(p.id));
   return (
     <Screen>
       <Header title="Keepers" sub={`${saved.length} saved`} />
+      {topSlot}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {saved.map(p => (
           <Pressable accessibilityRole="button" key={p.id} style={{ width: '48%' }} onPress={() => st.save(p.id)} accessibilityLabel="Remove from vault">

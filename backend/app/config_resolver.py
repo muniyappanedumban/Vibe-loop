@@ -79,12 +79,15 @@ BASE["features"]["onboardingV2"] = True  # Onboarding v2 (own line so it never c
 BASE["features"]["rtlLayout"] = False  # mirror the layout for ur/ks/sd (vibeloop2) — opt-in until every screen is checked RTL
 BASE["features"]["chatBubble"] = False  # V7-NAV: one way into Hush (the Glow⇄Hush switch); admins can turn the floating bubble back on
 BASE["features"]["navV2"] = False  # V2 §0.2 tab sets (vlq #350): GLOW Today/Explore/Create/Spaces/Me, HUSH Inbox/Rooms/Work/Vault/Me
+BASE["features"]["hushToGlow"] = False  # #368: long-press your OWN photo/video in a Hush chat's media → post a public copy to Glow (explicit, confirm)
+BASE["features"]["trendcheck"] = False  # vlq #374: the "What's In" / Trendcheck feature-status page is for staff/testing; OFF hides it from Me
 BASE["features"]["appIcons"] = False  # EM-04-040: alternate app icons (needs a store build with expo-alternate-app-icons)
 BASE["features"]["brandDrops"] = False  # SOC-122: off until marketing turns it on (public rail + brand page drops)
 BASE["features"]["chatBackup"] = False  # EM-12-060: passphrase-locked backup file kept by the user (app side only; off until checked on devices)
 BASE["features"]["autoCaptions"] = False  # #98: off until CPU on the staging box is measured
 BASE["features"]["cutroomMix"] = False  # #299 Cutroom music + voice-over mixing (render worker) — off until CPU on staging is measured
 BASE["features"]["leadForms"] = False  # HGV2-13 lead forms (routes_leadforms.py) — off until the app builder ships
+BASE["features"]["groupCallRooms"] = False  # #298 group-call lobby / host controls / screen share / SFU above 6 — off by default
 BASE["features"]["sealed"] = False  # #54 Sealed E2EE key directory (routes_sealed.py) — off until the client library ships and is reviewed
 BASE["features"]["blueprint"] = False  # EM-03 server-driven screens (routes_blueprint.py) — off until the app renderer ships
 BASE["features"]["qrTokens"] = False  # HGV2-09 scoped QR invite tokens (routes_qr.py) — off until the app scanner ships
@@ -421,11 +424,29 @@ def validate_back(b) -> str | None:
     if "hush" in b and b["hush"] not in BACK_HUSH: return f"menus.back.hush is one of {', '.join(BACK_HUSH)}"
     return None
 
+ROUTE_RE = re.compile(r"^[A-Z][A-Za-z0-9]{1,40}$")
+def validate_me_sections(v) -> str | None:
+    """vlq #374: Me page section cards for Glow (social) and Hush (chat): ≤ 12 sections, ≤ 12 rows each, in-app routes only."""
+    if v is None: return None
+    if not isinstance(v, list) or len(v) > 12: return "menus.meSections: a list of up to 12 sections"
+    for sec in v:
+        if not isinstance(sec, dict) or set(sec) - {"key", "label", "icon", "module", "rows", "enabled", "order"}: return "menus.meSections: each section has key, label, icon, module, rows, enabled, order"
+        if not re.match(r"^[a-z0-9_-]{1,30}$", str(sec.get("key", ""))): return "menus.meSections: section key a-z 0-9 _ -"
+        if sec.get("module") not in ("social", "chat"): return f"menus.meSections.{sec['key']}: module is social or chat"
+        if not isinstance(sec.get("label"), str) or not 1 <= len(sec["label"].strip()) <= 30: return f"menus.meSections.{sec['key']}: label 1–30"
+        rows = sec.get("rows")
+        if not isinstance(rows, list) or not 1 <= len(rows) <= 12: return f"menus.meSections.{sec['key']}: 1–12 rows"
+        for r in rows:
+            if not isinstance(r, dict) or set(r) - {"route", "label", "sub", "icon", "needs"} or not ROUTE_RE.match(str(r.get("route", ""))): return f"menus.meSections.{sec['key']}: rows need an in-app route (e.g. SaveStack)"
+            if not isinstance(r.get("label"), str) or not 1 <= len(r["label"]) <= 30: return f"menus.meSections.{sec['key']}: row label 1–30"
+    return None
+
 def validate_menus(m) -> str | None:
     """EM-05-017/018/019: menus can be reordered, renamed, hidden and pointed elsewhere, but only at in-app routes or https
     links on allowed domains; labels 1–30; ≤ 12 items per menu; Settings stays reachable from the profile menu."""
     if m is None: return None
-    if set(m) - set(MENU_LISTS) - {"floating", "allowedDomains", "back"}: return f"menus has {', '.join(MENU_LISTS)}, floating, allowedDomains, back"
+    if set(m) - set(MENU_LISTS) - {"floating", "allowedDomains", "back", "meSections"}: return f"menus has {', '.join(MENU_LISTS)}, floating, allowedDomains, back, meSections"
+    if err := validate_me_sections(m.get("meSections")): return err
     if err := validate_back(m.get("back")): return err
     doms = m.get("allowedDomains", [])
     if not isinstance(doms, list) or len(doms) > 30 or any(not isinstance(d, str) or not re.match(r"^([a-z0-9-]+\.)+[a-z]{2,}$", d) for d in doms):
