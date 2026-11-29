@@ -6,7 +6,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { useAudioRecorder, RecordingPresets, AudioModule, setAudioModeAsync, useAudioRecorderState } from 'expo-audio';
 import { C } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, useToast } from '../components/UI';
+import { chat, useChat } from '../chat/useChat';
 import { Icon } from '../components/Icon';
 import { AudioPlayer } from '../components/AudioPlayer';
 import { call } from '../lib/api';
@@ -20,6 +21,8 @@ const TREND: Record<string, string> = { new: 'New', up: '▲ Rising', steady: 'S
 export function AudioStudio() {
   const [tab, setTab] = useState<'record' | 'library' | 'phone'>(feature('sounds') ? 'library' : 'record');
   const { toast, show } = useToast();
+  const prof = useChat(s => s.profile) as any; const clipsOn = prof?.sound_clips !== false;   // my own switch; the server enforces it too
+  useEffect(() => { if (!prof) chat.ensure(); }, []);
   if (!feature('sounds') && !feature('audioPosts')) {
     return <Screen><Header title="Audio Studio" /><Card><Text style={{ color: C.inkSoft }}>Audio Studio is switched off right now.</Text></Card></Screen>;
   }
@@ -30,9 +33,10 @@ export function AudioStudio() {
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
           {feature('sounds') ? <Chip label="Sound library" icon="search" active={tab === 'library'} onPress={() => setTab('library')} /> : null}
           <Chip label="Record" icon="mic" active={tab === 'record'} onPress={() => setTab('record')} />
-          {feature('soundClips') ? <Chip label="From phone" icon="download" active={tab === 'phone'} onPress={() => setTab('phone')} /> : null}
+          {feature('soundClips') && clipsOn ? <Chip label="From phone" icon="download" active={tab === 'phone'} onPress={() => setTab('phone')} /> : null}
         </View>
-        {tab === 'library' ? <Library show={show} /> : tab === 'phone' ? <PhoneImport show={show} /> : <Recorder show={show} />}
+        {tab === 'library' ? <Library show={show} /> : tab === 'phone' && clipsOn ? <PhoneImport show={show} /> : <Recorder show={show} />}
+        {feature('soundClips') && prof ? <Row icon="download" title="Sound clips from my phone" sub="Import and crop songs or a video's sound" right={<Toggle value={clipsOn} onChange={v => { if (!v && tab === 'phone') setTab('library'); chat.saveProfile({ sound_clips: v } as any).catch((e: any) => show(e.message, 'err')); }} label="Sound clips from my phone" />} /> : null}
       </Screen>
       {toast}
     </View>
