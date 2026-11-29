@@ -190,7 +190,8 @@ def _unsettle(db: Session, r: R.Refund, o: M.Order | None, ref: str | None, by: 
     from .pay_orders import alert
     r.status, r.processed_by, r.processed_at = "processing", None, None
     if ref: r.provider_ref = str(ref)[:80]
-    if o: alert(db, o, f"refund {r.id}: the gateway said failed and then that it is on its way; it is held again and looked up")
+    others = [i for i in db.scalars(select(R.Refund.id).where(R.Refund.order_id == r.order_id, R.Refund.id != r.id, R.Refund.status.in_(LIVE)).order_by(R.Refund.id))]
+    if o: alert(db, o, f"refund {r.id}: the gateway said failed and then that it is on its way; it is held again and looked up" + (f"; there is also {', '.join(others)}" if others else ""))
     db.merge(M.KV(ns=HELD, key=r.id, value={"at": M.now_ms(), "by": by}))
     audit(db, by, "refund.held_again", f"{r.id} ref {r.provider_ref or '-'}"); db.flush()
 

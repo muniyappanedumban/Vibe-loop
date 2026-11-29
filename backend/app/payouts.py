@@ -140,6 +140,13 @@ def _alert(db: Session, p: M.Payout, why: str):
         db.add(M.Notice(user_id=u.id, kind="system", title="A creator payout needs checking", body=f"Payout {p.id}: {why}"[:200], route="Admin"))
     db.flush()
 
+def _hold(db: Session, p: M.Payout, why: str):
+    """Until a person has looked. A hold that stands for another reason (a dispute, the risk engine, a person) gets ours in front, so whoever ends that one by itself doesn't free the creator."""
+    from . import ledger as L
+    L.creator_lock(db, p.creator_id); h = db.get(L.PayoutHold, p.creator_id, populate_existing=True); mine = f"payout {p.id}: {why}"
+    if not h: L.set_hold(db, p.creator_id, True, mine, "payments")
+    elif f"payout {p.id}:" not in h.reason: h.reason = f"{mine}; before: {h.reason}"[:200]; db.flush()
+
 def settle(db: Session, payout_id: str, status: str, ref: str | None, by: str, reason: str = "", amount: int | None = None) -> M.Payout | None:
     """paid → ledger row paid + journal + payout.status paid; failed → ledger row reversed (money back) + payout.status failed.
     The books follow the provider: a transfer that bounces after "paid" comes back, one paid out after "failed" is booked, and finance is told."""
@@ -168,7 +175,7 @@ def settle(db: Session, payout_id: str, status: str, ref: str | None, by: str, r
             L.creator_lock(db, p.creator_id); x = L.balances(db, p.creator_id, release=False)
             if x["available"] + x["held"] < 0:
                 _alert(db, p, f"paid after all; the creator now has {-(x['available'] + x['held'])} paise too much paid or asked for, and is on hold")
-                if not L.held(db, p.creator_id): L.set_hold(db, p.creator_id, True, f"payout {p.id}: paid after it was called failed, more went out than there was", "payments")
+                _hold(db, p, "paid after it was called failed, more went out than there was")
         db.add(M.Notice(user_id=p.creator_id, kind="earning", title="Payout sent", body=f"₹{p.amount:g}" + (f" · ref {ref}" if ref else ""), route="Earnings"))
     else:
         L.settle_payout(db, p.id, "reversed"); p.status = "failed"
@@ -273,9 +280,8 @@ def send_payout(pid: str, b: SendIn, a: M.User = Depends(FIN), db: Session = Dep
     audit(db, by, "payout.send", f"{pid} via {b.provider} ref {res.get('ref')}"); db.flush()
     if (res["status"] != "processing" and p.status == "processing") or (p.status, res["status"]) == ("failed", "paid"): settle(db, pid, res["status"], res.get("ref"), f"provider:{b.provider}")
     elif (p.status, res["status"]) == ("failed", "processing"):   # its webhook gave the money back to the creator, the answer says it is on its way: nothing more is paid out to them until a person has looked
-        from .ledger import held, set_hold
         _alert(db, p, f"{b.provider} said failed and then that it is on its way; the creator's payouts are on hold until it is checked")
-        if not held(db, p.creator_id): set_hold(db, p.creator_id, True, f"payout {pid}: the provider said failed and on its way", "payments")
+        _hold(db, p, "the provider said failed and on its way")
     elif (p.status, res["status"]) == ("paid", "failed"): _alert(db, p, f"{b.provider}'s webhook said paid, its answer failed; the books say paid")
     db.commit()
     return {"id": pid, "status": p.status, "provider": b.provider, "ref": res.get("ref")}

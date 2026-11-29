@@ -163,13 +163,14 @@ def test_on_its_way_after_failed_holds_the_creator(client, admin, riya, pid, mon
     with SessionLocal() as db: h = db.get(L.PayoutHold, "usr_riya"); assert h and pid in h.reason and L.held(db, "usr_riya")
     assert st(pid)[0] == "failed" and audits("payout.alert", pid) == 1 and have(client, riya)[0] == 0 and request_payout(client, riya).status_code in (403, 409)
     hook(client, pid); assert st(pid)[0] == "paid" and book(pid) == (1, 0)      # the provider's last word
-def test_a_hold_that_is_there_stays_as_it_is(client, admin, pid, monkeypatch):
+@pytest.mark.parametrize("old", ["chargeback razorpay:d1", "risk:fl_1 velocity", "a person's"])
+def test_a_hold_for_another_reason_doesnt_end_ours_with_it(client, admin, pid, monkeypatch, old):
     def f(k):
         failed(client, pid)
-        with SessionLocal() as db: L.set_hold(db, "usr_riya", True, "a person's", "@a"); db.commit()
+        with SessionLocal() as db: L.set_hold(db, "usr_riya", True, old, "@a"); db.commit()
         return {"ref": "pout_1", "status": "processing"}
     fake(monkeypatch, f); send(client, admin, pid)
-    with SessionLocal() as db: h = db.get(L.PayoutHold, "usr_riya"); assert (h.reason, h.by) == ("a person's", "@a")
+    with SessionLocal() as db: h = db.get(L.PayoutHold, "usr_riya"); assert h.reason.startswith(f"payout {pid}:") and old in h.reason and h.by == "@a"
 def test_the_answer_says_failed_and_the_webhook_had_said_paid(client, admin, riya, pid, monkeypatch):
     fake(monkeypatch, lambda k: hook(client, pid) and {"ref": "pout_1", "status": "failed"}); assert send(client, admin, pid).status_code == 200
     assert st(pid)[0] == "paid" and book(pid) == (1, 0) and have(client, riya) == (90000, 10000) and audits("payout.alert", pid) == 1

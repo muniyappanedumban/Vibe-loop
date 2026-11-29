@@ -308,9 +308,18 @@ def test_held_again_beside_a_second_one(client, admin, oid, cfg, monkeypatch, se
         if second == "processed": assert client.put(f"/admin/money/refunds/{ids[0]}", headers=admin, json={"status": "processed", "providerRef": "rf_b"}).status_code == 200
     rid = unsettled_(client, admin, oid, monkeypatch, then); assert rst(rid) == "processing" and rst(ids[0]) == second and new(client, admin, oid).status_code == 409
     r = client.post(f"/admin/money/refunds/{ids[0]}/send", headers=admin); assert r.status_code == 409 and rst(ids[0]) == second
+    with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.contains(ids[0])).count() == 1
     hook_(rid, "processed"); assert rst(rid) == "processed" and refund_rows(oid) == 1 and new(client, admin, oid).status_code == 409
     with SessionLocal() as db: assert -sum(e.gross for e in db.query(L.LedgerEntry).filter_by(order_id=oid, kind="refund", account="platform")) == 10000
     assert alerts(oid) >= (2 if second == "processed" else 1)
+
+def test_the_second_was_already_on_its_way(client, admin, oid, cfg, monkeypatch):
+    """The other order: the second is sent BEFORE the first is held again. Both are known, nobody sends a third, and it is told."""
+    ids = []
+    def then(): ids.append(new(client, admin, oid).json()["id"]); monkeypatch.setattr(razorpay, "refund", lambda c, **k: {"ref": "rf_b", "status": "processing"}); assert client.post(f"/admin/money/refunds/{ids[0]}/send", headers=admin).status_code == 200
+    rid = unsettled_(client, admin, oid, monkeypatch, then); assert rst(rid) == rst(ids[0]) == "processing" and new(client, admin, oid).status_code == 409 and alerts(oid) == 1
+    for x in (rid, ids[0]): hook_(x, "processed")
+    assert refund_rows(oid) == 1 and st(oid) == "refunded" and alerts(oid) >= 2
 
 def test_the_first_turns_out_paid_after_a_second_was_sent(client, admin, oid, cfg):
     """Both went: both are recorded, the owners are told, and the books never take back more than the sale."""
