@@ -153,5 +153,8 @@ def my_likes(cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db
     rows = db.execute(select(M.PostReaction, M.Post).join(M.Post, M.Post.id == M.PostReaction.post_id)
                       .where(M.PostReaction.user_id == u.id, M.Post.hidden == False).order_by(M.PostReaction.at.desc(), M.Post.at.desc())  # noqa: E712
                       .offset(max(0, cursor)).limit(21)).all()
-    items = [{**pj, "myReact": r.key, "reactedAt": r.at} for (r, p), pj in zip(rows[:20], posts_json(db, [p for _, p in rows[:20]], u))]
+    from .routes_feed import blocked_ids, can_see
+    blocked = blocked_ids(db, u)
+    page = [(r, p) for r, p in rows[:20] if p.author_id not in blocked and can_see(db, p, u)]
+    items = [{**pj, "myReact": r.key, "reactedAt": r.at} for (r, p), pj in zip(page, posts_json(db, [p for _, p in page], u))]
     return {"items": items, "nextCursor": cursor + 20 if len(rows) > 20 else None}

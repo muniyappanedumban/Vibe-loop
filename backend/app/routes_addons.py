@@ -93,7 +93,8 @@ def spark_answer(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
 def spark_cheer(aid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.dailySpark", "Daily Spark")
     a = db.get(M.SparkAnswer, aid)
-    if not a: raise HTTPException(404, "Answer not found")
+    from .v2common import blocked_between
+    if not a or blocked_between(db, u.id, a.user_id): raise HTTPException(404, "Answer not found")
     ch = list(a.cheers or [])
     if u.id in ch: ch.remove(u.id)
     else:

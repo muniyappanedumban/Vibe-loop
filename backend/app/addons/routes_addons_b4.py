@@ -308,6 +308,8 @@ def mentor_decide(mid: str, b: DecideIn, u: M.User = Depends(current_user), db: 
     need(db, u, "addons.glow.mentorMatch", "Mentor Match")
     m = db.get(B4Mentorship, mid)
     if not m or u.id not in (m.mentor_id, m.mentee_id): raise HTTPException(404, "Not found")
+    blocked = blocked_between(db, m.mentor_id, m.mentee_id)
+    if blocked and b.action != "end": raise HTTPException(404, "Not found")  # ending it always works
     if b.action == "end":
         if m.status not in ("pending", "active"): raise HTTPException(409, "Already closed")
         m.status = "ended"
@@ -319,12 +321,13 @@ def mentor_decide(mid: str, b: DecideIn, u: M.User = Depends(current_user), db: 
         m.status = "active" if b.action == "accept" else "declined"
     m.decided_at = M.now_ms(); db.commit()
     other = m.mentee_id if u.id == m.mentor_id else m.mentor_id
-    push(other, {"accept": "Mentorship accepted", "decline": "Mentorship request declined", "end": "Mentorship ended"}[b.action], f"{u.name} · {m.topic}", "MentorMatch")
+    if not blocked: push(other, {"accept": "Mentorship accepted", "decline": "Mentorship request declined", "end": "Mentorship ended"}[b.action], f"{u.name} · {m.topic}", "MentorMatch")
     return ms_json(db, m, u)
 
 def ms_member(db: Session, mid: str, u: M.User) -> B4Mentorship:
     m = db.get(B4Mentorship, mid)
     if not m or u.id not in (m.mentor_id, m.mentee_id): raise HTTPException(404, "Not found")
+    if blocked_between(db, m.mentor_id, m.mentee_id): raise HTTPException(404, "Not found")
     return m
 
 @router.get("/addons/b4/mentorships/{mid}/notes")
@@ -383,7 +386,7 @@ def gem_create(b: GemIn, u: M.User = Depends(current_user), db: Session = Depend
 def gem_upvote(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.hiddenGems", "Hidden Gems")
     g = db.get(B4Gem, gid)
-    if not g: raise HTTPException(404, "Place not found")
+    if not g or blocked_between(db, u.id, g.user_id): raise HTTPException(404, "Place not found")
     if g.user_id == u.id: raise HTTPException(400, "You can't upvote your own recommendation")
     up = list(g.upvotes or [])
     if u.id in up: up.remove(u.id)
