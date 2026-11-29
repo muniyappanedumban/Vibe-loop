@@ -107,7 +107,8 @@ def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user)
     if not ok:
         st["tries"] = st.get("tries", 0) + 1; row.value = st
         _event(db, u, "email_change_failed", f"try {st['tries']}", req); db.commit()
-        raise HTTPException(400, "Wrong code" + (" or authenticator code" if u.totp_secret else ""))
+        from .routes_security import ONCE
+        raise HTTPException(400, "Wrong code" + (f" or authenticator code. {ONCE}" if u.totp_secret else ""))
     old = u.email; u.email = st["newEmail"]; u.verified = True; u.email_verified = True
     row.value = {"starts": st.get("starts", [])}
     _signout_others(db, u); start_cooldown(db, u.id, "email changed")

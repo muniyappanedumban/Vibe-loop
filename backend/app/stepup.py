@@ -104,7 +104,9 @@ def step_up(b: StepIn, req: Request, u: M.User = Depends(current_user), db: Sess
     from .routes_security import event
     event(db, u, "step_up" if ok else "step_up_failed", f"{b.scope} · {how or 'none'}", client_ip(req))
     audit(db, u.handle, "auth.step_up" + ("" if ok else "_failed"), b.scope); db.commit()
-    if not ok: raise HTTPException(401, "That didn't match — try again")
+    if not ok:
+        from .routes_security import ONCE
+        raise HTTPException(401, "That didn't match — try again" + (f". {ONCE}" if b.totp and not b.password else ""))
     exp = int(time.time()) + STEP_TTL
     return {"stepUpToken": _token(u.id, u.token_version or 0, b.scope, exp), "scope": b.scope, "expiresIn": STEP_TTL}
 

@@ -62,6 +62,7 @@ def new_recovery_codes(db: Session, u: M.User) -> list[str]:
     return out
 
 TOTP_NS = "totpUsed"
+ONCE = "Each authenticator code works once: if you have just used one, wait for the next."   # said for every refusal, so it doesn't tell whether the code was right
 
 def use_totp(db: Session, u: M.User, code: str) -> bool:
     """The one check for an authenticator code. It uses the code up: that step and every older one are refused from then on, in every place and for
@@ -153,7 +154,7 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
                 queue(u.id, "security", "Failed sign-in attempts", "Several wrong 2-step codes. Not you? Open Settings → Devices.", {"route": "Devices"}, force=True)
             except Exception: pass
         db.commit()
-        raise HTTPException(400, "Wrong code")
+        raise HTTPException(400, f"Wrong code. {ONCE}")
     if how == "recovery": event(db, u, "recovery_code_used", "", client_ip(req))
     tok = start_session(db, u, req, f"{data.get('how', 'code')} + {how}"); audit(db, u.handle, "auth.mfa_login")
     from .refresh_tokens import issue, sid_of
@@ -195,7 +196,7 @@ def mfa_enable(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: S
 def mfa_disable(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     enforce("mfa_verify", u.id, client_ip(req))
     if not u.totp_secret: return {"enabled": False}
-    if not check_second_factor(db, u, b.code): raise HTTPException(400, "Wrong code")
+    if not check_second_factor(db, u, b.code): raise HTTPException(400, f"Wrong code. {ONCE}")
     u.totp_secret = None; u.mfa_required = False
     db.query(M.RecoveryCode).filter(M.RecoveryCode.user_id == u.id).delete()
     event(db, u, "2fa_off", "", client_ip(req)); audit(db, u.handle, "security.2fa_off"); db.commit()
@@ -205,7 +206,7 @@ def mfa_disable(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: 
 def mfa_new_codes(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     enforce("mfa_verify", u.id, client_ip(req))
     if not u.totp_secret: raise HTTPException(400, "Two-factor is off")
-    if not check_second_factor(db, u, b.code): raise HTTPException(400, "Wrong code")
+    if not check_second_factor(db, u, b.code): raise HTTPException(400, f"Wrong code. {ONCE}")
     codes = new_recovery_codes(db, u); event(db, u, "recovery_codes_new", "", client_ip(req)); db.commit()
     return {"recoveryCodes": codes}
 

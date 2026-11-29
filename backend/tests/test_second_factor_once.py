@@ -94,6 +94,31 @@ def test_eight_at_once_one_wins(client, me, clock, what):
     assert len(out) == 8 and sum(r is not None for r in out) == 1, out
 
 
+def test_off_and_on_again_with_a_new_secret_in_the_same_step(client, me, clock):
+    c = _code(clock); r = client.post("/me/2fa/disable", headers=me, json={"code": c}); assert r.status_code == 200, r.text
+    s2 = client.post("/me/2fa/setup", headers=me).json()["secret"]; on = RS.totp_at(s2, clock["step"])
+    assert client.post("/me/2fa/enable", headers=me, json={"code": on}).status_code == 200
+    assert _signin(client, on) == 400 and _signin(client, c) == 400
+    clock["step"] += 1; assert _signin(client, RS.totp_at(s2, clock["step"])) == 200
+
+
+def test_a_failed_email_change_uses_nothing_up_and_changes_nothing(client, me, clock):
+    s = client.post("/me/email/change/start", headers=me, json={"newEmail": "riya2@demo.vibeloop.app"}).json()["demoCodes"]; c = _code(clock)
+    wrong = "000000" if s["new"] != "000000" else "111111"
+    assert client.post("/me/email/change/confirm", headers=me, json={"currentCode": s["current"], "newCode": wrong, "totp": c}).status_code == 400
+    with SessionLocal() as db: assert db.get(M.User, "usr_riya").email == "riya@vibeloop.app" and db.get(M.KV, (RS.TOTP_NS, "usr_riya")) is None
+    assert _step(client, me, c) == 200
+
+
+def test_a_used_code_and_a_wrong_one_get_the_same_answer(client, me, clock):
+    def ask(way, c): 
+        if way == "step-up": r = client.post("/me/step-up", headers=me, json={"scope": "export", "totp": c})
+        else: r = client.post("/auth/mfa/verify", json={"ticket": client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": seed.DEMO_PASSWORD}).json()["mfaTicket"], "code": c})
+        return r.status_code, r.json()["detail"]
+    used = _code(clock); assert _step(client, me, used) == 200; wrong = next(x for x in ("000000", "111111", "222222", "333333") if x not in {_code(clock, d) for d in (-1, 0, 1)})
+    for way in ("step-up", "sign-in"): a, b = ask(way, used), ask(way, wrong); assert a == b and "wait for the next" in a[1]
+
+
 def test_nobody_else_compares_codes():
     """totp_match is called in routes_security only; everything else goes through use_totp or check_second_factor."""
     import re
