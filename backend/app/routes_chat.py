@@ -271,8 +271,13 @@ def add_message(db: Session, c: M.Conv, u: M.User, kind: str, text: str, **kw) -
         import re as _re
         handles = {"@" + h.lower() for h in _re.findall(r"@([a-z0-9._]{3,20})", text.lower())}
         if handles:
-            for t in db.scalars(select(M.User).where(M.User.id.in_([i for i in c.members if i != u.id]), M.User.handle.in_(handles))):
-                if not my_state(c, t.id).get("muted"): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", text[:80], "ChatThread", {"id": c.id})
+            hit = [t for t in db.scalars(select(M.User).where(M.User.id.in_([i for i in c.members if i != u.id]), M.User.handle.in_(handles))) if not t.suspended]
+            # A block in either direction stops the mention notice, as it stops a direct message (one query for everyone mentioned).
+            ids = [t.id for t in hit]
+            blocked = {e.target if e.user_id == u.id else e.user_id for e in db.scalars(select(M.Edge).where(M.Edge.kind == "block", or_(
+                and_(M.Edge.user_id == u.id, M.Edge.target.in_(ids)), and_(M.Edge.target == u.id, M.Edge.user_id.in_(ids)))))} if ids else set()
+            for t in hit:
+                if t.id not in blocked and not my_state(c, t.id).get("muted"): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", text[:80], "ChatThread", {"id": c.id})
     return m
 
 class PollIn(BaseModel): q: str = Field(min_length=1, max_length=200); options: list[str] = Field(min_length=2, max_length=6)
