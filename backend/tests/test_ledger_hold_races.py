@@ -222,3 +222,51 @@ def test_a_change_not_yet_saved_survives_the_refresh(client):
     i = row()
     with SessionLocal() as db: e = db.get(L.LedgerEntry, i); e.note = "mine"; L.release_due(db, C); e.settlement_id = "S"; L._forget_status(db); db.commit()
     with SessionLocal() as db: e = db.get(L.LedgerEntry, i); assert (e.note, e.settlement_id, e.status) == ("mine", "S", "available")
+
+
+# ---------- decided before the order is known; amounts ----------
+def ev(phase, oid=None, amount=10000, ref="dp_w"): return {"event": f"payment.dispute.{phase}", "payload": {"dispute": {"entity": {"id": ref, "amount": amount}}, "payment": {"entity": {"notes": {"orderId": oid} if oid else {}}}}}
+def hook(*e):
+    for x in e:
+        with SessionLocal() as db: D.from_webhook(db, "razorpay", x); db.commit()
+def dp(ref="dp_w"):
+    with SessionLocal() as db: return dict(D._get(db, f"razorpay:{ref}").value)
+def link(c, admin, oid): return c.post("/admin/money/disputes/razorpay:dp_w/link", json={"orderId": oid}, headers=admin)
+def back(oid):
+    with SessionLocal() as db: return -sum(e.gross for e in db.query(L.LedgerEntry).filter_by(order_id=oid, kind="refund", account="platform")), db.get(M.Order, oid).status
+def alerted(oid):
+    with SessionLocal() as db: return db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.startswith(oid)).count()
+
+@pytest.mark.parametrize("opened", [True, False])
+@pytest.mark.parametrize("phase,want", [("lost", (10000, "chargeback")), ("won", (0, "paid"))])
+def test_an_outcome_before_the_link_is_carried_out_at_the_link(client, admin, sale, opened, phase, want):
+    if opened: hook(ev("created"))
+    hook(ev(phase)); assert dp()["status"] == "unmatched" and dp()["outcome"] == phase and back(sale) == (0, "paid")
+    assert link(client, admin, sale).json()["status"] == phase and back(sale) == want and not is_held("u4")
+    assert link(client, admin, sale).status_code == 409 and back(sale) == want
+def test_without_an_outcome_the_link_only_opens(client, admin, sale): hook(ev("created")); assert link(client, admin, sale).json()["status"] == "open" and is_held("u4") and back(sale) == (0, "paid")
+def test_owners_are_told_once_that_an_outcome_waits(client, sale):
+    hook(ev("created"), ev("lost"), ev("lost"))
+    with SessionLocal() as db: assert db.query(M.Audit).filter_by(action="dispute.outcome_waits").count() == 1 and db.query(M.Notice).filter_by(title="A payment dispute needs its order").count() >= 1
+def test_the_last_outcome_counts(client, admin, sale): hook(ev("lost"), ev("won")); assert link(client, admin, sale).json()["status"] == "won" and back(sale) == (0, "paid")
+@pytest.mark.parametrize("lost,booked,n", [(10000, 10000, 0), (4000, 4000, 1), (0, 6000, 0), (99999, 10000, 1), (6000, 6000, 0)])
+def test_a_lost_dispute_is_booked_with_the_gateways_amount(client, sale, lost, booked, n):
+    first = 10000 if lost == 10000 else 6000; hook(ev("created", sale, first), ev("lost", sale, lost)); assert back(sale) == (booked, "chargeback") and alerted(sale) == n
+@pytest.mark.parametrize("lost,booked,n", [(4000, 4000, 0), (99999, 10000, 1), (0, 6000, 0)])
+def test_the_same_when_linked_later(client, admin, sale, lost, booked, n):
+    hook(ev("created", None, 6000), ev("lost", None, lost)); link(client, admin, sale); assert back(sale) == (booked, "chargeback") and alerted(sale) == n
+def test_an_amount_the_gateway_never_gave_is_the_whole_order(client, sale): hook(ev("created", sale, 0)); assert dp()["amount"] == 10000
+def test_an_unknown_order_id_is_unmatched_not_guessed(client, sale): hook(ev("created", "ord_nope"), ev("lost", "ord_nope")); assert dp()["status"] == "unmatched" and back(sale) == (0, "paid")
+def test_a_lost_event_waits_for_the_link_and_is_then_carried_out(client, admin, sale):
+    hook(ev("created")); r = []
+    def first(db): r.append(D._get(db, "razorpay:dp_w")); from app import pay_orders as PO; PO.locked(db, sale); k = db.get(M.KV, (D.NS, "razorpay:dp_w"), with_for_update=True, populate_existing=True); k.value = {**k.value, "orderId": sale, "status": "open"}
+    w, x = behind(first, lambda b: D.from_webhook(b, "razorpay", ev("lost"))); assert w and x["status"] == "lost" and back(sale) == (10000, "chargeback")
+@pytest.mark.parametrize("turn", range(4))
+def test_link_and_lost_event_at_once_end_the_same(client, admin, sale, turn):
+    hook(ev("created")); r = together(lambda: link(client, admin, sale).status_code, lambda: hook(ev("lost"))); assert r[0] == 200 and dp()["status"] == "lost" and back(sale) == (10000, "chargeback") and not is_held("u4")
+
+@pytest.mark.parametrize("phase,want", [("lost", (10000, "chargeback")), ("won", (0, "paid"))])
+def test_an_outcome_that_is_the_first_we_hear_is_stored(client, sale, phase, want): hook(ev(phase, sale)); assert dp()["status"] == phase and back(sale) == want and not is_held("u4")
+def test_a_lost_event_for_a_dispute_closed_meanwhile_changes_and_reports_nothing(client, admin, sale):
+    did = dispute(client, admin, sale, "dp_w"); b = SessionLocal(); D._get(b, did); end(client, admin, did); D.from_webhook(b, "razorpay", ev("lost", sale, 4000)); b.commit(); b.close()
+    assert dp()["status"] == "won" and back(sale) == (0, "paid") and alerted(sale) == 0

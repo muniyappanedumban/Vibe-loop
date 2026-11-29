@@ -68,7 +68,7 @@ def open_dispute(db: Session, provider: str, ref: str, order_id: str | None, amo
     did = f"{provider}:{ref}"[:80]; r = _get(db, did)
     if r: return r.value
     o = db.get(M.Order, order_id) if order_id else None
-    d = {"id": did, "provider": provider, "providerRef": ref, "orderId": o.id if o else None, "amount": min(amount, o.amount) if o else amount,
+    d = {"id": did, "provider": provider, "providerRef": ref, "orderId": o.id if o else None, "amount": min(amount or o.amount, o.amount) if o else amount,
          "status": "open" if o else "unmatched", "reason": reason[:200], "at": M.now_ms(), "history": []}
     _log(d, by, "opened" if o else "opened — no matching order")
     if o and o.creator_id:
@@ -76,7 +76,7 @@ def open_dispute(db: Session, provider: str, ref: str, order_id: str | None, amo
         L.creator_lock(db, o.creator_id)   # the same event delivered twice at once: the second waits here and finds the first
         if (r := db.get(M.KV, (NS, did), populate_existing=True)): return r.value
     if o: _hold(db, d, by)
-    db.add(M.KV(ns=NS, key=did, value=d)); db.flush(); audit(db, by, "dispute.open", f"{did} order {d['orderId']} {d['amount']}"); return d
+    db.add(M.KV(ns=NS, key=did, value=dict(d))); db.flush(); audit(db, by, "dispute.open", f"{did} order {d['orderId']} {d['amount']}"); return d
 
 
 def resolve(db: Session, d: dict, outcome: str, by: str, note: str = "") -> dict:
@@ -115,8 +115,36 @@ def from_webhook(db: Session, provider: str, ev: dict) -> dict | None:
     if not ref: return {"ignored": True}
     r = _get(db, f"{provider}:{ref}"[:80])
     d = dict(r.value) if r else open_dispute(db, provider, str(ref), order_id, amount, "provider webhook", f"webhook:{provider}")
-    if phase in ("won", "lost") and d["status"] == "open": d = resolve(db, d, phase, f"webhook:{provider}"); _save(db, d)
+    if phase in ("won", "lost") and d["status"] == "unmatched":
+        sp = db.begin_nested(); r = db.get(M.KV, (NS, d["id"]), with_for_update=True, populate_existing=True); d = dict(r.value)
+        if d["status"] != "unmatched": sp.rollback()   # linked meanwhile: decided below, without this row's lock (lock order: order first)
+        else: _keep(db, r, d, phase, amount, provider); sp.commit(); return d
+    if phase in ("won", "lost") and d["status"] == "open":
+        from .pay_orders import locked
+        locked(db, d["orderId"]); d = dict(db.get(M.KV, (NS, d["id"]), populate_existing=True).value)   # order first, then what is stored now
+        if d["status"] != "open": return d
+        if phase == "lost": _booked(db, d, amount, f"webhook:{provider}")
+        d = resolve(db, d, phase, f"webhook:{provider}"); _save(db, d)
     return d   # nothing decided: nothing written, or this read would undo what somebody else decided meanwhile
+
+
+def _keep(db: Session, r: M.KV, d: dict, outcome: str, amount: int, provider: str) -> dict:
+    """The bank has decided, but we don't know the order yet: the outcome waits on the dispute and link() carries it out."""
+    if d.get("outcome") != outcome or (amount and amount != d["amount"]):
+        _log(d, f"webhook:{provider}", f"{outcome} (waits for its order)"); d.update(outcome=outcome, amount=amount or d["amount"]); r.value = d
+        audit(db, f"webhook:{provider}", "dispute.outcome_waits", f"{d['id']} {outcome} {d['amount']}")
+        for u in db.scalars(select(M.User).where(M.User.role == "owner")):
+            db.add(M.Notice(user_id=u.id, kind="system", title="A payment dispute needs its order", body=f"{d['id']} was {outcome}. Link it to its order so the books follow."[:200], route="Admin"))
+    db.flush(); return d
+
+def _booked(db: Session, d: dict, amount: int, by: str):
+    """A lost dispute is booked with the amount the gateway gives with the outcome; another amount than at the opening is reported."""
+    o = db.get(M.Order, d["orderId"])
+    if not o or not amount or amount == d["amount"]: return
+    from .pay_orders import alert
+    was, d["amount"] = d["amount"], min(amount, o.amount)
+    if amount > o.amount or was != d["amount"]: alert(db, o, f"dispute lost for {amount} paise, opened for {was}, order {o.amount}; booked {d['amount']}")
+    _log(d, by, f"amount {was} → {d['amount']}")
 
 
 @router.get("/admin/money/disputes")
@@ -142,13 +170,20 @@ class LinkIn(BaseModel):
 
 @router.post("/admin/money/disputes/{did}/link")
 def link(did: str, b: LinkIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    from . import pay_orders as PO
+    o = PO.locked(db, b.orderId)   # order, then the dispute's row, then the creator: as resolve does
     r = db.get(M.KV, (NS, did), with_for_update=True, populate_existing=True)
     if not r: raise HTTPException(404, "Dispute not found")
-    d = dict(r.value); o = db.get(M.Order, b.orderId)
+    d = dict(r.value)
     if d["status"] != "unmatched": raise HTTPException(409, "Only unmatched disputes can be linked")
     if not o or o.provider != d["provider"]: raise HTTPException(400, "Order not found for this provider")
+    over = (d["amount"] or 0) > o.amount
     d.update(orderId=o.id, amount=min(d["amount"] or o.amount, o.amount), status="open"); _log(d, a.handle, f"linked to {o.id}"); _hold(db, d, a.handle)
-    r.value = d; audit(db, a.handle, "dispute.link", f"{did} → {o.id}"); db.commit(); return _json(d)
+    r.value = dict(d); db.flush(); audit(db, a.handle, "dispute.link", f"{did} → {o.id}")
+    if d.get("outcome"):   # decided before the order was known
+        if over: PO.alert(db, o, f"linked dispute {did} was {d['outcome']} for more than the order; booked {d['amount']}")
+        d = resolve(db, d, d["outcome"], a.handle, "decided before it was linked"); r.value = dict(d)
+    db.commit(); return _json(d)
 
 
 class ResolveIn(BaseModel):
