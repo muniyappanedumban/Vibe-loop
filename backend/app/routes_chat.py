@@ -174,7 +174,7 @@ def create_conv(b: ConvIn, u: M.User = Depends(write_limit("conv_create")), db: 
 
 class ConvPatch(BaseModel):
     folder: Literal["friends", "family", "work", "groups"] | None = None; muted: bool | None = None; pinned: bool | None = None
-    locked: bool | None = None; theme: str | None = Field(default=None, max_length=30); fadeSec: int | None = None; accept: bool | None = None
+    locked: bool | None = None; theme: str | None = Field(default=None, max_length=30); fadeSec: int | None = None; accept: bool | None = None; vault: bool | None = None
 @router.patch("/conv/{cid}")
 def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u); d = b.model_dump(exclude_unset=True)
@@ -186,6 +186,9 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
     if d.pop("accept", None): set_state(c, u.id, request=False)
     upd = {k: v for k, v in d.items() if k in ("folder", "theme") or v is not None}
     if upd: set_state(c, u.id, **upd)
+    if upd.get("vault"):
+        from .vault_privacy import moved_in
+        moved_in(db, u.id, c.id)
     db.commit()
     from .realtime import publish
     publish(c.members if b.accept or "fadeSec" in b.model_dump(exclude_unset=True) else [u.id], {"type": "conv.updated", "convId": c.id})

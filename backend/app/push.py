@@ -95,6 +95,8 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
                 if gate == "nopreview":
                     body = "New message"
                     if kind == "addon": title = "VibeLoop"  # add-on titles carry chat content (names, places, items)
+        from .vault_privacy import push_text
+        title, body, data = push_text(db, uid, title, body, data)
         expo = [t for t in toks if t.provider == "expo"]
         for t in toks:
             if t.provider != "expo": db.add(M.PushSend(user_id=uid, kind=kind, provider=t.provider, status="skipped", error="FCM sending not configured — use Expo tokens"))
