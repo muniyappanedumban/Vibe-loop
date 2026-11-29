@@ -8,7 +8,7 @@ use the same steps by hand.
 ## 1. Checks before merging (same as `ci.yml`)
 | Job | Commands |
 |---|---|
-| Backend | `alembic upgrade head` on an empty Postgres 16, then `python -m pytest -q -n 4 --timeout=120` in `backend/` |
+| Backend | `alembic upgrade head` on an empty Postgres 16, then `python -m pytest -q -n 4 --timeout=120` in `backend/` (in CI's own throwaway database, never on the staging server: the tests drop every table) |
 | Admin | `npm ci && npm run build` in `admin/` |
 | Mobile | `npm ci && npx tsc --noEmit` in `mobile/` |
 
