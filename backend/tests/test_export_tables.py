@@ -67,7 +67,7 @@ def test_every_two_person_row_keeps_the_other_side_out(client):
             for i, c in enumerate(tab.c):
                 if c.name in fk: row[c.name] = f"u{3 + fk.index(c.name)}"
                 elif c.primary_key: row[c.name] = 987650 + i if isinstance(c.type, (Integer, BigInteger)) else "x-row"
-                elif (t, c.name) == ("orbit_shares", "precision"): row[c.name] = ""   # the table allows only its own values
+                elif (t, c.name) == ("orbit_shares", "precision"): row[c.name] = "approx"   # the table allows only its own values
                 elif isinstance(c.type, Boolean): row[c.name] = False
                 elif isinstance(c.type, (Integer, BigInteger, Float)): row[c.name] = 1
                 elif isinstance(c.type, JSON): row[c.name] = []
