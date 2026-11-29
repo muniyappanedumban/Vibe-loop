@@ -3,12 +3,20 @@ import json
 import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
+import app.main  # noqa: F401  (every listener is registered before the first flush, as on the server)
 from app import models as M, push
 from app import vault_privacy as V
 from app.db import SessionLocal
 from tests.conftest import login
 
 ME, HER, DM, GROUP, SECRET = "usr_riya", "u1", "cv_u1", "cv_weekend", "zebra plan"
+
+
+@pytest.fixture(autouse=True)
+def open_slot(monkeypatch, request):
+    """Unit tests have no users table: grouping is off unless a test turns it on. HTTP tests keep the real setting."""
+    from app import notice_grouping as G
+    if request.node.name.startswith("test_unit"): monkeypatch.setattr(G, "_settings", lambda *a: (False, 0))
 
 
 def eng():
@@ -51,6 +59,17 @@ def test_unit_quiet_stack_never_sees_the_name(monkeypatch):
             db.add(M.Notice(id=f"m{i}", user_id="a", kind="mention", title=f"{who} mentioned you in Secret group", body=SECRET, route="ChatThread", params={"id": "c1"}, module="chat", at=M.now_ms())); db.commit()
         rows = db.scalars(select(M.Notice)).all(); raw = json.dumps([[r.title, r.body, r.route, r.params] for r in rows])
         assert rows and not any(x in raw for x in ("Riya", "Asha", "Mani", "Secret", "zebra", "c1", "ChatThread"))
+
+
+def test_unit_a_new_name_is_never_folded_into_an_older_row(monkeypatch):
+    """An older unread mention of that chat still exists (marked hidden meanwhile): the newer one is blanked BEFORE grouping looks at it."""
+    from app import notice_grouping as G
+    monkeypatch.setattr(G, "_settings", lambda *a: (True, 360))
+    with Session(eng()) as db:
+        seed(db, vault=False); db.add(M.Notice(id="old", user_id="a", kind="mention", title="Riya mentioned you", body="x", route="ChatThread", params={"id": "c1"}, module="chat", at=M.now_ms())); db.commit()
+        c = db.get(M.Conv, "c1"); c.state = {"a": {"vault": True}, "b": {}}; db.commit()
+        db.add(M.Notice(id="new", user_id="a", kind="mention", title="Asha mentioned you", body=SECRET, route="ChatThread", params={"id": "c1"}, module="chat", at=M.now_ms())); db.commit()
+        raw = json.dumps([[r.title, r.body, r.params] for r in db.scalars(select(M.Notice)).all()]); assert "Asha" not in raw and "zebra" not in raw
 
 
 def test_unit_moving_in_blanks_older_notices(monkeypatch):
