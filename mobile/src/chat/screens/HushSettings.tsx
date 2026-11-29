@@ -1,6 +1,8 @@
 // Hush Control Room — every Hush (chat) setting in one place, all persisted on the server.
 // Profile-level privacy → PATCH /me/profile · Hush prefs + quiet hours → GET/PATCH /me/hush-settings (backend/app/routes_hush_settings.py)
-import React, { useCallback, useEffect, useState } from 'react';
+import { saver } from '../../lib/saver';
+import { setEdge } from '../../lib/edge';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { PushPrefsCard } from '../../screens/System';
 import { MadeBy, MADE_BY } from '../../components/MadeBy';
 import { View, Text, Platform, Share } from 'react-native';
@@ -22,22 +24,21 @@ type Who = HushPrefs['whoCanCall'];
 type Quiet = { on: boolean; from: number; to: number; tzOffsetMin: number };
 type HushState = { settings: HushPrefs; quietHours: Quiet; storage: { uploads: number; bytes: number }; archived: number; blocked: number };
 
-/** Loads /me/hush-settings on focus; `patch` is optimistic and rolls back on error. */
+/** Loads /me/hush-settings on focus; `patch` moves when the server has said yes (lib/saver). */
 function useHush() {
   const [st, setSt] = useState<HushState | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
   const load = useCallback(() => { if (online()) call<HushState>('GET', '/me/hush-settings').then(r => { setSt(r); setErr(null); useHushPrefs.getState().set(r.settings); }).catch(e => setErr(e.message)); }, []);
   useFocusEffect(load);
-  const patch = async (body: any, ok = 'Saved') => {
-    const prev = st;
-    if (st) setSt({ ...st, settings: { ...st.settings, ...Object.fromEntries(Object.entries(body).filter(([k]) => k !== 'quietHours').map(([k, v]) => [k, typeof v === 'object' && v && !Array.isArray(v) ? { ...(st.settings as any)[k], ...v } : v])) } as HushPrefs, quietHours: body.quietHours ? { ...st.quietHours, ...body.quietHours } : st.quietHours });
-    try { const r = await call<HushState>('PATCH', '/me/hush-settings', body); setSt(r); useHushPrefs.getState().set(r.settings); show(ok); } catch (e: any) { setSt(prev); show(e.message, true); }
-  };
+  const keep = (r: HushState) => { setSt(r); useHushPrefs.getState().set(r.settings); };
+  const save = useRef(saver<HushState>({ set: keep, load: () => call<HushState>('GET', '/me/hush-settings'), fail: () => {} })).current;
+  const patch = async (body: any, ok = 'Saved') => { let no: any = null; if (await save(() => call<HushState>('PATCH', '/me/hush-settings', body).catch(e => { no = e; throw e; }))) show(ok); else if (no) show(no.message, true); };
   return { st, err, patch, toast, show, reload: load };
 }
 function useProfileSave() {
   const p = useChat(s => s.profile); const { toast, show } = useCToast();
   useEffect(() => { if (!p && online()) chat.loadAll().catch(() => {}); }, [p]);
-  const save = (b: any, ok = 'Saved') => chat.saveProfile(b).then(() => show(ok)).catch(e => show(e.message, true));
+  const run = useRef(saver<void>({ set: () => {}, load: () => chat.loadAll(), fail: () => {} })).current;
+  const save = async (b: any, ok = 'Saved') => { let no: any = null; if (await run(() => chat.saveProfile(b).then(() => {}, e => { no = e; throw e; }))) show(ok); else if (no) show(no.message, true); };
   return { p, save, toast, show };
 }
 const Sec = ({ t }: { t: string }) => <Text style={[ct.tiny, { marginTop: 16, marginBottom: 8 }]}>{t}</Text>;
@@ -121,7 +122,8 @@ export function HushPrivacy({ navigation }: any) {
   const fRR = useFeature('readReceipts'); const fTyping = useFeature('typing');
   const moodCircleOn = useFeature('moodCircle'); const [muted, setMuted] = useState<any[]>([]);
   useEffect(() => { if (moodCircleOn && online()) call<any[]>('GET', '/me/mood-mutes').then(setMuted).catch(() => {}); }, [moodCircleOn]); const vaultOn = useFeature('hiddenVault');
-  if (!st) return <Loading err={err} title="Privacy" onRetry={reload} />;
+  const perr = useChat(c => c.error);
+  if (!st || !p) return <Loading err={err ?? (p ? null : perr)} title="Privacy" onRetry={() => { reload(); chat.loadAll().catch(() => {}); }} />;   // never a default in the place of what is set
   const s = st.settings;
   return (
     <View style={{ flex: 1 }}><CScreen>
@@ -156,7 +158,7 @@ export function HushBlocked() {
   const [list, setList] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
   const load = useCallback(() => { setErr(null); call<any[]>('GET', '/me/blocked').then(setList).catch(e => setErr(e.message)); }, []);
   useFocusEffect(load);
-  const unblock = (x: any) => call<any>('POST', `/edges/block/${x.id}`).then(r => { if (r.on) return call('POST', `/edges/block/${x.id}`); }).then(() => { setList(l => (l ?? []).filter(y => y.id !== x.id)); show(`Unblocked ${x.handle}`); }).catch(e => show(e.message, true));
+  const unblock = (x: any) => setEdge(p => call('POST', p), 'block', x.id, false).then(() => { setList(l => (l ?? []).filter(y => y.id !== x.id)); show(`Unblocked ${x.handle}`); }).catch(e => show(e.message, true));
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Blocked" sub="They can't message, call or find you" />

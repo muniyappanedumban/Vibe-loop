@@ -1,6 +1,7 @@
 import { AppIconPicker } from '../components/AppIconPicker';
 import { useLiveSync } from '../lib/sync';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { saver } from '../lib/saver';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, Pressable, Linking } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -50,13 +51,15 @@ const PUSH_CATS: [string, any, string, string][] = [
 export function PushPrefsCard() {
   const [p, setP] = useState<{ categories: Record<string, boolean>; devices: number } | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (online()) call<any>('GET', '/me/push-prefs').then(setP).catch(e => setErr(e.status === 404 ? 'Push settings arrive with the next server update.' : e.message)); }, []);
-  const set = (k: string, v: boolean) => { if (!p) return; setP({ ...p, categories: { ...p.categories, [k]: v } }); call<any>('PUT', '/me/push-prefs', { [k]: v }).then(setP).catch(() => setP(p)); };
+  const [no, setNo] = useState(''); const keep = useRef(saver<any>({ set: r => { setP(r); setNo(''); }, load: () => call('GET', '/me/push-prefs'), fail: e => setNo(e.message) })).current;
+  const set = (k: string, v: boolean) => { if (!p) return; keep(() => call<any>('PUT', '/me/push-prefs', { [k]: v })); };
   if (!online()) return <Card><Text style={T.small}>Sign in to choose which push notifications you get.</Text></Card>;
   if (err) return <Card><Text style={T.small}>{err}</Text></Card>;
   if (!p) return <Card><Text style={T.small}>Loading…</Text></Card>;
   return (
     <Card>
       {PUSH_CATS.map(([k, icon, t, sub]) => <Row key={k} icon={icon} title={t} sub={sub} right={<Toggle value={p.categories[k] !== false} onChange={v => set(k, v)} label={t} />} />)}
+      {no ? <Text style={[T.small, { color: C.danger, marginTop: 8 }]}>{no}</Text> : null}
       <Text style={[T.small, { marginTop: 8 }]}>{p.devices ? `Sent to ${p.devices} device${p.devices === 1 ? '' : 's'} signed in to this account.` : 'No device has push turned on yet — allow notifications when the app asks.'}</Text>
     </Card>
   );
@@ -66,12 +69,14 @@ function SeoCard() {
   const [d, setD] = useState<{ indexProfile: boolean; canIndex: boolean; why: string | null } | null>(null); const handle = useSession(x => x.accounts.find(a => a.id === x.activeId)?.handle ?? '');
   const base = useSession(x => x.apiUrl);
   useEffect(() => { if (online()) call<any>('GET', '/me/seo').then(setD).catch(() => setD(null)); }, []);
+  const [no, setNo] = useState(''); const keep = useRef(saver<any>({ set: r => { setD(r); setNo(''); }, load: () => call('GET', '/me/seo'), fail: e => setNo(e.message) })).current;
   if (!d) return null;
-  const toggle = (v: boolean) => { setD({ ...d, indexProfile: v }); call<any>('PUT', '/me/seo', { indexProfile: v }).then(setD).catch(() => setD(d)); };
+  const toggle = (v: boolean) => keep(() => call<any>('PUT', '/me/seo', { indexProfile: v }));
   return (
     <Card style={{ marginBottom: 12 }}>
       <Row icon="globe" title="Show my profile in search engines" sub={d.canIndex ? (d.indexProfile ? 'Google and AI search can show your public profile' : 'Off — your profile stays out of search engines') : (d.why ?? 'Not available for this account')}
         right={<Toggle value={d.indexProfile && d.canIndex} onChange={v => d.canIndex && toggle(v)} label="Show my profile in search engines" />} />
+      {no ? <Text style={[T.small, { color: C.danger, marginTop: 4 }]}>{no}</Text> : null}
       {handle ? <Row icon="link" title="View my public page" sub="What people see on the web" onPress={() => Linking.openURL(`${base}/_site/@${handle.replace(/^@/, '')}`).catch(() => {})} /> : null}
     </Card>
   );

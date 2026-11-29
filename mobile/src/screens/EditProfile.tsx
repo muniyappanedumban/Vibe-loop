@@ -36,6 +36,7 @@ export function EditProfile({ navigation, route }: any) {
     try { const r = await uploadMedia(v.uri, v.mime, v.name); setF((x: any) => ({ ...x, profile_video: r.url })); show('Video ready — tap Save'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   const save = async () => {
+    if (!p) return show('Your profile hasn’t loaded yet. Nothing was changed.', 'err');   // else empty fields would be saved over it
     setBusy(true);
     try { const links = String(f.links || '').split(/\s+/).filter(Boolean).slice(0, 3); const r = await call<any>('PATCH', '/me/profile', { ...f, links }); useChat.setState({ profile: r }); show('Profile saved'); setTimeout(() => navigation.goBack(), 600); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }

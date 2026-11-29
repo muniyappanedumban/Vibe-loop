@@ -22,7 +22,7 @@ export function Cheers({ route }: any) {
       <Btn title="Send cheer" disabled={t.trim().length < 3} onPress={send} style={{ marginTop: 8 }} />
       <Text style={[T.small, { marginTop: 8 }]}>Cheers are anonymous to the person, but VibeLoop can see who sent one if it's reported.</Text></Card>
     : err ? <Card><Text style={T.small}>{err}</Text></Card> : d ? <>
-      <Card style={{ marginBottom: 10 }}><Row icon="heart" title="Receive cheers" right={<Toggle value={d.on} onChange={v => call('PUT', '/me/cheers', { on: v }).then(load)} label="Receive cheers" />} /></Card>
+      <Card style={{ marginBottom: 10 }}><Row icon="heart" title="Receive cheers" right={<Toggle value={d.on} onChange={v => call('PUT', '/me/cheers', { on: v }).catch(e => show(off(e), 'err')).then(load)} label="Receive cheers" />} /></Card>
       {d.items.length ? d.items.map(c => <Card key={c.id} style={{ marginBottom: 8 }}><Text style={T.body}>{c.text}</Text>
         <Btn small kind="ghost" title="Report" onPress={() => report(c.id)} style={{ marginTop: 6, alignSelf: 'flex-start' }} /></Card>) : <Text style={T.small}>No cheers yet.</Text>}
     </> : null}

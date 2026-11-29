@@ -38,10 +38,10 @@ export function WorkWithMe({ route, navigation }: any) {
 /** Creator side: inbox + on/off. */
 export function BrandEnquiries() {
   const { toast, show } = useToast(); const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
-  const [on, setOn] = useState(false); const [note, setNote] = useState(''); 
+  const [on, setOn] = useState<boolean | null>(null); const [note, setNote] = useState('');   // null: not known yet, so nothing is shown or saved
   const load = () => {
     if (!online()) return setErr('Sign in to see brand enquiries.'); setErr(null);
-    call<any>('GET', '/me').then(m => { return call<any>('GET', `/users/${m.id}/enquiry-form`); }).then(f => { setOn(f.open); setNote(f.note); }).catch(() => {});
+    call<any>('GET', '/me').then(m => { return call<any>('GET', `/users/${m.id}/enquiry-form`); }).then(f => { setOn(f.open); setNote(f.note); }).catch(e => setErr(e.message));
     call<any[]>('GET', '/me/enquiries').then(setRows).catch(e => setErr(e.message));
   };
   useEffect(load, []);
@@ -52,8 +52,9 @@ export function BrandEnquiries() {
     <View style={{ flex: 1 }}><Screen>
       <Header title="Brand enquiries" sub="Work-with-me requests, kept out of your DMs" />
       <Card style={{ marginBottom: 10 }}>
+        {on === null ? <Text style={T.small}>Loading…</Text> : <>
         <Toggle label="Show “Work with me” on my profile" value={on} onChange={v => save(v)} />
-        <Field label="Note for brands (optional)" value={note} onChangeText={setNote} onEndEditing={() => on && save(true, note)} maxLength={300} />
+        <Field label="Note for brands (optional)" value={note} onChangeText={setNote} onEndEditing={() => on && save(true, note)} maxLength={300} /></>}
       </Card>
       {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <Text style={T.small}>No enquiries yet.</Text> :
         rows.map(r => <Card key={r.id} style={{ marginBottom: 8 }}>
