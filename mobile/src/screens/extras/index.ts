@@ -117,3 +117,7 @@ Object.assign(ADDON_SCREENS, { Cheers, First100, ColorDay, Fame });
 // Service status (EM-17-128)
 import { ServiceStatus } from '../ServiceStatus';
 Object.assign(ADDON_SCREENS, { ServiceStatus });
+
+// vlq #374 Me page sections (own line)
+import { MeSection, Saved } from '../MeSections';
+Object.assign(ADDON_SCREENS, { MeSection, Saved });

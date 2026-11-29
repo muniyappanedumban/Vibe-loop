@@ -75,3 +75,16 @@ def test_only_people_who_agreed_to_marketing(client, admin):
         db.add(ConsentRecord(user_id="u6", document="marketing", version="2020-01-01", accepted=True)); db.commit()  # old version only? latest is this one
         ids = set(campaigns.audience(db, {"includeTeens": True}, M.now_ms()))
     assert "u4" not in ids and "u5" not in ids and "u6" not in ids and ids
+
+
+def test_district_and_pin_targeting(client, admin):
+    consent_all()
+    with SessionLocal() as db:
+        for uid, st, dist, pin in (("u4", "TN", "Coimbatore", "641001"), ("u5", "TN", "Chennai", "600001"), ("u6", "KA", "Coimbatore", "560001")):
+            u = db.get(M.User, uid); u.state = st; u.profile = {**(u.profile or {}), "district": dist, "pin": pin}
+        db.commit()
+    prev = lambda seg: client.post("/admin/campaigns/preview", json=seg, headers=admin).json()["audience"]  # noqa: E731
+    assert prev({"pins": ["641001"]}) == 1
+    assert prev({"districts": ["tn:coimbatore"]}) == 1          # state-qualified: only Tamil Nadu's Coimbatore
+    assert prev({"districts": ["Coimbatore"]}) == 2             # bare name: any state
+    assert client.post("/admin/campaigns/preview", json={"pins": ["12345"]}, headers=admin).status_code == 422

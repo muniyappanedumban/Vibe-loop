@@ -1,6 +1,7 @@
 // Flick sound preference (P0 audio fix): one app-wide mute state, remembered across launches.
 // Default is sound ON for Flicks (full-screen, one at a time); feed cards stay muted until opened.
 import { useEffect, useState } from 'react';
+import { audioSession } from './audioSession';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const KEY = 'vl.flickMuted';
@@ -13,10 +14,7 @@ export function useFlickMuted(): [boolean, (m: boolean) => void] {
   useEffect(() => { subs.add(setM); setM(muted); return () => { subs.delete(setM); }; }, []);
   return [m, setFlickMuted];
 }
-let modeSet = false;
-/** Play through the speaker even when an iPhone's ring/silent switch is on; Android ignores this. */
-export async function ensurePlaybackMode() {
-  if (modeSet) return; modeSet = true;
-  try { const { setAudioModeAsync } = require('expo-audio'); await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }); } catch { modeSet = false; }
-}
+/** Play through the speaker even when an iPhone's ring/silent switch is on; restored after every recording (lib/audioSession). */
+export const audio = audioSession(m => require('expo-audio').setAudioModeAsync(m));
+export const ensurePlaybackMode = audio.playback;
 export const _soundLoaded = () => loaded;
