@@ -66,13 +66,14 @@ def test_a_webhook_faster_than_the_answer_stays(client, admin, riya, pid, monkey
     assert r.json()["status"] == "paid" and st(pid)[2] == "paid" and have(client, riya) == (90000, 10000)
 
 def test_the_lost_answer_is_settled_by_its_webhook(client, admin, riya, pid, monkeypatch):
-    fake(monkeypatch, boom(ProviderError("?"))); send(client, admin, pid); hook(client, pid); hook(client, pid, "payout.updated")
+    n = fake(monkeypatch, boom(ProviderError("?"))); assert send(client, admin, pid).status_code == 503 and n == [pid]; hook(client, pid); hook(client, pid, "payout.updated")
     assert st(pid)[0] == "paid" and book(pid) == (1, 0) and have(client, riya) == (90000, 10000)
 
 @pytest.mark.parametrize("mc", [False, True])
 def test_nobody_marks_an_unclear_one_by_hand(client, admin, riya, pid, monkeypatch, mc):
+    n = fake(monkeypatch, boom(ProviderError("?"))); assert send(client, admin, pid).status_code == 503 and n == [pid] and st(pid)[0] == "processing"   # really unclear, and only then the second person is switched on
     if mc: assert client.put("/admin/approvals/settings", json={"enabled": True}, headers=admin).status_code == 200
-    fake(monkeypatch, boom(ProviderError("?"))); send(client, admin, pid); r = client.post(f"/admin/payouts/{pid}/paid", json={"reference": "UTR-seen"}, headers=admin)
+    r = client.post(f"/admin/payouts/{pid}/paid", json={"reference": "UTR-seen"}, headers=admin)
     assert r.status_code == 409 and st(pid)[0] != "paid" and book(pid) == (0, 0)
 
 def test_money_that_comes_back_after_paid_is_booked_once(client, admin, riya, pid, monkeypatch):

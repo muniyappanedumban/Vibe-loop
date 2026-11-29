@@ -108,20 +108,20 @@ LINK = {"ref": "pl_found", "url": "https://x/f", "amount": 4900, "paid": 0, "cur
     ([{**LINK, "state": "paid", "paid": 100}], 0, "unknown"), ([{**LINK, "paid": 100}], 0, "unknown"),
     ([{**LINK, "state": "paid", "paid": 4900}, {**LINK, "ref": "b", "state": "paid", "paid": 4900}], 0, "unknown"), ([LINK, {**LINK, "ref": "b"}], 0, "unknown")])
 def test_an_unknown_order_is_settled_only_by_what_the_gateway_says(rzp, monkeypatch, links, age, want):
-    oid = order(at=M.now_ms() - age); monkeypatch.setattr(razorpay, "find_links", lambda cfg, o: links)
+    oid = order(at=M.now_ms() - age); asked = []; monkeypatch.setattr(razorpay, "find_links", lambda cfg, o: asked.append(o) or links)
     with SessionLocal() as db: PO.check(db, oid, "test")
-    assert get(oid).status == want
+    assert get(oid).status == want and asked == [oid]
     clear()
 
 
 def test_a_key_change_or_a_silent_gateway_never_settles_an_order(rzp, monkeypatch):
-    monkeypatch.setattr(razorpay, "find_links", lambda cfg, o: [])
+    asked = []; monkeypatch.setattr(razorpay, "find_links", lambda cfg, o: asked.append(o) or [])
     live = order(at=M.now_ms() - 10 * PO.ABSENT_MS, test_mode=False)   # created with live keys, test keys now
     with SessionLocal() as db: PO.check(db, live, "test")
-    assert get(live).status == "unknown"
-    monkeypatch.setattr(razorpay, "find_links", raiser(ProviderError("down"))); oid = order(at=M.now_ms() - 10 * PO.ABSENT_MS)
+    assert get(live).status == "unknown" and asked == []   # never with the wrong keys
+    monkeypatch.setattr(razorpay, "find_links", lambda cfg, o: asked.append(o) or raiser(ProviderError("down"))()); oid = order(at=M.now_ms() - 10 * PO.ABSENT_MS)
     with SessionLocal() as db: PO.check(db, oid, "test")
-    assert get(oid).status == "unknown"
+    assert get(oid).status == "unknown" and asked == [oid]
     clear()
 
 
@@ -294,8 +294,9 @@ def test_finance_closes_only_after_two_days_and_a_late_payment_still_counts(clie
 
 def test_the_error_body_names_the_order_for_new_apps_and_stays_plain_for_old_ones(rzp, client, riya, admin, monkeypatch):
     from tests.test_v3 import money_on
-    money_on(client, admin); clear(); monkeypatch.setattr(httpx, "post", raiser(httpx.ReadTimeout("t")))
+    money_on(client, admin); clear(); sent = []; monkeypatch.setattr(httpx, "post", lambda url, **k: sent.append(url) or raiser(httpx.ReadTimeout("t"))())
     body = {"to": "u4", "amount": 5000}; a = client.post("/money/tips", json=body, headers=riya); j = a.json()
+    assert sent and all("razorpay" in x and "payment_links" in x for x in sent)   # the gateway was asked (its own retries are its own matter)
     assert a.status_code == 503 and isinstance(j["detail"], str) and j["code"] == "order_unresolved" and j["orderId"] == a.headers["x-order-id"]
     assert "retry-after" not in a.headers and "maintenance" not in j["detail"].lower() and "azorpay" not in j["detail"]
     b = client.post("/money/tips", json=body, headers=riya); assert b.status_code == 409 and b.json()["orderId"] == j["orderId"]
