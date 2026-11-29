@@ -209,7 +209,7 @@ def my_sessions(u: M.User = Depends(current_user), sid: str | None = Depends(cur
 def revoke_session(ses_id: str, req: Request, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
     s = db.get(M.AuthSession, ses_id)
     if not s or s.user_id != u.id or s.revoked_at: raise HTTPException(404, "No such device")
-    from .session_end import end; end(db, u.id, [s.id]); event(db, u, "session_revoked", s.device_name, client_ip(req))
+    from .session_end import end; end(db, u.id, [s.id], by=sid); event(db, u, "session_revoked", s.device_name, client_ip(req))
     from .routes_sealed import forget_device; forget_device(db, u.id, s.id)   # #54: a revoked device's encryption keys go too
     db.commit()
     return {"ok": True, "signedOutSelf": ses_id == sid}
@@ -218,7 +218,7 @@ def revoke_session(ses_id: str, req: Request, u: M.User = Depends(current_user),
 def revoke_others(req: Request, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
     from .session_end import end
     from .routes_sealed import forget_device
-    ended = end(db, u.id, keep=sid); n = len(ended)
+    ended = end(db, u.id, keep=sid, by=sid); n = len(ended)
     for x in ended: forget_device(db, u.id, x)
     if not sid: u.token_version = (u.token_version or 0) + 1  # legacy token without a session: fall back to logout-all
     event(db, u, "sessions_revoked", f"{n} device(s)", client_ip(req)); db.commit()
@@ -228,7 +228,7 @@ class LogoutIn(BaseModel): pushToken: str | None = Field(default=None, max_lengt
 @router.post("/auth/logout")
 def logout(b: LogoutIn | None = None, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
     """Ends this session. With the phone's push token, that phone also stops getting this account's push messages."""
-    from .session_end import end; end(db, u.id, [sid] if sid else [])
+    from .session_end import end; end(db, u.id, [sid] if sid else [], tell=False)
     if b and b.pushToken:
         from sqlalchemy import delete as _del
         db.execute(_del(M.PushToken).where(M.PushToken.token == b.pushToken, M.PushToken.user_id == u.id))
@@ -258,7 +258,7 @@ def admin_reset_2fa(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(
     if not u: raise HTTPException(404, "No such user")
     u.totp_secret = None; u.mfa_required = False; u.token_version = (u.token_version or 0) + 1
     db.query(M.RecoveryCode).filter(M.RecoveryCode.user_id == uid).delete()
-    from .session_end import drop_tokens; drop_tokens(db, uid)   # every token of this person has just ended
+    from .session_end import drop_tokens; drop_tokens(db, uid, tell=True)   # every token of this person has just ended
     event(db, u, "2fa_reset_by_staff", a.handle); audit(db, a.handle, "security.2fa_reset", uid); db.commit()
     return {"ok": True}
 

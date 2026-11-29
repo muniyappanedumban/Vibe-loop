@@ -5,7 +5,7 @@ import * as Notifications from 'expo-notifications';
 import { call } from './api';
 import { feature } from './config';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useSession } from './api';
+import { setOnWorked, useSession } from './api';
 import NetInfo from '@react-native-community/netinfo';
 import { pushOwner, type Rec } from './pushOwner';
 
@@ -42,6 +42,7 @@ export function startPushAuto(nav: { navigate: (r: string, p?: any) => void; isR
   const tryReg = (ask = true) => { owner.ensure(ask).catch(() => {}); };
   useSession.subscribe((st, prev) => { if (st.token && (st.activeId !== prev.activeId || (!prev.token && st.token))) tryReg(); });   // a switch or a sign-in: this phone is that account's now
   AppState.addEventListener('change', (s: string) => { if (s === 'active') tryReg(); });
+  let last = 0; setOnWorked(() => { if (Date.now() - last < 600_000) return; last = Date.now(); tryReg(false); });   // the server may have dropped this phone (signed out elsewhere, then in again): an app that is used comes back after six hours
   setTimeout(tryReg, 4000);
   NetInfo.addEventListener(st => { if (st.isConnected && st.isInternetReachable !== false) tryReg(false); });   // a switch made without a connection is put right as soon as there is one
   // Tap on a notification → open the screen it points to (data.route / data.params from the server).

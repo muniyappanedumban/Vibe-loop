@@ -8,7 +8,7 @@ from sqlalchemy import select, func, or_, and_, delete
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
-from .security import make_access, current_user, require, audit
+from .security import make_access, current_user, current_sid, require, audit
 from .ratelimit import enforce, write_limit
 from .v2common import (bare_handle, stored_handle, handle_problem, find_by_handle, mask_email, mask_ip, prof, user_json, are_friends,
                        blocked_between, can_message, chat_notice, mood_drop, EMAIL_RE, MAX_ACCOUNTS_PER_EMAIL, DAY, HANDLE_RE)
@@ -177,9 +177,9 @@ def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
                                 {"user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], **login_extras(db, u)})
 
 @router.post("/auth/logout-all")
-def logout_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def logout_all(u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
     from .session_end import end
-    end(db, u.id)   # every phone is signed out; each registers again when it signs in
+    end(db, u.id, by=sid)   # every phone is signed out; each registers again when it signs in
     u.token_version = (u.token_version or 0) + 1; audit(db, u.handle, "auth.logout_all"); db.commit(); return {"ok": True}
 
 # ---------- identity ----------

@@ -95,6 +95,9 @@ export async function refreshAccess(): Promise<string | null> {
   try { return await p; } finally { if (refreshing === mine) refreshing = null; }
 }
 
+/** A signed-in request worked (lib/push: is this phone still registered?). */
+let onWorked: (() => void) | null = null;
+export const setOnWorked = (fn: () => void) => { onWorked = fn; };
 export async function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false): Promise<T> {
   const { apiUrl, token } = useSession.getState(); const mine = scope(); const gone = () => !!token && !same(mine);   // a sign-in (no token yet) is what changes the account
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs); const t0 = Date.now();
@@ -121,6 +124,7 @@ export async function call<T = any>(method: string, path: string, body?: any, ti
       throw new ApiError(401, String(data.detail.message ?? "Confirm it's you to continue"), undefined, data);
     }
     if (!r.ok) { const ra = parseInt(r.headers.get('retry-after') ?? '', 10); throw new ApiError(r.status, typeof data.detail === 'string' ? data.detail : `Request failed (${r.status})`, isFinite(ra) ? ra : undefined, data); }
+    if (token && !path.startsWith('/push/')) onWorked?.();
     return data as T;
   } catch (e: any) {
     if (e instanceof ApiError) throw e; if (gone()) throw changed();

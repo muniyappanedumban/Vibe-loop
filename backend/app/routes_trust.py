@@ -75,7 +75,7 @@ def request_delete(b: DeleteIn, req: Request, u: M.User = Depends(current_user_a
     if grace == 0:
         purge_user(db, u, "self"); db.commit(); return {"deleted": True}
     # sign out every device: coming back and signing in is how you cancel
-    from .session_end import end; end(db, u.id)
+    from .session_end import end; end(db, u.id, tell=False)
     u.token_version = (u.token_version or 0) + 1
     db.commit(); return deletion_json(u)
 

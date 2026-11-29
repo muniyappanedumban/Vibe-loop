@@ -79,7 +79,6 @@ def test_two_factor_reset(client, three, admin):
     assert tokens() == []
 
 def test_speakup_suspension(client, three):
-    _direct(lambda db, u: (setattr(u, "role", "fan"),))
     src = (APP / "routes_speakup.py").read_text(); i = src.index("u.suspended = True; u.token_version")
     assert "drop_tokens(db, uid)" in src[i:i + 200]
 
@@ -145,6 +144,89 @@ def test_dead_phones_dont_use_up_the_ten_places(client, three):
 
 def test_old_rows_go_at_any_ending(client, three):
     assert "old" in tokens(); client.delete(f"/me/sessions/{sid(three[0])}", headers=three[1]); assert "old" not in tokens()
+
+
+# ---- each phone for itself ----
+@pytest.mark.parametrize("bad", [{"exp": None, "rotAt": None}, {"exp": "x", "rotAt": "y"}, {"tv": None}, {"tv": "0"}, {"exp": [], "rotAt": {}}, {"exp": True, "rotAt": True}])
+def test_one_unreadable_family_silences_nobody_else(client, three, bad):
+    _fam(three[0], **bad); assert {"2", "old"} <= set(live())
+
+@pytest.mark.parametrize("value", [[], "x", 5, True, {}])
+def test_a_family_that_is_no_dict(client, three, value):
+    with SessionLocal() as db: db.get(M.KV, ("refresh", sid(three[0]))).value = value; db.commit()
+    assert live() == ["1", "2", "old"]                                            # can't be renewed: as long as its access token
+    with SessionLocal() as db: db.get(M.AuthSession, sid(three[0])).created_at = 1; db.commit()
+    assert live() == ["2", "old"]
+
+def test_tokens_of_a_session_that_older_code_ended_are_hidden(client, three):
+    with SessionLocal() as db: db.get(M.AuthSession, sid(three[0])).revoked_at = 1; db.commit(); assert session_end.end(db, UID, [sid(three[0])]) == []; db.commit()
+    assert "1" in tokens() and "1" not in live()
+
+def test_two_people_on_one_phone_owner_and_session_move_together(client, three):
+    o = login(client, "u1@demo.vibeloop.app"); w = []
+    f = lambda c, cur, st, *a: w.append(st) if st.lower().startswith("update push_tokens") else None
+    event.listen(engine, "before_cursor_execute", f)
+    try: reg(client, o, "1")
+    finally: event.remove(engine, "before_cursor_execute", f)
+    assert len(w) == 1 and "user_id" in w[0] and "session_id" in w[0]
+    with SessionLocal() as db: t = db.get(M.PushToken, T % "1"); assert (t.user_id, t.session_id) == ("u1", sid(o)); db.delete(t); db.commit()
+
+
+# ---- the last line ----
+@pytest.fixture()
+def bye(monkeypatch):
+    sent = []
+    class R: status_code = 200
+    R.json = lambda self: {"data": []}
+    monkeypatch.setattr(push, "SYNC", True); monkeypatch.setattr(push.httpx, "post", lambda url, json=None, **k: (sent.extend(m for m in json if m["title"] == push.BYE[0]), R())[1])
+    sent_to = lambda: sorted(re.search(r"ses(\w+)", m["to"]).group(1) for m in sent if "[ses" in m["to"])
+    return sent, sent_to
+
+def test_bye_words_are_fixed_and_carry_nothing(client, three, bye):
+    client.delete(f"/me/sessions/{sid(three[0])}", headers=three[1])
+    assert bye[1]() == ["1", "old"] and all((m["title"], m["body"], m["data"]) == (*push.BYE, {}) for m in bye[0])
+
+def test_bye_to_everyone_but_the_phone_that_asked(client, three, bye):
+    client.post("/auth/logout-all", headers=three[0]); assert bye[1]() == ["2", "old"]
+
+def test_bye_revoke_others(client, three, bye): client.post("/me/sessions/revoke-others", headers=three[1]); assert bye[1]() == ["1", "old"]
+def test_bye_staff(client, three, bye, admin): client.post(f"/admin/users/{UID}/sessions/revoke", headers=admin); assert bye[1]() == ["1", "2", "old"]
+def test_bye_2fa_reset(client, three, bye, admin): client.post(f"/admin/users/{UID}/2fa-reset", headers=admin); assert bye[1]() == ["1", "2", "old"]
+def test_no_bye_for_an_own_sign_out(client, three, bye): client.post("/auth/logout", headers=three[0]); assert bye[1]() == []
+def test_no_bye_when_revoking_oneself(client, three, bye): client.delete(f"/me/sessions/{sid(three[0])}", headers=three[0]); assert "1" not in bye[1]()
+def test_no_bye_for_an_erasure(client, three, bye): client.post("/me/delete", headers=three[0], json={"confirm": client.get("/me", headers=three[0]).json()["handle"]}); assert bye[1]() == []
+
+def test_bye_only_after_the_commit(client, three, bye):
+    with SessionLocal() as db: session_end.end(db, UID); assert bye[1]() == []; db.rollback()
+    assert bye[1]() == [] and len(tokens()) == 3
+    with SessionLocal() as db: session_end.end(db, UID); db.rollback(); db.commit()
+    assert bye[1]() == []
+
+def test_bye_is_limited(client, three, bye):
+    for _ in range(push.SECURITY_PER_HOUR + 3): push.farewell(UID, [T % "x"])
+    assert len(bye[0]) == push.SECURITY_PER_HOUR
+
+def test_bye_also_with_push_switched_off(client, three, bye):
+    _direct(lambda db, u: setattr(u, "settings", {"push": {"account": False}, "quietHours": {"on": True, "from": 0, "to": 23}})); push.farewell(UID, [T % "x"]); assert len(bye[0]) == 1
+
+def test_a_failing_push_service_never_fails_the_sign_out(client, three, monkeypatch):
+    monkeypatch.setattr(push, "SYNC", True)
+    def boom(*a, **k): raise RuntimeError("x")
+    monkeypatch.setattr(push.httpx, "post", boom)
+    assert client.post("/auth/logout-all", headers=three[0]).status_code == 200 and tokens() == []
+
+def test_email_change_keeps_this_phone_under_its_new_sign_in(client, three):
+    a, _ = three
+    with SessionLocal() as db:
+        u = db.get(M.User, UID); mine = session_end.phones_of(db, UID, sid(a)); session_end.end(db, UID, by=sid(a))
+        s = M.AuthSession(user_id=UID, device_id="d", device_name="d", ip=""); db.add(s); db.flush(); session_end.move_phones(db, mine, s.id); db.commit(); new = s.id
+    assert tokens() == ["1"]
+    with SessionLocal() as db: assert db.get(M.PushToken, T % "1").session_id == new
+    src = (APP / "routes_recovery.py").read_text(); i = src.index("def change_confirm"); assert src.index("phones_of(db", i) < src.index("_signout_others(db", i) < src.index("start_session(db", i) < src.index("move_phones(db", i)
+
+def test_a_session_made_before_end_ends_too(client, three):
+    with SessionLocal() as db:
+        s = M.AuthSession(user_id=UID, device_id="d", device_name="d", ip=""); db.add(s); db.flush(); assert s.id in session_end.end(db, UID); db.rollback()
 
 
 # ---- nobody goes around session_end ----

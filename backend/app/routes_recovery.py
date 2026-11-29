@@ -24,7 +24,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
-from .security import current_user, audit, make_access
+from .security import current_user, current_sid, audit, make_access
 from .ratelimit import enforce, client_ip
 from .perms import perm
 
@@ -63,9 +63,9 @@ def payout_cooldown(db: Session, uid: str) -> int | None:
     r = _kv(db, "recovery_cooldown", uid)
     return r.value["until"] if r and r.value.get("until", 0) > M.now_ms() else None
 
-def _signout_others(db: Session, u: M.User):
+def _signout_others(db: Session, u: M.User, by: str | None = None):
     u.token_version = (u.token_version or 0) + 1
-    from .session_end import end; end(db, u.id)
+    from .session_end import end; end(db, u.id, by=by)
 
 
 class StartIn(BaseModel): newEmail: str = Field(min_length=5, max_length=200, pattern=EMAIL_RE)
@@ -95,7 +95,7 @@ class ConfirmIn(BaseModel):
     currentCode: str = Field(pattern=r"^\d{6}$"); newCode: str = Field(pattern=r"^\d{6}$"); totp: str | None = Field(default=None, pattern=r"^\d{6}$")
 
 @router.post("/me/email/change/confirm")
-def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
     enforce("otp_verify", u.id, client_ip(req))
     row = _kv(db, "email_change", u.id); st = dict(row.value) if row else {}
     if not st.get("newEmail"): raise HTTPException(400, "Start an email change first")
@@ -111,14 +111,16 @@ def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user)
         raise HTTPException(400, "Wrong code" + (" or authenticator code" if u.totp_secret else ""))
     old = u.email; u.email = st["newEmail"]; u.verified = True; u.email_verified = True
     row.value = {"starts": st.get("starts", [])}
-    _signout_others(db, u); start_cooldown(db, u.id, "email changed")
+    from .session_end import phones_of, move_phones
+    mine = phones_of(db, u.id, sid)   # this phone gets a new sign-in below and keeps its push messages
+    _signout_others(db, u, sid); start_cooldown(db, u.id, "email changed")
     _event(db, u, "email_changed", f"{old.split('@')[-1]} → {u.email.split('@')[-1]}", req)
     db.add(M.Notice(user_id=u.id, kind="system", title="Your sign-in email changed", body="Every other device was signed out. Payouts pause for 72 hours as a safety check. If this wasn't you, open Speak Up → Account recovery now."))
     audit(db, u.handle, "account.email_changed", f"{old.split('@')[-1]} → {u.email.split('@')[-1]}"); db.commit()
     from .routes_security import start_session
     from .refresh_tokens import issue, sid_of
     tok = start_session(db, u, req, "email change")              # a real session (listed in Devices) + refresh token, like every sign-in
-    rt = issue(db, u, sid_of(tok)); db.commit()
+    move_phones(db, mine, sid_of(tok)); rt = issue(db, u, sid_of(tok)); db.commit()
     return {"email": u.email, "token": tok, "refreshToken": rt, "payoutsPausedUntil": payout_cooldown(db, u.id)}
 
 

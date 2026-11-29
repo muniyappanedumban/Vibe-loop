@@ -2,30 +2,48 @@
 
 A push token belongs to the sign-in (auth session) that registered it. end() is the ONLY place that ends sessions: it also deletes their push tokens,
 so a phone that was signed out stops showing message previews (tests/test_push_session.py fails when other code sets revoked_at). Tokens from before
-the column have no session: they go at ANY of these, because nobody knows whose phone they are; the other phones register again when the app is opened.
+the column have no session: they go at ANY of these, because nobody knows whose phone they are. The other phones register again at the next START of the app, or when a signed-in call works six hours after
+their last registration (an app that stays open in between stays silent that long; older builds only at a start or when they come to the foreground then).
 live() is the check at send, one query for all tokens of a person. It also covers what deletes nothing: a registration that was on its way while its
 session ended, and a sign-in that has expired by itself (the refresh family's exp: after that the phone can't renew)."""
-from sqlalchemy import select, update, delete, and_, or_
+from sqlalchemy import event, select, update, delete, and_, or_
 from sqlalchemy.orm import Session
 from . import models as M
 from .config import ACCESS_TTL_MIN
 
 
-def drop_tokens(db: Session, uid: str, sids: list[str] | None = None):
-    """sids None: every phone of this person. Caller commits."""
-    q = delete(M.PushToken).where(M.PushToken.user_id == uid)
-    if sids is not None: q = q.where(or_(M.PushToken.session_id.is_(None), M.PushToken.session_id.in_(sids)))
-    db.execute(q, execution_options={"synchronize_session": False})
+def drop_tokens(db: Session, uid: str, sids: list[str] | None = None, tell: bool = False, by: str | None = None):
+    """sids None: every phone of this person. Caller commits. tell: the phones being dropped get one last fixed line once that is committed, except the
+    one that asked for it (by = its session)."""
+    P = M.PushToken; where = [P.user_id == uid]
+    if sids is not None: where.append(or_(P.session_id.is_(None), P.session_id.in_(sids)))
+    if tell:
+        rows = db.execute(select(P.token, P.session_id).where(*where, P.provider == "expo")).all()
+        if toks := [t for t, s in rows if not by or s != by]: db.info.setdefault("vl_bye", []).append((uid, toks))
+    db.execute(delete(P).where(*where), execution_options={"synchronize_session": False})
 
-def end(db: Session, uid: str, sids: list[str] | None = None, keep: str | None = None) -> list[str]:
-    """End these sessions of this person (None: all that are running, except `keep`). Returns the ones ended now. Caller commits."""
+def end(db: Session, uid: str, sids: list[str] | None = None, keep: str | None = None, tell: bool = True, by: str | None = None) -> list[str]:
+    """End these sessions of this person (None: all that are running, except `keep`; also one made earlier in this very transaction, so make the new
+    sign-in after it). Returns the ones ended now. Caller commits."""
     S = M.AuthSession; q = select(S.id).where(S.user_id == uid, S.revoked_at.is_(None))
     if sids is not None: q = q.where(S.id.in_(sids))
     if keep: q = q.where(S.id != keep)
     ids = list(db.scalars(q))
     if ids: db.execute(update(S).where(S.id.in_(ids), S.revoked_at.is_(None)).values(revoked_at=M.now_ms()))
-    drop_tokens(db, uid, None if sids is None and not keep else ids)
+    drop_tokens(db, uid, None if sids is None and not keep else ids, tell, by)
     return ids
+
+@event.listens_for(Session, "after_commit")
+def _bye(session):
+    items = session.info.pop("vl_bye", None)
+    if not items: return
+    from . import push
+    for uid, toks in items:
+        try: push.farewell(uid, toks)
+        except Exception: push.log.warning("sign-out push could not be queued")   # the sign-out itself is already saved
+
+@event.listens_for(Session, "after_rollback")
+def _no_bye(session): session.info.pop("vl_bye", None)
 
 def live(db: Session, u: M.User) -> list[M.PushToken]:
     """The push tokens of this person whose sign-in still counts. One query, however many phones."""
@@ -35,9 +53,21 @@ def live(db: Session, u: M.User) -> list[M.PushToken]:
                       .outerjoin(S, S.id == M.PushToken.session_id)
                       .outerjoin(M.KV, and_(M.KV.ns == "refresh", M.KV.key == M.PushToken.session_id))
                       .where(M.PushToken.user_id == u.id)).all()
-    def ok(t, owner, revoked, made, fam):
+    num = lambda x: x if isinstance(x, (int, float)) and not isinstance(x, bool) else None  # noqa: E731
+    def ok(t, owner, revoked, made, fam):   # each phone for itself: one unreadable row must not silence the others
         if t.session_id is None: return True                                    # from before the column, until that phone registers again
         if owner != u.id or revoked: return False                               # no such session any more, or ended
-        if not fam: return made + ttl >= now                                    # a sign-in that can't be renewed
-        return fam.get("tv", 0) == (u.token_version or 0) and max(fam.get("exp", 0), fam.get("rotAt", 0) + ttl) >= now
+        if not isinstance(fam, dict) or not fam: return made + ttl >= now       # a sign-in that can't be renewed (any more)
+        if num(fam.get("tv")) is None or fam["tv"] != (u.token_version or 0): return False
+        until, rot = num(fam.get("exp")), num(fam.get("rotAt"))
+        return max(until or 0, (rot + ttl) if rot is not None else made + ttl) >= now
     return [r[0] for r in rows if ok(*r)]
+
+def phones_of(db: Session, uid: str, sid: str | None) -> list[dict]:
+    """The push tokens of one sign-in, to be kept for the one that replaces it (move_phones, after end())."""
+    if not sid: return []
+    return [{"token": t.token, "user_id": uid, "platform": t.platform, "provider": t.provider} for t in db.scalars(select(M.PushToken).where(M.PushToken.user_id == uid, M.PushToken.session_id == sid))]
+
+def move_phones(db: Session, phones: list[dict], sid: str | None):
+    for p in phones:
+        if sid and not db.scalar(select(M.PushToken.token).where(M.PushToken.token == p["token"])): db.add(M.PushToken(**p, session_id=sid))

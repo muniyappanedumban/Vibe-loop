@@ -99,6 +99,28 @@ def slot(v: dict, now: int, per_hour: int | None = None) -> tuple[int | None, di
     if len(at) >= n: return None, {"at": at, "held": held + 1}
     return held, {"at": at + [now], "held": 0}
 
+BYE = ("You were signed out on this phone", "If this wasn't you, secure your account.")
+def farewell(uid: str, tokens: list[str]): _submit(_farewell, uid, tokens)
+def _farewell(uid: str, tokens: list[str]):
+    """The last line a phone gets when someone else ended its sign-in (session_end). Fixed words, no data. Counted by the security limit, so nobody can
+    flood with it; like the other security pushes it goes out whatever is switched off. The tokens are gone already: nothing is retried."""
+    try: held = _security_slot(uid, BYE[0])
+    except Exception as e: log.warning("security push limit not checked (%s)", type(e).__name__); held = 0
+    if held is None: return
+    db = SessionLocal()
+    try:
+        from .routes_integrations import get_config
+        cfg = get_config(db, "expo") or {}; hdr = {"Accept": "application/json", "Content-Type": "application/json"}
+        if cfg.get("accessToken"): hdr["Authorization"] = f"Bearer {cfg['accessToken']}"
+        msgs = [{"to": t, "title": BYE[0], "body": BYE[1], "data": {}, "sound": "default", "channelId": "account", "priority": "high"} for t in tokens[:20]]
+        try: ok = httpx.post(EXPO_URL, json=msgs, headers=hdr, timeout=10).status_code == 200; err = "" if ok else "refused"
+        except (httpx.HTTPError, ValueError) as e: ok, err = False, f"Expo unreachable ({type(e).__name__})"
+        for _ in msgs: db.add(M.PushSend(user_id=uid, kind="security", provider="expo", status="sent" if ok else "failed", error=err))
+        db.commit()
+    except Exception as e:
+        log.warning("sign-out push failed (%s)", type(e).__name__); db.rollback()
+    finally: db.close()
+
 def _send_notice(uid: str, n: dict):
     _send(uid, n["kind"], n["title"], n.get("body") or "", {"route": n.get("route"), "params": n.get("params"), "kind": n["kind"], "noticeId": n.get("id")}, False, n.get("module"))
 
