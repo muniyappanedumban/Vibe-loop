@@ -706,7 +706,10 @@ def admin_decide(pid: str, b: Decide, a: M.User = Depends(perm("finance.approve"
     db.add(M.Notice(user_id=p.creator_id, kind="earning", title=f"Payout {b.decision}", body=f"₹{p.amount:g}", route="Earnings"))
     audit(db, a.handle, f"payout.{b.decision}", p.id); db.commit(); return {"ok": True, "status": p.status}
 @app.post("/admin/approvals")
-def admin_approval(b: ApprovalIn, a: M.User = Depends(perm("finance.write")), db: Session = Depends(get_db)):
+def admin_approval(b: ApprovalIn, a: M.User = Depends(perm("finance.approve")), db: Session = Depends(get_db)):
+    from .perms import user_perms
+    if not (b.action == "payout" and str(b.payload).startswith("decide:")) and "finance.write" not in user_perms(db, a):   # approvers: payout decisions only
+        raise HTTPException(403, "Requires permission: finance.write")
     signed, tok = issue_approval(db, a, b.action, b.payload); audit(db, a.handle, "token.issue", f"{b.action} · {tok.jti}"); db.commit()
     return {"token": signed, "id": tok.jti, "expiresAt": tok.expires_at}
 @app.get("/admin/audit")

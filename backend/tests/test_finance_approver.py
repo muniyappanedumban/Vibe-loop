@@ -8,7 +8,7 @@ from tests.conftest import login
 
 DECIDE = {("POST", "/admin/approvals/requests/{rid}/approve"), ("POST", "/admin/approvals/requests/{rid}/reject"),
           ("POST", "/admin/money/refund-requests/{tid}/approve"), ("POST", "/admin/money/refund-requests/{tid}/reject"),
-          ("POST", "/admin/payouts/{pid}/decide")}
+          ("POST", "/admin/payouts/{pid}/decide"), ("POST", "/admin/approvals")}   # the last mints the payout token; see the two tests below
 DECIDERS = {"super_admin", "finance_admin", "finance_approver"}      # of the default roles; the owner passes every check
 ROLES = sorted(P.DEFAULT_MATRIX)
 
@@ -50,8 +50,8 @@ def test_all_other_money_changes_still_need_finance_write():
 
 
 CALLS = [("/admin/approvals/requests/none/approve", {"note": "ok then"}), ("/admin/approvals/requests/none/reject", {"note": "no thanks"}),
-         ("/admin/money/refund-requests/none/approve", {}), ("/admin/money/refund-requests/none/reject", {"reason": "no thanks", "note": "no thanks"}),
-         ("/admin/payouts/none/decide", {"status": "approved", "approve": True, "note": "ok then"})]
+         ("/admin/money/refund-requests/none/approve", {}), ("/admin/money/refund-requests/none/reject", {"reason": "no thanks"}),
+         ("/admin/payouts/none/decide", {"decision": "approved", "approvalToken": "x"})]
 
 
 @pytest.mark.parametrize("role", ROLES)
@@ -62,3 +62,22 @@ def test_over_http(client, role):
         r = client.post(path, headers=h, json=body); refused = r.status_code == 403 and "Requires permission" in r.text
         assert refused == (role not in DECIDERS), (role, path, r.status_code, r.text[:120])
     if role == "finance_approver": assert client.put("/admin/approvals/settings", headers=h, json={"enabled": False}).status_code == 403
+
+
+def as_role(client, role):
+    with SessionLocal() as db: db.get(M.User, "u1").role = role; db.commit()
+    return login(client, "u1@demo.vibeloop.app")
+
+
+@pytest.mark.parametrize("role", ["finance_approver", "finance_admin"])
+def test_a_payout_can_be_decided_start_to_finish(client, role):
+    with SessionLocal() as db: db.add(M.Payout(id="po_t", creator_id="usr_riya", amount=100, status="pending_review")); db.commit()
+    h = as_role(client, role)
+    t = client.post("/admin/approvals", headers=h, json={"action": "payout", "payload": "decide:po_t:approved"}); assert t.status_code == 200, t.text
+    r = client.post("/admin/payouts/po_t/decide", headers=h, json={"decision": "approved", "approvalToken": t.json()["token"]}); assert r.status_code == 200, r.text
+
+
+@pytest.mark.parametrize("action,payload", [("payout", "send:po_t"), ("payout", ""), ("refund", "decide:po_t:approved")])
+def test_the_approver_gets_no_other_token(client, action, payload):
+    r = client.post("/admin/approvals", headers=as_role(client, "finance_approver"), json={"action": action, "payload": payload})
+    assert r.status_code in (403, 422), r.text
