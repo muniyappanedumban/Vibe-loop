@@ -7,11 +7,32 @@ from . import models as M
 PROOF_NS = ("org", "pro_verify")   # verification documents
 
 
-def is_proof(db: Session, mid: str) -> bool:
-    """Attached to a report or a support request, or handed in for a verification."""
-    like = f"%/media/{mid}.%"
-    return db.scalar(select(M.Ticket.id).where(or_(cast(M.Ticket.evidence, String).like(like), cast(M.Ticket.history, String).like(like))).limit(1)) is not None \
-        or db.scalar(select(M.KV.key).where(M.KV.ns.in_(PROOF_NS), cast(M.KV.value, String).like(like)).limit(1)) is not None
+def _is_file(x, mid: str) -> bool: return isinstance(x, str) and x.startswith("/media/") and x[7:].split("?")[0].split(".")[0] == mid
+
+
+def _has(v, mid: str) -> bool:
+    """Only where attachments are kept: never in what somebody wrote. A sentence with a file's address in it decides nothing."""
+    if not isinstance(v, dict): return False
+    lists = [v.get("evidence"), v.get("attachments"), (v.get("verification") or {}).get("evidence") if isinstance(v.get("verification"), dict) else None]
+    return any(_is_file(x, mid) for xs in lists if isinstance(xs, list) for x in xs)
+
+
+def attached(t: M.Ticket, mf: M.MediaFile) -> bool:
+    """Did the reporter attach this file of theirs to the report or to one of their replies? A file somebody else names there isn't attached."""
+    return t.reporter_id == mf.owner_id and (any(_is_file(x, mf.id) for x in t.evidence or [])
+        or any(_has({"attachments": h.get("attachments")}, mf.id) for h in t.history or [] if isinstance(h, dict) and h.get("from") == "user"))
+
+
+def is_proof(db: Session, mf: M.MediaFile) -> bool:
+    """Attached to a report or a support request, or handed in for a verification. The text search only finds rows to look at."""
+    like = f"%/media/{mf.id}%"
+    rows = db.scalars(select(M.Ticket).where(M.Ticket.reporter_id == mf.owner_id, or_(cast(M.Ticket.evidence, String).like(like), cast(M.Ticket.history, String).like(like))))
+    return any(attached(t, mf) for t in rows) or any(_has(v, mf.id) for v in db.scalars(select(M.KV.value).where(M.KV.ns.in_(PROOF_NS), cast(M.KV.value, String).like(like))))
+
+
+def private_use(db: Session, mf: M.MediaFile) -> bool:
+    """Somebody was given this file in private: a Zap, a chat, a report, a support request or a verification."""
+    return bool(mf.view_once) or db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == mf.id).limit(1)) is not None or is_proof(db, mf)
 
 
 def may_publish(db: Session, mf: M.MediaFile, uid: str) -> str | None:
@@ -19,9 +40,15 @@ def may_publish(db: Session, mf: M.MediaFile, uid: str) -> str | None:
     if mf.view_once: return "Snap media can't be reused"
     if mf.public: return None
     if mf.owner_id != uid: return "Upload the media first"
-    if db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == mf.id).limit(1)) is not None or is_proof(db, mf.id):
+    if private_use(db, mf):
         return "This file is private. Upload it again to use it here"
     return None
+
+
+def publish_for_review(db: Session, mf: M.MediaFile | None, uid: str, what: str):
+    """Approval by staff: the same answer, but one sentence for every reason. How a person's file was used elsewhere is not the reviewer's business."""
+    if mf is None or may_publish(db, mf, uid): raise HTTPException(400, f"{what} can't be shown publicly. Reject it and ask for a new upload")
+    mf.public = True
 
 
 def publish(db: Session, mf: M.MediaFile, uid: str):
