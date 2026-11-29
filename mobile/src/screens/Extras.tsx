@@ -90,7 +90,7 @@ export function Trust() {
         <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.trustHero}><Icon name="shield" color={C.lime} size={30} /><View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>You're in control</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{st.blocked.length} blocked · {st.restricted.length} restricted · {st.reports.length} reports</Text></View></LinearGradient>
         <Card style={{ marginTop: S.lg }}>
           <Row icon="lock" title="Private account" sub="Only approved followers see your posts" right={<Toggle value={p.privateAccount} onChange={v => st.setPrivacy('privateAccount', v)} label="Private account" />} />
-          <Row icon="heart" title="Hide reaction counts" right={<Toggle value={p.hideLikes} onChange={v => st.setPrivacy('hideLikes', v)} label="Hide counts" />} />
+          <Row icon="heart" title="Hide reaction counts" sub="Others don’t see how many reactions your posts have; you still do" right={<Toggle value={p.hideLikes} onChange={v => st.setPrivacy('hideLikes', v)} label="Hide counts" />} />
           <Row icon="chat" title="Message requests" sub="Hold messages from people outside your Circle" right={<Toggle value={p.msgRequests} onChange={v => st.setPrivacy('msgRequests', v)} label="Message requests" />} />
           <Row icon="user" title="Teen Space" sub="Stricter defaults for under-18 accounts" right={<Toggle value={p.teenSpace} onChange={v => st.setPrivacy('teenSpace', v)} label="Teen Space" />} />
         </Card>
