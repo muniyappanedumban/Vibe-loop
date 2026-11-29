@@ -42,6 +42,10 @@ def get_keys(uid: str, u: M.User = Depends(current_user), db: Session = Depends(
     need(db, u, "e2ee")
     t = db.get(M.User, uid[:40])
     if not t or t.suspended or (t.id != u.id and blocked_between(db, u.id, t.id)): raise HTTPException(404, "Unknown user")
+    from .leaving import gone_for
+    if gone_for(u, t):      # a chat partner needs them; a stranger doesn't
+        from .v2common import are_friends
+        if not are_friends(db, u.id, t.id) and db.scalar(select(M.Conv.id).where(M.has_member(M.Conv.members, u.id), M.has_member(M.Conv.members, t.id)).limit(1)) is None: raise HTTPException(404, "Unknown user")
     return [{"deviceId": k.device_id, "publicKey": k.public_key, "at": k.at} for k in db.scalars(select(M.DeviceKey).where(M.DeviceKey.user_id == t.id).order_by(M.DeviceKey.at.desc()))]
 
 @router.get("/admin/e2ee")

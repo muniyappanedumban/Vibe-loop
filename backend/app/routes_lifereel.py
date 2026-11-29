@@ -261,6 +261,9 @@ def _viewable(db: Session, sid: str, u: M.User) -> dict:
     v = k.value; owner = v["owner"]
     if owner != u.id:
         if blocked_between(db, owner, u.id): raise HTTPException(404, "This LifeReel isn't available")
+        from .leaving import gone_for
+        o = db.get(M.User, owner)
+        if gone_for(None, o) and not (o and not o.suspended and are_friends(db, owner, u.id)): raise HTTPException(404, "This LifeReel isn't available")      # friends keep somebody who is leaving
         if v["audience"] == "friends" and not are_friends(db, owner, u.id): raise HTTPException(404, "This LifeReel isn't available")
     return v
 

@@ -130,7 +130,11 @@ def _reject(db: Session, r: M.PrivacyRequest, u: M.User | None, a: M.User, reaso
     r.status = "rejected"
     for ns in (NS, NS_START, NS_REJECT):
         if x := db.get(M.KV, (ns, rid)): db.delete(x)
-    audit(db, a.handle, "privacy.reject", f"{rid}: {reason}"[:300]); db.commit(); return {"ok": True, "deletionStopped": ran}
+    audit(db, a.handle, "privacy.reject", f"{rid}: {reason}"[:300]); uid = u.id if u else None; db.commit()
+    if ran:
+        from .leaving import end_sharing
+        end_sharing(db, uid); db.commit()      # after the commit: the person isn't held any more
+    return {"ok": True, "deletionStopped": ran}
 
 def act(db: Session, rid: str, action: str, a: M.User, reason: str = ""):
     r = db.get(M.PrivacyRequest, rid)

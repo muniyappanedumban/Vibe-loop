@@ -37,9 +37,10 @@ def _put(db: Session, key: str, value) -> None:
     else: db.add(M.KV(ns=NS, key=key, value=value))
 
 
-def _creator(db: Session, cid: str) -> M.User:
+def _creator(db: Session, cid: str, me: M.User | None = None) -> M.User:
+    from .leaving import gone_for
     c = db.get(M.User, cid)
-    if not c or c.suspended: raise HTTPException(404, "User not found")
+    if gone_for(me, c): raise HTTPException(404, "User not found")
     return c
 
 
@@ -84,7 +85,7 @@ def close_jar(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.get("/creators/{cid}/tip-jar")
 def get_jar(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _creator(db, cid)
+    _creator(db, cid, u)
     return {"jar": None if paused(db, cid) else _jar_json(db, cid, _get(db, f"jar:{cid}")), "paused": paused(db, cid),
             "refundPolicy": _get(db, f"refund:{cid}")}
 
@@ -191,7 +192,7 @@ def set_links(links: list[LinkIn], u: M.User = Depends(current_user), db: Sessio
 
 @router.get("/creators/{cid}/merch")
 def get_links(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _creator(db, cid); ls = _get(db, f"merch:{cid}") or []
+    _creator(db, cid, u); ls = _get(db, f"merch:{cid}") or []
     return [{"i": i, "title": l["title"], "url": l["url"], **({"clicks": l["clicks"]} if u.id == cid else {})} for i, l in enumerate(ls)]
 
 
@@ -210,7 +211,7 @@ class CreditIn(BaseModel):
 
 @router.put("/creators/{cid}/credits/me")
 def credit_optin(cid: str, b: CreditIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _creator(db, cid)
+    _creator(db, cid, u)
     if not db.scalar(select(func.count()).select_from(M.Order).where(M.Order.creator_id == cid, M.Order.user_id == u.id, M.Order.status.in_(PAID))):
         raise HTTPException(403, "Only supporters who have paid can be named in credits")
     names = _get(db, f"credits:{cid}") or {}
@@ -222,7 +223,7 @@ def credit_optin(cid: str, b: CreditIn, u: M.User = Depends(current_user), db: S
 
 @router.get("/creators/{cid}/credits")
 def credits(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _creator(db, cid); return {"names": sorted((_get(db, f"credits:{cid}") or {}).values(), key=str.lower)}
+    _creator(db, cid, u); return {"names": sorted((_get(db, f"credits:{cid}") or {}).values(), key=str.lower)}
 
 
 # ---------- part 3: exclusive Loop for top supporters (PRD-162) ----------
@@ -295,7 +296,7 @@ def add_slot(b: SlotIn, u: M.User = Depends(current_user), db: Session = Depends
 
 @router.get("/creators/{cid}/coaching")
 def list_slots(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _creator(db, cid); now = M.now_ms(); out = []
+    _creator(db, cid, u); now = M.now_ms(); out = []
     for s in _get(db, f"slots:{cid}") or []:
         if s["startAt"] < now: continue
         st = _slot_state(db, s)
@@ -312,7 +313,7 @@ class BookIn(BaseModel):
 @router.post("/creators/{cid}/coaching/{sid}/book")
 def book(cid: str, sid: str, b: BookIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_money import create_order, gate
-    gate(db, u, "tips"); c = _creator(db, cid)
+    gate(db, u, "tips"); c = _creator(db, cid, u)
     if c.id == u.id: raise HTTPException(400, "You can't book yourself")
     if paused(db, cid): raise HTTPException(409, "This creator has paused paid features")
     r = db.get(M.KV, (NS, f"slots:{cid}"), with_for_update=True, populate_existing=True)
@@ -345,7 +346,7 @@ def loop_support(lid: str, b: LoopTipIn, u: M.User = Depends(current_user), db: 
     from .routes_loop_extras import _members
     if not lp or u.id not in _members(lp): raise HTTPException(404, "Loop not found")
     if paused(db, lp.owner_id): raise HTTPException(409, "This creator has paused tips")
-    c = _creator(db, lp.owner_id)
+    c = _creator(db, lp.owner_id, u)
     return create_order(db, u, kind="tip", ref_id=c.id, creator_id=c.id, amount=b.amount, currency="INR", provider=b.provider,
                         description=f"Support for {c.handle} · {lp.title[:60]}", note=f"loop:{lid} {b.note.strip()}"[:200])
 

@@ -109,8 +109,10 @@ def status(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     incoming = db.scalars(select(OrbitShare).where(OrbitShare.viewer_id == u.id, OrbitShare.ended_at.is_(None),
                                                    OrbitShare.expires_at > t).order_by(OrbitShare.started_at.desc())).all()
     owners = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([s.owner_id for s in incoming] or [""])))}
+    from .leaving import leaving
     with_me = []
     for s in incoming:
+        if leaving(owners[s.owner_id]): continue      # asked when it is read: a share can be older than the deletion, or made beside it
         pos = None
         if on and (p := db.get(OrbitPosition, s.owner_id)):
             d = DIGITS[s.precision]
@@ -166,6 +168,8 @@ class LocIn(BaseModel):
 @router.put("/orbit/me/location")
 def update_location(b: LocIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not _enabled(db, u): raise HTTPException(403, "Orbit Map is switched off")
+    from .leaving import leaving
+    if leaving(u): raise HTTPException(403, "Your account is set to be deleted, so your location isn't shared")
     _tidy(db, u.id)
     p, throttled = _store(db, u.id, b.lat, b.lng); db.commit()
     return {"ok": True, "at": p.at, "throttled": throttled}

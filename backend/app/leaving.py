@@ -1,6 +1,6 @@
 """An account whose deletion is running: hidden from others at once, erased only when the date is over AND its money is settled. Nothing is written into posts, so cancelling brings
 everything back. Chats stay for the other side. The person's own export, sign-in and cancelling work."""
-from sqlalchemy import event, inspect, select, update
+from sqlalchemy import delete, event, inspect, select, update
 from sqlalchemy.orm import Session
 from . import models as M
 
@@ -45,11 +45,15 @@ def blocked_between(db: Session, me: str, other: str) -> bool:
 
 def _list(db: Session, u: M.User) -> None:
     k = db.get(M.KV, (LIST, u.id))
-    if leaving(u) and not k:
-        db.add(M.KV(ns=LIST, key=u.id, value={}))
-        from .routes_orbit import OrbitShare
-        with db.no_autoflush: db.execute(update(OrbitShare).where(OrbitShare.owner_id == u.id, OrbitShare.ended_at.is_(None)).values(ended_at=M.now_ms(), end_reason="stopped").execution_options(synchronize_session=False))      # no live position of somebody who is leaving
+    if leaving(u) and not k: db.add(M.KV(ns=LIST, key=u.id, value={}))
     elif k and not leaving(u): db.delete(k)
+
+def end_sharing(db: Session, uid: str) -> None:
+    """The live position of somebody who is leaving: shares end for good (cancelling doesn't start them again) and the position goes. Never while the person is held FOR UPDATE: start() of Orbit
+    holds share rows and then wants the person. Until it has run the readers drop leaving owners."""
+    from .models_orbit import OrbitPosition, OrbitShare
+    db.execute(update(OrbitShare).where(OrbitShare.owner_id == uid, OrbitShare.ended_at.is_(None)).values(ended_at=M.now_ms(), end_reason="stopped").execution_options(synchronize_session=False))
+    db.execute(delete(OrbitPosition).where(OrbitPosition.owner_id == uid).execution_options(synchronize_session=False))
 
 @event.listens_for(Session, "before_flush")
 def _keep_list(db: Session, ctx, instances) -> None:
@@ -72,6 +76,9 @@ def repair(db: Session) -> int:
         if u: _list(db, u)
         elif k := db.get(M.KV, (LIST, uid)): db.delete(k)
         db.commit(); n += 1
+    from .models_orbit import OrbitPosition, OrbitShare
+    away = leaving_ids(db)
+    for uid in {*db.scalars(select(OrbitShare.owner_id).where(OrbitShare.ended_at.is_(None))), *db.scalars(select(OrbitPosition.owner_id))} & away: end_sharing(db, uid); db.commit()
     return n
 
 def words(reasons: list[str]) -> str:

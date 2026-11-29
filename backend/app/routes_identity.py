@@ -266,9 +266,10 @@ def friends(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.execute(select(M.Friend, M.User).join(M.User, M.User.id == M.Friend.friend_id).where(M.Friend.user_id == u.id, M.Friend.friend_id.in_(friends_of(db, u.id))).order_by(M.Friend.since.desc())).all()
     inc = db.execute(select(M.FriendRequest, M.User).join(M.User, M.User.id == M.FriendRequest.from_id).where(M.FriendRequest.to_id == u.id, _not_blocked(M.FriendRequest.from_id, u.id), M.FriendRequest.status == "pending").order_by(M.FriendRequest.at.desc())).all()
     out = db.execute(select(M.FriendRequest, M.User).join(M.User, M.User.id == M.FriendRequest.to_id).where(M.FriendRequest.from_id == u.id, _not_blocked(M.FriendRequest.to_id, u.id), M.FriendRequest.status == "pending").order_by(M.FriendRequest.at.desc())).all()
+    from .leaving import gone_for
     from .routes_micro import flame_of
     return {"friends": [{**user_json(x), "close": f.close, "bestie": f.bestie, "since": f.since, "flame": flame_of(f)} for f, x in rows],
-            "incoming": [{"id": r.id, "from": user_json(x), "at": r.at} for r, x in inc], "outgoing": [{"id": r.id, "to": user_json(x), "at": r.at} for r, x in out]}
+            "incoming": [{"id": r.id, "from": user_json(x), "at": r.at} for r, x in inc if not gone_for(u, x)], "outgoing": [{"id": r.id, "to": user_json(x), "at": r.at} for r, x in out if not gone_for(u, x)]}
 
 class FriendReqIn(BaseModel): handle: str = Field(min_length=3, max_length=30)
 @router.post("/friends/request")
@@ -304,6 +305,8 @@ def friend_decide(rid: str, action: str, u: M.User = Depends(current_user), db: 
     r.status = "accepted" if action == "accept" else "declined"
     if action == "accept":
         if blocked_between(db, u.id, r.from_id): raise HTTPException(403, "Unblock first")
+        from .leaving import gone_for
+        if gone_for(u, db.get(M.User, r.from_id)): db.rollback(); raise HTTPException(404, "Request not found")
         make_friends(db, u.id, r.from_id); chat_notice(db, r.from_id, "friend", f"{u.name} accepted your friend request", u.handle, "Friends")
     db.commit(); return {"ok": True, "status": r.status}
 

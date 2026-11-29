@@ -113,7 +113,7 @@ def authors(c: Canvas) -> list[str]: return [c.owner_id] + list(c.coauthors or [
 def canvas_json(db: Session, c: Canvas, me: M.User) -> dict:
     au = authors(c); tiles = c.tiles or []; nxt = None if c.locked else au[len(tiles) % len(au)]
     from ..leaving import leaving_ids
-    away = leaving_ids(db) - {me.id}; w = lambda x: None if x in away else who(db, x)
+    away = leaving_ids(db) - {me.id}; w = lambda x: None if x in away or gone_for(me, db.get(M.User, x)) else who(db, x)
     return {"id": c.id, "title": c.title, "locked": c.locked, "at": c.at, "owner": w(c.owner_id), "mine": c.owner_id == me.id,
             "authors": [w(x) for x in au if w(x)], "isAuthor": me.id in au, "nextUp": w(nxt) if nxt else None, "myTurn": nxt == me.id,
             "tiles": [{**t, "by": w(t["by"])} for t in tiles]}

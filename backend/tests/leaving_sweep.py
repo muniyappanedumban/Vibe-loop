@@ -8,20 +8,38 @@ from sqlalchemy import inspect as insp
 from app import models as M
 from app.db import Base
 
-WHO, ST, FO = "swpzorkid", "swp_st", "swp_fo"      # the person · a stranger · a follower
+WHO, ST, FO, FL, FR = "swpzorkid", "swp_st", "swp_fo", "swp_fl", "swp_fr"      # the person · a stranger · a follower who is a friend and in their group · a follower only · a friend only
+VIEWERS = (ST, FL, FR, FO)
 MARKS = ("swpzorkid", "swpzorkhandle", "Swp Zorkname")
 PEOPLE = ("user_id", "author_id", "owner_id", "creator_id", "from_id", "host_id", "by", "sender", "created_by", "asker_id", "mentor_id", "viewer_id", "member_id", "fan_id", "uploader_id", "subject_id", "added_by", "reporter_id", "buyer_id", "seller_id", "target_id")
 OTHER = ("to_id", "friend_id", "mentee_id", "buddy_id", "booked_by", "subscriber_id", "other_id")
 STATUS = ("active", "open", "approved", "live", "released", "testing", "visible", "published", "pending", "accepted", "verified")
 DAY = 86_400_000
 
-def value(c, table, n, now, ids):
+LISTS = ("members", "coauthors", "authors", "people", "helpers", "subscribers", "followers", "votes", "upvotes", "cheers", "likes", "liked_by", "going", "metoo", "viewer_ids", "participants", "done_by", "watchers", "keepers", "guesses")
+def parent(name, ids):
+    """conv_id, post_id, town_id ... without a foreign key: the row of the table with that name."""
+    if not name.endswith("_id"): return None
+    b = name[:-3]
+    if b == "conv": return "swp_conv"
+    for t in ids:
+        if ids[t] and (t in (b + "s", b + "es", b) or t.endswith("_" + b + "s")): return ids[t][0]
+    return None
+
+def value(c, table, n, now, ids, flip=False):
+    if c.name == "spark_ids": return ids.get("sparks") or []
+    if c.name in ("speaks", "learning") : return ["hi"] if (c.name == "speaks") != flip else ["en"]
+    if c.name == "precision" and table == "orbit_shares": return "approx"
+    if flip:      # the follower owns it; the person takes part in it
+        people = [x.name for x in c.table.columns if x.name in PEOPLE or x.name in OTHER or any(f.column.table.name == "users" for f in x.foreign_keys)]
+        if c.name in people: return FO if c.name == people[0] else WHO
     name, t = c.name, c.type.python_type if not c.type.__class__.__name__.startswith("JSON") else dict
     fk = next(iter(c.foreign_keys), None)
     if name in OTHER: return FO
     if fk is not None and fk.column.table.name == "users" or name in PEOPLE and t is str: return WHO
     if fk is not None: return (ids.get(fk.column.table.name) or [None])[-1]
-    if c.primary_key and t is str: return f"swr{n}_{table}"[: getattr(c.type, "length", 40) or 40]
+    if t is str and not c.primary_key and (x := parent(name, ids)): return x
+    if c.primary_key and t is str: return f"swr{n}{'f' if flip else ''}_{table}"[: getattr(c.type, "length", 40) or 40]
     if c.primary_key and t is int and c.autoincrement: return None
     if name in ("audience", "visibility"): return "public"
     if name == "status" or name == "state": return STATUS[n % len(STATUS)]
@@ -30,6 +48,7 @@ def value(c, table, n, now, ids):
         if any(w in name for w in ("ends", "expires", "end_at", "renews", "until", "reveal", "due", "event_at", "starts_at", "start")): return now + DAY // 2 if "start" not in name else (now + DAY // 4 if n % 2 else now - 60_000)
         if name.endswith("_at") or name == "at": return None if any(w in name for w in ("publish", "delet", "revok", "hidden", "done", "reveal", "left", "ended", "closed", "cancel", "used")) else now
         return 5
+    if name in LISTS and t in (dict, list): return {WHO: 0, FO: 0} if c.default is not None and "dict" in str(getattr(c.default, "arg", "")) else [WHO, FO]
     if c.default is not None and t in (dict, list): return None
     if t in (dict, list): return [] if "list" in str(c.type).lower() else {}
     if t is str:
@@ -40,30 +59,47 @@ def value(c, table, n, now, ids):
         return f"swpword{n}"[: getattr(c.type, "length", 20) or 20]
     return None
 
+def kv(db, ids, now):
+    """What lives in KV and names a person: shared collections, collab requests, open Loops and their requests, live moderators and questions, enquiries, removal requests, profile notes."""
+    one = lambda t, k=0: (ids.get(t) or ["x"])[k]
+    for ns, key, v in (("col_shared", FO, {"cols": ids.get("collections") or []}), *((("col_members", i, {"members": [WHO, FO]})) for i in ids.get("collections") or ()),
+                       ("collab", one("posts"), {"partner": FO, "by": WHO, "status": "pending", "at": now}), *(("loopx", f"join:{i}", {"open": True, "theme": "t", "requests": [{"uid": WHO, "status": "pending", "at": now}]}) for i in ids.get("loops") or ()),
+                       *(("live_mod", i, {"removed": [WHO], "guests": [WHO], "mods": [WHO], "words": []}) for i in ids.get("live_events") or ()),
+                       ("enq", "swp_enq", {"id": "swp_enq", "to": FO, "from": WHO, "status": "new", "at": now, "text": "t"}), ("ctool", f"rr:{FO}", {"items": [{"id": "r", "from": WHO, "status": "open", "at": now}]})):
+        db.merge(M.KV(ns=ns, key=str(key), value=v))
+    for o in (WHO, FO):
+        db.merge(M.KV(ns="ctool", key=f"series:{o}", value={"items": [{"id": "ser_" + o, "title": "swp", "posts": ids.get("posts") or [], "plan": []}]})); db.merge(M.KV(ns="ctool", key=f"seriesowner:ser_{o}", value={"owner": o}))
+        db.merge(M.KV(ns="lifereel", key="lr_" + o, value={"owner": o, "audience": "public", "sections": ["you"], "createdAt": now, "expiresAt": now + DAY, "data": {"period": "year", "you": {"handle": "@swpzorkhandle" if o == WHO else "@swp_follower", "name": "Swp Zorkname" if o == WHO else "x"}}}))
+
 def seed(S) -> dict:
     """{table: [ids]}: the person in every table, once per status word."""
     now, ids = M.now_ms(), {}
     with S() as db:
-        for x, h, nm in ((WHO, "@swpzorkhandle", "Swp Zorkname"), (ST, "@swp_stranger", "Stranger"), (FO, "@swp_follower", "Follower")):
+        for x, h, nm in ((WHO, "@swpzorkhandle", "Swp Zorkname"), (ST, "@swp_stranger", "Stranger"), (FO, "@swp_follower", "Follower"), (FL, "@swp_onlyfollows", "Only follows"), (FR, "@swp_onlyfriend", "Only friend")):
             if not db.get(M.User, x): db.add(M.User(id=x, email=f"{x}@example.com", handle=h, name=nm, role="creator", hue=1, password_hash="x", verified=True, profile={"birthDate": "1990-01-01"}, social={"privacy": {"searchEngines": True}}))
+        for c, g in (("swp_conv", True), ("swp_dm", False)):
+            if not db.get(M.Conv, c): db.add(M.Conv(id=c, title="swp" if g else "", group=g, members=[WHO, FO], created_by=FO, state={FO: {}, WHO: {}}))
         db.commit()
         models = {m.local_table.name: m.class_ for m in Base.registry.mappers if m.local_table is not None}
         for table in Base.metadata.sorted_tables:
             cls = models.get(table.name)
-            if cls is None or table.name in ("users", "kv", "audit", "audits", "audit_log"): continue
+            if cls is None or table.name in ("users", "kv", "audit", "audits", "audit_log", "push_tokens", "push_sends"): continue
             ids.setdefault(table.name, [])
-            for n in range(len(STATUS) if "status" in table.c else 2):
+            for flip, n in [(f, i) for i in range(len(STATUS) if "status" in table.c else 2) for f in (False, True)]:
                 kw = {}
                 for p in insp(cls).column_attrs:
-                    v = value(p.columns[0], table.name, n, now, ids)
+                    v = value(p.columns[0], table.name, n, now, ids, flip)
                     if v is not None: kw[p.key] = v
                 try:
                     with db.begin_nested(): o = cls(**kw); db.add(o); db.flush()
                     ids[table.name].append(getattr(o, insp(cls).primary_key[0].name, None))
                 except Exception: pass
         db.commit()
-        if not db.get(M.Conv, "swp_conv"): db.add(M.Conv(id="swp_conv", title="swp group", group=True, members=[WHO, FO], created_by=FO, state={FO: {}, WHO: {}}))
-        db.merge(M.Edge(user_id=ST, kind="follow", target=FO))
+        kv(db, ids, now)
+        db.merge(M.Edge(user_id=ST, kind="follow", target=FO)); db.merge(M.Edge(user_id=FL, kind="follow", target=WHO)); db.merge(M.Edge(user_id=FL, kind="follow", target=FO))
+        for a, b in ((FR, WHO), (WHO, FR)):
+            if not db.get(M.Friend, (a, b)): db.add(M.Friend(user_id=a, friend_id=b))
+        for i in (ids.get("posts") or [])[:3]: db.get(M.Post, i).at = now - 1000
         for i in (ids.get("towns") or [])[:1]:
             if not db.get(M.TownMember, (i, FO)): db.add(M.TownMember(town_id=i, user_id=FO, role="owner"))
         for a in (FO,):
@@ -93,6 +129,15 @@ def opened(S, viewer):
         for k, v in list(vars(m).items()):
             if v is real: setattr(m, k, yes); put.append((m, k, real))
             elif k in ("SessionLocal", "ReadSessionLocal"): setattr(m, k, S); put.append((m, k, v))
+    import socket
+    def no_net(*a, **k): raise OSError("the sweep talks to nobody outside")
+    for n in ("create_connection",): put.append((socket, n, getattr(socket, n))); setattr(socket, n, no_net)
+    real_connect = socket.socket.connect; socket.socket.connect = lambda self, addr, *a: real_connect(self, addr, *a) if isinstance(addr, tuple) and addr[0] in ("127.0.0.1", "::1", "localhost") or isinstance(addr, (str, bytes)) else no_net()
+    put.append((socket.socket, "connect", real_connect))
+    from concurrent.futures import Future, ThreadPoolExecutor
+    for m in [m for k, m in list(sys.modules.items()) if k.startswith("app.")]:      # nothing beside the request: a thread of the app on the same connection is no longer the same run twice
+        for k, v in list(vars(m).items()):
+            if isinstance(v, ThreadPoolExecutor): setattr(m, k, type("Idle", (), {"submit": lambda self, *a, **kw: Future()})()); put.append((m, k, v))
     bare = FastAPI(); bare.router = main.app.router
     try: yield TestClient(bare, raise_server_exceptions=False)
     finally:
@@ -110,6 +155,8 @@ def gets(router, out=None):
 
 FILL = {"q": "swpzork", "query": "swpzork", "handle": "swpzorkhandle", "place": "feed", "surface": "feed", "trigger": "open", "screen": "home", "lat": "5", "lng": "5", "budget": "1000", "month": "2026-11", "convId": "swp_conv", "targetId": "swr0_towns", "h": "swpzork"}
 
+HARVEST = {}
+
 def urls(r, ids):
     """The addresses to try for a route: its own module's rows first, then the person, then posts."""
     import itertools, re
@@ -120,50 +167,57 @@ def urls(r, ids):
     mod = sys.modules.get(r.endpoint.__module__); own = [m.local_table.name for m in Base.registry.mappers if m.local_table is not None and m.class_.__module__ == r.endpoint.__module__]
     used = {v.__tablename__ for v in vars(mod).values() if isinstance(v, type) and hasattr(v, "__tablename__")} if mod else set()
     tables = [*own, *sorted(used - set(own)), "posts", "sparks", "loops", "products", "live_events", "towns", "collections", "statuses", "comments"]
-    c = [WHO, "swp_conv", "swpzorkhandle", "@swpzorkhandle", *dict.fromkeys(str(i) for t in tables for i in (ids.get(t) or ()) if i is not None)]
-    c = c[:60] if len(names) == 1 else c[:8]
+    c = [WHO, FO, "ser_" + WHO, "lr_" + WHO, "swp_conv", "swp_dm", "swpzorkhandle", "@swpzorkhandle", *dict.fromkeys(str(i) for t in tables for i in (ids.get(t) or ()) if i is not None)]
+    got = [x for n in (4, 3, 2) for x in HARVEST.get("/".join(r.path.split("{")[0].rstrip("/").split("/")[:n]), ())]
+    c = list(dict.fromkeys([*c[:4], *got[:40], *c[4:]])); c = c[:120] if len(names) == 1 else c[:14]
     return [path.format(**dict(zip(names, p))) for p in itertools.product(c, repeat=len(names))] if len(names) <= 2 else []
 
-def shown(client, rs, ids, viewer, only=None, slow=20.0) -> dict:
-    out, who = {}, {}
-    for r in rs:
-        if only is not None and r.path not in only: continue
-        t = time.time()
-        for v in (ST, FO):
-            viewer["id"] = v
-            for url in (only[r.path] if only is not None else urls(r, ids)):
-                if time.time() - t > slow: break
-                try: a = client.get(url)
-                except Exception: continue
-                if a.status_code == 200 and any(m in a.text for m in MARKS): out.setdefault(r.path, set()).add(url); who.setdefault(v, set()).add(r.path)
-                if only is None and len(out.get(r.path, ())) >= 4: break
-    shown.by = who
+def harvest(client, rs, viewer) -> dict:
+    """The ids that list routes really answer with, by the first words of their address: what a screen would follow."""
+    import re
+    out = {}
+    for v in (ST, FO):
+        viewer["id"] = v
+        for r in rs:
+            if "{" in r.path: continue
+            a = client.get(r.path)
+            if a.status_code == 200:
+                found = re.findall(r'"(?:id|uid|userId|code|slug|handle|convId|token)":"([^"]{1,80})"', a.text)
+                for k in {"/".join(r.path.split("/")[:n]) for n in (2, 3, 4)}: out.setdefault(k, []).extend(x for x in found if x not in out.get(k, ()))
     return out
 
-PAIR = "one's own correspondence with that one person (swap, mentorship, booking, gift, habit, wake-up, kind note): the receiver's own record"
-FRIEND = "the follower is seeded as a friend too: friends keep each other, as the chat does"
-SHOWN = {"/addons/b15/wake": PAIR, "/addons/b3/swaps": PAIR, "/addons/b4/mentors": PAIR, "/addons/b4/mentorships/{mid}/notes": PAIR, "/addons/b5/office": PAIR, "/addons/b7/habits": PAIR, "/addons/b8/kindness": PAIR,
-         "/addons/b8/kindness/{uid}": PAIR, "/me/gifts": PAIR, "/bootstrap": "the list of ids one follows: one's own", "/friends": FRIEND, "/moods/rings": FRIEND, "/status": FRIEND}
-HUSH = "a Hush group the follower is in with them: the name stays there"
-SHOWN |= dict.fromkeys(("/addons/b14/convs/{cid}/roles", "/addons/b15/convs/{cid}/gratitude", "/addons/b15/convs/{cid}/rules", "/addons/b16/convs/{cid}/weather", "/addons/b6/convs/{cid}/checkins", "/addons/b7/convs/{cid}/lends", "/conv/{cid}/group", "/me/hush-export"), HUSH)
-COVERED = 95      # so many routes showed the ordinary person when this was written (102 on SQLite): fewer means that the sweep proves less
+def shown(client, rs, ids, viewer, only=None) -> tuple[dict, dict, dict]:
+    """(addresses that show the person, by route and viewer · crashes · routes whose list of addresses was cut)."""
+    out, bad, cut = {}, {}, {}
+    for r in rs:
+        if only is not None and r.path not in only: continue
+        todo = [(v, u) for v in VIEWERS for u in urls(r, ids)] if only is None else [(v, u) for v in VIEWERS for u in only[r.path].get("urls", ())]
+        for v, url in todo:
+            if only is None and len(out.get(r.path, {}).get(v, ())) >= 2: continue
+            viewer["id"] = v; a = client.get(url)
+            if a.status_code >= 500: bad.setdefault(r.path, set()).add(url)
+            if a.status_code == 200 and any(m in a.text for m in MARKS): out.setdefault(r.path, {}).setdefault(v, set()).add(url)
+        if only is None and r.path in out: out[r.path]["urls"] = set().union(*out[r.path].values())
+    return out, bad, cut
 
-def run(S) -> dict:
+SLICES = 24
+def slice_of(rs, n): return sorted(rs, key=lambda r: r.path)[n::SLICES]
+
+def run(S, n: int) -> dict:
+    """One fixed slice of the GETs: ordinary, leaving, erased for real."""
     from app import main, routes_trust
-    ids, rs, viewer, res = seed(S), gets(main.app.router), {"id": ST}, {}
+    ids, all_, viewer = seed(S), gets(main.app.router), {"id": ST}; rs = slice_of(all_, n)
     def put(**k):
         with S() as db:
             u = db.get(M.User, WHO)
             for a, x in k.items(): setattr(u, a, x)
             db.commit()
     with opened(S, viewer) as c:
-        res["ordinary"] = shown(c, rs, ids, viewer)
-        put(settings={"deleteAt": 2**45}); res["leaving"] = shown(c, rs, ids, viewer, res["ordinary"]); res["stranger"] = sorted(shown.by.get(ST, ()))
-        put(settings={}, suspended=True); res["suspended"] = shown(c, rs, ids, viewer, res["ordinary"])
-        put(suspended=False)
+        HARVEST.clear(); HARVEST.update(harvest(c, all_, viewer))
+        ordinary, _, cut = shown(c, rs, ids, viewer)
+        put(settings={"deleteAt": 2**45}); leaving, bad, _ = shown(c, rs, ids, viewer, ordinary)
         with S() as db: routes_trust.purge_user(db, db.get(M.User, WHO), "system"); db.commit()
-        res["erased"] = shown(c, rs, ids, viewer, res["ordinary"]); res["strangerErased"] = sorted(shown.by.get(ST, ()))
-    res["routes"] = len(rs); res["uncovered"] = sorted({r.path for r in rs} - set(res["ordinary"])); return res
-
-
-ERASED = set()      # routes that may still give the bare id of an erased account to a stranger: none
+        erased, bad2, _ = shown(c, rs, ids, viewer, ordinary)
+    crash = lambda b: {p: u for p, u in b.items()}
+    return {"routes": len(rs), "ordinary": sorted(ordinary), "uncovered": sorted({r.path for r in rs} - set(ordinary)), "leaving": {p: sorted(v) for p, v in leaving.items()}, "erased": {p: sorted(v) for p, v in erased.items()},
+            "crashed": {**crash(bad), **crash(bad2)}}

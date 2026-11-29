@@ -100,7 +100,7 @@ def cancel_delete(req: Request, u: M.User = Depends(current_user_any), db: Sessi
     mine = db.scalars(select(M.PrivacyRequest).where(M.PrivacyRequest.user_id == u.id, M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status.in_(("scheduled", "pending")))).all()
     if not s.get("deleteAt") and not mine: db.rollback(); return deletion_json(u)
     s.pop("deleteAt", None); s.pop("deleteRequestedAt", None); s.pop("deleteMovedAt", None); u.settings = s
-    from . import leaving as LV; LV.forget(db, u.id)
+    from . import leaving as LV; LV.forget(db, u.id); LV.end_sharing(db, u.id)
     for r in mine: r.status = "cancelled"   # "I keep my account" means every open one, also the form's without a date
     sec_event(db, u, "deletion_cancelled", "", req); audit(db, u.handle, "privacy.delete_cancel"); db.commit()
     return deletion_json(u)

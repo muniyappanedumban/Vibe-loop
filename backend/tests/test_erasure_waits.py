@@ -310,7 +310,7 @@ from tests.leaving_doors import IN_ADDONS, KEPT as KEPT_ROUTES, RULES, red_route
 CHATS = ("addons/routes_addons_b6.py", "addons/routes_addons_b7.py", "addons/routes_addons_b8.py", "addons/routes_addons_b9.py", "addons/routes_addons_b14.py", "addons/routes_addons_b15.py", "addons/routes_addons_b16.py", "addons/routes_addons_b17.py",
          "calls.py", "group_calls.py", "group_call_rooms.py", "routes_chat.py", "routes_groups.py", "routes_hush_settings.py", "routes_orbit.py")      # Hush: among people who are in a chat or friends, the name stays
 OWN = {"auth_otp.py:register_verify", "routes_identity.py:otp_verify", "routes_identity.py:accounts_for_email", "routes_security.py:mfa_verify"}      # the person themselves
-KEPT = {"routes_identity.py:friends": "friends keep the chat", "routes_identity.py:patch_friend": "one's own friend", "routes_social2.py:status_viewers": "Hush Moods, friends", "routes_social2.py:list_bans": "moderators", "routes_social2.py:mood_mutes": "one's own list",
+KEPT = {"routes_identity.py:patch_friend": "one's own friend", "routes_social2.py:status_viewers": "Hush Moods, friends", "routes_social2.py:list_bans": "moderators", "routes_social2.py:mood_mutes": "one's own list",
         "routes_social2.py:hood_requests": "moderators", "addons/routes_addons_b11.py:bucket_mine": "oneself", "addons/routes_addons_b10.py:board": "behind profile_owner", "addons/routes_addons_b4.py:mentor_notes": "the pair of a mentorship",
         "addons/routes_addons_b4.py:mentor_note_add": "the pair of a mentorship", "addons/routes_addons_b3.py:wish_mine": "oneself", "routes_addons.py:tab_list": "a split among friends"}
 def every_door_asks(S):
@@ -366,6 +366,8 @@ def keyword(u=Depends(current_user)): return dict(name=x.name)
 def mapped(u=Depends(current_user)): return list(map(user_json, rows))
 def local_name(u=Depends(current_user)): removed = 1; return {"name": x.name}
 def alias(u=Depends(current_user)): return sl.user_json(x)
+def in_a_list(u=Depends(current_user)): return [x.id, x.name]
+def by_key(u=Depends(current_user)): out = {}; out["name"] = x.name; return out
 def oneself(u=Depends(current_user)): return {"name": u.name}
 def right(u=Depends(current_user)): return None if gone_for(u, x) else {"name": x.name}
 """
@@ -394,18 +396,67 @@ def strangers_moods_and_new_chats(S):
         c = M.Conv(id="ew_c1", title="", group=False, members=[ME, U], created_by=ME, state={}); db.add(c); db.commit(); assert RC.open_dm(db, me, u).id == "ew_c1"      # the chat that is there stays
         db.delete(c); db.delete(s); db.delete(db.get(M.Friend, (U, ME))); db.commit()
 def the_live_position_ends(S):
-    from app.routes_orbit import OrbitShare
+    from app import routes_orbit as RO
+    from app.routes_orbit import OrbitPosition, OrbitShare
+    def shares():
+        setup(S, at=None)
+        with S() as db:
+            for t in (OrbitShare, OrbitPosition): [db.delete(x) for x in db.scalars(select(t))]
+            db.flush()
+            for o in (U, OK):
+                db.add(OrbitShare(id="os_" + o, owner_id=o, viewer_id=ME, precision="approx", started_at=1, expires_at=2**45)); db.add(OrbitPosition(owner_id=o, lat=1.0, lng=2.0))
+                for a, b in ((o, ME), (ME, o)):
+                    if not db.get(M.Friend, (a, b)): db.add(M.Friend(user_id=a, friend_id=b))
+            db.commit()
+    state = lambda o: q(S, lambda db: (db.get(OrbitShare, "os_" + o).ended_at is not None, db.get(OrbitPosition, o) is None))
+    with_me = lambda: q(S, lambda db: {x["owner"]["id"] for x in RO.status(get(db, ME), db)["withMe"]})
+    keep, keep2, RO._enabled, T.sec_event = RO._enabled, T.sec_event, lambda *a: True, lambda *a, **k: None
+    try:
+        shares(); assert with_me() == {U, OK}
+        with S() as db: get(db, U).settings = {"deleteAt": 2**45, "deleteRequestedAt": 1}; db.commit()
+        assert with_me() == {OK} and state(U) == (False, False)      # the reader asks, the hook holds no share row
+        with S() as db: assert refused(lambda: RO.update_location(RO.LocIn(lat=1, lng=1), get(db, U), db)) == 403
+        with S() as db: LV.repair(db)
+        assert state(U) == (True, True) and state(OK) == (False, False)      # hourly: for good
+        with S() as db: T.cancel_delete(None, get(db, U), db)
+        assert with_me() == {OK}
+        shares()      # cancelled before the hourly run: it doesn't start again either
+        with S() as db: get(db, U).settings = {"deleteAt": 2**45, "deleteRequestedAt": 1}; db.commit()
+        with S() as db: T.cancel_delete(None, get(db, U), db)
+        assert state(U) == (True, True) and with_me() == {OK}
+    finally:
+        RO._enabled, T.sec_event = keep, keep2
+        with S() as db:
+            for t in (OrbitShare, OrbitPosition): [db.delete(x) for x in db.scalars(select(t))]
+            for f in db.scalars(select(M.Friend).where(M.Friend.user_id.in_((U, OK, ME)))): db.delete(f)
+            db.commit()
+def friends_series_reels_and_shops(S):
+    from app import routes_creator_money as CM, routes_creator_tools as CT, routes_identity as RI, routes_lifereel as LR
     setup(S, at=None)
     with S() as db:
-        for x in db.scalars(select(OrbitShare)): db.delete(x)
-        for o in (U, OK): db.add(OrbitShare(id="os_" + o, owner_id=o, viewer_id=ME, precision="approx", started_at=1, expires_at=2**45))
-        db.commit()
-    ended = lambda o: q(S, lambda db: db.get(OrbitShare, "os_" + o).ended_at) is not None
-    with S() as db: get(db, U).settings = {"deleteAt": 2**45}; db.commit()
-    assert ended(U) and not ended(OK)
-    with S() as db: get(db, U).settings = {}; db.commit()
-    assert ended(U)      # cancelling doesn't start it again
-    with S() as db: [db.delete(x) for x in db.scalars(select(OrbitShare))]; db.commit()
+        for f in (*db.scalars(select(M.FriendRequest).where(M.FriendRequest.from_id.in_((U, ME)))), *db.scalars(select(M.Friend).where(M.Friend.user_id.in_((U, ME))))): db.delete(f)
+        db.flush(); db.add(M.FriendRequest(id="fr_in", from_id=U, to_id=ME, status="pending"))
+        db.merge(M.KV(ns="ctool", key=f"series:{U}", value={"items": [{"id": "ser_x", "title": "t", "posts": ["p_" + U], "plan": []}]})); db.merge(M.KV(ns="ctool", key="seriesowner:ser_x", value={"owner": U}))
+        db.merge(M.KV(ns="lifereel", key="lr_x", value={"owner": U, "audience": "public", "sections": [], "createdAt": 1, "expiresAt": 2**45, "data": {}})); db.commit()
+    keep, CT._gate = CT._gate, lambda *a: None
+    def open_(me=ME):
+        with S() as db:
+            m = get(db, me); out = (not refused(lambda: CT.public_series("ser_x", m, db)), not refused(lambda: LR._viewable(db, "lr_x", m)), not refused(lambda: CM._creator(db, U, m)), bool(RI.friends(m, db)["incoming"])); db.rollback(); return out
+    try:
+        assert open_() == (True,) * 4
+        for st, sus in (({"deleteAt": 2**45}, False), ({"deletedAt": 5}, False), ({}, True)):
+            with S() as db: u = get(db, U); u.settings, u.suspended = st, sus; db.commit()
+            assert open_() == (False,) * 4, (st, sus)
+            with S() as db: assert refused(lambda: RI.friend_decide("fr_in", "accept", get(db, ME), db)) == 404
+            assert q(S, lambda db: db.get(M.FriendRequest, "fr_in").status) == "pending" and q(S, lambda db: db.get(M.Friend, (ME, U))) is None
+        with S() as db: u = get(db, U); u.suspended, u.settings = False, {"deleteAt": 2**45}; db.commit()
+        assert open_(U)[:3] == (True,) * 3      # oneself
+        with S() as db: u = get(db, U); u.settings = {}; u.profile = {"social_private": True}; db.delete(db.get(M.Edge, (ME, "follow", U))); db.commit()
+        with S() as db: assert CT.public_series("ser_x", get(db, ME), db)["episodes"] == []      # a private account's Drops
+    finally:
+        CT._gate = keep
+        with S() as db: db.delete(db.get(M.FriendRequest, "fr_in")); [db.delete(db.get(M.KV, k)) for k in (("ctool", f"series:{U}"), ("ctool", "seriesowner:ser_x"), ("lifereel", "lr_x"))]; db.commit()
+        setup(S)
 def a_members_boost_asks_the_wallets_owner(S):
     with shop(S) as sh:
         with S() as db:
@@ -420,7 +471,7 @@ def a_members_boost_asks_the_wallets_owner(S):
             with S() as db: u = get(db, U); u.suspended, u.settings = False, {}; db.scalar(select(SB.SparkBoost).where(SB.SparkBoost.author_id == OK)).advertiser_id = None; db.commit()
             assert not live()      # no wallet, no owner
         finally: sh.RA.wallet = keep
-CASES = [planted_slips_are_found, strangers_moods_and_new_chats, the_live_position_ends, a_members_boost_asks_the_wallets_owner, every_route_is_on_a_list, doors_that_build_the_name_themselves, the_four_money_doors, cancelled_comes_back_once, after_a_real_erasure, changed_in_place_is_seen, repaired_in_pages_and_at_the_start, the_list_is_written_with_the_date, no_question_reads_all_people, no_word_of_theirs_under_posts, no_live_of_theirs, nothing_is_sent_with_their_name, the_wallet_is_not_touched, the_strong_lock_comes_first, no_circle, every_door_asks, hidden_at_once, cancelling_brings_everything_back, it_waits_for_money, an_odd_note_holds_nothing_up, a_question_that_fails_erases_nobody, suspended_and_waiting, at_once_waits_too, the_staff_wait_too, every_kind_has_words, nothing_more_is_sold_for_them]
+CASES = [friends_series_reels_and_shops, planted_slips_are_found, strangers_moods_and_new_chats, the_live_position_ends, a_members_boost_asks_the_wallets_owner, every_route_is_on_a_list, doors_that_build_the_name_themselves, the_four_money_doors, cancelled_comes_back_once, after_a_real_erasure, changed_in_place_is_seen, repaired_in_pages_and_at_the_start, the_list_is_written_with_the_date, no_question_reads_all_people, no_word_of_theirs_under_posts, no_live_of_theirs, nothing_is_sent_with_their_name, the_wallet_is_not_touched, the_strong_lock_comes_first, no_circle, every_door_asks, hidden_at_once, cancelling_brings_everything_back, it_waits_for_money, an_odd_note_holds_nothing_up, a_question_that_fails_erases_nobody, suspended_and_waiting, at_once_waits_too, the_staff_wait_too, every_kind_has_words, nothing_more_is_sold_for_them]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
 def test_rule(client, case):
     from app.db import SessionLocal

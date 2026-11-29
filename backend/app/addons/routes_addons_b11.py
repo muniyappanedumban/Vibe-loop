@@ -318,7 +318,7 @@ def bucket_json(db: Session, i: B11BucketItem, me: M.User) -> dict:
     mt = list(i.metoo or []); mine = i.user_id == me.id
     return {"id": i.id, "text": i.text, "done": i.done_at is not None, "doneAt": i.done_at, "photoUrl": i.photo_url, "at": i.at,
             "user": who(db, i.user_id), "mine": mine, "meToo": len(mt), "meTooed": me.id in mt,
-            "meTooBy": [x for x in (who(db, uid) for uid in mt[:20]) if x] if mine else None}
+            "meTooBy": [x for x in (who(db, uid) for uid in mt[:20] if not gone_for(me, db.get(M.User, uid))) if x] if mine else None}
 
 def own_item(db: Session, iid: str, u: M.User) -> B11BucketItem:
     i = db.get(B11BucketItem, iid)
@@ -430,6 +430,7 @@ def tb_entries(db: Session, pr: B11ThrowbackPrompt, me: M.User) -> list[dict]:
     for e in db.scalars(select(B11ThrowbackEntry).where(B11ThrowbackEntry.prompt_id == pr.id).order_by(B11ThrowbackEntry.at.desc()).limit(200)):
         try: p = viewable_post(db, e.post_id, me)  # the old post's audience still applies
         except HTTPException: continue
+        if gone_for(me, db.get(M.User, e.user_id)): continue
         out.append(tb_entry_json(db, e, p, me))
     return out
 

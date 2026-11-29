@@ -49,6 +49,8 @@ def red_routes(root=None, routes=None) -> dict:
                     elif isinstance(c, ast.Attribute) and isinstance(c.value, ast.Name) and c.value.id in imports[rel]:
                         t = (stem.get(imports[rel][c.value.id][1]), c.attr); calls |= {t} if t in funcs else set()
                 if isinstance(x, (ast.Name, ast.Attribute)) and (x.id if isinstance(x, ast.Name) else x.attr) in SHOW: emits = True      # called, handed to map(), through an alias
+                if isinstance(x, (ast.List, ast.Tuple)) and isinstance(x.ctx, ast.Load) and any(isinstance(e, ast.Attribute) and person(e) for e in x.elts): emits = True
+                if isinstance(x, ast.Assign) and any(isinstance(t, ast.Subscript) for t in x.targets) and person(x.value): emits = True
                 if any(v is not None and person(v) for v in (x.values if isinstance(x, ast.Dict) else [x.value] if isinstance(x, ast.DictComp) else [])): emits = True
         info[k, route] = (asks, emits, calls); return info[k, route]
 
@@ -127,9 +129,8 @@ KEPT = {
     ],
     'Hush: chats, groups, rooms, calls and Orbit among people who are in them together; the name stays there': [
         "DELETE /conv/{cid}/members/{uid}", "GET /calls", "GET /calls/group/active", "GET /conv", "GET /conv/{cid}/group", "GET /conv/{cid}/requests", "GET /conv/{cid}/rooms",
-        "GET /orbit/status", "PATCH /conv/{cid}", "PATCH /conv/{cid}/group", "POST /conv", "POST /conv/{cid}/close", "POST /conv/{cid}/members", "POST /conv/{cid}/messages",
-        "POST /conv/{cid}/owner", "POST /conv/{cid}/reopen", "POST /conv/{cid}/rooms", "POST /conv/{cid}/rooms/{rid}/join", "POST /status", "PUT /conv/{cid}/community",
-        "PUT /conv/{cid}/wrapup",
+        "PATCH /conv/{cid}", "PATCH /conv/{cid}/group", "POST /conv", "POST /conv/{cid}/close", "POST /conv/{cid}/members", "POST /conv/{cid}/messages", "POST /conv/{cid}/owner",
+        "POST /conv/{cid}/reopen", "POST /conv/{cid}/rooms", "POST /conv/{cid}/rooms/{rid}/join", "POST /status", "PUT /conv/{cid}/community", "PUT /conv/{cid}/wrapup",
     ],
     '_visible_user asks leaving before the page': [
         "GET /_site/@{handle}", "GET /_site/p/{pid}",
@@ -164,10 +165,6 @@ KEPT = {
     '_check asks gone_for': [
         "GET /calls/links/{token}/preview",
     ],
-    "friends and one's own lists: friends keep each other, as the chat does": [
-        "GET /friends", "GET /me/lifereel", "GET /me/lifereel.pdf", "GET /me/mood-mutes", "GET /status/{sid}/viewers", "PATCH /friends/{uid}", "POST /me/lifereel/share",
-        "POST /status/{sid}/react", "POST /status/{sid}/reply",
-    ],
     '_may_watch asks gone_for': [
         "GET /live", "POST /live", "POST /live/{lid}/join",
     ],
@@ -187,6 +184,10 @@ KEPT = {
     ],
     "one's own record: who asked, whom one muted, who paid": [
         "GET /me/content-prefs", "GET /me/earn/members", "GET /me/removal-requests",
+    ],
+    "friends and one's own lists: friends keep each other, as the chat does": [
+        "GET /me/lifereel", "GET /me/lifereel.pdf", "GET /me/mood-mutes", "GET /status/{sid}/viewers", "PATCH /friends/{uid}", "POST /me/lifereel/share", "POST /status/{sid}/react",
+        "POST /status/{sid}/reply",
     ],
     "one's own workspace": [
         "GET /org", "POST /org/verify", "PUT /org/departments", "PUT /org/legal", "PUT /org/members/{uid}",
@@ -209,13 +210,12 @@ KEPT = {
         "GET /towns/{tid}/bans", "GET /towns/{tid}/requests",
     ],
     "one's own thing, just made or changed": [
-        "PATCH /addons/b4/books/{bid}", "PATCH /comments/{cid}", "POST /addons/b10/polls", "POST /addons/b11/bucket", "POST /addons/b11/bucket/{iid}/done",
-        "POST /addons/b11/bucket/{iid}/reopen", "POST /addons/b11/pins", "POST /addons/b11/throwback/{prid}/entry", "POST /addons/b11/truths", "POST /addons/b11/truths/{gid}/reveal",
-        "POST /addons/b12/deals", "POST /addons/b12/doodles", "POST /addons/b12/fits", "POST /addons/b12/notes", "POST /addons/b12/pets", "POST /addons/b13/guides",
-        "POST /addons/b13/needs", "POST /addons/b2/challenges/{cid}/entry", "POST /addons/b3/goals", "POST /addons/b3/goals/{gid}/tick", "POST /addons/b3/pulse",
-        "POST /addons/b3/skills", "POST /addons/b4/books", "POST /addons/b4/gems", "POST /addons/b4/meetups", "POST /addons/b4/photo-prompt/entries", "POST /addons/b4/recipes",
-        "POST /addons/b5/missions", "POST /addons/b5/missions/{mid}/close", "POST /addons/b5/moodboards", "POST /addons/b5/office", "POST /addons/b5/office/{sid}/cancel",
-        "POST /addons/b5/polls", "POST /addons/spark", "POST /comments/{cid}/pin", "PUT /addons/b13/lang/profile",
+        "PATCH /addons/b4/books/{bid}", "PATCH /comments/{cid}", "POST /addons/b10/polls", "POST /addons/b11/pins", "POST /addons/b11/throwback/{prid}/entry",
+        "POST /addons/b11/truths", "POST /addons/b11/truths/{gid}/reveal", "POST /addons/b12/deals", "POST /addons/b12/doodles", "POST /addons/b12/fits", "POST /addons/b12/notes",
+        "POST /addons/b12/pets", "POST /addons/b13/guides", "POST /addons/b13/needs", "POST /addons/b2/challenges/{cid}/entry", "POST /addons/b3/goals",
+        "POST /addons/b3/goals/{gid}/tick", "POST /addons/b3/pulse", "POST /addons/b3/skills", "POST /addons/b4/books", "POST /addons/b4/gems", "POST /addons/b4/meetups",
+        "POST /addons/b4/photo-prompt/entries", "POST /addons/b4/recipes", "POST /addons/b5/missions", "POST /addons/b5/missions/{mid}/close", "POST /addons/b5/moodboards",
+        "POST /addons/b5/office", "POST /addons/b5/office/{sid}/cancel", "POST /addons/b5/polls", "POST /addons/spark", "POST /comments/{cid}/pin", "PUT /addons/b13/lang/profile",
     ],
     "one's own order: may_begin refuses whoever is leaving": [
         "POST /creators/{cid}/coaching/{sid}/book", "POST /loops/{lid}/support", "POST /money/subscribe", "POST /store/orders",
@@ -237,5 +237,8 @@ KEPT = {
     ],
     "reviews: summary() leaves out whoever is away; POST answers one's own": [
         "POST /store/products/{pid}/reviews", "POST /vouches",
+    ],
+    "the person's own name, just written": [
+        "PUT /creators/{cid}/credits/me",
     ],
 }
