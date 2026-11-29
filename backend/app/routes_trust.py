@@ -138,17 +138,23 @@ EXPORT_SKIP_TABLES = {"posts", "comments", "media_files", "security_events", "au
 EXPORT_SECRET_COLS = ("hash", "_enc", "secret", "token", "password", "public_key", "sig", "otp")
 EXPORT_ROW_LIMIT = 1000
 
-def export_other_tables(db: Session, uid: str) -> dict:
-    from sqlalchemy import text
-    out: dict = {}
-    for table, col in _user_fk_columns():
-        if table in EXPORT_SKIP_TABLES or table == "users": continue
+def export_other_tables(db: Session, uid: str) -> tuple[dict, list]:
+    """(rows by table, what is missing). export_tables says what each side of a row may have; a table it doesn't know is left out and named."""
+    from sqlalchemy import select as _select
+    from .db import Base
+    from . import export_tables as X
+    out: dict = {}; missing: list = []
+    for name, col in _user_fk_columns():
+        if name in EXPORT_SKIP_TABLES or name == "users": continue
+        table = Base.metadata.tables[name]; cols = X.columns(table, col)
+        if cols is None: missing.append(name); continue
+        if not cols: continue
         sp = db.begin_nested()
-        try:
-            rows = db.execute(text(f'SELECT * FROM "{table}" WHERE "{col}" = :u LIMIT {EXPORT_ROW_LIMIT}'), {"u": uid}).mappings().all(); sp.commit()
-        except Exception: sp.rollback(); continue
-        if rows: out.setdefault(table, []).extend({k: v for k, v in r.items() if not any(t in k.lower() for t in EXPORT_SECRET_COLS)} for r in rows)
-    return out
+        try: rows = db.execute(_select(*[table.c[c] for c in cols]).where(table.c[col] == uid).limit(EXPORT_ROW_LIMIT + 1)).mappings().all(); sp.commit()
+        except Exception as e: sp.rollback(); missing.append(name); log.warning("export: %s missing (%s)", name, type(e).__name__); continue
+        if len(rows) > EXPORT_ROW_LIMIT: missing.append(f"{name}: first {EXPORT_ROW_LIMIT} rows only")
+        if rows: out.setdefault(name, []).extend(dict(r) for r in rows[:EXPORT_ROW_LIMIT])
+    return out, sorted(set(missing))
 
 def purge_user(db: Session, u: M.User, by: str):
     """Erase personal data now. Idempotent. Content that others may reference is hidden + detached rather than deleted."""
@@ -254,7 +260,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
                 "searchHistory": raw('SELECT module, q, at FROM search_history WHERE user_id = :u ORDER BY at DESC', u=u.id),
                 "contentPreferences": raw('SELECT module, kind, target_type AS "targetType", target, scope, reason, until, at FROM content_prefs WHERE user_id = :u ORDER BY at DESC', u=u.id),
                 "postViews": raw('SELECT post_id AS "postId", day, watch_ms AS "watchMs", completed, source FROM post_views WHERE viewer_id = :u ORDER BY day DESC LIMIT 5000', u=u.id)}
-    other = export_other_tables(db, u.id)
+    other, miss = ({}, []) if no_chats else export_other_tables(db, u.id); incomplete += miss
     sec_event(db, u, "data_exported", "" if by == u.handle else f"by staff {by}", req)
     audit(db, by, "privacy.export", "" if by == u.handle else f"user {u.id} (staff DSAR export)" + (f": {reason}" if reason else "")); db.commit()
     return {"exportedAt": M.now_ms(), "format": "vibeloop-export/1",
